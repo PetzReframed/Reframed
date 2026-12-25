@@ -1,5 +1,5 @@
 import { nativeRawFrameOffsetReader, nativeRawFrameStorageData } from "./native-raw-frame-storage.js";
-import { nativeBallzDwords } from "./native-ballz-storage.js";
+import { writeNativeBallzDword } from "./native-ballz-storage.js";
 import { nativeRuntimeMemoryFor } from "../shared/native-runtime-memory.js";
 // XBallzData::{Catz,Dogz}UpdateAlignmentList; original Petz 5.exe (8679424 bytes)
 // SHA256 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -103,7 +103,8 @@ export function createNativeRawFrameAlignment(actor, world) {
     const groupKey = () => key(item(header.field496, group, "field496"), "group");
     const locked = call("lockRawFrameMemory", groupKey(), false, false);
     const first = species === "cat" ? 3 : 49, second = species === "cat" ? 36 : 54;
-    const write = (index, value) => { indexed(nativeBallzDwords(node.field144), index, "field144")[index] = value; };
+    const writeFallback = (array, index, value) => { indexed(array, index, "field144")[index] = value; };
+    const write = (index, value) => { writeNativeBallzDword(node.field144, index, value, writeFallback); };
     for (let index = start; index < end; index++) {
       const offset = integer(nativeRawFrameOffsetReader(header, item)(index), "DWORD frame offset", 0, 0xffffffff);
       const frame = object(call("getRawFramePointer", object(locked, "group header"), offset), "raw frame");

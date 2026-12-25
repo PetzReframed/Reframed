@@ -219,6 +219,14 @@ frame time 27 to 28 ms with ten pets and in rain, 16.7 ms with two pets).
 `tests/petz/browser-worker-canvas.test.mjs` checks that the context is created with the option and keeps the
 caller's own options.
 
+For recordable worker display canvases whose changes are `putImageData` writes and size resets,
+[browser-worker-canvas.js](../../../web/petz/browser-worker-canvas.js) also maintains a shadow RGBA buffer and serves
+`readRgba` directly to [browser-frame-producer.js](../../../web/petz/browser-frame-producer.js) for both motion
+patches and pose readbacks, avoiding `OffscreenCanvas.getImageData` readbacks altogether while valid. On the write
+side, [browser-surface-platform.js](../../../web/petz/browser-surface-platform.js) wraps converted WASM RGBA slices
+directly for worker `putImageData` uploads without allocating a separate `createImageData` buffer per dirty
+rectangle ([perf-phase5-weather-and-publication.test.mjs](../../../tests/petz/perf-phase5-weather-and-publication.test.mjs)).
+
 ### Frames sent as their writes
 
 In the worker runtime a frame travelled to the page as a snapshot of the game's whole display canvas
@@ -1288,6 +1296,67 @@ When a full-width motion capture overlaps an earlier paint, the stock WASM compo
 A stock WASM motion mask with exactly one changed pixel updates one depth word directly. In a 64 by 20 clip, this removes a 64-word row copy and its temporary typed-array view. The bottom-up bitmap fixture checks the published ownership map against the changed pixel location.
 
 The coordinator ran all five focused depth regressions successfully. These checks cover depth ownership in the compositor. They do not measure end-to-end gameplay frame time.
+
+### LUT-exact WebGL2 display-list poses and worker synchronization
+
+When `gpuDrawing` is active (`createBrowserFramePresenter` with `gpuDrawing === null` or `gpuDrawing.enabled`),
+[browser-frame-producer.js](../../../web/petz/browser-frame-producer.js) enables structured pose display lists in
+[browser-ballz-pose-frames.js](../../../web/petz/browser-ballz-pose-frames.js) and suppresses spawning the separate
+CPU pose replica worker. Instead of copying 250 KiB of native heap records per pet and software-rasterizing two extra
+Ballz poses per tick, [browser-scene-display-list.js](../../../web/petz/browser-scene-display-list.js) snapshots compact
+pose endpoints backed by `SharedArrayBuffer` circle lookup tables (`global663530` and `global663328`), breed topology
+and 8-bit fur textures. On the page,
+[browser-webgl2-scene-renderer.js](../../../web/petz/browser-webgl2-scene-renderer.js) compiles the interpolated
+primitive stream (`458310` depth sort and shading hysteresis, `467500` circle modes and `466920` parent-clipped
+paintballs and irises, `458740` 3D fur orientation, `4684a0` tapered lines and fuzz, and `467bf0` whiskers) and
+draws it with instanced pure-integer GLSL ES 3.00 shaders inside the single `WebGL2RenderingContext` owned by
+[browser-frame-gpu.js](../../../web/petz/browser-frame-gpu.js), occluded against `uBase` and higher moving layers.
+Its pure-integer CPU twin `evaluateBallzScenePoseCpu` feeds the initial 32-frame GPU parity verification and any
+WebGL context-loss fallback. Verified byte-for-byte against `createNativeBallzDrawing` across live two-cat Family Room
+ticks in [perf-phase2-webgl2-display-list.test.mjs](../../../tests/petz/perf-phase2-webgl2-display-list.test.mjs).
+
+On the worker bridge, gameplay pointer and key events on the native client surface apply `preventDefault` and focus
+synchronously on the page and post asynchronously without entering the 250 ms `Atomics.wait` spin-lock
+([browser-remote-objects.js](../../../web/petz/browser-remote-objects.js),
+[browser-application-client-input.js](../../../web/petz/browser-application-client-input.js)). Worker tick state uses
+shared atomic words (`BROWSER_REMOTE_STATE_WORD`, `BROWSER_REMOTE_TICK_WORD`, `BROWSER_REMOTE_CAR_WORD` in
+[browser-remote-channel.js](../../../web/petz/browser-remote-channel.js)) while diagnostic `publishSnapshot` posts at
+1 Hz, and `managedIdle` in [browser-frame-producer.js](../../../web/petz/browser-frame-producer.js) wakes on
+timer/frame boundary notifications instead of a continuous 2 ms polling timer. Inside the 20 Hz tick,
+[native-world-update.js](../../../web/petz/native-world-update.js),
+[native-pet-update.js](../../../web/petz/native-pet-update.js),
+[native-goal-candidate-filters.js](../../../web/petz/native-goal-candidate-filters.js) and
+[native-pet-state-dispatch.js](../../../web/petz/native-pet-state-dispatch.js) reuse world-scoped dispatch tables and
+singletons across ticks and execute steady-state phases synchronously unless an inner task yields a continuation
+([perf-phase3-sync-simulation.test.mjs](../../../tests/petz/perf-phase3-sync-simulation.test.mjs)).
+
+For crowded outdoor weather and widescreen playrooms,
+[browser-frame-gpu.js](../../../web/petz/browser-frame-gpu.js) packs 32 or more sliding motion layers into one RGB
+atlas upload and one mask atlas upload on the CPU and draws all erase and ink quads in a single instanced WebGL2 draw
+call (`LAYER_INST_VERT` and `LAYER_INST_FRAG`), while
+[browser-frame-display.js](../../../web/petz/browser-frame-display.js) retains one widescreen scratch buffer up to
+8 MiB for CPU fallback composition. On the worker,
+[browser-worker-canvas.js](../../../web/petz/browser-worker-canvas.js) and
+[browser-surface-platform.js](../../../web/petz/browser-surface-platform.js) maintain a live `Uint8ClampedArray`
+shadow plane for unattached recordable `OffscreenCanvas` displays, serving producer motion and pose readbacks from JS
+memory without `getImageData` stalls and deferring native `putImageData` uploads to a single dirty-rectangle flush
+only when a full `ImageBitmap` snapshot or 2D vector draw requires the `OffscreenCanvas` backing. Inside frame
+publication and weather updates,
+[native-world-frame-publication.js](../../../web/petz/native-world-frame-publication.js),
+[native-world-frame-actor-drawing.js](../../../web/petz/native-world-frame-actor-drawing.js),
+[native-pet-drawing.js](../../../web/petz/native-pet-drawing.js),
+[native-frame-reference.js](../../../web/petz/native-frame-reference.js),
+[native-texture-drawing.js](../../../web/petz/native-texture-drawing.js),
+[native-weather-update.js](../../../web/petz/native-weather-update.js),
+[native-weather-dormancy.js](../../../web/petz/native-weather-dormancy.js) and
+[native-alpo-draw-point.js](../../../web/petz/native-alpo-draw-point.js) scan and retire canonical actor, dirty-region
+and empty `BallState` bytes directly, clip canonical `XDrawPort` sprite draws in one `DataView` pass, re-park settled
+widescreen weather particles with heap-backed `ShlGlobals`, defer stack-frame record projections until an actor
+actually draws, clip scenery `beforeFixture` snapshots to sprite bounds in
+[native-rare-weather-drawing.js](../../../web/petz/native-rare-weather-drawing.js), and keep falling raindrops and
+snowflakes on allocation-free scalar motion capture in
+[browser-frame-motion.js](../../../web/petz/browser-frame-motion.js)
+([perf-phase5-weather-and-publication.test.mjs](../../../tests/petz/perf-phase5-weather-and-publication.test.mjs)).
 
 ## Bugs
 

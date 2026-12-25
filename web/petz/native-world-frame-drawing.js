@@ -1,5 +1,5 @@
 import {WIDE_ROOM_WING} from './wide-room-geometry.js';
-import { nativeRuntimeMemoryFor } from '../shared/native-runtime-memory.js';
+import { nativeRuntimeMemoryFor, nativeRuntimeSpan } from '../shared/native-runtime-memory.js';
 import { createNativeHeapRecordViews } from './native-actor-storage.js';
 import { createNativeSurfaceBlit } from './native-surface-blit.js';
 import { invokeNativeFramePublicationVirtual } from './native-surface-virtuals.js';
@@ -86,6 +86,13 @@ export function createNativeWorldFrameDrawing(world) {
     }
   }
   function bufferCopy(renderer, destination, dirty) {
+    const span = nativeRuntimeSpan(renderer);
+    if (span !== null && span.direct() && span.length >= 0xbc && !((span.bytes.byteOffset + span.offset) & 3)) {
+      const o = span.offset;
+      if (span.bytes[o + 0xb4] !== 0) virtual(destination, 0x18, dirty, span.data.getInt32(o + 0xb0, true));
+      else call('blitNativeFramePublicationSurface', span.resolvePointer(span.data.getUint32(o + 8, true)), destination, dirty, dirty, 0);
+      return dirty;
+    }
     const s = state(renderer);
     if (s.flagb4 !== 0) virtual(destination, 0x18, dirty, s.fieldb0);
     else call('blitNativeFramePublicationSurface', s.field8, destination, dirty, dirty, 0);

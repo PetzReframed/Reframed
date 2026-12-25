@@ -17,7 +17,7 @@ import {createNativeToySceneMembership} from './native-toy-scene-membership.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
 import {createNativeAreaLookup} from './native-area-lookup.js';
 import {createNativeToyDrawing} from './native-toy-drawing.js';
-import {nativeStackStorage} from './native-stack-storage.js';
+import {appendNativeFilmstripWord,nativeStackStorage} from './native-stack-storage.js';
 import {compressNativeStack} from './native-stack-compress.js';
 import {nativeBackYardTables} from './native-back-yard-construction.js';
 // The Back Yard's two prop classes.
@@ -64,7 +64,7 @@ export function createNativeBackYardProps(world){
  const register=actor=>use('registerNativeBackYardProp',a=>createNativePetUtilitySprites(a,world).register(a),actor); //Oberon::AddAlpo 4cdca0
  const strip=(actor,library)=>{const allocation=allocate(0x150);try{return use('constructNativePetz5Filmstrip',(r,l)=>films.construct(r,l),allocation,library);}catch(e){if(Number.isInteger(e?.nativeCode))call('freeNativePetConstruction',allocation);throw e;}};
  // Petz5Filmstrip::PushFrame 435d00 (signed16 index after stack compression).
- function pushFrame(film,index){compressNativeStack(nativeStackStorage(film.field114));const stack=nativeStackStorage(film.field114),count=stack.field90;stack.words[count]=(index<<16)>>16;stack.field90=(stack.field90+1)|0;}
+ function pushFrame(film,index){compressNativeStack(nativeStackStorage(film.field114));const stack=nativeStackStorage(film.field114),count=stack.field90,frame=(index<<16)>>16;if(!appendNativeFilmstripWord(stack,count,frame))stack.words[count]=frame;stack.field90=(stack.field90+1)|0;}
  const jumpTo=(film,name)=>{const index=(frames.find(film,name)<<16)>>16;if(index>=0)frames.select(film,frames.find(film,name));}; //GetCommentIndex 435010, JumpCut 434fe0
  const night=()=>(world.global66a820.flag220&255)!==0; //g_Oberon +10 (the current Area) +220
  // Inline in InitTempAlpo 100031b2..10003257: AlpoSprite::AlpoSprite(0) with the module tables; +366a = 1.

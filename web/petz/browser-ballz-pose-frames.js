@@ -25,6 +25,7 @@ import {createNativeBallzDrawing} from './native-ballz-drawing.js';
 import {createNativeBallFrameStorage} from './native-ball-frame-construction.js';
 import {NativeRandom} from './goal-selection.js';
 import {BALLZ_POSE_SIZES,ballzPoseRect,ballzPoseStepArea,ballzPoseLerp,interpolateBallzPose,poseWordView} from './browser-ballz-pose-interpolation.js';
+import {snapshotBallzSceneBeforeDraw,finalizeBallzScenePose} from './browser-scene-display-list.js';
 export {BALLZ_POSE_SIZES,ballzPoseRect,ballzPoseStepArea,ballzPoseLerp,interpolateBallzPose};
 
 const {FRAME_BYTES,STATE_BYTES,POINT_BYTES,MAX_BALLS,MARGIN}=BALLZ_POSE_SIZES,MAX_STEP=24;
@@ -48,7 +49,7 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
  // can supply continuity across the header and both intermediate phases.
  // Diagnostics can keep an entry (and its previous/current snapshots) and
  // change coordinates even after the next capture. These sets retain neither.
- const continuousPairs=new WeakSet(),privateLocalSnapshots=new WeakSet(),exposed=new WeakSet();
+ const continuousPairs=new WeakSet(),privateLocalSnapshots=new WeakSet(),exposed=new WeakSet(),sceneUnsupportedActors=new WeakSet(),sceneFailures=new WeakMap();
  let hasExposedSnapshots=false,inspectedActors;
  let privateWorkerCoordinates,reusableCoordinates;
  const nativeSlice=Uint8Array.prototype.slice,nativeSet=Uint8Array.prototype.set,nativeSubarray=Uint8Array.prototype.subarray;
@@ -80,7 +81,7 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
  // capture(actor, ballz, destination, state) copies the pet's replica bytes for a continuous step and returns that part
  // of its job, or null; recordLocks() notes the blocks the native draw locks; drawn(actor, previous, current)
  // receives the two snapshots of the step.
- let remote=null,reportsWorkerCopies=false,spent=0;
+ let remote=null,reportsWorkerCopies=false,spent=0,scenePosesActive=false;
  const skip=reason=>{skipped[reason]=(skipped[reason]??0)+1;return null;};
  function presentation(){
   if(storage)return storage;
@@ -223,14 +224,16 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
   const count=(ballz.field150+ballz.field10c0)|0,points=frame.field544;
   if(count<=0||count>MAX_BALLS||!points)return;
   const surfaceBefore=heap.bytes(destination).slice(),m=mapping(destination,surfaceBefore);if(!m)return;
+  const sceneBefore=scenePosesActive&&!hasExposedSnapshots&&!inspectedActors?.has(actor)&&!sceneUnsupportedActors.has(actor)
+   ?snapshotBallzSceneBeforeDraw(world,heap,ballz,destination,state):null;
   // The replica has one palette. Repaint multi-palette outfits with the local pose renderer.
-  const away=!world.nativePetPalettes?.parts&&remote?.wants(actor,ballz)===true;
+  const away=!sceneBefore&&!world.nativePetPalettes?.parts&&remote?.wants(actor,ballz)===true;
   const frameSource=frame.bytes,privateFrame=away?reportsWorkerCopies&&privateWorkerSlice(frameSource):ordinarySlice(frameSource),frameCopy=frameSource.slice(0,FRAME_BYTES);
   const privatePoints=privateFrame&&(away?privateWorkerSlice(points):ordinarySlice(points)),pointCopy=points.slice(0,count*POINT_BYTES);
   const stateSource=heap.bytes(state),privateState=!away&&privatePoints&&ordinarySlice(stateSource),stateCopy=stateSource.slice(0,STATE_BYTES);
-  const snapshot={epoch,ballz,destination,count,surfaceBefore,ox:m.ox,oy:m.oy,replica:null,
+  const snapshot={epoch,ballz,destination,count,surfaceBefore,ox:m.ox,oy:m.oy,replica:null,sceneBefore,scenePose:null,
    frame:frameCopy,points:pointCopy,state:stateCopy,bounds:{field0:bounds.field0,field4:bounds.field4,field8:bounds.field8,fieldc:bounds.fieldc},
-   action:actor.execution?.field302c,ballzBefore:away?null:heap.bytes(ballz).slice(),texturesBefore:away?null:snapshotDrawingStorage(ballz,count),draws:[],area:null,under:null,native:null};
+   action:actor.execution?.field302c,ballzBefore:(away||sceneBefore)?null:heap.bytes(ballz).slice(),texturesBefore:(away||sceneBefore)?null:snapshotDrawingStorage(ballz,count),draws:[],area:null,under:null,native:null};
   if(privateState)privateLocalSnapshots.add(snapshot);
   if(away&&privatePoints){
    if(!privateWorkerCoordinates){
@@ -271,6 +274,21 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
     for(let y=0;y<a.height;y++)native.set(rowCapture.rows[y],y*stride);
     snapshot.native=native;
    }else snapshot.native=read(m,a);
+  }
+  if(snapshot.sceneBefore){
+   if(snapshot.native){
+    const entry=poses.get(actor);
+    if(entry?.previous&&continuous(entry.previous,snapshot)){
+     snapshot.scenePose=finalizeBallzScenePose(world,heap,actor,snapshot.ballz,entry.previous,snapshot,snapshot.sceneBefore);
+     if(snapshot.scenePose)sceneFailures.delete(actor);
+     else{
+      const fails=(sceneFailures.get(actor)??0)+1;
+      sceneFailures.set(actor,fails);
+      if(fails>=3)sceneUnsupportedActors.add(actor);
+     }
+    }
+   }
+   snapshot.sceneBefore=null;
   }
   if(snapshot.replica){
    if(snapshot.native){
@@ -422,6 +440,8 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
  // rendering: whether a Ballz draw running now is one of render()'s in-between poses, not the game's own.
  return {observe,drawn,render,setCapturing,drawnActors,discardDrawnActors:()=>observed.clear(),sameBitmap,get capturing(){return capturing;},get rendering(){return rendering;},
   setRemote(value,{reportsCopies=false}={}){remote=value;reportsWorkerCopies=reportsCopies;},
+  setScenePoses(on){scenePosesActive=Boolean(on);},
+  get scenePoses(){return scenePosesActive;},
   // Headers need only geometry. Returning these numbers keeps the copies of
   // the coordinates private if the worker resumes with the next observation.
   stepArea(actor){const e=poses.get(actor);return e?.previous?ballzPoseStepArea(e.previous.bounds,e.current.bounds):null;},
@@ -434,7 +454,7 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
   },
   continuous:actor=>{const entry=poses.get(actor);return entryContinuous(entry,entry?.previous,entry?.current);},
   // The current pose's area, underlay and native pixels (regression checks).
-  current:actor=>{const c=poses.get(actor)?.current;if(!c?.area)return null;return {...c.area,under:c.under,native:c.native,destination:c.destination,ox:c.ox,oy:c.oy,local:c.ballzBefore!==null};},
+  current:actor=>{const c=poses.get(actor)?.current;if(!c?.area)return null;return {...c.area,under:c.under,native:c.native,destination:c.destination,ox:c.ox,oy:c.oy,local:c.ballzBefore!==null,scenePose:c.scenePose??null};},
   // Milliseconds the capture took since the previous call (the pose drawing worker's budget rule).
   captureSpent(){const value=spent;spent=0;return value;},
   // Recent native Ballz draw cost in milliseconds, or null before the first draw.

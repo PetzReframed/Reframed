@@ -1,4 +1,4 @@
-import { nativeBallzDwords } from "./native-ballz-storage.js";
+import { readNativeBallzDword } from "./native-ballz-storage.js";
 import { nativeRuntimeMemoryFor } from "../shared/native-runtime-memory.js";
 // Original Petz 5.exe: 8679424 bytes; SHA256
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -69,6 +69,7 @@ const indexAt = (array, index, name) => {
     || index < 0 || index >= array.length) fail(`${name}[${index}]`);
   return array[index];
 };
+const readGroupIndex = (array, index) => indexAt(array, index, "field138");
 const traversalLimit = 65536;
 
 export function createNativeRawFrameRelease(actor, world) {
@@ -94,7 +95,7 @@ export function createNativeRawFrameRelease(actor, world) {
         const localIndex = (frame - signed(current.field158, "field158")) | 0;
         const header = record(call("lockRawFrameMemory", key(current.field164), false, false),
           "a locked raw frame header");
-        const groupIndex = signed(indexAt(nativeBallzDwords(current.field138), localIndex, "field138"), "group index");
+        const groupIndex = signed(readNativeBallzDword(current.field138, localIndex, readGroupIndex), "group index");
         const groupKey = key(indexAt(header.field496, groupIndex, "field496"));
         call("unlockRawFrameMemory", groupKey);
         call("unlockRawFrameMemory", key(current.field164));

@@ -38,11 +38,13 @@ export function hasNativeParticleChecks(world) {
   const active = Object.getOwnPropertyDescriptor(world, 'nativeWeatherDormancy')?.value;
   const original = particleChecks.get(active);
   return !!original && Object.getOwnPropertyDescriptor(active, 'particle')?.value === original.particle &&
-    Object.getOwnPropertyDescriptor(active, 'unavailableByte')?.value === original.unavailableByte;
+    Object.getOwnPropertyDescriptor(active, 'unavailableByte')?.value === original.unavailableByte &&
+    Object.getOwnPropertyDescriptor(active, 'particleData')?.value === original.particleData &&
+    Object.getOwnPropertyDescriptor(active, 'parkedData')?.value === original.parkedData;
 }
 
 export function createNativeWeatherDormancy(world, {enabled = true} = {}) {
-  let on = enabled === true, draws = 0;
+  let on = enabled === true, draws = 0, version = 0;
   // falling: a falling particle's bytes view, kept from its first falling
   // update. A particle's storage is freed only by its maker's destructor
   // (4f0d60/4f12e0 through 4f04f0/4f07c0, native-weather-destruction.js),
@@ -50,9 +52,20 @@ export function createNativeWeatherDormancy(world, {enabled = true} = {}) {
   const parked = new Map(), idle = new WeakMap(), falling = new WeakMap();
   const view = actor => parked.get(actor)?.data ?? falling.get(actor);
   const screen = () => {
-    const shell = world.getShlGlobals?.(), r = shell?.field2ac;
-    if (!r) return null;
-    return {left: r.field0 ?? r.left, top: r.field4 ?? r.top, right: r.field8 ?? r.right, bottom: r.fieldc ?? r.bottom};
+    const shell = world.getShlGlobals?.();
+    if (!shell) return null;
+    const heap = nativeRuntimeMemoryFor(shell);
+    if (heap) {
+      const b = heap.bytes(shell);
+      if (b.length >= 0x2bc) {
+        const d = nativeByteDataView(b);
+        return {left: d.getInt32(0x2ac, true), top: d.getInt32(0x2b0, true), right: d.getInt32(0x2b4, true), bottom: d.getInt32(0x2b8, true)};
+      }
+    }
+    const r = shell.field2ac;
+    if (r && typeof r === 'object') return {left: r.field0 ?? r.left, top: r.field4 ?? r.top, right: r.field8 ?? r.right, bottom: r.fieldc ?? r.bottom};
+    if (Number.isInteger(r)) return {left: r, top: shell.field2b0, right: shell.field2b4, bottom: shell.field2b8};
+    return null;
   };
   // The fixed point of the skipped passes, read from the particle's bytes.
   function settled(actor) {
@@ -60,7 +73,7 @@ export function createNativeWeatherDormancy(world, {enabled = true} = {}) {
     if (!memory || !nativeWeatherParticleKind(actor.execution?.field0)) return 'not a particle';
     const bytes = memory.bytes(actor);
     if (bytes.length < 0x3c84) return 'not a particle';
-    const d = new DataView(bytes.buffer, bytes.byteOffset, bytes.length), I = o => d.getInt32(o, true), B = o => bytes[o];
+    const d = nativeByteDataView(bytes), I = o => d.getInt32(o, true), B = o => bytes[o];
     if (B(0x3c74) || B(0x3c75)) return 'falling'; // idle
     if (I(0x3c38) || I(0x3c48) || I(0x3c58)) return 'held'; // no holder, held or carried reference
     if (B(0x3667) || B(0x3669) || B(0x3666) !== 1 || B(0x3690) !== 1 || B(0x3b9c)) return 'input, physics or history'; // no input, no physics; history flags
@@ -79,15 +92,15 @@ export function createNativeWeatherDormancy(world, {enabled = true} = {}) {
     if (I(0x3ba4) !== 8) return 'history';
     const history = actor.execution.field3ba0, ring = history ? memory.bytes(history) : null;
     if (!ring || ring.length < 128) return 'history';
-    const h = new DataView(ring.buffer, ring.byteOffset, 128);
+    const h = nativeByteDataView(ring);
     for (let e = 0; e < 128; e += 16) if (h.getInt32(e, true) !== left || h.getInt32(e + 4, true) !== top || h.getInt32(e + 8, true) !== right || h.getInt32(e + 12, true) !== bottom) return 'history';
     // AdvanceToNextBallState (47e700) at its fixed point: equal but the counter.
     if (B(0x2d48) !== 1 || B(0x2d49) !== 1 || I(NEXT_BALL_STATE + 4) !== ((I(BALL_STATE + 4) + 1) | 0)) return 'ball state';
     // DWORD 57 is each state's own reference list: both empty, nothing to copy.
     for (let i = 0; i < BALL_STATE_DWORDS; i++) if (i !== 1 && i !== 57 && I(BALL_STATE + i * 4) !== I(NEXT_BALL_STATE + i * 4)) return 'ball state';
     for (const list of [memory.readPointer(actor, BALL_STATE + 0xe4), memory.readPointer(actor, NEXT_BALL_STATE + 0xe4)]) if (list?.field4 !== 0) return 'ball state';
-    // Nothing to draw: an empty rectangle, or one off the screen.
-    if (left < right && top < bottom) {
+    // Nothing to draw: an empty rectangle, one off the screen, or an idle widescreen particle (+74 skips !+3c75).
+    if (left < right && top < bottom && !world.wideRoomActive?.()) {
       const r = screen(); if (!r) return 'visible';
       if (left < r.right && top < r.bottom && right > r.left && bottom > r.top) return 'visible';
     }
@@ -96,6 +109,7 @@ export function createNativeWeatherDormancy(world, {enabled = true} = {}) {
   function wake(actor) {
     const entry = parked.get(actor); if (entry === undefined) return;
     parked.delete(actor); idle.delete(actor);
+    version++;
     const missed = (draws - entry.draws) | 0, d = entry.data;
     if (missed !== 0) {
       d.setInt32(BALL_STATE + 4, (d.getInt32(BALL_STATE + 4, true) + missed) | 0, true);
@@ -104,8 +118,10 @@ export function createNativeWeatherDormancy(world, {enabled = true} = {}) {
   }
   const dormancy = {
     get enabled() { return on; },
+    get version() { return version; },
     setEnabled(value) {
       on = value === true;
+      version++;
       if (!on) for (const actor of [...parked.keys()]) wake(actor);
     },
     parked: actor => parked.has(actor),
@@ -115,16 +131,16 @@ export function createNativeWeatherDormancy(world, {enabled = true} = {}) {
       if (!on || parked.has(actor)) return;
       const n = (idle.get(actor) ?? 0) + 1; idle.set(actor, n);
       if (n < IDLE_UPDATES) return;
-      const entry = settled(actor); if (typeof entry !== 'string') parked.set(actor, entry);
+      const entry = settled(actor); if (typeof entry !== 'string') { parked.set(actor, entry); version++; }
     },
-    active(actor) { idle.delete(actor); if (!falling.has(actor)) falling.set(actor, nativeByteDataView(nativeRuntimeMemoryFor(actor).bytes(actor))); },
+    active(actor) { idle.delete(actor); if (!falling.has(actor)) { falling.set(actor, nativeByteDataView(nativeRuntimeMemoryFor(actor).bytes(actor))); version++; } },
     // A weather particle (parked or falling) whose own Host has no children:
     // scene order's nested sort of that Host (4c1ce0 on an empty Host) changes
     // nothing but its temporary vector, so it is skipped while the setting is on.
     hostless(actor) { if (!on) return false; const d = view(actor); return d !== undefined && d.byteLength > 0x3438 && d.getUint8(0x3438) === 0; },
     wake,
     // The particle is destroyed (its maker or Area exits): nothing to restore.
-    forget(actor) { parked.delete(actor); idle.delete(actor); falling.delete(actor); },
+    forget(actor) { const wasParked = parked.delete(actor), wasFalling = falling.delete(actor); idle.delete(actor); if (wasParked || wasFalling) version++; },
     // Why an idle particle is not parked (for tests): the failed condition, or null.
     why: actor => { const entry = settled(actor); return typeof entry === 'string' ? entry : null; },
     row: actor => parked.get(actor)?.row,
@@ -134,6 +150,8 @@ export function createNativeWeatherDormancy(world, {enabled = true} = {}) {
     // modules): its pet, kind, character and basket answers are 0 (its table's
     // class) and its +68 is its byte +1c8, read here without its record.
     particle: actor => on && (parked.has(actor) || falling.has(actor)),
+    particleData: actor => on ? (parked.get(actor)?.data ?? falling.get(actor)) : undefined,
+    parkedData: actor => on ? parked.get(actor)?.data : undefined,
     unavailableByte: actor => view(actor).getUint8(0x1c8) !== 0,
     // Physics collision collection (4a9ac0) passes a weather particle by: it
     // reads its ordinal, speed and adjective 0 (4 or 5) and links and unlinks
@@ -144,6 +162,6 @@ export function createNativeWeatherDormancy(world, {enabled = true} = {}) {
     // A publish whose pending region drew (and AfterDrew) every listed actor.
     afterDraw() { if (parked.size !== 0) draws = (draws + 1) | 0; },
   };
-  particleChecks.set(dormancy, {particle: dormancy.particle, unavailableByte: dormancy.unavailableByte});
+  particleChecks.set(dormancy, {particle: dormancy.particle, unavailableByte: dormancy.unavailableByte, particleData: dormancy.particleData, parkedData: dormancy.parkedData});
   return dormancy;
 }

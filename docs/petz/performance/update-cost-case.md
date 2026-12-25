@@ -162,6 +162,14 @@ Case profile; the change has no new frame timing.
   and stores its pointer on every call (one token), moves the slider rectangle, and writes `+3e38`/`+3e39` and
   `+43a8`; leaving the call out changes
   [pointer token numbering](native-records.md#pointer-token-numbering).
+  On stock 24-bit `XDrawPort` (`0x5aa34c`) surfaces, [native-case-drawing.js](../../../web/petz/native-case-drawing.js)
+  retains a composited Case pixel layer (`caseLayerCache`) keyed by the Case dimensions, clip, button states, slider
+  geometry, theme colors, palette hash, slot icons and translated label bytes. On a cache hit it still executes the
+  one-byte vector allocation, pointer store, `+3e38`/`+3e39`/`+43a8` updates and `nativeCaseControls` notification,
+  then blits the cached Case layer instead of re-decoding the RLE sprites, row slices and text. Custom world drawing
+  overrides and non-stock surfaces bypass the cache. Verified in
+  [perf-phase1-bleed-stop.test.mjs](../../../tests/petz/perf-phase1-bleed-stop.test.mjs) and
+  [native-case-drawing-integration.test.mjs](../../../tests/petz/native-case-drawing-integration.test.mjs).
 - About 1 ms on each frame in the texture sprite path (`native-texture-drawing.js`, `native-texture-sprite.js`:
   kernel 0.35, plus about 0.45 of call and validation glue) and 0.3 in the Adoption Door drawing. These belong to
   other files (see [texture drawing glue](ballz-drawing.md#texture-drawing-glue)).
@@ -259,7 +267,10 @@ On average 42 to 45 Host saves per capture were skipped.
 The cheaper reuse test: the checkpoint's cost per update follows how often idle time lets it run (2.34 → 2.30 ms on
 the main runtime and 2.22 → 1.86 on the worker in the profile of the previous section), so a per-capture measure is
 better. Node scene bench, two interleaved rounds, median ms per capture: in the Back Yard (353 actors) 1.45–1.54 →
-1.22–1.23; in the Family Room 0.51–0.54 → 0.41–0.42. The stored data and the checkpoint schedule are unchanged.
+1.22–1.23; in the Family Room 0.51–0.54 → 0.41–0.42. The stored data and the checkpoint schedule are unchanged. In
+[browser-native-application.js](../../../web/petz/browser-native-application.js), `idleCheckpoint` also enforces a
+minimum two-second interval between clean background checkpoints unless option storage is dirty, preventing repeated
+world-checkpoint walks on every 50 ms tick when `checkpointCost` is smaller than the remaining timer delay.
 
 ### How the checkpoint changes were verified
 
