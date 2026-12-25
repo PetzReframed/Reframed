@@ -3515,7 +3515,7 @@
   "petEditor.refusal.model.paintColor": "Paint Ballz color exceeds the breed palette",
   "petEditor.refusal.model.paintValues": "Paint Ballz requires 11 or 12 finite values per marking",
   "petEditor.refusal.model.paintIntegers": "Paint Ballz indices, size, materials and projection flag must be signed 32-bit integers",
-  "petEditor.refusal.model.paintParent": "Paint Ballz requires an existing parent and size from 0 through 100 percent",
+  "petEditor.refusal.model.paintParent": "Paint Ballz requires an existing parent ball",
   "petEditor.refusal.model.paintDirection": "Paint Ballz direction must have a finite nonzero length",
   "petEditor.refusal.model.paintFill": "Paint Ballz requires a palette fill and a valid texture index or -1",
   "petEditor.refusal.model.rowValues": "Invalid [{section}] row: expected at least {minimum} finite values",

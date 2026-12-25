@@ -208,6 +208,7 @@ and [offline modules](../../../tests/petz/petz-player-modules.test.mjs).
 
 ## Bugs
 
+- [Bred and hexed pets failed to load or draw in Petz Player](bugs/port/player-bred-and-hexed-pets.md)
 - [A blank custom link blocked both exports without an error](bugs/port/player-custom-link.md)
 - [Thick outlines formed spikes on Petz Player labels](bugs/port/player-label-outline.md)
 - [Toyz drifted across the pen after a throw](bugs/port/player-toy-motion.md)

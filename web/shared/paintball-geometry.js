@@ -8,8 +8,8 @@ const round = value => Math.sign(value) * Math.floor(Math.abs(value) + .5);
 export function nativePaintballGeometry({ parentExtent, sizePercent, direction, project = true, cancelledDirection = false,
   rotation = [0, 0, 0], headRotation = null, torsoRotation = null, actorYaw = 0, cameraAngle = 0, actorRotation = null }, history = null) {
   if (!Number.isInteger(parentExtent) || parentExtent < 0 || parentExtent > 128 ||
-      !Number.isInteger(sizePercent) || sizePercent < 0 || sizePercent > 100 || typeof project !== "boolean") {
-    throw new Error("Paintball geometry requires parent extent 0..128, size 0..100 percent and a boolean projection flag.");
+      !Number.isInteger(sizePercent) || sizePercent < -0x80000000 || sizePercent > 0x7fffffff || typeof project !== "boolean") {
+    throw new Error("Paintball geometry requires parent extent 0..128, a signed 32-bit size percentage and a boolean projection flag.");
   }
   if (!Array.isArray(direction) || direction.length !== 3 ||
       ![0, 1, 2].every(i => Number.isFinite(direction[i]))) {
@@ -39,15 +39,15 @@ export function nativePaintballGeometry({ parentExtent, sizePercent, direction, 
       round(z * Math.cos(radians) - x * Math.sin(radians))];
   }
   if (parentSize < 4) return null;
-  let diameter = Math.trunc(Math.imul(sizePercent, parentSize) / 100);
+  let diameter = Math.trunc(Math.imul(sizePercent, parentSize) / 100) | 0;
   const [x, y, z] = point;
   if (project) {
     if (z >= 0) return null;
-    diameter = Math.trunc(Math.imul(diameter, Math.min(radius, (-z) | 0)) / radius);
+    diameter = Math.trunc(Math.imul(diameter, Math.min(radius, (-z) | 0)) / radius) | 0;
     if (diameter <= 1) return null;
   }
   if (diameter < 1) return null;
-  const extent = diameter + 1, half = Math.trunc(extent / 2);
+  const extent = (diameter + 1) | 0, half = Math.trunc(extent / 2);
   const rejected = z > 0 && x === 0 && y === 0;
   let center = rejected ? [0, 0] : [x, y];
   if (z > 0 && !rejected) {
@@ -85,7 +85,7 @@ export function preparePaintballFrames(model, cameraAngle = 0, history = [], par
       Array.from(model.frameRadii).some(row => !Array.isArray(row) || row.length !== count ||
         Array.from(row).some(radius => !Number.isInteger(radius) || radius < 0 || radius > 64)) ||
       Array.from(model.frameRotations).some(row => !Array.isArray(row) || row.length !== count) ||
-      !Array.isArray(markings) || markings.length > 512) {
+      !Array.isArray(markings) || markings.length > 4096) {
     throw new Error("Paintball preparation requires bounded, aligned native radii, rotations and markings.");
   }
   if (!Number.isFinite(cameraAngle) || (model.motionFrames !== undefined &&

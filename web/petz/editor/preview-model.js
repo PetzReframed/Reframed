@@ -54,24 +54,33 @@ export const BODY_GROUPS = Object.freeze(["body balls", "right leg balls", "left
 const HEAD_PIVOTS = Object.freeze({ cat: 24, dog: 52 });
 const inHead = category => NATIVE_HEAD_FLAGS[category] === 1;
 const inFeet = category => category >= 4 && category <= 7;
+// 470a5f initializes all 14 added-ball words before reading columns; column 6 is discarded scratch.
+const ADD_BALL_DEFAULTS = Object.freeze([-1, 0, 0, 0, 248, -1, 0, 0, -1, -1, 0, 0, 0, -1, -1]);
+const looseAddBallRow = line => {
+  const parsed = numbers(line);
+  return ADD_BALL_DEFAULTS.map((fallback, index) => index < parsed.length ? whole(Math.trunc(parsed[index])) : fallback);
+};
+const looseBallOutline = mode => mode === -4 ? -1 : mode < -4 ? 1 : mode;
+const looseTextureIndex = (index, count) => !Number.isInteger(index) || index < -1 || index >= count ? -1 : index;
 
 // One of the pet's definitions, checked as the server's individual preview checks it. label: its life stage, "adult"
 // or "juvenile".
-export function previewDefinition(text, label, species) {
+export function previewDefinition(text, label, species, { loose = false } = {}) {
   if (typeof text !== "string" || !text || text.length > MAX_DEFINITION || text.includes("\0")) {
     fail(`model.${label}Length`, { max: MAX_DEFINITION });
   }
   let bytes;
   try { bytes = encodeLnzText(text); } catch { fail(`model.${label}Text`); }
-  if (text.split(/\r\n|\r|\n/).some(line => line.split(";", 1)[0].trim().startsWith("#"))) {
+  if (!loose && text.split(/\r\n|\r|\n/).some(line => line.split(/;|\/\//, 1)[0].trim().startsWith("#"))) {
     fail("model.variations");
   }
   const sections = lnzSections(bytes);
-  if (rows(sections, "default linez file").length) {
+  if (rows(sections, "default linez file").length && (!loose || rows(sections, "ballz info").length !== 67)) {
     fail("model.inheritance");
   }
   const own = sections.get("species");
-  if (!own || own.length !== 1 || own[0] !== (species === "cat" ? "1" : "2")) {
+  if (!own || own.length !== 1 || whole(Math.trunc(numbers(own[0])[0])) !== (species === "cat" ? 1 : 2) ||
+      (!loose && own[0] !== (species === "cat" ? "1" : "2"))) {
     fail("model.species");
   }
   if (rows(sections, "add ball").length + rows(sections, "ballz info").length > 512) {
@@ -82,24 +91,36 @@ export function previewDefinition(text, label, species) {
 
 // Saved rows normally include 256 256. The player's loose rows can omit both dimensions,
 // as in native-lnz-texture-row.js, or specify a bounded tiling area.
-export function previewTextureList(sections, { looseTextures = false } = {}) {
-  const size = value => looseTextures ? /^\d{1,4}$/.test(value) && +value >= 1 && +value <= 1024 : value === "256";
-  const definitions = rows(sections, "texture list").map(row => {
-    // The native reader also accepts a comma between the two dimensions.
-    const parts = (looseTextures ? row.replace(/,\s*(?=\d+$)/, " ") : row).split(/\s+/);
-    const valid = looseTextures && parts.length === 2 || parts.length === 4 && size(parts[2]) && size(parts[3]);
-    if (!valid || parts[1].length > 3) {
+export function previewTextureList(sections, { looseTextures = false, loose = false } = {}) {
+  const size = value => looseTextures ? /^\d{1,4}$/.test(value) && +value >= (loose ? 0 : 1) && +value <= 1024 : value === "256";
+  const sourceRows = loose ? rows(sections, "texture list").filter(row => !/^\s*end(?:\s|$)/i.test(row))
+    : rows(sections, "texture list");
+  const definitions = sourceRows.map(row => {
+    // The native reader also accepts commas between fields.
+    const normalized = loose ? row.replace(/,/g, " ").trim() : looseTextures ? row.replace(/,\s*(?=\d+$)/, " ") : row;
+    const parts = normalized.split(/\s+/);
+    const valid = looseTextures && parts.length === 2 ||
+      (loose ? parts.length >= 4 : parts.length === 4) && size(parts[2]) && size(parts[3]);
+    if (!valid || (!loose && parts[1].length > 3)) {
       fail("model.textureFields");
     }
-    const match = /^(\S+\.bmp)\s+(-?\d+)$/i.exec(`${parts[0]} ${parts[1]}`);
-    if (!match) fail("model.textureRow", { row: `${parts[0]} ${parts[1]}` });
+    const match = /^(\S+\.bmp)\s+([+-]?\d+)$/i.exec(`${parts[0]} ${parts[1]}`);
+    if (!match || (!loose && parts[1].startsWith("+"))) fail("model.textureRow", { row: `${parts[0]} ${parts[1]}` });
     const file = match[1].slice(Math.max(match[1].lastIndexOf("\\"), match[1].lastIndexOf("/")) + 1);
-    const mode = Number(match[2]);
+    let mode = Number(match[2]);
+    if (loose && int32(mode)) {
+      // 46dfc0 maps negative modes to unremapped (0) and other modes outside 10..149 to band 0 (10).
+      if (mode < 0) mode = 0;
+      else if ((mode >= 2 && mode < 10) || mode >= 150) mode = 10;
+    }
     if (mode < 0 || mode >= 150 || (mode >= 2 && mode < 10)) fail("model.remapMode", { mode });
     const definition = { name: file.slice(0, -4).toUpperCase(), mode };
-    if (parts.length === 4 && (parts[2] !== "256" || parts[3] !== "256")) {
-      definition.width = Number(parts[2]);
-      definition.height = Number(parts[3]);
+    if (parts.length >= 4) {
+      const width = Number(parts[2]) || 256, height = Number(parts[3]) || 256;
+      if (width !== 256 || height !== 256) {
+        definition.width = width;
+        definition.height = height;
+      }
     }
     return definition;
   });
@@ -144,32 +165,36 @@ function legExtensionSpecs(sections) {
   return result;
 }
 
-function thinFatSpecs(sections, ballCount) {
+function thinFatSpecs(sections, ballCount, { loose = false } = {}) {
   if (!Number.isInteger(ballCount) || ballCount < 1 || ballCount > 512) fail("model.thinFatBalls");
   const list = rows(sections, "thin/fat");
   if (list.length > 512) fail("model.thinFatRows");
-  return list.map(row => {
+  const result = [];
+  for (const row of list) {
     const values = numbers(row);
     if (values.length !== 3 || !values.every(int32)) fail("model.thinFatRow");
     const [ball, thin, fat] = values.map(whole);
-    if (ball < 0 || ball >= ballCount) fail("model.thinFatBall");
-    return { ball, thin, fat };
-  });
+    if (ball < 0 || ball >= (loose ? 512 : ballCount)) fail("model.thinFatBall");
+    if (ball < ballCount) result.push({ ball, thin, fat });
+  }
+  return result;
 }
 
-function sizeOverrideSpecs(sections, ballCount) {
+function sizeOverrideSpecs(sections, ballCount, { loose = false } = {}) {
   if (!Number.isInteger(ballCount) || ballCount < 1 || ballCount > 512) {
     fail("model.overrideBalls");
   }
   const list = rows(sections, "ball size override");
   if (list.length > 512) fail("model.overrideRows");
-  return list.map(row => {
+  const result = [];
+  for (const row of list) {
     const values = numbers(row);
     if (values.length !== 2 || !values.every(int32)) fail("model.overrideRow");
     const [ball, size] = values.map(whole);
-    if (ball < 0 || ball >= ballCount) fail("model.overrideBall");
-    return { ball, size };
-  });
+    if (ball < 0 || ball >= (loose ? 512 : ballCount)) fail("model.overrideBall");
+    if (ball < ballCount) result.push({ ball, size });
+  }
+  return result;
 }
 
 function defaultScaleSpecs(sections) {
@@ -197,64 +222,71 @@ function earExtensionSpecs(sections) {
   return { percent: whole(values[0]) };
 }
 
-function whiskerSpecs(sections, count) {
+function whiskerSpecs(sections, count, { loose = false } = {}) {
   const list = rows(sections, "whiskers");
-  if (!Number.isInteger(count) || count < 1 || count > 512 || list.length > 16) {
+  if (!Number.isInteger(count) || count < 1 || count > 512 || (!loose && list.length > 16)) {
     fail("model.whiskers");
   }
   const result = [];
-  for (const line of list) {
+  for (const line of list.slice(0, 16)) {
     const row = numbers(line);
-    if (![2, 3].includes(row.length) || !row.every(int32)) fail("model.whiskerRow");
+    if ((loose ? row.length < 2 : ![2, 3].includes(row.length)) || !row.slice(0, 3).every(int32)) fail("model.whiskerRow");
     const [start, end] = row.map(whole);
-    if (start < 0 || start >= count || end < 0 || end >= count) fail("model.whiskerEnd");
+    if (start < 0 || start >= (loose ? 512 : count) || end < 0 || end >= (loose ? 512 : count)) fail("model.whiskerEnd");
     if (start === end) break;
-    result.push({ start, end });
+    if (start < count && end < count) result.push({ start, end });
   }
   return result;
 }
 
-function moveSpecs(sections, count) {
+function moveSpecs(sections, count, { loose = false } = {}) {
   const list = rows(sections, "move");
   if (!Number.isInteger(count) || count < 1 || count > 256 || list.length > 512) {
     fail("model.moves");
   }
-  return list.map(line => {
-    const row = numbers(line).map(whole);
-    if (![4, 5].includes(row.length) || !row.every(Number.isInteger)) fail("model.moveRow");
-    const target = row[0], reference = row.length === 5 ? row[4] : target;
-    if (target < 0 || target >= count || reference < 0 || reference >= count) {
+  const result = [];
+  for (const line of list) {
+    const parsed = numbers(line);
+    const row = loose ? parsed.slice(0, 5).map(v => whole(Math.trunc(v))) : parsed.map(whole);
+    if ((loose ? row.length < 4 : ![4, 5].includes(row.length)) || !row.every(Number.isInteger)) fail("model.moveRow");
+    const target = row[0], reference = row.length >= 5 ? row[4] : target;
+    if (target < 0 || target >= (loose ? 512 : count) || reference < 0 || reference >= (loose ? 512 : count)) {
       fail("model.moveBalls");
     }
+    if (target >= count || reference >= count) continue;
     const offset = row.slice(1, 4);
     if (offset.some(value => value < -32768 || value > 32767)) fail("model.moveOffset");
-    return { target, reference, offset };
-  });
+    result.push({ target, reference, offset });
+  }
+  return result;
 }
 
-function projectBallSpecs(sections, count) {
+function projectBallSpecs(sections, count, { loose = false } = {}) {
   const list = rows(sections, "project ball");
   if (!Number.isInteger(count) || count < 1 || count > 512 || list.length > 512) {
     fail("model.projections");
   }
-  return list.map(line => {
-    const row = numbers(line).map(whole);
+  const result = [];
+  for (const line of list) {
+    const parsed = numbers(line);
+    const row = loose ? parsed.slice(0, 3).map(v => whole(Math.trunc(v))) : parsed.map(whole);
     if (row.length !== 3 || !row.every(Number.isInteger)) fail("model.projectRow");
     const [anchor, target, percent] = row;
-    if (anchor < 0 || anchor >= count || target < 0 || target >= count) fail("model.projectEnd");
+    if (anchor < 0 || anchor >= (loose ? 512 : count) || target < 0 || target >= (loose ? 512 : count)) fail("model.projectEnd");
     if (!int32(percent)) fail("model.projectPercent");
-    return { anchor, target, percent };
-  });
+    if (anchor < count && target < count) result.push({ anchor, target, percent });
+  }
+  return result;
 }
 
-function addedAnatomySpecs(sections, baseCount) {
+function addedAnatomySpecs(sections, baseCount, { loose = false } = {}) {
   if (!Number.isInteger(baseCount) || baseCount < 1 || baseCount > 256) fail("model.addedBase");
   const list = rows(sections, "add ball");
   if (list.length + baseCount > 512) fail("model.addedTotal");
   const result = [];
   list.forEach((line, index) => {
-    const row = numbers(line);
-    if (row.length < 13 || row.length > 15 || !row.every(int32)) fail("model.addedRow");
+    const row = loose ? looseAddBallRow(line) : numbers(line);
+    if ((!loose && (row.length < 13 || row.length > 15)) || !row.every(int32)) fail("model.addedRow");
     let parent = whole(row[0]), offset = row.slice(1, 4).map(whole);
     if (parent < 0 || parent >= baseCount + index) fail("model.addedParent");
     if (parent >= baseCount) {
@@ -267,7 +299,7 @@ function addedAnatomySpecs(sections, baseCount) {
     }
     result.push({ parent, offset, fuzz: whole(row[7]), sizeValue: whole(row[10]) });
   });
-  for (const override of sizeOverrideSpecs(sections, baseCount + result.length)) {
+  for (const override of sizeOverrideSpecs(sections, baseCount + result.length, { loose })) {
     if (override.ball >= baseCount) result[override.ball - baseCount].sizeValue = override.size;
   }
   return result;
@@ -275,16 +307,20 @@ function addedAnatomySpecs(sections, baseCount) {
 
 // [Key Balls] as server/petz/assets.py _key_ball_references reads them: the master's rows, replaced by the definition's
 // when it has the section; the first number of each row is a base ball, or negative for none.
-function keyBalls(master, definition, count, slots) {
+function keyBalls(master, definition, count, slots, { loose = false } = {}) {
   let references = slots.map(() => -1);
   for (const sections of [master, definition]) {
     const rows = sections.get('key balls');
     if (!rows) continue;
     references = slots.map(row => {
       if (rows.length <= row) return -1;
-      const value = numbers(rows[row])[0];
-      if (!int32(value) || value >= count) throw Error('A [Key Balls] row is neither a base ball nor a negative none.');
-      return value;
+      const raw = numbers(rows[row])[0];
+      if (loose) {
+        const value = raw === undefined ? 0 : whole(Math.trunc(raw));
+        return !int32(value) || value >= count ? -1 : value;
+      }
+      if (!int32(raw) || raw >= count) throw Error('A [Key Balls] row is neither a base ball nor a negative none.');
+      return raw;
     });
   }
   return references;
@@ -292,13 +328,17 @@ function keyBalls(master, definition, count, slots) {
 // The head's members as server/petz/assets.py head_rotation_specs finds them: the base head balls, each added ball of a
 // head body area (its own column, else its parent's; a head ball added takes the area of the last line neighbour of
 // another area, lines read from the last), and the whisker ends.
-function headMembers(base, definition) {
+function headMembers(base, definition, { loose = false } = {}) {
   const count = base.baseBallCount, categories = [...NATIVE_BASE_BODY_AREAS[base.species]];
   (definition.get('add ball') ?? []).forEach((line, index) => {
-    const values = numbers(line), area = values[11], parent = base.attachments.balls[index]?.parent;
-    if (values.length < 13 || !Number.isInteger(area) || area < 0 || area > 20) throw Error('An added ball of the head needs a body area from 0 to 20.');
+    const values = loose ? looseAddBallRow(line) : numbers(line), area = values[11];
+    const parent = base.attachments.balls[index]?.parent;
+    if (values.length < 13 || !int32(area) || (!loose && (area < 0 || area > 20))) {
+      throw Error('An added ball of the head needs a body area from 0 to 20.');
+    }
     if (!Number.isInteger(parent) || parent < 0 || parent >= count + index) throw Error('An added ball of the head needs an earlier parent ball.');
-    categories.push(area || categories[parent]);
+    const omitted = base.attachments.balls[index]?.omitted;
+    categories.push(area === 0 && (!loose || !omitted) ? categories[parent] : whole(area));
   });
   const lines = [...base.lines, ...base.attachments.lines];
   for (let ball = count; ball < categories.length; ball++) {
@@ -312,6 +352,16 @@ function headMembers(base, definition) {
     }
     categories[ball] = area;
   }
+  const versions = rows(definition, 'lnz version');
+  if (versions.length === 1 && (Number.parseInt(versions[0], 10) || 0) > 1) {
+    BODY_GROUPS.forEach((name, index) => {
+      if (name === null) return;
+      for (const row of rows(definition, name)) {
+        const ball = whole(Math.trunc(numbers(row)[0]));
+        if (ball >= count && ball < categories.length) categories[ball] = index + 1;
+      }
+    });
+  }
   const members = new Set(base.head.balls);
   for (let ball = count; ball < categories.length; ball++) if (inHead(categories[ball])) members.add(ball);
   for (const { end } of [...base.whiskers, ...base.attachments.whiskers]) members.add(end);
@@ -319,20 +369,22 @@ function headMembers(base, definition) {
 }
 
 // Read these keys only for renderers that turn the head, sort balls by depth or shade the coat.
-export function previewPassSpecs(base, definition, masterSections) {
-  const count = base.baseBallCount, order = keyBalls(masterSections, definition, count, [0, 3, 6, 4, 5]), neck = keyBalls(masterSections, definition, count, [2])[0];
+export function previewPassSpecs(base, definition, masterSections, { loose = false } = {}) {
+  const count = base.baseBallCount;
+  const order = keyBalls(masterSections, definition, count, [0, 3, 6, 4, 5], { loose });
+  const neck = keyBalls(masterSections, definition, count, [2], { loose })[0];
   // Scalar LNZ fields use the signed decimal prefix of the first row.
   const slope = definition.get("z shade slope")?.[0] ?? masterSections.get("z shade slope")?.[0];
   const contrast = Number.parseInt(slope, 10) || 0;
   if (!int32(contrast)) fail("model.integers", { section: "Z Shade Slope", count: 1 });
   return { depthOrder: { headBall: order[0], mouthBalls: order.slice(1) },
-    shading: { referenceBalls: keyBalls(masterSections, definition, count, [1, 8]), contrast },
-    headRotation: { pivot: neck >= 0 ? neck : null, balls: headMembers(base, definition) } };
+    shading: { referenceBalls: keyBalls(masterSections, definition, count, [1, 8], { loose }), contrast },
+    headRotation: { pivot: neck >= 0 ? neck : null, balls: headMembers(base, definition, { loose }) } };
 }
 
 // Head or feet enlargement: percentage and balance, the members (the body categories the area selects, after the
 // definition's own group rows from LNZ version 2 and its whisker ends), BHD sizes and the breed's size offsets.
-function enlargementSpecs(sections, species, sizes, area) {
+function enlargementSpecs(sections, species, sizes, area, { loose = false } = {}) {
   const areas = NATIVE_BASE_BODY_AREAS[species];
   if (!areas || sizes.length !== 67) fail(`model.${area}Skeleton`);
   const integers = (line, count, label) => {
@@ -365,7 +417,7 @@ function enlargementSpecs(sections, species, sizes, area) {
       }
     });
   }
-  for (const whisker of whiskerSpecs(sections, 512)) {
+  for (const whisker of whiskerSpecs(sections, 512, { loose })) {
     if (whisker.end < sizes.length) {
       bodyAreas[whisker.end] = 14;
       if (area === "head") members.add(whisker.end);
@@ -375,13 +427,14 @@ function enlargementSpecs(sections, species, sizes, area) {
   const offsets = rows(sections, "ballz info").map(row => {
     const values = numbers(row);
     if (values.length < 6) fail(`model.${area}Offsets`);
-    if (!int32(values[5])) fail("model.sizeValue");
-    return whole(values[5]);
+    const offset = loose ? whole(Math.trunc(values[5])) : values[5];
+    if (!int32(offset)) fail("model.sizeValue");
+    return whole(offset);
   });
   if (offsets.length !== sizes.length || sizes.some(size => !Number.isInteger(size) || size < -32768 || size > 32767)) {
     fail(`model.${area}Sizes`);
   }
-  for (const row of sizeOverrideSpecs(sections, sizes.length + rows(sections, "add ball").length)) {
+  for (const row of sizeOverrideSpecs(sections, sizes.length + rows(sections, "add ball").length, { loose })) {
     if (row.ball < sizes.length) offsets[row.ball] = row.size;
   }
   return { percent, balance, ...(area === "head" ? { pivot: HEAD_PIVOTS[species], bodyAreas } : {}),
@@ -418,40 +471,51 @@ function eyeSpecs(master, sections, balls, colors) {
     lidColor: drawn(color), colorIndex: color, defaultColorIndex: color, material };
 }
 
-function paintballSpecs(sections, ballCount, colors) {
+function paintballSpecs(sections, ballCount, colors, { loose = false, textureCount = rows(sections, "texture list").length } = {}) {
   const list = rows(sections, "paint ballz");
-  if (list.length > 512) fail("model.paintCount");
-  const textures = rows(sections, "texture list").length;
+  if (list.length > (loose ? 4096 : 512)) fail("model.paintCount");
   const paintColor = value => {
     if (value === -1) return null;
     const resolved = nativeDefinitionColor(value);
     if (value < 0 || value > 255 || resolved < 0 || resolved >= colors.length) fail("model.paintColor");
     return colors[resolved];
   };
-  return list.map(line => {
+  const result = [];
+  for (const line of list) {
     const row = numbers(line, "paint ballz");
     if (![11, 12].includes(row.length) || !row.every(Number.isFinite)) fail("model.paintValues");
     if (row.some((value, index) => (index < 2 || index >= 5) && !int32(value))) {
       fail("model.paintIntegers");
     }
     const ball = whole(row[0]), percent = whole(row[1]);
-    if (ball < 0 || ball >= ballCount || percent < 0 || percent > 100) {
+    if (ball < 0 || ball >= (loose ? 512 : ballCount)) {
       fail("model.paintParent");
     }
+    if (ball >= ballCount) continue;
     const length = Math.hypot(row[2], row[3], row[4]);
-    if (length === 0 || !Number.isFinite(length)) fail("model.paintDirection");
-    const [fill, edge, fuzz, outline, group, texture] = row.slice(5, 11).map(whole);
-    if (fill < 0 || texture < -1 || texture >= textures) fail("model.paintFill");
+    if (length === 0 || !Number.isFinite(length)) {
+      if (loose && length === 0) continue;
+      fail("model.paintDirection");
+    }
+    let [fill, edge, fuzz, outline, group, texture] = row.slice(5, 11).map(whole);
+    if (loose) {
+      texture = looseTextureIndex(texture, textureCount);
+      if (outline < -4) outline = -4;
+      if (group >= 15) group = -1;
+    }
+    if (fill < 0 || texture < -1 || texture >= textureCount) fail("model.paintFill");
     const color = paintColor(fill), outlineColor = paintColor(edge);
-    return { ball, sizePercent: percent, direction: row.slice(2, 5), colorIndex: fill, color,
+    result.push({ ball, sizePercent: percent, direction: row.slice(2, 5), colorIndex: fill, color,
       outlineColorIndex: edge, outlineColor: [-1, -3, -4].includes(outline) ? null : outlineColor,
-      fuzz, outline, colorGroup: group, texture, project: row.length === 12 ? row[11] !== 0 : true };
-  });
+      fuzz, outline, colorGroup: group, texture, project: row.length === 12 ? row[11] !== 0 : true });
+  }
+  return result;
 }
 
 // assets.py breed_geometry: balls (base, then added), omissions, Move as fixed shifts of the decoded frames (the base
 // frames the model keeps), Linez, whiskers and paint markings.
-function breedGeometry(sections, sizes, frames, colors, enableTransparency = false) {
+function breedGeometry(sections, sizes, frames, colors, enableTransparency = false,
+  { loose = false, textureCount = rows(sections, "texture list").length } = {}) {
   const rowValues = (section, line, minimum) => {
     const row = numbers(line);
     if (row.length < minimum || !row.every(Number.isFinite)) fail("model.rowValues", { section, minimum });
@@ -474,30 +538,47 @@ function breedGeometry(sections, sizes, frames, colors, enableTransparency = fal
     value === -1 && mode !== -1 && mode !== -3 ? colors[0] : color(value, true);
   const base = rows(sections, "ballz info").map(line => rowValues("Ballz Info", line, 8));
   if (base.length !== sizes.length) fail("model.ballzCount");
-  const balls = base.map((row, ball) => ({
-    radius: Math.max(0, (sizes[ball] + row[5]) / 2),
-    color: color(row[0]), colorIndex: nativeDefinitionColor(Math.trunc(row[0])), outlineColor: outlineColor(row[1], row[4]),
-    ...(enableTransparency && { outlineColorIndex: row[1] }),
-    fuzz: row[3], outline: row[4], texture: row[7], visible: true, omitted: false, parent: null,
-  }));
+  const balls = base.map((rawRow, ball) => {
+    const row = loose ? rawRow.map(v => whole(Math.trunc(v))) : rawRow;
+    const outline = loose ? looseBallOutline(row[4]) : row[4];
+    const texture = loose ? looseTextureIndex(row[7], textureCount) : row[7];
+    return {
+      radius: Math.max(0, (sizes[ball] + row[5]) / 2),
+      color: color(row[0]), colorIndex: nativeDefinitionColor(Math.trunc(row[0])),
+      outlineColor: outlineColor(row[1], row[4]),
+      ...(enableTransparency && { outlineColorIndex: row[1] }),
+      fuzz: row[3], outline, texture, visible: true, omitted: false, parent: null,
+    };
+  });
   for (const line of rows(sections, "add ball")) {
-    const row = rowValues("Add Ball", line, 13);
-    const parent = index(row[0], balls.length, "addballParent");
-    const reference = row.length >= 15 && row[14] !== -1 ? index(row[14], sizes.length, "sizeReference") : null;
+    const row = loose ? looseAddBallRow(line) : rowValues("Add Ball", line, 13);
+    let parent = index(row[0], balls.length, "addballParent"), offset = row.slice(1, 4);
+    if (loose && parent >= sizes.length) {
+      const previous = balls[parent];
+      parent = previous.parent;
+      offset = offset.map((value, axis) => (value + previous.offset[axis]) | 0);
+    }
+    const hasReference = loose ? row[14] >= 0 : row.length >= 15 && row[14] !== -1;
+    const reference = hasReference ? index(row[14], sizes.length, "sizeReference") : null;
     const diameter = row[10] + (reference !== null ? balls[reference].radius * 2 : 0);
-    if (diameter < 0 && reference === null && row[10] !== -1) fail("model.addedDiameter");
+    if (!loose && diameter < 0 && reference === null && row[10] !== -1) fail("model.addedDiameter");
+    const outline = loose ? looseBallOutline(row[9]) : row[9];
+    const rawTexture = row.length >= 14 ? row[13] : -1;
+    const texture = loose ? looseTextureIndex(rawTexture, textureCount) : rawTexture;
     balls.push({
       radius: Math.max(0, diameter / 2), sizeValue: row[10],
       color: color(row[4]), colorIndex: nativeDefinitionColor(Math.trunc(row[4])),
       outlineColor: outlineColor(row[5], row[9]), fuzz: row[7],
       ...(enableTransparency && { outlineColorIndex: row[5] }),
-      outline: row[9], texture: row.length >= 14 ? row[13] : -1,
-      visible: row[12] === 0, omitted: false, parent, offset: row.slice(1, 4),
-      addGroup: row[12], sizeReference: reference,
+      outline, texture,
+      visible: row[12] === 0, omitted: false, parent, offset,
+      addGroup: loose && row[12] !== 0 ? 1 : row[12], sizeReference: reference,
     });
   }
   for (const line of rows(sections, "omissions")) {
-    const ball = balls[index(rowValues("Omissions", line, 1)[0], balls.length, "omittedBall")];
+    const raw = rowValues("Omissions", line, 1)[0], id = loose ? whole(Math.trunc(raw)) : raw;
+    if (loose && Number.isInteger(id) && id >= balls.length && id < 512) continue;
+    const ball = balls[index(id, balls.length, "omittedBall")];
     ball.visible = false;
     ball.omitted = true;
   }
@@ -505,47 +586,69 @@ function breedGeometry(sections, sizes, frames, colors, enableTransparency = fal
   const points = frames.map(frame => frame.map(point => [...point]));
   if (!points.length || points.some(frame => frame.length !== sizes.length)) fail("model.frame");
   for (const line of rows(sections, "move")) {
-    const row = rowValues("Move", line, 4), ball = index(row[0], sizes.length, "movedBall");
+    const row = rowValues("Move", line, 4), id = loose ? whole(Math.trunc(row[0])) : row[0];
+    if (loose && Number.isInteger(id) && id >= sizes.length && id < 512) continue;
+    const ball = index(id, sizes.length, "movedBall");
     for (const frame of points) for (let axis = 0; axis < 3; axis++) frame[ball][axis] += row[axis + 1];
   }
   const before = sections.has("draw linez before ballz") ? sections.get("draw linez before ballz") : ["1"];
   const beforeValues = before.length === 1 ? numbers(before[0]) : [];
   if (beforeValues.length !== 1 || !int32(beforeValues[0])) fail("model.drawLinezBefore");
   const defaultDrawAfter = beforeValues[0] === 0;
+  const thicknessRow = rows(sections, "default linez thickness")[0];
+  const defaultThickness = thicknessRow !== undefined ? (Number.parseInt(thicknessRow, 10) || 0) : 100;
   // The game keeps at most 512 lines (the LnZ's line records, 40 bytes each from +37d4 to +87d4).
   const linez = rows(sections, "linez");
-  if (linez.length > 512) fail("model.linezCount");
-  const lines = linez.map(line => {
-    const row = rowValues("Linez", line, 8);
+  if (!loose && linez.length > 512) fail("model.linezCount");
+  const lines = [];
+  for (const line of linez) {
+    let row = rowValues("Linez", line, loose ? 2 : 8);
+    if (loose) {
+      row = row.map(v => whole(Math.trunc(v)));
+      const defaults = [0, 0, 0, -1, 244, 244, defaultThickness, defaultThickness];
+      if (row.length < 8) row = [...row, ...defaults.slice(row.length)];
+      if (row[0] >= 0 && row[0] < 512 && row[1] >= 0 && row[1] < 512 &&
+          (row[0] >= balls.length || row[1] >= balls.length || balls[row[0]].omitted || balls[row[1]].omitted)) {
+        continue;
+      }
+    }
     const start = index(row[0], balls.length, "lineStart"), end = index(row[1], balls.length, "lineEnd");
-    if (Math.min(row[6], row[7]) < 0) fail("model.lineThickness");
-    const textureBall = row[3] === -1 ? start : row[3] === -2 ? end : null;
+    if (!loose && Math.min(row[6], row[7]) < 0) fail("model.lineThickness");
+    const fill = loose && row[3] < -1 ? -2 : row[3];
+    const textureBall = fill === -1 ? start : fill === -2 ? end : null;
     let drawAfter = defaultDrawAfter;
     if (row.length > 9) {
       if (!int32(row[9])) fail("model.lineDrawAfter");
       if (row[9] !== -1) drawAfter = row[9] !== 0;
     }
-    return {
+    const hiddenOutline = loose && row.length > 8 && ![-2, -1, 0, 1].includes(row[8]);
+    const startWidth = hiddenOutline ? 0 : Math.max(0, row[6]) / 100;
+    const endWidth = hiddenOutline ? 0 : Math.max(0, row[7]) / 100;
+    lines.push({
       start, end, fuzz: row[2],
-      color: textureBall !== null ? balls[textureBall].color : color(row[3]),
-      textureBall, colorIndex: nativeDefinitionColor(Math.trunc(row[3])),
-      leftColor: color(row[4], true), rightColor: color(row[5], true),
+      color: textureBall !== null ? balls[textureBall].color : color(fill),
+      textureBall, colorIndex: nativeDefinitionColor(Math.trunc(fill)),
+      leftColor: color(loose && row[4] < -1 ? -1 : row[4], true),
+      rightColor: color(loose && row[5] < -1 ? -1 : row[5], true),
       ...(enableTransparency && { leftColorIndex: row[4], rightColorIndex: row[5] }),
-      startWidth: row[6] / 100, endWidth: row[7] / 100, drawAfter, extra: row.slice(8),
-    };
-  });
-  const whiskers = whiskerSpecs(sections, balls.length);
+      startWidth, endWidth, drawAfter, extra: hiddenOutline ? [-1] : row.slice(8),
+    });
+  }
+  if (lines.length > 512) fail("model.linezCount");
+  const whiskers = whiskerSpecs(sections, balls.length, { loose });
   for (const whisker of whiskers) balls[whisker.end].whiskerTip = true;
   return { baseBallCount: sizes.length, balls, lines, whiskers, frames: points,
-    paintballs: paintballSpecs(sections, balls.length, colors) };
+    paintballs: paintballSpecs(sections, balls.length, colors, { loose, textureCount }) };
 }
 
-function anatomyParameters(sections, species, sizes, ballCount, added) {
-  const head = enlargementSpecs(sections, species, sizes, "head"), feet = enlargementSpecs(sections, species, sizes, "feet");
+function anatomyParameters(sections, species, sizes, ballCount, added, { loose = false } = {}) {
+  const head = enlargementSpecs(sections, species, sizes, "head", { loose });
+  const feet = enlargementSpecs(sections, species, sizes, "feet", { loose });
   return { extensions: extensionSpecs(sections), legs: legExtensionSpecs(sections), ears: earExtensionSpecs(sections),
     head: { percent: head.percent, balance: head.balance }, feet: { percent: feet.percent, balance: feet.balance },
-    sizeOffsets: head.sizeOffsets, moves: moveSpecs(sections, sizes.length),
-    thinFat: thinFatSpecs(sections, ballCount), projections: projectBallSpecs(sections, ballCount), added };
+    sizeOffsets: head.sizeOffsets, moves: moveSpecs(sections, sizes.length, { loose }),
+    thinFat: thinFatSpecs(sections, ballCount, { loose }),
+    projections: projectBallSpecs(sections, ballCount, { loose }), added };
 }
 
 // native-lnz-loading.js reads one integer per line, replacing the master's whole list if the section is present.
@@ -567,7 +670,7 @@ function applyNoTextureRotate(balls, adult, master) {
 // frame rotations, frame flags and size changes). adult, juvenile and master are section maps; directory the decoded
 // species BHD, group the animation's BDT bytes, palette the breed's colours.
 export function assemblePreviewModel({ species, file, adult, juvenile, master, directory, group, animation, palette,
-  enableTransparency = false }) {
+  enableTransparency = false, loose = false, textureCount }) {
   const animations = directory.groups;
   if (!Number.isInteger(animation) || animation < 0 || animation >= animations.length) {
     fail("model.animation", { last: animations.length - 1 });
@@ -575,10 +678,10 @@ export function assemblePreviewModel({ species, file, adult, juvenile, master, d
   const sizes = directory.sizes;
   const frames = animations[animation].map(offset => decodeRawBallFrame(group, offset, sizes.length).points);
   if (!frames.length) fail("model.frames");
-  const geometry = breedGeometry(adult, sizes, frames, palette, enableTransparency);
+  const geometry = breedGeometry(adult, sizes, frames, palette, enableTransparency, { loose, textureCount });
   const count = geometry.baseBallCount, first = animation === 0 ? 0 : directory.groupEnds[animation - 1];
-  const head = enlargementSpecs(adult, species, sizes, "head");
-  const overrides = sizeOverrideSpecs(adult, geometry.balls.length);
+  const head = enlargementSpecs(adult, species, sizes, "head", { loose });
+  const overrides = sizeOverrideSpecs(adult, geometry.balls.length, { loose });
   let balls = geometry.balls;
   if (overrides.length) {
     balls = balls.map(ball => ({ ...ball }));
@@ -617,10 +720,11 @@ export function assemblePreviewModel({ species, file, adult, juvenile, master, d
     limitations: [], palette,
     extensions: extensionSpecs(adult), legs: legExtensionSpecs(adult), head,
     eyes: eyeSpecs(master, adult, own, palette),
-    ears: earExtensionSpecs(adult), feet: enlargementSpecs(adult, species, sizes, "feet"), scales: defaultScaleSpecs(adult),
+    ears: earExtensionSpecs(adult), feet: enlargementSpecs(adult, species, sizes, "feet", { loose }),
+    scales: defaultScaleSpecs(adult),
     sizing: { baseSizes: [...sizes], sizeOffsets: [...head.sizeOffsets], drawSmallBalls: drawSmallBalls(adult), overrides,
-      thinFat: thinFatSpecs(adult, geometry.balls.length) },
-    moves: moveSpecs(adult, count), projections: projectBallSpecs(adult, geometry.balls.length),
+      thinFat: thinFatSpecs(adult, geometry.balls.length, { loose }) },
+    moves: moveSpecs(adult, count, { loose }), projections: projectBallSpecs(adult, geometry.balls.length, { loose }),
     attachments: {
       balls: balls.slice(count), lines: addedLines,
       ...(linePositions && { linePositions }),
@@ -630,13 +734,14 @@ export function assemblePreviewModel({ species, file, adult, juvenile, master, d
     },
   };
   // The juvenile definition is checked as a complete geometry of the same skeleton.
-  const child = breedGeometry(juvenile, sizes, [frames[0]], palette);
-  const adultAdded = addedAnatomySpecs(adult, sizes.length), juvenileAdded = addedAnatomySpecs(juvenile, sizes.length);
+  const child = breedGeometry(juvenile, sizes, [frames[0]], palette, false, { loose });
+  const adultAdded = addedAnatomySpecs(adult, sizes.length, { loose });
+  const juvenileAdded = addedAnatomySpecs(juvenile, sizes.length, { loose });
   model.ageScales = {
     scope: "partial-anatomy", adult: defaultScaleSpecs(adult), juvenile: defaultScaleSpecs(juvenile),
     anatomy: {
-      adult: anatomyParameters(adult, species, sizes, sizes.length + adultAdded.length, adultAdded),
-      juvenile: { ...anatomyParameters(juvenile, species, sizes, sizes.length + juvenileAdded.length, juvenileAdded),
+      adult: anatomyParameters(adult, species, sizes, sizes.length + adultAdded.length, adultAdded, { loose }),
+      juvenile: { ...anatomyParameters(juvenile, species, sizes, sizes.length + juvenileAdded.length, juvenileAdded, { loose }),
         baseFuzz: child.balls.slice(0, count).map(ball => ball.fuzz),
         paintballs: child.paintballs.map(({ ball, sizePercent, direction, fuzz }) => ({ ball, sizePercent, direction, fuzz })) },
     },
@@ -646,7 +751,7 @@ export function assemblePreviewModel({ species, file, adult, juvenile, master, d
 
 // The coat textures the model draws, as [texture index, colour] pairs in order: visible balls but whisker tips, line
 // coats of a line's endpoint, paint markings; colours 10 to 149 only.
-export function previewTextureRequests(model, textureCount) {
+export function previewTextureRequests(model, textureCount, { loose = false } = {}) {
   const balls = [...model.balls, ...model.attachments.balls], requests = new Map();
   const add = (index, color) => requests.set(`${index}:${color}`, [index, color]);
   for (const ball of balls) {
@@ -671,7 +776,7 @@ export function previewTextureRequests(model, textureCount) {
     const ball = balls[mark.ball];
     if (ball.visible && !ball.whiskerTip && mark.texture >= 0 && mark.colorIndex >= 10 && mark.colorIndex < 150) add(mark.texture, mark.colorIndex);
   }
-  if (requests.size > 64) fail("model.textureLimit");
+  if (!loose && requests.size > 64) fail("model.textureLimit");
   return [...requests.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
 }
 
@@ -731,14 +836,19 @@ function readBitmap(bytes, texture = null) {
 }
 
 // assets.py breed_palette: the colours of the breed module's first 8-bit bitmap, in the module's resource order.
-export function breedPalette(moduleBytes, file) {
+export function breedPalette(moduleBytes, file, fallbackPalette = null) {
+  let small = null;
   for (const resource of readBreedModule(moduleBytes).resources) {
     if (resource.type !== "BMP") continue;
     const bytes = moduleBytes.subarray(resource.offset, resource.offset + resource.size), layout = bitmapLayout(bytes);
     if (layout.bits !== 8) continue;
     if (layout.header !== 40) fail("model.breedBitmap");
-    return bitmapColors(layout);
+    const colors = bitmapColors(layout);
+    if (colors.length >= 245) return colors;
+    small ??= colors;
   }
+  if (fallbackPalette) return fallbackPalette;
+  if (small) return small;
   return fail("model.breedPalette", { file });
 }
 
@@ -821,7 +931,7 @@ export function previewTextureSources(requests, definitions, bitmaps, palette) {
 // refusal) or "undrawn" (port tool, tools/petz/pet_picture: as the game draws a ball whose texture did not load, without
 // it, in its colour, native-lnz-textures.js reportNativeLnzTextureLoadFailure); the load names those it left out.
 export function createPreviewModels(source, { missingTextures = "refuse", paletteOverride = null,
-  looseTextures = false, enableTransparency = false } = {}) {
+  defaultPalette = null, looseTextures = false, loose = false, enableTransparency = false } = {}) {
   if (typeof source !== "function") throw new TypeError("The editor's preview requires the game's resources.");
   if (missingTextures !== "refuse" && missingTextures !== "undrawn") {
     throw new TypeError("The editor's preview requires a missing-texture mode.");
@@ -838,8 +948,9 @@ export function createPreviewModels(source, { missingTextures = "refuse", palett
     signal?.throwIfAborted();
     const species = breed?.species;
     if (species !== "cat" && species !== "dog") fail("model.breedSpecies");
-    const definitions = { adult: previewDefinition(adult, "adult", species), juvenile: previewDefinition(juvenile, "juvenile", species) };
-    const textures = previewTextureList(definitions.adult, { looseTextures });
+    const definitions = { adult: previewDefinition(adult, "adult", species, { loose }),
+      juvenile: previewDefinition(juvenile, "juvenile", species, { loose }) };
+    const textures = previewTextureList(definitions.adult, { looseTextures, loose });
     const names = [...new Set(textures.map(texture => texture.name))];
     const kind = species.toUpperCase();
     const answer = await read(breed, { module: !palettes.has(breed.id), resources: [
@@ -850,7 +961,7 @@ export function createPreviewModels(source, { missingTextures = "refuse", palett
     const file = breed.container.slice(breed.container.lastIndexOf("/") + 1);
     if (!palettes.has(breed.id)) {
       if (!(answer.module instanceof Uint8Array)) fail("model.noModule");
-      palettes.set(breed.id, breedPalette(answer.module, file));
+      palettes.set(breed.id, breedPalette(answer.module, file, defaultPalette));
     }
     // Palette swaps affect drawing. Texture decoding still uses the breed's original colour indices.
     const originalPalette = palettes.get(breed.id), palette = paletteOverride ?? originalPalette;
@@ -868,7 +979,7 @@ export function createPreviewModels(source, { missingTextures = "refuse", palett
     const masterBytes = found.get(`LNZ:${kind}MASTER`)?.[1];
     const group = library("BDT", `${kind}${animation}`), master = masterBytes ? lnzSections(masterBytes) : new Map();
     const assembled = assemblePreviewModel({ species, file, ...definitions, master, directory, group, animation, palette,
-      enableTransparency });
+      enableTransparency, loose, textureCount: textures.length });
     const bitmaps = new Map(names.map(name => [name, found.get(`BMP:${name}`) ?? []]));
     const lacking = new Set(missingTextures === "undrawn"
       ? textures.flatMap(({ name }, index) => bitmaps.get(name).some(bytes => bytes instanceof Uint8Array) ? [] : [index]) : []);
@@ -876,7 +987,7 @@ export function createPreviewModels(source, { missingTextures = "refuse", palett
     const compact = lacking.size ? { ...assembled, balls: assembled.balls.map(bare), paintballs: assembled.paintballs.map(bare),
       attachments: { ...assembled.attachments, balls: assembled.attachments.balls.map(bare),
         paintballs: assembled.attachments.paintballs.map(bare) } } : assembled;
-    const requests = previewTextureRequests(compact, textures.length);
+    const requests = previewTextureRequests(compact, textures.length, { loose });
     const textureSources = previewTextureSources(requests, textures, bitmaps, originalPalette);
     if (enableTransparency) for (const tile of textureSources.values()) tile.transparentIndex = 253;
     const groups = new Map([[animation, group]]);
@@ -885,7 +996,8 @@ export function createPreviewModels(source, { missingTextures = "refuse", palett
     const { model: base } = materializeNativeIndividualFrames(compact, resources, groups, { signal });
     const pixels = new Map(requests.map(([index, color]) =>
       [`${index}:${color}`, remapIndividualTexture(textureSources.get(index), color, palette)]));
-    return { base, pixels, textureSources, nativePasses: () => previewPassSpecs(base, definitions.adult, master),
+    return { base, pixels, textureSources,
+      nativePasses: () => previewPassSpecs(base, definitions.adult, master, { loose }),
       missingTextures: [...new Set([...lacking].map(index => textures[index].name))] };
   }
   return Object.freeze({ load });

@@ -906,8 +906,8 @@ def paintball_specs(sections: dict[str, list[str]], ball_count: int, colors: lis
                for i in (0, 1, *range(5, len(row)))):
             raise AssetError("Paint Ballz indices, size, materials and projection flag must be signed 32-bit integers")
         ball, percent = int(row[0]), int(row[1])
-        if not 0 <= ball < ball_count or not 0 <= percent <= 100:
-            raise AssetError("Paint Ballz requires an existing parent and size from 0 through 100 percent")
+        if not 0 <= ball < ball_count:
+            raise AssetError("Paint Ballz requires an existing parent ball")
         length = math.hypot(*row[2:5])
         if length == 0 or not math.isfinite(length):
             raise AssetError("Paint Ballz direction must have a finite nonzero length")

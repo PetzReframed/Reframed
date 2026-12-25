@@ -29,7 +29,7 @@ export function playerAppearance(bytes) {
   const pet = inspectPetAppearance(bytes, { needs: "report", allowPetz4: true, savedColors: true });
   const need = name => Math.max(0, Math.min(100, pet.biorhythms.find(row => row.name === name).value));
   return { species: pet.species, breedName: pet.breedName, age: need("Age"), fatness: savedBodyFatness(bytes, pet),
-    furSeed: pet.lnzVariationSeed, ...previewDefinitions(pet) };
+    furSeed: pet.lnzVariationSeed, ...previewDefinitions(pet, { loose: true }) };
 }
 
 async function picture(canvas) {
@@ -148,7 +148,11 @@ async function resources({ species, breedName }, { names, pictures, custom }, pi
     const { hotspotX, hotspotY } = payload.cursor.manifest.frames.find(row => row.frame === frame);
     return { image: "data:image/png;base64," + payload.cursor.images[frame], hotspotX, hotspotY };
   });
-  return { library, hand, module: custom?.bytes ?? packet.breedModule.encoded, breed, fallback: !own, toys };
+  const defaultPalette = Array.from({ length: 256 }, (_, index) => {
+    const start = 54 + 4 * index;
+    return "#" + [2, 1, 0].map(c => palette.encoded[start + c].toString(16).padStart(2, "0")).join("");
+  });
+  return { library, hand, module: custom?.bytes ?? packet.breedModule.encoded, breed, fallback: !own, toys, defaultPalette };
 }
 
 // Only the geometry of the selected life stage and the sampled colour
@@ -163,20 +167,22 @@ export async function renderPlayer(appearance, options, onDraw) {
   const hex = await playerHex(appearance, options);
   const { pictures, notices, paletteOverride, texturedIrises, enableTransparency } = hex;
   const keeper = createBrowserPictureKeeper({ slots: 1, Worker: null });
-  const { library, hand, module, breed, toys, fallback } = await resources(appearance, hex, keeper).finally(() => keeper.close());
+  const { library, hand, module, breed, toys, fallback, defaultPalette } =
+    await resources(appearance, hex, keeper).finally(() => keeper.close());
   if (fallback) notices.push("Using " + breed.container.split("/").pop() + " until you add the breed file for " + appearance.breedName + ".");
   onDraw();
   const models = createPreviewModels(request => ({ ready: true, module,
     resources: request.resources.map(({ type, name }) => ({ type, name, bytes: type === "BMP"
       ? [pictures.get(name)] : [null, library.find(row => row.type === type && row.name.toUpperCase() === name)?.encoded] })),
-  }), { missingTextures: "undrawn", looseTextures: true, paletteOverride, enableTransparency });
+  }), { missingTextures: "undrawn", looseTextures: true, loose: true, paletteOverride, defaultPalette, enableTransparency });
   const clips = {};
   let model, textures;
   for (const [action, animation] of Object.entries(actions[species])) {
     const loaded = await models.load({ ...appearance, breed, animation });
     const body = prepareBodyModel({ ...loaded.base, ...loaded.nativePasses() }, {
       attachments: true, projections: true, moves: true, head: true, extensions: true,
-      legs: true, ears: true, feet: true, sizes: true, scales: true, ageAnatomy: true, age, fatness, retainUnscaledFrames: true,
+      legs: true, ears: true, feet: true, sizes: true, scales: true, ageAnatomy: true, age, fatness,
+      retainUnscaledFrames: true, allowInactiveProjections: true,
     });
     if (!model) {
       if (loaded.missingTextures.length) {

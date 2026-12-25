@@ -2474,7 +2474,11 @@ test("paintball frame preparation follows actor turns and rebuilds camera histor
     "Camera preparation advanced state or mutated input");
 });
 test("paintball geometry and frame inputs fail explicitly when malformed or outside the supported envelope", () => {
-  for (const patch of [{ parentExtent: 129 }, { parentExtent: .5 }, { sizePercent: 101 }, { sizePercent: -1 },
+  assert(nativePaintballGeometry({ ...paintGeometryFixture, sizePercent: 150 }).diameter === 30,
+    "Oversized paintball percentage was rejected");
+  assert(nativePaintballGeometry({ ...paintGeometryFixture, sizePercent: -25, project: false }) === null,
+    "Negative paintball percentage was not culled");
+  for (const patch of [{ parentExtent: 129 }, { parentExtent: .5 }, { sizePercent: 2147483648 }, { sizePercent: -2147483649 },
     { sizePercent: .5 }, { direction: [0,0,0] }, { direction: [NaN,0,1] }, { direction: new Array(3) },
     { project: 0 }, { rotation: [0,128,0] }, { headRotation: [0,129,0] },
     { actorYaw: 129 }, { actorYaw: -129 }, { actorYaw: .5 }, { cameraAngle: Infinity }]) {
