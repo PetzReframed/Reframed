@@ -2,8 +2,8 @@
 (tools/petz/make_site_icons.py), so that the games' icons are one family.
 
 The picture is the icon of ODDBALLZ.EXE in the named asset tree (resources/oddballz/loader/icons/1.ico: 32 x 32, 16
-colours, with its transparency mask). Nothing of it is redrawn. The frame is Petz's, drawn 44 pixels wide where Petz's
-is 40 around its 28-pixel paw: the same ring, one clear pixel, then the icon's 32 x 32 pixels in their own places.
+colours, with its transparency mask). Nothing of it is redrawn. The frame is Petz's 44-pixel frame: the same ring,
+one clear pixel, then the icon's 32 x 32 pixels in their own places.
 icon-192.png holds it four times as large and icon-512.png eleven times, without smoothing. A 32-pixel picture has no
 room for the frame around the icon at its own size, so icon-32.png and favicon.ico (the browser tab) hold the icon's
 pixels without it, and favicon.ico holds the 32 pixel PNG.

@@ -3,6 +3,10 @@
     {
       "type": "add",
       "message": "Petz Reframed, Oddballz Reframed and Babyz Reframed now display classic framed Reframed loading pictures with a bottom progress bar during startup instead of the plain loading text and spinner."
+    },
+    {
+      "type": "fix",
+      "message": "The Petz Reframed icon now uses the same frame size as Oddballz Reframed and Babyz Reframed on the game chooser and desktop packages."
     }
   ]
 }
