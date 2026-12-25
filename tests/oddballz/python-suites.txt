@@ -1,0 +1,13 @@
+tests.oddballz.test_authored_playpen_routes
+tests.oddballz.test_desktop_payload
+tests.oddballz.test_oddballz_assets_pipeline
+tests.oddballz.test_oddballz_brain_bundle
+tests.oddballz.test_oddballz_bundle
+tests.oddballz.test_oddballz_cabinet
+tests.oddballz.test_oddballz_checkout_bytes
+tests.oddballz.test_oddballz_egg_sources
+tests.oddballz.test_oddballz_food_bundle
+tests.oddballz.test_oddballz_installshield
+tests.oddballz.test_oddballz_reports
+tests.oddballz.test_oddballz_site_icons
+tests.oddballz.test_oddballz_text_tips

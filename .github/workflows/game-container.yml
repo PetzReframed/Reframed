@@ -1,4 +1,7 @@
-name: Game container
+name: 'Build: Game container'
+# Reusable production image build, multi-browser validation, pet picture renderer check,
+# and optional GHCR publication called by game-build.yml (docs/setup/ci.md).
+
 on:
   workflow_call:
     inputs:
@@ -10,10 +13,12 @@ on:
       published_image:
         description: Exact registry digest of the checked production image
         value: ${{ jobs.prepared.outputs.published_image }}
+
 # No token rights are asked for here: the job has those of the calling job (game-build.yml) and never more.
 defaults:
   run:
     shell: bash
+
 jobs:
   prepared:
     name: Container build and browser validation
@@ -33,6 +38,7 @@ jobs:
       BROWSER_IMAGE: mcr.microsoft.com/playwright/python:v1.65.2-noble@sha256:38dd67fc654b56b3cba611e4c8eb71cd33750e1cd29eea2a5dc00b484817a75f
       APPROVED_ASSETS: ${{ github.workspace }}/resources/petz
     steps:
+      # --- 1. Checkout and toolchain ---
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -94,6 +100,8 @@ jobs:
           with open(os.environ['GITHUB_ENV'], 'a', encoding='utf8') as output:
               output.write('READY_WORK='+work+'\n')
           PY
+
+      # --- 2. Standalone runtime and pet-picture renderer checks ---
       - name: Build and smoke-test the standalone runtime
         run: |
           engine_commit=$(git rev-parse --verify HEAD^{commit})
@@ -119,20 +127,36 @@ jobs:
           diff "$READY_WORK/picture-expected.txt" "$READY_WORK/picture-files.txt"
           if grep -iE '\.(pet|dog|cat|lnz|clz|bhd|bdt|scp|flh|clo|toy|spr|cur|wav|bmp|mid|avi|hlp|cnt|rdb|sdb|stb|dll|exe)$' "$READY_WORK/picture-files.txt"; then exit 1; fi
           docker run --rm --network none --entrypoint sh "$PICTURE_IMAGE" -c 'for path in /resources /assets /build /local /data /app/.env; do if [ -e "$path" ]; then echo "$path"; exit 1; fi; done'
-          docker run --rm --network none --entrypoint node "$PICTURE_IMAGE" -e "
-          const {readdirSync,openSync,readSync,closeSync}=require('fs'),{join}=require('path'),found=[];
-          (function walk(dir){for(const entry of readdirSync(dir,{withFileTypes:true})){const path=join(dir,entry.name);
-           if(entry.isDirectory()){walk(path);continue;}
-           if(!entry.isFile())continue;
-           const file=openSync(path,'r'),head=Buffer.alloc(64),length=readSync(file,head,0,64,0),pe=Buffer.alloc(4);
-           if(length===64&&head.toString('latin1',0,2)==='MZ'&&readSync(file,pe,0,4,head.readUInt32LE(60))===4&&pe.toString('latin1')==='PE\0\0')found.push(path);
-           closeSync(file);}})('/app');
-          if(found.length){console.error(found.join('\n'));process.exit(1);}"
+          docker run --rm -i --network none --entrypoint node "$PICTURE_IMAGE" <<'JS'
+          const {readdirSync, openSync, readSync, closeSync} = require('fs');
+          const {join} = require('path');
+          const found = [];
+          (function walk(dir) {
+            for (const entry of readdirSync(dir, {withFileTypes: true})) {
+              const path = join(dir, entry.name);
+              if (entry.isDirectory()) { walk(path); continue; }
+              if (!entry.isFile()) continue;
+              const file = openSync(path, 'r');
+              const head = Buffer.alloc(64);
+              const length = readSync(file, head, 0, 64, 0);
+              const pe = Buffer.alloc(4);
+              if (length === 64 && head.toString('latin1', 0, 2) === 'MZ' &&
+                  readSync(file, pe, 0, 4, head.readUInt32LE(60)) === 4 &&
+                  pe.toString('latin1') === 'PE\0\0') {
+                found.push(path);
+              }
+              closeSync(file);
+            }
+          })('/app');
+          if (found.length) { console.error(found.join('\n')); process.exit(1); }
+          JS
           # The image published is the one checked here and drawn with below.
           echo "PICTURE_IMAGE_ID=$(docker image inspect --format '{{.Id}}' "$PICTURE_IMAGE")" >> "$GITHUB_ENV"
           # Without a bundle address it names the setting it needs and stops, with no default host.
           if docker run --rm --network none --read-only "$PICTURE_IMAGE" 2> "$READY_WORK/picture-settings.txt"; then exit 1; fi
           grep -q 'Set BUNDLE_URL' "$READY_WORK/picture-settings.txt"
+
+      # --- 3. Browser runner and pre-image asset checks ---
       - name: Install the asset build tools
         run: |
           python -m venv "$READY_WORK/venv"
@@ -153,29 +177,31 @@ jobs:
           test -S "$pulse_socket"
           # The runner's Python packages are installed by the browser image's own Python: a compiled package
           # (greenlet) built for the runner's Python version does not load in the image's.
-          packages="$READY_WORK/browser-packages"
-          mkdir -p "$packages"
+          deps="$READY_WORK/browser-deps"
+          mkdir -p "$deps"
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
-            --mount "type=bind,src=$packages,dst=/ci-packages" "$BROWSER_IMAGE" \
-            python3 -m pip install --no-cache-dir --target /ci-packages 'playwright==1.65.2' 'pefile==2024.8.26'
+            --mount "type=bind,src=$deps,dst=/ci-deps" "$BROWSER_IMAGE" \
+            python3 -m pip install --no-cache-dir --target /ci-deps 'playwright==1.65.2' 'pefile==2024.8.26'
           # The cursor comparison reads the committed tree, whose JPEG XL pictures Node.js decodes (tools/petz/picture_jxl.mjs).
           node_bin=$(dirname "$(readlink -f "$(command -v node)")")
           mkdir -p "$READY_WORK/browser-evidence"
           docker run -d --init --name "$READY_CONTAINER-browsers" --network host --ipc=host \
             --user "$(id -u):$(id -g)" --workdir /repo \
             --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/repo,readonly" \
-            --mount "type=bind,src=$packages,dst=/ci-packages,readonly" \
+            --mount "type=bind,src=$deps,dst=/ci-deps,readonly" \
             --mount "type=bind,src=$node_bin,dst=/ci-node,readonly" \
             --mount "type=bind,src=$READY_WORK/browser-evidence,dst=/out" \
             --mount "type=bind,src=$pulse_socket,dst=/ci-pulse/native,readonly" \
             -e HOME=/tmp/browser-home -e PULSE_SERVER=unix:/ci-pulse/native \
-            -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/ci-packages \
+            -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/ci-deps \
             -e PATH=/ci-node:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin "$BROWSER_IMAGE" sleep infinity
           docker exec "$READY_CONTAINER-browsers" node --version
           docker exec "$READY_CONTAINER-browsers" mkdir -m 700 /tmp/browser-home
       - name: Verify iPhone WebKit touch, cursor and cache before preparing the image
         run: |
           docker exec -e PETZ_CHECK_WEBKIT=1 "$READY_CONTAINER-browsers" python3 -m tests.petz.check_native_cursor_browser --iphone webkit --packet-cache
+
+      # --- 4. Build, export, and compress runtime assets ---
       - name: Build Petz assets
         run: |
           # The build writes the bundle's byte files that hold pictures only as their JPEG XL forms (Node checks each);
@@ -203,8 +229,10 @@ jobs:
           )
           REQUIRED_NODE_TEST_FILES="$(printf '%s\n' "${suites[@]}")"
           export REQUIRED_NODE_TEST_FILES
-          node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout \
-            --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr "${suites[@]}"
+          node --test --test-concurrency=1 \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr \
+            "${suites[@]}"
       - name: Rebuild the Babyz house from the committed assets
         run: |
           docker buildx build --platform linux/amd64 --target record-tools --output type=local,dest=node_modules .
@@ -239,6 +267,8 @@ jobs:
       - name: Verify and reuse the stock house compression
         run: |
           "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind babyz --root "$READY_WORK/context/assets/babyz" --out "$READY_WORK/context/http-compression/babyz" --cache "$READY_WORK/babyz/house/http-compression" --brotli node
+
+      # --- 5. Production image build and end-to-end validation ---
       - name: Build the production image
         run: |
           engine_commit=$(git rev-parse --verify HEAD^{commit})
@@ -253,7 +283,20 @@ jobs:
           # What /app holds: the validated runtime export (load_runtime_assets refuses an unlisted or altered file), the
           # server, the browser code, its release and their compressed forms, nothing else; no original installation or
           # source tree, no .env, nothing of local/, build/ or Git; and no player file in the data folder.
-          docker run --rm --network none --entrypoint python "$READY_IMAGE" -c "from pathlib import Path; from server.petz.runtime_assets import load_runtime_assets; load_runtime_assets(Path('/app/assets')); assert not any(Path(p).exists() for p in ['/app/assets/source', '/app/.env', '/app/local', '/app/.git']); top = sorted(p.name for p in Path('/app').iterdir()); assert top == ['LICENSE', 'asset-compression', 'asset-compression-brotli-verified', 'assets', 'deploy', 'server', 'web', 'web-compression', 'web-release'], top; assert not list(Path('/app').rglob('.env')); assert not [p for p in Path('/data').rglob('*') if not p.is_dir()]"
+          docker run --rm -i --network none --entrypoint python "$READY_IMAGE" - <<'PY'
+          from pathlib import Path
+          from server.petz.runtime_assets import load_runtime_assets
+          load_runtime_assets(Path('/app/assets'))
+          assert not any(Path(p).exists() for p in ['/app/assets/source', '/app/.env', '/app/local', '/app/.git'])
+          top = sorted(p.name for p in Path('/app').iterdir())
+          expected = [
+              'LICENSE', 'asset-compression', 'asset-compression-brotli-verified',
+              'assets', 'deploy', 'server', 'web', 'web-compression', 'web-release',
+          ]
+          assert top == expected, top
+          assert not list(Path('/app').rglob('.env'))
+          assert not [p for p in Path('/data').rglob('*') if not p.is_dir()]
+          PY
       - name: Verify the chooser, Babyz, Oddballz and HTTP readiness
         id: ready
         run: |
@@ -318,10 +361,14 @@ jobs:
           store="$READY_WORK/rehoming"
           mkdir -p "$store/available" "$store/claimed"
           node --input-type=module - "$READY_WORK/pets.json" "$store/available" <<'JS'
-          import {readFileSync,copyFileSync} from 'node:fs';
+          import {readFileSync, copyFileSync} from 'node:fs';
           import {join} from 'node:path';
-          const [list,folder]=process.argv.slice(2),pets=JSON.parse(readFileSync(list,'utf8').trim().split('\n').at(-1));
-          pets.forEach((pet,index)=>copyFileSync(pet.file,join(folder,`${String(index+1).padStart(24,'0')}.${'0'.repeat(32)}.${'0'.repeat(32)}.pet`)));
+          const [list, folder] = process.argv.slice(2);
+          const pets = JSON.parse(readFileSync(list, 'utf8').trim().split('\n').at(-1));
+          pets.forEach((pet, index) => copyFileSync(
+            pet.file,
+            join(folder, `${String(index + 1).padStart(24, '0')}.${'0'.repeat(32)}.${'0'.repeat(32)}.pet`),
+          ));
           JS
           chmod -R a+rX "$store"
           # The service as deployed: a read-only root, the store read only, the pictures on a volume of their own.
@@ -350,23 +397,37 @@ jobs:
           (( fresh ))
           # Each set keeps to the contract the bot reads: set.json's shape and limits, every file it names of its size,
           # a PNG still and GIF animations of the set's size, the skeleton's default clip first; and the heartbeat.
-          docker run --rm --network none --read-only --mount "type=volume,source=$READY_CONTAINER-pictures,target=/pictures,readonly" \
-            --entrypoint node "$PICTURE_IMAGE" --input-type=module -e "
-          import {readFileSync,statSync,existsSync} from 'node:fs';
+          docker run --rm -i --network none --read-only \
+            --mount "type=volume,source=$READY_CONTAINER-pictures,target=/pictures,readonly" \
+            --entrypoint node "$PICTURE_IMAGE" --input-type=module <<'JS'
+          import {readFileSync, statSync, existsSync} from 'node:fs';
           import {contractValid} from '/app/tools/petz/pet_picture/service.mjs';
           import {SET} from '/app/tools/petz/pet_picture/set.mjs';
-          if(!existsSync('/pictures/.heartbeat'))throw Error('no heartbeat');
-          for(const [id,clip] of [['000000000000000000000001',91],['000000000000000000000002',427]]){
-           const dir='/pictures/'+id,set=JSON.parse(readFileSync(dir+'/set.json','utf8'));
-           if(!contractValid(set,SET)||!set.animations.length||set.animations[0].clip!==clip)throw Error(id+': '+JSON.stringify(set));
-           for(const item of [set.still,...set.animations]){
-            const bytes=readFileSync(dir+'/'+item.file),view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
-            const size=item.file.endsWith('.png')?[view.getUint32(16),view.getUint32(20)]:[view.getUint16(6,true),view.getUint16(8,true)];
-            const kind=item.file.endsWith('.png')?bytes.subarray(0,16).equals(Buffer.from('89504e470d0a1a0a0000000d49484452','hex')):bytes.subarray(0,6).toString()==='GIF89a';
-            if(!kind||statSync(dir+'/'+item.file).size!==item.bytes||size[0]!==item.width||size[1]!==item.height)throw Error(id+': '+item.file);
-           }
-           console.log(id,set.animations.length,'animations',set.animations.map(item=>item.clip).join(' '));
-          }"
+          if (!existsSync('/pictures/.heartbeat')) throw Error('no heartbeat');
+          for (const [id, clip] of [['000000000000000000000001', 91], ['000000000000000000000002', 427]]) {
+            const dir = '/pictures/' + id;
+            const set = JSON.parse(readFileSync(dir + '/set.json', 'utf8'));
+            if (!contractValid(set, SET) || !set.animations.length || set.animations[0].clip !== clip) {
+              throw Error(id + ': ' + JSON.stringify(set));
+            }
+            for (const item of [set.still, ...set.animations]) {
+              const bytes = readFileSync(dir + '/' + item.file);
+              const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+              const size = item.file.endsWith('.png')
+                ? [view.getUint32(16), view.getUint32(20)]
+                : [view.getUint16(6, true), view.getUint16(8, true)];
+              const kind = item.file.endsWith('.png')
+                ? bytes.subarray(0, 16).equals(Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex'))
+                : bytes.subarray(0, 6).toString() === 'GIF89a';
+              if (!kind || statSync(dir + '/' + item.file).size !== item.bytes || size[0] !== item.width || size[1] !== item.height) {
+                throw Error(id + ': ' + item.file);
+              }
+            }
+            console.log(id, set.animations.length, 'animations', set.animations.map(item => item.clip).join(' '));
+          }
+          JS
+
+      # --- 6. Trusted registry publication and cleanup ---
       - name: Publish validated tags
         id: registry
         # No status function: the implied success() still requires every check above to pass, the pet picture
@@ -430,14 +491,5 @@ jobs:
           docker image rm "$READY_IMAGE-runtime" 2>/dev/null || true
           docker image rm "$PICTURE_IMAGE" 2>/dev/null || true
           docker logout ghcr.io || true
-          python - <<'PY'
-          import os, shutil
-          from pathlib import Path
-          value = os.environ.get('READY_WORK')
-          if value:
-              work, parent = Path(value), Path(os.environ['RUNNER_TEMP']).resolve()
-              if work.is_symlink() or work.resolve().parent != parent or not work.name.startswith('petz-ready-'):
-                  raise SystemExit('Refusing cleanup outside this run temporary directory')
-              shutil.rmtree(work)
-          PY
+          python -m tools.shared.ci_cleanup_temp --env READY_WORK --prefix petz-ready-
       # Prepared assets, player data, container exports and logs are never workflow artifacts.

@@ -1,19 +1,24 @@
-name: Wiki
-# Builds the wiki of this repository from the pages in docs/ and publishes it (docs/setup/wiki.md).
+name: 'Check: Wiki'
+# Validates all documentation links in docs/ and publishes the generated GitHub Wiki
+# on default-branch pushes (docs/setup/wiki.md).
+
 on:
   push:
     branches: [main]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
+
 permissions:
   contents: read
 concurrency:
   # A newer run of the same branch cancels an older one, so only the newest run publishes.
   group: wiki-${{ github.ref }}
   cancel-in-progress: true
+
 jobs:
   wiki:
+    name: Validate documentation links
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -29,7 +34,9 @@ jobs:
             .github/wiki
       - name: Test the converter and validate all repository documentation links
         run: python3 -I -m unittest discover -s .github/wiki -p 'test_*.py'
+
   publish:
+    name: Publish GitHub Wiki
     needs: wiki
     if: >-
       github.event_name != 'pull_request' &&
