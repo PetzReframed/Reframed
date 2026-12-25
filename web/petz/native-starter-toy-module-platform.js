@@ -1,6 +1,6 @@
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from './native-family-room-toy-resource-inventory.js';
 import {installNativeItemResources,detachNativeItemResources,retainNativeResourceModule,releaseNativeResourceModule,nativeResourceModuleReferences} from './native-texture-resources.js';
-import {registerNativeItemAlias} from './native-breed-load-info.js';
+import {nativeItemAlias,registerNativeItemAlias} from './native-breed-load-info.js';
 import {NATIVE_LEGACY_TOY_LOAD_INFO,validNativeItemId} from './native-legacy-toy-load-info.js';
 import {NATIVE_TOY_RESOURCE_INVENTORY} from './native-toy-resource-inventory.js';
 const registries=new WeakMap();
@@ -58,6 +58,13 @@ export function installNativeItem(registry,info,resources){
   castDownload:factory.castDownload
  })));
  return container;
+}
+
+export function installedNativeItemTemplate(registry,container){
+ const state=registries.get(registry);
+ const module=state?.paths.get(state.root+'\\'+pathKey(container));
+ const templateId=module?.importedItem?nativeItemAlias(module)?.template?.container??null:null;
+ return templateId?{container:module.container,templateId}:null;
 }
 
 export function detachNativeItem(registry,{container,id}){

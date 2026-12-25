@@ -126,32 +126,6 @@ changing that endpoint schedule. The default ball-to-ball depth sort remains
 an approximation; the separate prepared ordering option below uses the
 recovered persistent state transition.
 
-## Drawing whiskers into a 24-bit bitmap
-
-For a complete bitmap with a separate palette, the whisker rasterizer reads the selected colour once and advances the destination byte address along the line. On a 14-pixel diagonal this removes the per-pixel row multiplications. Pixel comparisons cover all eight directions. When the palette shares the destination buffer or the bitmap ends partway through a pixel, the original byte-write order is preserved. The two Family Room clock hands use the same raster. Across two draws with a hand override installed between the minute and hour hands, the regression observes one raster construction instead of three and checks the hand pixels. Game FPS has not been measured for these changes.
-
-## Uploading changed bitmap regions
-
-On a worker display backed by a native OffscreenCanvas 2D context, successive bitmap copies of the same dimensions reuse an RGBA buffer. Each upload still converts its current source pixels and reaches the destination synchronously. Two same-size copies in the worker display test previously allocated two images and now allocate one. A 1024 × 768 RGBA image occupies 3 MiB. The window and its desktop DC share that buffer. Changing the upload dimensions or replacing the display starts a new buffer. A reentrant copy gets separate storage. Indexed and 24-bit source pixels, clipped rectangles and custom contexts have component coverage. Game frame-time and browser memory impact remain unmeasured.
-
-## Crash diagnostics during play
-
-A pointer press, a menu command and the five-second status check each take a fresh diagnostic sample. In the main-thread runtime they skip the Red Toy Car actor-list search and the autosave and intro-dialog diagnostics, which the crash report never displays. Two successive samples at the same tick still capture a changed room and Case state. The full snapshot still collects all three items. Its Red Toy Car check takes the current actor vector once per nonempty search. For three actors the regression measured three vector lookups before the change and one after it. Report-only samples perform zero lookups. The check reads the live slots again on the next search, so a moved or removed car takes effect even when another car remains registered. A missing room or an empty registry takes zero vector lookups. This also applies to the full snapshot the worker publishes every 50 ms. The page reads the worker’s latest published result.
-
-A healthy initialized worker passes its full snapshot to `postMessage` directly. A component test using a real message port counted one stringify and one parse per publication before the change and zero after it. The receiving host gets an independent copy. Startup, faults, terminal states and snapshots missing their health indicators retain their JSON normalization, including its handling of thrown error objects.
-
-## Worker calls between frames
-
-Worker and page calls exchange JSON through a shared memory slot. On engines that can encode directly into shared memory, a message whose UTF-16 length guarantees it fits is written to the slot without allocating and copying a separate UTF-8 payload. The sender publishes the new length and turn only after the write. A receiver whose decoder accepts shared memory reads only that published byte range before acknowledging or replying. The following shorter message ignores any bytes left by the previous one. The copying paths remain available for longer writes and for encoders or decoders that require private memory. Tests cover exact Unicode bytes, the previous contents after overflow and 200 exchanges through a real worker thread. No frame-time gain has been measured.
-
-## Publishing changed rectangles
-
-When two actors move, the game copies their old and new screen rectangles in draw order. The native region layout registers its pointer fields once for each owning heap projection. In a two-frame test with two actors, the second frame previously repeated 36 registrations and now performs zero. The test checks the rectangle order and destination bytes on both frames. The eight frame-publication tests also exercise a replaced actor vector, delegated region lookup and a failed region union. This measures repeated registration work only. Frame-time savings in gameplay have yet to be measured.
-
-## Draw-order scratch during gameplay
-
-Each nonempty native Ballz body draw orders the model’s balls before painting. Successive draws using the standard runtime reuse the inverse-index view and four foot-order slots along with their 2,088-byte work buffer. Four draws previously made four views and four mapped foot lists. The comparison observes one view and zero mapped lists, with the same order as the checked implementation. Nested draws acquire separate storage. The tests also cover an absent foot, randomized depths and the point where invalid input raises an error. Gameplay frame-time impact remains unmeasured.
-
 ## Stateful native ball ordering probes
 
 [renderer.js](../../../web/shared/renderer.js) exposes `createNativeDepthOrder(count)` and

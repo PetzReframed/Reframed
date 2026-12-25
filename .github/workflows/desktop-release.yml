@@ -1,4 +1,7 @@
-name: Desktop installers
+name: 'Build: Desktop installers'
+# Exports per-game payloads from a published production image, builds and smoke-tests
+# nine Tauri installers, and optionally publishes them to GitHub Releases (docs/setup/ci.md).
+
 on:
   workflow_dispatch:
     inputs:
@@ -21,6 +24,7 @@ on:
         description: Published and tested production image, including its digest
         required: true
         type: string
+
 permissions:
   contents: read
 defaults:
@@ -28,6 +32,7 @@ defaults:
     shell: bash
 
 jobs:
+  # --- 1. Export per-game payloads from the verified image ---
   prepare:
     runs-on: ubuntu-24.04
     outputs:
@@ -78,6 +83,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
+          cache: npm
+          cache-dependency-path: package-lock.json
       - run: npm ci --ignore-scripts
       - name: Build the game code under verification
         if: ${{ !inputs.publish_release }}
@@ -140,6 +147,7 @@ jobs:
           include-hidden-files: true
           overwrite: true
 
+  # --- 2. Build, sign, and smoke-test all nine native installers ---
   package:
     needs: prepare
     runs-on: ${{ matrix.os }}
@@ -251,14 +259,17 @@ jobs:
             if [[ "$RUNNER_OS" == macOS ]]; then
               native_target=(--target "$(rustc -vV | sed -n 's/^host: //p')")
             fi
-            cargo test --release --locked --features custom-protocol "${native_target[@]}" native_resources_
-            cargo test --release --locked --features custom-protocol "${native_target[@]}" voice_install_
-            cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_update_
-            cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_dialog_
-            cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_fullscreen::tests
-            cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_rehoming_
-            cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_reports_
-            cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_asset_editor_
+            for filter in \
+              native_resources_ \
+              voice_install_ \
+              desktop_update_ \
+              desktop_dialog_ \
+              desktop_fullscreen::tests \
+              desktop_rehoming_ \
+              desktop_reports_ \
+              desktop_asset_editor_; do
+              cargo test --release --locked --features custom-protocol "${native_target[@]}" "$filter"
+            done
           fi
       - name: Install the Windows WebView test driver
         if: runner.os == 'Windows' && matrix.game == 'petz'
@@ -287,6 +298,7 @@ jobs:
           compression-level: 0
           overwrite: true
 
+  # --- 3. Publish verified installers and update feeds ---
   release:
     needs: package
     if: inputs.publish_release == true

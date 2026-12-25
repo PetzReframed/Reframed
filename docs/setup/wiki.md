@@ -54,8 +54,8 @@ the link follows it. A link out of the repository resolves to nothing.
 ## Generated pages
 
 - `Home.md` is the root `README.md`.
-- `_Sidebar.md` links Home, then has a **Petz 5** section, an **Oddballz** section and a section for the shared and
-  project-wide folders. Each lists the folder index pages two levels deep (`petz/README.md` with
+- `_Sidebar.md` links Home, then has a **Petz 5** section, an **Oddballz** section, a **Babyz** section and a section
+  for the shared and project-wide folders. Each lists the folder index pages two levels deep (`petz/README.md` with
   `petz/engine/README.md` and the other category indexes beneath it), with each index page's own `#` heading as the
   link text. Folders follow the order in which the headings of the root README's page list link their index pages; a
   folder that no heading links follows, by path. The section names are bold text, not headings, so that the sidebar
@@ -71,7 +71,7 @@ Pull requests ready for review, pushes to main and manual runs test the converte
 
 ## One-time set-up
 
-After making the repository public, enable Wikis in repository settings and restrict editing to collaborators. Create the first page in the Wiki tab to initialize its Git repository. Run **Actions → Wiki → Run workflow** on main, or let the next push publish. The generated pages replace the placeholder. Edit published content in the main repository’s docs folder.
+Enable Wikis in repository settings and restrict editing to collaborators. Create the first page in the Wiki tab to initialize its Git repository. Run **Actions → Wiki → Run workflow** on main, or let the next push publish. The generated pages replace the placeholder. Edit published content in the main repository’s docs folder.
 
 ## Running it locally
 
@@ -89,4 +89,4 @@ default branch.
 
 ## What is verified
 
-The November 26 main-branch run generated 427 pages and reported zero link errors. Publication was skipped while the wiki was disabled. The first live push and rendered links still need verification after initialization. [Build log](https://github.com/PetzReframed/Reframed/actions/runs/45778746942)
+`python -I -B -m unittest discover -s .github/wiki -p "test_*.py"` tests the converter and validates every documentation page and anchor in `docs/` on pull requests and pushes to `main` via [`.github/workflows/wiki.yml`](../../.github/workflows/wiki.yml). Publication runs automatically on `main` whenever the repository wiki is enabled.

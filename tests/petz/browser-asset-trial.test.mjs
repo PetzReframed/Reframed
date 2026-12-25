@@ -198,9 +198,9 @@ test('breed generation needs an empty Test Pen, a single breed and no voice file
  await assert.rejects(editor.template(request),/empty Test Pen/);
  await trial.open('#314B63');
  assert.throws(()=>editor.template({...request,breed:0}),/Unsupported Editor argument/);
- await assert.rejects(editor.template({...request,draftFiles:[]}),/one cat or dog/);
- await assert.rejects(editor.template({...request,draftFiles:[file,{...file,name:'Other.cat'}]}),/one cat or dog/);
- await assert.rejects(editor.template({...request,draftFiles:[file,{...file,folder:'sounds'}]}),/one cat or dog/);
+ await assert.rejects(editor.template({...request,draftFiles:[]}),/one breed/);
+ await assert.rejects(editor.template({...request,draftFiles:[file,{...file,name:'Other.cat'}]}),/one breed/);
+ await assert.rejects(editor.template({...request,draftFiles:[file,{...file,folder:'sounds'}]}),/one breed/);
  await assert.rejects(editor.template(request));
  await trial.close();
 });

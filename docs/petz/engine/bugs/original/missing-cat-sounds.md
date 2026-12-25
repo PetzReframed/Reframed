@@ -1,5 +1,7 @@
 # Missing adult cat sounds
 
+[Documentation](../../../../README.md) | [Engine](../../README.md) | [Bugs](../../README.md#bugs)
+
 Fifteen rows in four original breed lists refer to fourteen names absent from
 the cat sound library and breed files. The numbers below are zero-based sound
 IDs, excluding the list header.
@@ -20,6 +22,7 @@ Those choices cannot establish which recordings the original authors intended.
 names only in the matching breed sound folders. The recorded lists, silent
 slots, young voices and age selection stay unchanged. For example, Alley Cat
 has its own kitten greetings and also uses shared kitten cries.
+
 ## Recordings in another breed
 
 The original Desert Lynx list names 39 Russian Blue calls. The Japanese

@@ -116,7 +116,7 @@ tree needs only Node.js: the build and `verify` decode the tree's `.flac` files 
 `tools/petz/sound_flac.mjs`. The streams hold the encoder's vendor string, so the tree's files are those of FLAC
 1.5.0; another version writes other bytes for the same sound (still decoded to the same samples).
 The [browser test workflow](../../.github/workflows/browser-tests.yml) installs Ubuntu's `flac` package for
-recordings on the authored Babyz pages. These pages use no asset tree files ([the pages' sounds](../babyz/README.md#sounds-of-the-prepared-pages)).
+recordings on the authored Babyz pages. These pages use no asset tree files ([the pages' sounds](../babyz/prepared-pages.md#sounds-of-the-prepared-pages)).
 `tools/petz/sound_flac_reference.mjs` also uses it: it checks the project's decoder against the
 reference encoder's streams, the project's encoder with `flac -t`, and the tree's `.flac` files against the streams
 this program writes
@@ -163,7 +163,7 @@ instrument set is shipped or needed to serve or play the game: a prepared Family
 ## Production JavaScript bundling
 
 [esbuild 0.28.2](https://github.com/evanw/esbuild/tree/v0.28.2) and
-[Acorn 8.19.1](https://www.npmjs.com/package/acorn/v/8.19.1) are locked MIT
+[Acorn 8.19.2](https://www.npmjs.com/package/acorn/v/8.19.2) are locked MIT
 build dependencies. esbuild compiles the page, game worker, voice worker and
 audio worklet into one versioned module inventory; Acorn checks source and
 emitted import expressions so unsupported dynamic project imports fail the
@@ -385,11 +385,9 @@ version decides, not the browser's name. The sources hold one newer
 construct, the JSON module import with attributes in `browser-i18n.js`
 (Safari 17.2), but it never reaches a browser: the server writes the catalog
 into the module it serves (`server/shared/browser_i18n.py`) and the release build
-compiles it in. These version numbers are from compatibility data as
-remembered, not looked up again. **No iPhone or WebKit
-run stands behind this section**: Playwright's Windows WebKit is not started
-on the development machine (it would draw WebGL on the real graphics card and
-has no Web Audio; see [Mobile WebKit check](../petz/testing/startup-and-loading.md#mobile-webkit-check)).
+compiles it in. **No physical iPhone or iPad run stands behind this section**:
+Playwright WebKit runs in container CI rather than on real iOS hardware (see
+[Mobile WebKit check](../petz/testing/startup-and-loading.md#mobile-webkit-check)).
 
 Things an iPhone does differently that matter to a player:
 
@@ -484,7 +482,7 @@ The room loader walks the byte-file manifest once to separate files needed immed
 
 While the main runtime waits for a new update during scene travel or reopening Local Files, the page reads the current tick directly. Polling the tick previously built a full diagnostics object and scanned actors for the Red Toy Car on each animation frame. Worker mode reads the last published tick without an extra message. The first-update notice waits for an observed tick to advance, including when no tick has arrived yet.
 
-For verified network files of 256 KiB or more, a compatible packet cache takes a response that supplies at most 64 KiB per read. This avoids making an immediate second copy of a whole file while preparing the cache response. The loader keeps the ordinary buffered write for older cache implementations and custom transports. A timeout or abort prevents a late cache reader from accessing the source after it returns to the game. Cold and warm plain packets and JPEG XL forms, a rejected stream, and reads delayed beyond timeout and abort have component coverage. The hosted WebKit phone check also loads a synthetic 256 KiB + 1 byte packet twice on the existing test page. It checks cached bytes and fetch counts and reports which response form the browser accepted. That browser check awaits a hosted run. A physical iPhone’s peak memory and the browser cache’s internal buffering remain unmeasured.
+For verified network files of 256 KiB or more, a compatible packet cache takes a response that supplies at most 64 KiB per read. This avoids making an immediate second copy of a whole file while preparing the cache response. The loader keeps the ordinary buffered write for older cache implementations and custom transports. A timeout or abort prevents a late cache reader from accessing the source after it returns to the game. Cold and warm plain packets and JPEG XL forms, a rejected stream, and reads delayed beyond timeout and abort have component coverage. The hosted WebKit phone check also loads a synthetic 256 KiB + 1 byte packet twice on the existing test page. It checks cached bytes and fetch counts and reports which response form the browser accepted. A physical iPhone’s peak memory and the browser cache’s internal buffering remain unmeasured.
 
 When starting with saved pets, the built-in library reads each IndexedDB Blob, checks its size, digest and pet format, and passes its private byte buffer to the runtime filesystem. The save tracker keeps the expected content ID and original creation time. Borrowed records from an external storage adapter still get independent filesystem copies. Public file reads and backups retain independent bytes. Regression tests cover subsequent saves, immutable public reads, archive contents and refusal of a corrupt digest. The change removes redundant copies of saved pets. Peak memory for a full game start on an iPhone remains unmeasured.
 

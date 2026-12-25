@@ -1,21 +1,24 @@
 import {nativeUnixTime} from '../../web/shared/browser-system-time.js';
 import {checkLocalFile,loadLocalBreedTools} from '../../web/petz/browser-local-files-types.js';
+import {checkedItemAdjectives} from '../../web/petz/browser-item-file.js';
 import {changedResources} from './editor-assets.js';
 
-export const folders={palette:'palettes',texture:'textures',skin:'skinz',music:'songz',cat:'catz',dog:'dogz',sound:'sounds'};
+export const folders={palette:'palettes',texture:'textures',skin:'skinz',music:'songz',cat:'catz',dog:'dogz',pig:'pigz',bunny:'bunnyz',toy:'toyz',clothes:'clothes',sound:'sounds'};
 export const overrideKind=kind=>['toy','clothes','pig','bunny'].includes(kind);
 const key='petz.editor.overlays';
+const adjectivesKey='petz.editor.itemAdjectives';
+const breedFolders=['catz','dogz','pigz','bunnyz'];
 
 export async function assetHash(bytes){
  const hash=await crypto.subtle.digest('SHA-256',bytes);
  return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
 }
 
-// Persist the edits and the template identity, never a complete game module.
-// Replay the edit against verified installed bytes on every start.
+// Install new standalone files into File Manager without replacing built-in
+// assets. Legacy overlay entries remain readable so players can restore them.
 export function editorInstaller({storage,files,configuration,application},templates){
  const entries=()=>{
-  const list=JSON.parse(storage.getItem(key)??'[]');
+  const list=JSON.parse(storage?.getItem(key)??'[]');
   if(!Array.isArray(list)||list.length>32)throw Error('Invalid appearance collection.');
   return list;
  };
@@ -24,6 +27,29 @@ export function editorInstaller({storage,files,configuration,application},templa
   if(text.length>1024*1024||list.length>32)throw Error('Remove an appearance before adding another.');
   if(list.length)storage.setItem(key,text);
   else storage.removeItem(key);
+ }
+ function savedAdjectives(){
+  const raw=storage?.getItem(adjectivesKey);
+  if(!raw)return {};
+  const parsed=JSON.parse(raw);
+  if(!parsed||typeof parsed!=='object'||Array.isArray(parsed)||Object.keys(parsed).length>256)
+   throw Error('Invalid item adjectives collection.');
+  return parsed;
+ }
+ function saveAdjectives(map){
+  if(!storage)return;
+  const keys=Object.keys(map);
+  const text=JSON.stringify(map);
+  if(text.length>256*1024||keys.length>256)throw Error('Too many saved item adjective overrides.');
+  if(keys.length)storage.setItem(adjectivesKey,text);
+  else storage.removeItem(adjectivesKey);
+ }
+ function adjectives(container){
+  try{
+   const values=savedAdjectives()[container];
+   if(!values)return undefined;
+   return checkedItemAdjectives(container.startsWith('Clothes/')?'clothes':'toy',values);
+  }catch{return undefined;}
  }
  async function publish(entry,resources,previous){
   if(entry.kind!=='toy'&&entry.kind!=='clothes')return false;
@@ -40,18 +66,6 @@ export function editorInstaller({storage,files,configuration,application},templa
   if(!entry)throw Error('This appearance was removed.');
   save(previous.filter(row=>row!==entry));
   return publish(entry,null,previous);
- }
- function differences(original,bytes){
-  const edits=[];
-  for(let i=0;i<bytes.length;i++){
-   if(original[i]===bytes[i])continue;
-   let end=i+1;
-   while(end<bytes.length&&original[end]!==bytes[end])end++;
-   edits.push([i,Array.from(bytes.subarray(i,end))]);
-   if(edits.length>32000)throw Error('Appearance has too many changes.');
-   i=end-1;
-  }
-  return edits;
  }
  async function replay({kind,templateId,sha256,edits,adjectives}){
   if(!overrideKind(kind))throw Error('Unsupported appearance.');
@@ -76,22 +90,29 @@ export function editorInstaller({storage,files,configuration,application},templa
     onSkipped(error,entry?.templateId);
    }
   }
+  try{
+   for(const [container,values] of Object.entries(savedAdjectives())){
+    if(result.has(container))continue;
+    try{
+     const kind=container.startsWith('Clothes/')?'clothes':container.startsWith('Toyz/')?'toy':null;
+     if(!kind)throw Error('Invalid item container.');
+     result.set(container,[{type:'ADJ',values:checkedItemAdjectives(kind,values)}]);
+    }catch(error){
+     if(!onSkipped)throw error;
+     onSkipped(error,container);
+    }
+   }
+  }catch(error){
+   if(!onSkipped)throw error;
+   onSkipped(error,'itemAdjectives');
+  }
   return result;
  }
  async function install(asset){
   if(asset.petz4)throw Error('Petz 4 templates are for export only.');
-  const {kind,name,bytes,templateId}=asset;
+  const {kind,name,bytes}=asset;
   const game=application()?.localFiles;
   if(!game)throw Error('Return to a running Petz room to install.');
-  if(overrideKind(kind)){
-   const original=await templates.template(kind,templateId);
-   const resources=changedResources(asset,original);
-   const sha256=await assetHash(original),previous=entries();
-   const entry={kind,templateId,sha256,edits:differences(original,bytes),adjectives:asset.adjectives};
-   save([...previous.filter(row=>row.templateId!==templateId),entry]);
-   if(await publish(entry,resources,previous))return 'Appearance saved. Take the item out again to see the change.';
-   return 'Appearance saved. Restart Petz to apply it.';
-  }
   if(kind==='pet'){
    const result=await game.pets('import5',{name,bytes:bytes.slice()});
    if(!result.ok)throw Error('Pet could not be added. Check for a duplicate name and the required breed.');
@@ -106,16 +127,38 @@ export function editorInstaller({storage,files,configuration,application},templa
   if(!folder)throw Error('No installer for this kind.');
   const breeds=await loadLocalBreedTools();
   const {info}=checkLocalFile(folder,name,bytes);
+  if(['cat','dog','pig','bunny'].includes(kind)&&info.replaces!==null){
+   throw Error('Built-in breeds cannot be replaced. Choose a new breed name and ID.');
+  }
+  if(['toy','clothes'].includes(kind)&&info.replaces!==null){
+   throw Error('Built-in items cannot be replaced. Choose a new item name and ID.');
+  }
+  if(typeof game.snapshot==='function'){
+   const snap=await game.snapshot();
+   const originalFolder=snap?.folders?.find(row=>row.id===folder);
+   if(originalFolder?.originals?.some(row=>row.name.toLowerCase()===name.toLowerCase())){
+    throw Error('Existing built-in files cannot be replaced. Choose a new name.');
+   }
+  }
+  const itemAdjectives=['toy','clothes'].includes(kind)&&asset.adjectives!==undefined
+   ?checkedItemAdjectives(kind,asset.adjectives):undefined;
   const store=await files.openBrowserLocalFilesStore({configuration});
   try{
    const before=await store.list();
-   if(kind==='cat'||kind==='dog'){
+   if(['cat','dog','pig','bunny'].includes(kind)){
     const others=[];
-    for(const row of before)if(row.folder==='catz'||row.folder==='dogz'){
+    for(const row of before)if(breedFolders.includes(row.folder)){
      const other=await store.read(row.key);
      others.push(breeds.inspect(other.name,other.bytes));
     }
     if(breeds.clash(info,others))throw Error('This breed conflicts with another installed breed.');
+   }
+   if(['toy','clothes'].includes(kind)){
+    for(const row of before)if(row.folder===folder){
+     const other=await store.read(row.key);
+     const existing=breeds.items.inspectItemFile(other.name,other.bytes,true);
+     if(existing.id===info.id)throw Error('This item ID conflicts with another installed item ('+other.name+').');
+    }
    }
    const now=nativeUnixTime(Date.now());
    await store.put({folder,name,bytes:bytes.slice(),stat:{ctime:now,mtime:now},replace:false});
@@ -123,10 +166,15 @@ export function editorInstaller({storage,files,configuration,application},templa
    files.setBrowserLocalFilesActive(storage,rows.length);
    files.setBrowserLocalBreedsActive(storage,rows);
   }finally{store.close();}
+  if(itemAdjectives&&storage){
+   const current=savedAdjectives();
+   current[info.container]=itemAdjectives;
+   saveAdjectives(current);
+  }
   // A live refresh can fail after the durable write succeeded.
   let applied;
-  try{applied=await game.sync({folder,name});}catch{}
+  try{applied=await game.sync({folder,name,...(itemAdjectives?{editorAdjectives:itemAdjectives}:{})});}catch{}
   return applied?.applied?'Added to File Manager.':'Saved in File Manager. Restart Petz to load the file.';
  }
- return {install,entries,remove,overrides,appearance};
+ return {install,entries,remove,overrides,appearance,adjectives};
 }

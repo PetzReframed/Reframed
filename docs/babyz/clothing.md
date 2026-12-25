@@ -1,5 +1,7 @@
 # Clothing
 
+[Documentation](../README.md) | [Babyz](README.md)
+
 The Clothes Closet's closets hold the clothes and diapers that the hand can put on a baby and take off again. This page traces how `Babyz.exe` loads a garment, puts it on and takes it off, how the baby reacts to being dressed, how the diaper, the changing table and the bath change what it wears, how a new baby gets its first clothes and what the game saves. It ends with how the prepared pages dress a baby.
 
 ## The clothing modules
@@ -153,7 +155,7 @@ Action 431 plays frames 2301 to 2317 with cue 24, the diaper sound ([pickup and 
 The Clothes Closet page and the Clothes Closet of the house page play the changing table. The player lets the baby go above the table, presses the diaper to take it off and can put another one on it there. A baby lifted off the table without a diaper gets a clean one. [`entry-playback.mjs`](../../web/babyz/entry-playback.mjs) follows these routines:
 
 - **Onto the table.** The ledge comes from `Area_ClothesCloset::RealInitArea` (Clothes Closet RVA `0x26f4–0x2778`), which [`changing_table.py`](../../tools/babyz/changing_table.py) keeps as the scene's `data-changing-table`. Where ball 70 of a released baby lies in its bounds, the page starts state 14 as for the crib, with action 431 and a glide of 15 updates to the sit point and without the crib's tie and sound (VA `0x5c33c0–0x5c3557`, the count at `0x5c351e–0x5c3545`). When action 431 has finished it adds goal 3 at priority 100, and plan 3's first step enters state 3 (VA `0x5c39c2–0x5c3a1f`, `0x54375e`, `0x5696c9`, `0x52bbc4–0x52bbe2`).
-- **On the table.** State 3's entry turns the automatic look off, plays action 356 and draws the action it plays next: 582 at a 5 percent chance, else 356 at 75 percent, else 428 (VA `0x5c4a6b–0x5c4b58`). At each completed action the baby plays that action again, or cries once it wants out ([the cry on the changing table](#the-cry-on-the-changing-table)), and after each update ball 70 lies on the sit point (VA `0x5c4e5b–0x5c4f20`, `0x5c532f–0x5c5359`, `0x5c5367–0x5c543d`). Each update turns the baby toward 60 and its head toward the player and up (VA `0x5c4cbb–0x5c4dda`, [the turn in the hand](autonomous-play.md#the-turn-in-the-hand), [the looks on the pages](live-drawing.md#the-looks-on-the-pages)). Each completed action also gives the baby an emotion, as in the high chair (VA `0x5c5043–0x5c5192`, [the emotions](live-drawing.md#the-emotions)).
+- **On the table.** State 3's entry turns the automatic look off, plays action 356 and draws the action it plays next: 582 at a 5 percent chance, else 356 at 75 percent, else 428 (VA `0x5c4a6b–0x5c4b58`). At each completed action the baby plays that action again, or cries once it wants out ([the cry on the changing table](#the-cry-on-the-changing-table)), and after each update ball 70 lies on the sit point (VA `0x5c4e5b–0x5c4f20`, `0x5c532f–0x5c5359`, `0x5c5367–0x5c543d`). Each update turns the baby toward 60 and its head toward the player and up (VA `0x5c4cbb–0x5c4dda`, [the turn in the hand](locomotion.md#the-turn-in-the-hand), [the looks on the pages](live-drawing.md#the-looks-on-the-pages)). Each completed action also gives the baby an emotion, as in the high chair (VA `0x5c5043–0x5c5192`, [the emotions](live-drawing.md#the-emotions)).
 - **The roll.** Each update on the table also aims fudger 1, the roll at field `0x288`, at −8 at the rate 400 (VA `0x5c4d0e–0x5c4d2a`), 256 units to a turn. `UpdateFudgers` keeps its value in the ball state's roll (VA `0x4e5b6b`), which turns the balls in the picture's plane, so the baby lies on the table turned by about 11 degrees. `InitBabySprite` gives the baby's roll fudger a lead of 4 (`SetDefaultAimRate(2000, 2, 90, 4)`, VA `0x582f7c–0x582f9f`), and `DoFudgeModeAim` divides the distance the fudger would take to stop by one more than the lead (VA `0x4ae9bc`). The fudger so slows down late and the roll passes −8 before it settles: −2, −6, −10, −12, −11 and −8. The table's exit resets the fudger, which stops it where it is, as it has no target of its own (VA `0x5c4c01`, `Fudger::Reset` at `0x4ae49d`). `BabySprite::NewState` aligns a roll that is not 0 to 0 over 5 updates as the baby enters any state but the held one, 24 (VA `0x5885fc`, `0x588723–0x58873f`, `DoFudgeModeAlign` at `0x4aee60`). A baby lifted off the table so keeps its roll in the hand and is set upright in the five frames after the hand lets it go. The page writes the roll on the baby's place as `data-roll`, and [`live-models.mjs`](../../web/babyz/live-models.mjs) draws the frame and works its group's data out at that roll and moves the model origin when the roll changes, as for a new turn ([the turn](live-drawing.md#the-turn)).
 - **The diaper comes off.** A press inside the baby's draw rectangle that `XBallz::HitTestForClothes` (VA `0x48a15d`) answers with a ball of the diaper within 10 pixels, 66, 67 or 70 for the White Diaper, takes it off, as `BabySprite::RunClicks` does only in state 3 (VA `0x586c13–0x586c42`, `0x586d82–0x586db7`). The baby shows no diaper from then on, the line below the room says so, and the diaper goes into the hand ([a garment in the hand](#a-garment-in-the-hand)). A press on another garment takes that off, on the table as on the floor. A press that hits no ball of its clothes goes on as any other press (VA `0x586dc3`) and lifts the baby.
 - **Action 441 and status 2.** At the next update state 3 sees the change, resets the queue, plays action 441 and sets status 2 (VA `0x5c4c2f–0x5c4caa`). The page sends it as `babyz-diaper`, which the storage keeps as a clean diaper ([storage](storage.md)), since status 2 is not saved in the original either ([what the game saves](#what-the-game-saves)).
@@ -442,6 +444,14 @@ The suit requires the three modules named by the bath and no garment of kinds 1 
 
 ## Bugs
 
+### Original
+
+| Bug | Summary |
+| --- | --- |
+| [The Red Sunglasses' sound list has the Black Sunglasses' name](bugs/original/the-red-sunglasses-sound-list-has-the-black-sunglasses-name.md) | The garment asks for `Sounds_Clot_GlassesSun_Red.txt`, but its module holds the list as `SOUNDS_CLOT_GLASSESSUN_BLACK`, so the game finds no sound list for it. |
+
+### Port
+
 - [Changing playmates moved babies off the couch, changing table, bath and pillows](bugs/port/group-seats-bath-and-bubble-suit.md)
 - [Garments did not tip when the hand moved up or down](bugs/port/garment-swing.md)
 - [The bathtub was fixed to the floor](bugs/port/moving-the-bathtub.md)
@@ -458,9 +468,3 @@ The suit requires the three modules named by the bath and no garment of kinds 1 
 - [Restore skipped clothes a partial download could carry](bugs/port/restore-partial-wardrobe.md)
 - [Different appearance records hid clothes and saved colors](bugs/port/different-appearance-caches.md)
 - [A lift made the baby forget its last cry](bugs/port/a-lift-made-the-baby-forget-its-last-cry.md)
-
-### Original
-
-| Bug | Summary |
-| --- | --- |
-| [The Red Sunglasses' sound list has the Black Sunglasses' name](bugs/original/the-red-sunglasses-sound-list-has-the-black-sunglasses-name.md) | The garment asks for `Sounds_Clot_GlassesSun_Red.txt`, but its module holds the list as `SOUNDS_CLOT_GLASSESSUN_BLACK`, so the game finds no sound list for it. |

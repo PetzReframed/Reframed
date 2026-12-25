@@ -35,7 +35,7 @@ remaining actions centred in the bottom row.
 The Welcome page's changelog reader, its port layout (the larger page, the Help
 button's place, the smaller logo) and its panel (the box, Discord, Files, Games) are
 in `web/shared/browser-intro-welcome.js`, because Oddballz opens
-with the same page ([Oddballz's Welcome page](../../oddballz/page-and-storage.md#the-welcome-page));
+with the same page ([Oddballz's Welcome page](../../oddballz/page-and-dialogs.md#the-welcome-page));
 `web/petz/browser-intro-pages.js` exports them as before and Petz 5's page is
 unchanged. The shared code takes the dialog's control numbers (Petz 5's by default),
 the changelog's address (Petz 5's by default) and, for a page-owned dialog, the
@@ -62,7 +62,7 @@ console says why. The bottom row's shown buttons are centred, evenly apart:
 after Play, of the other buttons' size and style, **Files** opens File > Local
 Files... over the page, and a Discord push button (the `action.discord` text)
 opens the project's Discord invitation in a new tab, in either runtime; the Run overlay has no link. With the
-[game chooser](../../setup/deployment-settings.md#game-chooser) on, a **Games** button (the
+[game chooser](../../setup/deployment-menus-and-routes.md#game-chooser) on, a **Games** button (the
 `intro.games` text) follows Discord: an ordinary link that opens the chooser's
 page, `/games/`, in the same tab; without that setting the page has no such
 button and is exactly as described here. On a phone the page is one column:

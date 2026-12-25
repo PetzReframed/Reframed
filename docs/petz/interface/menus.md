@@ -25,7 +25,7 @@ same code (`createBrowserApplicationMenuPlatform().attachMenu` with `main: true`
 in `web/shared/browser-application-menu-platform.js`), given Oddballz's own
 menu content, with this Web menu before Help and, at its right end, the FPS / TPS readout, the download icon and the
 Full screen icon, without the save icon:
-see [the menu bar](../../oddballz/page-and-storage.md#the-chooser-and-the-oddballz-page). Oddballz's
+see [the menu bar](../../oddballz/page-and-dialogs.md#the-chooser-and-the-oddballz-page). Oddballz's
 Shelf has the original's Fullscreen button, which calls the icon's own
 function (`toggleBrowserFullScreen`), so the icon's pressed state and the
 button's picture always agree. One option
@@ -45,7 +45,7 @@ your Oddballz"). The FPS / TPS readout's module, `browser-rate-overlay.js`, move
 unchanged, and Oddballz's General Options has Petz 5's box for it. Petz 5's bar, its icons, its readout and its links
 behave as before. Checked by node component tests only, not run when written:
 `tests/petz/browser-application-menu-platform.test.mjs` (`backUpNow`, the Web links in the browser and the installed
-game) and the Oddballz tests named on [its page](../../oddballz/page-and-storage.md#the-chooser-and-the-oddballz-page).
+game) and the Oddballz tests named on [its page](../../oddballz/page-and-dialogs.md#the-chooser-and-the-oddballz-page).
 
 **The game page is shared too.** The page's frame is
 `createBrowserGameFrame` in `web/shared/browser-game-page.js`: the column, the
@@ -64,7 +64,7 @@ in its fill mode (`createBrowserGameFrame(doc,{...,fill:true})`: the page is the
 whole browser window and the game area fills it, without the column's width
 and margins; Petz 5 does not pass it and is unchanged) and without the
 narrow-window fit: see
-[the Oddballz page](../../oddballz/page-and-storage.md#the-chooser-and-the-oddballz-page). No test,
+[the Oddballz page](../../oddballz/page-and-dialogs.md#the-chooser-and-the-oddballz-page). No test,
 build or browser was run when this was written.
 
 **Options that cannot be kept** (port addition, both games: a short notice).
@@ -86,7 +86,7 @@ page asks `browserOptionsKept` (`web/shared/browser-game-page.js`: a write of
 `petz-port.storage-probe`, taken out again) and, when the write fails, shows
 "This browser is not saving this site's data, so your options will not be
 kept." over the game for 12 seconds (`storage.optionsNotKept`, the wording
-Oddballz uses too; see [A browser that keeps nothing](../../oddballz/page-and-storage.md#what-oddballz-keeps-between-visits)).
+Oddballz uses too; see [A browser that keeps nothing](../../oddballz/storage.md#what-oddballz-keeps-between-visits)).
 A start that shows the notice of a restore says that one instead, and the
 options notice waits for the next start of the page. The first case is
 unchanged. The native game's own option checkpoint (`browser-option-checkpoint.js`)
@@ -94,7 +94,7 @@ still throws on a failed write as before; that was not changed. No node test
 reaches the game's first scene, so the Petz 5 line itself was not run by its
 writer; the probe is tested in `tests/shared/browser-game-page-fill.test.mjs`.
 
-Press **M** to show or hide the menu bar. The medium and large Toy Case also have a window icon in the lower right for the same action. The button is part of the Toy Case's picture, as the Case's own buttons are: a toy or pet in front of the Case covers it, and a click on the covered part goes to that toy or pet (`web/petz/browser-case-controls.js`). You can change the shortcut in **Options → Keybind Options**. The game remembers your choice for regular rooms. Each visit to Desktop starts with the bar hidden. Both games use the same menu bar switch (`web/shared/browser-menu-bar-gear.js`). Oddballz uses a gear on Shelf button 3 ([The Shelf's gear](../../oddballz/page-and-storage.md#the-shelfs-gear)). The FPS, TPS and GPU display sits in the menu bar beside the game controls.
+Press **M** to show or hide the menu bar. The medium and large Toy Case also have a window icon in the lower right for the same action. The button is part of the Toy Case's picture, as the Case's own buttons are: a toy or pet in front of the Case covers it, and a click on the covered part goes to that toy or pet (`web/petz/browser-case-controls.js`). You can change the shortcut in **Options → Keybind Options**. The game remembers your choice for regular rooms. Each visit to Desktop starts with the bar hidden. Both games use the same menu bar switch (`web/shared/browser-menu-bar-gear.js`). Oddballz uses a gear on Shelf button 3 ([The Shelf's gear](../../oddballz/page-and-dialogs.md#the-shelfs-gear)). The FPS, TPS and GPU display sits in the menu bar beside the game controls.
 
 Right-click the **Toy Case** to check or uncheck **Hide Search Button** and
 **Hide Menu Bar Button**. These choices apply to every room and are saved
@@ -169,7 +169,7 @@ own key: the download icon those of Backup (`menu.file`, `menu.file.back_up`,
 `toolbar.back_up`, `command.61400`) and `menu.back_up_now`, the save icon those
 of Save Petz (`menu.file`, `menu.file.save_petz`, `toolbar.save_pets`,
 `command.61402`) and `menu.save_now`
-([deployment settings](../../setup/deployment-settings.md#toolbar-and-window-controls)).
+([deployment settings](../../setup/deployment-menus-and-routes.md#toolbar-and-window-controls)).
 Hidden, an icon is not there and the other one keeps the bar's end; disabled, it
 is greyed and a press does nothing.
 
@@ -408,7 +408,7 @@ away from the user decreases it, toward the user increases it, within 0–100%.
 Small deltas accumulate until they reach a whole notch. The label updates
 immediately along with the playing sound. Only the slider
 under the pointer changes, and the wheel does not scroll the page. These
-controls belong to `web/petz/browser-options-panels.js`. The panel window (overlay, focus, Escape, Tab, busy state, error line, buttons) and the Sound Options panel are `web/shared/browser-options-panels.js`, which Oddballz's Sound Options uses too with its own three categories (a game's own check boxes come after the background mute through the panel's `checks`, each `{labelKey, enabled(), set(value)}`, set at once and put back by Cancel as the background mute is: Oddballz gives one, Mute Oddballz in their eggs, whose gain is Oddballz's own (`web/oddballz/shelf-sound.js`); Petz 5 gives none, and its panel is unchanged); Petz 5's module calls it with `BROWSER_SOUND_CHANNELS` and gives it the Keybind, Hosts, Cheat and Debug panels as builders. The output levels and the background mute are `web/shared/browser-sound-output.js` (exported from `web/petz/browser-sound-options.js` as before, with Petz 5's categories and key), and the trackbar wheel is `web/shared/browser-trackbar-wheel.js`. Petz 5's behaviour and tests are unchanged; see [Oddballz](../../oddballz/page-and-storage.md#the-chooser-and-the-oddballz-page). The shared photo builder (`createBrowserPhotoDialogControls`) can also make a Background box of its own where a caller names a place for one (Oddballz); Petz 5 names none and keeps the original dialog's box.
+controls belong to `web/petz/browser-options-panels.js`. The panel window (overlay, focus, Escape, Tab, busy state, error line, buttons) and the Sound Options panel are `web/shared/browser-options-panels.js`, which Oddballz's Sound Options uses too with its own three categories (a game's own check boxes come after the background mute through the panel's `checks`, each `{labelKey, enabled(), set(value)}`, set at once and put back by Cancel as the background mute is: Oddballz gives one, Mute Oddballz in their eggs, whose gain is Oddballz's own (`web/oddballz/shelf-sound.js`); Petz 5 gives none, and its panel is unchanged); Petz 5's module calls it with `BROWSER_SOUND_CHANNELS` and gives it the Keybind, Hosts, Cheat and Debug panels as builders. The output levels and the background mute are `web/shared/browser-sound-output.js` (exported from `web/petz/browser-sound-options.js` as before, with Petz 5's categories and key), and the trackbar wheel is `web/shared/browser-trackbar-wheel.js`. Petz 5's behaviour and tests are unchanged; see [Oddballz](../../oddballz/page-and-dialogs.md#the-chooser-and-the-oddballz-page). The shared photo builder (`createBrowserPhotoDialogControls`) can also make a Background box of its own where a caller names a place for one (Oddballz); Petz 5 names none and keeps the original dialog's box.
 
 **Leaving an options panel** In every panel
 built on `web/shared/browser-options-panels.js` (Petz 5: Sound, Keybind, Hosts, Behavior, Mutation, Cheat and Debug
@@ -1299,3 +1299,4 @@ unchanged, and a press in the game still goes to the game. See
 - [Page menu clicks were lost while the game held the mouse capture](bugs/port/page-menu-clicks-lost-while-the-game-held-the-capture.md) (port): Clicks on the page's menus went to the window holding the capture.
 - [Growing up part of a litter stopped the game at the Growing Up message](bugs/port/growing-up-part-of-a-litter-stopped-the-game.md) (port): Grow up grew one dependent at a time, and a litter restored with its first kitten still young left the dialog's first portrait at index -1.
 - [The port's Case buttons were drawn over toys and pets in front of the Case](bugs/port/case-buttons-drawn-over-toys-and-pets.md) (port): The magnifier and the gear were page elements over the whole game picture.
+- [The browser menu opened over the Toy Case menu](bugs/port/toy-case-context-menu.md) (port): Right-clicking the Case handle could let the browser menu open over the Toy Case popup.

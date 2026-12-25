@@ -1,5 +1,7 @@
 # The desktop loading screen overflowed small windows
 
+[Documentation](../../../README.md) | [Interface](../../README.md) | [Bugs](../../README.md#bugs)
+
 During startup, the desktop app fits the game into the window before
 the first room is ready. Checking for a room restores the page margins
 and scrollable viewport. A second layout at the same scale reused the

@@ -546,7 +546,7 @@ Not verified: two real browser tabs, or a phone suspending and returning.
 
 ## Oddballz egg profile import
 
-- `tests/oddballz/oddballz-egg-profile-page.test.mjs` drives File, Import Egg Profile with two Jester slots: the
+- `tests/oddballz/oddballz-egg-profile-page.test.mjs` drives File Manager's Egg Profiles folder with two Jester slots: the
   saved name and the unnamed species label; two slots with the same name, where confirming still writes to the
   selected one; names with angle brackets shown as literal text; Cancel writes nothing; reopening reflects a
   rename and requires a fresh selection; after an import the selected slot stays selected and shows its new name;

@@ -1,6 +1,6 @@
 # Egg voices could not play without Shelf recordings
 
-[Oddballz bugs](../../README.md#bugs)
+[Documentation](../../../README.md) | [Oddballz](../../README.md) | [Bugs](../../README.md#bugs)
 
 The playpen can load an egg’s sound table and shared recordings independently of the physical Shelf toys. Previously the Wave loader looked for Shelf or Food cues first. When neither was installed it returned no sound device, although the egg loader had already supplied a table for the Cat to use. Hatch-capable compact playpens with this combination could fail at startup.
 

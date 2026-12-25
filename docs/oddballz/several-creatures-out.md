@@ -6,7 +6,7 @@ A port addition that lets several creatures be out together: the units, the page
 
 ## Several creatures out
 
-The desktop playpen holds up to 100 Oddballz at once. Hosted games default to ten and support a limit from 1 to 80 through [the server setting](../setup/deployment-settings.md#oddballz-creatures-out-at-once). Creatures can notice each other and play together. Copying an egg gives you another creature of the same type with its own name, coat and memories.
+The desktop playpen holds up to 100 Oddballz at once. Hosted games default to ten and support a limit from 1 to 80 through [the server setting](../setup/deployment-menus-and-routes.md#oddballz-creatures-out-at-once). Creatures can notice each other and play together. Copying an egg gives you another creature of the same type with its own name, coat and memories.
 
 **What the original has.** A count of creatures (shell `+40c`), set to 1 in one place (`11a0:026a`) and never
 changed; a table of five creature types (`DS:476a`: 8, 33, 34, 35, 36); loops over the count in the stage's set-up
@@ -219,7 +219,7 @@ With many out:
 - **Saving.** The page's checkpoint (every 60 seconds, and when the page is hidden or left) writes every creature's
   rows, with the option rows it saves, in one IndexedDB transaction: all of them are stored or none is
   ("One checkpoint, one transaction" under
-  [what Oddballz keeps between visits](page-and-storage.md#what-oddballz-keeps-between-visits)). Each creature's save is
+  [what Oddballz keeps between visits](storage.md#what-oddballz-keeps-between-visits)). Each creature's save is
   still tracked by itself for the retry of a failed write and for an import that arrives meanwhile (`app.js`,
   `unfinished`); the saves of one checkpoint, and the failed ones tried again, are issued together. Before this
   each creature's rows had a transaction of their own, so a browser that closed part way kept some creatures' new
@@ -652,7 +652,7 @@ Several creatures can chase the same Atomic Ball and react to its burst. One cre
 
 The field at `1158:3925` reaches both creatures and each loose toy copy in range during the same update. Fetch can approach a Gravitron another creature carries, then retry the pickup. The two swallowing paths (`10d0:0dcd` and `10c8:1abe`) check who holds that physical magnet when their script cue arrives. Each creature can swallow its own copy and record event 83. Detaching the paw preserves the identity of the magnet being swallowed, even when another magnet is closer.
 
-### TODO — Toy use with several creatures
+### Toy use with several creatures
 
 The compact Shelf uses the same per-toy constructors and slot wait as the full stage when toy copies are enabled.
 It offers only toys installed in its bundle. A pointer replay takes two Seismo-Balls, leaves both on the floor,
@@ -696,19 +696,22 @@ Test with two creatures competing for one copy and then using two copies. Check 
 an interaction, returning a creature to its egg, shelving the toy and using Cleanup Playpen all release it for the
 next creature. A creature approaching a toy should never prevent another that reaches it first from using it.
 
+### Funnel return and coat retention
+
+Three focused funnel regressions cover the voluntary jump, the Shelf redraw on return, and the sucked creature crossing the return threshold. The interrupted-return regression also follows the recovering creature through idle and confirms that the other egg returns only its own slot.
+
+A creature held away from another returning egg continues its ordinary held animation. At the funnel approach boundary it can begin the original funnel struggle while the player is still holding it. The single-creature handler at `10e0:5e5d` reads the shared funnel flag. In a multi-creature playpen the held response also uses that creature’s published point and the Shelf approach rectangle from `1150:2752`, as its release already does. The authored fixture checks both sides of the inclusive right edge and the animation’s random draws.
+
+A Grub held across the room from a returning egg also keeps its ordinary held action (4) and optional layer (21). Carrying the Grub back into the approach area restores action 40 and its chance of a funnel sound (147–150). The choices come from primary state 6 at `1108:163b`. Checking the Grub’s position against `1150:2752` extends those choices to a shared playpen. The regression uses generated Food resources and observes sound requests. Browser animation and audible playback have not been compared with the installed game.
+
+Restore Colors > Oddball applies Ballz `+88` (`1030:7756`) to each body: it copies the backed-up model colours, clears the per-ball paint flags and marks the coat dirty (`+df8 = 0`). Returning to the egg invokes `+8` (`1030:63d7`), which saves eligible paint rows and marks the saved coat prepared (`+dfa = 1`). Slider rows belong to the tray and slot, while coats and learned tables belong to the egg key. With browser storage unavailable, these three maps last for the whole playpen session: another unit can recall an egg with its own age and paint after the former unit takes out a different egg.
+
+On first visiting an egg without a coat file, the rebuilt model supplies the original colours. The Ballz owner is reused. Its per-ball paint words at `+1224` survive that visit: `1030:6772` clears `+dfa` before checking for a file and reads the colour/flag rows only if a file exists. The explicit Restore Colors operation at `1030:7756` clears all 700 bytes at `+1224`. Browser visual comparison remains outstanding.
+
 ## Bugs
 
-- [Loose eyes headed for the Shelf](bugs/port/loose-eye-shelf-target.md)
+- [Loose eyes headed for the Shelf](bugs/port/loose-eye-shelf-target.md) (port)
 - [Idle's scan stopped the game when sprite type 33 answered nothing](bugs/port/idle-scan-stopped-when-type-33-answered-nothing.md) (port): The scan read the holder of an empty answer.
-
-Three focused funnel regressions passed for the voluntary jump, the Shelf redraw on return, and the sucked creature crossing the return threshold. The interrupted-return regression also followed the recovering creature through idle and confirmed that the other egg returned only its own slot.
-
-A creature held away from another returning egg now continues its ordinary held animation. At the funnel approach boundary it can begin the original funnel struggle while the player is still holding it. The single-creature handler at 10e0:5e5d reads the shared funnel flag. In a multi-creature playpen the held response also uses that creature’s published point and the Shelf approach rectangle from 1150:2752, as its release already does. The authored fixture checks both sides of the inclusive right edge and the animation’s random draws.
-
-The three held-creature funnel checks passed with authored actions. A Grub held across the room from a returning egg now also keeps its ordinary held action (4) and optional layer (21). Carrying the Grub back into the approach area restores action 40 and its chance of a funnel sound (147–150). The choices come from primary state 6 at 1108:163b. Checking the Grub’s position against 1150:2752 extends those choices to a shared playpen. The regression uses generated Food resources and observes sound requests. Browser animation and audible playback have not been compared with the installed game.
-
-Restore Colors > Oddball applies Ballz +88 (1030:7756) to each body: it copies the backed-up model colours, clears the per-ball paint flags and marks the coat dirty (+df8 = 0). Returning to the egg invokes +8 (1030:63d7), which saves eligible paint rows and marks the saved coat prepared (+dfa = 1). The authored single-egg test passed for a new stroke made after an earlier coat save. Slider rows belong to the tray and slot, while coats and learned tables belong to the egg key. With browser storage unavailable, these three maps now last for the whole playpen session: another unit can recall an egg with its own age and paint after the former unit takes out a different egg. An authored two-creature regression uses three slots to force this handoff. This fallback lasts until the page closes.
-
-On first visiting an egg without a coat file, the rebuilt model supplies the original colours. The Ballz owner is reused. Its per-ball paint words at +1224 survive that visit: 1030:6772 clears +dfa before checking for a file and reads the colour/flag rows only if a file exists. The explicit Restore Colors operation at 1030:7756 clears all 700 bytes at +1224. The three-slot fixture distinguishes the fresh sibling's visible colour from that retained word. Browser visual comparison remains outstanding.
-
-The coordinator verified the two-hatchling handoff and both coat-save retry scenarios, with the creature shown and hidden. These were authored runtime checks.
+- [A shared funnel could take a creature released on the floor](bugs/port/shared-funnel-took-a-creature-from-the-floor.md) (port)
+- [Two first returns could lose a naming prompt](bugs/port/simultaneous-first-returns-lost-a-naming-prompt.md) (port)
+- [Spitting out a Gravitron could move the player’s toy](bugs/port/spitting-out-gravitron-moved-the-player-toy.md) (port)

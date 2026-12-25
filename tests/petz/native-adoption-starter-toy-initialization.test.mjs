@@ -31,6 +31,21 @@ test('editor game adjectives follow the stock draws before registration and leav
   assert.deepEqual(events,first?['stock',[6,5],[7,9],'register']:['stock','register']);
  }
 });
+test('editor game adjectives resolve the custom loaded item module from field4 when present',()=>{
+ const f=fixture(),events=[];
+ const customModule={container:'Toyz/Custom Bone.toy',importedItem:true};
+ f.actor.execution.field4={field0:0x5a896c,field10:customModule,field14:null,field18:null};
+ f.world.editorItemAdjectives=module=>{
+  assert.equal(module,customModule);
+  return itemAdjectiveRows(module.container,{color:3,material:11});
+ };
+ f.world.invokeNativeStarterToyVirtual=(actor,table,slot,...args)=>{
+  if(slot===0x190)events.push(args);
+ };
+ f.world.registerNativeStarterToy=()=>{};
+ f.api.initialize(f.actor,1,0);
+ assert.deepEqual(events,[[6,3],[7,11]]);
+});
 test('Edible assets publish Filmstrip before loading, then sounds and banner using same native path scratch',()=>{
  const f=fixture(),events=[];f.world.global663324=[{}];
  f.world.getNativeStarterToyAssetsScratch=()=>f.heap.registerStackStorage(new Uint8Array(0x204).fill(0xcc));

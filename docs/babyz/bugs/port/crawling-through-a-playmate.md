@@ -1,6 +1,6 @@
 # Crawling through a playmate
 
-A baby going for a toy could crawl straight through another baby. The house checked toys and the toy chest for [obstacles](../../autonomous-play.md#toys-in-the-way) and missed other babies.
+A baby going for a toy could crawl straight through another baby. The house checked toys and the toy chest for [obstacles](../../locomotion.md#toys-in-the-way) and missed other babies.
 
 ## How contact stops a stride
 

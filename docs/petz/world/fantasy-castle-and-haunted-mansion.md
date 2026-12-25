@@ -20,7 +20,7 @@ per-resource budget, so the packet passes its own `max_resource_bytes` /
 other scene packets. Three parts of it are never used in the castle: the night
 backdrop `FANTASYCASTLEN` (2.4 MB; the constructor clears `+694`, so
 DownloadArea never names `n.bmp`; see
-[quirks](../original-game/quirks.md#the-fantasy-castle-never-shows-its-night-backdrop)), and the
+[quirks](../original-game/quirks-world-and-interface.md#the-fantasy-castle-never-shows-its-night-backdrop)), and the
 two host LnZs with their banner files (about 35 KB; the castle makes no host).
 They travel anyway, as the packet carries the module's whole data closure.
 
@@ -154,7 +154,7 @@ Module bodies (Cat Night Light addresses):
   (`10001aa0`)** is the Cuckoo Clock's body.
 
 The Fantasy Castle defines no region 13, so its Cat Night Light can never
-light there (see [quirks](../original-game/quirks.md#the-cat-night-light-never-lights-in-the-fantasy-castle)).
+light there (see [quirks](../original-game/quirks-world-and-interface.md#the-cat-night-light-never-lights-in-the-fantasy-castle)).
 The Family Room's region 13 (`[32,234,77,292]`) and the Kitchen's
 (`[769,97,814,155]`) are the wall outlets.
 
@@ -283,7 +283,7 @@ or lairs), `+f0` keeps `Area::GetWorldBoundary` (the module's misspelled
   `InitFillToyz` at (140, 550) into `+c78`. At minute 1, a toy still at exactly
   (140, 550) is removed (`Host::RemAlpo` `4c21c0`, then its deleting
   destructor); otherwise `+c78` is only forgotten, so a moved toy stays (see
-  [quirks](../original-game/quirks.md#the-haunted-mansions-hourly-toy-stays-if-moved)). A name
+  [quirks](../original-game/quirks-world-and-interface.md#the-haunted-mansions-hourly-toy-stays-if-moved)). A name
   whose toy is missing gives no toy, and the next tick of minute 0 draws again.
   Then two 10% draws start the bat when it is not flying, and two more (while
   the mini-game is idle) play one of the sounds `0xf0..0xf3` (chains, chuckle,
