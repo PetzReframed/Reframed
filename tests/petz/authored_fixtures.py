@@ -170,9 +170,24 @@ def original_asset_roots(root):
     return excluded
 
 
+def selected_fixtures(areas=None):
+    if not areas:
+        return SELECTIONS
+    wanted = {area.strip() for area in areas.split(",") if area.strip()}
+    if not wanted:
+        return SELECTIONS
+    return tuple(selection for selection in SELECTIONS
+                 if len(selection.split(".")) >= 2 and selection.split(".")[1] in wanted)
+
+
 def main():
     if not SELECTIONS:
         raise SystemExit("The required fixture inventory is empty")
+    areas = os.environ.get("PETZ_TEST_AREAS", "")
+    active = selected_fixtures(areas)
+    if not active:
+        print(f"No authored fixtures in selected areas ({areas}).")
+        return 0
     excluded = original_asset_roots(Path(__file__).resolve().parents[2])
     denied = set()
 
@@ -187,7 +202,7 @@ def main():
     sys.addaudithook(guard)
     loader = unittest.TestLoader()
     suites = []
-    for selection in SELECTIONS:
+    for selection in active:
         suite = loader.loadTestsFromName(selection)
         if not suite.countTestCases():
             raise SystemExit(f"Empty required fixture selection: {selection}")
