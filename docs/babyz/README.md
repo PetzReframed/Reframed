@@ -6,8 +6,8 @@ Open **Babyz**, enter a name, choose a look and press **Save**. Choose [Go To](t
 
 | Menu | What you can do |
 | --- | --- |
-| File | Back up the whole family, rooms and books. [Restore one adoption](storage.md#restore) or the whole house from a ZIP. [Bring in toys and food](storage.md#bring-toys-from-an-original-room) from the original game’s room and cabinet files. [Download one adoption](storage.md#download-an-adoption) as a Reframed `.babyz.json` file or save a copy of an imported `.baby` with its current care. |
-| Options | Set tips, sound, bubbles, photo saving and the toy chest. Clean Up Toyz returns loose toys in this room. |
+| File | Back up the whole family, rooms and books. [Restore one adoption](storage.md#restore) or the whole house from a ZIP. [Bring in toys and food](storage.md#bring-toys-from-an-original-room) from the original game’s room and cabinet files. [Download one adoption](storage.md#download-an-adoption) as a Reframed `.babyz.json` file or save a copy of an imported `.baby` with its current care. In the desktop app, choose **Exit** to save and close. |
+| Options | Set tips, sound, bubbles, photo saving and the toy chest. Clean Up Toyz returns loose toys in this room. In the desktop app, choose **Online Options…** or **Check for Updates** to manage updates. |
 | Go To | Pick any of the seven rooms by name. Put down a baby or toy before leaving. |
 | Babyz | Preview a face, choose **Another Look** for a variation, [use a code for an outfit or twins](storage.md#enter-a-code-in-the-stock-house), [import a saved baby](storage.md#import-a-baby-into-the-house), switch babies or send one to [Grandma’s House](storage.md#grandmas-house). Choose **Play Together** to invite up to two more babies. Reopening the house or restoring a ZIP brings the group back together. |
 | Voice Rec | Name a picture, teach with a toy or choose who to talk to. You can use these controls without a microphone. |

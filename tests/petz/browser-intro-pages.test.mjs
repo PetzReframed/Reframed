@@ -2,7 +2,21 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {INTRO_PAGES,notifyPetzUpdateFeed,introPageFile,parseIntroPage,loadIntroPages,decodeIntroPicture,introPictureDib,INTRO_PICTURE_FACE,createIntroPictureDraw,introHowToOrderLayout,introNextLayout,introPageLayout,introHelpLayout,introPageLabels,createIntroWelcomeExtension,introFilesAccess,introLogoLayout,INTRO_WELCOME_LOGO_SCALE,introWelcomeSizeLayout,INTRO_WELCOME_EXTRA_WIDTH,INTRO_WELCOME_EXTRA_HEIGHT,INTRO_DISCORD_URL,INTRO_GAMES_URL,introGamesAddress,INTRO_CHANGELOG_FILE,parseIntroChangelog,loadIntroChangelog,introDateLine,INTRO_CHANGE_TYPES,INTRO_CHANGE_MARKS} from '../../web/petz/browser-intro-pages.js';
 import {createUiAvailability} from '../../web/shared/ui-availability.js';
-const content=name=>name===INTRO_CHANGELOG_FILE?JSON.stringify({entries:readdirSync(new URL('../../web/content/changelog/',import.meta.url)).filter(n=>n.endsWith('.json')).sort().reverse().map(n=>({date:n.slice(0,-5),...JSON.parse(readFileSync(new URL('../../web/content/changelog/'+n,import.meta.url),'utf8'))}))}):readFileSync(new URL('../../web/content/'+name,import.meta.url),'utf8');
+const CHANGELOG_FILE_RE=/^(\d{4}-\d{2}-\d{2})(?:-pr-([1-9]\d*))?\.json$/;
+function readDatedChangelog(folder){
+ const byDate=new Map();
+ for(const name of readdirSync(folder)){
+  if(!name.endsWith('.json'))continue;
+  const match=CHANGELOG_FILE_RE.exec(name);assert.ok(match,`unexpected changelog file ${name}`);
+  const [,date,pr]=match,{changes}=JSON.parse(readFileSync(new URL(name,folder),'utf8'));
+  if(!byDate.has(date))byDate.set(date,[]);
+  byDate.get(date).push({pr:pr?Number(pr):0,hasPr:Boolean(pr),changes});
+ }
+ return [...byDate.entries()].sort(([a],[b])=>b.localeCompare(a)).map(([date,parts])=>({
+  date,changes:parts.sort((a,b)=>Number(a.hasPr)-Number(b.hasPr)||a.pr-b.pr).flatMap(part=>part.changes)
+ }));
+}
+const content=name=>name===INTRO_CHANGELOG_FILE?JSON.stringify({entries:readDatedChangelog(new URL('../../web/content/changelog/',import.meta.url))}):readFileSync(new URL('../../web/content/'+name,import.meta.url),'utf8');
 const publicPage='https://game.example:8443/petz/',feedUrl='https://directory.example/frame.php',listing='A & B';
 function feedPage(){
  const frames=[],storage=new Map(),view={

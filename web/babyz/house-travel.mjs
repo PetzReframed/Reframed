@@ -300,7 +300,9 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   const banner = doc.getElementById("house-banner"), label = doc.getElementById("house-banner-label");
   const mic = doc.getElementById("babyz-mic-button");
   const gamesLink = doc.getElementById("house-web-games");
-  if (gamesLink && doc.location?.pathname?.startsWith("/babyz/")) gamesLink.hidden = false;
+  if (gamesLink && doc.location?.pathname?.startsWith("/babyz/") && doc.defaultView?.__REFRAMED_DESKTOP__ !== true) {
+    gamesLink.hidden = false;
+  }
   const shortcuts = [];
   for (const name of ["adopt", "web", "help"]) {
     const button = doc.getElementById("house-" + name + "-button");
