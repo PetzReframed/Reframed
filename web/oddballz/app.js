@@ -24,6 +24,7 @@ import {openOddballzBundle,loadOddballzPlaypen,loadOddballzHatching,loadOddballz
 import {bindOddballzLocalFiles} from './local-files-page.js';
 import {bindOddballzBackup,oddballzBackupPlaypen,oddballzBackupRemindersOf,oddballzBackupOf,finishOddballzDesktopVisit} from './backup-page.js';
 import {bindDesktopUpdate,checkDesktopUpdates} from '../shared/browser-desktop-update.js';
+import {watchServerUpdate} from '../shared/browser-server-update.js';
 import {bindOddballzEggInfo,bindOddballzEggName} from './egg-info-page.js';
 import {addOddballzEggCopies} from './egg-copies.js';
 import {hasOddballzHelp,loadOddballzHelp,hasOddballzOrder,loadOddballzOrder,hasOddballzStartupScreens,loadOddballzStartupScreens} from './bundle.js';
@@ -2241,6 +2242,11 @@ export async function mountOddballzPage(doc,options={}){
   error=>frame.notice(t('oddballz.profileSaveFailed',{reason:String(error?.message??error)}),'alert'),t);
  bindOddballzMenubar(doc,t,win);
  desktopUpdate.sync();
+ if(win?.__REFRAMED_DESKTOP__!==true){
+  watchServerUpdate({view:win,game:'oddballz',fetch:options.fetch,onUpdate:()=>{
+   if(phase!=='failed')frame.notice(t('update.available'),'status',{duration:15000});
+  }});
+ }
  start.addEventListener('click',launch);controls();
  if(win?.__REFRAMED_DESKTOP__===true)void launch();
  await mountOddballzShell(doc,{...options,t});

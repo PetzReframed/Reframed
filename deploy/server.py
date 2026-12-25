@@ -29,12 +29,13 @@ from server.shared.babyz_house import (ASSET_TYPES, HOUSE_MARKER, load_babyz_nur
 from server.shared.crash_reports import load_crash_report_config, warn_crash_report_storage
 from server.shared.game_chooser import (PETZ_PAGE, PETZ_REDIRECTS, retired_petz_mode, GAMES_PAGE, ODDBALLZ_BUNDLE,
                                         ODDBALLZ_PAGE, load_game_chooser, raw_babyz_enabled)
+from server.shared.game_versions import compute_game_versions
 from server.shared.server import CHANGELOG_GAMES, ODDBALLZ_HELP_PAGE, PETZ_GIF_PAGE, PETZ_PLAYER_PAGE, PUBLIC_PAGES, PetzHTTPServer, STATIC, WEB_ROOT, RESTORED_ROOM_PREFIX, handler_for
 from server.petz.voice_engine import KEPT_ROUTES, load_voice_engine_dir
 
 # Only routes needed by the game, not the server-side research renderers. /api/crash-reports: the report settings a game
 # that sends its reports here from elsewhere asks for (the desktop game, a page of another origin).
-GAME_APIS = frozenset(('/api/health', '/api/runtime-config', '/api/native-help',
+GAME_APIS = frozenset(('/api/health', '/api/version', '/api/runtime-config', '/api/native-help',
                        '/api/voice-engine', '/api/voice-vocabulary', '/api/rehoming/pets', '/api/rehoming/name-rules',
                        '/api/crash-reports', '/api/restored-family-room-art', '/api/petz/backyard-ants/model.json'))
 
@@ -242,6 +243,30 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
     class Handler(base):
         # The SHA-256 of a response body that was verified when the server started (send_verified_file).
         prepared_etag = None
+        _production_version_lock = threading.Lock()
+        _production_versions = None
+
+        @classmethod
+        def game_versions(cls):
+            if releases is None and not babyz_nursery:
+                return super().game_versions()
+            if cls._production_versions is None:
+                with cls._production_version_lock:
+                    if cls._production_versions is None:
+                        if releases is not None:
+                            cls._production_versions = compute_game_versions(
+                                getattr(base, 'served_web_root', WEB_ROOT),
+                                releases=releases,
+                                prepared_runtime=getattr(base, 'served_prepared_runtime', None),
+                                chooser=bool(getattr(base, 'game_chooser', False)),
+                                babyz_routes=babyz_nursery,
+                            )
+                        else:
+                            versions = super().game_versions()
+                            if babyz_nursery and '/babyz/' in babyz_nursery:
+                                versions['babyz'] = babyz_nursery['/babyz/'][2].strip('"')[:20]
+                            cls._production_versions = versions
+            return dict(cls._production_versions)
 
         def entry_page(self, raw):
             page = super().entry_page(raw)
@@ -391,7 +416,7 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
                 path = urlsplit(getattr(self, 'path', '')).path
             except ValueError:
                 path = '<invalid>'
-            if getattr(self, 'command', '') == 'GET' and path == '/api/health' and str(code) == '200':
+            if getattr(self, 'command', '') == 'GET' and path in ('/api/health', '/api/version') and str(code) == '200':
                 return
             logging.getLogger('petz').info('HTTP %s %s %s %s',
                 safe_log_text(getattr(self, 'command', ''), 32), safe_log_text(path, 512),
