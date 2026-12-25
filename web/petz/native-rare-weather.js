@@ -18,14 +18,17 @@ export function createNativeRareWeather(world,{surface,thunder,random=null}){
  let controller=null,room=null,choices=none,lastTick=null,clearTicks=0;
  let active=null,forced=false,remaining=0,elapsed=0,nextStrike=0,light=0;
  let previous=null,previousLight=0,previousNight=false,previousWind=0;
+ const shaderCache={};
  const sample=()=> (random??=new NativeRandom(world.nextUnixTime()>>>0)).next()/32768;
  function change(mode){
   if(active===mode)return;
   if(active==='thunderstorm')thunder.stop();
+  if(!mode){shaderCache.backdrop=null;shaderCache.fixtureBuf=null;}
   active=mode;elapsed=light=clearTicks=0;nextStrike=60;
  }
  function reset(){
   change(null);
+  shaderCache.backdrop=null;shaderCache.fixtureBuf=null;
   controller=room=lastTick=null;choices=none;clearTicks=0;forced=false;
  }
  function update(owner,area,manual,precipitating){
@@ -77,7 +80,7 @@ export function createNativeRareWeather(world,{surface,thunder,random=null}){
   const wind=mode==='fog'?Math.floor(elapsed/10)*5:0;
   if(mode!==previous||night!==previousNight||light!==previousLight||wind!==previousWind)repaint();
   previous=mode;previousNight=night;previousLight=light;previousWind=wind;
-  return mode?rareWeatherShader(surface,destination,mode,night,light,wind,bounds):null;
+  return mode?rareWeatherShader(surface,destination,mode,night,light,wind,bounds,shaderCache):null;
  }
  // The room updates its pets before it advances the sky. They see this
  // signal for the update that draws the first light, even with audio muted.

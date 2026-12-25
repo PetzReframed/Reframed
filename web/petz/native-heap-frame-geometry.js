@@ -44,6 +44,22 @@ class FrameGeometryPose {
   get points() { return this.#frame.field544.points; }
 }
 
+const UNSET = {};
+function bindWorldGetter(target, name) {
+  let lastFn = UNSET, lastBound;
+  return {
+    enumerable: true,
+    configurable: true,
+    get() {
+      const fn = target[name];
+      if (fn === lastFn) return lastBound;
+      if (typeof fn !== 'function') return fn;
+      lastFn = fn;
+      return lastBound = fn.bind(target);
+    },
+  };
+}
+
 // Actual heap composition of GetCartesianCoordinates 4564b0. The cold prefix
 // 4565b8..4566d4 acquires/composes raw data, clears radii, resizes Cartesian
 // records, copies DWORD/DWORD/WORD records and applies species modifications.
@@ -51,6 +67,7 @@ class FrameGeometryPose {
 // Subsequent stages and cache ownership are the separately pinned native kernels.
 // Allocation and all raw leases remain owned by the shared world's platform host.
 export function createNativeHeapFrameGeometry(world) {
+  const host = world;
   const fail = name => { throw new Error(`Native heap frame geometry requires ${name}.`); };
   const heap = value => {
     const memory = nativeRuntimeMemoryFor(value);
@@ -67,26 +84,49 @@ export function createNativeHeapFrameGeometry(world) {
   function poseState(memory, actor, base) {
     const bytes = memory.bytes(actor);
     let states = poseStates.get(bytes);
-    if (!states) poseStates.set(bytes, states = new Map());
-    let state = states.get(base);
-    if (!state) {
-      const view = bytes.subarray(base, base + 0x134);
-      states.set(base, state = createNativeCartesianPoseState(new Uint32Array(view.buffer, view.byteOffset, 77)));
+    if (!states) poseStates.set(bytes, states = { s3084: null, s31b8: null });
+    if (base === 0x31b8) {
+      let state = states.s31b8;
+      if (!state) {
+        const view = bytes.subarray(base, base + 0x134);
+        state = states.s31b8 = createNativeCartesianPoseState(new Uint32Array(view.buffer, view.byteOffset, 77));
+      }
+      return state;
     }
-    return state;
+    if (base === 0x3084) {
+      let state = states.s3084;
+      if (!state) {
+        const view = bytes.subarray(base, base + 0x134);
+        state = states.s3084 = createNativeCartesianPoseState(new Uint32Array(view.buffer, view.byteOffset, 77));
+      }
+      return state;
+    }
+    const view = bytes.subarray(base, base + 0x134);
+    return createNativeCartesianPoseState(new Uint32Array(view.buffer, view.byteOffset, 77));
   }
   // Every stage factory used per call below only defines closures over
-  // (actor, scoped); species modifications, frame pose and bounds also test
+  // (actor, scoped). Species modifications, frame pose and bounds also test
   // that getRawFrameNode is a function, which the raw frame host always
-  // provides. So one instance per actor and factory serves every call.
+  // provides. Keep one plain stage bag per actor inside a single WeakMap.
   const stageInstances = new WeakMap();
-  function stage(actor, create) {
-    if (actor === null || (typeof actor !== 'object' && typeof actor !== 'function')) return create(actor, scoped);
-    let instances = stageInstances.get(actor);
-    if (instances === undefined) stageInstances.set(actor, instances = new Map());
-    let instance = instances.get(create);
-    if (instance === undefined) instances.set(create, instance = create(actor, scoped));
-    return instance;
+  function actorStages(actor) {
+    if (actor === null || (typeof actor !== 'object' && typeof actor !== 'function')) return null;
+    let bag = stageInstances.get(actor);
+    if (bag === undefined) {
+      bag = {
+        data: null, comp: null, species: null, pose: null, sizing: null, dynamic: null,
+        bounds: null, cache: null, offsets: null, catLegs: null, dogLegs: null,
+        ballMods: null, alignment: null, bodyLegs: null, faceHead: null, earsFeet: null,
+        geometry: null,
+      };
+      stageInstances.set(actor, bag);
+    }
+    return bag;
+  }
+  function stage(actor, key, create) {
+    const bag = actorStages(actor);
+    if (bag === null) return create(actor, scoped);
+    return bag[key] ??= create(actor, scoped);
   }
   // The narrowed view of a byte-backed state has no own data and is passed only
   // to the pose stages below, so one view per state serves every call.
@@ -146,8 +186,10 @@ export function createNativeHeapFrameGeometry(world) {
     linkCartesianPoseRetainedState: (actor, token, resource) => links.assign(retained(actor, token).fieldc, resource),
     computeCartesianPoseGeometry(actor, node, state, frame, count) {
       heap(node);
-      let raw = scoped.acquireRawFrame(actor, node, state.field0);
-      const data = stage(actor, createNativeFrameData), composition = stage(actor, createNativeRawFrameComposition);
+      let raw = host.acquireRawFrame(actor, node, state.field0);
+      const bag = actorStages(actor);
+      const data = bag ? (bag.data ??= createNativeFrameData(actor, scoped)) : createNativeFrameData(actor, scoped);
+      const composition = bag ? (bag.comp ??= createNativeRawFrameComposition(actor, scoped)) : createNativeRawFrameComposition(actor, scoped);
       for (let index = 0; index < 5; index++) {
         const from = state.words[0xb4 / 4 + index] | 0, to = state.words[0xc8 / 4 + index] | 0;
         if (from >= 0 && to >= 0 && from !== to && data.getRealData(node, from, false) !== null &&
@@ -179,7 +221,7 @@ export function createNativeHeapFrameGeometry(world) {
           destination.setUint16(at + 8, source.getUint16(22 + at, true), true);
         }
       }
-      stage(actor, createNativeSpeciesPoseMods).apply(node, frame, state);
+      (bag ? (bag.species ??= createNativeSpeciesPoseMods(actor, scoped)) : createNativeSpeciesPoseMods(actor, scoped)).apply(node, frame, state);
       let narrowed, words = null;
       if (state.bytes instanceof Uint8Array && state.bytes.length >= 0x6e) {
         narrowed = narrowedStates.get(state);
@@ -193,84 +235,91 @@ export function createNativeHeapFrameGeometry(world) {
           get: () => words.getInt16(offset, true),
         });
       }
-      stage(actor, createNativeFramePose).apply(node, narrowed, frame, raw, count, words);
-      stage(actor, createNativeInitialFrameSizing).apply(node, narrowed, frame, count, words);
-      stage(actor, createNativeDynamicBallSizes).apply(node, narrowed, raw, frame.field144, words);
+      (bag ? (bag.pose ??= createNativeFramePose(actor, scoped)) : createNativeFramePose(actor, scoped)).apply(node, narrowed, frame, raw, count, words);
+      (bag ? (bag.sizing ??= createNativeInitialFrameSizing(actor, scoped)) : createNativeInitialFrameSizing(actor, scoped)).apply(node, narrowed, frame, count, words);
+      (bag ? (bag.dynamic ??= createNativeDynamicBallSizes(actor, scoped)) : createNativeDynamicBallSizes(actor, scoped)).apply(node, narrowed, raw, frame.field144, words);
     },
     computeCartesianPoseBounds: (actor, node, state, frame, count) =>
-      stage(actor, createNativeFrameBounds).apply(node, state, frame, count),
-    releaseCartesianPoseRawFrame: (actor, node, frame) => scoped.releaseRawFrame(actor, node, frame),
+      stage(actor, 'bounds', createNativeFrameBounds).apply(node, state, frame, count),
+    releaseCartesianPoseRawFrame: (actor, node, frame) => host.releaseRawFrame(actor, node, frame),
     getFrameGeometryResources: actor => actor.execution.field3080,
     getStackPlaybackResources: actor => actor.execution.field3080,
     getFrameGeometryBallCount: actor => actor.execution.field3080.fieldc.field184.field8,
     getFrameGeometryDefaultGlueBall: actor => actor.execution.field3080.fieldc.field184.field322c,
     getFrameGeometryData: actor => headingNode(actor.execution.field3080),
-    loadFrameGeometryRawFrame: (actor, node, frame) => scoped.acquireRawFrame(actor, originalNodes.get(node) ?? node, frame),
-    releaseFrameGeometryRawFrame: (actor, node, frame) => scoped.releaseRawFrame(actor, originalNodes.get(node) ?? node, frame),
-    getFrameGeometryDrawRect: actor => scoped.getGazeDrawRect(actor),
+    loadFrameGeometryRawFrame: (actor, node, frame) => host.acquireRawFrame(actor, originalNodes.get(node) ?? node, frame),
+    releaseFrameGeometryRawFrame: (actor, node, frame) => host.releaseRawFrame(actor, originalNodes.get(node) ?? node, frame),
+    getFrameGeometryDrawRect: actor => host.getGazeDrawRect(actor),
     getPettingCartesianPose(actor, node, base) {
       if (base !== 0x31b8) fail("native petting BallState offset");
       const state = poseState(heap(actor), actor, base);
-      return stage(actor, createNativeCartesianPoseCache).get(node, state);
+      return stage(actor, 'cache', createNativeCartesianPoseCache).get(node, state);
     },
     getFrameGeometryPose(actor, node, base) {
       if (base !== 0x3084 && base !== 0x31b8) fail('native actor BallState offset');
       const state = poseState(heap(actor), actor, base);
-      return new FrameGeometryPose(stage(actor, createNativeCartesianPoseCache).get(node, state));
+      return new FrameGeometryPose(stage(actor, 'cache', createNativeCartesianPoseCache).get(node, state));
     },
     //4552b0 captures both raw leases and the Ballz receiver before alignment.
     //452580 performs the same root lock/group unlock sequence as its inlined
     //root branch; nonroot calls start from the selected live ring node.
-    acquireRawOffsetFrame: (actor, node, frame) => scoped.acquireRawFrame(actor, node, frame),
+    acquireRawOffsetFrame: (actor, node, frame) => host.acquireRawFrame(actor, node, frame),
     getRawOffsetAlignment: (actor, node, from, to) => alignment(actor, node, from, to),
     getRawOffsetData: (_actor, node) => node,
-    releaseRawOffsetRootFrame: (actor, _resource, frame, _raw, node) => scoped.releaseRawFrame(actor, node, frame),
-    releaseRawOffsetFrame: (actor, _resource, frame, _raw, node) => scoped.releaseRawFrame(actor, node, frame),
-    getFrameUpdateRawOffset: (actor, node, from, to, ball) => stage(actor, createNativeRawFrameOffsets).getRawOffset(node, from, to, ball),
-    getSpatialRawOffset: (actor, node, from, to, ball) => stage(actor, createNativeRawFrameOffsets).getRawOffset(node, from, to, ball),
+    releaseRawOffsetRootFrame: (actor, _resource, frame, _raw, node) => host.releaseRawFrame(actor, node, frame),
+    releaseRawOffsetFrame: (actor, _resource, frame, _raw, node) => host.releaseRawFrame(actor, node, frame),
+    getFrameUpdateRawOffset: (actor, node, from, to, ball) => stage(actor, 'offsets', createNativeRawFrameOffsets).getRawOffset(node, from, to, ball),
+    getSpatialRawOffset: (actor, node, from, to, ball) => stage(actor, 'offsets', createNativeRawFrameOffsets).getRawOffset(node, from, to, ball),
     getRawFrameAlignment: (actor, node, from, to) => alignment(actor, node, from, to),
-    extendCatLegs: (actor, ...args) => stage(actor, createNativeCatLegExtensions).apply(...args),
-    extendDogLegs: (actor, ...args) => stage(actor, createNativeDogLegExtensions).apply(...args),
+    extendCatLegs: (actor, ...args) => stage(actor, 'catLegs', createNativeCatLegExtensions).apply(...args),
+    extendDogLegs: (actor, ...args) => stage(actor, 'dogLegs', createNativeDogLegExtensions).apply(...args),
   };
-  // Preserve one shared callback environment and its live overrides. A
-  // world function is bound once per function, not on every lookup.
+  // Preserve one shared callback environment and its live overrides. Services
+  // live directly on a plain object inheriting from the fallback proxy so
+  // internal stage lookups avoid Proxy traps, while hot host callbacks use
+  // inline-cached bound getters.
   const bound = new WeakMap();
-  const scoped = new Proxy(world, { get(target, name) {
-    if (Object.hasOwn(services, name)) return services[name];
+  const worldProxy = new Proxy(world, { get(target, name) {
     const value = Reflect.get(target, name, target);
     if (typeof value !== 'function') return value;
     let result = bound.get(value);
     if (result === undefined) bound.set(value, result = value.bind(target));
     return result;
   } });
+  const scoped = Object.create(worldProxy);
+  for (const name of ['getRawFrameNode', 'getFrameDataNode', 'acquireRawFrame', 'releaseRawFrame',
+    'getGazeDrawRect', 'allocateNativePetConstruction', 'freeNativePetConstruction', 'resolveReferenceLinkHead']) {
+    Object.defineProperty(scoped, name, bindWorldGetter(world, name));
+  }
+  Object.assign(scoped, services);
   const links = createNativeReferenceLink(scoped), retainedVector = createNativeRetainedVector(scoped);
   const buffers = createNativeCartesianBuffers(scoped);
   function alignment(actor, node, from, to) {
     // CheckAlignment has an explicit XBallz receiver; the screen helper normally
     // obtains it through actor+3080. Preserve the supplied captured receiver.
-    const context = new Proxy(scoped, { get(target, name) {
-      if (name === 'getFrameGeometryData') return () => headingNode(node);
-      return target[name];
-    } });
+    const context = Object.create(scoped);
+    context.getFrameGeometryData = () => headingNode(node);
     return createNativeFrameGeometry(actor, context).checkStackPlaybackAlignment(actor, from, to);
   }
-  for (const [constructor, methods] of [
-    [createNativeRawBallModifiers, { moveRawBallz: 'moveBallz', projectRawBallz: 'projectBallz' }],
-    [createNativeRawFrameAlignment, { updateRawFrameAlignment: 'updateAlignment' }],
-    [createNativeRawBodyLegs, { extendRawBody: 'extendBody', extendRawLegs: 'extendLegs' }],
-    [createNativeRawFaceHead, { extendRawFace: 'extendFace', enlargeRawHead: 'enlargeHead' }],
-    [createNativeRawEarsFeet, { extendRawEars: 'extendEars', enlargeRawFeet: 'enlargeFeet' }],
-  ]) for (const [service, method] of Object.entries(methods)) services[service] = (actor, ...args) => stage(actor, constructor)[method](...args);
+  for (const [key, constructor, methods] of [
+    ['ballMods', createNativeRawBallModifiers, { moveRawBallz: 'moveBallz', projectRawBallz: 'projectBallz' }],
+    ['alignment', createNativeRawFrameAlignment, { updateRawFrameAlignment: 'updateAlignment' }],
+    ['bodyLegs', createNativeRawBodyLegs, { extendRawBody: 'extendBody', extendRawLegs: 'extendLegs' }],
+    ['faceHead', createNativeRawFaceHead, { extendRawFace: 'extendFace', enlargeRawHead: 'enlargeHead' }],
+    ['earsFeet', createNativeRawEarsFeet, { extendRawEars: 'extendEars', enlargeRawFeet: 'enlargeFeet' }],
+  ]) for (const [service, method] of Object.entries(methods)) {
+    scoped[service] = services[service] = (actor, ...args) => stage(actor, key, constructor)[method](...args);
+  }
   for (const name of ['getGazeBallOffset', 'moveStackPlaybackRect', 'checkStackPlaybackAlignment',
     'getStackPlaybackGlueBall', 'moveStackPlaybackRectBall', 'makeFocusRect', 'makeFocusRectBall']) {
-    services[name] = (actor, ...args) => {
+    scoped[name] = services[name] = (actor, ...args) => {
       if (name === 'moveStackPlaybackRect' || name === 'moveStackPlaybackRectBall') {
         const index = name === 'moveStackPlaybackRect' ? 0 : 1, context = args[index];
         if (context && !('rect' in context) && 'drawRect' in context) {
           args[index] = Object.create(context, { rect: { get: () => context.drawRect } });
         }
       }
-      return stage(actor, createNativeFrameGeometry)[name](actor, ...args);
+      return stage(actor, 'geometry', createNativeFrameGeometry)[name](actor, ...args);
     };
   }
   const nonActor = new Set(['allocateRetainedReferences', 'freeRetainedReferences', 'assignBallStateReference',

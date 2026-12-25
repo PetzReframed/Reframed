@@ -81,14 +81,15 @@ const registered = Registered;
 // on the buffer, which every automatic frame's fresh buffer would otherwise
 // add to the WeakMap. Buffers that are not extensible keep a WeakMap entry.
 class BufferTarget { constructor(buffer) { return buffer; } }
+let buffersFallbackUsed = false;
 class BufferAllocations extends BufferTarget {
   #records;
   constructor(buffer, records) { super(buffer); this.#records = records; }
-  static get(buffer) { return #records in buffer ? buffer.#records : buffers.get(buffer); }
+  static get(buffer) { return #records in buffer ? buffer.#records : buffersFallbackUsed ? buffers.get(buffer) : undefined; }
   static set(buffer, records) {
     if (#records in buffer) buffer.#records = records;
     else if (Object.isExtensible(buffer)) new BufferAllocations(buffer, records);
-    else buffers.set(buffer, records);
+    else { buffersFallbackUsed = true; buffers.set(buffer, records); }
   }
 }
 function checkBufferOverlap(known, raw) {
@@ -1127,10 +1128,10 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
   }
   function readPointer(value, offset) { const data = word(value, offset); return resolveKnownUint32(data.getUint32(offset + wordShift, true)); }
   function writePointer(value, offset, pointer) {
-    const destination = word(value, offset), owner = wordRecord, targetRecord = wordOwner, at = offset + wordShift, next = pointerToken(pointer, false), previous = destination.getUint32(at, true);
+    const destination = word(value, offset), owner = wordRecord, targetRecord = wordOwner, at = offset + wordShift, next = pointer === null || pointer === 0 ? 0 : pointerToken(pointer, false), previous = destination.getUint32(at, true);
     destination.setUint32(at, next, true);
     if (targetRecord.slots !== undefined) targetRecord.slots._v++;
-    if (previous !== next) trackPointer(owner, at, value, offset, previous, next);
+    if (previous !== next && (targetRecord.temporarySlots !== undefined || (next !== 0 && temporaries.size !== 0))) trackPointer(owner, at, value, offset, previous, next);
   }
   // The record already knows its base. Check again after the pointer-set
   // hook, including the current length in case the buffer was transferred.
@@ -1138,10 +1139,10 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     const raw = owner.raw;
     if (owner.freed || !owner.fixed || !Number.isInteger(offset) || offset < 0 || offset > 0xffffffff ||
         (offset & 3) || (typedOffset.call(raw) & 3) || offset + 4 > typedLength.call(raw)) return writePointer(raw, offset, pointer);
-    const destination = baseDataView(owner), next = pointerToken(pointer, false), previous = destination.getUint32(offset, true);
+    const destination = baseDataView(owner), next = pointer === null || pointer === 0 ? 0 : pointerToken(pointer, false), previous = destination.getUint32(offset, true);
     destination.setUint32(offset, next, true);
     if (owner.slots !== undefined) owner.slots._v++;
-    if (previous !== next) trackPointer(owner, offset, raw, offset, previous, next);
+    if (previous !== next && (owner.temporarySlots !== undefined || (next !== 0 && temporaries.size !== 0))) trackPointer(owner, offset, raw, offset, previous, next);
   }
   function trackPointer(owner, at, value, offset, previous, next) {
     const record = owner ?? locate(value), state = temporaries.get(tokenKey(next));

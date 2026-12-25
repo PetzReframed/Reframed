@@ -1,10 +1,11 @@
 import {orderNativeWildWestPumpLedgePets} from './native-wild-west-area-construction.js';
 import { createNativeWorldFrameOutput } from './native-world-frame-output.js';
 import { createNativeHeapRecordViews, nativeActorStorageExecution, nativeHeapRecordHasDirectFields } from './native-actor-storage.js';
-import { nativeRuntimeMemoryFor, nativeRuntimePointerSlots, nativeByteDataView } from '../shared/native-runtime-memory.js';
+import { nativeRuntimeMemoryFor, nativeRuntimePointerSlots, nativeByteDataView, canBorrowNativeSnapshot } from '../shared/native-runtime-memory.js';
 import { createNativeFramePointVirtuals, isNativeFrameRectangleTable } from './native-frame-point-virtuals.js';
 import {createNativeAlpoPhysicsArea,isNativeAlpoPhysicsAreaTable} from './native-alpo-physics-area.js';
 import { NATIVE_AREA_TABLES } from './native-area-construction.js';
+import { hasNativeParticleChecks } from './native-weather-dormancy.js';
 
 //4c1ce0 sorts a Host's sprite vector; it does not resolve physical collisions.
 //4c22d0 applies relative ordering,4c2410 moves a pointer,4a9980 computes the
@@ -13,9 +14,11 @@ import { NATIVE_AREA_TABLES } from './native-area-construction.js';
 //none of them is an accessor holds for good (Object.isFrozen is still read first).
 const accessorFreeTables = new WeakSet();
 const SCENE_STORAGE = Object.freeze(['field110']);
+const SCENE_FLAGS = Object.freeze(['flag8', 'flag109']);
 const ORDER_TABLE = Object.freeze(['field0']);
 const ORDER_FIELDS = Object.freeze(['field140','field144','field148','field14c','field3b6c','flag3b78','field3c10']);
 const lastOrderRow = new WeakMap();
+const fallingOrderRow = new WeakMap();
 function accessorFreeFrozen(table) {
   if (accessorFreeTables.has(table)) return true;
   if (Object.values(Object.getOwnPropertyDescriptors(table)).some(d => d.get || d.set)) return false;
@@ -84,10 +87,12 @@ export function createNativeWorldSceneOrder(world) {
     else if (mode === 2) move(vector, index, index < other ? other : other + 1);
     else if (mode === 3 && index < other) move(vector, index, other);
   }
+  let pureOrderDepth = 0;
   function pureOrder(vector, force) {
     const count = vector.field4;
     if (count < 2 || (typeof force !== 'number' && typeof force !== 'boolean') || world.invokeNativeWorldSceneOrderVirtual !== undefined) return false;
     const rows = [], dormancy = world.nativeWeatherDormancy;
+    const nativeParticle = dormancy !== undefined && typeof dormancy.particleData === 'function' && hasNativeParticleChecks(world);
     // A sprite in modes 0/3 (in the air or landing) adds 4a9980's ground offset:
     // the Area's lowest horizon (+c0) under its rectangle, which reads only the
     // rectangle, +3c0c, the shell's screen and the SurfaceMap, so one read per
@@ -96,73 +101,104 @@ export function createNativeWorldSceneOrder(world) {
     //420c10 returns member+140;4a9980 returns zero without an Area call for
     //modes other than0/3. With direct native scalar fields these comparisons
     //have no writes/callbacks. Unknown receivers and custom aliases stay live.
-    // entries: vector +0 as last read. Across parked rows only dormancy reads
-    // run, so it is kept there; it is read again after any other row.
-    let entries = null;
+    // entries: vector +0 as last read. Across parked and falling particle rows
+    // only dormancy and byte reads run, so it is kept there and read again
+    // after any other row.
+    let entries = null, entriesSlots = null;
+    pureOrderDepth++;
     try {
-      for (let i = 0; i < count; i++) {
-        if (entries === null) entries = vector.field0;
-        const actor = at(entries, i), row = dormancy?.row(actor);
-        // Port addition (Fast weather): a parked weather particle's fields are fixed.
-        if (row !== undefined) { rows.push(row); continue; }
-        entries = null;
-        const s = nativeActorStorageExecution(actor);
-        if (!s || !nativeHeapRecordHasDirectFields(s, ORDER_TABLE) ||
-            !nativeHeapRecordHasDirectFields(s, ORDER_FIELDS, true)) return false;
-        const table = s.field0;
-        if (!Object.isFrozen(table) || !accessorFreeFrozen(table) || !isNativeFrameRectangleTable(table)) return false;
-        const mode = s.field3c10;
-        let ground = 0;
-        if (mode === 0 || mode === 3) {
-          if (groundKnown === undefined) { const scene = world.global66a820, table = nil(scene) ? null : scene.field0; groundKnown = table !== null && (table === NATIVE_AREA_TABLES.root || table === NATIVE_AREA_TABLES.crib || isNativeAlpoPhysicsAreaTable(table)); }
-          if (!groundKnown) return false;
-          ground = groundOffset(actor);
+      try {
+        for (let i = 0; i < count; i++) {
+          if (entries === null) { entries = vector.field0; entriesSlots = nativeRuntimePointerSlots(entries); }
+          const actor = entriesSlots !== null && i < entriesSlots.count ? entriesSlots.read(i * 4) : at(entries, i);
+          const row = dormancy?.row(actor);
+          // Port addition (Fast weather): a parked weather particle's fields are fixed.
+          if (row !== undefined) { rows.push(row); continue; }
+          if (nativeParticle) {
+            const pData = dormancy.particleData(actor);
+            if (pData !== undefined && pData.byteLength >= 0x3c84) {
+              const mode = pData.getInt32(0x3c10, true);
+              if (mode !== 0 && mode !== 3) {
+                const left = pData.getInt32(0x140, true), top = pData.getInt32(0x144, true),
+                  right = pData.getInt32(0x148, true), bottom = pData.getInt32(0x14c, true),
+                  dirty = pData.getUint8(0x3b78), depth = (bottom + pData.getInt32(0x3b6c, true)) | 0;
+                let pRow = fallingOrderRow.get(actor);
+                if (pRow === undefined) {
+                  pRow = { actor, left, top, right, bottom, dirty, depth };
+                  fallingOrderRow.set(actor, pRow);
+                } else if (pureOrderDepth === 1) {
+                  pRow.left = left; pRow.top = top; pRow.right = right; pRow.bottom = bottom; pRow.dirty = dirty; pRow.depth = depth;
+                } else {
+                  pRow = { actor, left, top, right, bottom, dirty, depth };
+                }
+                rows.push(pRow);
+                continue;
+              }
+            }
+          }
+          entries = null;
+          const s = nativeActorStorageExecution(actor);
+          if (!s || !nativeHeapRecordHasDirectFields(s, ORDER_TABLE) ||
+              !nativeHeapRecordHasDirectFields(s, ORDER_FIELDS, true)) return false;
+          const table = s.field0;
+          if (!Object.isFrozen(table) || !accessorFreeFrozen(table) || !isNativeFrameRectangleTable(table)) return false;
+          const mode = s.field3c10;
+          let ground = 0;
+          if (mode === 0 || mode === 3) {
+            if (groundKnown === undefined) { const scene = world.global66a820, table = nil(scene) ? null : scene.field0; groundKnown = table !== null && (table === NATIVE_AREA_TABLES.root || table === NATIVE_AREA_TABLES.crib || isNativeAlpoPhysicsAreaTable(table)); }
+            if (!groundKnown) return false;
+            ground = groundOffset(actor);
+          }
+          const left=s.field140,top=s.field144,right=s.field148,bottom=s.field14c,dirty=s.flag3b78,depth=((s.field14c+ground)+s.field3b6c)|0;
+          let orderRow=lastOrderRow.get(actor);
+          if (!orderRow||orderRow.left!==left||orderRow.top!==top||orderRow.right!==right||
+              orderRow.bottom!==bottom||orderRow.dirty!==dirty||orderRow.depth!==depth) {
+            // A nested sort may still be comparing the preceding snapshot.
+            orderRow={actor,left,top,right,bottom,dirty,depth};
+            lastOrderRow.set(actor,orderRow);
+          }
+          rows.push(orderRow);
         }
-        const left=s.field140,top=s.field144,right=s.field148,bottom=s.field14c,dirty=s.flag3b78,depth=((s.field14c+ground)+s.field3b6c)|0;
-        let orderRow=lastOrderRow.get(actor);
-        if (!orderRow||orderRow.left!==left||orderRow.top!==top||orderRow.right!==right||
-            orderRow.bottom!==bottom||orderRow.dirty!==dirty||orderRow.depth!==depth) {
-          // A nested sort may still be comparing the preceding snapshot.
-          orderRow={actor,left,top,right,bottom,dirty,depth};
-          lastOrderRow.set(actor,orderRow);
+      } catch { return false; } //diagnostics occur at their original live access
+      const forced = (Number(force) & 255) !== 0;
+      // Overlap makes the comparison nontransitive. Keep native left-to-right
+      // passes, skipping only unchanged pairs on these fixed snapshots. A swap
+      // at i can affect i-1 next pass and i+1 immediately, even at the boundary.
+      let start = 1, end = count - 1;
+      for (let pass = 0; pass < count; pass++) {
+        let first = 0, last = 0;
+        for (let i = start; i <= end; i++) {
+          const a = rows[i-1], b = rows[i];
+          if (a.depth > b.depth && (forced || a.dirty || b.dirty || !(a.left < b.right && a.top < b.bottom && a.right > b.left && a.bottom > b.top))) {
+            rows[i-1] = b; rows[i] = a;
+            if (!first) first = i;
+            last = i;
+            if (i === end && end < count - 1) end++;
+          }
         }
-        rows.push(orderRow);
+        if (!last) break;
+        start = Math.max(1, first - 1);
+        end = last;
       }
-    } catch { return false; } //diagnostics occur at their original live access
-    const forced = (Number(force) & 255) !== 0;
-    // Overlap makes the comparison nontransitive. Keep native left-to-right
-    // passes, skipping only unchanged pairs on these fixed snapshots. A swap
-    // at i can affect i-1 next pass and i+1 immediately, even at the boundary.
-    let start = 1, end = count - 1;
-    for (let pass = 0; pass < count; pass++) {
-      let first = 0, last = 0;
-      for (let i = start; i <= end; i++) {
-        const a = rows[i-1], b = rows[i];
-        if (a.depth > b.depth && (forced || a.dirty || b.dirty || !(a.left < b.right && a.top < b.bottom && a.right > b.left && a.bottom > b.top))) {
-          rows[i-1] = b; rows[i] = a;
-          if (!first) first = i;
-          last = i;
-          if (i === end && end < count - 1) end++;
+      // The stores go to the vector's storage, not to the frame holding +0.
+      const storage = vector.field0, slots = nativeRuntimePointerSlots(storage);
+      if (slots !== null && count <= slots.count) {
+        for (let i = 0; i < count; i++) {
+          const actor = rows[i].actor;
+          if (slots.read(i * 4) !== actor) slots.write(i * 4, actor);
         }
+      } else {
+        for (let i = 0; i < count; i++) put(storage, i, rows[i].actor);
       }
-      if (!last) break;
-      start = Math.max(1, first - 1);
-      end = last;
-    }
-    // The stores go to the vector's storage, not to the frame holding +0.
-    const storage = vector.field0, slots = nativeRuntimePointerSlots(storage);
-    if (slots !== null && count <= slots.count) {
-      for (let i = 0; i < count; i++) {
-        const actor = rows[i].actor;
-        if (slots.read(i * 4) !== actor) slots.write(i * 4, actor);
-      }
-    } else {
-      for (let i = 0; i < count; i++) put(storage, i, rows[i].actor);
-    }
-    return true;
+      return true;
+    } finally { pureOrderDepth--; }
   }
   function sort(scene, force) {
     const memory = nativeRuntimeMemoryFor(scene); if (!memory) fail('shared Host backing');
+    // Port addition (Fast weather): a disabled or fixed-slot Host does nothing
+    // beyond allocating and freeing its empty temporary vector.
+    if (world.nativeWeatherDormancy?.enabled && canBorrowNativeSnapshot(memory, world) &&
+        nativeHeapRecordHasDirectFields(scene, SCENE_FLAGS, true) && (!scene.flag8 || scene.flag109)) return;
     const scratch = call('getNativeWorldSceneOrderScratch', 0x2c);
     if (!(scratch instanceof Uint8Array) || scratch.length !== 0x2c) fail('actual44-byte scratch');
     const stack = memory.registerStackStorage(scratch);
@@ -203,32 +239,47 @@ export function createNativeWorldSceneOrder(world) {
           }
         }
         let marked = 0;
-        // Port addition (Fast weather): a parked weather particle has no
-        // relative-order target (+3b88) or mark (+3b90), no child Host to sort
-        // and a clear +3b78; only its index +3b74 is stored, when it changes.
+        // Port addition (Fast weather): a parked or falling weather particle
+        // with no relative-order target (+3b88), mark (+3b90) or child Host
+        // (+3438) updates +3b74 and +3b78 directly on its bytes.
         const dormancy = world.nativeWeatherDormancy;
+        const nativeParticle = dormancy !== undefined && typeof dormancy.particleData === 'function' && hasNativeParticleChecks(world);
         // Port bookkeeping (speed pass): vector +4/+0 (length, entries) and,
         // for a direct heap-record scene, its +110 (stored) as last read. After a
-        // parked particle only dormancy reads and stores (its own bytes) and
+        // fast-pathed particle only dormancy reads and stores on its own bytes and
         // pointer slot stores into the storages have run, so each original
-        // reload would return them; they are read again after any other child.
-        let entries = null, length = 0, stored = null;
+        // reload would return them. They are read again after any other child.
+        let entries = null, entriesSlots = null, length = 0, stored = null;
         for (let i = 0; ; i++) {
-          if (entries === null) length = vector.field4;
-          if (!(i < length)) break;
-          if (entries === null) entries = vector.field0;
-          if (dormancy !== undefined && dormancy.parked(at(entries, i))) continue;
-          const actor = at(entries, i), target = state(actor).field3b88; entries = null;
+          if (entries === null) {
+            length = vector.field4;
+            if (!(i < length)) break;
+            entries = vector.field0;
+            entriesSlots = nativeRuntimePointerSlots(entries);
+          } else if (!(i < length)) break;
+          const actor = entriesSlots !== null && i < entriesSlots.count ? entriesSlots.read(i * 4) : at(entries, i);
+          if (nativeParticle) {
+            const pData = dormancy.particleData(actor);
+            if (pData !== undefined && pData.byteLength >= 0x3c84 && pData.getInt32(0x3b88, true) === 0) continue;
+          } else if (dormancy !== undefined && dormancy.parked(actor)) continue;
+          const target = state(actor).field3b88; entries = null;
           if (!nil(target) && state(target).field3b64 === scene) { state(actor).flag3b90 = 1; marked++; }
         }
         let processed = 0;
         entries = null;
         for (let i = 0; ; i++) {
-          if (entries === null) length = vector.field4;
-          if (!(i < length && processed <= marked)) break;
-          if (entries === null) entries = vector.field0;
-          if (dormancy !== undefined && dormancy.parked(at(entries, i))) continue;
-          const s = state(at(entries, i)); entries = null;
+          if (entries === null) {
+            length = vector.field4;
+            if (!(i < length && processed <= marked)) break;
+            entries = vector.field0;
+            entriesSlots = nativeRuntimePointerSlots(entries);
+          } else if (!(i < length && processed <= marked)) break;
+          const actor = entriesSlots !== null && i < entriesSlots.count ? entriesSlots.read(i * 4) : at(entries, i);
+          if (nativeParticle) {
+            const pData = dormancy.particleData(actor);
+            if (pData !== undefined && pData.byteLength >= 0x3c84 && pData.getUint8(0x3b90) === 0) continue;
+          } else if (dormancy !== undefined && dormancy.parked(actor)) continue;
+          const s = state(actor); entries = null;
           if (s.flag3b90) { s.flag3b90 = 0; relative(vector, i); i = 0; processed++; }
         }
         const pumpLedgePets=orderNativeWildWestPumpLedgePets(scene,vector,world);
@@ -236,7 +287,7 @@ export function createNativeWorldSceneOrder(world) {
         const directScene = nativeHeapRecordHasDirectFields(scene, SCENE_STORAGE);
         const hasParkedData = typeof dormancy?.parkedData === 'function';
         entries = null;
-        let storedSlots = null, entriesSlots = null;
+        let storedSlots = null;
         for (; ; count++) {
           const live = entries === null;
           if (live) length = vector.field4;
@@ -260,7 +311,14 @@ export function createNativeWorldSceneOrder(world) {
             ? (storedSlots !== null && count < storedSlots.count ? storedSlots.read(count * 4) : at(storage, count))
             : at(scene.field110, count);
           if (dormancy !== undefined) {
-            if (hasParkedData) {
+            if (nativeParticle) {
+              const pData = dormancy.particleData(placed);
+              if (pData !== undefined && pData.byteLength >= 0x3c84 && pData.getUint8(0x3438) === 0) {
+                if (pData.getInt32(0x3b74, true) !== count) pData.setInt32(0x3b74, count, true);
+                if (pData.getUint8(0x3b78) !== 0) pData.setUint8(0x3b78, 0);
+                continue;
+              }
+            } else if (hasParkedData) {
               const pData = dormancy.parkedData(placed);
               if (pData !== undefined) {
                 if (pData.getInt32(0x3b74, true) !== count) pData.setInt32(0x3b74, count, true);

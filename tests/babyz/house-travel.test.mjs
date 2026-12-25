@@ -140,7 +140,7 @@ const CAMERA = "10,729,45,764";
 const barPicture = (corner, i) => "data:image/png;base64," + btoa(corner + i);
 
 function housePage(entries = [], {camera = false, movable = false, first, shortcuts = false, tips, messages,
-                                  options = false, hands = false, picture = barPicture} = {}) {
+                                  options = false, hands = false, picture = barPicture, pathname} = {}) {
   const storage = memoryStorage(entries);
   const rooms = new Map(BUTTONS.map(([room]) => {
     const scene = element(), baby = element({dataset: {houseBaby: ""}}), section = element({dataset: {room}});
@@ -217,6 +217,7 @@ function housePage(entries = [], {camera = false, movable = false, first, shortc
       shortcutsByName.set(name, {button, panel, images});
     }
     for (const id of ["house-help-open", "house-help-room", "house-help-hints", "house-adopt-error"]) ids[id] = element();
+    ids["house-web-games"] = element({hidden: true});
     const cleanup = ids["house-cleanup"] = element();
     cleanup.showModal = () => { cleanup.open = true; };
     cleanup.close = () => { cleanup.open = false; };
@@ -255,6 +256,7 @@ function housePage(entries = [], {camera = false, movable = false, first, shortc
     storageLine.dataset.adoptionId = first;
   }
   const doc = element();
+  if (pathname !== undefined) doc.location = {pathname};
   doc.documentElement = element();
   doc.defaultView = element();
   doc.getElementById = id => ids[id] ?? null;
@@ -1439,4 +1441,13 @@ test("the storage keeps the baby in the room the player arrives in", async () =>
   // A meal in the new room keeps the baby there.
   listeners["babyz-care-fields"]({detail: {fullness: 60}});
   assert.equal(readKeptBaby(storage, id).room, "Back Yard");
+});
+
+test("Babyz on the Web shows the chooser return link only under /babyz/", () => {
+  const hosted = housePage([], {shortcuts: true, pathname: "/babyz/"});
+  assert.equal(hosted.doc.getElementById("house-web-games").hidden, false);
+  const standalone = housePage([], {shortcuts: true, pathname: "/house/"});
+  assert.equal(standalone.doc.getElementById("house-web-games").hidden, true);
+  const localFile = housePage([], {shortcuts: true});
+  assert.equal(localFile.doc.getElementById("house-web-games").hidden, true);
 });

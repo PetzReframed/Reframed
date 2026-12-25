@@ -33,7 +33,24 @@ export function createNativeCaseDrawing(world){
  const shift=(r,x,y)=>{r.field0=(r.field0+x)|0;r.field4=(r.field4+y)|0;r.field8=(r.field8+x)|0;r.fieldc=(r.fieldc+y)|0;};
  function center(r,inRect){const y=half(r.fieldc+r.field4),x=half(r.field8+r.field0),top=inRect.field4,bottom=inRect.fieldc,left=inRect.field0,right=inRect.field8;shift(r,(half(right+left)-x)|0,(half(bottom+top)-y)|0);}
  function virtual(a,t,slot,...args){if(world.invokeNativeCaseDrawingVirtual!==undefined)return call('invokeNativeCaseDrawingVirtual',a,t,slot,...args);if(t===NATIVE_CASE_TABLES.root&&(slot===0x28||slot===0x1ac))return (caseGeometry??=createNativeCaseGeometry(world)).invoke(a,t,slot,...args);if(t===NATIVE_DOOR_TABLES.root)return (adoptionDoorDrawing??=createNativeAdoptionDoorDrawing(world)).invoke(a,t,slot,...args);return invoke(a,t,slot,...args);}
- function draw(value,clip,bounds,destination,_flags){const actor=owner(value),s=actor.execution,heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(call('getNativeCaseDrawingStackBytes',actor,0x1d0)),v=createNativeHeapRecordViews(heap,raw),av=createNativeHeapRecordViews(heap,heap.owner(actor)),rect=v.record(4,16),labelRect=v.record(0x18,16),index=v.record(0,4),text=heap.bytes(raw,0xd0,256);let allocation=null,ready=false,rowClip=clip;
+ function draw(value,clip,bounds,destination,_flags){
+  const actor=owner(value),s=actor.execution,heap=nativeRuntimeMemoryFor(actor);
+  const search=world.nativeCaseSearch,film0=s.field3c24;
+  const canFastCache=stockCaseWorld(world)&&world.allocateNativePetConstruction===heap.hostServices.allocateNativePetConstruction&&
+   world.freeNativePetConstruction===heap.hostServices.freeNativePetConstruction&&!nil(film0)&&film0.fieldc===1&&s.flag43a8===0&&!caseBlendedFilms.has(film0);
+  let view=null,cachedLayer=null;
+  if(canFastCache){
+   view=search?search.view(actor):null; //port addition: Case search's filtered rows, scroll row and knob (browser-case-search.js)
+   if(search)search.drawn(actor); //port addition: the Case search's placement follows this drawing (browser-case-search.js)
+   world.nativeCaseMenuToggle?.drawn(actor);
+   cachedLayer=tryCheckCaseLayerCache({world,actor,s,heap,frames,buttons,textures,virtual,nil,half,film:film0,clip,bounds,destination,view});
+   if(cachedLayer?.hit){
+    const door=s.field3dc4;if(!nil(door)&&s.field3c60!==2)virtual(door,door.execution?.field0??heap.readPointer(door,0),0x70,destination,0);
+    world.nativeCaseControls?.painted(actor,destination,clip);
+    return;
+   }
+  }
+  const raw=heap.registerStackStorage(call('getNativeCaseDrawingStackBytes',actor,0x1d0)),v=createNativeHeapRecordViews(heap,raw),av=createNativeHeapRecordViews(heap,heap.owner(actor)),rect=v.record(4,16),labelRect=v.record(0x18,16),index=v.record(0,4),text=heap.bytes(raw,0xd0,256);let allocation=null,ready=false,rowClip=clip;
   const rectAt=(p,o)=>nativePlainHeapRecord(heap,p,o,16),at=o=>av.record(o,16),readInt=(p,o)=>nativeByteDataView(heap.bytes(p)).getInt32(o,true);
   let skinColors,buttonColors,badges;
   // Darken the pressed face without shifting the glyph or the shared border.
@@ -97,32 +114,21 @@ export function createNativeCaseDrawing(world){
   const translate=()=>{const shell=call('getShlGlobals');return world.translateNativeCaseLabel47b0a0===undefined?translateNativeShellLabel(shell,text,world):call('translateNativeCaseLabel47b0a0',shell,text);};
   const measure=size=>{const output=v.record(size===1?0xb0:0x68,16),r=world.measureNativeCaseText4405d0===undefined?textApi.measure(destination,output,text,1,size):call('measureNativeCaseText4405d0',destination,output,text,1,size);copy(labelRect,r);center(labelRect,rect);if(labelRect.field0<rect.field0){const dx=(rect.field0-labelRect.field0)|0;labelRect.field0=(labelRect.field0+dx)|0;labelRect.field8=(labelRect.field8+dx)|0;}};
   const label=size=>{const width=(rect.field8-rect.field0)|0,color=world.nativeCaseTextRgb??245;return world.drawNativeCaseText440040===undefined?textApi.draw(destination,text,labelRect,color,-1,1,size,width):call('drawNativeCaseText440040',destination,text,labelRect,color,-1,1,size,width);};
-  try{
-   v.pointers.add(0x4c);const unused=v.record(0x4c,12);unused.field4=0;unused.field8=0;
-   allocation=call('allocateNativePetConstruction',1);if(nil(allocation)){const e=call('getRawMemoryErrorState');e.parameter='0';e.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Case drawing allocation failed'),{nativeCode:e.code});}heap.bytes(allocation).fill(0);heap.writePointer(raw,0x40,allocation);unused.field0=allocation;ready=true;
-   const search=world.nativeCaseSearch,view=search?search.view(actor):null; //port addition: Case search's filtered rows, scroll row and knob (browser-case-search.js)
-   if(search)search.drawn(actor); //port addition: the Case search's placement follows this drawing (browser-case-search.js)
-   world.nativeCaseMenuToggle?.drawn(actor);
+  const renderBody=renderClip=>{
+   rowClip=renderClip;badges=undefined;
    let film=s.field3c24;
-   const cachedLayer=tryPrepareCaseLayerCache({world,actor,s,heap,v,at,rectAt,readInt,frames,buttons,textures,virtual,nil,half,shift,film,clip,bounds,destination,view});
-   if(cachedLayer?.hit){
-    const door=s.field3dc4;if(!nil(door)&&s.field3c60!==2)virtual(door,door.execution?.field0??heap.readPointer(door,0),0x70,destination,0);
-    world.nativeCaseControls?.painted(actor,destination,clip);
-    const original=heap.readPointer(raw,0x40);ready=false;if(!nil(original))call('freeNativePetConstruction',original);heap.releaseStackStorage(raw);
-    return;
-   }
    if(!nil(film)){
     // The native SPR body repaints its whole frame despite a dirty subrect.
     // Restore the extended rows AND paging arrows over that same extent.
     // Custom drawing hooks and rejected/offscreen bodies retain their clip.
     if(film.fieldc===1&&world.drawNativeCaseFilmstrip435540===undefined&&world.drawNativeBitmap===undefined&&world.drawNativeBitmapSpriteClipped===undefined&&world.blitNativeBitmapSpriteFrame===undefined){
      const r=frames.rectangle(film,{},film.field112),w=r.field8-r.field0,h=r.fieldc-r.field4;
-     if(Math.max(bounds.field0,clip.field0)<Math.min(bounds.field8,bounds.field0+w,clip.field8)&&Math.max(bounds.field4,clip.field4)<Math.min(bounds.fieldc,bounds.field4+h,clip.fieldc)){
+     if(Math.max(bounds.field0,renderClip.field0)<Math.min(bounds.field8,bounds.field0+w,renderClip.field8)&&Math.max(bounds.field4,renderClip.field4)<Math.min(bounds.fieldc,bounds.field4+h,renderClip.fieldc)){
       const origin=textures.origin(destination,{}),surface=textures.rectangle(destination,{}),x=origin.field0+bounds.field0,y=surface.fieldc-surface.field4-origin.field4-bounds.field4-1;
       if(x>=0&&x+w<surface.field8-surface.field0&&y<surface.fieldc-surface.field4&&y-h>=0)rowClip=bounds;
      }
     }
-    paint(film,film.field112,bounds,clip);
+    paint(film,film.field112,bounds,renderClip);
    }
    const skinToolbar=film?.toolbarOpenings?.[s.field3c60]&&world.drawNativeCaseFilmstrip435540===undefined;
    for(index.field0=0;index.field0<10;index.field0=(index.field0+1)|0){let i=index.field0;if(s[BUTTON_FLAGS[i]]!==1||(skinToolbar&&i>=2&&i<=6))continue;const button=at(0x3c74+i*16);
@@ -157,7 +163,7 @@ export function createNativeCaseDrawing(world){
      if(skinToolbar){
       const source=frames.rectangle(strip,{},f);
       copy(rect,button);
-      // The skin's 20–22 px badge crops share a left inset. Extra padding is
+      // The skin's 20-22 px badge crops share a left inset. Extra padding is
       // at the right, where the joined grid draws the name divider.
       const dx=own?Math.max(0,Math.ceil((button.field8-button.field0-(source.field8-source.field0))/2)):1;
       const dy=Math.max(0,Math.ceil((button.fieldc-button.field4-(source.fieldc-source.field4))/2));
@@ -208,11 +214,24 @@ export function createNativeCaseDrawing(world){
    let registerEDI=10;
    if(s.field3c60===1){for(index.field0=0;index.field0<s.field3e10;index.field0=(index.field0+1)|0){const i=index.field0,shown=(Math.imul(view?view.row:s.field3de4,s.field3dfc)+i)|0;if(shown<0||shown>=(view?view.count:s.field3dcc))continue;const item=view?view.rows[shown]:shown;let image=heap.readPointer(s.field3dd4,item*4);if(nil(image)||!image.fieldc||readInt(s.field3e24,i*4)!==0)continue;
      const found=frames.find(image,'AwayA');registerEDI=(((registerEDI&0xffff0000)|(found&65535))+1)|0;image=heap.readPointer(s.field3dd4,item*4);const r=frames.rectangle(image,v.record(0x68,16),registerEDI);copy(rect,r);const cell=rectAt(s.field3e0c,i*16);center(rect,cell);
-     if(rect.field0>=clip.field8||rect.field4>=clip.fieldc||rect.field8<=clip.field0||rect.fieldc<=clip.field4)continue;const grid=at(0x3de8);image=heap.readPointer(s.field3dd4,item*4);
+     if(rect.field0>=renderClip.field8||rect.field4>=renderClip.fieldc||rect.field8<=renderClip.field0||rect.fieldc<=renderClip.field4)continue;const grid=at(0x3de8);image=heap.readPointer(s.field3dd4,item*4);
      if(world.nativePetPalettes)world.nativePetPalettes.aroundFile(nativeLoadInfoRows(s.field3dc8)[item].field202,()=>paint(image,registerEDI,rect,grid));
      else paint(image,registerEDI,rect,grid);
    }}
-   if(cachedLayer)commitCaseLayerCache(cachedLayer);
+  };
+  try{
+   v.pointers.add(0x4c);const unused=v.record(0x4c,12);unused.field4=0;unused.field8=0;
+   allocation=call('allocateNativePetConstruction',1);if(nil(allocation)){const e=call('getRawMemoryErrorState');e.parameter='0';e.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Case drawing allocation failed'),{nativeCode:e.code});}heap.bytes(allocation).fill(0);heap.writePointer(raw,0x40,allocation);unused.field0=allocation;ready=true;
+   if(!canFastCache){
+    view=search?search.view(actor):null; //port addition: Case search's filtered rows, scroll row and knob (browser-case-search.js)
+    if(search)search.drawn(actor); //port addition: the Case search's placement follows this drawing (browser-case-search.js)
+    world.nativeCaseMenuToggle?.drawn(actor);
+   }
+   if(cachedLayer?.build){
+    captureCaseLayerCache(cachedLayer,textures,destination,s,at,clip,renderBody);
+   }else{
+    renderBody(clip);
+   }
    const door=s.field3dc4;if(!nil(door)&&s.field3c60!==2)virtual(door,door.execution?.field0??heap.readPointer(door,0),0x70,destination,0);
    world.nativeCaseControls?.painted(actor,destination,clip); //port addition: the port's controls on the Case are part of its picture (browser-case-controls.js)
    const original=heap.readPointer(raw,0x40);ready=false;if(!nil(original))call('freeNativePetConstruction',original);heap.releaseStackStorage(raw);
@@ -264,7 +283,7 @@ function rowSteady(pixels,stride,screenWidth,screenHeight,width,height,left,righ
 }
 // The expanded Case controls share one border. Original button interiors and
 // icons remain native artwork; their separate bevels must not leave seams.
-const gridRectFields=['field0','field4','field8','fieldc'],gridPointFields=['field0','field4'];
+const gridRectFields=Object.freeze(['field0','field4','field8','fieldc']),gridPointFields=Object.freeze(['field0','field4']);
 // Only stable scalar inputs can bypass the original per-pixel reads. Reject
 // foreign getters, changed heap methods, dead owners and pixel-backed records.
 function gridData(value,names,pixelBuffer){
@@ -337,7 +356,8 @@ function terminatedText(bytes){
  for(let i=0;i<end;i++)out+=String.fromCharCode(bytes[i]);
  return out;
 }
-const caseLayerCache=new WeakMap(),caseButtDCache=new WeakMap();
+const caseLayerCache=new WeakMap(),caseBlendedFilms=new WeakSet(),caseButtDCache=new WeakMap();
+const rgbKey=(value,fallback='')=>Array.isArray(value)?value.join(','):(value??fallback);
 function copySurfaceBoxRows(pixels,stride,col0,row0,rowBytes,rows,out){
  const need=rowBytes*rows;
  const buffer=out&&out.length===need?out:new Uint8Array(need);
@@ -347,13 +367,11 @@ function copySurfaceBoxRows(pixels,stride,col0,row0,rowBytes,rows,out){
  }
  return buffer;
 }
-function matchesSurfaceBoxRows(pixels,stride,col0,row0,rowBytes,rows,expected){
- if(!expected||expected.length!==rowBytes*rows)return false;
+function fillSurfaceBoxRows(pixels,stride,col0,row0,rowBytes,rows,value){
  for(let r=0;r<rows;r++){
-  const src=(row0+r)*stride+col0*3,base=r*rowBytes;
-  for(let i=0;i<rowBytes;i++)if(pixels[src+i]!==expected[base+i])return false;
+  const dst=(row0+r)*stride+col0*3;
+  typedFill.call(pixels,value,dst,dst+rowBytes);
  }
- return true;
 }
 function writeSurfaceBoxRows(pixels,stride,col0,row0,rowBytes,rows,source){
  for(let r=0;r<rows;r++){
@@ -361,9 +379,33 @@ function writeSurfaceBoxRows(pixels,stride,col0,row0,rowBytes,rows,source){
   typedSet.call(pixels,typedSubarray.call(source,base,base+rowBytes),dst);
  }
 }
-function tryPrepareCaseLayerCache(ctx){
- const {world,actor,s,heap,v,at,rectAt,readInt,frames,buttons,textures,virtual,nil,half,shift,film,clip,bounds,destination,view}=ctx;
- if(!stockCaseWorld(world)||nil(film)||film.fieldc!==1||s.flag43a8!==0)return null;
+function blitCaseLayerCache(pixels,stride,col0,row0,entry,bodyIntersectsClip,clip,uLeft,uTop){
+ const {width,height,bgr,mask,rowFirst,rowLast,rowSolid}=entry,rowBytes=width*3;
+ let bx0=0,bx1=width,rStart=0,rEnd=height;
+ if(!bodyIntersectsClip){
+  bx0=Math.max(0,clip.field0-uLeft);bx1=Math.min(width,clip.field8-uLeft);
+  const by0=Math.max(0,clip.field4-uTop),by1=Math.min(height,clip.fieldc-uTop);
+  if(bx0>=bx1||by0>=by1)return;
+  rStart=height-by1;rEnd=height-by0;
+ }
+ for(let r=rStart;r<rEnd;r++){
+  const first=rowFirst[r];
+  if(first<0)continue;
+  const s0=bx0>first?bx0:first,last=rowLast[r],s1=bx1<last?bx1:last;
+  if(s0>=s1)continue;
+  const dstRow=(row0+r)*stride+(col0+s0)*3,srcRow=r*rowBytes+s0*3;
+  if(rowSolid[r]){
+   typedSet.call(pixels,typedSubarray.call(bgr,srcRow,srcRow+(s1-s0)*3),dstRow);
+  }else{
+   let dst=dstRow,src=srcRow,m=r*width+s0;
+   for(let x=s0;x<s1;x++,dst+=3,src+=3,m++){
+    if(mask[m]){pixels[dst]=bgr[src];pixels[dst+1]=bgr[src+1];pixels[dst+2]=bgr[src+2];}
+   }
+  }
+ }
+}
+function tryCheckCaseLayerCache(ctx){
+ const {world,actor,s,heap,frames,buttons,textures,virtual,nil,half,film,clip,bounds,destination,view}=ctx;
  const destTable=nativeRuntimeMemoryFor(destination)?nativeRuntimeMemoryFor(destination).readPointer(destination,0):destination?.field0;
  if(destTable?.address!==0x5aa34c||textures.bitDepth(destination)!==24)return null;
  const door=s.field3dc4;
@@ -371,116 +413,194 @@ function tryPrepareCaseLayerCache(ctx){
   const doorExec=door.execution;
   if(!doorExec||doorExec.field0!==NATIVE_DOOR_TABLES.root||doorExec.flag3c94!==0)return null;
  }
+ const slots=world.nativeCaseSlots,shell=world.getShlGlobals?.();
+ if(slots&&shell?.flag2da)return null;
  const pixels=textures.lock(destination);
- if(!ArrayBuffer.isView(pixels)||Object.getPrototypeOf(pixels)!==Uint8Array.prototype||Object.hasOwn(pixels,'buffer')||!(pixels.buffer instanceof ArrayBuffer))return null;
- if(!rowIntegers(clip,gridRectFields,pixels.buffer)||!rowIntegers(bounds,gridRectFields,pixels.buffer))return null;
- const origin=textures.origin(destination,{}),surface=textures.rectangle(destination,{}),stride=textures.stride(destination);
- const screenWidth=surface.field8-surface.field0,screenHeight=surface.fieldc-surface.field4;
- if(!Number.isInteger(stride)||stride<=0||screenWidth<=0||screenHeight<=0||stride*screenHeight>typedLength.call(pixels))return null;
- const slots=world.nativeCaseSlots;
- for(let i=0;i<2;i++){
-  if(s[BUTTON_FLAGS[i]]!==1)continue;
-  const k=slots?slots.visible(s,i):i,target=slots?slots.target(s,k):heap.readPointer(actor,0x3da4+i*16);
-  if((slots?slots.flag(s,k):s[i===0?'flag3d6e':'flag3d6f'])&&nil(target))return null;
- }
- // Compute next button 0, 1 and 7 values without mutating actor storage on a cache miss.
- const skinToolbar=Boolean(film?.toolbarOpenings?.[s.field3c60]);
- const slotLabels=['',''],slotFlags=[s.flag3e38,s.flag3e39];
- for(let i=0;i<2;i++){
-  if(s[BUTTON_FLAGS[i]]!==1)continue;
-  const k=slots?slots.visible(s,i):i,target=slots?slots.target(s,k):heap.readPointer(actor,0x3da4+i*16);
-  slotFlags[i]=nil(target)?0:1;
-  if(!nil(target))slotLabels[i]=terminatedText(heap.bytes(target,0x3696));
- }
- let sliderDx=0,sliderDy=0;
- if(s.flag3e37===1){
-  if(frames.find(film,'ToyzA')<0)return null;
-  const r=frames.rectangle(film,{},film.field112),b=virtual(actor,s.field0,0x28);
-  const x=((view?view.knob:s.field3e44)+b.field0-r.field0)|0,slider=at(0x3ce4);
-  const top=slider.field4,y=half(slider.fieldc+top);
-  sliderDx=(x-half(slider.field8+slider.field0))|0;
-  sliderDy=(y-half(slider.fieldc+top))|0;
- }
- const mainRect=frames.rectangle(film,{},film.field112),mainW=mainRect.field8-mainRect.field0,mainH=mainRect.fieldc-mainRect.field4;
- let uLeft=Math.min(bounds.field0,clip.field0),uTop=Math.min(bounds.field4,clip.field4),uRight=Math.max(bounds.field8,bounds.field0+mainW),uBottom=Math.max(bounds.fieldc,bounds.field4+mainH);
- const includeRect=r=>{if(!r)return;if(r.field0<uLeft)uLeft=r.field0;if(r.field4<uTop)uTop=r.field4;if(r.field8>uRight)uRight=r.field8;if(r.fieldc>uBottom)uBottom=r.fieldc;};
- for(let i=0;i<10;i++){
-  const br=at(0x3c74+i*16);
-  if(i===7&&s.flag3e37===1)includeRect({field0:(br.field0+sliderDx)|0,field4:(br.field4+sliderDy)|0,field8:(br.field8+sliderDx)|0,fieldc:(br.fieldc+sliderDy)|0});
-  else includeRect(br);
- }
- includeRect(at(0x3ca4));includeRect(at(0x3cc4));
- if(s.field3c60===1)includeRect(at(0x3de8));
- if(slots){includeRect(slots.arrow(s,-1));includeRect(slots.arrow(s,1));}
- // Clip against the union of clip and potential rowClip (bounds).
- const effLeft=Math.min(clip.field0,bounds.field0),effTop=Math.min(clip.field4,bounds.field4),effRight=Math.max(clip.field8,bounds.field8),effBottom=Math.max(clip.fieldc,bounds.fieldc);
- uLeft=Math.max(uLeft,effLeft);uTop=Math.max(uTop,effTop);uRight=Math.min(uRight,effRight);uBottom=Math.min(uBottom,effBottom);
- const col0=Math.max(0,origin.field0+uLeft),col1=Math.min(screenWidth,origin.field0+uRight);
- const y0=Math.max(0,origin.field4+uTop),y1=Math.min(screenHeight,origin.field4+uBottom);
- if(col0>=col1||y0>=y1)return null;
- const row0=screenHeight-y1,rows=y1-y0,rowBytes=(col1-col0)*3;
- const shell=world.getShlGlobals?.(),paletteHash=optionalDibPaletteHash(world);
- if(paletteHash<0)return null;
- const spritePaletteFn=world.getNativeTextureSpritePaletteEntries===undefined?world.getPaletteEntries:world.getNativeTextureSpritePaletteEntries;
- const spritePaletteHandle=world.nativeTextureSpritePalette===undefined?world.global6626a8:world.nativeTextureSpritePalette;
- if(typeof spritePaletteFn!=='function'||spritePaletteHandle===undefined||typeof spritePaletteHandle==='boolean')return null;
- const parts=[
-  film.field112,s.field3c60,skinToolbar?1:0,
-  clip.field0,clip.field4,clip.field8,clip.fieldc,
-  bounds.field0,bounds.field4,bounds.field8,bounds.fieldc,
-  origin.field0,origin.field4,stride,screenWidth,screenHeight,
-  paletteHash,shell?.field378??0,shell?.field298??0,
-  Array.isArray(world.nativeCaseTextRgb)?world.nativeCaseTextRgb.join(','):(world.nativeCaseTextRgb??245),
-  Array.isArray(world.nativeCaseBackgroundRgb)?world.nativeCaseBackgroundRgb.join(','):'',
-  slotLabels[0],slotLabels[1],
- ];
- for(let i=0;i<10;i++){
-  const bf=s[BUTTON_FLAGS[i]],br=at(0x3c74+i*16);
-  const b0=i===7&&s.flag3e37===1?(br.field0+sliderDx)|0:br.field0,b4=i===7&&s.flag3e37===1?(br.field4+sliderDy)|0:br.field4;
-  const b8=i===7&&s.flag3e37===1?(br.field8+sliderDx)|0:br.field8,bc=i===7&&s.flag3e37===1?(br.fieldc+sliderDy)|0:br.fieldc;
-  parts.push(bf,s['field'+(0x3d3c+i*4).toString(16)],buttons.frame(actor,i),b0,b4,b8,b8-b0,bc-b4);
- }
- const icon8=buttons.icon(actor,8),icon9=buttons.icon(actor,9);
- parts.push(icon8?.frame??-1,icon9?.frame??-1);
- if(slots){
-  const a0=slots.arrow(s,-1),a1=slots.arrow(s,1);
-  parts.push(slots.visible(s,0),slots.visible(s,1),a0.field0,a0.field4,a0.field8,a0.fieldc,a1.field0,a1.field4,a1.field8,a1.fieldc,s.field3d44??0,s.field3d58??0);
- }
- const thumbFilms=[];
- if(s.field3c60===1){
-  const row=view?view.row:s.field3de4,count=view?view.count:s.field3dcc,gridRect=at(0x3de8);
-  parts.push(s.field3e10,row,s.field3dfc,count,gridRect.field0,gridRect.field4,gridRect.field8,gridRect.fieldc);
-  const loadRows=world.nativePetPalettes?nativeLoadInfoRows(s.field3dc8):null;
-  for(let i=0;i<s.field3e10;i++){
-   const shown=(Math.imul(row,s.field3dfc)+i)|0;
-   if(shown<0||shown>=count){parts.push(-1);continue;}
-   const item=view?view.rows[shown]:shown,image=heap.readPointer(s.field3dd4,item*4),cool=readInt(s.field3e24,i*4);
-   const cell=rectAt(s.field3e0c,i*16);
-   thumbFilms.push(image);
-   parts.push(item,image?.fieldc??0,cool,cell.field0,cell.field4,cell.field8,cell.fieldc,loadRows?terminatedText(loadRows[item].field202):'');
+ let unlocked=false;
+ const release=()=>{if(!unlocked){unlocked=true;textures.unlock(destination);}};
+ try{
+  if(!ArrayBuffer.isView(pixels)||Object.getPrototypeOf(pixels)!==Uint8Array.prototype||Object.hasOwn(pixels,'buffer')||!(pixels.buffer instanceof ArrayBuffer))return null;
+  if(!rowIntegers(clip,gridRectFields,pixels.buffer)||!rowIntegers(bounds,gridRectFields,pixels.buffer))return null;
+  const origin=textures.origin(destination,{}),surface=textures.rectangle(destination,{}),stride=textures.stride(destination);
+  const screenWidth=surface.field8-surface.field0,screenHeight=surface.fieldc-surface.field4;
+  if(!Number.isInteger(stride)||stride<=0||screenWidth<=0||screenHeight<=0||stride*screenHeight>typedLength.call(pixels))return null;
+  for(let i=0;i<2;i++){
+   if(s[BUTTON_FLAGS[i]]!==1)continue;
+   const k=slots?slots.visible(s,i):i,target=slots?slots.target(s,k):heap.readPointer(actor,0x3da4+i*16);
+   if((slots?slots.flag(s,k):s[i===0?'flag3d6e':'flag3d6f'])&&nil(target))return null;
   }
- }
- const key=parts.join('|');
- const prev=caseLayerCache.get(actor);
- let thumbsMatch=prev?.thumbFilms?.length===thumbFilms.length;
- if(thumbsMatch)for(let i=0;i<thumbFilms.length;i++)if(prev.thumbFilms[i]!==thumbFilms[i]){thumbsMatch=false;break;}
- if(prev&&prev.world===world&&prev.film===film&&prev.icon8Film===(icon8?.film??null)&&prev.icon9Film===(icon9?.film??null)&&
-    prev.drawTextA===world.drawTextA&&prev.petPalettes===world.nativePetPalettes&&
-    prev.spritePaletteFn===spritePaletteFn&&prev.spritePaletteHandle===spritePaletteHandle&&thumbsMatch&&
-    prev.col0===col0&&prev.row0===row0&&prev.rowBytes===rowBytes&&prev.rows===rows&&prev.key===key&&
-    matchesSurfaceBoxRows(pixels,stride,col0,row0,rowBytes,rows,prev.underlay)){
-  if(s.flag3e30===1)s.flag3e38=slotFlags[0];
-  if(s.flag3e31===1)s.flag3e39=slotFlags[1];
-  if(s.flag3e37===1&&(sliderDx!==0||sliderDy!==0))shift(at(0x3ce4),sliderDx,sliderDy);
-  writeSurfaceBoxRows(pixels,stride,col0,row0,rowBytes,rows,prev.composed);
-  return {hit:true};
- }
- const underlay=copySurfaceBoxRows(pixels,stride,col0,row0,rowBytes,rows,prev?.underlay);
- return {hit:false,actor,world,film,icon8Film:icon8?.film??null,icon9Film:icon9?.film??null,drawTextA:world.drawTextA,petPalettes:world.nativePetPalettes,spritePaletteFn,spritePaletteHandle,thumbFilms,pixels,stride,col0,row0,rowBytes,rows,key,underlay,prevComposed:prev?.composed};
+  const actorView=nativeByteDataView(heap.bytes(actor));
+  const skinToolbar=Boolean(film?.toolbarOpenings?.[s.field3c60]);
+  const slotLabels=['',''],slotFlags=[s.flag3e38,s.flag3e39];
+  for(let i=0;i<2;i++){
+   if(s[BUTTON_FLAGS[i]]!==1)continue;
+   const k=slots?slots.visible(s,i):i,target=slots?slots.target(s,k):heap.readPointer(actor,0x3da4+i*16);
+   slotFlags[i]=nil(target)?0:1;
+   if(!nil(target))slotLabels[i]=terminatedText(heap.bytes(target,0x3696));
+  }
+  const mainRect=frames.rectangle(film,{},film.field112),mainW=mainRect.field8-mainRect.field0,mainH=mainRect.fieldc-mainRect.field4;
+  const bx=bounds.field0,by=bounds.field4,bx8=bounds.field8,byc=bounds.fieldc;
+  const mainScreenX=origin.field0+bx,mainScreenY=screenHeight-origin.field4-by-1;
+  if(mainScreenX<0||mainScreenX+mainW>=screenWidth||mainScreenY>=screenHeight||mainScreenY-mainH<0)return null;
+  let sliderDx=0,sliderDy=0;
+  if(s.flag3e37===1){
+   if(frames.find(film,'ToyzA')<0)return null;
+   const b=virtual(actor,s.field0,0x28);
+   const x=((view?view.knob:s.field3e44)+b.field0-mainRect.field0)|0;
+   const sl0=actorView.getInt32(0x3ce4,true),sl8=actorView.getInt32(0x3cec,true);
+   sliderDx=(x-half(sl8+sl0))|0;
+  }
+  let uLeft=bx,uTop=by,uRight=Math.max(bx8,bx+mainW),uBottom=Math.max(byc,by+mainH);
+  const includeBox=(l,t,r,b)=>{if(l<uLeft)uLeft=l;if(t<uTop)uTop=t;if(r>uRight)uRight=r;if(b>uBottom)uBottom=b;};
+  for(let i=0;i<10;i++){
+   const bo=0x3c74+i*16;
+   let l=actorView.getInt32(bo,true),t=actorView.getInt32(bo+4,true),r=actorView.getInt32(bo+8,true),b=actorView.getInt32(bo+12,true);
+   if(i===7&&s.flag3e37===1){l=(l+sliderDx)|0;t=(t+sliderDy)|0;r=(r+sliderDx)|0;b=(b+sliderDy)|0;}
+   includeBox(l,t,r,b);
+  }
+  if(s.field3c60===1)includeBox(actorView.getInt32(0x3de8,true),actorView.getInt32(0x3dec,true),actorView.getInt32(0x3df0,true),actorView.getInt32(0x3df4,true));
+  let a0=null,a1=null;
+  if(slots){
+   a0=slots.arrow(s,-1);a1=slots.arrow(s,1);
+   includeBox(a0.field0,a0.field4,a0.field8,a0.fieldc);
+   includeBox(a1.field0,a1.field4,a1.field8,a1.fieldc);
+  }
+  const col0=origin.field0+uLeft,col1=origin.field0+uRight,y0=origin.field4+uTop,y1=origin.field4+uBottom;
+  if(col0<0||col1>screenWidth||y0<0||y1>screenHeight||col0>=col1||y0>=y1)return null;
+  const width=col1-col0,rows=y1-y0,row0=screenHeight-y1,rowBytes=width*3;
+  const paletteHash=optionalDibPaletteHash(world);
+  if(paletteHash<0)return null;
+  const spritePaletteFn=world.getNativeTextureSpritePaletteEntries===undefined?world.getPaletteEntries:world.getNativeTextureSpritePaletteEntries;
+  const spritePaletteHandle=world.nativeTextureSpritePalette===undefined?world.global6626a8:world.nativeTextureSpritePalette;
+  if(typeof spritePaletteFn!=='function'||spritePaletteHandle===undefined||typeof spritePaletteHandle==='boolean')return null;
+  const rel=uLeft>=0&&uTop>=0&&bx>=0&&by>=0;
+  const offX=uLeft-bx,offY=uTop-by;
+  const parts=[
+   film.field112,s.field3c60,skinToolbar?1:0,rel?1:0,
+   rel?0:bx,rel?0:by,bx8-bx,byc-by,offX,offY,width,rows,
+   paletteHash,shell?.field378??0,shell?.field298??0,
+   rgbKey(world.nativeCaseTextRgb,245),rgbKey(world.nativeCaseBackgroundRgb,''),rgbKey(world.nativeCaseDividerRgb,''),
+   slotLabels[0],slotLabels[1],
+  ];
+  for(let i=0;i<10;i++){
+   const bf=s[BUTTON_FLAGS[i]],bo=0x3c74+i*16;
+   let b0=actorView.getInt32(bo,true),b4=actorView.getInt32(bo+4,true),b8=actorView.getInt32(bo+8,true),bc=actorView.getInt32(bo+12,true);
+   if(i===7&&s.flag3e37===1){b0=(b0+sliderDx)|0;b4=(b4+sliderDy)|0;b8=(b8+sliderDx)|0;bc=(bc+sliderDy)|0;}
+   parts.push(bf,actorView.getInt32(0x3d3c+i*4,true),buttons.frame(actor,i),b0-bx,b4-by,b8-b0,bc-b4);
+  }
+  const icon8=buttons.icon(actor,8),icon9=buttons.icon(actor,9);
+  parts.push(icon8?.frame??-1,icon9?.frame??-1);
+  if(slots){
+   parts.push(slots.visible(s,0),slots.visible(s,1),slots.enabled(s,-1)?1:0,slots.enabled(s,1)?1:0,
+    a0.field0-bx,a0.field4-by,a0.field8-a0.field0,a0.fieldc-a0.field4,
+    a1.field0-bx,a1.field4-by,a1.field8-a1.field0,a1.fieldc-a1.field4,s.field3d44??0,s.field3d58??0);
+  }
+  const thumbFilms=[];
+  if(s.field3c60===1){
+   const row=view?view.row:s.field3de4,count=view?view.count:s.field3dcc;
+   const g0=actorView.getInt32(0x3de8,true),g4=actorView.getInt32(0x3dec,true),g8=actorView.getInt32(0x3df0,true),gc=actorView.getInt32(0x3df4,true);
+   parts.push(s.field3e10,row,s.field3dfc,count,g0-bx,g4-by,g8-g0,gc-g4);
+   const loadRows=world.nativePetPalettes?nativeLoadInfoRows(s.field3dc8):null;
+   let cellsView=null,coolView=null;
+   for(let i=0;i<s.field3e10;i++){
+    const shown=(Math.imul(row,s.field3dfc)+i)|0;
+    if(shown<0||shown>=count){parts.push(-1);continue;}
+    const item=view?view.rows[shown]:shown,image=heap.readPointer(s.field3dd4,item*4);
+    if(nil(image)||!image.fieldc){parts.push(item,0);continue;}
+    coolView??=nativeByteDataView(heap.bytes(s.field3e24));
+    const cool=coolView.getInt32(i*4,true);
+    if(cool!==0){parts.push(item,image.fieldc,cool);continue;}
+    cellsView??=nativeByteDataView(heap.bytes(s.field3e0c));
+    const co=i*16,c0=cellsView.getInt32(co,true),c4=cellsView.getInt32(co+4,true),c8=cellsView.getInt32(co+8,true),cc=cellsView.getInt32(co+12,true);
+    thumbFilms.push(image);
+    parts.push(item,image.fieldc,0,c0-bx,c4-by,c8-c0,cc-c4,loadRows?terminatedText(loadRows[item].field202):'');
+   }
+  }
+  const bodyIntersectsClip=Math.max(bx,clip.field0)<Math.min(bx8,bx+mainW,clip.field8)&&Math.max(by,clip.field4)<Math.min(byc,by+mainH,clip.fieldc);
+  const key=parts.join('|');
+  const prev=caseLayerCache.get(actor);
+  let thumbsMatch=prev?.thumbFilms?.length===thumbFilms.length;
+  if(thumbsMatch)for(let i=0;i<thumbFilms.length;i++)if(prev.thumbFilms[i]!==thumbFilms[i]){thumbsMatch=false;break;}
+  if(prev&&prev.world===world&&prev.film===film&&prev.icon8Film===(icon8?.film??null)&&prev.icon9Film===(icon9?.film??null)&&
+     prev.drawTextA===world.drawTextA&&prev.petPalettes===world.nativePetPalettes&&
+     prev.spritePaletteFn===spritePaletteFn&&prev.spritePaletteHandle===spritePaletteHandle&&thumbsMatch&&
+     prev.width===width&&prev.height===rows&&prev.offX===offX&&prev.offY===offY&&prev.key===key){
+   if(s.flag3e30===1)s.flag3e38=slotFlags[0];
+   if(s.flag3e31===1)s.flag3e39=slotFlags[1];
+   if(s.flag3e37===1&&(sliderDx!==0||sliderDy!==0)){
+    actorView.setInt32(0x3ce4,(actorView.getInt32(0x3ce4,true)+sliderDx)|0,true);
+    actorView.setInt32(0x3ce8,(actorView.getInt32(0x3ce8,true)+sliderDy)|0,true);
+    actorView.setInt32(0x3cec,(actorView.getInt32(0x3cec,true)+sliderDx)|0,true);
+    actorView.setInt32(0x3cf0,(actorView.getInt32(0x3cf0,true)+sliderDy)|0,true);
+   }
+   blitCaseLayerCache(pixels,stride,col0,row0,prev,bodyIntersectsClip,clip,uLeft,uTop);
+   return {hit:true};
+  }
+  return {hit:false,build:true,actor,world,film,icon8Film:icon8?.film??null,icon9Film:icon9?.film??null,drawTextA:world.drawTextA,petPalettes:world.nativePetPalettes,spritePaletteFn,spritePaletteHandle,thumbFilms,stride,col0,row0,rowBytes,width,rows,offX,offY,uLeft,uTop,uRight,uBottom,bodyIntersectsClip,key};
+ }finally{release();}
 }
-function commitCaseLayerCache(entry){
- const composed=copySurfaceBoxRows(entry.pixels,entry.stride,entry.col0,entry.row0,entry.rowBytes,entry.rows,entry.prevComposed);
- caseLayerCache.set(entry.actor,{world:entry.world,film:entry.film,icon8Film:entry.icon8Film,icon9Film:entry.icon9Film,drawTextA:entry.drawTextA,petPalettes:entry.petPalettes,spritePaletteFn:entry.spritePaletteFn,spritePaletteHandle:entry.spritePaletteHandle,thumbFilms:entry.thumbFilms,col0:entry.col0,row0:entry.row0,rowBytes:entry.rowBytes,rows:entry.rows,key:entry.key,underlay:entry.underlay,composed});
+function captureCaseLayerCache(plan,textures,destination,s,at,clip,renderBody){
+ const {actor,world,film,icon8Film,icon9Film,drawTextA,petPalettes,spritePaletteFn,spritePaletteHandle,thumbFilms,stride,col0,row0,rowBytes,width,rows,offX,offY,uLeft,uTop,uRight,uBottom,bodyIntersectsClip,key}=plan;
+ const fullClip={field0:uLeft,field4:uTop,field8:uRight,fieldc:uBottom};
+ let saved=null,pixels=textures.lock(destination),locked=true;
+ const saveSlider=s.flag3e37===1;
+ let sl0=0,sl4=0,sl8=0,slc=0;
+ if(saveSlider){const slider=at(0x3ce4);sl0=slider.field0;sl4=slider.field4;sl8=slider.field8;slc=slider.fieldc;}
+ try{
+  saved=copySurfaceBoxRows(pixels,stride,col0,row0,rowBytes,rows);
+  fillSurfaceBoxRows(pixels,stride,col0,row0,rowBytes,rows,0);
+  textures.unlock(destination);locked=false;
+  renderBody(fullClip);
+  pixels=textures.lock(destination);locked=true;
+  const pass1=copySurfaceBoxRows(pixels,stride,col0,row0,rowBytes,rows);
+  if(saveSlider){const slider=at(0x3ce4);slider.field0=sl0;slider.field4=sl4;slider.field8=sl8;slider.fieldc=slc;}
+  fillSurfaceBoxRows(pixels,stride,col0,row0,rowBytes,rows,255);
+  textures.unlock(destination);locked=false;
+  renderBody(fullClip);
+  pixels=textures.lock(destination);locked=true;
+  const mask=new Uint8Array(width*rows),rowFirst=new Int16Array(rows),rowLast=new Int16Array(rows),rowSolid=new Uint8Array(rows);
+  let hasBlend=false;
+  for(let r=0;r<rows;r++){
+   let first=-1,last=-1,solid=1,gap=false;
+   const rowP2=(row0+r)*stride+col0*3,rowP1=r*rowBytes,rowM=r*width;
+   for(let x=0;x<width;x++){
+    const p1=rowP1+x*3,p2=rowP2+x*3;
+    const b1=pass1[p1],g1=pass1[p1+1],r1=pass1[p1+2];
+    const b2=pixels[p2],g2=pixels[p2+1],r2=pixels[p2+2];
+    if(b1===b2&&g1===g2&&r1===r2){
+     mask[rowM+x]=1;
+     if(first<0)first=x;
+     else if(gap)solid=0;
+     last=x+1;
+    }else if(b1===0&&g1===0&&r1===0&&b2===255&&g2===255&&r2===255){
+     if(first>=0)gap=true;
+    }else{
+     hasBlend=true;break;
+    }
+   }
+   if(hasBlend)break;
+   rowFirst[r]=first;rowLast[r]=last;rowSolid[r]=first>=0?solid:0;
+  }
+  writeSurfaceBoxRows(pixels,stride,col0,row0,rowBytes,rows,saved);
+  if(hasBlend){
+   caseBlendedFilms.add(film);caseLayerCache.delete(actor);
+   textures.unlock(destination);locked=false;
+   if(saveSlider){const slider=at(0x3ce4);slider.field0=sl0;slider.field4=sl4;slider.field8=sl8;slider.fieldc=slc;}
+   renderBody(clip);
+   return;
+  }
+  const entry={world,film,icon8Film,icon9Film,drawTextA,petPalettes,spritePaletteFn,spritePaletteHandle,thumbFilms,offX,offY,width,height:rows,key,bgr:pass1,mask,rowFirst,rowLast,rowSolid};
+  caseLayerCache.set(actor,entry);
+  blitCaseLayerCache(pixels,stride,col0,row0,entry,bodyIntersectsClip,clip,uLeft,uTop);
+  textures.unlock(destination);locked=false;
+ }catch(error){
+  if(saved){
+   if(!locked){pixels=textures.lock(destination);locked=true;}
+   writeSurfaceBoxRows(pixels,stride,col0,row0,rowBytes,rows,saved);
+  }
+  if(locked){textures.unlock(destination);locked=false;}
+  throw error;
+ }
 }
 
 export function createNativeCaseConnectedGrid(world){

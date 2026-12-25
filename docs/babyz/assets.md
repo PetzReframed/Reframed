@@ -20,11 +20,11 @@ To make a single file instead, run `python -m tools.babyz.house_browser house.ht
 
 ## Offer the house in the game chooser
 
-The production image includes the seven-room house. To offer it to players, set
-`PETZ_GAME_CHOOSER=true` and `BABYZ_ENABLED=true` in `.env`, then run `docker compose up -d`.
-Open [the chooser](http://127.0.0.1:8000/games/) and select **Babyz Reframed**. The browser
-loads the house when you choose it. Saves stay in that browser. The default setting,
-`BABYZ_ENABLED=false`, keeps the card marked **Coming soon**.
+The production image includes the seven-room house and offers it by default when
+`PETZ_GAME_CHOOSER=true` (`BABYZ_ENABLED=true`). Open [the chooser](http://127.0.0.1:8000/games/)
+and select **Babyz Reframed**. The browser loads the house when you choose it. Saves stay in that
+browser. Set `BABYZ_ENABLED=false` in `.env` and run `docker compose up -d` to keep the card marked
+**Coming soon**.
 
 The [runtime exporter](../../server/petz/runtime_assets.py) takes the stock page, its build
 marker and the content-addressed files it references. The container checks the exported
@@ -40,7 +40,8 @@ Older copies of the HTML, saves and separately mounted rooms stay out of this ca
 
 ### Mount a separate build
 
-Leave `BABYZ_ENABLED=false` and mount only the stock build's `house` directory.
+Set `BABYZ_ENABLED=false` (or leave `BABYZ_ENABLED` unset when mounting `BABYZ_HOUSE_DIR`)
+and mount only the stock build's `house` directory.
 With [Compose](../../compose.yaml), save this as `compose.babyz.yaml` alongside the
 main Compose file.
 
