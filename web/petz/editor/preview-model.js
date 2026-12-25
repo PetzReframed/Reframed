@@ -62,6 +62,19 @@ const looseAddBallRow = line => {
 };
 const looseBallOutline = mode => mode === -4 ? -1 : mode < -4 ? 1 : mode;
 const looseTextureIndex = (index, count) => !Number.isInteger(index) || index < -1 || index >= count ? -1 : index;
+// XDrawPort::sColorIndexTranslateTable (663388, native-palette-spans.js):
+// indices outside 0..255 read sCircleDeltaOffsetMemory count/capacity bytes
+// below the table (-96..-1) and 0 elsewhere, without definition aliases.
+const LOOSE_DELTA_VECTOR_COUNT = Object.freeze([0xc1, 0x20, 0, 0]);
+const looseColorTableIndex = (value, limit = 256) => {
+  let resolved = 0;
+  if (value >= 0 && value < 256) resolved = value;
+  else if (value >= -96 && value < 0) {
+    const at = (value + 96) % 12;
+    if (at >= 4) resolved = LOOSE_DELTA_VECTOR_COUNT[at & 3];
+  }
+  return resolved < limit ? resolved : 0;
+};
 
 // One of the pet's definitions, checked as the server's individual preview checks it. label: its life stage, "adult"
 // or "juvenile".
@@ -443,7 +456,7 @@ function enlargementSpecs(sections, species, sizes, area, { loose = false } = {}
 
 // The eyes: the definition's [Eyes] or the master's (right and left eye, then right and left iris), the lid colour of
 // [256 eyelid color] (master, then the definition), each drawn colour through the circle's draw-time aliases.
-function eyeSpecs(master, sections, balls, colors) {
+function eyeSpecs(master, sections, balls, colors, { loose = false } = {}) {
   const list = sections.has("eyes") ? sections.get("eyes") : rows(master, "eyes");
   if (list.length !== 2) fail("model.eyeRows");
   const pairs = list.map(numbers);
@@ -458,7 +471,8 @@ function eyeSpecs(master, sections, balls, colors) {
     if (!lid.length) continue;
     const values = numbers(lid[0]);
     if (lid.length !== 1 || values.length < 1 || values.length > 2 || !values.every(int32)) fail("model.lidRow");
-    color = nativeDefinitionColor(whole(values[0]));
+    const raw = whole(values[0]);
+    color = loose && (raw < 0 || raw >= 256) ? looseColorTableIndex(raw, colors.length) : nativeDefinitionColor(raw);
     if (values.length === 2) material = whole(values[1]);
   }
   const drawn = index => {
@@ -474,8 +488,9 @@ function eyeSpecs(master, sections, balls, colors) {
 function paintballSpecs(sections, ballCount, colors, { loose = false, textureCount = rows(sections, "texture list").length } = {}) {
   const list = rows(sections, "paint ballz");
   if (list.length > (loose ? 4096 : 512)) fail("model.paintCount");
-  const paintColor = value => {
-    if (value === -1) return null;
+  const paintColor = (value, allowNone = false) => {
+    if (allowNone && value === -1) return null;
+    if (loose && (value < 0 || value > 255)) return colors[looseColorTableIndex(value, colors.length)];
     const resolved = nativeDefinitionColor(value);
     if (value < 0 || value > 255 || resolved < 0 || resolved >= colors.length) fail("model.paintColor");
     return colors[resolved];
@@ -498,13 +513,21 @@ function paintballSpecs(sections, ballCount, colors, { loose = false, textureCou
       fail("model.paintDirection");
     }
     let [fill, edge, fuzz, outline, group, texture] = row.slice(5, 11).map(whole);
+    const rawFill = fill;
     if (loose) {
       texture = looseTextureIndex(texture, textureCount);
+      if (fill < 0 || fill > 255) {
+        const mapped = looseColorTableIndex(fill, colors.length);
+        // nativePaintballColor applies nativeDefinitionColor (0 -> 244), so keep white entry 0 on 245.
+        fill = mapped === 0 && colors.length > 245 ? 245 : mapped;
+        texture = -1;
+      }
+      if (edge < -1) edge = -1;
       if (outline < -4) outline = -4;
       if (group >= 15) group = -1;
     }
     if (fill < 0 || texture < -1 || texture >= textureCount) fail("model.paintFill");
-    const color = paintColor(fill), outlineColor = paintColor(edge);
+    const color = paintColor(rawFill), outlineColor = paintColor(edge, true);
     result.push({ ball, sizePercent: percent, direction: row.slice(2, 5), colorIndex: fill, color,
       outlineColorIndex: edge, outlineColor: [-1, -3, -4].includes(outline) ? null : outlineColor,
       fuzz, outline, colorGroup: group, texture, project: row.length === 12 ? row[11] !== 0 : true });
@@ -526,25 +549,35 @@ function breedGeometry(sections, sizes, frames, colors, enableTransparency = fal
     if (!Number.isInteger(value) || value < 0 || value >= count) fail(`model.index.${field}`, { value, count });
     return whole(value);
   };
+  const ballColorIndex = value => {
+    if (loose && (value < 0 || value >= 256)) return looseColorTableIndex(value, colors.length);
+    return nativeDefinitionColor(index(value, 256, "palette"));
+  };
   const color = (value, allowNone = false) => {
     if (allowNone && value === -1) return null;
-    const resolved = nativeDefinitionColor(index(value, 256, "palette"));
+    const resolved = ballColorIndex(value);
     if (resolved >= colors.length) fail("model.lnzColor");
     return colors[resolved];
   };
   // Mixed looks can inherit colour -1 from an unoutlined parent but keep a drawn edge.
   // nativeColorTableByte maps -1 to palette entry 0, without the definition alias for colour 0.
-  const outlineColor = (value, mode) =>
-    value === -1 && mode !== -1 && mode !== -3 ? colors[0] : color(value, true);
+  const outlineColor = (value, mode) => {
+    if (value === -1) return mode !== -1 && mode !== -3 ? colors[0] : null;
+    if (loose && (value < 0 || value >= 256)) {
+      return mode !== -1 && mode !== -3 ? colors[looseColorTableIndex(value, colors.length)] : null;
+    }
+    return color(value, true);
+  };
   const base = rows(sections, "ballz info").map(line => rowValues("Ballz Info", line, 8));
   if (base.length !== sizes.length) fail("model.ballzCount");
   const balls = base.map((rawRow, ball) => {
     const row = loose ? rawRow.map(v => whole(Math.trunc(v))) : rawRow;
     const outline = loose ? looseBallOutline(row[4]) : row[4];
-    const texture = loose ? looseTextureIndex(row[7], textureCount) : row[7];
+    const outOfRangeColor = loose && (row[0] < 0 || row[0] >= 256);
+    const texture = outOfRangeColor ? -1 : loose ? looseTextureIndex(row[7], textureCount) : row[7];
     return {
       radius: Math.max(0, (sizes[ball] + row[5]) / 2),
-      color: color(row[0]), colorIndex: nativeDefinitionColor(Math.trunc(row[0])),
+      color: color(row[0]), colorIndex: ballColorIndex(Math.trunc(row[0])),
       outlineColor: outlineColor(row[1], row[4]),
       ...(enableTransparency && { outlineColorIndex: row[1] }),
       fuzz: row[3], outline, texture, visible: true, omitted: false, parent: null,
@@ -563,11 +596,12 @@ function breedGeometry(sections, sizes, frames, colors, enableTransparency = fal
     const diameter = row[10] + (reference !== null ? balls[reference].radius * 2 : 0);
     if (!loose && diameter < 0 && reference === null && row[10] !== -1) fail("model.addedDiameter");
     const outline = loose ? looseBallOutline(row[9]) : row[9];
+    const outOfRangeColor = loose && (row[4] < 0 || row[4] >= 256);
     const rawTexture = row.length >= 14 ? row[13] : -1;
-    const texture = loose ? looseTextureIndex(rawTexture, textureCount) : rawTexture;
+    const texture = outOfRangeColor ? -1 : loose ? looseTextureIndex(rawTexture, textureCount) : rawTexture;
     balls.push({
       radius: Math.max(0, diameter / 2), sizeValue: row[10],
-      color: color(row[4]), colorIndex: nativeDefinitionColor(Math.trunc(row[4])),
+      color: color(row[4]), colorIndex: ballColorIndex(Math.trunc(row[4])),
       outlineColor: outlineColor(row[5], row[9]), fuzz: row[7],
       ...(enableTransparency && { outlineColorIndex: row[5] }),
       outline, texture,
@@ -627,7 +661,7 @@ function breedGeometry(sections, sizes, frames, colors, enableTransparency = fal
     lines.push({
       start, end, fuzz: row[2],
       color: textureBall !== null ? balls[textureBall].color : color(fill),
-      textureBall, colorIndex: nativeDefinitionColor(Math.trunc(fill)),
+      textureBall, colorIndex: textureBall !== null ? fill : ballColorIndex(Math.trunc(fill)),
       leftColor: color(loose && row[4] < -1 ? -1 : row[4], true),
       rightColor: color(loose && row[5] < -1 ? -1 : row[5], true),
       ...(enableTransparency && { leftColorIndex: row[4], rightColorIndex: row[5] }),
@@ -719,7 +753,7 @@ export function assemblePreviewModel({ species, file, adult, juvenile, master, d
       appearance: "individual-saved-lnz" },
     limitations: [], palette,
     extensions: extensionSpecs(adult), legs: legExtensionSpecs(adult), head,
-    eyes: eyeSpecs(master, adult, own, palette),
+    eyes: eyeSpecs(master, adult, own, palette, { loose }),
     ears: earExtensionSpecs(adult), feet: enlargementSpecs(adult, species, sizes, "feet", { loose }),
     scales: defaultScaleSpecs(adult),
     sizing: { baseSizes: [...sizes], sizeOffsets: [...head.sizeOffsets], drawSmallBalls: drawSmallBalls(adult), overrides,

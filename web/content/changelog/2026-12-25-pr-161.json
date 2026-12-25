@@ -3,6 +3,10 @@
     {
       "type": "add",
       "message": "Added Petz GIF Maker to the Tools list below the game cards. Drop a Petz 4, Petz 5 or Reframed .pet file (with optional Hex breed, palette and texture files) to preview animations, browse all species clips, add camera sway or a 360-degree spin, pick expressions and blinking, choose a transparent or solid background with optional ground shadow, and download an animated GIF locally."
+    },
+    {
+      "type": "fix",
+      "message": "Petz Player and Petz GIF Maker now open hexed .pet files whose ball, line, paint or eyelid color indices lie outside 0 to 255 (such as -1), matching the game engine instead of refusing the file."
     }
   ]
 }

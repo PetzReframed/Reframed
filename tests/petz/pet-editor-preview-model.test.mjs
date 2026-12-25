@@ -487,6 +487,38 @@ test('Paint Ballz accepts signed 32-bit percentages and loose models normalize h
  }finally{renderer.dispose();}
 });
 
+test('loose preview models resolve out-of-range colour indices through the original colour-table rule while strict previews refuse them',()=>{
+ const badAdd=ADULT.replace(row(3,0,-10,5,20,-1,-1,0,0,-1,8,0,0,-1,-1),row(3,0,-10,5,-1,-1,0,0,6,-1,7,0,0,0,-1));
+ assert.throws(()=>assembled(badAdd),{code:'model.index.palette'});
+ const badPaint=ADULT.replace(row(6,50,1,0,0,30,-1,0,-1,0,-1),row(6,50,1,0,0,-1,-1,0,-1,0,0));
+ assert.throws(()=>assembled(badPaint),{code:'model.paintFill'});
+ const looseText=[
+  '[Species]','1','[Default Scales]','100','100',
+  '[Texture List]','\\art\\textures\\coat.bmp 1 256 256',
+  '[256 Eyelid Color]','-1',
+  '[Ballz Info]',
+  ...SIZES.map((_,ball)=>ball===0?row(-1,-1,0,0,-1,0,-1,0):ball===1?row(-3,-4,0,0,1,0,-1,0):row(15,-1,0,0,-1,0,-1,-1)),
+  '[Add Ball]',
+  row(3,0,-10,5,-1,-1,0,0,6,-1,7,0,0,0,-1),
+  row(3,0,-12,5,300,300,0,0,6,1,7,0,0,0,-1),
+  '[Linez]',row(0,1,0,300,300,-2,100,100),
+  '[Eyes]',row(40,41),row(42,43),
+  '[Paint Ballz]',row(6,50,1,0,0,-1,-2,0,-1,0,0),
+ ].join('\r\n');
+ const model=assemblePreviewModel({species:'cat',file:'Testcat.cat',
+  adult:previewDefinition(looseText,'adult','cat',{loose:true}),
+  juvenile:previewDefinition(looseText,'juvenile','cat',{loose:true}),
+  master:lnzSections(encodeLnzText(MASTER)),directory:decodeRawFrameDirectory(bhd()),
+  group:bdt(CLIPS[0]),animation:0,palette:PALETTE,loose:true,textureCount:1});
+ assert.deepEqual([model.balls[0].colorIndex,model.balls[0].color,model.balls[0].texture],[0,PALETTE[0],-1]);
+ assert.deepEqual([model.balls[1].colorIndex,model.balls[1].color,model.balls[1].outlineColor,model.balls[1].texture],[0x20,PALETTE[0x20],PALETTE[0xc1],-1]);
+ assert.deepEqual([model.attachments.balls[0].colorIndex,model.attachments.balls[0].color,model.attachments.balls[0].texture],[0,PALETTE[0],-1]);
+ assert.deepEqual([model.attachments.balls[1].colorIndex,model.attachments.balls[1].color,model.attachments.balls[1].outlineColor,model.attachments.balls[1].texture],[0,PALETTE[0],PALETTE[0],-1]);
+ assert.deepEqual([model.lines[0].colorIndex,model.lines[0].color,model.lines[0].leftColor,model.lines[0].rightColor],[0,PALETTE[0],PALETTE[0],null]);
+ assert.deepEqual([model.paintballs[0].colorIndex,model.paintballs[0].color,model.paintballs[0].outlineColor,model.paintballs[0].texture],[245,PALETTE[0],null,-1]);
+ assert.deepEqual([model.eyes.colorIndex,model.eyes.lidColor],[0,PALETTE[245]]);
+});
+
 // A check of a definition's preview model is a refusal of the catalog (pet-editor-refusal.js:
 // petEditor.refusal.model.*): its code and values, the server's English sentence as its message and the editor's words
 // in its error line, English for an entry the window's catalog leaves out. A row of the file stays as written. A word
