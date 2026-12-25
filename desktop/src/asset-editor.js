@@ -121,11 +121,11 @@ section:last-child{order:-1;border-block:2px groove #eee;padding:5px 0}
 .pen-title{flex-wrap:nowrap}
 .pen-title b{margin-right:auto}
 .hint{flex:1;text-align:center;color:#45423d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.draft-title{justify-content:space-between;gap:6px}
-.draft-title span{font-size:11px;color:#444}
-.panel .draft-title button.draft-select-toggle{height:19px;padding:0 5px;font-size:10px;margin-left:auto}
+.draft-title{justify-content:space-between;flex-wrap:nowrap;gap:6px;height:19px}
+.draft-title span{font-size:11px;color:#444;white-space:nowrap}
+.panel .draft-title button.draft-select-toggle{height:19px;padding:0 5px;font-size:10px;margin-left:auto;white-space:nowrap;flex:none}
 .sessions-pane{padding:4px;font-size:11px;border:1px solid #808080;background:#d4d0c8;box-shadow:inset 1px 1px #fff}
-.sessions-pane>[data-session-toggle]{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;background:transparent;padding:1px 2px;font-family:inherit;font-weight:bold;text-align:left;cursor:default}
+.sessions-pane>[data-session-toggle]{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;background:transparent;padding:1px 2px;font-family:inherit;font-weight:bold;text-align:left;cursor:default;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sessions-pane>[data-session-toggle]::after{content:'▴'}
 .sessions-pane>[data-session-toggle][aria-expanded=false]::after{content:'▾'}
 .sessions-body{display:flex;flex-direction:column;gap:4px;margin-top:4px}
@@ -295,7 +295,7 @@ function openEditor(env,templates,installer,library,snapshot){
   else list.selectAll();
  });
  selectToggle.classList.add('draft-select-toggle');
- selectToggle.hidden=true;
+ selectToggle.disabled=true;
  const count=element(heading,'span');
  const files=bar(sidebar);
  files.classList.add('file-actions');
@@ -609,7 +609,7 @@ function openEditor(env,templates,installer,library,snapshot){
   restore.disabled=changingDraft||!list.selectedRecycled.length;
   eraseRecycled.disabled=changingDraft||!list.selectedRecycled.length;
   emptyBin.disabled=changingDraft||!list.recycledCount;
-  selectToggle.hidden=!list.visibleCount;
+  selectToggle.disabled=changingDraft||!list.visibleCount;
   selectToggle.textContent=list.allVisibleSelected?'Clear':'Select All';
   save.disabled=live||!asset||!canSave(asset)||!!asset.previewOnly;
   keep.disabled=save.disabled||asset.petz4===true||asset.kind==='wallpaper';
