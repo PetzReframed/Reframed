@@ -286,6 +286,119 @@ test('a renamed Petz 4 garment can identify its shared program by the original e
  }
 });
 
+test('a renamed Petz 5 garment can identify its shared program by the original export name',t=>{
+ const name='Clown Pants.clo',other='Elephant Pants.clo';
+ function makePetz5Garment(file,definition){
+  const entry=NATIVE_ITEM_CODE_EVIDENCE.find(r=>!r.petz4&&r.templateId==='Clothes/'+file);
+  const bytes=emptyItemModule(2048);
+  const u16=(at,n)=>bytes.writeUInt16LE(n,at),u32=(at,n)=>bytes.writeUInt32LE(n,at);
+  const wide=(at,s)=>{u16(at,s.length);return at+2+bytes.write(s,at+2,'utf16le');};
+  const stem=file.slice(0,-4),key=entry.key.toUpperCase();
+  wide(1424,'CLZ');wide(1440,key);
+  wide(wide(1554,stem),entry.key);
+  u32(1664,1);u32(1664+68,entry.id);u32(1664+72,entry.flags);
+  bytes.write(definition,1792);
+  u16(1036,1);u16(1038,2);
+  const resources=[[0x80000190,0x800001a0,768,definition.length],[6,63,512,32+2*(stem.length+key.length)],[10,1003,640,76]];
+  resources.forEach(([type,resName,offset,size],i)=>{
+   const child=64+64*i,leaf=256+16*i;
+   u32(1040+8*i,type);u32(1044+8*i,0x80000000+child);
+   u16(1024+child+14,1);u32(1024+child+16,resName);u32(1024+child+20,0x80000000+child+32);
+   u16(1024+child+46,1);u32(1024+child+48,1033);u32(1024+child+52,leaf);
+   u32(1024+leaf,8192+offset);u32(1028+leaf,size);
+  });
+  const synthetic={...entry,sha256:customBreedSha256(bytes.subarray(512,1024))};
+  NATIVE_ITEM_CODE_EVIDENCE.push(synthetic);
+  t.after(()=>NATIVE_ITEM_CODE_EVIDENCE.splice(NATIVE_ITEM_CODE_EVIDENCE.indexOf(synthetic),1));
+  return bytes;
+ }
+ const source=makePetz5Garment(name,flat('Pant',29));
+ makePetz5Garment(other,flat('Pant',19));
+ const bytes=Buffer.from(alias(new Uint8Array(source),30001)),key='Clot_PantsCheck';
+ bytes.write(key.toUpperCase(),1442,'utf16le');
+ bytes.write(key,1558+2*(name.length-4),'utf16le');
+ bytes.write('Sprite_'+key,row(bytes,'10','1003').offset+4);
+ const offset=1344,rva=8192+offset-1024;
+ bytes.writeUInt32LE(rva,248);bytes.writeUInt32LE(40+name.length+1,252);
+ bytes.writeUInt32LE(rva+40,offset+12);bytes.write(name,offset+40);
+ const inspect=file=>inspectItemFile('Edited.clo',file);
+ const info=inspect(bytes);
+ assert.equal(info.templateId,'Clothes/'+name);
+ assert.equal(info.replaces,null);
+ assert.equal(info.petz4,false);
+ const [edit]=itemResources(info,bytes,garmentRows(info,flat('Pant',19)));
+ assert.equal(edit.name,info.key.toUpperCase());
+ assert.equal(new TextDecoder().decode(edit.bytes),flat('Pant',29));
+ for(const corrupt of [
+  file=>file.write('Arrow Hat.clo\0',offset+40),
+  file=>file.writeUInt32LE(0xffffffff,offset+12),
+  file=>file.writeUInt32LE(40,252),
+  file=>file.write('X',1442,'utf16le'),
+  file=>{file[512]^=1;}
+ ]){
+  const invalid=Buffer.from(bytes);
+  corrupt(invalid);
+  assert.throws(()=>inspect(invalid),refusal('program'));
+ }
+});
+
+for(const petz4 of [false,true])test((petz4?'Petz 4':'Petz 5')+' renamed sprite-only toys disambiguate by resource key or export name',t=>{
+ const name='Blue Carpet.toy',other='Green Carpet.toy';
+ const bytes=emptyItemModule(3072),dir=bytes.subarray(1024);
+ const u16=(at,n)=>dir.writeUInt16LE(n,at),u32=(at,n)=>dir.writeUInt32LE(n,at);
+ const wide=(at,s)=>{u16(at,s.length);return at+2+dir.write(s,at+2,'utf16le');};
+ const sha256=customBreedSha256(bytes.subarray(512,1024));
+ for(const file of [name,other]){
+  const entry=NATIVE_ITEM_CODE_EVIDENCE.find(r=>!!r.petz4===petz4&&r.templateId==='Toyz/'+file);
+  const synthetic={...entry,sha256};
+  NATIVE_ITEM_CODE_EVIDENCE.push(synthetic);
+  t.after(()=>NATIVE_ITEM_CODE_EVIDENCE.splice(NATIVE_ITEM_CODE_EVIDENCE.indexOf(synthetic),1));
+ }
+ function build(resourceKey,withExport){
+  const copy=Buffer.from(bytes),d=copy.subarray(1024);
+  const w16=(at,n)=>d.writeUInt16LE(n,at),w32=(at,n)=>d.writeUInt32LE(n,at);
+  const str=(at,s)=>{w16(at,s.length);return at+2+d.write(s,at+2,'utf16le');};
+  const main=toyStrip(['RestingA',21]),away=toyStrip(['AwayA',22]);
+  const end=str(str(818,'Custom Rug'),'Rug_X1')+10;
+  w32(864,1);d.write('Sprite_Rug_X1',868);w32(932,61001);w32(936,3);
+  w16(12,petz4?2:1);w16(14,2);
+  let label=512,leaf=224,offset=1024;
+  const named=s=>{const start=label;label=str(label,s);return 0x80000000+start;};
+  const images=petz4?[
+   ['FLH',[[resourceKey,main.header],[resourceKey+'_AWAY',away.header]]],
+   ['FLM',[[resourceKey,main.pixels],[resourceKey+'_AWAY',away.pixels]]]
+  ]:[['SPR',[[resourceKey,main.sprite],[resourceKey+'_AWAY',away.sprite]]]];
+  for(const [i,[type,entries]] of [
+   ...images,[6,[[63,d.subarray(800,end)]]],[10,[[1003,d.subarray(864,940)]]]
+  ].entries()){
+   const at=64+i*40,strings=typeof type==='string';
+   w32(16+i*8,strings?named(type):type);w32(20+i*8,0x80000000+at);
+   w16(at+(strings?12:14),entries.length);
+   for(const [j,[resName,data]] of entries.entries()){
+    w32(at+16+j*8,strings?named(resName):resName);w32(at+20+j*8,0x80000000+leaf);
+    w16(leaf+14,1);w32(leaf+16,1033);w32(leaf+20,leaf+24);
+    w32(leaf+24,8192+offset);w32(leaf+28,data.length);
+    d.set(data,offset);offset+=data.length;leaf+=36;
+   }
+  }
+  if(withExport){
+   const exp=1700,rva=8192+exp;
+   copy.writeUInt32LE(rva,248);copy.writeUInt32LE(40+withExport.length+1,252);
+   w32(exp+12,rva+40);d.write(withExport,exp+40);
+  }
+  return copy;
+ }
+ const byKey=inspectItemFile('Custom.toy',build('CRPT_B1',null));
+ assert.equal(byKey.templateId,'Toyz/'+name);
+ assert.equal(byKey.petz4,petz4);
+ assert.equal(byKey.replaces,null);
+ const byExport=inspectItemFile('Custom.toy',build('RUG_X1',name));
+ assert.equal(byExport.templateId,'Toyz/'+name);
+ assert.equal(byExport.petz4,petz4);
+ assert.throws(()=>inspectItemFile('Custom.toy',build('RUG_X1',null)),refusal('program'));
+ assert.throws(()=>inspectItemFile('Custom.toy',build('RUG_X1','Unknown.toy')),refusal('program'));
+});
+
 test('custom clothing checks both species scales and anchors before accepting trailing commas',async t=>{
  const {decodeClothingDefinition}=await import('../../web/petz/clothing-definition.js');
  const name='Arrow Hat.clo',base='[Add Clothing]\nHat2\nend\n100 100 60\n-24 0 0 0 20 35 0 0 1 5 -1\nend\nend\n';
