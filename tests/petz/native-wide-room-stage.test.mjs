@@ -87,7 +87,7 @@ test('the Test Pen keeps Family Room lighting and window updates on the home dra
 test('a ready stock backdrop expands the native drawing surfaces and restores classic dimensions',()=>{
  const {world,heap,shell,canvas,renderer,surfaces,source}=drawingSurfaces(),bitmap={},changes=[];
  const notices=[];let windowAlive=true;
- // The game offers only the restored rooms for now. Offering every room with artwork keeps the stock rooms checked.
+ // Exercise the renderer with every recognized authored backdrop.
  const wide=createNativeWideRoom({world,heap,canvas,resizeWindow:enable=>{assert.ok(windowAlive,'a retired window cannot be resized');changes.push(enable);
   // The window's WM_SIZE (479140) gives the room its new client: the whole wide room, or the 900 by 700 classic window.
   Object.assign(shell.field2ac,enable?{left:-448,top:0,right:1472,bottom:1080}:{left:0,top:0,right:900,bottom:700});},notify:(...event)=>notices.push(event),offered:wideRoomArtBase});
@@ -139,7 +139,7 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
  assert.deepEqual([...heap.bytes(oldBackground.field94).slice(0,3)],[14,13,12]);
  const native=heap.bytes(oldBackground.field94);
  const color=(x,y)=>[...native.slice(((1079-y)*1920+x)*3,((1079-y)*1920+x)*3+3)];
- assert.deepEqual(color(448,767),[1,2,3]);
+ assert.deepEqual(color(448,767),[53,52,51]);
  assert.deepEqual(color(448,768),[27,26,25]);
  assert.equal(canvas.height,1080);assert.equal(renderer.field8.field18,1080);
  assert.equal(renderer.flag10,1);
@@ -326,7 +326,7 @@ test('restored backdrops retain their edition across live switches, including re
 
 });
 
-test('by default a stock room stays classic and its restored counterpart opens the wider view',()=>{
+test('both room sets announce their own widescreen artwork by default',()=>{
  const world={},frames=[],wide=createNativeWideRoom({world,notify:key=>frames.push(key)});
  const {rememberRoomBitmap,selectRoomBitmap}=wide.hostServices;
  const source={field14:1024,field18:768},path=new TextEncoder().encode('\\Art\\Sprites\\Area\\Kitchen\\Kitchen.bmp\0');
@@ -335,12 +335,10 @@ test('by default a stock room stays classic and its restored counterpart opens t
  world.restoredRoomSet={Kitchen:{}};
  rememberRoomBitmap(restored,path,'Area/Kitchen.env');
  selectRoomBitmap(stock,source);
- assert.deepEqual(frames,[null]);
- // The stock room's own artwork is refused, so the classic room stays.
- assert.equal(wide.install('kitchen',new Uint8Array(1920*1080*4),undefined,new Uint8Array(261*366*4)),false);
- assert.equal(wide.hostServices.wideRoomActive(),false);
+ assert.deepEqual(frames,['kitchen']);
+ assert.equal(wide.hostServices.wideRoomActive(),false,'announcing a backdrop waits for installation');
  selectRoomBitmap(restored,source);
  assert.equal(frames.at(-1),'p4-kitchen');
  selectRoomBitmap(stock,source);
- assert.equal(frames.at(-1),null);
+ assert.equal(frames.at(-1),'kitchen');
 });
