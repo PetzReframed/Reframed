@@ -283,7 +283,7 @@ function openEditor(env,templates,installer,library,snapshot){
  const sessionPanel=editorSessionsPanel(sidebar,{
   onSelect:id=>void switchSession(id).catch(fail),
   onCreate:()=>void createNewSession().catch(fail),
-  onRename:()=>void askRenameSession().catch(fail),
+  onRename:()=>{try{askRenameSession();}catch(error){fail(error);}},
   onDelete:()=>void deleteSession().catch(fail)
  });
  if(!store)sessionPanel.element.hidden=true;
