@@ -24,7 +24,7 @@ Click OK or the X in the title bar, or press Esc, to keep your changes. Click on
 
 Playpen Wallpaper chooses the wallpaper of the Playpen, the room from Petz 4 that you reach with Go To. Click on the arrows of its scroll bar, drag the button between them, or turn the mouse wheel over Playpen Wallpaper to look through the wallpapers. The Playpen page of this Help tells more.
 
-Gameplay has Don't show the Happy Pet Certificate. When a pet is perfectly happy, it earns the Happy Pet Certificate. With this box ticked, your pet still earns it, and its Petz Profile still shows it, but the certificate's window and its music don't come, so your game goes on without a stop. Untick the box to see the certificate again.
+Gameplay has Don't show the Happy Pet Certificate, which starts ticked by default. When a pet is perfectly happy, it earns the Happy Pet Certificate. With this box ticked, your pet still earns it, and its Petz Profile still shows it, but the certificate's window and its music don't come, so your game goes on without a stop. Untick the box to see the certificate again.
 
 Gameplay also has Parents and babies in every room. A pet with babies can normally be with them only in the Nursery, Family Room, Kitchen, Salon and the closets. Tick this box to bring the family along to every room. To put a family back in the Toy Case, carry the parent to the Case's door and let go. The babies go in too.
 
