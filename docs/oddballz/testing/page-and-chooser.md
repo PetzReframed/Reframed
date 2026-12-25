@@ -110,7 +110,9 @@ The files have grown with the game since; the later cases are described with the
   no play label), three columns in the style sheet, a named navigation list, no control with a tab
   index, no address outside the site, nothing inline, the focus ring and the
   wrapping rule in the style sheet, the same link-preview tags as Petz 5's
-  page, the texts equal to the catalog's, and a query going on to the Petz 5
+  page, the texts equal to the catalog's, the performance notice shown only for
+  desktop Firefox and Safari (excluding Chromium-based browsers, iOS/iPadOS and
+  mobile/tablet browsers), and a query going on to the Petz 5
   link only.
 - **`tests/oddballz/oddballz-shell.test.mjs`** uses a model of one origin's storage
   (`tests/oddballz/oddballz-origin-storage-model.mjs`: `localStorage`, named IndexedDB
