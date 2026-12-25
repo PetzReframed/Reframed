@@ -25,7 +25,7 @@ export function trialToy(name){
 // Connect the desktop-only room to input capture, the live breed inventory and
 // the same save boundary used by the pet editor.
 export function createDesktopAssetTrial(context){
- const {world,manager,stage,clientInput,windows,fs,prepareLocalResource}=context;
+ const {world,manager,stage,clientInput,windows,fs,registry,trialOverrides,prepareLocalResource}=context;
  return createBrowserAssetTrial({
   ...context,
   cancelInput(){
@@ -34,7 +34,7 @@ export function createDesktopAssetTrial(context){
   },
   mount(trial){
    const customBreeds=context.currentBreeds(trial.breedPath);
-   return trial.mount({world,fs,prepareLocalResource,customBreeds,bindPalettes:context.bindPalettes});
+   return trial.mount({world,fs,registry,trialOverrides,prepareLocalResource,customBreeds,bindPalettes:context.bindPalettes});
   },
   canStart:()=>context.running()&&!world.holdWideRoomFrame?.()&&['room','playpen'].includes(stage.snapshot().mode)&&
    world.global66a820&&(!manager.field14.fieldc||manager.field14.fieldc===world.global66a820)&&
