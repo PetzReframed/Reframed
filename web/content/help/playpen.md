@@ -20,7 +20,7 @@ When you go to another room, that room has its usual size again.
 ## Choosing the wallpaper
 
 1. Click on the Options menu and choose General Options...
-2. Under Playpen Wallpaper, click on the arrows of the scroll bar, or drag the button between them, to look through the available wallpapers. The picture shows the wallpaper, and its name is under the scroll bar.
+2. Under Playpen Wallpaper, click on the arrows of the scroll bar, drag the button between them, or turn the mouse wheel over the wallpaper box to look through the available wallpapers. The picture shows the wallpaper, and its name is under the scroll bar.
 
 The Playpen starts with Plain, a grey floor.
 

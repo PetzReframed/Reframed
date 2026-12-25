@@ -22,6 +22,18 @@
     },
     {
       "type": "add",
+      "message": "The mouse wheel now scrolls through wallpapers over Playpen Wallpaper in General Options."
+    },
+    {
+      "type": "fix",
+      "message": "The AI Asset Editor's Open File now opens custom, stock and cross-game toys (.toy and .toyz), clothes and breeds for preview across game targets instead of failing when an item has no Petz 4 filmstrips. It also accepts 800 x 600 PNG Case skins, WAV songs with metadata tags and indexed texture BMPs with short color tables, and File Manager now recognizes more renamed toys and clothes."
+    },
+    {
+      "type": "add",
+      "message": "The AI Asset Editor now saves workbench sessions automatically so closing the editor or restarting MCP keeps your last session's drafts intact. Use the collapsible Sessions list to create, switch, rename or delete sessions, each with its own Recycle Bin. Multi-select drafts and Recycle Bin items with Ctrl/Shift-click, Ctrl+A or Select All to Save, Discard, Restore, Delete or Empty Bin, or manage sessions and the Recycle Bin over MCP."
+    },
+    {
+      "type": "add",
       "message": "Added Petz GIF Maker to the Tools list below the game cards. Drop a Petz 4, Petz 5 or Reframed .pet file (with optional Hex breed, palette and texture files) to preview animations, browse all species clips, add camera sway or a 360-degree spin, pick expressions and blinking, choose a transparent or solid background with optional ground shadow, and download an animated GIF locally."
     }
   ]

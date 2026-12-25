@@ -77,6 +77,7 @@ export function profile(target){
   notes[1]='Only compatible pets can be exported. Unsupported breeds, clothing and litters are refused. Petz 5 modules, Case skins and playscenes cannot be used in Petz 4.';
  }
  notes.push('For toys and clothing, use inspect_item_adjectives and edit_item_adjectives to match the design. Use save_draft for each finished asset to keep it in File Manager. Raw item exports omit adjective overrides.');
+ notes.push('Pass sessionId on session tools to target a specific workbench session, or use list_sessions and switch_session. If the active session changes in the editor between calls without sessionId, the editor stops and reports both sessions before making changes.');
  return {target,game:targetNames[target],files,notes,hexOptions:hexOptions(target),limits:{drafts:32,draftBytes:32*1024*1024,chunkBytes:384*1024,uploadBytes:16*1024*1024,textureSide:256,transparentIndex:253}};
 }
 
@@ -90,7 +91,7 @@ export function forTarget(tools,target){
   ?!['import_appearance','pet_dress','pet_outfit','inspect_toy_sprites','edit_toy_sprites','inspect_skin','create_skin','create_playscene','inspect_playscene'].includes(tool.name)
   :!['import_breed_template','import_item_template','create_wallpaper'].includes(tool.name));
  return result.map(tool=>{
-  if(tool.name==='editor_target')return {...tool,description:'Selected game is '+game+'. Call first for formats, limits and hexOptions. Learn how to create and apply palettes, transparent textures and iris textures for this game. The player selects the target before starting MCP.'};
+  if(tool.name==='editor_target')return {...tool,description:'Selected game is '+game+'. Call first for the active session, formats, limits and hexOptions. Learn how to create and apply palettes, transparent textures and iris textures for this game. The player selects the target before starting MCP.'};
   if(target==='petz4'&&tool.name==='list_asset_templates')return {...tool,description:'List supported original Petz 4 file names. Supply a matching file through upload_chunk and the listed import tool.'};
   if(target==='petz4'&&['inspect_filmstrip','edit_filmstrip'].includes(tool.name)){
    const copy=structuredClone(tool);

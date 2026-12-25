@@ -3,6 +3,9 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import test from 'node:test';
 import {playsceneWave} from '../../tests/petz/playscene-fixture.mjs';
+import {png,wav} from '../../tests/petz/local-files-fixture.mjs';
+import {makeHexedBreed} from '../../tests/petz/custom-breed-fixture.mjs';
+import {gameFile,gameFilesAvailable} from '../../tests/petz/game-files.mjs';
 import {visitor} from '../../tests/petz/rehoming-install-fixture.mjs';
 import {readLocalSavedPet} from '../../web/petz/browser-rehoming-pet-file.js';
 import {createWorkspace} from '../src/editor-workspace.js';
@@ -218,4 +221,96 @@ test('a saved Petz 4 filmstrip edit replays against its verified input without e
  assert.equal(workspace.get(id).legacyOriginal,undefined);
  assert.deepEqual((await workspace.exportFile(id)).bytes,saved.assets[0].bytes);
  assert.deepEqual(workspace.snapshot(id).assets[0].legacyOriginal,new Uint8Array(input));
+});
+
+function shortPaletteTexture(){
+ const bytes=new Uint8Array(54+16+8),d=new DataView(bytes.buffer);
+ d.setUint16(0,0x4d42,true);d.setUint32(2,bytes.length,true);d.setUint32(10,54+16,true);
+ d.setUint32(14,40,true);d.setInt32(18,2,true);d.setInt32(22,2,true);
+ d.setUint16(26,1,true);d.setUint16(28,8,true);d.setUint32(34,8,true);d.setUint32(46,4,true);
+ bytes.set([10,20,30,0,40,50,60,0,70,80,90,0,100,110,120,0],54);
+ bytes.set([0,1,0,0,2,3,0,0],70);
+ return bytes;
+}
+
+function wavWithListChunk(){
+ const base=wav({seconds:0.02}),extra=Buffer.from('LIST\x0c\x00\x00\x00INFOINAM\x00\x00\x00\x00');
+ const out=new Uint8Array(base.length+extra.length);
+ out.set(base);out.set(extra,base.length);
+ new DataView(out.buffer).setUint32(4,out.length-8,true);
+ return out;
+}
+
+test('Open File and import_asset normalize short-table BMPs, PNG Case skins, WAVs with metadata and plural folders',async()=>{
+ const {workspace,call}=editor();
+ const shortBmp=shortPaletteTexture();
+ const openTex=await workspace.openFile('Tile.bmp',shortBmp,'textures');
+ assert.equal(openTex.kind,'texture');
+ assert.equal(workspace.get(openTex.assetId).bytes.length,1086);
+ const impTex=await call('import_asset',{kind:'texture',name:'Tile2.bmp',data:Buffer.from(shortBmp).toString('base64')});
+ assert.equal(impTex.kind,'texture');
+ assert.equal(workspace.get(impTex.assetId).bytes.length,1086);
+
+ const noisyWav=wavWithListChunk();
+ const openWav=await workspace.openFile('Track.wav',noisyWav);
+ assert.equal(openWav.kind,'music');
+ assert.equal(workspace.get(openWav.assetId).bytes.length,wav({seconds:0.02}).length);
+ const impWav=await call('import_asset',{kind:'music',name:'Track2.wav',data:Buffer.from(noisyWav).toString('base64')});
+ assert.equal(impWav.kind,'music');
+ assert.equal(workspace.get(impWav.assetId).bytes.length,wav({seconds:0.02}).length);
+
+ const skinPng=png(800,600,[40,120,180]);
+ const openSkin=await workspace.openFile('Meadow.png',skinPng,'skinz');
+ assert.equal(openSkin.kind,'skin');
+ assert.equal(openSkin.name,'Meadow.bmp');
+ const {uploadId}=await call('upload_chunk',{size:skinPng.length,data:Buffer.from(skinPng).toString('base64')});
+ const impSkin=await call('import_asset',{kind:'skin',name:'Meadow2.png',uploadId});
+ assert.equal(impSkin.kind,'skin');
+ assert.equal(impSkin.name,'Meadow2.bmp');
+
+ // Plural folder IDs resolve bitmaps properly and 8-bit bitmaps never trigger breed-tools in Skinz.
+ const palBytes=workspace.get((await call('create_palette',{name:'Mint',changes:[{index:1,color:'#112233'}]})).assetId).bytes;
+ assert.equal((await workspace.openFile('Mint2.bmp',palBytes,'palettes')).kind,'palette');
+ await assert.rejects(workspace.openFile('Mint2.bmp',palBytes,'skinz'),/valid skin/);
+ await assert.rejects(workspace.openFile('Mint2.bmp',palBytes,'skin'),/valid skin/);
+
+ workspace.setTarget('petz4');
+ assert.ok(!workspace.accept.split(',').includes('.png'));
+ await assert.rejects(workspace.openFile('Meadow.png',skinPng),/supported/);
+ assert.equal((await workspace.openFile('Tile.bmp',shortBmp,'textures')).kind,'texture');
+ assert.equal((await workspace.openFile('Mint3.bmp',palBytes,'palettes')).kind,'palette');
+ await assert.rejects(workspace.openFile('Mint3.bmp',palBytes,'wallpapers'),/opaque indexed|128|256/);
+});
+
+test('Open File opens stock, renamed and cross-target breeds for preview when editable reopening does not apply',{skip:!gameFilesAvailable&&'needs imported game files'},async()=>{
+ let picture,saved;
+ const calico=gameFile('Resource/Catz/Calico.cat');
+ const hexed=makeHexedBreed(calico,{parentName:'Calico',name:'PreviewCat',id:21045});
+ const workspace=createWorkspace({
+  templates:{palette:async()=>new Uint8Array(1024),templates:async()=>[],template:async()=>{throw Error('unavailable');}},
+  application:()=>null,pen:{place(_,image){picture=image;},clear(){}},trial:{stop(){}},
+  recycle:async(_,copy)=>{saved=copy;},change(){}
+ });
+ for(const [target,name,bytes,expectedName] of [
+  ['reframed','Calico.cat',calico,'Calico.cat'],
+  ['reframed','Renamed.cat',hexed,'PreviewCat.cat'],
+  ['petz4','Renamed.cat',hexed,'PreviewCat.cat']
+ ]){
+  workspace.setTarget(target);
+  const opened=await workspace.openFile(name,bytes);
+  assert.equal(opened.kind,'cat');
+  assert.equal(opened.name,expectedName);
+  assert.equal(workspace.get(opened.assetId).previewOnly,true);
+  await workspace.place({assetId:opened.assetId});
+  assert.ok(picture&&picture.width>0&&picture.height>0);
+  assert.throws(()=>workspace.snapshot(opened.assetId),/preview only/);
+  await assert.rejects(workspace.exportFile(opened.assetId),/preview only/);
+  const session=workspace.exportSession();
+  await workspace.loadSession(session);
+  assert.equal(workspace.get(opened.assetId).previewOnly,true);
+  await workspace.drop(opened.assetId);
+  const recovered=await workspace.recover(saved);
+  assert.equal(workspace.get(recovered).previewOnly,true);
+  workspace.drop(recovered);
+ }
 });

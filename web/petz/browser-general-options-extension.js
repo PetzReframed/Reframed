@@ -427,10 +427,14 @@ export function createBrowserGeneralOptionsExtension({uiConfiguration={},onOptio
    update();unsubscribers.push(roomDownloads.subscribe(update));
   }
   node.focusable=()=>controls.filter(c=>!c.disabled);
-  // The wallpaper scroll bar is named by its group ("Playpen Wallpaper") and tells the wallpaper's name (0x3fe) as its value.
-  node.mount=({control})=>{
-   const bar=control(0x3fc),group=control(0x52f),name=control(0x3fe);if(!bar)return;
-   if(group){group.id||='port-general-options-wallpaper';bar.setAttribute('aria-labelledby',group.id);}
+  // The wallpaper scroll bar is named by its group ("Playpen Wallpaper"), tells the wallpaper's name (0x3fe) as its
+  // value, and takes the mouse wheel anywhere inside the group (its frame, preview, scroll bar and name).
+  node.mount=({control,scrollWheel})=>{
+   const bar=control(0x3fc),group=control(0x52f),preview=control(0x405),name=control(0x3fe);if(!bar)return;
+   if(group){group.id||='port-general-options-wallpaper';bar.setAttribute('aria-labelledby',group.id);group.style.pointerEvents='auto';group.style.zIndex='0';}
+   if(preview){preview.style.pointerEvents='auto';preview.style.zIndex='1';}
+   bar.style.zIndex='1';if(name)name.style.zIndex='1';
+   scrollWheel?.(0x3fc,group,preview,name);
    if(!name)return;const tell=()=>bar.setAttribute('aria-valuetext',name.textContent);tell();
    const Watch=doc.defaultView?.MutationObserver;if(typeof Watch==='function'){const watch=new Watch(tell);watch.observe(name,{childList:true,characterData:true,subtree:true});unsubscribers.push(()=>watch.disconnect());}
   };
