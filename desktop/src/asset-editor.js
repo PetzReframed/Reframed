@@ -11,7 +11,7 @@ import {createEditorTemplates} from './editor-templates.js';
 import {createWorkspace} from './editor-workspace.js';
 import {targets,targetNames} from './editor-target.js';
 import {editorLibrary} from './editor-library.js';
-import {editorInstaller,overrideKind} from './editor-install.js';
+import {editorInstaller} from './editor-install.js';
 import {readBrowserPetSoundFolder} from '../../web/petz/browser-pet-sounds.js';
 
 const PEN_CHECKERBOARD='repeating-conic-gradient(#d8d8d8 0 25%,#fff 0 50%) 0 0/16px 16px';
@@ -694,9 +694,11 @@ function openEditor(env,templates,installer,library,snapshot){
   if(!win.open||!end.hidden||list.value!==asset.assetId)return;
   const prompt=element(root,'dialog');
   element(prompt,'b','Install '+asset.name+'?');
-  const action=overrideKind(asset.kind)?'Replace the appearance of '+asset.templateId+(['toy','clothes'].includes(asset.kind)?' now.':' at the next start.')+' You can restore the original here.':
-   ['cat','dog'].includes(asset.kind)?'Install this breed in File Manager. A replacement will affect every pet that uses that breed.':
-   'Keep this draft in File Manager. Existing files with the same name will be left alone.';
+  const action=['cat','dog','pig','bunny'].includes(asset.kind)
+   ?'Add this new breed to File Manager. Existing breeds will be left alone.'
+   :['toy','clothes'].includes(asset.kind)
+    ?'Add this new '+(asset.kind==='toy'?'toy':'garment')+' to File Manager. Existing items will be left alone.'
+    :'Keep this draft in File Manager. Existing files with the same name will be left alone.';
   element(prompt,'p',action);
   if(asset.adjectives)element(prompt,'p','New items will use '+Object.entries(asset.adjectives)
    .map(([key,value])=>(/^\d+$/.test(key)?'adjective '+key:key)+' = '+value).join(', ')+'.');

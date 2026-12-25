@@ -330,7 +330,7 @@ possible there; its pregnancy assertion runs only with `OBS_EXPECT_PREGNANCY=1`.
 `tests/petz/native-pet-natural-mating-original.test.mjs` asserts a pregnancy in its default window of 80,000 updates
 at 50 ms an update, with the cursor moved every 600 updates. Its built pairs must court first, so a 12,000-update
 window cannot hold a conception. With 30,000 updates the cats conceived and the dogs did not; the 80,000-update
-default has not been run yet (see
+default is not recorded here (see
 [natural mating observations](../petz/testing/breeding-and-family.md#built-pairs-and-the-courtship-mate-needs)).
 
 ### What the re-save changed, and the rules the tests now use

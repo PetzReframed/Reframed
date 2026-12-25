@@ -8,10 +8,9 @@ rebuilt exactly in memory before the game reads them, and the rebuilt bytes are 
 changes in what the game does or in the time of a frame, a sound's start or an animation step.
 
 State: the three package modules, the second version of the byte-file form that carries them and the
-bundle writer that makes them exist. Loose sounds a player brings and the tracks and skins of mod packs are kept as
+bundle writer that makes them are in place. Loose sounds a player brings and the tracks and skins of mod packs are kept as
 packages too ([Player sounds and mod packs](#player-sounds-and-mod-packs)), and so are breed files and playscenes
-([Containers](#containers-breed-files-and-playscenes-as-forms)). No player-visible change is claimed yet: whether the
-published bundle is smaller and loads no worse has not been measured on a real build.
+([Containers](#containers-breed-files-and-playscenes-as-forms)).
 
 ## Decisions
 
@@ -120,7 +119,7 @@ whole file's.
 
 ## Player sounds and mod packs
 
-The Node tests pass on the development PC; no browser run. What is stored, where and how it is
+What is stored, where and how it is
 checked: [browser storage](../petz/interface/file-storage.md#sounds-kept-as-sound-packages) and
 [Mods](../petz/interface/mods.md#converted-forms-in-the-store).
 
@@ -135,9 +134,7 @@ checked: [browser storage](../petz/interface/file-storage.md#sounds-kept-as-soun
 
 ## Containers: breed files and playscenes as forms
 
-The writer, Local Files' breed files, the playscene store and a mod pack's playscene passed
-their Node tests on the development PC ([results](../testing/pictures-and-converted-formats.md#containers-kept-as-forms)); not run in a
-browser or on GitHub. A player's breed file (a
+See [Containers kept as forms](../testing/pictures-and-converted-formats.md#containers-kept-as-forms) for test coverage. A player's breed file (a
 program module) and a playscene made in the Editor hold Windows bitmaps and WAV sounds inside them. Where it is
 clearly smaller, such a file is kept as a byte-file form (`PZJF`, [above](#in-the-bundle-version-2-of-the-byte-file-form)):
 the file without those parts, each different bitmap as a picture package (kind 0) and each PCM sound as a sound
@@ -185,8 +182,7 @@ Tests: `tests/petz/browser-container-form.test.mjs`, `tests/petz/test_container_
 
 ## Oddballz
 
-Written after Petz 5's; no run of it is recorded here (no test, no bundle build, no browser). The
-bundle and its reader are described in [Oddballz, the bundle](../oddballz/formats-and-bundle.md#the-bundle).
+The Oddballz bundle and its reader are described in [Oddballz, the bundle](../oddballz/formats-and-bundle.md#the-bundle).
 
 **What holds a sound, before and after.**
 
@@ -196,7 +192,7 @@ bundle and its reader are described in [Oddballz, the bundle](../oddballz/format
 | Bundle item (`<SHA-256>.bin`), the HTTP cache | WAV | `PZSF` package where smaller, else WAV |
 | A creature's voice item (`cat-waves/<CODE>/voice`, `cat-waves/common`) | not shipped | many sounds in one item, each a `PZSF` package where smaller, else WAV |
 | The port's sound code (`shelf-sound.js`, `sound-wave.js`) | WAV bytes in memory | the same WAV bytes, rebuilt at load |
-| A song the player adds to the Pop Box | the player's WAV, as a Blob in a row of `oddballz.game.v1` (`storage.js` `addPopBoxSong`, in earlier builds) | a file of the shared Local Files store on `oddballz.local-files.v1`: a `PZSF` package where smaller than its WAV, else the WAV, never both; the WAV is the cleaned 44-byte-header file for a new song and the file as it was for a song moved from the old row ([Oddballz's Local Files](../oddballz/page-and-storage.md#oddballzs-local-files)). No run is recorded here |
+| A song the player adds to the Pop Box | the player's WAV, as a Blob in a row of `oddballz.game.v1` (`storage.js` `addPopBoxSong`, in earlier builds) | a file of the shared Local Files store on `oddballz.local-files.v1`: a `PZSF` package where smaller than its WAV, else the WAV, never both; the WAV is the cleaned 44-byte-header file for a new song and the file as it was for a song moved from the old row ([Oddballz's Local Files](../oddballz/storage.md#oddballzs-local-files)) |
 
 - **Rule for the writer.** The same as the Petz 5 bundle's, by the same bridge (`tools/petz/bundle_formats.mjs`,
   started by `tools/oddballz/assets/bundle.py` `sound_packages`): a package is used when it unpacks to the WAV's
@@ -287,7 +283,7 @@ the earlier study (prototypes) measured 20% and 26% there.
   stored forms (the figures in [Containers](#containers-breed-files-and-playscenes-as-forms) are estimates; the
   browser run packed one synthetic playscene of 170 KB and one breed file of 629 KB with every sound PCM). Nothing
   ran on GitHub, and no test stores a breed file inside a mod pack.
-- Oddballz: how many of the bundle's sounds pass the brotli rule, the bundle's size before and after, the build
-  time the Node step adds, the load time in a browser, and whether a hosted workflow builds the bundle: none was
-  run when this was written. `node --test tests/oddballz/oddballz-sound-package-tree.test.mjs` prints the first two
-  for the whole tree.
+- Oddballz: `node --test tests/oddballz/oddballz-sound-package-tree.test.mjs`
+  reports how many sounds pass the brotli rule and the bundle size before and
+  after across the tracked tree. Build timing and browser load cost remain
+  unmeasured across device classes.

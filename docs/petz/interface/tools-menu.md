@@ -348,7 +348,7 @@ The Pregnancy tab requires access to Breed and the shared actions under `menu.op
 `finish_pregnancy`, `speed_up_pregnancy` and `stop_pregnancy` under `menu.options.cheat_options`.
 Hiding all three actions also hides the tab.
 
-To restrict the whole Tools menu, use `menu.tools`. For other menu keys, see [Deployment settings](../../setup/deployment-settings.md#native-game-menus).
+To restrict the whole Tools menu, use `menu.tools`. For other menu keys, see [Deployment settings](../../setup/deployment-menus-and-routes.md#native-game-menus).
 
 ## Cheat Options
 

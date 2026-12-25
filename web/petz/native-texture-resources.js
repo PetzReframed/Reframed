@@ -435,9 +435,9 @@ export function installNativeItemResources(registry,template,{container,id,origi
   if(data.getInt16(0x44,true)!==originalId)fail('item template ID mismatch');
   const replaces=container===template.container;
   if(!replaces){
-    const count=data.getInt32(0,true);
+    const count=data.getInt32(0,true),childFlags=count===2&&descriptor.length===148?data.getInt32(144,true):-1;
     if(!(data.getInt32(0x48,true)&2)||count!==1&&
-       !(count===2&&kind==='toy'&&legacyToyChildren.has(template.container)&&descriptor.length===148&&data.getInt32(144,true)===1))
+       !(count===2&&kind==='toy'&&legacyToyChildren.has(template.container)&&(childFlags===0||childFlags===1)))
       fail('a supported closet item is required');
     if(state.modules.has(container.toLowerCase()))fail('item path already in use');
     // Reserve secondary selectors too. They share the catalog with the

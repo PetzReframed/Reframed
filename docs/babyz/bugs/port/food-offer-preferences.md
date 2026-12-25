@@ -1,6 +1,6 @@
 # Food offers ignored the baby’s preferences
 
-Hold a Milk Bottle near a baby on the floor. A baby can decide to drink after a glance at the bottle. In the house, the draw between [play and a feed](../../autonomous-play.md#how-the-baby-weighs-play) used each baby's preferences for play but always gave eating and suckling the same two neutral matches.
+Hold a Milk Bottle near a baby on the floor. A baby can decide to drink after a glance at the bottle. In the house, the draw between [play and a feed](../../locomotion.md#how-the-baby-weighs-play) used each baby's preferences for play but always gave eating and suckling the same two neutral matches.
 
 The original `BabyGoalEat` and `BabyGoalSuckleSprite` filters call `Personality::MatchAttitude` twice. They compare the offered item first (`0x544963`, `0x54dcc6`) and the cursor second (`0x544cc3`, `0x54e0d6`). Each match contributes its integer third. The cursor has class 100 (`0x41ae30`) and kind 4 (`0x5dcbe2`, `0x63ff03`). Its other adjectives start at −1, the unknown value.
 

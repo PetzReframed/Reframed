@@ -46,7 +46,7 @@ const eyelidSchema = {
 };
 const tools = [
   { name: "pet_breeds", description: "List enabled built-in breeds and their creation indices. For a custom breed, use a draft opened in the editor.", inputSchema: object({}) },
-  { name: "pet_create", description: "Generate a staged pet. Supply exactly one of breed (built-in pet_breeds index) or breedAssetId (staged cat or dog breed). A staged breed and its files stay linked to the new pet.",
+  { name: "pet_create", description: "Generate a staged pet. Supply exactly one of breed (built-in pet_breeds index) or breedAssetId (staged breed). A staged breed and its files stay linked to the new pet.",
     inputSchema: object({ name, breed: integer(0, 65535), breedAssetId: { type: "string", minLength: 1 },
       sex: { type: "string", enum: BROWSER_PET_EDITOR_SEXES }, age: integer(minAge, maxAge) }, ["name", "sex", "age"]) },
   { name: "pet_inspect", description: "Read one stage (default adult). Use anatomy for named groups of base ball IDs or colors for all coat pigments. Inspect balls, addBalls, moves, projections, whiskers, paint and lines in pages. total is the next ball ID. counts gives section lengths. eyes identifies iris edges and pupils. eyelids shows the definition, optional saved override and actual blink color.",
@@ -384,10 +384,10 @@ export function createPetTools(context) {
   async function stagedBreed(id) {
     if (typeof id !== "string" || !id) throw new Error("Choose a staged breed ID.");
     const draft = await context.get(id);
-    if (!["cat", "dog"].includes(draft?.kind) || draft.petz4) throw new Error("Choose a Petz 5 or Reframed cat or dog breed.");
+    if (!["cat", "dog", "pig", "bunny"].includes(draft?.kind) || draft.petz4) throw new Error("Choose a Petz 5 or Reframed breed.");
     if (draft.previewOnly) throw new Error("Custom breeds opened for preview only cannot be used to create pets.");
     const info = inspectCustomBreedFile(draft.name, draft.bytes);
-    if (info.petz4 || info.species !== draft.kind) throw new Error("Incompatible breed draft.");
+    if (info.petz4 || info.animal !== draft.kind) throw new Error("Incompatible breed draft.");
     return { draft, info };
   }
 

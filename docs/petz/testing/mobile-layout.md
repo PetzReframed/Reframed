@@ -557,9 +557,3 @@ answered), `check_browser_options_panels.py`, `check_browser_cheat_options.py --
 `check_browser_local_files.py`, `check_browser_mobile_native_popup.py`, and `check_browser_cheat_neglect.py` (Cheat
 Options' own confirmation, which the rule leaves alone, and its Neglect leading to the game's Runaway Petz dialog
 180), each on both runtimes where it has two.
-
-## Bugs
-
-- [Phone certificates and the heart announcement could be cut off](../pets/bugs/port/phone-certificates.md)
-
-- [Font packets made with the Hebrew code page stopped the game on accented names](../../formats/bugs/port/font-packets-made-with-the-hebrew-code-page.md) (port): Font packets carried the Hebrew code page.

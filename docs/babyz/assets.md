@@ -1,6 +1,6 @@
 # Build the Babyz house
 
-[Babyz](README.md) | [Game asset formats](../formats/README.md)
+[Documentation](../README.md) | [Babyz](README.md) | [Game asset formats](../formats/README.md)
 
 A fresh checkout contains the [named Babyz files](../../resources/babyz/index.json). You need Python and Node.js to rebuild them. You can play the house without installing the original game.
 
@@ -16,7 +16,7 @@ python -m http.server 8080 --bind 127.0.0.1 --directory build/resources/babyz/ho
 
 Open [the house](http://127.0.0.1:8080/) on the same computer. Use the house button in the Playroom to visit the other rooms. Choose an appearance and name the baby with **Save**. Return to the same address to continue, or use **Back Up** and **Restore** to move to another browser. The prepared house includes the voice controls and fifteen playable records in the Family Room. Serve only the `house` directory.
 
-To make a single file instead, run `python -m tools.babyz.house_browser house.html --voice` and open it in the browser. Choose a new filename. The command rebuilds missing or changed inputs and reuses the verified files between runs. An explicit `--game-dir` or `BABYZ_GAME_DIR` selects a local installation instead. See [house options](README.md#prepare-and-open-the-house) to start with an adoption code or a copy of a save. Keep personalized pages private.
+To make a single file instead, run `python -m tools.babyz.house_browser house.html --voice` and open it in the browser. Choose a new filename. The command rebuilds missing or changed inputs and reuses the verified files between runs. An explicit `--game-dir` or `BABYZ_GAME_DIR` selects a local installation instead. See [house options](prepared-pages.md#prepare-and-open-the-house) to start with an adoption code or a copy of a save. Keep personalized pages private.
 
 ## Offer the house in the game chooser
 
@@ -25,6 +25,12 @@ The production image includes the seven-room house and offers it by default when
 and select **Babyz Reframed**. The browser loads the house when you choose it. Saves stay in that
 browser. Set `BABYZ_ENABLED=false` in `.env` and run `docker compose up -d` to keep the card marked
 **Coming soon**.
+
+### Desktop app and site icons
+
+Windows, macOS and Linux desktop installers (`Babyz-Reframed-*` on [GitHub Releases](https://github.com/PetzReframed/Reframed/releases)) package this same verified stock house with shared voice and interface files ([desktop installers](../setup/ci.md#desktop-installers)).
+
+[`tools/babyz/make_site_icons.py`](../../tools/babyz/make_site_icons.py) writes the site icons under `web/babyz/icons/` from the icon of `Babyz.exe`, and [`tools/babyz/make_desktop_icons.py`](../../tools/babyz/make_desktop_icons.py) generates the desktop application icons under `desktop/icons/`. [`tests.babyz.test_babyz_site_icons`](../../tests/babyz/test_babyz_site_icons.py) checks the site icons with an authored 256-colour icon and compares against `Babyz.exe` when `BABYZ_GAME_DIR` is set.
 
 The [runtime exporter](../../server/petz/runtime_assets.py) takes the stock page, its build
 marker and the content-addressed files it references. The container checks the exported
@@ -69,15 +75,9 @@ Rebuild the house and recreate the container together when updating. The browser
 the entry page and reuses unchanged files by their hashes. Reload open tabs after changing the
 mount because the server serves only the current house.
 
-## Bugs
-
-- [An incomplete Babyz card could replace the wrong part of the chooser](bugs/port/chooser-card-markers.md)
-- [A house replacement could break the running game](bugs/port/house-replacement.md)
-- [Back Up could fail in a tab left open across updates](bugs/port/long-running-backup.md)
-
 ## Check the rebuilt house
 
-In **Actions > Browser tests > Run workflow**, choose **Run only the rebuilt Babyz resource and browser checks** to test this game on its own. The workflow rebuilds the committed files, runs every resource comparison and plays through the house in Chromium. The browser uses the [same server](../../tests/babyz/check_browser_authored_nursery.py) as the small generated rooms. The [house check](../../tests/babyz/check_built_house.py) makes a new baby, two portraits and a wardrobe on each run. It needs no saved baby or room from an installation.
+In **Actions > Check: Browser tests > Run workflow**, choose `babyz-rebuilt-house` in **Browser test suite to run** to test this game on its own. The workflow rebuilds the committed files, runs every resource comparison and plays through the house in Chromium. The browser uses the [same server](../../tests/babyz/check_browser_authored_nursery.py) as the small generated rooms. The [house check](../../tests/babyz/check_built_house.py) makes a new baby, two portraits and a wardrobe on each run. It needs no saved baby or room from an installation.
 
 The container workflow checks the packaged files without a house mount. It checks the
 default card and disabled route before enabling Babyz, then checks that turning off the
@@ -123,4 +123,14 @@ python -m tools.babyz.assets verify --tree build/babyz-import --game-dir "<insta
 
 After the build, run `python -m tests.babyz.check_rebuilt build/resources/babyz/source` to check appearance choices, clothing, nursery props, dolls, outlines, live drawing, all twelve blocks, Playroom toys, navigation, record and instrument cues, Back Yard and crib audio, Spoon poses, feeding cues, high-chair layers and Kitchen resources. The runner automatically discovers methods in `Rebuilt*Tests` classes in `tests/babyz/test_installed_*.py`. A failed import, an empty suite or a skipped comparison fails the build. It needs Node.js and the rebuilt files. Save tests create their babies in memory or temporary folders. The [Kitchen](../../tests/babyz/test_installed_kitchen.py) and [Nursery](../../tests/babyz/test_installed_nursery_props.py) tests generate their own room records, including moved furniture, magnets and toys with the same drawing depth. [Generated room files](../../tests/babyz/room_fixture.py) supply the large room layouts, pillows, picture frames, closet order and cabinet contents independently of the house that happens to be on disk. [Room comparisons](../../tests/babyz/test_installed_room_scenes.py) check the five other rooms' modules, toy models, windows and audio, then render their previews and hosted pages with a shared pose library. Checks that inspect original program instructions remain separate.
 
-The [container check](../../.github/workflows/game-container.yml) builds from the committed tree and runs [those comparisons](../../tests/babyz/check_rebuilt.py). It starts the image with its packaged stock house and [visits the seven rooms](../../tests/babyz/check_built_house.py) through the opt-in `/babyz/` route. The check changes the baby's name and appearance, seats the baby in the high chair, feeds it with the mouse and restores ZIPs from before and after the meal. In the Nursery it fixes the random draw during the offer so a request for attention cannot take the bottle's place. Once the baby chooses to drink, the test restores the normal draws, follows the baby's mouth with the bottle and checks that the meal survives a reload. At phone size, a touch picks up a baby in the Playroom, moves it and releases it to land and resume play. It switches between two generated babies and verifies that the ZIP restores both babies, the new baby's food preference and the active selection. It takes a Nursery photo and checks its caption in the other baby's book after a rename and restore. It imports a [generated native save](../../tests/babyz/baby_fixture.py) with a dependent, feeds the baby and checks the downloaded copy's meal, portraits and checksums. It moves the Record Player during a song and measures the disc and needle on the moving player. Leaving the Family Room must stop the song. The record must stay on the player after a reload, play again on a right click and stop when lifted. The [authored Kitchen check](../../tests/babyz/check_browser_authored_nursery.py) covers dragging and feeding with a bottle. With the stock house enabled, the browser enters through the game chooser. The container also checks that the disabled route returns 404.
+The [container check](../../.github/workflows/game-container.yml) builds from the committed tree and runs [those comparisons](../../tests/babyz/check_rebuilt.py). It starts the image with its packaged stock house and [visits the seven rooms](../../tests/babyz/check_built_house.py) through the `/babyz/` route. The check changes the baby's name and appearance, seats the baby in the high chair, feeds it with the mouse and restores ZIPs from before and after the meal. In the Nursery it fixes the random draw during the offer so a request for attention cannot take the bottle's place. Once the baby chooses to drink, the test restores the normal draws, follows the baby's mouth with the bottle and checks that the meal survives a reload. At phone size, a touch picks up a baby in the Playroom, moves it and releases it to land and resume play. It switches between two generated babies and verifies that the ZIP restores both babies, the new baby's food preference and the active selection. It takes a Nursery photo and checks its caption in the other baby's book after a rename and restore. It imports a [generated native save](../../tests/babyz/baby_fixture.py) with a dependent, feeds the baby and checks the downloaded copy's meal, portraits and checksums. It moves the Record Player during a song and measures the disc and needle on the moving player. Leaving the Family Room must stop the song. The record must stay on the player after a reload, play again on a right click and stop when lifted. The [authored Kitchen check](../../tests/babyz/check_browser_authored_nursery.py) covers dragging and feeding with a bottle. With the stock house enabled, the browser enters through the game chooser. The container also checks that the disabled route returns 404.
+
+## Bugs
+
+### Port
+
+| Bug | Summary |
+| --- | --- |
+| [An incomplete Babyz card could replace the wrong part of the chooser](bugs/port/chooser-card-markers.md) | The server leaves the chooser unchanged when the Babyz card markers are missing, repeated or reversed. |
+| [A house replacement could break the running game](bugs/port/house-replacement.md) | If a prepared file changes while the server is running, the browser can still load the version verified at startup. |
+| [Back Up could fail in a tab left open across updates](bugs/port/long-running-backup.md) | The hosted house loads the ZIP tools on entry so an older tab can still back up a household. |

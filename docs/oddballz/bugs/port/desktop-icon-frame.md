@@ -1,5 +1,7 @@
 # Desktop icons used a different frame from Petz
 
+[Documentation](../../../README.md) | [Oddballz](../../README.md) | [Bugs](../../README.md#bugs)
+
 Windows enlarged the unframed 32-pixel browser icon for desktop shortcuts.
 The macOS icon also lacked the frame. Linux used the larger web frame.
 

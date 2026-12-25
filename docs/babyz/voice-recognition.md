@@ -1,5 +1,7 @@
 # Voice recognition and the ViaVoice controls
 
+[Documentation](../README.md) | [Babyz](README.md)
+
 With IBM ViaVoice installed, the player can talk to the baby through a microphone. This page traces what `Babyz.exe` needs for that, how the microphone button and the Voice Rec menu work, which words the game listens for and how a heard word reaches the baby. It ends with the house page's microphone, how the port carries the words and what the baby's reactions still need.
 
 ## What the original needs
@@ -252,7 +254,7 @@ Several corrections close together can make a baby more likely to cry. The [coun
 
 While the baby is free to respond, **No** adds goal 28 at priority 98 or the active priority, whichever is higher. A baby facing at least 60 degrees away turns towards the pointer and cocks its head. The first pose otherwise starts immediately. The baby cocks its head in that pose, asks for sound 112 and repeats the pose for five seconds including the time spent turning. Each later repetition has a ten percent chance. The plan holds off automatic talking and looking until it ends. During this response and during a toy lesson the baby skips the ordinary reactions to praise, scolding, **Shh** and loud sounds.
 
-[Plan 31](../../web/babyz/entry-playback.mjs) uses the current core pose and the usual turn towards the pointer. While waiting it has a two percent chance per update of cocking the head. A sound follows 60 percent of these looks, usually action 112. The other choice asks for the baby's word for the player (concept 31) in tone 3. The baby uses its strongest pronunciation and can shorten it to a single sound, as in [a search](autonomous-play.md#asking-for-the-player-or-looking-for-a-toy). A missing word gives a generic sound. A waiting request keeps its place. [Installed checks](../../tests/babyz/test_installed_goal_manager.py) cover the instructions at `0x59a174–0x59a227` and `0x574a81–0x57521e`. [Goal tests](../../tests/babyz/goal-manager.test.mjs) cover the turn boundary, waiting, completion and interruption.
+[Plan 31](../../web/babyz/entry-playback.mjs) uses the current core pose and the usual turn towards the pointer. While waiting it has a two percent chance per update of cocking the head. A sound follows 60 percent of these looks, usually action 112. The other choice asks for the baby's word for the player (concept 31) in tone 3. The baby uses its strongest pronunciation and can shorten it to a single sound, as in [a search](locomotion.md#asking-for-the-player-or-looking-for-a-toy). A missing word gives a generic sound. A waiting request keeps its place. [Installed checks](../../tests/babyz/test_installed_goal_manager.py) cover the instructions at `0x59a174–0x59a227` and `0x574a81–0x57521e`. [Goal tests](../../tests/babyz/goal-manager.test.mjs) cover the turn boundary, waiting, completion and interruption.
 
 ### What remains
 
@@ -271,7 +273,7 @@ Events 44 to 46 are not sent: no routine that pushes them has been found.
 - [`idle-goal.test.mjs`](../../tests/babyz/idle-goal.test.mjs) sends `babyz-voice-word` and `babyz-voice-sound` to a page model with authored vocal actions and checks the giggle at concept 3, action 112 at concept 4 once the baby lies too far past the room's edge for goal 28, the draws of each no, a cry that the fourth no starts and that praise and shh end, action 111 after a sound, the effect of a word on the same update and the gap between listening gestures during a sustained sound. Run it with `node --test tests/babyz/idle-goal.test.mjs`.
 - [The care tests](../../tests/babyz/nursery-crib.test.mjs) follow feedback through a held baby's cry, a giggle in the crib or on the couch, practice and a correction on a pillow, a loud sound on the changing table, a cheer on the slide and a correction during sleep. They also check that a baby in the high chair or tub stays out of the room's voice events. [Installed checks](../../tests/babyz/test_installed_goal_manager.py) cover the listening rules. [Pillow checks](../../tests/babyz/test_installed_pillows.py) follow the priority and the two voice flags. [Event checks](../../tests/babyz/test_installed_event_search.py) cover the room, ledge goals and the look mode that allows a giggle.
 - [The rebuilt house check](../../tests/babyz/check_built_house.py) picks a toy word in the Playroom, starts **Teach with toy** with the microphone off, waits for the feedback turn and gives a single **Yes**.
-- In Chromium, `python -m tests.babyz.check_browser_authored_nursery --baby-voice-only` sends both events to an authored pose view and checks one reaction to a loud sound and a giggle at concept 3 and both syllables of a word chosen without a microphone, each with its recording ([authored browser checks](README.md#authored-browser-checks)).
+- In Chromium, `python -m tests.babyz.check_browser_authored_nursery --baby-voice-only` sends both events to an authored pose view and checks one reaction to a loud sound and a giggle at concept 3 and both syllables of a word chosen without a microphone, each with its recording ([authored browser checks](testing/authored-browser-checks.md)).
 - Routines cited only by their start address were read in the decompiled reading aid. The comparison checks their addresses but does not decode them.
 - Nothing on this page was compared with the running original game, and no microphone was used. The house page's microphone was not tried with a real microphone and speech engine in a browser.
 
@@ -286,12 +288,19 @@ Events 44 to 46 are not sent: no routine that pushes them has been found.
 
 ## Bugs
 
-### Port
+### Original
 
-- [Changing playmates interrupted word practice](bugs/port/group-word-practice.md)
-- [An individual room could lose its word list](bugs/port/voice-without-menu.md)
 | Bug | Summary |
 | --- | --- |
+| [A spoken word could lose a syllable](bugs/original/silent-syllables.md) | Seven requested recordings are missing under the names in the original tables. The house uses the correct voice and tone. |
+
+### Port
+
+| Bug | Summary |
+| --- | --- |
+| [Changing playmates interrupted word practice](bugs/port/group-word-practice.md) | A continuing baby keeps the word it was trying to say and how often it has tried. |
+| [An individual room could lose its word list](bugs/port/voice-without-menu.md) | Say works even on a page without the house's Voice Rec menu. |
+| [A baby could speak before its turn](bugs/port/voice-turn.md) | The voice runs before a new action can ask for a sound, in the hand and in the room. |
 | [The microphone could still recognize an absent baby's name](bugs/port/absent-name-cue.md) | A baby left in the Nursery leaves the name list until you return. |
 | [A learner missed a toy held by a playmate](bugs/port/learning-from-a-playmate.md) | Both babies can see the object without passing it between them. |
 | [Microphone practice could keep running after its window closed](bugs/port/microphone-practice-after-close.md) | Done or Escape lets babies hear the player again. |
@@ -313,8 +322,3 @@ Events 44 to 46 are not sent: no routine that pushes them has been found.
 | [A baby ignored speech on a pillow](bugs/port/pillow-listening.md) | An awake baby can hear praise, Shh, No and words to practice during a sit. |
 | [A baby missed a name during a lesson](bugs/port/lesson-name.md) | A learner can hear when you address another baby. A name also changes the next reply during word repetition. |
 | [Earlier scoldings and soothing lasted too long](bugs/port/soothing-and-discipline.md) | Recent corrections and soothing wear off as the baby plays. |
-### Original
-
-| Bug | Summary |
-| --- | --- |
-| [A spoken word could lose a syllable](bugs/original/silent-syllables.md) | Seven requested recordings are missing under the names in the original tables. The house uses the correct voice and tone. |

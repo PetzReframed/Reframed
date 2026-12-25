@@ -1,5 +1,7 @@
 # Blank lines in imported clothing could stop the closet
 
+[Documentation](../../../README.md) | [Interface](../../README.md) | [Bugs](../../README.md#bugs)
+
 [File Manager](../../local-files.md) accepted a garment after comparing
 its rows without comments or empty lines. The
 [clothing parser](../../../../web/petz/native-lnz-parser.js) saw the

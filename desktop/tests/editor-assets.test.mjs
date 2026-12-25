@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createAssetTools,changedResources,renderAsset} from '../src/editor-assets.js';
+import {identityStrings,readItemModule} from '../../web/petz/custom-breed-file.js';
 import {isolateTrialTextureCache} from '../../web/petz/native-texture-sources.js';
 import {createNativeResourceModuleRegistry,registerNativeResourceModules} from '../../web/petz/native-texture-resources.js';
 import {createWorkspace} from '../src/editor-workspace.js';
@@ -16,7 +17,7 @@ function session(template,palette){
   template:async()=>template.bytes,
   async stage(asset){
    const id='draft-'+serial++;
-   staged.set(id,asset);
+   staged.set(id,{...asset,assetId:id});
    return {id,name:asset.name,bytes:asset.bytes};
   },
   get:async id=>staged.get(id)
@@ -65,22 +66,53 @@ test('indexed texture rows keep orientation, stride and RGB channels',async()=>{
  assert.equal(staged.size,1);
 });
 
-// A single resource in a data-only container. No code or original game data.
-function moduleFixture(type,data){
- const bytes=new Uint8Array(640+data.length),d=new DataView(bytes.buffer);
- const w=(at,value)=>d.setUint16(at,value,true),u=(at,value)=>d.setUint32(at,value,true);
- w(0,0x5a4d);u(60,64);u(64,0x4550);w(68,0x14c);w(70,1);w(84,120);w(88,0x10b);
- u(180,3);u(200,0x1000);u(204,128+data.length);
- bytes.set(new TextEncoder().encode('.rsrc'),208);
- u(216,128+data.length);u(220,0x1000);u(224,128+data.length);u(228,512);
- w(524,1);u(528,0x80000058);u(532,0x80000018);
- w(550,1);u(552,1);u(556,0x80000030);
- w(574,1);u(576,1033);u(580,72);
- u(584,0x1080);u(588,data.length);w(600,type.length);
- for(let i=0;i<type.length;i++)w(602+2*i,type.charCodeAt(i));
- bytes.set(data,640);
+// A data-only x86 PE32 DLL fixture holding one visual resource plus item
+// identity (6:63 and 10:1003) and an unused section slot for expanded labels.
+function moduleFixture(type,data,{stem='Item',key='Item_1',id=10999,flags=3}={}){
+ const strings=new Uint8Array(32+(stem.length*2+key.length)*2),sd=new DataView(strings.buffer);
+ let at=0;
+ for(let i=0;i<16;i++){
+  const value=i===8||i===9?stem:i===10?key:'';
+  sd.setUint16(at,value.length,true);at+=2;
+  for(const ch of value){sd.setUint16(at,ch.charCodeAt(0),true);at+=2;}
+ }
+ const block63=strings.subarray(0,at);
+ const record=new Uint8Array(76),rd=new DataView(record.buffer);
+ rd.setInt32(0,1,true);
+ record.set(new TextEncoder().encode('Sprite_'+key).subarray(0,31),4);
+ rd.setInt32(68,id,true);
+ rd.setInt32(72,flags,true);
+ const align=(n,a)=>Math.ceil(n/a)*a;
+ const rel63=304,rel1003=align(rel63+block63.length,4),relData=align(rel1003+record.length,4);
+ const rsrcSize=align(relData+data.length,512),imageSize=0x1000+align(rsrcSize,4096);
+ const bytes=new Uint8Array(512+rsrcSize),d=new DataView(bytes.buffer);
+ const w=(offset,value)=>d.setUint16(offset,value,true),u=(offset,value)=>d.setUint32(offset,value,true);
+ w(0,0x5a4d);u(60,64);u(64,0x4550);w(68,0x14c);w(70,1);w(84,224);w(86,0x2102);
+ w(88,0x10b);u(120,4096);u(124,512);u(144,imageSize);u(148,512);u(180,16);
+ u(200,0x1000);u(204,rsrcSize);
+ bytes.set(new TextEncoder().encode('.rsrc'),312);
+ u(320,rsrcSize);u(324,0x1000);u(328,rsrcSize);u(332,512);u(348,0x40000040);
+ // Root: 1 named type + 2 ordinal types (6, 10).
+ w(512+12,1);w(512+14,2);
+ u(512+16,0x80000000+256);u(512+20,0x80000000+40);
+ u(512+24,6);u(512+28,0x80000000+88);
+ u(512+32,10);u(512+36,0x80000000+136);
+ const entries=[[1,relData,data.length],[63,rel63,block63.length],[1003,rel1003,record.length]];
+ entries.forEach(([nameId,rel,len],i)=>{
+  const sub=40+i*48,leaf=184+i*16;
+  w(512+sub+14,1);u(512+sub+16,nameId);u(512+sub+20,0x80000000+sub+24);
+  w(512+sub+24+14,1);u(512+sub+24+16,1033);u(512+sub+24+20,leaf);
+  u(512+leaf,0x1000+rel);u(512+leaf+4,len);
+ });
+ w(512+256,type.length);
+ for(let i=0;i<type.length;i++)w(512+258+2*i,type.charCodeAt(i));
+ bytes.set(block63,512+rel63);
+ bytes.set(record,512+rel1003);
+ bytes.set(data,512+relData);
  return bytes;
 }
+const payloadAt=(bytes,type)=>readItemModule(bytes).resources.find(r=>r.type===type).offset;
+const payloadBytes=(bytes,type)=>{const row=readItemModule(bytes).resources.find(r=>r.type===type);return bytes.subarray(row.offset,row.offset+row.size);};
 
 test('embedded bitmap edits retain DIB orientation, stride padding, palette and module layout',async()=>{
  const game=new Uint8Array(1024);
@@ -91,7 +123,8 @@ test('embedded bitmap edits retain DIB orientation, stride padding, palette and 
   const data=maker.staged.get(image.id).bytes.slice(dib?14:0),start=dib?1064:1078;
   if(dib)new DataView(data.buffer).setInt32(8,-2,true);
   data[start+3]=99;
-  const bytes=moduleFixture('BMP',data),kind='clothes',resource='1',templateId='base';
+  const bytes=moduleFixture('BMP',data,{stem:'Vest',id:15999}),kind='clothes',resource='1',templateId='base';
+  const at=payloadAt(bytes,'BMP');
   const {call,staged}=session({kind,name:'Vest.clo',bytes},()=>game);
   const overview=await call('inspect_asset',{kind,templateId});
   assert.deepEqual(overview.bitmaps,[{resource,width:3,height:2,colorCount:256,editable:true}]);
@@ -99,14 +132,16 @@ test('embedded bitmap edits retain DIB orientation, stride padding, palette and 
   const patch=await call('edit_texture',{assetId:copy.id,x:1,y:0,rows:['.'],transparent:'.'});
   const result=await call('edit_asset',{kind,templateId,bitmaps:[{resource,textureId:patch.id}]});
   const edited=staged.get(result.id),[entry]=changedResources(edited,bytes);
+  assert.equal(edited.name,'Vest Custom.clo');
+  assert.ok(result.itemId>=17000&&result.itemId<=32767);
   const expected=data.slice();
   expected[start+(dib?1:5)]=253;
   assert.deepEqual(entry.bytes,expected);
-  assert.deepEqual(bytes.slice(640),data);
+  assert.deepEqual(payloadBytes(bytes,'BMP'),data);
   const overrides=new Map([[templateId,[entry]]]),trial=new Map();
   const registry=createNativeResourceModuleRegistry(overrides,trial),host=registry.hostServices;
   const module={container:templateId,size:bytes.length,sha256:'test'};
-  const metadata={container:templateId,type:'BMP',name:entry.name,language:String(entry.language),size:data.length,offset:640,sha256:'original'};
+  const metadata={container:templateId,type:'BMP',name:entry.name,language:String(entry.language),size:data.length,offset:at,sha256:'original'};
   registerNativeResourceModules(registry,[{module,resources:[{metadata,bytes:data}]}]);
   function read(){
    const handle=host.loadResource(module,host.findResource(module,entry.name,'BMP'));
@@ -120,7 +155,7 @@ test('embedded bitmap edits retain DIB orientation, stride padding, palette and 
   trial.clear();
   assert.deepEqual(read(),expected);
   for(const offset of [0,40,start+3]){
-   const bad=edited.bytes.slice();bad[640+offset]^=1;
+   const bad=edited.bytes.slice();bad[at+offset]^=1;
    assert.throws(()=>changedResources({...edited,bytes:bad},bytes));
   }
   const wrong=await call('create_texture',{name:'Small',rows:['a'],colors:{a:40}});
@@ -147,7 +182,8 @@ test('Test Pen texture lookups are isolated from the current room and release tr
 test('clothing texture slots stay local to each group and accept only safe staged filenames and modes',async()=>{
  const text='[Flat Clothing]\r\nShirt\r\n\\art\\textures\\hair10.bmp 1\r\n\\art\\textures\\tartan.bmp   1 256 256\r\nend\r\n18 35 -1 1 -1 1 0 0\r\nend\r\n'+
   '[Add Clothing]\r\nHat\r\n\\art\\textures\\hair10.bmp 1\r\nend\r\n90 103 65\r\n-52 0 -80 -13 71 35 1 0 -1 0 0\r\nend\r\n';
- const kind='clothes',templateId='base',resource='1',bytes=moduleFixture('CLZ',new TextEncoder().encode(text));
+ const kind='clothes',templateId='base',resource='1',bytes=moduleFixture('CLZ',new TextEncoder().encode(text),{stem:'Vest',id:15999});
+ const at=payloadAt(bytes,'CLZ');
  const {call,staged}=session({kind,name:'Vest.clo',bytes},()=>new Uint8Array(1024));
  const list={kind,resource,section:'texture list'};
  const rows=(await call('inspect_asset',{...list,templateId})).rows;
@@ -165,7 +201,7 @@ test('clothing texture slots stay local to each group and accept only safe stage
  assert.match(updated,/Wet\.bmp +0 256 256/);
  assert.match(updated,/18 35 -1 1 -1 1 0 1/);
  const corrupt=linked.bytes.slice();
- corrupt.set(new TextEncoder().encode('../.bmp'),640+updated.indexOf('Wet.bmp'));
+ corrupt.set(new TextEncoder().encode('../.bmp'),at+updated.indexOf('Wet.bmp'));
  assert.throws(()=>changedResources({...linked,bytes:corrupt},bytes));
  const newer=await call('edit_texture',{assetId:texture.id,rows:['x'],colors:{x:34}});
  const both=await call('edit_asset',{kind,assetId:first.id,textures:[{...link,row:2}]});
@@ -200,7 +236,7 @@ test('LNZ slots can be assigned to base, added and paint balls with one remap mo
 test('flat clothing exposes paint and line colors while retaining local texture indices and ball references',async()=>{
  const text='[Flat Clothing]\r\nShirt\r\n\\art\\textures\\fabric.bmp 1\r\nend\r\n18 35 -1 1 -1 1 0 0\r\n42 35 -1 1 -1 1 0 0\r\nend\r\n'+
   '18 13 0, .3,-.7 165 44 0 1 1 -1 0\r\nend\r\n18 42 2 -1 44 35 100 90 1 0\r\nend\r\n';
- const kind='clothes',resource='1',templateId='base',bytes=moduleFixture('CLZ',new TextEncoder().encode(text));
+ const kind='clothes',resource='1',templateId='base',bytes=moduleFixture('CLZ',new TextEncoder().encode(text),{stem:'Shirt',id:15998});
  const {call,staged}=session({kind,name:'Shirt.clo',bytes});
  const paint={kind,resource,section:'paint ballz'},line={kind,resource,section:'linez'};
  assert.deepEqual((await call('inspect_asset',{...paint,templateId})).rows,[{row:0,color:165,outline:44,texture:-1}]);
@@ -215,20 +251,21 @@ test('flat clothing exposes paint and line colors while retaining local texture 
 test('added clothing keeps its dimensions and attachment remaps separate from lines',async()=>{
  const text='[Add Clothing]\r\nHat\r\nend\r\n90 103 68 5 2\r\n-52 0 -15 0 115 35 1 0 -1 0 -1\r\n'+
   '0 0 -35 -23 75 244 -1 1 -1 35 -1\r\nend\r\n0 1 1 75 35 35 100 100\r\nend\r\n1 35\r\nend\r\n';
- const kind='clothes',resource='1',templateId='base',bytes=moduleFixture('CLZ',new TextEncoder().encode(text));
+ const kind='clothes',resource='1',templateId='base',bytes=moduleFixture('CLZ',new TextEncoder().encode(text),{stem:'Hat',id:15997});
+ const at=payloadAt(bytes,'CLZ');
  const {call,staged}=session({kind,name:'Hat.clo',bytes});
  const change={resource,section:'linez',row:0,field:'rightColor',value:56};
  const {id}=await call('edit_asset',{kind,templateId,colors:[{from:75,to:85}],changes:[change]});
  const [entry]=changedResources(staged.get(id),bytes);
  assert.equal(new TextDecoder().decode(entry.bytes),text.replace('75 244','85 244').replace('75 35 35','85 35 56'));
  const bad=staged.get(id).bytes.slice();
- bad[640+text.lastIndexOf('35')]=54;
+ bad[at+text.lastIndexOf('35')]=54;
  assert.throws(()=>changedResources({kind,bytes:bad},bytes));
 });
 
-function clothingFixture(){
+function clothingFixture(stem='Sweater',id=15996){
  const text='[Flat Clothing]\r\nShirt\r\nend\r\n#2.A\r\n18 35 -1 1 -1 1 0 0\r\n#1\r\n38 35 -1 1 -1 1 0 0\r\n##\r\nend\r\n';
- const source=moduleFixture('CLZ',new TextEncoder().encode(text)),kind='clothes';
+ const source=moduleFixture('CLZ',new TextEncoder().encode(text),{stem,key:'Clot_Test',id}),kind='clothes';
  return {source,kind,text};
 }
 
@@ -265,34 +302,42 @@ test('MCP draft saves allow repeated copies past 32 and surface failed writes',a
  assert.equal(workspace.snapshot(assetId).assets.length,1);
 });
 
-test('MCP saves game adjectives with an edited garment and checks the file again on reopen',async()=>{
- const {source,kind}=clothingFixture(),name='Blue Mittens.clo',templateId='Clothes/'+name;
+test('MCP saves game adjectives with a new standalone garment and checks the file again on reopen',async()=>{
+ const {source,kind}=clothingFixture('Blue Mittens',15030),name='Blue Mittens.clo',templateId='Clothes/'+name;
  const templates={templates:()=>[{id:templateId,name}],template:()=>source};
  let saved;
  const open=()=>createWorkspace({templates,application:()=>null,pen:{clear(){}},trial:{stop(){}},change(){},
-  async saveDraft(copy){saved=copy;return {location:'Clothes / Editor',savedName:name+' (7)'};}});
+  async saveDraft(copy){saved=copy;return {location:'Clothes / Editor',savedName:copy.assets.at(-1).name+' (7)'};}});
  const workspace=open(),call=async(...args)=>JSON.parse((await workspace.invoke(...args)).content[0].text);
  const base=await call('inspect_item_adjectives',{kind,templateId});
  assert.equal(base.defaults.color,5);
  assert.equal(base.defaults.material,10);
  assert.deepEqual(base.defaults.weight,{min:35,max:45});
  const adjectives={color:2,material:8,weight:38,23:20};
+ await assert.rejects(call('edit_item_adjectives',{kind,templateId,itemName:'Blue Mittens',adjectives}),/built-in game item/);
+ await assert.rejects(call('edit_item_adjectives',{kind,templateId,itemId:15030,adjectives}),/built-in game item/);
  const revision=await call('edit_item_adjectives',{kind,templateId,adjectives});
+ assert.equal(revision.name,'Blue Mittens Custom.clo');
+ assert.equal(revision.itemName,'Blue Mittens Custom');
+ assert.ok(revision.itemId>=17000&&revision.itemId<=32767);
  const original=workspace.snapshot(revision.assetId);
  await open().restore(original);
  for(const invalid of [{color:12},{material:-2},{weight:0.5},{2:3},{'__proto__':[]},null,{}])
   await assert.rejects(call('edit_item_adjectives',{assetId:revision.assetId,adjectives:invalid}),/adjective/);
  const direct=await call('edit_asset',{kind,assetId:revision.assetId,colors:[{from:35,to:78}],adjectives:{color:3}});
+ assert.equal(direct.name,revision.name);
+ assert.equal(direct.itemId,revision.itemId);
  assert.deepEqual(direct.adjectives,{...adjectives,color:3});
  assert.deepEqual(workspace.get(revision.assetId).adjectives,adjectives);
  const {assetId}=await call('edit_asset',{kind,assetId:revision.assetId,colors:[{from:35,to:78}]});
  assert.equal(saved,undefined);
  const result=await call('save_draft',{assetId});
  assert.equal(result.location,'Clothes / Editor');
- assert.equal(result.savedName,name+' (7)');
+ assert.equal(result.savedName,'Blue Mittens Custom.clo (7)');
  assert.equal(result.folder,'clothes');
  assert.equal(saved.assets.length,1);
  const reopened=open(),copy=reopened.get(await reopened.restore(saved));
+ assert.equal(copy.name,'Blue Mittens Custom.clo');
  assert.deepEqual(copy.adjectives,adjectives);
  assert.deepEqual(changedResources(copy,source).at(-1),{type:'ADJ',values:adjectives});
  assert.deepEqual((await reopened.exportFile(copy.assetId)).lost,['itemAdjectives']);
@@ -300,33 +345,46 @@ test('MCP saves game adjectives with an edited garment and checks the file again
  await assert.rejects(open().restore(saved),/adjective/);
  saved.assets[0].adjectives=adjectives;
  saved.assets[0].bytes[2]^=1;
- await assert.rejects(open().restore(saved),/intact/);
+ await assert.rejects(open().restore(saved),/intact|supported template/);
 });
 
-test('exported clothing reopens only against its installed appearance ranges',async()=>{
- const {source,kind}=clothingFixture(),name='Sweater.clo',templateId='base';
+test('exported clothing always gets a new standalone identity and reopens cleanly',async()=>{
+ const {source,kind}=clothingFixture('Sweater',15996),name='Sweater.clo',templateId='base';
  const workspace=createWorkspace({
   templates:{templates:()=>[{id:templateId,name}],template:()=>source},application:()=>null,pen:{clear(){}},trial:{stop(){}},change(){}
  });
  const call=async(...args)=>JSON.parse((await workspace.invoke(...args)).content[0].text);
- const {assetId}=await call('edit_asset',{kind,templateId,colors:[{from:35,to:78}]});
+ await assert.rejects(call('edit_asset',{kind,templateId,itemName:'Sweater',colors:[{from:35,to:78}]}),/built-in game item/);
+ await assert.rejects(call('edit_asset',{kind,templateId,itemId:15996,colors:[{from:35,to:78}]}),/built-in game item/);
+ const created=await call('edit_asset',{kind,templateId,itemName:'Cozy Knit Sweater',itemId:22111,colors:[{from:35,to:78}]});
+ assert.equal(created.name,'Cozy Knit Sweater.clo');
+ assert.equal(created.itemName,'Cozy Knit Sweater');
+ assert.equal(created.itemId,22111);
+ const {assetId}=created;
  const {bytes}=await workspace.exportFile(assetId);
  const {uploadId}=await call('upload_chunk',{size:bytes.length,data:Buffer.from(bytes).toString('base64')});
- const restored=await call('import_appearance',{name,uploadId});
+ const restored=await call('import_appearance',{name:created.name,uploadId});
  assert.equal(restored.templateId,templateId);
+ assert.equal(restored.name,created.name);
  assert.deepEqual((await workspace.exportFile(restored.assetId)).bytes,bytes);
  const altered=bytes.slice();altered[2]^=1;
- await assert.rejects(workspace.openFile(name,altered),/intact/);
- await assert.rejects(workspace.openFile('Other.clo',bytes),/filename/);
- await assert.rejects(workspace.openFile(name,source),/intact/);
+ const badUpload=(await call('upload_chunk',{size:altered.length,data:Buffer.from(altered).toString('base64')})).uploadId;
+ await assert.rejects(call('import_appearance',{name:created.name,uploadId:badUpload}),/intact|supported template/);
+ await assert.rejects(call('import_appearance',{name:'Other.clo',uploadId}),/filename|supported template/);
+ const rawUpload=(await call('upload_chunk',{size:source.length,data:Buffer.from(source).toString('base64')})).uploadId;
+ await assert.rejects(call('import_appearance',{name,uploadId:rawUpload}),/intact|supported template/);
+ // Open File falls back to a read-only preview for unrecognized or tampered items.
+ const preview=await workspace.openFile(created.name,altered);
+ assert.equal(workspace.get(preview.assetId).previewOnly,true);
+ workspace.drop(preview.assetId);
  workspace.setTarget('petz4');
- await assert.rejects(call('import_appearance',{name,uploadId}),/Unknown tool/);
- await assert.rejects(workspace.openFile(name,bytes),/filmstrip|Petz 4/i);
+ await assert.rejects(call('import_appearance',{name:created.name,uploadId}),/Unknown tool/);
  assert.equal(workspace.list().length,2);
 });
 
 test('clothing edits include both species and keep all non-appearance bytes intact',async()=>{
- const {source,kind,text}=clothingFixture();
+ const {source,kind,text}=clothingFixture('Sweater',15996);
+ const at=payloadAt(source,'CLZ');
  const {call,staged}=session({kind,name:'Sweater.clo',bytes:source});
  assert.deepEqual((await call('list_asset_templates',{kind})).templates,[{id:'base',name:'Sweater.clo'}]);
  const {id}=await call('edit_asset',{kind,templateId:'base',colors:[{from:35,to:78}]});
@@ -335,6 +393,7 @@ test('clothing edits include both species and keep all non-appearance bytes inta
  const {id:second}=await call('edit_asset',{kind,assetId:id,changes:[{resource:'1',section:'flat clothing',row:1,field:'color',value:86}]});
  const edited=staged.get(second);
  assert.equal(edited.templateId,'base');
+ assert.equal(edited.name,'Sweater Custom.clo');
  const palette=new Uint8Array(1024);
  palette.set([192,171,8,0],78*4);
  const key=renderAsset(edited,{palette,templateBytes:source});
@@ -346,21 +405,25 @@ test('clothing edits include both species and keep all non-appearance bytes inta
  const [resource]=changedResources(edited,source);
  assert.equal(resource.type,'CLZ');
  assert.equal(new TextDecoder().decode(resource.bytes),text.replace('18 35','18 78').replace('38 35','38 86'));
- assert.equal(new TextDecoder().decode(source.subarray(640)),text);
+ assert.equal(new TextDecoder().decode(payloadBytes(source,'CLZ')),text);
  const unsafe={...edited,bytes:edited.bytes.slice()};
  unsafe.bytes[2]=42;
  assert.throws(()=>changedResources(unsafe,source));
- unsafe.bytes.set(edited.bytes);unsafe.bytes[640+text.indexOf('18')]=50;
+ unsafe.bytes.set(edited.bytes);unsafe.bytes[at+text.indexOf('18')]=50;
  assert.throws(()=>changedResources(unsafe,source));
  await assert.rejects(call('edit_asset',{kind,templateId:'base',changes:[{resource:'1',section:'flat clothing',row:1,field:'code',value:5}]}));
  await assert.rejects(call('edit_asset',{kind,templateId:'missing',colors:[{from:35,to:78}]}));
  assert.equal(staged.size,2);
 });
 
-test('a saved clothing appearance replays against the template and restores the original',async()=>{
- const {source,kind,text}=clothingFixture(),original=source.slice(),templateId='base';
- const {call,staged}=session({kind,name:'Sweater.clo',bytes:source});
- const {id}=await call('edit_asset',{kind,templateId,colors:[{from:35,to:78}]});
+test('legacy saved overlays still replay and restore the original while new installs never write overlays',async()=>{
+ const {source,kind,text}=clothingFixture('Sweater',15996),original=source.slice(),templateId='base';
+ const at=payloadAt(source,'CLZ');
+ const legacyBytes=source.slice();
+ legacyBytes.set(new TextEncoder().encode(text.replaceAll('35','78')),at);
+ const diffs=[];
+ for(let i=0;i<legacyBytes.length;i++)if(source[i]!==legacyBytes[i])diffs.push([i,[legacyBytes[i]]]);
+ const sha256=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',source)),n=>n.toString(16).padStart(2,'0')).join('');
  const saved=new Map();
  const storage={getItem:key=>saved.get(key)??null,setItem:(key,value)=>saved.set(key,value),removeItem:key=>saved.delete(key)};
  const updates=[];
@@ -373,15 +436,11 @@ test('a saved clothing appearance replays against the template and restores the 
   }
  });
  const adjectives={color:5,material:10};
- await reopen().install({...staged.get(id),adjectives});
+ const entry={kind,templateId,sha256,edits:diffs,adjectives};
+ storage.setItem('petz.editor.overlays',JSON.stringify([entry]));
  assert.deepEqual((await reopen().appearance(templateId)).adjectives,adjectives);
- const [entry]=reopen().entries();
- assert.equal(entry.templateId,templateId);
- assert.equal(entry.edits.length,2);
- assert.ok(!('bytes' in entry));
  const overrides=await reopen().overrides();
  const [clothing]=overrides.get(templateId);
- assert.deepEqual(updates,[{folder:'clothes',name:templateId,editorAppearance:[clothing,{type:'ADJ',values:adjectives}]}]);
  const previews=new Map(),registry=createNativeResourceModuleRegistry(overrides,previews),module={container:templateId};
  assert.deepEqual(registry.itemAdjectives(module),adjectives);
  previews.set(templateId,[]);
@@ -393,8 +452,8 @@ test('a saved clothing appearance replays against the template and restores the 
  function gameReader(appearances,trial){
   const registry=createNativeResourceModuleRegistry(appearances,trial),host=registry.hostServices;
   const module={container:templateId,size:source.length,sha256:'test'};
-  const {type,name,language}=clothing,bytes=source.slice(640);
-  const metadata={container:templateId,type,name,language:String(language),size:bytes.length,offset:640,sha256:'original'};
+  const {type,name,language}=clothing,bytes=payloadBytes(source,'CLZ').slice();
+  const metadata={container:templateId,type,name,language:String(language),size:bytes.length,offset:at,sha256:'original'};
   registerNativeResourceModules(registry,[{module,resources:[{metadata,bytes}]}]);
   return ()=>{
    const handle=host.loadResource(module,host.findResource(module,name,type));
@@ -403,7 +462,7 @@ test('a saved clothing appearance replays against the template and restores the 
  }
  const trial=new Map(),read=gameReader(overrides,trial);
  assert.deepEqual(read(),clothing.bytes);
- const draft=source.slice(640);
+ const draft=payloadBytes(source,'CLZ').slice();
  trial.set(templateId,[{...clothing,bytes:draft}]);
  assert.deepEqual(read(),draft);
  trial.clear();
@@ -412,7 +471,7 @@ test('a saved clothing appearance replays against the template and restores the 
  assert.equal(clothing.type,'CLZ');
  assert.equal(new TextDecoder().decode(clothing.bytes),text.replaceAll('35','78'));
  const stale={...entry,templateId:'old',sha256:'0'.repeat(64)};
- storage.setItem(saved.keys().next().value,JSON.stringify([stale,entry]));
+ storage.setItem('petz.editor.overlays',JSON.stringify([stale,entry]));
  const skipped=[];
  const current=await reopen().overrides((error,id)=>skipped.push([id,error.message]));
  assert.equal(current.size,1);
@@ -421,73 +480,85 @@ test('a saved clothing appearance replays against the template and restores the 
  assert.match(skipped[0][1],/template changed/);
  // A saved edit outside the appearance data must never reach the game.
  entry.edits.push([2,[42]]);
- storage.setItem(saved.keys().next().value,JSON.stringify([entry]));
+ storage.setItem('petz.editor.overlays',JSON.stringify([entry]));
  await assert.rejects(reopen().overrides(),/intact/);
+ entry.edits.pop();
+ storage.setItem('petz.editor.overlays',JSON.stringify([entry]));
  await reopen().remove(templateId);
  assert.deepEqual(updates.at(-1),{folder:'clothes',name:templateId,editorAppearance:null});
  assert.equal(saved.size,0);
- assert.deepEqual(gameReader(await reopen().overrides())(),source.slice(640));
+ assert.deepEqual(gameReader(await reopen().overrides())(),payloadBytes(source,'CLZ'));
  assert.deepEqual(source,original);
+ // Standalone custom item adjectives persist separately and load into overrides().
+ storage.setItem('petz.editor.itemAdjectives',JSON.stringify({'Clothes/Cozy Sweater.clo':adjectives}));
+ assert.deepEqual(reopen().adjectives('Clothes/Cozy Sweater.clo'),adjectives);
+ assert.deepEqual((await reopen().overrides()).get('Clothes/Cozy Sweater.clo'),[{type:'ADJ',values:adjectives}]);
 });
 
-test('the client can find templates that work in live trials',async()=>{
+test('the client sees only standalone-capable templates and liveTrial flags',async()=>{
  const kind='toy';
- const templates=()=>['Tennis Ball','Hermit Crab','Daisy Seeds','Carrot Seeds','Fake Seeds'].map(title=>({name:title+'.toy',id:'Toyz/'+title+'.toy'}));
+ const templates=()=>['Tennis Ball','Hermit Crab','Daisy Seeds','Carrot Seeds','Fake Seeds','Blue Balloon','Paint Can']
+  .map(title=>({name:title+'.toy',id:'Toyz/'+title+'.toy'}));
  const {call}=createAssetTools({templates});
  const result=await call('list_asset_templates',{kind});
+ assert.deepEqual(result.templates.map(t=>t.name),['Tennis Ball.toy','Hermit Crab.toy','Daisy Seeds.toy','Carrot Seeds.toy','Fake Seeds.toy']);
  assert.deepEqual(result.templates.map(t=>t.liveTrial),[true,false,true,true,false]);
+ const clothesTools=createAssetTools({
+  templates:()=>['Black Sweater','Cowboy Boots WestHost'].map(title=>({name:title+'.clo',id:'Clothes/'+title+'.clo'}))
+ });
+ const clothes=await clothesTools.call('list_asset_templates',{kind:'clothes'});
+ assert.deepEqual(clothes.templates.map(t=>t.name),['Black Sweater.clo']);
 });
 
-test('toy frame edits round trip transparent pixels, placement and named sequences through installation',async()=>{
+test('toy frame edits round trip transparent pixels, placement and named sequences as a new standalone toy',async()=>{
  const spr=new Uint8Array(80),d=new DataView(spr.buffer),u=(at,value)=>d.setUint32(at,value,true);
  u(0,1);spr.set([1,65,0],8);u(11,8);u(15,1);d.setUint16(27,1,true);d.setUint16(29,2,true);
  u(39,1);u(43,33);u(47,7);spr.set([129,1,35],51);
- const kind='toy',bytes=moduleFixture('SPR',spr),palette=new Uint8Array(1024);
+ const kind='toy',bytes=moduleFixture('SPR',spr,{stem:'Seeds',id:10995}),palette=new Uint8Array(1024);
+ const at=payloadAt(bytes,'SPR');
  const {call,staged}=session({kind,name:'Seeds.toy',bytes},async()=>palette);
  const templateId='base',resource='1',sequence='A',frame=0;
  const before=await call('inspect_toy_sprites',{templateId,resource,sequence,frame});
  assert.equal(before.pixels,btoa('\0\0\x23\xff'));
  const edit={resource,sequence,frame,x:5,y:-2,width:3,height:1,pixels:btoa('\x23\xff\0\0\x37\xff')};
- const {id}=await call('edit_toy_sprites',{templateId,frames:[edit]});
+ await assert.rejects(call('edit_toy_sprites',{templateId,itemName:'Seeds',frames:[edit]}),/built-in game item/);
+ await assert.rejects(call('edit_toy_sprites',{templateId,itemId:10995,frames:[edit]}),/built-in game item/);
+ const created=await call('edit_toy_sprites',{templateId,itemName:'Starlight Seeds',itemId:4321,frames:[edit]});
+ const {id}=created;
+ assert.equal(created.name,'Starlight Seeds.toy');
+ assert.equal(created.itemName,'Starlight Seeds');
+ assert.equal(created.itemId,4321);
  const result=await call('inspect_toy_sprites',{assetId:id,resource,sequence,frame});
  for(const key of Object.keys(edit))assert.equal(result[key],edit[key]);
  const asset=staged.get(id);
+ assert.equal(readItemModule(asset.bytes).sections.length,2,'longer custom name expands 6:63 cleanly into .petzlnz');
  const flat=renderAsset(asset,{palette});
  assert.deepEqual([...flat.rgba].filter((_,i)=>i%4===3),[255,0,255]);
  assert.deepEqual(renderAsset(asset,{palette,resource,sequence,frame}).rgba,flat.rgba);
- const storage={getItem(){return this.saved??null;},setItem(key,s){this.saved=s;},removeItem(){delete this.saved;}};
- const localFiles={async sync(entry){
-  assert.equal(entry.folder,'toyz');
-  assert.equal(entry.name,templateId);
-  assert.deepEqual(entry.editorAppearance[0].bytes,asset.bytes.slice(640));
-  return {applied:true};
- }};
- const install=editorInstaller({storage,application:()=>({localFiles})},{template:async()=>bytes});
- await install.install(asset);
- assert.deepEqual((await install.overrides()).get(templateId)[0].bytes,asset.bytes.slice(640));
- localFiles.sync=async()=>({applied:false});
- await assert.rejects(install.remove(templateId),/busy/);
- assert.equal(install.entries().length,1);
- for(const index of [2,640+9,640+23,640+35,640+39,640+51,640+79]){
+ assert.deepEqual(changedResources(asset,bytes)[0].bytes,payloadBytes(asset.bytes,'SPR'));
+ for(const index of [2,at+9,at+23,at+35,at+39,at+51,at+79]){
   const bad=asset.bytes.slice();bad[index]^=1;
   assert.throws(()=>changedResources({...asset,bytes:bad},bytes));
  }
- const {id:next}=await call('edit_asset',{kind,assetId:id,colors:[{from:35,to:25}]});
- assert.equal((await call('inspect_toy_sprites',{assetId:next,resource,sequence,frame})).pixels,btoa('\x19\xff\0\0\x37\xff'));
+ const renamed=await call('edit_asset',{kind,assetId:id,itemName:'Moonlight Garden Seeds',colors:[{from:35,to:25}]});
+ assert.equal(renamed.name,'Moonlight Garden Seeds.toy');
+ assert.equal(renamed.itemId,4321);
+ assert.equal(readItemModule(staged.get(renamed.id).bytes).sections.length,2,'repeated renames reuse one section slot');
+ assert.equal((await call('inspect_toy_sprites',{assetId:renamed.id,resource,sequence,frame})).pixels,btoa('\x19\xff\0\0\x37\xff'));
  for(const patch of [{frame:1},{sequence:'B'},{resource:'2'},{x:-5000},{pixels:'AA=='},{pixels:btoa('abcdef')},
   {width:40,pixels:btoa('\x01\xff'.repeat(40))},{width:1,pixels:btoa('\0\0')},{offset:0}]){
   await assert.rejects(call('edit_toy_sprites',{templateId,frames:[{...edit,...patch}]}));
  }
  await assert.rejects(call('edit_toy_sprites',{templateId,frames:[edit,edit]}));
  assert.equal(staged.size,2);
- assert.deepEqual(bytes.slice(640),spr);
+ assert.deepEqual(payloadBytes(bytes,'SPR'),spr);
 });
 
 test('a named Case frame keeps blue and red channels and all four opacity steps',async()=>{
  const spr=new Uint8Array(100),d=new DataView(spr.buffer),u=(at,value)=>d.setUint32(at,value,true);
  u(0,1);spr.set([1,65,0],8);u(11,32);u(15,1);d.setUint16(27,1,true);d.setUint16(29,1,true);
  u(39,3);u(43,53);u(47,8);spr.set([193,3,2,1],51);
- const kind='toy',bytes=moduleFixture('SPR',spr);
+ const kind='toy',bytes=moduleFixture('SPR',spr,{stem:'Seeds',id:10994});
  const {call,staged}=session({kind,name:'Seeds.toy',bytes},async()=>new Uint8Array(1024));
  const templateId='base',resource='1',sequence='A',frame=0;
  const {sequences}=await call('inspect_toy_sprites',{templateId,resource});
@@ -511,14 +582,16 @@ test('recoloring a toy keeps sprite run headers, transparency and frame geometry
  const spr=new Uint8Array(54),d=new DataView(spr.buffer),u=(at,value)=>d.setUint32(at,value,true);
  u(0,1);spr.set([1,65,0],8);u(11,8);u(15,1);d.setUint16(27,1,true);d.setUint16(29,2,true);
  u(39,1);u(43,7);u(47,7);spr.set([129,1,35],51);
- const kind='toy',bytes=moduleFixture('SPR',spr),{call,staged}=session({kind,name:'Ball.toy',bytes});
+ const kind='toy',bytes=moduleFixture('SPR',spr,{stem:'Ball',id:10993}),{call,staged}=session({kind,name:'Ball.toy',bytes});
+ const at=payloadAt(bytes,'SPR');
  const {id}=await call('edit_asset',{kind,templateId:'base',colors:[{from:35,to:55}]});
  const output=staged.get(id),palette=new Uint8Array(1024);
+ assert.equal(output.name,'Ball Custom.toy');
  palette.set([12,45,79,0],55*4);
  assert.deepEqual([...renderAsset(output,{palette}).rgba],[0,0,0,0,79,45,12,255]);
- assert.deepEqual(output.bytes.slice(0,-1),bytes.slice(0,-1));
- assert.equal(bytes.at(-1),35);
- output.bytes[output.bytes.length-3]=0;
+ assert.deepEqual(payloadBytes(output.bytes,'SPR').slice(0,-1),spr.slice(0,-1));
+ assert.equal(payloadBytes(bytes,'SPR').at(-1),35);
+ output.bytes[at+spr.length-3]=0;
  assert.throws(()=>changedResources(output,bytes));
 });
 
@@ -532,7 +605,7 @@ test('a toy exposes each visible frame and highlights just the staged colors',as
   u(start,6);spr.set([1,frame?35:55],start+4);
  }
  u(67,12);
- const kind='toy',bytes=moduleFixture('SPR',spr),{call,staged}=session({kind,name:'Ball.toy',bytes});
+ const kind='toy',bytes=moduleFixture('SPR',spr,{stem:'Ball',id:10992}),{call,staged}=session({kind,name:'Ball.toy',bytes});
  const {id}=await call('edit_asset',{kind,templateId:'base',colors:[{from:35,to:75}]});
  const output=staged.get(id),palette=new Uint8Array(1024);
  palette.set([0,128,242,0],55*4);
@@ -548,4 +621,27 @@ test('a toy exposes each visible frame and highlights just the staged colors',as
  assert.deepEqual([...second.rgba],[0,16,224,255]);
  assert.throws(()=>renderAsset(output,{palette,frame:2}));
  assert.throws(()=>renderAsset(output,{palette,frame:-1}));
+});
+
+test('creating multiple items from one template assigns distinct non-stock names and IDs',async()=>{
+ const {source,kind}=clothingFixture('Sweater',15991),name='Sweater.clo',templateId='base';
+ const workspace=createWorkspace({
+  templates:{templates:()=>[{id:templateId,name}],template:()=>source},application:()=>null,pen:{clear(){}},trial:{stop(){}},change(){}
+ });
+ const call=async(...args)=>JSON.parse((await workspace.invoke(...args)).content[0].text);
+ const first=await call('edit_asset',{kind,templateId,colors:[{from:35,to:78}]});
+ const second=await call('edit_asset',{kind,templateId,colors:[{from:35,to:86}]});
+ assert.equal(first.name,'Sweater Custom.clo');
+ assert.equal(second.name,'Sweater Custom 2.clo');
+ assert.notEqual(first.itemId,second.itemId);
+ assert.ok(first.itemId>=17000&&second.itemId>=17000);
+ // A no-op color remap still rejects without explicit identity changes.
+ await assert.rejects(call('edit_asset',{kind,templateId,colors:[{from:99,to:100}]}),/No editable value changed/);
+ // Checking string 1002 stays intact on both custom items.
+ for(const draft of [workspace.get(first.assetId),workspace.get(second.assetId)]){
+  const row=readItemModule(draft.bytes).resources.find(r=>r.type==='6'&&r.name==='63');
+  const strings=identityStrings(draft.bytes.subarray(row.offset,row.offset+row.size));
+  assert.equal(strings.get(1002),'Clot_Test');
+  assert.equal(strings.get(1001)+'.clo',draft.name);
+ }
 });

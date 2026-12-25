@@ -156,3 +156,5 @@ Startup reads up to four independent WAV files at once within each shelf toy’s
 ## Bugs
 
 - [A failed sound start writes past the sound cache](bugs/original/failed-sound-start-writes-past-the-cache.md) (original game): A failed sample start writes the retirement flag past the cache.
+- [Egg voices could not play without Shelf recordings](bugs/port/compact-egg-only-whistles.md) (port)
+- [The compact Incubator gave no refusal sound](bugs/port/compact-incubator-refusal-sound.md) (port)

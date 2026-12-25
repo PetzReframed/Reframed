@@ -8,9 +8,9 @@ The project checks the port against original game files, tests individual routin
 
 | Kind | Where | Run | What it checks | Limits |
 | --- | --- | --- | --- | --- |
-| Original-evidence tests (Python) | `tests/petz/test_*.py`, `tests/oddballz`, `tests/shared` | `python -m unittest discover -s tests -v` | Compare assumptions about routine bodies, call order, tables and resource layouts against the original bytes. With `PETZ_GAME_DIR` set, tests also read every installed breed, scene, animation and script. | Gameplay requires separate checks. |
-| Component tests (Node) | `tests/petz/*.test.mjs`, `tests/shared/*.test.mjs`, `tests/oddballz/*.test.mjs` | `node --test <files>` | Compare a routine’s results with the original for specific inputs. Tests often supply the clock, random values and host bindings. | Browser timers, real input, audio, storage and runtime integration require browser checks. |
-| Browser checks | `tests/petz/check_*.py`, `tests/oddballz/check_*.py`, `tests/shared/check_*.py` | For example, `python -m tests.petz.check_<name>` against a local server | Exercise the game page in Edge through Playwright unless the check specifies another browser. Most checks cover both the `main` and `worker` runtimes. | Results apply to the browsers, devices and runtimes exercised. |
+| Original-evidence tests (Python) | `tests/petz/test_*.py`, `tests/oddballz`, `tests/babyz`, `tests/shared` | `python -m unittest discover -s tests -v` | Compare assumptions about routine bodies, call order, tables and resource layouts against the original bytes. With `PETZ_GAME_DIR` (or `ODDBALLZ_DISK_DIR` / `BABYZ_GAME_DIR`) set, tests also read installed resources. | Gameplay requires separate checks. |
+| Component tests (Node) | `tests/petz/*.test.mjs`, `tests/oddballz/*.test.mjs`, `tests/babyz/*.test.mjs`, `tests/shared/*.test.mjs` | `node --test <files>` | Compare a routine’s results with the original for specific inputs. Tests often supply the clock, random values and host bindings. | Browser timers, real input, audio, storage and runtime integration require browser checks. |
+| Browser checks | `tests/petz/check_*.py`, `tests/oddballz/check_*.py`, `tests/babyz/check_*.py`, `tests/shared/check_*.py` | For example, `python -m tests.petz.check_<name>` against a local server | Exercise the game page in Edge or Chromium through Playwright unless the check specifies another browser. Most Petz checks cover both the `main` and `worker` runtimes. | Results apply to the browsers, devices and runtimes exercised. |
 | Soaks | Long browser sessions | See [Soaks and long sessions](../petz/testing/soaks-and-long-sessions.md) | Check that the game keeps running and memory stays bounded over many updates. | Individual pet behaviours need their own fidelity checks. |
 | Hosted gates | `.github/workflows/` | GitHub Actions | Build the asset-free source, run the selected component tests, build the image, serve it and start the game in a browser. | Results apply to the runner used for the build. |
 
@@ -29,11 +29,13 @@ Each page identifies the check, the behaviour it verifies, the runtime or browse
 
 ## Pages
 
-The table covers shared systems. For checks specific to a game, see [Petz 5 testing](../petz/testing/README.md) and [Oddballz testing](../oddballz/testing/README.md).
+The table covers shared systems. For checks specific to a game, see [Petz 5 testing](../petz/testing/README.md), [Oddballz testing](../oddballz/testing/README.md) and [Babyz testing](../babyz/testing/README.md).
 
 | Page | Contents |
 | --- | --- |
 | [Test environment](environment.md) | Python and Node setup, browser launch options, WebAssembly build checks, the cat-pair check and harness troubleshooting. |
+| [Install-free PR tests](fixture-migration.md) | Authored asset-free PR fixtures, required component suites and local retail comparisons across the three games. |
+| [Game chooser tests](game-chooser.md) | Server routing, `/games/` chooser cards, desktop download links, cross-game storage isolation and browser checks. |
 | [Backup and restore checks](backup-and-restore.md) | Player backups, restoration, file transfers, files for another game, icons, backup reminders, and storage failures and recovery. |
 | [Crash and bug report checks](crash-and-bug-reports.md) | Crash-report storage and upload, the crash window and Help > Report a Bug. |
 | [Local Files checks](local-files.md) | The Local Files window. |

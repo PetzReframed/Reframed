@@ -1,6 +1,6 @@
 # The compact Shelf window-size button did not respond
 
-[Oddballz bugs](../../README.md#bugs)
+[Documentation](../../../README.md) | [Oddballz](../../README.md) | [Bugs](../../README.md#bugs)
 
 The retail Shelf uses four frames for its window-size button. Its release handler at `1150:152c` sends event 7 and shell command 9 to enter full screen, or event 8 and command 10 to return to the window. The playpen’s browser command handler already served these commands for the full retail Shelf. A compact Shelf displaying the same button ignored a press there.
 

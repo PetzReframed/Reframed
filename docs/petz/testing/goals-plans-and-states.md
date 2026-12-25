@@ -1027,9 +1027,3 @@ inputs, not this active Application branch, so it was not used as acceptance
 for this fix. A live mouse-tug session interrupted by an urgent native goal
 remains unclaimed. This missing-route correction belongs to the port and is
 not recorded as an original-game defect.
-
-## Bugs
-
-- [Deep plan re-entry overflowed the JavaScript stack](../engine/bugs/port/deep-plan-re-entry-overflowed-the-stack.md) (port): Nested state re-entry overflowed the JavaScript stack.
-- [A biorhythm event in the Adoption Center stopped the game](../pets/bugs/port/biorhythm-event-in-the-adoption-center-stopped-the-game.md) (port): The biorhythm router lacked +790.
-- [State 10 skipped the final cat landing roll](../pets/bugs/port/state-10-skipped-the-final-cat-landing-roll.md) (port): An else-if skipped the original fallthrough.

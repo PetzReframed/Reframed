@@ -30,7 +30,7 @@ After switching games, call `validate_asset` to check linked files too. For exam
 | Target | What you can export |
 | --- | --- |
 | Reframed | Pets, breed files, toys, clothes, palettes, textures, voices, Case skins, songs and custom scenes |
-| Petz 5 | Petz 5 files with Pig and Bunny under their Dogz and Catz names. A voice exports as a ZIP with its sound list and WAVs under Resource. |
+| Petz 5 | Petz 5 files with Pig and Bunny breeds under their Dogz (`.dog`) and Catz (`.cat`) extensions. A voice exports as a ZIP with its sound list and WAVs under Resource. |
 | Petz 4 | Compatible pets, replacement breeds, toys and clothes, Playpen wallpapers, songs, voices and bitmap files. The exporter checks breed, clothing and family compatibility and reports data that Petz 4 cannot store. |
 
 **Open File** lists the formats available for the selected game. Open a toy (.toy or .toyz), garment (.clo) or breed (.cat, .dog, .pig or .bunny) directly. The editor recognizes Pig.dog and Bunny.cat by their contents. Verified original Petz 4 files and matching Petz 5 or Reframed appearances open for editing. A custom toy with a recognized live-trial template can play in the Test Pen. Other custom, stock or cross-game toys, garments and breeds with readable filmstrips, sprites, bitmaps or definitions open for read-only preview. The editor never executes the supplied program.
@@ -89,7 +89,7 @@ Open **File > File Manager** in a running desktop game. Choose the category show
 
 Double-click a row or select it and choose **Open in Editor**. A saved draft opens in its matching editor folder. Choose **All Drafts** to see the linked files too. An installed item opens as a copy of that file in Reframed. The editor starts with MCP stopped. Starting it lets the client see the open drafts.
 
-**Delete** moves a saved draft to **File Manager > Recycle Bin** for three days. Choose **Restore** there to return it to its Editor folder. To remove a game file, use its regular File Manager category. For installed appearances, use **Restore Original** in the editor. The folder lists existing appearance overrides and tracks other installations from the editor going forward.
+**Delete** moves a saved draft to **File Manager > Recycle Bin** for three days. Choose **Restore** there to return it to its Editor folder. To remove an installed game file, use its regular File Manager category. Any earlier appearance overrides still appear under **Restore Original** in the editor so you can undo them. The folder tracks installed files from the editor going forward.
 
 The [draft store](../../../desktop/src/editor-library.js) uses the desktop profile’s IndexedDB. Drafts stay outside the game’s mounted folders and game backups. Use **Export** to keep a separate copy.
 
@@ -97,24 +97,25 @@ The [draft store](../../../desktop/src/editor-library.js) uses the desktop profi
 
 Petz uses numbered properties called adjectives to describe an item to the game. They are separate from its pixels and palette. Use `inspect_item_adjectives` with an `assetId`, or with a stock `templateId` and `kind` of `toy` or `clothes`. The reply separates Reframed defaults, overrides and effective values. A range means the game picks a value when it creates each item. Unmapped defaults are unknown. Category (2) is read-only.
 
-Pass an `adjectives` object when importing or editing an item. For an existing draft, `edit_item_adjectives` creates a new revision. For example, `{"assetId":"draft-1","adjectives":{"color":5,"material":9}}` describes blue rubber. This sets color (6) and material (7) while leaving weight (8) and other fields alone. Other editable scores use the numeric keys returned in `fields`. Use the returned ID for the trial and `save_draft`.
+Pass an `adjectives` object when importing or editing an item. For an existing draft, `edit_item_adjectives` creates a new revision. On Reframed and Petz 5, editing from a built-in template always creates a new standalone item with its own name and ID (pass optional `itemName` and `itemId`, or let the editor assign unused ones automatically). For example, `{"assetId":"draft-1","adjectives":{"color":5,"material":9}}` describes blue rubber. This sets color (6) and material (7) while leaving weight (8) and other fields alone. Other editable scores use the numeric keys returned in `fields`. Use the returned ID for the trial and `save_draft`.
 
-The Test Pen and approved Reframed appearances apply these values when creating an item. Existing saved items keep their previous values. The [draft store](../../../desktop/src/editor-library.js) retains the overrides. Original game modules initialize adjectives in program code. Raw exports preserve that code and report `itemAdjectives` in `lost` when overrides are omitted.
+The Test Pen and installed standalone Reframed items apply these values when creating an item. Existing saved items keep their previous values. The [draft store](../../../desktop/src/editor-library.js) retains the overrides. Original game modules initialize adjectives in program code. Raw exports preserve that code and report `itemAdjectives` in `lost` when overrides are omitted.
 
 ### Export and install
 
 **Export** downloads the selected file for the chosen game. If it has linked files, choose **Include files** for a ZIP or **File only** for the selected draft. **Install** shows a confirmation before making any change. The client can request a review but cannot confirm it.
 
+On Reframed and Petz 5, creating or editing toys, clothes and breeds always produces new standalone files with distinct non-stock names and unused IDs rather than replacing built-in game assets. **Install** adds each file into File Manager without overwriting built-in or existing files.
+
 | File | What Install does |
 | --- | --- |
 | Pet (`.pet`) | Adds a copy through the game’s pet importer. Choose a distinct name. |
-| Breed (`.cat`, `.dog`) | Adds a File Manager breed. A replacement affects all pets that use the breed. An additional breed needs a new name and an unused ID. |
-| Case skin (`.bmp`), music (`.wav`), scene (`.env`) | Adds a skin, song or custom room through the game’s file handlers. |
+| Breed (`.cat`, `.dog`, `.pig`, `.bunny`) | Adds a new standalone breed to File Manager with its own name and unused ID. Existing breeds stay intact. |
+| Case skin (`.bmp`), music (`.wav`), scene (`.env`) | Adds a new skin, song or custom room through the game’s file handlers without replacing built-in files. |
 | Palette or texture (`.bmp`), sounds (`.pzsound`) | Adds the file to its File Manager category. Assign it there. |
-| Toy (`.toy`), clothing (`.clo`) | **Install** and **Restore Original** update the shelves during play. Put away any copy already out and take it out again to see the change. |
-| Pigz (`.pig`), Bunnyz (`.bunny`) | Saves appearance changes against an existing template. Restart Petz to see them. Choose the appearance and **Restore Original**, then restart, to undo it. |
+| Toy (`.toy`), clothing (`.clo`) | Adds a new standalone toy or garment to File Manager with its own name and unused ID, leaving built-in items untouched. Shelves update during play. |
 
-To reopen a breed, toy or garment exported for Petz 5 or Reframed, extract its file and choose **Open File** in the editor. Keep the original filename. Pig and Bunny appearances work the same way. The editor checks all changes against the installed template. Supply loose textures separately through `import_asset` and link them again before a trial. File Manager handles the other files in a bundle.
+To reopen a breed, toy or garment exported for Petz 5 or Reframed, extract its file and choose **Open File** in the editor (or pass it through `import_appearance`). Custom names and IDs are preserved. The editor checks all changes against the installed template. Supply loose textures separately through `import_asset` and link them again before a trial. File Manager handles the other files in a bundle.
 
 Toy and clothing changes reuse the original behavior. The editor supports changes to recognized data fields and indexed sprite colors. It does not author new executable behavior. Use `pet_portrait` with `regenerate` to replace a saved portrait on a new draft.
 
@@ -172,7 +173,7 @@ Check `validate_asset.hexOptions` for linked files and setup instructions. Use `
 
 To replace a built-in bitmap, use `inspect_asset` and `extract_bitmap`, edit the texture and supply its ID through `edit_asset.bitmaps`. Embedded replacements preserve the size and palette. Use `edit_asset.textures` to point an existing texture row to a loose file instead. Keep external names short and distinct from the game's own textures.
 
-For Petz 5 and Reframed cat and dog breeds, check `inspect_asset.appearances` for the sections you can extend. Choose the resource in `edit_asset.appearance`. Its `append` list tells you which of `textures`, `addBalls`, `moves`, `projections` and `paint` you can add. If breed variations give different ball counts, use base body numbers for shared markings and projections.
+For Petz 5 and Reframed breeds (`cat`, `dog`, `pig` and `bunny`), check `inspect_asset.appearances` for the sections you can extend. Choose the resource in `edit_asset.appearance`. Its `append` list tells you which of `textures`, `addBalls`, `moves`, `projections` and `paint` you can add. If breed variations give different ball counts, use base body numbers for shared markings and projections.
 
 ### Assigning sounds
 
@@ -208,7 +209,7 @@ Send `edit_toy_sprites` the same template or draft ID and a `frames` array. Each
 - For `indexAlpha`, pair each game palette index with 0 for transparent or 255 for opaque. The returned `paletteBGRA` contains 256 four-byte entries in base64. Ignore the fourth byte of each color.
 - For `rgba`, supply red, green, blue and alpha bytes. Check the `encoding` of each frame. Encoding 2 accepts alpha 0 or 255. Encoding 3 also accepts 85 and 170. A toy can use both encodings.
 
-The [sprite reader](../../../desktop/src/editor-sprites.js) supports named sequences up to 512 × 512 per frame and 8,388,608 pixels per resource. An edit can include up to 512 frames and 900,000 base64 characters. Each resource must fit its original compressed size. The sequence names, frame counts, toy name and behavior stay with the template.
+The [sprite reader](../../../desktop/src/editor-sprites.js) supports named sequences up to 512 × 512 per frame and 8,388,608 pixels per resource. An edit can include up to 512 frames and 900,000 base64 characters. Each resource must fit its original compressed size. The sequence names, frame counts and behavior stay with the template. On Reframed and Petz 5, `edit_asset`, `edit_toy_sprites`, `edit_filmstrip` and `edit_item_adjectives` always create a new standalone item and accept optional non-stock `itemName` (up to 34 characters for clothes) and unused `itemId` arguments. If omitted, a distinct name and unused ID are assigned automatically and kept across follow-up edits to that draft.
 
 Use `pen_place` with the returned `assetId`, `resource`, `sequence` and `frame` to check a picture. A frame number alone selects from the original flat list of indexed frames. Use `request_install` to send the finished draft for review.
 
@@ -220,7 +221,7 @@ Call `pet_traits` to check head, ears, feet, legs and body scales. Use `pet_set_
 
 ### Naming and picturing a breed
 
-For a new Reframed or Petz 5 cat or dog, give `edit_asset` a `breedName` for the filename and an unused `breedId`. To change just the label in Pick a Pet and Petz Profile, set `breedDisplayName` on the draft. Use 1 to 63 printable ASCII characters. This keeps the internal breed name, ID and references from saved pets intact. Petz 4 templates keep their original names.
+For Reframed and Petz 5, editing a built-in breed (`cat`, `dog`, `pig` or `bunny`) always creates a new standalone breed rather than replacing the built-in file. Supply a non-stock `breedName` for the filename and an unused `breedId`, or omit them to let the editor assign a distinct name and unused ID automatically. Set `breedDisplayName` to change the in-game label in Pick a Pet and Petz Profile independently (1 to 63 printable ASCII characters, not matching a built-in breed). Petz 4 templates keep their original names.
 
 Use `inspect_asset` to read those fields and the Adoption Center picture's resource name and dimensions. For example, to label an existing cat breed draft and use a staged pet for its picture, call `edit_asset` with the IDs from those drafts.
 
@@ -317,7 +318,7 @@ The [desktop tests](../../../desktop/tests/editor-workspace.test.mjs) cover stag
 - [Toys only showed a Case picture in the Test Pen](bugs/port/asset-editor-toy-trials.md)
 - [A seed could stay registered after a Test Pen trial](bugs/port/editor-trial-seed-cleanup.md)
 - [Installed breeds appeared in the MCP catalog](bugs/port/mcp-installed-breeds.md)
-
+- [File Manager changed size in the Editor folder](bugs/port/editor-folder-window-size.md)
 - [Rotate View enlarged the pet when the window grew](bugs/port/asset-editor-preview-scale.md)
 - [A saved eyelid color masked a new coat during blinks](bugs/port/asset-editor-eyelids.md)
 - [The Test Pen started at the saved age after selecting Child or Adult](bugs/port/editor-trial-age.md)

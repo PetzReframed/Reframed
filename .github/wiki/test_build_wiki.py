@@ -109,8 +109,8 @@ BROKEN = """# Broken
 
 SIDEBAR_PAGES = {
     "README.md": "# Docs\n\n## All pages\n\n#### [World](petz/world/README.md)\n\n#### [Engine](petz/engine/README.md)\n\n"
-                 "#### [Oddballz](oddballz/README.md)\n\n#### [Setup](setup/README.md)\n\n"
-                 "#### [Interface](interface/README.md)\n",
+                 "#### [Oddballz](oddballz/README.md)\n\n#### [Babyz Reframed](babyz/README.md)\n\n"
+                 "#### [Setup](setup/README.md)\n\n#### [Interface](interface/README.md)\n",
     "petz/README.md": "# Petz 5\n",
     "petz/engine/README.md": "# Engine\n",
     "petz/world/README.md": "# World\n",
@@ -118,6 +118,8 @@ SIDEBAR_PAGES = {
     "petz/zoo/README.md": "# Zoo\n",
     "oddballz/README.md": "# Oddballz\n",
     "oddballz/testing/README.md": "# Testing\n",
+    "babyz/README.md": "# Babyz Reframed\n",
+    "babyz/testing/README.md": "# Testing\n",
     "interface/README.md": "# Interface\n",
     "setup/README.md": "# Set-up and deployment\n",
     "setup/wiki.md": "# The wiki\n",
@@ -138,7 +140,12 @@ SIDEBAR = """[Home](Home)
 - [Oddballz](Oddballz)
   - [Testing](Oddballz-Testing)
 
-**Shared by both games, and project-wide**
+**Babyz**
+
+- [Babyz Reframed](Babyz)
+  - [Testing](Babyz-Testing)
+
+**Shared across games, and project-wide**
 
 - [Set-up and deployment](Setup)
 - [Interface](Interface)
