@@ -166,16 +166,18 @@ test('the chooser shows the localized performance notice only for desktop Firefo
  ]){
   const doc=page(),{t}=createBrowserI18n();
   mountGameChooser(doc,{t,navigator:nav});
-  const notice=doc.getElementById('browser-notice'),text=doc.getElementById('browser-notice-text');
+  const notice=doc.getElementById('browser-notice'),title=doc.getElementById('browser-notice-title'),text=doc.getElementById('browser-notice-text');
   assert.equal(notice.hidden,false);
   assert.equal(notice.getAttribute('data-browser'),browser);
-  assert.equal(text.textContent,english['chooser.browserNotice.'+browser]);
+  assert.equal(title.textContent,english['chooser.browserNotice.'+browser+'.title']);
+  assert.equal(text.textContent,english['chooser.browserNotice.body']);
   assert.match(text.textContent,/Chromium-based browser/);
   assert.match(text.textContent,/desktop versions/);
   // An injected catalogue overrides the notice text as it does the rest of the chooser.
   const custom=page();
   mountGameChooser(custom,{t:key=>'<'+key+'>',navigator:nav});
-  assert.equal(custom.getElementById('browser-notice-text').textContent,'<chooser.browserNotice.'+browser+'>');
+  assert.equal(custom.getElementById('browser-notice-title').textContent,'<chooser.browserNotice.'+browser+'.title>');
+  assert.equal(custom.getElementById('browser-notice-text').textContent,'<chooser.browserNotice.body>');
  }
  for(const nav of [
   {userAgent:'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36',platform:'Win32',maxTouchPoints:0},
@@ -185,6 +187,7 @@ test('the chooser shows the localized performance notice only for desktop Firefo
   mountGameChooser(doc,{t:createBrowserI18n().t,navigator:nav});
   assert.equal(doc.getElementById('browser-notice').hidden,true);
   assert.equal(doc.getElementById('browser-notice').getAttribute('data-browser'),null);
+  assert.equal(doc.getElementById('browser-notice-title').textContent,'');
   assert.equal(doc.getElementById('browser-notice-text').textContent,'');
  }
 });

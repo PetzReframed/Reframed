@@ -20,12 +20,14 @@ export function mountGameChooser(doc,{t=createBrowserI18n().t,search='',navigato
  if(petz5&&search)petz5.setAttribute('href',petz5.getAttribute('href')+search);
  const notice=doc.getElementById?.('browser-notice'),browser=chooserBrowserNotice(nav);
  if(notice){
-  const text=doc.getElementById?.('browser-notice-text')??notice;
+  const title=doc.getElementById?.('browser-notice-title'),text=doc.getElementById?.('browser-notice-text')??notice;
   if(browser){
-   text.textContent=t('chooser.browserNotice.'+browser);
+   if(title)title.textContent=t('chooser.browserNotice.'+browser+'.title');
+   text.textContent=t('chooser.browserNotice.body');
    notice.setAttribute?.('data-browser',browser);
    notice.hidden=false;
   }else{
+   if(title)title.textContent='';
    text.textContent='';
    notice.removeAttribute?.('data-browser');
    notice.hidden=true;

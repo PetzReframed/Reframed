@@ -348,7 +348,7 @@ mark, and **Babyz Reframed** has the rattle from `Babyz.exe`.
   style (the server's Content-Security-Policy allows none). It is
   cross-origin isolated like the game page.
 - The game names are part of the page. The [catalog](../formats/localization.md) supplies the heading, play, download and Coming soon labels.
-- Desktop Firefox and Safari visitors see a performance notice above the game cards (`chooser.browserNotice.firefox` and `chooser.browserNotice.safari` in the [catalog](../formats/localization.md), via [chooser.js](../../web/games/chooser.js)) recommending a Chromium-based browser or one of the desktop versions below. The notice stays hidden on Chromium-based browsers, on iOS/iPadOS (where every browser uses WebKit and desktop installers are unavailable), on other mobile browsers and when JavaScript is off.
+- Desktop Firefox and Safari visitors see a performance notice above the game cards (`chooser.browserNotice.firefox.title`, `chooser.browserNotice.safari.title` and `chooser.browserNotice.body` in the [catalog](../formats/localization.md), via [chooser.js](../../web/games/chooser.js)) recommending a Chromium-based browser or one of the desktop versions below. The notice stays hidden on Chromium-based browsers, on iOS/iPadOS (where every browser uses WebKit and desktop installers are unavailable), on other mobile browsers and when JavaScript is off.
 - The Petz Reframed tile leads to `/petz/` and carries the chooser's query.
   `/games/?runtime=main` leads to `/petz/?runtime=main`.
 
