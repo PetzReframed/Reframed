@@ -59,6 +59,8 @@ Each session has its own **Drafts → Recycle Bin**. Select multiple drafts or d
 - In **Recycle Bin**, choose **Restore** to return one or more discarded items (with their linked files) to the session, **Delete** (or the **Delete** key) to permanently remove selected items, or **Empty Bin** to clear the session’s Recycle Bin. Items also expire automatically after three days.
 - Deleting a session permanently removes both the session and its Recycle Bin.
 
+Over MCP, `editor_target` reports the currently active `session` alongside the game target, and session-scoped tools accept an optional `sessionId` parameter to target a specific session (switching to it if needed). If the player switches or deletes the active session in the editor between untargeted MCP calls, the editor refuses the next call without `sessionId` and reports both session IDs until the client passes `sessionId` or re-syncs with `editor_target`, `list_sessions` or `switch_session`. UI session switches and MCP tool calls are serialized so in-flight work finishes in its own session before another session loads.
+
 The [draft list](../../../desktop/src/editor-drafts.js) uses File Manager’s folders, file types and sizes. Choose a folder to filter open drafts or **All Drafts** to see them together. **Build for** determines the available folders. Changing targets keeps open drafts and their links. A number after each filename identifies the draft in the current session.
 
 ### Run a live trial

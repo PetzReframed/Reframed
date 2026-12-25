@@ -210,6 +210,11 @@ test('MCP session tools list, create, switch, rename and delete sessions cleanly
  const format=row=>({sessionId:row.id,title:row.title,target:row.target,draftCount:row.draftCount,createdAt:row.createdAt,updatedAt:row.updatedAt,active:row.id===activeId});
  let workspace;
  const sessionsApi={
+  async current(){
+   const rows=await store.list();
+   const row=rows.find(r=>r.id===activeId);
+   return row?{...format(row),target:workspace.exportSession().target,draftCount:workspace.list().length}:null;
+  },
   async list(){
    await store.save(activeId,workspace.exportSession());
    const rows=await store.list();
@@ -257,7 +262,14 @@ test('MCP session tools list, create, switch, rename and delete sessions cleanly
  workspace=ctx.workspace;
  const {call}=ctx;
 
+ const initialTarget=await call('editor_target');
+ assert.equal(initialTarget.session.sessionId,initial.meta.id);
+ assert.equal(initialTarget.session.title,'Session 1');
+ assert.equal(initialTarget.session.draftCount,0);
+ assert.equal(initialTarget.session.active,true);
+
  const t1=await call(...texture);
+ assert.equal((await call('editor_target')).session.draftCount,1);
  await call('rename_session',{title:'Red Gnome'});
  const created=await call('create_session',{title:'Toy Pass'});
  assert.equal(created.session.title,'Toy Pass');
@@ -282,6 +294,151 @@ test('MCP session tools list, create, switch, rename and delete sessions cleanly
  assert.equal(removed.deleted,initial.meta.id);
  assert.equal(removed.activeSession.title,'Toy Pass');
  assert.equal(removed.drafts.length,1);
+});
+
+test('MCP reports active session, targets explicit sessionId, and blocks untargeted edits after UI session switches',async()=>{
+ const {indexedDB}=multiMemoryIndexedDB();
+ const store=editorSessions({indexedDB});
+ const first=await store.ensureActive('reframed');
+ const second=await store.create({title:'Session 2',target:'reframed',activate:false});
+ const third=await store.create({title:'Session 3',target:'reframed',activate:false});
+ let activeId=first.meta.id,bin=store.recycleBin(activeId),trialStops=0,penActions=0;
+ const switchCalls=[];
+ const format=row=>({sessionId:row.id,title:row.title,target:row.target,draftCount:row.draftCount,createdAt:row.createdAt,updatedAt:row.updatedAt,active:row.id===activeId});
+ let workspace;
+ async function uiSwitch(id){
+  await store.save(activeId,workspace.exportSession());
+  const {state}=await store.load(id);
+  await store.setActive(id);
+  activeId=id;bin=store.recycleBin(id);
+  await workspace.loadSession(state);
+ }
+ const sessionsApi={
+  async current(){
+   const rows=await store.list();
+   const row=rows.find(r=>r.id===activeId);
+   return row?{...format(row),target:workspace.exportSession().target,draftCount:workspace.list().length}:null;
+  },
+  async list(){
+   await store.save(activeId,workspace.exportSession());
+   const rows=await store.list();
+   return {activeSessionId:activeId,sessions:rows.map(format)};
+  },
+  async create(title){
+   await store.save(activeId,workspace.exportSession());
+   const meta=await store.create({title,target:workspace.exportSession().target});
+   activeId=meta.id;bin=store.recycleBin(activeId);
+   await workspace.loadSession({target:meta.target,serial:0,assets:[]});
+   return format(meta);
+  },
+  async switchTo(id,options={}){
+   switchCalls.push([id,options]);
+   await store.save(activeId,workspace.exportSession());
+   const {meta,state}=await store.load(id);
+   await store.setActive(id);
+   activeId=id;bin=store.recycleBin(id);
+   await workspace.loadSession(state);
+   return format(meta);
+  },
+  async rename(id,title){
+   const meta=await store.rename(id??activeId,title);
+   return format(meta);
+  },
+  async remove(id){
+   const {remaining}=await store.remove(id);
+   if(id===activeId){
+    const next=remaining[0]??await store.create({target:'reframed'});
+    activeId=next.id;bin=store.recycleBin(activeId);
+    await workspace.loadSession((await store.load(activeId)).state);
+   }
+   const rows=await store.list();
+   return {deleted:id,activeSession:format(rows.find(r=>r.id===activeId)),sessions:rows.map(format)};
+  }
+ };
+ const ctx=await buildLinkedWorkspace({
+  templates:{palette:async()=>new Uint8Array(1024),templates:async()=>[]},
+  trial:{stop(){trialStops++;}},
+  onPenAction(){penActions++;},
+  recycle:(info,copy)=>bin.add(info,copy),
+  recycleBin:{list:()=>bin.list(),restore:id=>bin.restore(id,s=>workspace.recover(s)),eraseMany:ids=>bin.eraseMany(ids),clear:()=>bin.clear()},
+  sessions:sessionsApi
+ });
+ workspace=ctx.workspace;
+ const {call}=ctx;
+
+ // Every session-scoped tool exposes optional sessionId; global and session-management tools do not.
+ const untargeted=new Set(['editor_target','list_sessions','create_session','switch_session','rename_session','delete_session','pet_breeds','list_asset_templates']);
+ for(const entry of workspace.tools){
+  const hasSessionProp='sessionId' in entry.inputSchema.properties;
+  if(['switch_session','rename_session','delete_session'].includes(entry.name))assert.equal(hasSessionProp,true,entry.name);
+  else assert.equal(hasSessionProp,!untargeted.has(entry.name),entry.name);
+  if(!untargeted.has(entry.name))assert.ok(!(entry.inputSchema.required??[]).includes('sessionId'),entry.name);
+ }
+
+ // Switch to Session 2 via MCP, then simulate the player clicking Session 3 in the UI.
+ await call('switch_session',{sessionId:second.id});
+ assert.equal(activeId,second.id);
+ await uiSwitch(third.id);
+ assert.equal(activeId,third.id);
+
+ // An untargeted tool call must refuse before modifying Session 3 or touching the pen/trial.
+ const stopsBefore=trialStops,penBefore=penActions;
+ await assert.rejects(
+  call('create_texture',{name:'Leaked',rows:['a'],colors:{a:'#112233'}}),
+  err=>err.message.includes('Session 2')&&err.message.includes(second.id)&&err.message.includes('Session 3')&&err.message.includes(third.id)
+ );
+ await assert.rejects(call('list_drafts'),/Active session changed/);
+ await assert.rejects(call('pen_clear'),/Active session changed/);
+ await assert.rejects(call('rename_session',{title:'Wrong Session'}),/Active session changed/);
+ assert.equal(trialStops,stopsBefore);
+ assert.equal(penActions,penBefore);
+ assert.deepEqual(workspace.list(),[]);
+
+ // Global catalog tools and explicit-sessionId rename remain usable.
+ await call('list_asset_templates',{kind:'toy'});
+ const renamed=await call('rename_session',{sessionId:second.id,title:'Silverfish Session'});
+ assert.equal(renamed.session.title,'Silverfish Session');
+ assert.equal(activeId,third.id);
+
+ // Explicit sessionId targets Session 2 automatically without touching Session 3.
+ const created=await call('create_texture',{name:'Scale',rows:['a.','.a'],colors:{a:'#6a6a6a'},transparent:'.',sessionId:second.id});
+ assert.equal(activeId,second.id);
+ assert.deepEqual(switchCalls.at(-1),[second.id,{fromMcp:true,preview:false}]);
+ assert.deepEqual((await call('list_drafts',{sessionId:second.id})).map(d=>d.assetId),[created.assetId]);
+ assert.deepEqual(await call('list_drafts',{sessionId:third.id}),[]);
+ assert.equal(activeId,third.id);
+
+ // If the player deletes MCP's tracked session in the UI, untargeted calls report that it is gone.
+ await call('switch_session',{sessionId:second.id});
+ await sessionsApi.remove(second.id);
+ assert.notEqual(activeId,second.id);
+ await assert.rejects(call('list_drafts'),new RegExp(second.id+'.*no longer active'));
+
+ // Re-syncing via editor_target or restarting MCP adopts the currently active UI session.
+ const synced=await call('editor_target');
+ assert.equal(synced.session.sessionId,activeId);
+ assert.ok(Array.isArray(await call('list_drafts')));
+
+ const beforeReset=activeId;
+ await uiSwitch(beforeReset===first.meta.id?third.id:first.meta.id);
+ workspace.resetMcpSession();
+ assert.ok(Array.isArray(await call('list_drafts')));
+});
+
+test('in-flight async staging fails cleanly if another session loads before completion',async()=>{
+ let releaseRecycle;
+ const {workspace,call}=await buildLinkedWorkspace({
+  recycle:()=>new Promise(resolve=>{releaseRecycle=resolve;})
+ });
+ const first=await call(...texture);
+ const pendingDiscard=workspace.drop(first.assetId);
+ // Loading a different session while an async discard is awaiting Recycle Bin leaves the new session intact.
+ await workspace.loadSession({target:'reframed',serial:0,assets:[]});
+ const inNewSession=await call('create_texture',{name:'Fresh',rows:['aa','aa'],colors:{a:'#334455'}});
+ assert.equal(inNewSession.assetId,first.assetId);
+ releaseRecycle();
+ await pendingDiscard;
+ assert.deepEqual(workspace.list().map(row=>row.name),['Fresh.bmp']);
 });
 
 test('editorSessionsPanel renders collapsible session history with New, Rename, Delete and keyboard navigation',()=>{

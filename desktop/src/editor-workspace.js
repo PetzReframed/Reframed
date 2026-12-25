@@ -26,7 +26,10 @@ const integer=(minimum,maximum)=>({type:'integer',minimum,maximum});
 const assetId={type:'string',pattern:'^draft-[0-9]+$'};
 const recycleId={type:'string',minLength:1,maxLength:64};
 const sessionId={type:'string',minLength:1,maxLength:64};
+const targetSessionId={...sessionId,description:'Optional workbench session ID from editor_target or list_sessions. Targets that session (switching to it if needed) instead of relying on whichever session is open in the UI.'};
 const sessionTitle={type:'string',minLength:1,maxLength:80};
+const globalTools=new Set(['pet_breeds','list_asset_templates']);
+const untargetedTools=new Set([...globalTools,'editor_target','list_sessions','create_session','switch_session','rename_session','delete_session']);
 const paletteChoice={anyOf:[assetId,{const:'original'}]};
 const tool=(name,description,properties={},required=[])=>({
  name,description,inputSchema:{type:'object',properties,required,additionalProperties:false}
@@ -179,11 +182,13 @@ function checkTextureNames(files){
   throw Error('Each linked texture revision must have a distinct filename.');
 }
 
-export function createWorkspace({application,templates,pen,trial,change,saveDraft,recycle,recycleBin,sessions,fail}){
+export function createWorkspace({application,templates,pen,trial,change,saveDraft,recycle,recycleBin,sessions,onPenAction,fail}){
  const drafts=new Map(),positions=new Map(),transfers=createTransfers(),discarding=new Set();
  const centeredPet={x:320,y:352,size:234};
  let target='reframed';
  let serial=0;
+ let sessionEpoch=0;
+ let mcpSessionId=null;
  function get(id,kind){
   const asset=drafts.get(id);
   if(!asset||kind&&asset.kind!==kind)throw Error('Choose an existing '+(kind??'asset')+' draft.');
@@ -193,10 +198,11 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   return copy.assets.reduce((sum,item)=>sum+item.bytes.length+(item.legacyOriginal?.length??0),0);
  }
  function drop(id){
-  const item=get(id);
+  const item=get(id),epoch=sessionEpoch;
   const users=[...drafts.values()].filter(draft=>supportFor(draft).includes(item));
   if(users.length)throw Error('Still linked to '+users.map(draft=>draft.name+' ('+draft.assetId+')').join(', ')+'. Discard those drafts first.');
   function remove(){
+   if(sessionEpoch!==epoch)return;
    drafts.delete(id);
    clear(id);
    for(const [other,position] of positions)if(position.paletteId===id||position.textureId===id)clear(other);
@@ -363,7 +369,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
  async function restore({target:game,assets},recovering=false){
   if(!recovering&&drafts.size)throw Error('Open saved drafts in an empty editor.');
   if(!Array.isArray(assets)||!assets.length||assets.length>limits.drafts)throw Error('Invalid saved draft count.');
-  const start=serial,previous=target,count=drafts.size,pending=new Map(),used=new Set();
+  const start=serial,previous=target,epoch=sessionEpoch,count=drafts.size,pending=new Map(),used=new Set();
   if(count+assets.length>limits.drafts)throw Error('Draft storage is full. Discard an unused draft.');
   const sizeBox={size:draftSize(drafts.values())};
   for(const saved of assets){
@@ -375,7 +381,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   // private drafts enter the workbench, even from a malformed collection.
   if(used.size!==pending.size-1)throw Error('Unexpected unlinked saved draft.');
   checkTextureNames([...pending.values()]);
-  if(serial!==start||drafts.size!==count||target!==previous)throw Error('The editor changed. Open the saved draft again.');
+  if(serial!==start||drafts.size!==count||target!==previous||sessionEpoch!==epoch)throw Error('The editor changed. Open the saved draft again.');
   if(!recovering)setTarget(game);
   for(const item of pending.values())registerDraft(drafts,item);
   serial+=pending.size;
@@ -405,6 +411,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    }
    checkTextureNames([...deps].map(id=>byId.get(id)));
   }
+  sessionEpoch++;
   clear();
   transfers.clear();
   drafts.clear();
@@ -414,6 +421,41 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   for(const item of pending.values())registerDraft(drafts,item);
   return {target,serial,count:drafts.size};
  }
+ async function activeSession(){
+  if(!sessions)return null;
+  if(sessions.current)return sessions.current();
+  const {activeSessionId:id,sessions:rows}=await sessions.list();
+  return rows.find(row=>row.sessionId===id)??null;
+ }
+ async function sessionChangedError(expectedId,current){
+  const {sessions:rows}=await sessions.list();
+  const previous=rows.find(row=>row.sessionId===expectedId);
+  const now='"'+current.title+'" ('+current.sessionId+')';
+  if(previous){
+   return Error('Active session changed in the editor from "'+previous.title+'" ('+previous.sessionId+') to '+now+'. Pass sessionId to target a specific session, or call list_sessions or switch_session before continuing.');
+  }
+  return Error('Previous session ('+expectedId+') is no longer active; the editor is now on '+now+'. Pass sessionId to target a specific session, or call list_sessions or switch_session before continuing.');
+ }
+ async function ensureSession(requested,signal){
+  if(requested!==undefined){
+   if(!sessions)throw Error('Workbench sessions are unavailable.');
+   if(typeof requested!=='string'||!requested||requested.length>64)throw Error('Choose an existing session.');
+   const current=await activeSession();
+   abortIfClosed(signal);
+   if(!current||current.sessionId!==requested){
+    await sessions.switchTo(requested,{fromMcp:true,preview:false});
+    abortIfClosed(signal);
+   }
+   mcpSessionId=requested;
+   return;
+  }
+  if(!sessions)return;
+  const current=await activeSession();
+  abortIfClosed(signal);
+  if(!current)return;
+  if(mcpSessionId&&mcpSessionId!==current.sessionId)throw await sessionChangedError(mcpSessionId,current);
+  mcpSessionId=current.sessionId;
+ }
  const context={...templates,application,stage,get,supportFor,upload:transfers.upload,get target(){return target;}};
  const pet=createPetTools(context);
  const groups=[createPetTools,createAssetTools,createSoundTools,createExtraTools,createOutfitTools,createTraitTools].map(create=>({create,tools:create(context).tools}));
@@ -421,10 +463,17 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
  // Keep the game metadata separate from the artwork codecs. The same
  // optional fields can accompany a new import or an edit of an older draft.
  const toolsFor=game=>forTarget(catalog,game).map(entry=>{
-  if(!['edit_asset','edit_filmstrip','edit_toy_sprites','import_item_template','import_appearance','import_asset'].includes(entry.name))return entry;
-  const schema=entry.inputSchema;
-  return {...entry,description:entry.description+' For toys and clothing, set adjectives to match the design. Save finished work with save_draft.',
-   inputSchema:{...schema,properties:{...schema.properties,adjectives}}};
+  let next=entry;
+  if(['edit_asset','edit_filmstrip','edit_toy_sprites','import_item_template','import_appearance','import_asset'].includes(next.name)){
+   const schema=next.inputSchema;
+   next={...next,description:next.description+' For toys and clothing, set adjectives to match the design. Save finished work with save_draft.',
+    inputSchema:{...schema,properties:{...schema.properties,adjectives}}};
+  }
+  if(!untargetedTools.has(next.name)){
+   const schema=next.inputSchema;
+   next={...next,inputSchema:{...schema,properties:{...schema.properties,sessionId:targetSessionId}}};
+  }
+  return next;
  });
  const tools=toolsFor(target);
  function setTarget(value){
@@ -459,7 +508,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   return {...asset,trialStage:stage};
  }
  async function place(args,signal=idle,mode='pen_place'){
-  const play=mode==='pen_play',switching=mode==='pen_stage';
+  const play=mode==='pen_play',switching=mode==='pen_stage',epoch=sessionEpoch;
   const asset=get(args.assetId,play||switching?'pet':undefined);
   if(play&&args.loop!==undefined&&typeof args.loop!=='boolean')throw Error('Expected a boolean for loop.');
   if(asset.kind!=='pet'&&Object.keys(poseFields).some(key=>key in args))throw Error('Select a pet for pose controls.');
@@ -467,6 +516,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   if(asset.kind==='sound'||asset.kind==='music')throw Error('Select this sound pack in the workbench and press Play.');
   await trial.stop();
   abortIfClosed(signal);
+  if(sessionEpoch!==epoch)throw Error('The active session changed before this operation finished.');
   playback?.sync();
   const previous=positions.get(args.assetId);
   if(!previous&&positions.size>=12)throw Error('Clear space in the pen first.');
@@ -497,7 +547,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    pose:options.pose,depthOrder:options.depthOrder,shading:options.shading,globalFrame:args.globalFrame};
   if(play||switching&&previous?.playing!==undefined){
    const clip=await pet.prepareClip(asset,pose);
-   if(current!==revision||signal.aborted){clip.dispose();throw Error('Playback was cancelled.');}
+   if(current!==revision||signal.aborted||sessionEpoch!==epoch){clip.dispose();throw Error('Playback was cancelled.');}
    // The old clip may have advanced or ended while the other stage loaded.
    if(switching){
     playback?.sync();
@@ -523,6 +573,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    :isExtraKind(asset.kind)?renderExtra(asset,{frame:frame??0}):renderAsset(asset,{frame:frame??0,resource:options.resource,sequence:options.sequence,palette:palette?readPaletteFile(palette.bytes):asset.templateId||asset.petz4?await templates.palette():undefined,
       templateBytes:asset.templateId&&!asset.previewOnly?await templates.template(asset.kind,asset.templateId):undefined});
   abortIfClosed(signal);
+  if(sessionEpoch!==epoch)throw Error('The active session changed before this operation finished.');
   get(args.assetId);
   if(current!==revision)return;
   stopPlayback(args.assetId);
@@ -545,35 +596,92 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    if(prop.type==='string'&&typeof value!=='string')throw Error('Expected text for '+key+'.');
   }
   if(definition.properties.pose)checkPose(args);
-  if(name==='editor_target')return {content:[text(profile(target))]};
+  if(name==='editor_target'){
+   const info=profile(target);
+   if(sessions){
+    const current=await activeSession();
+    abortIfClosed(signal);
+    if(current){
+     info.session=current;
+     mcpSessionId=current.sessionId;
+    }
+   }
+   return {content:[text(info)]};
+  }
+  if(name==='list_sessions'){
+   if(!sessions)throw Error('Workbench sessions are unavailable.');
+   const listed=await sessions.list();
+   abortIfClosed(signal);
+   mcpSessionId=listed.activeSessionId??null;
+   return {content:[text(listed)]};
+  }
+  if(name==='create_session'){
+   if(!sessions)throw Error('Workbench sessions are unavailable.');
+   await trial.stop();
+   abortIfClosed(signal);
+   const session=await sessions.create(args.title);
+   mcpSessionId=session?.sessionId??null;
+   return {content:[text({session,drafts:list()})]};
+  }
+  if(name==='switch_session'){
+   if(!sessions)throw Error('Workbench sessions are unavailable.');
+   await trial.stop();
+   abortIfClosed(signal);
+   const session=await sessions.switchTo(args.sessionId,{fromMcp:true});
+   mcpSessionId=session?.sessionId??null;
+   return {content:[text({session,drafts:list()})]};
+  }
+  if(name==='rename_session'){
+   if(!sessions)throw Error('Workbench sessions are unavailable.');
+   if(args.sessionId===undefined)await ensureSession(undefined,signal);
+   const session=await sessions.rename(args.sessionId,args.title);
+   return {content:[text({session})]};
+  }
+  if(name==='delete_session'){
+   if(!sessions)throw Error('Workbench sessions are unavailable.');
+   await trial.stop();
+   abortIfClosed(signal);
+   const result=await sessions.remove(args.sessionId,{fromMcp:true});
+   mcpSessionId=result.activeSession?.sessionId??null;
+   return {content:[text({...result,drafts:list()})]};
+  }
+  let toolArgs=args;
+  if(!globalTools.has(name)){
+   const {sessionId:requestedSession,...rest}=args;
+   await ensureSession(requestedSession,signal);
+   toolArgs=requestedSession===undefined?args:rest;
+  }
+  if(['pen_place','pen_play','pen_stage','pen_end','pen_run','pen_clear'].includes(name))onPenAction?.();
   if(name==='pen_end'){playback?.sync();stopPlayback();}
-  if(name==='edit_asset'&&args.breedPicture?.petAssetId!==undefined||
-     ['pen_end','pen_clear','discard_draft','restore_draft','create_session','switch_session','delete_session','request_install','pet_create','pet_breeds','pet_portrait','pet_views','pet_poses','pet_measure'].includes(name)||name==='pet_scale'&&args.height!==undefined){
+  if(name==='edit_asset'&&toolArgs.breedPicture?.petAssetId!==undefined||
+     ['pen_end','pen_clear','discard_draft','restore_draft','request_install','pet_create','pet_breeds','pet_portrait','pet_views','pet_poses','pet_measure'].includes(name)||name==='pet_scale'&&toolArgs.height!==undefined){
    await trial.stop();
    abortIfClosed(signal);
   }
+  const epoch=sessionEpoch;
   const group=groups.find(group=>group.tools.some(tool=>tool.name===name));
   // A late response from a stopped client must not publish a new draft.
-  const {adjectives:values,...artwork}=args;
+  const {adjectives:values,...artwork}=toolArgs;
   const session={...context,measurePet:pet.measurePet,renderPet:pet.renderPet,stage:asset=>{
    abortIfClosed(signal);
+   if(sessionEpoch!==epoch)throw Error('The active session changed before this operation finished.');
    if(values===undefined)return stage(asset);
    return stage({...asset,adjectives:{...asset.adjectives,...checkedItemAdjectives(asset.kind,values)}});
   }};
   if(transferTools.some(tool=>tool.name===name))return {content:[text(await transfers.call(name,artwork,session))]};
-  if(portraitTools.some(tool=>tool.name===name))return petPictures(name,args,session,pet,signal);
+  if(portraitTools.some(tool=>tool.name===name))return petPictures(name,toolArgs,session,pet,signal);
   if(group){
    const result=await group.create(session).call(name,artwork);
    if(values!==undefined&&result.assetId)result.adjectives=get(result.assetId).adjectives;
    if(name==='pet_breeds')result.breeds=breedsForTarget(result.breeds,target);
    return {content:[text(result)]};
   }
-  const {assetId:id}=args;
+  const {assetId:id}=toolArgs;
   if(name==='inspect_item_adjectives'||name==='edit_item_adjectives'){
-   const {templateId,kind='toy'}=args;
+   const {templateId,kind='toy'}=toolArgs;
    if((id===undefined)===(templateId===undefined))throw Error('Choose one assetId or templateId.');
    let item;
-   if(id!==undefined)item=get(id,args.kind);
+   if(id!==undefined)item=get(id,toolArgs.kind);
    else{
     if(target==='petz4')throw Error('Import a Petz 4 template and choose its assetId.');
     const row=(await templates.templates(kind)).find(row=>row.id===templateId);
@@ -598,9 +706,9 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
     breedAssetId:saved.breedDraft,target:copy.target,files:copy.assets.length})]};
   }
   if(name==='pen_run'){
-   const {toyId,toyTemplateId,supportIds=[],lockInput=false}=args;
+   const {toyId,toyTemplateId,supportIds=[],lockInput=false}=toolArgs;
    if(typeof lockInput!=='boolean')throw Error('Expected a boolean for lockInput.');
-   const hexOptions=copyTrialHexOptions(args.hexOptions);
+   const hexOptions=copyTrialHexOptions(toolArgs.hexOptions);
    if(!Array.isArray(supportIds)||supportIds.length>16||new Set(supportIds).size!==supportIds.length||supportIds.includes(toyId))
     throw Error('Choose up to 16 distinct supporting drafts.');
    if(toyTemplateId!==undefined&&toyId!==undefined)throw Error('Use either toyId or toyTemplateId.');
@@ -608,11 +716,11 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
     throw Error('Choose a stock toy marked liveTrial.');
    const asset=get(id),alone=asset.kind==='toy';
    if(!alone&&asset.kind!=='pet')throw Error('Choose a pet or toy draft.');
-   if(alone&&args.stage!==undefined)throw Error('Choose a pet to set the trial age.');
+   if(alone&&toolArgs.stage!==undefined)throw Error('Choose a pet to set the trial age.');
    if(alone&&(toyId!==undefined||toyTemplateId!==undefined))throw Error('Choose one toy per trial.');
    const toy=alone?asset:toyTemplateId!==undefined?{kind:'toy',templateId:toyTemplateId,stock:true}:toyId===undefined?undefined:get(toyId,'toy');
    if(toy&&!toy.stock&&!toy.liveTrial)throw Error('This toy only supports a still preview.');
-   const {itemPalettes=[]}=args;
+   const {itemPalettes=[]}=toolArgs;
    if(!Array.isArray(itemPalettes)||itemPalettes.length>18)throw Error('Choose up to 18 item palettes.');
    const resolve=id=>id===undefined?undefined:id==='original'?'':get(id,'palette');
    const items=itemPalettes.map(row=>{
@@ -624,7 +732,8 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    const support=supportFor(asset,supportIds,toy);
    if(alone&&support.some(file=>file.kind!=='texture'))throw Error('Only textures can support a toy on its own. Use itemPalettes for colors.');
    stopPlayback();
-   const result=await trial.run(alone?null:trialPet(asset,args.stage),toy,signal,support,items,hexOptions,lockInput);
+   if(asset.kind==='pet'||asset.liveTrial)change('running',id);
+   const result=await trial.run(alone?null:trialPet(asset,toolArgs.stage),toy,signal,support,items,hexOptions,lockInput);
    const content=[text(result)];
    if(alone){
     const frame=await trial.view();
@@ -634,12 +743,12 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    return {content};
   }
   if(name==='pen_watch'){
-   const {tick,data}=await trial.view(args);
+   const {tick,data}=await trial.view(toolArgs);
    abortIfClosed(signal);
    return {content:[text({tick}),{type:'image',mimeType:'image/png',data}]};
   }
   if(name==='pen_play'||name==='pen_stage'){
-   const position=await place(args,signal,name);
+   const position=await place(toolArgs,signal,name);
    if(!position)throw Error('The preview changed.');
    const result=name==='pen_stage'?{...position,stage:position.stage??'saved'}:position;
    return {content:[text(result),{type:'image',mimeType:'image/png',data:pen.image()}]};
@@ -651,7 +760,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   }
   if(name==='restore_draft'){
    if(!recycleBin)throw Error('Recycle Bin is unavailable.');
-   const {recycleId:one,recycleIds:many}=args;
+   const {recycleId:one,recycleIds:many}=toolArgs;
    if((one===undefined)===(many===undefined))throw Error('Choose recycleId or recycleIds.');
    const ids=one!==undefined?[one]:many;
    if(!Array.isArray(ids)||!ids.length||ids.length>32||new Set(ids).size!==ids.length||ids.some(v=>typeof v!=='string'||!v))
@@ -666,7 +775,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   }
   if(name==='delete_recycled_draft'){
    if(!recycleBin)throw Error('Recycle Bin is unavailable.');
-   const {recycleId:one,recycleIds:many,all}=args;
+   const {recycleId:one,recycleIds:many,all}=toolArgs;
    const modes=(one!==undefined?1:0)+(many!==undefined?1:0)+(all===true?1:0);
    if(modes!==1||all!==undefined&&typeof all!=='boolean')throw Error('Choose recycleId, recycleIds, or all: true.');
    let deleted;
@@ -680,34 +789,10 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    const remaining=(await recycleBin.list()).length;
    return {content:[text({deleted,remaining})]};
   }
-  if(name==='list_sessions'){
-   if(!sessions)throw Error('Workbench sessions are unavailable.');
-   return {content:[text(await sessions.list())]};
-  }
-  if(name==='create_session'){
-   if(!sessions)throw Error('Workbench sessions are unavailable.');
-   const session=await sessions.create(args.title);
-   return {content:[text({session,drafts:list()})]};
-  }
-  if(name==='switch_session'){
-   if(!sessions)throw Error('Workbench sessions are unavailable.');
-   const session=await sessions.switchTo(args.sessionId,{fromMcp:true});
-   return {content:[text({session,drafts:list()})]};
-  }
-  if(name==='rename_session'){
-   if(!sessions)throw Error('Workbench sessions are unavailable.');
-   const session=await sessions.rename(args.sessionId,args.title);
-   return {content:[text({session})]};
-  }
-  if(name==='delete_session'){
-   if(!sessions)throw Error('Workbench sessions are unavailable.');
-   const result=await sessions.remove(args.sessionId,{fromMcp:true});
-   return {content:[text({...result,drafts:list()})]};
-  }
   if(name==='pen_view'||name==='list_drafts')playback?.sync();
-  if(name==='pen_place')await place(args,signal);
+  if(name==='pen_place')await place(toolArgs,signal);
   if(name==='discard_draft'){
-   const {assetIds}=args;
+   const {assetIds}=toolArgs;
    if((id===undefined)===(assetIds===undefined))throw Error('Choose assetId or assetIds.');
    if(assetIds!==undefined){
     if(!Array.isArray(assetIds)||!assetIds.length||assetIds.length>32||new Set(assetIds).size!==assetIds.length||assetIds.some(v=>typeof v!=='string'||!/^draft-[0-9]+$/.test(v)))
@@ -728,7 +813,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    }
    return {content:[text(details)]};
   }
-  const content=[text(list(name==='list_drafts'?args.folder:undefined))];
+  const content=[text(list(name==='list_drafts'?toolArgs.folder:undefined))];
   if(name==='pen_place'||name==='pen_view'){
    const data=trial.running?(await trial.view()).data:pen.image();
    abortIfClosed(signal);
@@ -737,9 +822,10 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   return {content};
  }
  return {tools,invoke,get,drop,dropMany,place,clear,list,trialPet,stopPlayback,validate,setTarget,supportFor,snapshot,exportSession,loadSession,restore,recover:copy=>restore(copy,true),clearUploads:transfers.clear,
+  resetMcpSession(){mcpSessionId=null;},
   get accept(){return Object.keys(openTypes(target)).join(',');},
   async openFile(name,bytes,folder){
-   const selected=target,kind=openTypes(target,folder)[name.slice(name.lastIndexOf('.')).toLowerCase()];
+   const selected=target,epoch=sessionEpoch,kind=openTypes(target,folder)[name.slice(name.lastIndexOf('.')).toLowerCase()];
    if(!kind)throw Error('Choose a supported file for the selected game.');
    if(kind==='pet')return this.importPet(name,bytes);
    let asset;
@@ -748,7 +834,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
     try{asset=await appearanceDraft({...templates,target:selected},name,bytes);}
     catch{asset=previewToy(name,bytes);}
    }else asset=await reopen({kind,name,bytes},selected,templates);
-   if(selected!==target)throw Error('The game target changed. Open the file again.');
+   if(selected!==target||epoch!==sessionEpoch)throw Error('The active session or game target changed. Open the file again.');
    return stage(asset);
   },
   exportFile:id=>targetFile(get(id),target),exportBundle:id=>bundle({...context,target},[id]),importPet(name,bytes){

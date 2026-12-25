@@ -238,7 +238,11 @@ function openEditor(env,templates,installer,library,snapshot){
   closeHelp();
   input.cancel();
   try{
-   try{await Promise.all([server.stop(),trial.stop(),flushSession().catch(()=>{})]);}
+   try{
+    await Promise.all([server.stop(),trial.stop()]);
+    await sessionOp.catch(()=>{});
+    await flushSession().catch(()=>{});
+   }
    finally{await game.assetTrial.close();}
   }finally{win.close();}
  };
@@ -278,13 +282,32 @@ function openEditor(env,templates,installer,library,snapshot){
  const body=element(panel,'main');
  const sidebar=element(body,'section');
  const store=globalThis.indexedDB?editorSessions():null;
- let activeSessionId=null,sessionRows=[],hydrating=false,dirty=false,persistChain=Promise.resolve(),switchingSession=false,bulkUpdating=false;
+ let activeSessionId=null,sessionRows=[],hydrating=false,dirty=false,persistChain=Promise.resolve(),sessionOp=Promise.resolve(),switchingSession=false,pendingUiSessionOp=false,bulkUpdating=false;
+ function serializeSessionOp(work){
+  const run=sessionOp.then(work,work);
+  sessionOp=run.then(()=>{},()=>{});
+  return run;
+ }
+ function runUiSessionOp(work){
+  if(!store)return Promise.reject(Error('Workbench sessions are unavailable.'));
+  if(pendingUiSessionOp||switchingSession)return Promise.reject(Error('A session switch is already in progress.'));
+  pendingUiSessionOp=true;
+  sessionPanel.setBusy(true);
+  return serializeSessionOp(async()=>{
+   if(closing)return;
+   return work();
+  }).finally(()=>{
+   pendingUiSessionOp=false;
+   if(!switchingSession)sessionPanel.setBusy(false);
+   controls(!end.hidden);
+  });
+ }
  const formatSession=row=>row&&({sessionId:row.id,title:row.title,target:row.target,draftCount:row.draftCount,createdAt:row.createdAt,updatedAt:row.updatedAt,active:row.id===activeSessionId});
  const sessionPanel=editorSessionsPanel(sidebar,{
-  onSelect:id=>void switchSession(id).catch(fail),
-  onCreate:()=>void createNewSession().catch(fail),
+  onSelect:id=>void runUiSessionOp(()=>switchSessionCore(id)).catch(fail),
+  onCreate:()=>void runUiSessionOp(()=>createNewSessionCore()).catch(fail),
   onRename:()=>{try{askRenameSession();}catch(error){fail(error);}},
-  onDelete:()=>void deleteSession().catch(fail)
+  onDelete:()=>void requestDeleteSession().catch(fail)
  });
  if(!store)sessionPanel.element.hidden=true;
  const heading=bar(sidebar);
@@ -761,13 +784,13 @@ function openEditor(env,templates,installer,library,snapshot){
    list.setTarget(target.value,initialFolder);
   }finally{hydrating=false;}
  }
- async function switchSession(id,{fromMcp=false}={}){
+ async function switchSessionCore(id,{fromMcp=false,preview=true}={}){
   if(!store)throw Error('Workbench sessions are unavailable.');
   if(switchingSession)throw Error('A session switch is already in progress.');
   if(id===activeSessionId){
    const current=sessionRows.find(row=>row.id===id)??(await store.list()).find(row=>row.id===id);
    if(!current)throw Error('Choose an existing session.');
-   return formatSession(current);
+   return {...formatSession(current),target:target.value,draftCount:workspace.list().length};
   }
   switchingSession=true;
   sessionPanel.setBusy(true);
@@ -788,12 +811,12 @@ function openEditor(env,templates,installer,library,snapshot){
    await refreshSessions();
    const items=workspace.list();
    if(items.length)list.select(items.at(-1).assetId);
-   select(true);
+   select(preview);
    if(!fromMcp)report('Switched to '+meta.title+'.');
    return formatSession(meta);
-  }finally{switchingSession=false;sessionPanel.setBusy(false);controls(!end.hidden);}
+  }finally{switchingSession=false;if(!pendingUiSessionOp)sessionPanel.setBusy(false);controls(!end.hidden);}
  }
- async function createNewSession(title,{fromMcp=false}={}){
+ async function createNewSessionCore(title,{fromMcp=false}={}){
   if(!store)throw Error('Workbench sessions are unavailable.');
   if(switchingSession)throw Error('A session switch is already in progress.');
   switchingSession=true;
@@ -813,7 +836,7 @@ function openEditor(env,templates,installer,library,snapshot){
    select(true);
    if(!fromMcp)report('Started '+meta.title+'.');
    return formatSession(meta);
-  }finally{switchingSession=false;sessionPanel.setBusy(false);controls(!end.hidden);}
+  }finally{switchingSession=false;if(!pendingUiSessionOp)sessionPanel.setBusy(false);controls(!end.hidden);}
  }
  async function renameSession(id,title){
   if(!store)throw Error('Workbench sessions are unavailable.');
@@ -849,13 +872,21 @@ function openEditor(env,templates,installer,library,snapshot){
   box.focus();
   box.select();
  }
- async function deleteSession(id,{fromMcp=false}={}){
+ async function requestDeleteSession(){
+  if(!store)throw Error('Workbench sessions are unavailable.');
+  if(pendingUiSessionOp||switchingSession)throw Error('A session switch is already in progress.');
+  const targetId=activeSessionId;
+  const existing=sessionRows.find(row=>row.id===targetId)??(await store.list()).find(row=>row.id===targetId);
+  if(!existing)throw Error('Choose an existing session.');
+  if(!window.confirm('Delete session "'+existing.title+'" and its Recycle Bin? This cannot be undone.'))return;
+  return runUiSessionOp(()=>deleteSessionCore(targetId,{fromMcp:false}));
+ }
+ async function deleteSessionCore(id,{fromMcp=false}={}){
   if(!store)throw Error('Workbench sessions are unavailable.');
   if(switchingSession)throw Error('A session switch is already in progress.');
   const targetId=id??activeSessionId;
   const existing=sessionRows.find(row=>row.id===targetId)??(await store.list()).find(row=>row.id===targetId);
   if(!existing)throw Error('Choose an existing session.');
-  if(!fromMcp&&!window.confirm('Delete session "'+existing.title+'" and its Recycle Bin? This cannot be undone.'))return;
   switchingSession=true;
   sessionPanel.setBusy(true);
   try{
@@ -891,9 +922,9 @@ function openEditor(env,templates,installer,library,snapshot){
    select(true);
    if(!fromMcp)report('Deleted session '+existing.title+'.');
    return {deleted:targetId,activeSession:formatSession(nextMeta),sessions:sessionRows.map(formatSession)};
-  }finally{switchingSession=false;sessionPanel.setBusy(false);controls(!end.hidden);}
+  }finally{switchingSession=false;if(!pendingUiSessionOp)sessionPanel.setBusy(false);controls(!end.hidden);}
  }
- const workspace=createWorkspace({templates,pen,trial,fail,saveDraft:saveCopy,application:env.application,async recycle(meta,snapshot){
+ const workspace=createWorkspace({templates,pen,trial,fail,saveDraft:saveCopy,application:env.application,onPenAction(){selection++;input.cancel();},async recycle(meta,snapshot){
   await bin.add(meta,snapshot);
   await refreshBin();
  },recycleBin:{
@@ -918,17 +949,25 @@ function openEditor(env,templates,installer,library,snapshot){
    return deleted;
   }
  },sessions:store&&{
+  async current(){
+   const row=sessionRows.find(item=>item.id===activeSessionId)??(await store.list()).find(item=>item.id===activeSessionId);
+   return row?{...formatSession(row),target:target.value,draftCount:workspace.list().length}:null;
+  },
   async list(){
    await flushSession();
    const rows=await store.list();
    return {activeSessionId,sessions:rows.map(formatSession)};
   },
-  create:title=>createNewSession(title,{fromMcp:true}),
-  switchTo:(id,options)=>switchSession(id,options),
+  create:title=>createNewSessionCore(title,{fromMcp:true}),
+  switchTo:(id,options)=>switchSessionCore(id,options),
   rename:(id,title)=>renameSession(id,title),
-  remove:(id,options)=>deleteSession(id,options)
+  remove:(id,options)=>deleteSessionCore(id,options)
  },change(event,id){
   showZoom();
+  if(event==='running'){
+   if(!bulkUpdating){list.select(id);select();}
+   return;
+  }
   if(event==='added'){list.add(workspace.get(id));scheduleSave();}
   if(event==='removed'){
    const selected=list.value===id;
@@ -961,21 +1000,18 @@ function openEditor(env,templates,installer,library,snapshot){
   selected:selectedDraft,
   place:workspace.place,fail
  });
- const server=editorConnection({tools:workspace.tools,invoke:async(...args)=>{
+ const server=editorConnection({tools:workspace.tools,invoke:(...args)=>serializeSessionOp(async()=>{
+  const [name,params,signal]=args;
   if(closing)throw Error('The editor is closing.');
-  if(['pen_place','pen_play','pen_stage','pen_end','pen_run','pen_clear'].includes(args[0]))input.cancel();
-  if(args[0]==='pen_run'&&workspace.list().some(item=>(item.kind==='pet'||item.liveTrial)&&item.assetId===args[1]?.assetId)){
-   list.select(args[1].assetId);
-   select();
-  }
-  report('Client requested '+args[0]+'.');
+  if(signal?.aborted)throw Error('The editor session ended.');
+  report('Client requested '+name+'.');
   try{
-   const result=await workspace.invoke(...args);
-   if(args[0]==='pen_clear')showZoom();
+   const result=await workspace.invoke(name,params,signal);
+   if(name==='pen_clear')showZoom();
    return result;
   }
   catch(error){fail(error);throw error;}
- },disconnected(error){
+ }),disconnected(error){
   connected(null);
   void trial.stop().catch(fail);
   fail(error);
@@ -983,6 +1019,7 @@ function openEditor(env,templates,installer,library,snapshot){
  function connected(info){
   hideCopy();
   credentials=info;
+  workspace.resetMcpSession();
   if(!info){workspace.stopPlayback();workspace.clearUploads();}
   target.disabled=!!info;
   toggle.textContent=info?'Stop MCP':'Start MCP';
