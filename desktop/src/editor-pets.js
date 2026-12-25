@@ -385,6 +385,7 @@ export function createPetTools(context) {
     if (typeof id !== "string" || !id) throw new Error("Choose a staged breed ID.");
     const draft = await context.get(id);
     if (!["cat", "dog"].includes(draft?.kind) || draft.petz4) throw new Error("Choose a Petz 5 or Reframed cat or dog breed.");
+    if (draft.previewOnly) throw new Error("Custom breeds opened for preview only cannot be used to create pets.");
     const info = inspectCustomBreedFile(draft.name, draft.bytes);
     if (info.petz4 || info.species !== draft.kind) throw new Error("Incompatible breed draft.");
     return { draft, info };
