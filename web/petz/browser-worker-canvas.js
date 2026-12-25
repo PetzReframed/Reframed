@@ -160,10 +160,12 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{},sendPose=()=>
    }
    if(!state.rgba)return new Uint8ClampedArray(sw*sh*4);
    if(state.rgba.length!==cw*ch*4){flushOffscreen();return null;}
-   const out=new Uint8ClampedArray(sw*sh*4),src=state.rgba,rowBytes=sw*4;
+   const src=state.rgba,rowBytes=sw*4;
    if(sw===cw&&x===0){
-    out.set(src.subarray(y*cw*4,(y+sh)*cw*4),0);
-   }else if(rowBytes<=64&&out.byteOffset%4===0&&src.byteOffset%4===0){
+    return src.slice(y*cw*4,(y+sh)*cw*4);
+   }
+   const out=new Uint8ClampedArray(sw*sh*4);
+   if(rowBytes<=64&&out.byteOffset%4===0&&src.byteOffset%4===0){
     const dstWords=new Uint32Array(out.buffer,out.byteOffset,sw*sh);
     const srcWords=state.rgbaWords??(state.rgbaWords=new Uint32Array(src.buffer,src.byteOffset,cw*ch));
     for(let r=0,dstIdx=0,srcIdx=y*cw+x;r<sh;r++,srcIdx+=cw){

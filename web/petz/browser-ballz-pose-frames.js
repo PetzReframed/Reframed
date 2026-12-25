@@ -208,6 +208,23 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
   return Array.from(owners,bytes=>[bytes,bytes.slice()]);
  }
  const rect=ballzPoseRect;
+ function stationaryPair(a,b){
+  if(!a||!b||a.count!==b.count||a.ox!==b.ox||a.oy!==b.oy||a.destination!==b.destination||a.ballz!==b.ballz)return false;
+  const aa=a.area,ba=b.area;
+  if(!aa||!ba||aa.left!==ba.left||aa.top!==ba.top||aa.width!==ba.width||aa.height!==ba.height)return false;
+  const ab=a.bounds,bb=b.bounds;
+  if(!ab||!bb||ab.field0!==bb.field0||ab.field4!==bb.field4||ab.field8!==bb.field8||ab.fieldc!==bb.fieldc)return false;
+  const af=a.frame,bf=b.frame,ap=a.points,bp=b.points,count=b.count;
+  if(!(af instanceof Uint8Array)||!(bf instanceof Uint8Array)||!(ap instanceof Uint8Array)||!(bp instanceof Uint8Array))return false;
+  const radiiEnd=0x144+count*2,pointsEnd=count*10;
+  if(af.length<radiiEnd||bf.length<radiiEnd||ap.length<pointsEnd||bp.length<pointsEnd)return false;
+  for(let o=0;o<12;o++)if(af[o]!==bf[o])return false;
+  for(let o=0x144;o<radiiEnd;o++)if(af[o]!==bf[o])return false;
+  for(let at=0;at<pointsEnd;at+=10){
+   if(ap[at]!==bp[at]||ap[at+1]!==bp[at+1]||ap[at+2]!==bp[at+2]||ap[at+3]!==bp[at+3]||ap[at+4]!==bp[at+4]||ap[at+5]!==bp[at+5])return false;
+  }
+  return true;
+ }
 
  function observe(actor,ballz,frame,bounds,state,destination){
   if(rendering)return;
@@ -224,7 +241,10 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
   const count=(ballz.field150+ballz.field10c0)|0,points=frame.field544;
   if(count<=0||count>MAX_BALLS||!points)return;
   const surfaceBefore=heap.bytes(destination).slice(),m=mapping(destination,surfaceBefore);if(!m)return;
-  const sceneBefore=scenePosesActive&&!hasExposedSnapshots&&!inspectedActors?.has(actor)&&!sceneUnsupportedActors.has(actor)
+  const bnds={field0:bounds.field0,field4:bounds.field4,field8:bounds.field8,fieldc:bounds.fieldc};
+  const r=rect(bnds),area=clip(m,r.left,r.top,r.right,r.bottom);
+  const inspected=hasExposedSnapshots||Boolean(inspectedActors?.has(actor));
+  const sceneBefore=area!==null&&scenePosesActive&&!inspected&&!sceneUnsupportedActors.has(actor)
    ?snapshotBallzSceneBeforeDraw(world,heap,ballz,destination,state):null;
   // The replica has one palette. Repaint multi-palette outfits with the local pose renderer.
   const away=!sceneBefore&&!world.nativePetPalettes?.parts&&remote?.wants(actor,ballz)===true;
@@ -232,8 +252,8 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
   const privatePoints=privateFrame&&(away?privateWorkerSlice(points):ordinarySlice(points)),pointCopy=points.slice(0,count*POINT_BYTES);
   const stateSource=heap.bytes(state),privateState=!away&&privatePoints&&ordinarySlice(stateSource),stateCopy=stateSource.slice(0,STATE_BYTES);
   const snapshot={epoch,ballz,destination,count,surfaceBefore,ox:m.ox,oy:m.oy,replica:null,sceneBefore,scenePose:null,
-   frame:frameCopy,points:pointCopy,state:stateCopy,bounds:{field0:bounds.field0,field4:bounds.field4,field8:bounds.field8,fieldc:bounds.fieldc},
-   action:actor.execution?.field302c,ballzBefore:(away||sceneBefore)?null:heap.bytes(ballz).slice(),texturesBefore:(away||sceneBefore)?null:snapshotDrawingStorage(ballz,count),draws:[],area:null,under:null,native:null};
+   frame:frameCopy,points:pointCopy,state:stateCopy,bounds:bnds,
+   action:actor.execution?.field302c,ballzBefore:null,texturesBefore:null,draws:[],area,under:null,native:null};
   if(privateState)privateLocalSnapshots.add(snapshot);
   if(away&&privatePoints){
    if(!privateWorkerCoordinates){
@@ -242,16 +262,22 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
    }
    privateWorkerCoordinates.add(snapshot);
   }
-  const r=rect(snapshot.bounds);snapshot.area=clip(m,r.left,r.top,r.right,r.bottom);
-  let rowCapture;
-  if(snapshot.area){
-   if(captureRows(m,snapshot.area))rowCapture={...snapshot.area,rows:new Array(snapshot.area.height)};
-   snapshot.under=read(m,snapshot.area,undefined,rowCapture?.rows);
+  const entry=poses.get(actor),prevSnap=entry?.current??null;
+  if(entry&&exposed.has(entry)&&prevSnap)exposed.add(prevSnap);
+  const checkContinuity=away||(!sceneBefore&&area!==null&&scenePosesActive&&!inspected);
+  const prevContinuous=checkContinuity&&prevSnap!==null&&continuous(prevSnap,snapshot);
+  const needLocal=!away&&!sceneBefore&&(area!==null||inspected)&&(!scenePosesActive||inspected||(prevContinuous&&!stationaryPair(prevSnap,snapshot)));
+  if(needLocal){
+   snapshot.ballzBefore=heap.bytes(ballz).slice();
+   snapshot.texturesBefore=snapshotDrawingStorage(ballz,count);
   }
-  const entry=poses.get(actor);
-  if(entry&&exposed.has(entry)&&entry.current)exposed.add(entry.current);
-  poses.set(actor,{previous:entry?.current??null,current:snapshot});observed.add(actor);
-  if(away&&continuous(entry?.current,snapshot))snapshot.replica=remote.capture(actor,ballz,destination,stateCopy);
+  let rowCapture;
+  if(area){
+   if(captureRows(m,area))rowCapture={...area,rows:new Array(area.height)};
+   snapshot.under=read(m,area,undefined,rowCapture?.rows);
+  }
+  poses.set(actor,{previous:prevSnap,current:snapshot});observed.add(actor);
+  if(away&&prevContinuous)snapshot.replica=remote.capture(actor,ballz,destination,stateCopy);
   const shared=world.nextRandom;recording={actor,shared,snapshot,m,rowCapture,unlock:away?remote.recordLocks():null};
   spent+=performance.now()-drawStarted;
   world.nextRandom=()=>{const value=shared();snapshot.draws.push(value);return value;};
@@ -453,6 +479,7 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
    expose(entry);return entry??null;
   },
   continuous:actor=>{const entry=poses.get(actor);return entryContinuous(entry,entry?.previous,entry?.current);},
+  stationary:actor=>{const entry=poses.get(actor);return Boolean(entry?.previous&&entry?.current&&stationaryPair(entry.previous,entry.current));},
   // The current pose's area, underlay and native pixels (regression checks).
   current:actor=>{const c=poses.get(actor)?.current;if(!c?.area)return null;return {...c.area,under:c.under,native:c.native,destination:c.destination,ox:c.ox,oy:c.oy,local:c.ballzBefore!==null,scenePose:c.scenePose??null};},
   // Milliseconds the capture took since the previous call (the pose drawing worker's budget rule).
