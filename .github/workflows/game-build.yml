@@ -1,8 +1,9 @@
 name: Game build and Docker publish
 on:
   push:
-    branches: [main]
     tags: ['v*']
+  schedule:
+    - cron: '0 */8 * * *'
   pull_request:
     # A draft runs nothing; marking it ready for review starts the checks.
     types: [opened, synchronize, reopened, ready_for_review]
@@ -27,6 +28,7 @@ jobs:
           persist-credentials: false
           filter: blob:none
           fetch-depth: 0
+          fetch-tags: true
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /.gitattributes
@@ -39,19 +41,20 @@ jobs:
             /web/oddballz/content/changelog/
       - name: Validate dated player changelog and missing entries
         run: python3 tools/shared/check_changelog.py --event "$GITHUB_EVENT_PATH"
-      - name: Decide whether the PR needs the engine checkout
-        if: github.event_name == 'pull_request'
+      - name: Decide whether the run needs the engine checkout
+        if: github.event_name == 'pull_request' || github.event_name == 'schedule'
         id: checkout_scope
         run: |
-          docs_only=$(python3 tools/shared/pr_image_scope.py --event "$GITHUB_EVENT_PATH" --checkout-only)
-          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+          skip_checkout=$(python3 tools/shared/pr_image_scope.py --event "$GITHUB_EVENT_PATH" --checkout-only)
+          echo "skip_checkout=$skip_checkout" >> "$GITHUB_OUTPUT"
       - name: Check out engine sources for tests and packaging
-        if: github.event_name != 'pull_request' || steps.checkout_scope.outputs.docs_only != 'true'
+        if: (github.event_name != 'pull_request' && github.event_name != 'schedule') || steps.checkout_scope.outputs.skip_checkout != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           filter: blob:none
           fetch-depth: 0
+          fetch-tags: true
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
@@ -72,7 +75,7 @@ jobs:
         id: scope
         run: python3 tools/shared/pr_image_scope.py --event "$GITHUB_EVENT_PATH"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: &game_checks steps.scope.outputs.docs_only != 'true'
+        if: &game_checks steps.scope.outputs.docs_only != 'true' && (github.event_name != 'schedule' || steps.scope.outputs.image == 'true')
         with:
           node-version: '26'
           cache: npm
@@ -137,7 +140,7 @@ jobs:
           (( ${#component_tests[@]} > 0 ))
           node --test --test-concurrency=2 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/shared/node-component-skips.mjs --test-reporter-destination="$RUNNER_TEMP/component-skips.jsonl" "${component_tests[@]}"
       - name: Keep Node component skip records
-        if: always() && !cancelled() && steps.scope.outputs.docs_only != 'true'
+        if: always() && !cancelled() && steps.scope.outputs.docs_only != 'true' && (github.event_name != 'schedule' || steps.scope.outputs.image == 'true')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: component-skips
@@ -162,10 +165,10 @@ jobs:
           python -m tools.shared.build_release
           python -m tools.shared.build_release --check
       - name: Package committed canonical engine
-        if: github.event_name != 'pull_request' || steps.scope.outputs.docs_only != 'true'
+        if: (github.event_name != 'pull_request' || steps.scope.outputs.docs_only != 'true') && (github.event_name != 'schedule' || steps.scope.outputs.image == 'true')
         run: python tools/shared/build_game_artifact.py --out build/game-artifact
       - name: Record trusted Mods artifact coordinates
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && (github.event_name != 'schedule' || steps.scope.outputs.image == 'true')
         run: |
           python - <<'PY'
           import hashlib, json, os
@@ -188,7 +191,7 @@ jobs:
         run: docker compose config --quiet
       # PR outputs are test results only, never a trusted downstream engine artifact.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && (github.event_name != 'schedule' || steps.scope.outputs.image == 'true')
         with:
           name: game-build-${{ github.sha }}
           path: |
@@ -206,7 +209,8 @@ jobs:
     if: >-
       needs.source.outputs.image == 'true' &&
       !(github.event_name != 'pull_request' &&
-      (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) ||
+      (github.event_name == 'schedule' ||
+       github.ref == format('refs/heads/{0}', github.event.repository.default_branch) ||
        startsWith(github.ref, 'refs/tags/v')))
     permissions:
       contents: read
@@ -219,7 +223,8 @@ jobs:
     if: >-
       needs.source.outputs.image == 'true' &&
       github.event_name != 'pull_request' &&
-      (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) ||
+      (github.event_name == 'schedule' ||
+       github.ref == format('refs/heads/{0}', github.event.repository.default_branch) ||
        startsWith(github.ref, 'refs/tags/v'))
     permissions:
       contents: read

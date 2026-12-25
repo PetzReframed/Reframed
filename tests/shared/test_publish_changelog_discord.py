@@ -136,7 +136,7 @@ class PublishChangelogDiscordTests(unittest.TestCase):
     def test_receipt_is_carried_forward_and_retry_sends_nothing(self):
         day=DAY('2026-11-16',LINE('Done.'));self.write(day)
         stored={'version':1,'deliveries':[receipt({'date':day['date'],**day['changes'][0]})]}
-        for event in ['push','workflow_dispatch']:
+        for event in ['push','schedule','workflow_dispatch']:
             fake=Fake(stored,event=event)
             self.assertEqual(self.run_tool(fake)[0],0)
             self.assertEqual(fake.posts(),[])

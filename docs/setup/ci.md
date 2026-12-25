@@ -10,7 +10,7 @@ image and [post unannounced changelog entries to Discord](#changelog-on-discord)
 **Approved original-assets runtime smoke**
 remains an optional independent manual deployment check. None deploys a public site.
 
-The source job first checks out the changelogs and the scripts that classify changes. Documentation-only PRs finish at that point. Other PRs expand the checkout for game checks. Pushes also expand it so the engine artifact can be produced for the exact commit.
+The source job first checks out the changelogs and the scripts that classify changes. Documentation-only PRs and scheduled runs with no unpublished image changes finish at that point. Other PRs expand the checkout for game checks. Tag pushes, manual runs, and scheduled runs with unpublished image changes also expand it so the engine artifact and release can be produced for the exact commit.
 
 The [browser workflow](../../.github/workflows/browser-tests.yml) installs Chromium once for the generated Petz, Oddballz, Babyz and Mods scenarios. The default job checks out source and tests without game assets. A [manual Babyz run](../babyz/assets.md#check-the-rebuilt-house) adds the stock resource tree to check the rebuilt house on its own. A failed scenario leaves independent checks running and fails the job.
 
@@ -188,7 +188,7 @@ command. Both committed SIMD/scalar WASM binaries also reproduce byte for byte;
 13 focused kernel/loader tests pass, including the JavaScript fallback. These
 checks do not establish a hosted workflow or Docker publication result.
 
-[game-build.yml](../../.github/workflows/game-build.yml) runs on main-branch pushes, `v*` tag pushes, pull requests and manual dispatch. The Linux job uses Python 3.15 (the project's version, the same as the image's base) and the npm lockfile. Its Node version is the one the workflow file names. Before the Python gates it installs pinned `playwright==1.65.2` and `pefile==2024.8.26`. Diagnostic unit tests use the real Playwright error type, and source helpers import the PE parser without requiring original binaries. These source-only checks require neither an installed original game nor prepared game assets, and do not download or launch a browser. `tests.shared.test_asset_free_imports` reads every `python -m unittest` command in the workflow and loads its module, class and method selections in a fresh subprocess without executing the tests. Import failures remain fatal. The subprocess rejects reads of original game files and the exact `.env` basename, including attempted reads caught by imported code. It proves these restrictions before loading the workflow selections. The source job rebuilds both WASM variants and verifies their bytes against the committed binaries, checks the vendored fflate source and license, runs selected asset-independent unit tests, including music-pack storage, schema consistency, archive bounds and unchanged player backups, and compiles the optional release copy. When Docker checks are needed, the source job validates the Compose configuration. The container job builds and smoke-tests the asset-free `runtime` target before adding game assets. See [image scope](#image-checks-on-pull-requests-not-yet-run-on-github).
+[game-build.yml](../../.github/workflows/game-build.yml) runs on an eight-hour schedule on `main`, `v*` tag pushes, pull requests and manual dispatch. Merging a pull request to `main` does not immediately start publication. The Linux job uses Python 3.15 (the project's version, the same as the image's base) and the npm lockfile. Its Node version is the one the workflow file names. Before the Python gates it installs pinned `playwright==1.65.2` and `pefile==2024.8.26`. Diagnostic unit tests use the real Playwright error type, and source helpers import the PE parser without requiring original binaries. These source-only checks require neither an installed original game nor prepared game assets, and do not download or launch a browser. `tests.shared.test_asset_free_imports` reads every `python -m unittest` command in the workflow and loads its module, class and method selections in a fresh subprocess without executing the tests. Import failures remain fatal. The subprocess rejects reads of original game files and the exact `.env` basename, including attempted reads caught by imported code. It proves these restrictions before loading the workflow selections. The source job rebuilds both WASM variants and verifies their bytes against the committed binaries, checks the vendored fflate source and license, runs selected asset-independent unit tests, including music-pack storage, schema consistency, archive bounds and unchanged player backups, and compiles the optional release copy. When Docker checks are needed, the source job validates the Compose configuration. The container job builds and smoke-tests the asset-free `runtime` target before adding game assets. See [image scope](#image-checks-on-pull-requests-not-yet-run-on-github).
 
 A hosted source gate exposed three failures, repaired locally:
 `tests/petz/browser-photo-encoding.test.mjs` now runs its independent Windows
@@ -276,7 +276,7 @@ Limits of this proof: no hosted run was made; the workflow uses Node 24 and Pyth
 
 The artifact contains the canonical checked runtime, not the optional transformed release copy. It includes Python server code, browser modules and catalogs, WASM, required build inputs, Docker configuration, the `.env.example` template and notices. Original resources, imported application bundles, player files, local configuration and test fixtures are excluded. The original assets remain necessary to run the game: the production container build adds an approved runtime export through a named build context; source/engine artifacts remain asset-free.
 
-Trusted push/manual runs upload `game-build-<full-source-commit>` containing:
+Trusted scheduled, tag and manual runs upload `game-build-<full-source-commit>` containing:
 
 - `game-build-contract.json`: versioned engine identity, validation capabilities and artifact size/hash.
 - `petz5reframed-engine.zip`: engine files with an internal `engine-files.json` inventory of their paths, sizes and SHA-256 hashes.
@@ -344,7 +344,7 @@ Manual builds and the container workflow validate the source files without a dif
 
 `announce-changelog` is the final job of `game-build.yml`, after the source gates,
 production image publication and the desktop installer release succeed. A failed
-desktop build therefore holds the announcement back. It also runs for successful manual and
+desktop build therefore holds the announcement back. It runs for successful scheduled, manual and
 tagged production builds. PR builds never publish an image and cannot announce.
 There is no separate Discord dry-run workflow. Announcement jobs share a concurrency
 group so receipt checks and posting do not race across branches or tags.
@@ -378,7 +378,7 @@ Builds with nothing new carry the existing record forward without sending messag
 The script reads receipt artifacts through the
 [GitHub Actions API](https://docs.github.com/en/rest/actions/artifacts) with
 `contents: read` and `actions: read`. Only receipts from this repository's
-`game-build.yml` push/manual runs are accepted; PR/fork and other-workflow artifacts
+`game-build.yml` push, scheduled and manual runs are accepted; PR/fork and other-workflow artifacts
 are ignored. GitHub authentication is removed when a signed artifact download
 redirects to another host. Archive size and contents are checked; files are read
 in memory without extraction. No repository branch or changelog file is written.
@@ -415,7 +415,7 @@ The updated scope rules still need verification on GitHub.
 |---|---|---|
 | `source` | on every supported event except a draft pull request | `contents: read` |
 | `image` | after `source`, when a pull request needs image checks or a manual run uses a branch that cannot publish | `contents: read`, no secrets |
-| `publish` | after `source`, for an image-changing push to the default branch, a version tag, or a manual run on a trusted ref | `contents: read`, `packages: write` |
+| `publish` | after `source`, for a scheduled default-branch run with unpublished image changes, a version tag, or a manual run on a trusted ref | `contents: read`, `packages: write` |
 | `pr-gate` | on every pull request ready for review, including when an earlier job fails, is cancelled or is skipped | `checks: read` |
 | `announce-changelog` | after a successful `publish` and `desktop-release` | `contents: read`, `actions: read` |
 
@@ -429,7 +429,7 @@ job checked, as before; nothing is rebuilt and nothing travels between jobs (the
 1. The caller: `image` passes `publish: false` and grants `contents: read` only. The called workflow asks for no token
    rights itself, so it has the calling job's and never more; it reads no secret (`github.token` in the publishing step).
 2. The called workflow decides again: its `PUBLISH` value is true only for `inputs.publish` on an event that is not
-   `pull_request` and on the default branch or a `v` tag. The two publishing steps (select the packages and channel;
+   `pull_request` and on a scheduled run, the default branch or a `v` tag. The two publishing steps (select the packages and channel;
    log in, tag and push the checked images) have `if: env.PUBLISH == 'true'`, and the first still refuses
    any other ref in its own shell test. No other step logs in to a registry, pushes, calls the packages API or reads a
    token.
@@ -454,7 +454,10 @@ Keeping the scope within the workflow lets `pr-gate` report on every pull reques
 
 For a pull request the step compares the merge base with the head (`<base sha>...<head sha>`). For a branch push
 it compares the before and after trees from the event (`<before sha>..<after sha>`), including all commits in the
-push. The checkout fetches full history with blob filtering (`fetch-depth: 0`, `filter: blob:none`). Git lists changed
+push. For a scheduled run on `main`, it finds the newest `desktop-<sha>` release tag merged into `HEAD` and compares
+that published commit with `HEAD` (`<published sha>..HEAD`). When `HEAD` is already published or only unrelated files
+changed since that tag, the scheduled run skips tests, packaging and publication. The checkout fetches full history
+and tags with blob filtering (`fetch-depth: 0`, `fetch-tags: true`, `filter: blob:none`). Git lists changed
 paths without rename detection, so a file move contributes both paths. A successful empty comparison skips Docker.
 Manual runs, version tags and unavailable or invalid comparisons require Docker checks. Docker is also needed when
 at least one changed path falls outside these exceptions.
@@ -497,13 +500,13 @@ required in the rule. The gate covers them.
 its version when they differ. Dependabot can raise the base image but not the workflows' value, so such a pull request
 is red until the workflows are changed in it by hand (as when Dependabot moved the image alone to 3.15).
 
-For a pull request that changes the image, verify that the engine and container checks pass and that registry login and publication stay skipped. Documentation-only changes still produce the engine archive on the default branch. An image change on the default branch must pass container checks before publication.
+For a pull request that changes the image, verify that the engine and container checks pass and that registry login and publication stay skipped. Manual runs and version tags produce the engine archive and publish after container checks pass. Scheduled runs skip both when nothing image-affecting changed since the last published release. An image change on the default branch must pass container checks before publication.
 
 ## Publishing the app image
 
 After source checks pass, `game-build.yml` calls the reusable
 [game-container.yml](../../.github/workflows/game-container.yml)
-with `publish: true` for image-changing pushes to the default branch, `vX.Y.Z` release tags (optionally with a
+with `publish: true` for scheduled default-branch runs with unpublished image changes, `vX.Y.Z` release tags (optionally with a
 prerelease suffix), and manual runs on trusted refs. An image-changing pull request calls it with `publish: false`.
 See [image checks on pull requests](#image-checks-on-pull-requests-not-yet-run-on-github). The production build runs on
 GitHub-hosted `ubuntu-24.04`. Its checkout includes the tracked `resources/petz/` directory: the named asset tree and the voice
