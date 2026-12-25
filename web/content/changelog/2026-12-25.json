@@ -23,6 +23,10 @@
     {
       "type": "add",
       "message": "The mouse wheel now scrolls through wallpapers over Playpen Wallpaper in General Options."
+    },
+    {
+      "type": "tweak",
+      "message": "Don't Show The Happy Pet Certificate in General Options is now ticked by default. Your Petz still earn the Happy Pet Certificate and keep it in their Petz Profile, without its window and music stopping your game. Untick the box in Options > General Options > Gameplay to show it again."
     }
   ]
 }
