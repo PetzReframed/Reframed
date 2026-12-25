@@ -2,8 +2,8 @@
 use axum::{http::{HeaderMap, StatusCode}, routing::post, Router};
 use std::{env, fs, io::{self, Read, Write}, net::TcpStream, os::windows::process::CommandExt,
           path::{Path, PathBuf}, process::Command, time::Duration};
+use crate::dialog;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
-use tauri_plugin_dialog::DialogExt;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode { Show, Preview(isize), Settings }
@@ -74,7 +74,7 @@ fn options() -> io::Result<()> {
 }
 
 fn report(app: &AppHandle, error: impl std::fmt::Display) {
-    app.dialog().message(error.to_string()).title("Petz Reframed Screen Saver").show(|_| {});
+    dialog::notify(app, "Petz Reframed Screen Saver", error.to_string());
 }
 
 // The menu and Windows /s share the running game's controller and profile.

@@ -1,12 +1,11 @@
 use reqwest::{Client, Url};
-use crate::update_settings::{self, DEFAULT_SERVER};
+use crate::{dialog, update_settings::{self, DEFAULT_SERVER}};
 use std::{error::Error, time::Duration};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Manager};
 use tokio::sync::oneshot;
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 use tauri_plugin_updater::UpdaterExt;
 
 const RELEASES: &str = "https://github.com/PetzReframed/Reframed/releases";
@@ -51,13 +50,7 @@ fn package_matches(server: &str, url: &Url, tag: &str, file: &str) -> Result<boo
 }
 
 async fn confirm(app: &AppHandle, message: String, accept: &'static str) -> Result<bool> {
-    let app = app.clone();
-    Ok(tauri::async_runtime::spawn_blocking(move || {
-        app.dialog().message(message)
-            .title("Game update")
-            .buttons(MessageDialogButtons::OkCancelCustom(accept.into(), "Later".into()))
-            .blocking_show()
-    }).await?)
+    Ok(dialog::confirm_buttons(app, "Game update", message, accept, "Later").await?)
 }
 
 enum SaveReply { Ready, Deferred, Cancelled }
@@ -134,7 +127,7 @@ impl Trigger {
 
     fn notify(self, app: &AppHandle, message: String) {
         if self == Self::Manual {
-            app.dialog().message(message).title("Game update").show(|_| {});
+            dialog::notify(app, "Game update", message);
         }
     }
 }
@@ -214,8 +207,9 @@ async fn check(app: &AppHandle, game: &str, label: &str, server: &mut tauri::asy
     }.await;
     if let Err(error) = result {
         let _ = window.set_title(&title);
-        app.dialog().message(format!("The update could not be installed. {error}"))
-            .title("Game update").show(move |_| { if saved { let _ = window.reload(); } });
+        dialog::notify_then(app, "Game update", format!("The update could not be installed. {error}"), move || {
+            if saved { let _ = window.reload(); }
+        });
         eprintln!("Desktop update installation: {error}");
         return Ok(());
     }
