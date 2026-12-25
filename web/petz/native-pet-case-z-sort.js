@@ -23,12 +23,13 @@ import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 // Case references are real owning rings. Each temporary has its original
 // normal retirement style; only native exceptions invoke its destructor.
 const KNOWN_ADDRESSES = new Set([0x5b7e28, 0x5b88c0, 0x5b92d8]);
+const BLOCKED_CASE_Z_STATES = new Set([16, 13, 9, 10, 44, 47, 48]);
 // +28's RECT as field0/4/8/c getters over the live left/top/right/bottom (read
 // only; callers read each field): a literal, not defineProperties per call.
 const rectFields = rect => ({ get field0() { return rect.left; }, get field4() { return rect.top; },
   get field8() { return rect.right; }, get fieldc() { return rect.bottom; } });
 export function createNativePetCaseZSort(world) {
-  let framePoints, frameConstraints;
+  let framePoints, frameConstraints, caseGeometry, casePhases, goalPause, locomotionVirtuals, backgroundPhases, casePosition, spriteHolderQuery, petRestoredAdmission;
   const points = () => framePoints ??= createNativeFramePointVirtuals(world, false);
   const constraints = () => frameConstraints ??= createNativeFrameConstraints(world, points());
   const fail = name => { throw new Error(`Native pet case z-sort requires ${name}.`); };
@@ -48,21 +49,21 @@ export function createNativePetCaseZSort(world) {
       if(slot===0x28)return rectFields(points().readRect(actor,table));
       if(slot===0x34){const point=points().invoke(actor,table,slot);args[0].field0=point.x;args[0].field4=point.y;return args[0];}
       if(slot===0x38)return createNativeAlpoDrawPoint(actor,world).setDrawPoint(...args);
-      if(slot===0x1ac)return createNativeCaseGeometry(world).update(actor,...args);
-      if(slot===0x298)return createNativeCasePhases(world).root(actor,table,slot,...args);
+      if(slot===0x1ac)return (caseGeometry??=createNativeCaseGeometry(world)).update(actor,...args);
+      if(slot===0x298)return (casePhases??=createNativeCasePhases(world)).root(actor,table,slot,...args);
     }
     if (known(table)) {
       if(world.invokeNativePetCaseVirtual===undefined){
         if(slot===0x518)return alignToCase(actor,...args);
         if(slot===0x38)return createNativeAlpoDrawPoint(actor,world).setDrawPoint(...args);
-        if(slot===0x47c)return createNativePetGoalPause(world).child(actor,table,slot,...args);
-        if(slot===0x480||slot===0x72c||slot===0x18c)return createNativePetLocomotionVirtuals(world).invoke(actor,table,slot,...args);
-        if(slot===0x2a4)return createNativeFamilyRoomBackgroundPhases(world).sound(actor,...args);
+        if(slot===0x47c)return (goalPause??=createNativePetGoalPause(world)).child(actor,table,slot,...args);
+        if(slot===0x480||slot===0x72c||slot===0x18c)return (locomotionVirtuals??=createNativePetLocomotionVirtuals(world)).invoke(actor,table,slot,...args);
+        if(slot===0x2a4)return (backgroundPhases??=createNativeFamilyRoomBackgroundPhases(world)).sound(actor,...args);
         // AlpoSprite::GetGrabbing 420960 is Pet +21c in 5b7e28/5b88c0/5b92d8 (5b8044/5b8adc/5b94f4)
         // and the breed tables; CaseZSort asks it only in state 65.
         if(slot===0x21c)return actor.execution.field3c38;
       }
-      if (slot === 0x354) return createNativePetCasePosition(world).test(actor, ...args);
+      if (slot === 0x354) return (casePosition??=createNativePetCasePosition(world)).test(actor, ...args);
       if (slot === 0xec) return constraints().invoke(actor, table, slot, ...args);
       if (slot === 0xf8) {
         const value = constraints().invoke(actor, table, slot, args[1]);
@@ -72,7 +73,7 @@ export function createNativePetCaseZSort(world) {
       if (slot === 0x350) return references.shelfHere();
       if (slot === 0x330) {
         const target = args[0]; if (nil(target)) return false;
-        const holder = world.invokeNativePetCaseVirtual === undefined ? createNativeSpriteHolderQuery(world).child(target, target.execution.field0, 0x21c) : invoke(target, target.execution.field0, 0x21c);
+        const holder = world.invokeNativePetCaseVirtual === undefined ? (spriteHolderQuery??=createNativeSpriteHolderQuery(world)).child(target, target.execution.field0, 0x21c) : invoke(target, target.execution.field0, 0x21c);
         if (world.global66a338 === undefined) fail('global66a338');
         return holder === world.global66a338 || target === world.global66a338;
       }
@@ -147,7 +148,7 @@ export function createNativePetCaseZSort(world) {
     function enabled() {
       if (!low(v(0x350)) || !s.flag4920 || grabbed) return false;
       if (!nil(shell()) && shell().flag2b) return false;
-      if (s.flag3e0c || [16, 13, 9, 10, 44, 47, 48].includes(s.field3d04)) return false;
+      if (s.flag3e0c || BLOCKED_CASE_Z_STATES.has(s.field3d04)) return false;
       if (s.field3d04 === 65 && !nil(v(0x21c))) return false;
       const host = s.field3b64;
       if (!nil(host) && host.field0 !== NATIVE_AREA_TABLES.root && host.field0 !== NATIVE_AREA_TABLES.crib &&
@@ -171,7 +172,7 @@ export function createNativePetCaseZSort(world) {
           : low(v(0x2b8, 25)) ? 1 : Math.trunc(i32(v(0x72c, actor, 8)) / 50);
         const midpoint = { field0: Math.trunc(((rect.field0 + rect.field8) | 0) / 2), field4: Math.trunc(((rect.field4 + rect.fieldc) | 0) / 2) };
         const area = world.global66a820;
-        const floor = world.invokeNativePetCaseAreaVirtual===undefined?createNativePetRestoredAdmission(world).floor(area,area.field0,midpoint):call('invokeNativePetCaseAreaVirtual', area, area.field0, 0xbc, midpoint);
+        const floor = world.invokeNativePetCaseAreaVirtual===undefined?(petRestoredAdmission??=createNativePetRestoredAdmission(world)).floor(area,area.field0,midpoint):call('invokeNativePetCaseAreaVirtual', area, area.field0, 0xbc, midpoint);
         if (((rect.fieldc - floor) | 0) < 75) speed = 0;
         const limit = old => Math.min(speed, ((old < 0 ? -old : old) + 1) | 0);
         const clamp = (delta, maximum) => delta > maximum ? maximum : delta < -maximum ? -maximum : delta;

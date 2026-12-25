@@ -266,13 +266,15 @@ export function createNativePetLifecycle(actor, world) {
       return;
     }
     if (childSlot(0) === null || integer(state().field4bd0, "lifecycle phase") === 2) return;
-    // Port addition: a parent taken out in an indoor home room stays there and its young come out beside it. Anywhere
-    // else the game goes to the Nursery, as 4d1334..4d1374 do for every room.
-    if (!nurseryIsCurrent() && !nativeAreaAllowsYoungPets(manager().field4.fieldc, world)) {
+    call("restorePetLifecycleChildren");
+    // Port addition: a parent taken out in an indoor home room stays there and its young come out beside it. When the
+    // young have grown up to leave the parent's file (4d1590 detached them and put the parent away), no family remains
+    // to move, so the player stays in the current room. Anywhere else a remaining family goes to the Nursery, as
+    // 4d1334..4d1374 do for every room.
+    if (childSlot(0) !== null && !(Number(state().flag1c8) & 255) && !nurseryIsCurrent() && !nativeAreaAllowsYoungPets(manager().field4.fieldc, world)) {
       shell().flag19 = 0;
       requestNursery();
     }
-    call("restorePetLifecycleChildren");
     state().field4bd0 = -1;
   }
 

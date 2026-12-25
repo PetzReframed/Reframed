@@ -1,4 +1,4 @@
-import {runNativeSynchronousTask} from './native-runtime-continuation.js';
+import {runNativeTask,isNativeTaskContinuation,claimNativeTaskContinuation,runNativeSynchronousTask} from './native-runtime-continuation.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeWorldUpdate} from './native-world-update.js';
 //402f30 application wrapper;403370..403586 input history/poll;43e220..43e391
@@ -65,9 +65,20 @@ export function createNativeApplicationUpdate(world){
   let target=shell(),source=shell();word(target,0x2f8,((pointer?.point?pointer.point.x:cursor.x-rect.left)-word(source,0x2bc))|0);
   target=shell();source=shell();word(target,0x2fc,((pointer?.point?pointer.point.y:cursor.y-rect.top)-word(source,0x2c0))|0);
  }
+ const worldUpdaters=new WeakMap();
+ function updaterFor(s){
+  let u=worldUpdaters.get(s);
+  if(!u){u=createNativeWorldUpdate(s,world);worldUpdaters.set(s,u);}
+  return u;
+ }
  function* updateNativeApplication402f30Task(app){
   if(byte(app,0x10))return;
-  try{inputPrelude(app,true);byte(app,0x10,1);acquireDisplay();yield* createNativeWorldUpdate(shell(),world).updateTask();releaseDisplay();byte(app,0x10,0);}
+  try{
+   inputPrelude(app,true);byte(app,0x10,1);acquireDisplay();
+   const r=runNativeTask(updaterFor(shell()).updateTask());
+   if(isNativeTaskContinuation(r))yield* claimNativeTaskContinuation(r);
+   releaseDisplay();byte(app,0x10,0);
+  }
   catch(error){if(Number.isInteger(error?.nativeCode))byte(app,0x10,0);throw error;}
  }
  function updateNativeApplication402f30(app){return runNativeSynchronousTask(updateNativeApplication402f30Task(app));}

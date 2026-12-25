@@ -1,5 +1,5 @@
 import { nativeRuntimeMemoryFor } from '../shared/native-runtime-memory.js';
-import { nativeHeapRecordDwordRuns, tryCopyNativeHeapRecordDwords, tryEqualNativeHeapRecordDwords } from './native-actor-storage.js';
+import { nativeHeapRecordDwordRuns, copyNativeHeapRecordDwordRuns, equalNativeHeapRecordDwordRuns, nativeHeapRecordHasDirectFields, tryCopyNativeHeapRecordDwords, tryEqualNativeHeapRecordDwords } from './native-actor-storage.js';
 import { createNativeReferenceLink,nativeReferenceRow, NATIVE_REFERENCE_LINK_VTABLE } from "./native-reference-link.js";
 import { createNativeRetainedVector, nativeBallStateCapacity } from './native-retained-vector.js';
 
@@ -275,6 +275,36 @@ export function copyNativeBallStateRaw(destination, destinationOffset, source, s
   return destination;
 }
 
+const BALL_STATE_META_FIELDS=Object.freeze(['flag2d48','flag2d49','field3168','field329c']);
+const RETAINED_HEADER_FIELDS=Object.freeze(['field0','field4','field8']);
+const RETAINED_LINK_FIELDS=Object.freeze(['field0','field4','field8','fieldc']);
+const BALL_STATE_HOOKS=['ballStateCapacity','resizeBallStateReferences','constructBallStateReferences','destroyBallStateReferences','assignBallStateReference','linkBallStateResource','destroyRetainedReference'];
+function fastAdvanceEmptyBallState(execution,flag,world){
+  if(world)for(let i=0;i<BALL_STATE_HOOKS.length;i++)if(world[BALL_STATE_HOOKS[i]]!==undefined)return false;
+  if(!nativeHeapRecordHasDirectFields(execution,BALL_STATE_META_FIELDS))return false;
+  const runs1=nativeHeapRecordDwordRuns(execution,0x3084,execution,0x31b8,57);
+  if(!runs1)return false;
+  const runs2=nativeHeapRecordDwordRuns(execution,0x3084+232,execution,0x31b8+232,19);
+  if(!runs2)return false;
+  const retained=execution.field3168,incoming=execution.field329c;
+  if(!retained||!incoming||typeof retained!=='object'||typeof incoming!=='object')return false;
+  if(!nativeHeapRecordHasDirectFields(retained,RETAINED_HEADER_FIELDS)||!nativeHeapRecordHasDirectFields(incoming,RETAINED_HEADER_FIELDS))return false;
+  if(retained.field4!==0||incoming.field4!==0||retained.field8<0)return false;
+  const r0=retained.field0,i0=incoming.field0;
+  if((r0!==null&&!nativeRuntimeMemoryFor(r0))||(i0!==null&&!nativeRuntimeMemoryFor(i0)))return false;
+  const rLink=Object.getOwnPropertyDescriptor(retained,'fieldc')?.value,iLink=Object.getOwnPropertyDescriptor(incoming,'fieldc')?.value;
+  if(!rLink||!iLink||!nativeHeapRecordHasDirectFields(rLink,RETAINED_LINK_FIELDS)||!nativeHeapRecordHasDirectFields(iLink,RETAINED_LINK_FIELDS))return false;
+  if(rLink.fieldc!==null||iLink.fieldc!==null)return false;
+  const equal=equalNativeHeapRecordDwordRuns(runs1);
+  const baseOffset=runs1[3]-0x3084,dstView=runs1[2];
+  dstView.setUint8(baseOffset+0x2d48,equal?0:1);
+  copyNativeHeapRecordDwordRuns(runs1);
+  copyNativeHeapRecordDwordRuns(runs2);
+  dstView.setUint8(baseOffset+0x2d49,1);
+  if(flag)dstView.setInt32(baseOffset+0x31bc,(dstView.getInt32(baseOffset+0x31bc,true)+1)|0,true);
+  return true;
+}
+
 export function createNativeFrameReference(actor, world) {
   return {
     initBallStates() {
@@ -290,6 +320,7 @@ export function createNativeFrameReference(actor, world) {
     advanceToNextBallState(flag) {
       if (typeof flag !== "boolean") fail("boolean advance flag");
       const execution = object(actor?.execution, "actor.execution");
+      if (fastAdvanceEmptyBallState(execution, flag, world)) return;
       execution.flag2d48 = Number(!nativeBallStatesEqualRaw(execution, 0x3084, execution, 0x31b8));
       copyNativeBallStateRaw(execution, 0x3084, execution, 0x31b8, world);
       execution.flag2d49 = 1;

@@ -40,9 +40,7 @@ export function runNativeTextureSpriteKernel(views,sprite,descriptors,descriptor
  if(length<KERNEL_LENGTH||!(destination instanceof Uint8Array)||destination.buffer===descriptors.buffer||!steady(sprite,destination))return false;
  const base=source.byteOffset,mask=mode===3?63:127,full=mode===3?64:128;
  let column=0,palette=null,runs=0,end=null,width=null,blendInput,blendOutput,transparentInput;
- const read=()=>{if(sourceOffset<0||sourceOffset>=source.length)fail(ACCESS);return source[sourceOffset++];};
- const put=value=>{if(destinationOffset<0||destinationOffset>=destination.length)fail(ACCESS);destination[destinationOffset]=value;destinationOffset=(destinationOffset+1)|0;};
- let entries=null,indexedViews;
+ let entries=null,indexedViews,shortViews;
  const writeIndex=index=>{
   if(palette===null||palette===undefined){palette=views.palette();entries=palette instanceof Uint8Array?palette:null;end=null;width=null;}
   // A whole in-bounds pixel: the three checked stores below, without their checks.
@@ -54,10 +52,10 @@ export function runNativeTextureSpriteKernel(views,sprite,descriptors,descriptor
   for(let component=0;component<3;component++){
    const at=index*4+component;
    if(!(palette instanceof Uint8Array)||at<0||at>=palette.length)fail(ACCESS);
-   put(palette[at]);
+   if(destinationOffset<0||destinationOffset>=destination.length)fail(ACCESS);
+   destination[destinationOffset]=palette[at];destinationOffset=(destinationOffset+1)|0;
   }
  };
- const tail=(value,offset)=>{if(offset<0||offset>value.length)fail(ACCESS);return value.subarray(offset);};
  function literal(left,skipTransparent){
   if(skipTransparent&&entries===null&&left>=16&&sourceOffset>=0&&sourceOffset+left<=source.length&&
      privateRunBytes(source)&&!Object.hasOwn(source,'byteOffset')&&!Object.hasOwn(source,'byteLength')){
@@ -69,10 +67,12 @@ export function runNativeTextureSpriteKernel(views,sprite,descriptors,descriptor
   // Start with live scalar reads until the first visible index has obtained
   // the palette. Its callback can replace data that later indices will use.
   while(left>0&&entries===null){
-   const index=read();left--;
+   if(sourceOffset<0||sourceOffset>=source.length)fail(ACCESS);
+   const index=source[sourceOffset++];left--;
    if(skipTransparent&&index===253)destinationOffset=(destinationOffset+3)|0;
    else writeIndex(index);
   }
+  if(left<=0)return;
   // The palette callback invalidates both width and end. Only after
   // reloading both can later literals share the three private views.
   // They still check their own source and destination ranges.
@@ -83,35 +83,38 @@ export function runNativeTextureSpriteKernel(views,sprite,descriptors,descriptor
        width===null||end===null?undefined:indexedViews??={input:null,colors:null,out:null})){
    sourceOffset+=left;destinationOffset=after;return;
   }
+  if(source instanceof Uint8Array&&Number.isInteger(sourceOffset)&&Number.isInteger(destinationOffset)&&
+     entries.length>=1024&&sourceOffset>=0&&sourceOffset+left<=source.length&&
+     destinationOffset>=0&&after<=destination.length&&after<=0x7fffffff){
+   if(skipTransparent){
+    for(let i=0;i<left;i++){
+     const index=source[sourceOffset++];
+     if(index!==253){
+      const at=index*4;
+      destination[destinationOffset]=entries[at];
+      destination[destinationOffset+1]=entries[at+1];
+      destination[destinationOffset+2]=entries[at+2];
+     }
+     destinationOffset+=3;
+    }
+   }else{
+    for(let i=0;i<left;i++){
+     const at=source[sourceOffset++]*4;
+     destination[destinationOffset]=entries[at];
+     destination[destinationOffset+1]=entries[at+1];
+     destination[destinationOffset+2]=entries[at+2];
+     destinationOffset+=3;
+    }
+   }
+   return;
+  }
   for(let i=0;i<left;i++){
-   const index=read();
+   if(sourceOffset<0||sourceOffset>=source.length)fail(ACCESS);
+   const index=source[sourceOffset++];
    if(skipTransparent&&index===253)destinationOffset=(destinationOffset+3)|0;
    else writeIndex(index);
   }
  }
- let shortViews;
- const copy=count=>{
-  const size=Math.imul(count,3),d=destinationOffset,s=sourceOffset;
-  // Where both tails are in range and copyNativeTextureBytes would copy the run between disjoint bytes, the
-  // same bytes are copied here without the two tails and with at most one view (it made three per literal run):
-  // a short run directly, a longer one through one view of the source.
-  if(d>=0&&d<=destination.length&&s>=0&&s<=source.length&&source instanceof Uint8Array&&size<=source.length-s&&size<=destination.length-d&&
-   (destination.buffer!==source.buffer||destination.byteOffset+d+size<=source.byteOffset+s||source.byteOffset+s+size<=destination.byteOffset+d)){
-   if(size<=48){
-    // BGR runs never call the palette. After reading the width, reuse
-    // the two private views until a potentially custom bulk copy.
-    if(size>=12&&width!==null)shortViews??={input:null,output:null};
-    copyShortNativeTextureBytes(destination,source,d,s,size,shortViews);
-   }else{
-    if(shortViews)shortViews=undefined;
-    destination.set(source.subarray(s,s+size),d);
-   }
-  }else{
-   if(shortViews)shortViews=undefined;
-   copyNativeTextureBytes(tail(destination,destinationOffset),tail(source,sourceOffset),size);
-  }
-  sourceOffset=(sourceOffset+size)|0;destinationOffset=(destinationOffset+size)|0;
- };
  for(;;){
   if(end===null){
    const live=sprite.field8;
@@ -121,18 +124,57 @@ export function runNativeTextureSpriteKernel(views,sprite,descriptors,descriptor
   }
   if(!(base+sourceOffset<end))break;
   if(++runs>1048576)fail('bounded encoded run traversal');
-  const control=read(),count=(control&mask)||full;
+  if(sourceOffset<0||sourceOffset>=source.length)fail(ACCESS);
+  const control=source[sourceOffset++],count=(control&mask)||full;
   if(mode===1){
    if(control&128)destinationOffset=(destinationOffset+Math.imul(count,3))|0;
    else literal(count,false);
   }else if(mode===2){
    if(control&128)destinationOffset=(destinationOffset+Math.imul(count,3))|0;
-   else copy(count);
+   else{
+    const size=Math.imul(count,3),d=destinationOffset,s=sourceOffset;
+    // Where both tails are in range and copyNativeTextureBytes would copy the run between disjoint bytes, the
+    // same bytes are copied here without the two tails and with at most one view (it made three per literal run):
+    // a short run directly, a longer one through one view of the source.
+    if(d>=0&&d<=destination.length&&s>=0&&s<=source.length&&source instanceof Uint8Array&&size<=source.length-s&&size<=destination.length-d&&
+     (destination.buffer!==source.buffer||destination.byteOffset+d+size<=source.byteOffset+s||source.byteOffset+s+size<=destination.byteOffset+d)){
+     if(size<=48){
+      // BGR runs never call the palette. After reading the width, reuse
+      // the two private views until a potentially custom bulk copy.
+      if(size>=12&&width!==null)shortViews??={input:null,output:null};
+      copyShortNativeTextureBytes(destination,source,d,s,size,shortViews);
+     }else{
+      if(shortViews)shortViews=undefined;
+      destination.set(source.subarray(s,s+size),d);
+     }
+    }else{
+     if(shortViews)shortViews=undefined;
+     if(d<0||d>destination.length||s<0||s>source.length)fail(ACCESS);
+     copyNativeTextureBytes(destination.subarray(d),source.subarray(s),size);
+    }
+    sourceOffset=(s+size)|0;destinationOffset=(d+size)|0;
+   }
   }else if(mode===3){
    const operation=control>>>6;
    if(operation===0)destinationOffset=(destinationOffset+Math.imul(count,3))|0;
-   else if(operation===3)copy(count);
-   else if(count>=8&&Number.isInteger(sourceOffset)&&Number.isInteger(destinationOffset)&&sourceOffset>=0&&sourceOffset+count*3<=source.length&&destinationOffset>=0&&
+   else if(operation===3){
+    const size=Math.imul(count,3),d=destinationOffset,s=sourceOffset;
+    if(d>=0&&d<=destination.length&&s>=0&&s<=source.length&&source instanceof Uint8Array&&size<=source.length-s&&size<=destination.length-d&&
+     (destination.buffer!==source.buffer||destination.byteOffset+d+size<=source.byteOffset+s||source.byteOffset+s+size<=destination.byteOffset+d)){
+     if(size<=48){
+      if(size>=12&&width!==null)shortViews??={input:null,output:null};
+      copyShortNativeTextureBytes(destination,source,d,s,size,shortViews);
+     }else{
+      if(shortViews)shortViews=undefined;
+      destination.set(source.subarray(s,s+size),d);
+     }
+    }else{
+     if(shortViews)shortViews=undefined;
+     if(d<0||d>destination.length||s<0||s>source.length)fail(ACCESS);
+     copyNativeTextureBytes(destination.subarray(d),source.subarray(s),size);
+    }
+    sourceOffset=(s+size)|0;destinationOffset=(d+size)|0;
+   }else if(count>=8&&Number.isInteger(sourceOffset)&&Number.isInteger(destinationOffset)&&sourceOffset>=0&&sourceOffset+count*3<=source.length&&destinationOffset>=0&&
      destinationOffset+count*3<=Math.min(destination.length,0x7fffffff)&&privateRunBytes(source)&&privateRunBytes(destination)&&
      source.buffer!==destination.buffer&&!Object.hasOwn(source,'byteOffset')&&!Object.hasOwn(source,'byteLength')&&
      !Object.hasOwn(destination,'byteOffset')&&!Object.hasOwn(destination,'byteLength')){
@@ -143,28 +185,35 @@ export function runNativeTextureSpriteKernel(views,sprite,descriptors,descriptor
      // Both one-third blends reproduce each channel when these four bytes match.
      if(src===dst)continue;
      const two=operation===1?dst:src,one=operation===1?src:dst;
-     const a=(((two&255)*2+(one&255))/3)|0,b=((((two>>>8)&255)*2+((one>>>8)&255))/3)|0;
-     const c=((((two>>>16)&255)*2+((one>>>16)&255))/3)|0,d=(((two>>>24)*2+(one>>>24))/3)|0;
+     const a=Math.imul((two&255)*2+(one&255),0x5556)>>>16;
+     const b=Math.imul(((two>>>8)&255)*2+((one>>>8)&255),0x5556)>>>16;
+     const c=Math.imul(((two>>>16)&255)*2+((one>>>16)&255),0x5556)>>>16;
+     const d=Math.imul((two>>>24)*2+(one>>>24),0x5556)>>>16;
      blendOutput.setUint32(destinationOffset,a|(b<<8)|(c<<16)|(d<<24),true);
     }
     for(;sourceOffset<stop;sourceOffset++,destinationOffset++){
      const src=source[sourceOffset],dst=destination[destinationOffset];
-     destination[destinationOffset]=((operation===1?src+dst*2:dst+src*2)/3)|0;
+     destination[destinationOffset]=Math.imul(operation===1?src+dst*2:dst+src*2,0x5556)>>>16;
     }
    }else for(let i=0;i<count*3;i++){
     let old,value;
     if(operation===1){
      if(destinationOffset<0||destinationOffset>=destination.length)fail(ACCESS);
-     old=destination[destinationOffset];value=read();
+     old=destination[destinationOffset];
+     if(sourceOffset<0||sourceOffset>=source.length)fail(ACCESS);
+     value=source[sourceOffset++];
     }else{
-     value=read();
+     if(sourceOffset<0||sourceOffset>=source.length)fail(ACCESS);
+     value=source[sourceOffset++];
      if(destinationOffset<0||destinationOffset>=destination.length)fail(ACCESS);
      old=destination[destinationOffset];
     }
-    put(Math.trunc((operation===1?value+old*2:old+value*2)/3));
+    destination[destinationOffset]=Math.trunc((operation===1?value+old*2:old+value*2)/3);
+    destinationOffset=(destinationOffset+1)|0;
    }
   }else if(control&128){
-   const index=read();
+   if(sourceOffset<0||sourceOffset>=source.length)fail(ACCESS);
+   const index=source[sourceOffset++];
    if(index===253)destinationOffset=(destinationOffset+Math.imul(count,3))|0;
    else{
     writeIndex(index);
@@ -188,7 +237,7 @@ export function runNativeTextureSpriteKernel(views,sprite,descriptors,descriptor
   if(width===null)width=descriptor.getUint16(descriptorAt+10,true);
   if(column>=width){
    if(width===0)fail('nonzero run row divisor');
-   column%=width;
+   if((column-=width)>=width)column%=width;
    destinationOffset=(((destinationOffset-stride)|0)-width*3)|0;
   }
  }

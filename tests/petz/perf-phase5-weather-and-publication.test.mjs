@@ -1,67 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createNativeWasmKernels, nativeWasmKernels, nativeWasmKernelsLoaded } from '../../web/petz/native-wasm-kernels.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { createNativeActorStorage, createNativeActorRetainedStorage, createNativeHeapRecordViews } from '../../web/petz/native-actor-storage.js';
+import { createNativeWeatherDormancy } from '../../web/petz/native-weather-dormancy.js';
+import { NATIVE_WEATHER_PARTICLE_TABLES } from '../../web/petz/native-weather-particles.js';
+import { createNativePetDrawing } from '../../web/petz/native-pet-drawing.js';
+import { createNativeFrameReference } from '../../web/petz/native-frame-reference.js';
 import { rareWeatherShader } from '../../web/petz/native-rare-weather-drawing.js';
 import { registerNativeScenePropTables } from '../../web/petz/native-kitchen-prop-tables.js';
-import { composeBrowserFrameMotion } from '../../web/petz/browser-frame-motion.js';
-import { createBrowserFrameGpu } from '../../web/petz/browser-frame-gpu.js';
+import { composeBrowserFrameMotion, composeBrowserFramePoses } from '../../web/petz/browser-frame-motion.js';
+import { createBrowserFrameGpu, browserFrameGpuSample } from '../../web/petz/browser-frame-gpu.js';
 import { createBrowserFrameDisplay } from '../../web/petz/browser-frame-display.js';
 
-let nativeGetImageDataCalls = 0;
-const nativeMethod = method => new Proxy(method, {});
-class MockImageData {
-  #colorSpace = 'srgb';
-  constructor(dataOrW, wOrH, hOpt) {
-    if (typeof dataOrW === 'number') {
-      this.width = dataOrW;
-      this.height = wOrH;
-      this.data = new Uint8ClampedArray(dataOrW * wOrH * 4);
-    } else {
-      this.data = dataOrW;
-      this.width = wOrH;
-      this.height = hOpt;
-    }
-  }
-  get colorSpace() { return this.#colorSpace; }
-}
-class MockOffscreen2D {
-  constructor(canvas) {
-    this.canvas = canvas;
-    this._buf = new Uint8ClampedArray(canvas.width * canvas.height * 4);
-  }
-}
-Object.assign(MockOffscreen2D.prototype, {
-  createImageData: nativeMethod(function (w, h) { return new MockImageData(w, h); }),
-  putImageData: nativeMethod(function (img, dx, dy) {
-    if (this._buf.length !== this.canvas.width * this.canvas.height * 4) {
-      this._buf = new Uint8ClampedArray(this.canvas.width * this.canvas.height * 4);
-    }
-    for (let r = 0; r < img.height; r++) {
-      const src = r * img.width * 4;
-      const dst = ((dy + r) * this.canvas.width + dx) * 4;
-      this._buf.set(img.data.subarray(src, src + img.width * 4), dst);
-    }
-  }),
-  getImageData: nativeMethod(function (x, y, w, h) {
-    nativeGetImageDataCalls++;
-    const out = new Uint8ClampedArray(w * h * 4);
-    for (let r = 0; r < h; r++) {
-      const src = ((y + r) * this.canvas.width + x) * 4;
-      out.set(this._buf.subarray(src, src + w * 4), r * w * 4);
-    }
-    return new MockImageData(out, w, h);
-  }),
-});
-class MockOffscreenCanvas {
-  constructor(w, h) { this.width = w; this.height = h; this._ctx = null; }
-  getContext(kind) {
-    if (kind !== '2d') return null;
-    return this._ctx ??= new MockOffscreen2D(this);
-  }
-}
-globalThis.OffscreenCanvas = MockOffscreenCanvas;
-globalThis.OffscreenCanvasRenderingContext2D = MockOffscreen2D;
-const { createBrowserWorkerCanvases, WORKER_CANVAS } = await import('../../web/petz/browser-worker-canvas.js');
+const YARD_PROP_ROOT = {};
+registerNativeScenePropTables('yardprop', YARD_PROP_ROOT, {});
 
 function referenceRareWeatherShade(pixels, info, origin, rect, mode, night, light, wind, bounds, copy = null, before = null) {
   const fog = mode === 'fog';
@@ -206,15 +159,13 @@ test('WASM SIMD and scalar rare weather shaders match JS reference byte-for-byte
         bitmapPixels: () => buf,
         bitmapOriginForSurface: () => origin,
       });
-      const yardPropTable = {};
-      registerNativeScenePropTables('yardprop', yardPropTable, {});
       const unclippedShader = rareWeatherShader(makeSurface(unclippedPixels), {}, mode, night, light, wind, bounds);
-      const finishUnclipped = unclippedShader.beforeFixture(yardPropTable, bounds);
+      const finishUnclipped = unclippedShader.beforeFixture(YARD_PROP_ROOT, bounds);
       paintProp(unclippedPixels);
       finishUnclipped();
 
       const clippedShader = rareWeatherShader(makeSurface(clippedPixels), {}, mode, night, light, wind, bounds);
-      const finishClipped = clippedShader.beforeFixture(yardPropTable, bounds, propBounds);
+      const finishClipped = clippedShader.beforeFixture(YARD_PROP_ROOT, bounds, propBounds);
       paintProp(clippedPixels);
       finishClipped();
 
@@ -224,22 +175,95 @@ test('WASM SIMD and scalar rare weather shaders match JS reference byte-for-byte
 });
 
 test('worker OffscreenCanvas shadow RGBA mirror serves producer motion readbacks without native getImageData stalls', async () => {
+  const savedOffscreen = globalThis.OffscreenCanvas;
+  const savedOffscreen2D = globalThis.OffscreenCanvasRenderingContext2D;
   const savedImageData = globalThis.ImageData;
   const savedCreateImageBitmap = globalThis.createImageBitmap;
-  nativeGetImageDataCalls = 0;
+  let nativeGetImageDataCalls = 0;
+
+  class MockImageData {
+    #colorSpace = 'srgb';
+    constructor(dataOrW, wOrH, hOpt) {
+      if (typeof dataOrW === 'number') {
+        this.width = dataOrW;
+        this.height = wOrH;
+        this.data = new Uint8ClampedArray(dataOrW * wOrH * 4);
+      } else {
+        this.data = dataOrW;
+        this.width = wOrH;
+        this.height = hOpt;
+      }
+    }
+    get colorSpace() { return this.#colorSpace; }
+  }
+  const own = method => new Proxy(method, {});
+  class MockOffscreen2D {
+    constructor(canvas) {
+      this.canvas = canvas;
+      this._buf = new Uint8ClampedArray(canvas.width * canvas.height * 4);
+    }
+  }
+  Object.assign(MockOffscreen2D.prototype, {
+    createImageData: own(function (w, h) { return new MockImageData(w, h); }),
+    putImageData: own(function (img, dx, dy) {
+      if (this._buf.length !== this.canvas.width * this.canvas.height * 4) {
+        this._buf = new Uint8ClampedArray(this.canvas.width * this.canvas.height * 4);
+      }
+      for (let r = 0; r < img.height; r++) {
+        const src = r * img.width * 4;
+        const dst = ((dy + r) * this.canvas.width + dx) * 4;
+        this._buf.set(img.data.subarray(src, src + img.width * 4), dst);
+      }
+    }),
+    getImageData: own(function (x, y, w, h) {
+      nativeGetImageDataCalls++;
+      const out = new Uint8ClampedArray(w * h * 4);
+      for (let r = 0; r < h; r++) {
+        const src = ((y + r) * this.canvas.width + x) * 4;
+        out.set(this._buf.subarray(src, src + w * 4), r * w * 4);
+      }
+      return new MockImageData(out, w, h);
+    }),
+  });
+  class MockOffscreenCanvas {
+    constructor(w, h) { this.width = w; this.height = h; this._ctx = null; }
+    getContext(kind) {
+      if (kind !== '2d') return null;
+      return this._ctx ??= new MockOffscreen2D(this);
+    }
+  }
+
+  globalThis.OffscreenCanvas = MockOffscreenCanvas;
+  globalThis.OffscreenCanvasRenderingContext2D = MockOffscreen2D;
   globalThis.ImageData = MockImageData;
   globalThis.createImageBitmap = async canvas => ({ width: canvas.width, height: canvas.height, close() {} });
 
   try {
-    const sent = [];
-    const canvases = createBrowserWorkerCanvases({
-      send: (_visible, bitmap, motion, frame) => { sent.push({ bitmap, motion, frame }); },
-    });
+    const { createBrowserWorkerCanvases, WORKER_CANVAS } = await import('../../web/petz/browser-worker-canvas.js');
+    const canvases = createBrowserWorkerCanvases({ send() {} });
     const backing = canvases.wrap({});
     backing.width = 64;
     backing.height = 48;
     const ctx = backing.getContext('2d');
     assert.equal(backing[WORKER_CANVAS].recordable, true);
+    assert.equal(backing[WORKER_CANVAS].rgbaValid, true);
+
+    // Partial widescreen strip writes after resize (without any full-canvas putImageData)
+    // must keep shadow readbacks valid and exact against transparent-black cleared regions.
+    const strip = new MockImageData(24, 16);
+    for (let i = 0; i < strip.data.length; i += 4) {
+      strip.data[i] = 200;
+      strip.data[i + 1] = 110;
+      strip.data[i + 2] = 45;
+      strip.data[i + 3] = 255;
+    }
+    ctx.putImageData(strip, 12, 8);
+    assert.equal(backing[WORKER_CANVAS].rgbaValid, true);
+    const partialSub = backing[WORKER_CANVAS].readRgba(8, 6, 16, 10);
+    const expectedPartial = MockOffscreen2D.prototype.getImageData.call(backing[WORKER_CANVAS].offscreen._ctx, 8, 6, 16, 10).data;
+    nativeGetImageDataCalls = 0;
+    assert.deepEqual(partialSub, expectedPartial);
+    assert.equal(nativeGetImageDataCalls, 0);
 
     const full = new MockImageData(64, 48);
     for (let i = 0; i < full.data.length; i += 4) {
@@ -260,6 +284,8 @@ test('worker OffscreenCanvas shadow RGBA mirror serves producer motion readbacks
     assert.deepEqual(sub, expected);
     assert.equal(nativeGetImageDataCalls, 0);
   } finally {
+    globalThis.OffscreenCanvas = savedOffscreen;
+    globalThis.OffscreenCanvasRenderingContext2D = savedOffscreen2D;
     globalThis.ImageData = savedImageData;
     globalThis.createImageBitmap = savedCreateImageBitmap;
   }
@@ -305,6 +331,7 @@ test('WebGL2 batched shelf atlas and instanced motion draw activate at >= 32 lay
 
   let instancedCalls = 0;
   let subUploads = 0;
+  let startupQueue = [];
   const glMock = {
     VERTEX_SHADER: 1, FRAGMENT_SHADER: 2, LINK_STATUS: 3, ACTIVE_UNIFORMS: 4,
     TEXTURE0: 100, TEXTURE_2D: 200, TEXTURE_MIN_FILTER: 201, TEXTURE_MAG_FILTER: 202,
@@ -355,6 +382,14 @@ test('WebGL2 batched shelf atlas and instanced motion draw activate at >= 32 lay
     vertexAttribIPointer() {},
     vertexAttribDivisor() {},
     drawArraysInstanced(_mode, _first, _count, primcount) { instancedCalls += primcount > 0 ? 1 : 0; },
+    readPixels(_x, _y, w, h, _f, _t, dst) {
+      const expected = startupQueue.shift();
+      for (let y = 0; y < h; y++) {
+        const srcRow = y * w * 4;
+        const dstRow = (h - 1 - y) * w * 4;
+        dst.set(expected.subarray(srcRow, srcRow + w * 4), dstRow);
+      }
+    },
     isContextLost: () => false,
     getError: () => 0,
   };
@@ -369,15 +404,6 @@ test('WebGL2 batched shelf atlas and instanced motion draw activate at >= 32 lay
     getContext: () => glMock,
   };
   const visibleCtx = { clearRect() {}, drawImage() {} };
-  let startupQueue = [];
-  glMock.readPixels = (_x, _y, w, h, _f, _t, dst) => {
-    const expected = startupQueue.shift();
-    for (let y = 0; y < h; y++) {
-      const srcRow = y * w * 4;
-      const dstRow = (h - 1 - y) * w * 4;
-      dst.set(expected.subarray(srcRow, srcRow + w * 4), dstRow);
-    }
-  };
   const composed = composeBrowserFrameMotion(motion.patch, motion.base, 1 / 3);
   assert.equal(composed.length, width * height * 4);
 
@@ -398,8 +424,6 @@ test('WebGL2 batched shelf atlas and instanced motion draw activate at >= 32 lay
     }],
   };
   if (typeof globalThis.CanvasRenderingContext2D === 'function' && typeof globalThis.ImageData === 'function') {
-    // Exercise widePhasePool path through standard presenter submission.
-    const fakeCtx = Object.create(globalThis.CanvasRenderingContext2D.prototype);
     const origPut = globalThis.CanvasRenderingContext2D.prototype.putImageData;
     globalThis.CanvasRenderingContext2D.prototype.putImageData = function (img) { puts.push(img.data.buffer); };
     Object.defineProperty(globalThis.CanvasRenderingContext2D.prototype.putImageData, 'toString', {
@@ -422,10 +446,6 @@ test('WebGL2 batched shelf atlas and instanced motion draw activate at >= 32 lay
       globalThis.CanvasRenderingContext2D.prototype.putImageData = origPut;
     }
   }
-
-  // Exercise WebGL2 batched shelf atlas & instanced draw with startup sample expectations.
-  const { browserFrameGpuSample } = await import('../../web/petz/browser-frame-gpu.js');
-  const { composeBrowserFramePoses } = await import('../../web/petz/browser-frame-motion.js');
   const sample = browserFrameGpuSample();
   const s1 = composeBrowserFrameMotion(sample.motion.patch, sample.motion.base, 1 / 3);
   const s2 = composeBrowserFramePoses(sample.poses, 1 / 3);
@@ -455,10 +475,122 @@ test('WebGL2 batched shelf atlas and instanced motion draw activate at >= 32 lay
   subUploads = 0;
   instancedCalls = 0;
   assert.equal(gpu.motion(visibleCtx, motion, 1 / 3), true);
-  // Base (1) + Owner (1) + Lut (1) + Batched RGB Atlas (1) + Batched Mask Atlas (1) = 5 uploads (instead of 3 + 3*40 = 123!).
   assert.equal(subUploads, 5);
   assert.equal(instancedCalls, 1);
-  // Base copy quad (1) + Instanced layers draw (1) = 2 draws (instead of 1 + 2*40 = 81!).
   assert.equal(gpu.state().draws, 2);
   gpu.dispose();
+});
+
+test('weather dormancy re-parks fallen particles with heap-backed ShlGlobals and widescreen bottom overlap', () => {
+  const heap = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n) });
+  const shellRaw = heap.registerStaticStorage(new Uint8Array(0x400));
+  const sd = new DataView(shellRaw.buffer);
+  sd.setInt32(0x2ac, 0, true); // field2ac === 0 (integer, not embedded object)
+  sd.setInt32(0x2b0, 0, true);
+  sd.setInt32(0x2b4, 1024, true);
+  sd.setInt32(0x2b8, 768, true);
+  const shell = createNativeHeapRecordViews(heap, shellRaw).record(0, 0x400);
+  let wide = false;
+  const world = {
+    ...heap.hostServices,
+    getShlGlobals: () => shell,
+    wideRoomActive: () => wide,
+  };
+  const dormancy = createNativeWeatherDormancy(world, { enabled: true });
+
+  const makeSettledParticle = (left, top, right, bottom) => {
+    const raw = heap.registerStaticStorage(new Uint8Array(0x3c84));
+    const actor = createNativeActorStorage(heap, raw, 'alpo');
+    const s = actor.execution;
+    s.field0 = NATIVE_WEATHER_PARTICLE_TABLES.rain.root;
+    const d = new DataView(raw.buffer);
+    raw[0x3666] = 1; raw[0x3690] = 1;
+    d.setInt32(0x3ac4, 4, true);
+    d.setInt32(0x3c10, 1, true);
+    d.setInt32(0x140, left, true); d.setInt32(0x144, top, true); d.setInt32(0x148, right, true); d.setInt32(0x14c, bottom, true);
+    d.setInt32(0x150, left, true); d.setInt32(0x154, top, true); d.setInt32(0x158, right, true); d.setInt32(0x15c, bottom, true);
+    d.setInt32(0x3ba4, 8, true);
+    const ring = heap.registerStaticStorage(new Uint8Array(128));
+    const rd = new DataView(ring.buffer);
+    for (let e = 0; e < 128; e += 16) {
+      rd.setInt32(e, left, true); rd.setInt32(e + 4, top, true); rd.setInt32(e + 8, right, true); rd.setInt32(e + 12, bottom, true);
+    }
+    s.field3ba0 = ring;
+    const makeList = () => {
+      const l = createNativeActorRetainedStorage(heap, heap.registerStaticStorage(new Uint8Array(0x1c)));
+      l.fieldc.field4 = l.fieldc; l.fieldc.field8 = l.fieldc;
+      return l;
+    };
+    s.field3168 = makeList();
+    s.field329c = makeList();
+    raw[0x2d48] = 1; raw[0x2d49] = 1;
+    d.setInt32(0x3088, 10, true); d.setInt32(0x31bc, 11, true);
+    return actor;
+  };
+
+  // Classic off-bottom landed particle (top = 770 >= 768) re-parks with heap-backed ShlGlobals (field2ac === 0).
+  const pClassic = makeSettledParticle(120, 770, 122, 784);
+  assert.equal(dormancy.why(pClassic), null);
+  for (let i = 0; i < 10; i++) dormancy.observe(pClassic);
+  assert.equal(dormancy.parked(pClassic), true);
+
+  // Widescreen idle particle whose final step stopped at top = 766 (< 768) draws nothing when !flag3c75 and wideRoomActive().
+  const pWide = makeSettledParticle(200, 766, 202, 780);
+  assert.equal(dormancy.why(pWide), 'visible');
+  wide = true;
+  assert.equal(dormancy.why(pWide), null);
+  for (let i = 0; i < 10; i++) dormancy.observe(pWide);
+  assert.equal(dormancy.parked(pWide), true);
+});
+
+test('direct byte AfterDraw and empty BallState advance match checked record retirement byte-for-byte', () => {
+  const buildPair = () => {
+    const heap = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n) });
+    const raw = heap.registerStaticStorage(new Uint8Array(0x3c84));
+    const actor = createNativeActorStorage(heap, raw, 'alpo');
+    const makeList = () => {
+      const l = createNativeActorRetainedStorage(heap, heap.registerStaticStorage(new Uint8Array(0x1c)));
+      l.fieldc.field4 = l.fieldc; l.fieldc.field8 = l.fieldc;
+      return l;
+    };
+    actor.execution.field3168 = makeList();
+    actor.execution.field329c = makeList();
+    const d = new DataView(raw.buffer);
+    raw[0x137] = 1; raw[0x13c] = 1;
+    d.setInt32(0x140, 12, true); d.setInt32(0x144, 34, true); d.setInt32(0x148, 56, true); d.setInt32(0x14c, 78, true);
+    d.setInt32(0x178, 3, true); d.setInt32(0x17c, 10, true); d.setInt32(0x180, 20, true); d.setInt32(0x184, 30, true); d.setInt32(0x188, 40, true);
+    const rSrc = heap.registerStaticStorage(new Uint8Array(32));
+    for (let i = 0; i < 32; i++) rSrc[i] = i + 1;
+    const rDst = heap.registerStaticStorage(new Uint8Array(32));
+    heap.writePointer(raw, 0x160, rSrc);
+    heap.writePointer(raw, 0x194, rDst);
+    d.setInt32(0x164, 2, true); d.setInt32(0x19c, 2, true);
+    for (let i = 0; i < 77; i++) if (i !== 57) d.setInt32(0x31b8 + i * 4, 1000 + i, true);
+    return { heap, raw, actor, rDst };
+  };
+
+  const fast = buildPair();
+  const checked = buildPair();
+  // Installing a benign custom hook forces checked fallback on the reference instance.
+  const checkedWorld = { ...checked.heap.hostServices, ballStateCapacity: (_l, c) => c };
+  Object.defineProperty(checked.actor.execution, 'flag137', {
+    configurable: true,
+    get() { return checked.raw[0x137]; },
+    set(v) { checked.raw[0x137] = v & 255; },
+  });
+
+  createNativePetDrawing(fast.heap.hostServices).afterDrawRegions(fast.actor);
+  createNativeFrameReference(fast.actor, fast.heap.hostServices).advanceToNextBallState(true);
+
+  createNativePetDrawing(checkedWorld).afterDrawRegions(checked.actor);
+  createNativeFrameReference(checked.actor, checkedWorld).advanceToNextBallState(true);
+
+  assert.deepEqual(fast.rDst, checked.rDst);
+  // Mask pointer tokens at retained list slots before comparing raw actor bytes.
+  const aBytes = fast.raw.slice(), bBytes = checked.raw.slice();
+  for (const off of [0x160, 0x194, 0x3168, 0x329c]) {
+    aBytes.fill(0, off, off + 4);
+    bBytes.fill(0, off, off + 4);
+  }
+  assert.deepEqual(aBytes, bBytes);
 });

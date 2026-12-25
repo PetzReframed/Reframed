@@ -24,7 +24,8 @@ import {createNativeSocialCandidateQuery} from './native-social-candidate-query.
 import {createNativeHostChildrenQuery} from './native-host-children-query.js';
 import {constructNativeSpriteReference,createNativeReferenceLink} from './native-reference-link.js';
 import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
-import {NATIVE_PET_SCENE_PREDICATE} from './native-scene-candidate-query.js';
+import {NATIVE_PET_SCENE_PREDICATE,NATIVE_SCENE_DEFAULT_SKIP} from './native-scene-candidate-query.js';
+import {hasNativeParticleChecks} from './native-weather-dormancy.js';
 import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {nativeEditorOutlineKind} from './native-editor-outline.js';
@@ -34,12 +35,15 @@ import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 // Adjective i is the DWORD at +3ac4+i*4; small indexes reuse their name.
 const adjectiveFields=[];
 const adjectiveField=index=>{const name=()=>`field${(0x3ac4+Math.imul(index,4)).toString(16)}`;return Number.isInteger(index)&&index>=0&&index<64?adjectiveFields[index]??=name():name();};
+const socialObjectsCache=new WeakMap();
 export function createNativePetSocialObjects(world){
+ const cacheable=world&&(typeof world==='object'||typeof world==='function');
+ if(cacheable){const cached=socialObjectsCache.get(world);if(cached!==undefined)return cached;}
  const fail=n=>{throw new Error(`Native pet social objects requires ${n}.`);};
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const v=world[n](...a);if(v?.then)fail(`synchronous ${n}`);return v;};
  // Building these touches nothing on world, so it waits for the first query;
  // actorVirtual-only callers allocate none of it.
- const nil=v=>v===null||v===0;let links,predicates,vectors,hosts,frames;
+ const nil=v=>v===null||v===0;let links,predicates,vectors,hosts,frames,defaultSkipDepth=0;
  function actorVirtual(actor,table,slot,...args){
   if(world.invokeNativePetCandidateActorVirtual!==undefined)return call('invokeNativePetCandidateActorVirtual',actor,table,slot,...args);
   // Nursery props and the Enchanted Box import the same +68/+18c bodies (exe exports 4883 XSprite::GetShouldIBeDeleted, 4111 AlpoSprite::GetAdjValue).
@@ -72,7 +76,12 @@ export function createNativePetSocialObjects(world){
  function adjectiveTest(r,actor){const t=r.field0,count=t===ADJECTIVE?r.field14:predicates.invoke(r,t,0x18);if(nil(actor)||(Number(settled(actorVirtual(actor,(actor.execution??actor).field0,0x68)))&255))return null;const mode=r.fieldc;if(mode!==0&&mode!==1&&mode!==2)return null;for(let i=0;i<count;i++){const u=r.field0,value=(Number(u===ADJECTIVE?adjectiveCompare(r,actor,i):predicates.invoke(r,u,0x14,actor,i))&255)!==0;if(mode===0&&!value||mode===2&&value)return null;if(mode===1&&value)return actor;}return mode===1?null:actor;}
  function parts(){
   if(vectors)return;links=createNativeReferenceLink(world);
-  const local=new Proxy(world,{get(target,key){if(key==='invokeNativeSceneCandidatePredicate')return (filter,table,slot,...args)=>table===NATIVE_ADJECTIVE_PREDICATE_TABLE?(slot===0xc?adjectiveTest(filter,args[0]):predicates.invoke(filter,table,slot,...args)):call(key,filter,table,slot,...args);if(key==='invokeNativeAdjectivePredicateActorVirtual')return actorVirtual;return Reflect.get(target,key);}});
+  const local=new Proxy(world,{get(target,key){
+   if(key===NATIVE_SCENE_DEFAULT_SKIP){const dormancy=target.nativeWeatherDormancy;return defaultSkipDepth>0&&target.invokeNativePetCandidateActorVirtual===undefined&&dormancy?.enabled&&hasNativeParticleChecks(target)?dormancy.collisionless:null;}
+   if(key==='invokeNativeSceneCandidatePredicate')return (filter,table,slot,...args)=>table===NATIVE_ADJECTIVE_PREDICATE_TABLE?(slot===0xc?adjectiveTest(filter,args[0]):predicates.invoke(filter,table,slot,...args)):call(key,filter,table,slot,...args);
+   if(key==='invokeNativeAdjectivePredicateActorVirtual')return actorVirtual;
+   return Reflect.get(target,key);
+  }});
   predicates=createNativeAdjectivePredicate(local);vectors=createNativeSocialCandidateQuery(local);hosts=createNativeHostChildrenQuery(local);frames=createNativeWorldFrameOutput(local);
  }
  function allocate(){const p=call('allocateNativePetConstruction',1);if(nil(p)){const e=call('getRawMemoryErrorState');e.parameter='0';e.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native candidate allocation failed.'),{nativeCode:e.code});}nativeRuntimeMemoryFor(p).bytes(p).fill(0);return p;}
@@ -89,7 +98,9 @@ export function createNativePetSocialObjects(world){
    filter=predicates.construct(heap.bytes(stack,0x44,0x34),0);
    for(const [adjective,op,value]of[[0,0,6],[2,3,16],[2,3,28],...((Number(extra)&255)?[[2,3,33],[8,2,99]]:[])])predicates.append(filter,adjective,op,value);
    reference=constructNativeSpriteReference(views.record(nil(parent)?36:52,16));
-   vectors.query(nil(parent)?world.global66a820:(parent.execution??parent).field3430,temporary,filter,(Number(recursive)&255)?2:0,reference);retireReference();
+   defaultSkipDepth++;
+   try{vectors.query(nil(parent)?world.global66a820:(parent.execution??parent).field3430,temporary,filter,(Number(recursive)&255)?2:0,reference);}finally{defaultSkipDepth--;}
+   retireReference();
    if(nil(parent)){
     pets.field0=null;pets.field4=0;pets.field8=0;pets.field0=allocate();petReady=true;
     petFilter=frames.constructPredicate(views.record(36,16),0);petFilter.field0=NATIVE_PET_SCENE_PREDICATE;reference=constructNativeSpriteReference(views.record(52,16));
@@ -102,5 +113,7 @@ export function createNativePetSocialObjects(world){
    const count=output.field4,retiring=filter;filter=null;predicates.destroy(retiring);tempReady=false;vectors.destroyRows(temporary.field0,temporary.field4);free(temporary.field0);heap.releaseStackStorage(stack);return count;
   }catch(e){if(Number.isInteger(e?.nativeCode)){if(reference)retireReference();if(petFilter){const retiring=petFilter;petFilter=null;frames.destroyPredicate(retiring);}if(petReady)retirePets();if(filter){const retiring=filter;filter=null;predicates.destroy(retiring);}if(tempReady){vectors.destroyRows(temporary.field0,temporary.field4);free(temporary.field0);}heap.releaseStackStorage(stack);}throw e;}
  }
- return {query,actorVirtual};
+ const api={query,actorVirtual};
+ if(cacheable)socialObjectsCache.set(world,api);
+ return api;
 }

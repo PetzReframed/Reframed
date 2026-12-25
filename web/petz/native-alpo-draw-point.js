@@ -33,7 +33,7 @@ import {NATIVE_SPECIAL_AREA_TABLES} from './native-special-area-construction.js'
 import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
 import { createNativeReferenceLink } from './native-reference-link.js';
 import { nativeRuntimeMemoryFor } from '../shared/native-runtime-memory.js';
-import { createNativeHeapRecordViews } from './native-actor-storage.js';
+import { createNativeHeapRecordViews, nativePlainHeapRecord } from './native-actor-storage.js';
 import { isNativeAdoptionSpriteTable } from './native-adoption-sprite-construction.js';
 import { createNativeRegionAdd } from './native-region-add.js';
 import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
@@ -60,6 +60,7 @@ function write(target, source) {
 // the live fields (own and enumerable, field0/4/8/c in that order), not four
 // defineProperty calls on formatted keys per projection; tables and loops below
 // are module constants, and the breed root (every pet frame) is tested first.
+const MEMBER160_POINTERS = Object.freeze([0, 0xc, 0x2c]);
 const DRAW_POINT_ADDRESSES = new Set([0x5b5510, 0x5b7e28, 0x5b88c0, 0x5b92d8, 0x5b64c8, 0x5bad18, 0x5b9e98]);
 const CLIP_EDGES = [['field8', 'field0', true], ['fieldc', 'field4', true], ['field0', 'field8', false], ['field4', 'fieldc', false]];
 const rectangle140 = s => ({ get field0() { return s.field140; }, set field0(value) { s.field140 = value; },
@@ -113,11 +114,7 @@ export function createNativeAlpoDrawPoint(actor, world) {
   }
   function member160() {
     const heap = nativeRuntimeMemoryFor(actor);
-    if (heap) {
-      const views = createNativeHeapRecordViews(heap, actor);
-      for (const offset of [0x160,0x16c,0x18c]) views.pointers.add(offset);
-      return views.record(0x160, 0x34);
-    }
+    if (heap) return nativePlainHeapRecord(heap, actor, 0x160, 0x34, MEMBER160_POINTERS);
     return rectangle(0x160);
   }
   function parentVirtual(parent, table, slot, ...args) {
@@ -146,7 +143,7 @@ export function createNativeAlpoDrawPoint(actor, world) {
       else {
         const allocation = source.field0, heap = nativeRuntimeMemoryFor(allocation);
         if (!heap) fail('actual source region rectangle storage');
-        rect = createNativeHeapRecordViews(heap, allocation).record(Math.imul(index, 16), 16);
+        rect = nativePlainHeapRecord(heap, allocation, Math.imul(index, 16), 16);
       }
       add.add(target, rect); index++;
     }
@@ -222,9 +219,14 @@ export function createNativeAlpoDrawPoint(actor, world) {
     if (world.nativePlaypenLeave === true && !nil(currentScene()) && isNativePlaypenAreaTable(object(currentScene()).field0)) return;
     let bounds;
     if (!nil(currentScene())) {
-      const reference = nativePetStartupWorldReferencesFor(world).caseReference();
-      const different = actor !== reference.fieldc;
-      createNativeReferenceLink(world).destroy(reference, 0);
+      let different;
+      if (world.nativeWeatherDormancy?.enabled && nativeWeatherParticleKind(s.field0) && 'global66ab54' in world) {
+        different = actor !== world.global66ab54;
+      } else {
+        const reference = nativePetStartupWorldReferencesFor(world).caseReference();
+        different = actor !== reference.fieldc;
+        createNativeReferenceLink(world).destroy(reference, 0);
+      }
       // Port deviation (docs petz/world/playpen.md#a-smaller-playpen): in the Playpen, while its stage is resized
       // (browser-native-stage.js) and while it is entered (native-playpen-area.js), FixSpritesOffscreen (4ce3a0) holds
       // every sprite, toy and pet, to the client itself, as this clip holds the Case, not to the world boundary 200

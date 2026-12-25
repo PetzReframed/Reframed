@@ -94,11 +94,15 @@ function ansi(value) {
   const end = value.indexOf(0); if (end < 0) fail('terminated ANSI path');
   return value.subarray(0, end + 1);
 }
+const filmstripLoadingCache = new WeakMap();
 export function createNativeFilmstripLoading(world) {
+  const cacheable = world && (typeof world === 'object' || typeof world === 'function');
+  if (cacheable) { const cached = filmstripLoadingCache.get(world); if (cached !== undefined) return cached; }
   const rawMemory = createNativeRawMemory(world), loading = createNativeMemoryLoading(world);
   const destruction = createNativeMemoryDestruction(world), sprites = createNativeSpriteLoading(world);
   const stacks = createNativeAlpoInitialization(null, { allocateNativePetConstruction: size => allocate(world, size) });
-  function construct(raw, library) { return createNativeTextureBitmap(world).construct(raw, library); }
+  let textureBitmap, stackDestruction;
+  function construct(raw, library) { return (textureBitmap ??= createNativeTextureBitmap(world)).construct(raw, library); }
   function usesRestoredRoomSprite(name, library) {
     if (!world.restoredRoomSet && !world.restoredFamilyRoom) return false;
     const path = pathDecoder.decode(name.subarray(0, -1));
@@ -210,7 +214,7 @@ export function createNativeFilmstripLoading(world) {
         }
         const entry = cache.field0[index]; strip.field148 = entry; entry.field0 = (entry.field0 + 1) | 0;
       }
-      if (!nil(strip.field114)) { createNativeStackDestruction(world).deleteStack(strip.field114, 1); strip.field114 = null; }
+      if (!nil(strip.field114)) { (stackDestruction ??= createNativeStackDestruction(world)).deleteStack(strip.field114, 1); strip.field114 = null; }
       const allocated = allocate(world, 0xa4);
       let auxiliary = null;
       if (!nil(allocated)) {
@@ -228,5 +232,7 @@ export function createNativeFilmstripLoading(world) {
       throw error;
     }
   }
-  return { construct, load, parse, hostServices: { constructNativePetz5Filmstrip: construct, loadNativePetz5Filmstrip: load } };
+  const api = { construct, load, parse, hostServices: { constructNativePetz5Filmstrip: construct, loadNativePetz5Filmstrip: load } };
+  if (cacheable) filmstripLoadingCache.set(world, api);
+  return api;
 }
