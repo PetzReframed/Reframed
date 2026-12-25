@@ -129,7 +129,7 @@ hands her posted notice to the 0x865 arm. Both runs set +5bc80, post the same no
 (pointer tokens masked) when it arrives, and `40a750` draws no random number. Unticked, dialog 235 opens for her index
 after `birthmusic.wav` is asked for. Ticked, no dialog opens, no sound name is looked up and no sound buffer is
 touched. `tests/petz/browser-gameplay-options.test.mjs` covers the box itself. No run of these tests is recorded yet,
-and the browser check above runs with the box unticked.
+and the browser check above sets `hideHappyPetCertificate` to `False` so the box is unticked.
 
 ## Modal loops and the world timer
 

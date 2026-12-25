@@ -179,7 +179,7 @@ const roomDownloadKey='menu.options.general_options.download_remaining_rooms';
 // - disableMosquito, "Disable Mosquito": the South Seas makes no Mosquito (native-south-seas-lifecycle.js).
 // - disableShip, "Disable Ship": the pirate ship does not sail into the South Seas (native-south-seas-props.js).
 export const BROWSER_GAMEPLAY_TOGGLES=Object.freeze([
- Object.freeze({key:'hideCertificate',label:'general.gameplay.hideCertificate',help:'general.gameplay.hideCertificate.help',storage:'petz-port.hide-happy-pet-certificate',control:'menu.options.general_options.hide_happy_pet_certificate',config:'hideHappyPetCertificate',fallback:false,applies:'now'}),
+ Object.freeze({key:'hideCertificate',label:'general.gameplay.hideCertificate',help:'general.gameplay.hideCertificate.help',storage:'petz-port.hide-happy-pet-certificate',control:'menu.options.general_options.hide_happy_pet_certificate',config:'hideHappyPetCertificate',fallback:true,applies:'now'}),
  Object.freeze({key:'skipTravelIntros',label:'general.gameplay.skipTravelIntros',help:'general.gameplay.skipTravelIntros.help',storage:'petz-port.skip-travel-intros',control:'menu.options.general_options.skip_travel_intros',fallback:false,applies:'now'}),
  Object.freeze({key:'familiesInAllRooms',label:'general.gameplay.familiesInAllRooms',help:'general.gameplay.familiesInAllRooms.help',storage:'petz-port.families-in-all-rooms',control:'menu.options.general_options.families_in_all_rooms',fallback:false,applies:'now'}),
  Object.freeze({key:'disableAnts',label:'menu.scene.disableAnts',storage:'petz-port.disable-ants',control:'menu.scene.disable_ants',fallback:false,applies:'now',menu:'scene'}),

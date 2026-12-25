@@ -239,7 +239,7 @@ The adoption catalog switch takes effect on the next game load.
   (`tests/petz/native-oberon-initialization.test.mjs` and
   `tests/petz/browser-gameplay-options.test.mjs`). Browser travel acceptance is
   not recorded.
-- **Don't show the Happy Pet Certificate** is a Gameplay option (off by default, from
+- **Don't show the Happy Pet Certificate** is a Gameplay option (on by default, from
   `PETZ_HIDE_HAPPY_PET_CERTIFICATE`). Ticked, a pet earns the certificate as
   before, but its window and its music do not come
   ([The Happy Pet Certificate](../pets/adoption.md#the-happy-pet-certificate)).
