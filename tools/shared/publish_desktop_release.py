@@ -1,4 +1,4 @@
-"""Publish the six checked desktop installers from a trusted GitHub Actions run."""
+"""Publish the nine checked desktop installers from a trusted GitHub Actions run."""
 
 import argparse
 import hashlib
@@ -45,7 +45,7 @@ def release_tag(env, event):
 def asset_digests(directory, extras=()):
     names = (*ASSETS, *sorted(extras))
     if {p.name for p in directory.iterdir()} != set(names):
-        raise ValueError('Expected exactly six desktop installers: ' + ', '.join(ASSETS))
+        raise ValueError('Expected exactly nine desktop installers: ' + ', '.join(ASSETS))
     digests = {}
     for name in names:
         path = directory / name

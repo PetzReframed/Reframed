@@ -110,7 +110,7 @@ jobs:
       # Report independent test failures together. Packaging still requires every step to succeed.
       - name: Verify desktop game separation and release publication
         if: &unit_checks steps.test_dependencies.outcome == 'success' && !cancelled()
-        run: python -m tools.shared.ci_unittest tests.shared.test_prepare_desktop tests.oddballz.test_desktop_payload tests.shared.test_desktop_updates tests.shared.test_publish_desktop_release tests.shared.test_macos_desktop_installer tests.shared.test_windows_desktop_installer tests.shared.test_hdiutil_retry
+        run: python -m tools.shared.ci_unittest tests.shared.test_prepare_desktop tests.oddballz.test_desktop_payload tests.babyz.test_desktop_payload tests.shared.test_desktop_updates tests.shared.test_publish_desktop_release tests.shared.test_macos_desktop_installer tests.shared.test_windows_desktop_installer tests.shared.test_hdiutil_retry
       - name: Server, packaging and game unit tests
         if: *unit_checks
         env: &test_environment

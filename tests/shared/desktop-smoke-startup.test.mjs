@@ -148,3 +148,85 @@ for (const [name, overrides] of [
   assert.equal(result.failure, 'Error: Desktop alert/confirm dialogs must stay synchronous');
   assert.equal(result.measured, false);
 });
+
+async function runBabyzStartup({resourcesFlag = false, voiceAvailable = true, gamesHidden = true} = {}) {
+  let start, failure, polls = 0, readyArmed = false;
+  const clicks = [];
+  let optionsOpen = false, filesOpen = false;
+  const window = {
+    isSecureContext: true,
+    __REFRAMED_DESKTOP__: true,
+    __REFRAMED_DESKTOP_RESOURCES__: resourcesFlag,
+    alert() {},
+    confirm() { return true; },
+    addEventListener(_, callback) { start = callback; },
+  };
+  window.top = window;
+  const location = {origin: 'http://127.0.0.1:47553', pathname: '/babyz/', replace(href) { failure = new URL(href, 'http://localhost').searchParams.get('error'); }};
+  const button = (name, visible, action) => ({
+    disabled: false,
+    getClientRects: () => visible() ? [{}] : [],
+    click() { clicks.push(name); action?.(); },
+  });
+  const byId = {
+    'room-entry-pose': {},
+    'babyz-back-up': {disabled: false},
+    'babyz-local-files-open': {},
+    'house-web-games': {hidden: gamesHidden},
+    'babyz-desktop-online': button('Online', () => optionsOpen),
+    'babyz-desktop-updates': button('Updates', () => optionsOpen),
+    'babyz-desktop-exit': button('Exit', () => filesOpen),
+  };
+  const document = {
+    getElementById: id => byId[id] ?? null,
+    querySelector(selector) {
+      if (selector === 'script[type="application/json"][data-page-modules]') {
+        return {textContent: JSON.stringify(['./assets/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.mjs'])};
+      }
+      if (selector === 'section.house-room:not([hidden]) .scene') {
+        return {getBoundingClientRect: () => ({width: 1024, height: 768})};
+      }
+      if (selector === '#house-toolbar button[popovertarget="house-settings"]') {
+        return button('Options', () => true, () => { optionsOpen = true; filesOpen = false; });
+      }
+      if (selector === '#house-toolbar button[popovertarget="house-files"]') {
+        return button('File', () => true, () => { filesOpen = true; optionsOpen = false; });
+      }
+      return null;
+    },
+    querySelectorAll(selector) {
+      if (selector === 'script[type="module"][src]') {
+        return [{src: 'http://127.0.0.1:47553/babyz/assets/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.mjs'}];
+      }
+      return [];
+    },
+  };
+  const fixtureI18n = {createBrowserI18n: () => ({t: key => key === 'online.title' ? 'Online Options' : ''})};
+  async function fetch(path, options) {
+    if (path === '/api/runtime-config') return {ok: true, json: async () => ({desktopStorage: true})};
+    if (path === '/api/voice-engine') return {ok: true, json: async () => ({engines: {vosk: {available: voiceAvailable}}})};
+    if (path.startsWith('/babyz/assets/')) return {status: 206, arrayBuffer: async () => new ArrayBuffer(16)};
+    if (path === '/__desktop_smoke/ready' && options?.method === 'POST') {
+      readyArmed = true;
+      return {ok: true, text: async () => ''};
+    }
+    throw Error('Unexpected fetch: ' + path);
+  }
+  runInNewContext(smoke.replace("await import(location.origin + '/shared/browser-i18n.js')", 'fixtureI18n'), {
+    window, document, location, fixtureI18n, URL, fetch, performance,
+    setTimeout(resolve) { if (++polls > 6) throw Error('Unexpected wait'); resolve(); },
+  });
+  await start();
+  return {failure, clicks, readyArmed};
+}
+
+test('installed Babyz smoke checks modules, voice, shared i18n, desktop menus and File > Exit', async () => {
+  const result = await runBabyzStartup();
+  assert.deepEqual(result, {failure: undefined, clicks: ['Options', 'File', 'Exit'], readyArmed: true});
+});
+
+test('installed Babyz smoke rejects desktop resources flag, missing voice engine or visible game chooser link', async () => {
+  assert.match((await runBabyzStartup({resourcesFlag: true})).failure, /desktop flags/);
+  assert.match((await runBabyzStartup({voiceAvailable: false})).failure, /voice engine unavailable/);
+  assert.match((await runBabyzStartup({gamesHidden: false})).failure, /Choose another game/);
+});

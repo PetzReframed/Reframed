@@ -13,7 +13,9 @@ on:
       - desktop/*.conf.json
       - desktop/icons/**
       - web/icons/**
+      - web/babyz/icons/**
       - web/petz/browser-desktop-*.js
+      - web/shared/browser-babyz-desktop.js
       - web/shared/browser-name-tags.js
       - desktop/vendor/**
       - .github/workflows/desktop-dependencies.yml
