@@ -407,7 +407,7 @@ fn main() {
                 window = window.initialization_script(
                     "if (window === window.top && location.pathname === '/babyz/') {\
                      window.addEventListener('DOMContentLoaded', () => {\
-                     void import('/shared/browser-babyz-desktop.js')\
+                     void import(location.origin + '/shared/browser-babyz-desktop.js')\
                      .then(({bindBabyzDesktop}) => bindBabyzDesktop(document, {win: window}))\
                      .catch(error => console.error('Babyz desktop controls could not be bound:', error));\
                      }, {once: true});\

@@ -162,7 +162,7 @@ async function runBabyzStartup({resourcesFlag = false, voiceAvailable = true, ga
     addEventListener(_, callback) { start = callback; },
   };
   window.top = window;
-  const location = {pathname: '/babyz/', replace(href) { failure = new URL(href, 'http://localhost').searchParams.get('error'); }};
+  const location = {origin: 'http://127.0.0.1:47553', pathname: '/babyz/', replace(href) { failure = new URL(href, 'http://localhost').searchParams.get('error'); }};
   const button = (name, visible, action) => ({
     disabled: false,
     getClientRects: () => visible() ? [{}] : [],
@@ -212,7 +212,7 @@ async function runBabyzStartup({resourcesFlag = false, voiceAvailable = true, ga
     }
     throw Error('Unexpected fetch: ' + path);
   }
-  runInNewContext(smoke.replace("await import('/shared/browser-i18n.js')", 'fixtureI18n'), {
+  runInNewContext(smoke.replace("await import(location.origin + '/shared/browser-i18n.js')", 'fixtureI18n'), {
     window, document, location, fixtureI18n, URL, fetch, performance,
     setTimeout(resolve) { if (++polls > 6) throw Error('Unexpected wait'); resolve(); },
   });

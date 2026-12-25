@@ -4,7 +4,7 @@ import {
   restartDesktopUpdate,
 } from './browser-desktop-update.js';
 
-const loadShared = name => import('/shared/' + name);
+const loadShared = name => import(new URL(name, import.meta.url).href);
 const boundDocuments = new WeakSet();
 const styledDocuments = new WeakSet();
 

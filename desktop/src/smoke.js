@@ -39,7 +39,7 @@ if (window === window.top && ['/petz/', '/oddballz/', '/babyz/'].includes(locati
         if (voiceInfo.engines?.vosk?.available !== true) {
           throw Error('Packaged desktop voice engine unavailable');
         }
-        const i18n = await import('/shared/browser-i18n.js');
+        const i18n = await import(location.origin + '/shared/browser-i18n.js');
         if (typeof i18n.createBrowserI18n !== 'function' || !i18n.createBrowserI18n().t('online.title')) {
           throw Error('Shared desktop modules unavailable');
         }
