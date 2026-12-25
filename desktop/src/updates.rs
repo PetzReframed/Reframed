@@ -53,6 +53,71 @@ async fn confirm(app: &AppHandle, message: String, accept: &'static str) -> Resu
     Ok(dialog::confirm_buttons(app, "Game update", message, accept, "Later").await?)
 }
 
+async fn confirm_restart(app: &AppHandle, name: &str, version: &semver::Version) -> Result<bool> {
+    confirm(
+        app,
+        format!("{name} {version} has been downloaded. Restart now to install it, or choose Later to keep playing."),
+        "Restart",
+    ).await
+}
+
+fn update_ready_script(ready: bool) -> &'static str {
+    if ready {
+        "window.__REFRAMED_DESKTOP_UPDATE_READY__ = true; window.dispatchEvent(new CustomEvent('reframed-update-ready', {detail: {ready: true}}));"
+    } else {
+        "window.__REFRAMED_DESKTOP_UPDATE_READY__ = false; window.dispatchEvent(new CustomEvent('reframed-update-ready', {detail: {ready: false}}));"
+    }
+}
+
+fn notify_update_ready(window: &tauri::WebviewWindow, ready: bool) {
+    let _ = window.eval(update_ready_script(ready));
+}
+
+struct PendingUpdate<U = tauri_plugin_updater::Update> {
+    update: U,
+    package: Vec<u8>,
+    prefs: update_settings::Preferences,
+    version: semver::Version,
+    name: String,
+}
+
+enum PendingMatch<U> {
+    None,
+    Ready(PendingUpdate<U>),
+    SettingsChanged,
+}
+
+#[derive(Clone)]
+struct PendingStore<U = tauri_plugin_updater::Update>(Arc<Mutex<Option<PendingUpdate<U>>>>);
+
+impl<U> Default for PendingStore<U> {
+    fn default() -> Self {
+        Self(Arc::new(Mutex::new(None)))
+    }
+}
+
+impl<U> PendingStore<U> {
+    fn has_pending(&self) -> bool {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).is_some()
+    }
+
+    fn store(&self, pending: PendingUpdate<U>) {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(pending);
+    }
+
+    fn take(&self) -> Option<PendingUpdate<U>> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).take()
+    }
+
+    fn take_matching(&self, current: &update_settings::Preferences) -> PendingMatch<U> {
+        match self.take() {
+            None => PendingMatch::None,
+            Some(pending) if pending.prefs == *current => PendingMatch::Ready(pending),
+            Some(_) => PendingMatch::SettingsChanged,
+        }
+    }
+}
+
 enum SaveReply { Ready, Deferred, Cancelled }
 
 #[derive(Clone, Default)]
@@ -132,9 +197,94 @@ impl Trigger {
     }
 }
 
+async fn install_pending(
+    app: &AppHandle,
+    server: &mut tauri::async_runtime::JoinHandle<()>,
+    path: &std::path::Path,
+    save: &SaveRequest,
+    pending_store: &PendingStore,
+    pending: PendingUpdate,
+) -> Result<()> {
+    let Some(window) = app.get_webview_window("main") else {
+        pending_store.store(pending);
+        return Err("Game window closed".into());
+    };
+    notify_update_ready(&window, false);
+    match update_settings::read(path).await {
+        Ok(current) if current != pending.prefs => {
+            dialog::notify(app, "Game update", "The update could not be installed. Update settings changed. The update was cancelled.".into());
+            return Ok(());
+        }
+        Err(error) => {
+            pending_store.store(pending);
+            notify_update_ready(&window, true);
+            dialog::notify(app, "Game update", format!("The update could not be installed. {error}"));
+            eprintln!("Desktop update installation: {error}");
+            return Ok(());
+        }
+        Ok(_) => {}
+    }
+    let title = window.title().unwrap_or_else(|_| pending.name.clone());
+    let name = pending.name.clone();
+    let prefs = pending.prefs.clone();
+    let prepare_result: Result<()> = async {
+        window.set_title(&format!("{name} — Saving game"))?;
+        save.prepare(&window).await?;
+        Ok(())
+    }.await;
+    if let Err(error) = prepare_result {
+        let _ = window.set_title(&title);
+        pending_store.store(pending);
+        notify_update_ready(&window, true);
+        dialog::notify(app, "Game update", format!("The update could not be installed. {error}"));
+        eprintln!("Desktop update installation: {error}");
+        return Ok(());
+    }
+    let install_result: Result<()> = async {
+        if update_settings::read(path).await? != prefs {
+            return Err("Update settings changed. The update was cancelled.".into());
+        }
+        window.set_title(&format!("{name} — Installing update"))?;
+        let PendingUpdate { update, package, .. } = pending;
+        tauri::async_runtime::spawn_blocking(move || update.install(package)).await??;
+        Ok(())
+    }.await;
+    if let Err(error) = install_result {
+        let _ = window.set_title(&title);
+        dialog::notify_then(app, "Game update", format!("The update could not be installed. {error}"), move || {
+            let _ = window.reload();
+        });
+        eprintln!("Desktop update installation: {error}");
+        return Ok(());
+    }
+    // Windows restarts through NSIS. On macOS and Linux release the save origin first.
+    server.abort();
+    let _ = server.await;
+    app.restart();
+}
+
 async fn check(app: &AppHandle, game: &str, label: &str, server: &mut tauri::async_runtime::JoinHandle<()>,
-               path: &std::path::Path, save: &SaveRequest, trigger: Trigger) -> Result<()> {
+               path: &std::path::Path, save: &SaveRequest, pending_store: &PendingStore, trigger: Trigger) -> Result<()> {
     let prefs = update_settings::read(path).await?;
+    match pending_store.take_matching(&prefs) {
+        PendingMatch::Ready(pending) => {
+            if trigger == Trigger::Manual {
+                match confirm_restart(app, &pending.name, &pending.version).await {
+                    Ok(true) => return install_pending(app, server, path, save, pending_store, pending).await,
+                    Ok(false) => { pending_store.store(pending); return Ok(()); }
+                    Err(error) => { pending_store.store(pending); return Err(error); }
+                }
+            }
+            pending_store.store(pending);
+            return Ok(());
+        }
+        PendingMatch::SettingsChanged => {
+            if let Some(window) = app.get_webview_window("main") {
+                notify_update_ready(&window, false);
+            }
+        }
+        PendingMatch::None => {}
+    }
     if !trigger.enabled(&prefs) { return Ok(()); }
     let client = Client::builder().user_agent("Reframed-Desktop-Updater").https_only(true)
         .timeout(Duration::from_secs(15)).build()?;
@@ -175,14 +325,13 @@ async fn check(app: &AppHandle, game: &str, label: &str, server: &mut tauri::asy
     if !package_matches(&prefs.server, &update.download_url, &tag, &format!("{label}-{platform}"))? {
         return Err("Updater package does not match this game and platform".into());
     }
-    let name = app.config().product_name.as_deref().unwrap_or(label);
-    if !confirm(app,format!("{name} {version} is available. The game will download the update, save your session and restart."),"Update").await? {
+    let name = app.config().product_name.as_deref().unwrap_or(label).to_owned();
+    if !confirm(app, format!("{name} {version} is available. The game will download the update and let you restart when it is ready."), "Update").await? {
         return Ok(());
     }
     let window = app.get_webview_window("main").ok_or("Game window closed")?;
-    let title = window.title()?;
-    let mut saved = false;
-    let result: Result<()> = async {
+    let title = window.title().unwrap_or_else(|_| name.clone());
+    let download_result: Result<Vec<u8>> = async {
         window.set_title(&format!("{name} — Downloading update"))?;
         update.timeout = Some(Duration::from_secs(600));
         let (mut received, mut last) = (0_u64, 0);
@@ -196,46 +345,92 @@ async fn check(app: &AppHandle, game: &str, label: &str, server: &mut tauri::asy
                 }
             }
         }, || {}).await?;
-        if update_settings::read(path).await? != prefs { return Err("Update settings changed. The update was cancelled.".into()); }
-        window.set_title(&format!("{name} — Update downloaded, waiting for game to save"))?;
-        save.prepare(&window).await?;
-        saved = true;
-        if update_settings::read(path).await? != prefs { return Err("Update settings changed. The update was cancelled.".into()); }
-        window.set_title(&format!("{name} — Installing update"))?;
-        tauri::async_runtime::spawn_blocking(move || update.install(package)).await??;
-        Ok(())
+        if update_settings::read(path).await? != prefs {
+            return Err("Update settings changed. The update was cancelled.".into());
+        }
+        Ok(package)
     }.await;
-    if let Err(error) = result {
-        let _ = window.set_title(&title);
-        dialog::notify_then(app, "Game update", format!("The update could not be installed. {error}"), move || {
-            if saved { let _ = window.reload(); }
-        });
-        eprintln!("Desktop update installation: {error}");
-        return Ok(());
+    let _ = window.set_title(&title);
+    let package = match download_result {
+        Ok(package) => package,
+        Err(error) => {
+            dialog::notify(app, "Game update", format!("The update could not be installed. {error}"));
+            eprintln!("Desktop update installation: {error}");
+            return Ok(());
+        }
+    };
+    let pending = PendingUpdate { update, package, prefs, version, name };
+    match confirm_restart(app, &pending.name, &pending.version).await {
+        Ok(true) => install_pending(app, server, path, save, pending_store, pending).await?,
+        Ok(false) => {
+            pending_store.store(pending);
+            notify_update_ready(&window, true);
+        }
+        Err(error) => {
+            pending_store.store(pending);
+            notify_update_ready(&window, true);
+            return Err(error);
+        }
     }
-    // Windows restarts through NSIS. On macOS and Linux release the save origin first.
-    server.abort();
-    let _ = server.await;
-    app.restart();
+    Ok(())
 }
 
-// Both entry points share the server handle. Hold it through the prompt and save
-// so a second click cannot start a competing installation or replace a save request.
-pub fn checker(app: AppHandle, game: &'static str, label: &'static str, server: tauri::async_runtime::JoinHandle<()>,
-               path: std::path::PathBuf, save: SaveRequest) -> impl Fn(Trigger) + Clone {
-    let server = Arc::new(tokio::sync::Mutex::new(server));
-    move |trigger: Trigger| {
-        let Ok(mut running) = server.clone().try_lock_owned() else {
-            trigger.notify(&app, "An update check is already in progress.".into());
+// All entry points share the server handle. Hold it through the prompt, download and save
+// so a second click cannot start a competing check or installation.
+#[derive(Clone)]
+pub struct Controller {
+    app: AppHandle,
+    game: &'static str,
+    label: &'static str,
+    server: Arc<tokio::sync::Mutex<tauri::async_runtime::JoinHandle<()>>>,
+    path: std::path::PathBuf,
+    save: SaveRequest,
+    pending: PendingStore,
+}
+
+impl Controller {
+    pub fn new(app: AppHandle, game: &'static str, label: &'static str,
+               server: tauri::async_runtime::JoinHandle<()>, path: std::path::PathBuf, save: SaveRequest) -> Self {
+        Self { app, game, label, server: Arc::new(tokio::sync::Mutex::new(server)), path, save, pending: PendingStore::default() }
+    }
+
+    pub fn check(&self, trigger: Trigger) {
+        let Ok(mut running) = self.server.clone().try_lock_owned() else {
+            trigger.notify(&self.app, "An update check is already in progress.".into());
             return;
         };
-        let (app, path, save) = (app.clone(), path.clone(), save.clone());
+        let (app, game, label, path, save, pending) = (self.app.clone(), self.game, self.label, self.path.clone(), self.save.clone(), self.pending.clone());
         tauri::async_runtime::spawn(async move {
-            if let Err(error) = check(&app, game, label, &mut running, &path, &save, trigger).await {
+            if let Err(error) = check(&app, game, label, &mut running, &path, &save, &pending, trigger).await {
                 eprintln!("Desktop update check: {error}");
                 trigger.notify(&app, format!("Could not check for updates. {error}"));
             }
         });
+    }
+
+    pub fn restart(&self) {
+        let Ok(mut running) = self.server.clone().try_lock_owned() else {
+            return;
+        };
+        let Some(pending) = self.pending.take() else {
+            if let Some(window) = self.app.get_webview_window("main") {
+                notify_update_ready(&window, false);
+            }
+            return;
+        };
+        let (app, path, save, store) = (self.app.clone(), self.path.clone(), self.save.clone(), self.pending.clone());
+        tauri::async_runtime::spawn(async move {
+            if let Err(error) = install_pending(&app, &mut running, &path, &save, &store, pending).await {
+                eprintln!("Desktop update installation: {error}");
+                dialog::notify(&app, "Game update", format!("The update could not be installed. {error}"));
+            }
+        });
+    }
+
+    pub fn sync_window(&self, window: &tauri::WebviewWindow) {
+        if self.pending.has_pending() {
+            notify_update_ready(window, true);
+        }
     }
 }
 
@@ -307,5 +502,52 @@ mod tests {
         assert!(!package("https://mirror.example/releases/Oddballz-Reframed-linux-x64.deb"));
         assert!(!package("https://user@mirror.example/releases/Petz-Reframed-linux-x64.deb"));
         assert!(package_matches(DEFAULT_SERVER,&Url::parse(&format!("{RELEASES}/download/{tag}/{file}")).unwrap(),tag,file).unwrap());
+    }
+
+    #[test]
+    fn desktop_update_pending_store_matches_preferences_and_clears_on_change() {
+        let store: PendingStore<&'static str> = PendingStore::default();
+        let prefs = update_settings::Preferences::default();
+        assert!(!store.has_pending());
+        assert!(matches!(store.take_matching(&prefs), PendingMatch::None));
+
+        let make = |prefs: update_settings::Preferences| PendingUpdate {
+            update: "stub",
+            package: vec![1, 2, 3],
+            prefs,
+            version: semver::Version::new(1, 2, 3),
+            name: "Petz Reframed".into(),
+        };
+
+        store.store(make(prefs.clone()));
+        assert!(store.has_pending());
+        let taken = match store.take_matching(&prefs) {
+            PendingMatch::Ready(pending) => pending,
+            _ => panic!("expected matching pending update"),
+        };
+        assert!(!store.has_pending());
+        assert_eq!(taken.version, semver::Version::new(1, 2, 3));
+
+        // Restoring after a save failure keeps the downloaded update available.
+        store.store(taken);
+        assert!(store.has_pending());
+
+        let mut changed = prefs.clone();
+        changed.server = "https://mirror.example/releases".into();
+        assert!(matches!(store.take_matching(&changed), PendingMatch::SettingsChanged));
+        assert!(!store.has_pending());
+    }
+
+    #[test]
+    fn desktop_update_ready_script_toggles_flag_and_dispatches_event() {
+        let on = update_ready_script(true);
+        assert!(on.contains("__REFRAMED_DESKTOP_UPDATE_READY__ = true"));
+        assert!(on.contains("reframed-update-ready"));
+        assert!(on.contains("ready: true"));
+
+        let off = update_ready_script(false);
+        assert!(off.contains("__REFRAMED_DESKTOP_UPDATE_READY__ = false"));
+        assert!(off.contains("reframed-update-ready"));
+        assert!(off.contains("ready: false"));
     }
 }

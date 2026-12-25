@@ -214,8 +214,9 @@ fn main() {
         }
         let update_save = updates::SaveRequest::default();
         let navigation_save = update_save.clone();
-        let check_update = updates::checker(app.handle().clone(), game, label, server, update_path, update_save);
-        let manual_update = check_update.clone();
+        let updates = updates::Controller::new(app.handle().clone(), game, label, server, update_path, update_save);
+        let nav_updates = updates.clone();
+        let page_load_updates = updates.clone();
         let nav_app = app.handle().clone();
         let menu_size = std::sync::Arc::new(std::sync::Mutex::new(desktop_fullscreen::RoomMenuSize::default()));
         let navigation_menu_size = menu_size.clone();
@@ -252,7 +253,11 @@ fn main() {
                     return false;
                 }
                 if url.path() == "/__desktop/check-for-updates" {
-                    if !smoke { manual_update(updates::Trigger::Manual); }
+                    if !smoke { nav_updates.check(updates::Trigger::Manual); }
+                    return false;
+                }
+                if url.path() == "/__desktop/restart-for-update" {
+                    if !smoke { nav_updates.restart(); }
                     return false;
                 }
                 if navigation_save.handle_navigation(url.path()) {
@@ -333,6 +338,14 @@ fn main() {
                     return false;
                 }
                 true
+            })
+            .on_page_load(move |window, payload| {
+                if !smoke && matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
+                    let url = payload.url();
+                    if url.scheme() == "http" && url.host_str() == Some("127.0.0.1") && url.port() == Some(port) {
+                        page_load_updates.sync_window(&window);
+                    }
+                }
             });
         #[cfg(target_os = "macos")]
         { window = window.initialization_script(dialog::webview_script(&origin)); }
@@ -397,7 +410,7 @@ fn main() {
         }
         if !smoke {
             // Check once per desktop launch, even when the game skips its intro.
-            check_update(updates::Trigger::Startup);
+            updates.check(updates::Trigger::Startup);
         }
         Ok(())
     }).run(tauri::generate_context!()).unwrap_or_else(|error| {

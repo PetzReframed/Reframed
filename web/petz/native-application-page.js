@@ -535,6 +535,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   try{return await resetBrowserGame({scope,storage:optionStorage,offlineDefault:uiConfiguration.preventOfflineNeglect!==false,desktopFetch:view.__REFRAMED_DESKTOP_RESOURCES__===true?view.fetch.bind(view):null,indexedDB:view.indexedDB,close:()=>closeGame(null,{reset:true}),reload:()=>view.location.reload()});}
   catch(reason){gameStatus.show(t('reset.failed',{message:reason.message}),'alert');throw reason;}
  }
+ let desktopUpdate=null;
  function syncFileControls(){
   for(const node of page.querySelectorAll('[data-port-command]')){
    const kind=node.dataset.portCommand;if(!['save','backup','restore'].includes(kind))continue;
@@ -542,6 +543,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
    node.disabled=!browserPlayerFileKeys(kind).every(availability.allowed)||saving||importing||(kind==='save'?phase!=='playing':!BACKUP_PHASES.includes(phase));
   }
   syncFileIcons();
+  desktopUpdate?.sync();
  }
  // Native menus may be constructed in the worker and mounted after controls().
  // Update their real command nodes; there is no hidden external Save button.
@@ -809,7 +811,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   if(!request&&!reset&&!restore&&!nativeExit&&!restart&&!update&&!availability.allowed('toolbar.close_game'))return false;
   if(!['playing','stopped'].includes(phase)||saving||(importing&&!restore)){if(request){const reason=Error('Native Exit requires an available Application close boundary.');try{request.commands.fail(reason);}catch(error){failed(error);}}return false;}
   const previous=phase;phase='closing';controls();
-  try{const closed=await application.close(request);if(!closed){phase=previous;return false;}
+  try{const closed=await (update?application.close(request,{skipConfirmation:true}):application.close(request));if(!closed){phase=previous;return false;}
    initialRoomFrame=null;wideRooms?.frame({key:null});setDesktopWindow(false);onlineOptions.close();closeModWindows();backupReminder.close();jukeboxPanel.close();rehomingPanel.close();vaseSendPanel.close();rehomingPanel.endVisit();optionsPanels?.close();void localFilesPanel?.then(panel=>panel.close()).catch(()=>{});void bugReport?.then(dialog=>dialog.close({force:true})).catch(()=>{});modBoot.release();voicePanel?.close();voice?.dispose();voiceFeedback?.dispose();phase='closed';petStorage?.close();playsceneStorage?.close();photoStorage?.close();uploadStorage?.close();if(!restart){roomSetDownload=null;restoredRoomSet=null;delete activeRoomConfiguration.restoredRoomSet;audioUnlock?.dispose();await audio.close();gameAudio=null;}if(nativeExit&&view.__REFRAMED_DESKTOP__===true)view.location.assign('/__desktop/close');else if(!restart)gameStatus.show(t('status.closed'));return true;
   }catch(reason){failed(reason);return false;}
   finally{controls();}
@@ -906,9 +908,10 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   catch(reason){report(reason.code==='mod-room-collision'?t('restore.modRoomCollision',{room:reason.room}):t('restore.failed',{message:browserRefusalText(reason,t)}),'alert');view.console.error(reason);throw reason;}
  }
  fileInput.addEventListener('change',()=>{if(fileInput.files[0])void importPet(fileInput.files[0]);});
- const desktopUpdate=bindDesktopUpdate(view,{phase:()=>phase,
+ desktopUpdate=bindDesktopUpdate(view,{phase:()=>phase,
   busy:()=>saving||importing||backingUp||roomWait||roomChangePending||restartPending||petEditor.editing||rehomingPanel.busy||vaseSendPanel.busy,
-  finish:()=>closeGame(null,{update:true}),onError:reason=>gameStatus.show(reason.message,'alert')});
+  finish:()=>closeGame(null,{update:true}),onError:reason=>gameStatus.show(reason.message,'alert'),
+  menuBar:()=>['idle','closed'].includes(phase)?idleMenu:workspace.querySelector('[data-desktop-menu]'),t});
  start.addEventListener('click',launch);
  function runtimeFailed(reason){if(phase!=='playing')return;try{if(typeof application.fail==='function')application.fail(reason);else{try{application.stop();}finally{failed(reason);}}}catch(reportError){view.console.error(reportError);failed(reason);}}
  // "ResizeObserver loop completed with undelivered notifications" is the browser's notice that a resize observer's

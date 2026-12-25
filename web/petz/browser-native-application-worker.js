@@ -233,7 +233,7 @@ const commands={
  voiceWords:value=>application.voiceOptions.words(value),
  voiceSnapshot:()=>application.voiceOptions.snapshot(),
  debug:(name,...args)=>{if(!['status','pause','resume','step','diagnosticsText','setGeometry'].includes(name))throw Error('Unknown debug operation.');return application.debugOptions[name](...args);},
- close:async id=>{const request=id===null?null:closeRequests.get(id);try{return await application.close(request);}finally{closeRequests.delete(id);}},
+ close:async(id,skipConfirmation=false)=>{const request=id===null?null:closeRequests.get(id);try{return await application.close(request,skipConfirmation===true?{skipConfirmation:true}:null);}finally{closeRequests.delete(id);}},
  failCloseRequest:(id,error)=>{const request=closeRequests.get(id);closeRequests.delete(id);const failure=Object.assign(Error(error.m),{name:error.n});if(request)request.commands.fail(failure);else application.fail(failure);},
 };
 

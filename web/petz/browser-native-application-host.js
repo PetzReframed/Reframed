@@ -270,7 +270,7 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
    playscene:(action,request)=>command('localFilesPlayscene',action,request),pets:(action,request)=>command('localFilesPets',action,request)},
   voiceOptions:{enable:value=>command('voiceEnable',value),disable:()=>command('voiceDisable'),words:value=>command('voiceWords',value),snapshot:()=>command('voiceSnapshot')},
   debugOptions:Object.fromEntries(['status','pause','resume','step','diagnosticsText','setGeometry'].map(name=>[name,(...args)=>command('debug',name,...args)])),
-  close:async(request=null)=>{const closed=await command('close',request?.id??null);if(closed===true)release();return closed;},
+  close:async(request=null,options=null)=>{const closed=await (options?.skipConfirmation===true?command('close',request?.id??null,true):command('close',request?.id??null));if(closed===true)release();return closed;},
   currentTick:()=>terminated?null:(sharedControl&&Atomics.load(sharedControl,7)===1?Atomics.load(sharedControl,8):latest?.state==='initialized'?(latest.tick??null):null),
   redToyCarOut:()=>!terminated&&(sharedControl&&Atomics.load(sharedControl,7)===1?Atomics.load(sharedControl,9)===1:latest?.state==='initialized'&&latest.redToyCar===true),
   snapshot:liveSnapshot,
