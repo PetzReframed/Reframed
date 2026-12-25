@@ -1,7 +1,11 @@
 body { display: grid; grid-template-columns: minmax(0, 1fr); }
 main { width: 100%; padding-bottom: 18px; }
 header { padding-left: 12px; }
-nav, .tools { margin: 16px 18px 0; }
+nav, .tools, .browser-notice { margin: 16px 18px 0; }
+.browser-notice { padding: 10px 12px; background: #ffffe1; border: 1px solid #c5b16c; box-shadow: 0 1px white; color: #111; }
+.browser-notice:not([hidden]) { display: flex; align-items: flex-start; gap: 10px; }
+.browser-notice-icon { flex: none; display: grid; place-items: center; width: 20px; height: 20px; margin-top: 1px; border: 1px solid #9c7a12; border-radius: 50%; background: linear-gradient(#fff19a, #f2b705); box-shadow: inset 0 1px #fffbe0; color: #111; font: bold 13px/1 Tahoma, "Segoe UI", sans-serif; }
+.browser-notice p { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 h1, h2 { display: flex; align-items: center; gap: 9px; margin: 0 0 9px; font: bold 14px Tahoma, "Segoe UI", sans-serif; color: #003c91; }
 h1::after, h2::after { content: ""; flex: 1; border-top: 1px solid #aca899; border-bottom: 1px solid white; }
 
@@ -37,7 +41,7 @@ a:active .play { filter: brightness(.9); box-shadow: inset 1px 1px 3px #0006; }
 .tool:is(:hover,:focus-visible) .play { box-shadow: inset 0 0 0 2px #ffc75f; }
 
 @media (max-width: 760px) {
-  nav, .tools { margin-inline: 12px; }
+  nav, .tools, .browser-notice { margin-inline: 12px; }
   .name { font-size: 16px; }
   ul { gap: 8px; }
 }

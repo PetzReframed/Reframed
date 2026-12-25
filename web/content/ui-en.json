@@ -2495,6 +2495,8 @@
   "customBreeds.refused.palette-size": "A palette file holds 256 colours and is smaller than 8 MB; this one is {detail} bytes.",
   "customBreeds.refused.palette-format": "A palette file must be an uncompressed 256-colour (8-bit) Windows bitmap.",
   "customBreeds.refused.palette-colours": "A palette file must carry all 256 colours.",
+  "chooser.browserNotice.firefox": "Reframed has poor performance in Firefox. For a better experience, use a Chromium-based browser (such as Chrome, Edge or Brave) or download one of the desktop versions below.",
+  "chooser.browserNotice.safari": "Reframed has poor performance in Safari. For a better experience, use a Chromium-based browser (such as Chrome, Edge or Brave) or download one of the desktop versions below.",
   "chooser.download": "Download",
   "chooser.openTool": "Open tool",
   "chooser.play": "Play in browser",

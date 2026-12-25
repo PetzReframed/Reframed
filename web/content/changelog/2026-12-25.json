@@ -23,6 +23,10 @@
     {
       "type": "add",
       "message": "The mouse wheel now scrolls through wallpapers over Playpen Wallpaper in General Options."
+    },
+    {
+      "type": "add",
+      "message": "The game chooser now shows desktop Firefox and Safari visitors a performance notice recommending a Chromium-based browser or one of the desktop versions."
     }
   ]
 }
