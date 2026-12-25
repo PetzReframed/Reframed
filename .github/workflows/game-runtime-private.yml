@@ -1,4 +1,7 @@
-name: Approved original-assets runtime smoke
+name: 'Manual: Private original-assets smoke'
+# Optional independent deployment smoke check running on a self-hosted runner with
+# locally approved original assets (docs/setup/ci.md).
+
 on:
   workflow_dispatch:
     inputs:
@@ -10,13 +13,16 @@ on:
         description: Verify private Cat and Dog pack adoption, cold reopening and File-menu transfer between profiles
         type: boolean
         default: false
+
 permissions:
   contents: read
 concurrency:
   group: approved-original-assets-runtime
   cancel-in-progress: false
+
 jobs:
   runtime:
+    name: Approved original-assets runtime smoke
     # Only the protected default branch may execute with approved private assets.
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     environment: original-assets-validation
@@ -26,6 +32,7 @@ jobs:
       COMPOSE_PROJECT_NAME: petz-ci-${{ github.run_id }}-${{ github.run_attempt }}
       PETZ_HTTP_PORT: '18080'
     steps:
+      # --- 1. Checkout and validate runner asset directory ---
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -64,6 +71,8 @@ jobs:
         with:
           node-version: '26'
           package-manager-cache: false
+
+      # --- 2. Export assets, configure Compose, and start the image ---
       - name: Export and compress the approved runtime assets
         run: |
           odd_work=$(mktemp -d "$RUNNER_TEMP/oddballz-bundle-XXXXXXXX")
@@ -124,6 +133,8 @@ jobs:
           "$RUNNER_TEMP/petz-browser-venv/bin/python" -m pip install 'playwright==1.65.2'
           "$RUNNER_TEMP/petz-browser-venv/bin/python" -m playwright install --only-shell chromium
       - run: docker compose up --build -d --wait app
+
+      # --- 3. HTTP, report persistence, browser, and packed-breed checks ---
       - run: python3 deploy/smoke.py --url http://127.0.0.1:18080
       - name: Synthetic report retention and byte/file quotas across app recreation
         run: python3 deploy/check_report_persistence.py --url http://127.0.0.1:18080 --override "$CI_COMPOSE_OVERRIDE"
@@ -161,19 +172,11 @@ jobs:
         run: |
           test -f "$PETZ_ASSETS_DIR/source/Resource/Dogz/Poodle.dog"
           TMPDIR="$RUNTIME_CONTEXT" "$RUNNER_TEMP/petz-browser-venv/bin/python" -B -m tests.petz.check_browser_packed_breed --url http://127.0.0.1:18080 --poodle "$PETZ_ASSETS_DIR/source/Resource/Dogz/Poodle.dog" --runtime worker --engine-commit "$GITHUB_SHA"
+
+      # --- 4. Teardown and cleanup ---
       - if: always()
         run: docker compose down --volumes
       # Never upload original bundles, player data, container exports or logs.
       - name: Remove this run's exported runtime context
         if: always()
-        run: |
-          python3 - <<'PY'
-          import os, shutil
-          from pathlib import Path
-          value = os.environ.get('RUNTIME_CONTEXT')
-          if value:
-              context, parent = Path(value), Path(os.environ['RUNNER_TEMP']).resolve()
-              if context.is_symlink() or context.resolve().parent != parent or not context.name.startswith('petz-smoke-assets-'):
-                  raise SystemExit('Refusing cleanup outside this run temporary directory')
-              shutil.rmtree(context)
-          PY
+        run: python3 -m tools.shared.ci_cleanup_temp --env RUNTIME_CONTEXT --prefix petz-smoke-assets-

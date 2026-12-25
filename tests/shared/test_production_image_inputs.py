@@ -16,7 +16,7 @@ from unittest import mock
 
 from deploy.compression import CompressionIndex
 from deploy.web_releases import WebReleases
-from tools.shared import pr_image_scope
+from tools.shared import ci_unittest, pr_image_scope
 from tools.shared.browser_test_scope import affected_games
 from tools.shared.prepare_http_compression import prepare
 from tools.shared.build_game_artifact import allowed
@@ -34,6 +34,26 @@ def run_steps(workflow):
             yield step, '\n'.join(commands)
 
 
+def source_ci_unittest_selectors(source_text):
+    selectors = []
+    for line in source_text.splitlines():
+        if 'python -m tools.shared.ci_unittest ' not in line:
+            continue
+        tokens = line.split('python -m tools.shared.ci_unittest ', 1)[1].split()
+        index = 0
+        while index < len(tokens):
+            if tokens[index] == '--manifest' and index + 1 < len(tokens):
+                selectors.extend(ci_unittest.load_manifest(ROOT / tokens[index + 1]))
+                index += 2
+            elif tokens[index].startswith('--manifest='):
+                selectors.extend(ci_unittest.load_manifest(ROOT / tokens[index].split('=', 1)[1]))
+                index += 1
+            else:
+                selectors.append(tokens[index])
+                index += 1
+    return selectors
+
+
 class ImageInputsTests(unittest.TestCase):
     def step_running(self, workflow, *commands):
         matches = [step for step, script in run_steps(workflow) if all(text in script for text in commands)]
@@ -41,18 +61,23 @@ class ImageInputsTests(unittest.TestCase):
         return matches[0]
 
     def test_room_performance_only_checks_out_baselines_from_the_event_commit_history(self):
-        path = '.github/workflows/petz-room-performance.yml'
+        path = '.github/workflows/performance.yml'
         workflow = (ROOT / path).read_text(encoding='utf-8')
         checkouts = re.findall(r'uses: actions/checkout@[^\n]+\n        with:\n((?:          [^\n]+\n)+)', workflow)
-        self.assertEqual(len(checkouts), 2)
+        self.assertEqual(len(checkouts), 4)
         for options in checkouts:
             self.assertNotIn('ref:', options)
             self.assertIn('persist-credentials: false', options)
-        self.assertIn('path: baseline-game', checkouts[1])
-        self.assertIn('fetch-depth: 0', checkouts[1])
-        selection = workflow.split('working-directory: baseline-game', 1)[1].split('\n      - ', 1)[0]
-        self.assertIn('trusted=$(git rev-list "$GITHUB_SHA" | grep -Fxi -- "$BASELINE") || {', selection)
-        self.assertIn('git checkout --detach "$trusted"', selection)
+        baselines = [options for options in checkouts if 'path: baseline-game' in options]
+        self.assertEqual(len(baselines), 2)
+        for options in baselines:
+            self.assertIn('fetch-depth: 0', options)
+        selections = [step for step, script in run_steps(workflow)
+                      if 'working-directory: baseline-game' in step and 'git checkout --detach' in script]
+        self.assertEqual(len(selections), 2)
+        for selection in selections:
+            self.assertIn('trusted=$(git rev-list "$GITHUB_SHA" | grep -Fxi -- "$BASELINE") || {', selection)
+            self.assertIn('git checkout --detach "$trusted"', selection)
         self.assertIsNone(pr_image_scope.affects_image([path], set()))
 
     def test_browser_fixture_checkout_covers_probes_and_their_imports_without_game_assets(self):
@@ -86,13 +111,15 @@ class ImageInputsTests(unittest.TestCase):
 
     def test_playpen_downloads_browser_engines_after_the_nonbrowser_checks(self):
         workflow = BROWSER_WORKFLOW.read_text(encoding='utf-8')
-        playpen = workflow.split('\n  oddballz:\n', 1)[1].split('\n  pack-room:\n', 1)[0]
+        playpen = workflow.split('\n  oddballz:\n', 1)[1].split('\n  babyz-rebuilt-house:\n', 1)[0]
         install = 'python -m playwright install --with-deps --no-shell chromium webkit'
         self.assertEqual(playpen.count(install), 1)
         before, after = playpen.split(install)
         self.assertLess(before.index('pip install -r tests/shared/requirements.txt'),
                         before.index('python -m tools.oddballz.assets bundle --include-food'))
-        self.assertIn('tests.oddballz.test_browser_oddballz_dynaroo_oracle', before)
+        self.assertIn('--manifest tests/oddballz/python-asset-suites.txt', before)
+        self.assertIn('tests.oddballz.test_browser_oddballz_dynaroo_oracle',
+                      ci_unittest.load_manifest(ROOT / 'tests/oddballz/python-asset-suites.txt'))
         self.assertIn('tests/oddballz/asset-suites.txt', before)
         self.assertIn('python -u -m tests.oddballz.check_browser_oddballz_playpen', after)
 
@@ -161,7 +188,7 @@ class ImageInputsTests(unittest.TestCase):
 
     def test_browser_paths_cover_mod_panel_and_worker_imports(self):
         workflow = BROWSER_WORKFLOW.read_text(encoding='utf-8')
-        paths = re.findall(r"^      - '([^']+)'$", workflow.split('\n  push:', 1)[0], re.M)
+        paths = re.findall(r"^      - '([^']+)'$", workflow.split('\npermissions:', 1)[0], re.M)
         pending = [ROOT / name for name in (
             'tests/petz/mod-fixture-build.mjs', 'web/petz/browser-mods-panel.js',
             'web/petz/browser-mod-service.js', 'web/petz/browser-mod-boot.js',
@@ -330,8 +357,7 @@ class ImageInputsTests(unittest.TestCase):
         self.assertIn('RUN npm ci --ignore-scripts', (ROOT / 'Dockerfile').read_text())
         self.assertNotIn('npm ci', container)
         self.assertNotIn('tools/shared/check_changelog.py', container)
-        source_tests = [word for line in source.splitlines() if 'python -m tools.shared.ci_unittest ' in line
-                        for word in line.split()]
+        source_tests = source_ci_unittest_selectors(source)
         for suite in ('deploy.test_cache', 'deploy.test_compression', 'deploy.test_web_releases',
                       'tests.petz.test_asset_checkout_bytes', 'tests.petz.test_runtime_assets',
                       'tests.petz.test_server_runtime_assets', 'deploy.test_container_readiness', 'deploy.test_check_oddballz_image'):
@@ -640,8 +666,7 @@ class ImageInputsTests(unittest.TestCase):
     def test_deployment_unit_suites_run_in_source_without_requesting_an_image(self):
         workflow = (ROOT / '.github/workflows/game-build.yml').read_text(encoding='utf-8')
         source_steps = workflow.split('  image:\n', 1)[0]
-        scheduled = {word for line in source_steps.splitlines() if 'python -m tools.shared.ci_unittest ' in line
-                     for word in line.split()}
+        scheduled = set(source_ci_unittest_selectors(source_steps))
         needed = pr_image_scope.image_tests()
         for suite in (ROOT / 'deploy').glob('test_*.py'):
             with self.subTest(suite=suite.name):
@@ -870,6 +895,15 @@ class ImageInputsTests(unittest.TestCase):
                 self.assertEqual(result.returncode, code, result.stdout)
                 if expected is not None:
                     self.assertIn(f'PRODUCTION_CHANNEL={expected}\n', out.read_text(encoding='utf-8'))
+
+    def test_workflows_pin_third_party_actions_with_version_comments(self):
+        for path in sorted((ROOT / '.github/workflows').glob('*.yml')):
+            text = path.read_text(encoding='utf-8')
+            for uses in re.findall(r'(?m)^\s*(?:- )?uses:\s*([^\n]+)$', text):
+                if uses.startswith('./'):
+                    continue
+                with self.subTest(workflow=path.name, uses=uses):
+                    self.assertRegex(uses, r'^[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$')
 
     def test_python_version_is_the_same_in_the_image_and_in_every_workflow(self):
         found = {'Dockerfile': re.findall(r'(?m)^FROM python:(\d+\.\d+)', (ROOT / 'Dockerfile').read_text(encoding='utf-8'))}
