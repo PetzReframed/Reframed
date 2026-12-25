@@ -623,11 +623,11 @@ test("Petz 5's and Oddballz's Restore refuse a Babyz backup before they write", 
   await assert.rejects(restoreBrowserPlayerBackup({pets: store("pets"), playscenes: store("playscenes"), photos: store("photos"),
     settings: createBrowserSettingsBackupStore(storage), file,
     beforeRestore: async () => assert.fail("closed the game for a Babyz backup")}),
-  {message: "Invalid file library backup: unsafe, unexpected, or duplicate ZIP path."});
+  {message: "This is a Babyz Reframed backup. Open File > Restore in Babyz Reframed."});
   await assert.rejects(restoreOddballzBackup({file, game: {replace() { calls.push("rows"); }},
     settings: oddballzSettingsBackupStore(createBackupSettingsStore, {storage}),
     beforeRestore: async () => assert.fail("stopped the playpen for a Babyz backup")}),
-  {message: "This file is not an Oddballz backup."});
+  {message: "This is a Babyz Reframed backup. Open File > Restore in Babyz Reframed."});
   assert.deepEqual(calls, []);
 });
 

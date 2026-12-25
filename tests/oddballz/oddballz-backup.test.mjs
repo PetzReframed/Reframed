@@ -285,6 +285,7 @@ test('each game refuses the other\'s backup and says whose it is',async()=>{
  const theirs={format:'petz-player-backup',version:1,pets:[],playscenes:[],photos:[]};
  for(const members of [new Map([['Pets/Rex.pet',Uint8Array.of(1,2,3)]]),new Map()])
   await assert.rejects(oddballz(together({manifest:theirs,members})),{message:'This is a Petz Reframed backup. Open File > Restore... in Petz Reframed.'});
+ await assert.rejects(oddballz(together({manifest:{format:'babyz-player-backup',version:2},members:new Map()})),{message:'This is a Babyz Reframed backup. Open File > Restore in Babyz Reframed.'});
  await assert.rejects(oddballz(together({manifest:{version:1,pets:[],playscenes:[],photos:[]},members:new Map([['Pets/Rex.pet',Uint8Array.of(1,2,3)]])})),{message:'This file is not an Oddballz backup.'});
  await assert.rejects(oddballz(together({manifest:{format:'petz-file-library',version:1},members:new Map()})),{message:'This file is not an Oddballz backup.'});
  await assert.rejects(oddballz(new File([new Uint8Array(100)],'x.zip')),/Invalid file library backup: missing ZIP end record\./);
