@@ -349,6 +349,7 @@ class ImageInputsTests(unittest.TestCase):
         self.assertNotIn('secrets:', publish.split('\n  desktop-release:', 1)[0])
         self.assertNotIn('docker push', workflow)
         self.assertFalse((ROOT / '.github/workflows/game-prepared-private.yml').exists())
+        self.assertFalse((ROOT / '.github/workflows/game-runtime-private.yml').exists())
 
     def test_manual_desktop_verification_reuses_an_image_and_keeps_publication_opt_in(self):
         workflow = (ROOT / '.github/workflows/desktop-release.yml').read_text(encoding='utf-8')
@@ -1151,7 +1152,10 @@ class ImageInputsTests(unittest.TestCase):
     def test_private_image_checks_the_retail_oddballz_bundle_in_both_chooser_modes(self):
         workflow = (ROOT / '.github/workflows/game-container.yml').read_text()
         checkout = re.search(r'sparse-checkout:\s*\|\n((?:[ ]{12}[^\n]*\n)+)', workflow)[1].split()
-        self.assertTrue({'resources/oddballz', 'server'} <= set(checkout))
+        self.assertTrue({'resources/oddballz', 'resources/shared', 'server'} <= set(checkout))
+        bundle_lines = [line for line in workflow.splitlines() if '-m tools.oddballz.assets bundle' in line]
+        self.assertEqual(len(bundle_lines), 1)
+        self.assertRegex(bundle_lines[0], r'-m tools\.oddballz\.assets bundle --include-food --out "\$\w+(?:/oddballz)?"$')
         package = workflow.index('-m tools.oddballz.assets bundle --include-food')
         export = workflow.index('--oddballz-bundle "$READY_WORK/oddballz"')
         image = workflow.index(self.step_running(workflow, 'docker buildx build', '--build-context'))
@@ -1255,34 +1259,6 @@ class ImageInputsTests(unittest.TestCase):
             self.assertEqual(lines[start:start + len(mount)], mount)
         self.assertNotIn('volumes:', [line for line in compose.splitlines() if not line.startswith(' ')])
         self.assertIn('127.0.0.1:', compose)
-
-    def test_manual_smoke_builds_the_same_image_with_exported_assets(self):
-        workflow = (ROOT / '.github/workflows/game-runtime-private.yml').read_text()
-        self.assertIn('workflow_dispatch:', workflow)
-        self.assertIn('environment: original-assets-validation', workflow)
-        self.assertIn('self-hosted', workflow)
-        # The Oddballz bundle takes its Photo window's pictures from the committed resources/shared/photo
-        # (tools/oddballz/assets/bundle.py PHOTO_PICTURES), so both jobs that build it check that folder out; it
-        # needs nothing of the Petz 5 tree.
-        checkout = re.search(r'sparse-checkout:\s*\|\n((?:[ ]{12}[^\n]*\n)+)', workflow)[1].split()
-        self.assertTrue({'resources/oddballz', 'resources/shared'} <= set(checkout), checkout)
-        self.assertFalse([name for name in checkout if name.startswith('resources/petz')], checkout)
-        # Both build it in the form that is refused without those pictures: the project's own tree, with its food owners.
-        for name in ('game-runtime-private.yml', 'game-container.yml'):
-            lines = [line for line in (ROOT / '.github/workflows' / name).read_text().splitlines() if '-m tools.oddballz.assets bundle' in line]
-            self.assertEqual(len(lines), 1, name)
-            self.assertRegex(lines[0], r'-m tools\.oddballz\.assets bundle --include-food --out "\$\w+(?:/oddballz)?"$', name)
-        export = workflow.index('-m server.petz.runtime_assets')
-        compress = workflow.index('-m tools.shared.prepare_http_compression')
-        build = workflow.index('docker compose up --build')
-        self.assertLess(export, compress)
-        self.assertLess(compress, build)
-        self.assertEqual(re.findall(r'-m tools.shared.prepare_http_compression --kind (\S+)', workflow), ['bundle', 'help', 'oddballz'])
-        self.assertNotIn('resources/petz/voice', workflow)
-        self.assertRegex(workflow, r'additional_contexts:\s*\n\s+runtime_assets:')
-        self.assertNotRegex(workflow, r'target:\s*runtime\b')
-        self.assertNotIn('/app/assets', workflow)
-        self.assertNotIn('docker push', workflow)
 
     def test_ui_edits_reuse_verified_wasm_layer(self):
         docker = (ROOT / 'Dockerfile').read_text()
