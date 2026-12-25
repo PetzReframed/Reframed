@@ -2,6 +2,7 @@ import {classicDialogSheet} from '../../web/shared/browser-classic-dialog-style.
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {createRecycleBin} from '../../web/petz/browser-recycle-bin.js';
 import {editorDrafts} from './editor-drafts.js';
+import {editorSessions,editorSessionsPanel} from './editor-sessions.js';
 import {createTrial,PEN_SIZE} from './editor-trial.js';
 import {penColorButton} from './editor-pen-color.js';
 import {penInput} from './editor-pen-input.js';
@@ -120,8 +121,20 @@ section:last-child{order:-1;border-block:2px groove #eee;padding:5px 0}
 .pen-title{flex-wrap:nowrap}
 .pen-title b{margin-right:auto}
 .hint{flex:1;text-align:center;color:#45423d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.draft-title{justify-content:space-between}
+.draft-title{justify-content:space-between;gap:6px}
 .draft-title span{font-size:11px;color:#444}
+.panel .draft-title button.draft-select-toggle{height:19px;padding:0 5px;font-size:10px;margin-left:auto}
+.sessions-pane{padding:4px;font-size:11px;border:1px solid #808080;background:#d4d0c8;box-shadow:inset 1px 1px #fff}
+.sessions-pane>[data-session-toggle]{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;background:transparent;padding:1px 2px;font-family:inherit;font-weight:bold;text-align:left;cursor:default}
+.sessions-pane>[data-session-toggle]::after{content:'▴'}
+.sessions-pane>[data-session-toggle][aria-expanded=false]::after{content:'▾'}
+.sessions-body{display:flex;flex-direction:column;gap:4px;margin-top:4px}
+.session-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.panel .session-actions button.nd-push{height:21px;padding:0 4px;font-size:11px}
+.session-list{height:84px;max-height:clamp(54px,100vh - 670px,104px);overflow:auto}
+.session-row{display:flex;flex-direction:column;gap:1px;width:100%;padding:2px 4px!important}
+.session-name{font-weight:bold;overflow:hidden;text-overflow:ellipsis}
+.session-meta{font-size:10px;opacity:.8;overflow:hidden;text-overflow:ellipsis}
 .file-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
 .panel .file-actions button.nd-push{padding-inline:1px}
 .panel [data-file-sidebar]{padding:4px;font-size:11px}
@@ -176,6 +189,9 @@ dialog.terms[open]{display:flex;flex-direction:column}
 .terms input{flex:none;margin:3px 0 0}
 .terms .bar{margin-top:8px}
 .terms .bar button{min-width:82px;height:23px}
+dialog.rename-dialog{width:min(340px,90vw);padding:8px}
+dialog.rename-dialog[open]{display:flex;flex-direction:column;gap:8px}
+dialog.rename-dialog input{width:100%;padding:4px;font:inherit}
 `;
 function openEditor(env,templates,installer,library,snapshot){
  const win=document.createElement('dialog');
@@ -222,7 +238,7 @@ function openEditor(env,templates,installer,library,snapshot){
   closeHelp();
   input.cancel();
   try{
-   try{await Promise.all([server.stop(),trial.stop()]);}
+   try{await Promise.all([server.stop(),trial.stop(),flushSession().catch(()=>{})]);}
    finally{await game.assetTrial.close();}
   }finally{win.close();}
  };
@@ -261,25 +277,50 @@ function openEditor(env,templates,installer,library,snapshot){
  const auth=button(toolbar,'Copy Token',()=>copy(credentials.token));
  const body=element(panel,'main');
  const sidebar=element(body,'section');
+ const store=globalThis.indexedDB?editorSessions():null;
+ let activeSessionId=null,sessionRows=[],hydrating=false,dirty=false,persistChain=Promise.resolve(),switchingSession=false,bulkUpdating=false;
+ const formatSession=row=>row&&({sessionId:row.id,title:row.title,target:row.target,draftCount:row.draftCount,createdAt:row.createdAt,updatedAt:row.updatedAt,active:row.id===activeSessionId});
+ const sessionPanel=editorSessionsPanel(sidebar,{
+  onSelect:id=>void switchSession(id).catch(fail),
+  onCreate:()=>void createNewSession().catch(fail),
+  onRename:()=>void askRenameSession().catch(fail),
+  onDelete:()=>void deleteSession().catch(fail)
+ });
+ if(!store)sessionPanel.element.hidden=true;
  const heading=bar(sidebar);
  heading.classList.add('draft-title');
  element(heading,'b','Drafts');
+ const selectToggle=button(heading,'Select All',()=>{
+  if(list.allVisibleSelected)list.clearSelection();
+  else list.selectAll();
+ });
+ selectToggle.classList.add('draft-select-toggle');
+ selectToggle.hidden=true;
  const count=element(heading,'span');
  const files=bar(sidebar);
  files.classList.add('file-actions');
  files.setAttribute('role','group');
  files.setAttribute('aria-label','Draft actions');
- const {t}=createBrowserI18n(),bin=createRecycleBin('drafts');
+ const {t}=createBrowserI18n();
+ let bin=createRecycleBin('drafts'),unwatch=()=>{};
  const draftHint='Select a draft or open a file to preview it.';
  const list=editorDrafts(sidebar,count,()=>{
   select(true,true);
-  if(!list.value)report(list.folder==='recycle'?'Choose Restore to return a draft to the workspace.':draftHint);
+  if(!list.value)report(list.folder==='recycle'?'Choose Restore, Delete or Empty Bin to manage discarded drafts.':draftHint);
  },()=>{
   controls(!end.hidden);
-  if(list.folder!=='recycle')report(draftHint);
+  if(list.folder!=='recycle'&&!list.selectedValues.length)report(draftHint);
+ },()=>{
+  if(list.folder==='recycle'){if(!eraseRecycled.disabled)eraseRecycled.click();}
+  else if(!discard.disabled)discard.click();
  });
  const refreshBin=()=>bin.list().then(list.setRecycled).catch(fail);
- const layout=new ResizeObserver(list.resize);
+ function attachBin(sessionId){
+  unwatch();
+  bin=store&&sessionId?store.recycleBin(sessionId):createRecycleBin('drafts');
+  unwatch=bin.watch(refreshBin);
+ }
+ const layout=new ResizeObserver(()=>{list.resize();sessionPanel.resize();});
  layout.observe(list.element);
  layout.observe(host);
  const choose=element(files,'input');
@@ -295,32 +336,92 @@ function openEditor(env,templates,installer,library,snapshot){
   return {savedName,location};
  }
  const saveDraft=button(files,'Save Draft',async()=>{
-  const snapshot=workspace.snapshot(list.value);
+  const ids=list.selectedValues.filter(id=>canSave(workspace.get(id)));
+  if(!ids.length)return;
   saveDraft.disabled=true;
   try{
-   await saveCopy(snapshot);
-  }finally{saveDraft.disabled=!list.value||!canSave(workspace.get(list.value));}
+   if(ids.length===1){
+    await saveCopy(workspace.snapshot(ids[0]));
+   }else{
+    for(const id of ids)await library.save(workspace.snapshot(id));
+    report('Saved '+ids.length+' drafts in File Manager.');
+   }
+  }finally{controls(!end.hidden);}
  });
  let changingDraft=false;
  const discard=button(files,'Discard',async()=>{
+  const ids=list.selectedValues;
+  if(!ids.length)return;
   changingDraft=discard.disabled=true;
-  try{await workspace.drop(list.value);}
-  finally{changingDraft=false;controls(!end.hidden);}
+  bulkUpdating=ids.length>1;
+  try{
+   if(ids.length===1)await workspace.drop(ids[0]);
+   else{
+    await workspace.dropMany(ids);
+    select(true);
+    report('Moved '+ids.length+' drafts to '+t('localFiles.folder.recycle')+'.');
+   }
+  }finally{bulkUpdating=false;changingDraft=false;controls(!end.hidden);}
  });
  const restore=button(files,t('localFiles.action.restore'),async()=>{
+  const ids=list.selectedRecycled;
+  if(!ids.length)return;
   changingDraft=restore.disabled=true;
+  bulkUpdating=ids.length>1;
   try{
-   const id=await bin.restore(list.recycled,async snapshot=>{
-    const id=await workspace.recover(snapshot);
-    if(closing)throw Error('The editor closed before the draft was restored.');
-    return id;
-   });
-   if(list.value!==id){list.select(id);select(true);}
-   list.focus();
-   report('Restored '+workspace.get(id).name+'.');
-  }finally{changingDraft=false;controls(!end.hidden);await refreshBin();}
+   if(ids.length===1){
+    const id=await bin.restore(ids[0],async snapshot=>{
+     const id=await workspace.recover(snapshot);
+     if(closing)throw Error('The editor closed before the draft was restored.');
+     return id;
+    });
+    if(list.value!==id){list.select(id);select(true);}
+    list.focus();
+    report('Restored '+workspace.get(id).name+'.');
+   }else{
+    let lastId='',restored=0;
+    try{
+     for(const recycleId of ids){
+      lastId=await bin.restore(recycleId,async snapshot=>{
+       const id=await workspace.recover(snapshot);
+       if(closing)throw Error('The editor closed before the draft was restored.');
+       return id;
+      });
+      restored++;
+     }
+    }catch(error){
+     if(lastId){list.select(lastId);select(true);}
+     if(restored)report('Restored '+restored+' of '+ids.length+' drafts. '+error.message);
+     else throw error;
+     return;
+    }
+    if(lastId){list.select(lastId);select(true);}
+    list.focus();
+    report('Restored '+restored+' drafts.');
+   }
+  }finally{bulkUpdating=false;changingDraft=false;controls(!end.hidden);await refreshBin();}
  });
- restore.style.gridColumn='1 / -1';
+ const eraseRecycled=button(files,'Delete',async()=>{
+  const ids=list.selectedRecycled;
+  if(!ids.length)return;
+  const label=ids.length===1?'this discarded draft':ids.length+' discarded drafts';
+  if(!window.confirm('Permanently delete '+label+' from this session’s Recycle Bin? This cannot be undone.'))return;
+  changingDraft=eraseRecycled.disabled=true;
+  try{
+   const deleted=await bin.eraseMany(ids);
+   report('Permanently deleted '+deleted+(deleted===1?' item':' items')+' from the Recycle Bin.');
+  }finally{changingDraft=false;await refreshBin();controls(!end.hidden);}
+ });
+ const emptyBin=button(files,'Empty Bin',async()=>{
+  const total=list.recycledCount;
+  if(!total)return;
+  if(!window.confirm('Permanently delete all '+total+(total===1?' item':' items')+' in this session’s Recycle Bin? This cannot be undone.'))return;
+  changingDraft=emptyBin.disabled=true;
+  try{
+   const deleted=await bin.clear();
+   report('Emptied the Recycle Bin ('+deleted+(deleted===1?' item':' items')+' deleted).');
+  }finally{changingDraft=false;await refreshBin();controls(!end.hidden);}
+ });
  const scene=element(body,'section');
  const penTitle=bar(scene);
  penTitle.classList.add('pen-title');
@@ -485,7 +586,8 @@ function openEditor(env,templates,installer,library,snapshot){
   }
  }
  function controls(live){
-  const asset=list.value&&workspace.get(list.value),pet=asset?.kind==='pet';
+  const selectedIds=list.selectedValues,single=selectedIds.length===1;
+  const asset=single&&list.value?workspace.get(list.value):null,pet=asset?.kind==='pet';
   // Keep a view button and a trial button in the same two slots in every mode.
   run.hidden=reset.hidden=live;
   run.disabled=!(pet||asset?.liveTrial);
@@ -498,13 +600,18 @@ function openEditor(env,templates,installer,library,snapshot){
   view.hidden=live;
   showZoom();
   background.disabled=live;
-  saveDraft.disabled=!canSave(asset);
+  const saveable=selectedIds.some(id=>canSave(workspace.get(id)));
   const recycling=list.folder==='recycle';
   openFile.hidden=saveDraft.hidden=discard.hidden=recycling;
-  restore.hidden=!recycling;
-  restore.disabled=changingDraft||!list.recycled;
-  discard.disabled=changingDraft||!asset;
-  save.disabled=live||saveDraft.disabled||!!asset.previewOnly;
+  restore.hidden=eraseRecycled.hidden=emptyBin.hidden=!recycling;
+  saveDraft.disabled=changingDraft||!saveable;
+  discard.disabled=changingDraft||!selectedIds.length;
+  restore.disabled=changingDraft||!list.selectedRecycled.length;
+  eraseRecycled.disabled=changingDraft||!list.selectedRecycled.length;
+  emptyBin.disabled=changingDraft||!list.recycledCount;
+  selectToggle.hidden=!list.visibleCount;
+  selectToggle.textContent=list.allVisibleSelected?'Clear':'Select All';
+  save.disabled=live||!asset||!canSave(asset)||!!asset.previewOnly;
   keep.disabled=save.disabled||asset.petz4===true||asset.kind==='wallpaper';
  }
  const trial=createTrial({container:live,application:env.application,templates,report,getBackground:()=>pen.background,active(on,lockInput=false){
@@ -623,22 +730,219 @@ function openEditor(env,templates,installer,library,snapshot){
  }
  helpArea.addEventListener('click',afterHelp);
  let credentials,playing,audioURL;
+ function scheduleSave(){
+  if(!store||!activeSessionId||hydrating)return;
+  dirty=true;
+  persistChain=persistChain.then(async()=>{
+   if(!dirty||!activeSessionId)return;
+   const id=activeSessionId,state=workspace.exportSession();
+   dirty=false;
+   await store.save(id,state);
+   sessionRows=await store.list();
+   sessionPanel.render(sessionRows,activeSessionId);
+  }).catch(fail);
+ }
+ async function flushSession(){
+  if(dirty)scheduleSave();
+  await persistChain;
+ }
+ async function refreshSessions(){
+  if(!store)return;
+  sessionRows=await store.list();
+  sessionPanel.render(sessionRows,activeSessionId);
+ }
+ async function hydrateWorkspace(state,initialFolder=''){
+  hydrating=true;
+  try{
+   await workspace.loadSession(state);
+   target.value=state.target;
+   list.reset();
+   for(const item of workspace.list())list.add(workspace.get(item.assetId));
+   list.setTarget(target.value,initialFolder);
+  }finally{hydrating=false;}
+ }
+ async function switchSession(id,{fromMcp=false}={}){
+  if(!store)throw Error('Workbench sessions are unavailable.');
+  if(switchingSession)throw Error('A session switch is already in progress.');
+  if(id===activeSessionId){
+   const current=sessionRows.find(row=>row.id===id)??(await store.list()).find(row=>row.id===id);
+   if(!current)throw Error('Choose an existing session.');
+   return formatSession(current);
+  }
+  switchingSession=true;
+  sessionPanel.setBusy(true);
+  try{
+   await flushSession();
+   const {meta,state}=await store.load(id);
+   if(credentials&&state.target!==target.value)
+    throw Error('This session uses '+targetNames[state.target]+'. Stop MCP and switch sessions in the editor.');
+   input.cancel();
+   silence();
+   workspace.stopPlayback();
+   await trial.stop();
+   await store.setActive(id);
+   activeSessionId=id;
+   attachBin(id);
+   await hydrateWorkspace(state,'');
+   await refreshBin();
+   await refreshSessions();
+   const items=workspace.list();
+   if(items.length)list.select(items.at(-1).assetId);
+   select(true);
+   if(!fromMcp)report('Switched to '+meta.title+'.');
+   return formatSession(meta);
+  }finally{switchingSession=false;sessionPanel.setBusy(false);controls(!end.hidden);}
+ }
+ async function createNewSession(title,{fromMcp=false}={}){
+  if(!store)throw Error('Workbench sessions are unavailable.');
+  if(switchingSession)throw Error('A session switch is already in progress.');
+  switchingSession=true;
+  sessionPanel.setBusy(true);
+  try{
+   await flushSession();
+   input.cancel();
+   silence();
+   workspace.stopPlayback();
+   await trial.stop();
+   const meta=await store.create({title,target:target.value});
+   activeSessionId=meta.id;
+   attachBin(meta.id);
+   await hydrateWorkspace({target:meta.target,serial:0,assets:[]},'');
+   await refreshBin();
+   await refreshSessions();
+   select(true);
+   if(!fromMcp)report('Started '+meta.title+'.');
+   return formatSession(meta);
+  }finally{switchingSession=false;sessionPanel.setBusy(false);controls(!end.hidden);}
+ }
+ async function renameSession(id,title){
+  if(!store)throw Error('Workbench sessions are unavailable.');
+  const targetId=id??activeSessionId;
+  if(!targetId)throw Error('Choose an existing session.');
+  const meta=await store.rename(targetId,title);
+  await refreshSessions();
+  report('Renamed session to '+meta.title+'.');
+  return formatSession(meta);
+ }
+ function askRenameSession(){
+  const current=sessionRows.find(row=>row.id===activeSessionId);
+  if(!current)return;
+  const prompt=element(root,'dialog',undefined,'nd-window nd-frame3 rename-dialog');
+  element(prompt,'b','Rename session');
+  const box=element(prompt,'input',undefined,'nd-sunken');
+  box.type='text';
+  box.maxLength=80;
+  box.value=current.title;
+  box.setAttribute('aria-label','Session name');
+  const buttons=bar(prompt);
+  const submit=async()=>{
+   const next=box.value.trim();
+   if(!next)return;
+   prompt.close();
+   await renameSession(current.id,next);
+  };
+  button(buttons,'Rename',submit);
+  button(buttons,'Cancel',()=>prompt.close());
+  box.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();void submit().catch(fail);}});
+  prompt.onclose=()=>prompt.remove();
+  prompt.showModal();
+  box.focus();
+  box.select();
+ }
+ async function deleteSession(id,{fromMcp=false}={}){
+  if(!store)throw Error('Workbench sessions are unavailable.');
+  if(switchingSession)throw Error('A session switch is already in progress.');
+  const targetId=id??activeSessionId;
+  const existing=sessionRows.find(row=>row.id===targetId)??(await store.list()).find(row=>row.id===targetId);
+  if(!existing)throw Error('Choose an existing session.');
+  if(!fromMcp&&!window.confirm('Delete session "'+existing.title+'" and its Recycle Bin? This cannot be undone.'))return;
+  switchingSession=true;
+  sessionPanel.setBusy(true);
+  try{
+   if(targetId!==activeSessionId){
+    await store.remove(targetId);
+    await refreshSessions();
+    if(!fromMcp)report('Deleted session '+existing.title+'.');
+    return {deleted:targetId,activeSession:formatSession(sessionRows.find(row=>row.id===activeSessionId)),sessions:sessionRows.map(formatSession)};
+   }
+   dirty=false;
+   await persistChain.catch(()=>{});
+   input.cancel();
+   silence();
+   workspace.stopPlayback();
+   await trial.stop();
+   const {remaining}=await store.remove(targetId);
+   const candidate=credentials?remaining.find(row=>row.target===target.value):remaining[0];
+   let nextMeta,nextState;
+   if(candidate){
+    await store.setActive(candidate.id);
+    ({meta:nextMeta,state:nextState}=await store.load(candidate.id));
+   }else{
+    nextMeta=await store.create({target:target.value});
+    nextState={target:nextMeta.target,serial:0,assets:[]};
+   }
+   activeSessionId=nextMeta.id;
+   attachBin(nextMeta.id);
+   await hydrateWorkspace(nextState,'');
+   await refreshBin();
+   await refreshSessions();
+   const items=workspace.list();
+   if(items.length)list.select(items.at(-1).assetId);
+   select(true);
+   if(!fromMcp)report('Deleted session '+existing.title+'.');
+   return {deleted:targetId,activeSession:formatSession(nextMeta),sessions:sessionRows.map(formatSession)};
+  }finally{switchingSession=false;sessionPanel.setBusy(false);controls(!end.hidden);}
+ }
  const workspace=createWorkspace({templates,pen,trial,fail,saveDraft:saveCopy,application:env.application,async recycle(meta,snapshot){
   await bin.add(meta,snapshot);
   await refreshBin();
+ },recycleBin:{
+  list:()=>bin.list(),
+  async restore(id){
+   const restoredId=await bin.restore(id,async snap=>{
+    const rid=await workspace.recover(snap);
+    if(closing)throw Error('The editor closed before the draft was restored.');
+    return rid;
+   });
+   await refreshBin();
+   return restoredId;
+  },
+  async eraseMany(ids){
+   const deleted=await bin.eraseMany(ids);
+   await refreshBin();
+   return deleted;
+  },
+  async clear(){
+   const deleted=await bin.clear();
+   await refreshBin();
+   return deleted;
+  }
+ },sessions:store&&{
+  async list(){
+   await flushSession();
+   const rows=await store.list();
+   return {activeSessionId,sessions:rows.map(formatSession)};
+  },
+  create:title=>createNewSession(title,{fromMcp:true}),
+  switchTo:(id,options)=>switchSession(id,options),
+  rename:(id,title)=>renameSession(id,title),
+  remove:(id,options)=>deleteSession(id,options)
  },change(event,id){
   showZoom();
-  if(event==='added')list.add(workspace.get(id));
+  if(event==='added'){list.add(workspace.get(id));scheduleSave();}
   if(event==='removed'){
    const selected=list.value===id;
    list.remove(id);
-   if(selected){select(true);report('Moved to '+t('localFiles.folder.recycle')+'. '+t('localFiles.note.recycle'));}
+   scheduleSave();
+   if(selected&&!bulkUpdating){select(true);report('Moved to '+t('localFiles.folder.recycle')+'. '+t('localFiles.note.recycle'));}
+   else if(!bulkUpdating)controls(!end.hidden);
    return;
   }
   const changed=list.value!==id;
-  list.select(id);
-  if(event==='added'||changed)select(event!=='placed',openingFile);
+  if(!bulkUpdating)list.select(id);
+  if(!bulkUpdating&&(event==='added'||changed))select(event!=='placed',openingFile);
   const asset=workspace.get(id);
+  if(bulkUpdating)return;
   if(asset.previewOnly&&event!=='placed')report(asset.name+' is open for preview only. Choose an original template to edit or export.');
   else if(event==='review')report('Review '+asset.name+' and choose Install to keep it.');
   else if(event==='added')report('Selected '+asset.name+'.');
@@ -646,12 +950,11 @@ function openEditor(env,templates,installer,library,snapshot){
  }});
  workspace.setTarget(target.value);
  list.setTarget(target.value);
- const unwatch=bin.watch(refreshBin);
- void refreshBin();
  target.onchange=()=>{
   workspace.setTarget(target.value);
   list.setTarget(target.value);
   env.storage?.setItem(preference,target.value);
+  scheduleSave();
   report('Exports use '+targetNames[target.value]+'. Install adds a copy to Reframed.');
  };
  const input=penInput(canvas,{
@@ -849,11 +1152,45 @@ function openEditor(env,templates,installer,library,snapshot){
     await workspace.restore(snapshot);
     target.value=snapshot.target;
     list.setTarget(target.value,snapshot.assets.at(-1).kind);
+    if(store){
+     const meta=await store.create({title:snapshot.assets.at(-1).name.slice(0,80),target:snapshot.target,state:workspace.exportSession()});
+     activeSessionId=meta.id;
+     attachBin(activeSessionId);
+     await refreshSessions();
+    }
+    await refreshBin();
     report('Opened a copy. Use Save Draft to keep changes.');
    }catch(error){
     await close();
     throw error;
    }finally{openingFile=false;}
+  }else if(store){
+   try{
+    const {meta,state,sessions:rows}=await store.ensureActive(target.value);
+    activeSessionId=meta.id;
+    sessionRows=rows;
+    attachBin(activeSessionId);
+    try{
+     await hydrateWorkspace(state,'');
+    }catch(error){
+     fail(error);
+    }
+    sessionPanel.render(sessionRows,activeSessionId);
+    await refreshBin();
+    const restoredCount=workspace.list().length;
+    if(restoredCount){
+     list.select(workspace.list().at(-1).assetId);
+     select(true);
+     report('Restored '+meta.title+' ('+restoredCount+(restoredCount===1?' draft':' drafts')+').');
+    }
+   }catch(error){
+    fail(error);
+    attachBin(null);
+    await refreshBin();
+   }
+  }else{
+   attachBin(null);
+   await refreshBin();
   }
   win.inert=false;
   list.focus();

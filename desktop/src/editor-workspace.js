@@ -11,7 +11,7 @@ import {inspectPetAppearance} from '../../web/petz/pet-save.js';
 import {indexedBitmap} from '../../web/petz/editor/preview-model.js';
 import {createSoundTools} from './editor-sounds.js';
 import {createExtraTools,isExtraKind,inspectExtra,renderExtra} from './editor-extras.js';
-import {breedsForTarget,checkKind,forTarget,hexSetup,petOutput,profile,retailVoiceEntries,targetFile} from './editor-target.js';
+import {breedsForTarget,checkKind,forTarget,hexSetup,petOutput,profile,retailVoiceEntries,targetFile,targets} from './editor-target.js';
 import {appearanceDraft,bundle,createTransfers,petDraft,previewToy,transferTools} from './editor-transfer.js';
 import {petPictures,portraitTools} from './editor-portrait.js';
 import {assetHash,overrideKind} from './editor-install.js';
@@ -24,6 +24,9 @@ import {readPaletteFile} from '../../web/shared/browser-palette-file.js';
 
 const integer=(minimum,maximum)=>({type:'integer',minimum,maximum});
 const assetId={type:'string',pattern:'^draft-[0-9]+$'};
+const recycleId={type:'string',minLength:1,maxLength:64};
+const sessionId={type:'string',minLength:1,maxLength:64};
+const sessionTitle={type:'string',minLength:1,maxLength:80};
 const paletteChoice={anyOf:[assetId,{const:'original'}]};
 const tool=(name,description,properties={},required=[])=>({
  name,description,inputSchema:{type:'object',properties,required,additionalProperties:false}
@@ -69,7 +72,15 @@ const penTools=[
  tool('pen_end','Stop clip playback on the current frame or end a live pet and toy trial. Keep the Test Pen open.'),
  tool('pen_view','See the test pen as a PNG and list its contents. Only the test area is captured.'),
  tool('pen_clear','Take one draft or every draft out of the pen. Keep their files.',{assetId}),
- tool('discard_draft','Move an unlinked staged copy to the Recycle Bin. Remove dependent drafts first. Files kept by the player are unaffected.',{assetId},['assetId']),
+ tool('discard_draft','Move one or more unlinked staged copies to this session’s Recycle Bin. Pass assetId for one draft or assetIds for multiple drafts (dependents selected together are discarded in order). Files kept by the player are unaffected.',{assetId,assetIds:{type:'array',items:assetId,minItems:1,maxItems:32,uniqueItems:true}}),
+ tool('list_recycle_bin','List discarded drafts in the current session’s Recycle Bin. Restore copies with restore_draft or remove them permanently with delete_recycled_draft.'),
+ tool('restore_draft','Restore one or more discarded drafts and their linked files from the current session’s Recycle Bin into the open workbench with fresh draft IDs.',{recycleId,recycleIds:{type:'array',items:recycleId,minItems:1,maxItems:32,uniqueItems:true}}),
+ tool('delete_recycled_draft','Permanently delete discarded drafts from the current session’s Recycle Bin. Pass recycleId, recycleIds, or all: true to empty the bin.',{recycleId,recycleIds:{type:'array',items:recycleId,minItems:1,maxItems:512,uniqueItems:true},all:{type:'boolean'}}),
+ tool('list_sessions','List saved workbench sessions (newest first) with draft counts, target game and which session is active.'),
+ tool('create_session','Save the current session, create a new empty session for the current target game and switch the workbench to it.',{title:sessionTitle}),
+ tool('switch_session','Save the current session and switch the workbench and its Recycle Bin to another saved session. Sessions with a different target game require stopping MCP and switching in the editor.',{sessionId},['sessionId']),
+ tool('rename_session','Rename the current session or a specified saved session.',{title:sessionTitle,sessionId},['title']),
+ tool('delete_session','Permanently delete a saved session and its per-session Recycle Bin. Deleting the active session switches to another saved session or creates a fresh empty one.',{sessionId},['sessionId']),
  tool('request_install','Select a verified draft for player review. Only the player can click Install. Review linked files separately. No files are written by this call.',{assetId},['assetId'])
 ];
 const text=value=>({type:'text',text:JSON.stringify(value)});
@@ -168,7 +179,7 @@ function checkTextureNames(files){
   throw Error('Each linked texture revision must have a distinct filename.');
 }
 
-export function createWorkspace({application,templates,pen,trial,change,saveDraft,recycle,fail}){
+export function createWorkspace({application,templates,pen,trial,change,saveDraft,recycle,recycleBin,sessions,fail}){
  const drafts=new Map(),positions=new Map(),transfers=createTransfers(),discarding=new Set();
  const centeredPet={x:320,y:352,size:234};
  let target='reframed';
@@ -198,6 +209,28 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   discarding.add(id);
   return Promise.resolve().then(()=>recycle({name:item.name,kind:item.kind,size},copy))
    .then(remove).finally(()=>discarding.delete(id));
+ }
+ async function dropMany(ids){
+  if(!Array.isArray(ids)||!ids.length)throw Error('Choose at least one draft.');
+  const unique=[...new Set(ids)];
+  const selected=new Set(unique.map(id=>get(id)));
+  for(const item of selected){
+   if(discarding.has(item.assetId))throw Error('This draft is already moving to the Recycle Bin.');
+  }
+  const blockers=[];
+  for(const draft of drafts.values()){
+   if(selected.has(draft))continue;
+   if(supportFor(draft).some(dep=>selected.has(dep)))blockers.push(draft);
+  }
+  if(blockers.length)throw Error('Still linked to '+blockers.map(draft=>draft.name+' ('+draft.assetId+')').join(', ')+'. Discard those drafts first.');
+  const remaining=new Set(selected),ordered=[];
+  while(remaining.size){
+   const batch=[...remaining].filter(item=>![...remaining].some(other=>other!==item&&supportFor(other).includes(item)));
+   if(!batch.length)throw Error('Could not determine discard order for linked drafts.');
+   for(const item of batch){ordered.push(item);remaining.delete(item);}
+  }
+  for(const item of ordered)await drop(item.assetId);
+  return ordered.map(item=>item.assetId);
  }
  function supportFor(asset,ids=[],toy){
   const support=new Set([...ids,...Object.values(asset.clothingDrafts??{})]);
@@ -238,6 +271,14 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   change('added',item.assetId);
   return describe(item);
  }
+ function serializeItem(item){
+  // A typed array can share a buffer with bytes outside the selected file.
+  // Only copy the view, even when the storage layer clones entire buffers.
+  const {bytes,...metadata}=item,original=item.petz4&&!item.previewOnly&&legacyOriginal(item);
+  const copy={...structuredClone(metadata),bytes:new Uint8Array(bytes)};
+  if(original&&original!==bytes)copy.legacyOriginal=new Uint8Array(original);
+  return copy;
+ }
  // Save one draft. Its dependencies were staged earlier, so
  // insertion order puts them before their users even after newer edits.
  function snapshot(id,recycling=false){
@@ -257,79 +298,78 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    if(item.kind==='pet')petOutput(item.bytes,target);
    if(item.kind==='sound'&&target!=='reframed')retailVoiceEntries(item);
   }
-  const assets=[...drafts.values()].filter(item=>selected.has(item)).map(item=>{
-   // A typed array can share a buffer with bytes outside the selected file.
-   // Only copy the view, even when the storage layer clones entire buffers.
-   const {bytes,...metadata}=item,original=item.petz4&&!item.previewOnly&&legacyOriginal(item);
-   const copy={...structuredClone(metadata),bytes:new Uint8Array(bytes)};
-   if(original&&original!==bytes)copy.legacyOriginal=new Uint8Array(original);
-   return copy;
-  });
+  const assets=[...drafts.values()].filter(item=>selected.has(item)).map(serializeItem);
   return {target,assets};
  }
- async function restore({target:game,assets},recovering=false){
-  if(!recovering&&drafts.size)throw Error('Open saved drafts in an empty editor.');
-  if(!Array.isArray(assets)||!assets.length||assets.length>limits.drafts)throw Error('Invalid saved draft count.');
-  const start=serial,previous=target,count=drafts.size,pending=new Map(),used=new Set();
-  if(count+assets.length>limits.drafts)throw Error('Draft storage is full. Discard an unused draft.');
-  let size=draftSize(drafts.values());
-  function link(id,kind){
-   const item=pending.get(id);
-   if(!item||item.kind!==kind)throw Error('Missing or incompatible saved draft link.');
-   used.add(id);
+ function exportSession(){
+  return {target,serial,assets:[...drafts.values()].map(serializeItem)};
+ }
+ async function reopenSavedAsset(saved,{format,pending,used,sizeBox,assignId,allowLegacyFilmstrip}){
+  const {assetId:id,kind,name,bytes}=saved;
+  if(typeof id!=='string'||id.length>22||!/^draft-[1-9]\d*$/.test(id)||pending.has(id))throw Error('Invalid or duplicate saved draft ID.');
+  if(!(bytes instanceof Uint8Array)||!bytes.length||(sizeBox.size+=bytes.length)>limits.draftBytes)throw Error('Invalid saved draft size.');
+  const original=saved.legacyOriginal;
+  if(original!==undefined&&(!(original instanceof Uint8Array)||format!=='petz4'||!moduleKind(kind)||
+     original.length!==bytes.length||(sizeBox.size+=original.length)>limits.draftBytes))throw Error('Invalid saved Petz 4 original.');
+  checkKind(format,kind);
+  const filmstrip=allowLegacyFilmstrip&&saved.previewOnly&&saved.petz4&&!saved.templateId&&['toy','clothes'].includes(kind);
+  if(saved.previewOnly&&(!filmstrip&&kind!=='toy'||original||saved.textureDrafts))throw Error('Invalid saved preview.');
+  const adjectives=saved.adjectives===undefined?undefined:checkedItemAdjectives(kind,saved.adjectives);
+  const asset=filmstrip?openLegacyItem(kind,name,new Uint8Array(bytes)):saved.previewOnly?previewToy(name,new Uint8Array(bytes)):
+   await reopen({kind,name,bytes:new Uint8Array(bytes),legacyOriginal:original&&new Uint8Array(original),adjectives},format,templates);
+  if(adjectives)asset.adjectives=adjectives;
+  if(asset.kind!==kind||asset.name!==name||asset.templateId!==saved.templateId||!!asset.petz4!==!!saved.petz4||!!asset.previewOnly!==!!saved.previewOnly)
+   throw Error('Saved draft identity does not match its file.');
+  asset.assetId=assignId(id);
+  function link(ref,expectedKind){
+   const item=pending.get(ref);
+   if(!item||item.kind!==expectedKind)throw Error('Missing or incompatible saved draft link.');
+   used?.add(ref);
    return item;
   }
   function links(map){
    if(!map||Object.getPrototypeOf(map)!==Object.prototype)throw Error('Invalid saved draft links.');
    return Object.entries(map);
   }
-  for(const saved of assets){
-   const {assetId:id,kind,name,bytes}=saved;
-   if(typeof id!=='string'||id.length>22||!/^draft-[1-9]\d*$/.test(id)||pending.has(id))throw Error('Invalid or duplicate saved draft ID.');
-   if(!(bytes instanceof Uint8Array)||!bytes.length||(size+=bytes.length)>limits.draftBytes)throw Error('Invalid saved draft size.');
-   // Recovery reads each file in its own format without changing Build for.
-   const format=recovering?(saved.petz4||kind==='wallpaper'?'petz4':'reframed'):game;
-   const original=saved.legacyOriginal;
-   if(original!==undefined&&(!(original instanceof Uint8Array)||format!=='petz4'||!moduleKind(kind)||
-      original.length!==bytes.length||(size+=original.length)>limits.draftBytes))throw Error('Invalid saved Petz 4 original.');
-   checkKind(format,kind);
-   const filmstrip=recovering&&saved.previewOnly&&saved.petz4&&!saved.templateId&&['toy','clothes'].includes(kind);
-   if(saved.previewOnly&&(!filmstrip&&kind!=='toy'||original||saved.textureDrafts))throw Error('Invalid saved preview.');
-   const adjectives=saved.adjectives===undefined?undefined:checkedItemAdjectives(kind,saved.adjectives);
-   const asset=filmstrip?openLegacyItem(kind,name,new Uint8Array(bytes)):saved.previewOnly?previewToy(name,new Uint8Array(bytes)):
-    await reopen({kind,name,bytes:new Uint8Array(bytes),legacyOriginal:original&&new Uint8Array(original),adjectives},format,templates);
-   if(adjectives)asset.adjectives=adjectives;
-   if(asset.kind!==kind||asset.name!==name||asset.templateId!==saved.templateId||!!asset.petz4!==!!saved.petz4||!!asset.previewOnly!==!!saved.previewOnly)
-    throw Error('Saved draft identity does not match its file.');
-   asset.assetId='draft-'+(start+pending.size+1);
-   if(saved.textureDrafts!==undefined){
-    if(kind!=='pet'&&(!moduleKind(kind)||asset.petz4))throw Error('Unexpected texture links.');
-    asset.textureDrafts=Object.fromEntries(links(saved.textureDrafts).map(([key,ref])=>{
-     const texture=link(ref,'texture');
-     if(texture.name.slice(0,-4).toUpperCase()!==key)throw Error('The linked texture name changed.');
-     return [key,texture.assetId];
+  if(saved.textureDrafts!==undefined){
+   if(kind!=='pet'&&(!moduleKind(kind)||asset.petz4))throw Error('Unexpected texture links.');
+   asset.textureDrafts=Object.fromEntries(links(saved.textureDrafts).map(([key,ref])=>{
+    const texture=link(ref,'texture');
+    if(texture.name.slice(0,-4).toUpperCase()!==key)throw Error('The linked texture name changed.');
+    return [key,texture.assetId];
+   }));
+  }
+  if(['paletteDraft','soundDraft','breedDraft','clothingDrafts'].some(key=>saved[key]!==undefined)){
+   if(kind!=='pet')throw Error('Unexpected pet links.');
+   if(saved.paletteDraft!==undefined)asset.paletteDraft=link(saved.paletteDraft,'palette').assetId;
+   if(saved.soundDraft!==undefined)asset.soundDraft=link(saved.soundDraft,'sound').assetId;
+   if(saved.breedDraft!==undefined){
+    const pet=inspectPetAppearance(asset.bytes),breed=link(saved.breedDraft,pet.species);
+    if(breed.petz4||inspectCustomBreedFile(breed.name,breed.bytes).breedName.toLowerCase()!==pet.breedName.toLowerCase())
+     throw Error('The linked breed does not match the pet.');
+    asset.breedDraft=breed.assetId;
+   }
+   if(saved.clothingDrafts!==undefined){
+    const {worn}=await createOutfitTools({get:()=>asset}).call('pet_outfit',{assetId:asset.assetId});
+    asset.clothingDrafts=Object.fromEntries(links(saved.clothingDrafts).map(([slot,ref])=>{
+     const clothes=link(ref,'clothes');
+     if(clothes.petz4||!worn.some(row=>row.slot===slot&&row.file===clothes.name))throw Error('The linked garment is not worn.');
+     return [slot,clothes.assetId];
     }));
    }
-   if(['paletteDraft','soundDraft','breedDraft','clothingDrafts'].some(key=>saved[key]!==undefined)){
-    if(kind!=='pet')throw Error('Unexpected pet links.');
-    if(saved.paletteDraft!==undefined)asset.paletteDraft=link(saved.paletteDraft,'palette').assetId;
-    if(saved.soundDraft!==undefined)asset.soundDraft=link(saved.soundDraft,'sound').assetId;
-    if(saved.breedDraft!==undefined){
-     const pet=inspectPetAppearance(asset.bytes),breed=link(saved.breedDraft,pet.species);
-     if(breed.petz4||inspectCustomBreedFile(breed.name,breed.bytes).breedName.toLowerCase()!==pet.breedName.toLowerCase())
-      throw Error('The linked breed does not match the pet.');
-     asset.breedDraft=breed.assetId;
-    }
-    if(saved.clothingDrafts!==undefined){
-     const {worn}=await createOutfitTools({get:()=>asset}).call('pet_outfit',{assetId:asset.assetId});
-     asset.clothingDrafts=Object.fromEntries(links(saved.clothingDrafts).map(([slot,ref])=>{
-      const clothes=link(ref,'clothes');
-      if(clothes.petz4||!worn.some(row=>row.slot===slot&&row.file===clothes.name))throw Error('The linked garment is not worn.');
-      return [slot,clothes.assetId];
-     }));
-    }
-   }
-   pending.set(id,asset);
+  }
+  pending.set(id,asset);
+ }
+ async function restore({target:game,assets},recovering=false){
+  if(!recovering&&drafts.size)throw Error('Open saved drafts in an empty editor.');
+  if(!Array.isArray(assets)||!assets.length||assets.length>limits.drafts)throw Error('Invalid saved draft count.');
+  const start=serial,previous=target,count=drafts.size,pending=new Map(),used=new Set();
+  if(count+assets.length>limits.drafts)throw Error('Draft storage is full. Discard an unused draft.');
+  const sizeBox={size:draftSize(drafts.values())};
+  for(const saved of assets){
+   // Recovery reads each file in its own format without changing Build for.
+   const format=recovering?(saved.petz4||saved.kind==='wallpaper'?'petz4':'reframed'):game;
+   await reopenSavedAsset(saved,{format,pending,used,sizeBox,assignId:()=>'draft-'+(start+pending.size+1),allowLegacyFilmstrip:recovering});
   }
   // Every earlier file must be referenced by a later one. No unrelated
   // private drafts enter the workbench, even from a malformed collection.
@@ -341,6 +381,38 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   serial+=pending.size;
   for(const item of pending.values())change('added',item.assetId);
   return 'draft-'+serial;
+ }
+ async function loadSession({target:game='reframed',serial:savedSerial=0,assets=[]}={}){
+  if(!targets.includes(game))throw Error('Choose a game in the editor.');
+  if(!Array.isArray(assets)||assets.length>limits.drafts)throw Error('Invalid saved session.');
+  if(!Number.isSafeInteger(savedSerial)||savedSerial<0)throw Error('Invalid saved session serial.');
+  const pending=new Map(),sizeBox={size:0};
+  let highest=savedSerial;
+  for(const saved of assets){
+   const format=saved.petz4||saved.kind==='wallpaper'?'petz4':'reframed';
+   await reopenSavedAsset(saved,{format,pending,sizeBox,assignId:id=>id,allowLegacyFilmstrip:true});
+   const num=Number(saved.assetId.slice(6));
+   if(num>highest)highest=num;
+  }
+  const byId=new Map([...pending.values()].map(item=>[item.assetId,item]));
+  for(const item of byId.values()){
+   const deps=new Set(Object.values(item.clothingDrafts??{}));
+   if(item.breedDraft)deps.add(item.breedDraft);
+   if(item.paletteDraft)deps.add(item.paletteDraft);
+   if(item.soundDraft)deps.add(item.soundDraft);
+   for(const holder of [item,...[...deps].map(id=>byId.get(id))]){
+    for(const id of Object.values(holder?.textureDrafts??{}))deps.add(id);
+   }
+   checkTextureNames([...deps].map(id=>byId.get(id)));
+  }
+  clear();
+  transfers.clear();
+  drafts.clear();
+  discarding.clear();
+  setTarget(game);
+  serial=highest;
+  for(const item of pending.values())registerDraft(drafts,item);
+  return {target,serial,count:drafts.size};
  }
  const context={...templates,application,stage,get,supportFor,upload:transfers.upload,get target(){return target;}};
  const pet=createPetTools(context);
@@ -476,7 +548,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   if(name==='editor_target')return {content:[text(profile(target))]};
   if(name==='pen_end'){playback?.sync();stopPlayback();}
   if(name==='edit_asset'&&args.breedPicture?.petAssetId!==undefined||
-     ['pen_end','pen_clear','discard_draft','request_install','pet_create','pet_breeds','pet_portrait','pet_views','pet_poses','pet_measure'].includes(name)||name==='pet_scale'&&args.height!==undefined){
+     ['pen_end','pen_clear','discard_draft','restore_draft','create_session','switch_session','delete_session','request_install','pet_create','pet_breeds','pet_portrait','pet_views','pet_poses','pet_measure'].includes(name)||name==='pet_scale'&&args.height!==undefined){
    await trial.stop();
    abortIfClosed(signal);
   }
@@ -572,9 +644,77 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    const result=name==='pen_stage'?{...position,stage:position.stage??'saved'}:position;
    return {content:[text(result),{type:'image',mimeType:'image/png',data:pen.image()}]};
   }
+  if(name==='list_recycle_bin'){
+   if(!recycleBin)throw Error('Recycle Bin is unavailable.');
+   const items=await recycleBin.list();
+   return {content:[text(items.map(({id,name,kind,size,expires})=>({recycleId:id,name,kind,folder:editorFileCategory(kind),size,expires})))]};
+  }
+  if(name==='restore_draft'){
+   if(!recycleBin)throw Error('Recycle Bin is unavailable.');
+   const {recycleId:one,recycleIds:many}=args;
+   if((one===undefined)===(many===undefined))throw Error('Choose recycleId or recycleIds.');
+   const ids=one!==undefined?[one]:many;
+   if(!Array.isArray(ids)||!ids.length||ids.length>32||new Set(ids).size!==ids.length||ids.some(v=>typeof v!=='string'||!v))
+    throw Error('Choose 1 to 32 distinct recycle IDs.');
+   const restored=[];
+   for(const itemId of ids){
+    abortIfClosed(signal);
+    const assetId=await recycleBin.restore(itemId);
+    restored.push({recycleId:itemId,...describe(get(assetId))});
+   }
+   return {content:[text({restored,drafts:list()})]};
+  }
+  if(name==='delete_recycled_draft'){
+   if(!recycleBin)throw Error('Recycle Bin is unavailable.');
+   const {recycleId:one,recycleIds:many,all}=args;
+   const modes=(one!==undefined?1:0)+(many!==undefined?1:0)+(all===true?1:0);
+   if(modes!==1||all!==undefined&&typeof all!=='boolean')throw Error('Choose recycleId, recycleIds, or all: true.');
+   let deleted;
+   if(all)deleted=await recycleBin.clear();
+   else{
+    const ids=one!==undefined?[one]:many;
+    if(!Array.isArray(ids)||!ids.length||ids.length>512||new Set(ids).size!==ids.length||ids.some(v=>typeof v!=='string'||!v))
+     throw Error('Choose 1 to 512 distinct recycle IDs.');
+    deleted=await recycleBin.eraseMany(ids);
+   }
+   const remaining=(await recycleBin.list()).length;
+   return {content:[text({deleted,remaining})]};
+  }
+  if(name==='list_sessions'){
+   if(!sessions)throw Error('Workbench sessions are unavailable.');
+   return {content:[text(await sessions.list())]};
+  }
+  if(name==='create_session'){
+   if(!sessions)throw Error('Workbench sessions are unavailable.');
+   const session=await sessions.create(args.title);
+   return {content:[text({session,drafts:list()})]};
+  }
+  if(name==='switch_session'){
+   if(!sessions)throw Error('Workbench sessions are unavailable.');
+   const session=await sessions.switchTo(args.sessionId,{fromMcp:true});
+   return {content:[text({session,drafts:list()})]};
+  }
+  if(name==='rename_session'){
+   if(!sessions)throw Error('Workbench sessions are unavailable.');
+   const session=await sessions.rename(args.sessionId,args.title);
+   return {content:[text({session})]};
+  }
+  if(name==='delete_session'){
+   if(!sessions)throw Error('Workbench sessions are unavailable.');
+   const result=await sessions.remove(args.sessionId,{fromMcp:true});
+   return {content:[text({...result,drafts:list()})]};
+  }
   if(name==='pen_view'||name==='list_drafts')playback?.sync();
   if(name==='pen_place')await place(args,signal);
-  if(name==='discard_draft')await drop(id);
+  if(name==='discard_draft'){
+   const {assetIds}=args;
+   if((id===undefined)===(assetIds===undefined))throw Error('Choose assetId or assetIds.');
+   if(assetIds!==undefined){
+    if(!Array.isArray(assetIds)||!assetIds.length||assetIds.length>32||new Set(assetIds).size!==assetIds.length||assetIds.some(v=>typeof v!=='string'||!/^draft-[0-9]+$/.test(v)))
+     throw Error('Choose 1 to 32 distinct draft IDs.');
+    await dropMany(assetIds);
+   }else await drop(id);
+  }
   if(name==='pen_clear'){if(id!==undefined)get(id);clear(id);}
   if(name==='validate_asset'||name==='request_install'){
    const item=get(id),install=name==='request_install';
@@ -596,7 +736,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   }
   return {content};
  }
- return {tools,invoke,get,drop,place,clear,list,trialPet,stopPlayback,validate,setTarget,supportFor,snapshot,restore,recover:copy=>restore(copy,true),clearUploads:transfers.clear,
+ return {tools,invoke,get,drop,dropMany,place,clear,list,trialPet,stopPlayback,validate,setTarget,supportFor,snapshot,exportSession,loadSession,restore,recover:copy=>restore(copy,true),clearUploads:transfers.clear,
   get accept(){return Object.keys(openTypes(target)).join(',');},
   async openFile(name,bytes,folder){
    const selected=target,kind=openTypes(target,folder)[name.slice(name.lastIndexOf('.')).toLowerCase()];

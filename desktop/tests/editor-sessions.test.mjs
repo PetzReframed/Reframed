@@ -1,0 +1,326 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {playsceneWave} from '../../tests/petz/playscene-fixture.mjs';
+import {visitor} from '../../tests/petz/rehoming-install-fixture.mjs';
+import {localFilesDocument,shownText} from '../../tests/shared/local-files-window-dom.mjs';
+import {readLocalSavedPet} from '../../web/petz/browser-rehoming-pet-file.js';
+import {createRecycleBin} from '../../web/petz/browser-recycle-bin.js';
+import {editorSessions,editorSessionsPanel,sessionBinScope} from '../src/editor-sessions.js';
+import {createWorkspace} from '../src/editor-workspace.js';
+
+// Multi-database in-memory IndexedDB model supporting keyPath and out-of-line stores.
+function multiMemoryIndexedDB(){
+ const dbs=new Map();
+ function ensureDb(name){
+  let record=dbs.get(name);
+  if(!record){record={stores:new Map(),keyPaths:new Map(),made:false};dbs.set(name,record);}
+  const db={
+   createObjectStore(storeName,options={}){
+    record.made=true;
+    if(!record.stores.has(storeName))record.stores.set(storeName,new Map());
+    record.keyPaths.set(storeName,options.keyPath??null);
+   },
+   close(){},
+   transaction(names,mode){
+    const list=Array.isArray(names)?names:[names];
+    const draft=new Map(list.map(n=>[n,new Map(record.stores.get(n))]));
+    const queue=[];let done=false,running=false;
+    const run=()=>{
+     if(running)return;
+     running=true;
+     queueMicrotask(function step(){
+      if(done)return;
+      const next=queue.shift();
+      if(next){next();queueMicrotask(step);return;}
+      done=true;
+      if(mode==='readwrite')for(const [n,map] of draft)record.stores.set(n,map);
+      tx.oncomplete?.();
+     });
+    };
+    const ask=work=>{const request={};queue.push(()=>{request.result=work();request.onsuccess?.();});run();return request;};
+    const tx={
+     error:null,
+     abort(){if(done)throw Error('finished');done=true;queueMicrotask(()=>tx.onabort?.());},
+     objectStore(storeName){
+      const map=draft.get(storeName),keyPath=record.keyPaths.get(storeName);
+      const clone=value=>structuredClone(value);
+      return {
+       getAll:()=>ask(()=>[...map.entries()].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([,v])=>clone(v))),
+       get:key=>ask(()=>map.has(key)?clone(map.get(key)):undefined),
+       put:(value,key)=>ask(()=>{const k=key??(keyPath?value[keyPath]:undefined);map.set(k,clone(value));return k;}),
+       delete:key=>ask(()=>{map.delete(key);})
+      };
+     }
+    };
+    run();
+    return tx;
+   }
+  };
+  return {db,record};
+ }
+ return {
+  dbs,
+  indexedDB:{
+   open(name){
+    const request={};
+    queueMicrotask(()=>{
+     const {db,record}=ensureDb(name);
+     request.result=db;
+     if(!record.made)request.onupgradeneeded?.();
+     request.onsuccess?.();
+    });
+    return request;
+   }
+  }
+ };
+}
+
+const texture=['create_texture',{name:'Tile',rows:['a.','.a'],colors:{a:'#218565'},transparent:'.'}];
+
+async function buildLinkedWorkspace(options={}){
+ const events=[];
+ const workspace=createWorkspace({
+  templates:{palette:async()=>new Uint8Array(1024)},
+  application:()=>null,pen:{clear(){}},trial:{stop(){}},
+  change:(event,id)=>events.push([event,id]),
+  ...options
+ });
+ const call=async(...args)=>JSON.parse((await workspace.invoke(...args)).content[0].text);
+ return {workspace,events,call};
+}
+
+test('sessions persist drafts, links, target and serial across editor restarts',async()=>{
+ const {indexedDB}=multiMemoryIndexedDB();
+ const store=editorSessions({indexedDB});
+ const {meta}=await store.ensureActive('reframed');
+ const first=await buildLinkedWorkspace();
+ const bytes=visitor();
+ const {assetId:petId}=first.workspace.importPet(readLocalSavedPet(bytes).name+'.pet',bytes);
+ const {assetId:soundId}=await first.call('create_sound_pack',{
+  name:'Chorus',species:'cat',clips:[{name:'call.wav',wavBase64:Buffer.from(playsceneWave()).toString('base64')}]
+ });
+ const {assetId:paletteId}=await first.call('create_palette',{name:'Lagoon',changes:[{index:7,color:'#123456'}]});
+ const linked=await first.call('pet_set_traits',{assetId:petId,soundId,paletteId});
+ const loose=await first.call(...texture);
+ await store.save(meta.id,first.workspace.exportSession());
+
+ // Reopen in a brand-new workspace and session store instance using the same IndexedDB.
+ const reopenedStore=editorSessions({indexedDB});
+ const resumed=await reopenedStore.ensureActive('petz5');
+ assert.equal(resumed.meta.id,meta.id);
+ assert.equal(resumed.meta.draftCount,5);
+ const second=await buildLinkedWorkspace();
+ const summary=await second.workspace.loadSession(resumed.state);
+ assert.equal(summary.target,'reframed');
+ assert.equal(summary.count,5);
+ assert.deepEqual(second.workspace.list().map(row=>row.assetId),first.workspace.list().map(row=>row.assetId));
+ const traits=await second.call('pet_traits',{assetId:linked.assetId});
+ assert.equal(traits.soundId,soundId);
+ assert.equal(traits.paletteId,paletteId);
+ assert.deepEqual(second.workspace.get(loose.assetId).bytes,first.workspace.get(loose.assetId).bytes);
+ // New drafts continue past the restored serial without reusing existing IDs.
+ const next=await second.call(...texture);
+ assert.equal(next.assetId,'draft-6');
+});
+
+test('sessions scope Recycle Bins separately, migrate legacy drafts bin, and clean bin on session delete',async()=>{
+ const {indexedDB}=multiMemoryIndexedDB();
+ const filesBin=createRecycleBin('files',{indexedDB});
+ const legacyBin=createRecycleBin('drafts',{indexedDB});
+ await filesBin.add({name:'KeepMe.wav',kind:'music',size:12},Uint8Array.of(9));
+ await legacyBin.add({name:'Legacy.bmp',kind:'texture',size:10},{target:'reframed',assets:[]});
+
+ const store=editorSessions({indexedDB});
+ const {meta:first}=await store.ensureActive('reframed');
+ assert.deepEqual((await store.recycleBin(first.id).list()).map(item=>item.name),['Legacy.bmp']);
+ assert.deepEqual(await legacyBin.list(),[]);
+
+ const second=await store.create({title:'Gnome Project',target:'reframed'});
+ await store.recycleBin(second.id).add({name:'Hat.bmp',kind:'texture',size:20},{target:'reframed',assets:[]});
+ assert.deepEqual((await store.recycleBin(first.id).list()).map(item=>item.name),['Legacy.bmp']);
+ assert.deepEqual((await store.recycleBin(second.id).list()).map(item=>item.name),['Hat.bmp']);
+
+ // Deleting the second session deletes its per-session Recycle Bin but leaves Session 1 and File Manager untouched.
+ const deleted=await store.remove(second.id);
+ assert.equal(deleted.deleted,second.id);
+ assert.equal(deleted.nextActiveId,first.id);
+ assert.deepEqual(await store.recycleBin(second.id).list(),[]);
+ assert.deepEqual((await store.recycleBin(first.id).list()).map(item=>item.name),['Legacy.bmp']);
+ assert.deepEqual((await filesBin.list()).map(item=>item.name),['KeepMe.wav']);
+ assert.equal(sessionBinScope(first.id),'drafts:'+first.id);
+});
+
+test('MCP recycle bin tools and bulk discard manage linked drafts safely',async()=>{
+ const {indexedDB}=multiMemoryIndexedDB();
+ const store=editorSessions({indexedDB});
+ const {meta}=await store.ensureActive('reframed');
+ const bin=store.recycleBin(meta.id);
+ let workspace;
+ const ctx=await buildLinkedWorkspace({
+  recycle:(info,copy)=>bin.add(info,copy),
+  recycleBin:{
+   list:()=>bin.list(),
+   restore:id=>bin.restore(id,snap=>workspace.recover(snap)),
+   eraseMany:ids=>bin.eraseMany(ids),
+   clear:()=>bin.clear()
+  }
+ });
+ workspace=ctx.workspace;
+ const {call}=ctx;
+
+ const bytes=visitor();
+ const {assetId:petId}=workspace.importPet(readLocalSavedPet(bytes).name+'.pet',bytes);
+ const {assetId:paletteId}=await call('create_palette',{name:'Mint',changes:[{index:5,color:'#33aa77'}]});
+ const {assetId:linkedPet}=await call('pet_set_traits',{assetId:petId,paletteId});
+ const {assetId:tile1}=await call(...texture);
+ const {assetId:tile2}=await call('create_texture',{name:'Dot',rows:['aa','aa'],colors:{a:'#112233'}});
+
+ // Refuses upfront if an unselected draft depends on a selected draft.
+ await assert.rejects(call('discard_draft',{assetIds:[paletteId,tile1]}),/Still linked/);
+ assert.equal(workspace.list().length,5);
+
+ // Selecting dependent + dependency together discards in topological order.
+ await call('discard_draft',{assetIds:[paletteId,linkedPet,tile1]});
+ assert.deepEqual(workspace.list().map(row=>row.assetId),[petId,tile2]);
+ const recycled=await call('list_recycle_bin');
+ assert.equal(recycled.length,3);
+ assert.ok(recycled.every(row=>typeof row.recycleId==='string'&&typeof row.folder==='string'));
+
+ // Restore a single item and verify it returns with fresh ID and leaves the bin.
+ const tileRow=recycled.find(row=>row.name==='Tile.bmp');
+ const restored=await call('restore_draft',{recycleId:tileRow.recycleId});
+ assert.equal(restored.restored.length,1);
+ assert.equal(restored.restored[0].name,'Tile.bmp');
+ assert.equal((await call('list_recycle_bin')).length,2);
+
+ // Permanently delete one item by recycleId, then empty the rest with all: true.
+ const remaining=await call('list_recycle_bin');
+ const delOne=await call('delete_recycled_draft',{recycleId:remaining[0].recycleId});
+ assert.deepEqual(delOne,{deleted:1,remaining:1});
+ const delAll=await call('delete_recycled_draft',{all:true});
+ assert.deepEqual(delAll,{deleted:1,remaining:0});
+ await assert.rejects(call('delete_recycled_draft',{all:false}),/Choose recycleId/);
+});
+
+test('MCP session tools list, create, switch, rename and delete sessions cleanly',async()=>{
+ const {indexedDB}=multiMemoryIndexedDB();
+ const store=editorSessions({indexedDB});
+ const initial=await store.ensureActive('reframed');
+ let activeId=initial.meta.id,bin=store.recycleBin(activeId),mcpConnected=true;
+ const format=row=>({sessionId:row.id,title:row.title,target:row.target,draftCount:row.draftCount,createdAt:row.createdAt,updatedAt:row.updatedAt,active:row.id===activeId});
+ let workspace;
+ const sessionsApi={
+  async list(){
+   await store.save(activeId,workspace.exportSession());
+   const rows=await store.list();
+   return {activeSessionId:activeId,sessions:rows.map(format)};
+  },
+  async create(title){
+   await store.save(activeId,workspace.exportSession());
+   const meta=await store.create({title,target:workspace.exportSession().target});
+   activeId=meta.id;bin=store.recycleBin(activeId);
+   await workspace.loadSession({target:meta.target,serial:0,assets:[]});
+   return format(meta);
+  },
+  async switchTo(id){
+   await store.save(activeId,workspace.exportSession());
+   const {meta,state}=await store.load(id);
+   if(mcpConnected&&state.target!==workspace.exportSession().target)throw Error('Stop MCP before switching targets.');
+   await store.setActive(id);
+   activeId=id;bin=store.recycleBin(id);
+   await workspace.loadSession(state);
+   return format(meta);
+  },
+  async rename(id,title){
+   const meta=await store.rename(id??activeId,title);
+   return format(meta);
+  },
+  async remove(id){
+   const {remaining}=await store.remove(id);
+   if(id===activeId){
+    const currentTarget=workspace.exportSession().target;
+    const candidate=mcpConnected?remaining.find(r=>r.target===currentTarget):remaining[0];
+    const next=candidate??await store.create({target:currentTarget});
+    activeId=next.id;bin=store.recycleBin(activeId);
+    const loaded=await store.load(activeId);
+    await workspace.loadSession(loaded.state);
+   }
+   const rows=await store.list();
+   return {deleted:id,activeSession:format(rows.find(r=>r.id===activeId)),sessions:rows.map(format)};
+  }
+ };
+ const ctx=await buildLinkedWorkspace({
+  recycle:(info,copy)=>bin.add(info,copy),
+  recycleBin:{list:()=>bin.list(),restore:id=>bin.restore(id,s=>workspace.recover(s)),eraseMany:ids=>bin.eraseMany(ids),clear:()=>bin.clear()},
+  sessions:sessionsApi
+ });
+ workspace=ctx.workspace;
+ const {call}=ctx;
+
+ const t1=await call(...texture);
+ await call('rename_session',{title:'Red Gnome'});
+ const created=await call('create_session',{title:'Toy Pass'});
+ assert.equal(created.session.title,'Toy Pass');
+ assert.deepEqual(created.drafts,[]);
+ await call('create_palette',{name:'Brick',changes:[{index:2,color:'#aa2211'}]});
+
+ const listed=await call('list_sessions');
+ assert.equal(listed.sessions.length,2);
+ assert.equal(listed.activeSessionId,created.session.sessionId);
+
+ // Switch back to Red Gnome and verify its draft is intact.
+ const switched=await call('switch_session',{sessionId:initial.meta.id});
+ assert.equal(switched.session.title,'Red Gnome');
+ assert.deepEqual(switched.drafts.map(row=>row.assetId),[t1.assetId]);
+
+ // A Petz 4 session cannot be switched into while MCP is connected to Reframed.
+ const p4=await store.create({title:'Petz 4 Legacy',target:'petz4',activate:false});
+ await assert.rejects(call('switch_session',{sessionId:p4.id}),/Stop MCP/);
+
+ // Deleting the active session switches to the next session cleanly.
+ const removed=await call('delete_session',{sessionId:initial.meta.id});
+ assert.equal(removed.deleted,initial.meta.id);
+ assert.equal(removed.activeSession.title,'Toy Pass');
+ assert.equal(removed.drafts.length,1);
+});
+
+test('editorSessionsPanel renders collapsible session history with New, Rename, Delete and keyboard navigation',()=>{
+ const {doc,view,add}=localFilesDocument();
+ view.innerHeight=900;
+ const parent=add('sidebar');
+ const actions=[];
+ const panel=editorSessionsPanel(parent,{
+  onSelect:id=>actions.push(['select',id]),
+  onCreate:()=>actions.push(['create']),
+  onRename:()=>actions.push(['rename']),
+  onDelete:()=>actions.push(['delete'])
+ });
+ const now=Date.now();
+ panel.render([
+  {id:'s2',title:'Gnome Sculpt',target:'reframed',draftCount:4,createdAt:now-1000,updatedAt:now},
+  {id:'s1',title:'Old Toy',target:'petz4',draftCount:1,createdAt:now-9000,updatedAt:now-5000}
+ ],'s2');
+ const toggle=parent.querySelector('[data-session-toggle]');
+ assert.equal(toggle.getAttribute('aria-expanded'),'true');
+ assert.equal(toggle.textContent,'Sessions › Gnome Sculpt (2)');
+ const rows=parent.querySelectorAll('[data-session-id]');
+ assert.equal(rows.length,2);
+ assert.equal(rows[0].getAttribute('aria-selected'),'true');
+ assert.match(shownText(rows[0]),/Gnome Sculpt.*4 drafts · Reframed/);
+ assert.match(shownText(rows[1]),/Old Toy.*1 draft · Petz 4/);
+
+ rows[1].click();
+ panel.buttons.create.click();
+ panel.buttons.rename.click();
+ panel.buttons.delete.click();
+ assert.deepEqual(actions,[['select','s1'],['create'],['rename'],['delete']]);
+
+ // Collapses cleanly when toggled or when viewport height becomes short.
+ toggle.click();
+ assert.equal(toggle.getAttribute('aria-expanded'),'false');
+ toggle.click();
+ assert.equal(toggle.getAttribute('aria-expanded'),'true');
+ view.innerHeight=640;
+ panel.resize();
+ assert.equal(toggle.getAttribute('aria-expanded'),'false');
+});

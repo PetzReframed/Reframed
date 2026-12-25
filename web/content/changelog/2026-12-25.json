@@ -15,6 +15,10 @@
     {
       "type": "tweak",
       "message": "Connected AI Asset Editor apps are no longer limited to 32 saved or discarded drafts per workbench."
+    },
+    {
+      "type": "add",
+      "message": "The AI Asset Editor now saves workbench sessions automatically so closing the editor or restarting MCP keeps your last session's drafts intact. Use the collapsible Sessions list to create, switch, rename or delete sessions, each with its own Recycle Bin. Multi-select drafts and Recycle Bin items with Ctrl/Shift-click, Ctrl+A or Select All to Save, Discard, Restore, Delete or Empty Bin, or manage sessions and the Recycle Bin over MCP."
     }
   ]
 }

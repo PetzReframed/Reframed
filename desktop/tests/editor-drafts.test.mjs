@@ -180,3 +180,50 @@ test('The selected game determines the available draft folders',()=>{
   assert.ok(visible('toyz')&&visible('petz'));
  }
 });
+
+test('Drafts and Recycle Bin support Ctrl/Shift multi-select, Select All, Delete key and session reset',()=>{
+ const {doc,add}=localFilesDocument();
+ const parent=add('sidebar'),count=add('count','span');
+ let deletes=0,updates=0;
+ const drafts=editorDrafts(parent,count,()=>{},()=>updates++,()=>deletes++);
+ drafts.setTarget('reframed');
+ const ids=['A.toy','B.toy','C.toy'].map((name,i)=>{
+  const assetId='draft-'+(i+1);
+  drafts.add({assetId,kind:'toy',name,bytes:new Uint8Array(1024)});
+  return assetId;
+ });
+ drafts.select(ids[0]);
+ const row=id=>parent.querySelector('[data-asset-id='+id+']');
+ row(ids[2]).fire('click',{ctrlKey:true});
+ assert.deepEqual(drafts.selectedValues,[ids[0],ids[2]]);
+ assert.equal(count.textContent,'3 items · 2 selected');
+
+ row(ids[0]).click();
+ row(ids[2]).fire('click',{shiftKey:true});
+ assert.deepEqual(drafts.selectedValues,ids);
+ assert.equal(drafts.allVisibleSelected,true);
+
+ drafts.clearSelection();
+ assert.deepEqual(drafts.selectedValues,[]);
+ row(ids[0]).fire('keydown',{key:'a',ctrlKey:true});
+ assert.deepEqual(drafts.selectedValues,ids);
+ row(ids[0]).fire('keydown',{key:'Delete'});
+ assert.equal(deletes,1);
+
+ // Recycle Bin multi-select and session reset keep bins separate.
+ drafts.setRecycled(['r1','r2','r3'].map(id=>({id,kind:'toy',name:id+'.toy',size:512,expires:Date.now()+60000})));
+ parent.querySelector('[data-local-files-folder=recycle]').click();
+ drafts.selectAll();
+ assert.deepEqual(drafts.selectedRecycled,['r1','r2','r3']);
+ assert.equal(drafts.recycledCount,3);
+ assert.equal(count.textContent,'3 items · 3 selected');
+ const before=updates;
+ parent.querySelector('[data-recycle-id=r2]').fire('click',{ctrlKey:true});
+ assert.deepEqual(drafts.selectedRecycled,['r1','r3']);
+ assert.ok(updates>before);
+
+ drafts.reset();
+ parent.querySelector('[data-file-home]').click();
+ assert.equal(parent.querySelector('[data-asset-id]'),null);
+ assert.equal(drafts.recycledCount,3);
+});
