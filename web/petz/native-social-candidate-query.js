@@ -49,7 +49,7 @@ export function createNativeSocialCandidateQuery(world){
   constructRows(raw,count-1,1,table);return refAt(raw,count-1);
  }
  function collect(scene,output,filter,flags,hostMethod,table=NATIVE_SPRITE_REFERENCE_LINK_VTABLE){
-  const heap=nativeRuntimeMemoryFor(output)??heapFor(output.field0),raw=heap.registerStackStorage(new Uint8Array(hostMethod?36:32)),views=createNativeHeapRecordViews(heap,raw),shift=hostMethod?4:0;
+  const heap=nativeRuntimeMemoryFor(output)??heapFor(output.field0),size=hostMethod?36:32,raw=heap.registerStackStorage(heap.borrowStackBytes?heap.borrowStackBytes(size):new Uint8Array(size)),views=createNativeHeapRecordViews(heap,raw),shift=hostMethod?4:0;
   for(const at of [4,16,20,24,28])views.pointers.add(at+shift);
   if(hostMethod){views.pointers.add(0);views.record(0,4).field0=scene;}
   const temporary=views.record(4+shift,12),reference=views.record(16+shift,16);let ready=false,active=false;

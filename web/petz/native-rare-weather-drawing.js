@@ -2,6 +2,8 @@ import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
 import {nativeWasmKernels} from './native-wasm-kernels.js';
 
 const scenery=new Set(['snowtree','snowsmoke','snowgeesens','snowgeeseew','snowlights','bhcloud','bhplane','ssship','yardprop']);
+const plainByteView=view=>ArrayBuffer.isView(view)&&Object.getPrototypeOf(view)===Uint8Array.prototype&&
+ !Object.hasOwn(view,'subarray')&&!Object.hasOwn(view,'set')&&!view.buffer.resizable;
 
 // Soft banks at different distances drift across the floor. The horizon
 // stays at the same height when widescreen adds more foreground.
@@ -21,7 +23,9 @@ function densityFromTrig(t,y){
 
 // Shade each freshly restored rectangle before foreground actors. The
 // cached backdrop stays untouched, so overlapping rectangles never compound.
-export function rareWeatherShader(surface,destination,mode,night,light,wind=0,bounds=null){
+export function rareWeatherShader(surface,destination,mode,night,light,wind=0,bounds=null,cache=null){
+ const store=cache??{};
+ store.fixtureBusy=false;
  const handle=surface.bitmapForSurface(destination),info=surface.describeBitmap(handle);
  const bitmap=surface.bitmapPixels(handle),origin=surface.bitmapOriginForSurface(destination);
  if(info.bitsPerPixel!==24)throw Error('Outdoor weather requires a 24-bit room surface.');
@@ -32,57 +36,83 @@ export function rareWeatherShader(surface,destination,mode,night,light,wind=0,bo
  const minX=Math.max(-origin.x,bounds?.field0??-origin.x),minY=Math.max(-origin.y,bounds?.field4??-origin.y);
  const maxX=Math.min(info.width-origin.x,bounds?.field8??info.width),maxY=Math.min(info.height-origin.y,bounds?.fieldc??info.height);
  const rowStart=y=>(info.topDown?y+origin.y:info.height-1-y-origin.y)*info.stride;
- const trigByGrid=fog?new Map():null;
+ const roomRows=Math.max(0,maxY-minY);
+ const roomBaseGrid=minX&~31,roomCols=fog&&maxX>minX?((((maxX-1)&~31)+32-roomBaseGrid)>>5)+1:0;
+ let fogState=null;
+ if(fog){
+  const cached=store.fog;
+  if(cached&&cached.minX===minX&&cached.maxX===maxX&&cached.minY===minY&&cached.maxY===maxY&&cached.wind===wind){
+   fogState=cached;
+  }else{
+   const sameBox=cached&&cached.minX===minX&&cached.maxX===maxX&&cached.minY===minY&&cached.maxY===maxY?cached:null;
+   const trigByGrid=sameBox?sameBox.trigByGrid:new Map();
+   if(sameBox)trigByGrid.clear();
+   fogState={
+    minX,maxX,minY,maxY,wind,trigByGrid,
+    table:sameBox?.table??null,
+    rowReady:sameBox?.rowReady??null,
+    colTrigs:sameBox?.colTrigs??null,
+    readyInitialized:false,
+   };
+   store.fog=fogState;
+  }
+ }
+ const trigByGrid=fogState?fogState.trigByGrid:null;
  const trigAt=grid=>{
   let t=trigByGrid.get(grid);
   if(t===undefined){t=gridTrig(grid,wind);trigByGrid.set(grid,t);}
   return t;
  };
- const roomRows=Math.max(0,maxY-minY);
- const roomBaseGrid=minX&~31,roomCols=fog&&maxX>minX?((((maxX-1)&~31)+32-roomBaseGrid)>>5)+1:0;
- let stormTable=null,fogTable=null,fogRowReady=null,fogColTrigs=null;
+ let stormTable=null;
  function ensureStormTable(){
   if(stormTable)return stormTable;
-  stormTable=new Int32Array(roomRows*4);
+  const cached=store.storm;
+  if(cached&&cached.minY===minY&&cached.maxY===maxY&&cached.red===red&&cached.green===green&&cached.blue===blue){
+   return stormTable=cached.table;
+  }
+  const len=roomRows*4;
+  const table=cached&&cached.table.length===len?cached.table:new Int32Array(len);
   for(let r=0;r<roomRows;r++){
    const y=minY+r,storm=.14+.34*Math.max(0,1-y/780),alpha=Math.round(storm*256),keep=256-alpha,t=r*4;
-   stormTable[t]=keep;stormTable[t+1]=Math.floor(blue*alpha)+128;stormTable[t+2]=Math.floor(green*alpha)+128;stormTable[t+3]=Math.floor(red*alpha)+128;
+   table[t]=keep;table[t+1]=Math.floor(blue*alpha)+128;table[t+2]=Math.floor(green*alpha)+128;table[t+3]=Math.floor(red*alpha)+128;
   }
-  return stormTable;
+  store.storm={minY,maxY,red,green,blue,table};
+  return stormTable=table;
  }
  function ensureFogRow(ry){
-  if(!fogTable){
-   fogTable=new Int32Array(roomRows*roomCols);
-   fogRowReady=new Uint8Array(roomRows);
-   fogColTrigs=new Array(roomCols);
-   for(let c=0;c<roomCols;c++)fogColTrigs[c]=trigAt(roomBaseGrid+(c<<5));
+  if(!fogState.readyInitialized){
+   const len=roomRows*roomCols;
+   if(!fogState.table||fogState.table.length!==len)fogState.table=new Int32Array(len);
+   if(!fogState.rowReady||fogState.rowReady.length!==roomRows)fogState.rowReady=new Uint8Array(roomRows);
+   else fogState.rowReady.fill(0);
+   if(!fogState.colTrigs||fogState.colTrigs.length!==roomCols)fogState.colTrigs=new Array(roomCols);
+   for(let c=0;c<roomCols;c++)fogState.colTrigs[c]=trigAt(roomBaseGrid+(c<<5));
+   fogState.readyInitialized=true;
   }
-  if(fogRowReady[ry])return;
-  fogRowReady[ry]=1;
+  if(fogState.rowReady[ry])return;
+  fogState.rowReady[ry]=1;
   const y=minY+ry,baseTerm=.07+.57*Math.max(0,1-y/690),rowOff=ry*roomCols;
+  const table=fogState.table,colTrigs=fogState.colTrigs;
   for(let c=0;c<roomCols;c++){
-   const t=fogColTrigs[c],far=(y-232-t[0]-t[1])/147,near=(y-414-t[2]-t[3])/56;
-   fogTable[rowOff+c]=Math.round((baseTerm+.28/(1+far*far)+.21/(1+near*near))*256);
+   const t=colTrigs[c],far=(y-232-t[0]-t[1])/147,near=(y-414-t[2]-t[3])/56;
+   table[rowOff+c]=Math.round((baseTerm+.28/(1+far*far)+.21/(1+near*near))*256);
   }
  }
- function shade(rect,copy=null,before=null){
-  // Wave interpolation uses private top-down BGR copies of the entire water strip.
-  const pixels=copy??bitmap;
-  const left=copy?rect.field0:Math.max(minX,rect.field0),right=copy?rect.field8:Math.min(maxX,rect.field8);
-  const top=copy?rect.field4:Math.max(minY,rect.field4),bottom=copy?rect.fieldc:Math.min(maxY,rect.fieldc);
+ function shadePixels(pixels,left,top,right,bottom,isCopy,before,pInfo=info,pOrigin=origin){
   if(left>=right||top>=bottom)return;
+  const pRowStart=y=>(pInfo.topDown?y+pOrigin.y:pInfo.height-1-(y+pOrigin.y))*pInfo.stride;
   const width=right-left,rows=bottom-top,rowBytes=width*3;
   const wasm=nativeWasmKernels;
   if(wasm.ready&&width*rows>=64&&(fog?Boolean(wasm.shadeWeatherFogRect):Boolean(wasm.shadeWeatherStormRect)&&blue>=0&&green>=0&&red>=0)&&
      ArrayBuffer.isView(pixels)&&Object.getPrototypeOf(pixels)===Uint8Array.prototype&&
      !Object.hasOwn(pixels,'subarray')&&!Object.hasOwn(pixels,'set')&&
      (!before||(ArrayBuffer.isView(before)&&Object.getPrototypeOf(before)===Uint8Array.prototype&&before.length===rowBytes*rows))){
-   const firstOff=copy?0:rowStart(top)+(left+origin.x)*3;
-   const lastOff=copy?(rows-1)*rowBytes:rowStart(bottom-1)+(left+origin.x)*3;
+   const firstOff=isCopy?0:pRowStart(top)+(left+pOrigin.x)*3;
+   const lastOff=isCopy?(rows-1)*rowBytes:pRowStart(bottom-1)+(left+pOrigin.x)*3;
    const lowOff=Math.min(firstOff,lastOff),highEnd=Math.max(firstOff,lastOff)+rowBytes,spanBytes=highEnd-lowOff;
    const pixelBytes=rows*rowBytes;
-   const contiguous=(copy!==null||rowBytes===info.stride)&&lowOff>=0&&highEnd<=pixels.length&&spanBytes===pixelBytes;
-   const spanInPlace=!contiguous&&!copy&&!before&&lowOff>=0&&highEnd<=pixels.length&&spanBytes<=pixelBytes*4&&spanBytes<=8388608;
+   const contiguous=(isCopy||rowBytes===pInfo.stride)&&lowOff>=0&&highEnd<=pixels.length&&spanBytes===pixelBytes;
+   const spanInPlace=!contiguous&&!isCopy&&!before&&lowOff>=0&&highEnd<=pixels.length&&spanBytes<=pixelBytes*4&&spanBytes<=8388608;
    const bufBytes=spanInPlace?spanBytes:pixelBytes;
    const beforeAt=(bufBytes+15)&~15;
    const metaAt=(beforeAt+(before?before.length:0)+15)&~15,metaWord=metaAt>>2;
@@ -93,27 +123,29 @@ export function rareWeatherShader(surface,destination,mode,night,light,wind=0,bo
    if(contiguous||spanInPlace){
     u8.set(pixels.subarray(lowOff,highEnd),0);
     relStart=firstOff-lowOff;
-    pitch=copy?rowBytes:(info.topDown?info.stride:-info.stride);
+    pitch=isCopy?rowBytes:(pInfo.topDown?pInfo.stride:-pInfo.stride);
    }else if(rowBytes<=96){
-    const step=copy?rowBytes:(info.topDown?info.stride:-info.stride);
+    const step=isCopy?rowBytes:(pInfo.topDown?pInfo.stride:-pInfo.stride);
     for(let r=0,src=firstOff,dst=0;r<rows;r++,src+=step){
      for(let k=0;k<rowBytes;k++)u8[dst++]=pixels[src+k];
     }
    }else{
     for(let r=0;r<rows;r++){
-     const src=copy?r*rowBytes:rowStart(top+r)+(left+origin.x)*3;
+     const src=isCopy?r*rowBytes:pRowStart(top+r)+(left+pOrigin.x)*3;
      u8.set(pixels.subarray(src,src+rowBytes),r*rowBytes);
     }
    }
    if(before)u8.set(before,beforeAt);
    if(fog){
-    if(!copy&&top>=minY&&bottom<=maxY&&baseGrid>=roomBaseGrid&&((baseGrid-roomBaseGrid)>>5)+cols<=roomCols){
+    if(!isCopy&&top>=minY&&bottom<=maxY&&baseGrid>=roomBaseGrid&&((baseGrid-roomBaseGrid)>>5)+cols<=roomCols){
      const colStart=(baseGrid-roomBaseGrid)>>5,startRy=top-minY;
+     ensureFogRow(startRy);
+     const table=fogState.table;
      for(let r=0;r<rows;r++){
       const ry=startRy+r;
-      ensureFogRow(ry);
+      if(r>0)ensureFogRow(ry);
       const srcOff=ry*roomCols+colStart,dstOff=metaWord+r*cols;
-      for(let c=0;c<cols;c++)i32[dstOff+c]=fogTable[srcOff+c];
+      for(let c=0;c<cols;c++)i32[dstOff+c]=table[srcOff+c];
      }
     }else{
      const colTrigs=new Array(cols);
@@ -128,7 +160,7 @@ export function rareWeatherShader(surface,destination,mode,night,light,wind=0,bo
     }
     wasm.shadeWeatherFogRect(relStart,beforeAt,before?1:0,left,right,rows,pitch,metaAt,cols,blue,green,red);
    }else{
-    if(!copy&&top>=minY&&bottom<=maxY){
+    if(!isCopy&&top>=minY&&bottom<=maxY){
      const table=ensureStormTable();
      i32.set(table.subarray((top-minY)*4,(bottom-minY)*4),metaWord);
     }else{
@@ -142,20 +174,20 @@ export function rareWeatherShader(surface,destination,mode,night,light,wind=0,bo
    if(contiguous||spanInPlace){
     pixels.set(u8.subarray(0,bufBytes),lowOff);
    }else if(rowBytes<=96){
-    const step=copy?rowBytes:(info.topDown?info.stride:-info.stride);
+    const step=isCopy?rowBytes:(pInfo.topDown?pInfo.stride:-pInfo.stride);
     for(let r=0,dst=firstOff,src=0;r<rows;r++,dst+=step){
      for(let k=0;k<rowBytes;k++)pixels[dst+k]=u8[src++];
     }
    }else{
     for(let r=0;r<rows;r++){
-     const dst=copy?r*rowBytes:rowStart(top+r)+(left+origin.x)*3;
+     const dst=isCopy?r*rowBytes:pRowStart(top+r)+(left+pOrigin.x)*3;
      pixels.set(u8.subarray(r*rowBytes,(r+1)*rowBytes),dst);
     }
    }
    return;
   }
   for(let y=top;y<bottom;y++){
-   let i=copy?(y-top)*(right-left)*3:rowStart(y)+(left+origin.x)*3;
+   let i=isCopy?(y-top)*(right-left)*3:pRowStart(y)+(left+pOrigin.x)*3;
    const storm=.14+.34*Math.max(0,1-y/780);
    // Interpolate fog opacity on a fixed grid so adjacent dirty rectangles
    // agree exactly without evaluating the waves for every pixel.
@@ -176,6 +208,85 @@ export function rareWeatherShader(surface,destination,mode,night,light,wind=0,bo
    }
   }
  }
+ function shade(rect,copy=null,before=null){
+  // Wave interpolation uses private top-down BGR copies of the entire water strip.
+  const isCopy=copy!==null,pixels=isCopy?copy:bitmap;
+  const left=isCopy?rect.field0:Math.max(minX,rect.field0),right=isCopy?rect.field8:Math.min(maxX,rect.field8);
+  const top=isCopy?rect.field4:Math.max(minY,rect.field4),bottom=isCopy?rect.fieldc:Math.min(maxY,rect.fieldc);
+  shadePixels(pixels,left,top,right,bottom,isCopy,before);
+ }
+ // Copy a dirty rectangle from a private pre-shaded copy of the backdrop
+ // without modifying the source surface. Returns false when layouts diverge.
+ let copySourceSurface=null,copySourceInfo=null,copySourceOrigin=null,copySourcePixels=null,copySourceValid=false;
+ const dMinX=-origin.x,dMaxX=info.width-origin.x,dMinY=-origin.y,dMaxY=info.height-origin.y;
+ const destPlain=info.bitsPerPixel===24&&plainByteView(bitmap)&&bitmap.length>=info.height*info.stride;
+ shade.copyBackdrop=(sourceSurface,destinationSurface,rect,backdropGeneration)=>{
+  if(light!==0||!destPlain||destinationSurface!==destination||!sourceSurface||sourceSurface===destinationSurface||!rect)return false;
+  const r0=rect.field0,r4=rect.field4,r8=rect.field8,rc=rect.fieldc;
+  if(!Number.isInteger(r0)||!Number.isInteger(r4)||!Number.isInteger(r8)||!Number.isInteger(rc)||
+     Math.abs(r0)>0x3fffffff||Math.abs(r4)>0x3fffffff||Math.abs(r8)>0x3fffffff||Math.abs(rc)>0x3fffffff)return false;
+  if(sourceSurface!==copySourceSurface){
+   copySourceSurface=sourceSurface;copySourceValid=false;
+   const sHandle=surface.bitmapForSurface(sourceSurface);
+   if(sHandle&&sHandle!==handle){
+    const sInfo=surface.describeBitmap(sHandle);
+    if(sInfo.bitsPerPixel===24){
+     const sPixels=surface.bitmapPixels(sHandle),sTotal=sInfo.height*sInfo.stride;
+     if(sPixels!==bitmap&&plainByteView(sPixels)&&sPixels.buffer!==bitmap.buffer&&sPixels.length>=sTotal){
+      copySourceInfo=sInfo;
+      copySourceOrigin=surface.bitmapOriginForSurface(sourceSurface);
+      copySourcePixels=sPixels;
+      copySourceValid=true;
+     }
+    }
+   }
+  }
+  if(!copySourceValid)return false;
+  const sInfo=copySourceInfo,sOrigin=copySourceOrigin,sPixels=copySourcePixels;
+  const sTotalBytes=sInfo.height*sInfo.stride;
+  const sMinX=-sOrigin.x,sMaxX=sInfo.width-sOrigin.x,sMinY=-sOrigin.y,sMaxY=sInfo.height-sOrigin.y;
+  // Fall back if rect extends outside the backdrop while still inside shaded destination bounds.
+  if((r0<sMinX&&Math.max(minX,dMinX)<sMinX)||(r8>sMaxX&&Math.min(maxX,dMaxX)>sMaxX)||
+     (r4<sMinY&&Math.max(minY,dMinY)<sMinY)||(rc>sMaxY&&Math.min(maxY,dMaxY)>sMaxY))return false;
+  const copyLeft=Math.max(sMinX,dMinX,r0),copyRight=Math.min(sMaxX,dMaxX,r8);
+  const copyTop=Math.max(sMinY,dMinY,r4),copyBottom=Math.min(sMaxY,dMaxY,rc);
+  if(copyLeft>=copyRight||copyTop>=copyBottom)return true;
+  const shadeLeft=Math.max(minX,sMinX),shadeRight=Math.min(maxX,sMaxX);
+  const shadeTop=Math.max(minY,sMinY),shadeBottom=Math.min(maxY,sMaxY);
+  const nightFlag=Boolean(night);
+  let b=store.backdrop;
+  if(!b||b.sourcePixels!==sPixels||b.width!==sInfo.width||b.height!==sInfo.height||
+     b.stride!==sInfo.stride||b.topDown!==sInfo.topDown||b.originX!==sOrigin.x||b.originY!==sOrigin.y||
+     b.shadeLeft!==shadeLeft||b.shadeTop!==shadeTop||b.shadeRight!==shadeRight||b.shadeBottom!==shadeBottom||
+     b.mode!==mode||b.night!==nightFlag||b.light!==light||b.wind!==wind||
+     b.generation!==backdropGeneration){
+   const pixels=b&&b.pixels.length===sTotalBytes?b.pixels:new Uint8Array(sTotalBytes);
+   pixels.set(sPixels.subarray(0,sTotalBytes),0);
+   if(shadeLeft<shadeRight&&shadeTop<shadeBottom)shadePixels(pixels,shadeLeft,shadeTop,shadeRight,shadeBottom,false,null,sInfo,sOrigin);
+   b=store.backdrop={
+    sourcePixels:sPixels,width:sInfo.width,height:sInfo.height,stride:sInfo.stride,topDown:sInfo.topDown,
+    originX:sOrigin.x,originY:sOrigin.y,shadeLeft,shadeTop,shadeRight,shadeBottom,
+    mode,night:nightFlag,light,wind,generation:backdropGeneration,pixels,
+   };
+  }
+  const rows=copyBottom-copyTop,rowBytes=(copyRight-copyLeft)*3,src=b.pixels;
+  const sRowStart=y=>(sInfo.topDown?y+sOrigin.y:sInfo.height-1-(y+sOrigin.y))*sInfo.stride;
+  if(rows>1&&rowBytes===sInfo.stride&&rowBytes===info.stride&&sInfo.topDown===info.topDown){
+   const firstY=info.topDown?copyTop:copyBottom-1;
+   bitmap.set(src.subarray(sRowStart(firstY),sRowStart(firstY)+rows*rowBytes),rowStart(firstY));
+   return true;
+  }
+  const sStep=sInfo.topDown?sInfo.stride:-sInfo.stride,dStep=info.topDown?info.stride:-info.stride;
+  let sAt=sRowStart(copyTop)+(copyLeft+sOrigin.x)*3,dAt=rowStart(copyTop)+(copyLeft+origin.x)*3;
+  if(rowBytes<=96){
+   for(let r=0;r<rows;r++,sAt+=sStep,dAt+=dStep){
+    for(let k=0;k<rowBytes;k++)bitmap[dAt+k]=src[sAt+k];
+   }
+  }else{
+   for(let r=0;r<rows;r++,sAt+=sStep,dAt+=dStep)bitmap.set(src.subarray(sAt,sAt+rowBytes),dAt);
+  }
+  return true;
+ };
  // Tree tips and other scenery can be separate foreground masks. Only
  // shade pixels the sprite paints, leaving transparent holes untouched.
  shade.beforeFixture=(table,rect,spriteBounds=null)=>{
@@ -190,12 +301,21 @@ export function rareWeatherShader(surface,destination,mode,night,light,wind=0,bo
   const top=Math.max(minY,r4),bottom=Math.min(maxY,rc);
   if(left>=right||top>=bottom)return null;
   const clipped={field0:left,field4:top,field8:right,fieldc:bottom};
-  const stride=(right-left)*3,before=new Uint8Array(stride*(bottom-top));
+  const stride=(right-left)*3,len=stride*(bottom-top);
+  let before,borrowed=false;
+  if(!store.fixtureBusy){
+   store.fixtureBusy=true;borrowed=true;
+   if(!store.fixtureBuf||store.fixtureBuf.length<len)store.fixtureBuf=new Uint8Array(len);
+   before=store.fixtureBuf.length===len?store.fixtureBuf:store.fixtureBuf.subarray(0,len);
+  }else before=new Uint8Array(len);
   for(let y=top;y<bottom;y++){
    const i=rowStart(y)+(left+origin.x)*3;
    before.set(bitmap.subarray(i,i+stride),(y-top)*stride);
   }
-  return ()=>shade(clipped,null,before);
+  return ()=>{
+   try{shade(clipped,null,before);}
+   finally{if(borrowed){borrowed=false;store.fixtureBusy=false;}}
+  };
  };
  return shade;
 }

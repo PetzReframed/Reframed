@@ -31,6 +31,9 @@ import { NATIVE_UPDATE_INTERFACE_VTABLE } from "./native-update-interface-constr
 import { nativeWorldFrameOutputVector, createNativeWorldFrameOutput } from './native-world-frame-output.js';
 import { createNativeWorldFramePublication } from './native-world-frame-publication.js';
 import { isNativePlaypenAreaTable } from './native-playpen-area-tables.js';
+import { nativeHeapRecordHasDirectFields } from './native-actor-storage.js';
+import { hasNativeParticleChecks } from './native-weather-dormancy.js';
+import { isNativeDoneTask } from './native-shared-world-routing.js';
 
 // Original PE SHA256 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // Read-only complete-body hashes and instruction/ABI pins are in
@@ -99,6 +102,7 @@ export const NATIVE_WORLD_UPDATE_SCOPE = Object.freeze({
 
 const UPDATE_SLOTS = [0, 4, 8];
 const UNSET_ALLOCATION = {};
+const SCENE_PHASE_FIELDS = Object.freeze(["field110", "field10c"]);
 const worldUpdateServices=new WeakMap();
 function servicesForWorld(world){
  let s=worldUpdateServices.get(world);
@@ -202,13 +206,23 @@ export function createNativeWorldUpdate(shell, world) {
         else phases.runHistoryPhase();
       }
     } else if (sprite !== null) {
-      const res = call(world.dispatchWorldSpriteUpdateTask===undefined?"dispatchWorldSpriteUpdate":"dispatchWorldSpriteUpdateTask", sprite, receiver, slot);
-      if (res !== undefined && res !== null && typeof res === "object") {
-        if (res.then) yield* resolveNativeTaskResultTask(res);
-        else if (isNativeTaskContinuation(res)) yield* claimNativeTaskContinuation(res);
-        else if (typeof res.next === "function" && typeof res.throw === "function") {
-          const r = runNativeTask(res);
-          if (isNativeTaskContinuation(r)) yield* claimNativeTaskContinuation(r);
+      const isTask = world.dispatchWorldSpriteUpdateTask !== undefined;
+      let res;
+      if (!isTask) {
+        if (typeof world.dispatchWorldSpriteUpdate !== "function") fail("dispatchWorldSpriteUpdate");
+        res = world.dispatchWorldSpriteUpdate(sprite, receiver, slot);
+      } else {
+        if (typeof world.dispatchWorldSpriteUpdateTask !== "function") fail("dispatchWorldSpriteUpdateTask");
+        res = world.dispatchWorldSpriteUpdateTask(sprite, receiver, slot);
+      }
+      if (res !== undefined && res !== null && !isNativeDoneTask(res)) {
+        if (typeof res.then === "function") fail(isTask ? "synchronous dispatchWorldSpriteUpdateTask" : "synchronous dispatchWorldSpriteUpdate");
+        if (typeof res === "object") {
+          if (isNativeTaskContinuation(res)) yield* claimNativeTaskContinuation(res);
+          else if (typeof res.next === "function" && typeof res.throw === "function") {
+            const r = runNativeTask(res);
+            if (isNativeTaskContinuation(r)) yield* claimNativeTaskContinuation(r);
+          }
         }
       }
     }
@@ -221,23 +235,30 @@ export function createNativeWorldUpdate(shell, world) {
     // read/byte with each name spelled at its access (one property cache per
     // name instead of a computed name across every record shape).
     if (integer(receiver.flag8, "flag8", 0, 255) === 0) return;
-    if (slot === 0 && integer(receiver.field10c, "field10c") < 1) return;
+    let cachedMode = 0;
+    if (slot === 0) { cachedMode = integer(receiver.field10c, "field10c"); if (cachedMode < 1) return; }
     if (slot === 8 && integer(receiver.field10c, "field10c") !== 3) return;
     if (integer(receiver.field114, "field114") === 0) return;
     world.global66a678 = (integer(world.global66a678, "global66a678") + 1) | 0;
     // Port addition (Fast weather, native-weather-dormancy.js): a parked idle
     // weather particle's three phases change nothing, so they are skipped.
     const dormancy = world.nativeWeatherDormancy;
+    const directReceiver = nativeHeapRecordHasDirectFields(receiver, SCENE_PHASE_FIELDS) &&
+      (dormancy === undefined || hasNativeParticleChecks(world));
     let lastAlloc = UNSET_ALLOCATION, lastSlots = null;
     // Native reloads the array every iteration, but captures the initial index.
     // There is no finally/depth restoration when a child throws.
     for (let index = (integer(receiver.field114, "field114") - 1) | 0; index >= 0; index--) {
-      const allocation = receiver.field110;
-      // An in-range slot of a live base allocation reads through the heap's
-      // pointer slots: pointerWords(allocation)[index] is readPointer(allocation, index * 4).
-      let slots;
-      if (allocation === lastAlloc) slots = lastSlots;
-      else { slots = nativeRuntimePointerSlots(allocation); lastAlloc = allocation; lastSlots = slots; }
+      let allocation, slots;
+      if (directReceiver && lastAlloc !== UNSET_ALLOCATION) {
+        allocation = lastAlloc; slots = lastSlots;
+      } else {
+        allocation = receiver.field110;
+        // An in-range slot of a live base allocation reads through the heap's
+        // pointer slots: pointerWords(allocation)[index] is readPointer(allocation, index * 4).
+        if (allocation === lastAlloc) slots = lastSlots;
+        else { slots = nativeRuntimePointerSlots(allocation); lastAlloc = allocation; lastSlots = slots; }
+      }
       let child;
       if (slots !== null && index < slots.count) child = slots.read(index * 4);
       else {
@@ -262,18 +283,31 @@ export function createNativeWorldUpdate(shell, world) {
             } else if (slot === 0) petPhasesFor(sprite).runInputPhase();
             else petPhasesFor(sprite).runHistoryPhase();
           } else {
-            const res = call(world.dispatchWorldSpriteUpdateTask===undefined?"dispatchWorldSpriteUpdate":"dispatchWorldSpriteUpdateTask", sprite, childReceiver, slot);
-            if (res !== undefined && res !== null && typeof res === "object") {
-              if (res.then) yield* resolveNativeTaskResultTask(res);
-              else if (isNativeTaskContinuation(res)) yield* claimNativeTaskContinuation(res);
-              else if (typeof res.next === "function" && typeof res.throw === "function") {
-                const r = runNativeTask(res);
-                if (isNativeTaskContinuation(r)) yield* claimNativeTaskContinuation(r);
+            const isTask = world.dispatchWorldSpriteUpdateTask !== undefined;
+            let res;
+            if (!isTask) {
+              if (typeof world.dispatchWorldSpriteUpdate !== "function") fail("dispatchWorldSpriteUpdate");
+              res = world.dispatchWorldSpriteUpdate(sprite, childReceiver, slot);
+            } else {
+              if (typeof world.dispatchWorldSpriteUpdateTask !== "function") fail("dispatchWorldSpriteUpdateTask");
+              res = world.dispatchWorldSpriteUpdateTask(sprite, childReceiver, slot);
+            }
+            if (res !== undefined && res !== null && !isNativeDoneTask(res)) {
+              if (typeof res.then === "function") fail(isTask ? "synchronous dispatchWorldSpriteUpdateTask" : "synchronous dispatchWorldSpriteUpdate");
+              if (typeof res === "object") {
+                if (isNativeTaskContinuation(res)) yield* claimNativeTaskContinuation(res);
+                else if (typeof res.next === "function" && typeof res.throw === "function") {
+                  const r = runNativeTask(res);
+                  if (isNativeTaskContinuation(r)) yield* claimNativeTaskContinuation(r);
+                }
               }
             }
           }
+          if (slot === 0) { cachedMode = integer(receiver.field10c, "field10c"); if (cachedMode === 1) break; }
+        } else if (slot === 0) {
+          const mode = directReceiver ? cachedMode : integer(receiver.field10c, "field10c");
+          if (mode === 1) break;
         }
-        if (slot === 0 && integer(receiver.field10c, "field10c") === 1) break;
       }
     }
     world.global66a678 = (integer(world.global66a678, "global66a678") - 1) | 0;

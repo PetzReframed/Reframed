@@ -20,6 +20,15 @@ import {castNativeStartupArea} from './native-pet-startup-world-references.js';
 import {createNativeDownloadLoading} from './native-download-loading.js';
 import {createNativeAdoptionStarterToyInitialization} from './native-adoption-starter-toy-initialization.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
+import {hasNativeParticleChecks} from './native-weather-dormancy.js';
+
+const snowQueryServices=new WeakMap();
+function queryServicesFor(world){
+ if(!world||(typeof world!=='object'&&typeof world!=='function'))return{output:createNativeWorldFrameOutput(world),query:createNativeSceneCandidateQuery(world)};
+ let services=snowQueryServices.get(world);
+ if(services===undefined){services={output:createNativeWorldFrameOutput(world),query:createNativeSceneCandidateQuery(world)};snowQueryServices.set(world,services);}
+ return services;
+}
 
 // EXE Sprite_Snow4f0000 is the invisible ground for dragging Snowballz out
 // of the snow. SnowMaker and SnowFlake supply precipitation separately.
@@ -29,7 +38,7 @@ registerNativeScenePropTables('snowground',NATIVE_SNOW_SPRITE_TABLES.root,NATIVE
 export const nativeSnowSpriteView=nativeSnowScenePropView; //identical3c74 owner/byte3c60/head3c68 layout
 export function createNativeSnowSprite(world){
  const nil=x=>x===null||x===0,call=(n,...args)=>{if(typeof world[n]!=='function')throw Error(`Native Snow ground requires ${n}.`);const r=world[n](...args);if(r?.then)throw Error(`Native Snow ground requires synchronous ${n}.`);return r;};
- const use=(n,defaultBody,...args)=>world[n]===undefined?defaultBody(...args):call(n,...args),shell=()=>call('getShlGlobals'),links=createNativeReferenceLink(world),output=createNativeWorldFrameOutput(world);
+ const use=(n,defaultBody,...args)=>world[n]===undefined?defaultBody(...args):call(n,...args),shell=()=>call('getShlGlobals'),links=createNativeReferenceLink(world);
  function automatic(actor,n,body){const heap=nativeRuntimeMemoryFor(actor),bytes=call('getNativeSnowSpriteStackBytes',actor,n);if(!(bytes instanceof Uint8Array)||bytes.length!==n)throw Error('Native Snow ground requires exact automatic bytes.');const raw=heap.registerStackStorage(bytes);try{const r=body(heap,raw,createNativeHeapRecordViews(heap,raw));heap.releaseStackStorage(raw);return r;}catch(e){if(Number.isInteger(e?.nativeCode))heap.releaseStackStorage(raw);throw e;}}
  function install(actor){const s=actor.execution,t=NATIVE_SNOW_SPRITE_TABLES;s.field0=t.root;s.field3430.field0=t.host;s.field364c.field0=t.member;s['field'+(s.field130.field4+0x130).toString(16)].field0=t.head;}
  function construct(raw,virtualBase=1){const actor=nativeSnowSpriteView(raw),s=actor.execution,t=NATIVE_SNOW_SPRITE_TABLES;let head;if(virtualBase!==0){s.field130=t.vb;s.field3434=t.hostVb;head=s.field3c68;head.field8=head;head.field4=head;head.field0=NATIVE_ALPO_CONSTRUCTION_VTABLES.linkHead;}
@@ -43,9 +52,13 @@ export function createNativeSnowSprite(world){
  function allocate(heap,n){const raw=call('allocateNativePetConstruction',Math.max(n>>>0,1));if(!nil(raw)){heap.bytes(raw).fill(0);return raw;}const e=call('getRawMemoryErrorState');e.parameter=String(n|0);e.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Native Snow ground allocation failed.'),{nativeCode:e.code});}
  //4efee0..4efffb: borrowed flags8 query, actual Match lifetime, stop at30
  //adjective2==51. Count and backing are reread after each property call.
- function canCreate(actor){return automatic(actor,0x2c,(heap,raw,views)=>{for(const at of[0x10,0x1c,0x20,0x24])views.pointers.add(at);const vector=views.record(0x10,12),predicate=views.record(0x1c,16);vector.field0=null;vector.field4=0;vector.field8=0;let stage=-1;
-  try{vector.field0=allocate(heap,0);stage=0;output.constructPredicate(predicate,0);stage=1;const adapter=new Proxy(world,{get(o,k){if(k==='invokeNativeSceneCandidatePredicate')return output.invokePredicate;const value=o[k];return typeof value==='function'?value.bind(world):value;}});
-   use('queryNativeSnowGroundCandidates',(scene,v,p,flags)=>createNativeSceneCandidateQuery(adapter).query(scene,v,p,flags),world.global66a820,vector,predicate,8);stage=0;output.destroyPredicate(predicate);
+ function canCreate(actor){return automatic(actor,0x2c,(heap,raw,views)=>{for(const at of[0x10,0x1c,0x20,0x24])views.pointers.add(at);const vector=views.record(0x10,12),predicate=views.record(0x1c,16),services=queryServicesFor(world),output=services.output;vector.field0=null;vector.field4=0;vector.field8=0;let stage=-1;
+  try{vector.field0=allocate(heap,0);stage=0;output.constructPredicate(predicate,0);stage=1;
+   const dormancy=world.nativeWeatherDormancy;
+   const skip=dormancy?.enabled&&hasNativeParticleChecks(world)&&world.invokeNativeSnowSpriteVirtual===undefined&&
+    world.isNativeSceneActorUnavailable===undefined&&world.invokeNativePetCandidateActorVirtual===undefined&&
+    world.invokeNativeWorldScenePredicate===undefined?dormancy.collisionless:null;
+   use('queryNativeSnowGroundCandidates',(scene,v,p,flags)=>services.query.query(scene,v,p,flags,skip,false,output.invokePredicate),world.global66a820,vector,predicate,8);stage=0;output.destroyPredicate(predicate);
    let found=0;for(let i=0;i<vector.field4&&found<30;i++){const candidate=heap.readPointer(vector.field0,i*4);if(invoke(candidate,candidate.execution.field0,0x18c,2)===51)found++;}const result=found<30;stage=-1;if(!nil(vector.field0))call('freeNativePetConstruction',vector.field0);return result;
   }catch(e){if(Number.isInteger(e?.nativeCode)){if(stage===1)output.destroyPredicate(predicate);if(stage>=0&&!nil(vector.field0))call('freeNativePetConstruction',vector.field0);}throw e;}
  });}
