@@ -4,17 +4,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {mountGameChooser} from '../../web/games/chooser.js';
+import {chooserBrowserNotice,mountGameChooser} from '../../web/games/chooser.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 
 const read=name=>fs.readFileSync(new URL('../../web/'+name,import.meta.url),'utf8');
 const english=JSON.parse(read('content/ui-en.json')),html=read('games/index.html');
 // Start tags with their attributes and the text that follows them.
-const tags=source=>[...source.matchAll(/<(\w+)([^>]*)>([^<]*)/g)].map(([,tag,attributes,text])=>({tag,text,attributes:Object.fromEntries([...attributes.matchAll(/([\w:-]+)="([^"]*)"/g)].map(([,key,value])=>[key,value]))}));
+const tags=source=>[...source.matchAll(/<(\w+)([^>]*)>([^<]*)/g)].map(([,tag,raw,text])=>({tag,text,hidden:/\bhidden\b/.test(raw),attributes:Object.fromEntries([...raw.matchAll(/([\w:-]+)="([^"]*)"/g)].map(([,key,value])=>[key,value]))}));
 function page(){
- const elements=tags(html).map(e=>({...e,dataset:e.attributes['data-i18n']?{i18n:e.attributes['data-i18n']}:{},textContent:e.text,getAttribute:key=>e.attributes[key]??null,setAttribute(key,value){e.attributes[key]=value;}}));
+ const elements=tags(html).map(e=>({...e,dataset:e.attributes['data-i18n']?{i18n:e.attributes['data-i18n']}:{},textContent:e.text,getAttribute:key=>e.attributes[key]??null,setAttribute(key,value){e.attributes[key]=value;},removeAttribute(key){delete e.attributes[key];}}));
  return{elements,querySelectorAll:selector=>{assert.equal(selector,'[data-i18n]');return elements.filter(e=>e.dataset.i18n);},
-  querySelector:selector=>{assert.equal(selector,'a[data-game="petz5"]');return elements.find(e=>e.tag==='a'&&e.attributes['data-game']==='petz5')??null;}};
+  querySelector:selector=>{assert.equal(selector,'a[data-game="petz5"]');return elements.find(e=>e.tag==='a'&&e.attributes['data-game']==='petz5')??null;},
+  getElementById:id=>elements.find(e=>e.attributes.id===id)??null};
 }
 
 const releases='https://github.com/PetzReframed/Reframed/releases/latest/download/';
@@ -53,7 +54,7 @@ test('the game not yet open to players has a greyed card: its icon and name, a l
  assert.match(card[1],/^ class="soon"$/);
  assert.deepEqual(elements.filter(e=>['a','button','input','select'].includes(e.tag)),[]);
  assert.doesNotMatch(card[2],/href=|tabindex|data-i18n="chooser\.(?:play|download)"/);
- assert.deepEqual(elements[0],{tag:'div',text:'',attributes:{'data-game':id,role:'group','aria-labelledby':id+'-name '+id+'-soon','aria-disabled':'true'}});
+ assert.deepEqual(elements[0],{tag:'div',text:'',hidden:false,attributes:{'data-game':id,role:'group','aria-labelledby':id+'-name '+id+'-soon','aria-disabled':'true'}});
  assert.deepEqual(elements.find(e=>e.tag==='img').attributes,{src:icon,alt:'',width:'96',height:'96'});
  assert.equal(elements.find(e=>e.attributes.id===id+'-name').text,name);
  assert.deepEqual(elements.find(e=>e.attributes.id===id+'-soon').attributes,{class:'soon-label',id:id+'-soon','data-i18n':'chooser.soon'});
@@ -114,5 +115,79 @@ test('a query given to the chooser goes on to Petz 5 and to nothing else',()=>{
  for(const search of [undefined,'','?runtime=main&assets=all']){
   const doc=page();mountGameChooser(doc,{t:key=>key,search});
   assert.deepEqual(hrefs(doc),['/petz/'+(search??''),...downloadUrls(games[0][3]),'/oddballz/',...downloadUrls(games[1][3]),'/tools/petz-player/','/tools/petz-gif/']);
+ }
+});
+
+test('desktop Firefox and Safari are detected for the chooser performance notice while Chromium and mobile browsers are excluded',()=>{
+ const firefoxAgents=[
+  {userAgent:'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:135.0) Gecko/20100101 Firefox/135.0',platform:'Win32',maxTouchPoints:0},
+  {userAgent:'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:135.0) Gecko/20100101 Firefox/135.0',platform:'Win32',maxTouchPoints:10},
+  {userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:135.0) Gecko/20100101 Firefox/135.0',platform:'MacIntel',maxTouchPoints:0},
+  {userAgent:'Mozilla/5.0 (X11; Linux x86_64; rv:142.0) Gecko/20100101 Firefox/142.0',platform:'Linux x86_64',maxTouchPoints:0}
+ ];
+ for(const nav of firefoxAgents)assert.equal(chooserBrowserNotice(nav),'firefox',nav.userAgent);
+ const safariAgents=[
+  {userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Safari/605.1.15',platform:'MacIntel',maxTouchPoints:0},
+  {userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Safari/605.1.15',platform:'MacIntel',maxTouchPoints:0}
+ ];
+ for(const nav of safariAgents)assert.equal(chooserBrowserNotice(nav),'safari',nav.userAgent);
+ const ignored=[
+  null,
+  {},
+  {userAgent:'',platform:'Win32',maxTouchPoints:0},
+  {userAgent:'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36',platform:'Win32',maxTouchPoints:0},
+  {userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36',platform:'MacIntel',maxTouchPoints:0},
+  {userAgent:'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/133.0.0.0 Safari/537.36',platform:'Linux x86_64',maxTouchPoints:0},
+  {userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36 Edg/133.0.0.0',platform:'MacIntel',maxTouchPoints:0},
+  {userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36 OPR/117.0.0.0',platform:'MacIntel',maxTouchPoints:0},
+  {userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Safari/605.1.15',platform:'MacIntel',maxTouchPoints:5},
+  {userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Mobile/15E148 Safari/604.1',platform:'iPhone',maxTouchPoints:5},
+  {userAgent:'Mozilla/5.0 (iPad; CPU OS 12_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/12.1 Safari/604.1',platform:'iPad',maxTouchPoints:5},
+  {userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/135.0 Mobile/15E148 Safari/605.1.15',platform:'iPhone',maxTouchPoints:5},
+  {userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/133.0.6943.84 Mobile/15E148 Safari/604.1',platform:'iPhone',maxTouchPoints:5},
+  {userAgent:'Mozilla/5.0 (Android 14; Mobile; rv:135.0) Gecko/135.0 Firefox/135.0',platform:'Linux armv8l',maxTouchPoints:5},
+  {userAgent:'Mozilla/5.0 (Android 14; Tablet; rv:135.0) Gecko/135.0 Firefox/135.0',platform:'Linux armv8l',maxTouchPoints:5},
+  {userAgent:'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/60.5 Safari/605.1.15',platform:'Linux x86_64',maxTouchPoints:0},
+  {userAgent:'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:91.0) Gecko/20100101 Firefox/91.0 SeaMonkey/2.53.19',platform:'Win32',maxTouchPoints:0}
+ ];
+ for(const nav of ignored)assert.equal(chooserBrowserNotice(nav),null,nav?.userAgent??String(nav));
+});
+
+test('the chooser shows the localized performance notice only for desktop Firefox and Safari',()=>{
+ const css=read('games/chooser.css');
+ assert.match(css,/\.browser-notice:not\(\[hidden\]\)\s*\{\s*display:\s*flex;/);
+ const staticDoc=page(),staticNotice=staticDoc.getElementById('browser-notice');
+ assert.equal(staticNotice.hidden,true);
+ assert.equal(staticNotice.attributes.role,'note');
+ assert.equal(staticDoc.elements.find(e=>e.attributes.class==='browser-notice-icon').attributes['aria-hidden'],'true');
+ for(const [browser,nav] of [
+  ['firefox',{userAgent:'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:135.0) Gecko/20100101 Firefox/135.0',platform:'Win32',maxTouchPoints:0}],
+  ['safari',{userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Safari/605.1.15',platform:'MacIntel',maxTouchPoints:0}]
+ ]){
+  const doc=page(),{t}=createBrowserI18n();
+  mountGameChooser(doc,{t,navigator:nav});
+  const notice=doc.getElementById('browser-notice'),title=doc.getElementById('browser-notice-title'),text=doc.getElementById('browser-notice-text');
+  assert.equal(notice.hidden,false);
+  assert.equal(notice.getAttribute('data-browser'),browser);
+  assert.equal(title.textContent,english['chooser.browserNotice.'+browser+'.title']);
+  assert.equal(text.textContent,english['chooser.browserNotice.body']);
+  assert.match(text.textContent,/Chromium-based browser/);
+  assert.match(text.textContent,/desktop versions/);
+  // An injected catalogue overrides the notice text as it does the rest of the chooser.
+  const custom=page();
+  mountGameChooser(custom,{t:key=>'<'+key+'>',navigator:nav});
+  assert.equal(custom.getElementById('browser-notice-title').textContent,'<chooser.browserNotice.'+browser+'.title>');
+  assert.equal(custom.getElementById('browser-notice-text').textContent,'<chooser.browserNotice.body>');
+ }
+ for(const nav of [
+  {userAgent:'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36',platform:'Win32',maxTouchPoints:0},
+  {userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Safari/605.1.15',platform:'MacIntel',maxTouchPoints:5}
+ ]){
+  const doc=page();
+  mountGameChooser(doc,{t:createBrowserI18n().t,navigator:nav});
+  assert.equal(doc.getElementById('browser-notice').hidden,true);
+  assert.equal(doc.getElementById('browser-notice').getAttribute('data-browser'),null);
+  assert.equal(doc.getElementById('browser-notice-title').textContent,'');
+  assert.equal(doc.getElementById('browser-notice-text').textContent,'');
  }
 });

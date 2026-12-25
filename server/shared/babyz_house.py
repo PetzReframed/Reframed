@@ -33,8 +33,8 @@ def referenced_assets(page):
 
 def stock_page_digest(page, marker):
     digest = hashlib.sha256(page).hexdigest()
-    if (marker.strip() != digest.encode('ascii') or b'id="babyz-stock-form"' not in page or
-            b'id="babyz-saved-baby"' in page):
+    stock = b'id="babyz-stock-form"' in page or b'data-babyz-stock-house="true"' in page
+    if marker.strip() != digest.encode('ascii') or not stock or b'id="babyz-saved-baby"' in page:
         raise ValueError('Expected the stock house from the Babyz asset build')
     return digest
 

@@ -254,7 +254,7 @@ class ReceiptHistory:
 
     def trusted(self, run):
         return (run.get('path', '').split('@')[0] == '.github/workflows/' + WORKFLOW
-                and run.get('event') in ('push', 'workflow_dispatch')
+                and run.get('event') in ('push', 'schedule', 'workflow_dispatch')
                 and (run.get('head_repository') or {}).get('full_name') == self.env['GITHUB_REPOSITORY'])
 
     def read(self):

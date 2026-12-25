@@ -238,17 +238,23 @@ that produced it.
 ## Player changelog
 
 - Include player-visible room artwork and lighting changes in the changelog.
-- Write player-facing notes in `web/content/changelog/YYYY-MM-DD.json`; append
-  to the day's changes when needed. Each game combines its own files on request.
-  Do not recreate a pending file, version numbers, a tracked combined changelog,
-  or an automation that rewrites notes or pushes release commits.
+- Write player-facing notes for a pull request in its own file,
+  `web/content/changelog/YYYY-MM-DD-pr-<number>.json`, using the pull request
+  number so concurrent pull requests do not conflict on a shared daily file.
+  Do not append new pull request entries to an existing `YYYY-MM-DD.json` file.
+  Existing `YYYY-MM-DD.json` files remain valid history. Each game combines
+  its own files by date on request. Do not recreate a pending file, version
+  numbers, a tracked combined changelog, or an automation that rewrites notes
+  or pushes release commits.
 - Changelogs describe visible gameplay or interface changes. Keep CI, Docker,
   server logging, tests and internal refactoring in technical documentation.
 - The Oddballz Welcome page displays its archived dated notes. New entries and
   Discord announcements are deferred until Oddballz is complete.
 - Run `python -m tools.shared.check_changelog`. It validates both games' dated
-  files. Missing Petz notes for Petz or shared player-facing changes produce a
-  notice. A commit trailer `Changelog: none - <reason>` explains internal work.
+  files, including pull-request-numbered filenames, duplicate PR numbers and
+  duplicate lines within a date. Missing Petz notes for Petz or shared
+  player-facing changes produce a notice. A commit trailer
+  `Changelog: none - <reason>` explains internal work.
 - Petz Discord announcements run after successful production publication. Track
   confirmed message IDs and their exact entries in cumulative Actions receipt
   artifacts, including partial successes. A skipped or successful workflow step

@@ -5,6 +5,7 @@
 // dialogs of the page that leave the game running. What a page and an item of the File menu do is book-plan.mjs's; a
 // page's photo is one of the Picture Gallery's (photos.mjs), decoded from its JPEG XL file there. The book exists only
 // where the page keeps photos (storage-page.mjs binds it then).
+import {browserCaptionMove, installClassicDialogStyle} from "../shared/browser-classic-dialog-style.js";
 import {addPage, appendBookPhoto, BOOK_MENU, BOOK_NAME_LIMIT, BOOK_PAGES, BOOK_WINDOW, bookNames, bookTitle, BOX_CAPTIONS,
   buttonStates, CAPTION_LIMIT, changePhoto, CHOOSE_BOOK, COVER, DELETE_PAGE, deletePage, deletePhoto, firstPage,
   fullBook, fullMove, GROUP_PHOTO, inDragStrip, insertPage, keepBook, lastPage, loadBook, MESSAGE, MOVE_PAGE, movePage,
@@ -77,17 +78,39 @@ function bookPanel(doc, dialog, top) {
 function askBox(doc, template, {caption = template.caption, text, items = [], chosen = 0, buttons, initial, previews,
   frame = false}) {
   const multiple = template === GROUP_PHOTO;
+  const classic = Boolean(doc.defaultView?.CSSStyleSheet && Array.isArray(doc.adoptedStyleSheets));
+  if (classic) installClassicDialogStyle(doc);
+  const dismiss = buttons.includes("cancel") ? "cancel" : buttons.includes("ok") ? "ok" : null;
   const dialog = doc.createElement("dialog");
   dialog.setAttribute("aria-label", caption);
   const panel = bookPanel(doc, dialog, 96);
-  Object.assign(dialog.style, {zIndex: "4", font: FONT, color: "#000", background: "#c0c0c0", border: "2px outset #fff"});
+  if (classic) dialog.className = "nd-window nd-frame3";
+  Object.assign(dialog.style, classic ?
+    {zIndex: "4", font: "400 11px 'MS Sans Serif','Microsoft Sans Serif',Tahoma,Arial,sans-serif",
+      letterSpacing: "-0.25px", color: "#000", background: "#d4d0c8", border: "0", padding: "3px"} :
+    {zIndex: "4", font: FONT, color: "#000", background: "#c0c0c0", border: "2px outset #fff"});
   const title = doc.createElement("p");
   title.textContent = caption;
-  Object.assign(title.style, {margin: "0", padding: "2px 4px", background: "#000080", color: "#fff",
-    fontWeight: "bold"});
+  let closeButton = null;
+  if (classic) {
+    title.className = dismiss ? "nd-caption nd-has-close" : "nd-caption";
+    Object.assign(title.style, {position: "relative", marginBottom: "1px"});
+    if (dismiss) {
+      closeButton = doc.createElement("button");
+      closeButton.type = "button";
+      closeButton.className = "nd-close";
+      closeButton.tabIndex = -1;
+      closeButton.setAttribute("aria-label", "Close window");
+      title.append(closeButton);
+    }
+    browserCaptionMove(title, dialog, {area: () => doc.documentElement, buttons: closeButton ? [closeButton] : []});
+  } else {
+    Object.assign(title.style, {margin: "0", padding: "2px 4px", background: "#000080", color: "#fff",
+      fontWeight: "bold"});
+  }
   const client = doc.createElement("div");
   const [, , width, height] = dialogPixels([0, 0, template.width, template.height]);
-  dialog.style.width = `${width}px`;
+  dialog.style.width = `${width + (classic ? 6 : 0)}px`;
   Object.assign(client.style, {position: "relative", width: `${width}px`, height: `${height}px`});
   dialog.append(title, client);
   const parts = {};
@@ -105,11 +128,13 @@ function askBox(doc, template, {caption = template.caption, text, items = [], ch
       node.width = 200;
       node.height = 150;
       node.setAttribute("aria-label", "Portrait preview");
+      if (classic) node.className = "nd-sunken";
     } else if (name === "list") {
       node = doc.createElement("select");
       node.multiple = multiple;
       node.size = multiple ? 3 : 2;
       node.setAttribute("aria-label", caption);
+      if (classic) node.className = "nd-list nd-sunken";
       for (const item of items) {
         const option = doc.createElement("option");
         option.textContent = item;
@@ -122,16 +147,19 @@ function askBox(doc, template, {caption = template.caption, text, items = [], ch
       node.setAttribute("aria-label", "Photo caption");
       node.maxLength = CAPTION_LIMIT;
       node.value = NEW_CAPTION;
+      if (classic) node.className = "nd-edit nd-sunken";
       Object.assign(node.style, {font: "inherit", resize: "none"});
     } else if (name === "edit") {
       node = doc.createElement("input");
       node.type = "text";
       node.maxLength = BOOK_NAME_LIMIT;
       node.setAttribute("aria-label", caption);
+      if (classic) node.className = "nd-edit nd-sunken";
     } else {
       node = doc.createElement("button");
       node.type = "button";
       node.textContent = control.text;
+      if (classic) node.className = name === (initial ?? buttons[0]) ? "nd-push nd-default" : "nd-push";
       Object.assign(node.style, {font: "inherit", padding: "0"});
     }
     const [x, y, w, h] = dialogPixels(rect);
@@ -168,6 +196,7 @@ function askBox(doc, template, {caption = template.caption, text, items = [], ch
       resolve({button, index: parts.list?.selectedIndex ?? -1, value: parts.edit?.value ?? "", file});
     }
     for (const name of buttons) parts[name].addEventListener("click", () => finish(name));
+    closeButton?.addEventListener("click", () => finish(dismiss));
     parts.list?.addEventListener("dblclick", () => finish("ok"));
     if (parts.preview) {
       const canvas = parts.preview, context = canvas.getContext("2d");
@@ -207,7 +236,6 @@ function askBox(doc, template, {caption = template.caption, text, items = [], ch
       });
     }
     // Escape cancels a box with a Cancel button and closes a warning; a question waits for Yes or No.
-    const dismiss = buttons.includes("cancel") ? "cancel" : buttons.includes("ok") ? "ok" : null;
     dialog.addEventListener("keydown", event => {
       if (event.key === "Escape" && dismiss) finish(dismiss);
     });
@@ -323,9 +351,10 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
     const line = text(BOOK_WINDOW.line, 600), title = text(BOOK_WINDOW.title, 700);
     title.style.touchAction = "none";
     const menu = doc.createElement("div");
+    menu.className = "babyz-classic-menu";
     menu.setAttribute("role", "menu");
     menu.hidden = true;
-    Object.assign(menu.style, {position: "absolute", left: "30px", top: "30px", zIndex: "1", background: "#c0c0c0",
+    Object.assign(menu.style, {position: "absolute", left: "30px", top: "30px", zIndex: "1", background: "#d4d0c8",
       border: "2px outset #fff", padding: "2px", font: FONT, whiteSpace: "nowrap"});
     dialog.append(menu);
     doc.body.append(dialog);
@@ -698,9 +727,10 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
       if (touch) node.style.minHeight = "36px";
       if (entry.items) {
         const wrap = doc.createElement("div"), list = doc.createElement("div");
+        list.className = "babyz-classic-menu";
         list.setAttribute("role", "menu");
         list.hidden = true;
-        Object.assign(list.style, {position: "absolute", left: "100%", top: "0", background: "#c0c0c0",
+        Object.assign(list.style, {position: "absolute", left: "100%", top: "0", background: "#d4d0c8",
           border: "2px outset #fff", padding: "2px"});
         menuItems(list, entry.items);
         node.setAttribute("aria-haspopup", "menu");
