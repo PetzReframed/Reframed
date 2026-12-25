@@ -171,9 +171,24 @@ async function mountFiles(files,pet,{world,fs,registry,trialOverrides,prepareLoc
   }
   const clothesFiles=files.filter(file=>file.folder==='clothes');
   if(clothesFiles.length){
-   const {installNativeItem,detachNativeItem}=await import('./native-starter-toy-module-platform.js');
+   const [{installNativeItem,detachNativeItem,installedNativeItemTemplate},{nativeItemTemplateResources}]=
+    await Promise.all([import('./native-starter-toy-module-platform.js'),import('./native-texture-resources.js')]);
    for(const {name,info,resources,adjectives} of clothesFiles){
-    if(fs.fileExists(info.path))conflict(name);
+    if(fs.fileExists(info.path)){
+     const existing=installedNativeItemTemplate(registry,info.container);
+     if(existing?.templateId!==info.templateId)conflict(name);
+     const base=nativeItemTemplateResources(registry,info.templateId);
+     const baseKeys=new Set(base.map(row=>row.type+':'+row.name.toUpperCase()));
+     if(resources.some(row=>!baseKeys.has(row.type+':'+row.name.toUpperCase())))conflict(name);
+     if(trialOverrides){
+      const map=new Map(base.map(row=>[row.type+':'+row.name.toUpperCase(),row.bytes]));
+      for(const row of resources)map.set(row.type+':'+row.name.toUpperCase(),row.bytes);
+      if(adjectives)map.set('ADJ',adjectives);
+      trialOverrides.set(existing.container,map);
+      undo.push(()=>trialOverrides.delete(existing.container));
+     }
+     continue;
+    }
     const unmount=fs.mountReadOnlyFile({path:info.path,bytes:new Uint8Array(1)});
     try{
      installNativeItem(registry,info,resources);
@@ -245,6 +260,13 @@ export async function prepareDesktopAssetTrial({desktopBuild,desktopAssetEditor,
  if(assetTrial.background!==undefined&&!background)throw Error('Expected "transparent" or a six-digit Test Pen background color.');
  let {toy}=assetTrial;
  const {toyFile,petPalette}=assetTrial;
+ // Snapshot mutable request arrays before any await boundary.
+ const rawFiles=copyTrialFiles(assetTrial.files,petPalette);
+ const rawClothes=new Set(rawFiles.filter(file=>file.folder==='clothes').map(file=>('clothes/'+file.name).toLowerCase()));
+ const rawItemPalettes=assetTrial.itemPalettes;
+ const hexOptions=copyTrialHexOptions(assetTrial.hexOptions);
+ const copiedItems=toyFile===undefined?copyItemPalettes(rawItemPalettes,bytes,toy,rawClothes):null;
+ const itemPaletteSnapshot=toyFile!==undefined&&Array.isArray(rawItemPalettes)?rawItemPalettes.map(row=>row&&typeof row==='object'?{...row}:row):rawItemPalettes;
  // Only the worker's item reader may supply resized resources. Ordinary
  // editor overrides are fixed-length arrays of patches to the stock file.
  for(const [,rows] of assetOverrides??[])if(!Array.isArray(rows))throw Error('Invalid trial appearance.');
@@ -258,10 +280,15 @@ export async function prepareDesktopAssetTrial({desktopBuild,desktopAssetEditor,
   if(toyFile.adjectives!==undefined)overrides.set('ADJ',checkedItemAdjectives('toy',toyFile.adjectives));
   assetOverrides.set(toy,overrides);
  }
- const hexOptions=copyTrialHexOptions(assetTrial.hexOptions);
- const files=await prepareTrialFiles(copyTrialFiles(assetTrial.files,petPalette),prepareItem);
+ const files=await prepareTrialFiles(rawFiles,prepareItem);
  const trialClothes=new Set(files.filter(file=>file.folder==='clothes').map(({info})=>info.container.toLowerCase()));
- const items=copyItemPalettes(assetTrial.itemPalettes,bytes,toy,trialClothes);
+ const items=copiedItems??copyItemPalettes(itemPaletteSnapshot,bytes,toy,trialClothes);
+ if(copiedItems){
+  for(const key of items.keys()){
+   if(key.startsWith('clothes/')&&!trialClothes.has(key)&&!NATIVE_GARMENT_RESOURCE_INVENTORY.some(({container})=>container.toLowerCase()===key))
+    throw Error('Choose a garment worn by the staged pet.');
+  }
+ }
  if(!pet&&(petPalette||files.some(file=>file.folder!=='textures'&&(file.folder!=='palettes'||!items.size))))
   throw Error('A toy on its own can use textures and item palettes only.');
  const palettes=files.filter(file=>file.folder==='palettes');

@@ -24,6 +24,9 @@ const itemAliases=new WeakMap();
 export function registerNativeItemAlias(module,template,id,name,sprayEffect){
   itemAliases.set(module,{template,id,name,sprayEffect});
 }
+export function nativeItemAlias(module){
+  return itemAliases.get(module)??null;
+}
 export function nativeToySprayEffect(actor){
   return itemAliases.get(actor.execution.field4?.field10)?.sprayEffect;
 }
