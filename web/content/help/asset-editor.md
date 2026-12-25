@@ -2,9 +2,9 @@
 
 Choose **Build for**, then click **Open File** to see the file types for that game. Open a .pet file to play with a copy of your pet.
 
-For Petz 4, you can also open original toys (.toy), clothes (.clo) and breeds (.cat or .dog). You can try supported custom toys without installing them. Some older items have only a picture available.
+You can open toys (.toy or .toyz), clothes (.clo) and breeds (.cat, .dog, .pig or .bunny) for the selected game. Supported custom toys can play in the Test Pen without installing them. Other custom or cross-game toys, clothes and breeds open as a read-only picture preview.
 
-For a .bmp file, select **Palettes**, **Skinz** or **Wallpapers** first if available. In other folders the editor opens it as a texture.
+For a .bmp file, select **Palettes**, **Skinz** or **Wallpapers** first if available. In other folders the editor opens it as a texture. For Reframed and Petz 5, **Open File** also accepts 800 × 600 .png Case skins.
 
 **Save Draft** shows the exact numbered copy and its folder in **File Manager**. Your open workbench sessions are saved automatically between editor runs and MCP restarts.
 

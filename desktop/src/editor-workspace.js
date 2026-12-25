@@ -4,17 +4,17 @@ import {createOutfitTools} from './editor-outfit.js';
 import {createPetTools} from './editor-pets.js';
 import {checkPose,poseFields} from './editor-pose.js';
 import {playClip} from './editor-playback.js';
-import {legacyOriginal,openLegacyItem,verifyLegacyTemplate} from './editor-legacy.js';
-import {checkLocalFile,editorFileCategory,localFileFolder,localFileName,LOCAL_FILE_FOLDERS,LOCAL_FILE_KINDS} from '../../web/petz/browser-local-files-types.js';
-import {inspectCustomBreedFile} from '../../web/petz/custom-breed-file.js';
+import {legacyOriginal,matchLegacyTemplate,verifyLegacyTemplate} from './editor-legacy.js';
+import {checkLocalFile,editorFileCategory,identifyLocalFile,loadLocalBreedTools,localFileFolder,localFileName,localFileNeedsBreedTools,LOCAL_FILE_FOLDERS,LOCAL_FILE_KINDS} from '../../web/petz/browser-local-files-types.js';
+import {CustomBreedError,inspectCustomBreedFile} from '../../web/petz/custom-breed-file.js';
 import {inspectPetAppearance} from '../../web/petz/pet-save.js';
 import {indexedBitmap} from '../../web/petz/editor/preview-model.js';
 import {createSoundTools} from './editor-sounds.js';
 import {createExtraTools,isExtraKind,inspectExtra,renderExtra} from './editor-extras.js';
 import {breedsForTarget,checkKind,forTarget,hexSetup,petOutput,profile,retailVoiceEntries,targetFile,targets} from './editor-target.js';
-import {appearanceDraft,bundle,createTransfers,petDraft,previewToy,transferTools} from './editor-transfer.js';
+import {appearanceDraft,bundle,createTransfers,openBreedPreview,openItemPreview,petDraft,previewToy,transferTools} from './editor-transfer.js';
 import {petPictures,portraitTools} from './editor-portrait.js';
-import {assetHash,overrideKind} from './editor-install.js';
+import {assetHash,folders,overrideKind} from './editor-install.js';
 import {inspectItemFile,ItemFileError,checkedItemAdjectives,itemAdjectiveFields,itemAdjectiveRange} from '../../web/petz/browser-item-file.js';
 import {trialToy} from '../../web/petz/browser-asset-trial.js';
 import {copyTrialHexOptions} from '../../web/petz/browser-asset-trial-files.js';
@@ -130,12 +130,13 @@ const limits=profile('reframed').limits;
 const moduleKind=kind=>kind==='cat'||kind==='dog'||overrideKind(kind);
 // Petz 4 uses Pig.dog and Bunny.cat. Several folders accept the same BMP.
 function openTypes(target,folder){
- const types={'.pet':'pet','.bmp':'texture'};
+ const types={'.pet':'pet','.bmp':'texture','.toyz':'toy'};
  for(const kind of Object.keys(profile(target).files)){
   if(target==='petz4'&&(kind==='pig'||kind==='bunny'))continue;
   const extension=kind==='wallpaper'?'.bmp':LOCAL_FILE_KINDS[kind]?.extension;
-  if(extension&&(extension!=='.bmp'||folder===kind))types[extension]=kind;
+  if(extension&&(extension!=='.bmp'||folder===kind||folder===editorFileCategory(kind)))types[extension]=kind;
  }
+ if(target!=='petz4')types['.png']='skin';
  return types;
 }
 function draftSize(items){
@@ -295,7 +296,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    if(recycling)continue;
    checkKind(target,item.kind);
    if(item.previewOnly){
-    if(item.kind!=='toy'||!item.liveTrial)throw Error('Custom filmstrips are for preview only.');
+    if(item.kind!=='toy'||!item.liveTrial)throw Error('Custom items are for preview only.');
     previewToy(item.name,item.bytes);
     continue;
    }
@@ -310,7 +311,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
  function exportSession(){
   return {target,serial,assets:[...drafts.values()].map(serializeItem)};
  }
- async function reopenSavedAsset(saved,{format,pending,used,sizeBox,assignId,allowLegacyFilmstrip}){
+ async function reopenSavedAsset(saved,{format,pending,used,sizeBox,assignId,allowPreview}){
   const {assetId:id,kind,name,bytes}=saved;
   if(typeof id!=='string'||id.length>22||!/^draft-[1-9]\d*$/.test(id)||pending.has(id))throw Error('Invalid or duplicate saved draft ID.');
   if(!(bytes instanceof Uint8Array)||!bytes.length||(sizeBox.size+=bytes.length)>limits.draftBytes)throw Error('Invalid saved draft size.');
@@ -318,11 +319,13 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   if(original!==undefined&&(!(original instanceof Uint8Array)||format!=='petz4'||!moduleKind(kind)||
      original.length!==bytes.length||(sizeBox.size+=original.length)>limits.draftBytes))throw Error('Invalid saved Petz 4 original.');
   checkKind(format,kind);
-  const filmstrip=allowLegacyFilmstrip&&saved.previewOnly&&saved.petz4&&!saved.templateId&&['toy','clothes'].includes(kind);
-  if(saved.previewOnly&&(!filmstrip&&kind!=='toy'||original||saved.textureDrafts))throw Error('Invalid saved preview.');
+  const itemPreview=allowPreview&&saved.previewOnly&&['toy','clothes'].includes(kind);
+  const breedPreview=allowPreview&&saved.previewOnly&&['cat','dog','pig','bunny'].includes(kind);
+  if(saved.previewOnly&&(!itemPreview&&!breedPreview&&kind!=='toy'||original||saved.textureDrafts))throw Error('Invalid saved preview.');
   const adjectives=saved.adjectives===undefined?undefined:checkedItemAdjectives(kind,saved.adjectives);
-  const asset=filmstrip?openLegacyItem(kind,name,new Uint8Array(bytes)):saved.previewOnly?previewToy(name,new Uint8Array(bytes)):
-   await reopen({kind,name,bytes:new Uint8Array(bytes),legacyOriginal:original&&new Uint8Array(original),adjectives},format,templates);
+  const copy=new Uint8Array(bytes);
+  const asset=itemPreview?openItemPreview(kind,name,copy):breedPreview?openBreedPreview(kind,name,copy):saved.previewOnly?previewToy(name,copy):
+   await reopen({kind,name,bytes:copy,legacyOriginal:original&&new Uint8Array(original),adjectives},format,templates);
   if(adjectives)asset.adjectives=adjectives;
   if(asset.kind!==kind||asset.name!==name||asset.templateId!==saved.templateId||!!asset.petz4!==!!saved.petz4||!!asset.previewOnly!==!!saved.previewOnly)
    throw Error('Saved draft identity does not match its file.');
@@ -375,7 +378,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   for(const saved of assets){
    // Recovery reads each file in its own format without changing Build for.
    const format=recovering?(saved.petz4||saved.kind==='wallpaper'?'petz4':'reframed'):game;
-   await reopenSavedAsset(saved,{format,pending,used,sizeBox,assignId:()=>'draft-'+(start+pending.size+1),allowLegacyFilmstrip:recovering});
+   await reopenSavedAsset(saved,{format,pending,used,sizeBox,assignId:()=>'draft-'+(start+pending.size+1),allowPreview:recovering});
   }
   // Every earlier file must be referenced by a later one. No unrelated
   // private drafts enter the workbench, even from a malformed collection.
@@ -396,7 +399,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   let highest=savedSerial;
   for(const saved of assets){
    const format=saved.petz4||saved.kind==='wallpaper'?'petz4':'reframed';
-   await reopenSavedAsset(saved,{format,pending,sizeBox,assignId:id=>id,allowLegacyFilmstrip:true});
+   await reopenSavedAsset(saved,{format,pending,sizeBox,assignId:id=>id,allowPreview:true});
    const num=Number(saved.assetId.slice(6));
    if(num>highest)highest=num;
   }
@@ -570,7 +573,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   }
   const image=asset.kind==='pet'
    ?await pet.renderPet(asset,pose)
-   :isExtraKind(asset.kind)?renderExtra(asset,{frame:frame??0}):renderAsset(asset,{frame:frame??0,resource:options.resource,sequence:options.sequence,palette:palette?readPaletteFile(palette.bytes):asset.templateId||asset.petz4?await templates.palette():undefined,
+   :isExtraKind(asset.kind)?renderExtra(asset,{frame:frame??0}):renderAsset(asset,{frame:frame??0,resource:options.resource,sequence:options.sequence,palette:palette?readPaletteFile(palette.bytes):moduleKind(asset.kind)?await templates.palette?.():undefined,
       templateBytes:asset.templateId&&!asset.previewOnly?await templates.template(asset.kind,asset.templateId):undefined});
   abortIfClosed(signal);
   if(sessionEpoch!==epoch)throw Error('The active session changed before this operation finished.');
@@ -694,6 +697,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
     return {content:[text({kind:item.kind,name:item.name,fields:itemAdjectiveFields,defaults,overrides:item.adjectives??{},
      effective:{...defaults,...item.adjectives},rawExportIncludesOverrides:false})]};
    }
+   if(item.previewOnly&&!item.liveTrial)throw Error('Custom items are for preview only.');
    if(values===undefined)throw Error('Supply item adjectives.');
    return {content:[text(session.stage(item))]};
   }
@@ -825,14 +829,48 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   resetMcpSession(){mcpSessionId=null;},
   get accept(){return Object.keys(openTypes(target)).join(',');},
   async openFile(name,bytes,folder){
-   const selected=target,epoch=sessionEpoch,kind=openTypes(target,folder)[name.slice(name.lastIndexOf('.')).toLowerCase()];
+   const selected=target,epoch=sessionEpoch,ext=name.slice(name.lastIndexOf('.')).toLowerCase();
+   const kind=openTypes(target,folder)[ext];
    if(!kind)throw Error('Choose a supported file for the selected game.');
    if(kind==='pet')return this.importPet(name,bytes);
    let asset;
-   if(selected==='petz4'&&(kind==='toy'||kind==='clothes'))asset=openLegacyItem(kind,name,bytes);
-   else if(kind==='toy'){
-    try{asset=await appearanceDraft({...templates,target:selected},name,bytes);}
-    catch{asset=previewToy(name,bytes);}
+   if(kind==='toy'||kind==='clothes'){
+    if(selected==='petz4')asset=matchLegacyTemplate(bytes,true)??openItemPreview(kind,name,bytes);
+    else{
+     const normalized=kind==='toy'&&ext==='.toyz'?name.slice(0,-1):name;
+     try{asset=await appearanceDraft({...templates,target:selected},normalized,bytes);}
+     catch(error){
+      try{asset=openItemPreview(kind,normalized,bytes);}
+      catch{throw error;}
+     }
+    }
+   }else if(moduleKind(kind)){
+    if(selected==='petz4'){
+     try{asset=reopenLegacyAsset({kind,bytes});}
+     catch(error){
+      try{asset=openBreedPreview(kind,name,bytes);}
+      catch{throw error;}
+     }
+    }else{
+     try{asset=await appearanceDraft({...templates,target:selected},name,bytes);}
+     catch(error){
+      let reopened=null;
+      if(error instanceof CustomBreedError&&error.code==='name-mismatch'){
+       try{reopened=await appearanceDraft({...templates,target:selected},localFileName(error.detail+ext,kind),bytes);}
+       catch{}
+      }
+      if(reopened)asset=reopened;
+      else{
+       try{asset=openBreedPreview(kind,name,bytes);}
+       catch{throw error;}
+      }
+     }
+    }
+   }else if(kind==='texture'||kind==='music'||kind==='skin'){
+    if(localFileNeedsBreedTools(name,bytes,folders[kind]))await loadLocalBreedTools();
+    const found=identifyLocalFile(name,bytes,{folder:folders[kind]});
+    if(found.kind!==kind)throw Error('Choose a valid '+kind+' file.');
+    asset=await reopen({kind,name:found.name,bytes:found.bytes},selected,templates);
    }else asset=await reopen({kind,name,bytes},selected,templates);
    if(selected!==target||epoch!==sessionEpoch)throw Error('The active session or game target changed. Open the file again.');
    return stage(asset);

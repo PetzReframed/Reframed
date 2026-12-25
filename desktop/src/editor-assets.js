@@ -209,7 +209,7 @@ function sprite(bytes,{colors,copyFrom,frame,original,trueColor=false}={}){
  return {preview,frames,colors:[...used],changed};
 }
 
-function moduleRows({bytes,kind,petz4=false}){
+function moduleRows({bytes,kind,petz4=false,previewOnly=false}){
  const module=spriteKinds.includes(kind)?readItemModule(bytes):readBreedModule(bytes);
  if(['cat','dog','pig','bunny'].includes(kind)){
   const {parent,petz4:legacy}=matchBreedProgram(module,bytes);
@@ -221,7 +221,7 @@ function moduleRows({bytes,kind,petz4=false}){
  let total=0;
  for(const row of rows){
   total+=row.size;
-  requireValue(total<=bytes.length&&module.sections.some(section=>!(section.flags&0x20000000)&&(!petz4||section.name==='.rsrc')&&
+  requireValue(total<=bytes.length&&module.sections.some(section=>!(section.flags&0x20000000)&&(!petz4||previewOnly||section.name==='.rsrc')&&
    section.offset<=row.offset&&row.offset+row.size<=section.offset+section.rawSize),'Invalid resource range.');
  }
  return rows;
@@ -593,7 +593,8 @@ function toyResource(rows,resource){
 }
 export function renderAsset(asset,{palette,frame=0,templateBytes,resource,sequence}={}){
  const {bytes,kind}=asset;
- if(spriteKinds.includes(kind)&&sequence===undefined&&readItemModule(bytes).resources.some(row=>row.type==='FLH'))
+ const itemResources=spriteKinds.includes(kind)?readItemModule(bytes).resources:null;
+ if(itemResources&&sequence===undefined&&itemResources.some(row=>row.type==='FLH')&&itemResources.some(row=>row.type==='FLM'))
   return renderFilmstrip(asset,{resource,frame},palette);
  if(resource!==undefined||sequence!==undefined){
   requireValue(!asset.petz4&&spriteKinds.includes(kind)&&resource&&sequence,'Choose a toy or clothes resource and sequence.');
@@ -638,8 +639,15 @@ export function renderAsset(asset,{palette,frame=0,templateBytes,resource,sequen
  const details={frame,frames,swatches};
  if(preview)return {...(preview.rgba?preview:renderIndexed(preview,palette)),...details,source:'sprite'};
  const breed=!spriteKinds.includes(kind);
- const portrait=breed?breedPortrait(rows,breedStrings(bytes,rows)):rows.find(row=>row.type==='BMP');
- if(portrait)return {...renderIndexed(indexedBitmap(slice(bytes,portrait)),null,breed?253:undefined),...details,source:'portrait'};
+ if(breed){
+  const portrait=breedPortrait(rows,breedStrings(bytes,rows));
+  if(portrait)return {...renderIndexed(indexedBitmap(slice(bytes,portrait)),null,253),...details,source:'portrait'};
+ }else{
+  for(const row of rows)if(row.type==='BMP'){
+   try{return {...renderIndexed(indexedBitmap(slice(bytes,row))),...details,source:'portrait'};}
+   catch{}
+  }
+ }
  requireValue(swatches.length,'This template has no indexed preview.');
  const indices=swatches.map(s=>s.index),width=Math.ceil(Math.sqrt(indices.length));
  const image=renderIndexed({width,height:Math.ceil(indices.length/width),indices},palette);
