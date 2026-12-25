@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "tweak",
+      "message": "Editing toys, clothes and breeds in the AI Asset Editor over MCP for Reframed and Petz 5 now always creates new standalone items with distinct names and unused IDs instead of replacing built-in game assets, installing them into File Manager alongside the originals."
+    }
+  ]
+}

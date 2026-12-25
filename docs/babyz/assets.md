@@ -22,14 +22,9 @@ To make a single file instead, run `python -m tools.babyz.house_browser house.ht
 
 The production image includes the seven-room house and offers it by default when
 `PETZ_GAME_CHOOSER=true` (`BABYZ_ENABLED=true`). Open [the chooser](http://127.0.0.1:8000/games/)
-and select **Babyz Reframed**. On the web, `/babyz/` serves a lightweight Run screen
-(`web/babyz/loader/`) that streams the verified stock house from `/babyz/house.html`
-(with `X-Babyz-House-Bytes` for download progress) behind the Babyz Reframed loading
-picture and yellow progress bar, then mounts the house into the page. Reloads within
-the same tab (such as switching babies, Play Together, Grandma's House or restore)
-and `PETZ_SKIP_PREGAME=true` skip the Run button and stream the house directly behind
-the loading picture. Saves stay in that browser. Set `BABYZ_ENABLED=false` in `.env`
-and run `docker compose up -d` to keep the card marked **Coming soon**.
+and select **Babyz Reframed**. The browser loads the house when you choose it. Saves stay in that
+browser. Set `BABYZ_ENABLED=false` in `.env` and run `docker compose up -d` to keep the card marked
+**Coming soon**.
 
 The [runtime exporter](../../server/petz/runtime_assets.py) takes the stock page, its build
 marker and the content-addressed files it references. The container checks the exported
@@ -82,7 +77,7 @@ mount because the server serves only the current house.
 
 ## Check the rebuilt house
 
-In **Actions > Browser tests > Run workflow**, choose **Run only the rebuilt Babyz resource and browser checks** to test this game on its own. The workflow rebuilds the committed files, runs every resource comparison and plays through the house in Chromium. The browser uses the [same server](../../tests/babyz/check_browser_authored_nursery.py) as the small generated rooms. The [house check](../../tests/babyz/check_built_house.py) makes a new baby, two portraits and a wardrobe on each run. It needs no saved baby or room from an installation.
+In **Actions > Check: Browser tests > Run workflow**, choose `babyz-rebuilt-house` in **Browser test suite to run** to test this game on its own. The workflow rebuilds the committed files, runs every resource comparison and plays through the house in Chromium. The browser uses the [same server](../../tests/babyz/check_browser_authored_nursery.py) as the small generated rooms. The [house check](../../tests/babyz/check_built_house.py) makes a new baby, two portraits and a wardrobe on each run. It needs no saved baby or room from an installation.
 
 The container workflow checks the packaged files without a house mount. It checks the
 default card and disabled route before enabling Babyz, then checks that turning off the

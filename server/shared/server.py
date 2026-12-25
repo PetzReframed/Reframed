@@ -21,7 +21,7 @@ from server.shared.browser_i18n import browser_i18n_module
 from server.shared.crash_reports import CrashReportStore, ReportRejected, load_crash_report_config, report_build_id, validate_crash_report_json, warn_crash_report_storage
 from server.petz.rehoming import RehomingRejected, RehomingStore, load_breeds, load_rehoming_config
 from server.petz.mods import load_mods_config
-from server.shared.babyz_house import BABYZ_HOUSE_PAGE, HOUSE_MARKER, requested_part, stock_house_web_routes, with_babyz_card
+from server.shared.babyz_house import HOUSE_MARKER, load_stock_house, requested_part, with_babyz_card
 from server.shared.public_url import load_public_url, load_update_feed_url, with_public_url
 from server.shared.game_chooser import (BABYZ_PAGE, PETZ_PAGE, PETZ_REDIRECTS, retired_petz_mode, GAMES_PAGE,
                                         ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_babyz_enabled, load_game_chooser,
@@ -140,7 +140,8 @@ CHOOSER_STATIC = {
     **{route: file for route, file in ODDBALLZ_FILES.items() if route not in ODDBALLZ_DRAWING},
     "/oddballz/content/status.json": ("oddballz/content/status.json", JSON_TEXT),
     "/oddballz/content/help/contents.json": ("oddballz/content/help/contents.json", JSON_TEXT),
-    **web_files("oddballz/icons"), **web_files("babyz/icons"), **web_files("babyz/loader"),
+    **web_files("oddballz/icons"), **web_files("babyz/icons"),
+    **({"/babyz/loading.jxl": ("babyz/loading.jxl", CONTENT_TYPES[".jxl"])} if (WEB_ROOT / "babyz" / "loading.jxl").is_file() else {}),
 }
 STATIC.update(CHOOSER_STATIC)
 # Each game's combined changelog (its dated files, read on request): Petz 5's wherever the site runs, Oddballz's only
@@ -414,7 +415,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
         oddballz_bundle_root = (prepared_runtime.oddballz_bundle_root if prepared_runtime is not None
                                else ASSET_ROOT.parent / "oddballz" / "bundle")
     babyz_on = load_babyz_enabled() if babyz_enabled is None else bool(babyz_enabled)
-    babyz_routes = stock_house_web_routes(babyz_house_root) if chooser and babyz_on and babyz_house_root is not None else None
+    babyz_routes = load_stock_house(babyz_house_root) if chooser and babyz_on and babyz_house_root is not None else None
     scripts = ScriptLibrary(store) if store is not None else None
     sounds = SoundLibrary(store, audio_root) if store is not None else None
     textures = TextureLibrary(store, texture_root) if store is not None else None
@@ -484,7 +485,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
 
         def send_file(self, path: Path, content_type: str) -> None:
             body = path.read_bytes()
-            self.send_data(200, self.entry_page(body) if urlsplit(self.path).path in (PETZ_PAGE, GAMES_PAGE, ODDBALLZ_PAGE, BABYZ_PAGE) else body, content_type)
+            self.send_data(200, self.entry_page(body) if urlsplit(self.path).path in (PETZ_PAGE, GAMES_PAGE, ODDBALLZ_PAGE) else body, content_type)
 
         def send_backyard_ant_model(self, path: Path, body: bytes) -> None:
             self.send_data(200, body, 'application/json')
@@ -504,7 +505,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
             self.end_headers()
 
         def send_data(self, status: int, body: bytes, content_type: str, *, content_encoding=None, vary=None,
-                      content_range=None, extra_headers=None) -> None:
+                      content_range=None) -> None:
             cache_control, etag = self.response_cache(status, body, content_type)
             if status == 200 and self.command == "GET" and etag is not None:
                 condition = ",".join(self.headers.get_all("If-None-Match", [])).strip()
@@ -535,9 +536,6 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 self.send_header("Content-Length", str(len(body)))
             if content_range is not None:
                 self.send_header("Content-Range", content_range)
-            if extra_headers:
-                for name, value in extra_headers.items():
-                    self.send_header(name, value)
             self.send_header("Cache-Control", cache_control)
             shared = self.shared_cache(status)
             if shared is not None:
@@ -842,15 +840,11 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 if parsed.path == BABYZ_PAGE[:-1]:
                     self.send_page_redirect(308, BABYZ_PAGE)
                     return
-                if parsed.path == BABYZ_PAGE:
-                    self.send_file(web_root / "babyz" / "loader" / "index.html", HTML)
-                    return
                 if parsed.path in babyz_routes:
                     body, content_type, _, _ = babyz_routes[parsed.path]
                     part = requested_part(self.headers.get("Range"), len(body)) if content_type.startswith("audio/") else None
-                    extra = {"X-Babyz-House-Bytes": str(len(body))} if parsed.path == BABYZ_HOUSE_PAGE else None
                     if part is None:
-                        self.send_data(200, body, content_type, extra_headers=extra)
+                        self.send_data(200, body, content_type)
                     else:
                         start, end = part
                         self.send_data(206, body[start:end + 1], content_type,

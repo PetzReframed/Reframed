@@ -1,27 +1,23 @@
-name: Browser tests
+name: 'Check: Browser tests'
+# Runs Playwright browser acceptance checks across Petz, Oddballz, Babyz and Mods:
+# asset-free authored fixtures on every relevant PR, plus per-game asset jobs selected
+# from the PR diff and manual suites for stock Babyz house and Mods rooms (docs/setup/ci.md).
+
 on:
   workflow_dispatch:
     inputs:
-      rebuilt_house:
-        description: Run only the rebuilt Babyz resource and browser checks
-        type: boolean
-        default: false
-      authored_egg_aging:
-        description: Run only the authored Egg Profiles import and next-day aging check in Chromium
-        type: boolean
-        default: false
-      authored_zoom:
-        description: Measure the authored Toy Shelf at 1x and 2x zoom in Chromium
-        type: boolean
-        default: false
-      authored_baseline:
-        description: Optional full lowercase commit SHA from this repository for the 50-creature comparison
-        type: string
-        default: ''
-      pack_room:
-        description: Check an installed Editor room in both game runtimes
-        type: boolean
-        default: false
+      suite:
+        description: Browser test suite to run
+        type: choice
+        default: all
+        options:
+          - all
+          - fixtures
+          - petz
+          - oddballz
+          - oddballz-egg-aging
+          - babyz-rebuilt-house
+          - mods-pack-room
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
@@ -36,29 +32,15 @@ on:
       - 'tools/**'
       - 'wasm/**'
       - 'web/**'
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/browser-tests.yml'
-      - 'web/babyz/**'
-      - 'web/shared/**'
-      - 'web/vendor/**'
-      - 'web/content/ui-en.json'
-      - 'tools/babyz/**'
-      - 'tools/petz/assets/**'
-      - 'tools/petz/sound_flac.mjs'
-      - 'tools/shared/**'
-      - 'tests/babyz/**'
-      - 'tests/__init__.py'
-      - 'tests/shared/**'
-      - 'deploy/**'
-      - 'server/**'
+
 permissions:
   contents: read
 concurrency:
   group: browser-tests-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  # --- 1. Select game asset jobs from the PR diff ---
   scope:
     name: Select game assets
     if: github.event_name == 'pull_request' && !github.event.pull_request.draft
@@ -80,22 +62,16 @@ jobs:
       - id: changes
         run: python3 -m tools.shared.browser_test_scope "$GITHUB_EVENT_PATH" >> "$GITHUB_OUTPUT"
 
+  # --- 2. Asset-free browser checks for all games ---
   fixtures:
     name: All games
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    if: >-
+      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      (github.event_name == 'workflow_dispatch' &&
+       (inputs.suite == 'all' || inputs.suite == 'fixtures' || inputs.suite == 'oddballz-egg-aging'))
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
-      - name: Validate the optional comparison commit
-        if: github.event_name == 'workflow_dispatch' && inputs.authored_baseline != ''
-        env:
-          BASELINE_SHA: ${{ inputs.authored_baseline }}
-          ZOOM_ENABLED: ${{ inputs.authored_zoom }}
-        run: |
-          if [[ "$ZOOM_ENABLED" != true || ! "$BASELINE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
-            echo 'Enable authored_zoom and supply a full lowercase 40-digit commit SHA.' >&2
-            exit 1
-          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -107,19 +83,6 @@ jobs:
             wasm
             tools
             web
-            ${{ inputs.rebuilt_house && 'resources/babyz' || '' }}
-      - name: Check out the comparison runtime
-        if: github.event_name == 'workflow_dispatch' && inputs.authored_zoom && inputs.authored_baseline != ''
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.authored_baseline }}
-          path: baseline-game
-          persist-credentials: false
-          sparse-checkout: |
-            web/oddballz
-            web/shared
-            web/content
-            web/vendor
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.15'
@@ -128,31 +91,17 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
-          cache: npm
-          cache-dependency-path: package-lock.json
       - name: Install browser and test dependencies
         id: setup
         run: |
           python -m pip install -r tests/shared/requirements.txt
           python -m playwright install --with-deps --only-shell chromium
-      - name: Rebuild the stock house
-        if: &stock_house github.event_name == 'workflow_dispatch' && inputs.rebuilt_house
-        timeout-minutes: 6
-        run: |
-          npm ci --ignore-scripts
-          python -m tools.babyz.assets build --out "$RUNNER_TEMP/babyz"
-      - name: Check rebuilt resources
-        if: *stock_house
-        timeout-minutes: 16
-        run: python -m tests.babyz.check_rebuilt "$RUNNER_TEMP/babyz/source" --parallel
-      - name: Play through the stock house in Chromium
-        if: *stock_house
-        timeout-minutes: 4
-        run: python -m tests.babyz.check_built_house --house "$RUNNER_TEMP/babyz/house"
+
+      # Petz and shared storage, transfers and startup checks
       - name: Verify file library and backup transactions in Chromium
         if: &browser_checks >-
           !cancelled() && steps.setup.outcome == 'success' &&
-          (github.event_name != 'workflow_dispatch' || (!inputs.authored_egg_aging && !inputs.authored_zoom && !inputs.rebuilt_house))
+          (github.event_name != 'workflow_dispatch' || inputs.suite != 'oddballz-egg-aging')
         timeout-minutes: 2
         run: python -m tests.petz.check_browser_file_backup
       - name: Verify native pet storage rollback, moves and concurrent saves
@@ -187,6 +136,8 @@ jobs:
         if: *browser_checks
         timeout-minutes: 2
         run: python -m tests.petz.check_browser_picture_storage --browser chromium
+
+      # Petz audio, shortcuts, touch controls and diagnostics
       - name: Verify master and category gain with rendered audio samples
         if: *browser_checks
         timeout-minutes: 2
@@ -211,9 +162,14 @@ jobs:
         if: *browser_checks
         timeout-minutes: 2
         run: python -m tests.petz.check_browser_worker_error_report --browser chromium
+
+      # Mods recovery
       - name: Check recovery after a game update
         if: *browser_checks
+        timeout-minutes: 3
         run: python -m tests.petz.check_browser_mods --engine-recovery-only --browser chromium --out "$RUNNER_TEMP/mods-upgrade"
+
+      # Babyz authored Nursery and saves
       - name: Install the reference FLAC encoder
         if: *browser_checks
         run: |
@@ -228,50 +184,24 @@ jobs:
         if: *browser_checks
         timeout-minutes: 4
         run: python -m tests.babyz.check_browser_authored_nursery
+
+      # Oddballz authored Playpen and egg aging
       - name: Check authored mouse and touch hatching in Chromium
         if: *browser_checks
         timeout-minutes: 3
         run: python -m tests.oddballz.check_browser_authored_playpen
       - name: Check authored egg age and visit records in browser IndexedDB
-        if: >-
-          !cancelled() && steps.setup.outcome == 'success' &&
-          (github.event_name != 'workflow_dispatch' || (!inputs.rebuilt_house && (!inputs.authored_zoom || inputs.authored_egg_aging)))
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         timeout-minutes: 3
         run: python -m tests.oddballz.check_browser_authored_playpen --egg-aging
-      - name: Measure the moving Toy Shelf at both zoom levels
-        if: github.event_name == 'workflow_dispatch' && inputs.authored_zoom
-        timeout-minutes: 3
-        run: |
-          node --test tests/oddballz/oddballz-moving-crate-probe.test.mjs
-          python -m tests.oddballz.probe_dirty_rectangle_upload --moving-crate > "$RUNNER_TEMP/oddballz-zoom.json"
-      - name: Measure the authored moving room
-        if: github.event_name == 'workflow_dispatch' && inputs.authored_zoom
-        timeout-minutes: 5
-        env:
-          BASELINE_SHA: ${{ inputs.authored_baseline }}
-        run: |
-          if [[ -n "$BASELINE_SHA" ]]; then
-            ODDBALLZ_BASELINE_REPO="$GITHUB_WORKSPACE/baseline-game" node tests/oddballz/compare-authored-updates.mjs "$BASELINE_SHA" --moving 50 > "$RUNNER_TEMP/comparison.json"
-          else
-            node tests/oddballz/benchmark-authored-updates.mjs --moving 50 > "$RUNNER_TEMP/oddballz-moving-50.json"
-          fi
-      - name: Keep the zoom timings and image hashes
-        if: github.event_name == 'workflow_dispatch' && inputs.authored_zoom
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: oddballz-shelf-zoom
-          path: |
-            ${{ runner.temp }}/oddballz-zoom.json
-            ${{ runner.temp }}/oddballz-moving-50.json
-            ${{ runner.temp }}/comparison.json
-          retention-days: 7
 
+  # --- 3. Petz converted assets and browser checks ---
   petz:
     name: Petz
     needs: scope
     if: >-
       !cancelled() && (needs.scope.outputs.petz == 'true' ||
-      (github.event_name == 'workflow_dispatch' && !inputs.authored_egg_aging && !inputs.authored_zoom && !inputs.rebuilt_house))
+      (github.event_name == 'workflow_dispatch' && (inputs.suite == 'all' || inputs.suite == 'petz')))
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
@@ -309,14 +239,7 @@ jobs:
           python -m pip install -r tests/shared/requirements.txt
           npm ci --ignore-scripts
       - name: Check room exports, asset routes and shutdown
-        run: |
-          python -m unittest \
-            tests.petz.test_runtime_assets.RuntimeAssetsTests.test_widescreen_export_requires_complete_room_set_and_checks_copied_bytes \
-            tests.petz.test_runtime_assets.RuntimeAssetsTests.test_restored_rooms_export_and_reopen_only_indexed_art \
-            tests.petz.test_native_application_close_heap \
-            tests.petz.test_legacy_filmstrip_conversion \
-            tests.petz.test_server.ServerTests.test_restored_room_art_uses_the_shipped_inventory \
-            tests.petz.test_server.ServerTests.test_restored_family_room_serves_only_the_exported_art
+        run: python -m tools.shared.ci_unittest --manifest tests/petz/python-asset-suites.txt
       - name: Build the native application bundle and install Chromium
         id: prepare
         run: |
@@ -338,7 +261,8 @@ jobs:
             --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr \
             "${suites[@]}"
       - name: Exercise the desktop bundle with isolated workers
-        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        if: &petz_browser >-
+          !cancelled() && steps.prepare.outcome == 'success'
         run: |
           node tools/shared/build_desktop_editor.mjs "$RUNNER_TEMP/payload"
           set -o pipefail
@@ -347,7 +271,7 @@ jobs:
             --bundle "$RUNNER_TEMP/payload/__desktop_editor/editor.js" --out "$RUNNER_TEMP/asset-editor" \
             2>&1 | tee "$RUNNER_TEMP/asset-editor/check.log"
       - name: Keep preview frames and worker diagnostics
-        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        if: *petz_browser
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: petz-preview-frames
@@ -355,12 +279,13 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Load the module worker over HTTP
-        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        if: *petz_browser
         run: python -m tests.petz.check_browser_native_worker_import
       - name: Verify Scene weather and lighting in the worker runtime
+        if: *petz_browser
         run: timeout --kill-after=10s 4m python -u -m tests.petz.check_browser_room_cheats --out "$RUNNER_TEMP/scene-effects"
       - name: Keep the outdoor weather previews
-        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        if: *petz_browser
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: petz-outdoor-weather
@@ -368,18 +293,18 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Switch room sets live and visit restored rooms in the worker runtime
-        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        if: *petz_browser
         env:
           PETZ_ROOM_SCREENSHOTS: ${{ runner.temp }}/petz4-room-screenshots
           PETZ_NATIVE_CLOSE_OUT: ${{ runner.temp }}/rooms-worker
         run: python -u -m tests.petz.check_browser_native_application_close --worker --restored-family-room --restored-room-tour
       - name: Switch room sets live and visit restored rooms in the main-thread runtime
-        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        if: *petz_browser
         env:
           PETZ_NATIVE_CLOSE_OUT: ${{ runner.temp }}/rooms-main
         run: python -u -m tests.petz.check_browser_native_application_close --restored-family-room --restored-room-tour
       - name: Keep the restored room screenshots
-        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        if: *petz_browser
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: petz4-room-screenshots
@@ -387,15 +312,16 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Compare classic rain and snow with the original update path
-        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        if: *petz_browser
         run: timeout --kill-after=5s 5m node --test --test-concurrency=1 tests/petz/native-weather-dormancy-original.test.mjs
 
+  # --- 4. Oddballz converted assets and browser checks ---
   oddballz:
     name: Oddballz
     needs: scope
     if: >-
       !cancelled() && (needs.scope.outputs.oddballz == 'true' ||
-      (github.event_name == 'workflow_dispatch' && !inputs.authored_egg_aging && !inputs.authored_zoom && !inputs.rebuilt_house))
+      (github.event_name == 'workflow_dispatch' && (inputs.suite == 'all' || inputs.suite == 'oddballz')))
     runs-on: ubuntu-24.04
     timeout-minutes: 42
     steps:
@@ -434,7 +360,7 @@ jobs:
           REQUIRED_NODE_TEST_NO_SKIPS: '1'
         run: *asset_tests
       - name: Check hatch rendering and Scary roar bundle provenance
-        run: python -m unittest tests.oddballz.test_browser_oddballz_dynaroo_oracle tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_grinnz_registers_original_tag_models_scripts_transforms_and_present_voices tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_scary_roar_slots_export_egg_owned_waves_with_retail_extension_and_silent_missing_files tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_original_zott_recall_resolves_five_egg_local_waves tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_order_dialog_preserves_verified_retail_template_and_omits_absent_module tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_startup_walkthrough_exports_four_dialogs_and_five_program_bitmap_recipes tests.oddballz.test_oddballz_food_bundle.FoodBundleTests.test_help_exports_the_converted_disk_file_only_for_the_prepared_playpen tests.oddballz.test_oddballz_food_bundle.FoodBundleTests.test_advertised_egg_info_portrait_preserves_common_model_and_texture_identity tests.oddballz.test_oddballz_food_bundle.FoodBundleTests.test_stage_contents_exports_existing_eye_action_21_waves
+        run: python -m tools.shared.ci_unittest --manifest tests/oddballz/python-asset-suites.txt
       - name: Install Chromium and WebKit for the playpen
         # The production probe launches channel='chromium' and the WebKit phone context.
         run: python -m playwright install --with-deps --no-shell chromium webkit
@@ -455,9 +381,54 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # --- 5. Manual Babyz rebuilt stock house check ---
+  babyz-rebuilt-house:
+    name: Babyz rebuilt house
+    if: github.event_name == 'workflow_dispatch' && inputs.suite == 'babyz-rebuilt-house'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          filter: blob:none
+          sparse-checkout: |
+            deploy
+            resources/babyz
+            server
+            tests
+            tools
+            wasm
+            web
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.15'
+          cache: pip
+          cache-dependency-path: tests/shared/requirements.txt
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install browser and test dependencies
+        run: |
+          python -m pip install -r tests/shared/requirements.txt
+          npm ci --ignore-scripts
+          python -m playwright install --with-deps --only-shell chromium
+      - name: Rebuild the stock house
+        timeout-minutes: 6
+        run: python -m tools.babyz.assets build --out "$RUNNER_TEMP/babyz"
+      - name: Check rebuilt resources
+        timeout-minutes: 16
+        run: python -m tests.babyz.check_rebuilt "$RUNNER_TEMP/babyz/source" --parallel
+      - name: Play through the stock house in Chromium
+        timeout-minutes: 4
+        run: python -m tests.babyz.check_built_house --house "$RUNNER_TEMP/babyz/house"
+
+  # --- 6. Manual Mods Editor room check (default branch only) ---
   pack-room:
     name: Mods
-    if: github.event_name == 'workflow_dispatch' && inputs.pack_room && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    if: github.event_name == 'workflow_dispatch' && inputs.suite == 'mods-pack-room' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:

@@ -17,7 +17,7 @@ function overlaps(left, right) {
     left.offset < right.offset + right.byteLength && right.offset < left.offset + left.byteLength;
 }
 
-function inspectBreedLayout(bytes) {
+function inspectBreedLayout(bytes, { requireLnz = true } = {}) {
   if (!(bytes instanceof Uint8Array)) throw new Error("Breed inspection requires a byte array.");
   if (bytes.length > BREED_INSPECTION_MAX_BYTES) throw new Error("Breed inspection is limited to 64 MiB.");
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -159,7 +159,7 @@ function inspectBreedLayout(bytes) {
     if (overlaps(ordered[index - 1], ordered[index])) throw new Error("Overlapping/aliased resource payloads are unsupported.");
   }
   const lnz = resources.filter(resource => resource.kind === "LNZ");
-  if (!lnz.length) throw new Error("No named LNZ resources in this PE container.");
+  if (requireLnz && !lnz.length) throw new Error("No named LNZ resources in this PE container.");
   for (const resource of lnz) {
     if (protectedRanges.some(protectedRange => overlaps(resource, protectedRange))) {
       throw new Error("LNZ data overlaps PE metadata or another data directory.");
@@ -181,12 +181,12 @@ export function inspectBreedFile(bytes) {
   return inspectBreedLayout(bytes).inspection;
 }
 
-function sealBreedCopy(result, inspection) {
+function sealBreedCopy(result, inspection, requireLnz = true) {
   if (inspection.checksum.stored) {
     new DataView(result.buffer).setUint32(inspection.checksum.offset,
       peChecksum(result, inspection.checksum.offset), true);
   }
-  inspectBreedFile(result);
+  inspectBreedLayout(result, { requireLnz });
   return result;
 }
 
@@ -195,43 +195,8 @@ export function patchBreedLnz(bytes, patches) {
   return sealBreedCopy(patchLnzRegions(bytes, patches, inspection.lnz, "Breed"), inspection);
 }
 
-export function replaceBreedLnz(bytes, replacements, labels) {
-  const layout = inspectBreedLayout(bytes);
-  const { inspection, pe, optional, sections, dataEntries, protectedRanges } = layout;
-  if (!Array.isArray(replacements) || replacements.length > 4096) {
-    throw new Error("Breed LNZ replacements require an array of at most 4096 resources.");
-  }
-  const seen = new Set();
-  const edits = Array.from(replacements, replacement => {
-    if (!replacement || !(replacement.before instanceof Uint8Array) ||
-        !(replacement.after instanceof Uint8Array)) {
-      throw new Error("Each breed LNZ replacement requires name, language and before/after byte arrays.");
-    }
-    const { name, language, before, after } = replacement;
-    const resource = inspection.lnz.find(item => item.name === name && item.language === language);
-    if (!resource) throw new Error("No LNZ resource matches the exact typed name and language.");
-    if (seen.has(resource)) throw new Error("Duplicate breed LNZ replacement.");
-    seen.add(resource);
-    if (before.length !== resource.byteLength ||
-        !before.every((value, index) => bytes[resource.offset + index] === value)) {
-      throw new Error("Stale breed LNZ replacement: expected complete resource bytes do not match.");
-    }
-    if (after.length > BREED_INSPECTION_MAX_BYTES) throw new Error("Replacement exceeds the 64 MiB copy budget.");
-    if (after.includes(0)) throw new Error("Breed LNZ replacements cannot contain NUL bytes.");
-    return { resource, after, leaf: dataEntries.get(resource) };
-  }).filter(edit => edit.after.length !== edit.resource.byteLength ||
-    !edit.after.every((value, index) => bytes[edit.resource.offset + index] === value));
-  // Block 63 carries the breed name and display label. A longer name can
-  // share the data section with resized LNZ rows, preserving the other strings.
-  if (labels !== undefined) {
-    const blocks = inspection.resources.filter(item => item.kind === 6 && item.name === 63);
-    const [resource] = blocks;
-    if (blocks.length !== 1 || !(labels instanceof Uint8Array) || labels.length <= resource.byteLength ||
-        labels.length > resource.byteLength + 4 * 63 || protectedRanges.some(range => overlaps(range, resource))) {
-      throw new Error("Invalid expanded breed label block.");
-    }
-    edits.push({ resource, after: labels, leaf: dataEntries.get(resource) });
-  }
+function appendPeResources(bytes, layout, edits, requireLnz = true) {
+  const { inspection, pe, optional, sections, protectedRanges } = layout;
   edits.sort((left, right) => left.leaf - right.leaf);
   if (!edits.length) return new Uint8Array(bytes);
   for (const edit of edits) {
@@ -291,5 +256,64 @@ export function replaceBreedLnz(bytes, replacements, labels) {
     view.setUint32(edit.leaf, imageSize + edit.relativeOffset, true);
     view.setUint32(edit.leaf + 4, edit.after.length, true);
   }
-  return sealBreedCopy(result, inspection);
+  return sealBreedCopy(result, inspection, requireLnz);
+}
+
+export function replaceModuleLabels(bytes, labels) {
+  const layout = inspectBreedLayout(bytes, { requireLnz: false });
+  const { inspection, dataEntries, protectedRanges } = layout;
+  const blocks = inspection.resources.filter(item => item.kind === 6 && item.name === 63);
+  const [resource] = blocks;
+  if (blocks.length !== 1 || !(labels instanceof Uint8Array) || !labels.length ||
+      labels.length > Math.min(8192, resource.byteLength + 6 * 96) ||
+      protectedRanges.some(range => overlaps(range, resource))) {
+    throw new Error("Invalid module label block.");
+  }
+  if (labels.length <= resource.byteLength) {
+    const result = new Uint8Array(bytes);
+    result.fill(0, resource.offset, resource.offset + resource.byteLength);
+    result.set(labels, resource.offset);
+    return sealBreedCopy(result, inspection, false);
+  }
+  return appendPeResources(bytes, layout, [{ resource, after: labels, leaf: dataEntries.get(resource) }], false);
+}
+
+export function replaceBreedLnz(bytes, replacements, labels) {
+  const layout = inspectBreedLayout(bytes);
+  const { inspection, dataEntries, protectedRanges } = layout;
+  if (!Array.isArray(replacements) || replacements.length > 4096) {
+    throw new Error("Breed LNZ replacements require an array of at most 4096 resources.");
+  }
+  const seen = new Set();
+  const edits = Array.from(replacements, replacement => {
+    if (!replacement || !(replacement.before instanceof Uint8Array) ||
+        !(replacement.after instanceof Uint8Array)) {
+      throw new Error("Each breed LNZ replacement requires name, language and before/after byte arrays.");
+    }
+    const { name, language, before, after } = replacement;
+    const resource = inspection.lnz.find(item => item.name === name && item.language === language);
+    if (!resource) throw new Error("No LNZ resource matches the exact typed name and language.");
+    if (seen.has(resource)) throw new Error("Duplicate breed LNZ replacement.");
+    seen.add(resource);
+    if (before.length !== resource.byteLength ||
+        !before.every((value, index) => bytes[resource.offset + index] === value)) {
+      throw new Error("Stale breed LNZ replacement: expected complete resource bytes do not match.");
+    }
+    if (after.length > BREED_INSPECTION_MAX_BYTES) throw new Error("Replacement exceeds the 64 MiB copy budget.");
+    if (after.includes(0)) throw new Error("Breed LNZ replacements cannot contain NUL bytes.");
+    return { resource, after, leaf: dataEntries.get(resource) };
+  }).filter(edit => edit.after.length !== edit.resource.byteLength ||
+    !edit.after.every((value, index) => bytes[edit.resource.offset + index] === value));
+  // Block 63 carries the breed name and display label. A longer name can
+  // share the data section with resized LNZ rows, preserving the other strings.
+  if (labels !== undefined) {
+    const blocks = inspection.resources.filter(item => item.kind === 6 && item.name === 63);
+    const [resource] = blocks;
+    if (blocks.length !== 1 || !(labels instanceof Uint8Array) || labels.length <= resource.byteLength ||
+        labels.length > resource.byteLength + 4 * 63 || protectedRanges.some(range => overlaps(range, resource))) {
+      throw new Error("Invalid expanded breed label block.");
+    }
+    edits.push({ resource, after: labels, leaf: dataEntries.get(resource) });
+  }
+  return appendPeResources(bytes, layout, edits, true);
 }

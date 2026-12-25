@@ -1,4 +1,4 @@
-import {createAssetTools,inspectAsset,renderAsset,changedResources,reopenLegacyAsset} from './editor-assets.js';
+import {checkNewItemIdentity,createAssetTools,ensureNewItemDraft,inspectAsset,itemDetails,renderAsset,changedResources,reopenLegacyAsset,standaloneItemTemplate} from './editor-assets.js';
 import {createTraitTools} from './editor-traits.js';
 import {createOutfitTools} from './editor-outfit.js';
 import {createPetTools} from './editor-pets.js';
@@ -6,7 +6,7 @@ import {checkPose,poseFields} from './editor-pose.js';
 import {playClip} from './editor-playback.js';
 import {legacyOriginal,matchLegacyTemplate,verifyLegacyTemplate} from './editor-legacy.js';
 import {checkLocalFile,editorFileCategory,identifyLocalFile,loadLocalBreedTools,localFileFolder,localFileName,localFileNeedsBreedTools,LOCAL_FILE_FOLDERS,LOCAL_FILE_KINDS} from '../../web/petz/browser-local-files-types.js';
-import {CustomBreedError,inspectCustomBreedFile} from '../../web/petz/custom-breed-file.js';
+import {CustomBreedError,inspectCustomBreedFile,readItemModule} from '../../web/petz/custom-breed-file.js';
 import {inspectPetAppearance} from '../../web/petz/pet-save.js';
 import {indexedBitmap} from '../../web/petz/editor/preview-model.js';
 import {createSoundTools} from './editor-sounds.js';
@@ -14,7 +14,7 @@ import {createExtraTools,isExtraKind,inspectExtra,renderExtra} from './editor-ex
 import {breedsForTarget,checkKind,forTarget,hexSetup,petOutput,profile,retailVoiceEntries,targetFile,targets} from './editor-target.js';
 import {appearanceDraft,bundle,createTransfers,openBreedPreview,openItemPreview,petDraft,previewToy,transferTools} from './editor-transfer.js';
 import {petPictures,portraitTools} from './editor-portrait.js';
-import {assetHash,folders,overrideKind} from './editor-install.js';
+import {assetHash,folders} from './editor-install.js';
 import {inspectItemFile,ItemFileError,checkedItemAdjectives,itemAdjectiveFields,itemAdjectiveRange} from '../../web/petz/browser-item-file.js';
 import {trialToy} from '../../web/petz/browser-asset-trial.js';
 import {copyTrialHexOptions} from '../../web/petz/browser-asset-trial-files.js';
@@ -44,7 +44,7 @@ const petPlacement={assetId,...poseFields,stage:{type:'string',enum:['adult','ju
  paletteId:assetId,textureId:assetId,textureIndex:integer(0,255)};
 const penTools=[
  tool('inspect_item_adjectives','Read Reframed default game traits and staged overrides. Choose assetId or a stock templateId and kind. Random values show their range or choices. A missing default is unknown.',itemSelector),
- tool('edit_item_adjectives','Stage a new toy or garment revision with game traits matching the artwork. Choose assetId or a stock templateId and kind. Supply adjectives such as {"color":5,"material":9} for blue rubber. Omitted fields keep their values. Use save_draft to keep these in File Manager. Raw .toy and .clo exports omit overrides.',{...itemSelector,adjectives},['adjectives']),
+ tool('edit_item_adjectives','Stage a new toy or garment copy with game traits matching the artwork. Always creates a new standalone item on Reframed and Petz 5 rather than replacing an existing game item. Choose assetId or a stock templateId and kind, and optionally supply itemName (file stem) and an unused itemId. Supply adjectives such as {"color":5,"material":9} for blue rubber. Omitted fields keep their values. Use save_draft to keep these in File Manager. Raw .toy and .clo exports omit overrides.',{...itemSelector,itemName:{type:'string',minLength:1,maxLength:128},itemId:integer(1,65534),adjectives},['adjectives']),
  tool('save_draft','Save a copy with linked files and return its exact savedName and File Manager location. To save a linked breed separately under Breeds, use the breedAssetId from the pet as assetId. This does not install or export it.',{assetId},['assetId']),
  tool('list_drafts','List open drafts and their positions. Use folder breeds for all breeds or catz, dogz, pigz or bunnyz for one species. A pet with a linked breed includes breedAssetId. Installed files and private saves are excluded.',{folder:{type:'string',enum:draftFolders}}),
  tool('validate_asset','Check the draft and linked files for the selected game. Returns the main file size, format and SHA-256.',{assetId},['assetId']),
@@ -127,7 +127,9 @@ const idle=new AbortController().signal;
 const abortIfClosed=signal=>{if(signal.aborted)throw Error('The editor session ended.');};
 
 const limits=profile('reframed').limits;
-const moduleKind=kind=>kind==='cat'||kind==='dog'||overrideKind(kind);
+const breedKinds=['cat','dog','pig','bunny'];
+const itemKinds=['toy','clothes'];
+const moduleKind=kind=>breedKinds.includes(kind)||itemKinds.includes(kind);
 // Petz 4 uses Pig.dog and Bunny.cat. Several folders accept the same BMP.
 function openTypes(target,folder){
  const types={'.pet':'pet','.bmp':'texture','.toyz':'toy'};
@@ -353,8 +355,12 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    if(saved.paletteDraft!==undefined)asset.paletteDraft=link(saved.paletteDraft,'palette').assetId;
    if(saved.soundDraft!==undefined)asset.soundDraft=link(saved.soundDraft,'sound').assetId;
    if(saved.breedDraft!==undefined){
-    const pet=inspectPetAppearance(asset.bytes),breed=link(saved.breedDraft,pet.species);
-    if(breed.petz4||inspectCustomBreedFile(breed.name,breed.bytes).breedName.toLowerCase()!==pet.breedName.toLowerCase())
+    const pet=inspectPetAppearance(asset.bytes);
+    const breed=pending.get(saved.breedDraft);
+    if(!breed||!breedKinds.includes(breed.kind))throw Error('Missing or incompatible saved draft link.');
+    used?.add(saved.breedDraft);
+    const breedInfo=!breed.petz4&&inspectCustomBreedFile(breed.name,breed.bytes);
+    if(!breedInfo||breedInfo.species!==pet.species||breedInfo.breedName.toLowerCase()!==pet.breedName.toLowerCase())
      throw Error('The linked breed does not match the pet.');
     asset.breedDraft=breed.assetId;
    }
@@ -459,7 +465,22 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   if(mcpSessionId&&mcpSessionId!==current.sessionId)throw await sessionChangedError(mcpSessionId,current);
   mcpSessionId=current.sessionId;
  }
- const context={...templates,application,stage,get,supportFor,upload:transfers.upload,get target(){return target;}};
+ function usedIdentities(kind,excludeId){
+  const names=new Set(),ids=new Set();
+  const breedGroup=breedKinds.includes(kind);
+  for(const draft of drafts.values()){
+   if(draft.assetId===excludeId||draft.petz4||draft.previewOnly)continue;
+   if(breedGroup?!breedKinds.includes(draft.kind):draft.kind!==kind)continue;
+   names.add(draft.name.toLowerCase());
+   try{
+    const rows=readItemModule(draft.bytes).resources;
+    const rec=rows.find(r=>r.type==='10'&&r.name==='1003');
+    if(rec&&rec.size>=76)ids.add(new DataView(draft.bytes.buffer,draft.bytes.byteOffset+rec.offset,rec.size).getInt32(68,true));
+   }catch{}
+  }
+  return {names,ids};
+ }
+ const context={...templates,application,stage,get,supportFor,usedIdentities,upload:transfers.upload,get target(){return target;}};
  const pet=createPetTools(context);
  const groups=[createPetTools,createAssetTools,createSoundTools,createExtraTools,createOutfitTools,createTraitTools].map(create=>({create,tools:create(context).tools}));
  const catalog=[tool('editor_target','Read the selected game and compatibility limits.'),...groups.flatMap(group=>group.tools),...portraitTools,...transferTools,...penTools];
@@ -496,7 +517,15 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   else{
    if(asset.previewOnly)throw Error('Custom items are for preview only.');
    inspectAsset(asset);
-   if(!asset.petz4&&overrideKind(asset.kind))changedResources(asset,await templates.template(asset.kind,asset.templateId));
+   if(!asset.petz4&&breedKinds.includes(asset.kind)){
+    const info=inspectCustomBreedFile(asset.name,asset.bytes);
+    if(info.replaces!==null)throw Error('Built-in breeds cannot be replaced. Edit the draft with a new breedName and breedId.');
+   }
+   if(!asset.petz4&&itemKinds.includes(asset.kind)){
+    const originalBytes=await templates.template(asset.kind,asset.templateId);
+    changedResources(asset,originalBytes);
+    checkNewItemIdentity(asset,originalBytes);
+   }
   }
   const file=await targetFile(asset,game),linked=supportFor(asset);
   for(const item of linked){
@@ -699,7 +728,26 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    }
    if(item.previewOnly&&!item.liveTrial)throw Error('Custom items are for preview only.');
    if(values===undefined)throw Error('Supply item adjectives.');
-   return {content:[text(session.stage(item))]};
+   let next=item;
+   if(target==='petz4'||item.previewOnly){
+    if(toolArgs.itemName!==undefined||toolArgs.itemId!==undefined)throw Error('Choose a Petz 5 or Reframed item template to set itemName or itemId.');
+   }else{
+    if(!standaloneItemTemplate(item.kind,item.templateId))throw Error('This template cannot be made into a separate item. Choose one from list_asset_templates.');
+    let original;
+    if(id===undefined)original=item;
+    else{
+     const row=(await templates.templates(item.kind)).find(entry=>entry.id===item.templateId);
+     if(!row)throw Error('Unknown item template.');
+     original={kind:item.kind,templateId:item.templateId,name:row.name,bytes:await templates.template(item.kind,item.templateId)};
+    }
+    next=ensureNewItemDraft(context,item,original,{itemName:toolArgs.itemName,itemId:toolArgs.itemId});
+   }
+   const staged=session.stage(next);
+   if(!next.petz4&&!next.previewOnly){
+    const details=itemDetails(next.bytes);
+    if(details)Object.assign(staged,details);
+   }
+   return {content:[text(staged)]};
   }
   if(name==='save_draft'){
    if(!saveDraft)throw Error('File Manager is unavailable.');

@@ -1,4 +1,4 @@
-import {folders,overrideKind} from './editor-install.js';
+import {folders} from './editor-install.js';
 import {paletteFileName} from '../../web/shared/browser-palette-file.js';
 import {copyTrialHexOptions} from '../../web/petz/browser-asset-trial-files.js';
 import {BROWSER_PET_EDITOR_AGES} from '../../web/petz/browser-pet-editor-options.js';
@@ -21,19 +21,35 @@ function trialBytes({bytes,trialStage}){
 }
 
 export async function trialConfiguration(pet,toy,templates,support=[],items=[],hexOptions){
- const files=[],names=new Set(),assetOverrides=new Map();
+ const files=[],names=new Set(),assetOverrides=new Map(),garmentByTemplate=new Map();
  const toyFile=toy&&(toy.petz4||toy.previewOnly)?{name:toy.name,bytes:toy.bytes.slice()}:undefined;
  if(toyFile&&toy.adjectives)toyFile.adjectives={...toy.adjectives};
  for(const asset of toy&&!toy.stock&&!toyFile?[toy,...support]:support){
   if(asset.petz4)throw Error('Petz 4 templates are for export only.');
   const {kind,name,templateId,bytes}=asset;
-  if(overrideKind(kind)){
-   if((kind==='toy'&&asset!==toy)||assetOverrides.has(templateId))throw Error('Select one appearance per item. Pass a toy using toyId.');
+  if(kind==='toy'){
+   if(asset!==toy||assetOverrides.has(templateId))throw Error('Select one appearance per item. Pass a toy using toyId.');
    const original=await templates.template(kind,templateId);
    assetOverrides.set(templateId,changedResources(asset,original));
+  }else if(kind==='clothes'){
+   const original=await templates.template(kind,templateId);
+   const resources=changedResources(asset,original);
+   const stockFile=templateId?.split('/').pop()??'';
+   if(name.toLowerCase()===stockFile.toLowerCase()){
+    if(assetOverrides.has(templateId))throw Error('Select one appearance per item. Pass a toy using toyId.');
+    assetOverrides.set(templateId,resources);
+   }else{
+    const key='clothes/'+name.toLowerCase();
+    if(names.has(key))throw Error('Use distinct breeds, textures, palettes, voices or garments as trial support files.');
+    names.add(key);
+    files.push({folder:'clothes',name,bytes:bytes.slice(),...(asset.adjectives?{adjectives:{...asset.adjectives}}:{})});
+    const list=garmentByTemplate.get(templateId.toLowerCase())??[];
+    list.push('Clothes/'+name);
+    garmentByTemplate.set(templateId.toLowerCase(),list);
+   }
   }else{
    const folder=folders[kind],key=folder+'/'+name.toLowerCase();
-   if(!['cat','dog','palette','texture','sound'].includes(kind)||names.has(key))throw Error('Use distinct breeds, textures, palettes, voices or appearances as trial support files.');
+   if(!['cat','dog','pig','bunny','palette','texture','sound'].includes(kind)||names.has(key))throw Error('Use distinct breeds, textures, palettes, voices or appearances as trial support files.');
    if((kind==='palette'||kind==='sound')&&files.some(file=>file.folder===folder))throw Error('Choose one palette and one voice per trial.');
    names.add(key);
    files.push({folder,name,bytes:bytes.slice(),...(asset.transparentIndex===253?{transparentIndex:253}:{})});
@@ -62,8 +78,13 @@ export async function trialConfiguration(pet,toy,templates,support=[],items=[],h
    }
    return paletteFileName(name);
   }
+  const resolveItem=id=>{
+   if(toy&&!toy.stock&&!toyFile&&id.toLowerCase()===('toyz/'+toy.name).toLowerCase())return toy.templateId;
+   const custom=garmentByTemplate.get(id.toLowerCase());
+   return custom?.length===1?custom[0]:id;
+  };
   assetTrial.itemPalettes=items.map(({templateId,palette,addballz})=>({
-   templateId,palette:addPalette(palette),addballz:addPalette(addballz)
+   templateId:resolveItem(templateId),palette:addPalette(palette),addballz:addPalette(addballz)
   }));
  }
  return {desktopBuild:true,desktopAssetEditor:true,assetOverrides,assetTrial};

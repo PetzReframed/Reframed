@@ -850,6 +850,7 @@ async def check(page, origin, bundle_path, out):
     wardrobe = (await call('list_asset_templates', kind='clothes'))['templates']
     sweater = next(row for row in wardrobe if row['name'] == 'Black Sweater.clo')
     garment = await call('edit_asset', kind='clothes', templateId=sweater['id'], colors=[{'from': 35, 'to': 145}])
+    assert garment['name'] != 'Black Sweater.clo' and garment['itemId'] >= 17000
     exported = await call('export_asset', assetId=garment['assetId'])
     assert exported['nextOffset'] is None
     upload = await call('upload_chunk', size=exported['size'], data=exported['data'])
@@ -1170,7 +1171,7 @@ async def check(page, origin, bundle_path, out):
     assert await selected.locator('[data-column=type]').inner_text() == 'Clothes'
     await dialog.get_by_role('button', name='Install…', exact=True).click()
     await dialog.get_by_role('button', name='Install', exact=True).click()
-    await dialog.get_by_role('status').filter(has_text='Appearance saved').wait_for()
+    await dialog.get_by_role('status').filter(has_text='Added to File Manager').wait_for()
     close_editor = dialog.get_by_role('button', name='Close', exact=True).last
     await mute.click()
     await close_editor.click()
@@ -1266,8 +1267,7 @@ async def check(page, origin, bundle_path, out):
     await start.wait_for()
     assert await rows.count() == 1
     assert garment['name'] in await selected.inner_text()
-    await dialog.get_by_role('button', name='Restore Original').click()
-    await dialog.get_by_role('status').filter(has_text='Original restored').wait_for()
+    assert not await dialog.get_by_role('button', name='Restore Original').is_visible()
     await close_editor.click()
     await dialog.wait_for(state='detached')
     assert await primary.evaluate(ROOM) == home

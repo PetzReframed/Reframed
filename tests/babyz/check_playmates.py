@@ -6,7 +6,46 @@ from tests.shared import browser_launch_guard  # noqa: F401
 from playwright.sync_api import expect
 
 
+DIALOG_OPENERS = {
+    "babies": ("babies-menu", "#house-manage-babies-open", "#house-babies"),
+    "playmates": ("babies-menu", "#house-playmates-open", "#house-playmates-dialog"),
+    "grandma": ("babies-menu", "#house-grandma-open", "#house-grandma-dialog"),
+    "code": ("babies-menu", "#house-code-open", "#house-code-dialog"),
+    "speech": ("speech-menu", "#house-speech-open", "#house-speech"),
+    "help": ("help-menu", "#house-help-open", "#house-help"),
+}
+
+
+def wait_house_ready(page):
+    """Wait until the lazy house payload has mounted, run its modules and fired babyz-house-ready."""
+    expect(page.locator("#babyz-start-host")).to_have_count(0, timeout=60000)
+    expect(page.locator("html")).to_have_attribute("data-babyz-house-ready", "true", timeout=60000)
+
+
+def start_babyz(page, *, touch=False):
+    """Verify the Petz/Oddballz-style start screen and launch Babyz Reframed."""
+    host = page.locator("#babyz-start-host")
+    expect(host).to_be_visible()
+    expect(page.locator("section.house-room")).to_have_count(0)
+    run = host.get_by_role("button", name="Run")
+    expect(run).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
+    if touch:
+        run.tap()
+    else:
+        run.click()
+    wait_house_ready(page)
+
+
 def open_menu(page, name):
+    if name in DIALOG_OPENERS:
+        menu, button, dialog_id = DIALOG_OPENERS[name]
+        dialog = page.locator(dialog_id)
+        if not dialog.is_visible():
+            open_menu(page, menu)
+            page.locator(button).click()
+        expect(dialog).to_be_visible()
+        return
     panel = page.locator(f"#house-{name}")
     if not panel.is_visible():
         page.locator(f'button[popovertarget="house-{name}"]').click()
@@ -19,10 +58,8 @@ def open_menu(page, name):
 
 
 def apply_guests(page, names, playing, room="Playroom"):
-    open_menu(page, "babies")
+    open_menu(page, "playmates")
     form = page.locator("#babyz-playmates")
-    if not form.is_visible():
-        page.get_by_text("Play Together", exact=True).click()
     expect(form.locator("input[type=checkbox]")).to_have_count(2)
     for name in names:
         option = form.get_by_label(name, exact=True)
@@ -30,7 +67,7 @@ def apply_guests(page, names, playing, room="Playroom"):
         option.set_checked(playing)
     with page.expect_navigation(timeout=60000):
         form.locator("button[type=submit]").click()
-    expect(page.locator('[data-babyz-loader="true"]')).to_have_count(0, timeout=60000)
+    wait_house_ready(page)
     expect(page.locator("#house-room")).to_have_text(room)
 
 
@@ -125,22 +162,19 @@ def check_playmates(browser, house, *, visit, name_baby, seat_in_kitchen):
     try:
         page.clock.install()
         page.goto(house, timeout=60000)
-        run = page.locator('[data-babyz-loader="true"] button.run-button')
-        if run.count():
-            run.click()
-        expect(page.locator('[data-babyz-loader="true"]')).to_have_count(0, timeout=60000)
+        start_babyz(page)
         expect(page.locator("#house-room")).to_have_text("Playroom")
         first = name_baby(page, "playroom")
         active, twin = baby_name("leader"), baby_name("sibling")
-        open_menu(page, "babies")
-        page.get_by_text("Adopt with a code", exact=True).click()
+        open_menu(page, "code")
         page.locator("#babyz-code").fill(TWIN_CODE)
         page.locator("#babyz-code-name").fill(active)
         page.locator("#babyz-code-twin").fill(twin)
-        page.locator("#babyz-code-form button").click()
+        page.locator("#babyz-code-form button[type=submit]").click()
         expect(page.locator("#adoption-names")).to_have_text(active + " and " + twin)
         with page.expect_navigation(timeout=60000):
             page.locator("#adoption-confirm").click()
+        wait_house_ready(page)
         expect(page.locator("#babyz-stock-name")).to_have_value(active)
         guests = (first, twin)
         pair = page.locator('.scene[data-room="Playroom"]')
@@ -149,21 +183,18 @@ def check_playmates(browser, house, *, visit, name_baby, seat_in_kitchen):
         expect(pair.locator("use[data-playmate]")).to_be_visible()
         expect(page.locator("#second-chair")).not_to_have_attribute("display", "none")
         # The house joins the playmates on the document event. Read their private groups
-        # when that event reaches the window, before either entry clock can advance.
+        # when the mounted house is ready, before either entry clock can advance.
         page.add_init_script("""document.addEventListener("babyz-bind-playmate", ({detail}) => {
             window.guestDocument = detail.doc;
         }, {once: true});
-        function recordGuestEntries() {
-            if (!document.getElementById("babyz-house")) return;
-            window.removeEventListener("DOMContentLoaded", recordGuestEntries);
+        document.addEventListener("babyz-house-ready", () => {
             window.guestEntries = [1, 2].map(index => {
                 const selector = '.scene[data-room="Playroom"] use[data-playmate="playmate' + index + '-"]';
                 const href = document.querySelector(selector)?.getAttribute("href");
                 const frame = href && document.getElementById(href.slice(1));
                 return frame && [href, frame.dataset.states, !!frame.dataset.liveFrame, !!frame.dataset.pickupSequence];
             });
-        }
-        window.addEventListener("DOMContentLoaded", recordGuestEntries)""")
+        }, {once: true})""")
         apply_guests(page, (first,), True)
         entries = page.evaluate("window.guestEntries")
         assert entries == [["#playmate1-idle-2-0", "2,2", True, True],
@@ -189,7 +220,7 @@ def check_playmates(browser, house, *, visit, name_baby, seat_in_kitchen):
         twin = renamed
         guests = (first, twin)
         see_group(page, guests)
-        page.locator("#house-help-open").click()
+        open_menu(page, "help")
         learning = page.locator("#babyz-progress summary")
         expect(learning).to_have_count(3)
         assert sorted(learning.all_text_contents()) == sorted(f"What can {name} do?" for name in (active, *guests))
@@ -248,6 +279,7 @@ def check_playmates(browser, house, *, visit, name_baby, seat_in_kitchen):
         # Reopen the house without the temporary state a previous tab could pass on.
         page.evaluate("sessionStorage.clear()")
         page.reload(timeout=60000)
+        start_babyz(page)
         expect(page.locator("#babyz-stock-name")).to_have_value(active)
         see_group(page, guests)
         apply_guests(page, guests, False)
@@ -292,12 +324,11 @@ def check_playmates(browser, house, *, visit, name_baby, seat_in_kitchen):
         # moving seat anchor before the house reloads with the next baby.
         now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
         page.clock.pause_at(now + timedelta(seconds=1))
-        open_menu(page, "babies")
-        page.get_by_text("Grandma's House", exact=True).click()
+        open_menu(page, "grandma")
         expect(page.locator("#babyz-grandma-home option:checked")).to_have_text(active)
         page.once("dialog", lambda dialog: dialog.accept())
         page.locator("#babyz-grandma-send").click()
-        expect(page.locator("#house-babies")).to_be_hidden()
+        expect(page.locator("#house-grandma-dialog")).to_be_hidden()
         expect(scene.locator("[data-pickup-hand]")).to_have_count(2)
         anchor = """pose => {
           const frame = document.getElementById(pose.getAttribute("href").slice(1));
@@ -312,6 +343,7 @@ def check_playmates(browser, house, *, visit, name_baby, seat_in_kitchen):
         assert left < x and up < y, (x, y, left, up)
         with page.expect_navigation(timeout=60000):
             page.clock.resume()
+        wait_house_ready(page)
         expect(page.locator("#babyz-grandma-list option:checked")).to_have_text(active)
         expect(page.locator("#babyz-stock-list option")).to_have_count(2)
         assert not errors, errors[:5]

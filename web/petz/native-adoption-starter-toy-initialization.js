@@ -104,7 +104,9 @@ export function createNativeAdoptionStarterToyInitialization(world){
   // Run the original draws even for overridden fields. Restored items
   // keep the values in the save, just as they do in InitToyExtraCode.
   if((Number(first)&255)&&world.editorItemAdjectives){
-   for(const [index,value] of world.editorItemAdjectives(s.field0.module))
+   const library=s.field4,handles=!library?null:createNativeResourceLibrary(world).handles(library);
+   const module=(nativeRuntimeMemoryFor(handles)?.pointerWords(handles)??handles)?.[0]??s.field0.module;
+   for(const [index,value] of world.editorItemAdjectives(module))
     invoke(actor,s.field0,0x190,index,value);
   }
   use('registerNativeStarterToy',a=>createNativePetUtilitySprites(a,world).register(a),actor);

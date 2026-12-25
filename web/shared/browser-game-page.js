@@ -59,15 +59,15 @@ const decodedLoadingPictures=new Map();
 
 // Decodes a JPEG XL loading picture once per URL via the shared picture codec worker and paints it onto a canvas.
 // Failures leave the framed card and progress bar working without blocking game startup.
-function loadJxlPicture(url,fetchImpl){
+function loadJxlPicture(url,fetchImpl,loadPictureKeeper){
  let pending=decodedLoadingPictures.get(url);
  if(!pending){
   pending=(async()=>{
    const response=await fetchImpl(url);
    if(!response.ok)throw Error(`HTTP ${response.status}`);
    const bytes=new Uint8Array(await response.arrayBuffer());
-   const {browserPictureKeeper}=await import('./browser-picture-keep.js');
-   return browserPictureKeeper().chosen(bytes);
+   const keeper=loadPictureKeeper?await loadPictureKeeper():(await import('./browser-picture-keep.js')).browserPictureKeeper();
+   return keeper.chosen(bytes);
   })();
   decodedLoadingPictures.set(url,pending);
   pending.catch(()=>{if(decodedLoadingPictures.get(url)===pending)decodedLoadingPictures.delete(url);});
@@ -75,12 +75,12 @@ function loadJxlPicture(url,fetchImpl){
  return pending;
 }
 
-function paintLoadingPicture(canvas,url,view){
+function paintLoadingPicture(canvas,url,view,loadPictureKeeper){
  const fetchImpl=typeof view?.fetch==='function'?view.fetch.bind(view):globalThis.fetch?.bind(globalThis);
  if(typeof fetchImpl!=='function'||typeof canvas?.getContext!=='function')return;
  const ImageDataCtor=view?.ImageData??globalThis.ImageData;
  if(typeof ImageDataCtor!=='function')return;
- void loadJxlPicture(url,fetchImpl).then(image=>{
+ void loadJxlPicture(url,fetchImpl,loadPictureKeeper).then(image=>{
   if(!image?.rgba)return;
   const ctx=canvas.getContext('2d');
   if(!ctx)return;
@@ -90,7 +90,7 @@ function paintLoadingPicture(canvas,url,view){
  }).catch(()=>{});
 }
 
-export function createBrowserGameFrame(doc,{t,gameLabel,icon=null,loadingPicture=null,loadingBarBottom=null,loadingBarInset=null,fill=false}){
+export function createBrowserGameFrame(doc,{t,gameLabel,icon=null,loadingPicture=null,loadingBarBottom=null,loadingBarInset=null,loadPictureKeeper=null,fill=false}){
  const view=doc.defaultView;
  const page=doc.createElement('main'),start=doc.createElement('button'),viewport=doc.createElement('div'),workspace=doc.createElement('div'),overlay=doc.createElement('div'),progress=doc.createElement('p');
  // The start button shows the game icon (web/icons, drawn by tools/petz/make_site_icons.py) in place of the word: the
@@ -106,7 +106,7 @@ export function createBrowserGameFrame(doc,{t,gameLabel,icon=null,loadingPicture
  // the viewport's top, whose overflow clips the main window's caption strip, so the menu bar is the game's top edge.
  Object.assign(page.style,{maxWidth:'1056px',boxSizing:'border-box',padding:'16px',margin:'0 auto'});Object.assign(viewport.style,{overflow:'auto',width:'100%',position:'relative',marginBottom:'8px'});viewport.dataset.gameView='true';Object.assign(workspace.style,{position:'relative',width:'1024px',height:'768px',marginTop:-BROWSER_GAME_TOP+'px',background:'#285b60',overflow:'hidden'});workspace.setAttribute('aria-label',gameLabel);
  if(fill){fillBrowserGamePage(page,viewport);Object.assign(workspace.style,{width:'100%',height:`calc(100% + ${BROWSER_GAME_TOP}px)`});}
- Object.assign(overlay.style,{position:'absolute',inset:'0',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:'16px',pointerEvents:'none',zIndex:'20'});
+ Object.assign(overlay.style,{position:'absolute',inset:'0',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:'16px',pointerEvents:'none',zIndex:'20',containerType:'size'});
  Object.assign(start.style,{pointerEvents:'auto',font:'bold 20px Tahoma, sans-serif',padding:'12px 48px',cursor:'pointer'});
  Object.assign(progress.style,{margin:'0',padding:'8px 14px',maxWidth:'90%',background:'#000b',color:'#fff',font:'14px Tahoma, sans-serif',borderRadius:'4px',textAlign:'center'});
  // Loading indicator (port addition, key toolbar.loading_indicator): in compact mode (scene travel) a 16 px ring sits
@@ -122,7 +122,7 @@ export function createBrowserGameFrame(doc,{t,gameLabel,icon=null,loadingPicture
   bar.append(barFill);progress.append(picture,bar);
   if(loadingBarBottom)progress.style.setProperty?.('--loading-bar-bottom',loadingBarBottom);
   if(loadingBarInset)progress.style.setProperty?.('--loading-bar-inset',loadingBarInset);
-  paintLoadingPicture(picture,loadingPicture,view);
+  paintLoadingPicture(picture,loadingPicture,view,loadPictureKeeper);
  }
  function setLoading(text,{splash=Boolean(loadingPicture),fraction=null,bottom=false}={}){
   const useSplash=Boolean(splash&&loadingPicture);
@@ -145,7 +145,7 @@ export function createBrowserGameFrame(doc,{t,gameLabel,icon=null,loadingPicture
  // disabled look and the focus outline of the page's plain buttons, at no weight (:where) so a page's own rules stand.
  if(typeof view.CSSStyleSheet==='function'){const css=new view.CSSStyleSheet();css.replaceSync('.petz-loading-indicator{display:inline-block;box-sizing:border-box;width:16px;height:16px;margin:0 8px 0 0;vertical-align:-3px;border:2px solid #fff6;border-top-color:#fff;border-radius:50%;will-change:transform;animation:petz-loading-turn .9s linear infinite}.petz-loading-indicator[hidden]{display:none}@keyframes petz-loading-turn{to{transform:rotate(360deg)}}@keyframes petz-loading-pulse{to{opacity:.3}}@keyframes petz-loading-sweep{from{transform:translateX(-15%)}to{transform:translateX(210%)}}@media (prefers-reduced-motion:reduce){.petz-loading-indicator{border-color:#fff;will-change:opacity;animation:petz-loading-pulse 1.2s ease-in-out infinite alternate}}'
   +'.petz-loading-picture,.petz-loading-bar{display:none}'
-  +'[data-loading-mode="splash"]{box-sizing:border-box;position:relative;width:min(406px,100%,calc((100dvh - 32px) * 406 / 396));max-width:100%!important;aspect-ratio:406/396;padding:0!important;border:1px solid #000;border-radius:0!important;background:#285b60!important;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.45)}'
+  +'[data-loading-mode="splash"]{box-sizing:border-box;position:relative;width:min(406px,100%,calc((100dvh - 32px) * 406 / 396));width:min(406px,100%,calc((100cqh - 24px) * 406 / 396));max-width:100%!important;aspect-ratio:406/396;padding:0!important;border:1px solid #000;border-radius:0!important;background:#285b60!important;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.45)}'
   +'[data-loading-mode="splash"] .petz-loading-indicator{display:none}'
   +'[data-loading-mode="splash"] .petz-loading-picture{display:block;width:100%;height:100%;opacity:0;transition:opacity .12s ease-out;user-select:none;pointer-events:none}'
   +'[data-loading-mode="splash"] .petz-loading-picture[data-loaded="true"]{opacity:1}'

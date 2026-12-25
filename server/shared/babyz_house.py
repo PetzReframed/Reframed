@@ -4,7 +4,6 @@ from pathlib import Path
 import re
 
 HOUSE_MARKER = 'stock-house.sha256'
-BABYZ_HOUSE_PAGE = '/babyz/house.html'
 ASSET_TYPES = {'js': 'text/javascript', 'mjs': 'text/javascript', 'css': 'text/css',
                'png': 'image/png', 'wav': 'audio/wav', 'json': 'application/json', 'flac': 'audio/flac'}
 ASSET_LIMIT = 32768
@@ -34,8 +33,8 @@ def referenced_assets(page):
 
 def stock_page_digest(page, marker):
     digest = hashlib.sha256(page).hexdigest()
-    if (marker.strip() != digest.encode('ascii') or b'id="babyz-stock-form"' not in page or
-            b'id="babyz-saved-baby"' in page):
+    stock = b'id="babyz-stock-form"' in page or b'data-babyz-stock-house="true"' in page
+    if marker.strip() != digest.encode('ascii') or not stock or b'id="babyz-saved-baby"' in page:
         raise ValueError('Expected the stock house from the Babyz asset build')
     return digest
 
@@ -70,13 +69,6 @@ def load_stock_house(directory):
     if not marker.is_file() or marker.resolve() != root.resolve() / HOUSE_MARKER:
         raise ValueError('Expected the stock house from the Babyz asset build')
     stock_page_digest(routes['/babyz/'][0], marker.read_bytes())
-    return routes
-
-
-def stock_house_web_routes(directory):
-    """Serve the verified stock house at /babyz/house.html behind the lightweight /babyz/ loader page."""
-    routes = load_stock_house(directory)
-    routes[BABYZ_HOUSE_PAGE] = routes.pop('/babyz/')
     return routes
 
 

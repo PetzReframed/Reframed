@@ -228,3 +228,18 @@ test('a trial rejects unsupported, mismatched, unsafe and duplicate file entries
   await assert.rejects(prepareDesktopAssetTrial({...settings,assetTrial:{...settings.assetTrial,files}}));
  }
 });
+
+test('a trial validates standalone custom garments and rejects stock replacements or unsupported item palettes',async()=>{
+ const settings=config();
+ const garment={folder:'clothes',name:'Cozy.clo',bytes:Uint8Array.of(1,2,3),adjectives:{color:5,material:9}};
+ settings.assetTrial.files=[garment];
+ const validPrepare=async(name,bytes)=>{
+  assert.equal(name,garment.name);
+  assert.deepEqual(bytes,garment.bytes);
+  return {info:{kind:'clothes',name,container:'Clothes/'+name,path:'C:\\Petz\\Resource\\Clothes\\'+name,id:21001,originalId:15019,templateId:'Clothes/Black Sweater.clo',replaces:null},resources:[]};
+ };
+ const trial=await prepareDesktopAssetTrial(settings,validPrepare);
+ assert.equal(trial.toy,'Toyz/Tennis Ball.toy');
+ await assert.rejects(prepareDesktopAssetTrial(settings,async()=>({info:{kind:'clothes',name:'Black Sweater.clo',replaces:'Black Sweater.clo'},resources:[]})),/standalone clothing/);
+ await assert.rejects(prepareDesktopAssetTrial({...settings,assetTrial:{toy:'Toyz/Tennis Ball.toy',files:[garment]}},validPrepare),/textures and item palettes/);
+});
