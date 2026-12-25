@@ -417,7 +417,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   loadBackup = () => import("./backup.mjs"), reload = () => doc.location.reload(), download = file => downloadFile(doc, file),
   confirm = message => doc.defaultView.confirm(message), bindPlaymates = bindHousePlaymates, bindFiles = bindBabyzLocalFiles,
   playmateId, houseFirst, trackWrite, liveVisits = new Map(), continuing, partnerIds,
-  now = () => Math.floor(Date.now() / 1000), random = () => Math.floor(Math.random() * 32768)}) {
+  now = () => Math.floor(Date.now() / 1000), random = () => crypto.getRandomValues(new Uint16Array(1))[0] & 0x7fff}) {
   const section = doc.getElementById("babyz-storage");
   const companion = playmateId !== undefined;
   if (!section) return null;
