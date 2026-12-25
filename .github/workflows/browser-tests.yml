@@ -191,7 +191,7 @@ jobs:
         timeout-minutes: 3
         run: python -m tests.oddballz.check_browser_authored_playpen
       - name: Check authored egg age and visit records in browser IndexedDB
-        if: !cancelled() && steps.setup.outcome == 'success'
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         timeout-minutes: 3
         run: python -m tests.oddballz.check_browser_authored_playpen --egg-aging
 
@@ -261,7 +261,8 @@ jobs:
             --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr \
             "${suites[@]}"
       - name: Exercise the desktop bundle with isolated workers
-        if: &petz_browser !cancelled() && steps.prepare.outcome == 'success'
+        if: &petz_browser >-
+          !cancelled() && steps.prepare.outcome == 'success'
         run: |
           node tools/shared/build_desktop_editor.mjs "$RUNNER_TEMP/payload"
           set -o pipefail

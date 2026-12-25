@@ -904,6 +904,9 @@ class ImageInputsTests(unittest.TestCase):
                     continue
                 with self.subTest(workflow=path.name, uses=uses):
                     self.assertRegex(uses, r'^[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$')
+            for lineno, line in enumerate(text.splitlines(), 1):
+                with self.subTest(workflow=path.name, line=lineno):
+                    self.assertNotRegex(line, r'^\s*if:\s+(?:&\w+\s+)?!', 'Unquoted YAML scalar starting with ! is parsed as a tag')
 
     def test_python_version_is_the_same_in_the_image_and_in_every_workflow(self):
         found = {'Dockerfile': re.findall(r'(?m)^FROM python:(\d+\.\d+)', (ROOT / 'Dockerfile').read_text(encoding='utf-8'))}
