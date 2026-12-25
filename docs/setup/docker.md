@@ -435,10 +435,6 @@ registry login, push or package request; only a default-branch or version-tag ru
 image its own job checked. Pull requests whose changed paths cannot reach the image skip that job. The required check
 is `pr-gate`. See [Image checks on pull requests](ci.md#image-checks-on-pull-requests).
 
-The optional independent [approved-assets smoke check](ci.md#approved-assets-deployment-check)
-uses a protected environment, self-hosted Linux runner and external
-`PETZ_APPROVED_ASSETS_DIR`. Those prerequisites apply only to that manual check.
-
 Runtime files are hash-validated at startup and never extracted during gameplay.
 The Python server also accepts a full imported asset directory for direct local
 use; production Compose uses the files included in its image.
@@ -703,6 +699,5 @@ Local unit tests and release checks are separate from Docker and hosted deployme
 
 Image builds, GHCR publication, Linux volume permissions and the app-only
 container topology are verified by their Actions and deployment runs rather
-than local unit tests. The private runtime workflow additionally checks approved
-assets, report persistence and both browser runtimes. Your Nginx/TLS deployment
-is a separate integration boundary; see [CI prerequisites](ci.md#approved-assets-deployment-check).
+than local unit tests. Your Nginx/TLS deployment is a separate integration
+boundary. See [publishing the app image](ci.md#publishing-the-app-image).
