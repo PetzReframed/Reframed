@@ -44,11 +44,14 @@ export function openCaseTextColorPicker(opener,setting,t,singleBackground=null){
    const column=el('div');column.append(el('span',t(key)),chip,code);sample.append(column);
   }
  }
- const draft=setting.value,parts=el('div');
+ const draft={...setting.value},parts=el('div');
  parts.className='case-color-parts';parts.setAttribute('role','group');parts.setAttribute('aria-label',title);
- const theme=()=>caseControlColors(caseButtonOverrides(draft),{fill:[11,96,158],glyph:[255,255,255],edge:[88,194,243]});
+ const allowTransparent=singleBackground?.allowTransparent===true;
+ const fallbackRgb=caseTextRgb(singleBackground?.fallbackColor)??[11,96,158];
+ const theme=()=>caseControlColors(caseButtonOverrides(draft),{fill:fallbackRgb,glyph:[255,255,255],edge:[88,194,243]});
  const channels={text:'glyph',background:'fill',divider:'edge'};
- let active=singleBackground?'background':'text',rgb=theme()[channels[active]],hsv=rgbToHsv(rgb);
+ const isTransparent=()=>allowTransparent&&draft[active]==='transparent';
+ let active=singleBackground?'background':'text',rgb=isTransparent()?fallbackRgb.slice():theme()[channels[active]],hsv=rgbToHsv(rgb);
  const choices=singleBackground?[]:Object.keys(channels).map(part=>{
   const chip=el('span'),b=button(t('caseText.color.'+part),()=>{
    if(!form.reportValidity())return;
@@ -57,7 +60,7 @@ export function openCaseTextColorPicker(opener,setting,t,singleBackground=null){
   chip.className='nd-sunken';b.prepend(chip);parts.append(b);return {part,b,chip};
  });
  function selectColor(){
-  rgb=theme()[channels[active]];hsv=rgbToHsv(rgb);update();
+  rgb=isTransparent()?fallbackRgb.slice():theme()[channels[active]];hsv=rgbToHsv(rgb);update();
  }
  const field=(name,type,max)=>{
   const label=el('label',name),input=el('input');input.type=type;
@@ -68,14 +71,27 @@ export function openCaseTextColorPicker(opener,setting,t,singleBackground=null){
  const rgbInputs=['R','G','B'].map(name=>field(name,'number',255));
  const hsvInputs=[['H°',360],['S %',100],['V %',100]].map(([name,max])=>field(name,'number',max));
  const brightness=field(t('caseText.color.brightness'),'range',100);
+ let transparentBox=null;
+ if(allowTransparent){
+  const label=el('label');label.className='nd-check case-color-transparent';
+  transparentBox=el('input');transparentBox.type='checkbox';
+  label.append(transparentBox,el('span',t('caseText.color.transparent')));
+  fields.append(label);
+  transparentBox.addEventListener('change',()=>{
+   draft[active]=transparentBox.checked?'transparent':hexOf(rgb);
+   update();
+  });
+ }
  function update(source=null){
-  const color=hexOf(rgb),angle=hsv.h*Math.PI/180;
+  const transparent=isTransparent(),color=hexOf(rgb),angle=hsv.h*Math.PI/180;
+  if(transparentBox)transparentBox.checked=transparent;
   if(source!==hex)hex.value=color.slice(1);
   hex.setCustomValidity('');
   rgbInputs.forEach((input,i)=>{if(input!==source)input.value=String(rgb[i]);});
   const values=[hsv.h,hsv.s*100,hsv.v*100].map(Math.round);
   hsvInputs.forEach((input,i)=>{if(input!==source)input.value=String(values[i]);});
   brightness.value=String(values[2]);
+  marker.hidden=transparent;
   marker.style.left=(50+50*hsv.s*Math.sin(angle))+'%';marker.style.top=(50-50*hsv.s*Math.cos(angle))+'%';
   wheel.style.setProperty('--case-shade',String(1-hsv.v));
   const colors=theme();
@@ -83,8 +99,9 @@ export function openCaseTextColorPicker(opener,setting,t,singleBackground=null){
    b.setAttribute('aria-pressed',String(active===part));
    chip.style.backgroundColor=hexOf(colors[channels[part]]);
   }
+  preview.dataset.transparent=String(transparent);
   preview.style.color=hexOf(colors.glyph);
-  preview.style.backgroundColor=hexOf(colors.fill);
+  preview.style.backgroundColor=transparent?'transparent':hexOf(colors.fill);
   preview.style.setProperty('--case-divider',hexOf(colors.edge));
   if(classicRgb){
    selectedCode.textContent=color;

@@ -9,7 +9,7 @@ import {NATIVE_GARMENT_RESOURCE_INVENTORY} from './native-garment-resource-inven
 import {caseTextRgb} from './browser-case-text-color.js';
 import {drainTrialScene,removeTrialToy} from './browser-asset-trial-cleanup.js';
 import {prepareDesktopAssetTrial,prepareDraftBreed} from './browser-asset-trial-files.js';
-import {openTrialScene,spawnTrialToy} from './browser-asset-trial-scene.js';
+import {captureTrialFrame,openTrialScene,spawnTrialToy} from './browser-asset-trial-scene.js';
 
 // These primary sprites can be placed on the floor and removed with their
 // actor. Fixtures and toys with their own room state need separate setup.
@@ -51,14 +51,14 @@ export function createBrowserAssetTrial(context){
  let pen=null,session=null;
  async function open(background){
   if(pen)throw Error('The Test Pen is already open.');
-  const rgb=caseTextRgb(background);
-  if(!rgb)throw Error('Expected a six-digit Test Pen background color.');
+  const fill=background==='transparent'?'transparent':caseTextRgb(background);
+  if(!fill)throw Error('Expected "transparent" or a six-digit Test Pen background color.');
   if(!canStart())throw Error('Return to a running room before opening the Test Pen.');
   const p=pen={};
   try{
    p.opening=atRest(async()=>{
     p.scene=openTrialScene(context);
-    try{paintBackground(context,rgb);}
+    try{paintBackground(context,fill);}
     catch(error){await p.scene.close();throw error;}
    });
    await p.opening;
@@ -181,9 +181,17 @@ export function createBrowserAssetTrial(context){
   catch(error){await stop();throw error;}
   if(!s.ready){await stop();throw Error('The Test Pen trial was interrupted.');}
  }
+ async function capture(){
+  const s=session;
+  if(!s?.ready||s.stopping||world.global66a820!==s.scene.area)throw Error('The live Playpen is no longer available.');
+  return atRest(()=>{
+   if(session!==s||!s.ready||s.stopping||world.global66a820!==s.scene.area)throw Error('The live Playpen is no longer available.');
+   return captureTrialFrame(context);
+  });
+ }
  // In a main-thread game the window owns the latest drawing directly.
  function frameSource(){return context.windows.canvas(world.getShlGlobals().field540);}
- return {open,close,run,stop,setPaused,makeTemplate,frameSource,get active(){return !!pen;},get ready(){return session?.ready===true&&session.scene.area===world.global66a820;}};
+ return {open,close,run,stop,setPaused,capture,makeTemplate,frameSource,get active(){return !!pen;},get ready(){return session?.ready===true&&session.scene.area===world.global66a820;}};
 }
 
 export function prepareTrialPlaypen(context,{actor,toy},background){
@@ -199,11 +207,24 @@ export function prepareTrialPlaypen(context,{actor,toy},background){
 }
 
 // Both the empty room and the live draft use the Playpen's private 24-bit tile.
-function paintBackground({world,heap},[red,green,blue]){
+function paintBackground({world,heap},background){
  const stage=world.global668e30,surface=stage.field4,pixels=heap.bytes(surface.field94);
- for(let y=0;y<surface.field18;y++){
-  for(let i=y*surface.field1c,end=i+surface.field14*3;i<end;i+=3){
-   pixels[i]=blue;pixels[i+1]=green;pixels[i+2]=red;
+ const width=surface.field14,height=surface.field18,stride=surface.field1c;
+ if(background==='transparent'){
+  // Paint an 8px checkerboard (#d8d8d8 and #ffffff) matching the preview backdrop.
+  for(let y=0;y<height;y++){
+   const row=y*stride,band=(y>>3)&1;
+   for(let x=0,i=row;x<width;x++,i+=3){
+    const shade=((x>>3)&1)^band?216:255;
+    pixels[i]=shade;pixels[i+1]=shade;pixels[i+2]=shade;
+   }
+  }
+ }else{
+  const [red,green,blue]=background;
+  for(let y=0;y<height;y++){
+   for(let i=y*stride,end=i+width*3;i<end;i+=3){
+    pixels[i]=blue;pixels[i+1]=green;pixels[i+2]=red;
+   }
   }
  }
  stage.flag10=1;

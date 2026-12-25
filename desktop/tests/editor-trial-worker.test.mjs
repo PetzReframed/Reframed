@@ -77,13 +77,17 @@ test('the pen takes a private copy of the pet and only the selected trial inputs
  assert.equal(world.localTexturePath,assert.fail);
 });
 
-test('a trial takes only a six-digit color for its private Playpen background',async()=>{
+test('a trial takes transparent or a six-digit color for its private Playpen background',async()=>{
  const settings=config();
+ settings.assetTrial.background='transparent';
+ assert.equal((await prepareDesktopAssetTrial(settings)).background,'transparent');
  settings.assetTrial.background='#9bC8bc';
  const {background}=await prepareDesktopAssetTrial(settings);
  assert.deepEqual(background,[155,200,188]);
- settings.assetTrial.background='#9bc8bc00';
- await assert.rejects(prepareDesktopAssetTrial(settings),/background color/);
+ for(const invalid of ['#9bc8bc00','clear','']){
+  settings.assetTrial.background=invalid;
+  await assert.rejects(prepareDesktopAssetTrial(settings),/background color/);
+ }
 });
 
 test('a trial resolves only staged loose textures and leaves the game resolver intact',async()=>{

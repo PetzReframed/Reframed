@@ -681,6 +681,16 @@ async def check(page, origin, bundle_path, out):
         await page.screenshot(path=out / 'stage-adult.png')
     await call('pen_run', assetId=draft)
     assert (await primary.evaluate(ROOM))['pets'] == [{'name': name, 'temporary': True, 'age': 100}]
+    await call('pen_watch', picture=(640, 400), label='trial-adult-transparent')
+    assert await trial_canvas.evaluate("""canvas => {
+        const pixels = canvas.getContext('2d').getImageData(0, 0, 640, 400).data;
+        let clear = 0, opaque = 0;
+        for (let i = 3; i < pixels.length; i += 4) {
+            if (pixels[i] === 0) clear++;
+            else if (pixels[i] === 255) opaque++;
+        }
+        return clear > 640 * 400 * 0.7 && opaque > 350;
+    }"""), 'Expected default transparent background with an opaque subject in live pen_watch.'
     if out:
         await page.screenshot(path=out / 'trial-adult.png')
     await call('pen_end')
@@ -691,6 +701,8 @@ async def check(page, origin, bundle_path, out):
     await saved.click()
     await active_stage(saved)
     assert await subject() == native
+    assert await pen.evaluate("""canvas => [1, 136, 399].every(y =>
+        canvas.getContext('2d').getImageData(1, y, 1, 1).data.join() === '0,0,0,0')""")
     for stage, button, expected in [('juvenile', child, young), ('adult', adult, grown), ('saved', saved, native)]:
         result = await call('pen_stage', assetId=draft, stage=stage, picture=(640, 400), label='stage-' + stage + '-mcp')
         assert result['stage'] == stage and result['assetId'] == draft
@@ -720,6 +732,12 @@ async def check(page, origin, bundle_path, out):
     await dialog.get_by_role('button', name='Reset View', exact=True).click()
     await dialog.get_by_role('button', name='Background…', exact=True).click()
     colors = page.get_by_role('dialog', name='Test Pen Background')
+    transparent_box = colors.get_by_role('checkbox', name='Transparent')
+    assert await transparent_box.is_checked()
+    await colors.locator('.case-color-fields input[type=text]').fill('314B63')
+    assert not await transparent_box.is_checked()
+    await colors.get_by_role('button', name='Default', exact=True).click()
+    assert await transparent_box.is_checked()
     await colors.locator('.case-color-fields input[type=text]').fill('314B63')
     await colors.locator('button.nd-default').click()
     await colors.wait_for(state='detached')

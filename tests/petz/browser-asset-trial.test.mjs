@@ -4,7 +4,7 @@ import {createBrowserAssetTrial,prepareTrialPlaypen,trialToy} from '../../web/pe
 import {createBrowserPetEditorOptions} from '../../web/petz/browser-pet-editor-options.js';
 import {gameFile,gameFilesAvailable} from './game-files.mjs';
 import {makeHexedBreed,recolourBallz,paletteBitmap,CHECK_PALETTE} from './custom-breed-fixture.mjs';
-import {spawnTrialToy} from '../../web/petz/browser-asset-trial-scene.js';
+import {captureTrialFrame,spawnTrialToy} from '../../web/petz/browser-asset-trial-scene.js';
 import {nativeFamilyRoomToyKind,nativeFamilyRoomToyTables} from '../../web/petz/native-family-room-toy-construction.js';
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
@@ -441,4 +441,78 @@ test('the trial centers its pet and keeps later steps and toy moves inside the v
  assert.deepEqual(bounds(actor),[512,256,640,400]);
  createNativeAlpoDrawPoint(toy,world).setDrawPoint({},750,-30);
  assert.deepEqual(bounds(toy),[608,0,640,32]);
+});
+
+test('transparent Test Pen paints an 8-pixel checkerboard tile and captures live RGBA via two-pass compositing',async()=>{
+ const {context,shell,area}=fixture(),{world,heap}=context;
+ world.initializeNativeSurfacePlatform43d970=tile=>{
+  tile.field14=16;tile.field18=16;tile.field1c=48;
+  tile.field94=heap.registerStaticStorage(new Uint8Array(16*48));
+ };
+ const trial=createBrowserAssetTrial(context);
+ await trial.open('transparent');
+ const tile=world.global668e30.field4,tilePixels=heap.bytes(tile.field94);
+ const shade=(x,y)=>[tilePixels[y*48+x*3],tilePixels[y*48+x*3+1],tilePixels[y*48+x*3+2]];
+ assert.deepEqual(shade(0,0),[255,255,255]);
+ assert.deepEqual(shade(7,7),[255,255,255]);
+ assert.deepEqual(shade(8,0),[216,216,216]);
+ assert.deepEqual(shade(0,8),[216,216,216]);
+ assert.deepEqual(shade(8,8),[255,255,255]);
+
+ // Set up a live offscreen port with a 2-pixel margin around an 8x6 client area.
+ shell.field2ac={left:0,top:0,right:8,bottom:6};
+ shell.field368=77;
+ const surfaceW=12,surfaceH=10,stride=surfaceW*3;
+ const portPixels=heap.registerStaticStorage(new Uint8Array(surfaceH*stride));
+ const port={field0:{address:0x5aa34c},fieldc:2,field10:2,field14:surfaceW,field18:surfaceH,field1c:stride,field94:portPixels};
+ world.global668e30.fieldc=port;
+ world.global668e30.flag10=0;
+ const penArea=world.global66a820;
+ const makeActor=(vtable,l,t,r,b)=>{
+  const actor=createNativePetUtilitySprites(null,world).construct(world.allocateNativePetConstruction(0x3c6c),1);
+  actor.execution.field0=vtable;
+  actor.execution.field140=l;actor.execution.field144=t;actor.execution.field148=r;actor.execution.field14c=b;
+  return actor;
+ };
+ const subject=makeActor(NATIVE_PET_CONSTRUCTION_VTABLES.root,1,1,6,5);
+ const tips=world.global66a240=makeActor({address:0x5b7648},0,0,8,6);
+ world.global66a338.execution.field140=0;world.global66a338.execution.field144=0;
+ world.global66a338.execution.field148=8;world.global66a338.execution.field14c=6;
+ const membership=createNativeSceneMembership(world);
+ membership.add(penArea,subject,-1);
+ membership.add(penArea,tips,-1);
+ const setPixel=(x,y,r,g,b)=>{
+  const row=surfaceH-1-(port.field10+y),at=row*stride+(port.fieldc+x)*3;
+  portPixels[at]=b;portPixels[at+1]=g;portPixels[at+2]=r;
+ };
+ const blendPixel=(x,y,r,g,b,alpha)=>{
+  const row=surfaceH-1-(port.field10+y),at=row*stride+(port.fieldc+x)*3;
+  portPixels[at]=Math.round((b*alpha+portPixels[at]*(255-alpha))/255);
+  portPixels[at+1]=Math.round((g*alpha+portPixels[at+1]*(255-alpha))/255);
+  portPixels[at+2]=Math.round((r*alpha+portPixels[at+2]*(255-alpha))/255);
+ };
+ world.invokeNativeFramePublicationVirtual=(receiver,_table,slot)=>{
+  if(slot!==0x74)return;
+  assert.equal(heap.token(receiver),heap.token(subject),'cursor and tips must be excluded');
+  setPixel(1,1,0,0,0);       // opaque pure black
+  setPixel(2,1,255,255,255); // opaque pure white
+  setPixel(3,1,12,34,56);    // opaque color
+  blendPixel(4,1,255,0,0,85);// 1/3 alpha red
+ };
+ const frame=captureTrialFrame(context);
+ assert.equal(frame.tick,77);
+ assert.equal(frame.width,8);
+ assert.equal(frame.height,6);
+ const at=(x,y)=>[...frame.rgba.subarray((y*8+x)*4,(y*8+x)*4+4)];
+ assert.deepEqual(at(0,0),[0,0,0,0]);
+ assert.deepEqual(at(1,1),[0,0,0,255]);
+ assert.deepEqual(at(2,1),[255,255,255,255]);
+ assert.deepEqual(at(3,1),[12,34,56,255]);
+ const semi=at(4,1);
+ assert.ok(semi[0]>=252&&semi[1]===0&&semi[2]===0&&Math.abs(semi[3]-85)<=1,String(semi));
+ assert.equal(world.global668e30.flag10,1);
+ assert.equal(heap.stackDiagnostics().frames,0);
+ membership.rebindEquivalentArea(subject,area);
+ membership.rebindEquivalentArea(tips,area);
+ await trial.close();
 });

@@ -13,10 +13,13 @@ import {editorLibrary} from './editor-library.js';
 import {editorInstaller,overrideKind} from './editor-install.js';
 import {readBrowserPetSoundFolder} from '../../web/petz/browser-pet-sounds.js';
 
+const PEN_CHECKERBOARD='repeating-conic-gradient(#d8d8d8 0 25%,#fff 0 50%) 0 0/16px 16px';
+const penBackdrop=color=>color==='transparent'?PEN_CHECKERBOARD:color;
+
 // MCP placement and captures use a fixed coordinate system. A single pet in
 // Rotate View gets the whole pane, with one game pixel per canvas pixel.
 function testPen(canvas){
- let background='#9bc8bc',zoom=1;
+ let background='transparent',zoom=1;
  const ctx=canvas.getContext('2d'),layers=new Map();
  function nativeView(){
   if(layers.size===1)return layers.values().next().value.nativeView;
@@ -24,8 +27,11 @@ function testPen(canvas){
  function paint(target,pet){
   const {width,height}=target.canvas;
   target.imageSmoothingEnabled=false;
-  target.fillStyle=background;
-  target.fillRect(0,0,width,height);
+  target.clearRect(0,0,width,height);
+  if(background!=='transparent'){
+   target.fillStyle=background;
+   target.fillRect(0,0,width,height);
+  }
   if(pet){
    const w=pet.width*zoom,h=pet.height*zoom;
    target.drawImage(pet,Math.round((width-w)/2),Math.round((height-h)/2),w,h);
@@ -367,13 +373,13 @@ function openEditor(env,templates,installer,library,snapshot){
  const canvas=element(view,'canvas');
  canvas.setAttribute('aria-label','Test Pen');
  const pen=testPen(canvas);
- view.style.background=pen.background;
+ view.style.background=penBackdrop(pen.background);
  const live=element(scene,'canvas',undefined,'trial');
  live.setAttribute('aria-label','Live Petz Test Pen');
  live.hidden=true; // MCP captures only. The player uses the game's actual window.
  const actions=bar(scene);
  actions.classList.add('actions');
- const background=penColorButton(actions,pen.background,color=>{pen.background=color;view.style.background=color;});
+ const background=penColorButton(actions,pen.background,color=>{pen.background=color;view.style.background=penBackdrop(color);});
  background.classList.add('nd-push');
  const unlock=button(actions,'Unlock Pen',()=>{
   setLocked(false);
@@ -457,10 +463,10 @@ function openEditor(env,templates,installer,library,snapshot){
  // A live trial exposes the 2px window frame and the space left by the Playpen's four-pixel width steps.
  // Match the preview background without moving the client or changing pointer coordinates.
  const gamePage=gameWindow?.closest('[data-game-view]')?.parentElement;
- const border=gameWindow?.style.borderColor,pageColor=gamePage?.style.backgroundColor;
+ const border=gameWindow?.style.borderColor,pageBackground=gamePage?.style.background;
  function penFrame(color){
-  if(gameWindow)gameWindow.style.borderColor=color??border;
-  if(gamePage)gamePage.style.backgroundColor=color??pageColor;
+  if(gameWindow)gameWindow.style.borderColor=color==='transparent'?'#d8d8d8':color??border;
+  if(gamePage)gamePage.style.background=color===null?pageBackground:penBackdrop(color);
  }
  function trialKeys(event){
   if(event.isComposing||document.querySelector('dialog:modal')||root.querySelector('dialog:modal'))return;
