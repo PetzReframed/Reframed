@@ -74,7 +74,7 @@ Use `list_drafts` to see the open workbench. Omit `folder` for all drafts, pass 
 
 Saving a pet keeps its linked breed in the same copy under **Petz > Editor**. To also keep the breed on its own, find the pet's `breedAssetId` in `list_drafts` and pass that value as `assetId` to `save_draft`. The breed appears under **Breeds > species > Editor**. This works even for Petz 4's Pig.dog and Bunny.cat.
 
-A connected client can call `save_draft` with the finished `assetId`. The reply gives the numbered `savedName`, folder ID and File Manager `location` after the write completes. The saved number can differ from the workbench draft number. Each call creates a separate copy. Saves and discards from connected clients share a workbench limit of 32 copies totaling at most 32 MiB, including linked files and retained originals. Failed writes release their reservation. The player can still use Save Draft and Discard. The client can save open drafts but cannot list private saves or approve installation. A recognized custom toy saved for the Test Pen stays preview-only when reopened.
+A connected client can call `save_draft` with the finished `assetId`. The reply gives the numbered `savedName`, folder ID and File Manager `location` after the write completes. The saved number can differ from the workbench draft number. Each call creates a separate copy. The client can save open drafts and move unlinked drafts to the Recycle Bin, but cannot list private saves or approve installation. A recognized custom toy saved for the Test Pen stays preview-only when reopened.
 
 Click **Save Draft** to keep a local copy of the selected version, its target game and its linked files. Saving a new version keeps the previous one. Only the files used by that draft come along. Temporary Test Pen changes disappear when the trial ends.
 
@@ -300,7 +300,6 @@ The [desktop tests](../../../desktop/tests/editor-workspace.test.mjs) cover stag
 - [Finding saved breed drafts in File Manager](bugs/port/editor-breed-draft-folders.md)
 
 - [Test Pen previews included installed files](bugs/port/editor-trial-private-files.md)
-- [Repeated saves filled local storage](bugs/port/editor-save-budget.md)
 
 - [Changing a draft moved the editor controls and file list](bugs/port/asset-editor-control-layout.md)
 

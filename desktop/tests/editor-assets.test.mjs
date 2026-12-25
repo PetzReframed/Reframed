@@ -251,7 +251,7 @@ test('definition edits use visible palette indices and leave untouched color ali
  await assert.rejects(call('edit_asset',{kind,templateId,changes:[{...row,row:0,field:'color',value:0}]}),/reserved/);
 });
 
-test('MCP draft saves share a storage limit across calls and refund failed writes',async()=>{
+test('MCP draft saves allow repeated copies past 32 and surface failed writes',async()=>{
  let attempts=0;
  const workspace=createWorkspace({templates:{},application:()=>null,pen:{clear(){}},trial:{stop(){}},change(){},
   async saveDraft(){if(!attempts++)throw Error('Write failed');return {location:'Palettes / Editor',savedName:'Mint.bmp (1)'};}});
@@ -259,10 +259,9 @@ test('MCP draft saves share a storage limit across calls and refund failed write
  const {assetId}=await call('create_palette',{name:'Mint',colors:Array(256).fill('#123456')});
  const save=()=>call('save_draft',{assetId});
  await assert.rejects(save(),/Write failed/);
- const requests=Array.from({length:32},save);
- await assert.rejects(save(),/save limit/);
- await Promise.all(requests);
- assert.equal(attempts,33);
+ const results=await Promise.all(Array.from({length:33},save));
+ assert.equal(results.length,33);
+ assert.equal(attempts,34);
  assert.equal(workspace.snapshot(assetId).assets.length,1);
 });
 
