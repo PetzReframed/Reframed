@@ -1,5 +1,4 @@
-body { display: grid; grid-template-columns: minmax(0, 1fr); }
-main { width: 100%; padding-bottom: 18px; }
+main { padding-bottom: 18px; }
 header { padding-left: 12px; }
 nav, .tools, .browser-notice { margin: 16px 18px 0; }
 .browser-notice { padding: 11px 14px; background: #fdeaea; border: 1px solid #c93b3b; border-left: 4px solid #b91c1c; box-shadow: 0 1px white; color: #3b0d0d; }
