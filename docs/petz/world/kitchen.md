@@ -330,3 +330,6 @@ The Family Room's goal `familyRoom_watchFire` (class `0x4e92`, table RVA `6d04`)
 - [A toy put into the fridge by hand stopped the game](bugs/port/fridge-drop-sound-stopped-the-game.md) (port): The fridge's drop sound got a stand-in for its sound handle.
 - [A Paint Brush released over a Paint Can stopped the game](bugs/port/paint-brush-over-a-paint-can-stopped-the-game.md) (port): The shared toy route lacked the +150 slot.
 - [A Coal Bag taken back out of a cabinet stopped the game](bugs/port/coal-bag-out-of-a-cabinet-stopped-the-game.md) (port): The shared toy route lacked the cabinet's FixRects.
+- [A Paint Brush put into a Wicker Basket stopped the game](bugs/port/paint-brush-into-a-wicker-basket-stopped-the-game.md) (port): The Basket's inherited +68 had no dispatch.
+- [A Paint Brush dropped on an empty cabinet cell stopped the game](bugs/port/paint-brush-on-an-empty-cabinet-cell-stopped-the-game.md) (port): The toy update dispatcher lacked the Hosts' +68.
+- [A pet walking toward the Family Room scenery stopped the game](bugs/port/pet-walking-toward-family-room-scenery-stopped-the-game.md) (port): The locomotion dispatcher lacked the scenery's speed query.

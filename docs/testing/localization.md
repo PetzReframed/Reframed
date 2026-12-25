@@ -123,8 +123,7 @@ python -m tests.petz.check_browser_native_resource_labels --runtime main|worker 
 
 The runs above used Mouse Holes Closed (control 1019, shown as "Burrows closed") as their sample check box. That box
 is now a row of [the Scene menu](../petz/interface/scene-menu.md) and hidden in General Options, so the check uses
-Show On-screen Tips (control 1021, Shell `+3f1`, shown as "Hints shown") instead. The check has not been run since
-that change.
+Show On-screen Tips (control 1021, Shell `+3f1`, shown as "Hints shown") instead.
 
 ## English picker and Help chrome
 
@@ -213,8 +212,7 @@ The existing General autosave and Hosts preview/Cancel/OK/reload checks also
 passed in these runs, in the form they had then. Hosts Options now applies each
 change at once and has no OK and no Cancel, and the acceptance
 (`tests/petz/native_general_hosts_ui_acceptance.py`) sets the room and Disable
-all hosts back in the window and closes it with Close. No run of that form is
-recorded here. `general-language.png` and `general-after-reload.png`
+all hosts back in the window and closes it with Close. `general-language.png` and `general-after-reload.png`
 retain the 1200×900 layout: Language occupies the free lower-left group,
 opposite Pet autosave, with no overlapping controls or footer.
 

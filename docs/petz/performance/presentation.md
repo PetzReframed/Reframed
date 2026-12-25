@@ -42,7 +42,7 @@ frames must be presentation-only. Two conditions follow:
 
 ### The steps toward the target
 
-The [crowded-room plan](README.md#crowded-room-plan) extends this work to sustained updates
+The [crowded-room plan](profiling.md#crowded-room-plan) extends this work to sustained updates
 with several pets, including the order in which to test drawing on additional cores.
 
 Behaviour-preserving local changes can remove perhaps 10 to 30% of an update; they cannot close a fivefold gap.
@@ -1357,6 +1357,14 @@ actually draws, clip scenery `beforeFixture` snapshots to sprite bounds in
 snowflakes on allocation-free scalar motion capture in
 [browser-frame-motion.js](../../../web/petz/browser-frame-motion.js)
 ([perf-phase5-weather-and-publication.test.mjs](../../../tests/petz/perf-phase5-weather-and-publication.test.mjs)).
+
+## Uploading changed bitmap regions
+
+On a worker display backed by a native OffscreenCanvas 2D context, successive bitmap copies of the same dimensions reuse an RGBA buffer. Each upload still converts its current source pixels and reaches the destination synchronously. Two same-size copies in the worker display test previously allocated two images and now allocate one. A 1024 × 768 RGBA image occupies 3 MiB. The window and its desktop DC share that buffer. Changing the upload dimensions or replacing the display starts a new buffer. A reentrant copy gets separate storage. Indexed and 24-bit source pixels, clipped rectangles and custom contexts have component coverage. Game frame-time and browser memory impact remain unmeasured.
+
+## Publishing changed rectangles
+
+When two actors move, the game copies their old and new screen rectangles in draw order. The native region layout registers its pointer fields once for each owning heap projection. In a two-frame test with two actors, the second frame previously repeated 36 registrations and now performs zero. The test checks the rectangle order and destination bytes on both frames. The eight frame-publication tests also exercise a replaced actor vector, delegated region lookup and a failed region union. This measures repeated registration work only. Frame-time savings in gameplay have yet to be measured.
 
 ## Bugs
 

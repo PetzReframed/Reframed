@@ -616,12 +616,12 @@ in the Git trace and no change to the missing-object inventory. All 10 tests in
 copy, external network or browser workload is involved; hosted confirmation is
 still required.
 
-**Dated player changelog.** `web/content/changelog/YYYY-MM-DD.json`
-replaces the pending and versioned aggregate files. The live HTTP endpoint combines
-25 dates and 178 typed player-facing changes without writing files. Focused tests
-passed: 55 Python tests across `tests.shared.test_changelog`,
-`tests.shared.test_publish_changelog_discord`, `tests.shared.test_game_build_artifact` and
-`deploy.test_browser`; 17 Node tests in `tests/petz/browser-intro-pages.test.mjs`.
+**Dated player changelog.** `web/content/changelog/YYYY-MM-DD-pr-<number>.json`
+files (alongside existing `YYYY-MM-DD.json` history) replace the earlier pending
+and versioned aggregate files. The live HTTP endpoint combines dated entries
+without writing files. Focused tests passed across `tests.shared.test_changelog`,
+`tests.shared.test_publish_changelog_discord`, `tests.shared.test_game_build_artifact`,
+`deploy.test_browser` and `tests/petz/browser-intro-pages.test.mjs`.
 The checks cover invalid dates and JSON, duplicates, missing notes in push/PR diffs,
 live endpoint edits without a restart, fail-closed malformed history, required
 artifact inputs, same-day Discord additions, legacy announcement receipts, retries,
@@ -1139,7 +1139,7 @@ of step with the menu before this change (it has no Keybind Options row) and was
 
 General Options applies every option as it is changed in both games
 ([Petz 5](../interface/options-windows.md#options-general-options),
-[Oddballz](../../oddballz/page-and-storage.md#general-options)): Cancel puts back what the window opened with, and the
+[Oddballz](../../oddballz/page-and-dialogs.md#general-options)): Cancel puts back what the window opened with, and the
 OK button, caption X, Escape and Enter keep everything. In Petz 5 an original option's click makes the writes the original OK
 makes for that control, and the window is laid out on one grid. None of the following has been run yet.
 

@@ -1,6 +1,6 @@
 # Loose eggs retained a temporary pickup rectangle
 
-[Oddballz bugs](../../README.md#bugs)
+[Documentation](../../../README.md) | [Oddballz](../../README.md) | [Bugs](../../README.md#bugs)
 
 An egg can use a temporary rectangle for a left press. The inherited physical handler at `1130:0ed6` reads that rectangle before the Egg handles the right button. Once a takeable Egg outside the Shelf and Limbo has handled both buttons, `1158:024a` clears all four rectangle words at `+7e4b..+7e51`, even on an update with neither button pressed.
 

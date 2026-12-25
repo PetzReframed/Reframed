@@ -1026,5 +1026,6 @@ native diagnostics, observation errors, recovery and unchanged input/storage.
 
 ## Bugs
 
+- [Missing adult cat sounds](bugs/original/missing-cat-sounds.md) (original game): Five breeds name missing or unreachable recordings. The port corrects the names, uses matching calls or looks up the named breed.
 - [Two dog breeds' sound lists name sounds that cannot be found](bugs/original/sound-list-rows-name-sounds-that-cannot-be-found.md) (original game): Seven rows of the Dachshund's and the Jack Russell's sound lists play nothing in the original; Reframed corrects their names.
 - [A sound name with a slash stopped the game](bugs/port/a-sound-name-with-a-slash-stopped-the-game.md) (port): The resource lookup threw for a name that no module can hold.

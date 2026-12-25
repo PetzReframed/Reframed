@@ -8,7 +8,7 @@ A baby that had been picked up once could crawl above the back edge of the floor
 
 `RunUpdate` executes the state at `0x5881df`, then calls `HandleDodging` and `HandleCollisions` (`0x5881fa`, `0x588218`). It subtracts `0x3b50` from its incoming `AlpoSprite` pointer to get the baby. On returning it sets byte `+0x169c` from that incoming pointer to 1 (`0x5885bf–0x5885cb`). That is the same byte at `+0x51ec` from the baby.
 
-The last landing update can start another action with the check still off. The next update can [keep the baby on the floor](../../autonomous-play.md#the-crawl), [react to a hit](playmate-hit.md) and [meet toys or furniture](../../autonomous-play.md#toys-in-the-way). A ledge such as the couch, table or crib at `+0x5454`, or a high chair or tub at `+0x5444`, independently prevents the floor check (`0x58cc15`).
+The last landing update can start another action with the check still off. The next update can [keep the baby on the floor](../../locomotion.md#the-crawl), [react to a hit](playmate-hit.md) and [meet toys or furniture](../../locomotion.md#toys-in-the-way). A ledge such as the couch, table or crib at `+0x5454`, or a high chair or tub at `+0x5444`, independently prevents the floor check (`0x58cc15`).
 
 ## The house
 
