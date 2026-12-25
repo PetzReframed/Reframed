@@ -49,27 +49,41 @@ The ordinary pet save includes both records. The game can still change them thro
 
 ## Toy Case
 
-Choose **Tools > Toy Case...** and select a toy. The list shows its name and
-whether it is locked, unlocked or off in File Manager. **Lock** removes it
-from the Case shelves and search results. It leaves copies already in a
-room alone. **Unlock** offers it again. **Unlock All** adds missing toys and
-clears locks. **Lock All** hides every toy that can be locked.
-Both buttons leave toys turned off in File Manager alone.
-**Refresh** keeps the selection if the toy is still present.
+Choose **Tools > Toy Case...** to manage which toys the Carrying Case offers.
+
+**Always unlock all Toyz** starts checked, including in saves without a stored
+preference. While checked, the [Case loader](../../../web/petz/native-case-options.js)
+adds every eligible supported toy to the live Case shelves without writing those
+extra toys into `Case NameInfo` or clearing saved `Case Toy Locks`. Because every
+enabled toy is already unlocked, the individual **Toy** selector, **Unlock** / **Lock**,
+**Unlock All**, **Lock All** and **Always keep default Toyz unlocked** controls are
+greyed out, and direct calls to those actions are refused. Clear the box to reload
+the Case with your saved toy list and locks (starter toys on a fresh save, or your
+previously unlocked toys and locks on an existing save). File Manager can still turn
+any toy off.
+
+When **Always unlock all Toyz** is cleared, select a toy from the list. It shows the
+toy's name and whether it is locked, unlocked or off in File Manager. **Lock** removes
+it from the Case shelves and search results. It leaves copies already in a room alone.
+**Unlock** offers it again. **Unlock All** adds missing toys and clears locks.
+**Lock All** hides every toy that can be locked. Both buttons leave toys turned off
+in File Manager alone. **Refresh** keeps the selection if the toy is still present.
 
 **Always keep default Toyz unlocked** starts checked, including in saves without
 a stored preference. The game uses the [starter list](../../../web/petz/native-case-options.js)
-for Catz, Dogz or both. While checked, **Lock** is unavailable for starter toys and
-**Lock All** skips them. Clear the box to lock starter toys too. Checking it
-again unlocks them immediately. File Manager can still turn them off.
+for Catz, Dogz or both. While checked (and **Always unlock all Toyz** is cleared),
+**Lock** is unavailable for starter toys and **Lock All** skips them. Clear the box
+to lock starter toys too. Checking it again unlocks them immediately. File Manager
+can still turn them off.
 
-[The inventory](../../../web/petz/browser-cheat-inventory.js) saves the checkbox
-in **Keep Default Toyz Unlocked** and one bit per toy ID in **Case Toy Locks**.
-Toy IDs above 32767 use **Case Toy Locks 32768** and **Case Toy Locks 49152**
-so each bitmap fits in a 2048-byte option. All share the Case list's checkpoint. The
-[Case search](../../../web/petz/browser-case-search.js) filters the same rows for
-drawing, scrolling and pickup, even when the search button is hidden. The
-original Case list retains its ordering, thumbnail references and live toy IDs.
+[The inventory](../../../web/petz/browser-cheat-inventory.js) saves the two
+checkboxes in **Always Unlock All Toyz** and **Keep Default Toyz Unlocked**, and one
+bit per toy ID in **Case Toy Locks**. Toy IDs above 32767 use **Case Toy Locks 32768**
+and **Case Toy Locks 49152** so each bitmap fits in a 2048-byte option. All share the
+Case list's checkpoint. The [Case search](../../../web/petz/browser-case-search.js)
+filters the same rows for drawing, scrolling and pickup, even when the search button
+is hidden. The original Case list retains its ordering, thumbnail references and live
+toy IDs.
 
 ## The Breed window
 

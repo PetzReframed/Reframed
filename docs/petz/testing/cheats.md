@@ -76,8 +76,16 @@ label, the membership of the unlocked set and the displayed count before
 unlocking all supported toys. It checks that **Lock All** keeps only starter toys
 available by default. With starter protection off, it locks all toys, reopens the
 empty Case and checks that **Unlock All** restores the same inventory.
-The inventory unit tests also cover saved locks on starter toys, custom IDs,
-empty shelves, repeated bulk actions and File Manager filters.
+The inventory unit tests (`tests/petz/browser-cheat-inventory.test.mjs`),
+options service tests (`tests/petz/browser-cheat-options.test.mjs`) and panel
+tests (`tests/petz/browser-cheat-panel.test.mjs`) also cover **Always unlock all Toyz**
+starting on by default, greying out the Case-management controls while checked,
+keeping `Case NameInfo` and saved `Case Toy Locks` intact, restoring saved toys
+and locks when cleared, respecting File Manager filters and respecting the
+`menu.options.cheat_options.unlock_toys.all` deployment key. They also cover
+saved locks on starter toys, custom IDs, empty shelves, repeated bulk actions
+and File Manager filters. A browser run of the **Always unlock all Toyz** toggle
+is not recorded yet.
 The check verifies
 that Pet Manager actions, Neglect, Restore, Hosts, Room Items, Room Access and
 Pregnancy are absent.
