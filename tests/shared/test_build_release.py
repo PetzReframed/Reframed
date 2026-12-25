@@ -178,7 +178,7 @@ class ReleaseBuildInputTests(unittest.TestCase):
         original = (build_release.WEB_ROOT / "petz/native-actor-storage.js").read_text(encoding="utf-8")
         for old, new in [("kinds !== null", "kinds != null"),
                          ("pointerMember(s.pointers, absolute)", "s.pointers.has(absolute)"),
-                         ("relative + 1 > s.layout.length", "relative + 1 >= s.layout.length")]:
+                         ("relative + 1 > s.length", "relative + 1 >= s.length")]:
             with self.subTest(changed=old):
                 changed = build_release.ACCESSOR_BODIES.replace(old, new)
                 self.assertNotEqual(changed, build_release.ACCESSOR_BODIES)

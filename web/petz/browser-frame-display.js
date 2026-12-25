@@ -70,7 +70,7 @@ const platformFunction=(fn,name)=>typeof fn==='function'&&Function.prototype.toS
 const phaseBytes=Uint8ClampedArray,phaseSet=phaseBytes.prototype.set,phaseWords=Uint32Array;
 const nativePhaseUpload=platformFunction(canvasPutImage,'putImageData')&&platformFunction(imageDataConstructor,'ImageData')&&
  platformFunction(phaseBytes,'Uint8ClampedArray')&&platformFunction(phaseWords,'Uint32Array')&&platformFunction(phaseSet,'set');
-const motionPoolLimit=2*1024*1024,motionPoolStep=128*1024,motionPoolMin=64*1024;
+const motionPoolLimit=2*1024*1024,wideMotionLimit=8*1024*1024,motionPoolStep=128*1024,motionPoolMin=64*1024;
 const medianGap=gaps=>{const sorted=gaps.slice().sort((a,b)=>a-b),half=sorted.length>>1;return sorted.length%2?sorted[half]:(sorted[half-1]+sorted[half])/2;};
 const expectedStay=gaps=>Math.min(medianGap(gaps),gaps.reduce((sum,gap)=>sum+gap,0)/gaps.length);
 export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=null,onRecoveredError=null}={},makeProducer,stockProducer=false){
@@ -125,8 +125,8 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
    ownedPoseWorker=worker;link.attach(worker);worker.addEventListener('message',event=>{if(!disposed&&event.data?.k==='pose')api.submitPose(event.data);});
   }});
  }
- let phasePool=null,poolEpoch=0,phaseScratchCounts=null;
- function clearPhasePool(){phasePool=null;poolEpoch++;}
+ let phasePool=null,widePhasePool=null,poolEpoch=0,phaseScratchCounts=null;
+ function clearPhasePool(){phasePool=null;widePhasePool=null;poolEpoch++;}
  function useGpu(on){
   clearPhasePool();
   if(disposed)return;
@@ -171,7 +171,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
   if(o.tags)(nameTags??=createBrowserNameTagFrames(view))(o,phase,visible,frame);
   if(o.geometry!==undefined)(debugGeometry??=createBrowserDebugGeometryFrames(view)).show(o,visible);
  }
- function hasPoseAt(header,phase){return header.pets.some(pet=>pet.poses.some(p=>Math.abs(p.t-phase)<1e-9));}
+ function hasPoseAt(header,phase){return header.pets.some(pet=>Boolean(pet.scenePose)||pet.poses.some(p=>Math.abs(p.t-phase)<1e-9));}
  function disjoint(a,b,canvas){
   // Compare the actual destination pixels used by putImageData, including at the canvas edge.
   const ax=Math.trunc(a.x),bx=Math.trunc(b.x),ay=Math.trunc(a.y),by=Math.trunc(b.y);
@@ -206,6 +206,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
   for(let i=0;i<pets.length;i++){
    const pet=Object.getOwnPropertyDescriptor(pets,i)?.value;
    const poses=pet&&Object.getOwnPropertyDescriptor(pet,'poses')?.value;
+   if(Object.getOwnPropertyDescriptor(pet,'scenePose')?.value)return false;
    if(!Array.isArray(poses)||poses.length||Object.getPrototypeOf(poses)!==Array.prototype||
       Object.hasOwn(poses,'some')||Object.hasOwn(poses,'findIndex'))return false;
   }
@@ -249,7 +250,23 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
    if(!disposed&&epoch===poolEpoch&&!phasePool)phasePool=storage;
    return;
   }
-  if(phasePool&&phase<1)clearPhasePool();
+  if(m.ownedMotion&&nativePhaseUpload&&!paused&&!pageHidden&&phase<1&&
+     put===canvasPutImage&&Image===imageDataConstructor&&Object.getPrototypeOf(context)===canvasPrototype&&
+     !Object.hasOwn(context,'putImageData')&&Uint8ClampedArray===phaseBytes&&Uint32Array===phaseWords&&
+     phaseBytes.prototype.set===phaseSet&&ArrayBuffer.isView(base)&&Object.getPrototypeOf(base)===phaseBytes.prototype&&
+     !Object.hasOwn(base,'length')&&!Object.hasOwn(base,'buffer')&&base.buffer instanceof ArrayBuffer&&
+     !base.buffer.resizable&&base.length>motionPoolLimit&&base.length<=wideMotionLimit){
+   const size=Math.ceil(base.length/motionPoolStep)*motionPoolStep,epoch=poolEpoch;
+   let storage=widePhasePool;widePhasePool=null;
+   if(!storage||storage.length<size||storage.length>=size*2)storage=new phaseBytes(size);
+   const pixels=storage.length===base.length?storage:new phaseBytes(storage.buffer,0,base.length);
+   composeBrowserFrameMotion(patch,base,phase,pixels,desktop);
+   const image=new Image(pixels,patch.width,patch.height);
+   Reflect.apply(put,context,[image,patch.x,patch.y]);
+   if(!disposed&&epoch===poolEpoch&&!widePhasePool)widePhasePool=storage;
+   return;
+  }
+  if((phasePool||widePhasePool)&&phase<1)clearPhasePool();
   // Only the stock canvas copies the image synchronously. An adapter may keep it.
   // Keep at most 4 MiB for the second intermediate phase of this publication.
   const reuse=phase<1&&fps===60&&Image===imageDataConstructor&&put===canvasPutImage&&
@@ -496,7 +513,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
  }
  function production(){
   if(producer)return producer;
-  producer=makeProducer({canvasFor:backing=>backing,interpolation,now:()=>view.performance.now(),publishOnBind:false,clipMotionToBitmap:true,
+  producer=makeProducer({canvasFor:backing=>backing,interpolation,now:()=>view.performance.now(),publishOnBind:false,clipMotionToBitmap:true,gpuDrawing,
    snapshot(backing,visible,motion,id,records,current,expectsPoses){
     if(disposed)return;
     const carried=snapshotRecords.get(backing);snapshotRecords.delete(backing);
@@ -571,9 +588,10 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
   afterRoomFrame(backing,complete){roomFrames.delete(visibles.get(backing));roomFrames.set(backing,complete);},
   motion(surface){if(!disposed&&makeProducer)return production().motion(surface);},
   poses(owners){if(!disposed&&makeProducer)return production().poses(owners);},
+  markIdle(){producer?.markIdle?.();},
   submit(visible,source,motion=null,frame=0,records=null,expectsPoses,owned=false){submit(visible,source,motion,frame,records,true,expectsPoses,owned);},
   // Only the worker message receiver owns the structured clone of the erase planes.
-  submitPoses(visible,poses,owned=false){if(disposed)return;const m=motions.get(visible);if(m&&m.frame===poses.frame){m.poseBaseShown=null;m.gpuBase=null;m.posePublication=poses;m.ownedPosePlanes=owned;m.poses=withWaiting(poses);schedule();}else if((!m||m.frame<poses.frame)&&poses.pets.some(pet=>pet.key!==undefined)){
+  submitPoses(visible,poses,owned=false){if(disposed)return;const m=motions.get(visible);if(m&&m.frame===poses.frame){m.poseBaseShown=null;m.gpuBase=null;m.posePublication=poses;m.ownedPosePlanes=owned;m.poses=withWaiting(poses);schedule();}else if((!m||m.frame<poses.frame)&&poses.pets.some(pet=>pet.key!==undefined||Boolean(pet.scenePose))){
    // Snapshot creation is asynchronous. Only a matching or newer publication can supersede this header.
    const pendingHeader=early.get(visible);
    if(!pendingHeader||pendingHeader.poses.frame<=poses.frame)early.set(visible,{poses,owned});
