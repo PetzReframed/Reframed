@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {nativePaintballGeometry} from '../../web/shared/paintball-geometry.js';
+import {visibleModel} from '../../web/petz/player/appearance.js';
 import {encodeLnzText} from '../../web/petz/editor/lnz-text.js';
 import {previewDefinitions} from '../../web/petz/editor/saved-appearance.js';
 import {createPreviewModels} from '../../web/petz/editor/preview-model.js';
@@ -409,6 +411,23 @@ test('a growing pet blends base fur and matching marks independently on each par
  }
 });
 
+test('a projected marking does not snap to the adult side at the midpoint of opposing normals',async()=>{
+ const {reader,models}=testcat(),breed=breedRow(reader,APPEARANCE),master=speciesResource(reader,breed)('LNZ','CATMASTER');
+ const stage=z=>definition().replace(row(6,50,1,0,0,30,-1,0,-1,0,-1),row(6,50,0,0,z,30,-1,0,-1,0,-1));
+ const appearance={...APPEARANCE,adult:stage(-1),juvenile:stage(1)};
+ const loaded=await loadClip({models,breed,appearance,clip:0});
+ for(const age of [55,56,57]){
+  const renderer=clipRenderer(loaded,{...appearance,age},{master});
+  try{
+   for(const model of [renderer.model,visibleModel(renderer.model)]){
+    const [mark]=model.paintballs;
+    assert.equal(Boolean(mark.cancelledDirection),age===56);
+    assert.equal(Boolean(nativePaintballGeometry({...mark,parentExtent:21})),age===57);
+   }
+  }finally{renderer.dispose();}
+ }
+});
+
 test('a saved shade slope reaches the depth shading pass, with the master as fallback',async()=>{
  const {reader,models}=testcat(),breed=breedRow(reader,APPEARANCE),loaded=await loadClip({models,breed,appearance:APPEARANCE,clip:0});
  const master=encodeLnzText('[Z Shade Slope]\r\n-20\r\n');
@@ -424,6 +443,7 @@ test('the game\'s draw order and depth shading read key balls and head members f
  const master=speciesResource(reader,breed)('LNZ','CATMASTER');
  assert.deepEqual(nativePassSpecs(loaded.base,APPEARANCE,master),{depthOrder:{headBall:24,mouthBalls:[-1,-1,55,56]},shading:{referenceBalls:[6,3],contrast:0},
   headRotation:{pivot:36,balls:[...CAT_HEAD,25].sort((a,b)=>a-b)}},'the master\'s keys; the head\'s base members and the whisker end; the added ball is a body ball');
+ assert.equal(nativePassSpecs(loaded.base,{...APPEARANCE,adult:APPEARANCE.adult+'[Z Shade Slope]\r\n-12\r\n'},master).shading.contrast,-12);
  assert.deepEqual(nativePassSpecs(loaded.base,{...APPEARANCE,adult:APPEARANCE.adult+'[Key Balls]\r\n52\r\n'},master).depthOrder,{headBall:52,mouthBalls:[-1,-1,-1,-1]},
   'a definition\'s own [Key Balls] replace the master\'s');
  for(const passes of [{depthOrder:true,shading:false},{depthOrder:false,shading:true},{depthOrder:true,shading:true}]){

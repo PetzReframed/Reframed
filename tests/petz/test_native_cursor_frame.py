@@ -160,7 +160,7 @@ class NativeCursorFrameEvidenceTests(unittest.TestCase):
         })
 
     def test_every_installed_group_matches_command_frames_and_exact_hotspots(self):
-        source = (Path(__file__).parents[2] / "web" / "petz" / "native-petting-cursor.js").read_text("utf-8")
+        source = (Path(__file__).parents[2] / "web" / "petz" / "native-cursor-commands.js").read_text("utf-8")
         rows = re.findall(r"^  \[([\d,]+)\],$", source, re.MULTILINE)
         commands = {int(word) for row in rows for word in row.split(",")}
         self.assertEqual(set(CURSOR_FRAME_IDS), commands)

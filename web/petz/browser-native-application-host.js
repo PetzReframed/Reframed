@@ -8,6 +8,7 @@ import {createBrowserRemoteChannelBuffer,createBrowserRemotePageChannel,browserR
 import {createBrowserRemotePageObjects} from './browser-remote-objects.js';
 import {createBrowserFrameDisplay} from './browser-frame-display.js';
 import {applyBrowserFrameWrites} from './browser-frame-writes.js';
+import {createBallzScenePoseReceiver} from './browser-scene-display-list.js';
 import {createBrowserPageSound,mirrorBrowserAudioState} from './browser-remote-audio.js';
 import {createBrowserBallzPoseWorker} from './browser-ballz-pose-link.js';
 import {browserPictureKeepSlots} from '../shared/browser-picture-codec-slots.js';
@@ -40,7 +41,7 @@ export function mirrorBrowserFocus(document,word){
 // started, where the page allows it, when the game worker asks for it ({k:'poseWorker'}): the game worker gets one
 // port of a channel to it, the pose worker the other, and the poses it draws come to this page's presenter.
 export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpuDrawing=null,poses=false}){
- const buffer=createBrowserRemoteChannelBuffer(),presenter=createBrowserFrameDisplay(view,{gpuDrawing}),publications=new Map(),copies=new Map();let channel=null,refreshAudioState=null,refreshFocus=null;
+ const buffer=createBrowserRemoteChannelBuffer(),presenter=createBrowserFrameDisplay(view,{gpuDrawing}),publications=new Map(),copies=new Map(),unpackScenePose=typeof createBallzScenePoseReceiver==='function'?createBallzScenePoseReceiver():p=>p;let channel=null,refreshAudioState=null,refreshFocus=null;
  let poseWorker=null,poseAsked=false,disposed=false;
  function endPoseWorker(){const owned=poseWorker;poseWorker=null;owned?.terminate();}
  function dispose(){
@@ -68,19 +69,24 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpu
  // without a record, and the frames of a canvas whose updates rewrite most of it.
  function frameSource(visible,data){
   if(data.w===undefined)return data.b;
-  let copy=copies.get(visible);
+  let entry=copies.get(visible);
   if(data.b){
    const bitmap=data.b;
    try{
-    if(!copy)copies.set(visible,copy=view.document.createElement('canvas'));
-    if(copy.width!==bitmap.width)copy.width=bitmap.width;if(copy.height!==bitmap.height)copy.height=bitmap.height;
-    const context=copy.getContext('2d');context.globalCompositeOperation='copy';context.drawImage(bitmap,0,0);context.globalCompositeOperation='source-over';
+    if(!entry){
+     const canvas=view.document.createElement('canvas');
+     entry={canvas,context:canvas.getContext('2d')};
+     copies.set(visible,entry);
+    }
+    const {canvas,context}=entry;
+    if(canvas.width!==bitmap.width)canvas.width=bitmap.width;if(canvas.height!==bitmap.height)canvas.height=bitmap.height;
+    context.globalCompositeOperation='copy';context.drawImage(bitmap,0,0);context.globalCompositeOperation='source-over';
    }finally{bitmap.close();}
   }else{
-   if(!copy)throw Error('A frame came as its writes before a snapshot of its canvas.');
-   applyBrowserFrameWrites(copy.getContext('2d'),data.w,view.ImageData);
+   if(!entry)throw Error('A frame came as its writes before a snapshot of its canvas.');
+   applyBrowserFrameWrites(entry.context,data.w,view.ImageData);
   }
-  return copy;
+  return entry.canvas;
  }
  function overlay(record){
   const element=objects.object(record.element),styles=record.styles;
@@ -96,7 +102,25 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpu
   // A message the worker posted after leaving a posted slot message follows it.
   channel.drain();
   if(data.k==='frame'){const visible=publication(data.i);presenter.submit(visible,frameSource(visible,data),data.m,data.f,data.o?data.o.map(overlay):null,data.expectsPoses,isTrusted===true);}
-  else if(data.k==='poses')presenter.submitPoses(publication(data.i),data.p,true);
+  else if(data.k==='poses'){
+   let hdr=data.p;
+   const pets=hdr?.pets;
+   if(Array.isArray(pets)){
+    for(let i=0;i<pets.length;i++){
+     const pet=pets[i];
+     if(pet?.scenePose&&!pet.scenePose.luts){
+      const unpacked=unpackScenePose(pet.scenePose);
+      if(Object.isFrozen(pet)){
+       if(hdr===data.p)hdr={...hdr,pets:pets.slice()};
+       hdr.pets[i]={...pet,scenePose:unpacked};
+      }else{
+       pet.scenePose=unpacked;
+      }
+     }
+    }
+   }
+   presenter.submitPoses(publication(data.i),hdr,true);
+  }
   else if(data.k==='frameRetired'){const visible=publications.get(data.i);publications.delete(data.i);if(visible){copies.delete(visible);presenter.retire(visible);}}
   else if(data.k==='pose')presenter.submitPose(data.p);
   else if(data.k==='poseWorker')startPoseWorker();
@@ -198,6 +222,12 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
  unsubscribeRehome=rehome?.subscribe(value=>{if(!terminated)void command('setRehomeEnabled',value).catch(fail);});
  unsubscribeRehomeServer=rehome?.subscribeServer(value=>{if(!terminated)void command('setRehomeServer',value).catch(fail);});
  if(rehome){await command('setRehomeEnabled',rehome.enabled);await command('setRehomeServer',rehome.serverUrl);}
+ const sharedControl=typeof SharedArrayBuffer==='function'&&bridge.buffer instanceof SharedArrayBuffer&&bridge.buffer.byteLength>=64?new Int32Array(bridge.buffer,0,16):null;
+ const liveSnapshot=()=>{
+  if(terminated||!sharedControl||Atomics.load(sharedControl,7)!==1||latest?.state!=='initialized')return latest;
+  const tick=Atomics.load(sharedControl,8),redToyCar=Atomics.load(sharedControl,9)===1;
+  return latest.tick===tick&&latest.redToyCar===redToyCar?latest:(latest={...latest,tick,redToyCar});
+ };
  return Object.freeze({
   runtime:'worker',
   initialize:()=>command('initialize'),
@@ -241,12 +271,12 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   voiceOptions:{enable:value=>command('voiceEnable',value),disable:()=>command('voiceDisable'),words:value=>command('voiceWords',value),snapshot:()=>command('voiceSnapshot')},
   debugOptions:Object.fromEntries(['status','pause','resume','step','diagnosticsText','setGeometry'].map(name=>[name,(...args)=>command('debug',name,...args)])),
   close:async(request=null)=>{const closed=await command('close',request?.id??null);if(closed===true)release();return closed;},
-  currentTick:()=>!terminated&&latest?.state==='initialized'?(latest.tick??null):null,
-  redToyCarOut:()=>!terminated&&latest?.state==='initialized'&&latest.redToyCar===true,
-  snapshot:()=>latest,
+  currentTick:()=>terminated?null:(sharedControl&&Atomics.load(sharedControl,7)===1?Atomics.load(sharedControl,8):latest?.state==='initialized'?(latest.tick??null):null),
+  redToyCarOut:()=>!terminated&&(sharedControl&&Atomics.load(sharedControl,7)===1?Atomics.load(sharedControl,9)===1:latest?.state==='initialized'&&latest.redToyCar===true),
+  snapshot:liveSnapshot,
   presentation:diagnostics=>bridge.presenter.stats(diagnostics),
-  // FPS / TPS overlay: presented frames here, native updates from the snapshot the worker already posts every 50 ms.
-  rateCounters:()=>({frames:bridge.presenter.frames(),ticks:latest.tick??null,drawing:bridge.presenter.drawing()}),
+  // FPS / TPS overlay: presented frames here, native updates from the atomic tick word.
+  rateCounters:()=>({frames:bridge.presenter.frames(),ticks:!terminated&&sharedControl&&Atomics.load(sharedControl,7)===1?Atomics.load(sharedControl,8):(latest.tick??null),drawing:bridge.presenter.drawing()}),
  });
  }catch(reason){try{release(reason);}catch{}throw reason;}
 }

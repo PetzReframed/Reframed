@@ -27,6 +27,7 @@
 // shows the backend).
 import {composeBrowserFrameMotion,composeBrowserFramePoses,higherBrowserPoseErases} from './browser-frame-motion.js';
 import {browserGpuSoftwareRenderer} from './browser-gpu-detection.js';
+import {createBrowserWebgl2SceneRenderer} from './browser-webgl2-scene-renderer.js';
 
 export const BROWSER_FRAME_GPU_CHECKS=32;
 // Rectangles [width,height] placed left to right in rows no wider than limit: {at:[[x,y],...],width,height},
@@ -92,13 +93,15 @@ export function browserFrameGpuMotionDraws(patch,phase){
  for(const [l,i] of moving.sort((a,b)=>a[0].z-b[0].z))draws.push([i,1,l.left+Math.round(l.dx*(1-progress)),l.top+Math.round(l.dy*(1-progress))]);
  return draws;
 }
-// The pets a poses phase draws: [pet index, pose index]. A pet without a pose for the phase stays as published.
+// The pets a poses phase draws: [pet index, pose index] (-1 when driven by a GPU scenePose display-list packet).
+// A pet without a pose for the phase stays as published.
 export function browserFrameGpuPoseDraws(data,phase){
  if(phase>=1)return [];
  const matchesPhase=pose=>Math.abs(pose.t-phase)<1e-9;
  return data.pets.reduce((draws,pet,i)=>{
   const index=pet.poses.findIndex(matchesPhase);
   if(index>=0)draws.push([i,index]);
+  else if(pet.scenePose)draws.push([i,-1]);
   return draws;
  },[]);
 }
@@ -150,6 +153,33 @@ const LAYER=HEAD+`uniform usampler2D uOwner,uLut,uRgb,uMask;uniform ivec2 uMaskA
 void main(){ivec2 p=at(),l=p-uRect.xy;if(texelFetch(uMask,uMaskAt+l,0).r==0u)discard;uint front=texelFetch(uOwner,p,0).r;
  if(uDraw==0?front!=uZ:front>uZ&&(front>uTop||texelFetch(uLut,ivec2(int(front&255u),int(front>>8u)),0).r==0u))discard;
  put(texelFetch(uRgb,uColorAt+l,0).rgb);}`;
+const LAYER_INST_VERT=`#version 300 es
+precision highp float;precision highp int;
+layout(location=0) in ivec4 aRect;
+layout(location=1) in ivec4 aAtlas;
+layout(location=2) in ivec2 aMeta;
+uniform ivec2 uView;
+flat out ivec2 vOrigin;flat out ivec4 vAtlas;flat out ivec2 vMeta;
+void main(){
+ vec2 p=vec2(aRect.xy)+vec2(gl_VertexID&1,gl_VertexID>>1)*vec2(aRect.zw);
+ gl_Position=vec4(p.x/float(uView.x)*2.-1.,1.-p.y/float(uView.y)*2.,0,1);
+ vOrigin=aRect.xy;vAtlas=aAtlas;vMeta=aMeta;
+}`;
+const LAYER_INST_FRAG=`#version 300 es
+precision highp float;precision highp int;precision highp usampler2D;
+uniform ivec2 uView;uniform bool uDesktop;uniform uint uTop;
+uniform usampler2D uOwner,uLut,uRgb,uMask;
+flat in ivec2 vOrigin;flat in ivec4 vAtlas;flat in ivec2 vMeta;
+out vec4 o;
+ivec2 at(){return ivec2(int(gl_FragCoord.x),uView.y-1-int(gl_FragCoord.y));}
+void put(uvec3 c){o=uDesktop&&all(equal(c,uvec3(3u,254u,1u)))?vec4(0.):vec4(vec3(c.bgr)/255.,1);}
+void main(){
+ ivec2 p=at(),l=p-vOrigin;
+ if(texelFetch(uMask,vAtlas.xy+l,0).r==0u)discard;
+ uint front=texelFetch(uOwner,p,0).r,z=uint(vMeta.x);
+ if(vMeta.y==0?front!=z:front>z&&(front>uTop||texelFetch(uLut,ivec2(int(front&255u),int(front>>8u)),0).r==0u))discard;
+ put(texelFetch(uRgb,vAtlas.zw+l,0).rgb);
+}`;
 // Larger stacks use the presenter's CPU compositor for that phase. WebGL
 // needs only the intersecting rectangles in front of the current pet.
 const MAX_HIGHER_POSE_RECTS=8;
@@ -185,11 +215,11 @@ const bytes=array=>plainBytes(array)?array:new Uint8Array(array.buffer,array.byt
 // or restored context, an error, a failed check). Nothing here throws.
 export function createBrowserFrameGpu(view,{checks=BROWSER_FRAME_GPU_CHECKS,onChange=()=>{}}={}){
  const counts={motion:0,poses:0,fallbacks:0,checked:0,draws:0,uploads:0,uploadBytes:0,copiedPixels:0};
- let canvas=null,gl=null,ready=false,stopped=false,reason='unavailable',renderer=null,limit=0,grew=false,P=null,T=null,loaded={motion:null,poses:null,at:null,poseAt:null};
+ let canvas=null,gl=null,ready=false,stopped=false,reason='unavailable',renderer=null,limit=0,grew=false,P=null,T=null,scene=null,motionInst=null,rgbAtlasScratch=null,maskAtlasScratch=null,loaded={motion:null,poses:null,at:null,poseAt:null};
  let verificationPixels=null,verificationReference=null;
- function program(fragment,samplers){
+ function program(fragment,samplers,vertexSource=VERTEX){
   const id=gl.createProgram(),uniforms={};
-  for(const [type,source] of [[gl.VERTEX_SHADER,VERTEX],[gl.FRAGMENT_SHADER,fragment]]){const shader=gl.createShader(type);gl.shaderSource(shader,source);gl.compileShader(shader);gl.attachShader(id,shader);}
+  for(const [type,source] of [[gl.VERTEX_SHADER,vertexSource],[gl.FRAGMENT_SHADER,fragment]]){const shader=gl.createShader(type);gl.shaderSource(shader,source);gl.compileShader(shader);gl.attachShader(id,shader);}
   gl.linkProgram(id);if(!gl.getProgramParameter(id,gl.LINK_STATUS))throw Error('WebGL program: '+gl.getProgramInfoLog(id));
   gl.useProgram(id);
   for(let i=0;i<gl.getProgramParameter(id,gl.ACTIVE_UNIFORMS);i++){const {name}=gl.getActiveUniform(id,i);uniforms[name]=gl.getUniformLocation(id,name);}
@@ -203,11 +233,12 @@ export function createBrowserFrameGpu(view,{checks=BROWSER_FRAME_GPU_CHECKS,onCh
   return t;
  }
  const grown=(have,need)=>have>=need?have:Math.min(limit,need+63&~63);
+ const grownTex=(have,need)=>have>=need?have:Math.min(limit,Math.max(have*2,(need+63)&~63));
  function fit(t,width,height){
   gl.activeTexture(gl.TEXTURE0+t.unit);if(width<=t.width&&height<=t.height)return false;
-  t.width=grown(t.width,width);
+  t.width=t===T.lut?grown(t.width,width):grownTex(t.width,width);
   // The depth lookup uses the high byte as its row. Most rooms use only row zero.
-  t.height=t===T.lut?Math.min(limit,256,Math.max(height,2*t.height)):grown(t.height,height);
+  t.height=t===T.lut?Math.min(limit,256,Math.max(height,2*t.height)):grownTex(t.height,height);
   gl.texImage2D(gl.TEXTURE_2D,0,t.internal,t.width,t.height,0,t.format,t.type,null);grew=true;return true;
  }
  // After fit(t): t's unit is the active one.
@@ -220,7 +251,27 @@ export function createBrowserFrameGpu(view,{checks=BROWSER_FRAME_GPU_CHECKS,onCh
   T={base:texture(0,...rgba),owner:texture(1,gl.R16UI,gl.RED_INTEGER,gl.UNSIGNED_SHORT,2),lut:texture(2,...r8),rgb:texture(3,...rgb),mask:texture(4,...r8),poseBase:texture(5,...rgba),poseRgb:texture(6,...rgb),poseMask:texture(7,...r8)};
   fit(T.lut,256,1);
   P={copy:program(COPY,{}),layer:program(LAYER,{uOwner:T.owner,uLut:T.lut,uRgb:T.rgb,uMask:T.mask}),pose:program(POSE,{uBase:T.poseBase,uRgb:T.poseRgb,uMask:T.poseMask})};
+  scene=null;motionInst=null;
   loaded={motion:null,poses:null,at:null,poseAt:null};grew=true;
+ }
+ function ensureMotionInstanced(){
+  if(motionInst)return motionInst;
+  if(typeof gl?.createVertexArray!=='function'||typeof gl?.drawArraysInstanced!=='function'||typeof gl?.vertexAttribIPointer!=='function')return null;
+  const prog=program(LAYER_INST_FRAG,{uOwner:T.owner,uLut:T.lut,uRgb:T.rgb,uMask:T.mask},LAYER_INST_VERT);
+  const vao=gl.createVertexArray(),vbo=gl.createBuffer();
+  gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
+  gl.enableVertexAttribArray(0);gl.vertexAttribIPointer(0,4,gl.INT,40,0);gl.vertexAttribDivisor(0,1);
+  gl.enableVertexAttribArray(1);gl.vertexAttribIPointer(1,4,gl.INT,40,16);gl.vertexAttribDivisor(1,1);
+  gl.enableVertexAttribArray(2);gl.vertexAttribIPointer(2,2,gl.INT,40,32);gl.vertexAttribDivisor(2,1);
+  gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);
+  motionInst={prog,vao,vbo,data:new Int32Array(2560)};
+  return motionInst;
+ }
+ function ensureSceneRenderer(){
+  if(scene)return scene;
+  if(typeof gl?.createVertexArray!=='function'||typeof gl?.drawArraysInstanced!=='function')return null;
+  scene=createBrowserWebgl2SceneRenderer(gl,limit,{baseUnit:T.poseBase.unit,poseRgbUnit:T.poseRgb.unit,firstUnit:8,onUpload(n){counts.uploads++;counts.uploadBytes+=n;},onDraw(){counts.draws++;}});
+  return scene;
  }
  function quad(p,x,y,width,height){gl.uniform4i(p.uniforms.uRect,x,y,width,height);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);counts.draws++;}
  function use(p,width,height){gl.useProgram(p.id);gl.uniform2i(p.uniforms.uView,width,height);return p.uniforms;}
@@ -269,8 +320,32 @@ export function createBrowserFrameGpu(view,{checks=BROWSER_FRAME_GPU_CHECKS,onCh
    // still be held by the GL adapter and remains the resident reference.
    if(ready&&T.lut===lookup)lookup.comparison=lut;
   }
-  fit(T.rgb,rgb.width,rgb.height);layers.forEach((l,i)=>{put(T.rgb,rgb.at[2*i],l.width,l.height,bytes(l.color));put(T.rgb,rgb.at[2*i+1],l.width,l.height,bytes(l.under));});
-  fit(T.mask,mask.width,mask.height);layers.forEach((l,i)=>put(T.mask,mask.at[i],l.width,l.height,bytes(l.mask)));
+  const canBatchAtlas=layers.length>=32&&typeof gl?.createVertexArray==='function'&&typeof gl?.drawArraysInstanced==='function'&&
+   rgb.width*rgb.height>0&&rgb.width*rgb.height<=2048*2048&&mask.width*mask.height>0&&mask.width*mask.height<=2048*2048&&
+   fixedMotionGeometry(layers)&&layers.every(l=>plainBytes(l.color)&&plainBytes(l.under)&&plainBytes(l.mask));
+  if(canBatchAtlas){
+   const rgbLen=rgb.width*rgb.height*3,maskLen=mask.width*mask.height;
+   if(!rgbAtlasScratch||rgbAtlasScratch.length<rgbLen)rgbAtlasScratch=new Uint8Array(Math.max(rgbLen,65536));
+   if(!maskAtlasScratch||maskAtlasScratch.length<maskLen)maskAtlasScratch=new Uint8Array(Math.max(maskLen,16384));
+   const rgbView=rgbAtlasScratch.subarray(0,rgbLen),maskView=maskAtlasScratch.subarray(0,maskLen);
+   const rgbStride=rgb.width*3,maskStride=mask.width;
+   for(let i=0;i<layers.length;i++){
+    const l=layers[i],lw=l.width,lh=l.height,lRow=lw*3;
+    const [cx,cy]=rgb.at[2*i],[ux,uy]=rgb.at[2*i+1],[mx,my]=mask.at[i];
+    const color=l.color,under=l.under,lMask=l.mask;
+    for(let r=0;r<lh;r++){
+     const cOff=r*lRow,mOff=r*lw;
+     rgbView.set(color.subarray(cOff,cOff+lRow),(cy+r)*rgbStride+cx*3);
+     rgbView.set(under.subarray(cOff,cOff+lRow),(uy+r)*rgbStride+ux*3);
+     maskView.set(lMask.subarray(mOff,mOff+lw),(my+r)*maskStride+mx);
+    }
+   }
+   fit(T.rgb,rgb.width,rgb.height);put(T.rgb,[0,0],rgb.width,rgb.height,rgbView);
+   fit(T.mask,mask.width,mask.height);put(T.mask,[0,0],mask.width,mask.height,maskView);
+  }else{
+   fit(T.rgb,rgb.width,rgb.height);layers.forEach((l,i)=>{put(T.rgb,rgb.at[2*i],l.width,l.height,bytes(l.color));put(T.rgb,rgb.at[2*i+1],l.width,l.height,bytes(l.under));});
+   fit(T.mask,mask.width,mask.height);layers.forEach((l,i)=>put(T.mask,mask.at[i],l.width,l.height,bytes(l.mask)));
+  }
   loaded.at={rgb:rgb.at,mask:mask.at,top};return true;
  }
  function fixedMotionGeometry(layers){
@@ -289,6 +364,36 @@ export function createBrowserFrameGpu(view,{checks=BROWSER_FRAME_GPU_CHECKS,onCh
   gl.uniform1i(use(P.copy,width,height).uBase,T.base.unit);quad(P.copy,0,0,width,height);
   const draws=browserFrameGpuMotionDraws(patch,phase);if(!draws.length)return true;
   const {rgb,mask,top}=loaded.at;
+  if(draws.length>=32&&fixedMotionGeometry(layers)){
+   const mi=ensureMotionInstanced();
+   if(mi){
+    if(mi.data.length<draws.length*10)mi.data=new Int32Array(draws.length*10);
+    const buf=mi.data;
+    let count=0;
+    for(let n=0;n<draws.length;n++){
+     const [i,draw,x,y]=draws[n];
+     if(!draw){
+      const ink=draws[draws.length-1-n];
+      if(ink[0]===i&&ink[1]===1&&ink[2]===x&&ink[3]===y)continue;
+     }
+     const l=layers[i],mAt=mask[i],cAt=rgb[2*i+1-draw],o=count*10;
+     buf[o]=x;buf[o+1]=y;buf[o+2]=l.width;buf[o+3]=l.height;
+     buf[o+4]=mAt[0];buf[o+5]=mAt[1];buf[o+6]=cAt[0];buf[o+7]=cAt[1];
+     buf[o+8]=l.z;buf[o+9]=draw;
+     count++;
+    }
+    if(count>0){
+     const iu=use(mi.prog,width,height);
+     gl.uniform1i(iu.uDesktop,Number(desktop));gl.uniform1ui(iu.uTop,top);
+     gl.bindVertexArray(mi.vao);gl.bindBuffer(gl.ARRAY_BUFFER,mi.vbo);
+     gl.bufferData(gl.ARRAY_BUFFER,buf.subarray(0,count*10),gl.STREAM_DRAW);
+     gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,count);
+     counts.draws++;
+     gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);
+    }
+    return true;
+   }
+  }
   const u=use(P.layer,width,height);gl.uniform1i(u.uDesktop,Number(desktop));gl.uniform1ui(u.uTop,top);
   let mode,plainGeometry;
   for(let n=0;n<draws.length;n++){
@@ -321,10 +426,12 @@ export function createBrowserFrameGpu(view,{checks=BROWSER_FRAME_GPU_CHECKS,onCh
  }
  function loadPoses(data,publication,endpoint,owned,phase){
   const rgbSizes=[],maskSizes=[];
-  let eraseWidth=0,poseWidth=0,mayDraw=!owned||phase===undefined;
+  let eraseWidth=0,poseWidth=0,hasScene=false,mayDraw=!owned||phase===undefined;
   if(data.base.length!==data.width*data.height*4)return false;
-  for(const {erase:e,poses} of data.pets){
+  for(const petItem of data.pets){
+   const {erase:e,poses}=petItem;
    if(e.native.length!==e.width*e.height*3||e.under.length!==e.native.length)return false;
+   if(petItem.scenePose){hasScene=true;if(!endpoint)mayDraw=true;}
    const nativeSize=[e.width,e.height];
    rgbSizes.push(nativeSize,planeSize(nativeSize,e.width,e.height));
    eraseWidth+=2*e.width;
@@ -340,7 +447,7 @@ export function createBrowserFrameGpu(view,{checks=BROWSER_FRAME_GPU_CHECKS,onCh
   }
   // A waiting header or native endpoint usually only paints its base. Apply
   // the same atlas limits before touching GL, without retaining unused slots.
-  const empty=maskSizes.length===0,baseOnly=owned&&(endpoint||empty||!mayDraw);
+  const empty=maskSizes.length===0&&!hasScene,baseOnly=owned&&(endpoint||empty||!mayDraw);
   let rgb=layOutShelves(rgbSizes,limit,baseOnly?null:[]),mask=layOutShelves(maskSizes,limit,baseOnly?null:[]);
   if(!rgb||!mask)return false;
   const priorHeader=loaded.poseAt?.publication===publication?loaded.poses:null;
@@ -385,7 +492,7 @@ export function createBrowserFrameGpu(view,{checks=BROWSER_FRAME_GPU_CHECKS,onCh
  function drawPoses(data,phase,publication=data,owned=false,desktop=false){
   const endpoint=phase>=1;
   if((loaded.poses!==data||loaded.poseAt?.publication!==publication||
-      (!loaded.poseAt?.pets&&(!owned||!endpoint&&(!loaded.poseAt.empty||data.pets.some(p=>p.poses.length)))))&&!loadPoses(data,publication,endpoint,owned,phase))return false;
+      (!loaded.poseAt?.pets&&(!owned||!endpoint&&(!loaded.poseAt.empty||data.pets.some(p=>p.poses.length||p.scenePose)))))&&!loadPoses(data,publication,endpoint,owned,phase))return false;
   const {width,height}=data;
   const draws=browserFrameGpuPoseDraws(data,phase);
   // Uploading the base can deliver the missing phase during this draw.
@@ -428,9 +535,33 @@ export function createBrowserFrameGpu(view,{checks=BROWSER_FRAME_GPU_CHECKS,onCh
    quad(P.pose,e.x-data.x,e.y-data.y,e.width,e.height);
   }
   gl.uniform1i(u.uDraw,1);
+  let usingPoseProgram=true;
   for(const [i,k] of draws){
+   const petEntry=data.pets[i],{erase:e,poses}=petEntry,at=loaded.poseAt.pets[i],ex=e.x-data.x,ey=e.y-data.y;
+   if(k<0){
+    const sr=ensureSceneRenderer();
+    if(!sr)return false;
+    const stack=i===firstIndex?firstStack:overlaps?.get(i);
+    if(!sr.drawScenePose(petEntry.scenePose,phase,{
+     viewX:data.x-(petEntry.displayDx??0),
+     viewY:data.y-(petEntry.displayDy??0),
+     viewW:width,viewH:height,
+     eraseRect:[ex,ey,e.width,e.height],
+     eraseAt:[at.native[0],at.native[1],at.under[0],at.under[1]],
+     peelStack:stack,
+     paletteRow:i&3,
+     desktop
+    }))return false;
+    if(sr.takeGrew())grew=true;
+    usingPoseProgram=false;previousStack=undefined;
+    continue;
+   }
+   if(!usingPoseProgram){
+    use(P.pose,width,height);gl.uniform1i(u.uDesktop,Number(desktop));gl.uniform1i(u.uDraw,1);
+    usingPoseProgram=true;previousStack=undefined;
+   }
    setOverlap(i);
-   const {erase:e,poses}=data.pets[i],p=poses[k],at=loaded.poseAt.pets[i],ex=e.x-data.x,ey=e.y-data.y;
+   const p=poses[k];
    gl.uniform4i(u.uEraseAt,at.native[0],at.native[1],at.under[0],at.under[1]);
    gl.uniform4i(u.uErase,ex,ey,e.width,e.height);gl.uniform2i(u.uMaskAt,...at.poses[k].mask);gl.uniform2i(u.uColorAt,...at.poses[k].pixels);quad(P.pose,p.x-data.x,p.y-data.y,p.width,p.height);
   }
@@ -453,7 +584,7 @@ export function createBrowserFrameGpu(view,{checks=BROWSER_FRAME_GPU_CHECKS,onCh
  }
  function release(){
   verificationPixels=verificationReference=null;
-  ready=false;stopped=true;loaded.motion=loaded.poses=loaded.at=loaded.poseAt=null;if(T)T.lut.comparison=null;if(!canvas)return;
+  ready=false;stopped=true;scene=null;motionInst=null;rgbAtlasScratch=maskAtlasScratch=null;loaded.motion=loaded.poses=loaded.at=loaded.poseAt=null;if(T)T.lut.comparison=null;if(!canvas)return;
   canvas.removeEventListener('webglcontextlost',lost);canvas.removeEventListener('webglcontextrestored',restored);
   try{gl?.getExtension('WEBGL_lose_context')?.loseContext();}catch{}
  }

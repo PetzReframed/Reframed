@@ -11,17 +11,42 @@ export function overrideColorIndex(value) {
   return overrideColors.get(value) ?? value;
 }
 
-export function inspectLnzFields(bytes, { allowVariations = false } = {}) {
+export function lnzNumberTokens(line, section) {
+  if (section !== "paint ballz" || !/[\d.][eE]/.test(line)) {
+    const prefix = line.match(/^[\s,\d.+-]+/)?.[0] ?? "";
+    return prefix.matchAll(/[-+]?(?:\d+(?:\.\d*)?|\.\d+)/g);
+  }
+  // Native saves can write e.g. 1e-005 for a normal. Only the three direction
+  // fields use the double scanner, which fails at 28 bytes (native-lnz-float-stream.js).
+  const row = line.split("//", 1)[0], tokens = [];
+  if (/^\s*,|,\s*,/.test(row)) return [];
+  for (const token of row.matchAll(/[^\s,]+/g)) {
+    const text = token[0];
+    if (tokens.length >= 2 && tokens.length < 5) {
+      if (text.length >= 28 || !/^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?$/.test(text) ||
+          !Number.isFinite(Number(text))) return [];
+    } else if (tokens.length >= 12 || !/^[-+]?\d+$/.test(text)) return [];
+    tokens.push(token);
+  }
+  return tokens;
+}
+
+export function inspectLnzFields(bytes, { allowVariations = false, loose = false } = {}) {
   if (!(bytes instanceof Uint8Array) || bytes.length > 262144) {
     throw new PetEditorRefusal("fields.size");
   }
   const text = decodeLnzText(bytes), sections = new Map(), conditionalSections = new Set();
   let section = null, sectionName = null, inVariation = false, hasVariations = false;
-  for (const match of text.matchAll(/[^\r\n]+/g)) {
-    const content = match[0].split(";")[0];
+  for (const match of text.matchAll(/(?:^|\r\n|\r|\n)([^\r\n]*)/g)) {
+    const raw = match[1], lineStart = match.index + match[0].length - raw.length;
+    if (!/[^ \t]/.test(raw)) {
+      if (loose) { section = null; sectionName = null; }
+      continue;
+    }
+    const content = raw.split(loose ? /;|\/\// : ";")[0];
     if (!content.trim()) continue;
     if (content.trimStart().startsWith("#")) {
-      if (!allowVariations) throw new PetEditorRefusal("fields.variations");
+      if (!allowVariations && !loose) throw new PetEditorRefusal("fields.variations");
       hasVariations = true;
       if (sectionName) conditionalSections.add(sectionName);
       inVariation = content.trim() !== "##";
@@ -30,19 +55,22 @@ export function inspectLnzFields(bytes, { allowVariations = false } = {}) {
     const heading = content.trim().match(/^\[([^\]]+)\]/);
     if (heading) {
       inVariation = false;
-      const name = heading[1].trim().toLowerCase();
+      const name = (loose ? heading[1] : heading[1].trim()).toLowerCase();
       sectionName = name;
-      if (sections.has(name)) throw new PetEditorRefusal("fields.repeated", { section: heading[1] });
+      if (sections.has(name)) {
+        if (!loose) throw new PetEditorRefusal("fields.repeated", { section: heading[1] });
+        section = null;
+        continue;
+      }
       section = [];
       sections.set(name, section);
     } else if (section && !inVariation) {
-      const prefix = content.match(/^[\s,\d.+-]+/)?.[0] ?? "";
-      const tokens = Array.from(prefix.matchAll(/[-+]?(?:\d+(?:\.\d*)?|\.\d+)/g), token => ({
-        start: match.index + token.index, end: match.index + token.index + token[0].length,
+      const tokens = Array.from(lnzNumberTokens(content, sectionName), token => ({
+        start: lineStart + token.index, end: lineStart + token.index + token[0].length,
         value: Number(token[0]), text: token[0],
       }));
-      section.push({ text: content.trim(), tokens, start: match.index, end: match.index + match[0].length,
-        sourceText: match[0] });
+      section.push({ text: content.trim(), tokens, start: lineStart, end: lineStart + raw.length,
+        sourceText: raw });
     }
   }
   function token(name, row, column) {

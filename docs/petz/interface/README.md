@@ -15,6 +15,7 @@ These pages describe the controls players use to manage pets, take pictures and 
 | [Options windows](options-windows.md) | General Options, Screen Saver Options, Behavior Options, Mutation Options, Keybind Options, the keyboard and Options > Cleanup. |
 | [The pet editor (Tools > Basic Petz Editor)](pet-editor.md) | The editor that opens one of the player's pets or a template pet over the whole window while the game is saved and paused: the chooser, the swap and the way back, where the pet's bytes come from, and the editor's tools and limits. |
 | [Petz Photo, postcards and pictures](petz-photo.md) | The Case camera and the Petz Photo dialog, postcards, and how pet pictures are rendered and stored. |
+| [Petz Player for websites](petz-player.md) | Create an interactive HTML player locally and share it without the pet file. |
 | [The pet picture renderer](pet-picture-renderer.md) | The still and animations the rehoming bot posts of a waiting pet, drawn by the editor's preview outside the game: the pose, the choice of animations, the limits, the folder the bot reads, the service and what the pictures leave out. |
 | [Rehoming and sharing between players](rehoming-and-sharing.md) | Rehoming a pet to another player, the suitcase of toys that travels with it, and sending a Vase of flowers to another room. |
 | [The Scene menu](scene-menu.md) | The port's Scene menu with the settings of the room the game is in: Mouse Holes Closed, Disable Ants and Disable Cockroaches. |
@@ -25,6 +26,9 @@ These pages describe the controls players use to manage pets, take pictures and 
 
 ## Bugs
 
+- [Bred and hexed pets failed to load or draw in Petz Player](bugs/port/player-bred-and-hexed-pets.md)
+- [Thick outlines formed spikes on Petz Player labels](bugs/port/player-label-outline.md)
+- [Toyz drifted across the pen after a throw](bugs/port/player-toy-motion.md)
 - [Restore Original Colors left painted fur looking different](bugs/port/restore-painted-coats.md) (port, fixed).
 - [The browser menu opened over the Toy Case menu](bugs/port/toy-case-context-menu.md)
 - [File Manager changed size in the Editor folder](bugs/port/editor-folder-window-size.md)

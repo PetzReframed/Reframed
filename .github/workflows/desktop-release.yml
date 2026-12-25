@@ -140,12 +140,12 @@ jobs:
       fail-fast: false
       matrix:
         game: [petz, oddballz]
-        os: [windows-2022, macos-15, ubuntu-24.04]
+        os: [windows-2022, macos-15-intel, ubuntu-24.04]
         include:
           - os: windows-2022
             bundle: nsis
             platform: windows-x64
-          - os: macos-15
+          - os: macos-15-intel
             bundle: app,dmg
             platform: macos-universal
           - os: ubuntu-24.04
@@ -243,6 +243,7 @@ jobs:
             cargo test --release --locked --features custom-protocol "${native_target[@]}" native_resources_
             cargo test --release --locked --features custom-protocol "${native_target[@]}" voice_install_
             cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_update_
+            cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_dialog_
             cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_fullscreen::tests
             cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_rehoming_
             cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_reports_

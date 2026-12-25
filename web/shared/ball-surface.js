@@ -126,33 +126,34 @@ export function nativeTexturePixel(source, placement, x, row) {
   return source.data.subarray(from, from + 4);
 }
 
-export function validateClippedMaterial(material) {
+export function validateClippedMaterial(material, paint = false) {
   rgbColor(material.color);
   if (material.outlineColor !== null) rgbColor(material.outlineColor);
   fuzzLevel(material.fuzz);
-  if (!Number.isInteger(material.outline) ||
-      (material.outline !== -1 && (material.outline < 2 || material.outline > 0x40000000))) {
-    throw new Error("Clipped circles currently support outline -1 or integer thickness modes 2..1073741824.");
+  if (!Number.isInteger(material.outline) || material.outline > 0x40000000 ||
+      (material.outline !== -1 && material.outline < (paint ? -4 : 2))) {
+    throw new Error("Unsupported clipped circle outline.");
   }
 }
 
-export function nativeClippedCircleGeometry(parent, geometry, fuzz) {
+export function nativeClippedCircleGeometry(parent, geometry, fuzz, paint = false) {
   const { extent: parentExtent, size: parentSize, fuzz: parentFuzz } = nativeBallSize(parent.radius, parent.fuzz, parent.outline);
-  if (parent.outline === -3) throw new Error("Clipped circles on layered-highlight parents are not yet supported.");
+  if (parent.outline === -3 && !paint) throw new Error("Only paint can clip to a layered-highlight parent.");
   fuzz = fuzzLevel(fuzz);
   if (geometry === null || parentSize === 0) return null;
   const bounds = geometry?.bounds;
-  if (!Number.isInteger(geometry?.extent) || geometry.extent < 2 || geometry.extent > 128 ||
+  if (!Number.isInteger(geometry?.extent) || geometry.extent < 2 || geometry.extent > 0x7fffffff ||
       !bounds || !["left", "top", "right", "bottom"].every(key =>
-        Number.isInteger(bounds[key]) && bounds[key] >= -32768 && bounds[key] <= 32767) ||
+        Number.isInteger(bounds[key]) && bounds[key] >= -0x80000000 && bounds[key] <= 0x7fffffff) ||
       bounds.right - bounds.left !== geometry.extent || bounds.bottom - bounds.top !== geometry.extent) {
     throw new Error("Circle clipping requires bounded, square native candidate bounds.");
   }
   const extent = Math.min(geometry.extent, 128 - fuzz), size = extent - 1;
   let { left, top } = bounds;
   if (extent !== geometry.extent) {
-    left = Math.trunc((bounds.left + bounds.right) / 2) - Math.trunc(extent / 2);
-    top = Math.trunc((bounds.top + bounds.bottom) / 2) - Math.trunc(extent / 2);
+    // 467500 halves positive backing-port coordinates, which floors parent-local sums.
+    left = Math.floor((bounds.left + bounds.right) / 2) - Math.trunc(extent / 2);
+    top = Math.floor((bounds.top + bounds.bottom) / 2) - Math.trunc(extent / 2);
   }
   const parentLeft = -Math.trunc(parentExtent / 2), parentTop = parentLeft;
   const inset = Math.max(0, (parent.outline ?? -1) - 1);
@@ -161,11 +162,12 @@ export function nativeClippedCircleGeometry(parent, geometry, fuzz) {
   return { extent, size, fuzz, left, top, firstY, endY, inset, parentExtent, parentSize, parentFuzz, parentLeft, parentTop };
 }
 
-export function rasterNativeClippedCircle({ parent, geometry, material, lookup, source = null, horizontal = 0, vertical = 0 }) {
-  validateClippedMaterial(material);
+export function rasterNativeClippedCircle({ parent, geometry, material, lookup, source = null, horizontal = 0, vertical = 0,
+  transparentIndex = null, paint = false }) {
+  validateClippedMaterial(material, paint);
   if (!(lookup instanceof NativeFuzzLookup)) throw new Error("Clipped circles require the parent's initialized native fuzz lookup.");
   if (source !== null) validateTextureSource(source);
-  const clip = nativeClippedCircleGeometry(parent, geometry, material.fuzz);
+  const clip = nativeClippedCircleGeometry(parent, geometry, material.fuzz, paint);
   if (!clip) return null;
   const { size, fuzz, left, top, parentSize, parentExtent, parentLeft, parentTop, inset } = clip;
   const padding = Math.ceil(clip.parentFuzz / 2), width = parentExtent + padding * 2;
@@ -173,21 +175,30 @@ export function rasterNativeClippedCircle({ parent, geometry, material, lookup, 
   const placement = source === null ? null : texturePlacement(source.width, source.height, size + fuzz, horizontal, vertical);
   const fill = rgbColor(material.color), edge = material.outlineColor === null ? fill : rgbColor(material.outlineColor);
   const rows = lookup.rows(size, fuzz), parentRows = lookup.rows(parentSize, clip.parentFuzz);
-  const thickness = material.outline === -1 ? 0 : material.outline - 1;
-  const inner = !placement && thickness && size > 2 * thickness ? lookup.rows(size - 2 * thickness, fuzz) : null;
+  // 466920 starts the inner circle at row zero even for negative thickness.
+  // Outline 1 compares the row with itself and still forces the left edge.
+  const thickness = material.outline - 1, innerSize = size - 2 * thickness;
+  // A large -2 marking can exceed the native 129-row table. Keep its fill
+  // when the edge has no defined row. Paint modes -3 and -4 have no edge.
+  const outlined = !placement && material.outlineColor !== null && material.outline >= -2 &&
+    material.outline !== -1 && innerSize <= 129;
+  const inner = outlined && innerSize > 0 ? lookup.rows(innerSize, fuzz) : null;
   let paintedPixels = 0;
   for (let y = clip.firstY; y < clip.endY; y++) {
     const row = size - 1 - (y - top), span = rows[row];
     const parentSpan = parentRows[parentSize - 1 - (y - parentTop)];
     const start = Math.max(left + span.start, parentLeft + parentSpan.start + inset);
     const end = Math.min(left + span.end, parentLeft + parentSpan.end - inset);
-    const middle = thickness ? nativeInsetSpan(span, inner?.[row - thickness], thickness) : span;
+    const middle = outlined ? nativeInsetSpan(span, inner?.[row - Math.max(0, thickness)], thickness) : span;
     for (let x = start; x < end; x++) {
       const at = ((y - parentTop) * width + x - parentLeft + padding) * 4;
       if (placement) {
         data.set(nativeTexturePixel(source, placement, x - left, row), at);
       } else {
-        data.set(x - left >= middle.start && x - left < middle.end ? fill : edge, at);
+        const inside = x - left >= middle.start && x - left < middle.end;
+        const index = inside || material.outlineColor === null ? material.colorIndex : material.outlineColorIndex;
+        if (transparentIndex !== null && index === transparentIndex) continue;
+        data.set(inside ? fill : edge, at);
         data[at + 3] = 255;
       }
       paintedPixels++;
@@ -209,6 +220,7 @@ export function nativeViewportContains(bounds, viewport) {
 }
 
 export function rasterNativeBall({ radius, fuzz, color, lookup, source = null, horizontal = 0, vertical = 0,
+  transparentIndex = null, colorIndex, outlineColorIndex, paintParent = false,
   outline = -1, outlineColor = null, palette = null, viewport = null }) {
   const { extent, size, fuzz: level, diameter, samplesTexture } = nativeBallSize(radius, fuzz, outline);
   if (extent === 0) throw new Error("Zero-radius native balls must be skipped before rasterization.");
@@ -223,12 +235,13 @@ export function rasterNativeBall({ radius, fuzz, color, lookup, source = null, h
     // Native admission tests the capped rectangle, not padded fuzz pixels or a cropped alpha mask.
     if (!nativeViewportContains({ left: first, top: first, right: last, bottom: last }, viewport)) return null;
   }
-  const padding = outline === -3 ? 0 : Math.ceil(level / 2), width = extent + padding * 2;
+  // The highlight draws smooth layers, but paint clips to the original fuzzy pen.
+  const padding = outline === -3 && !paintParent ? 0 : Math.ceil(level / 2), width = extent + padding * 2;
   const data = new Uint8ClampedArray(width * extent * 4);
   const result = { width, height: extent, data, placement,
     offsetX: -Math.trunc(extent / 2) - padding, offsetY: -Math.trunc(extent / 2) };
   if (material.highlights) {
-    let left = 0, top = 0, diameter = extent;
+    let left = padding, top = 0, diameter = extent;
     const circle = color => {
       if (diameter <= 1) return;
       const rows = lookup.rows(diameter - 1, 0);
@@ -277,6 +290,7 @@ export function rasterNativeBall({ radius, fuzz, color, lookup, source = null, h
         // Native tiles and draw-port rows are bottom-up; decoded RGBA is top-down.
         data.set(nativeTexturePixel(source, placement, x - (outline === 0 ? 1 : 0), row), to);
       } else {
+        if (transparentIndex !== null && (fill ? colorIndex : outlineColorIndex) === transparentIndex) continue;
         data.set(fill ? rgb : material.edge, to);
         data[to + 3] = 255;
       }

@@ -4,8 +4,8 @@ import {isWideBeachWave,wideBeachWaveBounds} from './native-wide-beach-wave.js';
 import {forWideWeatherCopies,outdoorWeatherField} from './native-wide-weather.js';
 import {NATIVE_SPECIAL_AREA_TABLES} from './native-special-area-construction.js';
 import {createNativeSurfaceBrightness} from './native-surface-brightness.js';
-import { nativeRuntimeMemoryFor, nativeRuntimePointerSlots } from '../shared/native-runtime-memory.js';
-import { createNativeHeapRecordViews } from './native-actor-storage.js';
+import { nativeRuntimeMemoryFor, nativeRuntimePointerSlots, nativeRuntimeSpan } from '../shared/native-runtime-memory.js';
+import { createNativeHeapRecordViews, nativeHeapRecordHasDirectFields } from './native-actor-storage.js';
 import { createNativeRegionAdd } from './native-region-add.js';
 import { createNativeWorldFrameDrawing } from './native-world-frame-drawing.js';
 import { createNativeWorldFrameActorDrawing } from './native-world-frame-actor-drawing.js';
@@ -22,13 +22,14 @@ const equalOrUnordered = (a, b) => a === b || Number.isNaN(a) || Number.isNaN(b)
 const recordCache = new WeakMap();
 const rendererPointers = [0, 4, 8, 0xc], regionPointers = [0, 0xc, 0x2c];
 // One bit per distinct layout within an owner's private projection.
-const rendererBit = 1, regionBits = { 0x14: 2, 0x48: 4, 0x7c: 8, 0x160: 16, 0x194: 32 };
+const rendererBit = 1, actorBit = 64, regionBits = { 0x14: 2, 0x48: 4, 0x7c: 8, 0x160: 16, 0x194: 32 };
 function record(owner, offset, length, pointerOffsets, layoutBit) {
   const memory = nativeRuntimeMemoryFor(owner); if (!memory) fail('live heap receiver');
-  let views = recordCache.get(owner);
-  if (!views) { views = createNativeHeapRecordViews(memory, owner); recordCache.set(owner, views); }
-  if (pointerOffsets && !(views.publicationLayouts & layoutBit)) {
-    for (const pointer of pointerOffsets) views.pointers.add(offset + pointer);
+  const key = !ArrayBuffer.isView(owner) && !('backing' in owner) ? memory.owner(owner) : owner;
+  let views = recordCache.get(key);
+  if (!views) { views = createNativeHeapRecordViews(memory, key); recordCache.set(key, views); }
+  if (layoutBit && !(views.publicationLayouts & layoutBit)) {
+    if (pointerOffsets) for (const pointer of pointerOffsets) views.pointers.add(offset + pointer);
     views.publicationLayouts |= layoutBit;
   }
   return views.record(offset, length);
@@ -65,6 +66,7 @@ export function createNativeWorldFramePublication(world) {
   function append(destination, source) {
     for (let i = 0; i < count(source); i++) add(destination, at(source, i));
   }
+  const reuseRect = { field0: 0, field4: 0, field8: 0, fieldc: 0 };
   function appendActor(destination, actor, offset) {
     const source=region(actor,offset);
     if(isWideBeachWave(world,actor)){
@@ -80,12 +82,17 @@ export function createNativeWorldFramePublication(world) {
       return;
     }
     if(!outdoorWeatherField(actor)?.wide||!world.wideRoomActive?.())return append(destination,source);
+    const nativeAdd=world.addNativeFramePublicationRegion===undefined;
     for(let i=0;i<count(source);i++){
       const rect=at(source,i);
       add(destination,rect);
-      forWideWeatherCopies(actor,rect,dx=>add(destination,{
-        field0:rect.field0+dx,field4:rect.field4,field8:rect.field8+dx,fieldc:rect.fieldc
-      }));
+      const r0=rect.field0,r4=rect.field4,r8=rect.field8,rc=rect.fieldc;
+      forWideWeatherCopies(actor,rect,dx=>{
+        if(nativeAdd){
+          reuseRect.field0=r0+dx;reuseRect.field4=r4;reuseRect.field8=r8+dx;reuseRect.fieldc=rc;
+          regions.add(destination,reuseRect);
+        }else add(destination,{field0:r0+dx,field4:r4,field8:r8+dx,fieldc:rc});
+      });
     }
   }
   function entry(vector, index) {
@@ -97,17 +104,73 @@ export function createNativeWorldFramePublication(world) {
     if (slots !== null && Number.isInteger(index) && index >= 0 && index < slots.count) return slots.read(index * 4);
     return memory.pointerWords(allocation)[index];
   }
-  const actorRecord = actor => record(actor, 0, 0x1c8);
+  const actorRecord = actor => record(actor, 0, 0x1c8, null, actorBit);
+  const ACTOR_PUB_FIELDS = Object.freeze(['flag136', 'flag137', 'field138', 'flag13c', 'flag13d', 'field140', 'field144', 'field148', 'field14c', 'field150', 'field154', 'field158', 'field15c']);
+  const ACTOR_REG_FIELDS = Object.freeze(['field4', 'field2c']);
+  function directActorSpan(actor) {
+    if (!actor || (typeof actor === 'object' && 'backing' in actor)) return null;
+    const span = nativeRuntimeSpan(actor);
+    if (!span || span.life.freed || (span.backed && span.held !== undefined) || span.offset !== 0 || span.length < 0x1c8 || !span.direct()) return null;
+    const views = recordCache.get(span.bytes);
+    if (views && (views.publicationLayouts & actorBit)) {
+      const rec = views.record(0, 0x1c8);
+      if (!nativeHeapRecordHasDirectFields(rec, ACTOR_PUB_FIELDS, true)) return null;
+    }
+    return span;
+  }
+  function emptyDirectActorRegion(span, offset) {
+    if (!span || span.life.freed || !span.direct()) return false;
+    const views = recordCache.get(span.bytes);
+    if (views && (views.publicationLayouts & regionBits[offset])) {
+      const reg = views.record(offset, 0x34);
+      if (!nativeHeapRecordHasDirectFields(reg, ACTOR_REG_FIELDS)) return false;
+    }
+    return span.data.getUint32(offset + 0x2c, true) === 0 && span.data.getInt32(offset + 4, true) === 0;
+  }
   function publish(renderer, vector) {
     const memory = nativeRuntimeMemoryFor(renderer); if (!memory) fail('renderer storage');
-    const state = record(renderer, 0, 0xbc, rendererPointers, rendererBit);
+    const rendererRaw = memory.owner(renderer);
+    const rendererOwner = renderer === rendererRaw || (!ArrayBuffer.isView(renderer) && (!('backing' in renderer) || renderer.backing === rendererRaw)) ? rendererRaw : renderer;
+    const state = record(rendererOwner, 0, 0xbc, rendererPointers, rendererBit);
     const stack = memory.registerStackStorage(call('getNativeFramePublicationStackBytes', 0x1c));
-    const scratchRect = rectangle(stack, 0xc);
+    let scratchRect = null;
+    const getScratchRect = () => scratchRect ??= createNativeHeapRecordViews(memory, stack).record(0xc, 16);
     try {
       const mode = world.global668e20, surface = state.fieldc;
       virtual(surface, 0x20, mode+(world.wideRoomActive?.()?WIDE_ROOM_WING:0), mode);
+      const nativeAdd = world.addNativeFramePublicationRegion === undefined;
       for (let i = 0; i < vector.field4; i++) {
-        let actor = entry(vector, i), s = actorRecord(actor);
+        let actor = entry(vector, i);
+        let span = directActorSpan(actor);
+        if (span) {
+          const d = span.data;
+          const b0 = d.getInt32(0x140, true), b4 = d.getInt32(0x144, true), b8 = d.getInt32(0x148, true), bc = d.getInt32(0x14c, true);
+          const p0 = d.getInt32(0x150, true), p4 = d.getInt32(0x154, true), p8 = d.getInt32(0x158, true), pc = d.getInt32(0x15c, true);
+          if (b0 !== p0 || b4 !== p4 || b8 !== p8 || bc !== pc) {
+            if (nativeAdd && world.addNativeFramePublicationRegion === undefined) {
+              reuseRect.field0 = p0; reuseRect.field4 = p4; reuseRect.field8 = p8; reuseRect.fieldc = pc;
+              regions.add(region(span.bytes, 0x194), reuseRect);
+            } else {
+              add(region(span.bytes, 0x194), rectangle(span.bytes, 0x150));
+            }
+            const next = entry(vector, i);
+            if (next !== actor || span.life.freed || !span.direct()) { actor = next; span = directActorSpan(actor); }
+          }
+          if (span) {
+            if (span.data.getInt32(0x138, true) !== 0 || span.bytes[0x13c] !== 0) {
+              if (nativeAdd && world.addNativeFramePublicationRegion === undefined) {
+                const sd = span.data;
+                reuseRect.field0 = sd.getInt32(0x140, true); reuseRect.field4 = sd.getInt32(0x144, true);
+                reuseRect.field8 = sd.getInt32(0x148, true); reuseRect.fieldc = sd.getInt32(0x14c, true);
+                regions.add(region(span.bytes, 0x160), reuseRect);
+              } else {
+                add(region(span.bytes, 0x160), rectangle(span.bytes, 0x140));
+              }
+            }
+            continue;
+          }
+        }
+        let s = actorRecord(actor);
         if (s.field140 !== s.field150 || s.field144 !== s.field154 || s.field148 !== s.field158 || s.field14c !== s.field15c)
           add(region(actor, 0x194), rectangle(actor, 0x150));
         actor = entry(vector, i); s = actorRecord(actor);
@@ -116,13 +179,13 @@ export function createNativeWorldFramePublication(world) {
       if ((state.fieldb8 >>> 0) !== 0x3f800000 || !equalOrUnordered(float(world.global6443bc), 1)) {
         if (nil(shell()) || shell().flag2b === 0) state.flag10 = 1;
       }
-      const current = region(renderer, 0x14), pending = region(renderer, 0x48), background = region(renderer, 0x7c);
+      const current = region(rendererOwner, 0x14), pending = region(rendererOwner, 0x48), background = region(rendererOwner, 0x7c);
       if (state.flag10 !== 0) {
         const hasBuffer = state.field8;
         state.flag11 = 1; state.flag10 = 0;
         if (!nil(hasBuffer)) {
           const fullBounds=()=>{
-            const bounds=virtual(state.field8,0xc,scratchRect);
+            const bounds=virtual(state.field8,0xc,getScratchRect());
             if(world.wideRoomActive?.()){bounds.field0=-WIDE_ROOM_WING;bounds.field8=WIDE_ROOM_WIDTH-WIDE_ROOM_WING;}
             return bounds;
           };
@@ -132,14 +195,31 @@ export function createNativeWorldFramePublication(world) {
       } else {
         clear(background);
         for (let i = 0; i < vector.field4; i++) {
-          let actor = entry(vector, i), s = actorRecord(actor);
-          if (s.flag137 === 0 || s.flag136 === 0) continue;
-          appendActor(current, actor, 0x194);
-          actor = entry(vector, i); appendActor(current, actor, 0x160);
-          actor = entry(vector, i); s = actorRecord(actor);
-          if (s.flag13d !== 0) {
-            appendActor(background, actor, 0x194);
-            appendActor(background, entry(vector, i), 0x160);
+          let actor = entry(vector, i);
+          let span = directActorSpan(actor);
+          if (span) {
+            if (span.bytes[0x137] === 0 || span.bytes[0x136] === 0) continue;
+          } else {
+            const s = actorRecord(actor);
+            if (s.flag137 === 0 || s.flag136 === 0) continue;
+          }
+          if (!emptyDirectActorRegion(span, 0x194)) {
+            appendActor(current, actor, 0x194);
+            const next = entry(vector, i);
+            if (next !== actor || !span || span.life.freed || !span.direct()) { actor = next; span = directActorSpan(actor); }
+          }
+          if (!emptyDirectActorRegion(span, 0x160)) {
+            appendActor(current, actor, 0x160);
+            const next = entry(vector, i);
+            if (next !== actor || !span || span.life.freed || !span.direct()) { actor = next; span = directActorSpan(actor); }
+          }
+          if (span ? span.bytes[0x13d] !== 0 : actorRecord(actor).flag13d !== 0) {
+            if (!emptyDirectActorRegion(span, 0x194)) {
+              appendActor(background, actor, 0x194);
+              const next = entry(vector, i);
+              if (next !== actor || !span || span.life.freed || !span.direct()) { actor = next; span = directActorSpan(actor); }
+            }
+            if (!emptyDirectActorRegion(span, 0x160)) appendActor(background, actor, 0x160);
           }
         }
       }
@@ -154,8 +234,8 @@ export function createNativeWorldFramePublication(world) {
           else if (shell().field274 !== 3) virtual(state.field8, 0x18, rect, state.fieldb0);
         }
         for (let i = 0; i < vector.field4; i++) {
-          const actor = entry(vector, i);
-          if (actorRecord(actor).flag136 !== 0) call('drawNativeFramePublicationActor', renderer, actor, state.field8, current); //48f780
+          const actor = entry(vector, i), span = directActorSpan(actor);
+          if (span ? span.bytes[0x136] !== 0 : actorRecord(actor).flag136 !== 0) call('drawNativeFramePublicationActor', renderer, actor, state.field8, current); //48f780
         }
       }
       if (state.flag11 !== 0) {
@@ -167,13 +247,25 @@ export function createNativeWorldFramePublication(world) {
         clear(background); append(background, pending);
         for (let i = 0; i < vector.field4; i++) {
           let actor = entry(vector, i);
-          if (actorRecord(actor).flag137 === 0) continue;
-          appendActor(pending, actor, 0x194);
-          appendActor(pending, entry(vector, i), 0x160);
-          actor = entry(vector, i);
-          if (actorRecord(actor).flag13d !== 0) {
-            appendActor(background, actor, 0x194);
-            appendActor(background, entry(vector, i), 0x160);
+          let span = directActorSpan(actor);
+          if (span ? span.bytes[0x137] === 0 : actorRecord(actor).flag137 === 0) continue;
+          if (!emptyDirectActorRegion(span, 0x194)) {
+            appendActor(pending, actor, 0x194);
+            const next = entry(vector, i);
+            if (next !== actor || !span || span.life.freed || !span.direct()) { actor = next; span = directActorSpan(actor); }
+          }
+          if (!emptyDirectActorRegion(span, 0x160)) {
+            appendActor(pending, actor, 0x160);
+            const next = entry(vector, i);
+            if (next !== actor || !span || span.life.freed || !span.direct()) { actor = next; span = directActorSpan(actor); }
+          }
+          if (span ? span.bytes[0x13d] !== 0 : actorRecord(actor).flag13d !== 0) {
+            if (!emptyDirectActorRegion(span, 0x194)) {
+              appendActor(background, actor, 0x194);
+              const next = entry(vector, i);
+              if (next !== actor || !span || span.life.freed || !span.direct()) { actor = next; span = directActorSpan(actor); }
+            }
+            if (!emptyDirectActorRegion(span, 0x160)) appendActor(background, actor, 0x160);
           }
         }
       }
@@ -198,8 +290,8 @@ export function createNativeWorldFramePublication(world) {
         world.nativeSandstorm?.draw(state.fieldc);
         const tumbleweeds=world.nativeSandstorm?.beginDraw(state.fieldc);
         for (let i = 0; i < vector.field4; i++) {
-          const actor = entry(vector, i);
-          if (actorRecord(actor).flag136 === 0) {ants?.beforeActor(actor);tumbleweeds?.beforeActor(actor);call('drawNativeFramePublicationActor', renderer, actor, state.fieldc, pending, shadeWeather);}
+          const actor = entry(vector, i), span = directActorSpan(actor);
+          if (span ? span.bytes[0x136] === 0 : actorRecord(actor).flag136 === 0) {ants?.beforeActor(actor);tumbleweeds?.beforeActor(actor);call('drawNativeFramePublicationActor', renderer, actor, state.fieldc, pending, shadeWeather);}
         }
         ants?.finish();tumbleweeds?.finish();
         // Port addition (Fast weather): the AfterDraw each parked weather particle missed here.

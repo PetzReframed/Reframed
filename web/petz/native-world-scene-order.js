@@ -43,7 +43,7 @@ export function createNativeWorldSceneOrder(world) {
   };
   const put = (value, index, item) => {
     const slots = nativeRuntimePointerSlots(value);
-    if (slots !== null && Number.isInteger(index) && index >= 0 && index < slots.count) { slots.read(index * 4); slots.memory.writePointer(value, index * 4, item); return; }
+    if (slots !== null && Number.isInteger(index) && index >= 0 && index < slots.count) { slots.read(index * 4); slots.write(index * 4, item); return; }
     at(value, index); array(value)[index] = item;
   };
   const allocate = size => {
@@ -150,8 +150,15 @@ export function createNativeWorldSceneOrder(world) {
       end = last;
     }
     // The stores go to the vector's storage, not to the frame holding +0.
-    const storage = vector.field0;
-    for (let i = 0; i < count; i++) put(storage, i, rows[i].actor);
+    const storage = vector.field0, slots = nativeRuntimePointerSlots(storage);
+    if (slots !== null && count <= slots.count) {
+      for (let i = 0; i < count; i++) {
+        const actor = rows[i].actor;
+        if (slots.read(i * 4) !== actor) slots.write(i * 4, actor);
+      }
+    } else {
+      for (let i = 0; i < count; i++) put(storage, i, rows[i].actor);
+    }
     return true;
   }
   function sort(scene, force) {
@@ -227,19 +234,50 @@ export function createNativeWorldSceneOrder(world) {
         const pumpLedgePets=orderNativeWildWestPumpLedgePets(scene,vector,world);
         let count = 0;
         const directScene = nativeHeapRecordHasDirectFields(scene, SCENE_STORAGE);
+        const hasParkedData = typeof dormancy?.parkedData === 'function';
         entries = null;
+        let storedSlots = null, entriesSlots = null;
         for (; ; count++) {
           const live = entries === null;
           if (live) length = vector.field4;
           if (!(count < length)) break;
           const storage = live || !directScene ? scene.field110 : stored;
-          if (live) entries = vector.field0;
-          put(storage, count, at(entries, count)); stored = storage;
-          if (dormancy !== undefined && dormancy.parked(at(directScene ? storage : scene.field110, count))) { dormancy.place(at(directScene ? storage : scene.field110, count), count); continue; }
+          if (live) {
+            entries = vector.field0;
+            entriesSlots = nativeRuntimePointerSlots(entries);
+            storedSlots = nativeRuntimePointerSlots(storage);
+          } else if (!directScene && storage !== stored) {
+            storedSlots = nativeRuntimePointerSlots(storage);
+          }
+          const item = entriesSlots !== null && count < entriesSlots.count ? entriesSlots.read(count * 4) : at(entries, count);
+          if (storedSlots !== null && count < storedSlots.count) {
+            if (storedSlots.read(count * 4) !== item) storedSlots.write(count * 4, item);
+          } else {
+            put(storage, count, item);
+          }
+          stored = storage;
+          const placed = directScene
+            ? (storedSlots !== null && count < storedSlots.count ? storedSlots.read(count * 4) : at(storage, count))
+            : at(scene.field110, count);
+          if (dormancy !== undefined) {
+            if (hasParkedData) {
+              const pData = dormancy.parkedData(placed);
+              if (pData !== undefined) {
+                if (pData.getInt32(0x3b74, true) !== count) pData.setInt32(0x3b74, count, true);
+                continue;
+              }
+            } else if (dormancy.parked(placed)) {
+              dormancy.place(placed, count);
+              continue;
+            }
+          }
           entries = null;
-          if (dormancy === undefined || !dormancy.hostless(at(scene.field110, count))) sort(state(at(scene.field110, count)).field3430, 0);
-          state(at(scene.field110, count)).field3b74 = count;
-          state(at(scene.field110, count)).flag3b78 = 0;
+          const child = directScene ? placed : at(scene.field110, count);
+          let sortedChild = false;
+          if (dormancy === undefined || !dormancy.hostless(child)) { sort(state(child).field3430, 0); sortedChild = true; }
+          const finalState = state(sortedChild ? at(scene.field110, count) : child);
+          finalState.field3b74 = count;
+          finalState.flag3b78 = 0;
         }
         // Re-run native depth/relative comparisons next tick even if the
         // promoted pet exits support without moving its overlapping bounds.

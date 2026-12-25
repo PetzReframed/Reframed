@@ -81,9 +81,9 @@ LIFE = 'const life=s.life;if(life===null||life.freed)s.access();'
 
 def kind_and_range(name: str, relative: int, flag: bool) -> str:
     if flag:
-        return f'if({relative}+1>s.layout.length)fail("allocated {name} backing");'
-    return (f'const layout=s.layout,kind=layout.kinds?({relative}<layout.length?layout.kinds[{relative}]:BYTE):kindOf(layout,{relative},false);'
-            f'if({relative}+(kind&7)>layout.length)fail("allocated {name} backing");')
+        return f'if({relative}+1>s.length)fail("allocated {name} backing");'
+    return (f'const kinds=s.kinds,kind=kinds!==null?({relative}<s.length?kinds[{relative}]:BYTE):kindOf(s.layout,{relative},false);'
+            f'if({relative}+(kind&7)>s.length)fail("allocated {name} backing");')
 
 
 def accessor_table(names: list[tuple[str, int, bool]]) -> str:
@@ -98,9 +98,7 @@ def accessor_table(names: list[tuple[str, int, bool]]) -> str:
             get = head + 'return s.data.getUint8(absolute);'
             put = head + 's.data.setUint8(absolute,value);'
         else:
-            get_head = (STATE_LOOKUP + LIFE + f'const kinds=s.kinds,kind=kinds!==null?({relative}<s.length?kinds[{relative}]:BYTE):kindOf(s.layout,{relative},false);'
-                        + f'if({relative}+(kind&7)>s.length)fail("allocated {name} backing");const absolute=s.offset+{relative};')
-            get = (get_head + 'if(kind===BYTE)return s.data.getUint8(absolute);if(kind===WORD)return s.data.getInt16(absolute,true);'
+            get = (head + 'if(kind===BYTE)return s.data.getUint8(absolute);if(kind===WORD)return s.data.getInt16(absolute,true);'
                    'if(pointerMember(s.pointers,absolute))return readPointerSlot(s,absolute);'
                    'return kind===UNSIGNED?s.data.getUint32(absolute,true):s.data.getInt32(absolute,true);')
             put = (head + 'if(kind===BYTE)s.data.setUint8(absolute,value);else if(kind===WORD)s.data.setInt16(absolute,value,true);'
@@ -127,14 +125,14 @@ ACCESSOR_BODIES = """const byteAccessor = (property, relative) => ({ configurabl
     let s; if (typeof this === "object" && this !== null) s = this[STATE];
     if (s === undefined) return fail("native heap record receiver");
     const life = s.life; if (life === null || life.freed) s.access();
-    if (relative + 1 > s.layout.length) fail(`allocated ${property} backing`);
+    if (relative + 1 > s.length) fail(`allocated ${property} backing`);
     return s.data.getUint8(s.offset + relative);
   },
   set(value) {
     let s; if (typeof this === "object" && this !== null) s = this[STATE];
     if (s === undefined) return fail("native heap record receiver");
     const life = s.life; if (life === null || life.freed) s.access();
-    if (relative + 1 > s.layout.length) fail(`allocated ${property} backing`);
+    if (relative + 1 > s.length) fail(`allocated ${property} backing`);
     s.data.setUint8(s.offset + relative, value);
   },
 });
@@ -155,8 +153,8 @@ const fieldAccessor = (property, relative) => ({ configurable: true, enumerable:
     let s; if (typeof this === "object" && this !== null) s = this[STATE];
     if (s === undefined) return fail("native heap record receiver");
     const life = s.life; if (life === null || life.freed) s.access();
-    const layout = s.layout, kind = layout.kinds ? (relative < layout.length ? layout.kinds[relative] : BYTE) : kindOf(layout, relative, false);
-    if (relative + (kind & 7) > layout.length) fail(`allocated ${property} backing`);
+    const kinds = s.kinds, kind = kinds !== null ? (relative < s.length ? kinds[relative] : BYTE) : kindOf(s.layout, relative, false);
+    if (relative + (kind & 7) > s.length) fail(`allocated ${property} backing`);
     const absolute = s.offset + relative;
     if (kind === BYTE) s.data.setUint8(absolute, value);
     else if (kind === WORD) s.data.setInt16(absolute, value, true);

@@ -11,7 +11,7 @@ function paletteEntry(color) {
   return nativeCircleColor(color);
 }
 
-export function previewDefinitions({ appearance }) {
+export function previewDefinitions({ appearance }, { loose = false, looseTextures = loose } = {}) {
   const { ballColors, groupColors, eyelidOverride } = appearance;
   // The adult definition supplies the coat textures at both ages.
   let textures;
@@ -19,14 +19,15 @@ export function previewDefinitions({ appearance }) {
     if (!ballColors?.size && !groupColors?.some(color => color >= 0) && eyelidOverride === null && !/\[(?:Color Info|Outline Color|Fuzz|Add Ball) Override\]/i.test(text)) {
       return text;
     }
-    const bytes = encodeLnzText(text), fields = inspectLnzFields(bytes), changes = new Map();
+    const bytes = encodeLnzText(text), fields = inspectLnzFields(bytes, { loose }), changes = new Map();
     const set = (token, value) => changes.set(token.start, { end: token.end, value });
     function setTexture(ball, value) {
       const row = fields.sections.get(ball.section)[ball.row].tokens;
-      if (row.length === ball.texture) {
+      if (row.length <= ball.texture) {
         // An added ball may omit its final texture column.
         const end = row.at(-1).end;
-        set({ start: end, end }, " " + value);
+        const pad = row.length === ball.texture ? "" : " 0 0".slice(0, (ball.texture - row.length) * 2);
+        set({ start: end, end }, `${pad} ${value}`);
       } else set(fields.token(ball.section, ball.row, ball.texture), value);
     }
     // loadAddBall resolves nested offsets before loadAddBallOverride replaces
@@ -34,13 +35,16 @@ export function previewDefinitions({ appearance }) {
     if (fields.sections.get("add ball override")?.length) {
       const base = fields.sections.get("ballz info")?.length, positions = [];
       for (const { tokens } of fields.sections.get("add ball") ?? []) {
-        const position = tokens.slice(0, 4).map(token => token.value);
+        const position = [0, 1, 2, 3].map(i => tokens[i]?.value ?? (i === 0 ? -1 : 0));
         if (position[0] >= base) {
           const parent = positions[position[0] - base];
-          if (!parent) throw RangeError("Invalid added ball parent.");
-          position[0] = parent[0];
-          for (let i = 1; i <= 3; i++) position[i] = (position[i] + parent[i]) | 0;
-          position.forEach((value, i) => set(tokens[i], value));
+          if (!parent) {
+            if (!loose) throw RangeError("Invalid added ball parent.");
+          } else {
+            position[0] = parent[0];
+            for (let i = 1; i <= 3; i++) position[i] = (position[i] + parent[i]) | 0;
+            position.forEach((value, i) => { if (tokens[i]) set(tokens[i], value); });
+          }
         }
         positions.push(position);
       }
@@ -51,17 +55,29 @@ export function previewDefinitions({ appearance }) {
       for (const { tokens } of fields.sections.get(section) ?? []) {
         const [index, value, y, z] = tokens.map(token => token.value);
         const ball = fields.balls[index];
-        if (!ball || !Number.isInteger(value)) throw RangeError("Invalid ball override.");
+        if (!ball || !Number.isInteger(value)) {
+          if (loose) continue;
+          throw RangeError("Invalid ball override.");
+        }
+        const rowTokens = fields.sections.get(ball.section)[ball.row].tokens;
         const column = n => fields.token(ball.section, ball.row, n);
         if (section === "color info override") {
+          if (loose && rowTokens.length <= ball.color) continue;
           set(column(ball.color), value);
-          if (z >= -1) setTexture(ball, z);
+          if (z >= -1 && (!loose || rowTokens.length > 0)) setTexture(ball, z);
         } else if (section === "outline color override") {
+          if (loose && rowTokens.length <= ball.outline) continue;
           set(column(ball.outline), nativeCircleColor(value));
         } else if (section === "fuzz override") {
-          set(column(ball.section === "add ball" ? 7 : 3), value);
+          const fuzzColumn = ball.section === "add ball" ? 7 : 3;
+          if (loose && rowTokens.length <= fuzzColumn) continue;
+          set(column(fuzzColumn), value);
         } else {
-          if (ball.section !== "add ball" || !Number.isInteger(y) || !Number.isInteger(z)) throw RangeError("Invalid added ball override.");
+          if (ball.section !== "add ball" || !Number.isInteger(y) || !Number.isInteger(z)) {
+            if (loose) continue;
+            throw RangeError("Invalid added ball override.");
+          }
+          if (loose && rowTokens.length < 4) continue;
           set(column(1), value);
           set(column(2), y);
           set(column(3), z);
@@ -75,11 +91,12 @@ export function previewDefinitions({ appearance }) {
       if (start?.value === end?.value) break;
       tips.add(end?.value);
     }
-    if (ballColors?.size) textures ??= previewTextureList(lnzSections(bytes));
+    if (ballColors?.size) textures ??= previewTextureList(lnzSections(bytes), { looseTextures, loose });
     for (const [index, color] of ballColors ?? []) {
       if (tips.has(index)) continue;
       const ball = fields.balls[index];
       if (!ball) continue;
+      if (loose && fields.sections.get(ball.section)[ball.row].tokens.length <= ball.color) continue;
       set(fields.token(ball.section, ball.row, ball.color), paletteEntry(color));
       // native-ballz-appearance.js keeps bare balls and mode 1 textures.
       // Other coats switch to slot zero only if it supports remapping.
@@ -94,14 +111,19 @@ export function previewDefinitions({ appearance }) {
     }
     for (const { tokens } of fields.sections.get("paint ballz") ?? []) {
       const color = groupColors?.[tokens[9]?.value];
-      if (color >= 0) set(tokens[5], paletteEntry(color));
+      if (color >= 0 && tokens[5]) set(tokens[5], paletteEntry(color));
     }
     const lid = "256 eyelid color";
     let suffix = "";
     if (eyelidOverride !== null) {
       const value = paletteEntry(eyelidOverride);
-      if (fields.sections.has(lid)) set(fields.token(lid, 0, 0), value);
-      else suffix = `\r\n[256 Eyelid Color]\r\n${value}\r\n`;
+      if (fields.sections.has(lid)) {
+        if (!loose || fields.sections.get(lid)[0]?.tokens[0]) set(fields.token(lid, 0, 0), value);
+        else {
+          const header = /\[256 eyelid color\][^\r\n]*/i.exec(text);
+          if (header) set({ start: header.index + header[0].length, end: header.index + header[0].length }, `\r\n${value}`);
+        }
+      } else suffix = `\r\n[256 Eyelid Color]\r\n${value}\r\n`;
     }
     let result = "", position = 0;
     for (const [start, { end, value }] of [...changes].sort(([a], [b]) => a - b)) {

@@ -18,7 +18,7 @@ import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.j
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeFixedLink,createNativeHeapRecordViews,nativeHeapRecordHasDirectFields,nativeActorRecordViews} from './native-actor-storage.js';
 import {createNativeAlpoPhysicsArea} from './native-alpo-physics-area.js';
-import {createNativeAlpoPhysicsMotion} from './native-alpo-physics-motion.js';
+import {createNativeAlpoPhysicsMotion,stepNativeAlpo2D} from './native-alpo-physics-motion.js';
 import {createNativePetStartupWorldReferences} from './native-pet-startup-world-references.js';
 import {createNativeReferenceLink,nativeReferenceRow} from './native-reference-link.js';
 import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
@@ -55,7 +55,11 @@ const fieldNames=new Map(),fieldName=offset=>{let name=fieldNames.get(offset);if
 // speed and angle are stored as doubles at +3bd0/+3bd8, then that table's +2c0 DoDefaultPhysics(1)
 // runs through the caller's dispatch.
 export function spurtNativeAlpoFromShelf(actor,speed,angle,physics){const captured=actor.execution.field0,b=nativeRuntimeMemoryFor(actor).bytes(actor),d=new DataView(b.buffer,b.byteOffset,b.byteLength);d.setFloat64(0x3bd0,speed|0,true);d.setFloat64(0x3bd8,angle|0,true);physics(actor,captured,0x2c0,1);}
+const alpoPhysicsCache=new WeakMap();
 export function createNativeAlpoPhysics(world){
+ const cacheable=world&&(typeof world==='object'||typeof world==='function');
+ if(cacheable){const cached=alpoPhysicsCache.get(world);if(cached!==undefined)return cached;}
+ let linksCache,refsCache,outputCache,optionStorageCache,sceneQueryCache,framePointsCache,restoredAdmissionCache,redToyCarCache,autoRollingBallCache,toyUpdateVirtualsCache,casePhasesCache;
  const additionalAlpo=t=>isNativeFootprintTable(t)||nativeWeatherParticleKind(t)||t===NATIVE_HART_TABLES.root||t===NATIVE_DOOR_TABLES.root||isNativeUtilitySpriteTable(t);
  // Actor/table loads and explicit virtual overrides remain live on every call.
  // Most instances live for one call and see one actor: its rectangle entry is
@@ -81,7 +85,7 @@ export function createNativeAlpoPhysics(world){
   if(table===NATIVE_MOUSE_SPRITE_TABLES.root){
    // Mouse4cb610: ordinary states do not run base Alpo physics.
    if(slot===0x2bc){if(actor.execution.field3d04===7&&low(child(actor,actor.execution.field0,0x438)))return area(world.global66a820,0xa4,actor);return;}
-   if(slot===0x34){const p=createNativeFramePointVirtuals(world).invoke(actor,table,slot);args[0].field0=p.x;args[0].field4=p.y;return args[0];}
+   if(slot===0x34){const p=(framePointsCache??=createNativeFramePointVirtuals(world)).invoke(actor,table,slot);args[0].field0=p.x;args[0].field4=p.y;return args[0];}
    if(slot===0x2a8)return; //519180 RET 8: a thrown Mouse's landing event
    if(slot===0x438){
     const heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(call('getNativeMousePhysicsStackBytes',actor,8)),point=createNativeHeapRecordViews(heap,raw).record(0,8);
@@ -89,14 +93,14 @@ export function createNativeAlpoPhysics(world){
     catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
    }
    if(slot===0x368){
-    const heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(new Uint8Array(8)),point=createNativeHeapRecordViews(heap,raw).record(0,8);point.field0=args[0];point.field4=args[1];
-    try{const current=world.global66a820,result=createNativePetRestoredAdmission(world).floor(current,current.field0,point),inside=Number(result>point.field4);heap.releaseStackStorage(raw);return inside;}
+    const heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(heap.borrowStackBytes(8)),point=createNativeHeapRecordViews(heap,raw).record(0,8);point.field0=args[0];point.field4=args[1];
+    try{const current=world.global66a820,result=(restoredAdmissionCache??=createNativePetRestoredAdmission(world)).floor(current,current.field0,point),inside=Number(result>point.field4);heap.releaseStackStorage(raw);return inside;}
     catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
    }
   }
   if(slot===0x2bc&&(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)))return; //405ce0
-  if(slot===0x2bc&&nativeFamilyRoomToyKind(table)==='redcar')return createNativeRedToyCar(world,child).physics(actor,a=>area(world.global66a820,0xa4,a)); //Red Toy Car DoPhysics 10001660, base 4a9400
-  if(slot===0x2bc&&isNativeAutoRollingBallTable(table))return createNativeAutoRollingBall(world,createNativeToyUpdateVirtuals(world)).doPhysics(actor,a=>area(world.global66a820,0xa4,a)); //module DoPhysics 10001ae0, base 4a9400
+  if(slot===0x2bc&&nativeFamilyRoomToyKind(table)==='redcar')return (redToyCarCache??=createNativeRedToyCar(world,child)).physics(actor,a=>area(world.global66a820,0xa4,a)); //Red Toy Car DoPhysics 10001660, base 4a9400
+  if(slot===0x2bc&&isNativeAutoRollingBallTable(table))return (autoRollingBallCache??=createNativeAutoRollingBall(world,toyUpdateVirtualsCache??=createNativeToyUpdateVirtuals(world))).doPhysics(actor,a=>area(world.global66a820,0xa4,a)); //module DoPhysics 10001ae0, base 4a9400
   if(inheritedAlpo(table)&&(table!==NATIVE_MOUSE_SPRITE_TABLES.root||slot!==0x2bc)){
    if(slot===0x28)return actorRect(actor);
    if(slot===0x18c){const at=Math.imul(args[0],4);return at===0?actor.execution.field3ac4:at===0x28?actor.execution.field3aec:at===0x54?actor.execution.field3b18:at===0x58?actor.execution.field3b1c:at===0x68?actor.execution.field3b2c:actor.execution[fieldName(0x3ac4+at)];} //adjectives 0, 10, 21, 22 and 26 spelled
@@ -112,9 +116,9 @@ export function createNativeAlpoPhysics(world){
    if(slot===0x1d4)return nil(child(actor,actor.execution.field0,0x21c))&&!nil(actor.execution.field3c48)?1:0; //GetDropped 420740
    if(slot===0x228){const r=nativeActorRecordViews(nativeRuntimeMemoryFor(actor),actor).record(0x3bb0,16);return r.field0||r.field8||r.field4||r.fieldc?r:child(actor,actor.execution.field0,0x28);} //GetGrabRect 420970
   }
-  if(isNativeCaseTable(table))return createNativeCasePhases(world).root(actor,table,slot,...args);
+  if(isNativeCaseTable(table))return (casePhasesCache??=createNativeCasePhases(world)).root(actor,table,slot,...args);
   if(nativeKitchenPropKind(table)?.startsWith('hm'))return nativeScenePropModule(nativeKitchenPropKind(table)).factory(world).invoke(actor,table,slot,...args); //Haunted Mansion props answer their own virtuals
-  return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+  return (toyUpdateVirtualsCache??=createNativeToyUpdateVirtuals(world))(actor,table,slot,...args);
  }
  // Alpo::IsInFront4a7940..4a7a70. Scene-order mode is retained as well
  // as the physics caller's cheap mode0; unknown RTTI remains explicit.
@@ -126,10 +130,9 @@ export function createNativeAlpoPhysics(world){
   const heap=nativeRuntimeMemoryFor(actor),automatic=call('getNativeAlpoPhysicsOrderStackBytes',actor,28);
   if(!(automatic instanceof Uint8Array)||automatic.length!==28)throw Error('Native physics order requires exact28 automatic bytes.');
   const raw=heap.registerStackStorage(automatic),views=createNativeHeapRecordViews(heap,raw);for(const n of[0,12,16,20])views.pointers.add(n);
-  const vector=views.record(0,12),predicate=views.record(12,16),output=createNativeWorldFrameOutput(world);vector.field4=0;vector.field8=0;let stage=-1;
+  const vector=views.record(0,12),predicate=views.record(12,16),output=outputCache??=createNativeWorldFrameOutput(world);vector.field4=0;vector.field8=0;let stage=-1;
   try{vector.field0=allocateBytes(0);stage=0;output.constructPredicate(predicate);predicate.fieldc=0;stage=1;
-   const adapter=new Proxy(world,{get(o,k){if(k==='invokeNativeSceneCandidatePredicate')return output.invokePredicate;const v=Reflect.get(o,k,o);return typeof v==='function'?v.bind(o):v;}});
-   createNativeSceneCandidateQuery(adapter).query(world.global66a820,vector,predicate,2);stage=0;output.destroyPredicate(predicate);let result=1;
+   (sceneQueryCache??=createNativeSceneCandidateQuery(world)).query(world.global66a820,vector,predicate,2,null,false,output.invokePredicate);stage=0;output.destroyPredicate(predicate);let result=1;
    for(let i=0;i<vector.field4;i++)if(heap.readPointer(vector.field0,i*4)===actor){for(++i;i<vector.field4;i++)if(heap.readPointer(vector.field0,i*4)===target){result=0;break;}if(!result)break;}
    stage=-1;if(!nil(vector.field0))call('freeNativePetConstruction',vector.field0);heap.releaseStackStorage(raw);return result;
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(stage===1)output.destroyPredicate(predicate);if(stage>=0&&!nil(vector.field0))call('freeNativePetConstruction',vector.field0);heap.releaseStackStorage(raw);}throw error;}
@@ -146,28 +149,8 @@ export function createNativeAlpoPhysics(world){
   const drag=(100-v(0x18c,10))*0.01;
   if(v(0x1d4)&255){write(0x3be0,0);write(0x3be8,0);}
   const pi=world.global66a078??Math.PI,tau=world.global66a0a8??2*Math.PI;
-  let angle=read(0x3bd8),speed=read(0x3bd0);
-  if(angle>pi||angle< -pi){
-   angle%=tau;
-   if(angle>pi)angle-=tau;
-   if(angle< -pi)angle+=tau;
-  }
-  let vx=Math.cos(angle)*speed,vy=Math.sin(angle)*speed;
-  const hit=()=>{if(speed>0)v(0x2a8,4,-1);};
-  if(left<screen.left&&(angle<=-pi/2||angle>=pi/2)){vx=-vx;hit();}
-  if(right>screen.right&&angle>=-pi/2&&angle<pi/2){vx=-vx;hit();}
-  if(top<screen.top&&angle<=0){vy=-vy;hit();}
-  if(bottom>screen.bottom&&angle>=0){vy=-vy;hit();}
-  angle=Math.atan2(vy,vx);speed=Math.sqrt(vx*vx+vy*vy)*drag;
-  if(speed<1)speed=0;
-  write(0x3bd8,angle);write(0x3bd0,speed);
-  function delta(component,offset){
-   let steps=integer(component),rest=component-steps+read(offset);
-   if(rest>=1){steps++;rest--;}else if(rest<=-1){steps--;rest++;}
-   write(offset,rest);return steps;
-  }
-  const dx=delta(Math.cos(angle)*speed,0x3be0),dy=delta(Math.sin(angle)*speed,0x3be8);
-  if(dx||dy)v(0x2c,{field0:(left+dx)|0,field4:(top+dy)|0,field8:(right+dx)|0,fieldc:(bottom+dy)|0});
+  const next=stepNativeAlpo2D({field0:left,field4:top,field8:right,fieldc:bottom},screen,drag,read,write,integer,()=>v(0x2a8,4,-1),pi,tau);
+  if(next)v(0x2c,next);
  }
  function run(actor,force){
   if(isNativeBackyardAntCarried(actor))return;
@@ -178,7 +161,7 @@ export function createNativeAlpoPhysics(world){
   const shellRect=()=>{const r=shell().field2ac;return{field0:r.field0??r.left,field4:r.field4??r.top,field8:r.field8??r.right,fieldc:r.fieldc??r.bottom};};
   for(const o of[0x5c,0x90])views.pointers.add(o-12);
   const retained=rec(0x5c,12),candidates=rec(0x90,12),rect=rec(0x14,16),initial=rec(0xac,16),screen=rec(0x68,16),bounds=rec(0x104,16),collision=rec(0x3c,16),own=nativeActorRecordViews(heap,actor),physical=own.record(0x3c00,16);
-  const links=createNativeReferenceLink(world),refs=createNativePetStartupWorldReferences(world),output=createNativeWorldFrameOutput(world);let activeReference=null,predicateActive=false,candidateLive=false,retainedLive=false;
+  const links=linksCache??=createNativeReferenceLink(world),refs=refsCache??=createNativePetStartupWorldReferences(world),output=outputCache??=createNativeWorldFrameOutput(world);let activeReference=null,predicateActive=false,candidateLive=false,retainedLive=false;
   const allocate=()=>allocateBytes(0),free=p=>{if(!nil(p))call('freeNativePetConstruction',p);};
   const reference=(offset,body)=>{const ref=createNativeFixedLink(views,offset-12);refs.caseReference(ref);activeReference=ref;const result=body(ref.fieldc);activeReference=null;links.destroy(ref,0);return result;};
   const history=index=>createNativeHeapRecordViews(heap,s.field3c18).record(index*16,16);
@@ -209,7 +192,7 @@ export function createNativeAlpoPhysics(world){
   // reference that never selects it, then goes on to the next candidate
   // (native-weather-dormancy.js collisionless).
   function collect(){candidates.field0=allocate();candidates.field4=0;candidates.field8=0;candidateLive=true;for(const d of[0,4,8])views.pointers.add(0x160-12+d);const predicate=rec(0x160,16);output.constructPredicate(predicate);predicate.fieldc=0;predicateActive=true;
-   createNativeSceneCandidateQuery(new Proxy(world,{get(target,name){if(name==='invokeNativeSceneCandidatePredicate')return output.invokePredicate;const value=Reflect.get(target,name,target);return typeof value==='function'?value.bind(world):value;}})).query(world.global66a820,candidates,predicate,0,world.nativeWeatherDormancy?.enabled?world.nativeWeatherDormancy.collisionless:null);predicateActive=false;output.destroyPredicate(predicate);
+   (sceneQueryCache??=createNativeSceneCandidateQuery(world)).query(world.global66a820,candidates,predicate,0,world.nativeWeatherDormancy?.enabled?world.nativeWeatherDormancy.collisionless:null,false,output.invokePredicate);predicateActive=false;output.destroyPredicate(predicate);
    collision.field0=0;collision.field4=0;collision.field8=0;collision.fieldc=0;
    if((v(0x18c,0)===4||v(0x18c,0)===5)&&!c.caseMatches(0x190))return;
    for(let i=0;i<candidates.field4;i++){const target=heap.readPointer(candidates.field0,i*4);if(target===actor||target===world.global66a338||!low(v(0x1b4,target,0))||!(peer(target,0x27c)<1))continue;
@@ -236,7 +219,7 @@ export function createNativeAlpoPhysics(world){
   function destroyRetained(){retainedLive=false;for(let i=0;i<retained.field4;i++)areaChildren.destroy(nativeReferenceRow(retained.field0,i),0);free(retained.field0);}
   retained.field4=0;retained.field8=0;
   try{retained.field0=allocate();retainedLive=true;for(;;){copy(rect,v(0x28));copy(initial,rect);copy(screen,shellRect());c.floor=area(world.global66a820,0xc0,rect.field0,rect.field8);area(world.global66a820,0xf0,bounds);c.friction=((100-v(0x18c,10))|0)*0.01;c.floor=(c.floor+v(0x18c,22))|0;displacedMount();c.floor=Math.min(c.floor,(screen.fieldc-4)|0);
-    const setting=rec(0x58,4);setting.field0=100;createNativeOptionStorage(world).read(world.global6658d0,'gravity',heap.bytes(raw,0x58-12,4),4,4,0);c.gravity=(setting.field0*6.5)*0.01;c.mass=v(0x18c,21);c.gravity=(c.mass*c.gravity)*0.02;collect();c.rebound=Math.max(v(0x18c,26),0)*0.01;const point=rec(0x13c,8);point.field0=midpoint(rect.field0,rect.field8);point.field4=midpoint(rect.field4,rect.fieldc);c.material=area(world.global66a820,0xd8,point,100);if(c.material===0)c.material=1;
+    const setting=rec(0x58,4);setting.field0=100;(optionStorageCache??=createNativeOptionStorage(world)).read(world.global6658d0,'gravity',heap.bytes(raw,0x58-12,4),4,4,0);c.gravity=(setting.field0*6.5)*0.01;c.mass=v(0x18c,21);c.gravity=(c.mass*c.gravity)*0.02;collect();c.rebound=Math.max(v(0x18c,26),0)*0.01;const point=rec(0x13c,8);point.field0=midpoint(rect.field0,rect.field8);point.field4=midpoint(rect.field4,rect.fieldc);c.material=area(world.global66a820,0xd8,point,100);if(c.material===0)c.material=1;
     if(shell().flag3f1)screen.fieldc=(screen.fieldc-35)|0;s.flag3b9e=Number(s.field3c10===0||s.field3c10===3);if(s.flag3c14){s.flag3c14=0;copy(physical,v(0x28));}c.normalize();if(s.flag3b9d){s.flag3b9d=0;v(0x2a8,4,-1);}if(low(v(0x1d4))||c.force)releaseState();
     bounds.field0=(screen.field0-100)|0;bounds.field4=(screen.field4-100)|0;bounds.field8=(screen.field8+100)|0;bounds.fieldc=(screen.fieldc+100)|0;
     const restart=s.field3c10===2?motion.mounted():s.field3c10===0||s.field3c10===3?motion.airborne():s.field3c10===1?motion.rolling():false;
@@ -251,5 +234,7 @@ export function createNativeAlpoPhysics(world){
    }
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(activeReference)links.destroy(activeReference,0);if(predicateActive)output.destroyPredicate(rec(0x160,16));if(candidateLive)free(candidates.field0);if(retainedLive)destroyRetained();heap.releaseStackStorage(raw);}throw error;}
  }
- return{run,invoke:child};
+ const api={run,invoke:child};
+ if(cacheable)alpoPhysicsCache.set(world,api);
+ return api;
 }

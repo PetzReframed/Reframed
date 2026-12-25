@@ -51,11 +51,11 @@ function lookup(allocation, playback) {
   }
   const view = new Array(bytes.byteLength / 4);
   const read = offset => {
-    if (base?.direct()) { base.access(); return base.data.getInt32(offset, true); }
+    if (base?.direct()) { if (base.life.freed) base.access(); return base.data.getInt32(offset, true); }
     return cell(offset).getInt32(0, true);
   };
   const write = (offset, value) => {
-    if (base?.direct()) { base.access(); base.data.setInt32(offset, value, true); }
+    if (base?.direct()) { if (base.life.freed) base.access(); base.data.setInt32(offset, value, true); }
     else cell(offset).setInt32(0, value, true);
   };
   const bind = heap.bindView;
@@ -102,14 +102,24 @@ export function nativeStackStorage(allocation) {
   if (!heap || stacks.has(allocation)) return allocation;
   const bytes = heap.bytes(allocation);
   if (bytes.byteLength < 0xa4) throw new Error("Native stack storage requires 0xa4 allocated bytes.");
-  const words = nativeStackWords(allocation);
+  const span = nativeRuntimeSpan(bytes), base = span !== null && span.bytes === bytes ? span : null;
+  if (!base?.direct()) heap.bytes(allocation);
+  if (bytes.byteLength % 4 || bytes.byteOffset % 4) throw new Error("Native stack storage requires aligned DWORD backing.");
+  const cell = offset => {
+    const raw = heap.bytes(bytes, offset, 4);
+    return new DataView(raw.buffer, raw.byteOffset, 4);
+  };
   for (const offset of [4, 0x58, 0x84, 0x88, 0x8c, 0x90, 0x94, 0x98, 0xa0]) {
-    // The shared word array has an immutable accessor at each allocated
-    // index. Bind it to that array, preserving its live heap read or write.
-    const index = offset / 4, cell = Object.getOwnPropertyDescriptor(words, index);
     Object.defineProperty(allocation, `field${offset.toString(16)}`, {
-      enumerable: true, get: cell?.get?.bind(words) ?? (() => words[index]),
-      set: cell?.set?.bind(words) ?? (value => { words[index] = value; }),
+      enumerable: true,
+      get() {
+        if (base?.direct()) { if (base.life.freed) base.access(); return base.data.getInt32(offset, true); }
+        return cell(offset).getInt32(0, true);
+      },
+      set(value) {
+        if (base?.direct()) { if (base.life.freed) base.access(); base.data.setInt32(offset, value, true); }
+        else cell(offset).setInt32(0, value, true);
+      },
     });
   }
   Object.defineProperty(allocation, "field0", {

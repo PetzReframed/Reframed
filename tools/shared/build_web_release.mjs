@@ -108,7 +108,7 @@ export async function buildWebRelease({webRoot=path.join(ROOT,'web'),outRoot=pat
  }};
  const virtualOut=path.join(webRoot,'__release_output__');
  // Preserving inferred function names injects property writes into per-tick factories.
- const compile=(entryPoints,prefix)=>esbuild.build({absWorkingDir:webRoot,entryPoints,outdir:virtualOut,write:false,bundle:true,splitting:true,format:'esm',platform:'browser',target:'es2022',entryNames:prefix+'[name]',chunkNames:prefix+'chunk-[hash]',metafile:true,sourcemap:'linked',sourcesContent:true,minify:false,treeShaking:false,keepNames:false,external:['node:fs/promises'],plugins:[plugin],logLevel:'silent'});
+ const compile=(entryPoints,prefix)=>esbuild.build({absWorkingDir:webRoot,entryPoints,outdir:virtualOut,write:false,bundle:true,splitting:true,format:'esm',platform:'browser',target:'es2022',entryNames:prefix+'[name]',chunkNames:prefix+'chunk-[hash]',metafile:true,sourcemap:'linked',sourcesContent:true,minifySyntax:true,minifyWhitespace:false,minifyIdentifiers:false,treeShaking:true,keepNames:false,external:['node:fs/promises'],plugins:[plugin],logLevel:'silent'});
  const result=await compile([...Object.values(ENTRIES).filter(n=>n.endsWith('.js')),...WORKERS].map(name=>'./'+sourceOf(name)),'');
  const oddballz='oddballz/app.js' in pins?await compile(ODDBALLZ_SOURCES.map(name=>'./oddballz/'+name),'oddballz-'):null;
  const outputs=new Map();

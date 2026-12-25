@@ -65,20 +65,49 @@ export function createNativeSandstorm(world,{surface,tumbleweeds={}}){
   previousCount=0;if(!active)return;
   const handle=surface.bitmapForSurface(destination),info=surface.describeBitmap(handle),origin=surface.bitmapOriginForSurface(destination);
   if(info.bitsPerPixel!==24)throw Error('Sandstorm requires the native 24-bit composition surface.');
-  const pixels=surface.bitmapPixels(handle),r=bounds();
+  const pixels=surface.bitmapPixels(handle),r=bounds(),fade=Math.min(1,elapsed/20);
+  const nx2Scratch=new Float64Array(256),taperScratch=new Float64Array(256);
   for(const p of dust){
    const b=p.bounds;copy(previous[previousCount++],b);
    const left=Math.max(b.field0,r.field0,-origin.x),right=Math.min(b.field8,r.field8,info.width-origin.x);
    const top=Math.max(b.field4,r.field4,-origin.y),bottom=Math.min(b.fieldc,r.fieldc,info.height-origin.y);
-   for(let y=top;y<bottom;y++)for(let x=left;x<right;x++){
-    const by=y+origin.y,offset=(info.topDown?by:info.height-1-by)*info.stride+(x+origin.x)*3;
-    // Soft ellipses carry the dust mass. Smaller tapered streaks show its
-    // direction. At maximum dimensions their combined work is <230k pixels.
-    const nx=(x+.5-b.field0)*2/p.length-1,ny=(y+.5-b.field4)*2/p.height-1;
-    const edge=p.gust?Math.max(0,1-nx*nx-ny*ny)**2:Math.min(x-b.field0+1,b.field8-x)/Math.max(1,p.length/2),alpha=p.alpha*edge*Math.min(1,elapsed/20);
-    pixels[offset]=Math.round(pixels[offset]*(1-alpha)+108*alpha);
-    pixels[offset+1]=Math.round(pixels[offset+1]*(1-alpha)+168*alpha);
-    pixels[offset+2]=Math.round(pixels[offset+2]*(1-alpha)+202*alpha);
+   if(left>=right||top>=bottom)continue;
+   const spanW=right-left,baseAlpha=p.alpha*fade;
+   if(p.gust){
+    const invLen=2/p.length,invH=2/p.height;
+    const nx2=spanW<=nx2Scratch.length?nx2Scratch:new Float64Array(spanW);
+    for(let i=0;i<spanW;i++){const nx=(left+i+.5-b.field0)*invLen-1;nx2[i]=nx*nx;}
+    for(let y=top;y<bottom;y++){
+     const ny=(y+.5-b.field4)*invH-1,rem=1-ny*ny;
+     if(rem<=0)continue;
+     const by=y+origin.y;
+     let offset=(info.topDown?by:info.height-1-by)*info.stride+(left+origin.x)*3;
+     for(let i=0;i<spanW;i++,offset+=3){
+      const inside=rem-nx2[i];
+      if(inside<=0)continue;
+      const alpha=baseAlpha*(inside*inside),keep=1-alpha;
+      pixels[offset]=Math.round(pixels[offset]*keep+108*alpha);
+      pixels[offset+1]=Math.round(pixels[offset+1]*keep+168*alpha);
+      pixels[offset+2]=Math.round(pixels[offset+2]*keep+202*alpha);
+     }
+    }
+   }else{
+    const denom=Math.max(1,p.length/2);
+    const alphas=spanW<=taperScratch.length?taperScratch:new Float64Array(spanW);
+    for(let i=0;i<spanW;i++){
+     const x=left+i;
+     alphas[i]=baseAlpha*(Math.min(x-b.field0+1,b.field8-x)/denom);
+    }
+    for(let y=top;y<bottom;y++){
+     const by=y+origin.y;
+     let offset=(info.topDown?by:info.height-1-by)*info.stride+(left+origin.x)*3;
+     for(let i=0;i<spanW;i++,offset+=3){
+      const alpha=alphas[i],keep=1-alpha;
+      pixels[offset]=Math.round(pixels[offset]*keep+108*alpha);
+      pixels[offset+1]=Math.round(pixels[offset+1]*keep+168*alpha);
+      pixels[offset+2]=Math.round(pixels[offset+2]*keep+202*alpha);
+     }
+    }
    }
   }
  }

@@ -1,3 +1,4 @@
+import { nativePettingRegion, nativePettingCursorAction } from "./native-cursor-commands.js";
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
@@ -75,11 +76,6 @@ import { createNativePetILoveYouMom } from "./native-pet-i-love-you-mom.js";
 // isPettingCursorFeedbackSuppressed is +404 (also isUserHoldingBrush).
 // Cursor +2dc/45ef60 default to native-petting-cursor.js; actual virtual
 // overrides remain supported. The host owns cursor ticks and frame delivery.
-const REGIONS = [
-  [0,4,4,6,7,2,2,2,2,1,1,1,1,6,6,1,1,3,3,3,3,3,3,3,3,1,7,7,1,1,2,2,2,6,6,3,3,2,2,2,2,2,4,4,5,5,5,5,5,5,4,4,4,4,4,4,2,2,1,1,1,1,1,1,3,3],
-  [0,4,1,1,1,1,1,1,6,1,3,3,3,4,3,1,2,6,1,2,7,4,4,4,3,4,1,1,1,1,1,1,6,1,3,3,3,4,3,1,2,6,1,2,7,4,4,4,3,6,7,2,2,1,2,2,1,2,5,5,5,5,5,5,2,2],
-];
-
 // UActions reachable from PetRegionSwitch and StatePetting (including virtual
 // overrides). Original tables 6527fc/65335c, not SCP sample choices.
 export const NATIVE_PETTING_ACTIONS = Object.freeze({
@@ -231,9 +227,7 @@ export function createNativePetting(actor, world, cleanup = createNativePettingC
     if (species() === 0) kind = 0;
     else if (species() === 1) kind = 1;
     else return 6;
-    // Original LEA ball+1 followed by unsigned comparison with 0x41.
-    const index = (ball + 1) >>> 0;
-    return index <= 65 ? REGIONS[kind][index] : 6;
+    return nativePettingRegion(kind, ball);
   }
   function percentChance(threshold) {
     const result = world?.percentChance === undefined ? Number((random() >> 2) % 100 < threshold)
@@ -410,8 +404,7 @@ export function createNativePetting(actor, world, cleanup = createNativePettingC
     }
     const mode = signed(override("getPettingModeHistory", getPettingModeHistory, 0), "petting mode");
     if (region < 1 || region > 7) return;
-    const action = region === 2 ? (mode === 2 ? 14 : 10)
-      : region === 3 || region === 4 ? (mode === 2 ? 11 : 10) : region === 6 ? 10 : 11;
+    const action = nativePettingCursorAction(region, mode);
     override("setPettingCursorAction", cursor.setPettingCursorAction, call("getCursorSprite"), action);
   }
 

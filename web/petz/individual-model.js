@@ -4,35 +4,12 @@ import { NativeSurfaceLookups } from "../shared/line-surface.js";
 import { materializeNativeIndividualResources } from "./native-individual-resources.js";
 import { createNativeLiveCartesianCache } from "./native-live-cartesian-cache.js";
 import { NativeRandom } from "./goal-selection.js";
+import { remapIndividualTexture, validateTextureSource } from "./individual-surface.js";
+
+export { remapIndividualTexture };
 
 let surfaceLookups = null;
 const rawResourceOwners = new WeakMap();
-
-function validateTextureSource(source) {
-  if (!source || !Number.isInteger(source.width) || !Number.isInteger(source.height) ||
-      source.width < 1 || source.height < 1 || source.width > 256 || source.height > 256 ||
-      !(source.indices instanceof Uint8Array) || source.indices.length !== source.width * source.height ||
-      !(source.remaps instanceof Uint8Array) || source.remaps.length !== 140 * 256) {
-    throw new Error("Individual remapping requires a bounded indexed tile and all 140 native color mappings.");
-  }
-}
-
-export function remapIndividualTexture(source, color, palette) {
-  validateTextureSource(source);
-  if (!Number.isInteger(color) || color < 10 || color >= 150 ||
-      !Array.isArray(palette) || palette.length < 1 || palette.length > 256 ||
-      !Array.from(palette).every(value => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value))) {
-    throw new Error("Individual remapping requires a color from 10 through 149 and an explicit RGB palette.");
-  }
-  const colors = palette.map(value => [1, 3, 5].map(offset => parseInt(value.slice(offset, offset + 2), 16)));
-  const data = new Uint8ClampedArray(source.indices.length * 4), offset = (color - 10) * 256;
-  source.indices.forEach((index, pixel) => {
-    const mapped = source.remaps[offset + index], rgb = colors[mapped];
-    if (!rgb) throw new Error("Individual remapped index exceeds the breed palette.");
-    data.set([...rgb, mapped === source.transparentIndex ? 0 : 255], pixel * 4);
-  });
-  return new ImageData(data, source.width, source.height);
-}
 
 // furSeed (port addition, tools/petz/pet_picture): fur lookups of the renderer's own, drawn from the MSVCRT rand stream
 // (goal-selection.js NativeRandom) started at that seed, so the same seed gives the same fur on every run. Without a
@@ -149,7 +126,8 @@ async function loadDefinition(breedId, adult, juvenile, selection, signal) {
 // furSeed: an unsigned 32-bit seed for the fur (individualSurfaceLookups); null, the page's shared fur.
 export function individualRenderer(base, pixels, age, fatness, trace = null,
   { eyelids = null, gaze = null, eyeBallStates = null, depthOrder = false, shading = false, textureSources = null,
-    actorRotation = null, headRotation = null, furSeed = null } = {}) {
+    actorRotation = null, headRotation = null, furSeed = null, texturedIrises = false, enableTransparency = false,
+    actorRotations = null, headRotations = null, allowInactiveProjections = false } = {}) {
   if (typeof depthOrder !== "boolean") {
     throw new Error("Individual native depth order requires an explicit boolean option.");
   }
@@ -157,12 +135,15 @@ export function individualRenderer(base, pixels, age, fatness, trace = null,
   const drawOptions = { paintballs: true, eyelids, gaze, eyeBallStates,
     nativeWhiskers: trace === null && (depthOrder || shading || eyelids !== null || eyeBallStates !== null) };
   const source = rawResourceOwners.get(base);
+  drawOptions.texturedIrises = texturedIrises;
+  drawOptions.transparentIndex = enableTransparency ? 253 : null;
   const model = prepareBodyModel(base, {
     attachments: true, projections: true, moves: true, head: true, extensions: true,
     legs: true, ears: true, feet: true, sizes: true, scales: true, ageAnatomy: true, age, fatness,
+    allowInactiveProjections,
     nativeAddedPoseMetadata: source?.nativeAddedPoseMetadata ?? null,
-    headRotations: headRotation === null ? null : base.frames.map(() => headRotation),
-    actorRotations: actorRotation === null ? null : base.frames.map(() => actorRotation),
+    headRotations: headRotations ?? (headRotation === null ? null : base.frames.map(() => headRotation)),
+    actorRotations: actorRotations ?? (actorRotation === null ? null : base.frames.map(() => actorRotation)),
   });
   const geometry = trace ? prepareTraceModel(model, trace) : model;
   const ordered = depthOrder ? prepareNativeDepthOrder(geometry) : geometry;
@@ -172,7 +153,7 @@ export function individualRenderer(base, pixels, age, fatness, trace = null,
     if (!(textureSources instanceof Map)) throw new Error("Individual native shading requires indexed texture sources.");
     renderPixels = new Map(pixels);
     for (const [key, request] of bodyTextureRequests(prepared, {
-      lineCoats: true, paintballs: true, eyePass: eyelids !== null || eyeBallStates !== null,
+      lineCoats: true, paintballs: true, eyePass: eyelids !== null || eyeBallStates !== null, texturedIrises,
     })) {
       if (renderPixels.has(key)) continue;
       const source = textureSources.get(request.index);

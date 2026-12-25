@@ -11,8 +11,8 @@ import {NATIVE_DOOR_TABLES} from './native-adoption-door.js';
 import {createNativeAdoptionDoorDrawing} from './native-adoption-door-drawing.js';
 import {createNativePetDrawing} from './native-pet-drawing.js';
 import {createNativeFrameReference} from './native-frame-reference.js';
-import {nativeRuntimeMemoryFor,nativeRuntimeSpan} from '../shared/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews,nativeHeapRecordHasDirectFields} from './native-actor-storage.js';
+import {nativeRuntimeMemoryFor,nativeRuntimeSpan,nativeByteDataView} from '../shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews,nativePlainHeapRecord,nativeHeapRecordHasDirectFields} from './native-actor-storage.js';
 
 // Case4e40e0..4e4851. The unused zero-capacity vector is still an owned
 // calloc(1) allocation; thumbnail and button rectangles remain live heap views.
@@ -26,13 +26,15 @@ export function createNativeCaseDrawing(world){
  const call=(n,...args)=>{if(typeof world[n]!=='function')throw Error(`Native Case drawing requires ${n}.`);const r=world[n](...args);if(r?.then)throw Error(`Native Case drawing requires synchronous ${n}.`);return r;};
  const nil=x=>x===null||x===0,half=n=>Math.trunc((n|0)/2)|0;
  const frames=createNativeFilmstripFrames(world),buttons=createNativeCaseButtonFrames(world),textures=createNativeTextureDrawing(world),textApi=createNativeSurfaceText(world),grid=createNativeCaseConnectedGrid(world);
+ let caseGeometry,adoptionDoorDrawing,petDrawing;
+ const frameRefs=new WeakMap();
  const owner=a=>a.execution?a:createNativeActorStorage(nativeRuntimeMemoryFor(a),nativeRuntimeMemoryFor(a).owner(a),'alpo');
  const copy=(a,b)=>{a.field0=b.field0;a.field8=b.field8;a.field4=b.field4;a.fieldc=b.fieldc;};
  const shift=(r,x,y)=>{r.field0=(r.field0+x)|0;r.field4=(r.field4+y)|0;r.field8=(r.field8+x)|0;r.fieldc=(r.fieldc+y)|0;};
  function center(r,inRect){const y=half(r.fieldc+r.field4),x=half(r.field8+r.field0),top=inRect.field4,bottom=inRect.fieldc,left=inRect.field0,right=inRect.field8;shift(r,(half(right+left)-x)|0,(half(bottom+top)-y)|0);}
- function virtual(a,t,slot,...args){if(world.invokeNativeCaseDrawingVirtual!==undefined)return call('invokeNativeCaseDrawingVirtual',a,t,slot,...args);if(t===NATIVE_CASE_TABLES.root&&(slot===0x28||slot===0x1ac))return createNativeCaseGeometry(world).invoke(a,t,slot,...args);if(t===NATIVE_DOOR_TABLES.root)return createNativeAdoptionDoorDrawing(world).invoke(a,t,slot,...args);return invoke(a,t,slot,...args);}
+ function virtual(a,t,slot,...args){if(world.invokeNativeCaseDrawingVirtual!==undefined)return call('invokeNativeCaseDrawingVirtual',a,t,slot,...args);if(t===NATIVE_CASE_TABLES.root&&(slot===0x28||slot===0x1ac))return (caseGeometry??=createNativeCaseGeometry(world)).invoke(a,t,slot,...args);if(t===NATIVE_DOOR_TABLES.root)return (adoptionDoorDrawing??=createNativeAdoptionDoorDrawing(world)).invoke(a,t,slot,...args);return invoke(a,t,slot,...args);}
  function draw(value,clip,bounds,destination,_flags){const actor=owner(value),s=actor.execution,heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(call('getNativeCaseDrawingStackBytes',actor,0x1d0)),v=createNativeHeapRecordViews(heap,raw),av=createNativeHeapRecordViews(heap,heap.owner(actor)),rect=v.record(4,16),labelRect=v.record(0x18,16),index=v.record(0,4),text=heap.bytes(raw,0xd0,256);let allocation=null,ready=false,rowClip=clip;
-  const rectAt=(p,o)=>createNativeHeapRecordViews(heap,p).record(o,16),at=o=>av.record(o,16),readInt=(p,o)=>{const b=heap.bytes(p);return new DataView(b.buffer,b.byteOffset,b.length).getInt32(o,true);};
+  const rectAt=(p,o)=>nativePlainHeapRecord(heap,p,o,16),at=o=>av.record(o,16),readInt=(p,o)=>nativeByteDataView(heap.bytes(p)).getInt32(o,true);
   let skinColors,buttonColors,badges;
   // Darken the pressed face without shifting the glyph or the shared border.
   const toolbarColors=pressed=>pressed?{...buttonColors,fill:buttonColors.fill.map((c,k)=>Math.round((c+buttonColors.shadow[k])/2))}:buttonColors;
@@ -52,9 +54,7 @@ export function createNativeCaseDrawing(world){
    const origin=textures.origin(destination,{}),bounds=textures.rectangle(destination,{}),stride=textures.stride(destination),depth=textures.bitDepth(destination);
    if(depth!==24)throw Error('Case row composition requires native 24-bit surface.');
    const pixels=textures.lock(destination),screenWidth=bounds.field8-bounds.field0,screenHeight=bounds.fieldc-bounds.field4;
-   const scratch={},pitch=(width+1)*3,spares=casePixelSpares(world),data=takeCasePixels(spares,slot,pitch*(height+1)),area={field0:0,field4:0,field8:width,fieldc:height};
-   const services={getNativeTextureOrigin:(_s,o)=>Object.assign(o,{field0:0,field4:0}),getNativeTextureRectangle:(_s,o)=>Object.assign(o,{field0:0,field4:0,field8:width+1,fieldc:height+1}),getNativeTextureStride:()=>pitch,getNativeTextureBitDepth:()=>24,lockNativeTexturePixels:()=>data,unlockNativeTexturePixels:()=>{},castNativeTextureSpriteSurface:()=>scratch};
-   const adapter=new Proxy(world,{get(o,k){if(k in services)return services[k];const value=o[k];return typeof value==='function'?value.bind(world):value;}}),renderer=createNativeTextureDrawing(adapter);
+   const pitch=(width+1)*3,spares=casePixelSpares(world),data=takeCasePixels(spares,slot,pitch*(height+1)),area={field0:0,field4:0,field8:width,fieldc:height};
    const offset=(x,y)=>x>=0&&x<screenWidth&&y>=0&&y<screenHeight?(screenHeight-1-y)*stride+x*3:-1;
    const slice=(left,right,sourceLeft)=>{
     // Seed all decoded pixels from this span's destination. Transparent and
@@ -76,7 +76,7 @@ export function createNativeCaseDrawing(world){
       if(last<width)typedFill.call(data,0,to+last*3,to+width*3);
      }
     }else for(let y=0;y<height;y++)seed(y);
-    renderer.draw(s.field3c24,frame,scratch,area,area,253);
+    drawCaseScratchFrame(world,s.field3c24,frame,width,height,pitch,data,area);
     if(rowSteady(pixels,stride,screenWidth,screenHeight,width,height,left,right,sourceLeft,origin,row,rowClip)){
      const x0=origin.field0,y0=origin.field4,rowTop=row.field4,rows=Math.min(height,row.fieldc-rowTop),clipTop=rowClip.field4,clipBottom=rowClip.fieldc;
      const first=Math.max(left,rowClip.field0,-x0),last=Math.min(right,rowClip.field8,screenWidth-x0),size=(last-first)*3,total=typedLength.call(pixels);
@@ -103,7 +103,15 @@ export function createNativeCaseDrawing(world){
    const search=world.nativeCaseSearch,view=search?search.view(actor):null; //port addition: Case search's filtered rows, scroll row and knob (browser-case-search.js)
    if(search)search.drawn(actor); //port addition: the Case search's placement follows this drawing (browser-case-search.js)
    world.nativeCaseMenuToggle?.drawn(actor);
-   let film=s.field3c24;if(!nil(film)){
+   let film=s.field3c24;
+   const cachedLayer=tryPrepareCaseLayerCache({world,actor,s,heap,v,at,rectAt,readInt,frames,buttons,textures,virtual,nil,half,shift,film,clip,bounds,destination,view});
+   if(cachedLayer?.hit){
+    const door=s.field3dc4;if(!nil(door)&&s.field3c60!==2)virtual(door,door.execution?.field0??heap.readPointer(door,0),0x70,destination,0);
+    world.nativeCaseControls?.painted(actor,destination,clip);
+    const original=heap.readPointer(raw,0x40);ready=false;if(!nil(original))call('freeNativePetConstruction',original);heap.releaseStackStorage(raw);
+    return;
+   }
+   if(!nil(film)){
     // The native SPR body repaints its whole frame despite a dirty subrect.
     // Restore the extended rows AND paging arrows over that same extent.
     // Custom drawing hooks and rejected/offscreen bodies retain their clip.
@@ -204,12 +212,13 @@ export function createNativeCaseDrawing(world){
      if(world.nativePetPalettes)world.nativePetPalettes.aroundFile(nativeLoadInfoRows(s.field3dc8)[item].field202,()=>paint(image,registerEDI,rect,grid));
      else paint(image,registerEDI,rect,grid);
    }}
+   if(cachedLayer)commitCaseLayerCache(cachedLayer);
    const door=s.field3dc4;if(!nil(door)&&s.field3c60!==2)virtual(door,door.execution?.field0??heap.readPointer(door,0),0x70,destination,0);
    world.nativeCaseControls?.painted(actor,destination,clip); //port addition: the port's controls on the Case are part of its picture (browser-case-controls.js)
    const original=heap.readPointer(raw,0x40);ready=false;if(!nil(original))call('freeNativePetConstruction',original);heap.releaseStackStorage(raw);
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(ready){const live=heap.readPointer(raw,0x4c);if(!nil(live)){call('freeNativePetConstruction',live);heap.writePointer(raw,0x4c,null);}}heap.releaseStackStorage(raw);}throw error;}
  }
- function invoke(value,table,slot,...args){if(table!==NATIVE_CASE_TABLES.root)return call('invokeUnknownNativeCaseDrawingVirtual',value,table,slot,...args);const actor=owner(value);if(slot===0x74)return draw(actor,...args);if(slot===0x50){createNativePetDrawing(world).afterDrawRegions(actor);return invoke(actor,actor.execution.field0,0x120,1);}if(slot===0x120)return createNativeFrameReference(actor,world).advanceToNextBallState(Boolean(Number(args[0])&255));return call('invokeUnknownNativeCaseDrawingVirtual',actor,table,slot,...args);}
+ function invoke(value,table,slot,...args){if(table!==NATIVE_CASE_TABLES.root)return call('invokeUnknownNativeCaseDrawingVirtual',value,table,slot,...args);const actor=owner(value);if(slot===0x74)return draw(actor,...args);if(slot===0x50){(petDrawing??=createNativePetDrawing(world)).afterDrawRegions(actor);return invoke(actor,actor.execution.field0,0x120,1);}if(slot===0x120){let ref=frameRefs.get(actor);if(!ref){ref=createNativeFrameReference(actor,world);frameRefs.set(actor,ref);}return ref.advanceToNextBallState(Boolean(Number(args[0])&255));}return call('invokeUnknownNativeCaseDrawingVirtual',actor,table,slot,...args);}
  return{draw,invoke};
 }
 
@@ -272,20 +281,234 @@ function gridArray(value,count){
  for(let i=0;i<count;i++){const d=Object.getOwnPropertyDescriptor(value,String(i));if(!d||!('value'in d))return false;}
  return true;
 }
+const caseScratchRenderers=new WeakMap();
+function drawCaseScratchFrame(world,film,frame,width,height,pitch,data,area){
+ let entry=caseScratchRenderers.get(world);
+ if(entry===undefined){
+  const stack=[],current=()=>stack[stack.length-1];
+  const services={
+   getNativeTextureOrigin:(_s,o)=>Object.assign(o,{field0:0,field4:0}),
+   getNativeTextureRectangle:(_s,o)=>{const c=current();return Object.assign(o,{field0:0,field4:0,field8:c.width+1,fieldc:c.height+1});},
+   getNativeTextureStride:()=>current().pitch,
+   getNativeTextureBitDepth:()=>24,
+   lockNativeTexturePixels:()=>current().data,
+   unlockNativeTexturePixels:()=>{},
+   castNativeTextureSpriteSurface:()=>current().scratch,
+  };
+  const adapter=new Proxy(world,{get(o,k){if(Object.hasOwn(services,k))return services[k];const v=o[k];return typeof v==='function'?v.bind(world):v;}});
+  entry={stack,renderer:createNativeTextureDrawing(adapter)};
+  caseScratchRenderers.set(world,entry);
+ }
+ const scratch={};
+ entry.stack.push({width,height,pitch,data,scratch});
+ try{entry.renderer.draw(film,frame,scratch,area,area,253);}
+ finally{entry.stack.pop();}
+}
+
+const STOCK_CASE_HOOKS=['drawNativeCaseFilmstrip435540','getNativeCaseButtonFrame4e3fd0','translateNativeCaseLabel47b0a0','measureNativeCaseText4405d0','drawNativeCaseText440040','invokeNativeCaseDrawingVirtual','drawNativeBitmap','drawNativeBitmapSpriteClipped','blitNativeBitmapSpriteFrame','blitNativeBitmapDib','getNativeTextureOrigin','getNativeTextureRectangle','getNativeTextureStride','getNativeTextureBitDepth','lockNativeTexturePixels','unlockNativeTexturePixels'];
+function stockCaseWorld(world){for(let i=0;i<STOCK_CASE_HOOKS.length;i++)if(world[STOCK_CASE_HOOKS[i]]!==undefined)return false;return true;}
+function hashBytesFnv(bytes){
+ if(!(bytes instanceof Uint8Array))return -1;
+ let h=2166136261;
+ for(let i=0;i<bytes.length;i++)h=Math.imul(h^bytes[i],16777619);
+ return h>>>0;
+}
+function optionalDibPaletteHash(world){
+ if(typeof world?.getNativeBitmapDibPalette!=='function')return 0;
+ try{
+  const palette=world.getNativeBitmapDibPalette.call(world);
+  if(palette&&typeof palette.then==='function')return -1;
+  return palette instanceof Uint8Array&&palette.length>=1024?hashBytesFnv(palette):-1;
+ }catch{return -1;}
+}
+function findCaseSpriteEntry(film,frame){
+ const entries=film?.field148?.field84,count=film?.field148?.field88;
+ if(!Array.isArray(entries)||!Number.isInteger(count)||count<=0||frame<0)return null;
+ for(let i=0;i<count&&i<entries.length;i++){
+  const e=entries[i];
+  if(e&&typeof e==='object'&&Number.isInteger(e.field14)&&Number.isInteger(e.field1c)&&frame>=e.field14&&frame<e.field14+e.field1c)return e;
+ }
+ return null;
+}
+function terminatedText(bytes){
+ const end=bytes.indexOf(0);
+ if(end<=0)return '';
+ let out='';
+ for(let i=0;i<end;i++)out+=String.fromCharCode(bytes[i]);
+ return out;
+}
+const caseLayerCache=new WeakMap(),caseButtDCache=new WeakMap();
+function copySurfaceBoxRows(pixels,stride,col0,row0,rowBytes,rows,out){
+ const need=rowBytes*rows;
+ const buffer=out&&out.length===need?out:new Uint8Array(need);
+ for(let r=0;r<rows;r++){
+  const src=(row0+r)*stride+col0*3;
+  typedSet.call(buffer,typedSubarray.call(pixels,src,src+rowBytes),r*rowBytes);
+ }
+ return buffer;
+}
+function matchesSurfaceBoxRows(pixels,stride,col0,row0,rowBytes,rows,expected){
+ if(!expected||expected.length!==rowBytes*rows)return false;
+ for(let r=0;r<rows;r++){
+  const src=(row0+r)*stride+col0*3,base=r*rowBytes;
+  for(let i=0;i<rowBytes;i++)if(pixels[src+i]!==expected[base+i])return false;
+ }
+ return true;
+}
+function writeSurfaceBoxRows(pixels,stride,col0,row0,rowBytes,rows,source){
+ for(let r=0;r<rows;r++){
+  const dst=(row0+r)*stride+col0*3,base=r*rowBytes;
+  typedSet.call(pixels,typedSubarray.call(source,base,base+rowBytes),dst);
+ }
+}
+function tryPrepareCaseLayerCache(ctx){
+ const {world,actor,s,heap,v,at,rectAt,readInt,frames,buttons,textures,virtual,nil,half,shift,film,clip,bounds,destination,view}=ctx;
+ if(!stockCaseWorld(world)||nil(film)||film.fieldc!==1||s.flag43a8!==0)return null;
+ const destTable=nativeRuntimeMemoryFor(destination)?nativeRuntimeMemoryFor(destination).readPointer(destination,0):destination?.field0;
+ if(destTable?.address!==0x5aa34c||textures.bitDepth(destination)!==24)return null;
+ const door=s.field3dc4;
+ if(!nil(door)&&s.field3c60!==2){
+  const doorExec=door.execution;
+  if(!doorExec||doorExec.field0!==NATIVE_DOOR_TABLES.root||doorExec.flag3c94!==0)return null;
+ }
+ const pixels=textures.lock(destination);
+ if(!ArrayBuffer.isView(pixels)||Object.getPrototypeOf(pixels)!==Uint8Array.prototype||Object.hasOwn(pixels,'buffer')||!(pixels.buffer instanceof ArrayBuffer))return null;
+ if(!rowIntegers(clip,gridRectFields,pixels.buffer)||!rowIntegers(bounds,gridRectFields,pixels.buffer))return null;
+ const origin=textures.origin(destination,{}),surface=textures.rectangle(destination,{}),stride=textures.stride(destination);
+ const screenWidth=surface.field8-surface.field0,screenHeight=surface.fieldc-surface.field4;
+ if(!Number.isInteger(stride)||stride<=0||screenWidth<=0||screenHeight<=0||stride*screenHeight>typedLength.call(pixels))return null;
+ const slots=world.nativeCaseSlots;
+ for(let i=0;i<2;i++){
+  if(s[BUTTON_FLAGS[i]]!==1)continue;
+  const k=slots?slots.visible(s,i):i,target=slots?slots.target(s,k):heap.readPointer(actor,0x3da4+i*16);
+  if((slots?slots.flag(s,k):s[i===0?'flag3d6e':'flag3d6f'])&&nil(target))return null;
+ }
+ // Compute next button 0, 1 and 7 values without mutating actor storage on a cache miss.
+ const skinToolbar=Boolean(film?.toolbarOpenings?.[s.field3c60]);
+ const slotLabels=['',''],slotFlags=[s.flag3e38,s.flag3e39];
+ for(let i=0;i<2;i++){
+  if(s[BUTTON_FLAGS[i]]!==1)continue;
+  const k=slots?slots.visible(s,i):i,target=slots?slots.target(s,k):heap.readPointer(actor,0x3da4+i*16);
+  slotFlags[i]=nil(target)?0:1;
+  if(!nil(target))slotLabels[i]=terminatedText(heap.bytes(target,0x3696));
+ }
+ let sliderDx=0,sliderDy=0;
+ if(s.flag3e37===1){
+  if(frames.find(film,'ToyzA')<0)return null;
+  const r=frames.rectangle(film,{},film.field112),b=virtual(actor,s.field0,0x28);
+  const x=((view?view.knob:s.field3e44)+b.field0-r.field0)|0,slider=at(0x3ce4);
+  const top=slider.field4,y=half(slider.fieldc+top);
+  sliderDx=(x-half(slider.field8+slider.field0))|0;
+  sliderDy=(y-half(slider.fieldc+top))|0;
+ }
+ const mainRect=frames.rectangle(film,{},film.field112),mainW=mainRect.field8-mainRect.field0,mainH=mainRect.fieldc-mainRect.field4;
+ let uLeft=Math.min(bounds.field0,clip.field0),uTop=Math.min(bounds.field4,clip.field4),uRight=Math.max(bounds.field8,bounds.field0+mainW),uBottom=Math.max(bounds.fieldc,bounds.field4+mainH);
+ const includeRect=r=>{if(!r)return;if(r.field0<uLeft)uLeft=r.field0;if(r.field4<uTop)uTop=r.field4;if(r.field8>uRight)uRight=r.field8;if(r.fieldc>uBottom)uBottom=r.fieldc;};
+ for(let i=0;i<10;i++){
+  const br=at(0x3c74+i*16);
+  if(i===7&&s.flag3e37===1)includeRect({field0:(br.field0+sliderDx)|0,field4:(br.field4+sliderDy)|0,field8:(br.field8+sliderDx)|0,fieldc:(br.fieldc+sliderDy)|0});
+  else includeRect(br);
+ }
+ includeRect(at(0x3ca4));includeRect(at(0x3cc4));
+ if(s.field3c60===1)includeRect(at(0x3de8));
+ if(slots){includeRect(slots.arrow(s,-1));includeRect(slots.arrow(s,1));}
+ // Clip against the union of clip and potential rowClip (bounds).
+ const effLeft=Math.min(clip.field0,bounds.field0),effTop=Math.min(clip.field4,bounds.field4),effRight=Math.max(clip.field8,bounds.field8),effBottom=Math.max(clip.fieldc,bounds.fieldc);
+ uLeft=Math.max(uLeft,effLeft);uTop=Math.max(uTop,effTop);uRight=Math.min(uRight,effRight);uBottom=Math.min(uBottom,effBottom);
+ const col0=Math.max(0,origin.field0+uLeft),col1=Math.min(screenWidth,origin.field0+uRight);
+ const y0=Math.max(0,origin.field4+uTop),y1=Math.min(screenHeight,origin.field4+uBottom);
+ if(col0>=col1||y0>=y1)return null;
+ const row0=screenHeight-y1,rows=y1-y0,rowBytes=(col1-col0)*3;
+ const shell=world.getShlGlobals?.(),paletteHash=optionalDibPaletteHash(world);
+ if(paletteHash<0)return null;
+ const spritePaletteFn=world.getNativeTextureSpritePaletteEntries===undefined?world.getPaletteEntries:world.getNativeTextureSpritePaletteEntries;
+ const spritePaletteHandle=world.nativeTextureSpritePalette===undefined?world.global6626a8:world.nativeTextureSpritePalette;
+ if(typeof spritePaletteFn!=='function'||spritePaletteHandle===undefined||typeof spritePaletteHandle==='boolean')return null;
+ const parts=[
+  film.field112,s.field3c60,skinToolbar?1:0,
+  clip.field0,clip.field4,clip.field8,clip.fieldc,
+  bounds.field0,bounds.field4,bounds.field8,bounds.fieldc,
+  origin.field0,origin.field4,stride,screenWidth,screenHeight,
+  paletteHash,shell?.field378??0,shell?.field298??0,
+  Array.isArray(world.nativeCaseTextRgb)?world.nativeCaseTextRgb.join(','):(world.nativeCaseTextRgb??245),
+  Array.isArray(world.nativeCaseBackgroundRgb)?world.nativeCaseBackgroundRgb.join(','):'',
+  slotLabels[0],slotLabels[1],
+ ];
+ for(let i=0;i<10;i++){
+  const bf=s[BUTTON_FLAGS[i]],br=at(0x3c74+i*16);
+  const b0=i===7&&s.flag3e37===1?(br.field0+sliderDx)|0:br.field0,b4=i===7&&s.flag3e37===1?(br.field4+sliderDy)|0:br.field4;
+  const b8=i===7&&s.flag3e37===1?(br.field8+sliderDx)|0:br.field8,bc=i===7&&s.flag3e37===1?(br.fieldc+sliderDy)|0:br.fieldc;
+  parts.push(bf,s['field'+(0x3d3c+i*4).toString(16)],buttons.frame(actor,i),b0,b4,b8,b8-b0,bc-b4);
+ }
+ const icon8=buttons.icon(actor,8),icon9=buttons.icon(actor,9);
+ parts.push(icon8?.frame??-1,icon9?.frame??-1);
+ if(slots){
+  const a0=slots.arrow(s,-1),a1=slots.arrow(s,1);
+  parts.push(slots.visible(s,0),slots.visible(s,1),a0.field0,a0.field4,a0.field8,a0.fieldc,a1.field0,a1.field4,a1.field8,a1.fieldc,s.field3d44??0,s.field3d58??0);
+ }
+ const thumbFilms=[];
+ if(s.field3c60===1){
+  const row=view?view.row:s.field3de4,count=view?view.count:s.field3dcc,gridRect=at(0x3de8);
+  parts.push(s.field3e10,row,s.field3dfc,count,gridRect.field0,gridRect.field4,gridRect.field8,gridRect.fieldc);
+  const loadRows=world.nativePetPalettes?nativeLoadInfoRows(s.field3dc8):null;
+  for(let i=0;i<s.field3e10;i++){
+   const shown=(Math.imul(row,s.field3dfc)+i)|0;
+   if(shown<0||shown>=count){parts.push(-1);continue;}
+   const item=view?view.rows[shown]:shown,image=heap.readPointer(s.field3dd4,item*4),cool=readInt(s.field3e24,i*4);
+   const cell=rectAt(s.field3e0c,i*16);
+   thumbFilms.push(image);
+   parts.push(item,image?.fieldc??0,cool,cell.field0,cell.field4,cell.field8,cell.fieldc,loadRows?terminatedText(loadRows[item].field202):'');
+  }
+ }
+ const key=parts.join('|');
+ const prev=caseLayerCache.get(actor);
+ let thumbsMatch=prev?.thumbFilms?.length===thumbFilms.length;
+ if(thumbsMatch)for(let i=0;i<thumbFilms.length;i++)if(prev.thumbFilms[i]!==thumbFilms[i]){thumbsMatch=false;break;}
+ if(prev&&prev.world===world&&prev.film===film&&prev.icon8Film===(icon8?.film??null)&&prev.icon9Film===(icon9?.film??null)&&
+    prev.drawTextA===world.drawTextA&&prev.petPalettes===world.nativePetPalettes&&
+    prev.spritePaletteFn===spritePaletteFn&&prev.spritePaletteHandle===spritePaletteHandle&&thumbsMatch&&
+    prev.col0===col0&&prev.row0===row0&&prev.rowBytes===rowBytes&&prev.rows===rows&&prev.key===key&&
+    matchesSurfaceBoxRows(pixels,stride,col0,row0,rowBytes,rows,prev.underlay)){
+  if(s.flag3e30===1)s.flag3e38=slotFlags[0];
+  if(s.flag3e31===1)s.flag3e39=slotFlags[1];
+  if(s.flag3e37===1&&(sliderDx!==0||sliderDy!==0))shift(at(0x3ce4),sliderDx,sliderDy);
+  writeSurfaceBoxRows(pixels,stride,col0,row0,rowBytes,rows,prev.composed);
+  return {hit:true};
+ }
+ const underlay=copySurfaceBoxRows(pixels,stride,col0,row0,rowBytes,rows,prev?.underlay);
+ return {hit:false,actor,world,film,icon8Film:icon8?.film??null,icon9Film:icon9?.film??null,drawTextA:world.drawTextA,petPalettes:world.nativePetPalettes,spritePaletteFn,spritePaletteHandle,thumbFilms,pixels,stride,col0,row0,rowBytes,rows,key,underlay,prevComposed:prev?.composed};
+}
+function commitCaseLayerCache(entry){
+ const composed=copySurfaceBoxRows(entry.pixels,entry.stride,entry.col0,entry.row0,entry.rowBytes,entry.rows,entry.prevComposed);
+ caseLayerCache.set(entry.actor,{world:entry.world,film:entry.film,icon8Film:entry.icon8Film,icon9Film:entry.icon9Film,drawTextA:entry.drawTextA,petPalettes:entry.petPalettes,spritePaletteFn:entry.spritePaletteFn,spritePaletteHandle:entry.spritePaletteHandle,thumbFilms:entry.thumbFilms,col0:entry.col0,row0:entry.row0,rowBytes:entry.rowBytes,rows:entry.rows,key:entry.key,underlay:entry.underlay,composed});
+}
+
 export function createNativeCaseConnectedGrid(world){
  const frames=createNativeFilmstripFrames(world),textures=createNativeTextureDrawing(world);
  function colors(film){
   const frame=frames.find(film,'ButtD');if(frame<0)return;
   const r=frames.rectangle(film,{},frame),width=r.field8-r.field0,height=r.fieldc-r.field4;
   if(width<9||height<7)return;
-  const scratch={},pitch=(width+1)*3,spares=casePixelSpares(world),data=takeCasePixels(spares,GRID_SCRATCH,pitch*(height+1)),area={field0:0,field4:0,field8:width,fieldc:height};
+  const spritePaletteFn=world.getNativeTextureSpritePaletteEntries===undefined?world.getPaletteEntries:world.getNativeTextureSpritePaletteEntries;
+  const spritePaletteHandle=world.nativeTextureSpritePalette===undefined?world.global6626a8:world.nativeTextureSpritePalette;
+  const pitch=(width+1)*3,scratchBytes=pitch*(height+1);
+  const canCache=scratchBytes<=GRID_SCRATCH_LIMIT&&world.drawNativeBitmap===undefined&&world.drawNativeBitmapSpriteClipped===undefined&&world.blitNativeBitmapSpriteFrame===undefined&&world.blitNativeBitmapDib===undefined&&typeof spritePaletteFn==='function'&&spritePaletteHandle!==undefined&&typeof spritePaletteHandle!=='boolean';
+  const spriteEntry=canCache?findCaseSpriteEntry(film,frame):null,encoded=spriteEntry?.field8,descriptors=spriteEntry?.field18,paletteHash=canCache?optionalDibPaletteHash(world):-1;
+  if(canCache&&spriteEntry&&encoded instanceof Uint8Array&&descriptors instanceof Uint8Array&&paletteHash>=0){
+   const cached=caseButtDCache.get(film);
+   if(cached&&cached.world===world&&cached.frame===frame&&cached.width===width&&cached.height===height&&cached.encoded===encoded&&cached.encodedLength===encoded.length&&cached.descriptors===descriptors&&cached.paletteHash===paletteHash&&cached.spritePaletteFn===spritePaletteFn&&cached.spritePaletteHandle===spritePaletteHandle){
+    return {fill:[...cached.fill],edge:[...cached.edge],glyph:[255,255,255],shadow:[13,47,63]};
+   }
+  }
+  const spares=casePixelSpares(world),data=takeCasePixels(spares,GRID_SCRATCH,scratchBytes),area={field0:0,field4:0,field8:width,fieldc:height};
   try{
-   const services={getNativeTextureOrigin:(_s,o)=>Object.assign(o,{field0:0,field4:0}),getNativeTextureRectangle:(_s,o)=>Object.assign(o,{field0:0,field4:0,field8:width+1,fieldc:height+1}),getNativeTextureStride:()=>pitch,getNativeTextureBitDepth:()=>24,lockNativeTexturePixels:()=>data,unlockNativeTexturePixels:()=>{},castNativeTextureSpriteSurface:()=>scratch};
-   const adapter=new Proxy(world,{get(o,k){if(k in services)return services[k];const v=o[k];return typeof v==='function'?v.bind(world):v;}});
-   createNativeTextureDrawing(adapter).draw(film,frame,scratch,area,area,253);
+   drawCaseScratchFrame(world,film,frame,width,height,pitch,data,area);
    const sample=(x,y)=>Array.from(data.subarray((height-y)*pitch+x*3,(height-y)*pitch+x*3+3));
-   const fill=sample(4,3),edge=sample(width>>1,0);
-   return {fill:fill.reverse(),edge:edge.reverse(),glyph:[255,255,255],shadow:[13,47,63]};
+   const fill=sample(4,3).reverse(),edge=sample(width>>1,0).reverse();
+   if(canCache&&spriteEntry&&encoded instanceof Uint8Array&&descriptors instanceof Uint8Array&&paletteHash>=0){
+    caseButtDCache.set(film,{world,frame,width,height,encoded,encodedLength:encoded.length,descriptors,paletteHash,spritePaletteFn,spritePaletteHandle,fill:[...fill],edge:[...edge]});
+   }
+   return {fill,edge,glyph:[255,255,255],shadow:[13,47,63]};
   }finally{releaseCasePixels(spares,GRID_SCRATCH,data);}
  }
  function draw(film,destination,clip,cells,defaults=colors(film)){

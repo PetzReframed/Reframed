@@ -732,10 +732,11 @@ one writes the field the original game uses for that state:
   independent only when its mother's family is restored: when her sprite is
   next made (`4d0e20` sets `+4bd0` to 0) her first update restores her
   children (`4d1270`, the only caller of `4d1590`), and a child of 12 or more
-  is detached from her and notice `0x864` brings the Growing Up dialog 186
-  (or 187 for a duplicate name) from command `411770`; the game then goes to
-  the Nursery, whose entry puts the kitten away and saves it to its own file
-  (`4d0220`). Grow up runs that family round trip at once when it takes the
+  is detached from her, put back into the Case (`+6c(1)`) so its own file is
+  saved (`4d0220`), and notice `0x864` brings the Growing Up dialog 186
+  (or 187 for a duplicate name) from command `411770` without switching to the
+  Nursery ([original bug](../pets/bugs/original/grown-litter-called-in-another-room-goes-to-an-empty-nursery.md)).
+  Grow up runs that family round trip at once when it takes the
   litter to 12 (the family comes out once, as on the fourth new-day launch):
   1. Siblings born in this session still share the GUID that child creation
      (`57eb70`) gave the litter; the next launch would repair that

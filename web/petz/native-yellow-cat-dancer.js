@@ -39,6 +39,7 @@ export const NATIVE_YELLOW_CAT_DANCER_SLOTS=Object.freeze([0x6c,0x198,0x19c,0x1f
 export const NATIVE_POM_POM_SLOTS=Object.freeze([0x274,0x2a8,0x2ec,0x2f0]);
 const RESOURCES=Object.freeze({film:'\\Art\\Sprites\\Toyz\\Danc_Y1\\PPom_Y1.spr',sounds:'\\Art\\Sprites\\Toyz\\Danc_Y1\\Sounds_Danc_Y1.txt',banner:'\\Art\\Sprites\\Toyz\\Danc_Y1\\BEvent_PPom_Y1.txt'}); //10005130/10005100/100050d0
 const PI=3.141592653589793,TWO_PI=6.283185307179586; //669a00/669a10 from 5ae738/5ae748 (initializers 498db0/498df0)
+const PTR_SURFACE=Object.freeze([0,0x94]);
 const films=new WeakMap();
 // Pom-Pom +2e0 builds its Petz5Filmstrip with the module's own tables 34e0/34bc.
 export function nativePomPomFilmstripTables(module){nativeFamilyRoomToyTables(module,true);if(module.container!==NATIVE_YELLOW_CAT_DANCER_CONTAINER)throw Error('Native Pom-Pom film requires original Yellow Cat Dancer module.');if(!films.has(module))films.set(module,Object.freeze({root:Object.freeze({module,rva:0x34e0}),member:Object.freeze({module,rva:0x34bc})}));return films.get(module);}
@@ -206,7 +207,7 @@ export function createNativeYellowCatDancer(world,invokeVirtual){
  // Each dot tests only its first byte against (height-1)*stride-1; bytes past the end of the
  // bits are dropped here (the original writes up to four of them).
  function port(surface,slot,out){
-  const heap=nativeRuntimeMemoryFor(surface);if(!heap)fail('shared XDrawPort');const owner=heap.owner(surface),at=heap.bytes(surface).byteOffset-heap.bytes(owner).byteOffset,s=nativePlainHeapRecord(heap,owner,at,0xa0,[0,0x94]),table=s.field0;
+  const heap=nativeRuntimeMemoryFor(surface);if(!heap)fail('shared XDrawPort');const owner=heap.owner(surface),at=heap.bytes(surface).byteOffset-heap.bytes(owner).byteOffset,s=nativePlainHeapRecord(heap,owner,at,0xa0,PTR_SURFACE),table=s.field0;
   if(world.invokeNativeYellowCatDancerPortVirtual===undefined&&table?.address===0x5aa34c){if(slot===4)return s.field94;if(slot===0xc){out.field0=0;out.field4=0;out.field8=s.field14;out.fieldc=s.field18;return out;}if(slot===0x10)return s.field1c;if(slot===8)return;}
   return call('invokeNativeYellowCatDancerPortVirtual',surface,table,slot,out);
  }

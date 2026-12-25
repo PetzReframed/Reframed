@@ -24,7 +24,8 @@ opens says what it is for.
 
 Press the house button to open **Petz Looking for a Home**. Select a pet
 and choose **Meet This Pet**, or use **Rehome one of my Petz...** at the
-left of the button row to see your own pets. You can open your roster
+left of the button row to see your own pets. The **Petz Looking for a Home**
+button in the same spot takes you back to the adoption list. You can open your roster
 while the list loads, if the server is unavailable, or when the list is
 empty. Opening your roster does not reserve a pet from the list.
 
@@ -628,6 +629,7 @@ The coordinator verified four focused fixtures for browser rendering, player-bac
 
 ## Bugs
 
+- [Rehome briefly opened a short window before the list appeared](bugs/port/rehoming-opening.md)
 - [The Vase offered Petz 5 rooms while playing in Petz 4 rooms](bugs/port/vase-destinations-room-set.md)
 - [A shared pet could disappear while being adopted](bugs/port/shared-pet-lost-during-adoption.md)
 - [A rehomed pet could arrive with a different sex](bugs/port/rehomed-pet-sex-changed.md)

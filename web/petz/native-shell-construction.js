@@ -14,33 +14,49 @@ import { randomSample } from './goal-selection.js';
 const fail = detail => { throw new Error(`Native shell construction requires ${detail}.`); };
 const nil = value => value === 0 || value === null;
 const key = offset => `field${offset.toString(16)}`;
-const installed = new WeakSet();
+const installed = new WeakSet(), shellAccessors = new WeakMap();
+export function nativeShellAccessorsIntact(shell, names) {
+ if (!shell || typeof shell !== 'object') return false;
+ const getters = shellAccessors.get(shell);
+ if (!getters) return false;
+ for (const name of names) {
+  const get = getters.get(name);
+  if (!get || Object.getOwnPropertyDescriptor(shell, name)?.get !== get) return false;
+ }
+ return true;
+}
 function heapFor(raw) { const heap=nativeRuntimeMemoryFor(raw); if(!heap) fail('shared heap backing'); return heap; }
 function bytes(raw) { return heapFor(raw).bytes(raw); }
 // The checked bytes' one DataView, not a new one per field read (weather pass):
 // nativeRuntimeByteDataView(raw) is nativeByteDataView(heap.bytes(raw)) with its
 // checks and failures, in one owner lookup, or null where heapFor(raw) fails.
 function data(raw) { const view=nativeRuntimeByteDataView(raw); if(!view) fail('shared heap backing'); return view; }
-function scalar(raw,offset,width=4) {
- Object.defineProperty(raw,key(offset),{enumerable:true,get:()=>width===1?data(raw).getUint8(offset):data(raw).getInt32(offset,true),
+function scalar(raw,offset,width=4,getters=null) {
+ const name=key(offset),get=()=>width===1?data(raw).getUint8(offset):data(raw).getInt32(offset,true);
+ Object.defineProperty(raw,name,{enumerable:true,get,
  set:value=>width===1?data(raw).setUint8(offset,value):data(raw).setInt32(offset,value,true)});
+ getters?.set(name,get);
 }
-function pointer(raw,offset) { Object.defineProperty(raw,key(offset),{enumerable:true,get:()=>heapFor(raw).readPointer(raw,offset),set:value=>heapFor(raw).writePointer(raw,offset,value)}); }
+function pointer(raw,offset,getters=null) {
+ const name=key(offset),get=()=>heapFor(raw).readPointer(raw,offset);
+ Object.defineProperty(raw,name,{enumerable:true,get,set:value=>heapFor(raw).writePointer(raw,offset,value)});
+ getters?.set(name,get);
+}
 function project(raw,size,byteFields,pointers,ranges=[],embedded=[],{words=[],rectangles=[]}={}) {
  if(installed.has(raw))return raw;
  if(bytes(raw).length!==size)fail(`exact 0x${size.toString(16)}-byte backing`);
- const reserved=new Set();
+ const reserved=new Set(),getters=new Map();
  for(const at of words){reserved.add(at);reserved.add(at+1);}
  for(const at of rectangles)for(let i=0;i<4;i++)reserved.add(at+i);
  for(const [at,length] of [...ranges,...embedded.map(at=>[at,32])])for(let i=at;i<at+length;i++)reserved.add(i);
  for(const at of byteFields)reserved.add(at);
- for(let at=0;at<size;at+=4)if(at+4<=size&&![0,1,2,3].some(i=>reserved.has(at+i))) (pointers.includes(at)?pointer:scalar)(raw,at);
- for(const at of byteFields){scalar(raw,at,1);Object.defineProperty(raw,`flag${at.toString(16)}`,{enumerable:true,get:()=>raw[key(at)],set:value=>{raw[key(at)]=value;}});}
- for(const [at,length]of ranges)Object.defineProperty(raw,key(at),{enumerable:true,get:()=>bytes(raw).subarray(at,at+length)});
+ for(let at=0;at<size;at+=4)if(at+4<=size&&![0,1,2,3].some(i=>reserved.has(at+i))){if(pointers.includes(at))pointer(raw,at,getters);else scalar(raw,at,4,getters);}
+ for(const at of byteFields){scalar(raw,at,1,getters);const flagName=`flag${at.toString(16)}`,flagGet=()=>raw[key(at)];Object.defineProperty(raw,flagName,{enumerable:true,get:flagGet,set:value=>{raw[key(at)]=value;}});getters.set(flagName,flagGet);}
+ for(const [at,length]of ranges){const name=key(at),get=()=>bytes(raw).subarray(at,at+length);Object.defineProperty(raw,name,{enumerable:true,get});getters.set(name,get);}
  for(const at of embedded)Object.defineProperty(raw,key(at),{enumerable:true,value:nativeMemoryStorage(bytes(raw).subarray(at,at+32))});
- for(const at of words)Object.defineProperty(raw,key(at),{enumerable:true,get:()=>data(raw).getUint16(at,true),set:value=>data(raw).setUint16(at,value,true)});
- for(const at of rectangles){const rect={};Object.defineProperty(rect,'backing',{get:()=>bytes(raw).subarray(at,at+16)});for(const [i,name]of ['left','top','right','bottom'].entries())Object.defineProperty(rect,name,{enumerable:true,get:()=>data(raw).getInt32(at+i*4,true),set:value=>data(raw).setInt32(at+i*4,value,true)});heapFor(raw).bindView(rect,raw);Object.defineProperty(raw,key(at),{enumerable:true,get:()=>{bytes(raw);return rect;}});}
- installed.add(raw);return raw;
+ for(const at of words){const name=key(at),get=()=>data(raw).getUint16(at,true);Object.defineProperty(raw,name,{enumerable:true,get,set:value=>data(raw).setUint16(at,value,true)});getters.set(name,get);}
+ for(const at of rectangles){const rect={};Object.defineProperty(rect,'backing',{get:()=>bytes(raw).subarray(at,at+16)});for(const [i,name]of ['left','top','right','bottom'].entries())Object.defineProperty(rect,name,{enumerable:true,get:()=>data(raw).getInt32(at+i*4,true),set:value=>data(raw).setInt32(at+i*4,value,true)});heapFor(raw).bindView(rect,raw);const name=key(at),get=()=>{bytes(raw);return rect;};Object.defineProperty(raw,name,{enumerable:true,get});getters.set(name,get);}
+ shellAccessors.set(raw,getters);installed.add(raw);return raw;
 }
 // +2ee is the left double-click byte that 403370 copies from Application +2e;
 // +514 is the signed click countdown that the cursor update (4ba870) decrements.
