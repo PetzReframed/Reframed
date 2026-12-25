@@ -59,6 +59,31 @@ test("a book is kept under its baby's name and read back exactly, and a damaged 
   assert.throws(() => bookKey(""), {message: "A Baby Book is named after a baby."});
 });
 
+test("a missing filename follows its page through a caption edit, move and house ZIP until a photo is chosen",
+  async () => {
+    const {storage, name} = await household();
+    const page = {caption: "Outside", photo: null, missing: "Garden.BMP"};
+    const edited = setCaption([page, ...pagesOf(1)], 0, "A summer day");
+    const moved = movePage(edited.pages, 0, 2);
+    keepBook(storage, name, moved.pages);
+    assert.equal(JSON.parse(storage.getItem(bookKey(name))).version, 2);
+    const {file} = await exportBabyzBackup({storage}), restored = memoryStorage();
+    await restoreBabyzBackup({file, storage: restored});
+    const pages = loadBook(restored, name);
+    assert.deepEqual(pages, [...pagesOf(1), {...page, caption: "A summer day"}]);
+    const photo = chosen(await galleryPhoto(4));
+    const fixed = changePhoto(pages, 1, photo);
+    assert.deepEqual(JSON.parse(bookText(fixed.pages)), {version: 1,
+      pages: [...pagesOf(1), {caption: "A summer day", photo}]});
+    assert.equal(JSON.parse(bookText(deletePage(pages, 1).pages)).version, 1);
+    for (const missing of [null, 4, "", ".bmp", "../Garden.bmp", "BabyPix\\Garden.bmp", "folder:Garden.bmp",
+      "a".repeat(252) + ".bmp", "bad\tfile.bmp", "a\u202eb.bmp", "Garden.baby"]) {
+      assert.throws(() => readBook(JSON.stringify({version: 2, pages: [{...page, missing}]})), /cannot be read/);
+    }
+    assert.throws(() => readBook(JSON.stringify({version: 1, pages: [page]})), /cannot be read/);
+    assert.throws(() => bookText([{...page, photo}]), /cannot be read/);
+  });
+
 test("Choose Baby Book lists the babies and the other kept books, once each, in alphabetical order", async () => {
   const {storage, name} = await household();
   keepBook(storage, name.toUpperCase(), []);

@@ -94,7 +94,7 @@ function placeIn(original, id, prefix) {
   const pose = original.cloneNode(false);
   pose.removeAttribute("id");
   pose.dataset.adoptionId = id;
-  for (const field of ["turn", "roll", "held", "heldBall", "layers", "selectedBall"]) delete pose.dataset[field];
+  for (const field of ["turn", "roll", "held", "heldBall", "layers", "selectedBall", "babyAbsent"]) delete pose.dataset[field];
   layer.dataset.playmate = pose.dataset.playmate = pose.dataset.houseBaby = prefix;
   pose.setAttribute("href", "#" + prefix + "entry-reference-0");
   pose.setAttribute("display", "none");
@@ -107,11 +107,15 @@ function join(doc, rooms, current, bind, id, index, count) {
   const prefix = "playmate" + index + "-";
   const places = new Map();
   for (const [room, original] of rooms) places.set(room, placeIn(original, id, prefix));
-  const {pose} = places.get(current);
+  let {pose} = places.get(current);
   const actor = playmateScope(doc, pose, prefix, Array.from(places.values(), place => place.pose));
   actor.selectRoom(pose, current);
   const storage = bind(actor, id);
   if (!storage) return null;
+  if (actor.getElementById("babyz-storage").resumeCrib && places.has("Nursery")) {
+    pose = places.get("Nursery").pose;
+    actor.selectRoom(pose, "Nursery");
+  }
   for (const [room, {layer}] of places) {
     layer.setAttribute("aria-label", actor.getElementById("babyz-storage").dataset.adoptionName);
     rooms.get(room).ownerSVGElement.parentNode.append(layer);
@@ -125,9 +129,13 @@ function join(doc, rooms, current, bind, id, index, count) {
     storage.stop();
     return null;
   }
-  let staying = null;
+  let staying = binding.restoredCrib ? "Nursery" : null;
+  if (staying && staying !== current) binding.staysBehind();
   return {
     id, actor, storage, stop: binding.stop, present: () => !staying,
+    rename(name) {
+      for (const {layer} of places.values()) layer.setAttribute("aria-label", name);
+    },
     leave(room) {
       if (staying) return;
       if (binding.staysBehind()) staying = room;
@@ -164,6 +172,8 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
   const ids = selected(getSession, previous, active.id, eligible);
   const choices = [];
   function addChoice(id, name) {
+    // The large Kitchen counts adoptions at home, including playmates left unchecked.
+    if (!choices.length) doc.getElementById("second-chair")?.removeAttribute("display");
     const label = doc.createElement("label"), box = doc.createElement("input");
     box.type = "checkbox";
     box.value = id;
@@ -240,7 +250,8 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
       if (guests.length < ids.length) show("A playmate could not join. Check the saved babies and choose again.");
     }
     for (const guest of guests) guest.start(room, event.type !== "DOMContentLoaded");
-    updateListeners(event.type !== "babyz-house-visit" || event.detail.babyRoom === room);
+    updateListeners(event.type === "babyz-house-visit" ? event.detail.babyRoom === room :
+      doc.getElementById("room-entry-pose")?.dataset.babyAbsent !== "true");
   }
   // Wait for the primary actor to finish binding all seven rooms before adding places to the scene.
   if (ids.length) {
@@ -252,16 +263,25 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
     addChoice,
     // Count babies in a crib too. Unapplied checkboxes and failed joins have no actor.
     guestIds() { return guests?.map(guest => guest.id) ?? []; },
-    rename(name) { if (listeners.length) listeners[0].textContent = name; },
+    rename(name, id = active.id) {
+      const listener = listeners.find(option => option.value === id);
+      if (listener) listener.textContent = name;
+      if (id === active.id) return;
+      eligible.set(id, name);
+      const box = choices.find(choice => choice.value === id);
+      box?.parentElement?.replaceChildren(box, name);
+      guests?.find(guest => guest.id === id)?.rename(name);
+    },
     currentFile(id) { return guests?.find(guest => guest.id === id)?.storage.currentFile(); },
     flushProgress(endingVisit) { for (const guest of guests ?? []) guest.storage.flushProgress(endingVisit); },
     stop(departing) {
       stopped = true;
       let actor;
       for (const guest of guests ?? []) {
+        // Capture where the guest sits before stopping its playback clears the seat.
+        guest.storage.stop();
         if (guest.id === departing && guest.present()) actor = guest.actor;
         else guest.stop();
-        guest.storage.stop();
       }
       return actor;
     },

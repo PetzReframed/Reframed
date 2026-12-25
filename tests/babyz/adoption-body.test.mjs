@@ -71,6 +71,11 @@ test("the fixed stream rejects incomplete care, invalid progress, unresolved dra
   for (const value of [0, -1, 1.5, 0x100000000]) assert.throws(() => make(value), /appearance seed/);
   assert.throws(() => make(seed, {...birth, counter: 0x100000000}), /counter/);
   assert.throws(() => make(seed, {...birth, adoptedTime: 0x80000000}), /adoption time/);
+  for (const playedAt of [null, -1, 1.5, 0x80000000]) {
+    data.baby.playedAt = playedAt;
+    assert.throws(() => make(seed), /play time/);
+  }
+  delete data.baby.playedAt;
   assert.throws(() => make(seed, birth, 32768), /15-bit/);
   data.development.age = 101;
   assert.throws(() => make(seed), /age/);

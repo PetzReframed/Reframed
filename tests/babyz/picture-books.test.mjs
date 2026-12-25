@@ -2,7 +2,7 @@
 // (babyz/toys.md#the-picture-books).
 import assert from "node:assert/strict";
 import test from "node:test";
-import {bindCloset} from "../../web/babyz/closet.mjs";
+import {bindCloset, closetTaking} from "../../web/babyz/closet.mjs";
 import {bindNurseryToy, restoreMembership, takeFromCloset} from "../../web/babyz/intercom.mjs";
 
 const kind = "alphabet-book", id = kind + "-closet-1", key = "babyz:Nursery:toy:" + id;
@@ -23,9 +23,10 @@ function nursery(records = new Map(), importedPage = null, house = false) {
   const surface = {dataset: {floorCell: "768", roomFloors: "400", roomMaterials: "d"}};
   const scene = {
     dataset: {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() {},
-    querySelectorAll: () => [], querySelector(selector) {
+    querySelectorAll(selector) { return selector === ".closet-contents[data-keeps]" && this === scene ? [shelf] : []; },
+    querySelector(selector) {
       if (selector === "[data-room-floors]") return surface;
-      if (selector === ".closet-contents[data-keeps]") return {};
+      if (selector === ".closet-contents[data-keeps]") return this.querySelectorAll(selector)[0] ?? null;
       if (selector === '.movable-toy [data-toy-kind="alphabet-book"]') return model;
       return null;
     },
@@ -44,6 +45,9 @@ function nursery(records = new Map(), importedPage = null, house = false) {
       return selector.endsWith('[data-toy-kind="alphabet-book"]') ? [model, ...copies.values()] : [];
     },
   };
+  const shelf = {id: "nursery-bookshelf", dataset: {keeps: kind, drop: "123,226,543,429"},
+    closest: selector => selector === ".scene" ? scene : null, querySelectorAll: () => []};
+  bindCloset(doc, shelf, {}, clock);
   const node = attrs => ({attrs, getAttribute: key => attrs[key] ?? null,
     setAttribute(key, value) { attrs[key] = value; }, removeAttribute(key) { delete attrs[key]; }});
   function make(frames) {
@@ -59,8 +63,8 @@ function nursery(records = new Map(), importedPage = null, house = false) {
         if (event.type === "babyz-event-to-all") events.push(event.detail);
         if (event.type.startsWith("babyz-" + kind + "-")) sounds.push(event.type.slice(7 + kind.length));
         if (event.type === "babyz-closet-drop") {
-          const [x, y] = event.detail.point;
-          if (event.detail.kind === kind && x >= 153 && x < 513 && y >= 276 && y < 379) event.preventDefault();
+          const {scene, kind, point} = event.detail;
+          if (closetTaking(scene, kind, point)) event.preventDefault();
         }
         this[event.type]?.(event);
       },
@@ -183,22 +187,38 @@ test("each copy remembers its own page through a lift, cancellation and reload, 
   assert.deepEqual(JSON.parse(records.get("babyz:Nursery:toys")), {away: [], copies: [second.id]});
 });
 
-test("a closed book fits the red chest beside the Nursery shelf before it opens to its full width", () => {
-  for (const [x, target] of [[34, "chest"], [104, "floor"], [109, "shelf"]]) {
+test("a gentle release can return a book just beyond the four painted edges of the Nursery shelf", () => {
+  // The centre of this fixture's held frame is 8 pixels right and 103 below the hand.
+  for (const [cx, cy, dx, returns] of [
+    [122, 320, 0, false], [123, 320, 0, true], [542, 320, 0, true], [543, 320, 0, false],
+    [300, 225, 0, false], [300, 226, 0, true], [300, 428, 29, true], [300, 429, 0, false],
+    [300, 428, 30, false],
+  ]) {
+    const room = nursery(), book = room.take();
+    book.pointermove(hand(cx - 8 - dx, cy - 103, 31));
+    book.pointerup(hand(cx - 8, cy - 103, 61));
+    assert.equal(room.copies.has(id), !returns, `release at ${cx},${cy} moving ${dx}`);
+    assert.deepEqual(room.events.map(({event}) => event), returns ? [] : [17]);
+  }
+});
+
+test("a closed book goes into the red chest first where it overlaps the Nursery shelf's return area", () => {
+  for (const [x, y, target] of [[34, 250, "chest"], [103, 250, "chest"], [104, 250, "shelf"],
+                                [109, 250, "shelf"], [104, 359, "floor"]]) {
     const room = nursery(new Map(), null, true);
     // The last GrabbedA frame of the Alphabet Book. Its centre is 44 pixels right and 70 below the grip.
     Object.assign(room.model.frames[9].attrs, {x: 276, y: 298, width: 137, height: 144});
     const book = room.take(), offers = [];
-    // The open red chest stands flush left, five pixels from the bookshelf at (153,276)–(513,379).
+    // The open red chest stands flush left. Its last 25 columns overlap the shelf's return area.
     book.addEventListener("babyz-chest-drop", ({detail}) => {
       offers.push(detail.point);
       const [cx, cy] = detail.point;
       if (cx >= 0 && cx < 148 && cy >= 205 && cy < 375) detail.slot = 0;
     });
-    book.pointermove(hand(x, 250, 31));
-    book.pointerup(hand(x, 250, 61));
-    // Fitting the 247-pixel spread on screen first would move all three centres to x 159, on the shelf.
-    assert.deepEqual(offers, [[x + 44, 320]]);
+    book.pointermove(hand(x, y, 31));
+    book.pointerup(hand(x, y, 61));
+    // Fitting the 247-pixel spread on screen first would move the book's centre to x 159.
+    assert.deepEqual(offers, [[x + 44, y + 70]]);
     assert.equal(room.copies.has(id), target !== "shelf");
     if (target === "shelf") {
       assert.equal(room.records.has(key), false);

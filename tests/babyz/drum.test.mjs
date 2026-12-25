@@ -120,6 +120,25 @@ test("a baby's beat uses the drum's frames and sounds and restarts an unfinished
   assert.deepEqual(events.map(([event]) => event), [13, 13, 17]);
 });
 
+test("a drum keeps its beats on the house's 14th update and loses one on the 28th", () => {
+  const events = [], drum = drumToy([], events);
+  const {clock} = clockWith(keptIn(new Map()));
+  let frame = 13;
+  drum.ownerDocument.getElementById = id => id === "babyz-storage" && {shellFrame: () => frame};
+  bindNurseryToy(drum, clock);
+  const hit = () => drum["babyz-drum-hit"]();
+  hit();
+  frame = 14;
+  hit();
+  hit();
+  hit();
+  hit();
+  frame = 28;
+  hit();
+  hit();
+  assert.deepEqual(events.map(([event]) => event), [13, 13, 17, 13, 13, 13, 17]);
+});
+
 test("1 beats the focused drum and its count loses one beat every 28 updates", () => {
   const sounds = [], events = [], drum = drumToy(sounds, events);
   const {clock, advance, pending} = clockWith(keptIn(new Map()));
@@ -215,6 +234,68 @@ test("rows 280 to 299 of the resting drum beat it, rows 300 to 313 beat and lift
                        [["GrabbedA"], `translate(-22 ${row - 300})`, ["babyz-drum-pickup", ...beat]], String(row));
     }
   }
+});
+
+function attachedDrum() {
+  const sounds = [], events = [], taken = [];
+  const drum = drumToy(sounds, events), scene = drum.closest(".scene");
+  drum.ownerDocument = new EventTarget();
+  scene.dispatchEvent = event => {
+    if (event.type === "babyz-toy-taken") taken.push(event.detail);
+  };
+  const {clock, advance} = clockWith(keptIn(new Map()));
+  bindNurseryToy(drum, clock);
+  const detail = {toy: drum.id, actor: "playmate1-"};
+  drum.ownerDocument.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail}));
+  assert.equal(detail.accepted, true);
+  drum.setAttribute("transform", "translate(40 -100)");
+  return {drum, scene, sounds, events, taken, advance, actor: detail.actor};
+}
+
+test("the player can beat the baby's Drum through the whole head without starting a tug", () => {
+  const {drum, scene, sounds, events, taken, advance, actor} = attachedDrum();
+  const musician = {};
+  drum["babyz-drum-hit"]({detail: {musician}});
+  advance();
+  // The translated head ends just before 214. On the floor a press at 213 would also lift the Drum.
+  for (const clientY of [180, 213]) {
+    const press = {...HAND, clientX: 318, clientY};
+    drum.pointerdown(press);
+    assert.deepEqual(shown(drum), ["Beats 0"]);
+    assert.equal(drum.dataset.held, undefined);
+    advance();
+    assert.deepEqual(shown(drum), ["Beats 1"]);
+    drum.pointerup(press);
+  }
+  assert.deepEqual(events.map(([event, , , hand, player]) => [event, hand, player]),
+                   [[13, false, musician], [13, true, undefined], [17, true, undefined]]);
+  assert.deepEqual(sounds, Array(3).fill("babyz-drum-beat"));
+  assert.equal(scene.dataset.heldToy, undefined);
+  assert.equal(drum.dataset.babyHolder, actor);
+  assert.equal(drum.transform, "translate(40 -100)");
+  assert.deepEqual(taken, []);
+});
+
+test("a free hand takes the attached Drum just below the head on the first press", () => {
+  const {drum, scene, sounds, events, taken, actor} = attachedDrum();
+  const press = {...HAND, clientX: 318, clientY: 214};
+  scene.dataset.heldToy = "other";
+  drum.pointerdown(press);
+  drum.pointerdown({...press, clientY: 200});
+  delete scene.dataset.heldToy;
+  drum.pointerdown({...press, clientX: 351});
+  drum.pointerdown({...press, clientY: 242});
+  assert.deepEqual(sounds, []);
+  assert.equal(drum.dataset.babyHolder, actor);
+  drum.pointerdown(press);
+  assert.equal(scene.dataset.heldToy, drum.id);
+  assert.equal(drum.dataset.babyHolder, undefined);
+  assert.deepEqual(taken, [{toy: drum, actor}]);
+  assert.deepEqual([shown(drum), drum.transform, sounds], [["GrabbedA"], "translate(18 -86)", ["babyz-drum-pickup"]]);
+  assert.deepEqual(events, []);
+  drum.pointerup({...press, timeStamp: 31});
+  assert.equal(scene.dataset.heldToy, undefined);
+  assert.equal(taken.length, 1);
 });
 
 test("let go, the drum settles through its dropped frames and keeps its place, with friction 61 and bounce 54", () => {

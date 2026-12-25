@@ -89,7 +89,7 @@ class RecordPlayerTests(unittest.TestCase):
     def write_record(self, *, odd_away: bool = False, odd_strip: bool = False) -> None:
         """Record.toy: each color's filmstrip in palette color 100 plus the color, and the away frames, each named by
         its color, in 200 plus the color. An odd away frame or filmstrip differs in the fourth color."""
-        entries = {}
+        entries = {(10, 1003): catalogue(("Sprite_Record_X1", 10063, 0x200a3))}
         for color, suffix in enumerate(record_player.COLORS):
             odd = odd_strip and color == 3
             entries.update(filmstrip(suffix.upper(), record_frames(100 + color, 305 if odd else 304)))
@@ -191,6 +191,8 @@ class RecordPlayerTests(unittest.TestCase):
         self.assertEqual(re.findall(r'<g data-record="(\d+)" data-audio="([^"]+)"', layer),
                          [(str(index), record_player.song_audio(self.songs, file))
                           for index, file in enumerate(CABINET_ORDER)])
+        self.assertEqual(layer.count('data-toy-class="10063" data-toy-adjectives="6,-1,48,-1,-1,-1,5,8,100,50,50,'),
+                         len(CABINET_ORDER))
         self.assertTrue(layer.endswith('<g data-needle="" transform="translate(493 404)">'
                                        '<use href="#record-needle-0"/></g></svg>'))
         # The sounds: a record's pickups and drops, the player's two scratches and the case's slot 1.

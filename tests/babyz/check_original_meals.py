@@ -39,7 +39,7 @@ NOW = 1_800_000_000
 CARE_END = BRAINS + BRAIN_COUNT * 4
 
 
-def browser_meals():
+def browser_meals(layers=None):
     """Apply the house's meal and save writers to one generated baby per observation."""
     rows = []
     for index, (fullness, fatness, flavor, draw, _, _) in enumerate(MEALS):
@@ -53,21 +53,58 @@ import {readFileSync} from "node:fs";
 import {asksForLayer, bindBabyPicking, createBabyState, createFace} from "./web/babyz/entry-playback.mjs";
 import {readCareFields, editCareFields} from "./web/babyz/care-fields.mjs";
 import {babyJustAteSomething} from "./web/babyz/meals.mjs";
-const [rows, chews] = JSON.parse(readFileSync(0, "utf8"));
-function chew(flavor) {
+const [rows, chews, layers] = JSON.parse(readFileSync(0, "utf8"));
+function chew(flavor, portion) {
   const layer = {dataset: {frames: "1"}, children: []};
   const nodes = {"baby-touch": {}, "layered-chew": layer, "layered-swallow": layer};
   const doc = {getElementById: id => nodes[id], addEventListener() {}};
   const scene = {dataset: {}, addEventListener() {}};
   const place = {dataset: {}, closest: () => scene};
-  const words = [], meals = [];
+  const words = [], meals = [], cues = [];
   const clock = {Math: {random() { assert.ok(words.length); return words.pop() / 32768; }}};
   const baby = createBabyState(doc, () => 0, () => null);
   baby.face = createFace({mouth: {rest: 17, types: {17: [1, 1, 1], 11: [2, 2, 2]}},
                           brows: {rest: 2, types: {2: [3, 3, 3]}}, scripts: {1: "0:1", 2: "0:2", 3: "0:3"}});
-  const feed = (type, detail) => { if (type === "meal") meals.push(detail.flavor); };
+  const feed = (type, detail) => {
+    if (type === "script-sound") cues.push(detail);
+    if (type === "meal") meals.push(detail.flavor);
+  };
+  // Three bites exercise all nine chewing scripts and both swallows.
+  const choices = [portion * 3, portion * 3 + 1, portion * 3 + 2, portion % 2];
+  if (layers) {
+    for (const [name, [scripts, poses]] of Object.entries(layers)) {
+      nodes["layered-" + name] = {
+        dataset: {frames: scripts.map(([count]) => count).join(","),
+                  poses: poses.map(([base, frames]) => base + ":" + frames.join(",")).join(";")},
+        children: scripts.flatMap(([, sounds], script) => sounds.map(([layerFrame, slots]) =>
+          ({dataset: {script, layerFrame, sound: slots.join(",")}}))),
+      };
+    }
+    baby.chooseScript = () => choices.shift();
+  }
   const binding = bindBabyPicking(doc, place, null, clock, null, null, null, feed, baby);
   baby.bite = {chews: 4, flavor};
+  if (layers) {
+    for (const variant of [...choices]) {
+      const remaining = choices.length - 1;
+      const name = remaining ? "chew" : "swallow";
+      const trace = layers[name][2][variant];
+      words.push(359);
+      for (const [pose, sounds] of trace) {
+        binding.update();
+        assert.equal(baby.layer.name, name);
+        assert.equal(baby.layer.pairs[baby.layer.shown], pose);
+        assert.deepEqual(cues.splice(0), sounds);
+        assert.equal(baby.bite?.chews ?? 0, remaining);
+        assert.deepEqual(meals, remaining ? [] : [flavor]);
+      }
+    }
+    assert.equal(choices.length, 0);
+    binding.update();
+    assert.equal(baby.layer, null);
+    assert.deepEqual(meals, [flavor]);
+    return meals[0];
+  }
   baby.layer = {frames: 2, shown: 0, count: 1, sounds: [], pairs: []};
   for (const [left, word, remaining, action] of chews) {
     assert.equal(baby.layer ? baby.layer.frames - baby.layer.shown - 1 : 0, left);
@@ -82,9 +119,10 @@ function chew(flavor) {
   assert.equal(baby.bite, null);
   return meals[0];
 }
+let portion = 0;
 const after = rows.map(([data, flavor, draw, now]) => {
   const save = new Uint8Array(Buffer.from(data, "base64"));
-  const eaten = flavor === 5 ? flavor : chew(flavor);
+  const eaten = flavor === 5 ? flavor : chew(flavor, portion++);
   const fields = babyJustAteSomething(readCareFields(save), eaten, () => draw, now);
   const changed = editCareFields(save, fields);
   readCareFields(changed);
@@ -92,7 +130,7 @@ const after = rows.map(([data, flavor, draw, now]) => {
 });
 console.log(JSON.stringify(after));
 """
-    result = subprocess.run(["node", "--input-type=module", "-e", script], input=json.dumps([rows, CHEWS]),
+    result = subprocess.run(["node", "--input-type=module", "-e", script], input=json.dumps([rows, CHEWS, layers]),
                             cwd=Path(__file__).resolve().parents[2], text=True, stdout=subprocess.PIPE,
                             check=True, timeout=15)
     for index, ((save, flavor, draw, now), encoded) in enumerate(zip(rows, json.loads(result.stdout), strict=True)):
@@ -106,16 +144,18 @@ console.log(JSON.stringify(after));
 def check(game):
     # Optional local dependency. Neither the executable nor a snapshot of it goes in the house.
     from unicorn import Uc, UC_ARCH_X86, UC_MODE_32, UC_HOOK_CODE, UC_PROT_READ, UC_PROT_WRITE, UC_PROT_EXEC
-    from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EIP, UC_X86_REG_ESP, UC_X86_REG_EAX
+    from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EIP, UC_X86_REG_ESP, UC_X86_REG_EAX, UC_X86_REG_EBP
 
     exe = PeFile(game / "Babyz.exe")
     cpu = Uc(UC_ARCH_X86, UC_MODE_32)
     # Only the chew, meal, save and checksum routines are mapped. No OS or filesystem.
-    for page in (0x40f000, 0x411000, 0x434000, 0x492000, 0x493000, 0x5a1000, 0x5eb000, 0x5fb000, 0x603000):
+    for page in (0x40f000, 0x411000, 0x434000, 0x492000, 0x493000, 0x4d8000, 0x4e4000,
+                 0x4e5000, 0x4f4000, 0x5a1000, 0x5eb000, 0x5fb000, 0x603000):
         cpu.mem_map(page, 4096, UC_PROT_READ | UC_PROT_EXEC)
     for start, end in ((0x40f340, 0x40f35a), (0x4113d0, 0x4113f6), (0x434098, 0x43417a),
                        (0x43463f, 0x434643), (0x492f81, 0x49311b),
-                       (0x493426, 0x493464), (0x5a19e4, 0x5a1ac6), (0x5ebc8e, 0x5ebdd9),
+                       (0x493426, 0x493464), (0x4d86ae, 0x4d8862), (0x4e42a0, 0x4e4da6),
+                       (0x4e537a, 0x4e53ea), (0x4f442c, 0x4f449d), (0x5a19e4, 0x5a1ac6), (0x5ebc8e, 0x5ebdd9),
                        (0x5fb484, 0x5fb4d6), (0x603b72, 0x603d45), (0x603d72, 0x603f44)):
         offset = exe.rva_offset(start - 0x400000, end - start)
         cpu.mem_write(start, exe.data[offset:offset + end - start])
@@ -188,6 +228,76 @@ def check(game):
         if cpu.reg_read(UC_X86_REG_EIP) != end:
             raise RuntimeError(f"Care routine {start:#x} did not finish")
 
+    # Replay layer 0 in PopScript with the original Stack::Skip and GetLayeredFramesRemaining.
+    # The sound engine is outside the comparison. Record its slots and let PopScript skip the verb.
+    from server.petz.scp import ScpFile, command_table
+    from tools.babyz.entry_animation import layered_action, layered_poses
+    from tools.babyz.program import script_source
+
+    module = PeFile(game / "Resource/BabyzRez.dll")
+    master = ScpFile(module.get("SCP", "BABY"), command_table(script_source(game)))
+    sources = [("BABY", master)]
+    actions = {"chew": 341, "swallow": 342}
+    poses = layered_poses(sources, actions)
+    layer_stack, buffer, base = 0x112000, 0x112200, 0x114e00
+    cpu.mem_map(layer_stack, 0x3000, UC_PROT_READ | UC_PROT_WRITE)
+    cpu.mem_map(0x785000, 0x2000, UC_PROT_READ)
+    store(baby + 0x3b3c, layer_stack)
+    store(base - 0x6ac, baby)
+    store(base - 0x1c, 0)
+    sounds = []
+
+    def sound(machine, address, _size, _data):
+        sp = machine.reg_read(UC_X86_REG_ESP)
+        verb, cursor = struct.unpack("<II", machine.mem_read(sp, 8))
+        width, = struct.unpack("<I", machine.mem_read(0x785340 + (verb - 0x40000000) * 0x30, 4))
+        index, data = struct.unpack("<II", machine.mem_read(cursor + 0x98, 8))
+        slots = struct.unpack(f"<{width}I", machine.mem_read(data + 4 * index, 4 * width))
+        sounds.append(",".join(map(str, slots)))
+        machine.reg_write(UC_X86_REG_ESP, sp + 8)
+        machine.reg_write(UC_X86_REG_EIP, 0x4e4bfa)
+
+    cpu.hook_add(UC_HOOK_CODE, sound, begin=0x4e4bec, end=0x4e4bec)
+
+    def playback(script):
+        # PushLayeredAction prepends setLayeredBaseFrame2(-1, 0). These scripts use only ascending runs.
+        words = [0x40000041, 0xffffffff, 0]
+        for op in script.instructions:
+            if op.command == "sequence2":
+                first, last = op.arguments
+                words.extend(range(first, last + 1))
+            elif op.command == "frame":
+                words.extend(op.arguments)
+            elif op.command in ("soundPlay1", "soundPlay5"):
+                store(0x785340 + (op.opcode - 0x40000000) * 0x30, len(op.arguments))
+                words.extend((op.opcode, *op.arguments))
+            elif op.command not in ("startPos", "endPos"):
+                raise AssertionError(f"Unexpected meal command {op.command}")
+        store(0x785340 + 0x41 * 0x30, 2)
+        store(layer_stack + 0x90, len(words), 0, 0, buffer)
+        store(buffer, *words)
+        store(baby + 0x3400, 0)
+        store(baby + 0x3428, 1)
+        trace = []
+        for _ in words:
+            sounds.clear()
+            cpu.reg_write(UC_X86_REG_EBP, base)
+            cpu.reg_write(UC_X86_REG_ESP, base - 0x900)
+            cpu.emu_start(0x4e42a0, 0x4e4da6, timeout=100_000, count=2000)
+            if cpu.reg_read(UC_X86_REG_EIP) != 0x4e4da6:
+                raise RuntimeError("PopScript did not finish the meal frame")
+            reference, pose = struct.unpack("<i16xi", cpu.mem_read(baby + 0x3954, 24))
+            trace.append((None if pose == reference else f"{reference}:{pose}", sounds.copy()))
+            call(0x4d86ae, returned, baby, 0)
+            if not cpu.reg_read(UC_X86_REG_EAX):
+                return trace
+        raise AssertionError("The meal script did not end")
+
+    layers = {}
+    for name, action in actions.items():
+        layers[name] = (layered_action(action, sources), poses[name],
+                        [playback(master.scripts[offset]) for offset in master.actions[action].scripts])
+
     def original_sum(data):
         # The stream at 0x604050 buffers 512 bytes between offsets 0x4c and 0x24c.
         # Sum each buffer with the program's own byte loop, allowing 18 instructions per byte.
@@ -210,7 +320,7 @@ def check(game):
         if sums != struct.unpack_from("<HH", encoded, 0x31c):
             raise AssertionError("Browser save checksums differ from the original sums")
 
-    for index, (before, after, flavor, draw, now) in enumerate(browser_meals()):
+    for index, (before, after, flavor, draw, now) in enumerate(browser_meals(layers)):
         store(food + 0x4364, flavor)
         for file, feed in ((before, True), (after, False)):
             # Load a clean set of fields. Stop either stream before it reaches the appearance cache.
@@ -252,7 +362,8 @@ def check(game):
             call(0x603b72, 0x603d45, info, 0)
             if stream.getvalue() != after[BODY:CARE_END]:
                 raise AssertionError(f"Original meal {index} differs during {'feeding' if feed else 'reload'}")
-    print(f"Matched {len(MEALS)} meals including solid-food chews, save headers, checksums and care readback.")
+    print(f"Matched {len(MEALS)} meals including all chew and swallow scripts, sound cues, "
+          "save headers, checksums and care readback.")
 
 
 if __name__ == "__main__":

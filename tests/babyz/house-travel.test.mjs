@@ -73,6 +73,49 @@ const BUTTONS = [["Attic", "74,538,177,570"], ["Clothes Closet", "110,572,142,60
   ["Kitchen", "128,609,177,643"], ["Nursery", "76,572,108,606"], ["Playroom", "144,572,176,606"],
   ["Back Yard", "58,638,192,663"]];
 
+test("a quick drop queues the release after the whole grip and restores the room cursor", () => {
+  const page = housePage([], {hands: true});
+  const area = page.rooms.get("Playroom").scene;
+  const press = {isPrimary: true, pointerType: "mouse", button: 0, pointerId: 13, target: area};
+  page.doc.fire("pointerdown", press);
+  area.hold("ball");
+  assert.equal(area.dataset.toyHand, "5");
+  page.doc.fire("pointerup", press);
+  area.hold();
+  for (let i = 0; i < 6; i++) page.tick();
+  assert.deepEqual(area.frames, [1000, 1040, 1041, 1005, 1060, 1000, null]);
+  assert.equal(area.dataset.toyHand, undefined);
+  assert.equal(page.timers.length, 0);
+});
+
+test("a baby's take opens the hand, a new grab interrupts it and a cancelled mouse leaves no hand", () => {
+  const page = housePage([], {hands: true});
+  const area = page.rooms.get("Nursery").scene;
+  const press = {isPrimary: true, pointerType: "mouse", button: 0, pointerId: 7, target: area};
+  page.doc.fire("pointerdown", press);
+  area.hold("book");
+  assert.equal(area.dataset.toyHand, "4");
+  page.tick();
+  page.tick();
+  assert.equal(page.timers.length, 0);
+  area.hold();
+  page.tick();
+  assert.deepEqual(area.frames, [1000, 1080, 1004, 1080]);
+  area.hold("spoon");
+  assert.equal(area.dataset.toyHand, "5");
+  page.doc.fire("pointercancel", press);
+  area.hold();
+  assert.equal(page.timers.length, 0);
+  assert.equal(area.dataset.toyHand, undefined);
+  for (const pointerType of ["touch", "pen"]) {
+    page.doc.fire("pointerdown", {...press, pointerType});
+    area.hold("ball");
+    assert.equal(area.dataset.toyHand, undefined);
+    area.hold();
+  }
+  assert.equal(page.timers.length, 0);
+});
+
 function element({dataset = {}, hidden = false} = {}) {
   return {
     dataset: {...dataset}, hidden, attributes: new Map(), listeners: {}, children: [], textContent: "",
@@ -97,7 +140,7 @@ const CAMERA = "10,729,45,764";
 const barPicture = (corner, i) => "data:image/png;base64," + btoa(corner + i);
 
 function housePage(entries = [], {camera = false, movable = false, first, shortcuts = false, tips, messages,
-                                  options = false, picture = barPicture} = {}) {
+                                  options = false, hands = false, picture = barPicture} = {}) {
   const storage = memoryStorage(entries);
   const rooms = new Map(BUTTONS.map(([room]) => {
     const scene = element(), baby = element({dataset: {houseBaby: ""}}), section = element({dataset: {room}});
@@ -142,9 +185,16 @@ function housePage(entries = [], {camera = false, movable = false, first, shortc
     return bar;
   };
   const heading = element(), storageLine = element({dataset: {room: "Playroom"}});
+  const destinations = new Map(BUTTONS.map(([goTo]) => [goTo, element({dataset: {goTo}})]));
+  const menu = element();
+  menu.querySelectorAll = selector => {
+    assert.equal(selector, "button[data-go-to]");
+    return [...destinations.values()];
+  };
+  menu.hidePopover = () => { menu.open = false; };
   const ids = {"house-banner": banner, "house-banner-label": label, "house-controls": controls, "house-room": heading, "babyz-storage": storageLine, "house-nav": house,
-    "house-nav-button": navButton, ...(camera ? {"house-camera-button": cameraButton} : {})};
-  for (const id of ["babyz-house", "house-viewbar", "house-pan", "house-fit", "house-original"]) {
+    "house-nav-button": navButton, "house-goto": menu, ...(camera ? {"house-camera-button": cameraButton} : {})};
+  for (const id of ["babyz-house", "house-viewbar", "house-pan", "house-fit", "house-original", "house-right-tap"]) {
     ids[id] = element({hidden: id === "house-viewbar"});
   }
   ids["babyz-house"].toggleAttribute = (name, value) => {
@@ -206,6 +256,7 @@ function housePage(entries = [], {camera = false, movable = false, first, shortc
   }
   const doc = element();
   doc.documentElement = element();
+  doc.defaultView = element();
   doc.getElementById = id => ids[id] ?? null;
   doc.querySelectorAll = selector => {
     assert.equal(selector, "section.house-room");
@@ -229,19 +280,49 @@ function housePage(entries = [], {camera = false, movable = false, first, shortc
       if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1);
     },
   };
+  if (hands) {
+    const frames = Object.fromEntries([1000, 1080, 1004, 1040, 1041, 1005, 1060].map(n =>
+      [n, {src: "./assets/frame-" + n, x: 2, y: 7}]));
+    ids["babyz-toy-hands"] = {textContent: JSON.stringify({frames, normal: [1080, 1004],
+      normalRelease: [1080, 1000], special: [1040, 1041, 1005], specialRelease: [1060, 1000]})};
+    ids.ball = {...element(), babyzSpecialHand: true};
+    ids.book = element();
+    ids.spoon = element({dataset: {mouthBall: "1,2"}});
+    doc.baseURI = "https://example.invalid/house/";
+    clock.MutationObserver = class {
+      constructor(update) { this.update = update; }
+      observe(area, {attributeFilter}) {
+        assert.deepEqual(attributeFilter, ["data-held-toy"]);
+        area.hold = id => {
+          if (id) area.dataset.heldToy = id;
+          else delete area.dataset.heldToy;
+          this.update([{target: area}]);
+        };
+        area.frames = [];
+        area.style = {
+          setProperty(key, value) {
+            assert.equal(key, "--toy-hand");
+            assert.ok(value.startsWith('url("https://example.invalid/house/assets/'));
+            area.frames.push(Number(/frame-(\d+)"\) 2 7, grabbing$/.exec(value)[1]));
+          },
+          removeProperty(key) { assert.equal(key, "--toy-hand"); area.frames.push(null); },
+        };
+      }
+    };
+  }
   bindHouseTravel(doc, {getStorage: () => storage, clock});
-  function pointer(type, node, [clientX, clientY], target = node) {
-    const event = {type, clientX, clientY, pointerId: 1, isPrimary: true, button: 0, target, stopped: false,
-      stopPropagation() { this.stopped = true; }};
+  function pointer(type, node, [clientX, clientY], target = node, input = {}) {
+    const event = {type, clientX, clientY, pointerId: 1, isPrimary: true, button: 0, target, stopped: false, ...input,
+      stopPropagation() { this.stopped = true; }, preventDefault() { this.defaultPrevented = true; }};
     // A press reaches the document's capture listener first, then the element it is on.
     if (type === "pointerdown") doc.fire(type, event);
     if (node !== doc) node.fire(type, event);
-    if (type === "pointerup") doc.fire(type, event);
+    if (type === "pointerup" || type === "pointercancel") doc.fire(type, event);
     return event;
   }
   return {
     storage, rooms, bar, barImages, house, images, buttons, navButton, controls, heading, storageLine, events, timers, delays,
-    doc, pointer, cameraButton, grip, microphone, banner, label, shortcutsByName,
+    doc, pointer, cameraButton, grip, microphone, banner, label, shortcutsByName, destinations, menu,
     cameraState: () => cameraImages.find(image => !image.hidden)?.dataset.cameraState ?? "0",
     tick() {
       assert.equal(timers.length, 1);
@@ -256,11 +337,40 @@ function housePage(entries = [], {camera = false, movable = false, first, shortc
   };
 }
 
+test("Right tap applies to one primary finger in the room and clears on a menu or cancellation", () => {
+  const {doc, rooms, pointer} = housePage();
+  const control = doc.getElementById("house-right-tap");
+  const {scene} = rooms.get("Playroom");
+  const press = (target, extra) => pointer("pointerdown", target, [100, 60], target, {pointerType: "touch", ...extra});
+  const toggle = () => control.fire("click");
+  toggle();
+  assert.equal(control.getAttribute("aria-pressed"), "true");
+  assert.equal(press(scene, {isPrimary: false}).babyzRightTap, undefined);
+  assert.equal(press(scene).babyzRightTap, true);
+  assert.equal(control.getAttribute("aria-pressed"), "false");
+  assert.equal(press(scene).babyzRightTap, undefined);
+  for (const cancel of [toggle, () => press(doc.getElementById("house-original")),
+    () => press(scene, {pointerType: "mouse"}), () => doc.fire("pointercancel", {pointerId: 2})]) {
+    toggle();
+    cancel();
+    assert.equal(control.getAttribute("aria-pressed"), "false");
+    assert.equal(press(scene).babyzRightTap, undefined);
+  }
+  scene.held = "toy";
+  toggle();
+  assert.equal(control.getAttribute("aria-pressed"), "false");
+});
+
 test("moving an original-size view keeps the room and its hand coordinates intact", () => {
   const {doc, rooms, pointer} = housePage();
   const {scene} = rooms.get("Playroom"), view = scene.parentElement;
   const press = id => doc.getElementById("house-" + id).fire("click");
   const tools = doc.getElementById("house-viewbar");
+  const touchMove = (cancelable = true) => {
+    let prevented = false;
+    view.fire("touchmove", {cancelable, preventDefault() { prevented = true; }});
+    return prevented;
+  };
   scene.held = "toy";
   press("original");
   assert.equal(tools.hidden, true);
@@ -271,15 +381,19 @@ test("moving an original-size view keeps the room and its hand coordinates intac
   assert.deepEqual([view.scrollLeft, view.scrollTop], [317, 34]);
   pointer("pointerdown", view, [100, 60]);
   assert.equal(view.captured, undefined);
+  assert.equal(touchMove(), false);
   press("pan");
   assert.equal(scene.inert, true);
   pointer("pointerdown", view, [100, 60]);
   assert.equal(view.captured, 1);
+  assert.equal(touchMove(), true);
+  assert.equal(touchMove(false), false);
   view.fire("pointermove", {pointerId: 2, clientX: 250, clientY: 10});
   assert.deepEqual([view.scrollLeft, view.scrollTop], [317, 34]);
   pointer("pointermove", view, [185, 37]);
   assert.deepEqual([view.scrollLeft, view.scrollTop], [232, 57]);
   view.fire("lostpointercapture", {pointerId: 1});
+  assert.equal(touchMove(), false);
   pointer("pointermove", view, [200, 3]);
   assert.deepEqual([view.scrollLeft, view.scrollTop], [232, 57]);
   press("pan");
@@ -293,6 +407,58 @@ test("moving an original-size view keeps the room and its hand coordinates intac
   assert.equal(scene.inert, false);
   assert.equal(tools.hidden, true);
   assert.equal(doc.getElementById("babyz-house").getAttribute("data-original"), null);
+});
+
+test("Go To centres the next room in Move View and waits for a free hand", () => {
+  const {doc, rooms, pointer, destinations, menu, shown, types} = housePage();
+  const {scene} = rooms.get("Playroom"), next = rooms.get("Nursery").scene;
+  const choose = () => destinations.get("Nursery").fire("click");
+  menu.open = true;
+  scene.held = element();
+  choose();
+  scene.held = null;
+  scene.dataset.heldToy = "milk-bottle";
+  choose();
+  delete scene.dataset.heldToy;
+  doc.getElementById("house-original").fire("click");
+  doc.getElementById("house-pan").fire("click");
+  pointer("pointerdown", scene.parentElement, [120, 40]);
+  choose();
+  assert.deepEqual(types(), []);
+  assert.equal(menu.open, true);
+  scene.parentElement.fire("lostpointercapture", {pointerId: 1});
+  choose();
+  assert.equal(menu.open, false);
+  assert.deepEqual(shown(), ["Nursery"]);
+  assert.deepEqual(types(), ["babyz-baby-leave", "babyz-room-enter", "babyz-baby-arrive"]);
+  assert.deepEqual([next.parentElement.scrollLeft, next.parentElement.scrollTop], [317, 34]);
+  assert.equal(next.inert, true);
+  doc.getElementById("house-fit").fire("click");
+  assert.equal(next.inert, false);
+  assert.equal(scene.inert, false);
+});
+
+test("Go To supersedes a pending map choice and visits without a baby who stays in the crib", () => {
+  const page = housePage([[BABYZ_AREA_KEY, "Nursery"]]);
+  const {doc, destinations, navButton, buttons, timers, rooms, storage} = page;
+  const dispatch = doc.dispatchEvent;
+  doc.dispatchEvent = event => event.type === "babyz-baby-leave" ? false : dispatch(event);
+  navButton.fire("click", {detail: 0});
+  buttons.get("Attic").fire("click", {detail: 0});
+  page.tick();
+  page.pointer("pointerdown", page.menu, [50, 30]);
+  destinations.get("Kitchen").fire("click");
+  assert.deepEqual(page.events.at(-1), ["babyz-house-visit", {room: "Kitchen", babyRoom: "Nursery"}]);
+  assert.equal(rooms.get("Kitchen").baby.dataset.babyAbsent, "true");
+  assert.equal(storage.getItem(BABYZ_AREA_KEY), "Kitchen");
+  navButton.fire("click", {detail: 0});
+  assert.deepEqual(timers, []);
+  buttons.get("Nursery").fire("click", {detail: 0});
+  page.tick();
+  page.tick();
+  assert.deepEqual(page.events.at(-1), ["babyz-baby-return", {baby: rooms.get("Nursery").baby}]);
+  assert.equal(destinations.get("Nursery").getAttribute("aria-current"), "location");
+  assert.equal(destinations.get("Kitchen").disabled, false);
 });
 
 test("the bar only opens a panel with a free hand and gives help for the room just entered", () => {
@@ -503,6 +669,30 @@ test("a toy tip keeps its own duration under the button label and leaves the cyc
   assert.ok(tips.some(t => t.text === label.textContent && t.text !== first));
 });
 
+test("a song label stays under bar controls, lasts 28 more updates on exit and clears on travel", () => {
+  const {doc, timers, delays, tick, banner, label, navButton, controls, destinations} = housePage([], {tips: []});
+  const name = text => doc.fire("babyz-record-label", {detail: text});
+  doc.fire("babyz-banner", {detail: {text: "Pick up the record", ticks: 70}});
+  name('Song: "One"');
+  assert.equal(label.textContent, 'Song: "One"');
+  assert.equal(timers.length, 0);
+  controls.fire("focusin", {target: navButton});
+  name('Song: "Two"');
+  assert.equal(label.textContent, "House Navigation");
+  controls.fire("focusout", {target: navButton});
+  assert.equal(label.textContent, 'Song: "Two"');
+  name("");
+  assert.equal(delays.at(-1), 840);
+  assert.equal(banner.hidden, false);
+  tick();
+  assert.equal(banner.hidden, true);
+  name('Song: "One"');
+  destinations.get("Nursery").fire("click");
+  name("");
+  assert.equal(banner.hidden, true);
+  assert.equal(timers.length, 0);
+});
+
 test("the banner follows the lit room, clears on travel and names the controls for keyboard focus", () => {
   const {navButton, controls, cameraButton, pointer, bar, banner, label, buttons, tick, house, rooms} =
     housePage([], {camera: true});
@@ -566,6 +756,33 @@ test("dragging the grip moves the same bar, camera, meter controls and all house
   page.tick();
   assert.deepEqual(page.shown(), ["Attic"]);
   assert.equal(controls.dataset.corner, "TR");
+});
+
+test("an interrupted bar or room drag leaves Go To available and keeps the saved corner", () => {
+  const page = housePage([["babyz:bar-corner", "TR"]], {movable: true});
+  const {doc, grip, pointer, destinations, controls} = page;
+  pointer("pointerdown", grip, [900, 10]);
+  pointer("pointermove", grip, [20, 720]);
+  assert.equal(controls.dataset.corner, "LL");
+  doc.defaultView.fire("blur");
+  pointer("pointerup", grip, [20, 720]);
+  assert.equal(controls.dataset.corner, "TR");
+  assert.equal(page.storage.getItem("babyz:bar-corner"), "TR");
+  destinations.get("Nursery").fire("click");
+  assert.deepEqual(page.shown(), ["Nursery"]);
+
+  doc.getElementById("house-original").fire("click");
+  doc.getElementById("house-pan").fire("click");
+  const view = page.rooms.get("Nursery").scene.parentElement;
+  pointer("pointerdown", view, [100, 60]);
+  doc.hidden = true;
+  doc.fire("visibilitychange");
+  doc.hidden = false;
+  doc.fire("visibilitychange");
+  pointer("pointermove", view, [185, 37]);
+  assert.deepEqual([view.scrollLeft, view.scrollTop], [317, 34]);
+  destinations.get("Kitchen").fire("click");
+  assert.deepEqual(page.shown(), ["Kitchen"]);
 });
 
 test("moving the house bar accepts hosted PNGs and ignores other picture sources", () => {
@@ -648,7 +865,14 @@ test("the selected house baby's saved room takes priority over the last room vis
     [ADOPTION_PREFIX + other, JSON.stringify({version: 1, name: BABY_NAMES.other, room: "Nursery", care, house: true})]];
   assert.deepEqual(housePage(entries, {first}).shown(), ["Kitchen"]);
   entries.push([HOUSE_BABY_KEY, other]);
-  assert.deepEqual(housePage(entries, {first}).shown(), ["Nursery"]);
+  const selected = housePage(entries, {first});
+  assert.deepEqual(selected.shown(), ["Nursery"]);
+  assert.equal(selected.destinations.get("Nursery").disabled, true);
+  selected.destinations.get("Nursery").fire("click");
+  assert.deepEqual(selected.types(), []);
+  selected.destinations.get("Back Yard").fire("click");
+  assert.deepEqual(selected.shown(), ["Back Yard"]);
+  assert.equal(selected.storage.getItem(HOUSE_BABY_KEY), other);
   assert.deepEqual(housePage(entries).shown(), ["Back Yard"]);
 });
 
@@ -705,6 +929,102 @@ test("the bar's camera button lights under the pointer and a press on it asks fo
   plain.cameraButton.fire("click", {detail: 0});
   assert.equal(plain.cameraState(), "0");
   assert.deepEqual(plain.types(), []);
+});
+
+test("a second finger can photograph a held baby once on a moved and scaled camera button", () => {
+  const page = housePage([["babyz:bar-corner", "TR"]], {camera: true, movable: true});
+  const {scene, baby} = page.rooms.get("Playroom");
+  scene.getBoundingClientRect = () => ({left: 12, top: 18, width: 512, height: 384});
+  scene.held = baby;
+  const touch = (type, pointerId) => page.pointer(type, page.bar, [372, 138], page.cameraButton,
+    {pointerType: "touch", isPrimary: false, pointerId});
+  const press = touch("pointerdown", 2);
+  assert.ok(press.stopped && press.defaultPrevented);
+  assert.equal(scene.held, baby);
+  assert.deepEqual(page.types(), ["babyz-house-camera-press"]);
+  touch("pointerdown", 3);
+  touch("pointerup", 3);
+  assert.equal(page.cameraState(), "2");
+  touch("pointerup", 2);
+  assert.equal(page.cameraState(), "0");
+  assert.equal(scene.held, baby);
+  // A late click can arrive after the hand is free again.
+  scene.held = null;
+  for (const detail of [1, 0]) page.cameraButton.fire("click", {detail, pointerType: "touch"});
+  assert.deepEqual(page.types(), ["babyz-house-camera-press"]);
+});
+
+test("with a toy in hand only a second touch on the camera works, even after a cancelled touch", () => {
+  const page = housePage([], {camera: true});
+  const {scene} = page.rooms.get("Playroom");
+  const touch = {pointerType: "touch", pointerId: 2, isPrimary: false};
+  const press = (input = touch) => page.pointer("pointerdown", page.bar, [20, 740], page.cameraButton, input);
+  press();
+  scene.dataset.heldToy = "train";
+  press({pointerType: "touch", isPrimary: true});
+  press({...touch, pointerType: "pen"});
+  page.pointer("pointerdown", page.bar, [40, 700], page.navButton, touch);
+  page.cameraButton.hidden = true;
+  press();
+  page.cameraButton.hidden = false;
+  assert.equal(page.house.hidden, true);
+  assert.deepEqual(page.types(), []);
+  press();
+  page.pointer("pointercancel", page.bar, [20, 740], page.cameraButton, touch);
+  assert.equal(page.cameraState(), "0");
+  press();
+  page.pointer("pointerup", page.bar, [20, 740], page.cameraButton, touch);
+  assert.equal(scene.dataset.heldToy, "train");
+  assert.deepEqual(page.types(), ["babyz-house-camera-press", "babyz-house-camera-press"]);
+});
+
+test("leaving the page during a camera press frees Nav without cancelling a room already chosen", () => {
+  const page = housePage([], {camera: true});
+  const {pointer, doc, cameraButton, bar, house, buttons} = page;
+  pointer("pointermove", bar, [20, 740], cameraButton);
+  pointer("pointerdown", bar, [20, 740], cameraButton);
+  pointer("pointercancel", bar, [20, 740], cameraButton, {pointerId: 2});
+  assert.equal(page.cameraState(), "2");
+  doc.defaultView.fire("blur");
+  assert.equal(page.cameraState(), "0");
+  assert.equal(page.banner.hidden, true);
+  const touch = {pointerId: 3, pointerType: "touch"};
+  pointer("pointerdown", bar, [40, 700], page.navButton, touch);
+  assert.equal(house.hidden, false);
+  pointer("pointerup", bar, [40, 700], page.navButton, touch);
+  pointer("pointerdown", house, [130, 620], buttons.get("Kitchen"), {pointerId: 4, pointerType: "touch"});
+  assert.equal(page.states().Kitchen, "2");
+  page.tick();
+  assert.deepEqual(page.shown(), ["Playroom"]);
+  doc.hidden = true;
+  doc.fire("visibilitychange");
+  assert.equal(page.states().Kitchen, "0");
+  assert.equal(page.states().Playroom, "1");
+  page.tick();
+  assert.deepEqual(page.shown(), ["Kitchen"]);
+  assert.equal(page.timers.length, 0);
+  assert.deepEqual(page.types(), ["babyz-house-camera-press", "babyz-house-bar-press", "babyz-house-room-press",
+    "babyz-baby-leave", "babyz-room-enter", "babyz-baby-arrive"]);
+});
+
+test("a cancelled Nav or house press releases its button and restores hover and room labels", () => {
+  const page = housePage();
+  const {pointer, bar, house, navButton, buttons} = page;
+  pointer("pointerdown", bar, [40, 700], navButton);
+  pointer("pointercancel", bar, [40, 700], navButton);
+  assert.equal(page.barState(), "0");
+  pointer("pointermove", bar, [40, 700], navButton);
+  assert.equal(page.barState(), "1");
+  buttons.get("Kitchen").setAttribute("aria-label", "Kitchen");
+  pointer("pointerdown", house, [60, 600]);
+  assert.equal(page.states().Playroom, "0");
+  pointer("pointercancel", house, [60, 600]);
+  assert.equal(page.states().Playroom, "1");
+  pointer("pointermove", house, [130, 620]);
+  assert.equal(page.states().Kitchen, "1");
+  assert.equal(page.label.textContent, "Kitchen");
+  assert.deepEqual(page.types(), ["babyz-house-bar-press"]);
+  assert.equal(page.timers.length, 0);
 });
 
 test("changing rooms stops only the room recordings still playing, even if the baby stays behind", async () => {

@@ -34,8 +34,9 @@ from server.petz.textures import indexed_bitmap
 from tools.babyz.adoption import APPEARANCES, AdoptionCode, adoption_appearance
 from tools.babyz.adoption_variants import (adoption_cache_runs, adoption_detail_rows, adoption_projections,
                                            adoption_variants)
-from tools.babyz.baby_appearance import (baby_attachments, baby_eyelashes, baby_head, baby_paints, baby_sections,
-                                         baby_spots, baby_textures, shown_texture)
+from tools.babyz.baby_appearance import (FOOT_BALLS, baby_attachments, baby_eyelashes, baby_head, baby_paints,
+                                         baby_sections, baby_spots, baby_textures, enlarged_sizes, fixed_textures,
+                                         shown_texture)
 from tools.babyz.ball_raster import TILE, load_texture, texture_list
 from tools.babyz.base_pose import animation_layout
 from tools.babyz.clothing import AddedGarment, Garment
@@ -87,8 +88,6 @@ def baby_form(module: PeFile, colors: list[str], poses: list[dict],
     projections = project_ball_specs(sections, count + len(added))
     textures = baby_textures(module, colors, sections)
     attachments = {ball.index: ball for ball in baby_attachments(sections, count, colors, textures)}
-    if any(ball.size_reference >= 0 for ball in attachments.values()):
-        raise AssetError("A CU added ball that takes its size from another ball is not converted")
     # The form's textures. A texture that recolors takes the palette indices of its pixel values from the color of
     # the ball that shows it, so the form holds each bitmap once for each such mapping, however many balls, paint
     # balls and frames show it (babyz/live-drawing.md#the-size-of-the-pages).
@@ -119,8 +118,8 @@ def baby_form(module: PeFile, colors: list[str], poses: list[dict],
     # The added balls are the same in every frame: `attached` names the base ball and the offset of each that has a
     # place, for the page to put it there (web/babyz/live-models.mjs). InitAddedBallz clears the balls of the groups
     # other than 0 until they are morphed (VA 0x4840b9). The pages keep the tears and landing point too. Prepared
-    # pictures leave out a ball of group 0 whose texture they do not draw (tools/babyz/baby_appearance.py
-    # baby_attachments). That one keeps its place, as the mouth's ball 123 does, which food and drink are measured from.
+    # pictures leave out fully transparent balls. They keep their places, such as the mouth's
+    # ball 123, which food and drink are measured from.
     tears = {}
     with suppress(AssetError):
         tears = {ball.index: ball for ball in tear_balls(sections, count, colors, TEAR_LEVEL)
@@ -131,6 +130,8 @@ def baby_form(module: PeFile, colors: list[str], poses: list[dict],
         added_balls.append(model_ball(0, False, -1, -1, -1, 0) if ball is None else
                            model_ball(ball.diameter, index not in omitted and index not in tears, int(fields[4]),
                                       ball.outline, int(fields[5]), ball.fuzz, texture(ball.texture, ball.color)))
+        if ball and ball.size_reference >= 0:
+            added_balls[-1]["sizeReference"] = ball.size_reference
         if index == TOY_LANDING_BALL:
             place = landing_ball(sections, count)
         else:
@@ -138,16 +139,19 @@ def baby_form(module: PeFile, colors: list[str], poses: list[dict],
         if place:
             attached[str(index)] = [place[0], *place[1]]
     balls, frames = None, []
+    enlarge = "head enlargement" in sections or "feet enlargement" in sections
     for pose in poses:
         if count != len(pose["balls"]):
             raise AssetError("CU base-ball count differs from the baby entry pose")
         moved = moved_pose_balls(pose["balls"], moves, projections)
+        sizes = enlarged_sizes(sections, (ball["size"] for ball in moved)) if enlarge else None
         # A frame's size changes add to the ball's size and its [Ballz Info] difference (DoDynamicBallSizeMods).
         changes = {change["ball"]: change["delta"] for change in pose["sizeChanges"]}
         pose_balls, frame = [], []
         for index, (ball, row) in enumerate(zip(moved, materials)):
             fill, edge, _, fuzz, outline, difference, _, listed = map(int, row)
-            pose_balls.append(model_ball(ball["size"] + difference + changes.get(index, 0), index not in omitted, fill,
+            size = sizes[index] if enlarge else ball["size"]
+            pose_balls.append(model_ball(size + difference + changes.get(index, 0), index not in omitted, fill,
                                          outline, edge, fuzz, texture(listed, fill)))
             frame.append([*ball["position"], *frame_angles(ball["words"])])
         pose_balls += added_balls
@@ -181,6 +185,7 @@ def baby_form(module: PeFile, colors: list[str], poses: list[dict],
     # The lashes of an appearance with [Eyelash Info], which the page draws with the lids and the prepared pictures
     # leave out with them.
     lashes = baby_eyelashes(sections, colors)
+    fixed = fixed_textures(sections["no texture rotate"]) if "no texture rotate" in sections else []
     thin_fat = [list(map(int, numbers(row))) for row in sections.get("thin/fat", [])]
     # The baby's ball state asks for the outline around its whole shape, whatever its appearance
     # (BabySprite::InitBabySprite, VA 0x5831d8 and 0x5831e5, babyz/live-drawing.md#the-outline-around-the-baby), as a
@@ -191,6 +196,7 @@ def baby_form(module: PeFile, colors: list[str], poses: list[dict],
             "balls": balls or [], "lines": lines, "paintBalls": paints, "textures": form_textures,
             "polygons": polygons, "eyes": eyes, "baseBallCount": count, "addedGroups": groups, "attached": attached,
             "tears": list(tears), "head": baby_head(sections, count), "outline": True,
+            **({"fixedTextures": fixed} if fixed else {}),
             **({"thinFat": thin_fat} if thin_fat else {}),
             **({"eyelashes": lashes} if lashes else {}), **({"spots": spots} if spots else {})}, frames
 
@@ -218,7 +224,8 @@ def clothing_form(module: PeFile, colors: list[str], garments: dict[str, Garment
     baby's own and its base ball size, which the page fits it to the ball with (tools/babyz/clothing.py
     placed_balls)."""
     entries, textures, converted = {}, [], {}
-    sizes, scales = animation_layout(module.get("BHD", "BABY"))[0], default_scale_specs(sections)
+    sizes = enlarged_sizes(sections, animation_layout(module.get("BHD", "BABY"))[0])
+    scales = default_scale_specs(sections)
     heads = {int(numbers(row)[0]) for row in sections.get("head balls", [])}
     for name, garment in garments.items():
         bitmaps = baby_textures(module, colors, {"texture list": garment.textures})
@@ -396,16 +403,16 @@ def _house_details(module: PeFile, colors: list[str], data: bytes, sections: dic
     shapes = []
     omitted = {int(numbers(row)[0]) for row in sections.get("omissions", [])}
     for additions, strands in zip(rows["shapes"], rows["strands"], strict=True):
-        # Some hair tips omit their final texture field, as in adoption_appearance.
-        additions = [row.rstrip(", ") + ", -1" if len(numbers(row)) == 13 else row for row in additions]
         balls = default_attachments({"add ball": additions}, count, colors,
                                     lambda slot, fill: texture(slot, fill) is not None)
-        if len(balls) != len(additions) or any(ball.size_reference >= 0 for ball in balls):
+        if len(balls) != len(additions):
             return None
         changes = {"balls": [], "attached": {}, "groups": [0] * len(balls)}
         for index, (ball, row) in enumerate(zip(balls, additions), start):
             changes["balls"].append(model_ball(ball.diameter, index not in omitted, ball.color, ball.outline,
                                                int(numbers(row)[5]), ball.fuzz, texture(ball.texture, ball.color)))
+            if ball.size_reference >= 0:
+                changes["balls"][-1]["sizeReference"] = ball.size_reference
             changes["attached"][str(index)] = [ball.parent, *ball.offset]
         head = baby_head({**sections, "add ball": sections["add ball"][:start - count] + additions}, count)
         changes["head"] = [index for index in head["balls"] if index >= start] if head else []
@@ -567,10 +574,16 @@ def house_appearances(module: PeFile, colors: list[str], candidate: dict, stock:
             if changed:
                 positions[str(number)] = changed
         layered = layer_form(module, candidate.get("layerPoses", {}), candidate.get("facePoses"), sections)
-    result = {"forms": forms, "positions": positions, "layers": layered.get("layers", {})}
+    result = {"forms": forms, "positions": positions, "layers": layered.get("layers", {}),
+              "baseSizes": sizes, "feet": FOOT_BALLS}
     if include_cache:
         result["cache"] = adoption_cache_runs(module)
     if texture_pool:
+        # A saved line can join two transparent balls. The stock hairstyles
+        # never select CLEAR themselves, so keep one shared tile for imports.
+        clear = load_texture(module, "CLEAR", 0, (TILE, TILE), colors)
+        if clear and not any(clear.color(value, 10) is not None for value in set(clear.pixels)):
+            texture_pool["CLEAR"] = (len(texture_pool), texture_entry(clear, 10))
         result["textureNames"] = list(texture_pool)
         result["textures"] = [entry for _, entry in texture_pool.values()]
     if shared_projection:

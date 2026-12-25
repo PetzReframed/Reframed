@@ -157,7 +157,7 @@ test("a pillow sways in the hand through its grabbed frames again and again, and
   // Its InitToyExtraCode draws friction 30 to 34 and bounce 15 to 25, the lowest with this draw, and the Attic keeps
   // them with its place.
   assert.deepEqual(JSON.parse(records.get("babyz:Attic:toy:attic-white-pillow")),
-                   {rect: [20, 150, 56, 186], friction: 30, elasticity: 15});
+                   {rect: [20, 150, 56, 186], friction: 30, elasticity: 15, adjectives: [35, 75, 90, 15]});
   const reopened = attic().add("attic-white-pillow", "white-pillow", "translate(0 0)");
   bindNurseryToy(reopened, clockWith(keptIn(records), () => assert.fail("a kept pillow drew its physics again")).clock);
   assert.equal(reopened.getAttribute("transform"), "translate(20 150)");
@@ -249,5 +249,5 @@ test("a pillow from the closet grows into the hand, sways, and lies down after a
   assert.deepEqual(released.flat(), ["DroppedA 0", "DroppedA 1", "RestingA 0"]);
   assert.deepEqual(JSON.parse(records.get("babyz:Attic:toys")), {away: [], copies: ["attic-white-pillow-closet-1"]});
   assert.deepEqual(JSON.parse(records.get("babyz:Attic:toy:attic-white-pillow-closet-1")),
-                   {rect: [110, 150, 146, 186], friction: 30, elasticity: 15});
+                   {rect: [110, 150, 146, 186], friction: 30, elasticity: 15, adjectives: [35, 75, 90, 15]});
 });

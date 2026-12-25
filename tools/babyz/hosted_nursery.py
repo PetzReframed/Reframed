@@ -9,6 +9,7 @@ import re
 import shutil
 from tempfile import TemporaryDirectory
 
+from tools.babyz.page_modules import NAMESPACE
 from tools.shared.prepare_http_compression import prepare
 
 
@@ -129,12 +130,18 @@ def write_hosted_nursery(page: str, output: Path) -> None:
         # files and the page's inline modules name those files instead.
         maps = [_page_modules(json.loads(body)['imports'], asset) for kind, body in fragments if kind == 'importmap']
         modules = {name: file for files in maps for name, file in files.items()}
+        stock = 'id="babyz-stock-form"' in page
         parts = []
         styles = []
         for kind, body in fragments:
             if kind == 'importmap':
                 # The production mount serves only the files the page names (deploy/server.py load_babyz_nursery).
-                parts.append(f'<script type="application/json" data-page-modules>{json.dumps(sorted(maps.pop(0).values()))}</script>')
+                files = maps.pop(0)
+                parts.append(f'<script type="application/json" data-page-modules>{json.dumps(sorted(files.values()))}</script>')
+                # An open house can outlive its release on the server. Load Back Up and its imports in this
+                # tab before the first click, independently of the modules that start the game.
+                if stock and (backup := files.get(NAMESPACE + 'babyz/backup.mjs')):
+                    parts.append(f'<script async type="module" src="{backup}"></script>')
                 continue
             if kind in ('js', 'mjs'):
                 url = asset(_renamed(body, modules).encode(), kind)

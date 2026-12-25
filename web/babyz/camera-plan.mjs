@@ -72,14 +72,12 @@ export function photoSubjects(babies, last, kind) {
 const union = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
 export const overlaps = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 
-// BabyPhotos::GetPhotoRectAndList (VA 0x504e17): the babies' rectangle, then every sprite that can be photographed and
-// overlaps that first rectangle, each widening the photo to hold it whole. The right edge is then rounded up to a
-// multiple of 4 (VA 0x5052ab). babies: their rectangles; sprites: [{rect}]; rectangles are [left, top, right, bottom]
-// in room pixels. Answers the photo's rectangle and the sprites that joined it. The original keeps a crib out unless
-// the background is included. The Nursery uses the visible front of the crib for that check.
-export function photoRect(babies, sprites) {
+// GetPhotoRectAndList saves the babies' bounds before it widens the crop for a held toy (0x504e75).
+// Each room sprite must overlap those saved bounds (0x505144). The right edge rounds up to a multiple
+// of 4 (0x5052ab). Rectangles are [left, top, right, bottom] in room pixels.
+export function photoRect(babies, sprites, held = []) {
   const first = babies.reduce(union);
-  let rect = first;
+  let rect = held.reduce(union, first);
   const joined = [];
   for (const sprite of sprites) {
     if (!overlaps(sprite.rect, first)) continue;
@@ -141,10 +139,8 @@ function holdsImage(node, resolve, seen = new Set()) {
 // "out".
 export const keepPlace = keep => node => !keep || keep.some(kept => kept === node || kept.contains(node)) ? "in" :
   keep.some(kept => node.contains(kept)) ? "holds" : "out";
-// What a drawing paints, in its order: {vector: node} for a part without pictures, {image, uses} for a picture, with
-// the <use> elements that place it when it is drawn through them. visible(node) says whether the page shows a part
-// of the drawing, shown(node) a part of an element used; place(node) is keepPlace's answer. A part with no picture
-// inside an element used for a picture is not drawn: the pages have none.
+// A mirror can refer to a drawing that puts a picture between shapes, such as a toy between the baby and its hand.
+// Keep the chain of <use> elements for each part so the camera can draw it through the glass in the same order.
 export function paintItems(root, {visible, shown = visible, place = keepPlace(null), resolve}) {
   const items = [];
   const walk = (node, uses) => {
@@ -154,11 +150,12 @@ export function paintItems(root, {visible, shown = visible, place = keepPlace(nu
       const where = inside ? "in" : place(child);
       if (where === "out") continue;
       if (where === "in" && !holdsImage(child, resolve)) {
-        if (!inside) items.push({vector: child});
+        items.push(inside ? {vector: child, uses} : {vector: child});
       } else if (child.localName === "image") items.push({image: child, uses});
       else if (child.localName === "use") {
         const target = resolve(child);
-        if (!target || !shown(target)) continue;
+        // The baby's drawing already contains its held toy. Its separate hit layer is transparent.
+        if (!target || !shown(target) || target.getAttribute("opacity") === "0") continue;
         if (target.localName === "image") items.push({image: target, uses: [...uses, child]});
         else walk(target, [...uses, child]);
       } else walk(child, uses);
@@ -172,8 +169,9 @@ export function paintRuns(items) {
   const runs = [];
   for (const item of items) {
     const last = runs.at(-1);
-    if (item.vector && last?.vectors) last.vectors.push(item.vector);
-    else runs.push(item.vector ? {vectors: [item.vector]} : item);
+    if (!item.vector) runs.push(item);
+    else if (last?.vectors && last.uses === item.uses) last.vectors.push(item.vector);
+    else runs.push(item.uses ? {vectors: [item.vector], uses: item.uses} : {vectors: [item.vector]});
   }
   return runs;
 }

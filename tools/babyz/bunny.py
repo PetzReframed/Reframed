@@ -9,6 +9,7 @@ from server.petz.scp import ScpFile, command_table
 from tools.babyz.baby_model import live_frames, packed_form
 from tools.babyz.base_pose import animation_layout, decode_animation_group
 from tools.babyz.entry_animation import held_motion_prefix, metascripts
+from tools.babyz.pose_preview import appearance_eyes
 from tools.babyz.program import script_source
 
 # StateBunnyLocomote and StateBunnyWatching push 2, 42, 66, 67 and 69. The four metascripts, including 43 which
@@ -64,6 +65,9 @@ def bunny_form(module: PeFile, colors: list[str], actions: dict) -> dict:
             group = decode_animation_group(header, module.get("BDT", f"BUNNY{index}"), index)
         poses[number] = group["frames"][number - group["firstFrame"]]
     form = packed_form(live_frames(module, colors, poses, sections))
+    if form["eyes"]:
+        materials = [numbers(row) for row in sections["ballz info"]]
+        _, form["lidColors"] = appearance_eyes(sections, materials, colors)
     belly, = _key_ball_references({}, sections, len(sizes), (9,), "belly")
     return {**form, "name": "Bunny", "belly": belly, "glue": default_glue_ball(sections, {}, len(sizes)), **actions}
 

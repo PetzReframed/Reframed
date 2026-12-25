@@ -19,6 +19,7 @@ from tests.petz.fixtures.resource_pe import resource_pe
 from tests.shared.scp_fixture import END, START, descriptors, fixture
 from tools.babyz import back_yard
 from tools.babyz.baby_model import unpack_frame
+from tools.babyz.bunny import bunny_form
 from tools.babyz.page_modules import BUNNY_MODULE, HOUSE_MODULES, bare_name, inline_module
 from tools.babyz.room_browser import BUNNY_INSTRUCTIONS, YARD_INSTRUCTIONS, write_room_page
 from tools.petz.assets.kinds.surface_maps import encode as surface_map
@@ -164,10 +165,20 @@ class BackYardTests(unittest.TestCase):
             self.assertEqual(page.count("export function bindBackYard("), 1)
             form = json.loads(re.search(r'id="yard-bunny-model">(.*?)</script>', page)[1])
             self.assertEqual((form["glue"], form["belly"]), (1, 3))
+            self.assertEqual(form["eyes"], [])
+            self.assertNotIn("lidColors", form)
             self.assertEqual([line["outline"] for line in form["lines"]], [-1, 0])
             self.assertTrue(form["outline"] and form["drawLinesBeforeBalls"])
             self.assertEqual(list(form["frames"]), ["2"])
             self.assertEqual(unpack_frame(form["frames"]["2"]["frame"], 4)[0][:3], [0, 0, -4])
+
+        # The same skeleton with both eye pairs gets its upper and lower lids from the room palette.
+        entries["LNZ", "BUNNY"] += b"[Eyes]\n0,1\n2,3\n[256 Eyelid Color]\n62\n"
+        module = self.root / "Resource/BabyzRez.dll"
+        module.write_bytes(resource_pe(entries)[0])
+        colors = [f"#{i:06x}" for i in range(256)]
+        form = bunny_form(PeFile(module), colors, actions)
+        self.assertEqual(form["lidColors"], {"upper": colors[62], "skin": colors[10], "left": 1})
 
     def test_a_back_yard_without_its_sound_list_carries_no_recordings(self):
         self.write_room(sounds=False)

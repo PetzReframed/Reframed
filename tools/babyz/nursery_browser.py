@@ -189,6 +189,7 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
     # select the first baby by omitting babyz:house-baby.
     house_first = sha256(b"Babyz Reframed stock house").hexdigest()
     if stock_house:
+        accept += ",.lkv"
         development += f' data-adoption-id="{house_first}" data-adoption-name="Baby"'
         # baby.dat gives the appearances in code order and uses a different outfit list for each sex.
         options = ['<option value="">Default (CU)</option>']
@@ -198,6 +199,10 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
                            for index, name in enumerate(choices, 1))
         download = ('<button type="button" id="babyz-download-baby" hidden disabled>Download .baby</button>'
                     '<button type="button" id="babyz-download-portrait" hidden disabled>Download with new picture...</button>'
+                    '<button type="button" id="babyz-restore-adoption" hidden disabled '
+                    'title="Restore this baby’s progress from a household ZIP. Save a first baby before backing up.">'
+                    'Restore this baby from ZIP...</button>'
+                    '<input hidden id="babyz-restore-adoption-file" type="file" accept=".zip,application/zip">'
                     '<button type="button" id="babyz-download-adoption" hidden disabled '
                     'title="Save this baby’s name, appearance, care, clothes and learning in a Babyz Reframed file. '
                     'Books, photos and other babies stay here.">Download adoption</button>'
@@ -215,12 +220,17 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
 <div><button form="house-adopt-form" type="submit">Adopt</button>
 <form method="dialog"><button>Cancel</button></form></div></dialog>
 <div popover id="house-babies" class="house-menu" aria-label="Babyz">
-<form id="babyz-stock-form">
 <div id="babyz-stock-choice">
 <canvas id="babyz-stock-portrait" width="200" height="150" hidden aria-hidden="true"></canvas>
-<label>Baby <select id="babyz-stock-list" disabled></select></label>
+<label>Baby <select id="babyz-stock-list" aria-describedby="babyz-stock-editing" disabled></select></label>
 <button type="button" id="babyz-stock-switch" disabled>Switch Baby</button>
 </div>
+<form id="babyz-stock-rename" hidden>
+<label>New name <input id="babyz-stock-new-name" maxlength="255" required disabled></label>
+<button type="submit" disabled>Rename</button>
+</form>
+<form id="babyz-stock-form">
+<output id="babyz-stock-editing" aria-live="polite"></output>
 <label>Name
 <input id="babyz-stock-name" maxlength="255" required disabled></label>
 <label>Appearance <select id="babyz-stock-appearance" disabled>{"".join(options)}</select></label>
@@ -602,7 +612,7 @@ CLOCK_HAND_COLOR = 0xF4
 FRAME_PICTURES = {"Yellow Picture Frame": "PICTURE", "Red Picture Frame": "PICTURE2", "Blue Picture Frame": "PICTURE3"}
 # A treat box's treats are classes of the box's own module, each with a filmstrip of its own, and all of one kind
 # (babyz/toys.md#the-cracker-box-and-the-cookie-jar): the module and the kind of each treat's model. A new treat draws
-# its size, which no rule of the pages reads, so the model has none.
+# its own size when the hand takes it out. A baby can choose the loose treat as a small gift.
 TREATS = {**{f"Cracker {n}": ("Cracker Box", "cracker") for n in range(1, 5)}, "Cookie": ("Cookie Jar", "cookie")}
 # A seed box's seed is the second class of the box's own module, with a filmstrip of its own
 # (babyz/toys.md#the-seed-boxes-and-their-seeds): the module and the kind of each seed's model, under the name the
@@ -728,6 +738,17 @@ FRESH_TOY_ADJECTIVES = {
     "Plane": {6: 0, 7: 8},
     "Intercom": {2: 32, 6: 0, 7: 8},
     "Rubber Ducky": {2: 14, 6: 0, 7: 10, 29: 50},
+    "Rag": {2: 44, 6: 0, 7: 8},
+    "Sponge": {2: 49, 6: 0, 7: 8},
+    "Towel": {2: 56, 6: 0, 7: 8},
+    "Blue Brush": {2: 9, 6: 5, 7: 12},
+    "Medicine Dropper": {2: 35, 6: 0, 7: 13, 16: 100},
+    "Medicine Bottle": {2: 34, 6: 0, 7: 13},
+    "Thermometer": {2: 54, 6: 0, 7: 8},
+    "Cracker Box": {2: 53, 6: 9},
+    "Cookie Jar": {2: 53, 6: 9},
+    "Cuckoo Clock": {2: 15, 6: 9, 7: 12},
+    "Watering Can": {2: 58, 6: 10, 7: 13},
     "Stuffed Man": {2: 14, 6: 0, 7: 10, 29: 50},
     "Dogz Plush": {2: 23, 6: 9, 7: 10, 29: 50},
     "Catz Plush": {2: 13, 6: 8, 7: 10, 29: 50},
@@ -901,8 +922,14 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
         settings += f' data-friction="{friction}" data-elasticity="{elasticity}"'
     elif toy_name in NEW_TOY_GRAVITY:
         settings += f' data-gravity="{NEW_TOY_GRAVITY[toy_name]}"'
+    if toy_name in CARRIED_MODULES and not garment and toy_name != "Medicine Dropper":
+        settings += f' data-toy-module="{escape(toy_name)}"'
+        if hidden and not larger_only:
+            settings += ' data-closet-model=""'
     adjectives = placement.adjectives if placement is not None else ()
-    if not adjectives and (fixed := FRESH_TOY_ADJECTIVES.get("Block" if toy_name in BLOCKS else toy_name)):
+    fixed = ({2: 55, 6: 9, 12: 100} if toy_name in TREATS else
+             FRESH_TOY_ADJECTIVES.get("Block" if toy_name in BLOCKS else toy_name))
+    if not adjectives and fixed:
         # InitToy sets kind 6. AlpoSprite starts with gravity 50, floor offset 0 and slot 38 at 0.
         values = {0: 6, 8: size if size is not None else -1, 21: NEW_TOY_GRAVITY.get(toy_name, 50), 22: 0, 38: 0, **fixed}
         adjectives = tuple(values.get(i, -1) for i in range(39))
@@ -1062,12 +1089,15 @@ def movable_toy_element(width: int, height: int, toy_name: str, toy_id: str, ins
             + "".join(images) + "</g></svg>")
 
 
-def garment_model(width: int, height: int, garment: str, room: str) -> str:
+def garment_model(game_dir: Path, width: int, height: int, garment: str, room: str) -> str:
     """The model of the copies that the hand takes of an added garment, a 3D toy without pictures of its own: the page
     draws it as it draws the baby (web/babyz/live-models.mjs, babyz/clothing.md#a-garment-in-the-hand)."""
     # closet imports this module, so it is imported here.
     from tools.babyz.closet import slug
     settings = f' data-gravity="{GARMENT_GRAVITY}" data-garment="{garment}" data-model=""'
+    path = game_dir / "Resource/Clothes" / f"{garment}.clo"
+    if path.is_file():
+        settings += toy_banner(PeFile(path))
     return movable_toy_element(width, height, garment, slug(garment), "", room, settings, width // 2, height // 2, [])
 
 
@@ -1202,7 +1232,7 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
         worn = [(name, name) for name in garments] + [(f"Dirty {name}", name) for name, garment in garments.items()
                                                       if garment.kind == KINDS.index("Diaper") + 1]
         views.append('<template data-toy-models="">' + "".join(
-            garment_model(width, height, garment, room) if isinstance(garments[garment], AddedGarment) else
+            garment_model(game_dir, width, height, garment, room) if isinstance(garments[garment], AddedGarment) else
             movable_toy_view(game_dir, width, height, colors, toy, None, "", (width // 2, height // 2), room,
                              garment=garment) for toy, garment in worn) + "</template>")
     intercom = Path(__file__).resolve().parents[2] / "web/babyz/intercom.mjs"

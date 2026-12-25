@@ -11,10 +11,11 @@ import {appendBookPhoto, BOOK_MENU, BOOK_PAGES, BOOK_WINDOW, bookButtonAt, bookK
   CAPTION_LIMIT, COVER, DELETE_PAGE, GROUP_PHOTO,
   deletePhoto, DRAG_STRIP, fullBook, fullMove, inDragStrip, keepBook, loadBook, NEW_CAPTION, openBookKey, openingPage,
   pageState, photoPlace, typedBookName} from "../../web/babyz/book-plan.mjs";
-import {createBabyzPhotoGallery} from "../../web/babyz/photos.mjs";
+import {gameBitmap, PHOTO_BYTES, PHOTO_SIDE, PHOTO_TAIL} from "../../web/babyz/local-files-plan.mjs";
+import {BABYZ_PHOTO_LIMIT, createBabyzPhotoGallery} from "../../web/babyz/photos.mjs";
 import {readBabySaveParts} from "../../web/babyz/save-copy.mjs";
 import {bindBabyzStorage} from "../../web/babyz/storage-page.mjs";
-import {IMPORT_PREFIX, keepBaby} from "../../web/babyz/storage.mjs";
+import {HOUSE_SAVE_BYTES, IMPORT_PREFIX, keepBaby} from "../../web/babyz/storage.mjs";
 import * as gameGallery from "../../web/shared/browser-game-photo-gallery.js";
 import * as nativePhotos from "../../web/shared/browser-native-photo-storage.js";
 import {encodePhotoPng} from "../../web/shared/browser-photo-encoding.js";
@@ -22,7 +23,7 @@ import {browserPictureGalleryBmp} from "../../web/shared/browser-picture-gallery
 import {createBrowserPictureKeeper} from "../../web/shared/browser-picture-keep.js";
 import {loadBrowserPictureJxl} from "../../web/shared/browser-picture-jxl.js";
 import {sharedIndexedDB} from "../shared/shared-tab-idb-model.mjs";
-import {authoredBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
+import {authoredBaby, fullBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
 
 const keeper = createBrowserPictureKeeper({Worker: null, quiet: 0});
 const MODULES = {
@@ -95,9 +96,15 @@ function element(doc, localName) {
     setAttribute(name, value) { node.attributes.set(name, String(value)); },
     addEventListener(type, handler) { (node.listeners[type] ??= []).push(handler); },
     show() { node.open = true; },
-    close() { node.open = false; },
+    showModal() { node.open = true; },
+    close() {
+      node.open = false;
+      for (const handler of node.listeners.close ?? []) handler();
+    },
     focus() { doc.activeElement = node; },
     decode: async () => {},
+    get offsetWidth() { return parseFloat(node.style.width) + (node.style.border === "0" ? 0 : 4); },
+    get offsetHeight() { return parseFloat(node.style.height) || 24 + parseFloat(node.children[1].style.height); },
     getBoundingClientRect: () => ({left: 0, top: 0}),
     descendants() { return node.children.flatMap(child => [child, ...child.descendants()]); },
   };
@@ -131,7 +138,11 @@ const BITMAPS = [...new Set([BOOK_WINDOW.background.bitmap, BOOK_WINDOW.cover.bi
 
 // The house page's storage line with its Picture Gallery button and, with art, the book's artwork.
 function housePage({art = true, name = BABY} = {}) {
-  const doc = {listeners: {}, defaultView: {File}, activeElement: null,
+  const fits = new Set();
+  const doc = {listeners: {}, activeElement: null, documentElement: {clientWidth: 1024, clientHeight: 768},
+    defaultView: {File,
+      addEventListener(type, handler) { if (type === "resize") fits.add(handler); },
+      removeEventListener(type, handler) { if (type === "resize") fits.delete(handler); }},
     addEventListener(type, handler) { (doc.listeners[type] ??= []).push(handler); },
     createElement: localName => element(doc, localName),
     getElementById: id => [doc.body, ...doc.body.descendants()].find(node => node.id === id) ?? null};
@@ -153,7 +164,7 @@ function housePage({art = true, name = BABY} = {}) {
     doc.body.append(holder);
   }
   const said = [], downloads = [], storage = memoryStorage(), indexedDB = browserDatabases();
-  const bind = () => bindBabyzBook(doc, {storage, indexedDB, say: text => said.push(text), load,
+  const bind = (loader = load, house) => bindBabyzBook(doc, {storage, indexedDB, say: text => said.push(text), load: loader, house,
     download: file => downloads.push(file), babyName: () => name});
   const win = () => doc.getElementById("babyz-book");
   const box = label => doc.body.children.find(node => node.localName === "dialog" && node.id !== "babyz-book" &&
@@ -183,7 +194,10 @@ function housePage({art = true, name = BABY} = {}) {
   const menu = () => win().children.find(node => node.attributes.get("role") === "menu");
   const menuItem = text => part(menu(), text);
   const gallery = () => createBabyzPhotoGallery({indexedDB, load});
-  const press = name => click(...middle(name));
+  function press(name) {
+    const {left, top} = win().getBoundingClientRect(), {scale} = fittedBox(win()), [x, y] = middle(name);
+    click(left + x * scale, top + y * scale);
+  }
   // The File button, then an item of its menu.
   async function choose(text) {
     press("file");
@@ -192,6 +206,11 @@ function housePage({art = true, name = BABY} = {}) {
   }
   return {doc, panel, storage, indexedDB, said, downloads, bind, win, box, part, button, layer, shown, photo, click,
     middle, menu, menuItem, gallery, press, choose,
+    resize(clientWidth, clientHeight) {
+      Object.assign(doc.documentElement, {clientWidth, clientHeight});
+      for (const fit of fits) fit();
+      return fits.size;
+    },
     keyZ: (target = doc.body, init = {}) => dispatch(doc, target, "keydown", {ctrlKey: true, key: "z", target, ...init})};
 }
 
@@ -346,6 +365,82 @@ test("the buttons light under the pointer and turn the pages when pressed, and t
     assert.deepEqual([page.win().style.left, page.win().style.top, page.win().style.right], ["30px", "40px", "auto"]);
   });
 
+function fittedBox(node) {
+  const left = parseFloat(node.style.left), top = parseFloat(node.style.top);
+  const scale = Number(node.style.transform.slice("scale(".length, -1));
+  return {left, top, right: left + scale * node.offsetWidth, bottom: top + scale * node.offsetHeight, scale};
+}
+
+test("the Baby Book turns pages and closes at the original button positions on a rotated phone", async () => {
+  const page = housePage(), book = page.bind();
+  page.resize(320, 480);
+  keepBook(page.storage, BABY, pagesOf(2));
+  await book.open();
+  const win = page.win();
+  win.getBoundingClientRect = () => fittedBox(win);
+  const touch = (type, x, y, pointerId = 1) => dispatch(page.doc, win, type, {clientX: x, clientY: y, pointerId});
+  const start = fittedBox(win);
+  assert.ok(start.scale < 1 && start.left >= 0 && start.right <= 320 && start.bottom <= 480);
+  page.press("previous");
+  await settle(() => page.shown().line === "Pg 1/2");
+  touch("pointerdown", start.left + 200 * start.scale, start.top + 20 * start.scale);
+  touch("pointermove", 900, 900, 2);
+  assert.deepEqual(fittedBox(win), start);
+  touch("pointermove", 900, 900);
+  const edge = fittedBox(win);
+  assert.equal(edge.right, 320);
+  assert.equal(edge.bottom, 480);
+  touch("pointercancel", 900, 900);
+  touch("pointermove", -100, -100);
+  assert.deepEqual(fittedBox(win), edge);
+  assert.equal(page.resize(480, 320), 1);
+  const turned = fittedBox(win);
+  assert.ok(turned.left >= 0 && turned.top >= 0 && turned.right <= 480 && turned.bottom <= 320);
+  page.press("next");
+  await settle(() => page.shown().caption === "2");
+  assert.equal(page.photo().width, BOOK_WINDOW.photo[2] - BOOK_WINDOW.photo[0]);
+  page.press("close");
+  assert.equal(win.open, false);
+  assert.equal(page.resize(320, 480), 0);
+  assert.deepEqual(loadBook(page.storage, BABY), pagesOf(2));
+});
+
+test("Navigation opens on one tablet tap or a desktop mouse hover", async () => {
+  for (const pointerType of ["touch", "mouse"]) {
+    const page = housePage(), book = page.bind(), touch = pointerType === "touch";
+    if (touch) page.resize(768, 1024);
+    page.doc.defaultView.matchMedia = query => ({matches: touch && query === "(pointer: coarse)"});
+    keepBook(page.storage, BABY, pagesOf(2));
+    await book.open();
+    page.press("file");
+    await settle(() => !book.busy);
+    const button = page.menuItem("Navigation"), previous = page.menuItem("Goto Previous Page");
+    dispatch(page.doc, button, "pointerenter", {pointerType});
+    if (touch) dispatch(page.doc, button, "click");
+    assert.equal(previous.parent.hidden, false);
+    assert.equal(previous.style.minHeight, touch ? "36px" : undefined);
+    dispatch(page.doc, previous, "click");
+    await settle(() => page.shown().line === "Pg 1/2");
+  }
+});
+
+test("the group photo chooser keeps its buttons and edited caption on a small screen", async () => {
+  const page = housePage(), book = page.bind();
+  const babies = await Promise.all(["kept", "other"].map(role => picturedBaby(page, role)));
+  page.resize(320, 480);
+  const put = book.putPhoto(() => assert.fail("cancelled"), babies.map(baby => baby.id));
+  const box = page.box(GROUP_PHOTO.caption);
+  assert.ok(fittedBox(box).right <= 320);
+  const caption = box.descendants().find(item => item.localName === "textarea");
+  caption.value = "Reading together";
+  assert.equal(page.resize(480, 320), 1);
+  assert.ok(fittedBox(box).bottom <= 320);
+  assert.equal(caption.value, "Reading together");
+  dispatch(page.doc, page.part(box, "Cancel"), "click");
+  await put;
+  assert.equal(page.resize(320, 480), 0);
+});
+
 test("the caption is kept as it is typed, up to 4,095 characters", async () => {
   const page = housePage();
   page.bind();
@@ -466,8 +561,8 @@ test("Insert Page and Move Page show the page they act on, and Delete this Page 
     await settle(() => page.shown().line === "Pg 4/4");
     assert.deepEqual(loadBook(page.storage, BABY).map(entry => entry.caption), ["1", "2", "3", NEW_CAPTION]);
     // Export Photo to Disk downloads the page's photo as a bitmap.
-    await page.choose("Export Photo to Disk");
-    await settle(() => page.downloads.length);
+    (await exportPrompt(page)).submit();
+    await settle(() => !book.busy);
     assert.deepEqual([page.downloads[0].name, page.downloads[0].type], [saved.name.replace(".jxl", ".bmp"), "image/bmp"]);
     // A page of the book's own photo: Delete this Page asks, then asks whether the gallery's photo goes too.
     page.press("close");
@@ -552,6 +647,43 @@ test("another page or book can still use an owned snapshot after its original pa
   assert.equal((await gallery.items()).length, 2);
 });
 
+test("Change Photo keeps an owned snapshot in a travelling picture frame", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage(), book = page.bind(), gallery = await page.gallery();
+  await book.putPhoto(() => gallery.save(PHOTO));
+  const {key, id} = loadBook(page.storage, BABY)[0].photo;
+  const frame = "nursery-camera-frame-closet-1";
+  page.storage.setItem("babyz:Nursery:toys", JSON.stringify({away: [], copies: [frame]}));
+  page.storage.setItem("babyz:Nursery:toy:" + frame, JSON.stringify({destination: "Attic", photo: {key, id}}));
+  const other = await gallery.save(PHOTO);
+  await page.choose("Change Photo");
+  await settle(() => page.box("Picture Gallery"));
+  const picker = page.box("Picture Gallery"), list = picker.descendants().find(node => node.localName === "select");
+  list.selectedIndex = list.children.findIndex(option => option.textContent === other.name);
+  dispatch(page.doc, page.part(picker, "OK"), "click");
+  await settle(() => !book.busy || page.box(FILE_QUESTION));
+  assert.equal(page.box(FILE_QUESTION), undefined);
+  assert.equal(loadBook(page.storage, BABY)[0].photo.key, other.key);
+  assert.ok((await gallery.items()).some(item => item.key === key && item.id === id));
+});
+
+test("a frame added during the snapshot question keeps the photo, but a reused name alone does not", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage(), book = page.bind(), gallery = await page.gallery();
+  await book.putPhoto(() => gallery.save(PHOTO));
+  const {key, id} = loadBook(page.storage, BABY)[0].photo;
+  const frame = "babyz:Attic:toy:attic-camera-frame-closet-1";
+  page.storage.setItem(frame, JSON.stringify({photo: {key, id: "0".repeat(64)}}));
+  await confirmPageDeletion(page, book);
+  assert.ok(page.box(FILE_QUESTION));
+  page.storage.setItem(frame, JSON.stringify({photo: {key, id}}));
+  dispatch(page.doc, page.part(page.box(FILE_QUESTION), "Yes"), "click");
+  await settle(() => !book.busy);
+  assert.deepEqual(loadBook(page.storage, BABY), []);
+  assert.match(page.said.at(-1), /picture frame/);
+  assert.equal((await gallery.items())[0].id, id);
+});
+
 test("Change Photo rejects a photo removed from the gallery while the picker was open", async () => {
   await loadBrowserPictureJxl({encoder: true});
   const page = housePage(), book = page.bind(), gallery = await page.gallery();
@@ -565,6 +697,379 @@ test("Change Photo rejects a photo removed from the gallery while the picker was
   await settle(() => !book.busy);
   assert.deepEqual(loadBook(page.storage, BABY), pagesOf(1));
   assert.match(page.said.at(-1), /photo.*changed/i);
+});
+
+async function framePicker(page) {
+  const detail = {available: () => true};
+  dispatch(page.doc, page.doc.body, "babyz-select-picture", {detail});
+  await settle(() => page.box("Select a Picture"));
+  const box = page.box("Select a Picture"), list = box.descendants().find(node => node.localName === "select");
+  const input = box.descendants().find(node => node.type === "file");
+  assert.equal(input.accept, ".bmp,image/bmp");
+  assert.ok(page.part(box, "8-bit BMP"));
+  return {box, list, input, choice: detail.choice, press: text => dispatch(page.doc, page.part(box, text), "click")};
+}
+
+test("Select a Picture offers the saved camera photo to an existing frame without adding a page or copy", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage(), book = page.bind(), gallery = await page.gallery();
+  const saved = await gallery.save(PHOTO, {room: "Nursery"});
+  await gallery.annotate((await gallery.items())[0], {label: "On the rug"});
+  page.resize(320, 480);
+  const first = await framePicker(page);
+  assert.ok(fittedBox(first.box).right <= 320);
+  assert.equal(first.list.children[0].textContent, "On the rug (" + saved.name + ")");
+  first.press("Cancel");
+  assert.equal(await first.choice, undefined);
+  assert.equal(book.busy, false);
+  const next = await framePicker(page);
+  next.press("OK");
+  const {bitmap} = await next.choice;
+  assert.deepEqual([bitmap.width, bitmap.height, ...bitmap.pixels.data], [2, 1, ...RED_BLUE]);
+  assert.equal((await gallery.items()).length, 1);
+  assert.equal(page.storage.getItem(bookKey(BABY)), null);
+});
+
+test("a frame can use a gallery bitmap, but a replacement under the same name needs a new choice", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage(), gallery = await page.gallery();
+  page.bind();
+  const picture = {width: 2, height: 1};
+  Object.assign(page.doc.defaultView, {Blob, createImageBitmap: async () => picture});
+  const name = "Playing.bmp", bytes = browserPictureGalleryBmp(2, 1, Uint8Array.from(RED_BLUE));
+  await gallery.keep({name, bytes});
+  const first = await framePicker(page);
+  first.press("OK");
+  assert.equal((await first.choice).bitmap, picture);
+  const stale = await framePicker(page);
+  await gallery.remove((await gallery.items())[0]);
+  await gallery.keep({name, bytes: browserPictureGalleryBmp(2, 1, Uint8Array.from(RED_BLUE).reverse())});
+  stale.press("OK");
+  assert.equal(await stale.choice, undefined);
+  assert.match(page.said.at(-1), /photo.*changed/i);
+  assert.equal((await gallery.items()).length, 1);
+});
+
+test("a blocked gallery leaves the frame's disk picker available, including after a file cancellation", async () => {
+  const page = housePage();
+  page.bind(async () => { throw new Error("Unavailable"); });
+  const picker = await framePicker(page);
+  assert.ok(picker.list.disabled && page.part(picker.box, "OK").disabled);
+  assert.ok(picker.box.descendants().some(node => /Gallery is unavailable/.test(node.textContent)));
+  const palette = new Uint8Array(1024);
+  palette.set([0, 0, 255, 0, 255, 0, 0, 0]);
+  const file = new File([gameBitmap(2, 1, Uint8Array.from(RED_BLUE), palette)], "Snapshot.bmp");
+  let visits = 0;
+  picker.input.click = () => {
+    picker.input.files = ++visits === 1 ? [] : [file];
+    dispatch(page.doc, picker.input, "change");
+  };
+  picker.press("Choose File...");
+  assert.ok(picker.box.open);
+  picker.press("Choose File...");
+  assert.equal((await picker.choice).file, file);
+  assert.equal(picker.box.open, false);
+});
+
+async function pickBitmap(page, command, file) {
+  await page.choose(command);
+  await settle(() => page.box("Picture Gallery"));
+  const box = page.box("Picture Gallery"), button = page.part(box, "Choose File...");
+  const input = box.descendants().find(node => node.type === "file");
+  assert.equal(button.localName, "button");
+  assert.equal(input.accept, ".bmp,image/bmp,.baby");
+  assert.ok(page.part(box, ".bmp or .baby"));
+  let opened = false;
+  input.click = () => {
+    opened = true;
+    input.files = file ? [file] : [];
+    dispatch(page.doc, input, "change");
+  };
+  dispatch(page.doc, button, "click");
+  assert.ok(opened);
+}
+
+test("choosing a BMP works from an empty gallery and keeps different photos with the same name", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage(), book = page.bind(), gallery = await page.gallery();
+  const first = browserPictureGalleryBmp(2, 1, Uint8Array.from(RED_BLUE));
+  const next = browserPictureGalleryBmp(2, 1, Uint8Array.from([0, 255, 0, 255, ...RED_BLUE.slice(4)]));
+  Object.assign(page.doc.defaultView, {Blob, createImageBitmap: async () => ({width: 2, height: 1})});
+  await book.open();
+  await pickBitmap(page, "Add Page to End");
+  const box = page.box("Picture Gallery");
+  assert.equal(page.doc.activeElement, page.part(box, "Choose File..."));
+  assert.ok(page.part(box, "OK").disabled);
+  assert.ok(box.descendants().find(node => node.localName === "select").disabled);
+  dispatch(page.doc, box, "keydown", {key: "Escape"});
+  await settle(() => !book.busy);
+  assert.deepEqual(await gallery.items(), []);
+  await pickBitmap(page, "Add Page to End", new File([first], "Garden.bmp"));
+  await settle(() => !book.busy);
+  const [original] = await gallery.items();
+  const entry = item => ({photo: {key: item.key, id: item.id, own: false}, caption: NEW_CAPTION});
+  assert.deepEqual(loadBook(page.storage, BABY), [entry(original)]);
+  assert.equal(original.name, "Garden.bmp");
+  (await exportPrompt(page)).submit();
+  await settle(() => !book.busy);
+  assert.deepEqual(new Uint8Array(await page.downloads[0].arrayBuffer()), first);
+  await pickBitmap(page, "Insert Page", new File([next], "garden.BMP"));
+  await settle(() => !book.busy);
+  const added = (await gallery.items()).find(item => item.key !== original.key);
+  assert.equal(added.name, "garden (2).bmp");
+  assert.deepEqual(await gallery.file(added), next);
+  assert.deepEqual(loadBook(page.storage, BABY), [entry(added), entry(original)]);
+  page.press("next");
+  await settle(() => !book.busy);
+  const caption = page.win().children.find(node => node.localName === "textarea");
+  caption.value = "On the lawn";
+  dispatch(page.doc, caption, "input");
+  await pickBitmap(page, "Change Photo", new File([next], "Garden.bmp"));
+  await settle(() => !book.busy);
+  assert.deepEqual(loadBook(page.storage, BABY), [entry(added), {...entry(added), caption: caption.value}]);
+  assert.equal((await gallery.items()).length, 2);
+  assert.deepEqual(await gallery.file(original), first);
+});
+
+test("choosing a BMP checks file size, name, dimensions and both lengths before saving or decoding", async () => {
+  const page = housePage(), book = page.bind(), gallery = await page.gallery();
+  const bytes = browserPictureGalleryBmp(2, 1, Uint8Array.from(RED_BLUE));
+  const name = "Garden.bmp", wide = bytes.slice();
+  new DataView(wide.buffer).setInt32(18, PHOTO_SIDE + 1, true);
+  let decodes = 0, reads = 0;
+  Object.assign(page.doc.defaultView, {Blob, createImageBitmap() { decodes++; }});
+  await book.open();
+  for (const [file, refusal] of [
+    [new File([bytes], "Garden.png"), /name/],
+    [{name, size: PHOTO_BYTES + 1, arrayBuffer() { reads++; }}, /16 MB/],
+    [{name, size: bytes.length + 1, arrayBuffer: () => bytes.buffer}, /whole bitmap/],
+    [new File([bytes.slice(0, -1)], name), /length/],
+    [new File([wide], name), /pixels a side/],
+  ]) {
+    await pickBitmap(page, "Add Page to End", file);
+    await settle(() => !book.busy);
+    assert.match(page.said.at(-1), refusal);
+  }
+  assert.equal(reads, 0);
+  assert.equal(decodes, 0);
+  assert.deepEqual(await gallery.items(), []);
+  assert.deepEqual(loadBook(page.storage, BABY), []);
+});
+
+test("choosing a BMP reuses a matching file at the gallery limit but refuses another photo", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage(), gallery = await page.gallery();
+  const bytes = browserPictureGalleryBmp(2, 1, Uint8Array.from(RED_BLUE));
+  const saved = await gallery.keep({name: "Garden.bmp", bytes});
+  const others = Array.from({length: BABYZ_PHOTO_LIMIT - 1}, (_, i) => ({
+    kind: "photo", name: `${i}.bmp`, key: `${i}.bmp`,
+  }));
+  const book = page.bind(async name => name === "browser-game-photo-gallery.js" ? {
+    createGamePhotoGallery: () => ({...gallery, items: async () => [...await gallery.items(), ...others]}),
+  } : load(name));
+  Object.assign(page.doc.defaultView, {Blob, createImageBitmap: async () => ({width: 2, height: 1})});
+  await book.open();
+  await pickBitmap(page, "Add Page to End", new File([bytes], "Garden.bmp"));
+  await settle(() => !book.busy);
+  const pages = loadBook(page.storage, BABY);
+  assert.equal(pages[0].photo.id, saved.id);
+  await pickBitmap(page, "Add Page to End", new File([bytes], "Outdoors.bmp"));
+  await settle(() => !book.busy);
+  assert.match(page.said.at(-1), /Gallery is full/);
+  assert.deepEqual(loadBook(page.storage, BABY), pages);
+  assert.equal((await gallery.items()).length, 1);
+});
+
+test("choosing a BMP preserves edits during import and reuses a photo after a refused book write", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage(), book = page.bind(), gallery = await page.gallery();
+  const bytes = browserPictureGalleryBmp(2, 1, Uint8Array.from(RED_BLUE));
+  const file = new File([bytes], "Garden.bmp");
+  Object.assign(page.doc.defaultView, {Blob, createImageBitmap: async () => ({width: 2, height: 1})});
+  await book.open();
+  await pickBitmap(page, "Add Page to End", {name: file.name, size: file.size, arrayBuffer() {
+    keepBook(page.storage, BABY, pagesOf(1));
+    return file.arrayBuffer();
+  }});
+  await settle(() => !book.busy);
+  assert.match(page.said.at(-1), /changed/);
+  assert.deepEqual(await gallery.items(), []);
+  assert.deepEqual(loadBook(page.storage, BABY), pagesOf(1));
+  page.press("close");
+  await settle(() => !book.busy);
+  await book.open();
+  const write = page.storage.setItem;
+  page.storage.setItem = () => { throw new Error("quota"); };
+  await pickBitmap(page, "Change Photo", file);
+  await settle(() => !book.busy);
+  assert.match(page.said.at(-1), /quota/);
+  assert.deepEqual(loadBook(page.storage, BABY), pagesOf(1));
+  const [saved] = await gallery.items();
+  page.storage.setItem = write;
+  await pickBitmap(page, "Change Photo", file);
+  await settle(() => !book.busy);
+  assert.equal(loadBook(page.storage, BABY)[0].photo.id, saved.id);
+  assert.equal((await gallery.items()).length, 1);
+});
+
+function portraitFile(...pictures) {
+  const save = fullBaby({role: "other", dependent: pictures.length === 2});
+  const {name, bodyEnd} = readBabySaveParts(save);
+  const records = pictures.flatMap(dib => {
+    const size = new Uint8Array(4);
+    new DataView(size.buffer).setUint32(0, dib.length, true);
+    return [size, dib];
+  });
+  return new File([save.subarray(0, bodyEnd + 9), ...records], name + ".BABY");
+}
+
+function portraitDib() {
+  const palette = new Uint8Array(1024);
+  palette.set([0, 0, 255, 0, 255, 0, 0, 0]);
+  return gameBitmap(2, 1, Uint8Array.from(RED_BLUE), palette).slice(14, -PHOTO_TAIL);
+}
+
+test("the book previews both .baby portraits and keeps just the selected picture without adopting the baby", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage(), book = page.bind(), gallery = await page.gallery();
+  const first = portraitDib(), second = portraitDib();
+  second.set([1, 0], 1064);
+  const file = portraitFile(first, Uint8Array.of(...second, 9, 8, 7));
+  const previews = [];
+  Object.assign(page.doc.defaultView, {Blob, async createImageBitmap(blob) {
+    const image = {width: 2, height: 1, bytes: new Uint8Array(await blob.arrayBuffer()),
+      close() { this.closed = true; }};
+    previews.push(image);
+    return image;
+  }});
+  await book.open();
+  await pickBitmap(page, "Add Page to End", file);
+  await settle(() => page.box("Saved portrait"));
+  const box = page.box("Saved portrait"), list = box.descendants().find(node => node.localName === "select");
+  const canvas = box.descendants().find(node => node.localName === "canvas");
+  assert.deepEqual(list.children.map(item => item.textContent), ["First portrait", "Second portrait"]);
+  assert.deepEqual(canvas.calls[0][0].bytes.subarray(14), first);
+  assert.equal(page.doc.activeElement, list);
+  list.selectedIndex = 1;
+  dispatch(page.doc, list, "change");
+  assert.deepEqual(canvas.calls[0][0].bytes.subarray(14), second);
+  assert.deepEqual(await gallery.items(), []);
+  dispatch(page.doc, page.part(box, "Use Photo"), "click");
+  await settle(() => !book.busy);
+  assert.ok(previews[0].closed && previews[1].closed);
+  assert.deepEqual([...page.storage.values.keys()], [bookKey(BABY)]);
+  const [item] = await gallery.items();
+  assert.equal(item.name, "Second portrait.bmp");
+  assert.deepEqual(loadBook(page.storage, BABY), [{caption: NEW_CAPTION, photo: {key: item.key, id: item.id, own: false}}]);
+  (await exportPrompt(page)).submit();
+  await settle(() => !book.busy);
+  const bitmap = new Uint8Array(await page.downloads[0].arrayBuffer());
+  assert.deepEqual(bitmap.subarray(14), second);
+  assert.equal(new DataView(bitmap.buffer).getUint32(10, true), 1078);
+});
+
+test("a damaged first portrait leaves the second available and Cancel or an intervening edit saves nothing", async () => {
+  const page = housePage(), book = page.bind(), gallery = await page.gallery();
+  const good = portraitDib(), file = portraitFile(good.subarray(0, -1), good);
+  let closed = 0;
+  Object.assign(page.doc.defaultView, {Blob,
+    createImageBitmap: async () => ({width: 2, height: 1, close() { closed++; }})});
+  await book.open();
+  await pickBitmap(page, "Add Page to End", file);
+  await settle(() => page.box("Saved portrait"));
+  const box = page.box("Saved portrait");
+  assert.ok(page.part(box, "Second portrait"));
+  assert.equal(page.part(box, "First portrait"), undefined);
+  assert.ok(box.descendants().some(node => node.textContent.startsWith("One portrait could not be shown.")));
+  dispatch(page.doc, box, "keydown", {key: "Escape"});
+  await settle(() => !book.busy);
+  assert.equal(closed, 1);
+  assert.equal(page.storage.length, 0);
+  await pickBitmap(page, "Insert Page", portraitFile(good));
+  await settle(() => page.box("Saved portrait"));
+  keepBook(page.storage, BABY, pagesOf(1));
+  dispatch(page.doc, page.part(page.box("Saved portrait"), "Use Photo"), "click");
+  await settle(() => !book.busy);
+  assert.equal(closed, 2);
+  assert.match(page.said.at(-1), /changed/);
+  assert.deepEqual(loadBook(page.storage, BABY), pagesOf(1));
+  assert.deepEqual(await gallery.items(), []);
+});
+
+test("invalid .baby files and unsafe portrait dimensions never reach the decoder or replace a page", async () => {
+  const page = housePage(), book = page.bind(), gallery = await page.gallery();
+  const bad = portraitDib();
+  bad[14] = 32;
+  const tooWide = new Uint8Array(1064 + PHOTO_SIDE + 4);
+  tooWide.set(portraitDib());
+  const view = new DataView(tooWide.buffer);
+  view.setInt32(4, PHOTO_SIDE + 1, true);
+  view.setUint32(20, PHOTO_SIDE + 4, true);
+  const file = portraitFile(bad, tooWide);
+  let decodes = 0, reads = 0;
+  Object.assign(page.doc.defaultView, {Blob, createImageBitmap() { decodes++; }});
+  keepBook(page.storage, BABY, pagesOf(1));
+  await book.open();
+  for (const [source, refusal] of [
+    [{name: file.name, size: HOUSE_SAVE_BYTES + 1, arrayBuffer() { reads++; }}, /1 MiB/],
+    [{name: file.name, size: file.size - 1, arrayBuffer: () => file.arrayBuffer()}, /whole .baby file/],
+    [new File([bad], file.name), /header/],
+    [file, /No portrait/],
+  ]) {
+    await pickBitmap(page, "Change Photo", source);
+    await settle(() => !book.busy);
+    assert.match(page.said.at(-1), refusal);
+  }
+  assert.equal(reads, 0);
+  assert.equal(decodes, 0);
+  assert.deepEqual(loadBook(page.storage, BABY), pagesOf(1));
+  assert.deepEqual(await gallery.items(), []);
+});
+
+async function exportPrompt(page) {
+  await page.choose("Export Photo to Disk");
+  const prompt = () => page.box("Please specify file to export the photo to");
+  await settle(() => prompt()?.open);
+  const dialog = prompt(), form = dialog.children.find(node => node.localName === "form");
+  const input = form.descendants().find(node => node.localName === "input");
+  assert.equal(page.part(form, "Download").type, "submit");
+  return {dialog, input, submit: () => dispatch(page.doc, form, "submit"),
+    cancel: () => dispatch(page.doc, page.part(form, "Cancel"), "click")};
+}
+
+test("Export Photo to Disk lets the player cancel or rename the copy without changing the book or gallery", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage(), book = page.bind(), gallery = await page.gallery();
+  const bytes = browserPictureGalleryBmp(2, 1, Uint8Array.from(RED_BLUE));
+  const {key, id} = await gallery.keep({name: "Garden.bmp", bytes});
+  const pages = [{photo: {key, id, own: false}, caption: "A day in the garden"}];
+  keepBook(page.storage, BABY, pages);
+  Object.assign(page.doc.defaultView, {Blob, createImageBitmap: async () => ({width: 2, height: 1})});
+  await book.open();
+  const shown = page.shown(), photos = await gallery.items();
+  const first = await exportPrompt(page);
+  assert.equal(first.input.value, "Garden.bmp");
+  assert.ok(book.busy);
+  first.input.value = "A copy";
+  first.cancel();
+  await settle(() => !book.busy);
+  assert.deepEqual(page.downloads, []);
+  assert.deepEqual(page.shown(), shown);
+  const next = await exportPrompt(page);
+  assert.equal(next.input.value, "Garden.bmp");
+  next.input.value = "../Garden";
+  next.submit();
+  assert.ok(next.dialog.open);
+  assert.equal(page.doc.activeElement, next.input);
+  assert.deepEqual(page.downloads, []);
+  next.input.value = "The garden";
+  next.submit();
+  await settle(() => !book.busy);
+  assert.deepEqual(page.downloads.map(file => file.name), ["The garden.bmp"]);
+  assert.deepEqual(new Uint8Array(await page.downloads[0].arrayBuffer()), bytes);
+  assert.deepEqual(page.shown(), shown);
+  assert.deepEqual(loadBook(page.storage, BABY), pages);
+  assert.deepEqual(await gallery.items(), photos);
 });
 
 test("Export Photo to Disk preserves imported bitmaps and uses the game palette when every colour fits", async () => {
@@ -582,7 +1087,7 @@ test("Export Photo to Disk preserves imported bitmaps and uses the game palette 
   palette.dataset.palette = colors.join(",");
   async function download() {
     const count = page.downloads.length;
-    await page.choose("Export Photo to Disk");
+    (await exportPrompt(page)).submit();
     await settle(() => !book.busy);
     assert.equal(page.downloads.length, count + 1);
     return new Uint8Array(await page.downloads.at(-1).arrayBuffer());
@@ -667,6 +1172,76 @@ async function picturedBaby(page, role) {
   page.storage.setItem(key, JSON.stringify({version: 1, name, room: "Playroom", care, house: true}));
   return {name, id, key};
 }
+
+test("a solo portrait follows a renamed active baby and rechecks the name after the gallery save", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage(), gallery = await page.gallery();
+  const active = await picturedBaby(page, "kept");
+  const book = page.bind(load, {active: active.id, first: await sha256(authoredBaby({role: "source"}))});
+  const renamed = readBabySaveParts(authoredBaby({role: "other"})).name;
+  const rename = name => page.storage.setItem(active.key, JSON.stringify({...JSON.parse(page.storage.getItem(active.key)), name}));
+  rename(renamed);
+  // Another baby can take the old name before the preview is saved.
+  keepBook(page.storage, active.name, pagesOf(1));
+  await book.putPhoto(() => gallery.save(PHOTO));
+  assert.deepEqual(loadBook(page.storage, active.name), pagesOf(1));
+  const pages = loadBook(page.storage, renamed);
+  assert.equal(pages.length, 1);
+  assert.equal(page.shown().title, `Baby Book for ${renamed}`);
+  await book.putPhoto(async () => {
+    const saved = await gallery.save(PHOTO);
+    rename(readBabySaveParts(authoredBaby({role: "source"})).name);
+    return saved;
+  });
+  assert.match(page.said.at(-1), /renamed/);
+  assert.deepEqual(loadBook(page.storage, renamed), pages);
+  assert.deepEqual(loadBook(page.storage, active.name), pagesOf(1));
+  page.storage.removeItem(active.key);
+  let saves = 0;
+  await book.putPhoto(() => { saves++; });
+  assert.equal(saves, 0);
+  assert.match(page.said.at(-1), /no longer in this household/);
+});
+
+test("a replacement starter cannot receive a portrait of the earlier resident under the same key and name", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  for (const guest of [false, true]) {
+    const page = housePage(), first = await picturedBaby(page, "kept");
+    const gallery = await page.gallery();
+    const other = await picturedBaby(page, "other");
+    const record = JSON.parse(page.storage.getItem(first.key));
+    delete record.house;
+    const identity = id => first.id.slice(0, 8) + id.slice(8);
+    let current;
+    const book = page.bind(load, {active: guest ? other.id : first.id, first: first.id, starterId: () => current});
+    const ids = guest ? [first.id] : null;
+    const keep = () => page.storage.setItem(first.key, JSON.stringify(record));
+    // The house keeps the starter before the first explicit Save.
+    keep();
+    await book.putPhoto(() => gallery.save(PHOTO), ids);
+    const pages = loadBook(page.storage, first.name);
+    assert.equal(pages.length, 1);
+    // An explicit Save can give the active starter an identity without reloading.
+    if (!guest) {
+      current = record.nativeId = identity(other.id);
+      keep();
+    }
+    let saves = 0;
+    const replacement = identity(await sha256(authoredBaby({role: "source"})));
+    await book.putPhoto(() => {
+      saves++;
+      record.nativeId = replacement;
+      keep();
+      return {key: "babyz0.jxl", id: other.id, name: "babyz0.jxl"};
+    }, ids);
+    assert.equal(saves, 1);
+    assert.match(page.said.at(-1), /identity changed/);
+    assert.deepEqual(loadBook(page.storage, first.name), pages);
+    await book.putPhoto(() => { saves++; }, ids);
+    assert.equal(saves, 1);
+    assert.match(page.said.at(-1), /identity changed/);
+  }
+});
 
 test("a playmate portrait opens that baby's book and keeps an edit made during the gallery save", async () => {
   await loadBrowserPictureJxl({encoder: true});
@@ -829,6 +1404,90 @@ test("a baby the page knows by no name gets a book of the name the player types"
   await book.putPhoto(() => gallery.save(PHOTO, {room: "Nursery"}));
   assert.equal(loadBook(page.storage, "the new book").length, 2);
   assert.deepEqual([...page.storage.values.keys()], [bookKey("the new book")]);
+});
+
+test("a missing filename suggests a later gallery photo only on the page the player chooses", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage(), book = page.bind(), gallery = await page.gallery();
+  const missing = "Garden.BMP", pages = pagesOf(2).map(entry => ({...entry, missing}));
+  keepBook(page.storage, BABY, pages);
+  Object.assign(page.doc.defaultView, {Blob, createImageBitmap: async () => ({width: 2, height: 1})});
+  page.resize(320, 480);
+  await book.open();
+  // Show the missing picture before the later upload.
+  await settle(() => page.photo().calls.length);
+  assert.equal(page.photo().calls[0][0].dataset.bookBitmap, String(BOOK_WINDOW.missing));
+  const find = page.part(page.win(), "Find " + missing + "...");
+  assert.ok(!find.hidden);
+  const bytes = browserPictureGalleryBmp(2, 1, Uint8Array.from(RED_BLUE));
+  const name = "garden.bmp", first = await gallery.keep({name, bytes});
+  await gallery.annotate(first, {label: "On the swing"});
+  await gallery.keep({name: "Outside.bmp", bytes});
+  async function prompt() {
+    await settle(() => page.box("Picture Gallery"));
+    const box = page.box("Picture Gallery"), list = box.descendants().find(node => node.localName === "select");
+    assert.ok(fittedBox(box).right <= 320);
+    assert.ok(page.part(box, "Find " + missing));
+    assert.equal(list.children[list.selectedIndex].textContent, name);
+    return async text => {
+      dispatch(page.doc, page.part(box, text), "click");
+      await settle(() => !book.busy);
+    };
+  }
+  dispatch(page.doc, find, "click");
+  await (await prompt())("Cancel");
+  assert.deepEqual(loadBook(page.storage, BABY), pages);
+  await page.choose("Change Photo");
+  const accept = await prompt();
+  const changed = browserPictureGalleryBmp(2, 1, Uint8Array.from([0, 255, 0, 255, ...RED_BLUE.slice(4)]));
+  const {key, id} = await gallery.keep({name, bytes: changed, expectedId: first.id});
+  await accept("OK");
+  assert.match(page.said.at(-1), /removed or changed/);
+  assert.deepEqual(loadBook(page.storage, BABY), pages);
+  dispatch(page.doc, find, "click");
+  await (await prompt())("OK");
+  assert.ok(find.hidden);
+  assert.deepEqual(loadBook(page.storage, BABY), [pages[0], {caption: "2", photo: {key, id, own: false}}]);
+  page.press("previous");
+  await settle(() => !book.busy && page.shown().line === "Pg 1/2");
+  assert.ok(!find.hidden);
+});
+
+test("Find starts without a selection when no filename matches and accepts a chosen file", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const page = housePage(), book = page.bind(), gallery = await page.gallery();
+  const bytes = browserPictureGalleryBmp(2, 1, Uint8Array.from(RED_BLUE));
+  await gallery.keep({name: "Another.bmp", bytes});
+  const pages = [{caption: "At the park", photo: null, missing: "Park.bmp"}];
+  keepBook(page.storage, BABY, pages);
+  Object.assign(page.doc.defaultView, {Blob, createImageBitmap: async () => ({width: 2, height: 1})});
+  await book.open();
+  await page.choose("Change Photo");
+  await settle(() => page.box("Picture Gallery"));
+  const box = page.box("Picture Gallery"), list = box.descendants().find(node => node.localName === "select");
+  assert.equal(list.selectedIndex, -1);
+  assert.equal(page.part(box, "OK").disabled, true);
+  list.selectedIndex = 0;
+  dispatch(page.doc, list, "change");
+  assert.equal(page.part(box, "OK").disabled, false);
+  dispatch(page.doc, page.part(box, "Cancel"), "click");
+  await settle(() => !book.busy);
+  assert.deepEqual(loadBook(page.storage, BABY), pages);
+  await pickBitmap(page, "Change Photo", new File([bytes], "A walk.bmp"));
+  await settle(() => !book.busy);
+  const {key, id} = (await gallery.items()).find(item => item.name === "A walk.bmp");
+  assert.deepEqual(loadBook(page.storage, BABY), [{caption: pages[0].caption, photo: {key, id, own: false}}]);
+  assert.equal(JSON.parse(page.storage.getItem(bookKey(BABY))).version, 1);
+});
+
+test("a page awaiting a later upload can draw its missing picture while the gallery is unavailable", async () => {
+  const page = housePage(), book = page.bind(async () => { throw new Error("Gallery unavailable."); });
+  keepBook(page.storage, BABY, [{photo: null, caption: "Outside", missing: "Garden.bmp"}]);
+  await book.open();
+  await settle(() => page.photo().calls.length || page.said.length);
+  assert.deepEqual(page.said, []);
+  assert.equal(page.photo().calls[0][0].dataset.bookBitmap, String(BOOK_WINDOW.missing));
+  assert.ok(!page.part(page.win(), "Find Garden.bmp...").hidden);
 });
 
 test("a page whose photo the gallery no longer keeps shows the missing-photo bitmap", async () => {

@@ -8,8 +8,9 @@ from server.petz.assets import PeFile
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from server.petz.ui_assets import sprite_png
 from tools.babyz.kitchen_preview import draw_layers
-from tools.babyz.nursery_browser import filmstrip_group, image_source, sound_bank, toy_class_setting
+from tools.babyz.nursery_browser import filmstrip_group, image_source, sound_bank, toy_banner, toy_class_setting
 from tools.babyz.nursery_preview import draw_frame, named_frame
+from tools.babyz.page_modules import inline_source
 
 WEB = Path(__file__).resolve().parents[2] / "web/babyz"
 DOOR, CABINET = "KITCHEN_FRIDGE", "KITCHEN_FRIDGE_CABINET"
@@ -201,7 +202,7 @@ def food_view(toy: str, module: PeFile, name: str, colors: list[str], width: int
     return (f'<svg class="movable-toy" viewBox="0 0 {width} {height}"><g id="{slug(toy)}" role="img" '
             f'aria-label="{toy}" data-hold-magic="{HOLD_MAGIC[0]},{HOLD_MAGIC[1]}" data-flavor="{flavor}" '
             f'data-capacity="{CAPACITY}" data-taken="0" data-food-kind="{slug(toy)}"{marked} display="none" '
-            f'transform="translate(0 0)"{toy_class_setting(module)}>'
+            f'transform="translate(0 0)"{toy_class_setting(module)}{toy_banner(module)}>'
             f'<rect x="{left}" y="{top}" width="{right - left}" '
             f'height="{bottom - top}" fill="none" pointer-events="all" cursor="grab"/>{images}</g>{model}</svg>')
 
@@ -360,7 +361,7 @@ def food_models(game_dir: Path, slots: list[tuple[int, int, int, int]], colors: 
 def fridge_scripts(sounds: dict) -> str:
     """The door's and the foods' sounds and the refrigerator module. They follow the page's script, whose playFoley
     they use."""
-    module = (WEB / "kitchen-fridge.mjs").read_text(encoding="utf-8")
+    module = inline_source(WEB / "kitchen-fridge.mjs")
     return f"""<script type="application/json" id="fridge-audio">{json.dumps(sounds)}</script>
 <script>
 const fridgeSounds = JSON.parse(document.getElementById("fridge-audio").textContent);

@@ -65,6 +65,7 @@ function voiceListeners(doc) {
       .map((option, index) => ({id: 1000 + index, text: option.textContent, option}))
       .filter(({option}) => !option.disabled);
   }
+  if (doc.getElementById?.("room-entry-pose")?.dataset?.babyAbsent === "true") return [];
   const text = doc.getElementById?.("babyz-storage")?.dataset.adoptionName;
   return text ? [{id: 1000, text}] : [];
 }
@@ -112,6 +113,29 @@ export function babyzVoiceGame(doc, words) {
   }};
 }
 
+// Calling a name reaches the previous listener too (GetConceptForVoiceRecWordIndex, 0x44e3cd).
+// A change of Say to alone stays silent. Use the same name event as a microphone recognition.
+function bindCalls(doc, voiceOptions) {
+  const calls = doc.getElementById("babyz-say-calls");
+  const panel = doc.getElementById("house-speech");
+  if (!calls || !panel) return;
+  function show() {
+    if (!panel.matches(":popover-open")) return;
+    const listeners = voiceListeners(doc);
+    calls.hidden = !listeners.length;
+    calls.replaceChildren(...listeners.map(({id, text}) => {
+      const button = doc.createElement("button");
+      button.type = "button";
+      button.textContent = "Call " + text;
+      button.addEventListener("click", () => voiceOptions.words({ids: [id]}));
+      return button;
+    }));
+  }
+  panel.addEventListener("toggle", show);
+  doc.addEventListener("babyz-room-enter", show);
+  doc.addEventListener("babyz-house-visit", show);
+}
+
 // The shared modules, from the game server.
 async function loadShared() {
   const [capture, panel, i18n] = await Promise.all([import("/shared/browser-voice-capture.js"),
@@ -125,6 +149,51 @@ function babyzCatalog(createBrowserI18n) {
   const {t} = createBrowserI18n();
   const kept = {percent: "{percent}", detail: "{detail}"};
   return createBrowserI18n({messages: Object.fromEntries(OWN_TEXT.map(key => [key, t("babyz." + key, kept)]))});
+}
+
+// Dialog 242 is practice for the player. Compare the last ordinary recognition with the
+// prompted word (UpdateVoiceRecPracticeDialog, 0x51d135), without starting a baby's lesson.
+function microphonePractice(doc, words, state) {
+  const dialog = doc.createElement("dialog"), title = doc.createElement("h2");
+  dialog.className = "house-panel";
+  title.textContent = "Voice Recognition Practice Mode";
+  dialog.setAttribute("aria-label", title.textContent);
+  const prompt = doc.createElement("p"), result = doc.createElement("p");
+  prompt.setAttribute("aria-live", "polite");
+  result.setAttribute("role", "status");
+  const another = doc.createElement("button"), done = doc.createElement("button");
+  another.type = done.type = "button";
+  another.textContent = "Try another word";
+  done.textContent = "Done";
+  done.autofocus = true;
+  let index = -1, tries = 0;
+  function choose() {
+    // The original redraws while the new place equals the old one (0x51d022).
+    // Draw from the remaining places directly, including the single-word case.
+    const skip = index >= 0 && words.length > 1;
+    const place = Math.floor(Math.random() * (words.length - Number(skip)));
+    index = skip && place >= index ? place + 1 : place;
+    prompt.textContent = "Try speaking the word: " + words[index].text;
+  }
+  if (!state.enabled || state.engine !== "ready") prompt.textContent = "Enable Voice Commands before practicing.";
+  else if (state.mic !== "on") prompt.textContent = "Turn on the microphone with Mic On, then choose Practice.";
+  else if (!words.length) prompt.textContent = "This page has no words to practice.";
+  else choose();
+  another.hidden = index < 0;
+  another.addEventListener("click", choose);
+  done.addEventListener("click", () => dialog.close());
+  dialog.addEventListener("close", () => dialog.remove());
+  dialog.append(title, prompt, result, another, done);
+  doc.body.append(dialog);
+  dialog.showModal();
+  function hear(ids) {
+    if (index < 0 || !ids?.length) return;
+    const heard = heardWord(words, ids), match = heard?.text === words[index].text;
+    result.textContent = "Try " + tries++ + ": " + (heard ? "Recognized " + heard.text + "!" :
+      "Failed to recognize anything.") + (match ? " Now let's try another word." : "");
+    if (match) choose();
+  }
+  return {dialog, running: index >= 0, hear};
 }
 
 // Read the same in-memory pronunciations the baby uses. Looking up a word must never
@@ -208,6 +277,7 @@ export async function bindBabyzVoice(doc, {view = globalThis, load = loadShared}
   // The house can be opened from disk. Let the same word reach the baby even without a speech engine.
   const say = doc.getElementById("babyz-say");
   if (say) {
+    bindCalls(doc, application.voiceOptions);
     for (const [concept, text] of [[3, "yes"], [4, "no"], [7, "shh"]]) {
       const word = words.find(w => w.concept === concept && w.text.toLowerCase() === text);
       if (!word) continue;
@@ -245,10 +315,25 @@ export async function bindBabyzVoice(doc, {view = globalThis, load = loadShared}
     // A server without the shared voice files: the page goes on without the button.
     return null;
   }
-  const voice = shared.createBrowserVoiceCommands({view, application,
-                                                   storageKey: BABYZ_VOICE_KEY, vocabularyPath: null});
-  const panel = shared.createBrowserVoicePanel({container: doc.body, voice,
-                                                i18n: babyzCatalog(shared.createBrowserI18n)});
+  let practice;
+  const microphone = {...application.voiceOptions, words(message) {
+    if (!practice?.dialog.open) return application.voiceOptions.words(message);
+    practice.hear(message.ids);
+    return true;
+  }};
+  const voice = shared.createBrowserVoiceCommands({view, application: {voiceOptions: microphone},
+    storageKey: BABYZ_VOICE_KEY, vocabularyPath: null});
+  // The panel's Practice button opens the game's own exercise. The microphone
+  // returns to the baby as soon as the dialog closes, including Escape.
+  const panelVoice = {...voice, practice() {
+    if (practice?.dialog.open) return;
+    const state = voice.snapshot();
+    // Volume changes come only at the threshold. End any loud sound already in progress.
+    if (state.level > 2) application.voiceOptions.words({level: 0});
+    practice = microphonePractice(doc, words, state);
+  }};
+  const panel = shared.createBrowserVoicePanel({container: doc.body, voice: panelVoice,
+    i18n: babyzCatalog(shared.createBrowserI18n)});
   const bar = button.parentElement;
   const lit = bar.querySelector('img[data-mic-state="lit"]'), held = bar.querySelector('img[data-mic-state="pressed"]');
   const meter = Array.from(bar.querySelectorAll("img[data-mic-level]"));
@@ -258,6 +343,7 @@ export async function bindBabyzVoice(doc, {view = globalThis, load = loadShared}
 
   function render() {
     const s = voice.snapshot(), on = s.mic === "on", step = on ? meterStep(s.level) : 0;
+    if (practice?.running && practice.dialog.open && (!on || !s.enabled || s.engine !== "ready")) practice.dialog.close();
     // draw_button_bar shows Mic_<corner>_L in state 1, and in state 0 while the microphone is on, and Mic_<corner>_D
     // in state 2. It shows the meter's frame of steps 1 to 8 and none at 0.
     lit.hidden = !(state === 1 || (state === 0 && on));
@@ -320,7 +406,12 @@ export async function bindBabyzVoice(doc, {view = globalThis, load = loadShared}
   button.addEventListener("click", event => {
     if (event.detail === 0 && handFree()) void press();
   });
-  doc.getElementById("babyz-voice-options").addEventListener("click", () => panel.open());
+  doc.getElementById("babyz-voice-options").addEventListener("click", () => {
+    // The menu is in the browser's top layer, above the settings panel.
+    const menu = doc.getElementById("house-speech");
+    if (menu?.matches(":popover-open")) menu.hidePopover();
+    panel.open();
+  });
   doc.addEventListener("babyz-voice-word", event => {
     heard.textContent = HEARD(event.detail.text);
   });

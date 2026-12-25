@@ -148,8 +148,10 @@ def placed_balls(garment: AddedGarment, size: int, scales: dict[str, int]) -> li
     points, balls, base = garment.scales
     first, by_ball = garment.balls[0][7], balls / scales["balls"]
     scale = int(size / 2) / ((base + first) * by_ball - first * by_ball)
+    # FixupAddBalls stores both factors before multiplying the individual values (0x4c0770).
     by_point = points / scales["points"] * scale
-    return [(*(rounded(value * by_point) for value in ball[:3]), rounded(ball[7] * by_ball * scale))
+    by_ball *= scale
+    return [(*(rounded(value * by_point) for value in ball[:3]), rounded(ball[7] * by_ball))
             for ball in garment.balls]
 
 

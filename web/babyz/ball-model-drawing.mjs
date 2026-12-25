@@ -169,24 +169,72 @@ export function headTurns({head, headTurn}) {
 // IsAnArmRBall (0x4273d0) selects areas 4 and 9, disjoint from the head.
 // The right shoulder itself (key ball 11) belongs to the torso.
 const RIGHT_ARM = new Set([31, 48, 50, 52, 54, 56, 58, 89, 91, 93, 99, 101, 117, 119, 120, 121]);
+const LEFT_ARM = new Set([30, 47, 49, 51, 53, 55, 57, 88, 90, 92, 98, 100, 116]);
+
+// SetBodyAreaDefaults (0x4b89b2) resolves the parent first. A head attachment
+// can then take a connected limb's turn. The original scans incident lines
+// backwards, overwriting each match, so the first qualifying line wins.
+export function savedAttachmentTurns(form, areas) {
+  const head = new Set(form.head.balls), right = [], left = [];
+  function areaOf(index) {
+    if (areas.has(index)) return areas.get(index);
+    if (head.has(index)) return 8;
+    if (RIGHT_ARM.has(index)) return 4;
+    return LEFT_ARM.has(index) ? 5 : 1;
+  }
+  for (const [index, area] of areas) {
+    if (!area) areas.set(index, areaOf(form.attached[index][0]));
+  }
+  for (const [index, initial] of areas) {
+    if (!form.balls[index].shown) continue;
+    let area = initial;
+    if (area === 8) {
+      for (const {start, end} of form.lines ?? []) {
+        const other = index === start ? end : index === end ? start : -1;
+        if (other < 0 || !form.balls[other].shown) continue;
+        const candidate = areaOf(other);
+        if (candidate === 1 || candidate === 8) continue;
+        area = candidate;
+        areas.set(index, area);
+        break;
+      }
+    }
+    if ([8, 11, 12, 14, 15, 16, 17, 18, 20].includes(area)) head.add(index);
+    else head.delete(index);
+    if (area === 4 || area === 9) right.push(index);
+    if (area === 5 || area === 10) left.push(index);
+  }
+  return {...form, head: {...form.head, balls: [...head].sort((a, b) => a - b)},
+    rightArmExtras: right, leftArmExtras: left};
+}
+
+function rightArm(model, index) {
+  return RIGHT_ARM.has(index) || model.rightArmExtras?.includes(index);
+}
 function partTurns(model) {
   const head = headTurns(model);
-  return model.armTurn ? index => RIGHT_ARM.has(index) ? model.armTurn : head(index) : head;
+  return model.armTurn ? index => rightArm(model, index) ? model.armTurn : head(index) : head;
 }
 
 // IsATorsoBall (0x427410) includes all head areas (also hair and headwear), arm
 // areas 4, 5, 9 and 10 of the baby's body table (0x6cc8cc), and five other balls.
 // The two grip points 120 and 121 inherit area 4 from ball 119 in each stock form.
-const TORSO = new Set([10, 11, 30, 31, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58,
-                       88, 89, 90, 91, 92, 93, 94, 95, 98, 99, 100, 101, 116, 117, 119, 120, 121, 122]);
-function torsoTurnOf({torsoTurn, head}, index) {
-  return torsoTurn && (TORSO.has(index) || head?.balls.includes(index)) ? torsoTurn : null;
+const TORSO = new Set([10, 11, 94, 95, 122, ...RIGHT_ARM, ...LEFT_ARM]);
+function torsoTurnOf({torsoTurn, head, rightArmExtras, leftArmExtras}, index) {
+  return torsoTurn && (TORSO.has(index) || head?.balls.includes(index) ||
+    rightArmExtras?.includes(index) || leftArmExtras?.includes(index)) ? torsoTurn : null;
+}
+
+// The Spoon also aims the YZ rotation at +0x44, separate from XY (+0x48) and the final after-tilt.
+function actorRotation(model) {
+  return {yaw: model.yaw ?? 0, pitch: model.roll, roll: model.rotationYZ ?? 0,
+          tilt: model.tilt ?? afterTilt(model)};
 }
 
 // The way the two eyes of a model look, which the eyelids and the lashes follow: the rows of the eyes' average basis
 // that give the up and the across direction, each component truncated as DrawEyeball truncates it (XBallz::CalcEyeDir,
 // VA 0x48e2a7), for the model's actor rotation `actor` (projectBallModel). Null for a model without two eyes.
-export function eyeBasis(model, actor) {
+export function eyeBasis(model, actor = actorRotation(model)) {
   if (model.eyes?.length !== 2) return null;
   const turnOf = headTurns(model);
   const bases = model.eyes.map(({eye}) => rotationBasis(model.frame[eye].slice(3), turnOf(eye), actor, torsoTurnOf(model, eye)));
@@ -205,16 +253,14 @@ export function eyeBasis(model, actor) {
 // keep their places as signed shorts (DoBodypartRotation, VA 0x486dc0).
 export function projectBallModel(model) {
   const {balls, frame} = model;
-  // The Spoon also aims the YZ rotation at +0x44, separate from XY (+0x48) and the final after-tilt.
-  const actor = {yaw: model.yaw ?? 0, pitch: model.roll, roll: model.rotationYZ ?? 0,
-                 tilt: model.tilt ?? afterTilt(model)};
+  const actor = actorRotation(model);
   const turnOf = partTurns(model);
   const points = frame.map((record, index) => {
     if (record === null) return [PARKED, PARKED, PARKED];
     const turn = turnOf(index);
     let position = record.slice(0, 3);
     if (turn) {
-      const pivot = RIGHT_ARM.has(index) && model.armTurn ? 95 : model.head.neck;
+      const pivot = model.armTurn && rightArm(model, index) ? 95 : model.head.neck;
       position = rotateHeadPoint(position, turn, frame[pivot].slice(0, 3)).map(short);
     }
     // The torso turns about key ball 9, the belly, after the other body parts (0x487475).
@@ -224,10 +270,16 @@ export function projectBallModel(model) {
   });
   // DoDynamicBallSizeMods gives each ball half its diameter at the ball scale, one pixel for a small ball when the
   // model asks for it, clamped to 0..64 (VA 0x488dec-0x488e72).
+  function baseHalf(ball) {
+    const half = Math.imul(ball.diameter, model.scales.balls) >> 9;
+    return model.drawSmallBalls && ball.diameter > 0 && half <= 0 ? 1 : short(half);
+  }
   const halves = balls.map(ball => {
-    let half = Math.imul(ball.diameter, model.scales.balls) >> 9;
-    if (model.drawSmallBalls && ball.diameter > 0 && half <= 0) half = 1;
-    return Math.min(Math.max(short(half), 0), 64);
+    // A referenced Add Ball stores a signed radius offset. Read the current
+    // base radius before clipping it, even if that base ball is omitted.
+    const half = ball.sizeReference === undefined ? baseHalf(ball) :
+      short(baseHalf(balls[ball.sizeReference]) + (Math.imul(ball.diameter, model.scales.balls) >> 8));
+    return Math.min(Math.max(half, 0), 64);
   });
   // GetCartesianCoordinates takes the extremes of the shown balls' squares and widens them by five pixels.
   let left = 9999, top = 9999, right = -9999, bottom = -9999;
@@ -269,7 +321,7 @@ export function outlineEdges(drawn, width, height, under = null) {
 // It steps along the longer side, and along the rows when both are equal, and moves one pixel across whenever the
 // error, which starts at minus the longer side and grows by twice the shorter one, is 0 or more. The Cuckoo Clock's
 // module keeps the same walk for its hands (web/babyz/cuckoo-clock.mjs linePixels), as a page holds that module whole.
-function linePixels([x, y], [endX, endY]) {
+export function eyelashPixels([x, y], [endX, endY]) {
   const dx = Math.abs(endX - x), dy = Math.abs(endY - y);
   const stepX = endX < x ? -1 : 1, stepY = endY < y ? -1 : 1;
   const pixels = [];
@@ -376,6 +428,7 @@ export function eyelashLines({lengths, angle, spacing}, left, [x, y], half, {edg
 // color: what is drawn after them covers them, the outline goes round them, and no iris shows on them, so they lie
 // over the lids that a page draws on an iris's pixels (web/babyz/live-models.mjs).
 export function drawBallModel(model, depthOrder = null, overBall = null, inPlace = false) {
+  const fixed = model.fixedTextures && new Set(model.fixedTextures);
   const {palette, balls, frame} = model;
   const {fur, lineFur} = surfaceLookups();
   const {actor, points, halves, bounds} = projectBallModel(model), turnOf = partTurns(model);
@@ -516,7 +569,7 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
     side.done = true;
     for (const line of side.lines) {
       if (!line.every(inPort)) continue;
-      for (const [px, py] of linePixels(...line)) {
+      for (const [px, py] of eyelashPixels(...line)) {
         const column = px - bounds[0], row = py - bounds[1];
         if (column >= width || row >= height) continue;
         data.set(color, (row * width + column) * 4);
@@ -559,7 +612,7 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
     const index = shape.point.index, ball = balls[index], [x, y] = points[index], half = halves[index];
     const source = ball.texture === null ? null : sources[ball.texture], torso = torsoTurnOf(model, index);
     let turn = [0, 0];
-    if (source) {
+    if (source && !fixed?.has(-1) && !fixed?.has(index)) {
       // SetBallTextureInfo turns the basis by the frame, body part, torso and sprite angles (0x48b33a).
       const {size, fuzz} = nativeBallSize(half, ball.fuzz, ball.outline), part = turnOf(index);
       const [first] = rawOrientationTrace([frame[index].slice(3)], source.width, source.height, size + fuzz,

@@ -85,6 +85,74 @@ export function createHouseTimers(clock) {
 
 const rectOf = node => node.dataset.rect.split(",").map(Number);
 
+// Every toy, including a serving from a bowl, sets data-held-toy for the duration
+// of its grab. A baby can end that grab while the mouse button is still down.
+function bindToyHands(doc, clock, scenes) {
+  const data = doc.getElementById("babyz-toy-hands");
+  if (!data) return;
+  const hands = JSON.parse(data.textContent);
+  let mouse = null, area = null, release = null, timer = null;
+  const queue = [];
+  function clear() {
+    if (!area) return;
+    clock.clearTimeout(timer);
+    timer = release = null;
+    queue.length = 0;
+    area.style.removeProperty("--toy-hand");
+    delete area.dataset.toyHand;
+    area = null;
+  }
+  function step() {
+    timer = null;
+    if (!queue.length) return clear();
+    const {src, x, y} = hands.frames[queue.shift()];
+    const url = new URL(src, doc.baseURI).href;
+    area.style.setProperty("--toy-hand", `url("${url}") ${x} ${y}, grabbing`);
+    if (queue.length || !release) timer = clock.setTimeout(step, 30);
+  }
+  function reset() {
+    mouse = null;
+    clear();
+  }
+  doc.addEventListener("pointerdown", event => {
+    if (!event.isPrimary) return;
+    reset();
+    if (event.pointerType === "mouse" && event.button === 0) mouse = event.pointerId;
+  }, true);
+  doc.addEventListener("pointerup", event => {
+    if (event.pointerId === mouse) mouse = null;
+  }, true);
+  doc.addEventListener("pointercancel", event => {
+    if (event.pointerId === mouse) reset();
+  }, true);
+  doc.addEventListener("babyz-house-visit", reset);
+  doc.addEventListener("babyz-room-enter", reset);
+  doc.addEventListener("visibilitychange", reset);
+  doc.defaultView.addEventListener("blur", reset);
+
+  const changes = new clock.MutationObserver(records => {
+    for (const {target} of records) {
+      const id = target.dataset.heldToy;
+      if (mouse !== null && id) {
+        clear();
+        const toy = doc.getElementById(id);
+        const special = toy?.babyzSpecialHand || toy?.dataset.mouthBall || toy?.dataset.nippleBall || toy?.dataset.foodKind;
+        area = target;
+        area.dataset.toyHand = special ? "5" : "4";
+        // RunClicks starts at the open hand. XCursor::Push appends even a quick release.
+        release = special ? hands.specialRelease : hands.normalRelease;
+        queue.push(1000, ...(special ? hands.special : hands.normal));
+        step();
+      } else if (area === target && !id && release) {
+        queue.push(...release);
+        release = null;
+        if (timer === null) timer = clock.setTimeout(step, 30);
+      }
+    }
+  });
+  for (const scene of scenes) changes.observe(scene, {attributeFilter: ["data-held-toy"]});
+}
+
 export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   const controls = doc.getElementById("house-controls");
   if (!controls) return;
@@ -102,8 +170,11 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   const roomImages = Array.from(house.querySelectorAll("img[data-house-state]"));
   const buttons = Array.from(house.querySelectorAll("button[data-room]"),
                              button => ({button, room: button.dataset.room, rect: rectOf(button)}));
+  const roomMenu = doc.getElementById("house-goto");
+  const destinations = roomMenu?.querySelectorAll("button[data-go-to]") ?? [];
   const [width, height] = controls.dataset.size.split(",").map(Number);
   const scene = room => sections.get(room).querySelector(".scene");
+  bindToyHands(doc, clock, Array.from(sections.keys(), scene));
   const timers = createHouseTimers(clock);
   for (const section of sections.values()) {
     const area = section.querySelector(".scene");
@@ -145,17 +216,47 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     const room = scene(current);
     return !room.dataset.heldToy && !room.querySelector('[data-held="true"]');
   }
+  // Mark just this press before the room picks the front baby or tests the record player.
+  // Keeping the real pointer lets the room capture the finger for the rest of the lift.
+  const rightTap = doc.getElementById("house-right-tap");
+  if (rightTap) {
+    const armed = () => rightTap.getAttribute("aria-pressed") === "true";
+    const cancel = () => rightTap.setAttribute("aria-pressed", "false");
+    rightTap.addEventListener("click", () => {
+      if (handFree() && !scene(current).inert && house.hidden) rightTap.setAttribute("aria-pressed", String(!armed()));
+    });
+    doc.addEventListener("pointerdown", event => {
+      if (!armed() || !event.isPrimary || rightTap.contains(event.target)) return;
+      cancel();
+      if (event.pointerType === "touch" && event.button === 0 && scene(current).contains(event.target)) {
+        event.babyzRightTap = true;
+      }
+    }, true);
+    doc.addEventListener("pointercancel", cancel);
+    doc.addEventListener("visibilitychange", cancel);
+    doc.addEventListener("babyz-house-visit", cancel);
+    doc.defaultView?.addEventListener("blur", cancel);
+    doc.addEventListener("keydown", event => { if (event.key === "Escape") cancel(); });
+  }
   // Scroll the complete scene. Its native coordinates, hit areas and camera stay together.
-  const original = doc.getElementById("house-original");
+  const original = doc.getElementById("house-original"), tools = doc.getElementById("house-viewbar");
+  let panDrag = null;
+  function centerView() {
+    if (!tools || tools.hidden) return;
+    const view = scene(current).parentElement;
+    view.scrollLeft = (view.scrollWidth - view.clientWidth) / 2;
+    view.scrollTop = (view.scrollHeight - view.clientHeight) / 2;
+  }
   if (original) {
-    const main = doc.getElementById("babyz-house"), tools = doc.getElementById("house-viewbar");
+    const main = doc.getElementById("babyz-house");
     const pan = doc.getElementById("house-pan"), fit = doc.getElementById("house-fit");
-    let moving = false, drag = null;
+    let moving = false;
     function moveView(value) {
       moving = value;
-      drag = null;
+      panDrag = null;
       main.toggleAttribute("data-panning", moving);
-      scene(current).inert = moving;
+      // Go To stays accessible while the room itself is inert.
+      for (const room of sections.keys()) scene(room).inert = moving;
       pan.textContent = moving ? "Play" : "Move View";
     }
     function setOriginal(enabled) {
@@ -165,11 +266,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
       tools.hidden = !enabled;
       original.textContent = enabled ? "Fit Room" : "Original Room Size";
       moveView(false);
-      if (enabled) {
-        const view = scene(current).parentElement;
-        view.scrollLeft = (view.scrollWidth - view.clientWidth) / 2;
-        view.scrollTop = (view.scrollHeight - view.clientHeight) / 2;
-      }
+      centerView();
     }
     original.addEventListener("click", () => setOriginal(tools.hidden));
     fit.addEventListener("click", () => setOriginal(false));
@@ -183,15 +280,20 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
       view.addEventListener("pointerdown", event => {
         if (!moving || !event.isPrimary || event.button !== 0 || room !== current) return;
         view.setPointerCapture(event.pointerId);
-        drag = {id: event.pointerId, x: event.clientX + view.scrollLeft, y: event.clientY + view.scrollTop};
+        panDrag = {id: event.pointerId, x: event.clientX + view.scrollLeft, y: event.clientY + view.scrollTop};
       });
       view.addEventListener("pointermove", event => {
-        if (drag?.id !== event.pointerId || room !== current) return;
-        view.scrollLeft = drag.x - event.clientX;
-        view.scrollTop = drag.y - event.clientY;
+        if (panDrag?.id !== event.pointerId || room !== current) return;
+        view.scrollLeft = panDrag.x - event.clientX;
+        view.scrollTop = panDrag.y - event.clientY;
       });
+      // Chromium can swallow the next toolbar click after a touch drag even
+      // with touch-action:none. The pointer already scrolls this view.
+      view.addEventListener("touchmove", event => {
+        if (panDrag && room === current && event.cancelable) event.preventDefault();
+      }, {passive: false});
       view.addEventListener("lostpointercapture", event => {
-        if (drag?.id === event.pointerId) drag = null;
+        if (panDrag?.id === event.pointerId) panDrag = null;
       });
     }
   }
@@ -268,7 +370,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     });
   }
   const tips = JSON.parse(banner?.dataset.tips ?? "[]");
-  let nextTip = 0, hint, controlLabel, advice, adviceTimer, cycleTimer;
+  let nextTip = 0, hint, controlLabel, recordLabel, advice, adviceTimer, cycleTimer;
   let showTips = true;
   try {
     showTips = storage?.getItem(BABYZ_TIPS_KEY) !== "false";
@@ -276,7 +378,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     // Tips start on when the browser cannot read preferences.
   }
   function drawBanner() {
-    const text = controlLabel || advice || hint;
+    const text = controlLabel || recordLabel || advice || hint;
     banner.hidden = !text;
     if (!text || label.textContent === text) return;
     label.textContent = text;
@@ -305,6 +407,16 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
       drawBanner();
     }
     doc.addEventListener("babyz-banner", ({detail}) => showAdvice(detail));
+    // The cabinet and the held disc keep resetting the banner timer while the pointer is over them.
+    // Their last name stays up for 28 updates (0x675c84–0x675cbe, 0x63af74–0x63afaf).
+    doc.addEventListener("babyz-record-label", ({detail}) => {
+      const previous = recordLabel;
+      recordLabel = detail;
+      if (recordLabel) {
+        clearAdvice();
+        drawBanner();
+      } else if (previous) showAdvice({text: previous, ticks: 28});
+    });
     // BEVENT_GLOBAL rows 0..3. Only a real opening, not a restored open pail, plays the sound.
     doc.addEventListener("babyz-tickled", () => showAdvice(messages[0]));
     doc.addEventListener("babyz-chest-full", () => showAdvice(messages[1]));
@@ -475,6 +587,10 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     if (room !== current) go(room);
   }
   function enter(room) {
+    if (recordLabel) {
+      recordLabel = null;
+      drawBanner();
+    }
     clearAdvice();
     for (const [name, section] of sections) section.hidden = name !== room;
     current = room;
@@ -486,6 +602,13 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     }
     scene(room).append(controls);
     heading.textContent = room;
+    // WinMenu::SetGotoMenuEnableState disables the current room (0x514f7b).
+    for (const button of destinations) {
+      button.disabled = button.dataset.goTo === room;
+      if (button.disabled) button.setAttribute("aria-current", "location");
+      else button.removeAttribute("aria-current");
+    }
+    centerView();
     if (status) status.textContent = "";
     if (storageLine) storageLine.dataset.room = room;
     const arriving = baby(room);
@@ -525,6 +648,13 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   }
 
   enter(current).removeAttribute("display");
+  doc.addEventListener("babyz-crib-resumed", () => {
+    if (current === "Nursery" || !sections.has("Nursery")) return;
+    babyRoom = "Nursery";
+    const place = baby(current);
+    place.dataset.babyAbsent = "true";
+    place.setAttribute("display", "none");
+  });
   controls.hidden = false;
   const grip = doc.getElementById("house-bar-grip");
   let drag = null;
@@ -591,7 +721,8 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
       event.stopPropagation();
       if (drag || !event.isPrimary || event.button !== 0 || !handFree()) return;
       grip.setPointerCapture(event.pointerId);
-      drag = {pointer: event.pointerId, start: controls.dataset.corner};
+      const start = controls.dataset.corner;
+      drag = {pointer: event.pointerId, restore: () => move(start)};
     });
     grip.addEventListener("pointermove", event => {
       if (drag?.pointer === event.pointerId) follow(event);
@@ -604,7 +735,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     });
     function cancel(event) {
       if (drag?.pointer !== event.pointerId) return;
-      move(drag.start);
+      drag.restore();
       drag = null;
     }
     grip.addEventListener("pointercancel", cancel);
@@ -623,9 +754,16 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   bar.addEventListener("pointerdown", event => {
     // The bar lies above the room, so a press on it does not reach the room below.
     event.stopPropagation();
-    if (!event.isPrimary || event.button !== 0 || !handFree()) return;
+    if (controls.hidden || event.button !== 0 || cameraPointer !== null) return;
     const point = roomPoint(event);
-    if (point && cameraShown() && inside(cameraRect, point)) {
+    if (!point) return;
+    const camera = cameraShown() && inside(cameraRect, point);
+    // A second finger on the camera is the touch equivalent of Space with a baby or toy in hand.
+    if (!event.isPrimary) {
+      if (event.pointerType !== "touch" || !camera || event.target !== cameraButton || handFree()) return;
+      event.preventDefault();
+    } else if (!handFree()) return;
+    if (camera) {
       // do_depression_detection presses the camera button, and on_pic_button_pressed asks for a photo
       // (VA 0x653aa3, 0x652c2b).
       cameraPointer = event.pointerId;
@@ -633,7 +771,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
       doc.dispatchEvent(new CustomEvent("babyz-house-camera-press"));
       return;
     }
-    if (!point || !inside(navRect, point)) return;
+    if (!inside(navRect, point)) return;
     // do_depression_detection presses the Nav button, and on_house_navigation_button_pressed plays the bar's sound
     // and shows the house (VA 0x652efa, 0x652d6e).
     barPointer = event.pointerId;
@@ -673,20 +811,34 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   house.addEventListener("pointerleave", () => {
     if (housePointer === null) highlight(null);
   });
-  doc.addEventListener("pointerup", event => {
-    if (event.pointerId === barPointer) {
+  // A cancelled press has no hover point. Keep the destination chosen on press and its two-update count.
+  function releaseButtons(event) {
+    const point = () => event?.type === "pointerup" ? roomPoint(event) : null;
+    if (!event || event.pointerId === barPointer) {
       barPointer = null;
-      setBar(inside(navRect, roomPoint(event) ?? [-1, -1]) ? 1 : 0);
+      setBar(inside(navRect, point() ?? [-1, -1]) ? 1 : 0);
     }
-    if (event.pointerId === cameraPointer) {
+    if (!event || event.pointerId === cameraPointer) {
       cameraPointer = null;
-      lightCamera(roomPoint(event));
+      lightCamera(event?.pointerType === "touch" ? null : point());
     }
-    if (event.pointerId === housePointer) {
+    if (!event || event.pointerId === housePointer) {
       housePointer = null;
-      if (!house.hidden) highlight(roomPoint(event));
+      if (!house.hidden) highlight(point());
     }
-  });
+  }
+  doc.addEventListener("pointerup", releaseButtons);
+  doc.addEventListener("pointercancel", releaseButtons);
+  // A release in another window can leave Camera blocking Nav or a drag blocking Go To.
+  function interrupt() {
+    drag?.restore();
+    drag = panDrag = null;
+    releaseButtons();
+    for (const {state} of shortcuts) state(0);
+    showLabel(null);
+  }
+  doc.defaultView?.addEventListener("blur", interrupt);
+  doc.addEventListener("visibilitychange", () => { if (doc.hidden) interrupt(); });
   // A press anywhere outside the house closes it, and the press goes on to what it was on (VA 0x66fabe-0x66fac9,
   // 0x66fbf9-0x66fc04).
   doc.addEventListener("pointerdown", event => {
@@ -699,12 +851,25 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     open();
   });
   cameraButton?.addEventListener("click", event => {
-    if (event.detail !== 0 || !cameraShown() || !handFree()) return;
+    if (event.detail !== 0 || event.pointerType === "touch" || !cameraShown() || !handFree()) return;
     doc.dispatchEvent(new CustomEvent("babyz-house-camera-press"));
   });
   for (const entry of buttons) {
     entry.button.addEventListener("click", event => {
       if (event.detail === 0 && !house.hidden && handFree()) choose(entry);
+    });
+  }
+  // WinMenu::SetAreaByMenuText (0x514e32) chooses the destination by name.
+  // A new choice supersedes any countdown left on the closed house map.
+  for (const button of destinations) {
+    button.addEventListener("click", () => {
+      const room = button.dataset.goTo;
+      if (room === current || !sections.has(room) || panDrag || drag || !handFree()) return;
+      // Restore keyboard focus before the arrival disables the chosen button.
+      roomMenu.hidePopover();
+      pending = null;
+      if (!house.hidden) close();
+      go(room);
     });
   }
 }

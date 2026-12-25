@@ -129,8 +129,10 @@ test("Clean Up Toyz returns the Panda Bear but leaves the room's only Big Teddy 
 
 test("a closet copy follows its own grip and keeps its resting action, turn and bounce on reload", () => {
   const room = playroom();
-  room.draws.push(5, 71);
+  // Panda Bear draws adjectives 9, 11, 19, 20, 26 (bounce), 14 and 23, then the grab draws its turn.
+  room.draws.push(1, 2, 3, 4, 5, 6, 7, 71);
   assert.ok(room.take());
+  assert.equal(room.draws.length, 0);
   const [model, copy] = room.toys;
   assert.equal(model.frame.pose.action, 4);
   assert.equal(copy.frame.pose.action, 6);
@@ -150,7 +152,8 @@ test("a closet copy follows its own grip and keeps its resting action, turn and 
   assert.equal(copy.frame.pose.action, 23);
   room.clock.dispatchEvent({type: "pagehide"});
   const saved = JSON.parse(room.records.get("babyz:Playroom:toy:" + copy.id));
-  assert.deepEqual(saved, {pose: 9, yaw: -9, friction: 40, elasticity: 80, rect: [103, 148, 123, 172]});
+  assert.deepEqual(saved, {pose: 9, yaw: -9, friction: 40, elasticity: 80, rect: [103, 148, 123, 172],
+                           adjectives: [56, 92, 93, 79, 96, 97]});
   const again = playroom(room.records);
   assert.equal(again.toys.length, 2);
   const restored = again.toys[1];

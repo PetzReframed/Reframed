@@ -203,17 +203,13 @@ class InstalledCrawlTests(CrawlInputs):
         groups = frames_of(self.prepared_view())
         scripts = json.loads(groups["baby-scripts"].get("data-scripts"))
         # The play with a held toy: the drop's actions and groups, plan 27's metascripts and the actions they play, and
-        # the throw's action and metascript. A baby in the held toy's states is lifted as one in state 3, with the
-        # frames of action 17.
+        # the throw's action and metascript.
         self.assertEqual(scripts["hold"], {"drop": {"actions": [69, 37, 263, 588, 589],
                                                     "groups": {"69": "drop-69-", "37": "drop-37-", "263": "drop-263-",
                                                                "588": "drop-588-", "589": "drop-589-"}}})
         self.assertLessEqual({"53", "289", "52", "288", "670", "65", "114", "66"}, set(scripts["actions"]))
         self.assertEqual([scripts["frames"][action] for action in ("36", "56", "58", "262", "591", "602", "392")],
                          ["hold-36-", "hold-56-", "hold-58-", "hold-262-", "hold-591-", "hold-602-", "hold-392-"])
-        self.assertEqual({groups[prefix + "0"].get("data-pickup-sequence")
-                          for prefix in ("hold-7-9-", "hold-36-", "hold-602-", "drop-69-", "drop-588-")},
-                         {groups["landing-0"].get("data-pickup-sequence")})
         self.assertEqual([groups[name].get("data-cue-mask")
                           for name in ("hold-602-10", "hold-392-10", "drop-69-12", "drop-69-32")],
                          ["8", "8", "64", "8"])
@@ -273,7 +269,7 @@ class InstalledCrawlTests(CrawlInputs):
         prepared, form, numbers = self.live_view()
         # The page works out the glue ball, the paws, the spins' pivot balls, the belly the walk aims from and the two
         # balls of the pick-up. It carries each frame's records packed, 9 bytes for each of the 120 base balls.
-        self.assertEqual((len(numbers), len(form["frames"])), (2763, 2639))
+        self.assertEqual((len(numbers), len(form["frames"])), (2874, 2750))
         # A fresh baby can learn the grab during the visit. Its five groups are all on the page.
         sources, master = self.sources()
         grasps = {f"{prefix}{i}": str(frame[0])
@@ -359,7 +355,7 @@ class InstalledCrawlTests(CrawlInputs):
         added = {name: (number, {key: value for key, value in data.items() if key not in by_crawl})
                  for name, (number, data) in groups.items() if name not in known and name not in extra}
         self.assertEqual(added, {name: group for name, group in others.items() if name not in known})
-        self.assertEqual((len(groups) + 1, len(house["frames"])), (4104, 3786))
+        self.assertEqual((len(groups) + 1, len(house["frames"])), (4162, 3844))
         self.compare_house_only(house, colors, {**options, "live": False}, extra)
 
     def compare_house_only(self, house, colors, options, extra):
@@ -472,6 +468,21 @@ class InstalledCrawlTests(CrawlInputs):
                           ("call", "dword ptr [eax + 0x47c]"), ("cmp", "dword ptr [ebp - 0x20], 0x3c"),
                           ("call", "dword ptr [eax + 0x47c]"), ("cmp", "dword ptr [ebp - 0x188], 0x3c")])
 
+    def test_room_presses_and_drop_searches_read_the_same_sorted_sprites_in_opposite_directions(self):
+        # FixZOrder writes the sorted sprites to Host+0x110, with the count at +0x114.
+        self.assertEqual(self.at(0x5e63be, 0x5e63cd, 0x5e63d0),
+                         [("mov", "eax, dword ptr [edx + 0x110]"), ("mov", "edx, dword ptr [esi + edx*4]"),
+                          ("mov", "dword ptr [eax + ecx*4], edx")])
+        # RunClicks starts at count - 1. The frontmost hit can claim the hand first.
+        self.assertEqual(self.at(0x5e38c4, 0x5e38d0, 0x5e38db, 0x5e38ea, 0x5e3919),
+                         [("mov", "ecx, dword ptr [eax + 0x114]"), ("sub", "edx, 1"), ("sub", "eax, 1"),
+                          ("mov", "edx, dword ptr [ecx + 0x110]"), ("call", "dword ptr [eax]")])
+        # The unflagged GetHostList starts at zero for both GetAllToys and the character list.
+        self.assertEqual(self.at(0x5d727b, 0x53f389, 0x5e41ef, 0x5e41fb, 0x5e4207, 0x5e4228),
+                         [("call", "0x5401e0"), ("call", "0x5401e0"), ("mov", "dword ptr [ebp - 8], 0"),
+                          ("add", "edx, 1"), ("mov", "ecx, dword ptr [eax + 0x114]"),
+                          ("mov", "ecx, dword ptr [eax + 0x110]")])
+
     def test_auto_drop_clears_the_chest_large_toys_and_other_babies(self):
         # Screen size 100, append the chest and look for other characters in the room.
         self.assertEqual(self.at(0x53f15b, 0x53f1a7, 0x53f20b, 0x53f210, 0x53f35f, 0x53f53f),
@@ -538,6 +549,46 @@ class InstalledCrawlTests(CrawlInputs):
                          [("mov", "eax, dword ptr [edx + 0x7658]"), ("je", "0x53cab8"),
                           ("mov", "al, byte ptr [edx + 0x760c]"), ("je", "0x53cab8"),
                           ("call", "dword ptr [edx + 0x7f4]"), ("call", "dword ptr [edx + 0xf4]")])
+
+    def test_another_baby_stops_the_crawler_but_cannot_be_nudged(self):
+        # BabySprite::BabySprite clears bump and use, then sets GetDodgeable.
+        self.assertEqual(self.at(0x580e44, 0x580e51, 0x580e5e),
+                         [("mov", "byte ptr [edx + 0x3dd7], 0"), ("mov", "byte ptr [eax + 0x3dd8], 0"),
+                          ("mov", "byte ptr [ecx + 0x3dd9], 1")])
+        self.assertEqual(struct.unpack("<3I", self.read(BABY_VTABLE + 0x224, 12)),
+                         (0x40f0b0, 0x40f0d0, 0x40f0f0))
+        # HandleDodging searches the direct Area list with DodgeMatch. Test calls +0x22c on each sprite.
+        self.assertEqual(self.at(0x557e93, 0x557eb7, 0x557ed9, 0x411cdf),
+                         [("mov", "dword ptr [ebp - 0xc0], 0x6c8a10"), ("mov", "ecx, dword ptr [0x7c7420]"),
+                          ("call", "0x506140"), ("call", "dword ptr [edx + 0x22c]")])
+        self.assertEqual(struct.unpack("<I", self.read(0x6c8a10 + 0x14, 4))[0], 0x411cd0)
+        # Skip this baby and sprites held by the cursor or on another host. Restore the previous
+        # draw point on contact before testing whether the obstacle can move.
+        self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + 0x438, 4))[0], 0x5d60c9)
+        self.assertEqual(self.at(0x557f31, 0x557f37, 0x557f53, 0x557f60, 0x557fe7, 0x558631, 0x558726),
+                         [("cmp", "eax, dword ptr [ebp - 0x218]"), ("jne", "0x557f3b"),
+                          ("call", "dword ptr [edx + 0x438]"), ("je", "0x557f64"), ("je", "0x557fee"),
+                          ("call", "dword ptr [edx + 0x44]"), ("call", "dword ptr [eax + 0x224]")])
+
+    def test_the_crawler_sets_its_draw_order_against_another_baby(self):
+        # AlpoSprite enables GetDodgeZFixable. The baby's table uses this getter at +0x230.
+        self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + 0x230, 4))[0], 0x40f110)
+        self.assertEqual(self.at(0x63f16a, 0x40f11a, 0x558cda),
+                         [("mov", "byte ptr [eax + 0x3dda], 1"), ("mov", "al, byte ptr [eax + 0x3dda]"),
+                          ("call", "dword ptr [edx + 0x230]")])
+        # The stop restores the previous point. The overlap test reads both bounds again afterwards.
+        self.assertEqual(self.at(0x558631, 0x558b98, 0x558bde),
+                         [("call", "dword ptr [edx + 0x44]"), ("call", "dword ptr [edx + 0x38]"),
+                          ("call", "dword ptr [eax + 0x38]")])
+        # Side 2 requests mode 0 behind the peer. Side 1 requests mode 3 in front.
+        # The mark at +0x4404 also lets the normal sort compare overlapping drawings.
+        self.assertEqual(self.at(0x558d03, 0x558d1b, 0x558d58, 0x558d72),
+                         [("cmp", "dword ptr [ecx + 0x5218], 2"), ("cmp", "dword ptr [edx + 0x5218], 1"),
+                          ("cmp", "eax, dword ptr [ebp - 0x58]"), ("je", "0x558ec6")])
+        self.assertEqual(self.at(0x558e8c, 0x558eae, 0x558eba, 0x558fd9, 0x558ffb, 0x559007),
+                         [("mov", "dword ptr [ebp - 0x29c], 0"), ("mov", "dword ptr [ecx + 0x4418], edx"),
+                          ("mov", "byte ptr [eax + 0x4404], 1"), ("mov", "dword ptr [ebp - 0x2a0], 3"),
+                          ("mov", "dword ptr [eax + 0x4418], ecx"), ("mov", "byte ptr [edx + 0x4404], 1")])
 
     def test_the_toy_chest_stops_the_baby_and_can_be_pushed_a_pixel(self):
         # Sprite_Case is a prop (kind 4), bumpable and dodgeable but not used on contact.
@@ -680,6 +731,23 @@ class InstalledCrawlTests(CrawlInputs):
                          [("mov", "cl, byte ptr [eax + 0x51ec]"), ("mov", "ecx, dword ptr [eax + 0x5454]"),
                           ("mov", "ecx, dword ptr [eax + 0x5444]")])
 
+    def test_pillow_sit_keeps_floor_contact_and_the_cursor_protects_held_toys(self):
+        self.assertEqual(self.at(0x55952b, 0x559570, 0x559597, 0x5595a4, 0x58e20e, 0x58e229),
+                         [("mov", "eax, dword ptr [edx + 0x5454]"), ("mov", "eax, dword ptr [edx + 0x5444]"),
+                          ("call", "dword ptr [edx + 0x418]"), ("jne", "0x55960b"),
+                          ("cmp", "dword ptr [eax + 0x45b4], 0x1a"), ("cmp", "dword ptr [eax + 0x45b4], 0x2b")])
+        # State 32 uses the pillow as its interactor. It leaves the landing and container gates alone.
+        self.assertEqual(self.at(0x52c5ce, 0x5cab6d, 0x559c02),
+                         [("push", "0x20"), ("mov", "eax, dword ptr [edx + 0x540c]"),
+                          ("mov", "ecx, dword ptr [eax + 0x540c]")])
+        sit = list(self.decoder.disasm(self.read(0x5cab1c, 0x5cb095 - 0x5cab1c), 0x5cab1c))
+        self.assertEqual(sit[-1].address, 0x5cb092)
+        self.assertFalse(any(field in op.op_str for op in sit for field in ("0x51ec", "0x5444", "0x5454")))
+        self.assertEqual(self.at(0x559c9c, 0x559ca4, 0x5d698e, 0x649bf0, 0x649bf6, 0x649bfe),
+                         [("call", "dword ptr [edx + 0x444]"), ("jne", "0x55a17b"), ("call", "0x649b88"),
+                          ("call", "dword ptr [edx + 0x28c]"), ("cmp", "eax, dword ptr [0x7c71a0]"),
+                          ("mov", "eax, dword ptr [0x7c71a0]")])
+
     def test_the_addresses_the_crawl_cites(self):
         # GetNearestActionForCorePose lifts a baby in script state 5 with the case of state 4, action 18
         # (byte table at VA 0x59450a by state less 2, jump table at VA 0x5944d2).
@@ -791,6 +859,18 @@ class RebuiltCrawlActionTests(CrawlInputs):
                 for prefix in ("grab-", "music-2-22-", "block-268-", "music-22-2-", "block-281-", "block-565-",
                                "block-627-", "block-643-", "reach-4-28-", "reach-366-", "reach-368-", "reach-28-4-"):
                     self.assertEqual(candidate["heldIds"].count(prefix + "0"), 1, prefix)
+                # State 59 shares state 4's lift. The hold, release and block
+                # moves in 9, 12 and 14 all take the lift from state 2.
+                for prefix in ("hold-9-12-", "hold-36-", "hold-56-", "hold-58-", "drop-69-", "block-565-"):
+                    self.assertEqual(candidate["idleGroups"][prefix]["pickup"], "idle-lift-2-", prefix)
+                self.assertEqual(candidate["idleGroups"]["hold-591-"]["pickup"],
+                                 "crib-lift-sit-" if house else "idle-lift-4-")
+                for start, end, first, last in ((7, 35, 1806, 1828), (9, 35, 4212, 4235), (9, 22, 4195, 4205)):
+                    prefix = f"reach-{start}-{end}-"
+                    self.assertEqual(candidate["idleGroups"][prefix]["states"], (start, end))
+                    frames = [frame for name, (frame, _) in zip(candidate["heldIds"], candidate["heldFrames"])
+                              if name.startswith(prefix)]
+                    self.assertEqual(frames, list(range(first, last + 1)))
                 del entry, candidate
 
 
@@ -809,6 +889,10 @@ class RebuiltCrawlTests(CrawlInputs):
         self.assertEqual(variants["60"], ["music-60-"])
         self.assertEqual([name for name in frames if name.startswith("music-60-")],
                          [f"music-60-{i}" for i in range(16)])
+        self.assertIn("663", actions)
+        for number in range(653, 661):
+            prefix, = variants[str(number)]
+            self.assertEqual(candidate["idleGroups"][prefix]["pickup"], "stand-502-0-")
         for number, start, group, first, pickup, moves in (
             ("696", 1, "idle-2-", 3834, "idle-lift-2-", (43, 375)),
             ("697", 3, "idle-4-", 1602, "crib-lift-sit-", (46, 390)),
@@ -864,6 +948,33 @@ class RebuiltCrawlTests(CrawlInputs):
                           "greet-414-": (38, 38), "greet-418-": (39, 39), "greet-531-0-": (2, 2),
                           "greet-531-1-": (2, 2), "greet-534-": (3, 3)})
 
+    def test_disco_moves_loop_in_three_standing_poses_and_keep_their_footfall_cues(self):
+        sources, master = self.sources()
+        groups, variants, programs, practice = standing_groups(sources, master, disco=True)
+        self.assertEqual(programs["663"], [
+            [["startBlockLoop1", ["rand2", 4, 8]], ["startBlockChance1", 50], ["playAction2", 380, 1],
+             ["endBlock0"], ["startBlockChance1", 50], ["playAction2", 12, 1], ["endBlock0"],
+             ["startBlockElse0"], ["playAction2", 13, 1], ["endBlock0"], ["playAction2", move, 1],
+             ["endBlock0"], ["lookAtUser0"], ["playAction2", 13, 1]] for move in (655, 657, 659)])
+        self.assertEqual(practice["transitions"][-5:], [653, 654, 656, 658, 660])
+        motions = {prefix: (start, end, frames) for prefix, start, end, frames in groups}
+        for number, start, end, first, last in (
+            (653, 47, 64, 6652, 6657), (654, 64, 47, 6657, 6652), (655, 64, 64, 6657, 6667),
+            (656, 64, 65, 6667, 6679), (657, 65, 65, 6679, 6714), (658, 65, 66, 6714, 6727),
+            (659, 66, 66, 6727, 6742), (660, 66, 47, 6742, 6752),
+        ):
+            prefix, = variants[str(number)]
+            a, b, frames = motions[prefix]
+            self.assertEqual((a, b), (start, end))
+            step = 1 if last > first else -1
+            self.assertEqual([frame for frame, *_ in frames], list(range(first, last + step, step)))
+            self.assertEqual([(i, mask) for i, (_, mask, *_) in enumerate(frames) if mask],
+                             [(1, 1 << 24)] if 655 <= number <= 659 else [])
+
+        # One missing move drops the alternate dance as a unit and leaves standing practice intact.
+        del master.actions[659]
+        self.assertEqual(standing_groups(sources, master, disco=True), standing_groups(sources, master))
+
     def test_the_house_prepares_standing_practice_and_both_falls_to_state_48(self):
         sources, master = self.sources()
         groups, variants, programs, practice = standing_groups(sources, master)
@@ -884,9 +995,10 @@ class RebuiltCrawlTests(CrawlInputs):
                                 include_standing=True)
         candidate = entry["candidates"][0]
         self.assertEqual((len(candidate["frames"]) + len(candidate["heldIds"]), len(candidate_poses(candidate))),
-                         (4850, 4512))
+                         (4908, 4570))
         self.assertEqual(candidate["scripts"]["standing"], practice)
         self.assertNotIn("664", candidate["scripts"]["actions"])
+        self.assertNotIn("663", candidate["scripts"]["actions"])
         self.assertEqual(candidate["idleGroups"]["stand-510-0-"]["pickup"], "stand-502-0-")
         self.assertEqual(candidate["idleGroups"]["stand-470-0-"]["pickup"], "crib-lift-back-")
         self.assertEqual({name: number for name, (number, _) in zip(candidate["heldIds"], candidate["heldFrames"],
@@ -916,7 +1028,7 @@ class RebuiltCrawlTests(CrawlInputs):
                                 include_crawl=True, include_tickle=True, include_tray=True, include_grab=True)
         candidate = entry["candidates"][0]
         ids = candidate["heldIds"]
-        self.assertEqual((len(candidate["frames"]) + len(ids), len(candidate_poses(candidate))), (4104, 3786))
+        self.assertEqual((len(candidate["frames"]) + len(ids), len(candidate_poses(candidate))), (4162, 3844))
         # Waiting for a toy held above the horizon adds the full run of action 283 to the house.
         wait = candidate["scripts"]["frames"]["283"]
         self.assertEqual({name: number for name, (number, _) in zip(ids, candidate["heldFrames"], strict=True)

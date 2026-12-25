@@ -112,7 +112,7 @@ TABLE_INSTRUCTIONS = (" Release the baby above the changing table to lay it ther
 BATH_INSTRUCTIONS = (" Release the baby above the bathtub to give it a bath. The bath takes its clothes off, and when "
                      "you lift it out it wears a suit of soap bubbles. Now and then a bubble floats off the suit. "
                      "Move the pointer over a bubble to pop it. Gently release a Rubber Ducky in the water to float "
-                     "it on either side of the tub.")
+                     "it on either side of the tub. Drag the tub and its floating toys while the baby is out.")
 GENIE_INSTRUCTIONS = (" Keep pressing after the diaper comes off to carry it. Carry a dirty diaper over the diaper pail to "
                       "open it, and release it slowly there to throw it away. Press the pail to open or close it.")
 # The Watering Can pours while the hand holds it over the baby or a toy (babyz/toys.md#the-watering-can).
@@ -296,10 +296,13 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
                                     pillow=room == "Attic", worn=worn)
     # The Clothes Closet's changing table takes the baby when the pose view holds its frames
     # (babyz/clothing.md#the-changing-table-on-the-pages), and so does its tub, whose sounds the bath plays. The tub's
-    # front, which shows the slosh, then leaves the room's image for a layer above it, which the page draws again over
-    # a baby in the tub (babyz/clothing.md#the-bath-on-the-pages).
+    # back and front then move separately from the room picture (babyz/clothing.md#the-bath-on-the-pages).
     table = table_attribute(room, pose_view)
     bathtub, tub_front, tub_scripts = bathtub_view(game_dir, colors, layers, pose_view, width, height, language)
+    if bathtub and not toy_layer:
+        # A room prepared with only the tub still needs its hand and motion handlers.
+        intercom = Path(__file__).resolve().parents[2] / "web/babyz/intercom.mjs"
+        toy_layer = f'<script type="module">{intercom.read_text(encoding="utf-8")}</script>'
     record_scripts += tub_scripts
     foreground = [None] * (width * height)
     draw_layers(foreground, width, height, layers)
@@ -384,6 +387,8 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         instructions += " Right-click a picture frame to choose an indexed 8-bit BMP."
     if "Red Toy Car" in {*dict(carried), *models}:
         instructions += CAR_INSTRUCTIONS
+        if house is not None:
+            instructions += " On a touch screen, put the car down and hold an arrow below the room to steer."
     if "Bubble Machine" in {*dict(carried), *models}:
         instructions += BUBBLE_INSTRUCTIONS
     if "Watering Can" in {*dict(carried), *models}:

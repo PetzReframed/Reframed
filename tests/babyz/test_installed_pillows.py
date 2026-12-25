@@ -37,6 +37,9 @@ EXE_CODE = (
     (0x53b23e, "ff92f0040000"), (0x53b350, "6a0d"), (0x53b3a1, "6a07"),
     (0x5da1ef, "ff527839460c7d07"), (0x5da2cf, "c78550ffffff64000000"), (0x5da2e3, "c78558ffffff08000000"),
     (0x5da327, "c78540ffffff4b000000"), (0x5da33b, "c78548ffffff17000000"),
+    # Both tests choose operator 1, which accepts values equal to or above the threshold.
+    (0x5da2d9, "c78554ffffff01000000"), (0x5da331, "c78544ffffff01000000"),
+    (0x5edc7b, "ff248dfedd5e00"), (0x5ede02, "bddc5e00"), (0x5edcec, "3b010f9dc2"),
     # Extend the pillow's left and right by 40 and top by 50. The bottom edge is excluded.
     (0x5da405, "83e828"), (0x5da40e, "83c128"), (0x5da417, "83ea32"), (0x5da43b, "7d0c"),
     # Sleep level 100 takes 431, otherwise 20 with a signed random turn. Aim 20 pixels above the center,

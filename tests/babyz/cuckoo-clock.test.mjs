@@ -9,6 +9,8 @@ import {
   CALL_UPDATES, bindCuckooClocks, clockHands, cuckooCalls, handsPath, linePixels, roundAway, runClock,
 } from "../../web/babyz/cuckoo-clock.mjs";
 import {bindNurseryToy, onWall, takeFromCloset} from "../../web/babyz/intercom.mjs";
+import {roomToyPlan} from "../../web/babyz/room-restore.mjs";
+import {roomFile, roomRecord} from "./room-placements-fixture.mjs";
 
 // The face of the installed clock while it hangs, 26 pixels wide: a unit of 4, so hands of 12 and 8 pixels about
 // (129, 87).
@@ -383,6 +385,46 @@ test("Clean Up Toyz leaves the Cuckoo Clock on the wall but puts away one that h
   toy.dispatchEvent(new CustomEvent("babyz-clean-up-toy", {detail}));
   assert.equal(detail.count, 1);
   assert.equal(toy.ownerSVGElement.getAttribute("display"), "none");
+});
+
+function clockForImport() {
+  const {doc, placed} = room(), toy = placed("cuckoo-clock", [120, 20]);
+  toy.dataset.toyModule = "Cuckoo Clock";
+  bindNurseryToy(toy, clockWith(new Map()).clock);
+  doc.querySelectorAll = selector => selector === "[data-toy-module]" ? [toy] : [];
+  toy.querySelector = selector => toy.querySelectorAll(selector)[0] ?? null;
+  return {doc, toy};
+}
+
+test("a restored clock on the floor keeps its resting pose and Clean Up Toyz can reach it", async () => {
+  const {doc, toy} = clockForImport();
+  // As in the stock clock, the last drop frame has the same size as RestingA.
+  Object.assign(toy.querySelectorAll('[data-toy-frame="DroppedA"]').at(-1).attributes, {width: 22, height: 24});
+  const file = roomFile("Family Room", roomRecord("Cuckoo Clock", [246, 231, 268, 255]));
+  const {changes} = await roomToyPlan(doc, [file], new Map());
+  const saved = JSON.parse(changes.get(KEY));
+  assert.equal(saved.physical, true);
+  assert.deepEqual(saved.rect, [234, 216, 256, 240]);
+  const next = room(), restored = next.placed("cuckoo-clock", [120, 20]);
+  bindNurseryToy(restored, clockWith(changes).clock);
+  assert.deepEqual(next.shown(restored), ["RestingA 0"]);
+  assert.deepEqual(translation(restored), [234, 210]);
+  const detail = {scene: next.scene, count: 0};
+  restored.dispatchEvent(new CustomEvent("babyz-clean-up-toy", {detail}));
+  assert.equal(detail.count, 1);
+  assert.equal(restored.ownerSVGElement.getAttribute("display"), "none");
+});
+
+test("a hanging clock, a point and an ambiguous clock rectangle keep the wall pose on restore", async () => {
+  const {doc, toy} = clockForImport();
+  Object.assign(toy.querySelector('[data-toy-frame="BirdA"]').attributes, {width: 22, height: 24});
+  for (const box of [[120, 20, 140, 40], [130, 30, 130, 30], [119, 18, 141, 42]]) {
+    const file = roomFile("Family Room", roomRecord("Cuckoo Clock", box));
+    const {changes} = await roomToyPlan(doc, [file], new Map());
+    const saved = JSON.parse(changes.get(KEY));
+    assert.equal(saved.physical, undefined);
+    assert.deepEqual(saved.rect, [120, 20, 140, 40]);
+  }
 });
 
 test("a clock let go off the wall falls and rests on the floor, and a reload shows it there", () => {

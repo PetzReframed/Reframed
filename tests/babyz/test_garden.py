@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from tests.babyz.test_kitchen_scene import filmstrip
+from tests.babyz.test_kitchen_scene import check_toy_model, filmstrip
 from tests.babyz.test_nursery_inventory import pcm_clip
 from tests.babyz.test_nursery_props import bitmap
 from tests.petz.fixtures.resource_pe import resource_pe
@@ -97,10 +97,7 @@ class GardenPageTests(unittest.TestCase):
             with self.subTest(toy=name):
                 x, y = points[name]
                 view = element(toy_id)
-                self.assertTrue(view.startswith(
-                    f'<svg class="movable-toy" viewBox="0 0 64 48"><g id="{toy_id}" data-toy-kind="{kind}" '
-                    f'tabindex="0" role="button" aria-label="{name}" aria-pressed="false" data-room="Back Yard" '
-                    f'data-toy-size="100" transform="translate({x - half_x} {y - half_y})">'), view[:300])
+                check_toy_model(self, view, "Back Yard", kind, name, "64 48", position=(x - half_x, y - half_y))
                 self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', view), frames)
         # The seed is the hidden model of the copies the box gives the hand, under the name of the module's second
         # class. It names no size, which each copy draws, and holds a seed's groups, a picked plant's and the groups

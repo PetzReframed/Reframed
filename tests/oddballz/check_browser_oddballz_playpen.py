@@ -2531,30 +2531,32 @@ def walret_ready_for_grub(data):
 
 
 def approach_walret_jar(move, jar, until):
-    # A returning Walret can still be following the hand (14,25). It
-    # cannot reach a hand parked over the shelf. Wait over the hatch spot
-    # and recheck readiness after moving to the Jar, before pressing it.
+    # A returning Walret can still be following the hand (14,25) or greeting a
+    # favorite Grub (14,53). Wait over the hatch spot and recheck readiness
+    # after moving to the Jar, before pressing it.
     entered = walking_since = None
 
     def ready(data):
         nonlocal entered, walking_since
         tick = int(data['updates'])
-        # BeginLocomotion (24) and Locomotion (25) belong to the same walk.
-        # A skid or a navigation search interrupts it. Only pick up during 25.
-        walking = data['creature'] and data['states'] in ('14,24', '14,25') and data.get('cursor') == '1000'
-        if not walking:
-            walking_since = None
+        # BeginLocomotion (24), Locomotion (25) and the arrival actions (26,
+        # 52, 53) belong to the same global-14 approach. A skid or navigation
+        # search interrupts it. Wait out BeginLocomotion before right-pickup.
+        walking = (data['creature']
+                   and data['states'] in ('14,24', '14,25', '14,26', '14,52', '14,53')
+                   and data.get('cursor') == '1000')
         if not walret_ready_for_grub(data):
             if entered is not None:
                 move(500, 360)
                 entered = None
-            # A fresh hatch can keep walking even with the hand on the floor.
-            # Leave time to return it through the funnel without pressing the Jar.
-            if walking:
-                if walking_since is None:
-                    walking_since = tick
-                return data['states'] == '14,25' and tick - walking_since >= 160
-            return False
+            # A fresh hatch can keep walking or greeting in global 14 even with
+            # the hand on the floor. Leave time to return it through the funnel.
+            if not walking:
+                walking_since = None
+                return False
+            if walking_since is None:
+                walking_since = tick
+            return data['states'] != '14,24' and tick - walking_since >= 160
         if entered is None:
             move(*jar)
             entered = tick
@@ -2828,6 +2830,20 @@ def durable_walret(browser, origin, out, *, jar_middle, info_middle):
                     break
                 if day == 18: break
                 assert saved['tricks'] == previous['tricks'], ('trick weights changed without a training reward', saved)
+                if visit < 5:
+                    # A favorite Grub returned through the funnel keeps low fear and can
+                    # re-emerge between visits, keeping Walret in global 14. Reloading on
+                    # the same day keeps the saved profile and starts with hidden Grubs.
+                    page.clock.resume()
+                    page.reload()
+                    enter(page)
+                    page.wait_for_function(DRAWN, timeout=120000)
+                    paused(page)
+                    reopened = page.evaluate(LOOK)
+                    assert shown(reopened, 'Walret profile before retry') == (width, height)
+                    assert reopened['states'] == '28,84' and not reopened['creature'] and reopened['shelf'] == first['shelf'], reopened
+                    page.evaluate("""()=>{const c=document.querySelector('#oddballz-playpen');
+                      window.profileBackground=c.getContext('2d').getImageData(0,0,c.width,c.height).data;}""")
             else:
                 raise AssertionError('No Grub training reward in six Walret visits')
             assert not problems, problems

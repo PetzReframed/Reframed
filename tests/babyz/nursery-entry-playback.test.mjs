@@ -192,7 +192,7 @@ test("Nursery picking uses the current pose, frontmost strict ball bounds and tr
   const roomControls = [{disabled: false}, {disabled: false}, {disabled: false}, picture];
   const scene = {addEventListener: (type, handler) => { handlers[type] = handler; },
                  querySelectorAll: selector => {
-                   if (selector === ".movable-toy:not([display]) [data-toy-kind], [data-record-player]:not([display])") return [];
+                   if (selector.startsWith(".movable-toy") || selector.includes("[data-food-kind]")) return [];
                    assert.equal(selector, "#spin-mobile:enabled, button[data-picture-frame]:enabled, #choose-picture:enabled, input[data-nursery-window]:enabled");
                    return roomControls.filter(control => !control.disabled);
                  },
@@ -389,10 +389,12 @@ test("Nursery picking uses the current pose, frontmost strict ball bounds and tr
 
 test("an elevated release plays the rest of the held action before the repeated fall action", () => {
   const present = new Set(["held-reference-0", "held-reference-1", "held-reference-2", "held-still-0", "held-still-1",
-                           "held-moving-0", "held-moving-1", "held-moving-2"]);
+                           "held-moving-0", "held-moving-1", "held-moving-2",
+                           "stand-502-0-0", "stand-502-0-1", "stand-502-0-2"]);
   const sequence = (id, ticks) => Array.from({length: ticks}, (_, tick) => dropFrameIds(id, frame => present.has(frame))(tick));
   assert.deepEqual(sequence("held-reference-0", 5),
                    ["held-reference-1", "held-reference-2", "held-still-0", "held-still-1", "held-still-0"]);
+  assert.deepEqual(sequence("stand-502-0-0", 4), ["stand-502-0-1", "stand-502-0-2", "held-still-0", "held-still-1"]);
   assert.deepEqual(sequence("held-moving-1", 4), ["held-moving-2", "held-still-0", "held-still-1", "held-still-0"]);
   assert.deepEqual(sequence("held-still-1", 3), ["held-still-0", "held-still-1", "held-still-0"]);
   present.delete("held-still-0");
@@ -431,6 +433,22 @@ function handScene() {
   };
   return {roomPose, parent, timers, hands, doc, tick, turn() { turned = true; }};
 }
+
+test("the hands keep their direction on each trip to or from Grandma even as the baby turns", () => {
+  for (const turned of [true, false]) {
+    const {hands, parent, turn} = handScene();
+    hands.start({turned});
+    const [, left, right] = parent;
+    const anchors = () => [left, right].map(hand => [Number(hand.x), Number(hand.y)]);
+    const positions = turned ? [[107, 161], [107, 126]] : [[67, 126], [107, 156]];
+    assert.deepEqual(anchors(), positions);
+    turn();
+    hands.place();
+    assert.deepEqual(anchors(), positions);
+    hands.start();
+    assert.deepEqual([Number(parent[1].x), Number(parent[1].y)], [107, 161]);
+  }
+});
 
 test("the two hands follow the baby as it turns, change sides in the draw order and open on release", () => {
   const {roomPose, parent, timers, hands, tick, turn} = handScene();
@@ -482,11 +500,11 @@ test("a short pickup keeps the original draw countdown and another pickup cancel
   assert.equal(timers.length, 0);
 });
 
-function heldBaby(frames, {width = 320, height = 160, words = [0], reduced = false, shared, prefix, grip} = {}) {
+function heldBaby(frames, {width = 320, height = 160, words = [0], reduced = false, shared, prefix, grip, storage} = {}) {
   const handlers = {};
   const scene = shared ?? {addEventListener: (type, handler) => { handlers[type] = handler; },
                            querySelectorAll: () => [], setPointerCapture() {}};
-  const nodes = {"baby-touch": {}};
+  const nodes = {"baby-touch": {}, "babyz-storage": storage};
   for (const id of frames) {
     nodes[id] = {dataset: {hitBalls: "[[81,0,0,12]]", grabCenter: "0,0", holdCenter: "0,0",
                            landingBall: "0,5", frameHeight: "24"}};
@@ -600,6 +618,31 @@ test("right drag lifts a baby and consumes just its own menu before or after rel
     if (afterRelease) assert.equal(send("contextmenu", 90), false);
     send("pointerdown", 20);
     assert.ok(send("contextmenu", 20));
+  }
+});
+
+test("a drag or Right tap can lift a baby in front of a movable toy", () => {
+  for (const [button, tap, zIndex, x, lifted] of [
+    [2, false, "1", 60, true], [0, true, "1", 60, true],
+    [2, false, "3", 60, false], [0, true, "3", 60, false],
+    [2, false, "1", 72, false], [0, true, "1", 72, false], // The ball ends at x 72, edge excluded.
+    [0, false, "1", 60, true], [0, false, "3", 60, false], [0, false, "1", 72, false],
+  ]) {
+    const toy = {style: {zIndex}}, shared = Object.assign(new EventTarget(), {
+      querySelectorAll: () => [], setPointerCapture() {},
+      closest: selector => selector.includes(".movable-toy") ? toy : null,
+    });
+    const baby = heldBaby(["entry-reference-0", "held-reference-0", "landing-0"], {shared});
+    baby.room.ownerSVGElement.style = {zIndex: "2"};
+    const received = [];
+    for (const type of ["pointerdown", "contextmenu"]) shared.addEventListener(type, () => received.push(type));
+    shared.dispatchEvent(Object.assign(new Event("pointerdown"), {clientX: x, clientY: 110, pointerId: 1,
+      isPrimary: true, button, pointerType: tap ? "touch" : "mouse", babyzRightTap: tap}));
+    assert.equal(baby.room.href, lifted ? "#held-reference-0" : "#entry-reference-0");
+    const menu = Object.assign(new Event("contextmenu", {cancelable: true}), {button: 2});
+    const secondary = tap || button === 2;
+    assert.equal(shared.dispatchEvent(menu), !lifted || !secondary);
+    assert.deepEqual(received, !lifted ? ["pointerdown", "contextmenu"] : secondary ? [] : ["contextmenu"]);
   }
 });
 
@@ -752,6 +795,39 @@ test("the goal drawn after a landing starts its frames in the hand-off update an
   assert.deepEqual(baby.words, []);
 });
 
+test("with reduced motion a still pickup advances the clock until release or room exit", () => {
+  const frames = ["entry-reference-0", "held-reference-0", "held-reference-1", "held-still-0", "landing-0", "landing-1"];
+  const beats = [], yard = [];
+  const storage = {dataset: {}, minuteOffset: 96,
+    updateButterflies: frame => yard.push([frame, "butterfly"]), updateBackYard: frame => yard.push([frame, "yard"]),
+    dispatchEvent(event) {
+      if (event.type === "babyz-record-beat") beats.push(this.shellFrame());
+    }};
+  const baby = heldBaby(frames, {reduced: true, storage});
+  baby.press(60, 110);
+  const position = baby.room.transform;
+  assert.equal(storage.shellFrame(), 96);
+  for (const frame of [97, 98, 99]) {
+    assert.equal(baby.tick(), "held-reference-0");
+    assert.equal(baby.room.transform, position);
+    assert.equal(storage.shellFrame(), frame);
+  }
+  assert.deepEqual(beats, [98]);
+  assert.equal(storage.biorhythms().active, 3);
+  baby.release(60, 110);
+  assert.equal(baby.room.href, "#landing-1");
+  assert.equal(baby.timers.length, 1);
+  // A fresh pickup cancels the landing before the planner can resume.
+  baby.press(60, 110);
+  assert.equal(baby.tick(), "held-reference-0");
+  assert.equal(storage.shellFrame(), 100);
+  assert.deepEqual(yard, [97, 98, 99, 100].flatMap(frame => [[frame, "butterfly"], [frame, "yard"]]));
+  assert.equal(baby.resumes, 0);
+  baby.binding.stop();
+  assert.deepEqual(baby.timers, []);
+  assert.equal(baby.room.dataset.held, undefined);
+});
+
 test("with reduced motion the drawn goal shows its last frame in the hand-off update", () => {
   const frames = ["entry-reference-0", "held-reference-0", "landing-0", "landing-1", "planner-0", "planner-1"];
   const baby = heldBaby(frames, {width: 400, height: 300, reduced: true, words: [0, 0]});
@@ -806,6 +882,84 @@ test("the hand lowers a baby past a full-size toy or chest but ignores a smaller
     for (let i = 0; i < 6; i++) assert.equal(baby.tick(), "held-still-0");
     assert.equal(baby.room.transform, "translate(393 164)");
     assert.equal(baby.tick(), "landing-0");
+  }
+});
+
+function lowerOverRecordAndFood({record, food, foodFirst = false}) {
+  const baby = heldBaby(["entry-reference-0", "held-reference-0", "held-still-0", "landing-0"],
+                        {height: 300, words: [0, 0]});
+  const scene = baby.room.closest();
+  function layer(id, dataset, first) {
+    const toy = {id, dataset, ownerSVGElement: {style: {zIndex: first ? "1" : "2"}},
+                 getAttribute: name => name === "transform" ? "translate(120 125)" : null};
+    baby.nodes[id] = toy;
+    return toy;
+  }
+  const disc = layer("disc", {record: "0", toySize: "100", drawRect: "-15,-5,10,15", ...record}, !foodFirst);
+  const jar = layer("food", {foodKind: "banana-food-jar", capacity: "10", ...food}, foodFirst);
+  const frame = {getAttribute: name => ({x: "-15", y: "-5", width: "25", height: "30"})[name] ?? null};
+  jar.querySelectorAll = selector => selector === "[data-food-frame]" ? [frame] : [];
+  baby.press(60, 110);
+  scene.querySelectorAll = selector => selector.includes("[data-record-layer]") ? [disc] :
+    selector.includes("[data-food-kind]") ? [jar] : [];
+  baby.release(120, 110);
+  return baby;
+}
+
+test("the first loose record or food container in draw order sets the landing height", () => {
+  for (const foodKind of ["banana-food-jar", "oatmeal-food-bowl"]) {
+    for (const foodFirst of [false, true]) {
+      const baby = lowerOverRecordAndFood({foodFirst, food: {foodKind}});
+      // The record ends at 140 and the food frame at 150. Only the right side is clear.
+      const y = foodFirst ? 170 : 160;
+      for (const [x, top] of descentPositions([120, 110], [270, y - 5], (y - 110) / 10)) {
+        assert.equal(baby.tick(), "held-still-0");
+        assert.equal(baby.room.transform, "translate(" + x + " " + top + ")");
+      }
+      assert.equal(baby.tick(), "landing-0");
+    }
+  }
+});
+
+test("records and food off the room floor leave a low release clear", () => {
+  for (const [record, food] of [[{cribX: "120"}, {chairSlot: "0"}], [{chairSlot: "1"}, {chestSlot: "0"}]]) {
+    const baby = lowerOverRecordAndFood({record, food});
+    assert.equal(baby.room.href, "#landing-0");
+  }
+});
+
+test("lowering checks overlapping large toys and playmates in drawing order within each group", () => {
+  const frames = ["entry-reference-0", "held-reference-0", "held-still-0", "landing-0"];
+  for (const target of ["toys", "playmates"]) {
+    for (const first of [0, 1]) {
+      const targets = [140, 150];
+      const depth = i => ({zIndex: first === i ? "1" : "2"});
+      const shared = Object.assign(new EventTarget(), {querySelectorAll: () => [], setPointerCapture() {}, closest() {}});
+      const main = heldBaby(frames, {shared, height: 300, words: [0, 40, 0]});
+      main.room.ownerSVGElement.style = {zIndex: "3"};
+      if (target === "toys") {
+        const toys = targets.map((bottom, i) => ({
+          id: "toy-" + i, dataset: {toySize: "100", drawRect: "-15,-5,10," + (bottom - 125)},
+          getAttribute: () => "translate(120 125)", ownerSVGElement: {style: depth(i)}
+        }));
+        shared.querySelectorAll = selector => selector.startsWith(".movable-toy") ? toys : [];
+      } else {
+        targets.forEach((bottom, i) => {
+          const guest = heldBaby(frames, {shared, height: 300, prefix: "playmate" + (i + 1) + "-"});
+          guest.room.ownerSVGElement.style = depth(i);
+          guest.room.transform = "translate(120 " + (bottom - 17) + ")";
+        });
+      }
+      for (const [type, clientX] of [["pointerdown", 60], ["pointerup", 120]]) {
+        shared.dispatchEvent(Object.assign(new Event(type), {clientX, clientY: 110, pointerId: 1, isPrimary: true, button: 0}));
+      }
+      const y = targets[first] + 20;
+      for (const [x, top] of descentPositions([120, 110], [270, y - 5], (y - 110) / 10)) {
+        assert.equal(main.tick(), "held-still-0", target);
+        assert.equal(main.room.transform, "translate(" + x + " " + top + ")", target);
+      }
+      assert.equal(main.tick(), "landing-0");
+    }
   }
 });
 

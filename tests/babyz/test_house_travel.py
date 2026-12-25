@@ -285,6 +285,22 @@ class HousePageTests(unittest.TestCase):
         self.assertLess(html.index('document.addEventListener("babyz-picture-frame"'), html.index("function bindMovableToys("))
         self.assertEqual([tag["id"] for _, tag in Page(html).having("data-nursery-bottle")], ["nursery-milk-bottle"])
 
+    def test_one_set_of_touch_arrows_starts_hidden_for_the_whole_house(self):
+        output = self.root / "house.html"
+        self.write(output)
+        page = Page(output.read_text(encoding="utf-8"))
+        (_, secondary), = page.having("id", "house-right-tap")
+        self.assertEqual(secondary["aria-pressed"], "false")
+        (_, controls), = page.having("id", "house-car-controls")
+        self.assertIn("hidden", controls)
+        arrows = page.having("data-car-key")
+        self.assertEqual([attrs["data-car-key"] for _, attrs in arrows],
+                         ["ArrowLeft", "ArrowUp", "ArrowDown", "ArrowRight"])
+        for tag, attrs in arrows:
+            self.assertEqual(tag, "button")
+            self.assertTrue(attrs["aria-label"])
+            self.assertEqual(attrs["aria-pressed"], "false")
+
     def test_stock_house_keeps_one_browser_identity_in_both_layouts(self):
         from tests.babyz.test_adoption import OUTFITS
         (self.root / "baby.dat").write_bytes(OUTFITS.encode("cp1252"))
@@ -297,15 +313,24 @@ class HousePageTests(unittest.TestCase):
             self.assertRegex(panel["data-adoption-id"], "^[0-9a-f]{64}$")
             identities.add(panel["data-adoption-id"])
             (_, restore), = page.having("id", "babyz-restore-file")
+            self.assertIn(".lkv", restore["accept"].split(","))
             self.assertEqual(restore["data-house-first"], panel["data-adoption-id"])
             self.assertTrue(panel["data-adoption-name"])
-            for target in ("house-files", "house-settings", "house-babies"):
+            for target in ("house-files", "house-settings", "house-goto", "house-babies"):
                 (button, _), = page.having("popovertarget", target)
                 self.assertEqual(button, "button")
                 (_, menu), = page.having("id", target)
                 self.assertIn("popover", menu)
             self.assertEqual(len(page.having("id", "babyz-stock-form")), 1)
             self.assertEqual(len(page.having("id", "babyz-stock-name")), 1)
+            (_, members), = page.having("id", "babyz-stock-list")
+            self.assertEqual(members["aria-describedby"], "babyz-stock-editing")
+            (_, rename), = page.having("id", "babyz-stock-rename")
+            (_, other_name), = page.having("id", "babyz-stock-new-name")
+            self.assertIn("hidden", rename)
+            self.assertIn("disabled", other_name)
+            (_, editor), = page.having("id", "babyz-stock-editing")
+            self.assertEqual(editor["aria-live"], "polite")
             (_, portrait), = page.having("id", "babyz-stock-portrait")
             self.assertEqual((portrait["width"], portrait["height"]), ("200", "150"))
             self.assertIn("hidden", portrait)
@@ -327,6 +352,10 @@ class HousePageTests(unittest.TestCase):
             self.assertEqual(picker["accept"], ".baby,.babyz.json")
             (_, transfer), = page.having("id", "babyz-download-adoption")
             self.assertIn("disabled", transfer)
+            (_, recovery), = page.having("id", "babyz-restore-adoption")
+            self.assertIn("disabled", recovery)
+            (_, adoption_file), = page.having("id", "babyz-restore-adoption-file")
+            self.assertEqual(adoption_file["accept"], ".zip,application/zip")
             (_, native), = page.having("id", "babyz-export-baby")
             self.assertIn("hidden", native)
             self.assertIn("disabled", native)
@@ -362,6 +391,7 @@ class HousePageTests(unittest.TestCase):
         self.assertEqual(panel["data-adoption-name"], name)
         (_, restore), = page.having("id", "babyz-restore-file")
         (_, stock), = Page(storage_panel("Nursery", None, stock_house=True)).having("id", "babyz-storage")
+        self.assertNotIn(".lkv", restore["accept"].split(","))
         self.assertEqual(restore["data-house-first"], stock["data-adoption-id"])
         self.assertNotEqual(restore["data-house-first"], panel["data-adoption-id"])
         self.assertFalse(page.having("id", "babyz-stock-form"))
@@ -419,6 +449,8 @@ class HousePageTests(unittest.TestCase):
         sections = [(attrs["data-room"], "hidden" in attrs) for tag, attrs in page.tags if tag == "section" and
                     attrs.get("class") == "house-room"]
         self.assertEqual(sections, [(room, room != "Playroom") for room in ROOM_NAMES])
+        self.assertEqual([(tag, attrs["type"], attrs["data-go-to"]) for tag, attrs in page.having("data-go-to")],
+                         [("button", "button", room) for room in ROOM_NAMES])
         self.assertEqual([(attrs["data-room"], attrs["data-slide"]) for _, attrs in page.having("data-slide")],
                          [("Back Yard", "150,100,325,225,250,220,-26")])
         self.assertEqual([attrs["data-room"] for _, attrs in page.having("data-couch")], ["Family Room"])
@@ -928,6 +960,8 @@ class HousePageTests(unittest.TestCase):
             self.assertIn("hidden", page.having("id", control)[0][1])
         tag, target = page.having("id", "babyz-say-to")[0]
         self.assertEqual((tag, target["aria-label"], "hidden" in target), ("select", "Say to", True))
+        _, calls = page.having("id", "babyz-say-calls")[0]
+        self.assertEqual((calls["role"], calls["aria-label"], "hidden" in calls), ("group", "Call by name", True))
         tag, selector = page.having("id", "babyz-say-word")[0]
         self.assertEqual((tag, selector["aria-label"], "hidden" in selector), ("select", "Word to say", True))
         self.assertEqual(selector["aria-describedby"], "babyz-say-progress")

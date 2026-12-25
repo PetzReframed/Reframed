@@ -751,14 +751,25 @@ class RebuiltCribTests(unittest.TestCase):
         self.assertEqual(scripts["wakeLayers"], {"crib-wake-tummy-21": "before"})
         self.assertEqual(frames["table-483-1-0"]["data-states"], "27,27")
         self.assertEqual(frames["table-483-1-34"]["data-pickup-sequence"], "crib-lift-tummy-")
+        # The same page also uses these lifts to change position with a toy or after a walk.
+        self.assertEqual([frames[f"hold-7-9-{i}"].get("data-pickup-sequence") for i in range(18)],
+                         ["crib-lift-sit-"] * 8 + ["idle-lift-2-"] * 10)
+        self.assertEqual([frames[prefix + "0"].get("data-pickup-sequence")
+                          for prefix in ("hold-36-", "hold-602-", "drop-69-", "drop-588-")],
+                         ["idle-lift-2-"] * 3 + ["crib-lift-sit-"])
+        self.assertEqual([frames[f"walk-23-4-{i}"].get("data-pickup-sequence") for i in range(20)],
+                         ["crib-lift-back-"] * 9 + ["crib-lift-sit-"] * 11)
         for prefix, _, start, end, *_ in CRIB_GROUPS:
             with self.subTest(prefix=prefix):
                 first, last = FRAMES[prefix]
                 ids = [f"{prefix}{index}" for index in range(last - first + 1)]
                 self.assertEqual([frame for frame in ids if frame in frames], ids)
                 self.assertEqual(frames[ids[0]]["data-states"], f"{start},{end}")
-                lift = CRIB_LIFTS.get(end, frames["landing-0"]["data-pickup-sequence"])
-                self.assertEqual({frames[frame]["data-pickup-sequence"] for frame in ids}, {lift})
+                default = frames["landing-0"]["data-pickup-sequence"]
+                early = (len(ids) - 1) // 2
+                self.assertEqual([frames[frame]["data-pickup-sequence"] for frame in ids],
+                                 [CRIB_LIFTS.get(start, default)] * early +
+                                 [CRIB_LIFTS.get(end, default)] * (len(ids) - early))
         self.assertEqual(frames["landing-0"]["data-states"], "6,3")
 
     def test_house_crib_looks_gestures_and_cry_scripts(self):
