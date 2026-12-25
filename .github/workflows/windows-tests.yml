@@ -23,7 +23,6 @@ on:
       - 'tests/petz/windows-acm-fixture.mjs'
       - 'tests/petz/windows-acm.test.mjs'
       - 'tools/shared/required-node-test.mjs'
-      - 'web/content/ui-en.json'
       - 'web/package.json'
       - 'web/petz/browser-acm-platform.js'
       - 'web/petz/browser-bitmap-description.js'

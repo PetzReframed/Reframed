@@ -27,6 +27,10 @@ jobs:
     timeout-minutes: 20
     outputs:
       image: ${{ steps.scope.outputs.image }}
+      image_petz: ${{ steps.scope.outputs.image_petz }}
+      image_oddballz: ${{ steps.scope.outputs.image_oddballz }}
+      image_babyz: ${{ steps.scope.outputs.image_babyz }}
+      image_pet_picture: ${{ steps.scope.outputs.image_pet_picture }}
     steps:
       - name: Check out changelogs and image selection inputs
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,6 +42,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /.gitattributes
+            /compose.yaml
             /tools/shared/pr_image_scope.py
             /tools/shared/check_changelog.py
             /server/__init__.py
@@ -76,13 +81,13 @@ jobs:
             /tools/
             /wasm/
             /web/
-      # Use the same path decision for Docker smoke checks, image verification and publication.
-      - name: Decide whether the production image checks are needed
+      # Use the same path decision for source sections, Docker smoke checks, image verification and publication.
+      - name: Decide which source and production image checks are needed
         id: scope
         run: python3 tools/shared/pr_image_scope.py --event "$GITHUB_EVENT_PATH"
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: &game_checks steps.scope.outputs.docs_only != 'true' && (github.event_name != 'schedule' || steps.scope.outputs.image == 'true')
+        if: &game_checks steps.scope.outputs.source_checks == 'true' && (github.event_name != 'schedule' || steps.scope.outputs.image == 'true')
         with:
           node-version: '26'
           cache: npm
@@ -93,11 +98,15 @@ jobs:
           python-version: '3.15'
           cache: pip
           cache-dependency-path: tests/shared/requirements.txt
-      - name: Build and reproduce committed runtime dependencies
+      - name: Install Node runtime dependencies
         if: *game_checks
+        run: npm ci --ignore-scripts
+      - name: Verify committed WebAssembly kernels
+        if: steps.scope.outputs.source_checks == 'true' && (github.event_name != 'schedule' || steps.scope.outputs.image == 'true') && steps.scope.outputs.run_wasm == 'true'
+        run: npm run verify:wasm
+      - name: Verify vendored fflate source and license
+        if: steps.scope.outputs.source_checks == 'true' && (github.event_name != 'schedule' || steps.scope.outputs.image == 'true') && steps.scope.outputs.run_fflate == 'true'
         run: |
-          npm ci --ignore-scripts
-          npm run verify:wasm
           npm run vendor:fflate
           git diff --exit-code -- web/vendor/fflate.js web/vendor/fflate.LICENSE
       - name: Summarize install-free test migration
@@ -117,42 +126,61 @@ jobs:
 
       # Report independent test failures together. Packaging still requires every step to succeed.
       - name: Shared, server and desktop Python tests
-        if: &unit_checks steps.test_dependencies.outcome == 'success' && !cancelled()
+        if: steps.test_dependencies.outcome == 'success' && !cancelled() && steps.scope.outputs.run_shared == 'true'
         env: &test_environment
           PETZ_CRASH_REPORTS_ENABLED: 'false'
         run: python -m tools.shared.ci_unittest --manifest tests/shared/python-suites.txt
       - name: Petz Python tests
-        if: *unit_checks
+        if: steps.test_dependencies.outcome == 'success' && !cancelled() && steps.scope.outputs.run_petz == 'true'
         env: *test_environment
         run: python -m tools.shared.ci_unittest --manifest tests/petz/python-suites.txt
       - name: Oddballz Python tests
-        if: *unit_checks
+        if: steps.test_dependencies.outcome == 'success' && !cancelled() && steps.scope.outputs.run_oddballz == 'true'
         env: *test_environment
         run: python -m tools.shared.ci_unittest --manifest tests/oddballz/python-suites.txt
       - name: Babyz Python tests
-        if: *unit_checks
+        if: steps.test_dependencies.outcome == 'success' && !cancelled() && steps.scope.outputs.run_babyz == 'true'
         env: *test_environment
         run: python -m tools.shared.ci_unittest --manifest tests/babyz/python-suites.txt
       - name: Authored Python fixtures
-        if: *unit_checks
-        env: *test_environment
+        if: steps.test_dependencies.outcome == 'success' && !cancelled() && (steps.scope.outputs.run_petz == 'true' || steps.scope.outputs.run_oddballz == 'true' || steps.scope.outputs.run_babyz == 'true')
+        env:
+          PETZ_CRASH_REPORTS_ENABLED: 'false'
+          PETZ_TEST_AREAS: ${{ steps.scope.outputs.test_areas }}
         run: python -m tests.petz.authored_fixtures
       - name: Required cases in mixed asset suites
-        if: *unit_checks
+        if: steps.test_dependencies.outcome == 'success' && !cancelled() && steps.scope.outputs.run_oddballz == 'true'
         env: *test_environment
         run: bash tests/oddballz/authored-fixtures-ci.sh
       - name: Component tests with optional asset comparisons
-        if: *unit_checks
-        env: *test_environment
+        if: steps.test_dependencies.outcome == 'success' && !cancelled() && (steps.scope.outputs.run_shared == 'true' || steps.scope.outputs.run_petz == 'true' || steps.scope.outputs.run_oddballz == 'true')
+        env:
+          PETZ_CRASH_REPORTS_ENABLED: 'false'
+          TEST_AREAS: ${{ steps.scope.outputs.test_areas }}
         run: |
           mapfile -t component_tests < tests/shared/component-suites.txt
           (( ${#component_tests[@]} > 0 ))
+          if [[ -n "${TEST_AREAS:-}" ]]; then
+            filtered=()
+            for suite in "${component_tests[@]}"; do
+              area=${suite#tests/}
+              area=${area%%/*}
+              if [[ ",$TEST_AREAS," == *",$area,"* ]]; then
+                filtered+=("$suite")
+              fi
+            done
+            component_tests=("${filtered[@]}")
+          fi
+          if (( ${#component_tests[@]} == 0 )); then
+            echo "No optional component suites in selected areas ($TEST_AREAS)."
+            exit 0
+          fi
           node --test --test-concurrency=2 \
             --test-reporter=spec --test-reporter-destination=stdout \
             --test-reporter=./tools/shared/node-component-skips.mjs --test-reporter-destination="$RUNNER_TEMP/component-skips.jsonl" \
             "${component_tests[@]}"
       - name: Keep Node component skip records
-        if: always() && !cancelled() && steps.scope.outputs.docs_only != 'true' && (github.event_name != 'schedule' || steps.scope.outputs.image == 'true')
+        if: always() && !cancelled() && steps.scope.outputs.source_checks == 'true' && (github.event_name != 'schedule' || steps.scope.outputs.image == 'true')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: component-skips
@@ -160,14 +188,30 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Component tests with generated fixtures
-        if: *unit_checks
+        if: steps.test_dependencies.outcome == 'success' && !cancelled() && (steps.scope.outputs.run_shared == 'true' || steps.scope.outputs.run_petz == 'true' || steps.scope.outputs.run_oddballz == 'true' || steps.scope.outputs.run_babyz == 'true')
         env:
           PETZ_CRASH_REPORTS_ENABLED: 'false'
           REQUIRED_NODE_TEST: '.+'
           REQUIRED_NODE_TEST_NO_SKIPS: '1'
+          TEST_AREAS: ${{ steps.scope.outputs.test_areas }}
         run: |
           mapfile -t required_tests < tests/shared/required-component-suites.txt
           (( ${#required_tests[@]} > 0 ))
+          if [[ -n "${TEST_AREAS:-}" ]]; then
+            filtered=()
+            for suite in "${required_tests[@]}"; do
+              area=${suite#tests/}
+              area=${area%%/*}
+              if [[ ",$TEST_AREAS," == *",$area,"* ]]; then
+                filtered+=("$suite")
+              fi
+            done
+            required_tests=("${filtered[@]}")
+          fi
+          if (( ${#required_tests[@]} == 0 )); then
+            echo "No required component suites in selected areas ($TEST_AREAS)."
+            exit 0
+          fi
           REQUIRED_NODE_TEST_FILES="$(printf '%s\n' "${required_tests[@]}")"
           export REQUIRED_NODE_TEST_FILES
           node --test --test-concurrency=2 \
@@ -176,12 +220,12 @@ jobs:
             "${required_tests[@]}"
 
       - name: Compile optional release copy
-        if: *game_checks
+        if: steps.scope.outputs.source_checks == 'true' && (github.event_name != 'schedule' || steps.scope.outputs.image == 'true') && steps.scope.outputs.run_release == 'true'
         run: |
           python -m tools.shared.build_release
           python -m tools.shared.build_release --check
       - name: Package committed canonical engine
-        if: (github.event_name != 'pull_request' || steps.scope.outputs.docs_only != 'true') && (github.event_name != 'schedule' || steps.scope.outputs.image == 'true')
+        if: (github.event_name != 'pull_request' || (steps.scope.outputs.source_checks == 'true' && steps.scope.outputs.run_package == 'true')) && (github.event_name != 'schedule' || steps.scope.outputs.image == 'true')
         run: python tools/shared/build_game_artifact.py --out build/game-artifact
       - name: Record trusted Mods artifact coordinates
         if: github.event_name != 'pull_request' && (github.event_name != 'schedule' || steps.scope.outputs.image == 'true')
@@ -205,6 +249,21 @@ jobs:
       - name: Validate container configuration
         if: steps.scope.outputs.image == 'true'
         run: docker compose config --quiet
+      - name: Check out documentation when tracked files were removed or renamed
+        if: steps.scope.outputs.wiki_links == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .ci-wiki-check
+          persist-credentials: false
+          filter: blob:none
+          sparse-checkout: |
+            docs
+            .github/wiki
+      - name: Validate documentation links after file removal or rename
+        if: steps.scope.outputs.wiki_links == 'true'
+        run: |
+          trap 'rm -rf "$GITHUB_WORKSPACE/.ci-wiki-check"' EXIT
+          python3 -I -m unittest discover -s .ci-wiki-check/.github/wiki -p 'test_*.py'
       # PR outputs are test results only, never a trusted downstream engine artifact.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name != 'pull_request' && (github.event_name != 'schedule' || steps.scope.outputs.image == 'true')
@@ -220,7 +279,7 @@ jobs:
 
   # --- 2. Production container validation (PR / non-publishing branch) ---
   image:
-    # Pull requests (and manual runs of another branch) build the production image and run every check on it.
+    # Pull requests (and manual runs of another branch) build the production image and run affected checks on it.
     # Read-only token and nothing inherited: no registry login, no push, no package API call.
     needs: source
     if: >-
@@ -234,6 +293,10 @@ jobs:
     uses: ./.github/workflows/game-container.yml
     with:
       publish: false
+      check_petz: ${{ needs.source.outputs.image_petz == 'true' }}
+      check_oddballz: ${{ needs.source.outputs.image_oddballz == 'true' }}
+      check_babyz: ${{ needs.source.outputs.image_babyz == 'true' }}
+      check_pet_picture: ${{ needs.source.outputs.image_pet_picture == 'true' }}
 
   # --- 3. Trusted production publication and desktop release ---
   publish:
