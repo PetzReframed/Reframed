@@ -68,6 +68,7 @@ import { createNativeMusicBox } from "./native-music-box.js";
 import { createNativeToyUpdateVirtuals } from "./native-toy-update-virtuals.js";
 import {isNativeKitchenCabinetTable,isNativeKitchenCabinetHostTable} from './native-kitchen-cabinet.js';
 import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
+import {NATIVE_DOOR_TABLES} from './native-adoption-door.js';
 import {hasNativeParticleChecks} from './native-weather-dormancy.js';
 
 // 4c1fd0 Add/4c21c0 Remove, 4cda10 ordinals and reached41b990(flags2)
@@ -103,8 +104,10 @@ function isCanonicalUnavailableTable(table) {
   if (!table || typeof table !== "object") return false;
   if (knownUnavailableTables.has(table)) return true;
   const canonical = table === NATIVE_FOOTPRINT_TABLES.root ||
+    table === NATIVE_DOOR_TABLES.root || table === NATIVE_MINI_GAME_TABLES.root ||
     isNativeBreedVtable(table) || Boolean(nativeWeatherParticleKind(table)) ||
-    isNativeFamilyRoomModuleToyRoot(table) ||
+    isNativeFamilyRoomModuleToyRoot(table) || Boolean(nativeFamilyRoomToyKind(table)) ||
+    isNativeUtilitySpriteSubclass(table) ||
     table === NATIVE_MOUSE_SPRITE_TABLES.root || isNativeCaseTable(table) ||
     Boolean(nativeFamilyRoomBackgroundKind(table)) || isNativeLairTable(table) ||
     table === NATIVE_HART_TABLES.root || table === NATIVE_CURSOR_TABLES.root ||
@@ -114,8 +117,19 @@ function isCanonicalUnavailableTable(table) {
     Boolean(nativeAdoptionBallKind(table)) || isNativeEnchantedBoxTable(table) ||
     Boolean(nativeNurseryPropKind(table)) || Boolean(nativeKitchenPropKind(table)) ||
     isNativeKitchenCabinetTable(table) || Boolean(nativeEditorOutlineKind(table));
-  if (canonical && Object.isFrozen(table)) knownUnavailableTables.add(table);
-  return canonical;
+  if (canonical) {
+    if (Object.isFrozen(table)) {
+      const desc = Object.getOwnPropertyDescriptor(table, "address");
+      if (desc === undefined || "value" in desc) knownUnavailableTables.add(table);
+    }
+    return true;
+  }
+  const addressDesc = Object.getOwnPropertyDescriptor(table, "address");
+  if (addressDesc !== undefined && "value" in addressDesc && UNAVAILABLE_ADDRESSES.has(addressDesc.value)) {
+    if (Object.isFrozen(table)) knownUnavailableTables.add(table);
+    return true;
+  }
+  return false;
 }
 const object = (value, name) => {
   if (!value || typeof value !== "object" || Array.isArray(value)) fail(name);
@@ -555,10 +569,12 @@ export function createNativeSceneMembership(world) {
     return (signed(vector.field4) - before) | 0;
   }
   // Snapshot the same depth-first order as enumerate. With Fast weather,
-  // parked particles are available and have no child Host.
+  // parked and falling weather particles with no child Host read their
+  // availability and store their ordinal directly on their bytes.
   // A direct heap-record scene's +114/+110 and pointer slots as last read are
-  // kept across null slots and parked particles and read again after any other child.
-  function walk(scene, list, datas, dormancy, hasParkedData) {
+  // kept across null slots and fast-pathed weather particles and read again
+  // after any other child.
+  function walk(scene, list, datas, dormancy, hasParkedData, hasParticleData) {
     object(scene, "enumerated Host");
     if (signed(scene.field114) === 0) return;
     const direct = nativeHeapRecordHasDirectFields(scene, SCENE_FIELDS);
@@ -574,7 +590,13 @@ export function createNativeSceneMembership(world) {
       const child = slots !== null && i < slots.count ? slots.read(i * 4) : at(storage, i);
       if (nil(child)) continue;
       if (dormancy !== null) {
-        if (hasParkedData) {
+        if (hasParticleData) {
+          const pData = dormancy.particleData(child);
+          if (pData !== undefined && pData.byteLength >= 0x3c84 && pData.getUint8(0x3438) === 0) {
+            if (pData.getUint8(0x1c8) === 0) { list.push(child); datas.push(pData); }
+            continue;
+          }
+        } else if (hasParkedData) {
           const data = dormancy.parkedData(child);
           if (data !== undefined) { list.push(child); datas.push(data); continue; }
         } else if (dormancy.parked(child)) {
@@ -588,7 +610,7 @@ export function createNativeSceneMembership(world) {
         if (datas !== null) datas.push(undefined);
       }
       const nested = object(state(at(scene.field110, i)).field3430, "constructed nested Host");
-      if (byte(nested.flag8) !== 0) walk(nested, list, datas, dormancy, hasParkedData);
+      if (byte(nested.flag8) !== 0) walk(nested, list, datas, dormancy, hasParkedData, hasParticleData);
     }
   }
   function collectSnapshot(scene, vector) {
@@ -632,13 +654,15 @@ export function createNativeSceneMembership(world) {
       // Borrow those actors in order, completing the walk before any stores.
       // Custom allocators and availability callbacks keep the native vectors.
       const weather = world?.nativeWeatherDormancy;
-      const dormancy = weather?.count ? weather : null;
+      const dormancy = weather && weather.enabled !== false && (weather.hasParticles || weather.count > 0) ? weather : null;
       if (dormancy || (canBorrowNativeSnapshot(nativeRuntimeMemoryFor(output.field0), world) &&
           world.isNativeSceneActorUnavailable === undefined)) {
         const list = [];
         if (dormancy !== null) {
           const datas = [];
-          walk(current, list, datas, dormancy, typeof dormancy.parkedData === "function");
+          const hasParticleData = world.isNativeSceneActorUnavailable === undefined &&
+            typeof dormancy.particleData === "function" && hasNativeParticleChecks(world);
+          walk(current, list, datas, dormancy, typeof dormancy.parkedData === "function", hasParticleData);
           for (let i = 0; i < list.length; i++) {
             const data = datas[i];
             if (data !== undefined) {
@@ -647,7 +671,7 @@ export function createNativeSceneMembership(world) {
             } else state(list[i]).field3b94 = i;
           }
         } else {
-          walk(current, list, null, null, false);
+          walk(current, list, null, null, false, false);
           for (let i = 0; i < list.length; i++) state(list[i]).field3b94 = i;
         }
       } else {

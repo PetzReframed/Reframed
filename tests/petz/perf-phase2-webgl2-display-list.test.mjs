@@ -277,5 +277,17 @@ test('finalizeBallzScenePose supports unowned browser global byte views and embe
  assert.equal(unpacked.furs[0].variants.filter(Boolean).length,11);
  const compiled=compileBallzScenePrimitives(unpacked,0.5);
  assert.ok(compiled&&compiled.primCount>0);
+
+ // Standalone 3D toy and Mouse LnZ allocations are 0x1e274 bytes (max read is 0x1da70 + 512 * 4 = 0x1e270).
+ const toyModel=heap.registerStaticStorage(new Uint8Array(0x1e274));
+ const tmd=new DataView(toyModel.buffer);
+ tmd.setInt32(0x74,0,true);
+ tmd.setInt32(0x8a0,-1,true);tmd.setInt32(0x8a4,-1,true);
+ tmd.setInt32(0x8a8,-1,true);tmd.setInt32(0x8ac,-1,true);
+ tmd.setInt32(0xd7d4,25,true);
+ tmd.setInt32(0xefd4,-1,true);
+ const toyBallz=Object.assign(heap.registerStaticStorage(new Uint8Array(0xb220)),{field184:toyModel,field150:1,field10c0:0,field10dc:texList,field9cc:new Int32Array(0)});
+ const toyBefore=snapshotBallzSceneBeforeDraw(world,heap,toyBallz,dest,state);
+ assert.ok(toyBefore,'snapshotBallzSceneBeforeDraw accepts 0x1e274 standalone toy LnZ allocations');
 });
 

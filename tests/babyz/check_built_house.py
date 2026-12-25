@@ -64,6 +64,10 @@ def check_menu_bar(page):
         return fits && panel.scrollWidth <= panel.clientWidth + 1;
     }""")
     page.keyboard.press("Escape")
+    page.locator("#house-web-button").click()
+    expect(page.locator('#house-web-games a[href="/games/"]')).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator("#house-web")).to_be_hidden()
 
 
 def name_baby(page, role):

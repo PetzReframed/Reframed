@@ -1,6 +1,6 @@
 import {isNativeEditorDrawPortTable} from './native-editor-area-tables.js';
 import {readDiscardedSpritePalette} from '../shared/browser-palette-platform.js';
-import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
+import {nativeRuntimeMemoryFor, nativeRuntimeSpan} from '../shared/native-runtime-memory.js';
 import { createNativeTextureDrawing } from "./native-texture-drawing.js";
 import { blitNativeTextureSpritePixels, fixedSpriteDataView } from "./native-texture-sprite-pixels.js";
 
@@ -39,7 +39,7 @@ function entryOf(entries, index) {
 const entry = (shared, index) => entryOf(record(shared).field84, index);
 // The entry array (+84) is read once per selection: nothing runs between the
 // reads of the walk, so each reload would return the same array (rain pass).
-function select(shared, frame) {
+function select(shared, frame, out = null) {
   const count = unsigned(record(shared).field88);
   let index = 1, entries;
   while (index < count) {
@@ -50,7 +50,9 @@ function select(shared, frame) {
   const sprite = entryOf(entries === undefined ? shared.field84 : entries, index - 1);
   if (index === count &&
       (frame >>> 0) >= ((unsigned(sprite.field14) + unsigned(sprite.field1c)) >>> 0)) return null;
-  return { index: index - 1, frame: (frame - unsigned(sprite.field14)) | 0 };
+  const relFrame = (frame - unsigned(sprite.field14)) | 0;
+  if (out !== null) { out.index = index - 1; out.frame = relFrame; return out; }
+  return { index: index - 1, frame: relFrame };
 }
 
 export function createNativeTextureSprite(world, views) {
@@ -73,8 +75,8 @@ export function createNativeTextureSprite(world, views) {
     return output;
   }
   // rectangle's body, returning its selection for draw (435540, below).
-  function bounds(shared, output, frame) {
-    const selected = select(shared, Math.max(short(frame), 0));
+  function bounds(shared, output, frame, selectionOut = null) {
+    const selected = select(shared, Math.max(short(frame), 0), selectionOut);
     if (selected) frameRectangle(entry(shared, selected.index), output, selected.frame);
     else { record(output).field0 = 0; output.field4 = 0; output.field8 = 0; output.fieldc = 0; }
     return selected;
@@ -90,18 +92,42 @@ export function createNativeTextureSprite(world, views) {
       return call("blitNativeBitmapSpriteFrame", sprite, frame, surface, area, sourcePoint);
     }
     const source = views ?? (drawing ??= createNativeTextureDrawing(world));
-    return blitNativeTextureSpritePixels(typeof source.held === "function" ? source.held() : source,
-      sprite, frame, surface, area, sourcePoint, world?.desktopSpriteCoverage,clipPixels,world?.nativePetPalettes?.spriteTable?world:null);
+    const handle = typeof source.held === "function" ? source.held() : source;
+    try {
+      return blitNativeTextureSpritePixels(handle,
+        sprite, frame, surface, area, sourcePoint, world?.desktopSpriteCoverage,clipPixels,world?.nativePetPalettes?.spriteTable?world:null);
+    } finally {
+      if (handle !== source && typeof source.releaseHeld === "function") source.releaseHeld(handle);
+    }
   }
   // chosen: the selection draw's bounds made for owner shared, passed only
   // when only reads ran since; for the same owner and a frame that is not
   // negative select reads the same values again and returns the same.
+  let cachedClipSurface = null, cachedClipSpan = null;
   function drawClipped(bitmap, frame, surface, area, sourcePoint, shared, chosen, clipPixels=false) {
     const owner = record(bitmap).field148, at = short(frame);
     const selected = chosen !== undefined && owner === shared && at >= 0 ? chosen : select(owner, at);
     if (!selected) return;
-    const memory=nativeRuntimeMemoryFor(surface),table=memory?memory.readPointer(surface,0):surface?.field0;
-    const castSurface = world?.castNativeTextureSpriteSurface===undefined&&memory&&(table?.address===0x5aa34c||isNativeEditorDrawPortTable(table))
+    const selectedIndex = selected.index, selectedFrame = selected.frame;
+    let span;
+    if (surface === cachedClipSurface && cachedClipSpan !== null && !cachedClipSpan.life.freed && cachedClipSpan.direct() && (!cachedClipSpan.backed || surface.backing === cachedClipSpan.held)) {
+      span = cachedClipSpan;
+    } else {
+      span = nativeRuntimeSpan(surface);
+      if (span !== null && !span.life.freed && span.direct() && span.offset === 0 && span.length >= 4 && !(span.bytes.byteOffset & 3)) {
+        cachedClipSurface = surface; cachedClipSpan = span;
+      } else span = null;
+    }
+    let owned, table;
+    if (span !== null) {
+      owned = true;
+      table = (span.resolveWord ?? span.resolvePointer)(span.data.getUint32(0, true));
+    } else {
+      const memory = nativeRuntimeMemoryFor(surface);
+      owned = Boolean(memory);
+      table = memory ? memory.readPointer(surface, 0) : surface?.field0;
+    }
+    const castSurface = world?.castNativeTextureSpriteSurface===undefined&&owned&&(table?.address===0x5aa34c||isNativeEditorDrawPortTable(table))
       ? surface : pointer(call("castNativeTextureSpriteSurface", surface, 0, 0x63e178, 0x63e198, 0));
     const alias=world.nativeTextureSpritePalette,palette=alias===undefined?world.global6626a8:alias;
     const paletteRead=world.getNativeTextureSpritePaletteEntries===undefined?"getPaletteEntries":"getNativeTextureSpritePaletteEntries";
@@ -110,7 +136,7 @@ export function createNativeTextureSprite(world, views) {
     if(readDiscardedSpritePalette(world[paletteRead],world,handle)?.then)fail(`synchronous ${paletteRead}`);
     // The native tail reloads the owner and entry after BOTH reentrant calls,
     // but retains the previously selected index and relative frame.
-    blit(entry(bitmap.field148, selected.index), selected.frame, castSurface, area, sourcePoint, clipPixels);
+    blit(entry(bitmap.field148, selectedIndex), selectedFrame, castSurface, area, sourcePoint, clipPixels);
   }
   return { rectangle, bounds, frameRectangle, drawClipped, blit };
 }

@@ -440,6 +440,12 @@ class HousePageTests(unittest.TestCase):
         html = output.read_text(encoding="utf-8")
         page = Page(html)
         self.assertIn("<title>Babyz House</title>", html)
+        self.assertIn('<meta property="og:title" content="Babyz Reframed">', html)
+        self.assertIn('<meta property="og:image" content="/babyz/icons/icon-512.png">', html)
+        self.assertIn('<link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,', html)
+        self.assertIn('<link rel="apple-touch-icon" href="data:image/png;base64,', html)
+        self.assertIn('<p id="house-web-games" hidden><a href="/games/">Choose another game</a></p>', html)
+        self.assertIn('href="https://discord.com/invite/6YS8SAqZsV"', html)
         for name, checked in (("sounds", True), ("area-sounds", True), ("front-sounds", False)):
             (tag, control), = page.having("id", "babyz-" + name)
             self.assertEqual((tag, control["type"], "checked" in control), ("input", "checkbox", checked))

@@ -18,6 +18,10 @@
     },
     {
       "type": "add",
+      "message": "Babyz Reframed is now open in the game chooser. Adopt a baby or twins or bring back an original .baby save, invite up to three babies with Play Together across all seven rooms, feed them in the Kitchen, dress them from the closets, play records in the Family Room, practice words with Voice Rec and keep snapshots in each Baby Book."
+    },
+    {
+      "type": "add",
       "message": "Added Petz GIF Maker to the Tools list below the game cards. Drop a Petz 4, Petz 5 or Reframed .pet file (with optional Hex breed, palette and texture files) to preview animations, browse all species clips, add camera sway or a 360-degree spin, pick expressions and blinking, choose a transparent or solid background with optional ground shadow, and download an animated GIF locally."
     }
   ]
