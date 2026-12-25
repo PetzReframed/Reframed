@@ -1,6 +1,6 @@
 # Babyz Nursery
 
-[Build and play the seven-room house](assets.md) from a fresh checkout. On a server that [offers Babyz in the game chooser](assets.md#offer-the-house-in-the-game-chooser), select **Play in browser**. Other servers show **Coming soon**.
+[Build and play the seven-room house](assets.md) from a fresh checkout, or open **Babyz Reframed** from the [game chooser](assets.md#offer-the-house-in-the-game-chooser) and select **Play in browser**. Servers with `BABYZ_ENABLED=false` and no built house show **Coming soon**.
 
 Open **Babyz**, enter a name, choose a look and press **Save**. Choose [Go To](travel.md#go-to) or press the house on the [corner bar](travel.md#the-button-bar) to change rooms. Hold a toy out to the baby or drag the baby to a new spot. **Help** suggests things to try in the current room. Open a baby's card to see what they want now, which toys and foods they like, and which skills to practice next.
 
@@ -41,7 +41,7 @@ The [Reframed project board](https://github.com/orgs/PetzReframed/projects/1) tr
 
 | Area | What works in the house | What remains |
 | --- | --- | --- |
-| [Game chooser](https://github.com/PetzReframed/Reframed/issues/39) | Enable the packaged house with [BABYZ_ENABLED](assets.md#offer-the-house-in-the-game-chooser). Open tabs can still load assets from the last two distinct builds. | After three newer builds, an older tab can still [make a backup](bugs/port/long-running-backup.md) but may need a reload for pictures and sounds. |
+| [Game chooser](https://github.com/PetzReframed/Reframed/issues/39) | Enabled by default through [BABYZ_ENABLED](assets.md#offer-the-house-in-the-game-chooser). Open tabs can still load assets from the last two distinct builds. | After three newer builds, an older tab can still [make a backup](bugs/port/long-running-backup.md) but may need a reload for pictures and sounds. |
 | [Nursery furnishings](https://github.com/PetzReframed/Reframed/issues/31) | [Nursery props](nursery.md), the Milk Bottle and a camera photo on the wall persist across reloads. The shelf checks cover toy order and hit areas at both original room sizes. | Compare clipping and grab points when toys overlap in a running original game. |
 | [Appearance](https://github.com/PetzReframed/Reframed/issues/32) | All sixteen stock forms have seeded sizes, colors, hair and brows. Matching imports can keep changes to the head, eyes, body proportions, eyelashes, paint, hair and textures. | Compare silhouette, gaze, eyelids and motion against frames from a running original game. |
 | [Pickup and landing](https://github.com/PetzReframed/Reframed/issues/33) | Carry a baby by mouse or touch. The grip stays within reach near the edges. When you take a toy with the mouse, [the hand closes around it](toys.md#the-hand-and-a-toy). After a drop, the baby can crawl, follow a toy or join another baby. | Compare grip offsets, landing cues and collisions in a running original game. |

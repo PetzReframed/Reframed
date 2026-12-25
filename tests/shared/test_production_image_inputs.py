@@ -809,11 +809,13 @@ class ImageInputsTests(unittest.TestCase):
         run = workflow[build:workflow.index('docker push')]
         self.assertNotIn('BABYZ_HOUSE_DIR=', run)
         self.assertNotIn('src=$READY_WORK/babyz/', run)
-        enabled = run.index('PETZ_GAME_CHOOSER=true -e BABYZ_ENABLED=true')
-        self.assertIn('babyz-soon', run[:enabled])
+        disabled = run.index('PETZ_GAME_CHOOSER=true -e BABYZ_ENABLED=false')
+        default_on = run.index('start_image -e PETZ_GAME_CHOOSER=true\n')
+        self.assertLess(disabled, default_on)
+        self.assertIn('babyz-soon', run[disabled:default_on])
         play = run.index('-m tests.babyz.check_built_house --url')
-        self.assertLess(enabled, play)
-        self.assertLess(play, run.index('PETZ_GAME_CHOOSER=false -e BABYZ_ENABLED=true'))
+        self.assertLess(default_on, play)
+        self.assertLess(play, run.index('start_image -e PETZ_GAME_CHOOSER=false\n'))
 
     def test_private_image_checks_the_retail_oddballz_bundle_in_both_chooser_modes(self):
         workflow = (ROOT / '.github/workflows/game-container.yml').read_text()

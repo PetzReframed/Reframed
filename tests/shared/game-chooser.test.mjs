@@ -1,6 +1,6 @@
 // The game chooser (web/games/index.html, chooser.css, chooser.js): the page a deployment with PETZ_GAME_CHOOSER=true
-// serves at /games/. Each tile of a playable game is a plain link to its game's page and works without the script; a game
-// not yet open to players (Babyz) has a greyed card that is no link.
+// serves at /games/. Each tile of a playable game is a plain link to its game's page and works without the script; when
+// Babyz is disabled or unbuilt, the static fallback has a greyed card that is no link.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -77,7 +77,7 @@ test('the chooser loads only local resources and has no inline scripts or styles
 
 test('a link preview of the chooser is the site\'s: its own title and description, the picture, card and colour of Petz 5\'s',()=>{
  const preview=source=>source.split(/\r?\n/).filter(line=>/<meta (?:name="(?:description|twitter:card|theme-color)"|property="og:)/.test(line)).map(line=>line.trim());
- const own=preview(html),petz=preview(read('petz/index.html')),description='Play Petz Reframed and Oddballz Reframed in your browser or download them for your desktop.';
+ const own=preview(html),petz=preview(read('petz/index.html')),description='Play Petz Reframed, Oddballz Reframed and Babyz Reframed in your browser, or download Petz and Oddballz for your desktop.';
  assert.equal(own.length,12);
  assert.deepEqual(own.filter(line=>!petz.includes(line)),[`<meta name="description" content="${description}">`,'<meta property="og:title" content="Reframed">',`<meta property="og:description" content="${description}">`]);
  assert.ok(own.includes('<meta property="og:site_name" content="Reframed">'));
