@@ -1,6 +1,7 @@
 #![cfg_attr(all(not(debug_assertions), target_os = "windows"), windows_subsystem = "windows")]
 mod updates;
 mod asset_editor;
+mod dialog;
 mod update_settings;
 mod resources;
 mod rehoming;
@@ -50,7 +51,7 @@ fn server_headers(response: &mut Response, path: &str) {
     headers.insert("cross-origin-resource-policy", HeaderValue::from_static("same-origin"));
     headers.insert("x-content-type-options", HeaderValue::from_static("nosniff"));
     let private = path.starts_with("/__desktop_editor/") || path.starts_with("/api/rehoming/") || path == "/__desktop/rehoming/origin"
-        || path == "/api/crash-reports" || path == "/__desktop/reports/origin";
+        || path == "/api/crash-reports" || path == "/__desktop/reports/origin" || path == "/__desktop/dialog";
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static(if private { "no-store" } else { "no-cache" }));
     let content_type = match path {
         "/api/health" | "/api/runtime-config" | "/api/native-help" |
@@ -75,7 +76,7 @@ fn main() {
     let overlay_smoke = cfg!(any(windows, target_os = "macos")) && std::env::args().any(|arg| arg == "--desktop-overlay-smoke");
     let saver_probe = cfg!(windows) && std::env::args().any(|arg| arg == "--desktop-saver-activation-test");
     let smoke = overlay_smoke || saver_probe || std::env::args().any(|arg| arg == "--smoke-test");
-    let builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init())
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build());
     builder.setup(move |app| {
         if smoke {
@@ -178,6 +179,8 @@ fn main() {
         let input = desktop_input::DesktopInput::default();
         #[cfg(any(target_os = "macos", target_os = "linux", windows))]
         let routes = if game == "petz" { input.serve(routes, app.handle().clone(), origin.clone()) } else { routes };
+        #[cfg(target_os = "macos")]
+        let routes = dialog::serve(routes, app.handle().clone(), &origin);
         let service = routes
             .route("/", get(redirect))
             .route("/games/", get(redirect))
@@ -331,6 +334,8 @@ fn main() {
                 }
                 true
             });
+        #[cfg(target_os = "macos")]
+        { window = window.initialization_script(dialog::webview_script(&origin)); }
         if game == "petz" {
             window = window.transparent(true);
             if editor_enabled {

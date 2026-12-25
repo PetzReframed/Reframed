@@ -243,6 +243,7 @@ jobs:
             cargo test --release --locked --features custom-protocol "${native_target[@]}" native_resources_
             cargo test --release --locked --features custom-protocol "${native_target[@]}" voice_install_
             cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_update_
+            cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_dialog_
             cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_fullscreen::tests
             cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_rehoming_
             cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_reports_
