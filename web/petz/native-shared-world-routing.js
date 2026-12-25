@@ -150,6 +150,24 @@ const genericAlpoId = actor => {
 const fail = name => { throw new Error(`Native shared world routing requires ${name}.`); };
 // Family Room toy Host kinds whose update phase runs as a task.
 const TASK_TOY_HOST_KINDS = new Set(['jackolantern','fleacircus','paintcan','paintbrush','fishfood','goldfishbowl','goldfish','xmaslight','medicine','dogbed','skateboard','vacuum','carpet','plane','redcar','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled']);
+const DONE_RESULT = Object.freeze({ value: undefined, done: true });
+const DONE_TASK = Object.freeze({
+  next() { return DONE_RESULT; },
+  throw(error) { throw error; },
+  return(value) { return { value, done: true }; },
+  [Symbol.iterator]() { return this; },
+});
+function toSyncTask(value) {
+  if (value === undefined) return DONE_TASK;
+  if (value !== null && typeof value === 'object' && typeof value.next === 'function' && typeof value.throw === 'function') return value;
+  let done = false;
+  return {
+    next() { if (done) return DONE_RESULT; done = true; return { value, done: true }; },
+    throw(error) { done = true; throw error; },
+    return(v) { done = true; return { value: v, done: true }; },
+    [Symbol.iterator]() { return this; },
+  };
+}
 const nil = value => value === null || value === 0;
 const signed = value => {
   if (!Number.isInteger(value) || value < -0x80000000 || value > 0x7fffffff) fail('signed DWORD');
@@ -233,24 +251,7 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
     if (name === 'deleteRawMemoryLibrary') return operations.deleteLibrary(value, ...args);
     fail('foreign-library virtual implementation');
   }
-  const hostServices = {
-    // Factory proxies borrow these exact world-owned registries. A proxy is
-    // never a second registry owner and must not initialize replacement data.
-    ...Object.fromEntries(Object.entries({getNativeGoalRegistry,getNativePlanRegistry,getNativeActionRegistry}).map(([name,get])=>[name,world[name]===undefined?()=>get(world):world[name].bind(world)])),
-    ...createNativeFramePointVirtuals(world).hostServices,
-    ...createNativeRawFrameHost(world).hostServices,
-    ...createNativeHeapFrameGeometry(world).actorHostServices,
-    ...createNativeBallzAlignment(world).hostServices,
-    ...createNativeFrameConstraints(world).hostServices,
-    ...createNativeBallzMorphology(world).hostServices,
-    ...Object.fromEntries(actorServices.map(name => [name, (actor, ...args) => {if((nonpet(actor)!==null||destroyedPet(actor))&&sharedOperations.has(name))return sharedOperations.get(name)(actor,...args);return invoke(factoryFor(actor),name,actor,...args);}])),
-    internalUpdateFudger(actor,offset,input){own(actor);return frameUpdates.internalUpdate(actor,offset,input);},
-    updateFrameUpdateFrame(actor){own(actor);return frameUpdates.updateFrame(actor);},
-    dispatchWorldSpriteUpdate(...args) {
-      const result = hostServices.dispatchWorldSpriteUpdateTask(...args);
-      return typeof result?.next === 'function' ? runNativeSynchronousTask(result) : result;
-    },
-    dispatchWorldSpriteUpdateTask(actor, host, slot, capturedTable = host?.field0) {
+  function dispatchWorldSpriteUpdateBody(actor, host, slot, capturedTable) {
       own(actor); own(host);
       // Sprite_Util Host5bbdec and Snow GoalUtil Host8944 retain Alpo input/history/update.
       if(capturedTable===NATIVE_UTILITY_SPRITE_VTABLES.update||isNativeSnowSceneGoalUtilityHostTable(capturedTable)){
@@ -365,6 +366,26 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
       // The secondary table selects the imported body even if callbacks have
       // changed the actor root or the live secondary table after capture.
       return invoke(factory, 'dispatchWorldSpriteUpdateTask', actor, host, slot, capturedTable);
+  }
+  const hostServices = {
+    // Factory proxies borrow these exact world-owned registries. A proxy is
+    // never a second registry owner and must not initialize replacement data.
+    ...Object.fromEntries(Object.entries({getNativeGoalRegistry,getNativePlanRegistry,getNativeActionRegistry}).map(([name,get])=>[name,world[name]===undefined?()=>get(world):world[name].bind(world)])),
+    ...createNativeFramePointVirtuals(world).hostServices,
+    ...createNativeRawFrameHost(world).hostServices,
+    ...createNativeHeapFrameGeometry(world).actorHostServices,
+    ...createNativeBallzAlignment(world).hostServices,
+    ...createNativeFrameConstraints(world).hostServices,
+    ...createNativeBallzMorphology(world).hostServices,
+    ...Object.fromEntries(actorServices.map(name => [name, (actor, ...args) => {if((nonpet(actor)!==null||destroyedPet(actor))&&sharedOperations.has(name))return sharedOperations.get(name)(actor,...args);return invoke(factoryFor(actor),name,actor,...args);}])),
+    internalUpdateFudger(actor,offset,input){own(actor);return frameUpdates.internalUpdate(actor,offset,input);},
+    updateFrameUpdateFrame(actor){own(actor);return frameUpdates.updateFrame(actor);},
+    dispatchWorldSpriteUpdate(...args) {
+      const result = hostServices.dispatchWorldSpriteUpdateTask(...args);
+      return result === DONE_TASK ? undefined : runNativeSynchronousTask(result);
+    },
+    dispatchWorldSpriteUpdateTask(actor, host, slot, capturedTable = host?.field0) {
+      return toSyncTask(dispatchWorldSpriteUpdateBody(actor, host, slot, capturedTable));
     },
     invokeNativePetStateVirtual(actor, table, slot, ...args) {
       own(actor); return (petStateVirtuals??=createNativePetStateVirtuals(world)).invoke(actor, table, slot, ...args);

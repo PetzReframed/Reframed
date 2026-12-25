@@ -275,30 +275,30 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
   const shell = () => record(call("getScriptCallbackGlobals"), "shell");
   const links = svc.links;
   const sceneIs = expected => {
-    if (world.getPetUpdateSceneName === undefined) {
-      const scene = world.global66a820, memory = nativeRuntimeMemoryFor(scene);
-      const bytes = memory ? memory.bytes(scene, 0x32a, 256) : scene?.field32a;
-      if (!(bytes instanceof Uint8Array)) throw new Error('Native pet update requires current Area name bytes.');
-      const len = expected.length;
-      let match = true;
-      for (let i = 0; i < bytes.length; i++) {
-        const b = bytes[i];
-        if (b === 0) return match && i === len;
-        if (match) {
-          if (i >= len) match = false;
-          else {
-            const lower = b >= 65 && b <= 90 ? b + 32 : b;
-            if (lower !== expected.charCodeAt(i)) match = false;
-          }
+    if (world.getPetUpdateSceneName !== undefined) {
+      const value = call("getPetUpdateSceneName");
+      if (typeof value !== "string") fail("ANSI scene name");
+      const name = value.split("\0", 1)[0];
+      if ([...name].some(character => character.charCodeAt(0) > 255)) fail("ANSI scene name");
+      return name.replace(/[A-Z]/g, character => character.toLowerCase()) === expected;
+    }
+    const scene = world.global66a820, memory = nativeRuntimeMemoryFor(scene);
+    const bytes = memory ? memory.bytes(scene, 0x32a, 256) : scene?.field32a;
+    if (!(bytes instanceof Uint8Array)) throw new Error('Native pet update requires current Area name bytes.');
+    const len = expected.length;
+    let match = true;
+    for (let i = 0; i < bytes.length; i++) {
+      const b = bytes[i];
+      if (b === 0) return match && i === len;
+      if (match) {
+        if (i >= len) match = false;
+        else {
+          const lower = b >= 65 && b <= 90 ? b + 32 : b;
+          if (lower !== expected.charCodeAt(i)) match = false;
         }
       }
-      throw new Error('Native pet update requires terminated current Area name.');
     }
-    const value = call("getPetUpdateSceneName");
-    if (typeof value !== "string") fail("ANSI scene name");
-    const name = value.split("\0", 1)[0];
-    if ([...name].some(character => character.charCodeAt(0) > 255)) fail("ANSI scene name");
-    return name.replace(/[A-Z]/g, character => character.toLowerCase()) === expected;
+    throw new Error('Native pet update requires terminated current Area name.');
   };
   const brainValue = offset => {
     const brain = record(data().field9b0, 'pet brain');

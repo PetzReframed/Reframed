@@ -145,12 +145,12 @@ export function createNativeAlpoInitialization(actor, world) {
     if (result !== null && (!result || typeof result !== "object")) fail("allocation or null");
     return result;
   };
-  let controls, setup, steps, links, ids, memory, ballz;
+  let controls, setup, steps, links, idAllocation, memory, ballz;
   const getControls = () => controls ??= createNativeFudgerControls(actor, world);
   const getSetup = () => setup ??= createNativeFudgerSetup(actor, world);
   const getSteps = () => steps ??= createNativeFudgerStep(actor, world);
   const getLinks = () => links ??= createNativeReferenceLink(world);
-  const getIds = () => ids ??= createNativeAlpoIdAllocation(actor, world);
+  const ids = { getUniqueId: start => (idAllocation ??= createNativeAlpoIdAllocation(actor, world)).getUniqueId(start) };
   const getMemory = () => memory ??= createNativeRawMemory(world);
   const getBallz = () => ballz ??= createNativeBallzInitialization(actor, world);
   const fudger = offset => record(actor.fudgers?.[`0x${offset.toString(16)}`], "constructed Fudger");
@@ -201,7 +201,7 @@ export function createNativeAlpoInitialization(actor, world) {
     }
     if (collision || word(state().field3694) < 100 || world.nativeInactiveRoomIds?.has(state().field3694&65535)) {
       const start = Math.max(word(state().field3694), word(registry.minimumId));
-      state().field3694 = word(use("getUniqueAlpoInitializationId", value => getIds().getUniqueId(value), start));
+      state().field3694 = word(use("getUniqueAlpoInitializationId", ids.getUniqueId, start));
     }
     return word(state().field3694);
   }
@@ -233,7 +233,7 @@ export function createNativeAlpoInitialization(actor, world) {
       const shell = record(call("getScriptCallbackGlobals"), "shell");
       const flag = shell.flag2b;
       if ((typeof flag === "boolean" ? flag : integer(flag, "shell.flag2b", 0, 255) !== 0) && isPet()) {
-        state().field3694 = word(use("getUniqueAlpoInitializationId", value => getIds().getUniqueId(value), 4000));
+        state().field3694 = word(use("getUniqueAlpoInitializationId", ids.getUniqueId, 4000));
       }
     }
     state().field3692 = word(use("getAlpoInitializationId", () =>

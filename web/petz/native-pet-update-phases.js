@@ -110,24 +110,25 @@ function historyWrite(storage, index, value, prior) {
   phaseItem(storage, index, "rectangle history");
   storage[index] = value;
 }
-function historyCallWorld(world, actor, name, ...args) {
+function historyInvoke(world, name, ...args) {
   if (typeof world?.[name] !== "function") phaseFail(name);
-  const result = world[name](actor, ...args);
+  const result = world[name](...args);
   if (result && typeof result.then === "function") phaseFail(`synchronous ${name}`);
   return result;
 }
+const historyCall = (world, actor, name, ...args) => historyInvoke(world, name, actor, ...args);
 function growActorHistory(actor, world, capacity) {
   const s = phaseObject(actor?.execution, "actor.execution");
   const old = s.field3ba0;
   s.field3ba8 = capacity;
-  const storage = historyCallWorld(world, actor, "allocatePetUpdateRectHistory", (capacity << 4) >>> 0);
+  const storage = historyCall(world, actor, "allocatePetUpdateRectHistory", (capacity << 4) >>> 0);
   const count = phaseInteger(phaseObject(actor?.execution, "actor.execution").field3ba4, "field3ba4");
   phaseObject(actor?.execution, "actor.execution").field3ba0 = storage;
   for (let i = 0; i < count * 4; i++) historyWrite(storage, i, 0);
   for (let i = 0; i < count; i++) {
     for (const j of [0, 2, 1, 3]) historyWrite(storage, i * 4 + j, historyItem(old, i * 4 + j));
   }
-  if (old !== null) historyCallWorld(world, actor, "freePetUpdateRectHistory", old);
+  if (old !== null) historyCall(world, actor, "freePetUpdateRectHistory", old);
 }
 // Stateless Alpo history phase 4a7500 without per-actor factory closures.
 export function runNativeAlpoHistoryPhase(actor, world, updateScenePhase) {
@@ -142,7 +143,7 @@ export function runNativeAlpoHistoryPhase(actor, world, updateScenePhase) {
   const bounds = phaseObject(
     world?.getPettingSpriteRect === undefined
       ? new LiveSpriteRect(phaseObject(actor.execution, "rectangle execution"), phaseInteger)
-      : historyCallWorld(world, actor, "getPettingSpriteRect", actor),
+      : historyCall(world, actor, "getPettingSpriteRect", actor),
     "rectangle");
   const needed = (phaseInteger(phaseObject(actor?.execution, "actor.execution").field3ba4, "field3ba4") + 1) | 0;
   const cap = phaseInteger(phaseObject(actor?.execution, "actor.execution").field3ba8, "field3ba8");

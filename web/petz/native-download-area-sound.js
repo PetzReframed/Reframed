@@ -24,13 +24,13 @@ export function createNativeDownloadAreaSound(world){
   // Existing XSound playback names FX fields relative to its embedded+8;
   // these live aliases retain the actual standalone16-byte record.
   try{
-   if(world.playNativeDownloadAreaSound48c040===undefined){
+   if(world.playNativeDownloadAreaSound48c040!==undefined){
+    const result=new Array(5);for(let i=0;i<5;i++)Object.defineProperty(result,i,{get:()=>words.getInt32(i*4,true),set:value=>words.setInt32(i*4,value,true)});
+    call('playNativeDownloadAreaSound48c040',actor,result,id,fx,0);
+   }else{
     const result=[0,0,0,0,0];
     createNativeSoundPlayback(actor,world).play(result,id,{get field8(){return fx.field0;},get fieldc(){return fx.field4;},get field10(){return fx.field8;},get flag14(){return fx.flagc;}},0);
     for(let i=0;i<5;i++)words.setInt32(i*4,result[i],true);
-   }else{
-    const result=new Array(5);for(let i=0;i<5;i++)Object.defineProperty(result,i,{get:()=>words.getInt32(i*4,true),set:value=>words.setInt32(i*4,value,true)});
-    call('playNativeDownloadAreaSound48c040',actor,result,id,fx,0);
    }
    heap.releaseStackStorage(raw);return out;
   }catch(error){if(Number.isInteger(error.nativeCode))heap.releaseStackStorage(raw);throw error;}
