@@ -1,5 +1,7 @@
 # Inside a Babyz save
 
+[Documentation](../README.md) | [Babyz](README.md)
+
 For an original `.baby` file, [Import baby](storage.md#import-a-baby-into-the-house) uses the [browser layout reader](../../web/babyz/save-layout.mjs) to locate editable records. It bounds every counted array by the checked body length, walks ancestry without recursion and requires the dependent flag to agree with the portrait count. The [generated file checks](../../tests/babyz/nursery-save-copy.test.mjs) include different appearance caches, dependent records and damaged counts.
 
 Use the [read-only layout tool](../../tools/babyz/save_layout.py) to locate a record in a local `.baby` file of version `0x0acb0002`.
@@ -38,7 +40,7 @@ The [portrait reader](../../web/babyz/save-copy.mjs) checks both images after th
 | `0x430` | The adopted flag from `LoadInfo+0x530`. Zero asks the player to complete adoption. The original passes 1 to `CreateBaby` for the first baby and again for a twin (`0x60fc86–0x60fcd1`, `0x610088`). |
 | `0x431` | Four bytes from `LoadInfo+0x534`, the [child script selection](poses-and-saves.md#what-the-adoption-code-determines). |
 | `0x435` | Start of `PetzInfo`. `PetzInfoPOD::StreamOut` (`0x603b72`) writes `pfmagic1` and a NUL, 74 scalar bytes and a block of `0x960` bytes. |
-| `0x43f`, `0x443` | Minutes out today and days out for at least five minutes. Both counters belong to [development](autonomous-play.md#the-development-stages). |
+| `0x43f`, `0x443` | Minutes out today and days out for at least five minutes. Both counters belong to [development](locomotion.md#the-development-stages). |
 | `0x480`, `0x484` | Last save time and the unsigned [appearance seed](poses-and-saves.md#what-the-adoption-code-determines). `PetzInfoPOD` writes fields `+0x50` and `+0x54` together (`0x603ccf`) and reads them in the same order (`0x603ece`). The house leaves the seed unchanged in downloads. |
 | `0xde8` | Nine four-byte [brain values](../../tools/babyz/care_fields.py), followed by four bytes from `+0x9c4`. `CreateBaby` puts the low 32 bits of the performance counter there (`0x6101a3–0x6101c5`). The last save time is a separate field at `+0x50`. |
 | `0xe10` | `PetSavedColorInfo` (`0x489db9`) writes six scalar bytes and three counted arrays of 645 bytes, 15 integers and 645 integers. Four bytes follow for the thumbnail pointer that `SaveAPet` clears before writing (`0x5fd90e`, `0x603f83`). |
@@ -188,7 +190,7 @@ The comparison with stock allows a different palette index from 0 through 255 fo
 
 ## Current favorites
 
-The same 33 bytes hold the [favorite toy](autonomous-play.md#what-the-baby-wants), its choice time, the [favorite food](feeding.md#hunger-and-fatness-over-time) and the food choice time at offsets 9, 13, 17 and 21 from the load count. `PetzInfo::StreamOut` writes these as four four-byte integers (`0x601509`, `0x60151d`, `0x601532`, `0x601547`). Both times count seconds. The toy time matters even when the choice is empty. It governs a food preference draw on the next load.
+The same 33 bytes hold the [favorite toy](locomotion.md#what-the-baby-wants), its choice time, the [favorite food](feeding.md#hunger-and-fatness-over-time) and the food choice time at offsets 9, 13, 17 and 21 from the load count. `PetzInfo::StreamOut` writes these as four four-byte integers (`0x601509`, `0x60151d`, `0x601532`, `0x601547`). Both times count seconds. The toy time matters even when the choice is empty. It governs a food preference draw on the next load.
 
 The page accepts toy concepts 88 through 107, food concepts 108 through 116 and −1 to clear either choice. A toy and its time transfer together when the time fits a nonnegative signed 32-bit integer. An unrecognized original value stays untouched. The page leaves the initial fatness, the following fields and the counted lists unchanged.
 

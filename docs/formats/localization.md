@@ -2,29 +2,22 @@
 
 [Documentation](../README.md) | [Formats](README.md)
 
-English is the only shipped language and the default. General Options now
-includes a Language dropdown with English as its only choice. Labels come from
-the English JSON catalog; supported locale codes remain explicitly allowlisted.
+English is the only shipped language and the default. Petz 5, Oddballz and Babyz
+share `web/shared/browser-i18n.js` and `web/content/ui-en.json` for their shared
+windows (File Manager, Backup and Restore, Picture Gallery and the game chooser).
+In Petz 5, General Options includes a Language dropdown with English as its only choice.
+Labels come from the English JSON catalog; supported locale codes remain explicitly allowlisted.
 The browser stores the preference under `petz-port.language`, initializes
 `document.documentElement.lang` from it, and uses a cached preference in both
 MAIN and WORKER. Unsupported stored locales fall back to English. There is no
 automatic language detection or deployment locale setting.
 
-## Planned language selection and resource overrides
+Display overrides use resource IDs together with dialog, control or menu context,
+leaving original executable, DLL and asset bytes untouched. Command IDs, save keys,
+filenames and pet names are never rewritten by display lookups, and missing keys
+fall back to English.
 
-- [x] Add a Language dropdown to General Options, initially English only,
-  with its labels in the English JSON catalog.
-- [x] Persist the selected locale, initialize it consistently in MAIN and
-  WORKER, and restore the opening selection on Cancel. Reset rooms/settings
-  removes the preference after successful native Close.
-- [ ] Extend stable message lookup to native menus, dialogs and other displayed
-  resource text. Use resource IDs plus dialog/control or menu context to select
-  an override; leave original executable, DLL and asset bytes untouched.
-- [ ] Retain English fallback, interpolation/plurals and literal user content.
-  Never replace command IDs, save keys, filenames or pet names through global
-  search-and-replace. Verify layout, keyboard access and unchanged save bytes.
-
-General Options now has display-only catalog labels for its title, OK/Cancel/Help
+General Options has display-only catalog labels for its title, OK/Cancel/Help
 footer and 21 original static controls. Sixteen added controls remain visible
 in the current browser layout; five retain their existing hidden state. Exact
 main-module/procedure identity and authored control tuples preserve original
@@ -314,8 +307,7 @@ separate work.
   `tests/petz/browser-files-for-petz5.test.mjs`, `tests/oddballz/oddballz-original-files.test.mjs` and
   `tests/shared/browser-backup-core.test.mjs`). English, injected and English fallback text for an Oddballz backup
   refused before any store is written, a damaged local file and one that could not be read just now on Back Up, a song
-  that could not be read for Petz 4 or for the original Oddballz and a local file for the original Petz 5 (the two for
-  the original games: English and injected text, not run when written), no room for the backup's local files before the game closes, and the count and
+  that could not be read for Petz 4 or for the original Oddballz and a local file for the original Petz 5 (English and injected text), no room for the backup's local files before the game closes, and the count and
   size limits of the store and of a deployment's own bounds. File names keep their braces, and nothing is written
   before a refusal.
 - **Pet Editor refusals** (`tests/petz/pet-editor-ball-editor.test.mjs`, `tests/petz/pet-editor-lnz-fields.test.mjs`

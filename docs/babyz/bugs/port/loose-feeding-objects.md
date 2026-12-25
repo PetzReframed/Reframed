@@ -4,7 +4,7 @@ A baby could cry for a Milk Bottle beside it or miss a lesson about a nearby Ban
 
 ## What the game checks
 
-`BabySprite::GenericFindDesktopConceptMatch` asks for toys, compares word concepts and keeps the nearest matching draw point (`0x594b40–0x594e31`). [Requests and cries](../../autonomous-play.md#asking-for-the-player-or-looking-for-a-toy) use this search. A [lesson](../../voice-recognition.md#teaching-with-a-toy) checks the offered object first (`0x59a46a–0x59a4bc`) and checks the room again after the conversation (`0x54f190–0x54f1a1`).
+`BabySprite::GenericFindDesktopConceptMatch` asks for toys, compares word concepts and keeps the nearest matching draw point (`0x594b40–0x594e31`). [Requests and cries](../../locomotion.md#asking-for-the-player-or-looking-for-a-toy) use this search. A [lesson](../../voice-recognition.md#teaching-with-a-toy) checks the offered object first (`0x59a46a–0x59a4bc`) and checks the room again after the conversation (`0x54f190–0x54f1a1`).
 
 The Milk Bottle sets concept 108 (`0x69ffd0`). The [jars and bowls](../../kitchen.md#the-refrigerator) set 111 through 116. `SetFood` gives a Spoon the word of its serving (`0x63cad9`, `0x63e251–0x63e25d`). `ClearFood` removes the food and resets Edible and flavor while leaving the word in place (`0x63e1cc`).
 

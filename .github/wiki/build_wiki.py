@@ -23,8 +23,8 @@ from urllib.parse import quote, unquote
 DOCS_REPO = "PetzReframed/Reframed"
 BRANCH = "main"
 # The sidebar has a section for the folder of each game, then one for the shared and project-wide folders.
-GAME_SECTIONS = {"petz": "Petz 5", "oddballz": "Oddballz"}
-SHARED_SECTION = "Shared by both games, and project-wide"
+GAME_SECTIONS = {"petz": "Petz 5", "oddballz": "Oddballz", "babyz": "Babyz"}
+SHARED_SECTION = "Shared across games, and project-wide"
 
 ABSOLUTE = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:|//")
 FENCE = re.compile(r"(`{3,})[^`]*$|(~{3,})")

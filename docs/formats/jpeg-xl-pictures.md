@@ -68,7 +68,7 @@ and the IHDR chunk: 8-bit RGB, or 8-bit RGBA for a photo taken with the Petz Pho
 alpha is the JPEG XL picture's alpha channel; not interlaced), `idat` (only when the image data is in more than one IDAT chunk: their
 sizes), `fixes`, `band`, `streams`. Its image data is the picture's rows, each after a filter byte 0, compressed by
 fflate's `zlibSync` at its default level as the writer does, then IEND; so the rebuild depends on the vendored fflate
-0.8.2 giving the same bytes, which a test pins ([Browser dependencies](../setup/browser-dependencies.md)).
+0.8.4 giving the same bytes, which a test pins ([Browser dependencies](../setup/browser-dependencies.md)).
 `petz-picture-gif-v1`: `format`, `sha256`, `size`, `width`, `height`, `head` (every byte before the image data: the
 GIF89a header, the colour table, the image descriptor and the LZW minimum code size), `defaults`, `indices` (as a
 palette bitmap's, over the colour table), `fixes`, `band`, `streams`; its image data is the writer's LZW stream of
@@ -535,8 +535,7 @@ bytes live in the game's memory only, for that session. The game's code never se
 
 ### The form
 
-`web/shared/browser-packet-form.js` (formerly `web/petz/native-application-jxl.js`; Oddballz's start packets
-use it too, docs `oddballz.md` "The packets of a start") reads it and `tools/petz/bundle_jxl.py` writes it. Integers are uint32, little-endian:
+`web/shared/browser-packet-form.js` (shared with Oddballz's bundle loader, [Oddballz formats and bundle](../oddballz/formats-and-bundle.md#the-bundle)) reads it and `tools/petz/bundle_jxl.py` writes it. Integers are uint32, little-endian:
 
 | Part | Contents |
 | --- | --- |
@@ -580,7 +579,7 @@ The help packet (`help/petz5-help.json`, which the build writes beside the bundl
 a [package blob](#package-blob) in base64 (`jxl`) instead of the BMP (`data`): `help_pictures` of
 `tools/petz/bundle_jxl.py` takes the tree's picture recorded for the BMP's SHA-256 (`help/pictures/<name>.jxl`) and checks
 with the vendored decoder that it rebuilds the BMP exactly. A picture the tree does not hold stops the build, which
-never encodes. The help viewer both games share (`web/shared/browser-help-viewer.js`) rebuilds the BMPs in memory with
+never encodes. The help viewer Petz 5 and Oddballz share (`web/shared/browser-help-viewer.js`) rebuilds the BMPs in memory with
 the picture keeper when the help is first opened, before it shows a topic; one that does not rebuild is named on the
 console ("Help picture bm1: its JPEG XL package does not rebuild it."), the viewer says the help could not be loaded
 and the page's calm window reports it. The
@@ -636,7 +635,7 @@ A reader on this machine rebuilds a form in memory through Node: `byte_file` and
 - when the file is needed, it is rebuilt from the form by the picture keeper (`web/shared/browser-picture-keep.js`) in its
   codec worker, which every tab and the player's pictures share: no more than two decode at once on a computer and one
   on a phone-class device (its Web Locks slots), one decode per job of the worker; a realm never queues more pictures
-  at the keeper than it has slots (the rest wait in `native-application-jxl.js`), so both slots stay busy. The rebuilt
+  at the keeper than it has slots (the rest wait in `browser-packet-form.js`), so both slots stay busy. The rebuilt
   file is admitted only when its size and SHA-256 are the manifest's, then cut into the game's arrays as before and
   let go. It is never stored: not in that cache, not anywhere else;
 - a plain copy of such a byte file that an earlier bundle left in the cache is deleted when the bundle is opened (the
@@ -962,7 +961,7 @@ machine, against an estimated 3.1 s for native libjxl on one thread and 1.0 s on
 | `web/shared/browser-picture-keep.js` | 15,360 | 4,821 | 5,504 |
 | `web/shared/browser-picture-keep-worker.js` | 1,639 | 618 | 702 |
 | `web/vendor/fflate.js` | 89,198 | 18,891 | 21,588 |
-| `web/petz/native-application-jxl.js` | 4,499 | 1,769 | 2,048 |
+| `web/shared/browser-packet-form.js` | 4,499 | 1,769 | 2,048 |
 
 Unpacking needs the first three: 929,960 bytes, 253,916 with brotli 11 (the module grew by
 `browserPictureJxlPixels`, then by the PNG and GIF photo forms, 16- and 32-bit bitmaps, bands and thumbnails). The
@@ -981,12 +980,11 @@ and Mods modules import too.
   saved room), and the first entry of every other room decodes that room's while the world waits
   ([Measured](#measured)). 31 forms travel in more bytes with brotli than their plain files would, 55,005 bytes in all,
   most of them the Case skin's. There is no plain file to fall back on: a browser in which the decoder cannot run
-  cannot start the game, and the capability check (`web/petz/browser-capabilities.js`) still lists WebAssembly as optional,
-  so such a browser gets the start's error rather than the list of what it lacks. A build and
+  cannot start the game, and the capability check (`web/petz/browser-capabilities.js`) lists WebAssembly as required,
+  so such a browser is told what it lacks before large files download. A build and
   `python -m server.petz.native_application_bundle` need the tree and Node; an asset directory prepared without the tree (an
   installation imported without `resources/petz/`) keeps its pictures inside its byte files, and so do the private bundles the
-  candidate checks prepare (`tests/petz/prepare_native_*_candidate.py`, which write to a git-ignored folder). Not verified: a Docker build, the
-  hosted workflow (Node 24 on Linux, its time and disk), Safari and a phone. Local Firefox 155 startup, including
+  candidate checks prepare (`tests/petz/prepare_native_*_candidate.py`, which write to a git-ignored folder). Not verified: Safari and a physical phone. Local Firefox 155 startup, including
   codec workers started from the game's worker, passed the
   [worker-lifetime check](../petz/testing/startup-and-loading.md#firefox-resource-loading-worker-lifetime); this does not verify every picture workflow.
 - **Player pictures.** The form is one way: a build from before it reads only BMP records and its start stops at the
@@ -1042,8 +1040,7 @@ and Mods modules import too.
   may write other bytes for the same picture (not tried). A stream stays valid whatever encoder made it, so only
   the files an edit touches would change.
 - **Not verified:** Firefox picture workflows beyond the local startup check above, Safari and WebKit, phones and ARM processors; 108- and 124-byte headers and top-down
-  rows only with the tests' own bitmaps (the tree has neither); the bridge under CI's Node 24 and Linux (the hosted
-  workflow has not run since the tree changed); a picture saved by an actual paint program (the edited pictures of
+  rows only with the tests' own bitmaps (the tree has neither); a picture saved by an actual paint program (the edited pictures of
   the tests and of the proof were written with `cjxl` in other forms: another effort, the container format, an
   alpha channel, 16-bit samples; in a one-off probe, 256 x 256 pictures carrying the Windows sRGB profile as an
   ICC file came back with every sample as stored, and with the Adobe RGB (1998) profile converted). For the player's

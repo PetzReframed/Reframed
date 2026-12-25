@@ -10,8 +10,8 @@ Production images contain a versioned browser bundle with the English catalog
 compiled into JavaScript. Editing `web/content/ui-en.json` requires rebuilding
 the image. Source serving still supports live catalog
 [materialization](../formats/localization.md#catalog-and-covered-interface). Help, About,
-Intro pages, the Welcome page's changelog (`web/content/changelog.json`) and
-runtime configuration remain separately loaded.
+Intro pages, the Welcome page's dated changelog folders (`web/content/changelog/`
+and `web/oddballz/content/changelog/`) and runtime configuration remain separately loaded.
 
 ## Start the published image
 
@@ -39,12 +39,6 @@ offline gzip and brotli files. Deployment needs no original installation or host
 folder. The speech engine of Voice Commands is the one thing players use that is not in
 the image: the server offers it from the data folder ([Voice files](#voice-files)). Compose retains writable data and log storage; it has no `/app/assets`
 bind mount. No original executable or installer runs inside the container.
-
-The currently deployed older image still needs its existing asset mount until
-the new image is published and deployed. During that rollout, update Compose
-and remove any old `/app/assets` mount: a bind mount would hide the assets baked
-into the new image. These changes do not establish that publication or rollout
-has already happened.
 
 Image builds validate engine releases, gzip and brotli files and prepared runtime assets
 as UID/GID 10001, the same user that serves the game. Published release
@@ -100,19 +94,22 @@ build from source. Provide your deployment `.env` and writable data/log storage.
 
 ## Optional local image build
 
-From a full checkout, build the runtime files from the named asset tree (`resources/petz/`) into
-`build/resources/petz/`, then export them and prepare gzip and brotli before building. The export requires a fresh output directory:
+From a full checkout, build each game's runtime files from its tracked asset tree (`resources/petz/`,
+`resources/oddballz/`, `resources/babyz/`), export them and prepare gzip and brotli before building. The export requires a fresh output directory:
 
 ```sh
+npm ci --ignore-scripts
 python -m tools.petz.assets build
 python -m tools.oddballz.assets bundle --include-food --out build/resources/oddballz/bundle
-python -m server.petz.runtime_assets --assets-dir build/resources/petz --out local/runtime-context/assets --oddballz-bundle build/resources/oddballz/bundle
+python -m tools.babyz.assets build --out build/resources/babyz
+python -m server.petz.runtime_assets --assets-dir build/resources/petz --out local/runtime-context/assets --oddballz-bundle build/resources/oddballz/bundle --babyz-house build/resources/babyz/house --restored-rooms resources/restored-rooms --widescreen-art resources/shared/widescreen
 python -m tools.shared.prepare_http_compression --kind bundle --root local/runtime-context/assets/native-application --out local/runtime-context/http-compression
 python -m tools.shared.prepare_http_compression --kind help --root local/runtime-context/assets/help --out local/runtime-context/http-compression/help
+python -m tools.shared.prepare_http_compression --kind babyz --root local/runtime-context/assets/babyz --out local/runtime-context/http-compression/babyz --cache build/resources/babyz/house/http-compression --brotli node
 docker buildx build --load --build-context runtime_assets=local/runtime-context -t petz5reframed:local .
 ```
 
-The production image workflow packages all thirteen Oddballz eggs (the retail seven and the six downloadable ones) in the same container. The browser verifies the resources with Web Crypto, which requires HTTPS on a public site. Localhost also supports this API. Set `PETZ_GAME_CHOOSER=true` to serve `/games/` and `/oddballz/`. Petz opens at `/petz/`. A local Petz-only build can omit the Oddballz preparation command and `--oddballz-bundle`. The bundle command has no option that chooses eggs: `python -m tools.oddballz.assets bundle --include-food` always writes all thirteen, and the image check requires them.
+The production image workflow packages Petz 5, all thirteen Oddballz eggs (the retail seven and the six downloadable ones) and the seven-room Babyz house in the same container. The browser verifies the resources with Web Crypto, which requires HTTPS on a public site. Localhost also supports this API. `PETZ_GAME_CHOOSER=true` and `BABYZ_ENABLED=true` are the defaults, serving `/games/`, `/oddballz/` and `/babyz/`, while Petz 5 opens at `/petz/`. A local Petz-only build can omit the Oddballz and Babyz preparation commands, their export flags and Babyz compression. The Oddballz bundle command has no option that chooses eggs: `python -m tools.oddballz.assets bundle --include-food` always writes all thirteen, and the image check requires them.
 
 Brotli (quality 11) is made by `tools/shared/http_brotli.mjs` with Node's zlib, because Python has no brotli in its
 standard library: `prepare_http_compression` runs it when Node is installed (`--brotli node` requires it,
@@ -208,8 +205,7 @@ volumes:
 
 The memory limit leaves room for a pet's drawing process (`HEAP_MB`, 768 by default) beside the service. Its other
 settings are in [the service's table](../petz/interface/pet-picture-renderer.md#the-service). A stop (SIGTERM) ends the
-pet in hand and the service; that pet is drawn again after the next start. Neither the image's build, its check nor
-its publication has run yet.
+pet in hand and the service; that pet is drawn again after the next start.
 
 ## Loading and refresh caching
 
@@ -259,10 +255,6 @@ source modules under `/oddballz/*.js` are still served (revalidated), as Petz 5'
 longer loads them, the image check reads `/oddballz/storage.js` there. The status file, icons, changelog and bundle
 routes are unchanged, and the development server serves source only. As for Petz 5, the compiled Oddballz carries
 the English catalogue as it was at build time.
-
-Verification limits: written on the development machine without running anything (no esbuild run, test, server,
-browser, Docker build or hosted workflow). That esbuild accepts Oddballz's module graph, the number and size of its
-files, whether the release stays under the server's 512-file limit, and any load-time gain are not measured.
 
 The loader keeps verified native packets in a dedicated browser CacheStorage
 cache (`petz-native-application-packets-v2`), because HTTP caches may decline
@@ -321,7 +313,7 @@ Accept-Encoding`, an ETag per representation); it does not compress a response
 on demand. The entry page of a deployment with `PETZ_PUBLIC_URL` is the
 exception among engine files: it is not the prepared file, so like the manifest
 it is answered with gzip made in the server once per content, else plain
-([Public address for the link preview](deployment-settings.md#public-address-for-the-link-preview)). Browsers offer brotli on HTTPS (and on localhost), so a plain-HTTP
+([Public address for the link preview](deployment-menus-and-routes.md#public-address-for-the-link-preview)). Browsers offer brotli on HTTPS (and on localhost), so a plain-HTTP
 visit over a network gets gzip. The server cannot decode brotli (Python has no
 decoder): the tool that makes each brotli file decodes it again and compares
 it with the raw file, the image build repeats that for every file of the
@@ -346,11 +338,11 @@ copies live under `/app/asset-compression/babyz`. The [stock house cache](../bab
 under `/data/engine-releases/babyz` keeps shared resources once across the last three distinct page builds.
 An old tab can finish loading the files from its own build after an update.
 
-For a separate read-only mount, set `BABYZ_ENABLED=false` (or leave `BABYZ_ENABLED` unset).
+For a separate read-only mount, set `BABYZ_ENABLED=false` (because `BABYZ_ENABLED` defaults to `true`).
 Set `BABYZ_HOUSE_DIR` for a mounted stock house in the chooser or `BABYZ_NURSERY_DIR` for a private prepared page.
 Both keep gzip and brotli files in `http-compression/`, readable by every user. The server checks them at
 startup as above, sends the page and its text files the same way and its pictures and recordings plain
-([Compression](../babyz/README.md#compression)). A directory without them is served plain; a damaged set stops the
+([Compression](../babyz/prepared-pages.md#compression)). A directory without them is served plain; a damaged set stops the
 start.
 
 The image retains its current engine release and up to two other most recently
@@ -441,11 +433,7 @@ protected asset environment. Existing GHCR packages must grant this repository w
 A pull request builds the same image and runs the same checks on it, with a read-only token and without any
 registry login, push or package request; only a default-branch or version-tag run publishes, and it publishes the
 image its own job checked. Pull requests whose changed paths cannot reach the image skip that job. The required check
-is `pr-gate`. See [Image checks on pull requests](ci.md#image-checks-on-pull-requests-not-yet-run-on-github)
-(no hosted run yet).
-
-Docker build, publication and deployment results remain unverified until the
-corresponding Actions and deployment runs execute.
+is `pr-gate`. See [Image checks on pull requests](ci.md#image-checks-on-pull-requests).
 
 Runtime files are hash-validated at startup and never extracted during gameplay.
 The Python server also accepts a full imported asset directory for direct local
@@ -501,7 +489,7 @@ Not measured through a real CDN.
 the address players use. Set `PETZ_PUBLIC_URL` in `.env` to that address (`https://petz.example.com`: scheme and
 host, an optional port, no path) and recreate the container; Compose passes it through `env_file`. The entry page
 then carries `og:url` and the preview picture as full addresses
-([Public address for the link preview](deployment-settings.md#public-address-for-the-link-preview)). The proxy needs no change:
+([Public address for the link preview](deployment-menus-and-routes.md#public-address-for-the-link-preview)). The proxy needs no change:
 `/petz/` and `/icons/icon-512.png` are ordinary game routes, and a preview fetcher must be able to read both without a
 login or a browser challenge. An invalid value stops the server at startup with the reason in the container log
 (Compose's `restart: unless-stopped` then keeps restarting it until the value is corrected). The old
@@ -707,12 +695,9 @@ The compiler disables function-name preservation wrappers: a regression checks
 identical nested-update/generator results and intended property writes without
 adding per-update name registration. Twelve additional bitmap-rendering and
 renderer-lifetime tests execute as bundled code with the shipped WASM kernels.
-The configured source gates pass 209 Python tests (one Windows symlink-creation
-permission skip) and 227 JavaScript tests. The release build and freshness check
-also pass. These results are separate from Docker and hosted deployment.
+Local unit tests and release checks are separate from Docker and hosted deployment.
 
-Docker is not installed in the current development environment. Image builds,
-GHCR publication, Linux volume permissions and the app-only container topology
-must be verified by their Actions/deployment runs; they are not recorded as
-executed locally. Your Nginx/TLS deployment is a separate integration boundary.
-See [publishing the app image](ci.md#publishing-the-app-image).
+Image builds, GHCR publication, Linux volume permissions and the app-only
+container topology are verified by their Actions and deployment runs rather
+than local unit tests. Your Nginx/TLS deployment is a separate integration
+boundary. See [publishing the app image](ci.md#publishing-the-app-image).

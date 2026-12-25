@@ -406,7 +406,7 @@ back, through the original Case code.
   Every built toy class derives from ToySprite; only the seed boxes' seeds
   (selector 1) are Sprite_Seeds, and a seed taken out this way loses its
   "still a seed" byte (`4e1a21`; see
-  [the quirk](../original-game/quirks.md#a-seed-put-in-the-case-comes-back-as-a-cut-flower)). The toy then runs `+2d8` (InitToy `4eb890`)
+  [the quirk](../original-game/quirks-world-and-interface.md#a-seed-put-in-the-case-comes-back-as-a-cut-flower)). The toy then runs `+2d8` (InitToy `4eb890`)
   and `+220` with the cursor, so it arrives in the room on the cursor. It also
   runs its module `+2a8(0,-1)`. The row cools down for 14 updates.
 - **Putting a toy back.** Releasing a held toy over the open inventory makes

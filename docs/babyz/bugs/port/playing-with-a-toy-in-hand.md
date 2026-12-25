@@ -1,6 +1,6 @@
 # A baby could miss the toy in your hand after asking for it
 
-Hold a ball near the floor when a baby [asks for one](../../autonomous-play.md#asking-for-the-player-or-looking-for-a-toy). The baby could keep searching or walk toward another ball farther away. A baby could also finish a [word lesson](../../voice-recognition.md#teaching-with-a-toy) about a doll in your hand and immediately miss the same doll when looking for something to play with.
+Hold a ball near the floor when a baby [asks for one](../../locomotion.md#asking-for-the-player-or-looking-for-a-toy). The baby could keep searching or walk toward another ball farther away. A baby could also finish a [word lesson](../../voice-recognition.md#teaching-with-a-toy) about a doll in your hand and immediately miss the same doll when looking for something to play with.
 
 ## Finding the toy
 

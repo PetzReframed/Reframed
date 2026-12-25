@@ -1374,9 +1374,9 @@ runtime reference's trick-training section for addresses and tests.
 - **The tricks:** a cue's row names one of six trick plans, by their original
   names: perform left or right, perform a metascript, bounce on a sprite, fetch
   a sprite, slide on a wall, or balance a toy.
-- **Not yet explained:** only a pet already running the TrainTricks goal
-  answers a cue, and nothing found so far gives a pet that goal. The runtime
-  reference lists what was searched and what was not.
+- **How lessons start:** only a pet running the `TrainTricks` goal answers a cue.
+  See [Trick training](trick-training.md) for the routine that inserts that goal,
+  the trick bodies, the perform plans and the reward/punishment rules.
 
 ## Still missing
 

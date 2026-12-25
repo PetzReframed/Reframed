@@ -261,7 +261,7 @@ paraphrases are kept.
 | Wiki claim | Checked against the code |
 |---|---|
 | Petz 5 hides both from adoption. | Confirmed ([quirk](../petz/original-game/quirks.md#pigs-and-bunnies-are-in-petz-5-just-hidden)). |
-| Either may appear in the Back Yard as a host. | The Back Yard asks for one, but the original never puts it in a scene, so it is never seen ([quirk](../petz/original-game/quirks.md#the-back-yard-asks-for-the-fantasy-castle-hosts)). |
+| Either may appear in the Back Yard as a host. | The Back Yard asks for one, but the original never puts it in a scene, so it is never seen ([quirk](../petz/original-game/quirks-world-and-interface.md#the-back-yard-asks-for-the-fantasy-castle-hosts)). |
 | The Pick A Pet icon of both is a star. | True of Petz 4's bitmap 1050. Petz 5 dropped the bitmap and shows the species icon ([restored resources](../petz/pets/pigs-and-bunnies.md#petz-4s-pig-and-bunny-resources-restored-deliberate-deviation-always-on)). |
 | The young are "Piglets" and "Baby-Bunnyz" in the profile. | Petz 4's string 1100 reads "Piglet" and "Baby-Bunny". Petz 5 dropped it, so it says "Puppy" and "Kitten" ([quirk](../petz/original-game/quirks.md#baby-pigs-and-bunnies-would-be-puppies-and-kittens)). |
 | Both arrive spayed or neutered; breeding crashes because there is no inheritable genome. | Adopt Now sets the neutered flag, and chromosome 2 stays unset ([Adoptable pigs and bunnies](../petz/pets/pigs-and-bunnies.md#adoptable-pigs-and-bunnies-port-addition-deliberate-deviation)). In Petz 5 they cannot mate at all. The crash was not reproduced. |
@@ -332,9 +332,12 @@ paraphrases are kept.
   palette files, and the BMP palette length of a stock breed portrait are
   different facts. Our imported portraits have 255 entries in 19 breeds
   (including Tabby/Great Dane) and 256 in the other 13.
-- **Current port:** reads the selected breed's embedded portrait palette and
-  reconstructs native coat remapping. It does not implement PetzA's external
-  palette selection, `[Palette]` extension, unlocking or modified draw hooks.
+- **Current port:** reads embedded breed portrait palettes, reconstructs native
+  coat remapping, and also supports external 256-color BMP palettes added through
+  File Manager (`Palettes`), `[Palette]` sections in breed LNZ files
+  (`web/petz/custom-breed-file.js`), per-item palette swaps and the default palette
+  choice in Options > Hex Options (`web/petz/browser-hex-options.js`,
+  `web/petz/native-pet-palettes.js`). PetzA's own runtime hooks are not used.
 
 ## Multi-sheet workbooks
 

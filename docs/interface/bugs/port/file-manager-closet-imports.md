@@ -1,5 +1,7 @@
 # File Manager rejected every toy and clothing download
 
+[Documentation](../../../README.md) | [Interface](../../README.md) | [Bugs](../../README.md#bugs)
+
 [File Manager](../../local-files.md)
 
 The Toyz and Clothes folders listed installed items and allowed palette changes.

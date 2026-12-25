@@ -48,7 +48,7 @@ matches no file, and LoadBackground's catch (`4a8a45`) loads bitmap 508 and stor
   (`0x1b5a`) in `+3f4`. Every Area table of Petz 5.exe answers `+fc` false (`4b2670`), and DownloadArea, the base of
   the room modules, has a LoadBackground of its own (`4ada30`), so no room of Petz 5 shows a wallpaper.
 - Dialog 128 keeps the group (group `0x52f`, scroll bar `0x3fc`, name `0x3fe`, preview `0x405`), but WM_INITDIALOG
-  searches for `logo.bmp` only and hides the group ([the quirk](../original-game/quirks.md#the-wallpaper-chooser-is-hidden-but-still-runs)).
+  searches for `logo.bmp` only and hides the group ([the quirk](../original-game/quirks-world-and-interface.md#the-wallpaper-chooser-is-hidden-but-still-runs)).
   OK (`40b9d0..40baf4`) still copies the row into Shell `+3f4`, checks a changed row other than "Logo" for an 8-bit,
   one-plane bitmap (message `0x1b`, string 5626, which puts the opening row back), runs SaveGlobals and then calls the
   current Area's `+fc` and `+9c`. The steps are on the [General Options page](../interface/options-windows.md#the-port-of-the-dialog).
@@ -155,7 +155,7 @@ group as Petz 4 shows it:
 - **The scroll bar.** In place of hiding the group, the scroll bar gets Petz 4's `SetScrollInfo(SIF_RANGE | SIF_POS)`:
   the range 0 to 60 and the chosen row. Its WM_HSCROLL is Petz 5's own helper `409fd0` with a page of 4, so Page Up
   and Page Down move five rows, as in both originals
-  ([the quirk](../original-game/quirks.md#the-hidden-wallpaper-scroll-bar-pages-one-row-too-far)).
+  ([the quirk](../original-game/quirks-world-and-interface.md#the-hidden-wallpaper-scroll-bar-pages-one-row-too-far)).
 - **The preview** (`40a910`) draws the row's file at its own size, centred and cropped (stretch 0, Petz 4's
   `40c140`), where Petz 5 stretches bitmap 244. The name under it is the row's name without its ending, in lower case
   with a capital first letter, as both originals write it.

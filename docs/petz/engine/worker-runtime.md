@@ -16,7 +16,7 @@ The exception is `snapshot()`, which returns the worker's latest published
 snapshot (at most about one update old). `owners` lives in the worker as
 `self.nativeApplicationRuntime`. Without cross-origin isolation the page runs
 on the main thread as before; see
-[deployment settings](../../setup/deployment-settings.md#cross-origin-isolation-headers).
+[deployment settings](../../setup/deployment-menus-and-routes.md#cross-origin-isolation-headers).
 
 - **Application commands.** The worker looks up the command name in a map
   of registered handlers and requires an array of arguments. Unknown names
@@ -426,6 +426,16 @@ Limits:
 ## Reusing the last copy of a pet's frame
 
 At 40 and 60 FPS the pose worker can reuse its last copy of a pet’s frame and point coordinates. The sender requires a copying transport and a preceding private capture of the same pet and sequence. The receiver checks the sequence before drawing and can recover on the next independent endpoint if a message is missed. Five one-point jobs, including an exposed capture and an interruption, sent 4,110 bytes of previous coordinates versus 6,850 bytes before the change. This counts coordinate payloads only. End-to-end frame times on hardware remain unmeasured. When a narrow sprite moves horizontally, capture copies only the columns that can contain painted depth. A 19-by-32 patch copied 256 depth words instead of 608 with identical output in both JavaScript and WebAssembly. Replacing a resized bitmap also releases its unpublished layer buffers while previously published patches keep their pixels. Debug Pause stops the two-millisecond idle sampler used to budget interpolated poses; resuming starts one fresh sampler. The timer and close-cancellation paths have component coverage. The hosted paused-exit scenario remains to be run.
+
+## Crash diagnostics during play
+
+A pointer press, a menu command and the five-second status check each take a fresh diagnostic sample. In the main-thread runtime they skip the Red Toy Car actor-list search and the autosave and intro-dialog diagnostics, which the crash report never displays. Two successive samples at the same tick still capture a changed room and Case state. The full snapshot still collects all three items. Its Red Toy Car check takes the current actor vector once per nonempty search. For three actors the regression measured three vector lookups before the change and one after it. Report-only samples perform zero lookups. The check reads the live slots again on the next search, so a moved or removed car takes effect even when another car remains registered. A missing room or an empty registry takes zero vector lookups. This also applies to the full snapshot the worker publishes every 50 ms. The page reads the worker's latest published result.
+
+A healthy initialized worker passes its full snapshot to `postMessage` directly. A component test using a real message port counted one stringify and one parse per publication before the change and zero after it. The receiving host gets an independent copy. Startup, faults, terminal states and snapshots missing their health indicators retain their JSON normalization, including its handling of thrown error objects.
+
+## Worker calls between frames
+
+Worker and page calls exchange JSON through a shared memory slot. On engines that can encode directly into shared memory, a message whose UTF-16 length guarantees it fits is written to the slot without allocating and copying a separate UTF-8 payload. The sender publishes the new length and turn only after the write. A receiver whose decoder accepts shared memory reads only that published byte range before acknowledging or replying. The following shorter message ignores any bytes left by the previous one. The copying paths remain available for longer writes and for encoders or decoders that require private memory. Tests cover exact Unicode bytes, the previous contents after overflow and 200 exchanges through a real worker thread. No frame-time gain has been measured.
 
 ## Bugs
 
