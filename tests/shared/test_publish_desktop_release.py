@@ -164,8 +164,21 @@ class DesktopReleaseTests(unittest.TestCase):
         env = {'GITHUB_REPOSITORY': publisher.REPOSITORY, 'GITHUB_EVENT_NAME': 'push',
                'GITHUB_REF': 'refs/heads/main', 'GITHUB_SHA': SHA}
         self.assertEqual(publisher.release_tag(env, event), TAG)
+        self.assertEqual(publisher.release_tag({**env, 'GITHUB_EVENT_NAME': 'workflow_dispatch'}, event), TAG)
+        self.assertEqual(publisher.release_tag({**env, 'GITHUB_EVENT_NAME': 'schedule'}, {'schedule': '0 */8 * * *'}), TAG)
+        self.assertEqual(publisher.release_tag({**env, 'GITHUB_EVENT_NAME': 'schedule'}, event), TAG)
         self.assertEqual(publisher.release_tag({**env, 'GITHUB_REF': 'refs/tags/v1.2.3-beta.1'}, event), 'v1.2.3-beta.1')
-        for overrides in [{'GITHUB_EVENT_NAME': 'pull_request'}, {'GITHUB_REF': 'refs/heads/test'},
-                          {'GITHUB_REPOSITORY': 'fork/Reframed'}, {'GITHUB_SHA': 'main'}]:
-            with self.subTest(overrides=overrides), self.assertRaises(ValueError):
-                publisher.release_tag({**env, **overrides}, event)
+        for overrides, payload in [
+            ({'GITHUB_EVENT_NAME': 'pull_request'}, event),
+            ({'GITHUB_REF': 'refs/heads/test'}, event),
+            ({'GITHUB_REPOSITORY': 'fork/Reframed'}, event),
+            ({'GITHUB_SHA': 'main'}, event),
+            ({'GITHUB_EVENT_NAME': 'push'}, {}),
+            ({'GITHUB_EVENT_NAME': 'workflow_dispatch'}, {}),
+            ({'GITHUB_EVENT_NAME': 'schedule', 'GITHUB_REF': 'refs/heads/test'}, {'schedule': '0 */8 * * *'}),
+            ({'GITHUB_EVENT_NAME': 'schedule', 'GITHUB_REF': 'refs/tags/v1.2.3'}, {'schedule': '0 */8 * * *'}),
+            ({'GITHUB_EVENT_NAME': 'schedule', 'GITHUB_REPOSITORY': 'fork/Reframed'}, {'schedule': '0 */8 * * *'}),
+            ({'GITHUB_EVENT_NAME': 'schedule'}, {'repository': {'full_name': 'fork/Reframed', 'default_branch': 'main'}}),
+        ]:
+            with self.subTest(overrides=overrides, payload=payload), self.assertRaises(ValueError):
+                publisher.release_tag({**env, **overrides}, payload)

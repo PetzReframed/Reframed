@@ -321,12 +321,11 @@ Back Up carries it. The Petz Photo dialog's Name tags box
 (`petz-port.photo-name-tags`) has no deployment default: it starts unticked.
 See General Options in the [game interface](../interface/README.md) for what the tags are.
 
-The Don't show the Happy Pet Certificate box in General Options' Gameplay group (port addition) defaults off, the
-original:
+The Don't show the Happy Pet Certificate box in General Options' Gameplay group (port addition) defaults on, so a pet earns the certificate without its window and music stopping the game. Set `PETZ_HIDE_HAPPY_PET_CERTIFICATE=false` to show the original window by default:
 
 | Setting | Deployment default | Browser preference | UI availability key |
 | --- | --- | --- | --- |
-| Don't show the Happy Pet Certificate | `PETZ_HIDE_HAPPY_PET_CERTIFICATE=false` | `petz-port.hide-happy-pet-certificate` | `menu.options.general_options.hide_happy_pet_certificate` |
+| Don't show the Happy Pet Certificate | `PETZ_HIDE_HAPPY_PET_CERTIFICATE=true` | `petz-port.hide-happy-pet-certificate` | `menu.options.general_options.hide_happy_pet_certificate` |
 
 `PETZ_HIDE_HAPPY_PET_CERTIFICATE` must be `true` or `false`, and anything else stops the server at startup. It reaches
 the page as `hideHappyPetCertificate` in `/api/runtime-config`. A stored browser choice overrides the deployment
@@ -1050,9 +1049,10 @@ and the Run overlay show none of this, so it is not shown when
 
 ### Changelog on the Welcome page
 
-Add player-facing changes to `web/content/changelog/YYYY-MM-DD.json`, using the
-date of the update. Append to that day's changes when several changes ship on the
-same day. A file contains only a nonempty list of typed changes (a day has no summary: the Welcome
+Add player-facing changes for a pull request in its own file,
+`web/content/changelog/YYYY-MM-DD-pr-<number>.json`, using the date of the update
+and the pull request number so concurrent pull requests do not conflict on a
+shared file. Existing `YYYY-MM-DD.json` files remain valid history. A file contains only a nonempty list of typed changes (a day has no summary: the Welcome
 page and the Discord card head each day with its date alone):
 
 ```json
@@ -1066,20 +1066,24 @@ page and the Discord card head each day with its date alone):
 Types are `add`, `fix`, `tweak` and `remove`. Describe what a player can see or do.
 CI, Docker, server logging, tests and internal refactoring belong in technical
 documentation. Do not include version numbers, bump fields or pending entries.
-A message or summary is at most 1,000 characters. Duplicate keys, duplicate lines,
-invalid calendar dates and malformed files fail `python -m tools.shared.check_changelog`.
+A message is at most 1,000 characters. Duplicate keys, duplicate pull request
+numbers, duplicate lines within the same date, invalid calendar dates and
+malformed files fail `python -m tools.shared.check_changelog`.
 See [CI checks](ci.md#dated-player-changelog) for required notes and internal-only
 exceptions.
 
 **Oddballz has its own changelog**, in the same form:
-`web/oddballz/content/changelog/YYYY-MM-DD.json`, combined at
+`web/oddballz/content/changelog/YYYY-MM-DD-pr-<number>.json` (alongside existing
+`YYYY-MM-DD.json` history), combined at
 `/oddballz/content/changelog.json` and shown on
 [Oddballz's Welcome page](../oddballz/page-and-storage.md#the-welcome-page) only. Petz 5's Welcome page
 shows Petz 5's files only. A change Oddballz players see gets a line in Oddballz's
-folder; Petz 5 changes and changes to what both games share (the chooser, shared
+folder. Petz 5 changes and changes to what both games share (the chooser, shared
 windows) go to Petz 5's, with an Oddballz line as well when Oddballz players see them.
 
-The server combines the dated sources at `/content/changelog.json`, newest first.
+The server merges all files sharing a calendar date (existing `YYYY-MM-DD.json`
+entries first, then pull request files in ascending numeric PR order) and serves
+the combined entries at `/content/changelog.json`, newest date first.
 That URL is a live response, not a file to maintain. There is no tracked aggregate
 or pending file, and GitHub does not rewrite or commit notes. Both the engine
 artifact and the production image include the dated files.

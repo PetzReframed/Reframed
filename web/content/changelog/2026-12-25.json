@@ -25,8 +25,16 @@
       "message": "The mouse wheel now scrolls through wallpapers over Playpen Wallpaper in General Options."
     },
     {
+      "type": "fix",
+      "message": "The AI Asset Editor's Open File now opens custom, stock and cross-game toys (.toy and .toyz), clothes and breeds for preview across game targets instead of failing when an item has no Petz 4 filmstrips. It also accepts 800 x 600 PNG Case skins, WAV songs with metadata tags and indexed texture BMPs with short color tables, and File Manager now recognizes more renamed toys and clothes."
+    },
+    {
       "type": "add",
-      "message": "The game chooser now shows desktop Firefox and Safari visitors a performance notice recommending a Chromium-based browser or one of the desktop versions."
+      "message": "The AI Asset Editor now saves workbench sessions automatically so closing the editor or restarting MCP keeps your last session's drafts intact. Use the collapsible Sessions list to create, switch, rename or delete sessions, each with its own Recycle Bin. Multi-select drafts and Recycle Bin items with Ctrl/Shift-click, Ctrl+A or Select All to Save, Discard, Restore, Delete or Empty Bin, or manage sessions and the Recycle Bin over MCP."
+    },
+    {
+      "type": "tweak",
+      "message": "Don't Show The Happy Pet Certificate in General Options is now ticked by default. Your Petz still earn the Happy Pet Certificate and keep it in their Petz Profile, without its window and music stopping your game. Untick the box in Options > General Options > Gameplay to show it again."
     }
   ]
 }

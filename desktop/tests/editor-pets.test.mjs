@@ -478,3 +478,12 @@ test("pet_poses pages through the species animation directory and retains group 
   assert.deepEqual(await call("pet_poses", { assetId, offset: page.nextOffset, limit: 1 }),
     { total: 2, poses: [{ animation: 1, frames: 2, firstGlobalFrame: 1 }] });
 });
+
+test("pet_create rejects custom breeds opened for preview only", async () => {
+  const { call, staged } = fixture();
+  staged.push({ kind: "cat", name: "Preview.cat", bytes: new Uint8Array(64), previewOnly: true });
+  await assert.rejects(
+    call("pet_create", { breedAssetId: "0", sex: role.sex, age: role.age, name: ADOPTION_NAMES.adopted }),
+    /preview only/,
+  );
+});
