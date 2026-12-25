@@ -57,7 +57,7 @@ export function profile(target){
  if(!targets.includes(target))throw Error('Choose a game in the editor.');
  const files={...formats},notes=[
   'The Test Pen runs Reframed. Install always requires player confirmation in Reframed. Export uses the selected game.',
-  'Templates preserve the original behavior. Use list_asset_templates to find available modules.',
+  'Templates preserve the original behavior. Editing a toy, garment or breed always creates a new standalone file with its own name and ID and never replaces existing game assets. Use list_asset_templates to find available modules.',
   'Use pet_poses and pen_play for the Basic Petz Editor clips. For precise poses, set pose.actorRotation and pose.headRotation in 1/256 turns, pose.eyelids and pose.gaze. Native depthOrder and shading are on by default. Use pen_stage to preview juvenile, adult or saved age without editing the pet. Use pet_measure for a 1:1 image and pet_scale with height or percent to resize the pet itself.',
   'Create transparent textures with create_texture. Send a PNG uploadId or supply a pixel grid. Index 253 is the transparency key when enabled. Set alphaThreshold for partial alpha and use mode 0 or 10 to 149.',
   'Use validate_asset to check linked files and export_bundle to include them. Only the player can approve installation.',
@@ -66,8 +66,8 @@ export function profile(target){
   files.sound='ZIP containing the sound list and WAV files. Extract into the game folder.';
   files.palette='Palette BMP for a compatible palette utility';
   notes.push('Custom palettes need a compatible utility. Transparent index 253 requires compatible texture settings or a patch.');
-  files.pig='Dogz/Pig.dog';
-  files.bunny='Catz/Bunny.cat';
+  files.pig='Dogz (*.dog)';
+  files.bunny='Catz (*.cat)';
  }
  if(target==='petz4'){
   files.wallpaper='Playpen wallpaper (Resource/Wallpaper/*.bmp)';
@@ -97,8 +97,16 @@ export function forTarget(tools,target){
    const copy=structuredClone(tool);
    delete copy.inputSchema.properties.templateId;
    delete copy.inputSchema.properties.kind;
+   delete copy.inputSchema.properties.itemName;
+   delete copy.inputSchema.properties.itemId;
    copy.inputSchema.required.unshift('assetId');
    copy.description=copy.description.replace(/^[^.]+\./,(tool.name==='inspect_filmstrip'?'Inspect':'Edit')+' a verified Petz 4 item by assetId.');
+   return copy;
+  }
+  if(target==='petz4'&&tool.name==='edit_item_adjectives'){
+   const copy=structuredClone(tool);
+   delete copy.inputSchema.properties.itemName;
+   delete copy.inputSchema.properties.itemId;
    return copy;
   }
   if(target==='petz4'&&tool.name==='pet_create'){
@@ -123,7 +131,7 @@ export function forTarget(tools,target){
   const copy=structuredClone(tool);
   copy.inputSchema.properties.kind.enum=kind.enum.filter(k=>Object.hasOwn(files,k));
   if(target==='petz4'&&['inspect_asset','edit_asset','extract_bitmap','inspect_voice_template'].includes(tool.name)){
-   for(const key of ['templateId','textures','breedName','breedId','breedDisplayName','appearance'])delete copy.inputSchema.properties[key];
+   for(const key of ['templateId','textures','itemName','itemId','breedName','breedId','breedDisplayName','appearance'])delete copy.inputSchema.properties[key];
    copy.inputSchema.required=[...new Set([...copy.inputSchema.required,'assetId'])];
    copy.description={
     inspect_voice_template:'Read the sound order of a verified Petz 4 breed draft. Use search to find a sound name or start to page through zero-based rows.',
@@ -184,7 +192,7 @@ export async function targetFile(asset,target){
  if(target!=='reframed'){
   if(asset.kind==='sound')return voiceFiles(asset);
   const hosted=PETZ_HOSTED_SPECIES.find(row=>row.animal===asset.kind);
-  if(hosted)output.name=hosted.original;
+  if(hosted)output.name=asset.name.slice(0,asset.name.lastIndexOf('.'))+'.'+hosted.engine;
  }
  return output;
 }

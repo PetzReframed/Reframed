@@ -172,7 +172,7 @@ export function createNativeBreedLoadInfo(world,explicitHeap=null,adaptRecordId=
       append(vector,info,heap);
       for(let index=1;index<data.getInt32(0,true);index++){
         const offset=4+index*72;
-        const originalId=data.getInt32(offset+64,true),id=adaptRecordId===null?originalId:adaptRecordId(module,index,resource.subarray(offset,offset+32),originalId);
+        const originalId=data.getInt32(offset+64,true),id=adaptRecordId===null?originalId:adaptRecordId(alias?.template??module,index,resource.subarray(offset,offset+32),originalId);
         variant(info,resource.subarray(offset+32),id,data.getInt32(offset+68,true));
         append(vector,info,heap);
       }

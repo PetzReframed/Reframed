@@ -55,7 +55,7 @@ The Test Pen can try these effects without changing your settings. After install
 
 ## Name a breed and choose its picture
 
-For a Reframed or Petz 5 cat or dog, ask your connected app to change the breed name shown in **Pick a Pet** and **Petz Profile**. It can keep the filename and ID so your saved pets still find their breed.
+For Reframed and Petz 5, editing a built-in breed, toy or garment always creates a new file with its own name and ID rather than replacing the built-in original. Ask your connected app to set a custom breed name, item name or Pick a Pet display label, or let the editor choose an unused name and ID automatically.
 
 Ask for an Adoption Center picture from a pet draft at its saved age, as a child or as an adult. You can also supply a PNG up to 256 by 256 pixels. Check the breed draft in the Test Pen before installing it. Petz 4 templates can change pictures and keep their original names.
 
@@ -76,7 +76,7 @@ Select multiple drafts or Recycle Bin items with **Ctrl/Cmd+Click**, **Shift+Cli
 ## Export or install
 
 - **Export** saves a copy for your chosen game. Choose **Include files** to pack linked files in a ZIP.
-- **Install** adds the draft to Reframed after you confirm. Install any linked files separately.
-- Toy and clothing appearances change during play. Select an installed appearance and click **Restore Original** to undo it. If an item is already out, put it away and take it out again.
+- **Install** adds the draft as a new file in Reframed’s File Manager after you confirm, leaving built-in toys, clothes and breeds untouched. Install any linked files separately.
+- New toys and clothes appear on the shelves during play and can be managed in **File Manager → Toyz** or **Clothes**. Any earlier appearance replacements can still be undone with **Restore Original**.
 
 The Test Pen runs Reframed. To change **Build for**, click **Stop MCP** first. Use **Copy Config** again when you reconnect.

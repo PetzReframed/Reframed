@@ -9,8 +9,9 @@ const schema=(properties,required)=>({type:'object',properties,required,addition
 export const filmstripTools=[
  {name:'inspect_filmstrip',description:'Inspect a toy or clothes filmstrip by assetId or by installed templateId with kind. List filmstrips, select a resource to page through 64 frame records with start, or also select an absolute zero-based frame to read its top-down base64 palette indices and paletteBGRA. Index 253 is transparent. Frames sharing pixels change together.',
   inputSchema:schema({...selector,start:frame},[])},
- {name:'edit_filmstrip',description:'Stage a toy or clothes filmstrip revision by assetId or installed templateId with kind. Supply colors to remap indices across one resource or one frame, or pixels to replace one frame with top-down base64 indices of the same dimensions. Index 253 is transparent. Any sharedFrames use the same pixels. For installed templates preserve the compressed sprite size by keeping transparent pixels in place.',
-  inputSchema:schema({...selector,colors:{type:'array',minItems:1,maxItems:256,items:schema({from:index,to:index},['from','to'])},
+ {name:'edit_filmstrip',description:'Stage a new toy or clothes filmstrip copy by assetId or installed templateId with kind. Always creates a new item rather than replacing an existing game item. Optionally set itemName (file stem) and an unused itemId. Supply colors to remap indices across one resource or one frame, or pixels to replace one frame with top-down base64 indices of the same dimensions. Index 253 is transparent. Any sharedFrames use the same pixels. For installed templates preserve the compressed sprite size by keeping transparent pixels in place.',
+  inputSchema:schema({...selector,itemName:{type:'string',minLength:1,maxLength:128},itemId:{type:'integer',minimum:1,maximum:65534},
+   colors:{type:'array',minItems:1,maxItems:256,items:schema({from:index,to:index},['from','to'])},
    pixels:{type:'string',minLength:4,maxLength:maxBase64}},['resource'])}
 ];
 

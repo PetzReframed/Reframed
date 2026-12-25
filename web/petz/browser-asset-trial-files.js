@@ -30,7 +30,7 @@ function copyTrialFiles(files=[],petPalette){
  let total=0;
  for(const file of files){
   const {folder,name,bytes}=file??{};
-  if(!['catz','dogz','palettes','textures','sounds'].includes(folder)||typeof name!=='string'||
+  if(!['catz','dogz','pigz','bunnyz','palettes','textures','sounds','clothes'].includes(folder)||typeof name!=='string'||
      !(bytes instanceof Uint8Array)||(total+=bytes.length)>32*1024*1024)throw Error('Invalid Playpen support file.');
   const key=localFileKey(folder,name);
   if(seen.has(key))throw Error('Duplicate Playpen file: '+name);
@@ -38,7 +38,9 @@ function copyTrialFiles(files=[],petPalette){
   if(folder==='sounds'&&copies.some(entry=>entry.folder==='sounds'))throw Error('Choose one voice per trial.');
   if(folder==='palettes'&&petPalette===undefined&&copies.some(entry=>entry.folder==='palettes'))
    throw Error('Choose one pet palette or an empty petPalette for item palettes only.');
-  copies.push({folder,name,bytes:new Uint8Array(bytes),transparentIndex:file.transparentIndex});
+  const adjectives=file.adjectives===undefined?undefined:checkedItemAdjectives('clothes',file.adjectives);
+  if(adjectives&&folder!=='clothes')throw Error('Invalid Playpen support file.');
+  copies.push({folder,name,bytes:new Uint8Array(bytes),transparentIndex:file.transparentIndex,...(adjectives?{adjectives}:{})});
  }
  return copies;
 }
@@ -57,7 +59,7 @@ function wornGarments(bytes){
  return worn;
 }
 
-function copyItemPalettes(rows=[],bytes,toy){
+function copyItemPalettes(rows=[],bytes,toy,trialClothes=new Set()){
  if(!Array.isArray(rows)||rows.length>18)throw Error('Invalid Test Pen item palettes.');
  const items=new Map();
  let worn;
@@ -71,7 +73,7 @@ function copyItemPalettes(rows=[],bytes,toy){
   if(templateId.startsWith('Clothes/')){
    if(!bytes)throw Error('Choose a pet to test a garment.');
    worn??=wornGarments(bytes);
-   if(!worn.has(key)||!NATIVE_GARMENT_RESOURCE_INVENTORY.some(({container})=>container===templateId))
+   if(!worn.has(key)||!trialClothes.has(key)&&!NATIVE_GARMENT_RESOURCE_INVENTORY.some(({container})=>container===templateId))
     throw Error('Choose a garment worn by the staged pet.');
   }else if(!/^Toyz\/[^\\/\0]+\.toy$/.test(templateId)||templateId!==toy&&templateId.slice(5)!==toy)
    throw Error('Choose the selected Test Pen toy.');
@@ -81,33 +83,42 @@ function copyItemPalettes(rows=[],bytes,toy){
 }
 
 // Validate the whole request before the Test Pen changes the running game's resources.
-async function prepareTrialFiles(files){
+async function prepareTrialFiles(files,prepareItem){
  if(files.length)await loadLocalBreedTools();
- return files.map(({folder,name,bytes,transparentIndex})=>{
+ const prepared=[];
+ for(const {folder,name,bytes,transparentIndex,adjectives} of files){
+  if(folder==='clothes'){
+   if(typeof prepareItem!=='function')throw Error('Clothing trial support is unavailable.');
+   const {info,resources}=await prepareItem(name,bytes);
+   if(info.kind!=='clothes'||info.replaces!==null)throw Error('Choose a standalone clothing file for the trial.');
+   prepared.push({folder,name:info.name,bytes,info,resources,...(adjectives?{adjectives}:{})});
+   continue;
+  }
   const entry=checkLocalFile(folder,name,bytes);
   if(folder==='textures'&&transparentIndex===253)entry.transparentIndex=253;
-  return entry;
- });
+  prepared.push(entry);
+ }
+ return prepared;
 }
 
 // No pet exists yet to own a voice. A draft breed can bring its textures
 // and a palette, using the same conflict checks and rollback as a live trial.
 export function prepareDraftBreed(draftFiles){
  const copies=copyTrialFiles(draftFiles);
- const breed=file=>file.folder==='catz'||file.folder==='dogz';
- if(copies.filter(breed).length!==1||copies.some(file=>file.folder==='sounds'))
-  throw Error('Choose one cat or dog breed with optional textures and palette.');
+ const breed=file=>['catz','dogz','pigz','bunnyz'].includes(file.folder);
+ if(copies.filter(breed).length!==1||copies.some(file=>file.folder==='sounds'||file.folder==='clothes'))
+  throw Error('Choose one breed with optional textures and palette.');
  return async()=>{
   const files=await prepareTrialFiles(copies);
   const {info}=files.find(breed);
   if(info.petz4)throw Error('Petz 4 breed templates are for export only.');
-  return {breedPath:'\\Resource\\'+info.folder+'\\'+info.fileName,mount:context=>mountFiles(files,null,context)};
+  return {breedPath:'\\Resource\\'+info.container.replace('/','\\'),mount:context=>mountFiles(files,null,context)};
  };
 }
 
 // The worker holds its save boundary during installation and removal. Only the
 // in-memory loaders run here, without publishing changes to File Manager.
-async function mountFiles(files,pet,{world,fs,prepareLocalResource,customBreeds,bindPalettes},items,hexOptions){
+async function mountFiles(files,pet,{world,fs,registry,trialOverrides,prepareLocalResource,customBreeds,bindPalettes},items,hexOptions){
  const undo=[],textures=new Map();
  async function cleanup(){
   let failure;
@@ -138,7 +149,7 @@ async function mountFiles(files,pet,{world,fs,prepareLocalResource,customBreeds,
   }
   // Install palettes before the breeds that refer to them. A null file undoes
   // an addition or brings back the shipped provider for a replacement breed.
-  for(const folder of ['palettes','catz','dogz'])for(const file of files){
+  for(const folder of ['palettes','catz','dogz','pigz','bunnyz'])for(const file of files){
    if(file.folder!==folder)continue;
    const {name,bytes,info}=file;
    if(folder==='palettes'){
@@ -157,6 +168,28 @@ async function mountFiles(files,pet,{world,fs,prepareLocalResource,customBreeds,
    }
    undo.push(()=>prepareLocalResource(folder,name,null));
    await prepareLocalResource(folder,name,file);
+  }
+  const clothesFiles=files.filter(file=>file.folder==='clothes');
+  if(clothesFiles.length){
+   const {installNativeItem,detachNativeItem}=await import('./native-starter-toy-module-platform.js');
+   for(const {name,info,resources,adjectives} of clothesFiles){
+    if(fs.fileExists(info.path))conflict(name);
+    const unmount=fs.mountReadOnlyFile({path:info.path,bytes:new Uint8Array(1)});
+    try{
+     installNativeItem(registry,info,resources);
+    }catch(error){
+     unmount();
+     throw error;
+    }
+    if(adjectives&&trialOverrides){
+     trialOverrides.set(info.container,[{type:'ADJ',values:adjectives}]);
+    }
+    undo.push(()=>{
+     trialOverrides?.delete(info.container);
+     detachNativeItem(registry,info);
+     unmount();
+    });
+   }
   }
   if(items?.size){
    if(!world.nativePetPalettes)await bindPalettes();
@@ -225,9 +258,10 @@ export async function prepareDesktopAssetTrial({desktopBuild,desktopAssetEditor,
   if(toyFile.adjectives!==undefined)overrides.set('ADJ',checkedItemAdjectives('toy',toyFile.adjectives));
   assetOverrides.set(toy,overrides);
  }
- const items=copyItemPalettes(assetTrial.itemPalettes,bytes,toy);
  const hexOptions=copyTrialHexOptions(assetTrial.hexOptions);
- const files=await prepareTrialFiles(copyTrialFiles(assetTrial.files,petPalette));
+ const files=await prepareTrialFiles(copyTrialFiles(assetTrial.files,petPalette),prepareItem);
+ const trialClothes=new Set(files.filter(file=>file.folder==='clothes').map(({info})=>info.container.toLowerCase()));
+ const items=copyItemPalettes(assetTrial.itemPalettes,bytes,toy,trialClothes);
  if(!pet&&(petPalette||files.some(file=>file.folder!=='textures'&&(file.folder!=='palettes'||!items.size))))
   throw Error('A toy on its own can use textures and item palettes only.');
  const palettes=files.filter(file=>file.folder==='palettes');
@@ -250,7 +284,7 @@ export async function prepareDesktopAssetTrial({desktopBuild,desktopAssetEditor,
  // Only the pet palette needs a name in the breed registry. With no
  // explicit choice a lone palette keeps its original pet-wide meaning.
  const mounted=petPalette===undefined?files:files.filter(file=>file.folder!=='palettes'||file.info.palette===petPalette);
- const breedPaths=mounted.filter(file=>file.folder==='catz'||file.folder==='dogz')
-  .map(({info})=>('\\Resource\\'+info.folder+'\\'+info.fileName).toLowerCase());
+ const breedPaths=mounted.filter(file=>['catz','dogz','pigz','bunnyz'].includes(file.folder))
+  .map(({info})=>('\\Resource\\'+info.container.replace('/','\\')).toLowerCase());
  return {pet:pet&&{name,bytes},toy,background,assetOverrides,breedPaths,mount:context=>mountFiles(mounted,bytes,context,items,hexOptions)};
 }

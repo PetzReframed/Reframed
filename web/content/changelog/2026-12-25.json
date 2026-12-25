@@ -31,6 +31,10 @@
     {
       "type": "add",
       "message": "The AI Asset Editor now saves workbench sessions automatically so closing the editor or restarting MCP keeps your last session's drafts intact. Use the collapsible Sessions list to create, switch, rename or delete sessions, each with its own Recycle Bin. Multi-select drafts and Recycle Bin items with Ctrl/Shift-click, Ctrl+A or Select All to Save, Discard, Restore, Delete or Empty Bin, or manage sessions and the Recycle Bin over MCP."
+    },
+    {
+      "type": "tweak",
+      "message": "Editing toys, clothes and breeds in the AI Asset Editor over MCP for Reframed and Petz 5 now always creates new standalone items with distinct names and unused IDs instead of replacing built-in game assets, installing them into File Manager alongside the originals."
     }
   ]
 }
