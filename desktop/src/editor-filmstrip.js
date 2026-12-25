@@ -30,7 +30,7 @@ function strips(asset,optional=false){
  for(const row of resources){
   const {type,name,offset,size}=row;
   if(type!=='FLH'&&type!=='FLM')continue;
-  const section=sections.find(s=>s.name==='.rsrc'&&!(s.flags&0x20000000)&&offset>=s.offset&&offset+size<=s.offset+s.rawSize);
+  const section=sections.find(s=>(asset.previewOnly||s.name==='.rsrc')&&!(s.flags&0x20000000)&&offset>=s.offset&&offset+size<=s.offset+s.rawSize);
   check(section&&!sections.some(s=>s!==section&&overlaps(row,{offset:s.offset,size:s.rawSize}))&&
    !resources.some(r=>r!==row&&overlaps(row,r)),'Invalid filmstrip resource range.');
   if(!pairs.has(name))pairs.set(name,{});
@@ -87,16 +87,21 @@ export function inspectFilmstrip(asset,{resource,frame,start},palette){
 export function renderFilmstrip(asset,{resource,frame=0},palette){
  const all=strips(asset);
  const frames=resource===undefined?all.flatMap(strip=>strip.frames):select(all,resource).frames;
- const item=getFrame(frames,frame),{width,height}=item;
+ let index=frame,item=getFrame(frames,index);
+ if(resource===undefined&&frame===0&&!item.block){
+  const first=frames.findIndex(f=>f.block&&f.width<=1024&&f.height<=1024);
+  if(first>=0){index=first;item=frames[first];}
+ }
+ const {width,height}=item;
  check(item.block&&width<=1024&&height<=1024,'Choose a nonempty frame up to 1024 by 1024.');
  check(palette?.length===1024,'This preview needs the game palette.');
  const rgba=new Uint8ClampedArray(4*width*height);
- readPixels(asset.bytes,item).forEach((index,i)=>{
-  if(index===transparentIndex)return;
-  const p=i*4,c=index*4;
+ readPixels(asset.bytes,item).forEach((colorIndex,i)=>{
+  if(colorIndex===transparentIndex)return;
+  const p=i*4,c=colorIndex*4;
   rgba[p]=palette[c+2];rgba[p+1]=palette[c+1];rgba[p+2]=palette[c];rgba[p+3]=255;
  });
- return {width,height,rgba,frame,frames:frames.length,source:'sprite'};
+ return {width,height,rgba,frame:index,frames:frames.length,source:'sprite'};
 }
 
 export function editFilmstrip(asset,{resource,frame,colors,pixels}){

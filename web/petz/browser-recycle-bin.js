@@ -81,6 +81,45 @@ export function createRecycleBin(scope,{indexedDB=globalThis.indexedDB}={}){
   return item;
  }
  const erase=id=>access((files,bytes,remove)=>remove(id));
+ const eraseMany=ids=>access((files,bytes,remove,done)=>{
+  const unique=[...new Set(ids)].filter(id=>typeof id==='string'&&id);
+  if(!unique.length){done(0);return;}
+  let count=0,pending=unique.length;
+  for(const id of unique){
+   const read=files.get(id);
+   read.onsuccess=()=>{
+    if(read.result?.scope===scope){remove(id);count++;}
+    if(--pending===0)done(count);
+   };
+  }
+ });
+ const clear=()=>access((files,bytes,remove,done)=>{
+  const all=files.getAll();
+  all.onsuccess=()=>{
+   let count=0;
+   for(const item of all.result){
+    if(item.scope!==scope)continue;
+    remove(item.id);
+    count++;
+   }
+   done(count);
+  };
+ });
+ const migrateScope=(fromScope,toScope=scope)=>access((files,bytes,remove,done)=>{
+  if(fromScope===toScope){done(0);return;}
+  const all=files.getAll();
+  all.onsuccess=()=>{
+   const now=Date.now();
+   let count=0;
+   for(const item of all.result){
+    if(item.scope!==fromScope)continue;
+    if(item.expires<=now){remove(item.id);continue;}
+    files.put({...item,scope:toScope},item.id);
+    count++;
+   }
+   done(count);
+  };
+ });
  async function restore(id,apply){
   const data=await access((files,bytes,remove,done)=>{
    const row=files.get(id);
@@ -100,5 +139,5 @@ export function createRecycleBin(scope,{indexedDB=globalThis.indexedDB}={}){
   listeners.add(notify);
   return ()=>listeners.delete(notify);
  }
- return {list,add,restore,erase,watch};
+ return {list,add,restore,erase,eraseMany,clear,migrateScope,watch};
 }

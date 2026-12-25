@@ -15,7 +15,7 @@ The [editor](../../../desktop/src/asset-editor.js) asks you to read and accept t
 1. Choose **Build for** and select **Reframed**, **Petz 5** or **Petz 4**. Choose **Start MCP**, review the terms if prompted and confirm. The address shows a loopback URL with a temporary port and the path `/mcp`.
 2. In a local client that supports MCP over Streamable HTTP, paste the **Copy URL** value. Set its bearer token with **Copy Token**. For a client that asks for HTTP headers, set `Authorization` to `Bearer`, one space and the token. **Copy Config** copies an example for clients that use an `mcpServers` object. Client settings differ.
 3. Ask the client to list its tools and try a draft. To share an existing pet with the client, use **Open File**. Only open files you want to share. A client can send tool results and preview pictures to its model provider.
-4. Choose **Stop MCP** to disconnect. Starting again creates a new address and token. Closing the editor also ends the trial and discards unsaved drafts.
+4. Choose **Stop MCP** to disconnect. Starting again creates a new address and token while keeping the active session’s drafts intact. Closing the editor ends any running trial and keeps your saved sessions for the next time you open the editor.
 
 Choose **Help** in the editor or **Help Topics → Petz Reframed → AI Asset Editor** for the [in-game guide](../../../web/content/help/asset-editor.md). Closing Help leaves the editor and any live trial open.
 
@@ -33,9 +33,9 @@ After switching games, call `validate_asset` to check linked files too. For exam
 | Petz 5 | Petz 5 files with Pig and Bunny under their Dogz and Catz names. A voice exports as a ZIP with its sound list and WAVs under Resource. |
 | Petz 4 | Compatible pets, replacement breeds, toys and clothes, Playpen wallpapers, songs, voices and bitmap files. The exporter checks breed, clothing and family compatibility and reports data that Petz 4 cannot store. |
 
-**Open File** lists the formats available for the selected game. For Petz 4, open an original toy (.toy), garment (.clo) or breed (.cat or .dog) directly. The editor recognizes Pig.dog and Bunny.cat by their contents. A custom Petz 4 toy with a recognized game template can play in the Test Pen. Other toys and garments with readable filmstrips can still show a picture. Opening a custom item for preview keeps it read-only. The editor never executes the supplied program.
+**Open File** lists the formats available for the selected game. Open a toy (.toy or .toyz), garment (.clo) or breed (.cat, .dog, .pig or .bunny) directly. The editor recognizes Pig.dog and Bunny.cat by their contents. Verified original Petz 4 files and matching Petz 5 or Reframed appearances open for editing. A custom toy with a recognized live-trial template can play in the Test Pen. Other custom, stock or cross-game toys, garments and breeds with readable filmstrips, sprites, bitmaps or definitions open for read-only preview. The editor never executes the supplied program.
 
-To open a bitmap, select **Palettes**, **Skinz** or **Wallpapers** first if that folder applies. Other folders open bitmaps as textures. You can also open songs (.wav), sound packs (.pzsound) and, for Petz 5 or Reframed, custom scenes (.env).
+To open a bitmap, select **Palettes**, **Skinz** or **Wallpapers** first if that folder applies. Other folders open bitmaps as textures, expanding short 8-bit color tables automatically. For Petz 5 or Reframed, **Open File** also accepts 800 × 600 PNG Case skins and custom scenes (.env). You can also open songs (.wav, stripping extra metadata chunks) and sound packs (.pzsound).
 
 To send a Petz 4 template through MCP, choose a filename from `list_asset_templates`. Send the matching original through `upload_chunk`. Use `import_breed_template` for a `.cat` or `.dog` and `import_item_template` for a `.toy` or `.clo`. The editor checks the complete file against the [breed hashes](../../../web/petz/native-breed-code-evidence.js) or [item hashes](../../../desktop/src/editor-item-templates.js). A replacement keeps the original name, identity and program. You can export it for Petz 4 and test supported toys in Reframed.
 
@@ -49,14 +49,21 @@ For either original game, unpack the ZIP into the game folder. Pet textures go u
 
 Select a pet to play with it. Choose **Rotate View** to see the current pose at game size. Use the zoom buttons or the mouse wheel to inspect details at up to 400%. Click the percentage to return to 100%. Drag the pet to turn or tilt it. Hold Shift while dragging or drag with the right button to spin it. **Reset View** restores the original orientation. Click to place a flat item. **Background** opens the Test Pen background picker. It defaults to **Transparent**, which displays a checkerboard in the Test Pen and produces transparent PNGs for MCP captures (`pen_place`, `pen_view`, `pen_play`, `pen_stage`, `pen_watch` and toy-only `pen_run`). Choosing a solid color applies that backdrop to still previews, the next live trial and MCP captures while leaving the Case settings alone. **Default** returns to Transparent. The client can ask for different poses, frames, a staged palette or a replacement texture. Breed portraits are the icons in the file. They do not show how a new litter will look. Clothing previews show a sprite or a color key. Use **Play Sound** to listen to a selected recording.
 
-### Run a live trial
+### Sessions, drafts and Recycle Bin
 
-**Discard** moves a draft and a copy of its linked files to **Drafts > Recycle Bin**.
-Select an item and choose **Restore** to return it to the open workspace with
-fresh draft numbers. Discarded drafts stay out of the client’s draft list.
-The bin retains each item for three days, including time spent outside the editor.
+The collapsible **Sessions** panel above **Drafts** lists saved workbench sessions in order of last update, showing each session’s title, draft count, target game and timestamp. Every change to the active session is stored in IndexedDB (`petz-editor-sessions.v1`, outside mounted game folders and backups), so restarting MCP, closing the editor or restarting the desktop app reopens your last active session with its drafts and links intact. Use **New**, **Rename** and **Delete** to manage sessions, or click another session to switch to it. Opening a saved draft or installed item from **File Manager → Open in Editor** starts a fresh session for that copy while leaving your other sessions in the list.
+
+Each session has its own **Drafts → Recycle Bin**. Select multiple drafts or discarded items with **Ctrl/Cmd+Click**, **Shift+Click**, **Ctrl+A** or **Select All**:
+
+- In active folders, **Save Draft** saves all selected drafts and **Discard** (or the **Delete** key) moves selected drafts to the session’s Recycle Bin in dependency order.
+- In **Recycle Bin**, choose **Restore** to return one or more discarded items (with their linked files) to the session, **Delete** (or the **Delete** key) to permanently remove selected items, or **Empty Bin** to clear the session’s Recycle Bin. Items also expire automatically after three days.
+- Deleting a session permanently removes both the session and its Recycle Bin.
+
+Over MCP, `editor_target` reports the currently active `session` alongside the game target, and session-scoped tools accept an optional `sessionId` parameter to target a specific session (switching to it if needed). If the player switches or deletes the active session in the editor between untargeted MCP calls, the editor refuses the next call without `sessionId` and reports both session IDs until the client passes `sessionId` or re-syncs with `editor_target`, `list_sessions` or `switch_session`. UI session switches and MCP tool calls are serialized so in-flight work finishes in its own session before another session loads.
 
 The [draft list](../../../desktop/src/editor-drafts.js) uses File Manager’s folders, file types and sizes. Choose a folder to filter open drafts or **All Drafts** to see them together. **Build for** determines the available folders. Changing targets keeps open drafts and their links. A number after each filename identifies the draft in the current session.
+
+### Run a live trial
 
 Choose **Open File** or select a pet or supported toy in **Drafts** to play with a temporary copy in the Test Pen. A toy can play on its own. **Case Picture** shows its still preview. From a still preview, choose **Run in Game**. Widen the window to give draft names more room. The sidebar grows up to 640 pixels wide and the Test Pen fills the remaining space. The Test Pen background (checkerboard for Transparent, or the chosen solid color) extends to the sidebar in both still previews and live trials. Cats skip hairballs during trials. This leaves their normal behavior settings unchanged. Your pets, toys and Case stay in their own room, even if you start from the regular Playpen. The Test Pen never appears in **Go To**.
 
@@ -133,7 +140,8 @@ Use `tools/list` for the argument schemas. Use the returned `assetId` for a draf
 | Make a song or assemble a voice | `inspect_voice_template`, `create_music`, `create_sound_pack`, `inspect_sound_pack` |
 | Edit a Case skin or build a custom room | `inspect_skin`, `create_skin`, `create_playscene`, `inspect_playscene` |
 | Read or edit game traits for toys and garments | `inspect_item_adjectives`, `edit_item_adjectives` |
-| Inspect and save drafts, check their bytes and request player review | `list_drafts`, `save_draft`, `validate_asset`, `request_install`, `discard_draft` |
+| Inspect, save, discard and restore drafts or check their bytes | `list_drafts`, `save_draft`, `validate_asset`, `request_install`, `discard_draft`, `list_recycle_bin`, `restore_draft`, `delete_recycled_draft` |
+| List, create, switch, rename and delete workbench sessions | `list_sessions`, `create_session`, `switch_session`, `rename_session`, `delete_session` |
 | Arrange previews and read the pen image | `pen_place`, `pen_view`, `pen_clear` |
 | Start a game trial, inspect its frame and stop it | `pen_run`, `pen_watch`, `pen_end` |
 
