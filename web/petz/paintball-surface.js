@@ -6,7 +6,7 @@ import { validateAddedActivityFrames, ballVisibleAtFrame } from "../shared/rende
 
 function markings(model) {
   const rows = model.paintballs === undefined ? [] : model.paintballs;
-  if (!Array.isArray(rows) || rows.length > 512) throw new Error("Paintball rendering requires at most 512 explicit markings.");
+  if (!Array.isArray(rows) || rows.length > 4096) throw new Error("Paintball rendering requires at most 4096 explicit markings.");
   for (const mark of rows) {
     if (!mark || !Number.isInteger(mark.ball) || mark.ball < 0 || mark.ball >= model.balls.length ||
         !Number.isInteger(mark.texture) || mark.texture < -1 ||

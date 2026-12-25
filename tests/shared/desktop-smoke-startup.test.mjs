@@ -6,9 +6,10 @@ import {runInNewContext} from 'node:vm';
 const smoke = readFileSync(new URL('../../desktop/src/smoke.js', import.meta.url), 'utf8');
 
 async function runStartup(bootstrapError, {wide = false, viewport = [1024, 742],
-  bounds = {left: 0, top: 0, width: 1024, height: 742}, loadingUntil = 0, clientSize = null, menus = null} = {}) {
+  bounds = {left: 0, top: 0, width: 1024, height: 742}, loadingUntil = 0, clientSize = null, menus = null,
+  alert = function alert() {}, confirm = function confirm() { return true; }} = {}) {
   let start, failure, polls = 0, measured = false;
-  const window = {isSecureContext: true, addEventListener(_, callback) { start = callback; }};
+  const window = {isSecureContext: true, alert, confirm, addEventListener(_, callback) { start = callback; }};
   window.top = window;
   const location = {pathname: '/petz/', replace(href) { failure = new URL(href, 'http://localhost').searchParams.get('error'); }};
   const document = {querySelector(selector) {
@@ -137,4 +138,13 @@ for(const wide of [false,true])test(`packaged ${wide?'wide':'Classic'} room crop
  const viewport=wide?[1600,500]:[800,522];
  const result=await runStartup(undefined,{wide,viewport,clientSize:wide?[1920,1080]:[1020,718],bounds:{left:0,top:0,width:viewport[0],height:viewport[1]}});
  assert.equal(result.failure,'Error: Reached desktop resources check');assert.equal(result.measured,true);
+});
+
+for (const [name, overrides] of [
+  ['async confirm override', {confirm: async function confirm() { return true; }}],
+  ['plugin:dialog alert override', {alert(message) { return ['plugin:dialog|message', message]; }}],
+]) test('packaged smoke rejects ' + name, async () => {
+  const result = await runStartup(undefined, overrides);
+  assert.equal(result.failure, 'Error: Desktop alert/confirm dialogs must stay synchronous');
+  assert.equal(result.measured, false);
 });

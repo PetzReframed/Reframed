@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Confirmation dialogs in the desktop apps, such as leaving the Pet Editor with unsaved edits, resetting game data or confirming a backup restore, no longer stop the game with a dialog permission error and now wait for your choice."
+    }
+  ]
+}

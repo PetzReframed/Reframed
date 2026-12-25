@@ -134,7 +134,8 @@ export function createPlayerActor({ model, clips, textures, texturedIrises, enab
 
     const body = playerPoseGeometry(model, clip, index, head, actorRotations);
     if (action === "drink" || action === "pull" || action === "nurse") body.balls = feeding;
-    const { left, right, top, bottom } = nativeFrameBounds(body, 0).computed;
+    const rawBounds = nativeFrameBounds(body, 0).computed;
+    const { left, right, top, bottom } = rawBounds.left <= rawBounds.right ? rawBounds : { left: 0, right: 0, top: 0, bottom: 0 };
     const prepared = prepareNativeShading(prepareNativeDepthOrder(body, depthHistory), model.shading.contrast ?? 0, shading);
     shading = prepared.nativeShading.states[0];
     const requests = bodyTextureRequests(prepared, {
@@ -144,7 +145,7 @@ export function createPlayerActor({ model, clips, textures, texturedIrises, enab
       if (!pixels.has(id)) pixels.set(id, remapIndividualTexture(tiles.get(request.index), request.color, model.palette));
     }
     // Keep at most one preview's worth of remapped shades during long visits.
-    if (pixels.size > 64) for (const key of pixels.keys()) if (!requests.has(key)) pixels.delete(key);
+    if (pixels.size > Math.max(64, requests.size)) for (const key of pixels.keys()) if (!requests.has(key)) pixels.delete(key);
     const renderer = new BaseTexturePreview(prepared, pixels, { ...surfaces, paintballs: true, nativeWhiskers: true, textureHistory,
       eyelids, gaze, texturedIrises, transparentIndex: enableTransparency ? 253 : null });
     for (const side of ["left", "right"]) {

@@ -260,14 +260,14 @@ const byteAccessor = (property, relative) => ({ configurable: true, enumerable: 
     let s; if (typeof this === "object" && this !== null) s = this[STATE];
     if (s === undefined) return fail("native heap record receiver");
     const life = s.life; if (life === null || life.freed) s.access();
-    if (relative + 1 > s.layout.length) fail(`allocated ${property} backing`);
+    if (relative + 1 > s.length) fail(`allocated ${property} backing`);
     return s.data.getUint8(s.offset + relative);
   },
   set(value) {
     let s; if (typeof this === "object" && this !== null) s = this[STATE];
     if (s === undefined) return fail("native heap record receiver");
     const life = s.life; if (life === null || life.freed) s.access();
-    if (relative + 1 > s.layout.length) fail(`allocated ${property} backing`);
+    if (relative + 1 > s.length) fail(`allocated ${property} backing`);
     s.data.setUint8(s.offset + relative, value);
   },
 });
@@ -288,8 +288,8 @@ const fieldAccessor = (property, relative) => ({ configurable: true, enumerable:
     let s; if (typeof this === "object" && this !== null) s = this[STATE];
     if (s === undefined) return fail("native heap record receiver");
     const life = s.life; if (life === null || life.freed) s.access();
-    const layout = s.layout, kind = layout.kinds ? (relative < layout.length ? layout.kinds[relative] : BYTE) : kindOf(layout, relative, false);
-    if (relative + (kind & 7) > layout.length) fail(`allocated ${property} backing`);
+    const kinds = s.kinds, kind = kinds !== null ? (relative < s.length ? kinds[relative] : BYTE) : kindOf(s.layout, relative, false);
+    if (relative + (kind & 7) > s.length) fail(`allocated ${property} backing`);
     const absolute = s.offset + relative;
     if (kind === BYTE) s.data.setUint8(absolute, value);
     else if (kind === WORD) s.data.setInt16(absolute, value, true);
@@ -515,16 +515,21 @@ export function nativeHeapRecordHasDirectFields(value, names, scalar = false) {
   // The direct-name test for each name, with the prototype read once.
   const prototype = prototypeOf(value), plain = prototype === recordPrototype;
   if (!plain && prototype !== fudgerAliasPrototype) { for (const name of names) return false; return true; }
-  // A names array tryWriteNativeHeapRecordScalars has stored through keeps
-  // the parse of each name, reused while the same name is at the same step.
-  const list = parsedNameLists.get(names);
+  // Cache parsed field descriptors for stable frozen/reused name arrays.
+  let list = parsedNameLists.get(names);
+  const canCache = list === undefined && Array.isArray(names) && prototypeOf(names) === Array.prototype && !ownProperty(names, Symbol.iterator);
+  const newNames = canCache ? [] : null, newFields = canCache ? [] : null;
+  const kinds = info.kinds, length = info.length;
   let step = 0;
   for (const name of names) {
     const parsed = list !== undefined ? parsedField(list, step++, name) : field(name);
     if (!parsed || ownProperty(value, name) || name in fallbackTarget || (!plain && fudgerAliasNames.has(name))) return false;
+    if (canCache) { newNames.push(name); newFields.push(parsed); }
     const [relative, flag] = parsed;
-    if (relative + (kindOf(info.layout, relative, flag) & 7) > info.layout.length || (scalar && pointerMember(info.pointers, info.offset + relative))) return false;
+    const kind = flag ? BYTE : (kinds !== null ? (relative < length ? kinds[relative] : BYTE) : kindOf(info.layout, relative, false));
+    if (relative + (kind & 7) > length || (scalar && pointerMember(info.pointers, info.offset + relative))) return false;
   }
+  if (canCache) parsedNameLists.set(names, { names: newNames, fields: newFields });
   return true;
 }
 

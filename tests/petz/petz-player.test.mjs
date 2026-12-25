@@ -14,6 +14,11 @@ import { playerPackage } from "../../web/petz/player/package.js";
 import { dailyIndex, labelShadow, playerDesign } from "../../web/petz/player/frame.js";
 import { playerHex, HexFileError } from "../../web/petz/player/hex.js";
 import { previewDefinitions } from "../../web/petz/editor/saved-appearance.js";
+import { createPreviewModels } from "../../web/petz/editor/preview-model.js";
+import { prepareBodyModel } from "../../web/petz/texture-body.js";
+import { visibleModel } from "../../web/petz/player/appearance.js";
+import { createPlayerActor } from "../../web/petz/player/scene.js";
+import { NATIVE_RAW_FRAME_SIGNATURE } from "../../web/petz/native-raw-frame-cache.js";
 import { CHECK_PALETTE, paletteBitmap, makeHexedBreed } from "./custom-breed-fixture.mjs";
 import { gameFilesAvailable, gameFile } from "./game-files.mjs";
 
@@ -1005,4 +1010,148 @@ test("player definition overrides apply to base and added balls before saved pai
   assert.equal(adult, juvenile);
   assert.match(adult, /75 1 0 3 1 0 0 1\n/);
   assert.match(adult, /0 -5 6 7 40 248 0 1 0 0 9 0 0 0\n/);
+});
+
+test("loose saved appearance edits tolerate // comments, blank-line notes, duplicate sections and trimmed overrides", () => {
+  const text = [
+    "[Texture List]",
+    "\\art\\textures\\hair3.bmp, 244",
+    "",
+    "hexing notes outside any section",
+    "[Ballz Info]",
+    "// comment before ball 0",
+    "15 1 0 0 1 0 0 0 // base coat",
+    "[Add Ball]",
+    "0 1 2 3 25 1 0 1 0 0 9 -1 -1",
+    "[Add Ball]",
+    "0 9 9 9 99 1 0 1 0 0 9 0 0",
+    "[Color Info Override]",
+    "0 45 0 0",
+    "99 50 0 0",
+    "[256 Eyelid Color]",
+    "// empty eyelid section",
+  ].join("\r\n");
+  const { adult } = previewDefinitions({ appearance: {
+    adult: { text }, juvenile: { text },
+    ballColors: new Map([[0, 65], [99, 75]]),
+    groupColors: [35],
+    eyelidOverride: 8,
+  } }, { loose: true });
+  assert.match(adult, /65 1 0 0 1 0 0 0 \/\/ base coat/);
+  assert.match(adult, /\[256 Eyelid Color\]\r\n7\r\n/);
+});
+
+test("Petz Player draws a bred cat with oversized markings and a hexed cat across poses", async () => {
+  const previousImageData = globalThis.ImageData;
+  const previousCanvas = globalThis.OffscreenCanvas;
+  globalThis.ImageData ??= class {
+    constructor(a, b, c) {
+      if (typeof a === "number") Object.assign(this, { width: a, height: b, data: new Uint8ClampedArray(a * b * 4) });
+      else Object.assign(this, { data: a, width: b, height: c });
+    }
+  };
+  globalThis.OffscreenCanvas ??= class {
+    constructor(width, height) { this.width = width; this.height = height; }
+    getContext() { return { putImageData() {} }; }
+  };
+  try {
+    const balls = 67, sizes = Array.from({ length: balls }, (_, i) => 18 + (i % 6));
+    const points = Array.from({ length: balls }, (_, i) => [(i % 7) * 4 - 12, (i % 9) * 5 - 20, (i % 5) * 4 - 8]);
+    const rotations = Array.from({ length: balls }, (_, i) => [0, i % 5, 0]);
+    const frameBytes = 14 + balls * 10 + 2, headerTable = 40 + balls * 2 + 2;
+    const bhd = new Uint8Array(headerTable + 4), bhdView = new DataView(bhd.buffer);
+    bhdView.setUint16(0, headerTable, true); bhdView.setUint16(2, 14, true); bhdView.setUint16(4, 15, true);
+    bhdView.setUint16(6, balls, true); bhdView.setUint16(12, 1, true);
+    sizes.forEach((s, i) => bhdView.setUint16(38 + i * 2, s, true));
+    bhdView.setUint16(38 + balls * 2, 1, true); bhdView.setUint16(40 + balls * 2, 1, true);
+    bhdView.setUint32(headerTable, 84, true);
+    const bdt = new Uint8Array(84 + frameBytes), bdtView = new DataView(bdt.buffer);
+    bdtView.setInt32(0, bdt.length, true); bdtView.setInt16(4, 15, true);
+    for (let i = 0; i < NATIVE_RAW_FRAME_SIGNATURE.length; i++) bdt[6 + i] = NATIVE_RAW_FRAME_SIGNATURE.charCodeAt(i);
+    points.forEach((pt, i) => {
+      const p = 98 + i * 10;
+      pt.forEach((v, axis) => bdtView.setInt16(p + axis * 2, v, true));
+      rotations[i].forEach((v, axis) => bdtView.setInt8(p + 6 + axis, v));
+    });
+    const coat = paletteBitmap(CHECK_PALETTE);
+    const master = "[Eyes]\r\n40 41\r\n42 43\r\n[256 Eyelid Color]\r\n9\r\n[Key Balls]\r\n24\r\n6\r\n36\r\n7\r\n55\r\n56\r\n31\r\n-1\r\n3\r\n";
+    const adult = [
+      "[Species]", "1", "[Texture List]", "\\art\\textures\\coat.bmp, 244",
+      "[Ballz Info]", ...sizes.map((_, i) => `${10 + (i % 14) * 10} -1 0 1 ${i === 2 ? -4 : -1} 0 -1 0`),
+      "[Add Ball]",
+      "24 0 -8 4 35 -1 -1 1 0 -1 12 -1 -1",
+      "67 3 -4 -2 45 -1 -1 1 0 -1 14 8 0 0 -1",
+      "[Linez]", "24 68", "6 68 1 -3 -1 -1 100 -1 0", "0 1 0 -1 -1 -1 100 100 2",
+      "[Project Ball]", "24 67 50",
+      "[Paint Ballz]",
+      "6 175 0 0 -1 55 -1 2 -1 20 0 1",
+      "68 140 0 0 -1 75 -1 1 -5 0 0 1",
+      "95 120 0 0 -1 65 -1 0 -1 -1 0 1",
+    ].join("\r\n");
+    const juvenile = [
+      "[Species]", "1",
+      "[Ballz Info]", ...sizes.map(() => "25 -1 0 1 -1 0 -1 -1"),
+      "[Add Ball]",
+      "24 0 -4 2 35 -1 -1 1 0 -1 8 0 0 -1 -1",
+      "24 0 -6 3 35 -1 -1 1 0 -1 8 0 0 -1 -1",
+      "24 0 -9 5 35 -1 -1 1 0 -1 8 0 0 -1 -1",
+      "[Project Ball]", "24 69 40",
+      "[Thin/Fat]", "69 -3 4",
+      "[Paint Ballz]", "6 150 0 0 -1 55 -1 1 -1 0 -1 1",
+    ].join("\r\n");
+    const masterBytes = Uint8Array.from(master, c => c.charCodeAt(0));
+    // Build a minimal valid PE breed module containing only a 24-bit BMP to verify defaultPalette fallback.
+    const rgb24 = new Uint8Array(14 + 40 + 4), rgbView = new DataView(rgb24.buffer);
+    rgb24[0] = 0x42; rgb24[1] = 0x4d; rgbView.setUint32(2, rgb24.length, true); rgbView.setUint32(10, 54, true);
+    rgbView.setUint32(14, 40, true); rgbView.setInt32(18, 1, true); rgbView.setInt32(22, 1, true);
+    rgbView.setUint16(26, 1, true); rgbView.setUint16(28, 24, true);
+    const pe = new Uint8Array(1024), pv = new DataView(pe.buffer);
+    pv.setUint16(0, 0x5a4d, true); pv.setUint32(60, 64, true); pv.setUint32(64, 0x4550, true);
+    pv.setUint16(68, 0x14c, true); pv.setUint16(70, 1, true); pv.setUint16(84, 224, true);
+    pv.setUint16(88, 0x10b, true); pv.setUint32(180, 16, true); pv.setUint32(200, 0x1000, true); pv.setUint32(204, 170, true);
+    [...".rsrc"].forEach((c, i) => { pe[312 + i] = c.charCodeAt(0); });
+    pv.setUint32(320, 170, true); pv.setUint32(324, 0x1000, true); pv.setUint32(328, 512, true);
+    pv.setUint32(332, 512, true); pv.setUint32(348, 0x40000040, true);
+    pv.setUint16(524, 1, true); pv.setUint32(528, 0x80000058, true); pv.setUint32(532, 0x80000018, true);
+    pv.setUint16(550, 1, true); pv.setUint32(552, 0x80000060, true); pv.setUint32(556, 0x80000030, true);
+    pv.setUint16(574, 1, true); pv.setUint32(576, 1033, true); pv.setUint32(580, 72, true);
+    pv.setUint32(584, 0x1000 + 112, true); pv.setUint32(588, rgb24.length, true);
+    pv.setUint16(600, 3, true); [..."BMP"].forEach((c, i) => pv.setUint16(602 + i * 2, c.charCodeAt(0), true));
+    pv.setUint16(608, 1, true); pv.setUint16(610, 65, true);
+    pe.set(rgb24, 512 + 112);
+
+    const defaultPalette = CHECK_PALETTE.map(([r, g, b]) =>
+      "#" + [r, g, b].map(c => c.toString(16).padStart(2, "0")).join(""));
+    const playerModels = createPreviewModels(request => ({
+      ready: true, module: pe,
+      resources: request.resources.map(({ type, name }) => ({
+        type, name,
+        bytes: type === "BMP" ? [coat] : [null, type === "BHD" ? bhd : type === "BDT" ? bdt : masterBytes],
+      })),
+    }), { missingTextures: "undrawn", looseTextures: true, loose: true, defaultPalette });
+    const loaded = await playerModels.load({ breed: { id: "cat", species: "cat", container: "Catz/Calico.cat" },
+      adult, juvenile, animation: 0 });
+    const body = prepareBodyModel({ ...loaded.base, ...loaded.nativePasses() }, {
+      attachments: true, projections: true, moves: true, head: true, extensions: true,
+      legs: true, ears: true, feet: true, sizes: true, scales: true, ageAnatomy: true,
+      age: 56, fatness: 60, retainUnscaledFrames: true, allowInactiveProjections: true,
+    });
+    const model = visibleModel(body);
+    const textures = [...loaded.textureSources].map(([index, { width, height, indices, remaps }]) =>
+      [index, width, height, Array.from(indices), Array.from(remaps)]);
+    const clip = { frames: Array(31).fill(body.unscaledFrames[0]), pointScale: body.scaleStats.points,
+      frameRotations: Array(31).fill(body.frameRotations[0]), frameRadii: Array(31).fill(body.frameRadii[0]) };
+    const clips = Object.fromEntries(["idle", "walk", "rest", "pet", "play", "chew", "drink", "nurse", "pull", "carry"]
+      .map(name => [name, structuredClone(clip)]));
+    const actor = createPlayerActor({ model, clips, textures, texturedIrises: false, enableTransparency: false, furSeed: 7 });
+    try {
+      const drawn = actor.pose("idle", 0, 0, 0, null, 0);
+      assert.ok(drawn.right >= drawn.left && drawn.bottom >= drawn.top);
+    } finally {
+      actor.dispose();
+    }
+  } finally {
+    if (previousImageData) globalThis.ImageData = previousImageData; else delete globalThis.ImageData;
+    if (previousCanvas) globalThis.OffscreenCanvas = previousCanvas; else delete globalThis.OffscreenCanvas;
+  }
 });

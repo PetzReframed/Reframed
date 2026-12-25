@@ -127,7 +127,7 @@ async function loadDefinition(breedId, adult, juvenile, selection, signal) {
 export function individualRenderer(base, pixels, age, fatness, trace = null,
   { eyelids = null, gaze = null, eyeBallStates = null, depthOrder = false, shading = false, textureSources = null,
     actorRotation = null, headRotation = null, furSeed = null, texturedIrises = false, enableTransparency = false,
-    actorRotations = null, headRotations = null } = {}) {
+    actorRotations = null, headRotations = null, allowInactiveProjections = false } = {}) {
   if (typeof depthOrder !== "boolean") {
     throw new Error("Individual native depth order requires an explicit boolean option.");
   }
@@ -140,6 +140,7 @@ export function individualRenderer(base, pixels, age, fatness, trace = null,
   const model = prepareBodyModel(base, {
     attachments: true, projections: true, moves: true, head: true, extensions: true,
     legs: true, ears: true, feet: true, sizes: true, scales: true, ageAnatomy: true, age, fatness,
+    allowInactiveProjections,
     nativeAddedPoseMetadata: source?.nativeAddedPoseMetadata ?? null,
     headRotations: headRotations ?? (headRotation === null ? null : base.frames.map(() => headRotation)),
     actorRotations: actorRotations ?? (actorRotation === null ? null : base.frames.map(() => actorRotation)),

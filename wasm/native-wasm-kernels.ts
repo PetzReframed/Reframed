@@ -118,3 +118,281 @@ export function equalBytes(src: usize, other: usize, n: usize): bool {
   }
   return true;
 }
+
+@inline function signExtend16(value: i32): i32 {
+  return (value << 16) >> 16;
+}
+
+// GenerateBlendFrame (455520) per-ball coordinate blend over 10-byte packed
+// raw-frame ball records (signed-short x, y, z at +0, +2, +4; rotation/tail
+// bytes +6..+9 preserved in output).
+export function blendRawFramePoints(
+  source: usize, target: usize, output: usize, balls: i32,
+  cos: i32, sin: i32, hasAngle: i32,
+  xOffset: i32, yOffset: i32, zOffset: i32,
+  weight: i32, otherWeight: i32
+): void {
+  if (ASC_FEATURE_SIMD) {
+    const vc = i32x4.splat(cos), vs = i32x4.splat(sin);
+    const vxOff = i32x4.splat(xOffset), vyOff = i32x4.splat(yOffset), vzOff = i32x4.splat(zOffset);
+    const vw = i32x4.splat(weight), vow = i32x4.splat(otherWeight);
+    while (balls >= 4) {
+      let tx = i32x4(<i32>load<i16>(target), <i32>load<i16>(target, 10), <i32>load<i16>(target, 20), <i32>load<i16>(target, 30));
+      const ty = i32x4(<i32>load<i16>(target, 2), <i32>load<i16>(target, 12), <i32>load<i16>(target, 22), <i32>load<i16>(target, 32));
+      let tz = i32x4(<i32>load<i16>(target, 4), <i32>load<i16>(target, 14), <i32>load<i16>(target, 24), <i32>load<i16>(target, 34));
+      const fx = i32x4(<i32>load<i16>(source), <i32>load<i16>(source, 10), <i32>load<i16>(source, 20), <i32>load<i16>(source, 30));
+      const fy = i32x4(<i32>load<i16>(source, 2), <i32>load<i16>(source, 12), <i32>load<i16>(source, 22), <i32>load<i16>(source, 32));
+      const fz = i32x4(<i32>load<i16>(source, 4), <i32>load<i16>(source, 14), <i32>load<i16>(source, 24), <i32>load<i16>(source, 34));
+      if (hasAngle != 0) {
+        const rz = i32x4.shr_s(i32x4.sub(i32x4.mul(vc, tz), i32x4.mul(vs, tx)), 8);
+        const rx = i32x4.shr_s(i32x4.add(i32x4.mul(vs, tz), i32x4.mul(vc, tx)), 8);
+        tx = i32x4.shr_s(i32x4.shl(rx, 16), 16);
+        tz = i32x4.shr_s(i32x4.shl(rz, 16), 16);
+      }
+      const sx = i32x4.add(i32x4.mul(i32x4.add(tx, vxOff), vow), i32x4.mul(fx, vw));
+      const sy = i32x4.add(i32x4.mul(i32x4.add(ty, vyOff), vow), i32x4.mul(fy, vw));
+      const sz = i32x4.add(i32x4.mul(i32x4.add(tz, vzOff), vow), i32x4.mul(fz, vw));
+
+      store<i16>(output, <i16>(i32x4.extract_lane(sx, 0) / 100));
+      store<i16>(output, <i16>(i32x4.extract_lane(sy, 0) / 100), 2);
+      store<i16>(output, <i16>(i32x4.extract_lane(sz, 0) / 100), 4);
+      store<i16>(output, <i16>(i32x4.extract_lane(sx, 1) / 100), 10);
+      store<i16>(output, <i16>(i32x4.extract_lane(sy, 1) / 100), 12);
+      store<i16>(output, <i16>(i32x4.extract_lane(sz, 1) / 100), 14);
+      store<i16>(output, <i16>(i32x4.extract_lane(sx, 2) / 100), 20);
+      store<i16>(output, <i16>(i32x4.extract_lane(sy, 2) / 100), 22);
+      store<i16>(output, <i16>(i32x4.extract_lane(sz, 2) / 100), 24);
+      store<i16>(output, <i16>(i32x4.extract_lane(sx, 3) / 100), 30);
+      store<i16>(output, <i16>(i32x4.extract_lane(sy, 3) / 100), 32);
+      store<i16>(output, <i16>(i32x4.extract_lane(sz, 3) / 100), 34);
+
+      source += 40; target += 40; output += 40; balls -= 4;
+    }
+  }
+  while (balls > 0) {
+    let x: i32 = <i32>load<i16>(target);
+    const y: i32 = <i32>load<i16>(target, 2);
+    let z: i32 = <i32>load<i16>(target, 4);
+    const firstX: i32 = <i32>load<i16>(source);
+    const firstY: i32 = <i32>load<i16>(source, 2);
+    const firstZ: i32 = <i32>load<i16>(source, 4);
+    if (hasAngle != 0) {
+      const rotatedZ = signExtend16((cos * z - sin * x) >> 8);
+      x = signExtend16((sin * z + cos * x) >> 8);
+      z = rotatedZ;
+    }
+    store<i16>(output, <i16>(((x + xOffset) * otherWeight + firstX * weight) / 100));
+    store<i16>(output, <i16>(((y + yOffset) * otherWeight + firstY * weight) / 100), 2);
+    store<i16>(output, <i16>(((z + zOffset) * otherWeight + firstZ * weight) / 100), 4);
+    source += 10; target += 10; output += 10; balls--;
+  }
+}
+
+// GenerateDiffFrame (455920) per-ball coordinate difference and RotateBallPoint
+// (XZ by byte 7, XY by byte 8, YZ by byte 6) over 10-byte packed records.
+// trig holds 257 signed-short cosines followed by 257 signed-short sines for
+// angles -128..128.
+export function diffRawFramePoints(
+  source: usize, target: usize, output: usize, trig: usize,
+  balls: i32, noRotate: i32
+): void {
+  const sinBase: usize = trig + 514;
+  if (ASC_FEATURE_SIMD) {
+    while (balls >= 4) {
+      let dx = i32x4.sub(
+        i32x4(<i32>load<i16>(target), <i32>load<i16>(target, 10), <i32>load<i16>(target, 20), <i32>load<i16>(target, 30)),
+        i32x4(<i32>load<i16>(source), <i32>load<i16>(source, 10), <i32>load<i16>(source, 20), <i32>load<i16>(source, 30))
+      );
+      let dy = i32x4.sub(
+        i32x4(<i32>load<i16>(target, 2), <i32>load<i16>(target, 12), <i32>load<i16>(target, 22), <i32>load<i16>(target, 32)),
+        i32x4(<i32>load<i16>(source, 2), <i32>load<i16>(source, 12), <i32>load<i16>(source, 22), <i32>load<i16>(source, 32))
+      );
+      let dz = i32x4.sub(
+        i32x4(<i32>load<i16>(target, 4), <i32>load<i16>(target, 14), <i32>load<i16>(target, 24), <i32>load<i16>(target, 34)),
+        i32x4(<i32>load<i16>(source, 4), <i32>load<i16>(source, 14), <i32>load<i16>(source, 24), <i32>load<i16>(source, 34))
+      );
+      if (v128.any_true(v128.or(v128.or(dx, dy), dz))) {
+        if (noRotate == 0) {
+          const r1a = <i32>load<i8>(output, 7), r1b = <i32>load<i8>(output, 17), r1c = <i32>load<i8>(output, 27), r1d = <i32>load<i8>(output, 37);
+          if ((r1a | r1b | r1c | r1d) != 0) {
+            const c = i32x4(<i32>load<i16>(trig + <usize>((r1a + 128) << 1)), <i32>load<i16>(trig + <usize>((r1b + 128) << 1)), <i32>load<i16>(trig + <usize>((r1c + 128) << 1)), <i32>load<i16>(trig + <usize>((r1d + 128) << 1)));
+            const s = i32x4(<i32>load<i16>(sinBase + <usize>((r1a + 128) << 1)), <i32>load<i16>(sinBase + <usize>((r1b + 128) << 1)), <i32>load<i16>(sinBase + <usize>((r1c + 128) << 1)), <i32>load<i16>(sinBase + <usize>((r1d + 128) << 1)));
+            const tx = i32x4.shr_s(i32x4.add(i32x4.mul(c, dx), i32x4.mul(s, dz)), 8);
+            dz = i32x4.shr_s(i32x4.sub(i32x4.mul(c, dz), i32x4.mul(s, dx)), 8);
+            dx = tx;
+          }
+          const r2a = <i32>load<i8>(output, 8), r2b = <i32>load<i8>(output, 18), r2c = <i32>load<i8>(output, 28), r2d = <i32>load<i8>(output, 38);
+          if ((r2a | r2b | r2c | r2d) != 0) {
+            const c = i32x4(<i32>load<i16>(trig + <usize>((r2a + 128) << 1)), <i32>load<i16>(trig + <usize>((r2b + 128) << 1)), <i32>load<i16>(trig + <usize>((r2c + 128) << 1)), <i32>load<i16>(trig + <usize>((r2d + 128) << 1)));
+            const s = i32x4(<i32>load<i16>(sinBase + <usize>((r2a + 128) << 1)), <i32>load<i16>(sinBase + <usize>((r2b + 128) << 1)), <i32>load<i16>(sinBase + <usize>((r2c + 128) << 1)), <i32>load<i16>(sinBase + <usize>((r2d + 128) << 1)));
+            const tx = i32x4.shr_s(i32x4.add(i32x4.mul(c, dx), i32x4.mul(s, dy)), 8);
+            dy = i32x4.shr_s(i32x4.sub(i32x4.mul(c, dy), i32x4.mul(s, dx)), 8);
+            dx = tx;
+          }
+          const r0a = <i32>load<i8>(output, 6), r0b = <i32>load<i8>(output, 16), r0c = <i32>load<i8>(output, 26), r0d = <i32>load<i8>(output, 36);
+          if ((r0a | r0b | r0c | r0d) != 0) {
+            const c = i32x4(<i32>load<i16>(trig + <usize>((r0a + 128) << 1)), <i32>load<i16>(trig + <usize>((r0b + 128) << 1)), <i32>load<i16>(trig + <usize>((r0c + 128) << 1)), <i32>load<i16>(trig + <usize>((r0d + 128) << 1)));
+            const s = i32x4(<i32>load<i16>(sinBase + <usize>((r0a + 128) << 1)), <i32>load<i16>(sinBase + <usize>((r0b + 128) << 1)), <i32>load<i16>(sinBase + <usize>((r0c + 128) << 1)), <i32>load<i16>(sinBase + <usize>((r0d + 128) << 1)));
+            const ty = i32x4.shr_s(i32x4.add(i32x4.mul(c, dy), i32x4.mul(s, dz)), 8);
+            dz = i32x4.shr_s(i32x4.sub(i32x4.mul(c, dz), i32x4.mul(s, dy)), 8);
+            dy = ty;
+          }
+        }
+        const ox = i32x4.add(i32x4(<i32>load<i16>(output), <i32>load<i16>(output, 10), <i32>load<i16>(output, 20), <i32>load<i16>(output, 30)), dx);
+        const oy = i32x4.add(i32x4(<i32>load<i16>(output, 2), <i32>load<i16>(output, 12), <i32>load<i16>(output, 22), <i32>load<i16>(output, 32)), dy);
+        const oz = i32x4.add(i32x4(<i32>load<i16>(output, 4), <i32>load<i16>(output, 14), <i32>load<i16>(output, 24), <i32>load<i16>(output, 34)), dz);
+        store<i16>(output, <i16>i32x4.extract_lane(ox, 0)); store<i16>(output, <i16>i32x4.extract_lane(oy, 0), 2); store<i16>(output, <i16>i32x4.extract_lane(oz, 0), 4);
+        store<i16>(output, <i16>i32x4.extract_lane(ox, 1), 10); store<i16>(output, <i16>i32x4.extract_lane(oy, 1), 12); store<i16>(output, <i16>i32x4.extract_lane(oz, 1), 14);
+        store<i16>(output, <i16>i32x4.extract_lane(ox, 2), 20); store<i16>(output, <i16>i32x4.extract_lane(oy, 2), 22); store<i16>(output, <i16>i32x4.extract_lane(oz, 2), 24);
+        store<i16>(output, <i16>i32x4.extract_lane(ox, 3), 30); store<i16>(output, <i16>i32x4.extract_lane(oy, 3), 32); store<i16>(output, <i16>i32x4.extract_lane(oz, 3), 34);
+      }
+      source += 40; target += 40; output += 40; balls -= 4;
+    }
+  }
+  while (balls > 0) {
+    let x: i32 = <i32>load<i16>(target) - <i32>load<i16>(source);
+    let y: i32 = <i32>load<i16>(target, 2) - <i32>load<i16>(source, 2);
+    let z: i32 = <i32>load<i16>(target, 4) - <i32>load<i16>(source, 4);
+    if ((x | y | z) != 0) {
+      if (noRotate == 0) {
+        const r0: i32 = <i32>load<i8>(output, 6);
+        const r1: i32 = <i32>load<i8>(output, 7);
+        const r2: i32 = <i32>load<i8>(output, 8);
+        if (r1 != 0) {
+          const off = <usize>((r1 + 128) << 1);
+          const c = <i32>load<i16>(trig + off), s = <i32>load<i16>(sinBase + off);
+          const t = (c * x + s * z) >> 8; z = (c * z - s * x) >> 8; x = t;
+        }
+        if (r2 != 0) {
+          const off = <usize>((r2 + 128) << 1);
+          const c = <i32>load<i16>(trig + off), s = <i32>load<i16>(sinBase + off);
+          const t = (c * x + s * y) >> 8; y = (c * y - s * x) >> 8; x = t;
+        }
+        if (r0 != 0) {
+          const off = <usize>((r0 + 128) << 1);
+          const c = <i32>load<i16>(trig + off), s = <i32>load<i16>(sinBase + off);
+          const t = (c * y + s * z) >> 8; z = (c * z - s * y) >> 8; y = t;
+        }
+      }
+      store<i16>(output, <i16>(<i32>load<i16>(output) + x));
+      store<i16>(output, <i16>(<i32>load<i16>(output, 2) + y), 2);
+      store<i16>(output, <i16>(<i32>load<i16>(output, 4) + z), 4);
+    }
+    source += 10; target += 10; output += 10; balls--;
+  }
+}
+
+// Rare weather (native-rare-weather-drawing.js) thunderstorm/darkening blend:
+// each row r uses precomputed signed terms [keep, bTerm, gTerm, rTerm] at
+// rowTerms + r * 16 where bTerm = floor(blue * alpha) + 128. When hasBefore is
+// nonzero, pixels matching before (tightly packed width * 3 per row) are left
+// untouched.
+export function shadeWeatherStormRect(
+  pixels: usize, before: usize, hasBefore: i32,
+  width: i32, rows: i32, pitch: i32, rowTerms: usize
+): void {
+  const beforeRowBytes: usize = <usize>(width * 3);
+  for (let r = 0; r < rows; r++) {
+    const tOff: usize = rowTerms + <usize>(r * 16);
+    const keep: i32 = load<i32>(tOff);
+    const bTerm: i32 = load<i32>(tOff, 4);
+    const gTerm: i32 = load<i32>(tOff, 8);
+    const rTerm: i32 = load<i32>(tOff, 12);
+    let p: usize = <usize>(<i32>pixels + r * pitch);
+    let x: i32 = 0;
+    if (ASC_FEATURE_SIMD && hasBefore == 0) {
+      const vk = i32x4.splat(keep);
+      const vb = i32x4.splat(bTerm), vg = i32x4.splat(gTerm), vr = i32x4.splat(rTerm);
+      while (x + 4 <= width) {
+        const b = i32x4.shr_s(i32x4.add(i32x4.mul(i32x4(<i32>load<u8>(p), <i32>load<u8>(p, 3), <i32>load<u8>(p, 6), <i32>load<u8>(p, 9)), vk), vb), 8);
+        const g = i32x4.shr_s(i32x4.add(i32x4.mul(i32x4(<i32>load<u8>(p, 1), <i32>load<u8>(p, 4), <i32>load<u8>(p, 7), <i32>load<u8>(p, 10)), vk), vg), 8);
+        const rv = i32x4.shr_s(i32x4.add(i32x4.mul(i32x4(<i32>load<u8>(p, 2), <i32>load<u8>(p, 5), <i32>load<u8>(p, 8), <i32>load<u8>(p, 11)), vk), vr), 8);
+        store<u8>(p, <u8>i32x4.extract_lane(b, 0)); store<u8>(p, <u8>i32x4.extract_lane(g, 0), 1); store<u8>(p, <u8>i32x4.extract_lane(rv, 0), 2);
+        store<u8>(p, <u8>i32x4.extract_lane(b, 1), 3); store<u8>(p, <u8>i32x4.extract_lane(g, 1), 4); store<u8>(p, <u8>i32x4.extract_lane(rv, 1), 5);
+        store<u8>(p, <u8>i32x4.extract_lane(b, 2), 6); store<u8>(p, <u8>i32x4.extract_lane(g, 2), 7); store<u8>(p, <u8>i32x4.extract_lane(rv, 2), 8);
+        store<u8>(p, <u8>i32x4.extract_lane(b, 3), 9); store<u8>(p, <u8>i32x4.extract_lane(g, 3), 10); store<u8>(p, <u8>i32x4.extract_lane(rv, 3), 11);
+        p += 12; x += 4;
+      }
+    }
+    if (hasBefore != 0) {
+      let bPtr: usize = before + <usize>r * beforeRowBytes + <usize>(x * 3);
+      for (; x < width; x++, p += 3, bPtr += 3) {
+        const pb = <i32>load<u8>(p), pg = <i32>load<u8>(p, 1), pr = <i32>load<u8>(p, 2);
+        if (pb == <i32>load<u8>(bPtr) && pg == <i32>load<u8>(bPtr, 1) && pr == <i32>load<u8>(bPtr, 2)) continue;
+        store<u8>(p, <u8>((pb * keep + bTerm) >> 8));
+        store<u8>(p, <u8>((pg * keep + gTerm) >> 8), 1);
+        store<u8>(p, <u8>((pr * keep + rTerm) >> 8), 2);
+      }
+    } else {
+      for (; x < width; x++, p += 3) {
+        store<u8>(p, <u8>((<i32>load<u8>(p) * keep + bTerm) >> 8));
+        store<u8>(p, <u8>((<i32>load<u8>(p, 1) * keep + gTerm) >> 8), 1);
+        store<u8>(p, <u8>((<i32>load<u8>(p, 2) * keep + rTerm) >> 8), 2);
+      }
+    }
+  }
+}
+
+// Rare weather fog blend over 32-pixel horizontal grid spans using precomputed
+// integer grid opacities (round(density(grid, y, wind) * 256)) stored row-major
+// with cols entries per row starting at baseGrid = left & ~31.
+export function shadeWeatherFogRect(
+  pixels: usize, before: usize, hasBefore: i32,
+  left: i32, right: i32, rows: i32, pitch: i32,
+  alphas: usize, cols: i32, blue: i32, green: i32, red: i32
+): void {
+  const baseGrid: i32 = left & ~31;
+  const width: i32 = right - left;
+  const beforeRowBytes: usize = <usize>(width * 3);
+  for (let r = 0; r < rows; r++) {
+    const rowAlphas: usize = alphas + <usize>(r * cols * 4);
+    let p: usize = <usize>(<i32>pixels + r * pitch);
+    let bPtr: usize = before + <usize>r * beforeRowBytes;
+    let x: i32 = left;
+    while (x < right) {
+      const grid: i32 = x & ~31;
+      const end: i32 = grid + 32 < right ? grid + 32 : right;
+      const colIdx: i32 = (grid - baseGrid) >> 5;
+      const a: i32 = load<i32>(rowAlphas + <usize>(colIdx * 4));
+      const delta: i32 = load<i32>(rowAlphas + <usize>((colIdx + 1) * 4)) - a;
+      if (ASC_FEATURE_SIMD && hasBefore == 0 && x + 4 <= end) {
+        const va = i32x4.splat(a), vd = i32x4.splat(delta);
+        const v16 = i32x4.splat(16), v256 = i32x4.splat(256), vHalf = i32x4.splat(128), vStep = i32x4.splat(4);
+        const vb = i32x4.splat(blue), vg = i32x4.splat(green), vr = i32x4.splat(red);
+        let vOff = i32x4(x - grid, x + 1 - grid, x + 2 - grid, x + 3 - grid);
+        while (x + 4 <= end) {
+          const alpha = i32x4.add(va, i32x4.shr_s(i32x4.add(i32x4.mul(vd, vOff), v16), 5));
+          const keep = i32x4.sub(v256, alpha);
+          const b = i32x4.shr_s(i32x4.add(i32x4.add(i32x4.mul(i32x4(<i32>load<u8>(p), <i32>load<u8>(p, 3), <i32>load<u8>(p, 6), <i32>load<u8>(p, 9)), keep), i32x4.mul(vb, alpha)), vHalf), 8);
+          const g = i32x4.shr_s(i32x4.add(i32x4.add(i32x4.mul(i32x4(<i32>load<u8>(p, 1), <i32>load<u8>(p, 4), <i32>load<u8>(p, 7), <i32>load<u8>(p, 10)), keep), i32x4.mul(vg, alpha)), vHalf), 8);
+          const rv = i32x4.shr_s(i32x4.add(i32x4.add(i32x4.mul(i32x4(<i32>load<u8>(p, 2), <i32>load<u8>(p, 5), <i32>load<u8>(p, 8), <i32>load<u8>(p, 11)), keep), i32x4.mul(vr, alpha)), vHalf), 8);
+          store<u8>(p, <u8>i32x4.extract_lane(b, 0)); store<u8>(p, <u8>i32x4.extract_lane(g, 0), 1); store<u8>(p, <u8>i32x4.extract_lane(rv, 0), 2);
+          store<u8>(p, <u8>i32x4.extract_lane(b, 1), 3); store<u8>(p, <u8>i32x4.extract_lane(g, 1), 4); store<u8>(p, <u8>i32x4.extract_lane(rv, 1), 5);
+          store<u8>(p, <u8>i32x4.extract_lane(b, 2), 6); store<u8>(p, <u8>i32x4.extract_lane(g, 2), 7); store<u8>(p, <u8>i32x4.extract_lane(rv, 2), 8);
+          store<u8>(p, <u8>i32x4.extract_lane(b, 3), 9); store<u8>(p, <u8>i32x4.extract_lane(g, 3), 10); store<u8>(p, <u8>i32x4.extract_lane(rv, 3), 11);
+          vOff = i32x4.add(vOff, vStep);
+          p += 12; x += 4;
+        }
+      }
+      if (hasBefore != 0) {
+        for (; x < end; x++, p += 3, bPtr += 3) {
+          const pb = <i32>load<u8>(p), pg = <i32>load<u8>(p, 1), pr = <i32>load<u8>(p, 2);
+          if (pb == <i32>load<u8>(bPtr) && pg == <i32>load<u8>(bPtr, 1) && pr == <i32>load<u8>(bPtr, 2)) continue;
+          const alpha: i32 = a + ((delta * (x - grid) + 16) >> 5);
+          const keep: i32 = 256 - alpha;
+          store<u8>(p, <u8>((pb * keep + blue * alpha + 128) >> 8));
+          store<u8>(p, <u8>((pg * keep + green * alpha + 128) >> 8), 1);
+          store<u8>(p, <u8>((pr * keep + red * alpha + 128) >> 8), 2);
+        }
+      } else {
+        for (; x < end; x++, p += 3) {
+          const alpha: i32 = a + ((delta * (x - grid) + 16) >> 5);
+          const keep: i32 = 256 - alpha;
+          store<u8>(p, <u8>((<i32>load<u8>(p) * keep + blue * alpha + 128) >> 8));
+          store<u8>(p, <u8>((<i32>load<u8>(p, 1) * keep + green * alpha + 128) >> 8), 1);
+          store<u8>(p, <u8>((<i32>load<u8>(p, 2) * keep + red * alpha + 128) >> 8), 2);
+        }
+      }
+    }
+  }
+}

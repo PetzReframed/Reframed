@@ -26,6 +26,7 @@ These pages describe the controls players use to manage pets, take pictures and 
 
 ## Bugs
 
+- [Bred and hexed pets failed to load or draw in Petz Player](bugs/port/player-bred-and-hexed-pets.md)
 - [Thick outlines formed spikes on Petz Player labels](bugs/port/player-label-outline.md)
 - [Toyz drifted across the pen after a throw](bugs/port/player-toy-motion.md)
 - [Restore Original Colors left painted fur looking different](bugs/port/restore-painted-coats.md) (port, fixed).
