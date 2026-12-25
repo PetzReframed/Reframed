@@ -42,7 +42,7 @@ const penTools=[
  tool('save_draft','Save a copy with linked files and return its exact savedName and File Manager location. To save a linked breed separately under Breeds, use the breedAssetId from the pet as assetId. Saves and discards share a limit of 32 copies and 32 MiB per workbench. This does not install or export it.',{assetId},['assetId']),
  tool('list_drafts','List open drafts and their positions. Use folder breeds for all breeds or catz, dogz, pigz or bunnyz for one species. A pet with a linked breed includes breedAssetId. Installed files and private saves are excluded.',{folder:{type:'string',enum:draftFolders}}),
  tool('validate_asset','Check the draft and linked files for the selected game. Returns the main file size, format and SHA-256.',{assetId},['assetId']),
- tool('pen_place','Place or move a still preview in a 640 by 400 test pen. For a live toy use pen_run with its assetId. x,y are bottom center. For a pet choose a pose, optional palette or texture and texture slot. Rotate pets in degrees with yaw (turn), pitch (tip) and roll (spin). Preview blinks with eyeClosure from 0 (open) to 100 (closed), default 20. For a toy or clothing sprite, supply resource and sequence from inspect_toy_sprites to select a frame within that sequence. For filmstrips pass resource from inspect_filmstrip and frame without a sequence. Breed icons are static. Returns the resulting PNG.',{
+ tool('pen_place','Place or move a still preview in a 640 by 400 test pen. For a live toy use pen_run with its assetId. x,y are bottom center. For a pet choose a pose, optional palette or texture and texture slot. Rotate pets in degrees with yaw (turn), pitch (tip) and roll (spin). Preview blinks with eyeClosure from 0 (open) to 100 (closed), default 20. For a toy or clothing sprite, supply resource and sequence from inspect_toy_sprites to select a frame within that sequence. For filmstrips pass resource from inspect_filmstrip and frame without a sequence. Breed icons are static. Returns the resulting PNG with a transparent background by default or the chosen Test Pen background.',{
   resource:{type:'string',minLength:1,maxLength:128},sequence:{type:'string',minLength:1,maxLength:128},
   ...petPlacement
  },['assetId']),
@@ -63,7 +63,7 @@ const penTools=[
    required:['templateId'],anyOf:[{required:['paletteId']},{required:['addballzId']}]}
   },supportIds:{type:'array',items:assetId,maxItems:16,uniqueItems:true}
  },['assetId']),
- tool('pen_watch','Get the current tick and a 640 by 400 PNG from the latest game frame, even in a background tab. Use zoom 0 to fit the visible subjects, 1 for the full room (default), or 2 to 32 to follow them at fixed magnification. For a fixed center with zoom 2 to 32 supply x,y from the full image.',{
+ tool('pen_watch','Get the current tick and a 640 by 400 PNG from the latest game frame, even in a background tab. Uses a transparent background by default or the chosen Test Pen background. Use zoom 0 to fit the visible subjects, 1 for the full room (default), or 2 to 32 to follow them at fixed magnification. For a fixed center with zoom 2 to 32 supply x,y from the full image.',{
   zoom:integer(0,32),x:integer(0,639),y:integer(0,399)
  }),
  tool('pen_end','Stop clip playback on the current frame or end a live pet and toy trial. Keep the Test Pen open.'),
@@ -562,11 +562,16 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    stopPlayback();
    const result=await trial.run(alone?null:trialPet(asset,args.stage),toy,signal,support,items,hexOptions,lockInput);
    const content=[text(result)];
-   if(alone)content.push({type:'image',mimeType:'image/png',data:trial.view().data});
+   if(alone){
+    const frame=await trial.view();
+    abortIfClosed(signal);
+    content.push({type:'image',mimeType:'image/png',data:frame.data});
+   }
    return {content};
   }
   if(name==='pen_watch'){
-   const {tick,data}=trial.view(args);
+   const {tick,data}=await trial.view(args);
+   abortIfClosed(signal);
    return {content:[text({tick}),{type:'image',mimeType:'image/png',data}]};
   }
   if(name==='pen_play'||name==='pen_stage'){
@@ -592,7 +597,11 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    return {content:[text(details)]};
   }
   const content=[text(list(name==='list_drafts'?args.folder:undefined))];
-  if(name==='pen_place'||name==='pen_view')content.push({type:'image',mimeType:'image/png',data:trial.running?trial.view().data:pen.image()});
+  if(name==='pen_place'||name==='pen_view'){
+   const data=trial.running?(await trial.view()).data:pen.image();
+   abortIfClosed(signal);
+   content.push({type:'image',mimeType:'image/png',data});
+  }
   return {content};
  }
  return {tools,invoke,get,drop,place,clear,list,trialPet,stopPlayback,validate,setTarget,supportFor,snapshot,restore,recover:copy=>restore(copy,true),clearUploads:transfers.clear,
