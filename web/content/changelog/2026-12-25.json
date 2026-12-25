@@ -22,6 +22,10 @@
     },
     {
       "type": "add",
+      "message": "The mouse wheel now scrolls through wallpapers over Playpen Wallpaper in General Options."
+    },
+    {
+      "type": "add",
       "message": "Babyz Reframed desktop installers are now published for Windows, macOS and Linux alongside Petz and Oddballz, with built-in Voice Rec support, automatic update checks and Online Options."
     }
   ]
