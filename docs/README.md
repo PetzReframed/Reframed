@@ -7,7 +7,7 @@ These guides cover playing, hosting, and developing Reframed. The game notes cov
 - To run the games on your computer, start with [local setup](setup/assets-and-running.md). For a public server, use the [Docker guide](setup/docker.md).
 - For questions about an animal, baby, toy, or room, browse the [Petz Reframed](petz/README.md), [Oddballz](oddballz/README.md), or [Babyz](babyz/README.md) notes.
 - For saves, pictures, and other features the games share, see the [interface guides](interface/README.md).
-- If you're investigating an original Petz behavior, check the [known quirks](petz/original-game/quirks.md) and [original-game bugs](petz/original-game/README.md#bugs-of-the-original-game).
+- If you're investigating an original Petz behavior, check the [known quirks](petz/original-game/quirks.md), [rooms and interface quirks](petz/original-game/quirks-world-and-interface.md), and [original-game bugs](petz/original-game/README.md#bugs-of-the-original-game).
 - Contributors can start with the [architecture overview](project/architecture.md), [testing guide](testing/README.md), and [roadmap](https://github.com/orgs/PetzReframed/projects/1).
 
 Commands in these guides run from the root of the repository.
@@ -71,6 +71,7 @@ Commands in these guides run from the root of the repository.
 - [The Back Yard and AsianTemple](petz/world/back-yard-and-asian-temple.md)
 - [The Beach and South Seas](petz/world/beach-and-south-seas.md)
 - [The Case and the Door](petz/world/case-and-door.md)
+- [Extended rooms](petz/world/extended-rooms.md)
 - [Fantasy Castle and the Haunted Mansion](petz/world/fantasy-castle-and-haunted-mansion.md)
 - [Scene host characters](petz/world/hosts.md)
 - [The Kitchen and the Family Room](petz/world/kitchen.md)
@@ -79,8 +80,7 @@ Commands in these guides run from the root of the repository.
 - [The Playpen](petz/world/playpen.md)
 - [The playscene Editor and custom playscenes](petz/world/playscene-editor.md)
 - [Room contents and spawn inventory](petz/world/room-contents.md)
-- [Restored rooms: the earlier game's rooms against Petz 5's](petz/world/restored-rooms.md)
-- [Extended rooms](petz/world/extended-rooms.md)
+- [Restored rooms](petz/world/restored-rooms.md)
 - [Rooms in general](petz/world/rooms.md)
 - [The Salon and the clothes closet](petz/world/salon-and-clothes-closet.md)
 - [Scene travel (Go To)](petz/world/scene-travel.md)
@@ -93,7 +93,7 @@ Commands in these guides run from the root of the repository.
 - [Pets and toys](petz/world/toy-interactions.md)
 - [Toy classes in the port](petz/world/toys-in-the-port.md)
 - [Toy modules](petz/world/toys.md)
-- [Fast weather](petz/world/weather.md)
+- [Weather Effects](petz/world/weather.md)
 - [Bugs](petz/world/README.md#bugs)
 
 #### [Formats](petz/formats/README.md)
@@ -102,7 +102,7 @@ Commands in these guides run from the root of the repository.
 
 #### [Interface](petz/interface/README.md)
 
-- [AI Asset Editor and the Test Pen](petz/interface/asset-editor.md)
+- [AI Asset Editor](petz/interface/asset-editor.md)
 - [Browser storage design](petz/interface/browser-storage-design.md)
 - [Browser pet storage](petz/interface/file-storage.md)
 - [The Help menu and Petz Profile](petz/interface/help-and-profile.md)
@@ -125,6 +125,8 @@ Commands in these guides run from the root of the repository.
 #### [Performance](petz/performance/README.md)
 
 - [Ballz drawing cost](petz/performance/ballz-drawing.md)
+- [Crowded-room update-cost experiments](petz/performance/crowded-room-experiments.md)
+- [Helper-thread pet drawing](petz/performance/helper-thread-drawing.md)
 - [Memory](petz/performance/memory.md)
 - [Native record access](petz/performance/native-records.md)
 - [Simulation rate and smooth presentation](petz/performance/presentation.md)
@@ -143,6 +145,7 @@ Commands in these guides run from the root of the repository.
 
 - [PetzA feature review](petz/original-game/petza-features.md)
 - [Petz 5 quirks and hidden interactions](petz/original-game/quirks.md)
+- [Petz 5 quirks: rooms, interface and mini-games](petz/original-game/quirks-world-and-interface.md)
 
 #### [Testing](petz/testing/README.md)
 
@@ -188,7 +191,8 @@ Commands in these guides run from the root of the repository.
 
 - [Oddballz: scope and assets](oddballz/scope-and-assets.md)
 - [Oddballz: formats and the bundle](oddballz/formats-and-bundle.md)
-- [Oddballz: the page and what it stores](oddballz/page-and-storage.md)
+- [Oddballz: the page and dialogs](oddballz/page-and-dialogs.md)
+- [Oddballz: storage, backups and File Manager](oddballz/storage.md)
 - [Oddballz: the playpen and the creature](oddballz/playpen-and-creature-drawing.md)
 - [Oddballz: hatching, hands and behaviour](oddballz/creature-behaviour.md)
 - [Oddballz: the camera and the Pop Box](oddballz/camera-and-pop-box.md)
@@ -205,7 +209,38 @@ Commands in these guides run from the root of the repository.
 - [Oddballz: several creatures checks](oddballz/testing/several-creatures.md)
 - [Oddballz: tests](oddballz/testing/tests.md)
 
-### Shared by both games
+### Babyz
+
+#### [Babyz Reframed](babyz/README.md)
+
+- [Build the Babyz house](babyz/assets.md)
+- [Action scheduling and autonomous play](babyz/autonomous-play.md)
+- [Clothing](babyz/clothing.md)
+- [The dolls' models](babyz/doll-models.md)
+- [Feeding: high chairs, bottles, spoons and care fields](babyz/feeding.md)
+- [Illness and the chicken pox](babyz/illness.md)
+- [Kitchen furniture, food storage and high chairs](babyz/kitchen.md)
+- [The baby drawn live](babyz/live-drawing.md)
+- [Locomotion, sitting, climbing and door travel](babyz/locomotion.md)
+- [Nursery furnishings and interactions](babyz/nursery.md)
+- [Photos and the Baby Book](babyz/photos-and-baby-book.md)
+- [Poses and saves](babyz/poses-and-saves.md)
+- [Prepared Babyz pages and bundled media](babyz/prepared-pages.md)
+- [Room contents, closets and interaction points](babyz/rooms.md)
+- [Save layout and `.baby` file fields](babyz/save-layout.md)
+- [Sleep and the Nursery's crib](babyz/sleep.md)
+- [Songs and the Record Player](babyz/songs.md)
+- [Browser storage, Back Up and Restore](babyz/storage.md)
+- [Toys: the hand, the offer and the baby's play](babyz/toys.md)
+- [Travel between the rooms](babyz/travel.md)
+- [Voice recognition and the ViaVoice controls](babyz/voice-recognition.md)
+- [Bugs](babyz/README.md#bugs)
+
+#### [Testing](babyz/testing/README.md)
+
+- [Authored browser checks](babyz/testing/authored-browser-checks.md)
+
+### Shared across games
 
 #### [Interface](interface/README.md)
 
@@ -229,32 +264,11 @@ Commands in these guides run from the root of the repository.
 - [Test environment](testing/environment.md)
 - [Backup and restore checks](testing/backup-and-restore.md)
 - [Crash and bug report checks](testing/crash-and-bug-reports.md)
+- [Fixture migration](testing/fixture-migration.md)
+- [Game chooser checks](testing/game-chooser.md)
 - [Local Files checks](testing/local-files.md)
 - [Localization checks](testing/localization.md)
 - [Picture and converted format checks](testing/pictures-and-converted-formats.md)
-
-### Babyz
-
-- [Playing and testing the Nursery](babyz/README.md)
-- [Build the Babyz house](babyz/assets.md)
-- [Nursery furnishings and interactions](babyz/nursery.md)
-- [Poses and saves](babyz/poses-and-saves.md)
-- [Action scheduling and autonomous play](babyz/autonomous-play.md)
-- [Room contents, closets and interaction points](babyz/rooms.md)
-- [Kitchen furniture, food storage and high chairs](babyz/kitchen.md)
-- [Travel between the rooms](babyz/travel.md)
-- [Feeding: high chairs, bottles, spoons and care fields](babyz/feeding.md)
-- [Sleep and the Nursery's crib](babyz/sleep.md)
-- [Illness and the chicken pox](babyz/illness.md)
-- [Toys: the hand, the offer and the baby's play](babyz/toys.md)
-- [The dolls' models](babyz/doll-models.md)
-- [The baby drawn live](babyz/live-drawing.md)
-- [Browser storage, Back Up and Restore](babyz/storage.md)
-- [Voice recognition and the ViaVoice controls](babyz/voice-recognition.md)
-- [Photos and the Baby Book](babyz/photos-and-baby-book.md)
-- [Songs and the Record Player](babyz/songs.md)
-- [Clothing](babyz/clothing.md)
-- [Bugs](babyz/README.md#bugs)
 
 ### Project-wide
 
@@ -270,10 +284,12 @@ Commands in these guides run from the root of the repository.
 - [Running the game and managing assets](setup/assets-and-running.md)
 - [Environment names for local set-up](setup/environment.md)
 - [Deployment settings](setup/deployment-settings.md)
+- [Deployment menus and routes](setup/deployment-menus-and-routes.md)
 - [Docker deployment](setup/docker.md)
 - [Game builds and Mods validation](setup/ci.md)
 - [Browser dependencies](setup/browser-dependencies.md)
 - [The GitHub wiki](setup/wiki.md)
+- [Bugs](setup/README.md#bugs)
 
 #### [Research](research/README.md)
 

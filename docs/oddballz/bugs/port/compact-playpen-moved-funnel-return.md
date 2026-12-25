@@ -1,6 +1,6 @@
 # A hatchling could not finish its jump through the moved funnel
 
-[Oddballz bugs](../../README.md#bugs)
+[Documentation](../../../README.md) | [Oddballz](../../README.md) | [Bugs](../../README.md#bugs)
 
 The original Shelf runs the inherited physical input handler at `1130:0ed6`. A compact creature playpen displayed the draggable Shelf but only sampled its flags. It also omitted ShelfLimbo, so a null holder could be mistaken for that missing sprite during the pickup check. The compact Shelf now accepts a press on its drag strip, and its Incubator slots and command buttons keep their presses. Grabbing the Shelf changes the hand and sends event 2. An ordinary release restores the hand and sends event 3, as in `1150:24d9`.
 

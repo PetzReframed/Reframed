@@ -2,9 +2,6 @@
 
 Reframed is a fan project that lets you play PF.Magic’s virtual pet games in your browser or on your desktop.
 
-> [!NOTE]
-> We use generative AI to write and debug Reframed’s code and to create automated tests.
-
 | Game | Browser | Desktop |
 | --- | --- | --- |
 | <img src="web/icons/icon-192.png" width="24" height="24" alt=""> **Petz Reframed** | [Play Petz](https://reframed.petzonline.party/petz/) | [Windows][petz-win] · [macOS][petz-mac] · [Linux (.deb)][petz-linux] |
@@ -57,6 +54,10 @@ The [contribution guide](CONTRIBUTING.md) covers bug reports, feature requests a
 [Code of conduct](CODE_OF_CONDUCT.md) · [Report a security issue privately](SECURITY.md)
 
 The [mod catalog](https://github.com/PetzReframed/Reframed-Mods), [Rehome bot](https://github.com/PetzReframed/Reframed-Rehome-Bot) and [bug tracker bot](https://github.com/PetzReframed/Reframed-Bug-Tracker-Bot) live in separate repositories.
+
+## Generative AI disclosure
+
+We use generative AI to write and debug Reframed’s code and to create automated tests.
 
 ## Licence
 

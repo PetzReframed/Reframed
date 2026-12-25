@@ -789,9 +789,3 @@ It checks four rectangle edges, live member updates, rejection of a forged
 module hash and balanced scratch storage. The native getter was checked against
 the local original module and executable; no full-game or hosted build result
 is asserted for these fixes.
-
-## Bugs
-
-- [A window resize after a sound's mixer was deleted stopped the game](../engine/bugs/port/resize-after-a-mixer-was-deleted-stopped-the-game.md) (port): XSoundPauseAll dereferenced a stale mixer word.
-- [Part of the Case panel was drawn outside its sliding layer](../performance/bugs/port/case-panel-drawn-outside-its-sliding-layer.md) (port): Motion capture clipped without the native surface origin.
-- [The port's Case buttons were drawn over toys and pets in front of the Case](../interface/bugs/port/case-buttons-drawn-over-toys-and-pets.md) (port): The magnifier and the gear were page elements over the whole game picture.

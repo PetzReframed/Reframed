@@ -1,6 +1,6 @@
 # A hatchling missed hand waves and shaking
 
-[Oddballz bugs](../../README.md#bugs)
+[Documentation](../../../README.md) | [Oddballz](../../README.md) | [Bugs](../../README.md#bugs)
 
 In a playpen that loaded creatures without the optional food sprites, the player could pick up a hatchling but could not get its attention by waving an empty hand or shaking it while it dangled. The Cat update skipped cursor-motion sampling whenever those sprites were absent.
 

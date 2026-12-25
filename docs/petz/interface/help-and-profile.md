@@ -14,7 +14,7 @@ Help..., **About Host...** after About Area and **Licence...** after About.
 This deployment hides How To Order and
 Startup Screens. The rows and their links are editable in
 `web/content/help-menu.json` in the code repository; see
-[editable Help and About](../../setup/deployment-settings.md#editable-help-and-about) for
+[editable Help and About](../../setup/deployment-menus-and-routes.md#editable-help-and-about) for
 the format and deployment restrictions.
 
 All five Help items run on the production page with real input, in both
@@ -108,7 +108,7 @@ each `WinHelpA` call to the page (`onHelpRequest`; the worker posts it). It
 returns 1 once the request is delivered, as WinHelp does once it has started.
 The page's help viewer stands in for WinHelp. It is the viewer both games share (`web/shared/browser-help-viewer.js`;
 Petz 5 gives it `PETZ_HELP` of `web/petz/browser-help-content.js`: its help file, the yellow of its title band and its
-strings), and Oddballz shows its own original help in it ([Oddballz's Help](../../oddballz/page-and-storage.md#help)):
+strings), and Oddballz shows its own original help in it ([Oddballz's Help](../../oddballz/page-and-dialogs.md#help)):
 
 - `HELP_FORCEFILE` opens the file if it is not already open; if it is open,
   nothing happens (Microsoft's `WinHelpA` documentation: "If the incorrect
@@ -312,7 +312,7 @@ says so; a list that cannot be read is one such topic, `contents`.
 **How a page is opened.** Help > Help... shows the pages in Contents, the Index and Find, and `<<` and `>>` browse them;
 a port window's Help button opens its own page by name ([below](#help-buttons-of-the-ports-windows)). A page that the
 Help row of `help-menu.json` names, as earlier menus name `help.md`, is one more topic before the list's pages
-([deployment settings](../../setup/deployment-settings.md#editable-help-and-about)). The development server serves the
+([deployment settings](../../setup/deployment-menus-and-routes.md#editable-help-and-about)). The development server serves the
 pages by the bounded `/content/help/<name>.md` route and the list as `/content/help/contents.json`
 (`server/shared/server.py`); the production gate (`deploy/server.py`) lets the same paths through, uncached.
 
@@ -366,7 +366,7 @@ Petz 4 note is a warning), Help > Report a Bug... (what the report holds, read b
 Commands... and the rehoming window (two lines each), and the pet editor itself (it replaces the page while the game is
 paused, so the help is not there to open). Oddballz's own windows have no explanation past two lines, so none of them
 has a Help button for a page; Oddballz's book of pages is in its Help's Contents
-([Oddballz's Help](../../oddballz/page-and-storage.md#help)).
+([Oddballz's Help](../../oddballz/page-and-dialogs.md#help)).
 
 ### How To Order... and Startup Screens...
 
@@ -578,11 +578,11 @@ and scrolls the box being typed in into view. The row is in the running
 game's Help menu only: before Run and after Exit the page's menu has File
 alone. A deployment hides or disables it with `menu.help.report_a_bug` (or
 `command.61312`); how reports are collected, named and limited is in
-[deployment settings](../../setup/deployment-settings.md#bug-reports), and the checks
+[deployment settings](../../setup/deployment-menus-and-routes.md#bug-reports), and the checks
 in [testing](../../testing/crash-and-bug-reports.md#bug-reports-help--report-a-bug).
 The dialog is both games' (`web/shared/browser-bug-report-dialog.js`): Oddballz has
 the same row, with an introduction and a report of its own
-([Oddballz: reports and Online Options](../../oddballz/page-and-storage.md#reports-and-online-options)).
+([Oddballz: reports and Online Options](../../oddballz/page-and-dialogs.md#reports-and-online-options)).
 
 ### Licence...
 

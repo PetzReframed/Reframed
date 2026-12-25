@@ -14,14 +14,14 @@ ROOT = Path(__file__).resolve().parents[2]
 IMAGE_WORKFLOW = '.github/workflows/game-container.yml'
 # Changed files that cannot reach the image job. Everything else outside tests/ can.
 UNRELATED = ('.github/dependabot.yml', '.gitignore', '.env.example', 'AGENTS.md', 'README.md', 'start.ps1',
-             'tools/shared/browser_test_scope.py', 'tools/shared/test_migration_inventory.py', 'tools/shared/ci_unittest.py',
+             'tools/petz/summarize_room_performance.py', 'tools/shared/browser_test_scope.py',
+             'tools/shared/test_migration_inventory.py', 'tools/shared/ci_unittest.py',
              'tools/shared/node-component-skips.mjs', 'tools/shared/required-node-test.mjs')
 # Folders whose files cannot reach it either: the documentation and its wiki converter, which .dockerignore leaves out.
 UNRELATED_FOLDERS = ('docs/', '.github/wiki/')
-UNRELATED_WORKFLOWS = ('.github/workflows/game-runtime-private.yml', '.github/workflows/browser-tests.yml',
-                       '.github/workflows/desktop-dependencies.yml', '.github/workflows/petz-room-performance.yml',
-                       '.github/workflows/windows-tests.yml', '.github/workflows/reviewed-mod-room.yml',
-                       '.github/workflows/wiki.yml')
+UNRELATED_WORKFLOWS = ('.github/workflows/browser-tests.yml', '.github/workflows/desktop-tests.yml',
+                       '.github/workflows/performance.yml', '.github/workflows/reviewed-mod-room.yml',
+                       '.github/workflows/wiki.yml', '.github/workflows/windows-tests.yml')
 
 
 def imported(path, root, changed_tests):

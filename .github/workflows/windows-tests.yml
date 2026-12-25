@@ -1,4 +1,7 @@
-name: Windows compatibility
+name: 'Check: Windows compatibility'
+# Compares decoded ACM audio, Windows font layout, and photo encoding against
+# native Windows APIs on pull requests affecting those modules (docs/setup/ci.md).
+
 on:
   workflow_dispatch:
   pull_request:
@@ -11,21 +14,16 @@ on:
       - 'server/petz/native_font_resources.py'
       - 'tests/petz/browser-acm-platform.test.mjs'
       - 'tests/petz/browser-font-contract.mjs'
+      - 'tests/petz/browser-photo-encoding.test.mjs'
       - 'tests/petz/browser-windows-font-platform.test.mjs'
+      - 'tests/petz/decode_browser_photo.ps1'
       - 'tests/petz/native_acm_inventory.py'
       - 'tests/petz/native_acm_oracle.py'
       - 'tests/petz/playscene-fixture.mjs'
       - 'tests/petz/windows-acm-fixture.mjs'
       - 'tests/petz/windows-acm.test.mjs'
-      - 'tests/petz/browser-photo-encoding.test.mjs'
-      - 'tests/petz/decode_browser_photo.ps1'
-      - 'web/shared/browser-photo-encoding.js'
-      - 'web/shared/browser-picture-png.js'
-      - 'web/vendor/fflate.js'
-      - 'web/shared/browser-refusal.js'
-      - 'web/shared/browser-i18n.js'
-      - 'web/content/ui-en.json'
       - 'tools/shared/required-node-test.mjs'
+      - 'web/content/ui-en.json'
       - 'web/package.json'
       - 'web/petz/browser-acm-platform.js'
       - 'web/petz/browser-bitmap-description.js'
@@ -47,13 +45,20 @@ on:
       - 'web/petz/native-wave-buffer.js'
       - 'web/petz/native-wave-conversion.js'
       - 'web/petz/native-wave-mixer.js'
+      - 'web/shared/browser-i18n.js'
       - 'web/shared/browser-name-tags.js'
+      - 'web/shared/browser-photo-encoding.js'
+      - 'web/shared/browser-picture-png.js'
+      - 'web/shared/browser-refusal.js'
       - 'web/shared/native-runtime-memory.js'
+      - 'web/vendor/fflate.js'
+
 permissions:
   contents: read
 concurrency:
   group: windows-tests-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   compatibility:
     name: Audio, images and text
@@ -72,21 +77,16 @@ jobs:
             /server/petz/native_font_resources.py
             /tests/petz/browser-acm-platform.test.mjs
             /tests/petz/browser-font-contract.mjs
+            /tests/petz/browser-photo-encoding.test.mjs
             /tests/petz/browser-windows-font-platform.test.mjs
+            /tests/petz/decode_browser_photo.ps1
             /tests/petz/native_acm_inventory.py
             /tests/petz/native_acm_oracle.py
             /tests/petz/playscene-fixture.mjs
             /tests/petz/windows-acm-fixture.mjs
             /tests/petz/windows-acm.test.mjs
-            /tests/petz/browser-photo-encoding.test.mjs
-            /tests/petz/decode_browser_photo.ps1
-            /web/shared/browser-photo-encoding.js
-            /web/shared/browser-picture-png.js
-            /web/vendor/fflate.js
-            /web/shared/browser-refusal.js
-            /web/shared/browser-i18n.js
-            /web/content/ui-en.json
             /tools/shared/required-node-test.mjs
+            /web/content/ui-en.json
             /web/package.json
             /web/petz/browser-acm-platform.js
             /web/petz/browser-bitmap-description.js
@@ -108,8 +108,13 @@ jobs:
             /web/petz/native-wave-buffer.js
             /web/petz/native-wave-conversion.js
             /web/petz/native-wave-mixer.js
+            /web/shared/browser-i18n.js
             /web/shared/browser-name-tags.js
+            /web/shared/browser-photo-encoding.js
+            /web/shared/browser-picture-png.js
+            /web/shared/browser-refusal.js
             /web/shared/native-runtime-memory.js
+            /web/vendor/fflate.js
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'

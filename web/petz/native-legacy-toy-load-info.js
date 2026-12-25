@@ -22,7 +22,16 @@ export const legacyToyChildren=new Map([
  ['Toyz/Spider Snacks Box.toy','TREA_S1'],
  ['Toyz/Flea Spray Bottle.toy','MIST_F1'],
  ['Toyz/Perfume Spray Bottle.toy','MIST_P1'],
- ['Toyz/Water Spray Bottle.toy','MIST_W1']
+ ['Toyz/Water Spray Bottle.toy','MIST_W1'],
+ ['Toyz/Carrot Seeds.toy','SEED_C1'],
+ ['Toyz/Carnation Seeds.toy','SEED_C2'],
+ ['Toyz/Daisy Seeds.toy','SEED_D1'],
+ ['Toyz/Rose Seeds.toy','SEED_R1'],
+ ['Toyz/Tulip Seeds.toy','SEED_T1'],
+ ['Toyz/Violet Seeds.toy','SEED_V1'],
+ ['Toyz/Exotic Seeds I.toy','FLOWER_E1'],
+ ['Toyz/Exotic Seeds II.toy','FLOWER_E2'],
+ ['Toyz/Sunflower Seeds.toy','SEED_S1']
 ]);
 
 // Compatibility IDs are a persistent save contract, never catalog-order IDs.

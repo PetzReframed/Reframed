@@ -469,3 +469,4 @@ is read from the plans and filters, not observed.
 - [A thrown Mouse stopped the game](bugs/port/a-thrown-mouse-stopped-the-game.md) (port): A falling Mouse's physics slot had no route.
 - [A pet taking a Mouse from the hand stopped the game](bugs/port/a-pet-taking-a-mouse-from-the-hand-stopped-the-game.md) (port): Scene membership did not run the Mouse's Removed and Added bodies.
 - [A Mouse asked whether it is a cat stopped the game](bugs/port/a-mouse-asked-whether-it-is-a-cat-stopped-the-game.md) (port): The goal filters had no IsCat or IsDog answer for a MouseSprite.
+- [Drawing a caught Mouse stopped the game](../pets/bugs/port/drawing-a-caught-mouse-stopped-the-game.md) (port): The +70 drawing router lacked the Mouse table.

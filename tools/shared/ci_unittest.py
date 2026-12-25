@@ -3,7 +3,38 @@ from collections import defaultdict
 from html import escape
 import os
 from pathlib import Path
+import sys
 import unittest
+
+
+def load_manifest(path):
+    selectors = []
+    for raw in Path(path).read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if line and not line.startswith("#"):
+            selectors.append(line)
+    if not selectors:
+        raise SystemExit(f"Empty unittest manifest: {path}")
+    return selectors
+
+
+def expand_argv(argv):
+    expanded = [argv[0]]
+    index = 1
+    while index < len(argv):
+        arg = argv[index]
+        if arg == "--manifest":
+            if index + 1 >= len(argv):
+                raise SystemExit("--manifest requires a file path")
+            expanded.extend(load_manifest(argv[index + 1]))
+            index += 2
+        elif arg.startswith("--manifest="):
+            expanded.extend(load_manifest(arg.split("=", 1)[1]))
+            index += 1
+        else:
+            expanded.append(arg)
+            index += 1
+    return expanded
 
 
 class SummaryRunner(unittest.TextTestRunner):
@@ -32,4 +63,4 @@ class SummaryRunner(unittest.TextTestRunner):
 
 
 if __name__ == "__main__":
-    unittest.main(module=None, testRunner=SummaryRunner)
+    unittest.main(module=None, argv=expand_argv(sys.argv), testRunner=SummaryRunner)

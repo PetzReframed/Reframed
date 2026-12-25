@@ -23,24 +23,9 @@ the bottom remain accessible.
 
 In desktop Petz, each category supported by the [AI Asset Editor](../petz/interface/asset-editor.md) has an **Editor** folder. For example, **Clothes > Editor** lists saved garment drafts and installed garments from the editor. It includes drafts saved in older subfolders. Look under **Wallpapers > Editor** for Petz 4 Playpen wallpaper drafts. Double-click a row to open a copy. The status column shows the game it was made for. Deleting a draft leaves the installed file in place.
 
-## File Manager implementation plan
-
-1. Share the Explorer layout and folder index across the three games. Verify
-   keyboard and pointer navigation, moves, duplicate names, cycle detection
-   and recovery after a refused write. Keep existing file and backup paths.
-2. Keep game actions on their own rows. Check pet appearance and palette
-   selection, Case colors, Pop Box choices, photos and books after moving
-   files and reopening the window.
-3. Add sound folders for Petz. Match listed recordings by action and loose WAVs by filename,
-   trying the pet, then the breed, then the game's normal lookup. Check missing
-   clips, invalid imports and assignment changes while the game runs.
-4. Verify the assembled interface at desktop and phone sizes. Repeat with a
-   keyboard, touch and mouse, then back up and restore the library. Check
-   original game exports separately from Reframed backups.
-
 ### Installed desktop games
 
-The desktop games keep supported player files as ordinary files under `resources/petz/` or `resources/oddballz/`. Windows places this directory beside the game executable. Linux places it beside the installed game’s `payload` directory. macOS places it beside the signed application bundle. A Windows per-user installation normally has a writable installation directory. System-wide installs on Linux or macOS often require administrator privileges to change that directory.
+The desktop Petz and Oddballz apps keep supported player files as ordinary files under `resources/petz/` or `resources/oddballz/`. Desktop Babyz (`org.reframed.babyz`) keeps its saves, photos and Baby Book in its WebView profile instead and omits a separate resources directory ([Babyz storage](../babyz/storage.md)). Windows places `resources/<game>/` beside the game executable. Linux places it beside the installed game’s `payload` directory. macOS places it beside the signed application bundle. A Windows per-user installation normally has a writable installation directory. System-wide installs on Linux or macOS often require administrator privileges to change that directory.
 
 When the installation directory is read-only, the game creates the same directory structure in its per-user application data directory. It remembers that choice across updates. The Local Files API reports the actual directory and the installation directory. Imported bytes remain separate from the package files replaced during an update. A Petz save can be found under `Adopted Petz`, a custom playscene under `Area`, and the Oddballz live checkpoint under `Profiles`.
 
@@ -101,7 +86,7 @@ size of the player's files against the most the deployment lets a player keep he
 ones the Editor saves and are not counted there; the most files is 1,000 unless
 `PETZ_LOCAL_FILES_MAX_FILES` says otherwise). Below that line, in Petz 5, the
 [storage summary](#the-storage-summary) says what this browser keeps. At the bottom is **Reload game**, on
-the left (Petz 5 only). Close and Help sit on the right in both games. The title-bar X and Escape also close the window.
+the left (Petz 5 only). Close and Help sit on the right. The title-bar X and Escape also close the window.
 
 The desktop apps show the file count and space used. Their Local Files libraries have no application quota for total bytes or file count. Available device storage, file format requirements and ZIP limits still apply.
 
@@ -497,7 +482,7 @@ a Catz 1.0 pet file that is damaged…", with the reader's reason), and a file n
 like a pet (`.pet`) that none of these games wrote is refused too. A Petz 5 file
 with the name of a pet file the player has is refused; give it another name. A
 deployment's restriction of an Import From row
-([deployment settings](../setup/deployment-settings.md#native-game-menus)) holds here too:
+([deployment settings](../setup/deployment-menus-and-routes.md#native-game-menus)) holds here too:
 that game's files are refused ("Importing Petz II pets is turned off in this game.").
 Where Local Files cannot be opened, File > Import From keeps its rows with their
 own flows ([below](../petz/interface/import-from.md)), Auto Search included.
@@ -945,8 +930,8 @@ such Blobs in memory is not known.
 
 ### Shared modules
 
-**One store for both games.** The store itself and the rules no
-game owns are shared modules, which [Oddballz's Local Files](../oddballz/page-and-storage.md#oddballzs-local-files)
+**One store for Petz 5 and Oddballz.** The store itself and the rules no
+game owns are shared modules, which [Oddballz's Local Files](../oddballz/storage.md#oddballzs-local-files)
 uses too:
 
 | Module | Holds |
@@ -980,8 +965,7 @@ Engine), the texts of a row, what a box is and does (the Case's skin, the off li
 offers of the running game), what an added file is (content files, pets of five games, a Dogz 1.0 dog's two files),
 how a file is stored, renamed, deleted and read (the store, the running game's playscenes and pets, the engine), the
 breed questions, the reading of the game's snapshot, the wording of every refusal and the check of a reopened
-place. The window is tested without either game in `tests/shared/browser-local-files-window.test.mjs`;
-no run of Petz 5's browser checks against the shared window is recorded.
+place. The window is tested without either game in `tests/shared/browser-local-files-window.test.mjs`.
 
 The window of File > Backup... and File > Restore... is shared the same way
 (`web/shared/browser-player-transfer-panel.js`, archive checks in `web/shared/browser-backup-core.js`); see

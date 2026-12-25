@@ -105,6 +105,7 @@ ${W} input[type=checkbox]{appearance:none;flex:none;box-sizing:border-box;width:
 ${W} input[type=checkbox]:checked{background:#fff ${image(mark(CHECK,TEXT))} no-repeat 3px 3px}
 ${W} input[type=checkbox]:disabled{background-color:${FACE}}
 ${W} input[type=checkbox]:disabled:checked{background-image:${image(mark(CHECK,GRAY))}}
+${W} input[type=checkbox]:disabled+span,${W} label:has(>select.nd-combo:disabled){color:${GRAY};text-shadow:1px 1px ${HILIGHT}}
 ${W} input[type=checkbox]:focus-visible{outline:1px dotted ${TEXT};outline-offset:1px}
 ${W} input[type=range]{appearance:none;height:21px;margin:0;padding:0;background:transparent;outline:none}
 ${W} input[type=range]::-webkit-slider-runnable-track{height:4px;background:${FACE};box-shadow:${SUNKEN}}
@@ -118,7 +119,7 @@ ${W} input[type=range].nd-vert::-webkit-slider-runnable-track{width:4px;height:a
 ${W} input[type=range].nd-vert::-webkit-slider-thumb{width:21px;height:11px;margin:0 0 0 -9px}
 ${W} .nd-tics{position:absolute;inset:0;pointer-events:none;color:${DARK}}
 ${W} select.nd-combo{appearance:none;box-sizing:border-box;height:21px;margin:0;padding:2px 20px 2px 3px;border:0;border-radius:0;color:${TEXT};font:inherit;letter-spacing:inherit;outline:none;background:#fff ${image(comboButton(TEXT))} no-repeat right 2px top 2px;box-shadow:${SUNKEN}}
-${W} select.nd-combo:disabled{color:${GRAY};background:${FACE} ${image(comboButton(GRAY))} no-repeat right 2px top 2px}
+${W} select.nd-combo:disabled{color:${GRAY};text-shadow:none;background:${FACE} ${image(comboButton(GRAY))} no-repeat right 2px top 2px}
 ${W} select.nd-combo>option{background:#fff;color:${TEXT}}
 ${W} meter{appearance:none;height:13px;box-shadow:${SUNKEN};background:#fff}
 ${W} meter::-webkit-meter-bar{height:13px;border:0;border-radius:0;background:#fff;box-shadow:${SUNKEN}}

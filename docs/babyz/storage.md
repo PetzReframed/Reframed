@@ -1,6 +1,8 @@
 # Babyz browser storage, Back Up and Restore
 
-The prepared room pages, the Nursery, the Kitchen and the five rooms of [the prepared rooms](rooms.md#prepared-rooms), and the [house page](travel.md#the-prepared-house-page) that holds all seven, keep a played baby in the browser: its save as last saved, the room it is in and the states the rooms keep. Back Up downloads all of it as one ZIP in the container that Petz 5 and Oddballz back up into, and Restore puts such a ZIP back. This page describes the names the pages use, what a page does with its baby on load, the archive, the checks of Restore, how the pages load the shared modules and what is not established.
+[Documentation](../README.md) | [Babyz](README.md)
+
+The [stock house](assets.md), the desktop app's WebView profile, and standalone prepared room pages keep your household in browser storage: each saved baby, the room it is in, the Play Together group, Baby Books, photos and room states. Back Up downloads all of it as one ZIP in the container that Petz 5 and Oddballz back up into, and Restore puts such a ZIP back (including moving saves between a web browser and the desktop app). In the desktop app, **File → Exit** and update restarts flush pending saves before closing ([`browser-babyz-desktop.js`](../../web/shared/browser-babyz-desktop.js)). This page describes the storage keys, what a page does on load, the archive format, Restore checks and module loading.
 
 ## What the browser keeps
 
@@ -10,11 +12,11 @@ Every name starts with `babyz:`, in the page's `localStorage`. Petz 5's names st
 | --- | --- | --- |
 | `babyz:baby:<id>` | `{"version":1,"room":"Nursery","save":"<base64>"}`: the baby's `.baby` file as last saved and the room it is in: `Nursery`, `Kitchen`, `Attic`, `Back Yard`, `Clothes Closet`, `Family Room` or `Playroom` | [`storage-page.mjs`](../../web/babyz/storage-page.mjs) through [`storage.mjs`](../../web/babyz/storage.mjs) |
 | `babyz:import:<id>` | Stock appearance of an imported save. Only a file with this setting joins the stock roster. An empty value selects the default appearance. | [House import](../../web/babyz/house-import.mjs) |
-| `babyz:development:<id>` | The local day of year when this baby's page last opened. A code adoption also keeps its age, visits, four [development stages](autonomous-play.md#the-development-stages), minutes out today, days with at least five minutes of play and the last [diaper countdown and time](save-layout.md#illness-in-an-existing-file) here. A house import keeps skills, play time, age, visit count or diaper timing here when the file cannot store them. | [`storage-page.mjs`](../../web/babyz/storage-page.mjs) through `babyzDevelopmentKey` |
+| `babyz:development:<id>` | The local day of year when this baby's page last opened. A code adoption also keeps its age, visits, four [development stages](locomotion.md#the-development-stages), minutes out today, days with at least five minutes of play and the last [diaper countdown and time](save-layout.md#illness-in-an-existing-file) here. A house import keeps skills, play time, age, visit count or diaper timing here when the file cannot store them. | [`storage-page.mjs`](../../web/babyz/storage-page.mjs) through `babyzDevelopmentKey` |
 | `babyz:relations:<id>` | The baby's impression of each playmate, the last interaction in whole seconds since the Unix epoch and an optional throw time. The keys are the playmates' house identifiers. | [`storage.mjs`](../../web/babyz/storage.mjs) through `babyzRelationsKey` |
 | `babyz:playmates` | The [Play Together](#play-together) group. The active baby's house identifier and one or two guest identifiers travel with the household in a ZIP. | [`house-playmates.mjs`](../../web/babyz/house-playmates.mjs) through `HOUSE_PLAYMATES_KEY` |
 | `babyz:words:<id>` | Changed [word strengths](save-layout.md#word-memory) for a code adoption or a save with an empty or unreadable word list. For a partial list, this keeps [new object words](voice-recognition.md#learning-an-objects-name) alongside the original file. Each entry holds the baby-talk index, the ordered phoneme indices and the new strength. | [`storage-page.mjs`](../../web/babyz/storage-page.mjs) through `babyzWordsKey` |
-| `babyz:favorite-toy:<id>` | The current [favorite toy](autonomous-play.md#what-the-baby-wants), concept 88 through 107 or −1 for none, and the time of the choice in seconds. A baby's next food choice on load can depend on that time. | [`storage-page.mjs`](../../web/babyz/storage-page.mjs) through `babyzFavoriteToyKey` |
+| `babyz:favorite-toy:<id>` | The current [favorite toy](locomotion.md#what-the-baby-wants), concept 88 through 107 or −1 for none, and the time of the choice in seconds. A baby's next food choice on load can depend on that time. | [`storage-page.mjs`](../../web/babyz/storage-page.mjs) through `babyzFavoriteToyKey` |
 | `babyz:favorite-food:<id>` | The current [favorite food](feeding.md#hunger-and-fatness-over-time), concept 108 through 116 or −1 for none, and the time of the choice in seconds. Earlier entries can hold just the concept. Temporary wants last only during play. | [`storage-page.mjs`](../../web/babyz/storage-page.mjs) through `babyzFavoriteFoodKey` |
 | `babyz:diaper:<id>` | `1` for a dirty diaper, `0` for a clean one: the diaper of the baby kept under `babyz:baby:<id>`, which the next load puts on `#held-audio` for the movement sounds and the poop ([poop on the pages](autonomous-play.md#poop-on-the-pages)). This setting takes precedence over an explicit Nursery `--diaper-status` and then the [saved dirty flag](save-layout.md#illness-in-an-existing-file). With none available, the baby starts clean | [`storage-page.mjs`](../../web/babyz/storage-page.mjs) through `babyzDiaperKey` in [`storage.mjs`](../../web/babyz/storage.mjs) |
 | `babyz:clothes:<id>` | `{"worn":[…],"diaper":"White Diaper","socks":""}`: what the baby kept under `babyz:baby:<id>` wears, by the names of the garments' modules, with its last diaper and its last socks, which the next load puts on `#baby-live` for the drawing ([clothes in the browser](clothing.md#in-the-browser)). The original saves garment records in the baby's file, which the page leaves as they are | [`storage-page.mjs`](../../web/babyz/storage-page.mjs) through `babyzClothesKey` in [`storage.mjs`](../../web/babyz/storage.mjs) |
@@ -126,7 +128,7 @@ A visit sets `babyz:grandma:<id>` to `1` before the hands appear, so closing the
 
 If the browser refuses to clear a visit or save a switch, the visitor stays at Grandma's House and the previous group stays in play. You can retry **Bring Home**.
 
-A returning baby can [smile as the hands bring them home](bugs/port/visitor-landing.md) and can [call to the player and ask to be held](autonomous-play.md#asking-for-the-player-or-looking-for-a-toy). **Bring Home** and opening a visitor in File Manager put the selected identifier in this tab's `sessionStorage` under `babyz:grandma-return` after the switch succeeds. The next stock house removes it and uses it only for that baby, with a known visit count. If the browser blocks session storage the baby still comes home. A backup carries no pending greeting.
+A returning baby can [smile as the hands bring them home](bugs/port/visitor-landing.md) and can [call to the player and ask to be held](locomotion.md#asking-for-the-player-or-looking-for-a-toy). **Bring Home** and opening a visitor in File Manager put the selected identifier in this tab's `sessionStorage` under `babyz:grandma-return` after the switch succeeds. The next stock house removes it and uses it only for that baby, with a known visit count. If the browser blocks session storage the baby still comes home. A backup carries no pending greeting.
 
 ### Download an adoption
 
@@ -242,7 +244,7 @@ On a [house page with voice](voice-recognition.md#in-the-browser), **Download .b
 
 Use **Back Up** if the browser cannot verify the complete file, the vocabulary is ambiguous or adding words would take the download over 1 MiB. The browser keeps practice for each word when both its index and its full phoneme sequence match.
 
-The copy also keeps the current [favorite food](feeding.md#hunger-and-fatness-over-time), [favorite toy](autonomous-play.md#what-the-baby-wants) and the separate times the baby chose them when the original fields are readable. Existing browser choices take precedence over the prepared values. A toy time outside the original signed 32-bit range stays together with its choice in browser storage. The lists of likes and dislikes stay intact.
+The copy also keeps the current [favorite food](feeding.md#hunger-and-fatness-over-time), [favorite toy](locomotion.md#what-the-baby-wants) and the separate times the baby chose them when the original fields are readable. Existing browser choices take precedence over the prepared values. A toy time outside the original signed 32-bit range stays together with its choice in browser storage. The lists of likes and dislikes stay intact.
 
 A live house or Clothes Closet with a supported wardrobe also transfers the [outfit](clothing.md#taking-an-outfit-with-a-saved-baby) and the last diaper and socks. A complete bubble suit can travel in the file. On loading the baby the suit comes off and a clean White Diaper takes its place. For a partial outfit the house transfers independent accessories. Body clothes travel only when the diaper, socks, remembered names and other linked garments are recognized. A malformed wardrobe keeps the original clothing records. The browser keeps clothes in a separate setting so a room with fewer garments can still use the same care record.
 
@@ -321,7 +323,7 @@ The Back Yard also accepts growing [tulips, roses and daisies](toys.md#the-seed-
 
 Choose the room files and cabinets together to restore [loose feeding items](bugs/port/travelling-food-restore.md). Milk Bottles, Spoons, bowls and jars from the Toy Chest can be in any room. Restore uses the centre of each saved pose and fits the resting item inside the room. In the Kitchen, loose bottles and Spoons replace their default floor positions. Other rooms keep their own copies, including any additional bottles in the Nursery. If you have already moved or put away food, the saved [Kitchen inventory](kitchen.md#saved-records) takes priority. Restore also skips a Nursery bottle that already travelled to another room and any copied bottle, Spoon, food container or toy currently held or falling.
 
-Select the [cabinet files](README.md#prepare-and-open-the-kitchen) in the same Restore as the Kitchen. The file names start with `C Kitchen_` and end with `_Cabinet.flm's Sprites.lkv`. The fridge has nine slots, the freezer has three, and the left and middle wall cabinets (`L` and `M`) each have one. A [visiting toy](bugs/port/visiting-toys-on-kitchen-shelves.md) with a matching shelf picture can come back in its slot. An empty record clears its slot. An unsupported object or a missing file leaves the first contents in place. You can import the cabinets alone, but later imports keep that inventory including any food on the floor.
+Select the [cabinet files](prepared-pages.md#prepare-and-open-the-kitchen) in the same Restore as the Kitchen. The file names start with `C Kitchen_` and end with `_Cabinet.flm's Sprites.lkv`. The fridge has nine slots, the freezer has three, and the left and middle wall cabinets (`L` and `M`) each have one. A [visiting toy](bugs/port/visiting-toys-on-kitchen-shelves.md) with a matching shelf picture can come back in its slot. An empty record clears its slot. An unsupported object or a missing file leaves the first contents in place. You can import the cabinets alone, but later imports keep that inventory including any food on the floor.
 
 A room with no saved food stains can receive up to twenty [wall or floor marks](kitchen.md) from its file. They appear where the last drip settled. The room needs the matching colour and stain picture. Cleaning the last mark leaves a saved empty list, so importing the same file again keeps the surfaces clean.
 
@@ -337,7 +339,7 @@ Restore checks for changes to the toy lists, placements and food inventory while
 | Databases (IndexedDB) | names that start with `petz-` | names that start with `oddballz.` | `babyz:gallery.v1` |
 | Backup mark | `petz-player-backup` | `oddballz-player-backup` | `babyz-player-backup` |
 
-- Petz 5's Reset game removes its databases and settings by name and never lists the site's names. Its settings backup and restore take only its prefixes. Oddballz's reset and settings take only `oddballz.` names ([Oddballz keeps its own data](../oddballz/page-and-storage.md#oddballz-keeps-its-own-data)).
+- Petz 5's Reset game removes its databases and settings by name and never lists the site's names. Its settings backup and restore take only its prefixes. Oddballz's reset and settings take only `oddballz.` names ([Oddballz keeps its own data](../oddballz/storage.md#oddballz-keeps-its-own-data)).
 - Babyz's backup, restore and reset (`resetBabyzStorage` in [`storage.mjs`](../../web/babyz/storage.mjs)) take only `babyz:` names. A name such as `babyz.other` is not Babyz's. The reset also deletes the `babyz:gallery.v1` database with every photo, and leaves the other games' databases. When another tab holds the database open and the browser blocks the delete, the reset stops before it removes a name. The prepared pages have no button for the reset.
 - The speech engine is the one exception. Both games use the one copy that Petz 5's Voice Commands keep in the Cache Storage cache `petz-voice-engine-v1` ([Voice Commands Engine](../petz/interface/file-storage.md#voice-commands-engine)), so a player downloads it once. Petz 5's Reset > everything and its Local Files row for the engine delete that copy, and Babyz downloads it again the next time its microphone is turned on. Babyz's reset leaves the copy, and a Babyz backup does not carry it.
 - Petz 5's Restore refuses a Babyz backup before the game closes, with its container's sentence about an unexpected ZIP path, and Oddballz's with "This file is not an Oddballz backup." Neither names Babyz.
@@ -364,7 +366,18 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - [`test_page_modules.py`](../../tests/babyz/test_page_modules.py) builds an authored module tree and checks the graph, the renamed specifiers, the data URLs, the hosted files and their names, the refusal of a cycle, and that the room modules reach the shared code only through bare names. Run it with `python -m unittest tests.babyz.test_page_modules`.
 - The [authored browser check](../../tests/babyz/check_browser_authored_nursery.py) serves the authored Nursery through the production handler. With `--storage-only` Chromium keeps the authored baby, the area sound choice and an open window across a reload, sends a meal through the event, backs up, changes the meal and the window, restores the backup, and checks the kept save with the Python care-field reader. It downloads the baby, cancels a restore, then accepts the same copy and verifies that the window stays closed. It then refuses a Petz 5 backup, an Oddballz backup and a truncated archive without a write. With `--diaper-changing-only` it leaves an authored Clothes Closet's diaper genie open and finds it open after a reload. [`test_hosted_nursery.py`](../../tests/babyz/test_hosted_nursery.py) fetches every module file the hosted page lists and checks its SHA-256 and media type.
 
+## Not established
+
+- Opening a kept, changed or backed-up save in the original game. [Feeding](feeding.md#not-established) lists the same limit for the care-field tool.
+- Whether any ordinary visit can start with [shell mode](feeding.md#care-fields-in-the-save) 0. The house uses elapsed time for energy, the diaper countdown and [the illness](illness.md#loading).
+- Two tabs can still write at the same instant. Checking the current records and writing a new value are separate browser operations.
+- No browser check opens a page from disk: its import map of `data:` modules is checked by the Python test alone, and the browser check runs the hosted files in Chromium. Firefox and Safari were not checked. The production container check uses the rebuilt house and generated babies. Pages made from an original installation still need a container check.
+- How close a real household comes to the browser's storage allowance was not measured.
+- The browser checks use the gallery from `/shared/` to save photos. They do not delete the whole photo database.
+
 ## Bugs
+
+### Port
 
 - [Changing playmates stopped a crying baby](bugs/port/group-crying-and-hiccups.md)
 - [Changing playmates moved babies off the couch, changing table, bath and pillows](bugs/port/group-seats-bath-and-bubble-suit.md)
@@ -372,25 +385,17 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - [A retake could prevent Restore after dressing a baby](bugs/port/overlapping-accessories.md)
 - [Babies repeated introductions when a playmate joined](bugs/port/repeated-introductions.md)
 - [Play Together could reset a listener's reactions](bugs/port/group-listener.md)
-
 - [A rename could block restoring an earlier download](bugs/port/restore-previous-name.md)
-
 - [The adoption certificate could show bare eye circles](bugs/port/adoption-eyes.md)
-
 - [Downloading a baby could change the adoption date](bugs/port/adoption-clock.md)
-
 - [A restored toy could fall at the wrong speed](bugs/port/imported-toy-gravity.md)
-
 - [A baby forgot its last seat cry when the play group changed](bugs/port/seat-cries-after-group-change.md)
 - [Changing the group could wake a baby in the crib](bugs/port/keeping-the-crib-on-group-changes.md)
 - [Changing the play group could restart care timers](bugs/port/play-together-care-clocks.md)
 - [Babies waiting at home could miss a day of growth](bugs/port/household-launch-day.md)
-
 - [Loose crackers and cookies disappeared on room import](bugs/port/loose-treats.md)
 - [Travelling feeding items were lost during room import](bugs/port/travelling-food-restore.md)
-
 - [Missed recovery in a prepared room without browser storage](bugs/port/offline-recovery.md)
-
 - [Changing playmates woke a baby on the floor](bugs/port/floor-nap-playmates.md)
 - [Two copies could inherit the same introduction](bugs/port/shared-introduction.md)
 - [Saved colors disappeared on import](bugs/port/saved-colors.md)
@@ -426,23 +431,16 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - [An imported Baby Book could go to another baby](bugs/port/numbered-import-book.md)
 - [Restoring a baby lost a playmate’s progress](bugs/port/restore-playmate-progress.md)
 - [File Manager downloaded a playmate's previous outfit](bugs/port/playmate-download-outfit.md)
-
 - [A downloaded baby could arrive with a different name](bugs/port/native-download-name.md)
-
 - [Importing a baby lost its food and toy preferences](bugs/port/imported-preferences.md)
-
 - [File Manager could not download a twin before the first visit](bugs/port/downloading-an-unplayed-twin.md)
-
 - [An adoption portrait with eyelashes could stop the certificate opening](bugs/port/adoption-portraits-with-eyelashes.md)
-
 - [A moving toy could overwrite its restored place](bugs/port/restored-toy-motion.md)
-
 - [A selected house baby could still look like the default baby](bugs/port/appearance-before-storage.md)
 - [Restoring room settings could switch babies](bugs/port/restore-active-baby.md)
 - [Reloading after leaving a baby in the crib opened the wrong room](bugs/port/crib-reload-room.md)
 - [Restore could remove the Baby Book of a baby it kept](bugs/port/restore-retained-book.md)
 - [Restore could lose a saved baby after a refused write](bugs/port/restore-refused-write.md)
-
 - [Back Up could miss the latest care after a refused write](bugs/port/backup-unsaved-care.md)
 - [Back Up could fail in a tab left open across updates](bugs/port/long-running-backup.md)
 - [Full browser storage blocked downloads of the latest visit](bugs/port/storage-full-export.md)
@@ -468,12 +466,3 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - [An older tab could overwrite a saved baby](bugs/port/stale-baby-save.md)
 - [A short return reset the diaper countdown](bugs/port/diaper-countdown-on-return.md)
 - [Saving during entry could bring back an old diaper countdown](bugs/port/early-save-after-long-return.md)
-
-## Not established
-
-- Opening a kept, changed or backed-up save in the original game. [Feeding](feeding.md#not-established) lists the same limit for the care-field tool.
-- Whether any ordinary visit can start with [shell mode](feeding.md#care-fields-in-the-save) 0. The house uses elapsed time for energy, the diaper countdown and [the illness](illness.md#loading).
-- Two tabs can still write at the same instant. Checking the current records and writing a new value are separate browser operations.
-- No browser check opens a page from disk: its import map of `data:` modules is checked by the Python test alone, and the browser check runs the hosted files in Chromium. Firefox and Safari were not checked. The production container check uses the rebuilt house and generated babies. Pages made from an original installation still need a container check.
-- How close a real household comes to the browser's storage allowance was not measured.
-- The browser checks use the gallery from `/shared/` to save photos. They do not delete the whole photo database.
