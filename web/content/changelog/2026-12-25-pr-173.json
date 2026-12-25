@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "Petz Reframed, Oddballz Reframed and Babyz Reframed now display classic framed Reframed loading pictures with a bottom progress bar during startup instead of the plain loading text and spinner. Babyz Reframed on the web also starts with a lightweight Run screen and shows download progress while the house loads."
+    }
+  ]
+}
