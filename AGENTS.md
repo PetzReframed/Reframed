@@ -102,6 +102,8 @@ that produced it.
   where a reader could look them up. Describe the failure instead: what failed,
   where, and under which conditions.
 - Request history belongs in the pull request conversation, not in the tree.
+- Keep AI-specific documentation, proposals, and agent configuration out of the
+  repository outside `AGENTS.md`.
 - Text files use LF line endings (`.gitattributes`); write new files with LF.
 
 ## No machine paths
@@ -234,6 +236,14 @@ that produced it.
 - Local unit tests, YAML parsing and shell checks do not establish that a Docker
   image built, a hosted workflow passed, or a package was published. Record those
   outcomes only from the corresponding container or GitHub run.
+- After pushing to a pull request branch, monitor its GitHub Actions checks
+  until they finish. Do not stop while a PR check is failing. Inspect failed
+  job logs, fix and locally verify the root cause, push the fix, and repeat
+  until every required check passes unless blocked by an external constraint.
+- After changing `byteAccessor`, `fieldAccessor`, or `readPointerSlot` in
+  `web/petz/native-actor-storage.js`, update `tools/shared/build_release.py` and
+  `tests/shared/test_build_release.py` to match and run
+  `python -m unittest tests.shared.test_build_release.ReleaseBuildInputTests`.
 
 ## Player changelog
 
