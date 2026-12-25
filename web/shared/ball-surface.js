@@ -142,17 +142,18 @@ export function nativeClippedCircleGeometry(parent, geometry, fuzz, paint = fals
   fuzz = fuzzLevel(fuzz);
   if (geometry === null || parentSize === 0) return null;
   const bounds = geometry?.bounds;
-  if (!Number.isInteger(geometry?.extent) || geometry.extent < 2 || geometry.extent > 128 ||
+  if (!Number.isInteger(geometry?.extent) || geometry.extent < 2 || geometry.extent > 0x7fffffff ||
       !bounds || !["left", "top", "right", "bottom"].every(key =>
-        Number.isInteger(bounds[key]) && bounds[key] >= -32768 && bounds[key] <= 32767) ||
+        Number.isInteger(bounds[key]) && bounds[key] >= -0x80000000 && bounds[key] <= 0x7fffffff) ||
       bounds.right - bounds.left !== geometry.extent || bounds.bottom - bounds.top !== geometry.extent) {
     throw new Error("Circle clipping requires bounded, square native candidate bounds.");
   }
   const extent = Math.min(geometry.extent, 128 - fuzz), size = extent - 1;
   let { left, top } = bounds;
   if (extent !== geometry.extent) {
-    left = Math.trunc((bounds.left + bounds.right) / 2) - Math.trunc(extent / 2);
-    top = Math.trunc((bounds.top + bounds.bottom) / 2) - Math.trunc(extent / 2);
+    // 467500 halves positive backing-port coordinates, which floors parent-local sums.
+    left = Math.floor((bounds.left + bounds.right) / 2) - Math.trunc(extent / 2);
+    top = Math.floor((bounds.top + bounds.bottom) / 2) - Math.trunc(extent / 2);
   }
   const parentLeft = -Math.trunc(parentExtent / 2), parentTop = parentLeft;
   const inset = Math.max(0, (parent.outline ?? -1) - 1);

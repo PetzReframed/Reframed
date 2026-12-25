@@ -55,8 +55,8 @@ export async function playerHex({ adult, species }, { breed, palette, textures =
   if (files.length > 64 || files.reduce((size, file) => size + file.size, 0) > 32 * MiB) {
     throw new HexFileError("Choose up to 64 hex files, with a combined size of 32 MB or less.");
   }
-  const definition = previewDefinition(adult, "adult", species);
-  const names = new Set(previewTextureList(definition, { looseTextures: true }).map(row => row.name));
+  const definition = previewDefinition(adult, "adult", species, { loose: true });
+  const names = new Set(previewTextureList(definition, { looseTextures: true, loose: true }).map(row => row.name));
   const custom = breed && await read(breed, CUSTOM_BREED_LIMITS.fileBytes,
     bytes => breedPictures(breed, bytes, species), "Use a Petz breed file no larger than 4 MB.");
   const paletteOverride = palette && await read(palette, PALETTE_FILE_LIMITS.fileBytes, bytes => {

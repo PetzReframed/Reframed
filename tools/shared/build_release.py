@@ -98,9 +98,7 @@ def accessor_table(names: list[tuple[str, int, bool]]) -> str:
             get = head + 'return s.data.getUint8(absolute);'
             put = head + 's.data.setUint8(absolute,value);'
         else:
-            get_head = (STATE_LOOKUP + LIFE + f'const kinds=s.kinds,kind=kinds!==null?({relative}<s.length?kinds[{relative}]:BYTE):kindOf(s.layout,{relative},false);'
-                        + f'if({relative}+(kind&7)>s.length)fail("allocated {name} backing");const absolute=s.offset+{relative};')
-            get = (get_head + 'if(kind===BYTE)return s.data.getUint8(absolute);if(kind===WORD)return s.data.getInt16(absolute,true);'
+            get = (head + 'if(kind===BYTE)return s.data.getUint8(absolute);if(kind===WORD)return s.data.getInt16(absolute,true);'
                    'if(pointerMember(s.pointers,absolute))return readPointerSlot(s,absolute);'
                    'return kind===UNSIGNED?s.data.getUint32(absolute,true):s.data.getInt32(absolute,true);')
             put = (head + 'if(kind===BYTE)s.data.setUint8(absolute,value);else if(kind===WORD)s.data.setInt16(absolute,value,true);'

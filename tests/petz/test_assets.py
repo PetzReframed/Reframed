@@ -1390,7 +1390,7 @@ class PaintballTests(unittest.TestCase):
             "0 50 0 1 .3 29 -1 0 -1 -1", self.row + " 0 1",
             "0 50 0 0 0 29 -1 0 -1 -1 -1", "0 50 nan 1 0 29 -1 0 -1 -1 -1",
             "3 50 0 1 0 29 -1 0 -1 -1 -1", "0.5 50 0 1 0 29 -1 0 -1 -1 -1",
-            "0 101 0 1 0 29 -1 0 -1 -1 -1", "0 -1 0 1 0 29 -1 0 -1 -1 -1",
+            "0 2147483648 0 1 0 29 -1 0 -1 -1 -1", "0 -2147483649 0 1 0 29 -1 0 -1 -1 -1",
             "0 50 0 1 0 -1 -1 0 -1 -1 -1", "0 50 0 1 0 256 -1 0 -1 -1 -1",
             "0 50 0 1 0 29 -2 0 -1 -1 -1", "0 50 0 1 0 29 -1 .5 -1 -1 -1",
             "0 50 0 1 0 29 -1 2147483648 -1 -1 -1", "0 50 0 1 0 29 -1 0 -1 -1 0",
@@ -1405,6 +1405,8 @@ class PaintballTests(unittest.TestCase):
             paintball_specs({"paint ballz": ["0 50 0 1 0 0 -1 0 -1 -1 -1"]}, 3, self.colors[:244])
         self.assertEqual(paintball_specs({}, 3, self.colors), [])
         self.assertEqual(self.decode("0 0 0 1 0 29 -1 0 -1 -1 -1")["sizePercent"], 0)
+        self.assertEqual(self.decode("0 150 0 1 0 29 -1 0 -1 -1 -1")["sizePercent"], 150)
+        self.assertEqual(self.decode("0 -25 0 1 0 29 -1 0 -1 -1 -1")["sizePercent"], -25)
 
 
 class GeometryTests(unittest.TestCase):

@@ -183,10 +183,12 @@ class RequestError(ValueError):
 
 
 def redirect_location(target: str, query: str) -> str | None:
+    clean_target = target.replace('\r', '').replace('\n', '')
     single_line = query.replace('\r', '').replace('\n', '')
-    if single_line != query or re.search(r'[\x00-\x1f\x7f]', single_line):
+    if (clean_target != target or re.search(r'[\x00-\x1f\x7f]', clean_target)
+            or single_line != query or re.search(r'[\x00-\x1f\x7f]', single_line)):
         return None
-    return target + ('?' + quote(single_line, safe="!$&'()*+,-./:;=?@%[]") if single_line else '')
+    return clean_target + ('?' + quote(single_line, safe="!$&'()*+,-./:;=?@%[]") if single_line else '')
 
 
 @lru_cache(maxsize=8)
@@ -830,7 +832,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 if parsed.path == '/':
                     self.send_page_redirect(307, GAMES_PAGE if chooser else PETZ_PAGE)
                 else:
-                    target = PETZ_PAGE if parsed.path in PETZ_REDIRECTS else parsed.path + '/'
+                    target = {PETZ_PLAYER_PAGE[:-1]: PETZ_PLAYER_PAGE, GAMES_PAGE[:-1]: GAMES_PAGE, ODDBALLZ_PAGE[:-1]: ODDBALLZ_PAGE}.get(parsed.path, PETZ_PAGE)
                     self.send_page_redirect(308, target)
                 return
             if (parsed.path in CHOOSER_STATIC or oddballz_file or oddballz_help or parsed.path == ODDBALLZ_CHANGELOG) and not chooser:

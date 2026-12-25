@@ -2402,7 +2402,7 @@ export function bodyTextureRequests(model, { lineCoats = false, paintballs = fal
         requests.set(key, request);
       }
     }
-    if (requests.size > 64) throw new Error("Body preview exceeds the 64-texture limit.");
+    if (requests.size > 1024) throw new Error("Body preview exceeds the 1024-texture limit.");
     return requests;
   }
   const requests = new Map();
@@ -2427,7 +2427,7 @@ export function bodyTextureRequests(model, { lineCoats = false, paintballs = fal
   if (paintballs) {
     for (const [key, request] of paintballTextureRequests(paintballDispatchModel(model, eyePass))) requests.set(key, request);
   }
-  if (requests.size > 64) throw new Error("Body preview exceeds the 64-texture limit.");
+  if (requests.size > 1024) throw new Error("Body preview exceeds the 1024-texture limit.");
   return requests;
 }
 
@@ -2442,8 +2442,9 @@ export function rawAttachmentModel(base, nativeAddedPoseMetadata = null) {
   if (!Array.isArray(addedWhiskers)) throw new Error("Added whiskers require an array of connections.");
   const paintballs = base.paintballs === undefined ? [] : base.paintballs;
   const addedPaintballs = base.attachments.paintballs === undefined ? [] : base.attachments.paintballs;
-  if (!Array.isArray(paintballs) || !Array.isArray(addedPaintballs) || paintballs.length + addedPaintballs.length > 512) {
-    throw new Error("Paintball attachments require arrays with at most 512 total markings.");
+  if (!Array.isArray(paintballs) || !Array.isArray(addedPaintballs) || paintballs.length + addedPaintballs.length > 4096 ||
+      Array.from(paintballs).some(mark => !mark) || Array.from(addedPaintballs).some(mark => !mark)) {
+    throw new Error("Paintball attachments require arrays with at most 4096 total markings.");
   }
   const balls = [...base.balls, ...base.attachments.balls];
   if (nativeAddedPoseMetadata !== null &&
@@ -2753,8 +2754,10 @@ function validateProjectRows(rows, count) {
   }
 }
 
-function nativeAgeProjections(base, adult, juvenile, weight, count) {
-  for (const rows of [base.projections, adult, juvenile]) validateProjectRows(rows, count);
+function nativeAgeProjections(base, adult, juvenile, weight, count, juvenileCount = count) {
+  validateProjectRows(base.projections, count);
+  validateProjectRows(adult, count);
+  validateProjectRows(juvenile, juvenileCount);
   const sameEndpoints = (a, b) => a.anchor === b.anchor && a.target === b.target;
   if (base.projections.length !== adult.length || adult.some((row, index) =>
     !sameEndpoints(row, base.projections[index]) || row.percent !== base.projections[index].percent)) {
@@ -2762,17 +2765,22 @@ function nativeAgeProjections(base, adult, juvenile, weight, count) {
   }
   const stats = { matched: 0, mismatched: [], adultOnly: Math.max(0, adult.length - juvenile.length),
     juvenileOnly: Math.max(0, juvenile.length - adult.length) };
-  const projections = Array.from({ length: Math.max(adult.length, juvenile.length) }, (_, index) => {
+  const projections = [];
+  for (let index = 0; index < Math.max(adult.length, juvenile.length); index++) {
     const parent = adult[index], child = juvenile[index];
-    if (!parent) return { ...child, percent: nativeAgeValue(100, child.percent, weight) };
-    if (child && sameEndpoints(parent, child)) {
+    let row;
+    if (!parent) row = { ...child, percent: nativeAgeValue(100, child.percent, weight) };
+    else if (child && sameEndpoints(parent, child)) {
       stats.matched++;
-      return { ...parent, percent: nativeAgeValue(parent.percent, child.percent, weight) };
+      row = { ...parent, percent: nativeAgeValue(parent.percent, child.percent, weight) };
+    } else {
+      // Native mismatched slots report an error and fade the adult rule, without searching or appending.
+      if (child) stats.mismatched.push(index);
+      row = { ...parent, percent: nativeAgeValue(parent.percent, 100, weight) };
     }
-    // Native mismatched slots report an error and fade the adult rule, without searching or appending.
-    if (child) stats.mismatched.push(index);
-    return { ...parent, percent: nativeAgeValue(parent.percent, 100, weight) };
-  });
+    // 473d90 skips juvenile-only rules whose endpoints exceed the adult ball count.
+    if (row.anchor < count && row.target < count) projections.push(row);
+  }
   return { projections, stats };
 }
 
@@ -2877,15 +2885,16 @@ function nativeAgeAnatomyModel(base, age) {
   if (!Array.isArray(base.attachments?.balls)) throw new Error("Age Thin/Fat requires the adult attachment inventory.");
   const count = base.baseBallCount + base.attachments.balls.length;
   const added = nativeAgeAdded(base, adult.added, juvenile.added, juvenileWeight);
-  const projection = nativeAgeProjections(base, adult.projections, juvenile.projections, juvenileWeight, count);
+  const juvenileCount = base.baseBallCount + juvenile.added.length;
+  const projection = nativeAgeProjections(base, adult.projections, juvenile.projections, juvenileWeight, count, juvenileCount);
   const originalFat = nativeThinFatTable(base.sizing.thinFat, count);
   const adultFat = nativeThinFatTable(adult.thinFat, count);
-  const juvenileFat = nativeThinFatTable(juvenile.thinFat, count);
+  const juvenileFat = nativeThinFatTable(juvenile.thinFat, juvenileCount);
   if (adultFat.some((row, index) => row.some((value, side) => value !== originalFat[index][side]))) {
     throw new Error("Partial age Thin/Fat metadata does not match the adult tables.");
   }
   const blendedFat = adultFat.map((row, index) =>
-    row.map((value, side) => nativeAgeValue(value, juvenileFat[index][side], juvenileWeight)));
+    row.map((value, side) => nativeAgeValue(value, juvenileFat[index]?.[side] ?? 0, juvenileWeight)));
   const thinFat = blendedFat.map(([thin, fat], ball) => ({ ball, thin, fat }))
     .filter(row => row.thin !== 0 || row.fat !== 0);
   const sizeOffsets = adult.sizeOffsets.map((value, index) =>
@@ -3161,7 +3170,7 @@ export function prepareBodyModel(base, {
   attachments = false, projections = false, moves = false, head = false, extensions = false, legs = false,
   ears = false, feet = false, sizes = false, scales = false, fatness = 50, age = null, ageAnatomy = false,
   headRotations = null, secondaryFrames = null, actorRotations = null, coordinateTransforms = null,
-  nativeAddedPoseMetadata = null, retainUnscaledFrames = false,
+  nativeAddedPoseMetadata = null, retainUnscaledFrames = false, allowInactiveProjections = false,
 } = {}) {
   if (base.nativeShading !== undefined || base.nativeDepthOrder !== undefined || base.frameAddedActivity !== undefined ||
       base.actorRotationFrames !== undefined || base.coordinateTransformFrames !== undefined) {
@@ -3205,7 +3214,7 @@ export function prepareBodyModel(base, {
   } else if (moves || ageAnatomy) {
     base = rawMoveModel(base, { rotate: moves });
   }
-  let model = projectBodyModel(base, { attachments, projections, nativeAddedPoseMetadata });
+  let model = projectBodyModel(base, { attachments, projections, nativeAddedPoseMetadata, allowInactiveProjections });
   if (retainUnscaledFrames) model = { ...model, unscaledFrames: model.frames };
   if (headRotations !== null) {
     bodyTextureRequests(model);
@@ -3304,7 +3313,7 @@ export function prepareBodyModel(base, {
   };
 }
 
-function projectBodyModel(base, { attachments, projections, nativeAddedPoseMetadata }) {
+function projectBodyModel(base, { attachments, projections, nativeAddedPoseMetadata, allowInactiveProjections = false }) {
   if (!projections) return attachments ? rawAttachmentModel(base, nativeAddedPoseMetadata) : base;
   bodyTextureRequests(base);
   if (base.balls.length !== base.baseBallCount || !Array.isArray(base.attachments?.balls) ||
@@ -3318,7 +3327,8 @@ function projectBodyModel(base, { attachments, projections, nativeAddedPoseMetad
     if (row.anchor < base.baseBallCount && row.target < base.baseBallCount) {
       baseRules.push(row);
     } else {
-      if (attachments && [row.anchor, row.target].some(id => id >= base.baseBallCount && balls[id].addGroup !== 0)) {
+      if (!allowInactiveProjections && attachments &&
+          [row.anchor, row.target].some(id => id >= base.baseBallCount && balls[id].addGroup !== 0)) {
         throw new Error("Project Ball involving inactive attachment groups is not supported.");
       }
       addedRules.push(row);

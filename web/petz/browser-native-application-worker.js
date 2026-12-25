@@ -102,6 +102,7 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  const photoFormat=createBrowserPhotoFormatSettings({storage:{getItem:key=>photoStored?.[key]??photoPreference,setItem:(key,value)=>post({k:'photoFormat',v:value,key})}}); // the Toyz and Transparent boxes by their keys (photoStored), else the format
  const language=createBrowserLanguageSettings({storage:{getItem:()=>locale,setItem:(_key,value)=>post({k:'language',v:value})}});
  const petAutosave=createBrowserPetAutosaveSettings();if(autosavePreferences)petAutosave.update(autosavePreferences);petAutosave.subscribe(value=>post({k:'petAutosave',v:value}));
+ let tickStateLive=false,lastSnapshotAt=0;
  application=await withNativeApplicationAssets({delivery:uiConfiguration?.assetDelivery,onProgress:progress=>post({k:'progress',v:progress}),onStatus:status=>post({k:'assetStatus',v:{state:status.state,room:status.room,percent:status.percent}}),onRecoveredError:recovered},async loading=>{
  const [{createBrowserNativeApplication},{payload,assets},petStorage,playsceneStorage,photoStorage,uploadStorage]=await Promise.all([
   importNativeApplication(),loading,openBrowserNativePetStorage(),
@@ -113,7 +114,7 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
   ?spawnBallzDrawWorker:null;
  return createBrowserNativeApplication({drawWorker,saveData,language,photoFormat,petLimit:bridge.petLimit,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,payloadOwned:true,assets,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,gpuDrawing,voiceFeedback,backupReminders,pigsBunnies,neglectOffline,neglectPutAway,skipIntro,widescreenPlayrooms,gameplay,rehome,catsEatMice,catsEatFish,growWhileAway,nameTags,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation,poseWorker:poseLink,gpuDrawing}),
   foregroundWindowIndex:bridge.foregroundWindowIndex,
-  onTickState:(init,tick,car)=>{if(sharedControl){Atomics.store(sharedControl,8,tick|0);Atomics.store(sharedControl,9,car|0);Atomics.store(sharedControl,7,init|0);}},
+  onTickState:(init,tick,car)=>{tickStateLive=true;if(sharedControl){Atomics.store(sharedControl,8,tick|0);Atomics.store(sharedControl,9,car|0);Atomics.store(sharedControl,7,init|0);}},
   viewport:mode=>mode===undefined?viewport():viewport(mode),
   onFailure:reportRuntimeFailure,
   onRecoveredError:recovered,
@@ -139,9 +140,9 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  self.nativeApplicationRuntime=application;
  // General Options runs in the game worker. Send speed changes to the page presenter for its in-between frames.
  application.gameSpeed.subscribe(value=>post({k:'gameSpeed',v:value}));
- // Live tick and Red Toy Car state cross through atomic shared words; full
- // crash/diagnostic snapshots refresh once a second and after every command.
- snapshotTimer=setInterval(publishSnapshot,1000);
+ // Live tick and Red Toy Car state cross through atomic shared words when onTickState runs;
+ // full crash/diagnostic snapshots refresh once a second then, or every 50 ms otherwise.
+ snapshotTimer=setInterval(()=>{const now=Date.now();if(!tickStateLive||!sharedControl||now-lastSnapshotAt>=1000){lastSnapshotAt=now;publishSnapshot();}},50);
 }
 
 let workerRehomeSetting;

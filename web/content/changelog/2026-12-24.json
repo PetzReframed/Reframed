@@ -2,6 +2,10 @@
   "changes": [
     {
       "type": "fix",
+      "message": "Bred and hexed petz with Paint Ballz markings over 100 percent now load in Petz Player, Basic Petz Editor and Rehome. Petz Player also draws hexed petz with custom addball groups, multi-colour shaded coats and custom line definitions."
+    },
+    {
+      "type": "fix",
       "message": "Calling out a parent whose babies have just grown up no longer sends you to the Nursery from another room."
     }
   ]

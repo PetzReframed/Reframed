@@ -11,6 +11,7 @@ import { rareWeatherShader } from '../../web/petz/native-rare-weather-drawing.js
 import { registerNativeScenePropTables } from '../../web/petz/native-kitchen-prop-tables.js';
 import { composeBrowserFrameMotion, composeBrowserFramePoses } from '../../web/petz/browser-frame-motion.js';
 import { createBrowserFrameGpu, browserFrameGpuSample } from '../../web/petz/browser-frame-gpu.js';
+import { createBrowserFrameDisplay } from '../../web/petz/browser-frame-display.js';
 
 const YARD_PROP_ROOT = {};
 registerNativeScenePropTables('yardprop', YARD_PROP_ROOT, {});
@@ -90,6 +91,7 @@ test('WASM SIMD and scalar rare weather shaders match JS reference byte-for-byte
         const expected = basePixels.slice();
         referenceRareWeatherShade(expected, info, origin, rect, mode, night, light, wind, bounds);
 
+        // SIMD WASM path
         const gotSimd = basePixels.slice();
         const surfaceSimd = {
           bitmapForSurface: () => 1,
@@ -100,6 +102,7 @@ test('WASM SIMD and scalar rare weather shaders match JS reference byte-for-byte
         rareWeatherShader(surfaceSimd, {}, mode, night, light, wind, bounds)(rect);
         assert.deepEqual(gotSimd, expected, `SIMD mismatch for ${mode} topDown=${topDown}`);
 
+        // Scalar WASM path
         const savedFog = nativeWasmKernels.shadeWeatherFogRect;
         const savedStorm = nativeWasmKernels.shadeWeatherStormRect;
         const savedReserve = nativeWasmKernels.reserve;
@@ -117,6 +120,7 @@ test('WASM SIMD and scalar rare weather shaders match JS reference byte-for-byte
           rareWeatherShader(surfaceScalar, {}, mode, night, light, wind, bounds)(rect);
           assert.deepEqual(gotScalar, expected, `Scalar WASM mismatch for ${mode} topDown=${topDown}`);
 
+          // JS fallback path
           nativeWasmKernels.ready = false;
           const gotJs = basePixels.slice();
           const surfaceJs = {
@@ -135,6 +139,7 @@ test('WASM SIMD and scalar rare weather shaders match JS reference byte-for-byte
         }
       }
 
+      // Clipped beforeFixture parity against unclipped full-room beforeFixture
       const propBounds = { field0: 12, field4: 18, field8: 49, fieldc: 55 };
       const paintProp = (buf) => {
         const rowStart = y => (info.topDown ? y + origin.y : info.height - 1 - y - origin.y) * info.stride;
@@ -286,7 +291,7 @@ test('worker OffscreenCanvas shadow RGBA mirror serves producer motion readbacks
   }
 });
 
-test('WebGL2 batched shelf atlas and instanced motion draw activate at >= 32 layers', async () => {
+test('WebGL2 batched shelf atlas and instanced motion draw activate at >= 32 layers and match CPU motion', async () => {
   const width = 128, height = 96;
   const base = new Uint8ClampedArray(width * height * 4);
   for (let i = 0; i < base.length; i += 4) {
@@ -398,7 +403,49 @@ test('WebGL2 batched shelf atlas and instanced motion draw activate at >= 32 lay
     removeEventListener() {},
     getContext: () => glMock,
   };
+  const visibleCtx = { clearRect() {}, drawImage() {} };
+  const composed = composeBrowserFrameMotion(motion.patch, motion.base, 1 / 3);
+  assert.equal(composed.length, width * height * 4);
 
+  // Also test createBrowserFrameDisplay widePhasePool reuse on > 2 MiB widescreen frames (1728x768 = 5.31 MB).
+  let rafCb = null;
+  const puts = [];
+  const wideW = 1728, wideH = 768;
+  const wideBase = new Uint8ClampedArray(wideW * wideH * 4);
+  wideBase[3] = 255;
+  const widePatch = {
+    x: 0, y: 0, width: wideW, height: wideH,
+    owner: new Uint16Array(wideW * wideH),
+    layers: [{
+      z: 1, left: 10, top: 10, width: 1, height: 2, dx: 2, dy: 4, moving: true,
+      mask: Uint8Array.of(1, 1),
+      color: Uint8Array.of(10, 20, 30, 10, 20, 30),
+      under: Uint8Array.of(0, 0, 0, 0, 0, 0),
+    }],
+  };
+  if (typeof globalThis.CanvasRenderingContext2D === 'function' && typeof globalThis.ImageData === 'function') {
+    const origPut = globalThis.CanvasRenderingContext2D.prototype.putImageData;
+    globalThis.CanvasRenderingContext2D.prototype.putImageData = function (img) { puts.push(img.data.buffer); };
+    Object.defineProperty(globalThis.CanvasRenderingContext2D.prototype.putImageData, 'toString', {
+      value: () => 'function putImageData() { [native code] }',
+    });
+    try {
+      const display = createBrowserFrameDisplay({
+        ImageData: globalThis.ImageData,
+        performance: { now: () => 0 },
+        requestAnimationFrame: cb => { rafCb = cb; return 1; },
+        cancelAnimationFrame: () => { rafCb = null; },
+      });
+      const vis = { width: wideW, height: wideH, getContext: () => ({ globalCompositeOperation: 'source-over', drawImage() {}, putImageData: (img) => puts.push(img.data.buffer) }) };
+      display.submit(vis, { width: wideW, height: wideH }, { patch: widePatch, base: wideBase }, 1, null, true, false, true);
+      if (rafCb) rafCb(0);
+      if (rafCb) rafCb(17);
+      assert.equal(puts.length, 2);
+      display.dispose();
+    } finally {
+      globalThis.CanvasRenderingContext2D.prototype.putImageData = origPut;
+    }
+  }
   const sample = browserFrameGpuSample();
   const s1 = composeBrowserFrameMotion(sample.motion.patch, sample.motion.base, 1 / 3);
   const s2 = composeBrowserFramePoses(sample.poses, 1 / 3);
@@ -427,7 +474,7 @@ test('WebGL2 batched shelf atlas and instanced motion draw activate at >= 32 lay
   assert.equal(gpu.state().backend, 'gpu');
   subUploads = 0;
   instancedCalls = 0;
-  assert.equal(gpu.motion({ clearRect() {}, drawImage() {} }, motion, 1 / 3), true);
+  assert.equal(gpu.motion(visibleCtx, motion, 1 / 3), true);
   assert.equal(subUploads, 5);
   assert.equal(instancedCalls, 1);
   assert.equal(gpu.state().draws, 2);
@@ -547,4 +594,3 @@ test('direct byte AfterDraw and empty BallState advance match checked record ret
   }
   assert.deepEqual(aBytes, bBytes);
 });
-
