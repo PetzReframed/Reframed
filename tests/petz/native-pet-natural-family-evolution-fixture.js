@@ -9,6 +9,7 @@ import {createBrowserSystemTime,createBrowserCrtTime} from '../../web/shared/bro
 import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
 import {createNativeActorDeletion} from '../../web/petz/native-actor-deletion.js';
 import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
+import {nativeLoadInfoRows} from '../../web/petz/native-breed-load-info.js';
 import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
 import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
 import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
@@ -49,12 +50,13 @@ export async function evolveNaturalFamily(context,initial,resources,directory,pa
     async function commitNativeWrite(intent){assert.equal(intent.kind,'write');assert.equal(inspectPetAppearance(intent.bytes).payloadChecksumVerified,true);const name=inspectPetHeader(intent.bytes).name;assert.ok([pair.primaryPet.name,pair.companionName,...family.children.map(c=>c.name)].includes(name));const file=path.join(directory,'day'+day+'-'+path.win32.basename(intent.relativePath));writeFileSync(file,intent.bytes);const bytes=new Uint8Array(readFileSync(file));assert.deepEqual(bytes,intent.bytes);writes.set(intent.relativePath,bytes);if(name===pair.companionName)next={...family,bytes,savedAt:world.nextUnixTime()};}
     async function finish(task){let step=task.next(),count=0;while(!step.done){assert.ok(++count<=16);await commitNativeWrite(step.value);const now=world.nextUnixTime();filesystem.mountFile({path:text(shell.field38)+step.value.relativePath,bytes:step.value.bytes,stat:{mtime:now,ctime:now}});step=task.next(true);}return step.value;}
     const update=createNativeWorldUpdate(shell,world),baseline=heap.stackDiagnostics();let ticks=0;
-    while(ticks<8&&live(mother)&&(mother.execution.field4bd0!==-1||world.global66a810.field4.fieldc!==nursery.room)){await finish(update.updateTask());ticks++;assert.deepEqual(heap.stackDiagnostics(),baseline);}assert.ok(ticks<8);
-    const tokens=new Set(slots.map(c=>heap.token(c))),children=pets().filter(a=>tokens.has(heap.token(a.execution.field4b64)));assert.equal(children.length,slots.length);
+    while(ticks<8&&live(mother)&&mother.execution.field4bd0!==-1){await finish(update.updateTask());ticks++;assert.deepEqual(heap.stackDiagnostics(),baseline);}assert.ok(ticks<8);
+    const tokens=new Set(slots.map(c=>heap.token(c))),children=pets().filter(a=>tokens.has(heap.token(a.execution.field4b64)));assert.equal(children.length,day<4?slots.length:0);
     const raw=new Uint8Array(28),notices=[];while(messages.hostServices.peekMessageA(raw,null,0,0,1))notices.push(new DataView(raw.buffer).getUint32(4,true));const independent=notices.includes(0x864);assert.equal(independent,day===4);
-    for(const child of children){const saved=child.execution.field4b64;assert.equal(saved.flag5bbb2,Number(day<4));assert.equal(saved.field5bbb4.flag31,saved.flag5bbb0,'original4d17d5 synchronizes ancestry sex');}
+    for(const saved of slots){assert.equal(saved.flag5bbb2,Number(day<4));assert.equal(saved.field5bbb4.flag31,saved.flag5bbb0,'original4d17d5 synchronizes ancestry sex');}
     const remaining=slots.map((_,i)=>info['field'+(0x5bc10+i*16).toString(16)]).filter(Boolean).length;assert.equal(remaining,day===4?0:slots.length);
-    const expected=children.map(a=>({record:snapshot(world,a.execution.field4b64),id:a.execution.field3694,guid:heap.bytes(a.execution.field4b64.field5bbb4,0x1c,16).slice()}));
+    const rows=nativeLoadInfoRows(world.global66aa00),idOf=c=>rows[Array.from({length:world.global66aa04},(_,i)=>i).find(i=>heap.token(heap.readPointer(world.global66aa10,i*16+12))===heap.token(c))].field0&65535;
+    const expected=slots.map(c=>({record:snapshot(world,c),id:idOf(c),guid:heap.bytes(c.field5bbb4,0x1c,16).slice()}));
     const motherLive=live(mother);for(const child of children)if(live(child))await finish(deletePet(world,child));if(live(mother))await finish(deletePet(world,mother));
     if(day<4){assert.ok(next);assert.deepEqual([...writes.keys()].sort(),[pair.primaryPet.name,pair.companionName].map(n=>'\\Adopted Petz\\'+n+'.pet').sort());verify(world,heap,filesystem,'\\Adopted Petz\\'+pair.companionName+'.pet',next.bytes,expected.map(x=>x.record));}
     else for(const child of expected){const filename='\\Adopted Petz\\'+child.record.name+'.pet',bytes=writes.get(filename);assert.ok(bytes,'independent child emits its own native file');assert.equal(inspectPetHeader(bytes).characterId,child.id);assert.deepEqual(bytes.subarray(0x320,0x330),child.guid);verify(world,heap,filesystem,filename,bytes,child.record);independentChildren.push({bytes,savedAt:world.nextUnixTime(),record:child.record});}

@@ -22,6 +22,20 @@ export function bgrToRgba(src: usize, dst: usize, n: i32): void {
   if (ASC_FEATURE_SIMD) {
     const pick = i8x16(2, 1, 0, 16, 5, 4, 3, 16, 8, 7, 6, 16, 11, 10, 9, 16);
     const alpha = i8x16(0, 0, 0, -1, 0, 0, 0, -1, 0, 0, 0, -1, 0, 0, 0, -1);
+    while (n >= 16) {
+      const v0 = v128.load(src);
+      const v1 = v128.load(src + 16);
+      const v2 = v128.load(src + 32);
+      const o0 = v128.or(i8x16.shuffle(v0, v0, 2, 1, 0, 0, 5, 4, 3, 0, 8, 7, 6, 0, 11, 10, 9, 0), alpha);
+      const o1 = v128.or(i8x16.shuffle(v0, v1, 14, 13, 12, 0, 17, 16, 15, 0, 20, 19, 18, 0, 23, 22, 21, 0), alpha);
+      const o2 = v128.or(i8x16.shuffle(v1, v2, 10, 9, 8, 0, 13, 12, 11, 0, 16, 15, 14, 0, 19, 18, 17, 0), alpha);
+      const o3 = v128.or(i8x16.shuffle(v2, v2, 6, 5, 4, 0, 9, 8, 7, 0, 12, 11, 10, 0, 15, 14, 13, 0), alpha);
+      v128.store(dst, o0);
+      v128.store(dst + 16, o1);
+      v128.store(dst + 32, o2);
+      v128.store(dst + 48, o3);
+      src += 48; dst += 64; n -= 16;
+    }
     while (n >= 4) {
       v128.store(dst, v128.or(i8x16.swizzle(v128.load(src), pick), alpha));
       src += 12; dst += 16; n -= 4;
@@ -52,17 +66,62 @@ export function motionMask(current: usize, previous: usize, mask: usize, owner: 
   let any: i32 = 0;
   if (ASC_FEATURE_SIMD) {
     const zs = i16x8.splat(<i16>z);
+    const zero = i8x16.splat(0);
     const blue = i8x16(0, 3, 6, 9, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16);
     const green = i8x16(1, 4, 7, 10, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16);
     const red = i8x16(2, 5, 8, 11, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16);
     const words = i8x16(0, 0, 1, 1, 2, 2, 3, 3, 16, 16, 16, 16, 16, 16, 16, 16);
+    while (n >= 16) {
+      const ne0 = i8x16.ne(v128.load(current), v128.load(previous));
+      const ne1 = i8x16.ne(v128.load(current + 16), v128.load(previous + 16));
+      const ne2 = i8x16.ne(v128.load(current + 32), v128.load(previous + 32));
+      if (!v128.any_true(v128.or(v128.or(ne0, ne1), ne2))) {
+        v128.store(mask, zero);
+        current += 48; previous += 48; mask += 16; owner += 32; n -= 16;
+        continue;
+      }
+      const p0 = v128.or(v128.or(i8x16.swizzle(ne0, blue), i8x16.swizzle(ne0, green)), i8x16.swizzle(ne0, red));
+      const l0 = i32x4.extract_lane(p0, 0);
+      store<i32>(mask, l0 & 0x01010101);
+      if (l0 != 0) {
+        any |= l0;
+        v128.store64_lane(owner, v128.bitselect(zs, v128.load64_zero(owner), i8x16.swizzle(p0, words)), 0);
+      }
+      const sb1 = i8x16.shuffle(ne0, ne1, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 0, 0, 0, 0);
+      const p1 = v128.or(v128.or(i8x16.swizzle(sb1, blue), i8x16.swizzle(sb1, green)), i8x16.swizzle(sb1, red));
+      const l1 = i32x4.extract_lane(p1, 0);
+      store<i32>(mask, l1 & 0x01010101, 4);
+      if (l1 != 0) {
+        any |= l1;
+        v128.store64_lane(owner + 8, v128.bitselect(zs, v128.load64_zero(owner + 8), i8x16.swizzle(p1, words)), 0);
+      }
+      const sb2 = i8x16.shuffle(ne1, ne2, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 0, 0, 0, 0);
+      const p2 = v128.or(v128.or(i8x16.swizzle(sb2, blue), i8x16.swizzle(sb2, green)), i8x16.swizzle(sb2, red));
+      const l2 = i32x4.extract_lane(p2, 0);
+      store<i32>(mask, l2 & 0x01010101, 8);
+      if (l2 != 0) {
+        any |= l2;
+        v128.store64_lane(owner + 16, v128.bitselect(zs, v128.load64_zero(owner + 16), i8x16.swizzle(p2, words)), 0);
+      }
+      const sb3 = i8x16.shuffle(ne2, ne2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0, 0, 0, 0);
+      const p3 = v128.or(v128.or(i8x16.swizzle(sb3, blue), i8x16.swizzle(sb3, green)), i8x16.swizzle(sb3, red));
+      const l3 = i32x4.extract_lane(p3, 0);
+      store<i32>(mask, l3 & 0x01010101, 12);
+      if (l3 != 0) {
+        any |= l3;
+        v128.store64_lane(owner + 24, v128.bitselect(zs, v128.load64_zero(owner + 24), i8x16.swizzle(p3, words)), 0);
+      }
+      current += 48; previous += 48; mask += 16; owner += 32; n -= 16;
+    }
     while (n >= 4) {
       const ne = i8x16.ne(v128.load(current), v128.load(previous));
       const pixels = v128.or(v128.or(i8x16.swizzle(ne, blue), i8x16.swizzle(ne, green)), i8x16.swizzle(ne, red));
       const lanes = i32x4.extract_lane(pixels, 0);
       store<i32>(mask, lanes & 0x01010101);
-      any |= lanes;
-      v128.store64_lane(owner, v128.bitselect(zs, v128.load64_zero(owner), i8x16.swizzle(pixels, words)), 0);
+      if (lanes != 0) {
+        any |= lanes;
+        v128.store64_lane(owner, v128.bitselect(zs, v128.load64_zero(owner), i8x16.swizzle(pixels, words)), 0);
+      }
       current += 12; previous += 12; mask += 4; owner += 8; n -= 4;
     }
   }
@@ -300,18 +359,31 @@ export function shadeWeatherStormRect(
     const rTerm: i32 = load<i32>(tOff, 12);
     let p: usize = <usize>(<i32>pixels + r * pitch);
     let x: i32 = 0;
-    if (ASC_FEATURE_SIMD && hasBefore == 0) {
-      const vk = i32x4.splat(keep);
-      const vb = i32x4.splat(bTerm), vg = i32x4.splat(gTerm), vr = i32x4.splat(rTerm);
-      while (x + 4 <= width) {
-        const b = i32x4.shr_s(i32x4.add(i32x4.mul(i32x4(<i32>load<u8>(p), <i32>load<u8>(p, 3), <i32>load<u8>(p, 6), <i32>load<u8>(p, 9)), vk), vb), 8);
-        const g = i32x4.shr_s(i32x4.add(i32x4.mul(i32x4(<i32>load<u8>(p, 1), <i32>load<u8>(p, 4), <i32>load<u8>(p, 7), <i32>load<u8>(p, 10)), vk), vg), 8);
-        const rv = i32x4.shr_s(i32x4.add(i32x4.mul(i32x4(<i32>load<u8>(p, 2), <i32>load<u8>(p, 5), <i32>load<u8>(p, 8), <i32>load<u8>(p, 11)), vk), vr), 8);
-        store<u8>(p, <u8>i32x4.extract_lane(b, 0)); store<u8>(p, <u8>i32x4.extract_lane(g, 0), 1); store<u8>(p, <u8>i32x4.extract_lane(rv, 0), 2);
-        store<u8>(p, <u8>i32x4.extract_lane(b, 1), 3); store<u8>(p, <u8>i32x4.extract_lane(g, 1), 4); store<u8>(p, <u8>i32x4.extract_lane(rv, 1), 5);
-        store<u8>(p, <u8>i32x4.extract_lane(b, 2), 6); store<u8>(p, <u8>i32x4.extract_lane(g, 2), 7); store<u8>(p, <u8>i32x4.extract_lane(rv, 2), 8);
-        store<u8>(p, <u8>i32x4.extract_lane(b, 3), 9); store<u8>(p, <u8>i32x4.extract_lane(g, 3), 10); store<u8>(p, <u8>i32x4.extract_lane(rv, 3), 11);
-        p += 12; x += 4;
+    if (ASC_FEATURE_SIMD && hasBefore == 0 && keep >= 0 && keep <= 256 && bTerm >= 0 && gTerm >= 0 && rTerm >= 0) {
+      const maxTerm: i32 = bTerm > gTerm ? (bTerm > rTerm ? bTerm : rTerm) : (gTerm > rTerm ? gTerm : rTerm);
+      if (maxTerm <= 65535 && 255 * keep + maxTerm <= 65535) {
+        const vk16 = i16x8.splat(<i16>keep);
+        let t3 = i16x8.splat(<i16>bTerm);
+        t3 = i16x8.replace_lane(t3, 1, <i16>gTerm);
+        t3 = i16x8.replace_lane(t3, 2, <i16>rTerm);
+        const tBGR = i16x8.shuffle(t3, t3, 0, 1, 2, 0, 1, 2, 0, 1);
+        const tRBG = i16x8.shuffle(t3, t3, 2, 0, 1, 2, 0, 1, 2, 0);
+        const tGRB = i16x8.shuffle(t3, t3, 1, 2, 0, 1, 2, 0, 1, 2);
+        while (x + 16 <= width) {
+          const v0 = v128.load(p);
+          const v1 = v128.load(p + 16);
+          const v2 = v128.load(p + 32);
+          const lo0 = i16x8.shr_u(i16x8.add(i16x8.mul(i16x8.extend_low_i8x16_u(v0), vk16), tBGR), 8);
+          const hi0 = i16x8.shr_u(i16x8.add(i16x8.mul(i16x8.extend_high_i8x16_u(v0), vk16), tRBG), 8);
+          const lo1 = i16x8.shr_u(i16x8.add(i16x8.mul(i16x8.extend_low_i8x16_u(v1), vk16), tGRB), 8);
+          const hi1 = i16x8.shr_u(i16x8.add(i16x8.mul(i16x8.extend_high_i8x16_u(v1), vk16), tBGR), 8);
+          const lo2 = i16x8.shr_u(i16x8.add(i16x8.mul(i16x8.extend_low_i8x16_u(v2), vk16), tRBG), 8);
+          const hi2 = i16x8.shr_u(i16x8.add(i16x8.mul(i16x8.extend_high_i8x16_u(v2), vk16), tGRB), 8);
+          v128.store(p, i8x16.narrow_i16x8_u(lo0, hi0));
+          v128.store(p + 16, i8x16.narrow_i16x8_u(lo1, hi1));
+          v128.store(p + 32, i8x16.narrow_i16x8_u(lo2, hi2));
+          p += 48; x += 16;
+        }
       }
     }
     if (hasBefore != 0) {
@@ -344,6 +416,60 @@ export function shadeWeatherFogRect(
   const baseGrid: i32 = left & ~31;
   const width: i32 = right - left;
   const beforeRowBytes: usize = <usize>(width * 3);
+  if (ASC_FEATURE_SIMD && hasBefore == 0 && blue >= 0 && blue <= 255 && green >= 0 && green <= 255 && red >= 0 && red <= 255) {
+    let c3 = i16x8.splat(<i16>blue);
+    c3 = i16x8.replace_lane(c3, 1, <i16>green);
+    c3 = i16x8.replace_lane(c3, 2, <i16>red);
+    const cBGR = i16x8.shuffle(c3, c3, 0, 1, 2, 0, 1, 2, 0, 1);
+    const cRBG = i16x8.shuffle(c3, c3, 2, 0, 1, 2, 0, 1, 2, 0);
+    const cGRB = i16x8.shuffle(c3, c3, 1, 2, 0, 1, 2, 0, 1, 2);
+    const v16 = i16x8.splat(16), v256 = i16x8.splat(256), vHalf = i16x8.splat(128), vStep = i16x8.splat(8);
+    const vRamp = i16x8(0, 1, 2, 3, 4, 5, 6, 7);
+    for (let r = 0; r < rows; r++) {
+      const rowAlphas: usize = alphas + <usize>(r * cols * 4);
+      let p: usize = <usize>(<i32>pixels + r * pitch);
+      let x: i32 = left;
+      while (x < right) {
+        const grid: i32 = x & ~31;
+        const end: i32 = grid + 32 < right ? grid + 32 : right;
+        const colIdx: i32 = (grid - baseGrid) >> 5;
+        const a: i32 = load<i32>(rowAlphas + <usize>(colIdx * 4));
+        const b: i32 = load<i32>(rowAlphas + <usize>((colIdx + 1) * 4));
+        const delta: i32 = b - a;
+        if (x + 8 <= end && a >= 0 && a <= 256 && b >= 0 && b <= 256) {
+          const va = i16x8.splat(<i16>a), vd = i16x8.splat(<i16>delta);
+          let vOff = i16x8.add(i16x8.splat(<i16>(x - grid)), vRamp);
+          while (x + 8 <= end) {
+            const alpha8 = i16x8.add(va, i16x8.shr_s(i16x8.add(i16x8.mul(vd, vOff), v16), 5));
+            const keep8 = i16x8.sub(v256, alpha8);
+            const v0 = v128.load(p);
+            const v1 = v128.load64_zero(p + 16);
+            const a0 = i16x8.shuffle(alpha8, alpha8, 0, 0, 0, 1, 1, 1, 2, 2);
+            const k0 = i16x8.shuffle(keep8, keep8, 0, 0, 0, 1, 1, 1, 2, 2);
+            const a1 = i16x8.shuffle(alpha8, alpha8, 2, 3, 3, 3, 4, 4, 4, 5);
+            const k1 = i16x8.shuffle(keep8, keep8, 2, 3, 3, 3, 4, 4, 4, 5);
+            const a2 = i16x8.shuffle(alpha8, alpha8, 5, 5, 6, 6, 6, 7, 7, 7);
+            const k2 = i16x8.shuffle(keep8, keep8, 5, 5, 6, 6, 6, 7, 7, 7);
+            const out0 = i16x8.shr_u(i16x8.add(i16x8.add(i16x8.mul(i16x8.extend_low_i8x16_u(v0), k0), i16x8.mul(cBGR, a0)), vHalf), 8);
+            const out1 = i16x8.shr_u(i16x8.add(i16x8.add(i16x8.mul(i16x8.extend_high_i8x16_u(v0), k1), i16x8.mul(cRBG, a1)), vHalf), 8);
+            const out2 = i16x8.shr_u(i16x8.add(i16x8.add(i16x8.mul(i16x8.extend_low_i8x16_u(v1), k2), i16x8.mul(cGRB, a2)), vHalf), 8);
+            v128.store(p, i8x16.narrow_i16x8_u(out0, out1));
+            v128.store64_lane(p + 16, i8x16.narrow_i16x8_u(out2, out2), 0);
+            vOff = i16x8.add(vOff, vStep);
+            p += 24; x += 8;
+          }
+        }
+        for (; x < end; x++, p += 3) {
+          const alpha: i32 = a + ((delta * (x - grid) + 16) >> 5);
+          const keep: i32 = 256 - alpha;
+          store<u8>(p, <u8>((<i32>load<u8>(p) * keep + blue * alpha + 128) >> 8));
+          store<u8>(p, <u8>((<i32>load<u8>(p, 1) * keep + green * alpha + 128) >> 8), 1);
+          store<u8>(p, <u8>((<i32>load<u8>(p, 2) * keep + red * alpha + 128) >> 8), 2);
+        }
+      }
+    }
+    return;
+  }
   for (let r = 0; r < rows; r++) {
     const rowAlphas: usize = alphas + <usize>(r * cols * 4);
     let p: usize = <usize>(<i32>pixels + r * pitch);
@@ -355,25 +481,6 @@ export function shadeWeatherFogRect(
       const colIdx: i32 = (grid - baseGrid) >> 5;
       const a: i32 = load<i32>(rowAlphas + <usize>(colIdx * 4));
       const delta: i32 = load<i32>(rowAlphas + <usize>((colIdx + 1) * 4)) - a;
-      if (ASC_FEATURE_SIMD && hasBefore == 0 && x + 4 <= end) {
-        const va = i32x4.splat(a), vd = i32x4.splat(delta);
-        const v16 = i32x4.splat(16), v256 = i32x4.splat(256), vHalf = i32x4.splat(128), vStep = i32x4.splat(4);
-        const vb = i32x4.splat(blue), vg = i32x4.splat(green), vr = i32x4.splat(red);
-        let vOff = i32x4(x - grid, x + 1 - grid, x + 2 - grid, x + 3 - grid);
-        while (x + 4 <= end) {
-          const alpha = i32x4.add(va, i32x4.shr_s(i32x4.add(i32x4.mul(vd, vOff), v16), 5));
-          const keep = i32x4.sub(v256, alpha);
-          const b = i32x4.shr_s(i32x4.add(i32x4.add(i32x4.mul(i32x4(<i32>load<u8>(p), <i32>load<u8>(p, 3), <i32>load<u8>(p, 6), <i32>load<u8>(p, 9)), keep), i32x4.mul(vb, alpha)), vHalf), 8);
-          const g = i32x4.shr_s(i32x4.add(i32x4.add(i32x4.mul(i32x4(<i32>load<u8>(p, 1), <i32>load<u8>(p, 4), <i32>load<u8>(p, 7), <i32>load<u8>(p, 10)), keep), i32x4.mul(vg, alpha)), vHalf), 8);
-          const rv = i32x4.shr_s(i32x4.add(i32x4.add(i32x4.mul(i32x4(<i32>load<u8>(p, 2), <i32>load<u8>(p, 5), <i32>load<u8>(p, 8), <i32>load<u8>(p, 11)), keep), i32x4.mul(vr, alpha)), vHalf), 8);
-          store<u8>(p, <u8>i32x4.extract_lane(b, 0)); store<u8>(p, <u8>i32x4.extract_lane(g, 0), 1); store<u8>(p, <u8>i32x4.extract_lane(rv, 0), 2);
-          store<u8>(p, <u8>i32x4.extract_lane(b, 1), 3); store<u8>(p, <u8>i32x4.extract_lane(g, 1), 4); store<u8>(p, <u8>i32x4.extract_lane(rv, 1), 5);
-          store<u8>(p, <u8>i32x4.extract_lane(b, 2), 6); store<u8>(p, <u8>i32x4.extract_lane(g, 2), 7); store<u8>(p, <u8>i32x4.extract_lane(rv, 2), 8);
-          store<u8>(p, <u8>i32x4.extract_lane(b, 3), 9); store<u8>(p, <u8>i32x4.extract_lane(g, 3), 10); store<u8>(p, <u8>i32x4.extract_lane(rv, 3), 11);
-          vOff = i32x4.add(vOff, vStep);
-          p += 12; x += 4;
-        }
-      }
       if (hasBefore != 0) {
         for (; x < end; x++, p += 3, bPtr += 3) {
           const pb = <i32>load<u8>(p), pg = <i32>load<u8>(p, 1), pr = <i32>load<u8>(p, 2);

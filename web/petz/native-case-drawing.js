@@ -11,8 +11,8 @@ import {NATIVE_DOOR_TABLES} from './native-adoption-door.js';
 import {createNativeAdoptionDoorDrawing} from './native-adoption-door-drawing.js';
 import {createNativePetDrawing} from './native-pet-drawing.js';
 import {createNativeFrameReference} from './native-frame-reference.js';
-import {nativeRuntimeMemoryFor,nativeRuntimeSpan} from '../shared/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews,nativeHeapRecordHasDirectFields} from './native-actor-storage.js';
+import {nativeRuntimeMemoryFor,nativeRuntimeSpan,nativeByteDataView} from '../shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews,nativePlainHeapRecord,nativeHeapRecordHasDirectFields} from './native-actor-storage.js';
 
 // Case4e40e0..4e4851. The unused zero-capacity vector is still an owned
 // calloc(1) allocation; thumbnail and button rectangles remain live heap views.
@@ -26,13 +26,15 @@ export function createNativeCaseDrawing(world){
  const call=(n,...args)=>{if(typeof world[n]!=='function')throw Error(`Native Case drawing requires ${n}.`);const r=world[n](...args);if(r?.then)throw Error(`Native Case drawing requires synchronous ${n}.`);return r;};
  const nil=x=>x===null||x===0,half=n=>Math.trunc((n|0)/2)|0;
  const frames=createNativeFilmstripFrames(world),buttons=createNativeCaseButtonFrames(world),textures=createNativeTextureDrawing(world),textApi=createNativeSurfaceText(world),grid=createNativeCaseConnectedGrid(world);
+ let caseGeometry,adoptionDoorDrawing,petDrawing;
+ const frameRefs=new WeakMap();
  const owner=a=>a.execution?a:createNativeActorStorage(nativeRuntimeMemoryFor(a),nativeRuntimeMemoryFor(a).owner(a),'alpo');
  const copy=(a,b)=>{a.field0=b.field0;a.field8=b.field8;a.field4=b.field4;a.fieldc=b.fieldc;};
  const shift=(r,x,y)=>{r.field0=(r.field0+x)|0;r.field4=(r.field4+y)|0;r.field8=(r.field8+x)|0;r.fieldc=(r.fieldc+y)|0;};
  function center(r,inRect){const y=half(r.fieldc+r.field4),x=half(r.field8+r.field0),top=inRect.field4,bottom=inRect.fieldc,left=inRect.field0,right=inRect.field8;shift(r,(half(right+left)-x)|0,(half(bottom+top)-y)|0);}
- function virtual(a,t,slot,...args){if(world.invokeNativeCaseDrawingVirtual!==undefined)return call('invokeNativeCaseDrawingVirtual',a,t,slot,...args);if(t===NATIVE_CASE_TABLES.root&&(slot===0x28||slot===0x1ac))return createNativeCaseGeometry(world).invoke(a,t,slot,...args);if(t===NATIVE_DOOR_TABLES.root)return createNativeAdoptionDoorDrawing(world).invoke(a,t,slot,...args);return invoke(a,t,slot,...args);}
+ function virtual(a,t,slot,...args){if(world.invokeNativeCaseDrawingVirtual!==undefined)return call('invokeNativeCaseDrawingVirtual',a,t,slot,...args);if(t===NATIVE_CASE_TABLES.root&&(slot===0x28||slot===0x1ac))return (caseGeometry??=createNativeCaseGeometry(world)).invoke(a,t,slot,...args);if(t===NATIVE_DOOR_TABLES.root)return (adoptionDoorDrawing??=createNativeAdoptionDoorDrawing(world)).invoke(a,t,slot,...args);return invoke(a,t,slot,...args);}
  function draw(value,clip,bounds,destination,_flags){const actor=owner(value),s=actor.execution,heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(call('getNativeCaseDrawingStackBytes',actor,0x1d0)),v=createNativeHeapRecordViews(heap,raw),av=createNativeHeapRecordViews(heap,heap.owner(actor)),rect=v.record(4,16),labelRect=v.record(0x18,16),index=v.record(0,4),text=heap.bytes(raw,0xd0,256);let allocation=null,ready=false,rowClip=clip;
-  const rectAt=(p,o)=>createNativeHeapRecordViews(heap,p).record(o,16),at=o=>av.record(o,16),readInt=(p,o)=>{const b=heap.bytes(p);return new DataView(b.buffer,b.byteOffset,b.length).getInt32(o,true);};
+  const rectAt=(p,o)=>nativePlainHeapRecord(heap,p,o,16),at=o=>av.record(o,16),readInt=(p,o)=>nativeByteDataView(heap.bytes(p)).getInt32(o,true);
   let skinColors,buttonColors,badges;
   // Darken the pressed face without shifting the glyph or the shared border.
   const toolbarColors=pressed=>pressed?{...buttonColors,fill:buttonColors.fill.map((c,k)=>Math.round((c+buttonColors.shadow[k])/2))}:buttonColors;
@@ -216,7 +218,7 @@ export function createNativeCaseDrawing(world){
    const original=heap.readPointer(raw,0x40);ready=false;if(!nil(original))call('freeNativePetConstruction',original);heap.releaseStackStorage(raw);
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(ready){const live=heap.readPointer(raw,0x4c);if(!nil(live)){call('freeNativePetConstruction',live);heap.writePointer(raw,0x4c,null);}}heap.releaseStackStorage(raw);}throw error;}
  }
- function invoke(value,table,slot,...args){if(table!==NATIVE_CASE_TABLES.root)return call('invokeUnknownNativeCaseDrawingVirtual',value,table,slot,...args);const actor=owner(value);if(slot===0x74)return draw(actor,...args);if(slot===0x50){createNativePetDrawing(world).afterDrawRegions(actor);return invoke(actor,actor.execution.field0,0x120,1);}if(slot===0x120)return createNativeFrameReference(actor,world).advanceToNextBallState(Boolean(Number(args[0])&255));return call('invokeUnknownNativeCaseDrawingVirtual',actor,table,slot,...args);}
+ function invoke(value,table,slot,...args){if(table!==NATIVE_CASE_TABLES.root)return call('invokeUnknownNativeCaseDrawingVirtual',value,table,slot,...args);const actor=owner(value);if(slot===0x74)return draw(actor,...args);if(slot===0x50){(petDrawing??=createNativePetDrawing(world)).afterDrawRegions(actor);return invoke(actor,actor.execution.field0,0x120,1);}if(slot===0x120){let ref=frameRefs.get(actor);if(!ref){ref=createNativeFrameReference(actor,world);frameRefs.set(actor,ref);}return ref.advanceToNextBallState(Boolean(Number(args[0])&255));}return call('invokeUnknownNativeCaseDrawingVirtual',actor,table,slot,...args);}
  return{draw,invoke};
 }
 

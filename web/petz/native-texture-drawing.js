@@ -207,47 +207,76 @@ export function createNativeTextureDrawing(world) {
       const dib = record(bitmap.field11c);
       width = signed(dib.field4); height = signed(dib.field0);
     }
-    const area = {}, sourcePoint = { field0: 0, field4: 0 };
-    for (const name of areaFields) area[name] = signed(record(requested)[name]);
+    const req = record(requested);
+    let a0 = signed(req.field0), a4 = signed(req.field4), a8 = signed(req.field8), ac = signed(req.fieldc);
+    let sp0 = 0, sp4 = 0;
     if (width === 0 || height === 0) return;
-    if (width < sub(area.field8, area.field0)) area.field8 = add(area.field0, width);
-    if (height < sub(area.fieldc, area.field4)) area.fieldc = add(area.field4, height);
-    if (!nil(pointer(clip)) && clip !== requested &&
-        !areaFields.every(name => signed(record(clip)[name]) === signed(requested[name]))) {
-      if (area.field0 < signed(clip.field0)) sourcePoint.field0 = sub(clip.field0, area.field0);
-      if (area.field4 < signed(clip.field4)) sourcePoint.field4 = sub(clip.field4, area.field4);
-      if (area.field0 >= signed(clip.field8) || area.field4 >= signed(clip.fieldc) ||
-          area.field8 <= signed(clip.field0) || area.fieldc <= signed(clip.field4)) {
-        for (const name of areaFields) area[name] = 0;
-      } else {
-        area.field0 = Math.max(area.field0, clip.field0); area.field4 = Math.max(area.field4, clip.field4);
-        area.field8 = Math.min(area.field8, clip.field8); area.fieldc = Math.min(area.fieldc, clip.fieldc);
+    if (width < sub(a8, a0)) a8 = add(a0, width);
+    if (height < sub(ac, a4)) ac = add(a4, height);
+    if (!nil(pointer(clip)) && clip !== requested) {
+      const c = record(clip);
+      const r0 = signed(req.field0), c0 = signed(c.field0);
+      let same = r0 === c0;
+      let c4 = 0, c8 = 0, cc = 0;
+      if (same) { const r4 = signed(req.field4); c4 = signed(c.field4); same = r4 === c4; }
+      if (same) { const r8 = signed(req.field8); c8 = signed(c.field8); same = r8 === c8; }
+      if (same) { const rc = signed(req.fieldc); cc = signed(c.fieldc); same = rc === cc; }
+      if (!same) {
+        c4 = signed(c.field4);
+        if (a0 < c0) sp0 = sub(c0, a0);
+        if (a4 < c4) sp4 = sub(c4, a4);
+        c8 = signed(c.field8); cc = signed(c.fieldc);
+        if (a0 >= c8 || a4 >= cc || a8 <= c0 || ac <= c4) {
+          a0 = 0; a4 = 0; a8 = 0; ac = 0;
+        } else {
+          a0 = Math.max(a0, c0); a4 = Math.max(a4, c4);
+          a8 = Math.min(a8, c8); ac = Math.min(ac, cc);
+        }
+        if (a0 >= a8 || a4 >= ac) return;
       }
-      if (area.field0 >= area.field8 || area.field4 >= area.fieldc) return;
     }
+    const area = { field0: a0, field4: a4, field8: a8, fieldc: ac }, sourcePoint = { field0: sp0, field4: sp4 };
     // From here to the blit only the surface services and these reads run.
-    const memo = fresh(), pointOut = {}, boundsOut = {};
-    if (add(originIn(memo, surface, pointOut).field0, area.field0) < 0) {
-      const position = originIn(memo, surface, pointOut);
-      sourcePoint.field0 = sub(sourcePoint.field0, add(position.field0, area.field0));
-      area.field0 = (-signed(originIn(memo, surface, pointOut).field0)) | 0;
-    }
-    if (add(originIn(memo, surface, pointOut).field4, area.field4) < 0) {
-      const position = originIn(memo, surface, pointOut);
-      sourcePoint.field4 = sub(sourcePoint.field4, add(position.field4, area.field4));
-      area.field4 = (-signed(originIn(memo, surface, pointOut).field4)) | 0;
-    }
-    let bounds = rectangleIn(memo, surface, boundsOut), extent = sub(bounds.field8, bounds.field0);
-    if (add(originIn(memo, surface, pointOut).field0, area.field8) > extent) {
-      bounds = rectangleIn(memo, surface, boundsOut);
-      const position = originIn(memo, surface, pointOut);
-      area.field8 = sub(sub(bounds.field8, bounds.field0), position.field0);
-    }
-    bounds = rectangleIn(memo, surface, boundsOut); extent = sub(bounds.fieldc, bounds.field4);
-    if (add(originIn(memo, surface, pointOut).field4, area.fieldc) > extent) {
-      bounds = rectangleIn(memo, surface, boundsOut);
-      const position = originIn(memo, surface, pointOut);
-      area.fieldc = sub(sub(bounds.fieldc, bounds.field4), position.field4);
+    const memo = fresh();
+    const directPort = world?.getNativeTextureOrigin === undefined && world?.getNativeTextureRectangle === undefined &&
+      record(surface).field0 !== NATIVE_TEXTURE_VTABLE ? port(memo, "getNativeTextureOrigin", surface) : null;
+    if (directPort !== null && memo.held) {
+      const ox = directPort.getInt32(12, true), oy = directPort.getInt32(16, true);
+      const sw = directPort.getInt32(20, true), sh = directPort.getInt32(24, true);
+      if (((ox + area.field0) | 0) < 0) {
+        sourcePoint.field0 = (sourcePoint.field0 - ((ox + area.field0) | 0)) | 0;
+        area.field0 = (-ox) | 0;
+      }
+      if (((oy + area.field4) | 0) < 0) {
+        sourcePoint.field4 = (sourcePoint.field4 - ((oy + area.field4) | 0)) | 0;
+        area.field4 = (-oy) | 0;
+      }
+      if (((ox + area.field8) | 0) > sw) area.field8 = (sw - ox) | 0;
+      if (((oy + area.fieldc) | 0) > sh) area.fieldc = (sh - oy) | 0;
+    } else {
+      const pointOut = {}, boundsOut = {};
+      if (add(originIn(memo, surface, pointOut).field0, area.field0) < 0) {
+        const position = originIn(memo, surface, pointOut);
+        sourcePoint.field0 = sub(sourcePoint.field0, add(position.field0, area.field0));
+        area.field0 = (-signed(originIn(memo, surface, pointOut).field0)) | 0;
+      }
+      if (add(originIn(memo, surface, pointOut).field4, area.field4) < 0) {
+        const position = originIn(memo, surface, pointOut);
+        sourcePoint.field4 = sub(sourcePoint.field4, add(position.field4, area.field4));
+        area.field4 = (-signed(originIn(memo, surface, pointOut).field4)) | 0;
+      }
+      let bounds = rectangleIn(memo, surface, boundsOut), extent = sub(bounds.field8, bounds.field0);
+      if (add(originIn(memo, surface, pointOut).field0, area.field8) > extent) {
+        bounds = rectangleIn(memo, surface, boundsOut);
+        const position = originIn(memo, surface, pointOut);
+        area.field8 = sub(sub(bounds.field8, bounds.field0), position.field0);
+      }
+      bounds = rectangleIn(memo, surface, boundsOut); extent = sub(bounds.fieldc, bounds.field4);
+      if (add(originIn(memo, surface, pointOut).field4, area.fieldc) > extent) {
+        bounds = rectangleIn(memo, surface, boundsOut);
+        const position = originIn(memo, surface, pointOut);
+        area.fieldc = sub(sub(bounds.fieldc, bounds.field4), position.field4);
+      }
     }
     if (area.field0 >= area.field8 || area.field4 >= area.fieldc ||
         sourcePoint.field0 < 0 || sourcePoint.field0 >= width ||

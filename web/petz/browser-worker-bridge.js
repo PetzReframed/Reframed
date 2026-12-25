@@ -6,6 +6,7 @@ import {createBrowserRemoteWorkerObjects} from './browser-remote-objects.js';
 import {createBrowserWorkerCanvases} from './browser-worker-canvas.js';
 import {browserFrameWriteTransfers} from './browser-frame-writes.js';
 import {createBrowserRemoteAudioContext} from './browser-remote-audio.js';
+import {createBallzScenePoseSender} from './browser-scene-display-list.js';
 
 // Motion payload arrays are owned by this published frame. A frame sent as its writes (an array, with no bitmap)
 // transfers their pixels.
@@ -106,6 +107,7 @@ export function connectBrowserWorkerPage({buffer,roots,post=(message,transfer=[]
  // outside this readback, even a later crossing pose can't sample either
  // plane. Keep its ordered slot and an uploadable BGR rectangle on the wire.
  let emptyBgr;
+ const packScenePose=typeof createBallzScenePoseSender==='function'?createBallzScenePoseSender():p=>p;
  // WebGL's vertex shader converts its integer pixel coordinates to float32.
  const pixel=value=>Number.isInteger(value)&&Math.abs(value)<=0x1000000;
  const validRect=r=>r&&pixel(r.x)&&pixel(r.y)&&pixel(r.width)&&pixel(r.height)&&r.width>0&&r.height>0;
@@ -118,8 +120,15 @@ export function connectBrowserWorkerPage({buffer,roots,post=(message,transfer=[]
   const base=header.base,whole=owned instanceof ArrayBuffer&&base instanceof Uint8ClampedArray&&base.buffer===owned&&base.byteOffset===0&&base.byteLength===owned.byteLength;
   const message={k:'poses',i:objects.handleOf(canvas),p:header};
   let transfer=whole?[owned,...planes]:planes,pets;
+  if(Array.isArray(header.pets))for(let i=0;i<header.pets.length;i++){
+   const pet=header.pets[i];
+   if(pet?.scenePose&&pet.scenePose.luts){
+    pets??=header.pets.slice();
+    pets[i]={...pet,scenePose:packScenePose(pet.scenePose)};
+   }
+  }
   if(validRect(header)&&Array.isArray(header.pets))for(let i=0;i<header.pets.length;i++){
-   const pet=header.pets[i],e=pet?.erase;
+   const pet=(pets??header.pets)[i],e=pet?.erase;
    if(!validRect(e)||(e.width===1&&e.height===1))continue;
    const x=e.x-header.x,y=e.y-header.y,right=x+e.width,bottom=y+e.height;
    if(!pixel(x)||!pixel(y)||!pixel(right)||!pixel(bottom))continue;
@@ -175,7 +184,7 @@ export function connectBrowserWorkerPage({buffer,roots,post=(message,transfer=[]
   petLimit:root('petLimit'),
   container:root('container'),foregroundWindowIndex:roots.foregroundWindowIndex===undefined?undefined:cachedForegroundWindowIndex(root('foregroundWindowIndex',{f:1}),createBrowserRemoteSharedWord(buffer,BROWSER_REMOTE_FOCUS_WORD)),optionStorage:roots.optionStorage===undefined?undefined:cachedOptionStorage(root('optionStorage'),roots.view===undefined?null:root('view')),viewport:root('viewport',{f:1}),
   audioContext:roots.audioContext===undefined?undefined:createBrowserRemoteAudioContext(root('audioContext'),root('audioSound'),{later:objects.later,flush:objects.flush,state:createBrowserRemoteSharedWord(buffer)}),
-  presenter:options=>canvases.presenter({...options,clipMotionToBitmap:true,packMotionLayers:packFrameTransfers?packBrowserWorkerMotionLayers:null}),
+  presenter:options=>canvases.presenter({managedIdle:true,...options,clipMotionToBitmap:true,packMotionLayers:packFrameTransfers?packBrowserWorkerMotionLayers:null}),
   flush:()=>objects.flush(),
   // A page-dispatched listener or callback runs as one worker task.
   dispatch(data){try{objects.invoke(data);}catch(error){self.reportError(error);}finally{objects.flush();if(data.e)channel.completeEvent(data.e);}},

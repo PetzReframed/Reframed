@@ -16,11 +16,13 @@ export function isMountedWallDecoration(s){
 // Keep the original Host row and rectangle. Unavailable sprites would also
 // disappear from saves, so omit these only from interaction and drawing.
 const hidden=new WeakMap();
+let hiddenCount=0;
 export function hiddenWallDecoration(actor){
+ if(hiddenCount===0)return false;
  const area=hidden.get(actor);
  if(!area)return false;
  if(actor.execution.field3b64===area&&isMountedWallDecoration(actor.execution))return true;
- hidden.delete(actor);
+ if(hidden.delete(actor))hiddenCount--;
  return false;
 }
 
@@ -55,8 +57,10 @@ export function refreshWallDecorations(world,area){
   const actor=heap.readPointer(area.field110,i*4),s=actor?.execution;
   if(!s||!isMountedWallDecoration(s)||s.field3b64!==area)continue;
   const hide=!fits(world,area,s);
-  if(hidden.get(actor)===(hide?area:undefined))continue;
-  if(hide)hidden.set(actor,area);else hidden.delete(actor);
+  const current=hidden.get(actor);
+  if(current===(hide?area:undefined))continue;
+  if(hide){hidden.set(actor,area);if(current===undefined)hiddenCount++;}
+  else if(hidden.delete(actor))hiddenCount--;
   s.flag137=1;s.flag13c=1;
   if(world.global668e30)world.global668e30.flag10=1;
  }

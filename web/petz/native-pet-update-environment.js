@@ -33,6 +33,8 @@ import {createNativePetSocialAwareness} from './native-pet-social-awareness.js';
 // path still calls GoalManager+28 when the captured dirty byte is nonzero,
 // then destroys any event rows introduced by that callback before clearing.
 export function createNativePetUpdateEnvironment(world) {
+  let socialObjects,actionMapping,eventInsertion,alertActions,socialAwareness,stateVirtuals,identityInfo,locomotionVirtuals,peerRelationshipUpdate,linksCache,worldRefs,eventDispatch;
+  const stackSchedulings=new WeakMap();
   const call=(name,...args)=>{
     if(typeof world[name]!=='function')throw new Error(`Native pet update environment requires ${name}.`);
     const value=world[name](...args);if(value?.then)throw new Error(`Native pet update environment requires synchronous ${name}.`);return value;
@@ -41,21 +43,21 @@ export function createNativePetUpdateEnvironment(world) {
   const integer=value=>{if(!Number.isInteger(value))throw new Error('Native pet update environment requires integer field.');return value|0;};
   function invoke(actor,table,slot,...args){
     if(world.invokeNativePetUpdateEnvironmentVirtual===undefined&&(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address))){
-      if(slot===0x18c)return createNativePetSocialObjects(world).actorVirtual(actor,table,slot,...args);
-      if(slot===0x8c8)return createNativePetActionMapping(world).invoke(actor,table,slot,...args);
-      if(slot===0x790)return createNativePetEventInsertion(world).invoke(actor,table,slot,...args);
-      if(slot===0x94)return createNativeStackScheduling(actor,world).getLayeredFramesRemaining(...args);
-      if(slot===0x820)return createNativePetAlertActions(world).invoke(actor,table,slot,...args);
+      if(slot===0x18c)return (socialObjects??=createNativePetSocialObjects(world)).actorVirtual(actor,table,slot,...args);
+      if(slot===0x8c8)return (actionMapping??=createNativePetActionMapping(world)).invoke(actor,table,slot,...args);
+      if(slot===0x790)return (eventInsertion??=createNativePetEventInsertion(world)).invoke(actor,table,slot,...args);
+      if(slot===0x94){let sched=stackSchedulings.get(actor);if(!sched){sched=createNativeStackScheduling(actor,world);stackSchedulings.set(actor,sched);}return sched.getLayeredFramesRemaining(...args);}
+      if(slot===0x820)return (alertActions??=createNativePetAlertActions(world)).invoke(actor,table,slot,...args);
       if(slot===0x2b8)return Number((randomSample(()=>call('nextRandom'))>>2)%100<args[0]);
-      if(slot===0x370)return createNativePetSocialAwareness(world).invoke(actor,table,slot,...args); //AmIOverlappingWithSprite1 4b5fd0
+      if(slot===0x370)return (socialAwareness??=createNativePetSocialAwareness(world)).invoke(actor,table,slot,...args); //AmIOverlappingWithSprite1 4b5fd0
     }
     if(slot===0x4f0&&(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)))return updateBlink(actor);
-    if(slot===0x350||slot===0x310)return createNativePetStateVirtuals(world).invoke(actor,table,slot,...args);
+    if(slot===0x350||slot===0x310)return (stateVirtuals??=createNativePetStateVirtuals(world)).invoke(actor,table,slot,...args);
     return call('invokeNativePetUpdateEnvironmentVirtual',actor,table,slot,...args);
   }
   const nil=value=>value===null||value===0;
   function getPetUpdateNamePointer(_actor, info) {
-    const pointer = createNativePetIdentityInfo(world).getText(info); //4b9f70
+    const pointer = (identityInfo??=createNativePetIdentityInfo(world)).getText(info); //4b9f70
     if (pointer === NATIVE_EMPTY_IDENTITY_TEXT) return 0x5b6428;
     const heap = nativeRuntimeMemoryFor(pointer) ?? nativeRuntimeMemoryFor(info);
     if (heap) return heap.token(pointer);
@@ -75,25 +77,25 @@ export function createNativePetUpdateEnvironment(world) {
     const s=state(actor);
     const now=Math.floor((call('timeGetTime')>>>0)/17)>>>0;
     if((s.field4c04>>>0)<now){
-      const value=(createNativePetLocomotionVirtuals(world).invoke(actor,s.field0,0x72c,actor,1)-1)|0;
-      if(value>60)createNativePetPeerRelationshipUpdate(world).child(actor,s.field0,0x730,actor,1,value);
+      const value=((locomotionVirtuals??=createNativePetLocomotionVirtuals(world)).invoke(actor,s.field0,0x72c,actor,1)-1)|0;
+      if(value>60)(peerRelationshipUpdate??=createNativePetPeerRelationshipUpdate(world)).child(actor,s.field0,0x730,actor,1,value);
       const r=((randomSample(()=>call('nextRandom'))>>2)%6+5)|0; //rand2(5,10) 490bc0
       s.field4c04=(now+Math.imul(r,60))>>>0;
     }
     if((s.field3d04|0)!==9)return;
     const chance=n=>Number((randomSample(()=>call('nextRandom'))>>2)%100<n);
-    const trait=n=>createNativeTraitMapping(actor,world).value(n,actor),emotionValue=n=>createNativePetStateVirtuals(world).invoke(actor,s.field0,0x2e8,n);
+    const trait=n=>createNativeTraitMapping(actor,world).value(n,actor),emotionValue=n=>(stateVirtuals??=createNativePetStateVirtuals(world)).invoke(actor,s.field0,0x2e8,n);
     let kind=0;
     if(trait(2)>60&&emotionValue(4)<50&&chance(30))kind=4;
     else if(trait(3)<30&&emotionValue(6)<50&&chance(30))kind=6;
     if(!kind)return;
-    const links=createNativeReferenceLink(world);
+    const links=linksCache??=createNativeReferenceLink(world);
     // Port frame includes two synthesized by-value references at +d8/+e8.
     // The latter ends at +f8; the original separate argument pushes are not
     // covered by its prologue SUB ESP,f4 alone.
     const heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(new Uint8Array(0xf8)),views=createNativeHeapRecordViews(heap,raw);
     const reference=at=>{for(const n of[0,4,8,12])views.pointers.add(at+n);return constructNativeSpriteReference(views.record(at,16));};
-    const subject=()=>{const sprite=s.field3ee4;return sprite===null||sprite===0?createNativePetStartupWorldReferences(world).cursor():sprite;};
+    const subject=()=>{const sprite=s.field3ee4;return sprite===null||sprite===0?(worldRefs??=createNativePetStartupWorldReferences(world)).cursor():sprite;};
     const live=[];let event=null;
     const retireEvent=()=>{if(event===null)return;event.field0={address:0x5b87c8};event.field18.field0={address:0x5b57ec};links.destroy(event.field18,0);links.destroy(event.field8,0);event=null;}; //InteractionToken 51aaf0
     try{
@@ -114,10 +116,10 @@ export function createNativePetUpdateEnvironment(world) {
   function baseMiscEnvironment(actor){
     const s=state(actor);
     if(integer(s.field3b6c)===-30000&&nil(s.field3f04)&&(Number(invoke(actor,s.field0,0x350))&255)){
-      const ref=createNativePetStartupWorldReferences(world).caseReference();
+      const ref=(worldRefs??=createNativePetStartupWorldReferences(world)).caseReference();
       let outside;
       try{outside=!(Number(invoke(actor,s.field0,0x370,ref.fieldc))&255);}
-      catch(error){if(Number.isInteger(error?.nativeCode))createNativeReferenceLink(world).destroy(ref,0);throw error;}
+      catch(error){if(Number.isInteger(error?.nativeCode))(linksCache??=createNativeReferenceLink(world)).destroy(ref,0);throw error;}
       const next=ref.field4;ref.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;
       if(next!==ref){next.field8=ref.field8;ref.field8.field4=ref.field4;ref.field8=ref;ref.field4=ref;}
       if(outside)s.field3b6c=50;
@@ -132,10 +134,10 @@ export function createNativePetUpdateEnvironment(world) {
   }
   function* handleEventsTask(actor){
     const s=state(actor),dirty=integer(s.flag4b54)&255;
-    if(integer(s.field4b4c)!==0)return yield* resolveNativeTaskResultTask(world.handleNativeNonemptyPetEvents4ffea0===undefined?createNativePetEventDispatch(world).handleTask(actor):call('handleNativeNonemptyPetEvents4ffea0',actor));
+    if(integer(s.field4b4c)!==0)return yield* resolveNativeTaskResultTask(world.handleNativeNonemptyPetEvents4ffea0===undefined?(eventDispatch??=createNativePetEventDispatch(world)).handleTask(actor):call('handleNativeNonemptyPetEvents4ffea0',actor));
     if(dirty){const manager=s.field3d50,table=manager.field0;if(world.invokeNativePetUpdateGoalManagerVirtual===undefined&&table===NATIVE_GOAL_MANAGER_VTABLE)printNativePetGoals(manager,world);else call('invokeNativePetUpdateGoalManagerVirtual',actor,manager,table,0x28);}
     const count=integer(s.field4b4c),storage=s.field4b48.field0;
-    for(let i=0;i<count;i++)createNativePetEventDispatch(world).destroy(actor,storage,i);
+    for(let i=0;i<count;i++)(eventDispatch??=createNativePetEventDispatch(world)).destroy(actor,storage,i);
     s.field4b4c=0;s.flag4b54=0;
   }
   const handleEvents=(...args)=>runNativeSynchronousTask(handleEventsTask(...args));

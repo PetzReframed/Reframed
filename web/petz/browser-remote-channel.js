@@ -19,7 +19,7 @@ const TURN=0,LENGTH=1,PAGE_ACTIVE=2,EVENT_DONE=3,PAGE_WAITING=4,SHARED_WORD=5,SL
 const IDLE=0,WORKER=1,PAGE=2;
 export function createBrowserRemoteChannelBuffer(){return new SharedArrayBuffer(HEADER*4+SLOT_BYTES);}
 export function browserRemoteChannelAvailable(scope=globalThis){return scope.crossOriginIsolated===true&&typeof SharedArrayBuffer==='function'&&typeof Atomics?.wait==='function';}
-export const BROWSER_REMOTE_AUDIO_WORD=0,BROWSER_REMOTE_FOCUS_WORD=1;
+export const BROWSER_REMOTE_AUDIO_WORD=0,BROWSER_REMOTE_FOCUS_WORD=1,BROWSER_REMOTE_STATE_WORD=2,BROWSER_REMOTE_TICK_WORD=3,BROWSER_REMOTE_CAR_WORD=4;
 export function createBrowserRemoteSharedWord(buffer,word=BROWSER_REMOTE_AUDIO_WORD){const control=new Int32Array(buffer,0,HEADER),at=SHARED_WORD+word;return {read:()=>Atomics.load(control,at),write:value=>{Atomics.store(control,at,value);}};}
 
 function slot(buffer){
@@ -98,18 +98,24 @@ export function createBrowserRemotePageChannel(buffer,{handle,lingerMilliseconds
  const {control,write,read}=slot(buffer);let depth=0;
  function serveOne(){
   const message=read();
-  if(message.a!==undefined){try{handle(message.a,true);}finally{Atomics.store(control,TURN,IDLE);Atomics.notify(control,TURN);}return;}
+  if(message.a!==undefined){try{handle(message.a,true);}finally{Atomics.store(control,TURN,IDLE);Atomics.notify(control,TURN);}return false;}
   depth++;let response;
   try{response={r:'v',v:handle(message)};}catch(error){response={r:'x',m:String(error?.message??error),n:error?.name??'Error'};}
   finally{depth--;}
   write(response,WORKER);
+  return true;
  }
  function serve(){
   Atomics.store(control,PAGE_ACTIVE,1);
   try{
-   for(let until=now()+lingerMilliseconds;;){
-    if(Atomics.load(control,TURN)===PAGE){serveOne();until=now()+lingerMilliseconds;continue;}
-    if(now()>=until)break;
+   let shouldLinger=false,until=0;
+   for(;;){
+    if(Atomics.load(control,TURN)===PAGE){
+     if(serveOne()){shouldLinger=true;until=now()+lingerMilliseconds;}
+     else if(shouldLinger){until=now()+lingerMilliseconds;}
+     continue;
+    }
+    if(!shouldLinger||now()>=until)break;
    }
   }finally{Atomics.store(control,PAGE_ACTIVE,0);}
   if(Atomics.load(control,TURN)===PAGE)serve();

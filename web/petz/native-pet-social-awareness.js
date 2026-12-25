@@ -6,7 +6,7 @@ import {createNativePetEventInsertion} from './native-pet-event-insertion.js';
 import {createNativePetCaseOpen} from './native-pet-case-open.js';
 import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import {createNativeSocialCandidateQuery} from './native-social-candidate-query.js';
-import { NativeRuntimeView, nativeRuntimeMemoryFor, readNativeRuntimePointerWord } from '../shared/native-runtime-memory.js';
+import { NativeRuntimeView, nativeRuntimeMemoryFor, nativeByteDataView, readNativeRuntimePointerWord } from '../shared/native-runtime-memory.js';
 import { createNativeHeapRecordViews } from './native-actor-storage.js';
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
 import { createNativePetStateVirtuals } from './native-pet-state-virtuals.js';
@@ -47,7 +47,7 @@ export function nativePetSocialDispatchFor(world) {
 }
 
 export function createNativePetSocialAwareness(world) {
-  let stateVirtuals, framePoints, caseReferences, caseOpen, links, predicates, viewsCache;
+  let stateVirtuals, framePoints, caseReferences, caseOpen, links, predicates, viewsCache, socialObjects, goalTargetTypes, targetGate, relativePoint, eventInsertion, sceneQuery, socialQuery;
   const call = (name, ...args) => {
     if (typeof world[name] !== 'function') fail(name);
     const value = world[name].call(world, ...args); if (value?.then) fail(`synchronous ${name}`); return value;
@@ -129,7 +129,7 @@ export function createNativePetSocialAwareness(world) {
   }
   function timestamp(actor, id, value, write = false) {
     const memory = nativeRuntimeMemoryFor(actor); if (!memory) fail('actual timestamp table');
-    const bytes = memory.bytes(actor), data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const data = nativeByteDataView(memory.bytes(actor));
     const word = id & 65535;
     for (let i = 0; i < 300; i++) {
       const offset = 0x3f4c + i * 8, current = data.getUint16(offset, true);
@@ -147,19 +147,19 @@ export function createNativePetSocialAwareness(world) {
   function invoke(actor, captured, slot, ...args) {
     const s = state(actor);
     if(world.invokeNativePetSocialVirtual===undefined){
-      if(slot===0x18c)return createNativePetSocialObjects(world).actorVirtual(actor,captured,slot,...args);
-      if(slot===0x260||slot===0x270)return createNativeGoalTargetTypes(world).invoke(actor,captured,slot,...args);
-      if(slot===0x10)return createNativeGoalTargetTypes(world).invoke(actor,captured,slot,...args); //hovered toy, prop or held pet: IsPet 4cfdb0/4b2670
+      if(slot===0x18c)return (socialObjects??=createNativePetSocialObjects(world)).actorVirtual(actor,captured,slot,...args);
+      if(slot===0x260||slot===0x270)return (goalTargetTypes??=createNativeGoalTargetTypes(world)).invoke(actor,captured,slot,...args);
+      if(slot===0x10)return (goalTargetTypes??=createNativeGoalTargetTypes(world)).invoke(actor,captured,slot,...args); //hovered toy, prop or held pet: IsPet 4cfdb0/4b2670
       if(known(captured)){
-        if(slot===0x35c)return createNativePetTargetGate(world).invoke(actor,captured,slot,...args);
-        if(slot===0x318)return createNativePetRelativePoint(world).relativePoint(actor,...args);
-        if(slot===0x790)return createNativePetEventInsertion(world).invoke(actor,captured,slot,...args);
+        if(slot===0x35c)return (targetGate??=createNativePetTargetGate(world)).invoke(actor,captured,slot,...args);
+        if(slot===0x318)return (relativePoint??=createNativePetRelativePoint(world)).relativePoint(actor,...args);
+        if(slot===0x790)return (eventInsertion??=createNativePetEventInsertion(world)).invoke(actor,captured,slot,...args);
       }
     }
     if (captured===NATIVE_MOUSE_SPRITE_TABLES.root&&[0x348,0x350].includes(slot))return (stateVirtuals ??= createNativePetStateVirtuals(world)).invoke(actor,captured,slot,...args);
     if (captured===NATIVE_MOUSE_SPRITE_TABLES.root&&slot===0x34c)return Number((caseOpen ??= createNativePetCaseOpen(world)).invoke(actor,captured,slot));
     if (known(captured)) {
-      if (slot === 0x384 && world.invokeNativePetSocialVirtual === undefined) return createNativePetSocialObjects(world).query(actor,...args);
+      if (slot === 0x384 && world.invokeNativePetSocialVirtual === undefined) return (socialObjects??=createNativePetSocialObjects(world)).query(actor,...args);
       if (slot === 0x328) return relativeRectangle(actor, ...args);
       // +370 AmIOverlappingWithSprite1 4b5fd0: the own +28 RECT strictly overlaps the target's +328 RECT, both read after +328.
       if (slot === 0x370) {
@@ -254,7 +254,7 @@ export function createNativePetSocialAwareness(world) {
       }
       startVector(pets, 0, 4); petReady = true;
       predicates.constructPredicate(scratch, 0); scratch.field0 = NATIVE_SOCIAL_PET_PREDICATE; predicate = scratch;
-      if (world.enumerateNativeSocialPets === undefined) createNativeSceneCandidateQuery(world).query(global('global66a820'), pets, scratch, 0);
+      if (world.enumerateNativeSocialPets === undefined) (sceneQuery??=createNativeSceneCandidateQuery(world)).query(global('global66a820'), pets, scratch, 0);
       else call('enumerateNativeSocialPets', global('global66a820'), pets, scratch, 0, 0);
       predicate = null; predicates.destroyPredicate(scratch);
       const otherRect = scratchRect();
@@ -284,7 +284,7 @@ export function createNativePetSocialAwareness(world) {
         startVector(temporary, 5, 16); tempReady = true;
         predicates.constructPredicate(scratch, 0); scratch.field0 = NATIVE_SOCIAL_CANDIDATE_PREDICATE; predicate = scratch;
         const exclude = constructNativeSpriteReference(view(stack, 0x70, 16, [0, 4, 8, 12])); reference = exclude;
-        const count = world.enumerateNativeSocialCandidates === undefined ? createNativeSocialCandidateQuery(world).query(global('global66a820'), temporary, scratch, 0, exclude) : call('enumerateNativeSocialCandidates', global('global66a820'), temporary, scratch, 0, exclude);
+        const count = world.enumerateNativeSocialCandidates === undefined ? (socialQuery??=createNativeSocialCandidateQuery(world)).query(global('global66a820'), temporary, scratch, 0, exclude) : call('enumerateNativeSocialCandidates', global('global66a820'), temporary, scratch, 0, exclude);
         reference = null; links.destroy(exclude, 0); predicate = null; predicates.destroyPredicate(scratch);
         for (let i = 0; i < count; i++) {
           const target = refValue(temporary, i);

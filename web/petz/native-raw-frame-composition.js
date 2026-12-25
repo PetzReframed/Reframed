@@ -3,6 +3,7 @@ import { normalizePetzAngle } from "./motion.js";
 import { nativeRuntimeMemoryFor } from "../shared/native-runtime-memory.js";
 import { nativeBallzAccessorsIntact } from "./native-ballz-storage.js";
 import { nativeAngleTrig, rotateRawOffset } from "../shared/texture-orientation.js";
+import { nativeWasmKernels } from "./native-wasm-kernels.js";
 
 // Original Petz 5.exe: 8679424 bytes, SHA256
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -57,6 +58,7 @@ const scratchViews = new WeakMap();
 let spareSizeDeltas = null;
 const pointViewPrototype = DataView.prototype;
 const pointBuffer = Object.getOwnPropertyDescriptor(pointViewPrototype, "buffer").get;
+const pointOffset = Object.getOwnPropertyDescriptor(pointViewPrototype, "byteOffset").get;
 const pointLength = Object.getOwnPropertyDescriptor(pointViewPrototype, "byteLength").get;
 const bufferResizable = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, "resizable")?.get;
 const bufferLength = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, "byteLength").get;
@@ -79,7 +81,7 @@ const RAW_NODE = ["field150", "field7b34"];
 const canonical = node => node instanceof Uint8Array && nativeBallzAccessorsIntact(node, RAW_NODE);
 const disjoint = (a, b) => a.buffer !== b.buffer || a.byteOffset + a.byteLength <= b.byteOffset ||
   b.byteOffset + b.byteLength <= a.byteOffset;
-export function createNativeRawFrameComposition(actor, world) {
+export function createNativeRawFrameComposition(actor, world, { wasm = nativeWasmKernels } = {}) {
   const fail = message => { throw new Error(`Native raw frame composition ${message}.`); };
   const integer = (value, name, low = -0x80000000, high = 0x7fffffff) => {
     if (!Number.isInteger(value) || value < low || value > high) fail(`requires ${name}`);
@@ -307,7 +309,16 @@ export function createNativeRawFrameComposition(actor, world) {
         Object.getOwnPropertyDescriptor(pointViewPrototype, "setInt16")?.value === writeShort &&
         Object.getOwnPropertyDescriptor(pointViewPrototype, "getInt8")?.value === readByte && privatePointView(source, required) &&
         privatePointView(target, required) && privatePointView(output, required);
-      for (let ball = 0; ball < balls; ball++) {
+      if (packed && balls >= 8 && wasm?.ready && typeof wasm.diffRawFramePoints === "function") {
+        const span = balls * 10;
+        wasm.diffRawFramePoints(
+          new Uint8Array(pointBuffer.call(source), pointOffset.call(source) + 14, span),
+          new Uint8Array(pointBuffer.call(target), pointOffset.call(target) + 14, span),
+          new Uint8Array(pointBuffer.call(output), pointOffset.call(output) + 14, span),
+          balls,
+          flag ? 1 : 0,
+        );
+      } else for (let ball = 0; ball < balls; ball++) {
         const at = 14 + ball * 10;
         let x, y, z;
         if (packed) {
@@ -443,7 +454,23 @@ export function createNativeRawFrameComposition(actor, world) {
       const packed = Object.getOwnPropertyDescriptor(pointViewPrototype, "getInt16")?.value === readShort &&
         Object.getOwnPropertyDescriptor(pointViewPrototype, "setInt16")?.value === writeShort &&
         privatePointView(source, required) && privatePointView(target, required) && privatePointView(output, required);
-      for (let ball = 0; ball < balls; ball++) {
+      if (packed && balls >= 8 && wasm?.ready && typeof wasm.blendRawFramePoints === "function") {
+        const span = balls * 10;
+        wasm.blendRawFramePoints(
+          new Uint8Array(pointBuffer.call(source), pointOffset.call(source) + 14, span),
+          new Uint8Array(pointBuffer.call(target), pointOffset.call(target) + 14, span),
+          new Uint8Array(pointBuffer.call(output), pointOffset.call(output) + 14, span),
+          balls,
+          cos | 0,
+          sin | 0,
+          angle !== 0 ? 1 : 0,
+          xOffset,
+          yOffset,
+          zOffset,
+          weight,
+          otherWeight,
+        );
+      } else for (let ball = 0; ball < balls; ball++) {
         const at = 14 + ball * 10;
         let x, y, z, firstX, firstY, firstZ;
         if (packed) {

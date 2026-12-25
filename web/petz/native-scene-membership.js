@@ -35,7 +35,7 @@ import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 import {isNativeBreedHostVtable} from './native-breed-construction.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
-import {nativeFamilyRoomToyKind,nativeFamilyRoomToyHostKind} from './native-family-room-toy-construction.js';
+import {nativeFamilyRoomToyKind,nativeFamilyRoomToyHostKind,isNativeFamilyRoomModuleToyRoot} from './native-family-room-toy-construction.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {isNativeCaseTable,NATIVE_CASE_TABLES} from './native-case-construction.js';
 import {nativeFamilyRoomBackgroundKind} from './native-family-room-background.js';
@@ -51,7 +51,7 @@ import {createNativeEdibleToySceneMembership} from './native-edible-toy-scene-me
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {createNativeToySceneMembership} from './native-toy-scene-membership.js';
-import { createNativeActorStorage, isNativeBaseActor, nativeHeapRecordHasDirectFields } from "./native-actor-storage.js";
+import { createNativeActorStorage, isNativeBaseActor, nativeActorStorageExecution, nativeHeapRecordHasDirectFields } from "./native-actor-storage.js";
 import { createNativeAlpoDrawPoint } from "./native-alpo-draw-point.js";
 import { isNativeAdoptionSpriteTable } from "./native-adoption-sprite-construction.js";
 import { createNativeReferenceLink, NATIVE_SPRITE_REFERENCE_LINK_VTABLE,
@@ -68,6 +68,7 @@ import { createNativeMusicBox } from "./native-music-box.js";
 import { createNativeToyUpdateVirtuals } from "./native-toy-update-virtuals.js";
 import {isNativeKitchenCabinetTable,isNativeKitchenCabinetHostTable} from './native-kitchen-cabinet.js';
 import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
+import {hasNativeParticleChecks} from './native-weather-dormancy.js';
 
 // 4c1fd0 Add/4c21c0 Remove, 4cda10 ordinals and reached41b990(flags2)
 // ->4c0c90 depth-first enumeration. Original full-body/effect pins in Python.
@@ -92,6 +93,30 @@ import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
 // integer nativeCode exceptions invoke only the original active cleanup.
 const fail = name => { throw new Error(`Native scene membership requires ${name}.`); };
 const SCENE_FIELDS = Object.freeze(['field110', 'field114']);
+const VECTOR_FIELDS = Object.freeze(['field0', 'field4', 'field8']);
+const PRED_FIELDS = Object.freeze(['field0', 'fieldc']);
+const ACTOR_UNAVAILABLE_FIELDS = Object.freeze(['field0', 'flag1c8']);
+const UNAVAILABLE_ADDRESSES = new Set([0x5b5510, 0x5b7648, 0x5b7e28, 0x5bbe20, 0x5bad18]);
+const knownUnavailableTables = new WeakSet();
+const membershipCache = new WeakMap();
+function isCanonicalUnavailableTable(table) {
+  if (!table || typeof table !== "object") return false;
+  if (knownUnavailableTables.has(table)) return true;
+  const canonical = table === NATIVE_FOOTPRINT_TABLES.root ||
+    isNativeBreedVtable(table) || Boolean(nativeWeatherParticleKind(table)) ||
+    isNativeFamilyRoomModuleToyRoot(table) ||
+    table === NATIVE_MOUSE_SPRITE_TABLES.root || isNativeCaseTable(table) ||
+    Boolean(nativeFamilyRoomBackgroundKind(table)) || isNativeLairTable(table) ||
+    table === NATIVE_HART_TABLES.root || table === NATIVE_CURSOR_TABLES.root ||
+    table === NATIVE_BANNER_SPRITE_TABLES.root || isNativeAdoptionBackgroundTable(table) ||
+    Boolean(nativeWeatherSpriteKind(table)) || isNativeAdoptionSpriteTable(table) ||
+    isNativePictureFrameTable(table) || Boolean(nativeStarterToyKind(table)) ||
+    Boolean(nativeAdoptionBallKind(table)) || isNativeEnchantedBoxTable(table) ||
+    Boolean(nativeNurseryPropKind(table)) || Boolean(nativeKitchenPropKind(table)) ||
+    isNativeKitchenCabinetTable(table) || Boolean(nativeEditorOutlineKind(table));
+  if (canonical && Object.isFrozen(table)) knownUnavailableTables.add(table);
+  return canonical;
+}
 const object = (value, name) => {
   if (!value || typeof value !== "object" || Array.isArray(value)) fail(name);
   return value;
@@ -159,6 +184,8 @@ const sceneVector = scene => ({ get field0() { return scene.field110; }, set fie
   get field8() { return scene.field118; }, set field8(value) { scene.field118 = value; } });
 
 export function createNativeSceneMembership(world) {
+  const cacheable = world && (typeof world === "object" || typeof world === "function");
+  if (cacheable) { const cached = membershipCache.get(world); if (cached !== undefined) return cached; }
   const links = createNativeReferenceLink(world);
   const call = (name, ...args) => {
     if (typeof world?.[name] !== "function") fail(name);
@@ -410,11 +437,11 @@ export function createNativeSceneMembership(world) {
   function unavailable(actor) {
     if (world?.isNativeSceneActorUnavailable !== undefined) return byte(call("isNativeSceneActorUnavailable", actor)) !== 0;
     const s = state(actor), table = s.field0; //4c935c captures one virtual receiver table
-    // Each footstep builds another snapshot. Match the fixed footprint
-    // table before the registry queries, keeping the editor subclass
-    // and the live availability byte on their ordinary paths.
-    if (table === NATIVE_FOOTPRINT_TABLES.root ||
-        nativeFamilyRoomToyKind(table) || isNativeBreedVtable(table) || nativeWeatherParticleKind(table) || nativeEditorOutlineKind(table) || isNativeEnchantedBoxTable(table) || (nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table)) || isNativeFootprintTable(table) || ([0x5b5510, 0x5b7648, 0x5b7e28, 0x5bbe20, 0x5bad18].includes(table?.address)||isNativeUtilitySpriteSubclass(table)) || (table===NATIVE_MOUSE_SPRITE_TABLES.root||isNativeCaseTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeLairTable(table)||table===NATIVE_HART_TABLES.root||table===NATIVE_CURSOR_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||isNativeAdoptionBackgroundTable(table)||nativeWeatherSpriteKind(table)||nativeWeatherParticleKind(table)) || isNativeAdoptionSpriteTable(table) || isNativeBreedVtable(table) || nativeFamilyRoomToyKind(table) || isNativePictureFrameTable(table) || nativeStarterToyKind(table) || nativeAdoptionBallKind(table)) return byte(s.flag1c8) !== 0;
+    // Each footstep builds another snapshot. Match frozen canonical tables in
+    // one set lookup before dynamic or mutable table predicates.
+    if (isCanonicalUnavailableTable(table) ||
+        nativeFamilyRoomToyKind(table) || isNativeFootprintTable(table) ||
+        UNAVAILABLE_ADDRESSES.has(table?.address) || isNativeUtilitySpriteSubclass(table)) return byte(s.flag1c8) !== 0;
     return byte(call("isNativeSceneActorUnavailable", actor)) !== 0;
   }
   // Reached flags=2 specialization, with the original capacity pre-reserve,
@@ -445,14 +472,70 @@ export function createNativeSceneMembership(world) {
   // 4c0c90 flags0: unlike flags2 this passes null slots to the predicate and
   // never recurses through child Hosts. Source slot is captured AFTER the
   // predicate, then retained across any output allocation callback.
-  function enumerateFlat(scene, vector, predicate) {
+  function enumerateFlat(scene, vector, predicate, nativeOutput = null) {
     object(scene, "enumerated Host");
     const count = signed(scene.field114), before = signed(vector.field4);
     if (count === 0) return 0;
     const capacity = Math.max((count + before) | 0, (before * 2) | 0);
     if (capacity > signed(vector.field8)) reserve(vector, capacity);
     byte(scene.flag109); //4c1039 still reads the fixed-slot flag before flag1 test
-    for (let i = 0; i < signed(scene.field114); i++) {
+    let start = 0;
+    if (nativeOutput !== null && world?.isNativeSceneActorUnavailable === undefined &&
+        world?.invokeNativeWorldScenePredicate === undefined &&
+        nativeHeapRecordHasDirectFields(scene, SCENE_FIELDS) &&
+        nativeHeapRecordHasDirectFields(vector, VECTOR_FIELDS) &&
+        nativeHeapRecordHasDirectFields(nativeOutput.predicate, PRED_FIELDS) &&
+        nativeOutput.predicate.field0 === nativeOutput.table) {
+      const source = scene.field110, dst = vector.field0;
+      const sourceSlots = nativeRuntimePointerSlots(source), dstSlots = nativeRuntimePointerSlots(dst);
+      const dstCap = signed(vector.field8);
+      let dstLen = signed(vector.field4);
+      if (sourceSlots !== null && dstSlots !== null && source !== dst &&
+          count <= sourceSlots.count && dstLen + count <= dstCap && dstLen + count <= dstSlots.count) {
+        const inverse = nativeOutput.predicate.fieldc === 2;
+        const dormancy = world?.nativeWeatherDormancy;
+        const nativeChecks = dormancy !== undefined && typeof dormancy.particleData === "function" &&
+          typeof dormancy.parkedData === "function" && hasNativeParticleChecks(world);
+        const parked = nativeOutput.parked;
+        const skipParked = parked !== null && dormancy !== undefined && parked === dormancy.parked && nativeChecks;
+        if (dormancy !== undefined && !nativeChecks) {
+          // Non-canonical dormancy mock keeps the live callback path.
+        } else {
+        let fellBack = false;
+        for (let i = 0; i < count; i++) {
+          const child = sourceSlots.read(i * 4);
+          if (nil(child)) continue;
+          if (skipParked && dormancy.parkedData(child) !== undefined) continue;
+          if (nativeChecks) {
+            const pData = dormancy.particleData(child);
+            if (pData !== undefined) {
+              if (pData.getUint8(0x1c8) !== 0) continue;
+              if (!inverse) { dstSlots.write(dstLen * 4, child); dstLen++; }
+              continue;
+            }
+          }
+          if (parked !== null && !skipParked) {
+            vector.field4 = dstLen;
+            start = i; fellBack = true; break;
+          }
+          const exec = nativeActorStorageExecution(child);
+          if (exec !== null && nativeHeapRecordHasDirectFields(exec, ACTOR_UNAVAILABLE_FIELDS) &&
+              isCanonicalUnavailableTable(exec.field0)) {
+            if (exec.flag1c8 !== 0) continue;
+            if (!inverse) { dstSlots.write(dstLen * 4, child); dstLen++; }
+            continue;
+          }
+          vector.field4 = dstLen;
+          start = i; fellBack = true; break;
+        }
+        if (!fellBack) {
+          vector.field4 = dstLen;
+          return (dstLen - before) | 0;
+        }
+        }
+      }
+    }
+    for (let i = start; i < signed(scene.field114); i++) {
       const value = at(scene.field110, i);
       const result = predicate(value);
       if (result?.then) fail("synchronous scene predicate");
@@ -460,35 +543,52 @@ export function createNativeSceneMembership(world) {
       if (!nil(result) && result !== false) {
         const source = scene.field110;
         slot(source, i);
-        const out = appendSlot(vector, true);
-        put(out.output, out.index, at(source, i));
+        grow(vector, (signed(vector.field4) + 1) | 0);
+        const nextCount = (signed(vector.field4) + 1) | 0;
+        const outStorage = vector.field0;
+        vector.field4 = nextCount;
+        const outIndex = slot(outStorage, nextCount - 1);
+        put(outStorage, outIndex, 0);
+        put(outStorage, outIndex, at(source, i));
       }
     }
     return (signed(vector.field4) - before) | 0;
   }
   // Snapshot the same depth-first order as enumerate. With Fast weather,
   // parked particles are available and have no child Host.
-  // A direct heap-record scene's +114/+110 as last read are kept across null
-  // slots and parked particles (only slot and dormancy reads run there) and
-  // read again after any other child.
-  function walk(scene, list, dormancy) {
+  // A direct heap-record scene's +114/+110 and pointer slots as last read are
+  // kept across null slots and parked particles and read again after any other child.
+  function walk(scene, list, datas, dormancy, hasParkedData) {
     object(scene, "enumerated Host");
     if (signed(scene.field114) === 0) return;
     const direct = nativeHeapRecordHasDirectFields(scene, SCENE_FIELDS);
-    let kept = false, count = 0, storage = null;
+    let kept = false, count = 0, storage = null, slots = null;
     for (let i = 0; ; i++) {
-      if (!kept) count = signed(scene.field114);
-      if (!(i < count)) break;
-      if (!kept) storage = scene.field110;
-      kept = direct;
-      const child = at(storage, i);
+      if (!kept) {
+        count = signed(scene.field114);
+        if (!(i < count)) break;
+        storage = scene.field110;
+        slots = nativeRuntimePointerSlots(storage);
+        kept = direct;
+      } else if (!(i < count)) break;
+      const child = slots !== null && i < slots.count ? slots.read(i * 4) : at(storage, i);
       if (nil(child)) continue;
-      if (dormancy?.parked(child)) { list.push(child); continue; }
+      if (dormancy !== null) {
+        if (hasParkedData) {
+          const data = dormancy.parkedData(child);
+          if (data !== undefined) { list.push(child); datas.push(data); continue; }
+        } else if (dormancy.parked(child)) {
+          list.push(child); datas.push(null); continue;
+        }
+      }
       kept = false;
       // The ordinary snapshot captures the slot after the availability test.
-      if (!unavailable(child)) list.push(dormancy ? child : at(scene.field110, i));
+      if (!unavailable(child)) {
+        list.push(dormancy ? child : at(scene.field110, i));
+        if (datas !== null) datas.push(undefined);
+      }
       const nested = object(state(at(scene.field110, i)).field3430, "constructed nested Host");
-      if (byte(nested.flag8) !== 0) walk(nested, list, dormancy);
+      if (byte(nested.flag8) !== 0) walk(nested, list, datas, dormancy, hasParkedData);
     }
   }
   function collectSnapshot(scene, vector) {
@@ -536,11 +636,19 @@ export function createNativeSceneMembership(world) {
       if (dormancy || (canBorrowNativeSnapshot(nativeRuntimeMemoryFor(output.field0), world) &&
           world.isNativeSceneActorUnavailable === undefined)) {
         const list = [];
-        walk(current, list, dormancy);
-        for (let i = 0; i < list.length; i++) {
-          const actor = list[i];
-          if (dormancy?.parked(actor)) dormancy.ordinal(actor, i);
-          else state(actor).field3b94 = i;
+        if (dormancy !== null) {
+          const datas = [];
+          walk(current, list, datas, dormancy, typeof dormancy.parkedData === "function");
+          for (let i = 0; i < list.length; i++) {
+            const data = datas[i];
+            if (data !== undefined) {
+              if (data !== null) { if (data.getInt32(0x3b94, true) !== i) data.setInt32(0x3b94, i, true); }
+              else dormancy.ordinal(list[i], i);
+            } else state(list[i]).field3b94 = i;
+          }
+        } else {
+          walk(current, list, null, null, false);
+          for (let i = 0; i < list.length; i++) state(list[i]).field3b94 = i;
         }
       } else {
         collectSnapshot(current, output);
@@ -593,5 +701,7 @@ export function createNativeSceneMembership(world) {
     state(actor).field3b74=slot.index;
     assignScene(actor,scene);
   }
-  return { add, remove, collectOrdinals, addToCurrent, moveToArea, rebindEquivalentArea, enumerateFlat, isActorUnavailable: unavailable };
+  const api = { add, remove, collectOrdinals, addToCurrent, moveToArea, rebindEquivalentArea, enumerateFlat, isActorUnavailable: unavailable };
+  if (cacheable) membershipCache.set(world, api);
+  return api;
 }
