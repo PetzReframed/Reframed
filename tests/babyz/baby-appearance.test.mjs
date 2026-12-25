@@ -84,6 +84,21 @@ test("a line of mode 2 or 3 is drawn among the lines after its ball, from the la
   assert.deepEqual([early.get("2,1"), early.get("-3,1"), early.get("38,-1")], [130, 110, 120]);
 });
 
+test("a texture lock holds the pattern still without hiding it or locking the next ball", () => {
+  const texture = checkered(90);
+  const sample = (angle, fixedTextures) => pixels(drawBallModel(baby({
+    frame: [[-15, 0, 0, angle, 0, 0], [15, 0, 0, angle, 0, 0]],
+    balls: [ball({texture: 0}), ball({texture: 0})], textures: [texture], fixedTextures,
+  })));
+  const still = sample(0), turned = sample(12), one = sample(12, [0]);
+  assert.notDeepEqual(still, turned);
+  assert.deepEqual(new Set(one.values()), new Set([60, 90]));
+  assert.deepEqual(sample(12, [-1]), still);
+  for (const [point, color] of one) {
+    assert.equal(color, (point.startsWith("-") ? still : turned).get(point));
+  }
+});
+
 test("a transparent texture pixel stays out of a paint ball and of a line", () => {
   // The textured branches of XDrawPort::XDrawClipCircle and XDrawLine pass over a texture pixel of index 253
   // (Babyz.exe VA 0x4a4891, 0x4a6d68): the ball shows through the paint ball, and nothing is drawn on the line.

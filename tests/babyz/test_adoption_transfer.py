@@ -1,6 +1,6 @@
 """Read an in-memory stock transfer with the independent Python Babyz readers."""
 
-from base64 import b64decode
+from base64 import b64decode, b64encode
 import json
 import os
 from pathlib import Path
@@ -14,10 +14,10 @@ from tests.babyz.test_adoption import AppearanceModule
 from tests.babyz.test_baby_drawing import CU, HEAD, MASTER
 from tools.babyz.adoption import APPEARANCES, AdoptionCode, adoption_appearance, parse_adoption_code
 from tools.babyz.adoption_variants import adoption_cache_runs
-from tools.babyz.care_fields import pod_offset, read_care_fields
+from tools.babyz.care_fields import BODY, pod_offset, read_care_fields
 from tools.babyz.clothing import CACHE_END, RECORD_SIZE, WHITE_DIAPER, saved_clothes
 from tools.babyz.nursery_browser import (matching_saved_appearance, saved_baby_identity, saved_body_and_portraits,
-                                        saved_development)
+                                        saved_development, saved_header_checksum)
 from tools.babyz.save_layout import save_layout
 
 
@@ -28,7 +28,9 @@ import {readFileSync} from "node:fs";
 import {BABY_NAMES, memoryStorage} from "./tests/babyz/kept-baby-fixture.mjs";
 import assert from "node:assert/strict";
 import {savedBabyLayout, savedToyMatrix} from "./web/babyz/save-layout.mjs";
-import {adoptionUuid, frameBabySave, readBabySaveParts} from "./web/babyz/save-copy.mjs";
+import {adoptionUuid, frameBabySave, readBabySaveParts, replaceBabyPortrait, separateBabyRetake}
+  from "./web/babyz/save-copy.mjs";
+import {babyHeadshot} from "./web/babyz/live-models.mjs";
 import {adoptionSave} from "./web/babyz/adoption-save.mjs";
 import {writeGameDib} from "./web/babyz/game-dib.mjs";
 import {babyJustAteSomething} from "./web/babyz/meals.mjs";
@@ -38,7 +40,7 @@ import {HOUSE_SAVE_BYTES, keepBaby, readKeptBaby, ADOPTION_PREFIX, babyzClothesK
   babyzDiaperKey, babyzFamiliarKey, babyzFavoriteFoodKey,
   babyzFavoriteToyKey, babyzIllnessKey, babyzWordsKey} from "./web/babyz/storage.mjs";
 
-const {cache, baby, progress, catalog, words} = JSON.parse(readFileSync(0, "utf8"));
+const {cache, baby, progress, catalog, words, model} = JSON.parse(readFileSync(0, "utf8"));
 baby.name = BABY_NAMES.kept;
 const id = randomBytes(32).toString("hex");
 const records = new Map([[ADOPTION_PREFIX + id, JSON.stringify(baby)]]);
@@ -115,18 +117,95 @@ const encounters = new Map([[peer, {value: 72, lastInteraction: now, lastThrow: 
 const played = transferPlaymates(changed, new Map([[uuid, peer]]), encounters, HOUSE_SAVE_BYTES);
 assert.equal(played.partial, false);
 changed = played.bytes;
+if (model) {
+  // Retake only after the variable-length words, encounters and toy records have moved the portrait.
+  const {materials, variationSeed} = savedBabyLayout(changed);
+  const retake = babyHeadshot(model, {appearance: baby.appearance, seed: variationSeed, materials,
+    outfit: progress.clothes, fatness: readCareFields(changed).fatness, spots: progress.illness.spots});
+  const download = replaceBabyPortrait(changed, retake, HOUSE_SAVE_BYTES);
+  const separated = separateBabyRetake(save, download, HOUSE_SAVE_BYTES);
+  assert.deepEqual(separated.copy, changed);
+  assert.deepEqual(separated.portrait, retake);
+  assert.equal(typeof model.frames[1123].frame, "string");
+  changed = download;
+}
 assert.deepEqual(readKeptBaby(house, id).save, save);
 process.stdout.write(JSON.stringify([baby.name, ...[save, changed].map(bytes => Buffer.from(bytes).toString("base64"))]));
 """
 
 
+PLAY_PAIR = r"""
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {memoryStorage} from "./tests/babyz/kept-baby-fixture.mjs";
+import {readBabySave, replaceBabyPortrait, separateBabyRetake} from "./web/babyz/save-copy.mjs";
+import {importHouseBaby} from "./web/babyz/house-import.mjs";
+import {HOUSE_SAVE_BYTES} from "./web/babyz/storage.mjs";
+import {savedBabyLayout} from "./web/babyz/save-layout.mjs";
+import {editCareFields, readCareFields, transferFirstWords, nativeWordMemory} from "./web/babyz/care-fields.mjs";
+import {babyJustAteSomething} from "./web/babyz/meals.mjs";
+import {practiceWord, speechMemory} from "./web/babyz/speech.mjs";
+
+const {pair, dictionary, portrait} = JSON.parse(readFileSync(0, "utf8"));
+const bytes = Uint8Array.from(Buffer.from(pair, "base64"));
+const file = new File([bytes], readBabySave(bytes) + ".baby");
+const {save} = await importHouseBaby(file, memoryStorage(), null, () => true);
+assert.deepEqual(save, bytes);
+const care = readCareFields(save), now = care.savedTime + 120;
+const fed = babyJustAteSomething(care, 5, () => 199, now);
+const layout = savedBabyLayout(save);
+const meal = editCareFields(save, {...fed, savedTime: now}, layout.spotLists, {playedAt: now});
+const {heard, concepts} = speechMemory(dictionary);
+assert.ok(practiceWord(heard.values().next().value, 4).length);
+const words = [...concepts.values()].flatMap(({alternatives}) =>
+  alternatives.map(({id, phonemes, strength}) => [id, phonemes, strength]));
+const played = transferFirstWords(meal, layout, words, HOUSE_SAVE_BYTES);
+const {wordsAt, spotLists} = savedBabyLayout(played);
+assert.deepEqual(nativeWordMemory(played, wordsAt, spotLists).read(played), words);
+const photo = Uint8Array.from(Buffer.from(portrait, "base64"));
+const download = replaceBabyPortrait(played, photo, HOUSE_SAVE_BYTES);
+assert.deepEqual(separateBabyRetake(save, download, HOUSE_SAVE_BYTES), {copy: played, portrait: photo});
+process.stdout.write(download);
+"""
+
+
+def paired(primary, dependent):
+    """Exercise the original dependent branch using two independently generated saves."""
+    layout = save_layout(primary)
+    second = save_layout(dependent)
+    body = (primary[BODY:layout["dependentFlag"].start] + b"\x01" +
+            dependent[BODY:second["portraits"].start] + primary[layout["tail"]])
+    header = bytearray(primary[:BODY])
+    struct.pack_into("<H", header, 0x31e, sum(body) & 0xffff)
+    struct.pack_into("<H", header, 0x31c, saved_header_checksum(header))
+    return bytes(header) + body + primary[layout["portraits"]] + dependent[second["portraits"].start + 9:]
+
+
 class TransferChecks:
-    def check_transfer(self, module, form, words):
+    def check_played_pair(self, primary, dependent, retake, dictionary):
+        pair = paired(primary, dependent)
+        _, (portrait,) = saved_body_and_portraits(retake)
+        count = sum(len(entry["talk"]) for row in dictionary["concepts"] for entry in row["entries"])
+        inputs = dict(pair=b64encode(pair).decode(), portrait=b64encode(portrait).decode(), dictionary=dictionary)
+        played = subprocess.run([os.environ.get("NODE") or "node", "--input-type=module", "-e", PLAY_PAIR],
+                                cwd=Path(__file__).resolve().parents[2], input=json.dumps(inputs).encode(),
+                                stdout=subprocess.PIPE, check=True, timeout=10).stdout
+        before, after = save_layout(pair), save_layout(played)
+        self.assertEqual(struct.unpack_from("<I", played[after["words"]])[0], count)
+        self.assertEqual(read_care_fields(played).brains[1], read_care_fields(primary).brains[1] + 4)
+        # The first baby's new words move the second baby but must not edit any of its records.
+        self.assertGreater(after["dependent.pod"].start, before["dependent.pod"].start)
+        self.assertEqual(played[after["dependent.pod"].start:after["portraits"].start],
+                         pair[before["dependent.pod"].start:before["portraits"].start])
+        self.assertEqual(saved_body_and_portraits(played)[1], (portrait, saved_body_and_portraits(dependent)[1][0]))
+        return played
+
+    def check_transfer(self, module, form, words, *, model=None):
         seed = 16777317
         care = dict(energy=61, fullness=75, fatness=64, sickness=15, medicine=11, illness=6, chickenPox=30,
                     lastMealTime=1000000001, savedTime=1000000123)
         baby = dict(version=1, room="Playroom", house=True, care=care, appearance=form, seed=seed,
-                    loadType=3, initialFatness=35, dislikedFood=110)
+                    loadType=3, initialFatness=35, dislikedFood=110, adoptedTime=999900000, playedAt=1000000077)
         clock = dict(countdown=711, time=1000000045)
         development = dict(stages=[6, 4, 3, 8], minutes=19, days=3, age=12, visits=8, day=123, diaperClock=clock)
         spots = "10100010001000101"
@@ -138,7 +217,8 @@ class TransferChecks:
         if words:
             # One changed strength, plus an unpractised word in the complete dictionary.
             progress["words"] = words[:1]
-        inputs = dict(cache=adoption_cache_runs(module), baby=baby, progress=progress, catalog=catalog, words=words)
+        inputs = dict(cache=adoption_cache_runs(module), baby=baby, progress=progress, catalog=catalog, words=words,
+                      model=model)
         result = subprocess.run([os.environ.get("NODE") or "node", "--input-type=module", "-e", TRANSFER],
                                 cwd=Path(__file__).resolve().parents[2], input=json.dumps(inputs), encoding="utf-8",
                                 stdout=subprocess.PIPE, check=True, timeout=10)
@@ -180,6 +260,9 @@ class TransferChecks:
         values = read_care_fields(save)
         self.assertEqual(values.brains, (care["energy"], care["fullness"], care["fatness"], care["sickness"],
                                          care["medicine"], care["illness"], care["chickenPox"], 0, development["age"]))
+        self.assertEqual(struct.unpack_from("<6i", save, 0x468),
+                         (baby["playedAt"], baby["adoptedTime"], care["lastMealTime"], baby["adoptedTime"],
+                          0, baby["playedAt"]))
         self.assertEqual((values.last_meal_time, values.saved_time), (care["lastMealTime"], care["savedTime"]))
         self.assertEqual(struct.unpack_from("<ii", save, pod_offset(8)), (development["minutes"], development["days"]))
         state = saved_development(body)
@@ -229,7 +312,14 @@ class TransferChecks:
         self.assertEqual(struct.unpack_from("<ii16sh", learned, 4 + (count - 1) * 26), (1, count - 1, bytes(16), 142))
         scores_at = 4 + count * 26 + 8 + count * 4 + 2
         self.assertEqual(struct.unpack_from("<6i", learned, scores_at), (5, 0, 0, -42 if words else 0, 0, 0))
-        self.assertEqual(copy[after["portraits"]], save[layout["portraits"]])
+        if model is None:
+            self.assertEqual(copy[after["portraits"]], save[layout["portraits"]])
+        else:
+            _, (retake,) = saved_body_and_portraits(copy)
+            width, height, pixels, _ = indexed_bitmap(retake)
+            self.assertEqual((width, height, pixels[0]), (200, 150, 177))
+            self.assertNotEqual(pixels[75 * width + 100], 177)
+            self.assertGreater(pixels.count(244), 0)
         return save, copy
 
 

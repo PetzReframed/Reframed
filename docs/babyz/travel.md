@@ -94,7 +94,7 @@ With `--toy-placements-dir`, the preparer looks for each room's [host file](room
 
 **The banner.** Move the pointer over a room or a button, or tab to it, to see its name along the bottom of the room. The banner uses the three frames of `FONTBAR` from the resource library. The 55 and 57 pixel caps stay at the corners, and the strip between them starts ten pixels lower. The original positions and draws them at VA `0x64b995` and `0x64c2f4`. House Navigation, Digital Camera and Voice Recognition Microphone take their names from the bar at `0x65525d`, `0x654ef5` and `0x65553c`. The page uses browser text for the label.
 
-Picking up a toy can show its own tip for 70 updates, about two seconds. For example, pick up the Red Toy Car to find out how to drive it. A button label still takes priority. Leaving the room clears the message. A quick tug that leaves a toy with the baby keeps the current tip.
+Picking up a toy can show its own tip for 70 updates, about two seconds. For example, pick up the Red Toy Car to find out how to drive it. Pick up a Spoon to see how to scoop food, or a Record to see its song. Food, bottles, High Chairs and clothing also have pickup tips. A button label still takes priority. Leaving the room clears the message. A quick tug that leaves a toy with the baby keeps the current tip.
 
 `ToySprite::RunClicksGrabbed` checks the event count at `0x679d85` and copies the first event to `s_BEvent` at `0x679db2`. The [room builder](../../tools/babyz/nursery_browser.py) reads the `BEVENT` text for that sprite. Treats in a single file can have different tips. The page omits retail promotions and a reference to the old Windows Help file. It shows a new tip immediately, whereas the original [checks the current timer](../../tests/babyz/test_installed_travel.py) first. The regular cycle continues underneath.
 
@@ -106,13 +106,21 @@ Between labels, the banner cycles through 32 tips from `BCYCLE_GLOBAL`. [The hou
 
 **Adoption Center, Web and Help.** In the stock house, press the Adoption Center button to give a new baby a name and appearance. Check the [adoption certificate](storage.md#adoption-certificate) and press **Adopt** to welcome the baby. Cancelling leaves edits to the current baby alone. For twins or a particular outfit use [Adopt with a code](storage.md#enter-a-code-in-the-stock-house) above the room. A house prepared for just one baby has no Adoption Center.
 
-Help shows the current room's instructions and how to move around the house. Open a baby's name in Help to see what the baby wants right now and any favorite toy or food. Picking up a baby who wants attention clears that request. A favorite stays on the card until the baby changes their mind. The same card suggests activities that suit their [movement, grasp, speech and music skills](autonomous-play.md#the-development-stages). Each baby in group play has a separate entry. The minutes update as you play. Five game minutes count for the day. Music and standing also improve through practice. A baby without readable development data has no entry.
+Help shows the current room's instructions and how to move around the house. Open a baby's name in Help to see what the baby wants right now and any favorite toy or food. Picking up a baby who wants attention clears that request. A favorite stays on the card until the baby changes their mind. The same card suggests activities that suit their [movement, grasp, speech and music skills](autonomous-play.md#the-development-stages). Each baby in group play has a separate entry.
+
+When a baby starts trying syllables, the card lists familiar words for toys, food and animals. **Voice Rec** uses the same words. The card lists one pronunciation per object and follows changes during a lesson. An early syllable needs less practice than a whole word. A word may move back to the practice list when a baby starts trying whole words.
+
+The minutes update as you play. Five game minutes count for the day. Music and standing also improve through practice. A baby without readable development data has no entry.
 
 Web offers links to the project and the Babyz guide. The browser only opens a site when the player chooses a link. These dialogs replace the original program's adoption command, external website and help viewer. They leave play running.
 
 The bar constructor places these three buttons at indices 0, 1 and 4 in all four orientations (VA `0x650ef9–0x65122c`). The pressed handlers at `0x652d36`, `0x652da1` and `0x652dd9` all request sound slot 0. The page uses the original lit and pressed frames. It opens a dialog on the completed click so a cancelled touch never opens one.
 
 **The controls.** The preparer draws the bar and the house from the installation's `BBAR_X1` and `HOUSENAV` frames and places them by the rules above for the rooms' 1024 × 768 shell, so the bar lies at the lower left. Each frame of a room's button shows at most the button's size. The Nav button and the rooms' buttons are buttons of the page, named by the banner labels, and Enter or Space works them as a press does, a port addition for the keyboard. The [travel module](../../web/babyz/house-travel.mjs) lights and presses the buttons, plays the bar's and the house's recordings, and moves the player two updates after a press on a room, at the page's update of 30 milliseconds. It keeps the choice of a house closed by a press outside, as the original does.
+
+**Right tap.** Tap **Right tap** in the toolbar, then drag a dressed baby in the Clothes Closet or lift a baby during standing practice. Tap a stopped Record Player this way to replay the mounted record. Tap the button again to cancel. A menu or room change also clears it.
+
+**Touch camera.** While holding a baby or toy, tap the [camera](photos-and-baby-book.md#the-camera-button) with a second finger to take a photo. This port addition leaves the first finger in control. Changing rooms still requires a free hand.
 
 **A move.** The travel module hides the room the player leaves and shows the new one with the controls in it. The [pose view's module](../../web/babyz/entry-playback.mjs) stops the leaving room's baby and hides it, and a baby that holds a toy lets go of it, as `ResetCharacter` does with `DetachSprites(-1, 666)` (VA `0x58e430–0x58e43f`): the toy stays in the room the baby leaves and continues falling when the player returns. In the new room it draws `rand2(3, 6)` for the hidden updates, then the height, the turn and the inset of `BabyPlanEnterPlayscene`, with the page's random draws. The baby stays out of sight for the hidden updates after the one the player arrives in. The arrival deletes every goal and starts with goal processing on, and goal 9 is added when the baby is drawn again. Where the pose view holds the walk, the page then plays the way in: the baby starts from its last live pose left of the room. The queue reset removes the transition to the first stride. The baby walks toward the point 400 pixels inside the room as it walks toward a toy ([walking toward a toy](autonomous-play.md#walking-toward-a-toy)). Step 1 of the plan keeps the drawn turn while the rectangle's left edge lies left of the room and ends the way in once that edge lies more than the inset inside the room. A house page whose pose view holds no walk, as one prepared for a saved baby whose appearance the live frames do not convert, shows the baby with the entry action's last frame where the way in ends, and its next update ends the plan (VA `0x56c4f6–0x56c514`, `0x56c55b–0x56c575`). The goal manager draws the next goal in the update the plan ends in, and on the floor of a room whose pose view holds the reach the baby goes on with its goals ([the goal manager](autonomous-play.md#the-goal-manager)). The [storage module](../../web/babyz/storage-page.mjs) keeps the baby in the room it arrives in, and the travel module keeps that room under `babyz:area` ([What the browser keeps](storage.md#what-the-browser-keeps)).
 
@@ -125,6 +133,14 @@ The house still runs its own navigation and crib checks. A closet discards the o
 **Care.** Fullness and energy stay below the active room. You can watch them change when a baby drinks from a bottle on the Nursery floor or takes a nap outside the crib.
 
 **Return and reload.** While the page stays open, every room stays as the player left it, because the page keeps all seven. The Family Room's fire goes out and its switch turns off when the player leaves, because the original deletes both and builds them again, out and off, on the next entry ([the fireplace](rooms.md#the-fireplace)). A reload starts in the selected house baby's saved entry room. With no such selection the page uses `babyz:area`, or the Playroom by default. A baby left in the Nursery crib enters the room where the player left off, awake, through its usual entry action. It brings back what the browser keeps: the baby, that room, the Nursery's picture frames, the windows in the Nursery, Attic, Family Room and Playroom, where the movable toys in each room came to rest ([saved effects](toys.md#saved-effects)), and which of them went back in a closet or came out of one ([the closets](rooms.md#the-closets)). The Kitchen restores [food and bottle positions](kitchen.md#the-prepared-kitchen), including the contents of all four cabinets. Their doors start shut on reload.
+
+### Go To
+
+Choose **Go To** above the room to travel by name, even when the corner bar is outside the view. The list marks the current room and disables its button. Use Tab and Enter to choose another room or Escape to close the list. Put down any baby or toy you're holding and finish moving the bar or view first.
+
+This choice replaces any unfinished selection on the house map. The same group comes along and a baby in the crib stays in the Nursery. In **Original Room Size** the new room opens in the centre. **Move View** stays on until you choose **Play** or **Fit Room**.
+
+The toolbar placement is a port addition. The original shell builds a popup from menu 122 in `WinMenu::BuildGotoMenu` (VA `0x514a86`). `Sprite_Adpt::RunClicks` calls `Oberon::PickArea` (VA `0x5f47f4`), which disables the current location through `SetGotoMenuEnableState` (VA `0x514f7b`). `WinMenu::SetAreaByMenuText` (VA `0x514e32`) looks up a destination by name. The [house page](../../tools/babyz/house_browser.py) lists the seven playable rooms in map order. The [travel module](../../web/babyz/house-travel.mjs) sends the choice straight to the same room change the map uses after its two updates.
 
 ### General Options
 
@@ -161,6 +177,8 @@ This is a display choice for the current visit. Movement, room boundaries and ca
 
 ## Checks
 
+- [Go To checks](../../tests/babyz/house-travel.test.mjs) cover a saved start room, a busy hand, a pending choice on the map, a crib visit and panning between rooms. The hosted checks exercise [keyboard travel with three babies](../../tests/babyz/check_playmates.py) and [touch travel on a phone](../../tests/babyz/check_built_house.py).
+
 - [Playmate checks](../../tests/babyz/house-playmates.test.mjs) exercise each entry lane, separate actor state, the roster limit, Grandma’s House and blocked storage. The [hosted check](../../tests/babyz/check_playmates.py) adopts twins alongside a third baby and exercises all three pickups, travel and the return to solo play.
 
 - [The authored house check](../../tests/babyz/check_browser_authored_nursery.py) starts the Nursery mobile, visits the Playroom for longer than both spins and returns. The mobile resumes on the next frame and sends its sound cue only once. Run it with `python -m tests.babyz.check_browser_authored_nursery --mobile-only`.
@@ -189,6 +207,10 @@ This is a display choice for the current visit. Movement, room boundaries and ca
 
 | Bug | Summary |
 | --- | --- |
+| [An interrupted camera press could block the room map](bugs/port/interrupted-travel-controls.md) | After switching windows or cancelling a touch, use the camera and Nav again without reloading. |
+| [Phones could miss a lift or a replay](bugs/port/touch-secondary-actions.md) | Use Right tap to lift a baby during standing practice or in the Clothes Closet, replay a record or choose a picture for a frame. |
+| [Touch players could miss a photo while holding a baby or toy](bugs/port/second-touch-camera.md) | Tap the camera with a second finger while keeping hold of the baby or toy. |
+| [Fit Room could miss the first tap after a drag](bugs/port/first-tap-after-panning.md) | Move View handles the drag so the next tap reaches the toolbar. |
 | [Changing rooms could delay a baby's next skill](bugs/port/time-out-on-arrival.md) | Time entering a room counts toward the fifth minute of play. |
 | [A baby sat down again on the way into a room](bugs/port/arriving-pose.md) | The baby's first stride starts from its previous pose without replaying a sitting transition. |
 | [Babies could enter a room on top of one another](bugs/port/group-arrival-height.md) | Play Together uses a separate height for each baby on the way into a room. |

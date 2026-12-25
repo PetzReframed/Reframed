@@ -121,11 +121,13 @@ An action that starts in the other of states 6 and 62 plays behind the transitio
 
 ## Sleeping on the floor
 
-A tired baby can sit down, yawn and fall asleep without being picked up. On the floor, the [biorhythm check](autonomous-play.md#poop-on-the-pages) searches context 1 every 141 updates with no event and two empty sprites (`0x55ab64–0x55ab91`). `BabyGoalSleep::Filter` (VA `0x54cdad`) takes part if the baby's rectangle is at least 100 pixels inside the left, right and bottom edges and shell field `+0x30` is set. Two empty sprites skip the attitude and Soft tests (`0x54ce39–0x54d384`).
+A tired baby can sit down, yawn and fall asleep without being picked up. On the floor or a pillow, the [biorhythm check](autonomous-play.md#poop-on-the-pages) searches context 1 every 141 updates with no event and two empty sprites (`0x55ab64–0x55ab91`). `BabyGoalSleep::Filter` (VA `0x54cdad`) takes part if the baby's rectangle is at least 100 pixels inside the left, right and bottom edges and shell field `+0x30` is set. Two empty sprites skip the attitude and Soft tests (`0x54ce39–0x54d384`).
 
 - Below energy 10, sleep has weight 250 and priority 99. It can interrupt a babble.
 - From 10 through 29, sleep has weight 25 and priority 75. It can interrupt a babble at the same priority under the [goal manager's priority rules](autonomous-play.md).
 - At 30 or above, sleep has no weight (`0x54d617–0x54d6f7`).
+
+**On a pillow.** An awake baby [sitting on the White or Blue Pillow](toys.md#the-white-and-blue-pillow) can start the same nap. Below 10 energy the nap can interrupt the sit at priority 99. At 10 through 29 it waits for the sit to end. A baby already asleep when put down skips the sit and goes straight to sleep on the pillow (`0x5ca763`, `0x5ca8a9`).
 
 **Seeing a soft toy.** A baby [looking around](autonomous-play.md#lookaroundattoys) or [finding a wanted toy](autonomous-play.md#asking-for-the-player-or-looking-for-a-toy) can send itself event 21 with that toy first and the empty sprite second. Sleep can join the draw with ordinary play. The baby settles where it is. A glance that names the cursor second cannot start sleep. A [pillow landing](toys.md#the-white-and-blue-pillow) has its own goals.
 
@@ -137,6 +139,8 @@ After the container check, a baby whose saved trait 5 exceeds 50 can [pass up th
 The search gives goal 32 a sleepy value of 0. The baby finishes the current action, sits with action 2 and moves on to [falling asleep](#falling-asleep-and-waking) with action 566. It can lie on its back or tummy. A baby put down already asleep gets the value 1 and goes straight to tummy sleep.
 
 Goal 32 starts plan 35 with the token's value (VA `0x54d752`), which `BabyPlanSleep::Execute` makes the sleepy byte before it calls `Sleep0` (VA `0x575fcf–0x575ff2`). `Sleep0` keeps the rest of the current action with `ResetStack(0, 5)` and enters state 43, `BabyStateSleep` (VA `0x52d0c6`). Its entry (VA `0x5649c3`) gives a sleepy baby action 575 and pushes the tummy's sleep, 485 (`0x564a0f–0x564a4f`), and gives any other action 2. The asleep byte takes the sleepy byte (`0x564bd8–0x564c26`). Each update pops and runs `HandleSleepCues`, and at a completed action `HandleSleepScripts(true)` gives the next action, which the state pushes and pops (`0x564d11–0x564da6`). Its false ends the plan step with status 3. A baby put down asleep on the floor therefore sleeps there on its tummy and, once rested, stretches, crawls, gets up with 571, sits up with a yawn in 572 and goes back to the planner.
+
+A baby put down on a pillow keeps the pillow as its target, whether awake or already sleeping (`0x5ca744–0x5ca774`, `0x5ca88a–0x5ca8ba`). Finishing a sit or nap with a target makes a [reward draw](autonomous-play.md#chasing-a-flying-sprite) before the next activity (`0x56f757`, `0x576031`). An interrupted sit or a nap on the floor without a target skips that draw.
 
 **Waking a baby by touch.** Press beside the baby and [stroke it](autonomous-play.md#tickling) to interrupt a yawn or wake it from a floor nap. A baby put down asleep can respond once it finishes landing. A direct press on the baby still picks it up. In the crib, goal 15 at priority 100 keeps a stroke from interrupting sleep.
 
@@ -213,12 +217,12 @@ The preparer reads cue 9 as it reads cues 0 and 24. When both gestures play, `wa
 - The baby turns to the ledge's turn as it falls and while it is awake, to the turn it draws as it lies down, and back as it wakes ([the turn in the hand](autonomous-play.md#the-turn-in-the-hand)). Awake it looks where its scripts look, and asleep ahead ([the looks on the pages](live-drawing.md#the-looks-on-the-pages)).
 - The crib checks the sleeping baby's position every 14th update of that baby's running frame count. It includes the time in the hand before the drop and the cursor's updates while the player is away. The cursor uses the same count for the interval between looks and elapsed minutes for the [status changes](#the-crib-and-travel).
 - Wait for the baby to settle in the crib before leaving the Nursery. The baby can stay behind from state 26, after the glide. Each baby in [Play Together](../../web/babyz/house-playmates.mjs) can stay independently. The [travel module](../../web/babyz/house-travel.mjs) checks the selected baby with `babyz-baby-leave` and signals its return with `babyz-baby-return`. Guests use their own `staysBehind` and `resume` calls.
-- Away from the Nursery, one timer checks each entry in the crib list (`watchCrib`). Each baby keeps its own status, time and next check. The [house page](../../tools/babyz/house_browser.py) plays `babyz-crib-intercom` when both Intercoms are out. A hidden model of a cabinet toy does not count. On return the next Nursery update applies each change to that baby's pose and energy. [Reloading](#the-crib-and-travel) starts a fresh crib list.
+- Away from the Nursery, one timer checks each entry in the crib list (`watchCrib`). Each baby keeps its own status, time and next check. The [house page](../../tools/babyz/house_browser.py) plays `babyz-crib-intercom` when both Intercoms are out. A hidden model of a cabinet toy does not count. On return the next Nursery update applies each change to that baby's pose and energy. Changing the group keeps settled babies in their places. [Starting a fresh visit](#the-crib-and-travel) clears the list.
 
 ### What the pages leave out
 
 - The standalone Nursery lacks the shared couch scripts. It plays the looks and sits without the extra gestures or cry of 630. The house draws a variant of 577 or 628 as for the couch. The complete sequence of script choices through sleep has yet to be compared with the running game.
-- How the baby learns new associations with soft toys during play. The page uses the associations it loads.
+- How a familiar soft toy becomes comforting through play. A baby can [discover a new toy](autonomous-play.md#investigating-an-unfamiliar-toy) and remember its class. This first association has a score of zero. The house can also use positive associations from a save.
 - The [load rules](feeding.md#care-fields-in-the-save) beyond the elapsed-time energy restoration and the rules of [the illness](illness.md#loading).
 - Only the powered Intercom is available on the page.
 - The two rectangles in the list at offset `0x784`.
@@ -244,10 +248,14 @@ The preparer reads cue 9 as it reads cues 0 and 24. When both gestures play, `wa
 
 ## Bugs
 
+- [A press could lift the baby behind a playmate](bugs/port/overlapping-crib-drops.md)
+- [Changing playmates woke a baby on the floor](bugs/port/floor-nap-playmates.md)
+- [Changing the group could wake a baby in the crib](bugs/port/keeping-the-crib-on-group-changes.md)
 - [A lift made the baby forget its last cry](bugs/port/a-lift-made-the-baby-forget-its-last-cry.md)
 - [A sleeping baby drifted on the wrong update](bugs/port/crib-clock.md)
 - [A baby waking on its tummy skipped a gesture and always crawled the same way](bugs/port/tummy-wake-up.md)
 - [Stroking a baby could never wake it from a floor nap](bugs/port/waking-a-baby-on-the-floor.md)
+- [A baby on a pillow could miss a nap, a cry or a dirty diaper](bugs/port/care-on-a-pillow.md)
 
 ### Original
 

@@ -95,6 +95,22 @@ export function checkBitmap(bytes) {
   return {width, height: rows, bits};
 }
 
+// A game bitmap and a saved portrait both put the pixels after the 40-byte
+// info header and the full 256-colour palette.
+function indexedBitmap(dibSize) {
+  const bytes = new Uint8Array(14 + dibSize), view = new DataView(bytes.buffer);
+  bytes.set([0x42, 0x4d]);
+  view.setUint32(2, bytes.length, true);
+  view.setUint32(10, 14 + 40 + 1024, true);
+  return bytes;
+}
+
+export function portraitBitmap(dib) {
+  const bytes = indexedBitmap(dib.length);
+  bytes.set(dib, 14);
+  return bytes;
+}
+
 // MakePictureFromBuffer's GlobalAlloc adds 0xfa0 bytes past the DIB (VA 0x47cabf), zeroed by GMEM_ZEROINIT, and
 // WriteDIB writes the whole block (GlobalSize, VA 0x476929), so the photo file ends with 4,000 zero bytes.
 export const PHOTO_TAIL = 0xfa0;
@@ -103,11 +119,8 @@ export const PHOTO_TAIL = 0xfa0;
 // palette, the rows from the bottom up, each padded to 4 bytes, and the tail. rgba: the photo's pixels from the top;
 // a clear pixel is the fill.
 export function gameBitmap(width, height, rgba, palette) {
-  const stride = width + 3 & ~3, image = stride * height, start = 14 + 40 + 1024;
-  const bytes = new Uint8Array(start + image + PHOTO_TAIL), view = new DataView(bytes.buffer);
-  bytes.set([0x42, 0x4d]);
-  view.setUint32(2, bytes.length, true);
-  view.setUint32(10, start, true);
+  const stride = width + 3 & ~3, image = stride * height;
+  const bytes = indexedBitmap(40 + 1024 + image + PHOTO_TAIL);
   writeGameDib(bytes.subarray(14), width, height, rgba, palette);
   return bytes;
 }
@@ -214,6 +227,46 @@ export function babyBookName(fileName) {
 // (VA 0x502d0c) names a book's own photo, numbered by the page.
 export const bookPhotoName = (name, page) => `${name} - ${page}.bmp`;
 
+// OpenDIB accepts a 12- or 40-byte header (0x476ea6). Its palette reader
+// skips masks and its row calculation assumes a positive height. Convert
+// only the copies going into a book. Photos keeps the original file.
+function bookBitmap(bytes) {
+  const {width, height, bits} = checkBitmap(bytes);
+  const source = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const header = source.getUint32(14, true), offset = source.getUint32(10, true);
+  const topDown = source.getInt32(22, true) < 0, masked = source.getUint32(30, true) === 3;
+  if (header === 40 && !topDown && !masked) return bytes;
+  const colours = bits <= 8 ? source.getUint32(46, true) || 2 ** bits : 0;
+  const start = 54 + colours * 4, depth = masked ? 24 : bits;
+  const stride = Math.ceil(width * bits / 32) * 4, row = Math.ceil(width * depth / 32) * 4;
+  const copy = new Uint8Array(start + row * height), target = new DataView(copy.buffer);
+  copy.set(bytes.subarray(0, 54));
+  target.setUint32(2, copy.length, true);
+  target.setUint32(10, start, true);
+  target.setUint32(14, 40, true);
+  target.setInt32(22, height, true);
+  target.setUint16(28, depth, true);
+  target.setUint32(30, 0, true);
+  target.setUint32(34, row * height, true);
+  if (colours) copy.set(bytes.subarray(14 + header, 14 + header + colours * 4), 54);
+  else copy.fill(0, 46, 54);
+  // The gallery accepts contiguous RGB masks. Write each pixel in BGR order.
+  const channels = masked && [62, 58, 54].map(at => {
+    const mask = source.getUint32(at, true), shift = 31 - Math.clz32(mask & -mask);
+    const max = mask >>> shift;
+    return pixel => Math.round(((pixel & mask) >>> shift) * 255 / max);
+  });
+  for (let y = 0; y < height; y++) {
+    const from = offset + (topDown ? height - 1 - y : y) * stride, to = start + y * row;
+    if (!masked) copy.set(bytes.subarray(from, from + stride), to);
+    else for (let x = 0; x < width; x++) {
+      const pixel = bits === 16 ? source.getUint16(from + x * 2, true) : source.getUint32(from + x * 4, true);
+      for (let i = 0; i < 3; i++) copy[to + x * 3 + i] = channels[i](pixel);
+    }
+  }
+  return copy;
+}
+
 // A book's export: a ZIP of the book's folder as the original keeps it, Baby Book/<name>/ with <name>.babybook and the
 // bitmap of each page whose photo the gallery keeps, every page naming its photo of the folder (§). photos: for each
 // page, its bitmap or null. writer: a ZIP writer of ../shared/browser-file-backup.js (createBackupArchiveWriter),
@@ -224,7 +277,7 @@ export function babyBookArchive(name, pages, photos, writer) {
   writer.add(folder + name + ".babybook", {bytes: writeBabyBook(pages.map((page, index) =>
     ({reference: OWN + bookPhotoName(name, index + 1), caption: page.caption})))});
   photos.forEach((bytes, index) => {
-    if (bytes) writer.add(folder + bookPhotoName(name, index + 1), {bytes});
+    if (bytes) writer.add(folder + bookPhotoName(name, index + 1), {bytes: bookBitmap(bytes)});
   });
   return new Blob(writer.finish(), {type: "application/zip"});
 }

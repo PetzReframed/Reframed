@@ -12,7 +12,7 @@ Below fullness 10, any positive value of Edible can comfort a crying baby (`0x52
 
 ## On the page
 
-[Entry playback](../../../../web/babyz/entry-playback.mjs) includes the separate drawings in room glances and searches. A baby can recognize a class and pick it for ordinary play before knowing its name. A lesson follows the chosen copy while it remains available. The house skips objects held by another baby, stored copies and high chair slots. It leaves the original's extra search among contained sprites open.
+[Entry playback](../../../../web/babyz/entry-playback.mjs) includes the separate drawings in room glances and searches. A baby can recognize a class and pick it for ordinary play before knowing its name. A lesson follows the chosen copy while it remains available, including [one held by the player](teaching-with-food-in-hand.md) or [a playmate](../../voice-recognition.md#teaching-with-a-toy). The house skips stored copies, cribs and high chair slots. It leaves the original's extra search among contained sprites open.
 
 When the player holds up a jar or bowl, the baby checks the offer for a lesson first. Listening for an answer blocks the [ordinary offer test](../../toys.md#the-offer-test) at `0x5566be`. Otherwise a baby can swat the container in the player's hand. A requested food passes the first chance check. Edible above zero adds a second 75 percent chance of leaving it alone (`0x556a29–0x556b0b`). A successful swat runs the container's drop effect and leaves it in the hand (`0x69dfe9–0x69e12b`).
 

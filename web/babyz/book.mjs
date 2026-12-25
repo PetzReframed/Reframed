@@ -9,40 +9,85 @@ import {addPage, appendBookPhoto, BOOK_MENU, BOOK_NAME_LIMIT, BOOK_PAGES, BOOK_W
   buttonStates, CAPTION_LIMIT, changePhoto, CHOOSE_BOOK, COVER, DELETE_PAGE, deletePage, deletePhoto, firstPage,
   fullBook, fullMove, GROUP_PHOTO, inDragStrip, insertPage, keepBook, lastPage, loadBook, MESSAGE, MOVE_PAGE, movePage,
   moveTargets, NAME_BOOK, NEW_CAPTION, nextPage, openBookKey, openingPage, pageLine, pagePhoto, pageState, photoPlace,
-  photoInBooks, PICK_PHOTO, PICK_PROMPTS, picturedBooks,
-  previousPage, readBook, setCaption, storedBookText, typedBookName} from "./book-plan.mjs";
+  PICK_PHOTO, PICK_PORTRAIT, PICK_PROMPTS, picturedBooks, previousPage, readBook, setCaption, snapshotInUse, storedBookText,
+  typedBookName} from "./book-plan.mjs";
 import {dialogPixels} from "./camera-plan.mjs";
-import {gameBitmap, gamePalette} from "./local-files-plan.mjs";
-import {createBabyzPhotoGallery, galleryBitmap, loadShared} from "./photos.mjs";
-import {bookOwners} from "./storage.mjs";
+import {canFramePhoto, saveBitmapAs} from "./camera.mjs";
+import {checkBitmap, PHOTO_BYTES, photoName, portraitBitmap} from "./local-files-plan.mjs";
+import {BABYZ_PHOTO_LIMIT, cameraBitmap, createBabyzPhotoGallery, decodeBitmap, galleryBitmap, galleryBitmapName, loadShared}
+  from "./photos.mjs";
+import {savedPortraitDibs} from "./save-copy.mjs";
+import {bookOwners, HOUSE_SAVE_BYTES} from "./storage.mjs";
 
 const IDS = Object.freeze({art: "babyz-book-art", open: "babyz-book-open", window: "babyz-book",
   photos: "babyz-photos-open"});
 const LABELS = Object.freeze({file: "File", close: "Close", previous: "Previous Page", next: "Next Page"});
 const FONT = "8pt 'MS Sans Serif', Tahoma, sans-serif";
-const NO_PHOTOS = "The Picture Gallery keeps no photo to put in the Baby Book.";
 const FAVORITE = "The photo is a favorite in the Picture Gallery, so it was kept there.";
 
 // A place [left, top, right, bottom] of the window as the position of an element in it.
 const placed = ([left, top, right, bottom]) => ({position: "absolute", left: `${left}px`, top: `${top}px`,
   width: `${right - left}px`, height: `${bottom - top}px`, margin: "0", padding: "0", overflow: "hidden"});
 
+// Fit the whole book or chooser as one piece. Keep its original control rectangles
+// and canvas resolution, and do the inverse transform for the book's hit tests.
+function bookPanel(doc, dialog, top) {
+  Object.assign(dialog.style, {position: "fixed", left: "0", top: "0", right: "auto", margin: "0", padding: "0",
+    maxWidth: "none", maxHeight: "none", transformOrigin: "top left"});
+  let scale, maxX, maxY, moved;
+  function place(left, top) {
+    dialog.style.left = Math.max(0, Math.min(left, maxX)) + "px";
+    dialog.style.top = Math.max(0, Math.min(top, maxY)) + "px";
+  }
+  function fit() {
+    const {clientWidth, clientHeight} = doc.documentElement;
+    const {offsetWidth, offsetHeight} = dialog;
+    scale = Math.min(1, Math.max(1, clientWidth - 8) / offsetWidth, Math.max(1, clientHeight - 8) / offsetHeight);
+    maxX = clientWidth - offsetWidth * scale;
+    maxY = clientHeight - offsetHeight * scale;
+    dialog.style.transform = `scale(${scale})`;
+    if (moved) place(...moved);
+    else place(maxX / 2, Math.min(top, maxY / 2));
+  }
+  return {
+    show() {
+      dialog.show();
+      fit();
+      doc.defaultView.addEventListener("resize", fit);
+    },
+    close() {
+      doc.defaultView.removeEventListener("resize", fit);
+      dialog.close();
+    },
+    move(left, top) {
+      moved = [left, top];
+      place(left, top);
+    },
+    point(event) {
+      const box = dialog.getBoundingClientRect();
+      return [(event.clientX - box.left) / scale, (event.clientY - box.top) / scale];
+    },
+  };
+}
+
 // A small dialog of the page from a template of book-plan.mjs in dialog units, with its title bar as the camera's photo
 // dialog has it. options: caption (the template's own by default), text, items (the list's lines), chosen (the line
 // chosen first), buttons (the template's buttons to show), initial (the button that has the focus). Answers a promise
-// of {button, index, value}: the button pressed, the list's chosen line and the edit box's text.
-function askBox(doc, template, {caption = template.caption, text, items = [], chosen = 0, buttons, initial}) {
+// of the button pressed, the selection, the edit box's text and any chosen file.
+function askBox(doc, template, {caption = template.caption, text, items = [], chosen = 0, buttons, initial, previews,
+  frame = false}) {
   const multiple = template === GROUP_PHOTO;
   const dialog = doc.createElement("dialog");
   dialog.setAttribute("aria-label", caption);
-  Object.assign(dialog.style, {position: "fixed", top: "6rem", left: "0", right: "0", margin: "0 auto", padding: "0",
-    zIndex: "4", font: FONT, color: "#000", background: "#c0c0c0", border: "2px outset #fff"});
+  const panel = bookPanel(doc, dialog, 96);
+  Object.assign(dialog.style, {zIndex: "4", font: FONT, color: "#000", background: "#c0c0c0", border: "2px outset #fff"});
   const title = doc.createElement("p");
   title.textContent = caption;
   Object.assign(title.style, {margin: "0", padding: "2px 4px", background: "#000080", color: "#fff",
     fontWeight: "bold"});
   const client = doc.createElement("div");
   const [, , width, height] = dialogPixels([0, 0, template.width, template.height]);
+  dialog.style.width = `${width}px`;
   Object.assign(client.style, {position: "relative", width: `${width}px`, height: `${height}px`});
   dialog.append(title, client);
   const parts = {};
@@ -52,8 +97,14 @@ function askBox(doc, template, {caption = template.caption, text, items = [], ch
     let node;
     if (name === "text" || name === "prompt") {
       node = doc.createElement("p");
-      node.textContent = text ?? control.text;
+      node.textContent = frame && name === "prompt" ? "8-bit BMP" : control.text ?? text;
       Object.assign(node.style, {whiteSpace: "pre-line", overflowWrap: "anywhere"});
+      if (template === PICK_PHOTO && name === "text") node.style.overflow = "auto";
+    } else if (name === "preview") {
+      node = doc.createElement("canvas");
+      node.width = 200;
+      node.height = 150;
+      node.setAttribute("aria-label", "Portrait preview");
     } else if (name === "list") {
       node = doc.createElement("select");
       node.multiple = multiple;
@@ -101,24 +152,53 @@ function askBox(doc, template, {caption = template.caption, text, items = [], ch
         parts.ok.disabled = false;
       });
     }
-    function finish(button) {
+    function finish(button, file) {
       if (multiple) {
         const indices = selection();
         if (button === "ok" && !indices.length) return;
-        dialog.close();
+        panel.close();
         dialog.remove();
         resolve({button, indices, caption: parts.caption.value});
         return;
       }
       // OK answers a chosen line where the box has a list (the original's OK does nothing without one).
-      if (button === "ok" && parts.list && parts.list.selectedIndex < 0) return;
-      if (button === "ok" && parts.edit && parts.ok.disabled) return;
-      dialog.close();
+      if (button === "ok" && (parts.ok.disabled || parts.list?.selectedIndex < 0)) return;
+      panel.close();
       dialog.remove();
-      resolve({button, index: parts.list?.selectedIndex ?? -1, value: parts.edit?.value ?? ""});
+      resolve({button, index: parts.list?.selectedIndex ?? -1, value: parts.edit?.value ?? "", file});
     }
     for (const name of buttons) parts[name].addEventListener("click", () => finish(name));
     parts.list?.addEventListener("dblclick", () => finish("ok"));
+    if (parts.preview) {
+      const canvas = parts.preview, context = canvas.getContext("2d");
+      const preview = () => {
+        const image = previews[parts.list.selectedIndex];
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        if (image) context.drawImage(image, ...photoPlace(image.width, image.height, canvas.width, canvas.height));
+      };
+      parts.list.addEventListener("change", preview);
+      preview();
+    }
+    if (parts.browse) {
+      const picker = doc.createElement("input");
+      picker.type = "file";
+      picker.accept = frame ? ".bmp,image/bmp" : ".bmp,image/bmp,.baby";
+      picker.hidden = true;
+      client.append(picker);
+      parts.browse.addEventListener("click", () => picker.click());
+      picker.addEventListener("change", () => {
+        if (picker.files?.length) finish("browse", picker.files[0]);
+      });
+      if (!items.length) {
+        const empty = doc.createElement("option");
+        empty.textContent = "No saved photos";
+        parts.list.append(empty);
+        parts.list.disabled = parts.ok.disabled = true;
+      } else if (chosen < 0) {
+        parts.ok.disabled = true;
+        parts.list.addEventListener("change", () => { parts.ok.disabled = parts.list.selectedIndex < 0; });
+      }
+    }
     if (parts.edit) {
       parts.ok.disabled = true;
       parts.edit.addEventListener("input", () => { parts.ok.disabled = typedBookName(parts.edit.value) === null; });
@@ -131,15 +211,16 @@ function askBox(doc, template, {caption = template.caption, text, items = [], ch
     dialog.addEventListener("keydown", event => {
       if (event.key === "Escape" && dismiss) finish(dismiss);
     });
-    dialog.show();
-    (parts.edit ?? parts.list ?? parts[initial ?? buttons[0]]).focus?.();
+    panel.show();
+    (parts.list?.disabled ? parts.browse : parts.edit ?? parts.list ?? parts[initial ?? buttons[0]]).focus?.();
   });
 }
 
 // options: storage, the page's localStorage; indexedDB; say(text), the page's status line; load(name), a module of the
 // game's server's /shared/ (photos.mjs); download(file), the page's download; babyName(), the name of the page's baby,
-// or null. Answers null where the page carries no book artwork, otherwise the book controls.
-export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, download, babyName = () => null}) {
+// or null. A stock house supplies its active and first roster IDs and the current starter identity.
+// Answers null where the page carries no book artwork, otherwise the book controls.
+export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, download, babyName = () => null, house}) {
   const art = doc.getElementById(IDS.art);
   if (!art) return null;
   const bitmaps = new Map(Array.from(art.children, image => [Number(image.dataset.bookBitmap), image]));
@@ -169,7 +250,8 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
     } catch {
       // Without the page's storage only the page's baby is listed.
     }
-    const own = babyName();
+    // The roster already has the latest name after a rename in another tab.
+    const own = !house && babyName();
     if (own) names.add(own);
     names.delete("");
     return [...names];
@@ -180,8 +262,9 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
   function makeWindow() {
     const dialog = doc.createElement("dialog");
     dialog.id = IDS.window;
-    Object.assign(dialog.style, {position: "fixed", top: "1rem", left: "0", right: "0", margin: "0 auto", padding: "0",
-      border: "0", overflow: "hidden", zIndex: "3", width: `${BOOK_WINDOW.width}px`, height: `${BOOK_WINDOW.height}px`,
+    const panel = bookPanel(doc, dialog, 16);
+    Object.assign(dialog.style, {border: "0", overflow: "hidden", zIndex: "3",
+      width: `${BOOK_WINDOW.width}px`, height: `${BOOK_WINDOW.height}px`,
       background: "transparent", color: "#000", font: FONT});
     const layer = (rect, ...nodes) => {
       const holder = doc.createElement("div");
@@ -190,7 +273,7 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
       dialog.append(holder);
       return holder;
     };
-    layer(BOOK_WINDOW.background.rect, picture(BOOK_WINDOW.background.bitmap));
+    layer(BOOK_WINDOW.background.rect, picture(BOOK_WINDOW.background.bitmap)).style.touchAction = "none";
     const buttons = {};
     for (const [button, {rect, bitmaps: [rest, lit, pressed]}] of Object.entries(BOOK_WINDOW.buttons)) {
       const node = doc.createElement("button");
@@ -216,6 +299,13 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
     photo.setAttribute("aria-label", "The page's photo");
     Object.assign(photo.style, placed(BOOK_WINDOW.photo));
     dialog.append(photo);
+    // Bitmap 205 leaves 35 pixels free at the bottom of the photo rectangle.
+    const find = doc.createElement("button");
+    find.type = "button";
+    Object.assign(find.style, placed([left, bottom - 32, right, bottom]), {font: "14px Tahoma, sans-serif",
+      textOverflow: "ellipsis", whiteSpace: "nowrap"});
+    find.addEventListener("click", () => run(() => command("change")));
+    dialog.append(find);
     layer(BOOK_WINDOW.lineBack.rect, picture(BOOK_WINDOW.lineBack.bitmap));
     const text = (rect, weight) => {
       const node = doc.createElement("p");
@@ -231,6 +321,7 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
       color: "#000", font: "14pt 'MS Sans Serif', Tahoma, sans-serif", boxSizing: "border-box"});
     dialog.append(caption);
     const line = text(BOOK_WINDOW.line, 600), title = text(BOOK_WINDOW.title, 700);
+    title.style.touchAction = "none";
     const menu = doc.createElement("div");
     menu.setAttribute("role", "menu");
     menu.hidden = true;
@@ -243,40 +334,38 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
     // The pointer: the buttons light under it and act when pressed, and the strip along the top drags the window
     // (update_bitmapped_buttons, VA 0x4ff79d; on_left_mouse_button_down, VA 0x4ff6d2).
     let drag = null;
-    const spot = event => {
-      const box = dialog.getBoundingClientRect();
-      return [event.clientX - box.left, event.clientY - box.top];
-    };
-    const outside = event => menu.contains(event.target) || event.target === caption;
+    const outside = event => menu.contains(event.target) || event.target === caption || event.target === find;
     dialog.addEventListener("pointermove", event => {
       if (drag) {
-        dialog.style.left = `${drag.left + event.clientX - drag.x}px`;
-        dialog.style.top = `${drag.top + event.clientY - drag.y}px`;
+        if (drag.id === event.pointerId) panel.move(drag.left + event.clientX - drag.x, drag.top + event.clientY - drag.y);
         return;
       }
-      pointer = outside(event) ? [-1, -1] : spot(event);
+      pointer = outside(event) ? [-1, -1] : panel.point(event);
       showButtons(false);
     });
     dialog.addEventListener("pointerdown", event => {
       if (menu.contains(event.target)) return;
       menu.hidden = true;
-      if (event.button !== 0 || outside(event)) return;
-      pointer = spot(event);
+      if (drag || event.isPrimary === false || event.button !== 0 || outside(event)) return;
+      pointer = panel.point(event);
       const button = Object.keys(BOOK_WINDOW.buttons).find(name => buttonStates(...pointer, true, state())[name] === 2);
       if (button) {
         run(() => press(button));
         showButtons(true);
       } else if (inDragStrip(...pointer)) {
+        event.preventDefault();
         const box = dialog.getBoundingClientRect();
-        drag = {x: event.clientX, y: event.clientY, left: box.left, top: box.top};
-        Object.assign(dialog.style, {left: `${box.left}px`, top: `${box.top}px`, right: "auto", margin: "0"});
+        drag = {id: event.pointerId, x: event.clientX, y: event.clientY, left: box.left, top: box.top};
         dialog.setPointerCapture?.(event.pointerId);
       }
     });
-    dialog.addEventListener("pointerup", () => {
-      drag = null;
-      showButtons(false);
-    });
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+      dialog.addEventListener(type, event => {
+        if (drag && drag.id !== event.pointerId) return;
+        drag = null;
+        showButtons(false);
+      });
+    }
     dialog.addEventListener("pointerleave", () => {
       if (drag) return;
       pointer = [-1, -1];
@@ -289,7 +378,7 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
     dialog.addEventListener("keydown", event => {
       if (event.key === "Escape") menu.hidden = true;
     });
-    return {dialog, buttons, cover, page, photo, caption, line, title, menu};
+    return {dialog, panel, buttons, cover, page, photo, find, caption, line, title, menu};
   }
 
   const state = () => pageState(pages.length, at);
@@ -309,6 +398,9 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
     view.line.textContent = pageLine(pages.length, at);
     view.cover.hidden = at >= 0;
     view.page.hidden = view.photo.hidden = at < 0;
+    const missing = pages[at]?.missing;
+    view.find.hidden = !missing;
+    view.find.title = view.find.textContent = missing ? "Find " + missing + "..." : "";
     view.caption.hidden = !shown.caption;
     view.caption.value = shown.caption ? pages[at].caption : "";
     // aria-disabled rather than disabled, so that the pointer's events over the button still reach the window.
@@ -316,6 +408,18 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
     view.buttons.next.node.setAttribute("aria-disabled", String(!shown.next));
     showButtons(false);
     drawPhoto();
+  }
+  // A book page and an existing picture frame can draw the same gallery photo.
+  async function galleryImage(shelf, item) {
+    if (item.format === "bmp") return galleryBitmap(doc, shelf, item);
+    const {width, height, rgba} = await shelf.pixels(item);
+    const source = doc.createElement("canvas");
+    source.width = width;
+    source.height = height;
+    const own = source.getContext("2d"), data = own.createImageData(width, height);
+    data.data.set(rgba);
+    own.putImageData(data, 0, 0);
+    return source;
   }
   // The page's photo at its place, or bitmap 205 for a photo the gallery no longer keeps.
   async function drawPhoto() {
@@ -325,29 +429,15 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
     const page = pages[at];
     let bitmap;
     try {
-      const shelf = await getGallery();
-      const item = pagePhoto(page, (await shelf.items()).filter(entry => entry.kind === "photo"));
-      let source, width, height;
-      if (item?.format === "bmp") {
-        source = bitmap = await galleryBitmap(doc, shelf, item);
-        ({width, height} = source);
-      } else if (item) {
-        const pixels = await shelf.pixels(item);
-        ({width, height} = pixels);
-        source = doc.createElement("canvas");
-        source.width = width;
-        source.height = height;
-        const own = source.getContext("2d"), data = own.createImageData(width, height);
-        data.data.set(pixels.rgba);
-        own.putImageData(data, 0, 0);
-      } else {
-        source = bitmaps.get(BOOK_WINDOW.missing);
-        await source.decode?.();
-        ({width, height} = source);
-      }
+      const shelf = page.photo && await getGallery();
+      const item = shelf && pagePhoto(page, (await shelf.items()).filter(entry => entry.kind === "photo"));
+      if (turn !== drawing) return;
+      if (item) bitmap = await galleryImage(shelf, item);
+      const source = bitmap ?? bitmaps.get(BOOK_WINDOW.missing);
+      if (!item) await source.decode?.();
       if (turn !== drawing) return;
       context.imageSmoothingEnabled = false;
-      context.drawImage(source, ...photoPlace(width, height, canvas.width, canvas.height));
+      context.drawImage(source, ...photoPlace(source.width, source.height, canvas.width, canvas.height));
     } catch (error) {
       if (turn === drawing) say("The page's photo could not be shown: " + error.message);
     } finally {
@@ -388,21 +478,115 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
   const question = (text, caption) => askBox(doc, MESSAGE, {caption, text, buttons: ["yes", "no"], initial: "no"})
     .then(answer => answer.button === "yes");
 
-  // A photo of the Picture Gallery for a page, chosen in a box with the prompt of the original's file box, or null.
-  async function pick(prompt) {
-    const shelf = await getGallery();
-    const photos = (await shelf.items()).filter(item => item.kind === "photo");
-    if (!photos.length) {
-      say(NO_PHOTOS);
-      return null;
+  // A saved portrait is just a source for a photo. Neither the baby's identity
+  // nor the filename belongs in the gallery or determines which book gets it.
+  async function choosePortrait(save) {
+    const dibs = savedPortraitDibs(save), choices = [];
+    try {
+      for (const [index, dib] of dibs.entries()) {
+        if (!dib) continue;
+        const bytes = portraitBitmap(dib);
+        try {
+          const preview = await decodeBitmap(doc, bytes);
+          choices.push({label: index ? "Second portrait" : "First portrait", bytes, preview});
+        } catch {
+          // A damaged or oversized portrait need not hide the other picture.
+        }
+      }
+      if (!choices.length) throw new Error("No portrait in this .baby file could be shown.");
+      const warning = choices.length < dibs.length ? "One portrait could not be shown. " : "";
+      const answer = await askBox(doc, PICK_PORTRAIT, {buttons: ["ok", "cancel"],
+        text: warning + "Use this photo in the book and gallery? The baby stays in the file.",
+        items: choices.map(item => item.label), previews: choices.map(item => item.preview)});
+      if (answer.button !== "ok") return null;
+      const {label, bytes} = choices[answer.index];
+      return {name: label + ".bmp", bytes};
+    } finally {
+      for (const {preview} of choices) preview.close?.();
     }
-    const answer = await askBox(doc, PICK_PHOTO, {text: prompt, items: photos.map(item => item.label || item.name),
-      buttons: ["ok", "cancel"]});
-    if (answer.button !== "ok") return null;
-    const chosen = photos[answer.index];
-    if ((await shelf.items()).some(item => item.key === chosen.key && item.id === chosen.id)) return chosen;
+  }
+
+  async function selectedPhoto(file) {
+    const save = /\.baby$/i.test(file.name);
+    const filename = save ? null : photoName(file.name);
+    if (save && (!file.size || file.size > HOUSE_SAVE_BYTES)) throw new Error("Choose a .baby file up to 1 MiB.");
+    if (!save && file.size > PHOTO_BYTES) throw new Error("Choose a Windows bitmap up to 16 MB.");
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (bytes.length !== file.size) throw new Error("The whole " + (save ? ".baby file" : "bitmap") + " could not be read.");
+    if (save) return choosePortrait(bytes);
+    checkBitmap(bytes);
+    return {name: filename, bytes};
+  }
+
+  // Add, Insert and Change open the original file chooser (0x500ee1, 0x500d22, 0x501146).
+  // Keep a chosen file under a free name, just as File Manager does for an incoming book.
+  async function pickedBitmap(shelf, file) {
+    const bitmap = await selectedPhoto(file);
+    if (!bitmap) return null;
+    const photos = new Map((await shelf.items()).filter(item => item.kind === "photo").map(item => [item.key, item]));
+    const target = await galleryBitmapName(bitmap, photos, load);
+    const existing = photos.get(target.toLowerCase());
+    if (existing) return existing;
+    if (photos.size >= BABYZ_PHOTO_LIMIT) {
+      throw new Error("The Picture Gallery is full. Choose a saved photo or delete one in the gallery first.");
+    }
+    if (unsavedCaption || storedBookText(storage, name) !== savedText) {
+      throw new Error("This Baby Book changed. Check its latest pages and try again.");
+    }
+    const kept = await shelf.keep({name: target, bytes: bitmap.bytes});
+    say(`The Picture Gallery keeps this photo as ${kept.name}.`);
+    return kept;
+  }
+
+  async function pick(prompt, missing) {
+    const shelf = await getGallery();
+    const photos = (await shelf.items()).filter(item => item.kind === "photo" && (!missing || !item.damaged));
+    // A filename can suggest a picture, never establish its identity. Let the player
+    // choose a different file and recheck the gallery key and content after the choice.
+    const suggested = missing ? photos.findIndex(item => item.key === missing.toLowerCase()) : 0;
+    const items = photos.map(item => missing ? item.name : item.label || item.name);
+    const answer = await askBox(doc, PICK_PHOTO, {text: missing ? "Find " + missing : prompt, items,
+      chosen: suggested, buttons: ["ok", "cancel"]});
+    if (answer.button === "cancel") return null;
+    const chosen = answer.file ? await pickedBitmap(shelf, answer.file) : photos[answer.index];
+    if (!chosen) return null;
+    if ((await shelf.items()).some(item => item.key === chosen.key && item.id === chosen.id &&
+        (!missing || !item.damaged))) return chosen;
     say("That photo was removed or changed. Choose a photo again.");
     return null;
+  }
+  // DoLoadPictureDialog (0x522319) starts in BabyPix. A frame also accepts
+  // a file directly, even if the gallery cannot open or keep another photo.
+  doc.addEventListener("babyz-select-picture", ({detail}) => {
+    detail.choice = busy ? null : selectPicture(detail.available);
+  });
+  async function selectPicture(available) {
+    busy = true;
+    try {
+      let shelf, photos = [], text = "Choose a saved photo or an indexed 8-bit BMP file.";
+      try {
+        shelf = await getGallery();
+        photos = (await shelf.items()).filter(item => item.kind === "photo" && canFramePhoto(item));
+      } catch {
+        text = "The Picture Gallery is unavailable. Choose an indexed 8-bit BMP file.";
+      }
+      if (!available()) return;
+      const items = photos.map(item => item.label ? item.label + " (" + item.name + ")" : item.name);
+      const answer = await askBox(doc, PICK_PHOTO, {frame: true, caption: "Select a Picture", text, items,
+        buttons: ["ok", "cancel"]});
+      if (answer.button === "cancel" || !available()) return;
+      if (answer.file) return {file: answer.file};
+      const photo = photos[answer.index];
+      if (!(await shelf.items()).some(item => item.key === photo.key && item.id === photo.id && canFramePhoto(item))) {
+        say("That photo was removed or changed. Choose a photo again.");
+        return;
+      }
+      return {bitmap: await galleryImage(shelf, photo)};
+    } catch (error) {
+      say("The picture could not be opened. " + error.message);
+    } finally {
+      busy = false;
+    }
   }
   // delete_page (VA 0x4fee7b) and on_change_photo (VA 0x501146) ask about the
   // snapshot file. Only offer deletion once the book no longer needs it.
@@ -411,9 +595,9 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
     if (!apply(result) || !page.photo?.own) return;
     const shelf = await getGallery();
     const item = pagePhoto(page, (await shelf.items()).filter(entry => entry.kind === "photo"));
-    if (!item || photoInBooks(storage, item) || !await question(deletePhoto(item.name), BOX_CAPTIONS.deletePhoto)) return;
-    if (photoInBooks(storage, item)) {
-      say("The photo was kept in the Picture Gallery because another Baby Book page may need it.");
+    if (!item || snapshotInUse(storage, item) || !await question(deletePhoto(item.name), BOX_CAPTIONS.deletePhoto)) return;
+    if (snapshotInUse(storage, item)) {
+      say("The photo was kept in the Picture Gallery because a Baby Book page or picture frame may need it.");
       return;
     }
     const removed = await shelf.remove(item);
@@ -425,18 +609,7 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
   async function exportBitmap(shelf, item) {
     const colors = doc.getElementById("babyz-photo-palette")?.dataset.palette;
     if (item.format !== "jxl" || !colors) return (await shelf.download(item, "bmp")).bytes;
-    const palette = gamePalette(colors), available = new Set();
-    for (let i = 0; i < palette.length; i += 4) {
-      available.add(palette[i + 2] << 16 | palette[i + 1] << 8 | palette[i]);
-    }
-    const {width, height, rgba} = await shelf.pixels(item);
-    for (let i = 0; i < rgba.length; i += 4) {
-      if (!available.has(rgba[i] << 16 | rgba[i + 1] << 8 | rgba[i + 2])) {
-        const {browserPictureGalleryBmp} = await load("browser-picture-gallery.js");
-        return browserPictureGalleryBmp(width, height, rgba);
-      }
-    }
-    return gameBitmap(width, height, rgba, palette);
+    return cameraBitmap(await shelf.pixels(item), colors, load);
   }
 
   const commands = {
@@ -463,18 +636,18 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
       if (answer.button === "ok") return apply(movePage(pages, at, targets[answer.index].to));
     },
     async change() {
-      const item = await pick(PICK_PROMPTS.change);
+      const item = await pick(PICK_PROMPTS.change, pages[at].missing);
       if (!item || pagePhoto(pages[at], [item])) return;
       return replacePage(changePhoto(pages, at, {key: item.key, id: item.id, own: false}));
     },
-    // Export Photo to Disk downloads the page's photo as a bitmap, as the original copies its bitmap file.
+    // on_export_photo asks for a destination (string 7875) before copying the bitmap.
     async export() {
       const shelf = await getGallery();
       const item = pagePhoto(pages[at], (await shelf.items()).filter(entry => entry.kind === "photo"));
       if (!item) return;
       const bytes = await exportBitmap(shelf, item);
-      const File = doc.defaultView?.File ?? globalThis.File;
-      download(new File([bytes], item.name.replace(/\.[^.]*$/, "") + ".bmp", {type: "image/bmp"}));
+      await saveBitmapAs(doc, bytes, download, {caption: "Please specify file to export the photo to",
+        suggested: item.name.replace(/\.[^.]*$/, "") + ".bmp"});
     },
     previous: () => turn(previousPage(pages.length, at)),
     next: () => turn(nextPage(pages.length, at)),
@@ -483,7 +656,7 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
     close() {
       unsavedCaption = false;
       view.menu.hidden = true;
-      view.dialog.close();
+      view.panel.close();
     },
   };
   // A command the page allows now, one at a time.
@@ -510,7 +683,7 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
   }
   function menuItems(holder, entries) {
     holder.replaceChildren?.();
-    const shown = state().menu;
+    const shown = state().menu, touch = doc.defaultView.matchMedia?.("(pointer: coarse)").matches;
     for (const entry of entries) {
       if (!entry) {
         holder.append(doc.createElement("hr"));
@@ -522,6 +695,7 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
       node.textContent = entry.text;
       Object.assign(node.style, {display: "block", width: "100%", textAlign: "left", font: "inherit",
         border: "0", background: "transparent", padding: "2px 16px"});
+      if (touch) node.style.minHeight = "36px";
       if (entry.items) {
         const wrap = doc.createElement("div"), list = doc.createElement("div");
         list.setAttribute("role", "menu");
@@ -531,7 +705,8 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
         menuItems(list, entry.items);
         node.setAttribute("aria-haspopup", "menu");
         node.addEventListener("click", () => { list.hidden = !list.hidden; });
-        node.addEventListener("pointerenter", () => { list.hidden = false; });
+        // A tap also sends pointerenter. Only a mouse hover should open before the click.
+        node.addEventListener("pointerenter", event => { if (event.pointerType === "mouse") list.hidden = false; });
         wrap.style.position = "relative";
         wrap.append(node, list);
         holder.append(wrap);
@@ -576,7 +751,7 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
     pages = kept;
     at = page ?? openingPage(pages.length);
     render();
-    if (!view.dialog.open) view.dialog.show();
+    if (!view.dialog.open) view.panel.show();
   }
   // Open Baby Book...: one book opens at once, more are chosen from the list (ChooseBabyBook, VA 0x501ee4).
   async function open() {
@@ -594,7 +769,10 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
     busy = true;
     try {
       if (unsavedCaption && !saveCaption()) return;
-      const pictured = adoptions && picturedBooks(storage, adoptions);
+      // A single portrait of the active resident needs the same rename checks as
+      // a group shot. Prepared pages can still have a book without a roster.
+      const ids = adoptions ?? (house && [house.active]);
+      const pictured = ids && picturedBooks(storage, ids, house);
       let owners = pictured ?? [babyName() || typed], caption = NEW_CAPTION;
       if (owners.length > 1) {
         const items = owners.slice().sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
@@ -609,7 +787,7 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
         owners = [typed];
       }
       function checkNames() {
-        if (pictured && picturedBooks(storage, adoptions).some((owner, index) => owner !== pictured[index])) {
+        if (pictured && picturedBooks(storage, ids, house).some((owner, index) => owner !== pictured[index])) {
           throw new Error("A baby in this photo was renamed. Choose the books again.");
         }
       }

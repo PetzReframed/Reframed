@@ -1,5 +1,5 @@
 """Compare adoption with rebuilt stock data or an installation. Only the instruction checks need Babyz.exe."""
-from base64 import b64encode
+from base64 import b64decode, b64encode
 from itertools import islice
 import json
 import os
@@ -25,6 +25,7 @@ from tools.babyz.doll_model import texture_entry
 from tools.babyz.entry_animation import frame_poses
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.pose_preview import appearance_eyes
+from tools.babyz.voice_words import voice_words
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 EXE_CODE = (
@@ -183,10 +184,34 @@ class InstalledAdoptionTests(unittest.TestCase):
             self.assertEqual(read(pointer, 24).split(b"\0")[0], f"\\ptzfiles\\baby\\{label.lower()}.lnz".encode("ascii"))
 
 
+def stock_headshot(game, module):
+    colors = indexed_bitmap(PeFile(game / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
+    sections = baby_sections(module, colors)
+    pose = [int(value) for line in sections["head shot"] for value in numbers(line)]
+    # The house already carries this frame in the transition to crawling (test_installed_crawl.py).
+    # Convert just that pose, two garments and the adoption forms without preparing a page.
+    number = pose[0]
+    poses = frame_poses(module, [number])
+    stock = live_frames(module, colors, {number: poses[0]}, sections)
+    _, stock["lidColors"] = appearance_eyes(sections, [numbers(row) for row in sections["ballz info"]], colors)
+    garments = read_garments(game, ["White Diaper", "Yellow Socks"])
+    if set(garments) != {"White Diaper", "Yellow Socks"}:
+        raise AssertionError("Missing garments for the stock portrait comparison")
+    stock["clothing"] = clothing_form(module, colors, garments, [], sections)
+    candidate = {"frames": [number], "poses": poses}
+    stock["appearances"] = house_appearances(module, colors, candidate, stock)
+    return packed_form(stock), colors, pose
+
+
 @unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the rebuilt Babyz source folder or an installation.")
 class RebuiltAdoptionTests(AppearanceCacheChecks, TransferChecks, unittest.TestCase):
     def test_stock_adoption_keeps_appearance_and_empty_word_list(self):
-        self.check_transfer(PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll"), APPEARANCES[-1], [])
+        game = Path(GAME_DIR)
+        module = PeFile(game / "Resource/BabyzRez.dll")
+        model, _, _ = stock_headshot(game, module)
+        primary, retake = self.check_transfer(module, APPEARANCES[-1], [], model=model)
+        _, dependent = self.check_transfer(module, APPEARANCES[0], [], model=model)
+        self.check_played_pair(primary, dependent, retake, voice_words(game))
 
     def test_cache_rows_match_all_converted_stock_adoption_forms(self):
         module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
@@ -293,7 +318,9 @@ class RebuiltAdoptionTests(AppearanceCacheChecks, TransferChecks, unittest.TestC
         details = {name: item["details"] for name, item in house["forms"].items()}
         self.assertEqual({row["start"] for row in details.values()}, {138})
         self.assertEqual(sum(len(row["hair"][1]) for row in details.values()), 63)
-        self.assertLessEqual(len(house["textures"]), 17)
+        self.assertLessEqual(len(house["textures"]), 18)
+        clear = house["textures"][house["textureNames"].index("CLEAR")]
+        self.assertEqual({clear["colors"][i] for i in b64decode(clear["pixels"])}, {-1})
         self.assertLess(sum(len(bitmap["pixels"]) for bitmap in house["textures"]), 400_000)
         self.assertEqual(len(set(house["textureNames"])), len(house["textures"]))
         for name, entry in zip(house["textureNames"], house["textures"], strict=True):
@@ -332,7 +359,7 @@ class RebuiltAdoptionTests(AppearanceCacheChecks, TransferChecks, unittest.TestC
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createHash} from "node:crypto";
-import {adoptionPortrait, houseAppearance} from "./web/babyz/live-models.mjs";
+import {adoptionPortrait, drawBabyFrame, houseAppearance} from "./web/babyz/live-models.mjs";
 import {adoptionLinez} from "./web/babyz/adoption-cache.mjs";
 import {savedBabyLayout} from "./web/babyz/save-layout.mjs";
 import {fullBaby} from "./tests/babyz/kept-baby-fixture.mjs";
@@ -358,6 +385,25 @@ for (const [name, {form}] of Object.entries(source.appearances.forms)) {
   assert.deepEqual(materials.thinFat, [...form.thinFat].sort(([a], [b]) => a - b));
   const restored = houseAppearance(source, name, materials, 20);
   assert.deepEqual(restored.thinFat, materials.thinFat);
+  assert.deepEqual(materials.omissions.filter(i => i >= 124 && i < 130), [124, 125, 126, 127, 128, 129]);
+  const teeth = houseAppearance(source, name,
+    {...materials, omissions: materials.omissions.filter(i => i < 124 || i >= 130)}, 20);
+  assert.deepEqual(teeth.balls.slice(124, 130).map(ball => ball.shown), [true, true, false, false, false, false]);
+  assert.deepEqual(teeth.attached[124], materials.added[4].slice(0, 4));
+  assert.deepEqual(teeth.attached[125], materials.added[5].slice(0, 4));
+  assert.ok(teeth.head.balls.includes(124) && teeth.head.balls.includes(125));
+  const clear = source.appearances.textures[source.appearances.textureNames.indexOf("CLEAR")];
+  assert.equal(teeth.textures[teeth.balls[124].texture], clear);
+  if (name === "AB") {
+    // The adoption forms have no tooth line. Add CU's upper-right connection and open the mouth.
+    const line = {start: 124, end: 125, fill: 15, left: -1, right: -1,
+                  startWidth: 100, endWidth: 100, outline: 1, fuzz: -1, mode: 0};
+    const joined = houseAppearance(source, name, {...materials, lines: [...materials.lines, line],
+      omissions: materials.omissions.filter(i => i !== 124 && i !== 125)}, 20);
+    const pixels = model => Buffer.from(drawBabyFrame(model, 4906, null, -16, null, "4906:4664").data);
+    assert(pixels(restored).equals(pixels(teeth)));
+    assert(!pixels(restored).equals(pixels(joined)));
+  }
   const copy = adoptionPortrait(restored, 0, {fatness: 50});
   assert(Buffer.from(copy.data).equals(Buffer.from(portrait.data)), name + " reimported portrait");
   if (name === "AB") {
@@ -393,25 +439,14 @@ for (const seed of [1, 2, 3, 1]) {
     def test_the_saved_headshot_draws_from_the_packed_stock_frame_for_every_appearance(self):
         game = Path(GAME_DIR)
         module = PeFile(game / "Resource/BabyzRez.dll")
-        colors = indexed_bitmap(PeFile(game / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
-        sections = baby_sections(module, colors)
-        pose = [int(value) for line in sections["head shot"] for value in numbers(line)]
+        stock, colors, pose = stock_headshot(game, module)
         self.assertEqual(pose, [1123, -43, 0, -1, 43, 7, 0, 32, 32, 26, 26, 1, -2])
-        # The house already carries this frame in the transition to crawling (test_installed_crawl.py).
-        # Convert just that pose, the base diaper and the adoption forms without preparing a page.
-        number = pose[0]
-        poses = frame_poses(module, [number])
-        stock = live_frames(module, colors, {number: poses[0]}, sections)
-        _, stock["lidColors"] = appearance_eyes(sections, [numbers(row) for row in sections["ballz info"]], colors)
-        garments = read_garments(game, ["White Diaper"])
-        self.assertIn("White Diaper", garments)
-        stock["clothing"] = clothing_form(module, colors, garments, [], sections)
-        candidate = {"frames": [number], "poses": poses}
-        stock["appearances"] = house_appearances(module, colors, candidate, stock)
         script = """
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {babyHeadshot, drawRosterPortrait} from "./web/babyz/live-models.mjs";
+import {savedBabyLayout} from "./web/babyz/save-layout.mjs";
+import {fullBaby} from "./tests/babyz/kept-baby-fixture.mjs";
 const source = {textContent: readFileSync(0, "utf8")};
 const stock = JSON.parse(source.textContent);
 const doc = {getElementById: id => id === "baby-live" ? source : id === "baby-eyes" ? {dataset: stock.lidColors} : null};
@@ -428,12 +463,21 @@ for (const appearance of ["", ...Object.keys(stock.appearances.forms)]) {
   assert.equal(context.image.data[(75 * 200 + 100) * 4 + 3], 255);
   const dib = babyHeadshot(stock, options);
   assert.equal(dib?.length, 31064, appearance || "CU");
+  const shot = rows => {
+    const cacheText = ["[Head Shot]", ...rows, ""].join("\\n");
+    const {materials} = savedBabyLayout(fullBaby({cacheText}));
+    return babyHeadshot(stock, {...options, materials});
+  };
+  assert.deepEqual(shot([1123, -43, 0, -1, 43, 7, 0, "32, 32", "26, 26", "1, -2"]), dib);
+  const changed = shot([1123, -30, 4, 0, 32, 1, 2, "12, 80", "-8, 16", "-3, 0"]);
+  assert.equal(changed?.length, 31064, appearance || "CU");
+  assert(!Buffer.from(changed).equals(dib), appearance || "CU");
   process.stdout.write(dib);
 }
 assert.equal(typeof stock.frames[1123].frame, "string");
 """
         result = subprocess.run([os.environ.get("NODE") or "node", "--input-type=module", "-e", script],
-                                input=json.dumps(packed_form(stock)).encode(), stdout=subprocess.PIPE,
+                                input=json.dumps(stock).encode(), stdout=subprocess.PIPE,
                                 cwd=Path(__file__).resolve().parents[2], check=True, timeout=15)
         self.assertEqual(len(result.stdout), (1 + len(APPEARANCES)) * 31064)
         for index, name in enumerate(("CU", *APPEARANCES)):
@@ -471,6 +515,11 @@ assert.equal(typeof stock.frames[1123].frame, "string");
         paint = [" ".join(f"{v:g}" for v in numbers(row)) for row in sections["paint ballz"]]
         # The first strand keeps its parent but changes offset, color, size and stock texture.
         sections["add ball"][18] = f"63 12 -92 -10 17 244 0 1 0 -1 17 8 0 {len(sections['texture list']) - 1}"
+        # Two extra curls turn with the head. One inherits the parent's area.
+        end = 120 + len(sections["add ball"])
+        sections["add ball"].extend(["63 12 -95 -15 18 244 0 1 0 -1 18 8 0 -1 -1",
+                                     "63 28 -110 -15 17 244 0 2 0 -1 12 0 0 -1 -1"])
+        sections["linez"].append(f"{end} {end + 1} 1 18 -1 -1 70 80 -1 0")
         added = [" ".join(f"{v:g}" for v in numbers(row)) for row in sections["add ball"]]
         sections["omissions"].extend(["37", "139"])
         # Attach lashes to the existing brows and recolor a connecting line.
@@ -479,17 +528,22 @@ assert.equal(typeof stock.frames[1123].frame, "string");
         lines = [" ".join(f"{v:g}" for v in numbers(row)) for row in sections["linez"]]
         # A compatible save can also change spacing, radii and the default line order independently.
         sections["default scales"] = ["90", "115"]
+        sections["no texture rotate"] = ["38", "138"]
+        sections["head enlargement"] = ["105", "10"]
+        sections["feet enlargement"] = ["90", "-10"]
         sections["draw linez before ballz"] = ["0"]
         sections["draw small balls"] = ["0"]
         sections["head rotation limits"] = ["-12 16"]
         sections["head tilt limits"] = ["-8 5"]
-        sections["move"] = ["35 0 -3 5 35", "36 0 -3 5", "68 0 -3 5", "69 0 -3 5", "63 -7 1 0"]
+        sections["move"] = ["35 0 -3 5 63", "36 0 -3 5", "68 0 -3 5", "69 0 -3 5", "63 -7 1 0"]
         sections["project ball"] = ["93 121 250", "4 63 94"]
         reference = packed_form(live_frames(module, colors, {0: poses[0]}, sections))
         cache = ("[Texture List]\n" + "\n".join(sections["texture list"]) + "\n[Ballz Info]\n" +
                  "\n".join(sections["ballz info"]) + "\n[256 Eyelid Color]\n41\n[Paint Ballz]\n" +
                  "\n".join(paint) + "\n[Add Ball]\n" + "\n".join(added) + "\n[Linez]\n" +
                  "\n".join(lines) + "\n[Eyelash Info]\n" + "\n".join(sections["eyelash info"]) +
+                 "\n[No Texture Rotate]\n38\n138" +
+                 "\n[Head Enlargement]\n105\n10\n[Feet Enlargement]\n90\n-10" +
                  "\n[Default Scales]\n90\n115\n[Draw Linez Before Ballz]\n0\n[Draw Small Balls]\n0\n" +
                  "[Head Rotation Limits]\n-12 16\n[Head Tilt Limits]\n-8 5\n[Omissions]\n" +
                  "\n".join(sections["omissions"]) + "\n[Move]\n" + "\n".join(sections["move"]) +
@@ -510,6 +564,11 @@ assert.notEqual(variationSeed, seed);
 assert.equal(variationSeed, 1);
 const shown = houseAppearance(house, appearance, materials, variationSeed);
 assert.deepEqual(shown.scales, reference.scales);
+assert.deepEqual(shown.fixedTextures, [38, 138]);
+assert.deepEqual(shown.fixedTextures, reference.fixedTextures);
+assert.deepEqual(materials.enlargement, {head: 115, feet: 80});
+assert.deepEqual(shown.balls.slice(0, 120).map(ball => ball.diameter),
+  reference.balls.slice(0, 120).map(ball => ball.diameter));
 assert.deepEqual(shown.head, reference.head);
 assert.equal(shown.drawSmallBalls, reference.drawSmallBalls);
 assert.equal(shown.drawLinesBeforeBalls, reference.drawLinesBeforeBalls);

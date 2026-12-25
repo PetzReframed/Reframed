@@ -507,6 +507,30 @@ test("one frame counter serves five rooms without moving a hidden visitor or del
   assert.equal(timers.size, 0);
 });
 
+test("the house supplies the butterfly count across travel and browser history", () => {
+  const {clock, timers} = pageClock();
+  clock.Math.random = () => 0;
+  const [first, second] = [layerDocument().layer, layerDocument().layer];
+  const storage = {};
+  bindButterflies({
+    querySelectorAll: () => [first, second],
+    getElementById: id => id === "babyz-house" ? {} : id === "babyz-storage" ? storage : null,
+  }, clock);
+  assert.equal(timers.size, 0);
+  second.hidden = true;
+  storage.updateButterflies(854);
+  assert.deepEqual([first.children.length, second.children.length], [3, 2]);
+  clock.dispatchEvent(Object.assign(new Event("pagehide"), {persisted: true}));
+  first.hidden = true;
+  second.hidden = false;
+  storage.updateButterflies(867);
+  assert.equal(second.children.length, 2);
+  storage.updateButterflies(868);
+  assert.equal(second.children.length, 3);
+  clock.dispatchEvent(new Event("pagehide"));
+  assert.equal(storage.updateButterflies, undefined);
+});
+
 test("the Back Yard layer needs no window and sends the butterfly to the baby's event listener", () => {
   const {doc, layer} = layerDocument();
   layer.removeAttribute("data-window");
@@ -526,25 +550,100 @@ test("the Back Yard layer needs no window and sends the butterfly to the baby's 
   assert.equal(events[0].detail.sprite.toyClass, 10009);
 });
 
-test("a butterfly in the Back Yard loses the Flowers bowl when the chest takes it to another room", () => {
+function yardVisit() {
   const {doc, layer} = layerDocument();
   layer.removeAttribute("data-window");
   layer.removeAttribute("data-sill");
   const yard = layer.closest(".scene");
-  let room = yard, visitor, update;
-  const bowl = {
-    id: "attic-flowers-closet-1", isConnected: true, dataset: {toyKind: "flowers"},
-    closest: selector => selector === ".scene" ? room : null,
-    getBoundingClientRect: () => ({left: 200, top: 220, width: 40, height: 60}),
-  };
+  let visitor, update;
   yard.dataset = {};
   yard.getBoundingClientRect = () => ({left: 0, top: 0, width: 1024});
-  yard.querySelectorAll = () => [bowl];
+  yard.querySelectorAll = () => [];
   layer.dispatchEvent = event => { visitor = event.detail.sprite; };
   const draws = [0, 0, 0, 0, 0, 0, 0, 0, 1, 200];
   bindButterflies(doc, {Math: {random: () => (draws.shift() ?? 0) / 8192}, setTimeout(fn) { update = fn; }});
   for (let count = 0; count < 896; count++) update();
   visitor.wait = 0;
+  return {yard, visitor, update};
+}
+
+test("a butterfly follows the hand, lands and takes off at the next fifth update", () => {
+  const {yard, visitor, update} = yardVisit();
+  yard.getBoundingClientRect = () => ({left: 20, top: 40, width: 512});
+  const point = (type, x, y) => yard.dispatchEvent(Object.assign(new Event(type),
+    {isPrimary: true, pointerType: "mouse", clientX: x, clientY: y}));
+  point("pointermove", 120, 140);
+  update();
+  assert.deepEqual(visitor.perch(), [200, 200]);
+  point("pointermove", 140, 160);
+  point("pointerup", 140, 160);
+  // A pointerleave from a child reaches the scene's capture listener while crossing drawings.
+  const crossing = new Event("pointerleave");
+  Object.defineProperty(crossing, "target", {value: {}});
+  yard.dispatchEvent(crossing);
+  assert.deepEqual(visitor.perch(), [240, 240]);
+  visitor.rect = [225, 225, 255, 255];
+  update();
+  assert.deepEqual(visitor.aim, [240, 240]);
+  assert.equal(visitor.resting, null);
+  update();
+  assert.equal(visitor.resting, 0);
+  update();
+  assert.equal(visitor.resting, null);
+  assert.equal(visitor.perch, null);
+});
+
+test("a lifted finger or a pointer leaving the yard releases the butterfly's target", () => {
+  for (const type of ["pointerup", "pointercancel", "pointerleave"]) {
+    const {yard, visitor, update} = yardVisit();
+    const touch = (type, isPrimary) => yard.dispatchEvent(Object.assign(new Event(type),
+      {isPrimary, pointerType: "touch", clientX: 270, clientY: 190}));
+    touch("pointerdown", true);
+    touch(type, false);
+    update();
+    assert.deepEqual(visitor.perch(), [270, 190]);
+    touch(type, true);
+    update();
+    assert.equal(visitor.perch, null);
+  }
+});
+
+test("a butterfly can visit a loose record or its player until the disc is mounted or the player moves", () => {
+  for (const dataset of [{record: "0"}, {recordPlayer: ""}]) {
+    const {yard, visitor, update} = yardVisit();
+    const toy = {id: "", dataset, isConnected: true, closest: selector => selector === ".scene" ? yard : null};
+    toy.ownerSVGElement = {firstElementChild: toy, babyzRecordRect: () => [200, 150, 243, 177]};
+    yard.querySelectorAll = selector => selector.includes("[data-record-layer]") ? [toy] : [];
+    update();
+    assert.deepEqual(visitor.perch(), [221, 156]);
+    if (dataset.record) toy.ownerSVGElement.firstElementChild = {};
+    else dataset.moving = "";
+    update();
+    assert.equal(visitor.perch, null);
+  }
+});
+
+test("the car, moving toys and toys inside a fixture cannot give a butterfly a perch", () => {
+  const {yard, visitor, update} = yardVisit();
+  const unavailable = [{toyKind: "toy-car"}, {moving: ""}, {fall: "12"}, {chairSlot: "0"}, {cribX: "300"},
+                       {chestSlot: "0"}, {shelfSlot: "1"}, {blockStructure: "member"}, {babyHolder: "1"}];
+  yard.querySelectorAll = () => unavailable.map(dataset => ({
+    id: "toy", dataset, isConnected: true, closest: selector => selector === ".scene" ? yard : null,
+    getBoundingClientRect() { assert.fail("unexpected perch"); },
+  }));
+  update();
+  assert.equal(visitor.perch, null);
+});
+
+test("a butterfly in the Back Yard loses the Flowers bowl when the chest takes it to another room", () => {
+  const {yard, visitor, update} = yardVisit();
+  let room = yard;
+  const bowl = {
+    id: "attic-flowers-closet-1", isConnected: true, dataset: {toyKind: "flowers"},
+    closest: selector => selector === ".scene" ? room : null,
+    getBoundingClientRect: () => ({left: 200, top: 220, width: 40, height: 60}),
+  };
+  yard.querySelectorAll = () => [bowl];
   update();
   assert.deepEqual(visitor.perch(), [220, 235]);
   // While the yard is hidden its butterfly stays still. The bowl is visible elsewhere on return.

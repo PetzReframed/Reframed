@@ -14,7 +14,7 @@ function bounds(frame) {
 
 export function bindDiaperGenie(genie, getStorage) {
   if (!genie) return;
-  const scene = genie.closest(".scene"), doc = genie.ownerDocument;
+  const scene = genie.closest(".scene");
   const [shut, open] = ["Closed", "Genie_State1"].map(name => genie.querySelector(`[data-genie-frame="${name}"]`));
   let state = 0;
   function show(next) {
@@ -49,22 +49,10 @@ export function bindDiaperGenie(genie, getStorage) {
     const [left, top, right, bottom] = bounds(state ? open : shut);
     if (x >= left - 5 && x < right + 5 && y >= top && y < bottom + 90) return bottom;
   }
-  // The draw point of a dirty diaper in the hand: the middle of its shown frame, each sum halved toward zero
-  // (XSprite::GetDrawPoint, VA 0x42c6f7-0x42c718).
-  function heldDiaperPoint() {
-    const toy = doc.getElementById(scene.dataset.heldToy ?? "");
-    if (!/^dirty-.*diaper$/.test(toy?.dataset.toyKind)) return null;
-    const frame = Array.from(toy.querySelectorAll("[data-toy-frame]")).find(image => image.getAttribute("display") !== "none");
-    const [, x, y] = /^translate\((\S+) (\S+)\)$/.exec(toy.getAttribute("transform")).map(Number);
-    const [left, top, right, bottom] = bounds(frame);
-    return [Math.trunc((2 * x + left + right) / 2), Math.trunc((2 * y + top + bottom) / 2)];
-  }
   // While the hand carries a sprite, the genie's RunClicks asks its own drop test, and an answer of 2 opens a shut
-  // genie. Nothing shuts it when the diaper moves away again (Clothes Closet RVA 0x1c5e-0x1cf2). The page asks at each
-  // move of the hand. The opening event also tells the house banner to show the disposal hint.
-  doc.addEventListener("pointermove", () => {
-    const point = state ? null : heldDiaperPoint();
-    if (point && dropBottom(point) !== undefined) change(1);
+  // genie. A dirty diaper can already be over the pail at pickup. Moving away leaves it open (RVA 0x1c5e-0x1cf2).
+  scene.addEventListener("babyz-genie-hold", ({detail: {point}}) => {
+    if (!state && dropBottom(point) !== undefined) change(1);
   });
   // A dirty diaper let go gently in the drop rectangle goes inside: MoveAlpoInside deletes it, shuts the genie and
   // plays its closing (Clothes Closet RVA 0x1770-0x17de).

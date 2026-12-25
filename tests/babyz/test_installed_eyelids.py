@@ -120,6 +120,40 @@ class InstalledEyelidTests(unittest.TestCase):
                 with self.subTest(name, address=hex(address)):
                     self.same([(address, "call", f"dword ptr [edx + {ROUTINES[name][0]:#x}]")])
 
+    def test_all_three_entry_actions_request_sad_lids_once(self):
+        self.same([
+            # The third value after the sprite arguments is zero for goal 8.
+            (0x5862a2, "push", "0"),
+            (0x5862f6, "push", "8"),
+            (0x586302, "call", "0x5a9f57"),
+            (0x5a9f7c, "mov", "eax, dword ptr [ebp + 0x38]"),
+            (0x5a9f7f, "push", "eax"),
+            (0x5a9fc5, "call", "0x5a8d60"),
+            (0x5a8e7d, "mov", "ecx, dword ptr [ebp + 0x34]"),
+            (0x5a8e80, "mov", "dword ptr [eax + 0x30], ecx"),
+            # Goal 8 passes it to plan 10 which tests it only at status 0.
+            (0x545cc9, "mov", "eax, dword ptr [edx + 0x30]"),
+            (0x545ccc, "mov", "dword ptr [ecx + 0x70], eax"),
+            (0x56bf0a, "cmp", "dword ptr [eax + 0x34], 0"),
+            (0x56bf0e, "jne", "0x56bf68"),
+            (0x56bf45, "cmp", "dword ptr [eax + 0x30], 0"),
+            (0x56bf49, "jne", "0x56bf68"),
+            (0x56bf62, "call", "dword ptr [edx + 0x11c]"),
+        ])
+
+    def test_locomotion_reopens_only_two_fully_closed_eyes_when_awake(self):
+        self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + 0x418, 4))[0], 0x58e202)
+        self.same([
+            (0x560eff, "je", "0x5615ec"),
+            (0x560f0d, "call", "dword ptr [eax + 0x418]"),
+            (0x560f1a, "jne", "0x560f42"),
+            (0x560f1f, "cmp", "dword ptr [ecx + 0x3914], 0x64"),
+            (0x560f26, "jne", "0x560f42"),
+            (0x560f2b, "cmp", "dword ptr [edx + 0x3910], 0x64"),
+            (0x560f32, "jne", "0x560f42"),
+            (0x560f3c, "call", "dword ptr [edx + 0x10c]"),
+        ])
+
     def test_an_eye_gets_its_lids_from_its_closure_its_slant_and_the_turn(self):
         self.same([
             # The closure of the second ball of [Eyes] and of the first, from 0 through 100, and 1 for 0.

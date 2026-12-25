@@ -53,7 +53,7 @@ function replayPlay(save, copy) {
 
 // A prepared page has the appearance and script of one save. Accept a downloaded copy only if the
 // care writer can reproduce it from that save, including both checksums and every portrait byte.
-export function checkBabyCopy(original, copy, spotLists, wardrobe, memory, writableWords) {
+export function checkBabyCopy(original, copy, spotLists, wardrobe, memory, writableWords, currentOutfit) {
   const before = readCareFields(original), after = readCareFields(copy);
   const fields = {};
   for (const [name, i] of Object.entries(WRITABLE_BRAINS)) {
@@ -69,13 +69,17 @@ export function checkBabyCopy(original, copy, spotLists, wardrobe, memory, writa
   // token id, count and phoneme, even when this room has no dictionary.
   if (memory?.length) save = memory.write(save, memory.read(copy), writableWords);
   const clothes = wardrobe?.read(copy);
-  const expected = clothes ? wardrobe.dress(save, clothes) : save;
-  if (expected.length !== copy.length || expected.some((byte, i) => copy[i] !== byte)) {
+  const matches = expected => expected?.length === copy.length && expected.every((byte, i) => copy[i] === byte);
+  if (!matches(clothes ? wardrobe.dress(save, clothes) : save)) {
     throw new Error("This file belongs to a different baby or has other edits. Choose a copy downloaded from this page.");
   }
-  // A partial transfer proves the file belongs to this baby but cannot reconstruct
-  // the whole browser outfit. Restore just the care and keep the source garments.
-  if (wardrobe?.preview) return {...care, save};
+  // A partial download omits some browser choices. Keep them only in the
+  // browser and require the combined outfit to produce the same download.
+  if (wardrobe?.preview) {
+    const merged = clothes && wardrobe.merge(clothes, currentOutfit);
+    if (!merged || !matches(wardrobe.dress(save, merged))) return {...care, save};
+    return {...care, clothes: merged, save};
+  }
   // Keep the outfit in the existing browser setting. A room without a full wardrobe can read the same care record.
   return clothes ? {...care, clothes, save} : care;
 }
@@ -352,8 +356,43 @@ export function restorePlaymates(original, copy, getIds) {
   return {copy: replaceRecord(copy, after.start, after.end, before.data, copy.length), changes: record.changes};
 }
 
+// BehaviorDescriptor streams the live entries (0x5ba0dc–0x5ba0f5).
+// DataValue::StreamOut updates the adjustment before writing it, never the deadline.
+export function validTraitDrifts(rows, values) {
+  return rows && Array.isArray(values) && rows.length === values.length && rows.every(({drift}, i) =>
+    Number.isInteger(values[i]) && values[i] >= Math.min(0, drift) && values[i] <= Math.max(0, drift));
+}
+
+function writeDrifts(bytes, rows, values) {
+  const copy = new Uint8Array(bytes), view = new DataView(copy.buffer);
+  rows.forEach(({at}, i) => view.setInt32(at, values[i], true));
+  return finishCopy(copy, checkedBody(bytes));
+}
+
+export function transferTraitDrifts(bytes, values) {
+  const rows = savedBabyLayout(bytes)?.driftRows;
+  return validTraitDrifts(rows, values) ? writeDrifts(bytes, rows, values) : bytes;
+}
+
+// After variable-length additions have been separated, put back only the
+// original adjustments. checkBabyCopy still compares the entire normalized file.
+export function restoreTraitDrifts(original, copy) {
+  const rows = savedBabyLayout(original)?.driftRows;
+  if (!rows || copy.length !== original.length) return {copy};
+  const view = new DataView(copy.buffer, copy.byteOffset, copy.byteLength);
+  const drifts = rows.map(({at}) => view.getInt32(at, true));
+  if (!validTraitDrifts(rows, drifts)) return {copy};
+  return {copy: writeDrifts(copy, rows, rows.map(row => row.drift)), drifts};
+}
+
 export function validFoodChoice(concept) {
   return Number.isInteger(concept) && (concept === -1 || concept >= 108 && concept <= 116);
+}
+
+// Older houses saved just the concept. A new draw keeps the pair in one setting.
+export function validFoodPreference(value) {
+  return validFoodChoice(value) || (validFoodChoice(value?.concept) && Object.keys(value).length === 2 &&
+    Number.isInteger(value.time) && value.time >= 0 && value.time <= 0x7fffffff);
 }
 
 export function validToyChoice(choice) {
@@ -361,12 +400,13 @@ export function validToyChoice(choice) {
     Number.isSafeInteger(choice.time) && choice.time >= 0;
 }
 
-// PetzInfo::StreamOut writes the toy, its time in seconds and the food after the initial fatness
-// (0x601509, 0x60151d, 0x601532). The counted lists of likes and dislikes follow separately.
+// PetzInfo::StreamOut writes the toy and food with separate times after the initial fatness.
+// PickNewFavoriteCurrentFood stores +0x95490 and +0x95494 even on a repeat (0x58fb11–0x58fb37).
 function savedFavorites(view, sick) {
   const toy = {concept: view.getInt32(sick + 5, true), time: view.getInt32(sick + 9, true)};
-  const food = view.getInt32(sick + 13, true);
-  return {favoriteToy: validToyChoice(toy) ? toy : null, favoriteFood: validFoodChoice(food) ? food : null};
+  const food = view.getInt32(sick + 13, true), time = view.getInt32(sick + 17, true);
+  return {favoriteToy: validToyChoice(toy) ? toy : null, favoriteFood: validFoodChoice(food) ? food : null,
+    favoriteFoodTime: validFoodChoice(food) && time >= 0 ? time : null};
 }
 
 export const validAge = age => Number.isInteger(age) && age >= 0 && age <= 100;
@@ -456,7 +496,8 @@ export function adoptionFields(care) {
 // savedTime}, each optional) and both checksums updated. For a prepared save with illness data,
 // SetChickenPoxLevel changes just the sign of each existing spot size (0x598028-0x5982ee).
 export function editCareFields(bytes, changes, spotLists,
-                               {illness, diaper, diaperClock, favoriteFood, favoriteToy, development, age, visits, playedAt} = {}) {
+                               {illness, diaper, diaperClock, favoriteFood, favoriteFoodTime, favoriteToy,
+                                development, age, visits, playedAt} = {}) {
   const bodyEnd = checkedBody(bytes);
   const copy = new Uint8Array(bytes);
   const view = new DataView(copy.buffer);
@@ -494,6 +535,10 @@ export function editCareFields(bytes, changes, spotLists,
     if (favoriteFood != null && original.favoriteFood !== null) {
       if (!validFoodChoice(favoriteFood)) throw new Error("Invalid saved food choice.");
       view.setInt32(at.sick + 13, favoriteFood, true);
+      if (favoriteFoodTime != null && original.favoriteFoodTime != null) {
+        if (!validFoodPreference({concept: favoriteFood, time: favoriteFoodTime})) throw new Error("Invalid saved food time.");
+        view.setInt32(at.sick + 17, favoriteFoodTime, true);
+      }
     }
     if (favoriteToy != null && original.favoriteToy !== null) {
       if (!validToyChoice(favoriteToy) || favoriteToy.time > 0x7fffffff) throw new Error("Invalid saved toy choice.");
@@ -570,7 +615,9 @@ export function nativeWardrobe(original, spotLists, offsets, garments, allowPart
       const at = slots + kind * size;
       if (!bytes.subarray(at, at + size).some(Boolean)) continue;
       const path = text(bytes, at + 4, 64), art = text(bytes, at + 68, 128);
-      if (!path || !art || view.getInt32(at, true) !== kind) return null;
+      // LoadClothingSpec skips an empty path (0x4416c9). Protect that slot as unavailable.
+      // Both strings must still terminate inside their own fields.
+      if (path === null || art === null || view.getInt32(at, true) !== kind) return null;
       const name = modules.get(path);
       if (!name || garments[name].kind !== kind || art !== description(garments[name].art)) {
         // LoadClothingSpec reports an unavailable garment and tries the next
@@ -597,6 +644,7 @@ export function nativeWardrobe(original, spotLists, offsets, garments, allowPart
   // IsBeingWorn (0x440afb) checks accessories 8–17 by their own kind. The
   // other clothes can displace one another or the suit and recall earlier names.
   const keepClothes = [...missing].some(kind => kind <= 7);
+  const transferable = kind => !missing.has(kind) && (!keepClothes || (kind >= 8 && kind <= 17));
   // InitBabySprite (0x585d1b) removes the suit on load. Match the live drawing for the next download,
   // leaving the browser setting alone until someone changes the clothes.
   function afterLoad(state) {
@@ -611,7 +659,7 @@ export function nativeWardrobe(original, spotLists, offsets, garments, allowPart
     // The prepared catalog contains only ASCII paths that fit, including their terminating NUL.
     const write = (at, value) => copy.set(new TextEncoder().encode(value + "\0"), at);
     for (let kind = 1; kind <= 20; kind++) {
-      if (missing.has(kind) || (keepClothes && (kind <= 7 || kind >= 18))) continue;
+      if (!transferable(kind)) continue;
       const sameKind = name => garments[name].kind === kind;
       const name = state.worn.find(sameKind);
       if (name === before.worn.find(sameKind)) continue;
@@ -635,9 +683,24 @@ export function nativeWardrobe(original, spotLists, offsets, garments, allowPart
       "bubble suit stay as saved." :
       "Unavailable accessories stay as saved in the .baby file. Changes to the other clothes travel with the baby.") +
       " Back Up keeps the full browser outfit.";
+    const restoreNotice = (keepClothes ?
+      "This restores only the available accessories. Your other clothes, bubble suit, last diaper and socks stay here." :
+      "This restores the available accessories, body clothes, bubble suit, last diaper and socks.") +
+      ([...missing].some(kind => kind >= 8) ?
+        " Your choices for accessory slots with unavailable garments stay as they are." : "");
+    function merge(state, current) {
+      if (!current || !checked(current)) return null;
+      // Keep the drawing order of pieces that stay on. Add new ones in file order.
+      const worn = current.worn.filter(name => !transferable(garments[name].kind) || state.worn.includes(name));
+      for (const name of state.worn) {
+        if (transferable(garments[name].kind) && !worn.includes(name)) worn.push(name);
+      }
+      const {diaper, socks} = keepClothes ? current : state;
+      return {worn, diaper, socks};
+    }
     // Restore reads a proposed copy with a fresh set. Only the original can
     // decide which slots the writer may change for the full byte comparison.
-    return {preview, notice, read: bytes => read(bytes, new Set()), dress};
+    return {preview, notice, restoreNotice, read: bytes => read(bytes, new Set()), dress, merge};
   }
   return {read, afterLoad, dress};
 }

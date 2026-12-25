@@ -1,5 +1,6 @@
 """Build a frame-by-frame XY view of a baby entry action's base balls."""
 
+from collections import Counter
 from collections.abc import Sequence
 from contextlib import suppress
 from ctypes import c_int16, c_int32
@@ -14,12 +15,12 @@ from server.petz.assets import (AssetError, PeFile, default_scale_specs, draw_sm
 from server.petz.assets import _key_ball_references
 from tools.babyz.adoption import AdoptionCode, adoption_appearance, adoption_outfit
 from tools.babyz.baby_appearance import (baby_attachments, baby_head, baby_paints, baby_sections, baby_textures,
-                                         shown_texture)
+                                         enlarged_sizes, fixed_textures, shown_texture)
 from tools.babyz.ball_raster import Material, texture_turn
 from tools.babyz.base_pose import animation_layout
 from tools.babyz.clothing import WHITE_DIAPER, adoption_clothes, dressed_sections, read_garments, wardrobe_catalog
-from tools.babyz.entry_animation import (BABBLE_ACTIONS, LANDING_STATES, PLANNER_STATES, candidate_poses,
-                                        entry_animation)
+from tools.babyz.entry_animation import (BABBLE_ACTIONS, LANDING_STATES, LIFT_STATES, PLANNER_STATES,
+                                        candidate_poses, entry_animation)
 from tools.babyz.page_modules import LIVE_MODULE, WEB, inline_module, module_script
 from tools.babyz.pose_lines import base_lines, base_polygons, room_shapes
 from tools.babyz.pose_tears import (after_tilt, attached_position, offset_position, rotate_pair, rotation_coefficients,
@@ -216,6 +217,25 @@ def appearance_eyes(sections: dict, materials: list, colors: list[str]) -> tuple
     return specs, lids
 
 
+def transition_pickups(groups, held):
+    """Pair the two lifts when ResetStack can change the pickup within an action."""
+    # Partial views might only carry the chair's lifts or share the crib's
+    # instead of having their own. Use the groups this page actually prepared.
+    lifts = {start: prefix for prefix, group in groups.items()
+             for start, end in (group["states"],) if end == 6 and start not in (6, 62)}
+    changes = {}
+    for prefix, group in groups.items():
+        first, last = (lifts.get(LIFT_STATES.get(state, state), held) for state in group["states"])
+        if first != last:
+            changes[prefix] = (first, last)
+    return changes
+
+
+def interrupted_lift(first, last, shown: int, total: int):
+    """ResetStack(2, 5) selects the start state only with more frames ahead than shown (0x4d5034)."""
+    return first if shown < total - shown else last
+
+
 def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_type: int, variant: int,
                     *, room_pose: bool = False, entry_rotation: int = 0, tear_level: int = 0,
                     look_at_user: bool = False, gaze_target: tuple[int, int] | None = None,
@@ -238,8 +258,9 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
     # Clothes Closet's `table` (tools/babyz/clothing.py, babyz/clothing.md#in-the-browser).
     garments = read_garments(game_dir, None if table or adoption else worn)
     worn = adoption_clothes(worn, garments) if adoption else [name for name in worn if name in garments]
-    sections = dressed_sections(undressed, [garments[name] for name in worn],
-                                animation_layout(module.get("BHD", "BABY"))[0]) if garments else undressed
+    enlarge = "head enlargement" in undressed or "feet enlargement" in undressed
+    base_sizes = enlarged_sizes(undressed, animation_layout(module.get("BHD", "BABY"))[0]) if garments else ()
+    sections = dressed_sections(undressed, [garments[name] for name in worn], base_sizes) if garments else undressed
     # With `live` the page draws the baby's frames itself, unturned and without a gaze the frames do not convert
     # (below). The crawl turns the baby back into the room, and the prepared frames exist at turn 0 only, so a
     # pose view that draws live holds the crawl only for a baby it draws live
@@ -360,7 +381,8 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         drawn |= {ball.index: Material(ball.outline, ball.edge, ball.fuzz, ball.color,
                                        shown_texture(textures, ball.texture, ball.color)) for ball in attachments}
         carriers = {ball.index: ball.parent for ball in attachments}
-        textured = [ball for ball, material in drawn.items() if material.textured()]
+        fixed = set(fixed_textures(sections["no texture rotate"])) if "no texture rotate" in sections else set()
+        textured = [ball for ball, material in drawn.items() if material.textured() and -1 not in fixed and ball not in fixed]
         # The paint balls the pages draw. milk_materials imports this module, so it is imported here.
         from tools.babyz.milk_materials import frame_angles, resting_paint
         paint_specs = baby_paints(sections, len(materials) + len(sections.get("add ball", [])), colors)
@@ -426,6 +448,9 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                    **candidate.get("tableGroups", {}), **candidate.get("bathGroups", {}),
                    **candidate.get("reachGroups", {}), **candidate.get("idleGroups", {})}
 
+    transitions = transition_pickups(seat_groups, candidate.get("stateSixPickup"))
+    lengths = Counter(name.rpartition("-")[0] + "-" for name in candidate.get("heldIds", ()))
+
     def group_data(index: int, pose: dict) -> tuple[str, dict[str, str]]:
         """The id of a frame's group and the group's data that does not depend on where its balls lie, by attribute."""
         pose_id = f"entry-reference-{index}" if index < entry_count else candidate["heldIds"][index-entry_count]
@@ -434,7 +459,11 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         fixed = {}
         if chair_group:
             group = seat_groups[chair_group]
-            fixed["data-pickup-sequence"] = group["pickup"]
+            if chair_group in transitions:
+                shown = int(pose_id[len(chair_group):]) + 1
+                fixed["data-pickup-sequence"] = interrupted_lift(*transitions[chair_group], shown, lengths[chair_group])
+            else:
+                fixed["data-pickup-sequence"] = group["pickup"]
             if pose_id == chair_group + "0":
                 fixed["data-states"] = f'{group["states"][0]},{group["states"][1]}'
             if chair_group in candidate.get("chairGroups", {}):
@@ -454,8 +483,13 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         elif pose_id == "entry-reference-0" and candidate.get("states"):
             # The goal drawn after the entry starts from the entry action's end state.
             fixed["data-states"] = f'{candidate["states"][0]},{candidate["states"][1]}'
-        elif pose_id.startswith("held-reference-") and candidate["initialPickupAction"] == 17:
-            fixed["data-pickup-sequence"] = "held-reference-"
+        elif pose_id.startswith("held-reference-"):
+            if candidate.get("stateSixPickup"):
+                shown = int(pose_id[len("held-reference-"):]) + 1
+                fixed["data-pickup-sequence"] = interrupted_lift(
+                    "held-reference-", candidate["stateSixPickup"], shown, lengths["held-reference-"])
+            elif candidate["initialPickupAction"] == 17:
+                fixed["data-pickup-sequence"] = "held-reference-"
         elif pose_id.startswith("held-repickup-"):
             fixed["data-pickup-sequence"] = "held-repickup-"
         # The queue reads an action's first frame for the alignment only, and where the page holds the crawl it
@@ -492,6 +526,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         reference = {}
         base_half_widths = []
         moved = moved_pose_balls(pose["balls"], moves, projections)
+        sizes = enlarged_sizes(undressed, (ball["size"] for ball in moved)) if enlarge else None
         if prepared:
             # The baby's turn and the after-tilt that the turn and this frame's facer give it.
             tilt = after_tilt(entry_rotation, moved[facer]["words"] if facer >= 0 else None)
@@ -507,7 +542,8 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         for ball_id, ball in enumerate(moved):
             x, y, z = ball["position"]
             row = materials[ball_id]
-            diameter = ball["size"] + int(row[5]) + adjustments.get(ball_id, 0)
+            size = sizes[ball_id] if enlarge else ball["size"]
+            diameter = size + int(row[5]) + adjustments.get(ball_id, 0)
             if prepared:
                 raw_half = c_int32(diameter * scales["balls"]).value >> 9
                 half = c_int16(1 if small and raw_half <= 0 and diameter > 0 else raw_half).value

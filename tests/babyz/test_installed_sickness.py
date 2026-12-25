@@ -450,6 +450,23 @@ class InstalledSicknessTests(unittest.TestCase):
             (0x54daa6, "cmp", "dword ptr [ebp + 0x10], 0x14"), (0x54db48, "call", "dword ptr [edx + 0x350]"),
             (0x54e238, "mov", "dword ptr [eax], 0x63"), (0x54e322, "mov", "dword ptr [eax + 0x44], 0x25")])
 
+    def test_a_milk_bottle_or_dropper_can_interrupt_an_awake_pillow_sit(self):
+        # The pillow's goal 18 keeps the base goal's clear flag at +0x19.
+        # HandleEvents and SearchAndAddGoal both test it before the context 0 search.
+        self.same([(0x5ca8a9, "push", "0x63"), (0x5ca8ab, "push", "0x12"),
+                   (0x547814, "call", "0x5aa69f"), (0x5aa6ff, "mov", "byte ptr [edx + 0x19], 0"),
+                   (0x547825, "mov", "byte ptr [edx + 0x18], 0"),
+                   (0x53073c, "mov", "cl, byte ptr [eax + 0x19]"), (0x530753, "je", "0x53075a"),
+                   (0x5ad153, "call", "dword ptr [edx + 0x928]"), (0x5ad15f, "mov", "cl, byte ptr [eax + 0x19]"),
+                   (0x5ad170, "je", "0x5ad177"), (0x5ad388, "call", "dword ptr [edx + 0x40]")])
+        # Suckling matches the sit's priority. At 98 or higher a tie puts the active goal on hold.
+        self.same([(0x54e238, "mov", "dword ptr [eax], 0x63"), (0x5ab83f, "cmp", "dword ptr [ebp - 0x18], 0x62"),
+                   (0x5ab85a, "cmp", "edx, dword ptr [eax + ecx + 0x38]"), (0x5ab85e, "jl", "0x5ab862"),
+                   (0x5ab921, "mov", "dword ptr [edx + eax + 0x34], 2"), (0x56f712, "call", "dword ptr [edx + 0x7f8]")])
+        # Both held toys compare mouth distances and keep the first closest baby.
+        self.same([(0x67bf14, "call", "dword ptr [edx + 0x408]"), (0x67bf23, "jge", "0x67bf31"),
+                   (0x62514e, "call", "dword ptr [eax + 0x408]"), (0x62515d, "jge", "0x62516b")])
+
     def test_plan_37_walks_to_the_sprite_and_enters_state_46_at_the_mouth(self):
         index, table = self.read(0x576bc9, 39), self.read(0x576ba5, 36)
         cases = {value: struct.unpack_from("<I", table, 4 * index[value])[0] for value in range(39)}

@@ -2,7 +2,7 @@
 // still owns its own copy, offsets and exact appearance (babyz/storage.md).
 import {BOOK_NAME_LIMIT, bookNames, typedBookName} from "./book-plan.mjs";
 import {createWardrobe} from "./clothing.mjs";
-import {nativeWardrobe, readCareFields, validAge, validDevelopment, validDiaperClock, validFoodChoice, validToyChoice,
+import {nativeWardrobe, readCareFields, validAge, validDevelopment, validDiaperClock, validFoodPreference, validToyChoice,
   validVisits} from "./care-fields.mjs";
 import {BABY_STEM_LIMIT, hasStockPortraits, readBabySaveParts, renameBabySave, savedBabyAppearance, validBabyStem}
   from "./save-copy.mjs";
@@ -46,7 +46,7 @@ function checkAdoption(data, catalog, matches) {
     throw new Error("Choose a Babyz Reframed adoption file.");
   }
   const {id, baby, development, diaper, illness, favoriteFood, favoriteToy, clothes, words} = data;
-  readAdoption(ADOPTION_PREFIX + id, JSON.stringify(baby));
+  const record = readAdoption(ADOPTION_PREFIX + id, JSON.stringify(baby));
   if (!only(development, ["stages", "minutes", "days", "age", "visits", "day", "diaperClock"]) ||
       !validDevelopment(development) || !validAge(development.age) || !validVisits(development.visits) ||
       !Number.isInteger(development.day) || development.day < 0 || development.day > 365 ||
@@ -56,13 +56,14 @@ function checkAdoption(data, catalog, matches) {
       (diaper !== undefined && diaper !== 0 && diaper !== 1) ||
       (illness !== undefined && (!only(illness, ["sick", "spots"]) || typeof illness.sick !== "boolean" ||
         (illness.spots !== null && (typeof illness.spots !== "string" || !/^[01]{17}$/.test(illness.spots))))) ||
-      (favoriteFood !== undefined && !validFoodChoice(favoriteFood)) ||
+      (favoriteFood !== undefined && !validFoodPreference(favoriteFood)) ||
       (favoriteToy !== undefined && (!only(favoriteToy, ["concept", "time"]) || !validToyChoice(favoriteToy)))) {
     throw new Error("This adoption has invalid care or development records.");
   }
   if (clothes !== undefined) {
     const wardrobe = catalog && createWardrobe({garments: JSON.parse(catalog.textContent), worn: []}, 0);
     if (!only(clothes, ["worn", "diaper", "socks"]) || !Array.isArray(clothes.worn) ||
+        typeof clothes.diaper !== "string" || typeof clothes.socks !== "string" ||
         !clothes.worn.every(name => typeof name === "string") || !wardrobe?.wear(clothes)) {
       throw new Error("This house cannot use the baby's clothes.");
     }
@@ -79,6 +80,7 @@ function checkAdoption(data, catalog, matches) {
       throw new Error("The baby's learned words do not match this house.");
     }
   }
+  return record;
 }
 
 export function adoptionData(storage, source, id, catalog, matches, day, savedTime) {
@@ -99,6 +101,18 @@ export function adoptionData(storage, source, id, catalog, matches, day, savedTi
   }
   checkAdoption(data, catalog, matches);
   return data;
+}
+
+// A ZIP preserves the household identity. The single adoption download deliberately
+// takes a new identity, so it can only add a copy. Validate progress by the same rules.
+export function adoptionProgress(settings, id, catalog, matches, day) {
+  const records = new Map(settings);
+  const data = adoptionData({getItem: key => records.get(key) ?? null}, id, id, catalog, matches, day);
+  const progress = new Map();
+  for (const [field, keyOf] of Object.entries(fields)) {
+    progress.set(keyOf(id), Object.hasOwn(data, field) ? JSON.stringify(data[field]) : null);
+  }
+  return progress;
 }
 
 export function adoptionFile(storage, source, id, catalog, matches, day, savedTime) {
@@ -129,8 +143,8 @@ export async function readAdoptionFile(file, storage, catalog, matches, identify
   if (bytes.byteLength !== file.size) throw new Error("The whole adoption file could not be read.");
   const data = JSON.parse(new TextDecoder("utf-8", {fatal: true}).decode(bytes));
   if (typeof data?.baby?.name === "string") identify?.(typedBookName(data.baby.name));
-  checkAdoption(data, catalog, matches);
-  const {id, baby} = data, name = importName(storage, baby.name);
+  const baby = checkAdoption(data, catalog, matches);
+  const {id} = data, name = importName(storage, baby.name);
   const additions = [[ADOPTION_PREFIX + id, JSON.stringify({...baby, name})]];
   for (const [field, keyOf] of Object.entries(fields)) {
     if (Object.hasOwn(data, field)) additions.push([keyOf(id), JSON.stringify(data[field])]);
@@ -143,6 +157,12 @@ export function portraitNotice(save) {
     "A saved portrait differs from the usual Babyz format. The original game may not open this file. ";
 }
 
+export function checkImportLimit(storage) {
+  if (keptBabies(storage).babies.length >= HOUSE_SAVE_COUNT) {
+    throw new Error("This browser already keeps the maximum of " + HOUSE_SAVE_COUNT + " saved babies.");
+  }
+}
+
 export async function importHouseBaby(file, storage, selected, confirm, catalog, identify) {
   if (!/\.baby$/i.test(file.name)) throw new Error("Choose a .baby file.");
   if (!file.size || file.size > HOUSE_SAVE_BYTES) throw new Error("Choose a .baby file up to 1 MiB.");
@@ -153,9 +173,7 @@ export async function importHouseBaby(file, storage, selected, confirm, catalog,
   const base = typedBookName(name);
   identify?.(base);
   readCareFields(save);
-  if (keptBabies(storage).babies.length >= HOUSE_SAVE_COUNT) {
-    throw new Error("This browser already keeps the maximum of " + HOUSE_SAVE_COUNT + " saved babies.");
-  }
+  checkImportLimit(storage);
   if (!base) throw new Error("The saved baby's name cannot be used for a Baby Book.");
   const choice = importName(storage, base);
   const layout = savedBabyLayout(save);

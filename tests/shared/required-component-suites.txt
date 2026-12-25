@@ -105,6 +105,9 @@ tests/babyz/blocks.test.mjs
 tests/babyz/cuckoo-clock.test.mjs
 tests/babyz/flowers.test.mjs
 tests/babyz/garden.test.mjs
+tests/babyz/record-audio.test.mjs
+tests/babyz/record-library.test.mjs
+tests/babyz/record-score.test.mjs
 tests/babyz/records.test.mjs
 tests/babyz/fireplace.test.mjs
 tests/babyz/back-yard.test.mjs

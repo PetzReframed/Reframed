@@ -8,6 +8,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {TAKEN_UPDATES, bindDoorCloset, closetTaking} from "../../web/babyz/closet.mjs";
+import {bindBabyPicking} from "../../web/babyz/entry-playback.mjs";
 import {bindNurseryToy, restoreMembership, takeFromCloset} from "../../web/babyz/intercom.mjs";
 import {bindLiveModels} from "../../web/babyz/live-models.mjs";
 
@@ -248,7 +249,7 @@ test("the Towel scrubs the baby it overlaps in the hand as the Rag does, held by
   pagehide();
   assert.deepEqual([sounds.at(-1), shown()], ["babyz-towel-drop", ["RestingA 0"]]);
   assert.deepEqual(JSON.parse(records.get("babyz:Clothes Closet:toy:clothes-closet-towel")),
-                   {rect: [190, 100, 226, 136], friction: 80, elasticity: 10});
+                   {rect: [190, 100, 226, 136], friction: 80, elasticity: 10, adjectives: [4, 90, 80, 40]});
 });
 
 test("a Towel scrubs only the upper half of a baby that the tub holds", () => {
@@ -332,7 +333,8 @@ test("the Blue Brush strokes the top of the baby's head, once each time its Used
   pagehide();
   assert.deepEqual([sounds.at(-1), shown()], ["babyz-blue-brush-drop", ["RestingA 0"]]);
   assert.deepEqual(JSON.parse(records.get("babyz:Clothes Closet:toy:clothes-closet-blue-brush-closet-1")),
-                   {rect: [190, 60, 226, 96], friction: 29, elasticity: 15, size: 40});
+                   {rect: [190, 60, 226, 96], friction: 29, elasticity: 15, size: 40,
+                    adjectives: [55, 15, 15, 15, 90, 90]});
 });
 
 test("the Blue Brush tests each visitor's own ball 35", () => {
@@ -514,7 +516,8 @@ function medicineRoom(travel = false) {
       const [, kind] = /data-toy-kind="([\w-]+)"/.exec(selector) ?? [];
       return kind ? toys.find(toy => toy.dataset.toyKind === kind) ?? null : null;
     },
-    querySelectorAll: selector => selector === ".movable-toy [role=button]" ? [...toys] : [],
+    querySelectorAll: selector => selector === ".movable-toy [role=button]" ? [...toys] :
+      toys.filter(toy => selector === `[data-toy-kind="${toy.dataset.toyKind}"]`),
   };
   const element = attributes => ({attributes, getAttribute: key => attributes[key] ?? null,
                                   setAttribute: (key, value) => { attributes[key] = String(value); },
@@ -675,8 +678,7 @@ test("a Medicine Bottle travels from the Clothes Closet and dispenses one dose a
   assert.deepEqual(reopened.shown(reopened.doc.getElementById(id)), ["RestingCapOn 0"]);
 });
 
-test("a live dropper turns by ball 4 in the hand, attaches by tip 0 and empties on the same pose", () => {
-  const {clock} = clockWith(new Map());
+function liveMedicineRoom(clock) {
   const room = medicineRoom();
   // Five balls on the depth axis. A quarter turn puts the grip and the tip 24 pixels apart.
   const frame = [24, 18, 12, 6, 0].map(z => [0, 0, z, 0, 0, 0]);
@@ -689,6 +691,53 @@ test("a live dropper turns by ball 4 in the hand, attaches by tip 0 and empties 
   bindLiveModels(room.doc, clock);
   bindNurseryToy(room.bottle, clock);
   bindNurseryToy(room.model, clock);
+  return room;
+}
+
+test("a held dropper turns toward the open bottle even in a room with no baby", () => {
+  const {clock, advance} = clockWith(new Map());
+  const room = liveMedicineRoom(clock);
+  const pose = new FakeNode("use", {attributes: {display: "none"}});
+  pose.closest = () => room.scene;
+  const find = room.doc.getElementById;
+  room.doc.getElementById = id => id === "baby-touch" ? {} : find(id);
+  bindBabyPicking(room.doc, pose, () => {}, clock);
+  const turns = [];
+  function take(time) {
+    room.press([110, 120], time);
+    const dropper = room.doc.getElementById(DROPPER);
+    const turn = dropper.listeners["babyz-dropper-turn"];
+    dropper.listeners["babyz-dropper-turn"] = event => {
+      turns.push(event.detail);
+      turn(event);
+    };
+    return dropper;
+  }
+  const dropper = take(1);
+  // The bottle's draw point is (118,140), 22 pixels from the hand.
+  advance();
+  advance();
+  assert.deepEqual(turns, [{yaw: 0, rotationYZ: 0, distance: 22, mouth: null},
+                           {yaw: 3, rotationYZ: 3, distance: 22, mouth: null}]);
+  room.bottle.ownerSVGElement.setAttribute("display", "none");
+  advance();
+  assert.equal(turns.length, 2);
+  room.bottle.ownerSVGElement.removeAttribute("display");
+  dropper.listeners.pointerup({...HAND, clientX: 110, clientY: 120, timeStamp: 100});
+  advance();
+  assert.equal(room.doc.getElementById(DROPPER), null);
+  assert.equal(turns.length, 2);
+  const again = take(130);
+  advance();
+  assert.deepEqual(turns.slice(2), [{yaw: 0, rotationYZ: 0, distance: 22, mouth: null}]);
+  again.listeners.pointercancel({...HAND, clientX: 110, clientY: 120, timeStamp: 190});
+  advance();
+  assert.equal(turns.length, 3);
+});
+
+test("a live dropper turns by ball 4 in the hand, attaches by tip 0 and empties on the same pose", () => {
+  const {clock} = clockWith(new Map());
+  const room = liveMedicineRoom(clock);
   room.press([110, 120]);
   const dropper = room.doc.getElementById(DROPPER);
   const pose = () => dropper.frames.find(f => f.getAttribute("display") !== "none");
@@ -754,6 +803,12 @@ test("a press on the upper part of the capped bottle gives the hand a full dropp
   assert.notEqual(again, dropper);
   assert.deepEqual([room.shown(again), again.dataset.dose, room.shown(room.bottle), records.size],
                    [["Full 0"], "1", ["RestingCapOff 0"], 0]);
+  // The baby can use the uncapped bottle while the player still holds the dropper.
+  room.tell("babyz-toy-baby-hold", room.bottle);
+  const before = room.foley().length;
+  room.tell("babyz-toy-used", room.bottle);
+  assert.deepEqual([room.foley().slice(before), room.shown(room.bottle), room.scene.dataset.heldToy],
+                   [["babyz-medicine-bottle-drop"], ["RestingCapOff 0"], again.id]);
 });
 
 test("a dropper let go away from the bottle stays out, and the bottle without it goes to the hand at any press", () => {
