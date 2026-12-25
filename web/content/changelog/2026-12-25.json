@@ -10,6 +10,14 @@
     },
     {
       "type": "add",
+      "message": "The AI Asset Editor's Test Pen now supports a Transparent background and uses it by default, showing a checkerboard on screen and giving pictures taken over MCP a transparent background in both still previews and live trials. Choose Background... to pick a solid color or return to Transparent."
+    },
+    {
+      "type": "tweak",
+      "message": "Connected AI Asset Editor apps are no longer limited to 32 saved or discarded drafts per workbench."
+    },
+    {
+      "type": "add",
       "message": "Added Petz GIF Maker to the Tools list below the game cards. Drop a Petz 4, Petz 5 or Reframed .pet file (with optional Hex breed, palette and texture files) to preview animations, browse all species clips, add camera sway or a 360-degree spin, pick expressions and blinking, choose a transparent or solid background with optional ground shadow, and download an animated GIF locally."
     }
   ]
