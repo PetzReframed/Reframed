@@ -5,10 +5,11 @@ row (11018, above the Desktop row the browser leaves out): the Playpen becomes t
 disabled there, and the stage's tile port holds the wallpaper of a game with nothing stored ("Plain", 32 by 32,
 repeated over the window: a port deviation, the original starts with "Logo").
 In Options > General Options the Playpen Wallpaper group shows Petz 4's 61 rows; the scroll bar's left arrow, Page
-Up, the right arrow and a drag of its thumb each choose a row at once: Shell +3f4 holds its name without ".bmp", the
-name under the preview follows, and the Playpen's tile port is the new wallpaper. Cancel puts the opening wallpaper
-back; Escape (IDOK for this dialog) keeps a choice, with the stored option "Playpen Wallpaper". Go To then leaves for
-the Family Room. The page runs in its default worker runtime; --runtime main pins the main-thread runtime instead."""
+Up, the right arrow, the mouse wheel (over the preview and over the scroll bar) and a drag of its thumb each choose a
+row at once: Shell +3f4 holds its name without ".bmp", the name under the preview follows, and the Playpen's tile port
+is the new wallpaper. Cancel puts the opening wallpaper back; Escape (IDOK for this dialog) keeps a choice, with the
+stored option "Playpen Wallpaper". Go To then leaves for the Family Room. The page runs in its default worker runtime;
+--runtime main pins the main-thread runtime instead."""
 import argparse, json, threading
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
@@ -74,6 +75,15 @@ def run(browser, origin, runtime):
         out['steps'].append(chosen(35))
         page.mouse.click(box['x'] + box['width'] - 4, box['y'] + box['height'] / 2)  # the right arrow: SB_LINERIGHT
         out['steps'].append(chosen(36))
+        preview = control(page, 0x405).bounding_box()
+        page.mouse.move(preview['x'] + preview['width'] / 2, preview['y'] + preview['height'] / 2)
+        page.mouse.wheel(0, 100)  # mouse wheel down over preview: SB_LINERIGHT
+        out['steps'].append(chosen(37))
+        page.mouse.wheel(0, -100)  # mouse wheel up over preview: SB_LINELEFT
+        out['steps'].append(chosen(36))
+        page.mouse.move(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
+        page.mouse.wheel(100, 0)  # horizontal wheel right over scroll bar: SB_LINERIGHT
+        out['steps'].append(chosen(37))
         thumb = page.locator(f'{DIALOG} [data-native-control-id="1020"] .nd-sb-thumb').bounding_box()
         page.mouse.move(thumb['x'] + thumb['width'] / 2, thumb['y'] + thumb['height'] / 2); page.mouse.down()
         page.mouse.move(box['x'] - 10, thumb['y'] + thumb['height'] / 2, steps=8); page.mouse.up()  # SB_THUMBTRACK to the first row

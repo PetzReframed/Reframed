@@ -24,9 +24,11 @@ steps:
    pixels (a port deviation: the original starts with "Logo").
 2. It opens Options > General Options, whose Playpen Wallpaper group must list 61 rows with "Plain" (row 41) chosen.
 3. It clicks the scroll bar's left arrow (row 40, Pink), presses Page Up (row 35, Linoleum Tile, five rows back),
-   clicks the right arrow (row 36, Musical Notes) and drags the thumb past the bar's left end (row 0, Autumn). After
-   each, Shell `+3f4` must hold the row's name without ".bmp", the name under the preview must be that name in lower
-   case with a capital first letter, and the tile port must have changed with the first one.
+   clicks the right arrow (row 36, Musical Notes), scrolls the mouse wheel down and up over the preview (row 37,
+   Newspaper, then back to row 36), scrolls horizontally over the scroll bar (row 37) and drags the thumb past the
+   bar's left end (row 0, Autumn). After each, Shell `+3f4` must hold the row's name without ".bmp", the name under
+   the preview must be that name in lower case with a capital first letter, and the tile port must have changed with
+   the first one.
 4. It presses Cancel, after which the wallpaper must be "Plain" again, in `+3f4` and in the tile port.
 5. It opens the window again, clicks the left arrow and presses Escape (IDOK for this window). The choice, Pink, must
    be kept, and the stored option "Playpen Wallpaper" must exist.
