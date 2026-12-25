@@ -19,9 +19,7 @@ from types import SimpleNamespace
 
 from playwright.sync_api import sync_playwright
 
-if not __package__:
-    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'shared'))
-    import browser_launch_guard  # noqa: F401
+if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # noqa: F401
 
 from server.shared.crash_reports import CrashReportConfig
 from server.shared.server import PetzHTTPServer, handler_for
