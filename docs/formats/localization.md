@@ -117,7 +117,7 @@ preference. Choosing a language does not rewrite native game saves or assets.
 
 This catalog is not an override for user-authored content. Existing
 `web/content/help/` (the Help window's own pages and their `contents.json`), `about.md`, `help-menu.json`, `intro-page-<n>.md` and
-dated `changelog/YYYY-MM-DD.json` entries remain independent, authoritative editable
+dated changelog files (`changelog/YYYY-MM-DD.json` and `changelog/YYYY-MM-DD-pr-<number>.json`) remain independent, authoritative editable
 files, with their existing loaders and behavior. Resource filenames, pet names and diagnostic details passed into
 messages remain literal values.
 

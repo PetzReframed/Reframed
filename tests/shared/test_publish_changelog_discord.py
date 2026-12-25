@@ -150,6 +150,16 @@ class PublishChangelogDiscordTests(unittest.TestCase):
         self.assertEqual(fake.posts(),tool.build_messages([DAY('2026-11-16',second)]))
         self.assertEqual(len(self.state()['deliveries']),2)
 
+    def test_same_day_pr_files_combine_and_send_only_new_pr_entries(self):
+        first,second,third=LINE('First.'),LINE('Second.','add'),LINE('Third.','tweak')
+        (self.notes/'2026-11-16.json').write_text(changelog.render_day(DAY('2026-11-16',first)),encoding='utf-8')
+        (self.notes/'2026-11-16-pr-101.json').write_text(changelog.render_day(DAY('2026-11-16',second)),encoding='utf-8')
+        (self.notes/'2026-11-16-pr-102.json').write_text(changelog.render_day(DAY('2026-11-16',third)),encoding='utf-8')
+        fake=Fake({'version':1,'deliveries':[receipt({'date':'2026-11-16',**first},{'date':'2026-11-16',**second})]})
+        self.assertEqual(self.run_tool(fake)[0],0)
+        self.assertEqual(fake.posts(),tool.build_messages([DAY('2026-11-16',third)]))
+        self.assertEqual(len(self.state()['deliveries']),2)
+
     def test_partial_failure_retains_confirmed_messages_and_retry_resumes(self):
         day=DAY('2026-11-16',*(LINE(str(n)+' '+('x'*900)) for n in range(30)))
         self.write(day)
