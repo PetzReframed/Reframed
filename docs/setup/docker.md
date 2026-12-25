@@ -360,6 +360,20 @@ after an update. Keep `/data` writable by UID/GID 10001.
 Retention is bounded; tabs older than the retained releases may need a reload.
 It does not modify reports or browser saves.
 
+**Browser update notices.** `GET /api/version` returns a small uncached JSON object
+(`Cache-Control: no-store`) containing one short digest per served game (`petz`, plus
+`oddballz` when the game chooser is enabled and `babyz` when `/babyz/` is active).
+[game_versions.py](../../server/shared/game_versions.py) computes each game's digest
+from its own release files, static content and runtime asset inventory so updating one
+game does not change another game's token. Open browser tabs poll `/api/version` about
+every five minutes with random jitter and when returning to a visible tab or coming back
+online ([browser-server-update.js](../../web/shared/browser-server-update.js)). When the
+current game's token changes, the page shows a temporary non-blocking notice telling the
+player to reload when ready, without interrupting gameplay or forcing a reload. Desktop
+builds and local `file://` pages skip this check. Routine `200` answers to `/api/version`
+are omitted from server request logs alongside `/api/health`. Keep `/api/version`
+uncached in any reverse proxy or CDN.
+
 ### Voice files
 
 The speech engine of Voice Commands is not in the image. The server offers its files from one folder of the

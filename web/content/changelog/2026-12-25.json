@@ -31,6 +31,14 @@
     {
       "type": "add",
       "message": "The AI Asset Editor now saves workbench sessions automatically so closing the editor or restarting MCP keeps your last session's drafts intact. Use the collapsible Sessions list to create, switch, rename or delete sessions, each with its own Recycle Bin. Multi-select drafts and Recycle Bin items with Ctrl/Shift-click, Ctrl+A or Select All to Save, Discard, Restore, Delete or Empty Bin, or manage sessions and the Recycle Bin over MCP."
+    },
+    {
+      "type": "add",
+      "message": "Open browser tabs in Petz, Oddballz and Babyz now show a brief notice when a server update changes the game you are playing, letting you reload when you are ready without interrupting play."
+    },
+    {
+      "type": "fix",
+      "message": "Widescreen playrooms in the browser now retry during brief server restarts and recover automatically instead of staying in Classic size until Widescreen playrooms is toggled off and back on."
     }
   ]
 }

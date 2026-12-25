@@ -95,7 +95,7 @@ const loaded={},loading={};
 async function compile(file){
  const url=new URL(file,import.meta.url);
  if(url.protocol==='file:'){const {readFile}=await import('node:fs/promises');return WebAssembly.compile(await readFile(url));}
- const response=await fetch(url);if(!response.ok)throw Error(`${url} ${response.status}`);return WebAssembly.compile(await response.arrayBuffer());
+ const response=await fetch(url);if(!response.ok)throw Object.assign(Error(`${url} ${response.status}`),{status:response.status});return WebAssembly.compile(await response.arrayBuffer());
 }
 // Resolves when the decoder (and with encoder:true the encoder) can be used; each loads once, and a failed load is
 // tried again by the next call.

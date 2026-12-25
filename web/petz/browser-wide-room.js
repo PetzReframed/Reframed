@@ -13,10 +13,24 @@ export function wideRoomPlacement(availableWidth,availableHeight,menuHeight,room
  return {scale,cropLeft,width:shownWidth,height:Math.min(artHeight,roomHeight*scale)+menuHeight};
 }
 
-export function createBrowserWideRoom({page,viewport,workspace,setting,refresh,install,onViewport=()=>{},decode=decodeIntroPicture}){
+const DEFAULT_RETRY_DELAYS=[250,750,2000,5000];
+const DEFAULT_RECOVERY_DELAYS=[5000,10000,15000,30000];
+
+function retryableStatus(status){
+ return status===408||status===429||(typeof status==='number'&&status>=500&&status<600);
+}
+
+function retryableError(error){
+ if(!error||error.name==='AbortError'||error.reason)return false;
+ return error.retryable===true||retryableStatus(error.status)||error instanceof TypeError;
+}
+
+export function createBrowserWideRoom({page,viewport,workspace,setting,refresh,install,onViewport=()=>{},decode=decodeIntroPicture,retryDelays=DEFAULT_RETRY_DELAYS,recoveryDelays=DEFAULT_RECOVERY_DELAYS}){
  const doc=page.ownerDocument,view=doc.defaultView;
+ const scheduleTimeout=typeof view.setTimeout==='function'?view.setTimeout.bind(view):globalThis.setTimeout;
+ const cancelTimeout=typeof view.clearTimeout==='function'?view.clearTimeout.bind(view):globalThis.clearTimeout;
  let selected=null,revision=0,requested=null,request=null,active=false,painted=false,ready=true,traveling=false,installing=false;
- let visible=null,phoneNative=false;
+ let visible=null,phoneNative=false,recoveryTimer=null,pendingRecovery=null;
  const allowsWide=()=>setting.enabled&&!phoneNative;
  function reportViewport(next){
   if(JSON.stringify(next)===JSON.stringify(visible))return;
@@ -39,15 +53,60 @@ export function createBrowserWideRoom({page,viewport,workspace,setting,refresh,i
   if(view.__REFRAMED_DESKTOP_PETZ__===true&&view.__REFRAMED_PETZ_ROOM_RESIZE__===true)
    view.location.assign('/__desktop/room-layout/'+(next?'wide':'classic'));
  }
- async function load(key,version,controller){
-  let accepted=false;
+ function wait(ms,signal){
+  if(signal?.aborted)return Promise.reject(signal.reason??new DOMException('Aborted','AbortError'));
+  if(ms<=0)return Promise.resolve();
+  return new Promise((resolve,reject)=>{
+   const onAbort=()=>{cancelTimeout(timer);reject(signal.reason??new DOMException('Aborted','AbortError'));};
+   const timer=scheduleTimeout(()=>{signal?.removeEventListener?.('abort',onAbort);resolve();},ms);
+   timer?.unref?.();
+   signal?.addEventListener?.('abort',onAbort,{once:true});
+  });
+ }
+ function clearRecovery(){
+  if(recoveryTimer!==null){cancelTimeout(recoveryTimer);recoveryTimer=null;}
+  if(pendingRecovery){view.removeEventListener?.('online',onOnline);pendingRecovery=null;}
+ }
+ function startRecovery(){
+  if(!pendingRecovery||request)return;
+  const {key,version,attempt}=pendingRecovery;
+  if(!allowsWide()||selected!==key||revision!==version||active||traveling||!ready){clearRecovery();return;}
+  if(recoveryTimer!==null){cancelTimeout(recoveryTimer);recoveryTimer=null;}
+  const controller=new AbortController();request=controller;
+  void load(key,version,controller,{background:true,attempt}).finally(()=>{if(request===controller)request=null;});
+ }
+ function onOnline(){startRecovery();}
+ function scheduleRecovery(key,version,attempt){
+  if(!allowsWide()||selected!==key||revision!==version||active||traveling||!ready||!recoveryDelays.length){clearRecovery();return;}
+  if(!pendingRecovery)view.addEventListener?.('online',onOnline);
+  pendingRecovery={key,version,attempt};
+  const delay=recoveryDelays[Math.min(attempt,recoveryDelays.length-1)];
+  if(recoveryTimer!==null)cancelTimeout(recoveryTimer);
+  recoveryTimer=scheduleTimeout(()=>{recoveryTimer=null;startRecovery();},delay);
+  recoveryTimer?.unref?.();
+ }
+ async function load(key,version,controller,{background=false,attempt=0}={}){
+  let accepted=false,transient=false;
+  const localAbort=new AbortController();
+  const forwardAbort=()=>localAbort.abort(controller.signal.reason);
+  if(controller.signal.aborted)localAbort.abort(controller.signal.reason);
+  else controller.signal.addEventListener('abort',forwardAbort,{once:true});
   try{
    async function picture(file,w,h){
-    const url='/content/images/wide-'+file+'.jxl',response=await view.fetch(url,{signal:controller.signal});
-    if(!response.ok)throw Error('Missing room art');
-    const image=await decode(await response.blob(),url);
-    if(image.width!==w||image.height!==h)throw Error('Invalid room art dimensions');
-    return image.rgba;
+    const url='/content/images/wide-'+file+'.jxl';
+    const delays=background?[]:retryDelays;
+    for(let index=0;;index++){
+     try{
+      const response=await view.fetch(url,{signal:localAbort.signal});
+      if(!response.ok)throw Object.assign(Error('Missing room art'),{status:response.status});
+      const image=await decode(await response.blob(),url);
+      if(image.width!==w||image.height!==h)throw Error('Invalid room art dimensions');
+      return image.rgba;
+     }catch(error){
+      if(localAbort.signal.aborted||!retryableError(error)||index>=delays.length)throw error;
+      await wait(delays[index],localAbort.signal);
+     }
+    }
    }
    const window=wideFamilyWindow(key),door=wideKitchenDoor(key),smoke=wideSnowSmoke(key),twig=wideYardTwig(key),light=wideBeachLighting(key),circus=wideCircusFixtures(key);
    const [backdrop,fixture]=await Promise.all([
@@ -56,20 +115,41 @@ export function createBrowserWideRoom({page,viewport,workspace,setting,refresh,i
      door?picture(door.file,door.width,door.height):smoke?picture(smoke.file,smoke.width,smoke.height):twig?picture(twig.file,twig.width,twig.height):light?picture(light.file,light.width,light.height):circus?picture(circus.file,circus.width,circus.height):null,
    ]);
    if(controller.signal.aborted)return;
+   clearRecovery();
+   if(background){cover(true);show(true);}
    installing=true;
    accepted=fixture?await install(key,backdrop,version,fixture)===true:await install(key,backdrop,version)===true;
-  }catch{/* An unavailable or invalid variant falls back to the original room. */}
+  }catch(error){
+   transient=retryableError(error);
+   /* An unavailable or invalid variant falls back to the original room. */
+  }finally{
+   controller.signal.removeEventListener('abort',forwardAbort);
+   localAbort.abort();
+  }
   if(controller.signal.aborted)return;
   if(!accepted){
+   installing=false;
+   if(background){
+    if(active){
+     try{await install?.(key,null,version);}catch{/* The runtime may already have closed. */}
+     if(!controller.signal.aborted){painted=false;cover(false);show(false);}
+    }
+    if(transient)scheduleRecovery(key,version,attempt+1);
+    else clearRecovery();
+    return;
+   }
    try{await install?.(key,null,version);}catch{/* The runtime may already have closed. */}
-   if(!controller.signal.aborted){painted=false;cover(false);show(false);}
+   if(!controller.signal.aborted){
+    painted=false;cover(false);show(false);
+    if(transient)scheduleRecovery(key,version,0);
+   }
   }
  }
  function sync(force=false){
   if(traveling&&allowsWide())return;
   const next=allowsWide()&&wideRoomArtBase(selected)?selected:null;
   if(next===requested&&!force)return;
-  clearPresented();request?.abort();request=null;installing=false;
+  clearRecovery();clearPresented();request?.abort();request=null;installing=false;
   if(!next){
    // Classic also releases supports retained in rooms that are not current.
    if((active||requested||!allowsWide())&&install)void Promise.resolve(install(null,null,allowsWide()&&revision?revision:undefined)).then(()=>refresh(),()=>{});
@@ -84,7 +164,8 @@ export function createBrowserWideRoom({page,viewport,workspace,setting,refresh,i
   void load(next,revision,controller).finally(()=>{if(request===controller)request=null;});
  }
  setting.subscribe(()=>sync(!setting.enabled));
- return {setPhoneNative(value){if(phoneNative===value)return;phoneNative=value;sync(true);},
+ return {retry(){startRecovery();},
+  setPhoneNative(value){if(phoneNative===value)return;phoneNative=value;sync(true);},
   phoneDimensions:()=>active?{width:width+4,height:height+50}:null,
   phoneViewport(next,scale=1){
    if(active&&(view.devicePixelRatio||1)*scale<1)workspace.dataset.wideRoomReduced='true';else delete workspace.dataset.wideRoomReduced;
@@ -100,7 +181,7 @@ export function createBrowserWideRoom({page,viewport,workspace,setting,refresh,i
   }
   ready=canInstall;
   if(transition){
-   clearPresented();traveling=true;selected=null;requested=undefined;revision=next;
+   clearRecovery();clearPresented();traveling=true;selected=null;requested=undefined;revision=next;
    request?.abort();request=null;installing=false;return;
   }
   const replaced=key===selected&&next!==revision;

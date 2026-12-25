@@ -26,6 +26,7 @@ from server.shared.public_url import load_public_url, load_update_feed_url, with
 from server.shared.game_chooser import (BABYZ_PAGE, PETZ_PAGE, PETZ_REDIRECTS, retired_petz_mode, GAMES_PAGE,
                                         ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_babyz_enabled, load_game_chooser,
                                         load_oddballz_max_creatures)
+from server.shared.game_versions import compute_game_versions
 from server.shared.changelog import GAME_ROUTES
 from server.petz.assets import MAX_FRAME_TRACE, AssetError, AssetStore
 from server.petz.audio import AUDIO_ROOT, SoundLibrary
@@ -426,6 +427,29 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
         body_timeout = 5
         # For the production handler (deploy/server.py), which answers Oddballz's page and files from a compiled release.
         game_chooser = chooser
+        served_web_root = web_root
+        served_prepared_runtime = prepared_runtime
+        _version_lock = threading.Lock()
+        _cached_versions = None
+
+        @classmethod
+        def game_versions(cls):
+            if cls._cached_versions is None:
+                with cls._version_lock:
+                    if cls._cached_versions is None:
+                        cls._cached_versions = compute_game_versions(
+                            web_root,
+                            prepared_runtime=prepared_runtime,
+                            chooser=chooser,
+                            babyz_routes=babyz_routes,
+                            application_bundle_root=application_bundle_root,
+                            oddballz_bundle_root=oddballz_bundle_root,
+                            restored_root=restored_root,
+                            widescreen_art=widescreen_art,
+                            ant_model=ant_model,
+                            help_packet=help_packet,
+                        )
+            return dict(cls._cached_versions)
 
         def is_voice_worker_response(self):
             return urlsplit(self.path).path in VOICE_WORKER_SCRIPTS
@@ -867,7 +891,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 # The prepared package contains gameplay data only. Even when
                 # used without the deployment wrapper, never enter research
                 # handlers that require an imported source AssetStore.
-                public_api = parsed.path in {'/api/runtime-config', '/api/health', '/api/native-help', '/api/rehoming/pets', '/api/rehoming/name-rules',
+                public_api = parsed.path in {'/api/runtime-config', '/api/health', '/api/version', '/api/native-help', '/api/rehoming/pets', '/api/rehoming/name-rules',
                     '/api/voice-engine', '/api/voice-vocabulary', '/api/crash-reports', '/api/restored-family-room-art',
                     '/api/petz/backyard-ants/model.json'} or re.fullmatch(
                     r'/api/native-application/(?:manifest|[a-f0-9]{64})\.json|/api/native-application/[a-f0-9]{64}\.bin'
@@ -998,6 +1022,11 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                         self.send_json(404, {'error': 'Crash reporting is disabled'})
                 elif parsed.path == "/api/health":
                     self.send_json(200, {"status": "ok", "mode": "native-browser"})
+                elif parsed.path == "/api/version":
+                    if parsed.query:
+                        self.send_json(400, {"error": "Version requests do not accept query parameters"})
+                    else:
+                        self.send_json(200, self.game_versions())
                 elif parsed.path == "/api/voice-vocabulary":
                     # Voice commands (off by default): the player's original resources.
                     if parsed.query:

@@ -131,6 +131,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 - [Long toy animations could stop playback](bugs/port/imported-toy-animation-queue.md)
 - [Taking a toy from the Toy Closet stopped the game](bugs/port/toy-closet-pickup-stops-runtime.md)
 - [Mixed lighting during widescreen room changes](bugs/port/widescreen-room-transitions.md)
+- [Widescreen rooms stayed in Classic size after a server update](bugs/port/widescreen-rooms-after-server-update.md)
 - [Texture bands around widescreen room frames](bugs/port/widescreen-texture-bands.md)
 - [Darker carpet edges outlined the old frame in the widescreen Toy Closet](bugs/port/widescreen-toy-closet-frame-outline.md)
 - [A brighter last row and first lawn column outlined the old frame in the widescreen Back Yard](bugs/port/widescreen-back-yard-frame-outline.md)

@@ -14,7 +14,19 @@ const present = existsSync(new URL('rooms.json', root));
 test('the restored room loader rejects a missing first resource and the registry rejects an incomplete set', async () => {
   const registry = createNativeResourceModuleRegistry();
   await assert.rejects(installRestoredRoomSet(registry, {}), /Incomplete restored room set/);
-  await assert.rejects(loadRestoredRoomSet(async () => new Response(null, {status:404})), /HTTP 404/);
+  let calls = 0;
+  await assert.rejects(loadRestoredRoomSet(async () => {
+    calls++;
+    return new Response(null, {status:404});
+  }, {retryDelays: [0, 0]}), /HTTP 404/);
+  assert.equal(calls, 2, '404 fails immediately without retrying either parallel startup file');
+
+  let transientCalls = 0;
+  await assert.rejects(loadRestoredRoomSet(async () => {
+    transientCalls++;
+    return new Response(null, {status:503});
+  }, {retryDelays: [0, 0]}), /HTTP 503/);
+  assert.ok(transientCalls >= 3, '503 retries across retryDelays before rejecting');
 });
 
 test('the shipped rooms open with their verified backdrops, props and surface maps', {
