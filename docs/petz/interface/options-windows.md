@@ -301,10 +301,11 @@ the dialog.
 - A box the port layout hides is not applied, as IDOK does not read it back.
   Mouse Holes Closed (`0x3fb`) is one of them: its row in
   [the Scene menu](scene-menu.md#mouse-holes-closed) instead saves a room-specific choice.
-- A scroll of the Playpen Wallpaper scroll bar that changes the row writes the
-  row's name into `+3f4`, then "Playpen Wallpaper", and reloads the Playpen's
-  background when the game is there, as IDOK's `+fc` and `+9c` do. Cancel puts
-  back the opening wallpaper the same way
+- A scroll of the Playpen Wallpaper scroll bar (arrows, track, thumb, keyboard
+  or mouse wheel anywhere inside the Playpen Wallpaper group) that changes the
+  row writes the row's name into `+3f4`, then "Playpen Wallpaper", and reloads
+  the Playpen's background when the game is there, as IDOK's `+fc` and `+9c`
+  do. Cancel puts back the opening wallpaper the same way
   ([The Playpen](../world/playpen.md#playpen-wallpaper-in-general-options)).
 The first click on an option remembers the value it replaces
 (`world.nativeGeneralOptionsOpening`, emptied at WM_INITDIALOG); the Cancel

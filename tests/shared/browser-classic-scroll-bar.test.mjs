@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {CLASSIC_SCROLL_BAR,classicMulDiv,classicScrollBarParts,classicScrollBarValue,classicScrollBarHit,createClassicScrollBar} from '../../web/shared/browser-classic-scroll-bar.js';
+import {CLASSIC_SCROLL_BAR,classicMulDiv,classicScrollBarParts,classicScrollBarValue,classicScrollBarHit,classicScrollBarWheelDelta,createClassicScrollBar} from '../../web/shared/browser-classic-scroll-bar.js';
 // The classic scroll bar of the dialog platform (browser-classic-scroll-bar.js; docs petz/world/playpen.md, "The
 // classic scroll bar"), on a small layout double: a horizontal bar 124 pixels long and 17 high, as General Options'
 // Playpen Wallpaper bar is on a desktop page, with the range of its 61 rows.
@@ -8,18 +8,22 @@ const WALLPAPERS={min:0,max:60,page:0};
 function el(tag){
  const node={tag,style:{},attributes:{},children:[],listeners:new Map(),classes:new Set(),focused:0,
   setAttribute(k,v){this.attributes[k]=String(v);},appendChild(child){this.children.push(child);return child;},
-  addEventListener(type,fn){this.listeners.set(type,fn);},focus(){this.focused++;},setPointerCapture(){},releasePointerCapture(){},
+  addEventListener(type,fn){const list=this.listeners.get(type)??[];list.push(fn);this.listeners.set(type,list);},
+  removeEventListener(type,fn){const list=this.listeners.get(type);if(!list)return;const next=list.filter(f=>f!==fn);if(next.length)this.listeners.set(type,next);else this.listeners.delete(type);},
+  fire(type,event){for(const fn of [...this.listeners.get(type)??[]])fn(event);},
+  focus(){this.focused++;},setPointerCapture(){},releasePointerCapture(){},
   classList:{toggle:(name,on)=>{if(on)node.classes.add(name);else node.classes.delete(name);}}};
  return node;
 }
-function fixture(){
+function fixture({vertical=false,allowed=()=>true}={}){
  const timers=[],sent=[],view={setTimeout:(fn,delay)=>{timers.push({fn,delay});return timers.length;},clearTimeout:id=>{if(timers[id-1])timers[id-1].cleared=true;}};
- const doc={defaultView:view,createElement:el},node=el('div');node.offsetWidth=124;node.offsetHeight=17;node.getBoundingClientRect=()=>({left:0,top:0,width:124,height:17});
- const bar=createClassicScrollBar(doc,node,{width:124,height:17,send:(code,pos)=>sent.push([code,pos])});
- const pointer=(type,x,y=8)=>node.listeners.get(type)({button:0,isPrimary:true,pointerId:1,clientX:x,clientY:y,preventDefault(){}});
- const key=name=>{let prevented=false;node.listeners.get('keydown')({key:name,preventDefault(){prevented=true;}});return prevented;};
+ const doc={defaultView:view,createElement:el},node=el('div');node.offsetWidth=vertical?17:124;node.offsetHeight=vertical?124:17;node.getBoundingClientRect=()=>({left:0,top:0,width:node.offsetWidth,height:node.offsetHeight});
+ const bar=createClassicScrollBar(doc,node,{vertical,width:node.offsetWidth,height:node.offsetHeight,send:(code,pos)=>sent.push([code,pos]),allowed});
+ const pointer=(type,x,y=8)=>node.fire(type,{button:0,isPrimary:true,pointerId:1,clientX:x,clientY:y,preventDefault(){}});
+ const key=name=>{let prevented=false;node.fire('keydown',{key:name,preventDefault(){prevented=true;}});return prevented;};
+ const wheel=(event={},target=node)=>{let prevented=false;target.fire('wheel',{deltaMode:0,deltaX:0,deltaY:0,ctrlKey:false,...event,preventDefault(){prevented=true;}});return prevented;};
  const part=name=>node.children.find(c=>c.className==='nd-sb-part nd-sb-'+name);
- return{node,bar,sent,timers,pointer,key,part};
+ return{node,bar,sent,timers,pointer,key,wheel,part};
 }
 
 test('MulDiv rounds the product to the nearest integer, halves away from zero, and answers -1 for a zero divisor',()=>{
@@ -87,6 +91,32 @@ test('with the keyboard the arrows send lines, Page Up and Page Down pages, Home
 test('a disabled bar has no thumb and takes no input',()=>{
  const f=fixture();f.bar.set({mask:5,...WALLPAPERS,pos:30});f.bar.enable(false);
  assert.equal(f.part('thumb').style.display,'none');assert.equal(f.node.attributes['aria-disabled'],'true');
- f.pointer('pointerdown',5);f.key('PageUp');assert.deepEqual(f.sent,[]);
+ f.pointer('pointerdown',5);f.key('PageUp');assert.equal(f.wheel({deltaY:100}),false);assert.deepEqual(f.sent,[]);
  f.bar.enable(true);assert.equal(f.part('thumb').style.display,'');f.key('PageUp');assert.deepEqual(f.sent,[[2,0]]);
+});
+
+test('the mouse wheel moves a classic scroll bar by whole notches, accumulates partial deltas, accepts horizontal wheel on a horizontal bar and shares companion targets',()=>{
+ assert.equal(classicScrollBarWheelDelta({deltaY:100,deltaMode:0},false),-120);
+ assert.equal(classicScrollBarWheelDelta({wheelDeltaY:120,deltaY:-100,deltaMode:0},false),120);
+ assert.equal(classicScrollBarWheelDelta({deltaY:3,deltaMode:1},false),-120,'line mode');
+ assert.equal(classicScrollBarWheelDelta({deltaX:100,deltaY:0,deltaMode:0},false),-120,'horizontal wheel on horizontal bar');
+ assert.equal(classicScrollBarWheelDelta({deltaX:-40,deltaY:2,deltaMode:0},false),48,'larger horizontal axis wins on horizontal bar');
+ assert.equal(classicScrollBarWheelDelta({deltaX:100,deltaY:0,deltaMode:0},true),0,'horizontal wheel ignored on vertical bar');
+ const f=fixture();f.bar.set({mask:5,...WALLPAPERS,pos:30});
+ assert.equal(f.wheel({wheelDeltaY:-120,deltaY:100}),true);assert.deepEqual(f.sent,[[1,0]],'wheel down moves forward');
+ assert.equal(f.wheel({wheelDeltaY:120,deltaY:-100}),true);assert.deepEqual(f.sent,[[1,0],[0,0]],'wheel up moves back');
+ f.sent.length=0;assert.equal(f.wheel({wheelDeltaX:-120,deltaX:100}),true);assert.equal(f.wheel({wheelDeltaX:120,deltaX:-100}),true);
+ assert.deepEqual(f.sent,[[1,0],[0,0]],'horizontal wheel moves a horizontal bar');
+ // Partial deltas accumulate across companion targets bound via bindWheel until a whole 120-unit notch completes.
+ const preview=el('div');f.bar.bindWheel(preview);f.bar.bindWheel(preview);assert.equal(preview.listeners.get('wheel').length,1,'binding the same target twice adds one listener');
+ f.sent.length=0;assert.equal(f.wheel({wheelDeltaY:-60,deltaY:50},preview),true);assert.deepEqual(f.sent,[],'partial delta held');
+ assert.equal(f.wheel({wheelDeltaY:-60,deltaY:50}),true);assert.deepEqual(f.sent,[[1,0]],'completed on the bar');
+ f.sent.length=0;assert.equal(f.wheel({wheelDeltaY:240,deltaY:-200},preview),true);assert.deepEqual(f.sent,[[0,0],[0,0]],'two notches send two lines');
+ // Ctrl+wheel, active thumb drag, and a disabled bar ignore the wheel; disabling also clears held partial deltas.
+ f.sent.length=0;assert.equal(f.wheel({wheelDeltaY:-120,deltaY:100,ctrlKey:true}),false);assert.deepEqual(f.sent,[]);
+ const at=classicScrollBarParts(124,{...WALLPAPERS,pos:30}).thumbPos;
+ f.pointer('pointerdown',at+8);assert.equal(f.wheel({wheelDeltaY:-120,deltaY:100}),false);assert.deepEqual(f.sent,[]);f.pointer('pointerup',at+8);
+ f.sent.length=0;assert.equal(f.wheel({wheelDeltaY:-60,deltaY:50},preview),true);f.bar.enable(false);f.bar.enable(true);
+ assert.equal(f.wheel({wheelDeltaY:-60,deltaY:50},preview),true);assert.deepEqual(f.sent,[],'disabling cleared the earlier partial delta');
+ f.bar.dispose();assert.equal(f.node.listeners.has('wheel'),false);assert.equal(preview.listeners.has('wheel'),false);
 });
