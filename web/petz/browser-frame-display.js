@@ -513,7 +513,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
  }
  function production(){
   if(producer)return producer;
-  producer=makeProducer({canvasFor:backing=>backing,interpolation,now:()=>view.performance.now(),publishOnBind:false,clipMotionToBitmap:true,managedIdle:stockProducer,gpuDrawing,
+  producer=makeProducer({canvasFor:backing=>backing,interpolation,now:()=>view.performance.now(),publishOnBind:false,clipMotionToBitmap:true,gpuDrawing,
    snapshot(backing,visible,motion,id,records,current,expectsPoses){
     if(disposed)return;
     const carried=snapshotRecords.get(backing);snapshotRecords.delete(backing);

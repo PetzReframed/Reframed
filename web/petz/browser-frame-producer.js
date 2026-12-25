@@ -24,7 +24,8 @@ export function createBrowserFrameProducer({canvasFor,readRgba=null,snapshot,sen
   // General Options > Game Speed: the update interval is 50 ms divided by the speed.
   let selected=60,speed=1,update=UPDATE;
   let idleTimer=0,paused=false,pageHidden=false,scenePosesOn=gpuDrawing?.enabled===true;
-  gpuDrawing?.subscribe?.(value=>{scenePosesOn=value===true;poses?.setScenePoses?.(scenePosesOn);if(scenePosesOn&&phases.length>0)poses?.setCapturing(true);});
+  const scenePosesActive=()=>scenePosesOn&&Boolean(poses?.scenePoses);
+  gpuDrawing?.subscribe?.(value=>{scenePosesOn=value===true;poses?.setScenePoses?.(scenePosesOn);if(scenePosesActive()&&phases.length>0)poses?.setCapturing(true);});
   const idleActive=()=>!paused&&!pageHidden&&Boolean(poses)&&phases.length>0&&visibles.size>0;
   function idle(){idleAt=now();idleTimer=setTimeout(idle,2);}
   function idleMode(){if(managedIdle){if(idleActive())idleAt=now();return;}if(!idleActive()){if(idleTimer)clearTimeout(idleTimer);idleTimer=0;}else if(!idleTimer)idle();}
@@ -353,7 +354,7 @@ export function createBrowserFrameProducer({canvasFor,readRgba=null,snapshot,sen
    const busy=now()-idleAt,deadline=idleAt+update-SAFETY;
    const away=poses!==null&&remote?.live()===true;if(away)decide(busy);
    // The pose replica worker is requested only when display-list GPU scene poses are off.
-   else if(remote&&!scenePosesOn&&phases.length&&poses.drawCost()!==null){room=Math.max(0,room+(roomFor(busy,false,0)>=ENTER?1:-1));if(room>=ROOM)poseWorker.want();}
+   else if(remote&&!scenePosesActive()&&phases.length&&poses.drawCost()!==null){room=Math.max(0,room+(roomFor(busy,false,0)>=ENTER?1:-1));if(room>=ROOM)poseWorker.want();}
    // A snapshot may invalidate its own canvas. Queue that change for the next
    // publication while still coalescing changes to canvases awaiting this one.
    const next=publishing;publishing=pending;pending=next;
@@ -406,7 +407,7 @@ export function createBrowserFrameProducer({canvasFor,readRgba=null,snapshot,sen
    unbind(backing){visibles.delete(backing);bindings.delete(backing);pending.delete(backing);publishing.delete(backing);overlays.delete(backing);capture?.unbind(backing);if(!visibles.size&&idleTimer){clearTimeout(idleTimer);idleTimer=0;}},
    invalidate,
    motion(surface){if(interpolation==='off')return undefined;capture=createBrowserFrameMotionCapture({surface,viewportFor:clipMotionToBitmap?canvasFor:null,packMotionLayers});capture.setActive(phases.length>0);return capture;},
-   poses(owners){if(interpolation!=='pose')return undefined;remote?.dispose();remote=null;poses=createBrowserBallzPoseFrames(owners,()=>managedIdle?idleActive():idleTimer!==0);poses.setScenePoses?.(scenePosesOn);poses.setCapturing(scenePosesOn&&phases.length>0);if(poseWorker){remote=createRemote(owners);poses.setRemote(remote,{reportsCopies:poseWorker.reportsCopies===true});}idleMode();return poses;},
+   poses(owners){if(interpolation!=='pose')return undefined;remote?.dispose();remote=null;poses=createBrowserBallzPoseFrames(owners,()=>managedIdle?idleActive():idleTimer!==0);poses.setScenePoses?.(scenePosesOn);poses.setCapturing(scenePosesActive()&&phases.length>0);if(poseWorker){remote=createRemote(owners);poses.setRemote(remote,{reportsCopies:poseWorker.reportsCopies===true});}idleMode();return poses;},
    markIdle(){idleAt=now();},
    setFrameRate(fps){if(fps===selected)return;phases=browserFramePhases(fps,speed);selected=fps;capture?.setActive(phases.length>0);if(!phases.length)poses?.setCapturing(false);idleMode();},
    setPaused(value){paused=Boolean(value);idleMode();},
