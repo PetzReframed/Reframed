@@ -6,7 +6,7 @@
     },
     {
       "type": "fix",
-      "message": "Petz Player and Petz GIF Maker now open hexed .pet files whose ball, line, paint or eyelid color indices lie outside 0 to 255 (such as -1), matching the game engine instead of refusing the file."
+      "message": "Petz Player and Petz GIF Maker now match Petz Reframed more closely when opening hexed .pet files and loose BMP textures (including out-of-range color indices, seeded LNZ variation blocks, short or padded rows, dummy texture slots, and cross-breed stock bitmaps), and both tools now widen their window box cleanly for larger preview sizes without stretching the preview."
     }
   ]
 }

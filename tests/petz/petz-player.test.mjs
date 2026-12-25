@@ -1157,3 +1157,52 @@ test("Petz Player draws a bred cat with oversized markings and a hexed cat acros
     if (previousCanvas) globalThis.OffscreenCanvas = previousCanvas; else delete globalThis.OffscreenCanvas;
   }
 });
+
+test("playerHex accepts top-down, short-palette and trailing-padded BMP textures and loose saved paint handles out-of-range indices", async () => {
+  const adult = [
+    "[Species]", "1",
+    "[Texture List]", "transparent 0", "\\art\\textures\\topdown.bmp 1", "\\art\\textures\\shortpal.bmp 1",
+    "[Ballz Info]", ...Array.from({ length: 67 }, () => "15 -1 0 0 -1 0 -1 1"),
+  ].join("\r\n");
+  // Top-down 24-bit BMP with trailing padding bytes.
+  const topDown = new Uint8Array(54 + 4 + 16);
+  const tdv = new DataView(topDown.buffer);
+  topDown[0] = 0x42; topDown[1] = 0x4d;
+  tdv.setUint32(2, topDown.length, true); tdv.setUint32(10, 54, true);
+  tdv.setUint32(14, 40, true); tdv.setInt32(18, 1, true); tdv.setInt32(22, -1, true);
+  tdv.setUint16(26, 1, true); tdv.setUint16(28, 24, true);
+  // Short-palette (4-colour) 8-bit BMP with trailing padding bytes.
+  const shortPal = new Uint8Array(54 + 16 + 4 + 8);
+  const spv = new DataView(shortPal.buffer);
+  shortPal[0] = 0x42; shortPal[1] = 0x4d;
+  spv.setUint32(2, shortPal.length, true); spv.setUint32(10, 54 + 16, true);
+  spv.setUint32(14, 40, true); spv.setInt32(18, 1, true); spv.setInt32(22, 1, true);
+  spv.setUint16(26, 1, true); spv.setUint16(28, 8, true); spv.setUint32(46, 4, true);
+  shortPal[54 + 16] = 2;
+  const asFile = (name, bytes) => ({ name, size: bytes.length, arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) });
+  const hex = await playerHex({ adult, species: "cat", furSeed: 1 }, {
+    textures: [asFile("topdown.bmp", topDown), asFile("shortpal.bmp", shortPal)],
+  });
+  assert.deepEqual([...hex.names], ["TOPDOWN", "SHORTPAL"]);
+  assert.equal(hex.pictures.get("TOPDOWN").length, topDown.length);
+  assert.equal(hex.pictures.get("SHORTPAL").length, shortPal.length);
+  assert.deepEqual(hex.notices, []);
+  const { previewDefinitions } = await import("../../web/petz/editor/saved-appearance.js");
+  const strictAdult = [
+    "[Species]", "1",
+    "[Texture List]", "\\art\\textures\\topdown.bmp 1 256 256",
+    "[Ballz Info]", ...Array.from({ length: 67 }, () => "15 -1 0 0 -1 0 -1 0"),
+  ].join("\r\n");
+  const outOfRangePaint = {
+    appearance: {
+      adult: { text: strictAdult },
+      juvenile: { text: strictAdult },
+      ballColors: new Map([[0, -1], [1, 300]]),
+      groupColors: Array(15).fill(-1),
+      eyelidOverride: 300,
+    },
+  };
+  assert.throws(() => previewDefinitions(outOfRangePaint), RangeError);
+  const painted = previewDefinitions(outOfRangePaint, { loose: true, seed: 1 });
+  assert.match(painted.adult, /\[256 Eyelid Color\]\r\n0\r\n/);
+});

@@ -50,3 +50,15 @@ test("Petz GIF Maker exposes pet, hex, animation, camera, appearance, and GIF do
     .map(e => e.attributes.value);
   assert.deepEqual(scaleValues, ["1", "2", "3", "4"]);
 });
+
+test("Petz GIF Maker and Petz Player expand the window box for wide previews without stretching the canvas", () => {
+  const gifApp = read("petz/gif/app.js");
+  const playerCss = read("petz/player/style.css");
+  const playerApp = read("petz/player/generator.js");
+  assert.match(css, /main\s*\{\s*max-width:\s*var\(--window-width,\s*840px\);/);
+  assert.match(playerCss, /main\s*\{\s*max-width:\s*var\(--window-width,\s*840px\);/);
+  assert.match(gifApp, /--window-width/);
+  assert.match(playerApp, /--window-width/);
+  assert.doesNotMatch(gifApp, /canvas\.style\.height\s*=/);
+  assert.match(css, /#canvas\s*\{[^}]*max-width:\s*100%;[^}]*height:\s*auto;/);
+});

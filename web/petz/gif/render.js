@@ -6,7 +6,7 @@ import { inspectPetAppearance, savedBodyFatness } from "../pet-save.js";
 import { openNativeApplicationBundle } from "../native-application-loader.js";
 import { createBrowserPictureKeeper } from "../../shared/browser-picture-keep.js";
 import { nativeBunnyLooksPacket } from "../native-bunny-looks.js";
-import { createPreviewModels } from "../editor/preview-model.js";
+import { createPreviewModels, looseLnzSections } from "../editor/preview-model.js";
 import { previewDefinitions } from "../editor/saved-appearance.js";
 import { encodeLnzText } from "../editor/lnz-text.js";
 import { decodeRawFrameDirectory } from "../raw-frame-directory.js";
@@ -224,14 +224,15 @@ export function compositeGifFrames(shots, {
 export function gifAppearance(bytes) {
   const pet = inspectPetAppearance(bytes, { needs: "report", allowPetz4: true, savedColors: true });
   const need = name => Math.max(0, Math.min(100, pet.biorhythms.find(row => row.name === name).value));
-  const definitions = previewDefinitions(pet, { loose: true });
+  const definitions = previewDefinitions(pet, { loose: true, seed: pet.lnzVariationSeed });
   return {
     species: pet.species,
     breedName: pet.breedName,
+    definitionPath: pet.definitionPath,
     age: need("Age"),
     fatness: savedBodyFatness(bytes, pet),
     furSeed: pet.lnzVariationSeed ?? 1,
-    headShot: parseHeadShot(encodeLnzText(definitions.adult), pet.species),
+    headShot: parseHeadShot(looseLnzSections(encodeLnzText(definitions.adult), pet.lnzVariationSeed), pet.species),
     ...definitions,
   };
 }
@@ -476,14 +477,15 @@ export function renderPreparedClip({
 }
 
 // Resolve only names in the game manifest; nothing from the save is used in a URL or cache key.
-async function loadBundleResources({ species, breedName }, { names, pictures, custom }, pictureKeeper) {
+async function loadBundleResources({ species, breedName, definitionPath }, { names, pictures, custom }, pictureKeeper) {
   const kind = species.toUpperCase();
   const bundle = await openNativeApplicationBundle({ pictureKeeper, cacheStorage: null });
   const payload = bundle.payload({ partial: true });
   const breeds = payload.breeds.filter(packet => packet.species === species);
-  const matches = name => breeds.find(packet =>
+  const matches = name => name && breeds.find(packet =>
     packet.modules[0].container.split("/").pop().split(".")[0].toLowerCase() === name.toLowerCase());
-  const own = matches(custom?.parent ?? breedName);
+  const pathStem = definitionPath?.split(/[\\/]/).pop()?.replace(/\.[^.]+$/, "");
+  const own = matches(custom?.parent) ?? matches(breedName) ?? matches(pathStem);
   const packet = nativeBunnyLooksPacket(own ?? matches(species === "cat" ? "Calico" : "Scottie"), payload.bunnyLooks);
   const palette = payload.palette.resources.find(row => row.name === "PALETTE");
 
@@ -497,21 +499,27 @@ async function loadBundleResources({ species, breedName }, { names, pictures, cu
   });
 
   const stock = new Map();
+  const collectStock = source => {
+    for (const row of source?.resources ?? []) {
+      if (row.type !== "BMP") continue;
+      const name = row.name.toUpperCase();
+      if (names.has(name) && !pictures.has(name) && !stock.has(name)) stock.set(name, row);
+    }
+  };
   for (const [index, module] of packet.modules.entries()) {
     if (!index && custom) continue;
     const sources = index ? [module, ...payload.breeds.map(other => other.modules[index])
       .filter(other => other.container === module.container)] : [module];
-    for (const source of sources) {
-      for (const row of source.resources) {
-        if (row.type !== "BMP") continue;
-        const name = row.name.toUpperCase();
-        if (names.has(name) && !pictures.has(name) && !stock.has(name)) stock.set(name, row);
-      }
-    }
+    for (const source of sources) collectStock(source);
   }
-  for (const row of payload.clothes?.[0]?.modules[1].resources ?? []) {
-    const name = row.name.toUpperCase();
-    if (row.type === "BMP" && names.has(name) && !pictures.has(name) && !stock.has(name)) stock.set(name, row);
+  collectStock(payload.clothes?.[0]?.modules[1]);
+  if (stock.size < names.size) {
+    collectStock(payload.bunnyLooks);
+    for (const other of payload.breeds) {
+      for (const module of other.modules) collectStock(module);
+      if (other.restored) collectStock({ resources: other.restored });
+      if (other.port) collectStock({ resources: other.port });
+    }
   }
 
   const rows = [palette, ...library, ...stock.values()];

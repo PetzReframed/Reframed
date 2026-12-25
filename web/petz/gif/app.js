@@ -6,6 +6,7 @@ import { PET_INSPECTION_MAX_BYTES } from "../pet-save.js";
 import { GIF_LIMITS, VIEW_PRESETS, degreesToTurn, turnToDegrees } from "./presets.js";
 
 const byId = id => document.getElementById(id);
+const windowBox = document.querySelector("main");
 const drop = byId("drop");
 const status = byId("status");
 const notice = byId("notice");
@@ -149,14 +150,20 @@ function updateDimensionsAndScale() {
   if (!currentRender) {
     dimensions.textContent = "";
     download.disabled = true;
+    windowBox.style.removeProperty("--window-width");
+    canvas.style.removeProperty("width");
+    canvas.style.removeProperty("height");
     return;
   }
   const outW = currentRender.width * scale;
   const outH = currentRender.height * scale;
   const duration = ((currentRender.frameCount * delayCs()) / 100).toFixed(2);
   dimensions.textContent = `${outW} × ${outH} px · ${currentRender.frameCount} frames · ${duration}s`;
+  // Expand the window box for wide previews, and keep height auto so narrower
+  // viewports scale the canvas proportionally instead of stretching it vertically.
+  windowBox.style.setProperty("--window-width", Math.max(840, outW + 470) + "px");
   canvas.style.width = outW + "px";
-  canvas.style.height = outH + "px";
+  canvas.style.removeProperty("height");
   const tooLarge = outW > GIF_LIMITS.maxScaledSide || outH > GIF_LIMITS.maxScaledSide;
   download.disabled = encoding || tooLarge;
   if (tooLarge) {

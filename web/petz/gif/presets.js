@@ -124,7 +124,7 @@ export function parseHeadShot(adult, species) {
     : typeof adult === "string"
       ? new TextEncoder().encode(adult)
       : null;
-  const own = bytes ? lnzSections(bytes).get("head shot") : null;
+  const own = adult instanceof Map ? adult.get("head shot") : bytes ? lnzSections(bytes).get("head shot") : null;
   if (own) {
     const parsed = parseHeadShotRows(own, "definition");
     if (parsed) return parsed;
