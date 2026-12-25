@@ -264,7 +264,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
       if (!house.hidden) close();
       main.toggleAttribute("data-original", enabled);
       tools.hidden = !enabled;
-      original.textContent = enabled ? "Fit Room" : "Original Room Size";
+      original.setAttribute("aria-checked", String(enabled));
       moveView(false);
       centerView();
     }
@@ -300,7 +300,9 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   const banner = doc.getElementById("house-banner"), label = doc.getElementById("house-banner-label");
   const mic = doc.getElementById("babyz-mic-button");
   const gamesLink = doc.getElementById("house-web-games");
-  if (gamesLink && doc.location?.pathname?.startsWith("/babyz/")) gamesLink.hidden = false;
+  if (gamesLink && doc.location?.pathname?.startsWith("/babyz/") && doc.defaultView?.__REFRAMED_DESKTOP__ !== true) {
+    gamesLink.hidden = false;
+  }
   const shortcuts = [];
   for (const name of ["adopt", "web", "help"]) {
     const button = doc.getElementById("house-" + name + "-button");
@@ -336,6 +338,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     }
     button.addEventListener("click", openPanel);
     if (name === "help") doc.getElementById("house-help-open")?.addEventListener("click", openPanel);
+    if (name === "adopt") doc.getElementById("house-adopt-open")?.addEventListener("click", openPanel);
   }
   // A download or non-modal window like the Baby Book leaves a native popover open.
   for (const id of ["house-files", "house-settings"]) {

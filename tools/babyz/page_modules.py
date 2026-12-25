@@ -33,9 +33,12 @@ BUNNY_MODULE = WEB / "babyz/bunny.mjs"
 # The butterflies in the Attic and Back Yard import the bubbles' random walks
 # (babyz/toys.md#the-flowers-and-the-butterflies).
 BUTTERFLY_MODULE = WEB / "babyz/butterflies.mjs"
-# The house page's map adds travel between its rooms (babyz/travel.md), the butterflies and the bunny.
+# The house page's map adds travel between its rooms (babyz/travel.md), classic menus/dialogs, the start screen,
+# the butterflies and the bunny.
 HOUSE_MODULE = WEB / "babyz/house-travel.mjs"
-HOUSE_MODULES = (*ROOM_MODULES, HOUSE_MODULE, BUTTERFLY_MODULE, BUNNY_MODULE)
+CLASSIC_UI_MODULE = WEB / "babyz/classic-ui.mjs"
+START_PAGE_MODULE = WEB / "babyz/start-page.mjs"
+HOUSE_MODULES = (*ROOM_MODULES, HOUSE_MODULE, CLASSIC_UI_MODULE, START_PAGE_MODULE, BUTTERFLY_MODULE, BUNNY_MODULE)
 
 
 def bare_name(path: Path, root: Path = WEB) -> str:

@@ -23,6 +23,10 @@
     {
       "type": "add",
       "message": "The mouse wheel now scrolls through wallpapers over Playpen Wallpaper in General Options."
+    },
+    {
+      "type": "tweak",
+      "message": "Babyz Reframed now opens with the same start screen, Run button and loading progress as Petz Reframed and Oddballz Reframed, uses classic Windows dropdown menus and dialogs throughout the house, adds Back up now and Full screen toolbar buttons, and hides developer inspection controls."
     }
   ]
 }

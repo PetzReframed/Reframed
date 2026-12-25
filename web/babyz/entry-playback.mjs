@@ -13434,13 +13434,13 @@ export function bindEntryPlayback(doc, clock = globalThis) {
     poses[shown].setAttribute("display", "none");
     shown = useAlternate ? frames.length + index : index;
     poses[shown].removeAttribute("display");
-    slider.value = String(index);
+    if (slider) slider.value = String(index);
     if (useAlternate) {
-      number.value = alternate[index].dataset.alternateFrame;
+      if (number) number.value = alternate[index].dataset.alternateFrame;
       currentPose()?.setAttribute("href", "#entry-alternate-" + index);
       return;
     }
-    number.value = frames[index].dataset.frame;
+    if (number) number.value = frames[index].dataset.frame;
     // The baby the player sees: on the house page this id goes with the player from room to room (house-travel.mjs).
     currentPose()?.setAttribute("href", "#entry-reference-" + index);
   }, clock);
@@ -13466,31 +13466,38 @@ export function bindEntryPlayback(doc, clock = globalThis) {
     if (baby?.staysBehind()) {
       event.preventDefault();
       // The slider can still show a reference frame. A replay would start another baby update timer.
-      play.disabled = true;
+      if (play) play.disabled = true;
     } else baby?.stop();
   });
   doc.addEventListener("babyz-baby-arrive", event => babies.get(event.detail.baby)?.arrive(event.detail.room));
   doc.addEventListener("babyz-baby-return", event => {
-    play.disabled = false;
+    if (play) play.disabled = false;
     babies.get(event.detail.baby)?.resume();
   });
   // A frame the slider chooses stays on the baby until Play entry or a pickup starts it again, and Play entry starts
   // its goals over from the entry (babyz/autonomous-play.md#fresh-entry).
-  slider.addEventListener("input", () => {
+  slider?.addEventListener("input", () => {
     shownBaby()?.stop();
     playback.seek(slider.valueAsNumber);
   });
-  play.addEventListener("click", () => {
-    if (play.disabled) return;
+  function replayEntry() {
     shownBaby()?.restart();
     playback.play();
+  }
+  if (roomPose) roomPose.babyzReplayEntry = replayEntry;
+  play?.addEventListener("click", () => {
+    if (play.disabled) return;
+    replayEntry();
   });
   // Choose once per play. A slider seek keeps the same script. The first three
   // scripts share their frames and lift, and the fourth has its own poses.
   playback.onStart = () => {
     if (alternate.length === frames.length && doc.getElementById("entry-alternate-0")) {
       const variant = state.chooseScript(4);
-      doc.getElementById("pose-variant").textContent = String(variant);
+      const variantNode = doc.getElementById("pose-variant");
+      if (variantNode) variantNode.textContent = String(variant);
+      const pose = currentPose();
+      if (pose?.dataset) pose.dataset.entryVariant = String(variant);
       useAlternate = variant === 3;
     }
     shownBaby()?.enter(useAlternate ? "entry-alternate-" : "entry-reference-");
@@ -13506,7 +13513,7 @@ export function bindEntryPlayback(doc, clock = globalThis) {
       placed = true;
       if (pose !== roomPose) {
         binding.staysBehind();
-        play.disabled = true;
+        if (play) play.disabled = true;
         doc.dispatchEvent(new CustomEvent("babyz-crib-resumed"));
       }
       return;

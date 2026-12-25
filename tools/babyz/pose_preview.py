@@ -245,7 +245,8 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     music: bool = False, books: bool = False, blocks: bool = False, slide: bool = False,
                     couch: bool = False, pillow: bool = False, speech: bool = False, standing: bool = False,
                     worn: Sequence[str] = (WHITE_DIAPER,),
-                    adoption: AdoptionCode | None = None, stock_house: bool = False) -> str:
+                    adoption: AdoptionCode | None = None, stock_house: bool = False,
+                    inspect: bool = True) -> str:
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
     commands = script_source(game_dir)
     if adoption:
@@ -674,7 +675,8 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         circles.sort(key=lambda item: item[0])
         display = ' display="none"' if index else ""
         field = "data-alternate-frame" if alternate else "data-frame"
-        layers.append(f'<g {field}="{number}"{display}>' + "".join(circle for _, circle in circles) + '</g>')
+        body = "".join(circle for _, circle in circles) if inspect else ""
+        layers.append(f'<g {field}="{number}"{display}>{body}</g>')
     if not bounds:
         raise AssetError("Baby entry sequence has no visible base balls")
     lefts, tops, rights, bottoms = zip(*bounds)
@@ -791,6 +793,9 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
     # A room also orders the baby among its toys (babyz/rooms.md#the-draw-order-on-the-pages).
     room_scripts = (BABY_VOICE_LISTENER + SCRIPT_SOUND_LISTENER + inline_module(WEB / "babyz/draw-order.mjs")
                     if room_pose and interactive else "")
+    if not inspect:
+        return (f'<svg id="baby-pose" width="0" height="0" aria-hidden="true">{"".join(layers)}</svg>'
+                f'{reference_defs}{live_data}\n{playback}{room_scripts}')
     gaze_control = ('<label><input id="pose-gaze" type="checkbox"> Look at me</label>'
                     if interactive and room_pose and eyes and not look_at_user else "")
     return f"""<section aria-labelledby="baby-pose-heading"><h2 id="baby-pose-heading">Baby entry pose</h2>

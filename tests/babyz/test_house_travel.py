@@ -316,11 +316,18 @@ class HousePageTests(unittest.TestCase):
             self.assertIn(".lkv", restore["accept"].split(","))
             self.assertEqual(restore["data-house-first"], panel["data-adoption-id"])
             self.assertTrue(panel["data-adoption-name"])
-            for target in ("house-files", "house-settings", "house-goto", "house-babies"):
+            for target in ("house-files", "house-settings", "house-goto", "house-babies-menu",
+                           "house-web-menu", "house-help-menu"):
                 (button, _), = page.having("popovertarget", target)
                 self.assertEqual(button, "button")
                 (_, menu), = page.having("id", target)
                 self.assertIn("popover", menu)
+                self.assertEqual(menu["role"], "menu")
+            for dialog_id in ("house-babies", "house-playmates-dialog", "house-grandma-dialog",
+                              "house-code-dialog", "house-adopt",
+                              "house-options", "house-help", "house-cleanup", "house-web"):
+                (tag, _), = page.having("id", dialog_id)
+                self.assertEqual(tag, "dialog", dialog_id)
             self.assertEqual(len(page.having("id", "babyz-stock-form")), 1)
             self.assertEqual(len(page.having("id", "babyz-stock-name")), 1)
             (_, members), = page.having("id", "babyz-stock-list")
@@ -439,7 +446,7 @@ class HousePageTests(unittest.TestCase):
         self.write(output, live_feeding=True)
         html = output.read_text(encoding="utf-8")
         page = Page(html)
-        self.assertIn("<title>Babyz House</title>", html)
+        self.assertIn("<title>Babyz Reframed</title>", html)
         self.assertIn('<meta property="og:title" content="Babyz Reframed">', html)
         self.assertIn('<meta property="og:image" content="/babyz/icons/icon-512.png">', html)
         self.assertIn('<link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,', html)
@@ -450,7 +457,7 @@ class HousePageTests(unittest.TestCase):
             (tag, control), = page.having("id", "babyz-" + name)
             self.assertEqual((tag, control["type"], "checked" in control), ("input", "checkbox", checked))
         self.assertIn('new CustomEvent("babyz-audio", {detail: {audio, group}})', html)
-        self.assertIn('<h1 id="house-room">Playroom</h1>', html)
+        self.assertIn('<h1 id="house-room" class="house-sr-only">Playroom</h1>', html)
         # The rooms in the order of the house's buttons, the Playroom shown first.
         sections = [(attrs["data-room"], "hidden" in attrs) for tag, attrs in page.tags if tag == "section" and
                     attrs.get("class") == "house-room"]
@@ -466,10 +473,15 @@ class HousePageTests(unittest.TestCase):
         for room, hidden in (("Playroom", ""), ("Kitchen", " hidden"), ("Attic", " hidden")):
             self.assertIn(f'<section class="house-room" data-room="{room}"{hidden}><p>Press the baby near the neck',
                           html)
-        # The pose view, a tool that steps through the baby's frames, stays closed below the rooms.
-        self.assertIn("<details id=\"baby-pose-view\"><summary>Look at the baby's poses one by one</summary>"
-                      '<section id="pose">', html)
-        self.assertLess(html.index('data-room="Back Yard"'), html.index('<details id="baby-pose-view">'))
+        # Developer pose inspection and standalone .baby renaming are omitted from the house page.
+        self.assertNotIn("baby-pose-view", html)
+        self.assertNotIn("Look at the baby's poses one by one", html)
+        self.assertNotIn("baby-save-copy", html)
+        self.assertNotIn("Export a renamed .baby file", html)
+        self.assertLess(html.index('data-room="Back Yard"'), html.index('<section id="pose">'))
+        (_, internal), = page.having("id", "house-internal-state")
+        self.assertIn("hidden", internal)
+        self.assertIn('import "babyz-module/babyz/classic-ui.mjs";', html)
         # Both bottles use the same feeding actions, but the hand picks up just one by its id.
         ids = Counter(attrs["id"] for _, attrs in page.having("id"))
         self.assertEqual([name for name, count in ids.items() if count > 1], [])
@@ -488,9 +500,10 @@ class HousePageTests(unittest.TestCase):
         self.assertEqual((nursery["data-flavor"], nursery["data-medicine"]), ("5", "-1"))
         self.assertEqual(Counter(attrs["data-bottle-pose"] for _, attrs in page.having("data-bottle-pose")),
                          {"whole": 2, "suckled": 2})
-        for name in ("babyz-storage", "baby-touch", "held-audio", "house-audio", "pose", "baby-save-copy",
+        for name in ("babyz-storage", "baby-touch", "held-audio", "house-audio", "pose",
                      "kitchen-fridge", "house-controls", "house-nav", "house-nav-button"):
             self.assertEqual(ids[name], 1, name)
+        self.assertEqual(ids["baby-save-copy"], 0)
         self.assertEqual(page.having("id", "babyz-storage")[0][1]["data-room"], "Playroom")
         self.assertEqual(page.having("id", "babyz-storage")[0][1]["data-initial-fatness"], "50")
         # The Baby Book's bitmaps follow the storage controls, hidden until the book draws them.
@@ -905,7 +918,13 @@ class HousePageTests(unittest.TestCase):
         hosted = (site / "index.html").read_text(encoding="utf-8")
         self.assertNotIn("data:image/png", hosted)
         self.assertNotIn("importmap", hosted)
-        corners = json.loads(re.search(r'id="house-bar-corners">(.*?)</script>', hosted).group(1))
+        self.assertIn('id="babyz-start"', hosted)
+        self.assertIn('data-babyz-stock-house="true"', hosted)
+        self.assertNotIn('class="house-room"', hosted)
+        payload_rel = re.search(r'data-payload="(\./assets/[0-9a-f]{64}\.json)"', hosted)[1]
+        payload = json.loads((site / payload_rel).read_text(encoding="utf-8"))
+        self.assertEqual(payload["format"], "babyz-house-payload-v1")
+        corners = json.loads(re.search(r'id="house-bar-corners">(.*?)</script>', payload["html"]).group(1))
         for face in corners.values():
             for _, url in face["pictures"]:
                 self.assertTrue((site / url).is_file(), url)
@@ -972,14 +991,18 @@ class HousePageTests(unittest.TestCase):
         self.assertEqual((tag, selector["aria-label"], "hidden" in selector), ("select", "Word to say", True))
         self.assertEqual(selector["aria-describedby"], "babyz-say-progress")
         self.assertEqual(page.having("id", "babyz-say-progress")[0][0], "output")
-        self.assertEqual(len(page.having("popovertarget", "house-speech")), 1)
+        self.assertEqual(len(page.having("popovertarget", "house-speech-menu")), 1)
+        (speech_tag, _), = page.having("id", "house-speech")
+        self.assertEqual(speech_tag, "dialog")
+        self.assertEqual(len(page.having("id", "house-speech-open")), 1)
+        self.assertEqual(len(page.having("id", "house-voice-commands-open")), 1)
         # The voice module runs after the travel's, from the page's import map.
         self.assertLess(html.index('import "babyz-module/babyz/house-travel.mjs";'),
                         html.index('import "babyz-module/babyz/voice.mjs";'))
         self.assertIn('"babyz-module/babyz/voice.mjs"', html)
         plain = (self.root / "plain.html").read_text(encoding="utf-8")
         controls = Page(plain)
-        self.assertFalse(controls.having("popovertarget", "house-speech"))
+        self.assertFalse(controls.having("popovertarget", "house-speech-menu"))
         for prefix in ("babyz-say", "babyz-mic-button", "babyz-voice", "babyz-teach", "house-speech"):
             self.assertFalse(any(attrs["id"].startswith(prefix) for _, attrs in controls.having("id")), prefix)
         for name in ("data-mic-state", "data-mic-level"):

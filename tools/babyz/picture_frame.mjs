@@ -193,6 +193,12 @@ function bindPicker({document, frame, choose, input, canvas, status, display, re
     input.value = "";
     return select({file}, fileScene ?? frame?.closest(".scene"));
   });
+  function report(text) {
+    if (status) status.textContent = text;
+    if (text && status?.closest?.("[hidden]")) {
+      document.dispatchEvent?.(new CustomEvent("babyz-picture-error", {detail: text}));
+    }
+  }
   async function select(choice, scene) {
     const request = ++selection;
     let bitmap;
@@ -204,7 +210,7 @@ function bindPicker({document, frame, choose, input, canvas, status, display, re
         const header = await file.slice(0, 54).arrayBuffer();
         const reason = pictureHeaderError(header);
         if (reason) {
-          if (request === selection) status.textContent = reason;
+          if (request === selection) report(reason);
           return;
         }
         const palette = canvas.dataset.palette;
@@ -214,7 +220,7 @@ function bindPicker({document, frame, choose, input, canvas, status, display, re
       }
       if (request !== selection) return;
       if (!available(scene)) {
-        status.textContent = "The frame is no longer available here. Choose the picture again.";
+        report("The frame is no longer available here. Choose the picture again.");
         return;
       }
       const [x, y, w, h] = pictureRect(canvas.width, canvas.height, bitmap.width, bitmap.height);
@@ -227,9 +233,9 @@ function bindPicker({document, frame, choose, input, canvas, status, display, re
       if (w && h) ctx.drawImage(bitmap, x, y, w, h);
       const saved = display(false);
       shown = true;
-      status.textContent = saved === false ? "The picture is showing, but could not be saved. Try again before leaving." : "";
+      report(saved === false ? "The picture is showing, but could not be saved. Try again before leaving." : "");
     } catch {
-      if (request === selection) status.textContent = "The picture could not be read. Choose another BMP.";
+      if (request === selection) report("The picture could not be read. Choose another BMP.");
     } finally {
       bitmap?.close?.();
     }
