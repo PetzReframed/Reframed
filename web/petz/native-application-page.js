@@ -645,7 +645,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
    // A browser that lacks something every runtime needs is told what, before anything large is loaded.
    const capabilities=capabilityApi?.probe(view)??null;
    if(capabilities?.missing.required.length)throw Object.assign(Error(t('capability.unsupported',{names:capabilities.missing.required.join(', ')})),{name:'UnsupportedBrowser',unsupported:true});
-   if(runtimeConfiguration.desktopAssetEditor&&optionStorage?.getItem('petz.editor.overlays')){
+   if(runtimeConfiguration.desktopAssetEditor&&(optionStorage?.getItem('petz.editor.overlays')||optionStorage?.getItem('petz.editor.itemAdjectives'))){
     try{runtimeConfiguration.assetOverrides=await (await desktopEditor()).overrides((error,id)=>recovered(error,'Desktop appearance '+id));}
     catch(reason){recovered(reason,'Desktop appearance overrides');}
    }

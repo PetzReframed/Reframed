@@ -40,10 +40,12 @@ async function garment(context,{clothesId,templateId}){
  if(clothesId!==undefined&&templateId!==undefined)throw Error('Choose a clothing draft or a stock garment.');
  const draft=clothesId===undefined?null:context.get(clothesId,'clothes');
  const key=draft?draft.templateId:templateId;
- const file=/^Clothes\/([A-Za-z0-9 _()-]+\.clo)$/.exec(key)?.[1];
- if(!file)throw Error('Choose an installed clothing template.');
+ const stockFile=/^Clothes\/([A-Za-z0-9 _()-]+\.clo)$/.exec(key)?.[1];
+ if(!stockFile)throw Error('Choose an installed clothing template.');
  const bytes=await context.template('clothes',key);
  if(draft)changedResources(draft,bytes);
+ const file=draft?draft.name:stockFile;
+ if(!/^[A-Za-z0-9 _()-]+\.clo$/i.test(file))throw Error('Choose a valid clothing filename.');
  // Clot::InitClot names the active CLZ in string 1002. A module can contain
  // other CLZ resources used by neither the closet nor a loaded pet.
  const {resources}=readBreedModule(bytes);

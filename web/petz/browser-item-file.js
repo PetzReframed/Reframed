@@ -155,13 +155,14 @@ function identify(filename,bytes,stored=false){
  let childKey;
  if(legacy||child&&!replaces){
   const hasStrip=key=>petz4?rows.has('FLH:'+key.toUpperCase())&&rows.has('FLM:'+key.toUpperCase()):
-   rows.has('SPR:'+key.toUpperCase());
-  check(count===(child?2:1)&&flags===3&&same(internal,'Sprite_'+sourceKey)&&
+   rows.has('SPR:'+key.toUpperCase())||rows.has('FLH:'+key.toUpperCase())&&rows.has('FLM:'+key.toUpperCase());
+  check(count===(child?2:1)&&flags===original.flags&&(flags&2)&&same(internal,'Sprite_'+sourceKey)&&
    sourceKey&&hasStrip(sourceKey)&&hasStrip(sourceKey+'_AWAY'),'identity','Missing or mismatched toy filmstrips.');
   if(child){
    const second=String.fromCharCode(...slice(bytes,record).subarray(76,108)).split('\0',1)[0];
+   const childFlags=data.getInt32(144,true);
    childKey=second.slice(7);
-   check(/^Sprite_/i.test(second)&&data.getInt32(144,true)===1&&childKey&&
+   check(/^Sprite_/i.test(second)&&(childFlags===0||childFlags===1)&&childKey&&
     !same(childKey,sourceKey)&&!same(childKey,sourceKey+'_AWAY')&&hasStrip(childKey),
     'identity','Missing or mismatched child toy filmstrip.');
   }
@@ -526,8 +527,11 @@ export function itemResources(info,bytes,originalModuleBytes,onFallback){
  }
  let converted=0;
  const resolve=(type,name)=>{
-  if(candidate.childKey&&name.toUpperCase()===legacyToyChildren.get(info.templateId))
-   return candidate.rows.get(type+':'+candidate.childKey.toUpperCase());
+  const stockChild=legacyToyChildren.get(info.templateId);
+  if(candidate.childKey&&stockChild){
+   if(name.toUpperCase()===stockChild)return candidate.rows.get(type+':'+candidate.childKey.toUpperCase());
+   if(name.toUpperCase()===stockChild+'_AWAY')return candidate.rows.get(type+':'+candidate.childKey.toUpperCase()+'_AWAY');
+  }
   const exact=candidate.rows.get(type+':'+name.toUpperCase());
   if(exact)return exact;
   if(stockRow.key&&candidate.sourceKey&&name.toUpperCase().startsWith(stockRow.key.toUpperCase())){

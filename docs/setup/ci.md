@@ -3,20 +3,37 @@
 [Documentation](../README.md) | [Set-up and deployment](README.md)
 
 The main game repository separates asset-free source checks from the trusted
-production container build. **Game build and Docker publish** runs source gates.
+production container build. **Build: Game build and release** runs source gates.
 When the image is needed, it calls `game-container.yml` to build and validate a
 private image with approved prepared runtime assets. Trusted runs publish that
-image and [post unannounced changelog entries to Discord](#changelog-on-discord).
-**Approved original-assets runtime smoke**
+image, build desktop installers, and [post unannounced changelog entries to Discord](#changelog-on-discord).
+**Manual: Private original-assets smoke**
 remains an optional independent manual deployment check. None deploys a public site.
+
+## Workflow catalog
+
+Workflows are grouped by role in Actions:
+
+| Group | Workflow | File | Triggers | Role |
+| --- | --- | --- | --- | --- |
+| Build | **Build: Game build and release** | [game-build.yml](../../.github/workflows/game-build.yml) | PR, 8-hour schedule, `v*` tags, manual | Source unit tests, engine artifact, `pr-gate`, container validation/publish, desktop release, Discord changelog |
+| Build | **Build: Game container** | [game-container.yml](../../.github/workflows/game-container.yml) | Reusable (`workflow_call`) | Container build, browser validation, pet picture renderer check, optional GHCR push |
+| Build | **Build: Desktop installers** | [desktop-release.yml](../../.github/workflows/desktop-release.yml) | Reusable (`workflow_call`), manual | Export game payloads from a published image, build and smoke-test nine Tauri installers, publish GitHub Releases |
+| Check | **Check: Browser tests** | [browser-tests.yml](../../.github/workflows/browser-tests.yml) | PR (path-filtered), manual | Asset-free browser checks (`fixtures`), Petz/Oddballz asset browser checks, manual stock Babyz house and Mods room checks |
+| Check | **Check: Desktop tests** | [desktop-tests.yml](../../.github/workflows/desktop-tests.yml) | PR (path-filtered), manual | Desktop JS integration, AI Asset Editor bundle, patched GLib check, Linux Rust `cargo test` |
+| Check | **Check: Windows compatibility** | [windows-tests.yml](../../.github/workflows/windows-tests.yml) | PR (path-filtered), manual | Windows ACM audio, font metrics and photo encoding checks |
+| Check | **Check: Wiki** | [wiki.yml](../../.github/workflows/wiki.yml) | PR, `main` push, manual | Documentation link validation and GitHub Wiki publication |
+| Manual | **Manual: Performance benchmarks** | [performance.yml](../../.github/workflows/performance.yml) | Manual, `verify/petz-room-performance` push | Petz room performance/ABBA/fixed-replay benchmarks and Oddballz Toy Shelf zoom/moving benchmarks |
+| Manual | **Manual: Reviewed mod room** | [reviewed-mod-room.yml](../../.github/workflows/reviewed-mod-room.yml) | Manual (default branch) | Cross-repository check against a pinned `Reframed-Mods` commit |
+| Manual | **Manual: Private original-assets smoke** | [game-runtime-private.yml](../../.github/workflows/game-runtime-private.yml) | Manual (default branch) | Optional self-hosted runner smoke check with local approved assets |
 
 The source job first checks out the changelogs and the scripts that classify changes. Documentation-only PRs and scheduled runs with no unpublished image changes finish at that point. Other PRs expand the checkout for game checks. Tag pushes, manual runs, and scheduled runs with unpublished image changes also expand it so the engine artifact and release can be produced for the exact commit.
 
-The [browser workflow](../../.github/workflows/browser-tests.yml) installs Chromium once for the generated Petz, Oddballz, Babyz and Mods scenarios. The default job checks out source and tests without game assets. A [manual Babyz run](../babyz/assets.md#check-the-rebuilt-house) adds the stock resource tree to check the rebuilt house on its own. A failed scenario leaves independent checks running and fails the job.
+The [browser workflow](../../.github/workflows/browser-tests.yml) installs Chromium once for the generated Petz, Oddballz, Babyz and Mods scenarios. The default job checks out source and tests without game assets. A [manual Babyz run](../babyz/assets.md#check-the-rebuilt-house) uses a separate `babyz-rebuilt-house` job with the stock resource tree to check the rebuilt house on its own. A failed scenario leaves independent checks running and fails the job.
 
 The [asset selector](../../tools/shared/browser_test_scope.py) reads both sides of a pull request diff. Changes to shared code and the asset tools run both integration jobs. Changes confined to one game's code select only its assets. A missing comparison runs both. The Petz job checks room files, weather, live switching and shutdown. The Oddballz job checks the original data, profile recovery and browser input with Chromium and WebKit.
 
-The source job runs independent test groups after dependency installation. A failure blocks packaging while still reporting other groups. [Required suites](../../tests/shared/required-component-suites.txt) must each pass without skips or unfinished cases. [Mixed suites](../../tests/shared/component-suites.txt) can also compare against optional game files. The container job tests the built bundle with the File Manager, Rehome, picture and help readers before publishing.
+The source job runs independent test groups after dependency installation. A failure blocks packaging while still reporting other groups. Python unit tests are listed by area in [shared](../../tests/shared/python-suites.txt), [Petz](../../tests/petz/python-suites.txt), [Oddballz](../../tests/oddballz/python-suites.txt) and [Babyz](../../tests/babyz/python-suites.txt) manifests loaded through `tools/shared/ci_unittest.py --manifest`. [Required suites](../../tests/shared/required-component-suites.txt) must each pass without skips or unfinished cases. [Mixed suites](../../tests/shared/component-suites.txt) can also compare against optional game files. The container job tests the built bundle with the File Manager, Rehome, picture and help readers before publishing.
 
 The container job checks out the Petz and shared browser probes. Its Oddballz acceptance probe lives in `deploy/`. The source job checks that the container checkout covers the probes and their imported test helpers.
 
@@ -74,7 +91,7 @@ The Petz payload includes its runtime settings, native application resources and
 The Babyz payload copies the verified stock house with its shared, vendor and desktop voice files and omits the desktop resources directory because Babyz keeps saves and photos in its WebView profile.
 Crash and bug reports go the same way: the payload's runtime settings name no report server, and the desktop application forwards a report window's request for the chosen server's settings, and its Send, to the server chosen in Online Options (`desktop/src/reports.rs`, the public site by default), in Petz and Oddballz. The Petz package jobs run the forwarder's Rust tests (`desktop_reports_`) beside Rehome's (`desktop_rehoming_`).
 
-To verify installer changes, run **Desktop installers** from Actions, select the branch to test and enter a previously published image as `ghcr.io/petzreframed/reframed@sha256:<digest>`. This builds and opens all nine installers using that image's game data. The run keeps the installers as workflow artifacts and verifies each update package with its temporary signing key. **Game build and Docker publish** publishes the production release.
+To verify installer changes, run **Build: Desktop installers** from Actions, select the branch to test and enter a previously published image as `ghcr.io/petzreframed/reframed@sha256:<digest>`. This builds and opens all nine installers using that image's game data. The run keeps the installers as workflow artifacts and verifies each update package with its temporary signing key. **Build: Game build and release** publishes the production release.
 
 | Platform | Installer for each game |
 | --- | --- |
@@ -181,7 +198,7 @@ restart and saved games on each native platform. Exercise both the signed path a
 The source job runs its JavaScript and Python suites from tracked manifest lists so every asset-free check runs within the job budget without original installations or asset trees:
 
 - **JavaScript component suites:** [required suites](../../tests/shared/required-component-suites.txt) (must pass with zero skips or unfinished cases) and [mixed suites](../../tests/shared/component-suites.txt) (may skip individual original-asset comparison cases when assets are absent), run through `node --test --test-concurrency=2` after the asset-free fixture preparation step. The held-form cancellation check synchronizes on actual cache-write entry rather than fixed event-loop turns ([evidence](../petz/testing/resource-lifetime.md#loader-cache-write-synchronization)), and `tests/petz/browser-photo-encoding.test.mjs` runs its independent Windows `System.Drawing` decoder only on Windows while keeping portable PNG/GIF checks on Linux.
-- **Python unit suites:** run via `tools/shared/ci_unittest.py` across the asset-free shared, Petz, Oddballz and Babyz test modules. That includes `tests.shared.test_asset_free_imports`, `tests.shared.test_production_image_inputs`, `tests.shared.test_game_chooser`, `tests.shared.test_publish_changelog_discord`, `tests.petz.test_world_services_baseline` (`tools/petz/world_services.py` against `tools/petz/world_services_baseline.json`; see [Host services no host provides](../petz/testing/petz-photo.md#host-services-no-host-provides)), and the asset-free Oddballz and Babyz format/pipeline suites.
+- **Python unit suites:** loaded via `tools/shared/ci_unittest.py --manifest` from [shared](../../tests/shared/python-suites.txt), [Petz](../../tests/petz/python-suites.txt), [Oddballz](../../tests/oddballz/python-suites.txt) and [Babyz](../../tests/babyz/python-suites.txt). That includes `tests.shared.test_asset_free_imports`, `tests.shared.test_production_image_inputs`, `tests.shared.test_game_chooser`, `tests.shared.test_publish_changelog_discord`, `tests.petz.test_world_services_baseline` (`tools/petz/world_services.py` against `tools/petz/world_services_baseline.json`; see [Host services no host provides](../petz/testing/petz-photo.md#host-services-no-host-provides)), and the asset-free Oddballz and Babyz format/pipeline suites.
 - **Oddballz container checks:** every Oddballz bundle built by the workflows carries all thirteen eggs (`python -m tools.oddballz.assets bundle --include-food`), and `deploy.check_oddballz_image` verifies the routes, compression, manifest, served hashes and hatching in both Chromium and Firefox (each with its own three-minute process timeout and evidence folder).
 
 What stays outside the source-job lists, and why:
@@ -380,8 +397,8 @@ at least one changed path falls outside these exceptions.
 - Unit tests under `deploy/test_*.py` run in the source job. Changes to those suites or files under `tests/` trigger Docker only when an image check uses them. The scope check follows imports under both `deploy/` and `tests/`, starting from the scripts and modules named in `game-container.yml`. For JavaScript probes it follows literal local imports, CommonJS file and index helpers, and fixture URLs relative to the module. A changed or deleted fixture reached through these references triggers Docker.
 - `.github/dependabot.yml`, `.gitignore`, `.env.example`, `AGENTS.md`, `README.md`, `start.ps1`, and test-runner helpers under `tools/shared/` (`browser_test_scope.py`, `test_migration_inventory.py`, `ci_unittest.py`, `node-component-skips.mjs`, `required-node-test.mjs`).
 - A file under `docs/` or `.github/wiki/`. Both are outside the image's build context.
-- `browser-tests.yml`, `desktop-dependencies.yml`, `game-runtime-private.yml`, `petz-room-performance.yml`,
-  `windows-tests.yml`, `reviewed-mod-room.yml` and `wiki.yml` under `.github/workflows/`.
+- `browser-tests.yml`, `desktop-tests.yml`, `game-runtime-private.yml`, `performance.yml`,
+  `reviewed-mod-room.yml`, `wiki.yml` and `windows-tests.yml` under `.github/workflows/`.
 
 Other changes require Docker checks. This includes `web/`, `server/`, `deploy/`, `tools/`, `resources/`, `wasm/`,
 `Dockerfile`, `.dockerignore`, `.gitattributes`, `compose.yaml`, `package.json`, `package-lock.json`, `LICENSE`,

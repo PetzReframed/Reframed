@@ -482,7 +482,7 @@ The phases need a page thread that is free between frames. On the main-thread ru
 thread, and with ten pets in the Family Room it showed 11.3 pictures a second, one for each update of about 80 ms,
 against 54 to 58 in the worker runtime with updates of 85 to 93 ms (single runs).
 
-**Hosted comparison.** The room measurement workflow (`.github/workflows/petz-room-performance.yml`) ran the Family
+**Hosted comparison.** The room measurement workflow (`.github/workflows/performance.yml`) ran the Family
 Room on a GitHub runner with one household on both revisions. Each figure is one run of 120 updates. The revision
 before these changes ran three times, the median alone once, and the smaller of median and mean twice. New pictures a
 second:
