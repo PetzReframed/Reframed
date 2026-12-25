@@ -2,6 +2,12 @@ if (window === window.top && ['/petz/', '/oddballz/'].includes(location.pathname
   window.addEventListener('DOMContentLoaded', async () => {
     try {
       if (!window.isSecureContext) throw Error('Secure loopback context unavailable');
+      if (typeof window.alert !== 'function' || typeof window.confirm !== 'function'
+          || window.alert.constructor?.name === 'AsyncFunction'
+          || window.confirm.constructor?.name === 'AsyncFunction'
+          || /plugin:dialog/.test(String(window.alert) + String(window.confirm))) {
+        throw Error('Desktop alert/confirm dialogs must stay synchronous');
+      }
       const script = document.querySelector('script[type="module"][src]');
       if (!script || !new URL(script.src).pathname.startsWith('/releases/')) throw Error('Missing compiled entry');
       const game = await import(script.src);

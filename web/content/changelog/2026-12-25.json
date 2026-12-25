@@ -1,6 +1,10 @@
 {
   "changes": [
     {
+      "type": "fix",
+      "message": "Confirmation dialogs in the desktop apps, such as leaving the Pet Editor with unsaved edits, resetting game data or confirming a backup restore, no longer stop the game with a dialog permission error and now wait for your choice."
+    },
+    {
       "type": "tweak",
       "message": "After downloading a desktop update, the game now asks whether to Restart or wait until Later instead of closing right away. Choosing Later keeps playing with a Restart button in the menu bar, and choosing Restart saves and installs the update without showing the quit confirmation dialog."
     }

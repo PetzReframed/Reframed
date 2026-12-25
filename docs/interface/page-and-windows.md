@@ -770,6 +770,7 @@ See [the check](../petz/testing/mobile-layout.md#port-windows-under-the-games-di
 ## Bugs
 
 - [The desktop loading screen overflowed small windows](bugs/port/desktop-loading-overflow.md) (port).
+- [Confirmation dialogs stopped the desktop game with an ACL error](bugs/port/desktop-confirmation-dialogs-stopped-the-game.md) (port).
 
 - [Cropped rooms shook as page scrollbars changed](../petz/interface/bugs/port/cropped-room-scrollbar-shake.md) (port).
 - [Cropping a room moved mounted items](../petz/interface/bugs/port/cropped-room-mounted-items-moved.md) (port).

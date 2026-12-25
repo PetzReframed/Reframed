@@ -1,12 +1,11 @@
 use reqwest::{Client, Url};
-use crate::update_settings::{self, DEFAULT_SERVER};
+use crate::{dialog, update_settings::{self, DEFAULT_SERVER}};
 use std::{error::Error, time::Duration};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Manager};
 use tokio::sync::oneshot;
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 use tauri_plugin_updater::UpdaterExt;
 
 const RELEASES: &str = "https://github.com/PetzReframed/Reframed/releases";
@@ -51,13 +50,7 @@ fn package_matches(server: &str, url: &Url, tag: &str, file: &str) -> Result<boo
 }
 
 async fn confirm(app: &AppHandle, message: String, accept: &'static str) -> Result<bool> {
-    let app = app.clone();
-    Ok(tauri::async_runtime::spawn_blocking(move || {
-        app.dialog().message(message)
-            .title("Game update")
-            .buttons(MessageDialogButtons::OkCancelCustom(accept.into(), "Later".into()))
-            .blocking_show()
-    }).await?)
+    Ok(dialog::confirm_buttons(app, "Game update", message, accept, "Later").await?)
 }
 
 async fn confirm_restart(app: &AppHandle, name: &str, version: &semver::Version) -> Result<bool> {
@@ -199,7 +192,7 @@ impl Trigger {
 
     fn notify(self, app: &AppHandle, message: String) {
         if self == Self::Manual {
-            app.dialog().message(message).title("Game update").show(|_| {});
+            dialog::notify(app, "Game update", message);
         }
     }
 }
@@ -219,15 +212,13 @@ async fn install_pending(
     notify_update_ready(&window, false);
     match update_settings::read(path).await {
         Ok(current) if current != pending.prefs => {
-            app.dialog().message("The update could not be installed. Update settings changed. The update was cancelled.")
-                .title("Game update").show(|_| {});
+            dialog::notify(app, "Game update", "The update could not be installed. Update settings changed. The update was cancelled.".into());
             return Ok(());
         }
         Err(error) => {
             pending_store.store(pending);
             notify_update_ready(&window, true);
-            app.dialog().message(format!("The update could not be installed. {error}"))
-                .title("Game update").show(|_| {});
+            dialog::notify(app, "Game update", format!("The update could not be installed. {error}"));
             eprintln!("Desktop update installation: {error}");
             return Ok(());
         }
@@ -245,8 +236,7 @@ async fn install_pending(
         let _ = window.set_title(&title);
         pending_store.store(pending);
         notify_update_ready(&window, true);
-        app.dialog().message(format!("The update could not be installed. {error}"))
-            .title("Game update").show(|_| {});
+        dialog::notify(app, "Game update", format!("The update could not be installed. {error}"));
         eprintln!("Desktop update installation: {error}");
         return Ok(());
     }
@@ -261,8 +251,9 @@ async fn install_pending(
     }.await;
     if let Err(error) = install_result {
         let _ = window.set_title(&title);
-        app.dialog().message(format!("The update could not be installed. {error}"))
-            .title("Game update").show(move |_| { let _ = window.reload(); });
+        dialog::notify_then(app, "Game update", format!("The update could not be installed. {error}"), move || {
+            let _ = window.reload();
+        });
         eprintln!("Desktop update installation: {error}");
         return Ok(());
     }
@@ -363,8 +354,7 @@ async fn check(app: &AppHandle, game: &str, label: &str, server: &mut tauri::asy
     let package = match download_result {
         Ok(package) => package,
         Err(error) => {
-            app.dialog().message(format!("The update could not be installed. {error}"))
-                .title("Game update").show(|_| {});
+            dialog::notify(app, "Game update", format!("The update could not be installed. {error}"));
             eprintln!("Desktop update installation: {error}");
             return Ok(());
         }
@@ -432,8 +422,7 @@ impl Controller {
         tauri::async_runtime::spawn(async move {
             if let Err(error) = install_pending(&app, &mut running, &path, &save, &store, pending).await {
                 eprintln!("Desktop update installation: {error}");
-                app.dialog().message(format!("The update could not be installed. {error}"))
-                    .title("Game update").show(|_| {});
+                dialog::notify(&app, "Game update", format!("The update could not be installed. {error}"));
             }
         });
     }
