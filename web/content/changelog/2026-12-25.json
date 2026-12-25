@@ -15,6 +15,10 @@
     {
       "type": "tweak",
       "message": "Connected AI Asset Editor apps are no longer limited to 32 saved or discarded drafts per workbench."
+    },
+    {
+      "type": "add",
+      "message": "The mouse wheel now scrolls through wallpapers over Playpen Wallpaper in General Options."
     }
   ]
 }

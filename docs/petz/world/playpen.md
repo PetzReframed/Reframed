@@ -172,7 +172,8 @@ group as Petz 4 shows it:
 [browser-general-options-extension.js](../../../web/petz/browser-general-options-extension.js) uses Petz 4's dimensions for the
 wallpaper group (92 by 114 dialog units), its preview (76 by 60) and its scroll bar (76 by 17).
 The scroll bar is named by the group's title for assistive
-technology and tells the wallpaper's name as its value. On a phone the preview is not shown
+technology, tells the wallpaper's name as its value, and takes the mouse wheel anywhere inside the Playpen Wallpaper
+group (the group box, preview, scroll bar and name). On a phone the preview is not shown
 ([browser-mobile-layout.js](../../../web/shared/browser-mobile-layout.js)), because it is painted on the dialog's
 client canvas at its template place, which the phone layout does not show. The group keeps its scroll bar and the
 wallpaper's name there.
@@ -199,6 +200,11 @@ testing and timing were read there and have not been measured on Windows):
   `SB_ENDSCROLL` (8).
 - A bar with `WS_TABSTOP` takes the keyboard: the arrow keys send lines, Page Up and Page Down pages, Home `SB_TOP` (6)
   and End `SB_BOTTOM` (7).
+- Turning the mouse wheel over the bar (or over companion elements bound with `bindWheel`) sends one line per whole
+  120-unit notch (`SB_LINELEFT`/`SB_LINEUP` away from the user, `SB_LINERIGHT`/`SB_LINEDOWN` toward the user), with
+  partial deltas accumulated as for trackbars ([browser-trackbar-wheel.js](../../../web/shared/browser-trackbar-wheel.js)).
+  A horizontal bar accepts horizontal wheel deltas too, taking the larger axis. Ctrl+wheel, a disabled bar and an active
+  pointer drag ignore the wheel.
 - The dialog moves the thumb with `SetScrollInfo`, which accepts `SIF_RANGE`, `SIF_PAGE` and `SIF_POS` and keeps the
   position inside the range, as Windows does. `EnableWindow` greys the arrows and removes the thumb.
 
@@ -393,8 +399,10 @@ follows the menu bar as the switch left it. The page tells the app (`/__desktop/
 - `tests/petz/native-shell-startup.test.mjs` checks the Plain wallpaper of a game with nothing stored.
 - `tests/petz/browser-world-checkpoint.test.mjs` saves a registered Playpen with the world checkpoint.
 - `tests/shared/browser-classic-scroll-bar.test.mjs` checks the scroll bar's geometry, values and parts, the codes its
-  arrows, track, thumb and keys send, the repeat delays and the disabled bar, on a layout double.
+  arrows, track, thumb, keys and mouse wheel send (including partial-notch accumulation, horizontal deltas and bound
+  companion targets), the repeat delays and the disabled bar, on a layout double.
 - `tests/petz/native-general-options.test.mjs` covers the rows, the range, the preview, applying a scroll, Cancel, OK
-  and the 8-bit boundary. `tests/petz/browser-general-options-extension.test.mjs` covers the third column, and
+  and the 8-bit boundary. `tests/petz/browser-general-options-extension.test.mjs` covers the third column and the
+  Playpen Wallpaper group's mouse wheel targets, and
   `tests/petz/native-oberon-pick-area.test.mjs` the Go To row, its state and its command.
 - The production page is checked by [the Playpen checks](../testing/rooms-playpen.md).
