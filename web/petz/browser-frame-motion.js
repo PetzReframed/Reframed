@@ -506,6 +506,9 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,
   if(!state.dirtyEnd)return;
   state.privateDepth=false;
   const stride=state.dirtyStride,rc=state.dirtyRectCount;
+  const width=state.dirtyRight-state.dirtyLeft;
+  const narrowBbox=Boolean(stride&&width*4<=stride&&stride-width>=64&&state.dirtyEnd-state.dirtyStart>stride);
+  const bboxWords=narrowBbox?width*(Math.floor((state.dirtyEnd-1)/stride)-Math.floor(state.dirtyStart/stride)+1):Infinity;
   if(stride&&rc>0&&rc<=MAX_DIRTY_RECTS){
    const rects=state.dirtyRects;
    let rectWords=0;
@@ -513,7 +516,7 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,
     const o=i*4;
     rectWords+=(rects[o+2]-rects[o])*(rects[o+3]-rects[o+1]);
    }
-   if(rectWords*2<=state.dirtyEnd-state.dirtyStart){
+   if(rectWords<bboxWords&&rectWords*2<=state.dirtyEnd-state.dirtyStart){
     const owner=state.owner;
     for(let i=0;i<rc;i++){
      const o=i*4,left=rects[o],top=rects[o+1],right=rects[o+2],bottom=rects[o+3];
@@ -530,8 +533,7 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,
     return;
    }
   }
-  const width=state.dirtyRight-state.dirtyLeft;
-  if(stride&&width*4<=stride&&stride-width>=64&&state.dirtyEnd-state.dirtyStart>stride){
+  if(narrowBbox){
    const end=state.dirtyEnd;
    for(let at=Math.floor(state.dirtyStart/stride)*stride+state.dirtyLeft;at<end;at+=stride)
     state.owner.fill(0,at,at+width);
