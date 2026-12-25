@@ -82,13 +82,13 @@ class DesktopReleaseTests(unittest.TestCase):
     def test_only_current_game_names_are_published(self):
         publisher.publish(self.directory, TAG, SHA)
         self.assertEqual(set(self.assets), {
-            f'{game}-Reframed-{suffix}' for game in ('Petz', 'Oddballz')
+            f'{game}-Reframed-{suffix}' for game in ('Petz', 'Oddballz', 'Babyz')
             for suffix in ('windows-x64.exe', 'macos-universal.dmg', 'linux-x64.deb')})
         self.assertEqual({path.name for path in self.directory.iterdir()}, set(self.assets))
 
     def test_legacy_named_extra_installer_blocks_publication(self):
         (self.directory / 'Petz-5-Reframed-windows-x64.exe').write_bytes(b'old installer')
-        with self.assertRaisesRegex(ValueError, 'exactly six'):
+        with self.assertRaisesRegex(ValueError, 'exactly nine'):
             publisher.publish(self.directory, TAG, SHA)
         self.assertFalse(self.uploads)
 
@@ -131,7 +131,7 @@ class DesktopReleaseTests(unittest.TestCase):
             publisher.publish(self.directory, TAG, SHA)
         self.assertIsNone(self.release)
         (self.directory / 'debug.log').touch()
-        with self.assertRaisesRegex(ValueError, 'exactly six'):
+        with self.assertRaisesRegex(ValueError, 'exactly nine'):
             publisher.publish(self.directory, TAG, SHA)
         self.assertFalse(self.uploads)
 

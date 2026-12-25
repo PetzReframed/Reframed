@@ -478,6 +478,7 @@ mod tests {
         assert!(verify_release_feed(&release, tag, name, data).is_ok());
         assert!(verify_release_feed(&release, tag, name, b"changed key").is_err());
         assert!(verify_release_feed(&release, tag, "oddballz-update.json", data).is_err());
+        assert!(verify_release_feed(&release, tag, "babyz-update.json", data).is_err());
         assert!(verify_release_feed(&release, "other-tag", name, data).is_err());
         for (path, value) in [
             ("/draft", Value::Bool(true)), ("/assets/0/digest", Value::Null),
@@ -500,8 +501,12 @@ mod tests {
         assert!(!package("https://other.example/releases/Petz-Reframed-linux-x64.deb"));
         assert!(!package("https://mirror.example/releases/1.2.3/Petz-5-Reframed-linux-x64.deb"));
         assert!(!package("https://mirror.example/releases/Oddballz-Reframed-linux-x64.deb"));
+        assert!(!package("https://mirror.example/releases/Babyz-Reframed-linux-x64.deb"));
         assert!(!package("https://user@mirror.example/releases/Petz-Reframed-linux-x64.deb"));
         assert!(package_matches(DEFAULT_SERVER,&Url::parse(&format!("{RELEASES}/download/{tag}/{file}")).unwrap(),tag,file).unwrap());
+        let babyz_file = "Babyz-Reframed-linux-x64.deb";
+        assert!(package_matches(mirror, &Url::parse("https://mirror.example/releases/1.2.3/Babyz-Reframed-linux-x64.deb").unwrap(), tag, babyz_file).unwrap());
+        assert!(package_matches(DEFAULT_SERVER, &Url::parse(&format!("{RELEASES}/download/{tag}/{babyz_file}")).unwrap(), tag, babyz_file).unwrap());
     }
 
     #[test]

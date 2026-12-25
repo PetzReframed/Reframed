@@ -47,7 +47,7 @@ Desktop packaging uploads each game's static files as a separate Actions artifac
 The Windows, macOS and Linux jobs download their game's artifact directly into
 the Tauri payload directory and check for its entry page and runtime configuration
 before compiling. The release job collects the installers after their launch checks. It submits missing files in one upload command, checks each remote digest, and publishes the draft only after all files match.
-Both games share a Cargo registry download cache keyed by operating system, architecture and `desktop/Cargo.lock`. Each package job compiles against its own payload and verifies its installer.
+All three games share a Cargo registry download cache keyed by operating system, architecture and `desktop/Cargo.lock`. Each package job compiles against its own payload and verifies its installer.
 
 Game Build runs the Babyz inventory, pose, resting prop, sound, save-reader, care-field and page-module tests with generated fixtures, alongside the JavaScript component suites, which include the Babyz storage and backup suites. Its installation comparisons of the resting props and of the feeding rules record a skip because the workflow has no `BABYZ_GAME_DIR`. The Babyz browser workflow prepares an authored Nursery and mounts it through the production HTTP handler. Its sparse checkout includes `web/shared/`, `web/vendor/` and the English language catalog, which the page's Back Up and Restore import, the tool that makes the page's gzip and brotli ([Compression](../babyz/README.md#compression)) and the FLAC choice with its Node bridge, and changes to them trigger it. It installs Ubuntu's `flac` package and sets `PETZ_FLAC_TOOLS` to its folder, so a page made from recordings carries them as FLAC ([the pages' sounds](../babyz/README.md#sounds-of-the-prepared-pages)). Before browser installation, it fetches the page, its hashed resources and the module files it lists and reopens a JavaScript-renamed save with the Python format reader. Chromium then exercises pickup and release, downloads a renamed copy through the Nursery form and opens that copy again under the production content security policy. It keeps the baby and a window across a reload, backs them up, restores the backup and refuses another game's backup ([Babyz browser storage](../babyz/storage.md#checks)). It also throws the Back Yard's balls, carries the Sponge and a food out of an authored food closet and follows the baby's voice ([authored browser checks](../babyz/README.md#authored-browser-checks)).
 
@@ -64,16 +64,17 @@ Node reads browser sources as ES modules using `web/package.json`. Changes under
 ## Desktop installers
 
 After a production Docker image passes its checks and publishes, the desktop workflow reads that exact image by
-digest. It packages Petz 5 and Oddballz separately with Tauri 2. Each installer includes its game's browser code
+digest. It packages Petz, Oddballz and Babyz separately with Tauri 2. Each installer includes its game's browser code
 and data. The desktop application serves those files on loopback and keeps saves in its own WebView profile.
-The packaging tools run inside the published image with its filesystem read-only. A production release packages the browser code and game assets from that image. A verification run uses its game assets and builds the browser code, help pages and menus from the selected branch. The preparation job validates the shared web release once and writes both game folders directly to a temporary output directory on the runner before uploading either archive.
-After the export, the runner builds the [AI Asset Editor](../petz/interface/asset-editor.md) into the Petz payload with [the desktop build script](../../tools/shared/build_desktop_editor.mjs). The game image and Oddballz payload do not contain that bundle.
+The packaging tools run inside the published image with its filesystem read-only. A production release packages the browser code and game assets from that image. A verification run uses its game assets and builds the browser code, help pages and menus from the selected branch. The preparation job validates the shared web release once and writes all three game folders directly to a temporary output directory on the runner before uploading each archive.
+After the export, the runner builds the [AI Asset Editor](../petz/interface/asset-editor.md) into the Petz payload with [the desktop build script](../../tools/shared/build_desktop_editor.mjs). The game image and the Oddballz and Babyz payloads do not contain that bundle.
 Use the game's backup and restore controls to transfer saves from a browser.
 
-The Petz payload includes its runtime settings, native application resources and Adoption Center locally. Shared Rehome listings and transfers use the desktop loopback API when the player enables sharing. The packager embeds no placeholder listings and requires no connection to the sharing service. Oddballz packages omit the Petz Rehome settings.
-Crash and bug reports go the same way: the payload's runtime settings name no report server, and the desktop application forwards a report window's request for the chosen server's settings, and its Send, to the server chosen in Online Options (`desktop/src/reports.rs`, the public site by default), in both games. The Petz package jobs run the forwarder's Rust tests (`desktop_reports_`) beside Rehome's (`desktop_rehoming_`).
+The Petz payload includes its runtime settings, native application resources and Adoption Center locally. Shared Rehome listings and transfers use the desktop loopback API when the player enables sharing. The packager embeds no placeholder listings and requires no connection to the sharing service. Oddballz and Babyz packages omit the Petz Rehome settings.
+The Babyz payload copies the verified stock house with its shared, vendor and desktop voice files and omits the desktop resources directory because Babyz keeps saves and photos in its WebView profile.
+Crash and bug reports go the same way: the payload's runtime settings name no report server, and the desktop application forwards a report window's request for the chosen server's settings, and its Send, to the server chosen in Online Options (`desktop/src/reports.rs`, the public site by default), in Petz and Oddballz. The Petz package jobs run the forwarder's Rust tests (`desktop_reports_`) beside Rehome's (`desktop_rehoming_`).
 
-To verify installer changes, run **Desktop installers** from Actions, select the branch to test and enter a previously published image as `ghcr.io/petzreframed/reframed@sha256:<digest>`. This builds and opens all six installers using that image's game data. The run keeps the installers as workflow artifacts and verifies each update package with its temporary signing key. **Game build and Docker publish** publishes the production release.
+To verify installer changes, run **Desktop installers** from Actions, select the branch to test and enter a previously published image as `ghcr.io/petzreframed/reframed@sha256:<digest>`. This builds and opens all nine installers using that image's game data. The run keeps the installers as workflow artifacts and verifies each update package with its temporary signing key. **Game build and Docker publish** publishes the production release.
 
 | Platform | Installer for each game |
 | --- | --- |
@@ -81,11 +82,11 @@ To verify installer changes, run **Desktop installers** from Actions, select the
 | macOS, Apple silicon and Intel | Universal application in a DMG |
 | Debian and Ubuntu x64 | Debian package using WebKitGTK 4.1 |
 
-Both games use the [Intel macOS runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
+All three games use the [Intel macOS runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
 because GitHub repeatedly cancelled jobs waiting for an Apple silicon runner. The build targets both architectures.
 The installer check verifies both slices with `lipo` and runs the packaged app on Intel.
 
-Each native runner opens the packaged application before publication. The release job waits for all six installers
+Each native runner opens the packaged application before publication. The release job waits for all nine installers
 and verifies their uploaded SHA-256 digests. A version-tag build uses the corresponding GitHub release. A main
 build uses `desktop-<commit SHA>`. The workflow uses the repository's Actions token. The packages have no Windows
 publisher signature or Apple Developer ID notarization. [Download desktop releases](https://github.com/PetzReframed/Reframed/releases)
@@ -138,7 +139,7 @@ if one appears. Players on an older build that offers **Open release** must inst
 Older Petz builds that require the former package filename also need one manual installation of the current release.
 The application's identifier and save origin stay the same after installation. Versions are compared as SemVer.
 A tagged 1.x installation, for example, waits for a newer release than 1.x when main is publishing 0.x builds.
-Desktop preparation validates the version before downloading game data and passes it to all six packaging jobs.
+Desktop preparation validates the version before downloading game data and passes it to all nine packaging jobs.
 Tag `v1.2.3-rc.1` produces package version `1.2.3-rc.1`. On main, run `65534` produces
 `0.0.65534` and run `65535` produces `0.1.0`.
 
@@ -149,7 +150,7 @@ one-click updates require the default public GitHub Releases endpoint. The clien
 SHA-256 digest against the digest GitHub reports for that feed on its tagged release. Only then does it trust the
 platform public key from the feed. Tauri uses that key to verify the downloaded package's signature before installation.
 
-A custom update server is an HTTPS directory containing `petz-update.json` or `oddballz-update.json`. Clearing the field restores `https://github.com/PetzReframed/Reframed/releases/latest/download`. One-click installation from a mirror requires a client with the matching embedded public key and a signed update. The mirror can link to the original GitHub release artifact or host the correctly named package on its own origin.
+A custom update server is an HTTPS directory containing `petz-update.json`, `oddballz-update.json` or `babyz-update.json`. Clearing the field restores `https://github.com/PetzReframed/Reframed/releases/latest/download`. One-click installation from a mirror requires a client with the matching embedded public key and a signed update. The mirror can link to the original GitHub release artifact or host the correctly named package on its own origin.
 
 To use a permanent signing key, generate and back up a Tauri updater key with `tauri signer generate`.
 Set the repository Actions variable `DESKTOP_UPDATER_PUBLIC_KEY` to the generated public file's content, the
@@ -159,14 +160,14 @@ embedded at build time. Keep using the same key for releases that must update th
 With both keys unset, the platform jobs generate temporary signing keys for the release, sign the Windows executable,
 macOS universal application archive and Debian package, and pass the corresponding public keys to the per-game feeds.
 The DMG remains available for first-time macOS installs.
-If only one key is configured, release preparation stops before building the six installers.
+If only one key is configured, release preparation stops before building the nine installers.
 [Tauri updater signing and bundles](https://v2.tauri.app/plugin/updater/)
 
 In each package job the installed application verifies the exact update payload against the package signing key
 and its own version before it opens the game for the smoke test. The Debian executable also checks its native package type.
 Tagged releases require the version in each game's update feed to match the tag, including any prerelease suffix.
 The jobs then collect each signed installer or update archive and check the signature's key ID and version.
-Publication stages both feeds and all referenced artifacts on the release draft before publishing. The updater
+Publication stages all three feeds and all referenced artifacts on the release draft before publishing. The updater
 verifies the package signature and signed version before installation. To verify the full upgrade,
 start with an older installation of each game, publish a newer release, and check the prompt, installation,
 restart and saved games on each native platform. Exercise both the signed path and the official GitHub digest path.

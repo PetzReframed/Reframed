@@ -19,6 +19,10 @@
     {
       "type": "add",
       "message": "Babyz Reframed is now open in the game chooser. Adopt a baby or twins or bring back an original .baby save, invite up to three babies with Play Together across all seven rooms, feed them in the Kitchen, dress them from the closets, play records in the Family Room, practice words with Voice Rec and keep snapshots in each Baby Book."
+    },
+    {
+      "type": "add",
+      "message": "Babyz Reframed desktop installers are now published for Windows, macOS and Linux alongside Petz and Oddballz, with built-in Voice Rec support, automatic update checks and Online Options."
     }
   ]
 }
