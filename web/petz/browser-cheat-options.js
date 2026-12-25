@@ -33,7 +33,7 @@ export const browserCheatWords=(object,field,i18n)=>object?.said?.[field]?browse
 // Each action's control key (PETZ_UI_HIDDEN / PETZ_UI_DISABLED), below
 // menu.options.cheat_options, and the request arguments it takes.
 export const BROWSER_CHEAT_CONTROLS=Object.freeze({
- 'unlock-toys':'unlock_toys','lock-toys':'unlock_toys.lock_all','set-default-toys':'unlock_toys.defaults','set-toy-lock':'unlock_toys.single','satisfy-needs':'satisfy_needs','heal':'heal_pet','set-age':'set_age','grow-up':'grow_up',
+ 'unlock-toys':'unlock_toys','lock-toys':'unlock_toys.lock_all','set-default-toys':'unlock_toys.defaults','set-unlock-all':'unlock_toys.all','set-toy-lock':'unlock_toys.single','satisfy-needs':'satisfy_needs','heal':'heal_pet','set-age':'set_age','grow-up':'grow_up',
  'set-affinity':'set_affinity','set-relationship':'set_relationship',
  'set-need':'set_need','set-trait':'set_personality','spay':'spay','unspay':'reverse_spay','award-certificate':'award_certificate',
  'revoke-certificate':'revoke_certificate','set-mini-game':'set_mini_game','finish-pregnancy':'finish_pregnancy',
@@ -44,7 +44,7 @@ export const BROWSER_CHEAT_CONTROLS=Object.freeze({
  'neglect-pet':'neglect_pet','reset-neglect':'reset_neglect','restore-pet':'restore_pet',
 });
 export const browserCheatControlKey=action=>'menu.options.cheat_options.'+BROWSER_CHEAT_CONTROLS[action];
-const inventoryActions=new Set(['unlock-toys','lock-toys','set-toy-lock','set-default-toys']);
+const inventoryActions=new Set(['unlock-toys','lock-toys','set-toy-lock','set-default-toys','set-unlock-all']);
 export const isBrowserToyCaseAction=action=>inventoryActions.has(action);
 const ARGUMENTS={'set-affinity':['partnerId','value','mutual'],'set-relationship':['partnerId','value','mutual'],'set-age':['value'],'grow-up':['value'],'set-need':['need','value'],'set-trait':['trait','value'],'set-mini-game':['game','wins','played'],'speed-up-pregnancy':['seconds'],'love':['partnerId'],'make-pregnant':['partnerId','litterSize']};
 // Breed and File Manager share the pet service but have their own menu permissions.
@@ -77,10 +77,10 @@ export function createBrowserCheatOptions({runtimeSnapshot,isBusy=()=>false,allo
   // Call takes the room and a host of it (hostId), Send back the room and optionally which host, Bring the room and an
   // item of it (itemId), the others a room and mode.
   if(isRoom){if(action==='send-host'&&request.hostId!==undefined&&(typeof request.hostId!=='string'||!request.hostId))throw TypeError('Choose a host of the current room.');const keys=action==='call-host'?['action','roomId','hostId']:action==='bring-room-item'?['action','roomId','itemId']:action==='send-host'?['action','roomId',...(request.hostId!==undefined?['hostId']:[])]:['action','roomId','mode'];if(Object.keys(request).some(key=>!keys.includes(key))||keys.slice(1).some(key=>typeof request[key]!=='string'||!request[key]))throw TypeError(action==='call-host'?'Choose a host of the current room.':action==='bring-room-item'?'Choose an item of the current room.':action==='send-host'?'Choose the current room.':'Choose a room and supported mode.');return{...request};}
-  const singleToy=action==='set-toy-lock',defaults=action==='set-default-toys';
-  const keys=singleToy?['action','toyId','locked']:defaults?['action','enabled']:isInventory||allPets.has(action)?['action']:['action','petId',...(ARGUMENTS[action]??[])];
-  if(Object.keys(request).some(key=>!keys.includes(key))||defaults&&typeof request.enabled!=='boolean'||singleToy&&(typeof request.toyId!=='string'||!request.toyId||typeof request.locked!=='boolean'))throw TypeError('Unsupported cheat argument.');
-  if(defaults)return{action,enabled:request.enabled};
+  const singleToy=action==='set-toy-lock',toggle=action==='set-default-toys'||action==='set-unlock-all';
+  const keys=singleToy?['action','toyId','locked']:toggle?['action','enabled']:isInventory||allPets.has(action)?['action']:['action','petId',...(ARGUMENTS[action]??[])];
+  if(Object.keys(request).some(key=>!keys.includes(key))||toggle&&typeof request.enabled!=='boolean'||singleToy&&(typeof request.toyId!=='string'||!request.toyId||typeof request.locked!=='boolean'))throw TypeError('Unsupported cheat argument.');
+  if(toggle)return{action,enabled:request.enabled};
   if(singleToy)return{action,toyId:request.toyId,locked:request.locked};
   if(isPet&&!allPets.has(action)&&(typeof request.petId!=='string'||!request.petId))throw TypeError('Select a pet first.');
   if((action==='set-age'||action==='grow-up')&&(!Number.isFinite(request.value)||!Number.isInteger(request.value)))throw TypeError('Enter a whole-number age / growth value.');

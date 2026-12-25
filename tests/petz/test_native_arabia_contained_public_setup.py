@@ -24,10 +24,15 @@ class Tip(unittest.TestCase):
         page,dialog,button=fixture(count=0);self.assertFalse(dismiss_tip(page,Mock()));button.click.assert_not_called()
     def test_public_unlock_button_receives_the_click_timeout(self):
         from tests.petz.check_browser_native_options import unlock_supported_toys
-        panel=Mock()
+        button=Mock();button.is_disabled.return_value=False
+        always=Mock();always.is_checked.return_value=True
+        panel=Mock();panel.get_by_role.side_effect=lambda role,**kw:button if role=='button' else always
         unlock_supported_toys(panel,timeout=5000)
         panel.get_by_role.assert_called_once_with('button',name='Unlock All',exact=True)
-        panel.get_by_role.return_value.click.assert_called_once_with(timeout=5000)
+        button.click.assert_called_once_with(timeout=5000)
+        button.reset_mock();panel.reset_mock();button.is_disabled.return_value=True
+        unlock_supported_toys(panel,timeout=5000)
+        button.click.assert_not_called()
     def test_cleanup_only_known_owned_panels(self):
         page=Mock();panel=page.locator.return_value;panel.count.return_value=1;panel.get_by_role.return_value.count.return_value=1
         owned={'cheat'};record=Mock();close_owned_panels(page,owned,record)
