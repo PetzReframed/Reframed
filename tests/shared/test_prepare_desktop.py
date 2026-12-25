@@ -74,6 +74,7 @@ class PrepareDesktopTests(unittest.TestCase):
             self.assertTrue(config['desktopStorage'])
             self.assertEqual(config['roomSet'], 'restored')
             self.assertEqual((config['maxPets'], config['maxPetsCap']), (50, 100))
+            self.assertTrue(config['hideHappyPetCertificate'])
             self.assertEqual(config['rehoming'], {'enabled': True, 'maxPetBytes': 262144,
                                                   'visitSeconds': 60, 'nameFilter': True})
             self.assertFalse((out / 'api/rehoming').exists(), 'listings are served live by the desktop application')

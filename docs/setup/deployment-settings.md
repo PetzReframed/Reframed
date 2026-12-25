@@ -321,12 +321,11 @@ Back Up carries it. The Petz Photo dialog's Name tags box
 (`petz-port.photo-name-tags`) has no deployment default: it starts unticked.
 See General Options in the [game interface](../interface/README.md) for what the tags are.
 
-The Don't show the Happy Pet Certificate box in General Options' Gameplay group (port addition) defaults off, the
-original:
+The Don't show the Happy Pet Certificate box in General Options' Gameplay group (port addition) defaults on, so a pet earns the certificate without its window and music stopping the game. Set `PETZ_HIDE_HAPPY_PET_CERTIFICATE=false` to show the original window by default:
 
 | Setting | Deployment default | Browser preference | UI availability key |
 | --- | --- | --- | --- |
-| Don't show the Happy Pet Certificate | `PETZ_HIDE_HAPPY_PET_CERTIFICATE=false` | `petz-port.hide-happy-pet-certificate` | `menu.options.general_options.hide_happy_pet_certificate` |
+| Don't show the Happy Pet Certificate | `PETZ_HIDE_HAPPY_PET_CERTIFICATE=true` | `petz-port.hide-happy-pet-certificate` | `menu.options.general_options.hide_happy_pet_certificate` |
 
 `PETZ_HIDE_HAPPY_PET_CERTIFICATE` must be `true` or `false`, and anything else stops the server at startup. It reaches
 the page as `hideHappyPetCertificate` in `/api/runtime-config`. A stored browser choice overrides the deployment
