@@ -184,7 +184,7 @@ def verify(game, platform, target, output, updater_config=None, *, check_windows
             try:
                 bundle = only(volume.glob('*.app'), 'game application bundle')
                 application = installed / bundle.name
-                run('ditto', bundle, application)
+                run('ditto', bundle, application, timeout=420)
             finally:
                 pending = sys.exception()
                 try:
