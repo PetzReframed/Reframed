@@ -257,3 +257,5 @@ tests/oddballz/oddballz-shell.test.mjs
 tests/oddballz/oddballz-snow-collision.test.mjs
 tests/oddballz/oddballz-sound-package-bundle.test.mjs
 tests/oddballz/oddballz-target-action-setup.test.mjs
+tests/babyz/perf-babyz-lag.test.mjs
+tests/oddballz/perf-oddballz-lag.test.mjs
