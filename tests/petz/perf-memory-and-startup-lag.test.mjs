@@ -538,6 +538,16 @@ test('pointerWords, stack storage, word arrays and actor storage share descripto
   petA.execution.field3439[0] = 0x5a;
   assert.equal(petA.execution.field3430.field9[0], 0x5a);
 
+  // Embedded pet stateMachine (+0x3d00) keeps relative +0x38/+0x3c unsigned for >= 0x80000000 XMemory tokens.
+  petA.stateMachine.field38 = 0x80001234;
+  petA.stateMachine.field3c = 0xfffffffe;
+  assert.equal(petA.stateMachine.field38, 0x80001234);
+  assert.equal(petA.stateMachine.field3c, 0xfffffffe);
+  assert.equal(petA.execution.field3d38, 0x80001234);
+  assert.equal(petA.execution.field3d3c, 0xfffffffe);
+  petA.execution.field3d38 = 0x9abcdef0;
+  assert.equal(petA.stateMachine.field38, 0x9abcdef0);
+
   // Replacing actor.execution or actor.stackReset properties must not redirect pinned aliases.
   const originalExec = petA.execution;
   const originalReset = petA.stackReset;

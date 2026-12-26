@@ -1009,6 +1009,8 @@ export function nativeActorPointers(allocation) {
 }
 
 const GLOBAL_MACHINE = Symbol("native global pet state machine");
+const stateMachineUnsigned = Object.freeze([0x38, 0x3c]);
+const stateMachineRecordTypes = Object.freeze({ unsigned: stateMachineUnsigned });
 const globalPetStateDescriptors = [...Array.from({ length: 16 }, (_, index) => key(index * 4)), "flag40", "flag41", "field44"].map(name => [
   name,
   {
@@ -1023,7 +1025,7 @@ export function nativeGlobalPetStateStorage(allocation) {
   const memory = nativeRuntimeMemoryFor(allocation);
   if (!memory || views.has(allocation)) return allocation;
   const { record, embed, pointers } = createNativeHeapRecordViews(memory, allocation);
-  const machine = record(0, 0x54, { unsigned: [0x38, 0x3c] });
+  const machine = record(0, 0x54, stateMachineRecordTypes);
   for (const offset of [0, 0x44, 0x48, 0x4c, 0x50]) pointers.add(offset);
   embed(machine, "field44", record(0x44, 16));
   Object.defineProperty(allocation, "backing", { value: machine.backing });
@@ -1119,7 +1121,6 @@ const petExtraLinkOffsets = Object.freeze([0x3eac, 0x3ebc]);
 const petPointers = Object.freeze([0x48e0, 0x48ec, 0x4b48, 0x4bc0, 0x3c28, 0x3d00, 0x3d44, 0x3d48, 0x3d4c, 0x3d50, 0x3d54, 0x3d58, 0x3ea4, 0x4bd8, 0x4bdc, 0x4be0]);
 const petShortMembers = Object.freeze([0x48e0, 0x48ec, 0x4b48, 0x4bc0]);
 const alpoByteSlices = Object.freeze([[0x3696, 256, key(0x3696)], [0x3796, 256, key(0x3796)], [0x3896, 260, key(0x3896)], [0x39c4, 256, key(0x39c4)]]);
-const petStateMachineTypes = Object.freeze({ unsigned: actorPetUnsigned });
 const actorField130Descriptor = {
   configurable: true,
   enumerable: true,
@@ -1284,7 +1285,7 @@ export function createNativeActorStorage(memory, allocation, kind = "alpo") {
         for (let i = 0; i < petShortMembers.length; i++) member(petShortMembers[i], 12);
         const event = member(0x3ea4, 0x28);
         embed(event, "field8", record(0x3eac, 16, fixedLinkTypes)); embed(event, "field18", record(0x3ebc, 16, fixedLinkTypes));
-        actor.stateMachine = record(0x3d00, 0x44, petStateMachineTypes);
+        actor.stateMachine = record(0x3d00, 0x44, stateMachineRecordTypes);
         const pettingModes = actor.pettingModes = new Array(40);
         Object.defineProperty(pettingModes, ALIAS_TARGET, { value: execution });
         for (let i = 0; i < 40; i++) Object.defineProperty(pettingModes, i, pettingModeDescriptors[i]);
