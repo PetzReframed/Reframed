@@ -426,19 +426,44 @@ class ImageInputsTests(unittest.TestCase):
             self.assertNotRegex(text, r'\bpull_request_target\b|^\s*workflow_run:', name)
             if name != 'game-container.yml':
                 self.assertRegex(text, r'(?m)^permissions:\n  contents: read\n(?=\S)', name)
-        # One job in all the workflows may write packages: the trusted caller.
-        self.assertEqual([name for name, text in workflows.items() for _ in re.findall(r'packages:\s*write', text)], ['game-build.yml'])
+        # Only the trusted publish job and its Manual: Publish caller may write packages.
+        self.assertEqual([name for name, text in workflows.items() for _ in re.findall(r'packages:\s*write', text)],
+                         ['game-build.yml', 'publish.yml'])
         self.assertRegex(publish, r'packages:\s*write\b')
+        # Exactly one manual workflow can publish: Manual: Publish (publish.yml).
+        manual_publish_workflows = [
+            name for name, text in workflows.items()
+            if '\n  workflow_dispatch:' in text.split('\npermissions:\n', 1)[0]
+            and re.search(r'packages:\s*write', text)
+        ]
+        self.assertEqual(manual_publish_workflows, ['publish.yml'])
+        manual_publish = workflows['publish.yml']
+        self.assertIn("name: 'Manual: Publish'", manual_publish)
+        manual_triggers = manual_publish.split('\npermissions:\n', 1)[0]
+        self.assertIn('\n  workflow_dispatch:\n', manual_triggers)
+        for forbidden_trigger in ('pull_request:', 'push:', 'schedule:'):
+            self.assertNotIn(forbidden_trigger, manual_triggers)
+        validate_ref_job = re.search(r'^  validate-ref:\n((?:(?:    .*)?\n)+)', manual_publish, re.M)[1]
+        self.assertNotIn('write', validate_ref_job)
+        manual_publish_job = re.search(r'^  publish:\n((?:(?:    .*)?\n)+)', manual_publish, re.M)[1]
+        self.assertIn('needs: validate-ref', manual_publish_job)
+        self.assertIn("if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v')", manual_publish_job)
+        self.assertIn('uses: ./.github/workflows/game-build.yml', manual_publish_job)
+        for secret in ('DESKTOP_UPDATER_PRIVATE_KEY', 'DESKTOP_UPDATER_KEY_PASSWORD', 'CHANGELOG_DISCORD_WEBHOOK'):
+            self.assertIn(f'{secret}: ${{{{ secrets.{secret} }}}}', manual_publish_job)
         # The called workflow asks for no rights and reads no secret: it has the calling job's token, never more.
         for word in ('permissions:', 'packages:', 'secrets.', 'concurrency:', 'upload-artifact'):
             self.assertNotIn(word, container)
         self.assertRegex(container, r'workflow_call:\n    inputs:\n      publish:\n(?:        .*\n)*?        type: boolean\n        default: false\n')
-        # Main-branch publication runs on an eight-hour schedule or manual dispatch, not immediately on PR merge.
+        # Main-branch publication runs on an eight-hour schedule or Manual: Publish (workflow_call), not immediately on PR merge.
         triggers = build.split('\npermissions:\n', 1)[0]
         self.assertRegex(triggers, r"(?m)^  push:\n    tags: \['v\*'\]$")
         self.assertNotIn('branches:', triggers)
         self.assertRegex(triggers, r"(?m)^  schedule:\n    - cron: '0 \*/8 \* \* \*'$")
-        self.assertIn('\n  workflow_dispatch:', triggers)
+        self.assertNotIn('\n  workflow_dispatch:', triggers)
+        self.assertIn('\n  workflow_call:', triggers)
+        for secret in ('DESKTOP_UPDATER_PRIVATE_KEY', 'DESKTOP_UPDATER_KEY_PASSWORD', 'CHANGELOG_DISCORD_WEBHOOK'):
+            self.assertIn(f'      {secret}:\n        required: false', triggers)
         self.assertEqual(source.count('fetch-tags: true'), 2)
         # It decides again by itself, and every step that reaches the registry or the package API waits for that.
         publish_expr = ("inputs.publish && github.event_name != 'pull_request' && (github.event_name == 'schedule' || github.ref == "
@@ -1109,6 +1134,27 @@ class ImageInputsTests(unittest.TestCase):
                 self.assertEqual(result.returncode, code, result.stdout)
                 if expected is not None:
                     self.assertIn(f'PRODUCTION_CHANNEL={expected}\n', out.read_text(encoding='utf-8'))
+
+    @unittest.skipUnless(shutil.which('bash'), 'The Manual: Publish ref guard runs in Bash')
+    def test_manual_publish_ref_guard_allows_only_default_branch_or_release_tags(self):
+        workflow = (ROOT / '.github/workflows/publish.yml').read_text(encoding='utf-8')
+        script = self.step_running(workflow, 'Manual: Publish can only run').split('        run: |\n', 1)[1]
+        cases = [
+            ({'GITHUB_REF': 'refs/heads/main', 'DEFAULT_BRANCH': 'main'}, 0),
+            ({'GITHUB_REF': 'refs/tags/v1.2.3', 'DEFAULT_BRANCH': 'main'}, 0),
+            ({'GITHUB_REF': 'refs/tags/v1.2.3-rc.1', 'DEFAULT_BRANCH': 'main'}, 0),
+            ({'GITHUB_REF': 'refs/heads/feature', 'DEFAULT_BRANCH': 'main'}, 1),
+            ({'GITHUB_REF': 'refs/heads/main', 'DEFAULT_BRANCH': ''}, 1),
+            ({'GITHUB_REF': 'refs/tags/v1.2', 'DEFAULT_BRANCH': 'main'}, 1),
+            ({'GITHUB_REF': 'refs/tags/desktop-' + 'a' * 40, 'DEFAULT_BRANCH': 'main'}, 1),
+            ({'GITHUB_REF': 'refs/tags/v1.0.0-' + 'a' * 125, 'DEFAULT_BRANCH': 'main'}, 1),
+        ]
+        for extra, expected in cases:
+            with self.subTest(extra=extra):
+                result = subprocess.run(['bash', '--noprofile', '--norc', '-c', script],
+                                        env={**os.environ, **extra}, text=True,
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=10)
+                self.assertEqual(result.returncode, expected, result.stdout)
 
     def test_workflows_pin_third_party_actions_with_version_comments(self):
         for path in sorted((ROOT / '.github/workflows').glob('*.yml')):
