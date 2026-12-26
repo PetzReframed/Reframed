@@ -495,13 +495,18 @@ test('pointerWords, stack storage, word arrays and actor storage share descripto
   assert.equal(Object.getOwnPropertyDescriptor(deferredWords, 2).set, Object.getOwnPropertyDescriptor(ballzWords, 2).set);
   assert.deepEqual(structuredClone(ballzWords), ballzWords.slice());
 
-  // Actor storage shared descriptors, definition order and target pinning.
-  const petA = createNativeActorStorage(heapA, hostA.allocateNativePetConstruction(0x4be4), 'pet');
-  const petB = createNativeActorStorage(heapB, hostB.allocateNativePetConstruction(0x4be4), 'pet');
-  assert.equal(
-    Object.getOwnPropertyDescriptor(petA, 'field130').get,
-    Object.getOwnPropertyDescriptor(petB, 'field130').get,
-  );
+  // Actor storage shared descriptors, definition order, target pinning, and raw Uint8Array descriptor copying.
+  const petRawA = hostA.allocateNativePetConstruction(0x4be4);
+  const petRawB = hostB.allocateNativePetConstruction(0x4be4);
+  const petA = createNativeActorStorage(heapA, petRawA, 'pet');
+  const petB = createNativeActorStorage(heapB, petRawB, 'pet');
+  for (const key of ['execution', 'fudgers', 'stackReset', 'field130']) {
+    Object.defineProperty(petRawA, key, Object.getOwnPropertyDescriptor(petA, key));
+  }
+  const propVbtable = { address: 0x5a6934 };
+  petRawA.field130 = propVbtable;
+  assert.equal(petRawA.field130, propVbtable);
+  assert.equal(petA.execution.field130, propVbtable);
   for (const name of ['normalActions', 'specialActions', 'baseActions', 'transitions', 'downloadActionIndices', 'downloadOffsets', 'activeStack', 'selectorValues']) {
     assert.equal(
       Object.getOwnPropertyDescriptor(petA.stackReset, name).get,

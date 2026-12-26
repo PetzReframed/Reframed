@@ -1121,12 +1121,6 @@ const petExtraLinkOffsets = Object.freeze([0x3eac, 0x3ebc]);
 const petPointers = Object.freeze([0x48e0, 0x48ec, 0x4b48, 0x4bc0, 0x3c28, 0x3d00, 0x3d44, 0x3d48, 0x3d4c, 0x3d50, 0x3d54, 0x3d58, 0x3ea4, 0x4bd8, 0x4bdc, 0x4be0]);
 const petShortMembers = Object.freeze([0x48e0, 0x48ec, 0x4b48, 0x4bc0]);
 const alpoByteSlices = Object.freeze([[0x3696, 256, key(0x3696)], [0x3796, 256, key(0x3796)], [0x3896, 260, key(0x3896)], [0x39c4, 256, key(0x39c4)]]);
-const actorField130Descriptor = {
-  configurable: true,
-  enumerable: true,
-  get() { return this[ALIAS_TARGET].field130; },
-  set(value) { this[ALIAS_TARGET].field130 = value; },
-};
 const stackResetPointerDescriptors = [
   ["normalActions", 0x33a0], ["specialActions", 0x33ac],
   ["baseActions", 0x33b8], ["transitions", 0x33c8],
@@ -1228,8 +1222,14 @@ export function createNativeActorStorage(memory, allocation, kind = "alpo") {
   const actor = { execution, fudgers: {}, stackReset: {} };
   embed(execution, "field2c", backing.subarray(0x2c, 0x130));
   memory.bindView(actor, interiorOwners.get(allocation) ?? allocation);
-  Object.defineProperty(actor, ALIAS_TARGET, { value: execution });
-  Object.defineProperty(actor, "field130", actorField130Descriptor);
+  // Scene-prop views copy Object.getOwnPropertyDescriptor(actor, "field130")
+  // directly onto their raw Uint8Array base allocation, so keep field130 receiver-independent.
+  Object.defineProperty(actor, "field130", {
+    configurable: true,
+    enumerable: true,
+    get: () => execution.field130,
+    set: value => { execution.field130 = value; },
+  });
   const member = (offset, length = 16, types) => {
     const value = record(offset, length, types); embed(execution, key(offset), value); return value;
   };
