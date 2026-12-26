@@ -182,6 +182,7 @@ tests/petz/native-case-geometry.test.mjs
 tests/petz/native-case-options.test.mjs
 tests/petz/native-case-size.test.mjs
 tests/petz/native-pet-save-deserialization.test.mjs
+tests/petz/perf-memory-and-startup-lag.test.mjs
 tests/petz/native-wide-nursery-art.test.mjs
 tests/petz/native-wide-south-seas-water.test.mjs
 tests/petz/native-wide-south-seas-wave-clock.test.mjs
