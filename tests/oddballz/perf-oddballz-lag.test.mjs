@@ -69,20 +69,19 @@ test('O(1) unit ownership maps handle splitFirstUnit, sparse active subsets, loo
   assert.equal(oddballzUnitWithEgg(w.allUnits, otherWorld.egg), undefined);
 
   // Populate 20 units with eyes and verify sparse active subsets (when intermediate eggs return home).
-  const makeEye = (cat, side) => ({
+  const makeEye = (cat, side, state = 1) => ({
     type: 12 + side,
     eyeCat: cat,
-    sm: {state: 2},
+    sm: {state},
     holder: null,
     field5f: 0,
     middle: {x: 0, y: 0},
   });
   w.cat.middle = {x: 50, y: 50};
-  w.cat.sm = {state: 1};
   w.cat.eyes = [makeEye(w.cat, 0), makeEye(w.cat, 1)];
   for (let index = 1; index < 20; index++) {
     const unit = createOddballzCreatureView(w, index, view => {
-      view.cat = {type: 8, shown: 1, sm: {state: 1}, rect: {left: 0, top: 0, right: 10, bottom: 10}, z: 0,
+      view.cat = {type: 8, shown: 1, sm: {state: 0}, rect: {left: 0, top: 0, right: 10, bottom: 10}, z: 0,
                   middle: {x: 50 + index * 20, y: 60}, events: new Int16Array(10).fill(-1)};
       view.cat.eyes = [makeEye(view.cat, 0), makeEye(view.cat, 1)];
       view.egg = createOddballzEgg(w.shelf);
@@ -96,6 +95,7 @@ test('O(1) unit ownership maps handle splitFirstUnit, sparse active subsets, loo
 
   // Run a full multi-unit world update and stage draw across all 20 units and verify O(1) dispatch.
   updateOddballzWorld(w, createOddballzPointer());
+  assert.equal(w.updates, 1);
   const drawn = drawOddballzWorld(w);
   assert.equal(drawn.surface.width, 640);
   assert.equal(drawn.surface.height, 480);
@@ -117,6 +117,8 @@ test('O(1) unit ownership maps handle splitFirstUnit, sparse active subsets, loo
   // Exchange loose eyes between unit 2 and unit 14 and confirm eyeCat lookup immediately reflects new owners.
   const u2 = w.allUnits[2], u14 = w.allUnits[14];
   const eye2 = u2.cat.eyes[0], eye14 = u14.cat.eyes[0];
+  eye2.sm.state = 2;
+  eye14.sm.state = 2;
   eye2.middle = {...u14.cat.middle};
   eye14.middle = {...u2.cat.middle};
   exchangeOddballzLooseEyes(w);
@@ -354,7 +356,7 @@ function referenceDrawBallzFrame(surface, {tables, index, textures}, frame, ligh
 
 test('drawOddballzBallzFrame matches the allocating reference pixel-for-pixel, including recursive attachments and pool recovery', () => {
   const tables = createOddballzSpanTables(createOddballzRandom(ODDBALLZ_FUZZ_SEED));
-  const rawTexture = Uint8Array.from({length: 128 * 64}, (_, i) => (i * 13 + (i >> 7) * 7) % 10);
+  const rawTexture = Uint8Array.from({length: 128 * 64}, (_, i) => ODDBALLZ_RAMPS.first + ((i * 13 + (i >> 7) * 7) % 150));
   const scene = {
     tables,
     index: c => ((c * 5 + 11) & 255),
@@ -516,6 +518,21 @@ test('drawOddballzBallzFrame matches the allocating reference pixel-for-pixel, i
     drawState: createOddballzDrawState(),
     point: {x: 20, y: 20},
   }), /Circle render mode 2/);
+
+  // Confirm lineDonePool depth recovered cleanly after the throw.
+  const recoverySurface = createOddballzSurface(180, 160);
+  const recoveryExpected = createOddballzSurface(180, 160);
+  const recoveryModel = buildBodyModel({linesBefore: false});
+  const recoveryBallz = {balls: 7, added: 1, shown: Uint8Array.of(1)};
+  drawOddballzBallzFrame(recoverySurface, scene, {
+    pose: outerPose, ballz: recoveryBallz, model: recoveryModel,
+    drawState: createOddballzDrawState(createOddballzRandom(5)), point: {x: 30, y: 24},
+  });
+  referenceDrawBallzFrame(recoveryExpected, scene, {
+    pose: outerPose, ballz: recoveryBallz, model: recoveryModel,
+    drawState: createOddballzDrawState(createOddballzRandom(5)), point: {x: 30, y: 24},
+  });
+  assert.deepEqual(recoverySurface.pixels, recoveryExpected.pixels);
 });
 
 test('oddballzCreatureHitBall scalar path matches oddballzCreatureBallPoint across padding, omissions and signed-WORD wrap', () => {
