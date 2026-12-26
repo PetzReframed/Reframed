@@ -317,6 +317,12 @@ class RouteTableTests(unittest.TestCase):
                     games = get(GAMES_PAGE)[2]
                     self.assertEqual(b'href="/babyz/"' in games, active)
                     self.assertEqual(b'id="babyz-soon"' in games, not active)
+                    self.assertEqual(b'id="babyz-download"' in games, active)
+                    for suffix in (b'windows-x64.exe', b'macos-universal.dmg', b'linux-x64.deb'):
+                        self.assertEqual(
+                            b'https://github.com/PetzReframed/Reframed/releases/latest/download/Babyz-Reframed-' + suffix in games,
+                            active,
+                        )
                 self.assertEqual(get('/babyz?visit=1')[0], 308 if active else 404)
                 if active:
                     self.assertEqual(get('/babyz?visit=1')[1]['Location'], '/babyz/?visit=1')
@@ -354,7 +360,18 @@ class RouteTableTests(unittest.TestCase):
                     self.assertEqual(b'id="babyz-soon"' in games, not stock)
                     self.assertEqual(games.count(b'data-game="babyz"'), 1)
                     self.assertEqual(games.count(b'data-i18n="chooser.play"'), 2 + int(stock))
-                    self.assertNotIn(b'Babyz-Reframed-', games)
+                    self.assertEqual(games.count(b'data-i18n="chooser.download"'), 2 + int(stock))
+                    for platform, suffix in ((b'windows', b'windows-x64.exe'),
+                                             (b'macos', b'macos-universal.dmg'),
+                                             (b'linux', b'linux-x64.deb')):
+                        self.assertEqual(
+                            b'https://github.com/PetzReframed/Reframed/releases/latest/download/Babyz-Reframed-' + suffix in games,
+                            stock,
+                        )
+                        self.assertEqual(
+                            b'id="babyz-' + platform + b'" aria-labelledby="babyz-download babyz-name babyz-' + platform + b'"' in games,
+                            stock,
+                        )
                     self.assertEqual(headers['ETag'], '"' + sha256(games).hexdigest() + '"')
                 enabled = (chooser and stock) or nursery
                 self.assertEqual(get('/babyz')[0], 308 if enabled else 404)

@@ -11,8 +11,8 @@ const read=name=>fs.readFileSync(new URL('../../web/'+name,import.meta.url),'utf
 const english=JSON.parse(read('content/ui-en.json')),html=read('games/index.html');
 // Start tags with their attributes and the text that follows them.
 const tags=source=>[...source.matchAll(/<(\w+)([^>]*)>([^<]*)/g)].map(([,tag,raw,text])=>({tag,text,hidden:/\bhidden\b/.test(raw),attributes:Object.fromEntries([...raw.matchAll(/([\w:-]+)="([^"]*)"/g)].map(([,key,value])=>[key,value]))}));
-function page(){
- const elements=tags(html).map(e=>({...e,dataset:e.attributes['data-i18n']?{i18n:e.attributes['data-i18n']}:{},textContent:e.text,getAttribute:key=>e.attributes[key]??null,setAttribute(key,value){e.attributes[key]=value;},removeAttribute(key){delete e.attributes[key];}}));
+function page(source=html){
+ const elements=tags(source).map(e=>({...e,dataset:e.attributes['data-i18n']?{i18n:e.attributes['data-i18n']}:{},textContent:e.text,getAttribute:key=>e.attributes[key]??null,setAttribute(key,value){e.attributes[key]=value;},removeAttribute(key){delete e.attributes[key];}}));
  return{elements,querySelectorAll:selector=>{assert.equal(selector,'[data-i18n]');return elements.filter(e=>e.dataset.i18n);},
   querySelector:selector=>{assert.equal(selector,'a[data-game="petz5"]');return elements.find(e=>e.tag==='a'&&e.attributes['data-game']==='petz5')??null;},
   getElementById:id=>elements.find(e=>e.attributes.id===id)??null};
@@ -22,9 +22,20 @@ const releases='https://github.com/PetzReframed/Reframed/releases/latest/downloa
 const platforms=[['Windows','windows-x64.exe'],['macOS','macos-universal.dmg'],['Linux','linux-x64.deb']];
 const games=[['petz5','/petz/','Petz Reframed','Petz-Reframed','/icons/icon-192.png'],
  ['oddballz','/oddballz/','Oddballz Reframed','Oddballz-Reframed','/oddballz/icons/icon-192.png']];
+const babyzGame=['babyz','/babyz/','Babyz Reframed','Babyz-Reframed','/babyz/icons/icon-192.png'];
+const allGames=[...games,babyzGame];
 // The greyed card: [id, name, icon].
 const soon=['babyz','Babyz Reframed','/babyz/icons/icon-192.png'];
 const downloadUrls=game=>platforms.map(([,file])=>releases+game+'-'+file);
+function activeHtml(){
+ const source=fs.readFileSync(new URL('../../server/shared/babyz_house.py',import.meta.url),'utf8');
+ const match=source.match(/CHOOSER_CARD\s*=\s*\(([\s\S]*?)\)\r?\n\r?\n/);
+ assert.ok(match,'CHOOSER_CARD definition');
+ const card=[...match[1].matchAll(/b'([^']*)'/g)].map(([,part])=>part).join('');
+ const replaced=html.replace(/<!-- babyz-card -->[\s\S]*?<!-- \/babyz-card -->/,card);
+ assert.notEqual(replaced,html);
+ return replaced;
+}
 
 test('each game has a playable tile and three static installer links',()=>{
  const cards=[...html.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)].map(match=>match[1]);
@@ -64,6 +75,33 @@ test('the game not yet open to players has a greyed card: its icon and name, a l
  assert.match(css,/\[data-game="babyz"\] \.tile \{ background-color:/);
 });
 
+test('when Babyz is enabled its card has a playable tile and three desktop installer links',()=>{
+ const active=activeHtml(),cards=[...active.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)].map(match=>match[1]);
+ assert.equal(cards.length,allGames.length);
+ assert.doesNotMatch(active,/id="babyz-soon"|class="soon"/);
+ for(const [i,[id,href,name,file,icon]] of allGames.entries()){
+  const elements=tags(cards[i]),anchors=elements.filter(e=>e.tag==='a');
+  assert.deepEqual(anchors.map(e=>e.attributes.href),[href,...downloadUrls(file)]);
+  assert.equal(anchors[0].attributes['data-game'],id);
+  const tile=tags(cards[i].split('</a>')[0]);
+  assert.ok(tile.some(e=>e.attributes.class==='tile'));
+  assert.deepEqual(tile.find(e=>e.tag==='img').attributes,{src:icon,alt:'',width:'96',height:'96'});
+  assert.equal(tile.find(e=>e.attributes.id===id+'-name').text,name);
+  for(const [j,a] of anchors.slice(1).entries()){
+   const label=a.attributes['aria-labelledby'].split(/\s+/).map(ref=>elements.find(e=>e.attributes.id===ref)?.text.trim());
+   assert.equal(label.join(' '),'Download '+name+' '+platforms[j][0]);
+  }
+ }
+ const doc=page(active),before=doc.querySelectorAll('[data-i18n]').map(e=>[e.dataset.i18n,e.textContent]);
+ assert.deepEqual(before.filter(([key])=>key==='chooser.download'),Array(3).fill(['chooser.download','Download']));
+ assert.deepEqual(before.filter(([key])=>key==='chooser.play'),Array(3).fill(['chooser.play','Play in browser']));
+ assert.deepEqual(before.filter(([key])=>key==='chooser.soon'),[]);
+ mountGameChooser(doc,{t:key=>key==='chooser.game.babyz'?'Babyz':english[key],search:'?runtime=main&assets=all'});
+ assert.deepEqual(doc.elements.filter(e=>e.tag==='a').map(e=>e.attributes.href),
+  ['/petz/?runtime=main&assets=all',...downloadUrls(allGames[0][3]),'/oddballz/',...downloadUrls(allGames[1][3]),
+   '/babyz/',...downloadUrls(allGames[2][3]),'/tools/petz-player/','/tools/petz-image/']);
+});
+
 test('the chooser loads only local resources and has no inline scripts or styles',()=>{
  const elements=tags(html);
  assert.match(html,/^<!doctype html>\r?\n<html lang="en">/);assert.match(html,/<meta name="viewport" content="width=device-width, initial-scale=1">/);
@@ -78,7 +116,7 @@ test('the chooser loads only local resources and has no inline scripts or styles
 
 test('a link preview of the chooser is the site\'s: its own title and description, the picture, card and colour of Petz 5\'s',()=>{
  const preview=source=>source.split(/\r?\n/).filter(line=>/<meta (?:name="(?:description|twitter:card|theme-color)"|property="og:)/.test(line)).map(line=>line.trim());
- const own=preview(html),petz=preview(read('petz/index.html')),description='Play Petz Reframed, Oddballz Reframed and Babyz Reframed in your browser, or download Petz and Oddballz for your desktop.';
+ const own=preview(html),petz=preview(read('petz/index.html')),description='Play Petz Reframed, Oddballz Reframed and Babyz Reframed in your browser or download them for your desktop.';
  assert.equal(own.length,12);
  assert.deepEqual(own.filter(line=>!petz.includes(line)),[`<meta name="description" content="${description}">`,'<meta property="og:title" content="Reframed">',`<meta property="og:description" content="${description}">`]);
  assert.ok(own.includes('<meta property="og:site_name" content="Reframed">'));
