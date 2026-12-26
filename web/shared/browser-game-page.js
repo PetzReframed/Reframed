@@ -75,27 +75,32 @@ function loadJxlPicture(url,fetchImpl,loadPictureKeeper){
  return pending;
 }
 
-function paintLoadingPicture(canvas,url,view,loadPictureKeeper,onReady=null){
+function paintLoadingPicture(canvas,url,view,loadPictureKeeper,onReady=null,onFallback=null){
  const fetchImpl=typeof view?.fetch==='function'?view.fetch.bind(view):globalThis.fetch?.bind(globalThis);
- if(typeof fetchImpl!=='function'||typeof canvas?.getContext!=='function')return;
+ if(typeof fetchImpl!=='function'||typeof canvas?.getContext!=='function'){onFallback?.();return;}
  const ImageDataCtor=view?.ImageData??globalThis.ImageData;
- if(typeof ImageDataCtor!=='function')return;
+ if(typeof ImageDataCtor!=='function'){onFallback?.();return;}
  void loadJxlPicture(url,fetchImpl,loadPictureKeeper).then(image=>{
-  if(!image?.rgba)return;
+  if(!image?.rgba){onFallback?.();return;}
   const ctx=canvas.getContext('2d');
-  if(!ctx)return;
+  if(!ctx){onFallback?.();return;}
   canvas.width=image.width;canvas.height=image.height;
   ctx.putImageData(new ImageDataCtor(new Uint8ClampedArray(image.rgba.buffer,image.rgba.byteOffset,image.rgba.byteLength),image.width,image.height),0,0);
   canvas.dataset.loaded='true';
   if(typeof onReady==='function'&&typeof canvas.toBlob==='function'&&typeof view?.URL?.createObjectURL==='function'){
    canvas.toBlob(blob=>{
-    if(!blob)return;
+    if(!blob){onFallback?.();return;}
     const blobUrl=view.URL.createObjectURL(blob);
-    onReady(blobUrl);
     view.addEventListener?.('pagehide',()=>{try{view.URL.revokeObjectURL?.(blobUrl);}catch{}},{once:true});
+    const finish=()=>onReady(blobUrl);
+    if(typeof view?.Image==='function'){
+     const img=new view.Image();
+     img.onload=finish;img.onerror=finish;img.src=blobUrl;
+     if(typeof img.decode==='function')void img.decode().then(finish,finish);
+    }else finish();
    },'image/png');
-  }
- }).catch(()=>{});
+  }else onFallback?.();
+ }).catch(()=>{onFallback?.();});
 }
 
 export function createBrowserGameFrame(doc,{t,gameLabel,icon=null,loadingPicture=null,loadingBarBottom=null,loadingBarInset=null,loadLabel='Load',loadPictureKeeper=null,fill=false}){
@@ -139,8 +144,11 @@ export function createBrowserGameFrame(doc,{t,gameLabel,icon=null,loadingPicture
   if(loadingBarBottom)progress.style.setProperty?.('--loading-bar-bottom',loadingBarBottom);
   if(loadingBarInset)progress.style.setProperty?.('--loading-bar-inset',loadingBarInset);
   paintLoadingPicture(picture,loadingPicture,view,loadPictureKeeper,blobUrl=>{
+   if(start.dataset.runSplashLoaded==='true')return;
    start.style.setProperty?.('--run-splash-image',`url(${blobUrl})`);
    start.dataset.runSplashLoaded='true';
+  },()=>{
+   if(!start.dataset.runSplashLoaded)start.dataset.runSplashLoaded='fallback';
   });
  }
  function setLoading(text,{splash=Boolean(loadingPicture),fraction=null,bottom=false}={}){
@@ -176,7 +184,9 @@ export function createBrowserGameFrame(doc,{t,gameLabel,icon=null,loadingPicture
   +'@media (prefers-reduced-motion:reduce){[data-loading-mode="splash"] .petz-loading-picture,[data-loading-mode="splash"] .petz-loading-fill{transition:none}[data-loading-mode="splash"][data-loading-progress="indeterminate"] .petz-loading-fill{width:100%;transform:none;will-change:opacity;animation:petz-loading-pulse 1.2s ease-in-out infinite alternate}}'
   +(view.__REFRAMED_DESKTOP__===true?'':'@media(max-width:1055px){[role=menubar] [role=menu] [role^=menuitem]{min-height:44px}}')
   +'.run-button.run-icon{width:140px;height:128px;padding:0!important;font-size:0!important;color:transparent;background:var(--run-icon,url(/icons/icon-96.png)) center/96px 96px no-repeat,linear-gradient(#fffef4,#efe9cf)!important;image-rendering:pixelated;border:2px solid #1b1b1b;border-radius:16px;box-shadow:0 6px 0 #173b3d,0 12px 20px rgba(0,0,0,.3);transition:transform .08s,box-shadow .08s,filter .08s}.run-button.run-icon:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 8px 0 #173b3d,0 16px 24px rgba(0,0,0,.32);filter:brightness(1.05)}.run-button.run-icon:active:not(:disabled){transform:translateY(5px);box-shadow:0 1px 0 #173b3d,0 3px 6px rgba(0,0,0,.3)}.run-button.run-icon:focus-visible{outline:3px solid #ff0;outline-offset:4px}.run-button.run-icon:disabled{filter:grayscale(.7);opacity:.75;cursor:default}'
-  +'.run-button.run-icon[data-run-splash="true"]{position:relative;box-sizing:border-box;width:min(406px,100%,calc((100dvh - 32px) * 406 / 396));width:min(406px,100%,calc((100cqh - 24px) * 406 / 396));height:auto;aspect-ratio:406/396;border:1px solid #000;border-radius:0;overflow:hidden;background:var(--run-splash-image,none) center/100% 100% no-repeat,var(--run-icon,url(/icons/icon-96.png)) center/96px 96px no-repeat,#285b60!important;image-rendering:auto;box-shadow:0 6px 24px rgba(0,0,0,.45)}'
+  +'.run-button.run-icon[data-run-splash="true"]{position:relative;box-sizing:border-box;width:min(406px,100%,calc((100dvh - 32px) * 406 / 396));width:min(406px,100%,calc((100cqh - 24px) * 406 / 396));height:auto;aspect-ratio:406/396;border:1px solid #000;border-radius:0;overflow:hidden;background:var(--run-splash-image,none) center/100% 100% no-repeat,var(--run-icon,url(/icons/icon-96.png)) center/0 0 no-repeat,#285b60!important;image-rendering:auto;box-shadow:0 6px 24px rgba(0,0,0,.45);opacity:0;transition:opacity .12s ease-out,transform .08s,box-shadow .08s,filter .08s}'
+  +'.run-button.run-icon[data-run-splash="true"][data-run-splash-loaded="true"],.run-button.run-icon[data-run-splash="true"][data-run-splash-loaded="fallback"]{opacity:1}'
+  +'.run-button.run-icon[data-run-splash="true"][data-run-splash-loaded="true"]:disabled,.run-button.run-icon[data-run-splash="true"][data-run-splash-loaded="fallback"]:disabled{opacity:.75}'
   +'.run-button.run-icon[data-run-splash="true"]:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 10px 28px rgba(0,0,0,.5);filter:brightness(1.03)}'
   +'.run-button.run-icon[data-run-splash="true"]:active:not(:disabled){transform:translateY(2px);box-shadow:0 3px 12px rgba(0,0,0,.45)}'
   +'.run-button.run-icon[data-run-splash="true"]::after{content:attr(data-run-bar-label);position:absolute;left:var(--loading-bar-inset,4.9%);right:var(--loading-bar-inset,4.9%);bottom:var(--loading-bar-bottom,1.5%);height:17px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:#fff;color:#000;border:1px solid #000;border-radius:3px;font:bold 11px/1 Tahoma,"MS Sans Serif",sans-serif;letter-spacing:.02em;text-align:center;transition:background-color .08s}'
