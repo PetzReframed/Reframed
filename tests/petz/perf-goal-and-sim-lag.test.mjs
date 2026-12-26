@@ -204,13 +204,15 @@ test('GoalManager request burst supports re-entrant nested pet requests, live ho
 
   function makeManager(owner) {
     const views = createNativeHeapRecordViews(heap, alloc(0x24));
-    for (const offset of [0, 4, 0x10]) views.pointers.add(offset);
+    for (const offset of [0, 4, 0x10, 0x14]) views.pointers.add(offset);
     const manager = views.record(0, 0x24);
     manager.field0 = { address: 0x5bf1ec };
     manager.field4 = alloc(1);
     manager.field8 = 0;
     manager.fieldc = 0;
     manager.field10 = owner;
+    manager.field14 = [{ field4: -1 }];
+    owner.execution.field3d50 = manager;
     return manager;
   }
 
