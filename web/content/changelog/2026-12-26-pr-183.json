@@ -1,0 +1,12 @@
+{
+  "changes": [
+    {
+      "type": "tweak",
+      "message": "Welcome to Petz Reframed now opens inside the loaded starting room once the loading screen finishes, while the room and pets run live behind it."
+    },
+    {
+      "type": "add",
+      "message": "Babyz Reframed now opens a Welcome to Babyz Reframed window inside the loaded house with the latest changelog, File Manager, Discord and Games buttons, and adds Help > Welcome... to reopen it at any time."
+    }
+  ]
+}

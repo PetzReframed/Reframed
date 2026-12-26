@@ -4,10 +4,15 @@
 
 The Intro pages are Petz 5's startup screens: the Welcome page, the gift page and How To Order. This page describes how the port fills them; the page around the game, which both games share, is described in [The page around the game and its windows](../../interface/page-and-windows.md).
 
-A start opens them as the original does, on its First Time Run or when the species changed, and at every start with
-the deployment's `PETZ_INTRO_ALWAYS` ([deployment settings](../../setup/deployment-settings.md)). A player who ticked
-General Options > Skip the intro (port addition) gets none of them at a start
-([Options windows](options-windows.md)); Help > Startup Screens still shows them.
+A start decides whether to open them as the original does, on its First Time Run or when the species changed, and at
+every start with the deployment's `PETZ_INTRO_ALWAYS` ([deployment settings](../../setup/deployment-settings.md)).
+Instead of minimizing the main window before the first room exists, the port finishes initializing the main window,
+starts the world timer and builds and draws the opening room (`Adoption Center` or the saved room) first, then hides
+the loading splash and opens the Intro sequence inside the live, updating game (`native-application-initialization.js`,
+`browser-native-application.js`, `native-application-page.js`). While the modal Welcome dialog is open, `WM_TIMER`
+continues updating and drawing the room behind it and pointer clicks stay inside the dialog until **Play** closes it.
+A player who ticked General Options > Skip the intro (port addition) gets none of them at a start
+([Options windows](options-windows.md)), and **Help > Startup Screens** still shows them.
 Neither shows the gift page: the port leaves it out of the original's page lists (port change,
 `native-application-intro-sequence.js`), and How To Order is left out of Startup Screens while the pages' How to
 Order button is hidden ([Help > Startup Screens](help-and-profile.md#how-to-order-and-startup-screens)).
@@ -34,10 +39,10 @@ remaining actions centred in the bottom row.
 
 The Welcome page's changelog reader, its port layout (the larger page, the Help
 button's place, the smaller logo) and its panel (the box, Discord, Files, Games) are
-in `web/shared/browser-intro-welcome.js`, because Oddballz opens
-with the same page ([Oddballz's Welcome page](../../oddballz/page-and-dialogs.md#the-welcome-page));
-`web/petz/browser-intro-pages.js` exports them as before and Petz 5's page is
-unchanged. The shared code takes the dialog's control numbers (Petz 5's by default),
+in `web/shared/browser-intro-welcome.js`, shared with
+[Oddballz's Welcome page](../../oddballz/page-and-dialogs.md#the-welcome-page) and
+[Babyz's Welcome window](../../babyz/travel.md#the-prepared-house-page).
+`web/petz/browser-intro-pages.js` re-exports them for Petz 5. The shared code takes the dialog's control numbers (Petz 5's by default),
 the changelog's address (Petz 5's by default) and, for a page-owned dialog, the
 client's width.
 

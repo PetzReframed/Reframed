@@ -23,9 +23,12 @@ function makeElement(tagName, props = {}) {
     style: {},
     children: [],
     parentElement: null,
+    get childNodes() { return [...node.children]; },
+    get firstChild() { return node.children[0] ?? null; },
     classList: {
       values: new Set(),
       add(...names) { for (const name of names) this.values.add(name); },
+      remove(...names) { for (const name of names) this.values.delete(name); },
       contains(name) { return this.values.has(name); },
     },
     setAttribute(name, value) {
@@ -54,9 +57,19 @@ function makeElement(tagName, props = {}) {
     append(...items) {
       for (const item of items) {
         if (typeof item === "string") continue;
+        item.remove?.();
         item.parentElement = node;
         node.children.push(item);
       }
+    },
+    appendChild(item) {
+      node.append(item);
+      return item;
+    },
+    remove() {
+      const list = node.parentElement?.children;
+      if (list) list.splice(list.indexOf(node), 1);
+      node.parentElement = null;
     },
     insertBefore(item, ref) {
       item.parentElement = node;
@@ -65,8 +78,13 @@ function makeElement(tagName, props = {}) {
       else node.children.splice(index, 0, item);
     },
     replaceChildren(...items) {
+      for (const child of node.children) child.parentElement = null;
       node.children = [];
       node.append(...items);
+    },
+    contains(other) {
+      for (let n = other; n; n = n.parentElement) if (n === node) return true;
+      return false;
     },
     closest(selector) {
       if (selector === "button") return node.tagName === "BUTTON" ? node : node.parentElement?.closest?.(selector) ?? null;
@@ -442,4 +460,66 @@ test("entry playback runs cleanly on the house page without developer pose inspe
   pose.babyzReplayEntry();
   assert.ok(["0", "1", "2", "3"].includes(pose.dataset.entryVariant));
   assert.ok(["#entry-reference-0", "#entry-alternate-0"].includes(pose.getAttribute("href")));
+});
+
+test("bindBabyzClassicUi delays automatic Welcome until babyz-house-ready when start-host is mounting", async () => {
+  const page = makeHousePage();
+  page.doc.location = {protocol: "https:", pathname: "/babyz/"};
+  page.doc.adoptedStyleSheets = [];
+  page.view.CSSStyleSheet = class { replaceSync(text) { this.text = text; } };
+  page.view.Blob = Blob;
+  page.view.URL = {createObjectURL: () => "blob:test"};
+  page.view.Event = class {
+    constructor(type, {cancelable = false} = {}) { this.type = type; this.cancelable = cancelable; this.defaultPrevented = false; }
+    preventDefault() { if (this.cancelable) this.defaultPrevented = true; }
+  };
+
+  const register = (tag, props) => {
+    const node = makeElement(tag, props);
+    node.ownerDocument = page.doc;
+    const origGet = page.doc.getElementById;
+    if (node.id) page.doc.getElementById = id => (id === node.id ? node : origGet(id));
+    return node;
+  };
+
+  const startHost = register("div", {id: "babyz-start-host"});
+  const welcomeOpen = register("button", {id: "house-welcome-open", hidden: true});
+  page.helpMenu.append(welcomeOpen);
+  const title = register("h2", {id: "babyz-welcome-title", textContent: "Welcome to Babyz Reframed"});
+  const logo = register("img", {id: "babyz-welcome-logo"});
+  const play = register("button", {id: "babyz-welcome-play", textContent: "Play"});
+  const dialog = register("dialog", {id: "babyz-welcome-dialog"});
+  dialog.append(title, logo, play);
+  dialog.querySelector = sel => sel === "#babyz-welcome-title" ? title
+    : sel === "#babyz-welcome-logo" ? logo
+    : sel === "#babyz-welcome-play" ? play : null;
+
+  const [intro, availability, i18n] = await Promise.all([
+    import("../../web/shared/browser-intro-welcome.js"),
+    import("../../web/shared/ui-availability.js"),
+    import("../../web/shared/browser-i18n.js"),
+  ]);
+  const warnings = [];
+  const ui = bindBabyzClassicUi(page.doc, {
+    view: page.view,
+    welcome: {
+      load: async name => name === "browser-intro-welcome.js" ? intro
+        : name === "ui-availability.js" ? availability : i18n,
+      fetch: async url => url === "/api/runtime-config"
+        ? {ok: true, status: 200, json: async () => ({gameChooser: true})}
+        : {ok: true, status: 200, text: async () => JSON.stringify({entries: []})},
+      warn: (...args) => warnings.push(args),
+    },
+  });
+  assert.ok(ui.welcome);
+  assert.equal(welcomeOpen.hidden, false);
+  await new Promise(r => setImmediate(r));
+  assert.equal(dialog.open, false, "stays closed while #babyz-start-host still covers the page");
+
+  startHost.remove();
+  page.doc.dispatchEvent({type: "babyz-house-ready"});
+  await new Promise(r => setImmediate(r));
+  assert.deepEqual(warnings, []);
+  assert.equal(dialog.open, true, "opens right when babyz-house-ready fires");
+  assert.equal(page.house.dataset.welcome, "open");
 });

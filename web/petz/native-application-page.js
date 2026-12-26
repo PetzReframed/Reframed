@@ -208,8 +208,8 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const localFilesOff=()=>{try{if(availability.hidden('local_files.switch'))return null; /*a deployment that hides the check boxes switches nothing off*/const value=JSON.parse(optionStorage?.getItem('petz-port.local-files-off')??'null');return value?.version===1&&Array.isArray(value.off)&&value.off.length?value.off.filter(item=>typeof item==='string').slice(0,2048):null;}catch{return null;}};
  // Reload game in the Local Files window: the game's own save and close, then the page starts again. The window's place
  // is left in this tab's session storage only when the reload follows, and the next start reopens the window there.
- // While the startup Intro pages are up (the Welcome page's Files button) the game has not started: nothing to save or
- // close, so the page starts again at once.
+ // While the startup Intro pages are open (the Welcome page's Files button) closing would wait behind that modal task,
+ // and play has not begun yet, so the page starts again at once.
  async function reloadForLocalFiles(place){if(phase!=='initializing'&&!await closeGame(null,{reset:true}))return false;try{tabStorage?.setItem(LOCAL_FILES_REOPEN_KEY,JSON.stringify(place??{}));}catch{}view.location.reload();return true;}
  // place: what Reload game left, to open the window as it was (browser-local-files-panel.js open).
  // Also before Run and after Close (the page's own File menu): a player whose files keep the game from starting can
@@ -596,7 +596,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   if(loadingStage==='scene-build')workspace.dataset.sceneLoading='true';else delete workspace.dataset.sceneLoading;
   setLoading(text,{splash,fraction:splash?fraction:null,bottom});controls();syncProgress();
  }
- function hideProgress(){if(phase==='playing')firstSceneLoaded=true;loadingStage=null;delete workspace.dataset.sceneLoading;progress.hidden=true;overlay.style.zIndex='1';controls();}
+ function hideProgress(){if(phase==='playing'||phase==='initializing')firstSceneLoaded=true;loadingStage=null;delete workspace.dataset.sceneLoading;progress.hidden=true;overlay.style.zIndex='1';controls();}
  const prepared=new Map(),megabytes=n=>(n/1048576).toFixed(1),fileLabel=name=>({strings:t('progress.strings'),bytes:t('progress.bytes')})[name]??name.replace(/[A-Z]/g,c=>' '+c.toLowerCase());
  let loadingFraction=null;
  function loaderProgress(event){
@@ -617,7 +617,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  let building=0,watching=false,roomWait=false; // roomWait: a room's files are being fetched (assetStatus below)
  function awaitUpdate(scene,tick){
   const own=++building;watching=true;showProgress(scene?t('progress.buildScene',{scene}):t('progress.buildFirst'),true,{fraction:0.96});
-  const watch=()=>{if(own!==building)return;if(phase!=='playing'||typeof tick!=='number'||application.currentTick()!==tick){watching=false;if(!roomWait)hideProgress();}else view.requestAnimationFrame(watch);};view.requestAnimationFrame(watch);
+  const watch=()=>{if(own!==building)return;if((phase!=='playing'&&phase!=='initializing')||typeof tick!=='number'||application.currentTick()!==tick){watching=false;if(!roomWait)hideProgress();}else view.requestAnimationFrame(watch);};view.requestAnimationFrame(watch);
  }
  function awaitFirstUpdate(){const first=application.snapshot();awaitUpdate(first?.scene,first?.tick);}
  let desktopSceneActive=false;const presentDesktop=createDesktopScenePresentation(workspace,view);
@@ -628,7 +628,8 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  function assetStatus({state,room,percent}={}){
   if((phase!=='playing'&&phase!=='initializing')||!room)return;
   // 'ready' can arrive after the scene watch has seen the new room's first update: the line goes with whichever comes last.
-  if(state==='ready'){roomWait=false;if(phase==='playing'&&!watching)hideProgress();else showProgress(phase==='playing'?t('progress.buildScene',{scene:room}):t('progress.start'),true,{fraction:phase==='playing'?0.96:0.92});return;}
+  const started=phase==='playing'||application?.currentTick?.()!==null;
+  if(state==='ready'){roomWait=false;if(started&&!watching)hideProgress();else showProgress(started?t('progress.buildScene',{scene:room}):t('progress.start'),true,{fraction:started?0.96:0.92});return;}
   if(state!=='loading'&&state!=='waiting'&&state!=='updated')return;
   roomWait=true;const roomFraction=state==='loading'?0.92+0.05*Math.max(0,Math.min(1,(percent??0)/100)):0.92;
   showProgress(state==='loading'?t('progress.loadRoom',{scene:room,percent:percent??0}):state==='waiting'?t('progress.waitRoom',{scene:room}):t('progress.updatedRoom'),true,{fraction:roomFraction});
@@ -741,7 +742,9 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
    });
    if(creationError)throw creationError;
    if(phase==='failed')return;phase='initializing';if(initialRoomFrame){wideRooms?.frame(initialRoomFrame);initialRoomFrame=null;}noteStartStep('initialize');loadingFraction=0.92;showProgress(t('progress.start'),true,{fraction:0.92});if(application.runtime!=='worker')await painted();if(phase==='failed')return;const initialized=await application.initialize();if(phase==='failed')return;if(initialized!==true)throw Error('Application initialization did not succeed.');
-   application.start();if(phase==='failed')return;phase='playing';backupReminder.begin();noteStartStep('first scene');gameStatus.hide();if(restoreNotice){gameStatus.show(restoreNotice,'status',{duration:20000});restoreNotice=null;}else if(!optionsNoticeSaid&&!browserOptionsKept(()=>optionStorage,'petz-port.storage-probe')){optionsNoticeSaid=true;gameStatus.show(t('storage.optionsNotKept'),'status',{duration:12000});} /*port addition: a browser whose site storage takes no write (full, or not saving) is said once, at the first start; one that gives no storage at all never gets here (browser-capabilities.js: Run is refused with what is missing)*/if(localFilesReopen){const place=localFilesReopen;localFilesReopen=null;reopenLocalFiles(place);}sampleWhilePlaying();watchToyCar();awaitFirstUpdate();startReached(application.currentTick());modBoot.confirm(()=>application.currentTick(),()=>phase);if(runtimeConfiguration.localFilesActive)void Promise.resolve(application.localFiles?.snapshot()).then(held=>{if(phase==='playing'&&held?.failed.length)gameStatus.show(t('localFiles.notice.failed',{count:held.failed.length}),'status',{duration:12000});}).catch(reason=>recovered(reason,'File Manager at the start'));void startVoice().catch(reason=>view.console.error(reason));
+   const initialTick=application.currentTick();application.start();if(phase==='failed')return;noteStartStep('first scene');gameStatus.hide();awaitFirstUpdate();
+   if(typeof application.startupIntro==='function'){await application.startupIntro();if(phase==='failed')return;}
+   phase='playing';backupReminder.begin();controls();if(restoreNotice){gameStatus.show(restoreNotice,'status',{duration:20000});restoreNotice=null;}else if(!optionsNoticeSaid&&!browserOptionsKept(()=>optionStorage,'petz-port.storage-probe')){optionsNoticeSaid=true;gameStatus.show(t('storage.optionsNotKept'),'status',{duration:12000});} /*port addition: a browser whose site storage takes no write (full, or not saving) is said once, at the first start; one that gives no storage at all never gets here (browser-capabilities.js: Run is refused with what is missing)*/if(localFilesReopen){const place=localFilesReopen;localFilesReopen=null;reopenLocalFiles(place);}sampleWhilePlaying();watchToyCar();startReached(initialTick);modBoot.confirm(()=>application.currentTick(),()=>phase);if(runtimeConfiguration.localFilesActive)void Promise.resolve(application.localFiles?.snapshot()).then(held=>{if(phase==='playing'&&held?.failed.length)gameStatus.show(t('localFiles.notice.failed',{count:held.failed.length}),'status',{duration:12000});}).catch(reason=>recovered(reason,'File Manager at the start'));void startVoice().catch(reason=>view.console.error(reason));
    if(roomNotice)gameStatus.show(roomNotice,'alert');
   }catch(reason){
    if(roomSwitch&&!constructing&&!application&&phase!=='failed'){

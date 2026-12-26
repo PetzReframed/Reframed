@@ -526,6 +526,7 @@ test("closes the start-page picture keeper when the house mounts and skips cold 
   const ok = await session1.start({automatic: false});
   assert.equal(ok, true);
   assert.equal(closed, 1);
+  assert.equal(h1.doc.documentElement.dataset.babyzContinuing, undefined);
 
   let reloadKeeperCalls = 0;
   const h2 = createHarness({session: makeStorage({[AUTO_START_KEY]: "1"})});
@@ -540,5 +541,6 @@ test("closes the start-page picture keeper when the house mounts and skips cold 
   });
   for (let i = 0; i < 10 && session2.snapshot().phase !== "playing"; i++) await new Promise(r => setImmediate(r));
   assert.equal(session2.snapshot().phase, "playing");
+  assert.equal(h2.doc.documentElement.dataset.babyzContinuing, "true");
   assert.equal(reloadKeeperCalls, 0);
 });

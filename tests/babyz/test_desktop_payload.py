@@ -80,6 +80,8 @@ class BabyzDesktopPayloadTests(unittest.TestCase):
             self.assertTrue((payload / 'vendor' / 'fflate.js').is_file())
             self.assertTrue((payload / 'vendor' / 'jxl_dec.wasm').is_file())
             self.assertTrue((payload / 'content' / 'voice-aliases.json').is_file())
+            changelog = json.loads((payload / 'content' / 'changelog.json').read_text(encoding='utf-8'))
+            self.assertGreater(len(changelog['entries']), 0)
             self.assertFalse((payload / 'content' / 'ui-en.json').exists())
 
             voice = json.loads((payload / 'api' / 'voice-engine').read_bytes())
