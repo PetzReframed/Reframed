@@ -47,8 +47,22 @@ export function createNativeCaseDrawing(world){
    world.nativeCaseMenuToggle?.drawn(actor);
    cachedLayer=tryCheckCaseLayerCache({world,actor,s,heap,frames,buttons,textures,virtual,nil,half,film:film0,clip,bounds,destination,view});
    if(cachedLayer?.hit){
-    const door=s.field3dc4;if(!nil(door)&&s.field3c60!==2)virtual(door,door.execution?.field0??heap.readPointer(door,0),0x70,destination,0);
-    world.nativeCaseControls?.painted(actor,destination,clip);
+    const vec=call('allocateNativePetConstruction',1);
+    if(nil(vec)){
+     const e=call('getRawMemoryErrorState');e.parameter='0';e.code=1;
+     call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);
+     throw Object.assign(Error('Case drawing allocation failed'),{nativeCode:e.code});
+    }
+    heap.token(vec);
+    let vecLive=true;
+    try{
+     const door=s.field3dc4;if(!nil(door)&&s.field3c60!==2)virtual(door,door.execution?.field0??heap.readPointer(door,0),0x70,destination,0);
+     world.nativeCaseControls?.painted(actor,destination,clip);
+     vecLive=false;call('freeNativePetConstruction',vec);
+    }catch(error){
+     if(vecLive&&Number.isInteger(error?.nativeCode))call('freeNativePetConstruction',vec);
+     throw error;
+    }
     return;
    }
   }

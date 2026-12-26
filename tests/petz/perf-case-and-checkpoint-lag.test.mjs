@@ -101,6 +101,7 @@ function runCaseRowScenario(module,config){
   ...heap.hostServices,
   nextRandom:()=>0,
   getNativeCaseDrawingStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5),
+  getNativeCaseGeometryStackBytes:(_a,n)=>new Uint8Array(n),
   getNativeTextureRectangle:(_s,o)=>Object.assign(o,{field0:0,field4:0,field8:screenW,fieldc:screenH}),
   getNativeTextureOrigin:(_s,o)=>{
    if(config.loggedOrigin){
@@ -116,6 +117,7 @@ function runCaseRowScenario(module,config){
   getNativeTextureBitDepth:()=>24,
   lockNativeTexturePixels:()=>pixels,
   unlockNativeTexturePixels:()=>events.push('unlock'),
+  castNativeTextureSpriteSurface:s=>s,
   getNativeBitmapDibPalette:()=>dibPalette,
   getPaletteEntries:()=>{paletteCalls++;},
   global6626a8:null,
@@ -151,8 +153,9 @@ function runCaseRowScenario(module,config){
   for(const name of names){
    const w=name==='ButtA'||name==='ButtB'?frameW:(name==='ButtD'?45:20);
    const h=name==='ButtA'||name==='ButtB'?frameH:(name==='ButtD'?23:16);
-   for(let j=0;j<4;j++)skin.append(strip,name,0,0,w,h,0,0,j===0?1:0);
+   for(let j=0;j<4;j++)skin.append(strip,name,0,0,w,h,0,0,j===0?0:(j===3?3:2));
   }
+  strip.fieldc=1;
   strip.field112=0;
   s.field3c24=strip;
  }else{
@@ -201,8 +204,11 @@ function runCaseRowScenario(module,config){
  }
  const bounds=config.bounds??{field0:4,field4:4,field8:140,fieldc:80};
  const api=module.createNativeCaseDrawing(world);
- api.draw(actor,clip,bounds,{},0);
+ let outcome;
+ try{outcome={value:api.draw(actor,clip,bounds,{},0)??null};}
+ catch(error){outcome={error:`${error.constructor.name}: ${error.message}`};}
  return {
+  outcome,
   pixels:pixels.slice(),
   events,
   paletteCalls,
@@ -216,6 +222,8 @@ test('merged Case toolbar row decode reduces scratch decodes and matches per-pix
  // A 70 px row over an 85 px button frame merges left cap, single middle piece and right cap into 1 decode per row (down from 3).
  const singleMidRef=runCaseRowScenario(REF_CASE,{seed:11,frameW:85,rowW:70,mode:2});
  const singleMidNew=runCaseRowScenario(NEW_CASE,{seed:11,frameW:85,rowW:70,mode:2});
+ assert.deepEqual(singleMidNew.outcome,{value:null});
+ assert.deepEqual(singleMidNew.outcome,singleMidRef.outcome);
  assert.deepEqual(singleMidNew.pixels,singleMidRef.pixels);
  assert.deepEqual(singleMidNew.events,singleMidRef.events);
  // Reference decodes: 1 body + 3 row0 + 3 row1 + 1 grid = 8. Merged: 1 body + 1 row0 + 1 row1 + 1 grid = 4.
@@ -225,6 +233,8 @@ test('merged Case toolbar row decode reduces scratch decodes and matches per-pix
  // Stock 108 px toolbar row over an 85 px button frame halves row decodes from 4 per row to 2 per row.
  const stockRef=runCaseRowScenario(REF_CASE,{seed:22,frameW:85,rowW:108,mode:3});
  const stockNew=runCaseRowScenario(NEW_CASE,{seed:22,frameW:85,rowW:108,mode:3});
+ assert.deepEqual(stockNew.outcome,{value:null});
+ assert.deepEqual(stockNew.outcome,stockRef.outcome);
  assert.deepEqual(stockNew.pixels,stockRef.pixels);
  assert.deepEqual(stockNew.events,stockRef.events);
  // Reference decodes: 1 body + 4 row0 + 4 row1 + 1 grid = 10. Merged: 1 body + 2 row0 + 2 row1 + 1 grid = 6.
@@ -234,8 +244,11 @@ test('merged Case toolbar row decode reduces scratch decodes and matches per-pix
  // Real heap-backed Filmstrip and XSprite pointerWords vectors merge and match reference pixel for pixel.
  const heapRef=runCaseRowScenario(REF_CASE,{seed:33,frameW:60,rowW:108,heapFilmstrip:true});
  const heapNew=runCaseRowScenario(NEW_CASE,{seed:33,frameW:60,rowW:108,heapFilmstrip:true});
+ assert.deepEqual(heapNew.outcome,{value:null});
+ assert.deepEqual(heapNew.outcome,heapRef.outcome);
  assert.deepEqual(heapNew.pixels,heapRef.pixels);
- assert.ok(heapNew.paletteCalls<heapRef.paletteCalls,'heap-backed Case filmstrip uses merged row decode');
+ assert.equal(heapRef.paletteCalls,10);
+ assert.equal(heapNew.paletteCalls,6);
  assert.deepEqual(heapNew.heapDiag,heapRef.heapDiag);
  assert.deepEqual(heapNew.stackDiag,heapRef.stackDiag);
 
@@ -246,12 +259,14 @@ test('merged Case toolbar row decode reduces scratch decodes and matches per-pix
    for(const extra of [
     {},
     {ox:-18,oy:5,clip:{field0:15,field4:18,field8:72,fieldc:48}},
+    {bounds:{field0:4,field4:28,field8:140,fieldc:80},rowTop:0,pixelDelta:-1200},
     {pixelDelta:-250},
    ]){
     seed++;
     const cfg={seed,mode,frameW,rowW,...extra};
     const before=runCaseRowScenario(REF_CASE,cfg);
     const after=runCaseRowScenario(NEW_CASE,cfg);
+    assert.deepEqual(after.outcome,before.outcome,`outcome mode=${mode} frameW=${frameW} rowW=${rowW} seed=${seed}`);
     assert.deepEqual(after.pixels,before.pixels,`pixels mode=${mode} frameW=${frameW} rowW=${rowW} seed=${seed}`);
     assert.deepEqual(after.events,before.events,`events mode=${mode} frameW=${frameW} rowW=${rowW} seed=${seed}`);
     assert.deepEqual(after.actorBytes,before.actorBytes,`actor mode=${mode} seed=${seed}`);
@@ -274,6 +289,8 @@ test('Case row decode falls back safely when frame or palette buffers alias dest
  ].entries()){
   const before=runCaseRowScenario(REF_CASE,cfg);
   const after=runCaseRowScenario(NEW_CASE,cfg);
+  assert.deepEqual(after.outcome,{value:null},`fallback case ${i} outcome`);
+  assert.deepEqual(after.outcome,before.outcome,`fallback case ${i} outcome parity`);
   assert.deepEqual(after.pixels,before.pixels,`fallback case ${i} pixels`);
   assert.deepEqual(after.events,before.events,`fallback case ${i} getter/event log`);
   assert.equal(after.paletteCalls,before.paletteCalls,`fallback case ${i} keeps unmerged per-slice decode order`);
@@ -287,7 +304,7 @@ test('shell label translation preserves exact ASCII lookup, live mutations, erro
  const shell=alloc(0x400);
  const setCount=n=>new DataView(shell.buffer,shell.byteOffset,shell.byteLength).setUint32(0x378,n,true);
 
- const keys=alloc(16),vals=alloc(16);
+ const keys=alloc(12),vals=alloc(12);
  const k0=cstr('Go To'),k1=cstr('Pick A Pet'),k2=cstr('Options');
  const v0=cstr('Aller'),v1=cstr('Choisir un animal'),v2=cstr('Reglages');
  heap.writePointer(keys,0,k0);heap.writePointer(keys,4,k1);heap.writePointer(keys,8,k2);
@@ -315,13 +332,27 @@ test('shell label translation preserves exact ASCII lookup, live mutations, erro
  buf.set(ansi('Pick A Pet'));
  assert.equal(translateNativeShellLabel(shell,buf,{}),0);
 
- // Count past vector still succeeds when an earlier entry matches, and throws when scanning past vector end.
+ // Count past 3-slot vector still succeeds when an earlier entry matches, and throws when scanning past vector end.
  setCount(10);
  buf.set(ansi('go to'));
  assert.equal(translateNativeShellLabel(shell,buf,{}),1);
  assert.equal(Buffer.from(buf.subarray(0,buf.indexOf(0))).toString('latin1'),'Aller');
  buf.set(ansi('NoMatch'));
  assert.throws(()=>translateNativeShellLabel(shell,buf,{}),/in-bounds pointer access/);
+
+ // Custom world comparator observes live 0x378 count reloads on every iteration.
+ setCount(3);
+ k1[0]='P'.charCodeAt(0);
+ let compCalls=0;
+ buf.set(ansi('Options'));
+ assert.equal(translateNativeShellLabel(shell,buf,{
+  compareNativeShellLabelStrings(_a,b){
+   compCalls++;
+   if(compCalls===1)setCount(2);
+   return b===k2?0:1;
+  },
+ }),0);
+ assert.equal(compCalls,2);
 
  // Non-ASCII, unterminated input and short destination buffer retain exact failures.
  setCount(3);
