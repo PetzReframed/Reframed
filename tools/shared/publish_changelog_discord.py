@@ -28,6 +28,8 @@ sys.path.insert(0, str(ROOT))
 from server.shared import changelog
 
 WORKFLOW = 'game-build.yml'
+WORKFLOWS = (WORKFLOW, 'publish.yml')
+TRUSTED_WORKFLOW_PATHS = frozenset('.github/workflows/' + name for name in WORKFLOWS)
 RECEIPT_PREFIX = 'changelog-delivery-receipt-'
 RECEIPT_FILE = 'changelog-delivery-receipt.json'
 RECEIPT_STEP = 'Preserve confirmed delivery receipts'
@@ -252,8 +254,13 @@ class ReceiptHistory:
             raise PublishError('GitHub receipt response exceeded the size limit.')
         return body if raw else json.loads(body)
 
+    @staticmethod
+    def is_announce_job(job):
+        name = job.get('name', '')
+        return name == 'announce-changelog' or name.endswith(' / announce-changelog')
+
     def trusted(self, run):
-        return (run.get('path', '').split('@')[0] == '.github/workflows/' + WORKFLOW
+        return (run.get('path', '').split('@')[0] in TRUSTED_WORKFLOW_PATHS
                 and run.get('event') in ('push', 'schedule', 'workflow_dispatch')
                 and (run.get('head_repository') or {}).get('full_name') == self.env['GITHUB_REPOSITORY'])
 
@@ -282,14 +289,15 @@ class ReceiptHistory:
         else:
             raise PublishError('No receipt found in the latest 1,000 artifacts; restore the tracking backup before posting.')
         # Deleted/expired artifacts must not silently turn a previous delivery history into a first run.
-        runs = self.get(f'actions/workflows/{WORKFLOW}/runs?per_page=100')['workflow_runs']
-        for run in runs:
-            if not self.trusted(run):
-                continue
-            jobs = self.get(f'actions/runs/{run["id"]}/jobs?filter=all&per_page=100')['jobs']
-            if any(job.get('name') == 'announce-changelog' and any(step.get('name') == self.game['step'] and step.get('conclusion') == 'success'
-                    for step in job.get('steps', [])) for job in jobs):
-                raise PublishError('A build saved delivery receipts, but they are missing. Restore a backup before posting.')
+        for workflow in WORKFLOWS:
+            runs = self.get(f'actions/workflows/{workflow}/runs?per_page=100')['workflow_runs']
+            for run in runs:
+                if not self.trusted(run):
+                    continue
+                jobs = self.get(f'actions/runs/{run["id"]}/jobs?filter=all&per_page=100')['jobs']
+                if any(self.is_announce_job(job) and any(step.get('name') == self.game['step'] and step.get('conclusion') == 'success'
+                        for step in job.get('steps', [])) for job in jobs):
+                    raise PublishError('A build saved delivery receipts, but they are missing. Restore a backup before posting.')
         return {'version': 1, 'deliveries': []}
 
 

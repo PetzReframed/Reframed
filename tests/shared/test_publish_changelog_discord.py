@@ -136,11 +136,13 @@ class PublishChangelogDiscordTests(unittest.TestCase):
     def test_receipt_is_carried_forward_and_retry_sends_nothing(self):
         day=DAY('2026-11-16',LINE('Done.'));self.write(day)
         stored={'version':1,'deliveries':[receipt({'date':day['date'],**day['changes'][0]})]}
-        for event in ['push','schedule','workflow_dispatch']:
-            fake=Fake(stored,event=event)
-            self.assertEqual(self.run_tool(fake)[0],0)
-            self.assertEqual(fake.posts(),[])
-            self.assertEqual(self.state(),stored)
+        for workflow_path in ('.github/workflows/game-build.yml', '.github/workflows/publish.yml'):
+            for event in ['push','schedule','workflow_dispatch']:
+                fake=Fake(stored,event=event)
+                fake.run['path']=workflow_path
+                self.assertEqual(self.run_tool(fake)[0],0)
+                self.assertEqual(fake.posts(),[])
+                self.assertEqual(self.state(),stored)
 
     def test_same_day_additions_send_only_unrecorded_entries(self):
         first,second=LINE('First.'),LINE('Second.','add')
@@ -193,9 +195,19 @@ class PublishChangelogDiscordTests(unittest.TestCase):
         expired=Fake(EMPTY);expired.artifacts[0]['expired']=True
         deleted=Fake();deleted.runs=[deleted.run]
         deleted.jobs=[{'name':'announce-changelog','steps':[{'name':tool.RECEIPT_STEP,'conclusion':'success'}]}]
-        for fake in [expired,deleted]:
+        deleted_manual=Fake(event='workflow_dispatch')
+        deleted_manual.run['path']='.github/workflows/publish.yml'
+        deleted_manual.runs=[deleted_manual.run]
+        deleted_manual.jobs=[{'name':'Publish release / announce-changelog','steps':[{'name':tool.RECEIPT_STEP,'conclusion':'success'}]}]
+        for fake in [expired,deleted,deleted_manual]:
             code,error,_,_=self.run_tool(fake)
             self.assertEqual(code,1);self.assertIn('receipt',error.lower());self.assertEqual(fake.posts(),[])
+        # When no receipt artifact is found, missing-receipt lookup checks both game-build.yml and publish.yml.
+        fresh=Fake()
+        self.assertEqual(self.run_tool(fresh)[0],0)
+        queried=[url.removeprefix(API) for method, url, _, _ in fresh.calls if method == 'GET']
+        self.assertIn('actions/workflows/game-build.yml/runs?per_page=100', queried)
+        self.assertIn('actions/workflows/publish.yml/runs?per_page=100', queried)
 
     def test_pr_and_other_workflow_artifacts_cannot_claim_entries_were_posted(self):
         day=DAY('2026-11-16',LINE('Unposted.'));self.write(day)
