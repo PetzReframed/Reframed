@@ -1181,19 +1181,29 @@ class ImageInputsTests(unittest.TestCase):
 
     def test_container_plays_the_exported_house_without_a_source_mount(self):
         workflow = (ROOT / '.github/workflows/game-container.yml').read_text()
-        export = workflow.index('--babyz-house "$READY_WORK/babyz/house"')
+        manifest_check = workflow.index('checkBabyzManifest')
+        export = workflow.index('--babyz-house "$READY_WORK/babyz/house" --babyz-bundle "$READY_WORK/babyz/bundle"')
+        compress = workflow.index('--kind babyz-bundle --root "$READY_WORK/context/assets/babyz/bundle"')
         build = workflow.index(self.step_running(workflow, 'docker buildx build', '--build-context'))
-        self.assertLess(export, build)
+        self.assertLess(manifest_check, export)
+        self.assertLess(export, compress)
+        self.assertLess(compress, build)
         run = workflow[build:workflow.index('docker push')]
         self.assertNotIn('BABYZ_HOUSE_DIR=', run)
         self.assertNotIn('src=$READY_WORK/babyz/', run)
         disabled = run.index('PETZ_GAME_CHOOSER=true -e BABYZ_ENABLED=false')
         default_on = run.index('start_image -e PETZ_GAME_CHOOSER=true\n')
         self.assertLess(disabled, default_on)
+        self.assertIn('/api/babyz/bundle/manifest.json', run[disabled:default_on])
         self.assertIn('babyz-soon', run[disabled:default_on])
         play = run.index('-m tests.babyz.check_built_house --url')
         self.assertLess(default_on, play)
-        self.assertLess(play, run.index('start_image -e PETZ_GAME_CHOOSER=false\n'))
+        self.assertIn('http://127.0.0.1:18080/api/babyz/bundle/manifest.json', run[default_on:play])
+        self.assertIn('Accept-Encoding: br', run[default_on:play])
+        self.assertIn('brotliDecompressSync', run[default_on:play])
+        chooser_off = run.index('start_image -e PETZ_GAME_CHOOSER=false\n')
+        self.assertLess(play, chooser_off)
+        self.assertIn('/api/babyz/bundle/manifest.json', run[chooser_off:])
 
     def test_private_image_checks_the_retail_oddballz_bundle_in_both_chooser_modes(self):
         workflow = (ROOT / '.github/workflows/game-container.yml').read_text()
@@ -1268,7 +1278,7 @@ class ImageInputsTests(unittest.TestCase):
         # Published images carry brotli beside gzip for the bundle and the help packet; Node makes it. The voice
         # files a browser keeps are not in the image: the server offers them from its own folder (PETZ_VOICE_ENGINE_DIR).
         lines = [line for line in workflow[compress:build].splitlines() if '-m tools.shared.prepare_http_compression' in line]
-        self.assertEqual([re.search(r'--kind (\S+)', line)[1] for line in lines], ['bundle', 'help', 'oddballz', 'babyz'])
+        self.assertEqual([re.search(r'--kind (\S+)', line)[1] for line in lines], ['bundle', 'help', 'oddballz', 'babyz', 'babyz-bundle'])
         self.assertNotIn('resources/petz/voice', workflow)
         self.assertTrue(all(line.rstrip().endswith('--brotli node') for line in lines), lines)
         self.assertLess(workflow.index('actions/setup-node'), compress)
@@ -1332,13 +1342,14 @@ class ImageInputsTests(unittest.TestCase):
         self.assertIn('RUN node tools/shared/http_brotli.mjs --root /build/web-release --out /build/web-brotli', docker)
         self.assertIn('--kind engine --root /build/web-release --out /build/web-compression --brotli /build/web-brotli', docker)
         check = docker.split('AS asset-brotli-check', 1)[1].split('\nFROM ', 1)[0]
-        for source, sidecars in (('native-application', ''), ('help', '/help'), ('oddballz/bundle', '/oddballz'), ('babyz', '/babyz')):
+        for source, sidecars in (('native-application', ''), ('help', '/help'), ('oddballz/bundle', '/oddballz'), ('babyz', '/babyz'), ('babyz/bundle', '/babyz-bundle')):
             self.assertIn(f'--root /check/assets/{source} --out /check/http-compression{sidecars} --verify', check)
         self.assertNotIn('voice', docker)
         self.assertTrue((ROOT / 'server' / 'petz' / 'voice_engine_files.py').is_file() and allowed('server/petz/voice_engine_files.py'))
         self.assertIn('PETZ_VOICE_ENGINE_DIR: /data/voice', (ROOT / 'compose.yaml').read_text())
         self.assertIn('COPY --from=asset-brotli-check', docker.split('AS ready', 1)[1])
         self.assertIn("CompressionIndex(Path('/app/assets/help'), Path('/app/asset-compression/help'), 'help')", docker)
+        self.assertIn("CompressionIndex(bundle, Path('/app/asset-compression/babyz-bundle'), 'babyz-bundle')", docker)
         runtime_copy = next(line for line in docker.splitlines() if line.startswith('COPY deploy/'))
         for module in ('deploy/compression.py', 'deploy/web_releases.py'):
             self.assertIn(module, runtime_copy)
