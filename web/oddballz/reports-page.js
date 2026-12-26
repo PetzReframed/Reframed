@@ -75,7 +75,8 @@ export function createOddballzReports(doc,{t,win=doc?.defaultView??null,storage=
   online??=createBrowserOnlineOptions({container:area??doc.body,i18n,reports:setting,desktopFetch:desktop?(...args)=>win.fetch(...args):null});
   void online.open('online');
  }
- return Object.freeze({setting,reports,configuration,context,breadcrumb,fail,recovered:(error,where)=>recovered.report(error,where),reportBug,openOnline});
+ function closeOnline(){online?.close();}
+ return Object.freeze({setting,reports,configuration,context,breadcrumb,fail,recovered:(error,where)=>recovered.report(error,where),reportBug,openOnline,closeOnline});
 }
 // Options > Online Options... and Help > Report a Bug... (the page's #oddballz-online and #oddballz-report-bug buttons,
 // ODDBALLZ_MENU's rows 61611 and 61612): each row is in its menu once the deployment's settings are read, Online

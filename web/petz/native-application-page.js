@@ -33,6 +33,7 @@ import {BROWSER_SAVE_NOW,BROWSER_BACK_UP_NOW,browserSaveNowState,browserBackUpNo
 import {createBrowserBackupReminder,createBackupReminderInterval} from '../shared/browser-backup-reminder.js';
 import {createBrowserMobileControls} from './browser-mobile-controls.js';
 import {createBrowserPhoneView} from './browser-phone-view.js';
+import {BROWSER_GAME_TOP} from '../shared/browser-game-area.js';
 import {createBrowserMobileLayout} from '../shared/browser-mobile-layout.js';
 import {createBrowserAudioUnlock} from './browser-audio-unlock.js';
 import {createBrowserHelpViewer} from '../shared/browser-help-viewer.js';
@@ -226,9 +227,17 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // A picture in an old form (one a start has not packed yet, a GIF photo), decoded by the browser's own decoder; the
  // files for the original Petz 5 (filesForGame) decode a GIF photo with it too.
  const decode=async(bytes,side=0,type='image/bmp')=>{const blob=new view.Blob([bytes],{type}),bitmap=await view.createImageBitmap(blob);try{const scale=side?Math.min(1,side/Math.max(bitmap.width,bitmap.height)):1,canvas=doc.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));const g=canvas.getContext('2d');g.drawImage(bitmap,0,0,canvas.width,canvas.height);return{width:canvas.width,height:canvas.height,rgba:new Uint8Array(g.getImageData(0,0,canvas.width,canvas.height).data.buffer)};}finally{bitmap.close();}};
- let galleryPanel=null;
+ let galleryPanel=null,pregamePanelToken=0;
+ function closePregamePanels(except=null){
+  if(phase==='playing')return;
+  if(except!=='local-files')void localFilesPanel?.then(panel=>panel.close()).catch(()=>{});
+  if(except!=='picture-gallery')void galleryPanel?.then(panel=>panel.close()).catch(()=>{});
+  if(except!=='online')onlineOptions.close();
+ }
  function openPictureGallery({choose=false}={}){
   if(!choose&&(!['playing','idle','closed'].includes(phase)||saving||importing||!browserPictureGalleryKeys().every(availability.allowed)))return null;
+  const token=!choose&&phase!=='playing'?++pregamePanelToken:null;
+  if(token!==null)closePregamePanels('picture-gallery');
   galleryPanel??=Promise.all([import('../shared/browser-picture-gallery-panel.js'),import('../shared/browser-picture-gallery.js'),import('./browser-picture-storage.js'),import('../shared/browser-native-photo-storage.js'),import('../shared/browser-picture-keep.js'),import('./browser-picture-picker.js')]).then(async([panel,data,frames,shots,keep,picker])=>{
    const [pictures,photos]=await Promise.all([frames.openBrowserPictureStorage(),shots.openBrowserNativePhotoStorage()]),keeper=keep.browserPictureKeeper();
    const gallery=data.createBrowserPictureGallery({stores:{pictures,photos},keeper,i18n,decodeGif:bytes=>decode(bytes,0,'image/gif')});
@@ -242,7 +251,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   });
   // Select a Picture's own window: the game area is inert while the game waits for that box's answer
   // (browser-native-save-boundary.js), so the window lifts that while it answers, as the game's own dialogs do.
-  const opened=galleryPanel.then(async panel=>{if(!choose)return panel.open();const inert=workspace.inert;workspace.inert=false;try{return await panel.choose();}finally{workspace.inert=inert;}});opened.catch(reason=>{galleryPanel=null;gameStatus.show(t('pictureGallery.error',{message:browserRefusalText(reason,t)}),'alert');view.console.error(reason);});return opened;
+  const opened=galleryPanel.then(async panel=>{if(!choose){if(token!==null&&(phase==='playing'||token!==pregamePanelToken))return null;if(token!==null)closePregamePanels('picture-gallery');return panel.open();}const inert=workspace.inert;workspace.inert=false;try{return await panel.choose();}finally{workspace.inert=inert;}});opened.catch(reason=>{galleryPanel=null;gameStatus.show(t('pictureGallery.error',{message:browserRefusalText(reason,t)}),'alert');view.console.error(reason);});return opened;
  }
  // After its Reload game the window opens again once the game is ready, so that it answers at once. A start's first
  // update builds the first scene; where it fetches the room's files first (the Adoption Center of a start without a pet
@@ -260,11 +269,13 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  }
  function openLocalFiles(place=null){
   if(!['playing','idle','closed','initializing'].includes(phase)||saving||importing||!browserLocalFilesKeys().every(availability.allowed))return;
+  const token=phase!=='playing'?++pregamePanelToken:null;
+  if(token!==null)closePregamePanels('local-files');
   localFilesPanel??=localFilesModule().then(m=>m.createBrowserLocalFilesPanel({container:workspace,i18n,editor:editorFiles,hexAllowed:()=>['menu.options','menu.options.hex_options','command.61214'].every(availability.allowed),configuration:uiConfiguration /*the deployment's File Manager total and number of files*/,switches:{hidden:availability.hidden('local_files.switch'),allowed:()=>availability.allowed('local_files.switch')} /*the content check boxes*/,skinUse:{hidden:browserSelectSkinzKeys().some(availability.hidden),allowed:()=>browserSelectSkinzKeys().every(availability.allowed)} /*the deployment's restriction of Select Skinz holds for the window's skin choice*/,storage:optionStorage,caseButtonColors,pigsBunnies:{on:which=>pigsBunniesSetting.enabled[which]===true,set:(which,value)=>pigsBunniesSetting.set(which,value),hidden:availability.hidden(BROWSER_PIGS_BUNNIES_CONTROL),allowed:()=>availability.allowed(BROWSER_PIGS_BUNNIES_CONTROL)} /*Breeds: Pigz and Bunnyz: whether the pig and whether the bunny are adoptable, read at load*/,game:()=>phase==='playing'||phase==='initializing'?application?.localFiles??null:null,running:()=>phase==='playing'||phase==='initializing',restart:reloadForLocalFiles,download:downloadFile,pets:{hidden:version=>browserImportFromKeys(version).some(availability.hidden),allowed:version=>browserImportFromKeys(version).every(availability.allowed),deletion:{hidden:availability.hidden(BROWSER_LOCAL_PET_DELETE_KEY),allowed:()=>availability.allowed(BROWSER_LOCAL_PET_DELETE_KEY)},importPetz5:async(file,pet)=>{if(phase==='playing'&&browserImportPetKeys().every(availability.allowed))return application.localFiles.pets('import5',{name:file.name,bytes:new Uint8Array(await file.arrayBuffer())});const done=await importPet(file);if(done===true)localPetsImported.push({file:file.name,size:file.size,name:pet.name,breed:pet.breed,kind:pet.kind});return done===true?{ok:true}:{ok:false,code:done===false?'pet-store':'busy'};},waiting:()=>localPetsImported.map(row=>({...row}))},voiceEngine:voiceEngineFiles() /*the Voice Commands Engine this browser keeps*/,onError:reason=>recovered(reason,'File Manager window')}));
   // Opened from an Intro page, the window is that dialog's own and comes above it: its holder is marked before the
   // stacking (browser-port-window-stacking.js) first sees it, which open() attaches before its first wait.
   const owned=introShown();
-  void localFilesPanel.then(panel=>{const opening=panel.open(place),holder=workspace.querySelector('[data-browser-options="local-files"]');if(holder){if(owned)holder.dataset.portOwned='true';else delete holder.dataset.portOwned;}return opening;}).catch(reason=>{localFilesPanel=null;gameStatus.show(t('localFiles.error.open',{message:String(reason?.message??reason)}),'alert');view.console.error(reason);});
+  void localFilesPanel.then(panel=>{if(token!==null&&(phase==='playing'||token!==pregamePanelToken))return;if(token!==null)closePregamePanels('local-files');const opening=panel.open(place),holder=workspace.querySelector('[data-browser-options="local-files"]');if(holder){if(owned)holder.dataset.portOwned='true';else delete holder.dataset.portOwned;}return opening;}).catch(reason=>{localFilesPanel=null;gameStatus.show(t('localFiles.error.open',{message:String(reason?.message??reason)}),'alert');view.console.error(reason);});
  }
  let mobileLayout=null,wideRooms=null,initialRoomFrame=null;
  const phoneView=createBrowserPhoneView({storage:optionStorage});
@@ -382,7 +393,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // the Reframed backup.
  const playerTransfer=createBrowserPlayerTransferPanel({container:doc.body,area:()=>workspace,backup:()=>{const target=readBrowserExportTarget(optionStorage);return target==='reframed'?backUpPlayer():filesForGame(target);},restore:restorePlayer,i18n,
   choice:(panelDocument,changed)=>{const made=createBrowserExportTargetSelect(panelDocument,{t,storage:optionStorage,onChange:changed});return{...made,note:()=>made.select.value==='reframed'?'':t('exportTarget.note.'+made.select.value)};}});
- function requestPlayerFiles(kind){if(kind==='save')return savePets();if(kind===BROWSER_SAVE_NOW.kind)return saveNow();if(kind===BROWSER_BACK_UP_NOW.kind)return backUpNow();if(!['backup','restore'].includes(kind)||!browserPlayerFileKeys(kind).every(availability.allowed)||saving||importing||!BACKUP_PHASES.includes(phase))return;playerTransfer.open(kind);}
+ function requestPlayerFiles(kind){if(kind==='save')return savePets();if(kind===BROWSER_SAVE_NOW.kind)return saveNow();if(kind===BROWSER_BACK_UP_NOW.kind)return backUpNow();if(!['backup','restore'].includes(kind)||!browserPlayerFileKeys(kind).every(availability.allowed)||saving||importing||!BACKUP_PHASES.includes(phase))return;if(phase!=='playing'){++pregamePanelToken;closePregamePanels('transfer');}playerTransfer.open(kind);}
  // Before Run and after native Close: Local Files, the gallery, backup and Online Options, without Save Petz. What a row
  // fails at is said in the calm window, and a menu that cannot be built leaves the page as it is, Run included.
  try{attachBrowserIdleFileMenu(idleMenu,{i18n,uiConfiguration,playerFiles:requestPlayerFiles,online:()=>requestOptions('online'),pictureGallery:()=>void openPictureGallery(),localFiles:()=>openLocalFiles(),onError:reason=>recovered(reason,'File menu before the game')});}catch(reason){recovered(reason,'File menu before the game');}
@@ -487,7 +498,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
    return;
   }
   if(kind==='online'){
-   if(!saving&&!importing&&['idle','playing','stopped','closed'].includes(phase)&&['menu.options','menu.options.online_options','menu.online','menu.online.online_options','command.61210'].every(availability.allowed))void onlineOptions.open('online');
+   if(!saving&&!importing&&['idle','playing','stopped','closed'].includes(phase)&&['menu.options','menu.options.online_options','menu.online','menu.online.online_options','command.61210'].every(availability.allowed)){if(phase!=='playing'){++pregamePanelToken;closePregamePanels('online');}void onlineOptions.open('online');}
    return;
   }
   if(kind==='screensaver-activate'||kind==='screensaver-options'){
@@ -553,11 +564,18 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const syncProgress=()=>{progress.style.visibility=phase==='initializing'&&workspace.querySelector('[role=dialog][data-native-dialog-id]')?'hidden':'';};
  // A port window open before Run (Local Files, the Picture Gallery) covers the Run button, as it does on a desktop, where
  // it lies above it; on a phone the game area is a layer of its own under the button, so the button steps aside.
- const coverStart=()=>{start.style.visibility=workspace.querySelector(':scope > [data-browser-options]')?'hidden':'';};
+ // While the idle menu bar is shown, pre-game panels stay below the 22 px bar so switching between them works like Oddballz and Babyz.
+ const coverStart=()=>{
+  const panels=workspace.querySelectorAll?.(':scope > [data-browser-options]')??(workspace.querySelector(':scope > [data-browser-options]')?[workspace.querySelector(':scope > [data-browser-options]')]:[]);
+  start.style.visibility=panels.length?'hidden':'';
+  const top=idleMenu.hidden?'':`${BROWSER_GAME_TOP+22}px`;
+  for(const panel of panels)if(panel.style&&panel.style.top!==top&&(top||panel.dataset?.idleInset==='true')){panel.style.top=top||`${BROWSER_GAME_TOP}px`;if(panel.dataset){if(top)panel.dataset.idleInset='true';else delete panel.dataset.idleInset;}}
+ };
  const nativeMenuMounted=()=>workspace.querySelector('[role=menubar]')!==null;
  const syncIdleMenu=()=>{
   const show=['idle','closed','loading','awaiting-audio'].includes(phase)||(phase==='initializing'&&!nativeMenuMounted());
   idleMenu.hidden=!show;idleMenu.style.display=show?'flex':'none';
+  if(idleMenu.parentElement)idleMenu.parentElement.style.zIndex=show?'10001':'15';
   if(!show)for(const panel of idleMenu.querySelectorAll('[role=menu]'))panel.remove();
  };
  const fileControlsObserver=typeof view.MutationObserver==='function'?new view.MutationObserver(()=>{syncIdleMenu();syncFileControls();syncProgress();coverStart();}):null;fileControlsObserver?.observe(page,{childList:true,subtree:true});

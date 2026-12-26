@@ -2146,7 +2146,7 @@ function createOddballzPageFrame(doc,t,win,{fetch,phase}={}){
  const reports=createOddballzReports(doc,{t,win,storage:oddballzPreferenceStorage(win),area:frame.workspace,fetch,phase,notice:notices.show});
  const rows=bindOddballzReportRows(doc,reports,{changed:()=>syncOddballzMenubar(doc)});
  frame.start.addEventListener('click',()=>reports.breadcrumb('run'));
- return{...frame,phoneView,notice:notices.show,recovered:reports.recovered,fail:reports.fail,playing:rows.playing};
+ return{...frame,phoneView,notice:notices.show,recovered:reports.recovered,fail:reports.fail,playing:rows.playing,closeOnline:reports.closeOnline};
 }
 // The page's plain text of a failure, where no failure window can be made (showOddballzPlainFailure): the game, the
 // time, the browser, the page, and the error with its message, its stack and what caused it. Firefox's stack holds no
@@ -2206,10 +2206,22 @@ export async function mountOddballzPage(doc,options={}){
   win.addEventListener('error',event=>{if(event.error!=null&&phase!=='failed')frame.recovered?.(event.error,'page error');});
   win.addEventListener('unhandledrejection',event=>{if(phase!=='failed')frame.recovered?.(event.reason,'unhandled rejection');});
  }
- const controls=()=>{start.hidden=start.disabled=phase!=='idle';overlay.style.display=start.hidden&&progress.hidden?'none':'flex';};
+ const menuBarNode=doc.getElementById('oddballz-menubar');
+ const controls=()=>{
+  start.hidden=start.disabled=phase!=='idle';overlay.style.display=start.hidden&&progress.hidden?'none':'flex';
+  if(menuBarNode?.style)menuBarNode.style.zIndex=phase==='idle'||phase==='loading'?'10001':'';
+ };
  const showProgress=(text,fraction=null)=>{if(frame.setLoading)frame.setLoading(text,{splash:true,fraction});else{label.textContent=text;progress.hidden=false;}controls();};
+ let pregameLocalFiles=null;
+ const closePregamePanels=(except=null)=>{
+  if(phase==='playing')return;
+  if(except!=='local-files')pregameLocalFiles?.close?.();
+  if(except!=='photos'){const photosDialog=doc.getElementById('oddballz-photos');if(photosDialog?.open)photosDialog.close();}
+  if(except!=='online')frame.closeOnline?.();
+ };
  async function launch(event){
   if(phase!=='idle'||desktopUpdate.pending)return;
+  closePregamePanels();
   phase='loading';showProgress(t('progress.files'));
   const onFailure=(error,duringPlay)=>{
    failedFrom=phase;phase='failed';progress.hidden=true;controls();
@@ -2245,9 +2257,14 @@ export async function mountOddballzPage(doc,options={}){
   .catch(error=>{albumPromise=undefined;throw error;});
  const pregamePhotos=bindOddballzPhotoLibrary(doc,win,t,pregameAlbum);
  const pregameFiles=typeof AbortController==='function'?new AbortController():null;
- bindOddballzLocalFiles(doc,null,t,{win,storage:oddballzPreferenceStorage(win),signal:pregameFiles?.signal,
+ pregameLocalFiles=bindOddballzLocalFiles(doc,null,t,{win,storage:oddballzPreferenceStorage(win),signal:pregameFiles?.signal,
   open:storeOptions=>openOddballzLocalFilesStore({indexedDB:win?.indexedDB??null,...storeOptions}),
   download:win?.File?({name,bytes})=>startBrowserBackupDownload(win,new win.File([bytes],name,{type:'application/octet-stream'})):null});
+ // Before the playpen starts, switching between pre-game panels closes the previous one so none gets trapped behind another.
+ const pregameOptions=pregameFiles?{capture:true,signal:pregameFiles.signal}:{capture:true};
+ for(const [id,kind] of [['oddballz-local-files','local-files'],['oddballz-photos-open','photos'],['oddballz-online','online'],['oddballz-backup','transfer'],['oddballz-restore','transfer']]){
+  doc.getElementById(id)?.addEventListener('click',()=>closePregamePanels(kind),pregameOptions);
+ }
  bindOddballzBackup(doc,t,{win,notice:frame.notice,onDialog:watchOddballzDialog});
  const desktopUpdate=bindOddballzDesktopUpdate(doc,win,()=>phase,
   error=>frame.notice(t('oddballz.profileSaveFailed',{reason:String(error?.message??error)}),'alert'),t);

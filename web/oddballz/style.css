@@ -47,6 +47,7 @@ canvas[hidden]{display:none}
 #odd-postcard-dialog button:has(>canvas){padding:3px}
 #odd-postcard-dialog button>canvas{position:static;width:100%;height:100%;touch-action:auto;pointer-events:none}
 #oddballz-photos{color-scheme:light;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:.75rem;border:0;background:transparent}
+body:has(#oddballz-menubar:not([hidden])) #oddballz-photos{top:22px;height:calc(100% - 22px)}
 #oddballz-photos canvas{position:static;touch-action:auto}
 #oddballz-photos [data-gallery-big] canvas{touch-action:inherit}
 .photo-actions{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.7rem}

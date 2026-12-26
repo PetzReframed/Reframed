@@ -198,6 +198,7 @@ function buildIdleBar(doc, {canKeepPhotos, canManageFiles, canShowOnline, hasSto
   photosClose.type = "button";
   photosClose.id = "babyz-photos-close";
   photosClose.textContent = "Close";
+  photosClose.hidden = true;
   photosDialog.append(photosStatus, photosClose);
 
   return {
@@ -328,11 +329,27 @@ export function mountBabyzStartPage(doc, {
 
   const menubar = bindClassicMenubar(doc, {view, bar: idle.bar, includeGames: false});
 
-  let localFilesBound = null, localFilesPending = null;
+  let localFilesBound = null, localFilesPending = null, localFilesWantOpen = false;
+  let onlinePanel = null, onlineWantOpen = false;
+
+  const closeIdlePanels = (except = null) => {
+    if (except !== "local-files") {
+      localFilesWantOpen = false;
+      localFilesBound?.close?.();
+    }
+    if (except !== "photos" && idle.photosDialog.open) idle.photosDialog.close();
+    if (except !== "online") {
+      onlineWantOpen = false;
+      void onlinePanel?.then(panel => panel?.close?.());
+    }
+  };
+
   if (canManageFiles) {
     idle.localFilesBtn.addEventListener("click", () => {
       if (phase !== "idle" || idleBusy) return;
       hideMenu(idle.files);
+      closeIdlePanels("local-files");
+      localFilesWantOpen = true;
       if (localFilesBound) return;
       if (localFilesPending) return;
       localFilesPending = loadLocalFiles().then(
@@ -345,24 +362,25 @@ export function mountBabyzStartPage(doc, {
             say: text => gameStatus.show(text, "alert"),
             books: true,
             opener: idle.localFilesBtn,
-            layerZIndex: "30",
+            layerZIndex: "10000",
             confirm,
           });
-          localFilesBound?.open?.();
+          if (localFilesWantOpen && phase === "idle") localFilesBound?.open?.();
         },
         error => {
           localFilesPending = null;
           gameStatus.show("File Manager could not be opened: " + (error?.message ?? String(error)), "alert");
         },
       );
-    });
+    }, {capture: true});
   }
 
-  let onlinePanel = null;
   if (idle.onlineBtn) {
     idle.onlineBtn.addEventListener("click", () => {
       if (phase !== "idle" || idleBusy) return;
       hideMenu(idle.settings);
+      closeIdlePanels("online");
+      onlineWantOpen = true;
       const load = loadShared ?? defaultLoadShared;
       onlinePanel ??= Promise.all([load("browser-online-options.js"), load("browser-i18n.js")])
         .then(([{createBrowserOnlineOptions, createBrowserReportSetting, PUBLIC_REHOME_ORIGIN}, {createBrowserI18n}]) => {
@@ -381,12 +399,17 @@ export function mountBabyzStartPage(doc, {
           return null;
         });
       void onlinePanel.then(panel => {
-        if (phase === "idle") panel?.open("online");
+        if (onlineWantOpen && phase === "idle") panel?.open("online");
       });
     });
   }
 
   if (canKeepPhotos) {
+    idle.photosBtn.addEventListener("click", () => {
+      if (phase !== "idle" || idleBusy) return;
+      hideMenu(idle.files);
+      closeIdlePanels("photos");
+    }, {capture: true});
     bindBabyzPhotoLibrary(doc, {
       storage,
       indexedDB,
@@ -417,6 +440,7 @@ export function mountBabyzStartPage(doc, {
 
   idle.backUpBtn.addEventListener("click", async () => {
     if (phase !== "idle" || idleBusy || !storage) return;
+    closeIdlePanels("backup");
     idleBusy = true;
     syncControls();
     try {
@@ -435,6 +459,7 @@ export function mountBabyzStartPage(doc, {
 
   idle.restoreBtn.addEventListener("click", () => {
     if (phase !== "idle" || idleBusy || !storage) return;
+    closeIdlePanels("restore");
     idle.restoreFile.value = "";
     idle.restoreFile.click();
   });
@@ -480,6 +505,7 @@ export function mountBabyzStartPage(doc, {
 
   async function launch({automatic = false} = {}) {
     if (phase !== "idle" || idleBusy) return false;
+    closeIdlePanels();
     if (!automatic) wakeAudio(view);
     gameStatus.hide();
     phase = "loading";

@@ -553,8 +553,13 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
     });
   }
 
-  let panel = null, loading = null;
+  let panel = null, loading = null, wantOpen = false;
+  const close = () => {
+    wantOpen = false;
+    panel?.close?.();
+  };
   const open = () => {
+    wantOpen = true;
     if (panel) {
       if (!panel.isOpen) void panel.open();
       return;
@@ -570,7 +575,7 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
           bounds: {fileBytes: PHOTO_BYTES, nameLength: PHOTO_NAME_LIMIT}, openStore: async () => ({close() {}}),
           download: ({name, bytes}) => download(new File([bytes], name)), reload: false, refusal, session,
           introKey: house ? "babyz.localFiles.houseIntro" : "babyz.localFiles.intro", i18n: createBrowserI18n()});
-        void panel.open();
+        if (wantOpen) void panel.open();
       },
       error => {
         loading = null;
@@ -578,5 +583,5 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       });
   };
   opener.addEventListener("click", open);
-  return {opener, layer, open};
+  return {opener, layer, open, close};
 }

@@ -104,7 +104,7 @@ body { margin:0; padding:0; background:#f7f5ef; color:#000; font:12px Tahoma,"Mi
   aspect-ratio:var(--room-aspect, 1024 / 768); margin:0 auto !important;
   border:2px solid #808080; box-sizing:border-box }
 #babyz-start-host [data-game-view] > div:first-child { width:100% !important; height:calc(100% + 26px) !important }
-#babyz-start-host :is(#house-toolbar, [data-idle-bar]) { position:absolute; left:0; top:0; right:0; z-index:25;
+#babyz-start-host :is(#house-toolbar, [data-idle-bar]) { position:absolute; left:0; top:0; right:0; z-index:10001;
   display:flex; align-items:center; height:var(--bar-height, 22px); padding:0 2px; box-sizing:border-box;
   background:#d4d0c8; color:#000; border-bottom:1px solid #808080;
   font:12px/1 Tahoma,"Microsoft Sans Serif",Arial,sans-serif; user-select:none }
@@ -127,9 +127,9 @@ body { margin:0; padding:0; background:#f7f5ef; color:#000; font:12px Tahoma,"Mi
 #babyz-start-host .house-menu > button:enabled:is(:hover, :focus-visible) { background:#0a246a; color:#fff; outline:none }
 #babyz-start-host .house-menu > button:disabled { color:#808080; text-shadow:1px 1px #fff; cursor:default }
 #babyz-start-host .house-menu > hr { border:0; height:2px; margin:3px 2px; border-top:1px solid #808080; border-bottom:1px solid #fff }
-#babyz-start-host #babyz-photos { color-scheme:light; position:fixed; inset:0; width:100%; height:100%;
+#babyz-start-host #babyz-photos { color-scheme:light; position:fixed; top:var(--bar-height, 22px); left:0; right:0; bottom:0; width:100%; height:calc(100% - var(--bar-height, 22px));
   max-width:none; max-height:none; margin:0; padding:.75rem; border:0; background:transparent;
-  pointer-events:none; z-index:30 }
+  pointer-events:none; z-index:10000 }
 #babyz-start-host #babyz-photos > p, #babyz-start-host #babyz-photos > button, #babyz-start-host #babyz-photos [data-browser-options] > * { pointer-events:auto }
 @media (max-width:1055px) {
   #babyz-start-host > main { padding:8px !important }

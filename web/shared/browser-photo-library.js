@@ -35,7 +35,7 @@ export function bindBrowserPhotoLibrary(doc,win,t,getGallery,{ids,preferences,cr
   const started=++session;
   // A native close event may still be queued when the album is opened again.
   panel?.close();panel=null;
-  status.textContent=t('pictureGallery.reading');close.hidden=false;dialog.show();
+  status.textContent='';close.hidden=true;dialog.show();
   try{
    const gallery=await getGallery();
    if(started!==session||!dialog.open)return;
