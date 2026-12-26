@@ -575,7 +575,11 @@ class BabyzBundleTests(unittest.TestCase):
             expected_bundle_files = {"manifest.json", *(row["file"] for row in manifest["packets"].values())}
             self.assertEqual({p.name for p in exported.babyz_bundle_root.iterdir()}, expected_bundle_files)
             self.assertEqual(
-                {p.relative_to(exported.babyz_house_root).as_posix() for p in exported.babyz_house_root.rglob("*") if p.is_file()},
+                {
+                    p.relative_to(exported.babyz_house_root).as_posix()
+                    for p in exported.babyz_house_root.rglob("*")
+                    if p.is_file() and not p.is_relative_to(exported.babyz_bundle_root)
+                },
                 {"index.html", "stock-house.sha256", house_asset},
             )
             sample_packet = manifest["packets"]["core"]["file"]
@@ -584,7 +588,8 @@ class BabyzBundleTests(unittest.TestCase):
 
             # Offline gzip + brotli sidecars validate cleanly for both 'babyz' (stock house) and 'babyz-bundle'.
             house_comp = root / "comp-house"
-            prepare(exported.babyz_house_root, house_comp, "babyz", brotli=None)
+            house_comp_result = prepare(exported.babyz_house_root, house_comp, "babyz", brotli=None)
+            self.assertTrue(all(not e["path"].startswith("bundle/") for e in house_comp_result["entries"]))
             house_index = compression.CompressionIndex(exported.babyz_house_root, house_comp, "babyz")
             self.assertIn("gzip", house_index.codings(exported.babyz_house_root / house_asset))
 
@@ -593,19 +598,18 @@ class BabyzBundleTests(unittest.TestCase):
             brotli_stage = root / "brotli-stage"
             brotli_stage.mkdir()
             br_entries = []
-            for entry in gzip_result["entries"]:
-                br_body = b"br:" + entry["path"].encode("utf-8")
-                if len(br_body) < entry["rawSize"]:
-                    br_sha = _sha(br_body)
-                    (brotli_stage / f"{br_sha}.br").write_bytes(br_body)
-                    br_entries.append({
-                        "path": entry["path"],
-                        "rawSize": entry["rawSize"],
-                        "rawSha256": entry["rawSha256"],
-                        "br": f"{br_sha}.br",
-                        "brSize": len(br_body),
-                        "brSha256": br_sha,
-                    })
+            for idx, entry in enumerate(gzip_result["entries"]):
+                br_body = struct.pack("<I", idx)
+                br_sha = _sha(br_body)
+                (brotli_stage / f"{br_sha}.br").write_bytes(br_body)
+                br_entries.append({
+                    "path": entry["path"],
+                    "rawSize": entry["rawSize"],
+                    "rawSha256": entry["rawSha256"],
+                    "br": f"{br_sha}.br",
+                    "brSize": len(br_body),
+                    "brSha256": br_sha,
+                })
             (brotli_stage / "brotli.json").write_text(
                 json.dumps({"format": "petz-http-brotli-v1", "entries": br_entries}),
                 encoding="utf-8",

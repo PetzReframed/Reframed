@@ -191,10 +191,13 @@ const giggleWave = pcmWave(Array.from({length: 4000}, (_, i) => Math.round(90 * 
 const gigglePackage = packBrowserSound(giggleWave);
 const rattleAdpcm = imaAdpcmWave(2);
 
-const backdropPkg = Uint8Array.from([0x50, 0x5a, 0x4a, 0x58, 1, 0, 0, 0, 1]);
-const iconPkg = Uint8Array.from([0x50, 0x5a, 0x4a, 0x58, 1, 0, 0, 0, 2]);
-const uiStripPkg = Uint8Array.from([0x50, 0x5a, 0x4a, 0x58, 1, 0, 0, 0, 3]);
-const roomStripPkg = Uint8Array.from([0x50, 0x5a, 0x4a, 0x58, 1, 0, 0, 0, 4]);
+const standInPicturePkg = tag => Uint8Array.from({length: 24}, (_, i) => (
+ i < 4 ? [0x50, 0x5a, 0x4a, 0x58][i] : i === 4 ? 1 : i < 8 ? 0 : tag + i & 255
+));
+const backdropPkg = standInPicturePkg(1);
+const iconPkg = standInPicturePkg(2);
+const uiStripPkg = standInPicturePkg(3);
+const roomStripPkg = standInPicturePkg(4);
 
 const pictureTable = new Map([
  [Buffer.from(backdropPkg).toString('hex'), backdropBmp],
