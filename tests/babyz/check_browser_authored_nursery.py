@@ -321,8 +321,19 @@ def check_live_baby(browser, url):
         made = page.evaluate(attributes)
         assert made == {"id": "entry-reference-1", "data-live-frame": "11"}, made
         page.evaluate("document.getElementById('room-entry-pose').setAttribute('href', '#entry-reference-1')")
-        fills = ("[...document.querySelectorAll('#entry-reference-1 path')]"
-                 ".map(path => path.getAttribute('fill')).sort()")
+        fills = """() => {
+          const canvas = document.querySelector('[data-live-layer="body"] canvas');
+          if (!canvas || !canvas.width || !canvas.height) return [];
+          const {data} = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+          const colors = new Set();
+          for (let i = 0; i < data.length; i += 4) {
+            if (data[i + 3]) {
+              colors.add('#' + [data[i], data[i + 1], data[i + 2]]
+                .map(part => part.toString(16).padStart(2, '0')).join(''));
+            }
+          }
+          return [...colors].sort();
+        }"""
         poll(page, lambda: page.evaluate(fills), message="The page did not draw the live frame")
         assert page.evaluate(fills) == ["#282828", "#5a5a5a"]
         # The balls deepest first, ball order for one depth, their squares widened by five pixels from (-10, -10) to
@@ -332,12 +343,17 @@ def check_live_baby(browser, url):
                          "data-landing-ball": "4,0", "data-frame-height": "20", "data-grab-center": "0,0"}, shown
         # Keep the same pose. The drawing and the pickup circles must change together.
         body = page.locator("#entry-reference-1")
-        original = body.inner_html()
+        snapshot = """() => {
+          const canvas = document.querySelector('[data-live-layer="body"] canvas');
+          const {data} = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+          return `${canvas.width}x${canvas.height}:` + Array.from(data).join(',');
+        }"""
+        original = page.evaluate(snapshot)
         for fatness, radius in ((100, 8), (0, 3), (75, 5)):
             page.evaluate("""fatness => document.dispatchEvent(new CustomEvent("babyz-care-fields",
                               {detail: {fatness}}))""", fatness)
             assert json.loads(body.get_attribute("data-hit-balls"))[0] == [0, 0, 0, radius]
-            assert (body.inner_html() == original) == (radius == 5)
+            assert (page.evaluate(snapshot) == original) == (radius == 5)
         assert not errors, errors
     finally:
         page.close()
@@ -396,15 +412,28 @@ def check_eyelids(browser, url):
         ask("normal")
         poll(page, lambda: seen() == rested, message="The page did not open the baby's eyes")
         # A blink is over in a few updates, too soon for a look from here, so the page itself watches for an upper lid
-        # over more than 16 of the 24 rows of its eye. The outline of a lid goes down once through each of its rows, and
-        # the upper lid of a rested baby has eight.
-        page.evaluate("""() => new MutationObserver((records, observer) => {
-          const rows = path => [...path.matchAll(/v(\\d+)/g)].reduce((sum, [, down]) => sum + Number(down), 0);
-          const lids = records.flatMap(({target}) => [...target.querySelectorAll('path[fill="#d0a080"]')]);
-          if (!lids.some(lid => rows(lid.getAttribute('d')) > 16)) return;
-          observer.disconnect();
-          window.blinked = true;
-        }).observe(document.getElementById('entry-reference-1'), {subtree: true, childList: true})""")
+        # over more than 16 of the 24 rows of its eye on the live canvas, where the rested lid covers eight.
+        page.evaluate("""() => {
+          const canvas = document.querySelector('[data-live-layer="body"] canvas');
+          const context = canvas.getContext('2d');
+          const put = context.putImageData.bind(context);
+          const check = image => {
+            let rows = 0;
+            for (let row = 29; row < 53; row++) {
+              const at = (row * image.width + 29) * 4;
+              if (image.data[at] === 0xd0 && image.data[at + 1] === 0xa0 && image.data[at + 2] === 0x80) rows++;
+            }
+            if (rows > 16) {
+              context.putImageData = put;
+              window.blinked = true;
+            }
+          };
+          context.putImageData = function (image, x, y) {
+            put(image, x, y);
+            check(image);
+          };
+          if (canvas.width && canvas.height) check(context.getImageData(0, 0, canvas.width, canvas.height));
+        }""")
         poll(page, lambda: page.evaluate("window.blinked === true"), message="The baby did not blink")
         poll(page, lambda: seen() == rested, message="The baby's eyes stayed shut after the blink")
         page.evaluate("""() => {
