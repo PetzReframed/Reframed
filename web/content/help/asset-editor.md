@@ -55,9 +55,9 @@ The Test Pen can try these effects without changing your settings. After install
 
 ## Name a breed and choose its picture
 
-For Reframed and Petz 5, editing a built-in breed, toy or garment always creates a new file with its own name and ID rather than replacing the built-in original. Ask your connected app to set a custom breed name, item name or Pick a Pet display label, or let the editor choose an unused name and ID automatically.
+Editing a toy or garment for Reframed, Petz 5 or Petz 4 always creates a new standalone file with its own name and ID rather than replacing the built-in original. For Reframed and Petz 5, editing a built-in breed also creates a new standalone breed file. Ask your connected app to set a custom breed name, item name or Pick a Pet display label, or let the editor choose an unused name and ID automatically.
 
-Ask for an Adoption Center picture from a pet draft at its saved age, as a child or as an adult. You can also supply a PNG up to 256 by 256 pixels. Check the breed draft in the Test Pen before installing it. Petz 4 templates can change pictures and keep their original names.
+Ask for an Adoption Center picture from a pet draft at its saved age, as a child or as an adult. You can also supply a PNG up to 256 by 256 pixels. Check the breed draft in the Test Pen before installing it. Petz 4 breed templates can change pictures and keep their original names.
 
 ## Reopen a draft
 

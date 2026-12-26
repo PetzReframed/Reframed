@@ -259,6 +259,170 @@ function appendPeResources(bytes, layout, edits, requireLnz = true) {
   return sealBreedCopy(result, inspection, requireLnz);
 }
 
+export function inspectBreedLayoutForModule(bytes) {
+  return inspectBreedLayout(bytes, { requireLnz: false });
+}
+
+function compareResourceKeys(left, right) {
+  const ls = typeof left === "string", rs = typeof right === "string";
+  if (ls !== rs) return ls ? -1 : 1;
+  if (!ls) return left - right;
+  const lu = left.toUpperCase(), ru = right.toUpperCase();
+  return lu < ru ? -1 : lu > ru ? 1 : 0;
+}
+
+function validResourceKey(key) {
+  return (typeof key === "string" && key.length >= 1 && key.length <= 255 && !key.includes("\0")) ||
+    (Number.isInteger(key) && key >= 0 && key <= 0x7fffffff);
+}
+
+// Append a self-contained .rsrc section built from validated resource entries,
+// leaving all code, data, export, import and relocation RVAs untouched.
+export function replaceModuleResourceTree(bytes, entries) {
+  const layout = inspectBreedLayout(bytes, { requireLnz: false });
+  const { inspection, pe, optional, sectionTable, sections } = layout;
+  if (!Array.isArray(entries) || !entries.length || entries.length > 4096) {
+    throw new Error("Module resource replacement requires 1 to 4096 entries.");
+  }
+  const original = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const u32 = offset => original.getUint32(offset, true);
+  const align = (value, alignment) => Math.ceil(value / alignment) * alignment;
+  const fileAlignment = u32(optional + 36), sectionAlignment = u32(optional + 32);
+  const powerOfTwo = value => value > 0 && (value & (value - 1)) === 0;
+  if (!powerOfTwo(fileAlignment) || fileAlignment < 512 || fileAlignment > 65536 ||
+      !powerOfTwo(sectionAlignment) || sectionAlignment < 4096 || sectionAlignment < fileAlignment) {
+    throw new Error("Unsupported PE alignment for resource replacement.");
+  }
+  const imageSize = u32(optional + 56);
+  if (layout.headerBytes % fileAlignment || imageSize % sectionAlignment ||
+      imageSize < align(layout.headerBytes, sectionAlignment) ||
+      sections.some(section => section.rva % sectionAlignment || section.rva < align(layout.headerBytes, sectionAlignment) ||
+        section.offset % fileAlignment || section.byteLength % fileAlignment ||
+        section.rva + Math.max(section.virtualSize, section.byteLength) > imageSize)) {
+    throw new Error("Inconsistent PE section/image alignment for resource replacement.");
+  }
+  const slot = sectionTable + sections.length * 40;
+  if (sections.length >= 96 || slot + 40 > layout.headerBytes ||
+      bytes.subarray(slot, slot + 40).some(value => value !== 0)) {
+    throw new Error("No unused zero-filled PE section-header slot; existing headers will not be moved.");
+  }
+  const types = new Map();
+  let totalPayload = 0;
+  for (const entry of entries) {
+    const { kind, name, language, codePage = 0, bytes: payload } = entry ?? {};
+    if (!validResourceKey(kind) || !validResourceKey(name) ||
+        !Number.isInteger(language) || language < 0 || language > 65535 ||
+        !Number.isInteger(codePage) || codePage < 0 || codePage > 0xffffffff ||
+        !(payload instanceof Uint8Array) || !payload.length) {
+      throw new Error("Invalid module resource entry.");
+    }
+    totalPayload += payload.length;
+    if (totalPayload > BREED_INSPECTION_MAX_BYTES) throw new Error("Resized module exceeds the 64 MiB copy budget.");
+    const tk = typeof kind === "string" ? "S:" + kind.toUpperCase() : "N:" + kind;
+    if (!types.has(tk)) types.set(tk, { key: kind, names: new Map() });
+    const typeNode = types.get(tk);
+    const nk = typeof name === "string" ? "S:" + name.toUpperCase() : "N:" + name;
+    if (!typeNode.names.has(nk)) typeNode.names.set(nk, { key: name, leaves: new Map() });
+    const nameNode = typeNode.names.get(nk);
+    if (nameNode.leaves.has(language)) throw new Error("Duplicate PE resource identity.");
+    nameNode.leaves.set(language, { key: language, codePage, bytes: payload });
+  }
+  const typeNodes = [...types.values()].sort((a, b) => compareResourceKeys(a.key, b.key));
+  for (const typeNode of typeNodes) {
+    typeNode.children = [...typeNode.names.values()].sort((a, b) => compareResourceKeys(a.key, b.key));
+    for (const nameNode of typeNode.children) {
+      nameNode.children = [...nameNode.leaves.values()].sort((a, b) => a.key - b.key);
+    }
+  }
+  let cursor = 16 + typeNodes.length * 8;
+  for (const typeNode of typeNodes) {
+    typeNode.dirOffset = cursor;
+    cursor += 16 + typeNode.children.length * 8;
+  }
+  for (const typeNode of typeNodes) for (const nameNode of typeNode.children) {
+    nameNode.dirOffset = cursor;
+    cursor += 16 + nameNode.children.length * 8;
+  }
+  const allLeaves = [];
+  for (const typeNode of typeNodes) for (const nameNode of typeNode.children) for (const leaf of nameNode.children) {
+    leaf.leafOffset = cursor;
+    cursor += 16;
+    allLeaves.push(leaf);
+  }
+  const stringOffsets = new Map();
+  const addString = key => {
+    if (typeof key !== "string" || stringOffsets.has(key)) return;
+    stringOffsets.set(key, cursor);
+    cursor += 2 + key.length * 2;
+  };
+  for (const typeNode of typeNodes) {
+    addString(typeNode.key);
+    for (const nameNode of typeNode.children) addString(nameNode.key);
+  }
+  cursor = align(cursor, 4);
+  for (const leaf of allLeaves) {
+    leaf.dataOffset = cursor;
+    cursor = align(cursor + leaf.bytes.length, 4);
+  }
+  const sectionVirtualSize = cursor;
+  const rawOffset = align(bytes.length, fileAlignment), rawSize = align(sectionVirtualSize, fileAlignment);
+  const newImageSize = align(imageSize + rawSize, sectionAlignment);
+  const initializedSize = u32(optional + 8) + rawSize;
+  if (newImageSize > 0xffffffff || initializedSize > 0xffffffff) throw new Error("PE image/data size overflows.");
+  if (rawOffset + rawSize > BREED_INSPECTION_MAX_BYTES) throw new Error("Resized module exceeds the 64 MiB copy budget.");
+  const result = new Uint8Array(rawOffset + rawSize), view = new DataView(result.buffer);
+  result.set(bytes);
+  const encoder = new TextEncoder();
+  for (let index = 0; index < sections.length; index++) {
+    const entry = sectionTable + index * 40;
+    let label = "";
+    for (let i = 0; i < 8 && result[entry + i]; i++) label += String.fromCharCode(result[entry + i]);
+    if (label === ".rsrc") {
+      result.fill(0, entry, entry + 8);
+      result.set(encoder.encode(".rsrc0"), entry);
+    }
+  }
+  result.set(encoder.encode(".rsrc"), slot);
+  view.setUint16(pe + 6, sections.length + 1, true);
+  view.setUint32(optional + 8, initializedSize, true);
+  view.setUint32(optional + 56, newImageSize, true);
+  view.setUint32(optional + 112, imageSize, true);
+  view.setUint32(optional + 116, sectionVirtualSize, true);
+  view.setUint32(slot + 8, sectionVirtualSize, true);
+  view.setUint32(slot + 12, imageSize, true);
+  view.setUint32(slot + 16, rawSize, true);
+  view.setUint32(slot + 20, rawOffset, true);
+  view.setUint32(slot + 36, 0x40000040, true);
+  function writeDir(dirOffset, children, leafLevel) {
+    const named = children.filter(item => typeof item.key === "string").length;
+    view.setUint16(rawOffset + dirOffset + 12, named, true);
+    view.setUint16(rawOffset + dirOffset + 14, children.length - named, true);
+    children.forEach((child, index) => {
+      const at = rawOffset + dirOffset + 16 + index * 8;
+      const nameId = typeof child.key === "string" ? (0x80000000 + stringOffsets.get(child.key)) >>> 0 : child.key;
+      const target = leafLevel ? child.leafOffset : (0x80000000 + child.dirOffset) >>> 0;
+      view.setUint32(at, nameId, true);
+      view.setUint32(at + 4, target, true);
+    });
+  }
+  writeDir(0, typeNodes, false);
+  for (const typeNode of typeNodes) {
+    writeDir(typeNode.dirOffset, typeNode.children, false);
+    for (const nameNode of typeNode.children) writeDir(nameNode.dirOffset, nameNode.children, true);
+  }
+  for (const [text, strOffset] of stringOffsets) {
+    view.setUint16(rawOffset + strOffset, text.length, true);
+    for (let i = 0; i < text.length; i++) view.setUint16(rawOffset + strOffset + 2 + i * 2, text.charCodeAt(i), true);
+  }
+  for (const leaf of allLeaves) {
+    view.setUint32(rawOffset + leaf.leafOffset, imageSize + leaf.dataOffset, true);
+    view.setUint32(rawOffset + leaf.leafOffset + 4, leaf.bytes.length, true);
+    view.setUint32(rawOffset + leaf.leafOffset + 8, leaf.codePage, true);
+    result.set(leaf.bytes, rawOffset + leaf.dataOffset);
+  }
+  return sealBreedCopy(result, inspection, false);
+}
+
 export function replaceModuleLabels(bytes, labels) {
   const layout = inspectBreedLayout(bytes, { requireLnz: false });
   const { inspection, dataEntries, protectedRanges } = layout;

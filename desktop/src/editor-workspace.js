@@ -1,4 +1,4 @@
-import {checkNewItemIdentity,createAssetTools,ensureNewItemDraft,inspectAsset,itemDetails,renderAsset,changedResources,reopenLegacyAsset,standaloneItemTemplate} from './editor-assets.js';
+import {checkNewItemIdentity,createAssetTools,ensureNewItemDraft,inspectAsset,itemDetails,renderAsset,changedResources,reopenLegacyAsset,standaloneItemTemplate,verifyStandaloneLegacyItem} from './editor-assets.js';
 import {createTraitTools} from './editor-traits.js';
 import {createOutfitTools} from './editor-outfit.js';
 import {createPetTools} from './editor-pets.js';
@@ -6,7 +6,7 @@ import {checkPose,poseFields} from './editor-pose.js';
 import {playClip} from './editor-playback.js';
 import {legacyOriginal,matchLegacyTemplate,verifyLegacyTemplate} from './editor-legacy.js';
 import {checkLocalFile,editorFileCategory,identifyLocalFile,loadLocalBreedTools,localFileFolder,localFileName,localFileNeedsBreedTools,LOCAL_FILE_FOLDERS,LOCAL_FILE_KINDS} from '../../web/petz/browser-local-files-types.js';
-import {CustomBreedError,inspectCustomBreedFile,readItemModule} from '../../web/petz/custom-breed-file.js';
+import {CUSTOM_BREED_LIMITS,CustomBreedError,inspectCustomBreedFile,readItemModule} from '../../web/petz/custom-breed-file.js';
 import {inspectPetAppearance} from '../../web/petz/pet-save.js';
 import {indexedBitmap} from '../../web/petz/editor/preview-model.js';
 import {createSoundTools} from './editor-sounds.js';
@@ -163,7 +163,7 @@ async function reopen({kind,name,bytes,legacyOriginal,adjectives},target,templat
   return petDraft(bytes);
  }
  if(moduleKind(kind)){
-  if(target==='petz4')return reopenLegacyAsset({kind,bytes,legacyOriginal});
+  if(target==='petz4')return reopenLegacyAsset({kind,name,bytes,legacyOriginal});
   return appearanceDraft({...templates,target},name,bytes,adjectives);
  }
  if(kind==='sound'){
@@ -318,8 +318,10 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   if(typeof id!=='string'||id.length>22||!/^draft-[1-9]\d*$/.test(id)||pending.has(id))throw Error('Invalid or duplicate saved draft ID.');
   if(!(bytes instanceof Uint8Array)||!bytes.length||(sizeBox.size+=bytes.length)>limits.draftBytes)throw Error('Invalid saved draft size.');
   const original=saved.legacyOriginal;
+  const itemModule=itemKinds.includes(kind);
   if(original!==undefined&&(!(original instanceof Uint8Array)||format!=='petz4'||!moduleKind(kind)||
-     original.length!==bytes.length||(sizeBox.size+=original.length)>limits.draftBytes))throw Error('Invalid saved Petz 4 original.');
+     !original.length||original.length>CUSTOM_BREED_LIMITS.fileBytes||(!itemModule&&original.length!==bytes.length)||
+     (sizeBox.size+=original.length)>limits.draftBytes))throw Error('Invalid saved Petz 4 original.');
   checkKind(format,kind);
   const itemPreview=allowPreview&&saved.previewOnly&&['toy','clothes'].includes(kind);
   const breedPreview=allowPreview&&saved.previewOnly&&['cat','dog','pig','bunny'].includes(kind);
@@ -469,7 +471,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   const names=new Set(),ids=new Set();
   const breedGroup=breedKinds.includes(kind);
   for(const draft of drafts.values()){
-   if(draft.assetId===excludeId||draft.petz4||draft.previewOnly)continue;
+   if(draft.assetId===excludeId||draft.previewOnly||draft.petz4&&(breedGroup||legacyOriginal(draft)===draft.bytes))continue;
    if(breedGroup?!breedKinds.includes(draft.kind):draft.kind!==kind)continue;
    names.add(draft.name.toLowerCase());
    try{
@@ -520,6 +522,9 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    if(!asset.petz4&&breedKinds.includes(asset.kind)){
     const info=inspectCustomBreedFile(asset.name,asset.bytes);
     if(info.replaces!==null)throw Error('Built-in breeds cannot be replaced. Edit the draft with a new breedName and breedId.');
+   }
+   if(asset.petz4&&itemKinds.includes(asset.kind)){
+    verifyStandaloneLegacyItem(asset,legacyOriginal(asset));
    }
    if(!asset.petz4&&itemKinds.includes(asset.kind)){
     const originalBytes=await templates.template(asset.kind,asset.templateId);
@@ -729,8 +734,10 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    if(item.previewOnly&&!item.liveTrial)throw Error('Custom items are for preview only.');
    if(values===undefined)throw Error('Supply item adjectives.');
    let next=item;
-   if(target==='petz4'||item.previewOnly){
-    if(toolArgs.itemName!==undefined||toolArgs.itemId!==undefined)throw Error('Choose a Petz 5 or Reframed item template to set itemName or itemId.');
+   if(item.previewOnly){
+    if(toolArgs.itemName!==undefined||toolArgs.itemId!==undefined)throw Error('Custom preview items keep their original filename and ID.');
+   }else if(item.petz4){
+    next=ensureNewItemDraft(context,item,null,{itemName:toolArgs.itemName,itemId:toolArgs.itemId});
    }else{
     if(!standaloneItemTemplate(item.kind,item.templateId))throw Error('This template cannot be made into a separate item. Choose one from list_asset_templates.');
     let original;
@@ -743,7 +750,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
     next=ensureNewItemDraft(context,item,original,{itemName:toolArgs.itemName,itemId:toolArgs.itemId});
    }
    const staged=session.stage(next);
-   if(!next.petz4&&!next.previewOnly){
+   if(!next.previewOnly){
     const details=itemDetails(next.bytes);
     if(details)Object.assign(staged,details);
    }
