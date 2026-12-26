@@ -107,9 +107,15 @@ function rawSizing(node, frame, radii, count) {
     let small, ownBacking;
     if (nativeHeapRecordHasDirectFields(own, SMALL_BALL_FIELDS, true)) {
       const ownSpan = nativeRuntimeSpan(own);
-      if (!ownSpan || ownSpan.offset + 0x3240 > dataBytes.call(ownSpan.data)) return null;
-      small = ownSpan.data.getInt32(ownSpan.offset + 0x323c, true);
-      ownBacking = ownSpan.bytes;
+      if (ownSpan && ownSpan.offset + 0x3240 <= dataBytes.call(ownSpan.data)) {
+        small = ownSpan.data.getInt32(ownSpan.offset + 0x323c, true);
+        ownBacking = ownSpan.bytes;
+      } else {
+        ownBacking = own.backing;
+        if (!(ownBacking instanceof Uint8Array)) return null;
+        small = own.field323c;
+        if (!Number.isInteger(small) || small < -0x80000000 || small > 0x7fffffff) return null;
+      }
     } else {
       ownBacking = own.backing;
       if (!(ownBacking instanceof Uint8Array)) return null;
@@ -198,7 +204,7 @@ function tryFixedSizing(words, sx, sy, sz, auxiliary, raw, radii, count) {
       }
       if (yaw !== 0) { t = (cy * x + sy0 * z) >> 8; z = (cy * z - sy0 * x) >> 8; x = t; }
       if (pitch !== 0) { t = (cp * x + sp * y) >> 8; y = (cp * y - sp * x) >> 8; x = t; }
-      if (roll !== 0) { t = (cr * y + sr * z) >> 8; z = (cr * z - sr * y) >> 8; x = t; }
+      if (roll !== 0) { t = (cr * y + sr * z) >> 8; z = (cr * z - sr * y) >> 8; y = t; }
       if (tilt !== 0) { t = (ct * y + st * z) >> 8; z = (ct * z - st * y) >> 8; y = t; }
       const sum = (offsets[ball] + diameters[ball]) | 0;
       radius = Math.imul(radiusScale, sum) >> 9;

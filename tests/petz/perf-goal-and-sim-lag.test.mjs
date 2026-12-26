@@ -487,19 +487,12 @@ test('heap frame geometry reuses live FrameGeometryPose views per slot and skips
   node.field188[0] = 12;
   node.field188[1] = 20;
 
-  let cartesianAllocations = 0;
-  const baseAllocateCartesian = world.allocateCartesianRecords;
-  world.allocateCartesianRecords = size => {
-    cartesianAllocations++;
-    return baseAllocateCartesian(size);
-  };
   world.allocateBallFrameRetained = size => nativeBallzRetainedStorage(allocate(size));
   const constructor = createNativeBallFrameConstruction(world);
   for (let i = 0; i < 4; i++) {
     node.field10cc[i] = constructor.construct(nativeBallzFrameStorage(allocate(0x550)), 2);
   }
   const source = constructor.construct(nativeBallzFrameStorage(allocate(0x550)), 2);
-  cartesianAllocations = 0;
 
   const raw2 = createNativeRawFrameStorage(allocate(16 + 2 * 10), 2);
   raw2.points[0][0] = 15;
@@ -515,6 +508,12 @@ test('heap frame geometry reuses live FrameGeometryPose views per slot and skips
     raw4.points[b][2] = (b + 1) * 4;
     node.field188[b] = 16;
   }
+
+  const heapAllocations = [];
+  world.allocateNativePetConstruction = size => {
+    heapAllocations.push(size);
+    return allocate(size);
+  };
 
   const state = createNativeCartesianPoseState(
     new Uint32Array(memory.bytes(actor).buffer, memory.bytes(actor).byteOffset + 0x31b8, 77),
@@ -532,19 +531,21 @@ test('heap frame geometry reuses live FrameGeometryPose views per slot and skips
   const poseWarm = world.getFrameGeometryPose(actor, node, 0x31b8);
   assert.equal(poseCold, poseWarm);
   assert.equal(poseCold.bounds, poseWarm.bounds);
-  assert.equal(cartesianAllocations, 0);
+  assert.deepEqual(heapAllocations, []);
   assert.deepEqual([...poseWarm.points[0]], [15, -25, 35]);
 
   // Growing baseCount past slot capacity triggers buffers.resize and updates the live pose view.
+  const nextSlotOldStorage = node.field10cc[2].field544;
   node.field150 = 4;
   lnz.field8 = 4;
   state.field0 = 1;
   const poseGrown = world.getFrameGeometryPose(actor, node, 0x31b8);
-  assert.equal(cartesianAllocations, 1);
+  assert.deepEqual(heapAllocations, [40]);
   assert.deepEqual([...poseGrown.points[3]], [40, -24, 16]);
   const slotFrame = node.field10cc[node.field7b28];
+  assert.notEqual(slotFrame.field544, nextSlotOldStorage);
   assert.equal(slotFrame.field548, 4);
-  assert.ok(slotFrame.field54c >= 4);
+  assert.equal(slotFrame.field54c, 4);
   slotFrame.bounds[0] = -123;
   assert.equal(poseGrown.bounds.left, -123);
 });
@@ -633,6 +634,15 @@ test('initial frame sizing matches checked execution across seeded poses, narrow
       set(v) { prior.set.call(this, v); },
     });
 
+    let fastReads = 0;
+    let checkedReads = 0;
+    if (seed <= 20) {
+      const fb = fastDirect.memory.bytes;
+      fastDirect.memory.bytes = (...args) => { fastReads++; return fb.apply(fastDirect.memory, args); };
+      const sb = slowChecked.memory.bytes;
+      slowChecked.memory.bytes = (...args) => { checkedReads++; return sb.apply(slowChecked.memory, args); };
+    }
+
     const narrowed = Object.preventExtensions(Object.create(fastNarrowed.state, NARROWED));
     createNativeInitialFrameSizing({}, { getRawFrameNode: () => fastNarrowed.node })
       .apply('node', narrowed, fastNarrowed.frame, fastNarrowed.count, fastNarrowed.words);
@@ -644,6 +654,9 @@ test('initial frame sizing matches checked execution across seeded poses, narrow
     const expected = snap(slowChecked);
     assert.deepEqual(snap(fastNarrowed), expected, `narrowed seed ${seed}`);
     assert.deepEqual(snap(fastDirect), expected, `direct seed ${seed}`);
+    if (seed <= 20) {
+      assert.ok(fastReads < checkedReads, `wrapped memory.bytes still takes rawSizing for seed ${seed}`);
+    }
   }
 
   // Shadow buffer and resizable getters are never consulted on the raw sizing path.
