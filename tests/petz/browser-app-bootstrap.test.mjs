@@ -3,19 +3,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createBrowserLanguageSettings} from '../../web/petz/browser-language-settings.js';
+import {suppressBrowserContextMenu} from '../../web/shared/browser-game-page.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {notifyPetzUpdateFeed} from '../../web/petz/browser-intro-pages.js';
 const source=readFileSync(new URL('../../web/petz/app.js',import.meta.url),'utf8');
 // Execute the actual entry body, replacing only its module bindings with deferred services.
 const body=source.replace(/^import .*;\r?\n/gm,'').replace('export let applicationSession','let applicationSession').replace("import('./native-application-page.js')",'loadPage()');
-const execute=new (Object.getPrototypeOf(async function(){}).constructor)('document','window','console','createBrowserLanguageSettings','createBrowserI18n','loadUiConfiguration','loadBrowserHelpMenu','loadIntroPages','loadPage','notifyPetzUpdateFeed',body+'\nreturn applicationSession;');
+const execute=new (Object.getPrototypeOf(async function(){}).constructor)('document','window','console','createBrowserLanguageSettings','suppressBrowserContextMenu','createBrowserI18n','loadUiConfiguration','loadBrowserHelpMenu','loadIntroPages','loadPage','notifyPetzUpdateFeed',body+'\nreturn applicationSession;');
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return{promise,resolve,reject};};
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 function fixture(notify=notifyPetzUpdateFeed){
  const status={textContent:'Loading Petz Reframed…',role:'status',setAttribute(k,v){this[k]=v;}},root={hidden:false,children:[status],replaceChildren(...children){this.children=children;}},document={body:root,documentElement:{},getElementById:id=>id==='bootstrap-status'?status:null};
- const gates=Array.from({length:4},deferred),calls=[],errors=[],i18n=createBrowserI18n({messages:{'progress.bootstrapSettings':'Settings pending','progress.bootstrapInterface':'Interface pending','error.bootstrap':'Bootstrap failed'}});
+ const gates=Array.from({length:4},deferred),calls=[],errors=[],listeners=[],i18n=createBrowserI18n({messages:{'progress.bootstrapSettings':'Settings pending','progress.bootstrapInterface':'Interface pending','error.bootstrap':'Bootstrap failed'}});
  const loaders=gates.map((gate,index)=>()=>{calls.push(index);return gate.promise;});
- const result=execute(document,{localStorage:null},{error:e=>errors.push(e)},createBrowserLanguageSettings,()=>i18n,...loaders,notify);
+ const view={localStorage:null,addEventListener(type,fn,options){listeners.push([type,fn,options]);}};
+ const result=execute(document,view,{error:e=>errors.push(e)},createBrowserLanguageSettings,suppressBrowserContextMenu,()=>i18n,...loaders,notify);
+ assert.equal(listeners[0]?.[0],'contextmenu');
  return{status,root,document,gates,calls,errors,result,ready(){for(let i=0;i<3;i++)gates[i].resolve(i===0?{hidden:['toolbar.start']}:i===1?{topics:[]}:{pages:[]});}};
 }
 test('HTML provides a visible accessible fallback even before entry imports finish',()=>{

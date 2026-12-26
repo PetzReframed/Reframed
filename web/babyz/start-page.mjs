@@ -1,7 +1,7 @@
 // Start page and lazy house loader for Babyz Reframed, using the same frame, Run button, loading indicator and idle
 // File menu pattern as Petz Reframed and Oddballz Reframed (shared/browser-game-page.js).
 import {startBrowserBackupDownload} from "../shared/browser-back-up-now.js";
-import {browserOptionsKept, createBrowserGameFrame, createBrowserGameStatus} from "../shared/browser-game-page.js";
+import {browserOptionsKept, createBrowserGameFrame, createBrowserGameStatus, suppressBrowserContextMenu} from "../shared/browser-game-page.js";
 import {bindClassicMenubar, hideMenu} from "./classic-menubar.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary, loadShared as defaultLoadShared} from "./photos.mjs";
 import {babyzEntries} from "./storage.mjs";
@@ -633,6 +633,7 @@ export function mountBabyzStartPage(doc, {
   start.addEventListener("click", () => { void launch({automatic: false}); });
   syncControls();
   if (autoStart) void launch({automatic: true});
+  suppressBrowserContextMenu(doc);
 
   return Object.freeze({
     start: opts => launch(opts),

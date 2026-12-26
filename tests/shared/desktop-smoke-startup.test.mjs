@@ -7,12 +7,13 @@ const smoke = readFileSync(new URL('../../desktop/src/smoke.js', import.meta.url
 
 async function runStartup(bootstrapError, {wide = false, viewport = [1024, 742],
   bounds = {left: 0, top: 0, width: 1024, height: 742}, loadingUntil = 0, clientSize = null, menus = null,
+  contextMenuAllowed = false,
   alert = function alert() {}, confirm = function confirm() { return true; }} = {}) {
   let start, failure, polls = 0, measured = false;
   const window = {isSecureContext: true, alert, confirm, addEventListener(_, callback) { start = callback; }};
   window.top = window;
   const location = {pathname: '/petz/', replace(href) { failure = new URL(href, 'http://localhost').searchParams.get('error'); }};
-  const document = {querySelector(selector) {
+  const document = {body: {dispatchEvent: () => contextMenuAllowed}, querySelector(selector) {
     if (selector.startsWith('script')) return {src: 'http://localhost/releases/app.js'};
     if (selector.startsWith('#bootstrap-status')) return bootstrapError ? {textContent: bootstrapError} : null;
     if (selector === '[data-petz-main-window] [data-desktop-client]' && clientSize) return {clientWidth:clientSize[0],clientHeight:clientSize[1],parentElement:{querySelector:()=>({offsetHeight:22})}};
@@ -35,7 +36,9 @@ async function runStartup(bootstrapError, {wide = false, viewport = [1024, 742],
     throw Error('Reached desktop resources check');
   }
   runInNewContext(smoke.replace('await import(script.src)', 'fixtureGame'), {
-    window, document, location, fixtureGame, URL, fetch, crypto, TextEncoder, performance, innerWidth: viewport[0], innerHeight: viewport[1],
+    window, document, location, fixtureGame, URL, fetch, crypto, TextEncoder, performance,
+    MouseEvent: class MouseEvent { constructor(type, init) { this.type = type; Object.assign(this, init); } },
+    innerWidth: viewport[0], innerHeight: viewport[1],
     setTimeout(resolve) { if (++polls > 6) throw Error('Unexpected wait'); resolve(); },
   });
   await start();
@@ -149,6 +152,12 @@ for (const [name, overrides] of [
   assert.equal(result.measured, false);
 });
 
+test('packaged smoke rejects unsuppressed browser context menu', async () => {
+  const result = await runStartup(undefined, {contextMenuAllowed: true});
+  assert.equal(result.failure, 'Error: Desktop browser context menu was not suppressed');
+  assert.equal(result.measured, false);
+});
+
 async function runBabyzStartup({resourcesFlag = false, voiceAvailable = true, gamesHidden = true} = {}) {
   let start, failure, polls = 0, readyArmed = false;
   const clicks = [];
@@ -178,6 +187,7 @@ async function runBabyzStartup({resourcesFlag = false, voiceAvailable = true, ga
     'babyz-desktop-exit': button('Exit', () => filesOpen),
   };
   const document = {
+    body: {dispatchEvent: () => false},
     getElementById: id => byId[id] ?? null,
     querySelector(selector) {
       if (selector === 'script[type="application/json"][data-page-modules]') {
@@ -214,6 +224,7 @@ async function runBabyzStartup({resourcesFlag = false, voiceAvailable = true, ga
   }
   runInNewContext(smoke.replace("await import(location.origin + '/shared/browser-i18n.js')", 'fixtureI18n'), {
     window, document, location, fixtureI18n, URL, fetch, performance,
+    MouseEvent: class MouseEvent { constructor(type, init) { this.type = type; Object.assign(this, init); } },
     setTimeout(resolve) { if (++polls > 6) throw Error('Unexpected wait'); resolve(); },
   });
   await start();

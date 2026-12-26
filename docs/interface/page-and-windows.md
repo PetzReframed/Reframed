@@ -36,7 +36,11 @@ development-status sentence.
 - **Game size.** The centered workspace retains the original 1024×768 logical
   coordinates. Narrow viewports fit the game to the available space; menus and
   dialogs receive separate sizing. Touch controls provide Interact and
-  Lift / right-click modes. See the touch-input verification limits below.
+  Lift / right-click modes. The [shared game frame](../../web/shared/browser-game-page.js),
+  standalone tool pages and [desktop shell](../../desktop/src/main.rs) cancel the
+  browser or WebView context menu during event capture so right-click actions and
+  in-game menus run without opening browser menu options. See the touch-input
+  verification limits below.
 - **Error reports.** A fatal error opens a popup over the stopped game, with
   the game’s classic caption and beveled buttons. Reload game replaces the
   caption close button and dismissal action; Escape does not dismiss a fatal

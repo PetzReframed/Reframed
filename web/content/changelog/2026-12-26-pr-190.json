@@ -1,0 +1,16 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "You or a connected AI app can now move selected drafts (with any needed linked files) or Recycle Bin items into another workbench session or a new session in the AI Asset Editor."
+    },
+    {
+      "type": "fix",
+      "message": "Buttons across the AI Asset Editor no longer shift or resize when hovered or pressed, including Select All, the Test Pen controls and the Export, Install, Close and Help bar, and the Drafts header and action buttons now sit directly above the draft list below Folders."
+    },
+    {
+      "type": "fix",
+      "message": "Right-clicking anywhere in Petz, Oddballz, Babyz, the game chooser or the desktop apps no longer opens the browser right-click menu while keeping in-game right-click actions and menus intact."
+    }
+  ]
+}

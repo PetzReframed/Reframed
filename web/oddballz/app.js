@@ -12,7 +12,7 @@ import {createBrowserApplicationMenuPlatform,browserFullScreenAvailable,toggleBr
 import {createBrowserMenuBarSwitch} from '../shared/browser-menu-bar-gear.js';
 import {installBrowserBackUpNowStyle,startBrowserBackupDownload,applyBrowserFileIcon,BROWSER_BACK_UP_NOW} from '../shared/browser-back-up-now.js';
 import {createBrowserRateOverlaySetting,createBrowserRateOverlay} from '../shared/browser-rate-overlay.js';
-import {createBrowserGameFrame,createBrowserGameStatus} from '../shared/browser-game-page.js';
+import {createBrowserGameFrame,createBrowserGameStatus,suppressBrowserContextMenu} from '../shared/browser-game-page.js';
 import {menuControlKey} from '../shared/ui-availability.js';
 import {createBrowserOptionsPanels} from '../shared/browser-options-panels.js';
 import {createBrowserBackgroundMute} from '../shared/browser-sound-output.js';
@@ -2182,6 +2182,7 @@ export function oddballzFailureReport(win,error){
 // report (reports-page.js) and, where that popup cannot be made either, as plain text on the page. Never in the console
 // alone.
 export function showOddballzStartFailure(doc,error,{t=null,win=globalThis.window??null}={}){
+ suppressBrowserContextMenu(win??doc);
  globalThis.console?.error(error);
  try{
   t??=createBrowserI18n().t;
@@ -2209,6 +2210,7 @@ export function bindOddballzDesktopUpdate(doc,win,phase,onError,t=null){
 }
 export async function mountOddballzPage(doc,options={}){
  const t=options.t??createBrowserI18n().t,win=options.win===undefined?globalThis.window??null:options.win;
+ suppressBrowserContextMenu(win??doc);
  // The dialogs take their classic windows before anything opens one; the elements and their listeners are unchanged.
  dressOddballzDialogs(doc,t);
  manageOddballzDialogs(doc);

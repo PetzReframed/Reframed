@@ -452,7 +452,8 @@ export function mountPlayer(root, actor, { icons, cursors, petting = true, picku
     Object.assign(hand, p);
   };
   stage.onpointerleave = () => { pointer = null; };
-  stage.oncontextmenu = event => event.preventDefault();
+  root.oncontextmenu = stage.oncontextmenu = event => event.preventDefault();
+  root.ownerDocument?.defaultView?.addEventListener?.("contextmenu", event => event.preventDefault(), { capture: true });
   stage.onpointerup = stage.onpointercancel = stage.onlostpointercapture = event => drag ? releaseToy(event) : release(event);
   stage.onblur = () => release();
   stage.onpointerdown = event => {

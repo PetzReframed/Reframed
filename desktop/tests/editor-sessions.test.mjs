@@ -481,3 +481,183 @@ test('editorSessionsPanel renders collapsible session history with New, Rename, 
  panel.resize();
  assert.equal(toggle.getAttribute('aria-expanded'),'false');
 });
+
+test('move_drafts moves active drafts, linked closures and Recycle Bin items across existing and new sessions',async()=>{
+ const {indexedDB}=multiMemoryIndexedDB();
+ const store=editorSessions({indexedDB});
+ const first=await store.ensureActive('reframed');
+ const second=await store.create({title:'Second Bench',target:'reframed',activate:false});
+ let activeId=first.meta.id,bin=store.recycleBin(activeId),mcpConnected=true;
+ const format=row=>({sessionId:row.id,title:row.title,target:row.target,draftCount:row.draftCount,createdAt:row.createdAt,updatedAt:row.updatedAt,active:row.id===activeId});
+ let workspace;
+ const sessionsApi={
+  async current(){
+   const rows=await store.list();
+   const row=rows.find(r=>r.id===activeId);
+   return row?{...format(row),target:workspace.exportSession().target,draftCount:workspace.list().length}:null;
+  },
+  async list(){
+   await store.save(activeId,workspace.exportSession());
+   const rows=await store.list();
+   return {activeSessionId:activeId,sessions:rows.map(format)};
+  },
+  async create(title){
+   await store.save(activeId,workspace.exportSession());
+   const meta=await store.create({title,target:workspace.exportSession().target});
+   activeId=meta.id;bin=store.recycleBin(activeId);
+   await workspace.loadSession({target:meta.target,serial:0,assets:[]});
+   return format(meta);
+  },
+  async switchTo(id){
+   await store.save(activeId,workspace.exportSession());
+   const {meta,state}=await store.load(id);
+   if(mcpConnected&&state.target!==workspace.exportSession().target)throw Error('Stop MCP before switching targets.');
+   await store.setActive(id);
+   activeId=id;bin=store.recycleBin(id);
+   await workspace.loadSession(state);
+   return format(meta);
+  },
+  rename:async(id,title)=>format(await store.rename(id??activeId,title)),
+  async remove(id){
+   const {remaining}=await store.remove(id);
+   if(id===activeId){
+    const next=remaining[0]??await store.create({target:'reframed'});
+    activeId=next.id;bin=store.recycleBin(activeId);
+    await workspace.loadSession((await store.load(activeId)).state);
+   }
+   const rows=await store.list();
+   return {deleted:id,activeSession:format(rows.find(r=>r.id===activeId)),sessions:rows.map(format)};
+  },
+  async move({assetIds,recycleIds,toSessionId,newSessionTitle,switchTo=false}){
+   await store.save(activeId,workspace.exportSession());
+   const result=await store.moveItems({
+    fromSessionId:activeId,
+    workspace,
+    assetIds,
+    recycleIds,
+    toSessionId,
+    newSessionTitle,
+    defaultTarget:workspace.exportSession().target,
+    allowSwitch:(_meta,destState)=>{
+     if(switchTo&&mcpConnected&&destState.target!==workspace.exportSession().target)
+      throw Error('Stop MCP before switching targets.');
+    }
+   });
+   let switched=false;
+   if(switchTo){
+    await sessionsApi.switchTo(result.destMeta.id);
+    switched=true;
+   }
+   const rows=await store.list();
+   const fromRow=rows.find(r=>r.id===result.fromMeta.id)??result.fromMeta;
+   const toRow=rows.find(r=>r.id===result.destMeta.id)??result.destMeta;
+   return result.mode==='drafts'
+    ?{mode:'drafts',fromSession:format(fromRow),toSession:format(toRow),createdSession:result.createdSession,switched,moved:result.moved,copiedDependencies:result.copiedDependencies,drafts:workspace.list()}
+    :{mode:'recycle',fromSession:format(fromRow),toSession:format(toRow),createdSession:result.createdSession,switched,moved:result.moved,remainingInRecycleBin:result.remainingInRecycleBin};
+  }
+ };
+ const ctx=await buildLinkedWorkspace({
+  recycle:(info,copy)=>bin.add(info,copy),
+  recycleBin:{list:()=>bin.list(),restore:id=>bin.restore(id,s=>workspace.recover(s)),eraseMany:ids=>bin.eraseMany(ids),clear:()=>bin.clear()},
+  sessions:sessionsApi
+ });
+ workspace=ctx.workspace;
+ const {call}=ctx;
+
+ // Stage two pets sharing one palette, plus two loose textures.
+ const bytes=visitor();
+ const {assetId:basePetA}=workspace.importPet(readLocalSavedPet(bytes).name+'.pet',bytes);
+ const {assetId:basePetB}=workspace.importPet(readLocalSavedPet(bytes).name+'.pet',bytes);
+ const {assetId:paletteId}=await call('create_palette',{name:'SharedMint',changes:[{index:5,color:'#33aa77'}]});
+ const {assetId:linkedPetA}=await call('pet_set_traits',{assetId:basePetA,paletteId});
+ const {assetId:linkedPetB}=await call('pet_set_traits',{assetId:basePetB,paletteId});
+ const {assetId:texA}=await call(...texture);
+ const {assetId:texB}=await call('create_texture',{name:'Check',rows:['ab','ba'],colors:{a:'#112233',b:'#445566'}});
+
+ // Argument validation and same-session rejection.
+ await assert.rejects(call('move_drafts',{toSessionId:second.id}),/Choose one of/);
+ await assert.rejects(call('move_drafts',{assetId:texA,recycleId:'r1',toSessionId:second.id}),/Choose one of/);
+ await assert.rejects(call('move_drafts',{assetId:texA}),/Choose toSessionId or newSessionTitle/);
+ await assert.rejects(call('move_drafts',{assetId:texA,toSessionId:second.id,newSessionTitle:'Dup'}),/Choose toSessionId or newSessionTitle/);
+ await assert.rejects(call('move_drafts',{assetId:texA,toSessionId:first.meta.id}),/different destination session/);
+
+ // Refuses moving a shared dependency while unselected dependents remain in the source session.
+ await assert.rejects(call('move_drafts',{assetId:paletteId,toSessionId:second.id}),/Still linked/);
+ assert.equal(workspace.list().length,7);
+
+ // Moving one pet that uses the shared palette keeps the palette in Session 1 for linkedPetB
+ // while copying a remapped working palette into Second Bench alongside linkedPetA!
+ const movedPet=await call('move_drafts',{assetId:linkedPetA,toSessionId:second.id});
+ assert.equal(movedPet.mode,'drafts');
+ assert.equal(movedPet.createdSession,false);
+ assert.equal(movedPet.switched,false);
+ assert.equal(movedPet.moved.length,1);
+ assert.equal(movedPet.moved[0].fromAssetId,linkedPetA);
+ assert.equal(movedPet.moved[0].toAssetId,'draft-2');
+ assert.equal(movedPet.copiedDependencies.length,1);
+ assert.equal(movedPet.copiedDependencies[0].fromAssetId,paletteId);
+ assert.equal(movedPet.copiedDependencies[0].toAssetId,'draft-1');
+ assert.equal(movedPet.toSession.draftCount,2);
+ assert.equal(movedPet.fromSession.draftCount,6);
+ // Source Recycle Bin stays empty (moving is not discarding).
+ assert.deepEqual(await call('list_recycle_bin'),[]);
+ // Remaining pet in Session 1 still has its shared palette intact.
+ assert.equal((await call('pet_traits',{assetId:linkedPetB})).paletteId,paletteId);
+
+ // Verify Second Bench loads cleanly and linkedPetA points to its remapped palette 'draft-1'.
+ const inSecond=await call('list_drafts',{sessionId:second.id});
+ assert.deepEqual(inSecond.map(d=>[d.assetId,d.kind]),[['draft-1','palette'],['draft-2','pet']]);
+ assert.equal((await call('pet_traits',{assetId:'draft-2',sessionId:second.id})).paletteId,'draft-1');
+
+ // Move both linkedPetB and paletteId together (passed dependent-first) from Session 1 into a new session with switchTo: true.
+ const movedToNew=await call('move_drafts',{
+  sessionId:first.meta.id,
+  assetIds:[linkedPetB,paletteId],
+  newSessionTitle:'Mint Archive',
+  switchTo:true
+ });
+ assert.equal(movedToNew.createdSession,true);
+ assert.equal(movedToNew.switched,true);
+ assert.equal(movedToNew.toSession.title,'Mint Archive');
+ assert.equal(movedToNew.copiedDependencies.length,0);
+ assert.equal(movedToNew.moved.length,2);
+ assert.equal(activeId,movedToNew.toSession.sessionId);
+ // Because switchTo updated mcpSessionId, untargeted calls now read Mint Archive directly.
+ const archiveDrafts=await call('list_drafts');
+ assert.deepEqual(archiveDrafts.map(d=>d.kind),['palette','pet']);
+ assert.equal((await call('pet_traits',{assetId:archiveDrafts[1].assetId})).paletteId,archiveDrafts[0].assetId);
+
+ // Recycle Bin cross-session move: discard texA and texB in Session 1, then move one to Second Bench and one to a new session.
+ await call('discard_draft',{sessionId:first.meta.id,assetIds:[texA,texB]});
+ const binItems=await call('list_recycle_bin',{sessionId:first.meta.id});
+ assert.equal(binItems.length,2);
+ // Missing recycleId with newSessionTitle fails cleanly without leaving an orphan session behind.
+ const sessionsBefore=(await call('list_sessions')).sessions.length;
+ await assert.rejects(call('move_drafts',{sessionId:first.meta.id,recycleId:'missing-id',newSessionTitle:'No Orphan'}),/no longer in the Recycle Bin/);
+ assert.equal((await call('list_sessions')).sessions.length,sessionsBefore);
+
+ const movedBin=await call('move_drafts',{sessionId:first.meta.id,recycleId:binItems[0].recycleId,toSessionId:second.id});
+ assert.equal(movedBin.mode,'recycle');
+ assert.equal(movedBin.moved.length,1);
+ assert.equal(movedBin.remainingInRecycleBin,1);
+ assert.equal((await call('list_recycle_bin',{sessionId:first.meta.id})).length,1);
+ const secondBin=await call('list_recycle_bin',{sessionId:second.id});
+ assert.deepEqual(secondBin.map(r=>r.recycleId),[binItems[0].recycleId]);
+ const restoredInSecond=await call('restore_draft',{sessionId:second.id,recycleId:binItems[0].recycleId});
+ assert.equal(restoredInSecond.restored[0].name,binItems[0].name);
+ assert.equal(restoredInSecond.restored[0].assetId,'draft-3');
+
+ // Cross-target session: moving without switchTo succeeds while MCP is connected; switchTo: true refuses before moving.
+ const p4=await store.create({title:'Petz 4 Bench',target:'petz4',activate:false});
+ await assert.rejects(call('move_drafts',{sessionId:first.meta.id,assetId:basePetA,toSessionId:p4.id,switchTo:true}),/Stop MCP/);
+ assert.ok((await call('list_drafts',{sessionId:first.meta.id})).some(d=>d.assetId===basePetA));
+ const movedCross=await call('move_drafts',{sessionId:first.meta.id,assetId:basePetA,toSessionId:p4.id});
+ assert.equal(movedCross.toSession.sessionId,p4.id);
+ assert.equal(movedCross.toSession.draftCount,1);
+
+ // Capacity overflow leaves source session untouched.
+ const fullAssets=Array.from({length:32},(_,i)=>({...workspace.exportSession().assets[0],assetId:'draft-'+(i+1)}));
+ const fullSession=await store.create({title:'Full Bench',target:'reframed',state:{target:'reframed',serial:32,assets:fullAssets},activate:false});
+ await assert.rejects(call('move_drafts',{sessionId:first.meta.id,assetId:basePetB,toSessionId:fullSession.id}),/cannot hold more than 32 drafts/);
+ assert.ok((await call('list_drafts',{sessionId:first.meta.id})).some(d=>d.assetId===basePetB));
+});

@@ -4,6 +4,8 @@ import { lookupGoalAssociation, projectGoalAttitude, createDefaultGoalRegistry, 
 import { NATIVE_GOAL_LABELS, NATIVE_BACK_YARD_GOAL } from "./native-goals.js";
 import { lookupSpriteAffinity } from "./sprite-relationships.js";
 import { clearPetPreview, setPreviewPet } from "./pet-preview.js";
+import { suppressBrowserContextMenu } from "../shared/browser-game-page.js";
+suppressBrowserContextMenu(window);
 
 const input = document.getElementById("pet-file");
 const clear = document.getElementById("clear");

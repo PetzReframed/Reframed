@@ -166,7 +166,7 @@ pub fn build_window(app: &AppHandle, mode: Mode, parent: Option<tauri::webview::
     let owner = app.clone();
     let mut window = WebviewWindowBuilder::new(app, name, WebviewUrl::External(url))
         .incognito(incognito)
-        .title("Petz Reframed Screen Saver").initialization_script("window.__REFRAMED_DESKTOP__=true;window.__REFRAMED_DESKTOP_PETZ__=true;window.__REFRAMED_DESKTOP_RESOURCES__=true;window.__REFRAMED_PETZ_SAVER_WINDOW__=true;")
+        .title("Petz Reframed Screen Saver").initialization_script("window.__REFRAMED_DESKTOP__=true;window.__REFRAMED_DESKTOP_PETZ__=true;window.__REFRAMED_DESKTOP_RESOURCES__=true;window.__REFRAMED_PETZ_SAVER_WINDOW__=true;window.addEventListener('contextmenu',event=>event.preventDefault(),true);")
         .on_navigation(move |url| {
             if url.scheme() != "http" || url.host_str() != Some("127.0.0.1") || url.port() != Some(47551) { return false; }
             if url.path() == "/__desktop/close" {

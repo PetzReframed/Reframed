@@ -2,7 +2,7 @@ import {classicDialogSheet} from '../../web/shared/browser-classic-dialog-style.
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {createRecycleBin} from '../../web/petz/browser-recycle-bin.js';
 import {editorDrafts} from './editor-drafts.js';
-import {editorSessions,editorSessionsPanel} from './editor-sessions.js';
+import {editorSessions,editorSessionsPanel,nextSessionTitle} from './editor-sessions.js';
 import {createTrial,PEN_SIZE} from './editor-trial.js';
 import {penColorButton} from './editor-pen-color.js';
 import {penInput} from './editor-pen-input.js';
@@ -86,7 +86,7 @@ const styles=`
 :host{display:block;width:100%;height:100%}
 [hidden]{display:none!important}
 *{box-sizing:border-box;min-width:0}
-.panel,dialog.terms{font:12px Tahoma,"Microsoft Sans Serif",Arial,sans-serif}
+.panel,dialog.nd-window{font:12px Tahoma,"Microsoft Sans Serif",Arial,sans-serif}
 .panel{display:flex;flex-direction:column;height:100%;padding:4px 8px 8px;gap:7px}
 .nd-window.panel{overflow:auto}
 .panel>*{flex:none}
@@ -94,23 +94,28 @@ header.nd-caption{position:relative;flex:none}
 .panel>header.nd-caption{margin:0 -4px}
 .bar,.details{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
 button,input,select{font:inherit}
+button,header.nd-caption{user-select:none}
 button{background:#d4d0c8;border:2px outset #eee;padding:5px 7px}
 button:active{border-style:inset}
-.panel button.nd-push{height:25px;padding:0 6px}
+.nd-window.panel button:is(.nd-push,.nd-push:hover:not(:disabled)){height:25px;padding:0 6px}
+.nd-window.panel button.nd-push:active:not(:disabled){padding:2px 5px 0 7px}
 .panel select.nd-combo{flex:1}
 .space{flex:1}
 .pen-toggle{display:grid;place-items:center;width:28px}
-.panel button.pen-toggle{padding:0;color:#142d55}
-.panel button.pen-toggle:disabled{color:#929087}
-.panel button.pen-toggle[aria-pressed=true]{box-shadow:inset 1px 1px #404040,inset -1px -1px white;background:#eeeae2}
+.nd-window.panel button.pen-toggle:is(.nd-push,.nd-push:hover:not(:disabled)){padding:0}
+.nd-window.panel button.pen-toggle:is(.nd-push,.nd-push:hover):not(:disabled){color:#142d55}
+.nd-window.panel button.pen-toggle.nd-push:active:not(:disabled){padding:2px 0 0 2px;color:#142d55}
+.nd-window.panel button.pen-toggle.nd-push:disabled{color:#929087}
+.nd-window.panel button.pen-toggle[aria-pressed=true]:is(.nd-push,.nd-push:hover:not(:disabled)){box-shadow:inset 1px 1px #404040,inset -1px -1px white;background:#eeeae2}
 .pen-toggle svg{width:16px;height:16px;fill:currentColor}
 .connection,.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
 .connection input{grid-column:1/-1;grid-row:1;font:12px monospace;border:0;padding:5px}
 .zoom>.bar{flex:1 0 150px;flex-wrap:nowrap}
 .zoom .ages{flex-basis:168px;gap:2px}
-.panel .ages button.nd-push{padding-inline:2px}
+.nd-window.panel .ages button:is(.nd-push,.nd-push:hover:not(:disabled)){padding-inline:2px}
+.nd-window.panel .ages button.nd-push:active:not(:disabled){padding:2px 1px 0 3px}
 .ages button:last-child{flex:1.55}
-.panel .zoom .ages button.nd-push[aria-pressed=true]{box-shadow:inset 1px 1px #404040,inset -1px -1px white;background:#eeeae2}
+.nd-window.panel .zoom .ages button[aria-pressed=true]:is(.nd-push,.nd-push:hover:not(:disabled)){box-shadow:inset 1px 1px #404040,inset -1px -1px white;background:#eeeae2}
 .recordings,.details{flex-wrap:nowrap}
 .recordings button,.details button{flex:none}
 .actions [aria-haspopup] span{display:inline-block;width:14px;height:14px;margin-right:5px;border:2px inset #eee;vertical-align:middle}
@@ -121,22 +126,28 @@ section:last-child{order:-1;border-block:2px groove #eee;padding:5px 0}
 .pen-title{flex-wrap:nowrap}
 .pen-title b{margin-right:auto}
 .hint{flex:1;text-align:center;color:#45423d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.draft-title{justify-content:space-between;flex-wrap:nowrap;gap:6px;height:19px}
-.draft-title span{font-size:11px;color:#444;white-space:nowrap}
-.panel .draft-title button.draft-select-toggle{height:19px;padding:0 5px;font-size:10px;margin-left:auto;white-space:nowrap;flex:none}
+.draft-title{flex-wrap:nowrap;gap:4px;height:19px}
+.draft-title b{margin-right:auto;flex:none}
+.draft-title span{font-size:11px;color:#444;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nd-window.panel .draft-title button.draft-move:is(.nd-push,.nd-push:hover:not(:disabled)),.nd-window.panel .draft-title button.draft-select-toggle:is(.nd-push,.nd-push:hover:not(:disabled)){height:19px;padding:0 5px;font-size:10px;white-space:nowrap;flex:none}
+.nd-window.panel .draft-title button.draft-move.nd-push:active:not(:disabled),.nd-window.panel .draft-title button.draft-select-toggle.nd-push:active:not(:disabled)){height:19px;padding:1px 4px 0 6px;font-size:10px;white-space:nowrap;flex:none}
+.nd-window.panel .draft-title button.draft-move.nd-push{min-width:48px}
+.nd-window.panel .draft-title button.draft-select-toggle.nd-push{min-width:60px}
 .sessions-pane{padding:4px;font-size:11px;border:1px solid #808080;background:#d4d0c8;box-shadow:inset 1px 1px #fff}
 .sessions-pane>[data-session-toggle]{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;background:transparent;padding:1px 2px;font-family:inherit;font-weight:bold;text-align:left;cursor:default;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sessions-pane>[data-session-toggle]::after{content:'▴'}
 .sessions-pane>[data-session-toggle][aria-expanded=false]::after{content:'▾'}
 .sessions-body{display:flex;flex-direction:column;gap:4px;margin-top:4px}
 .session-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
-.panel .session-actions button.nd-push{height:21px;padding:0 4px;font-size:11px}
+.nd-window.panel .session-actions button:is(.nd-push,.nd-push:hover:not(:disabled)){height:21px;padding:0 4px;font-size:11px}
+.nd-window.panel .session-actions button.nd-push:active:not(:disabled){height:21px;padding:2px 3px 0 5px;font-size:11px}
 .session-list{height:84px;max-height:clamp(54px,100vh - 670px,104px);overflow:auto}
 .session-row{display:flex;flex-direction:column;gap:1px;width:100%;padding:2px 4px!important}
 .session-name{font-weight:bold;overflow:hidden;text-overflow:ellipsis}
 .session-meta{font-size:10px;opacity:.8;overflow:hidden;text-overflow:ellipsis}
-.file-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
-.panel .file-actions button.nd-push{padding-inline:1px}
+.file-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:-2px}
+.nd-window.panel .file-actions button:is(.nd-push,.nd-push:hover:not(:disabled)){padding-inline:1px}
+.nd-window.panel .file-actions button.nd-push:active:not(:disabled){padding:2px 0 0 2px}
 .panel [data-file-sidebar]{padding:4px;font-size:11px}
 .panel [data-file-sidebar]>button{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;font-family:inherit;text-align:left}
 .panel [data-file-sidebar]>button::after{content:'▴'}
@@ -147,7 +158,7 @@ section:last-child{order:-1;border-block:2px groove #eee;padding:5px 0}
 .panel [data-local-files-folder=breeds][data-expanded=true]{grid-column:1/-1}
 .panel [data-local-files-folder=breeds]::after{content:' ▸'}
 .panel [data-local-files-folder=breeds][data-expanded=true]::after{content:' ▾'}
-.drafts{flex:1 0 64px;height:0;scroll-padding-top:25px;outline-offset:-3px;font:11px Tahoma,"Microsoft Sans Serif",Arial,sans-serif}
+.drafts{flex:1 0 64px;height:0;margin-top:-2px;scroll-padding-top:25px;outline-offset:-3px;font:11px Tahoma,"Microsoft Sans Serif",Arial,sans-serif}
 .drafts [data-column=name]{display:flex;gap:3px}
 .drafts [data-column=name] span{overflow:hidden;text-overflow:ellipsis}
 .drafts button{align-items:center}
@@ -156,7 +167,8 @@ section:last-child{order:-1;border-block:2px groove #eee;padding:5px 0}
 .footer button{flex:1}
 @media(max-width:940px){
  .footer .space{display:none}
- .panel .footer button.nd-push{padding-inline:1px}
+ .nd-window.panel .footer button:is(.nd-push,.nd-push:hover:not(:disabled)){padding-inline:1px}
+ .nd-window.panel .footer button.nd-push:active:not(:disabled){padding:2px 0 0 2px}
 }
 @media(max-height:610px){
  .panel{gap:4px;padding-bottom:4px}
@@ -166,7 +178,8 @@ section:last-child{order:-1;border-block:2px groove #eee;padding:5px 0}
  .drafts [data-column=size]{display:none}
  .panel .file-actions,.panel .zoom,.panel .recordings,.panel .details,.panel .status{font-size:11px}
  .footer{display:grid;grid-template-columns:1fr 1fr}
- .panel .actions button.nd-push{font-size:11px;padding-inline:1px}
+ .nd-window.panel .actions button:is(.nd-push,.nd-push:hover:not(:disabled)){font-size:11px;padding-inline:1px}
+ .nd-window.panel .actions button.nd-push:active:not(:disabled){font-size:11px;padding:2px 0 0 2px}
  .actions [aria-haspopup] span{width:10px;height:10px;margin-right:2px}
  .panel{padding-inline:6px}
  .panel .status{line-height:12px;height:44px;padding:3px}
@@ -180,7 +193,15 @@ canvas.turn{cursor:grab}canvas.turn:active{cursor:grabbing}
 .status{padding:5px;height:42px;overflow:auto;line-height:15px;border:1px inset #eee;background:#fffce5;overflow-wrap:anywhere}
 dialog{font:inherit;max-width:min(420px,90vw);background:#d4d0c8;border:3px outset white}
 dialog .bar{justify-content:flex-end}
-dialog.terms{width:min(450px,94vw);max-width:none;max-height:94vh;padding:3px;border:0;overflow:auto;line-height:1.45}
+dialog.nd-window{padding:3px;border:0}
+dialog.nd-window .bar button:is(.nd-push,.nd-push:hover:not(:disabled)){min-width:82px;height:23px;padding:0 8px}
+dialog.nd-window .bar button.nd-push:active:not(:disabled){min-width:82px;height:23px;padding:2px 7px 0 9px}
+dialog.prompt-dialog{width:min(400px,92vw)}
+dialog.prompt-dialog[open],dialog.rename-dialog[open]{display:flex;flex-direction:column}
+.prompt-body{display:flex;flex-direction:column;gap:8px;padding:10px 12px 9px}
+.prompt-body p,.prompt-body ul{margin:0}
+.prompt-body ul{padding-left:20px}
+dialog.terms{width:min(450px,94vw);max-width:none;max-height:94vh;overflow:auto;line-height:1.45}
 dialog.terms[open]{display:flex;flex-direction:column}
 .terms .nd-scroll{min-height:6em;overflow:auto;overflow-wrap:anywhere;padding:12px 12px 0}
 .terms p{margin:3px 0 11px}
@@ -188,10 +209,11 @@ dialog.terms[open]{display:flex;flex-direction:column}
 .terms label{display:flex;align-items:flex-start;gap:6px;padding:3px 0}
 .terms input{flex:none;margin:3px 0 0}
 .terms .bar{margin-top:8px}
-.terms .bar button{min-width:82px;height:23px}
-dialog.rename-dialog{width:min(340px,90vw);padding:8px}
-dialog.rename-dialog[open]{display:flex;flex-direction:column;gap:8px}
-dialog.rename-dialog input{width:100%;padding:4px;font:inherit}
+dialog.rename-dialog{width:min(340px,90vw)}
+dialog.rename-dialog input,dialog.move-dialog input[type=text]{width:100%;border:0;padding:4px 5px;background:#fff;font:inherit}
+dialog.move-dialog select.nd-combo{width:100%}
+.move-note{font-size:11px;color:#45423d}
+.move-switch{display:flex;align-items:center;gap:6px;user-select:none}
 `;
 function openEditor(env,templates,installer,library,snapshot){
  const win=document.createElement('dialog');
@@ -313,13 +335,18 @@ function openEditor(env,templates,installer,library,snapshot){
  const heading=bar(sidebar);
  heading.classList.add('draft-title');
  element(heading,'b','Drafts');
+ const count=element(heading,'span');
+ const moveItems=button(heading,'Move…',()=>{try{askMoveItems();}catch(error){fail(error);}});
+ moveItems.classList.add('draft-move');
+ moveItems.title='Move selected items to another session';
+ moveItems.disabled=true;
+ if(!store)moveItems.hidden=true;
  const selectToggle=button(heading,'Select All',()=>{
   if(list.allVisibleSelected)list.clearSelection();
   else list.selectAll();
  });
  selectToggle.classList.add('draft-select-toggle');
  selectToggle.disabled=true;
- const count=element(heading,'span');
  const files=bar(sidebar);
  files.classList.add('file-actions');
  files.setAttribute('role','group');
@@ -337,6 +364,7 @@ function openEditor(env,templates,installer,library,snapshot){
   if(list.folder==='recycle'){if(!eraseRecycled.disabled)eraseRecycled.click();}
   else if(!discard.disabled)discard.click();
  });
+ list.element.before(heading,files);
  const refreshBin=()=>bin.list().then(list.setRecycled).catch(fail);
  function attachBin(sessionId){
   unwatch();
@@ -632,6 +660,9 @@ function openEditor(env,templates,installer,library,snapshot){
   restore.disabled=changingDraft||!list.selectedRecycled.length;
   eraseRecycled.disabled=changingDraft||!list.selectedRecycled.length;
   emptyBin.disabled=changingDraft||!list.recycledCount;
+  const moveCount=recycling?list.selectedRecycled.length:selectedIds.length;
+  moveItems.hidden=!store;
+  moveItems.disabled=!store||changingDraft||pendingUiSessionOp||switchingSession||!moveCount;
   selectToggle.disabled=changingDraft||!list.visibleCount;
   selectToggle.textContent=list.allVisibleSelected?'Clear':'Select All';
   save.disabled=live||!asset||!canSave(asset)||!!asset.previewOnly;
@@ -675,12 +706,13 @@ function openEditor(env,templates,installer,library,snapshot){
  const save=button(bottom,'Export…',async()=>{
   const asset=workspace.get(list.value),linked=workspace.supportFor(asset);
   if(!linked.length)return exportDraft(asset,false);
-  const prompt=element(root,'dialog');
-  element(prompt,'b','Export '+asset.name+' for '+targetNames[target.value]);
-  element(prompt,'p','Include these linked files in a ZIP?');
-  const files=element(prompt,'ul');
+  const prompt=element(root,'dialog',undefined,'nd-window nd-frame3 prompt-dialog');
+  caption(prompt,'Export '+asset.name+' for '+targetNames[target.value],()=>prompt.close());
+  const content=element(prompt,'div',undefined,'prompt-body');
+  element(content,'p','Include these linked files in a ZIP?');
+  const files=element(content,'ul');
   for(const item of linked)element(files,'li',item.name);
-  const buttons=bar(prompt);
+  const buttons=bar(content);
   const choose=pack=>{prompt.close();return exportDraft(asset,pack);};
   button(buttons,'Include files',()=>choose(true));
   button(buttons,'File only',()=>choose(false));
@@ -692,18 +724,19 @@ function openEditor(env,templates,installer,library,snapshot){
   const asset=workspace.get(list.value);
   const {dependencies}=await workspace.validate(asset,'reframed');
   if(!win.open||!end.hidden||list.value!==asset.assetId)return;
-  const prompt=element(root,'dialog');
-  element(prompt,'b','Install '+asset.name+'?');
+  const prompt=element(root,'dialog',undefined,'nd-window nd-frame3 prompt-dialog');
+  caption(prompt,'Install '+asset.name+'?',()=>prompt.close());
+  const content=element(prompt,'div',undefined,'prompt-body');
   const action=['cat','dog','pig','bunny'].includes(asset.kind)
    ?'Add this new breed to File Manager. Existing breeds will be left alone.'
    :['toy','clothes'].includes(asset.kind)
     ?'Add this new '+(asset.kind==='toy'?'toy':'garment')+' to File Manager. Existing items will be left alone.'
     :'Keep this draft in File Manager. Existing files with the same name will be left alone.';
-  element(prompt,'p',action);
-  if(asset.adjectives)element(prompt,'p','New items will use '+Object.entries(asset.adjectives)
+  element(content,'p',action);
+  if(asset.adjectives)element(content,'p','New items will use '+Object.entries(asset.adjectives)
    .map(([key,value])=>(/^\d+$/.test(key)?'adjective '+key:key)+' = '+value).join(', ')+'.');
-  if(dependencies.length)element(prompt,'p','Install these linked files separately for this appearance or voice to work. '+dependencies.map(item=>item.name).join(', '));
-  const buttons=bar(prompt);
+  if(dependencies.length)element(content,'p','Install these linked files separately for this appearance or voice to work. '+dependencies.map(item=>item.name).join(', '));
+  const buttons=bar(content);
   button(buttons,'Install',async()=>{
    prompt.close();
    await trial.stop();
@@ -853,13 +886,14 @@ function openEditor(env,templates,installer,library,snapshot){
   const current=sessionRows.find(row=>row.id===activeSessionId);
   if(!current)return;
   const prompt=element(root,'dialog',undefined,'nd-window nd-frame3 rename-dialog');
-  element(prompt,'b','Rename session');
-  const box=element(prompt,'input',undefined,'nd-sunken');
+  caption(prompt,'Rename session',()=>prompt.close());
+  const content=element(prompt,'div',undefined,'prompt-body');
+  const box=element(content,'input',undefined,'nd-sunken');
   box.type='text';
   box.maxLength=80;
   box.value=current.title;
   box.setAttribute('aria-label','Session name');
-  const buttons=bar(prompt);
+  const buttons=bar(content);
   const submit=async()=>{
    const next=box.value.trim();
    if(!next)return;
@@ -926,6 +960,164 @@ function openEditor(env,templates,installer,library,snapshot){
    return {deleted:targetId,activeSession:formatSession(nextMeta),sessions:sessionRows.map(formatSession)};
   }finally{switchingSession=false;if(!pendingUiSessionOp)sessionPanel.setBusy(false);controls(!end.hidden);}
  }
+ async function moveItemsCore({assetIds,recycleIds,toSessionId,newSessionTitle,switchTo=false,fromMcp=false}={}){
+  if(!store||!activeSessionId)throw Error('Workbench sessions are unavailable.');
+  if(switchingSession)throw Error('A session switch is already in progress.');
+  await flushSession();
+  const prevValue=list.value;
+  const result=await store.moveItems({
+   fromSessionId:activeSessionId,
+   workspace,
+   assetIds,
+   recycleIds,
+   toSessionId,
+   newSessionTitle,
+   defaultTarget:target.value,
+   allowSwitch:(_destMeta,destState)=>{
+    if(switchTo&&credentials&&destState.target!==target.value)
+     throw Error('This session uses '+targetNames[destState.target]+'. Stop MCP and switch sessions in the editor.');
+   },
+   beforeCommit:async plan=>{
+    input.cancel();
+    silence();
+    workspace.stopPlayback();
+    await trial.stop();
+    if(closing)throw Error('The editor is closing.');
+    bulkUpdating=plan.selectedIds.length>1;
+   }
+  }).finally(()=>{bulkUpdating=false;});
+  if(result.mode==='recycle')await refreshBin();
+  await refreshSessions();
+  const updatedFrom=sessionRows.find(row=>row.id===result.fromMeta.id)??result.fromMeta;
+  const updatedTo=sessionRows.find(row=>row.id===result.destMeta.id)??result.destMeta;
+  let switched=false;
+  if(switchTo){
+   await switchSessionCore(updatedTo.id,{fromMcp,preview:false});
+   switched=true;
+   if(result.mode==='drafts'){
+    const lastMoved=result.moved.at(-1)?.toAssetId;
+    if(lastMoved){
+     list.select(lastMoved);
+     select(!fromMcp);
+    }
+   }else if(!fromMcp){
+    root.querySelector('[data-local-files-folder=recycle]')?.click();
+   }
+  }else if(result.mode==='drafts'){
+   if(prevValue&&!workspace.list().some(row=>row.assetId===prevValue))select(!fromMcp);
+   else controls(!end.hidden);
+  }else{
+   controls(!end.hidden);
+  }
+  if(!fromMcp){
+   if(result.mode==='drafts'){
+    const label=result.moved.length===1?result.moved[0].name:result.moved.length+' drafts';
+    const extra=result.copiedDependencies.length
+     ?' (with '+(result.copiedDependencies.length===1?'1 linked file':result.copiedDependencies.length+' linked files')+')'
+     :'';
+    report('Moved '+label+extra+' to '+updatedTo.title+'.');
+   }else{
+    const label=result.moved.length===1?result.moved[0].name:result.moved.length+' discarded items';
+    report('Moved '+label+' to '+updatedTo.title+' ('+t('localFiles.folder.recycle')+').');
+   }
+  }
+  return result.mode==='drafts'
+   ?{
+     mode:'drafts',
+     fromSession:formatSession(updatedFrom),
+     toSession:formatSession(updatedTo),
+     createdSession:result.createdSession,
+     switched,
+     moved:result.moved,
+     copiedDependencies:result.copiedDependencies,
+     drafts:workspace.list()
+    }
+   :{
+     mode:'recycle',
+     fromSession:formatSession(updatedFrom),
+     toSession:formatSession(updatedTo),
+     createdSession:result.createdSession,
+     switched,
+     moved:result.moved,
+     remainingInRecycleBin:result.remainingInRecycleBin
+    };
+ }
+ function askMoveItems(){
+  if(!store||!activeSessionId||changingDraft||pendingUiSessionOp||switchingSession)return;
+  const recycling=list.folder==='recycle';
+  const ids=recycling?[...list.selectedRecycled]:[...list.selectedValues];
+  if(!ids.length)return;
+  let extraLinked=0;
+  if(!recycling){
+   const plan=workspace.prepareMove(ids);
+   extraLinked=plan.closure.length-plan.selectedIds.length;
+  }
+  const others=sessionRows.filter(row=>row.id!==activeSessionId);
+  const prompt=element(root,'dialog',undefined,'nd-window nd-frame3 prompt-dialog move-dialog');
+  caption(prompt,'Move to session',()=>prompt.close());
+  const content=element(prompt,'div',undefined,'prompt-body');
+  const summary=recycling
+   ?'Move '+(ids.length===1?'1 discarded item':ids.length+' discarded items')+' to another session’s Recycle Bin:'
+   :'Move '+(ids.length===1?workspace.get(ids[0]).name:ids.length+' drafts')+' to:';
+  element(content,'p',summary);
+  if(extraLinked>0){
+   element(content,'p','Includes a copy of '+(extraLinked===1?'1 linked file':extraLinked+' linked files')+' needed by this selection.','move-note');
+  }
+  const dest=element(content,'select',undefined,'nd-combo');
+  dest.setAttribute('aria-label','Destination session');
+  for(const row of others){
+   const countLabel=row.draftCount===1?'1 draft':row.draftCount+' drafts';
+   dest.add(new Option(row.title+' ('+countLabel+' · '+(targetNames[row.target]??row.target)+')',row.id));
+  }
+  dest.add(new Option('+ New session…','__new__'));
+  dest.value=others[0]?.id??'__new__';
+  const newBox=element(content,'input',undefined,'nd-sunken');
+  newBox.type='text';
+  newBox.maxLength=80;
+  newBox.value=nextSessionTitle(sessionRows);
+  newBox.placeholder='New session name';
+  newBox.setAttribute('aria-label','New session name');
+  const switchLabel=element(content,'label',undefined,'move-switch');
+  const switchBox=element(switchLabel,'input');
+  switchBox.type='checkbox';
+  element(switchLabel,'span','Switch to destination session');
+  function syncDest(){
+   const isNew=dest.value==='__new__';
+   newBox.hidden=!isNew;
+   const chosen=!isNew&&others.find(row=>row.id===dest.value);
+   const crossTarget=!!(credentials&&chosen&&chosen.target!==target.value);
+   if(crossTarget)switchBox.checked=false;
+   switchBox.disabled=crossTarget;
+   switchLabel.title=crossTarget?'Stop MCP before switching to a session for another game.':'';
+  }
+  dest.onchange=()=>{
+   syncDest();
+   if(!newBox.hidden){newBox.focus();newBox.select();}
+  };
+  syncDest();
+  const buttons=bar(content);
+  const submit=()=>{
+   const isNew=dest.value==='__new__';
+   const title=isNew?newBox.value.trim():undefined;
+   if(isNew&&!title){newBox.focus();return;}
+   const toSessionId=isNew?undefined:dest.value;
+   const switchTo=switchBox.checked&&!switchBox.disabled;
+   prompt.close();
+   void runUiSessionOp(()=>moveItemsCore({
+    ...(recycling?{recycleIds:ids}:{assetIds:ids}),
+    ...(isNew?{newSessionTitle:title}:{toSessionId}),
+    switchTo,
+    fromMcp:false
+   })).catch(fail);
+  };
+  button(buttons,'Move',submit);
+  button(buttons,'Cancel',()=>prompt.close());
+  newBox.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();submit();}});
+  prompt.onclose=()=>prompt.remove();
+  prompt.showModal();
+  if(!newBox.hidden){newBox.focus();newBox.select();}
+  else dest.focus();
+ }
  const workspace=createWorkspace({templates,pen,trial,fail,saveDraft:saveCopy,application:env.application,onPenAction(){selection++;input.cancel();},async recycle(meta,snapshot){
   await bin.add(meta,snapshot);
   await refreshBin();
@@ -963,7 +1155,8 @@ function openEditor(env,templates,installer,library,snapshot){
   create:title=>createNewSessionCore(title,{fromMcp:true}),
   switchTo:(id,options)=>switchSessionCore(id,options),
   rename:(id,title)=>renameSession(id,title),
-  remove:(id,options)=>deleteSessionCore(id,options)
+  remove:(id,options)=>deleteSessionCore(id,options),
+  move:options=>moveItemsCore(options)
  },change(event,id){
   showZoom();
   if(event==='running'){
@@ -971,6 +1164,10 @@ function openEditor(env,templates,installer,library,snapshot){
    return;
   }
   if(event==='added'){list.add(workspace.get(id));scheduleSave();}
+  if(event==='moved'){
+   list.remove(id);
+   return;
+  }
   if(event==='removed'){
    const selected=list.value===id;
    list.remove(id);

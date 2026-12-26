@@ -84,6 +84,15 @@ const penTools=[
  tool('switch_session','Save the current session and switch the workbench and its Recycle Bin to another saved session. Sessions with a different target game require stopping MCP and switching in the editor.',{sessionId},['sessionId']),
  tool('rename_session','Rename the current session or a specified saved session.',{title:sessionTitle,sessionId},['title']),
  tool('delete_session','Permanently delete a saved session and its per-session Recycle Bin. Deleting the active session switches to another saved session or creates a fresh empty one.',{sessionId},['sessionId']),
+ tool('move_drafts','Move one or more open drafts (carrying copies of any linked files they need) or discarded Recycle Bin items from this session into another saved session or a newly created session. Pass assetId or assetIds for active drafts, or recycleId or recycleIds for Recycle Bin items. Choose an existing destination with toSessionId or create one with newSessionTitle. Set switchTo: true to switch the workbench to the destination session afterward.',{
+  assetId,
+  assetIds:{type:'array',items:assetId,minItems:1,maxItems:32,uniqueItems:true},
+  recycleId,
+  recycleIds:{type:'array',items:recycleId,minItems:1,maxItems:512,uniqueItems:true},
+  toSessionId:sessionId,
+  newSessionTitle:sessionTitle,
+  switchTo:{type:'boolean'}
+ }),
  tool('request_install','Select a verified draft for player review. Only the player can click Install. Review linked files separately. No files are written by this call.',{assetId},['assetId'])
 ];
 const text=value=>({type:'text',text:JSON.stringify(value)});
@@ -399,7 +408,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   for(const item of pending.values())change('added',item.assetId);
   return 'draft-'+serial;
  }
- async function loadSession({target:game='reframed',serial:savedSerial=0,assets=[]}={}){
+ async function validateSession({target:game='reframed',serial:savedSerial=0,assets=[]}={}){
   if(!targets.includes(game))throw Error('Choose a game in the editor.');
   if(!Array.isArray(assets)||assets.length>limits.drafts)throw Error('Invalid saved session.');
   if(!Number.isSafeInteger(savedSerial)||savedSerial<0)throw Error('Invalid saved session serial.');
@@ -422,6 +431,10 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    }
    checkTextureNames([...deps].map(id=>byId.get(id)));
   }
+  return {game,highest,pending};
+ }
+ async function loadSession(state={}){
+  const {game,highest,pending}=await validateSession(state);
   sessionEpoch++;
   clear();
   transfers.clear();
@@ -431,6 +444,79 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   serial=highest;
   for(const item of pending.values())registerDraft(drafts,item);
   return {target,serial,count:drafts.size};
+ }
+ function prepareMove(ids){
+  if(!Array.isArray(ids)||!ids.length)throw Error('Choose at least one draft.');
+  const unique=[...new Set(ids)];
+  const selected=new Set(unique.map(id=>get(id)));
+  for(const item of selected){
+   if(discarding.has(item.assetId))throw Error('This draft is already moving to the Recycle Bin.');
+  }
+  const blockers=[];
+  for(const draft of drafts.values()){
+   if(selected.has(draft))continue;
+   if(supportFor(draft).some(dep=>selected.has(dep)))blockers.push(draft);
+  }
+  if(blockers.length)throw Error('Still linked to '+blockers.map(draft=>draft.name+' ('+draft.assetId+')').join(', ')+'. Move or discard those drafts first.');
+  const needed=new Set(selected);
+  for(const item of needed){
+   for(const dep of supportFor(item))needed.add(dep);
+  }
+  const ordered=[],visited=new Set(),visiting=new Set();
+  function visit(item){
+   if(visited.has(item))return;
+   if(visiting.has(item))throw Error('Circular draft dependency.');
+   visiting.add(item);
+   for(const dep of supportFor(item))if(needed.has(dep))visit(dep);
+   visiting.delete(item);
+   visited.add(item);
+   ordered.push(item);
+  }
+  for(const item of drafts.values())if(needed.has(item))visit(item);
+  const selectedIds=[...selected].map(item=>item.assetId);
+  return {epoch:sessionEpoch,selectedIds,closure:ordered.map(serializeItem)};
+ }
+ async function mergeMovedDrafts(plan,{target:destTarget='reframed',serial:savedSerial=0,assets:existing=[]}={}){
+  if(!Array.isArray(existing))throw Error('Invalid saved session.');
+  if(existing.length+plan.closure.length>limits.drafts)
+   throw Error('Destination session cannot hold more than '+limits.drafts+' drafts ('+existing.length+' present, '+plan.closure.length+' needed with linked files).');
+  let nextSerial=Number.isSafeInteger(savedSerial)&&savedSerial>=0?savedSerial:0;
+  for(const item of existing){
+   const num=typeof item?.assetId==='string'&&item.assetId.startsWith('draft-')?Number(item.assetId.slice(6)):0;
+   if(num>nextSerial)nextSerial=num;
+  }
+  const idMap=new Map(),selectedSet=new Set(plan.selectedIds),moved=[],copiedDependencies=[];
+  const appended=plan.closure.map(raw=>{
+   const item=serializeItem(raw);
+   const fromAssetId=item.assetId,toAssetId='draft-'+(++nextSerial);
+   idMap.set(fromAssetId,toAssetId);
+   item.assetId=toAssetId;
+   if(item.textureDrafts)item.textureDrafts=Object.fromEntries(Object.entries(item.textureDrafts).map(([k,v])=>[k,idMap.get(v)??v]));
+   if(item.clothingDrafts)item.clothingDrafts=Object.fromEntries(Object.entries(item.clothingDrafts).map(([k,v])=>[k,idMap.get(v)??v]));
+   if(item.breedDraft)item.breedDraft=idMap.get(item.breedDraft)??item.breedDraft;
+   if(item.paletteDraft)item.paletteDraft=idMap.get(item.paletteDraft)??item.paletteDraft;
+   if(item.soundDraft)item.soundDraft=idMap.get(item.soundDraft)??item.soundDraft;
+   const summary={fromAssetId,toAssetId,kind:item.kind,name:item.name,folder:editorFileCategory(item.kind),size:item.bytes.length};
+   if(selectedSet.has(fromAssetId))moved.push(summary);
+   else copiedDependencies.push(summary);
+   return item;
+  });
+  const nextState={target:targets.includes(destTarget)?destTarget:'reframed',serial:nextSerial,assets:[...existing,...appended]};
+  const totalBytes=nextState.assets.reduce((sum,item)=>sum+(item.bytes?.length??0)+(item.legacyOriginal?.length??0),0);
+  if(totalBytes>limits.draftBytes)throw Error('Destination session storage is full. Discard an unused draft there first.');
+  await validateSession(nextState);
+  return {state:nextState,moved,copiedDependencies};
+ }
+ function completeMove(ids,expectedEpoch){
+  if(expectedEpoch!==undefined&&sessionEpoch!==expectedEpoch)
+   throw Error('The active session changed before the move finished.');
+  for(const id of ids){
+   if(!drafts.has(id))continue;
+   drafts.delete(id);
+   clear(id);
+   for(const [other,position] of positions)if(position.paletteId===id||position.textureId===id)clear(other);
+   change('moved',id);
+  }
  }
  async function activeSession(){
   if(!sessions)return null;
@@ -848,6 +934,31 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    const remaining=(await recycleBin.list()).length;
    return {content:[text({deleted,remaining})]};
   }
+  if(name==='move_drafts'){
+   if(!sessions?.move)throw Error('Workbench sessions are unavailable.');
+   const {assetId:oneAsset,assetIds:manyAssets,recycleId:oneRecycle,recycleIds:manyRecycles,toSessionId,newSessionTitle,switchTo}=toolArgs;
+   const assetCount=(oneAsset!==undefined?1:0)+(manyAssets!==undefined?1:0);
+   const recycleCount=(oneRecycle!==undefined?1:0)+(manyRecycles!==undefined?1:0);
+   if(assetCount+recycleCount!==1)throw Error('Choose one of assetId, assetIds, recycleId, or recycleIds.');
+   if((toSessionId===undefined)===(newSessionTitle===undefined))throw Error('Choose toSessionId or newSessionTitle.');
+   if(toSessionId!==undefined&&(!toSessionId||toSessionId.length>64))throw Error('Choose an existing session.');
+   if(switchTo!==undefined&&typeof switchTo!=='boolean')throw Error('Expected a boolean for switchTo.');
+   let assetIds,recycleIds;
+   if(assetCount){
+    assetIds=oneAsset!==undefined?[oneAsset]:manyAssets;
+    if(!Array.isArray(assetIds)||!assetIds.length||assetIds.length>32||new Set(assetIds).size!==assetIds.length||assetIds.some(v=>typeof v!=='string'||!/^draft-[0-9]+$/.test(v)))
+     throw Error('Choose 1 to 32 distinct draft IDs.');
+    await trial.stop();
+    abortIfClosed(signal);
+   }else{
+    recycleIds=oneRecycle!==undefined?[oneRecycle]:manyRecycles;
+    if(!Array.isArray(recycleIds)||!recycleIds.length||recycleIds.length>512||new Set(recycleIds).size!==recycleIds.length||recycleIds.some(v=>typeof v!=='string'||!v))
+     throw Error('Choose 1 to 512 distinct recycle IDs.');
+   }
+   const movedResult=await sessions.move({assetIds,recycleIds,toSessionId,newSessionTitle,switchTo:switchTo===true,fromMcp:true});
+   if(movedResult.switched&&movedResult.toSession?.sessionId)mcpSessionId=movedResult.toSession.sessionId;
+   return {content:[text(movedResult)]};
+  }
   if(name==='pen_view'||name==='list_drafts')playback?.sync();
   if(name==='pen_place')await place(toolArgs,signal);
   if(name==='discard_draft'){
@@ -880,7 +991,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   }
   return {content};
  }
- return {tools,invoke,get,drop,dropMany,place,clear,list,trialPet,stopPlayback,validate,setTarget,supportFor,snapshot,exportSession,loadSession,restore,recover:copy=>restore(copy,true),clearUploads:transfers.clear,
+ return {tools,invoke,get,drop,dropMany,place,clear,list,trialPet,stopPlayback,validate,setTarget,supportFor,snapshot,exportSession,loadSession,prepareMove,mergeMovedDrafts,completeMove,restore,recover:copy=>restore(copy,true),clearUploads:transfers.clear,
   resetMcpSession(){mcpSessionId=null;},
   get accept(){return Object.keys(openTypes(target)).join(',');},
   async openFile(name,bytes,folder){

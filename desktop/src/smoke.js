@@ -8,6 +8,9 @@ if (window === window.top && ['/petz/', '/oddballz/', '/babyz/'].includes(locati
           || /plugin:dialog/.test(String(window.alert) + String(window.confirm))) {
         throw Error('Desktop alert/confirm dialogs must stay synchronous');
       }
+      if (document.body.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true}))) {
+        throw Error('Desktop browser context menu was not suppressed');
+      }
       async function waitFor(read, message) {
         const end = performance.now() + 15000;
         while (performance.now() < end) {
