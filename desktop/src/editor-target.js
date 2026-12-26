@@ -72,8 +72,8 @@ export function profile(target){
  if(target==='petz4'){
   files.wallpaper='Playpen wallpaper (Resource/Wallpaper/*.bmp)';
   for(const kind of ['playscene','skin'])delete files[kind];
-  notes.push('Use list_asset_templates to check original filenames. For .toy or .clo use import_item_template and inspect_filmstrip. Use pen_run with the toy draft as assetId to see the game render. Supported toys use Reframed behavior and the draft’s visuals. Use pen_place for still frames.');
-  notes.push('To edit a breed, upload an unmodified original Petz 4 .cat or .dog with upload_chunk and use import_breed_template. Verified appearance replacements are export only.');
+  notes.push('Use list_asset_templates to check standalone-capable original Petz 4 filenames. Upload a matching unmodified original .toy or .clo with upload_chunk and import_item_template (or Open File), then edit with edit_filmstrip or edit_asset to create a new standalone item with its own itemName and itemId that never replaces the original file. Open preview-only custom drafts (including Petz 5 SPR items) can be read by assetId with inspect_toy_sprites, inspect_filmstrip and inspect_asset to extract or convert artwork onto a verified Petz 4 template. Use pen_run with the toy draft as assetId to see the game render, and pen_place for still frames.');
+  notes.push('To edit a breed, upload an unmodified original Petz 4 .cat or .dog with upload_chunk and use import_breed_template. Verified breed appearance replacements are export only.');
   notes[1]='Only compatible pets can be exported. Unsupported breeds, clothing and litters are refused. Petz 5 modules, Case skins and playscenes cannot be used in Petz 4.';
  }
  notes.push('For toys and clothing, use inspect_item_adjectives and edit_item_adjectives to match the design. Use save_draft for each finished asset to keep it in File Manager. Raw item exports omit adjective overrides.');
@@ -88,25 +88,32 @@ export function checkKind(target,kind){
 export function forTarget(tools,target){
  const {game,files}=profile(target);
  const result=tools.filter(tool=>target==='petz4'
-  ?!['import_appearance','pet_dress','pet_outfit','inspect_toy_sprites','edit_toy_sprites','inspect_skin','create_skin','create_playscene','inspect_playscene'].includes(tool.name)
+  ?!['import_appearance','pet_dress','pet_outfit','edit_toy_sprites','inspect_skin','create_skin','create_playscene','inspect_playscene'].includes(tool.name)
   :!['import_breed_template','import_item_template','create_wallpaper'].includes(tool.name));
  return result.map(tool=>{
   if(tool.name==='editor_target')return {...tool,description:'Selected game is '+game+'. Call first for the active session, formats, limits and hexOptions. Learn how to create and apply palettes, transparent textures and iris textures for this game. The player selects the target before starting MCP.'};
-  if(target==='petz4'&&tool.name==='list_asset_templates')return {...tool,description:'List supported original Petz 4 file names. Supply a matching file through upload_chunk and the listed import tool.'};
+  if(target==='petz4'&&tool.name==='list_asset_templates')return {...tool,description:'List supported original Petz 4 file names. Supply a matching unmodified file through upload_chunk and the listed import tool. Editing a Petz 4 toy or garment always creates a new standalone file with its own name and ID.'};
+  if(target==='petz4'&&tool.name==='inspect_toy_sprites'){
+   const copy=structuredClone(tool);
+   delete copy.inputSchema.properties.templateId;
+   copy.inputSchema.required=[...new Set([...copy.inputSchema.required,'assetId'])];
+   copy.description='Read SPR sprite resources, sequences and frame pixels from an open preview draft (such as a Petz 5 or Reframed custom toy or garment) by assetId, for inspection or conversion onto a verified Petz 4 template.';
+   return copy;
+  }
   if(target==='petz4'&&['inspect_filmstrip','edit_filmstrip'].includes(tool.name)){
    const copy=structuredClone(tool);
    delete copy.inputSchema.properties.templateId;
    delete copy.inputSchema.properties.kind;
-   delete copy.inputSchema.properties.itemName;
-   delete copy.inputSchema.properties.itemId;
    copy.inputSchema.required.unshift('assetId');
-   copy.description=copy.description.replace(/^[^.]+\./,(tool.name==='inspect_filmstrip'?'Inspect':'Edit')+' a verified Petz 4 item by assetId.');
+   copy.description=tool.name==='inspect_filmstrip'
+    ?'Inspect filmstrip resources and frame indices of an open Petz 4 item or preview draft by assetId. Index 253 is transparent.'
+    :'Stage a new standalone Petz 4 toy or garment from a verified Petz 4 item draft by assetId. Always creates a new file with its own itemName and unused itemId rather than replacing the original item. Supply colors, a single frame with pixels (and optional x,y,width,height), or frames to replace and resize up to 512 frames across one or more filmstrips in one call. Index 253 is transparent.';
    return copy;
   }
   if(target==='petz4'&&tool.name==='edit_item_adjectives'){
    const copy=structuredClone(tool);
-   delete copy.inputSchema.properties.itemName;
-   delete copy.inputSchema.properties.itemId;
+   delete copy.inputSchema.properties.templateId;
+   copy.inputSchema.required=[...new Set([...copy.inputSchema.required,'assetId'])];
    return copy;
   }
   if(target==='petz4'&&tool.name==='pet_create'){
@@ -123,7 +130,7 @@ export function forTarget(tools,target){
    copy.description='Pass a compatible toy draft as assetId to play with the toy by itself and get a game PNG. Or pass a pet as assetId and optionally a toy draft as toyId. Use pen_watch for later frames. Linked palettes, voices and textures follow the pet. Use hexOptions for temporary display switches. The Test Pen uses Reframed behavior and never executes uploaded programs.';
    return copy;
   }
-  if(target==='petz4'&&tool.name==='import_asset')return {...tool,description:'Stage a checked pet, palette, texture, voice or song. Supply data or uploadId. Use kind toy with a .toy filename for a read-only pen_run trial. Only pets have an embedded filename.',
+  if(target==='petz4'&&tool.name==='import_asset')return {...tool,description:'Stage a checked pet, palette, texture, voice or song. Supply data or uploadId. Use kind toy with a .toy filename for a read-only preview and pen_run trial. Only pets have an embedded filename.',
    inputSchema:{...tool.inputSchema,properties:{...tool.inputSchema.properties,kind:{type:'string',enum:tool.inputSchema.properties.kind.enum.filter(k=>Object.hasOwn(files,k))}}}};
   if(target==='petz4'&&tool.name==='pen_place')return {...tool,description:'Arrange staged drafts in the Reframed still preview. Use pen_run for the in-game toy. For Petz 4 filmstrips supply resource and frame from inspect_filmstrip, without sequence.'};
   const kind=tool.inputSchema.properties?.kind;
@@ -131,12 +138,12 @@ export function forTarget(tools,target){
   const copy=structuredClone(tool);
   copy.inputSchema.properties.kind.enum=kind.enum.filter(k=>Object.hasOwn(files,k));
   if(target==='petz4'&&['inspect_asset','edit_asset','extract_bitmap','inspect_voice_template'].includes(tool.name)){
-   for(const key of ['templateId','textures','itemName','itemId','breedName','breedId','breedDisplayName','appearance'])delete copy.inputSchema.properties[key];
+   for(const key of ['templateId','textures','breedName','breedId','breedDisplayName','appearance'])delete copy.inputSchema.properties[key];
    copy.inputSchema.required=[...new Set([...copy.inputSchema.required,'assetId'])];
    copy.description={
     inspect_voice_template:'Read the sound order of a verified Petz 4 breed draft. Use search to find a sound name or start to page through zero-based rows.',
-    inspect_asset:'Inspect definitions and embedded bitmaps of a verified Petz 4 template. Use inspect_filmstrip for the animation frames.',
-    edit_asset:'Change colors, numeric appearance fields or same-sized indexed bitmaps of a verified Petz 4 template. Use breedPicture for a breed thumbnail. Keep the filename and identity. Use edit_filmstrip for animation pixels. Use pen_run to try a toy before export.',
+    inspect_asset:'Inspect definitions, embedded bitmaps and identity of a verified Petz 4 template or open preview draft. Use inspect_filmstrip or inspect_toy_sprites for animation frames.',
+    edit_asset:'Change colors, numeric appearance fields or same-sized indexed bitmaps of a verified Petz 4 template. Toys and garments always create a new standalone item (with optional non-stock itemName and unused itemId); breeds keep their original name and identity and can set breedPicture. Use edit_filmstrip for animation pixels and frame bounds. Use pen_run to try a toy before export.',
     extract_bitmap:'Copy a bitmap from a verified Petz 4 template into a texture.'
    }[tool.name];
   }

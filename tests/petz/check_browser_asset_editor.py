@@ -1160,9 +1160,9 @@ async def check(page, origin, bundle_path, out):
         await stop.wait_for()
         assert (await call('editor_target'))['target'] == game
         assert ('create_skin' in tools) == (game == 'petz5')
-        assert 'inspect_filmstrip' in tools and 'edit_filmstrip' in tools
+        assert 'inspect_filmstrip' in tools and 'edit_filmstrip' in tools and 'inspect_toy_sprites' in tools
         if game == 'petz4':
-            assert len((await call('list_asset_templates', kind='clothes'))['templates']) == 168
+            assert len((await call('list_asset_templates', kind='clothes'))['templates']) == 133
         assert (await call('export_asset', assetId=pet['assetId']))['target'] == game
         await stop.click()
         await asyncio.wait_for(stopped.wait(), timeout=10)
