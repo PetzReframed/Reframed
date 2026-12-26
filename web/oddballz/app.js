@@ -1728,7 +1728,7 @@ export function createOddballzBackgroundTicker(win,onTick,{Worker=win?.Worker,pe
 export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=globalThis.fetch,search=globalThis.location?.search??'',open=openOddballzBundle,ImageData=globalThis.ImageData,ResizeObserver=globalThis.ResizeObserver,
  requestFrame=globalThis.requestAnimationFrame?.bind(globalThis),win=globalThis.window??null,URL=globalThis.URL,openStorage=openOddballzStorage,
  onProgress=null,onFailure=null,gesture=null,now=()=>globalThis.performance.now(),createTicker=createOddballzBackgroundTicker,gameSpeed=oddballzGameSpeedOf(doc,win),nameTags=oddballzNameTagsOf(doc,win),
- rateOverlay=oddballzRateOverlayOf(doc,win),creatures=win?.__REFRAMED_DESKTOP__===true?ODDBALLZ_UNITS_LIMIT:ODDBALLZ_UNITS_DEFAULT,toyCopies=false,recovered=null,phoneView=null}={}){
+ rateOverlay=oddballzRateOverlayOf(doc,win),creatures=win?.__REFRAMED_DESKTOP__===true?ODDBALLZ_UNITS_LIMIT:ODDBALLZ_UNITS_DEFAULT,toyCopies=false,recovered=null,phoneView=null,getAlbum:initialAlbum=null,refreshPhotos:initialRefreshPhotos=null,beforeLocalFiles=null}={}){
  const canvas=doc.getElementById('oddballz-playpen'),note=doc.getElementById('oddballz-playpen-note'),box=doc.getElementById('oddballz-stage');
  const bundleStatus=doc.getElementById('oddballz-bundle-status');
  const params=new URLSearchParams(search);
@@ -1941,10 +1941,10 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
   show();
   bindOddballzPlaypenTitle(doc,playpen.world,t);
   let album;
-  const getAlbum=()=>album??=import('./photo-gallery-data.js')
+  const getAlbum=initialAlbum??(()=>album??=import('./photo-gallery-data.js')
    .then(({createOddballzPhotoGallery})=>createOddballzPhotoGallery({indexedDB:win.indexedDB}))
-   .catch(error=>{album=undefined;throw error;});
-  const refreshPhotos=bindOddballzPhotoLibrary(doc,win,t,getAlbum);
+   .catch(error=>{album=undefined;throw error;}));
+  const refreshPhotos=initialRefreshPhotos??bindOddballzPhotoLibrary(doc,win,t,getAlbum);
   const cameraReady=hasOddballzPhotoResources(scene);
   const hasManual=hasOddballzHelp(bundle);
   playpen.world.scene.showCameraNotice=bindOddballzCameraNotice(doc,win);
@@ -1988,6 +1988,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
   const dispatchEggName=bindOddballzEggName(doc,playpen.world,t,dispatchEggInfo);
   // File > File Manager...: the window both games share, on this playpen's songs and eggs. A download starts while
   // the press that asked for it still counts (shared/browser-back-up-now.js).
+  beforeLocalFiles?.();
   bindOddballzLocalFiles(doc,playpen.world,t,{win,storage:palettePreferences,palette:scene.shown?tickedPalette:null,signal:lifetime.signal,pictures:{...oddballzGamePictures(served),applied:playerPictures},open:storeOptions=>openOddballzLocalFilesStore({indexedDB:win?.indexedDB??null,...storeOptions}),
    download:win?.File?({name,bytes})=>startBrowserBackupDownload(win,new win.File([bytes],name,{type:'application/octet-stream'})):null});
   syncOddballzMenubar(doc); // the commands bound above are shown: their headings follow
@@ -2227,6 +2228,7 @@ export async function mountOddballzPage(doc,options={}){
   try{
    // toyCopies (toy-copies.js): the page's Shelf hands a toy out again while that toy is out.
    await mountOddballzPlaypen(doc,{...options,t,win,gesture:event??null,creatures:()=>most,toyCopies:true,recovered:frame.recovered,phoneView:frame.phoneView,
+    getAlbum:pregameAlbum,refreshPhotos:pregamePhotos,beforeLocalFiles:()=>pregameFiles?.abort(),
     onProgress:({files,bytes})=>{if(phase==='loading'){const fraction=bytes?.total>0?bytes.loaded/bytes.total:files.count>0?files.done/files.count:null;showProgress(t('oddballz.progress.load',{done:files.done,count:files.count,loaded:(bytes.loaded/1048576).toFixed(1)}),fraction);}},
     onFailure});
   }catch(error){
@@ -2236,7 +2238,16 @@ export async function mountOddballzPage(doc,options={}){
   }
   if(phase==='loading'){phase='playing';progress.hidden=true;controls();frame.playing?.();void welcome?.open();}
  }
- // File > Back Up... and Restore... are there from the first picture, as Petz 5's are before Run.
+ // File > File Manager..., Picture Gallery..., Back Up... and Restore... are there from the first picture, matching Petz and Babyz.
+ let albumPromise;
+ const pregameAlbum=()=>albumPromise??=import('./photo-gallery-data.js')
+  .then(({createOddballzPhotoGallery})=>createOddballzPhotoGallery({indexedDB:win?.indexedDB}))
+  .catch(error=>{albumPromise=undefined;throw error;});
+ const pregamePhotos=bindOddballzPhotoLibrary(doc,win,t,pregameAlbum);
+ const pregameFiles=typeof AbortController==='function'?new AbortController():null;
+ bindOddballzLocalFiles(doc,null,t,{win,storage:oddballzPreferenceStorage(win),signal:pregameFiles?.signal,
+  open:storeOptions=>openOddballzLocalFilesStore({indexedDB:win?.indexedDB??null,...storeOptions}),
+  download:win?.File?({name,bytes})=>startBrowserBackupDownload(win,new win.File([bytes],name,{type:'application/octet-stream'})):null});
  bindOddballzBackup(doc,t,{win,notice:frame.notice,onDialog:watchOddballzDialog});
  const desktopUpdate=bindOddballzDesktopUpdate(doc,win,()=>phase,
   error=>frame.notice(t('oddballz.profileSaveFailed',{reason:String(error?.message??error)}),'alert'),t);
