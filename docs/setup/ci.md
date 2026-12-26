@@ -7,7 +7,7 @@ production container build. **Build: Game build and release** runs source gates.
 When the image is needed, it calls `game-container.yml` to build and validate a
 private image with approved prepared runtime assets. Trusted runs publish that
 image, build desktop installers, and [post unannounced changelog entries to Discord](#changelog-on-discord).
-Run **Build: Game build and release** manually on `main` (or a `v*` tag) to build
+Run **Manual: Publish** on `main` (or a `v*` tag) to build
 and publish the container images, all nine desktop installers, and unannounced
 Discord changelog entries together. None deploys a public site.
 
@@ -17,7 +17,7 @@ Workflows are grouped by role in Actions:
 
 | Group | Workflow | File | Triggers | Role |
 | --- | --- | --- | --- | --- |
-| Build | **Build: Game build and release** | [game-build.yml](../../.github/workflows/game-build.yml) | PR, 8-hour schedule, `v*` tags, manual | Source unit tests, engine artifact, `pr-gate`, container validation/publish, desktop release, Discord changelog |
+| Build | **Build: Game build and release** | [game-build.yml](../../.github/workflows/game-build.yml) | PR, 8-hour schedule, `v*` tags, reusable (`workflow_call`) | Source unit tests, engine artifact, `pr-gate`, container validation/publish, desktop release, Discord changelog |
 | Build | **Build: Game container** | [game-container.yml](../../.github/workflows/game-container.yml) | Reusable (`workflow_call`) | Container build, browser validation, pet picture renderer check, optional GHCR push |
 | Build | **Build: Desktop installers** | [desktop-release.yml](../../.github/workflows/desktop-release.yml) | Reusable (`workflow_call`), manual | Export game payloads from a published image, build and smoke-test nine Tauri installers, publish GitHub Releases |
 | Check | **Check: Browser tests** | [browser-tests.yml](../../.github/workflows/browser-tests.yml) | PR (path-filtered), manual | Section-scoped asset-free browser checks (`fixtures`), Petz/Oddballz asset browser checks, manual stock Babyz house and Mods room checks |
@@ -25,6 +25,7 @@ Workflows are grouped by role in Actions:
 | Check | **Check: Windows compatibility** | [windows-tests.yml](../../.github/workflows/windows-tests.yml) | PR (path-filtered), manual | Windows ACM audio, font metrics and photo encoding checks |
 | Check | **Check: Wiki** | [wiki.yml](../../.github/workflows/wiki.yml) | PR (path-filtered), `main` push, manual | Documentation link validation and GitHub Wiki publication |
 | Manual | **Manual: Performance benchmarks** | [performance.yml](../../.github/workflows/performance.yml) | Manual, `verify/petz-room-performance` push | Petz room performance/ABBA/fixed-replay benchmarks and Oddballz Toy Shelf zoom/moving benchmarks |
+| Manual | **Manual: Publish** | [publish.yml](../../.github/workflows/publish.yml) | Manual (default branch or `v*` tag) | Full verified build, GHCR image publication, desktop installer release, and Discord changelog announcement |
 | Manual | **Manual: Reviewed mod room** | [reviewed-mod-room.yml](../../.github/workflows/reviewed-mod-room.yml) | Manual (default branch) | Cross-repository check against a pinned `Reframed-Mods` commit |
 
 The source job first checks out the changelogs, Compose file and the scripts that classify changes. PRs limited to documentation, wiki tooling, repository metadata, resources outside the source checkout, or Rust/editor desktop files outside the source checkout skip the engine checkout and source unit tests; scheduled runs with no unpublished image or release changes finish at the same point. Other PRs expand the checkout and run only the affected unit test sections (shared, Petz, Oddballz, Babyz, WASM verification, vendored fflate verification, release compilation and engine packaging). Tag pushes, manual runs, and scheduled runs with unpublished changes expand the checkout and run every check so the engine artifact and release are verified in full for the exact commit.
@@ -91,7 +92,7 @@ The Petz payload includes its runtime settings, native application resources and
 The Babyz payload copies the verified stock house with its shared, vendor and desktop voice files and omits the desktop resources directory because Babyz keeps saves and photos in its WebView profile.
 Crash and bug reports go the same way: the payload's runtime settings name no report server, and the desktop application forwards a report window's request for the chosen server's settings, and its Send, to the server chosen in Online Options (`desktop/src/reports.rs`, the public site by default), in Petz and Oddballz. The Petz package jobs run the forwarder's Rust tests (`desktop_reports_`) beside Rehome's (`desktop_rehoming_`).
 
-To verify installer changes, run **Build: Desktop installers** from Actions, select the branch to test and enter a previously published image as `ghcr.io/petzreframed/reframed@sha256:<digest>`. This builds and opens all nine installers using that image's game data. The run keeps the installers as workflow artifacts and verifies each update package with its temporary signing key. **Build: Game build and release** publishes the production release.
+To verify installer changes, run **Build: Desktop installers** from Actions, select the branch to test and enter a previously published image as `ghcr.io/petzreframed/reframed@sha256:<digest>`. This builds and opens all nine installers using that image's game data. The run keeps the installers as workflow artifacts and verifies each update package with its temporary signing key. **Build: Game build and release** publishes scheduled and tagged releases, and **Manual: Publish** runs the same release pipeline on demand.
 
 | Platform | Installer for each game |
 | --- | --- |
@@ -191,7 +192,7 @@ restart and saved games on each native platform. Exercise both the signed path a
 
 ## Source build artifact
 
-[game-build.yml](../../.github/workflows/game-build.yml) runs on an eight-hour schedule on `main`, `v*` tag pushes, pull requests and manual dispatch. Merging a pull request to `main` does not immediately start publication. The Linux job uses Python 3.15 (the project's version, the same as the image's base) and the npm lockfile. Its Node version is the one the workflow file names. Before the Python gates it installs pinned `playwright==1.65.2` and `pefile==2024.8.26`. Diagnostic unit tests use the real Playwright error type, and source helpers import the PE parser without requiring original binaries. These source-only checks require neither an installed original game nor prepared game assets, and do not download or launch a browser. `tests.shared.test_asset_free_imports` reads every `python -m unittest` command in the workflow and loads its module, class and method selections in a fresh subprocess without executing the tests. Import failures remain fatal. The subprocess rejects reads of original game files and the exact `.env` basename, including attempted reads caught by imported code. It proves these restrictions before loading the workflow selections. The source job rebuilds both WASM variants and verifies their bytes against the committed binaries, checks the vendored fflate source and license, runs selected asset-independent unit tests, including music-pack storage, schema consistency, archive bounds and unchanged player backups, and compiles the optional release copy. When Docker checks are needed, the source job validates the Compose configuration. The container job builds and smoke-tests the asset-free `runtime` target before adding game assets. See [image scope](#image-checks-on-pull-requests).
+[game-build.yml](../../.github/workflows/game-build.yml) runs on an eight-hour schedule on `main`, `v*` tag pushes, pull requests and reusable calls from [publish.yml](../../.github/workflows/publish.yml) (**Manual: Publish**). Merging a pull request to `main` does not immediately start publication. The Linux job uses Python 3.15 (the project's version, the same as the image's base) and the npm lockfile. Its Node version is the one the workflow file names. Before the Python gates it installs pinned `playwright==1.65.2` and `pefile==2024.8.26`. Diagnostic unit tests use the real Playwright error type, and source helpers import the PE parser without requiring original binaries. These source-only checks require neither an installed original game nor prepared game assets, and do not download or launch a browser. `tests.shared.test_asset_free_imports` reads every `python -m unittest` command in the workflow and loads its module, class and method selections in a fresh subprocess without executing the tests. Import failures remain fatal. The subprocess rejects reads of original game files and the exact `.env` basename, including attempted reads caught by imported code. It proves these restrictions before loading the workflow selections. The source job rebuilds both WASM variants and verifies their bytes against the committed binaries, checks the vendored fflate source and license, runs selected asset-independent unit tests, including music-pack storage, schema consistency, archive bounds and unchanged player backups, and compiles the optional release copy. When Docker checks are needed, the source job validates the Compose configuration. The container job builds and smoke-tests the asset-free `runtime` target before adding game assets. See [image scope](#image-checks-on-pull-requests).
 
 ### What the two lists hold
 
@@ -311,7 +312,7 @@ Builds with nothing new carry the existing record forward without sending messag
 The script reads receipt artifacts through the
 [GitHub Actions API](https://docs.github.com/en/rest/actions/artifacts) with
 `contents: read` and `actions: read`. Only receipts from this repository's
-`game-build.yml` push, scheduled and manual runs are accepted; PR/fork and other-workflow artifacts
+`game-build.yml` and `publish.yml` push, scheduled and manual runs are accepted; PR/fork and other-workflow artifacts
 are ignored. GitHub authentication is removed when a signed artifact download
 redirects to another host. Archive size and contents are checked; files are read
 in memory without extraction. No repository branch or changelog file is written.
@@ -346,8 +347,8 @@ production image and tries it in browsers. A trusted run builds and tests its ow
 | Job | Runs when | Token |
 |---|---|---|
 | `source` | on every supported event except a draft pull request | `contents: read` |
-| `image` | after `source`, when a pull request needs image checks or a manual run uses a branch that cannot publish | `contents: read`, no secrets |
-| `publish` | after `source`, for a scheduled default-branch run with unpublished image changes, a version tag, or a manual run on a trusted ref | `contents: read`, `packages: write` |
+| `image` | after `source`, when a pull request needs image checks or a non-publishing ref reaches the workflow | `contents: read`, no secrets |
+| `publish` | after `source`, for a scheduled default-branch run with unpublished image changes, a version tag, or a **Manual: Publish** run on a trusted ref | `contents: read`, `packages: write` |
 | `pr-gate` | on every pull request ready for review, including when an earlier job fails, is cancelled or is skipped | `checks: read` |
 | `announce-changelog` | after a successful `publish` and `desktop-release` | `contents: read`, `actions: read` |
 
@@ -369,7 +370,7 @@ job checked, as before; nothing is rebuilt and nothing travels between jobs (the
    a workflow file asks for.
 
 The publishing step has no status function, so the implied `success()` still requires every check before it.
-`packages: write` occurs once in all workflow files, on `publish`. The publication's concurrency group
+`packages: write` occurs only on `publish` in `game-build.yml` and its **Manual: Publish** caller in `publish.yml`, which rejects non-release refs before calling `game-build.yml`. The publication's concurrency group
 (`approved-original-assets-runtime`, never cancelled) moved from the called workflow to that job; a pull request's jobs
 belong to the run's own group (`game-source-<ref>`), so a new commit on the pull request cancels the earlier run.
 No workflow uses `pull_request_target` or `workflow_run`. `tests.shared.test_production_image_inputs` and
@@ -397,7 +398,7 @@ at least one changed path falls outside these exceptions.
 - Unit tests under `deploy/test_*.py` run in the source job. Changes to those suites or files under `tests/` trigger Docker only when an image check uses them. The scope check follows imports under both `deploy/` and `tests/`, starting from the scripts and modules named in `game-container.yml`. For JavaScript probes it follows literal local imports, CommonJS file and index helpers, and fixture URLs relative to the module. A changed or deleted fixture reached through these references triggers Docker.
 - `.github/dependabot.yml`, `.gitignore`, `.env.example`, `AGENTS.md`, `CONTRIBUTING.md`, `README.md`, `start.ps1`, and CI/local helper scripts under `tools/` that are not used by `Dockerfile` or `game-container.yml`.
 - A file under `docs/`, `.github/wiki/`, or `.github/ISSUE_TEMPLATE/`. All are outside the image's build context.
-- `browser-tests.yml`, `desktop-tests.yml`, `performance.yml`,
+- `browser-tests.yml`, `desktop-tests.yml`, `performance.yml`, `publish.yml`,
   `reviewed-mod-room.yml`, `wiki.yml` and `windows-tests.yml` under `.github/workflows/`.
 - Release-only inputs (`desktop/**`, `resources/petz/voice/**`, `.github/workflows/desktop-release.yml`, desktop packaging tools, and `tools/shared/publish_changelog_discord.py`): these skip the PR container job because `game-container.yml` does not read them, while still triggering scheduled `main` publication so updated desktop installers and announcements ship.
 
@@ -439,7 +440,7 @@ For a pull request that changes the image, verify that the engine and container 
 After source checks pass, `game-build.yml` calls the reusable
 [game-container.yml](../../.github/workflows/game-container.yml)
 with `publish: true` for scheduled default-branch runs with unpublished image changes, `vX.Y.Z` release tags (optionally with a
-prerelease suffix), and manual runs on trusted refs. An image-changing pull request calls it with `publish: false`.
+prerelease suffix), and **Manual: Publish** runs on trusted refs. An image-changing pull request calls it with `publish: false`.
 See [image checks on pull requests](#image-checks-on-pull-requests). The production build runs on
 GitHub-hosted `ubuntu-24.04`. Its checkout includes the tracked `resources/petz/`, `resources/oddballz/` and `resources/babyz/` trees (the voice
 files under `resources/petz/voice/` are not copied into the image: [Voice files](docker.md#voice-files)). Before the export the job builds Petz 5's runtime files (`python -m tools.petz.assets build --out DIR`), Oddballz's bundle (`python -m tools.oddballz.assets bundle --include-food`) and Babyz's stock house (`python -m tools.babyz.assets build --out DIR`), then exports all three into the `runtime_assets` Docker context ([asset layout](../formats/asset-layout.md)). Normal publication

@@ -38,8 +38,9 @@ UNRELATED = (
 UNRELATED_FOLDERS = ('docs/', '.github/wiki/', '.github/ISSUE_TEMPLATE/')
 UNRELATED_WORKFLOWS = (
     '.github/workflows/browser-tests.yml', '.github/workflows/desktop-tests.yml',
-    '.github/workflows/performance.yml', '.github/workflows/reviewed-mod-room.yml',
-    '.github/workflows/wiki.yml', '.github/workflows/windows-tests.yml',
+    '.github/workflows/performance.yml', '.github/workflows/publish.yml',
+    '.github/workflows/reviewed-mod-room.yml', '.github/workflows/wiki.yml',
+    '.github/workflows/windows-tests.yml',
 )
 # Files that affect scheduled desktop/Discord publication but never enter the PR Docker container.
 RELEASE_ONLY_FOLDERS = ('desktop/', 'resources/petz/voice/')
