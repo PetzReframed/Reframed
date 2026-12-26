@@ -103,13 +103,21 @@ PHOTO_PICTURES = (("photo/camera", 234), ("photo/postcard-window", 233), ("photo
 EGG_ITEM = re.compile(r"(?:eggs|creatures|cat-waves|cat-sounds|egg-tips|brain/eggs|transforms(?:/textures)?)/([A-Z0-9]{1,8})(?:[/.]|$)")
 
 
-def _pack(files: dict, blobs: dict, codes: set) -> dict:
+def _bhd_balls(header: bytes) -> int | None:
+    if len(header) >= 3830 and struct.unpack_from("<HHH", header, 0) == (3830, 14, 11):
+        balls = struct.unpack_from("<H", header, 6)[0]
+        if 1 <= balls <= 350:
+            return balls
+    return None
+
+
+def _pack(files: dict, blobs: dict, codes: set, animations: dict[str, bytes] | None = None) -> dict:
     """Move the start's items into packets: the manifest's "packets" ({name: {file, size, sha256, bytes}}).
 
-    A packet's byte file is its items one after another, each as the page reads it: an item that travels as a picture
-    or sound package is a place of the form (kind 0 or 2) holding that package, the size and SHA-256 of what it
-    rebuilds being the place's; any other item lies there as it is. Items of equal bytes share their place. The file
-    is Petz 5's form of that byte file (tools/petz/bundle_jxl.py form), or the byte file itself when no item is a
+    A packet's byte file is its items one after another, each as the page reads it: an item that travels as a picture,
+    sound or animation package is a place of the form (kind 0, 2 or 3) holding that package, the size and SHA-256 of
+    what it rebuilds being the place's; any other item lies there as it is. Items of equal bytes share their place. The
+    file is Petz 5's form of that byte file (tools/petz/bundle_jxl.py form), or the byte file itself when no item is a
     package ("bytes" is then absent). files' rows and blobs are changed in place: a packed row loses "file" and
     "sound" and names its packet and offset, and a file no row names any more is dropped."""
     groups = {}
@@ -128,7 +136,25 @@ def _pack(files: dict, blobs: dict, codes: set) -> dict:
             if identity not in laid:
                 laid[identity] = len(data)
                 if given is row:
-                    data += blobs[row["file"]]
+                    raw = blobs[row["file"]]
+                    if animations and row["sha256"] in animations:
+                        places.append((len(data), row["size"], row["sha256"]))
+                        packages[row["sha256"]] = (3, animations[row["sha256"]])
+                        data += bytes(row["size"])
+                    elif animations and "parts" in row:
+                        at = 0
+                        for part in row["parts"]:
+                            step = part["size"]
+                            if part["sha256"] in animations:
+                                places.append((len(data), step, part["sha256"]))
+                                packages[part["sha256"]] = (3, animations[part["sha256"]])
+                                data += bytes(step)
+                            else:
+                                data += raw[at:at + step]
+                            at += step
+                        data += raw[at:]
+                    else:
+                        data += raw
                 else:
                     places.append((len(data), given["size"], given["sha256"]))
                     packages[given["sha256"]] = (0 if "picture" in row else 2, blobs[row["file"]])
@@ -145,38 +171,55 @@ def _pack(files: dict, blobs: dict, codes: set) -> dict:
     return packets
 
 
-def sound_packages(waves: dict[str, bytes]) -> dict[str, bytes]:
-    """{name: sound package} for those of waves ({name: a file's bytes}) that travel as one.
+def format_packages(waves: dict[str, bytes], animations: dict[str, bytes] | None = None,
+                    balls: list[int] | tuple[int, ...] = ()) -> tuple[dict[str, bytes], dict[str, bytes]]:
+    """({name: sound package}, {name: animation package}) for RIFF/WAVE and version 11 BDT candidates.
 
-    Node makes the packages with the browser's own module through the Petz bundle's bridge (tools/petz/bundle_formats.mjs,
-    as tools/petz/bundle_jxl.py converted_places does): the RIFF/WAVE files go to it as the ranges of one byte file, and
-    it answers a package only where it unpacks to the file's bytes and is smaller after brotli (quality 5) than those
-    bytes after the same brotli, the form an item is served in. Anything else (not RIFF/WAVE, not PCM, not smaller)
-    is left out. Node is started only when there is a RIFF/WAVE file."""
-    names = [name for name, data in waves.items() if data[:4] == b"RIFF" and data[8:12] == b"WAVE"]
-    if not names:
-        return {}
+    Node makes both kinds in one pass with the browser's own modules through tools/petz/bundle_formats.mjs, answering
+    a package only where it unpacks byte for byte to the input and is smaller after brotli (quality 5) than the raw
+    bytes after the same brotli. Node is started only when a RIFF/WAVE or version 11 BDT candidate is present."""
+    wave_names = [name for name, data in waves.items() if data[:4] == b"RIFF" and data[8:12] == b"WAVE"]
+    anim_items = animations or {}
+    ball_counts = sorted({count for count in balls if 1 <= count <= 350}, reverse=True)
+    anim_names = [name for name, data in anim_items.items()
+                  if ball_counts and len(data) >= 7 and struct.unpack_from("<IH", data, 0) == (len(data), 11)]
+    if not wave_names and not anim_names:
+        return {}, {}
     node = shutil.which("node")
     if node is None:
-        raise TreeError("The bundle's sound packages need Node.js (tools/petz/bundle_formats.mjs); install Node.js")
-    with tempfile.TemporaryDirectory(prefix="oddballz-bundle-sounds-") as temp:
-        source, ranges, at = Path(temp) / "sounds.bin", [], 0
-        for name in names:
+        raise TreeError("The bundle's converted packages need Node.js (tools/petz/bundle_formats.mjs); install Node.js")
+    with tempfile.TemporaryDirectory(prefix="oddballz-bundle-formats-") as temp:
+        source, ranges, at = Path(temp) / "formats.bin", [], 0
+        for name in wave_names:
             ranges.append([at, len(waves[name])])
             at += len(waves[name])
-        source.write_bytes(b"".join(waves[name] for name in names))
+        for name in anim_names:
+            ranges.append([at, len(anim_items[name])])
+            at += len(anim_items[name])
+        source.write_bytes(b"".join([*(waves[name] for name in wave_names), *(anim_items[name] for name in anim_names)]))
         job = Path(temp) / "job.json"
-        job.write_text(json.dumps({"balls": [], "tasks": [{"file": str(source), "out": str(source) + ".packages", "ranges": ranges}]}), encoding="utf-8")
+        job.write_text(json.dumps({"balls": ball_counts, "tasks": [{"file": str(source), "out": str(source) + ".packages", "ranges": ranges}]}), encoding="utf-8")
         done = subprocess.run([node, str(FORMATS_BRIDGE), str(job)], capture_output=True)
         if done.returncode:
             raise TreeError(f"tools/petz/bundle_formats.mjs failed: {done.stderr.decode('utf-8', 'replace').strip()[-400:]}")
-        packed, made = Path(str(source) + ".packages").read_bytes(), {}
+        packed, made_waves, made_anims = Path(str(source) + ".packages").read_bytes(), {}, {}
         for index, kind, start, size in json.loads(done.stdout)["results"][0]:
             data = packed[start:start + size]
-            if kind != 2 or len(data) != size or data[:4] != b"PZSF":
-                raise TreeError(f"tools/petz/bundle_formats.mjs answered no sound package for {names[index]}")
-            made[names[index]] = data
-    return made
+            if index < len(wave_names):
+                if kind != 2 or len(data) != size or data[:4] != b"PZSF":
+                    raise TreeError(f"tools/petz/bundle_formats.mjs answered no sound package for {wave_names[index]}")
+                made_waves[wave_names[index]] = data
+            else:
+                name = anim_names[index - len(wave_names)]
+                if kind != 3 or len(data) != size or data[:4] != b"PZAN":
+                    raise TreeError(f"tools/petz/bundle_formats.mjs answered no animation package for {name}")
+                made_anims[name] = data
+    return made_waves, made_anims
+
+
+def sound_packages(waves: dict[str, bytes]) -> dict[str, bytes]:
+    """{name: sound package} for those of waves ({name: a file's bytes}) that travel as one."""
+    return format_packages(waves)[0]
 
 
 def _module(tree: Path, folder: str) -> dict:
@@ -394,6 +437,7 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
         raise TreeError(f"{tree} is not an Oddballz asset tree (no index.json)")
     photo_pictures = _photo_pictures(Path(photo_tree)) if photo_tree is not None else []  # refused before anything is built
     table, files, blobs, sounds, voices = palettes(tree), {}, {}, [], {}
+    bhd_balls, bdt_blobs = set(), {}
 
     def put(name: str, data: bytes, **more) -> None:
         digest = sha256(data).hexdigest()
@@ -559,6 +603,8 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
     resource("creature/lnz", f"{egg['egg']}/odd", f"lnz/{CREATURE['code']}.lnz", True)
     resource("creature/master", "common/base", "lnz/MASTER.lnz", True)
     header = resource("creature/header", "common/base", "animations/ODD.bhd", False)
+    if (balls := _bhd_balls(header)) is not None:
+        bhd_balls.add(balls)
     resource("creature/scripts", f"{egg['egg']}/odd", f"scripts/{CREATURE['code']}.scp", False)
     parts, blob = [], bytearray()
     for n in range(struct.unpack_from("<H", header, 1428)[0]):
@@ -566,6 +612,7 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
         if found is None:
             raise TreeError(f"no library holds the animation ODD{n}")
         parts.append({"size": found[0]["size"], "sha256": found[0]["sha256"]})
+        bdt_blobs.setdefault(found[0]["sha256"], found[1])
         blob += found[1]
     put("creature/animations", bytes(blob), parts=parts)
 
@@ -629,6 +676,10 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
             resource={"size": entry["size"], "sha256": entry["sha256"]}, source=source)
         if kind == "WAV" and not padded:
             sounds.append(key)
+        elif kind == "BDT" and not padded:
+            bdt_blobs.setdefault(entry["sha256"], data)
+        elif kind == "BHD" and (balls := _bhd_balls(data)) is not None:
+            bhd_balls.add(balls)
         return data
 
     def held_wave(folder: str, stem: str) -> tuple[dict, bytes] | None:
@@ -924,6 +975,7 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
         for n in range(count):
             entry, data, source = named_record("common/base", f"animations/GRUB{n}.bdt", "BDT", f"GRUB{n}")
             parts.append({"size": entry["size"], "sha256": entry["sha256"], "source": source})
+            bdt_blobs.setdefault(entry["sha256"], data)
             blob += data
         put("food/animations", bytes(blob), parts=parts)
         named_resource("food/scripts", "common/base", "scripts/GRUB.scp", "SCP", "GRUB")
@@ -996,7 +1048,7 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
     for rows in voices.values():
         for _, _, entry, data in rows:
             waves.setdefault(entry["sha256"], data)
-    packages = sound_packages(waves)
+    packages, animation_packs = format_packages(waves, bdt_blobs, sorted(bhd_balls, reverse=True))
     for digest, packed in packages.items():
         if not any(files[name]["sha256"] == digest for name in sounds):
             continue  # only a voice has this sound: its package is written inside the voice's item
@@ -1010,8 +1062,26 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
             del blobs[digest + ".bin"]
     for name, rows in voices.items():
         put(name, _voice_item(rows, packages), voice={"waves": len(rows), "size": sum(entry["size"] for _, _, entry, _ in rows)})
+    anim_row = files["creature/animations"]
+    raw_anim = blobs[anim_row["file"]]
+    anim_places, anim_converted, at = [], {}, 0
+    for part in anim_row["parts"]:
+        part_digest = part["sha256"]
+        if part_digest in animation_packs:
+            anim_places.append((at, part["size"], part_digest))
+            anim_converted[part_digest] = (3, animation_packs[part_digest])
+        at += part["size"]
+    if anim_places:
+        packed_anim = form(raw_anim, anim_places, {}, anim_converted)
+        packed_digest = sha256(packed_anim).hexdigest()
+        blobs[packed_digest + ".bin"] = packed_anim
+        files["creature/animations"] = {**anim_row, "file": packed_digest + ".bin", "size": len(packed_anim),
+                                        "sha256": packed_digest,
+                                        "animations": {"size": anim_row["size"], "sha256": anim_row["sha256"]}}
+        if not any(row.get("file") == anim_row["file"] for row in files.values()):
+            del blobs[anim_row["file"]]
     if packets:
-        manifest["packets"] = _pack(files, blobs, {egg["code"] for egg in eggs})
+        manifest["packets"] = _pack(files, blobs, {egg["code"] for egg in eggs}, animation_packs)
     out.mkdir(parents=True, exist_ok=True)
     for name, data in blobs.items():
         if not (out / name).is_file() or (out / name).read_bytes() != data:

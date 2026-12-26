@@ -667,7 +667,8 @@ test('the tree\'s bundle: filmstrips rebuild to the FLM bytes the tree records, 
  // another (a part each), its texture as a picture.
  assert.deepEqual(manifest.creature,{code:'WA',name:'Walret',animation:1,frame:0,textures:['HAIR10']});
  assert.deepEqual(['creature/lnz','creature/master','creature/header','creature/scripts'].map(name=>[manifest.files[name].size,manifest.files[name].resource.size]),[[27648,27574],[3072,2564],[48462,48462],[63364,63364]]);
- assert.deepEqual([manifest.files['creature/animations'].size,manifest.files['creature/animations'].parts.length,manifest.files['creature/animations'].parts[1].size],[4845140,340,10451]);
+ const creatureAnimations=manifest.files['creature/animations'];
+ assert.deepEqual([creatureAnimations.animations.size,(await bundle.file('creature/animations')).length,creatureAnimations.parts.length,creatureAnimations.parts[1].size],[4845140,4845140,340,10451]);
  assert.equal(manifest.files['textures/HAIR10.bmp'].picture.sha256,'0ecf2fdddffa0a12ef25a45db2e433b77b92d57f45e20d3e81a07292ed8ff256');
  assert.deepEqual(manifest.eggs.map(egg=>[egg.code,egg.name,egg.tray,egg.slot]).sort(),[['AE','Modvark',1,9],['AN','Zott',1,4],['DI','Dynaroo',1,8],['HK','Honker',1,1],['LP','Lips',1,10],['QP','Quadrapus',1,2],['WA','Walret',1,7]]);
  // This bundle (no --include-food, the earlier milestones') keeps the retail crate; the six added eggs' filmstrips are
@@ -694,7 +695,9 @@ test('the tree\'s bundle: filmstrips rebuild to the FLM bytes the tree records, 
    continue;
   }
   const bytes=fs.readFileSync(path.join(made.out,row.file));assert.equal(sha(bytes),row.sha256,name);
-  assert.equal(bytes.subarray(0,4).toString('latin1')==='PZJX',Boolean(row.picture),name);assert.notEqual(bytes.subarray(0,2).toString('latin1'),'BM',name);
+  assert.equal(bytes.subarray(0,4).toString('latin1')==='PZJX',Boolean(row.picture),name);
+  assert.equal(bytes.subarray(0,4).toString('latin1')==='PZJF',Boolean(row.animations),name);
+  assert.notEqual(bytes.subarray(0,2).toString('latin1'),'BM',name);
  }
  assert.ok(packed>0&&manifest.files.palette.packet==='start'&&manifest.files['eggs/WA.flm'].packet==='eggs/WA'&&manifest.files.cursors.file,'the start\'s items are packed, the cursors are not');
  assert.deepEqual(fs.readdirSync(made.out).sort(),[...new Set([...Object.values(manifest.files),...Object.values(manifest.packets)].filter(row=>row.file).map(row=>row.file)),'manifest.json'].sort());
