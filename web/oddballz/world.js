@@ -50,7 +50,7 @@ import {bindOddballzPopBoxTunes} from './pop-box-tunes.js';
 import {bindOddballzToySettings} from './toy-settings.js';
 import {restoreOddballzKeptColours,restoreOddballzKeptPlaypen} from './kept-playpen.js';
 import {noticeOddballzCreatures} from './notice.js';
-import {createOddballzCreatureView,createOddballzShellView,createOddballzUnitLookup,exchangeOddballzLooseEyes,oddballzUnitBusy,oddballzUnits,tellOddballzCreatures,ODDBALLZ_UNITS_LIMIT} from './units.js';
+import {createOddballzCreatureView,createOddballzShellView,createOddballzUnitLookup,exchangeOddballzLooseEyes,oddballzUnitBusy,oddballzUnits,oddballzUnitWithCat,oddballzUnitWithEgg,rememberOddballzUnit,rememberOddballzUnitList,tellOddballzCreatures,ODDBALLZ_UNITS_LIMIT} from './units.js';
 import {oddballzAttachedSprite,oddballzCopiesOf,oddballzMindToy,oddballzToyAtHome,oddballzToyOf,oddballzToyOffer,oddballzToySprites,oddballzToysLike,
  ODDBALLZ_COPY_SLOTS,ODDBALLZ_TOY_WAIT,ODDBALLZ_TOYS_MOST} from './toy-copies.js';
 const s16=v=>(v<<16)>>16;
@@ -209,8 +209,8 @@ export function createOddballzWorld(scene,stage,random,{readLocalTime=()=>new Da
   learned:scene.creatureProfiles?.learned??new Map(),
   paint:scene.creatureProfiles?.paint??new Map()
  }});
- Object.defineProperty(world,'units',{value:[world],writable:true,configurable:true});
- Object.defineProperty(world,'allUnits',{value:[world],writable:true,configurable:true});
+ Object.defineProperty(world,'units',{value:rememberOddballzUnitList([world]),writable:true,configurable:true});
+ Object.defineProperty(world,'allUnits',{value:rememberOddballzUnitList([world]),writable:true,configurable:true});
  Object.defineProperty(world,'unitEntries',{value:[],writable:true,configurable:true});
  Object.defineProperty(world,'touchedCat',{value:null,writable:true,configurable:true});
  // Port addition (toy-copies.js): the option, and how many copies of toys were made (none without the option). The
@@ -321,6 +321,7 @@ export function createOddballzWorld(scene,stage,random,{readLocalTime=()=>new Da
    return{x:spriteCenterHalf(r.right,r.left),y:spriteCenterHalf(r.bottom,r.top)};
   }};
  world.egg=createOddballzEgg(world.shelf);
+ rememberOddballzUnit(world);
  if(!scene.stageContents&&world.shelfSound?.defaultSounds){
   initializeOddballzEggSound(world,world.shelfSound.defaultSounds,world.shelfSound.soundContext);
  }
@@ -445,6 +446,7 @@ export function createOddballzWorld(scene,stage,random,{readLocalTime=()=>new Da
    for(const eye of world.cat.eyes){eye.eyeCat=world.cat;rebindOddballzFoodLookup(eye,type=>eyeUnit(world,eye).resolveSprite(type));}
   }
   world.allUnits[0]=view;world.units[0]=view;
+  rememberOddballzUnit(view);
   return view;
  }});
  if(scene.stageContents){
@@ -510,15 +512,15 @@ function bindWorld(w,retainTrace){
   if(w.allUnits.length>1&&(type===12||type===13)&&w.cat.eyes)return w.cat.eyes[type-12];
   if(w.allUnits.length>1){
    // Every other type has one sprite, so the search is done once for a type: with many creatures the list is
-   // several hundred sprites long and every creature asks many times an update. Only a sprite that was found is
-   // kept, and everything kept is dropped whenever a sprite joins or leaves either list (their order may change;
-   // the first sprite of a type that has only one does not).
+   // several hundred sprites long and every creature asks many times an update. Misses are cached as null so
+   // repeated probes of absent types do not rescan; everything kept is dropped whenever a sprite joins or leaves
+   // either list (their order may change; the first sprite of a type that has only one does not).
    const size=w.list.length+w.secondarySprites.length;
    if(size!==spritesListed){spritesByType.clear();spritesListed=size;}
    let found=spritesByType.get(type);
    if(found===undefined){
-    found=w.list.find(s=>s.type===type)??w.secondarySprites.find(s=>s.type===type);
-    if(found)spritesByType.set(type,found);
+    found=w.list.find(s=>s.type===type)??w.secondarySprites.find(s=>s.type===type)??null;
+    spritesByType.set(type,found);
    }
    return found??(w.cat.eyes?w.cat.eyes[0]:w.list.find(s=>s.type===12))??null;
   }
@@ -772,7 +774,7 @@ function bindCreature(w,on=w){
 // (1120:0063) and shape words, its own selected egg, then 0fcf and the egg state. The egg sprites share the first
 // one's sound owner. The stage's start-up hunger (10c0:4a4d) is the program's start, not this creature's.
 // The unit of the creature an eye belongs to (units.js: the eyes).
-const eyeUnit=(world,eye)=>world.allUnits.find(unit=>unit.cat===eye.eyeCat)??world.allUnits[0];
+const eyeUnit=(world,eye)=>oddballzUnitWithCat(world.allUnits,eye.eyeCat)??world.allUnits[0];
 function addCreatureUnit(world){
  const {scene,random}=world;
  if(world.allUnits[0]===world)world.splitFirstUnit();
@@ -805,12 +807,12 @@ function addCreatureUnit(world){
  });
  if(device)device.field6a5c=rowsInUse;
  world.list.unshift(view.egg,view.cat);world.allUnits.push(view);
+ rememberOddballzUnit(view);
  for(const eye of view.cat.eyes??[])startOddballzFood(eye);
  return view;
 }
 // The unit whose egg sprite, or whose creature, a sprite of the stage's list is (asked for every sprite each update).
-function unitOfEgg(units,owner){for(let i=0;i<units.length;i++)if(units[i].egg===owner)return units[i];}
-function unitOfCat(units,owner){for(let i=0;i<units.length;i++)if(units[i].cat===owner)return units[i];}
+const unitOfEgg=oddballzUnitWithEgg,unitOfCat=oddballzUnitWithCat;
 // A new unit is wanted when the left button goes down on an egg at home in the crate while every unit made so far
 // has its egg out and the crate allows another. Made only then, a playpen with one creature out never draws the 150
 // numbers of a second script sprite.
@@ -953,7 +955,7 @@ export function updateOddballzWorld(w,pointer){
  // Port addition (toy-copies.js): a press left over on the slot of a toy that is out takes a copy of it.
  if(w.toyCopies){const copy=offerToyCopy(w);if(copy)pointToy(copy,w);}
  // In play: the first unit always, another while its egg is out of the crate (from the press that took it).
- if(!alone)units=w.units=every.filter((unit,i)=>i===0||oddballzUnitBusy(unit));
+ if(!alone)units=w.units=rememberOddballzUnitList(every.filter((unit,i)=>i===0||oddballzUnitBusy(unit)));
  // Shelf +f4 (1150:1cf4) slides before the cover and funnel checks.
  const beforeX=w.place.x,beforeY=w.place.y;
  updateOddballzSprite(w.shelf,w.shell,w.stage,w.random);

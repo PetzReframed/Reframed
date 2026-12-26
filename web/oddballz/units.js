@@ -12,6 +12,35 @@
 // The tests load this module from a file; a browser never does.
 const GUARDED=import.meta.url.startsWith('file:');
 import {oddballzHolds,oddballzToyFor} from './toy-copies.js';
+const catUnits=new WeakMap(),eggUnits=new WeakMap(),knownUnitLists=new WeakSet();
+export function rememberOddballzUnit(unit){
+ if(unit.cat)catUnits.set(unit.cat,unit);
+ if(unit.egg)eggUnits.set(unit.egg,unit);
+}
+export function rememberOddballzUnitList(units){
+ knownUnitLists.add(units);
+ return units;
+}
+function unitInKnownList(units,unit){
+ if(unit===undefined)return undefined;
+ const index=unit.unit??0;
+ if(index<units.length&&units[index]===unit)return unit;
+ let lo=0,hi=Math.min(index,units.length-1);
+ while(lo<=hi){
+  const mid=(lo+hi)>>1,d=(units[mid].unit??0)-index;
+  if(d===0)return units[mid]===unit?unit:undefined;
+  if(d<0)lo=mid+1;else hi=mid-1;
+ }
+ return undefined;
+}
+export function oddballzUnitWithEgg(units,owner){
+ if(knownUnitLists.has(units))return unitInKnownList(units,eggUnits.get(owner));
+ for(let i=0;i<units.length;i++)if(units[i].egg===owner)return units[i];
+}
+export function oddballzUnitWithCat(units,owner){
+ if(knownUnitLists.has(units))return unitInKnownList(units,catUnits.get(owner));
+ for(let i=0;i<units.length;i++)if(units[i].cat===owner)return units[i];
+}
 // The world's own words that a creature's routines write (the hand's claim in pointer.js, states.js, cat-attachment.js
 // and the egg; the grab wait; the Light Switch pressed by a creature). An assignment through a view would make a
 // field on the view and leave the world's as it was, so on a view these three pass on to the world.
@@ -94,7 +123,7 @@ export function oddballzCreatureFor(w,toy){
  if(w.unit!==undefined||!w.units)return w;
  const units=w.units;
  // An eye's creature, also while that creature is home in its egg and its unit not in play.
- if(toy?.eyeCat&&w.allUnits?.length>1){const unit=w.allUnits.find(made=>made.cat===toy.eyeCat);if(unit)return unit;}
+ if(toy?.eyeCat&&w.allUnits?.length>1){const unit=oddballzUnitWithCat(w.allUnits,toy.eyeCat);if(unit)return unit;}
  if(units.length===1||!toy)return units[0];
  for(const unit of units){const cat=unit.cat;if(oddballzHolds(cat,toy)||toy.holder===cat||toy.eyeCat===cat||cat.lickingLocopop===toy)return unit;}
  let best=units[0],least=Infinity;const at=toy.middle;
@@ -133,7 +162,11 @@ export function oddballzEyesOf(w,type){
  return eyes.length?eyes:null;
 }
 // The unit of a creature or an egg that such a scan met.
-export const oddballzUnitOf=(w,sprite)=>oddballzUnits(w).find(unit=>unit.cat===sprite||unit.egg===sprite)??oddballzCreatureFor(w,sprite);
+export function oddballzUnitOf(w,sprite){
+ const units=oddballzUnits(w);
+ if(knownUnitLists.has(units))return oddballzUnitWithCat(units,sprite)??oddballzUnitWithEgg(units,sprite)??oddballzCreatureFor(w,sprite);
+ return units.find(unit=>unit.cat===sprite||unit.egg===sprite)??oddballzCreatureFor(w,sprite);
+}
 // OddLove with several out (port addition: a creature of the same type can be the love). The original plays its
 // OddLove event (171) at a hatch when the new creature's OddLove breed (its LNZ's [OddLove Breed Name]) is the breed
 // of the creature that was out before it (10d8:0626). Here a creature's love is also a creature out beside it of
