@@ -4,7 +4,6 @@ import { play } from "./player.js";
 import { createPlayerFrame, frameHeight, playerDesign, websiteLink } from "./frame.js";
 
 const byId = id => document.getElementById(id);
-const windowBox = document.querySelector("main");
 const drop = byId("drop"), status = byId("status"), result = byId("result");
 const copy = byId("copy"), download = byId("download"), code = document.querySelector("textarea");
 const details = byId("embed");
@@ -54,7 +53,6 @@ function updateFrame() {
   const pixels = size();
   const height = frameHeight(design.frame, pixels);
   byId("dimensions").textContent = pixels + " × " + height;
-  windowBox.style.setProperty("--window-width", Math.max(840, pixels + 436) + "px");
   stage.style.maxWidth = pixels + "px";
   stage.classList.toggle("transparent", design.background === "clear");
   byId("bar-colors").hidden = !["95", "98"].includes(design.frame);

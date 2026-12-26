@@ -211,7 +211,10 @@ export function compositeSceneFrame({
   const step = Math.max(1, outputScale);
 
   const placed = layers.map(layer => {
-    const shot = layer.shots[frameIndex % layer.shots.length];
+    const shotCount = layer.shots.length;
+    const offset = (((Math.trunc(layer.frameOffset) || 0) % shotCount) + shotCount) % shotCount;
+    const shotIndex = layer.paused ? offset : (offset + frameIndex) % shotCount;
+    const shot = layer.shots[shotIndex];
     const s = (layer.scale ?? 1) * outputScale;
     const bw = layer.bounds.right - layer.bounds.left;
     const bh = layer.bounds.bottom - layer.bounds.top;

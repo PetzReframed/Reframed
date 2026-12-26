@@ -638,3 +638,42 @@ test("inspectUploadedCloth reads a PE32 .clo module with CLZ and string table re
   assert.equal(item.clzName, "TESTHAT");
   assert.throws(() => inspectUploadedCloth(new Uint8Array(64), "bad.clo"));
 });
+
+test("compositeSceneFrame supports independent per-pet frame offsets and paused holds", () => {
+  const solidShot = (r, g, b) => {
+    const rgba = new Uint8ClampedArray(2 * 2 * 4);
+    for (let i = 0; i < 4; i++) rgba.set([r, g, b, 255], i * 4);
+    return { width: 2, height: 2, rgba, origin: { x: 0, y: 0 } };
+  };
+  const pet1 = {
+    id: 1,
+    shots: [solidShot(200, 10, 10), solidShot(10, 200, 10), solidShot(10, 10, 200)],
+    bounds: { left: 0, top: 0, right: 2, bottom: 2 },
+    x: 2,
+    y: 4,
+    scale: 1,
+    frameOffset: 1,
+    paused: true,
+  };
+  const pet2 = {
+    id: 2,
+    shots: [solidShot(240, 200, 0), solidShot(0, 200, 240)],
+    bounds: { left: 0, top: 0, right: 2, bottom: 2 },
+    x: 6,
+    y: 4,
+    scale: 1,
+    frameOffset: 1,
+    paused: false,
+  };
+
+  // On scene frame 0: pet1 is paused at frame 1 (green), pet2 starts at offset 1 (cyan).
+  const f0 = compositeSceneFrame({ width: 8, height: 6, background: "transparent", layers: [pet1, pet2], frameIndex: 0 });
+  const px = (frame, x, y) => [...frame.rgba.slice((y * 8 + x) * 4, (y * 8 + x) * 4 + 4)];
+  assert.deepEqual(px(f0, 1, 2), [10, 200, 10, 255]);
+  assert.deepEqual(px(f0, 5, 2), [0, 200, 240, 255]);
+
+  // On scene frame 1: pet1 stays paused on frame 1 (green), while pet2 advances to frame (1+1)%2 = 0 (yellow).
+  const f1 = compositeSceneFrame({ width: 8, height: 6, background: "transparent", layers: [pet1, pet2], frameIndex: 1 });
+  assert.deepEqual(px(f1, 1, 2), [10, 200, 10, 255]);
+  assert.deepEqual(px(f1, 5, 2), [240, 200, 0, 255]);
+});

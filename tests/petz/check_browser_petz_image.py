@@ -210,6 +210,15 @@ def run_check(out_dir: Path | None = None) -> None:
                         timeout=30000,
                     )
                     assert page.locator('#placement').is_visible()
+                    assert page.locator('#playback-pet').is_visible()
+                    assert page.locator('#toggle-play-all').is_visible()
+                    page.locator('#next-frame').click()
+                    assert page.locator('#toggle-play').inner_text() == 'Play'
+                    assert page.locator('#toggle-play-all').inner_text() == 'Pause all'
+                    page.locator('#pet-list .pet-select').first.click()
+                    assert page.locator('#toggle-play').inner_text() == 'Pause'
+                    page.locator('#pet-list .pet-select').nth(1).click()
+                    page.locator('#toggle-play').click()
 
                     # Drag the active pet directly on the canvas and verify its X/Y coordinates move.
                     page.locator('#canvas').scroll_into_view_if_needed()

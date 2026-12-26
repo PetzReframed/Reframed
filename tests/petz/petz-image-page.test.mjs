@@ -47,7 +47,7 @@ test("Petz Image Maker exposes multi-pet tabs, clothes, wallpapers, playscenes, 
     "background", "bg-color", "wallpaper", "playscene", "playscene-variant", "playscene-fixture", "bg-image", "remove-bg-image",
     "placement", "pet-scale", "pet-x", "pet-y", "center-pet",
     "scale", "speed-preset", "delay", "shadow",
-    "stage", "canvas", "toggle-play", "prev-frame", "next-frame", "format", "download",
+    "stage", "canvas", "playback-pet", "toggle-play", "prev-frame", "next-frame", "toggle-play-all", "format", "download",
   ]) {
     assert.ok(ids.has(required), "Missing control #" + required);
   }
@@ -69,15 +69,16 @@ test("Petz Image Maker exposes multi-pet tabs, clothes, wallpapers, playscenes, 
   assert.deepEqual(bgValues, ["transparent", "solid", "tile", "playscene", "image"]);
 });
 
-test("Petz Image Maker keeps a fixed anchored desktop layout without shifting controls or stretching the canvas", () => {
+test("Petz Image Maker and Petz Player dock controls to the left edge of the browser without shifting or stretching", () => {
   const imageApp = read("petz/image/app.js");
   const playerCss = read("petz/player/style.css");
   const playerApp = read("petz/player/generator.js");
-  assert.match(css, /main\s*\{\s*max-width:\s*1480px;\s*\}/);
-  assert.match(css, /\.workspace\s*\{[^}]*grid-template-columns:\s*360px\s+minmax\(0,\s*1fr\);/);
+  for (const sheet of [css, playerCss]) {
+    assert.match(sheet, /main\s*\{[^}]*max-width:\s*none;[^}]*width:\s*100%;[^}]*margin:\s*0;/);
+    assert.match(sheet, /\.workspace\s*\{[^}]*grid-template-columns:\s*360px\s+minmax\(0,\s*1fr\);/);
+  }
   assert.doesNotMatch(imageApp, /--window-width/);
-  assert.match(playerCss, /main\s*\{\s*max-width:\s*var\(--window-width,\s*840px\);/);
-  assert.match(playerApp, /--window-width/);
+  assert.doesNotMatch(playerApp, /--window-width/);
   assert.doesNotMatch(imageApp, /canvas\.style\.height\s*=/);
   assert.match(css, /#canvas\s*\{[^}]*max-width:\s*100%;[^}]*height:\s*auto;/);
 });

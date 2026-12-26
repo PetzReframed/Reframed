@@ -215,6 +215,8 @@ self.onmessage = async ({ data }) => {
             x: spec.x,
             y: spec.y,
             scale: spec.scale,
+            frameOffset: spec.frameOffset ?? 0,
+            paused: Boolean(spec.paused),
           });
         }
         if (!layers.length) throw Error("Add at least one pet before downloading a GIF.");

@@ -28,7 +28,7 @@ The page is also available directly at `/tools/petz-image/` when the game choose
    In Playscene, My picture or multi-pet scenes, drag pets directly on the preview canvas or use **Pet size**, **Position X**, **Position Y** and **Center pet** to place them.
    On transparent, solid or wallpaper backgrounds, choose an output pixel scale from **1×** to **4×**.
    Adjust playback speed (default 20 fps, the original game rate) and toggle **Ground shadow**.
-7. Use **Pause**, **Previous frame** and **Next frame** to inspect or pick an exact frame.
+7. Use **Pause**, **Previous frame** and **Next frame** to control the selected pet's frame independently (or **Pause all** / **Play all** when several pets are loaded).
 8. Under **Download**, choose **GIF (animated)**, **PNG (still)** or **JPEG XL (still)** and press **Download**.
 
 ## Hex options

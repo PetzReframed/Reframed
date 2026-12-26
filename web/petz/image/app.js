@@ -44,10 +44,12 @@ const stage = byId("stage");
 const canvas = byId("canvas");
 const ctx = canvas.getContext("2d");
 const playback = byId("playback");
+const playbackPet = byId("playback-pet");
 const togglePlay = byId("toggle-play");
 const prevFrame = byId("prev-frame");
 const nextFrame = byId("next-frame");
 const frameCounter = byId("frame-counter");
+const togglePlayAll = byId("toggle-play-all");
 const download = byId("download");
 
 const animationFieldset = byId("animation");
@@ -158,7 +160,6 @@ let lastHitBoxes = [];
 let previewBuffer = null;
 let previewImageData = null;
 let frameIndex = 0;
-let playing = true;
 let rafId = null;
 let lastFrameTime = 0;
 let dragState = null;
@@ -239,6 +240,23 @@ function stopPlayback() {
   }
 }
 
+function petCurrentFrame(entry) {
+  const count = entry?.render?.shots?.length ?? 0;
+  if (!count) return 0;
+  const offset = (((Math.trunc(entry.anim.frameOffset) || 0) % count) + count) % count;
+  return entry.anim.paused ? offset : (offset + frameIndex) % count;
+}
+
+function anyPetPlaying() {
+  return readyPets().some(entry => !entry.anim.paused && entry.render.shots.length > 1);
+}
+
+function playbackTargetPet() {
+  const current = activePet();
+  if (current?.render && !current.error) return current;
+  return readyPets()[0] ?? null;
+}
+
 function sceneLayers() {
   return readyPets().map(entry => ({
     id: entry.id,
@@ -247,20 +265,23 @@ function sceneLayers() {
     x: entry.placement.x,
     y: entry.placement.y,
     scale: usingFixedBackdrop() || readyPets().length > 1 ? entry.placement.scale : 1,
+    frameOffset: entry.anim.frameOffset,
+    paused: entry.anim.paused,
   }));
 }
 
 function computeSceneMetrics() {
   const layers = sceneLayers();
+  const playingCounts = layers.filter(l => !l.paused).map(l => l.shots.length);
+  const frameCount = playingCounts.length ? computeSceneFrameCount(playingCounts) : 1;
   const backdrop = activeBackdrop();
   if (backdrop) {
-    const frameCount = layers.length ? computeSceneFrameCount(layers.map(l => l.shots.length)) : 1;
     return {
       width: backdrop.width,
       height: backdrop.height,
       originX: 0,
       originY: 0,
-      frameCount,
+      frameCount: layers.length ? frameCount : 1,
       outputScale: 1,
       exportScale: 1,
       hasPets: layers.length > 0,
@@ -274,7 +295,7 @@ function computeSceneMetrics() {
     height: bounds.height,
     originX: bounds.left,
     originY: bounds.top,
-    frameCount: computeSceneFrameCount(layers.map(l => l.shots.length)),
+    frameCount,
     outputScale: 1,
     exportScale: scale,
     hasPets: true,
@@ -309,6 +330,33 @@ function drawSelectionOutline(box) {
   ctx.strokeStyle = "rgba(0, 60, 145, 0.95)";
   ctx.strokeRect(x, y, w, h);
   ctx.restore();
+}
+
+function syncPlaybackUi() {
+  const ready = readyPets();
+  const target = playbackTargetPet();
+  if (!target) {
+    playback.hidden = true;
+    return;
+  }
+  playback.hidden = false;
+  const multi = ready.length > 1;
+  playbackPet.hidden = !multi;
+  if (multi) {
+    playbackPet.textContent = `${target.name}:`;
+    playbackPet.title = target.name;
+  }
+  const count = target.render.shots.length;
+  const cur = petCurrentFrame(target);
+  togglePlay.textContent = target.anim.paused ? "Play" : "Pause";
+  frameCounter.textContent = `Frame ${cur + 1} / ${count}`;
+  prevFrame.disabled = nextFrame.disabled = togglePlay.disabled = count <= 1;
+  togglePlayAll.hidden = !multi;
+  if (multi) {
+    const anyMultiFrame = ready.some(entry => entry.render.shots.length > 1);
+    togglePlayAll.disabled = !anyMultiFrame;
+    togglePlayAll.textContent = anyPetPlaying() ? "Pause all" : "Play all";
+  }
 }
 
 function drawSceneFrame(index) {
@@ -356,13 +404,11 @@ function drawSceneFrame(index) {
   canvas.hidden = false;
   canvas.classList.toggle("draggable", canMovePets());
   status.hidden = true;
-  playback.hidden = !sceneMetrics.hasPets;
-  frameCounter.textContent = `Frame ${frameIndex + 1} / ${total}`;
-  prevFrame.disabled = nextFrame.disabled = togglePlay.disabled = total <= 1;
+  syncPlaybackUi();
 }
 
 function tick(now) {
-  if (!playing || !sceneMetrics || sceneMetrics.frameCount <= 1) {
+  if (!anyPetPlaying() || !sceneMetrics || sceneMetrics.frameCount <= 1) {
     rafId = null;
     return;
   }
@@ -379,8 +425,8 @@ function tick(now) {
 function startPlayback() {
   stopPlayback();
   lastFrameTime = 0;
-  togglePlay.textContent = playing ? "Pause" : "Play";
-  if (playing && sceneMetrics && sceneMetrics.frameCount > 1) rafId = requestAnimationFrame(tick);
+  syncPlaybackUi();
+  if (anyPetPlaying() && sceneMetrics && sceneMetrics.frameCount > 1) rafId = requestAnimationFrame(tick);
 }
 
 function updateDelayLabel() {
@@ -435,7 +481,11 @@ function updateDimensionsAndScale() {
     const duration = ((sceneMetrics.frameCount * delayCs()) / 100).toFixed(2);
     dimensions.textContent = `${outW} × ${outH} px · ${sceneMetrics.frameCount} frames · ${duration}s${updatingSuffix}`;
   } else {
-    dimensions.textContent = `${outW} × ${outH} px · Frame ${frameIndex + 1} / ${sceneMetrics.frameCount}${updatingSuffix}`;
+    const target = playbackTargetPet();
+    const framePart = readyPets().length === 1 && target
+      ? ` · Frame ${petCurrentFrame(target) + 1} / ${target.render.shots.length}`
+      : "";
+    dimensions.textContent = `${outW} × ${outH} px${framePart}${updatingSuffix}`;
   }
   canvas.style.width = outW + "px";
   canvas.style.removeProperty("height");
@@ -990,6 +1040,7 @@ function selectActivePet(id) {
   activePetId = id;
   renderPetList();
   syncControlsFromActivePet();
+  syncPlaybackUi();
   if (sceneMetrics) drawSceneFrame(frameIndex);
 }
 
@@ -1247,10 +1298,15 @@ function ensureWorker() {
         entry.renderPending = entry.renderDirty;
         entry.error = null;
         entry.render = data;
+        if (data.shots.length > 0) {
+          entry.anim.frameOffset = ((entry.anim.frameOffset % data.shots.length) + data.shots.length) % data.shots.length;
+        } else {
+          entry.anim.frameOffset = 0;
+        }
         if (!entry.placement.placed) placePetInitially(entry);
         renderPetList();
         if (entry.id === activePetId) syncPlacementControls();
-        if (readyPets().length === 1) frameIndex = 0;
+        if (readyPets().length === 1 && !entry.anim.paused) frameIndex = 0;
         refreshScene();
       }
       pumpRenderQueue();
@@ -1472,6 +1528,8 @@ function addPets(fileList) {
         roll: 0,
         expression: "portrait",
         blink: true,
+        paused: false,
+        frameOffset: 0,
       },
       placement: { x: 0, y: 0, scale: 1, mode: "auto", placed: false },
     };
@@ -1950,20 +2008,54 @@ delayInput.oninput = () => {
   updateDimensionsAndScale();
 };
 
+function stepActivePetFrame(delta) {
+  const target = playbackTargetPet();
+  if (!target) return;
+  const count = target.render.shots.length;
+  if (count <= 1) return;
+  const current = petCurrentFrame(target);
+  target.anim.frameOffset = (((current + delta) % count) + count) % count;
+  target.anim.paused = true;
+  drawSceneFrame(frameIndex);
+  startPlayback();
+  updateDimensionsAndScale();
+}
+
 togglePlay.onclick = () => {
-  playing = !playing;
+  const target = playbackTargetPet();
+  if (!target) return;
+  const count = target.render.shots.length;
+  if (count <= 1) return;
+  if (target.anim.paused) {
+    target.anim.frameOffset = (((target.anim.frameOffset - frameIndex) % count) + count) % count;
+    target.anim.paused = false;
+  } else {
+    target.anim.frameOffset = petCurrentFrame(target);
+    target.anim.paused = true;
+  }
+  drawSceneFrame(frameIndex);
   startPlayback();
-};
-prevFrame.onclick = () => {
-  playing = false;
-  startPlayback();
-  drawSceneFrame(frameIndex - 1);
   updateDimensionsAndScale();
 };
-nextFrame.onclick = () => {
-  playing = false;
+prevFrame.onclick = () => stepActivePetFrame(-1);
+nextFrame.onclick = () => stepActivePetFrame(1);
+togglePlayAll.onclick = () => {
+  const ready = readyPets();
+  if (!ready.length) return;
+  const pauseAll = anyPetPlaying();
+  for (const entry of ready) {
+    const count = entry.render.shots.length;
+    if (count <= 1) continue;
+    if (pauseAll) {
+      entry.anim.frameOffset = petCurrentFrame(entry);
+      entry.anim.paused = true;
+    } else if (entry.anim.paused) {
+      entry.anim.frameOffset = (((entry.anim.frameOffset - frameIndex) % count) + count) % count;
+      entry.anim.paused = false;
+    }
+  }
+  drawSceneFrame(frameIndex);
   startPlayback();
-  drawSceneFrame(frameIndex + 1);
   updateDimensionsAndScale();
 };
 
@@ -2059,7 +2151,14 @@ download.onclick = async () => {
       playsceneVariant: playSpec?.variant ?? null,
       playsceneFixture: playSpec?.fixture || "band",
       bgImage: photoCopy,
-      layers: layers.map(layer => ({ id: layer.id, x: layer.x, y: layer.y, scale: layer.scale })),
+      layers: loaded.map(entry => ({
+        id: entry.id,
+        x: entry.placement.x,
+        y: entry.placement.y,
+        scale: usingFixedBackdrop() || loaded.length > 1 ? entry.placement.scale : 1,
+        frameOffset: petCurrentFrame(entry),
+        paused: entry.anim.paused,
+      })),
       frameCount: sceneMetrics.frameCount,
       shadow: shadowCheck.checked,
       shadowMode: bgMode === "transparent" ? "stipple" : "blend",
