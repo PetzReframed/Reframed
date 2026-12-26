@@ -313,7 +313,7 @@ function layeredRecords(form, records, layers) {
     const pair = layers[i];
     if (!pair) continue;
     let entry = formLayers[pair];
-    if (entry === undefined) continue;
+    if (entry == null) continue;
     if (typeof entry === "string") entry = formLayers[pair] = unpackLayer(entry);
     if (!entry.length) continue;
     if (layered === records) layered = records.slice();

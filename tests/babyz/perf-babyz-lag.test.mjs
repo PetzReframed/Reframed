@@ -435,7 +435,7 @@ test("pictureMarkup and bindLiveModels reuse single-pass projection with identic
     attached: {4: [1, 5, -3, 2]},
     eyes: [{eye: 2, iris: 3}],
     lines: [line(0, 1, 60, 1), line(1, 2, 75, 0)],
-    layers: {"1:2": [[0, 3, -2, 1], [2, -1, 2, 0]]},
+    layers: {"1:2": [[0, 3, -2, 1], [2, -1, 2, 0]], "2:3": null},
     frames: {
       10: {frame: [[0, 0, 8, 0, 0, 0], [10, -4, 2, 12, -8, 4], [4, -12, -4, 0, 0, 0], [6, -12, -5, 0, 0, 0]]},
       11: {frame: [[2, 1, 4, 0, 0, 0], [8, -2, 6, -10, 16, 0], [3, -11, -5, 0, 0, 0], [4, -12, -6, 0, 0, 0]]},
@@ -450,7 +450,7 @@ test("pictureMarkup and bindLiveModels reuse single-pass projection with identic
     [1, "front", true],
     [[0, 1], {0: "over-toy", 1: "over-tray"}, false],
   ]) {
-    const picture = drawBabyFrame({...baby, outline: true}, 10, null, 24, overBall, "1:2", null, true);
+    const picture = drawBabyFrame({...baby, outline: true}, 10, null, 24, overBall, "1:2 2:3", null, true);
     assert.equal(
       pictureMarkup(picture, {dx: -4, dy: 3, clipId: "eye-check", lookAtUser, overId}),
       referencePictureMarkup(picture, {dx: -4, dy: 3, clipId: "eye-check", lookAtUser, overId}),
@@ -499,10 +499,10 @@ test("pictureMarkup and bindLiveModels reuse single-pass projection with identic
     else globalThis.MutationObserver = savedObserver;
   }
 
-  Object.assign(place.attributes, {href: "#pose-a", "data-turn": "32", "data-layers": "1:2"});
+  Object.assign(place.attributes, {href: "#pose-a", "data-turn": "32", "data-layers": "1:2 2:3"});
   listeners["babyz-baby-frame"]({detail: {place}});
-  const expectedFirst = drawBabyFrame(baby, 10, babyDepthOrder(baby), 32, null, "1:2");
-  const expectedFirstAttrs = liveFrameAttributes(baby, 10, baby.ballPoints, 32, "1:2", null, expectedFirst.depthOrder.order);
+  const expectedFirst = drawBabyFrame(baby, 10, babyDepthOrder(baby), 32, null, "1:2 2:3");
+  const expectedFirstAttrs = liveFrameAttributes(baby, 10, baby.ballPoints, 32, "1:2 2:3", null, expectedFirst.depthOrder.order);
   assert.equal(elements["pose-a"].innerHTML,
                referencePictureMarkup(expectedFirst, {dx: -4, dy: 3, clipId: "live-eye-pose-a"}));
   for (const [key, value] of Object.entries(expectedFirstAttrs)) {
@@ -511,7 +511,7 @@ test("pictureMarkup and bindLiveModels reuse single-pass projection with identic
 
   // Read-ahead alignment computes attributes without painting markup.
   listeners["babyz-baby-frame"]({detail: {place, read: "pose-b"}});
-  const expectedReadAttrs = liveFrameAttributes(baby, 11, baby.ballPoints, 32, "1:2");
+  const expectedReadAttrs = liveFrameAttributes(baby, 11, baby.ballPoints, 32, "1:2 2:3");
   assert.equal(elements["pose-b"].innerHTML, "");
   for (const [key, value] of Object.entries(expectedReadAttrs)) {
     assert.equal(elements["pose-b"].attributes[key], value, key);
