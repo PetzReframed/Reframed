@@ -69,13 +69,14 @@ test("Petz Image Maker exposes multi-pet tabs, clothes, wallpapers, playscenes, 
   assert.deepEqual(bgValues, ["transparent", "solid", "tile", "playscene", "image"]);
 });
 
-test("Petz Image Maker and Petz Player expand the window box for wide previews without stretching the canvas", () => {
+test("Petz Image Maker keeps a fixed anchored desktop layout without shifting controls or stretching the canvas", () => {
   const imageApp = read("petz/image/app.js");
   const playerCss = read("petz/player/style.css");
   const playerApp = read("petz/player/generator.js");
-  assert.match(css, /main\s*\{\s*max-width:\s*var\(--window-width,\s*840px\);/);
+  assert.match(css, /main\s*\{\s*max-width:\s*1480px;\s*\}/);
+  assert.match(css, /\.workspace\s*\{[^}]*grid-template-columns:\s*360px\s+minmax\(0,\s*1fr\);/);
+  assert.doesNotMatch(imageApp, /--window-width/);
   assert.match(playerCss, /main\s*\{\s*max-width:\s*var\(--window-width,\s*840px\);/);
-  assert.match(imageApp, /--window-width/);
   assert.match(playerApp, /--window-width/);
   assert.doesNotMatch(imageApp, /canvas\.style\.height\s*=/);
   assert.match(css, /#canvas\s*\{[^}]*max-width:\s*100%;[^}]*height:\s*auto;/);

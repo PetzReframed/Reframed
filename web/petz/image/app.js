@@ -21,7 +21,6 @@ import {
 } from "./scene.js";
 
 const byId = id => document.getElementById(id);
-const windowBox = document.querySelector("main");
 const drop = byId("drop");
 const petInput = byId("pet");
 const filenameLabel = byId("filename");
@@ -419,11 +418,9 @@ function updateDimensionsAndScale() {
     dimensions.textContent = backdrop ? `${backdrop.width} × ${backdrop.height} px` : "";
     download.disabled = true;
     if (!backdrop) {
-      windowBox.style.removeProperty("--window-width");
       canvas.style.removeProperty("width");
       canvas.style.removeProperty("height");
     } else {
-      windowBox.style.setProperty("--window-width", Math.max(840, backdrop.width + 470) + "px");
       canvas.style.width = backdrop.width + "px";
       canvas.style.removeProperty("height");
     }
@@ -440,7 +437,6 @@ function updateDimensionsAndScale() {
   } else {
     dimensions.textContent = `${outW} × ${outH} px · Frame ${frameIndex + 1} / ${sceneMetrics.frameCount}${updatingSuffix}`;
   }
-  windowBox.style.setProperty("--window-width", Math.max(840, outW + 470) + "px");
   canvas.style.width = outW + "px";
   canvas.style.removeProperty("height");
 

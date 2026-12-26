@@ -6,7 +6,7 @@
     },
     {
       "type": "fix",
-      "message": "Petz Image Maker now matches Reframed's room names (including Snow, Circus, South Seas and Intro travel rooms), updates Camera & pose angles cleanly without queuing stale renders, and fixes the JPEG XL (still) label."
+      "message": "Petz Image Maker now matches Reframed's room names (including Snow, Circus, South Seas and Intro travel rooms), updates Camera & pose angles cleanly without queuing stale renders, keeps the controls anchored while resizing pets or previews, and fixes the JPEG XL (still) label."
     }
   ]
 }
