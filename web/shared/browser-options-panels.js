@@ -7,7 +7,7 @@
 // sound: {snapshot(), apply(values), backgroundMute?, checks?} with soundChannels, the game's categories ({id, key}; the
 // row's text is soundOptions.channel.<id>, or the channel's own labelKey). checks: a game's own check boxes after the
 // background mute, each {labelKey, enabled(), set(value)}: set at once as the background mute is, put back by Cancel
-// (Oddballz: "Mute Oddballz in their eggs"; Petz 5 has none).
+// (Oddballz: "Mute intro" and "Mute Oddballz in their eggs"; Petz 5 has none).
 // panels: {kind: {title(), closeLabel?(), build(panel, tools)}}; tools are this module's node, button, input, run,
 // enabled, footer, close and isActive.
 // OK, X and Escape keep the current choices. Only Cancel rolls back a preview.

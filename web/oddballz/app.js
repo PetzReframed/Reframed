@@ -1159,35 +1159,52 @@ export const oddballzMenuBarOf=doc=>oddballzMenubars.get(doc)?.menuBar??null;
 // The panel has no Play Sound Effects box (the levels and Mute
 // already say it): retireOddballzSoundEffectsChoice. The game runs on under the panel, and a press beside it is the
 // playpen's (style.css lets it through the panel's layer).
-// eggVoices (createOddballzNoCreatureMute) adds Oddballz's own box after those, "Mute Oddballz in their eggs", through
-// the panel's checks: set at once and put back by Cancel, as the background mute is.
-export function bindOddballzSoundOptions(doc,t,sound,backgroundMute=null,signal=null,eggVoices=null,viewer=null){
+// introVoices (createOddballzIntroMute) and eggVoices (createOddballzNoCreatureMute) add Oddballz's own boxes after
+// those, "Mute intro" and "Mute Oddballz in their eggs", through the panel's checks: set at once and put back by
+// Cancel, as the background mute is.
+export function bindOddballzSoundOptions(doc,t,sound,backgroundMute=null,signal=null,eggVoices=null,viewer=null,introVoices=null){
  const control=doc.getElementById('oddballz-sound'),container=doc.getElementById('oddballz-window')?.parentElement;
  if(!control||!sound||!container?.ownerDocument)return null;
+ const checks=[];
+ if(introVoices)checks.push({labelKey:'oddballz.sound.muteIntro',enabled:()=>introVoices.enabled,set:value=>introVoices.set(value)});
+ if(eggVoices)checks.push({labelKey:'oddballz.sound.muteNoCreature',enabled:()=>eggVoices.enabled,set:value=>eggVoices.set(value)});
  const panels=createBrowserOptionsPanels({container,i18n:{t},soundChannels:ODDBALLZ_SOUND_CHANNELS,help:viewer?.panelHelp,
   sound:{snapshot:()=>sound.snapshot(),apply:levels=>sound.apply(levels),subscribe:listener=>sound.subscribe?.(listener),backgroundMute:backgroundMute&&{enabled:()=>backgroundMute.enabled,set:value=>backgroundMute.set(value),allowed:()=>true},
-   checks:eggVoices?[{labelKey:'oddballz.sound.muteNoCreature',enabled:()=>eggVoices.enabled,set:value=>eggVoices.set(value)}]:[]}});
+   checks}});
  control.addEventListener('click',()=>void panels.open('sound'));
  signal?.addEventListener('abort',()=>panels.dispose());
  control.hidden=false;
  return panels;
 }
-// Sound Options' "Mute Oddballz in their eggs" (port addition): it mutes the random Oddballz noises that play while
-// no Oddball is in the room. Off by default, kept in Oddballz's preferences (storage: storage.js's). While
-// it is ticked, the Oddball kind of sound (the "Oddballz" slider's: files of an egg's own table) is not heard when it
-// starts while the creature is in its egg (states.js oddballzCatInEgg: the egg in the crate, in the hand, or wobbling):
-// the eggs' voices from the tray (cat-sound.js tickOddballzTrayVoices) and anything else the creature's table sounds
-// from inside the egg. The shelf, the toys, the food, the Pop Box's tunes and every sound from the hatch until the
-// creature is back in its egg are heard as without the box. Output only (shelf-sound.js
-// createOddballzPlaypenWaveOutput's eggVoices): the game starts, queues and stops every sound as it does without it.
-// world: a function giving the playpen's world once there is one. changed: the output's, told when the box changes.
+const oddballzAllInEgg=world=>{const w=world();return(w?.allUnits??[w]).every(unit=>Boolean(unit?.cat?.sm)&&oddballzCatInEgg(unit.cat));};
+// Sound Options' "Mute intro" (port addition): on by default, kept in Oddballz's preferences, and split out of "Mute
+// Oddballz in their eggs" below. While it is ticked, an Oddball sound started while every creature is in its egg is
+// not heard during the playpen's opening twelve-slot tray greeting (cat-sound.js initializeOddballzTrayVoices) or
+// while the Welcome window is open over the playpen. Once both are over, in-egg voices follow "Mute Oddballz in their
+// eggs" alone. Output only (shelf-sound.js createOddballzPlaypenWaveOutput's introVoices).
+export function createOddballzIntroMute(storage,world,welcomeOpen=()=>false){
+ const key='sound-intro-mute';let enabled=storage?.getItem(key)!=='false';
+ return{changed:null,get enabled(){return enabled;},
+  set(value){value=value===true;if(value===enabled)return;enabled=value;keepOddballzPreference(storage,key,String(value));this.changed?.();},
+  inIntro(){const w=world();return oddballzAllInEgg(world)&&(Boolean(w?.crate?.startupVoices&&!w.crate.out?.length)||welcomeOpen()===true);}};
+}
+// Sound Options' "Mute Oddballz in their eggs" (port addition): it mutes the Oddballz noises that play during gameplay
+// while no Oddball is in the room, after the opening intro above. Off by default, kept in Oddballz's preferences
+// (storage: storage.js's). While it is ticked, the Oddball kind of sound (the "Oddballz" slider's: files of an egg's
+// own table) is not heard when it starts after the intro while every creature is in its egg (states.js oddballzCatInEgg:
+// the egg in the crate, in the hand, or wobbling): the eggs' voices from the tray (cat-sound.js tickOddballzTrayVoices)
+// and anything else the creature's table sounds from inside the egg. The shelf, the toys, the food, the Pop Box's tunes
+// and every sound from the hatch until the creature is back in its egg are heard as without the box. Output only
+// (shelf-sound.js createOddballzPlaypenWaveOutput's eggVoices): the game starts, queues and stops every sound as it
+// does without it. world: a function giving the playpen's world once there is one. changed: the output's, told when
+// the box changes.
 export function createOddballzNoCreatureMute(storage,world){
  const key='sound-no-creature-mute';let enabled=storage?.getItem(key)==='true';
  return{changed:null,get enabled(){return enabled;},
   set(value){value=value===true;if(value===enabled)return;enabled=value;keepOddballzPreference(storage,key,String(value));this.changed?.();},
   // Port addition (units.js): with several creatures the box is about a playpen where every one of them is in its
   // egg. Asked of the first creature alone, it silenced the others for as long as the first was back in its egg.
-  inEgg(){const w=world();return(w?.allUnits??[w]).every(unit=>Boolean(unit?.cat?.sm)&&oddballzCatInEgg(unit.cat));}};
+  inEgg:()=>oddballzAllInEgg(world)};
 }
 // Play Sound Effects, the original's General Options box (dialog 613 control 10064: Shell word +432, which 1018:1580
 // reads before it admits a sound; profile row 0x2b), is no longer a choice of the port: the word is always set (the
@@ -1737,7 +1754,8 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
  // gesture: the press that started the game (the page's start button). The sound output is made and woken in it, so
  // sound runs from the first update without another press; a browser that refuses is asked again at the next press.
  // Sound Options' levels are kept in Oddballz's own preferences; the background mute needs a page to watch.
- const soundLevels={eggVoices:createOddballzNoCreatureMute(oddballzPreferenceStorage(win),()=>soundWorld),storage:oddballzPreferenceStorage(win),backgroundMute:typeof win?.addEventListener==='function'&&typeof doc.addEventListener==='function'?createBrowserBackgroundMute({view:win,doc,storage:oddballzPreferenceStorage(win)}):null};
+ const preferences=oddballzPreferenceStorage(win),welcomeOpen=()=>doc.getElementById('oddballz-welcome-dialog')?.open===true;
+ const soundLevels={introVoices:createOddballzIntroMute(preferences,()=>soundWorld,welcomeOpen),eggVoices:createOddballzNoCreatureMute(preferences,()=>soundWorld),storage:preferences,backgroundMute:typeof win?.addEventListener==='function'&&typeof doc.addEventListener==='function'?createBrowserBackgroundMute({view:win,doc,storage:preferences}):null};
  if(gesture&&win)try{waveOutput=createOddballzPlaypenWaveOutput(win,soundLevels);waveOutput.activate(gesture);}catch{}
  function stop(error,duringPlay=false){
   if(stopped)return;
@@ -1971,7 +1989,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
   if(help){doc.getElementById('oddballz-help-topics').hidden=false;syncOddballzMenubar(doc);}
   const dispatchHelp=bindOddballzShelfHelp(playpen.world,help&&(()=>doc.getElementById('oddballz-help-topics').click()));
   bindOddballzCleanup(doc,playpen.world,()=>paint(playpen.draw(indexedSurface)));
-  bindOddballzSoundOptions(doc,t,waveOutput?.soundOptions,soundLevels.backgroundMute,lifetime.signal,soundLevels.eggVoices,help);
+  bindOddballzSoundOptions(doc,t,waveOutput?.soundOptions,soundLevels.backgroundMute,lifetime.signal,soundLevels.eggVoices,help,soundLevels.introVoices);
   const dispatchFullScreen=bindOddballzFullScreenCommand(playpen.world,doc,lifetime.signal);
   const dispatchMenuBar=bindOddballzMenuBarCommand(playpen.world,menuBar,t);
   popBoxPanel=bindOddballzPopBoxJukebox(doc,playpen.world,t,{sound:waveOutput?.soundOptions,storage:soundLevels.storage,signal:lifetime.signal});

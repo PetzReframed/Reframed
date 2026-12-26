@@ -37,6 +37,7 @@ import {setLocalStateAndAlign,setOddballzGlobal} from './states.js';
 export const ODDBALLZ_NOTICE=Object.freeze({wait:450,spread:451,walkWait:2400,walkSpread:2401,approach:50,range:900,walkRange:700,
  calm:Object.freeze([5,7,9,10,11,12,13,14,20,29,36,37,41]),walk:Object.freeze([5,7,9,10,11,12,13,29,36,37]),
  climbing:Object.freeze([16,17,18,19,20,27]),lookRate:3000});
+const CALM_STATES=new Set(ODDBALLZ_NOTICE.calm),WALK_STATES=new Set(ODDBALLZ_NOTICE.walk),CLIMBING_STATES=new Set(ODDBALLZ_NOTICE.climbing);
 const s16=value=>value<<16>>16;
 function draw(stream){stream.state=(Math.imul(stream.state,1103515245)+12345)>>>0;return stream.state>>>16&0x7fff;}
 // The next look (noticeWait) and the next walk (walkWait, with walkKind: 1 come nearer, 2 back away). Each counts
@@ -107,11 +108,11 @@ export function noticeOddballzCreatures(world,units){
   const other=free(cat)?nearest(units,cat,N.range):null;
   if(!other){stream.far++;continue;}
   const state=cat.gs.state;
-  if(walkDue&&N.walk.includes(state)&&!N.climbing.includes(cat.sm.state)&&!cat.attachedType){
-   const near=nearest(units,cat,N.walkRange);
-   if(near){walk(unit,near,stream,next=>setOddballzGlobal(unit,next));continue;}
+  if(walkDue&&WALK_STATES.has(state)&&!CLIMBING_STATES.has(cat.sm.state)&&!cat.attachedType){
+   const dx=other.middle.x-cat.middle.x,dy=other.middle.y-cat.middle.y;
+   if(dx*dx+dy*dy<=N.walkRange*N.walkRange){walk(unit,other,stream,next=>setOddballzGlobal(unit,next));continue;}
   }
-  if(lookDue&&N.calm.includes(state))look(unit,other,stream);
+  if(lookDue&&CALM_STATES.has(state))look(unit,other,stream);
   else stream.busy++;
  }
 }
