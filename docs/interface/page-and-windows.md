@@ -253,12 +253,15 @@ development-status sentence.
     [Scene travel](../petz/world/scene-travel.md#scene-travel-go-to-1)).
   The startup loading picture is gone once the first update has run. A failure
   hides it and shows the error message instead.
-- **Loading picture and indicator** (port addition). Startup across all three
-  games shows a 406 by 396 framed Reframed JPEG XL loading picture
-  (`web/petz/loading.jxl`, `web/oddballz/loading.jxl` and
+- **Loading picture and indicator** (port addition). Before startup and during
+  loading, all three games show a 406 by 396 framed Reframed JPEG XL loading
+  picture (`web/petz/loading.jxl`, `web/oddballz/loading.jxl` and
   `web/babyz/loading.jxl`, decoded through the shared picture codec
-  worker in `web/shared/browser-picture-keep.js`) with a classic white-bordered
-  bottom progress bar filled left-to-right in yellow behind centered black
+  worker in `web/shared/browser-picture-keep.js`). On the idle start screen,
+  the picture itself acts as the start button with `Load` written on its bottom
+  bar, falling back to the game icon button when no loading picture is supplied;
+  once pressed, the same frame stays in place while the classic white-bordered
+  bottom progress bar fills left-to-right in yellow behind centered black
   status text (`createBrowserGameFrame` in `web/shared/browser-game-page.js`).
   While total bytes are unknown or before byte events arrive, the yellow fill
   sweeps smoothly on the compositor (or pulses gently under reduced motion). In

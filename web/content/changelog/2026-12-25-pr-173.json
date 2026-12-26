@@ -2,7 +2,7 @@
   "changes": [
     {
       "type": "add",
-      "message": "Petz Reframed, Oddballz Reframed and Babyz Reframed now display classic framed Reframed loading pictures with a bottom progress bar during startup instead of the plain loading text and spinner."
+      "message": "Petz Reframed, Oddballz Reframed and Babyz Reframed now display classic framed Reframed loading pictures as both the start button (with a Load bar) and the startup progress screen instead of the plain icon button, loading text and spinner."
     },
     {
       "type": "fix",

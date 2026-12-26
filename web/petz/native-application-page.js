@@ -661,7 +661,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
    if(automatic!==true){await Promise.race([activateAudio().catch(()=>false),new Promise(done=>view.setTimeout(done,400))]);if(phase!=='loading')return;}
    if(view.__REFRAMED_DESKTOP__===true){void activateAudio();}
    else if(audio.state!=='running'){
-    phase='awaiting-audio';start.className='run-button';start.title='';start.textContent=t('audio.start');spinner.style.display='none';showProgress(t('audio.wait'));start.focus({preventScroll:true});
+    phase='awaiting-audio';start.className='run-button';start.removeAttribute?.('aria-label');start.title='';start.textContent=t('audio.start');spinner.style.display='none';showProgress(t('audio.wait'));start.focus({preventScroll:true});
     const running=await audioUnlock.waitUntilRunning();if(phase==='failed')return;if(!running)throw Error('Audio activation ended before startup.');
     phase='loading';runFace();spinner.style.display='';showProgress(t('progress.files'));
    }

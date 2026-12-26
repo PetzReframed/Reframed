@@ -75,7 +75,7 @@ function loadJxlPicture(url,fetchImpl,loadPictureKeeper){
  return pending;
 }
 
-function paintLoadingPicture(canvas,url,view,loadPictureKeeper){
+function paintLoadingPicture(canvas,url,view,loadPictureKeeper,onReady=null){
  const fetchImpl=typeof view?.fetch==='function'?view.fetch.bind(view):globalThis.fetch?.bind(globalThis);
  if(typeof fetchImpl!=='function'||typeof canvas?.getContext!=='function')return;
  const ImageDataCtor=view?.ImageData??globalThis.ImageData;
@@ -87,17 +87,33 @@ function paintLoadingPicture(canvas,url,view,loadPictureKeeper){
   canvas.width=image.width;canvas.height=image.height;
   ctx.putImageData(new ImageDataCtor(new Uint8ClampedArray(image.rgba.buffer,image.rgba.byteOffset,image.rgba.byteLength),image.width,image.height),0,0);
   canvas.dataset.loaded='true';
+  if(typeof onReady==='function'&&typeof canvas.toBlob==='function'&&typeof view?.URL?.createObjectURL==='function'){
+   canvas.toBlob(blob=>{
+    if(!blob)return;
+    const blobUrl=view.URL.createObjectURL(blob);
+    onReady(blobUrl);
+    view.addEventListener?.('pagehide',()=>{try{view.URL.revokeObjectURL?.(blobUrl);}catch{}},{once:true});
+   },'image/png');
+  }
  }).catch(()=>{});
 }
 
-export function createBrowserGameFrame(doc,{t,gameLabel,icon=null,loadingPicture=null,loadingBarBottom=null,loadingBarInset=null,loadPictureKeeper=null,fill=false}){
+export function createBrowserGameFrame(doc,{t,gameLabel,icon=null,loadingPicture=null,loadingBarBottom=null,loadingBarInset=null,loadLabel='Load',loadPictureKeeper=null,fill=false}){
  const view=doc.defaultView;
  const page=doc.createElement('main'),start=doc.createElement('button'),viewport=doc.createElement('div'),workspace=doc.createElement('div'),overlay=doc.createElement('div'),progress=doc.createElement('p');
- // The start button shows the game icon (web/icons, drawn by tools/petz/make_site_icons.py) in place of the word: the
- // page's sheet below (.run-icon) paints the icon as the button's background, hides the text and gives the button its
- // raised, pressable look. The word stays the button's text, so it keeps its name for screen readers, and is its tooltip.
- const runFace=()=>{start.className='run-button run-icon';start.title=t('action.run');start.textContent=t('action.run');};
+ // When a loading picture is provided, the start button itself displays that framed picture with a "Load" label
+ // on its bottom bar so starting the game transitions straight into loading progress without a layout jump.
+ // Without a loading picture, the button falls back to the raised game icon. In both cases the localized run word
+ // remains the button's text and accessible name, with no child nodes inside the button.
+ const runFace=()=>{
+  start.className='run-button run-icon';start.title=t('action.run');start.textContent=t('action.run');
+  if(loadingPicture){start.setAttribute('aria-label',t('action.run'));start.dataset.runSplash='true';start.dataset.runBarLabel=loadLabel;}
+ };
  start.type='button';runFace();if(icon)start.style.setProperty?.('--run-icon',`url(${icon})`);
+ if(loadingPicture){
+  if(loadingBarBottom)start.style.setProperty?.('--loading-bar-bottom',loadingBarBottom);
+  if(loadingBarInset)start.style.setProperty?.('--loading-bar-inset',loadingBarInset);
+ }
  progress.setAttribute('role','status');progress.setAttribute('aria-live','polite');progress.hidden=true;
  // Native scene maps and backdrop coordinates cover1024x768. Keep that logical
  // desktop fixed; the outer viewport scrolls when the browser is narrower.
@@ -122,7 +138,10 @@ export function createBrowserGameFrame(doc,{t,gameLabel,icon=null,loadingPicture
   bar.append(barFill);progress.append(picture,bar);
   if(loadingBarBottom)progress.style.setProperty?.('--loading-bar-bottom',loadingBarBottom);
   if(loadingBarInset)progress.style.setProperty?.('--loading-bar-inset',loadingBarInset);
-  paintLoadingPicture(picture,loadingPicture,view,loadPictureKeeper);
+  paintLoadingPicture(picture,loadingPicture,view,loadPictureKeeper,blobUrl=>{
+   start.style.setProperty?.('--run-splash-image',`url(${blobUrl})`);
+   start.dataset.runSplashLoaded='true';
+  });
  }
  function setLoading(text,{splash=Boolean(loadingPicture),fraction=null,bottom=false}={}){
   const useSplash=Boolean(splash&&loadingPicture);
@@ -156,7 +175,14 @@ export function createBrowserGameFrame(doc,{t,gameLabel,icon=null,loadingPicture
   +'[data-loading-mode="splash"] .petz-loading-label{position:absolute;left:calc(var(--loading-bar-inset,4.9%) + 6px);right:calc(var(--loading-bar-inset,4.9%) + 6px);bottom:var(--loading-bar-bottom,1.5%);height:17px;line-height:17px;display:block;color:#000;font:11px/17px Tahoma,"MS Sans Serif",sans-serif;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:2;pointer-events:none}'
   +'@media (prefers-reduced-motion:reduce){[data-loading-mode="splash"] .petz-loading-picture,[data-loading-mode="splash"] .petz-loading-fill{transition:none}[data-loading-mode="splash"][data-loading-progress="indeterminate"] .petz-loading-fill{width:100%;transform:none;will-change:opacity;animation:petz-loading-pulse 1.2s ease-in-out infinite alternate}}'
   +(view.__REFRAMED_DESKTOP__===true?'':'@media(max-width:1055px){[role=menubar] [role=menu] [role^=menuitem]{min-height:44px}}')
-  +'.run-button.run-icon{width:140px;height:128px;padding:0!important;font-size:0!important;color:transparent;background:var(--run-icon,url(/icons/icon-96.png)) center/96px 96px no-repeat,linear-gradient(#fffef4,#efe9cf)!important;image-rendering:pixelated;border:2px solid #1b1b1b;border-radius:16px;box-shadow:0 6px 0 #173b3d,0 12px 20px rgba(0,0,0,.3);transition:transform .08s,box-shadow .08s,filter .08s}.run-button.run-icon:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 8px 0 #173b3d,0 16px 24px rgba(0,0,0,.32);filter:brightness(1.05)}.run-button.run-icon:active:not(:disabled){transform:translateY(5px);box-shadow:0 1px 0 #173b3d,0 3px 6px rgba(0,0,0,.3)}.run-button.run-icon:focus-visible{outline:3px solid #ff0;outline-offset:4px}.run-button.run-icon:disabled{filter:grayscale(.7);opacity:.75;cursor:default}@media(prefers-reduced-motion:reduce){.run-button.run-icon{transition:none}}'
+  +'.run-button.run-icon{width:140px;height:128px;padding:0!important;font-size:0!important;color:transparent;background:var(--run-icon,url(/icons/icon-96.png)) center/96px 96px no-repeat,linear-gradient(#fffef4,#efe9cf)!important;image-rendering:pixelated;border:2px solid #1b1b1b;border-radius:16px;box-shadow:0 6px 0 #173b3d,0 12px 20px rgba(0,0,0,.3);transition:transform .08s,box-shadow .08s,filter .08s}.run-button.run-icon:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 8px 0 #173b3d,0 16px 24px rgba(0,0,0,.32);filter:brightness(1.05)}.run-button.run-icon:active:not(:disabled){transform:translateY(5px);box-shadow:0 1px 0 #173b3d,0 3px 6px rgba(0,0,0,.3)}.run-button.run-icon:focus-visible{outline:3px solid #ff0;outline-offset:4px}.run-button.run-icon:disabled{filter:grayscale(.7);opacity:.75;cursor:default}'
+  +'.run-button.run-icon[data-run-splash="true"]{position:relative;box-sizing:border-box;width:min(406px,100%,calc((100dvh - 32px) * 406 / 396));width:min(406px,100%,calc((100cqh - 24px) * 406 / 396));height:auto;aspect-ratio:406/396;border:1px solid #000;border-radius:0;overflow:hidden;background:var(--run-splash-image,none) center/100% 100% no-repeat,var(--run-icon,url(/icons/icon-96.png)) center/96px 96px no-repeat,#285b60!important;image-rendering:auto;box-shadow:0 6px 24px rgba(0,0,0,.45)}'
+  +'.run-button.run-icon[data-run-splash="true"]:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 10px 28px rgba(0,0,0,.5);filter:brightness(1.03)}'
+  +'.run-button.run-icon[data-run-splash="true"]:active:not(:disabled){transform:translateY(2px);box-shadow:0 3px 12px rgba(0,0,0,.45)}'
+  +'.run-button.run-icon[data-run-splash="true"]::after{content:attr(data-run-bar-label);position:absolute;left:var(--loading-bar-inset,4.9%);right:var(--loading-bar-inset,4.9%);bottom:var(--loading-bar-bottom,1.5%);height:17px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:#fff;color:#000;border:1px solid #000;border-radius:3px;font:bold 11px/1 Tahoma,"MS Sans Serif",sans-serif;letter-spacing:.02em;text-align:center;transition:background-color .08s}'
+  +'.run-button.run-icon[data-run-splash="true"]:hover:not(:disabled)::after{background:#ff0}'
+  +'.run-button.run-icon[data-run-splash="true"]:active:not(:disabled)::after{background:#e6d800}'
+  +'@media(prefers-reduced-motion:reduce){.run-button.run-icon,.run-button.run-icon[data-run-splash="true"]::after{transition:none}}'
   +':where([role=menubar]) button{cursor:pointer;border-radius:8px}:where([role=menubar]) button:disabled{opacity:.5;cursor:wait}:where([role=menubar]) button:focus-visible{outline:3px solid #c99257;outline-offset:3px}');doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,css];}
  overlay.append(start,progress);viewport.append(workspace,overlay);
  return{page,viewport,workspace,overlay,start,progress,spinner,label,runFace,setLoading};

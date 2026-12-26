@@ -72,6 +72,12 @@ test('a game frame with a loading picture keeps spinner and label first and swit
  doc.adoptedStyleSheets=[];
  doc.defaultView.CSSStyleSheet=class{replaceSync(css){this.css=css;}};
  const frame=createBrowserGameFrame(doc,{t,gameLabel:'Game',loadingPicture:'/petz/loading.jxl',loadingBarBottom:'5.8%',loadingBarInset:'6.5%'});
+ assert.equal(frame.start.dataset.runSplash,'true');
+ assert.equal(frame.start.dataset.runBarLabel,'Load');
+ assert.equal(frame.start['aria-label'],'action.run');
+ assert.equal(frame.start.children.length,0);
+ assert.equal(frame.start.style.getPropertyValue('--loading-bar-bottom'),'5.8%');
+ assert.equal(frame.start.style.getPropertyValue('--loading-bar-inset'),'6.5%');
  const [spinner,label,picture,bar]=frame.progress.children;
  assert.equal(spinner,frame.spinner);
  assert.equal(label,frame.label);
