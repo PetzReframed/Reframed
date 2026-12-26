@@ -56,18 +56,83 @@ export function fillBrowserGamePage(page,viewport,set=(node,styles)=>Object.assi
  set(viewport,{overflow:'hidden',height:'100%',marginBottom:'0'});
 }
 const decodedLoadingPictures=new Map();
+const LOADING_PICTURE_CACHE='reframed-loading-pictures-v1';
 
-// Decodes a JPEG XL loading picture once per URL via the shared picture codec worker and paints it onto a canvas.
-// Failures leave the framed card and progress bar working without blocking game startup.
-function loadJxlPicture(url,fetchImpl,loadPictureKeeper){
+// Builds a standard bottom-up 24-bit BMP Blob from decoded RGBA pixels without main-thread PNG compression overhead.
+function rgbaToBmpBlob(image,BlobCtor){
+ const w=image.width|0,h=image.height|0,stride=(w*3+3)&~3,bmp=new Uint8Array(54+stride*h);
+ const dv=new DataView(bmp.buffer);
+ dv.setUint16(0,0x4d42,true);dv.setUint32(2,bmp.length,true);dv.setUint32(10,54,true);
+ dv.setUint32(14,40,true);dv.setInt32(18,w,true);dv.setInt32(22,h,true);
+ dv.setUint16(26,1,true);dv.setUint16(28,24,true);dv.setUint32(34,stride*h,true);
+ const src=image.rgba;
+ for(let y=0;y<h;y++){
+  let so=(h-1-y)*w*4,doff=54+y*stride;
+  for(let x=0;x<w;x++){bmp[doff++]=src[so+2];bmp[doff++]=src[so+1];bmp[doff++]=src[so];so+=4;}
+ }
+ return new BlobCtor([bmp],{type:'image/bmp'});
+}
+
+async function sourceTagFor(response,bytes,view){
+ const etag=response.headers?.get?.('etag');
+ if(etag)return etag;
+ const subtle=view?.crypto?.subtle??globalThis.crypto?.subtle;
+ if(typeof subtle?.digest==='function'){
+  const digest=await subtle.digest('SHA-256',bytes);
+  return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+ }
+ let hash=2166136261;
+ for(let i=0;i<bytes.length;i++)hash=Math.imul(hash^bytes[i],16777619);
+ return `${bytes.length}:${hash>>>0}`;
+}
+
+async function openLoadingPictureCache(view){
+ try{
+  const storage=view?.caches;
+  return typeof storage?.open==='function'?await storage.open(LOADING_PICTURE_CACHE):null;
+ }catch{return null;}
+}
+
+// Decodes a JPEG XL loading picture once per URL and caches the decoded lossless BMP in CacheStorage keyed by the
+// source .jxl ETag/hash so reloads display the picture immediately without re-spawning the JXL WASM worker.
+function loadJxlPicture(url,fetchImpl,loadPictureKeeper,view){
  let pending=decodedLoadingPictures.get(url);
  if(!pending){
   pending=(async()=>{
    const response=await fetchImpl(url);
    if(!response.ok)throw Error(`HTTP ${response.status}`);
+   const etag=response.headers?.get?.('etag')??null;
+   const cache=await openLoadingPictureCache(view);
+   if(cache&&etag){
+    try{
+     const cached=await cache.match(url);
+     if(cached&&cached.headers?.get?.('X-Reframed-Source-Tag')===etag){
+      const blob=await cached.blob();
+      if(blob&&blob.size>54)return{blob,image:null};
+     }
+    }catch{}
+   }
    const bytes=new Uint8Array(await response.arrayBuffer());
+   const tag=etag??await sourceTagFor(response,bytes,view);
+   if(cache&&!etag){
+    try{
+     const cached=await cache.match(url);
+     if(cached&&cached.headers?.get?.('X-Reframed-Source-Tag')===tag){
+      const blob=await cached.blob();
+      if(blob&&blob.size>54)return{blob,image:null};
+     }
+    }catch{}
+   }
    const keeper=loadPictureKeeper?await loadPictureKeeper():(await import('./browser-picture-keep.js')).browserPictureKeeper();
-   return keeper.chosen(bytes);
+   const image=await keeper.chosen(bytes);
+   if(!image?.rgba)return{blob:null,image:null};
+   const BlobCtor=view?.Blob??globalThis.Blob;
+   const blob=typeof BlobCtor==='function'?rgbaToBmpBlob(image,BlobCtor):null;
+   const ResponseCtor=view?.Response??globalThis.Response;
+   if(cache&&blob&&typeof ResponseCtor==='function'){
+    try{await cache.put(url,new ResponseCtor(blob,{headers:{'Content-Type':'image/bmp','X-Reframed-Source-Tag':tag}}));}catch{}
+   }
+   return{blob,image};
   })();
   decodedLoadingPictures.set(url,pending);
   pending.catch(()=>{if(decodedLoadingPictures.get(url)===pending)decodedLoadingPictures.delete(url);});
@@ -78,27 +143,37 @@ function loadJxlPicture(url,fetchImpl,loadPictureKeeper){
 function paintLoadingPicture(canvas,url,view,loadPictureKeeper,onReady=null,onFallback=null){
  const fetchImpl=typeof view?.fetch==='function'?view.fetch.bind(view):globalThis.fetch?.bind(globalThis);
  if(typeof fetchImpl!=='function'||typeof canvas?.getContext!=='function'){onFallback?.();return;}
- const ImageDataCtor=view?.ImageData??globalThis.ImageData;
- if(typeof ImageDataCtor!=='function'){onFallback?.();return;}
- void loadJxlPicture(url,fetchImpl,loadPictureKeeper).then(image=>{
-  if(!image?.rgba){onFallback?.();return;}
+ void loadJxlPicture(url,fetchImpl,loadPictureKeeper,view).then(result=>{
+  const {blob,image}=result??{};
+  if(!blob&&!image?.rgba){onFallback?.();return;}
   const ctx=canvas.getContext('2d');
   if(!ctx){onFallback?.();return;}
-  canvas.width=image.width;canvas.height=image.height;
-  ctx.putImageData(new ImageDataCtor(new Uint8ClampedArray(image.rgba.buffer,image.rgba.byteOffset,image.rgba.byteLength),image.width,image.height),0,0);
-  canvas.dataset.loaded='true';
-  if(typeof onReady==='function'&&typeof canvas.toBlob==='function'&&typeof view?.URL?.createObjectURL==='function'){
-   canvas.toBlob(blob=>{
-    if(!blob){onFallback?.();return;}
-    const blobUrl=view.URL.createObjectURL(blob);
-    view.addEventListener?.('pagehide',()=>{try{view.URL.revokeObjectURL?.(blobUrl);}catch{}},{once:true});
-    const finish=()=>onReady(blobUrl);
-    if(typeof view?.Image==='function'){
-     const img=new view.Image();
-     img.onload=finish;img.onerror=finish;img.src=blobUrl;
-     if(typeof img.decode==='function')void img.decode().then(finish,finish);
-    }else finish();
-   },'image/png');
+  if(image?.rgba){
+   const ImageDataCtor=view?.ImageData??globalThis.ImageData;
+   if(typeof ImageDataCtor==='function'){
+    canvas.width=image.width;canvas.height=image.height;
+    ctx.putImageData(new ImageDataCtor(new Uint8ClampedArray(image.rgba.buffer,image.rgba.byteOffset,image.rgba.byteLength),image.width,image.height),0,0);
+    canvas.dataset.loaded='true';
+   }
+  }
+  if(blob&&typeof view?.URL?.createObjectURL==='function'){
+   const blobUrl=view.URL.createObjectURL(blob);
+   view.addEventListener?.('pagehide',()=>{try{view.URL.revokeObjectURL?.(blobUrl);}catch{}},{once:true});
+   let finished=false;
+   const finish=img=>{
+    if(finished)return;finished=true;
+    if(!image?.rgba&&img&&img.naturalWidth>0&&img.naturalHeight>0){
+     canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+     ctx.drawImage(img,0,0);
+     canvas.dataset.loaded='true';
+    }
+    if(typeof onReady==='function')onReady(blobUrl);
+   };
+   if(typeof view?.Image==='function'){
+    const img=new view.Image();
+    img.onload=()=>finish(img);img.onerror=()=>finish(null);img.src=blobUrl;
+    if(typeof img.decode==='function')void img.decode().then(()=>finish(img),()=>finish(null));
+   }else finish(null);
   }else onFallback?.();
  }).catch(()=>{onFallback?.();});
 }
