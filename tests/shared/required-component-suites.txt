@@ -231,6 +231,7 @@ tests/petz/native-goto-scene-list.test.mjs
 tests/petz/native-host-object-saving.test.mjs
 tests/petz/native-oberon-area-loading.test.mjs
 tests/petz/native-pet-update-phases.test.mjs
+tests/petz/perf-goal-and-sim-lag.test.mjs
 tests/petz/native-restored-area-lifecycle.test.mjs
 tests/petz/native-restored-counterpart-runtime.test.mjs
 tests/petz/native-restored-counterpart-text.test.mjs

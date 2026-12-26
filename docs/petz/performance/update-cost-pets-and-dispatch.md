@@ -153,6 +153,14 @@ update in Node), group reloads after LRU eviction (Modify `450b30`, about 0.3 ms
 bounds, species modifications and the cache's own slot reads. The warm-hit slot rereads after the `+7b28` store are
 kept.
 
+[Heap frame geometry](../../../web/petz/native-heap-frame-geometry.js) shares one adapter per world, stores actor
+stage bags and live pose wrappers as allocation attachments, clears canonical radii with a typed fill, and skips the
+Cartesian buffer resize when a frame already holds at least the base ball count.
+[Initial frame sizing](../../../web/petz/native-initial-frame-sizing.js) validates complete private buffers in
+constant time without temporary byte views or shadow-getter reads, and loads scale and auxiliary words directly from
+verified pose states. The [goal and simulation parity checks](../../../tests/petz/perf-goal-and-sim-lag.test.mjs)
+compare canonical, narrowed and decorated paths across seeded poses.
+
 Loading the packed BHD builds the group and heading tables used by raw-frame acquisition. On a
 fresh Dog load their 13,457 entries each previously required 26,914 individual JavaScript DWORD
 stores to zero the vectors before their values were assigned. The Cat BHD has 16,040 frames and
@@ -724,3 +732,7 @@ construction counts; the frame rate of a live pig family with them has not been 
   by an earlier callback. In the same scan, copying five live frame rectangles defines no second set of four
   getters per rectangle (20 in all); a test changes the next source edge during the copy and verifies that the new
   value reaches the destination. Injected heap readers are selected once per vector lookup.
+- **Empty event passes.** [Pet update environment](../../../web/petz/native-pet-update-environment.js) caches per-world
+  and per-actor helpers and returns a pre-completed task iterator when an event queue is empty and clean, avoiding
+  generator construction and queue-pointer reads on idle ticks while preserving dirty GoalManager print callbacks and
+  nonempty generator suspension.

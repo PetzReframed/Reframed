@@ -42,7 +42,7 @@ import {createNativeGoalRollFilter} from './native-goal-roll-filter.js';
 import {createNativeGoalRunAroundFilter} from './native-goal-run-around-filter.js';
 import {createNativeGoalPutToBedFilter} from './native-goal-put-to-bed-filter.js';
 import {isNativeBreedVtable,getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
-import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
+import {nativeRuntimeMemoryFor,nativeByteDataView} from '../shared/native-runtime-memory.js';
 import {createNativePetGoalPause} from './native-pet-goal-pause.js';
 import {createNativePetLocomotionVirtuals} from './native-pet-locomotion-virtuals.js';
 import {createNativePetGoalSocialFilter} from './native-pet-goal-social-filter.js';
@@ -113,61 +113,7 @@ function affinityRange(name){
  if(!range){range=Object.freeze({body:name,before:Object.freeze([[12,2],[28,2]]),after:Object.freeze([[16,0],[32,0],[36,NATIVE_AFFINITY_GOAL_DEFINITIONS[name].adultRule]])});AFFINITY_RANGES.set(name,range);}
  return range;
 }
-const ADDRESS_FILTER_FACTORIES=new Map([
- [0x5be40c,createNativeGoalCursorAffectionFilter],
- [0x5be3e4,createNativeGoalLedgeFilter],
- [0x5be394,createNativeGoalBuryFilter],
- [0x5be358,createNativeGoalCatnapFilter],
- [0x5be330,createNativeGoalChaseFilter],
- [0x5be31c,createNativeGoalChewFilter],
- [0x5be2f4,createNativeGoalClimbFilter],
- [0x5be2a4,createNativeGoalDefendToyFilter],
- [0x5be290,createNativeGoalDigUpFilter],
- [0x5be27c,createNativeGoalEatFilter],
- [0x5be22c,createNativeGoalFierceInfantFilter],
- [0x5be218,createNativeGoalFollowFilter],
- [0x5be204,createNativeGoalGiftFilter],
- [0x5be470,createNativeGoalGravityFilter],
- [0x5be4c0,createNativeGoalGroomFilter],
- [0x5be4d4,createNativeGoalGroomCapturedFilter],
- [0x5be510,createNativeGoalHoardFilter],
- [0x5be4fc,createNativeGoalHairballFilter],
- [0x5be538,createNativeGoalIdleFilter],
- [0x5be560,createNativeGoalBasketFilter],
- [0x5be614,createNativeGoalLureMouseFilter],
- [0x5be59c,createNativeGoalHoopFilter],
- [0x5be628,createNativeGoalMarkTerritoryFilter],
- [0x5be664,createNativeGoalMotheringFilter],
- [0x5be678,createNativeGoalMotheringFilter],
- [0x5be6a0,createNativeGoalNaughtyFilter],
- [0x5be6b4,createNativeGoalNestingFilter],
- [0x5be6c8,createNativeGoalNewbornFilter],
- [0x5be704,createNativeGoalNurseFilter],
- [0x5be740,createNativeGoalPlayFetchFilter],
- [0x5be754,createNativeGoalPlaySpriteFilter],
- [0x5be77c,createNativeGoalPropUsedFilter],
- [0x5be790,createNativeGoalPushWithNoseFilter],
- [0x5be7a4,createNativeGoalPutToBedFilter],
- [0x5be7e0,createNativeGoalRideFilter],
- [0x5be7f4,createNativeGoalRollFilter],
- [0x5be808,createNativeGoalRunAroundFilter],
- [0x5be830,createNativeGoalRunawayFilter],
- [0x5be858,createNativeGoalSharpenFilter],
- [0x5be880,createNativeGoalSinkDrinkFilter],
- [0x5be894,createNativeGoalSleepFilter],
- [0x5be8e4,createNativeGoalSniffFilter],
- [0x5be8f8,createNativeGoalSnubFilter],
- [0x5be920,createNativeGoalSprayFilter],
- [0x5be95c,createNativeGoalStalkFilter],
- [0x5be970,createNativeGoalStealFilter],
- [0x5be9ac,createNativeGoalSuckleFilter],
- [0x5be984,createNativeGoalSunFilter],
- [0x5be998,createNativeGoalSwitchFilter],
- [0x5be9c0,createNativeGoalTossFilter],
- [0x5be9e8,createNativeGoalTugFilter],
- [0x5be9fc,createNativeGoalWatchCloudsFilter],
- [0x5bea10,createNativeGoalWatchFilter],
-]);
+const isBasePetAddress=address=>address===0x5b7e28||address===0x5b88c0||address===0x5b92d8;
 const candidateFiltersByWorld=new WeakMap();
 // CharacterSprite -> PetSprite is a reference cast; foreign RTTI stays explicit.
 // The nine-DWORD by-value configuration retains its four uninitialized DWORDs.
@@ -178,11 +124,15 @@ export function createNativeGoalCandidateFilters(world){
  }
  const fail=name=>{throw Error(`Native goal candidate filters requires ${name}.`);};
  const call=(name,...args)=>{if(typeof world[name]!=='function')fail(name);const value=world[name].call(world,...args);if(value?.then)fail(`synchronous ${name}`);return value;};
- const known=table=>isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address);
+ const known=table=>isNativeBreedVtable(table)||isBasePetAddress(table?.address);
  const low=value=>(Number(value)&255)!==0;
- const filterInstances=new Map();
- const getFilter=factory=>{let inst=filterInstances.get(factory);if(!inst){inst=factory(world);filterInstances.set(factory,inst);}return inst;};
  let goalPause,locomotionVirtuals,socialFilter;
+ let fCursorAffection,fLedge,fBury,fCatnap,fChase,fChew,fClimb,fDefendToy,fDigUp,fEat,fFierceInfant,fFollow,fGift;
+ let fGravity,fGroom,fGroomCaptured,fHoard,fHairball,fIdle,fBasket,fLureMouse,fHoop,fMarkTerritory,fMothering;
+ let fNaughty,fNesting,fNewborn,fNurse,fPlayFetch,fPlaySprite,fPropUsed,fPushWithNose,fPutToBed,fRide,fRoll;
+ let fRunAround,fRunaway,fSharpen,fSinkDrink,fSleep,fSniff,fSnub,fSpray,fStalk,fSteal,fSuckle,fSun,fSwitch;
+ let fToss,fTug,fWatchClouds,fWatch,fEnchantedBox,fPlush,fMusicBox,fWatchFire,fSnowball,fWatchSnowman;
+ let fSnowRunSlide,fDogbed,fSkateboard,fSled,fActCold,fBackYard,fSpecialBreed;
  function child(actor,table,slot,...args){
   if(world.invokeNativeGoalCandidateOwnerVirtual!==undefined)return call('invokeNativeGoalCandidateOwnerVirtual',actor,table,slot,...args);
   // Empty UtilitySprite5bbe20 inherits IsCat/IsDog4b2670 (xor al,al;ret).
@@ -209,13 +159,13 @@ export function createNativeGoalCandidateFilters(world){
   if(world.invokeUnknownNativeGoalCandidateOwnerVirtual===undefined)fail(`invokeUnknownNativeGoalCandidateOwnerVirtual (slot0x${slot.toString(16)}, ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)})`);
   return call('invokeUnknownNativeGoalCandidateOwnerVirtual',actor,table,slot,...args);
  }
- function social(descriptor,owner,parameters,definition){
+ function social(descriptor,owner,mode,priority,priorityOut,first,second,v28,v2c,v30,extraParameters,definition){
   const heap=nativeRuntimeMemoryFor(descriptor)||nativeRuntimeMemoryFor(owner);if(!heap)fail('shared descriptor or owner storage');
   const input=call('getNativeGoalCandidateFilterStackBytes',40);if(!(input instanceof Uint8Array)||input.length!==40)fail('actual40-byte automatic storage');
-  const raw=heap.registerStackStorage(input),data=new DataView(raw.buffer,raw.byteOffset,40);
-  const finish=result=>{heap.releaseStackStorage(raw);return result;},body=definition.body,priority=parameters[1],affinity=typeof body==='string'?NATIVE_AFFINITY_GOAL_DEFINITIONS[body]??null:null;
+  const raw=heap.registerStackStorage(input),data=nativeByteDataView(raw);
+  const body=definition.body,affinity=typeof body==='string'?NATIVE_AFFINITY_GOAL_DEFINITIONS[body]??null:null;
   try{
-   if(body===0x53f0a0&&(priority<24||priority>37))return finish(0);
+   if(body===0x53f0a0&&(priority<24||priority>37)){heap.releaseStackStorage(raw);return 0;}
    const pet=known(owner?.execution?.field0)?owner:call('castNativeGoalCandidateOwnerToPet',owner,0,0x649510,0x6477a0,1);
    let allowInfant,allowChild,hasMarker;
    if(definition.childFirst){allowChild=descriptor.flag1b;allowInfant=descriptor.flag1a;data.setUint8(3,allowChild);data.setUint8(2,allowInfant);hasMarker=pet.execution.field4900!==-1;}
@@ -223,38 +173,41 @@ export function createNativeGoalCandidateFilters(world){
    let rejected=hasMarker&&!low(descriptor.flag19);
    if(!rejected&&low(child(pet,pet.execution.field0,0x47c))&&!low(allowInfant))rejected=true;
    if(!rejected&&low(child(pet,pet.execution.field0,0x480))&&!low(allowChild))rejected=true;
-   if(rejected)return finish(0);
-   const v=(slot,...args)=>child(pet,pet.execution.field0,slot,...args);
+   if(rejected){heap.releaseStackStorage(raw);return 0;}
    // Affinity Goals (port addition, native-affinity-goals.js): two pets of the goal's kind, neither a visiting host
    // (Pet+930), and for Root Together a buddy that is rooting. These reads draw nothing.
    if(affinity){
-    const peer=parameters[4].fieldc;if(peer===null||peer===0||peer===pet||!known(peer.execution?.field0))return finish(0);
-    if(low(v(0x930))||low(child(peer,peer.execution.field0,0x930)))return finish(0);
-    if(!affinityKind(pet,affinity.partner)||!affinityKind(peer,affinity.partner))return finish(0);
-    if(affinity.rooting&&!affinityRooting(peer,descriptor))return finish(0);
+    const peer=second.fieldc;if(peer===null||peer===0||peer===pet||!known(peer.execution?.field0)){heap.releaseStackStorage(raw);return 0;}
+    if(low(child(pet,pet.execution.field0,0x930))||low(child(peer,peer.execution.field0,0x930))){heap.releaseStackStorage(raw);return 0;}
+    if(!affinityKind(pet,affinity.partner)||!affinityKind(peer,affinity.partner)){heap.releaseStackStorage(raw);return 0;}
+    if(affinity.rooting&&!affinityRooting(peer,descriptor)){heap.releaseStackStorage(raw);return 0;}
    }
    if(body===0x5386b0){
-    if(!low(v(0x14)))return finish(0);
-    const peer=parameters[4].fieldc;if(peer===null||peer===0||!low(child(peer,peer.execution.field0,0x14)))return finish(0);
+    if(!low(child(pet,pet.execution.field0,0x14))){heap.releaseStackStorage(raw);return 0;}
+    const peer=second.fieldc;if(peer===null||peer===0||!low(child(peer,peer.execution.field0,0x14))){heap.releaseStackStorage(raw);return 0;}
    }
-   if((body===0x5386b0||body===0x551400)&&priority>=24&&priority<=37)return finish(0);
+   if((body===0x5386b0||body===0x551400)&&priority>=24&&priority<=37){heap.releaseStackStorage(raw);return 0;}
    if(body===0x543020){
     const cursor='global66a338'in world?world.global66a338:call('getNativeCursorSprite4ba5a0');
-    if(cursor.execution.field3cbc>12000||(pet.execution.field4b64.field5bb90!==null&&pet.execution.field4b64.field5bb90!==0)||pet.execution.field4900!==-1||low(v(0x930)))return finish(0);
-    if(!low(v(0x14))&&!low(v(0x18))&&nativePigBunnyBreed(world,pet)===null)return finish(0); //port switch: a pig or bunny may seek a mate (native-pigs-bunnies.js)
+    if(cursor.execution.field3cbc>12000||(pet.execution.field4b64.field5bb90!==null&&pet.execution.field4b64.field5bb90!==0)||pet.execution.field4900!==-1||low(child(pet,pet.execution.field0,0x930))){heap.releaseStackStorage(raw);return 0;}
+    if(!low(child(pet,pet.execution.field0,0x14))&&!low(child(pet,pet.execution.field0,0x18))&&nativePigBunnyBreed(world,pet)===null){heap.releaseStackStorage(raw);return 0;} //port switch: a pig or bunny may seek a mate (native-pigs-bunnies.js)
     //Port addition (Affinity Goals, native-affinity-rules.js): two pets of one sex, or of two kinds that court only through a rule, never choose Mate unless their scene's rule is on.
-    const partner=parameters[4].fieldc;if(partner!==null&&partner!==0&&partner!==pet&&known(partner.execution?.field0)&&nativeAffinityMateSceneRefused(world.nativeAffinityRules??null,pet,partner))return finish(0);
+    const partner=second.fieldc;if(partner!==null&&partner!==0&&partner!==pet&&known(partner.execution?.field0)&&nativeAffinityMateSceneRefused(world.nativeAffinityRules??null,pet,partner)){heap.releaseStackStorage(raw);return 0;}
    }
-   if(body===0x544a10&&v(0x18c,1)!==1)return finish(0);
-   for(const [offset,value]of definition.before)data.setInt32(offset,value,true);
-   if(body===0x5386b0){data.setInt32(12,0,true);data.setInt32(16,0,true);parameters[5].field0=1;for(const offset of[28,32,36])data.setInt32(offset,0,true);}
-   if(body===0x551400)parameters[5].field0=1;
-   const goalId=descriptor.field20;
-   for(const [offset,value]of definition.after)data.setInt32(offset,value,true);
-   const configuration=Array.from({length:9},(_,i)=>data.getInt32(4+i*4,true));
-   const result=child(pet,pet.execution.field0,0x810,goalId,owner,...parameters,...configuration,-1);
-   if(affinity&&affinity.priority!==null&&result)parameters[2].field0=affinity.priority;
-   return finish(body===0x543020?Math.imul(result,20):affinity?Math.trunc(result/2)|0:result); //an Affinity goal weighs half of what Pet+810 gives
+   if(body===0x544a10&&child(pet,pet.execution.field0,0x18c,1)!==1){heap.releaseStackStorage(raw);return 0;}
+   const before=definition.before;
+   for(let i=0;i<before.length;i++){const pair=before[i];data.setInt32(pair[0],pair[1],true);}
+   if(body===0x5386b0){data.setInt32(12,0,true);data.setInt32(16,0,true);v28.field0=1;data.setInt32(28,0,true);data.setInt32(32,0,true);data.setInt32(36,0,true);}
+   if(body===0x551400)v28.field0=1;
+   const goalId=descriptor.field20,after=definition.after;
+   for(let i=0;i<after.length;i++){const pair=after[i];data.setInt32(pair[0],pair[1],true);}
+   const d4=data.getInt32(4,true),d8=data.getInt32(8,true),d12=data.getInt32(12,true),d16=data.getInt32(16,true),d20=data.getInt32(20,true),d24=data.getInt32(24,true),d28=data.getInt32(28,true),d32=data.getInt32(32,true),d36=data.getInt32(36,true);
+   const result=extraParameters===null?
+    child(pet,pet.execution.field0,0x810,goalId,owner,mode,priority,priorityOut,first,second,v28,v2c,v30,d4,d8,d12,d16,d20,d24,d28,d32,d36,-1):
+    child(pet,pet.execution.field0,0x810,goalId,owner,...extraParameters,d4,d8,d12,d16,d20,d24,d28,d32,d36,-1);
+   if(affinity&&affinity.priority!==null&&result)priorityOut.field0=affinity.priority;
+   heap.releaseStackStorage(raw);
+   return body===0x543020?Math.imul(result,20):affinity?Math.trunc(result/2)|0:result; //an Affinity goal weighs half of what Pet+810 gives
   }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
  }
  // An Affinity goal's partner kind: a cat by IsCat (+14), a dog by IsDog (+18), which the Pig answers 0, and a pig or a
@@ -263,30 +216,86 @@ export function createNativeGoalCandidateFilters(world){
  // The buddy's current goal (slot 0 of its GoalManager) is the Pig module's GoalRooting (its registry index, +4be8 of
  // the pig) or this goal.
  function affinityRooting(peer,descriptor){const manager=peer.execution.field3d50;if(manager?.field0?.address!==0x5bf1ec)return false;const id=nativePetTokenArray(manager.field14,'goal')[0]?.field4;return Number.isInteger(id)&&id!==-1&&(id===peer.execution.field4be8||id===descriptor.field20);}
- function invoke(descriptor,table,slot,...args){
+ function invoke(descriptor,table,slot,a0,a1,a2,a3,a4,a5,a6,a7,a8){
   if(slot===0xc){
-   if(isNativeAffinityGoalTable(table)){const [owner,...parameters]=args;return social(descriptor,owner,parameters,affinityRange(nativeAffinityGoalName(table)));}
+   if(isNativeAffinityGoalTable(table))return social(descriptor,a0,a1,a2,a3,a4,a5,a6,a7,a8,arguments.length===12?null:Array.prototype.slice.call(arguments,4),affinityRange(nativeAffinityGoalName(table)));
    const address=table?.address;
    const socialDef=socialTables.get(address);
-   if(socialDef!==undefined){const [owner,...parameters]=args;return social(descriptor,owner,parameters,socialDef);}
-   const addressFactory=ADDRESS_FILTER_FACTORIES.get(address);
-   if(addressFactory!==undefined)return getFilter(addressFactory).filter(descriptor,...args);
-   if(isNativeEnchantedBoxBehaviorTable(table))return getFilter(createNativeEnchantedBoxGoalFilter).filter(descriptor,...args);
-   if(isNativePlushBehaviorTable(table))return getFilter(createNativePlushBehavior).filter(descriptor,...args);
-   if(isNativeMusicBoxBehaviorTable(table))return getFilter(createNativeMusicBoxBehavior).filter(descriptor,...args);
-   if(isNativeFamilyRoomBehaviorTable(table))return getFilter(createNativeFamilyRoomWatchFireFilter).filter(descriptor,...args);
-   if(isNativeSnowballGoalTable(table))return getFilter(createNativeSnowballGoal).filter();
-   if(isNativeSnowSceneWatchSnowmanTable(table))return getFilter(createNativeSnowSceneWatchSnowman).filter(descriptor,...args);
-   if(nativeSnowRunAndSlideKind(table)==='goal')return getFilter(createNativeSnowSceneRunAndSlide).filter(descriptor,...args);
-   if(nativeDogbedBehaviorKind(table)==='goal')return getFilter(createNativeLegacyDogbedBehavior).filter(descriptor,...args);
-   if(nativeSkateboardBehaviorKind(table)==='goal')return getFilter(createNativeLegacySkateboardBehavior).filter(descriptor,...args);
-   if(nativeSledBehaviorKind(table)==='goal')return getFilter(createNativeSledBehavior).filter(descriptor,...args);
-   if(isNativeSnowSceneActColdTable(table))return getFilter(createNativeSnowSceneActCold).filter(descriptor,...args);
-   if(isNativeBackYardBehaviorTable(table))return getFilter(createNativeBackYardBehavior).filter(descriptor,...args);
-   if(nativeSpecialBreedBehavior(table)?.kind==='goal')return getFilter(createNativeSpecialBreedBehavior).filter(descriptor,...args);
+   if(socialDef!==undefined)return social(descriptor,a0,a1,a2,a3,a4,a5,a6,a7,a8,arguments.length===12?null:Array.prototype.slice.call(arguments,4),socialDef);
+   let inst;
+   if(address!==undefined){
+    if(address===0x5be40c)inst=fCursorAffection??=createNativeGoalCursorAffectionFilter(world);
+    else if(address===0x5be3e4)inst=fLedge??=createNativeGoalLedgeFilter(world);
+    else if(address===0x5be394)inst=fBury??=createNativeGoalBuryFilter(world);
+    else if(address===0x5be358)inst=fCatnap??=createNativeGoalCatnapFilter(world);
+    else if(address===0x5be330)inst=fChase??=createNativeGoalChaseFilter(world);
+    else if(address===0x5be31c)inst=fChew??=createNativeGoalChewFilter(world);
+    else if(address===0x5be2f4)inst=fClimb??=createNativeGoalClimbFilter(world);
+    else if(address===0x5be2a4)inst=fDefendToy??=createNativeGoalDefendToyFilter(world);
+    else if(address===0x5be290)inst=fDigUp??=createNativeGoalDigUpFilter(world);
+    else if(address===0x5be27c)inst=fEat??=createNativeGoalEatFilter(world);
+    else if(address===0x5be22c)inst=fFierceInfant??=createNativeGoalFierceInfantFilter(world);
+    else if(address===0x5be218)inst=fFollow??=createNativeGoalFollowFilter(world);
+    else if(address===0x5be204)inst=fGift??=createNativeGoalGiftFilter(world);
+    else if(address===0x5be470)inst=fGravity??=createNativeGoalGravityFilter(world);
+    else if(address===0x5be4c0)inst=fGroom??=createNativeGoalGroomFilter(world);
+    else if(address===0x5be4d4)inst=fGroomCaptured??=createNativeGoalGroomCapturedFilter(world);
+    else if(address===0x5be510)inst=fHoard??=createNativeGoalHoardFilter(world);
+    else if(address===0x5be4fc)inst=fHairball??=createNativeGoalHairballFilter(world);
+    else if(address===0x5be538)inst=fIdle??=createNativeGoalIdleFilter(world);
+    else if(address===0x5be560)inst=fBasket??=createNativeGoalBasketFilter(world);
+    else if(address===0x5be614)inst=fLureMouse??=createNativeGoalLureMouseFilter(world);
+    else if(address===0x5be59c)inst=fHoop??=createNativeGoalHoopFilter(world);
+    else if(address===0x5be628)inst=fMarkTerritory??=createNativeGoalMarkTerritoryFilter(world);
+    else if(address===0x5be664||address===0x5be678)inst=fMothering??=createNativeGoalMotheringFilter(world);
+    else if(address===0x5be6a0)inst=fNaughty??=createNativeGoalNaughtyFilter(world);
+    else if(address===0x5be6b4)inst=fNesting??=createNativeGoalNestingFilter(world);
+    else if(address===0x5be6c8)inst=fNewborn??=createNativeGoalNewbornFilter(world);
+    else if(address===0x5be704)inst=fNurse??=createNativeGoalNurseFilter(world);
+    else if(address===0x5be740)inst=fPlayFetch??=createNativeGoalPlayFetchFilter(world);
+    else if(address===0x5be754)inst=fPlaySprite??=createNativeGoalPlaySpriteFilter(world);
+    else if(address===0x5be77c)inst=fPropUsed??=createNativeGoalPropUsedFilter(world);
+    else if(address===0x5be790)inst=fPushWithNose??=createNativeGoalPushWithNoseFilter(world);
+    else if(address===0x5be7a4)inst=fPutToBed??=createNativeGoalPutToBedFilter(world);
+    else if(address===0x5be7e0)inst=fRide??=createNativeGoalRideFilter(world);
+    else if(address===0x5be7f4)inst=fRoll??=createNativeGoalRollFilter(world);
+    else if(address===0x5be808)inst=fRunAround??=createNativeGoalRunAroundFilter(world);
+    else if(address===0x5be830)inst=fRunaway??=createNativeGoalRunawayFilter(world);
+    else if(address===0x5be858)inst=fSharpen??=createNativeGoalSharpenFilter(world);
+    else if(address===0x5be880)inst=fSinkDrink??=createNativeGoalSinkDrinkFilter(world);
+    else if(address===0x5be894)inst=fSleep??=createNativeGoalSleepFilter(world);
+    else if(address===0x5be8e4)inst=fSniff??=createNativeGoalSniffFilter(world);
+    else if(address===0x5be8f8)inst=fSnub??=createNativeGoalSnubFilter(world);
+    else if(address===0x5be920)inst=fSpray??=createNativeGoalSprayFilter(world);
+    else if(address===0x5be95c)inst=fStalk??=createNativeGoalStalkFilter(world);
+    else if(address===0x5be970)inst=fSteal??=createNativeGoalStealFilter(world);
+    else if(address===0x5be9ac)inst=fSuckle??=createNativeGoalSuckleFilter(world);
+    else if(address===0x5be984)inst=fSun??=createNativeGoalSunFilter(world);
+    else if(address===0x5be998)inst=fSwitch??=createNativeGoalSwitchFilter(world);
+    else if(address===0x5be9c0)inst=fToss??=createNativeGoalTossFilter(world);
+    else if(address===0x5be9e8)inst=fTug??=createNativeGoalTugFilter(world);
+    else if(address===0x5be9fc)inst=fWatchClouds??=createNativeGoalWatchCloudsFilter(world);
+    else if(address===0x5bea10)inst=fWatch??=createNativeGoalWatchFilter(world);
+   }
+   if(inst===undefined){
+    if(isNativeEnchantedBoxBehaviorTable(table))inst=fEnchantedBox??=createNativeEnchantedBoxGoalFilter(world);
+    else if(isNativePlushBehaviorTable(table))inst=fPlush??=createNativePlushBehavior(world);
+    else if(isNativeMusicBoxBehaviorTable(table))inst=fMusicBox??=createNativeMusicBoxBehavior(world);
+    else if(isNativeFamilyRoomBehaviorTable(table))inst=fWatchFire??=createNativeFamilyRoomWatchFireFilter(world);
+    else if(isNativeSnowballGoalTable(table))return (fSnowball??=createNativeSnowballGoal(world)).filter();
+    else if(isNativeSnowSceneWatchSnowmanTable(table))inst=fWatchSnowman??=createNativeSnowSceneWatchSnowman(world);
+    else if(nativeSnowRunAndSlideKind(table)==='goal')inst=fSnowRunSlide??=createNativeSnowSceneRunAndSlide(world);
+    else if(nativeDogbedBehaviorKind(table)==='goal')inst=fDogbed??=createNativeLegacyDogbedBehavior(world);
+    else if(nativeSkateboardBehaviorKind(table)==='goal')inst=fSkateboard??=createNativeLegacySkateboardBehavior(world);
+    else if(nativeSledBehaviorKind(table)==='goal')inst=fSled??=createNativeSledBehavior(world);
+    else if(isNativeSnowSceneActColdTable(table))inst=fActCold??=createNativeSnowSceneActCold(world);
+    else if(isNativeBackYardBehaviorTable(table))inst=fBackYard??=createNativeBackYardBehavior(world);
+    else if(nativeSpecialBreedBehavior(table)?.kind==='goal')inst=fSpecialBreed??=createNativeSpecialBreedBehavior(world);
+   }
+   if(inst!==undefined)return arguments.length===12?inst.filter(descriptor,a0,a1,a2,a3,a4,a5,a6,a7,a8):inst.filter(descriptor,...Array.prototype.slice.call(arguments,3));
   }
   if(typeof world.invokeUnknownNativeGoalCandidateDescriptorVirtual!=='function')fail(`invokeUnknownNativeGoalCandidateDescriptorVirtual (slot0x${slot.toString(16)}, table ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)})`);
-  return call('invokeUnknownNativeGoalCandidateDescriptorVirtual',descriptor,table,slot,...args);
+  return arguments.length===12?call('invokeUnknownNativeGoalCandidateDescriptorVirtual',descriptor,table,slot,a0,a1,a2,a3,a4,a5,a6,a7,a8):call('invokeUnknownNativeGoalCandidateDescriptorVirtual',descriptor,table,slot,...Array.prototype.slice.call(arguments,3));
  }
  const api={invoke,child};
  if(world&&(typeof world==='object'||typeof world==='function'))candidateFiltersByWorld.set(world,api);
