@@ -487,6 +487,94 @@ test('Paint Ballz accepts signed 32-bit percentages and loose models normalize h
  }finally{renderer.dispose();}
 });
 
+test('loose preview models resolve out-of-range colour indices through the original colour-table rule while strict previews refuse them',()=>{
+ const badAdd=ADULT.replace(row(3,0,-10,5,20,-1,-1,0,0,-1,8,0,0,-1,-1),row(3,0,-10,5,-1,-1,0,0,6,-1,7,0,0,0,-1));
+ assert.throws(()=>assembled(badAdd),{code:'model.index.palette'});
+ const badPaint=ADULT.replace(row(6,50,1,0,0,30,-1,0,-1,0,-1),row(6,50,1,0,0,-1,-1,0,-1,0,0));
+ assert.throws(()=>assembled(badPaint),{code:'model.paintFill'});
+ const looseText=[
+  '[Species]','1','[Default Scales]','100','100',
+  '[Texture List]','\\art\\textures\\coat.bmp 1 256 256',
+  '[256 Eyelid Color]','-1',
+  '[Ballz Info]',
+  ...SIZES.map((_,ball)=>ball===0?row(-1,-1,0,0,-1,0,-1,0):ball===1?row(-3,-4,0,0,1,0,-1,0):row(15,-1,0,0,-1,0,-1,-1)),
+  '[Add Ball]',
+  row(3,0,-10,5,-1,-1,0,0,6,-1,7,0,0,0,-1),
+  row(3,0,-12,5,300,300,0,0,6,1,7,0,0,0,-1),
+  '[Linez]',row(0,1,0,300,300,-2,100,100),
+  '[Eyes]',row(40,41),row(42,43),
+  '[Paint Ballz]',row(6,50,1,0,0,-1,-2,0,-1,0,0),
+ ].join('\r\n');
+ const model=assemblePreviewModel({species:'cat',file:'Testcat.cat',
+  adult:previewDefinition(looseText,'adult','cat',{loose:true}),
+  juvenile:previewDefinition(looseText,'juvenile','cat',{loose:true}),
+  master:lnzSections(encodeLnzText(MASTER)),directory:decodeRawFrameDirectory(bhd()),
+  group:bdt(CLIPS[0]),animation:0,palette:PALETTE,loose:true,textureCount:1});
+ assert.deepEqual([model.balls[0].colorIndex,model.balls[0].color,model.balls[0].texture],[0,PALETTE[0],-1]);
+ assert.deepEqual([model.balls[1].colorIndex,model.balls[1].color,model.balls[1].outlineColor,model.balls[1].texture],[0x20,PALETTE[0x20],PALETTE[0xc1],-1]);
+ assert.deepEqual([model.attachments.balls[0].colorIndex,model.attachments.balls[0].color,model.attachments.balls[0].texture],[0,PALETTE[0],-1]);
+ assert.deepEqual([model.attachments.balls[1].colorIndex,model.attachments.balls[1].color,model.attachments.balls[1].outlineColor,model.attachments.balls[1].texture],[0,PALETTE[0],PALETTE[0],-1]);
+ assert.deepEqual([model.lines[0].colorIndex,model.lines[0].color,model.lines[0].leftColor,model.lines[0].rightColor],[0,PALETTE[0],PALETTE[0],null]);
+ assert.deepEqual([model.paintballs[0].colorIndex,model.paintballs[0].color,model.paintballs[0].outlineColor,model.paintballs[0].texture],[245,PALETTE[0],null,-1]);
+ assert.deepEqual([model.eyes.colorIndex,model.eyes.lidColor],[0,PALETTE[245]]);
+});
+
+test('loose preview models match native LNZ defaults, dummy texture slots, short rows and seeded variations while strict previews refuse them',async()=>{
+ const shortPaint=ADULT.replace(row(6,50,1,0,0,30,-1,0,-1,0,-1),row(6,50,1,0,0,30,-1,0,-1,0));
+ assert.throws(()=>assembled(shortPaint),{code:'model.paintValues'});
+ const oneScale=ADULT.replace('[Default Scales]\r\n120\r\n110','[Default Scales]\r\n120');
+ assert.throws(()=>assembled(oneScale),{code:'model.scaleLines'});
+ const dummyList=new Map([['texture list',['transparent 0','coat.bmp 1 128']]]);
+ assert.throws(()=>previewTextureList(dummyList,{looseTextures:true}),{code:'model.textureRow'});
+ const parsedList=previewTextureList(dummyList,{looseTextures:true,loose:true});
+ assert.deepEqual(parsedList,[
+  {name:'',mode:0},
+  {name:'COAT',mode:1,width:128,height:256},
+ ]);
+ const varied=[
+  '[Species]','1',
+  '[Default Scales]','105',
+  '[Leg Extension]','10',
+  '[Head Enlargement]','115',
+  '[Feet Enlargement]','95',
+  '[Draw Linez Before Ballz]',
+  '[Eyes]',
+  '[256 Eyelid Color]',
+  '[No Texture Rotate]','0','999',
+  '[Texture List]','transparent 0','\\art\\textures\\coat.bmp 1 128',
+  '[Ballz Info]',
+  '#2.A',row(20,-1,0,0,-1,2),'#1.A',row(30,-1,0,0,-1,4),'##',
+  ...SIZES.slice(1,60).map(()=>row(15,-1,0,0,-1,0,-1,1)),
+  '[Add Ball]',
+  row(200,1,2,3,20,-1,-1,0,0,-1,8,0,0,1,-1),
+  row(3,0,-10,5,25,-1,-1,0,0,-1,8,0,0,1,99),
+  '[Paint Ballz]',
+  row(6,50,1,0,0,30,-1,0,-1,0),
+ ].join('\r\n');
+ const library={BHD:bhd(),BDT:bdt(CLIPS[0]),LNZ:encodeLnzText(MASTER),BMP:COAT};
+ const source=({resources})=>({ready:true,module:breedModule(COAT),
+  resources:resources.map(item=>({...item,bytes:[null,library[item.type]]}))});
+ const models=createPreviewModels(source,{missingTextures:'undrawn',looseTextures:true,loose:true});
+ const breed={id:'cat',species:'cat',container:'Catz/Testcat.cat'};
+ const seedA=await models.load({breed,adult:varied,juvenile:varied,animation:0,furSeed:1});
+ const seedAgain=await models.load({breed,adult:varied,juvenile:varied,animation:0,furSeed:1});
+ const observed=new Set([seedA.base.balls[0].colorIndex]);
+ for(let seed=2;seed<=16&&observed.size<2;seed++){
+  observed.add((await models.load({breed,adult:varied,juvenile:varied,animation:0,furSeed:seed})).base.balls[0].colorIndex);
+ }
+ assert.equal(seedA.base.balls.length,BALLS);
+ assert.equal(seedA.base.balls[0].noTextureRotate,true);
+ assert.equal(seedA.base.balls[65].colorIndex,248,'missing Ballz Info rows use the native fill default');
+ assert.equal(seedA.base.attachments.balls[0].visible,false,'invalid Add Ball parent is omitted without shifting later balls');
+ assert.equal(seedA.base.attachments.balls[1].visible,true);
+ assert.equal(seedA.base.attachments.balls[1].sizeReference,null);
+ assert.equal(seedA.base.attachments.balls[1].texture,1,'dummy texture slot keeps later texture indices intact');
+ assert.equal(seedA.base.paintballs.length,1,'10-column Paint Ballz row pads missing texture and projection');
+ assert.deepEqual(seedA.missingTextures,[],'dummy placeholder slots are not reported as missing BMPs');
+ assert.equal(seedAgain.base.balls[0].colorIndex,seedA.base.balls[0].colorIndex,'#count.A is deterministic for a fixed furSeed');
+ assert.deepEqual([...observed].sort((a,b)=>a-b),[20,30],'#count.A selects each variation branch according to furSeed');
+});
+
 // A check of a definition's preview model is a refusal of the catalog (pet-editor-refusal.js:
 // petEditor.refusal.model.*): its code and values, the server's English sentence as its message and the editor's words
 // in its error line, English for an entry the window's catalog leaves out. A row of the file stays as written. A word

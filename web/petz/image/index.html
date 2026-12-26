@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0055e6">
+  <title>Petz Image Maker · Reframed</title>
+  <link rel="icon" type="image/png" href="/petz/image/icon.png">
+  <link rel="stylesheet" href="/shared/xp-window.css">
+  <link rel="stylesheet" href="/petz/image/style.css">
+  <script type="module" src="/petz/image/app.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <img src="/petz/image/icon.png" width="24" height="24" alt="">
+      <h1>Petz Image Maker</h1>
+      <a href="/" title="Back to Reframed" aria-label="Back to Reframed">
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+          <path d="M2 2L12 12M12 2L2 12" stroke="currentColor" stroke-width="3"/>
+        </svg>
+      </a>
+    </header>
+    <div class="workspace">
+      <section class="options">
+        <h2>Your pets <span id="pet-count">Petz&nbsp;4, Petz&nbsp;5 or Reframed</span></h2>
+        <label id="drop">
+          <input id="pet" type="file" accept=".pet" multiple>
+          <strong id="filename">Choose .pet file(s)…</strong>
+          <span id="drop-hint">or drag up to 10 files here</span>
+        </label>
+        <div id="pet-bar" hidden>
+          <ul id="pet-list" class="pet-tabs" role="tablist" aria-label="Loaded pets"></ul>
+          <div id="pet-bar-meta" class="pet-bar-meta" hidden>
+            <span id="active-pet-label"></span>
+            <span class="pet-bar-actions">
+              <button type="button" id="move-back" title="Send selected pet backward" aria-label="Send selected pet backward">↓</button>
+              <button type="button" id="move-front" title="Bring selected pet forward" aria-label="Bring selected pet forward">↑</button>
+              <button type="button" id="clear-pets" class="link-button">Clear all</button>
+            </span>
+          </div>
+        </div>
+        <details id="hex">
+          <summary>Hex options <span id="hex-scope">Breed, palette &amp; textures</span></summary>
+          <div class="file">
+            <label class="button">Breed…<input id="breed" type="file" accept=".cat,.dog,.bunny,.pig"></label>
+            <span>.cat, .dog, .bunny or .pig</span>
+            <button type="button" aria-label="Remove breed" hidden>×</button>
+          </div>
+          <div class="file">
+            <label class="button">Palette…<input id="palette" type="file" accept=".bmp"></label>
+            <span>256-color BMP</span>
+            <button type="button" aria-label="Remove palette" hidden>×</button>
+          </div>
+          <div class="file">
+            <label class="button">Textures…<input id="textures" type="file" accept=".bmp" multiple></label>
+            <span>One or more BMP files</span>
+            <button type="button" aria-label="Remove textures" hidden>×</button>
+          </div>
+          <p>To replace a texture, choose a BMP with the same filename as the one in [Texture List].</p>
+          <label><input type="checkbox" id="irises"> Use iris textures</label>
+          <label><input type="checkbox" id="transparent"> Make color 253 transparent</label>
+          <button type="button" id="reset-hex" disabled>Reset hex options</button>
+        </details>
+
+        <fieldset id="animation" disabled>
+          <legend>Animation</legend>
+          <div class="mode-row">
+            <label><input type="radio" name="clipMode" value="preset" checked> Presets</label>
+            <label><input type="radio" name="clipMode" value="all"> All clips</label>
+          </div>
+          <div id="preset-picker" class="field-row">
+            <label for="preset">Action</label>
+            <select id="preset"></select>
+          </div>
+          <div id="all-clips-picker" class="clip-browser" hidden>
+            <div class="field-row">
+              <label for="clip-search">Filter</label>
+              <input id="clip-search" type="search" autocomplete="off" placeholder="Clip number…">
+            </div>
+            <label><input type="checkbox" id="standing-only"> Standing loops only</label>
+            <div class="field-row">
+              <label for="clip-list">Clip</label>
+              <select id="clip-list"></select>
+            </div>
+          </div>
+          <label><input type="checkbox" id="in-place"> Keep in place</label>
+        </fieldset>
+
+        <fieldset id="camera" disabled>
+          <legend>Camera &amp; pose</legend>
+          <div class="field-row">
+            <label for="view">View</label>
+            <select id="view">
+              <option value="portrait" selected>Portrait (Head Shot)</option>
+              <option value="front">Front</option>
+              <option value="three-quarter">Three-quarter</option>
+              <option value="left">Left</option>
+              <option value="right">Right</option>
+              <option value="back">Back</option>
+            </select>
+          </div>
+          <div class="field-row">
+            <label for="motion">Motion</label>
+            <select id="motion">
+              <option value="still" selected>Still</option>
+              <option value="sway">Gentle sway</option>
+              <option value="spin">360° spin</option>
+            </select>
+          </div>
+          <details id="angles">
+            <summary>Fine angles</summary>
+            <div class="slider-grid">
+              <label for="yaw">Turn</label>
+              <input id="yaw" type="range" min="-180" max="180" step="1" value="72">
+              <output id="yaw-value">72°</output>
+              <label for="pitch">Pitch</label>
+              <input id="pitch" type="range" min="-90" max="90" step="1" value="0">
+              <output id="pitch-value">0°</output>
+              <label for="roll">Roll</label>
+              <input id="roll" type="range" min="-90" max="90" step="1" value="0">
+              <output id="roll-value">0°</output>
+            </div>
+            <button type="button" id="reset-angles">Reset angles</button>
+          </details>
+          <div class="field-row">
+            <label for="expression">Eyes</label>
+            <select id="expression">
+              <option value="portrait" selected>Portrait default</option>
+              <option value="normal">Normal</option>
+              <option value="wide">Wide</option>
+              <option value="pleased">Pleased</option>
+              <option value="sad">Sad</option>
+              <option value="mean">Mean</option>
+              <option value="tired">Tired</option>
+              <option value="closed">Closed</option>
+            </select>
+          </div>
+          <label><input type="checkbox" id="blink" checked> Blink</label>
+        </fieldset>
+
+        <fieldset id="appearance">
+          <legend>Background &amp; timing</legend>
+          <div class="field-row">
+            <label for="background">Background</label>
+            <div class="bg-row">
+              <select id="background">
+                <option value="transparent" selected>Transparent</option>
+                <option value="solid">Solid color</option>
+                <option value="tile">Playpen wallpaper</option>
+                <option value="playscene">Playscene</option>
+                <option value="image">My picture</option>
+              </select>
+              <input id="bg-color" type="color" value="#d3e7ff" aria-label="Background color" hidden>
+            </div>
+          </div>
+          <div id="wallpaper-row" class="field-row" hidden>
+            <label for="wallpaper">Wallpaper</label>
+            <select id="wallpaper" aria-label="Playpen wallpaper"></select>
+          </div>
+          <div id="playscene-row" class="playscene-controls" hidden>
+            <div class="field-row">
+              <label for="playscene">Room</label>
+              <select id="playscene" aria-label="Playscene room"></select>
+            </div>
+            <div id="playscene-variant-row" class="field-row" hidden>
+              <label for="playscene-variant">Time</label>
+              <select id="playscene-variant" aria-label="Playscene time or weather"></select>
+            </div>
+          </div>
+          <div id="bg-image-controls" class="bg-image-controls" hidden>
+            <div class="bg-image-row">
+              <label class="button">Choose image…<input id="bg-image" type="file" accept="image/png,image/jpeg,image/webp,image/bmp,.jxl"></label>
+              <span id="bg-image-name">PNG, JPEG, WebP, BMP or JPEG XL</span>
+              <button type="button" id="remove-bg-image" aria-label="Remove background image" hidden>×</button>
+            </div>
+            <p id="bg-image-status" role="status" hidden></p>
+          </div>
+          <p id="bg-status" role="status"></p>
+          <div id="placement" class="placement" hidden>
+            <p class="placement-hint">Drag pets on the preview to position them.</p>
+            <div class="slider-row">
+              <label for="pet-scale">Pet size</label>
+              <input id="pet-scale" type="range" min="0.5" max="4" step="0.25" value="1">
+              <output id="pet-scale-value">1×</output>
+            </div>
+            <div class="slider-row">
+              <label for="pet-x">Position X</label>
+              <input id="pet-x" type="range" min="-400" max="400" step="1" value="0">
+              <output id="pet-x-value">0 px</output>
+            </div>
+            <div class="slider-row">
+              <label for="pet-y">Position Y</label>
+              <input id="pet-y" type="range" min="-250" max="250" step="1" value="0">
+              <output id="pet-y-value">0 px</output>
+            </div>
+            <button type="button" id="center-pet">Center pet</button>
+          </div>
+          <div id="scale-row" class="field-row">
+            <span class="field-label" id="scale-label">Scale</span>
+            <div class="radios" id="scale" role="radiogroup" aria-labelledby="scale-label">
+              <label><input type="radio" name="scale" value="1"> 1×</label>
+              <label><input type="radio" name="scale" value="2" checked> 2×</label>
+              <label><input type="radio" name="scale" value="3"> 3×</label>
+              <label><input type="radio" name="scale" value="4"> 4×</label>
+            </div>
+          </div>
+          <div class="field-row">
+            <label for="speed-preset">Speed</label>
+            <select id="speed-preset">
+              <option value="4">25 fps (fast)</option>
+              <option value="5" selected>20 fps (game speed)</option>
+              <option value="7">14 fps</option>
+              <option value="10">10 fps</option>
+              <option value="14">7 fps (slow)</option>
+              <option value="20">5 fps</option>
+            </select>
+          </div>
+          <div class="slider-row">
+            <label for="delay">Frame delay</label>
+            <input id="delay" type="range" min="2" max="40" step="1" value="5">
+            <output id="delay-value">20 fps (50 ms)</output>
+          </div>
+          <label><input type="checkbox" id="shadow"> Ground shadow</label>
+        </fieldset>
+      </section>
+
+      <section class="preview">
+        <h2>Preview <span id="dimensions"></span></h2>
+        <div id="stage" class="transparent">
+          <p id="status" role="status">No pet selected</p>
+          <canvas id="canvas" hidden></canvas>
+        </div>
+        <div id="playback" class="playback" hidden>
+          <button type="button" id="toggle-play">Pause</button>
+          <button type="button" id="prev-frame" aria-label="Previous frame">◀</button>
+          <span id="frame-counter">Frame 1 / 1</span>
+          <button type="button" id="next-frame" aria-label="Next frame">▶</button>
+        </div>
+        <p id="notice" role="status" hidden></p>
+      </section>
+    </div>
+
+    <section class="export">
+      <h2>Download</h2>
+      <div class="format-row">
+        <span class="field-label" id="format-label">Format</span>
+        <div class="radios" id="format" role="radiogroup" aria-labelledby="format-label">
+          <label><input type="radio" name="format" value="gif" checked> GIF (animated)</label>
+          <label><input type="radio" name="format" value="png"> PNG (still)</label>
+          <label><input type="radio" name="format" value="jxl"> JPEG XL (.jxl, still)</label>
+        </div>
+      </div>
+      <p id="export-hint">Save the animation as an animated GIF. Nothing leaves your device.</p>
+      <div class="row">
+        <button type="button" id="download" disabled>Download GIF</button>
+        <output id="export-status" role="status"></output>
+      </div>
+      <details>
+        <summary>About Petz Image Maker</summary>
+        <p>Your .pet files, family trees, hex files and custom pictures stay on your device. Only the finished image is saved when you download.</p>
+        <p>Petz Image Maker doesn’t include clothes or sound.</p>
+      </details>
+    </section>
+
+    <footer>
+      <a href="/">Back to Reframed</a>
+      <output id="result" role="status"></output>
+    </footer>
+  </main>
+</body>
+</html>
