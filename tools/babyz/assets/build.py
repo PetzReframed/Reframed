@@ -118,6 +118,7 @@ def build(tree: Path = TREE, out: Path = BUILD, *, bundle: bool = True) -> int:
         stage = Path(temp) / "built"
         count = reconstruct(tree, stage / "source")
         if bundle:
+            from tools.babyz.assets.bundle import bundle as write_bundle
             from tools.babyz.house_browser import write_house_page
             # Only the reconstructed arrangements supply records. Keep intermediate FLACs out of the house.
             songs = Path(temp) / "records"
@@ -127,6 +128,7 @@ def build(tree: Path = TREE, out: Path = BUILD, *, bundle: bool = True) -> int:
             # The chooser accepts this exact stock page, never a private prepared save.
             digest = sha256((stage / "house/index.html").read_bytes()).hexdigest()
             write(stage / "house/stock-house.sha256", digest.encode("ascii"))
+            write_bundle(tree, stage / "bundle", packets=True, songs=songs)
         marker = "babyz-build.json"
         files = sorted(p.relative_to(stage).as_posix() for p in stage.rglob("*") if p.is_file())
         hashes = {path.removeprefix("source/"): sha256((stage / path).read_bytes()).hexdigest()
@@ -137,8 +139,21 @@ def build(tree: Path = TREE, out: Path = BUILD, *, bundle: bool = True) -> int:
         if out.exists():
             old = json.loads((out / marker).read_bytes()) if (out / marker).is_file() else {}
             known = set(old.get("files", [])) | {marker}
-            if old.get("format") != FORMAT or any(
-                    p.is_symlink() or p.is_file() and p.relative_to(out).as_posix() not in known
+            bundle_manifest = out / "bundle/manifest.json"
+            has_bundle = (bundle_manifest.is_file() and not bundle_manifest.is_symlink()
+                          and json.loads(bundle_manifest.read_bytes()).get("format") == "babyz-bundle-v1")
+
+            def allowed_existing(path: Path) -> bool:
+                rel = path.relative_to(out).as_posix()
+                if rel in known or (has_bundle and rel == "bundle/manifest.json"):
+                    return True
+                if has_bundle and rel.startswith("bundle/"):
+                    stem, dot, suffix = rel.removeprefix("bundle/").partition(".")
+                    return dot == "." and suffix == "bin" and len(stem) == 64 and all(c in "0123456789abcdef" for c in stem)
+                return False
+
+            if (old.get("format") != FORMAT and not (not old and has_bundle)) or any(
+                    p.is_symlink() or p.is_file() and not allowed_existing(p)
                     for p in out.rglob("*")):
                 raise ValueError(f"Choose a new Babyz build directory: {out}")
             out.rename(previous)

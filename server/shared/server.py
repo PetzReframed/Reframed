@@ -154,6 +154,8 @@ ODDBALLZ_CHANGELOG = GAME_ROUTES['oddballz']
 # A page of Oddballz's own book of the Help (web/oddballz/content/help, listed by its contents.json above), read from the
 # source as Petz 5's pages are (/content/help/<name>.md), only with the chooser on.
 ODDBALLZ_HELP_PAGE = re.compile(r"/oddballz/content/help/([a-z0-9]+(?:-[a-z0-9]+)*\.md)")
+# The Babyz bundle (tools/babyz/assets/bundle.py): its manifest and its content-addressed files, group 1 the file.
+BABYZ_BUNDLE = re.compile(r"/api/babyz/bundle/(manifest\.json|[a-f0-9]{64}\.bin)")
 LOG = logging.getLogger("petz")
 
 
@@ -332,6 +334,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 public_url: str | None = None, kept_voice_root: Path | None = None,
                 game_chooser: bool | None = None, oddballz_bundle_root: Path | None = None,
                 oddballz_max_creatures: int | None = None, babyz_house_root: Path | None = None,
+                babyz_bundle_root: Path | None = None,
                 babyz_enabled: bool | None = None) -> type[BaseHTTPRequestHandler]:
     # web_root serves the STATIC game modules: web/ (checked source, the default
     # here and in tests) or the release build of tools/shared/build_release.py.
@@ -417,6 +420,9 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
     if oddballz_bundle_root is None:
         oddballz_bundle_root = (prepared_runtime.oddballz_bundle_root if prepared_runtime is not None
                                else ASSET_ROOT.parent / "oddballz" / "bundle")
+    if babyz_bundle_root is None:
+        babyz_bundle_root = (prepared_runtime.babyz_bundle_root if prepared_runtime is not None
+                             else ASSET_ROOT.parent / "babyz" / "bundle")
     babyz_on = load_babyz_enabled() if babyz_enabled is None else bool(babyz_enabled)
     babyz_routes = load_stock_house(babyz_house_root) if chooser and babyz_on and babyz_house_root is not None else None
     scripts = ScriptLibrary(store) if store is not None else None
@@ -877,6 +883,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                                        content_range=f"bytes {start}-{end}/{len(body)}")
                     return
             oddballz_file, oddballz_help = ODDBALLZ_BUNDLE.fullmatch(parsed.path), ODDBALLZ_HELP_PAGE.fullmatch(parsed.path)
+            babyz_bundle_file = BABYZ_BUNDLE.fullmatch(parsed.path)
             if (parsed.path == '/' or parsed.path in PETZ_REDIRECTS or parsed.path + '/' in (PETZ_PLAYER_PAGE, PETZ_IMAGE_PAGE)
                     or (chooser and parsed.path + '/' in (GAMES_PAGE, ODDBALLZ_PAGE))):
                 # A page's address typed without its last slash: its files are named relative to the folder, so go there.
@@ -886,6 +893,9 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                     target = {PETZ_PLAYER_PAGE[:-1]: PETZ_PLAYER_PAGE, PETZ_IMAGE_PAGE[:-1]: PETZ_IMAGE_PAGE,
                               GAMES_PAGE[:-1]: GAMES_PAGE, ODDBALLZ_PAGE[:-1]: ODDBALLZ_PAGE}.get(parsed.path, PETZ_PAGE)
                     self.send_page_redirect(308, target)
+                return
+            if babyz_bundle_file and not (chooser and babyz_on):
+                self.send_json(404, {"error": "Not found"})
                 return
             if (parsed.path in CHOOSER_STATIC or oddballz_file or oddballz_help or parsed.path == ODDBALLZ_CHANGELOG) and not chooser:
                 # The game chooser is off: its pages and Oddballz are answered as an address that does not exist.
@@ -902,7 +912,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                     r'|/api/rehoming/pets/[0-9a-f]{24}/preview', parsed.path)
                 static = STATIC.get(parsed.path)
                 filename = str(static[0]).replace('\\', '/') if static else ''
-                if (parsed.path.startswith('/api/') and not (public_api or oddballz_file) or parsed.path.startswith('/tests/')
+                if (parsed.path.startswith('/api/') and not (public_api or oddballz_file or babyz_bundle_file) or parsed.path.startswith('/tests/')
                         or filename.startswith('../') or filename.endswith('.html') and parsed.path not in PUBLIC_PAGES):
                     self.send_json(404, {'error': 'Not found'})
                     return
@@ -935,6 +945,12 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                     self.send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
                 elif oddballz_file:
                     path = listed_file(oddballz_bundle_root, oddballz_file.group(1))
+                    if path is None:
+                        self.send_json(404, {"error": "Not found"})
+                        return
+                    self.send_file(path, "application/json" if path.suffix == ".json" else "application/octet-stream")
+                elif babyz_bundle_file:
+                    path = listed_file(babyz_bundle_root, babyz_bundle_file.group(1))
                     if path is None:
                         self.send_json(404, {"error": "Not found"})
                         return

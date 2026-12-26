@@ -28,9 +28,10 @@ from server.shared.babyz_house import (ASSET_TYPES, HOUSE_MARKER, load_babyz_nur
                                        referenced_assets, requested_part, stock_page_digest, with_babyz_card)
 from server.shared.crash_reports import load_crash_report_config, warn_crash_report_storage
 from server.shared.game_chooser import (PETZ_PAGE, PETZ_REDIRECTS, retired_petz_mode, GAMES_PAGE, ODDBALLZ_BUNDLE,
-                                        ODDBALLZ_PAGE, load_game_chooser, raw_babyz_enabled)
+                                        ODDBALLZ_PAGE, load_babyz_enabled, load_game_chooser, raw_babyz_enabled)
 from server.shared.game_versions import compute_game_versions
-from server.shared.server import CHANGELOG_GAMES, ODDBALLZ_HELP_PAGE, PETZ_IMAGE_PAGE, PETZ_PLAYER_PAGE, PUBLIC_PAGES, PetzHTTPServer, STATIC, WEB_ROOT, RESTORED_ROOM_PREFIX, handler_for
+from server.shared.server import (BABYZ_BUNDLE, CHANGELOG_GAMES, ODDBALLZ_HELP_PAGE, PETZ_IMAGE_PAGE, PETZ_PLAYER_PAGE,
+                                  PUBLIC_PAGES, PetzHTTPServer, STATIC, WEB_ROOT, RESTORED_ROOM_PREFIX, handler_for)
 from server.petz.voice_engine import KEPT_ROUTES, load_voice_engine_dir
 
 # Only routes needed by the game, not the server-side research renderers. /api/crash-reports: the report settings a game
@@ -58,6 +59,7 @@ def allowed_get(path):
             path in PUBLIC_PAGES or not filename.endswith('.html'))
     return bool(re.fullmatch(r'/api/native-application/(?:manifest|sizes|[a-f0-9]{64})\.json|/api/native-application/[a-f0-9]{64}\.bin', path)
                 or ODDBALLZ_BUNDLE.fullmatch(path)  # the Oddballz bundle, which the base handler answers only with the game chooser on
+                or BABYZ_BUNDLE.fullmatch(path)  # the Babyz bundle, which the base handler answers only with the chooser and Babyz on
                 or ODDBALLZ_HELP_PAGE.fullmatch(path)  # a page of Oddballz's Help, the same
                 or re.fullmatch(r'/api/rehoming/pets/[0-9a-f]{24}/preview', path)  # one listed pet, beside the list (server/petz/rehoming.py preview)
                 or re.fullmatch(r'/content/(?:help/)?[a-z0-9]+(?:-[a-z0-9]+)*\.md', path)
@@ -287,7 +289,7 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
         def send_file(self, path, content_type):
             route = urlsplit(self.path).path
             # A bundle file or a kept voice file: served from the startup check of its representations.
-            packet = re.fullmatch(r'/api/native-application/[a-f0-9]{64}\.(?:json|bin)', route) or ODDBALLZ_BUNDLE.fullmatch(route) or route.startswith(KEPT_ROUTES)
+            packet = re.fullmatch(r'/api/native-application/[a-f0-9]{64}\.(?:json|bin)', route) or ODDBALLZ_BUNDLE.fullmatch(route) or BABYZ_BUNDLE.fullmatch(route) or route.startswith(KEPT_ROUTES)
             eligible = (route == PETZ_PAGE or (route in STATIC and route.endswith(('.js', '.css', '.wasm')))
                         or (releases is not None and releases.resolve(route) is not None) or packet)
             if route == REVALIDATED[0]:
@@ -387,10 +389,11 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
             # <file>?nostore is a bundle file for a loader that keeps its own verified copy (CacheStorage): it
             # falls through to no-store below, so the browser's HTTP cache does not keep a second copy.
             if not parsed.query and (release_file or re.fullmatch(
-                    r'/api/native-application/[a-f0-9]{64}\.(?:json|bin)|/api/oddballz/bundle/[a-f0-9]{64}\.bin', parsed.path)):
+                    r'/api/native-application/[a-f0-9]{64}\.(?:json|bin)|/api/(?:oddballz|babyz)/bundle/[a-f0-9]{64}\.bin', parsed.path)):
                 return 'public, max-age=31536000, immutable', self.prepared_etag or '"' + hashlib.sha256(body).hexdigest() + '"'
             # The help packet changes only with the assets: kept by the browser, revalidated by its hash.
             if not parsed.query and (parsed.path in ('/api/native-help', '/api/oddballz/bundle/manifest.json',
+                                                    '/api/babyz/bundle/manifest.json',
                                                     '/api/petz/backyard-ants/model.json') or parsed.path in REVALIDATED):
                 return 'no-cache', self.prepared_etag or '"' + hashlib.sha256(body).hexdigest() + '"'
             # Stable engine URLs must revalidate across deployments. Hash the
@@ -613,6 +616,9 @@ def main():
             oddballz_sidecars = args.asset_compression_dir / 'oddballz'
             if oddballz_sidecars.exists() and load_game_chooser():
                 compression.append(CompressionIndex(args.assets_dir / 'oddballz/bundle', oddballz_sidecars, 'oddballz'))
+            babyz_bundle_sidecars = args.asset_compression_dir / 'babyz-bundle'
+            if babyz_bundle_sidecars.exists() and load_game_chooser() and load_babyz_enabled():
+                compression.append(CompressionIndex(args.assets_dir / 'babyz/bundle', babyz_bundle_sidecars, 'babyz-bundle'))
         raw_babyz = raw_babyz_enabled()
         mounted_babyz = bool(args.babyz_house_dir or args.babyz_nursery_dir)
         packaged = None if raw_babyz is None and mounted_babyz else packaged_babyz_house(prepared, load_game_chooser(), raw_babyz)

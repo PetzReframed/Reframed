@@ -1,0 +1,444 @@
+// The Babyz asset bundle loader (port addition; tools/babyz/assets/bundle.py writes it, and the server answers it at
+// /api/babyz/bundle/ only when both the game chooser and Babyz are enabled).
+//
+// manifest.json names every item and packet by its content-addressed <SHA-256>.bin file. Every transfer is verified
+// against its size and SHA-256 with WebCrypto before any decoder or caller sees it:
+// - PZJF v1/v2 packets (../shared/browser-packet-form.js) rebuild pictures (PZJX kind 0), PCM sounds (PZSF kind 2) and
+//   version-14 BDT skeletal animations (PZAN kind 3) in memory, and each item cut from a packet is checked against its
+//   own size and SHA-256;
+// - filmstrips cut FLM frame bytes from their rebuilt 8-bit BMP sheet using the version-101 FLH frame table and verify
+//   the reconstructed FLM stream against its recorded size and SHA-256 ("frames");
+// - tall asset-tree filmstrip sheets (such as ADPTDOOR and the picture books, up to 13,851 pixels tall while within
+//   the 4,194,304-pixel total budget) unpack with the asset tree's trusted side bound after SHA-256 verification.
+import {
+ BROWSER_PICTURE_JXL_LIMITS,
+ browserPictureJxlUnpackTurns,
+ loadBrowserPictureJxl,
+ readBrowserPictureJxlPackage,
+} from '../shared/browser-picture-jxl.js';
+import {
+ browserPictureKeeper,
+ browserPictureKeepSlots,
+ browserPictureKeptInfo,
+} from '../shared/browser-picture-keep.js';
+import {rebuildNativeApplicationJxl} from '../shared/browser-packet-form.js';
+import {unpackBrowserSound} from '../shared/browser-sound-flac.js';
+import {unpackBrowserAnimation} from '../shared/browser-animation-package.js';
+
+export const BABYZ_BUNDLE_FORMAT = 'babyz-bundle-v1';
+export const BABYZ_BUNDLE_ROUTE = '/api/babyz/bundle/';
+export const BABYZ_ROOMS = Object.freeze([
+ 'playroom',
+ 'nursery',
+ 'kitchen',
+ 'family-room',
+ 'clothes-closet',
+ 'attic',
+ 'back-yard',
+]);
+
+const HASH = /^[a-f0-9]{64}$/;
+const MOST = 64 * 1024 * 1024;
+const PACKET_NAME = /^[A-Za-z0-9_]+(?:[/.-][A-Za-z0-9_]+)*$/;
+const ITEM_NAME = /^[A-Za-z0-9_]+(?:[ .-][A-Za-z0-9_]+)*(?:\/[A-Za-z0-9_]+(?:[ .-][A-Za-z0-9_]+)*)*$/;
+
+const plainObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const sized = value => plainObject(value)
+ && Number.isInteger(value.size) && value.size > 0 && value.size <= MOST
+ && typeof value.sha256 === 'string' && HASH.test(value.sha256);
+
+const sum = async bytes => [...new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', bytes))]
+ .map(byte => byte.toString(16).padStart(2, '0')).join('');
+
+const latin1 = bytes => {
+ let out = '';
+ for (const byte of bytes) out += String.fromCharCode(byte);
+ return out;
+};
+
+async function defaultUnpackPicture(packed, options = {}) {
+ const info = browserPictureKeptInfo(packed);
+ if (info.width > BROWSER_PICTURE_JXL_LIMITS.side || info.height > BROWSER_PICTURE_JXL_LIMITS.side) {
+  if (options.signal?.aborted) throw options.signal.reason;
+  await loadBrowserPictureJxl();
+  if (options.signal?.aborted) throw options.signal.reason;
+  return browserPictureJxlUnpackTurns(readBrowserPictureJxlPackage(packed), {trusted: true});
+ }
+ return browserPictureKeeper().unpack(packed, options);
+}
+
+export function checkBabyzManifest(manifest) {
+ const fail = detail => { throw Error(`The Babyz bundle manifest is not valid${detail ? ` (${detail})` : ''}.`); };
+ if (!plainObject(manifest) || manifest.format !== BABYZ_BUNDLE_FORMAT || !plainObject(manifest.files)) fail('format');
+ const fileEntries = Object.entries(manifest.files);
+ if (!fileEntries.length) fail('empty files');
+ const packets = manifest.packets ?? {};
+ if (!plainObject(packets)) fail('packets');
+ for (const [name, row] of Object.entries(packets)) {
+  if (!PACKET_NAME.test(name) || !sized(row) || row.file !== row.sha256 + '.bin') fail(`packet ${name}`);
+  if (row.bytes !== undefined && (!Number.isInteger(row.bytes) || row.bytes < 1 || row.bytes > MOST)) fail(`packet bytes ${name}`);
+ }
+ for (const [name, row] of fileEntries) {
+  if (!ITEM_NAME.test(name) || !sized(row)) fail(`item ${name}`);
+  if (row.packet === undefined) {
+   if (row.file !== row.sha256 + '.bin') fail(`file ${name}`);
+  } else {
+   const packet = typeof row.packet === 'string' && Object.hasOwn(packets, row.packet) ? packets[row.packet] : fail(`missing packet ${row.packet}`);
+   const limit = packet.bytes ?? packet.size;
+   if (row.file !== undefined || row.sound !== undefined || row.animation !== undefined
+    || !Number.isInteger(row.offset) || row.offset < 0 || row.offset + row.size > limit) fail(`packed item ${name}`);
+  }
+  if (row.picture !== undefined && !sized(row.picture)) fail(`picture ${name}`);
+  if (row.frames !== undefined && !(sized(row.frames) && row.picture)) fail(`frames ${name}`);
+  if (row.sound !== undefined && !(sized(row.sound) && !row.picture && !row.animation)) fail(`sound ${name}`);
+  if (row.animation !== undefined && !(sized(row.animation) && !row.picture && !row.sound)) fail(`animation ${name}`);
+  if (row.source !== undefined && !plainObject(row.source)) fail(`source ${name}`);
+ }
+ const hasFile = key => typeof key === 'string' && Object.hasOwn(manifest.files, key);
+ const hasStrip = stem => typeof stem === 'string' && hasFile(stem + '.flh') && hasFile(stem + '.flm');
+ if (!Array.isArray(manifest.rooms) || !Array.isArray(manifest.clothes)
+  || !Array.isArray(manifest.toys) || !Array.isArray(manifest.chests)
+  || !plainObject(manifest.animations)) fail('catalogs');
+ for (const room of manifest.rooms) {
+  if (!plainObject(room) || typeof room.slug !== 'string' || !PACKET_NAME.test(room.slug)
+   || typeof room.name !== 'string' || !room.name
+   || (room.backdrop !== null && room.backdrop !== undefined && !hasFile(room.backdrop))
+   || (room.icon !== null && room.icon !== undefined && !hasFile(room.icon))
+   || !Array.isArray(room.surfaceMaps) || !room.surfaceMaps.every(hasFile)
+   || !Array.isArray(room.filmstrips) || !room.filmstrips.every(hasStrip)) fail('room');
+ }
+ for (const group of [manifest.clothes, manifest.toys, manifest.chests]) {
+  for (const item of group) {
+   if (!plainObject(item) || typeof item.slug !== 'string' || !PACKET_NAME.test(item.slug)
+    || typeof item.name !== 'string' || !item.name
+    || !Array.isArray(item.filmstrips) || !item.filmstrips.every(hasStrip)) fail('catalog item');
+  }
+ }
+ for (const [model, row] of Object.entries(manifest.animations)) {
+  if (!/^[A-Z0-9_]+$/.test(model) || !plainObject(row) || !hasFile(row.header)
+   || !Number.isInteger(row.balls) || row.balls < 1 || row.balls > 256
+   || !Number.isInteger(row.count) || row.count < 1 || row.count > 2000
+   || !Array.isArray(row.clips) || row.clips.length !== row.count || !row.clips.every(hasFile)) fail(`animation ${model}`);
+ }
+ if (manifest.soundBanks !== undefined) {
+  if (!plainObject(manifest.soundBanks)) fail('soundBanks');
+  for (const [bank, row] of Object.entries(manifest.soundBanks)) {
+   if (!PACKET_NAME.test(bank) || !plainObject(row)
+    || (row.packet !== undefined && !Object.hasOwn(packets, row.packet))
+    || !Array.isArray(row.sounds) || !row.sounds.every(hasFile)) fail(`soundBank ${bank}`);
+  }
+ }
+ return manifest;
+}
+
+// Version-101 FLH frame table: 12-byte header, then 40 bytes per frame.
+export function readBabyzFrameTable(bytes) {
+ if (!(bytes instanceof Uint8Array)) throw Error('Filmstrip frame table must be a Uint8Array.');
+ const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+ if (bytes.length < 12 || view.getUint32(0, true) !== 101) throw Error('Not a version 101 filmstrip frame table.');
+ const count = view.getUint16(4, true);
+ if (!count || bytes.length !== 12 + 40 * count) throw Error('The filmstrip frame table length does not match its frame count.');
+ return Array.from({length: count}, (_, i) => {
+  const at = 12 + 40 * i;
+  const left = view.getInt16(at, true), top = view.getInt16(at + 2, true);
+  const right = view.getInt16(at + 4, true), bottom = view.getInt16(at + 6, true);
+  if (right < left || bottom < top) throw Error(`Filmstrip frame ${i} has a negative size.`);
+  const name = latin1(bytes.subarray(at + 16, at + 32)).split('\0')[0];
+  const width = right - left, height = bottom - top;
+  return {
+   index: i, name, left, top, right, bottom, width, height,
+   stride: width + 3 & ~3,
+   flags: view.getUint32(at + 32, true),
+   offset: view.getUint32(at + 36, true),
+  };
+ });
+}
+
+// Rebuilds the original FLM stream from its stacked 8-bit bottom-up BMP sheet (inverse of filmstrips.py sheet()).
+export function babyzSheetFrames(table, bmp) {
+ if (!(bmp instanceof Uint8Array)) throw Error('Filmstrip sheet must be a Uint8Array.');
+ const view = new DataView(bmp.buffer, bmp.byteOffset, bmp.byteLength);
+ const blocks = new Map();
+ for (const frame of table) {
+  if (frame.width && frame.height && !blocks.has(frame.offset)) blocks.set(frame.offset, frame);
+ }
+ const order = [...blocks.keys()].sort((a, b) => a - b).map(offset => blocks.get(offset));
+ let size = 0;
+ for (const frame of order) {
+  if (frame.offset !== size) throw Error('The filmstrip frames have gaps or overlap.');
+  size += frame.stride * frame.height;
+ }
+ if (!order.length) throw Error('The filmstrip has no frame with pixels.');
+ const width = Math.max(...order.map(frame => frame.stride));
+ const height = order.reduce((total, frame) => total + frame.height, 0);
+ if (bmp.length < 54 || bmp[0] !== 0x42 || bmp[1] !== 0x4d
+  || view.getUint32(14, true) !== 40 || view.getInt32(18, true) !== width || view.getInt32(22, true) !== height
+  || view.getUint16(28, true) !== 8 || view.getUint32(30, true) !== 0) {
+  throw Error('The sheet is not the uncompressed 8-bit bitmap its frame table needs.');
+ }
+ const data = view.getUint32(10, true);
+ if (bmp.length < data + width * height) throw Error('The sheet is cut short.');
+ const out = new Uint8Array(size);
+ let source = data;
+ for (let i = order.length - 1; i >= 0; i--) {
+  const frame = order[i], end = source + frame.height * width;
+  if (frame.stride === width) {
+   out.set(bmp.subarray(source, end), frame.offset);
+  } else {
+   let target = frame.offset;
+   for (let line = source; line < end; line += width) {
+    out.set(bmp.subarray(line, line + frame.stride), target);
+    target += frame.stride;
+   }
+  }
+  source = end;
+ }
+ return out;
+}
+
+function filmstripFromTable(table, flm) {
+ const frames = table.map(frame => {
+  const span = frame.stride * frame.height;
+  if (frame.offset + span > flm.length) throw Error(`Filmstrip frame ${frame.index} lies outside its pixels.`);
+  return {...frame, pixels: flm.subarray(frame.offset, frame.offset + span)};
+ });
+ const firstByName = new Map();
+ for (const frame of frames) if (!firstByName.has(frame.name)) firstByName.set(frame.name, frame.index);
+ return {
+  flm,
+  frames,
+  named(name) {
+   const index = firstByName.get(name);
+   if (index === undefined) throw Error(`The filmstrip has no frame ${name}.`);
+   return frames[index];
+  },
+ };
+}
+
+export function readBabyzFilmstrip(flh, flm) {
+ return filmstripFromTable(readBabyzFrameTable(flh), flm);
+}
+
+export async function readBabyzSheetFilmstrip(flh, sheet, verifyFrames = null) {
+ const table = readBabyzFrameTable(flh);
+ const flm = babyzSheetFrames(table, sheet);
+ if (verifyFrames) await verifyFrames(flm);
+ return filmstripFromTable(table, flm);
+}
+
+const BrowserResponse = globalThis.Response;
+const responseArrayBuffer = BrowserResponse?.prototype.arrayBuffer;
+
+export async function openBabyzBundle({
+ fetch = globalThis.fetch,
+ signal,
+ route = BABYZ_BUNDLE_ROUTE,
+ onProgress = null,
+ unpack = defaultUnpackPicture,
+ retryWait = 400,
+} = {}) {
+ const checkLifetime = () => { if (signal?.aborted) throw signal.reason; };
+ checkLifetime();
+ const baseRoute = route.endsWith('/') ? route : route + '/';
+ const request = signal ? {signal} : undefined;
+
+ async function transfer(file, init, what, read) {
+  for (let attempt = 0; ; attempt++) {
+   let failure;
+   try {
+    const answer = await fetch(baseRoute + file, init);
+    checkLifetime();
+    if (answer.ok) return {answer, body: await read(answer)};
+    if (answer.status !== 408 && answer.status !== 429 && !(answer.status >= 500)) return {answer};
+    failure = Error(`Cannot load ${what} (HTTP ${answer.status}).`);
+   } catch (error) {
+    checkLifetime();
+    if (!(error instanceof TypeError)) throw error;
+    failure = Error(`Cannot load ${what}: ${error.message}`, {cause: error});
+   }
+   if (attempt === 2) throw failure;
+   await new Promise(resolve => setTimeout(resolve, retryWait * (attempt + 1)));
+   checkLifetime();
+  }
+ }
+
+ const {answer: response, body: listed} = await transfer(
+  'manifest.json',
+  {cache: 'no-cache', ...request},
+  'the Babyz bundle',
+  answer => answer.json(),
+ );
+ checkLifetime();
+ if (response.status === 404) throw Object.assign(Error('This server has no Babyz bundle.'), {missing: true});
+ if (!response.ok) throw Error(`Cannot load the Babyz bundle (HTTP ${response.status}).`);
+ const manifest = checkBabyzManifest(listed);
+ checkLifetime();
+
+ const row = name => Object.hasOwn(manifest.files, name)
+  ? manifest.files[name]
+  : (() => { throw Error(`The Babyz bundle has no ${name}.`); })();
+
+ async function checked(bytes, record, what, privateBytes = false) {
+  const digest = bytes instanceof Uint8Array && bytes.length === record.size ? await sum(bytes) : null;
+  checkLifetime();
+  if (digest === null || digest !== record.sha256) {
+   throw Error(`The Babyz bundle's ${what} is not the file its manifest names.`);
+  }
+  return {bytes, digest: privateBytes ? digest : undefined};
+ }
+
+ const waiting = [];
+ let available = 6;
+ const asked = {files: 0, bytes: 0}, come = {files: 0, bytes: 0};
+ const progressed = () => onProgress?.({
+  files: {done: come.files, count: asked.files},
+  bytes: {loaded: come.bytes, total: asked.bytes},
+ });
+ signal?.addEventListener('abort', () => { for (const wake of waiting.splice(0)) wake(); }, {once: true});
+
+ const keeper = {
+  unpack: (packed, options) => unpack(packed, options),
+  slots: browserPictureKeepSlots(globalThis.navigator),
+ };
+
+ async function readFile(name, item) {
+  checkLifetime();
+  if (available > 0) available--;
+  else {
+   await new Promise(resolve => waiting.push(resolve));
+   checkLifetime();
+  }
+  try {
+   asked.files++;
+   asked.bytes += item.size;
+   progressed();
+   const {answer, body} = await transfer(item.file, request, `${name} of the Babyz bundle`, async answer => {
+    const readBody = answer.arrayBuffer;
+    const privateBytes = typeof BrowserResponse === 'function' && readBody === responseArrayBuffer && answer instanceof BrowserResponse;
+    return {privateBytes, bytes: new Uint8Array(await readBody.call(answer))};
+   });
+   checkLifetime();
+   if (!answer.ok) throw Error(`Cannot load ${name} of the Babyz bundle (HTTP ${answer.status}).`);
+   const {privateBytes, bytes} = body;
+   come.files++;
+   come.bytes += item.size;
+   progressed();
+   checkLifetime();
+   const raw = await checked(bytes, item, name, privateBytes);
+   if (item.bytes !== undefined) {
+    try {
+     return {bytes: await rebuildNativeApplicationJxl(raw.bytes, item.bytes, keeper, request)};
+    } catch (error) {
+     checkLifetime();
+     if (!error?.reason) throw error;
+     throw Error(`The Babyz bundle's ${name} does not rebuild its items (${error.reason}).`, {cause: error});
+    }
+   }
+   if (item.picture) {
+    const rebuilt = await unpack(raw.bytes, request);
+    checkLifetime();
+    return await checked(rebuilt, item.picture, name + ' (rebuilt)');
+   }
+   if (item.sound) {
+    let rebuilt = null;
+    try { rebuilt = unpackBrowserSound(raw.bytes, {verify: false}); }
+    catch (error) { if (!error?.reason) throw error; }
+    return await checked(rebuilt, item.sound, name + ' (rebuilt)', true);
+   }
+   if (item.animation) {
+    let rebuilt = null;
+    try { rebuilt = unpackBrowserAnimation(raw.bytes, {verify: false}); }
+    catch (error) { if (!error?.reason) throw error; }
+    return await checked(rebuilt, item.animation, name + ' (rebuilt)', true);
+   }
+   return raw;
+  } finally {
+   if (waiting.length) waiting.shift()();
+   else available++;
+  }
+ }
+
+ const pendingFiles = new Map();
+ const packets = new Map();
+
+ function packet(name) {
+  const packetsTable = manifest.packets ?? {};
+  if (!Object.hasOwn(packetsTable, name)) throw Error(`The Babyz bundle has no packet ${name}.`);
+  let pending = packets.get(name);
+  if (!pending) {
+   pending = readFile(name, packetsTable[name]).then(read => read.bytes);
+   packets.set(name, pending);
+   pending.catch(() => { if (packets.get(name) === pending) packets.delete(name); });
+  }
+  return pending;
+ }
+
+ async function verifiedFile(name) {
+  checkLifetime();
+  const item = row(name);
+  if (item.packet !== undefined) {
+   const whole = await packet(item.packet);
+   checkLifetime();
+   return checked(whole.slice(item.offset, item.offset + item.size), item, name, true);
+  }
+  const rebuilt = item.picture ?? item.sound ?? item.animation;
+  const key = item.file + ':' + item.size + (rebuilt ? ':' + rebuilt.sha256 + ':' + rebuilt.size : '');
+  const existing = pendingFiles.get(key);
+  if (existing) {
+   const {bytes, digest} = await existing;
+   return {bytes: new Uint8Array(bytes), digest};
+  }
+  const pending = readFile(name, item);
+  pendingFiles.set(key, pending);
+  try { return await pending; }
+  finally { pendingFiles.delete(key); }
+ }
+
+ const file = async name => (await verifiedFile(name)).bytes;
+ const json = async name => JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(await file(name)));
+ const text = async (name, encoding = 'windows-1252') => new TextDecoder(encoding).decode(await file(name));
+
+ async function filmstrip(name) {
+  const sheetRow = row(name + '.flm');
+  if (!sheetRow.frames) throw Error(`The Babyz bundle's ${name}.flm has no filmstrip frame record.`);
+  const [flh, sheet] = await Promise.all([file(name + '.flh'), file(name + '.flm')]);
+  return readBabyzSheetFilmstrip(flh, sheet, frames => checked(frames, sheetRow.frames, name + ' (frames)'));
+ }
+
+ async function animationModel(modelName) {
+  const entry = Object.hasOwn(manifest.animations, modelName) ? manifest.animations[modelName] : null;
+  if (!entry) throw Error(`The Babyz bundle has no skeletal animation model ${modelName}.`);
+  const [header, ...clips] = await Promise.all([file(entry.header), ...entry.clips.map(file)]);
+  return {model: modelName, balls: entry.balls, header, clips};
+ }
+
+ async function room(roomSlug) {
+  const entry = manifest.rooms.find(candidate => candidate.slug === roomSlug);
+  if (!entry) throw Error(`The Babyz bundle has no room ${roomSlug}.`);
+  if (entry.packet && manifest.packets?.[entry.packet]) await packet(entry.packet);
+  const [backdrop, icon, surfaceMaps, filmstrips] = await Promise.all([
+   entry.backdrop ? file(entry.backdrop) : null,
+   entry.icon ? file(entry.icon) : null,
+   Promise.all(entry.surfaceMaps.map(json)),
+   Promise.all(entry.filmstrips.map(async stem => [stem.split('/').pop(), await filmstrip(stem)])),
+  ]);
+  return {
+   ...entry,
+   backdrop,
+   icon,
+   surfaceMaps,
+   filmstrips: new Map(filmstrips),
+  };
+ }
+
+ async function soundBank(bankName) {
+  const banks = manifest.soundBanks ?? {};
+  const entry = Object.hasOwn(banks, bankName) ? banks[bankName] : null;
+  if (!entry) throw Error(`The Babyz bundle has no sound bank ${bankName}.`);
+  if (entry.packet && manifest.packets?.[entry.packet]) await packet(entry.packet);
+  const pairs = await Promise.all(entry.sounds.map(async key => [key, await file(key)]));
+  return new Map(pairs);
+ }
+
+ return {manifest, file, json, text, filmstrip, packet, animationModel, room, soundBank};
+}
