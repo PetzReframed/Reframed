@@ -13,6 +13,7 @@
 const SCENE_KEYS=['kitchen','arabia','backYard','asianTemple','fantasyCastle','beach','salon','hauntedMansion','southSeas','snowScene','circus','wildWest','miniGames','scarabCrunch','mrBonez','mrKnight','obstacleCourse','garments','bunnyLooks'];
 const KEYS=['breeds','case','family','adoption','nursery','enchantedBox','commands','familyToys','adoptionToys','sounds','application','media','files','gotoIcons','intro','editor','suitcase','mouse','icon','ui','splash','palette','fonts','cursor','clothes'];
 const HEX_DIGITS='0123456789abcdef';
+const utf8Decoder=new TextDecoder('utf-8',{fatal:true});
 const stringDigest=/^[a-f0-9]{64}$/;
 function validStringTable(table){
  if(!table||Array.isArray(table)||typeof table!=='object')return false;
@@ -325,7 +326,7 @@ function createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files,cloc
   if(receipt)receipt.stored=kept;
   checkAbort();finish(entry,name);return bytes;
  }
- const read=async(entry,name)=>JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await fetchChecked(entry,name)));
+ const read=async(entry,name)=>JSON.parse(utf8Decoder.decode(await fetchChecked(entry,name)));
  // Opening the application or one deferred scene requires all its packets.
  // Stop sibling reads on failure. The caller still owns its original signal.
  async function readGroup(work){
@@ -474,7 +475,7 @@ export async function openNativeApplicationBundle({manifestUrl='/api/native-appl
   }
   if(Object.hasOwn(value,'$nativeString'))return;
   if(Array.isArray(value)){
-   for(const child of value)collect(child);
+   for(let index=0;index<value.length;index++)collect(value[index]);
   }else{
    for(const key in value)if(Object.hasOwn(value,key))collect(value[key],key==='encoded'?value:undefined);
   }
@@ -523,11 +524,11 @@ export async function openNativeApplicationBundle({manifestUrl='/api/native-appl
   const blobs=[...wanted.values()].sort((a,b)=>a.offset-b.offset);
   for(;tablePart<parts.length;tablePart++){
    const part=parts[tablePart],start=verifiedThrough;
-   const buffer=await transport.fetchChecked(part,'bytes'),end=start+part.size;let bytes=null;
+   const buffer=await transport.fetchChecked(part,'bytes'),end=start+part.size;let bytes=null,taken=false;
    transport.checkAbort();
    for(const blob of blobs){
     if(blob.offset>=end)break;if(blob.restored===blob.count||blob.offset+blob.size<=start)continue;
-    if(blob.offset>=start&&blob.offset+blob.size<=end){blob.bytes=new Uint8Array(buffer.slice(blob.offset-start,blob.offset-start+blob.size));continue;}
+    if(blob.offset>=start&&blob.offset+blob.size<=end){const whole=!taken&&blob.offset===start&&blob.size===buffer.byteLength;if(whole)taken=true;blob.bytes=whole?new Uint8Array(buffer):new Uint8Array(buffer.slice(blob.offset-start,blob.offset-start+blob.size));continue;}
     const from=Math.max(blob.offset,start),to=Math.min(blob.offset+blob.size,end);
     (blob.bytes??=new Uint8Array(blob.size)).set((bytes??=new Uint8Array(buffer)).subarray(from-start,to-start),from-blob.offset);
    }
@@ -570,7 +571,7 @@ export async function openNativeApplicationBundle({manifestUrl='/api/native-appl
  // Restores shared strings and the cut arrays, in place; repeated references share one array.
  function restore(value,parent,partial,drop){
   if(!value||typeof value!=='object'||ArrayBuffer.isView(value))return value;
-  if(Object.hasOwn(value,'$nativeString')){const key=value.$nativeString;if(Object.keys(value).length!==1||!Object.hasOwn(strings,key))throw Error('Missing native application resource string.');return strings[key];}
+  if(Object.hasOwn(value,'$nativeString')){const key=value.$nativeString;if(!Object.prototype.propertyIsEnumerable.call(value,'$nativeString')||extraReferenceField(value,'$nativeString')||!Object.hasOwn(strings,key))throw Error('Missing native application resource string.');return strings[key];}
   if(Object.hasOwn(value,'$nativeBytes')){
    const ref=value.$nativeBytes,key=Array.isArray(ref)?(v2?identity(ref,parent):ref[0]+':'+ref[1]):null;
    const blob=wanted.get(key);
@@ -578,6 +579,7 @@ export async function openNativeApplicationBundle({manifestUrl='/api/native-appl
    if(drop){
     if(!blob)return null;
     blob.count--;
+    if(blob.count===1&&blob.restored===1&&blob.bytes)unshared.add(blob.bytes);
    }else{
     if(!blob?.bytes||(!v2&&blob.offset+blob.size>verifiedThrough)){if(partial)return value;throw Error('Native application resource bytes are not loaded.');}
     result=blob.bytes;if(blob.count===1)unshared.add(result);
@@ -591,7 +593,7 @@ export async function openNativeApplicationBundle({manifestUrl='/api/native-appl
    return value;
   }
   // A v2 reference's fourth element: the builder checked that these bytes have the SHA-256 written beside them.
-  for(const key of Object.keys(value)){const child=value[key],restored=value[key]=restore(child,key==='encoded'?value:undefined,partial,drop);if(v2&&key==='encoded'&&restored!==child&&restored instanceof Uint8Array&&child.$nativeBytes.length===4&&typeof value.sha256==='string')proven.set(restored,value.sha256);}return value;
+  for(const key in value){if(!Object.hasOwn(value,key))continue;const child=value[key],restored=value[key]=restore(child,key==='encoded'?value:undefined,partial,drop);if(v2&&key==='encoded'&&restored!==child&&restored instanceof Uint8Array&&child.$nativeBytes.length===4&&typeof value.sha256==='string')proven.set(restored,value.sha256);}return value;
  }
  function restored({partial=false}={}){
   for(const entry of manifest.entries)payload[entry.key]=restore(payload[entry.key],undefined,partial);
