@@ -30,6 +30,7 @@ import { nativeBallzDwords } from '../../web/petz/native-ballz-storage.js';
 import {
   createNativeActorStorage,
   nativeGlobalPetStateStorage,
+  nativePlainHeapRecord,
 } from '../../web/petz/native-actor-storage.js';
 
 const BUNDLE_KEYS = [
@@ -673,4 +674,36 @@ test('interior nativeStackWords reads and writes allocate zero views and fall ba
   detachWords[0] = 1234;
   structuredClone(detachRaw.buffer, { transfer: [detachRaw.buffer] });
   assert.throws(() => detachWords[0], /in-bounds byte view/);
+});
+
+test('nativePlainHeapRecord short layout keys preserve record identity across Array.prototype.join hooks', () => {
+  const heap = createNativeRuntimeMemory({ allocateBytes: allocateNativeAutomaticBytes });
+  const owner = heap.hostServices.allocateNativePetConstruction(64);
+  const onePtr = Object.freeze([0]);
+  const twoPtrs = Object.freeze([4, 8]);
+  const holey = Object.freeze([, 4]);
+
+  const rec1 = nativePlainHeapRecord(heap, owner, 0, 16, onePtr);
+  const rec2 = nativePlainHeapRecord(heap, owner, 0, 16, twoPtrs);
+  const recHoley = nativePlainHeapRecord(heap, owner, 0, 16, holey);
+
+  const originalJoin = Array.prototype.join;
+  try {
+    Array.prototype.join = function (...args) {
+      return originalJoin.apply(this, args);
+    };
+    assert.equal(nativePlainHeapRecord(heap, owner, 0, 16, [0]), rec1);
+    assert.equal(nativePlainHeapRecord(heap, owner, 0, 16, [4, 8]), rec2);
+    assert.equal(nativePlainHeapRecord(heap, owner, 0, 16, holey), recHoley);
+
+    Array.prototype[0] = 4;
+    const recFilled = nativePlainHeapRecord(heap, owner, 0, 16, [4, 4]);
+    assert.equal(nativePlainHeapRecord(heap, owner, 0, 16, holey), recFilled);
+  } finally {
+    Array.prototype.join = originalJoin;
+    delete Array.prototype[0];
+  }
+  assert.equal(nativePlainHeapRecord(heap, owner, 0, 16, onePtr), rec1);
+  assert.equal(nativePlainHeapRecord(heap, owner, 0, 16, twoPtrs), rec2);
+  assert.equal(nativePlainHeapRecord(heap, owner, 0, 16, holey), recHoley);
 });

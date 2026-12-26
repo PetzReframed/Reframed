@@ -497,11 +497,25 @@ function plainShape(cached) {
   return Boolean(backing) && backing.value === cached.backing && backing.writable && backing.enumerable && backing.configurable
     && Object.isExtensible(value) && prototypeOf(value) === recordPrototype;
 }
-// Short 1- and 2-element plain pointer arrays encode directly as disjoint
-// negative integer keys (distinct from non-negative plain lengths and strings).
-// Frozen plain arrays of 3+ own numeric elements memoize per-length keys,
-// rechecking only Array.prototype conversion methods on hit.
-const arrayToString = Array.prototype.toString, arrayJoin = Array.prototype.join, nativeWeakMapGet = WeakMap.prototype.get, layoutKeys = new WeakMap();
+// Short 1- and 2-element plain pointer arrays memoize canonical string keys by
+// packed integer code so fast hits allocate no strings while matching `${length}:${pointers}`
+// across Array.prototype.join hooks. Frozen plain arrays of 3+ own numeric
+// elements memoize per-length keys, rechecking Array.prototype conversion methods on hit.
+const arrayToString = Array.prototype.toString, arrayJoin = Array.prototype.join;
+const nativeWeakMapGet = WeakMap.prototype.get, nativeMapGet = Map.prototype.get, nativeMapSet = Map.prototype.set;
+const shortLayoutKeys = new Map(), layoutKeys = new WeakMap();
+function short1LayoutKey(length, p0) {
+  const code = (length << 14) | p0;
+  let key = nativeMapGet.call(shortLayoutKeys, code);
+  if (key === undefined) nativeMapSet.call(shortLayoutKeys, code, key = `${length}:${p0}`);
+  return key;
+}
+function short2LayoutKey(length, p0, p1) {
+  const code = -1 - ((length << 20) | (p0 << 10) | p1);
+  let key = nativeMapGet.call(shortLayoutKeys, code);
+  if (key === undefined) nativeMapSet.call(shortLayoutKeys, code, key = `${length}:${p0},${p1}`);
+  return key;
+}
 function layoutKey(length, pointers) {
   const count = pointers.length;
   if (WeakMap.prototype.get === nativeWeakMapGet && (count === 1 || count === 2) && Array.isArray(pointers) &&
@@ -510,7 +524,7 @@ function layoutKey(length, pointers) {
     if (count === 1 && length < 0x4000) {
       const p0 = pointers[0];
       if (typeof p0 === "number") {
-        if ((p0 >>> 0) === p0 && p0 < 0x4000) return -1 - ((length << 14) | p0);
+        if ((p0 >>> 0) === p0 && p0 < 0x4000) return short1LayoutKey(length, p0);
         return `${length}:${p0}`;
       }
       return `${length}:${p0 === null || p0 === undefined ? "" : p0}`;
@@ -521,7 +535,7 @@ function layoutKey(length, pointers) {
         const p1 = pointers[1];
         if (typeof p1 === "number") {
           if ((p0 >>> 0) === p0 && p0 < 0x400 && (p1 >>> 0) === p1 && p1 < 0x400) {
-            return -0x10000001 - ((length << 20) | (p0 << 10) | p1);
+            return short2LayoutKey(length, p0, p1);
           }
           return `${length}:${p0},${p1}`;
         }
