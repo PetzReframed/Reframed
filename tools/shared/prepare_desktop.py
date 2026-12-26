@@ -74,7 +74,7 @@ def write_petz_payload(root, assets):
     if (assets.root / 'widescreen').is_dir():
         shutil.copytree(assets.root / 'widescreen', root / 'content/images', dirs_exist_ok=True)
     write_json(root / 'content/changelog.json', {'entries': read_changelog(game_root('petz'))})
-    for name in ('browser-capabilities.js', 'diagnostics.html', 'diagnostics.js', 'diagnostics-syntax.js'):
+    for name in ('browser-capabilities.js', 'diagnostics.html', 'diagnostics.js', 'diagnostics-syntax.js', 'loading.jxl'):
         shutil.copyfile(WEB_ROOT / 'petz' / name, root / 'petz' / name)
     (root / 'icons').mkdir()
     for name in ('favicon-16.png', 'favicon-32.png', 'icon-96.png', 'icon-192.png', 'icon-512.png'):

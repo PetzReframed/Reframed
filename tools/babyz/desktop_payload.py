@@ -32,6 +32,7 @@ def write_babyz_payload(root: Path, house: Path) -> str:
     icons = WEB_ROOT / 'babyz' / 'icons'
     shutil.copytree(icons, game / 'icons', dirs_exist_ok=True)
     shutil.copyfile(icons / 'favicon.ico', root / 'favicon.ico')
+    shutil.copyfile(WEB_ROOT / 'babyz' / 'loading.jxl', game / 'loading.jxl')
 
     # Babyz loads its Picture Gallery, File Manager, Voice Rec and desktop shell from /shared/,
     # which in turn import from /vendor/ and /content/. Exclude Petz's ant model helper and

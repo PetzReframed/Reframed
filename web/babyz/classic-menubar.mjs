@@ -140,7 +140,7 @@ function positionMenu(view, heading, menu) {
   menu.style.maxHeight = Math.max(120, vh - top - 6) + "px";
 }
 
-export function bindWebMenu(doc, view) {
+export function bindWebMenu(doc, view, {includeGames = true} = {}) {
   const menu = doc.getElementById("house-web-menu");
   if (!menu) return;
   menu.replaceChildren();
@@ -156,7 +156,7 @@ export function bindWebMenu(doc, view) {
     });
     menu.append(button);
   }
-  if (doc.location?.pathname?.startsWith("/babyz/") && view.__REFRAMED_DESKTOP__ !== true) {
+  if (includeGames && doc.location?.pathname?.startsWith("/babyz/") && view.__REFRAMED_DESKTOP__ !== true) {
     const sep = doc.createElement("hr");
     sep.className = "house-menu-sep";
     const games = doc.createElement("button");
@@ -241,7 +241,7 @@ export function bindMenubarIcons(doc, view, bar) {
   return () => { for (const fn of cleanups) fn(); };
 }
 
-export function bindClassicMenubar(doc, {view = doc?.defaultView ?? globalThis, bar = doc?.getElementById?.("house-toolbar")} = {}) {
+export function bindClassicMenubar(doc, {view = doc?.defaultView ?? globalThis, bar = doc?.getElementById?.("house-toolbar"), includeGames = true} = {}) {
   if (!bar) return null;
   const cleanups = [];
   bar.setAttribute("role", "menubar");
@@ -269,7 +269,7 @@ export function bindClassicMenubar(doc, {view = doc?.defaultView ?? globalThis, 
     }
   }
 
-  bindWebMenu(doc, view);
+  bindWebMenu(doc, view, {includeGames});
   const fileMenu = doc.getElementById("house-files");
   syncFileMenu(doc, fileMenu);
   if (fileMenu && typeof view?.MutationObserver === "function") {

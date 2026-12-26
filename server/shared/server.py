@@ -73,7 +73,7 @@ PET_SAMPLES = {"dog": "Dog.pet", "cat": "Cat.pet"}
 # not below stops the import with its name, so that a new kind of file is given its type here and a stray file is seen.
 CONTENT_TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
                  ".json": "application/json; charset=utf-8", ".wasm": "application/wasm", ".png": "image/png",
-                 ".ico": "image/x-icon", ".LICENSE": "text/plain; charset=utf-8"}
+                 ".jxl": "image/jxl", ".ico": "image/x-icon", ".LICENSE": "text/plain; charset=utf-8"}
 HTML, JAVASCRIPT, JSON_TEXT = "text/html; charset=utf-8", CONTENT_TYPES[".js"], CONTENT_TYPES[".json"]
 PETZ_PLAYER_PAGE = '/tools/petz-player/'
 PETZ_IMAGE_PAGE = '/tools/petz-image/'
@@ -144,6 +144,7 @@ CHOOSER_STATIC = {
     "/oddballz/content/status.json": ("oddballz/content/status.json", JSON_TEXT),
     "/oddballz/content/help/contents.json": ("oddballz/content/help/contents.json", JSON_TEXT),
     **web_files("oddballz/icons"), **web_files("babyz/icons"),
+    **({"/babyz/loading.jxl": ("babyz/loading.jxl", CONTENT_TYPES[".jxl"])} if (WEB_ROOT / "babyz" / "loading.jxl").is_file() else {}),
 }
 STATIC.update(CHOOSER_STATIC)
 # Each game's combined changelog (its dated files, read on request): Petz 5's wherever the site runs, Oddballz's only

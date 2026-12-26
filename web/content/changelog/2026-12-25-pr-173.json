@@ -1,0 +1,12 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "Petz Reframed, Oddballz Reframed and Babyz Reframed now display classic framed Reframed loading pictures as both the start button (with a Load bar) and the startup progress screen instead of the plain icon button, loading text and spinner."
+    },
+    {
+      "type": "fix",
+      "message": "The Petz Reframed icon now uses the same frame size as Oddballz Reframed and Babyz Reframed on the game chooser and desktop packages."
+    }
+  ]
+}

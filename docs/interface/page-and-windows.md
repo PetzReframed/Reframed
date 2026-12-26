@@ -236,42 +236,54 @@ development-status sentence.
     only go up (t grows when another file begins). A count for each file
     would alternate between the files in work.
   - "Preparing game resources…" while the runtime builds its resource owners.
-  - "Starting native application…" during the original startup. This line sits
-    at the bottom of the game area so the original splash screen and Intro
-    pages stay visible and clickable.
+  - "Starting native application…" during the original startup, shown in the
+    loading picture's progress bar while the legacy native splash dialog stays
+    hidden. The loading picture steps aside whenever a native Intro page opens
+    so the Intro page stays visible and clickable.
   - "Building <scene>…" from the first timer start until the first update has
     run. That update builds the scene the original chose (the Adoption Center
     when no pets are saved, otherwise the Family Room) and is the longest single
     step of startup. The name is read from the scene the native startup queued.
-  - "Building <scene>…" again (at the bottom) whenever a scene change is queued
-    while the game runs: Go To, Adopt Now, the Case's buttons, entering the
-    Editor or a custom scene. It shows from the moment SetArea (`4ceb10`)
-    queues a scene other than the current one until an update after the scene
-    change has run (the new scene's first frame), then disappears (see
+  - "Building <scene>…" again (as a compact bottom line with the turning ring)
+    whenever a scene change is queued while the game runs: Go To, Adopt Now,
+    the Case's buttons, entering the Editor or a custom scene. It shows from
+    the moment SetArea (`4ceb10`) queues a scene other than the current one
+    until an update after the scene change has run (the new scene's first
+    frame), then disappears (see
     [Scene travel](../petz/world/scene-travel.md#scene-travel-go-to-1)).
-  The startup text is gone once the first update has run. A failure hides the
-  line and shows the error message instead.
-- **Loading indicator** (port addition). A small spinning ring
-  (16 px, white on the line's dark background) sits before every loading text
-  above. It is part of the line, so it shows exactly while the line shows and
-  disappears with it, also when an error stops the game. It does not take
-  clicks (the line never does). The ring is turned by a CSS transform
-  animation on its own compositor layer, with no script timer or animation
-  frame, so it keeps turning while the main-thread runtime runs a long
-  synchronous step. Before each startup step the page lets the line paint, so
-  there it always turns (traced: hundreds of compositor frames during each
-  blocked startup step with the ring, none with the ring hidden). During
-  travel in the main-thread runtime the timer that builds the new scene first
-  lets one animation frame pass, so
-  the line and ring are painted and the ring turns while the scene is built.
-  This delays travel by at most one display frame and changes no game state:
-  it only moves when the timer task runs, like the wait for an unshown frame,
-  never the native tick clock, the timer's deadline or the update sequence
-  (checked by `tests/petz/check_browser_travel_paint_determinism.py`). In the
-  worker runtime the page's thread is free and the ring always turns during
-  travel. With the system's reduced-motion setting the ring does not turn; it
-  pulses slowly
-  instead. `toolbar.loading_indicator` in `PETZ_UI_HIDDEN` hides the ring; the
+  The startup loading picture is gone once the first update has run. A failure
+  hides it and shows the error message instead.
+- **Loading picture and indicator** (port addition). Before startup and during
+  loading, all three games show a 406 by 396 framed Reframed JPEG XL loading
+  picture (`web/petz/loading.jxl`, `web/oddballz/loading.jxl` and
+  `web/babyz/loading.jxl`, decoded through the shared picture codec
+  worker in `web/shared/browser-picture-keep.js`). On the idle start screen,
+  the picture itself acts as the start button with `Load` written on its bottom
+  bar, falling back to the game icon button when no loading picture is supplied;
+  once pressed, the same frame stays in place while the classic white-bordered
+  bottom progress bar fills left-to-right in yellow behind centered black
+  status text (`createBrowserGameFrame` in `web/shared/browser-game-page.js`).
+  While total bytes are unknown or before byte events arrive, the yellow fill
+  sweeps smoothly on the compositor (or pulses gently under reduced motion). In
+  Petz 5, `web/petz/native-application-page.js` keeps it centered through
+  download, initialization and the first scene build while hiding the legacy
+  native splash dialog (`[data-native-splash-dialog="true"]` in
+  `web/petz/style.css`).
+  During in-game scene travel and audio prompts, the compact dark pill with a
+  small spinning ring (16 px, white on dark) appears instead. The ring is
+  turned by a CSS transform animation on its own compositor layer, with no
+  script timer or animation frame, so it keeps turning while the main-thread
+  runtime runs a long synchronous step. During travel in the main-thread
+  runtime the timer that builds the new scene first lets one animation frame
+  pass, so the line and ring are painted and the ring turns while the scene is
+  built. This delays travel by at most one display frame and changes no game
+  state: it only moves when the timer task runs, like the wait for an unshown
+  frame, never the native tick clock, the timer's deadline or the update
+  sequence (checked by `tests/petz/check_browser_travel_paint_determinism.py`).
+  In the worker runtime the page's thread is free and the ring always turns
+  during travel. With the system's reduced-motion setting the ring does not
+  turn; it pulses slowly instead. `toolbar.loading_indicator` in
+  `PETZ_UI_HIDDEN` hides the ring and pauses indeterminate bar motion; the
   texts stay (see
   [deployment settings](../setup/deployment-menus-and-routes.md#toolbar-and-window-controls)).
   Nothing runs during normal play: the page watches for the end of a load only

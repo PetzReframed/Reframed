@@ -560,6 +560,12 @@ test('Petz opens Online Options from Options before and during play and honors d
   const choice=f.panel()?.children.find(e=>e.dataset.uiControl==='menu.options.online_options');
   if(uiConfiguration.hidden)assert.equal(choice,undefined);
   else{assert.equal(choice.textContent,'Online Options...');assert.equal(choice.dataset.uiCommand,'61210');choice.fire('click');assert.deepEqual(calls,uiConfiguration.disabled?[]:['online']);}
+  if(idle){
+   const webHeading=f.root.children.find(e=>e.dataset.uiControl==='menu.web');
+   assert.equal(webHeading.textContent,'Web');
+   webHeading.fire('click');
+   assert.deepEqual(f.panel().children.map(node=>node.textContent),['Reframed','GitHub','Discord']);
+  }
   f.binding.dispose();
  }
 });

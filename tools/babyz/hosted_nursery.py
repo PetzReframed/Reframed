@@ -104,17 +104,17 @@ body { margin:0; padding:0; background:#f7f5ef; color:#000; font:12px Tahoma,"Mi
   aspect-ratio:var(--room-aspect, 1024 / 768); margin:0 auto !important;
   border:2px solid #808080; box-sizing:border-box }
 #babyz-start-host [data-game-view] > div:first-child { width:100% !important; height:calc(100% + 26px) !important }
-#babyz-start-host #house-toolbar { position:absolute; left:0; top:0; right:0; z-index:25;
+#babyz-start-host :is(#house-toolbar, [data-idle-bar]) { position:absolute; left:0; top:0; right:0; z-index:10001;
   display:flex; align-items:center; height:var(--bar-height, 22px); padding:0 2px; box-sizing:border-box;
   background:#d4d0c8; color:#000; border-bottom:1px solid #808080;
   font:12px/1 Tahoma,"Microsoft Sans Serif",Arial,sans-serif; user-select:none }
-#babyz-start-host #house-toolbar nav { display:flex; align-items:stretch; height:100%; min-width:0 }
-#babyz-start-host #house-toolbar nav button { padding:0 7px; margin:0; height:100%; background:transparent; color:#000;
+#babyz-start-host :is(#house-toolbar, [data-idle-bar]) nav { display:flex; align-items:stretch; height:100%; min-width:0 }
+#babyz-start-host :is(#house-toolbar, [data-idle-bar]) nav button { padding:0 7px; margin:0; height:100%; background:transparent; color:#000;
   border:0; border-radius:0; font:inherit; text-align:left; white-space:nowrap; cursor:default }
-#babyz-start-host #house-toolbar nav button:hover:not(:disabled) { box-shadow:inset -1px -1px #808080, inset 1px 1px #fff }
-#babyz-start-host #house-toolbar nav button[aria-expanded=true], #babyz-start-host #house-toolbar nav button:focus-visible {
+#babyz-start-host :is(#house-toolbar, [data-idle-bar]) nav button:hover:not(:disabled) { box-shadow:inset -1px -1px #808080, inset 1px 1px #fff }
+#babyz-start-host :is(#house-toolbar, [data-idle-bar]) nav button[aria-expanded=true], #babyz-start-host :is(#house-toolbar, [data-idle-bar]) nav button:focus-visible {
   background:#0a246a; color:#fff; box-shadow:none; outline:none }
-#babyz-start-host #house-toolbar > button[data-port-command] { height:20px; align-self:center }
+#babyz-start-host :is(#house-toolbar, [data-idle-bar]) > button[data-port-command] { height:20px; align-self:center }
 #babyz-start-host .house-menu { box-sizing:border-box; position:fixed; margin:0; padding:3px; min-width:176px;
   max-width:calc(100vw - 8px); max-height:calc(100dvh - var(--bar-height, 22px) - 8px); overflow:auto;
   background:#d4d0c8; color:#000; border:0; border-radius:0;
@@ -127,10 +127,10 @@ body { margin:0; padding:0; background:#f7f5ef; color:#000; font:12px Tahoma,"Mi
 #babyz-start-host .house-menu > button:enabled:is(:hover, :focus-visible) { background:#0a246a; color:#fff; outline:none }
 #babyz-start-host .house-menu > button:disabled { color:#808080; text-shadow:1px 1px #fff; cursor:default }
 #babyz-start-host .house-menu > hr { border:0; height:2px; margin:3px 2px; border-top:1px solid #808080; border-bottom:1px solid #fff }
-#babyz-start-host #babyz-photos { color-scheme:light; position:fixed; inset:0; width:100%; height:100%;
+#babyz-start-host #babyz-photos { color-scheme:light; position:fixed; top:var(--bar-height, 22px); left:0; right:0; bottom:0; width:100%; height:calc(100% - var(--bar-height, 22px));
   max-width:none; max-height:none; margin:0; padding:.75rem; border:0; background:transparent;
-  pointer-events:none; z-index:30 }
-#babyz-start-host #babyz-photos > p, #babyz-start-host #babyz-photos > button { pointer-events:auto }
+  pointer-events:none; z-index:10000 }
+#babyz-start-host #babyz-photos > p, #babyz-start-host #babyz-photos > button, #babyz-start-host #babyz-photos [data-browser-options] > * { pointer-events:auto }
 @media (max-width:1055px) {
   #babyz-start-host > main { padding:8px !important }
   #babyz-start-host [data-game-view] {
@@ -260,6 +260,8 @@ def write_hosted_nursery(page: str, output: Path, *, start_page: bool = False) -
             room_size = size_match[1] if size_match else "1024,768"
             first_match = re.search(r'data-house-first="([0-9a-f]{64})"', payload_html)
             first_attr = f' data-house-first="{first_match[1]}"' if first_match else ""
+            palette_match = re.search(r'id="babyz-photo-palette"[^>]*data-palette="([^"]+)"', payload_html)
+            palette_attr = f' data-palette="{palette_match[1]}"' if palette_match else ""
             icon_match = re.search(r'<link rel="apple-touch-icon" href="(\./assets/[0-9a-f]{64}\.png)"', head_html)
             icon_attr = f' data-icon="{icon_match[1]}"' if icon_match else ""
             stock_attr = ' data-babyz-stock-house="true"' if stock else ""
@@ -270,7 +272,7 @@ def write_hosted_nursery(page: str, output: Path, *, start_page: bool = False) -
             shell = (
                 f'{head_html}<link rel="stylesheet" href="{start_css}">\n'
                 f'<div id="babyz-start" data-payload="{payload_url}" data-payload-bytes="{len(payload_bytes)}" '
-                f'data-room-size="{room_size}"{icon_attr}{first_attr}{stock_attr}>{saved_marker}</div>\n'
+                f'data-room-size="{room_size}"{icon_attr}{first_attr}{palette_attr}{stock_attr}>{saved_marker}</div>\n'
                 f'<script type="application/json" data-page-modules>{json.dumps(sorted(created))}</script>\n'
                 f'{backup_preload}<script type="module" src="{start_loader}"></script>\n'
                 '</html>\n'
