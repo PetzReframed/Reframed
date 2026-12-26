@@ -176,6 +176,16 @@ collection fell from about 18,300 to 4,370 bytes per frame. Thread CPU for each 
 125–157 to 15–16 ms. These numbers describe this access pattern only. A consumer that reads every
 table still pays for them. The long-session browser figures above predate this change.
 
+### Shared element and record accessors
+
+[Pointer arrays](../../../web/shared/native-runtime-memory.js), [stack storage](../../../web/petz/native-stack-storage.js) and [actor storage](../../../web/petz/native-actor-storage.js) reuse module-level property descriptors across instances instead of building per-element and per-actor getter and setter closures:
+
+- `pointerWords` stores one access state object per array and reuses shared indexed descriptors, avoiding two closures and a descriptor allocation for every pointer slot across actor construction, stack state tables and sound mixers.
+- `nativeStackStorage` and `nativeStackWords` share scalar and word-array descriptors and store the owning heap on the allocation's runtime attachment slot. Fixed-buffer interior `nativeStackWords` slices (such as `savedPositions`, wave playback and mixer word slices) read and write the base `DataView` directly while the owner is live and `memory.bytes` is unmodified, avoiding a registered four-byte `Uint8Array` and `DataView` allocation on each element access. `nativeStackWordsSpan` remains restricted to base allocations at offset zero.
+- `createNativeActorStorage` and `nativeGlobalPetStateStorage` share precomputed descriptors for `stackReset` pointers, the 100 `capturedValues` aliases, the 40 `pettingModes` aliases, stack-slot execution aliases and global state fields.
+
+[Component checks](../../../tests/petz/perf-memory-and-startup-lag.test.mjs) verify shared getter and setter identity, own-property attributes, `structuredClone` compatibility, zero view allocations during steady interior stack-word reads and writes, and fallback on replaced heap hooks, buffer detachment, resizable buffers and freed allocations. Matched browser heap and frame-rate changes have not been measured in isolation.
+
 ## Bugs
 
 - [Compressed packets were missing from the transfer memory budget](bugs/port/compressed-packet-memory-budget.md)

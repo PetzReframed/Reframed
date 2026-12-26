@@ -5,6 +5,50 @@ export const allocateNativeAutomaticBytes = size => new Uint8Array(size);
 // Ballz and Stack48d4d0 expose their DWORDs as ordinary Array cells. All
 // arrays can use the same accessor pair for a given byte offset.
 const wordDescriptors = [], wordAccess = Symbol("native DWORD access");
+const pointerWordDescriptors = [], pointerWordAccess = Symbol("native pointer word access");
+function wordDescriptor(index) {
+  let descriptor = wordDescriptors[index];
+  if (descriptor === undefined) {
+    const offset = index * 4;
+    descriptor = wordDescriptors[index] = {
+      enumerable: true,
+      get() { return this[wordAccess].read(offset); },
+      set(value) { this[wordAccess].write(offset, value); },
+    };
+  }
+  return descriptor;
+}
+function pointerWordDescriptor(index) {
+  let descriptor = pointerWordDescriptors[index];
+  if (descriptor === undefined) {
+    const byteOffset = index * 4;
+    descriptor = pointerWordDescriptors[index] = {
+      enumerable: true,
+      get() { return this[pointerWordAccess].get(byteOffset); },
+      set(item) { this[pointerWordAccess].set(byteOffset, item); },
+    };
+  }
+  return descriptor;
+}
+class PointerWordAccess {
+  constructor(owner, shift, backing, resolve, read, write) {
+    this.owner = owner;
+    this.shift = shift;
+    this.backing = backing;
+    this.resolve = resolve;
+    this.read = read;
+    this.write = write;
+  }
+  get(byteOffset) {
+    const owner = this.owner, backing = this.backing;
+    return owner !== null && !owner.freed && byteOffset + 4 <= typedLength.call(backing)
+      ? (0, this.resolve)(baseDataView(owner).getUint32(this.shift + byteOffset, true))
+      : (0, this.read)(backing, byteOffset);
+  }
+  set(byteOffset, item) {
+    (0, this.write)(this.backing, byteOffset, item);
+  }
+}
 export function createNativeWordArray(heap, length, read, write) {
   return installNativeWordArray(heap, new Array(length), read, write);
 }
@@ -15,18 +59,10 @@ export function nativeRuntimeWordBinder(heap, bindView) {
 }
 export function installNativeWordArray(_heap, words, read, write) {
   const length = words.length;
-  Object.defineProperty(words, wordAccess, { value: { read, write } });
+  const access = typeof read === "object" && read !== null ? read : { read, write };
+  Object.defineProperty(words, wordAccess, { value: access });
   for (let i = 0; i < length; i++) {
-    let descriptor = wordDescriptors[i];
-    if (descriptor === undefined) {
-      const offset = i * 4;
-      descriptor = wordDescriptors[i] = {
-        enumerable: true,
-        get() { return this[wordAccess].read(offset); },
-        set(value) { this[wordAccess].write(offset, value); },
-      };
-    }
-    Object.defineProperty(words, i, descriptor);
+    Object.defineProperty(words, i, wordDescriptor(i));
   }
   return words;
 }
@@ -1173,15 +1209,15 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     // an owner and offset. Reload the token on every read, even after a hit.
     const shift = Registered.alignedShift(backing);
     const owner = shift === undefined ? null : registered.get(backing);
-    for (let index = 0; index < count; index++) Object.defineProperty(result, index, {
-      enumerable: true,
-      get: () => owner && !owner.freed && index < typedLength.call(backing) / 4
-        ? resolveKnownUint32(baseDataView(owner).getUint32(shift + index * 4, true))
-        : readPointer(backing, index * 4),
-      set: item => writePointer(backing, index * 4, item),
+    Object.defineProperty(result, pointerWordAccess, {
+      value: new PointerWordAccess(owner, shift ?? 0, backing, resolveKnownUint32, readPointer, writePointer),
     });
+    for (let index = 0; index < count; index++) {
+      Object.defineProperty(result, index, pointerWordDescriptor(index));
+    }
     // An interior pointer array remains an interior view, not a freeable root.
-    if (backing.byteOffset === checked(value).raw.byteOffset) bindView(result, checked(value).raw);
+    const baseOwner = checked(value).raw;
+    if (typedOffset.call(backing) === typedOffset.call(baseOwner)) bindView(result, baseOwner);
     cache.set(count, result);
     return result;
   }
