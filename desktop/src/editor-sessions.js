@@ -1,3 +1,4 @@
+import {editorFileCategory} from '../../web/petz/browser-local-files-types.js';
 import {createRecycleBin} from '../../web/petz/browser-recycle-bin.js';
 import {fileOption,selectFileOption} from '../../web/shared/browser-file-list.js';
 import {targetNames,targets} from './editor-target.js';
@@ -17,7 +18,7 @@ export function cleanSessionTitle(title){
  return clean;
 }
 
-function nextSessionTitle(existing){
+export function nextSessionTitle(existing){
  const used=new Set(existing.map(row=>row.title.toLowerCase()));
  for(let n=1;;n++){
   const candidate='Session '+n;
@@ -203,7 +204,54 @@ export function editorSessions({indexedDB=globalThis.indexedDB}={}){
   return {...loaded,sessions:rows};
  }
 
- return {list,activeId,setActive,create,load,save,rename,remove,recycleBin,ensureActive};
+ async function moveItems({fromSessionId,workspace,assetIds,recycleIds,toSessionId,newSessionTitle,defaultTarget,allowSwitch,beforeCommit}={}){
+  if(!fromSessionId)throw Error('Choose an existing session.');
+  if((toSessionId===undefined)===(newSessionTitle===undefined))throw Error('Choose a destination session.');
+  const {meta:fromRow}=await load(fromSessionId);
+  let destMeta,destState,createdSession=false;
+  const cleanTitle=newSessionTitle===undefined||newSessionTitle===''?undefined:cleanSessionTitle(newSessionTitle);
+  if(toSessionId!==undefined){
+   if(toSessionId===fromSessionId)throw Error('Choose a different destination session.');
+   ({meta:destMeta,state:destState}=await load(toSessionId));
+   allowSwitch?.(destMeta,destState);
+  }
+  if(assetIds){
+   const plan=workspace.prepareMove(assetIds);
+   const baseState=toSessionId!==undefined?destState:emptyState(defaultTarget??fromRow.target);
+   const {state:nextDestState,moved,copiedDependencies}=await workspace.mergeMovedDrafts(plan,baseState);
+   await beforeCommit?.(plan);
+   if(toSessionId!==undefined){
+    destMeta=await save(destMeta.id,nextDestState);
+   }else{
+    destMeta=await create({title:cleanTitle,target:nextDestState.target,state:nextDestState,activate:false});
+    createdSession=true;
+   }
+   workspace.completeMove(plan.selectedIds,plan.epoch);
+   const fromMeta=await save(fromSessionId,workspace.exportSession());
+   return {mode:'drafts',fromMeta,destMeta,createdSession,moved,copiedDependencies};
+  }
+  if(recycleIds){
+   const fromBin=recycleBin(fromSessionId);
+   if(toSessionId===undefined){
+    const available=new Set((await fromBin.list()).map(item=>item.id));
+    if(recycleIds.some(id=>!available.has(id)))throw Object.assign(Error('The item is no longer in the Recycle Bin.'),{code:'missing'});
+    destMeta=await create({title:cleanTitle,target:defaultTarget??fromRow.target,activate:false});
+    createdSession=true;
+   }
+   let movedRows;
+   try{
+    movedRows=await fromBin.moveMany(recycleIds,sessionBinScope(destMeta.id));
+   }catch(error){
+    if(createdSession)await remove(destMeta.id).catch(()=>{});
+    throw error;
+   }
+   const remainingInRecycleBin=(await fromBin.list()).length;
+   return {mode:'recycle',fromMeta:fromRow,destMeta,createdSession,moved:movedRows.map(row=>({...row,folder:editorFileCategory(row.kind)})),remainingInRecycleBin};
+  }
+  throw Error('Choose items to move.');
+ }
+
+ return {list,activeId,setActive,create,load,save,rename,remove,recycleBin,ensureActive,moveItems};
 }
 
 function formatSessionTime(timestamp,now=Date.now()){

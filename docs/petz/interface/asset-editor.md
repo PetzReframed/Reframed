@@ -57,9 +57,10 @@ Each session has its own **Drafts → Recycle Bin**. Select multiple drafts or d
 
 - In active folders, **Save Draft** saves all selected drafts and **Discard** (or the **Delete** key) moves selected drafts to the session’s Recycle Bin in dependency order.
 - In **Recycle Bin**, choose **Restore** to return one or more discarded items (with their linked files) to the session, **Delete** (or the **Delete** key) to permanently remove selected items, or **Empty Bin** to clear the session’s Recycle Bin. Items also expire automatically after three days.
+- In either view, **Move…** beside **Select All** moves the selected drafts or discarded items into another saved session or a new session. Moving a draft that uses linked files copies any needed linked files into the destination session so the moved draft keeps working, while refusing to remove a draft that unselected drafts in the current session still reference. Check **Switch to destination session** to open that session immediately after moving.
 - Deleting a session permanently removes both the session and its Recycle Bin.
 
-Over MCP, `editor_target` reports the currently active `session` alongside the game target, and session-scoped tools accept an optional `sessionId` parameter to target a specific session (switching to it if needed). If the player switches or deletes the active session in the editor between untargeted MCP calls, the editor refuses the next call without `sessionId` and reports both session IDs until the client passes `sessionId` or re-syncs with `editor_target`, `list_sessions` or `switch_session`. UI session switches and MCP tool calls are serialized so in-flight work finishes in its own session before another session loads.
+Over MCP, `editor_target` reports the currently active `session` alongside the game target, and session-scoped tools accept an optional `sessionId` parameter to target a specific session (switching to it if needed). Use `move_drafts` with `assetId` or `assetIds` (or `recycleId` or `recycleIds`) and `toSessionId` or `newSessionTitle` (plus optional `switchTo: true`) to move active drafts or Recycle Bin items between sessions. If the player switches or deletes the active session in the editor between untargeted MCP calls, the editor refuses the next call without `sessionId` and reports both session IDs until the client passes `sessionId` or re-syncs with `editor_target`, `list_sessions` or `switch_session`. UI session switches and MCP tool calls are serialized so in-flight work finishes in its own session before another session loads.
 
 The [draft list](../../../desktop/src/editor-drafts.js) uses File Manager’s folders, file types and sizes. Choose a folder to filter open drafts or **All Drafts** to see them together. **Build for** determines the available folders. Changing targets keeps open drafts and their links. A number after each filename identifies the draft in the current session.
 
@@ -142,7 +143,7 @@ Use `tools/list` for the argument schemas. Use the returned `assetId` for a draf
 | Edit a Case skin or build a custom room | `inspect_skin`, `create_skin`, `create_playscene`, `inspect_playscene` |
 | Read or edit game traits for toys and garments | `inspect_item_adjectives`, `edit_item_adjectives` |
 | Inspect, save, discard and restore drafts or check their bytes | `list_drafts`, `save_draft`, `validate_asset`, `request_install`, `discard_draft`, `list_recycle_bin`, `restore_draft`, `delete_recycled_draft` |
-| List, create, switch, rename and delete workbench sessions | `list_sessions`, `create_session`, `switch_session`, `rename_session`, `delete_session` |
+| List, create, switch, rename, delete and move items across workbench sessions | `list_sessions`, `create_session`, `switch_session`, `rename_session`, `delete_session`, `move_drafts` |
 | Arrange previews and read the pen image | `pen_place`, `pen_view`, `pen_clear` |
 | Start a game trial, inspect its frame and stop it | `pen_run`, `pen_watch`, `pen_end` |
 

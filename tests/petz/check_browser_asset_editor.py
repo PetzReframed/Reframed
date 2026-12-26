@@ -1079,11 +1079,15 @@ async def check(page, origin, bundle_path, out):
             await item.hover()
             assert await group_buttons.evaluate_all(positions) == group_before, group_selector
     select_toggle = dialog.locator('button.draft-select-toggle')
+    move_button = dialog.locator('button.draft-move')
     assert await page.evaluate("""() => !document.body.dispatchEvent(
         new MouseEvent('contextmenu', {bubbles: true, cancelable: true, composed: true}))""")
     assert await select_toggle.evaluate("""btn => !btn.dispatchEvent(
         new MouseEvent('contextmenu', {bubbles: true, cancelable: true, composed: true}))""")
     toggle_metrics = "b => [b.offsetLeft, b.offsetTop, b.offsetWidth, b.offsetHeight, getComputedStyle(b).fontSize]"
+    assert await move_button.inner_text() == 'Move…'
+    assert await move_button.is_disabled()
+    move_before = await move_button.evaluate(toggle_metrics)
     assert await select_toggle.inner_text() == 'Select All'
     toggle_before = await select_toggle.evaluate(toggle_metrics)
     await select_toggle.hover()
@@ -1091,11 +1095,17 @@ async def check(page, origin, bundle_path, out):
     await select_toggle.click()
     assert await select_toggle.inner_text() == 'Clear'
     assert await select_toggle.evaluate(toggle_metrics) == toggle_before
+    assert not await move_button.is_disabled()
+    assert await move_button.evaluate(toggle_metrics) == move_before
+    await move_button.hover()
+    assert await move_button.evaluate(toggle_metrics) == move_before
     assert await dialog.locator('.drafts [data-asset-id]:not([hidden])').evaluate_all(
         "rows => rows.length > 1 && rows.every(r => r.getAttribute('aria-selected') === 'true')")
     await select_toggle.click()
     assert await select_toggle.inner_text() == 'Select All'
     assert await select_toggle.evaluate(toggle_metrics) == toggle_before
+    assert await move_button.is_disabled()
+    assert await move_button.evaluate(toggle_metrics) == move_before
     assert await dialog.locator('.drafts [data-asset-id][aria-selected=true]').count() == 0
     # Older seed packs ship as FLH/FLM strips. Edit one visible index,
     # preview the edited frame and load the converted appearance in play.
@@ -1125,6 +1135,24 @@ async def check(page, origin, bundle_path, out):
     await discarded.wait_for(state='detached')
     await dialog.get_by_role('button', name='Discard', exact=True).click()
     await dialog.get_by_role('status').filter(has_text='Moved to Recycle Bin').wait_for()
+    first_session_id = (await call('list_sessions'))['activeSessionId']
+    await dialog.locator('[data-local-files-folder=recycle]').click()
+    await discarded.click()
+    await move_button.click()
+    move_modal = dialog.locator('dialog.move-dialog')
+    await move_modal.wait_for()
+    await move_modal.get_by_label('New session name').fill('Seed Archive')
+    await move_modal.get_by_role('button', name='Move', exact=True).click()
+    await dialog.get_by_role('status').filter(has_text='Seed Archive (Recycle Bin)').wait_for()
+    await discarded.wait_for(state='detached')
+    listed_sessions = (await call('list_sessions'))['sessions']
+    archive_id = next(s['sessionId'] for s in listed_sessions if s['title'] == 'Seed Archive')
+    archived_bin = await call('list_recycle_bin', sessionId=archive_id)
+    assert len(archived_bin) == 1
+    await call('move_drafts', sessionId=archive_id, recycleId=archived_bin[0]['recycleId'], toSessionId=first_session_id)
+    await call('switch_session', sessionId=first_session_id)
+    assert len(await call('list_recycle_bin')) == 1
+    await call('delete_session', sessionId=archive_id)
     packet = next(t['id'] for t in toys if t['name'] == 'Daisy Seeds.toy' and t['liveTrial'])
     await check_planting(page, primary, client, call, packet, out)
     assert await primary.evaluate(ROOM) == empty

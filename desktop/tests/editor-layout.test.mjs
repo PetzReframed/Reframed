@@ -69,12 +69,14 @@ test('every panel push-button style outranks classic dialog hover and active ove
  for(const match of styles.matchAll(/([^{}@]+)\{[^{}]*\}/g)){
   for(const raw of splitTopLevel(match[1])){
    const selector=raw.trim();
-   if(!selector.includes('nd-push')&&!selector.includes('draft-select-toggle'))continue;
+   if(!selector.includes('nd-push')&&!selector.includes('draft-select-toggle')&&!selector.includes('draft-move'))continue;
    pushRules.push(selector);
    const spec=selectorSpecificity(selector);
    assert.ok(beats(spec,classicHover),`${selector} (${spec.join(',')}) must beat .nd-window .nd-push:hover:not(:disabled) (0,4,0)`);
   }
  }
+ assert.ok(pushRules.some(s=>s.includes('draft-move')&&s.includes(':hover')));
+ assert.ok(pushRules.some(s=>s.includes('draft-move')&&s.includes(':active')));
  assert.ok(pushRules.some(s=>s.includes('draft-select-toggle')&&s.includes(':hover')));
  assert.ok(pushRules.some(s=>s.includes('draft-select-toggle')&&s.includes(':active')));
 });
@@ -82,9 +84,10 @@ test('every panel push-button style outranks classic dialog hover and active ove
 test('Drafts header and action buttons are placed directly above the draft list and pin Select All to the right',()=>{
  const source=fs.readFileSync(new URL('../src/asset-editor.js',import.meta.url),'utf8');
  const countAt=source.indexOf("const count=element(heading,'span')");
+ const moveBtnAt=source.indexOf("const moveItems=button(heading,'Move…'");
  const toggleAt=source.indexOf("const selectToggle=button(heading,'Select All'");
  const listAt=source.indexOf('const list=editorDrafts(sidebar,count,');
  const moveAt=source.indexOf('list.element.before(heading,files);');
- assert.ok(countAt>0&&toggleAt>countAt,'Item count must precede Select All so multi-select counts expand leftward');
+ assert.ok(countAt>0&&moveBtnAt>countAt&&toggleAt>moveBtnAt,'Item count must precede Move… and Select All so multi-select counts expand leftward');
  assert.ok(listAt>toggleAt&&moveAt>listAt,'Drafts heading and actions must move directly above the draft list after Folders');
 });

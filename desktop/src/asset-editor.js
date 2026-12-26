@@ -2,7 +2,7 @@ import {classicDialogSheet} from '../../web/shared/browser-classic-dialog-style.
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {createRecycleBin} from '../../web/petz/browser-recycle-bin.js';
 import {editorDrafts} from './editor-drafts.js';
-import {editorSessions,editorSessionsPanel} from './editor-sessions.js';
+import {editorSessions,editorSessionsPanel,nextSessionTitle} from './editor-sessions.js';
 import {createTrial,PEN_SIZE} from './editor-trial.js';
 import {penColorButton} from './editor-pen-color.js';
 import {penInput} from './editor-pen-input.js';
@@ -126,11 +126,13 @@ section:last-child{order:-1;border-block:2px groove #eee;padding:5px 0}
 .pen-title{flex-wrap:nowrap}
 .pen-title b{margin-right:auto}
 .hint{flex:1;text-align:center;color:#45423d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.draft-title{flex-wrap:nowrap;gap:6px;height:19px}
+.draft-title{flex-wrap:nowrap;gap:4px;height:19px}
 .draft-title b{margin-right:auto;flex:none}
 .draft-title span{font-size:11px;color:#444;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nd-window.panel .draft-title button.draft-select-toggle:is(.nd-push,.nd-push:hover:not(:disabled)){height:19px;min-width:60px;padding:0 5px;font-size:10px;white-space:nowrap;flex:none}
-.nd-window.panel .draft-title button.draft-select-toggle.nd-push:active:not(:disabled){height:19px;min-width:60px;padding:1px 4px 0 6px;font-size:10px;white-space:nowrap;flex:none}
+.nd-window.panel .draft-title button.draft-move:is(.nd-push,.nd-push:hover:not(:disabled)),.nd-window.panel .draft-title button.draft-select-toggle:is(.nd-push,.nd-push:hover:not(:disabled)){height:19px;padding:0 5px;font-size:10px;white-space:nowrap;flex:none}
+.nd-window.panel .draft-title button.draft-move.nd-push:active:not(:disabled),.nd-window.panel .draft-title button.draft-select-toggle.nd-push:active:not(:disabled)){height:19px;padding:1px 4px 0 6px;font-size:10px;white-space:nowrap;flex:none}
+.nd-window.panel .draft-title button.draft-move.nd-push{min-width:48px}
+.nd-window.panel .draft-title button.draft-select-toggle.nd-push{min-width:60px}
 .sessions-pane{padding:4px;font-size:11px;border:1px solid #808080;background:#d4d0c8;box-shadow:inset 1px 1px #fff}
 .sessions-pane>[data-session-toggle]{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;background:transparent;padding:1px 2px;font-family:inherit;font-weight:bold;text-align:left;cursor:default;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sessions-pane>[data-session-toggle]::after{content:'▴'}
@@ -208,7 +210,10 @@ dialog.terms[open]{display:flex;flex-direction:column}
 .terms input{flex:none;margin:3px 0 0}
 .terms .bar{margin-top:8px}
 dialog.rename-dialog{width:min(340px,90vw)}
-dialog.rename-dialog input{width:100%;border:0;padding:4px 5px;background:#fff;font:inherit}
+dialog.rename-dialog input,dialog.move-dialog input[type=text]{width:100%;border:0;padding:4px 5px;background:#fff;font:inherit}
+dialog.move-dialog select.nd-combo{width:100%}
+.move-note{font-size:11px;color:#45423d}
+.move-switch{display:flex;align-items:center;gap:6px;user-select:none}
 `;
 function openEditor(env,templates,installer,library,snapshot){
  const win=document.createElement('dialog');
@@ -331,6 +336,11 @@ function openEditor(env,templates,installer,library,snapshot){
  heading.classList.add('draft-title');
  element(heading,'b','Drafts');
  const count=element(heading,'span');
+ const moveItems=button(heading,'Move…',()=>{try{askMoveItems();}catch(error){fail(error);}});
+ moveItems.classList.add('draft-move');
+ moveItems.title='Move selected items to another session';
+ moveItems.disabled=true;
+ if(!store)moveItems.hidden=true;
  const selectToggle=button(heading,'Select All',()=>{
   if(list.allVisibleSelected)list.clearSelection();
   else list.selectAll();
@@ -650,6 +660,9 @@ function openEditor(env,templates,installer,library,snapshot){
   restore.disabled=changingDraft||!list.selectedRecycled.length;
   eraseRecycled.disabled=changingDraft||!list.selectedRecycled.length;
   emptyBin.disabled=changingDraft||!list.recycledCount;
+  const moveCount=recycling?list.selectedRecycled.length:selectedIds.length;
+  moveItems.hidden=!store;
+  moveItems.disabled=!store||changingDraft||pendingUiSessionOp||switchingSession||!moveCount;
   selectToggle.disabled=changingDraft||!list.visibleCount;
   selectToggle.textContent=list.allVisibleSelected?'Clear':'Select All';
   save.disabled=live||!asset||!canSave(asset)||!!asset.previewOnly;
@@ -947,6 +960,164 @@ function openEditor(env,templates,installer,library,snapshot){
    return {deleted:targetId,activeSession:formatSession(nextMeta),sessions:sessionRows.map(formatSession)};
   }finally{switchingSession=false;if(!pendingUiSessionOp)sessionPanel.setBusy(false);controls(!end.hidden);}
  }
+ async function moveItemsCore({assetIds,recycleIds,toSessionId,newSessionTitle,switchTo=false,fromMcp=false}={}){
+  if(!store||!activeSessionId)throw Error('Workbench sessions are unavailable.');
+  if(switchingSession)throw Error('A session switch is already in progress.');
+  await flushSession();
+  const prevValue=list.value;
+  const result=await store.moveItems({
+   fromSessionId:activeSessionId,
+   workspace,
+   assetIds,
+   recycleIds,
+   toSessionId,
+   newSessionTitle,
+   defaultTarget:target.value,
+   allowSwitch:(_destMeta,destState)=>{
+    if(switchTo&&credentials&&destState.target!==target.value)
+     throw Error('This session uses '+targetNames[destState.target]+'. Stop MCP and switch sessions in the editor.');
+   },
+   beforeCommit:async plan=>{
+    input.cancel();
+    silence();
+    workspace.stopPlayback();
+    await trial.stop();
+    if(closing)throw Error('The editor is closing.');
+    bulkUpdating=plan.selectedIds.length>1;
+   }
+  }).finally(()=>{bulkUpdating=false;});
+  if(result.mode==='recycle')await refreshBin();
+  await refreshSessions();
+  const updatedFrom=sessionRows.find(row=>row.id===result.fromMeta.id)??result.fromMeta;
+  const updatedTo=sessionRows.find(row=>row.id===result.destMeta.id)??result.destMeta;
+  let switched=false;
+  if(switchTo){
+   await switchSessionCore(updatedTo.id,{fromMcp,preview:false});
+   switched=true;
+   if(result.mode==='drafts'){
+    const lastMoved=result.moved.at(-1)?.toAssetId;
+    if(lastMoved){
+     list.select(lastMoved);
+     select(!fromMcp);
+    }
+   }else if(!fromMcp){
+    root.querySelector('[data-local-files-folder=recycle]')?.click();
+   }
+  }else if(result.mode==='drafts'){
+   if(prevValue&&!workspace.list().some(row=>row.assetId===prevValue))select(!fromMcp);
+   else controls(!end.hidden);
+  }else{
+   controls(!end.hidden);
+  }
+  if(!fromMcp){
+   if(result.mode==='drafts'){
+    const label=result.moved.length===1?result.moved[0].name:result.moved.length+' drafts';
+    const extra=result.copiedDependencies.length
+     ?' (with '+(result.copiedDependencies.length===1?'1 linked file':result.copiedDependencies.length+' linked files')+')'
+     :'';
+    report('Moved '+label+extra+' to '+updatedTo.title+'.');
+   }else{
+    const label=result.moved.length===1?result.moved[0].name:result.moved.length+' discarded items';
+    report('Moved '+label+' to '+updatedTo.title+' ('+t('localFiles.folder.recycle')+').');
+   }
+  }
+  return result.mode==='drafts'
+   ?{
+     mode:'drafts',
+     fromSession:formatSession(updatedFrom),
+     toSession:formatSession(updatedTo),
+     createdSession:result.createdSession,
+     switched,
+     moved:result.moved,
+     copiedDependencies:result.copiedDependencies,
+     drafts:workspace.list()
+    }
+   :{
+     mode:'recycle',
+     fromSession:formatSession(updatedFrom),
+     toSession:formatSession(updatedTo),
+     createdSession:result.createdSession,
+     switched,
+     moved:result.moved,
+     remainingInRecycleBin:result.remainingInRecycleBin
+    };
+ }
+ function askMoveItems(){
+  if(!store||!activeSessionId||changingDraft||pendingUiSessionOp||switchingSession)return;
+  const recycling=list.folder==='recycle';
+  const ids=recycling?[...list.selectedRecycled]:[...list.selectedValues];
+  if(!ids.length)return;
+  let extraLinked=0;
+  if(!recycling){
+   const plan=workspace.prepareMove(ids);
+   extraLinked=plan.closure.length-plan.selectedIds.length;
+  }
+  const others=sessionRows.filter(row=>row.id!==activeSessionId);
+  const prompt=element(root,'dialog',undefined,'nd-window nd-frame3 prompt-dialog move-dialog');
+  caption(prompt,'Move to session',()=>prompt.close());
+  const content=element(prompt,'div',undefined,'prompt-body');
+  const summary=recycling
+   ?'Move '+(ids.length===1?'1 discarded item':ids.length+' discarded items')+' to another session’s Recycle Bin:'
+   :'Move '+(ids.length===1?workspace.get(ids[0]).name:ids.length+' drafts')+' to:';
+  element(content,'p',summary);
+  if(extraLinked>0){
+   element(content,'p','Includes a copy of '+(extraLinked===1?'1 linked file':extraLinked+' linked files')+' needed by this selection.','move-note');
+  }
+  const dest=element(content,'select',undefined,'nd-combo');
+  dest.setAttribute('aria-label','Destination session');
+  for(const row of others){
+   const countLabel=row.draftCount===1?'1 draft':row.draftCount+' drafts';
+   dest.add(new Option(row.title+' ('+countLabel+' · '+(targetNames[row.target]??row.target)+')',row.id));
+  }
+  dest.add(new Option('+ New session…','__new__'));
+  dest.value=others[0]?.id??'__new__';
+  const newBox=element(content,'input',undefined,'nd-sunken');
+  newBox.type='text';
+  newBox.maxLength=80;
+  newBox.value=nextSessionTitle(sessionRows);
+  newBox.placeholder='New session name';
+  newBox.setAttribute('aria-label','New session name');
+  const switchLabel=element(content,'label',undefined,'move-switch');
+  const switchBox=element(switchLabel,'input');
+  switchBox.type='checkbox';
+  element(switchLabel,'span','Switch to destination session');
+  function syncDest(){
+   const isNew=dest.value==='__new__';
+   newBox.hidden=!isNew;
+   const chosen=!isNew&&others.find(row=>row.id===dest.value);
+   const crossTarget=!!(credentials&&chosen&&chosen.target!==target.value);
+   if(crossTarget)switchBox.checked=false;
+   switchBox.disabled=crossTarget;
+   switchLabel.title=crossTarget?'Stop MCP before switching to a session for another game.':'';
+  }
+  dest.onchange=()=>{
+   syncDest();
+   if(!newBox.hidden){newBox.focus();newBox.select();}
+  };
+  syncDest();
+  const buttons=bar(content);
+  const submit=()=>{
+   const isNew=dest.value==='__new__';
+   const title=isNew?newBox.value.trim():undefined;
+   if(isNew&&!title){newBox.focus();return;}
+   const toSessionId=isNew?undefined:dest.value;
+   const switchTo=switchBox.checked&&!switchBox.disabled;
+   prompt.close();
+   void runUiSessionOp(()=>moveItemsCore({
+    ...(recycling?{recycleIds:ids}:{assetIds:ids}),
+    ...(isNew?{newSessionTitle:title}:{toSessionId}),
+    switchTo,
+    fromMcp:false
+   })).catch(fail);
+  };
+  button(buttons,'Move',submit);
+  button(buttons,'Cancel',()=>prompt.close());
+  newBox.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();submit();}});
+  prompt.onclose=()=>prompt.remove();
+  prompt.showModal();
+  if(!newBox.hidden){newBox.focus();newBox.select();}
+  else dest.focus();
+ }
  const workspace=createWorkspace({templates,pen,trial,fail,saveDraft:saveCopy,application:env.application,onPenAction(){selection++;input.cancel();},async recycle(meta,snapshot){
   await bin.add(meta,snapshot);
   await refreshBin();
@@ -984,7 +1155,8 @@ function openEditor(env,templates,installer,library,snapshot){
   create:title=>createNewSessionCore(title,{fromMcp:true}),
   switchTo:(id,options)=>switchSessionCore(id,options),
   rename:(id,title)=>renameSession(id,title),
-  remove:(id,options)=>deleteSessionCore(id,options)
+  remove:(id,options)=>deleteSessionCore(id,options),
+  move:options=>moveItemsCore(options)
  },change(event,id){
   showZoom();
   if(event==='running'){
@@ -992,6 +1164,10 @@ function openEditor(env,templates,installer,library,snapshot){
    return;
   }
   if(event==='added'){list.add(workspace.get(id));scheduleSave();}
+  if(event==='moved'){
+   list.remove(id);
+   return;
+  }
   if(event==='removed'){
    const selected=list.value===id;
    list.remove(id);
