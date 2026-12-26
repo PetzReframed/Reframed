@@ -1086,7 +1086,7 @@ async def check(page, origin, bundle_path, out):
         new MouseEvent('contextmenu', {bubbles: true, cancelable: true, composed: true}))""")
     toggle_metrics = "b => [b.offsetLeft, b.offsetTop, b.offsetWidth, b.offsetHeight, getComputedStyle(b).fontSize]"
     assert await move_button.inner_text() == 'Move…'
-    assert await move_button.is_disabled()
+    assert not await move_button.is_disabled()
     move_before = await move_button.evaluate(toggle_metrics)
     assert await select_toggle.inner_text() == 'Select All'
     toggle_before = await select_toggle.evaluate(toggle_metrics)
@@ -1149,10 +1149,10 @@ async def check(page, origin, bundle_path, out):
     archive_id = next(s['sessionId'] for s in listed_sessions if s['title'] == 'Seed Archive')
     archived_bin = await call('list_recycle_bin', sessionId=archive_id)
     assert len(archived_bin) == 1
-    await call('move_drafts', sessionId=archive_id, recycleId=archived_bin[0]['recycleId'], toSessionId=first_session_id)
-    await call('switch_session', sessionId=first_session_id)
+    await call('move_drafts', sessionId=archive_id, recycleId=archived_bin[0]['recycleId'], toSessionId=first_session_id, switchTo=True)
     assert len(await call('list_recycle_bin')) == 1
     await call('delete_session', sessionId=archive_id)
+    await dialog.locator('[data-local-files-folder=recycle]').click()
     packet = next(t['id'] for t in toys if t['name'] == 'Daisy Seeds.toy' and t['liveTrial'])
     await check_planting(page, primary, client, call, packet, out)
     assert await primary.evaluate(ROOM) == empty
