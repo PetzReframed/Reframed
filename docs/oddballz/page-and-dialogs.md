@@ -554,9 +554,9 @@ Oddballz has its own changelog and an opening page like Petz 5's.
 Oddballz opens with the Welcome page Petz 5 opens with ([Intro pages](../petz/interface/intro-pages.md)): the same code, with
 Oddballz's content. Not yet seen in a browser.
 
-**What Petz 5 does.** Its Welcome page is the original game's first startup page (Intro dialog 2006), run by the
-original startup sequence after the start button and the loading line, before the game is in play, on every start;
-`PETZ_SKIP_PREGAME=true` skips it. The port changed the page: larger, its Help button's place given to the port's
+**What Petz 5 does.** Its Welcome page is the original game's first startup page (Intro dialog 2006), opened inside the
+loaded room right after the loading splash hides and the first scene frame is drawn, while `WM_TIMER` keeps updating
+the room behind it (`PETZ_SKIP_PREGAME=true` advances past it automatically). The port changed the page: larger, its Help button's place given to the port's
 buttons, its texts replaced by a box with the changelog, Exit reading Play, and Files, Discord and Games buttons.
 
 | Part | Shared code (`web/shared/browser-intro-welcome.js`) | Oddballz's own (`web/oddballz/welcome-page.js`) |
@@ -580,12 +580,11 @@ template keeps the original caption. Differences from Petz 5's page, each for a 
   the start, so the two never follow each other. Its first page is the original "Welcome to Oddballz" page with its
   own texts; the Welcome page uses that page's frame, caption and buttons, not its texts.
 - **No Files, no Licence.** Petz 5's Welcome page has no Licence button either (its Licence is in the Help menu).
-- **The playpen runs behind it.** Petz 5's Intro pages are modal and its game is not in play until Play. Oddballz's
-  page opens at the same moment, when the loading line ends, but as a window of the page like every Oddballz dialog
-  ([no menu or dialog stops the playpen](#no-menu-or-dialog-stops-the-playpen)): `show()`, the playpen keeps its
-  updates, the menu bar works, and a dialog the game opens meanwhile comes over it. On a first start the eggs are in
-  their crate and nothing happens that the page would hide. Holding the first update until Play would be the
-  alternative; it was not done because a menu command needs an update to be carried out.
+- **The playpen runs behind it.** Both Petz 5 and Oddballz open Welcome inside the loaded game once the loading splash
+  ends, while the room or playpen updates behind it. Petz 5 runs its native modal Intro dialog on the task driver's
+  `keepTimer` loop, whereas Oddballz opens its page-owned `<dialog>` with `show()` like every Oddballz dialog
+  ([no menu or dialog stops the playpen](#no-menu-or-dialog-stops-the-playpen)), so the menu bar stays interactive too.
+  On a first start the eggs are in their crate and nothing happens that the page would hide.
 - **A phone.** Petz 5 re-arranges its Intro pages into one column inside its fitted game
   (`browser-mobile-layout.js`, which moves the native paint surface). Oddballz's page follows the rule of Oddballz's
   dialogs instead: the window takes Petz 5's larger size only where the browser window has room

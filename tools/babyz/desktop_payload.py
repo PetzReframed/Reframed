@@ -6,7 +6,7 @@ import shutil
 
 from server.shared.babyz_house import load_stock_house
 from server.shared.browser_i18n import browser_i18n_module
-from server.shared.changelog import WEB_ROOT
+from server.shared.changelog import WEB_ROOT, game_root, read_changelog
 from tools.petz.desktop_voice import write_desktop_voice
 
 
@@ -45,6 +45,7 @@ def write_babyz_payload(root: Path, house: Path) -> str:
     content = root / 'content'
     content.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(WEB_ROOT / 'content' / 'voice-aliases.json', content / 'voice-aliases.json')
+    _write_json(content / 'changelog.json', {'entries': read_changelog(game_root('petz'))})
 
     _write_json(root / 'api/voice-engine', write_desktop_voice(root))
     return etag.strip('"')

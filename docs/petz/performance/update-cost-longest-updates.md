@@ -413,6 +413,17 @@ sampled every 100 microseconds; `requestTask@native-goal-manager-request.js`,
 `enumerate@native-goal-manager-candidates.js` and `selectFrom@native-pet-play-selection.js` are the roots to
 aggregate under, and that aggregation decides whether the replay is worth a second code path in the social query.
 
+[Goal requests](../../../web/petz/native-goal-manager-request.js),
+[candidate enumeration](../../../web/petz/native-goal-manager-candidates.js),
+[candidate filter dispatch](../../../web/petz/native-goal-candidate-filters.js), the
+[chase filter](../../../web/petz/native-goal-chase-filter.js) and the
+[gift filter](../../../web/petz/native-goal-gift-filter.js) reuse one dispatcher and lazy child-virtual tables per
+world. Request rows cache their projections per vector allocation while the heap methods and row properties remain
+unmodified, preserving pointer token numbering and live override hooks. Argument copy frames borrow zeroed bytes from
+the shared stack arena, and null-target requests skip scratch helper closures. The
+[goal and simulation parity checks](../../../tests/petz/perf-goal-and-sim-lag.test.mjs) cover nested re-entrant
+requests, live hook overrides, row mutation fallbacks and pointer token numbering.
+
 ## The memory and record layer
 
 ### Typed-array properties of registered views

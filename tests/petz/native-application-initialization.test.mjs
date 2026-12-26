@@ -150,3 +150,26 @@ test('Desktop startup preserves explicit window and stage operations in display 
  assert.equal(f.api.initialize(f.app,f.module,null,Uint8Array.of(0),1),true);
  assert.deepEqual(events,['release',['windows',0],'acquire',['refresh',stage,3],'release']);
 });
+
+test('deferred startup intro records the pending first-button flag without minimizing or blocking initialization',async()=>{
+ for(const field30 of [0,1]){
+  const f=setup();
+  f.world.nativeDeferStartupIntro=true;
+  f.shell.flag1d=1;
+  f.shell.field30=field30;
+  f.world.nativeApplicationInitialize419980=()=>assert.fail('deferred startup intro must not run before the first room');
+  assert.equal(await f.api.initializeAsync(f.app,f.module,null,Uint8Array.of(0),1),true);
+  assert.equal(f.world.nativePendingStartupIntro,field30);
+  assert.equal(f.app.flag44,0);
+  assert.equal(f.app.fieldc,2);
+  assert.equal(f.events.some(e=>e[0]==='show'&&e[2]===6),false);
+  assert.equal(f.events.find(e=>e[0]===0x4ceb10)[2],'Adoption Center');
+  assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+ }
+ const skipped=setup();
+ skipped.world.nativeDeferStartupIntro=true;
+ skipped.world.nativeIntroSkipped=true;
+ skipped.shell.flag1d=1;
+ assert.equal(await skipped.api.initializeAsync(skipped.app,skipped.module,null,Uint8Array.of(0),1),true);
+ assert.equal(skipped.world.nativePendingStartupIntro,null);
+});
