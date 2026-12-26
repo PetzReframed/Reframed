@@ -202,7 +202,14 @@ function runCaseRowScenario(module,config){
    Object.defineProperty(clip,k,{enumerable:true,configurable:true,get(){events.push(`clip.${k}`);return v;}});
   }
  }
- const bounds=config.bounds??{field0:4,field4:4,field8:140,fieldc:80};
+ const rawBounds=config.bounds??{field0:4,field4:4,field8:140,fieldc:80};
+ let bounds=rawBounds;
+ if(config.loggedBounds){
+  bounds={};
+  for(const [k,v] of Object.entries(rawBounds)){
+   Object.defineProperty(bounds,k,{enumerable:true,configurable:true,get(){events.push(`bounds.${k}`);return v;}});
+  }
+ }
  const api=module.createNativeCaseDrawing(world);
  let outcome;
  try{outcome={value:api.draw(actor,clip,bounds,{},0)??null};}
@@ -283,9 +290,10 @@ test('Case row decode falls back safely when frame or palette buffers alias dest
   {seed:502,mode:3,frameW:40,rowW:80,aliasKind:'descriptors'},
   {seed:503,mode:1,frameW:40,rowW:80,aliasKind:'palette'},
   {seed:504,mode:4,frameW:40,rowW:80,aliasKind:'palette'},
-  {seed:505,mode:3,frameW:40,rowW:80,loggedClip:true,clip:{field0:14,field4:16,field8:78,fieldc:50}},
+  {seed:505,mode:3,frameW:40,rowW:80,loggedClip:true,clip:{field0:32,field4:16,field8:78,fieldc:50}},
   {seed:506,mode:2,frameW:40,rowW:80,loggedOrigin:true,ox:-4,oy:3},
   {seed:507,mode:3,frameW:40,rowW:80,getterSprite:true},
+  {seed:508,mode:2,frameW:40,rowW:80,loggedBounds:true},
  ].entries()){
   const before=runCaseRowScenario(REF_CASE,cfg);
   const after=runCaseRowScenario(NEW_CASE,cfg);
@@ -354,15 +362,15 @@ test('shell label translation preserves exact ASCII lookup, live mutations, erro
  }),0);
  assert.equal(compCalls,2);
 
- // Non-ASCII, unterminated input and short destination buffer retain exact failures.
+ // Non-ASCII, unterminated prefix input and short destination buffer retain exact failures.
  setCount(3);
  const nonAscii=Uint8Array.of(0xc9,0);
  assert.throws(()=>translateNativeShellLabel(shell,nonAscii,{}),/non-ASCII/);
- const unterminated=Uint8Array.of(65,66,67);
+ const unterminated=Uint8Array.of(71,111);
  assert.throws(()=>translateNativeShellLabel(shell,unterminated,{}),/terminated ANSI strings/);
- const tiny=Uint8Array.of(71,111,32,84,111,0); // 6 bytes, matches 'Go To' -> 'Aller\0' (6 bytes fits)
+ const tiny=Uint8Array.of(71,111,32,84,111,0);
  assert.equal(translateNativeShellLabel(shell,tiny,{}),1);
- v0.set(ansi('Destination Longue')); // too long for 6-byte buffer, but v0 was 6 bytes; replace slot 0 pointer
+ assert.equal(Buffer.from(tiny.subarray(0,tiny.indexOf(0))).toString('latin1'),'Aller');
  heap.writePointer(vals,0,cstr('Destination Longue'));
  tiny.set(ansi('Go To'));
  assert.throws(()=>translateNativeShellLabel(shell,tiny,{}),/destination span exceeded/);
