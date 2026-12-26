@@ -1167,7 +1167,7 @@ test("hosted stock house start page hydrates live poses, layers, textures and mu
     const expected0 = drawPictureSurfaces(picture0, {
       dx: -hydrated.origin[0],
       dy: -hydrated.origin[1],
-      gaze: () => [0, 0],
+      gaze: from => from,
       lids: restedEyes.lids,
       lidColors: {upper: PALETTE[74], skin: PALETTE[42], left: "36"},
       basis: basis0,
