@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
 import { createNativeActorStorage, createNativeHeapRecordViews } from '../../web/petz/native-actor-storage.js';
@@ -390,6 +391,34 @@ test('candidate filter dispatch preserves argument arity across 12-argument fast
       0,
     );
   }
+
+  // GoalMate::Filter (0x5be63c -> 0x543020) preserves the species/pig-bunny gate, stack release, and x20 score scaling.
+  const candidateFilterSource = readFileSync(new URL('../../web/petz/native-goal-candidate-filters.js', import.meta.url), 'utf8');
+  assert.match(
+    candidateFilterSource,
+    /if\(!low\(v\(0x14\)\)&&!low\(v\(0x18\)\)&&nativePigBunnyBreed\(world,pet\)===null\)return finish\(0\);/,
+  );
+  const mateDescriptor = { field0: { address: 0x5be63c }, field20: 9, flag19: 1, flag1a: 1, flag1b: 1 };
+  const basePet = makeLinkableTarget(heap, 0x5b7e28);
+  basePet.execution.field4900 = -1;
+  basePet.execution.field4b64 = { field5bb90: null };
+  pet.execution.field4900 = -1;
+  pet.execution.field4b64 = { field5bb90: null };
+  const mateWorld = {
+    global66a338: { execution: { field3cbc: 0 } },
+    getNativeGoalCandidateFilterStackBytes: n => new Uint8Array(n),
+    invokeNativeGoalCandidateOwnerVirtual(actor, table, slot) {
+      if (slot === 0x14) return table.address === 0x5b88c0 ? 1 : 0;
+      if (slot === 0x18) return table.address === 0x5b92d8 ? 1 : 0;
+      if (slot === 0x810) return 11;
+      return 0;
+    },
+  };
+  const mateFilters = createNativeGoalCandidateFilters(mateWorld);
+  assert.equal(mateFilters.invoke(mateDescriptor, mateDescriptor.field0, 0xc, basePet, 1, 7, out, ref, ref, v28, v2c, v30), 0);
+  assert.deepEqual(heap.stackDiagnostics(), { frames: 0, bytes: 0 });
+  assert.equal(mateFilters.invoke(mateDescriptor, mateDescriptor.field0, 0xc, pet, 1, 7, out, ref, ref, v28, v2c, v30), 220);
+  assert.deepEqual(heap.stackDiagnostics(), { frames: 0, bytes: 0 });
 });
 
 test('pet update environment handleEventsTask returns synchronous DONE_TASK on empty queues and handles dirty or suspended queues', () => {

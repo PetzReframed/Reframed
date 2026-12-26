@@ -190,9 +190,10 @@ export function createNativeGoalCandidateFilters(world){
    if(body===0x543020){
     const cursor='global66a338'in world?world.global66a338:call('getNativeCursorSprite4ba5a0');
     if(cursor.execution.field3cbc>12000||(pet.execution.field4b64.field5bb90!==null&&pet.execution.field4b64.field5bb90!==0)||pet.execution.field4900!==-1||low(child(pet,pet.execution.field0,0x930))){heap.releaseStackStorage(raw);return 0;}
-    if(!low(child(pet,pet.execution.field0,0x14))&&!low(child(pet,pet.execution.field0,0x18))&&nativePigBunnyBreed(world,pet)===null){heap.releaseStackStorage(raw);return 0;} //port switch: a pig or bunny may seek a mate (native-pigs-bunnies.js)
+    const v=slot=>child(pet,pet.execution.field0,slot),finish=result=>{heap.releaseStackStorage(raw);return result;};
+    if(!low(v(0x14))&&!low(v(0x18))&&nativePigBunnyBreed(world,pet)===null)return finish(0); //port switch: a pig or bunny may seek a mate (native-pigs-bunnies.js)
     //Port addition (Affinity Goals, native-affinity-rules.js): two pets of one sex, or of two kinds that court only through a rule, never choose Mate unless their scene's rule is on.
-    const partner=second.fieldc;if(partner!==null&&partner!==0&&partner!==pet&&known(partner.execution?.field0)&&nativeAffinityMateSceneRefused(world.nativeAffinityRules??null,pet,partner)){heap.releaseStackStorage(raw);return 0;}
+    const partner=second.fieldc;if(partner!==null&&partner!==0&&partner!==pet&&known(partner.execution?.field0)&&nativeAffinityMateSceneRefused(world.nativeAffinityRules??null,pet,partner))return finish(0);
    }
    if(body===0x544a10&&child(pet,pet.execution.field0,0x18c,1)!==1){heap.releaseStackStorage(raw);return 0;}
    const before=definition.before;
