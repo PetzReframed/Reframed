@@ -8,12 +8,15 @@ import sys
 import time
 
 
+TIMEOUT_SECONDS = 900
+
+
 def run(command, arguments):
     for attempt in range(4):
         invocation = [command, *arguments]
         if attempt and arguments[:1] == ['create'] and '-ov' not in arguments:
             invocation.insert(2, '-ov')  # Replace a partial image left by this operation.
-        result = subprocess.run(invocation, capture_output=True, timeout=180)
+        result = subprocess.run(invocation, capture_output=True, timeout=TIMEOUT_SECONDS)
         sys.stdout.buffer.write(result.stdout)
         sys.stderr.buffer.write(result.stderr)
         sys.stdout.flush()
