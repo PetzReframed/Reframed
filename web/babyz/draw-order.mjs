@@ -241,9 +241,14 @@ export function bindDrawOrder(doc, clock = globalThis) {
       views.push(front);
       if (inCrib.length) drawn.unshift(...inCrib, front);
     }
+    const levels = new Map();
+    for (let i = 0; i < drawn.length; i++) {
+      const view = drawn[i];
+      if (!levels.has(view)) levels.set(view, String(i + 1));
+    }
     let changed = false;
     for (const view of views) {
-      const level = String(drawn.indexOf(view) + 1 || "");
+      const level = levels.get(view) ?? "";
       if (view.style.zIndex === level) continue;
       view.style.zIndex = level;
       changed = true;

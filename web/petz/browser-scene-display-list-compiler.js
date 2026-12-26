@@ -93,6 +93,10 @@ export function createBallzCompileScratch(){
   lineFlags:new Uint8Array(256),
   fuzzCounts:new Int32Array(8),
   lineFuzz:new Array(8).fill(null),
+  lineFuzzScratch:Array.from({length:8},(_,f)=>f>0?new Int32Array(128):null),
+  scanCapacity:128,
+  rngCursor:0,
+  fallbackRng:null,
   inv:new Int32Array(MAX_BALLS),
   rowStart:new Int32Array(512),
   rowEnd:new Int32Array(512),
@@ -109,9 +113,9 @@ export function createBallzCompileScratch(){
   eyeUpOther:new Int32Array(3),
   eyeAcross:new Int32Array(3),
   eyeAcrossOther:new Int32Array(3),
-  instances:new Int32Array(256*SCENE_INSTANCE_STRIDE),
+  instances:new Int32Array(512*SCENE_INSTANCE_STRIDE),
   instanceCount:0,
-  spans:new Int16Array(2048),
+  spans:new Int16Array(4096),
   spanCount:0,
   furMap:new Map(),
   // Scalar return slots for zero-allocation helpers.
@@ -536,6 +540,191 @@ function rotateEyeBasis(vec,bi,scratch,topology,baseCount,active,h0,h1,h2,yaw,pi
  rotateNativeActorPointInPlace(vec,yaw,pitch,roll,tilt);
 }
 
+function emitConnectingLines(scratch,ballIndex,topology,baseCount,active,offsetX,offsetY,ox,oy,surfW,surfH,shellNoFur,ballFurIds,furTable,furMap,lineColorFlags,colorMap,bDraws){
+ const lStart=topology.ballLineStarts[ballIndex],lCount=topology.ballLineCounts[ballIndex];
+ const ballLineIds=topology.ballLineIds,lines=topology.lines;
+ const omitted=topology.omitted,colors=topology.colors;
+ const lineFlags=scratch.lineFlags,drawnFlags=scratch.drawnFlags;
+ const radii=scratch.radii,posX=scratch.posX,posY=scratch.posY,shades=scratch.shades;
+ const fuzzCounts=scratch.fuzzCounts,lineFuzz=scratch.lineFuzz,lineFuzzScratch=scratch.lineFuzzScratch;
+ const surfSpanW=(surfW-ox)|0,clampT=(-oy)|0,clampB=(surfH-oy-1)|0;
+ for(let k=0;k<lCount;k++){
+  const id=ballLineIds[lStart+k];
+  if(lineFlags[id])continue;
+  const L=lines[id];
+  if(!L)continue;
+  if(L.groundedOnly&&(!drawnFlags[L.first]||!drawnFlags[L.second]))continue;
+  lineFlags[id]=1;
+  const first=L.first,second=L.second;
+  if((first>=baseCount&&active[first-baseCount]<=0)||(second>=baseCount&&active[second-baseCount]<=0))continue;
+  const r1=radii[first],r2=radii[second];
+  if(omitted[first]||omitted[second]||r1<=0||r2<=0)continue;
+  const x1=(offsetX+posX[first]-1)|0,y1=(offsetY+posY[first]-1)|0;
+  const x2=(offsetX+posX[second]-1)|0,y2=(offsetY+posY[second]-1)|0;
+  if(x1===x2&&y1===y2)continue;
+  const d1=r1*2-1<127?r1*2-1:127,d2=r2*2-1<127?r2*2-1:127;
+  const w1=Math.trunc(Math.imul(L.pct1,d1)/100),w2=Math.trunc(Math.imul(L.pct2,d2)/100);
+  if(w1<1&&w2<1)continue;
+  const pw1=w1>1?w1:1,pw2=w2>1?w2:1;
+  let lineColor=L.color;
+  const avgShade=Math.trunc(((shades[second]+shades[first])|0)/2);
+  let furId=-1;
+  if(lineColor>=0&&!lineColorFlags[first]&&!lineColorFlags[second]){
+   lineColor=shadeColor(lineColor,avgShade);
+  }else{
+   const sel=lineColor===-1?first:second;
+   lineColor=shadeColor(colors[sel],avgShade);
+   if(!shellNoFur&&lineColor>=10&&lineColor<150)furId=ballFurIds[sel];
+  }
+  let fuzz=L.fuzz|0;
+  if(fuzz<0)fuzz=0;else if(fuzz>7)fuzz=7;
+  const dx=(x1-x2)|0,dy=(y2-y1)|0,len=2*Math.sqrt((Math.imul(dx,dx)+Math.imul(dy,dy))|0);
+  const ax=nativeSignedRound(Math.imul((pw1-1)|0,dx)/len),ay=nativeSignedRound(Math.imul((pw1-1)|0,dy)/len);
+  const bx=nativeSignedRound(Math.imul((pw2-1)|0,dx)/len),by=nativeSignedRound(Math.imul((pw2-1)|0,dy)/len);
+  const halfFuzz=fuzz>>1;
+  const clampL=(halfFuzz-ox)|0,clampR=(halfFuzz-fuzz+surfSpanW-1)|0;
+  let cx0=(x1-ay)|0,cx1=(x1+ay)|0,cx2=(x2+by)|0,cx3=(x2-by)|0;
+  let cy0=(y1-ax)|0,cy1=(y1+ax)|0,cy2=(y2+bx)|0,cy3=(y2-bx)|0;
+  if(cx0<clampL)cx0=clampL;else if(cx0>clampR)cx0=clampR;
+  if(cx1<clampL)cx1=clampL;else if(cx1>clampR)cx1=clampR;
+  if(cx2<clampL)cx2=clampL;else if(cx2>clampR)cx2=clampR;
+  if(cx3<clampL)cx3=clampL;else if(cx3>clampR)cx3=clampR;
+  if(cy0<clampT)cy0=clampT;else if(cy0>clampB)cy0=clampB;
+  if(cy1<clampT)cy1=clampT;else if(cy1>clampB)cy1=clampB;
+  if(cy2<clampT)cy2=clampT;else if(cy2>clampB)cy2=clampB;
+  if(cy3<clampT)cy3=clampT;else if(cy3>clampB)cy3=clampB;
+
+  let minX=cx0,maxX=cx0,minY=cy0,maxY=cy0;
+  if(cx1<minX)minX=cx1;else if(cx1>maxX)maxX=cx1;
+  if(cx2<minX)minX=cx2;else if(cx2>maxX)maxX=cx2;
+  if(cx3<minX)minX=cx3;else if(cx3>maxX)maxX=cx3;
+  if(cy1<minY)minY=cy1;else if(cy1>maxY)maxY=cy1;
+  if(cy2<minY)minY=cy2;else if(cy2>maxY)maxY=cy2;
+  if(cy3<minY)minY=cy3;else if(cy3>maxY)maxY=cy3;
+  if(maxX-minX<=0&&maxY-minY<=0)continue;
+
+  const polyX0=(minX-halfFuzz)|0,polyY0=minY;
+  const polyW=(maxX-minX+fuzz+1)|0,polyH=(maxY-minY+1)|0;
+  cx0=(cx0-polyX0)|0;cx1=(cx1-polyX0)|0;cx2=(cx2-polyX0)|0;cx3=(cx3-polyX0)|0;
+  cy0=(cy0-polyY0)|0;cy1=(cy1-polyY0)|0;cy2=(cy2-polyY0)|0;cy3=(cy3-polyY0)|0;
+
+  let furShift=0,furSelective=0,furOrigin=0,furVariantId=-1,furStride=0;
+  if(furId>=0){
+   const fur=furTable!==null?furTable[furId]:furMap.get(furId);
+   if(!fur||polyW>fur.width||polyH>fur.height)continue;
+   const slot=(lineColor-10)%10;
+   const variant=fur.variants[slot]??fur.variants[10];
+   if(!variant)continue;
+   const bandVal=fur.collapseFlag?Math.trunc((lineColor-10)/10):0;
+   furShift=Math.imul((bandVal+1)|0,10);
+   if(fur.ownBand<0)furShift=(furShift-10)|0;
+   furSelective=fur.ownBand>=0?1:0;
+   const tx=Math.trunc((fur.width-polyW)/2),ty=Math.trunc((fur.height-polyH)/2);
+   furOrigin=(Math.imul(fur.stride,ty)+tx)|0;
+   furVariantId=variant.id;
+   furStride=fur.stride;
+  }
+
+  if(scratch.scanCapacity<polyH)scratch.scanCapacity=Math.max(polyH,scratch.scanCapacity*2);
+  if(scratch.rowStart.length<polyH){
+   let cap=scratch.rowStart.length;
+   while(cap<polyH)cap*=2;
+   scratch.rowStart=new Int32Array(cap);
+   scratch.rowEnd=new Int32Array(cap);
+  }
+  const rowStart=scratch.rowStart,rowEnd=scratch.rowEnd;
+  rowStart.fill(32767,0,polyH);
+  rowEnd.fill(-32768,0,polyH);
+  walkQuadEdge(rowStart,rowEnd,cx3,cy3,cx2,cy2);
+  walkQuadEdge(rowStart,rowEnd,cx2,cy2,cx1,cy1);
+  walkQuadEdge(rowStart,rowEnd,cx1,cy1,cx0,cy0);
+  walkQuadEdge(rowStart,rowEnd,cx0,cy0,cx3,cy3);
+
+  if(fuzz>0){
+   const oldCnt=fuzzCounts[fuzz];
+   if(oldCnt<polyH){
+    const wanted=scratch.scanCapacity,prev=lineFuzz[fuzz];
+    const copyLen=prev?Math.min(oldCnt,prev.length):0;
+    let buf=lineFuzzScratch[fuzz];
+    if(!buf||buf.length<wanted){
+     let cap=buf?buf.length:128;
+     while(cap<wanted)cap*=2;
+     buf=new Int32Array(cap);
+     if(copyLen>0)buf.set(prev.subarray(0,copyLen));
+     lineFuzzScratch[fuzz]=buf;
+    }else{
+     if(prev!==buf&&copyLen>0){for(let j=0;j<copyLen;j++)buf[j]=prev[j];}
+     if(copyLen<oldCnt)buf.fill(0,copyLen,oldCnt);
+    }
+    for(let j=oldCnt;j<wanted;j++){
+     const sample=scratch.rngCursor<bDraws.length?bDraws[scratch.rngCursor++]:(scratch.fallbackRng??=new NativeRandom(0x5eed1234)).next();
+     buf[j]=(sample>>2)%(fuzz+1)-halfFuzz;
+    }
+    lineFuzz[fuzz]=buf;
+    fuzzCounts[fuzz]=wanted;
+   }
+   const fArr=lineFuzz[fuzz];
+   for(let y=polyH-1;y>=0;y--){
+    const sh=fArr[y]|0;
+    rowStart[y]=(rowStart[y]+sh)|0;
+    rowEnd[y]=(rowEnd[y]+sh)|0;
+   }
+  }
+
+  const fillIdx=mapColorFast(colorMap,lineColor);
+  const leftIdx=L.leftColor<0?fillIdx:mapColorFast(colorMap,L.leftColor);
+  const rightIdx=L.rightColor<0?fillIdx:mapColorFast(colorMap,L.rightColor);
+  const mode=L.mode;
+  if(mode===-1||mode===0||mode===1){
+   const spanBase=scratch.spanCount;
+   const spans=ensureSpans(scratch,spanBase+polyH);
+   let out=spanBase*2;
+   let minSpan=32767,maxSpan=-32768;
+   for(let r=0;r<polyH;r++){
+    const rs=rowStart[r],re=rowEnd[r];
+    spans[out++]=rs;spans[out++]=re;
+    if(rs<=re){
+     if(rs<minSpan)minSpan=rs;
+     if(re>maxSpan)maxSpan=re;
+    }
+   }
+   if(minSpan<=maxSpan){
+    scratch.spanCount=spanBase+polyH;
+    const baseScreenX=(polyX0+ox)|0,baseScreenY=(polyY0+oy)|0;
+    const qx=(baseScreenX+minSpan)|0,qw=(maxSpan-minSpan+1)|0;
+    pushInstance(scratch,
+     qx,baseScreenY,qw,polyH,
+     SCENE_PRIM_SPAN,fillIdx,leftIdx,rightIdx,
+     spanBase,furVariantId,(furShift&0xffff)|(furSelective<<16)|(((mode+2)&7)<<20),furOrigin,
+     baseScreenX,polyH,0,0,
+     furStride,0,0,0
+    );
+   }
+  }
+  if(mode===1){
+   const oxPoly=(ox+polyX0)|0,oyPoly=(oy+polyY0)|0;
+   if(appendBresenhamSpansInto(scratch,(cx0+oxPoly)|0,(surfH-((cy0+oyPoly)|0)-1)|0,(cx3+oxPoly)|0,(surfH-((cy3+oyPoly)|0)-1)|0,surfH)){
+    pushInstance(scratch,
+     scratch.segX0,scratch.segY0,scratch.segW,scratch.segH,
+     SCENE_PRIM_SPAN,leftIdx,leftIdx,leftIdx,
+     scratch.segSpanBase,-1,((-1+2)<<20),0,
+     scratch.segX0,0,0,0,
+     0,0,0,0
+    );
+   }
+   if(appendBresenhamSpansInto(scratch,(cx1+oxPoly)|0,(surfH-((cy1+oyPoly)|0)-1)|0,(cx2+oxPoly)|0,(surfH-((cy2+oyPoly)|0)-1)|0,surfH)){
+    pushInstance(scratch,
+     scratch.segX0,scratch.segY0,scratch.segW,scratch.segH,
+     SCENE_PRIM_SPAN,rightIdx,rightIdx,rightIdx,
+     scratch.segSpanBase,-1,((-1+2)<<20),0,
+     scratch.segX0,0,0,0,
+     0,0,0,0
+    );
+   }
+  }
+ }
+}
+
 export function compileBallzScenePrimitivesInto(scenePose,t,scratch){
  if(!scenePose)return null;
  const {luts,topology,furs,ballFurIds,paintFurIds,before,palette,colorMap,surface,a,b}=scenePose;
@@ -690,7 +879,9 @@ export function compileBallzScenePrimitivesInto(scenePose,t,scratch){
  }
 
  const bDraws=b.draws;
- let rngCursor=0,fallbackRng=null;
+ scratch.scanCapacity=scanCapacity;
+ scratch.rngCursor=0;
+ scratch.fallbackRng=null;
 
  // 2. Ballz::SortBalls (458310): bubble/insertion depth sort + shading hysteresis + iris/feet constraints.
  const tol=before.sortTolerance;
@@ -757,179 +948,7 @@ export function compileBallzScenePrimitivesInto(scenePose,t,scratch){
  const lineColorFlags=before.lineColorFlags;
  const colorOverrides=before.colorOverrides;
  const xyz=scratch.xyz;
-
- function emitConnectingLines(ballIndex){
-  if(shellNoLines||omitLines)return;
-  const lStart=topology.ballLineStarts[ballIndex],lCount=topology.ballLineCounts[ballIndex];
-  const ballLineIds=topology.ballLineIds,lines=topology.lines;
-  const omitted=topology.omitted,colors=topology.colors;
-  const surfSpanW=(surfW-ox)|0,clampT=(-oy)|0,clampB=(surfH-oy-1)|0;
-  for(let k=0;k<lCount;k++){
-   const id=ballLineIds[lStart+k];
-   if(lineFlags[id])continue;
-   const L=lines[id];
-   if(!L)continue;
-   if(L.groundedOnly&&(!drawnFlags[L.first]||!drawnFlags[L.second]))continue;
-   lineFlags[id]=1;
-   const first=L.first,second=L.second;
-   if((first>=baseCount&&active[first-baseCount]<=0)||(second>=baseCount&&active[second-baseCount]<=0))continue;
-   const r1=radii[first],r2=radii[second];
-   if(omitted[first]||omitted[second]||r1<=0||r2<=0)continue;
-   const x1=(offsetX+posX[first]-1)|0,y1=(offsetY+posY[first]-1)|0;
-   const x2=(offsetX+posX[second]-1)|0,y2=(offsetY+posY[second]-1)|0;
-   if(x1===x2&&y1===y2)continue;
-   const d1=r1*2-1<127?r1*2-1:127,d2=r2*2-1<127?r2*2-1:127;
-   const w1=Math.trunc(Math.imul(L.pct1,d1)/100),w2=Math.trunc(Math.imul(L.pct2,d2)/100);
-   if(w1<1&&w2<1)continue;
-   const pw1=w1>1?w1:1,pw2=w2>1?w2:1;
-   let lineColor=L.color;
-   const avgShade=Math.trunc(((shades[second]+shades[first])|0)/2);
-   let furId=-1;
-   if(lineColor>=0&&!lineColorFlags[first]&&!lineColorFlags[second]){
-    lineColor=shadeColor(lineColor,avgShade);
-   }else{
-    const sel=lineColor===-1?first:second;
-    lineColor=shadeColor(colors[sel],avgShade);
-    if(!shellNoFur&&lineColor>=10&&lineColor<150)furId=ballFurIds[sel];
-   }
-   let fuzz=L.fuzz|0;
-   if(fuzz<0)fuzz=0;else if(fuzz>7)fuzz=7;
-   const dx=(x1-x2)|0,dy=(y2-y1)|0,len=2*Math.sqrt((Math.imul(dx,dx)+Math.imul(dy,dy))|0);
-   const ax=nativeSignedRound(Math.imul((pw1-1)|0,dx)/len),ay=nativeSignedRound(Math.imul((pw1-1)|0,dy)/len);
-   const bx=nativeSignedRound(Math.imul((pw2-1)|0,dx)/len),by=nativeSignedRound(Math.imul((pw2-1)|0,dy)/len);
-   const halfFuzz=fuzz>>1;
-   const clampL=(halfFuzz-ox)|0,clampR=(halfFuzz-fuzz+surfSpanW-1)|0;
-   let cx0=(x1-ay)|0,cx1=(x1+ay)|0,cx2=(x2+by)|0,cx3=(x2-by)|0;
-   let cy0=(y1-ax)|0,cy1=(y1+ax)|0,cy2=(y2+bx)|0,cy3=(y2-bx)|0;
-   if(cx0<clampL)cx0=clampL;else if(cx0>clampR)cx0=clampR;
-   if(cx1<clampL)cx1=clampL;else if(cx1>clampR)cx1=clampR;
-   if(cx2<clampL)cx2=clampL;else if(cx2>clampR)cx2=clampR;
-   if(cx3<clampL)cx3=clampL;else if(cx3>clampR)cx3=clampR;
-   if(cy0<clampT)cy0=clampT;else if(cy0>clampB)cy0=clampB;
-   if(cy1<clampT)cy1=clampT;else if(cy1>clampB)cy1=clampB;
-   if(cy2<clampT)cy2=clampT;else if(cy2>clampB)cy2=clampB;
-   if(cy3<clampT)cy3=clampT;else if(cy3>clampB)cy3=clampB;
-
-   let minX=cx0,maxX=cx0,minY=cy0,maxY=cy0;
-   if(cx1<minX)minX=cx1;else if(cx1>maxX)maxX=cx1;
-   if(cx2<minX)minX=cx2;else if(cx2>maxX)maxX=cx2;
-   if(cx3<minX)minX=cx3;else if(cx3>maxX)maxX=cx3;
-   if(cy1<minY)minY=cy1;else if(cy1>maxY)maxY=cy1;
-   if(cy2<minY)minY=cy2;else if(cy2>maxY)maxY=cy2;
-   if(cy3<minY)minY=cy3;else if(cy3>maxY)maxY=cy3;
-   if(maxX-minX<=0&&maxY-minY<=0)continue;
-
-   const polyX0=(minX-halfFuzz)|0,polyY0=minY;
-   const polyW=(maxX-minX+fuzz+1)|0,polyH=(maxY-minY+1)|0;
-   cx0=(cx0-polyX0)|0;cx1=(cx1-polyX0)|0;cx2=(cx2-polyX0)|0;cx3=(cx3-polyX0)|0;
-   cy0=(cy0-polyY0)|0;cy1=(cy1-polyY0)|0;cy2=(cy2-polyY0)|0;cy3=(cy3-polyY0)|0;
-
-   let furShift=0,furSelective=0,furOrigin=0,furVariantId=-1,furStride=0;
-   if(furId>=0){
-    const fur=furTable!==null?furTable[furId]:furMap.get(furId);
-    if(!fur||polyW>fur.width||polyH>fur.height)continue;
-    const slot=(lineColor-10)%10;
-    const variant=fur.variants[slot]??fur.variants[10];
-    if(!variant)continue;
-    const bandVal=fur.collapseFlag?Math.trunc((lineColor-10)/10):0;
-    furShift=Math.imul((bandVal+1)|0,10);
-    if(fur.ownBand<0)furShift=(furShift-10)|0;
-    furSelective=fur.ownBand>=0?1:0;
-    const tx=Math.trunc((fur.width-polyW)/2),ty=Math.trunc((fur.height-polyH)/2);
-    furOrigin=(Math.imul(fur.stride,ty)+tx)|0;
-    furVariantId=variant.id;
-    furStride=fur.stride;
-   }
-
-   if(scanCapacity<polyH)scanCapacity=Math.max(polyH,scanCapacity*2);
-   if(scratch.rowStart.length<polyH){
-    let cap=scratch.rowStart.length;
-    while(cap<polyH)cap*=2;
-    scratch.rowStart=new Int32Array(cap);
-    scratch.rowEnd=new Int32Array(cap);
-   }
-   const rowStart=scratch.rowStart,rowEnd=scratch.rowEnd;
-   rowStart.fill(32767,0,polyH);
-   rowEnd.fill(-32768,0,polyH);
-   walkQuadEdge(rowStart,rowEnd,cx3,cy3,cx2,cy2);
-   walkQuadEdge(rowStart,rowEnd,cx2,cy2,cx1,cy1);
-   walkQuadEdge(rowStart,rowEnd,cx1,cy1,cx0,cy0);
-   walkQuadEdge(rowStart,rowEnd,cx0,cy0,cx3,cy3);
-
-   if(fuzz>0){
-    const oldCnt=fuzzCounts[fuzz];
-    if(oldCnt<polyH){
-     const wanted=scanCapacity;
-     const grown=new Int32Array(wanted);
-     if(lineFuzz[fuzz])grown.set(lineFuzz[fuzz].subarray(0,Math.min(oldCnt,lineFuzz[fuzz].length)));
-     for(let j=oldCnt;j<wanted;j++){
-      const sample=rngCursor<bDraws.length?bDraws[rngCursor++]:(fallbackRng??=new NativeRandom(0x5eed1234)).next();
-      grown[j]=(sample>>2)%(fuzz+1)-halfFuzz;
-     }
-     lineFuzz[fuzz]=grown;
-     fuzzCounts[fuzz]=wanted;
-    }
-    const fArr=lineFuzz[fuzz];
-    for(let y=polyH-1;y>=0;y--){
-     const sh=fArr[y]|0;
-     rowStart[y]=(rowStart[y]+sh)|0;
-     rowEnd[y]=(rowEnd[y]+sh)|0;
-    }
-   }
-
-   const fillIdx=mapColorFast(colorMap,lineColor);
-   const leftIdx=L.leftColor<0?fillIdx:mapColorFast(colorMap,L.leftColor);
-   const rightIdx=L.rightColor<0?fillIdx:mapColorFast(colorMap,L.rightColor);
-   const mode=L.mode;
-   if(mode===-1||mode===0||mode===1){
-    const spanBase=scratch.spanCount;
-    const spans=ensureSpans(scratch,spanBase+polyH);
-    let out=spanBase*2;
-    let minSpan=32767,maxSpan=-32768;
-    for(let r=0;r<polyH;r++){
-     const rs=rowStart[r],re=rowEnd[r];
-     spans[out++]=rs;spans[out++]=re;
-     if(rs<=re){
-      if(rs<minSpan)minSpan=rs;
-      if(re>maxSpan)maxSpan=re;
-     }
-    }
-    if(minSpan<=maxSpan){
-     scratch.spanCount=spanBase+polyH;
-     const baseScreenX=(polyX0+ox)|0,baseScreenY=(polyY0+oy)|0;
-     const qx=(baseScreenX+minSpan)|0,qw=(maxSpan-minSpan+1)|0;
-     pushInstance(scratch,
-      qx,baseScreenY,qw,polyH,
-      SCENE_PRIM_SPAN,fillIdx,leftIdx,rightIdx,
-      spanBase,furVariantId,(furShift&0xffff)|(furSelective<<16)|(((mode+2)&7)<<20),furOrigin,
-      baseScreenX,polyH,0,0,
-      furStride,0,0,0
-     );
-    }
-   }
-   if(mode===1){
-    const oxPoly=(ox+polyX0)|0,oyPoly=(oy+polyY0)|0;
-    if(appendBresenhamSpansInto(scratch,(cx0+oxPoly)|0,(surfH-((cy0+oyPoly)|0)-1)|0,(cx3+oxPoly)|0,(surfH-((cy3+oyPoly)|0)-1)|0,surfH)){
-     pushInstance(scratch,
-      scratch.segX0,scratch.segY0,scratch.segW,scratch.segH,
-      SCENE_PRIM_SPAN,leftIdx,leftIdx,leftIdx,
-      scratch.segSpanBase,-1,((-1+2)<<20),0,
-      scratch.segX0,0,0,0,
-      0,0,0,0
-     );
-    }
-    if(appendBresenhamSpansInto(scratch,(cx1+oxPoly)|0,(surfH-((cy1+oyPoly)|0)-1)|0,(cx2+oxPoly)|0,(surfH-((cy2+oyPoly)|0)-1)|0,surfH)){
-     pushInstance(scratch,
-      scratch.segX0,scratch.segY0,scratch.segW,scratch.segH,
-      SCENE_PRIM_SPAN,rightIdx,rightIdx,rightIdx,
-      scratch.segSpanBase,-1,((-1+2)<<20),0,
-      scratch.segX0,0,0,0,
-      0,0,0,0
-     );
-    }
-   }
-  }
- }
+ const canEmitLines=!shellNoLines&&!omitLines;
 
  // 3. Main Ballz back-to-front draw traversal (459140).
  let ballPaintAngleOffsets=topology.ballPaintAngleOffsets;
@@ -964,7 +983,9 @@ export function compileBallzScenePrimitivesInto(scenePose,t,scratch){
   if(radius<=0||categories[index]===14)continue;
 
   const px=(offsetX+posX[index])|0,py=(offsetY+posY[index])|0;
-  if(ballLineCounts[index]>0)emitConnectingLines(index);
+  if(canEmitLines&&ballLineCounts[index]>0){
+   emitConnectingLines(scratch,index,topology,baseCount,active,offsetX,offsetY,ox,oy,surfW,surfH,shellNoFur,ballFurIds,furTable,furMap,lineColorFlags,colorMap,bDraws);
+  }
 
   const exp=isEye?eyeExpand:0;
   let color=colors[index];
@@ -1153,7 +1174,7 @@ export function compileBallzScenePrimitivesInto(scenePose,t,scratch){
      let x1=(offsetX+posX[W.target])|0,y1=(offsetY+posY[W.target])|0;
      if(x0===x1&&y0===y1)continue;
      if(jitterActive){
-      const sample=rngCursor<bDraws.length?bDraws[rngCursor++]:(fallbackRng??=new NativeRandom(0x5eed1234)).next();
+      const sample=scratch.rngCursor<bDraws.length?bDraws[scratch.rngCursor++]:(scratch.fallbackRng??=new NativeRandom(0x5eed1234)).next();
       const jitter=nativeWhiskerChoice(sample)-3;
       const wdx=(x0-x1)|0,wdy=(y1-y0)|0,denom=2*Math.sqrt((Math.imul(wdx,wdx)+Math.imul(wdy,wdy))|0);
       const offY=nativeSignedRound(Math.imul(wdx,jitter)/denom),offX=nativeSignedRound(Math.imul(wdy,jitter)/denom);
@@ -1176,11 +1197,14 @@ export function compileBallzScenePrimitivesInto(scenePose,t,scratch){
   }
 
   drawnFlags[index]=1;
-  if(linesAfter[index]&&ballLineCounts[index]>0)emitConnectingLines(index);
+  if(canEmitLines&&linesAfter[index]&&ballLineCounts[index]>0){
+   emitConnectingLines(scratch,index,topology,baseCount,active,offsetX,offsetY,ox,oy,surfW,surfH,shellNoFur,ballFurIds,furTable,furMap,lineColorFlags,colorMap,bDraws);
+  }
  }
 
  // Clear transient references so scratch retains no external arrays.
  lineFuzz.fill(null);
+ scratch.fallbackRng=null;
  if(furMap===scratch.furMap)furMap.clear();
 
  const primCount=scratch.instanceCount;

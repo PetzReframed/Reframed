@@ -6,6 +6,7 @@ import {classicFlowDialog} from "../shared/browser-classic-dialog-layout.js";
 import {installClassicDialogStyle} from "../shared/browser-classic-dialog-style.js";
 import {createBrowserGameStatus} from "../shared/browser-game-page.js";
 import {bindClassicMenubar, GUIDE_URL, openExternal} from "./classic-menubar.mjs";
+import {bindBabyzWelcome} from "./welcome-page.mjs";
 
 const ROUTINE_KEPT = / is kept in this browser, in the /;
 const ALERT_TEXT = /cannot|could not|not available|another tab|failed|choose a|choose an|check the|already keeps|changed|unsaved|unreadable|blocked|full|make room|must stay|no babyz/i;
@@ -228,13 +229,22 @@ function bindHouseNotices(doc, view) {
   return notices;
 }
 
-export function bindBabyzClassicUi(doc, {view = doc?.defaultView ?? globalThis} = {}) {
+export function bindBabyzClassicUi(doc, {view = doc?.defaultView ?? globalThis, welcome: welcomeOptions = null} = {}) {
   const menubar = bindClassicMenubar(doc, {view});
   if (!menubar) return null;
   bindDialogOpeners(doc, view);
   dressHouseDialogs(doc, view);
   const notices = bindHouseNotices(doc, view);
-  return {entries: menubar.entries, notices};
+  const welcome = bindBabyzWelcome(doc, {view, ...welcomeOptions});
+  if (welcome) {
+    const startHost = doc.getElementById("babyz-start-host");
+    if (startHost && doc.documentElement?.dataset?.babyzHouseReady !== "true") {
+      doc.addEventListener("babyz-house-ready", () => { void welcome.open(); }, {once: true});
+    } else {
+      void welcome.open();
+    }
+  }
+  return {entries: menubar.entries, notices, welcome};
 }
 
 if (typeof document !== "undefined" && document.getElementById("babyz-house")) bindBabyzClassicUi(document);

@@ -28,6 +28,7 @@ tests/petz/native-case-resources.test.mjs
 tests/petz/native-case-skin-loading.test.mjs
 tests/petz/native-import-skin.test.mjs
 tests/petz/native-case-bottom-border.test.mjs
+tests/petz/perf-case-and-checkpoint-lag.test.mjs
 tests/petz/native-enchanted-box-resources.test.mjs
 tests/petz/native-circus-resources.test.mjs
 tests/petz/native-editor-resources.test.mjs
@@ -82,6 +83,7 @@ tests/babyz/babyz-backup.test.mjs
 tests/babyz/house-travel.test.mjs
 tests/babyz/classic-ui.test.mjs
 tests/babyz/start-page.test.mjs
+tests/babyz/babyz-welcome-page.test.mjs
 tests/babyz/house-playmates.test.mjs
 tests/babyz/house-appearance.test.mjs
 tests/babyz/chest.test.mjs
@@ -231,6 +233,7 @@ tests/petz/native-goto-scene-list.test.mjs
 tests/petz/native-host-object-saving.test.mjs
 tests/petz/native-oberon-area-loading.test.mjs
 tests/petz/native-pet-update-phases.test.mjs
+tests/petz/perf-goal-and-sim-lag.test.mjs
 tests/petz/native-restored-area-lifecycle.test.mjs
 tests/petz/native-restored-counterpart-runtime.test.mjs
 tests/petz/native-restored-counterpart-text.test.mjs
@@ -261,3 +264,5 @@ tests/shared/ballz-animations.test.mjs
 tests/babyz/canvas-rendering.test.mjs
 tests/babyz/raw-poses.test.mjs
 tests/babyz/house-bundle-cutover.test.mjs
+tests/babyz/perf-babyz-lag.test.mjs
+tests/oddballz/perf-oddballz-lag.test.mjs

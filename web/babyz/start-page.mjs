@@ -269,6 +269,10 @@ export function mountBabyzStartPage(doc, {
   } catch {
     continuing = false;
   }
+  if (doc.documentElement?.dataset) {
+    if (continuing) doc.documentElement.dataset.babyzContinuing = "true";
+    else delete doc.documentElement.dataset.babyzContinuing;
+  }
   const desktop = view.__REFRAMED_DESKTOP__ === true;
   const autoStart = desktop || continuing;
 
@@ -611,6 +615,7 @@ export function mountBabyzStartPage(doc, {
       marker.remove();
 
       // Cover the page while the room scripts bind so layout measurements run on real dimensions without flicker.
+      delete doc.documentElement?.dataset?.babyzHouseReady;
       host.dataset.mounting = "true";
 
       const template = doc.createElement("template");
