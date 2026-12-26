@@ -288,13 +288,34 @@ export function mountBabyzStartPage(doc, {
     host.append(paletteNode);
   }
 
+  let phase = "idle";
+  let idleBusy = false;
+  let startKeeper = null;
+  const closeStartKeeper = () => {
+    startKeeper?.close?.();
+    startKeeper = null;
+  };
+
   const frame = createBrowserGameFrame(doc, {
     t: startText,
     gameLabel: "Babyz Reframed",
     icon,
     loadingPicture: hosted ? "/babyz/loading.jxl" : null,
     loadPictureKeeper: hosted
-      ? async () => (await (loadShared ?? defaultLoadShared)("browser-picture-keep.js")).browserPictureKeeper()
+      ? async () => {
+          if (continuing || phase === "playing") {
+            throw new DOMException("Start screen already closed.", "AbortError");
+          }
+          const mod = await (loadShared ?? defaultLoadShared)("browser-picture-keep.js");
+          if (phase === "playing") {
+            throw new DOMException("Start screen already closed.", "AbortError");
+          }
+          if (typeof mod.createBrowserPictureKeeper === "function") {
+            startKeeper ??= mod.createBrowserPictureKeeper();
+            return startKeeper;
+          }
+          return mod.browserPictureKeeper();
+        }
       : null,
   });
   const {page, viewport, overlay, start, progress, label, setLoading} = frame;
@@ -417,9 +438,6 @@ export function mountBabyzStartPage(doc, {
       ...(loadShared ? {load: loadShared} : {}),
     });
   }
-
-  let phase = "idle";
-  let idleBusy = false;
 
   const syncControls = () => {
     start.hidden = phase !== "idle";
@@ -591,6 +609,7 @@ export function mountBabyzStartPage(doc, {
 
       phase = "playing";
       progress.hidden = true;
+      closeStartKeeper();
       host.remove();
       doc.dispatchEvent(new CustomEventCtor("babyz-house-ready"));
       if (doc.documentElement?.dataset) doc.documentElement.dataset.babyzHouseReady = "true";
