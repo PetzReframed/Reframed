@@ -260,6 +260,8 @@ def write_hosted_nursery(page: str, output: Path, *, start_page: bool = False) -
             room_size = size_match[1] if size_match else "1024,768"
             first_match = re.search(r'data-house-first="([0-9a-f]{64})"', payload_html)
             first_attr = f' data-house-first="{first_match[1]}"' if first_match else ""
+            palette_match = re.search(r'id="babyz-photo-palette"[^>]*data-palette="([^"]+)"', payload_html)
+            palette_attr = f' data-palette="{palette_match[1]}"' if palette_match else ""
             icon_match = re.search(r'<link rel="apple-touch-icon" href="(\./assets/[0-9a-f]{64}\.png)"', head_html)
             icon_attr = f' data-icon="{icon_match[1]}"' if icon_match else ""
             stock_attr = ' data-babyz-stock-house="true"' if stock else ""
@@ -270,7 +272,7 @@ def write_hosted_nursery(page: str, output: Path, *, start_page: bool = False) -
             shell = (
                 f'{head_html}<link rel="stylesheet" href="{start_css}">\n'
                 f'<div id="babyz-start" data-payload="{payload_url}" data-payload-bytes="{len(payload_bytes)}" '
-                f'data-room-size="{room_size}"{icon_attr}{first_attr}{stock_attr}>{saved_marker}</div>\n'
+                f'data-room-size="{room_size}"{icon_attr}{first_attr}{palette_attr}{stock_attr}>{saved_marker}</div>\n'
                 f'<script type="application/json" data-page-modules>{json.dumps(sorted(created))}</script>\n'
                 f'{backup_preload}<script type="module" src="{start_loader}"></script>\n'
                 '</html>\n'

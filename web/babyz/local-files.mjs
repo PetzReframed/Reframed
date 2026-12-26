@@ -77,9 +77,10 @@ function babyPixFolders(rows) {
 // (photos.mjs); download(file), the page's download; say(text), the page's status line; books, whether the page has
 // the Baby Book. Answers null where the page has no place for the window.
 export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared, download, say, books = true, house,
+  opener: existingOpener = null, layerZIndex = "3",
   confirm = message => doc.defaultView.confirm(message)}) {
   const carried = doc.getElementById(IDS.palette);
-  const beside = doc.getElementById(IDS.book) ?? doc.getElementById(IDS.photos);
+  const beside = existingOpener ?? doc.getElementById(IDS.book) ?? doc.getElementById(IDS.photos);
   if (!carried || !beside) return null;
   let palette;
   try {
@@ -89,15 +90,17 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
   }
   const records = Boolean(doc.getElementById("family-room-records"));
   const recordsChanged = () => doc.dispatchEvent(new Event("babyz-records-changed"));
-  const opener = doc.createElement("button");
-  opener.type = "button";
-  opener.id = IDS.open;
-  opener.textContent = "File Manager";
-  beside.after(opener);
+  const opener = existingOpener ?? doc.createElement("button");
+  if (!existingOpener) {
+    opener.type = "button";
+    opener.id = IDS.open;
+    opener.textContent = "File Manager";
+    beside.after(opener);
+  }
   // The window's layer covers the page without taking its presses; the window itself takes them.
   const layer = doc.createElement("div");
   layer.id = IDS.layer;
-  Object.assign(layer.style, {position: "fixed", inset: "0", zIndex: "3", pointerEvents: "none"});
+  Object.assign(layer.style, {position: "fixed", inset: "0", zIndex: String(layerZIndex), pointerEvents: "none"});
   doc.body.append(layer);
   let gallery = null;
   // A gallery that could not be made is tried again at the next use.
@@ -551,7 +554,7 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
   }
 
   let panel = null, loading = null;
-  opener.addEventListener("click", () => {
+  const open = () => {
     if (panel) {
       if (!panel.isOpen) void panel.open();
       return;
@@ -573,6 +576,7 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
         loading = null;
         say("File Manager could not be opened: " + error.message);
       });
-  });
-  return {opener};
+  };
+  opener.addEventListener("click", open);
+  return {opener, layer, open};
 }

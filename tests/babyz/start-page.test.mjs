@@ -371,6 +371,15 @@ test("start page stays idle until Run is clicked, then streams payload and mount
   assert.equal(runButton.style["--run-icon"], "url(./assets/icon.png)");
   assert.ok(h.doc.getElementById("house-toolbar"));
   assert.ok(h.doc.getElementById("house-files"));
+  const headings = h.doc.getElementById("house-toolbar").querySelectorAll("button")
+    .filter(b => b.getAttribute("popovertarget") && !b.hidden).map(b => b.textContent);
+  assert.deepEqual(headings, ["File", "Options", "Web"]);
+  const settingsItems = h.doc.getElementById("house-settings").querySelectorAll("button")
+    .filter(b => !b.hidden).map(b => b.textContent);
+  assert.deepEqual(settingsItems, ["Online Options..."]);
+  const webItems = h.doc.getElementById("house-web-menu").querySelectorAll("button")
+    .filter(b => !b.hidden).map(b => b.textContent);
+  assert.deepEqual(webItems, ["Reframed", "GitHub", "Discord"]);
 
   const ok = await session.start({automatic: false});
   assert.equal(ok, true);
