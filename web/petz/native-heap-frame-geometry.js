@@ -1,7 +1,7 @@
 import { createNativeRawFrameOffsets } from './native-raw-frame-offsets.js';
-import { nativeRuntimeMemoryFor } from '../shared/native-runtime-memory.js';
+import { nativeRuntimeMemoryFor, nativeRuntimeAttachments, nativeRuntimeSpan } from '../shared/native-runtime-memory.js';
 import { nativeActorRetainedView } from './native-actor-storage.js';
-import { nativeBallzCartesianStorage, nativeBallzDwords } from './native-ballz-storage.js';
+import { nativeBallzCartesianStorage, nativeBallzDwords, nativeBallzAccessorsIntact } from './native-ballz-storage.js';
 import { createNativeCartesianPoseCache, createNativeCartesianPoseState, nativeCartesianPoseStateWords } from './native-cartesian-pose-cache.js';
 import { createNativeCartesianBuffers } from './native-cartesian-buffers.js';
 import { createNativeRetainedVector } from './native-retained-vector.js';
@@ -44,6 +44,44 @@ class FrameGeometryPose {
   get points() { return this.#frame.field544.points; }
 }
 
+const TYPED_ARRAY = Object.getPrototypeOf(Uint8Array.prototype);
+const typedBuffer = Object.getOwnPropertyDescriptor(TYPED_ARRAY, 'buffer').get;
+const typedOffset = Object.getOwnPropertyDescriptor(TYPED_ARRAY, 'byteOffset').get;
+const typedLength = Object.getOwnPropertyDescriptor(TYPED_ARRAY, 'length').get;
+const typedSubarray = Object.getOwnPropertyDescriptor(TYPED_ARRAY, 'subarray').value;
+const bufferResizable = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'resizable')?.get;
+const int16Fill = Int16Array.prototype.fill;
+const GEOMETRY_FRAME_FIELDS = Object.freeze(['field144', 'field544', 'field548', 'field54c']);
+const POSE_STATES = Symbol('Cartesian pose states');
+const FRAME_POSE_VIEW = Symbol('frame geometry pose view');
+const fallbackPoseStates = new WeakMap(), fallbackFramePoseViews = new WeakMap();
+const geometryByWorld = new WeakMap();
+function privateInt16Array(value, count) {
+  if (!ArrayBuffer.isView(value) || Object.getPrototypeOf(value) !== Int16Array.prototype ||
+      Object.hasOwn(value, 'length') || Object.hasOwn(Int16Array.prototype, 'length')) return false;
+  const buffer = typedBuffer.call(value);
+  return buffer instanceof ArrayBuffer && !(bufferResizable && bufferResizable.call(buffer)) &&
+    typedLength.call(value) >= count;
+}
+function framePoseView(frame) {
+  if (frame === null || (typeof frame !== 'object' && typeof frame !== 'function')) return new FrameGeometryPose(frame);
+  const attached = nativeRuntimeAttachments(frame);
+  if (attached !== null) return attached[FRAME_POSE_VIEW] ??= new FrameGeometryPose(frame);
+  let view = fallbackFramePoseViews.get(frame);
+  if (view === undefined) fallbackFramePoseViews.set(frame, view = new FrameGeometryPose(frame));
+  return view;
+}
+function copyPackedBalls(rawBytes, bytes, baseCount) {
+  const source = new DataView(rawBytes.buffer, rawBytes.byteOffset, rawBytes.byteLength);
+  const destination = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  for (let ball = 0; ball < baseCount; ball++) {
+    const at = ball * 10;
+    destination.setUint32(at, source.getUint32(14 + at, true), true);
+    destination.setUint32(at + 4, source.getUint32(18 + at, true), true);
+    destination.setUint16(at + 8, source.getUint16(22 + at, true), true);
+  }
+}
+
 const UNSET = {};
 function bindWorldGetter(target, name) {
   let lastFn = UNSET, lastBound;
@@ -67,6 +105,10 @@ function bindWorldGetter(target, name) {
 // Subsequent stages and cache ownership are the separately pinned native kernels.
 // Allocation and all raw leases remain owned by the shared world's platform host.
 export function createNativeHeapFrameGeometry(world) {
+  if (world && (typeof world === 'object' || typeof world === 'function')) {
+    const existing = geometryByWorld.get(world);
+    if (existing) return existing;
+  }
   const host = world;
   const fail = name => { throw new Error(`Native heap frame geometry requires ${name}.`); };
   const heap = value => {
@@ -75,29 +117,37 @@ export function createNativeHeapFrameGeometry(world) {
     memory.bytes(value);
     return memory;
   };
+  const heapBytes = value => {
+    const memory = nativeRuntimeMemoryFor(value);
+    if (!memory) fail('shared heap receiver');
+    return memory.bytes(value);
+  };
   const vectors = new WeakMap(), facades = new WeakMap();
   // The BallState at actor+3084/31b8 as a Cartesian pose state. Its fields
   // are live accessors over the actor's own bytes and it carries no other
   // state, so one projection per allocation and base serves every lookup;
   // the caller still checks the actor's lifetime first.
-  const poseStates = new WeakMap();
-  function poseState(memory, actor, base) {
-    const bytes = memory.bytes(actor);
-    let states = poseStates.get(bytes);
-    if (!states) poseStates.set(bytes, states = { s3084: null, s31b8: null });
+  function poseState(actor, base) {
+    const bytes = heapBytes(actor), attached = nativeRuntimeAttachments(bytes);
+    let states = attached !== null ? attached[POSE_STATES] : fallbackPoseStates.get(bytes);
+    if (!states) {
+      states = { s3084: null, s31b8: null };
+      if (attached !== null) attached[POSE_STATES] = states;
+      else fallbackPoseStates.set(bytes, states);
+    }
     if (base === 0x31b8) {
       let state = states.s31b8;
       if (!state) {
-        const view = bytes.subarray(base, base + 0x134);
-        state = states.s31b8 = createNativeCartesianPoseState(new Uint32Array(view.buffer, view.byteOffset, 77));
+        const view = typedSubarray.call(bytes, base, base + 0x134);
+        state = states.s31b8 = createNativeCartesianPoseState(new Uint32Array(typedBuffer.call(view), typedOffset.call(view), 77));
       }
       return state;
     }
     if (base === 0x3084) {
       let state = states.s3084;
       if (!state) {
-        const view = bytes.subarray(base, base + 0x134);
-        state = states.s3084 = createNativeCartesianPoseState(new Uint32Array(view.buffer, view.byteOffset, 77));
+        const view = typedSubarray.call(bytes, base, base + 0x134);
+        state = states.s3084 = createNativeCartesianPoseState(new Uint32Array(typedBuffer.call(view), typedOffset.call(view), 77));
       }
       return state;
     }
@@ -107,11 +157,13 @@ export function createNativeHeapFrameGeometry(world) {
   // Every stage factory used per call below only defines closures over
   // (actor, scoped). Species modifications, frame pose and bounds also test
   // that getRawFrameNode is a function, which the raw frame host always
-  // provides. Keep one plain stage bag per actor inside a single WeakMap.
+  // provides. Keep one plain stage bag per actor as an attachment when available.
+  const STAGE_BAG = Symbol('heap frame geometry stages');
   const stageInstances = new WeakMap();
   function actorStages(actor) {
     if (actor === null || (typeof actor !== 'object' && typeof actor !== 'function')) return null;
-    let bag = stageInstances.get(actor);
+    const attached = nativeRuntimeAttachments(actor);
+    let bag = attached !== null ? attached[STAGE_BAG] : stageInstances.get(actor);
     if (bag === undefined) {
       bag = {
         data: null, comp: null, species: null, pose: null, sizing: null, dynamic: null,
@@ -119,7 +171,8 @@ export function createNativeHeapFrameGeometry(world) {
         ballMods: null, alignment: null, bodyLegs: null, faceHead: null, earsFeet: null,
         geometry: null,
       };
-      stageInstances.set(actor, bag);
+      if (attached !== null) attached[STAGE_BAG] = bag;
+      else stageInstances.set(actor, bag);
     }
     return bag;
   }
@@ -186,7 +239,9 @@ export function createNativeHeapFrameGeometry(world) {
     linkCartesianPoseRetainedState: (actor, token, resource) => links.assign(retained(actor, token).fieldc, resource),
     computeCartesianPoseGeometry(actor, node, state, frame, count) {
       heap(node);
-      let raw = host.acquireRawFrame(actor, node, state.field0);
+      const byteState = state.bytes instanceof Uint8Array && typedLength.call(state.bytes) >= 0x6e;
+      const words = byteState ? nativeCartesianPoseStateWords(state) : null;
+      let raw = host.acquireRawFrame(actor, node, words !== null ? words[0] | 0 : state.field0);
       const bag = actorStages(actor);
       const data = bag ? (bag.data ??= createNativeFrameData(actor, scoped)) : createNativeFrameData(actor, scoped);
       const composition = bag ? (bag.comp ??= createNativeRawFrameComposition(actor, scoped)) : createNativeRawFrameComposition(actor, scoped);
@@ -199,41 +254,58 @@ export function createNativeHeapFrameGeometry(world) {
           raw = composition.generateDiffFrame(node, raw, liveFrom, liveTo, flag);
         }
       }
-      if (state.field90 !== 0) raw = composition.generateBlendFrame(node, raw, state);
-      buffers.clearRadii(frame, count);
+      if ((words !== null ? words[0x24] | 0 : state.field90) !== 0) raw = composition.generateBlendFrame(node, raw, state);
+      const frameSpan = nativeBallzAccessorsIntact(frame, GEOMETRY_FRAME_FIELDS) ? nativeRuntimeSpan(frame) : null;
+      const canonicalFrame = frameSpan !== null && frameSpan.bytes === frame && frameSpan.length >= 0x550;
+      let radiiCleared = false;
+      if (canonicalFrame && Number.isInteger(count) && count >= 0 && count <= 512) {
+        const radii = frame.field144;
+        if (privateInt16Array(radii, count)) {
+          if (count > 0) int16Fill.call(radii, 0, 0, count);
+          radiiCleared = true;
+        }
+      }
+      if (!radiiCleared) buffers.clearRadii(frame, count);
       const baseCount = node.field150;
-      buffers.resize(frame, Math.max(frame.field548, baseCount));
+      let resized = false;
+      if (canonicalFrame && !frameSpan.life.freed && Number.isInteger(baseCount) &&
+          baseCount >= -0x80000000 && baseCount <= 0x7fffffff) {
+        const currentCount = frameSpan.data.getInt32(0x548, true), capacity = frameSpan.data.getInt32(0x54c, true);
+        if (currentCount >= baseCount && capacity >= currentCount) resized = true;
+      }
+      if (!resized) buffers.resize(frame, Math.max(frame.field548, baseCount));
       const rawBytes = raw.bytes, bytes = frame.field544.bytes, length = baseCount * 10;
       // The DWORD, DWORD, WORD little-endian copy of each ball is its 10 bytes:
       // one copy when both ranges are in bounds and do not overlap.
-      if (rawBytes instanceof Uint8Array && bytes instanceof Uint8Array && Number.isInteger(baseCount) && baseCount > 0 &&
-          14 + length <= rawBytes.length && length <= bytes.length &&
-          (rawBytes.buffer !== bytes.buffer || rawBytes.byteOffset + 14 + length <= bytes.byteOffset ||
-           bytes.byteOffset + length <= rawBytes.byteOffset + 14)) {
-        bytes.set(rawBytes.subarray(14, 14 + length));
-      } else {
-        const source = new DataView(rawBytes.buffer, rawBytes.byteOffset, rawBytes.byteLength);
-        const destination = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-        for (let ball = 0; ball < baseCount; ball++) {
-          const at = ball * 10;
-          destination.setUint32(at, source.getUint32(14 + at, true), true);
-          destination.setUint32(at + 4, source.getUint32(18 + at, true), true);
-          destination.setUint16(at + 8, source.getUint16(22 + at, true), true);
+      if (rawBytes instanceof Uint8Array && bytes instanceof Uint8Array && Number.isInteger(baseCount) && baseCount >= 0) {
+        if (baseCount > 0) {
+          const rawLen = typedLength.call(rawBytes), dstLen = typedLength.call(bytes);
+          if (14 + length <= rawLen && length <= dstLen) {
+            const rawBuf = typedBuffer.call(rawBytes), dstBuf = typedBuffer.call(bytes);
+            const rawOff = typedOffset.call(rawBytes) + 14, dstOff = typedOffset.call(bytes);
+            if (rawBuf !== dstBuf || rawOff + length <= dstOff || dstOff + length <= rawOff) {
+              bytes.set(typedSubarray.call(rawBytes, 14, 14 + length));
+            } else {
+              copyPackedBalls(rawBytes, bytes, baseCount);
+            }
+          } else {
+            copyPackedBalls(rawBytes, bytes, baseCount);
+          }
         }
+      } else {
+        copyPackedBalls(rawBytes, bytes, baseCount);
       }
       (bag ? (bag.species ??= createNativeSpeciesPoseMods(actor, scoped)) : createNativeSpeciesPoseMods(actor, scoped)).apply(node, frame, state);
-      let narrowed, words = null;
-      if (state.bytes instanceof Uint8Array && state.bytes.length >= 0x6e) {
+      let narrowed;
+      if (byteState) {
         narrowed = narrowedStates.get(state);
-        if (narrowed === undefined) narrowedStates.set(state, narrowed = Object.create(state, NARROWED_FIELDS));
-        words = nativeCartesianPoseStateWords(state);
+        if (narrowed === undefined) narrowedStates.set(state, narrowed = Object.preventExtensions(Object.create(state, NARROWED_FIELDS)));
       } else {
         narrowed = Object.create(state);
-        const words = new DataView(state.bytes.buffer, state.bytes.byteOffset, state.bytes.byteLength);
+        const stateData = new DataView(state.bytes.buffer, state.bytes.byteOffset, state.bytes.byteLength);
         Object.defineProperty(narrowed, 'field50', { get: () => state.bytes[0x50] });
-        for (const offset of [0x68, 0x6c]) Object.defineProperty(narrowed, `field${offset.toString(16)}`, {
-          get: () => words.getInt16(offset, true),
-        });
+        Object.defineProperty(narrowed, 'field68', { get: () => stateData.getInt16(0x68, true) });
+        Object.defineProperty(narrowed, 'field6c', { get: () => stateData.getInt16(0x6c, true) });
       }
       (bag ? (bag.pose ??= createNativeFramePose(actor, scoped)) : createNativeFramePose(actor, scoped)).apply(node, narrowed, frame, raw, count, words);
       (bag ? (bag.sizing ??= createNativeInitialFrameSizing(actor, scoped)) : createNativeInitialFrameSizing(actor, scoped)).apply(node, narrowed, frame, count, words);
@@ -252,13 +324,13 @@ export function createNativeHeapFrameGeometry(world) {
     getFrameGeometryDrawRect: actor => host.getGazeDrawRect(actor),
     getPettingCartesianPose(actor, node, base) {
       if (base !== 0x31b8) fail("native petting BallState offset");
-      const state = poseState(heap(actor), actor, base);
+      const state = poseState(actor, base);
       return stage(actor, 'cache', createNativeCartesianPoseCache).get(node, state);
     },
     getFrameGeometryPose(actor, node, base) {
       if (base !== 0x3084 && base !== 0x31b8) fail('native actor BallState offset');
-      const state = poseState(heap(actor), actor, base);
-      return new FrameGeometryPose(stage(actor, 'cache', createNativeCartesianPoseCache).get(node, state));
+      const state = poseState(actor, base);
+      return framePoseView(stage(actor, 'cache', createNativeCartesianPoseCache).get(node, state));
     },
     //4552b0 captures both raw leases and the Ballz receiver before alignment.
     //452580 performs the same root lock/group unlock sequence as its inlined
@@ -310,20 +382,22 @@ export function createNativeHeapFrameGeometry(world) {
   ]) for (const [service, method] of Object.entries(methods)) {
     scoped[service] = services[service] = (actor, ...args) => stage(actor, key, constructor)[method](...args);
   }
-  for (const name of ['getGazeBallOffset', 'moveStackPlaybackRect', 'checkStackPlaybackAlignment',
-    'getStackPlaybackGlueBall', 'moveStackPlaybackRectBall', 'makeFocusRect', 'makeFocusRectBall']) {
-    scoped[name] = services[name] = (actor, ...args) => {
-      if (name === 'moveStackPlaybackRect' || name === 'moveStackPlaybackRectBall') {
-        const index = name === 'moveStackPlaybackRect' ? 0 : 1, context = args[index];
-        if (context && !('rect' in context) && 'drawRect' in context) {
-          args[index] = Object.create(context, { rect: { get: () => context.drawRect } });
-        }
-      }
-      return stage(actor, 'geometry', createNativeFrameGeometry)[name](actor, ...args);
-    };
+  const drawRectDescriptor = { rect: { get() { return this.drawRect; } } };
+  const adaptDrawRect = context => context && !('rect' in context) && 'drawRect' in context
+    ? Object.create(context, drawRectDescriptor) : context;
+  scoped.moveStackPlaybackRect = services.moveStackPlaybackRect = (actor, context, ...rest) =>
+    stage(actor, 'geometry', createNativeFrameGeometry).moveStackPlaybackRect(actor, adaptDrawRect(context), ...rest);
+  scoped.moveStackPlaybackRectBall = services.moveStackPlaybackRectBall = (actor, resource, context, ...rest) =>
+    stage(actor, 'geometry', createNativeFrameGeometry).moveStackPlaybackRectBall(actor, resource, adaptDrawRect(context), ...rest);
+  for (const name of ['getGazeBallOffset', 'checkStackPlaybackAlignment',
+    'getStackPlaybackGlueBall', 'makeFocusRect', 'makeFocusRectBall']) {
+    scoped[name] = services[name] = (actor, ...args) =>
+      stage(actor, 'geometry', createNativeFrameGeometry)[name](actor, ...args);
   }
   const nonActor = new Set(['allocateRetainedReferences', 'freeRetainedReferences', 'assignBallStateReference',
     'destroyRetainedReference', 'allocateCartesianRecords', 'freeCartesianRecords']);
-  return { hostServices: services,
+  const api = { hostServices: services,
     actorHostServices: Object.fromEntries(Object.entries(services).filter(([name]) => !nonActor.has(name))) };
+  if (world && (typeof world === 'object' || typeof world === 'function')) geometryByWorld.set(world, api);
+  return api;
 }
