@@ -119,7 +119,7 @@ the first failing stage before changing or repeating the build.
 
 The pinned Tauri DMG script retries a busy detach but makes only one `hdiutil create` attempt.
 The [disk-image wrapper](../../tools/shared/retry_hdiutil.py) retries only `create` failures that report
-`Resource busy`, at most four attempts separated by 2, 4 and 8 seconds. Each invocation has a three-minute
+`Resource busy`, at most four attempts separated by 2, 4 and 8 seconds. Each invocation has a fifteen-minute
 deadline. A retry replaces a partial image from that operation. Other operations and errors retain their
 normal failure behavior, and compilation is not repeated. The
 [focused tests](../../tests/shared/test_hdiutil_retry.py) check the retry limit, error filtering and wrapper

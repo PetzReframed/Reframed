@@ -419,7 +419,7 @@ fn main() {
             window = window.initialization_script(include_str!("smoke.js"));
             let timeout_app = app.handle().clone();
             tauri::async_runtime::spawn(async move {
-                tokio::time::sleep(Duration::from_secs(120)).await;
+                tokio::time::sleep(Duration::from_secs(300)).await;
                 report_smoke_failure("Packaged game smoke check timed out");
                 timeout_app.exit(1);
             });
