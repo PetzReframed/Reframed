@@ -4,8 +4,10 @@ import { encodePhotoRgbaPng, validateEncodedPhoto } from "../../web/shared/brows
 import { browserPictureJxlFile, browserPictureJxlPhotoTurns, loadBrowserPictureJxl } from "../../web/shared/browser-picture-jxl.js";
 import { restoredRoomInventory } from "../../web/petz/native-restored-room-inventory.js";
 import {
+  BABYZ_PLAYSCENES,
   CURATED_CLIPS,
   IMAGE_LIMITS,
+  ODDBALLZ_PLAYSCENES,
   PETZ4_PLAYSCENES,
   PETZ5_PLAYSCENES,
   VIEW_PRESETS,
@@ -234,6 +236,19 @@ test("playscene catalogs, max pet limit, BMP decoding, tiled wallpapers, and pla
   for (const room of PETZ4_PLAYSCENES) {
     assert.ok(Object.hasOwn(restoredRoomInventory, room.id), "Unknown Petz 4 room: " + room.id);
   }
+  assert.equal(ODDBALLZ_PLAYSCENES.length, 34);
+  assert.equal(ODDBALLZ_PLAYSCENES[0].id, "Logo");
+  assert.equal(new Set(ODDBALLZ_PLAYSCENES.map(room => room.id)).size, 34);
+  for (const room of ODDBALLZ_PLAYSCENES) {
+    assert.ok(room.id && room.label);
+  }
+  assert.deepEqual(
+    BABYZ_PLAYSCENES.map(room => room.id),
+    ["playroom", "nursery", "kitchen", "family-room", "clothes-closet", "attic", "back-yard"],
+  );
+  for (const room of BABYZ_PLAYSCENES) {
+    assert.ok(room.id && room.label);
+  }
 
   // 2×2 24-bit bottom-up BMP (8-byte row stride with 2 padding bytes per row).
   const bmp24 = new Uint8Array(54 + 16);
@@ -307,4 +322,38 @@ test("playscene catalogs, max pet limit, BMP decoding, tiled wallpapers, and pla
   });
   assert.equal(comp.rgba, reused);
   assert.deepEqual([...reused.slice(0, 4)], [200, 200, 200, 255]);
+
+  // Mixed-canvas scene with heterogeneous 3D actors and a shadowless 2D sprite toy aligns bounds and hit-testing.
+  const makeSprite = (w, h, rgb, withShadow) => {
+    const rgba = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0; i < w * h; i++) rgba.set([...rgb, 255], i * 4);
+    return {
+      width: w,
+      height: h,
+      rgba,
+      origin: { x: 0, y: 0 },
+      shadow: withShadow ? { cx: w / 2, cy: h, rx: Math.max(2, w / 2), ry: 2 } : null,
+    };
+  };
+  const mixedLayers = [
+    { id: 10, shots: [makeSprite(6, 8, [210, 80, 40], true)], bounds: { left: 0, top: 0, right: 6, bottom: 8 }, x: 0, y: 0, scale: 1 },
+    { id: 11, shots: [makeSprite(8, 12, [40, 150, 220], true)], bounds: { left: 0, top: 0, right: 8, bottom: 12 }, x: 18, y: 0, scale: 1 },
+    { id: 12, shots: [makeSprite(4, 4, [240, 200, 30], false)], bounds: { left: 0, top: 0, right: 4, bottom: 4 }, x: 32, y: 0, scale: 1 },
+  ];
+  const mixedBounds = computeAutoSceneBounds(mixedLayers, { shadow: true, padding: 2 });
+  assert.ok(mixedBounds.width >= 38 && mixedBounds.height >= 16);
+  const mixedFrame = compositeSceneFrame({
+    width: mixedBounds.width,
+    height: mixedBounds.height,
+    originX: mixedBounds.left,
+    originY: mixedBounds.top,
+    background: "transparent",
+    layers: mixedLayers,
+    frameIndex: 0,
+    shadow: true,
+    outputScale: 1,
+  });
+  for (const box of mixedFrame.hitBoxes) {
+    assert.equal(hitTestPet(mixedFrame.hitBoxes, box.shotLeft + 1, box.shotTop + 1), box.id);
+  }
 });
