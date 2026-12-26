@@ -31,7 +31,7 @@ Keep the token private.
 
 ## Check the result
 
-Choose a folder under **Drafts** to see one kind of file. **All Drafts** shows every open file. The number after a filename tells you which draft it is, even if several have the same name. Click **Folders** to give the list more room.
+Choose a folder in **Folders** to see one kind of file. **All Drafts** shows every open file. The number after a filename tells you which draft it is, even if several have the same name. Click **Folders** to give the list more room.
 
 - Choose a pet or toy under **Drafts** to play with a copy for up to five minutes. You can play with a toy on its own.
 - Choose **Case Picture** to compare a toy’s icon with how it looks in the room. Choose **Run in Game** to play with it again.

@@ -96,21 +96,25 @@ header.nd-caption{position:relative;flex:none}
 button,input,select{font:inherit}
 button{background:#d4d0c8;border:2px outset #eee;padding:5px 7px}
 button:active{border-style:inset}
-.panel button.nd-push{height:25px;padding:0 6px}
+.nd-window.panel button:is(.nd-push,.nd-push:hover:not(:disabled)){height:25px;padding:0 6px}
+.nd-window.panel button.nd-push:active:not(:disabled){padding:2px 5px 0 7px}
 .panel select.nd-combo{flex:1}
 .space{flex:1}
 .pen-toggle{display:grid;place-items:center;width:28px}
-.panel button.pen-toggle{padding:0;color:#142d55}
-.panel button.pen-toggle:disabled{color:#929087}
-.panel button.pen-toggle[aria-pressed=true]{box-shadow:inset 1px 1px #404040,inset -1px -1px white;background:#eeeae2}
+.nd-window.panel button.pen-toggle:is(.nd-push,.nd-push:hover:not(:disabled)){padding:0}
+.nd-window.panel button.pen-toggle:is(.nd-push,.nd-push:hover):not(:disabled){color:#142d55}
+.nd-window.panel button.pen-toggle.nd-push:active:not(:disabled){padding:2px 0 0 2px;color:#142d55}
+.nd-window.panel button.pen-toggle.nd-push:disabled{color:#929087}
+.nd-window.panel button.pen-toggle[aria-pressed=true]:is(.nd-push,.nd-push:hover:not(:disabled)){box-shadow:inset 1px 1px #404040,inset -1px -1px white;background:#eeeae2}
 .pen-toggle svg{width:16px;height:16px;fill:currentColor}
 .connection,.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
 .connection input{grid-column:1/-1;grid-row:1;font:12px monospace;border:0;padding:5px}
 .zoom>.bar{flex:1 0 150px;flex-wrap:nowrap}
 .zoom .ages{flex-basis:168px;gap:2px}
-.panel .ages button.nd-push{padding-inline:2px}
+.nd-window.panel .ages button:is(.nd-push,.nd-push:hover:not(:disabled)){padding-inline:2px}
+.nd-window.panel .ages button.nd-push:active:not(:disabled){padding:2px 1px 0 3px}
 .ages button:last-child{flex:1.55}
-.panel .zoom .ages button.nd-push[aria-pressed=true]{box-shadow:inset 1px 1px #404040,inset -1px -1px white;background:#eeeae2}
+.nd-window.panel .zoom .ages button[aria-pressed=true]:is(.nd-push,.nd-push:hover:not(:disabled)){box-shadow:inset 1px 1px #404040,inset -1px -1px white;background:#eeeae2}
 .recordings,.details{flex-wrap:nowrap}
 .recordings button,.details button{flex:none}
 .actions [aria-haspopup] span{display:inline-block;width:14px;height:14px;margin-right:5px;border:2px inset #eee;vertical-align:middle}
@@ -121,22 +125,26 @@ section:last-child{order:-1;border-block:2px groove #eee;padding:5px 0}
 .pen-title{flex-wrap:nowrap}
 .pen-title b{margin-right:auto}
 .hint{flex:1;text-align:center;color:#45423d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.draft-title{justify-content:space-between;flex-wrap:nowrap;gap:6px;height:19px}
-.draft-title span{font-size:11px;color:#444;white-space:nowrap}
-.panel .draft-title button.draft-select-toggle{height:19px;padding:0 5px;font-size:10px;margin-left:auto;white-space:nowrap;flex:none}
+.draft-title{flex-wrap:nowrap;gap:6px;height:19px}
+.draft-title b{margin-right:auto;flex:none}
+.draft-title span{font-size:11px;color:#444;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nd-window.panel .draft-title button.draft-select-toggle:is(.nd-push,.nd-push:hover:not(:disabled)){height:19px;min-width:60px;padding:0 5px;font-size:10px;white-space:nowrap;flex:none}
+.nd-window.panel .draft-title button.draft-select-toggle.nd-push:active:not(:disabled){height:19px;min-width:60px;padding:1px 4px 0 6px;font-size:10px;white-space:nowrap;flex:none}
 .sessions-pane{padding:4px;font-size:11px;border:1px solid #808080;background:#d4d0c8;box-shadow:inset 1px 1px #fff}
 .sessions-pane>[data-session-toggle]{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;background:transparent;padding:1px 2px;font-family:inherit;font-weight:bold;text-align:left;cursor:default;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sessions-pane>[data-session-toggle]::after{content:'▴'}
 .sessions-pane>[data-session-toggle][aria-expanded=false]::after{content:'▾'}
 .sessions-body{display:flex;flex-direction:column;gap:4px;margin-top:4px}
 .session-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
-.panel .session-actions button.nd-push{height:21px;padding:0 4px;font-size:11px}
+.nd-window.panel .session-actions button:is(.nd-push,.nd-push:hover:not(:disabled)){height:21px;padding:0 4px;font-size:11px}
+.nd-window.panel .session-actions button.nd-push:active:not(:disabled){height:21px;padding:2px 3px 0 5px;font-size:11px}
 .session-list{height:84px;max-height:clamp(54px,100vh - 670px,104px);overflow:auto}
 .session-row{display:flex;flex-direction:column;gap:1px;width:100%;padding:2px 4px!important}
 .session-name{font-weight:bold;overflow:hidden;text-overflow:ellipsis}
 .session-meta{font-size:10px;opacity:.8;overflow:hidden;text-overflow:ellipsis}
-.file-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
-.panel .file-actions button.nd-push{padding-inline:1px}
+.file-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:-2px}
+.nd-window.panel .file-actions button:is(.nd-push,.nd-push:hover:not(:disabled)){padding-inline:1px}
+.nd-window.panel .file-actions button.nd-push:active:not(:disabled){padding:2px 0 0 2px}
 .panel [data-file-sidebar]{padding:4px;font-size:11px}
 .panel [data-file-sidebar]>button{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;font-family:inherit;text-align:left}
 .panel [data-file-sidebar]>button::after{content:'▴'}
@@ -147,7 +155,7 @@ section:last-child{order:-1;border-block:2px groove #eee;padding:5px 0}
 .panel [data-local-files-folder=breeds][data-expanded=true]{grid-column:1/-1}
 .panel [data-local-files-folder=breeds]::after{content:' ▸'}
 .panel [data-local-files-folder=breeds][data-expanded=true]::after{content:' ▾'}
-.drafts{flex:1 0 64px;height:0;scroll-padding-top:25px;outline-offset:-3px;font:11px Tahoma,"Microsoft Sans Serif",Arial,sans-serif}
+.drafts{flex:1 0 64px;height:0;margin-top:-2px;scroll-padding-top:25px;outline-offset:-3px;font:11px Tahoma,"Microsoft Sans Serif",Arial,sans-serif}
 .drafts [data-column=name]{display:flex;gap:3px}
 .drafts [data-column=name] span{overflow:hidden;text-overflow:ellipsis}
 .drafts button{align-items:center}
@@ -156,7 +164,8 @@ section:last-child{order:-1;border-block:2px groove #eee;padding:5px 0}
 .footer button{flex:1}
 @media(max-width:940px){
  .footer .space{display:none}
- .panel .footer button.nd-push{padding-inline:1px}
+ .nd-window.panel .footer button:is(.nd-push,.nd-push:hover:not(:disabled)){padding-inline:1px}
+ .nd-window.panel .footer button.nd-push:active:not(:disabled){padding:2px 0 0 2px}
 }
 @media(max-height:610px){
  .panel{gap:4px;padding-bottom:4px}
@@ -166,7 +175,8 @@ section:last-child{order:-1;border-block:2px groove #eee;padding:5px 0}
  .drafts [data-column=size]{display:none}
  .panel .file-actions,.panel .zoom,.panel .recordings,.panel .details,.panel .status{font-size:11px}
  .footer{display:grid;grid-template-columns:1fr 1fr}
- .panel .actions button.nd-push{font-size:11px;padding-inline:1px}
+ .nd-window.panel .actions button:is(.nd-push,.nd-push:hover:not(:disabled)){font-size:11px;padding-inline:1px}
+ .nd-window.panel .actions button.nd-push:active:not(:disabled){font-size:11px;padding:2px 0 0 2px}
  .actions [aria-haspopup] span{width:10px;height:10px;margin-right:2px}
  .panel{padding-inline:6px}
  .panel .status{line-height:12px;height:44px;padding:3px}
@@ -313,13 +323,13 @@ function openEditor(env,templates,installer,library,snapshot){
  const heading=bar(sidebar);
  heading.classList.add('draft-title');
  element(heading,'b','Drafts');
+ const count=element(heading,'span');
  const selectToggle=button(heading,'Select All',()=>{
   if(list.allVisibleSelected)list.clearSelection();
   else list.selectAll();
  });
  selectToggle.classList.add('draft-select-toggle');
  selectToggle.disabled=true;
- const count=element(heading,'span');
  const files=bar(sidebar);
  files.classList.add('file-actions');
  files.setAttribute('role','group');
@@ -337,6 +347,7 @@ function openEditor(env,templates,installer,library,snapshot){
   if(list.folder==='recycle'){if(!eraseRecycled.disabled)eraseRecycled.click();}
   else if(!discard.disabled)discard.click();
  });
+ list.element.before(heading,files);
  const refreshBin=()=>bin.list().then(list.setRecycled).catch(fail);
  function attachBin(sessionId){
   unwatch();

@@ -314,6 +314,7 @@ The [desktop tests](../../../desktop/tests/editor-workspace.test.mjs) cover stag
 
 - [A moving toy left the Test Pen close-up](bugs/port/asset-editor-zoom-target.md)
 - [MCP warning lost its title bar](bugs/port/asset-editor-warning-layout.md)
+- [Select All shifted on hover in the AI Asset Editor](bugs/port/asset-editor-select-all-layout.md)
 - [The Test Pen repeated an old image in the background](bugs/port/asset-editor-hidden-frames.md)
 - [Toys only showed a Case picture in the Test Pen](bugs/port/asset-editor-toy-trials.md)
 - [A seed could stay registered after a Test Pen trial](bugs/port/editor-trial-seed-cleanup.md)

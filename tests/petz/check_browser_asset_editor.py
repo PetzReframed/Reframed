@@ -597,13 +597,17 @@ async def check(page, origin, bundle_path, out):
 
     async def draft_layout():
         return await dialog.locator('.panel').evaluate("""panel => [
-            '.actions', '.draft-title', '.file-actions', '[data-file-sidebar]', '.drafts', '.status', '.footer'
+            '.actions', '[data-file-sidebar]', '.draft-title', '.file-actions', '.drafts', '.status', '.footer'
         ].map(selector => {
             const r = panel.querySelector(selector).getBoundingClientRect();
             return [r.x, r.y, r.width, r.height];
         })""")
 
     empty_layout = await draft_layout()
+    for upper, lower in zip(empty_layout, empty_layout[1:]):
+        assert upper[1] + upper[3] <= lower[1] + 0.5, (upper, lower)
+    assert empty_layout[3][1] - (empty_layout[2][1] + empty_layout[2][3]) <= 4.5, empty_layout
+    assert empty_layout[4][1] - (empty_layout[3][1] + empty_layout[3][3]) <= 4.5, empty_layout
     breeds = (await call('pet_breeds'))['breeds']
     breed = next(row for row in breeds if row['name'] == 'Calico')
     name = names()['adopted']
@@ -1067,6 +1071,21 @@ async def check(page, origin, bundle_path, out):
     assert await page.evaluate("entryModule.applicationSession.backgroundMute.gain") == 1
     assert await pen.is_visible() and await dialog.evaluate("dialog => !dialog.matches(':modal')")
     assert await primary.evaluate(ROOM) == empty
+    select_toggle = dialog.locator('button.draft-select-toggle')
+    toggle_metrics = "b => [b.offsetLeft, b.offsetTop, b.offsetWidth, b.offsetHeight, getComputedStyle(b).fontSize]"
+    assert await select_toggle.inner_text() == 'Select All'
+    toggle_before = await select_toggle.evaluate(toggle_metrics)
+    await select_toggle.hover()
+    assert await select_toggle.evaluate(toggle_metrics) == toggle_before
+    await select_toggle.click()
+    assert await select_toggle.inner_text() == 'Clear'
+    assert await select_toggle.evaluate(toggle_metrics) == toggle_before
+    assert await dialog.locator('.drafts [data-asset-id]:not([hidden])').evaluate_all(
+        "rows => rows.length > 1 && rows.every(r => r.getAttribute('aria-selected') === 'true')")
+    await select_toggle.click()
+    assert await select_toggle.inner_text() == 'Select All'
+    assert await select_toggle.evaluate(toggle_metrics) == toggle_before
+    assert await dialog.locator('.drafts [data-asset-id][aria-selected=true]').count() == 0
     # Older seed packs ship as FLH/FLM strips. Edit one visible index,
     # preview the edited frame and load the converted appearance in play.
     seed = next(t['id'] for t in toys if t['name'] == 'Sunflower Seeds.toy' and t['liveTrial'])
