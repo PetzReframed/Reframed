@@ -28,6 +28,7 @@ tests/petz/native-case-resources.test.mjs
 tests/petz/native-case-skin-loading.test.mjs
 tests/petz/native-import-skin.test.mjs
 tests/petz/native-case-bottom-border.test.mjs
+tests/petz/perf-case-and-checkpoint-lag.test.mjs
 tests/petz/native-enchanted-box-resources.test.mjs
 tests/petz/native-circus-resources.test.mjs
 tests/petz/native-editor-resources.test.mjs
