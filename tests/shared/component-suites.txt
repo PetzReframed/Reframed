@@ -823,3 +823,7 @@ tests/babyz/render-songs.test.mjs
 tests/oddballz/oddballz-toy-options-page.test.mjs
 tests/oddballz/oddballz-atomic-ball.test.mjs
 tests/petz/native-filmstrip-loading.test.mjs
+tests/shared/ballz-animations.test.mjs
+tests/babyz/babyz-bundle.test.mjs
+tests/babyz/canvas-rendering.test.mjs
+tests/babyz/raw-poses.test.mjs

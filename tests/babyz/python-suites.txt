@@ -1,5 +1,6 @@
 tests.babyz.test_animation_coverage
 tests.babyz.test_asset_source
+tests.babyz.test_babyz_bundle
 tests.babyz.test_babyz_site_icons
 tests.babyz.test_desktop_payload
 tests.babyz.test_goal_planner
