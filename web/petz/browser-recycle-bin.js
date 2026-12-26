@@ -120,6 +120,33 @@ export function createRecycleBin(scope,{indexedDB=globalThis.indexedDB}={}){
    done(count);
   };
  });
+ async function moveMany(ids,toScope){
+  if(typeof toScope!=='string'||!toScope)throw Error('Choose a destination Recycle Bin.');
+  if(toScope===scope)throw Error('Choose a different destination session.');
+  const unique=[...new Set(ids)].filter(id=>typeof id==='string'&&id);
+  if(!unique.length)throw Error('Choose at least one discarded item.');
+  const result=await access((files,_bytes,remove,done)=>{
+   const found=[];
+   let pending=unique.length,missing=false;
+   const now=Date.now();
+   for(const id of unique){
+    const read=files.get(id);
+    read.onsuccess=()=>{
+     const item=read.result;
+     if(item?.scope!==scope)missing=true;
+     else if(item.expires<=now){remove(id);missing=true;}
+     else found.push(item);
+     if(--pending===0){
+      if(missing){done(null);return;}
+      for(const entry of found)files.put({...entry,scope:toScope},entry.id);
+      done(found.map(({id:recycleId,name,kind,size,expires})=>({recycleId,name,kind,size,expires})));
+     }
+    };
+   }
+  });
+  if(!result)throw Object.assign(Error('The item is no longer in the Recycle Bin.'),{code:'missing'});
+  return result;
+ }
  async function restore(id,apply){
   const data=await access((files,bytes,remove,done)=>{
    const row=files.get(id);
@@ -139,5 +166,5 @@ export function createRecycleBin(scope,{indexedDB=globalThis.indexedDB}={}){
   listeners.add(notify);
   return ()=>listeners.delete(notify);
  }
- return {list,add,restore,erase,eraseMany,clear,migrateScope,watch};
+ return {list,add,restore,erase,eraseMany,clear,migrateScope,moveMany,watch};
 }

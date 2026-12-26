@@ -31,7 +31,7 @@ Keep the token private.
 
 ## Check the result
 
-Choose a folder under **Drafts** to see one kind of file. **All Drafts** shows every open file. The number after a filename tells you which draft it is, even if several have the same name. Click **Folders** to give the list more room.
+Choose a folder in **Folders** to see one kind of file. **All Drafts** shows every open file. The number after a filename tells you which draft it is, even if several have the same name. Click **Folders** to give the list more room.
 
 - Choose a pet or toy under **Drafts** to play with a copy for up to five minutes. You can play with a toy on its own.
 - Choose **Case Picture** to compare a toy’s icon with how it looks in the room. Choose **Run in Game** to play with it again.
@@ -55,9 +55,9 @@ The Test Pen can try these effects without changing your settings. After install
 
 ## Name a breed and choose its picture
 
-For Reframed and Petz 5, editing a built-in breed, toy or garment always creates a new file with its own name and ID rather than replacing the built-in original. Ask your connected app to set a custom breed name, item name or Pick a Pet display label, or let the editor choose an unused name and ID automatically.
+Editing a toy or garment for Reframed, Petz 5 or Petz 4 always creates a new standalone file with its own name and ID rather than replacing the built-in original. For Reframed and Petz 5, editing a built-in breed also creates a new standalone breed file. Ask your connected app to set a custom breed name, item name or Pick a Pet display label, or let the editor choose an unused name and ID automatically.
 
-Ask for an Adoption Center picture from a pet draft at its saved age, as a child or as an adult. You can also supply a PNG up to 256 by 256 pixels. Check the breed draft in the Test Pen before installing it. Petz 4 templates can change pictures and keep their original names.
+Ask for an Adoption Center picture from a pet draft at its saved age, as a child or as an adult. You can also supply a PNG up to 256 by 256 pixels. Check the breed draft in the Test Pen before installing it. Petz 4 breed templates can change pictures and keep their original names.
 
 ## Reopen a draft
 
@@ -71,7 +71,7 @@ Click **Save Draft** to keep the selected version with its linked files. In **Fi
 
 Use the collapsible **Sessions** list above **Drafts** to switch between saved workbench sessions, start a **New** session, **Rename** the active session or **Delete** a session and its Recycle Bin. Reopening the editor restores your last active session automatically. Opening a saved draft from File Manager starts a fresh session for that file while keeping your earlier sessions in the list. Connected AI apps can check the active session or target a session by ID, and switching sessions in the editor will not silently redirect an app's pending edits into the new session.
 
-Select multiple drafts or Recycle Bin items with **Ctrl/Cmd+Click**, **Shift+Click**, **Ctrl+A** or **Select All** to **Save Draft**, **Discard**, **Restore** or **Delete** several items at once. In **Drafts → Recycle Bin**, use **Restore**, **Delete** or **Empty Bin** to manage the active session’s discarded copies. If you deleted a saved draft in File Manager, restore it from **File Manager → Recycle Bin**. Each item stays in its bin for 3 days.
+Select multiple drafts or Recycle Bin items with **Ctrl/Cmd+Click**, **Shift+Click**, **Ctrl+A** or **Select All** to **Save Draft**, **Discard**, **Restore**, **Delete** or **Move…** several items at once. **Move…** moves the selected drafts (including copies of any linked files they need) or selected Recycle Bin items into another saved session or a newly created session, with an option to switch to that session right away. Connected AI apps can also move drafts or Recycle Bin items between sessions over MCP. In **Drafts → Recycle Bin**, use **Restore**, **Delete** or **Empty Bin** to manage the active session’s discarded copies. If you deleted a saved draft in File Manager, restore it from **File Manager → Recycle Bin**. Each item stays in its bin for 3 days.
 
 ## Export or install
 

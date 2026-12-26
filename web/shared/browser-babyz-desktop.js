@@ -4,6 +4,7 @@ import {
   installDesktopUpdateStyle,
   restartDesktopUpdate,
 } from './browser-desktop-update.js';
+import {suppressBrowserContextMenu} from './browser-game-page.js';
 
 const loadShared = name => import(new URL(name, import.meta.url).href);
 const boundDocuments = new WeakSet();
@@ -13,6 +14,7 @@ const boundDocuments = new WeakSet();
 // Restart button for deferred updates, final save flushing on close or update,
 // and routing external links in Babyz on the Web through the host browser.
 export function bindBabyzDesktop(doc, {win = doc?.defaultView ?? null, load = loadShared} = {}) {
+  suppressBrowserContextMenu(win ?? doc);
   if (!doc || win?.__REFRAMED_DESKTOP__ !== true) return null;
   if (boundDocuments.has(doc)) return null;
   boundDocuments.add(doc);

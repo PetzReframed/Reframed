@@ -5,6 +5,7 @@
 // uploads, interactive drag placement, live playback, and GIF, PNG, and JXL downloads.
 
 import { PET_INSPECTION_MAX_BYTES } from "../pet-save.js";
+import { suppressBrowserContextMenu } from "../../shared/browser-game-page.js";
 import { encodePhotoRgbaPng } from "../../shared/browser-photo-encoding.js";
 import { browserPictureJxlFile } from "../../shared/browser-picture-jxl.js";
 import { browserPictureKeeper } from "../../shared/browser-picture-keep.js";
@@ -26,6 +27,8 @@ import {
   hitTestPet,
   suggestPetScale,
 } from "./scene.js";
+
+suppressBrowserContextMenu(window);
 
 const byId = id => document.getElementById(id);
 const windowBox = document.querySelector("main");

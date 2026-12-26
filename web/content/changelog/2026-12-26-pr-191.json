@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "tweak",
+      "message": "Editing Petz 4 toys and clothes in the AI Asset Editor over MCP now creates standalone items with distinct names, unused IDs and resized filmstrip frames instead of replacing built-in files, and open preview-only drafts can be inspected for sprite and filmstrip conversion."
+    }
+  ]
+}

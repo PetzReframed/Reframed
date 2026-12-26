@@ -597,13 +597,17 @@ async def check(page, origin, bundle_path, out):
 
     async def draft_layout():
         return await dialog.locator('.panel').evaluate("""panel => [
-            '.actions', '.draft-title', '.file-actions', '[data-file-sidebar]', '.drafts', '.status', '.footer'
+            '.actions', '[data-file-sidebar]', '.draft-title', '.file-actions', '.drafts', '.status', '.footer'
         ].map(selector => {
             const r = panel.querySelector(selector).getBoundingClientRect();
             return [r.x, r.y, r.width, r.height];
         })""")
 
     empty_layout = await draft_layout()
+    for upper, lower in zip(empty_layout, empty_layout[1:]):
+        assert upper[1] + upper[3] <= lower[1] + 0.5, (upper, lower)
+    assert empty_layout[3][1] - (empty_layout[2][1] + empty_layout[2][3]) <= 4.5, empty_layout
+    assert empty_layout[4][1] - (empty_layout[3][1] + empty_layout[3][3]) <= 4.5, empty_layout
     breeds = (await call('pet_breeds'))['breeds']
     breed = next(row for row in breeds if row['name'] == 'Calico')
     name = names()['adopted']
@@ -1067,6 +1071,42 @@ async def check(page, origin, bundle_path, out):
     assert await page.evaluate("entryModule.applicationSession.backgroundMute.gain") == 1
     assert await pen.is_visible() and await dialog.evaluate("dialog => !dialog.matches(':modal')")
     assert await primary.evaluate(ROOM) == empty
+    for group_selector in ('.connection', '.actions', '.zoom', '.footer'):
+        group_buttons = dialog.locator(f'{group_selector} button:visible')
+        group_before = await group_buttons.evaluate_all(positions)
+        assert len(group_before) >= 2, group_selector
+        for item in await group_buttons.all():
+            await item.hover()
+            assert await group_buttons.evaluate_all(positions) == group_before, group_selector
+    select_toggle = dialog.locator('button.draft-select-toggle')
+    move_button = dialog.locator('button.draft-move')
+    assert await page.evaluate("""() => !document.body.dispatchEvent(
+        new MouseEvent('contextmenu', {bubbles: true, cancelable: true, composed: true}))""")
+    assert await select_toggle.evaluate("""btn => !btn.dispatchEvent(
+        new MouseEvent('contextmenu', {bubbles: true, cancelable: true, composed: true}))""")
+    toggle_metrics = "b => [b.offsetLeft, b.offsetTop, b.offsetWidth, b.offsetHeight, getComputedStyle(b).fontSize]"
+    assert await move_button.inner_text() == 'Move…'
+    assert not await move_button.is_disabled()
+    move_before = await move_button.evaluate(toggle_metrics)
+    assert await select_toggle.inner_text() == 'Select All'
+    toggle_before = await select_toggle.evaluate(toggle_metrics)
+    await select_toggle.hover()
+    assert await select_toggle.evaluate(toggle_metrics) == toggle_before
+    await select_toggle.click()
+    assert await select_toggle.inner_text() == 'Clear'
+    assert await select_toggle.evaluate(toggle_metrics) == toggle_before
+    assert not await move_button.is_disabled()
+    assert await move_button.evaluate(toggle_metrics) == move_before
+    await move_button.hover()
+    assert await move_button.evaluate(toggle_metrics) == move_before
+    assert await dialog.locator('.drafts [data-asset-id]:not([hidden])').evaluate_all(
+        "rows => rows.length > 1 && rows.every(r => r.getAttribute('aria-selected') === 'true')")
+    await select_toggle.click()
+    assert await select_toggle.inner_text() == 'Select All'
+    assert await select_toggle.evaluate(toggle_metrics) == toggle_before
+    assert await move_button.is_disabled()
+    assert await move_button.evaluate(toggle_metrics) == move_before
+    assert await dialog.locator('.drafts [data-asset-id][aria-selected=true]').count() == 0
     # Older seed packs ship as FLH/FLM strips. Edit one visible index,
     # preview the edited frame and load the converted appearance in play.
     seed = next(t['id'] for t in toys if t['name'] == 'Sunflower Seeds.toy' and t['liveTrial'])
@@ -1095,6 +1135,24 @@ async def check(page, origin, bundle_path, out):
     await discarded.wait_for(state='detached')
     await dialog.get_by_role('button', name='Discard', exact=True).click()
     await dialog.get_by_role('status').filter(has_text='Moved to Recycle Bin').wait_for()
+    first_session_id = (await call('list_sessions'))['activeSessionId']
+    await dialog.locator('[data-local-files-folder=recycle]').click()
+    await discarded.click()
+    await move_button.click()
+    move_modal = dialog.locator('dialog.move-dialog')
+    await move_modal.wait_for()
+    await move_modal.get_by_label('New session name').fill('Seed Archive')
+    await move_modal.get_by_role('button', name='Move', exact=True).click()
+    await dialog.get_by_role('status').filter(has_text='Seed Archive (Recycle Bin)').wait_for()
+    await discarded.wait_for(state='detached')
+    listed_sessions = (await call('list_sessions'))['sessions']
+    archive_id = next(s['sessionId'] for s in listed_sessions if s['title'] == 'Seed Archive')
+    archived_bin = await call('list_recycle_bin', sessionId=archive_id)
+    assert len(archived_bin) == 1
+    await call('move_drafts', sessionId=archive_id, recycleId=archived_bin[0]['recycleId'], toSessionId=first_session_id, switchTo=True)
+    assert len(await call('list_recycle_bin')) == 1
+    await call('delete_session', sessionId=archive_id)
+    await dialog.locator('[data-local-files-folder=recycle]').click()
     packet = next(t['id'] for t in toys if t['name'] == 'Daisy Seeds.toy' and t['liveTrial'])
     await check_planting(page, primary, client, call, packet, out)
     assert await primary.evaluate(ROOM) == empty
@@ -1160,9 +1218,9 @@ async def check(page, origin, bundle_path, out):
         await stop.wait_for()
         assert (await call('editor_target'))['target'] == game
         assert ('create_skin' in tools) == (game == 'petz5')
-        assert 'inspect_filmstrip' in tools and 'edit_filmstrip' in tools
+        assert 'inspect_filmstrip' in tools and 'edit_filmstrip' in tools and 'inspect_toy_sprites' in tools
         if game == 'petz4':
-            assert len((await call('list_asset_templates', kind='clothes'))['templates']) == 168
+            assert len((await call('list_asset_templates', kind='clothes'))['templates']) == 133
         assert (await call('export_asset', assetId=pet['assetId']))['target'] == game
         await stop.click()
         await asyncio.wait_for(stopped.wait(), timeout=10)

@@ -1,6 +1,7 @@
 // The game chooser (port addition; PETZ_GAME_CHOOSER, server/shared/game_chooser.py): the page at /games/ when a deployment
 // turns it on, one tile per game. index.html works as it is; this puts in the catalogue's texts.
 import {createBrowserI18n} from '../shared/browser-i18n.js';
+import {suppressBrowserContextMenu} from '../shared/browser-game-page.js';
 
 // Desktop Firefox and Safari show a performance notice recommending a Chromium-based browser or a desktop version.
 // iOS/iPadOS (where every browser uses WebKit and desktop apps are unavailable) and mobile/tablet browsers are excluded.
@@ -14,6 +15,7 @@ export function chooserBrowserNotice(nav=globalThis.navigator){
 }
 
 export function mountGameChooser(doc,{t=createBrowserI18n().t,search='',navigator:nav=doc.defaultView?.navigator??globalThis.navigator}={}){
+ suppressBrowserContextMenu(doc);
  for(const element of doc.querySelectorAll('[data-i18n]'))element.textContent=t(element.dataset.i18n);
  // A query given to the chooser goes on to Petz 5, whose page reads it (?runtime=main, ?assets=all).
  const petz5=doc.querySelector('a[data-game="petz5"]');
