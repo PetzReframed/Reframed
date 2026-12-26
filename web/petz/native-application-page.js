@@ -578,7 +578,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   if(loadingStage==='scene-build')workspace.dataset.sceneLoading='true';else delete workspace.dataset.sceneLoading;
   setLoading(text,{splash,fraction:splash?fraction:null,bottom});controls();syncProgress();
  }
- function hideProgress(){if(phase==='playing')firstSceneLoaded=true;loadingStage=null;delete workspace.dataset.sceneLoading;progress.hidden=true;controls();}
+ function hideProgress(){if(phase==='playing')firstSceneLoaded=true;loadingStage=null;delete workspace.dataset.sceneLoading;progress.hidden=true;overlay.style.zIndex='1';controls();}
  const prepared=new Map(),megabytes=n=>(n/1048576).toFixed(1),fileLabel=name=>({strings:t('progress.strings'),bytes:t('progress.bytes')})[name]??name.replace(/[A-Z]/g,c=>' '+c.toLowerCase());
  let loadingFraction=null;
  function loaderProgress(event){

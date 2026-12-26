@@ -112,6 +112,7 @@ export function createBrowserGameFrame(doc,{t,gameLabel,icon=null,loadingPicture
  // remains the button's text and accessible name, with no child nodes inside the button.
  const runFace=()=>{
   start.className='run-button run-icon';start.title=t('action.run');start.textContent=t('action.run');
+  overlay.style.zIndex='1';
   if(loadingPicture){start.setAttribute('aria-label',t('action.run'));start.dataset.runSplash='true';start.dataset.runBarLabel=loadLabel;}
  };
  start.type='button';runFace();if(icon)start.style.setProperty?.('--run-icon',`url(${icon})`);
@@ -127,7 +128,7 @@ export function createBrowserGameFrame(doc,{t,gameLabel,icon=null,loadingPicture
  // the viewport's top, whose overflow clips the main window's caption strip, so the menu bar is the game's top edge.
  Object.assign(page.style,{maxWidth:'1056px',boxSizing:'border-box',padding:'16px',margin:'0 auto'});Object.assign(viewport.style,{overflow:'auto',width:'100%',position:'relative',marginBottom:'8px'});viewport.dataset.gameView='true';Object.assign(workspace.style,{position:'relative',width:'1024px',height:'768px',marginTop:-BROWSER_GAME_TOP+'px',background:'#285b60',overflow:'hidden'});workspace.setAttribute('aria-label',gameLabel);
  if(fill){fillBrowserGamePage(page,viewport);Object.assign(workspace.style,{width:'100%',height:`calc(100% + ${BROWSER_GAME_TOP}px)`});}
- Object.assign(overlay.style,{position:'absolute',inset:'0',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:'16px',pointerEvents:'none',zIndex:'20',containerType:'size'});
+ Object.assign(overlay.style,{position:'absolute',inset:'0',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:'16px',pointerEvents:'none',zIndex:'1',containerType:'size'});
  Object.assign(start.style,{pointerEvents:'auto',font:'bold 20px Tahoma, sans-serif',padding:'12px 48px',cursor:'pointer'});
  Object.assign(progress.style,{margin:'0',padding:'8px 14px',maxWidth:'90%',background:'#000b',color:'#fff',font:'14px Tahoma, sans-serif',borderRadius:'4px',textAlign:'center'});
  // Loading indicator (port addition, key toolbar.loading_indicator): in compact mode (scene travel) a 16 px ring sits
@@ -162,6 +163,7 @@ export function createBrowserGameFrame(doc,{t,gameLabel,icon=null,loadingPicture
    progress.dataset.loadingProgress='indeterminate';
    progress.style.removeProperty?.('--loading-progress');
   }
+  overlay.style.zIndex=useSplash?'1':'20';
   overlay.style.justifyContent=!useSplash&&bottom?'flex-end':'center';
   progress.hidden=false;
  }

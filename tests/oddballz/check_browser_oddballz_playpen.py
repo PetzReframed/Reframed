@@ -3150,11 +3150,11 @@ def local_files_backup(browser, origin, out):
     page.on('pageerror', lambda error: errors.append(str(error)))
     try:
         page.goto(origin + '/oddballz/'); page.wait_for_function(ready)
-        # Before the start: Back Up... and Restore... end the File menu; Local Files... is the playpen's.
+        # Before the start: File Manager..., Picture Gallery..., Backup... and Restore... match Petz and Babyz.
         menu_heading(page, 'file').click(timeout=5000)
         rows = page.evaluate("()=>[...document.querySelectorAll('#oddballz-menubar [role=menu] [data-ui-command]')].map(row=>[row.dataset.uiCommand,row.textContent])")
         english = json.loads((ROOT / 'web' / 'content' / 'ui-en.json').read_text(encoding='utf-8'))
-        assert rows[-2:] == [['61604', english['oddballz.file.backUp']], ['61605', 'Restore...']] and english['oddballz.file.backUp'] == 'Backup...' and '61601' not in [row[0] for row in rows], rows
+        assert rows == [['61601', 'File Manager...'], ['61600', 'Picture Gallery...'], ['61604', english['oddballz.file.backUp']], ['61605', 'Restore...']] and english['oddballz.file.backUp'] == 'Backup...', rows
         page.keyboard.press('Escape'); assert not menu_open(page)
         enter(page); page.wait_for_function(DRAWN, timeout=120000)
         assert page.evaluate(ODDBALLZ_DATABASES) == ['oddballz.game.v1'], 'a start makes the game database alone'

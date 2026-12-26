@@ -172,7 +172,7 @@ export function createBrowserPictureGalleryPanel({container,gallery,game=()=>nul
   // where the area has room (the grid and the viewer lay themselves out again: the ResizeObserver below).
   close();const previous=doc.activeElement,overlay=node('div'),{dialog,body}=classicPortPanel(doc,t('pictureGallery.title'),()=>close(),t('dialog.closeWindow'),{minimum:()=>({width:Math.min(640,dialog.offsetWidth),height:Math.min(480,dialog.offsetHeight)})});style(doc);
   overlay.dataset.browserOptions='picture-gallery';if(choose)overlay.dataset.portOwned='true'; /*Select a Picture's own window: above that box and taking the input (browser-port-window-stacking.js)*/
-  Object.assign(dialog.style,{width:'1000px',height:'720px'});dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',t('pictureGallery.title'));dialog.tabIndex=-1;
+  Object.assign(dialog.style,{width:'1000px',height:'720px',pointerEvents:'auto'});dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',t('pictureGallery.title'));dialog.tabIndex=-1;
   Object.assign(body.style,{display:'flex',flexDirection:'column'});
   Object.assign(overlay.style,{position:'absolute',inset:photoAlbum?'0':`${BROWSER_GAME_TOP}px 0 0`,zIndex:'10000',display:'flex',alignItems:'center',justifyContent:'center',padding:'12px',boxSizing:'border-box',background:'transparent'});
   for(const type of ['pointerdown','pointerup','pointermove','click','wheel','keyup'])overlay.addEventListener(type,e=>e.stopPropagation());

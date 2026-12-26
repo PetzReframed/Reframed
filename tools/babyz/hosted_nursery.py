@@ -130,7 +130,7 @@ body { margin:0; padding:0; background:#f7f5ef; color:#000; font:12px Tahoma,"Mi
 #babyz-start-host #babyz-photos { color-scheme:light; position:fixed; inset:0; width:100%; height:100%;
   max-width:none; max-height:none; margin:0; padding:.75rem; border:0; background:transparent;
   pointer-events:none; z-index:30 }
-#babyz-start-host #babyz-photos > p, #babyz-start-host #babyz-photos > button { pointer-events:auto }
+#babyz-start-host #babyz-photos > p, #babyz-start-host #babyz-photos > button, #babyz-start-host #babyz-photos [data-browser-options] > * { pointer-events:auto }
 @media (max-width:1055px) {
   #babyz-start-host > main { padding:8px !important }
   #babyz-start-host [data-game-view] {
