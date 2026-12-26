@@ -380,10 +380,11 @@ test("buildBabyLiveFormFromRaw decodes v14 BDT groups lazily on demand with move
   assert.equal(entry3.diameters[48], 16 - 4);
 
   // Layer diff "4:5" loads group 3 on demand and computes GenerateDiffFrame after [Move] and [Project Ball]:
-  // Frame 4 ball 1 y is (-20 - 4) * 1.25 = -30 and Frame 5 ball 1 y is trunc((-14 - 4) * 1.25) = -22, giving dy = +8.
+  // Frame 4 ball 1 y is (-20 - 4) * 1.25 = -30 and Frame 5 ball 1 y is trunc((-14 - 4) * 1.25) = -22 (dy = +8),
+  // while unprojected head balls 2, 3 and 5 move from -20 to -14 (dy = +6).
   const layerMoves = form.layers["4:5"];
   assert.deepEqual(loadedGroups, [1, 2, 3]);
-  assert.deepEqual(layerMoves, [[1, 0, 8, 0]]);
+  assert.deepEqual(layerMoves, [[1, 0, 8, 0], [2, 0, 6, 0], [3, 0, 6, 0], [5, 0, 6, 0]]);
 
   // Compatible with drawBabyFrame, liveFrameAttributes and houseAppearance without decoding group 0!
   const picture = drawBabyFrame(form, 3, null, 16, null, "4:5 tears");

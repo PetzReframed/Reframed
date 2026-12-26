@@ -9,7 +9,7 @@ import {drawBallModel, drawClippedEye, drawModelSurfaces, drawPictureSurfaces, e
 import {capturePhoto} from "../../web/babyz/camera.mjs";
 import {PHOTO_KINDS} from "../../web/babyz/camera-plan.mjs";
 import {createEyes} from "../../web/babyz/eyes.mjs";
-import {bindLiveModels, blitSurfaceToCanvas, drawBabyFrame, pathCovers, pictureMarkup}
+import {bindLiveModels, blitSurfaceToCanvas, drawBabyFrame, liveFrameAttributes, pathCovers, pictureMarkup}
   from "../../web/babyz/live-models.mjs";
 
 const PALETTE = Array.from({length: 256}, (_, index) => {
@@ -69,17 +69,19 @@ function referenceSvgMarkup(form, number, {
     group.setAttribute("data-tray-ball", String(overBall[1]));
   }
   const place = createSvgTestNode("use", placeAttrs);
+  const {lidColors: formLidColors, ...rawForm} = form;
+  const resolvedLids = lidColors ?? formLidColors ?? null;
   const elements = {
     "entry-reference-0": group,
     "ref-pose": group,
     "room-entry-pose": place,
     "baby-live": {
       dataset: {render: "svg"},
-      liveForm: {...form, origin: [-dx, -dy]},
+      liveForm: {...rawForm, origin: [-dx, -dy]},
     },
   };
-  if (lidColors) {
-    elements["baby-eyes"] = {dataset: {...lidColors}};
+  if (resolvedLids) {
+    elements["baby-eyes"] = {dataset: {...resolvedLids}};
   }
   if (lookAtUser) {
     elements["pose-gaze"] = {checked: true, addEventListener() {}};
@@ -714,17 +716,23 @@ test("bindLiveModels blits RGBA frames onto reusable <foreignObject><canvas> ele
   assert.equal(defsPaths.length, 1);
   assert.equal(defsPaths[0].getAttribute("fill"), "none");
 
-  // Canvas pixels match reference SVG output pixel-for-pixel.
+  // When form.lidColors is set, bindLiveModels centers origin on entry-reference-0's hold-center ([0, 2]).
+  const [originX, originY] = liveFrameAttributes({...form, origin: [0, 0]}, 10)["data-hold-center"]
+    .split(",").map(Number);
+  assert.deepEqual([originX, originY], [0, 2]);
+
+  // Canvas pixels and <foreignObject x, y> match reference SVG output pixel-for-pixel.
   const ownEyes = createEyes(() => 16384);
   const expected0 = drawModelSurfaces(
     {...form, frame: form.frames[10].frame, yaw: 0, lids: ownEyes.lids},
-    {dx: -form.origin[0], dy: -form.origin[1]},
+    {dx: -originX, dy: -originY},
   ).whole;
   assert.deepEqual([canvas.width, canvas.height], [expected0.width, expected0.height]);
   assert.deepEqual(
     [Number(foreign.getAttribute("x")), Number(foreign.getAttribute("y"))],
     [expected0.x, expected0.y],
   );
+  assert.equal(defsPaths[0].getAttribute("d"), `M${expected0.x} ${expected0.y}h${expected0.width}v${expected0.height}h-${expected0.width}z`);
   assert.deepEqual(canvas.pixels, expected0.data);
 
   // Mirror reflection receives a synchronized canvas layer too.
@@ -736,9 +744,14 @@ test("bindLiveModels blits RGBA frames onto reusable <foreignObject><canvas> ele
   const initialPuts = canvas.putCount;
   harness.stepTimer();
   ownEyes.step();
+  const expectedBlink = drawModelSurfaces(
+    {...form, frame: form.frames[10].frame, yaw: 0, lids: ownEyes.lids},
+    {dx: -originX, dy: -originY},
+  ).whole;
   assert.equal(harness.sceneSvg.querySelectorAll("canvas").length, 1);
   assert.equal(harness.sceneSvg.querySelector("canvas"), canvas);
   assert.ok(canvas.putCount > initialPuts);
+  assert.deepEqual(canvas.pixels, expectedBlink.data);
 
   // Switching to pose-11 reuses the <canvas>, clears entry-reference-0 in <defs>, and updates pixels.
   harness.place.setAttribute("href", "#pose-11");
