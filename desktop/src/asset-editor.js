@@ -86,7 +86,7 @@ const styles=`
 :host{display:block;width:100%;height:100%}
 [hidden]{display:none!important}
 *{box-sizing:border-box;min-width:0}
-.panel,dialog.terms{font:12px Tahoma,"Microsoft Sans Serif",Arial,sans-serif}
+.panel,dialog.nd-window{font:12px Tahoma,"Microsoft Sans Serif",Arial,sans-serif}
 .panel{display:flex;flex-direction:column;height:100%;padding:4px 8px 8px;gap:7px}
 .nd-window.panel{overflow:auto}
 .panel>*{flex:none}
@@ -94,6 +94,7 @@ header.nd-caption{position:relative;flex:none}
 .panel>header.nd-caption{margin:0 -4px}
 .bar,.details{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
 button,input,select{font:inherit}
+button,header.nd-caption{user-select:none}
 button{background:#d4d0c8;border:2px outset #eee;padding:5px 7px}
 button:active{border-style:inset}
 .nd-window.panel button:is(.nd-push,.nd-push:hover:not(:disabled)){height:25px;padding:0 6px}
@@ -190,7 +191,15 @@ canvas.turn{cursor:grab}canvas.turn:active{cursor:grabbing}
 .status{padding:5px;height:42px;overflow:auto;line-height:15px;border:1px inset #eee;background:#fffce5;overflow-wrap:anywhere}
 dialog{font:inherit;max-width:min(420px,90vw);background:#d4d0c8;border:3px outset white}
 dialog .bar{justify-content:flex-end}
-dialog.terms{width:min(450px,94vw);max-width:none;max-height:94vh;padding:3px;border:0;overflow:auto;line-height:1.45}
+dialog.nd-window{padding:3px;border:0}
+dialog.nd-window .bar button:is(.nd-push,.nd-push:hover:not(:disabled)){min-width:82px;height:23px;padding:0 8px}
+dialog.nd-window .bar button.nd-push:active:not(:disabled){min-width:82px;height:23px;padding:2px 7px 0 9px}
+dialog.prompt-dialog{width:min(400px,92vw)}
+dialog.prompt-dialog[open],dialog.rename-dialog[open]{display:flex;flex-direction:column}
+.prompt-body{display:flex;flex-direction:column;gap:8px;padding:10px 12px 9px}
+.prompt-body p,.prompt-body ul{margin:0}
+.prompt-body ul{padding-left:20px}
+dialog.terms{width:min(450px,94vw);max-width:none;max-height:94vh;overflow:auto;line-height:1.45}
 dialog.terms[open]{display:flex;flex-direction:column}
 .terms .nd-scroll{min-height:6em;overflow:auto;overflow-wrap:anywhere;padding:12px 12px 0}
 .terms p{margin:3px 0 11px}
@@ -198,10 +207,8 @@ dialog.terms[open]{display:flex;flex-direction:column}
 .terms label{display:flex;align-items:flex-start;gap:6px;padding:3px 0}
 .terms input{flex:none;margin:3px 0 0}
 .terms .bar{margin-top:8px}
-.terms .bar button{min-width:82px;height:23px}
-dialog.rename-dialog{width:min(340px,90vw);padding:8px}
-dialog.rename-dialog[open]{display:flex;flex-direction:column;gap:8px}
-dialog.rename-dialog input{width:100%;padding:4px;font:inherit}
+dialog.rename-dialog{width:min(340px,90vw)}
+dialog.rename-dialog input{width:100%;border:0;padding:4px 5px;background:#fff;font:inherit}
 `;
 function openEditor(env,templates,installer,library,snapshot){
  const win=document.createElement('dialog');
@@ -686,12 +693,13 @@ function openEditor(env,templates,installer,library,snapshot){
  const save=button(bottom,'Export…',async()=>{
   const asset=workspace.get(list.value),linked=workspace.supportFor(asset);
   if(!linked.length)return exportDraft(asset,false);
-  const prompt=element(root,'dialog');
-  element(prompt,'b','Export '+asset.name+' for '+targetNames[target.value]);
-  element(prompt,'p','Include these linked files in a ZIP?');
-  const files=element(prompt,'ul');
+  const prompt=element(root,'dialog',undefined,'nd-window nd-frame3 prompt-dialog');
+  caption(prompt,'Export '+asset.name+' for '+targetNames[target.value],()=>prompt.close());
+  const content=element(prompt,'div',undefined,'prompt-body');
+  element(content,'p','Include these linked files in a ZIP?');
+  const files=element(content,'ul');
   for(const item of linked)element(files,'li',item.name);
-  const buttons=bar(prompt);
+  const buttons=bar(content);
   const choose=pack=>{prompt.close();return exportDraft(asset,pack);};
   button(buttons,'Include files',()=>choose(true));
   button(buttons,'File only',()=>choose(false));
@@ -703,18 +711,19 @@ function openEditor(env,templates,installer,library,snapshot){
   const asset=workspace.get(list.value);
   const {dependencies}=await workspace.validate(asset,'reframed');
   if(!win.open||!end.hidden||list.value!==asset.assetId)return;
-  const prompt=element(root,'dialog');
-  element(prompt,'b','Install '+asset.name+'?');
+  const prompt=element(root,'dialog',undefined,'nd-window nd-frame3 prompt-dialog');
+  caption(prompt,'Install '+asset.name+'?',()=>prompt.close());
+  const content=element(prompt,'div',undefined,'prompt-body');
   const action=['cat','dog','pig','bunny'].includes(asset.kind)
    ?'Add this new breed to File Manager. Existing breeds will be left alone.'
    :['toy','clothes'].includes(asset.kind)
     ?'Add this new '+(asset.kind==='toy'?'toy':'garment')+' to File Manager. Existing items will be left alone.'
     :'Keep this draft in File Manager. Existing files with the same name will be left alone.';
-  element(prompt,'p',action);
-  if(asset.adjectives)element(prompt,'p','New items will use '+Object.entries(asset.adjectives)
+  element(content,'p',action);
+  if(asset.adjectives)element(content,'p','New items will use '+Object.entries(asset.adjectives)
    .map(([key,value])=>(/^\d+$/.test(key)?'adjective '+key:key)+' = '+value).join(', ')+'.');
-  if(dependencies.length)element(prompt,'p','Install these linked files separately for this appearance or voice to work. '+dependencies.map(item=>item.name).join(', '));
-  const buttons=bar(prompt);
+  if(dependencies.length)element(content,'p','Install these linked files separately for this appearance or voice to work. '+dependencies.map(item=>item.name).join(', '));
+  const buttons=bar(content);
   button(buttons,'Install',async()=>{
    prompt.close();
    await trial.stop();
@@ -864,13 +873,14 @@ function openEditor(env,templates,installer,library,snapshot){
   const current=sessionRows.find(row=>row.id===activeSessionId);
   if(!current)return;
   const prompt=element(root,'dialog',undefined,'nd-window nd-frame3 rename-dialog');
-  element(prompt,'b','Rename session');
-  const box=element(prompt,'input',undefined,'nd-sunken');
+  caption(prompt,'Rename session',()=>prompt.close());
+  const content=element(prompt,'div',undefined,'prompt-body');
+  const box=element(content,'input',undefined,'nd-sunken');
   box.type='text';
   box.maxLength=80;
   box.value=current.title;
   box.setAttribute('aria-label','Session name');
-  const buttons=bar(prompt);
+  const buttons=bar(content);
   const submit=async()=>{
    const next=box.value.trim();
    if(!next)return;

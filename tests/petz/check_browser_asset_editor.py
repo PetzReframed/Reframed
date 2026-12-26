@@ -1071,6 +1071,13 @@ async def check(page, origin, bundle_path, out):
     assert await page.evaluate("entryModule.applicationSession.backgroundMute.gain") == 1
     assert await pen.is_visible() and await dialog.evaluate("dialog => !dialog.matches(':modal')")
     assert await primary.evaluate(ROOM) == empty
+    for group_selector in ('.connection', '.actions', '.zoom', '.footer'):
+        group_buttons = dialog.locator(f'{group_selector} button:visible')
+        group_before = await group_buttons.evaluate_all(positions)
+        assert len(group_before) >= 2, group_selector
+        for item in await group_buttons.all():
+            await item.hover()
+            assert await group_buttons.evaluate_all(positions) == group_before, group_selector
     select_toggle = dialog.locator('button.draft-select-toggle')
     toggle_metrics = "b => [b.offsetLeft, b.offsetTop, b.offsetWidth, b.offsetHeight, getComputedStyle(b).fontSize]"
     assert await select_toggle.inner_text() == 'Select All'
