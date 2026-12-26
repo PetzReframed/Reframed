@@ -260,3 +260,4 @@ tests/oddballz/oddballz-target-action-setup.test.mjs
 tests/shared/ballz-animations.test.mjs
 tests/babyz/canvas-rendering.test.mjs
 tests/babyz/raw-poses.test.mjs
+tests/babyz/house-bundle-cutover.test.mjs

@@ -280,7 +280,8 @@ function savedFace(projection, branch, saved, form) {
 }
 
 function facePoints({geometry, moves, target, scale}, number) {
-  const {indices, frames} = geometry, records = unpackFrame(frames[number], indices.length);
+  const {indices, frames} = geometry, rawRecords = frames[number];
+  const records = Array.isArray(rawRecords) ? rawRecords : unpackFrame(rawRecords, indices.length);
   const points = {};
   for (let i = 1; i < indices.length; i++) points[indices[i]] = records[i].slice(0, 3);
   // MoveBallz (0x4803ec) turns each offset by its reference and accumulates
@@ -381,6 +382,7 @@ function remappedTexture(texture, mode, fill) {
 // The house carries a single animation. The adoption forms share its frame angles and size changes,
 // with their own materials, attached balls and projected positions (tools/babyz/baby_model.py).
 export function houseAppearance(source, name, saved, seed) {
+  if (!source?.frames) return null;
   if (!source.appearances) return source;
   const {appearances, ...stock} = source;
   if (!Object.hasOwn(appearances.forms, name)) return stock;
@@ -623,9 +625,11 @@ export function houseAppearance(source, name, saved, seed) {
                        balls * originalScales.balls / form.scales.balls, base];
     }
   }
-  const layers = typeof appearances.layers?.[LAZY_LAYERS] === "function"
-    ? appearances.layers[LAZY_LAYERS](patch?.layers)
-    : {...appearances.layers, ...patch?.layers};
+  const layers = typeof patch?.layers?.[LAZY_LAYERS] === "function"
+    ? patch.layers[LAZY_LAYERS]()
+    : typeof appearances.layers?.[LAZY_LAYERS] === "function"
+      ? appearances.layers[LAZY_LAYERS](patch?.layers)
+      : {...appearances.layers, ...patch?.layers};
   if (placement) {
     adjustFaceLayers(layers, placement);
     form = {...form, placement};
@@ -883,6 +887,7 @@ function makeLiveGroups(doc, form) {
 // A certificate draws the last sitting frame of action 2. Project just that frame so reviewing
 // a different appearance never unpacks the active baby's animation or changes its wardrobe.
 export function adoptionPortrait(model, number, {appearance, seed, outfit, fatness}) {
+  if (!model?.frames?.[number]) return null;
   const single = {...model, frames: {[number]: {...model.frames[number]}}};
   const form = houseAppearance(single, appearance, null, seed);
   const wardrobe = form.clothing && createWardrobe(form.clothing, form.balls.length);
@@ -1162,8 +1167,9 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
   const lidColors = eyeData?.dataset;
   if (!data && !lidColors) return;
   const base = data && liveSource(doc.mainDocument ?? doc, source ?? data);
-  let form = data && houseAppearance(base.model, data.dataset?.appearance, data.savedMaterials,
-                                     Number(data.dataset?.seed));
+  const hasLiveFrames = Boolean(base?.model?.frames);
+  let form = data && hasLiveFrames ? houseAppearance(base.model, data.dataset?.appearance, data.savedMaterials,
+                                                     Number(data.dataset?.seed)) : null;
   if (form) {
     // The default form has no projection of its own. Keep its unpacking cache private too.
     if (form.frames === base.model.frames) {
@@ -1227,7 +1233,7 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
   const gaze = doc.getElementById("pose-gaze"), shown = new Map();
   const places = doc.querySelectorAll("#room-entry-pose, use[data-house-baby]");
   const currentPlace = () => places.length === 1 ? places[0] : doc.getElementById("room-entry-pose");
-  const canvasMode = canBlitCanvases(doc, places, data);
+  const canvasMode = Boolean(form) && canBlitCanvases(doc, places, data);
   // The turns and the layers each group's data from the balls was last worked out with, and the baby's depth order.
   const written = new WeakMap();
   let depthOrder = null;
@@ -1625,7 +1631,7 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
     const layers = layersOf(place), last = shown.get(place), group = doc.getElementById(id);
     const held = ballNumber(place.getAttribute("data-held-ball")), tray = ballNumber(group?.dataset.trayBall);
     // A prepared frame exists at turn 0 only with its head ahead, as it was prepared, and no layer is added to it.
-    const number = group?.dataset.liveFrame, head = number === undefined ? null : look.head();
+    const number = form ? group?.dataset.liveFrame : undefined, head = number === undefined ? null : look.head();
     const torsoTurn = number === undefined ? null : look.torso();
     const armTurn = number === undefined ? null : look.arm();
     if (last?.id === id && last.turn === turn && last.roll === roll && last.layers === layers &&
@@ -1679,7 +1685,7 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
     const {place, read} = event.detail;
     if (read !== undefined) {
       const group = doc.getElementById(read);
-      if (group?.dataset.liveFrame !== undefined) {
+      if (form && group?.dataset.liveFrame !== undefined) {
         write(group, Number(place.getAttribute("data-turn") ?? 0), layersOf(place), look.head(),
               Number(place.getAttribute("data-roll") ?? 0), look.torso(), look.arm());
       }

@@ -303,6 +303,21 @@ function bytesToBase64(bytes) {
   return btoa(binary);
 }
 
+export function packFrameRecords(records) {
+  const out = new Uint8Array(9 * records.length);
+  const view = new DataView(out.buffer);
+  for (let i = 0; i < records.length; i++) {
+    const row = records[i], at = 9 * i;
+    view.setInt16(at, row[0], true);
+    view.setInt16(at + 2, row[1], true);
+    view.setInt16(at + 4, row[2], true);
+    view.setInt8(at + 6, row[3]);
+    view.setInt8(at + 7, row[4]);
+    view.setInt8(at + 8, row[5]);
+  }
+  return bytesToBase64(out);
+}
+
 function base64ToBytes(text) {
   return Uint8Array.from(atob(text), ch => ch.charCodeAt(0));
 }
@@ -762,6 +777,59 @@ function createLazyLayersProxy(frameCount, getModifiedPositions, initialPatches 
   });
 }
 
+function createLazyFrameLookup(frameCount, resolveValue) {
+  const cache = new Map();
+  const overrides = Object.create(null);
+  const getEntry = index => {
+    const key = String(index);
+    if (Object.hasOwn(overrides, key)) return overrides[key];
+    if (!cache.has(index)) cache.set(index, resolveValue(index));
+    return cache.get(index);
+  };
+  return new Proxy(overrides, {
+    get(target, prop, receiver) {
+      const index = parseFrameIndex(prop, frameCount);
+      if (index >= 0) return getEntry(index);
+      return Reflect.get(target, prop, receiver);
+    },
+    has(target, prop) {
+      const index = parseFrameIndex(prop, frameCount);
+      if (index >= 0) return getEntry(index) !== undefined;
+      return Reflect.has(target, prop);
+    },
+    set(target, prop, value) {
+      const index = parseFrameIndex(prop, frameCount);
+      if (index >= 0) {
+        target[String(index)] = value;
+        cache.delete(index);
+        return true;
+      }
+      target[prop] = value;
+      return true;
+    },
+  });
+}
+
+function createRawFrameReader(dir, getGroupFrames) {
+  const decodedGroups = new Map();
+  return frameNumber => {
+    if (!Number.isInteger(frameNumber) || frameNumber < 0 || frameNumber >= dir.frameCount) {
+      throw new RangeError(`Frame ${frameNumber} is outside 0..${dir.frameCount - 1}.`);
+    }
+    const groupIndex = locateFrameGroup(dir, frameNumber);
+    if (!decodedGroups.has(groupIndex)) {
+      decodedGroups.set(groupIndex, resolveDecodedGroup(getGroupFrames(groupIndex), dir, groupIndex));
+    }
+    const groupFrames = decodedGroups.get(groupIndex);
+    const localIndex = frameNumber - dir.groups[groupIndex].first;
+    const rawFrame = groupFrames[localIndex];
+    if (!rawFrame) {
+      throw new RangeError(`Group ${groupIndex} is missing local frame ${localIndex} (global ${frameNumber}).`);
+    }
+    return rawFrame;
+  };
+}
+
 function resolveDirectory(directory) {
   return directory instanceof Uint8Array ? readBallzDirectory(directory) : directory;
 }
@@ -781,6 +849,8 @@ function resolveDecodedGroup(rawGroup, directory, groupIndex) {
 export function buildBabyLiveFormFromRaw({
   directory,
   getGroupFrames,
+  rawFrameReader = null,
+  onModifiedPositions = null,
   masterLnzText,
   appearanceLnzText = "",
   palette,
@@ -795,7 +865,7 @@ export function buildBabyLiveFormFromRaw({
   if (!dir || typeof dir !== "object" || !Array.isArray(dir.groups)) {
     throw new TypeError("buildBabyLiveFormFromRaw requires a Ballz directory or BHD bytes.");
   }
-  if (typeof getGroupFrames !== "function") {
+  if (!rawFrameReader && typeof getGroupFrames !== "function") {
     throw new TypeError("buildBabyLiveFormFromRaw requires a getGroupFrames(groupIndex) function.");
   }
   if (!Array.isArray(palette)) {
@@ -985,25 +1055,8 @@ export function buildBabyLiveFormFromRaw({
   const thinFat = (sections["thin/fat"] ?? []).map(row => parseLnzNumbers(row).map(Math.trunc));
   const head = parseBabyHead(sections, count);
 
-  const decodedGroups = new Map();
+  const getRawFrame = rawFrameReader ?? createRawFrameReader(dir, getGroupFrames);
   const modifiedPositionsCache = new Map();
-
-  function getRawFrame(frameNumber) {
-    if (!Number.isInteger(frameNumber) || frameNumber < 0 || frameNumber >= dir.frameCount) {
-      throw new RangeError(`Frame ${frameNumber} is outside 0..${dir.frameCount - 1}.`);
-    }
-    const groupIndex = locateFrameGroup(dir, frameNumber);
-    if (!decodedGroups.has(groupIndex)) {
-      decodedGroups.set(groupIndex, resolveDecodedGroup(getGroupFrames(groupIndex), dir, groupIndex));
-    }
-    const groupFrames = decodedGroups.get(groupIndex);
-    const localIndex = frameNumber - dir.groups[groupIndex].first;
-    const rawFrame = groupFrames[localIndex];
-    if (!rawFrame) {
-      throw new RangeError(`Group ${groupIndex} is missing local frame ${localIndex} (global ${frameNumber}).`);
-    }
-    return rawFrame;
-  }
 
   function getModifiedPositions(frameNumber) {
     if (!modifiedPositionsCache.has(frameNumber)) {
@@ -1015,6 +1068,7 @@ export function buildBabyLiveFormFromRaw({
     }
     return modifiedPositionsCache.get(frameNumber);
   }
+  onModifiedPositions?.(getModifiedPositions);
 
   function decodeLiveFrame(frameNumber) {
     const rawFrame = getRawFrame(frameNumber);
@@ -1087,6 +1141,318 @@ export function buildBabyLiveFormFromRaw({
     ...(groups !== undefined ? {groups} : {}),
     ...(ballPoints !== undefined ? {ballPoints} : {}),
   };
+}
+
+// Parse BABYMASTER's single 3-branch [Project Ball] variation block (tools/babyz/adoption_variants.py
+// adoption_projections). Branches are ordered for draw(0) % 3: #1, #2, #3.
+export function parseMasterAdoptionProjections(masterLnzInput, count) {
+  const marked = decodeText(masterLnzInput).replace(/^[ \t]*#/gm, "@#");
+  let sections;
+  try {
+    sections = parseLnzSections(marked);
+  } catch {
+    return null;
+  }
+  let markerCount = 0;
+  for (const rows of Object.values(sections)) {
+    for (const row of rows) if (row.startsWith("@#")) markerCount++;
+  }
+  const rows = sections["project ball"] ?? [];
+  if (markerCount !== 4 || rows.length < 7 ||
+      rows[rows.length - 7] !== "@#3" || rows[rows.length - 5] !== "@#2" ||
+      rows[rows.length - 3] !== "@#1" || rows[rows.length - 1] !== "@##") {
+    return null;
+  }
+  const branchRows = [rows[rows.length - 2], rows[rows.length - 4], rows[rows.length - 6]];
+  let rules;
+  try {
+    rules = parseProjectBallSpecs({"project ball": branchRows}, count);
+  } catch {
+    return null;
+  }
+  if (new Set(rules.map(rule => rule.target)).size !== 1) return null;
+  const prefix = rows.slice(0, -7);
+  return {
+    ball: rules[0].target,
+    rows: branchRows.map(choice => [...prefix, choice]),
+  };
+}
+
+function collectLayerPairs(baseMeta) {
+  const seen = new Set();
+  const pairs = [];
+  const scripts = [
+    ...Object.values(baseMeta?.layerScripts ?? {}).flat(),
+    ...Object.values(baseMeta?.face?.scripts ?? {}),
+  ];
+  for (const script of scripts) {
+    for (const token of String(script).split(/\s+/)) {
+      const match = /^(\d+):(\d+)$/.exec(token);
+      if (!match) continue;
+      const key = `${match[1]}:${match[2]}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        pairs.push([Number(match[1]), Number(match[2])]);
+      }
+    }
+  }
+  return pairs.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+}
+
+// Hydrate the stock house's `appearances` table so seed-one projected positions, expression layers,
+// multi-branch BABYMASTER [Project Ball] patches and saved-baby face geometry cover every frame in
+// `directory` lazily from the raw BHD/BDT resources without pre-baked frame tables.
+export function hydrateBabyAppearancesFromRaw({
+  directory,
+  getGroupFrames,
+  rawFrameReader = null,
+  getCuModifiedPositions = null,
+  masterLnzText,
+  cuLnzText = "",
+  appearanceLnzText = "",
+  appearances,
+  layerPairs = null,
+  sharedProjection = true,
+}) {
+  if (!appearances || typeof appearances !== "object") return appearances;
+  const dir = resolveDirectory(directory);
+  const readRawFrame = rawFrameReader ?? createRawFrameReader(dir, getGroupFrames);
+  const count = dir.ballCount;
+
+  let cuPositions = getCuModifiedPositions;
+  if (!cuPositions) {
+    const cuSections = {
+      ...(masterLnzText ? parseLnzSections(masterLnzText) : {}),
+      ...(cuLnzText ? parseLnzSections(cuLnzText) : {}),
+    };
+    const cuMoves = parseMoveSpecs(cuSections, count);
+    const cuProjections = parseProjectBallSpecs(cuSections, count + (cuSections["add ball"]?.length ?? 0));
+    const cuCache = new Map();
+    cuPositions = frameNumber => {
+      if (!cuCache.has(frameNumber)) {
+        const rawFrame = readRawFrame(frameNumber);
+        cuCache.set(frameNumber, modifyRawPosePositions(rawFrame.positions, rawFrame.rotations, count, cuMoves, cuProjections));
+      }
+      return cuCache.get(frameNumber);
+    };
+  }
+
+  const seed1Sections = {
+    ...(masterLnzText ? parseLnzSections(masterLnzText, {variationSeed: 1}) : {}),
+    ...(appearanceLnzText ? parseLnzSections(appearanceLnzText, {variationSeed: 1}) : {}),
+  };
+  const seed1Moves = parseMoveSpecs(seed1Sections, count);
+  const seed1Total = count + (seed1Sections["add ball"]?.length ?? 0);
+  const seed1Projections = parseProjectBallSpecs(seed1Sections, seed1Total);
+  const seed1Cache = new Map();
+  const getSeed1Positions = frameNumber => {
+    if (!seed1Cache.has(frameNumber)) {
+      const rawFrame = readRawFrame(frameNumber);
+      seed1Cache.set(frameNumber, modifyRawPosePositions(rawFrame.positions, rawFrame.rotations, count, seed1Moves, seed1Projections));
+    }
+    return seed1Cache.get(frameNumber);
+  };
+
+  const positions = createLazyFrameLookup(dir.frameCount, frameNumber => {
+    const cuPos = cuPositions(frameNumber);
+    const s1Pos = getSeed1Positions(frameNumber);
+    let changed;
+    for (let ball = 0; ball < count; ball++) {
+      const base = 3 * ball;
+      if (s1Pos[base] !== cuPos[base] || s1Pos[base + 1] !== cuPos[base + 1] || s1Pos[base + 2] !== cuPos[base + 2]) {
+        changed ??= {};
+        changed[ball] = [s1Pos[base], s1Pos[base + 1], s1Pos[base + 2]];
+      }
+    }
+    return changed;
+  });
+
+  const layers = createLazyLayersProxy(dir.frameCount, getSeed1Positions);
+
+  let projection;
+  const canShareProjection = sharedProjection && appearances.projection !== null;
+  const parsedProjection = canShareProjection && masterLnzText
+    ? parseMasterAdoptionProjections(masterLnzText, count)
+    : null;
+  if (parsedProjection && (appearances.projection || !Object.hasOwn(appearances, "projection"))) {
+    const {ball, rows} = parsedProjection;
+    const seed1ProjectRows = seed1Sections["project ball"] ?? [];
+    const sameRows = (a, b) => a.length === b.length && a.every((row, i) => row === b[i]);
+    const branchRulesList = rows.map(selected => parseProjectBallSpecs({"project ball": selected}, seed1Total));
+    const choices = rows.map((selected, branchIndex) => {
+      if (sameRows(selected, seed1ProjectRows)) return null;
+      const branchRules = branchRulesList[branchIndex];
+      const branchCache = new Map();
+      const getBranchPositions = frameNumber => {
+        if (!branchCache.has(frameNumber)) {
+          const rawFrame = readRawFrame(frameNumber);
+          branchCache.set(frameNumber, modifyRawPosePositions(rawFrame.positions, rawFrame.rotations, count, seed1Moves, branchRules));
+        }
+        return branchCache.get(frameNumber);
+      };
+      return {
+        positions: createLazyFrameLookup(dir.frameCount, frameNumber => {
+          const s1 = getSeed1Positions(frameNumber);
+          const br = getBranchPositions(frameNumber);
+          const base = 3 * ball;
+          return br[base] !== s1[base] || br[base + 1] !== s1[base + 1] || br[base + 2] !== s1[base + 2]
+            ? [br[base], br[base + 1], br[base + 2]]
+            : undefined;
+        }),
+        layers: createLazyLayersProxy(dir.frameCount, getBranchPositions),
+      };
+    });
+
+    let geometry = appearances.projection?.geometry ? {...appearances.projection.geometry} : null;
+    if (!geometry) {
+      const targets = seed1Moves.map(move => move.target);
+      const anchor = branchRulesList[0]?.at(-1)?.anchor;
+      if (targets.length >= 1 && targets.length <= 5 && targets.includes(ball) &&
+          new Set(targets).size === targets.length &&
+          seed1Moves.every(move => move.target === move.reference) &&
+          anchor !== undefined && !targets.includes(anchor) &&
+          branchRulesList.every(branch => branch.at(-1)?.anchor === anchor &&
+            branch.slice(0, -1).every(rule => rule.target >= count))) {
+        geometry = {
+          indices: [anchor, ...targets],
+          moves: seed1Moves.map(move => [move.target, ...move.offset]),
+          percentages: branchRulesList.map(branch => branch.at(-1).percent),
+          pairs: layerPairs ?? [],
+        };
+      }
+    } else if (!Array.isArray(geometry.pairs) && layerPairs) {
+      geometry.pairs = layerPairs;
+    }
+    if (geometry && Array.isArray(geometry.indices)) {
+      const indices = geometry.indices;
+      geometry.frames = createLazyFrameLookup(dir.frameCount, frameNumber => {
+        const rawFrame = readRawFrame(frameNumber);
+        return packFrameRecords(indices.map(i => [
+          rawFrame.positions[3 * i], rawFrame.positions[3 * i + 1], rawFrame.positions[3 * i + 2],
+          rawFrame.rotations[3 * i], rawFrame.rotations[3 * i + 1], rawFrame.rotations[3 * i + 2],
+        ]));
+      });
+    }
+    projection = {
+      ball,
+      choices,
+      ...(geometry ? {geometry} : {}),
+    };
+  } else if (appearances.projection) {
+    projection = appearances.projection;
+  }
+
+  const hydrated = {...appearances, positions, layers};
+  if (projection !== undefined) hydrated.projection = projection;
+  else delete hydrated.projection;
+  return hydrated;
+}
+
+function decodeProgramPalette(bytes) {
+  if (!(bytes instanceof Uint8Array) || bytes.length < 768) {
+    throw new Error("Unsupported Babyz palette resource.");
+  }
+  const stride = bytes.length >= 1024 ? 4 : 3;
+  const offset = bytes.length === 1032 || bytes.length === 1048 ? bytes.length - 1024 : 0;
+  return Array.from({length: 256}, (_, index) => {
+    const at = offset + index * stride;
+    const r = bytes[at], g = bytes[at + 1], b = bytes[at + 2];
+    return `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${b.toString(16).padStart(2, "0")}`;
+  });
+}
+
+// Hydrate the hosted stock house's live baby form at runtime from an opened `/api/babyz/bundle/`
+// instance (`openBabyzBundle`), combining `BABY.bhd`, all `BABY0..N.bdt` clips from `animations/BABY`,
+// `BABYMASTER.lnz`, `CU.lnz`, stock appearance textures and lightweight `#baby-live` house metadata.
+export async function hydrateBabyLiveFormFromBundle(bundle, baseMeta = null) {
+  if (!bundle?.manifest || typeof bundle.animationModel !== "function") {
+    throw new TypeError("hydrateBabyLiveFormFromBundle requires an opened Babyz bundle.");
+  }
+  const {manifest} = bundle;
+  const masterKey = manifest.ui?.babyMaster ?? "library/BabyzRez/lnz/BABYMASTER.lnz";
+  if (!Object.hasOwn(manifest.files, masterKey)) {
+    throw new Error(`The Babyz bundle has no ${masterKey}.`);
+  }
+  const appearancesMap = manifest.appearances ?? {};
+  const cuKey = appearancesMap.CU ??
+    (Object.hasOwn(manifest.files, "library/BabyzRez/lnz/CU.lnz") ? "library/BabyzRez/lnz/CU.lnz" : null);
+  const formCodes = Object.keys(baseMeta?.appearances?.forms ?? {});
+  const sampleCode = formCodes.find(code => appearancesMap[code] && Object.hasOwn(manifest.files, appearancesMap[code]))
+    ?? Object.keys(appearancesMap).find(code => code !== "CU" && code !== "CR" && code !== "SH" &&
+      Object.hasOwn(manifest.files, appearancesMap[code]))
+    ?? null;
+  const sampleKey = sampleCode ? appearancesMap[sampleCode] : null;
+
+  const [babyAnim, masterLnzText, cuLnzText, sampleAppearanceLnzText, palette] = await Promise.all([
+    bundle.animationModel("BABY"),
+    bundle.text(masterKey),
+    cuKey ? bundle.text(cuKey) : Promise.resolve(""),
+    sampleKey ? bundle.text(sampleKey) : Promise.resolve(""),
+    Array.isArray(baseMeta?.palette) && baseMeta.palette.length
+      ? Promise.resolve(baseMeta.palette)
+      : manifest.ui?.palette && Object.hasOwn(manifest.files, manifest.ui.palette)
+        ? bundle.file(manifest.ui.palette).then(decodeProgramPalette)
+        : Promise.reject(new Error("Babyz live form hydration requires a 256-color room palette.")),
+  ]);
+
+  const dir = readBallzDirectory(babyAnim.header);
+  const cuSections = {
+    ...parseLnzSections(masterLnzText),
+    ...(cuLnzText ? parseLnzSections(cuLnzText) : {}),
+  };
+  const textureRows = parseTextureList(cuSections["texture list"] ?? []);
+  const bitmapByStem = new Map();
+  for (const fileKey of Object.keys(manifest.files)) {
+    if (!fileKey.startsWith("library/BabyzRez/bitmaps/") && !fileKey.startsWith("library/BabyzRez/rt-bitmaps/")) {
+      continue;
+    }
+    const stem = fileKey.replace(/^.*\//, "").replace(/\.[^.]*$/, "").toUpperCase();
+    if (!bitmapByStem.has(stem)) bitmapByStem.set(stem, fileKey);
+  }
+  const textures = new Map();
+  const neededStems = [...new Set(textureRows.map(row => row.name))].filter(stem => bitmapByStem.has(stem));
+  await Promise.all(neededStems.map(async stem => {
+    textures.set(stem, await bundle.file(bitmapByStem.get(stem)));
+  }));
+
+  const getGroupFrames = groupIndex => babyAnim.clips[groupIndex];
+  const rawFrameReader = createRawFrameReader(dir, getGroupFrames);
+  let getCuModifiedPositions = null;
+  const rawForm = buildBabyLiveFormFromRaw({
+    directory: dir,
+    getGroupFrames,
+    rawFrameReader,
+    onModifiedPositions: getter => { getCuModifiedPositions = getter; },
+    masterLnzText,
+    appearanceLnzText: cuLnzText,
+    palette,
+    textures,
+    name: baseMeta?.name ?? "CU",
+    origin: baseMeta?.origin ?? [0, 0],
+    groups: baseMeta?.groups,
+    ballPoints: baseMeta?.ballPoints,
+  });
+
+  if (baseMeta && !Object.hasOwn(baseMeta, "lidColors")) {
+    delete rawForm.lidColors;
+  }
+  if (baseMeta?.clothing !== undefined) rawForm.clothing = baseMeta.clothing;
+  if (baseMeta?.layerScripts !== undefined) rawForm.layerScripts = baseMeta.layerScripts;
+  if (baseMeta?.face !== undefined) rawForm.face = baseMeta.face;
+  if (baseMeta?.appearances) {
+    rawForm.appearances = hydrateBabyAppearancesFromRaw({
+      directory: dir,
+      getGroupFrames,
+      rawFrameReader,
+      getCuModifiedPositions,
+      masterLnzText,
+      cuLnzText,
+      appearanceLnzText: sampleAppearanceLnzText,
+      appearances: baseMeta.appearances,
+      layerPairs: baseMeta.appearances.projection?.geometry?.pairs ?? collectLayerPairs(baseMeta),
+    });
+  }
+  return rawForm;
 }
 
 // Build a live 3D toy, doll, bunny or clothes ballz model directly from a raw v14 BHD directory,

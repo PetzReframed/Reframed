@@ -21,7 +21,8 @@ import {
  browserPictureKeepSlots,
  browserPictureKeptInfo,
 } from '../shared/browser-picture-keep.js';
-import {rebuildNativeApplicationJxl} from '../shared/browser-packet-form.js';
+import {readNativeApplicationJxl, rebuildNativeApplicationJxl} from '../shared/browser-packet-form.js';
+import {unpackBrowserSprite} from '../shared/browser-sprite-package.js';
 import {unpackBrowserSound} from '../shared/browser-sound-flac.js';
 import {unpackBrowserAnimation} from '../shared/browser-animation-package.js';
 
@@ -56,15 +57,43 @@ const latin1 = bytes => {
  return out;
 };
 
+let hostedPictureCodec = null;
+
+function loadHostedPictureCodec() {
+ hostedPictureCodec ??= Promise.all([
+  import('/shared/browser-picture-jxl.js'),
+  import('/shared/browser-picture-keep.js'),
+ ]).then(([jxl, keep]) => ({jxl, keep}), error => {
+  hostedPictureCodec = null;
+  throw error;
+ });
+ return hostedPictureCodec;
+}
+
 async function defaultUnpackPicture(packed, options = {}) {
- const info = browserPictureKeptInfo(packed);
- if (info.width > BROWSER_PICTURE_JXL_LIMITS.side || info.height > BROWSER_PICTURE_JXL_LIMITS.side) {
+ const protocol = new URL(import.meta.url).protocol;
+ const {jxl, keep} = protocol === 'http:' || protocol === 'https:'
+  ? await loadHostedPictureCodec()
+  : {
+   jxl: {
+    BROWSER_PICTURE_JXL_LIMITS,
+    browserPictureJxlUnpackTurns,
+    loadBrowserPictureJxl,
+    readBrowserPictureJxlPackage,
+   },
+   keep: {
+    browserPictureKeeper,
+    browserPictureKeptInfo,
+   },
+  };
+ const info = keep.browserPictureKeptInfo(packed);
+ if (info.width > jxl.BROWSER_PICTURE_JXL_LIMITS.side || info.height > jxl.BROWSER_PICTURE_JXL_LIMITS.side) {
   if (options.signal?.aborted) throw options.signal.reason;
-  await loadBrowserPictureJxl();
+  await jxl.loadBrowserPictureJxl();
   if (options.signal?.aborted) throw options.signal.reason;
-  return browserPictureJxlUnpackTurns(readBrowserPictureJxlPackage(packed), {trusted: true});
+  return jxl.browserPictureJxlUnpackTurns(jxl.readBrowserPictureJxlPackage(packed), {trusted: true});
  }
- return browserPictureKeeper().unpack(packed, options);
+ return keep.browserPictureKeeper().unpack(packed, options);
 }
 
 export function checkBabyzManifest(manifest) {
@@ -301,7 +330,7 @@ export async function openBabyzBundle({
   slots: browserPictureKeepSlots(globalThis.navigator),
  };
 
- async function readFile(name, item) {
+ async function fetchVerifiedBlob(name, item) {
   checkLifetime();
   if (available > 0) available--;
   else {
@@ -324,62 +353,188 @@ export async function openBabyzBundle({
    come.bytes += item.size;
    progressed();
    checkLifetime();
-   const raw = await checked(bytes, item, name, privateBytes);
-   if (item.bytes !== undefined) {
-    try {
-     return {bytes: await rebuildNativeApplicationJxl(raw.bytes, item.bytes, keeper, request)};
-    } catch (error) {
-     checkLifetime();
-     if (!error?.reason) throw error;
-     throw Error(`The Babyz bundle's ${name} does not rebuild its items (${error.reason}).`, {cause: error});
-    }
-   }
-   if (item.picture) {
-    const rebuilt = await unpack(raw.bytes, request);
-    checkLifetime();
-    return await checked(rebuilt, item.picture, name + ' (rebuilt)');
-   }
-   if (item.sound) {
-    let rebuilt = null;
-    try { rebuilt = unpackBrowserSound(raw.bytes, {verify: false}); }
-    catch (error) { if (!error?.reason) throw error; }
-    return await checked(rebuilt, item.sound, name + ' (rebuilt)', true);
-   }
-   if (item.animation) {
-    let rebuilt = null;
-    try { rebuilt = unpackBrowserAnimation(raw.bytes, {verify: false}); }
-    catch (error) { if (!error?.reason) throw error; }
-    return await checked(rebuilt, item.animation, name + ' (rebuilt)', true);
-   }
-   return raw;
+   return await checked(bytes, item, name, privateBytes);
   } finally {
    if (waiting.length) waiting.shift()();
    else available++;
   }
  }
 
+ async function readFile(name, item) {
+  const raw = await fetchVerifiedBlob(name, item);
+  if (item.bytes !== undefined) {
+   try {
+    return {bytes: await rebuildNativeApplicationJxl(raw.bytes, item.bytes, keeper, request)};
+   } catch (error) {
+    checkLifetime();
+    if (!error?.reason) throw error;
+    throw Error(`The Babyz bundle's ${name} does not rebuild its items (${error.reason}).`, {cause: error});
+   }
+  }
+  if (item.picture) {
+   const rebuilt = await unpack(raw.bytes, request);
+   checkLifetime();
+   return await checked(rebuilt, item.picture, name + ' (rebuilt)');
+  }
+  if (item.sound) {
+   let rebuilt = null;
+   try { rebuilt = unpackBrowserSound(raw.bytes, {verify: false}); }
+   catch (error) { if (!error?.reason) throw error; }
+   return await checked(rebuilt, item.sound, name + ' (rebuilt)', true);
+  }
+  if (item.animation) {
+   let rebuilt = null;
+   try { rebuilt = unpackBrowserAnimation(raw.bytes, {verify: false}); }
+   catch (error) { if (!error?.reason) throw error; }
+   return await checked(rebuilt, item.animation, name + ' (rebuilt)', true);
+  }
+  return raw;
+ }
+
  const pendingFiles = new Map();
+ const packetReaders = new Map();
  const packets = new Map();
 
- function packet(name) {
+ function ensurePacketReader(name) {
   const packetsTable = manifest.packets ?? {};
   if (!Object.hasOwn(packetsTable, name)) throw Error(`The Babyz bundle has no packet ${name}.`);
-  let pending = packets.get(name);
+  let pending = packetReaders.get(name);
   if (!pending) {
-   pending = readFile(name, packetsTable[name]).then(read => read.bytes);
-   packets.set(name, pending);
-   pending.catch(() => { if (packets.get(name) === pending) packets.delete(name); });
+   const meta = packetsTable[name];
+   pending = (async () => {
+    const raw = await fetchVerifiedBlob(name, meta);
+    if (meta.bytes === undefined) {
+     return {
+      whole: async () => raw.bytes,
+      slice: async (offset, size) => raw.bytes.slice(offset, offset + size),
+     };
+    }
+    let parsed;
+    try {
+     parsed = readNativeApplicationJxl(raw.bytes, meta.bytes);
+    } catch (error) {
+     checkLifetime();
+     if (!error?.reason) throw error;
+     throw Error(`The Babyz bundle's ${name} does not rebuild its items (${error.reason}).`, {cause: error});
+    }
+    const literals = [];
+    const placeByOffset = new Map();
+    let from = parsed.rest, at = 0;
+    for (const place of parsed.places) {
+     if (place.offset > at) {
+      const span = place.offset - at;
+      literals.push({start: at, end: place.offset, formOffset: from});
+      from += span;
+     }
+     placeByOffset.set(place.offset, place);
+     at = place.offset + place.length;
+    }
+    if (meta.bytes > at) {
+     literals.push({start: at, end: meta.bytes, formOffset: from});
+    }
+    const decodedPackages = new Map();
+    let rebuiltWhole = null;
+
+    function unpackPackage(pkgIndex, expectedLength) {
+     let job = decodedPackages.get(pkgIndex);
+     if (!job) {
+      const range = parsed.packages[pkgIndex];
+      const packed = raw.bytes.subarray(range.start, range.end);
+      job = (async () => {
+       let out;
+       try {
+        if (range.kind === 0) out = await keeper.unpack(packed, request);
+        else if (range.kind === 1) out = unpackBrowserSprite(packed, {verify: false});
+        else if (range.kind === 2) out = unpackBrowserSound(packed, {verify: false});
+        else if (range.kind === 3) out = unpackBrowserAnimation(packed, {verify: false});
+       } catch (error) {
+        checkLifetime();
+        if (!error?.reason) throw error;
+        throw Error(`The Babyz bundle's ${name} does not rebuild its items (${error.reason}).`, {cause: error});
+       }
+       checkLifetime();
+       if (!(out instanceof Uint8Array) || out.length !== expectedLength) {
+        throw Error(`The Babyz bundle's ${name} does not rebuild its items (picture).`);
+       }
+       return out;
+      })();
+      decodedPackages.set(pkgIndex, job);
+      job.catch(() => { if (decodedPackages.get(pkgIndex) === job) decodedPackages.delete(pkgIndex); });
+     }
+     return job;
+    }
+
+    function findLiteral(offset, end) {
+     let low = 0, high = literals.length - 1;
+     while (low <= high) {
+      const mid = (low + high) >> 1;
+      const seg = literals[mid];
+      if (offset < seg.start) high = mid - 1;
+      else if (offset >= seg.end) low = mid + 1;
+      else return end <= seg.end ? seg : null;
+     }
+     return null;
+    }
+
+    function buildWhole() {
+     if (rebuiltWhole) return Promise.resolve(rebuiltWhole);
+     let job = packets.get(name);
+     if (!job) {
+      job = (async () => {
+       try {
+        const bytes = await rebuildNativeApplicationJxl(raw.bytes, meta.bytes, keeper, request);
+        rebuiltWhole = bytes;
+        return bytes;
+       } catch (error) {
+        checkLifetime();
+        if (!error?.reason) throw error;
+        throw Error(`The Babyz bundle's ${name} does not rebuild its items (${error.reason}).`, {cause: error});
+       }
+      })();
+      packets.set(name, job);
+      job.catch(() => { if (packets.get(name) === job) packets.delete(name); });
+     }
+     return job;
+    }
+
+    async function slice(offset, size) {
+     if (rebuiltWhole) return rebuiltWhole.slice(offset, offset + size);
+     const place = placeByOffset.get(offset);
+     if (place && place.length === size) {
+      const bytes = await unpackPackage(place.package, place.length);
+      return bytes.slice();
+     }
+     const seg = findLiteral(offset, offset + size);
+     if (seg) {
+      const pos = seg.formOffset + (offset - seg.start);
+      return raw.bytes.slice(pos, pos + size);
+     }
+     const whole = await buildWhole();
+     return whole.slice(offset, offset + size);
+    }
+
+    return {whole: buildWhole, slice};
+   })();
+   packetReaders.set(name, pending);
+   pending.catch(() => { if (packetReaders.get(name) === pending) packetReaders.delete(name); });
   }
   return pending;
+ }
+
+ async function packet(name) {
+  const reader = await ensurePacketReader(name);
+  return reader.whole();
  }
 
  async function verifiedFile(name) {
   checkLifetime();
   const item = row(name);
   if (item.packet !== undefined) {
-   const whole = await packet(item.packet);
+   const reader = await ensurePacketReader(item.packet);
    checkLifetime();
-   return checked(whole.slice(item.offset, item.offset + item.size), item, name, true);
+   const part = await reader.slice(item.offset, item.size);
+   checkLifetime();
+   return checked(part, item, name, true);
   }
   const rebuilt = item.picture ?? item.sound ?? item.animation;
   const key = item.file + ':' + item.size + (rebuilt ? ':' + rebuilt.sha256 + ':' + rebuilt.size : '');
