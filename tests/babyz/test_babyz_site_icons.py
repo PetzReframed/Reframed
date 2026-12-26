@@ -81,11 +81,13 @@ class BabyzSiteIconTests(unittest.TestCase):
         self.assertEqual([(entry[0], entry[1]) for entry, _ in windows], [(n, n) for n in (16, 32, 48, 96, 192)])
         for (entry, data), (_, reference) in zip(windows, read_container(expected['babyz.ico'], 1)):
             size = entry[0]
-            check_frame(data, size, {16: 1, 32: 2}.get(size, 10 * (size // 48)))
+            check_frame(data, size, {16: 1, 32: 2}.get(size, 8 * (size // 48)))
             self.assertEqual(png_pixels(data), png_pixels(reference))
         large = files['babyz.png']
-        check_frame(large, 512, 88)
+        check_frame(large, 512, 80)
         self.assertEqual(png_pixels(large), png_pixels(expected['babyz.png']))
+        check_frame((ICONS / 'icon-192.png').read_bytes(), 192, 32)
+        check_frame((ICONS / 'icon-512.png').read_bytes(), 512, 80)
         mac = files['babyz.icns']
         self.assertEqual(struct.unpack_from('>4sI4sI', mac), (b'icns', len(mac), b'ic09', len(mac) - 8))
         self.assertEqual(mac[16:], large)

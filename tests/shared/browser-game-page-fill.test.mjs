@@ -3,7 +3,21 @@ import assert from 'node:assert/strict';
 import {createBrowserGameFrame,browserOptionsKept} from '../../web/shared/browser-game-page.js';
 
 function documentModel(){
- const node=tag=>({tag,style:{setProperty(){}},dataset:{},children:[],setAttribute(){},append(...nodes){this.children.push(...nodes);}});
+ const node=tag=>{
+  const props=new Map();
+  return{
+   tag,
+   style:{
+    setProperty(k,v){props.set(k,v);},
+    removeProperty(k){props.delete(k);},
+    getPropertyValue(k){return props.get(k)??'';},
+   },
+   dataset:{},
+   children:[],
+   setAttribute(k,v){this[k]=v;},
+   append(...nodes){this.children.push(...nodes);},
+  };
+ };
  return{defaultView:{},createElement:node};
 }
 const t=key=>key;
@@ -51,4 +65,100 @@ test('a game\'s options are kept where the site\'s storage takes a write, and th
  assert.equal(browserOptionsKept(()=>({...storage,setItem(){throw Object.assign(Error('full'),{name:'QuotaExceededError'});}}),'k'),false);
  // A storage that took the write keeps options, whatever becomes of the probe's removal.
  assert.equal(browserOptionsKept(()=>({...storage,removeItem(){throw Error('no');}}),'k'),true);
+});
+
+test('a game frame with a loading picture keeps spinner and label first and switches between splash and compact modes',()=>{
+ const doc=documentModel();
+ doc.adoptedStyleSheets=[];
+ doc.defaultView.CSSStyleSheet=class{replaceSync(css){this.css=css;}};
+ const frame=createBrowserGameFrame(doc,{t,gameLabel:'Game',loadingPicture:'/petz/loading.jxl',loadingBarBottom:'5.8%',loadingBarInset:'6.5%'});
+ assert.equal(frame.start.dataset.runSplash,'true');
+ assert.equal(frame.start.dataset.runBarLabel,'Load');
+ assert.equal(frame.start['aria-label'],'action.run');
+ assert.equal(frame.start.children.length,0);
+ assert.equal(frame.start.style.getPropertyValue('--loading-bar-bottom'),'5.8%');
+ assert.equal(frame.start.style.getPropertyValue('--loading-bar-inset'),'6.5%');
+ const [spinner,label,picture,bar]=frame.progress.children;
+ assert.equal(spinner,frame.spinner);
+ assert.equal(label,frame.label);
+ assert.equal(picture.tag,'canvas');
+ assert.equal(picture.dataset.loadingSrc,'/petz/loading.jxl');
+ assert.equal(bar.className,'petz-loading-bar');
+ assert.equal(frame.progress.style.getPropertyValue('--loading-bar-bottom'),'5.8%');
+ assert.equal(frame.progress.style.getPropertyValue('--loading-bar-inset'),'6.5%');
+ assert.equal(frame.overlay.style.zIndex,'1');
+ frame.setLoading('Loading…',{splash:true,fraction:0.42});
+ assert.equal(frame.progress.hidden,false);
+ assert.equal(frame.label.textContent,'Loading…');
+ assert.equal(frame.progress.dataset.loadingMode,'splash');
+ assert.equal(frame.progress.dataset.loadingProgress,'determinate');
+ assert.equal(frame.progress.style.getPropertyValue('--loading-progress'),'0.42');
+ assert.equal(frame.overlay.style.zIndex,'1');
+ assert.equal(frame.overlay.style.justifyContent,'center');
+ frame.setLoading('Starting…',{splash:true,fraction:null});
+ assert.equal(frame.progress.dataset.loadingProgress,'indeterminate');
+ assert.equal(frame.progress.style.getPropertyValue('--loading-progress'),'');
+ frame.setLoading('Building Family Room…',{splash:false,bottom:true});
+ assert.equal(frame.progress.dataset.loadingMode,'compact');
+ assert.equal(frame.overlay.style.zIndex,'20');
+ assert.equal(frame.overlay.style.justifyContent,'flex-end');
+ frame.runFace();
+ assert.equal(frame.overlay.style.zIndex,'1');
+});
+
+test('decoded loading pictures are cached by source ETag in CacheStorage so reloads skip the JXL codec',async()=>{
+ const store=new Map();
+ const cache={
+  async match(url){return store.get(url);},
+  async put(url,resp){store.set(url,resp);},
+ };
+ const makeDoc=(etag)=>{
+  const doc=documentModel();
+  let drawn=0,put=0,blobUrls=[];
+  const origCreate=doc.createElement;
+  doc.createElement=tag=>{
+   const el=origCreate(tag);
+   if(tag==='canvas')el.getContext=()=>({putImageData(){put++;},drawImage(){drawn++;}});
+   return el;
+  };
+  doc.defaultView={
+   fetch:async()=>new Response(new Uint8Array([1,2,3,4]),{status:200,headers:{etag}}),
+   caches:{async open(){return cache;}},
+   Blob,Response,ImageData:class{constructor(d,w,h){this.data=d;this.width=w;this.height=h;}},
+   URL:{createObjectURL:blob=>{const u=`blob:test-${blobUrls.length}-${blob.type}`;blobUrls.push(u);return u;},revokeObjectURL(){}},
+   Image:class{
+    set src(v){this._src=v;this.naturalWidth=2;this.naturalHeight=2;queueMicrotask(()=>this.onload?.());}
+    decode(){return Promise.resolve();}
+   },
+  };
+  return{doc,stats:()=>({drawn,put,blobUrls})};
+ };
+ let keeperCalls=0;
+ const keeper=async()=>({chosen:async()=>{keeperCalls++;return{width:2,height:2,rgba:new Uint8Array(16).fill(255)};}});
+ const url1='/test-cache-a/loading.jxl';
+ const a=makeDoc('"etag-v1"');
+ const f1=createBrowserGameFrame(a.doc,{t,gameLabel:'Game',loadingPicture:url1,loadPictureKeeper:keeper});
+ for(let i=0;i<20&&f1.start.dataset.runSplashLoaded!=='true';i++)await new Promise(r=>setTimeout(r,5));
+ assert.equal(f1.start.dataset.runSplashLoaded,'true');
+ assert.equal(keeperCalls,1);
+ assert.equal(a.stats().put,1);
+ assert.ok(store.has(url1));
+ assert.equal(store.get(url1).headers.get('X-Reframed-Source-Tag'),'"etag-v1"');
+ // Simulate a fresh reload by seeding the cache entry under a fresh URL not in decodedLoadingPictures Map.
+ const url2='/test-cache-b/loading.jxl';
+ store.set(url2,store.get(url1));
+ const b=makeDoc('"etag-v1"');
+ const f2=createBrowserGameFrame(b.doc,{t,gameLabel:'Game',loadingPicture:url2,loadPictureKeeper:keeper});
+ for(let i=0;i<20&&f2.start.dataset.runSplashLoaded!=='true';i++)await new Promise(r=>setTimeout(r,5));
+ assert.equal(f2.start.dataset.runSplashLoaded,'true');
+ assert.equal(keeperCalls,1,'warm CacheStorage hit must not invoke the JXL codec worker');
+ assert.equal(b.stats().drawn,1);
+ // Changing the ETag must invalidate the cached BMP and re-decode the updated JXL.
+ const url3='/test-cache-c/loading.jxl';
+ store.set(url3,store.get(url1));
+ const c=makeDoc('"etag-v2"');
+ const f3=createBrowserGameFrame(c.doc,{t,gameLabel:'Game',loadingPicture:url3,loadPictureKeeper:keeper});
+ for(let i=0;i<20&&f3.start.dataset.runSplashLoaded!=='true';i++)await new Promise(r=>setTimeout(r,5));
+ assert.equal(f3.start.dataset.runSplashLoaded,'true');
+ assert.equal(keeperCalls,2,'ETag change must re-decode the updated JXL');
 });

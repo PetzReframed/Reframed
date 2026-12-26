@@ -67,6 +67,7 @@ class BabyzDesktopPayloadTests(unittest.TestCase):
                 self.assertEqual((payload / 'babyz' / 'assets' / name).read_bytes(), data)
             self.assertFalse((payload / 'babyz' / 'private.baby').exists())
             self.assertTrue((payload / 'babyz' / 'icons' / 'icon-192.png').is_file())
+            self.assertTrue((payload / 'babyz' / 'loading.jxl').is_file())
             self.assertTrue((payload / 'favicon.ico').is_file())
 
             # Shared modules are included without Petz-only helpers and with materialized i18n.

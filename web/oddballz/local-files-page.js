@@ -113,7 +113,7 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
  const control=doc.getElementById('oddballz-local-files'),container=doc.getElementById('oddballz-window')?.parentElement;
  if(!control||!container?.ownerDocument||typeof open!=='function')return null;
  // Every Pop Box of the playpen (toy-copies.js): the stage's one, and its copies where it has any.
- const tunes=()=>world.openPopBoxTuneSelection?.()??null,boxes=()=>oddballzCopiesOf(world,20)??(world.jack?[world.jack]:[]);
+ const tunes=()=>world?.openPopBoxTuneSelection?.()??null,boxes=()=>world?(oddballzCopiesOf(world,20)??(world.jack?[world.jack]:[])):[];
  const same=(a,b)=>a.toUpperCase()===b.toUpperCase();
  const boxed=error=>error?.name==='LocalFileError'?error:new LocalFileError('song-box',String(error?.message??error));
  // The ticked palette, by its file name (null: none, the game's own colours), kept as it changes: the next start of
@@ -156,7 +156,7 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
    return rows.sort((a,b)=>a.name.localeCompare(b.name,'en',{sensitivity:'base'})||(a.id<b.id?-1:1));
   }
   // Egg Profiles: the crate's eggs in the tray's order, each with where it is.
-  const profileEntries=()=>oddballzEggProfileRows(world,t).map(({egg,key,label})=>({id:'egg:'+key,key:'egg:'+key,name:label,egg,size:0,status:world.crate.out.some(out=>out.tray===egg.tray&&out.slot+1===egg.slot)?'out':'tray',waiting:false,current:false,failed:null}));
+  const profileEntries=()=>world?oddballzEggProfileRows(world,t).map(({egg,key,label})=>({id:'egg:'+key,key:'egg:'+key,name:label,egg,size:0,status:world.crate.out.some(out=>out.tray===egg.tray&&out.slot+1===egg.slot)?'out':'tray',waiting:false,current:false,failed:null})):[];
   // Palettes: the store's, the ticked one on and the others off; one waits while its tick is not the running game's.
   const paletteEntries=()=>p.rows.filter(row=>row.folder===PALETTES).map(record=>{const on=palette!==null&&same(record.name,palette);return{id:'own:'+record.key,key:record.key,name:record.name,size:record.size,status:'own',off:!on,waiting:on!==(shown!==null&&same(record.name,shown)),current:false,failed:null};});
   // Skinz and Toyz: the player's pictures, each in the place of the game's of its name; then the game's other pictures.
@@ -281,7 +281,7 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
     if(pictured(found.folder)){await addPicture(found,conflicts);return;}
     throw new LocalFileError('unknown');
    }
-   const blocked=oddballzEggProfileBlocked(world);if(blocked)throw new LocalFileError('profile-'+blocked);
+   const blocked=world?oddballzEggProfileBlocked(world):'unavailable';if(blocked)throw new LocalFileError('profile-'+blocked);
    if(given.length>ODDBALLZ_EGG_PROFILE_MAX_BYTES)throw new LocalFileError('profile-large');
    let profile;try{profile=readOddballzEggProfile(given);}catch(error){throw new LocalFileError('profile-invalid',String(error?.message??error));}
    if(!target?.egg)throw new LocalFileError('profile-target');
@@ -297,7 +297,7 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
     p.folder=found.folder;p.chosen='own:'+localFileKey(found.folder,found.name);
     return;
    }
-   const blocked=oddballzEggProfileBlocked(world);if(blocked)throw new LocalFileError('profile-'+blocked);
+   const blocked=world?oddballzEggProfileBlocked(world):'unavailable';if(blocked)throw new LocalFileError('profile-'+blocked);
    try{await importOddballzEggProfile(world,found.egg,found.profile,win);}
    catch(error){if(!(error instanceof OddballzEggVisitDateConflict))try{onError(error);}catch{}throw new LocalFileError(error instanceof OddballzEggVisitDateConflict?'profile-date':'profile-save');}
    result('replaced',found.name,t('oddballz.localFiles.result.profile',{name:found.name,egg:found.label}),{folder:PROFILES,ready:true});
@@ -331,7 +331,7 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
   }
   // The saved ticks follow a song: names leaves the list or joins it for each name of changes (storage.js
   // writePopBoxSelection). A failure leaves the file as it was stored and is told to the page, as Petz 5's.
-  async function ticks(names,changes){try{await world.scene.writePopBoxSelection?.(names,changes);}catch(reason){try{onError(reason);}catch{}}}
+  async function ticks(names,changes){try{await world?.scene?.writePopBoxSelection?.(names,changes);}catch(reason){try{onError(reason);}catch{}}}
   // A palette's rename and delete: the tick goes with the renamed palette, and the ticked palette deleted leaves
   // none ticked. The running playpen keeps its colours: a deleted palette it has is gone from its next start.
   const running=entry=>shown!==null&&same(entry.name,shown);
@@ -434,7 +434,7 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
  let copyButton=null;
  const panel=createLocalFilesWindow({container,tree:createFileManagerFolders({storage,game:'oddballz'}),tool:toolbarDoc=>copyButton=classicPushButton(toolbarDoc,t('oddballz.localFiles.action.copy')),folders:ODDBALLZ_LOCAL_FILE_FOLDERS,bounds:{fileBytes:LOCAL_FILE_LIMITS.fileBytes,nameLength:NAME_LENGTH},
   openStore:async()=>oddballzLocalFilesWindowStore(open),download,reload:false,refusal:oddballzLocalFilesRefusal,session,introKey:globalThis.__REFRAMED_DESKTOP_RESOURCES__===true?'localFiles.desktopIntro':'oddballz.localFiles.intro',i18n:{t,list},onError});
- control.addEventListener('click',()=>{if(!panel.isOpen)void panel.open();});
+ control.addEventListener('click',()=>{if(!panel.isOpen)void panel.open();},{signal});
  signal?.addEventListener('abort',()=>panel.close());
  control.hidden=false;
  return panel;

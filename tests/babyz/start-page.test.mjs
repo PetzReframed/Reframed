@@ -377,6 +377,15 @@ test("start page stays idle until Run is clicked, then streams payload and mount
   assert.equal(h.doc.getElementById("house-backup-now"), null);
   assert.equal(h.doc.getElementById("house-fullscreen"), null);
   assert.ok(h.doc.getElementById("house-files"));
+  const headings = h.doc.getElementById("house-toolbar").querySelectorAll("button")
+    .filter(b => b.getAttribute("popovertarget") && !b.hidden).map(b => b.textContent);
+  assert.deepEqual(headings, ["File", "Options", "Web"]);
+  const settingsItems = h.doc.getElementById("house-settings").querySelectorAll("button")
+    .filter(b => !b.hidden).map(b => b.textContent);
+  assert.deepEqual(settingsItems, ["Online Options..."]);
+  const webItems = h.doc.getElementById("house-web-menu").querySelectorAll("button")
+    .filter(b => !b.hidden).map(b => b.textContent);
+  assert.deepEqual(webItems, ["Reframed", "GitHub", "Discord"]);
 
   const ok = await session.start({automatic: false});
   assert.equal(ok, true);
@@ -407,6 +416,14 @@ test("auto-starts on desktop builds and preserves desktop-injected toolbar and m
   const session = mountBabyzStartPage(h.doc, {fetch: delayedFetch, importModule: h.importModule});
 
   assert.equal(session.snapshot().phase, "loading");
+  const status = h.doc.getElementById("babyz-start-host").querySelectorAll("p")
+    .find(p => p.getAttribute("role") === "status" && !p.dataset.gameStatus);
+  assert.ok(status);
+  assert.equal(status.dataset.loadingMode, "splash");
+  const picture = status.children.find(child => child.className === "petz-loading-picture");
+  assert.ok(picture);
+  assert.equal(picture.tagName, "CANVAS");
+  assert.equal(picture.dataset.loadingSrc, "/babyz/loading.jxl");
   const exit = h.doc.createElement("button");
   exit.id = "babyz-desktop-exit";
   h.doc.getElementById("house-files").append(exit);

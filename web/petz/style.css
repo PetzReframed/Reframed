@@ -181,6 +181,8 @@ body.game-window{background:#202020;color:#222}
 #bootstrap-status{position:fixed;left:50%;top:min(387px,calc(100vh - 40px));transform:translate(-50%,-50%);margin:0;width:max-content;max-width:min(560px,calc(100vw - 32px));text-align:center}
 @media (max-width:1055.98px){#bootstrap-status{left:calc(8px + min(512px,(100vw - 16px) / 2,(100vh - 72px) * 0.6900));top:calc(8px + min(371px,(100vw - 16px) * 0.3623,(100vh - 72px) / 2))}}
 @media (max-width:1055.98px) and (any-pointer:coarse) and (orientation:landscape){#bootstrap-status{left:calc(8px + min(512px,(100vw - 172px) / 2,(100vh - 16px) * 0.6900));top:calc(8px + min(371px,(100vw - 172px) * 0.3623,(100vh - 16px) / 2))}}
+/* Port: the Reframed loading picture stays up through startup in place of the original splash dialog. */
+[data-native-splash-dialog="true"]{visibility:hidden!important;pointer-events:none!important}
 /* Port: the start-up Intro pages minimize the main window, as the original does; its taskbar-style restore button (window.restore_minimized) is not shown while an Intro page is open. */
 body:has([role=dialog]:is([data-native-dialog-id="2006"],[data-native-dialog-id="2007"],[data-native-dialog-id="2000"])) [data-native-taskbar-button]{display:none!important}
 

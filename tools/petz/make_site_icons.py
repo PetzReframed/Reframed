@@ -41,6 +41,7 @@ COLOURS = {'B': (0, 0, 0), 'C': (0, 0, 128), 'D': (0, 0, 255), 'F': (128, 0, 0),
 BLACK, YELLOW, OLIVE, WHITE = (0, 0, 0), (255, 255, 0), (128, 128, 0), (255, 255, 255)
 BACKGROUNDS = {'teal': (0, 128, 128), 'dark': (43, 45, 49), 'navy': (20, 24, 60)}
 P = 28  # the paw is 28 x 28
+FRAME = 44  # shared with Oddballz and Babyz (32-pixel symbols + 1 clear pixel + 5-pixel frame on each side)
 assert len(PAW) == P and all(len(row) == P for row in PAW)
 
 
@@ -80,8 +81,11 @@ def frame(g):
 
 
 def framed(symbol=PAW_PIXELS):
-    """40 x 40: the frame, one clear pixel, then the 28-pixel symbol."""
-    return symbol_at(frame(P + 12), 6, symbol)
+    """44 x 44: the frame shared across all three games, with the symbol centred inside."""
+    size = len(symbol)
+    offset = (FRAME - size) // 2
+    assert size <= FRAME - 12 and (FRAME - size) % 2 == 0
+    return symbol_at(frame(FRAME), offset, symbol)
 
 
 def small(symbol=PAW_PIXELS):
@@ -136,11 +140,11 @@ def ico(images):
 
 def main():
     out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
-    for name, colour in BACKGROUNDS.items(): (out / f'logo-512-{name}.png').write_bytes(png(exact(ART, 512, 9, colour)))
+    for name, colour in BACKGROUNDS.items(): (out / f'logo-512-{name}.png').write_bytes(png(exact(ART, 512, 8, colour)))
     png48 = png(exact(ART, 48, 1)); (out / 'icon-48.png').write_bytes(png48)
     (out / 'icon-96.png').write_bytes(png(exact(ART, 96, 2)))
     (out / 'icon-192.png').write_bytes(png(exact(ART, 192, 4)))
-    (out / 'icon-512.png').write_bytes(png(exact(ART, 512, 12)))
+    (out / 'icon-512.png').write_bytes(png(exact(ART, 512, 11)))
     png16, png32 = png(tiny()), png(exact(small(), 32, 1))
     (out / 'favicon-16.png').write_bytes(png16); (out / 'favicon-32.png').write_bytes(png32)
     (out / 'favicon.ico').write_bytes(ico([(16, png16), (32, png32), (48, png48)]))
