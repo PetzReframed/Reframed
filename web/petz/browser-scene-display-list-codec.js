@@ -5,8 +5,10 @@
 
 import {buildFurLookup} from './browser-scene-display-list-capture.js';
 
-const SENDER_CACHE_LIMIT=64;
-const RECEIVER_CACHE_LIMIT=128;
+const SENDER_CACHE_LIMIT=256;
+const RECEIVER_CACHE_LIMIT=512;
+const ENDPOINT_RING_SIZE=512;
+const ENDPOINT_RING_MASK=ENDPOINT_RING_SIZE-1;
 
 function rememberBounded(set,id,limit=SENDER_CACHE_LIMIT){
  if(set.has(id))return;
@@ -183,19 +185,28 @@ export function createBallzScenePoseSender(){
   const a=scenePose.a,b=scenePose.b;
   const seq=nextSeq++;
   let aFrom=0,packedA=a;
-  if(prev&&a&&(seq-prev.seq)<RECEIVER_CACHE_LIMIT&&a.count===prev.count&&
+  if(prev&&a&&(seq-prev.seq)<ENDPOINT_RING_SIZE&&a.count===prev.count&&
      ((immutable&&a.frame===prev.frame)||bytesEqual(a.frame,prev.frame))&&
      ((immutable&&a.points===prev.points)||bytesEqual(a.points,prev.points))){
    aFrom=prev.seq;
    packedA={bounds:a.bounds,count:a.count};
   }
   if(b){
-   setBounded(lastEndpointByActor,actorKey,{
-    seq,
-    frame:immutable?b.frame:b.frame.slice(),
-    points:immutable?b.points:b.points.slice(),
-    count:b.count
-   },SENDER_CACHE_LIMIT);
+   const nextFrame=immutable?b.frame:b.frame.slice();
+   const nextPoints=immutable?b.points:b.points.slice();
+   if(prev!==undefined){
+    prev.seq=seq;prev.frame=nextFrame;prev.points=nextPoints;prev.count=b.count;
+    if(lastEndpointByActor.size>=SENDER_CACHE_LIMIT){
+     lastEndpointByActor.delete(actorKey);
+     lastEndpointByActor.set(actorKey,prev);
+    }
+   }else{
+    if(lastEndpointByActor.size>=SENDER_CACHE_LIMIT){
+     const oldest=lastEndpointByActor.keys().next().value;
+     lastEndpointByActor.delete(oldest);
+    }
+    lastEndpointByActor.set(actorKey,{seq,frame:nextFrame,points:nextPoints,count:b.count});
+   }
   }
 
   return {
@@ -224,7 +235,10 @@ export function createBallzScenePoseSender(){
 export function createBallzScenePoseReceiver(){
  const lutsById=new Map(),topologiesById=new Map(),variantsById=new Map();
  const furBindingsById=new Map(),lineFuzzById=new Map(),palettesById=new Map(),colorMapsById=new Map();
- const endpointsBySeq=new Map();
+ const endpointSeqs=new Float64Array(ENDPOINT_RING_SIZE);
+ const endpointFrames=new Array(ENDPOINT_RING_SIZE).fill(null);
+ const endpointPoints=new Array(ENDPOINT_RING_SIZE).fill(null);
+ let endpointOverflow=null;
 
  return function unpackScenePose(packed){
   if(!packed)return null;
@@ -279,12 +293,32 @@ export function createBallzScenePoseReceiver(){
 
   let a=packed.a;
   if(packed.aFrom){
-   const prev=endpointsBySeq.get(packed.aFrom);
-   if(!prev)return null;
-   a={bounds:packed.a.bounds,frame:prev.frame,points:prev.points,count:packed.a.count};
+   const aSeq=packed.aFrom;
+   if(Number.isInteger(aSeq)&&aSeq>0){
+    const slot=aSeq&ENDPOINT_RING_MASK;
+    if(endpointSeqs[slot]===aSeq){
+     a={bounds:packed.a.bounds,frame:endpointFrames[slot],points:endpointPoints[slot],count:packed.a.count};
+    }else{
+     const prev=endpointOverflow?.get(aSeq);
+     if(!prev)return null;
+     a={bounds:packed.a.bounds,frame:prev.frame,points:prev.points,count:packed.a.count};
+    }
+   }else{
+    const prev=endpointOverflow?.get(aSeq);
+    if(!prev)return null;
+    a={bounds:packed.a.bounds,frame:prev.frame,points:prev.points,count:packed.a.count};
+   }
   }
   if(packed.seq&&packed.b){
-   setBounded(endpointsBySeq,packed.seq,{frame:packed.b.frame,points:packed.b.points});
+   const bSeq=packed.seq;
+   if(Number.isInteger(bSeq)&&bSeq>0){
+    const slot=bSeq&ENDPOINT_RING_MASK;
+    endpointSeqs[slot]=bSeq;
+    endpointFrames[slot]=packed.b.frame;
+    endpointPoints[slot]=packed.b.points;
+   }else{
+    setBounded(endpointOverflow??=new Map(),bSeq,{frame:packed.b.frame,points:packed.b.points});
+   }
   }
 
   return {

@@ -12,8 +12,8 @@ import {isNativeSouthSeasAreaTable} from './native-south-seas-construction.js';
 import {isNativeSalonAreaTable} from './native-salon-construction.js';
 import {isNativeBeachAreaTable} from './native-beach-construction.js';
 import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js';
-import {nativeRuntimeMemoryFor,nativeRuntimePointerSlots,nativeRuntimePointerKey} from '../shared/native-runtime-memory.js';
-import {createNativeActorStorage,nativePlainHeapRecord} from './native-actor-storage.js';
+import {nativeRuntimeMemoryFor,nativeRuntimeOptionalOwner,nativeRuntimePointerSlots,nativeRuntimePointerKey,nativeRuntimeSpan} from '../shared/native-runtime-memory.js';
+import {createNativeActorStorage,nativeActorStorageExecution,nativePlainHeapRecord,nativeHeapRecordHasDirectFields} from './native-actor-storage.js';
 import {nativeOberonSceneReferences} from './native-oberon-construction.js';
 import {castNativeStartupArea} from './native-pet-startup-world-references.js';
 import {createNativeHostObjectSaving,NATIVE_HOST_SAVE_PROPERTIES} from './native-host-object-saving.js';
@@ -61,6 +61,98 @@ import {nativeCoalColor} from './native-coal.js';
 // s equal expected[k..k+36], read in that order by literal names (a computed
 // name at this site is a megamorphic keyed load).
 const LITERAL_PROPERTIES=Object.freeze(Array.from({length:37},(_,i)=>`field${(0x3ac4+i*4).toString(16)}`));
+const TYPED_ARRAY_LENGTH=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype),'length').get;
+const CHILD_SCAN_FIELDS=Object.freeze(['field0','flag1c8']),FLAG1C8_ONLY=Object.freeze(['flag1c8']);
+const FIELD0_ONLY=Object.freeze(['field0']),FIELD3C38_ONLY=Object.freeze(['field3c38']),FIELD110_ONLY=Object.freeze(['field110']);
+const REGISTRY_ACTOR_FIELDS=Object.freeze(['field0','field3c38']);
+const REGISTRY_HOST_FIELDS=Object.freeze(['field0','flag8']),FLAG8_ONLY=Object.freeze(['flag8']);
+const HOST_LIST_FIELDS=Object.freeze(['field110','field114']),HOST_COUNT_ONLY=Object.freeze(['field114']);
+const directChildren=new WeakMap();
+function getDirectChildSpan(heap,child){
+ if(!child||typeof child!=='object')return null;
+ let entry=directChildren.get(child);
+ if(entry!==undefined){
+  if(!entry.span.life.freed&&entry.span.memory===heap&&entry.span.direct()&&
+     TYPED_ARRAY_LENGTH.call(entry.raw)>=0x1c9&&
+     Object.getOwnPropertyDescriptor(child,'execution')?.value===entry.s&&
+     nativeHeapRecordHasDirectFields(entry.s,CHILD_SCAN_FIELDS)&&
+     nativeHeapRecordHasDirectFields(entry.s,FLAG1C8_ONLY,true)&&
+     !nativeHeapRecordHasDirectFields(entry.s,FIELD0_ONLY,true))return entry.span;
+  return null;
+ }
+ const s=nativeActorStorageExecution(child);
+ if(!s||nativeRuntimeMemoryFor(child)!==heap)return null;
+ const raw=nativeRuntimeOptionalOwner(heap,child);
+ if(!(raw instanceof Uint8Array))return null;
+ const backing=Object.getOwnPropertyDescriptor(s,'backing')?.value;
+ if(!(backing instanceof Uint8Array)||backing.buffer!==raw.buffer||backing.byteOffset!==raw.byteOffset||backing.byteLength<0x1c9)return null;
+ const span=nativeRuntimeSpan(raw);
+ if(!span||span.life.freed||span.memory!==heap||!span.direct()||(raw.byteOffset&3)!==0||span.length<0x1c9)return null;
+ if(!nativeHeapRecordHasDirectFields(s,CHILD_SCAN_FIELDS)||!nativeHeapRecordHasDirectFields(s,FLAG1C8_ONLY,true)||nativeHeapRecordHasDirectFields(s,FIELD0_ONLY,true))return null;
+ entry={raw,s,span};
+ directChildren.set(child,entry);
+ return span;
+}
+function attachRegistryPlaceSpan(heap,pointer,actor,s,host,table,place){
+ if(pointer!==actor||nativeActorStorageExecution(pointer)!==s)return;
+ const raw=heap.owner(pointer);
+ if(!(raw instanceof Uint8Array)||(raw.byteOffset&3)!==0||TYPED_ARRAY_LENGTH.call(raw)<0x3c6c)return;
+ const span=nativeRuntimeSpan(raw);
+ if(!span||span.life.freed||span.memory!==heap||!span.direct()||span.length<0x3c6c)return;
+ const sBack=Object.getOwnPropertyDescriptor(s,'backing')?.value;
+ if(!(sBack instanceof Uint8Array)||sBack.buffer!==raw.buffer||sBack.byteOffset!==raw.byteOffset||sBack.byteLength<0x3c6c)return;
+ if(Object.getOwnPropertyDescriptor(s,'field3430')?.value!==host)return;
+ const hBack=Object.getOwnPropertyDescriptor(host,'backing')?.value;
+ if(!(hBack instanceof Uint8Array)||hBack.buffer!==raw.buffer||hBack.byteOffset!==raw.byteOffset+0x3430||hBack.byteLength<0x21c)return;
+ const nameBytes=Object.getOwnPropertyDescriptor(host,'field9')?.value;
+ if(!(nameBytes instanceof Uint8Array)||nameBytes.buffer!==raw.buffer||nameBytes.byteOffset!==raw.byteOffset+0x3439||nameBytes.byteLength!==256)return;
+ if(!nativeHeapRecordHasDirectFields(s,REGISTRY_ACTOR_FIELDS)||nativeHeapRecordHasDirectFields(s,FIELD0_ONLY,true)||nativeHeapRecordHasDirectFields(s,FIELD3C38_ONLY,true))return;
+ if(!nativeHeapRecordHasDirectFields(host,REGISTRY_HOST_FIELDS)||!nativeHeapRecordHasDirectFields(host,FLAG8_ONLY,true)||nativeHeapRecordHasDirectFields(host,FIELD0_ONLY,true))return;
+ place.span=span;place.owner=raw;place.offset=0x3430;place.hostNameBytes=nameBytes;
+ if(table&&typeof table==='object'&&Object.isFrozen(table)&&
+    nativeNurseryPropKind(table)!=='window'&&!nativeFamilyRoomToyKind(table)&&
+    nativeKitchenPropKind(table)!=='westposter'&&!isNativePictureFrameTable(table)){
+  place.plainActor=true;
+ }
+}
+function validRegistryPlaceSpan(heap,pointer,known){
+ const span=known.span;
+ return span!==undefined&&!span.life.freed&&span.memory===heap&&span.direct()&&
+  TYPED_ARRAY_LENGTH.call(known.owner)>=0x3c6c&&
+  Object.getOwnPropertyDescriptor(pointer,'execution')?.value===known.s&&
+  Object.getOwnPropertyDescriptor(known.s,'field3430')?.value===known.host&&
+  Object.getOwnPropertyDescriptor(known.host,'field9')?.value===known.hostNameBytes&&
+  nativeHeapRecordHasDirectFields(known.s,REGISTRY_ACTOR_FIELDS)&&
+  !nativeHeapRecordHasDirectFields(known.s,FIELD0_ONLY,true)&&
+  !nativeHeapRecordHasDirectFields(known.s,FIELD3C38_ONLY,true)&&
+  nativeHeapRecordHasDirectFields(known.host,REGISTRY_HOST_FIELDS)&&
+  nativeHeapRecordHasDirectFields(known.host,FLAG8_ONLY,true)&&
+  !nativeHeapRecordHasDirectFields(known.host,FIELD0_ONLY,true);
+}
+function getHostListSpan(heap,host){
+ if(!host||typeof host!=='object'||!nativeHeapRecordHasDirectFields(host,HOST_LIST_FIELDS)||
+    nativeHeapRecordHasDirectFields(host,FIELD110_ONLY,true)||!nativeHeapRecordHasDirectFields(host,HOST_COUNT_ONLY,true))return null;
+ const backing=Object.getOwnPropertyDescriptor(host,'backing')?.value;
+ if(!(backing instanceof Uint8Array)||nativeRuntimeMemoryFor(host)!==heap)return null;
+ const raw=nativeRuntimeOptionalOwner(heap,host);
+ if(!(raw instanceof Uint8Array))return null;
+ const span=nativeRuntimeSpan(raw);
+ if(!span||span.life.freed||span.memory!==heap||!span.direct()||(raw.byteOffset&3)!==0)return null;
+ const hostOffset=backing.byteOffset-raw.byteOffset;
+ if(backing.buffer!==raw.buffer||hostOffset<0||(hostOffset&3)!==0||hostOffset+0x118>span.length)return null;
+ if(span.data.getInt32(hostOffset+0x114,true)!==host.field114||
+    span.resolvePointer(span.data.getUint32(hostOffset+0x110,true))!==host.field110)return null;
+ return {raw,span,hostOffset};
+}
+function validHostListSpan(heap,host,memo){
+ const hs=memo.hostList;
+ return hs!==null&&!hs.span.life.freed&&hs.span.memory===heap&&hs.span.direct()&&
+  TYPED_ARRAY_LENGTH.call(hs.raw)>=hs.hostOffset+0x118&&
+  Object.getOwnPropertyDescriptor(host,'backing')?.value?.byteOffset===hs.raw.byteOffset+hs.hostOffset&&
+  nativeHeapRecordHasDirectFields(host,HOST_LIST_FIELDS)&&
+  !nativeHeapRecordHasDirectFields(host,FIELD110_ONLY,true)&&
+  nativeHeapRecordHasDirectFields(host,HOST_COUNT_ONLY,true);
+}
 const sameProperties=NATIVE_HOST_SAVE_PROPERTIES.length===37&&NATIVE_HOST_SAVE_PROPERTIES.every((name,i)=>name===LITERAL_PROPERTIES[i])?(s,e,k)=>
  e[k]===s.field3ac4&&e[k+1]===s.field3ac8&&e[k+2]===s.field3acc&&e[k+3]===s.field3ad0&&e[k+4]===s.field3ad4&&e[k+5]===s.field3ad8&&e[k+6]===s.field3adc&&e[k+7]===s.field3ae0&&
  e[k+8]===s.field3ae4&&e[k+9]===s.field3ae8&&e[k+10]===s.field3aec&&e[k+11]===s.field3af0&&e[k+12]===s.field3af4&&e[k+13]===s.field3af8&&e[k+14]===s.field3afc&&e[k+15]===s.field3b00&&
@@ -76,9 +168,11 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
  // A text depends only on its bytes up to the terminator: each byte view's
  // last text is kept and returned while those bytes are unchanged.
  const texts=new WeakMap();
- const text=x=>{const b=bytes(x),end=b.indexOf(0);if(end<0)fail('terminated ANSI text');
+ const text=x=>{const b=bytes(x);if(b.length>0&&b[0]===0)return '';const end=b.indexOf(0);if(end<0)fail('terminated ANSI text');
   const known=texts.get(x);if(known!==undefined&&known.bytes.length===end){const k=known.bytes;let i=0;while(i<end&&k[i]===b[i])i++;if(i===end)return known.text;}
   const value=String.fromCharCode(...b.subarray(0,end));texts.set(x,{bytes:b.slice(0,end),text:value});return value;};
+ const scratchSeen=new Map(),scratchTemporary=new Set(),scratchWriters=new Map(),scratchShared=new Set(),scratchNames=new Map();
+ let scratchBusy=false;
  const original=createNativeHostObjectSaving(world);
  // A Host name's registry value keys ignore case; its .lkv file name also
  // drops the characters option writing filters out (native-option-writing.js).
@@ -132,19 +226,36 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
   const cursor=world.global66a338,cs=cursor?.execution;
   // A popup opened by a press can leave the native flag set after release (403e2c); only a held button blocks.
   if((shell.flag2da&&buttonDown(1))||(shell.flag2d0&&buttonDown(2))||!nil(held)||(cs&&cs.field3430.field114>0))return{captured:false,reason:'pointer-capture'};
-  const targets=[],pictures=[],nurseryWindows=[],clocks=[],carpets=[],lights=[],paints=[],coalColors=[],seen=new Map(),temporary=new Set(),roots=[],unloaded=[];let areas=0,actors=0,snowLoaded=false,liveDecoration=false;
+  const ownScratch=!scratchBusy;
+  if(ownScratch)scratchBusy=true;
+  const seen=ownScratch?scratchSeen:new Map(),temporary=ownScratch?scratchTemporary:new Set();
+  const writers=ownScratch?scratchWriters:new Map(),shared=ownScratch?scratchShared:new Set(),names=ownScratch?scratchNames:new Map();
+  try{
+  const targets=[],pictures=[],nurseryWindows=[],clocks=[],carpets=[],lights=[],paints=[],coalColors=[],roots=[],unloaded=[];let areas=0,actors=0,snowLoaded=false,liveDecoration=false,unloadedEmpty=false;
   const trusted=world.invokeNativeHostSaveVirtual===undefined&&world.invokeNativeSceneCandidateActorVirtual===undefined&&world.invokeUnknownNativeGoalTargetTypes===undefined;
   const last=trusted&&clean&&accepted?.cast===world.castNativeHost?accepted:null,next={cast:world.castNativeHost,areas:new Map(),actors:new Map(),hosts:new Map()};
+  function recordSeen(owner,offset){
+   const prev=seen.get(owner);
+   if(prev===offset)return false;
+   if(prev===undefined){seen.set(owner,offset);return true;}
+   if(typeof prev==='number'){seen.set(owner,new Set([prev,offset]));return true;}
+   if(prev.has(offset))return false;
+   prev.add(offset);return true;
+  }
+  function pushUnloaded(uName){
+   if(uName===''){if(!unloadedEmpty){unloadedEmpty=true;unloaded.push('');}return;}
+   unloaded.push(uName);
+  }
   // place: an actor's reuse record, which keeps its Host's fixed owner and offset.
   function add(host,kind,place=null){
    if(nativeRuntimeMemoryFor(host)!==heap)fail('Host in the application heap');
    const initialized=host.flag8;
    if(!Number.isInteger(initialized))fail('initialized Host flag');
-   if(!initialized){unloaded.push(text(host.field9));return;}
+   if(!initialized){pushUnloaded(text(host.field9));return;}
    if(kind==='area'){roots.push(host);if(isNativeSnowSceneAreaTable(host.field0))snowLoaded=true;}
    if(place!==null&&place.owner===undefined){place.owner=heap.owner(host);place.offset=heap.bytes(host).byteOffset-heap.bytes(place.owner).byteOffset;}
    const owner=place!==null?place.owner:heap.owner(host),offset=place!==null?place.offset:heap.bytes(host).byteOffset-heap.bytes(owner).byteOffset;
-   let offsets=seen.get(owner);if(!offsets){offsets=new Set();seen.set(owner,offsets);}if(offsets.has(offset))return;offsets.add(offset);
+   if(!recordSeen(owner,offset))return;
    targets.push(host);if(kind==='area')areas++;else actors++;
   }
   const references=nativeOberonSceneReferences(manager.field34);
@@ -220,19 +331,51 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
   const registry=world.global66a85c,n=count(world.global66a860,nil(registry)?0:heap.bytes(registry).length/4);
   // Registry slots are read through its pointer slots, fetched again after
   // each cast (the only call here that may run other code).
-  let registrySlots=nativeRuntimePointerSlots(registry);
+  let registrySlots=nativeRuntimePointerSlots(registry),isDormant=world.isDormantRoomActor;
   for(let i=0;i<n;i++){
-   const pointer=registrySlots!==null&&i<registrySlots.count?registrySlots.read(i*4):heap.readPointer(registry,i*4);if(nil(pointer)||world.isDormantRoomActor?.(pointer))continue;
-   const actor=pointer.execution?pointer:createNativeActorStorage(heap,pointer),s=actor.execution;
-   if(!nil(cursor)&&s.field3c38===cursor)return{captured:false,reason:'pointer-capture'};
-   const host=s.field3430,table=s.field0,hostTable=host.field0,known=last?.actors.get(pointer);
-   const same=known!==undefined&&known.actor===actor&&known.s===s&&known.host===host&&known.table===table&&known.hostTable===hostTable;
-   if(!same){
-    const cast=world.castNativeHost(actor,host,'AlpoSprite');registrySlots=nativeRuntimePointerSlots(registry);
-    if(nativeRuntimeMemoryFor(cast)!==heap||nativeRuntimePointerKey(cast)!==nativeRuntimePointerKey(actor))fail('canonical registered actor Host');
+   const pointer=registrySlots!==null&&i<registrySlots.count?registrySlots.read(i*4):heap.readPointer(registry,i*4);
+   if(nil(pointer)||(isDormant!==undefined&&isDormant.call(world,pointer)))continue;
+   const known=last?.actors.get(pointer);
+   let actor,s,host,table,place;
+   if(known!==undefined&&validRegistryPlaceSpan(heap,pointer,known)){
+    const d=known.span.data,rawBytes=known.owner,resolve=known.span.resolvePointer;
+    if(!nil(cursor)){
+     const hw=d.getUint32(0x3c38,true);
+     if(hw!==0&&resolve(hw)===cursor)return{captured:false,reason:'pointer-capture'};
+    }
+    const curTable=resolve(d.getUint32(0,true)),curHostTable=resolve(d.getUint32(0x3430,true));
+    if(curTable===known.table&&curHostTable===known.hostTable){
+     next.actors.set(pointer,known);
+     if(rawBytes[0x3438]===0){
+      if(rawBytes[0x3439]===0)pushUnloaded('');
+      else pushUnloaded(text(known.hostNameBytes));
+     }else if(recordSeen(rawBytes,0x3430)){
+      targets.push(known.host);actors++;
+     }
+     if(known.plainActor)continue;
+     actor=known.actor;s=known.s;host=known.host;table=curTable;place=known;
+    }
    }
-   const place=same?known:{actor,s,host,table,hostTable,owner:undefined,offset:undefined};next.actors.set(pointer,place);
-   add(host,'actor',place);
+   if(place===undefined){
+    actor=pointer.execution?pointer:createNativeActorStorage(heap,pointer);s=actor.execution;
+    if(!nil(cursor)&&s.field3c38===cursor)return{captured:false,reason:'pointer-capture'};
+    host=s.field3430;table=s.field0;const hostTable=host.field0;
+    const sameActor=known!==undefined&&known.actor===actor&&known.s===s&&known.host===host&&known.table===table&&known.hostTable===hostTable;
+    if(!sameActor){
+     const cast=world.castNativeHost(actor,host,'AlpoSprite');
+     registrySlots=nativeRuntimePointerSlots(registry);isDormant=world.isDormantRoomActor;
+     if(nativeRuntimeMemoryFor(cast)!==heap||nativeRuntimePointerKey(cast)!==nativeRuntimePointerKey(actor))fail('canonical registered actor Host');
+    }
+    if(sameActor){
+     place=known;
+    }else{
+     place={actor,s,host,table,hostTable,owner:undefined,offset:undefined,span:undefined,hostNameBytes:undefined,plainActor:false};
+     attachRegistryPlaceSpan(heap,pointer,actor,s,host,table,place);
+    }
+    next.actors.set(pointer,place);
+    add(host,'actor',place);
+    if(place.plainActor)continue;
+   }
    // Nursery Window destruction writes this byte unconditionally, independently
    // of Toy saveability. Capture the same key without retiring the live prop.
    if(nativeNurseryPropKind(table)==='window'){
@@ -285,8 +428,6 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
   // An uninitialized Host may still own durable decorations. Never replace
   // their global sequential/location namespace from a partial live graph.
   // Unrelated room checkpoints continue when no live namespace needs rebuilding.
-  const decorationRead=createNativeOptionStorage(world),word=value=>{const b=new Uint8Array(4);new DataView(b.buffer).setInt32(0,value,true);return b;};
-  const readWord=key=>{const b=new Uint8Array(4);return decorationRead.read(world.global6658d0,key,b,4,3,0)?new DataView(b.buffer).getInt32(0,true):null;};
   let rebuildDecorations=liveDecoration||snowLoaded||!!accepted?.decorationPrefixes?.length;
   if(rebuildDecorations&&savedDecorationsIn(unloaded)){
    if(liveDecoration)return{captured:false,reason:'unloaded-decoration-host'};
@@ -309,7 +450,21 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
    if(!put(name))return null;
    const n=host.field114;if(!put(n))return null;
    // Child reads as the predicate's walk makes them (native-scene-candidate-query.js at).
-   if(n!==0){const list=host.field110,slots=nativeRuntimePointerSlots(list);for(let i=0;i<n;i++){const child=slots!==null&&i<slots.count?slots.read(i*4):heap.readPointer(list,i*4);if(!put(child))return null;if(!nil(child)){const s=child.execution;if(!put(s.field0)||!put(s.flag1c8))return null;}}}
+   if(n!==0){
+    const list=host.field110,slots=nativeRuntimePointerSlots(list);
+    for(let i=0;i<n;i++){
+     const child=slots!==null&&i<slots.count?slots.read(i*4):heap.readPointer(list,i*4);
+     if(!put(child))return null;
+     if(!nil(child)){
+      const cSpan=getDirectChildSpan(heap,child);
+      if(cSpan!==null){
+       if(!put(cSpan.resolvePointer(cSpan.data.getUint32(0,true)))||!put(cSpan.bytes[0x1c8]))return null;
+      }else{
+       const s=child.execution;if(!put(s.field0)||!put(s.flag1c8))return null;
+      }
+     }
+    }
+   }
    for(const actor of selection){
     const s=actor.execution,eligible=temporal(actor)?0:s.flag366a,flags=s.field39a8;if(!put(eligible)||!put(flags))return null;
     if(!(eligible&255)||(flags&0x200))continue;
@@ -326,8 +481,32 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
   function same(host,name,memo){
    const expected=memo.inputs;let k=0;
    if(expected[k++]!==name)return false;
-   const n=host.field114;if(expected[k++]!==n)return false;
-   if(n!==0){const list=host.field110,slots=nativeRuntimePointerSlots(list);for(let i=0;i<n;i++){const child=slots!==null&&i<slots.count?slots.read(i*4):heap.readPointer(list,i*4);if(expected[k++]!==child)return false;if(!nil(child)){const s=child.execution;if(expected[k++]!==s.field0||expected[k++]!==s.flag1c8)return false;}}}
+   let n,list;
+   if(validHostListSpan(heap,host,memo)){
+    const hd=memo.hostList.span.data,ho=memo.hostList.hostOffset;
+    n=hd.getInt32(ho+0x114,true);
+    if(expected[k++]!==n)return false;
+    if(n!==0)list=memo.hostList.span.resolvePointer(hd.getUint32(ho+0x110,true));
+   }else{
+    n=host.field114;if(expected[k++]!==n)return false;
+    if(n!==0)list=host.field110;
+   }
+   if(n!==0){
+    const slots=nativeRuntimePointerSlots(list);
+    for(let i=0;i<n;i++){
+     const child=slots!==null&&i<slots.count?slots.read(i*4):heap.readPointer(list,i*4);
+     if(expected[k++]!==child)return false;
+     if(!nil(child)){
+      const cSpan=getDirectChildSpan(heap,child);
+      if(cSpan!==null){
+       if(expected[k++]!==cSpan.resolvePointer(cSpan.data.getUint32(0,true))||expected[k++]!==cSpan.bytes[0x1c8])return false;
+      }else{
+       const s=child.execution;
+       if(expected[k++]!==s.field0||expected[k++]!==s.flag1c8)return false;
+      }
+     }
+    }
+   }
    for(const actor of memo.selection){
     const s=actor.execution,eligible=temporal(actor)?0:s.flag366a,flags=s.field39a8;if(expected[k++]!==eligible||expected[k++]!==flags)return false;
     if(!(eligible&255)||(flags&0x200))continue;
@@ -339,23 +518,25 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
    return k===expected.length;
   }
   // Targets that may write the same registry value or .lkv file.
-  const writers=new Map(),shared=new Set(),names=new Map();
-  if(trusted)for(const host of targets){
+  if(trusted)for(let t=0;t<targets.length;t++){
+   const host=targets[t];
    let name,keys;try{name=text(host.field9);keys=filedNames(name);}catch{shared.add(host);continue;}names.set(host,name);
-   for(const key of keys){const other=writers.get(key);if(other===undefined)writers.set(key,host);else if(other!==host){shared.add(host);shared.add(other);}}
+   for(let j=0;j<keys.length;j++){const key=keys[j],other=writers.get(key);if(other===undefined)writers.set(key,host);else if(other!==host){shared.add(host);shared.add(other);}}
   }
   if(rebuildDecorations&&shared.size)return{captured:false,reason:'ambiguous-decoration-host'};
-  const serialized=new Map();
-  for(const host of targets){
-   const memo=last?.hosts.get(host),name=names.get(host);
-   if(memo&&!shared.has(host)){let unchanged=false;try{unchanged=same(host,name,memo);}catch{}if(unchanged){next.hosts.set(host,memo);serialized.set(host,memo.selection);reused++;continue;}}
+  const serialized=rebuildDecorations?new Map():null;
+  for(let t=0;t<targets.length;t++){
+   const host=targets[t],memo=last?.hosts.get(host),name=names.get(host);
+   if(memo&&!shared.has(host)){let unchanged=false;try{unchanged=same(host,name,memo);}catch{}if(unchanged){next.hosts.set(host,memo);if(serialized!==null)serialized.set(host,memo.selection);reused++;continue;}}
    const selection=[];saving.save(host,1,selection);
-   serialized.set(host,selection);
-   if(trusted&&!shared.has(host)){let values=null;try{values=inputs(host,name,selection);}catch{}if(values!==null)next.hosts.set(host,{selection,inputs:values});}
+   if(serialized!==null)serialized.set(host,selection);
+   if(trusted&&!shared.has(host)){let values=null;try{values=inputs(host,name,selection);}catch{}if(values!==null)next.hosts.set(host,{selection,inputs:values,hostList:getHostListSpan(heap,host)});}
   }
   const options=createNativeOptionWriting(world);
   next.decorationPrefixes=[];
   if(rebuildDecorations){
+   const decorationRead=createNativeOptionStorage(world),word=value=>{const b=new Uint8Array(4);new DataView(b.buffer).setInt32(0,value,true);return b;};
+   const readWord=key=>{const b=new Uint8Array(4);return decorationRead.read(world.global6658d0,key,b,4,3,0)?new DataView(b.buffer).getInt32(0,true):null;};
    const rows={Coal:[],Carrot:[]},walked=new Set();
    function walk(host){if(walked.has(host))return;walked.add(host);
     for(const actor of serialized.get(host)??[]){const s=actor.execution;if(temporal(actor)||!(s.flag366a&255)||(s.field39a8&0x200))continue;
@@ -396,6 +577,12 @@ export function createBrowserWorldCheckpoint(world,{buttonDown=()=>true,reuse=fa
   for(const light of lights)options.write(world.global6658d0,light.key,light.bytes,light.bytes.length,3);
   proposed=next;
   return{captured:true,areas,actors};
+  }finally{
+   if(ownScratch){
+    seen.clear();temporary.clear();writers.clear();shared.clear();names.clear();
+    scratchBusy=false;
+   }
+  }
  }
  // The caller's storage transaction committed the last capture.
  function accept(){if(proposed!==null){accepted=proposed;acceptedWrites=writes;}proposed=null;}

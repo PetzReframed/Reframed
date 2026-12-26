@@ -11,7 +11,9 @@ import {NATIVE_DOOR_TABLES} from './native-adoption-door.js';
 import {createNativeAdoptionDoorDrawing} from './native-adoption-door-drawing.js';
 import {createNativePetDrawing} from './native-pet-drawing.js';
 import {createNativeFrameReference} from './native-frame-reference.js';
-import {nativeRuntimeMemoryFor,nativeRuntimeSpan,nativeByteDataView} from '../shared/native-runtime-memory.js';
+import {nativeTextureBitmapSpan} from './native-texture-bitmap-storage.js';
+import {nativeToySpriteTint} from './native-filmstrip-color-remap.js';
+import {nativeRuntimeMemoryFor,nativeRuntimeOptionalOwner,nativeRuntimeSpan,nativeByteDataView,nativeRuntimePointerWordsAreDirect} from '../shared/native-runtime-memory.js';
 import {createNativeActorStorage,createNativeHeapRecordViews,nativePlainHeapRecord,nativeHeapRecordHasDirectFields} from './native-actor-storage.js';
 
 // Case4e40e0..4e4851. The unused zero-capacity vector is still an owned
@@ -73,27 +75,23 @@ export function createNativeCaseDrawing(world){
    const pixels=textures.lock(destination),screenWidth=bounds.field8-bounds.field0,screenHeight=bounds.fieldc-bounds.field4;
    const pitch=(width+1)*3,spares=casePixelSpares(world),data=takeCasePixels(spares,slot,pitch*(height+1)),area={field0:0,field4:0,field8:width,fieldc:height};
    const offset=(x,y)=>x>=0&&x<screenWidth&&y>=0&&y<screenHeight?(screenHeight-1-y)*stride+x*3:-1;
-   const slice=(left,right,sourceLeft)=>{
-    // Seed all decoded pixels from this span's destination. Transparent and
-    // blended custom-skin runs therefore preserve their real background.
-    const seed=y=>{for(let x=0;x<width;x++){const to=(height-y)*pitch+x*3,from=offset(origin.field0+left+x-sourceLeft,origin.field4+row.field4+y);if(from<0){data[to]=0;data[to+1]=0;data[to+2]=0;}else{data[to]=pixels[from];data[to+1]=pixels[from+1];data[to+2]=pixels[from+2];}}};
-    const store=(y,top)=>{for(let x=Math.max(left,rowClip.field0);x<Math.min(right,rowClip.field8);x++){const to=offset(origin.field0+x,origin.field4+top);if(to<0)continue;const from=(height-y)*pitch+(sourceLeft+x-left)*3;pixels[to]=data[from];pixels[to+1]=data[from+1];pixels[to+2]=data[from+2];}};
-    // Speed (port): a row's in-screen pixels are one run of the surface, so
-    // each loop moves it whole (rowSteady below); the per-pixel bodies above
-    // remain for every other surface, record and out-of-range row.
-    if(rowSteady(pixels,stride,screenWidth,screenHeight,width,height,left,right,sourceLeft,origin,row,null)){
-     const base=origin.field0+left-sourceLeft,first=Math.max(0,-base),last=Math.max(first,Math.min(width,screenWidth-base)),size=(last-first)*3,total=typedLength.call(pixels);
-     for(let y=0;y<height;y++){
-      const to=(height-y)*pitch,line=origin.field4+row.field4+y;
-      if(line<0||line>=screenHeight||size===0){typedFill.call(data,0,to,to+width*3);continue;}
-      const from=(screenHeight-1-line)*stride+(base+first)*3;
-      if(from<0||from+size>total){seed(y);continue;}
-      if(first>0)typedFill.call(data,0,to,to+first*3);
-      typedSet.call(data,typedSubarray.call(pixels,from,from+size),to+first*3);
-      if(last<width)typedFill.call(data,0,to+last*3,to+width*3);
-     }
-    }else for(let y=0;y<height;y++)seed(y);
-    drawCaseScratchFrame(world,s.field3c24,frame,width,height,pitch,data,area);
+   // Seed decoded pixels from each span's destination so transparent and
+   // blended custom-skin runs preserve their real background.
+   const seedCols=(startCol,endCol,left,sourceLeft,y)=>{for(let x=startCol;x<endCol;x++){const to=(height-y)*pitch+x*3,from=offset(origin.field0+left+x-sourceLeft,origin.field4+row.field4+y);if(from<0){data[to]=0;data[to+1]=0;data[to+2]=0;}else{data[to]=pixels[from];data[to+1]=pixels[from+1];data[to+2]=pixels[from+2];}}};
+   const storeCols=(left,right,sourceLeft,y,top)=>{for(let x=Math.max(left,rowClip.field0);x<Math.min(right,rowClip.field8);x++){const to=offset(origin.field0+x,origin.field4+top);if(to<0)continue;const from=(height-y)*pitch+(sourceLeft+x-left)*3;pixels[to]=data[from];pixels[to+1]=data[from+1];pixels[to+2]=data[from+2];}};
+   const seedSpan=(startCol,endCol,left,sourceLeft,total)=>{
+    const cols=endCol-startCol,base=origin.field0+left+startCol-sourceLeft,first=Math.min(cols,Math.max(0,-base)),last=Math.max(first,Math.min(cols,screenWidth-base)),size=(last-first)*3;
+    for(let y=0;y<height;y++){
+     const to=(height-y)*pitch+startCol*3,line=origin.field4+row.field4+y;
+     if(line<0||line>=screenHeight||size===0){typedFill.call(data,0,to,to+cols*3);continue;}
+     const from=(screenHeight-1-line)*stride+(base+first)*3;
+     if(from<0||from+size>total){seedCols(startCol,endCol,left,sourceLeft,y);continue;}
+     if(first>0)typedFill.call(data,0,to,to+first*3);
+     typedSet.call(data,typedSubarray.call(pixels,from,from+size),to+first*3);
+     if(last<cols)typedFill.call(data,0,to+last*3,to+cols*3);
+    }
+   };
+   const writeSpan=(left,right,sourceLeft)=>{
     if(rowSteady(pixels,stride,screenWidth,screenHeight,width,height,left,right,sourceLeft,origin,row,rowClip)){
      const x0=origin.field0,y0=origin.field4,rowTop=row.field4,rows=Math.min(height,row.fieldc-rowTop),clipTop=rowClip.field4,clipBottom=rowClip.fieldc;
      const first=Math.max(left,rowClip.field0,-x0),last=Math.min(right,rowClip.field8,screenWidth-x0),size=(last-first)*3,total=typedLength.call(pixels);
@@ -101,12 +99,39 @@ export function createNativeCaseDrawing(world){
       const top=rowTop+y,line=y0+top;
       if(top<clipTop||top>=clipBottom||line<0||line>=screenHeight||size<=0)continue;
       const to=(screenHeight-1-line)*stride+(x0+first)*3,from=(height-y)*pitch+(sourceLeft+first-left)*3;
-      if(to<0||to+size>total||from<0||from+size>data.length){store(y,top);continue;}
+      if(to<0||to+size>total||from<0||from+size>data.length){storeCols(left,right,sourceLeft,y,top);continue;}
       typedSet.call(pixels,typedSubarray.call(data,from,from+size),to);
      }
-    }else for(let y=0;y<Math.min(height,row.fieldc-row.field4);y++){const top=row.field4+y;if(top<rowClip.field4||top>=rowClip.fieldc)continue;store(y,top);}
+    }else for(let y=0;y<Math.min(height,row.fieldc-row.field4);y++){const top=row.field4+y;if(top<rowClip.field4||top>=rowClip.fieldc)continue;storeCols(left,right,sourceLeft,y,top);}
    };
-   try{slice(row.field0,row.field0+2,0);for(let x=row.field0+2;x<row.field8-2;){const end=Math.min(row.field8-2,x+width-4);slice(x,end,2);x=end;}slice(row.field8-2,row.field8,width-2);}
+   const slice=(left,right,sourceLeft)=>{
+    // Speed (port): a row's in-screen pixels are one run of the surface, so
+    // each loop moves it whole (rowSteady below); the per-pixel bodies above
+    // remain for every other surface, record and out-of-range row.
+    if(rowSteady(pixels,stride,screenWidth,screenHeight,width,height,left,right,sourceLeft,origin,row,null)){
+     seedSpan(0,width,left,sourceLeft,typedLength.call(pixels));
+    }else for(let y=0;y<height;y++)seedCols(0,width,left,sourceLeft,y);
+    drawCaseScratchFrame(world,s.field3c24,frame,width,height,pitch,data,area);
+    writeSpan(left,right,sourceLeft);
+   };
+   try{
+    // Speed (port): when the row is at least 4 px wide, records and surface are
+    // steady, and no filmstrip/descriptor/run/palette view aliases the surface
+    // buffer, one decode serves the left cap, first middle piece and right cap.
+    if(canMergeCaseRow(world,s,frame,pixels,stride,screenWidth,screenHeight,width,height,origin,row,rowClip)){
+     const r0=row.field0,r8=row.field8,leftCols=width-2,end1=Math.min(r8-2,r0+leftCols),total=typedLength.call(pixels);
+     seedSpan(0,leftCols,r0,0,total);
+     seedSpan(leftCols,width,r8-2,leftCols,total);
+     drawCaseScratchFrame(world,s.field3c24,frame,width,height,pitch,data,area);
+     writeSpan(r0,end1,0);
+     writeSpan(r8-2,r8,leftCols);
+     for(let x=end1;x<r8-2;){const end=Math.min(r8-2,x+width-4);slice(x,end,2);x=end;}
+    }else{
+     slice(row.field0,row.field0+2,0);
+     for(let x=row.field0+2;x<row.field8-2;){const end=Math.min(row.field8-2,x+width-4);slice(x,end,2);x=end;}
+     slice(row.field8-2,row.field8,width-2);
+    }
+   }
    finally{releaseCasePixels(spares,slot,data);textures.unlock(destination);}
   };
   const frame=i=>world.getNativeCaseButtonFrame4e3fd0===undefined?buttons.frame(actor,i):call('getNativeCaseButtonFrame4e3fd0',actor,i);
@@ -300,11 +325,111 @@ function gridArray(value,count){
  for(let i=0;i<count;i++){const d=Object.getOwnPropertyDescriptor(value,String(i));if(!d||!('value'in d))return false;}
  return true;
 }
+const CASE_FILM_FIELD=Object.freeze(['field3c24']),FILM_FIELDS=Object.freeze(['fieldc','field148']),SHARED_SPRITE_FIELDS=Object.freeze(['field84','field88']),SPRITE_ENTRY_FIELDS=Object.freeze(['field8','field14','field18','field1c']);
+function plainCaseBytes(value){
+ return ArrayBuffer.isView(value)&&Object.getPrototypeOf(value)===Uint8Array.prototype&&
+  !Object.hasOwn(value,'buffer')&&!Object.hasOwn(value,'byteOffset')&&
+  !Object.hasOwn(value,'byteLength')&&!Object.hasOwn(value,'length');
+}
+function plainDataObject(value,names){
+ if(!value||![Object.prototype,null].includes(Object.getPrototypeOf(value)))return false;
+ for(let i=0;i<names.length;i++){
+  const d=Object.getOwnPropertyDescriptor(value,names[i]);
+  if(!d||!('value'in d))return false;
+ }
+ return true;
+}
+function steadyRecordOrPlain(value,names,pixelBuffer){
+ if(nativeHeapRecordHasDirectFields(value,names)){
+  const backing=Object.getOwnPropertyDescriptor(value,'backing');
+  if(!backing||!('value'in backing))return false;
+  const mem=nativeRuntimeMemoryFor(value),raw=mem?nativeRuntimeOptionalOwner(mem,value):null;
+  const span=raw instanceof Uint8Array?nativeRuntimeSpan(raw):nativeRuntimeSpan(value);
+  return span!==null&&!span.life.freed&&span.direct()&&span.bytes.buffer!==pixelBuffer&&
+   (!(backing.value instanceof Uint8Array)||backing.value.buffer!==pixelBuffer);
+ }
+ return plainDataObject(value,names);
+}
+function steadySpriteEntries(entries,count,pixelBuffer){
+ if(gridArray(entries,count))return true;
+ if(!Array.isArray(entries)||Object.getPrototypeOf(entries)!==Array.prototype||entries.length<count||
+    ['map','every','slice',Symbol.iterator].some(k=>Object.hasOwn(entries,k)))return false;
+ const span=nativeRuntimeSpan(entries);
+ return span!==null&&!span.life.freed&&span.direct()&&nativeRuntimePointerWordsAreDirect(span.memory)&&
+  span.bytes.buffer!==pixelBuffer&&entries===span.memory.pointerWords(span.bytes,span.offset,entries.length);
+}
+function canMergeCaseRow(world,s,frame,pixels,stride,screenWidth,screenHeight,width,height,origin,row,clip){
+ if(!Number.isInteger(frame)||!rowSteady(pixels,stride,screenWidth,screenHeight,width,height,0,0,0,origin,row,clip))return false;
+ const r0=row.field0,r8=row.field8;
+ if(!Number.isSafeInteger(r0)||!Number.isSafeInteger(r8)||!Number.isSafeInteger(row.field4)||!Number.isSafeInteger(row.fieldc)||
+    !Number.isSafeInteger(origin.field0)||!Number.isSafeInteger(origin.field4)||r8-r0<4)return false;
+ if(world.drawNativeBitmap!==undefined||world.drawNativeBitmapSpriteClipped!==undefined||
+    world.blitNativeBitmapSpriteFrame!==undefined||world.blitNativeBitmapDib!==undefined)return false;
+ const pixelBuffer=pixels.buffer;
+ if(!steadyRecordOrPlain(s,CASE_FILM_FIELD,pixelBuffer))return false;
+ const film=s.field3c24;
+ const filmSpan=nativeTextureBitmapSpan(film);
+ if(filmSpan!==null){
+  if(filmSpan.life.freed||!filmSpan.direct()||filmSpan.bytes.buffer===pixelBuffer)return false;
+ }else if(!plainDataObject(film,FILM_FIELDS))return false;
+ if(film.fieldc!==1)return false;
+ const shared=film.field148;
+ if(!steadyRecordOrPlain(shared,SHARED_SPRITE_FIELDS,pixelBuffer))return false;
+ const count=shared.field88;
+ if(!Number.isInteger(count)||count<=0||count>0x100000)return false;
+ const entries=shared.field84;
+ if(!steadySpriteEntries(entries,count,pixelBuffer))return false;
+ if(!steadyRecordOrPlain(entries[0],SPRITE_ENTRY_FIELDS,pixelBuffer))return false;
+ const at=Math.max((frame<<16)>>16,0);
+ let index=1;
+ while(index<count){
+  const nextEntry=entries[index];
+  if(!steadyRecordOrPlain(nextEntry,SPRITE_ENTRY_FIELDS,pixelBuffer))return false;
+  const f14=nextEntry.field14;
+  if(!Number.isInteger(f14)||f14<0||f14>0xffffffff)return false;
+  if((at>>>0)<(f14>>>0))break;
+  index++;
+ }
+ const sprite=entries[index-1],s14=sprite.field14,s1c=sprite.field1c;
+ if(!Number.isInteger(s14)||s14<0||s14>0xffffffff||!Number.isInteger(s1c)||s1c<=0||s1c>0x7fffffff)return false;
+ if(index===count&&(at>>>0)>=((s14+s1c)>>>0))return false;
+ const relFrame=(at-s14)|0;
+ if(relFrame<0||relFrame>=(s1c|0))return false;
+ const descriptors=sprite.field18,encoded=sprite.field8;
+ if(!plainCaseBytes(descriptors)||!plainCaseBytes(encoded)||descriptors.buffer===pixelBuffer||encoded.buffer===pixelBuffer)return false;
+ const descAt=Math.imul(relFrame,24)>>>0;
+ if(descAt+24>descriptors.length)return false;
+ const dView=descriptors.buffer instanceof ArrayBuffer&&!descriptors.buffer.resizable
+  ?nativeByteDataView(descriptors):new DataView(descriptors.buffer,descriptors.byteOffset,descriptors.byteLength);
+ if(dView.getUint16(descAt+8,true)!==height||dView.getUint16(descAt+10,true)!==width)return false;
+ const srcOff=dView.getUint32(descAt+12,true),mode=dView.getUint32(descAt+20,true);
+ if(mode<1||mode>4||srcOff+4>encoded.length)return false;
+ const eView=encoded.buffer instanceof ArrayBuffer&&!encoded.buffer.resizable
+  ?nativeByteDataView(encoded):new DataView(encoded.buffer,encoded.byteOffset,encoded.byteLength);
+ const streamLen=eView.getUint32(srcOff,true);
+ if(streamLen<4||srcOff+streamLen>encoded.length)return false;
+ if(mode===1&&nativeToySpriteTint(encoded))return false;
+ if(mode===1||mode===4){
+  if(typeof world.getNativeBitmapDibPalette!=='function')return false;
+  try{
+   const pal=world.getNativeBitmapDibPalette.call(world);
+   if(!pal||typeof pal.then==='function'||!plainCaseBytes(pal)||pal.length<1024||pal.buffer===pixelBuffer)return false;
+  }catch{return false;}
+ }else if(world.nativePetPalettes?.spriteTable){
+  const table=world.nativePetPalettes.spriteTable;
+  if(!plainCaseBytes(table)||table.buffer===pixelBuffer||typeof world.getNativeBitmapPaletteLookup!=='function')return false;
+  try{
+   const lookup=world.getNativeBitmapPaletteLookup.call(world);
+   if(!lookup||typeof lookup.then==='function'||!plainCaseBytes(lookup)||lookup.length<4096||lookup.buffer===pixelBuffer)return false;
+  }catch{return false;}
+ }
+ return true;
+}
 const caseScratchRenderers=new WeakMap();
 function drawCaseScratchFrame(world,film,frame,width,height,pitch,data,area){
  let entry=caseScratchRenderers.get(world);
  if(entry===undefined){
-  const stack=[],current=()=>stack[stack.length-1];
+  const stack=[],pool=[],current=()=>stack[stack.length-1];
   const services={
    getNativeTextureOrigin:(_s,o)=>Object.assign(o,{field0:0,field4:0}),
    getNativeTextureRectangle:(_s,o)=>{const c=current();return Object.assign(o,{field0:0,field4:0,field8:c.width+1,fieldc:c.height+1});},
@@ -315,13 +440,16 @@ function drawCaseScratchFrame(world,film,frame,width,height,pitch,data,area){
    castNativeTextureSpriteSurface:()=>current().scratch,
   };
   const adapter=new Proxy(world,{get(o,k){if(Object.hasOwn(services,k))return services[k];const v=o[k];return typeof v==='function'?v.bind(world):v;}});
-  entry={stack,renderer:createNativeTextureDrawing(adapter)};
+  entry={stack,pool,renderer:createNativeTextureDrawing(adapter)};
   caseScratchRenderers.set(world,entry);
  }
- const scratch={};
- entry.stack.push({width,height,pitch,data,scratch});
- try{entry.renderer.draw(film,frame,scratch,area,area,253);}
- finally{entry.stack.pop();}
+ const depth=entry.stack.length;
+ let slot=entry.pool[depth];
+ if(slot===undefined)slot=entry.pool[depth]={width:0,height:0,pitch:0,data:null,scratch:{}};
+ slot.width=width;slot.height=height;slot.pitch=pitch;slot.data=data;
+ entry.stack.push(slot);
+ try{entry.renderer.draw(film,frame,slot.scratch,area,area,253);}
+ finally{entry.stack.pop();slot.data=null;}
 }
 
 const STOCK_CASE_HOOKS=['drawNativeCaseFilmstrip435540','getNativeCaseButtonFrame4e3fd0','translateNativeCaseLabel47b0a0','measureNativeCaseText4405d0','drawNativeCaseText440040','invokeNativeCaseDrawingVirtual','drawNativeBitmap','drawNativeBitmapSpriteClipped','blitNativeBitmapSpriteFrame','blitNativeBitmapDib','getNativeTextureOrigin','getNativeTextureRectangle','getNativeTextureStride','getNativeTextureBitDepth','lockNativeTexturePixels','unlockNativeTexturePixels'];
@@ -641,7 +769,7 @@ export function createNativeCaseConnectedGrid(world){
   const origin=textures.origin(destination,{}),bounds=textures.rectangle(destination,{}),stride=textures.stride(destination);
   if(textures.bitDepth(destination)!==24)throw Error('Case connected grid requires a native 24-bit surface.');
   const width=bounds.field8-bounds.field0,height=bounds.fieldc-bounds.field4,pixels=textures.lock(destination);
-  let point=origin,integerCells=false;
+  let point=origin,integerCells=false,snapshotted=false;
   const put=(x,y,color)=>{if(x<clip.field0||x>=clip.field8||y<clip.field4||y>=clip.fieldc)return;const col=x+point.field0,row=height-y-point.field4-1;if(col<0||col>=width||row<0||row>=height)return;const at=row*stride+col*3;pixels[at]=color[0];pixels[at+1]=color[1];pixels[at+2]=color[2];};
   try{
    if(Number.isFinite(stride)&&ArrayBuffer.isView(pixels)&&Object.getPrototypeOf(pixels)===Uint8Array.prototype&&!Object.hasOwn(pixels,'buffer')&&pixels.buffer instanceof ArrayBuffer&&
@@ -649,7 +777,7 @@ export function createNativeCaseConnectedGrid(world){
       gridData(clip,gridRectFields,pixels.buffer)&&gridData(origin,gridPointFields,pixels.buffer)&&cells.every(c=>gridData(c,gridRectFields,pixels.buffer))){
     const rect=r=>({field0:r.field0,field4:r.field4,field8:r.field8,fieldc:r.fieldc});
     clip=rect(clip);point={field0:origin.field0,field4:origin.field4};const snapshots=[];
-    integerCells=true;
+    integerCells=true;snapshotted=true;
     for(const c of cells){
      const snapshot=rect(c);snapshots.push(snapshot);
      if(!Number.isSafeInteger(snapshot.field0)||!Number.isSafeInteger(snapshot.field8))integerCells=false;
@@ -671,7 +799,18 @@ export function createNativeCaseConnectedGrid(world){
     }
    }else for(const c of cells)for(let y=c.field4;y<c.fieldc;y++)for(let x=c.field0;x<c.field8;x++)if(x<c.field0+2||x>=c.field8-2||y<c.field4+2||y>=c.fieldc-2)put(x,y,fill);
    for(const c of cells){for(let x=c.field0;x<c.field8;x++)put(x,c.field4,edge);for(let y=c.field4;y<c.fieldc;y++)put(c.field0,y,edge);}
-   const left=Math.min(...cells.map(c=>c.field0)),top=Math.min(...cells.map(c=>c.field4)),right=Math.max(...cells.map(c=>c.field8)),bottom=Math.max(...cells.map(c=>c.fieldc));
+   let left,top,right,bottom;
+   if(snapshotted){
+    left=Infinity;top=Infinity;right=-Infinity;bottom=-Infinity;
+    for(let i=0;i<cells.length;i++){
+     const c=cells[i];
+     if(c.field0<left)left=c.field0;if(c.field4<top)top=c.field4;
+     if(c.field8>right)right=c.field8;if(c.fieldc>bottom)bottom=c.fieldc;
+    }
+   }else{
+    left=Math.min(...cells.map(c=>c.field0));top=Math.min(...cells.map(c=>c.field4));
+    right=Math.max(...cells.map(c=>c.field8));bottom=Math.max(...cells.map(c=>c.fieldc));
+   }
    for(let x=left;x<right;x++)put(x,bottom-1,edge);
    for(let y=top;y<bottom;y++)put(right-1,y,edge);
   }finally{textures.unlock(destination);}
