@@ -344,17 +344,17 @@ each game has a yellow-framed icon above its name. **Petz Reframed** has a paw,
 **Oddballz Reframed** has the original program's blue egg and yellow exclamation
 mark, and **Babyz Reframed** has the rattle from `Babyz.exe`.
 
-- Petz and Oddballz each have **Download** links to their Windows x64 installer, universal macOS disk image and Linux x64 Debian package on GitHub Releases.
+- Each playable game card has **Download** links to its Windows x64 installer, universal macOS disk image and Linux x64 Debian package on GitHub Releases.
 - Each playable game's tile is a plain link and works with JavaScript off.
   Tab moves the blue focus outline through the games, downloads and tools.
   Enter opens the selected link.
-- Babyz Reframed shows a **Play in browser** link to `/babyz/` when the server has the
+- Babyz Reframed shows a **Play in browser** link to `/babyz/` and its Windows, macOS and
+  Linux **Download** links when the server has the
   [stock house](../babyz/assets.md#offer-the-house-in-the-game-chooser) (packaged in the
   production image and enabled by default with `BABYZ_ENABLED=true`, or built locally in
   `build/resources/babyz/house` or mounted through `BABYZ_HOUSE_DIR`). Setting
   `BABYZ_ENABLED=false` without a mounted house keeps the grey **Coming soon** card
-  marked `aria-disabled="true"`. Desktop installers for Babyz Reframed are published on
-  GitHub Releases alongside Petz and Oddballz; the chooser card links to browser play only.
+  marked `aria-disabled="true"` without links.
 - The [layout](../../web/games/chooser.css) shows three games in a row on wide
   screens and stacks them at 640 pixels or less.
 - The page loads nothing from outside the site and has no inline script or

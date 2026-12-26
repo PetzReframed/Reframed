@@ -41,16 +41,18 @@ All three run in the asset-free source job of [game-build.yml](../../.github/wor
     content-addressed `.bin` files.
   - For Babyz: when the stock house is active (`BABYZ_ENABLED=true` or
     `BABYZ_HOUSE_DIR`), the chooser card renders a live **Play in browser** link
-    to `/babyz/` without desktop download links; when `BABYZ_ENABLED=false`
-    without a mounted house, `/babyz/` returns 404 and the chooser shows the
-    static greyed **Coming soon** card (`id="babyz-soon"`, `aria-disabled="true"`).
+    to `/babyz/` and desktop download links for Windows, macOS and Linux. When
+    `BABYZ_ENABLED=false` without a mounted house, `/babyz/` returns 404 and the
+    chooser shows the static greyed **Coming soon** card (`id="babyz-soon"`,
+    `aria-disabled="true"`).
   - Also checks setting validation, `.env.example`, route-table discovery from
     `web/` folders, and that no legacy `web/chooser.*` files remain.
-- **`tests/shared/game-chooser.test.mjs`** inspects the static `web/games/index.html`
-  and `web/games/chooser.css` files: the Petz Reframed and Oddballz Reframed tiles
-  with their browser play and desktop download links, the static fallback Babyz
-  card (`aria-disabled="true"`, Coming soon label, no link or download), the
-  **Tools** link to Petz Player, three-column desktop and stacked mobile layout,
+- **`tests/shared/game-chooser.test.mjs`** inspects `web/games/index.html`,
+  `web/games/chooser.css` and the active Babyz card from `server/shared/babyz_house.py`:
+  the Petz Reframed, Oddballz Reframed and active Babyz Reframed tiles with their
+  browser play and desktop download links, the static fallback Babyz card
+  (`aria-disabled="true"`, Coming soon label, no link or download), the **Tools**
+  links to Petz Player and Petz Image Maker, three-column desktop and stacked mobile layout,
   named navigation list, focus ring, no external requests or inline styles/scripts,
   catalog-backed labels, link-preview metadata, the performance notice shown only
   for desktop Firefox and Safari (excluding Chromium-based browsers, iOS/iPadOS
