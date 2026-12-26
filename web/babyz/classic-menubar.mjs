@@ -1,8 +1,9 @@
-// Shared classic Windows 2000 menu bar helpers for Babyz Reframed, used by both the start screen
-// (start-page.mjs) and the running house (classic-ui.mjs).
+// Shared Reframed menu bar helpers for Babyz Reframed, matching Petz Reframed and Oddballz Reframed
+// (shared/browser-menubar.js) across both the start screen (start-page.mjs) and the running house (classic-ui.mjs).
 import {BROWSER_WEB_LINKS} from "../shared/browser-application-menu-platform.js";
 import {BROWSER_BACK_UP_NOW, BROWSER_FULL_SCREEN, browserFullScreenAvailable, installBrowserBackUpNowStyle,
   toggleBrowserFullScreen} from "../shared/browser-back-up-now.js";
+import {presentBrowserMenuItem, presentBrowserMenuPanel, presentBrowserMenubar} from "../shared/browser-menubar.js";
 
 export const GUIDE_URL = "https://github.com/PetzReframed/Reframed/tree/main/docs/babyz";
 
@@ -44,6 +45,7 @@ function showMenu(menu) {
     menu.dataset.menuOpen = "true";
     menu.hidden = false;
   }
+  menu.style.display = "flex";
 }
 
 export function hideMenu(menu) {
@@ -54,6 +56,22 @@ export function hideMenu(menu) {
     delete menu.dataset.menuOpen;
     menu.hidden = true;
   }
+  menu.style.display = "";
+}
+
+function styleMenuPanel(menu) {
+  if (!menu) return;
+  const open = menuOpen(menu);
+  presentBrowserMenuPanel(menu);
+  if (!open) menu.style.display = "";
+}
+
+function menuUsesCheckGutter(menu) {
+  if (!menu) return false;
+  if (menu.id === "house-goto") return true;
+  return Array.from(menu.children).some(child =>
+    child.tagName === "BUTTON" && !child.hidden &&
+    (child.getAttribute("role") === "menuitemcheckbox" || child.getAttribute("role") === "menuitemradio"));
 }
 
 function visibleMenuButtons(menu) {
@@ -67,9 +85,17 @@ function enabledMenuButtons(menu) {
 export function syncSeparators(menu) {
   let seenItem = false;
   let pendingSep = null;
+  const checkGutter = menuUsesCheckGutter(menu);
   for (const child of Array.from(menu.children)) {
     if (child.tagName === "BUTTON") {
-      if (!child.getAttribute("role")) child.setAttribute("role", "menuitem");
+      const role = child.getAttribute("role") || "menuitem";
+      presentBrowserMenuItem(child, role);
+      if (checkGutter) {
+        child.style.position = "relative";
+        child.style.paddingLeft = "22px";
+      } else {
+        child.style.position = "";
+      }
       if (!child.hidden) {
         if (pendingSep) {
           if (pendingSep.hidden) pendingSep.hidden = false;
@@ -78,6 +104,7 @@ export function syncSeparators(menu) {
         seenItem = true;
       }
     } else if (child.tagName === "HR") {
+      Object.assign(child.style, {alignSelf: "stretch", margin: "3px 1px"});
       if (seenItem) {
         if (pendingSep && !pendingSep.hidden) pendingSep.hidden = true;
         pendingSep = child;
@@ -132,9 +159,11 @@ function positionMenu(view, heading, menu) {
   if (!rect || !rect.width) return;
   const vw = view.innerWidth || docWidth(heading.ownerDocument);
   const vh = view.innerHeight || heading.ownerDocument.documentElement?.clientHeight || 768;
+  const barRect = heading.closest?.("[role=menubar]")?.getBoundingClientRect?.();
+  const rightLimit = barRect?.width ? Math.min(vw - 4, Math.round(barRect.right)) : vw - 4;
   const top = Math.max(0, Math.round(rect.bottom));
   const width = menu.offsetWidth || 180;
-  const left = Math.max(0, Math.min(Math.round(rect.left), Math.max(0, vw - width - 4)));
+  const left = Math.max(0, Math.min(Math.round(rect.left), Math.max(0, rightLimit - width)));
   menu.style.left = left + "px";
   menu.style.top = top + "px";
   menu.style.maxHeight = Math.max(120, vh - top - 6) + "px";
@@ -196,7 +225,7 @@ export function bindMenubarIcons(doc, view, bar) {
     function syncBackUp() {
       const busy = backUpBusy && backUpSource.disabled;
       if (!backUpSource.disabled) backUpBusy = false;
-      const label = busy ? "Preparing backup..." : "Back up now";
+      const label = busy ? "Backing up\u2026" : "Download a backup of your Babyz";
       icon.disabled = backUpSource.disabled;
       icon.setAttribute("aria-busy", String(busy));
       icon.title = label;
@@ -241,10 +270,14 @@ export function bindMenubarIcons(doc, view, bar) {
   return () => { for (const fn of cleanups) fn(); };
 }
 
-export function bindClassicMenubar(doc, {view = doc?.defaultView ?? globalThis, bar = doc?.getElementById?.("house-toolbar")} = {}) {
+export function bindClassicMenubar(doc, {
+  view = doc?.defaultView ?? globalThis,
+  bar = doc?.getElementById?.("house-toolbar"),
+  idle = false,
+} = {}) {
   if (!bar) return null;
   const cleanups = [];
-  bar.setAttribute("role", "menubar");
+  presentBrowserMenubar(bar);
   const nav = bar.querySelector("nav");
   const headings = nav ? Array.from(nav.querySelectorAll("button[popovertarget]")) : [];
   const entries = headings.map(heading => ({
@@ -300,14 +333,15 @@ export function bindClassicMenubar(doc, {view = doc?.defaultView ?? globalThis, 
 
   for (const entry of entries) {
     const {heading, menu} = entry;
-    heading.setAttribute("role", "menuitem");
+    presentBrowserMenuItem(heading, "menuitem");
     heading.setAttribute("aria-haspopup", "menu");
     heading.setAttribute("aria-expanded", "false");
-    menu.setAttribute("role", "menu");
+    styleMenuPanel(menu);
     syncSeparators(menu);
 
     menu.addEventListener("beforetoggle", event => {
       if (event.newState !== "open") return;
+      menu.style.display = "flex";
       if (menu === fileMenu) syncFileMenu(doc, fileMenu);
       else syncSeparators(menu);
       positionMenu(view, heading, menu);
@@ -316,6 +350,7 @@ export function bindClassicMenubar(doc, {view = doc?.defaultView ?? globalThis, 
     menu.addEventListener("toggle", event => {
       const open = event.newState ? event.newState === "open" : menuOpen(menu);
       heading.setAttribute("aria-expanded", String(open));
+      menu.style.display = open ? "flex" : "";
       if (open) {
         if (menu === fileMenu) syncFileMenu(doc, fileMenu);
         else syncSeparators(menu);
@@ -397,7 +432,7 @@ export function bindClassicMenubar(doc, {view = doc?.defaultView ?? globalThis, 
   view?.addEventListener?.("resize", onResize);
   cleanups.push(() => view?.removeEventListener?.("resize", onResize));
 
-  cleanups.push(bindMenubarIcons(doc, view, bar));
+  if (!idle) cleanups.push(bindMenubarIcons(doc, view, bar));
 
   return {
     entries,

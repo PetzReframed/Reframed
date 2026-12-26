@@ -265,7 +265,7 @@ export function mountBabyzStartPage(doc, {
     settingsObserver.observe(idle.settings, {childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"]});
   }
 
-  const menubar = bindClassicMenubar(doc, {view, bar: idle.bar});
+  const menubar = bindClassicMenubar(doc, {view, bar: idle.bar, idle: true});
 
   if (canKeepPhotos) {
     bindBabyzPhotoLibrary(doc, {

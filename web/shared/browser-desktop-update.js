@@ -9,7 +9,7 @@ export function restartDesktopUpdate(win) {
 }
 
 const styledDocuments = new WeakSet();
-function installDesktopUpdateStyle(doc) {
+export function installDesktopUpdateStyle(doc) {
   const view = doc?.defaultView;
   if (!doc || styledDocuments.has(doc) || typeof view?.CSSStyleSheet !== 'function') return;
   styledDocuments.add(doc);

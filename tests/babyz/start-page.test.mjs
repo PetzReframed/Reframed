@@ -369,7 +369,13 @@ test("start page stays idle until Run is clicked, then streams payload and mount
   assert.ok(runButton);
   assert.equal(runButton.textContent, "Run");
   assert.equal(runButton.style["--run-icon"], "url(./assets/icon.png)");
-  assert.ok(h.doc.getElementById("house-toolbar"));
+  const idleBar = h.doc.getElementById("house-toolbar");
+  assert.ok(idleBar);
+  assert.equal(idleBar.style.background, "ButtonFace");
+  assert.equal(idleBar.style.height, "22px");
+  assert.equal(idleBar.style.font, "12px Tahoma, sans-serif");
+  assert.equal(h.doc.getElementById("house-backup-now"), null);
+  assert.equal(h.doc.getElementById("house-fullscreen"), null);
   assert.ok(h.doc.getElementById("house-files"));
 
   const ok = await session.start({automatic: false});

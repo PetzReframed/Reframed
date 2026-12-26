@@ -232,7 +232,9 @@ test('desktop toolbar shows Restart outside nav when an update is ready and clea
   bindBabyzDesktop(f.doc, {win: f.win});
   const restart = f.doc.getElementById('babyz-desktop-restart');
   assert.ok(restart);
+  assert.equal(restart.getAttribute('role'), 'menuitem');
   assert.equal(restart.dataset.portCommand, DESKTOP_UPDATE_RESTART_COMMAND);
+  assert.match(f.doc.adoptedStyleSheets[0].cssText, /\[role=menubar\]>button\[data-port-command="restart-update"\]/);
   assert.equal(restart.parentElement, f.toolbar);
   assert.equal(f.nav.children.length, 0);
   assert.equal(f.toolbar.children.indexOf(restart) < f.toolbar.children.indexOf(f.roomHeading), true);

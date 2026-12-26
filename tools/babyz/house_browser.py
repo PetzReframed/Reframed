@@ -104,13 +104,14 @@ def house_head(*, stock_house: bool) -> str:
             f'\n<meta name="twitter:card" content="summary">'
             f'{icons}')
 HOUSE_STYLE = """
+:root { color-scheme:light }
 body { padding:0; margin:0; background:#f7f5ef; color:#000; font:12px Tahoma,"Microsoft Sans Serif",Arial,sans-serif }
 :fullscreen body, body:fullscreen { background:#202020 }
 .house-sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%);
   white-space:nowrap; border:0 }
 #babyz-house { --bar-height:22px; position:relative; box-sizing:border-box;
   width:min(calc(var(--room-width) + 4px), 100vw); max-width:none; margin:0 auto;
-  background:#d4d0c8; border:2px solid #808080 }
+  background:ButtonFace; border:2px solid ButtonShadow; border-top:0 }
 #babyz-house:has(#house-car-controls:not([hidden])) { --car-height:2.5rem }
 #babyz-house:not([data-original]):has(#house-car-controls:not([hidden])) { min-width:min(18rem, 100vw) }
 #babyz-house:not([data-original]) .room-viewport { max-width:var(--room-width); margin-inline:auto }
@@ -122,46 +123,42 @@ body { padding:0; margin:0; background:#f7f5ef; color:#000; font:12px Tahoma,"Mi
 #babyz-house[data-panning] .room-viewport { cursor:grab; touch-action:none }
 #babyz-house[data-panning] .room-viewport:active { cursor:grabbing }
 #babyz-house > p:has(#babyz-chest-choice) { display:none }
-#house-toolbar { display:flex; align-items:center; position:sticky; top:0; z-index:4;
-  height:var(--bar-height); padding:0 2px; box-sizing:border-box;
-  background:#d4d0c8; color:#000; border-bottom:1px solid #808080;
-  font:12px/1 Tahoma,"Microsoft Sans Serif",Arial,sans-serif; user-select:none }
+:where([role=menubar]) button { cursor:pointer; border-radius:8px }
+:where([role=menubar]) button:disabled { opacity:.5; cursor:wait }
+:where([role=menubar]) button:focus-visible { outline:3px solid #c99257; outline-offset:3px }
+#house-toolbar { display:flex; align-items:stretch; position:sticky; top:0; z-index:4;
+  height:var(--bar-height); padding:0; box-sizing:border-box;
+  background:ButtonFace; color:ButtonText; border:0;
+  font:12px Tahoma,sans-serif; user-select:none }
 #house-toolbar nav { display:flex; align-items:stretch; flex:none; height:100% }
-#house-toolbar nav button { padding:0 7px; margin:0; height:100%; background:transparent; color:#000;
-  border:0; border-radius:0; font:inherit; text-align:left; white-space:nowrap; cursor:default }
-#house-toolbar nav button:hover:not(:disabled) { box-shadow:inset -1px -1px #808080, inset 1px 1px #fff }
-#house-toolbar nav button[aria-expanded=true], #house-toolbar nav button:focus-visible {
-  background:#0a246a; color:#fff; box-shadow:none; outline:none }
-#house-toolbar > button[data-port-command] { height:20px; align-self:center }
-#house-toolbar #babyz-desktop-restart { margin-left:6px; padding:1px 8px; height:19px; background:#d4d0c8; color:#000;
-  border:0; border-radius:0; font:inherit; cursor:default;
-  box-shadow:inset -1px -1px #404040, inset 1px 1px #fff, inset -2px -2px #808080, inset 2px 2px #d4d0c8 }
-#house-toolbar #babyz-desktop-restart:hover:not(:disabled) { background:#0a246a; color:#fff }
+#house-toolbar nav button { padding:2px 8px; margin:0; height:100%; background:ButtonFace; color:inherit;
+  border:0; border-radius:8px; font:inherit; text-align:left; white-space:nowrap; cursor:pointer }
 #house-right-tap { display:none }
 @media (any-pointer:coarse) {
-  #house-toolbar #house-right-tap { display:inline-flex; align-items:center; flex:none; margin-left:4px;
-    padding:0 6px; height:calc(var(--bar-height) - 4px); background:#d4d0c8; color:#000; border:0; border-radius:0;
+  #house-toolbar #house-right-tap { display:inline-flex; align-items:center; align-self:center; flex:none; margin-left:4px;
+    padding:0 6px; height:calc(var(--bar-height) - 4px); background:ButtonFace; color:ButtonText; border:0; border-radius:0;
     font:inherit; white-space:nowrap; cursor:pointer;
-    box-shadow:inset -1px -1px #404040, inset 1px 1px #fff, inset -2px -2px #808080, inset 2px 2px #d4d0c8 }
+    box-shadow:inset -1px -1px #404040, inset 1px 1px #fff, inset -2px -2px #808080, inset 2px 2px ButtonFace }
   #house-toolbar #house-right-tap[aria-pressed=true] { background:#0a246a; color:#fff;
     box-shadow:inset 1px 1px #404040, inset -1px -1px #fff }
 }
 .house-room > p:first-child { display:none }
-.house-menu { box-sizing:border-box; position:fixed; margin:0; padding:3px; min-width:176px;
-  max-width:calc(100vw - 8px); max-height:calc(100dvh - var(--bar-height) - 8px); overflow:auto;
-  background:#d4d0c8; color:#000; border:0; border-radius:0;
-  font:12px/18px Tahoma,"Microsoft Sans Serif",Arial,sans-serif;
-  box-shadow:inset -1px -1px #404040, inset 1px 1px #d4d0c8, inset -2px -2px #808080, inset 2px 2px #fff, 2px 2px 3px #0005 }
-.house-menu > button { display:block; position:relative; width:100%; margin:0; padding:2px 20px 2px 22px;
-  min-height:20px; background:transparent; color:#000; border:0; border-radius:0; font:inherit;
-  text-align:left; white-space:nowrap; cursor:default }
+.house-menu { box-sizing:border-box; position:fixed; margin:0; padding:2px; min-width:180px;
+  max-width:calc(100vw - 8px); max-height:calc(100dvh - var(--bar-height) - 8px); overflow:auto; flex-direction:column;
+  background:ButtonFace; color:ButtonText; border:1px solid ButtonShadow; border-radius:0;
+  font:12px Tahoma,sans-serif; box-shadow:2px 2px 3px #0005 }
+.house-menu:is(:popover-open, [data-menu-open=true]) { display:flex }
+.house-menu > button { margin:0; padding:2px 8px;
+  background:ButtonFace; color:inherit; border:0; border-radius:8px; font:inherit;
+  text-align:left; white-space:nowrap; cursor:pointer }
+#house-goto > button, .house-menu:has(> [role=menuitemcheckbox]) > button { position:relative; padding-left:22px }
 .house-menu > button[hidden], .house-menu > hr[hidden] { display:none }
-.house-menu > button:enabled:is(:hover, :focus-visible) { background:#0a246a; color:#fff; outline:none }
-.house-menu > button:disabled { color:#808080; text-shadow:1px 1px #fff; cursor:default }
+#house-toolbar nav > button:disabled, .house-menu > button:disabled { opacity:.5; cursor:wait }
+#house-toolbar nav > button:focus-visible, .house-menu > button:focus-visible { outline:3px solid #c99257; outline-offset:3px }
 .house-menu > button[aria-current=location]::before,
 .house-menu > button[aria-checked=true]::before { content:"\\2713"; position:absolute; left:7px; top:50%;
   transform:translateY(-50%) }
-.house-menu > hr { border:0; height:2px; margin:3px 2px; border-top:1px solid #808080; border-bottom:1px solid #fff }
+.house-menu > hr { align-self:stretch; width:auto; margin:3px 1px }
 #house-viewbar:not([hidden]), #house-car-controls:not([hidden]) { display:flex; align-items:stretch; gap:3px;
   padding:2px 3px; box-sizing:border-box; background:#d4d0c8; border-bottom:1px solid #808080;
   font:12px Tahoma,"Microsoft Sans Serif",Arial,sans-serif }
@@ -228,23 +225,22 @@ body { padding:0; margin:0; background:#f7f5ef; color:#000; font:12px Tahoma,"Mi
 .babyz-classic-menu button:enabled:is(:hover, :focus-visible) { background:#0a246a !important; color:#fff !important; outline:none }
 .babyz-classic-menu button:disabled { color:#808080 !important; text-shadow:1px 1px #fff }
 .babyz-classic-menu hr { border:0; height:2px; margin:3px 2px; border-top:1px solid #808080; border-bottom:1px solid #fff }
+@media (max-width:1055px) {
+  .house-menu > button { min-height:44px }
+}
 @media (max-width:540px) {
-  #house-toolbar nav button { padding:0 3px; font-size:11px; letter-spacing:-.02em }
+  #house-toolbar nav button { padding:2px 3px !important; font-size:11px !important; letter-spacing:-.02em }
   #house-toolbar > button[data-port-command] { width:20px; min-width:20px }
   #house-toolbar > button[data-port-command]:not([hidden]) ~ button[data-port-command] { margin-left:2px }
   #house-toolbar #house-right-tap { margin-left:2px; padding:0 4px; font-size:11px }
   .nd-window .house-field { grid-template-columns:minmax(0,1fr); gap:3px }
 }
 @media (max-width:440px) {
-  #house-toolbar { padding:0 1px }
-  #house-toolbar nav button { padding:0 2px; font-size:10px; letter-spacing:-.03em }
+  #house-toolbar { padding:0 1px !important }
+  #house-toolbar nav button { padding:2px 2px !important; font-size:10px !important; letter-spacing:-.03em }
   #house-toolbar > button[data-port-command] { width:18px; min-width:18px }
   #house-toolbar > button[data-port-command]:not([hidden]) ~ button[data-port-command] { margin-left:1px }
   #house-toolbar #house-right-tap { margin-left:2px; padding:0 3px; font-size:10px }
-}
-@media (pointer:coarse) {
-  #babyz-house { --bar-height:32px }
-  .house-menu > button { min-height:44px; font-size:14px; line-height:20px; padding:4px 20px 4px 26px }
 }
 """
 VOICE_LINE = ('<div id="babyz-say" hidden><span>Say to <span id="babyz-say-one">the baby</span></span>'
