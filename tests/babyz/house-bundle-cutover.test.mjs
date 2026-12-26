@@ -11,6 +11,7 @@ import {fileURLToPath} from "node:url";
 
 import {drawPictureSurfaces} from "../../web/babyz/ball-model-drawing.mjs";
 import {BABYZ_BUNDLE_FORMAT, BABYZ_BUNDLE_ROUTE} from "../../web/babyz/bundle.mjs";
+import {dressedForm} from "../../web/babyz/clothing.mjs";
 import {createEyes} from "../../web/babyz/eyes.mjs";
 import {
   adoptionPortrait,
@@ -495,8 +496,15 @@ function makeBundleFixture() {
       scripts: {happy: "0:3"},
     },
     clothing: {
-      worn: [],
-      garments: {},
+      worn: ["White Diaper"],
+      textures: [],
+      garments: {
+        "White Diaper": {
+          kind: 1,
+          balls: [[70, 245, 244, 0, 0, 2, -1]],
+          paintBalls: [],
+        },
+      },
     },
     appearances: {
       forms: {
@@ -863,7 +871,19 @@ function createUnifiedDom({
     }
 
     querySelectorAll(selector) {
-      return descendantsOf(this).filter(node => node.matches(selector));
+      const parts = selector.includes(",") ? [selector] : selector.trim().split(/\s+/);
+      return descendantsOf(this).filter(node => {
+        if (!node.matches(parts[parts.length - 1])) return false;
+        let current = node.parentNode;
+        for (let i = parts.length - 2; i >= 0; i--) {
+          while (current && current !== this && !current.matches(parts[i])) {
+            current = current.parentNode;
+          }
+          if (!current || (current === this && !this.matches(parts[i]))) return false;
+          current = current.parentNode;
+        }
+        return true;
+      });
     }
 
     querySelector(selector) {
@@ -874,6 +894,7 @@ function createUnifiedDom({
   }
 
   const timers = [];
+  const consoleErrors = [];
   const storageMap = new Map();
   const storage = {
     get length() { return storageMap.size; },
@@ -906,7 +927,7 @@ function createUnifiedDom({
     setTimeout: fn => { timers.push(fn); return timers.length; },
     clearTimeout() {},
     confirm: () => true,
-    console: {error() {}},
+    console: {error: err => { consoleErrors.push(err); }},
   };
 
   const doc = {
@@ -1037,7 +1058,7 @@ function createUnifiedDom({
   if (withStartBundleAttr && bundleRoute) startMarker.dataset.babyzBundle = bundleRoute;
   doc.body.append(startMarker);
 
-  return {doc, view, timers, MockMutationObserver};
+  return {doc, view, timers, consoleErrors, MockMutationObserver};
 }
 
 test("hosted stock house start page hydrates live poses, layers, textures and multi-seed appearances from /api/babyz/bundle/ onto <canvas>", async () => {
@@ -1101,7 +1122,8 @@ test("hosted stock house start page hydrates live poses, layers, textures and mu
     assert.equal(session.snapshot().phase, "idle");
 
     const started = await session.start();
-    assert.equal(started, true);
+    assert.equal(started, true, dom.consoleErrors.map(err => err?.stack ?? String(err)).join("\n"));
+    assert.equal(dom.consoleErrors.length, 0);
     assert.equal(session.snapshot().phase, "playing");
     assert.equal(dom.doc.documentElement.dataset.babyzHouseReady, "true");
 
@@ -1139,7 +1161,8 @@ test("hosted stock house start page hydrates live poses, layers, textures and mu
     assert.equal(defsPaths[0].getAttribute("fill"), "none");
 
     const restedEyes = createEyes(() => 16384);
-    const picture0 = drawBabyFrame({...hydrated, lids: restedEyes.lids}, 0);
+    const dressed0 = dressedForm(hydrated, ["White Diaper"]);
+    const picture0 = drawBabyFrame({...dressed0, lids: restedEyes.lids}, 0);
     const basis0 = entryGroup.dataset.eyeBasis.split(" ").map(row => row.split(",").map(Number));
     const expected0 = drawPictureSurfaces(picture0, {
       dx: -hydrated.origin[0],
@@ -1292,7 +1315,11 @@ test("inline #baby-live frames skip bundle requests, 404 on stripped stock house
         bindLiveModels(inlineDom.doc, {Math: {random: () => 0.5}, setTimeout: () => 1});
       },
     });
-    assert.equal(await session.start(), true);
+    assert.equal(
+      await session.start(),
+      true,
+      inlineDom.consoleErrors.map(err => err?.stack ?? String(err)).join("\n"),
+    );
     assert.deepEqual(inlineFetches, ["./assets/house-payload.json"]);
     const canvas = inlineDom.doc.getElementById("playroom-svg").querySelector('[data-live-layer="body"] canvas');
     assert.ok(canvas && canvas.pixels.some(v => v !== 0));
@@ -1358,7 +1385,11 @@ test("inline #baby-live frames skip bundle requests, 404 on stripped stock house
         bindLiveModels(offlineDom.doc, {Math: {random: () => 0.5}, setTimeout: () => 1});
       },
     });
-    assert.equal(await session.start(), true);
+    assert.equal(
+      await session.start(),
+      true,
+      offlineDom.consoleErrors.map(err => err?.stack ?? String(err)).join("\n"),
+    );
     assert.equal(session.snapshot().phase, "playing");
     assert.equal(offlineDom.doc.documentElement.dataset.babyzHouseReady, "true");
     const entryPaths = offlineDom.doc.getElementById("entry-reference-0").querySelectorAll("path");
