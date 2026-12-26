@@ -36,21 +36,25 @@ test("Petz Image Maker page is CSP-clean and loads only local assets", () => {
   assert.match(css, /image-rendering:\s*pixelated/);
 });
 
-test("Petz Image Maker exposes multi-pet tabs, wallpapers, playscenes, background upload, placement, and GIF/PNG/JXL download controls", () => {
+test("Petz Image Maker exposes multi-pet tabs, clothes, wallpapers, playscenes, background upload, placement, and GIF/PNG/JXL download controls", () => {
   const ids = new Set(tags(html).map(e => e.attributes.id).filter(Boolean));
   for (const required of [
     "pet", "pet-count", "pet-bar", "pet-list", "active-pet-label", "move-back", "move-front", "clear-pets",
     "breed", "palette", "textures", "irises", "transparent", "reset-hex",
+    "clothes", "worn-clothes", "clear-clothes", "cloth-upload", "cloth-category", "cloth-search", "cloth-list",
     "preset", "clip-search", "standing-only", "clip-list", "in-place",
     "view", "motion", "yaw", "pitch", "roll", "reset-angles", "expression", "blink",
-    "background", "bg-color", "wallpaper", "playscene", "playscene-variant", "bg-image", "remove-bg-image",
+    "background", "bg-color", "wallpaper", "playscene", "playscene-variant", "playscene-fixture", "bg-image", "remove-bg-image",
     "placement", "pet-scale", "pet-x", "pet-y", "center-pet",
     "scale", "speed-preset", "delay", "shadow",
-    "stage", "canvas", "toggle-play", "prev-frame", "next-frame", "format", "download",
+    "stage", "canvas", "playback-pet", "toggle-play", "prev-frame", "next-frame", "toggle-play-all", "format", "download",
   ]) {
     assert.ok(ids.has(required), "Missing control #" + required);
   }
   assert.match(html, /<input id="pet"[^>]*\bmultiple\b/);
+  assert.match(html, /up to 50 files/);
+  assert.match(html, /JPEG XL \(still\)/);
+  assert.doesNotMatch(html, /JPEG XL \(\.jxl/);
   const scaleValues = tags(html)
     .filter(e => e.tag === "input" && e.attributes.name === "scale")
     .map(e => e.attributes.value);
@@ -65,14 +69,16 @@ test("Petz Image Maker exposes multi-pet tabs, wallpapers, playscenes, backgroun
   assert.deepEqual(bgValues, ["transparent", "solid", "tile", "playscene", "image"]);
 });
 
-test("Petz Image Maker and Petz Player expand the window box for wide previews without stretching the canvas", () => {
+test("Petz Image Maker and Petz Player dock controls to the left edge of the browser without shifting or stretching", () => {
   const imageApp = read("petz/image/app.js");
   const playerCss = read("petz/player/style.css");
   const playerApp = read("petz/player/generator.js");
-  assert.match(css, /main\s*\{\s*max-width:\s*var\(--window-width,\s*840px\);/);
-  assert.match(playerCss, /main\s*\{\s*max-width:\s*var\(--window-width,\s*840px\);/);
-  assert.match(imageApp, /--window-width/);
-  assert.match(playerApp, /--window-width/);
+  for (const sheet of [css, playerCss]) {
+    assert.match(sheet, /main\s*\{[^}]*max-width:\s*none;[^}]*width:\s*100%;[^}]*margin:\s*0;/);
+    assert.match(sheet, /\.workspace\s*\{[^}]*grid-template-columns:\s*360px\s+minmax\(0,\s*1fr\);/);
+  }
+  assert.doesNotMatch(imageApp, /--window-width/);
+  assert.doesNotMatch(playerApp, /--window-width/);
   assert.doesNotMatch(imageApp, /canvas\.style\.height\s*=/);
   assert.match(css, /#canvas\s*\{[^}]*max-width:\s*100%;[^}]*height:\s*auto;/);
 });

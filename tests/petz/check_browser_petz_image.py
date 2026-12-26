@@ -187,9 +187,9 @@ def run_check(out_dir: Path | None = None) -> None:
                     png_dl.save_as(str(png_path))
                     assert read_png_dimensions(png_path.read_bytes()) == (native_w * 2, native_h * 2)
 
-                    # Download JPEG XL (.jxl) of the current frame.
+                    # Download JPEG XL of the current frame.
                     page.locator('input[name="format"][value="jxl"]').check()
-                    assert page.locator('#download').inner_text() == 'Download JXL'
+                    assert page.locator('#download').inner_text() == 'Download JPEG XL'
                     with page.expect_download(timeout=30000) as dl_jxl:
                         page.locator('#download').click()
                     jxl_dl = dl_jxl.value
@@ -197,7 +197,10 @@ def run_check(out_dir: Path | None = None) -> None:
                     jxl_path = root / jxl_dl.suggested_filename
                     jxl_dl.save_as(str(jxl_path))
                     jxl_bytes = jxl_path.read_bytes()
-                    assert jxl_bytes[:2] == b'\xff\x0a', jxl_bytes[:16]
+                    assert jxl_bytes[:12] == b'\x00\x00\x00\x0cJXL \r\n\x87\n', jxl_bytes[:16]
+                    assert b'C8F2A91E001' in gif_path.read_bytes()
+                    assert b'pxDa' in png_path.read_bytes()
+                    assert b'uuid' in jxl_bytes
 
                     # Switch Background to Upload own image, upload 360x260 background, and add a second pet.
                     page.locator('#background').select_option('image')
@@ -210,6 +213,15 @@ def run_check(out_dir: Path | None = None) -> None:
                         timeout=30000,
                     )
                     assert page.locator('#placement').is_visible()
+                    assert page.locator('#playback-pet').is_visible()
+                    assert page.locator('#toggle-play-all').is_visible()
+                    page.locator('#next-frame').click()
+                    assert page.locator('#toggle-play').inner_text() == 'Play'
+                    assert page.locator('#toggle-play-all').inner_text() == 'Pause all'
+                    page.locator('#pet-list .pet-select').first.click()
+                    assert page.locator('#toggle-play').inner_text() == 'Pause'
+                    page.locator('#pet-list .pet-select').nth(1).click()
+                    page.locator('#toggle-play').click()
 
                     # Drag the active pet directly on the canvas and verify its X/Y coordinates move.
                     page.locator('#canvas').scroll_into_view_if_needed()
@@ -237,6 +249,44 @@ def run_check(out_dir: Path | None = None) -> None:
                     scene_dl.save_as(str(scene_path))
                     assert read_png_dimensions(scene_path.read_bytes()) == (360, 260)
 
+                    # Rapid Camera & pose updates coalesce cleanly and reach the final angles.
+                    page.locator('#view').select_option('right')
+                    page.locator('#motion').select_option('sway')
+                    page.locator('#angles summary').click()
+                    page.locator('#yaw').fill('-45')
+                    page.locator('#yaw').dispatch_event('input')
+                    page.locator('#pitch').fill('25')
+                    page.locator('#pitch').dispatch_event('input')
+                    page.locator('#pitch').dispatch_event('change')
+                    page.wait_for_function(
+                        "() => !document.getElementById('download').disabled && !document.getElementById('dimensions').textContent.includes('Updating')",
+                        timeout=30000,
+                    )
+                    assert page.locator('#yaw-value').inner_text() == '-45°'
+                    assert page.locator('#pitch-value').inner_text() == '25°'
+
+                    # Open Clothes, verify all bundled Reframed items load, dress pet and verify pixels change.
+                    before_cloth_png = page.locator('#canvas').screenshot()
+                    page.locator('#clothes summary').click()
+                    page.wait_for_function(
+                        "() => document.querySelectorAll('#cloth-list .cloth-item').length >= 190",
+                        timeout=30000,
+                    )
+                    page.locator('#cloth-category').select_option('hats')
+                    page.locator('#cloth-list .cloth-item').first.click()
+                    page.wait_for_function(
+                        "() => document.querySelectorAll('#worn-clothes .worn-chip').length === 1 && !document.getElementById('download').disabled",
+                        timeout=20000,
+                    )
+                    after_cloth_png = page.locator('#canvas').screenshot()
+                    assert after_cloth_png != before_cloth_png
+                    page.locator('#clear-clothes').click()
+                    page.wait_for_function(
+                        "() => document.querySelectorAll('#worn-clothes .worn-chip').length === 0 && !document.getElementById('download').disabled",
+                        timeout=20000,
+                    )
+                    page.locator('#clothes summary').click()
+
                     # Verify Playpen wallpaper loads and renders cleanly.
                     page.locator('#background').select_option('tile')
                     page.wait_for_function(
@@ -244,11 +294,34 @@ def run_check(out_dir: Path | None = None) -> None:
                         timeout=30000,
                     )
 
-                    # Verify Petz 5 classic playscene (1024x768), Night variant, drag placement, and Playscene GIF download.
+                    # Verify Petz 5 classic playscene (1024x768), Night variant, Circus fixture switcher, and Playscene GIF download.
                     page.locator('#background').select_option('playscene')
                     page.wait_for_function(
                         "() => document.getElementById('canvas').width === 1024 && document.getElementById('canvas').height === 768 && !document.getElementById('download').disabled",
                         timeout=45000,
+                    )
+                    room_labels = page.evaluate("() => [...document.getElementById('playscene').options].map(o => o.textContent)")
+                    assert 'Snow' in room_labels and 'Snow Intro' in room_labels and 'Circus Intro' in room_labels, room_labels
+                    assert not any('Training' in label for label in room_labels), room_labels
+
+                    page.locator('#playscene').select_option('petz5:circus')
+                    page.wait_for_function(
+                        "() => !document.getElementById('playscene-fixture-row').hidden && !document.getElementById('download').disabled && document.getElementById('bg-status').textContent === ''",
+                        timeout=30000,
+                    )
+                    circus_band = page.locator('#canvas').screenshot()
+                    page.locator('#playscene-fixture').select_option('machine')
+                    page.wait_for_function(
+                        "() => !document.getElementById('download').disabled && document.getElementById('bg-status').textContent === ''",
+                        timeout=30000,
+                    )
+                    circus_machine = page.locator('#canvas').screenshot()
+                    assert circus_band != circus_machine
+
+                    page.locator('#playscene').select_option('petz5:family')
+                    page.wait_for_function(
+                        "() => !document.getElementById('download').disabled && document.getElementById('bg-status').textContent === ''",
+                        timeout=30000,
                     )
                     page.locator('#playscene-variant').select_option('night')
                     page.wait_for_function(
@@ -256,6 +329,11 @@ def run_check(out_dir: Path | None = None) -> None:
                         timeout=30000,
                     )
                     if has_restored:
+                        page.locator('#playscene').select_option('petz4:Gypsy Circus')
+                        page.wait_for_function(
+                            "() => !document.getElementById('playscene-fixture-row').hidden && !document.getElementById('download').disabled && document.getElementById('bg-status').textContent === ''",
+                            timeout=45000,
+                        )
                         page.locator('#playscene').select_option('petz4:Family Room')
                         page.wait_for_function(
                             "() => document.getElementById('canvas').width === 1024 && document.getElementById('canvas').height === 768 && !document.getElementById('download').disabled && document.getElementById('bg-status').textContent === ''",

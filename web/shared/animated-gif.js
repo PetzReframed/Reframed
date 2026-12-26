@@ -1,11 +1,15 @@
-// Browser-side animated GIF89a encoder (port addition, Petz GIF Maker).
-// Preserves exact RGB colors whenever all frames fit the GIF palette (at most 255 opaque colors with a
-// transparent background, or 256 with an opaque background). Frames with wider color sets fall back to
-// deterministic weighted median-cut quantization, matching web/shared/browser-photo-encoding.js.
-// Supports either an array of RGBA frames or a streaming (frameCount, renderFrame) provider so large
-// playscene animations encode in bounded memory, and crops unchanged borders on opaque frames (disposal 1).
+// GIF89a encoder (port addition). Exact palettes up to 255/256 colors; wider palettes
+// use weighted median-cut quantization matching web/shared/browser-photo-encoding.js.
+
+import {
+  PROVENANCE_FLAGS,
+  PROVENANCE_PAIR_ROWS,
+  buildGifProvenanceExtension,
+  planGifWatermarkPalette,
+} from "./image-provenance.js";
 
 const GIF_MAX_SIDE = 65535;
+const GIF_WATERMARK_RESERVE = 48;
 const LZW_TABLE_MASK = 8191;
 const HISTOGRAM_SIZE = 32768;
 export const GIF_TRANSPARENT_MAX_COLORS = 255;
@@ -184,6 +188,7 @@ function quantizeColors(count, readFrame, maxColors, transparent) {
   const offset = transparent ? 1 : 0;
   const colors = boxes.map(box => [0, 1, 2].map(c =>
     Math.round(box.items.reduce((sum, item) => sum + item.sum[c], 0) / box.count)));
+  const colorCounts = Uint32Array.from(boxes, box => box.count);
   const lookup = new Uint8Array(HISTOGRAM_SIZE);
   for (const item of items) {
     let best = 0, bestError = Infinity;
@@ -199,13 +204,14 @@ function quantizeColors(count, readFrame, maxColors, transparent) {
     }
     lookup[item.key] = best + offset;
   }
-  return { colors, lookup };
+  return { colors, counts: colorCounts, lookup };
 }
 
-function buildPalette(count, readFrame, transparent) {
+function buildPalette(count, readFrame, transparent, reserveForWatermark = 0) {
   const maxColors = transparent ? GIF_TRANSPARENT_MAX_COLORS : GIF_OPAQUE_MAX_COLORS;
   const offset = transparent ? 1 : 0;
   const exact = new Map();
+  const exactCounts = new Uint32Array(maxColors);
   let overflow = false;
 
   for (let i = 0; i < count && !overflow; i++) {
@@ -213,23 +219,27 @@ function buildPalette(count, readFrame, transparent) {
     for (let at = 0; at < data.length; at += 4) {
       if (transparent && data[at + 3] === 0) continue;
       const key = (data[at] << 16) | (data[at + 1] << 8) | data[at + 2];
-      if (!exact.has(key)) {
+      let index = exact.get(key);
+      if (index === undefined) {
         if (exact.size === maxColors) {
           overflow = true;
           break;
         }
-        exact.set(key, exact.size + offset);
+        index = exact.size + offset;
+        exact.set(key, index);
       }
+      exactCounts[index - offset]++;
     }
   }
 
   if (!overflow) {
     const colors = Array.from(exact.keys(), key => [(key >> 16) & 255, (key >> 8) & 255, key & 255]);
-    return { colors, exact, lookup: null, quantized: false };
+    return { colors, counts: exactCounts.subarray(0, colors.length), exact, lookup: null, quantized: false };
   }
 
-  const { colors, lookup } = quantizeColors(count, readFrame, maxColors, transparent);
-  return { colors, exact: null, lookup, quantized: true };
+  const baseLimit = reserveForWatermark > 0 ? Math.max(16, maxColors - reserveForWatermark) : maxColors;
+  const { colors, counts, lookup } = quantizeColors(count, readFrame, baseLimit, transparent);
+  return { colors, counts, exact: null, lookup, quantized: true };
 }
 
 function mapFrameToIndices(data, out, transparent, exact, lookup) {
@@ -253,7 +263,18 @@ function mapFrameToIndices(data, out, transparent, exact, lookup) {
   }
 }
 
-export function encodeAnimatedGif({ width, height, frames, frameCount, renderFrame, delay = 5, loop = 0, scale = 1, transparent = true }) {
+export function encodeAnimatedGif({
+  width,
+  height,
+  frames,
+  frameCount,
+  renderFrame,
+  delay = 5,
+  loop = 0,
+  scale = 1,
+  transparent = true,
+  provenance = null,
+}) {
   if (!Number.isInteger(scale) || scale < 1 || !Number.isInteger(width) || !Number.isInteger(height) ||
       width < 1 || height < 1 || width * scale > GIF_MAX_SIDE || height * scale > GIF_MAX_SIDE) {
     throw RangeError("A GIF is 1 to 65535 pixels on each side.");
@@ -290,7 +311,15 @@ export function encodeAnimatedGif({ width, height, frames, frameCount, renderFra
   }
 
   const pixelCount = width * height;
-  const { colors, exact, lookup, quantized } = buildPalette(count, readFrame, transparent);
+  const maxColors = transparent ? GIF_TRANSPARENT_MAX_COLORS : GIF_OPAQUE_MAX_COLORS;
+  const mark = provenance && typeof provenance === "object" ? provenance : null;
+  const { colors, counts, exact, lookup, quantized } = buildPalette(
+    count,
+    readFrame,
+    transparent,
+    mark ? GIF_WATERMARK_RESERVE : 0,
+  );
+  const watermark = mark ? planGifWatermarkPalette(colors, counts, maxColors, transparent) : null;
   const outWidth = width * scale;
   const outHeight = height * scale;
   const totalEntries = transparent ? colors.length + 1 : Math.max(1, colors.length);
@@ -315,6 +344,18 @@ export function encodeAnimatedGif({ width, height, frames, frameCount, renderFra
   out.bytes([3, 1]);
   out.word(loop);
   out.byte(0);
+
+  if (mark) {
+    const flags = (mark.flags ?? 0) | (watermark.pairedPixels > 0 ? PROVENANCE_FLAGS.watermarked : 0);
+    out.bytes(buildGifProvenanceExtension({
+      ...mark,
+      width: outWidth,
+      height: outHeight,
+      frameCount: count,
+      scale,
+      flags,
+    }, mark.nonce ? { nonce: mark.nonce } : undefined));
+  }
 
   // Transparent frames restore to background (disposal 2); opaque frames keep previous pixels
   // (disposal 1) so frames after the first only encode their changed bounding rectangle.
@@ -348,7 +389,7 @@ export function encodeAnimatedGif({ width, height, frames, frameCount, renderFra
     const subH = (maxY - minY + 1) * scale;
     const fullFrame = minX === 0 && minY === 0 && maxX === width - 1 && maxY === height - 1;
     let source, length;
-    if (fullFrame && scale === 1) {
+    if (fullFrame && scale === 1 && !watermark) {
       source = current;
       length = pixelCount;
     } else {
@@ -364,6 +405,23 @@ export function encodeAnimatedGif({ width, height, frames, frameCount, renderFra
           }
           for (let k = 1; k < scale; k++) {
             subBuffer.copyWithin(dstRow + k * subW, dstRow, dstRow + subW);
+          }
+        }
+      }
+      if (watermark && watermark.pairedPixels > 0) {
+        const baseX = minX * scale;
+        const baseY = minY * scale;
+        const { evenIndex, oddIndex } = watermark;
+        for (let ly = 0; ly < subH; ly++) {
+          const rowBits = PROVENANCE_PAIR_ROWS[(baseY + ly) & 31];
+          const rowOff = ly * subW;
+          for (let lx = 0; lx < subW; lx++) {
+            const idx = subBuffer[rowOff + lx];
+            if (transparent && idx === 0) continue;
+            const gx = baseX + lx;
+            const pairBit = (rowBits >>> ((gx & 31) >>> 1)) & 1;
+            const desired = (gx & 1) === 0 ? pairBit : (pairBit ^ 1);
+            subBuffer[rowOff + lx] = desired ? oddIndex[idx] : evenIndex[idx];
           }
         }
       }

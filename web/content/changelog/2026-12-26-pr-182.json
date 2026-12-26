@@ -1,0 +1,12 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "Petz Image Maker now supports all 196 Reframed clothes plus session .clo file uploads, lets you load up to 50 pets per scene with independent per-pet frame controls, restores room windows, doors, foreground fixtures and props to classic Petz 4 and Petz 5 playscenes, and adds a Props selector in the Circus rooms to switch between the One-Man Band, Balloon Machine or neither."
+    },
+    {
+      "type": "fix",
+      "message": "Petz Image Maker now matches Reframed's room names (including Snow, Circus, South Seas and Intro travel rooms), updates Camera & pose angles cleanly without queuing stale renders, fixes the JPEG XL (still) label, and docks both Petz Image Maker and Petz Player controls cleanly to the left side of the browser so resizing pets or previews never shifts controls."
+    }
+  ]
+}

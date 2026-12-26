@@ -1,9 +1,3 @@
-// Persistent Web Worker for Petz Image Maker (web/petz/image).
-// Keeps one bundle handle and up to 10 pet sessions in memory, accepts each local
-// .pet and Hex selection once over a private MessageChannel port, loads Playpen
-// wallpapers and Petz 4/5 classic playscenes on demand, renders raw transparent
-// per-frame shots per pet, and encodes animated GIFs off-thread with streaming frames.
-
 import { PET_INSPECTION_MAX_BYTES } from "../pet-save.js";
 import { HexFileError } from "../player/hex.js";
 import { encodeAnimatedGif } from "../../shared/animated-gif.js";
@@ -12,6 +6,7 @@ import { createImageWorkspace, gifAppearance } from "./render.js";
 import { compositeSceneFrame } from "./scene.js";
 
 const workspace = createImageWorkspace();
+const MAX_CLOTH_BYTES = 8 * 1024 * 1024;
 
 function formatError(error, loaded) {
   if (error instanceof HexFileError) return error.message;
@@ -60,6 +55,23 @@ async function handleLoadPet(id, petId, { file, options }) {
   }
 }
 
+async function handleAddCloth(id, { file }) {
+  try {
+    if (!(file instanceof File) || !file.size || file.size > MAX_CLOTH_BYTES) {
+      throw RangeError("Choose a .clo file no larger than 8 MB.");
+    }
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const item = workspace.addCustomCloth(bytes, file.name);
+    postMessage({ type: "customClothAdded", id, item });
+  } catch (error) {
+    postMessage({
+      type: "customClothError",
+      id,
+      message: error?.message || "Couldn’t open this clothing file. Try a Petz .clo file.",
+    });
+  }
+}
+
 self.onmessage = async ({ data }) => {
   const { type, id, petId } = data ?? {};
   try {
@@ -71,6 +83,17 @@ self.onmessage = async ({ data }) => {
       }, { once: true });
       port1.start();
       postMessage({ type: "petRequest", id, petId, port: port2 }, [port2]);
+      return;
+    }
+
+    if (type === "addCustomCloth") {
+      const { port1, port2 } = new MessageChannel();
+      port1.addEventListener("message", ({ data: payload }) => {
+        port1.close();
+        handleAddCloth(id, payload ?? {});
+      }, { once: true });
+      port1.start();
+      postMessage({ type: "clothRequest", id, port: port2 }, [port2]);
       return;
     }
 
@@ -88,7 +111,10 @@ self.onmessage = async ({ data }) => {
 
     if (type === "renderPet") {
       const pet = workspace.getPet(petId);
-      if (!pet) return;
+      if (!pet) {
+        postMessage({ type: "petRenderSkipped", id, petId });
+        return;
+      }
       const rendered = await pet.render({ ...(data.options ?? {}), raw: true });
       const shots = rendered.shots.map(shot => ({
         width: shot.width,
@@ -114,6 +140,12 @@ self.onmessage = async ({ data }) => {
       return;
     }
 
+    if (type === "loadClothesCatalog") {
+      const items = await workspace.loadClothesCatalog();
+      postMessage({ type: "clothesCatalog", id, items });
+      return;
+    }
+
     if (type === "loadWallpapers") {
       const list = await workspace.loadWallpapers();
       const copies = list.map(item => ({
@@ -127,8 +159,15 @@ self.onmessage = async ({ data }) => {
     }
 
     if (type === "loadPlayscene") {
-      const scene = await workspace.loadPlayscene(data.set, data.sceneId, data.variant ?? "day");
+      const scene = await workspace.loadPlayscene(
+        data.set,
+        data.sceneId,
+        data.variant ?? "day",
+        data.fixture ?? "band",
+      );
       const copy = scene.rgba.slice();
+      const fgCopy = scene.foregroundRgba ? scene.foregroundRgba.slice() : null;
+      const transfers = fgCopy ? [copy.buffer, fgCopy.buffer] : [copy.buffer];
       postMessage({
         type: "playscene",
         id,
@@ -136,7 +175,8 @@ self.onmessage = async ({ data }) => {
         width: scene.width,
         height: scene.height,
         rgba: copy,
-      }, [copy.buffer]);
+        foregroundRgba: fgCopy,
+      }, transfers);
       return;
     }
 
@@ -162,6 +202,7 @@ self.onmessage = async ({ data }) => {
           loop: 0,
           scale: safeScale,
           transparent: Boolean(transparent),
+          provenance: options.provenance ?? null,
         });
       } else {
         const layers = [];
@@ -175,6 +216,8 @@ self.onmessage = async ({ data }) => {
             x: spec.x,
             y: spec.y,
             scale: spec.scale,
+            frameOffset: spec.frameOffset ?? 0,
+            paused: Boolean(spec.paused),
           });
         }
         if (!layers.length) throw Error("Add at least one pet before downloading a GIF.");
@@ -183,10 +226,20 @@ self.onmessage = async ({ data }) => {
         let bgImage = null;
         if (background === "playscene") {
           bgImage = workspace.getPlayscene(options.playsceneKey);
-          if (!bgImage) bgImage = await workspace.loadPlayscene(options.playsceneSet, options.playsceneId, options.playsceneVariant ?? "day");
+          if (!bgImage) {
+            bgImage = await workspace.loadPlayscene(
+              options.playsceneSet,
+              options.playsceneId,
+              options.playsceneVariant ?? "day",
+              options.playsceneFixture ?? "band",
+            );
+          }
         } else if (background === "image" && options.bgImage?.rgba) {
           bgImage = options.bgImage;
         }
+        const bgForeground = bgImage?.foregroundRgba
+          ? { width: bgImage.width, height: bgImage.height, rgba: bgImage.foregroundRgba }
+          : null;
         const frameCount = Math.max(1, Math.trunc(options.frameCount ?? 1));
         encoded = encodeAnimatedGif({
           width,
@@ -202,6 +255,7 @@ self.onmessage = async ({ data }) => {
               color: options.color ?? "#d3e7ff",
               wallpaper,
               bgImage,
+              bgForeground,
               layers,
               frameIndex: index,
               shadow: Boolean(options.shadow),
@@ -214,6 +268,7 @@ self.onmessage = async ({ data }) => {
           loop: 0,
           scale: safeScale,
           transparent: Boolean(transparent),
+          provenance: options.provenance ?? null,
         });
       }
 
@@ -232,6 +287,8 @@ self.onmessage = async ({ data }) => {
       postMessage({ type: "wallpapersError", id, message: "Couldn’t load the wallpapers. Choose another background or try again." });
     } else if (type === "loadPlayscene") {
       postMessage({ type: "playsceneError", id, message: "Couldn’t load that playscene. Choose another room or try again." });
+    } else if (type === "loadClothesCatalog") {
+      postMessage({ type: "clothesCatalogError", id, message: "Couldn’t load the clothing catalog. Try again." });
     } else {
       postMessage({ type: "renderError", id, petId, message: formatError(error, true) });
     }

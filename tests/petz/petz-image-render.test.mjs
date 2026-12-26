@@ -15,6 +15,19 @@ import {
   turnToDegrees,
   wrapTurn,
 } from "../../web/petz/image/presets.js";
+import {
+  blendAdjustClothing,
+  inspectUploadedCloth,
+  parseAdjustClothing,
+  parseClzClothing,
+  toggleWornGarment,
+} from "../../web/petz/image/clothes.js";
+import {
+  CIRCUS_FIXTURES,
+  composeRoomProps,
+  decodeSpriteFrame,
+  roomPropSpecs,
+} from "../../web/petz/image/room-props.js";
 import { GifPixels, compositeGifFrames, decodeBmpRgba, opaqueBounds, parseHexColor } from "../../web/petz/image/render.js";
 import {
   compositeSceneFrame,
@@ -225,15 +238,28 @@ test("compositeSceneFrame positions and scales multiple pets over an uploaded ba
 });
 
 test("playscene catalogs, max pet limit, BMP decoding, tiled wallpapers, and playscene backdrops work accurately", () => {
-  assert.equal(IMAGE_LIMITS.maxPets, 10);
+  assert.equal(IMAGE_LIMITS.maxPets, 50);
   assert.equal(PETZ5_PLAYSCENES.length, 15);
   for (const room of PETZ5_PLAYSCENES) {
     assert.ok(room.id && room.label && room.variants.day);
   }
+  assert.equal(PETZ5_PLAYSCENES.find(r => r.id === "snowScene").label, "Snow");
+  assert.equal(PETZ5_PLAYSCENES.find(r => r.id === "circus").fixtures, true);
+  assert.deepEqual(Object.keys(PETZ5_PLAYSCENES.find(r => r.id === "fantasyCastle").variants), ["day"]);
+
   assert.equal(PETZ4_PLAYSCENES.length, Object.keys(restoredRoomInventory).length);
   for (const room of PETZ4_PLAYSCENES) {
     assert.ok(Object.hasOwn(restoredRoomInventory, room.id), "Unknown Petz 4 room: " + room.id);
+    assert.doesNotMatch(room.label, /Training/i);
   }
+  assert.equal(PETZ4_PLAYSCENES.find(r => r.id === "Snow Scene").label, "Snow");
+  assert.equal(PETZ4_PLAYSCENES.find(r => r.id === "Snow SceneTrn").label, "Snow Intro");
+  assert.equal(PETZ4_PLAYSCENES.find(r => r.id === "South Seas Island").label, "South Seas");
+  assert.equal(PETZ4_PLAYSCENES.find(r => r.id === "South Seas IslandTrn").label, "South Seas Intro");
+  assert.equal(PETZ4_PLAYSCENES.find(r => r.id === "Gypsy Circus").label, "Circus");
+  assert.equal(PETZ4_PLAYSCENES.find(r => r.id === "Gypsy Circus").fixtures, true);
+  assert.equal(PETZ4_PLAYSCENES.find(r => r.id === "Gypsy CircusTrn").label, "Circus Intro");
+  assert.equal(PETZ4_PLAYSCENES.find(r => r.id === "Wild WestTrn").label, "Wild West Intro");
 
   // 2×2 24-bit bottom-up BMP (8-byte row stride with 2 padding bytes per row).
   const bmp24 = new Uint8Array(54 + 16);
@@ -307,4 +333,347 @@ test("playscene catalogs, max pet limit, BMP decoding, tiled wallpapers, and pla
   });
   assert.equal(comp.rgba, reused);
   assert.deepEqual([...reused.slice(0, 4)], [200, 200, 200, 255]);
+});
+
+test("CLZ clothing parser, [Adjust Clothing] blending, and 17-slot conflicts follow native rules", () => {
+  const clz = [
+    "[Flat Clothing]",
+    "Sock_FrontL",
+    "stripe.bmp 0 64 64",
+    "end",
+    "#2.A",
+    "14, 35, 39, 0, -1, 4, 0, 0",
+    "#1",
+    "24, 45, 49, 1, 2, 3, 0, 0",
+    "##",
+    "end",
+    "#2.A",
+    "14, 40, 0, 1, 0, 25, 29, 2, 1, 0, -1, 1",
+    "#1",
+    "24, 40, 0, 1, 0, 25, 29, 3, -1, 0, -1, 0",
+    "##",
+    "end",
+    "end",
+    "Sock_FrontR",
+    "end",
+    "15, 35, 39, 0, -1, 4, 0, -1",
+    "end",
+    "end",
+    "end",
+    "",
+    "99, 99, 99 ; stray line after blank terminator must be ignored",
+    "",
+    "[Add Clothing]",
+    "Hat",
+    "end",
+    "256, 256, 40, 2, 1",
+    "#2.A",
+    "26, 0, -20, 0, 15, -1, 0, -1, -1, 30, -1",
+    "#1",
+    "12, 0, -15, 0, 15, -1, 0, -1, -1, 28, -1",
+    "##",
+    "0, 0, -10, 0, 25, -1, 0, -1, -1, 20, -1",
+    "0, 0, -30, 0, 35, -1, 0, -1, -1, 10, -1",
+    "end",
+    "0, 1, 0, -1, 244, 244, 100, 100",
+    "1, 2, 0, -1, 244, 244, 100, 100",
+    "end",
+    "1, 26",
+    "end",
+    "",
+    "0, 99 ; stray remap after blank terminator must be ignored",
+  ].join("\r\n");
+
+  const dog = parseClzClothing(clz, "dog");
+  assert.equal(dog.flat.length, 2);
+  assert.equal(dog.flat[0].parts[0].ball, 14);
+  assert.equal(dog.flat[0].parts[0].paintballs[0].fuzz, 2);
+  assert.equal(dog.flat[0].parts[0].paintballs[0].outline, 1);
+  assert.equal(dog.flat[0].parts[0].paintballs[0].project, true);
+  assert.equal(dog.added.length, 1);
+  assert.equal(dog.added[0].balls[0].parent, 26);
+  assert.equal(dog.added[0].numPetBalls, 2);
+  assert.equal(dog.added[0].numPetLines, 1);
+  assert.deepEqual(dog.added[0].remaps, [{ ball: 1, petBall: 26 }]);
+
+  const cat = parseClzClothing(clz, "cat");
+  assert.equal(cat.flat[0].parts[0].ball, 24);
+  assert.equal(cat.flat[0].parts[0].paintballs[0].fuzz, 3);
+  assert.equal(cat.flat[0].parts[0].paintballs[0].outline, -1);
+  assert.equal(cat.flat[0].parts[0].paintballs[0].project, false);
+  assert.equal(cat.added[0].balls[0].parent, 12);
+
+  const adultAdj = parseAdjustClothing(new Map([["adjust clothing", ["Hat, 10, -20, 0, 1.2"]]]));
+  const juvAdj = parseAdjustClothing(new Map([["adjust clothing", ["Hat, 0, 0, 0, 0.8"]]]));
+  assert.equal(adultAdj[8].active, true);
+  const mid = blendAdjustClothing(adultAdj, juvAdj, 57);
+  assert.ok(mid[8].x > 0 && mid[8].x < 10);
+  assert.ok(mid[8].scale > 0.8 && mid[8].scale < 1.2);
+
+  const slots = new Map([
+    ["hatA", [8]],
+    ["hatB", [8]],
+    ["pants", [2]],
+    ["hindSocks", [5, 6]],
+    ["longPants", [17]],
+  ]);
+  const slotsOf = id => slots.get(id) ?? [];
+  let worn = [];
+  worn = toggleWornGarment(worn, "hatA", slotsOf);
+  worn = toggleWornGarment(worn, "pants", slotsOf);
+  worn = toggleWornGarment(worn, "hindSocks", slotsOf);
+  assert.deepEqual(worn, ["hatA", "pants", "hindSocks"]);
+  // Equipping a second hat replaces only the hat; Pant_Long replaces both pants and hind socks.
+  worn = toggleWornGarment(worn, "hatB", slotsOf);
+  assert.deepEqual(worn, ["pants", "hindSocks", "hatB"]);
+  worn = toggleWornGarment(worn, "longPants", slotsOf);
+  assert.deepEqual(worn, ["hatB", "longPants"]);
+  // Equipping pants takes off Pant_Long; toggling off removes the item.
+  worn = toggleWornGarment(worn, "pants", slotsOf);
+  assert.deepEqual(worn, ["hatB", "pants"]);
+  worn = toggleWornGarment(worn, "pants", slotsOf);
+  assert.deepEqual(worn, ["hatB"]);
+});
+
+test("SPR frame decoder, room prop composition, Circus fixtures, and foreground layers work accurately", () => {
+  function buildSingleFrameSpr(groupName, { x, y, width, height, mode, bits, runBytes }) {
+    const nameBytes = [...groupName].map(c => c.charCodeAt(0));
+    const headerSize = nameBytes.length + 2 + 8 + 24 + 4;
+    const frameChunk = mode === 5 ? 0 : 4 + runBytes.length;
+    const total = 8 + headerSize + frameChunk;
+    const out = new Uint8Array(total);
+    const v = new DataView(out.buffer);
+    v.setUint32(0, 1, true);
+    v.setUint32(4, 0, true);
+    let at = 8;
+    out[at++] = nameBytes.length;
+    out.set(nameBytes, at);
+    at += nameBytes.length + 1;
+    v.setUint32(at, bits, true);
+    v.setUint32(at + 4, 1, true);
+    const rec = at + 8;
+    v.setInt16(rec, x, true);
+    v.setInt16(rec + 2, y, true);
+    v.setUint16(rec + 8, height, true);
+    v.setUint16(rec + 10, width, true);
+    v.setUint32(rec + 12, 0, true);
+    v.setUint32(rec + 20, mode, true);
+    const pay = rec + 24 + 4;
+    v.setUint32(pay - 4, frameChunk, true);
+    if (mode !== 5) {
+      v.setUint32(pay, frameChunk, true);
+      out.set(runBytes, pay + 4);
+    }
+    return out;
+  }
+
+  // Mode 1 (8-bit indexed): 1 transparent pixel, 1 index-1 pixel (RGB 10, 20, 30).
+  const pal = new Uint8Array(1024);
+  pal.set([30, 20, 10, 0], 4);
+  const spr1 = buildSingleFrameSpr("TestA", { x: 2, y: 3, width: 2, height: 1, mode: 1, bits: 8, runBytes: [0x81, 0x01, 1] });
+  const f1 = decodeSpriteFrame(spr1, "TestA", 0, pal);
+  assert.deepEqual([f1.x, f1.y, f1.width, f1.height], [2, 3, 2, 1]);
+  assert.deepEqual([...f1.rgba], [0, 0, 0, 0, 10, 20, 30, 255]);
+
+  // Mode 3 (24-bit BGR + 2-bit alpha): 1 pixel at alpha=85 (op=1) BGR=(90, 60, 30), 1 pixel at alpha=255 (op=3) BGR=(15, 25, 35).
+  const spr3 = buildSingleFrameSpr("TubFrontStill", {
+    x: 1, y: 1, width: 2, height: 1, mode: 3, bits: 32,
+    runBytes: [(1 << 6) | 1, 90, 60, 30, (3 << 6) | 1, 15, 25, 35],
+  });
+  const f3 = decodeSpriteFrame(spr3, "TubFrontStill", 0);
+  assert.deepEqual([...f3.rgba], [30, 60, 90, 85, 35, 25, 15, 255]);
+
+  // Mode 5 empty frame decodes cleanly as 0x0.
+  const spr5 = buildSingleFrameSpr("Empty", { x: 0, y: 0, width: 0, height: 0, mode: 5, bits: 32, runBytes: [] });
+  const f5 = decodeSpriteFrame(spr5, "Empty", 0);
+  assert.equal(f5.width, 0);
+
+  // Salon places BATHTUBFRONT into foregroundRgba so compositeSceneFrame draws it over pets.
+  const baseRgba = new Uint8ClampedArray(6 * 4 * 4);
+  for (let i = 0; i < baseRgba.length; i += 4) baseRgba.set([100, 100, 100, 255], i);
+  const composed = composeRoomProps({
+    set: "petz5",
+    id: "salon",
+    variant: "day",
+    baseRgba,
+    width: 6,
+    height: 4,
+    getSpriteBytes: name => (name === "BATHTUBFRONT" ? spr3 : null),
+  });
+  assert.ok(composed.foregroundRgba instanceof Uint8ClampedArray);
+  const petShot = {
+    width: 4,
+    height: 3,
+    rgba: (() => {
+      const a = new Uint8ClampedArray(4 * 3 * 4);
+      for (let i = 0; i < a.length; i += 4) a.set([240, 240, 240, 255], i);
+      return a;
+    })(),
+    origin: { x: 0, y: 0 },
+  };
+  const scene = compositeSceneFrame({
+    width: 6,
+    height: 4,
+    background: "playscene",
+    bgImage: { width: 6, height: 4, rgba: composed.rgba },
+    bgForeground: { width: 6, height: 4, rgba: composed.foregroundRgba },
+    layers: [{ id: 1, shots: [petShot], bounds: { left: 0, top: 0, right: 4, bottom: 3 }, x: 2, y: 3, scale: 1 }],
+  });
+  // Pixel (2, 1) is opaque foreground (35, 25, 15) drawn IN FRONT OF the white pet (240, 240, 240).
+  assert.deepEqual([...scene.rgba.slice((1 * 6 + 2) * 4, (1 * 6 + 2) * 4 + 4)], [35, 25, 15, 255]);
+  // Pixel (1, 1) blends 1/3 foreground (30, 60, 90) over 2/3 white pet (240, 240, 240).
+  assert.deepEqual([...scene.rgba.slice((1 * 6 + 1) * 4, (1 * 6 + 1) * 4 + 4)], [170, 180, 190, 255]);
+
+  // Circus fixtures switch cleanly between One-Man Band (8 parts), Balloon Machine (4 parts), and None (0 parts).
+  assert.deepEqual(CIRCUS_FIXTURES.map(f => f.id), ["band", "machine", "none"]);
+  assert.equal(roomPropSpecs("petz5", "circus", "day", "band").length, 8);
+  assert.equal(roomPropSpecs("petz5", "circus", "day", "machine").length, 4);
+  assert.equal(roomPropSpecs("petz5", "circus", "day", "none").length, 0);
+  assert.equal(roomPropSpecs("petz4", "Gypsy Circus", "day", "band").length, 8);
+  assert.equal(roomPropSpecs("petz4", "Gypsy Circus", "day", "machine").length, 4);
+  assert.equal(roomPropSpecs("petz4", "Gypsy Circus", "day", "none").length, 0);
+});
+
+test("inspectUploadedCloth reads a PE32 .clo module with CLZ and string table resources", () => {
+  function buildMinimalPe32Clo(clzText, displayName) {
+    const clzBytes = new TextEncoder().encode(clzText);
+    // RT_STRING block 63 covers IDs 992..1007; put displayName at slot 9 (ID 1001).
+    const strChunks = [];
+    for (let slot = 0; slot < 16; slot++) {
+      const s = slot === 9 ? displayName : "";
+      const buf = new Uint8Array(2 + s.length * 2);
+      new DataView(buf.buffer).setUint16(0, s.length, true);
+      for (let i = 0; i < s.length; i++) new DataView(buf.buffer).setUint16(2 + i * 2, s.charCodeAt(i), true);
+      strChunks.push(buf);
+    }
+    const strBytes = new Uint8Array(strChunks.reduce((n, b) => n + b.length, 0));
+    let sp = 0;
+    for (const chunk of strChunks) { strBytes.set(chunk, sp); sp += chunk.length; }
+
+    // Build .rsrc section starting at RVA 0x1000, file offset 0x200.
+    const rsrcRva = 0x1000;
+    const rsrcOff = 0x200;
+    const encUtf16 = text => {
+      const b = new Uint8Array(2 + text.length * 2);
+      const v = new DataView(b.buffer);
+      v.setUint16(0, text.length, true);
+      for (let i = 0; i < text.length; i++) v.setUint16(2 + i * 2, text.charCodeAt(i), true);
+      return b;
+    };
+    const typeName = encUtf16("CLZ");
+    const itemName = encUtf16("TESTHAT");
+
+    // Layout inside .rsrc:
+    // 0x000: root dir (16 + 2*8 = 32 bytes: 1 named "CLZ", 1 id 6)
+    // 0x020: type "CLZ" dir (16 + 8 = 24 bytes: 1 named "TESTHAT")
+    // 0x038: name "TESTHAT" dir (16 + 8 = 24 bytes: 1 id 1033)
+    // 0x050: type 6 dir (16 + 8 = 24 bytes: 1 id 63)
+    // 0x068: name 63 dir (16 + 8 = 24 bytes: 1 id 1033)
+    // 0x080: leaf CLZ (16 bytes)
+    // 0x090: leaf STR (16 bytes)
+    // 0x0A0: typeName ("CLZ"), then itemName ("TESTHAT"), then data payloads
+    const typeNameOff = 0xa0;
+    const itemNameOff = typeNameOff + ((typeName.length + 3) & ~3);
+    const clzDataOff = itemNameOff + ((itemName.length + 3) & ~3);
+    const strDataOff = clzDataOff + ((clzBytes.length + 3) & ~3);
+    const rsrcSize = (strDataOff + strBytes.length + 0x1ff) & ~0x1ff;
+
+    const pe = new Uint8Array(rsrcOff + rsrcSize);
+    const v = new DataView(pe.buffer);
+    // DOS + PE header at 0x80
+    v.setUint16(0, 0x5a4d, true);
+    v.setUint32(60, 0x80, true);
+    v.setUint32(0x80, 0x4550, true);
+    v.setUint16(0x84, 0x14c, true);
+    v.setUint16(0x86, 1, true); // 1 section
+    v.setUint16(0x94, 0xe0, true); // optional header size
+    const opt = 0x98;
+    v.setUint16(opt, 0x10b, true);
+    v.setUint32(opt + 92, 16, true); // NumberOfRvaAndSizes
+    v.setUint32(opt + 96 + 2 * 8, rsrcRva, true); // Resource directory RVA
+    v.setUint32(opt + 100 + 2 * 8, rsrcSize, true);
+    // Section header for ".rsrc" at opt + 0xe0 = 0x178
+    const sec = opt + 0xe0;
+    pe.set([0x2e, 0x72, 0x73, 0x72, 0x63], sec); // ".rsrc"
+    v.setUint32(sec + 8, rsrcSize, true);
+    v.setUint32(sec + 12, rsrcRva, true);
+    v.setUint32(sec + 16, rsrcSize, true);
+    v.setUint32(sec + 20, rsrcOff, true);
+
+    const writeDir = (rel, named, ids) => {
+      const a = rsrcOff + rel;
+      v.setUint16(a + 12, named.length, true);
+      v.setUint16(a + 14, ids.length, true);
+      let p = a + 16;
+      for (const [k, val] of [...named, ...ids]) {
+        v.setUint32(p, k >>> 0, true);
+        v.setUint32(p + 4, val >>> 0, true);
+        p += 8;
+      }
+    };
+    writeDir(0x00, [[0x80000000 | typeNameOff, 0x80000020]], [[6, 0x80000050]]);
+    writeDir(0x20, [[0x80000000 | itemNameOff, 0x80000038]], []);
+    writeDir(0x38, [], [[1033, 0x80]]);
+    writeDir(0x50, [], [[63, 0x80000068]]);
+    writeDir(0x68, [], [[1033, 0x90]]);
+
+    v.setUint32(rsrcOff + 0x80, rsrcRva + clzDataOff, true);
+    v.setUint32(rsrcOff + 0x84, clzBytes.length, true);
+    v.setUint32(rsrcOff + 0x90, rsrcRva + strDataOff, true);
+    v.setUint32(rsrcOff + 0x94, strBytes.length, true);
+
+    pe.set(typeName, rsrcOff + typeNameOff);
+    pe.set(itemName, rsrcOff + itemNameOff);
+    pe.set(clzBytes, rsrcOff + clzDataOff);
+    pe.set(strBytes, rsrcOff + strDataOff);
+    return pe;
+  }
+
+  const clz = "[Add Clothing]\r\nHat\r\nend\r\n256, 256, 40\r\n#2.A\r\n52, 0, -25, 0, 15, -1, 0, -1, -1, 28, -1\r\n#1\r\n24, 0, -20, 0, 15, -1, 0, -1, -1, 26, -1\r\n##\r\nend\r\nend\r\nend\r\n";
+  const pe = buildMinimalPe32Clo(clz, "Party Hat");
+  const item = inspectUploadedCloth(pe, "party.clo");
+  assert.equal(item.name, "Party Hat");
+  assert.equal(item.category, "hats");
+  assert.deepEqual(item.slots, [8]);
+  assert.equal(item.clzName, "TESTHAT");
+  assert.throws(() => inspectUploadedCloth(new Uint8Array(64), "bad.clo"));
+});
+
+test("compositeSceneFrame supports independent per-pet frame offsets and paused holds", () => {
+  const solidShot = (r, g, b) => {
+    const rgba = new Uint8ClampedArray(2 * 2 * 4);
+    for (let i = 0; i < 4; i++) rgba.set([r, g, b, 255], i * 4);
+    return { width: 2, height: 2, rgba, origin: { x: 0, y: 0 } };
+  };
+  const pet1 = {
+    id: 1,
+    shots: [solidShot(200, 10, 10), solidShot(10, 200, 10), solidShot(10, 10, 200)],
+    bounds: { left: 0, top: 0, right: 2, bottom: 2 },
+    x: 2,
+    y: 4,
+    scale: 1,
+    frameOffset: 1,
+    paused: true,
+  };
+  const pet2 = {
+    id: 2,
+    shots: [solidShot(240, 200, 0), solidShot(0, 200, 240)],
+    bounds: { left: 0, top: 0, right: 2, bottom: 2 },
+    x: 6,
+    y: 4,
+    scale: 1,
+    frameOffset: 1,
+    paused: false,
+  };
+
+  // On scene frame 0: pet1 is paused at frame 1 (green), pet2 starts at offset 1 (cyan).
+  const f0 = compositeSceneFrame({ width: 8, height: 6, background: "transparent", layers: [pet1, pet2], frameIndex: 0 });
+  const px = (frame, x, y) => [...frame.rgba.slice((y * 8 + x) * 4, (y * 8 + x) * 4 + 4)];
+  assert.deepEqual(px(f0, 1, 2), [10, 200, 10, 255]);
+  assert.deepEqual(px(f0, 5, 2), [0, 200, 240, 255]);
+
+  // On scene frame 1: pet1 stays paused on frame 1 (green), while pet2 advances to frame (1+1)%2 = 0 (yellow).
+  const f1 = compositeSceneFrame({ width: 8, height: 6, background: "transparent", layers: [pet1, pet2], frameIndex: 1 });
+  assert.deepEqual(px(f1, 1, 2), [10, 200, 10, 255]);
+  assert.deepEqual(px(f1, 5, 2), [240, 200, 0, 255]);
 });

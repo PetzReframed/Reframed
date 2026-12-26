@@ -1,6 +1,3 @@
-// Pure-JS multi-pet scene compositor, background fitter, and hit-tester for
-// Petz Image Maker (port addition, web/petz/image).
-
 import { IMAGE_LIMITS } from "./presets.js";
 import { parseHexColor } from "./render.js";
 
@@ -136,6 +133,7 @@ export function compositeSceneFrame({
   color = "#d3e7ff",
   wallpaper = null,
   bgImage = null,
+  bgForeground = null,
   layers = [],
   frameIndex = 0,
   shadow = false,
@@ -213,7 +211,10 @@ export function compositeSceneFrame({
   const step = Math.max(1, outputScale);
 
   const placed = layers.map(layer => {
-    const shot = layer.shots[frameIndex % layer.shots.length];
+    const shotCount = layer.shots.length;
+    const offset = (((Math.trunc(layer.frameOffset) || 0) % shotCount) + shotCount) % shotCount;
+    const shotIndex = layer.paused ? offset : (offset + frameIndex) % shotCount;
+    const shot = layer.shots[shotIndex];
     const s = (layer.scale ?? 1) * outputScale;
     const bw = layer.bounds.right - layer.bounds.left;
     const bh = layer.bounds.bottom - layer.bounds.top;
@@ -285,6 +286,47 @@ export function compositeSceneFrame({
         target[d + 1] = shot.rgba[s + 1];
         target[d + 2] = shot.rgba[s + 2];
         target[d + 3] = 255;
+      }
+    }
+  }
+
+  if ((background === "image" || background === "playscene") && bgForeground?.rgba) {
+    const fg = bgForeground.rgba;
+    const fgW = bgForeground.width;
+    const fgH = bgForeground.height;
+    const sameSize = fgW === outW && fgH === outH;
+    for (let y = 0; y < outH; y++) {
+      const sy = sameSize ? y : Math.min(fgH - 1, Math.floor((y * fgH) / outH));
+      const srcRow = sy * fgW * 4;
+      const dstRow = y * outW * 4;
+      for (let x = 0; x < outW; x++) {
+        const sx = sameSize ? x : Math.min(fgW - 1, Math.floor((x * fgW) / outW));
+        const s = srcRow + sx * 4;
+        const sa = fg[s + 3];
+        if (sa === 0) continue;
+        const d = dstRow + x * 4;
+        if (sa === 255) {
+          target[d] = fg[s];
+          target[d + 1] = fg[s + 1];
+          target[d + 2] = fg[s + 2];
+          target[d + 3] = 255;
+        } else if (sa === 85 && target[d + 3] === 255) {
+          target[d] = Math.imul(fg[s] + target[d] * 2, 0x5556) >>> 16;
+          target[d + 1] = Math.imul(fg[s + 1] + target[d + 1] * 2, 0x5556) >>> 16;
+          target[d + 2] = Math.imul(fg[s + 2] + target[d + 2] * 2, 0x5556) >>> 16;
+        } else if (sa === 170 && target[d + 3] === 255) {
+          target[d] = Math.imul(target[d] + fg[s] * 2, 0x5556) >>> 16;
+          target[d + 1] = Math.imul(target[d + 1] + fg[s + 1] * 2, 0x5556) >>> 16;
+          target[d + 2] = Math.imul(target[d + 2] + fg[s + 2] * 2, 0x5556) >>> 16;
+        } else {
+          const da = target[d + 3];
+          const inv = 255 - sa;
+          const outA = sa + (da * inv) / 255;
+          target[d] = Math.round((fg[s] * sa + target[d] * da * inv / 255) / outA);
+          target[d + 1] = Math.round((fg[s + 1] * sa + target[d + 1] * da * inv / 255) / outA);
+          target[d + 2] = Math.round((fg[s + 2] * sa + target[d + 2] * da * inv / 255) / outA);
+          target[d + 3] = Math.round(outA);
+        }
       }
     }
   }

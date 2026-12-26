@@ -3171,6 +3171,7 @@ export function prepareBodyModel(base, {
   ears = false, feet = false, sizes = false, scales = false, fatness = 50, age = null, ageAnatomy = false,
   headRotations = null, secondaryFrames = null, actorRotations = null, coordinateTransforms = null,
   nativeAddedPoseMetadata = null, retainUnscaledFrames = false, allowInactiveProjections = false,
+  afterAgeAnatomy = null,
 } = {}) {
   if (base.nativeShading !== undefined || base.nativeDepthOrder !== undefined || base.frameAddedActivity !== undefined ||
       base.actorRotationFrames !== undefined || base.coordinateTransformFrames !== undefined) {
@@ -3205,6 +3206,7 @@ export function prepareBodyModel(base, {
   }
   if (fatness !== 50 && !sizes) throw new Error("Non-neutral fatness requires native frame sizing.");
   if (ageAnatomy) base = nativeAgeAnatomyModel(base, age);
+  if (typeof afterAgeAnatomy === "function") base = afterAgeAnatomy(base);
   if (extensions || legs) base = rawAnatomyModel(base, { extensions, legs });
   if (head) base = rawEnlargementModel(base, "head", extensions || legs ? base.frames : base.rawFrames);
   if (ears) base = rawEarModel(base, head || extensions || legs ? base.frames : base.rawFrames);
