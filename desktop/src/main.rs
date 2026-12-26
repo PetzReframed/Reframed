@@ -261,7 +261,7 @@ fn main() {
         let url = if overlay_smoke { format!("{origin}/__desktop_overlay_smoke") } else { origin.clone() }.parse()?;
         let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
             .title(app.config().product_name.as_deref().unwrap_or("Reframed"))
-            .initialization_script("window.__REFRAMED_DESKTOP__ = true;")
+            .initialization_script("window.__REFRAMED_DESKTOP__ = true; window.addEventListener('contextmenu', event => event.preventDefault(), true);")
             .incognito(smoke && probe_profile.is_none())
             .on_navigation(move |url| {
                 // External project links shown in the Web menus and Babyz on the Web.

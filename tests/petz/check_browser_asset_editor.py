@@ -1079,6 +1079,10 @@ async def check(page, origin, bundle_path, out):
             await item.hover()
             assert await group_buttons.evaluate_all(positions) == group_before, group_selector
     select_toggle = dialog.locator('button.draft-select-toggle')
+    assert await page.evaluate("""() => !document.body.dispatchEvent(
+        new MouseEvent('contextmenu', {bubbles: true, cancelable: true, composed: true}))""")
+    assert await select_toggle.evaluate("""btn => !btn.dispatchEvent(
+        new MouseEvent('contextmenu', {bubbles: true, cancelable: true, composed: true}))""")
     toggle_metrics = "b => [b.offsetLeft, b.offsetTop, b.offsetWidth, b.offsetHeight, getComputedStyle(b).fontSize]"
     assert await select_toggle.inner_text() == 'Select All'
     toggle_before = await select_toggle.evaluate(toggle_metrics)

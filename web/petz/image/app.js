@@ -4,7 +4,9 @@
 // uploads, interactive drag/move placement, live playback, and GIF, PNG, and JXL downloads.
 
 import { PET_INSPECTION_MAX_BYTES } from "../pet-save.js";
+import { suppressBrowserContextMenu } from "../../shared/browser-game-page.js";
 import { encodePhotoRgbaPng } from "../../shared/browser-photo-encoding.js";
+suppressBrowserContextMenu(window);
 import { browserPictureJxlFile } from "../../shared/browser-picture-jxl.js";
 import { browserPictureKeeper } from "../../shared/browser-picture-keep.js";
 import {
