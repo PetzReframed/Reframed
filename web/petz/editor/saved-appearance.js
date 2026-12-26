@@ -2,16 +2,19 @@ import { nativeCircleColor } from "../color-state.js";
 import { lnzSections } from "../custom-breed-file.js";
 import { inspectLnzFields } from "./lnz-fields.js";
 import { encodeLnzText } from "./lnz-text.js";
-import { previewTextureList } from "./preview-model.js";
+import { previewTextureList, looseColorTableIndex, looseLnzSections } from "./preview-model.js";
 
 // PetSavedColorInfo applies after LNZ parsing. Use the final palette entry
 // so the preview's definition aliases cannot change an already resolved color.
-function paletteEntry(color) {
-  if (color < 0 || color > 255) throw RangeError("Saved paint is outside the palette.");
+function paletteEntry(color, loose = false) {
+  if (color < 0 || color > 255) {
+    if (!loose) throw RangeError("Saved paint is outside the palette.");
+    return looseColorTableIndex(color);
+  }
   return nativeCircleColor(color);
 }
 
-export function previewDefinitions({ appearance }, { loose = false, looseTextures = loose } = {}) {
+export function previewDefinitions({ appearance }, { loose = false, looseTextures = loose, seed } = {}) {
   const { ballColors, groupColors, eyelidOverride } = appearance;
   // The adult definition supplies the coat textures at both ages.
   let textures;
@@ -19,14 +22,14 @@ export function previewDefinitions({ appearance }, { loose = false, looseTexture
     if (!ballColors?.size && !groupColors?.some(color => color >= 0) && eyelidOverride === null && !/\[(?:Color Info|Outline Color|Fuzz|Add Ball) Override\]/i.test(text)) {
       return text;
     }
-    const bytes = encodeLnzText(text), fields = inspectLnzFields(bytes, { loose }), changes = new Map();
+    const bytes = encodeLnzText(text), fields = inspectLnzFields(bytes, { loose, seed }), changes = new Map();
     const set = (token, value) => changes.set(token.start, { end: token.end, value });
     function setTexture(ball, value) {
       const row = fields.sections.get(ball.section)[ball.row].tokens;
       if (row.length <= ball.texture) {
         // An added ball may omit its final texture column.
         const end = row.at(-1).end;
-        const pad = row.length === ball.texture ? "" : " 0 0".slice(0, (ball.texture - row.length) * 2);
+        const pad = " 0".repeat(ball.texture - row.length);
         set({ start: end, end }, `${pad} ${value}`);
       } else set(fields.token(ball.section, ball.row, ball.texture), value);
     }
@@ -91,13 +94,13 @@ export function previewDefinitions({ appearance }, { loose = false, looseTexture
       if (start?.value === end?.value) break;
       tips.add(end?.value);
     }
-    if (ballColors?.size) textures ??= previewTextureList(lnzSections(bytes), { looseTextures, loose });
+    if (ballColors?.size) textures ??= previewTextureList(loose ? looseLnzSections(bytes, seed) : lnzSections(bytes), { looseTextures, loose });
     for (const [index, color] of ballColors ?? []) {
       if (tips.has(index)) continue;
       const ball = fields.balls[index];
       if (!ball) continue;
       if (loose && fields.sections.get(ball.section)[ball.row].tokens.length <= ball.color) continue;
-      set(fields.token(ball.section, ball.row, ball.color), paletteEntry(color));
+      set(fields.token(ball.section, ball.row, ball.color), paletteEntry(color, loose));
       // native-ballz-appearance.js keeps bare balls and mode 1 textures.
       // Other coats switch to slot zero only if it supports remapping.
       const texture = textures[fields.findBallToken(index, "texture")?.value];
@@ -111,12 +114,12 @@ export function previewDefinitions({ appearance }, { loose = false, looseTexture
     }
     for (const { tokens } of fields.sections.get("paint ballz") ?? []) {
       const color = groupColors?.[tokens[9]?.value];
-      if (color >= 0 && tokens[5]) set(tokens[5], paletteEntry(color));
+      if (color >= 0 && tokens[5]) set(tokens[5], paletteEntry(color, loose));
     }
     const lid = "256 eyelid color";
     let suffix = "";
     if (eyelidOverride !== null) {
-      const value = paletteEntry(eyelidOverride);
+      const value = paletteEntry(eyelidOverride, loose);
       if (fields.sections.has(lid)) {
         if (!loose || fields.sections.get(lid)[0]?.tokens[0]) set(fields.token(lid, 0, 0), value);
         else {

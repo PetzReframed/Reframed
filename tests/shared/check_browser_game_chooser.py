@@ -198,6 +198,10 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
         assert player.is_visible() and player.get_attribute('href') == '/tools/petz-player/'
         box, nav = player.bounding_box(), page.locator('nav').bounding_box()
         assert box['height'] >= 44 and box['y'] >= nav['y'] + nav['height'], box
+        image_tool = tools.get_by_role('link', name='Petz Image Maker Open tool', exact=True)
+        assert image_tool.is_visible() and image_tool.get_attribute('href') == '/tools/petz-image/'
+        image_box = image_tool.bounding_box()
+        assert image_box['height'] >= 44 and image_box['y'] >= box['y'] + box['height'], (box, image_box)
         first, second, third = (*(t['card'] for t in look['tiles']), soon['card'])
         if touch:
             assert first[1] + first[3] < second[1] and second[1] + second[3] < third[1] and first[0] == second[0] == third[0] and first[2] == second[2] == third[2], (look, soon)
@@ -215,9 +219,11 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
                 assert focus == {'href': href, 'ring': 'solid 3px'}, focus
                 focused.append(focus)
             result['keyboard'] = focused
-            # Tab skips the greyed card and reaches the first tool.
+            # Tab skips the greyed card and reaches each tool in order.
             page.keyboard.press('Tab')
             assert page.evaluate(FOCUS) == {'href': '/tools/petz-player/', 'ring': 'solid 3px'}
+            page.keyboard.press('Tab')
+            assert page.evaluate(FOCUS) == {'href': '/tools/petz-image/', 'ring': 'solid 3px'}
             page.locator('#oddballz-linux').focus()
             # Return from the last installer to Oddballz and launch it with Enter.
             for _ in range(3):

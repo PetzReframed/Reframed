@@ -4,6 +4,9 @@ tests/petz/petz-player-heading.test.mjs
 tests/petz/petz-player-look.test.mjs
 tests/petz/petz-player-modules.test.mjs
 tests/petz/petz-player-texture-history.test.mjs
+tests/shared/animated-gif.test.mjs
+tests/petz/petz-image-render.test.mjs
+tests/petz/petz-image-page.test.mjs
 tests/petz/browser-frame-motion-layer-retention.test.mjs
 tests/petz/browser-frame-producer-pose-worker.test.mjs
 tests/shared/browser-name-tags.test.mjs
