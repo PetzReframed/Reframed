@@ -266,6 +266,7 @@ export function pointOddballzShelfButtons(w,staticButtons=null){
     // All twelve PutAwayA strips are already decoded in the browser bundle.
     // The draw pass selects them by their authored tray and slot.
     w.shelfSound?.turnEggTray();
+    w.crate.startupVoices=false;
     w.cat.field9259=-1;w.cat.field925b=14;
     dirtyShelfSlot(shelf,staticButtons?shelf.rect:shelf.contents.crateBounds);
    }else if(inside){

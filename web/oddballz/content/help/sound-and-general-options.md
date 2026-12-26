@@ -8,7 +8,7 @@ In Sound Options you choose how loud each kind of sound is.
 2. Drag a slider to make its sounds louder or softer. Master volume sets them all; Oddballz volume, Toys and effects volume and Music volume each set their own.
 3. Tick Mute to silence every sound, or Mute when the game is in the background to silence the game while you use another tab or window.
 
-Tick Mute Oddballz in their eggs to silence the noises your eggs make while no Oddball is out.
+Mute intro is ticked at first and silences the eggs' opening greetings when the playpen starts and while the Welcome window is open. Tick Mute Oddballz in their eggs to silence the noises your eggs make during play while no Oddball is out.
 
 You hear each change at once. Click OK or the X in the title bar, or press Esc, to keep your changes. Click on Cancel to put every setting back as it was when you opened the window.
 
