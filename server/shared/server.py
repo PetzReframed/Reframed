@@ -71,9 +71,10 @@ PET_SAMPLES = {"dog": "Dog.pet", "cat": "Cat.pet"}
 # The files the source server answers from web/ and their types. A file of a served folder has the address of its own
 # path, so a new browser module is served because it is in its folder: nothing lists it by name. A file whose type is
 # not below stops the import with its name, so that a new kind of file is given its type here and a stray file is seen.
-CONTENT_TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
-                 ".json": "application/json; charset=utf-8", ".wasm": "application/wasm", ".png": "image/png",
-                 ".jxl": "image/jxl", ".ico": "image/x-icon", ".LICENSE": "text/plain; charset=utf-8"}
+CONTENT_TYPES = {".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
+                 ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8",
+                 ".wasm": "application/wasm", ".png": "image/png", ".jxl": "image/jxl",
+                 ".ico": "image/x-icon", ".LICENSE": "text/plain; charset=utf-8"}
 HTML, JAVASCRIPT, JSON_TEXT = "text/html; charset=utf-8", CONTENT_TYPES[".js"], CONTENT_TYPES[".json"]
 PETZ_PLAYER_PAGE = '/tools/petz-player/'
 PETZ_IMAGE_PAGE = '/tools/petz-image/'
@@ -135,7 +136,7 @@ STATIC = {
     **{"/tests/" + name: (TEST_ROOT / (name + ".html"), HTML) for name in ("pet-save", "breed-file", "scripts", "renderer")},
 }
 # The game chooser (PETZ_GAME_CHOOSER, server/shared/game_chooser.py; on by default): its page (web/games/) and the page of
-# Oddballz, the second game (web/oddballz/), with the icon of Babyz's card (web/babyz/icons/, tools/babyz/make_site_icons.py).
+# Oddballz, the second game (web/oddballz/), with Babyz's browser modules and card icon (web/babyz/, web/babyz/icons/).
 # These routes are answered only when the chooser is on (do_GET); "/petz/" is Petz 5's page either way.
 CHOOSER_STATIC = {
     GAMES_PAGE: ("games/index.html", HTML), **web_files("games"),
@@ -143,8 +144,7 @@ CHOOSER_STATIC = {
     **{route: file for route, file in ODDBALLZ_FILES.items() if route not in ODDBALLZ_DRAWING},
     "/oddballz/content/status.json": ("oddballz/content/status.json", JSON_TEXT),
     "/oddballz/content/help/contents.json": ("oddballz/content/help/contents.json", JSON_TEXT),
-    **web_files("oddballz/icons"), **web_files("babyz/icons"),
-    **({"/babyz/loading.jxl": ("babyz/loading.jxl", CONTENT_TYPES[".jxl"])} if (WEB_ROOT / "babyz" / "loading.jxl").is_file() else {}),
+    **web_files("oddballz/icons"), **web_files("babyz"), **web_files("babyz/icons"),
 }
 STATIC.update(CHOOSER_STATIC)
 # Each game's combined changelog (its dated files, read on request): Petz 5's wherever the site runs, Oddballz's only
@@ -225,7 +225,7 @@ def listed_file(directory: Path | None, name: str, *, outside_error: str | None 
     return None
 
 
-def source_module(route: str) -> Path | None:
+def source_module(route: str, *, chooser: bool = False) -> Path | None:
     """Find a module added after startup using only paths from directory listings."""
     if route.startswith("/petz/"):
         directory = WEB_ROOT / "petz"
@@ -233,9 +233,12 @@ def source_module(route: str) -> Path | None:
     elif route.startswith("/shared/"):
         directory = WEB_ROOT / "shared"
         parts = [route.removeprefix("/shared/")]
+    elif chooser and route.startswith("/babyz/"):
+        directory = WEB_ROOT / "babyz"
+        parts = route.removeprefix("/babyz/").split("/")
     else:
         return None
-    if not re.fullmatch(r"[a-zA-Z0-9_-]+\.js", parts[-1]):
+    if not re.fullmatch(r"[a-zA-Z0-9_-]+\.(?:js|mjs)", parts[-1]):
         return None
     try:
         for part in parts[:-1]:
@@ -1017,8 +1020,8 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 elif parsed.path in STATIC:
                     filename, content_type = STATIC[parsed.path]
                     self.send_file(web_root / filename, content_type)
-                elif (prepared_runtime is None and web_root == WEB_ROOT and parsed.path.endswith(".js")
-                      and (target := source_module(parsed.path)) is not None):
+                elif (prepared_runtime is None and web_root == WEB_ROOT and parsed.path.endswith((".js", ".mjs"))
+                      and (target := source_module(parsed.path, chooser=chooser)) is not None):
                     self.send_file(target, JAVASCRIPT)
                 elif parsed.path == "/api/rehoming/pets":
                     try:

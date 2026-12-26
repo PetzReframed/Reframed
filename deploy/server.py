@@ -307,7 +307,7 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
             route = urlsplit(self.path).path
             # A bundle file or a kept voice file: served from the startup check of its representations.
             packet = re.fullmatch(r'/api/native-application/[a-f0-9]{64}\.(?:json|bin)', route) or ODDBALLZ_BUNDLE.fullmatch(route) or BABYZ_BUNDLE.fullmatch(route) or route.startswith(KEPT_ROUTES)
-            eligible = (route == PETZ_PAGE or (route in STATIC and route.endswith(('.js', '.css', '.wasm')))
+            eligible = (route == PETZ_PAGE or (route in STATIC and route.endswith(('.js', '.mjs', '.css', '.wasm')))
                         or (releases is not None and releases.resolve(route) is not None) or packet)
             if route == REVALIDATED[0]:
                 return self.send_revalidated(path.read_bytes(), content_type)
@@ -416,7 +416,7 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
             # Stable engine URLs must revalidate across deployments. Hash the
             # actual response, including the materialized language catalog.
             if parsed.path in (PETZ_PAGE, PETZ_PLAYER_PAGE, PETZ_IMAGE_PAGE, GAMES_PAGE, ODDBALLZ_PAGE) or (parsed.path in STATIC and
-                    parsed.path.endswith(('.js', '.css', '.wasm', '.ico', '.png', '.jxl'))):
+                    parsed.path.endswith(('.js', '.mjs', '.css', '.wasm', '.ico', '.png', '.jxl'))):
                 return 'no-cache', '"' + hashlib.sha256(body).hexdigest() + '"'
             return 'no-store', None
 
