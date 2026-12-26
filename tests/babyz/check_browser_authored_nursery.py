@@ -24,7 +24,7 @@ from zipfile import ZipFile
 
 from deploy.server import GameServer, babyz_compression, load_babyz_nursery, production_handler
 from server.shared.crash_reports import CrashReportConfig
-from server.shared.server import handler_for
+from server.shared.server import handler_for, resolve_babyz_bundle_root
 from server.petz.textures import png_image
 from tests.babyz.baby_fixture import baby_name
 from tools.babyz.adoption import new_baby
@@ -2688,7 +2688,9 @@ def serve_house(route: Path, *, stock=False):
     root = Path(__file__).resolve().parents[2]
     with TemporaryDirectory() as temp:
         store = SimpleNamespace(breeds={}, scenes={}, resource_root=route)
+        bundle = resolve_babyz_bundle_root(route) if stock else None
         base = handler_for(store, runtime_config={}, web_root=root / "web", game_chooser=stock,
+                           babyz_bundle_root=bundle,
                            crash_report_config=CrashReportConfig(enabled=False, directory=Path(temp) / "reports"))
         if stock:
             handler = production_handler(base, babyz_house_dir=route)

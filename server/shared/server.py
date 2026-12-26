@@ -324,6 +324,17 @@ def query_variation_seed(query: dict[str, list[str]]) -> int | None:
     return seed
 
 
+def resolve_babyz_bundle_root(house: Path | None) -> Path | None:
+    """Discover a Babyz bundle directory inside or beside a built house directory."""
+    if house is None:
+        return None
+    base = Path(house)
+    for candidate in (base / "bundle", base.parent / "bundle"):
+        if (candidate / "manifest.json").is_file():
+            return candidate
+    return None
+
+
 def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 texture_root: Path = TEXTURE_ROOT, pet_sample_root: Path = PET_SAMPLE_ROOT,
                 font_packet_path: Path = ASSET_ROOT / "native-fonts.json",
@@ -420,9 +431,13 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
     if oddballz_bundle_root is None:
         oddballz_bundle_root = (prepared_runtime.oddballz_bundle_root if prepared_runtime is not None
                                else ASSET_ROOT.parent / "oddballz" / "bundle")
+    explicit_babyz_bundle = babyz_bundle_root is not None
     if babyz_bundle_root is None:
-        babyz_bundle_root = (prepared_runtime.babyz_bundle_root if prepared_runtime is not None
-                             else ASSET_ROOT.parent / "babyz" / "bundle")
+        babyz_bundle_root = (
+            resolve_babyz_bundle_root(babyz_house_root)
+            or (prepared_runtime.babyz_bundle_root if prepared_runtime is not None
+                else ASSET_ROOT.parent / "babyz" / "bundle")
+        )
     babyz_on = load_babyz_enabled() if babyz_enabled is None else bool(babyz_enabled)
     babyz_routes = load_stock_house(babyz_house_root) if chooser and babyz_on and babyz_house_root is not None else None
     scripts = ScriptLibrary(store) if store is not None else None
@@ -438,6 +453,8 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
         game_chooser = chooser
         served_web_root = web_root
         served_prepared_runtime = prepared_runtime
+        served_babyz_bundle_root = babyz_bundle_root
+        explicit_babyz_bundle_root = explicit_babyz_bundle
         _version_lock = threading.Lock()
         _cached_versions = None
 
@@ -950,7 +967,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                         return
                     self.send_file(path, "application/json" if path.suffix == ".json" else "application/octet-stream")
                 elif babyz_bundle_file:
-                    path = listed_file(babyz_bundle_root, babyz_bundle_file.group(1))
+                    path = listed_file(self.served_babyz_bundle_root, babyz_bundle_file.group(1))
                     if path is None:
                         self.send_json(404, {"error": "Not found"})
                         return

@@ -31,7 +31,8 @@ from server.shared.game_chooser import (PETZ_PAGE, PETZ_REDIRECTS, retired_petz_
                                         ODDBALLZ_PAGE, load_babyz_enabled, load_game_chooser, raw_babyz_enabled)
 from server.shared.game_versions import compute_game_versions
 from server.shared.server import (BABYZ_BUNDLE, CHANGELOG_GAMES, ODDBALLZ_HELP_PAGE, PETZ_IMAGE_PAGE, PETZ_PLAYER_PAGE,
-                                  PUBLIC_PAGES, PetzHTTPServer, STATIC, WEB_ROOT, RESTORED_ROOM_PREFIX, handler_for)
+                                  PUBLIC_PAGES, PetzHTTPServer, STATIC, WEB_ROOT, RESTORED_ROOM_PREFIX, handler_for,
+                                  resolve_babyz_bundle_root)
 from server.petz.voice_engine import KEPT_ROUTES, load_voice_engine_dir
 
 # Only routes needed by the game, not the server-side research renderers. /api/crash-reports: the report settings a game
@@ -214,6 +215,15 @@ def babyz_compression(directory):
     return (CompressionIndex(directory, sidecars, 'babyz'),)
 
 
+def babyz_bundle_compression(directory):
+    if directory is None:
+        return ()
+    sidecars = Path(directory).resolve(strict=True) / 'http-compression'
+    if not (sidecars / 'http-compression.json').is_file():
+        return ()
+    return (CompressionIndex(directory, sidecars, 'babyz-bundle'),)
+
+
 def packaged_babyz_house(prepared, chooser, setting=None):
     """Offer the packaged stock house by default while allowing BABYZ_ENABLED=false to keep a two-game site."""
     if setting is None:
@@ -232,9 +242,14 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
                        babyz_house_dir=None, babyz_cache=None):
     if babyz_house_dir and babyz_nursery is not None:
         raise ValueError('Choose one Babyz directory, either the stock house or a prepared Nursery')
+    discovered_babyz_bundle = None
     if babyz_house_dir and base.game_chooser:
         babyz_nursery = load_stock_house(babyz_house_dir)
         compression = (*compression, *babyz_compression(babyz_house_dir))
+        if not getattr(base, 'explicit_babyz_bundle_root', False):
+            discovered_babyz_bundle = resolve_babyz_bundle_root(babyz_house_dir)
+            if discovered_babyz_bundle is not None and not any(index.kind == 'babyz-bundle' for index in compression):
+                compression = (*compression, *babyz_bundle_compression(discovered_babyz_bundle))
         if babyz_cache is not None:
             current = {file.name: body for route, (body, _, _, file) in babyz_nursery.items() if route != '/babyz/'}
             previous = retain_house_assets(babyz_cache, babyz_nursery['/babyz/'][2].strip('"'), current)
@@ -245,6 +260,8 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
     class Handler(base):
         # The SHA-256 of a response body that was verified when the server started (send_verified_file).
         prepared_etag = None
+        if discovered_babyz_bundle is not None:
+            served_babyz_bundle_root = discovered_babyz_bundle
         _production_version_lock = threading.Lock()
         _production_versions = None
 

@@ -9,7 +9,7 @@ from server.petz import voice_engine
 from deploy.test_web_releases import make_image
 from deploy.web_releases import WebReleases
 from server.petz.runtime_assets import WIDESCREEN_FILES, export_runtime_assets
-from tests.babyz.test_desktop_payload import make_stock_house
+from tests.babyz.test_desktop_payload import make_babyz_bundle, make_stock_house
 from tests.petz import test_runtime_assets
 from tools.shared.prepare_desktop import prepare_desktop
 
@@ -152,9 +152,12 @@ class PrepareDesktopTests(unittest.TestCase):
             fixtures = test_runtime_assets.RuntimeAssetsTests()
             fixtures.fixture(root / 'source')
             fixtures.oddballz_fixture(root / 'oddballz')
-            house = root / 'house'
-            make_stock_house(house)
-            export_runtime_assets(root / 'source', root / 'assets', root / 'oddballz', babyz_house=house)
+            house = root / 'babyz-build' / 'house'
+            make_stock_house(house, requires_bundle=True)
+            bundle = root / 'babyz-build' / 'bundle'
+            bundle_files = make_babyz_bundle(bundle)
+            export_runtime_assets(root / 'source', root / 'assets', root / 'oddballz',
+                                  babyz_house=house, babyz_bundle=bundle)
 
             def contents(folder):
                 return {p.relative_to(folder): p.read_bytes() for p in folder.rglob('*') if p.is_file()}
@@ -162,6 +165,8 @@ class PrepareDesktopTests(unittest.TestCase):
             out = root / 'babyz'
             prepare_desktop('babyz', root / 'web', out, assets=root / 'assets')
             self.assertTrue((out / 'babyz/index.html').is_file())
+            self.assertTrue((out / 'api/babyz/bundle/manifest.json').is_file())
+            self.assertEqual({p.name for p in (out / 'api/babyz/bundle').iterdir()}, set(bundle_files))
             self.assertTrue((out / 'shared/browser-babyz-desktop.js').is_file())
             self.assertTrue((out / 'shared/browser-i18n.js').read_text(encoding='utf-8').startswith('const english=JSON.parse('))
             self.assertTrue((out / 'api/voice-engine').is_file())

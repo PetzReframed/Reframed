@@ -967,6 +967,8 @@ function createUnifiedDom({
       files.id = "house-files";
       const settings = doc.createElement("div");
       settings.id = "house-settings";
+      const adoptionPortraits = doc.createElement("div");
+      adoptionPortraits.id = "adoption-portraits";
 
       // Hidden <defs> holding prepared entry-reference-0, layered-smile, and #baby-eyes.
       const hiddenSvg = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -1017,7 +1019,7 @@ function createUnifiedDom({
       if (bundleRoute) liveScript.setAttribute("data-babyz-bundle", bundleRoute);
       liveScript.textContent = JSON.stringify(inlineFramesMeta ?? slimBabyLiveMeta);
 
-      house.append(toolbar, files, settings, hiddenSvg, sceneWrap, liveScript);
+      house.append(toolbar, files, settings, adoptionPortraits, hiddenSvg, sceneWrap, liveScript);
       return {_isFragment: true, children: [house]};
     },
   };
@@ -1248,7 +1250,7 @@ test("tampered PZAN animation packet bytes fail start-page launch with an alert"
   assert.match(alertNode.textContent, /Babyz Reframed could not start:.*animations\/BABY is not the file its manifest names/);
 });
 
-test("inline #baby-live frames skip bundle requests and 404 /api/babyz/bundle/ degrades gracefully to prepared SVG", async () => {
+test("inline #baby-live frames skip bundle requests, 404 on stripped stock house fails fast, and 404 without deferred groups degrades to prepared SVG", async () => {
   const fixture = makeBundleFixture();
   const savedObserver = globalThis.MutationObserver;
 
@@ -1256,7 +1258,7 @@ test("inline #baby-live frames skip bundle requests and 404 /api/babyz/bundle/ d
   const inlineMeta = {
     ...fixture.cuSample,
     origin: fixture.slimBabyLiveMeta.origin,
-    groups: [["walk-0", 1, {}]],
+    groups: [["walk-0", 1, {}], ["planner-0", 99, {}]],
     frames: {
       0: {frame: fixture.cuSample.frames[0].frame},
       1: {frame: fixture.cuSample.frames[1].frame},
@@ -1294,13 +1296,48 @@ test("inline #baby-live frames skip bundle requests and 404 /api/babyz/bundle/ d
     assert.deepEqual(inlineFetches, ["./assets/house-payload.json"]);
     const canvas = inlineDom.doc.getElementById("playroom-svg").querySelector('[data-live-layer="body"] canvas');
     assert.ok(canvas && canvas.pixels.some(v => v !== 0));
+    inlineDom.doc.dispatchEvent(new CustomEvent("babyz-adoption-preview", {
+      detail: [{appearance: "AB", seed: 1, fatness: 50}],
+    }));
+    assert.equal(inlineDom.doc.getElementById("adoption-portraits").children.length, 0);
   } finally {
     if (savedObserver === undefined) delete globalThis.MutationObserver;
     else globalThis.MutationObserver = savedObserver;
   }
 
-  // 2. When /api/babyz/bundle/manifest.json returns 404 without inline frames, launch still succeeds and keeps prepared SVG.
-  const offlineDom = createUnifiedDom({slimBabyLiveMeta: fixture.slimBabyLiveMeta});
+  // 2. When /api/babyz/bundle/manifest.json returns 404 on a stripped stock house with deferred live groups,
+  // start-page launch fails fast with an alert rather than mounting a room missing deferred frame groups.
+  const stripped404Dom = createUnifiedDom({slimBabyLiveMeta: fixture.slimBabyLiveMeta});
+  globalThis.MutationObserver = stripped404Dom.MockMutationObserver;
+  try {
+    const payload = {
+      format: "babyz-house-payload-v1",
+      styles: [],
+      html: '<main id="babyz-house"></main>',
+      scripts: [{type: "module", src: "./assets/live-models-page.mjs"}],
+    };
+    const session = mountBabyzStartPage(stripped404Dom.doc, {
+      view: stripped404Dom.view,
+      fetch: async url => {
+        if (url === "./assets/house-payload.json") {
+          return {ok: true, status: 200, text: async () => JSON.stringify(payload)};
+        }
+        return {ok: false, status: 404};
+      },
+    });
+    assert.equal(await session.start(), false);
+    assert.equal(session.snapshot().phase, "failed");
+    const alertNode = stripped404Dom.doc.querySelector('[role="alert"]');
+    assert.ok(alertNode);
+    assert.match(alertNode.textContent, /Babyz Reframed could not start:.*no Babyz bundle/);
+  } finally {
+    if (savedObserver === undefined) delete globalThis.MutationObserver;
+    else globalThis.MutationObserver = savedObserver;
+  }
+
+  // 3. A prepared-SVG-only pose with no deferred live groups (groups: []) degrades gracefully on 404 and guards null portraits.
+  const preparedOnlyMeta = {...fixture.slimBabyLiveMeta, groups: []};
+  const offlineDom = createUnifiedDom({slimBabyLiveMeta: preparedOnlyMeta});
   globalThis.MutationObserver = offlineDom.MockMutationObserver;
   try {
     const payload = {
@@ -1327,6 +1364,9 @@ test("inline #baby-live frames skip bundle requests and 404 /api/babyz/bundle/ d
     const entryPaths = offlineDom.doc.getElementById("entry-reference-0").querySelectorAll("path");
     assert.equal(entryPaths.length, 1);
     assert.equal(entryPaths[0].getAttribute("fill"), PALETTE[42]);
+    offlineDom.doc.dispatchEvent(new CustomEvent("babyz-adoption-preview", {
+      detail: [{appearance: "AB", seed: 1, fatness: 50}],
+    }));
   } finally {
     if (savedObserver === undefined) delete globalThis.MutationObserver;
     else globalThis.MutationObserver = savedObserver;

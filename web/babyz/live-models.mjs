@@ -996,18 +996,22 @@ export function drawRosterPortrait(doc, canvas, options) {
 
 function showAdoptionPortraits(doc, base, choices) {
   const portraits = doc.getElementById("adoption-portraits");
+  if (!portraits) return;
   const model = houseModel(doc);
   const number = base.model.groups?.findLast(([id]) => id.startsWith("planner-"))?.[1] ??
-    Number(base.first.dataset.liveFrame);
-  portraits.replaceChildren(...choices.map((choice, index) => {
+    Number(base.first?.dataset?.liveFrame);
+  const previews = [];
+  for (const [index, choice] of choices.entries()) {
     const picture = adoptionPortrait(model, number, choice);
+    if (!picture) continue;
     const [x, y] = picture.bounds;
     const preview = doc.createElementNS(SVG, "svg");
     preview.setAttribute("viewBox", [x, y, picture.width, picture.height].join(" "));
     preview.setAttribute("aria-hidden", "true");
     preview.innerHTML = pictureMarkup(picture, {clipId: "certificate-eye-" + index, lookAtUser: true});
-    return preview;
-  }));
+    previews.push(preview);
+  }
+  portraits.replaceChildren(...previews);
 }
 
 // Share the packed animation. Remember the entry, lids and script pivots before the first

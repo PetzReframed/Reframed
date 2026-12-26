@@ -90,7 +90,8 @@ def write_game(root, releases, game, runtime, oddballz_bundle, babyz_house=None)
         house = runtime.babyz_house_root if runtime else Path(babyz_house)
         if house is None:
             raise ValueError('Prepared runtime has no Babyz house')
-        digest = write_babyz_payload(root, house)
+        bundle = runtime.babyz_bundle_root if runtime else None
+        digest = write_babyz_payload(root, house, bundle=bundle)
         config['buildId'] = releases.current.identifier if releases is not None else digest
     else:
         build = write_release(root, releases, game)

@@ -630,7 +630,7 @@ export function mountBabyzStartPage(doc, {
                 error => ({bundle: null, error}),
               );
           if (opened.error) {
-            if (!opened.error.missing) throw opened.error;
+            if (!opened.error.missing || baseMeta?.groups?.length) throw opened.error;
           } else {
             liveNode.liveForm = await hydrateBabyLiveFormFromBundle(opened.bundle, baseMeta);
           }
