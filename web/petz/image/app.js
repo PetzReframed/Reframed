@@ -1,12 +1,8 @@
-// Page controller for Petz Image Maker (/tools/petz-image/).
-// Coordinates up to 10 local .pet + Hex files managed via compact tabs, a shared
-// workspace worker, Playpen wallpapers, Petz 4/5 classic playscenes, custom picture
-// uploads, interactive drag/move placement, live playback, and GIF, PNG, and JXL downloads.
-
 import { PET_INSPECTION_MAX_BYTES } from "../pet-save.js";
 import { encodePhotoRgbaPng } from "../../shared/browser-photo-encoding.js";
 import { browserPictureJxlFile } from "../../shared/browser-picture-jxl.js";
 import { browserPictureKeeper } from "../../shared/browser-picture-keep.js";
+import { toggleWornGarment } from "./clothes.js";
 import {
   IMAGE_LIMITS,
   PETZ4_PLAYSCENES,
@@ -85,6 +81,8 @@ const playsceneRow = byId("playscene-row");
 const playsceneSelect = byId("playscene");
 const playsceneVariantRow = byId("playscene-variant-row");
 const playsceneVariantSelect = byId("playscene-variant");
+const playsceneFixtureRow = byId("playscene-fixture-row");
+const playsceneFixtureSelect = byId("playscene-fixture");
 const bgImageControls = byId("bg-image-controls");
 const bgImageInput = byId("bg-image");
 const bgImageName = byId("bg-image-name");
@@ -116,6 +114,18 @@ const irisesCheck = byId("irises");
 const transparentCheck = byId("transparent");
 const resetHex = byId("reset-hex");
 
+const clothesPanel = byId("clothes");
+const clothesScope = byId("clothes-scope");
+const wornClothesBar = byId("worn-clothes-bar");
+const wornClothesEl = byId("worn-clothes");
+const clearClothesBtn = byId("clear-clothes");
+const clothUploadInput = byId("cloth-upload");
+const clothStatus = byId("cloth-status");
+const clothCategorySelect = byId("cloth-category");
+const clothSearchInput = byId("cloth-search");
+const clothesCatalogStatus = byId("clothes-catalog-status");
+const clothListEl = byId("cloth-list");
+
 const VARIANT_LABELS = { day: "Day", night: "Night", rain: "Rain" };
 
 const pets = [];
@@ -124,11 +134,20 @@ let requestSeq = 0;
 let nextPetId = 1;
 let activePetId = null;
 const pendingPortPayloads = new Map();
+const pendingClothPayloads = new Map();
 
-let bgImage = null; // { name, width, height, rgba, hasAlpha, scaled }
+let workerRenderBusy = false;
+let inFlightRenderId = 0;
+
+let stockClothes = null;
+let loadingClothesCatalog = false;
+const customClothes = [];
+const clothesById = new Map();
+
+let bgImage = null;
 let wallpapers = null;
 let loadingWallpapers = false;
-let activePlayscene = null; // { key, width, height, rgba }
+let activePlayscene = null;
 let loadingPlaysceneKey = null;
 let playsceneRequestId = 0;
 const loadedPlayscenes = new Map();
@@ -160,6 +179,15 @@ function activeBackdrop() {
   if (backgroundSelect.value === "playscene") return activePlayscene;
   if (backgroundSelect.value === "image") return bgImage;
   return null;
+}
+
+function activeForeground() {
+  if (backgroundSelect.value !== "playscene" || !activePlayscene?.foregroundRgba) return null;
+  return {
+    width: activePlayscene.width,
+    height: activePlayscene.height,
+    rgba: activePlayscene.foregroundRgba,
+  };
 }
 
 const usingFixedBackdrop = () => activeBackdrop() !== null;
@@ -308,6 +336,7 @@ function drawSceneFrame(index) {
     color: bgColor.value,
     wallpaper: activeWallpaper(),
     bgImage: activeBackdrop(),
+    bgForeground: activeForeground(),
     layers,
     frameIndex,
     shadow: shadowCheck.checked,
@@ -367,13 +396,16 @@ function updateFormatUi() {
   const fmt = selectedFormat();
   if (fmt === "png") {
     download.textContent = "Download PNG";
-    exportHint.textContent = "Save the current preview frame as a lossless PNG. Use Pause or ◀ ▶ to pick a frame.";
+    exportHint.textContent = "Use Pause or ◀ ▶ to pick a frame.";
+    exportHint.hidden = false;
   } else if (fmt === "jxl") {
-    download.textContent = "Download JXL";
-    exportHint.textContent = "Save the current preview frame as a lossless JPEG XL (.jxl). Use Pause or ◀ ▶ to pick a frame.";
+    download.textContent = "Download JPEG XL";
+    exportHint.textContent = "Use Pause or ◀ ▶ to pick a frame.";
+    exportHint.hidden = false;
   } else {
     download.textContent = "Download GIF";
-    exportHint.textContent = "Save the animation as an animated GIF. Nothing leaves your device.";
+    exportHint.textContent = "";
+    exportHint.hidden = true;
   }
 }
 
@@ -382,6 +414,7 @@ function updateDimensionsAndScale() {
   const backdrop = activeBackdrop();
   scaleRow.hidden = Boolean(backdrop);
   sceneMetrics = computeSceneMetrics();
+  const anyUpdating = pets.some(entry => entry.loading || entry.renderPending || entry.renderDirty);
   if (!sceneMetrics || !sceneMetrics.hasPets) {
     dimensions.textContent = backdrop ? `${backdrop.width} × ${backdrop.height} px` : "";
     download.disabled = true;
@@ -400,26 +433,24 @@ function updateDimensionsAndScale() {
   const outW = sceneMetrics.width * scale;
   const outH = sceneMetrics.height * scale;
   const fmt = selectedFormat();
+  const updatingSuffix = anyUpdating ? " · Updating…" : "";
   if (fmt === "gif") {
     const duration = ((sceneMetrics.frameCount * delayCs()) / 100).toFixed(2);
-    dimensions.textContent = `${outW} × ${outH} px · ${sceneMetrics.frameCount} frames · ${duration}s`;
+    dimensions.textContent = `${outW} × ${outH} px · ${sceneMetrics.frameCount} frames · ${duration}s${updatingSuffix}`;
   } else {
-    dimensions.textContent = `${outW} × ${outH} px · Frame ${frameIndex + 1} / ${sceneMetrics.frameCount}`;
+    dimensions.textContent = `${outW} × ${outH} px · Frame ${frameIndex + 1} / ${sceneMetrics.frameCount}${updatingSuffix}`;
   }
-  // Expand the window box for wide previews, and keep height auto so narrower
-  // viewports scale the canvas proportionally instead of stretching it vertically.
   windowBox.style.setProperty("--window-width", Math.max(840, outW + 470) + "px");
   canvas.style.width = outW + "px";
   canvas.style.removeProperty("height");
 
-  const anyLoading = pets.some(entry => entry.loading);
   const tooLargeSide = outW > IMAGE_LIMITS.maxScaledSide || outH > IMAGE_LIMITS.maxScaledSide;
   const tooLargeJxl = fmt === "jxl" && outW * outH > IMAGE_LIMITS.maxJxlPixels;
   const mode = backgroundSelect.value;
   const bgMissing = (mode === "image" && !bgImage) ||
     (mode === "tile" && !activeWallpaper()) ||
     (mode === "playscene" && !activePlayscene);
-  download.disabled = encoding || anyLoading || tooLargeSide || tooLargeJxl || bgMissing;
+  download.disabled = encoding || anyUpdating || tooLargeSide || tooLargeJxl || bgMissing;
   if (tooLargeJxl) {
     exportStatus.textContent = `At ${scale}×, JPEG XL is limited to 1 MP (1024 × 1024). Choose a smaller scale or PNG.`;
     exportStatus.classList.add("error");
@@ -506,7 +537,7 @@ function renderPetList() {
     selectBtn.className = "pet-select";
     selectBtn.setAttribute("role", "tab");
     selectBtn.setAttribute("aria-selected", String(isSelected));
-    const badge = entry.error ? " (!)" : entry.loading ? "…" : "";
+    const badge = entry.error ? " (!)" : (entry.loading || entry.renderDirty) ? "…" : "";
     selectBtn.title = entry.sessionInfo
       ? `${entry.file.name} (${entry.sessionInfo.species})`
       : entry.file.name;
@@ -556,6 +587,8 @@ function removePet(id) {
   const [removed] = pets.splice(index, 1);
   clearTimeout(removed.loadTimer);
   clearTimeout(removed.renderTimer);
+  removed.renderDirty = false;
+  removed.renderPending = false;
   worker?.postMessage({ type: "removePet", petId: removed.id });
   if (activePetId === id) {
     activePetId = pets[Math.min(index, pets.length - 1)]?.id ?? null;
@@ -569,6 +602,8 @@ function clearAllPets() {
   for (const entry of pets) {
     clearTimeout(entry.loadTimer);
     clearTimeout(entry.renderTimer);
+    entry.renderDirty = false;
+    entry.renderPending = false;
     worker?.postMessage({ type: "removePet", petId: entry.id });
   }
   pets.length = 0;
@@ -576,6 +611,122 @@ function clearAllPets() {
   renderPetList();
   syncControlsFromActivePet();
   refreshScene();
+}
+
+function allClothesItems() {
+  return [...customClothes, ...(stockClothes ?? [])];
+}
+
+function ensureClothesCatalog() {
+  if (stockClothes || loadingClothesCatalog) return;
+  loadingClothesCatalog = true;
+  clothesCatalogStatus.textContent = "Loading clothes…";
+  clothesCatalogStatus.classList.remove("error");
+  clothesCatalogStatus.hidden = false;
+  ensureWorker().postMessage({ type: "loadClothesCatalog", id: ++requestSeq });
+}
+
+function togglePetCloth(entry, itemId) {
+  if (!entry?.sessionInfo) return;
+  entry.clothes = toggleWornGarment(entry.clothes, itemId, id => clothesById.get(id)?.slots ?? []);
+  syncClothesUi();
+  requestPetRender(entry, 0);
+}
+
+function syncClothesUi() {
+  const entry = activePet();
+  const worn = entry?.clothes ?? [];
+  if (!entry) {
+    clothesScope.textContent = "None worn";
+  } else if (!worn.length) {
+    clothesScope.textContent = pets.length > 1 ? `For ${entry.name}` : "None worn";
+  } else {
+    clothesScope.textContent = `${worn.length} worn`;
+  }
+
+  wornClothesBar.hidden = !entry || !worn.length;
+  if (entry && worn.length) {
+    wornClothesEl.replaceChildren(...worn.map(id => {
+      const item = clothesById.get(id);
+      const chip = document.createElement("span");
+      chip.className = "worn-chip";
+      const label = document.createElement("span");
+      label.textContent = item?.name ?? id;
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "×";
+      remove.setAttribute("aria-label", `Take off ${label.textContent}`);
+      remove.onclick = () => togglePetCloth(entry, id);
+      chip.append(label, remove);
+      return chip;
+    }));
+  }
+
+  const category = clothCategorySelect.value;
+  const query = clothSearchInput.value.trim().toLowerCase();
+  const items = allClothesItems().filter(item => {
+    if (category === "uploaded") {
+      if (!item.custom) return false;
+    } else if (category !== "all" && item.category !== category) {
+      return false;
+    }
+    if (query && !item.name.toLowerCase().includes(query)) return false;
+    return true;
+  });
+
+  if (!stockClothes && loadingClothesCatalog && !customClothes.length) {
+    clothListEl.replaceChildren();
+    return;
+  }
+  if (!items.length) {
+    const empty = document.createElement("div");
+    empty.className = "cloth-empty";
+    empty.textContent = category === "uploaded"
+      ? "No uploaded .clo files yet."
+      : stockClothes ? "No matching clothes." : "Open to load game clothes.";
+    clothListEl.replaceChildren(empty);
+    return;
+  }
+  const canWear = Boolean(entry?.sessionInfo);
+  const wornSet = new Set(worn);
+  clothListEl.replaceChildren(...items.map(item => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "cloth-item" + (wornSet.has(item.id) ? " worn" : "");
+    btn.setAttribute("role", "option");
+    btn.setAttribute("aria-selected", String(wornSet.has(item.id)));
+    btn.dataset.clothId = item.id;
+    btn.disabled = !canWear;
+    const nameSpan = document.createElement("span");
+    nameSpan.className = "cloth-item-name";
+    nameSpan.textContent = (wornSet.has(item.id) ? "✓ " : "") + item.name;
+    btn.append(nameSpan);
+    if (item.custom) {
+      const tag = document.createElement("span");
+      tag.className = "cloth-item-tag";
+      tag.textContent = "Uploaded";
+      btn.append(tag);
+    }
+    btn.onclick = () => togglePetCloth(activePet(), item.id);
+    return btn;
+  }));
+}
+
+function uploadClothFiles(fileList) {
+  const files = [...(fileList ?? [])].filter(Boolean);
+  if (!files.length) return;
+  for (const file of files) {
+    if (!/\.clo$/i.test(file.name)) {
+      clothStatus.textContent = "Choose a file ending in .clo.";
+      clothStatus.classList.add("error");
+      continue;
+    }
+    clothStatus.textContent = `Loading ${file.name}…`;
+    clothStatus.classList.remove("error");
+    const id = ++requestSeq;
+    pendingClothPayloads.set(id, { file });
+    ensureWorker().postMessage({ type: "addCustomCloth", id });
+  }
 }
 
 function syncAngleOutputs() {
@@ -645,22 +796,27 @@ function selectedPlaysceneSpec() {
     const entry = PETZ5_PLAYSCENES.find(item => item.id === id) ?? PETZ5_PLAYSCENES[0];
     const variants = Object.keys(entry.variants);
     const variant = variants.includes(playsceneVariantSelect.value) ? playsceneVariantSelect.value : "day";
-    return { set: "petz5", id: entry.id, variant, variants };
+    const hasFixtures = Boolean(entry.fixtures);
+    const fixture = hasFixtures ? (playsceneFixtureSelect.value || "band") : "";
+    return { set: "petz5", id: entry.id, variant, variants, hasFixtures, fixture };
   }
   const entry = PETZ4_PLAYSCENES.find(item => item.id === id) ?? PETZ4_PLAYSCENES[0];
-  return { set: "petz4", id: entry.id, variant: "day", variants: ["day"] };
+  const hasFixtures = Boolean(entry.fixtures);
+  const fixture = hasFixtures ? (playsceneFixtureSelect.value || "band") : "";
+  return { set: "petz4", id: entry.id, variant: "day", variants: ["day"], hasFixtures, fixture };
 }
 
 function syncPlaysceneVariants() {
-  const { variants, variant } = selectedPlaysceneSpec();
+  const { variants, variant, hasFixtures } = selectedPlaysceneSpec();
   playsceneVariantRow.hidden = variants.length <= 1;
   playsceneVariantSelect.replaceChildren(...variants.map(key => new Option(VARIANT_LABELS[key] ?? key, key)));
   playsceneVariantSelect.value = variant;
+  playsceneFixtureRow.hidden = !hasFixtures;
 }
 
 function ensureSelectedPlayscene() {
-  const { set, id, variant } = selectedPlaysceneSpec();
-  const key = `${set}:${id}:${variant}`;
+  const { set, id, variant, fixture } = selectedPlaysceneSpec();
+  const key = `${set}:${id}:${variant}:${fixture}`;
   if (loadedPlayscenes.has(key)) {
     const previous = activePlayscene;
     activePlayscene = loadedPlayscenes.get(key);
@@ -675,7 +831,14 @@ function ensureSelectedPlayscene() {
   loadingPlaysceneKey = key;
   setBgStatus("Loading playscene…");
   playsceneRequestId = ++requestSeq;
-  ensureWorker().postMessage({ type: "loadPlayscene", id: playsceneRequestId, set, sceneId: id, variant });
+  ensureWorker().postMessage({
+    type: "loadPlayscene",
+    id: playsceneRequestId,
+    set,
+    sceneId: id,
+    variant,
+    fixture: fixture || "band",
+  });
   updateDimensionsAndScale();
 }
 
@@ -794,6 +957,7 @@ function syncHexControls(entry) {
 function syncControlsFromActivePet() {
   const entry = activePet();
   syncHexControls(entry);
+  syncClothesUi();
   if (!entry || !entry.sessionInfo) {
     animationFieldset.disabled = true;
     cameraFieldset.disabled = true;
@@ -864,28 +1028,50 @@ function renderOptionsFor(entry) {
     expression: entry.anim.expression,
     blink: entry.anim.blink,
     inPlace: entry.anim.inPlace,
+    clothes: [...entry.clothes],
   };
+}
+
+// Coalesce render requests so the single worker never builds a backlog of stale poses.
+function pumpRenderQueue() {
+  if (workerRenderBusy) return;
+  const current = activePet();
+  const next = (current?.renderDirty && current.sessionInfo ? current : null) ??
+    pets.find(entry => entry.renderDirty && entry.sessionInfo);
+  if (!next) return;
+  next.renderDirty = false;
+  const options = renderOptionsFor(next);
+  if (!options) {
+    next.renderPending = false;
+    pumpRenderQueue();
+    return;
+  }
+  const id = ++requestSeq;
+  workerRenderBusy = true;
+  inFlightRenderId = id;
+  next.renderId = id;
+  next.loading = true;
+  next.statusText = `Rendering ${next.name}…`;
+  exportStatus.textContent = "";
+  exportStatus.classList.remove("error");
+  renderPetList();
+  updateDimensionsAndScale();
+  if (!readyPets().length && !usingFixedBackdrop()) showMessage("Rendering frames…");
+  ensureWorker().postMessage({ type: "renderPet", id, petId: next.id, options });
 }
 
 function requestPetRender(entry, debounceMs = 0) {
   if (!entry?.sessionInfo) return;
   clearTimeout(entry.renderTimer);
-  const run = () => {
-    const options = renderOptionsFor(entry);
-    if (!options) return;
-    const id = ++requestSeq;
-    entry.renderId = id;
-    entry.loading = true;
-    entry.statusText = `Rendering ${entry.name}…`;
-    exportStatus.textContent = "";
-    exportStatus.classList.remove("error");
-    download.disabled = true;
+  entry.renderPending = true;
+  updateDimensionsAndScale();
+  const enqueue = () => {
+    entry.renderDirty = true;
     renderPetList();
-    if (!readyPets().length && !usingFixedBackdrop()) showMessage("Rendering frames…");
-    ensureWorker().postMessage({ type: "renderPet", id, petId: entry.id, options });
+    pumpRenderQueue();
   };
-  if (debounceMs > 0) entry.renderTimer = setTimeout(run, debounceMs);
-  else run();
+  if (debounceMs > 0) entry.renderTimer = setTimeout(enqueue, debounceMs);
+  else enqueue();
 }
 
 function placePetInitially(entry) {
@@ -960,11 +1146,17 @@ function ensureWorker() {
     instance.terminate();
     worker = null;
     pendingPortPayloads.clear();
+    pendingClothPayloads.clear();
+    workerRenderBusy = false;
+    inFlightRenderId = 0;
     loadingWallpapers = false;
     loadingPlaysceneKey = null;
+    loadingClothesCatalog = false;
     encoding = false;
     for (const entry of pets) {
       entry.loading = false;
+      entry.renderDirty = false;
+      entry.renderPending = false;
       entry.sessionInfo = null;
       entry.error = "Petz Image Maker didn’t start. Try reloading the page.";
     }
@@ -984,6 +1176,13 @@ function ensureWorker() {
       data.port.close();
       return;
     }
+    if (data.type === "clothRequest") {
+      const payload = pendingClothPayloads.get(data.id);
+      pendingClothPayloads.delete(data.id);
+      if (payload) data.port.postMessage(payload);
+      data.port.close();
+      return;
+    }
     if (data.type === "petStatus") {
       const entry = pets.find(item => item.id === data.petId);
       if (entry) entry.statusText = data.message;
@@ -996,6 +1195,8 @@ function ensureWorker() {
       entry.sessionInfo = null;
       entry.render = null;
       entry.loading = false;
+      entry.renderDirty = false;
+      entry.renderPending = false;
       entry.error = data.message;
       renderPetList();
       if (entry.id === activePetId) syncControlsFromActivePet();
@@ -1031,17 +1232,66 @@ function ensureWorker() {
       }
       return;
     }
+    if (data.type === "petRenderSkipped") {
+      if (data.id === inFlightRenderId) {
+        workerRenderBusy = false;
+        inFlightRenderId = 0;
+        pumpRenderQueue();
+      }
+      return;
+    }
     if (data.type === "petRendered") {
+      if (data.id === inFlightRenderId) {
+        workerRenderBusy = false;
+        inFlightRenderId = 0;
+      }
       const entry = pets.find(item => item.id === data.petId);
-      if (!entry || entry.renderId !== data.id) return;
-      entry.loading = false;
-      entry.error = null;
-      entry.render = data;
-      if (!entry.placement.placed) placePetInitially(entry);
-      renderPetList();
-      if (entry.id === activePetId) syncPlacementControls();
-      if (readyPets().length === 1) frameIndex = 0;
-      refreshScene();
+      if (entry && entry.renderId === data.id) {
+        entry.loading = entry.renderDirty;
+        entry.renderPending = entry.renderDirty;
+        entry.error = null;
+        entry.render = data;
+        if (!entry.placement.placed) placePetInitially(entry);
+        renderPetList();
+        if (entry.id === activePetId) syncPlacementControls();
+        if (readyPets().length === 1) frameIndex = 0;
+        refreshScene();
+      }
+      pumpRenderQueue();
+      return;
+    }
+    if (data.type === "clothesCatalog") {
+      loadingClothesCatalog = false;
+      stockClothes = data.items;
+      for (const item of data.items) clothesById.set(item.id, item);
+      clothesCatalogStatus.hidden = true;
+      syncClothesUi();
+      return;
+    }
+    if (data.type === "clothesCatalogError") {
+      loadingClothesCatalog = false;
+      clothesCatalogStatus.textContent = data.message;
+      clothesCatalogStatus.classList.add("error");
+      clothesCatalogStatus.hidden = false;
+      return;
+    }
+    if (data.type === "customClothAdded") {
+      const item = data.item;
+      customClothes.unshift(item);
+      clothesById.set(item.id, item);
+      clothStatus.textContent = `Added ${item.name}`;
+      clothStatus.classList.remove("error");
+      const entry = activePet();
+      if (entry?.sessionInfo) {
+        togglePetCloth(entry, item.id);
+      } else {
+        syncClothesUi();
+      }
+      return;
+    }
+    if (data.type === "customClothError") {
+      clothStatus.textContent = data.message;
+      clothStatus.classList.add("error");
       return;
     }
     if (data.type === "wallpapers") {
@@ -1068,7 +1318,13 @@ function ensureWorker() {
       return;
     }
     if (data.type === "playscene") {
-      const decoded = { key: data.key, width: data.width, height: data.height, rgba: data.rgba };
+      const decoded = {
+        key: data.key,
+        width: data.width,
+        height: data.height,
+        rgba: data.rgba,
+        foregroundRgba: data.foregroundRgba ?? null,
+      };
       loadedPlayscenes.set(data.key, decoded);
       while (loadedPlayscenes.size > 4) {
         loadedPlayscenes.delete(loadedPlayscenes.keys().next().value);
@@ -1111,6 +1367,10 @@ function ensureWorker() {
       return;
     }
     if (data.type === "renderError") {
+      if (data.id === inFlightRenderId) {
+        workerRenderBusy = false;
+        inFlightRenderId = 0;
+      }
       if (data.id === encodeId && encoding) {
         encoding = false;
         updateDimensionsAndScale();
@@ -1121,11 +1381,13 @@ function ensureWorker() {
       const entry = pets.find(item => item.id === data.petId);
       if (entry && entry.renderId === data.id) {
         entry.loading = false;
+        entry.renderPending = entry.renderDirty;
         entry.render = null;
         entry.error = data.message;
         renderPetList();
         refreshScene();
       }
+      pumpRenderQueue();
     }
   };
   return instance;
@@ -1155,6 +1417,8 @@ function rebuildPet(entry) {
   entry.render = null;
   entry.error = null;
   entry.loading = true;
+  entry.renderDirty = false;
+  entry.renderPending = false;
   entry.statusText = `Loading ${entry.name}…`;
   if (!/\.pet$/i.test(entry.file.name)) {
     entry.loading = false;
@@ -1187,12 +1451,15 @@ function addPets(fileList) {
       renderTimer: null,
       loadId: 0,
       renderId: 0,
+      renderDirty: false,
+      renderPending: false,
       sessionInfo: null,
       standingSet: null,
       loading: true,
       statusText: "Loading your pet…",
       error: null,
       render: null,
+      clothes: [],
       hex: { breed: null, palette: null, textures: [], texturedIrises: false, enableTransparency: false },
       anim: {
         clipMode: "preset",
@@ -1395,6 +1662,23 @@ moveBackBtn.onclick = () => { if (activePetId !== null) movePetLayer(activePetId
 moveFrontBtn.onclick = () => { if (activePetId !== null) movePetLayer(activePetId, 1); };
 clearPetsBtn.onclick = clearAllPets;
 
+clothesPanel.addEventListener("toggle", () => {
+  if (clothesPanel.open) ensureClothesCatalog();
+});
+clearClothesBtn.onclick = () => {
+  const entry = activePet();
+  if (!entry || !entry.clothes.length) return;
+  entry.clothes = [];
+  syncClothesUi();
+  requestPetRender(entry, 0);
+};
+clothUploadInput.onchange = event => {
+  uploadClothFiles(event.target.files);
+  event.target.value = "";
+};
+clothCategorySelect.onchange = () => syncClothesUi();
+clothSearchInput.oninput = () => syncClothesUi();
+
 hexRows[0].remove.onclick = () => {
   const entry = activePet();
   if (!entry) return;
@@ -1540,7 +1824,15 @@ for (const [slider, key] of [[yawInput, "yaw"], [pitchInput, "pitch"], [rollInpu
     entry.anim.customAngles = true;
     entry.anim[key] = Number(slider.value);
     syncAngleOutputs();
-    requestPetRender(entry, 120);
+    requestPetRender(entry, 150);
+  };
+  slider.onchange = () => {
+    const entry = activePet();
+    if (!entry) return;
+    entry.anim.customAngles = true;
+    entry.anim[key] = Number(slider.value);
+    syncAngleOutputs();
+    requestPetRender(entry, 0);
   };
 }
 resetAngles.onclick = () => {
@@ -1586,6 +1878,7 @@ playsceneSelect.onchange = () => {
   ensureSelectedPlayscene();
 };
 playsceneVariantSelect.onchange = () => ensureSelectedPlayscene();
+playsceneFixtureSelect.onchange = () => ensureSelectedPlayscene();
 
 bgImageInput.onchange = event => {
   void selectBackgroundImage(event.target.files[0]);
@@ -1691,6 +1984,7 @@ download.onclick = async () => {
   const layers = sceneLayers();
   const bgMode = resolvedBackgroundMode();
   const backdrop = activeBackdrop();
+  const bgForeground = activeForeground();
   const wallpaper = activeWallpaper();
 
   if (fmt === "png" || fmt === "jxl") {
@@ -1705,6 +1999,7 @@ download.onclick = async () => {
         color: bgColor.value,
         wallpaper,
         bgImage: backdrop,
+        bgForeground,
         layers,
         frameIndex,
         shadow: shadowCheck.checked,
@@ -1762,10 +2057,11 @@ download.onclick = async () => {
       background: bgMode,
       color: bgColor.value,
       wallpaperName: bgMode === "tile" ? wallpaper?.name ?? null : null,
-      playsceneKey: playSpec ? `${playSpec.set}:${playSpec.id}:${playSpec.variant}` : null,
+      playsceneKey: playSpec ? `${playSpec.set}:${playSpec.id}:${playSpec.variant}:${playSpec.fixture}` : null,
       playsceneSet: playSpec?.set ?? null,
       playsceneId: playSpec?.id ?? null,
       playsceneVariant: playSpec?.variant ?? null,
+      playsceneFixture: playSpec?.fixture || "band",
       bgImage: photoCopy,
       layers: layers.map(layer => ({ id: layer.id, x: layer.x, y: layer.y, scale: layer.scale })),
       frameCount: sceneMetrics.frameCount,
@@ -1782,6 +2078,7 @@ populatePlayscenes();
 syncAngleOutputs();
 syncBackgroundControls();
 syncExpressionControls();
+syncClothesUi();
 updateDelayLabel();
 updateFormatUi();
 renderPetList();

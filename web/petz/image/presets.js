@@ -1,6 +1,3 @@
-// Curated clip presets, camera angles/trajectories, [Head Shot] parsing, and standing-loop
-// classification for Petz Image Maker (port addition, web/petz/image).
-
 import { lnzSections } from "../custom-breed-file.js";
 import { NATIVE_BASE_BODY_AREAS } from "../native-lnz-ball-groups.js";
 import { decodeRawBallFrame } from "../raw-frame-data.js";
@@ -11,7 +8,7 @@ export const IMAGE_LIMITS = Object.freeze({
   maxBackgroundSide: 1024,
   maxBackgroundBytes: 16 * 1024 * 1024,
   maxJxlPixels: 1_048_576,
-  maxPets: 10,
+  maxPets: 50,
   minPetScale: 0.5,
   maxPetScale: 4,
   pixelBudget: 2_000_000,
@@ -31,12 +28,12 @@ export const PETZ5_PLAYSCENES = Object.freeze([
   Object.freeze({ id: "kitchen", label: "Kitchen", variants: Object.freeze({ day: "KITCHEN", night: "KITCHENN" }) }),
   Object.freeze({ id: "backYard", label: "Back Yard", variants: Object.freeze({ day: "BACKYARD", night: "BACKYARDN", rain: "BACKYARDR" }) }),
   Object.freeze({ id: "beach", label: "Beach", variants: Object.freeze({ day: "BEACH", night: "BEACHN", rain: "BEACHR" }) }),
-  Object.freeze({ id: "snowScene", label: "Snow Scene", variants: Object.freeze({ day: "SNOWSCENE", night: "SNOWSCENEN" }) }),
+  Object.freeze({ id: "snowScene", label: "Snow", variants: Object.freeze({ day: "SNOWSCENE", night: "SNOWSCENEN" }) }),
   Object.freeze({ id: "southSeas", label: "South Seas", variants: Object.freeze({ day: "SOUTHSEAS", night: "SOUTHSEASN", rain: "SOUTHSEASR" }) }),
   Object.freeze({ id: "arabia", label: "Arabia", variants: Object.freeze({ day: "ARABIA", night: "ARABIAN" }) }),
   Object.freeze({ id: "asianTemple", label: "Asian Temple", variants: Object.freeze({ day: "ASIANTEMPLE", night: "ASIANTEMPLEN", rain: "ASIANTEMPLER" }) }),
-  Object.freeze({ id: "circus", label: "Circus", variants: Object.freeze({ day: "CIRCUS", night: "CIRCUSN" }) }),
-  Object.freeze({ id: "fantasyCastle", label: "Fantasy Castle", variants: Object.freeze({ day: "FANTASYCASTLE", night: "FANTASYCASTLEN" }) }),
+  Object.freeze({ id: "circus", label: "Circus", variants: Object.freeze({ day: "CIRCUS", night: "CIRCUSN" }), fixtures: true }),
+  Object.freeze({ id: "fantasyCastle", label: "Fantasy Castle", variants: Object.freeze({ day: "FANTASYCASTLE" }) }),
   Object.freeze({ id: "hauntedMansion", label: "Haunted Mansion", variants: Object.freeze({ day: "HAUNTEDMANSION" }) }),
   Object.freeze({ id: "salon", label: "Salon", variants: Object.freeze({ day: "SALON", night: "SALONN", rain: "SALONR" }) }),
   Object.freeze({ id: "wildWest", label: "Wild West", variants: Object.freeze({ day: "WILDWEST", night: "WILDWESTN" }) }),
@@ -51,16 +48,16 @@ export const PETZ4_PLAYSCENES = Object.freeze([
   Object.freeze({ id: "Beach", label: "Beach" }),
   Object.freeze({ id: "Clothes Closet", label: "Clothes Closet" }),
   Object.freeze({ id: "Toy Closet", label: "Toy Closet" }),
-  Object.freeze({ id: "Snow Scene", label: "Snow Scene" }),
-  Object.freeze({ id: "Snow SceneTrn", label: "Snow Scene (Training)" }),
-  Object.freeze({ id: "South Seas Island", label: "South Seas Island" }),
-  Object.freeze({ id: "South Seas IslandTrn", label: "South Seas Island (Training)" }),
+  Object.freeze({ id: "Snow Scene", label: "Snow" }),
+  Object.freeze({ id: "Snow SceneTrn", label: "Snow Intro" }),
+  Object.freeze({ id: "South Seas Island", label: "South Seas" }),
+  Object.freeze({ id: "South Seas IslandTrn", label: "South Seas Intro" }),
   Object.freeze({ id: "Arabia", label: "Arabia" }),
-  Object.freeze({ id: "ArabiaTrn", label: "Arabia (Training)" }),
-  Object.freeze({ id: "Gypsy Circus", label: "Gypsy Circus" }),
-  Object.freeze({ id: "Gypsy CircusTrn", label: "Gypsy Circus (Training)" }),
+  Object.freeze({ id: "ArabiaTrn", label: "Arabia Intro" }),
+  Object.freeze({ id: "Gypsy Circus", label: "Circus", fixtures: true }),
+  Object.freeze({ id: "Gypsy CircusTrn", label: "Circus Intro" }),
   Object.freeze({ id: "Wild West", label: "Wild West" }),
-  Object.freeze({ id: "Wild WestTrn", label: "Wild West (Training)" }),
+  Object.freeze({ id: "Wild WestTrn", label: "Wild West Intro" }),
 ]);
 
 export const NEUTRAL_EYES = Object.freeze({

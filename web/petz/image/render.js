@@ -1,8 +1,7 @@
-// Local pet loading and unit-scale RGBA frame rendering for Petz Image Maker
-// (port addition, web/petz/image). Shares the native ballz, depth order, shading,
-// head rotation, eyelid and hex-file pipelines with Petz Player and the editor.
-
 import { inspectPetAppearance, savedBodyFatness } from "../pet-save.js";
+import { identityStrings } from "../custom-breed-file.js";
+import { clothesClosetCategory, clothingRows } from "../browser-clothes-closet-filter.js";
+import { NATIVE_CLOTHING_CATEGORIES } from "../native-clothing-categories.js";
 import { openNativeApplicationBundle } from "../native-application-loader.js";
 import { createBrowserPictureKeeper } from "../../shared/browser-picture-keep.js";
 import { browserPictureJxlUnpackTurns, loadBrowserPictureJxl } from "../../shared/browser-picture-jxl.js";
@@ -28,6 +27,14 @@ import { NativeRandom } from "../../shared/native-random.js";
 import { blinkTrace, eyelidExpressionTargets, irisGazeOffset } from "../eyelids.js";
 import { playerHex } from "../player/hex.js";
 import { pupilOffset } from "../player/look.js";
+import {
+  applyClothingToBody,
+  blendAdjustClothing,
+  inspectUploadedCloth,
+  parseAdjustClothing,
+  parseLoadInfo1003,
+} from "./clothes.js";
+import { composeRoomProps, roomPropSpecs } from "./room-props.js";
 import {
   CURATED_CLIPS,
   GIF_LIMITS,
@@ -300,6 +307,8 @@ export function gifAppearance(bytes) {
   const pet = inspectPetAppearance(bytes, { needs: "report", allowPetz4: true, savedColors: true });
   const need = name => Math.max(0, Math.min(100, pet.biorhythms.find(row => row.name === name).value));
   const definitions = previewDefinitions(pet, { loose: true, seed: pet.lnzVariationSeed });
+  const adultSections = looseLnzSections(encodeLnzText(definitions.adult), pet.lnzVariationSeed);
+  const juvenileSections = looseLnzSections(encodeLnzText(definitions.juvenile), pet.lnzVariationSeed);
   return {
     name: pet.name,
     species: pet.species,
@@ -308,7 +317,11 @@ export function gifAppearance(bytes) {
     age: need("Age"),
     fatness: savedBodyFatness(bytes, pet),
     furSeed: pet.lnzVariationSeed ?? 1,
-    headShot: parseHeadShot(looseLnzSections(encodeLnzText(definitions.adult), pet.lnzVariationSeed), pet.species),
+    headShot: parseHeadShot(adultSections, pet.species),
+    adjustClothing: {
+      adult: parseAdjustClothing(adultSections),
+      juvenile: parseAdjustClothing(juvenileSections),
+    },
     ...definitions,
   };
 }
@@ -572,20 +585,23 @@ export function renderPreparedClip({
   };
 }
 
-// Shared multi-pet + wallpaper + playscene workspace inside the Image Maker worker.
-// Keeps one bundle handle and caches species libraries, wallpapers, and playscenes
-// so adding up to 10 pets or switching rooms never re-downloads already-loaded assets.
 export function createImageWorkspace() {
   let keeper = null;
   let bundlePromise = null;
   let bundle = null;
   let payload = null;
   let defaultPalette = null;
+  let defaultPaletteBgra = null;
   const speciesLibraries = new Map();
   const petSessions = new Map();
   let wallpaperList = null;
   const wallpaperByName = new Map();
   const playsceneCache = new Map();
+  let clothesCatalog = null;
+  const bundledGarments = new Map();
+  const customGarments = new Map();
+  let commonClothBitmaps = null;
+  let nextCustomClothId = 1;
 
   async function ensureBundle() {
     if (bundle) return { bundle, payload };
@@ -628,12 +644,175 @@ export function createImageWorkspace() {
     const { payload: data } = await ensureBundle();
     const paletteRow = data.palette.resources.find(row => row.name === "PALETTE");
     await attachRows([paletteRow]);
+    defaultPaletteBgra = paletteRow.encoded.slice(54, 54 + 1024);
     defaultPalette = Array.from({ length: 256 }, (_, index) => {
       const start = 54 + 4 * index;
       return "#" + [2, 1, 0].map(c => paletteRow.encoded[start + c].toString(16).padStart(2, "0")).join("");
     });
     return defaultPalette;
   }
+
+  async function loadClothesCatalog() {
+    if (clothesCatalog) return clothesCatalog;
+    const { payload: data } = await ensureBundle();
+    const modules = (data.garments?.modules ?? []).filter(mod =>
+      /\.clo$/i.test(mod.container ?? "") || (mod.resources ?? []).some(r => r.type.toUpperCase() === "CLZ"));
+    const rowsToAttach = [];
+    const staged = [];
+    for (const mod of modules) {
+      const resources = mod.resources ?? [];
+      const strRow = resources.find(r => r.type === "6" && r.name === "63");
+      const infoRow = resources.find(r => r.type === "10" && r.name === "1003");
+      const clzRows = resources.filter(r => r.type.toUpperCase() === "CLZ");
+      if (!clzRows.length) continue;
+      if (strRow) rowsToAttach.push(strRow);
+      if (infoRow) rowsToAttach.push(infoRow);
+      for (const clz of clzRows) rowsToAttach.push(clz);
+      staged.push({ mod, resources, strRow, infoRow, clzRows });
+    }
+    await attachRows(rowsToAttach);
+
+    const rawItems = [];
+    const nameCounts = new Map();
+    for (const { mod, resources, strRow, infoRow, clzRows } of staged) {
+      const strings = strRow?.encoded ? identityStrings(strRow.encoded) : new Map();
+      const info = infoRow?.encoded ? parseLoadInfo1003(infoRow.encoded) : null;
+      const preferredClz = strings.get(1002)?.toUpperCase();
+      const clzRow = (preferredClz && clzRows.find(r => r.name.toUpperCase() === preferredClz)) || clzRows[0];
+      if (!clzRow?.encoded) continue;
+
+      const stem = (mod.container ?? "").split("/").pop().replace(/\.clo$/i, "").trim();
+      const baseName = strings.get(1001)?.trim() || info?.displayName || stem;
+      const hasAway = resources.some(r => r.type.toUpperCase() === "SPR" && r.name.toUpperCase().endsWith("_AWAY"));
+      const rows = clothingRows(clzRow.encoded);
+      const slots = [...new Set(rows.map(r => {
+        const idx = NATIVE_CLOTHING_CATEGORIES.indexOf(r.slot);
+        return idx < 0 ? 18 : idx + 1;
+      }))];
+      const bmpRows = new Map();
+      for (const r of resources) {
+        if (r.type.toUpperCase() === "BMP") {
+          const upper = r.name.toUpperCase();
+          if (!bmpRows.has(upper)) bmpRows.set(upper, r);
+        }
+      }
+      const id = mod.container;
+      nameCounts.set(baseName, (nameCounts.get(baseName) ?? 0) + 1);
+      rawItems.push({
+        id,
+        baseName,
+        stem,
+        hasAway,
+        category: clothesClosetCategory(rows),
+        slots,
+        clzBytes: clzRow.encoded,
+        bmpRows,
+      });
+    }
+
+    const list = [];
+    for (const item of rawItems) {
+      const duplicate = (nameCounts.get(item.baseName) ?? 0) > 1;
+      const displayName = duplicate && item.stem && item.stem.toLowerCase() !== item.baseName.toLowerCase()
+        ? `${item.baseName} (${item.stem})`
+        : item.baseName;
+      bundledGarments.set(item.id, {
+        id: item.id,
+        name: displayName,
+        category: item.category,
+        slots: item.slots,
+        clzBytes: item.clzBytes,
+        bmpRows: item.bmpRows,
+        bitmaps: null,
+      });
+      list.push({
+        id: item.id,
+        name: displayName,
+        category: item.category,
+        slots: item.slots,
+        hostOnly: !item.hasAway,
+        custom: false,
+      });
+    }
+    list.sort((a, b) => a.name.localeCompare(b.name, "en"));
+    clothesCatalog = list;
+    return list;
+  }
+
+  function addCustomCloth(bytes, filename) {
+    const inspected = inspectUploadedCloth(bytes, filename);
+    const id = `custom:${nextCustomClothId++}`;
+    customGarments.set(id, {
+      id,
+      name: inspected.name,
+      category: inspected.category,
+      slots: inspected.slots,
+      clzBytes: inspected.clzBytes,
+      bitmaps: inspected.bitmaps,
+    });
+    return {
+      id,
+      name: inspected.name,
+      category: inspected.category,
+      slots: inspected.slots,
+      hostOnly: false,
+      custom: true,
+    };
+  }
+
+  async function ensureCommonClothBitmaps() {
+    if (commonClothBitmaps) return commonClothBitmaps;
+    const { payload: data } = await ensureBundle();
+    const map = new Map();
+    const rows = [];
+    const rezRows = data.clothes?.[0]?.modules?.[1]?.resources ?? [];
+    for (const r of rezRows) {
+      if (r.type === "BMP") rows.push({ name: r.name.toUpperCase(), row: r });
+    }
+    for (const f of data.files ?? []) {
+      if (/\/Downloaded_Textures\/[^/]+\.bmp$/i.test(f.path ?? "")) {
+        const stem = f.path.split("/").pop().slice(0, -4).toUpperCase();
+        rows.push({ name: stem, row: f });
+      }
+    }
+    await attachRows(rows.map(item => item.row));
+    for (const { name, row } of rows) {
+      if (row.encoded && !map.has(name)) map.set(name, row.encoded);
+    }
+    commonClothBitmaps = map;
+    return map;
+  }
+
+  async function resolveGarments(clothesIds) {
+    if (!clothesIds?.length) return [];
+    if (clothesIds.some(id => !String(id).startsWith("custom:"))) {
+      await loadClothesCatalog();
+    }
+    await ensureCommonClothBitmaps();
+    const resolved = [];
+    for (const id of clothesIds) {
+      const custom = customGarments.get(id);
+      if (custom) {
+        resolved.push(custom);
+        continue;
+      }
+      const stock = bundledGarments.get(id);
+      if (!stock) continue;
+      if (!stock.bitmaps) {
+        const rows = [...stock.bmpRows.values()];
+        if (rows.length) await attachRows(rows);
+        stock.bitmaps = new Map();
+        for (const [name, row] of stock.bmpRows) {
+          if (row.encoded) stock.bitmaps.set(name, row.encoded);
+        }
+      }
+      resolved.push(stock);
+    }
+    return resolved;
+  }
+
+  const resolveGarmentBitmap = (garment, upperName) =>
+    garment.bitmaps?.get(upperName) ?? commonClothBitmaps?.get(upperName) ?? null;
 
   async function ensureSpeciesLibrary(species, packet) {
     if (speciesLibraries.has(species)) return speciesLibraries.get(species);
@@ -725,17 +904,32 @@ export function createImageWorkspace() {
       enableTransparency,
     });
 
-    let cachedClipId = null;
+    let cachedClipKey = null;
     let cachedClipData = null;
     let missingTextureReported = false;
+    const adjustments = appearance.adjustClothing
+      ? blendAdjustClothing(appearance.adjustClothing.adult, appearance.adjustClothing.juvenile, age)
+      : null;
 
-    async function ensureClip(clip) {
-      if (cachedClipId === clip && cachedClipData) return cachedClipData;
+    async function ensureClip(clip, clothesIds = []) {
+      const key = `${clip}|${clothesIds.join(",")}`;
+      if (cachedClipKey === key && cachedClipData) return cachedClipData;
       const loaded = await models.load({ ...appearance, breed, animation: clip });
       if (!missingTextureReported && loaded.missingTextures.length) {
         missingTextureReported = true;
         notices.push("Add " + loaded.missingTextures.map(name => name + ".bmp").join(", ") + " under Hex options to show the missing textures.");
       }
+      const textureSources = new Map();
+      for (const [index, tile] of loaded.textureSources) {
+        textureSources.set(index, {
+          width: tile.width,
+          height: tile.height,
+          indices: tile.indices,
+          remaps: tile.remaps,
+          transparentIndex: enableTransparency ? 253 : null,
+        });
+      }
+      const garments = await resolveGarments(clothesIds);
       const body = prepareBodyModel({ ...loaded.base, ...loaded.nativePasses() }, {
         attachments: true,
         projections: true,
@@ -752,24 +946,26 @@ export function createImageWorkspace() {
         fatness,
         retainUnscaledFrames: true,
         allowInactiveProjections: true,
+        afterAgeAnatomy: garments.length
+          ? model => applyClothingToBody(model, {
+            species,
+            age,
+            garments,
+            adjustments,
+            textureSources,
+            resolveBitmap: resolveGarmentBitmap,
+            originalPalette: palette,
+            enableTransparency,
+          })
+          : null,
       });
-      const textureSources = new Map();
-      for (const [index, tile] of loaded.textureSources) {
-        textureSources.set(index, {
-          width: tile.width,
-          height: tile.height,
-          indices: tile.indices,
-          remaps: tile.remaps,
-          transparentIndex: enableTransparency ? 253 : null,
-        });
-      }
-      cachedClipId = clip;
+      cachedClipKey = key;
       cachedClipData = { preparedClip: body, textureSources };
       return cachedClipData;
     }
 
     const defaultPreset = CURATED_CLIPS[species][0];
-    await ensureClip(defaultPreset.clip);
+    await ensureClip(defaultPreset.clip, []);
 
     const session = {
       petId,
@@ -795,7 +991,8 @@ export function createImageWorkspace() {
       },
       async render(options) {
         const clip = Number.isInteger(options?.clip) ? options.clip : defaultPreset.clip;
-        const { preparedClip, textureSources } = await ensureClip(clip);
+        const clothesIds = Array.isArray(options?.clothes) ? options.clothes : [];
+        const { preparedClip, textureSources } = await ensureClip(clip, clothesIds);
         const rendered = renderPreparedClip({
           preparedClip,
           textureSources,
@@ -811,7 +1008,7 @@ export function createImageWorkspace() {
       },
       dispose() {
         cachedClipData = null;
-        cachedClipId = null;
+        cachedClipKey = null;
         session.lastRender = null;
         pictures.clear();
       },
@@ -853,20 +1050,49 @@ export function createImageWorkspace() {
     return decoded;
   }
 
-  async function loadPlayscene(set, id, variant = "day") {
-    const cacheKey = `${set}:${id}:${variant}`;
+  async function loadPlayscene(set, id, variant = "day", fixture = "band") {
+    const hasFixtures = (set === "petz5" && id === "circus") || (set === "petz4" && id === "Gypsy Circus");
+    const activeFixture = hasFixtures ? (fixture || "band") : "";
+    const cacheKey = `${set}:${id}:${variant}:${activeFixture}`;
     if (playsceneCache.has(cacheKey)) return playsceneCache.get(cacheKey);
+    await ensurePalette();
+    const specs = roomPropSpecs(set, id, variant, activeFixture || "band");
+    const neededSprs = [...new Set(specs.map(spec => spec.spr))];
+
     if (set === "petz5") {
       const entry = PETZ5_PLAYSCENES.find(item => item.id === id);
       if (!entry) throw Error("Unknown Petz 5 playscene.");
       const bmpName = entry.variants[variant] ?? entry.variants.day;
       const { payload: data } = await ensureBundle();
       const packet = data[entry.id];
-      const row = packet?.modules?.flatMap(m => m.resources ?? [])
-        .find(r => r.type === "BMP" && r.name.toUpperCase() === bmpName);
+      const allResources = packet?.modules?.flatMap(m => m.resources ?? []) ?? [];
+      const row = allResources.find(r => r.type === "BMP" && r.name.toUpperCase() === bmpName);
       if (!row) throw Error("Playscene art is not available in this bundle.");
-      await attachRows([row]);
-      return rememberPlayscene(cacheKey, { key: cacheKey, ...decodeBmpRgba(row.encoded) });
+      const sprRows = new Map();
+      for (const name of neededSprs) {
+        const found = allResources.find(r => r.type.toUpperCase() === "SPR" && r.name.toUpperCase() === name);
+        if (found) sprRows.set(name, found);
+      }
+      await attachRows([row, ...sprRows.values()]);
+      const decoded = decodeBmpRgba(row.encoded);
+      const composed = composeRoomProps({
+        set,
+        id,
+        variant,
+        fixture: activeFixture || "band",
+        baseRgba: decoded.rgba,
+        width: decoded.width,
+        height: decoded.height,
+        getSpriteBytes: name => sprRows.get(name)?.encoded ?? null,
+        paletteBgra: defaultPaletteBgra,
+      });
+      return rememberPlayscene(cacheKey, {
+        key: cacheKey,
+        width: decoded.width,
+        height: decoded.height,
+        rgba: composed.rgba,
+        foregroundRgba: composed.foregroundRgba,
+      });
     }
     if (set === "petz4") {
       const entry = PETZ4_PLAYSCENES.find(item => item.id === id);
@@ -880,15 +1106,36 @@ export function createImageWorkspace() {
         await verifyRestoredRoomBytes(bytes, pin, entry.id + "/" + filename);
         return bytes;
       };
-      const [image, recipeBytes] = await Promise.all([
+      const sprEntries = neededSprs.filter(name => inv.props?.["SPR:" + name]);
+      const [image, recipeBytes, ...sprBuffers] = await Promise.all([
         fetchFile(inv.day + ".jxl", inv.image),
         fetchFile(inv.day + ".json", inv.recipe),
+        ...sprEntries.map(name => fetchFile(name + ".spr", inv.props["SPR:" + name])),
       ]);
       await loadBrowserPictureJxl();
       const recipe = JSON.parse(new TextDecoder().decode(recipeBytes));
       const bmpBytes = await browserPictureJxlUnpackTurns({ recipe, jxl: image });
       await verifyRestoredRoomBytes(bmpBytes, inv.bitmap, entry.id + "/" + inv.day);
-      return rememberPlayscene(cacheKey, { key: cacheKey, ...decodeBmpRgba(bmpBytes) });
+      const decoded = decodeBmpRgba(bmpBytes);
+      const sprMap = new Map(sprEntries.map((name, idx) => [name, sprBuffers[idx]]));
+      const composed = composeRoomProps({
+        set,
+        id,
+        variant: "day",
+        fixture: activeFixture || "band",
+        baseRgba: decoded.rgba,
+        width: decoded.width,
+        height: decoded.height,
+        getSpriteBytes: name => sprMap.get(name) ?? null,
+        paletteBgra: defaultPaletteBgra,
+      });
+      return rememberPlayscene(cacheKey, {
+        key: cacheKey,
+        width: decoded.width,
+        height: decoded.height,
+        rgba: composed.rgba,
+        foregroundRgba: composed.foregroundRgba,
+      });
     }
     throw Error("Unknown playscene set.");
   }
@@ -901,6 +1148,8 @@ export function createImageWorkspace() {
     getWallpaper: name => wallpaperByName.get(name) ?? null,
     loadPlayscene,
     getPlayscene: key => playsceneCache.get(key) ?? null,
+    loadClothesCatalog,
+    addCustomCloth,
     dispose() {
       for (const session of petSessions.values()) session.dispose();
       petSessions.clear();
@@ -908,6 +1157,10 @@ export function createImageWorkspace() {
       wallpaperByName.clear();
       wallpaperList = null;
       playsceneCache.clear();
+      clothesCatalog = null;
+      bundledGarments.clear();
+      customGarments.clear();
+      commonClothBitmaps = null;
       keeper?.close();
       keeper = null;
       bundle = null;

@@ -36,14 +36,15 @@ test("Petz Image Maker page is CSP-clean and loads only local assets", () => {
   assert.match(css, /image-rendering:\s*pixelated/);
 });
 
-test("Petz Image Maker exposes multi-pet tabs, wallpapers, playscenes, background upload, placement, and GIF/PNG/JXL download controls", () => {
+test("Petz Image Maker exposes multi-pet tabs, clothes, wallpapers, playscenes, background upload, placement, and GIF/PNG/JXL download controls", () => {
   const ids = new Set(tags(html).map(e => e.attributes.id).filter(Boolean));
   for (const required of [
     "pet", "pet-count", "pet-bar", "pet-list", "active-pet-label", "move-back", "move-front", "clear-pets",
     "breed", "palette", "textures", "irises", "transparent", "reset-hex",
+    "clothes", "worn-clothes", "clear-clothes", "cloth-upload", "cloth-category", "cloth-search", "cloth-list",
     "preset", "clip-search", "standing-only", "clip-list", "in-place",
     "view", "motion", "yaw", "pitch", "roll", "reset-angles", "expression", "blink",
-    "background", "bg-color", "wallpaper", "playscene", "playscene-variant", "bg-image", "remove-bg-image",
+    "background", "bg-color", "wallpaper", "playscene", "playscene-variant", "playscene-fixture", "bg-image", "remove-bg-image",
     "placement", "pet-scale", "pet-x", "pet-y", "center-pet",
     "scale", "speed-preset", "delay", "shadow",
     "stage", "canvas", "toggle-play", "prev-frame", "next-frame", "format", "download",
@@ -51,6 +52,9 @@ test("Petz Image Maker exposes multi-pet tabs, wallpapers, playscenes, backgroun
     assert.ok(ids.has(required), "Missing control #" + required);
   }
   assert.match(html, /<input id="pet"[^>]*\bmultiple\b/);
+  assert.match(html, /up to 50 files/);
+  assert.match(html, /JPEG XL \(still\)/);
+  assert.doesNotMatch(html, /JPEG XL \(\.jxl/);
   const scaleValues = tags(html)
     .filter(e => e.tag === "input" && e.attributes.name === "scale")
     .map(e => e.attributes.value);

@@ -27,7 +27,7 @@
         <label id="drop">
           <input id="pet" type="file" accept=".pet" multiple>
           <strong id="filename">Choose .pet file(s)…</strong>
-          <span id="drop-hint">or drag up to 10 files here</span>
+          <span id="drop-hint">or drag up to 50 files here</span>
         </label>
         <div id="pet-bar" hidden>
           <ul id="pet-list" class="pet-tabs" role="tablist" aria-label="Loaded pets"></ul>
@@ -40,7 +40,7 @@
             </span>
           </div>
         </div>
-        <details id="hex">
+        <details id="hex" class="collapsible">
           <summary>Hex options <span id="hex-scope">Breed, palette &amp; textures</span></summary>
           <div class="file">
             <label class="button">Breed…<input id="breed" type="file" accept=".cat,.dog,.bunny,.pig"></label>
@@ -61,6 +61,35 @@
           <label><input type="checkbox" id="irises"> Use iris textures</label>
           <label><input type="checkbox" id="transparent"> Make color 253 transparent</label>
           <button type="button" id="reset-hex" disabled>Reset hex options</button>
+        </details>
+
+        <details id="clothes" class="collapsible">
+          <summary>Clothes <span id="clothes-scope">None worn</span></summary>
+          <div id="worn-clothes-bar" class="worn-clothes-bar" hidden>
+            <div id="worn-clothes" class="worn-chips"></div>
+            <button type="button" id="clear-clothes" class="link-button">Take off all</button>
+          </div>
+          <div class="cloth-upload-row">
+            <label class="button">Add .clo…<input id="cloth-upload" type="file" accept=".clo" multiple></label>
+            <span id="cloth-status">Session clothes</span>
+          </div>
+          <div class="cloth-filters">
+            <select id="cloth-category" aria-label="Clothing category">
+              <option value="all" selected>All items</option>
+              <option value="uploaded">Uploaded</option>
+              <option value="hats">Hats</option>
+              <option value="glasses">Glasses</option>
+              <option value="face">Face</option>
+              <option value="shirts">Shirts</option>
+              <option value="pants">Pants</option>
+              <option value="socks">Socks &amp; shoes</option>
+              <option value="accessories">Accessories</option>
+              <option value="other">Other</option>
+            </select>
+            <input id="cloth-search" type="search" autocomplete="off" placeholder="Search clothes…">
+          </div>
+          <p id="clothes-catalog-status" role="status" hidden></p>
+          <div id="cloth-list" class="cloth-list" role="listbox" aria-label="Clothing items"></div>
         </details>
 
         <fieldset id="animation" disabled>
@@ -167,6 +196,14 @@
               <label for="playscene-variant">Time</label>
               <select id="playscene-variant" aria-label="Playscene time or weather"></select>
             </div>
+            <div id="playscene-fixture-row" class="field-row" hidden>
+              <label for="playscene-fixture">Props</label>
+              <select id="playscene-fixture" aria-label="Circus room props">
+                <option value="band" selected>One-Man Band</option>
+                <option value="machine">Balloon Machine</option>
+                <option value="none">None</option>
+              </select>
+            </div>
           </div>
           <div id="bg-image-controls" class="bg-image-controls" hidden>
             <div class="bg-image-row">
@@ -248,18 +285,18 @@
         <div class="radios" id="format" role="radiogroup" aria-labelledby="format-label">
           <label><input type="radio" name="format" value="gif" checked> GIF (animated)</label>
           <label><input type="radio" name="format" value="png"> PNG (still)</label>
-          <label><input type="radio" name="format" value="jxl"> JPEG XL (.jxl, still)</label>
+          <label><input type="radio" name="format" value="jxl"> JPEG XL (still)</label>
         </div>
       </div>
-      <p id="export-hint">Save the animation as an animated GIF. Nothing leaves your device.</p>
+      <p id="export-hint" hidden></p>
       <div class="row">
         <button type="button" id="download" disabled>Download GIF</button>
         <output id="export-status" role="status"></output>
       </div>
       <details>
         <summary>About Petz Image Maker</summary>
-        <p>Your .pet files, family trees, hex files and custom pictures stay on your device. Only the finished image is saved when you download.</p>
-        <p>Petz Image Maker doesn’t include clothes or sound.</p>
+        <p>Your .pet files, hex files, clothes and pictures stay in your browser.</p>
+        <p>Petz Image Maker doesn’t include sound.</p>
       </details>
     </section>
 

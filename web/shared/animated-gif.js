@@ -1,9 +1,5 @@
-// Browser-side animated GIF89a encoder (port addition, Petz GIF Maker).
-// Preserves exact RGB colors whenever all frames fit the GIF palette (at most 255 opaque colors with a
-// transparent background, or 256 with an opaque background). Frames with wider color sets fall back to
-// deterministic weighted median-cut quantization, matching web/shared/browser-photo-encoding.js.
-// Supports either an array of RGBA frames or a streaming (frameCount, renderFrame) provider so large
-// playscene animations encode in bounded memory, and crops unchanged borders on opaque frames (disposal 1).
+// GIF89a encoder (port addition). Exact palettes up to 255/256 colors; wider palettes
+// use weighted median-cut quantization matching web/shared/browser-photo-encoding.js.
 
 const GIF_MAX_SIDE = 65535;
 const LZW_TABLE_MASK = 8191;
