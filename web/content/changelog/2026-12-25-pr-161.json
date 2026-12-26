@@ -2,11 +2,11 @@
   "changes": [
     {
       "type": "add",
-      "message": "Added Petz GIF Maker to the Tools list below the game cards. Drop a Petz 4, Petz 5 or Reframed .pet file (with optional Hex breed, palette and texture files) to preview animations, browse all species clips, add camera sway or a 360-degree spin, pick expressions and blinking, choose a transparent or solid background with optional ground shadow, and download an animated GIF locally."
+      "message": "Added Petz Image Maker to the Tools list below the game cards. Drop one or more Petz 4, Petz 5 or Reframed .pet files (with optional Hex breed, palette and texture files) to preview animations, browse all species clips, add camera sway or a 360-degree spin, pick expressions and blinking, arrange multiple pets on a transparent, solid or uploaded background image by dragging and scaling them on the preview, and download animated GIFs, PNGs or JPEG XL (.jxl) pictures locally."
     },
     {
       "type": "fix",
-      "message": "Petz Player and Petz GIF Maker now match Petz Reframed more closely when opening hexed .pet files and loose BMP textures (including out-of-range color indices, seeded LNZ variation blocks, short or padded rows, dummy texture slots, and cross-breed stock bitmaps), and both tools now widen their window box cleanly for larger preview sizes without stretching the preview."
+      "message": "Petz Player and Petz Image Maker now match Petz Reframed more closely when opening hexed .pet files and loose BMP textures (including out-of-range color indices, seeded LNZ variation blocks, short or padded rows, dummy texture slots, and cross-breed stock bitmaps), and both tools now widen their window box cleanly for larger preview sizes without stretching the preview."
     }
   ]
 }

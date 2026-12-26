@@ -1,19 +1,27 @@
 // Curated clip presets, camera angles/trajectories, [Head Shot] parsing, and standing-loop
-// classification for Petz GIF Maker (port addition, web/petz/gif).
+// classification for Petz Image Maker (port addition, web/petz/image).
 
 import { lnzSections } from "../custom-breed-file.js";
 import { NATIVE_BASE_BODY_AREAS } from "../native-lnz-ball-groups.js";
 import { decodeRawBallFrame } from "../raw-frame-data.js";
 
-export const GIF_LIMITS = Object.freeze({
+export const IMAGE_LIMITS = Object.freeze({
   maxSide: 512,
   maxScaledSide: 1280,
+  maxBackgroundSide: 1024,
+  maxBackgroundBytes: 16 * 1024 * 1024,
+  maxJxlPixels: 1_048_576,
+  maxPets: 6,
+  minPetScale: 0.5,
+  maxPetScale: 4,
   pixelBudget: 2_000_000,
   maxFrames: 180,
   minDelay: 2,
   maxDelay: 100,
   defaultDelay: 5,
 });
+
+export const GIF_LIMITS = IMAGE_LIMITS;
 
 export const NEUTRAL_EYES = Object.freeze({
   leftClosure: 20,

@@ -1,16 +1,16 @@
-// Dedicated Web Worker per file selection for Petz GIF Maker (web/petz/gif).
+// Dedicated Web Worker per pet in Petz Image Maker (web/petz/image).
 // Accepts the local .pet and Hex files once over a private MessageChannel port,
 // keeps the loaded species animations in worker memory for instant clip switching,
-// renders unit-scale RGBA frames for live preview, and encodes animated GIFs off-thread.
+// renders raw transparent per-frame shots for live multi-pet compositing, and
+// encodes animated GIFs off-thread on request.
 
 import { PET_INSPECTION_MAX_BYTES } from "../pet-save.js";
 import { HexFileError } from "../player/hex.js";
 import { encodeAnimatedGif } from "../../shared/animated-gif.js";
-import { GIF_LIMITS } from "./presets.js";
+import { IMAGE_LIMITS } from "./presets.js";
 import { createGifSession, gifAppearance } from "./render.js";
 
 let session = null;
-let lastRender = null;
 
 function formatError(error, loaded) {
   if (error instanceof HexFileError) return error.message;
@@ -19,7 +19,7 @@ function formatError(error, loaded) {
   }
   if (error?.name === "PetEditorRefusal" || error?.code === "limits") return error.message;
   if (loaded) return "Couldn’t draw this pet. Check its markings and hex files.";
-  return "Couldn’t load Petz GIF Maker. Check your connection and try again.";
+  return "Couldn’t load Petz Image Maker. Check your connection and try again.";
 }
 
 async function handleInit({ file, options }) {
@@ -52,51 +52,26 @@ async function handleInit({ file, options }) {
 }
 
 self.onmessage = async ({ data }) => {
-  if (!session) return;
   const { type, id, options } = data ?? {};
   try {
-    if (type === "standingLoops") {
-      postMessage({ type: "standingLoops", id, clips: [...session.standingLoops()] });
-      return;
-    }
-    if (type === "render") {
-      const rendered = await session.render(options ?? {});
-      lastRender = rendered;
-      // Copy frame buffers when transferring so the worker keeps them ready for immediate GIF encoding.
-      const copies = rendered.frames.map(frame => frame.slice());
-      const transfers = copies.map(frame => frame.buffer);
-      postMessage({
-        type: "rendered",
-        id,
-        width: rendered.width,
-        height: rendered.height,
-        frameCount: rendered.frameCount,
-        cycles: rendered.cycles,
-        truncated: rendered.truncated,
-        transparent: rendered.transparent,
-        notices: rendered.notices,
-        frames: copies,
-      }, transfers);
-      return;
-    }
-    if (type === "encode") {
-      const rendered = lastRender ?? await session.render(options ?? {});
-      const scale = Math.max(1, Math.min(4, Math.trunc(options?.scale ?? 2)));
-      const delay = Math.max(GIF_LIMITS.minDelay, Math.min(GIF_LIMITS.maxDelay, Math.trunc(options?.delay ?? GIF_LIMITS.defaultDelay)));
-      if (rendered.width * scale > GIF_LIMITS.maxScaledSide || rendered.height * scale > GIF_LIMITS.maxScaledSide) {
+    if (type === "encodeGif") {
+      const { width, height, frames, delay, scale, transparent } = options ?? {};
+      const safeScale = Math.max(1, Math.min(4, Math.trunc(scale ?? 1)));
+      const safeDelay = Math.max(IMAGE_LIMITS.minDelay, Math.min(IMAGE_LIMITS.maxDelay, Math.trunc(delay ?? IMAGE_LIMITS.defaultDelay)));
+      if (width * safeScale > IMAGE_LIMITS.maxScaledSide || height * safeScale > IMAGE_LIMITS.maxScaledSide) {
         throw Object.assign(
-          RangeError(`Choose a smaller scale. At ${scale}×, this GIF would exceed ${GIF_LIMITS.maxScaledSide} pixels on a side.`),
+          RangeError(`Choose a smaller scale. At ${safeScale}×, this GIF would exceed ${IMAGE_LIMITS.maxScaledSide} pixels on a side.`),
           { code: "limits" },
         );
       }
       const encoded = encodeAnimatedGif({
-        width: rendered.width,
-        height: rendered.height,
-        frames: rendered.frames,
-        delay,
+        width,
+        height,
+        frames,
+        delay: safeDelay,
         loop: 0,
-        scale,
-        transparent: rendered.transparent,
+        scale: safeScale,
+        transparent: Boolean(transparent),
       });
       postMessage({
         type: "encoded",
@@ -107,6 +82,35 @@ self.onmessage = async ({ data }) => {
         quantized: encoded.quantized,
         bytes: encoded.bytes,
       }, [encoded.bytes.buffer]);
+      return;
+    }
+    if (!session) return;
+    if (type === "standingLoops") {
+      postMessage({ type: "standingLoops", id, clips: [...session.standingLoops()] });
+      return;
+    }
+    if (type === "render") {
+      const rendered = await session.render({ ...(options ?? {}), raw: true });
+      const shots = rendered.shots.map(shot => ({
+        width: shot.width,
+        height: shot.height,
+        rgba: shot.rgba.slice(),
+        origin: shot.origin,
+        shadow: shot.shadow,
+      }));
+      const transfers = shots.map(shot => shot.rgba.buffer);
+      postMessage({
+        type: "rendered",
+        id,
+        bounds: rendered.bounds,
+        width: rendered.width,
+        height: rendered.height,
+        frameCount: rendered.frameCount,
+        cycles: rendered.cycles,
+        truncated: rendered.truncated,
+        notices: rendered.notices,
+        shots,
+      }, transfers);
     }
   } catch (error) {
     postMessage({ type: "renderError", id, message: formatError(error, true) });

@@ -1,5 +1,5 @@
-// Local pet loading and unit-scale RGBA frame rendering for Petz GIF Maker
-// (port addition, web/petz/gif). Shares the native ballz, depth order, shading,
+// Local pet loading and unit-scale RGBA frame rendering for Petz Image Maker
+// (port addition, web/petz/image). Shares the native ballz, depth order, shading,
 // head rotation, eyelid and hex-file pipelines with Petz Player and the editor.
 
 import { inspectPetAppearance, savedBodyFatness } from "../pet-save.js";
@@ -288,6 +288,7 @@ export function renderPreparedClip({
     background = "transparent",
     color = "#d3e7ff",
     shadow = false,
+    raw = false,
     maxFrames = GIF_LIMITS.maxFrames,
     maxSide = GIF_LIMITS.maxSide,
     pixelBudget = GIF_LIMITS.pixelBudget,
@@ -464,6 +465,25 @@ export function renderPreparedClip({
   });
 
   pixels.clear();
+  if (raw) {
+    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    for (const shot of shots) {
+      left = Math.min(left, shot.origin.x);
+      top = Math.min(top, shot.origin.y);
+      right = Math.max(right, shot.origin.x + shot.width);
+      bottom = Math.max(bottom, shot.origin.y + shot.height);
+    }
+    const bounds = { left, top, right, bottom };
+    return {
+      shots,
+      bounds,
+      width: Math.max(1, right - left),
+      height: Math.max(1, bottom - top),
+      frameCount: shots.length,
+      cycles: schedule.cycles,
+      truncated: schedule.truncated,
+    };
+  }
   const composited = compositeGifFrames(shots, { background, color, shadow });
   return {
     width: composited.width,

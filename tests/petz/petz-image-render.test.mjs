@@ -1,16 +1,26 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { encodePhotoRgbaPng, validateEncodedPhoto } from "../../web/shared/browser-photo-encoding.js";
+import { browserPictureJxlFile, browserPictureJxlPhotoTurns, loadBrowserPictureJxl } from "../../web/shared/browser-picture-jxl.js";
 import {
   CURATED_CLIPS,
-  GIF_LIMITS,
+  IMAGE_LIMITS,
   VIEW_PRESETS,
   buildFrameSchedule,
   degreesToTurn,
   parseHeadShot,
   turnToDegrees,
   wrapTurn,
-} from "../../web/petz/gif/presets.js";
-import { GifPixels, compositeGifFrames, opaqueBounds, parseHexColor } from "../../web/petz/gif/render.js";
+} from "../../web/petz/image/presets.js";
+import { GifPixels, compositeGifFrames, opaqueBounds, parseHexColor } from "../../web/petz/image/render.js";
+import {
+  compositeSceneFrame,
+  computeAutoSceneBounds,
+  computeSceneFrameCount,
+  fitBackgroundSize,
+  hitTestPet,
+  suggestPetScale,
+} from "../../web/petz/image/scene.js";
 
 test("curated presets cover both species engines and view presets cover all angles", () => {
   assert.ok(CURATED_CLIPS.cat.length >= 8);
@@ -72,8 +82,8 @@ test("buildFrameSchedule handles still, sway, spin, cycle repetition, and frame 
   assert.equal(spin.steps[36].yaw, -64);
 
   // Very long clip is bounded by maxFrames.
-  const capped = buildFrameSchedule({ clipFrames: 300, motion: "still", maxFrames: GIF_LIMITS.maxFrames });
-  assert.equal(capped.steps.length, GIF_LIMITS.maxFrames);
+  const capped = buildFrameSchedule({ clipFrames: 300, motion: "still", maxFrames: IMAGE_LIMITS.maxFrames });
+  assert.equal(capped.steps.length, IMAGE_LIMITS.maxFrames);
   assert.equal(capped.truncated, true);
 });
 
@@ -122,4 +132,91 @@ test("compositeGifFrames frames shots consistently and draws stippled vs blended
 
   assert.deepEqual(parseHexColor("#d3e7ff"), [0xd3, 0xe7, 0xff]);
   assert.throws(() => parseHexColor("blue"), RangeError);
+});
+
+test("scene helpers sync multi-pet frame counts, fit background images, and suggest placement scale", () => {
+  assert.equal(computeSceneFrameCount([]), 0);
+  assert.equal(computeSceneFrameCount([18]), 18);
+  assert.equal(computeSceneFrameCount([12, 18]), 36);
+  assert.equal(computeSceneFrameCount([20, 27], 180), 27);
+  assert.equal(computeSceneFrameCount([24, 1]), 24);
+
+  assert.deepEqual(fitBackgroundSize(640, 480, 1024), { width: 640, height: 480, scaled: false });
+  assert.deepEqual(fitBackgroundSize(2048, 1024, 1024), { width: 1024, height: 512, scaled: true });
+  assert.throws(() => fitBackgroundSize(0, 100), RangeError);
+
+  const scale = suggestPetScale(150, 800, 600);
+  assert.ok(scale >= IMAGE_LIMITS.minPetScale && scale <= 2);
+});
+
+test("compositeSceneFrame positions and scales multiple pets over an uploaded background image with top-most hit testing", async () => {
+  const makeShot = (r, g, b) => {
+    const rgba = new Uint8ClampedArray(4 * 4 * 4);
+    for (let i = 0; i < 16; i++) rgba.set([r, g, b, 255], i * 4);
+    return {
+      width: 4,
+      height: 4,
+      rgba,
+      origin: { x: 0, y: 0 },
+      shadow: { cx: 2, cy: 4, rx: 3, ry: 1 },
+    };
+  };
+  const bgRgba = new Uint8ClampedArray(40 * 30 * 4);
+  for (let i = 0; i < bgRgba.length; i += 4) bgRgba.set([20, 120, 60, 255], i);
+  const bgImage = { width: 40, height: 30, rgba: bgRgba };
+
+  const layer1 = { id: 1, shots: [makeShot(220, 30, 30)], bounds: { left: 0, top: 0, right: 4, bottom: 4 }, x: 10, y: 14, scale: 2 };
+  const layer2 = { id: 2, shots: [makeShot(30, 60, 230)], bounds: { left: 0, top: 0, right: 4, bottom: 4 }, x: 14, y: 16, scale: 1 };
+
+  const comp = compositeSceneFrame({
+    width: 40,
+    height: 30,
+    background: "image",
+    bgImage,
+    layers: [layer1, layer2],
+    frameIndex: 0,
+    shadow: true,
+    shadowMode: "blend",
+    outputScale: 1,
+  });
+  assert.equal(comp.width, 40);
+  assert.equal(comp.height, 30);
+
+  // Background corner stays untouched green.
+  assert.deepEqual([...comp.rgba.slice(0, 4)], [20, 120, 60, 255]);
+  // Pet 1 (red, 8x8 at x=[6..14), y=[6..14)) is drawn behind Pet 2 (blue, 4x4 at x=[12..16), y=[12..16)).
+  const at = (x, y) => [...comp.rgba.slice((y * 40 + x) * 4, (y * 40 + x) * 4 + 4)];
+  assert.deepEqual(at(8, 8), [220, 30, 30, 255]);
+  assert.deepEqual(at(13, 13), [30, 60, 230, 255]);
+  assert.equal(hitTestPet(comp.hitBoxes, 8, 8), 1);
+  assert.equal(hitTestPet(comp.hitBoxes, 13, 13), 2);
+  assert.equal(hitTestPet(comp.hitBoxes, 0, 0), null);
+
+  // Transparent still frame with alpha shadow preserves smooth alpha and encodes cleanly to both PNG and JPEG XL.
+  const bounds = computeAutoSceneBounds([layer1, layer2], { shadow: true, padding: 2 });
+  const clear = compositeSceneFrame({
+    width: bounds.width,
+    height: bounds.height,
+    originX: bounds.left,
+    originY: bounds.top,
+    background: "transparent",
+    layers: [layer1, layer2],
+    frameIndex: 0,
+    shadow: true,
+    shadowMode: "alpha",
+    outputScale: 2,
+  });
+  let softShadowPixels = 0;
+  for (let i = 3; i < clear.rgba.length; i += 4) {
+    if (clear.rgba[i] > 0 && clear.rgba[i] < 255) softShadowPixels++;
+  }
+  assert.ok(softShadowPixels > 0, "Expected translucent alpha shadow pixels for PNG/JXL export");
+
+  const png = encodePhotoRgbaPng(clear.width, clear.height, clear.rgba, { preserveAlpha: true });
+  validateEncodedPhoto(png, "png");
+
+  await loadBrowserPictureJxl({ encoder: true });
+  const jxl = await browserPictureJxlPhotoTurns(png);
+  assert.ok(jxl.jxl instanceof Uint8Array && browserPictureJxlFile(jxl.jxl));
+  assert.equal(jxl.alpha, true);
 });

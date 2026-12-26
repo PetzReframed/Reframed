@@ -4,17 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0055e6">
-  <title>Petz GIF Maker · Reframed</title>
-  <link rel="icon" type="image/png" href="/petz/gif/icon.png">
+  <title>Petz Image Maker · Reframed</title>
+  <link rel="icon" type="image/png" href="/petz/image/icon.png">
   <link rel="stylesheet" href="/shared/xp-window.css">
-  <link rel="stylesheet" href="/petz/gif/style.css">
-  <script type="module" src="/petz/gif/app.js"></script>
+  <link rel="stylesheet" href="/petz/image/style.css">
+  <script type="module" src="/petz/image/app.js"></script>
 </head>
 <body>
   <main>
     <header>
-      <img src="/petz/gif/icon.png" width="24" height="24" alt="">
-      <h1>Petz GIF Maker</h1>
+      <img src="/petz/image/icon.png" width="24" height="24" alt="">
+      <h1>Petz Image Maker</h1>
       <a href="/" title="Back to Reframed" aria-label="Back to Reframed">
         <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
           <path d="M2 2L12 12M12 2L2 12" stroke="currentColor" stroke-width="3"/>
@@ -23,14 +23,15 @@
     </header>
     <div class="workspace">
       <section class="options">
-        <h2>Your pet <span>Petz&nbsp;4, Petz&nbsp;5 or Reframed</span></h2>
+        <h2>Your pets <span>Petz&nbsp;4, Petz&nbsp;5 or Reframed</span></h2>
         <label id="drop">
-          <input id="pet" type="file" accept=".pet">
+          <input id="pet" type="file" accept=".pet" multiple>
           <strong id="filename">Choose a .pet file…</strong>
-          <span id="drop-hint">or drag one here</span>
+          <span id="drop-hint">or drag one or more here</span>
         </label>
+        <ul id="pet-list" aria-label="Loaded pets" hidden></ul>
         <details id="hex">
-          <summary>Hex options <span>Breed, palette &amp; textures</span></summary>
+          <summary>Hex options <span id="hex-scope">Breed, palette &amp; textures</span></summary>
           <div class="file">
             <label class="button">Breed…<input id="breed" type="file" accept=".cat,.dog,.bunny,.pig"></label>
             <span>.cat, .dog, .bunny or .pig</span>
@@ -129,18 +130,46 @@
         </fieldset>
 
         <fieldset id="appearance">
-          <legend>Appearance &amp; timing</legend>
+          <legend>Background &amp; timing</legend>
           <div class="field-row">
             <label for="background">Background</label>
             <div class="bg-row">
               <select id="background">
                 <option value="transparent" selected>Transparent</option>
                 <option value="solid">Solid color</option>
+                <option value="image">Upload own image</option>
               </select>
               <input id="bg-color" type="color" value="#d3e7ff" aria-label="Background color" hidden>
             </div>
           </div>
-          <div class="field-row">
+          <div id="bg-image-controls" class="bg-image-controls" hidden>
+            <div class="bg-image-row">
+              <label class="button">Choose image…<input id="bg-image" type="file" accept="image/png,image/jpeg,image/bmp,.jxl"></label>
+              <span id="bg-image-name">PNG, JPEG, BMP or JPEG XL</span>
+              <button type="button" id="remove-bg-image" aria-label="Remove background image" hidden>×</button>
+            </div>
+            <p id="bg-image-status" role="status" hidden></p>
+          </div>
+          <div id="placement" class="placement" hidden>
+            <p class="placement-hint">Drag pets on the preview to position them.</p>
+            <div class="slider-row">
+              <label for="pet-scale">Pet size</label>
+              <input id="pet-scale" type="range" min="0.5" max="4" step="0.25" value="1">
+              <output id="pet-scale-value">1×</output>
+            </div>
+            <div class="slider-row">
+              <label for="pet-x">Position X</label>
+              <input id="pet-x" type="range" min="-400" max="400" step="1" value="0">
+              <output id="pet-x-value">0 px</output>
+            </div>
+            <div class="slider-row">
+              <label for="pet-y">Position Y</label>
+              <input id="pet-y" type="range" min="-250" max="250" step="1" value="0">
+              <output id="pet-y-value">0 px</output>
+            </div>
+            <button type="button" id="center-pet">Center pet</button>
+          </div>
+          <div id="scale-row" class="field-row">
             <span class="field-label" id="scale-label">Scale</span>
             <div class="radios" id="scale" role="radiogroup" aria-labelledby="scale-label">
               <label><input type="radio" name="scale" value="1"> 1×</label>
@@ -187,15 +216,23 @@
 
     <section class="export">
       <h2>Download</h2>
-      <p>Save the animation as an animated GIF. Nothing leaves your device.</p>
+      <div class="format-row">
+        <span class="field-label" id="format-label">Format</span>
+        <div class="radios" id="format" role="radiogroup" aria-labelledby="format-label">
+          <label><input type="radio" name="format" value="gif" checked> GIF (animated)</label>
+          <label><input type="radio" name="format" value="png"> PNG (still)</label>
+          <label><input type="radio" name="format" value="jxl"> JPEG XL (.jxl, still)</label>
+        </div>
+      </div>
+      <p id="export-hint">Save the animation as an animated GIF. Nothing leaves your device.</p>
       <div class="row">
         <button type="button" id="download" disabled>Download GIF</button>
         <output id="export-status" role="status"></output>
       </div>
       <details>
-        <summary>About Petz GIF Maker</summary>
-        <p>Your .pet file, family tree and hex files stay on your device. Only the finished GIF is saved when you download.</p>
-        <p>Petz GIF Maker doesn’t include clothes or sound.</p>
+        <summary>About Petz Image Maker</summary>
+        <p>Your .pet files, family trees, hex files and uploaded background image stay on your device. Only the finished image is saved when you download.</p>
+        <p>Petz Image Maker doesn’t include clothes or sound.</p>
       </details>
     </section>
 

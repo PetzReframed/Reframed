@@ -1,0 +1,263 @@
+"""Browser end-to-end check for Petz Image Maker (/tools/petz-image/).
+
+Builds test pets by role through the port's own adoption fixture, loads them in
+/tools/petz-image/, exercises animation switching, camera sway, GIF/PNG/JXL
+downloads, uploading a custom background image, adding a second pet, and
+dragging a pet directly on the preview canvas.
+"""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import struct
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import threading
+from types import SimpleNamespace
+import zlib
+
+from playwright.sync_api import sync_playwright
+
+if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # noqa: F401
+
+from server.shared.crash_reports import CrashReportConfig
+from server.shared.server import PetzHTTPServer, handler_for
+
+ROOT = Path(__file__).resolve().parents[2]
+BUNDLE = Path(os.environ.get('PETZ_ASSETS_DIR') or ROOT / 'build' / 'resources' / 'petz') / 'native-application'
+
+
+def build_role_pets(directory: Path, *roles: str) -> list[Path]:
+    """Build test pets by role through the port's code (never saved pet files)."""
+    result = subprocess.run(
+        ['node', str(ROOT / 'tests' / 'petz' / 'build-test-pets.mjs'), str(directory), *roles],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    made = json.loads(result.stdout.strip().splitlines()[-1])
+    return [Path(row['file']) for row in made]
+
+
+def make_test_png(width: int, height: int, rgb: tuple[int, int, int]) -> bytes:
+    """Create a valid minimal RGB PNG for testing Upload own image."""
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        crc = zlib.crc32(kind + data) & 0xffffffff
+        return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', crc)
+    ihdr = struct.pack('>IIBBBBB', width, height, 8, 2, 0, 0, 0)
+    row = b'\x00' + bytes(rgb) * width
+    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', ihdr) + chunk(b'IDAT', zlib.compress(row * height)) + chunk(b'IEND', b'')
+
+
+def read_png_dimensions(data: bytes) -> tuple[int, int]:
+    assert data[:8] == b'\x89PNG\r\n\x1a\n', data[:16]
+    assert data[12:16] == b'IHDR', data[12:16]
+    return struct.unpack_from('>II', data, 16)
+
+
+def count_gif_frames(data: bytes) -> tuple[int, int, int]:
+    """Return (width, height, frame_count) for a GIF89a byte stream."""
+    assert data[:6] == b'GIF89a', data[:16]
+    width, height = struct.unpack_from('<HH', data, 6)
+    packed = data[10]
+    assert packed & 0x80
+    table_size = 2 << (packed & 7)
+    at = 13 + table_size * 3
+    frames = 0
+    while at < len(data):
+        marker = data[at]
+        at += 1
+        if marker == 0x3b:
+            break
+        if marker == 0x21:
+            at += 1  # extension label
+            while data[at]:
+                at += 1 + data[at]
+            at += 1
+        elif marker == 0x2c:
+            frames += 1
+            local_flags = data[at + 8]
+            at += 9
+            if local_flags & 0x80:
+                at += (2 << (local_flags & 7)) * 3
+            at += 1  # LZW min code size
+            while data[at]:
+                at += 1 + data[at]
+            at += 1
+        else:
+            raise AssertionError(f'Unexpected GIF block marker: 0x{marker:02x}')
+    assert at == len(data)
+    return width, height, frames
+
+
+def run_check(out_dir: Path | None = None) -> None:
+    if not (BUNDLE / 'manifest.json').is_file():
+        raise SystemExit(f'Built native-application bundle required at {BUNDLE}')
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        cat_path, dog_path = build_role_pets(root, 'maleCat', 'maleDog')
+        bg_path = root / 'yard.png'
+        bg_path.write_bytes(make_test_png(360, 260, (120, 185, 110)))
+        handler = handler_for(
+            SimpleNamespace(breeds={}, scenes={}, resource_root=root),
+            root / 'audio',
+            root / 'textures',
+            font_packet_path=root / 'fonts.json',
+            application_bundle_root=BUNDLE,
+            voice_root=root / 'voice',
+            runtime_config={'hidden': [], 'disabled': []},
+            crash_report_config=CrashReportConfig(enabled=False, directory=root / 'reports'),
+        )
+
+        class QuietHandler(handler):
+            def log_message(self, *args): pass
+            def log_request(self, *args): pass
+
+        server = PetzHTTPServer(('127.0.0.1', 0), QuietHandler)
+        thread = threading.Thread(target=server.serve_forever, kwargs={'poll_interval': 0.02}, daemon=True)
+        thread.start()
+        origin = f'http://127.0.0.1:{server.server_port}'
+        errors = []
+        try:
+            with sync_playwright() as playwright:
+                try:
+                    browser = playwright.chromium.launch(headless=True)
+                except Exception:
+                    if sys.platform != 'win32':
+                        raise
+                    browser = playwright.chromium.launch(channel='msedge', headless=True)
+                try:
+                    context = browser.new_context(accept_downloads=True)
+                    page = context.new_page()
+                    page.on('pageerror', lambda err: errors.append('pageerror: ' + str(err)))
+                    page.on('console', lambda msg: errors.append('console.' + msg.type + ': ' + msg.text) if msg.type == 'error' else None)
+                    page.goto(origin + '/tools/petz-image/', wait_until='networkidle')
+                    assert page.locator('h1').inner_text() == 'Petz Image Maker'
+                    assert page.locator('#canvas').is_hidden()
+                    assert page.locator('#playback').is_hidden()
+                    assert page.locator('#download').is_disabled()
+                    assert page.locator('#preset').is_disabled()
+                    assert page.locator('#view').is_disabled()
+
+                    # Load the first built test pet and wait for default preset preview.
+                    page.locator('#pet').set_input_files(str(cat_path))
+                    page.locator('#canvas').wait_for(state='visible', timeout=30000)
+                    page.wait_for_function("() => !document.getElementById('download').disabled", timeout=30000)
+                    first_dims = page.locator('#dimensions').inner_text()
+                    assert 'frames' in first_dims and '×' in first_dims, first_dims
+
+                    # Switch to Walk preset + Gentle sway + Ground shadow + Transparent, then download GIF.
+                    page.locator('#preset').select_option('walk')
+                    page.wait_for_function("() => !document.getElementById('download').disabled", timeout=20000)
+                    assert page.locator('#in-place').is_checked()
+                    page.locator('#motion').select_option('sway')
+                    page.wait_for_function("() => !document.getElementById('download').disabled", timeout=20000)
+                    page.locator('#shadow').check()
+
+                    native_w = page.evaluate("() => document.getElementById('canvas').width")
+                    native_h = page.evaluate("() => document.getElementById('canvas').height")
+                    assert native_w > 20 and native_h > 20, (native_w, native_h)
+
+                    with page.expect_download(timeout=30000) as dl_gif:
+                        page.locator('#download').click()
+                    gif_dl = dl_gif.value
+                    assert gif_dl.suggested_filename.endswith('.gif'), gif_dl.suggested_filename
+                    gif_path = root / gif_dl.suggested_filename
+                    gif_dl.save_as(str(gif_path))
+                    width, height, frames = count_gif_frames(gif_path.read_bytes())
+                    assert (width, height) == (native_w * 2, native_h * 2), ((width, height), (native_w, native_h))
+                    assert frames >= 40, frames
+
+                    # Download PNG of the current frame.
+                    page.locator('input[name="format"][value="png"]').check()
+                    assert page.locator('#download').inner_text() == 'Download PNG'
+                    with page.expect_download(timeout=30000) as dl_png:
+                        page.locator('#download').click()
+                    png_dl = dl_png.value
+                    assert png_dl.suggested_filename.endswith('.png'), png_dl.suggested_filename
+                    png_path = root / png_dl.suggested_filename
+                    png_dl.save_as(str(png_path))
+                    assert read_png_dimensions(png_path.read_bytes()) == (native_w * 2, native_h * 2)
+
+                    # Download JPEG XL (.jxl) of the current frame.
+                    page.locator('input[name="format"][value="jxl"]').check()
+                    assert page.locator('#download').inner_text() == 'Download JXL'
+                    with page.expect_download(timeout=30000) as dl_jxl:
+                        page.locator('#download').click()
+                    jxl_dl = dl_jxl.value
+                    assert jxl_dl.suggested_filename.endswith('.jxl'), jxl_dl.suggested_filename
+                    jxl_path = root / jxl_dl.suggested_filename
+                    jxl_dl.save_as(str(jxl_path))
+                    jxl_bytes = jxl_path.read_bytes()
+                    assert jxl_bytes[:2] == b'\xff\x0a', jxl_bytes[:16]
+
+                    # Switch Background to Upload own image, upload 360x260 background, and add a second pet.
+                    page.locator('#background').select_option('image')
+                    page.locator('#bg-image').set_input_files(str(bg_path))
+                    page.wait_for_function("() => document.getElementById('canvas').width === 360 && document.getElementById('canvas').height === 260", timeout=15000)
+
+                    page.locator('#pet').set_input_files(str(dog_path))
+                    page.wait_for_function(
+                        "() => document.querySelectorAll('#pet-list li').length === 2 && !document.getElementById('download').disabled",
+                        timeout=30000,
+                    )
+                    assert page.locator('#placement').is_visible()
+
+                    # Drag the active pet directly on the canvas and verify its X/Y coordinates move.
+                    page.locator('#canvas').scroll_into_view_if_needed()
+                    before_x = int(page.locator('#pet-x').input_value())
+                    before_y = int(page.locator('#pet-y').input_value())
+                    box = page.locator('#canvas').bounding_box()
+                    scale_x = box['width'] / 360.0
+                    scale_y = box['height'] / 260.0
+                    start_x = box['x'] + before_x * scale_x
+                    start_y = box['y'] + (before_y - 30) * scale_y
+                    page.mouse.move(start_x, start_y)
+                    page.mouse.down()
+                    page.mouse.move(start_x - 45 * scale_x, start_y - 25 * scale_y, steps=6)
+                    page.mouse.up()
+                    after_x = int(page.locator('#pet-x').input_value())
+                    after_y = int(page.locator('#pet-y').input_value())
+                    assert after_x < before_x - 20 and after_y < before_y - 10, ((before_x, before_y), (after_x, after_y), box)
+
+                    # Export the multi-pet scene on the uploaded background image as PNG and verify exact background dimensions.
+                    page.locator('input[name="format"][value="png"]').check()
+                    with page.expect_download(timeout=30000) as dl_scene:
+                        page.locator('#download').click()
+                    scene_dl = dl_scene.value
+                    scene_path = root / ('scene-' + scene_dl.suggested_filename)
+                    scene_dl.save_as(str(scene_path))
+                    assert read_png_dimensions(scene_path.read_bytes()) == (360, 260)
+
+                    if out_dir is not None:
+                        out_dir.mkdir(parents=True, exist_ok=True)
+                        (out_dir / 'scene.png').write_bytes(scene_path.read_bytes())
+                        (out_dir / 'sample.jxl').write_bytes(jxl_bytes)
+                        page.screenshot(path=str(out_dir / 'petz-image-desktop.png'), full_page=True)
+
+                    # Verify All clips browser + Standing loops filter still works cleanly.
+                    page.locator('input[name="clipMode"][value="all"]').check()
+                    page.wait_for_function("() => document.getElementById('clip-list').options.length > 100", timeout=10000)
+                    all_count = page.evaluate("() => document.getElementById('clip-list').options.length")
+                    page.locator('#standing-only').check()
+                    page.wait_for_function(
+                        "(n) => document.getElementById('clip-list').options.length > 0 && document.getElementById('clip-list').options.length < n",
+                        arg=all_count,
+                        timeout=15000,
+                    )
+                    assert not errors, errors
+                    print(f'OK: verified GIF ({width}x{height}, {frames}f), PNG, JXL ({len(jxl_bytes)}B), and 2-pet custom image drag ({before_x},{before_y} -> {after_x},{after_y})')
+                finally:
+                    browser.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(5)
+
+
+if __name__ == '__main__':
+    out = Path(sys.argv[2]) if len(sys.argv) == 3 and sys.argv[1] == '--out' else None
+    run_check(out)
