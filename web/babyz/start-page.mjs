@@ -94,6 +94,7 @@ function restoreSummary(counts) {
 function buildIdleBar(doc, {canKeepPhotos, hasStorage, onGuide}) {
   const bar = doc.createElement("header");
   bar.id = "house-toolbar";
+  bar.dataset.idleBar = "true";
   const nav = doc.createElement("nav");
   nav.setAttribute("aria-label", "Game");
 
@@ -409,7 +410,9 @@ export function mountBabyzStartPage(doc, {
 
       settingsObserver?.disconnect();
       menubar?.dispose();
-      idle.bar.remove();
+      // Keep the top menu bar visible on the mounting host until host.remove() reveals the live #house-toolbar.
+      idle.bar.id = "";
+      idle.bar.removeAttribute("id");
       idle.files.remove();
       idle.settings.remove();
       idle.web.remove();

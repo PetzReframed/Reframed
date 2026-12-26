@@ -554,10 +554,16 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // A port window open before Run (Local Files, the Picture Gallery) covers the Run button, as it does on a desktop, where
  // it lies above it; on a phone the game area is a layer of its own under the button, so the button steps aside.
  const coverStart=()=>{start.style.visibility=workspace.querySelector(':scope > [data-browser-options]')?'hidden':'';};
- const fileControlsObserver=typeof view.MutationObserver==='function'?new view.MutationObserver(()=>{syncFileControls();syncProgress();coverStart();}):null;fileControlsObserver?.observe(page,{childList:true,subtree:true});
+ const nativeMenuMounted=()=>workspace.querySelector('[role=menubar]')!==null;
+ const syncIdleMenu=()=>{
+  const show=['idle','closed','loading','awaiting-audio'].includes(phase)||(phase==='initializing'&&!nativeMenuMounted());
+  idleMenu.hidden=!show;idleMenu.style.display=show?'flex':'none';
+  if(!show)for(const panel of idleMenu.querySelectorAll('[role=menu]'))panel.remove();
+ };
+ const fileControlsObserver=typeof view.MutationObserver==='function'?new view.MutationObserver(()=>{syncIdleMenu();syncFileControls();syncProgress();coverStart();}):null;fileControlsObserver?.observe(page,{childList:true,subtree:true});
  function controls(){
   if(phase!=='playing'){mobileControls.releaseArrows();mobileControls.setArrows(false);}
-  idleMenu.hidden=!['idle','closed'].includes(phase);idleMenu.style.display=idleMenu.hidden?'none':'flex';
+  syncIdleMenu();
   availability.apply(start,'toolbar.start',{hidden:!['idle','awaiting-audio'].includes(phase),disabled:!['idle','awaiting-audio'].includes(phase)||importing});
   // The touch bar shows or hides before its file icons are synced: moving them refits the page, which measures the bar.
   touchControls.hidden=phase!=='playing';

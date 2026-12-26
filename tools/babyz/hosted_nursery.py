@@ -104,17 +104,17 @@ body { margin:0; padding:0; background:#f7f5ef; color:#000; font:12px Tahoma,"Mi
   aspect-ratio:var(--room-aspect, 1024 / 768); margin:0 auto !important;
   border:2px solid #808080; box-sizing:border-box }
 #babyz-start-host [data-game-view] > div:first-child { width:100% !important; height:calc(100% + 26px) !important }
-#babyz-start-host #house-toolbar { position:absolute; left:0; top:0; right:0; z-index:25;
+#babyz-start-host :is(#house-toolbar, [data-idle-bar]) { position:absolute; left:0; top:0; right:0; z-index:25;
   display:flex; align-items:center; height:var(--bar-height, 22px); padding:0 2px; box-sizing:border-box;
   background:#d4d0c8; color:#000; border-bottom:1px solid #808080;
   font:12px/1 Tahoma,"Microsoft Sans Serif",Arial,sans-serif; user-select:none }
-#babyz-start-host #house-toolbar nav { display:flex; align-items:stretch; height:100%; min-width:0 }
-#babyz-start-host #house-toolbar nav button { padding:0 7px; margin:0; height:100%; background:transparent; color:#000;
+#babyz-start-host :is(#house-toolbar, [data-idle-bar]) nav { display:flex; align-items:stretch; height:100%; min-width:0 }
+#babyz-start-host :is(#house-toolbar, [data-idle-bar]) nav button { padding:0 7px; margin:0; height:100%; background:transparent; color:#000;
   border:0; border-radius:0; font:inherit; text-align:left; white-space:nowrap; cursor:default }
-#babyz-start-host #house-toolbar nav button:hover:not(:disabled) { box-shadow:inset -1px -1px #808080, inset 1px 1px #fff }
-#babyz-start-host #house-toolbar nav button[aria-expanded=true], #babyz-start-host #house-toolbar nav button:focus-visible {
+#babyz-start-host :is(#house-toolbar, [data-idle-bar]) nav button:hover:not(:disabled) { box-shadow:inset -1px -1px #808080, inset 1px 1px #fff }
+#babyz-start-host :is(#house-toolbar, [data-idle-bar]) nav button[aria-expanded=true], #babyz-start-host :is(#house-toolbar, [data-idle-bar]) nav button:focus-visible {
   background:#0a246a; color:#fff; box-shadow:none; outline:none }
-#babyz-start-host #house-toolbar > button[data-port-command] { height:20px; align-self:center }
+#babyz-start-host :is(#house-toolbar, [data-idle-bar]) > button[data-port-command] { height:20px; align-self:center }
 #babyz-start-host .house-menu { box-sizing:border-box; position:fixed; margin:0; padding:3px; min-width:176px;
   max-width:calc(100vw - 8px); max-height:calc(100dvh - var(--bar-height, 22px) - 8px); overflow:auto;
   background:#d4d0c8; color:#000; border:0; border-radius:0;
