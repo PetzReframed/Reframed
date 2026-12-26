@@ -411,7 +411,7 @@ class FoodBundleTests(unittest.TestCase):
         put_entry(je_folder, 'lnz/JE.lnz', b'[Texture List]\n\\art\\textures\\HAIR10.bmp 1\n\n', 'LNZ', 'JE')
         put_entry(je_folder, 'scripts/JE.scp', b'je script', 'SCP', 'JE')
         put_entry(je_folder, 'text/JE.stb', b'[ODDBALLZ]\r\nstring0=Jester\r\n', 'STB', 'JE')
-        je_table = contents[tree / 'eggs/WA/odd/text/WA_SND.txt'].replace(b'WA', b'JE')
+        je_table = contents[tree / 'eggs/WA/odd/text/WA_SND.txt'].replace(b'\\WA\\', b'\\JE\\').replace(b'\\WA_', b'\\JE_')
         put_entry(je_folder, 'text/JE_SND.txt', je_table, 'TXT', 'JE_SND')
         for stem in ('JE_EGGG1', 'JE_EGOT1', 'JE_LAFF1', 'JE_ROAR1', 'JE_SING1', 'JE_EATG4', 'JE_SWAL1'):
             put_entry(je_folder, f'sounds/{stem}.wav', stem.encode(), 'WAV', stem)
