@@ -325,9 +325,11 @@ class HousePageTests(unittest.TestCase):
                 self.assertEqual(menu["role"], "menu")
             for dialog_id in ("house-babies", "house-playmates-dialog", "house-grandma-dialog",
                               "house-code-dialog", "house-adopt",
-                              "house-options", "house-help", "house-cleanup", "house-web"):
+                              "house-options", "house-help", "babyz-welcome-dialog", "house-cleanup", "house-web"):
                 (tag, _), = page.having("id", dialog_id)
                 self.assertEqual(tag, "dialog", dialog_id)
+            (_, welcome_open), = page.having("id", "house-welcome-open")
+            self.assertIn("hidden", welcome_open)
             self.assertEqual(len(page.having("id", "babyz-stock-form")), 1)
             self.assertEqual(len(page.having("id", "babyz-stock-name")), 1)
             (_, members), = page.having("id", "babyz-stock-list")

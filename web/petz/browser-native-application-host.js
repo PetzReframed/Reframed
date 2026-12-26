@@ -232,6 +232,7 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   runtime:'worker',
   initialize:()=>command('initialize'),
   start:()=>{void command('start').catch(fail);},
+  startupIntro:()=>command('startupIntro'),
   assetTrial:uiConfiguration.desktopBuild&&uiConfiguration.desktopAssetEditor?{
    open:background=>command('assetTrialOpen',background),close:()=>command('assetTrialClose'),
    frameSource:bridge.presenter.frameSource,

@@ -150,6 +150,7 @@ tests/shared/browser-recovered-errors.test.mjs
 tests/petz/browser-recovered-error-report.test.mjs
 tests/petz/browser-recovered-error-sources.test.mjs
 tests/petz/browser-skip-intro-setting.test.mjs
+tests/petz/browser-startup-welcome-in-game.test.mjs
 tests/petz/browser-picture-gallery-two-tabs.test.mjs
 tests/petz/native-script-sprite-attachment.test.mjs
 tests/petz/browser-adoption-dialog-gdi.test.mjs

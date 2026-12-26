@@ -1,5 +1,6 @@
 """Exercise three independent babies through the hosted house controls."""
 from datetime import datetime, timedelta, timezone
+import re
 
 from tests.babyz.baby_fixture import TWIN_CODE, baby_name
 from tests.shared import browser_launch_guard  # noqa: F401
@@ -13,6 +14,7 @@ DIALOG_OPENERS = {
     "code": ("babies-menu", "#house-code-open", "#house-code-dialog"),
     "speech": ("speech-menu", "#house-speech-open", "#house-speech"),
     "help": ("help-menu", "#house-help-open", "#house-help"),
+    "welcome": ("help-menu", "#house-welcome-open", "#babyz-welcome-dialog"),
 }
 
 
@@ -35,6 +37,19 @@ def start_babyz(page, *, touch=False):
     else:
         run.click()
     wait_house_ready(page)
+    house = page.locator("#babyz-house")
+    expect(house).to_have_attribute("data-welcome", re.compile(r"^(open|skipped)$"), timeout=15000)
+    if house.get_attribute("data-welcome") == "open":
+        welcome = page.locator("#babyz-welcome-dialog")
+        expect(welcome).to_be_visible()
+        play = page.locator("#babyz-welcome-play")
+        expect(play).to_be_visible()
+        if touch:
+            play.tap()
+        else:
+            play.click()
+        expect(welcome).to_be_hidden()
+        expect(house).to_have_attribute("data-welcome", "closed")
 
 
 def open_menu(page, name):
