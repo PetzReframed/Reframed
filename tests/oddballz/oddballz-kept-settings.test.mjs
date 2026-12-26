@@ -17,7 +17,7 @@ import {createOddballzNameTagsSetting} from '../../web/oddballz/name-tags.js';
 import {createOddballzBackupRemindersSetting,ODDBALLZ_BACKUP_REMINDER_INTERVAL_KEY,ODDBALLZ_EXPORT_CHOICE} from '../../web/oddballz/backup-page.js';
 import {createBackupReminderInterval,createBackupReminderClock} from '../../web/shared/browser-backup-reminder.js';
 import {readBrowserExportChoice,writeBrowserExportChoice} from '../../web/shared/browser-game-files.js';
-import {createOddballzNoCreatureMute,createOddballzShownCheckpoint,bindOddballzCreatureProfiles,oddballzOptionsNotice,ODDBALLZ_HIDDEN_CHECKPOINT_MS} from '../../web/oddballz/app.js';
+import {createOddballzIntroMute,createOddballzNoCreatureMute,createOddballzShownCheckpoint,bindOddballzCreatureProfiles,oddballzOptionsNotice,ODDBALLZ_HIDDEN_CHECKPOINT_MS} from '../../web/oddballz/app.js';
 import {oddballzPhotoOptions} from '../../web/oddballz/photo-page.js';
 import {ODDBALLZ_SOUND_CHANNELS} from '../../web/oddballz/shelf-sound.js';
 import {ODDBALLZ_PALETTE_PREFERENCE,oddballzTickedPalette,ODDBALLZ_PICTURES_PREFERENCE,oddballzTickedPictures} from '../../web/oddballz/local-files-runtime.js';
@@ -54,6 +54,7 @@ const PREFERENCES=[
  {option:'Sound Options: Music (and the Pop Box panel\'s volume)',...level('musicVolume',50)},
  {option:'Sound Options: Mute',...level('muted',true)},
  {option:'Sound Options: Mute when the game is in the background',key:'petz-port.background-mute',initial:false,changed:true,change:win=>backgroundMute(win).set(true),read:win=>backgroundMute(win).enabled},
+ {option:'Sound Options: Mute intro',key:'sound-intro-mute',initial:true,changed:false,change:win=>createOddballzIntroMute(kept(win),()=>null).set(false),read:win=>createOddballzIntroMute(kept(win),()=>null).enabled},
  {option:'Sound Options: Mute Oddballz in their eggs',key:'sound-no-creature-mute',initial:false,changed:true,change:win=>createOddballzNoCreatureMute(kept(win),()=>null).set(true),read:win=>createOddballzNoCreatureMute(kept(win),()=>null).enabled},
  {option:'General Options > Game Speed',key:'game-speed',initial:'original',changed:'double',change:win=>createOddballzGameSpeed(kept(win)).choose('double'),read:win=>createOddballzGameSpeed(kept(win)).speed},
  // The Shelf's gear (button 3: app.js bindOddballzMenuBarCommand) shows or hides the menu bar; a start shows it as kept.

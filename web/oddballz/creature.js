@@ -61,10 +61,14 @@ export function oddballzCreatureHitBall(c,point,paddingX=0,paddingY=0,rect){
  //rectangle snapshot; absent one, retain the live per-ball rectangle reads.
  const x=s16(point.x),y=s16(point.y),pose=c.poseOf(c.state),{balls,added}=c.ballz,{order}=c.drawState;
  const padX=Math.trunc(s16(paddingX)/2),padY=Math.trunc(s16(paddingY)/2);
+ const {positions,radii,bounds}=pose,{drawOmitted,omitted}=c.model;
+ const boundsLeft=bounds.left,boundsTop=bounds.top;
  for(let i=balls+added-1;i>=0;i--){
-  const ball=order[i];if(ball>=balls||c.model.drawOmitted[ball]||c.model.omitted[ball])continue;
-  const p=creatureBallPoint(c,pose,ball,rect),rx=s16(pose.radii[ball]+padX),ry=s16(pose.radii[ball]+padY);
-  if(x>s16(p.x-rx)&&x<s16(p.x+rx)&&y>s16(p.y-ry)&&y<s16(p.y+ry))return ball;
+  const ball=order[i];if(ball>=balls||drawOmitted[ball]||omitted[ball])continue;
+  const r=rect??c.rect,at=3*ball,radius=radii[ball];
+  const px=s16(positions[at]+s16(r.left-boundsLeft)),py=s16(positions[at+1]+s16(r.top-boundsTop));
+  const rx=s16(radius+padX),ry=s16(radius+padY);
+  if(x>s16(px-rx)&&x<s16(px+rx)&&y>s16(py-ry)&&y<s16(py+ry))return ball;
  }
  return -1;
 }
