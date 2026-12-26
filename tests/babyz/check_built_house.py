@@ -67,6 +67,13 @@ def check_menu_bar(page):
         return fits && panel.scrollWidth <= panel.clientWidth + 1;
     }""")
     page.keyboard.press("Escape")
+    open_menu(page, "welcome")
+    expect(page.locator("#babyz-welcome-title")).to_have_text("Welcome to Babyz Reframed")
+    expect(page.locator('#babyz-welcome-dialog [data-intro-changelog="true"]')).to_be_visible()
+    expect(page.locator('#babyz-welcome-dialog [data-intro-discord="true"]')).to_be_visible()
+    expect(page.locator('#babyz-welcome-dialog [data-intro-games="true"]')).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator("#babyz-welcome-dialog")).to_be_hidden()
     page.locator("#house-web-button").click()
     expect(page.locator('#house-web-games a[href="/games/"]')).to_be_visible()
     page.keyboard.press("Escape")

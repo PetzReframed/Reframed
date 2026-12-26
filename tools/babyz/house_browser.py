@@ -219,6 +219,7 @@ body { padding:0; margin:0; background:#f7f5ef; color:#000; font:12px Tahoma,"Mi
 #house-web a { color:#0a246a }
 #babyz-certificate .adoption-paper { margin-bottom:8px;
   box-shadow:inset 1px 1px #808080, inset -1px -1px #fff, inset 2px 2px #404040, inset -2px -2px #d4d0c8; padding:2px }
+#babyz-welcome-logo { image-rendering:pixelated }
 .babyz-classic-menu { background:#d4d0c8 !important; color:#000 !important; border:0 !important; padding:3px !important;
   box-shadow:inset -1px -1px #404040, inset 1px 1px #d4d0c8, inset -2px -2px #808080, inset 2px 2px #fff, 2px 2px 3px #0005 !important }
 .babyz-classic-menu button { color:#000 !important; cursor:default !important }
@@ -705,6 +706,7 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
     room_import = ("<p>To bring toys from the original game, choose File → Restore... and select a room file like "
                    "Host Attic's AlpoInfo.lkv in Resource/Keys. You can check the count before placing the toys.</p>"
                    if stock_house else "")
+    welcome_icon = image_source((SITE_ICONS / "icon-192.png").read_bytes())
     help_panels = f"""<dialog id="house-help" class="house-panel" aria-labelledby="house-help-title">
 <h2 id="house-help-title">Playing in the <span id="house-help-room"></span></h2>
 <p id="house-help-hints"></p>
@@ -720,6 +722,11 @@ To take a photo while holding a baby or toy, tap the camera with a second finger
 <p>Use File → Back Up... to keep a copy of your family and rooms. Choose File → Restore... to bring them back.</p>
 {room_import}
 <form method="dialog" class="house-dialog-footer"><button autofocus>Close</button></form></dialog>
+<dialog id="babyz-welcome-dialog" class="house-panel" aria-labelledby="babyz-welcome-title">
+<h2 id="babyz-welcome-title">Welcome to Babyz Reframed</h2>
+<img id="babyz-welcome-logo" src="{welcome_icon}" alt="">
+<button id="babyz-welcome-play" type="button">Play</button>
+</dialog>
 <dialog id="house-cleanup" class="house-panel" aria-labelledby="house-cleanup-title" aria-describedby="house-cleanup-prompt">
 <h2 id="house-cleanup-title">Clean Up Toyz</h2>
 <div class="house-confirm-body"><span class="nd-msg-icon nd-icon2" aria-hidden="true"></span>
@@ -779,6 +786,7 @@ You can get toys back from the supply closets.</p></div>
 {babies_menu}{speech_menu}<div popover id="house-web-menu" class="house-menu" role="menu" aria-label="Web"></div>
 <div popover id="house-help-menu" class="house-menu" role="menu" aria-label="Help">
 <button type="button" id="house-help-open" role="menuitem" aria-haspopup="dialog" aria-controls="house-help">Babyz Help...</button>
+<button type="button" id="house-welcome-open" role="menuitem" aria-haspopup="dialog" aria-controls="babyz-welcome-dialog" hidden>Welcome...</button>
 <hr class="house-menu-sep">
 <button type="button" id="house-help-guide" role="menuitem">Babyz Guide</button>
 </div>
