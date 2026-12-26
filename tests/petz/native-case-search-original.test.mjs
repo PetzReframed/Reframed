@@ -35,7 +35,9 @@ async function savedFamilyRoom(context,body){
 
 function caseHarness({world,heap}){
  for(const name of productionStackNames)world['getNative'+name+'StackBytes']??=(...args)=>new Uint8Array(args.at(-1)).fill(0xa5);
- const unlock=createBrowserCheatInventory(world).apply({action:'unlock-toys'});assert.ok(unlock.toys.available>=12,JSON.stringify(unlock.toys));
+ const inventory=createBrowserCheatInventory(world);
+ inventory.apply({action:'set-unlock-all',enabled:false});
+ const unlock=inventory.apply({action:'unlock-toys'});assert.ok(unlock.toys.available>=12,JSON.stringify(unlock.toys));
  const actor=createNativeActorStorage(heap,heap.owner(world.global66ab54),'alpo'),s=actor.execution,api=createNativeCasePhases(world,()=>{throw Error('no scene phase in this harness');});
  // This world loads no Case thumbnails (+3dd4 rows are null); each row gets its own one-frame
  // AwayA filmstrip so 4e40e0 draws its cell (removed again before the world is torn down).

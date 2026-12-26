@@ -9,6 +9,22 @@ on:
         description: Push the checked images, the game's and the pet picture renderer's; only a trusted default-branch or version-tag run can.
         type: boolean
         default: false
+      check_petz:
+        description: Run Petz container browser and asset checks on non-publishing runs; trusted publication always runs every check.
+        type: boolean
+        default: true
+      check_oddballz:
+        description: Build, export, and check the Oddballz bundle on non-publishing runs; trusted publication always runs every check.
+        type: boolean
+        default: true
+      check_babyz:
+        description: Rebuild, export, and check the Babyz stock house on non-publishing runs; trusted publication always runs every check.
+        type: boolean
+        default: true
+      check_pet_picture:
+        description: Build and verify the pet picture renderer image on non-publishing runs; trusted publication always runs every check.
+        type: boolean
+        default: true
     outputs:
       published_image:
         description: Exact registry digest of the checked production image
@@ -29,6 +45,10 @@ jobs:
     env:
       # Decided again here, whatever the caller passed: a pull request or another branch builds and checks only.
       PUBLISH: ${{ inputs.publish && github.event_name != 'pull_request' && (github.event_name == 'schedule' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v')) }}
+      CHECK_PETZ: ${{ inputs.check_petz || (inputs.publish && github.event_name != 'pull_request' && (github.event_name == 'schedule' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v'))) }}
+      CHECK_ODDBALLZ: ${{ inputs.check_oddballz || (inputs.publish && github.event_name != 'pull_request' && (github.event_name == 'schedule' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v'))) }}
+      CHECK_BABYZ: ${{ inputs.check_babyz || (inputs.publish && github.event_name != 'pull_request' && (github.event_name == 'schedule' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v'))) }}
+      CHECK_PET_PICTURE: ${{ inputs.check_pet_picture || (inputs.publish && github.event_name != 'pull_request' && (github.event_name == 'schedule' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v'))) }}
       READY_CONTAINER: petz-ready-${{ github.run_id }}-${{ github.run_attempt }}
       READY_IMAGE: petz-ready-ci:${{ github.run_id }}-${{ github.run_attempt }}
       # The rehoming bot's pet picture renderer (Dockerfile target pet-picture): built and checked here, and published
@@ -110,6 +130,7 @@ jobs:
             --build-arg "PETZ_BUILD_COMMIT=$engine_commit" -t "$READY_IMAGE-runtime" .
           docker run --rm --network none --entrypoint python "$READY_IMAGE-runtime" -m deploy.server --help
       - name: Build and smoke-test the pet picture renderer
+        if: env.CHECK_PET_PICTURE == 'true'
         run: |
           engine_commit=$(git rev-parse --verify HEAD^{commit})
           # Labelled with this repository, as the game image is, so that its package belongs to it.
@@ -162,6 +183,7 @@ jobs:
           python -m venv "$READY_WORK/venv"
           "$READY_WORK/venv/bin/python" -m pip install 'pefile==2024.8.26'
       - name: Prepare the pinned Playwright browser runner
+        if: env.CHECK_PETZ == 'true' || env.CHECK_ODDBALLZ == 'true' || env.CHECK_BABYZ == 'true'
         run: |
           docker pull "$BROWSER_IMAGE"
           # Firefox requires a live audio sink. The browser process uses the runner's UID.
@@ -198,6 +220,7 @@ jobs:
           docker exec "$READY_CONTAINER-browsers" node --version
           docker exec "$READY_CONTAINER-browsers" mkdir -m 700 /tmp/browser-home
       - name: Verify iPhone WebKit touch, cursor and cache before preparing the image
+        if: env.CHECK_PETZ == 'true'
         run: |
           docker exec -e PETZ_CHECK_WEBKIT=1 "$READY_CONTAINER-browsers" python3 -m tests.petz.check_native_cursor_browser --iphone webkit --packet-cache
 
@@ -208,12 +231,14 @@ jobs:
           # the export copies them, so neither the image nor the sidecars hold a plain copy of those files.
           "$READY_WORK/venv/bin/python" -m tools.petz.assets build --out "$READY_WORK/built-assets"
       - name: Check the original help files and converted topics
+        if: env.CHECK_PETZ == 'true' || env.CHECK_ODDBALLZ == 'true'
         run: |
           test -s resources/oddballz/help/ODDZHELP.HLP
           test -s resources/petz/help/Petz5.hlp
           test -s resources/petz/help/Petz5.cnt
           "$READY_WORK/venv/bin/python" -m unittest tests.shared.test_help_resources
       - name: Check File Manager, Help and Rehome with the built assets
+        if: env.CHECK_PETZ == 'true'
         env:
           REQUIRED_NODE_TEST: '.+'
           REQUIRED_NODE_TEST_NO_SKIPS: '1'
@@ -234,11 +259,13 @@ jobs:
             --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr \
             "${suites[@]}"
       - name: Rebuild the Babyz house from the committed assets
+        if: env.CHECK_BABYZ == 'true'
         run: |
           docker buildx build --platform linux/amd64 --target record-tools --output type=local,dest=node_modules .
           "$READY_WORK/venv/bin/python" -m tools.babyz.assets build --out "$READY_WORK/babyz"
           "$READY_WORK/venv/bin/python" -m tests.babyz.check_rebuilt "$READY_WORK/babyz/source" --parallel
       - name: Build and validate the Oddballz bundle
+        if: env.CHECK_ODDBALLZ == 'true'
         run: |
           "$READY_WORK/venv/bin/python" -m tools.oddballz.assets bundle --include-food --out "$READY_WORK/oddballz"
           node --input-type=module - "$READY_WORK/oddballz/manifest.json" <<'JS'
@@ -248,7 +275,14 @@ jobs:
           JS
       - name: Export runtime assets and record the manifest digest
         run: |
-          "$READY_WORK/venv/bin/python" -m server.petz.runtime_assets --assets-dir "$READY_WORK/built-assets" --out "$READY_WORK/context/assets" --oddballz-bundle "$READY_WORK/oddballz" --babyz-house "$READY_WORK/babyz/house" --restored-rooms resources/restored-rooms --widescreen-art resources/shared/widescreen
+          export_args=()
+          if [[ "$CHECK_ODDBALLZ" == true ]]; then
+            export_args+=(--oddballz-bundle "$READY_WORK/oddballz")
+          fi
+          if [[ "$CHECK_BABYZ" == true ]]; then
+            export_args+=(--babyz-house "$READY_WORK/babyz/house")
+          fi
+          "$READY_WORK/venv/bin/python" -m server.petz.runtime_assets --assets-dir "$READY_WORK/built-assets" --out "$READY_WORK/context/assets" "${export_args[@]}" --restored-rooms resources/restored-rooms --widescreen-art resources/shared/widescreen
           python - <<'PY'
           import hashlib, os
           from pathlib import Path
@@ -262,9 +296,11 @@ jobs:
           "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind bundle --root "$READY_WORK/context/assets/native-application" --out "$READY_WORK/context/http-compression" --brotli node
           "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind help --root "$READY_WORK/context/assets/help" --out "$READY_WORK/context/http-compression/help" --brotli node
       - name: Compress the Oddballz bundle
+        if: env.CHECK_ODDBALLZ == 'true'
         run: |
           "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind oddballz --root "$READY_WORK/context/assets/oddballz/bundle" --out "$READY_WORK/context/http-compression/oddballz" --brotli node
       - name: Verify and reuse the stock house compression
+        if: env.CHECK_BABYZ == 'true'
         run: |
           "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind babyz --root "$READY_WORK/context/assets/babyz" --out "$READY_WORK/context/http-compression/babyz" --cache "$READY_WORK/babyz/house/http-compression" --brotli node
 
@@ -310,50 +346,60 @@ jobs:
               -e PETZ_UI_HIDDEN= -e PETZ_UI_DISABLED= -e PETZ_LOG_DIR=/var/log/petz "$@" "$READY_IMAGE"
             "$READY_WORK/venv/bin/python" -m deploy.wait_container "$READY_CONTAINER"
           }
-          start_image -e PETZ_GAME_CHOOSER=true -e BABYZ_ENABLED=false
-          test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/babyz/)" = 404
-          curl -fsS http://127.0.0.1:18080/games/ -o "$READY_WORK/chooser.html"
-          grep -q 'id="babyz-soon"' "$READY_WORK/chooser.html"
-          docker rm -f "$READY_CONTAINER"
-          start_image -e PETZ_GAME_CHOOSER=true
-          # Allow the same four minutes for the full house as the stock rebuild in browser-tests.yml.
-          docker exec "$READY_CONTAINER-browsers" timeout --kill-after=10s 4m python3 -m tests.babyz.check_built_house --url http://127.0.0.1:18080
-          timeout --kill-after=10s 3m "$READY_WORK/venv/bin/python" -m deploy.check_oddballz_image --url http://127.0.0.1:18080 --mode enabled
-          failed=0
-          for browser in chromium firefox; do
-            if ! docker exec "$READY_CONTAINER-browsers" timeout --kill-after=10s 3m python3 -m deploy.check_oddballz_image \
-              --url http://127.0.0.1:18080 --mode enabled --browser-only --browser-name "$browser" --out "/out/oddballz-$browser"; then
-              echo "::error::Oddballz gameplay failed in $browser"
-              failed=1
+          if [[ "$CHECK_BABYZ" == true ]]; then
+            start_image -e PETZ_GAME_CHOOSER=true -e BABYZ_ENABLED=false
+            test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/babyz/)" = 404
+            curl -fsS http://127.0.0.1:18080/games/ -o "$READY_WORK/chooser.html"
+            grep -q 'id="babyz-soon"' "$READY_WORK/chooser.html"
+            docker rm -f "$READY_CONTAINER"
+          fi
+          if [[ "$CHECK_BABYZ" == true || "$CHECK_ODDBALLZ" == true ]]; then
+            start_image -e PETZ_GAME_CHOOSER=true
+            if [[ "$CHECK_BABYZ" == true ]]; then
+              # Allow the same four minutes for the full house as the stock rebuild in browser-tests.yml.
+              docker exec "$READY_CONTAINER-browsers" timeout --kill-after=10s 4m python3 -m tests.babyz.check_built_house --url http://127.0.0.1:18080
             fi
-          done
-          if (( failed )); then exit 1; fi
-          docker rm -f "$READY_CONTAINER"
+            if [[ "$CHECK_ODDBALLZ" == true ]]; then
+              timeout --kill-after=10s 3m "$READY_WORK/venv/bin/python" -m deploy.check_oddballz_image --url http://127.0.0.1:18080 --mode enabled
+              failed=0
+              for browser in chromium firefox; do
+                if ! docker exec "$READY_CONTAINER-browsers" timeout --kill-after=10s 3m python3 -m deploy.check_oddballz_image \
+                  --url http://127.0.0.1:18080 --mode enabled --browser-only --browser-name "$browser" --out "/out/oddballz-$browser"; then
+                  echo "::error::Oddballz gameplay failed in $browser"
+                  failed=1
+                fi
+              done
+              if (( failed )); then exit 1; fi
+            fi
+            docker rm -f "$READY_CONTAINER"
+          fi
           start_image -e PETZ_GAME_CHOOSER=false
           for route in /babyz /babyz/; do
             test "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:18080$route")" = 404
           done
-          "$READY_WORK/venv/bin/python" -m deploy.check_oddballz_image --url http://127.0.0.1:18080 --mode disabled
+          if [[ "$CHECK_ODDBALLZ" == true ]]; then
+            "$READY_WORK/venv/bin/python" -m deploy.check_oddballz_image --url http://127.0.0.1:18080 --mode disabled
+          fi
           "$READY_WORK/venv/bin/python" deploy/smoke.py --url http://127.0.0.1:18080
       # Each browser reports independently against the same running image.
       - name: Verify the production game in iPhone WebKit
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && env.CHECK_PETZ == 'true' }}
         run: |
           docker exec -e PETZ_CHECK_WEBKIT=1 "$READY_CONTAINER-browsers" timeout --kill-after=10s 12m python3 -m tests.petz.check_browser_mobile_webkit --base-url http://127.0.0.1:18080 --out /out/browser-mobile-webkit
       - name: Verify the production game in Chromium worker
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && env.CHECK_PETZ == 'true' }}
         run: |
           docker exec "$READY_CONTAINER-browsers" python3 deploy/check_browser.py --url http://127.0.0.1:18080 --runtime worker --out /out/browser-worker
       - name: Verify the production game in Chromium main
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && env.CHECK_PETZ == 'true' }}
         run: |
           docker exec "$READY_CONTAINER-browsers" python3 deploy/check_browser.py --url http://127.0.0.1:18080 --runtime main --out /out/browser-main
       - name: Verify the production game in Firefox worker
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && env.CHECK_PETZ == 'true' }}
         run: |
           docker exec "$READY_CONTAINER-browsers" python3 deploy/check_browser.py --url http://127.0.0.1:18080 --runtime worker --browser firefox --out /out/browser-firefox-worker
       - name: Draw a test cat's and dog's pictures from the production game's bundle
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && env.CHECK_PET_PICTURE == 'true' }}
         run: |
           # The male cat and the male dog, built by role through the port's adoption and laid out as the rehoming store
           # keeps its pets (server/petz/rehoming.py): available/<ID>.<hash>.<hash>.pet, readable by the renderer's user.

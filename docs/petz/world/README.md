@@ -190,6 +190,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [Long toy animations could stop playback](bugs/port/imported-toy-animation-queue.md) | Imported toys with animation sequences longer than 256 frames could stop playback. |
 | [Taking a toy from the Toy Closet stopped the game](bugs/port/toy-closet-pickup-stops-runtime.md) | Taking a starter or ball-family toy from the restored Toy Closet hit an unhandled toy virtual. |
 | [Mixed lighting during widescreen room changes](bugs/port/widescreen-room-transitions.md) | Changing time or weather could leave a dark rectangle in the middle of a sunlit widescreen room. |
+| [Widescreen rooms stayed in Classic size after a server update](bugs/port/widescreen-rooms-after-server-update.md) | Entering a widescreen room or changing its lighting during a server restart could leave the room in Classic size until toggled off and back on. |
 | [Texture bands around widescreen room frames](bugs/port/widescreen-texture-bands.md) | Restored widescreen rooms could show rectangular texture boundaries around the original frame. |
 | [Darker carpet edges outlined the old frame in the widescreen Toy Closet](bugs/port/widescreen-toy-closet-frame-outline.md) | A thin darker line in the carpet outlined the original frame in the widescreen Toy Closet. |
 | [A brighter last row and first lawn column outlined the old frame in the widescreen Back Yard](bugs/port/widescreen-back-yard-frame-outline.md) | A thin lighter line in the lawn outlined the original frame in the widescreen Back Yard. |

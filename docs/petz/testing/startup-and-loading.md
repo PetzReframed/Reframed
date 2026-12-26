@@ -793,5 +793,5 @@ rejection of errors and unexpected traffic during clean-up.
 The check passed in Edge on Windows on both runtimes against a local production back end behind a reverse proxy.
 That establishes start-up, continued updates, one Help dialog and native shutdown through the serving layer. It
 does not establish complete gameplay, Linux container permissions or TLS on a real domain; the
-[deployment workflow](../../setup/ci.md#approved-assets-deployment-check) runs the same check against the container,
+[container workflow](../../setup/ci.md#publishing-the-app-image) runs the same check against the container,
 and that result is recorded only from the hosted run.

@@ -7,6 +7,10 @@ on:
     branches: [main]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'docs/**'
+      - '.github/wiki/**'
+      - '.github/workflows/wiki.yml'
   workflow_dispatch:
 
 permissions:

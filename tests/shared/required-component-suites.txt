@@ -7,6 +7,7 @@ tests/petz/petz-player-texture-history.test.mjs
 tests/petz/browser-frame-motion-layer-retention.test.mjs
 tests/petz/browser-frame-producer-pose-worker.test.mjs
 tests/shared/browser-name-tags.test.mjs
+tests/shared/browser-server-update.test.mjs
 tests/petz/browser-name-tag-frames.test.mjs
 tests/petz/browser-frame-presenter.test.mjs
 tests/petz/browser-frame-presenter-empty-queues.test.mjs

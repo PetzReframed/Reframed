@@ -1,6 +1,7 @@
 import {createCaseButtonColors} from './browser-case-text-color.js';
 import {createBrowserPhotoFormatSettings} from './browser-photo-format-settings.js';
 import {bindDesktopUpdate,checkDesktopUpdates} from '../shared/browser-desktop-update.js';
+import {watchServerUpdate} from '../shared/browser-server-update.js';
 import './browser-capabilities.js';
 import {createBrowserWideRoom} from './browser-wide-room.js';
 import {createDesktopScenePresentation} from './browser-desktop-scene.js';
@@ -917,6 +918,13 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   busy:()=>saving||importing||backingUp||roomWait||roomChangePending||restartPending||petEditor.editing||rehomingPanel.busy||vaseSendPanel.busy,
   finish:()=>closeGame(null,{update:true}),onError:reason=>gameStatus.show(reason.message,'alert'),
   menuBar:()=>['idle','closed'].includes(phase)?idleMenu:workspace.querySelector('[data-desktop-menu]'),t});
+ if(!showcase&&!uiConfiguration.desktopBuild){
+  watchServerUpdate({view,game:'petz',onReachable:()=>wideRooms?.retry?.(),onUpdate:()=>{
+   if(phase==='failed')return;
+   if(!status.hidden&&status.getAttribute('role')==='alert')return;
+   gameStatus.show(t('update.available'),'status',{duration:15000});
+  }});
+ }
  start.addEventListener('click',launch);
  function runtimeFailed(reason){if(phase!=='playing')return;try{if(typeof application.fail==='function')application.fail(reason);else{try{application.stop();}finally{failed(reason);}}}catch(reportError){view.console.error(reportError);failed(reason);}}
  // "ResizeObserver loop completed with undelivered notifications" is the browser's notice that a resize observer's
