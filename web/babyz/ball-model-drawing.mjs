@@ -12,8 +12,8 @@ import {NativeSurfaceLookups, rasterNativeLine, rasterNativeQuad} from "../share
 import {nativePaintballGeometry} from "../shared/paintball-geometry.js";
 import {createNativeDepthOrder, modelDrawSequence, stepNativeDepthOrder, stepNativeDepthOrderState}
   from "../shared/renderer.js";
-import {nativeActorTilt, nativeAngleTrig, rawOrientationTrace, rotateHeadPoint, rotationBasis,
-        transformNativeActorPoint} from "../shared/texture-orientation.js";
+import {nativeActorTilt, nativeAngleTrig, rawOrientationTrace, rotateHeadPoint, rotateHeadPointInPlace,
+        rotateNativeActorPointInPlace, rotationBasis, transformNativeActorPoint} from "../shared/texture-orientation.js";
 import {upperLid} from "./eyes.mjs";
 
 // GetCartesianCoordinates parks an added ball of an inactive group at this point (VA 0x487a00-0x487a1f).
@@ -48,16 +48,35 @@ export function alignToyDepth(frame, first, second, distance, stretch) {
 // square about the eye's center, with alpha 0 beside them. The iris is filled as a ball is and kept inside the eye's
 // circle: a circle of half-width `radius` at (x, y) from the center, with `ring` pixels of its edge in `ringColor`.
 // `lids` holds each lid as [color, runs], a run [x, y, width] from the center, in the order they are drawn.
+const lidColorWords = new Map();
+function packedLidColor(fill) {
+  let word = lidColorWords.get(fill);
+  if (word === undefined) {
+    const [r, g, b] = rgbColor(fill);
+    word = new Uint32Array(Uint8Array.of(r, g, b, 255).buffer)[0];
+    lidColorWords.set(fill, word);
+  }
+  return word;
+}
+
 export function drawEye(half, {x, y, radius, color, ring, ringColor}, lids) {
   const size = 2 * half, bounds = {left: x - radius, top: y - radius, right: x + radius, bottom: y + radius};
   const data = rasterNativeClippedCircle({parent: {radius: half, fuzz: 0, outline: -1},
     geometry: {extent: 2 * radius, bounds}, lookup: surfaceLookups().fur,
     material: {color, outlineColor: ring ? ringColor : null, fuzz: 0, outline: ring ? ring + 1 : -1}})?.data ??
     new Uint8ClampedArray(size * size * 4);
+  const pixels32 = new Uint32Array(data.buffer, data.byteOffset, data.length >> 2);
   for (const [fill, runs] of lids) {
-    const pixel = [...rgbColor(fill), 255];
+    const word = packedLidColor(fill);
+    let fallbackPixel = null;
     for (const [left, top, width] of runs) {
-      for (let column = 0; column < width; column++) data.set(pixel, ((top + half) * size + left + half + column) * 4);
+      if (width <= 0) continue;
+      const start = (top + half) * size + left + half, end = start + width;
+      if (start >= 0 && end <= pixels32.length) pixels32.fill(word, start, end);
+      else {
+        fallbackPixel ??= [...rgbColor(fill), 255];
+        for (let column = 0; column < width; column++) data.set(fallbackPixel, (start + column) * 4);
+      }
     }
   }
   return {width: size, height: size, data};
@@ -68,8 +87,20 @@ function projectActorPoint(model, position, actor) {
 }
 let lookups = null;
 // The surfaces of untextured balls, which depend only on a ball's size and material: a frame draws most of its balls
-// as the frame before drew them.
+// as the frame before drew them. Textured ball surfaces are cached per immutable texture source with a bounded cap.
 const ballSurfaces = new Map();
+const texturedBallSurfaces = new WeakMap();
+const MAX_TEXTURED_BALL_SURFACES = 2048;
+const surfaceWords = new WeakMap();
+
+function wordsOfSurfaceData(data) {
+  let words = surfaceWords.get(data);
+  if (!words) {
+    words = new Uint32Array(data.buffer, data.byteOffset, data.length >> 2);
+    surfaceWords.set(data, words);
+  }
+  return words;
+}
 
 function surfaceLookups() {
   if (lookups === null) {
@@ -80,10 +111,20 @@ function surfaceLookups() {
 }
 
 function ballSurface(options) {
-  if (options.source !== null) return rasterNativeBall(options);
+  if (options.source !== null) {
+    let byKey = texturedBallSurfaces.get(options.source);
+    if (!byKey) texturedBallSurfaces.set(options.source, byKey = new Map());
+    const key = `${options.radius} ${options.fuzz} ${options.outline} ${options.color} ${options.outlineColor} ${options.horizontal} ${options.vertical}`;
+    let surface = byKey.get(key);
+    if (surface === undefined) {
+      if (byKey.size >= MAX_TEXTURED_BALL_SURFACES) byKey.delete(byKey.keys().next().value);
+      byKey.set(key, surface = rasterNativeBall(options));
+    }
+    return surface;
+  }
   const key = `${options.radius} ${options.fuzz} ${options.outline} ${options.color} ${options.outlineColor}`;
   let surface = ballSurfaces.get(key);
-  if (!surface) ballSurfaces.set(key, surface = rasterNativeBall(options));
+  if (surface === undefined) ballSurfaces.set(key, surface = rasterNativeBall(options));
   return surface;
 }
 
@@ -158,11 +199,14 @@ export function keptIris([x, y], half) {
   return [Math.trunc(x * factor), Math.trunc(y * factor)];
 }
 
+const NO_TURN = () => null;
+
 // How a model's head is turned, `model.headTurn`, as its yaw, its nod and its tilt to the side in 256ths of a turn: a
 // function that answers it for a ball of `model.head.balls` and null for any other ball. The game turns such a ball's
 // frame angles with the head before the sprite's own turn (XBallz::RotateBallPoint, VA 0x4871c2).
 export function headTurns({head, headTurn}) {
-  const balls = new Set(head && headTurn?.some(Boolean) ? head.balls : []);
+  if (!head || !headTurn?.some(Boolean)) return NO_TURN;
+  const balls = new Set(head.balls);
   return index => balls.has(index) ? headTurn : null;
 }
 
@@ -220,9 +264,11 @@ function partTurns(model) {
 // areas 4, 5, 9 and 10 of the baby's body table (0x6cc8cc), and five other balls.
 // The two grip points 120 and 121 inherit area 4 from ball 119 in each stock form.
 const TORSO = new Set([10, 11, 94, 95, 122, ...RIGHT_ARM, ...LEFT_ARM]);
-function torsoTurnOf({torsoTurn, head, rightArmExtras, leftArmExtras}, index) {
-  return torsoTurn && (TORSO.has(index) || head?.balls.includes(index) ||
-    rightArmExtras?.includes(index) || leftArmExtras?.includes(index)) ? torsoTurn : null;
+function torsoTurns({torsoTurn, head, rightArmExtras, leftArmExtras}) {
+  if (!torsoTurn) return NO_TURN;
+  const headBalls = head?.balls ? new Set(head.balls) : null;
+  return index => TORSO.has(index) || headBalls?.has(index) ||
+    rightArmExtras?.includes(index) || leftArmExtras?.includes(index) ? torsoTurn : null;
 }
 
 // The Spoon also aims the YZ rotation at +0x44, separate from XY (+0x48) and the final after-tilt.
@@ -236,11 +282,20 @@ function actorRotation(model) {
 // VA 0x48e2a7), for the model's actor rotation `actor` (projectBallModel). Null for a model without two eyes.
 export function eyeBasis(model, actor = actorRotation(model)) {
   if (model.eyes?.length !== 2) return null;
-  const turnOf = headTurns(model);
-  const bases = model.eyes.map(({eye}) => rotationBasis(model.frame[eye].slice(3), turnOf(eye), actor, torsoTurnOf(model, eye)));
+  const turnOf = headTurns(model), torsoOf = torsoTurns(model);
+  const bases = model.eyes.map(({eye}) => rotationBasis(model.frame[eye].slice(3), turnOf(eye), actor, torsoOf(eye)));
   const average = row => bases[0][row].map((value, axis) => Math.trunc((value + bases[1][row][axis]) / 2) || 0);
   return [average(1), average(0)];
 }
+
+const projectScratch = new Int32Array(3);
+const isSigned16 = value => typeof value === "number" && (value << 16 >> 16) === value;
+const isSigned32 = value => typeof value === "number" && (value | 0) === value;
+const isTurnAngle = value => typeof value === "number" && Number.isInteger(value) && value >= -128 && value <= 128;
+const isTurnTriple = turn => Array.isArray(turn) && turn.length === 3 &&
+  isTurnAngle(turn[0]) && isTurnAngle(turn[1]) && isTurnAngle(turn[2]);
+const hasSigned16XYZ = record => Array.isArray(record) && record.length >= 3 &&
+  isSigned16(record[0]) && isSigned16(record[1]) && isSigned16(record[2]);
 
 // The model's balls placed as GetCartesianCoordinates places them: each ball's point, scaled, turned by the sprite's
 // yaw, `model.yaw` in 256ths of a turn, then by its roll and its after-tilt, and stored as signed shorts, each ball's
@@ -254,44 +309,84 @@ export function eyeBasis(model, actor = actorRotation(model)) {
 export function projectBallModel(model) {
   const {balls, frame} = model;
   const actor = actorRotation(model);
-  const turnOf = partTurns(model);
-  const points = frame.map((record, index) => {
-    if (record === null) return [PARKED, PARKED, PARKED];
-    const turn = turnOf(index);
+  const turnOf = partTurns(model), torsoOf = torsoTurns(model);
+  const pointScale = model.scales.points;
+  const fastActor = model.pointTransform == null && isSigned32(pointScale) &&
+    isTurnAngle(actor.yaw) && isTurnAngle(actor.pitch) && isTurnAngle(actor.roll) && isTurnAngle(actor.tilt);
+  const points = new Array(frame.length);
+  for (let index = 0; index < frame.length; index++) {
+    const record = frame[index];
+    if (record === null) {
+      points[index] = [PARKED, PARKED, PARKED];
+      continue;
+    }
+    const turn = turnOf(index), torso = torsoOf(index);
+    const pivotRecord = turn ? frame[model.armTurn && rightArm(model, index) ? 95 : model.head.neck] : null;
+    const bellyRecord = torso ? frame[4] : null;
+    if (fastActor && hasSigned16XYZ(record) &&
+        (!turn || (isTurnTriple(turn) && hasSigned16XYZ(pivotRecord))) &&
+        (!torso || (isTurnTriple(torso) && hasSigned16XYZ(bellyRecord)))) {
+      let px = record[0], py = record[1], pz = record[2];
+      if (turn) {
+        projectScratch[0] = px - pivotRecord[0];
+        projectScratch[1] = py - pivotRecord[1];
+        projectScratch[2] = pz - pivotRecord[2];
+        rotateHeadPointInPlace(projectScratch, turn[0], turn[1], turn[2]);
+        px = short(projectScratch[0] + pivotRecord[0]);
+        py = short(projectScratch[1] + pivotRecord[1]);
+        pz = short(projectScratch[2] + pivotRecord[2]);
+      }
+      // The torso turns about key ball 9, the belly, after the other body parts (0x487475).
+      if (torso) {
+        projectScratch[0] = px - bellyRecord[0];
+        projectScratch[1] = py - bellyRecord[1];
+        projectScratch[2] = pz - bellyRecord[2];
+        rotateHeadPointInPlace(projectScratch, torso[0], torso[1], torso[2]);
+        px = short(projectScratch[0] + bellyRecord[0]);
+        py = short(projectScratch[1] + bellyRecord[1]);
+        pz = short(projectScratch[2] + bellyRecord[2]);
+      }
+      projectScratch[0] = Math.imul(px, pointScale) >> 8;
+      projectScratch[1] = Math.imul(py, pointScale) >> 8;
+      projectScratch[2] = Math.imul(pz, pointScale) >> 8;
+      rotateNativeActorPointInPlace(projectScratch, actor.yaw, actor.pitch, actor.roll, actor.tilt);
+      points[index] = [short(projectScratch[0]), short(projectScratch[1]), short(projectScratch[2])];
+      continue;
+    }
     let position = record.slice(0, 3);
     if (turn) {
       const pivot = model.armTurn && rightArm(model, index) ? 95 : model.head.neck;
       position = rotateHeadPoint(position, turn, frame[pivot].slice(0, 3)).map(short);
     }
-    // The torso turns about key ball 9, the belly, after the other body parts (0x487475).
-    const torso = torsoTurnOf(model, index);
     if (torso) position = rotateHeadPoint(position, torso, frame[4].slice(0, 3)).map(short);
-    return projectActorPoint(model, position, actor);
-  });
+    points[index] = projectActorPoint(model, position, actor);
+  }
   // DoDynamicBallSizeMods gives each ball half its diameter at the ball scale, one pixel for a small ball when the
   // model asks for it, clamped to 0..64 (VA 0x488dec-0x488e72).
+  const ballScale = model.scales.balls, drawSmallBalls = model.drawSmallBalls;
   function baseHalf(ball) {
-    const half = Math.imul(ball.diameter, model.scales.balls) >> 9;
-    return model.drawSmallBalls && ball.diameter > 0 && half <= 0 ? 1 : short(half);
+    const half = Math.imul(ball.diameter, ballScale) >> 9;
+    return drawSmallBalls && ball.diameter > 0 && half <= 0 ? 1 : short(half);
   }
-  const halves = balls.map(ball => {
-    // A referenced Add Ball stores a signed radius offset. Read the current
-    // base radius before clipping it, even if that base ball is omitted.
-    const half = ball.sizeReference === undefined ? baseHalf(ball) :
-      short(baseHalf(balls[ball.sizeReference]) + (Math.imul(ball.diameter, model.scales.balls) >> 8));
-    return Math.min(Math.max(half, 0), 64);
-  });
+  const halves = new Array(balls.length);
   // GetCartesianCoordinates takes the extremes of the shown balls' squares and widens them by five pixels.
   let left = 9999, top = 9999, right = -9999, bottom = -9999;
-  balls.forEach((ball, index) => {
-    if (!ball.shown) return;
-    const [x, y] = points[index], half = halves[index];
-    left = Math.min(left, x - half);
-    right = Math.max(right, x + half);
-    top = Math.min(top, y - half);
-    bottom = Math.max(bottom, y + half);
-  });
-  return {actor, points, halves, bounds: [left - 5, top - 5, right + 5, bottom + 5].map(short)};
+  for (let index = 0; index < balls.length; index++) {
+    const ball = balls[index];
+    // A referenced Add Ball stores a signed radius offset. Read the current
+    // base radius before clipping it, even if that base ball is omitted.
+    const rawHalf = ball.sizeReference === undefined ? baseHalf(ball) :
+      short(baseHalf(balls[ball.sizeReference]) + (Math.imul(ball.diameter, ballScale) >> 8));
+    const half = rawHalf <= 0 ? 0 : rawHalf >= 64 ? 64 : rawHalf;
+    halves[index] = half;
+    if (!ball.shown) continue;
+    const point = points[index], x = point[0], y = point[1];
+    if (x - half < left) left = x - half;
+    if (x + half > right) right = x + half;
+    if (y - half < top) top = y - half;
+    if (y + half > bottom) bottom = y + half;
+  }
+  return {actor, points, halves, bounds: [short(left - 5), short(top - 5), short(right + 5), short(bottom + 5)]};
 }
 
 // The pixels of a drawing that take the outline's color when XDrawPort::XCopyBitsWithOutline copies the drawing out of
@@ -304,14 +399,25 @@ export function projectBallModel(model) {
 // end. With `under`, a mask of the part of a parted drawing that was copied before this one, a run's start that lies
 // on it and a run's end that one of its pixels follows are not marked (XCopyBitsWithOutlineAndMask, VA 0x4794d4).
 export function outlineEdges(drawn, width, height, under = null) {
-  const edges = new Uint8Array(width * height), free = at => !under?.[at];
+  const edges = new Uint8Array(width * height);
+  if (under === null) {
+    for (let y = 0, at = 0; y < height; y++) {
+      for (let x = 0; x < width; x++, at++) {
+        if (!drawn[at]) continue;
+        const row = x ? !drawn[at - 1] : y === height - 1 || !drawn[at + 2 * width - 1];
+        const column = y < height - 1 ? !drawn[at + width] : !x || !drawn[x - 1];
+        if (row || column || (x + 1 < width && !drawn[at + 1]) || (y && !drawn[at - width])) edges[at] = 1;
+      }
+    }
+    return edges;
+  }
   for (let y = 0, at = 0; y < height; y++) {
     for (let x = 0; x < width; x++, at++) {
       if (!drawn[at]) continue;
       const row = x ? !drawn[at - 1] : y === height - 1 || !drawn[at + 2 * width - 1];
       const column = y < height - 1 ? !drawn[at + width] : !x || !drawn[x - 1];
-      if ((row || column) && free(at) || x + 1 < width && !drawn[at + 1] && free(at + 1) ||
-          y && !drawn[at - width] && free(at - width)) edges[at] = 1;
+      if (((row || column) && !under[at]) || (x + 1 < width && !drawn[at + 1] && !under[at + 1]) ||
+          (y && !drawn[at - width] && !under[at - width])) edges[at] = 1;
     }
   }
   return edges;
@@ -427,32 +533,42 @@ export function eyelashLines({lengths, angle, spacing}, left, [x, y], half, {edg
 // (eyelashLines), and `lids`, the lids' channels, is drawn with the lashes where DisplayBallzFrame draws them, in their
 // color: what is drawn after them covers them, the outline goes round them, and no iris shows on them, so they lie
 // over the lids that a page draws on an iris's pixels (web/babyz/live-models.mjs).
-export function drawBallModel(model, depthOrder = null, overBall = null, inPlace = false) {
+export function drawBallModel(model, depthOrder = null, overBall = null, inPlace = false, projected = null) {
   const fixed = model.fixedTextures && new Set(model.fixedTextures);
   const {palette, balls, frame} = model;
   const {fur, lineFur} = surfaceLookups();
-  const {actor, points, halves, bounds} = projectBallModel(model), turnOf = partTurns(model);
+  const {actor, points, halves, bounds} = projected ?? projectBallModel(model);
+  const turnOf = partTurns(model), torsoOf = torsoTurns(model);
   const drawn = index => balls[index].shown && halves[index] > 0;
   const width = bounds[2] - bounds[0], height = bounds[3] - bounds[1];
-  const data = new Uint8ClampedArray(width * height * 4);
+  const data = new Uint8ClampedArray(width * height * 4), pixels32 = new Uint32Array(data.buffer);
   // The drawing that last covered each pixel, so that an iris shows only where nothing drawn after it covers its eye.
   const owner = new Int32Array(width * height).fill(-1);
   let drawing = 0;
   const [held, tray] = Array.isArray(overBall) ? overBall : [overBall];
-  const splits = [], edges = new Uint8Array(width * height);
+  const wantsOutline = Boolean(model.outline && palette.length > OUTLINE);
+  const splits = [];
+  let edges = model.keepOutlineMask ? new Uint8Array(width * height) : null;
   // XBallz::HandleOutlineDraw copies each part with an outline where the earlier parts have not drawn (VA 0x48c1db).
   // Keep the covered pixels at each split, before a later drawing can hide them.
   let under = null;
   function outline(middle = false) {
-    if (!model.outline || palette.length <= OUTLINE) return;
-    const start = splits.at(-1)?.at ?? 0, drawn = new Uint8Array(owner.length);
-    for (let i = 0; i < owner.length; i++) if (owner[i] >= start) drawn[i] = 1;
+    if (!wantsOutline) return;
+    const start = splits.length ? splits[splits.length - 1].at : 0;
+    const drawnMask = new Uint8Array(owner.length);
+    for (let i = 0; i < owner.length; i++) if (owner[i] >= start) drawnMask[i] = 1;
+    if (!splits.length && !middle && under === null) {
+      edges = outlineEdges(drawnMask, width, height, null);
+      under = drawnMask;
+      return;
+    }
+    edges ??= new Uint8Array(width * height);
     // At the second sprite the game copies the middle part into the mask before outlining that same part
     // (0x48c323-0x48c398). The last part keeps this combined mask.
-    if (middle) for (let i = 0; i < drawn.length; i++) if (drawn[i]) under[i] = 1;
-    const boundary = outlineEdges(drawn, width, height, under);
-    for (let i = 0; i < edges.length; i++) if (drawn[i]) edges[i] = boundary[i];
-    under ??= drawn;
+    if (middle) for (let i = 0; i < drawnMask.length; i++) if (drawnMask[i]) under[i] = 1;
+    const boundary = outlineEdges(drawnMask, width, height, under);
+    for (let i = 0; i < edges.length; i++) if (drawnMask[i]) edges[i] = boundary[i];
+    under ??= drawnMask;
   }
   function part(ball) {
     outline(splits.length === 1);
@@ -460,43 +576,59 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
   }
   // Lays a surface placed relative to (x, y) on the picture, adding the pixels it covers to `covered` when given one.
   const put = (surface, x, y, covered = null) => {
-    const source = surface.data;
-    for (let row = 0; row < surface.height; row++) {
-      const to = y + surface.offsetY + row - bounds[1];
-      if (to < 0 || to >= height) continue;
-      for (let column = 0; column < surface.width; column++) {
-        const from = (row * surface.width + column) * 4, at = x + surface.offsetX + column - bounds[0];
-        if (source[from + 3] && at >= 0 && at < width) {
-          const pixel = to * width + at, offset = pixel * 4;
-          data[offset] = source[from];
-          data[offset + 1] = source[from + 1];
-          data[offset + 2] = source[from + 2];
-          data[offset + 3] = source[from + 3];
-          owner[pixel] = drawing;
-          covered?.push(pixel);
+    const source = surface.data, baseX = x + surface.offsetX - bounds[0], baseY = y + surface.offsetY - bounds[1];
+    const rowStart = baseY < 0 ? -baseY : 0, rowEnd = Math.min(surface.height, height - baseY);
+    const colStart = baseX < 0 ? -baseX : 0, colEnd = Math.min(surface.width, width - baseX);
+    if (rowStart < rowEnd && colStart < colEnd) {
+      const source32 = wordsOfSurfaceData(source);
+      for (let row = rowStart; row < rowEnd; row++) {
+        const fromRow = row * surface.width, toRow = (baseY + row) * width + baseX;
+        for (let column = colStart; column < colEnd; column++) {
+          const fromPixel = fromRow + column;
+          if (source[(fromPixel << 2) + 3]) {
+            const pixel = toRow + column;
+            pixels32[pixel] = source32[fromPixel];
+            owner[pixel] = drawing;
+            if (covered !== null) covered.push(pixel);
+          }
         }
       }
     }
     drawing++;
   };
   const {sources, clear} = modelSources(model);
-  const paints = balls.map(() => []);
+  let paints = null;
   // DrawPaintBallz walks a ball's paint list from its last row (VA 0x48b8a0-0x48b8f6).
-  for (const paint of model.paintBalls) paints[paint.ball].unshift(paint);
+  if (model.paintBalls.length) {
+    paints = new Array(balls.length);
+    for (let i = model.paintBalls.length - 1; i >= 0; i--) {
+      const paint = model.paintBalls[i];
+      (paints[paint.ball] ??= []).push(paint);
+    }
+  }
   const eyes = new Map((model.eyes ?? []).map(({eye, iris}) => [eye, iris]));
   const irises = new Set(eyes.values());
   // Each ball's faces, a face once for each corner it names the ball, in [Polygons] order. A face whose corners are
   // all drawn balls is drawn once each corner has been (DrawAllPolygons, VA 0x48bdeb).
   const polygons = model.polygons ?? [];
-  const faces = balls.map(() => []);
-  polygons.forEach((face, index) => {
-    if (face.vertices.every(drawn)) face.vertices.forEach(vertex => faces[vertex].push(index));
-  });
-  const visits = polygons.map(() => 0);
+  let faces = null, visits = null, faceCorners = null;
+  if (polygons.length) {
+    faces = new Array(balls.length);
+    visits = new Int32Array(polygons.length);
+    faceCorners = new Int32Array(polygons.length);
+    for (let index = 0; index < polygons.length; index++) {
+      const face = polygons[index];
+      if (!face.vertices.every(drawn)) continue;
+      faceCorners[index] = new Set(face.vertices).size;
+      for (const vertex of face.vertices) (faces[vertex] ??= []).push(index);
+    }
+  }
   // BabySprite::RunUpdate asks every update's display for the exact sort (VA 0x58749a, the flag written at 0x58766a),
   // which XBallz::DisplayBallzFrame makes from the order the frame before left (VA 0x48d10e): balls of equal depth keep
   // that order.
-  const keys = {depths: points.map(point => point[2]), headBall: -1, eyeBalls: [-1, -1], mouthBalls: [-1, -1, -1, -1]};
+  const depths = new Array(points.length);
+  for (let i = 0; i < points.length; i++) depths[i] = points[i][2];
+  const keys = {depths, headBall: -1, eyeBalls: [-1, -1], mouthBalls: [-1, -1, -1, -1]};
   const next = depthOrder === null ? null : stepNativeDepthOrderState(depthOrder, {...keys, forceReset: true});
   const order = next?.order ?? stepNativeDepthOrder(createNativeDepthOrder(balls.length), {...keys, threshold: 0});
   // A line's draw mode puts it before the first of its balls (0), after the last (1), right after its first ball (2)
@@ -506,16 +638,25 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
   // 1. A line of mode 2 or 3 between two drawn balls is `pinned` to its ball and drawn among the lines the sequence
   // draws after that ball, as the prepared pictures draw it (tools/babyz/pose_lines.py room_primitives). `row` is a
   // line's place in the model's rows.
-  const lines = [], pinned = balls.map(() => []);
-  model.lines.forEach((line, row) => {
-    if (irises.has(line.start) || irises.has(line.end)) return;
+  const lines = [];
+  let pinned = null;
+  for (let row = 0; row < model.lines.length; row++) {
+    const line = model.lines[row];
+    if (irises.has(line.start) || irises.has(line.end)) continue;
     const mode = (line.mode ?? -1) === -1 ? Number(!model.drawLinesBeforeBalls) : line.mode;
     if (mode < 2) lines.push({...line, row, drawAfter: mode === 1});
-    else if (drawn(line.start) && drawn(line.end)) pinned[mode === 2 ? line.start : line.end].unshift({...line, row});
-  });
-  const sequence = modelDrawSequence(
-    {balls: balls.map((ball, index) => ({visible: ball.shown, radius: halves[index]})), lines},
-    points.map(([x, y, depth], index) => ({index, x, y, depth})), {ballOrder: order, irises});
+    else if (drawn(line.start) && drawn(line.end)) {
+      pinned ??= new Array(balls.length);
+      (pinned[mode === 2 ? line.start : line.end] ??= []).push({...line, row});
+    }
+  }
+  const seqBalls = new Array(balls.length), seqPoints = new Array(points.length);
+  for (let index = 0; index < balls.length; index++) {
+    seqBalls[index] = {visible: balls[index].shown, radius: halves[index]};
+    const p = points[index];
+    seqPoints[index] = {index, x: p[0], y: p[1], depth: p[2]};
+  }
+  const sequence = modelDrawSequence({balls: seqBalls, lines}, seqPoints, {ballOrder: order, irises});
   const drawLine = line => {
     const [ax, ay] = points[line.start], [bx, by] = points[line.end];
     // A line of color -1 or -2 takes the color and texture of its first or second ball.
@@ -532,9 +673,9 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
   };
   // The pinned lines of the ball drawn last that are still to draw, from the last row. Those of a row after `row` are
   // drawn before the sequence's line of that row, and all of them before anything else.
-  let pending = [];
+  let pending = null;
   const drawPinned = (row = -1) => {
-    while (pending.length && pending[0].row > row) drawLine(pending.shift());
+    while (pending && pending.length && pending[pending.length - 1].row > row) drawLine(pending.pop());
   };
   const shownIrises = [];
   // The drawn balls that come before an omitted ball in whose place the picture parts.
@@ -610,33 +751,37 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
       continue;
     }
     const index = shape.point.index, ball = balls[index], [x, y] = points[index], half = halves[index];
-    const source = ball.texture === null ? null : sources[ball.texture], torso = torsoTurnOf(model, index);
-    let turn = [0, 0];
+    const source = ball.texture === null ? null : sources[ball.texture], torso = torsoOf(index);
+    let turnH = 0, turnV = 0;
     if (source && !fixed?.has(-1) && !fixed?.has(index)) {
       // SetBallTextureInfo turns the basis by the frame, body part, torso and sprite angles (0x48b33a).
       const {size, fuzz} = nativeBallSize(half, ball.fuzz, ball.outline), part = turnOf(index);
       const [first] = rawOrientationTrace([frame[index].slice(3)], source.width, source.height, size + fuzz,
                                           part && [part], null, [actor], torso);
-      turn = [first.horizontal, first.vertical];
+      turnH = first.horizontal;
+      turnV = first.vertical;
     }
     const iris = eyes.get(index), covered = iris !== undefined && drawn(iris) ? [] : null;
     put(ballSurface({radius: half, fuzz: ball.fuzz, color: palette[ball.fill], lookup: fur, source,
-      horizontal: turn[0], vertical: turn[1], outline: ball.outline,
+      horizontal: turnH, vertical: turnV, outline: ball.outline,
       outlineColor: ball.outlineColor < 0 ? null : palette[ball.outlineColor]}), x, y, covered);
     // A drawn ball's paint follows it inside its circle (VA 0x48d9eb-0x48da50), its texture moved by the textured
     // ball's angles (VA 0x48bb79-0x48bbd4).
-    const parent = {radius: half, fuzz: ball.fuzz, outline: ball.outline};
-    const parentExtent = nativeBallSize(half, ball.fuzz, ball.outline).extent;
-    for (const paint of paints[index]) {
-      const geometry = nativePaintballGeometry({parentExtent, sizePercent: paint.size, direction: paint.direction,
-        project: paint.project, rotation: frame[index].slice(3), headRotation: turnOf(index), torsoRotation: torso,
-        actorRotation: actor});
-      if (!geometry) continue;
-      const painted = paint.texture === null ? null : sources[paint.texture];
-      const surface = withoutClear(rasterNativeClippedCircle({parent, geometry, lookup: fur,
-        material: {color: palette[paint.fill], outlineColor: null, fuzz: paint.fuzz, outline: -1},
-        source: painted, horizontal: turn[0], vertical: turn[1]}), painted, clear);
-      if (surface) put(surface, x, y);
+    const ballPaints = paints?.[index];
+    if (ballPaints) {
+      const parent = {radius: half, fuzz: ball.fuzz, outline: ball.outline};
+      const parentExtent = nativeBallSize(half, ball.fuzz, ball.outline).extent;
+      for (const paint of ballPaints) {
+        const geometry = nativePaintballGeometry({parentExtent, sizePercent: paint.size, direction: paint.direction,
+          project: paint.project, rotation: frame[index].slice(3), headRotation: turnOf(index), torsoRotation: torso,
+          actorRotation: actor});
+        if (!geometry) continue;
+        const painted = paint.texture === null ? null : sources[paint.texture];
+        const surface = withoutClear(rasterNativeClippedCircle({parent, geometry, lookup: fur,
+          material: {color: palette[paint.fill], outlineColor: null, fuzz: paint.fuzz, outline: -1},
+          source: painted, horizontal: turnH, vertical: turnV}), painted, clear);
+        if (surface) put(surface, x, y);
+      }
     }
     // An eye's iris follows its paint balls (DrawEyeball, VA 0x48da55-0x48da96). The prepared pictures draw it as a
     // circle of the iris's radius on the eye's pixels, which the lines and balls drawn after it cover.
@@ -652,18 +797,22 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
                         color: palette[ring && whole ? outlineColor : fill],
                         ...(ring && !whole ? {ring, ringColor: palette[outlineColor]} : {}), after: drawing, covered});
     }
-    for (const face of faces[index].slice().reverse()) {
-      visits[face]++;
-      if (visits[face] !== new Set(polygons[face].vertices).size) continue;
-      // DoDrawPolygon fills the face through XDrawLine with its corners moved one pixel up and left
-      // (VA 0x490391-0x4903e7).
-      const surface = rasterNativeQuad({vertices: polygons[face].vertices.map(vertex => ({x: points[vertex][0] - 1,
-        y: points[vertex][1] - 1})), color: palette[polygons[face].fill], outline: -1, lookup: lineFur});
-      if (surface) put(surface, 0, 0);
+    const ballFaces = faces?.[index];
+    if (ballFaces) {
+      for (let f = ballFaces.length - 1; f >= 0; f--) {
+        const face = ballFaces[f];
+        visits[face]++;
+        if (visits[face] !== faceCorners[face]) continue;
+        // DoDrawPolygon fills the face through XDrawLine with its corners moved one pixel up and left
+        // (VA 0x490391-0x4903e7).
+        const surface = rasterNativeQuad({vertices: polygons[face].vertices.map(vertex => ({x: points[vertex][0] - 1,
+          y: points[vertex][1] - 1})), color: palette[polygons[face].fill], outline: -1, lookup: lineFur});
+        if (surface) put(surface, 0, 0);
+      }
     }
     if (index === held || index === tray) part(index);
     before?.delete(index);
-    pending = pinned[index];
+    pending = pinned?.[index] ?? null;
     open = index;
   }
   close();
@@ -682,13 +831,18 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
     const eyes = shownIrises.filter(iris => iris.after > at).map(iris => iris.eye);
     over = {ball, pixels, eyes, next: over};
   }
+  const drawnBalls = [];
+  for (let i = 0; i < order.length; i++) {
+    const index = order[i];
+    if (drawn(index)) drawnBalls.push([index, points[index][0], points[index][1], halves[index]]);
+  }
   return {bounds, width, height, data,
     ...(model.keepOutlineMask ? {outlineMask: edges} : {}),
     ...(model.gripBall !== undefined ? {grip: points[model.gripBall]} : {}),
-    balls: order.filter(drawn).map(index => [index, points[index][0], points[index][1], halves[index]]),
+    balls: drawnBalls,
     irises: shownIrises.map(({after, covered, ...iris}) => {
       const clip = new Uint8Array(width * height);
-      for (const at of covered) if (owner[at] < after && !edges[at]) clip[at] = 1;
+      for (const at of covered) if (owner[at] < after && (!edges || !edges[at])) clip[at] = 1;
       return {...iris, clip};
     }), depthOrder: next, over};
 }
