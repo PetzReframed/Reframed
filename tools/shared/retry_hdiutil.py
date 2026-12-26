@@ -8,7 +8,7 @@ import sys
 import time
 
 
-TIMEOUT_SECONDS = 600
+TIMEOUT_SECONDS = 900
 
 
 def run(command, arguments):

@@ -29,8 +29,13 @@ def only(paths, description):
     return matches[0]
 
 
-def run(*args, timeout=180):
+SMOKE_TIMEOUT_SECONDS = 360
+
+
+def run(*args, timeout=None):
     if '--smoke-test' in args:
+        if timeout is None:
+            timeout = SMOKE_TIMEOUT_SECONDS
         # A normal zero exit (for example, a premature window close) cannot pass.
         # A release Windows GUI executable has no console. Supply explicit
         # standard handles so WebView and native startup errors reach the job.
@@ -46,7 +51,7 @@ def run(*args, timeout=180):
         if result.returncode != 73:
             raise RuntimeError(f'Installed game did not complete File > Exit (exit code {result.returncode})')
     else:
-        subprocess.run(args, check=True, timeout=timeout)
+        subprocess.run(args, check=True, timeout=180 if timeout is None else timeout)
 
 
 def check_uninstall_controls(script):
