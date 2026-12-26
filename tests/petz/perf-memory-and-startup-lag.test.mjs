@@ -12,7 +12,10 @@ import {
   createBrowserRuntimeFilesystem,
   isRuntimeFilesystemSnapshot,
 } from '../../web/petz/browser-runtime-filesystem.js';
-import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import {
+  allocateNativeAutomaticBytes,
+  createNativeRuntimeMemory,
+} from '../../web/shared/native-runtime-memory.js';
 import {
   nativeStackWords,
   nativePlaybackWords,
@@ -422,8 +425,8 @@ test('runtime filesystem owned supplyFile, replacePetFile, subclass guards, trun
 });
 
 test('pointerWords, stack storage, word arrays and actor storage share descriptors without per-instance closures', () => {
-  const heapA = createNativeRuntimeMemory();
-  const heapB = createNativeRuntimeMemory();
+  const heapA = createNativeRuntimeMemory({ allocateBytes: allocateNativeAutomaticBytes });
+  const heapB = createNativeRuntimeMemory({ allocateBytes: allocateNativeAutomaticBytes });
   const hostA = heapA.hostServices;
   const hostB = heapB.hostServices;
 
@@ -563,7 +566,7 @@ test('pointerWords, stack storage, word arrays and actor storage share descripto
 });
 
 test('interior nativeStackWords reads and writes allocate zero views and fall back on hooks, resize, detach and free', () => {
-  const heap = createNativeRuntimeMemory();
+  const heap = createNativeRuntimeMemory({ allocateBytes: allocateNativeAutomaticBytes });
   const host = heap.hostServices;
   const stackRaw = host.allocateNativePetConstruction(0xa4);
   const stack = nativeStackStorage(stackRaw);
