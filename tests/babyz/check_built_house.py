@@ -1946,6 +1946,12 @@ def check(url):
             tile = page.locator('a[data-game="babyz"]')
             expect(tile).to_have_attribute("href", "/babyz/")
             expect(tile).to_contain_text("Play in browser")
+            card = tile.locator("..")
+            release = "https://github.com/PetzReframed/Reframed/releases/latest/download/Babyz-Reframed-"
+            for platform, suffix in (("Windows", "windows-x64.exe"), ("macOS", "macos-universal.dmg"), ("Linux", "linux-x64.deb")):
+                link = card.get_by_role("link", name=f"Download Babyz Reframed {platform}", exact=True)
+                expect(link).to_be_visible()
+                expect(link).to_have_attribute("href", release + suffix)
             assert not fetched, fetched
             # Seed just the first load so the baby's script table contains all four choices.
             # The rest of the visit and all reloads use the browser's random source.

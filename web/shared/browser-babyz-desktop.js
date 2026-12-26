@@ -1,24 +1,12 @@
 import {
   DESKTOP_UPDATE_RESTART_COMMAND,
   checkDesktopUpdates,
+  installDesktopUpdateStyle,
   restartDesktopUpdate,
 } from './browser-desktop-update.js';
 
 const loadShared = name => import(new URL(name, import.meta.url).href);
 const boundDocuments = new WeakSet();
-const styledDocuments = new WeakSet();
-
-function installRestartStyle(doc, win) {
-  if (!doc || styledDocuments.has(doc) || typeof win?.CSSStyleSheet !== 'function') return;
-  styledDocuments.add(doc);
-  const sheet = new win.CSSStyleSheet();
-  sheet.replaceSync(
-    `#house-toolbar #babyz-desktop-restart{flex:none;align-self:stretch;margin-left:auto;padding:0 .75rem;background:#183e78;color:#fff;font-weight:700;white-space:nowrap}
-#house-toolbar #babyz-desktop-restart:hover:not(:disabled){background:#22539e;color:#fff}
-#house-toolbar #babyz-desktop-restart:disabled{opacity:.65;cursor:default}`,
-  );
-  doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];
-}
 
 // Desktop shell controls and lifecycle hooks for the packaged Babyz house:
 // File > Exit, Options > Online Options... and Check for Updates, the toolbar
@@ -65,11 +53,12 @@ export function bindBabyzDesktop(doc, {win = doc?.defaultView ?? null, load = lo
       restartButton?.remove?.();
       return;
     }
-    installRestartStyle(doc, win);
+    installDesktopUpdateStyle(doc);
     if (!restartButton) {
       restartButton = doc.createElement('button');
       restartButton.type = 'button';
       restartButton.id = 'babyz-desktop-restart';
+      restartButton.setAttribute('role', 'menuitem');
       restartButton.dataset.portCommand = DESKTOP_UPDATE_RESTART_COMMAND;
       restartButton.textContent = 'Restart';
       const title = 'Restart to install the downloaded update';

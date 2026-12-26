@@ -14,7 +14,16 @@ CHOOSER_CARD = (b'<li><a href="/babyz/" data-game="babyz"><span class="tile">'
                 b'<img src="/babyz/icons/icon-192.png" alt="" width="96" height="96"></span>'
                 b'<span class="card-heading"><span class="name" id="babyz-name">Babyz Reframed</span>'
                 b'<span class="play"><span data-i18n="chooser.play">Play in browser</span>'
-                b'<span aria-hidden="true">&#8599;</span></span></span></a></li>')
+                b'<span aria-hidden="true">&#8599;</span></span></span></a>'
+                b'<div class="downloads"><span id="babyz-download" data-i18n="chooser.download">Download</span>'
+                b'<div class="platforms">'
+                b'<a id="babyz-windows" aria-labelledby="babyz-download babyz-name babyz-windows" '
+                b'href="https://github.com/PetzReframed/Reframed/releases/latest/download/Babyz-Reframed-windows-x64.exe">Windows</a>'
+                b'<a id="babyz-macos" aria-labelledby="babyz-download babyz-name babyz-macos" '
+                b'href="https://github.com/PetzReframed/Reframed/releases/latest/download/Babyz-Reframed-macos-universal.dmg">macOS</a>'
+                b'<a id="babyz-linux" aria-labelledby="babyz-download babyz-name babyz-linux" '
+                b'href="https://github.com/PetzReframed/Reframed/releases/latest/download/Babyz-Reframed-linux-x64.deb">Linux</a>'
+                b'</div></div></li>')
 
 
 def is_asset_name(name):

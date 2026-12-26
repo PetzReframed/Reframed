@@ -369,7 +369,13 @@ test("start page stays idle until Run is clicked, then streams payload and mount
   assert.ok(runButton);
   assert.equal(runButton.textContent, "Run");
   assert.equal(runButton.style["--run-icon"], "url(./assets/icon.png)");
-  assert.ok(h.doc.getElementById("house-toolbar"));
+  const idleBar = h.doc.getElementById("house-toolbar");
+  assert.ok(idleBar);
+  assert.equal(idleBar.style.background, "ButtonFace");
+  assert.equal(idleBar.style.height, "22px");
+  assert.equal(idleBar.style.font, "12px Tahoma, sans-serif");
+  assert.equal(h.doc.getElementById("house-backup-now"), null);
+  assert.equal(h.doc.getElementById("house-fullscreen"), null);
   assert.ok(h.doc.getElementById("house-files"));
   const headings = h.doc.getElementById("house-toolbar").querySelectorAll("button")
     .filter(b => b.getAttribute("popovertarget") && !b.hidden).map(b => b.textContent);
@@ -473,4 +479,66 @@ test("network error restores the Run button and shows an alert notice", async ()
   assert.equal(status.hidden, false);
   assert.equal(status.getAttribute("role"), "alert");
   assert.match(status.textContent, /offline/);
+});
+
+test("closes the start-page picture keeper when the house mounts and skips cold codec startup on in-session reloads", async () => {
+  const enableSplashFetch = harness => {
+    const origCreate = harness.doc.createElement.bind(harness.doc);
+    harness.doc.createElement = tag => {
+      const el = origCreate(tag);
+      if (String(tag).toLowerCase() === "canvas") el.getContext = () => ({putImageData() {}, drawImage() {}});
+      return el;
+    };
+    harness.view.fetch = async url => ({
+      ok: true,
+      status: 200,
+      headers: {get: () => '"test-etag"'},
+      arrayBuffer: async () => new Uint8Array([1, 2, 3, 4]).buffer,
+      url,
+    });
+  };
+
+  let created = 0, closed = 0;
+  const loadShared = async name => {
+    assert.equal(name, "browser-picture-keep.js");
+    return {
+      createBrowserPictureKeeper() {
+        created++;
+        let rejectPending = null;
+        return {
+          chosen: () => new Promise((_, reject) => { rejectPending = reject; }),
+          close() {
+            closed++;
+            rejectPending?.(new DOMException("Closed", "AbortError"));
+          },
+        };
+      },
+    };
+  };
+
+  const h1 = createHarness();
+  enableSplashFetch(h1);
+  const session1 = mountBabyzStartPage(h1.doc, {fetch: h1.fetchImpl, importModule: h1.importModule, loadShared});
+  for (let i = 0; i < 5 && created === 0; i++) await new Promise(r => setImmediate(r));
+  assert.equal(created, 1);
+  assert.equal(closed, 0);
+
+  const ok = await session1.start({automatic: false});
+  assert.equal(ok, true);
+  assert.equal(closed, 1);
+
+  let reloadKeeperCalls = 0;
+  const h2 = createHarness({session: makeStorage({[AUTO_START_KEY]: "1"})});
+  enableSplashFetch(h2);
+  const session2 = mountBabyzStartPage(h2.doc, {
+    fetch: h2.fetchImpl,
+    importModule: h2.importModule,
+    loadShared: async () => {
+      reloadKeeperCalls++;
+      return {};
+    },
+  });
+  for (let i = 0; i < 10 && session2.snapshot().phase !== "playing"; i++) await new Promise(r => setImmediate(r));
+  assert.equal(session2.snapshot().phase, "playing");
+  assert.equal(reloadKeeperCalls, 0);
 });

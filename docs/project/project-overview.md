@@ -18,7 +18,7 @@ Simulation, drawing and saves run on the player’s device. The compatibility ta
 
 ## Run locally
 
-See [local setup](../setup/assets-and-running.md) for the server and game resources. The [game chooser](https://reframed.petzonline.party/games/) offers browser play for Petz 5, Oddballz and Babyz (with desktop download links for Petz 5 and Oddballz on the chooser page), and Windows, macOS and Linux desktop installers for all three games are published on [GitHub Releases](https://github.com/PetzReframed/Reframed/releases).
+See [local setup](../setup/assets-and-running.md) for the server and game resources. The [game chooser](https://reframed.petzonline.party/games/) offers browser play and Windows, macOS and Linux desktop download links for Petz 5, Oddballz and Babyz, with installers published on [GitHub Releases](https://github.com/PetzReframed/Reframed/releases).
 
 ## Project structure
 
