@@ -79,8 +79,10 @@ export function initializeOddballzTrayVoices(w){
   const code=egg.code.toLowerCase();
   return w.shelfSound?.hasTrayVoice?.(egg.code)&&w.scene.catSoundTables?.has('\\ptzfiles\\odd\\'+code+'\\'+code+'_snd.txt');
  });
- if(!w.crate.trayVoicesAvailable)return;
+ if(!w.crate.trayVoicesAvailable){w.crate.startupVoices=false;return;}
  // 10c0:0fcf sets all three words only on hidden startup.
+ // Port addition (app.js createOddballzIntroMute): marks this opening twelve-slot pass as the startup intro.
+ w.crate.startupVoices=true;
  w.cat.field9259=0;w.cat.field925b=0;w.cat.field925d=0;
 }
 
@@ -88,7 +90,7 @@ export function initializeOddballzTrayVoices(w){
 // after a delay. Once finished the Cat instead samples a random slot.
 export function tickOddballzTrayVoices(w){
  const {cat,crate,random}=w;
- if(crate.out.length){cat.field9259=-2;return;}
+ if(crate.out.length){crate.startupVoices=false;cat.field9259=-2;return;}
  const eggAt=slot=>crate.eggs.find(egg=>egg.tray===crate.tray&&egg.slot===slot+1);
  if(cat.field9259===-2){
   if(random.next()%101===0){
@@ -104,5 +106,5 @@ export function tickOddballzTrayVoices(w){
   if(crate.newEggCount&&!cat.field925d)playOddballzEggVoice(w,egg.code,214+random.next()%6);
   else if(random.next()%101<50)playOddballzEggVoice(w,egg.code,176+random.next()%2);
  }
- if(++cat.field9259===12){cat.field9259=-2;cat.field925d=1;}
+ if(++cat.field9259===12){cat.field9259=-2;cat.field925d=1;crate.startupVoices=false;}
 }

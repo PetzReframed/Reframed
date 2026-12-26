@@ -76,16 +76,16 @@ test('tray voice scheduling preserves native scan, chance, occupied-slot and del
  const [{tickOddballzTrayVoices:tick}]=await modules();
  const w=stage(),cat=w.cat,rolls=[];
  w.random.next=()=>{assert.ok(rolls.length,'unexpected draw');return rolls.shift();};
- w.crate={tray:1,eggs:[{code:'WA',tray:1,slot:1}],out:[],newEggCount:0};
+ w.crate={tray:1,eggs:[{code:'WA',tray:1,slot:1}],out:[],newEggCount:0,startupVoices:true};
  Object.assign(cat,{field9259:-1,field925b:2,field925d:0});
  tick(w);tick(w);assert.equal(cat.field9259,-1);tick(w);assert.equal(cat.field9259,0);
- rolls.push(50);tick(w);assert.deepEqual([cat.field9259,cat.field925b],[1,0]);
+ rolls.push(50);tick(w);assert.deepEqual([cat.field9259,cat.field925b,w.crate.startupVoices],[1,0,true]);
  for(let i=1;i<12;i++)tick(w);
- assert.deepEqual([cat.field9259,cat.field925d],[-2,1]);
+ assert.deepEqual([cat.field9259,cat.field925d,w.crate.startupVoices],[-2,1,false]);
  rolls.push(101,11);tick(w);assert.deepEqual(rolls,[]);assert.equal(cat.field925b,0);
  rolls.push(101,0,1);tick(w);assert.deepEqual(rolls,[]);assert.equal(cat.field925b,10);
- cat.field9259=0;w.crate.out=[{tray:1,slot:0}];tick(w);
- assert.deepEqual([cat.field9259,cat.field925b],[-2,10]);
+ cat.field9259=0;w.crate.startupVoices=true;w.crate.out=[{tray:1,slot:0}];tick(w);
+ assert.deepEqual([cat.field9259,cat.field925b,w.crate.startupVoices],[-2,10,false]);
  w.crate.out=[];cat.field9259=0;cat.field925b=0;rolls.push(49,0);tick(w);
  assert.deepEqual([cat.field9259,cat.field925b,rolls.length],[1,10,0]);
 });
@@ -95,12 +95,12 @@ test('tray registration clears only Brand New Egg for installed slots and preser
  w.crate={eggs:[{tray:1,slot:1,code:'WA'},{tray:1,slot:2,code:'WA'}]};
  w.scene.creatureProfiles={integers};w.scene.writeCreatureProfile=delta=>writes.push(delta);
  // The native registration gate is 1090:0f63 (debug), independent of edition.
- w.retail=false;init(w);assert.equal(w.crate.trayVoicesAvailable,false);
+ w.retail=false;init(w);assert.deepEqual([w.crate.trayVoicesAvailable,w.crate.startupVoices],[false,false]);
  assert.equal(w.crate.newEggCount,1);
  assert.deepEqual(writes,[{newEggSlots:[{tray:1,slot:0}]}]);
  assert.deepEqual([...integers],[[other,31],['1/1/137',0],['3/2/137',1],['1/0/137',0]]);
  w.shelfSound.hasTrayVoice=()=>true;init(w);
- assert.equal(w.crate.trayVoicesAvailable,true);assert.equal(w.crate.newEggCount,0);assert.equal(writes.length,1);
+ assert.deepEqual([w.crate.trayVoicesAvailable,w.crate.startupVoices],[true,true]);assert.equal(w.crate.newEggCount,0);assert.equal(writes.length,1);
 });
 test('shared creature recordings start four independent reads and keep their original catalog order',{skip:!existsSync(new URL('index.json',tree))},async()=>{
  const stems=['THUD1','GROW2','MUTATE11','STRETCH1','STRETCH2'];

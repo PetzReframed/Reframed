@@ -1859,8 +1859,9 @@ def sound_options(page):
     assert page.locator('#odd-general-sound, #odd-general-sound-row').count() == 0  # Play Sound Effects is no box of the port
     assert controls == [['range', 'Master Volume'], ['range', 'Oddballz Volume'], ['range', 'Toys And Effects Volume'], ['range', 'Music Volume'],
                         ['checkbox', 'Mute'], ['checkbox', 'Mute When The Game Is In The Background'],
-                        ['checkbox', 'Mute Oddballz In Their Eggs']], (controls, page_state(page))
-    # Oddballz's own box (off by default): it is not ticked here, so every sound of the checks below is as before.
+                        ['checkbox', 'Mute Intro'], ['checkbox', 'Mute Oddballz In Their Eggs']], (controls, page_state(page))
+    # Oddballz's own boxes: Mute Intro is on by default, and Mute Oddballz in their eggs is off by default.
+    assert panel.get_by_label('Mute Intro').is_checked(), page_state(page)
     assert not panel.get_by_label('Mute Oddballz In Their Eggs').is_checked(), page_state(page)
     kept = "()=>JSON.parse(localStorage.getItem('oddballz.sound-output'))"
     for value in ('40', '100'):
