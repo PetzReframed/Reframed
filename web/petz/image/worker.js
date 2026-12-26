@@ -202,6 +202,7 @@ self.onmessage = async ({ data }) => {
           loop: 0,
           scale: safeScale,
           transparent: Boolean(transparent),
+          provenance: options.provenance ?? null,
         });
       } else {
         const layers = [];
@@ -267,6 +268,7 @@ self.onmessage = async ({ data }) => {
           loop: 0,
           scale: safeScale,
           transparent: Boolean(transparent),
+          provenance: options.provenance ?? null,
         });
       }
 

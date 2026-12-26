@@ -2,6 +2,14 @@ import { PET_INSPECTION_MAX_BYTES } from "../pet-save.js";
 import { encodePhotoRgbaPng } from "../../shared/browser-photo-encoding.js";
 import { browserPictureJxlFile } from "../../shared/browser-picture-jxl.js";
 import { browserPictureKeeper } from "../../shared/browser-picture-keep.js";
+import {
+  PROVENANCE_FLAGS,
+  PROVENANCE_FORMAT,
+  PROVENANCE_TOOL,
+  attachJxlProvenance,
+  attachPngProvenance,
+  embedPixelWatermarkRgba,
+} from "../../shared/image-provenance.js";
 import { toggleWornGarment } from "./clothes.js";
 import {
   IMAGE_LIMITS,
@@ -2074,6 +2082,14 @@ download.onclick = async () => {
   const backdrop = activeBackdrop();
   const bgForeground = activeForeground();
   const wallpaper = activeWallpaper();
+  const transparent = bgMode === "transparent" || Boolean(bgMode === "image" && bgImage?.hasAlpha);
+  const provenanceFlags =
+    (transparent ? PROVENANCE_FLAGS.transparent : 0) |
+    (bgMode === "playscene" ? PROVENANCE_FLAGS.playscene : 0) |
+    (bgMode === "tile" ? PROVENANCE_FLAGS.wallpaper : 0) |
+    (bgMode === "image" ? PROVENANCE_FLAGS.customImage : 0) |
+    (shadowCheck.checked ? PROVENANCE_FLAGS.shadow : 0) |
+    (loaded.some(entry => entry.clothes?.length > 0) ? PROVENANCE_FLAGS.clothes : 0);
 
   if (fmt === "png" || fmt === "jxl") {
     exportStatus.textContent = fmt === "jxl" ? "Encoding JPEG XL…" : "Encoding PNG…";
@@ -2094,24 +2110,36 @@ download.onclick = async () => {
         shadowMode: bgMode === "transparent" ? "alpha" : "blend",
         outputScale: sceneMetrics.exportScale,
       });
-      const pngBytes = encodePhotoRgbaPng(comp.width, comp.height, comp.rgba, { preserveAlpha: true });
+      embedPixelWatermarkRgba(comp.rgba, comp.width, comp.height);
+      const rawPng = encodePhotoRgbaPng(comp.width, comp.height, comp.rgba, { preserveAlpha: true });
+      const meta = {
+        width: comp.width,
+        height: comp.height,
+        frameCount: 1,
+        scale: sceneMetrics.exportScale,
+        layerCount: loaded.length,
+        flags: provenanceFlags | PROVENANCE_FLAGS.watermarked,
+        toolId: PROVENANCE_TOOL.petzImage,
+      };
       if (fmt === "png") {
+        const pngBytes = attachPngProvenance(rawPng, { ...meta, format: PROVENANCE_FORMAT.png });
         const filename = `${exportStem()}.png`;
         triggerDownload(new Blob([pngBytes], { type: "image/png" }), filename);
         const sizeText = formatBytes(pngBytes.length);
         exportStatus.textContent = `Saved ${filename} (${sizeText})`;
         result.textContent = sizeText;
       } else {
-        const made = await browserPictureKeeper().photo(pngBytes);
+        const made = await browserPictureKeeper().photo(rawPng);
         if (currentEncode !== encodeId) return;
         if (!made?.file) {
           throw Error(made?.reason === "dimensions"
             ? "Image exceeds the 1 MP JPEG XL limit. Choose a smaller scale or PNG."
             : "Couldn’t encode JPEG XL. Try again or download PNG.");
         }
+        const jxlBytes = attachJxlProvenance(made.file, { ...meta, format: PROVENANCE_FORMAT.jxl });
         const filename = `${exportStem()}.jxl`;
-        triggerDownload(new Blob([made.file], { type: "image/jxl" }), filename);
-        const sizeText = formatBytes(made.file.length);
+        triggerDownload(new Blob([jxlBytes], { type: "image/jxl" }), filename);
+        const sizeText = formatBytes(jxlBytes.length);
         exportStatus.textContent = `Saved ${filename} (${sizeText})`;
         result.textContent = sizeText;
       }
@@ -2128,7 +2156,6 @@ download.onclick = async () => {
   }
 
   exportStatus.textContent = "Encoding GIF…";
-  const transparent = bgMode === "transparent" || Boolean(bgMode === "image" && bgImage?.hasAlpha);
   const playSpec = bgMode === "playscene" ? selectedPlaysceneSpec() : null;
   const photoCopy = bgMode === "image" && bgImage
     ? { width: bgImage.width, height: bgImage.height, rgba: bgImage.rgba.slice() }
@@ -2165,6 +2192,11 @@ download.onclick = async () => {
       delay: delayCs(),
       scale: sceneMetrics.exportScale,
       transparent,
+      provenance: {
+        layerCount: loaded.length,
+        flags: provenanceFlags,
+        toolId: PROVENANCE_TOOL.petzImage,
+      },
     },
   }, transfers);
 };

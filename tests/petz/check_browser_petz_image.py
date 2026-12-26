@@ -197,7 +197,10 @@ def run_check(out_dir: Path | None = None) -> None:
                     jxl_path = root / jxl_dl.suggested_filename
                     jxl_dl.save_as(str(jxl_path))
                     jxl_bytes = jxl_path.read_bytes()
-                    assert jxl_bytes[:2] == b'\xff\x0a', jxl_bytes[:16]
+                    assert jxl_bytes[:12] == b'\x00\x00\x00\x0cJXL \r\n\x87\n', jxl_bytes[:16]
+                    assert b'C8F2A91E001' in gif_path.read_bytes()
+                    assert b'pxDa' in png_path.read_bytes()
+                    assert b'uuid' in jxl_bytes
 
                     # Switch Background to Upload own image, upload 360x260 background, and add a second pet.
                     page.locator('#background').select_option('image')
