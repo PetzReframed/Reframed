@@ -11,7 +11,7 @@ export const IMAGE_LIMITS = Object.freeze({
   maxBackgroundSide: 1024,
   maxBackgroundBytes: 16 * 1024 * 1024,
   maxJxlPixels: 1_048_576,
-  maxPets: 6,
+  maxPets: 10,
   minPetScale: 0.5,
   maxPetScale: 4,
   pixelBudget: 2_000_000,
@@ -22,6 +22,46 @@ export const IMAGE_LIMITS = Object.freeze({
 });
 
 export const GIF_LIMITS = IMAGE_LIMITS;
+
+// Classic (1024 × 768) Petz 5 playscenes from the native application bundle.
+export const PETZ5_PLAYSCENES = Object.freeze([
+  Object.freeze({ id: "family", label: "Family Room", variants: Object.freeze({ day: "FAMILYROOM", night: "FAMILYROOMN", rain: "FAMILYROOMR" }) }),
+  Object.freeze({ id: "adoption", label: "Adoption Center", variants: Object.freeze({ day: "ADOPTIONCENTER", night: "ADOPTIONCENTERN", rain: "ADOPTIONCENTERR" }) }),
+  Object.freeze({ id: "nursery", label: "Nursery", variants: Object.freeze({ day: "NURSERY", night: "NURSERYN" }) }),
+  Object.freeze({ id: "kitchen", label: "Kitchen", variants: Object.freeze({ day: "KITCHEN", night: "KITCHENN" }) }),
+  Object.freeze({ id: "backYard", label: "Back Yard", variants: Object.freeze({ day: "BACKYARD", night: "BACKYARDN", rain: "BACKYARDR" }) }),
+  Object.freeze({ id: "beach", label: "Beach", variants: Object.freeze({ day: "BEACH", night: "BEACHN", rain: "BEACHR" }) }),
+  Object.freeze({ id: "snowScene", label: "Snow Scene", variants: Object.freeze({ day: "SNOWSCENE", night: "SNOWSCENEN" }) }),
+  Object.freeze({ id: "southSeas", label: "South Seas", variants: Object.freeze({ day: "SOUTHSEAS", night: "SOUTHSEASN", rain: "SOUTHSEASR" }) }),
+  Object.freeze({ id: "arabia", label: "Arabia", variants: Object.freeze({ day: "ARABIA", night: "ARABIAN" }) }),
+  Object.freeze({ id: "asianTemple", label: "Asian Temple", variants: Object.freeze({ day: "ASIANTEMPLE", night: "ASIANTEMPLEN", rain: "ASIANTEMPLER" }) }),
+  Object.freeze({ id: "circus", label: "Circus", variants: Object.freeze({ day: "CIRCUS", night: "CIRCUSN" }) }),
+  Object.freeze({ id: "fantasyCastle", label: "Fantasy Castle", variants: Object.freeze({ day: "FANTASYCASTLE", night: "FANTASYCASTLEN" }) }),
+  Object.freeze({ id: "hauntedMansion", label: "Haunted Mansion", variants: Object.freeze({ day: "HAUNTEDMANSION" }) }),
+  Object.freeze({ id: "salon", label: "Salon", variants: Object.freeze({ day: "SALON", night: "SALONN", rain: "SALONR" }) }),
+  Object.freeze({ id: "wildWest", label: "Wild West", variants: Object.freeze({ day: "WILDWEST", night: "WILDWESTN" }) }),
+]);
+
+// Classic (1024 × 768) Petz 4 playscenes from the restored-rooms inventory.
+export const PETZ4_PLAYSCENES = Object.freeze([
+  Object.freeze({ id: "Family Room", label: "Family Room" }),
+  Object.freeze({ id: "Adoption Center", label: "Adoption Center" }),
+  Object.freeze({ id: "Kitchen", label: "Kitchen" }),
+  Object.freeze({ id: "Back Yard", label: "Back Yard" }),
+  Object.freeze({ id: "Beach", label: "Beach" }),
+  Object.freeze({ id: "Clothes Closet", label: "Clothes Closet" }),
+  Object.freeze({ id: "Toy Closet", label: "Toy Closet" }),
+  Object.freeze({ id: "Snow Scene", label: "Snow Scene" }),
+  Object.freeze({ id: "Snow SceneTrn", label: "Snow Scene (Training)" }),
+  Object.freeze({ id: "South Seas Island", label: "South Seas Island" }),
+  Object.freeze({ id: "South Seas IslandTrn", label: "South Seas Island (Training)" }),
+  Object.freeze({ id: "Arabia", label: "Arabia" }),
+  Object.freeze({ id: "ArabiaTrn", label: "Arabia (Training)" }),
+  Object.freeze({ id: "Gypsy Circus", label: "Gypsy Circus" }),
+  Object.freeze({ id: "Gypsy CircusTrn", label: "Gypsy Circus (Training)" }),
+  Object.freeze({ id: "Wild West", label: "Wild West" }),
+  Object.freeze({ id: "Wild WestTrn", label: "Wild West (Training)" }),
+]);
 
 export const NEUTRAL_EYES = Object.freeze({
   leftClosure: 20,

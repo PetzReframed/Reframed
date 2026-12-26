@@ -134,20 +134,22 @@ export function compositeSceneFrame({
   originY = 0,
   background = "transparent",
   color = "#d3e7ff",
+  wallpaper = null,
   bgImage = null,
   layers = [],
   frameIndex = 0,
   shadow = false,
   shadowMode = "auto",
   outputScale = 1,
+  out = null,
 }) {
   const outW = Math.max(1, Math.round(width * outputScale));
   const outH = Math.max(1, Math.round(height * outputScale));
-  const out = new Uint8ClampedArray(outW * outH * 4);
+  const target = out && out.length === outW * outH * 4 ? out : new Uint8ClampedArray(outW * outH * 4);
 
-  if (background === "image" && bgImage) {
+  if ((background === "image" || background === "playscene") && bgImage) {
     if (bgImage.width === outW && bgImage.height === outH) {
-      out.set(bgImage.rgba);
+      target.set(bgImage.rgba);
     } else {
       for (let y = 0; y < outH; y++) {
         const sy = Math.min(bgImage.height - 1, Math.floor((y * bgImage.height) / outH));
@@ -155,21 +157,53 @@ export function compositeSceneFrame({
           const sx = Math.min(bgImage.width - 1, Math.floor((x * bgImage.width) / outW));
           const s = (sy * bgImage.width + sx) * 4;
           const d = (y * outW + x) * 4;
-          out[d] = bgImage.rgba[s];
-          out[d + 1] = bgImage.rgba[s + 1];
-          out[d + 2] = bgImage.rgba[s + 2];
-          out[d + 3] = bgImage.rgba[s + 3];
+          target[d] = bgImage.rgba[s];
+          target[d + 1] = bgImage.rgba[s + 1];
+          target[d + 2] = bgImage.rgba[s + 2];
+          target[d + 3] = bgImage.rgba[s + 3];
+        }
+      }
+    }
+  } else if (background === "tile" && wallpaper?.rgba && wallpaper.width > 0 && wallpaper.height > 0) {
+    const tw = wallpaper.width;
+    const th = wallpaper.height;
+    const src = wallpaper.rgba;
+    if (outputScale === 1) {
+      const tileRowBytes = tw * 4;
+      for (let y = 0; y < outH; y++) {
+        const srcRow = (y % th) * tileRowBytes;
+        const dstRow = y * outW * 4;
+        for (let x = 0; x < outW; x += tw) {
+          const span = Math.min(tw, outW - x) * 4;
+          target.set(src.subarray(srcRow, srcRow + span), dstRow + x * 4);
+        }
+      }
+    } else {
+      for (let y = 0; y < outH; y++) {
+        const sy = Math.floor(y / outputScale) % th;
+        const srcRow = sy * tw * 4;
+        const dstRow = y * outW * 4;
+        for (let x = 0; x < outW; x++) {
+          const sx = Math.floor(x / outputScale) % tw;
+          const s = srcRow + sx * 4;
+          const d = dstRow + x * 4;
+          target[d] = src[s];
+          target[d + 1] = src[s + 1];
+          target[d + 2] = src[s + 2];
+          target[d + 3] = 255;
         }
       }
     }
   } else if (background === "solid") {
     const [r, g, b] = parseHexColor(color);
-    for (let at = 0; at < out.length; at += 4) {
-      out[at] = r;
-      out[at + 1] = g;
-      out[at + 2] = b;
-      out[at + 3] = 255;
+    for (let at = 0; at < target.length; at += 4) {
+      target[at] = r;
+      target[at + 1] = g;
+      target[at + 2] = b;
+      target[at + 3] = 255;
     }
+  } else {
+    target.fill(0);
   }
 
   const resolvedMode = shadowMode === "auto"
@@ -224,7 +258,7 @@ export function compositeSceneFrame({
         for (let x = xMin; x <= xMax; x++) {
           const dx = (x - cx) / rx;
           if (dx * dx + dy2 > 1) continue;
-          blendShadowPixel(out, (row + x) * 4, stipple, x, y, step);
+          blendShadowPixel(target, (row + x) * 4, stipple, x, y, step);
         }
       }
     }
@@ -247,15 +281,15 @@ export function compositeSceneFrame({
         const s = srcRow + sx * 4;
         if (shot.rgba[s + 3] === 0) continue;
         const d = dstRow + dx * 4;
-        out[d] = shot.rgba[s];
-        out[d + 1] = shot.rgba[s + 1];
-        out[d + 2] = shot.rgba[s + 2];
-        out[d + 3] = 255;
+        target[d] = shot.rgba[s];
+        target[d + 1] = shot.rgba[s + 1];
+        target[d + 2] = shot.rgba[s + 2];
+        target[d + 3] = 255;
       }
     }
   }
 
-  return { width: outW, height: outH, rgba: out, hitBoxes: placed };
+  return { width: outW, height: outH, rgba: target, hitBoxes: placed };
 }
 
 export function hitTestPet(hitBoxes, px, py) {

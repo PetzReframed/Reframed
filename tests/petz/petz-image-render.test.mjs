@@ -2,9 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { encodePhotoRgbaPng, validateEncodedPhoto } from "../../web/shared/browser-photo-encoding.js";
 import { browserPictureJxlFile, browserPictureJxlPhotoTurns, loadBrowserPictureJxl } from "../../web/shared/browser-picture-jxl.js";
+import { restoredRoomInventory } from "../../web/petz/native-restored-room-inventory.js";
 import {
   CURATED_CLIPS,
   IMAGE_LIMITS,
+  PETZ4_PLAYSCENES,
+  PETZ5_PLAYSCENES,
   VIEW_PRESETS,
   buildFrameSchedule,
   degreesToTurn,
@@ -12,7 +15,7 @@ import {
   turnToDegrees,
   wrapTurn,
 } from "../../web/petz/image/presets.js";
-import { GifPixels, compositeGifFrames, opaqueBounds, parseHexColor } from "../../web/petz/image/render.js";
+import { GifPixels, compositeGifFrames, decodeBmpRgba, opaqueBounds, parseHexColor } from "../../web/petz/image/render.js";
 import {
   compositeSceneFrame,
   computeAutoSceneBounds,
@@ -219,4 +222,89 @@ test("compositeSceneFrame positions and scales multiple pets over an uploaded ba
   const jxl = await browserPictureJxlPhotoTurns(png);
   assert.ok(jxl.jxl instanceof Uint8Array && browserPictureJxlFile(jxl.jxl));
   assert.equal(jxl.alpha, true);
+});
+
+test("playscene catalogs, max pet limit, BMP decoding, tiled wallpapers, and playscene backdrops work accurately", () => {
+  assert.equal(IMAGE_LIMITS.maxPets, 10);
+  assert.equal(PETZ5_PLAYSCENES.length, 15);
+  for (const room of PETZ5_PLAYSCENES) {
+    assert.ok(room.id && room.label && room.variants.day);
+  }
+  assert.equal(PETZ4_PLAYSCENES.length, Object.keys(restoredRoomInventory).length);
+  for (const room of PETZ4_PLAYSCENES) {
+    assert.ok(Object.hasOwn(restoredRoomInventory, room.id), "Unknown Petz 4 room: " + room.id);
+  }
+
+  // 2×2 24-bit bottom-up BMP (8-byte row stride with 2 padding bytes per row).
+  const bmp24 = new Uint8Array(54 + 16);
+  const v24 = new DataView(bmp24.buffer);
+  bmp24[0] = 0x42; bmp24[1] = 0x4d;
+  v24.setUint32(2, bmp24.length, true);
+  v24.setUint32(10, 54, true);
+  v24.setUint32(14, 40, true);
+  v24.setInt32(18, 2, true);
+  v24.setInt32(22, 2, true);
+  v24.setUint16(26, 1, true);
+  v24.setUint16(28, 24, true);
+  bmp24.set([255, 0, 0, 0, 255, 0], 54);
+  bmp24.set([0, 0, 255, 255, 255, 255], 62);
+  const decoded24 = decodeBmpRgba(bmp24);
+  assert.deepEqual([...decoded24.rgba], [
+    255, 0, 0, 255,    255, 255, 255, 255,
+    0, 0, 255, 255,    0, 255, 0, 255,
+  ]);
+
+  // 2×2 8-bit top-down BMP with 2-entry palette.
+  const bmp8 = new Uint8Array(54 + 8 + 8);
+  const v8 = new DataView(bmp8.buffer);
+  bmp8[0] = 0x42; bmp8[1] = 0x4d;
+  v8.setUint32(2, bmp8.length, true);
+  v8.setUint32(10, 62, true);
+  v8.setUint32(14, 40, true);
+  v8.setInt32(18, 2, true);
+  v8.setInt32(22, -2, true);
+  v8.setUint16(26, 1, true);
+  v8.setUint16(28, 8, true);
+  v8.setUint32(46, 2, true);
+  bmp8.set([10, 20, 30, 0, 40, 50, 60, 0], 54);
+  bmp8[62] = 0; bmp8[63] = 1;
+  bmp8[66] = 1; bmp8[67] = 0;
+  const decoded8 = decodeBmpRgba(bmp8);
+  assert.deepEqual([...decoded8.rgba], [
+    30, 20, 10, 255,   60, 50, 40, 255,
+    60, 50, 40, 255,   30, 20, 10, 255,
+  ]);
+  assert.throws(() => decodeBmpRgba(new Uint8Array(10)), /truncated/i);
+
+  // Tiled wallpaper mode repeats cleanly at both 1× and 2× outputScale.
+  const tile = { width: 2, height: 2, rgba: decoded8.rgba };
+  const tiled = compositeSceneFrame({
+    width: 4,
+    height: 4,
+    background: "tile",
+    wallpaper: tile,
+    layers: [],
+    outputScale: 2,
+  });
+  assert.equal(tiled.width, 8);
+  assert.equal(tiled.height, 8);
+  assert.deepEqual([...tiled.rgba.slice(0, 4)], [30, 20, 10, 255]);
+  assert.deepEqual([...tiled.rgba.slice(4, 8)], [30, 20, 10, 255]);
+  assert.deepEqual([...tiled.rgba.slice(8, 12)], [60, 50, 40, 255]);
+
+  // Playscene mode composites cleanly into a reusable output buffer.
+  const roomRgba = new Uint8ClampedArray(16 * 12 * 4);
+  for (let i = 0; i < roomRgba.length; i += 4) roomRgba.set([200, 200, 200, 255], i);
+  const roomBg = { width: 16, height: 12, rgba: roomRgba };
+  const reused = new Uint8ClampedArray(16 * 12 * 4);
+  const comp = compositeSceneFrame({
+    width: 16,
+    height: 12,
+    background: "playscene",
+    bgImage: roomBg,
+    layers: [],
+    out: reused,
+  });
+  assert.equal(comp.rgba, reused);
+  assert.deepEqual([...reused.slice(0, 4)], [200, 200, 200, 255]);
 });

@@ -5,7 +5,10 @@
 import { inspectPetAppearance, savedBodyFatness } from "../pet-save.js";
 import { openNativeApplicationBundle } from "../native-application-loader.js";
 import { createBrowserPictureKeeper } from "../../shared/browser-picture-keep.js";
+import { browserPictureJxlUnpackTurns, loadBrowserPictureJxl } from "../../shared/browser-picture-jxl.js";
 import { nativeBunnyLooksPacket } from "../native-bunny-looks.js";
+import { restoredRoomInventory } from "../native-restored-room-inventory.js";
+import { verifyRestoredRoomBytes } from "../native-restored-room-set.js";
 import { createPreviewModels, looseLnzSections } from "../editor/preview-model.js";
 import { previewDefinitions } from "../editor/saved-appearance.js";
 import { encodeLnzText } from "../editor/lnz-text.js";
@@ -29,6 +32,8 @@ import {
   CURATED_CLIPS,
   GIF_LIMITS,
   NEUTRAL_EYES,
+  PETZ4_PLAYSCENES,
+  PETZ5_PLAYSCENES,
   VIEW_PRESETS,
   buildFrameSchedule,
   parseHeadShot,
@@ -45,6 +50,76 @@ export function parseHexColor(hex) {
   }
   const value = parseInt(hex.slice(1), 16);
   return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+}
+
+// Decode an uncompressed 8-bit indexed or 24-bit BGR Windows BMP/DIB to RGBA.
+export function decodeBmpRgba(bytes) {
+  if (!(bytes instanceof Uint8Array) || bytes.length < 40) {
+    throw Error("Bitmap header is truncated.");
+  }
+  const hasFileHeader = bytes[0] === 0x42 && bytes[1] === 0x4d;
+  const base = hasFileHeader ? 14 : 0;
+  if (bytes.length < base + 40) throw Error("Bitmap header is truncated.");
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const headerSize = view.getUint32(base, true);
+  const width = view.getInt32(base + 4, true);
+  const rawHeight = view.getInt32(base + 8, true);
+  const height = Math.abs(rawHeight);
+  const planes = view.getUint16(base + 12, true);
+  const bits = view.getUint16(base + 14, true);
+  const compression = view.getUint32(base + 16, true);
+  const used = view.getUint32(base + 32, true);
+  if (headerSize < 40 || planes !== 1 || compression !== 0 || (bits !== 8 && bits !== 24) ||
+      width < 1 || width > 2048 || height < 1 || height > 2048) {
+    throw Error("Unsupported bitmap format.");
+  }
+  const paletteCount = bits === 8 ? (used || 256) : 0;
+  if (paletteCount > 256) throw Error("Unsupported bitmap palette.");
+  const paletteOffset = base + headerSize;
+  const minDataOffset = paletteOffset + paletteCount * 4;
+  const dataOffset = hasFileHeader ? view.getUint32(10, true) : minDataOffset;
+  const stride = ((width * bits + 31) >>> 5) * 4;
+  if (dataOffset < minDataOffset || dataOffset + stride * height > bytes.length) {
+    throw Error("Bitmap pixel data is truncated.");
+  }
+  const rgba = new Uint8ClampedArray(width * height * 4);
+  if (bits === 8) {
+    const palR = new Uint8Array(paletteCount);
+    const palG = new Uint8Array(paletteCount);
+    const palB = new Uint8Array(paletteCount);
+    for (let i = 0; i < paletteCount; i++) {
+      const at = paletteOffset + i * 4;
+      palB[i] = bytes[at];
+      palG[i] = bytes[at + 1];
+      palR[i] = bytes[at + 2];
+    }
+    for (let y = 0; y < height; y++) {
+      const srcY = rawHeight > 0 ? height - 1 - y : y;
+      const srcRow = dataOffset + srcY * stride;
+      let dst = y * width * 4;
+      for (let x = 0; x < width; x++, dst += 4) {
+        const idx = bytes[srcRow + x];
+        if (idx >= paletteCount) throw Error("Bitmap pixel exceeds palette.");
+        rgba[dst] = palR[idx];
+        rgba[dst + 1] = palG[idx];
+        rgba[dst + 2] = palB[idx];
+        rgba[dst + 3] = 255;
+      }
+    }
+  } else {
+    for (let y = 0; y < height; y++) {
+      const srcY = rawHeight > 0 ? height - 1 - y : y;
+      let src = dataOffset + srcY * stride;
+      let dst = y * width * 4;
+      for (let x = 0; x < width; x++, src += 3, dst += 4) {
+        rgba[dst] = bytes[src + 2];
+        rgba[dst + 1] = bytes[src + 1];
+        rgba[dst + 2] = bytes[src];
+        rgba[dst + 3] = 255;
+      }
+    }
+  }
+  return { width, height, rgba };
 }
 
 // Unit-scale RGBA compositor implementing the PosePixels drawing contract
@@ -226,6 +301,7 @@ export function gifAppearance(bytes) {
   const need = name => Math.max(0, Math.min(100, pet.biorhythms.find(row => row.name === name).value));
   const definitions = previewDefinitions(pet, { loose: true, seed: pet.lnzVariationSeed });
   return {
+    name: pet.name,
     species: pet.species,
     breedName: pet.breedName,
     definitionPath: pet.definitionPath,
@@ -496,209 +572,365 @@ export function renderPreparedClip({
   };
 }
 
-// Resolve only names in the game manifest; nothing from the save is used in a URL or cache key.
-async function loadBundleResources({ species, breedName, definitionPath }, { names, pictures, custom }, pictureKeeper) {
-  const kind = species.toUpperCase();
-  const bundle = await openNativeApplicationBundle({ pictureKeeper, cacheStorage: null });
-  const payload = bundle.payload({ partial: true });
-  const breeds = payload.breeds.filter(packet => packet.species === species);
-  const matches = name => name && breeds.find(packet =>
-    packet.modules[0].container.split("/").pop().split(".")[0].toLowerCase() === name.toLowerCase());
-  const pathStem = definitionPath?.split(/[\\/]/).pop()?.replace(/\.[^.]+$/, "");
-  const own = matches(custom?.parent) ?? matches(breedName) ?? matches(pathStem);
-  const packet = nativeBunnyLooksPacket(own ?? matches(species === "cat" ? "Calico" : "Scottie"), payload.bunnyLooks);
-  const palette = payload.palette.resources.find(row => row.name === "PALETTE");
+// Shared multi-pet + wallpaper + playscene workspace inside the Image Maker worker.
+// Keeps one bundle handle and caches species libraries, wallpapers, and playscenes
+// so adding up to 10 pets or switching rooms never re-downloads already-loaded assets.
+export function createImageWorkspace() {
+  let keeper = null;
+  let bundlePromise = null;
+  let bundle = null;
+  let payload = null;
+  let defaultPalette = null;
+  const speciesLibraries = new Map();
+  const petSessions = new Map();
+  let wallpaperList = null;
+  const wallpaperByName = new Map();
+  const playsceneCache = new Map();
 
-  // Every species BHD, master LNZ, and BDT clip lives in the single species library byte file.
-  const library = packet.modules[1].resources.filter(row => {
-    const type = row.type.toUpperCase();
-    const name = row.name.toUpperCase();
-    return (type === "BHD" && name === kind) ||
-      (type === "LNZ" && name === kind + "MASTER") ||
-      (type === "BDT" && name.startsWith(kind));
-  });
+  async function ensureBundle() {
+    if (bundle) return { bundle, payload };
+    if (!bundlePromise) {
+      bundlePromise = (async () => {
+        keeper = createBrowserPictureKeeper({ slots: 1, Worker: null });
+        const opened = await openNativeApplicationBundle({ pictureKeeper: keeper, cacheStorage: null });
+        const data = opened.payload({ partial: true });
+        bundle = opened;
+        payload = data;
+        return { bundle: opened, payload: data };
+      })();
+      bundlePromise.catch(() => {
+        bundlePromise = null;
+        keeper?.close();
+        keeper = null;
+      });
+    }
+    return bundlePromise;
+  }
 
-  const stock = new Map();
-  const collectStock = source => {
-    for (const row of source?.resources ?? []) {
-      if (row.type !== "BMP") continue;
+  async function attachRows(rows) {
+    const { bundle: activeBundle } = await ensureBundle();
+    const files = new Set();
+    for (const row of rows) {
+      const ref = row?.encoded?.$nativeBytes;
+      if (ref && !activeBundle.present(ref[0])) files.add(ref[0]);
+    }
+    for (const file of files) await activeBundle.loadModules([file]);
+    activeBundle.attach(rows);
+    for (const row of rows) {
+      if (typeof row?.encoded === "string") {
+        row.encoded = Uint8Array.from(atob(row.encoded), c => c.charCodeAt(0));
+      }
+    }
+  }
+
+  async function ensurePalette() {
+    if (defaultPalette) return defaultPalette;
+    const { payload: data } = await ensureBundle();
+    const paletteRow = data.palette.resources.find(row => row.name === "PALETTE");
+    await attachRows([paletteRow]);
+    defaultPalette = Array.from({ length: 256 }, (_, index) => {
+      const start = 54 + 4 * index;
+      return "#" + [2, 1, 0].map(c => paletteRow.encoded[start + c].toString(16).padStart(2, "0")).join("");
+    });
+    return defaultPalette;
+  }
+
+  async function ensureSpeciesLibrary(species, packet) {
+    if (speciesLibraries.has(species)) return speciesLibraries.get(species);
+    const kind = species.toUpperCase();
+    const library = packet.modules[1].resources.filter(row => {
+      const type = row.type.toUpperCase();
       const name = row.name.toUpperCase();
-      if (names.has(name) && !pictures.has(name) && !stock.has(name)) stock.set(name, row);
+      return (type === "BHD" && name === kind) ||
+        (type === "LNZ" && name === kind + "MASTER") ||
+        (type === "BDT" && name.startsWith(kind));
+    });
+    await attachRows(library);
+    const libraryMap = new Map(library.map(row => [row.type.toUpperCase() + ":" + row.name.toUpperCase(), row.encoded]));
+    const directory = decodeRawFrameDirectory(libraryMap.get("BHD:" + kind));
+    const clips = directory.groups
+      .map((offsets, clip) => ({ clip, frames: offsets.length }))
+      .filter(row => row.frames > 0 && libraryMap.has("BDT:" + kind + row.clip));
+    const entry = { kind, libraryMap, directory, clips, standingCache: null };
+    speciesLibraries.set(species, entry);
+    return entry;
+  }
+
+  async function addPet(petId, appearance, hexOptions, onLoading = () => {}) {
+    const { species, age, fatness } = appearance;
+    const hex = await playerHex(appearance, hexOptions ?? {});
+    const { names, pictures, custom, notices, paletteOverride, texturedIrises, enableTransparency } = hex;
+    const { payload: data } = await ensureBundle();
+    const breeds = data.breeds.filter(packet => packet.species === species);
+    const matches = name => name && breeds.find(packet =>
+      packet.modules[0].container.split("/").pop().split(".")[0].toLowerCase() === name.toLowerCase());
+    const pathStem = appearance.definitionPath?.split(/[\\/]/).pop()?.replace(/\.[^.]+$/, "");
+    const own = matches(custom?.parent) ?? matches(appearance.breedName) ?? matches(pathStem);
+    const packet = nativeBunnyLooksPacket(own ?? matches(species === "cat" ? "Calico" : "Scottie"), data.bunnyLooks);
+
+    const stock = new Map();
+    const collectStock = source => {
+      for (const row of source?.resources ?? []) {
+        if (row.type !== "BMP") continue;
+        const name = row.name.toUpperCase();
+        if (names.has(name) && !pictures.has(name) && !stock.has(name)) stock.set(name, row);
+      }
+    };
+    for (const [index, module] of packet.modules.entries()) {
+      if (!index && custom) continue;
+      const sources = index ? [module, ...data.breeds.map(other => other.modules[index])
+        .filter(other => other.container === module.container)] : [module];
+      for (const source of sources) collectStock(source);
     }
-  };
-  for (const [index, module] of packet.modules.entries()) {
-    if (!index && custom) continue;
-    const sources = index ? [module, ...payload.breeds.map(other => other.modules[index])
-      .filter(other => other.container === module.container)] : [module];
-    for (const source of sources) collectStock(source);
-  }
-  collectStock(payload.clothes?.[0]?.modules[1]);
-  if (stock.size < names.size) {
-    collectStock(payload.bunnyLooks);
-    for (const other of payload.breeds) {
-      for (const module of other.modules) collectStock(module);
-      if (other.restored) collectStock({ resources: other.restored });
-      if (other.port) collectStock({ resources: other.port });
+    collectStock(data.clothes?.[0]?.modules[1]);
+    if (stock.size < names.size) {
+      collectStock(data.bunnyLooks);
+      for (const other of data.breeds) {
+        for (const module of other.modules) collectStock(module);
+        if (other.restored) collectStock({ resources: other.restored });
+        if (other.port) collectStock({ resources: other.port });
+      }
     }
+
+    const palette = await ensurePalette();
+    const speciesLib = await ensureSpeciesLibrary(species, packet);
+    const rowsToAttach = [...stock.values()];
+    if (!custom) rowsToAttach.push(packet.breedModule);
+    await attachRows(rowsToAttach);
+
+    for (const [name, row] of stock) pictures.set(name, row.encoded);
+    const moduleBytes = custom?.bytes ?? packet.breedModule.encoded;
+    const breed = { id: packet.breedId, species, container: packet.modules[0].container };
+    if (!own) {
+      notices.push("Using " + breed.container.split("/").pop() + " until you add the breed file for " + appearance.breedName + ".");
+    }
+    onLoading();
+
+    const models = createPreviewModels(request => ({
+      ready: true,
+      module: moduleBytes,
+      resources: request.resources.map(({ type, name }) => ({
+        type,
+        name,
+        bytes: type === "BMP"
+          ? [pictures.get(name)]
+          : [null, speciesLib.libraryMap.get(type.toUpperCase() + ":" + name.toUpperCase())],
+      })),
+    }), {
+      missingTextures: "undrawn",
+      looseTextures: true,
+      loose: true,
+      paletteOverride,
+      defaultPalette: palette,
+      enableTransparency,
+    });
+
+    let cachedClipId = null;
+    let cachedClipData = null;
+    let missingTextureReported = false;
+
+    async function ensureClip(clip) {
+      if (cachedClipId === clip && cachedClipData) return cachedClipData;
+      const loaded = await models.load({ ...appearance, breed, animation: clip });
+      if (!missingTextureReported && loaded.missingTextures.length) {
+        missingTextureReported = true;
+        notices.push("Add " + loaded.missingTextures.map(name => name + ".bmp").join(", ") + " under Hex options to show the missing textures.");
+      }
+      const body = prepareBodyModel({ ...loaded.base, ...loaded.nativePasses() }, {
+        attachments: true,
+        projections: true,
+        moves: true,
+        head: true,
+        extensions: true,
+        legs: true,
+        ears: true,
+        feet: true,
+        sizes: true,
+        scales: true,
+        ageAnatomy: true,
+        age,
+        fatness,
+        retainUnscaledFrames: true,
+        allowInactiveProjections: true,
+      });
+      const textureSources = new Map();
+      for (const [index, tile] of loaded.textureSources) {
+        textureSources.set(index, {
+          width: tile.width,
+          height: tile.height,
+          indices: tile.indices,
+          remaps: tile.remaps,
+          transparentIndex: enableTransparency ? 253 : null,
+        });
+      }
+      cachedClipId = clip;
+      cachedClipData = { preparedClip: body, textureSources };
+      return cachedClipData;
+    }
+
+    const defaultPreset = CURATED_CLIPS[species][0];
+    await ensureClip(defaultPreset.clip);
+
+    const session = {
+      petId,
+      name: appearance.name,
+      species,
+      breedName: appearance.breedName,
+      headShot: appearance.headShot,
+      presets: CURATED_CLIPS[species],
+      clips: speciesLib.clips,
+      lastRender: null,
+      get notices() {
+        return [...notices];
+      },
+      standingLoops() {
+        if (!speciesLib.standingCache) {
+          speciesLib.standingCache = standingLoopClips(
+            speciesLib.directory,
+            clip => speciesLib.libraryMap.get("BDT:" + speciesLib.kind + clip) ?? null,
+            species,
+          );
+        }
+        return speciesLib.standingCache;
+      },
+      async render(options) {
+        const clip = Number.isInteger(options?.clip) ? options.clip : defaultPreset.clip;
+        const { preparedClip, textureSources } = await ensureClip(clip);
+        const rendered = renderPreparedClip({
+          preparedClip,
+          textureSources,
+          species,
+          headShot: appearance.headShot,
+          furSeed: appearance.furSeed,
+          texturedIrises,
+          enableTransparency,
+          options: options ?? {},
+        });
+        if (options?.raw) session.lastRender = rendered;
+        return { ...rendered, notices: [...notices] };
+      },
+      dispose() {
+        cachedClipData = null;
+        cachedClipId = null;
+        session.lastRender = null;
+        pictures.clear();
+      },
+    };
+    petSessions.get(petId)?.dispose();
+    petSessions.set(petId, session);
+    return session;
   }
 
-  const rows = [palette, ...library, ...stock.values()];
-  if (!custom) rows.push(packet.breedModule);
-  const selected = new Set(rows);
-  function discard(value) {
-    if (!value || typeof value !== "object" || selected.has(value) || ArrayBuffer.isView(value)) return;
-    if (value.encoded?.$nativeBytes) bundle.discard(value);
-    else for (const child of Object.values(value)) discard(child);
-  }
-  discard(payload);
-
-  const files = new Set(rows.filter(row => row.encoded.$nativeBytes).map(row => row.encoded.$nativeBytes[0]));
-  for (const file of files) await bundle.loadModules([file]);
-  bundle.attach(rows);
-  for (const row of rows) {
-    if (typeof row.encoded === "string") row.encoded = Uint8Array.from(atob(row.encoded), c => c.charCodeAt(0));
+  function removePet(petId) {
+    petSessions.get(petId)?.dispose();
+    petSessions.delete(petId);
   }
 
-  for (const [name, row] of stock) pictures.set(name, row.encoded);
-  const defaultPalette = Array.from({ length: 256 }, (_, index) => {
-    const start = 54 + 4 * index;
-    return "#" + [2, 1, 0].map(c => palette.encoded[start + c].toString(16).padStart(2, "0")).join("");
-  });
-  const libraryMap = new Map(library.map(row => [row.type.toUpperCase() + ":" + row.name.toUpperCase(), row.encoded]));
-  const breed = { id: packet.breedId, species, container: packet.modules[0].container };
+  async function loadWallpapers() {
+    if (wallpaperList) return wallpaperList;
+    const { payload: data } = await ensureBundle();
+    const rows = data.files.filter(row => /\/Wallpaper\/[^/]+\.bmp$/i.test(row.path));
+    await attachRows(rows);
+    const list = [];
+    for (const { path, encoded } of rows) {
+      const name = path.split("/").pop().slice(0, -4);
+      const decoded = decodeBmpRgba(encoded);
+      list.push({ name, ...decoded });
+    }
+    list.sort((a, b) => (a.name === "Logo") - (b.name === "Logo") || a.name.localeCompare(b.name, "en"));
+    wallpaperList = list;
+    for (const item of list) wallpaperByName.set(item.name, item);
+    return list;
+  }
+
+  function rememberPlayscene(key, decoded) {
+    if (playsceneCache.has(key)) playsceneCache.delete(key);
+    playsceneCache.set(key, decoded);
+    while (playsceneCache.size > 4) {
+      const oldest = playsceneCache.keys().next().value;
+      playsceneCache.delete(oldest);
+    }
+    return decoded;
+  }
+
+  async function loadPlayscene(set, id, variant = "day") {
+    const cacheKey = `${set}:${id}:${variant}`;
+    if (playsceneCache.has(cacheKey)) return playsceneCache.get(cacheKey);
+    if (set === "petz5") {
+      const entry = PETZ5_PLAYSCENES.find(item => item.id === id);
+      if (!entry) throw Error("Unknown Petz 5 playscene.");
+      const bmpName = entry.variants[variant] ?? entry.variants.day;
+      const { payload: data } = await ensureBundle();
+      const packet = data[entry.id];
+      const row = packet?.modules?.flatMap(m => m.resources ?? [])
+        .find(r => r.type === "BMP" && r.name.toUpperCase() === bmpName);
+      if (!row) throw Error("Playscene art is not available in this bundle.");
+      await attachRows([row]);
+      return rememberPlayscene(cacheKey, { key: cacheKey, ...decodeBmpRgba(row.encoded) });
+    }
+    if (set === "petz4") {
+      const entry = PETZ4_PLAYSCENES.find(item => item.id === id);
+      const inv = entry && restoredRoomInventory[entry.id];
+      if (!inv) throw Error("Unknown Petz 4 playscene.");
+      const fetchFile = async (filename, pin) => {
+        const url = "/petz/restored-rooms/" + encodeURIComponent(entry.id) + "/" + filename;
+        const response = await fetch(url);
+        if (!response.ok) throw Error("Couldn’t load playscene " + entry.label + ".");
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        await verifyRestoredRoomBytes(bytes, pin, entry.id + "/" + filename);
+        return bytes;
+      };
+      const [image, recipeBytes] = await Promise.all([
+        fetchFile(inv.day + ".jxl", inv.image),
+        fetchFile(inv.day + ".json", inv.recipe),
+      ]);
+      await loadBrowserPictureJxl();
+      const recipe = JSON.parse(new TextDecoder().decode(recipeBytes));
+      const bmpBytes = await browserPictureJxlUnpackTurns({ recipe, jxl: image });
+      await verifyRestoredRoomBytes(bmpBytes, inv.bitmap, entry.id + "/" + inv.day);
+      return rememberPlayscene(cacheKey, { key: cacheKey, ...decodeBmpRgba(bmpBytes) });
+    }
+    throw Error("Unknown playscene set.");
+  }
+
   return {
-    libraryMap,
-    module: custom?.bytes ?? packet.breedModule.encoded,
-    breed,
-    fallback: !own,
-    defaultPalette,
+    addPet,
+    removePet,
+    getPet: petId => petSessions.get(petId) ?? null,
+    loadWallpapers,
+    getWallpaper: name => wallpaperByName.get(name) ?? null,
+    loadPlayscene,
+    getPlayscene: key => playsceneCache.get(key) ?? null,
+    dispose() {
+      for (const session of petSessions.values()) session.dispose();
+      petSessions.clear();
+      speciesLibraries.clear();
+      wallpaperByName.clear();
+      wallpaperList = null;
+      playsceneCache.clear();
+      keeper?.close();
+      keeper = null;
+      bundle = null;
+      payload = null;
+      bundlePromise = null;
+    },
   };
 }
 
 export async function createGifSession(appearance, hexOptions, onLoading = () => {}) {
-  const { species, age, fatness } = appearance;
-  const hex = await playerHex(appearance, hexOptions);
-  const { pictures, notices, paletteOverride, texturedIrises, enableTransparency } = hex;
-  const keeper = createBrowserPictureKeeper({ slots: 1, Worker: null });
-  const { libraryMap, module, breed, fallback, defaultPalette } =
-    await loadBundleResources(appearance, hex, keeper).finally(() => keeper.close());
-
-  if (fallback) {
-    notices.push("Using " + breed.container.split("/").pop() + " until you add the breed file for " + appearance.breedName + ".");
-  }
-  onLoading();
-
-  const kind = species.toUpperCase();
-  const bhdBytes = libraryMap.get("BHD:" + kind);
-  const directory = decodeRawFrameDirectory(bhdBytes);
-  const clips = directory.groups
-    .map((offsets, clip) => ({ clip, frames: offsets.length }))
-    .filter(row => row.frames > 0 && libraryMap.has("BDT:" + kind + row.clip));
-
-  const models = createPreviewModels(request => ({
-    ready: true,
-    module,
-    resources: request.resources.map(({ type, name }) => ({
-      type,
-      name,
-      bytes: type === "BMP"
-        ? [pictures.get(name)]
-        : [null, libraryMap.get(type.toUpperCase() + ":" + name.toUpperCase())],
-    })),
-  }), {
-    missingTextures: "undrawn",
-    looseTextures: true,
-    loose: true,
-    paletteOverride,
-    defaultPalette,
-    enableTransparency,
-  });
-
-  let standingCache = null;
-  let cachedClipId = null;
-  let cachedClipData = null;
-  let missingTextureReported = false;
-
-  async function ensureClip(clip) {
-    if (cachedClipId === clip && cachedClipData) return cachedClipData;
-    const loaded = await models.load({ ...appearance, breed, animation: clip });
-    if (!missingTextureReported && loaded.missingTextures.length) {
-      missingTextureReported = true;
-      notices.push("Add " + loaded.missingTextures.map(name => name + ".bmp").join(", ") + " under Hex options to show the missing textures.");
-    }
-    const body = prepareBodyModel({ ...loaded.base, ...loaded.nativePasses() }, {
-      attachments: true,
-      projections: true,
-      moves: true,
-      head: true,
-      extensions: true,
-      legs: true,
-      ears: true,
-      feet: true,
-      sizes: true,
-      scales: true,
-      ageAnatomy: true,
-      age,
-      fatness,
-      retainUnscaledFrames: true,
-      allowInactiveProjections: true,
-    });
-    const textureSources = new Map();
-    for (const [index, tile] of loaded.textureSources) {
-      textureSources.set(index, {
-        width: tile.width,
-        height: tile.height,
-        indices: tile.indices,
-        remaps: tile.remaps,
-        transparentIndex: enableTransparency ? 253 : null,
-      });
-    }
-    cachedClipId = clip;
-    cachedClipData = { preparedClip: body, textureSources };
-    return cachedClipData;
-  }
-
-  function standingLoops() {
-    if (!standingCache) {
-      standingCache = standingLoopClips(directory, clip => libraryMap.get("BDT:" + kind + clip) ?? null, species);
-    }
-    return standingCache;
-  }
-
-  const defaultPreset = CURATED_CLIPS[species][0];
-  await ensureClip(defaultPreset.clip);
-
+  const workspace = createImageWorkspace();
+  const pet = await workspace.addPet(0, appearance, hexOptions, onLoading);
   return {
-    species,
-    breedName: appearance.breedName,
-    headShot: appearance.headShot,
-    presets: CURATED_CLIPS[species],
-    clips,
+    species: pet.species,
+    breedName: pet.breedName,
+    headShot: pet.headShot,
+    presets: pet.presets,
+    clips: pet.clips,
     get notices() {
-      return [...notices];
+      return pet.notices;
     },
-    standingLoops,
-    async render(options) {
-      const clip = Number.isInteger(options.clip) ? options.clip : defaultPreset.clip;
-      const { preparedClip, textureSources } = await ensureClip(clip);
-      const rendered = renderPreparedClip({
-        preparedClip,
-        textureSources,
-        species,
-        headShot: appearance.headShot,
-        furSeed: appearance.furSeed,
-        texturedIrises,
-        enableTransparency,
-        options,
-      });
-      return { ...rendered, notices: [...notices] };
-    },
-    dispose() {
-      cachedClipData = null;
-      cachedClipId = null;
-      standingCache = null;
-      libraryMap.clear();
-      pictures.clear();
-    },
+    standingLoops: () => pet.standingLoops(),
+    render: options => pet.render(options),
+    dispose: () => workspace.dispose(),
   };
 }

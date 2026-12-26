@@ -2,7 +2,7 @@
   "changes": [
     {
       "type": "add",
-      "message": "Added Petz Image Maker to the Tools list below the game cards. Drop one or more Petz 4, Petz 5 or Reframed .pet files (with optional Hex breed, palette and texture files) to preview animations, browse all species clips, add camera sway or a 360-degree spin, pick expressions and blinking, arrange multiple pets on a transparent, solid or uploaded background image by dragging and scaling them on the preview, and download animated GIFs, PNGs or JPEG XL (.jxl) pictures locally."
+      "message": "Added Petz Image Maker to the Tools list below the game cards. Drop up to 10 Petz 4, Petz 5 or Reframed .pet files into the same scene with compact pet tabs (plus per-pet Hex breed, palette and texture files), preview animations and all species clips, add camera sway or a 360-degree spin, pick expressions and blinking, choose Transparent, Solid color, Playpen wallpaper, My picture or any classic Petz 4 or Petz 5 playscene background, drag and scale pets on the preview with optional ground shadows, and download animated GIFs, PNGs or JPEG XL (.jxl) pictures locally."
     },
     {
       "type": "fix",

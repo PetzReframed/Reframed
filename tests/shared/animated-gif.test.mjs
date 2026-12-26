@@ -217,4 +217,66 @@ test("handles completely transparent frames and validates arguments", () => {
   assert.throws(() => encodeAnimatedGif({ width: 4, height: 4, frames: [new Uint8ClampedArray(4)] }), TypeError);
   assert.throws(() => encodeAnimatedGif({ width: 4, height: 4, frames: [blank], delay: -1 }), RangeError);
   assert.throws(() => encodeAnimatedGif({ width: 4, height: 4, frames: [blank], transparent: "yes" }), TypeError);
+  assert.throws(() => encodeAnimatedGif({ width: 4, height: 4, frameCount: 0, renderFrame: () => {} }), TypeError);
+});
+
+test("streaming frameCount + renderFrame matches frames array and crops opaque dirty rects", () => {
+  const width = 20, height = 12;
+  const makeFrame = shift => {
+    const out = new Uint8ClampedArray(width * height * 4);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const at = (y * width + x) * 4;
+        const sprite = x >= 4 + shift && x < 7 + shift && y >= 3 && y < 6;
+        out[at] = sprite ? 220 : (x * 7) & 255;
+        out[at + 1] = sprite ? 40 : (y * 15) & 255;
+        out[at + 2] = sprite ? 40 : 120;
+        out[at + 3] = 255;
+      }
+    }
+    return out;
+  };
+  const frames = [makeFrame(0), makeFrame(1), makeFrame(1)];
+
+  const fromArray = encodeAnimatedGif({ width, height, frames, delay: 5, scale: 2, transparent: false });
+  const fromStream = encodeAnimatedGif({
+    width,
+    height,
+    frameCount: frames.length,
+    renderFrame: (index, out) => { out.set(frames[index]); },
+    delay: 5,
+    scale: 2,
+    transparent: false,
+  });
+  assert.deepEqual(fromStream.bytes, fromArray.bytes);
+
+  const decoded = decodeGif(fromStream.bytes);
+  assert.equal(decoded.width, width * 2);
+  assert.equal(decoded.height, height * 2);
+  assert.equal(decoded.frames.length, 3);
+  // Frame 0 covers full canvas; frame 1 crops to the changed sprite region; identical frame 2 crops to 1×1 unit (2×2 scaled).
+  assert.equal(decoded.frames[0].width, width * 2);
+  assert.equal(decoded.frames[0].height, height * 2);
+  assert.ok(decoded.frames[1].width < width * 2 && decoded.frames[1].height < height * 2);
+  assert.equal(decoded.frames[2].width, 2);
+  assert.equal(decoded.frames[2].height, 2);
+
+  // Compositing sub-frames onto a running canvas reproduces every pixel identically.
+  const canvas = new Uint8ClampedArray(decoded.width * decoded.height * 4);
+  for (let idx = 0; idx < decoded.frames.length; idx++) {
+    const f = decoded.frames[idx];
+    for (let y = 0; y < f.height; y++) {
+      const srcRow = y * f.width * 4;
+      const dstRow = ((f.top + y) * decoded.width + f.left) * 4;
+      canvas.set(f.rgba.subarray(srcRow, srcRow + f.width * 4), dstRow);
+    }
+    const expected = frames[idx];
+    for (let y = 0; y < decoded.height; y++) {
+      for (let x = 0; x < decoded.width; x++) {
+        const s = (Math.floor(y / 2) * width + Math.floor(x / 2)) * 4;
+        const d = (y * decoded.width + x) * 4;
+        assert.deepEqual([...canvas.subarray(d, d + 4)], [...expected.subarray(s, s + 4)]);
+      }
+    }
+  }
 });

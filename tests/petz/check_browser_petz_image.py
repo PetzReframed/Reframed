@@ -23,10 +23,12 @@ from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # noqa: F401
 
 from server.shared.crash_reports import CrashReportConfig
+import server.shared.server as shared_server
 from server.shared.server import PetzHTTPServer, handler_for
 
 ROOT = Path(__file__).resolve().parents[2]
 BUNDLE = Path(os.environ.get('PETZ_ASSETS_DIR') or ROOT / 'build' / 'resources' / 'petz') / 'native-application'
+RESTORED_ROOMS = Path(os.environ.get('PETZ_RESTORED_ROOMS_DIR') or ROOT / 'resources' / 'restored-rooms')
 
 
 def build_role_pets(directory: Path, *roles: str) -> list[Path]:
@@ -96,6 +98,9 @@ def count_gif_frames(data: bytes) -> tuple[int, int, int]:
 def run_check(out_dir: Path | None = None) -> None:
     if not (BUNDLE / 'manifest.json').is_file():
         raise SystemExit(f'Built native-application bundle required at {BUNDLE}')
+    has_restored = (RESTORED_ROOMS / 'rooms.json').is_file()
+    if has_restored:
+        shared_server.RESTORED_ROOM_ROOT = RESTORED_ROOMS
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
         cat_path, dog_path = build_role_pets(root, 'maleCat', 'maleDog')
@@ -231,6 +236,40 @@ def run_check(out_dir: Path | None = None) -> None:
                     scene_path = root / ('scene-' + scene_dl.suggested_filename)
                     scene_dl.save_as(str(scene_path))
                     assert read_png_dimensions(scene_path.read_bytes()) == (360, 260)
+
+                    # Verify Playpen wallpaper loads and renders cleanly.
+                    page.locator('#background').select_option('tile')
+                    page.wait_for_function(
+                        "() => document.getElementById('wallpaper').options.length > 1 && !document.getElementById('download').disabled",
+                        timeout=30000,
+                    )
+
+                    # Verify Petz 5 classic playscene (1024x768), Night variant, drag placement, and Playscene GIF download.
+                    page.locator('#background').select_option('playscene')
+                    page.wait_for_function(
+                        "() => document.getElementById('canvas').width === 1024 && document.getElementById('canvas').height === 768 && !document.getElementById('download').disabled",
+                        timeout=45000,
+                    )
+                    page.locator('#playscene-variant').select_option('night')
+                    page.wait_for_function(
+                        "() => !document.getElementById('download').disabled && document.getElementById('bg-status').textContent === ''",
+                        timeout=30000,
+                    )
+                    if has_restored:
+                        page.locator('#playscene').select_option('petz4:Family Room')
+                        page.wait_for_function(
+                            "() => document.getElementById('canvas').width === 1024 && document.getElementById('canvas').height === 768 && !document.getElementById('download').disabled && document.getElementById('bg-status').textContent === ''",
+                            timeout=45000,
+                        )
+                    page.locator('input[name="format"][value="gif"]').check()
+                    with page.expect_download(timeout=45000) as dl_room_gif:
+                        page.locator('#download').click()
+                    room_gif_dl = dl_room_gif.value
+                    room_gif_path = root / ('room-' + room_gif_dl.suggested_filename)
+                    room_gif_dl.save_as(str(room_gif_path))
+                    rw, rh, rframes = count_gif_frames(room_gif_path.read_bytes())
+                    assert (rw, rh) == (1024, 768), (rw, rh)
+                    assert rframes >= 16, rframes
 
                     if out_dir is not None:
                         out_dir.mkdir(parents=True, exist_ok=True)

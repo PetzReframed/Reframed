@@ -1,13 +1,20 @@
 // Page controller for Petz Image Maker (/tools/petz-image/).
-// Coordinates local multi-pet .pet + Hex file selection, dedicated per-pet
-// rendering workers, custom background image upload with interactive drag/move
-// placement, live playback, and local GIF, PNG, and JPEG XL (.jxl) downloads.
+// Coordinates up to 10 local .pet + Hex files managed via compact tabs, a shared
+// workspace worker, Playpen wallpapers, Petz 4/5 classic playscenes, custom picture
+// uploads, interactive drag/move placement, live playback, and GIF, PNG, and JXL downloads.
 
 import { PET_INSPECTION_MAX_BYTES } from "../pet-save.js";
 import { encodePhotoRgbaPng } from "../../shared/browser-photo-encoding.js";
 import { browserPictureJxlFile } from "../../shared/browser-picture-jxl.js";
 import { browserPictureKeeper } from "../../shared/browser-picture-keep.js";
-import { IMAGE_LIMITS, VIEW_PRESETS, degreesToTurn, turnToDegrees } from "./presets.js";
+import {
+  IMAGE_LIMITS,
+  PETZ4_PLAYSCENES,
+  PETZ5_PLAYSCENES,
+  VIEW_PRESETS,
+  degreesToTurn,
+  turnToDegrees,
+} from "./presets.js";
 import {
   compositeSceneFrame,
   computeAutoSceneBounds,
@@ -23,7 +30,15 @@ const drop = byId("drop");
 const petInput = byId("pet");
 const filenameLabel = byId("filename");
 const dropHint = byId("drop-hint");
+const petCountEl = byId("pet-count");
+const petBar = byId("pet-bar");
 const petList = byId("pet-list");
+const petBarMeta = byId("pet-bar-meta");
+const activePetLabel = byId("active-pet-label");
+const moveBackBtn = byId("move-back");
+const moveFrontBtn = byId("move-front");
+const clearPetsBtn = byId("clear-pets");
+
 const status = byId("status");
 const notice = byId("notice");
 const result = byId("result");
@@ -64,11 +79,18 @@ const blinkCheck = byId("blink");
 
 const backgroundSelect = byId("background");
 const bgColor = byId("bg-color");
+const wallpaperRow = byId("wallpaper-row");
+const wallpaperSelect = byId("wallpaper");
+const playsceneRow = byId("playscene-row");
+const playsceneSelect = byId("playscene");
+const playsceneVariantRow = byId("playscene-variant-row");
+const playsceneVariantSelect = byId("playscene-variant");
 const bgImageControls = byId("bg-image-controls");
 const bgImageInput = byId("bg-image");
 const bgImageName = byId("bg-image-name");
 const removeBgImage = byId("remove-bg-image");
 const bgImageStatus = byId("bg-image-status");
+const bgStatus = byId("bg-status");
 
 const placementBox = byId("placement");
 const petScaleInput = byId("pet-scale");
@@ -94,15 +116,29 @@ const irisesCheck = byId("irises");
 const transparentCheck = byId("transparent");
 const resetHex = byId("reset-hex");
 
+const VARIANT_LABELS = { day: "Day", night: "Night", rain: "Rain" };
+
 const pets = [];
+let worker = null;
+let requestSeq = 0;
 let nextPetId = 1;
 let activePetId = null;
+const pendingPortPayloads = new Map();
+
 let bgImage = null; // { name, width, height, rgba, hasAlpha, scaled }
+let wallpapers = null;
+let loadingWallpapers = false;
+let activePlayscene = null; // { key, width, height, rgba }
+let loadingPlaysceneKey = null;
+let playsceneRequestId = 0;
+const loadedPlayscenes = new Map();
+
 let encodeId = 0;
 let encoding = false;
-let encodeWorker = null;
-let sceneMetrics = null; // { width, height, originX, originY, frameCount, outputScale }
+let sceneMetrics = null;
 let lastHitBoxes = [];
+let previewBuffer = null;
+let previewImageData = null;
 let frameIndex = 0;
 let playing = true;
 let rafId = null;
@@ -114,8 +150,25 @@ const selectedFormat = () => document.querySelector('input[name="format"]:checke
 const delayCs = () => Math.max(IMAGE_LIMITS.minDelay, Math.min(IMAGE_LIMITS.maxDelay, Number(delayInput.value) || IMAGE_LIMITS.defaultDelay));
 const activePet = () => pets.find(entry => entry.id === activePetId) ?? null;
 const readyPets = () => pets.filter(entry => entry.render && !entry.error);
-const usingBgImage = () => backgroundSelect.value === "image" && bgImage !== null;
-const canMovePets = () => readyPets().length > 0 && (usingBgImage() || readyPets().length > 1);
+
+function activeWallpaper() {
+  if (backgroundSelect.value !== "tile" || !wallpapers?.length) return null;
+  return wallpapers.find(item => item.name === wallpaperSelect.value) ?? wallpapers[0];
+}
+
+function activeBackdrop() {
+  if (backgroundSelect.value === "playscene") return activePlayscene;
+  if (backgroundSelect.value === "image") return bgImage;
+  return null;
+}
+
+const usingFixedBackdrop = () => activeBackdrop() !== null;
+const canMovePets = () => readyPets().length > 0 && (usingFixedBackdrop() || readyPets().length > 1);
+
+function setBgStatus(text, isError = false) {
+  bgStatus.textContent = text;
+  bgStatus.classList.toggle("error", isError);
+}
 
 function showMessage(text, isError = false) {
   status.textContent = text;
@@ -166,17 +219,18 @@ function sceneLayers() {
     bounds: entry.render.bounds,
     x: entry.placement.x,
     y: entry.placement.y,
-    scale: usingBgImage() || readyPets().length > 1 ? entry.placement.scale : 1,
+    scale: usingFixedBackdrop() || readyPets().length > 1 ? entry.placement.scale : 1,
   }));
 }
 
 function computeSceneMetrics() {
   const layers = sceneLayers();
-  if (usingBgImage()) {
+  const backdrop = activeBackdrop();
+  if (backdrop) {
     const frameCount = layers.length ? computeSceneFrameCount(layers.map(l => l.shots.length)) : 1;
     return {
-      width: bgImage.width,
-      height: bgImage.height,
+      width: backdrop.width,
+      height: backdrop.height,
       originX: 0,
       originY: 0,
       frameCount,
@@ -200,8 +254,16 @@ function computeSceneMetrics() {
   };
 }
 
+function resolvedBackgroundMode() {
+  const mode = backgroundSelect.value;
+  if (mode === "playscene") return activePlayscene ? "playscene" : "transparent";
+  if (mode === "image") return bgImage ? "image" : "transparent";
+  if (mode === "tile") return activeWallpaper() ? "tile" : "transparent";
+  return mode;
+}
+
 function previewShadowMode() {
-  if (backgroundSelect.value !== "transparent") return "blend";
+  if (resolvedBackgroundMode() !== "transparent") return "blend";
   return selectedFormat() === "gif" ? "stipple" : "alpha";
 }
 
@@ -233,27 +295,32 @@ function drawSceneFrame(index) {
   const total = Math.max(1, sceneMetrics.frameCount);
   frameIndex = ((index % total) + total) % total;
   const layers = sceneLayers();
+  if (!previewBuffer || previewBuffer.length !== sceneMetrics.width * sceneMetrics.height * 4) {
+    previewBuffer = new Uint8ClampedArray(sceneMetrics.width * sceneMetrics.height * 4);
+    previewImageData = new ImageData(previewBuffer, sceneMetrics.width, sceneMetrics.height);
+  }
   const comp = compositeSceneFrame({
     width: sceneMetrics.width,
     height: sceneMetrics.height,
     originX: sceneMetrics.originX,
     originY: sceneMetrics.originY,
-    background: usingBgImage() ? "image" : backgroundSelect.value === "image" ? "transparent" : backgroundSelect.value,
+    background: resolvedBackgroundMode(),
     color: bgColor.value,
-    bgImage,
+    wallpaper: activeWallpaper(),
+    bgImage: activeBackdrop(),
     layers,
     frameIndex,
     shadow: shadowCheck.checked,
     shadowMode: previewShadowMode(),
     outputScale: 1,
+    out: previewBuffer,
   });
   lastHitBoxes = comp.hitBoxes;
   if (canvas.width !== comp.width || canvas.height !== comp.height) {
     canvas.width = comp.width;
     canvas.height = comp.height;
   }
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.putImageData(new ImageData(comp.rgba, comp.width, comp.height), 0, 0);
+  ctx.putImageData(previewImageData, 0, 0);
   if (canMovePets() && activePetId !== null) {
     const activeBox = comp.hitBoxes.find(item => item.id === activePetId);
     drawSelectionOutline(activeBox);
@@ -312,18 +379,19 @@ function updateFormatUi() {
 
 function updateDimensionsAndScale() {
   updateFormatUi();
-  scaleRow.hidden = usingBgImage();
+  const backdrop = activeBackdrop();
+  scaleRow.hidden = Boolean(backdrop);
   sceneMetrics = computeSceneMetrics();
   if (!sceneMetrics || !sceneMetrics.hasPets) {
-    dimensions.textContent = usingBgImage() ? `${bgImage.width} × ${bgImage.height} px` : "";
+    dimensions.textContent = backdrop ? `${backdrop.width} × ${backdrop.height} px` : "";
     download.disabled = true;
-    if (!usingBgImage()) {
+    if (!backdrop) {
       windowBox.style.removeProperty("--window-width");
       canvas.style.removeProperty("width");
       canvas.style.removeProperty("height");
     } else {
-      windowBox.style.setProperty("--window-width", Math.max(840, bgImage.width + 470) + "px");
-      canvas.style.width = bgImage.width + "px";
+      windowBox.style.setProperty("--window-width", Math.max(840, backdrop.width + 470) + "px");
+      canvas.style.width = backdrop.width + "px";
       canvas.style.removeProperty("height");
     }
     return;
@@ -347,20 +415,23 @@ function updateDimensionsAndScale() {
   const anyLoading = pets.some(entry => entry.loading);
   const tooLargeSide = outW > IMAGE_LIMITS.maxScaledSide || outH > IMAGE_LIMITS.maxScaledSide;
   const tooLargeJxl = fmt === "jxl" && outW * outH > IMAGE_LIMITS.maxJxlPixels;
-  const missingBg = backgroundSelect.value === "image" && !bgImage;
-  download.disabled = encoding || anyLoading || tooLargeSide || tooLargeJxl || missingBg;
+  const mode = backgroundSelect.value;
+  const bgMissing = (mode === "image" && !bgImage) ||
+    (mode === "tile" && !activeWallpaper()) ||
+    (mode === "playscene" && !activePlayscene);
+  download.disabled = encoding || anyLoading || tooLargeSide || tooLargeJxl || bgMissing;
   if (tooLargeJxl) {
     exportStatus.textContent = `At ${scale}×, JPEG XL is limited to 1 MP (1024 × 1024). Choose a smaller scale or PNG.`;
     exportStatus.classList.add("error");
   } else if (tooLargeSide) {
     exportStatus.textContent = `At ${scale}×, this image exceeds ${IMAGE_LIMITS.maxScaledSide} px. Choose a smaller scale.`;
     exportStatus.classList.add("error");
-  } else if (missingBg) {
-    exportStatus.textContent = "Choose a background image or switch Background to Transparent or Solid color.";
+  } else if (mode === "image" && !bgImage) {
+    exportStatus.textContent = "Choose a picture or switch Background to another option.";
     exportStatus.classList.remove("error");
   } else if (!encoding) {
     exportStatus.classList.remove("error");
-    if (exportStatus.textContent.startsWith("At ") || exportStatus.textContent.startsWith("Choose a background")) {
+    if (exportStatus.textContent.startsWith("At ") || exportStatus.textContent.startsWith("Choose a picture")) {
       exportStatus.textContent = "";
     }
   }
@@ -369,11 +440,13 @@ function updateDimensionsAndScale() {
 function collectNotices() {
   const notices = [];
   for (const entry of pets) {
-    for (const item of entry.render?.notices ?? entry.sessionInfo?.notices ?? []) notices.push(item);
+    for (const item of entry.render?.notices ?? entry.sessionInfo?.notices ?? []) {
+      notices.push(pets.length > 1 ? `${entry.name}: ${item}` : item);
+    }
     if (entry.render?.truncated) notices.push(`${entry.name}: clipped to ${IMAGE_LIMITS.maxFrames} frames.`);
   }
-  if (bgImage?.scaled) {
-    notices.push(`Background image was scaled to ${bgImage.width} × ${bgImage.height} px.`);
+  if (backgroundSelect.value === "image" && bgImage?.scaled) {
+    notices.push(`Background picture was scaled to ${bgImage.width} × ${bgImage.height} px.`);
   }
   showNotices(notices);
 }
@@ -381,7 +454,7 @@ function collectNotices() {
 function refreshScene() {
   syncPlacementControls();
   collectNotices();
-  if (!readyPets().length && !usingBgImage()) {
+  if (!readyPets().length && !usingFixedBackdrop()) {
     stopPlayback();
     sceneMetrics = null;
     lastHitBoxes = [];
@@ -400,68 +473,71 @@ function refreshScene() {
 }
 
 function updateDropText() {
-  if (!pets.length) {
-    filenameLabel.textContent = "Choose a .pet file…";
-    dropHint.textContent = "or drag one or more here";
-  } else if (pets.length >= IMAGE_LIMITS.maxPets) {
-    filenameLabel.textContent = `Maximum ${IMAGE_LIMITS.maxPets} pets loaded`;
-    dropHint.textContent = "Remove a pet below to add another.";
+  const count = pets.length;
+  petCountEl.textContent = count ? `${count} / ${IMAGE_LIMITS.maxPets}` : "Petz 4, Petz 5 or Reframed";
+  drop.classList.toggle("compact", count > 0);
+  const full = count >= IMAGE_LIMITS.maxPets;
+  drop.classList.toggle("full", full);
+  petInput.disabled = full;
+  if (!count) {
+    filenameLabel.textContent = "Choose .pet file(s)…";
+    dropHint.textContent = `or drag up to ${IMAGE_LIMITS.maxPets} files here`;
+  } else if (full) {
+    filenameLabel.textContent = `Maximum ${IMAGE_LIMITS.maxPets} pets reached`;
+    dropHint.textContent = "Remove a tab to add another pet.";
   } else {
-    filenameLabel.textContent = "+ Add another .pet file…";
-    dropHint.textContent = `${pets.length} of ${IMAGE_LIMITS.maxPets} pets loaded · drag more here`;
+    filenameLabel.textContent = "+ Add pet(s)…";
+    dropHint.textContent = `Drop .pet files (${IMAGE_LIMITS.maxPets - count} left)`;
   }
-  petInput.disabled = pets.length >= IMAGE_LIMITS.maxPets;
 }
 
 function renderPetList() {
   updateDropText();
-  petList.hidden = pets.length === 0;
+  petBar.hidden = pets.length === 0;
+  petBarMeta.hidden = pets.length < 2;
   petList.replaceChildren(...pets.map((entry, index) => {
+    const isSelected = entry.id === activePetId;
     const li = document.createElement("li");
     li.dataset.petId = String(entry.id);
-    if (entry.id === activePetId) li.classList.add("selected");
+    if (isSelected) li.classList.add("selected");
 
     const selectBtn = document.createElement("button");
     selectBtn.type = "button";
     selectBtn.className = "pet-select";
-    const badge = entry.error ? " (error)" : entry.loading ? " (loading…)" : "";
-    selectBtn.textContent = entry.name + badge;
-    selectBtn.title = entry.file.name;
+    selectBtn.setAttribute("role", "tab");
+    selectBtn.setAttribute("aria-selected", String(isSelected));
+    const badge = entry.error ? " (!)" : entry.loading ? "…" : "";
+    selectBtn.title = entry.sessionInfo
+      ? `${entry.file.name} (${entry.sessionInfo.species})`
+      : entry.file.name;
+    const num = document.createElement("span");
+    num.className = "pet-tab-num";
+    num.textContent = String(index + 1);
+    const label = document.createElement("span");
+    label.className = "pet-tab-name";
+    label.textContent = entry.name + badge;
+    selectBtn.append(num, label);
     selectBtn.onclick = () => selectActivePet(entry.id);
-
-    const actions = document.createElement("span");
-    actions.className = "pet-actions";
-    if (pets.length > 1) {
-      const backBtn = document.createElement("button");
-      backBtn.type = "button";
-      backBtn.textContent = "↓";
-      backBtn.title = "Send backward";
-      backBtn.setAttribute("aria-label", `Send ${entry.name} backward`);
-      backBtn.disabled = index === 0;
-      backBtn.onclick = () => movePetLayer(entry.id, -1);
-
-      const fwdBtn = document.createElement("button");
-      fwdBtn.type = "button";
-      fwdBtn.textContent = "↑";
-      fwdBtn.title = "Bring forward";
-      fwdBtn.setAttribute("aria-label", `Bring ${entry.name} forward`);
-      fwdBtn.disabled = index === pets.length - 1;
-      fwdBtn.onclick = () => movePetLayer(entry.id, 1);
-
-      actions.append(backBtn, fwdBtn);
-    }
 
     const removeBtn = document.createElement("button");
     removeBtn.type = "button";
+    removeBtn.className = "pet-remove";
     removeBtn.textContent = "×";
     removeBtn.title = `Remove ${entry.name}`;
     removeBtn.setAttribute("aria-label", `Remove ${entry.name}`);
     removeBtn.onclick = () => removePet(entry.id);
-    actions.append(removeBtn);
 
-    li.append(selectBtn, actions);
+    li.append(selectBtn, removeBtn);
     return li;
   }));
+
+  const currentIndex = pets.findIndex(entry => entry.id === activePetId);
+  const current = currentIndex >= 0 ? pets[currentIndex] : null;
+  if (current) {
+    activePetLabel.textContent = `Editing: ${current.name}`;
+    moveBackBtn.disabled = currentIndex <= 0;
+    moveFrontBtn.disabled = currentIndex < 0 || currentIndex >= pets.length - 1;
+  }
 }
 
 function movePetLayer(id, delta) {
@@ -480,14 +556,23 @@ function removePet(id) {
   const [removed] = pets.splice(index, 1);
   clearTimeout(removed.loadTimer);
   clearTimeout(removed.renderTimer);
-  if (removed.worker && removed.worker === encodeWorker) {
-    encoding = false;
-    encodeWorker = null;
-  }
-  removed.worker?.terminate();
+  worker?.postMessage({ type: "removePet", petId: removed.id });
   if (activePetId === id) {
     activePetId = pets[Math.min(index, pets.length - 1)]?.id ?? null;
   }
+  renderPetList();
+  syncControlsFromActivePet();
+  refreshScene();
+}
+
+function clearAllPets() {
+  for (const entry of pets) {
+    clearTimeout(entry.loadTimer);
+    clearTimeout(entry.renderTimer);
+    worker?.postMessage({ type: "removePet", petId: entry.id });
+  }
+  pets.length = 0;
+  activePetId = null;
   renderPetList();
   syncControlsFromActivePet();
   refreshScene();
@@ -536,11 +621,83 @@ function syncExpressionControls() {
   blinkCheck.disabled = expressionSelect.value === "closed";
 }
 
+function populatePlayscenes() {
+  const p5Group = document.createElement("optgroup");
+  p5Group.label = "Petz 5";
+  for (const room of PETZ5_PLAYSCENES) {
+    p5Group.append(new Option(room.label, `petz5:${room.id}`));
+  }
+  const p4Group = document.createElement("optgroup");
+  p4Group.label = "Petz 4";
+  for (const room of PETZ4_PLAYSCENES) {
+    p4Group.append(new Option(room.label, `petz4:${room.id}`));
+  }
+  playsceneSelect.replaceChildren(p5Group, p4Group);
+  playsceneSelect.value = "petz5:family";
+}
+
+function selectedPlaysceneSpec() {
+  const raw = playsceneSelect.value || "petz5:family";
+  const sep = raw.indexOf(":");
+  const set = raw.slice(0, sep);
+  const id = raw.slice(sep + 1);
+  if (set === "petz5") {
+    const entry = PETZ5_PLAYSCENES.find(item => item.id === id) ?? PETZ5_PLAYSCENES[0];
+    const variants = Object.keys(entry.variants);
+    const variant = variants.includes(playsceneVariantSelect.value) ? playsceneVariantSelect.value : "day";
+    return { set: "petz5", id: entry.id, variant, variants };
+  }
+  const entry = PETZ4_PLAYSCENES.find(item => item.id === id) ?? PETZ4_PLAYSCENES[0];
+  return { set: "petz4", id: entry.id, variant: "day", variants: ["day"] };
+}
+
+function syncPlaysceneVariants() {
+  const { variants, variant } = selectedPlaysceneSpec();
+  playsceneVariantRow.hidden = variants.length <= 1;
+  playsceneVariantSelect.replaceChildren(...variants.map(key => new Option(VARIANT_LABELS[key] ?? key, key)));
+  playsceneVariantSelect.value = variant;
+}
+
+function ensureSelectedPlayscene() {
+  const { set, id, variant } = selectedPlaysceneSpec();
+  const key = `${set}:${id}:${variant}`;
+  if (loadedPlayscenes.has(key)) {
+    const previous = activePlayscene;
+    activePlayscene = loadedPlayscenes.get(key);
+    setBgStatus("");
+    if (!previous || previous.width !== activePlayscene.width || previous.height !== activePlayscene.height) {
+      arrangePetsForBackground("playscene");
+    }
+    refreshScene();
+    return;
+  }
+  if (loadingPlaysceneKey === key) return;
+  loadingPlaysceneKey = key;
+  setBgStatus("Loading playscene…");
+  playsceneRequestId = ++requestSeq;
+  ensureWorker().postMessage({ type: "loadPlayscene", id: playsceneRequestId, set, sceneId: id, variant });
+  updateDimensionsAndScale();
+}
+
 function syncBackgroundControls() {
   const mode = backgroundSelect.value;
   bgColor.hidden = mode !== "solid";
+  wallpaperRow.hidden = mode !== "tile" || !wallpapers?.length;
+  playsceneRow.hidden = mode !== "playscene";
   bgImageControls.hidden = mode !== "image";
   stage.classList.toggle("transparent", mode === "transparent" || (mode === "image" && (!bgImage || bgImage.hasAlpha)));
+  if (mode === "tile" && !wallpapers) {
+    setBgStatus("Loading wallpapers…");
+    if (!loadingWallpapers) {
+      loadingWallpapers = true;
+      ensureWorker().postMessage({ type: "loadWallpapers", id: ++requestSeq });
+    }
+  } else if (mode === "playscene") {
+    syncPlaysceneVariants();
+    ensureSelectedPlayscene();
+  } else {
+    setBgStatus("");
+  }
 }
 
 function syncPlacementControls() {
@@ -548,11 +705,12 @@ function syncPlacementControls() {
   const visible = canMovePets() && Boolean(entry?.render);
   placementBox.hidden = !visible;
   if (!visible) return;
-  if (usingBgImage()) {
+  const backdrop = activeBackdrop();
+  if (backdrop) {
     petXInput.min = "0";
-    petXInput.max = String(bgImage.width);
+    petXInput.max = String(backdrop.width);
     petYInput.min = "0";
-    petYInput.max = String(bgImage.height + Math.round((entry.render.height * entry.placement.scale) / 2));
+    petYInput.max = String(backdrop.height + Math.round((entry.render.height * entry.placement.scale) / 2));
   } else {
     const xBound = Math.max(400, Math.abs(Math.round(entry.placement.x)) + 100);
     const yBound = Math.max(250, Math.abs(Math.round(entry.placement.y)) + 100);
@@ -710,20 +868,21 @@ function renderOptionsFor(entry) {
 }
 
 function requestPetRender(entry, debounceMs = 0) {
-  if (!entry?.worker || !entry.sessionInfo) return;
+  if (!entry?.sessionInfo) return;
   clearTimeout(entry.renderTimer);
   const run = () => {
     const options = renderOptionsFor(entry);
     if (!options) return;
-    entry.requestId++;
+    const id = ++requestSeq;
+    entry.renderId = id;
     entry.loading = true;
     entry.statusText = `Rendering ${entry.name}…`;
     exportStatus.textContent = "";
     exportStatus.classList.remove("error");
     download.disabled = true;
     renderPetList();
-    if (!readyPets().length && !usingBgImage()) showMessage("Rendering frames…");
-    entry.worker.postMessage({ type: "render", id: entry.requestId, options });
+    if (!readyPets().length && !usingFixedBackdrop()) showMessage("Rendering frames…");
+    ensureWorker().postMessage({ type: "renderPet", id, petId: entry.id, options });
   };
   if (debounceMs > 0) entry.renderTimer = setTimeout(run, debounceMs);
   else run();
@@ -731,12 +890,16 @@ function requestPetRender(entry, debounceMs = 0) {
 
 function placePetInitially(entry) {
   if (!entry.render) return;
-  if (usingBgImage()) {
+  const backdrop = activeBackdrop();
+  if (backdrop) {
     const count = Math.max(1, pets.length);
     const index = Math.max(0, pets.findIndex(item => item.id === entry.id));
-    entry.placement.scale = suggestPetScale(entry.render.height, bgImage.width, bgImage.height);
-    entry.placement.x = Math.round(((index + 1) / (count + 1)) * bgImage.width);
-    entry.placement.y = Math.round(bgImage.height * 0.82);
+    entry.placement.scale = backgroundSelect.value === "playscene"
+      ? 1
+      : suggestPetScale(entry.render.height, backdrop.width, backdrop.height);
+    entry.placement.x = Math.round(((index + 1) / (count + 1)) * backdrop.width);
+    entry.placement.y = Math.round(backdrop.height * 0.82);
+    entry.placement.mode = backgroundSelect.value;
     entry.placement.placed = true;
     return;
   }
@@ -745,6 +908,7 @@ function placePetInitially(entry) {
     entry.placement.x = 0;
     entry.placement.y = 0;
     entry.placement.scale = 1;
+    entry.placement.mode = "auto";
     entry.placement.placed = true;
     return;
   }
@@ -756,17 +920,22 @@ function placePetInitially(entry) {
   entry.placement.scale = 1;
   entry.placement.x = Math.round(rightEdge + entry.render.width / 2 + 12);
   entry.placement.y = 0;
+  entry.placement.mode = "auto";
   entry.placement.placed = true;
 }
 
-function arrangePetsForBackground() {
+function arrangePetsForBackground(targetMode = backgroundSelect.value) {
   const ready = readyPets();
   if (!ready.length) return;
-  if (usingBgImage()) {
+  const backdrop = activeBackdrop();
+  if (backdrop) {
     ready.forEach((entry, index) => {
-      entry.placement.scale = suggestPetScale(entry.render.height, bgImage.width, bgImage.height);
-      entry.placement.x = Math.round(((index + 1) / (ready.length + 1)) * bgImage.width);
-      entry.placement.y = Math.round(bgImage.height * 0.82);
+      entry.placement.scale = targetMode === "playscene"
+        ? 1
+        : suggestPetScale(entry.render.height, backdrop.width, backdrop.height);
+      entry.placement.x = Math.round(((index + 1) / (ready.length + 1)) * backdrop.width);
+      entry.placement.y = Math.round(backdrop.height * 0.82);
+      entry.placement.mode = targetMode;
       entry.placement.placed = true;
     });
   } else {
@@ -775,54 +944,55 @@ function arrangePetsForBackground() {
       entry.placement.scale = 1;
       entry.placement.x = index === 0 ? 0 : Math.round(cursor + entry.render.width / 2 + 12);
       entry.placement.y = 0;
+      entry.placement.mode = "auto";
       cursor = entry.placement.x + entry.render.width / 2;
       entry.placement.placed = true;
     });
   }
 }
 
-function startPetWorker(entry) {
-  const current = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
-  entry.worker = current;
-  current.onerror = () => {
-    if (entry.worker !== current) return;
-    current.terminate();
-    entry.worker = null;
-    entry.sessionInfo = null;
-    entry.loading = false;
-    entry.error = "Petz Image Maker didn’t start. Try reloading the page.";
+function ensureWorker() {
+  if (worker) return worker;
+  const instance = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
+  worker = instance;
+  instance.onerror = () => {
+    if (worker !== instance) return;
+    instance.terminate();
+    worker = null;
+    pendingPortPayloads.clear();
+    loadingWallpapers = false;
+    loadingPlaysceneKey = null;
+    encoding = false;
+    for (const entry of pets) {
+      entry.loading = false;
+      entry.sessionInfo = null;
+      entry.error = "Petz Image Maker didn’t start. Try reloading the page.";
+    }
     renderPetList();
-    if (entry.id === activePetId) syncControlsFromActivePet();
+    syncControlsFromActivePet();
     refreshScene();
   };
-  const selection = {
-    file: entry.file,
-    options: {
-      breed: entry.hex.breed ?? undefined,
-      palette: entry.hex.palette ?? undefined,
-      textures: entry.hex.textures,
-      texturedIrises: entry.hex.texturedIrises,
-      enableTransparency: entry.hex.enableTransparency,
-    },
-  };
-  current.onmessage = ({ data }) => {
-    if (entry.worker !== current) {
+  instance.onmessage = ({ data }) => {
+    if (worker !== instance) {
       data?.port?.close?.();
       return;
     }
-    if (data.type === "request") {
-      data.port.postMessage(selection);
+    if (data.type === "petRequest") {
+      const payload = pendingPortPayloads.get(data.id);
+      pendingPortPayloads.delete(data.id);
+      if (payload) data.port.postMessage(payload);
       data.port.close();
       return;
     }
-    if (data.type === "status") {
-      entry.statusText = data.message;
-      if (!readyPets().length && !usingBgImage()) showMessage(data.message);
+    if (data.type === "petStatus") {
+      const entry = pets.find(item => item.id === data.petId);
+      if (entry) entry.statusText = data.message;
+      if (!readyPets().length && !usingFixedBackdrop()) showMessage(data.message);
       return;
     }
-    if (data.type === "error") {
-      current.terminate();
-      entry.worker = null;
+    if (data.type === "petError") {
+      const entry = pets.find(item => item.id === data.petId);
+      if (!entry || entry.loadId !== data.id) return;
       entry.sessionInfo = null;
       entry.render = null;
       entry.loading = false;
@@ -832,10 +1002,13 @@ function startPetWorker(entry) {
       refreshScene();
       return;
     }
-    if (data.type === "ready") {
+    if (data.type === "petReady") {
+      const entry = pets.find(item => item.id === data.petId);
+      if (!entry || entry.loadId !== data.id) return;
       entry.sessionInfo = data;
       entry.standingSet = null;
       entry.error = null;
+      if (data.name?.trim()) entry.name = data.name.trim();
       if (!entry.anim.presetId) {
         const first = data.presets[0];
         entry.anim.presetId = first.id;
@@ -843,11 +1016,14 @@ function startPetWorker(entry) {
         entry.anim.inPlace = Boolean(first?.inPlace);
         applyViewPresetAngles(entry);
       }
+      renderPetList();
       if (entry.id === activePetId) syncControlsFromActivePet();
       requestPetRender(entry, 0);
       return;
     }
     if (data.type === "standingLoops") {
+      const entry = pets.find(item => item.id === data.petId);
+      if (!entry) return;
       entry.standingSet = new Set(data.clips);
       if (entry.id === activePetId) {
         populateClipList(entry, entry.anim.clip);
@@ -855,22 +1031,75 @@ function startPetWorker(entry) {
       }
       return;
     }
-    if (data.type === "rendered") {
-      if (data.id !== entry.requestId) return;
+    if (data.type === "petRendered") {
+      const entry = pets.find(item => item.id === data.petId);
+      if (!entry || entry.renderId !== data.id) return;
       entry.loading = false;
       entry.error = null;
       entry.render = data;
       if (!entry.placement.placed) placePetInitially(entry);
       renderPetList();
       if (entry.id === activePetId) syncPlacementControls();
-      frameIndex = 0;
+      if (readyPets().length === 1) frameIndex = 0;
       refreshScene();
+      return;
+    }
+    if (data.type === "wallpapers") {
+      loadingWallpapers = false;
+      wallpapers = data.wallpapers;
+      wallpaperSelect.replaceChildren(...wallpapers.map(row => new Option(row.name, row.name)));
+      wallpaperSelect.value = "Paw Print";
+      if (wallpaperSelect.selectedIndex < 0 && wallpapers.length) wallpaperSelect.selectedIndex = 0;
+      if (backgroundSelect.value === "tile") {
+        setBgStatus("");
+        wallpaperRow.hidden = false;
+        refreshScene();
+      }
+      return;
+    }
+    if (data.type === "wallpapersError") {
+      loadingWallpapers = false;
+      if (backgroundSelect.value === "tile") {
+        setBgStatus(data.message, true);
+        backgroundSelect.value = "transparent";
+        syncBackgroundControls();
+        refreshScene();
+      }
+      return;
+    }
+    if (data.type === "playscene") {
+      const decoded = { key: data.key, width: data.width, height: data.height, rgba: data.rgba };
+      loadedPlayscenes.set(data.key, decoded);
+      while (loadedPlayscenes.size > 4) {
+        loadedPlayscenes.delete(loadedPlayscenes.keys().next().value);
+      }
+      if (data.id !== playsceneRequestId) return;
+      const previous = activePlayscene;
+      loadingPlaysceneKey = null;
+      activePlayscene = decoded;
+      if (backgroundSelect.value === "playscene") {
+        setBgStatus("");
+        const needArrange = !previous ||
+          previous.width !== decoded.width ||
+          previous.height !== decoded.height ||
+          readyPets().some(p => p.placement.mode !== "playscene");
+        if (needArrange) arrangePetsForBackground("playscene");
+        refreshScene();
+      }
+      return;
+    }
+    if (data.type === "playsceneError") {
+      if (data.id !== playsceneRequestId) return;
+      loadingPlaysceneKey = null;
+      if (backgroundSelect.value === "playscene") {
+        setBgStatus(data.message, true);
+        updateDimensionsAndScale();
+      }
       return;
     }
     if (data.type === "encoded") {
       if (data.id !== encodeId) return;
       encoding = false;
-      encodeWorker = null;
       updateDimensionsAndScale();
       const filename = `${exportStem()}.gif`;
       triggerDownload(new Blob([data.bytes], { type: "image/gif" }), filename);
@@ -884,11 +1113,13 @@ function startPetWorker(entry) {
     if (data.type === "renderError") {
       if (data.id === encodeId && encoding) {
         encoding = false;
-        encodeWorker = null;
         updateDimensionsAndScale();
         exportStatus.textContent = data.message;
         exportStatus.classList.add("error");
-      } else if (data.id === entry.requestId) {
+        return;
+      }
+      const entry = pets.find(item => item.id === data.petId);
+      if (entry && entry.renderId === data.id) {
         entry.loading = false;
         entry.render = null;
         entry.error = data.message;
@@ -897,14 +1128,29 @@ function startPetWorker(entry) {
       }
     }
   };
+  return instance;
+}
+
+function sendPetToWorker(entry) {
+  const id = ++requestSeq;
+  entry.loadId = id;
+  pendingPortPayloads.set(id, {
+    file: entry.file,
+    options: {
+      breed: entry.hex.breed ?? undefined,
+      palette: entry.hex.palette ?? undefined,
+      textures: [...entry.hex.textures],
+      texturedIrises: entry.hex.texturedIrises,
+      enableTransparency: entry.hex.enableTransparency,
+    },
+  });
+  ensureWorker().postMessage({ type: "addPet", id, petId: entry.id });
 }
 
 function rebuildPet(entry) {
   if (!entry) return;
   clearTimeout(entry.loadTimer);
   clearTimeout(entry.renderTimer);
-  entry.worker?.terminate();
-  entry.worker = null;
   entry.sessionInfo = null;
   entry.render = null;
   entry.error = null;
@@ -920,7 +1166,7 @@ function rebuildPet(entry) {
     entry.loading = false;
     entry.error = "Choose a .pet file no larger than 16 MB.";
   } else {
-    entry.loadTimer = setTimeout(() => startPetWorker(entry), 120);
+    entry.loadTimer = setTimeout(() => sendPetToWorker(entry), 60);
   }
   renderPetList();
   if (entry.id === activePetId) syncControlsFromActivePet();
@@ -937,10 +1183,10 @@ function addPets(fileList) {
       id: nextPetId++,
       file,
       name: file.name.replace(/\.pet$/i, "") || "Pet",
-      worker: null,
       loadTimer: null,
       renderTimer: null,
-      requestId: 0,
+      loadId: 0,
+      renderId: 0,
       sessionInfo: null,
       standingSet: null,
       loading: true,
@@ -964,7 +1210,7 @@ function addPets(fileList) {
         expression: "portrait",
         blink: true,
       },
-      placement: { x: 0, y: 0, scale: 1, placed: false },
+      placement: { x: 0, y: 0, scale: 1, mode: "auto", placed: false },
     };
     pets.push(entry);
     lastAdded = entry;
@@ -1031,7 +1277,7 @@ async function decodeUploadedImage(file) {
 
 async function selectBackgroundImage(file) {
   if (!file) return;
-  bgImageStatus.textContent = "Loading background image…";
+  bgImageStatus.textContent = "Loading background picture…";
   bgImageStatus.classList.remove("error");
   bgImageStatus.hidden = false;
   try {
@@ -1041,10 +1287,10 @@ async function selectBackgroundImage(file) {
     bgImageStatus.hidden = true;
     backgroundSelect.value = "image";
     syncBackgroundControls();
-    arrangePetsForBackground();
+    arrangePetsForBackground("image");
     refreshScene();
   } catch (error) {
-    bgImageStatus.textContent = error?.message || "Couldn’t open that image. Try a PNG, JPEG, BMP or JPEG XL file.";
+    bgImageStatus.textContent = error?.message || "Couldn’t open that picture. Try a PNG, JPEG, WebP, BMP or JPEG XL file.";
     bgImageStatus.classList.add("error");
     bgImageStatus.hidden = false;
   }
@@ -1108,9 +1354,10 @@ canvas.addEventListener("pointermove", event => {
   if (!entry) return;
   let nx = Math.round(dragState.startX + (event.clientX - dragState.startClientX) * dragState.scaleX);
   let ny = Math.round(dragState.startY + (event.clientY - dragState.startClientY) * dragState.scaleY);
-  if (usingBgImage()) {
-    nx = Math.max(0, Math.min(bgImage.width, nx));
-    ny = Math.max(0, Math.min(bgImage.height + Math.round((entry.render.height * entry.placement.scale) / 2), ny));
+  const backdrop = activeBackdrop();
+  if (backdrop) {
+    nx = Math.max(0, Math.min(backdrop.width, nx));
+    ny = Math.max(0, Math.min(backdrop.height + Math.round((entry.render.height * entry.placement.scale) / 2), ny));
   }
   entry.placement.x = nx;
   entry.placement.y = ny;
@@ -1132,13 +1379,21 @@ petInput.onchange = event => {
   addPets(event.target.files);
   event.target.value = "";
 };
-drop.ondragover = event => { event.preventDefault(); drop.classList.add("over"); };
+drop.ondragover = event => {
+  if (pets.length >= IMAGE_LIMITS.maxPets) return;
+  event.preventDefault();
+  drop.classList.add("over");
+};
 drop.ondragleave = () => drop.classList.remove("over");
 drop.ondrop = event => {
   event.preventDefault();
   drop.classList.remove("over");
   addPets(event.dataTransfer.files);
 };
+
+moveBackBtn.onclick = () => { if (activePetId !== null) movePetLayer(activePetId, -1); };
+moveFrontBtn.onclick = () => { if (activePetId !== null) movePetLayer(activePetId, 1); };
+clearPetsBtn.onclick = clearAllPets;
 
 hexRows[0].remove.onclick = () => {
   const entry = activePet();
@@ -1244,8 +1499,8 @@ standingOnly.onchange = () => {
   const entry = activePet();
   if (!entry) return;
   entry.anim.standingOnly = standingOnly.checked;
-  if (entry.anim.standingOnly && !entry.standingSet && entry.worker && entry.sessionInfo) {
-    entry.worker.postMessage({ type: "standingLoops", id: ++entry.requestId });
+  if (entry.anim.standingOnly && !entry.standingSet && entry.sessionInfo) {
+    ensureWorker().postMessage({ type: "standingLoops", id: ++requestSeq, petId: entry.id });
     return;
   }
   populateClipList(entry);
@@ -1309,26 +1564,41 @@ blinkCheck.onchange = () => {
 };
 
 backgroundSelect.onchange = () => {
+  const mode = backgroundSelect.value;
   syncBackgroundControls();
-  if (backgroundSelect.value === "image" && bgImage) arrangePetsForBackground();
-  else if (backgroundSelect.value !== "image") arrangePetsForBackground();
+  if (mode === "playscene" && activePlayscene) {
+    arrangePetsForBackground("playscene");
+  } else if (mode === "image" && bgImage) {
+    arrangePetsForBackground("image");
+  } else if (mode !== "playscene" && mode !== "image") {
+    if (readyPets().some(p => p.placement.mode !== "auto")) arrangePetsForBackground("auto");
+  }
   refreshScene();
 };
 bgColor.oninput = () => {
   if (sceneMetrics) drawSceneFrame(frameIndex);
 };
+wallpaperSelect.onchange = () => {
+  if (sceneMetrics) drawSceneFrame(frameIndex);
+};
+playsceneSelect.onchange = () => {
+  syncPlaysceneVariants();
+  ensureSelectedPlayscene();
+};
+playsceneVariantSelect.onchange = () => ensureSelectedPlayscene();
+
 bgImageInput.onchange = event => {
   void selectBackgroundImage(event.target.files[0]);
   event.target.value = "";
 };
 removeBgImage.onclick = () => {
   bgImage = null;
-  bgImageName.textContent = "PNG, JPEG, BMP or JPEG XL";
+  bgImageName.textContent = "PNG, JPEG, WebP, BMP or JPEG XL";
   removeBgImage.hidden = true;
   bgImageStatus.hidden = true;
   if (backgroundSelect.value === "image") backgroundSelect.value = "transparent";
   syncBackgroundControls();
-  arrangePetsForBackground();
+  arrangePetsForBackground("auto");
   refreshScene();
 };
 
@@ -1358,9 +1628,10 @@ petYInput.oninput = () => {
 centerPetButton.onclick = () => {
   const entry = activePet();
   if (!entry) return;
-  if (usingBgImage()) {
-    entry.placement.x = Math.round(bgImage.width / 2);
-    entry.placement.y = Math.round(bgImage.height * 0.82);
+  const backdrop = activeBackdrop();
+  if (backdrop) {
+    entry.placement.x = Math.round(backdrop.width / 2);
+    entry.placement.y = Math.round(backdrop.height * 0.82);
   } else {
     entry.placement.x = 0;
     entry.placement.y = 0;
@@ -1418,7 +1689,9 @@ download.onclick = async () => {
   exportStatus.classList.remove("error");
 
   const layers = sceneLayers();
-  const bgMode = usingBgImage() ? "image" : backgroundSelect.value;
+  const bgMode = resolvedBackgroundMode();
+  const backdrop = activeBackdrop();
+  const wallpaper = activeWallpaper();
 
   if (fmt === "png" || fmt === "jxl") {
     exportStatus.textContent = fmt === "jxl" ? "Encoding JPEG XL…" : "Encoding PNG…";
@@ -1430,7 +1703,8 @@ download.onclick = async () => {
         originY: sceneMetrics.originY,
         background: bgMode,
         color: bgColor.value,
-        bgImage,
+        wallpaper,
+        bgImage: backdrop,
         layers,
         frameIndex,
         shadow: shadowCheck.checked,
@@ -1470,41 +1744,33 @@ download.onclick = async () => {
     return;
   }
 
-  const encoderWorker = (activePet()?.worker) ?? loaded[0].worker;
-  if (!encoderWorker) {
-    encoding = false;
-    updateDimensionsAndScale();
-    return;
-  }
-  encodeWorker = encoderWorker;
   exportStatus.textContent = "Encoding GIF…";
   const transparent = bgMode === "transparent" || Boolean(bgMode === "image" && bgImage?.hasAlpha);
-  const frames = [];
-  for (let i = 0; i < sceneMetrics.frameCount; i++) {
-    const comp = compositeSceneFrame({
+  const playSpec = bgMode === "playscene" ? selectedPlaysceneSpec() : null;
+  const photoCopy = bgMode === "image" && bgImage
+    ? { width: bgImage.width, height: bgImage.height, rgba: bgImage.rgba.slice() }
+    : null;
+  const transfers = photoCopy ? [photoCopy.rgba.buffer] : [];
+  ensureWorker().postMessage({
+    type: "encodeGif",
+    id: currentEncode,
+    options: {
       width: sceneMetrics.width,
       height: sceneMetrics.height,
       originX: sceneMetrics.originX,
       originY: sceneMetrics.originY,
       background: bgMode,
       color: bgColor.value,
-      bgImage,
-      layers,
-      frameIndex: i,
+      wallpaperName: bgMode === "tile" ? wallpaper?.name ?? null : null,
+      playsceneKey: playSpec ? `${playSpec.set}:${playSpec.id}:${playSpec.variant}` : null,
+      playsceneSet: playSpec?.set ?? null,
+      playsceneId: playSpec?.id ?? null,
+      playsceneVariant: playSpec?.variant ?? null,
+      bgImage: photoCopy,
+      layers: layers.map(layer => ({ id: layer.id, x: layer.x, y: layer.y, scale: layer.scale })),
+      frameCount: sceneMetrics.frameCount,
       shadow: shadowCheck.checked,
       shadowMode: bgMode === "transparent" ? "stipple" : "blend",
-      outputScale: 1,
-    });
-    frames.push(comp.rgba);
-  }
-  const transfers = frames.map(frame => frame.buffer);
-  encoderWorker.postMessage({
-    type: "encodeGif",
-    id: currentEncode,
-    options: {
-      width: sceneMetrics.width,
-      height: sceneMetrics.height,
-      frames,
       delay: delayCs(),
       scale: sceneMetrics.exportScale,
       transparent,
@@ -1512,9 +1778,10 @@ download.onclick = async () => {
   }, transfers);
 };
 
+populatePlayscenes();
 syncAngleOutputs();
 syncBackgroundControls();
 syncExpressionControls();
 updateDelayLabel();
 updateFormatUi();
-updateDropText();
+renderPetList();

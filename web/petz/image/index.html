@@ -23,13 +23,23 @@
     </header>
     <div class="workspace">
       <section class="options">
-        <h2>Your pets <span>Petz&nbsp;4, Petz&nbsp;5 or Reframed</span></h2>
+        <h2>Your pets <span id="pet-count">Petz&nbsp;4, Petz&nbsp;5 or Reframed</span></h2>
         <label id="drop">
           <input id="pet" type="file" accept=".pet" multiple>
-          <strong id="filename">Choose a .pet file…</strong>
-          <span id="drop-hint">or drag one or more here</span>
+          <strong id="filename">Choose .pet file(s)…</strong>
+          <span id="drop-hint">or drag up to 10 files here</span>
         </label>
-        <ul id="pet-list" aria-label="Loaded pets" hidden></ul>
+        <div id="pet-bar" hidden>
+          <ul id="pet-list" class="pet-tabs" role="tablist" aria-label="Loaded pets"></ul>
+          <div id="pet-bar-meta" class="pet-bar-meta" hidden>
+            <span id="active-pet-label"></span>
+            <span class="pet-bar-actions">
+              <button type="button" id="move-back" title="Send selected pet backward" aria-label="Send selected pet backward">↓</button>
+              <button type="button" id="move-front" title="Bring selected pet forward" aria-label="Bring selected pet forward">↑</button>
+              <button type="button" id="clear-pets" class="link-button">Clear all</button>
+            </span>
+          </div>
+        </div>
         <details id="hex">
           <summary>Hex options <span id="hex-scope">Breed, palette &amp; textures</span></summary>
           <div class="file">
@@ -137,19 +147,36 @@
               <select id="background">
                 <option value="transparent" selected>Transparent</option>
                 <option value="solid">Solid color</option>
-                <option value="image">Upload own image</option>
+                <option value="tile">Playpen wallpaper</option>
+                <option value="playscene">Playscene</option>
+                <option value="image">My picture</option>
               </select>
               <input id="bg-color" type="color" value="#d3e7ff" aria-label="Background color" hidden>
             </div>
           </div>
+          <div id="wallpaper-row" class="field-row" hidden>
+            <label for="wallpaper">Wallpaper</label>
+            <select id="wallpaper" aria-label="Playpen wallpaper"></select>
+          </div>
+          <div id="playscene-row" class="playscene-controls" hidden>
+            <div class="field-row">
+              <label for="playscene">Room</label>
+              <select id="playscene" aria-label="Playscene room"></select>
+            </div>
+            <div id="playscene-variant-row" class="field-row" hidden>
+              <label for="playscene-variant">Time</label>
+              <select id="playscene-variant" aria-label="Playscene time or weather"></select>
+            </div>
+          </div>
           <div id="bg-image-controls" class="bg-image-controls" hidden>
             <div class="bg-image-row">
-              <label class="button">Choose image…<input id="bg-image" type="file" accept="image/png,image/jpeg,image/bmp,.jxl"></label>
-              <span id="bg-image-name">PNG, JPEG, BMP or JPEG XL</span>
+              <label class="button">Choose image…<input id="bg-image" type="file" accept="image/png,image/jpeg,image/webp,image/bmp,.jxl"></label>
+              <span id="bg-image-name">PNG, JPEG, WebP, BMP or JPEG XL</span>
               <button type="button" id="remove-bg-image" aria-label="Remove background image" hidden>×</button>
             </div>
             <p id="bg-image-status" role="status" hidden></p>
           </div>
+          <p id="bg-status" role="status"></p>
           <div id="placement" class="placement" hidden>
             <p class="placement-hint">Drag pets on the preview to position them.</p>
             <div class="slider-row">
@@ -231,7 +258,7 @@
       </div>
       <details>
         <summary>About Petz Image Maker</summary>
-        <p>Your .pet files, family trees, hex files and uploaded background image stay on your device. Only the finished image is saved when you download.</p>
+        <p>Your .pet files, family trees, hex files and custom pictures stay on your device. Only the finished image is saved when you download.</p>
         <p>Petz Image Maker doesn’t include clothes or sound.</p>
       </details>
     </section>

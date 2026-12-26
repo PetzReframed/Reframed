@@ -36,19 +36,21 @@ test("Petz Image Maker page is CSP-clean and loads only local assets", () => {
   assert.match(css, /image-rendering:\s*pixelated/);
 });
 
-test("Petz Image Maker exposes multi-pet, background upload, placement, and GIF/PNG/JXL download controls", () => {
+test("Petz Image Maker exposes multi-pet tabs, wallpapers, playscenes, background upload, placement, and GIF/PNG/JXL download controls", () => {
   const ids = new Set(tags(html).map(e => e.attributes.id).filter(Boolean));
   for (const required of [
-    "pet", "pet-list", "breed", "palette", "textures", "irises", "transparent", "reset-hex",
+    "pet", "pet-count", "pet-bar", "pet-list", "active-pet-label", "move-back", "move-front", "clear-pets",
+    "breed", "palette", "textures", "irises", "transparent", "reset-hex",
     "preset", "clip-search", "standing-only", "clip-list", "in-place",
     "view", "motion", "yaw", "pitch", "roll", "reset-angles", "expression", "blink",
-    "background", "bg-color", "bg-image", "remove-bg-image",
+    "background", "bg-color", "wallpaper", "playscene", "playscene-variant", "bg-image", "remove-bg-image",
     "placement", "pet-scale", "pet-x", "pet-y", "center-pet",
     "scale", "speed-preset", "delay", "shadow",
     "stage", "canvas", "toggle-play", "prev-frame", "next-frame", "format", "download",
   ]) {
     assert.ok(ids.has(required), "Missing control #" + required);
   }
+  assert.match(html, /<input id="pet"[^>]*\bmultiple\b/);
   const scaleValues = tags(html)
     .filter(e => e.tag === "input" && e.attributes.name === "scale")
     .map(e => e.attributes.value);
@@ -58,9 +60,9 @@ test("Petz Image Maker exposes multi-pet, background upload, placement, and GIF/
     .map(e => e.attributes.value);
   assert.deepEqual(formatValues, ["gif", "png", "jxl"]);
   const bgValues = tags(html)
-    .filter(e => e.tag === "option" && ["transparent", "solid", "image"].includes(e.attributes.value))
+    .filter(e => e.tag === "option" && ["transparent", "solid", "tile", "playscene", "image"].includes(e.attributes.value))
     .map(e => e.attributes.value);
-  assert.deepEqual(bgValues, ["transparent", "solid", "image"]);
+  assert.deepEqual(bgValues, ["transparent", "solid", "tile", "playscene", "image"]);
 });
 
 test("Petz Image Maker and Petz Player expand the window box for wide previews without stretching the canvas", () => {
