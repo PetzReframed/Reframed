@@ -204,6 +204,20 @@ class HostedNurseryTests(unittest.TestCase):
             self.assertEqual(html.count(f'data-audio="./assets/{asset.name}"'), 2)
             self.assertNotIn("data:audio/flac", html)
 
+    def test_start_and_house_menu_styles_match_petz_reframed_menubar(self):
+        from tools.babyz.hosted_nursery import START_PAGE_STYLE
+        from tools.babyz.house_browser import HOUSE_STYLE
+        for sheet in (START_PAGE_STYLE, HOUSE_STYLE):
+            self.assertIn(":root { color-scheme:light }", sheet)
+            self.assertIn("background:ButtonFace; color:ButtonText; border:0;", sheet)
+            self.assertIn("border:1px solid ButtonShadow", sheet)
+            toolbar_rule = next(line for line in sheet.split("}") if "#house-toolbar {" in line or "[data-idle-bar]) {" in line)
+            self.assertNotIn("border-bottom", toolbar_rule)
+            self.assertNotIn("#d4d0c8", toolbar_rule)
+        self.assertIn("border:0; box-sizing:border-box", START_PAGE_STYLE)
+        self.assertNotIn("border:2px solid #808080", START_PAGE_STYLE)
+        self.assertIn("background:ButtonFace; border:2px solid ButtonShadow; border-top:0", HOUSE_STYLE)
+
     def test_start_page_splits_the_house_into_a_lightweight_shell_and_compressed_payload(self):
         from server.shared.babyz_house import HOUSE_MARKER, load_stock_house, referenced_assets
         icon = b64encode(b"\x89PNG\r\n\x1a\nicon").decode()

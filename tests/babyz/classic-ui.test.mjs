@@ -209,7 +209,7 @@ function makeHousePage({pathname = "/babyz/", desktop = false, fullscreenEnabled
 
   const settingsMenu = makePopover("house-settings");
   const optionsBtn = reg("button", {id: "house-options-button", textContent: "General Options..."});
-  const originalBtn = reg("button", {id: "house-original", textContent: "Original Room Size"});
+  const originalBtn = reg("button", {id: "house-original", textContent: "Original Room Size", attrs: {role: "menuitemcheckbox"}});
   const settingsSep = reg("hr");
   const cleanupBtn = reg("button", {id: "house-cleanup-button", textContent: "Clean Up Toyz..."});
   settingsMenu.append(optionsBtn, originalBtn, settingsSep, cleanupBtn);
@@ -266,6 +266,19 @@ test("classic menubar organizes File groups, hides empty separators and supports
   const page = makeHousePage();
   bindBabyzClassicUi(page.doc, {view: page.view});
   assert.equal(page.toolbar.getAttribute("role"), "menubar");
+  assert.equal(page.toolbar.style.background, "ButtonFace");
+  assert.equal(page.toolbar.style.color, "ButtonText");
+  assert.equal(page.toolbar.style.height, "22px");
+  assert.equal(page.toolbar.style.font, "12px Tahoma, sans-serif");
+  assert.equal(page.headings["house-files"].style.background, "ButtonFace");
+  assert.equal(page.headings["house-files"].style.padding, "2px 8px");
+  assert.equal(page.fileMenu.style.background, "ButtonFace");
+  assert.equal(page.fileMenu.style.border, "1px solid ButtonShadow");
+  assert.equal(page.fileMenu.style.padding, "2px");
+  assert.equal(page.fileMenu.style.display, "");
+  assert.equal(page.fileMenu.children[0].style.padding, "2px 8px");
+  assert.equal(page.settingsMenu.children[0].style.paddingLeft, "22px");
+  assert.equal(page.gotoMenu.children[0].style.paddingLeft, "22px");
   assert.deepEqual(
     page.fileMenu.children.map(node => node.tagName === "HR" ? (node.hidden ? "hr(hidden)" : "hr") : `${node.id}:${node.textContent}`),
     [
@@ -286,9 +299,12 @@ test("classic menubar organizes File groups, hides empty separators and supports
   assert.equal(page.settingsMenu.matches(":popover-open"), false);
   page.fileMenu.showPopover();
   assert.equal(page.headings["house-files"].getAttribute("aria-expanded"), "true");
+  assert.equal(page.fileMenu.style.display, "flex");
   page.headings["house-settings"].dispatchEvent({type: "pointerenter", pointerType: "mouse"});
   assert.equal(page.fileMenu.matches(":popover-open"), false);
+  assert.equal(page.fileMenu.style.display, "");
   assert.equal(page.settingsMenu.matches(":popover-open"), true);
+  assert.equal(page.settingsMenu.style.display, "flex");
   // A click right after hover-switching cancels the native popover toggle so Options stays open.
   const firstClick = {type: "click", target: page.headings["house-settings"], defaultPrevented: false,
                       preventDefault() { this.defaultPrevented = true; }};
@@ -335,6 +351,7 @@ test("Back up now and Full screen toolbar icons wire directly to backup and full
   const fullIcon = page.toolbar.children.find(node => node.id === "house-fullscreen");
   assert.ok(backupIcon);
   assert.ok(fullIcon);
+  assert.equal(backupIcon.title, "Download a backup of your Babyz");
   backupIcon.click();
   assert.equal(backupClicks, 1);
   assert.equal(fullIcon.getAttribute("aria-pressed"), "false");

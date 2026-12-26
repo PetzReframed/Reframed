@@ -96,37 +96,36 @@ def _page_modules(imports, asset):
 
 
 START_PAGE_STYLE = """
-body { margin:0; padding:0; background:#f7f5ef; color:#000; font:12px Tahoma,"Microsoft Sans Serif",Arial,sans-serif }
+:root { color-scheme:light }
+body { margin:0; padding:0; background:#f7f5ef; color:#000; font:12px Tahoma,sans-serif }
 #babyz-start-host[data-mounting=true] { position:fixed; inset:0; z-index:9999; background:#f7f5ef }
 #babyz-start-host > main { max-width:min(1056px, 100vw) !important; box-sizing:border-box; padding:16px !important; margin:0 auto !important }
 #babyz-start-host [data-game-view] { overflow:hidden !important; position:relative;
   width:min(1024px, 100%, calc((100dvh - 32px) * var(--room-aspect, 1024 / 768))) !important;
   aspect-ratio:var(--room-aspect, 1024 / 768); margin:0 auto !important;
-  border:2px solid #808080; box-sizing:border-box }
+  border:0; box-sizing:border-box }
 #babyz-start-host [data-game-view] > div:first-child { width:100% !important; height:calc(100% + 26px) !important }
 #babyz-start-host :is(#house-toolbar, [data-idle-bar]) { position:absolute; left:0; top:0; right:0; z-index:10001;
-  display:flex; align-items:center; height:var(--bar-height, 22px); padding:0 2px; box-sizing:border-box;
-  background:#d4d0c8; color:#000; border-bottom:1px solid #808080;
-  font:12px/1 Tahoma,"Microsoft Sans Serif",Arial,sans-serif; user-select:none }
+  display:flex; align-items:stretch; height:22px; padding:0; box-sizing:border-box;
+  background:ButtonFace; color:ButtonText; border:0;
+  font:12px Tahoma,sans-serif; user-select:none }
 #babyz-start-host :is(#house-toolbar, [data-idle-bar]) nav { display:flex; align-items:stretch; height:100%; min-width:0 }
-#babyz-start-host :is(#house-toolbar, [data-idle-bar]) nav button { padding:0 7px; margin:0; height:100%; background:transparent; color:#000;
-  border:0; border-radius:0; font:inherit; text-align:left; white-space:nowrap; cursor:default }
-#babyz-start-host :is(#house-toolbar, [data-idle-bar]) nav button:hover:not(:disabled) { box-shadow:inset -1px -1px #808080, inset 1px 1px #fff }
-#babyz-start-host :is(#house-toolbar, [data-idle-bar]) nav button[aria-expanded=true], #babyz-start-host :is(#house-toolbar, [data-idle-bar]) nav button:focus-visible {
-  background:#0a246a; color:#fff; box-shadow:none; outline:none }
-#babyz-start-host :is(#house-toolbar, [data-idle-bar]) > button[data-port-command] { height:20px; align-self:center }
-#babyz-start-host .house-menu { box-sizing:border-box; position:fixed; margin:0; padding:3px; min-width:176px;
-  max-width:calc(100vw - 8px); max-height:calc(100dvh - var(--bar-height, 22px) - 8px); overflow:auto;
-  background:#d4d0c8; color:#000; border:0; border-radius:0;
-  font:12px/18px Tahoma,"Microsoft Sans Serif",Arial,sans-serif;
-  box-shadow:inset -1px -1px #404040, inset 1px 1px #d4d0c8, inset -2px -2px #808080, inset 2px 2px #fff, 2px 2px 3px #0005 }
-#babyz-start-host .house-menu > button { display:block; position:relative; width:100%; margin:0; padding:2px 20px 2px 22px;
-  min-height:20px; background:transparent; color:#000; border:0; border-radius:0; font:inherit;
-  text-align:left; white-space:nowrap; cursor:default }
+#babyz-start-host :is(#house-toolbar, [data-idle-bar]) nav button { padding:2px 8px; margin:0; height:100%;
+  background:ButtonFace; color:inherit; border:0; border-radius:8px; font:inherit;
+  text-align:left; white-space:nowrap; cursor:pointer }
+#babyz-start-host .house-menu { box-sizing:border-box; position:fixed; z-index:10002; margin:0; padding:2px; min-width:180px;
+  max-width:calc(100vw - 8px); max-height:calc(100dvh - 30px); overflow:auto; flex-direction:column;
+  background:ButtonFace; color:ButtonText; border:1px solid ButtonShadow; border-radius:0;
+  font:12px Tahoma,sans-serif; box-shadow:2px 2px 3px #0005 }
+#babyz-start-host .house-menu:is(:popover-open, [data-menu-open=true]) { display:flex }
+#babyz-start-host .house-menu > button { margin:0; padding:2px 8px;
+  background:ButtonFace; color:inherit; border:0; border-radius:8px; font:inherit;
+  text-align:left; white-space:nowrap; cursor:pointer }
 #babyz-start-host .house-menu > button[hidden], #babyz-start-host .house-menu > hr[hidden] { display:none }
-#babyz-start-host .house-menu > button:enabled:is(:hover, :focus-visible) { background:#0a246a; color:#fff; outline:none }
-#babyz-start-host .house-menu > button:disabled { color:#808080; text-shadow:1px 1px #fff; cursor:default }
-#babyz-start-host .house-menu > hr { border:0; height:2px; margin:3px 2px; border-top:1px solid #808080; border-bottom:1px solid #fff }
+#babyz-start-host :is(#house-toolbar nav, [data-idle-bar] nav, .house-menu) > button:disabled { opacity:.5; cursor:wait }
+#babyz-start-host :is(#house-toolbar nav, [data-idle-bar] nav, .house-menu) > button:focus-visible {
+  outline:3px solid #c99257; outline-offset:3px }
+#babyz-start-host .house-menu > hr { align-self:stretch; width:auto; margin:3px 1px }
 #babyz-start-host #babyz-photos { color-scheme:light; position:fixed; top:var(--bar-height, 22px); left:0; right:0; bottom:0; width:100%; height:calc(100% - var(--bar-height, 22px));
   max-width:none; max-height:none; margin:0; padding:.75rem; border:0; background:transparent;
   pointer-events:none; z-index:10000 }
@@ -135,10 +134,7 @@ body { margin:0; padding:0; background:#f7f5ef; color:#000; font:12px Tahoma,"Mi
   #babyz-start-host > main { padding:8px !important }
   #babyz-start-host [data-game-view] {
     width:min(100%, calc((100dvh - 16px) * var(--room-aspect, 1024 / 768))) !important }
-}
-@media (pointer:coarse) {
-  #babyz-start-host { --bar-height:32px }
-  #babyz-start-host .house-menu > button { min-height:44px; font-size:14px; line-height:20px; padding:4px 20px 4px 26px }
+  #babyz-start-host .house-menu > button { min-height:44px }
 }
 """
 
