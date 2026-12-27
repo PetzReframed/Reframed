@@ -263,3 +263,58 @@ test('item registration rejects invalid IDs, collisions and non-appearance rows 
  assert.throws(()=>installNativeItem(registry,{...alias,id:alias.id+1},[]),/path/);
  assert.deepEqual(read(stock),[1]);
 });
+
+test('shared-Rez 3D toys read stock LNZ from Petz 5 Rez.dll and isolate custom, replacement and trial overrides',()=>{
+ const trial=new Map(),template='Toyz/Bone.toy';
+ const {world,registry,original,alias,stock}=fixture(template,undefined,trial);
+ const rez=NATIVE_TOY_RESOURCE_INVENTORY.find(row=>row.container==='Petz 5 Rez.dll');
+ const stockLnz=Uint8Array.from(Buffer.from('[Num Ballz]\r\n7\r\n'));
+ const customLnz=Uint8Array.from(Buffer.from('[Num Ballz]\r\n7\r\n[Omissions]\r\n1\r\n'));
+ const replacedLnz=Uint8Array.from(Buffer.from('[Num Ballz]\r\n7\r\n[Omissions]\r\n2\r\n'));
+ const trialLnz=Uint8Array.from(Buffer.from('[Num Ballz]\r\n7\r\n[Omissions]\r\n3\r\n'));
+ registerNativeResourceModules(registry,[{module:rez,resources:[
+  {metadata:Object.freeze({type:'LNZ',name:'BONE',language:'1033',container:rez.container,size:stockLnz.length}),bytes:stockLnz},
+  {metadata:Object.freeze({type:'LNZ',name:'MILK',language:'1033',container:rez.container,size:stockLnz.length}),bytes:stockLnz}
+ ]}]);
+ const base=nativeItemTemplateResources(registry,template);
+ assert.deepEqual(base.map(r=>r.type+':'+r.name),['SPR:ART','LNZ:BONE']);
+ assert.deepEqual(base[1].bytes,stockLnz);
+ const findLnz=module=>world.findResource(module,'BONE','LNZ');
+ const readLnz=module=>{
+  const handle=world.loadResource(module,findLnz(module));
+  try{return new Uint8Array(world.lockResource(handle));}finally{world.freeResource(handle);}
+ };
+ assert.equal(findLnz(stock),null);
+ // Wrong shared LNZ name, wrong language, or a non-shared toy must be rejected.
+ for(const bad of [
+  {type:'LNZ',name:'MILK',language:'1033',bytes:customLnz},
+  {type:'LNZ',name:'BONE',language:'1031',bytes:customLnz}
+ ]){
+  assert.throws(()=>installNativeItem(registry,alias,[bad]),/invalid item/);
+  assert.throws(()=>installNativeItem(registry,original,[bad]),/invalid item/);
+ }
+ const other=fixture('Toyz/Tennis Ball.toy');
+ assert.throws(()=>installNativeItem(other.registry,other.alias,[{type:'LNZ',name:'BONE',language:'1033',bytes:customLnz}]),/invalid item/);
+ // Standalone custom clone carries its own LNZ without altering stock Bone.toy.
+ installNativeItem(registry,alias,[{type:'LNZ',name:'BONE',language:'1033',bytes:customLnz}]);
+ const cloned=world.loadLibraryA('.'+path(alias.container));
+ assert.deepEqual(readLnz(cloned),customLnz);
+ assert.equal(findLnz(stock),null);
+ // Replacement installs on stock Bone.toy, yields to Test Pen trials and restores on detach.
+ installNativeItem(registry,original,[{type:'LNZ',name:'BONE',language:'1033',bytes:replacedLnz}]);
+ assert.deepEqual(readLnz(stock),replacedLnz);
+ assert.deepEqual(readLnz(cloned),customLnz);
+ trial.set(template,[]);
+ assert.equal(findLnz(stock),null);
+ trial.set(template,new Map([['LNZ:BONE',trialLnz]]));
+ assert.deepEqual(readLnz(stock),trialLnz);
+ trial.clear();
+ assert.deepEqual(readLnz(stock),replacedLnz);
+ const restore=detachNativeItem(registry,original);
+ assert.equal(findLnz(stock),null);
+ restore();
+ assert.deepEqual(readLnz(stock),replacedLnz);
+ detachNativeItem(registry,alias);
+ world.freeLibrary(cloned);
+ assert.equal(registry.diagnostics().outstandingLoads,0);
+});
