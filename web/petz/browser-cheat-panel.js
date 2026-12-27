@@ -29,8 +29,8 @@ async function buildPanel(p,{node,button,input,run,enabled,footer,isActive,cheat
  function petControls(){
   // Leave room for the pet's details and populated lists before the first selection.
   p.dialog.style.width='560px';
-  const number=(parent,label,max,allowed)=>{const e=input(p,label,'number',parent);e.min='0';e.max=String(max);e.step='1';e.style.width='70px';p.controls.at(-1).allowed=allowed;e.addEventListener('input',()=>enabled(p));return e;};
-  const valid=(e,max=100)=>e.value.trim()!==''&&Number.isInteger(Number(e.value))&&Number(e.value)>=0&&Number(e.value)<=max;
+  const number=(parent,label,max,allowed,min=0)=>{const e=input(p,label,'number',parent);e.min=String(min);e.max=String(max);e.step='1';e.style.width='70px';p.controls.at(-1).allowed=allowed;e.addEventListener('input',()=>enabled(p));return e;};
+  const valid=(e,max=100,min=0)=>e.value.trim()!==''&&Number.isInteger(Number(e.value))&&Number(e.value)>=min&&Number(e.value)<=max;
   const petSection=section(t('cheats.pet'));petSection.appendChild(node('p',t('cheats.saveNote')));
   const owned=()=>[...(p.status?.pets??[]),...(p.status?.awayPets??[])];
   const pet=combo(petSection,t('cheats.pet'),()=>Boolean(p.status?.ready&&owned().length));
@@ -41,8 +41,8 @@ async function buildPanel(p,{node,button,input,run,enabled,footer,isActive,cheat
   const basics=line(petSection);
   for(const [label,action]of [[t('cheats.satisfyNeeds'),'satisfy-needs'],[t('cheats.heal'),'heal']])act(basics,label,action,()=>applyPet(action),canAct);
   act(basics,t('cheats.resetNeglect'),'reset-neglect',()=>applyPet('reset-neglect'),canOwn);
-  const ageLine=line(petSection),age=number(ageLine,t('cheats.ageInput'),100,has(row=>row.canSetAge));
-  act(ageLine,t('cheats.setAge'),'set-age',()=>applyPet('set-age',{value:Number(age.value)}),()=>has(row=>row.canSetAge)()&&valid(age));
+  const ageLine=line(petSection),age=number(ageLine,t('cheats.ageInput'),100,has(row=>row.canSetAge),6);
+  act(ageLine,t('cheats.setAge'),'set-age',()=>applyPet('set-age',{value:Number(age.value)}),()=>has(row=>row.canSetAge)()&&valid(age,100,6));
   const growLine=line(petSection),grow=combo(growLine,t('cheats.growTo'),has(row=>row.growUp?.length));
   act(growLine,t('cheats.grow'),'grow-up',()=>applyPet('grow-up',{value:Number(grow.value)}),has(row=>row.growUp?.some(t=>String(t.value)===grow.value)));
   const needLine=line(petSection),need=combo(needLine,t('cheats.need'),canAct),needValue=number(needLine,t('cheats.needInput'),100,canAct);options(need,NEEDS.map((name,i)=>[i,t('cheats.need.'+name)]));

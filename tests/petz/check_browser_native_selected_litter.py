@@ -104,7 +104,7 @@ def run(browser,origin,runtime,out,pets):
         debug(s,'Pause');p=open_pet_manager(s.page);status=inspect();parents={r['name']:r for r in status['pets'] if r['name'] in (MALE,FEMALE)};assert len(parents)==2
         for name,row in parents.items():
             if not row['adult']:
-                p.get_by_label('Pet',exact=True).select_option(row['id']);p.get_by_label('Age / Growth (0–100)',exact=True).fill('100');p.get_by_role('button',name='Set Age',exact=True).click();tool_ready(p)
+                p.get_by_label('Pet',exact=True).select_option(row['id']);p.get_by_label('Age / Growth (6–100)',exact=True).fill('100');p.get_by_role('button',name='Set Age',exact=True).click();tool_ready(p)
         status=inspect();parents={r['name']:r for r in status['pets'] if r['name'] in (MALE,FEMALE)};assert all(r['adult'] for r in parents.values())
         p.get_by_label('Pet',exact=True).select_option(parents[MALE]['id'])
         assert 'now pregnant' in pair_cheat(s.page,'make-pregnant',parents[MALE]['id'],parents[FEMALE]['id'],4)
