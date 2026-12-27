@@ -42,7 +42,7 @@ test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clo
   for (const required of [
     "pet", "pet-count", "pet-bar", "pet-list", "active-pet-label", "duplicate-pet", "move-back", "move-front", "clear-pets",
     "catalog", "catalog-game", "catalog-kind", "catalog-item", "catalog-little-one", "catalog-seed", "add-catalog", "catalog-status",
-    "hex", "breed", "palette", "textures", "irises", "transparent", "reset-hex",
+    "hex", "breed", "palette", "textures", "texture-chips", "session-textures-note", "irises", "transparent", "reset-hex",
     "babyz-clothes", "babyz-clothing",
     "clothes", "worn-clothes", "clear-clothes", "cloth-upload", "cloth-palette-upload", "cloth-category", "cloth-search", "cloth-list",
     "item-palette", "toy-palette-upload", "toy-palette-select", "toy-addballz-select",
@@ -50,17 +50,23 @@ test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clo
     "body-head", "body-ears", "body-paws", "body-length", "body-face", "body-legs", "body-zscale", "body-fuzz", "reset-body",
     "body-paint", "coat-palette-block", "coat-palette-upload", "coat-palette-select",
     "paint-all-select", "paint-all-custom", "paint-parts-list", "paint-shift", "reset-paint",
-    "animation", "preset", "clip-search", "standing-only", "clip-list",
-    "clip-trim-row", "clip-start", "clip-end", "reset-clip-trim", "in-place",
+    "animation", "preset",
+    "paired-picker", "paired-partner", "paired-action", "paired-spacing", "paired-swap", "paired-sync", "paired-unlink", "paired-duplicate",
+    "clip-search", "standing-only", "clip-list",
+    "clip-trim-row", "clip-start", "clip-end", "reset-clip-trim",
+    "cut-frames-panel", "cut-frames-scope", "trim-before-frame", "trim-after-frame", "cut-current-frame", "reset-cut-frames", "cut-frames-input", "cut-frames-grid",
+    "in-place",
     "camera", "camera-3d", "view", "motion",
     "angle-units", "yaw", "pitch", "roll", "tilt", "head-yaw", "head-pitch", "head-roll", "reset-angles",
     "expression", "gaze-mode", "gaze-x", "gaze-y",
     "fine-eyelids", "lid-left-closure", "lid-right-closure", "lid-left-slant", "lid-right-slant", "blink",
-    "pose-json-panel", "pose-json", "apply-pose-json", "copy-pose-json",
+    "pose-preset-bar", "export-pose-json", "import-pose-json", "pose-json-status",
     "placement", "pet-scale", "pet-rotation", "pet-flip-x", "position-sliders", "pet-x", "pet-y", "center-pet", "reset-box",
     "background", "bg-color", "wallpaper", "playscene", "playscene-variant", "playscene-fixture", "bg-image", "remove-bg-image",
     "scale", "speed-preset", "delay", "shadow",
-    "stage", "canvas", "playback-pet", "toggle-play", "prev-frame", "next-frame", "toggle-play-all", "format", "download",
+    "stage", "canvas", "playback-pet", "toggle-play", "prev-frame", "next-frame",
+    "cut-frame", "undo-cut", "restore-cuts", "frame-scrubber",
+    "toggle-play-all", "format", "download",
   ]) {
     assert.ok(ids.has(required), "Missing control #" + required);
   }
@@ -103,10 +109,13 @@ test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clo
   assert.ok(babyzClothesPanel, "Expected #babyz-clothes details drawer");
   assert.match(html, /<details id="babyz-clothes"[^>]*\bhidden\b/);
 
-  const scaleValues = elements
-    .filter(e => e.tag === "input" && e.attributes.name === "scale")
-    .map(e => e.attributes.value);
+  const scaleInputs = elements.filter(e => e.tag === "input" && e.attributes.name === "scale");
+  const scaleValues = scaleInputs.map(e => e.attributes.value);
   assert.deepEqual(scaleValues, ["1", "2", "3", "4"]);
+  const checkedScales = [...html.matchAll(/<input\b[^>]*\bname="scale"[^>]*>/g)]
+    .filter(([tag]) => /\bchecked\b/.test(tag))
+    .map(([tag]) => tag.match(/\bvalue="([^"]*)"/)?.[1]);
+  assert.deepEqual(checkedScales, ["1"], "Scale should start at 1× by default");
   const formatValues = elements
     .filter(e => e.tag === "input" && e.attributes.name === "format")
     .map(e => e.attributes.value);

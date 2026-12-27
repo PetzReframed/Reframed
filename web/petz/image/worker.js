@@ -17,6 +17,7 @@ import { compositeSceneFrame } from "./scene.js";
 
 const workspace = createImageWorkspace();
 const MAX_CLOTH_BYTES = 8 * 1024 * 1024;
+const MAX_TEXTURE_BYTES = 4 * 1024 * 1024;
 
 function gameDisplayName(game) {
   if (game === "babyz") return "Babyz";
@@ -80,6 +81,7 @@ function serializePetReady(id, petId, session) {
     presets: [...(session.presets ?? [])],
     clips: [...(session.clips ?? [])],
     notices: [...(session.notices ?? [])],
+    missingTextures: [...(session.missingTextures ?? [])],
   };
 }
 
@@ -218,6 +220,63 @@ async function handleAddPalette(id, { file, bytes: rawBytes, fileName, source = 
   }
 }
 
+async function handleAddTextures(id, { files, entries, source = "upload", alsoRegisterPalettes = false }) {
+  const added = [];
+  const errors = [];
+  let paletteChanged = false;
+  if (Array.isArray(files)) {
+    for (const file of files) {
+      if (!(file instanceof File)) continue;
+      try {
+        if (!file.size || file.size > MAX_TEXTURE_BYTES) {
+          throw new HexFileError(
+            `Couldn’t read ${file.name}. Use an uncompressed 8-bit or 24-bit Windows BMP up to 1024 × 1024 pixels (max 4 MB).`,
+          );
+        }
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        added.push(workspace.addCustomTexture(bytes, file.name, { source }));
+        if (alsoRegisterPalettes) {
+          try {
+            workspace.addCustomPalette(bytes, file.name, { source });
+            paletteChanged = true;
+          } catch {}
+        }
+      } catch (error) {
+        errors.push(error?.message || `Couldn’t read ${file.name}.`);
+      }
+    }
+  }
+  if (Array.isArray(entries)) {
+    for (const row of entries) {
+      if (!(row?.bytes instanceof Uint8Array) || !row.bytes.length) continue;
+      try {
+        added.push(workspace.addCustomTexture(row.bytes, row.fileName ?? "", { source }));
+      } catch (error) {
+        if (source !== "localFiles") {
+          errors.push(error?.message || `Couldn’t read ${row.fileName ?? "texture"}.`);
+        }
+      }
+    }
+  }
+  if (paletteChanged) {
+    postMessage({
+      type: "customPaletteAdded",
+      id,
+      item: null,
+      palettes: workspace.listPalettes(),
+      silent: true,
+    });
+  }
+  postMessage({
+    type: "customTexturesUpdated",
+    id,
+    added,
+    errors,
+    textures: workspace.listCustomTextures(),
+    silent: source === "localFiles",
+  });
+}
+
 self.onmessage = async ({ data }) => {
   const { type, id, petId } = data ?? {};
   try {
@@ -259,6 +318,50 @@ self.onmessage = async ({ data }) => {
       }, { once: true });
       port1.start();
       postMessage({ type: "paletteRequest", id, port: port2 }, [port2]);
+      return;
+    }
+
+    if (type === "addCustomTextures") {
+      if (Array.isArray(data.entries)) {
+        await handleAddTextures(id, {
+          entries: data.entries,
+          source: data.source ?? "localFiles",
+        });
+        return;
+      }
+      const { port1, port2 } = new MessageChannel();
+      port1.addEventListener("message", ({ data: payload }) => {
+        port1.close();
+        handleAddTextures(id, payload ?? {});
+      }, { once: true });
+      port1.start();
+      postMessage({ type: "textureRequest", id, port: port2 }, [port2]);
+      return;
+    }
+
+    if (type === "removeCustomTexture") {
+      workspace.removeCustomTexture(data.stem ?? "", { source: data.source ?? "upload" });
+      postMessage({
+        type: "customTexturesUpdated",
+        id,
+        added: [],
+        errors: [],
+        textures: workspace.listCustomTextures(),
+        silent: true,
+      });
+      return;
+    }
+
+    if (type === "clearCustomTextures") {
+      workspace.clearCustomTextures({ source: data.source ?? "upload" });
+      postMessage({
+        type: "customTexturesUpdated",
+        id,
+        added: [],
+        errors: [],
+        textures: workspace.listCustomTextures(),
+        silent: true,
+      });
       return;
     }
 
@@ -371,6 +474,7 @@ self.onmessage = async ({ data }) => {
         cycles: rendered.cycles ?? 1,
         truncated: Boolean(rendered.truncated),
         notices: rendered.notices ?? pet.notices ?? [],
+        missingTextures: [...(pet.missingTextures ?? [])],
         shots,
       }, transfers);
       return;
@@ -447,16 +551,38 @@ self.onmessage = async ({ data }) => {
         for (const spec of options.layers ?? []) {
           const pet = workspace.getPet(spec.id);
           if (!pet?.lastRender?.shots?.length) continue;
+          const baseShots = pet.lastRender.shots;
+          let shots = baseShots;
+          let bounds = pet.lastRender.bounds;
+          if (Array.isArray(spec.keptFrameIndices) && spec.keptFrameIndices.length) {
+            const filtered = spec.keptFrameIndices
+              .filter(idx => Number.isInteger(idx) && idx >= 0 && idx < baseShots.length)
+              .map(idx => baseShots[idx]);
+            if (filtered.length) {
+              shots = filtered;
+              let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+              for (const shot of shots) {
+                const ox = shot.origin?.x ?? 0;
+                const oy = shot.origin?.y ?? 0;
+                left = Math.min(left, ox);
+                top = Math.min(top, oy);
+                right = Math.max(right, ox + shot.width);
+                bottom = Math.max(bottom, oy + shot.height);
+              }
+              if (Number.isFinite(left)) bounds = { left, top, right, bottom };
+            }
+          }
           layers.push({
             id: spec.id,
-            shots: pet.lastRender.shots,
-            bounds: pet.lastRender.bounds,
+            shots,
+            bounds,
             x: spec.x,
             y: spec.y,
             scale: spec.scale,
             scaleX: spec.scaleX,
             scaleY: spec.scaleY,
             rotation: spec.rotation ?? 0,
+            flipX: Boolean(spec.flipX),
             frameOffset: spec.frameOffset ?? 0,
             paused: Boolean(spec.paused),
           });

@@ -162,6 +162,186 @@ export const CURATED_CLIPS = Object.freeze({
   ]),
 });
 
+// Synchronized two-pet interaction sequences from the Petz 5 combat and social state tables
+// (States 82/83 CatFight, States 73/74/75/78 Wrestling, Goal 39 GroomOther, Goal 49 LickNoses,
+// and Goal 89 SniffPet). Frame slices are 0-based [start, end) into each species' BHD/BDT clip.
+export const PAIRED_PETZ_INTERACTIONS = Object.freeze([
+  Object.freeze({
+    id: "cat-fight",
+    label: "Cat fight (full bout)",
+    roleA: Object.freeze({
+      cat: Object.freeze({ clip: 143, start: 2, end: 36 }),
+    }),
+    roleB: Object.freeze({
+      cat: Object.freeze({ clip: 250, start: 3, end: 37 }),
+    }),
+    yawA: 0,
+    yawB: 64,
+    inPlace: false,
+    overlapFactor: 0,
+  }),
+  Object.freeze({
+    id: "wrestle-tumble",
+    label: "Fight / Wrestle (tumble & pin)",
+    roleA: Object.freeze({
+      cat: Object.freeze({ clip: 155, start: 0, end: 46 }),
+      dog: Object.freeze({ clip: 215, start: 0, end: 46 }),
+    }),
+    roleB: Object.freeze({
+      cat: Object.freeze({ clip: 340, start: 0, end: 46 }),
+      dog: Object.freeze({ clip: 352, start: 0, end: 46 }),
+    }),
+    yawA: 32,
+    yawB: -32,
+    inPlace: false,
+    overlapFactor: 0,
+  }),
+  Object.freeze({
+    id: "wrestle-grapple",
+    label: "Fight / Wrestle (grapple & roll)",
+    roleA: Object.freeze({
+      cat: Object.freeze({ clip: 154, start: 7, end: 46 }),
+      dog: Object.freeze({ clip: 214, start: 6, end: 45 }),
+    }),
+    roleB: Object.freeze({
+      cat: Object.freeze({ clip: 339, start: 7, end: 46 }),
+      dog: Object.freeze({ clip: 351, start: 7, end: 46 }),
+    }),
+    yawA: 32,
+    yawB: -32,
+    inPlace: false,
+    overlapFactor: 0,
+  }),
+  Object.freeze({
+    id: "wrestle-pin",
+    label: "Fight / Wrestle (pin & shake)",
+    roleA: Object.freeze({
+      cat: Object.freeze({ clip: 342, start: 1, end: 23 }),
+      dog: Object.freeze({ clip: 354, start: 1, end: 23 }),
+    }),
+    roleB: Object.freeze({
+      cat: Object.freeze({ clip: 157, start: 1, end: 23 }),
+      dog: Object.freeze({ clip: 217, start: 1, end: 23 }),
+    }),
+    yawA: 32,
+    yawB: -32,
+    inPlace: false,
+    overlapFactor: 0,
+  }),
+  Object.freeze({
+    id: "wrestle-flip",
+    label: "Fight / Wrestle (flip & escape)",
+    roleA: Object.freeze({
+      cat: Object.freeze({ clip: 341, start: 0, end: 18 }),
+      dog: Object.freeze({ clip: 353, start: 0, end: 18 }),
+    }),
+    roleB: Object.freeze({
+      cat: Object.freeze({ clip: 156, start: 2, end: 20 }),
+      dog: Object.freeze({ clip: 216, start: 2, end: 20 }),
+    }),
+    yawA: 32,
+    yawB: -32,
+    inPlace: false,
+    overlapFactor: 0,
+  }),
+  Object.freeze({
+    id: "dog-nip",
+    label: "Play nip & takedown",
+    roleA: Object.freeze({
+      dog: Object.freeze({ clip: 208, start: 4, end: 15 }),
+    }),
+    roleB: Object.freeze({
+      dog: Object.freeze({ clip: 323, start: 5, end: 16 }),
+    }),
+    yawA: -64,
+    yawB: 64,
+    inPlace: true,
+    overlapFactor: 0.18,
+  }),
+  Object.freeze({
+    id: "groom",
+    label: "Groom & lick",
+    roleA: Object.freeze({
+      cat: Object.freeze({ clip: 41, start: 4, end: 26 }),
+      dog: Object.freeze({ clip: 50, start: 5, end: 26 }),
+    }),
+    roleB: Object.freeze({
+      cat: Object.freeze({ clip: 181, start: 0, end: 22 }),
+      dog: Object.freeze({ clip: 55, start: 0, end: 21 }),
+    }),
+    yawA: -52,
+    yawB: 40,
+    inPlace: true,
+    overlapFactor: 0.63,
+  }),
+  Object.freeze({
+    id: "lick-noses",
+    label: "Lick noses",
+    roleA: Object.freeze({
+      cat: Object.freeze({ clip: 41, start: 15, end: 26 }),
+      dog: Object.freeze({ clip: 50, start: 5, end: 16 }),
+    }),
+    roleB: Object.freeze({
+      cat: Object.freeze({ clip: 41, start: 15, end: 26 }),
+      dog: Object.freeze({ clip: 50, start: 5, end: 16 }),
+    }),
+    yawA: -58,
+    yawB: 58,
+    inPlace: true,
+    overlapFactor: 0.68,
+  }),
+  Object.freeze({
+    id: "sniff-greet",
+    label: "Sniff & greet",
+    roleA: Object.freeze({
+      cat: Object.freeze({ clip: 48, start: 13, end: 30 }),
+      dog: Object.freeze({ clip: 95, start: 3, end: 22 }),
+    }),
+    roleB: Object.freeze({
+      cat: Object.freeze({ clip: 307, start: 14, end: 31 }),
+      dog: Object.freeze({ clip: 420, start: 10, end: 29 }),
+    }),
+    yawA: -58,
+    yawB: 58,
+    inPlace: true,
+    overlapFactor: 0.72,
+  }),
+]);
+
+export function pairedInteractionsForSpecies(speciesA, speciesB) {
+  if (!speciesA || !speciesB) return [];
+  return PAIRED_PETZ_INTERACTIONS.filter(item =>
+    (Boolean(item.roleA[speciesA]) && Boolean(item.roleB[speciesB])) ||
+    (Boolean(item.roleB[speciesA]) && Boolean(item.roleA[speciesB])),
+  );
+}
+
+export function resolvePairedInteractionRoles(interactionId, speciesFirst, speciesSecond, preferredFirstRole = "A") {
+  const item = PAIRED_PETZ_INTERACTIONS.find(row => row.id === interactionId);
+  if (!item || !speciesFirst || !speciesSecond) return null;
+  const wantA = preferredFirstRole !== "B";
+  const canAFirst = Boolean(item.roleA[speciesFirst]) && Boolean(item.roleB[speciesSecond]);
+  const canBFirst = Boolean(item.roleB[speciesFirst]) && Boolean(item.roleA[speciesSecond]);
+  if (!canAFirst && !canBFirst) return null;
+  const firstIsA = wantA ? (canAFirst ? true : false) : (canBFirst ? false : true);
+  if (firstIsA) {
+    return {
+      interaction: item,
+      firstRole: "A",
+      secondRole: "B",
+      first: { ...item.roleA[speciesFirst], yaw: item.yawA, inPlace: item.inPlace },
+      second: { ...item.roleB[speciesSecond], yaw: item.yawB, inPlace: item.inPlace },
+    };
+  }
+  return {
+    interaction: item,
+    firstRole: "B",
+    secondRole: "A",
+    first: { ...item.roleB[speciesFirst], yaw: item.yawB, inPlace: item.inPlace },
+    second: { ...item.roleA[speciesSecond], yaw: item.yawA, inPlace: item.inPlace },
+  };
+}
+
 export function wrapTurn(value) {
   const n = Math.round(Number(value) || 0);
   return (((n + 128) % 256) + 256) % 256 - 128;
@@ -377,4 +557,110 @@ export function standingLoopClips(directory, readBdt, species) {
     if (paws <= 30 && body <= 45 && Math.max(tail, head, body) >= 40) compatible.add(clip);
   }
   return compatible;
+}
+
+// Parse a 1-based cut-frame range specification such as "1-4, 9, 18-22" into a sorted
+// array of 1-based frame numbers within 1..totalFrames, always leaving at least 1 kept frame.
+export function parseCutFrameList(rawText, totalFrames) {
+  const cap = Math.max(1, Math.trunc(Number(totalFrames) || 1));
+  if (cap <= 1 || typeof rawText !== "string" || !rawText.trim()) return [];
+  const chosen = new Set();
+  for (const part of rawText.split(/[,\s;]+/)) {
+    const token = part.trim();
+    if (!token) continue;
+    const rangeMatch = /^(\d+)\s*(?:-|–|\.\.)\s*(\d+)$/.exec(token);
+    if (rangeMatch) {
+      let a = Math.trunc(Number(rangeMatch[1]));
+      let b = Math.trunc(Number(rangeMatch[2]));
+      if (a > b) [a, b] = [b, a];
+      const lo = Math.max(1, a);
+      const hi = Math.min(cap, b);
+      for (let f = lo; f <= hi; f++) chosen.add(f);
+      continue;
+    }
+    if (/^\d+$/.test(token)) {
+      const f = Math.trunc(Number(token));
+      if (f >= 1 && f <= cap) chosen.add(f);
+    }
+  }
+  const sorted = [...chosen].sort((a, b) => a - b);
+  if (sorted.length >= cap) sorted.pop();
+  return sorted;
+}
+
+export function formatCutFrameList(cutFrames) {
+  const sorted = [...new Set((cutFrames ?? []).map(n => Math.trunc(Number(n))).filter(n => n >= 1))]
+    .sort((a, b) => a - b);
+  if (!sorted.length) return "";
+  const parts = [];
+  let start = sorted[0];
+  let prev = sorted[0];
+  for (let i = 1; i < sorted.length; i++) {
+    const cur = sorted[i];
+    if (cur === prev + 1) {
+      prev = cur;
+      continue;
+    }
+    parts.push(start === prev ? String(start) : `${start}-${prev}`);
+    start = prev = cur;
+  }
+  parts.push(start === prev ? String(start) : `${start}-${prev}`);
+  return parts.join(", ");
+}
+
+export function filterShotsByCutFrames(fullRender, rawCutFrames = []) {
+  const rawShots = fullRender?.shots ?? [];
+  const total = rawShots.length;
+  if (!total) {
+    return {
+      render: fullRender,
+      cutFrames: [],
+      keptFrameIndices: null,
+    };
+  }
+  const validSet = new Set();
+  for (const n of rawCutFrames ?? []) {
+    const f = Math.trunc(Number(n));
+    if (f >= 1 && f <= total) validSet.add(f);
+  }
+  const cutFrames = [...validSet].sort((a, b) => a - b);
+  if (cutFrames.length >= total) cutFrames.pop();
+  if (!cutFrames.length) {
+    return {
+      render: fullRender,
+      cutFrames: [],
+      keptFrameIndices: null,
+    };
+  }
+  const cutSet = new Set(cutFrames);
+  const keptFrameIndices = [];
+  const shots = [];
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+  for (let i = 0; i < total; i++) {
+    if (cutSet.has(i + 1)) continue;
+    keptFrameIndices.push(i);
+    const shot = rawShots[i];
+    shots.push(shot);
+    const ox = shot.origin?.x ?? 0;
+    const oy = shot.origin?.y ?? 0;
+    if (ox < left) left = ox;
+    if (oy < top) top = oy;
+    if (ox + shot.width > right) right = ox + shot.width;
+    if (oy + shot.height > bottom) bottom = oy + shot.height;
+  }
+  const bounds = Number.isFinite(left)
+    ? { left, top, right, bottom }
+    : (fullRender.bounds ?? { left: 0, top: 0, right: 1, bottom: 1 });
+  return {
+    render: {
+      ...fullRender,
+      shots,
+      frameCount: shots.length,
+      bounds,
+      width: Math.max(1, bounds.right - bounds.left),
+      height: Math.max(1, bounds.bottom - bounds.top),
+    },
+    cutFrames,
+    keptFrameIndices,
+  };
 }

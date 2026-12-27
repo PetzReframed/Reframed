@@ -169,6 +169,7 @@ def run_check(out_dir: Path | None = None) -> None:
                     assert page.locator('#preset').is_disabled()
                     assert page.locator('#view').is_disabled()
                     assert page.locator('#babyz-clothes').is_hidden()
+                    assert page.locator('input[name="scale"][value="1"]').is_checked()
 
                     # Load the first built test pet and wait for default preset preview.
                     page.locator('#pet').set_input_files(str(cat_path))
@@ -196,10 +197,10 @@ def run_check(out_dir: Path | None = None) -> None:
                     gif_path = root / gif_dl.suggested_filename
                     gif_dl.save_as(str(gif_path))
                     width, height, frames = count_gif_frames(gif_path.read_bytes())
-                    assert (width, height) == (native_w * 2, native_h * 2), ((width, height), (native_w, native_h))
+                    assert (width, height) == (native_w, native_h), ((width, height), (native_w, native_h))
                     assert frames >= 40, frames
 
-                    # Download PNG of the current frame.
+                    # Download PNG of the current frame at default 1x scale, then verify 2x scaling.
                     page.locator('input[name="format"][value="png"]').check()
                     assert page.locator('#download').inner_text() == 'Download PNG'
                     with page.expect_download(timeout=30000) as dl_png:
@@ -208,7 +209,15 @@ def run_check(out_dir: Path | None = None) -> None:
                     assert png_dl.suggested_filename.endswith('.png'), png_dl.suggested_filename
                     png_path = root / png_dl.suggested_filename
                     png_dl.save_as(str(png_path))
-                    assert read_png_dimensions(png_path.read_bytes()) == (native_w * 2, native_h * 2)
+                    assert read_png_dimensions(png_path.read_bytes()) == (native_w, native_h)
+
+                    page.locator('input[name="scale"][value="2"]').check()
+                    with page.expect_download(timeout=30000) as dl_png2:
+                        page.locator('#download').click()
+                    png2_path = root / 'scaled-2x.png'
+                    dl_png2.value.save_as(str(png2_path))
+                    assert read_png_dimensions(png2_path.read_bytes()) == (native_w * 2, native_h * 2)
+                    page.locator('input[name="scale"][value="1"]').check()
 
                     # Download JPEG XL of the current frame.
                     page.locator('input[name="format"][value="jxl"]').check()
@@ -404,6 +413,52 @@ def run_check(out_dir: Path | None = None) -> None:
                         "(n) => document.getElementById('clip-list').options.length > 0 && document.getElementById('clip-list').options.length < n",
                         arg=all_count,
                         timeout=15000,
+                    )
+
+                    # Verify Cut frame, Undo cut, and Restore all controls work immediately without re-rendering errors.
+                    before_cut_text = page.locator('#frame-counter').inner_text()
+                    page.locator('#cut-frame').click()
+                    after_cut_text = page.locator('#frame-counter').inner_text()
+                    assert '(1 cut)' in after_cut_text and after_cut_text != before_cut_text, (before_cut_text, after_cut_text)
+                    assert page.locator('#undo-cut').is_visible()
+                    page.locator('#undo-cut').click()
+                    assert '(1 cut)' not in page.locator('#frame-counter').inner_text()
+                    page.locator('#cut-frame').click()
+                    assert page.locator('#restore-cuts').is_visible()
+                    page.locator('#restore-cuts').click()
+                    assert '(1 cut)' not in page.locator('#frame-counter').inner_text()
+
+                    # Verify 2-pet linked interaction mode links the loaded cat and dog into a synchronized Wrestle interaction.
+                    page.locator('input[name="clipMode"][value="paired"]').check()
+                    page.wait_for_function(
+                        "() => !document.getElementById('paired-picker').hidden && !document.getElementById('download').disabled && !document.getElementById('dimensions').textContent.includes('Updating')",
+                        timeout=30000,
+                    )
+                    assert page.locator('#paired-action').input_value() == 'wrestle-tumble'
+                    assert 'Initiator' in page.locator('#paired-hint').inner_text()
+                    page.locator('#paired-swap').click()
+                    page.wait_for_function(
+                        "() => document.getElementById('paired-hint').textContent.includes('Responder') && !document.getElementById('download').disabled",
+                        timeout=30000,
+                    )
+                    page.locator('#paired-unlink').click()
+                    page.wait_for_function("() => document.getElementById('paired-picker').hidden && !document.getElementById('download').disabled", timeout=20000)
+
+                    # Verify Export pose JSON downloads a full pose preset and Import pose JSON restores it cleanly.
+                    with page.expect_download(timeout=20000) as dl_pose:
+                        page.locator('#export-pose-json').click()
+                    pose_dl = dl_pose.value
+                    assert pose_dl.suggested_filename.endswith('-pose.json'), pose_dl.suggested_filename
+                    pose_path = root / pose_dl.suggested_filename
+                    pose_dl.save_as(str(pose_path))
+                    pose_text = pose_path.read_text(encoding='utf-8')
+                    assert '"reframed.image-maker.pose.v1"' in pose_text, pose_text[:120]
+                    page.locator('#view').select_option('back')
+                    page.wait_for_function("() => !document.getElementById('download').disabled", timeout=20000)
+                    page.locator('#import-pose-json').set_input_files(str(pose_path))
+                    page.wait_for_function(
+                        "() => document.getElementById('pose-json-status').textContent.includes('Loaded ') && !document.getElementById('download').disabled",
+                        timeout=30000,
                     )
 
                     # Compose a mixed scene from the built-in catalog: Petz stock breed + Petz toy,
