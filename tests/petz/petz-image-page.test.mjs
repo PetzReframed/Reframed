@@ -11,11 +11,11 @@ const tags = source => [...source.matchAll(/<(\w+)([^>]*)>/g)].map(([, tag, attr
   attributes: Object.fromEntries([...attrs.matchAll(/([\w:-]+)="([^"]*)"/g)].map(([, k, v]) => [k, v])),
 }));
 
-test("Petz Image Maker page is CSP-clean and loads only local assets", () => {
+test("Image Maker page is CSP-clean and loads only local assets", () => {
   assert.match(html, /^<!doctype html>\r?\n<html lang="en">/);
   assert.doesNotMatch(html, /<style|style=|\son\w+=/i);
-  assert.match(html, /<title>Petz Image Maker · Reframed<\/title>/);
-  assert.match(html, /<h1>Petz Image Maker<\/h1>/);
+  assert.match(html, /<title>Image Maker · Reframed<\/title>/);
+  assert.match(html, /<h1>Image Maker<\/h1>/);
   const elements = tags(html);
   assert.deepEqual(
     elements.filter(e => e.tag === "script").map(e => e.attributes),
@@ -36,24 +36,67 @@ test("Petz Image Maker page is CSP-clean and loads only local assets", () => {
   assert.match(css, /image-rendering:\s*pixelated/);
 });
 
-test("Petz Image Maker exposes multi-pet tabs, cross-game catalog, Babyz clothes, wallpapers, playscenes, background upload, placement, and GIF/PNG/JXL download controls", () => {
+test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clothes, wallpapers, playscenes, background upload, placement, and GIF/PNG/JXL download controls", () => {
   const elements = tags(html);
   const ids = new Set(elements.map(e => e.attributes.id).filter(Boolean));
   for (const required of [
-    "pet", "pet-count", "pet-bar", "pet-list", "active-pet-label", "move-back", "move-front", "clear-pets",
+    "pet", "pet-count", "pet-bar", "pet-list", "active-pet-label", "duplicate-pet", "move-back", "move-front", "clear-pets",
     "catalog", "catalog-game", "catalog-kind", "catalog-item", "catalog-little-one", "catalog-seed", "add-catalog", "catalog-status",
     "hex", "breed", "palette", "textures", "irises", "transparent", "reset-hex",
     "babyz-clothes", "babyz-clothing",
-    "animation", "preset", "clip-search", "standing-only", "clip-list", "in-place",
-    "camera", "view", "motion", "yaw", "pitch", "roll", "reset-angles", "expression", "blink",
-    "background", "bg-color", "wallpaper", "playscene", "playscene-variant", "bg-image", "remove-bg-image",
-    "placement", "pet-scale", "pet-x", "pet-y", "center-pet",
+    "clothes", "worn-clothes", "clear-clothes", "cloth-upload", "cloth-palette-upload", "cloth-category", "cloth-search", "cloth-list",
+    "item-palette", "toy-palette-upload", "toy-palette-select", "toy-addballz-select",
+    "body-look", "body-age", "body-fatness", "body-scale", "ball-scale", "body-proportions",
+    "body-head", "body-ears", "body-paws", "body-length", "body-face", "body-legs", "body-zscale", "body-fuzz", "reset-body",
+    "body-paint", "coat-palette-block", "coat-palette-upload", "coat-palette-select",
+    "paint-all-select", "paint-all-custom", "paint-parts-list", "paint-shift", "reset-paint",
+    "animation", "preset", "clip-search", "standing-only", "clip-list",
+    "clip-trim-row", "clip-start", "clip-end", "reset-clip-trim", "in-place",
+    "camera", "camera-3d", "view", "motion",
+    "angle-units", "yaw", "pitch", "roll", "tilt", "head-yaw", "head-pitch", "head-roll", "reset-angles",
+    "expression", "gaze-mode", "gaze-x", "gaze-y",
+    "fine-eyelids", "lid-left-closure", "lid-right-closure", "lid-left-slant", "lid-right-slant", "blink",
+    "pose-json-panel", "pose-json", "apply-pose-json", "copy-pose-json",
+    "placement", "pet-scale", "pet-rotation", "pet-flip-x", "position-sliders", "pet-x", "pet-y", "center-pet", "reset-box",
+    "background", "bg-color", "wallpaper", "playscene", "playscene-variant", "playscene-fixture", "bg-image", "remove-bg-image",
     "scale", "speed-preset", "delay", "shadow",
-    "stage", "canvas", "toggle-play", "prev-frame", "next-frame", "format", "download",
+    "stage", "canvas", "playback-pet", "toggle-play", "prev-frame", "next-frame", "toggle-play-all", "format", "download",
   ]) {
     assert.ok(ids.has(required), "Missing control #" + required);
   }
+  const catalogStart = html.indexOf('<details id="catalog"');
+  const bodyLookStart = html.indexOf('<fieldset id="body-look"');
+  const bodyPaintStart = html.indexOf('<details id="body-paint"');
+  const clothesStart = html.indexOf('<details id="clothes"');
+  const hexStart = html.indexOf('<details id="hex"');
+  const animationStart = html.indexOf('<fieldset id="animation"');
+  const cameraStart = html.indexOf('<fieldset id="camera"');
+  const cameraEnd = html.indexOf("</fieldset>", cameraStart);
+  const placementIndex = html.indexOf('<div id="placement"');
+  const appearanceStart = html.indexOf('<fieldset id="appearance"');
+  assert.ok(
+    catalogStart >= 0 &&
+      bodyLookStart > catalogStart &&
+      bodyPaintStart > bodyLookStart &&
+      clothesStart > bodyPaintStart &&
+      hexStart > clothesStart &&
+      animationStart > hexStart &&
+      cameraStart > animationStart,
+    "Expected left sidebar workflow order: catalog -> body-look -> body-paint -> clothes -> hex -> animation -> camera",
+  );
+  assert.ok(
+    cameraStart >= 0 && placementIndex > cameraStart && placementIndex < cameraEnd && cameraEnd < appearanceStart,
+    "Expected #placement box controls inside Camera & pose fieldset",
+  );
+  for (const angleId of ["yaw", "pitch", "roll"]) {
+    const slider = elements.find(e => e.tag === "input" && e.attributes.id === angleId);
+    assert.equal(slider?.attributes.min, "-180", `#${angleId} min`);
+    assert.equal(slider?.attributes.max, "180", `#${angleId} max`);
+  }
   assert.match(html, /<input id="pet"[^>]*\bmultiple\b/);
+  assert.match(html, /up to 200 files/);
+  assert.match(html, /JPEG XL \(still\)/);
+  assert.doesNotMatch(html, /JPEG XL \(\.jxl/);
   const petInput = elements.find(e => e.tag === "input" && e.attributes.id === "pet");
   assert.equal(petInput?.attributes.accept, ".pet,.baby,.ini,.toy");
   const babyzClothesPanel = elements.find(e => e.tag === "details" && e.attributes.id === "babyz-clothes");
@@ -74,7 +117,7 @@ test("Petz Image Maker exposes multi-pet tabs, cross-game catalog, Babyz clothes
   assert.deepEqual(bgValues, ["transparent", "solid", "tile", "playscene", "image"]);
 });
 
-test("Petz Image Maker wires cross-game worker routing and gates Oddballz and Babyz UI on gameChooser", () => {
+test("Image Maker wires cross-game worker routing and gates Oddballz and Babyz UI on gameChooser", () => {
   const imageApp = read("petz/image/app.js");
   const imageWorker = read("petz/image/worker.js");
   const imageRender = read("petz/image/render.js");
@@ -92,14 +135,16 @@ test("Petz Image Maker wires cross-game worker routing and gates Oddballz and Ba
   assert.match(imageRender, /createBabyzAdapter/);
 });
 
-test("Petz Image Maker and Petz Player expand the window box for wide previews without stretching the canvas", () => {
+test("Image Maker and Petz Player dock controls to the left edge of the browser without shifting or stretching", () => {
   const imageApp = read("petz/image/app.js");
   const playerCss = read("petz/player/style.css");
   const playerApp = read("petz/player/generator.js");
-  assert.match(css, /main\s*\{\s*max-width:\s*var\(--window-width,\s*840px\);/);
-  assert.match(playerCss, /main\s*\{\s*max-width:\s*var\(--window-width,\s*840px\);/);
-  assert.match(imageApp, /--window-width/);
-  assert.match(playerApp, /--window-width/);
+  for (const sheet of [css, playerCss]) {
+    assert.match(sheet, /main\s*\{[^}]*max-width:\s*none;[^}]*width:\s*100%;[^}]*margin:\s*0;/);
+    assert.match(sheet, /\.workspace\s*\{[^}]*grid-template-columns:\s*360px\s+minmax\(0,\s*1fr\);/);
+  }
+  assert.doesNotMatch(imageApp, /--window-width/);
+  assert.doesNotMatch(playerApp, /--window-width/);
   assert.doesNotMatch(imageApp, /canvas\.style\.height\s*=/);
   assert.match(css, /#canvas\s*\{[^}]*max-width:\s*100%;[^}]*height:\s*auto;/);
 });

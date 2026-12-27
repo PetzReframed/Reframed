@@ -3911,6 +3911,50 @@ test("stopping the old actors before the house reloads preserves the last positi
   assert.equal(enter([second, first]).friends[0].nodes["babyz-storage"].resumeSeat, undefined);
 });
 
+test("continuing the house for Play Together disarms pagehide saves across a second boundary", async () => {
+  const {first, second, storage} = await playmateHouse();
+  const session = memoryStorage();
+  let clock = 1_000_000_000;
+  let currentMain, currentFriends;
+  function attachUnload(page) {
+    const handlers = new Set();
+    const prevDispatch = page.doc.dispatchEvent;
+    page.doc.dispatchEvent = event => {
+      prevDispatch?.(event);
+      if (event.type === "babyz-diaper-clock") Object.assign(event.detail, {countdown: 840, time: clock});
+    };
+    page.doc.defaultView = {
+      ...page.doc.defaultView,
+      addEventListener(type, fn) { if (type === "pagehide") handlers.add(fn); },
+      removeEventListener(type, fn) { if (type === "pagehide") handlers.delete(fn); },
+    };
+    page.firePagehide = () => { for (const fn of [...handlers]) fn(); };
+    return page;
+  }
+  function open(ids) {
+    currentFriends = ids.map(() => attachUnload(roomPage("Playroom")));
+    const mainPage = attachUnload(withPlaymateChoices(stockHouse(first)));
+    currentMain = bound(mainPage, storage, {
+      session,
+      now: () => clock,
+      reload() {
+        // Simulate pagehide firing in the next wall-clock second after HOUSE_MINUTE was written.
+        clock += 1;
+        mainPage.firePagehide();
+        for (const friend of currentFriends) friend.firePagehide();
+      },
+    });
+    return {main: currentMain, friends: currentFriends};
+  }
+  const initial = open([]);
+  initial.main.nodes["babyz-storage"].chairStay = () => ({index: 0, wait: 120, counter: 8, wantsOut: false});
+  const visitsBefore = initial.main.nodes["babyz-storage"].dataset.visits;
+  initial.main.invite(second);
+  const resumed = open([second]);
+  assert.deepEqual(resumed.main.nodes["babyz-storage"].resumeChair, {index: 0, wait: 120, counter: 8, wantsOut: false});
+  assert.equal(resumed.main.nodes["babyz-storage"].dataset.visits, visitsBefore);
+});
+
 test("an applied group restores the crib only for the same baby and only once", async () => {
   const {first, second, storage} = await playmateHouse();
   const enter = groupVisit(first, storage), current = enter([second]);

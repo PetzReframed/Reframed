@@ -1,8 +1,7 @@
-// Local pet loading and unit-scale RGBA frame rendering for Petz Image Maker
-// (port addition, web/petz/image). Shares the native ballz, depth order, shading,
-// head rotation, eyelid and hex-file pipelines with Petz Player and the editor.
-
 import { inspectPetAppearance, savedBodyFatness } from "../pet-save.js";
+import { identityStrings } from "../custom-breed-file.js";
+import { clothesClosetCategory, clothingRows } from "../browser-clothes-closet-filter.js";
+import { NATIVE_CLOTHING_CATEGORIES } from "../native-clothing-categories.js";
 import { openNativeApplicationBundle } from "../native-application-loader.js";
 import { createBrowserPictureKeeper } from "../../shared/browser-picture-keep.js";
 import { browserPictureJxlUnpackTurns, loadBrowserPictureJxl } from "../../shared/browser-picture-jxl.js";
@@ -31,6 +30,24 @@ import { pupilOffset } from "../player/look.js";
 import { createBabyzAdapter } from "./babyz-actors.js";
 import { createOddballzAdapter } from "./oddballz-actors.js";
 import { createPetzCatalogAdapter } from "./petz-catalog.js";
+import {
+  applyClothingToBody,
+  blendAdjustClothing,
+  extractClothingPaletteRouting,
+  inspectUploadedCloth,
+  parseAdjustClothing,
+  parseLoadInfo1003,
+} from "./clothes.js";
+import {
+  applyPartPalettesToShadedModel,
+  applyPetzPaintToAppearance,
+  inspectPetzPaintConfig,
+  isolatePartPaletteTextures,
+  paletteHexToRgbTable,
+  parsePaletteBmpFile,
+  serializePetzBodyPaintKey,
+} from "./paint-palettes.js";
+import { composeRoomProps, roomPropSpecs } from "./room-props.js";
 import {
   CURATED_CLIPS,
   GIF_LIMITS,
@@ -303,6 +320,8 @@ export function gifAppearance(bytes) {
   const pet = inspectPetAppearance(bytes, { needs: "report", allowPetz4: true, savedColors: true });
   const need = name => Math.max(0, Math.min(100, pet.biorhythms.find(row => row.name === name).value));
   const definitions = previewDefinitions(pet, { loose: true, seed: pet.lnzVariationSeed });
+  const adultSections = looseLnzSections(encodeLnzText(definitions.adult), pet.lnzVariationSeed);
+  const juvenileSections = looseLnzSections(encodeLnzText(definitions.juvenile), pet.lnzVariationSeed);
   return {
     name: pet.name,
     species: pet.species,
@@ -311,7 +330,11 @@ export function gifAppearance(bytes) {
     age: need("Age"),
     fatness: savedBodyFatness(bytes, pet),
     furSeed: pet.lnzVariationSeed ?? 1,
-    headShot: parseHeadShot(looseLnzSections(encodeLnzText(definitions.adult), pet.lnzVariationSeed), pet.species),
+    headShot: parseHeadShot(adultSections, pet.species),
+    adjustClothing: {
+      adult: parseAdjustClothing(adultSections),
+      juvenile: parseAdjustClothing(juvenileSections),
+    },
     ...definitions,
   };
 }
@@ -346,6 +369,7 @@ function poseBounds(body) {
 export function renderPreparedClip({
   preparedClip,
   textureSources,
+  partPalettes = null,
   species,
   headShot,
   furSeed = 1,
@@ -360,6 +384,10 @@ export function renderPreparedClip({
     yaw = null,
     pitch = null,
     roll = null,
+    tilt = null,
+    headRotation: customHeadRotation = null,
+    gaze: customGaze = null,
+    eyelids: customEyelids = null,
     motion = "still",
     expression = "portrait",
     blink = true,
@@ -373,11 +401,19 @@ export function renderPreparedClip({
     pixelBudget = GIF_LIMITS.pixelBudget,
   } = options;
 
+  const clampTurn = v => Math.max(-128, Math.min(128, Math.round(Number(v) || 0)));
+  const clampInt = (v, min, max, fallback) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : fallback;
+  };
   const isPortrait = view === "portrait";
   const preset = VIEW_PRESETS[view] ?? null;
-  const baseYaw = yaw !== null && yaw !== undefined ? yaw : (isPortrait ? headShot.actorRotation.yaw : (preset?.yaw ?? 0));
-  const basePitch = pitch !== null && pitch !== undefined ? pitch : (isPortrait ? headShot.actorRotation.pitch : (preset?.pitch ?? 0));
-  const baseRoll = roll !== null && roll !== undefined ? roll : (isPortrait ? headShot.actorRotation.roll : (preset?.roll ?? 0));
+  const baseYaw = yaw !== null && yaw !== undefined ? clampTurn(yaw) : (isPortrait ? headShot.actorRotation.yaw : (preset?.yaw ?? 0));
+  const basePitch = pitch !== null && pitch !== undefined ? clampTurn(pitch) : (isPortrait ? headShot.actorRotation.pitch : (preset?.pitch ?? 0));
+  const baseRoll = roll !== null && roll !== undefined ? clampTurn(roll) : (isPortrait ? headShot.actorRotation.roll : (preset?.roll ?? 0));
+  const baseTilt = tilt !== null && tilt !== undefined
+    ? clampTurn(tilt)
+    : (isPortrait ? clampTurn(headShot.actorRotation.tilt ?? 0) : 0);
 
   const schedule = buildFrameSchedule({
     clipFrames: preparedClip.unscaledFrames.length,
@@ -390,18 +426,41 @@ export function renderPreparedClip({
     maxFrames,
   });
 
-  const baseEyes = expression === "portrait"
-    ? (isPortrait ? headShot.eyelids : eyelidExpressionTargets(NEUTRAL_EYES, "normal"))
-    : eyelidExpressionTargets(NEUTRAL_EYES, expression);
-  const eyelidFrames = blink && expression !== "closed" && schedule.steps.length >= 6
+  const baseEyes = customEyelids && typeof customEyelids === "object"
+    ? {
+      leftClosure: clampInt(customEyelids.leftClosure, 0, 100, 20),
+      rightClosure: clampInt(customEyelids.rightClosure, 0, 100, 20),
+      leftSlant: clampInt(customEyelids.leftSlant, -128, 128, 10),
+      rightSlant: clampInt(customEyelids.rightSlant, -128, 128, 10),
+    }
+    : expression === "portrait"
+      ? (isPortrait ? headShot.eyelids : eyelidExpressionTargets(NEUTRAL_EYES, "normal"))
+      : eyelidExpressionTargets(NEUTRAL_EYES, expression);
+  const isFullyClosed = customEyelids
+    ? (baseEyes.leftClosure >= 100 && baseEyes.rightClosure >= 100)
+    : expression === "closed";
+  const eyelidFrames = blink && !isFullyClosed && schedule.steps.length >= 6
     ? blinkTrace(baseEyes, schedule.steps.length, {
       initialCountdown: Math.floor(schedule.steps.length / 2),
       closeSample: 0,
       reopenSample: 0,
     }).map(row => row.eyes)
     : null;
-  const headRotation = isPortrait && preparedClip.headRotation?.pivot !== null ? headShot.headRotation : null;
-  const gaze = isPortrait ? headShot.gaze : null;
+  const hasHeadPivot = preparedClip.headRotation?.pivot !== null && preparedClip.headRotation?.pivot !== undefined;
+  let headRotation = null;
+  if (hasHeadPivot) {
+    if (Array.isArray(customHeadRotation) && customHeadRotation.length === 3) {
+      const triple = customHeadRotation.map(clampTurn);
+      if (isPortrait || triple.some(v => v !== 0)) headRotation = triple;
+    } else if (isPortrait) {
+      headRotation = headShot.headRotation;
+    }
+  }
+  const gaze = customGaze && typeof customGaze === "object" && [0, 1, 2].includes(customGaze.mode)
+    ? (customGaze.mode === 1
+      ? { mode: 1, x: clampInt(customGaze.x, -32767, 32767, 0), y: clampInt(customGaze.y, -32767, 32767, 0) }
+      : { mode: customGaze.mode })
+    : (isPortrait ? headShot.gaze : null);
 
   // Precompute torso X/Z displacement so walking or lunging clips can animate in place.
   const cat = species === "cat";
@@ -443,7 +502,7 @@ export function renderPreparedClip({
     };
     if (headRotation) body = prepareNativeLiveHeadRotationModel(body, [headRotation]);
 
-    const actorRotations = [{ yaw: step.yaw, pitch: step.pitch, roll: step.roll, tilt: 0 }];
+    const actorRotations = [{ yaw: clampTurn(step.yaw), pitch: clampTurn(step.pitch), roll: clampTurn(step.roll), tilt: baseTilt }];
     let scaleForTurn = pointScale;
     if (inPlace) {
       const [dx, dz] = travelOffsets.get(step.frame) ?? [0, 0];
@@ -465,12 +524,13 @@ export function renderPreparedClip({
       throw Object.assign(RangeError(`The pet exceeds the ${maxSide} × ${maxSide} pixel drawing limit.`), { code: "limits" });
     }
 
-    const prepared = prepareNativeShading(
+    const rawShaded = prepareNativeShading(
       prepareNativeDepthOrder(body, depthHistory),
       preparedClip.shading?.contrast ?? 0,
       shadingState,
     );
-    shadingState = prepared.nativeShading.states[0];
+    shadingState = rawShaded.nativeShading.states[0];
+    const prepared = partPalettes ? applyPartPalettesToShadedModel(rawShaded, partPalettes) : rawShaded;
 
     const requests = bodyTextureRequests(prepared, {
       lineCoats: true,
@@ -480,7 +540,8 @@ export function renderPreparedClip({
     });
     for (const [id, request] of requests) {
       if (!pixels.has(id)) {
-        pixels.set(id, remapIndividualTexture(textureSources.get(request.index), request.color, preparedClip.palette));
+        const texPal = partPalettes?.textures?.get(request.index) ?? preparedClip.palette;
+        pixels.set(id, remapIndividualTexture(textureSources.get(request.index), request.color, texPal));
       }
     }
 
@@ -575,20 +636,29 @@ export function renderPreparedClip({
   };
 }
 
-// Shared cross-game actor, toy, wallpaper, and playscene workspace inside the Image Maker worker.
-// Keeps shared bundle handles and caches species libraries, catalogs, wallpapers, and playscenes
-// so composing up to 10 Petz, Oddballz, and Babyz characters or toys never re-downloads loaded assets.
+// Shared cross-game actor, toy, clothes, wallpaper, and playscene workspace inside the Image Maker worker.
+// Keeps shared bundle handles and caches species libraries, catalogs, clothes, wallpapers, and playscenes
+// so composing up to 200 Petz, Oddballz, and Babyz characters or toys never re-downloads loaded assets.
 export function createImageWorkspace({ fetch } = {}) {
   let keeper = null;
   let bundlePromise = null;
   let bundle = null;
   let payload = null;
   let defaultPalette = null;
+  let defaultPaletteBgra = null;
   const speciesLibraries = new Map();
   const petSessions = new Map();
   let wallpaperList = null;
   const wallpaperByName = new Map();
   const playsceneCache = new Map();
+  let clothesCatalog = null;
+  const bundledGarments = new Map();
+  const customGarments = new Map();
+  let commonClothBitmaps = null;
+  let nextCustomClothId = 1;
+  const palettesById = new Map();
+  const paletteIdByLowerName = new Map();
+  let nextCustomPaletteId = 1;
   let petzCatalog = null;
   let oddballz = null;
   let babyz = null;
@@ -605,7 +675,7 @@ export function createImageWorkspace({ fetch } = {}) {
         const opened = await openNativeApplicationBundle({
           pictureKeeper: ensureKeeper(),
           cacheStorage: null,
-          ...(fetch ? { fetch } : {}),
+          ...(fetch ? { fetchImpl: fetch } : {}),
         });
         const data = opened.payload({ partial: true });
         bundle = opened;
@@ -640,12 +710,257 @@ export function createImageWorkspace({ fetch } = {}) {
     const { payload: data } = await ensureBundle();
     const paletteRow = data.palette.resources.find(row => row.name === "PALETTE");
     await attachRows([paletteRow]);
+    defaultPaletteBgra = paletteRow.encoded.slice(54, 54 + 1024);
     defaultPalette = Array.from({ length: 256 }, (_, index) => {
       const start = 54 + 4 * index;
       return "#" + [2, 1, 0].map(c => paletteRow.encoded[start + c].toString(16).padStart(2, "0")).join("");
     });
     return defaultPalette;
   }
+
+  async function loadClothesCatalog() {
+    if (clothesCatalog) return clothesCatalog;
+    const { payload: data } = await ensureBundle();
+    const modules = (data.garments?.modules ?? []).filter(mod =>
+      /\.clo$/i.test(mod.container ?? "") || (mod.resources ?? []).some(r => r.type.toUpperCase() === "CLZ"));
+    const rowsToAttach = [];
+    const staged = [];
+    for (const mod of modules) {
+      const resources = mod.resources ?? [];
+      const strRow = resources.find(r => r.type === "6" && r.name === "63");
+      const infoRow = resources.find(r => r.type === "10" && r.name === "1003");
+      const clzRows = resources.filter(r => r.type.toUpperCase() === "CLZ");
+      if (!clzRows.length) continue;
+      if (strRow) rowsToAttach.push(strRow);
+      if (infoRow) rowsToAttach.push(infoRow);
+      for (const clz of clzRows) rowsToAttach.push(clz);
+      staged.push({ mod, resources, strRow, infoRow, clzRows });
+    }
+    await attachRows(rowsToAttach);
+
+    const rawItems = [];
+    const nameCounts = new Map();
+    for (const { mod, resources, strRow, infoRow, clzRows } of staged) {
+      const strings = strRow?.encoded ? identityStrings(strRow.encoded) : new Map();
+      const info = infoRow?.encoded ? parseLoadInfo1003(infoRow.encoded) : null;
+      const preferredClz = strings.get(1002)?.toUpperCase();
+      const clzRow = (preferredClz && clzRows.find(r => r.name.toUpperCase() === preferredClz)) || clzRows[0];
+      if (!clzRow?.encoded) continue;
+
+      const stem = (mod.container ?? "").split("/").pop().replace(/\.clo$/i, "").trim();
+      const baseName = strings.get(1001)?.trim() || info?.displayName || stem;
+      const hasAway = resources.some(r => r.type.toUpperCase() === "SPR" && r.name.toUpperCase().endsWith("_AWAY"));
+      const rows = clothingRows(clzRow.encoded);
+      const slots = [...new Set(rows.map(r => {
+        const idx = NATIVE_CLOTHING_CATEGORIES.indexOf(r.slot);
+        return idx < 0 ? 18 : idx + 1;
+      }))];
+      const bmpRows = new Map();
+      for (const r of resources) {
+        if (r.type.toUpperCase() === "BMP") {
+          const upper = r.name.toUpperCase();
+          if (!bmpRows.has(upper)) bmpRows.set(upper, r);
+        }
+      }
+      const id = mod.container;
+      nameCounts.set(baseName, (nameCounts.get(baseName) ?? 0) + 1);
+      rawItems.push({
+        id,
+        baseName,
+        stem,
+        hasAway,
+        category: clothesClosetCategory(rows),
+        slots,
+        clzBytes: clzRow.encoded,
+        bmpRows,
+      });
+    }
+
+    const list = [];
+    for (const item of rawItems) {
+      const duplicate = (nameCounts.get(item.baseName) ?? 0) > 1;
+      const displayName = duplicate && item.stem && item.stem.toLowerCase() !== item.baseName.toLowerCase()
+        ? `${item.baseName} (${item.stem})`
+        : item.baseName;
+      bundledGarments.set(item.id, {
+        id: item.id,
+        name: displayName,
+        category: item.category,
+        slots: item.slots,
+        clzBytes: item.clzBytes,
+        bmpRows: item.bmpRows,
+        bitmaps: null,
+      });
+      list.push({
+        id: item.id,
+        name: displayName,
+        category: item.category,
+        slots: item.slots,
+        hostOnly: !item.hasAway,
+        custom: false,
+      });
+    }
+    list.sort((a, b) => a.name.localeCompare(b.name, "en"));
+    clothesCatalog = list;
+    return list;
+  }
+
+  function addCustomPalette(bytes, fileName, { source = "upload" } = {}) {
+    const parsed = parsePaletteBmpFile(bytes, fileName);
+    const lower = parsed.name.toLowerCase();
+    const existingId = paletteIdByLowerName.get(lower);
+    const id = existingId ?? `pal:${nextCustomPaletteId++}`;
+    paletteIdByLowerName.set(lower, id);
+    const entry = {
+      id,
+      name: parsed.name,
+      source,
+      bgra: parsed.bgra,
+      hex: parsed.hex,
+      rgb768: parsed.rgb768,
+      rgbTable: paletteHexToRgbTable(parsed.hex),
+      previewStops: parsed.previewStops,
+      petzBands: parsed.petzBands,
+    };
+    palettesById.set(id, entry);
+    return {
+      id,
+      name: entry.name,
+      source: entry.source,
+      previewStops: [...entry.previewStops],
+      petzBands: entry.petzBands,
+    };
+  }
+
+  function listPalettes() {
+    return [...palettesById.values()].map(entry => ({
+      id: entry.id,
+      name: entry.name,
+      source: entry.source,
+      previewStops: [...entry.previewStops],
+      petzBands: entry.petzBands,
+    }));
+  }
+
+  function resolvePaletteRecord(ref) {
+    if (!ref || typeof ref !== "string") return null;
+    if (palettesById.has(ref)) return palettesById.get(ref);
+    const byName = paletteIdByLowerName.get(ref.toLowerCase().replace(/\.bmp$/i, ""));
+    return byName ? (palettesById.get(byName) ?? null) : null;
+  }
+
+  async function enrichToyRenderOptions(options = {}) {
+    const itemPal = options?.itemPalette;
+    if (!itemPal || typeof itemPal !== "object") return options;
+    const baseRecord = resolvePaletteRecord(itemPal.palette);
+    const addKey = itemPal.addballz === undefined ? ":same" : String(itemPal.addballz);
+    let addballzPaletteHex;
+    if (addKey !== ":same") {
+      if (addKey === "") {
+        addballzPaletteHex = baseRecord ? await ensurePalette() : undefined;
+      } else {
+        const addRecord = resolvePaletteRecord(addKey);
+        if (addRecord) addballzPaletteHex = addRecord.hex;
+      }
+    }
+    if (!baseRecord && addballzPaletteHex === undefined) return options;
+    return {
+      ...options,
+      ...(baseRecord
+        ? {
+          itemPaletteId: baseRecord.id,
+          itemPaletteHex: baseRecord.hex,
+          itemPaletteRgb: baseRecord.rgb768,
+          itemPaletteRgbTable: baseRecord.rgbTable,
+        }
+        : {}),
+      addballzPaletteKey: addKey,
+      ...(addballzPaletteHex !== undefined ? { addballzPaletteHex } : {}),
+    };
+  }
+
+  function wrapToyPaletteSession(session) {
+    if (!session || session.kind !== "toy" || session._paletteWrapped) return session;
+    const rawRender = session.render.bind(session);
+    session.render = async (options = {}) => rawRender(await enrichToyRenderOptions(options));
+    session._paletteWrapped = true;
+    return session;
+  }
+
+  function addCustomCloth(bytes, filename) {
+    const inspected = inspectUploadedCloth(bytes, filename);
+    const id = `custom:${nextCustomClothId++}`;
+    customGarments.set(id, {
+      id,
+      name: inspected.name,
+      category: inspected.category,
+      slots: inspected.slots,
+      clzBytes: inspected.clzBytes,
+      bitmaps: inspected.bitmaps,
+    });
+    return {
+      id,
+      name: inspected.name,
+      category: inspected.category,
+      slots: inspected.slots,
+      hostOnly: false,
+      custom: true,
+    };
+  }
+
+  async function ensureCommonClothBitmaps() {
+    if (commonClothBitmaps) return commonClothBitmaps;
+    const { payload: data } = await ensureBundle();
+    const map = new Map();
+    const rows = [];
+    const rezRows = data.clothes?.[0]?.modules?.[1]?.resources ?? [];
+    for (const r of rezRows) {
+      if (r.type === "BMP") rows.push({ name: r.name.toUpperCase(), row: r });
+    }
+    for (const f of data.files ?? []) {
+      if (/\/Downloaded_Textures\/[^/]+\.bmp$/i.test(f.path ?? "")) {
+        const stem = f.path.split("/").pop().slice(0, -4).toUpperCase();
+        rows.push({ name: stem, row: f });
+      }
+    }
+    await attachRows(rows.map(item => item.row));
+    for (const { name, row } of rows) {
+      if (row.encoded && !map.has(name)) map.set(name, row.encoded);
+    }
+    commonClothBitmaps = map;
+    return map;
+  }
+
+  async function resolveGarments(clothesIds) {
+    if (!clothesIds?.length) return [];
+    if (clothesIds.some(id => !String(id).startsWith("custom:"))) {
+      await loadClothesCatalog();
+    }
+    await ensureCommonClothBitmaps();
+    const resolved = [];
+    for (const id of clothesIds) {
+      const custom = customGarments.get(id);
+      if (custom) {
+        resolved.push(custom);
+        continue;
+      }
+      const stock = bundledGarments.get(id);
+      if (!stock) continue;
+      if (!stock.bitmaps) {
+        const rows = [...stock.bmpRows.values()];
+        if (rows.length) await attachRows(rows);
+        stock.bitmaps = new Map();
+        for (const [name, row] of stock.bmpRows) {
+          if (row.encoded) stock.bitmaps.set(name, row.encoded);
+        }
+      }
+      resolved.push(stock);
+    }
+    return resolved;
+  }
+
+  const resolveGarmentBitmap = (garment, upperName) =>
+    garment.bitmaps?.get(upperName) ?? commonClothBitmaps?.get(upperName) ?? null;
 
   async function ensureSpeciesLibrary(species, packet) {
     if (speciesLibraries.has(species)) return speciesLibraries.get(species);
@@ -661,7 +976,11 @@ export function createImageWorkspace({ fetch } = {}) {
     const libraryMap = new Map(library.map(row => [row.type.toUpperCase() + ":" + row.name.toUpperCase(), row.encoded]));
     const directory = decodeRawFrameDirectory(libraryMap.get("BHD:" + kind));
     const clips = directory.groups
-      .map((offsets, clip) => ({ clip, frames: offsets.length }))
+      .map((offsets, clip) => ({
+        clip,
+        frames: offsets.length,
+        first: clip === 0 ? 0 : (directory.groupEnds?.[clip - 1] ?? 0),
+      }))
       .filter(row => row.frames > 0 && libraryMap.has("BDT:" + kind + row.clip));
     const entry = { kind, libraryMap, directory, clips, standingCache: null };
     speciesLibraries.set(species, entry);
@@ -718,37 +1037,280 @@ export function createImageWorkspace({ fetch } = {}) {
     }
     onLoading();
 
-    const models = createPreviewModels(request => ({
-      ready: true,
-      module: moduleBytes,
-      resources: request.resources.map(({ type, name }) => ({
-        type,
-        name,
-        bytes: type === "BMP"
-          ? [pictures.get(name)]
-          : [null, speciesLib.libraryMap.get(type.toUpperCase() + ":" + name.toUpperCase())],
-      })),
-    }), {
-      missingTextures: "undrawn",
-      looseTextures: true,
-      loose: true,
-      paletteOverride,
-      defaultPalette: palette,
-      enableTransparency,
+    const modelsByPalette = new Map();
+    function getModelsForPalette(palKey, overrideHex) {
+      if (modelsByPalette.has(palKey)) return modelsByPalette.get(palKey);
+      const instance = createPreviewModels(request => ({
+        ready: true,
+        module: moduleBytes,
+        resources: request.resources.map(({ type, name }) => ({
+          type,
+          name,
+          bytes: type === "BMP"
+            ? [pictures.get(name)]
+            : [null, speciesLib.libraryMap.get(type.toUpperCase() + ":" + name.toUpperCase())],
+        })),
+      }), {
+        missingTextures: "undrawn",
+        looseTextures: true,
+        loose: true,
+        paletteOverride: overrideHex ?? paletteOverride,
+        defaultPalette: palette,
+        enableTransparency,
+      });
+      modelsByPalette.set(palKey, instance);
+      return instance;
+    }
+
+    const bodyFeatures = Object.freeze({
+      age: true,
+      fatness: true,
+      bodyScale: true,
+      ballScale: true,
+      headSize: true,
+      earLength: true,
+      pawSize: true,
+      bodyLength: true,
+      faceLength: true,
+      legLength: true,
+      zScale: false,
+      fuzzDelta: true,
+    });
+    const bodyDefaults = Object.freeze({
+      age,
+      fatness,
+      bodyScale: 100,
+      ballScale: 100,
+      headSize: 100,
+      earLength: 100,
+      pawSize: 100,
+      bodyLength: 0,
+      faceLength: 0,
+      legLength: 0,
+      zScale: 0,
+      fuzzDelta: 0,
     });
 
-    let cachedClipId = null;
+    const clampBodyInt = (value, min, max, fallback) => {
+      const n = Number(value);
+      return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : fallback;
+    };
+    const normalizeBodyLook = raw => ({
+      age: clampBodyInt(raw?.age, 0, 100, bodyDefaults.age),
+      fatness: clampBodyInt(raw?.fatness, 0, 100, bodyDefaults.fatness),
+      bodyScale: clampBodyInt(raw?.bodyScale, 50, 180, 100),
+      ballScale: clampBodyInt(raw?.ballScale, 50, 175, 100),
+      headSize: clampBodyInt(raw?.headSize, 50, 175, 100),
+      earLength: clampBodyInt(raw?.earLength, 50, 200, 100),
+      pawSize: clampBodyInt(raw?.pawSize, 50, 175, 100),
+      bodyLength: clampBodyInt(raw?.bodyLength, -50, 80, 0),
+      faceLength: clampBodyInt(raw?.faceLength, -40, 60, 0),
+      legLength: clampBodyInt(raw?.legLength, -45, 75, 0),
+      fuzzDelta: clampBodyInt(raw?.fuzzDelta, -4, 6, 0),
+    });
+
+    function applyPetBodyProportions(model, look) {
+      let next = model;
+      if (look.headSize !== 100) {
+        next = {
+          ...next,
+          head: { ...next.head, percent: Math.max(15, Math.round((next.head.percent * look.headSize) / 100)) },
+        };
+      }
+      if (look.earLength !== 100) {
+        next = {
+          ...next,
+          ears: { ...next.ears, percent: Math.max(15, Math.round((next.ears.percent * look.earLength) / 100)) },
+        };
+      }
+      if (look.pawSize !== 100) {
+        next = {
+          ...next,
+          feet: { ...next.feet, percent: Math.max(15, Math.round((next.feet.percent * look.pawSize) / 100)) },
+        };
+      }
+      if (look.bodyLength !== 0 || look.faceLength !== 0) {
+        next = {
+          ...next,
+          extensions: {
+            body: (next.extensions.body + look.bodyLength) | 0,
+            face: (next.extensions.face + look.faceLength) | 0,
+          },
+        };
+      }
+      if (look.legLength !== 0) {
+        next = {
+          ...next,
+          legs: {
+            front: (next.legs.front + look.legLength) | 0,
+            hind: (next.legs.hind + look.legLength) | 0,
+          },
+        };
+      }
+      if (look.fuzzDelta !== 0) {
+        const eyeBalls = new Set(
+          [next.eyes?.left?.ball, next.eyes?.right?.ball, next.eyes?.left?.iris, next.eyes?.right?.iris]
+            .filter(Number.isInteger),
+        );
+        const shiftFuzz = val => Math.max(0, Math.min(12, (val + look.fuzzDelta) | 0));
+        next = {
+          ...next,
+          balls: next.balls.map((ball, idx) => (eyeBalls.has(idx) ? ball : { ...ball, fuzz: shiftFuzz(ball.fuzz) })),
+          lines: next.lines.map(line => ({ ...line, fuzz: shiftFuzz(line.fuzz) })),
+          paintballs: next.paintballs.map(mark => ({ ...mark, fuzz: shiftFuzz(mark.fuzz) })),
+          attachments: {
+            ...next.attachments,
+            balls: next.attachments.balls.map(ball => ({ ...ball, fuzz: shiftFuzz(ball.fuzz) })),
+            lines: next.attachments.lines.map(line => ({ ...line, fuzz: shiftFuzz(line.fuzz) })),
+            paintballs: next.attachments.paintballs.map(mark => ({ ...mark, fuzz: shiftFuzz(mark.fuzz) })),
+          },
+        };
+      }
+      return next;
+    }
+
+    function applyPetBodyScales(model, look) {
+      if (look.bodyScale === 100 && look.ballScale === 100) return model;
+      const pFactor = look.bodyScale / 100;
+      const bFactor = pFactor * (look.ballScale / 100);
+      const scaleVal = (v, factor) => Math.max(10, Math.round(v * factor));
+      const scales = {
+        points: scaleVal(model.scales.points, pFactor),
+        balls: scaleVal(model.scales.balls, bFactor),
+      };
+      const ageScales = model.ageScales
+        ? {
+            ...model.ageScales,
+            adult: { ...scales },
+            juvenile: {
+              points: scaleVal(model.ageScales.juvenile.points, pFactor),
+              balls: scaleVal(model.ageScales.juvenile.balls, bFactor),
+            },
+          }
+        : undefined;
+      return {
+        ...model,
+        scales,
+        ...(ageScales ? { ageScales } : {}),
+      };
+    }
+
+    const activePetPalette = paletteOverride ?? palette;
+    const paintConfig = inspectPetzPaintConfig(
+      appearance.adult,
+      species,
+      appearance.furSeed,
+      activePetPalette,
+    );
+
+    let cachedClipKey = null;
     let cachedClipData = null;
+    let cachedLoadedClip = null;
+    let cachedLoadedPaintKey = null;
+    let cachedLoadedCoatPalKey = null;
+    let cachedLoadedModel = null;
+    let cachedCustomPaint = null;
     let missingTextureReported = false;
 
-    async function ensureClip(clip) {
-      if (cachedClipId === clip && cachedClipData) return cachedClipData;
-      const loaded = await models.load({ ...appearance, breed, animation: clip });
+    function serializeClothPalettesKey(clothesIds, rawClothPalettes) {
+      if (!clothesIds.length || !rawClothPalettes || typeof rawClothPalettes !== "object") return "";
+      const parts = [];
+      for (const cid of clothesIds) {
+        const row = rawClothPalettes[cid];
+        if (!row) continue;
+        const p = row.palette ?? "";
+        const a = row.addballz ?? ":same";
+        if (p || a !== ":same") parts.push(`${cid}=${p}:${a}`);
+      }
+      return parts.join(";");
+    }
+
+    function buildGarmentPalettesMap(clothesIds, rawClothPalettes) {
+      if (!clothesIds.length || !rawClothPalettes || typeof rawClothPalettes !== "object") return null;
+      const map = new Map();
+      for (const cid of clothesIds) {
+        const row = rawClothPalettes[cid];
+        if (!row) continue;
+        const baseRec = resolvePaletteRecord(row.palette);
+        const addKey = row.addballz === undefined ? ":same" : String(row.addballz);
+        let addballzHex;
+        if (addKey !== ":same") {
+          if (addKey === "") {
+            addballzHex = baseRec ? palette : undefined;
+          } else {
+            const addRec = resolvePaletteRecord(addKey);
+            if (addRec) addballzHex = addRec.hex;
+          }
+        }
+        if (baseRec || addballzHex !== undefined) {
+          map.set(cid, {
+            paletteHex: baseRec?.hex ?? null,
+            addballzHex,
+          });
+        }
+      }
+      return map.size ? map : null;
+    }
+
+    async function ensureClip(
+      clip,
+      clothesIds = [],
+      rawBody = null,
+      rawBodyPaint = null,
+      rawClothPalettes = null,
+      rawCoatPalette = "",
+    ) {
+      const look = normalizeBodyLook(rawBody);
+      const bodyKey = `${look.age},${look.fatness},${look.bodyScale},${look.ballScale},${look.headSize},${look.earLength},${look.pawSize},${look.bodyLength},${look.faceLength},${look.legLength},${look.fuzzDelta}`;
+      const coatPalRec = rawCoatPalette ? resolvePaletteRecord(rawCoatPalette) : null;
+      const coatPalKey = coatPalRec?.id ?? "";
+      const effectivePetPalette = coatPalRec?.hex ?? activePetPalette;
+      const paintKey = serializePetzBodyPaintKey(rawBodyPaint);
+      const clothPalKey = serializeClothPalettesKey(clothesIds, rawClothPalettes);
+      const key = `${clip}|${coatPalKey}|${clothesIds.join(",")}|${clothPalKey}|${bodyKey}|${paintKey}`;
+      if (cachedClipKey === key && cachedClipData) return cachedClipData;
+      if (
+        cachedLoadedClip !== clip ||
+        cachedLoadedPaintKey !== paintKey ||
+        cachedLoadedCoatPalKey !== coatPalKey ||
+        !cachedLoadedModel
+      ) {
+        const painted = paintKey
+          ? applyPetzPaintToAppearance(appearance, rawBodyPaint, effectivePetPalette)
+          : { appearance, customPaint: null };
+        const activeModels = getModelsForPalette(coatPalKey, coatPalRec?.hex ?? null);
+        cachedLoadedModel = await activeModels.load({ ...painted.appearance, breed, animation: clip });
+        cachedCustomPaint = painted.customPaint;
+        cachedLoadedClip = clip;
+        cachedLoadedPaintKey = paintKey;
+        cachedLoadedCoatPalKey = coatPalKey;
+      }
+      const loaded = cachedLoadedModel;
       if (!missingTextureReported && loaded.missingTextures.length) {
         missingTextureReported = true;
         notices.push("Add " + loaded.missingTextures.map(name => name + ".bmp").join(", ") + " under Hex options to show the missing textures.");
       }
-      const body = prepareBodyModel({ ...loaded.base, ...loaded.nativePasses() }, {
+      const textureSources = new Map();
+      for (const [index, tile] of loaded.textureSources) {
+        textureSources.set(index, {
+          width: tile.width,
+          height: tile.height,
+          indices: tile.indices,
+          remaps: tile.remaps,
+          transparentIndex: enableTransparency ? 253 : null,
+        });
+      }
+      const garments = await resolveGarments(clothesIds);
+      const garmentPalettes = buildGarmentPalettesMap(clothesIds, rawClothPalettes);
+      const clothingTexturePalettes = garmentPalettes ? new Map() : null;
+      const adjustments = appearance.adjustClothing
+        ? blendAdjustClothing(appearance.adjustClothing.adult, appearance.adjustClothing.juvenile, look.age)
+        : null;
+      const hasBodyMods =
+        look.headSize !== 100 || look.earLength !== 100 || look.pawSize !== 100 ||
+        look.bodyLength !== 0 || look.faceLength !== 0 || look.legLength !== 0 ||
+        look.fuzzDelta !== 0 || look.bodyScale !== 100 || look.ballScale !== 100;
+      const rawPrepared = prepareBodyModel({ ...loaded.base, ...loaded.nativePasses() }, {
         attachments: true,
         projections: true,
         moves: true,
@@ -760,28 +1322,45 @@ export function createImageWorkspace({ fetch } = {}) {
         sizes: true,
         scales: true,
         ageAnatomy: true,
-        age,
-        fatness,
+        age: look.age,
+        fatness: look.fatness,
         retainUnscaledFrames: true,
         allowInactiveProjections: true,
+        afterAgeAnatomy: garments.length || hasBodyMods
+          ? model => {
+            let working = applyPetBodyProportions(model, look);
+            if (garments.length) {
+              working = applyClothingToBody(working, {
+                species,
+                age: look.age,
+                garments,
+                garmentPalettes,
+                clothingTexturePalettes,
+                adjustments,
+                textureSources,
+                resolveBitmap: resolveGarmentBitmap,
+                originalPalette: palette,
+                enableTransparency,
+              });
+            }
+            return applyPetBodyScales(working, look);
+          }
+          : null,
       });
-      const textureSources = new Map();
-      for (const [index, tile] of loaded.textureSources) {
-        textureSources.set(index, {
-          width: tile.width,
-          height: tile.height,
-          indices: tile.indices,
-          remaps: tile.remaps,
-          transparentIndex: enableTransparency ? 253 : null,
-        });
-      }
-      cachedClipId = clip;
-      cachedClipData = { preparedClip: body, textureSources };
+      const clothingRouting = garments.length && garmentPalettes
+        ? extractClothingPaletteRouting(rawPrepared, clothingTexturePalettes)
+        : null;
+      const { bodyModel: body, partPalettes } = isolatePartPaletteTextures(rawPrepared, textureSources, {
+        customPaint: cachedCustomPaint,
+        clothingPalettes: clothingRouting,
+      });
+      cachedClipKey = key;
+      cachedClipData = { preparedClip: body, textureSources, partPalettes };
       return cachedClipData;
     }
 
     const defaultPreset = CURATED_CLIPS[species][0];
-    await ensureClip(defaultPreset.clip);
+    await ensureClip(defaultPreset.clip, [], null, null, null);
 
     const session = {
       petId,
@@ -790,6 +1369,11 @@ export function createImageWorkspace({ fetch } = {}) {
       is3d: true,
       supportsHex: true,
       supportsClothes: false,
+      supportsBody: true,
+      bodyFeatures,
+      bodyDefaults,
+      supportsPaint: paintConfig.parts.length > 0,
+      paintConfig,
       equippedClothes: "",
       name: appearance.name,
       species,
@@ -813,10 +1397,19 @@ export function createImageWorkspace({ fetch } = {}) {
       },
       async render(options) {
         const clip = Number.isInteger(options?.clip) ? options.clip : defaultPreset.clip;
-        const { preparedClip, textureSources } = await ensureClip(clip);
+        const clothesIds = Array.isArray(options?.clothes) ? options.clothes : [];
+        const { preparedClip, textureSources, partPalettes } = await ensureClip(
+          clip,
+          clothesIds,
+          options?.body ?? null,
+          options?.bodyPaint ?? null,
+          options?.clothPalettes ?? null,
+          options?.coatPalette ?? "",
+        );
         const rendered = renderPreparedClip({
           preparedClip,
           textureSources,
+          partPalettes,
           species,
           headShot: appearance.headShot,
           furSeed: appearance.furSeed,
@@ -829,8 +1422,14 @@ export function createImageWorkspace({ fetch } = {}) {
       },
       dispose() {
         cachedClipData = null;
-        cachedClipId = null;
+        cachedClipKey = null;
+        cachedLoadedClip = null;
+        cachedLoadedPaintKey = null;
+        cachedLoadedCoatPalKey = null;
+        cachedLoadedModel = null;
+        cachedCustomPaint = null;
         session.lastRender = null;
+        modelsByPalette.clear();
         pictures.clear();
       },
     };
@@ -840,6 +1439,7 @@ export function createImageWorkspace({ fetch } = {}) {
   }
 
   function storeSession(petId, session) {
+    wrapToyPaletteSession(session);
     const prior = petSessions.get(petId);
     if (prior && prior !== session) prior.dispose?.();
     petSessions.set(petId, session);
@@ -1017,22 +1617,54 @@ export function createImageWorkspace({ fetch } = {}) {
     return decoded;
   }
 
-  async function loadPlayscene(set, id, variant = "day") {
-    const cacheKey = `${set}:${id}:${variant}`;
+  async function loadPlayscene(set, id, variant = "day", fixture = "band") {
+    const hasFixtures = (set === "petz5" && id === "circus") || (set === "petz4" && id === "Gypsy Circus");
+    const activeFixture = hasFixtures ? (fixture || "band") : "";
+    const cacheKey = activeFixture ? `${set}:${id}:${variant}:${activeFixture}` : `${set}:${id}:${variant}`;
     if (playsceneCache.has(cacheKey)) return playsceneCache.get(cacheKey);
+
     if (set === "petz5") {
+      await ensurePalette();
+      const specs = roomPropSpecs(set, id, variant, activeFixture || "band");
+      const neededSprs = [...new Set(specs.map(spec => spec.spr))];
       const entry = PETZ5_PLAYSCENES.find(item => item.id === id);
       if (!entry) throw Error("Unknown Petz 5 playscene.");
       const bmpName = entry.variants[variant] ?? entry.variants.day;
       const { payload: data } = await ensureBundle();
       const packet = data[entry.id];
-      const row = packet?.modules?.flatMap(m => m.resources ?? [])
-        .find(r => r.type === "BMP" && r.name.toUpperCase() === bmpName);
+      const allResources = packet?.modules?.flatMap(m => m.resources ?? []) ?? [];
+      const row = allResources.find(r => r.type === "BMP" && r.name.toUpperCase() === bmpName);
       if (!row) throw Error("Playscene art is not available in this bundle.");
-      await attachRows([row]);
-      return rememberPlayscene(cacheKey, { key: cacheKey, ...decodeBmpRgba(row.encoded) });
+      const sprRows = new Map();
+      for (const name of neededSprs) {
+        const found = allResources.find(r => r.type.toUpperCase() === "SPR" && r.name.toUpperCase() === name);
+        if (found) sprRows.set(name, found);
+      }
+      await attachRows([row, ...sprRows.values()]);
+      const decoded = decodeBmpRgba(row.encoded);
+      const composed = composeRoomProps({
+        set,
+        id,
+        variant,
+        fixture: activeFixture || "band",
+        baseRgba: decoded.rgba,
+        width: decoded.width,
+        height: decoded.height,
+        getSpriteBytes: name => sprRows.get(name)?.encoded ?? null,
+        paletteBgra: defaultPaletteBgra,
+      });
+      return rememberPlayscene(cacheKey, {
+        key: cacheKey,
+        width: decoded.width,
+        height: decoded.height,
+        rgba: composed.rgba,
+        foregroundRgba: composed.foregroundRgba,
+      });
     }
     if (set === "petz4") {
+      await ensurePalette();
+      const specs = roomPropSpecs(set, id, variant, activeFixture || "band");
+      const neededSprs = [...new Set(specs.map(spec => spec.spr))];
       const entry = PETZ4_PLAYSCENES.find(item => item.id === id);
       const inv = entry && restoredRoomInventory[entry.id];
       if (!inv) throw Error("Unknown Petz 4 playscene.");
@@ -1045,15 +1677,36 @@ export function createImageWorkspace({ fetch } = {}) {
         await verifyRestoredRoomBytes(bytes, pin, entry.id + "/" + filename);
         return bytes;
       };
-      const [image, recipeBytes] = await Promise.all([
+      const sprEntries = neededSprs.filter(name => inv.props?.["SPR:" + name]);
+      const [image, recipeBytes, ...sprBuffers] = await Promise.all([
         fetchFile(inv.day + ".jxl", inv.image),
         fetchFile(inv.day + ".json", inv.recipe),
+        ...sprEntries.map(name => fetchFile(name + ".spr", inv.props["SPR:" + name])),
       ]);
       await loadBrowserPictureJxl();
       const recipe = JSON.parse(new TextDecoder().decode(recipeBytes));
       const bmpBytes = await browserPictureJxlUnpackTurns({ recipe, jxl: image });
       await verifyRestoredRoomBytes(bmpBytes, inv.bitmap, entry.id + "/" + inv.day);
-      return rememberPlayscene(cacheKey, { key: cacheKey, ...decodeBmpRgba(bmpBytes) });
+      const decoded = decodeBmpRgba(bmpBytes);
+      const sprMap = new Map(sprEntries.map((name, idx) => [name, sprBuffers[idx]]));
+      const composed = composeRoomProps({
+        set,
+        id,
+        variant: "day",
+        fixture: activeFixture || "band",
+        baseRgba: decoded.rgba,
+        width: decoded.width,
+        height: decoded.height,
+        getSpriteBytes: name => sprMap.get(name) ?? null,
+        paletteBgra: defaultPaletteBgra,
+      });
+      return rememberPlayscene(cacheKey, {
+        key: cacheKey,
+        width: decoded.width,
+        height: decoded.height,
+        rgba: composed.rgba,
+        foregroundRgba: composed.foregroundRgba,
+      });
     }
     if (set === "oddballz") {
       const scene = await ensureOddballz().loadPlayscene(id);
@@ -1082,6 +1735,10 @@ export function createImageWorkspace({ fetch } = {}) {
     getWallpaper: name => wallpaperByName.get(name) ?? null,
     loadPlayscene,
     getPlayscene: key => playsceneCache.get(key) ?? null,
+    loadClothesCatalog,
+    addCustomCloth,
+    addCustomPalette,
+    listPalettes,
     dispose() {
       for (const session of petSessions.values()) session.dispose?.();
       petSessions.clear();
@@ -1089,6 +1746,12 @@ export function createImageWorkspace({ fetch } = {}) {
       wallpaperByName.clear();
       wallpaperList = null;
       playsceneCache.clear();
+      clothesCatalog = null;
+      bundledGarments.clear();
+      customGarments.clear();
+      palettesById.clear();
+      paletteIdByLowerName.clear();
+      commonClothBitmaps = null;
       petzCatalog = null;
       oddballz = null;
       babyz = null;

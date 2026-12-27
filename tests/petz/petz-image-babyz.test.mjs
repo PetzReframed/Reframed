@@ -1307,3 +1307,146 @@ test("loadPlayscene decodes Babyz room backdrops with canonical babyz:<room>:day
     adapter.dispose();
   }
 });
+
+test("createBabyzAdapter prefers program/bitmaps/PALETTE and ignores ASCII PAL.out text in program/palette", async () => {
+  const env = await ensureSyntheticBabyzEnvironment();
+  const asciiOut = new TextEncoder().encode(
+    "// cluts from file:  green_pal\r\n128 PAL BEGIN\r\n" + "  '00 03 00 00'\r\n".repeat(257),
+  );
+  const asciiSha = await sha256Hex(asciiOut);
+  const palBmp = build8BitBmp(4, 4, env.palette768, () => 0);
+  const packedPalBmp = packBmpJxl(palBmp);
+  const packedPalSha = await sha256Hex(packedPalBmp);
+  const palBmpSha = await sha256Hex(palBmp);
+
+  const customManifest = {
+    ...env.manifest,
+    files: {
+      ...env.manifest.files,
+      "program/palette": { file: `${asciiSha}.bin`, size: asciiOut.length, sha256: asciiSha },
+      "program/bitmaps/PALETTE": {
+        file: `${packedPalSha}.bin`,
+        size: packedPalBmp.length,
+        sha256: packedPalSha,
+        picture: { size: palBmp.length, sha256: palBmpSha },
+      },
+    },
+  };
+  const baseFetch = env.createFakeFetch().fetch;
+  const fetch = async url => {
+    const path = String(url);
+    if (path === "/api/babyz/bundle/manifest.json") {
+      return new Response(JSON.stringify(customManifest), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    if (path === `/api/babyz/bundle/${asciiSha}.bin`) {
+      return new Response(asciiOut, { status: 200 });
+    }
+    if (path === `/api/babyz/bundle/${packedPalSha}.bin`) {
+      return new Response(packedPalBmp, { status: 200 });
+    }
+    return baseFetch(url);
+  };
+
+  const adapter = createBabyzAdapter({ fetch });
+  try {
+    const ball = await adapter.addToy(1, { toyId: "rubber-ball" });
+    const rendered = await ball.render({ clip: 0 });
+    // Top row of rubber-ball uses palette index 20 -> RGB (230, 50, 50), not ASCII bytes from PAL.out.
+    assert.deepEqual([...rendered.shots[0].rgba.subarray(0, 4)], [230, 50, 50, 255]);
+  } finally {
+    adapter.dispose();
+  }
+});
+
+test("Babyz characters expose Body & look defaults and respond to age, weight, body scale, plumpness, head/feet size, and fuzz", async () => {
+  const env = await ensureSyntheticBabyzEnvironment();
+  const { fetch } = env.createFakeFetch();
+  const adapter = createBabyzAdapter({ fetch });
+  try {
+    const baby = await adapter.addStockBaby(40, { babyId: "AB", seed: 11 });
+    assert.equal(baby.supportsBody, true);
+    assert.equal(baby.bodyFeatures.earLength, false);
+    assert.equal(baby.bodyFeatures.pawSize, true);
+    assert.equal(baby.bodyDefaults.age, 100);
+    assert.equal(baby.bodyDefaults.fatness, 50);
+
+    const normal = await baby.render({ clip: 325 });
+    const infant = await baby.render({ clip: 325, body: { age: 0, fatness: 20 } });
+    const tallChubby = await baby.render({
+      clip: 325,
+      body: { age: 100, fatness: 100, bodyScale: 145, ballScale: 125, headSize: 125, pawSize: 125, fuzzDelta: 2 },
+    });
+
+    assert.ok(infant.height < normal.height, `Expected infant height (${infant.height}) < normal (${normal.height})`);
+    assert.ok(tallChubby.height > normal.height && tallChubby.width > normal.width,
+      `Expected enlarged chubby baby (${tallChubby.width}x${tallChubby.height}) > normal (${normal.width}x${normal.height})`);
+
+    const doll = await adapter.addToy(41, { toyId: "pink-rag-doll" });
+    assert.equal(Boolean(doll.supportsBody), false);
+  } finally {
+    adapter.dispose();
+  }
+});
+
+test("Babyz characters draw both left and right eyeballs and irises symmetrically across front and portrait views", async () => {
+  const env = await ensureSyntheticBabyzEnvironment();
+  const { fetch } = env.createFakeFetch();
+  const adapter = createBabyzAdapter({ fetch });
+  try {
+    const baby = await adapter.addStockBaby(50, { babyId: "AB", seed: 1 });
+    const front = await baby.render({ clip: 0, view: "front", expression: "wide", blink: false });
+    const shot = front.shots[0];
+    const midX = Math.floor(shot.width / 2);
+
+    let leftEyeWhite = 0;
+    let rightEyeWhite = 0;
+    let leftIrisGreen = 0;
+    let rightIrisGreen = 0;
+    for (let y = 0; y < shot.height; y++) {
+      for (let x = 0; x < shot.width; x++) {
+        const at = (y * shot.width + x) * 4;
+        if (shot.rgba[at + 3] !== 255) continue;
+        const r = shot.rgba[at];
+        const g = shot.rgba[at + 1];
+        const b = shot.rgba[at + 2];
+        // Eyeball white (palette index 15 -> RGB 255, 255, 255; diaper is in lower half y > shot.height / 2)
+        if (y < Math.floor(shot.height * 0.55) && r === 255 && g === 255 && b === 255) {
+          if (x < midX) leftEyeWhite++;
+          else rightEyeWhite++;
+        }
+        // Seed 1 iris ring outline (palette index 16 -> RGB 40, 140, 80)
+        if (r === 40 && g === 140 && b === 80) {
+          if (x < midX) leftIrisGreen++;
+          else rightIrisGreen++;
+        }
+      }
+    }
+
+    assert.ok(leftEyeWhite >= 10, `Expected viewer-left eye white pixels >= 10, got ${leftEyeWhite}`);
+    assert.ok(rightEyeWhite >= 10, `Expected viewer-right eye white pixels >= 10, got ${rightEyeWhite}`);
+    assert.ok(leftIrisGreen >= 4, `Expected viewer-left iris pixels >= 4, got ${leftIrisGreen}`);
+    assert.ok(rightIrisGreen >= 4, `Expected viewer-right iris pixels >= 4, got ${rightIrisGreen}`);
+
+    const portrait = await baby.render({ clip: 0, view: "portrait", blink: false });
+    const pShot = portrait.shots[0];
+    const pMidX = Math.floor(pShot.width / 2);
+    let portraitLeftIris = 0;
+    let portraitRightIris = 0;
+    for (let y = 0; y < Math.floor(pShot.height * 0.6); y++) {
+      for (let x = 0; x < pShot.width; x++) {
+        const at = (y * pShot.width + x) * 4;
+        if (pShot.rgba[at + 3] === 255 && pShot.rgba[at] === 40 && pShot.rgba[at + 1] === 140 && pShot.rgba[at + 2] === 80) {
+          if (x < pMidX) portraitLeftIris++;
+          else portraitRightIris++;
+        }
+      }
+    }
+    assert.ok(portraitLeftIris > 0 && portraitRightIris > 0,
+      `Expected both irises visible in portrait view (got left=${portraitLeftIris}, right=${portraitRightIris})`);
+  } finally {
+    adapter.dispose();
+  }
+});
