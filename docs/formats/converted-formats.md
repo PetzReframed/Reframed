@@ -22,21 +22,23 @@ packages too ([Player sounds and mod packs](#player-sounds-and-mod-packs)), and 
 | Where a package is used | Only where it is smaller than the bytes it replaces |
 | Original files | Petz 5 and Petz 4 files appear only at Local Files import and export; a converted form replaces the stored original, never sits beside it |
 | Player files and mod packs | Converted too and rebuilt exactly on export. Loose sounds and mod pack tracks and skins: done. Breed files and playscenes as forms: [written](#containers-breed-files-and-playscenes-as-forms), where the form is clearly smaller |
-| Oddballz | After Petz 5. Shipped sounds: [written](#oddballz). Its version 11 animations are not packed |
+| Oddballz and Babyz | Shipped sounds, pictures and body animations share the same package modules and `PZJF` packet form ([Oddballz](#oddballz), [Babyz bundle](../babyz/assets.md#asset-bundle)) |
 
 ## The three packages
 
-Each is one blob with a four-letter mark, a version byte (1) and three zero bytes. Integers are 32-bit little-endian.
+Each is one blob with a four-letter mark, a version byte (1, or 2 for version 11 Oddballz animations) and three zero bytes. Integers are 32-bit little-endian.
 Each packer answers "not packable" (null) for anything outside its rules, and the caller keeps the bytes as they are.
 
 | | Sprite `PZSP` | Sound `PZSF` | Animation `PZAN` |
 | --- | --- | --- | --- |
-| Module | `web/shared/browser-sprite-package.js` | `web/shared/browser-sound-flac.js` | `web/shared/browser-animation-package.js` |
-| Source | An SPR resource | A RIFF/WAVE file, PCM, 8-bit unsigned or 16-bit, one or two channels | A BDT resource of Petz 5 (version 15) and its BHD's ball count |
-| After the mark | the sprite's size, the lengths of S and L8, the number of 24-bit frames and of 24-bit literal pixels, the SHA-256 (32 bytes), then S, L8, M, G, B, R | the length of the recipe's JSON, the JSON, the FLAC stream | the BDT's size, the offset of its first frame, the ball count, the number of frames, the SHA-256, the rest, ten planes |
-| The transform | The 24-bit literal pixels leave the run coding and become prediction residuals in three byte planes; every other byte stays in order (S), 8-bit literals as they are (L8); one predictor a frame (M) | The samples as a FLAC stream; the recipe (`petz-sound-flac-v1`: `sha256`, `size`, `head`, `tail`) holds every byte before the first sample and after the last whole sample frame | Each ball value as its difference from the same ball one frame earlier, low and high bytes in separate planes; frame heads and size changes stay in order |
+| Module | `web/shared/browser-sprite-package.js` | `web/shared/browser-sound-flac.js` | [`web/shared/browser-animation-package.js`](../../web/shared/browser-animation-package.js) |
+| Source | An SPR resource | A RIFF/WAVE file, PCM, 8-bit unsigned or 16-bit, one or two channels | A BDT resource (version 11 of Oddballz, version 14 of Babyz and legacy Petz, or version 15 of Petz 5) and its BHD's ball count |
+| After the mark | the sprite's size, the lengths of S and L8, the number of 24-bit frames and of 24-bit literal pixels, the SHA-256 (32 bytes), then S, L8, M, G, B, R | the length of the recipe's JSON, the JSON, the FLAC stream | the BDT's size, the offset of its first frame, the ball count, the number of frames, the SHA-256, the rest, then ten delta planes (version 1) or six delta planes (version 2) |
+| The transform | The 24-bit literal pixels leave the run coding and become prediction residuals in three byte planes; every other byte stays in order (S), 8-bit literals as they are (L8); one predictor a frame (M) | The samples as a FLAC stream; the recipe (`petz-sound-flac-v1`: `sha256`, `size`, `head`, `tail`) holds every byte before the first sample and after the last whole sample frame | Each ball value as its difference from the same ball one frame earlier, low and high bytes in separate planes, while frame heads and size changes stay in order |
 | Smaller by itself | No: about the sprite's size. The gain appears under HTTP's brotli | Yes | No: 56 bytes more than the BDT. The gain appears under brotli |
-| Not packed | A sprite the frame walk does not cover exactly, or without 24-bit pixels | ADPCM and any other format, a file without a whole sample frame, more than 64 MiB | Another version, a file whole frames do not tile |
+| Not packed | A sprite the frame walk does not cover exactly, or without 24-bit pixels | ADPCM and any other format, a file without a whole sample frame, more than 64 MiB | Another version, a zero-frame BDT, or a file whole frames do not tile |
+
+`PZAN` version 1 packs both version 15 (Petz 5) and version 14 (Babyz and Petz legacy resources such as `_DOG_MBOX_H1`) BDT animations, which share the 14-byte frame header, 10-byte per-ball record (five 16-bit fields producing ten delta planes for 1 to 256 balls) and size-change trailer, while keeping the BDT's own version word in the literal prefix. `PZAN` version 2 packs version 11 (Oddballz) BDT animations, which use a 6-byte per-ball record (three 16-bit fields `x`, `y` and `z` producing six delta planes for 1 to 350 balls). Alongside the transport package, [`web/shared/ballz-animations.js`](../../web/shared/ballz-animations.js) (`BALLZ_HEADER_LAYOUTS`, `readBallzDirectory`, `readBallzAnimationFrames`) decodes binary `BHD` directories and `BDT` frame groups across all three games: version 11 at frame-table offset `0xef6`, version 14 at `0xd70` (up to 200 balls) and legacy `0xc66` (up to 67 balls), and version 15 at `0xc66`. Unit tests: [`browser-animation-package.test.mjs`](../../tests/shared/browser-animation-package.test.mjs) and [`ballz-animations.test.mjs`](../../tests/shared/ballz-animations.test.mjs).
 
 The sprite's predictors, chosen for each 24-bit frame by the smallest residuals: 0, the clamped gradient of the left,
 upper and upper-left opaque pixels on B, G, R; 1, the same on G, B-G, R-G; 2, the pixel at the same place of the
@@ -101,7 +103,7 @@ before.
 **Writing** (`converted_places`, with `tools/petz/bundle_formats.mjs` in Node, through the browser's own modules).
 The bundle exporter reads each module's resource directory once, collecting picture and conversion candidates in the same pass.
 Conversion candidates are the packets' references into the byte files and the SPR, WAV and BDT resources of every whole module,
-without those that touch a picture's place. Each is told by its bytes (RIFF/WAVE: a sound; a version 15 BDT: an
+without those that touch a picture's place. Each is told by its bytes (RIFF/WAVE: a sound; a version 11, 14 or 15 BDT: an
 animation, with one of the ball counts the byte files' BHDs give; anything else is tried as a sprite). A package is
 kept only when it unpacks to the same bytes and is smaller after brotli at quality 5 than those bytes after the same
 brotli. A sound the asset tree holds as a `.flac` file is not encoded again: its package is that file's stream with
@@ -232,12 +234,7 @@ The Oddballz bundle and its reader are described in [Oddballz, the bundle](../od
   file's form.
 - **Egg packs.** Removed with File > Install Egg ([Oddballz](../oddballz/README.md)): every egg ships in
   the bundle, so nothing is bound to a served manifest and nothing of this kind is stored in the browser.
-- **Animations (version 11), a recommendation only.** The 353 BDT files are 4,930,229 bytes in the tree; the
-  playpen's shared set travels as one item, `creature/animations` (4,845,140 bytes), served with brotli. A version
-  15 animation package gains only under brotli (20 to 26% in the earlier study) and is larger without it. The
-  version 11 layout (three values a ball and size changes) would need its own transform, tests and a rebuild of a
-  4.8 MB item at each load. What brotli already makes of that one item was not measured; that is the first thing
-  to measure, and a package is worth writing only if a prototype transform beats it by a clear margin.
+- **Animations (version 11).** [`tools/oddballz/assets/bundle.py`](../../tools/oddballz/assets/bundle.py) passes the version 11 BDT clips and the BHD ball counts through [`tools/petz/bundle_formats.mjs`](../../tools/petz/bundle_formats.mjs) in the same Node pass as the PCM sounds. Clips whose `PZAN` version 2 package is smaller under quality-5 brotli travel as kind-3 places inside `PZJF` version 2 forms, both for the shared `creature/animations` item (`row.animations`, keeping plain backward compatibility when absent) and for BDT clips inside the `start` and per-egg packets ([the Oddballz bundle](../oddballz/formats-and-bundle.md#the-bundle)).
 - **Tests.** `tests/oddballz/oddballz-sound-package-bundle.test.mjs` (sounds made in the test through the bridge and
   the page's reader, damaged packages, a plain WAV item), `oddballz-sound-package-tree.test.mjs`
   (every sound of the tree, skipped without it, totals printed), `test_oddballz_bundle.py` (`SoundPackageTests`
@@ -256,7 +253,7 @@ byte.
 | Petz 5 sounds | 4,449 | 693 | 55.27 MB | 29.69 MB | 2.96 s / 1.96 s |
 | Petz 5 animations | 990 | 988 | not recorded | 56 bytes more each (by design) | 0.47 s / 0.17 s |
 | Oddballz sounds | 1,723 | 1,723 | 30.9 MB | 13.5 MB | 1.9 s / not recorded |
-| Oddballz animations | 353 | 0 (version 11) | | | |
+| Oddballz animations | 353 | 0 (before `PZAN` v2) | | | |
 
 The sounds' figures are the project's own encoder against the plain `.wav` files, not against their brotli form:
 what the published download gains is not measured yet. The sprites' and animations' gain exists only under brotli;

@@ -152,6 +152,49 @@ test('BDT position words are signed little-endian and privately writable at eith
  }
 });
 
+test('shared directory delegation preserves signed frame words, empty clips, cloned headers and frame bounds checks',()=>{
+ const text=ascii('(c) shared\0');
+ const emptyBdt=new Uint8Array(6+text.length),ev=new DataView(emptyBdt.buffer);
+ ev.setUint32(0,emptyBdt.length,true);ev.setUint16(4,11,true);emptyBdt.set(text,6);
+ const clipOffset=6+text.length,balls=350,frameLen=14+6*balls+2+4;
+ const clipBdt=new Uint8Array(clipOffset+frameLen),cv=new DataView(clipBdt.buffer);
+ cv.setUint32(0,clipBdt.length,true);cv.setUint16(4,11,true);clipBdt.set(text,6);
+ [-12,-34,-56,12,34,56].forEach((v,i)=>cv.setInt16(clipOffset+2*i,v,true));
+ cv.setInt16(clipOffset+12,-30,true);
+ cv.setInt16(clipOffset+14,-500,true);cv.setInt16(clipOffset+14+2*(3*balls-1),700,true);
+ const trailer=clipOffset+14+6*balls;
+ cv.setInt16(trailer,1,true);cv.setInt16(trailer+2,349,true);cv.setInt16(trailer+4,-9,true);
+
+ const bhd=new Uint8Array(3830+4),hv=new DataView(bhd.buffer);
+ [3830,14,11,balls,1].forEach((v,i)=>hv.setUint16(2*i,v,true));
+ hv.setInt16(28,-15,true);hv.setInt16(28+2*349,44,true);
+ hv.setUint16(1428,2,true);hv.setUint16(1430,1,true);hv.setUint16(1432,1,true);
+ hv.setUint32(3830,clipOffset,true);
+
+ const header=readOddballzBallzHeader(bhd);
+ assert.deepEqual([header.balls,header.frames,header.sizes[0],header.sizes[349],header.animations],[350,1,-15,44,[{first:0,count:1},{first:1,count:0}]]);
+ const cloned=structuredClone(header);
+ const [frame]=readOddballzBallzFrames(clipBdt,cloned,0);
+ assert.equal(Array.isArray(frame.bounds),true);
+ assert.deepEqual(frame.bounds,[-12,-34,-56,12,34,56]);
+ assert.equal(frame.word,-30);
+ assert.deepEqual([frame.positions[0],frame.positions[3*balls-1]],[-500,700]);
+ assert.deepEqual(frame.sizeChanges,[[349,-9]]);
+ assert.deepEqual(readOddballzBallzFrames(emptyBdt,header,1),[]);
+
+ // Unclosed signature text, mismatched frame offset, bad size-change count/ball, and trailing bytes are refused.
+ const unclosed=emptyBdt.slice();unclosed[unclosed.length-1]=65;
+ assert.throws(()=>readOddballzBallzFrames(unclosed,header,1));
+ const shifted=structuredClone(header);shifted.offsets[0]+=2;
+ assert.throws(()=>readOddballzBallzFrames(clipBdt,shifted,0));
+ const badCount=clipBdt.slice();new DataView(badCount.buffer).setInt16(trailer,-1,true);
+ assert.throws(()=>readOddballzBallzFrames(badCount,header,0));
+ const badBall=clipBdt.slice();new DataView(badBall.buffer).setInt16(trailer+2,350,true);
+ assert.throws(()=>readOddballzBallzFrames(badBall,header,0));
+ const trailing=new Uint8Array(clipBdt.length+2);trailing.set(clipBdt);new DataView(trailing.buffer).setUint32(0,trailing.length,true);
+ assert.throws(()=>readOddballzBallzFrames(trailing,header,0));
+});
+
 // ---- The pose, against the program's statements written out again, one by one, in their own order. ----
 // tables as the program reaches them: c(a) and s(a) for a in -128..128.
 const c=a=>ODDBALLZ_COS[a+128],s=a=>ODDBALLZ_SIN[a+128],w=v=>(v<<16)>>16,l=v=>v|0,m=(a,b)=>l(Math.imul(a,b)),sar=(v,n)=>l(v)>>n;

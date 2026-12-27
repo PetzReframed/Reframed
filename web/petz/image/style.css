@@ -62,20 +62,22 @@ fieldset input[type=checkbox], fieldset input[type=radio], .export input[type=ra
 #angles { font-size: 13px; background: #f6f5ec; border: 1px solid #d0ccb9; border-radius: 4px; padding: 5px 8px; }
 #angles summary { font-weight: bold; }
 #reset-angles { margin-top: 8px; }
-fieldset select, fieldset input[type=search] { width: 100%; min-width: 0; padding: 4px; background: white; border: 1px solid #7f9db9; font: inherit; color: inherit; }
+fieldset select, fieldset input[type=search], .drawer select, .drawer input[type=number] { width: 100%; min-width: 0; padding: 4px; background: white; border: 1px solid #7f9db9; font: inherit; color: inherit; box-sizing: border-box; }
 fieldset input[type=color] { width: 40px; height: 26px; padding: 1px; cursor: pointer; flex-shrink: 0; }
 fieldset input[type=range] { width: 100%; margin: 0; accent-color: #0758dc; }
-#hex { font-size: 13px; background: #f6f5ec; border: 1px solid #b8b4a3; border-radius: 4px; box-shadow: 0 1px white; margin-top: 12px; }
-#hex[open] { padding: 0 10px 10px; }
-#hex summary { padding: 7px 10px; font-weight: bold; background: linear-gradient(white,#dbe8fb); }
-#hex[open] summary { margin: 0 -10px 10px; border-bottom: 1px solid #b8b4a3; }
-#hex summary span { font-weight: normal; margin-left: 6px; }
+.drawer { font-size: 13px; background: #f6f5ec; border: 1px solid #b8b4a3; border-radius: 4px; box-shadow: 0 1px white; margin-top: 12px; }
+.drawer[open] { padding: 0 10px 10px; }
+.drawer summary { padding: 7px 10px; font-weight: bold; background: linear-gradient(white,#dbe8fb); }
+.drawer[open] summary { margin: 0 -10px 10px; border-bottom: 1px solid #b8b4a3; }
+.drawer summary span { font-weight: normal; margin-left: 6px; }
+.drawer-body { display: grid; gap: 8px; }
+.check-row { display: inline-flex; align-items: center; gap: 6px; }
 #hex .file { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; margin-bottom: 6px; }
-#hex .file span, #notice, #status, #bg-image-status, #bg-status { overflow-wrap: anywhere; }
+#hex .file span, #notice, #status, #bg-image-status, #bg-status, #catalog-status { overflow-wrap: anywhere; }
 #hex .file span { max-height: 5.8em; overflow: auto; }
 #hex .file button { min-width: 28px; padding: 2px; font-size: 16px; }
 #hex > label { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
-#hex input { margin: 0; accent-color: #29960c; }
+.drawer input[type=checkbox] { margin: 0; accent-color: #29960c; }
 #hex p { color: #49483c; margin: 8px 0; }
 #reset-hex { margin-top: 10px; }
 @container (max-width: 310px) {

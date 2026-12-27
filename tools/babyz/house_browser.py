@@ -24,7 +24,7 @@ from tools.babyz.nursery_browser import (banner_row, image_source, movable_dolls
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.nursery_preview import draw_frame, named_frame
 from tools.babyz.page_modules import CLASSIC_UI_MODULE, HOUSE_MODULE, HOUSE_MODULES, STORAGE_MODULE, module_script
-from tools.babyz.pose_preview import holds_frames
+from tools.babyz.pose_preview import holds_frames, hosted_stock_pose_view
 from tools.babyz.program import (BITMAPS, CERTIFICATE, EXECUTABLE, PETTING_HAND, PLEDGE, PLEDGE_FILE,
                                  SUPPORT_HAND, TOY_GRIPS, TOY_HAND, block_string, hand_path, hand_resource)
 from tools.babyz.room_browser import write_room_page
@@ -763,6 +763,8 @@ You can get toys back from the supply closets.</p></div>
               f'<h2 id="house-speech-title">Speak to Baby</h2>{VOICE_LINE}'
               '<form method="dialog" class="house-dialog-footer"><button>Close</button></form></dialog>'
               if voice else "")
+    if hosted and stock_house:
+        pose_view = hosted_stock_pose_view(pose_view)
     destinations = "".join(f'<button type="button" role="menuitem" data-go-to="{part.room}">{part.room}</button>' for part in order)
     main = f"""<main id="babyz-house" style="--native-width:{width}px; --room-width:min({width}px, calc((100svh - var(--bar-height) - var(--car-height, 0px) - 4px) * {width} / {height}))">
 <header id="house-toolbar"><nav aria-label="Game">

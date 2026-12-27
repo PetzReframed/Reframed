@@ -14,7 +14,7 @@ import {createNativeDepthOrder, modelDrawSequence, stepNativeDepthOrder, stepNat
   from "../shared/renderer.js";
 import {nativeActorTilt, nativeAngleTrig, rawOrientationTrace, rotateHeadPoint, rotateHeadPointInPlace,
         rotateNativeActorPointInPlace, rotationBasis, transformNativeActorPoint} from "../shared/texture-orientation.js";
-import {upperLid} from "./eyes.mjs";
+import {drawnEyes, upperLid} from "./eyes.mjs";
 
 // GetCartesianCoordinates parks an added ball of an inactive group at this point (VA 0x487a00-0x487a1f).
 const PARKED = 0x5000;
@@ -845,4 +845,102 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
       for (const at of covered) if (owner[at] < after && (!edges || !edges[at])) clip[at] = 1;
       return {...iris, clip};
     }), depthOrder: next, over};
+}
+
+// Rasterizes one eye's iris and optional eyelids clipped to `iris.clip`, so nearer shapes, eyelashes and the outline
+// cover them exactly as XBallz::DisplayBallzFrame leaves them. Coordinates `x` and `y` are in model space.
+export function drawClippedEye(picture, iris, {lookAtUser = false, gaze = null, lids = null, lidColors = null,
+                                               basis = null, turn = 0} = {}) {
+  const {bounds: [left, top], width, height} = picture, {half, eyeX, eyeY, clip} = iris;
+  const aim = lookAtUser ? [0, 0] : gaze ? gaze(iris.from) : iris.from;
+  const at = keptIris(aim, half);
+  let overlay;
+  if (lids && lidColors?.skin && lidColors.upper && basis) {
+    const drawn = drawnEyes({half, left: iris.eye === Number(lidColors.left), up: basis[0], across: basis[1],
+                             turn, iris: at}, lids);
+    overlay = drawEye(half, {...iris, x: drawn.iris[0], y: drawn.iris[1]},
+      [[lidColors.skin, drawn.lids.lower], [lidColors.upper, drawn.lids.upper], [lidColors.skin, drawn.lids.side]]);
+  } else {
+    overlay = drawEye(half, {...iris, x: at[0], y: at[1]}, []);
+  }
+  const data = new Uint8ClampedArray(overlay.data.length);
+  const source = new Uint32Array(overlay.data.buffer), target = new Uint32Array(data.buffer);
+  const originX = eyeX - left - half, originY = eyeY - top - half;
+  for (let row = 0; row < overlay.height; row++) {
+    const py = originY + row;
+    if (py < 0 || py >= height) continue;
+    const rowOffset = py * width, eyeRow = row * overlay.width;
+    for (let column = 0; column < overlay.width; column++) {
+      const px = originX + column;
+      if (px < 0 || px >= width) continue;
+      const index = eyeRow + column;
+      if (clip[rowOffset + px] && overlay.data[index * 4 + 3]) target[index] = source[index];
+    }
+  }
+  return {eye: iris.eye, iris: iris.iris, x: eyeX - half, y: eyeY - half,
+          width: overlay.width, height: overlay.height, data};
+}
+
+function subsetSurface(wholePixels, width, height, x, y, mask) {
+  const data = new Uint8ClampedArray(width * height * 4);
+  const target = new Uint32Array(data.buffer);
+  for (let pixel = 0; pixel < wholePixels.length; pixel++) {
+    if (mask(pixel)) target[pixel] = wholePixels[pixel];
+  }
+  return {x, y, width, height, data};
+}
+
+// Composites a `drawBallModel` picture with its clipped irises and eyelids into direct RGBA surfaces positioned at
+// `(bounds[0] + dx, bounds[1] + dy)`: `whole` for the complete frame, `eyes` for each clipped eye sub-surface, and
+// `parts` for any high-chair tray or held-toy splits (`base` before the first split, plus each `over` split carrying
+// both its cumulative foreground `data` and its disjoint `slice`).
+export function drawPictureSurfaces(picture, {dx = 0, dy = 0, lookAtUser = false, gaze = null, lids = null,
+                                              lidColors = null, basis = null, turn = 0, overId = null} = {}) {
+  const {bounds: [left, top], width, height} = picture, x = left + dx, y = top + dy;
+  const eyes = picture.irises.map(iris => drawClippedEye(picture, iris,
+    {lookAtUser, gaze, lids, lidColors, basis, turn}));
+  const wholeData = new Uint8ClampedArray(picture.data);
+  const wholePixels = new Uint32Array(wholeData.buffer);
+  for (const eye of eyes) {
+    const ink = new Uint32Array(eye.data.buffer);
+    const originX = eye.x - left, originY = eye.y - top;
+    for (let row = 0; row < eye.height; row++) {
+      const py = originY + row;
+      if (py < 0 || py >= height) continue;
+      const destRow = py * width, srcRow = row * eye.width;
+      for (let column = 0; column < eye.width; column++) {
+        const px = originX + column;
+        if (px < 0 || px >= width) continue;
+        const src = srcRow + column;
+        if (eye.data[src * 4 + 3]) wholePixels[destRow + px] = ink[src];
+      }
+    }
+  }
+  const whole = {x, y, width, height, data: wholeData};
+  const firstSplit = picture.over ?? null;
+  if (!firstSplit) {
+    return {whole, eyes: eyes.map(eye => ({...eye, x: eye.x + dx, y: eye.y + dy})), parts: {base: whole, over: []}};
+  }
+  const base = subsetSurface(wholePixels, width, height, x, y, pixel => !firstSplit.pixels[pixel]);
+  const over = [];
+  for (let split = firstSplit; split; split = split.next) {
+    const id = typeof overId === "string" ? overId : overId?.[split.ball] ?? null;
+    const cumulative = subsetSurface(wholePixels, width, height, x, y, pixel => Boolean(split.pixels[pixel]));
+    const slice = split.next
+      ? subsetSurface(wholePixels, width, height, x, y, pixel => Boolean(split.pixels[pixel] && !split.next.pixels[pixel]))
+      : cumulative;
+    over.push({ball: split.ball, id, x, y, width, height, data: cumulative.data, slice: slice.data});
+  }
+  return {whole, eyes: eyes.map(eye => ({...eye, x: eye.x + dx, y: eye.y + dy})), parts: {base, over}};
+}
+
+export function drawModelSurfaces(model, {depthOrder = null, overBall = null, inPlace = false, ...options} = {}) {
+  const projected = projectBallModel(model);
+  const picture = drawBallModel(model, depthOrder, overBall, inPlace, projected);
+  const basis = options.basis !== undefined ? options.basis :
+    (model.eyes?.length === 2 ? eyeBasis(model, projected.actor) : null);
+  const turn = options.turn !== undefined ? options.turn : (model.yaw ?? 0) + (model.headTurn?.[0] ?? 0);
+  const lids = options.lids !== undefined ? options.lids : model.lids ?? null;
+  const lidColors = options.lidColors !== undefined ? options.lidColors : model.lidColors ?? null;
+  return {picture, ...drawPictureSurfaces(picture, {...options, basis, turn, lids, lidColors})};
 }

@@ -28,6 +28,9 @@ import { NativeRandom } from "../../shared/native-random.js";
 import { blinkTrace, eyelidExpressionTargets, irisGazeOffset } from "../eyelids.js";
 import { playerHex } from "../player/hex.js";
 import { pupilOffset } from "../player/look.js";
+import { createBabyzAdapter } from "./babyz-actors.js";
+import { createOddballzAdapter } from "./oddballz-actors.js";
+import { createPetzCatalogAdapter } from "./petz-catalog.js";
 import {
   CURATED_CLIPS,
   GIF_LIMITS,
@@ -572,10 +575,10 @@ export function renderPreparedClip({
   };
 }
 
-// Shared multi-pet + wallpaper + playscene workspace inside the Image Maker worker.
-// Keeps one bundle handle and caches species libraries, wallpapers, and playscenes
-// so adding up to 10 pets or switching rooms never re-downloads already-loaded assets.
-export function createImageWorkspace() {
+// Shared cross-game actor, toy, wallpaper, and playscene workspace inside the Image Maker worker.
+// Keeps shared bundle handles and caches species libraries, catalogs, wallpapers, and playscenes
+// so composing up to 10 Petz, Oddballz, and Babyz characters or toys never re-downloads loaded assets.
+export function createImageWorkspace({ fetch } = {}) {
   let keeper = null;
   let bundlePromise = null;
   let bundle = null;
@@ -586,13 +589,24 @@ export function createImageWorkspace() {
   let wallpaperList = null;
   const wallpaperByName = new Map();
   const playsceneCache = new Map();
+  let petzCatalog = null;
+  let oddballz = null;
+  let babyz = null;
+
+  function ensureKeeper() {
+    if (!keeper) keeper = createBrowserPictureKeeper({ slots: 1, Worker: null });
+    return keeper;
+  }
 
   async function ensureBundle() {
     if (bundle) return { bundle, payload };
     if (!bundlePromise) {
       bundlePromise = (async () => {
-        keeper = createBrowserPictureKeeper({ slots: 1, Worker: null });
-        const opened = await openNativeApplicationBundle({ pictureKeeper: keeper, cacheStorage: null });
+        const opened = await openNativeApplicationBundle({
+          pictureKeeper: ensureKeeper(),
+          cacheStorage: null,
+          ...(fetch ? { fetch } : {}),
+        });
         const data = opened.payload({ partial: true });
         bundle = opened;
         payload = data;
@@ -600,8 +614,6 @@ export function createImageWorkspace() {
       })();
       bundlePromise.catch(() => {
         bundlePromise = null;
-        keeper?.close();
-        keeper = null;
       });
     }
     return bundlePromise;
@@ -773,6 +785,12 @@ export function createImageWorkspace() {
 
     const session = {
       petId,
+      game: "petz",
+      kind: "pet",
+      is3d: true,
+      supportsHex: true,
+      supportsClothes: false,
+      equippedClothes: "",
       name: appearance.name,
       species,
       breedName: appearance.breedName,
@@ -816,14 +834,160 @@ export function createImageWorkspace() {
         pictures.clear();
       },
     };
-    petSessions.get(petId)?.dispose();
+    petSessions.get(petId)?.dispose?.();
     petSessions.set(petId, session);
     return session;
   }
 
+  function storeSession(petId, session) {
+    const prior = petSessions.get(petId);
+    if (prior && prior !== session) prior.dispose?.();
+    petSessions.set(petId, session);
+    return session;
+  }
+
+  function ensurePetzCatalog() {
+    if (!petzCatalog) {
+      petzCatalog = createPetzCatalogAdapter({
+        ensureBundle,
+        attachRows,
+        ensurePalette,
+        ensureSpeciesLibrary,
+        addPetSession: addPet,
+      });
+    }
+    return petzCatalog;
+  }
+
+  function ensureOddballz() {
+    if (!oddballz) {
+      oddballz = createOddballzAdapter({
+        ...(fetch ? { fetch } : {}),
+        unpack: (packed, opts) => ensureKeeper().unpack(packed, opts),
+      });
+    }
+    return oddballz;
+  }
+
+  function ensureBabyz() {
+    if (!babyz) {
+      babyz = createBabyzAdapter({
+        ...(fetch ? { fetch } : {}),
+        unpack: (packed, opts) => ensureKeeper().unpack(packed, opts),
+      });
+    }
+    return babyz;
+  }
+
   function removePet(petId) {
-    petSessions.get(petId)?.dispose();
+    petSessions.get(petId)?.dispose?.();
     petSessions.delete(petId);
+  }
+
+  async function listCatalog(game) {
+    if (game === "petz") return ensurePetzCatalog().listCatalog();
+    if (game === "oddballz") return ensureOddballz().listCatalog();
+    if (game === "babyz") return ensureBabyz().listCatalog();
+    throw Error("Unknown catalog game.");
+  }
+
+  async function addCatalogActor(petId, spec, hexOptions = {}, onLoading = () => {}) {
+    const game = spec?.game ?? "petz";
+    const isToy = spec?.kind === "toy";
+    if (game === "petz") {
+      if (isToy) {
+        const session = await ensurePetzCatalog().addBundledToy(
+          petId,
+          { toyId: spec.toyId ?? spec.itemId },
+          onLoading,
+        );
+        return storeSession(petId, session);
+      }
+      removePet(petId);
+      const session = await ensurePetzCatalog().addStockBreed(
+        petId,
+        {
+          breedId: spec.breedId ?? spec.itemId,
+          ...(spec.seed !== undefined ? { seed: spec.seed } : {}),
+          name: spec.name,
+        },
+        hexOptions ?? {},
+        onLoading,
+      );
+      const base = petSessions.get(petId);
+      if (base && base !== session && !session.dispose && base.dispose) {
+        session.dispose = () => base.dispose();
+      }
+      petSessions.set(petId, session);
+      return session;
+    }
+    if (game === "oddballz") {
+      if (isToy) {
+        const session = await ensureOddballz().addToy(
+          petId,
+          { toyId: spec.toyId ?? spec.itemId },
+          onLoading,
+        );
+        return storeSession(petId, session);
+      }
+      const session = await ensureOddballz().addStockCreature(
+        petId,
+        {
+          code: spec.code ?? spec.itemId,
+          littleOne: Boolean(spec.littleOne),
+          ...(spec.seed !== undefined ? { seed: spec.seed } : {}),
+          name: spec.name,
+        },
+        onLoading,
+      );
+      return storeSession(petId, session);
+    }
+    if (game === "babyz") {
+      if (isToy) {
+        const session = await ensureBabyz().addToy(
+          petId,
+          { toyId: spec.toyId ?? spec.itemId },
+          onLoading,
+        );
+        return storeSession(petId, session);
+      }
+      const session = await ensureBabyz().addStockBaby(
+        petId,
+        {
+          babyId: spec.babyId ?? spec.itemId,
+          ...(spec.seed !== undefined ? { seed: spec.seed } : {}),
+          clothesSlug: spec.clothesSlug ?? "",
+          name: spec.name,
+        },
+        onLoading,
+      );
+      return storeSession(petId, session);
+    }
+    throw Error("Unknown catalog game.");
+  }
+
+  async function addUploadedPetzToy(petId, { bytes, fileName }, onLoading = () => {}) {
+    const session = await ensurePetzCatalog().addUploadedToy(petId, { bytes, fileName }, onLoading);
+    return storeSession(petId, session);
+  }
+
+  async function addUploadedCreature(petId, { bytes, fileName }, onLoading = () => {}) {
+    const session = await ensureOddballz().addUploadedCreature(petId, { bytes, fileName }, onLoading);
+    return storeSession(petId, session);
+  }
+
+  async function addUploadedBaby(petId, { bytes, fileName, clothesSlug = "" }, onLoading = () => {}) {
+    const session = await ensureBabyz().addUploadedBaby(petId, { bytes, fileName, clothesSlug }, onLoading);
+    return storeSession(petId, session);
+  }
+
+  async function setPetClothes(petId, clothesSlug = "") {
+    const session = petSessions.get(petId);
+    if (!session || typeof session.setClothes !== "function") {
+      throw Error("This character does not support Babyz clothes.");
+    }
+    await session.setClothes(clothesSlug);
+    return session;
   }
 
   async function loadWallpapers() {
@@ -872,9 +1036,10 @@ export function createImageWorkspace() {
       const entry = PETZ4_PLAYSCENES.find(item => item.id === id);
       const inv = entry && restoredRoomInventory[entry.id];
       if (!inv) throw Error("Unknown Petz 4 playscene.");
+      const doFetch = fetch ?? globalThis.fetch;
       const fetchFile = async (filename, pin) => {
         const url = "/petz/restored-rooms/" + encodeURIComponent(entry.id) + "/" + filename;
-        const response = await fetch(url);
+        const response = await doFetch(url);
         if (!response.ok) throw Error("Couldn’t load playscene " + entry.label + ".");
         const bytes = new Uint8Array(await response.arrayBuffer());
         await verifyRestoredRoomBytes(bytes, pin, entry.id + "/" + filename);
@@ -890,11 +1055,27 @@ export function createImageWorkspace() {
       await verifyRestoredRoomBytes(bmpBytes, inv.bitmap, entry.id + "/" + inv.day);
       return rememberPlayscene(cacheKey, { key: cacheKey, ...decodeBmpRgba(bmpBytes) });
     }
+    if (set === "oddballz") {
+      const scene = await ensureOddballz().loadPlayscene(id);
+      const key = scene.key ?? cacheKey;
+      return rememberPlayscene(key, { ...scene, key });
+    }
+    if (set === "babyz") {
+      const scene = await ensureBabyz().loadPlayscene(id);
+      const key = scene.key ?? cacheKey;
+      return rememberPlayscene(key, { ...scene, key });
+    }
     throw Error("Unknown playscene set.");
   }
 
   return {
     addPet,
+    listCatalog,
+    addCatalogActor,
+    addUploadedPetzToy,
+    addUploadedCreature,
+    addUploadedBaby,
+    setPetClothes,
     removePet,
     getPet: petId => petSessions.get(petId) ?? null,
     loadWallpapers,
@@ -902,12 +1083,15 @@ export function createImageWorkspace() {
     loadPlayscene,
     getPlayscene: key => playsceneCache.get(key) ?? null,
     dispose() {
-      for (const session of petSessions.values()) session.dispose();
+      for (const session of petSessions.values()) session.dispose?.();
       petSessions.clear();
       speciesLibraries.clear();
       wallpaperByName.clear();
       wallpaperList = null;
       playsceneCache.clear();
+      petzCatalog = null;
+      oddballz = null;
+      babyz = null;
       keeper?.close();
       keeper = null;
       bundle = null;

@@ -1,62 +1,163 @@
 // Persistent Web Worker for Petz Image Maker (web/petz/image).
-// Keeps one bundle handle and up to 10 pet sessions in memory, accepts each local
-// .pet and Hex selection once over a private MessageChannel port, loads Playpen
-// wallpapers and Petz 4/5 classic playscenes on demand, renders raw transparent
-// per-frame shots per pet, and encodes animated GIFs off-thread with streaming frames.
+// Keeps shared Petz, Oddballz, and Babyz bundle handles and up to 10 actor or toy
+// sessions in memory, accepts local .pet, .baby, .ini, .toy, and Hex files over a
+// private MessageChannel port, loads wallpapers and playscenes across all three games,
+// renders raw transparent per-frame shots, and encodes animated GIFs off-thread.
 
 import { PET_INSPECTION_MAX_BYTES } from "../pet-save.js";
 import { HexFileError } from "../player/hex.js";
 import { encodeAnimatedGif } from "../../shared/animated-gif.js";
+import { isBabyzSaveBytes } from "./babyz-actors.js";
+import { isOddballzSaveBytes } from "./oddballz-actors.js";
+import { isPetzToyBytes } from "./petz-catalog.js";
 import { IMAGE_LIMITS } from "./presets.js";
 import { createImageWorkspace, gifAppearance } from "./render.js";
 import { compositeSceneFrame } from "./scene.js";
 
 const workspace = createImageWorkspace();
 
-function formatError(error, loaded) {
+function gameDisplayName(game) {
+  if (game === "babyz") return "Babyz";
+  if (game === "oddballz") return "Oddballz";
+  return "Petz";
+}
+
+function formatError(error, loaded, game = "petz") {
+  if (error?.missing) {
+    return `${gameDisplayName(game)} assets aren’t installed on this server.`;
+  }
   if (error instanceof HexFileError) return error.message;
   if (error?.code === "model.textureFields") {
     return "Check [Texture List]. Each entry needs a BMP name and mode. If you set a width or height, use 1 to 1024.";
   }
   if (error?.name === "PetEditorRefusal" || error?.code === "limits") return error.message;
-  if (loaded) return "Couldn’t draw this pet. Check its markings and hex files.";
+  if (game === "babyz") {
+    return loaded
+      ? "Couldn’t draw this Babyz character or toy."
+      : "Couldn’t load Babyz assets. Check your connection and try again.";
+  }
+  if (game === "oddballz") {
+    return loaded
+      ? "Couldn’t draw this Oddballz creature or toy."
+      : "Couldn’t load Oddballz assets. Check your connection and try again.";
+  }
+  if (loaded) return "Couldn’t draw this pet or toy. Check its markings and hex files.";
   return "Couldn’t load Petz Image Maker. Check your connection and try again.";
 }
 
+function safeDetect(fn, bytes, fileName) {
+  try {
+    return Boolean(fn(bytes, fileName));
+  } catch {
+    return false;
+  }
+}
+
+function serializePetReady(id, petId, session) {
+  return {
+    type: "petReady",
+    id,
+    petId,
+    game: session.game ?? "petz",
+    kind: session.kind ?? "pet",
+    is3d: session.is3d !== false,
+    supportsHex: Boolean(session.supportsHex),
+    supportsClothes: Boolean(session.supportsClothes),
+    equippedClothes: session.equippedClothes ?? "",
+    name: session.name,
+    species: session.species,
+    breedName: session.breedName,
+    headShot: session.headShot ?? null,
+    presets: [...(session.presets ?? [])],
+    clips: [...(session.clips ?? [])],
+    notices: [...(session.notices ?? [])],
+  };
+}
+
 async function handleLoadPet(id, petId, { file, options }) {
-  let appearance;
+  let bytes;
+  const fileName = file instanceof File ? file.name : "";
   try {
     if (!(file instanceof File) || !file.size || file.size > PET_INSPECTION_MAX_BYTES) throw new TypeError();
-    appearance = gifAppearance(new Uint8Array(await file.arrayBuffer()));
+    bytes = new Uint8Array(await file.arrayBuffer());
   } catch {
     postMessage({
       type: "petError",
       id,
       petId,
-      message: "Couldn’t open this pet. Try a .pet file from Petz 4, Petz 5 or Reframed.",
+      message: "Couldn’t open this file. Try a .pet, .baby, .ini or .toy file up to 16 MB.",
     });
     return;
   }
+
+  const isBaby = safeDetect(isBabyzSaveBytes, bytes, fileName);
+  const isOddball = !isBaby && safeDetect(isOddballzSaveBytes, bytes, fileName);
+  const isToy = !isBaby && !isOddball && safeDetect(isPetzToyBytes, bytes, fileName);
+  const game = isBaby ? "babyz" : isOddball ? "oddballz" : "petz";
+
+  let appearance = null;
+  if (!isBaby && !isOddball && !isToy) {
+    if (/\.baby$/i.test(fileName)) {
+      postMessage({ type: "petError", id, petId, message: "Couldn’t open this Babyz save. Try a valid .baby file." });
+      return;
+    }
+    if (/\.ini$/i.test(fileName)) {
+      postMessage({ type: "petError", id, petId, message: "Couldn’t open this Oddballz profile. Try an Oddballz .ini creature save." });
+      return;
+    }
+    if (/\.toy$/i.test(fileName)) {
+      postMessage({ type: "petError", id, petId, message: "Couldn’t open this toy. Try a valid Petz .toy file." });
+      return;
+    }
+    try {
+      appearance = gifAppearance(bytes);
+    } catch {
+      postMessage({
+        type: "petError",
+        id,
+        petId,
+        message: "Couldn’t open this pet. Try a .pet, .baby, .ini or .toy file from Petz, Oddballz, Babyz or Reframed.",
+      });
+      return;
+    }
+  }
+
   let loaded = false;
+  const onPreparing = message => {
+    loaded = true;
+    postMessage({ type: "petStatus", id, petId, message });
+  };
   try {
-    const session = await workspace.addPet(petId, appearance, options ?? {}, () => {
-      loaded = true;
-      postMessage({ type: "petStatus", id, petId, message: "Preparing pet…" });
-    });
-    postMessage({
-      type: "petReady",
-      id,
-      petId,
-      name: session.name,
-      species: session.species,
-      breedName: session.breedName,
-      headShot: session.headShot,
-      presets: session.presets,
-      clips: session.clips,
-      notices: session.notices,
-    });
+    let session;
+    if (isBaby) {
+      session = await workspace.addUploadedBaby(
+        petId,
+        { bytes, fileName, clothesSlug: options?.clothesSlug ?? "" },
+        () => onPreparing("Preparing baby…"),
+      );
+    } else if (isOddball) {
+      session = await workspace.addUploadedCreature(
+        petId,
+        { bytes, fileName },
+        () => onPreparing("Preparing Oddballz creature…"),
+      );
+    } else if (isToy) {
+      session = await workspace.addUploadedPetzToy(
+        petId,
+        { bytes, fileName },
+        () => onPreparing("Preparing toy…"),
+      );
+    } else {
+      session = await workspace.addPet(
+        petId,
+        appearance,
+        options ?? {},
+        () => onPreparing("Preparing pet…"),
+      );
+    }
+    postMessage(serializePetReady(id, petId, session));
   } catch (error) {
-    postMessage({ type: "petError", id, petId, message: formatError(error, loaded) });
+    postMessage({ type: "petError", id, petId, message: formatError(error, loaded, game) });
   }
 }
 
@@ -74,6 +175,52 @@ self.onmessage = async ({ data }) => {
       return;
     }
 
+    if (type === "loadCatalog") {
+      const game = data.game ?? "petz";
+      try {
+        const catalog = await workspace.listCatalog(game);
+        postMessage({ type: "catalogLoaded", id, game, catalog });
+      } catch (error) {
+        const label = gameDisplayName(game);
+        const message = error?.missing
+          ? `${label} assets aren’t installed on this server.`
+          : `Couldn’t load the ${label} catalog. Check your connection and try again.`;
+        postMessage({ type: "catalogError", id, game, missing: Boolean(error?.missing), message });
+      }
+      return;
+    }
+
+    if (type === "addCatalogActor") {
+      const spec = data.spec ?? {};
+      let loaded = false;
+      try {
+        const session = await workspace.addCatalogActor(
+          petId,
+          spec,
+          data.options ?? {},
+          () => {
+            loaded = true;
+            postMessage({ type: "petStatus", id, petId, message: "Preparing scene item…" });
+          },
+        );
+        postMessage(serializePetReady(id, petId, session));
+      } catch (error) {
+        postMessage({ type: "petError", id, petId, message: formatError(error, loaded, spec.game ?? "petz") });
+      }
+      return;
+    }
+
+    if (type === "setPetClothes") {
+      const session = await workspace.setPetClothes(petId, data.clothesSlug ?? "");
+      postMessage({
+        type: "petClothesUpdated",
+        id,
+        petId,
+        equippedClothes: session.equippedClothes ?? data.clothesSlug ?? "",
+      });
+      return;
+    }
+
     if (type === "removePet") {
       workspace.removePet(petId);
       return;
@@ -82,7 +229,7 @@ self.onmessage = async ({ data }) => {
     if (type === "standingLoops") {
       const pet = workspace.getPet(petId);
       if (!pet) return;
-      postMessage({ type: "standingLoops", id, petId, clips: [...pet.standingLoops()] });
+      postMessage({ type: "standingLoops", id, petId, clips: [...(pet.standingLoops?.() ?? [])] });
       return;
     }
 
@@ -90,25 +237,50 @@ self.onmessage = async ({ data }) => {
       const pet = workspace.getPet(petId);
       if (!pet) return;
       const rendered = await pet.render({ ...(data.options ?? {}), raw: true });
-      const shots = rendered.shots.map(shot => ({
+      const rawShots = rendered.shots ?? [];
+      let bounds = rendered.bounds;
+      if (!bounds) {
+        let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+        for (const shot of rawShots) {
+          const ox = shot.origin?.x ?? 0;
+          const oy = shot.origin?.y ?? 0;
+          left = Math.min(left, ox);
+          top = Math.min(top, oy);
+          right = Math.max(right, ox + shot.width);
+          bottom = Math.max(bottom, oy + shot.height);
+        }
+        bounds = Number.isFinite(left) ? { left, top, right, bottom } : { left: 0, top: 0, right: 1, bottom: 1 };
+      }
+      const normalized = {
+        ...rendered,
+        bounds,
+        width: rendered.width ?? Math.max(1, bounds.right - bounds.left),
+        height: rendered.height ?? Math.max(1, bounds.bottom - bounds.top),
+        frameCount: rendered.frameCount ?? rawShots.length,
+        shots: rawShots,
+      };
+      try {
+        pet.lastRender = normalized;
+      } catch {}
+      const shots = rawShots.map(shot => ({
         width: shot.width,
         height: shot.height,
-        rgba: shot.rgba.slice(),
-        origin: shot.origin,
-        shadow: shot.shadow,
+        rgba: shot.rgba instanceof Uint8ClampedArray ? shot.rgba.slice() : new Uint8ClampedArray(shot.rgba),
+        origin: shot.origin ?? { x: 0, y: 0 },
+        shadow: shot.shadow ?? null,
       }));
       const transfers = shots.map(shot => shot.rgba.buffer);
       postMessage({
         type: "petRendered",
         id,
         petId,
-        bounds: rendered.bounds,
-        width: rendered.width,
-        height: rendered.height,
-        frameCount: rendered.frameCount,
-        cycles: rendered.cycles,
-        truncated: rendered.truncated,
-        notices: rendered.notices,
+        bounds: normalized.bounds,
+        width: normalized.width,
+        height: normalized.height,
+        frameCount: normalized.frameCount,
+        cycles: rendered.cycles ?? 1,
+        truncated: Boolean(rendered.truncated),
+        notices: rendered.notices ?? pet.notices ?? [],
         shots,
       }, transfers);
       return;
@@ -128,7 +300,7 @@ self.onmessage = async ({ data }) => {
 
     if (type === "loadPlayscene") {
       const scene = await workspace.loadPlayscene(data.set, data.sceneId, data.variant ?? "day");
-      const copy = scene.rgba.slice();
+      const copy = scene.rgba instanceof Uint8ClampedArray ? scene.rgba.slice() : new Uint8ClampedArray(scene.rgba);
       postMessage({
         type: "playscene",
         id,
@@ -177,7 +349,7 @@ self.onmessage = async ({ data }) => {
             scale: spec.scale,
           });
         }
-        if (!layers.length) throw Error("Add at least one pet before downloading a GIF.");
+        if (!layers.length) throw Error("Add at least one character or toy before downloading a GIF.");
         const background = options.background ?? "transparent";
         const wallpaper = background === "tile" ? workspace.getWallpaper(options.wallpaperName) : null;
         let bgImage = null;
@@ -231,9 +403,13 @@ self.onmessage = async ({ data }) => {
     if (type === "loadWallpapers") {
       postMessage({ type: "wallpapersError", id, message: "Couldn’t load the wallpapers. Choose another background or try again." });
     } else if (type === "loadPlayscene") {
-      postMessage({ type: "playsceneError", id, message: "Couldn’t load that playscene. Choose another room or try again." });
+      const message = error?.missing
+        ? `${gameDisplayName(data?.set)} room assets aren’t installed on this server.`
+        : "Couldn’t load that playscene. Choose another room or try again.";
+      postMessage({ type: "playsceneError", id, message });
     } else {
-      postMessage({ type: "renderError", id, petId, message: formatError(error, true) });
+      const activeGame = workspace.getPet(petId)?.game ?? "petz";
+      postMessage({ type: "renderError", id, petId, message: formatError(error, true, activeGame) });
     }
   }
 };

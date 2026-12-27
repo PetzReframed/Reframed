@@ -417,10 +417,9 @@ class RouteTableTests(unittest.TestCase):
             self.assertIsNone(listed_file(root, 'manifest.json'))
 
     def test_every_chooser_and_oddballz_file_has_its_route(self):
-        # The Babyz card's icon and start-page loading picture are the files of web/babyz the chooser serves.
+        # The Babyz modules, card icon and start-page loading picture are the files of web/babyz the chooser serves.
         files = {path.relative_to(WEB_ROOT).as_posix() for folder in ('games', 'oddballz', 'babyz/icons') for path in (WEB_ROOT / folder).rglob('*') if path.is_file()}
-        if (WEB_ROOT / 'babyz' / 'loading.jxl').is_file():
-            files.add('babyz/loading.jxl')
+        files |= {path.relative_to(WEB_ROOT).as_posix() for path in (WEB_ROOT / 'babyz').glob('*') if path.is_file() and path.suffix != '.html'}
         # Oddballz's dated changelog files are not served one by one: the server combines them at one address
         # (server/shared/changelog.py), which is answered only with the chooser on, as the page is.
         notes = {path.relative_to(WEB_ROOT).as_posix() for path in game_root('oddballz').iterdir()}
@@ -526,8 +525,8 @@ class OffTests(unittest.TestCase):
 
     def test_the_setting_changes_only_the_new_addresses_and_one_key_of_the_configuration(self):
         # Every kind of non-JavaScript route, Petz with its queries, and the first JavaScript modules.
-        scripts = [route for route in STATIC if route.endswith('.js') and route not in CHOOSER_STATIC][:40]
-        routes = [route for route in STATIC if not route.endswith('.js') and route not in CHOOSER_STATIC]
+        scripts = [route for route in STATIC if route.endswith(('.js', '.mjs')) and route not in CHOOSER_STATIC][:40]
+        routes = [route for route in STATIC if not route.endswith(('.js', '.mjs')) and route not in CHOOSER_STATIC]
         routes += [*scripts, '/shared/browser-i18n.js', '/api/health', '/content/help/welcome.md', ABSENT, *NOWHERE, *PETZ_ALIASES,
                    *(PETZ_PAGE + query for query in ('?runtime=main', '?assets=all', '?runtime=prototype', '?view=workbench'))]
         self.assertIn(PETZ_PAGE, routes)

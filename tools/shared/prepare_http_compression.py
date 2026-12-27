@@ -252,6 +252,12 @@ def prepare(root, out, kind, brotli=None, cache=None):
         manifest_hash = file_digest(manifest)
         inventory = oddballz_file_records(root)
         inventory['manifest.json'] = (manifest.stat().st_size, manifest_hash)
+    elif kind == 'babyz-bundle':
+        from server.petz.runtime_assets import babyz_bundle_file_records
+        manifest = checked_path(root, 'manifest.json')
+        manifest_hash = file_digest(manifest)
+        inventory = babyz_bundle_file_records(root)
+        inventory['manifest.json'] = (manifest.stat().st_size, manifest_hash)
     elif kind == 'engine':
         inventory = engine_inventory(root)
         manifest_hash = None
@@ -267,7 +273,7 @@ def prepare(root, out, kind, brotli=None, cache=None):
     elif kind == 'babyz':
         inventory, manifest_hash = babyz_inventory(root), None
     else:
-        raise ValueError('Compression kind must be engine, bundle, oddballz, help, voice, ant-model or babyz')
+        raise ValueError('Compression kind must be engine, bundle, oddballz, babyz-bundle, help, voice, ant-model or babyz')
     out.mkdir(parents=True, exist_ok=True)
     caches = [(directory, earlier(directory)) for directory in ([out] if cache is None else [out, Path(cache).resolve()])]
     entries, observed, representations = [], {}, {}
@@ -336,7 +342,7 @@ def prepare(root, out, kind, brotli=None, cache=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--kind', choices=('engine', 'bundle', 'oddballz', 'help', 'voice', 'ant-model', 'babyz'), required=True)
+    parser.add_argument('--kind', choices=('engine', 'bundle', 'oddballz', 'babyz-bundle', 'help', 'voice', 'ant-model', 'babyz'), required=True)
     parser.add_argument('--root', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--brotli', default='auto', help='node, none, a directory prepared by tools/shared/http_brotli.mjs, or auto (Node when installed)')

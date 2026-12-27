@@ -261,6 +261,8 @@ def write_hosted_nursery(page: str, output: Path, *, start_page: bool = False) -
             icon_match = re.search(r'<link rel="apple-touch-icon" href="(\./assets/[0-9a-f]{64}\.png)"', head_html)
             icon_attr = f' data-icon="{icon_match[1]}"' if icon_match else ""
             stock_attr = ' data-babyz-stock-house="true"' if stock else ""
+            bundle_match = re.search(r'id="baby-live"[^>]*data-babyz-bundle="([^"]+)"', payload_html)
+            bundle_attr = f' data-babyz-bundle="{bundle_match[1]}"' if bundle_match else ""
             saved_marker = '<span id="babyz-saved-baby" hidden></span>' if saved_baby else ""
             backup_preload = ""
             if stock and (backup := modules.get(NAMESPACE + 'babyz/backup.mjs')):
@@ -268,7 +270,7 @@ def write_hosted_nursery(page: str, output: Path, *, start_page: bool = False) -
             shell = (
                 f'{head_html}<link rel="stylesheet" href="{start_css}">\n'
                 f'<div id="babyz-start" data-payload="{payload_url}" data-payload-bytes="{len(payload_bytes)}" '
-                f'data-room-size="{room_size}"{icon_attr}{first_attr}{palette_attr}{stock_attr}>{saved_marker}</div>\n'
+                f'data-room-size="{room_size}"{icon_attr}{first_attr}{palette_attr}{stock_attr}{bundle_attr}>{saved_marker}</div>\n'
                 f'<script type="application/json" data-page-modules>{json.dumps(sorted(created))}</script>\n'
                 f'{backup_preload}<script type="module" src="{start_loader}"></script>\n'
                 '</html>\n'

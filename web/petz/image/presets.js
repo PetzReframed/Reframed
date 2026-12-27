@@ -63,6 +63,55 @@ export const PETZ4_PLAYSCENES = Object.freeze([
   Object.freeze({ id: "Wild WestTrn", label: "Wild West (Training)" }),
 ]);
 
+// Oddballz playpen backgrounds (default Logo tile plus all 33 stock playpens).
+export const ODDBALLZ_PLAYSCENES = Object.freeze([
+  Object.freeze({ id: "Logo", label: "Logo" }),
+  Object.freeze({ id: "AGAR", label: "Agar" }),
+  Object.freeze({ id: "AREA_51", label: "Area 51" }),
+  Object.freeze({ id: "BIOLAB", label: "Biolab" }),
+  Object.freeze({ id: "BULLSEYE", label: "Bullseye" }),
+  Object.freeze({ id: "CLOUDS", label: "Clouds" }),
+  Object.freeze({ id: "DARKRAIN", label: "Dark Rain" }),
+  Object.freeze({ id: "DOTS", label: "Dots" }),
+  Object.freeze({ id: "EMERALD", label: "Emerald" }),
+  Object.freeze({ id: "FLOWER", label: "Flower" }),
+  Object.freeze({ id: "GRN_SAND", label: "Green Sand" }),
+  Object.freeze({ id: "GRY_SAND", label: "Gray Sand" }),
+  Object.freeze({ id: "JADE", label: "Jade" }),
+  Object.freeze({ id: "LAVALAMP", label: "Lava Lamp" }),
+  Object.freeze({ id: "LAVENDER", label: "Lavender" }),
+  Object.freeze({ id: "LIGHTS", label: "Lights" }),
+  Object.freeze({ id: "LILAC", label: "Lilac" }),
+  Object.freeze({ id: "NIGHTSKY", label: "Night Sky" }),
+  Object.freeze({ id: "NON_SKID", label: "Non-Skid" }),
+  Object.freeze({ id: "ODD_MOON", label: "Odd Moon" }),
+  Object.freeze({ id: "ODDBALL1", label: "Oddball 1" }),
+  Object.freeze({ id: "ODDBALL2", label: "Oddball 2" }),
+  Object.freeze({ id: "ODDBALL3", label: "Oddball 3" }),
+  Object.freeze({ id: "ODDBALL4", label: "Oddball 4" }),
+  Object.freeze({ id: "ODDBALL5", label: "Oddball 5" }),
+  Object.freeze({ id: "OIC", label: "OIC" }),
+  Object.freeze({ id: "PATIO", label: "Patio" }),
+  Object.freeze({ id: "PLAIN", label: "Plain" }),
+  Object.freeze({ id: "PLANET_Z", label: "Planet Z" }),
+  Object.freeze({ id: "RUBY", label: "Ruby" }),
+  Object.freeze({ id: "SAND", label: "Sand" }),
+  Object.freeze({ id: "SQUARES", label: "Squares" }),
+  Object.freeze({ id: "XENA", label: "Xena" }),
+  Object.freeze({ id: "YELLOW", label: "Yellow" }),
+]);
+
+// Classic (1024 × 768) Babyz house rooms from the Babyz asset bundle.
+export const BABYZ_PLAYSCENES = Object.freeze([
+  Object.freeze({ id: "playroom", label: "Playroom" }),
+  Object.freeze({ id: "nursery", label: "Nursery" }),
+  Object.freeze({ id: "kitchen", label: "Kitchen" }),
+  Object.freeze({ id: "family-room", label: "Family Room" }),
+  Object.freeze({ id: "clothes-closet", label: "Clothes Closet" }),
+  Object.freeze({ id: "attic", label: "Attic" }),
+  Object.freeze({ id: "back-yard", label: "Back Yard" }),
+]);
+
 export const NEUTRAL_EYES = Object.freeze({
   leftClosure: 20,
   rightClosure: 20,
