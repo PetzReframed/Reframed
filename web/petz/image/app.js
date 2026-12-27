@@ -64,6 +64,7 @@ const petBar = byId("pet-bar");
 const petList = byId("pet-list");
 const petBarMeta = byId("pet-bar-meta");
 const activePetLabel = byId("active-pet-label");
+const duplicatePetBtn = byId("duplicate-pet");
 const moveBackBtn = byId("move-back");
 const moveFrontBtn = byId("move-front");
 const clearPetsBtn = byId("clear-pets");
@@ -128,6 +129,9 @@ const presetSelect = byId("preset");
 const clipSearch = byId("clip-search");
 const standingOnly = byId("standing-only");
 const clipList = byId("clip-list");
+const clipStartInput = byId("clip-start");
+const clipEndInput = byId("clip-end");
+const resetClipTrimBtn = byId("reset-clip-trim");
 const inPlace = byId("in-place");
 
 const viewSelect = byId("view");
@@ -199,6 +203,7 @@ const petScaleInput = byId("pet-scale");
 const petScaleValue = byId("pet-scale-value");
 const petRotationInput = byId("pet-rotation");
 const petRotationValue = byId("pet-rotation-value");
+const petFlipXCheck = byId("pet-flip-x");
 const positionSliders = byId("position-sliders");
 const petXInput = byId("pet-x");
 const petXValue = byId("pet-x-value");
@@ -260,6 +265,10 @@ const toyAddballzSelect = byId("toy-addballz-select");
 
 const bodyPaintDetails = byId("body-paint");
 const bodyPaintScope = byId("body-paint-scope");
+const coatPaletteBlock = byId("coat-palette-block");
+const coatPaletteUploadInput = byId("coat-palette-upload");
+const coatPaletteStatus = byId("coat-palette-status");
+const coatPaletteSelect = byId("coat-palette-select");
 const paintAllSwatch = byId("paint-all-swatch");
 const paintAllSelect = byId("paint-all-select");
 const paintAllCustom = byId("paint-all-custom");
@@ -438,6 +447,7 @@ function sceneLayers() {
     scaleX: entry.placement.scaleX ?? entry.placement.scale,
     scaleY: entry.placement.scaleY ?? entry.placement.scale,
     rotation: entry.placement.rotation ?? 0,
+    flipX: Boolean(entry.placement.flipX),
     frameOffset: entry.anim.frameOffset,
     paused: entry.anim.paused,
   }));
@@ -828,7 +838,11 @@ function updateDropText() {
 function renderPetList() {
   updateDropText();
   petBar.hidden = pets.length === 0;
-  petBarMeta.hidden = pets.length < 2;
+  petBarMeta.hidden = pets.length === 0;
+  const multi = pets.length >= 2;
+  moveBackBtn.hidden = !multi;
+  moveFrontBtn.hidden = !multi;
+  clearPetsBtn.hidden = !multi;
   petList.replaceChildren(...pets.map((entry, index) => {
     const isSelected = entry.id === activePetId;
     const li = document.createElement("li");
@@ -870,9 +884,66 @@ function renderPetList() {
   const current = currentIndex >= 0 ? pets[currentIndex] : null;
   if (current) {
     activePetLabel.textContent = `Editing: ${current.name}`;
+    duplicatePetBtn.disabled = pets.length >= IMAGE_LIMITS.maxPets || (!current.file && !current.catalogSpec);
     moveBackBtn.disabled = currentIndex <= 0;
     moveFrontBtn.disabled = currentIndex < 0 || currentIndex >= pets.length - 1;
+  } else {
+    duplicatePetBtn.disabled = true;
   }
+}
+
+function duplicateActivePet() {
+  const source = activePet();
+  if (!source || pets.length >= IMAGE_LIMITS.maxPets) return;
+  if (!source.file && !source.catalogSpec) return;
+
+  const clone = createSceneEntry({
+    file: source.file ?? null,
+    catalogSpec: source.catalogSpec ? structuredClone(source.catalogSpec) : null,
+    sourceName: source.sourceName,
+    name: source.name,
+    expectedSupportsHex: source.expectedSupportsHex,
+  });
+  clone.clothes = [...source.clothes];
+  clone.clothPalettes = structuredClone(source.clothPalettes ?? {});
+  clone.itemPalette = structuredClone(source.itemPalette ?? { palette: "", addballz: ":same" });
+  clone.coatPalette = source.coatPalette ?? "";
+  clone.bodyPaint = structuredClone(source.bodyPaint ?? { groups: {}, areas: {}, shift: false });
+  clone.clothesSlug = source.clothesSlug ?? "";
+  clone.hex = {
+    breed: source.hex.breed ?? null,
+    palette: source.hex.palette ?? null,
+    textures: [...(source.hex.textures ?? [])],
+    texturedIrises: Boolean(source.hex.texturedIrises),
+    enableTransparency: Boolean(source.hex.enableTransparency),
+  };
+  clone.bodyInitialized = source.bodyInitialized;
+  clone.body = structuredClone(source.body);
+  clone.animInitialized = true;
+  clone.anim = structuredClone(source.anim);
+
+  if (source.placement.placed) {
+    const backdrop = activeBackdrop();
+    const rawWidth = source.render ? source.render.width * (source.placement.scaleX ?? source.placement.scale ?? 1) : 64;
+    const step = Math.max(24, Math.min(96, Math.round(rawWidth * 0.55)));
+    let nextX = Math.round(source.placement.x + step);
+    if (backdrop && nextX > backdrop.width - 20) {
+      nextX = Math.max(20, Math.round(source.placement.x - step));
+    }
+    clone.placement = {
+      ...source.placement,
+      x: nextX,
+      placed: true,
+    };
+  }
+
+  const sourceIdx = pets.findIndex(item => item.id === source.id);
+  if (sourceIdx >= 0) pets.splice(sourceIdx + 1, 0, clone);
+  else pets.push(clone);
+  activePetId = clone.id;
+  rebuildPet(clone);
+  renderPetList();
+  syncControlsFromActivePet();
 }
 
 function movePetLayer(id, delta) {
@@ -1078,7 +1149,11 @@ function populateItemPaletteSelect(selectEl, selectedValue, isAddballz = false) 
 }
 
 function setPaletteUploadStatus(text, isError = false, target = activePaletteStatusTarget) {
-  const el = target === "toy" ? toyPaletteStatus : clothStatus;
+  const el = target === "toy"
+    ? toyPaletteStatus
+    : target === "coat"
+      ? coatPaletteStatus
+      : clothStatus;
   if (!el) return;
   el.textContent = text;
   el.classList.toggle("error", isError);
@@ -1268,20 +1343,43 @@ function activePaintMap(entry) {
   return mode === "oddballz" ? entry.bodyPaint.areas : entry.bodyPaint.groups;
 }
 
-function syncBodyPaintSummaryAndMeta(entry) {
+function effectivePaintConfig(entry) {
   const config = entry?.sessionInfo?.paintConfig;
+  if (!config) return null;
+  if (config.mode === "petz" && entry?.coatPalette) {
+    const pal = sessionPalettes.find(p => p.id === entry.coatPalette);
+    if (pal?.petzBands?.length) {
+      return { ...config, bands: pal.petzBands };
+    }
+  }
+  return config;
+}
+
+function syncBodyPaintSummaryAndMeta(entry) {
+  const config = effectivePaintConfig(entry);
   if (!config) return;
   const map = activePaintMap(entry);
   const activeValues = Object.values(map).filter(v => v !== "" && v !== null && v !== undefined);
   const count = activeValues.length;
-  if (count === 0) {
-    bodyPaintScope.textContent = "Default coat";
-  } else if (count >= (config.parts?.length ?? 0) && count > 1) {
-    bodyPaintScope.textContent = "All parts painted";
-  } else {
-    bodyPaintScope.textContent = `${count} ${count === 1 ? "part" : "parts"} painted`;
+  const coatPalName = config.mode === "petz" && entry?.coatPalette
+    ? (sessionPalettes.find(p => p.id === entry.coatPalette)?.name ?? "")
+    : "";
+  let partsSummary = "";
+  if (count >= (config.parts?.length ?? 0) && count > 1) {
+    partsSummary = "All parts painted";
+  } else if (count > 0) {
+    partsSummary = `${count} ${count === 1 ? "part" : "parts"} painted`;
   }
-  resetPaintButton.disabled = count === 0 && !entry.bodyPaint?.shift;
+  if (coatPalName && partsSummary) {
+    bodyPaintScope.textContent = `${coatPalName} · ${partsSummary}`;
+  } else if (coatPalName) {
+    bodyPaintScope.textContent = coatPalName;
+  } else if (partsSummary) {
+    bodyPaintScope.textContent = partsSummary;
+  } else {
+    bodyPaintScope.textContent = "Default coat";
+  }
+  resetPaintButton.disabled = count === 0 && !entry.bodyPaint?.shift && !entry.coatPalette;
 
   if (config.mode === "oddballz") {
     const hasPattern = activeValues.some(v => Number(v) >= (config.ramps?.length ?? 16));
@@ -1293,10 +1391,17 @@ function syncBodyPaintSummaryAndMeta(entry) {
 }
 
 function syncBodyPaintControls(entry) {
-  const config = entry?.sessionInfo?.paintConfig;
+  const config = effectivePaintConfig(entry);
   const showPaint = Boolean(entry?.sessionInfo?.supportsPaint && config?.parts?.length);
   bodyPaintDetails.hidden = !showPaint;
   if (!showPaint) return;
+
+  const isPetzPaint = config.mode === "petz";
+  coatPaletteBlock.hidden = !isPetzPaint;
+  if (isPetzPaint) {
+    ensureLocalStorePalettes();
+    populateItemPaletteSelect(coatPaletteSelect, entry.coatPalette ?? "", false);
+  }
 
   const map = activePaintMap(entry);
   buildPaintSelectOptions(paintAllSelect, config, "Choose color…");
@@ -1756,14 +1861,16 @@ function syncPlacementControls() {
   const sx = entry.placement.scaleX ?? entry.placement.scale ?? 1;
   const sy = entry.placement.scaleY ?? entry.placement.scale ?? 1;
   const rot = Math.round(normalizeRotation(entry.placement.rotation ?? 0));
+  const flipped = Boolean(entry.placement.flipX);
   const defScale = defaultPetScaleForBackdrop(entry);
-  const isDefault = Math.abs(sx - defScale) < 0.01 && Math.abs(sy - defScale) < 0.01 && rot === 0;
+  const isDefault = Math.abs(sx - defScale) < 0.01 && Math.abs(sy - defScale) < 0.01 && rot === 0 && !flipped;
   resetBoxButton.disabled = isDefault;
 
   petScaleInput.value = String(entry.placement.scale);
   petScaleValue.textContent = formatBoxScale(entry.placement);
   petRotationInput.value = String(rot);
   petRotationValue.textContent = `${rot}°`;
+  petFlipXCheck.checked = flipped;
 
   if (movable) {
     const backdrop = activeBackdrop();
@@ -2087,6 +2194,7 @@ function syncControlsFromActivePet() {
   clipSearch.value = entry.anim.clipSearch;
   standingOnly.checked = is3d && entry.anim.standingOnly;
   populateClipList(entry, entry.anim.clip);
+  syncClipTrimControls(entry);
   inPlace.checked = is3d && entry.anim.inPlace;
 
   viewSelect.value = hasCustomAngles(entry) ? "custom" : entry.anim.view;
@@ -2109,6 +2217,45 @@ function selectActivePet(id) {
   if (sceneMetrics) drawSceneFrame(frameIndex);
 }
 
+function clipRowFor(entry, clipId) {
+  return (entry?.sessionInfo?.clips ?? []).find(row => row.clip === clipId) ?? null;
+}
+
+function normalizedClipTrim(entry, clipId) {
+  const row = clipRowFor(entry, clipId);
+  const total = Math.max(1, row?.frames ?? 1);
+  const rawStart = Number.isInteger(entry?.anim?.trimStart) ? entry.anim.trimStart : 1;
+  const start1 = Math.max(1, Math.min(total, rawStart));
+  const rawEnd = Number.isInteger(entry?.anim?.trimEnd) ? entry.anim.trimEnd : total;
+  const end1 = Math.max(start1, Math.min(total, rawEnd));
+  return { total, start1, end1 };
+}
+
+function syncClipTrimControls(entry) {
+  if (!entry?.sessionInfo) {
+    clipStartInput.min = clipEndInput.min = "1";
+    clipStartInput.max = clipEndInput.max = "1";
+    clipStartInput.value = clipEndInput.value = "1";
+    clipStartInput.disabled = clipEndInput.disabled = true;
+    resetClipTrimBtn.hidden = true;
+    return;
+  }
+  const clipId = Number.isInteger(Number(entry.anim.clip))
+    ? Number(entry.anim.clip)
+    : (entry.sessionInfo.clips?.[0]?.clip ?? 0);
+  const { total, start1, end1 } = normalizedClipTrim(entry, clipId);
+  clipStartInput.min = "1";
+  clipStartInput.max = String(total);
+  clipEndInput.min = "1";
+  clipEndInput.max = String(total);
+  clipStartInput.value = String(start1);
+  clipEndInput.value = String(end1);
+  const singleFrame = total <= 1;
+  clipStartInput.disabled = singleFrame;
+  clipEndInput.disabled = singleFrame;
+  resetClipTrimBtn.hidden = singleFrame || (start1 === 1 && end1 === total);
+}
+
 function activeClipConfig(entry) {
   if (!entry?.sessionInfo) return null;
   const presets = entry.sessionInfo.presets ?? [];
@@ -2122,13 +2269,18 @@ function activeClipConfig(entry) {
       end: preset.end,
     };
   }
-  const clip = Number(entry.anim.clip);
-  if (!Number.isInteger(clip)) {
-    const firstClip = entry.sessionInfo.clips?.[0];
-    if (!firstClip) return null;
-    return { clip: firstClip.clip, label: "clip-" + firstClip.clip, start: 0, end: undefined };
-  }
-  return { clip, label: "clip-" + clip, start: 0, end: undefined };
+  const rawClip = Number(entry.anim.clip);
+  const resolvedClip = Number.isInteger(rawClip)
+    ? rawClip
+    : entry.sessionInfo.clips?.[0]?.clip;
+  if (!Number.isInteger(resolvedClip)) return null;
+  const { total, start1, end1 } = normalizedClipTrim(entry, resolvedClip);
+  return {
+    clip: resolvedClip,
+    label: "clip-" + resolvedClip,
+    start: start1 - 1,
+    end: end1 < total ? end1 : undefined,
+  };
 }
 
 function renderOptionsFor(entry) {
@@ -2200,6 +2352,7 @@ function renderOptionsFor(entry) {
     ...(hasClothPalettes ? { clothPalettes: structuredClone(entry.clothPalettes) } : {}),
     ...(supportsBody && entry.body ? { body: { ...entry.body } } : {}),
     ...(bodyPaint ? { bodyPaint } : {}),
+    ...(paintMode === "petz" && entry.coatPalette ? { coatPalette: entry.coatPalette } : {}),
     ...(hasItemPalette ? { itemPalette: { ...entry.itemPalette } } : {}),
   };
 }
@@ -2454,7 +2607,7 @@ function ensureWorker() {
         entry.bodyInitialized = true;
       }
       if (data.name?.trim()) entry.name = data.name.trim();
-      if (!entry.anim.presetId) {
+      if (!entry.animInitialized && !entry.anim.presetId) {
         const first = data.presets?.[0];
         if (first) {
           entry.anim.presetId = first.id;
@@ -2465,6 +2618,7 @@ function ensureWorker() {
           entry.anim.clip = data.clips[0].clip;
         }
         applyViewPresetAngles(entry);
+        entry.animInitialized = true;
       }
       renderPetList();
       if (entry.id === activePetId) syncControlsFromActivePet();
@@ -2553,16 +2707,20 @@ function ensureWorker() {
     }
     if (data.type === "customPaletteAdded") {
       sessionPalettes = Array.isArray(data.palettes) ? data.palettes : sessionPalettes;
+      const cur = activePet();
       if (!data.silent && data.item) {
         setPaletteUploadStatus(`Added palette ${data.item.name}`, false);
-        const cur = activePet();
-        if (cur?.sessionInfo?.supportsItemPalette && !cur.itemPalette?.palette) {
+        if (activePaletteStatusTarget === "coat" && cur?.sessionInfo?.paintConfig?.mode === "petz" && !cur.coatPalette) {
+          cur.coatPalette = data.item.id;
+          requestPetRender(cur, 0);
+        } else if (cur?.sessionInfo?.supportsItemPalette && !cur.itemPalette?.palette) {
           cur.itemPalette = { ...(cur.itemPalette ?? { addballz: ":same" }), palette: data.item.id };
           requestPetRender(cur, 0);
         }
       }
       syncClothesUi();
-      syncItemPaletteControls(activePet());
+      syncItemPaletteControls(cur);
+      syncBodyPaintControls(cur);
       return;
     }
     if (data.type === "customPaletteError") {
@@ -2742,6 +2900,7 @@ function createSceneEntry({ file = null, catalogSpec = null, sourceName = "", na
     clothes: [],
     clothPalettes: {},
     itemPalette: { palette: "", addballz: ":same" },
+    coatPalette: "",
     bodyPaint: { groups: {}, areas: {}, shift: false },
     clothesSlug: "",
     name,
@@ -2761,10 +2920,13 @@ function createSceneEntry({ file = null, catalogSpec = null, sourceName = "", na
     hex: { breed: null, palette: null, textures: [], texturedIrises: false, enableTransparency: false },
     bodyInitialized: false,
     body: { ...DEFAULT_BODY_STATE },
+    animInitialized: false,
     anim: {
       clipMode: "preset",
       presetId: null,
       clip: null,
+      trimStart: 1,
+      trimEnd: null,
       clipSearch: "",
       standingOnly: false,
       inPlace: false,
@@ -2797,7 +2959,7 @@ function createSceneEntry({ file = null, catalogSpec = null, sourceName = "", na
       paused: false,
       frameOffset: 0,
     },
-    placement: { x: 0, y: 0, scale: 1, scaleX: 1, scaleY: 1, rotation: 0, mode: "auto", placed: false },
+    placement: { x: 0, y: 0, scale: 1, scaleX: 1, scaleY: 1, rotation: 0, flipX: false, mode: "auto", placed: false },
   };
 }
 
@@ -3189,6 +3351,7 @@ drop.ondrop = event => {
   addPets(event.dataTransfer.files);
 };
 
+duplicatePetBtn.onclick = duplicateActivePet;
 moveBackBtn.onclick = () => { if (activePetId !== null) movePetLayer(activePetId, -1); };
 moveFrontBtn.onclick = () => { if (activePetId !== null) movePetLayer(activePetId, 1); };
 clearPetsBtn.onclick = clearAllPets;
@@ -3211,6 +3374,17 @@ clothPaletteUploadInput.onchange = event => {
   uploadPaletteFiles(event.target.files, "cloth");
   event.target.value = "";
 };
+coatPaletteUploadInput.onchange = event => {
+  uploadPaletteFiles(event.target.files, "coat");
+  event.target.value = "";
+};
+coatPaletteSelect.onchange = () => {
+  const entry = activePet();
+  if (!entry || entry.sessionInfo?.paintConfig?.mode !== "petz") return;
+  entry.coatPalette = coatPaletteSelect.value;
+  syncBodyPaintControls(entry);
+  requestPetRender(entry, 0);
+};
 toyPaletteUploadInput.onchange = event => {
   uploadPaletteFiles(event.target.files, "toy");
   event.target.value = "";
@@ -3231,7 +3405,7 @@ toyAddballzSelect.onchange = () => {
 };
 
 function applyAllPartsPaint(entry, rawVal, debounceMs = 0) {
-  const config = entry?.sessionInfo?.paintConfig;
+  const config = effectivePaintConfig(entry);
   if (!config?.parts?.length) return;
   const targetMap = activePaintMap(entry);
   for (const part of config.parts) {
@@ -3286,6 +3460,7 @@ paintShiftInput.onchange = () => {
 resetPaintButton.onclick = () => {
   const entry = activePet();
   if (!entry?.sessionInfo?.supportsPaint) return;
+  entry.coatPalette = "";
   entry.bodyPaint = { groups: {}, areas: {}, shift: false };
   syncBodyPaintControls(entry);
   requestPetRender(entry, 0);
@@ -3445,6 +3620,7 @@ for (const radio of document.querySelectorAll('input[name="clipMode"]')) {
     const isPreset = entry.anim.clipMode === "preset";
     presetPicker.hidden = !isPreset;
     allClipsPicker.hidden = isPreset;
+    if (!isPreset) syncClipTrimControls(entry);
     requestPetRender(entry, 0);
   };
 }
@@ -3462,8 +3638,14 @@ presetSelect.onchange = () => {
 clipSearch.oninput = () => {
   const entry = activePet();
   if (!entry) return;
+  const prevClip = entry.anim.clip;
   entry.anim.clipSearch = clipSearch.value;
   populateClipList(entry);
+  if (entry.anim.clip !== prevClip) {
+    entry.anim.trimStart = 1;
+    entry.anim.trimEnd = null;
+  }
+  syncClipTrimControls(entry);
 };
 standingOnly.onchange = () => {
   const entry = activePet();
@@ -3473,13 +3655,54 @@ standingOnly.onchange = () => {
     ensureWorker().postMessage({ type: "standingLoops", id: ++requestSeq, petId: entry.id });
     return;
   }
+  const prevClip = entry.anim.clip;
   populateClipList(entry);
+  if (entry.anim.clip !== prevClip) {
+    entry.anim.trimStart = 1;
+    entry.anim.trimEnd = null;
+  }
+  syncClipTrimControls(entry);
   requestPetRender(entry, 0);
 };
 clipList.onchange = () => {
   const entry = activePet();
   if (!entry) return;
   entry.anim.clip = clipList.value ? Number(clipList.value) : null;
+  entry.anim.trimStart = 1;
+  entry.anim.trimEnd = null;
+  entry.anim.frameOffset = 0;
+  syncClipTrimControls(entry);
+  requestPetRender(entry, 0);
+};
+
+function commitClipTrim(changedEnd = false) {
+  const entry = activePet();
+  if (!entry?.sessionInfo) return;
+  const clipId = Number.isInteger(Number(entry.anim.clip))
+    ? Number(entry.anim.clip)
+    : (entry.sessionInfo.clips?.[0]?.clip ?? 0);
+  const total = Math.max(1, clipRowFor(entry, clipId)?.frames ?? 1);
+  let s = Math.max(1, Math.min(total, Math.trunc(Number(clipStartInput.value) || 1)));
+  let e = Math.max(1, Math.min(total, Math.trunc(Number(clipEndInput.value) || total)));
+  if (s > e) {
+    if (changedEnd) s = e;
+    else e = s;
+  }
+  entry.anim.trimStart = s;
+  entry.anim.trimEnd = e < total ? e : null;
+  entry.anim.frameOffset = 0;
+  syncClipTrimControls(entry);
+  requestPetRender(entry, 0);
+}
+clipStartInput.onchange = () => commitClipTrim(false);
+clipEndInput.onchange = () => commitClipTrim(true);
+resetClipTrimBtn.onclick = () => {
+  const entry = activePet();
+  if (!entry?.sessionInfo) return;
+  entry.anim.trimStart = 1;
+  entry.anim.trimEnd = null;
+  entry.anim.frameOffset = 0;
+  syncClipTrimControls(entry);
   requestPetRender(entry, 0);
 };
 inPlace.onchange = () => {
@@ -3705,6 +3928,8 @@ function applyPoseJsonText(entry, rawText) {
     entry.anim.clipSearch = "";
     entry.anim.standingOnly = false;
     entry.anim.clip = targetClip;
+    entry.anim.trimStart = 1;
+    entry.anim.trimEnd = null;
   }
   if (targetFrame !== null) {
     entry.anim.motion = "still";
@@ -3854,6 +4079,13 @@ petRotationInput.oninput = () => {
   drawSceneFrame(frameIndex);
   updateDimensionsAndScale();
 };
+petFlipXCheck.onchange = () => {
+  const entry = activePet();
+  if (!entry) return;
+  entry.placement.flipX = petFlipXCheck.checked;
+  syncPlacementControls();
+  refreshScene();
+};
 petXInput.oninput = () => {
   const entry = activePet();
   if (!entry) return;
@@ -3893,6 +4125,7 @@ resetBoxButton.onclick = () => {
   const defScale = defaultPetScaleForBackdrop(entry);
   setUniformPetScale(entry.placement, defScale);
   entry.placement.rotation = 0;
+  entry.placement.flipX = false;
   if (canMovePets() && bh > 0) {
     entry.placement.y = Math.round(centerY + (bh * defScale) / 2);
   }
@@ -4091,6 +4324,7 @@ download.onclick = async () => {
         scaleX: entry.placement.scaleX ?? entry.placement.scale,
         scaleY: entry.placement.scaleY ?? entry.placement.scale,
         rotation: entry.placement.rotation ?? 0,
+        flipX: Boolean(entry.placement.flipX),
         frameOffset: petCurrentFrame(entry),
         paused: entry.anim.paused,
       })),

@@ -40,7 +40,7 @@ test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clo
   const elements = tags(html);
   const ids = new Set(elements.map(e => e.attributes.id).filter(Boolean));
   for (const required of [
-    "pet", "pet-count", "pet-bar", "pet-list", "active-pet-label", "move-back", "move-front", "clear-pets",
+    "pet", "pet-count", "pet-bar", "pet-list", "active-pet-label", "duplicate-pet", "move-back", "move-front", "clear-pets",
     "catalog", "catalog-game", "catalog-kind", "catalog-item", "catalog-little-one", "catalog-seed", "add-catalog", "catalog-status",
     "hex", "breed", "palette", "textures", "irises", "transparent", "reset-hex",
     "babyz-clothes", "babyz-clothing",
@@ -48,14 +48,16 @@ test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clo
     "item-palette", "toy-palette-upload", "toy-palette-select", "toy-addballz-select",
     "body-look", "body-age", "body-fatness", "body-scale", "ball-scale", "body-proportions",
     "body-head", "body-ears", "body-paws", "body-length", "body-face", "body-legs", "body-zscale", "body-fuzz", "reset-body",
-    "body-paint", "paint-all-select", "paint-all-custom", "paint-parts-list", "paint-shift", "reset-paint",
-    "animation", "preset", "clip-search", "standing-only", "clip-list", "in-place",
+    "body-paint", "coat-palette-block", "coat-palette-upload", "coat-palette-select",
+    "paint-all-select", "paint-all-custom", "paint-parts-list", "paint-shift", "reset-paint",
+    "animation", "preset", "clip-search", "standing-only", "clip-list",
+    "clip-trim-row", "clip-start", "clip-end", "reset-clip-trim", "in-place",
     "camera", "camera-3d", "view", "motion",
     "angle-units", "yaw", "pitch", "roll", "tilt", "head-yaw", "head-pitch", "head-roll", "reset-angles",
     "expression", "gaze-mode", "gaze-x", "gaze-y",
     "fine-eyelids", "lid-left-closure", "lid-right-closure", "lid-left-slant", "lid-right-slant", "blink",
     "pose-json-panel", "pose-json", "apply-pose-json", "copy-pose-json",
-    "placement", "pet-scale", "pet-rotation", "position-sliders", "pet-x", "pet-y", "center-pet", "reset-box",
+    "placement", "pet-scale", "pet-rotation", "pet-flip-x", "position-sliders", "pet-x", "pet-y", "center-pet", "reset-box",
     "background", "bg-color", "wallpaper", "playscene", "playscene-variant", "playscene-fixture", "bg-image", "remove-bg-image",
     "scale", "speed-preset", "delay", "shadow",
     "stage", "canvas", "playback-pet", "toggle-play", "prev-frame", "next-frame", "toggle-play-all", "format", "download",

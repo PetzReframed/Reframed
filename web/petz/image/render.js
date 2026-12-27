@@ -820,6 +820,7 @@ export function createImageWorkspace({ fetch } = {}) {
       rgb768: parsed.rgb768,
       rgbTable: paletteHexToRgbTable(parsed.hex),
       previewStops: parsed.previewStops,
+      petzBands: parsed.petzBands,
     };
     palettesById.set(id, entry);
     return {
@@ -827,6 +828,7 @@ export function createImageWorkspace({ fetch } = {}) {
       name: entry.name,
       source: entry.source,
       previewStops: [...entry.previewStops],
+      petzBands: entry.petzBands,
     };
   }
 
@@ -836,6 +838,7 @@ export function createImageWorkspace({ fetch } = {}) {
       name: entry.name,
       source: entry.source,
       previewStops: [...entry.previewStops],
+      petzBands: entry.petzBands,
     }));
   }
 
@@ -1034,24 +1037,30 @@ export function createImageWorkspace({ fetch } = {}) {
     }
     onLoading();
 
-    const models = createPreviewModels(request => ({
-      ready: true,
-      module: moduleBytes,
-      resources: request.resources.map(({ type, name }) => ({
-        type,
-        name,
-        bytes: type === "BMP"
-          ? [pictures.get(name)]
-          : [null, speciesLib.libraryMap.get(type.toUpperCase() + ":" + name.toUpperCase())],
-      })),
-    }), {
-      missingTextures: "undrawn",
-      looseTextures: true,
-      loose: true,
-      paletteOverride,
-      defaultPalette: palette,
-      enableTransparency,
-    });
+    const modelsByPalette = new Map();
+    function getModelsForPalette(palKey, overrideHex) {
+      if (modelsByPalette.has(palKey)) return modelsByPalette.get(palKey);
+      const instance = createPreviewModels(request => ({
+        ready: true,
+        module: moduleBytes,
+        resources: request.resources.map(({ type, name }) => ({
+          type,
+          name,
+          bytes: type === "BMP"
+            ? [pictures.get(name)]
+            : [null, speciesLib.libraryMap.get(type.toUpperCase() + ":" + name.toUpperCase())],
+        })),
+      }), {
+        missingTextures: "undrawn",
+        looseTextures: true,
+        loose: true,
+        paletteOverride: overrideHex ?? paletteOverride,
+        defaultPalette: palette,
+        enableTransparency,
+      });
+      modelsByPalette.set(palKey, instance);
+      return instance;
+    }
 
     const bodyFeatures = Object.freeze({
       age: true,
@@ -1198,6 +1207,7 @@ export function createImageWorkspace({ fetch } = {}) {
     let cachedClipData = null;
     let cachedLoadedClip = null;
     let cachedLoadedPaintKey = null;
+    let cachedLoadedCoatPalKey = null;
     let cachedLoadedModel = null;
     let cachedCustomPaint = null;
     let missingTextureReported = false;
@@ -1242,21 +1252,38 @@ export function createImageWorkspace({ fetch } = {}) {
       return map.size ? map : null;
     }
 
-    async function ensureClip(clip, clothesIds = [], rawBody = null, rawBodyPaint = null, rawClothPalettes = null) {
+    async function ensureClip(
+      clip,
+      clothesIds = [],
+      rawBody = null,
+      rawBodyPaint = null,
+      rawClothPalettes = null,
+      rawCoatPalette = "",
+    ) {
       const look = normalizeBodyLook(rawBody);
       const bodyKey = `${look.age},${look.fatness},${look.bodyScale},${look.ballScale},${look.headSize},${look.earLength},${look.pawSize},${look.bodyLength},${look.faceLength},${look.legLength},${look.fuzzDelta}`;
+      const coatPalRec = rawCoatPalette ? resolvePaletteRecord(rawCoatPalette) : null;
+      const coatPalKey = coatPalRec?.id ?? "";
+      const effectivePetPalette = coatPalRec?.hex ?? activePetPalette;
       const paintKey = serializePetzBodyPaintKey(rawBodyPaint);
       const clothPalKey = serializeClothPalettesKey(clothesIds, rawClothPalettes);
-      const key = `${clip}|${clothesIds.join(",")}|${clothPalKey}|${bodyKey}|${paintKey}`;
+      const key = `${clip}|${coatPalKey}|${clothesIds.join(",")}|${clothPalKey}|${bodyKey}|${paintKey}`;
       if (cachedClipKey === key && cachedClipData) return cachedClipData;
-      if (cachedLoadedClip !== clip || cachedLoadedPaintKey !== paintKey || !cachedLoadedModel) {
+      if (
+        cachedLoadedClip !== clip ||
+        cachedLoadedPaintKey !== paintKey ||
+        cachedLoadedCoatPalKey !== coatPalKey ||
+        !cachedLoadedModel
+      ) {
         const painted = paintKey
-          ? applyPetzPaintToAppearance(appearance, rawBodyPaint, activePetPalette)
+          ? applyPetzPaintToAppearance(appearance, rawBodyPaint, effectivePetPalette)
           : { appearance, customPaint: null };
-        cachedLoadedModel = await models.load({ ...painted.appearance, breed, animation: clip });
+        const activeModels = getModelsForPalette(coatPalKey, coatPalRec?.hex ?? null);
+        cachedLoadedModel = await activeModels.load({ ...painted.appearance, breed, animation: clip });
         cachedCustomPaint = painted.customPaint;
         cachedLoadedClip = clip;
         cachedLoadedPaintKey = paintKey;
+        cachedLoadedCoatPalKey = coatPalKey;
       }
       const loaded = cachedLoadedModel;
       if (!missingTextureReported && loaded.missingTextures.length) {
@@ -1377,6 +1404,7 @@ export function createImageWorkspace({ fetch } = {}) {
           options?.body ?? null,
           options?.bodyPaint ?? null,
           options?.clothPalettes ?? null,
+          options?.coatPalette ?? "",
         );
         const rendered = renderPreparedClip({
           preparedClip,
@@ -1397,9 +1425,11 @@ export function createImageWorkspace({ fetch } = {}) {
         cachedClipKey = null;
         cachedLoadedClip = null;
         cachedLoadedPaintKey = null;
+        cachedLoadedCoatPalKey = null;
         cachedLoadedModel = null;
         cachedCustomPaint = null;
         session.lastRender = null;
+        modelsByPalette.clear();
         pictures.clear();
       },
     };

@@ -980,6 +980,30 @@ test("Paint box handles support downscaling, edge stretching, and full 360-degre
   assert.deepEqual([...rot180Comp.rgba.slice((15 * 40 + 17) * 4, (15 * 40 + 17) * 4 + 4)], [20, 60, 220, 255]);
   assert.deepEqual([...rot180Comp.rgba.slice((15 * 40 + 22) * 4, (15 * 40 + 22) * 4 + 4)], [220, 20, 20, 255]);
 
+  // 4b. Horizontal flip (flipX) mirrors asymmetric pixels, shot origin within bounds, hit-testing, and rotated composition.
+  const asymBounds = { left: 0, top: 0, right: 16, bottom: 4 };
+  const asymShot = { width: 10, height: 4, rgba: barRgba, origin: { x: 0, y: 0 }, shadow: { cx: 3, cy: 4, rx: 3, ry: 1 } };
+  // Unflipped: shot sits at [12..22) around x=20 (boxLeft = 20 - 8 = 12), left half [12..17) is red, right half [17..22) is blue.
+  // Flipped (flipX=true): shot mirrors to [18..28), left half [18..23) is blue, right half [23..28) is red!
+  const bgUnderLayer = { id: 9, shots: [barShot], bounds: barBounds, x: 15, y: 17, scaleX: 1, scaleY: 1, rotation: 0 };
+  const flippedLayer = { id: 6, shots: [asymShot], bounds: asymBounds, x: 20, y: 17, scaleX: 1, scaleY: 1, rotation: 0, flipX: true };
+  const flippedComp = compositeSceneFrame({ width: 40, height: 40, layers: [bgUnderLayer, flippedLayer], shadow: true });
+  assert.deepEqual([...flippedComp.rgba.slice((15 * 40 + 19) * 4, (15 * 40 + 19) * 4 + 4)], [20, 60, 220, 255]);
+  assert.deepEqual([...flippedComp.rgba.slice((15 * 40 + 26) * 4, (15 * 40 + 26) * 4 + 4)], [220, 20, 20, 255]);
+  assert.equal(hitTestPet(flippedComp.hitBoxes, 26, 15), 6);
+  // At x=14 (inside flippedLayer's outer bounds [12..28) where flipped shot [18..28) is empty), opaque bgUnderLayer wins!
+  assert.equal(hitTestPet(flippedComp.hitBoxes, 14, 15), 9);
+  assert.equal(hitTestPet(flippedComp.hitBoxes, 5, 15), null);
+
+  // Flipped + 90-degree clockwise rotation mirrors local X before rotating (top becomes blue, bottom becomes red).
+  const flipRot90 = compositeSceneFrame({
+    width: 40,
+    height: 40,
+    layers: [{ id: 7, shots: [barShot], bounds: barBounds, x: 20, y: 17, scaleX: 1, scaleY: 1, rotation: 90, flipX: true }],
+  });
+  assert.deepEqual([...flipRot90.rgba.slice((12 * 40 + 20) * 4, (12 * 40 + 20) * 4 + 4)], [20, 60, 220, 255]);
+  assert.deepEqual([...flipRot90.rgba.slice((18 * 40 + 20) * 4, (18 * 40 + 20) * 4 + 4)], [220, 20, 20, 255]);
+
   for (const angle of [45, -45, 135, -135]) {
     const diagLayer = { id: 5, shots: [barShot], bounds: barBounds, x: 0, y: 0, scaleX: 1.5, scaleY: 1, rotation: angle };
     const diagBounds = computeAutoSceneBounds([diagLayer], { padding: 2 });
@@ -1062,6 +1086,7 @@ test("Petz Paint Can body-part coloring, Custom RGB 10-shade ramps, 256-color BM
   assert.equal(parsedPal.name, "NeonCoat");
   assert.equal(parsedPal.hex.length, 256);
   assert.equal(parsedPal.rgb768.length, 768);
+  assert.equal(parsedPal.petzBands.length, 18);
 
   // Build a 67-ball cat LNZ with distinct color groups: 0 = Head & eyelids, 1 = Body, 2 = Tail, 3 = Markings.
   const basePalette = Array.from({ length: 256 }, (_, idx) => {

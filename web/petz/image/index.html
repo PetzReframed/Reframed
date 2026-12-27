@@ -34,6 +34,7 @@
           <div id="pet-bar-meta" class="pet-bar-meta" hidden>
             <span id="active-pet-label"></span>
             <span class="pet-bar-actions">
+              <button type="button" id="duplicate-pet" title="Duplicate selected item" aria-label="Duplicate selected item">Duplicate</button>
               <button type="button" id="move-back" title="Send selected item backward" aria-label="Send selected item backward">↓</button>
               <button type="button" id="move-front" title="Bring selected item forward" aria-label="Bring selected item forward">↑</button>
               <button type="button" id="clear-pets" class="link-button">Clear all</button>
@@ -124,6 +125,18 @@
         <details id="body-paint" class="drawer" hidden>
           <summary>Body paint <span id="body-paint-scope">Default coat</span></summary>
           <div class="drawer-body">
+            <div id="coat-palette-block" class="coat-palette-block" hidden>
+              <div class="cloth-upload-row">
+                <label class="button">Add palette…<input id="coat-palette-upload" type="file" accept=".bmp" multiple></label>
+                <span id="coat-palette-status">256-color BMP</span>
+              </div>
+              <div class="field-row">
+                <label for="coat-palette-select">Palette</label>
+                <select id="coat-palette-select">
+                  <option value="" selected>Default</option>
+                </select>
+              </div>
+            </div>
             <div class="paint-part-row paint-all-row">
               <label class="paint-part-label" for="paint-all-select">All parts</label>
               <canvas id="paint-all-swatch" class="paint-swatch" width="30" height="14" aria-hidden="true"></canvas>
@@ -247,6 +260,15 @@
             <div class="field-row">
               <label for="clip-list">Clip</label>
               <select id="clip-list"></select>
+            </div>
+            <div id="clip-trim-row" class="field-row">
+              <label for="clip-start">Frames</label>
+              <div class="trim-row">
+                <input id="clip-start" type="number" min="1" max="1" step="1" value="1" aria-label="Start frame">
+                <span>to</span>
+                <input id="clip-end" type="number" min="1" max="1" step="1" value="1" aria-label="End frame">
+                <button type="button" id="reset-clip-trim" class="link-button" hidden>All</button>
+              </div>
             </div>
           </div>
           <label><input type="checkbox" id="in-place"> Keep in place</label>
@@ -386,6 +408,7 @@
               <input id="pet-rotation" type="range" min="-180" max="180" step="1" value="0">
               <output id="pet-rotation-value">0°</output>
             </div>
+            <label class="check-row"><input type="checkbox" id="pet-flip-x"> Flip horizontal</label>
             <div id="position-sliders" class="position-sliders">
               <div class="slider-row">
                 <label for="pet-x">Position X</label>

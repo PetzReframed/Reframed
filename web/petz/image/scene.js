@@ -110,8 +110,8 @@ function rotatedQuadBounds(cx, cy, localLeft, localTop, w, h, cos, sin) {
   };
 }
 
-function rotatedShadowGeometry(cx, cy, boxW, boxH, bounds, shot, sx, sy, cos, sin) {
-  const localShadowX = -boxW / 2 + (shot.shadow.cx - bounds.left) * sx;
+function rotatedShadowGeometry(cx, cy, boxW, boxH, shadowRelX, shot, sx, sy, cos, sin) {
+  const localShadowX = -boxW / 2 + shadowRelX * sx;
   const rotatedHalfH = (Math.abs(boxW * sin) + Math.abs(boxH * cos)) / 2;
   return {
     cx: cx + localShadowX * cos,
@@ -125,6 +125,7 @@ export function computeAutoSceneBounds(layers, { shadow = false, padding = FRAME
   let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
   for (const layer of layers) {
     const { sx, sy } = layerScales(layer);
+    const flipX = Boolean(layer.flipX);
     const rotation = normalizeRotation(layer.rotation ?? 0);
     const bw = layer.bounds.right - layer.bounds.left;
     const bh = layer.bounds.bottom - layer.bounds.top;
@@ -132,7 +133,10 @@ export function computeAutoSceneBounds(layers, { shadow = false, padding = FRAME
       const boxLeft = Math.round(layer.x - (bw * sx) / 2);
       const boxTop = Math.round(layer.y - bh * sy);
       for (const shot of layer.shots) {
-        const shotLeft = boxLeft + Math.round((shot.origin.x - layer.bounds.left) * sx);
+        const shotRelX = flipX
+          ? (layer.bounds.right - (shot.origin.x + shot.width))
+          : (shot.origin.x - layer.bounds.left);
+        const shotLeft = boxLeft + Math.round(shotRelX * sx);
         const shotTop = boxTop + Math.round((shot.origin.y - layer.bounds.top) * sy);
         const shotW = Math.max(1, Math.round(shot.width * sx));
         const shotH = Math.max(1, Math.round(shot.height * sy));
@@ -141,7 +145,10 @@ export function computeAutoSceneBounds(layers, { shadow = false, padding = FRAME
         if (shotLeft + shotW > right) right = shotLeft + shotW;
         if (shotTop + shotH > bottom) bottom = shotTop + shotH;
         if (shadow && shot.shadow) {
-          const scx = boxLeft + (shot.shadow.cx - layer.bounds.left) * sx;
+          const shadowRelX = flipX
+            ? (layer.bounds.right - shot.shadow.cx)
+            : (shot.shadow.cx - layer.bounds.left);
+          const scx = boxLeft + shadowRelX * sx;
           const scy = boxTop + (shot.shadow.cy - layer.bounds.top) * sy;
           const rx = shot.shadow.rx * sx;
           const ry = shot.shadow.ry * sy;
@@ -162,7 +169,10 @@ export function computeAutoSceneBounds(layers, { shadow = false, padding = FRAME
     const cx = layer.x;
     const cy = layer.y - boxH / 2;
     for (const shot of layer.shots) {
-      const localLeft = -boxW / 2 + (shot.origin.x - layer.bounds.left) * sx;
+      const shotRelX = flipX
+        ? (layer.bounds.right - (shot.origin.x + shot.width))
+        : (shot.origin.x - layer.bounds.left);
+      const localLeft = -boxW / 2 + shotRelX * sx;
       const localTop = -boxH / 2 + (shot.origin.y - layer.bounds.top) * sy;
       const shotW = Math.max(1, shot.width * sx);
       const shotH = Math.max(1, shot.height * sy);
@@ -172,7 +182,10 @@ export function computeAutoSceneBounds(layers, { shadow = false, padding = FRAME
       if (q.right > right) right = q.right;
       if (q.bottom > bottom) bottom = q.bottom;
       if (shadow && shot.shadow) {
-        const sg = rotatedShadowGeometry(cx, cy, boxW, boxH, layer.bounds, shot, sx, sy, cos, sin);
+        const shadowRelX = flipX
+          ? (layer.bounds.right - shot.shadow.cx)
+          : (shot.shadow.cx - layer.bounds.left);
+        const sg = rotatedShadowGeometry(cx, cy, boxW, boxH, shadowRelX, shot, sx, sy, cos, sin);
         if (Math.floor(sg.cx - sg.rx) < left) left = Math.floor(sg.cx - sg.rx);
         if (Math.ceil(sg.cx + sg.rx) + 1 > right) right = Math.ceil(sg.cx + sg.rx) + 1;
         if (Math.floor(sg.cy - sg.ry) < top) top = Math.floor(sg.cy - sg.ry);
@@ -320,17 +333,24 @@ export function compositeSceneFrame({
     const shotIndex = layer.paused ? offset : (offset + frameIndex) % shotCount;
     const shot = layer.shots[shotIndex];
     const { sx: rawSx, sy: rawSy } = layerScales(layer);
+    const flipX = Boolean(layer.flipX);
     const sx = rawSx * outputScale;
     const sy = rawSy * outputScale;
     const rotation = normalizeRotation(layer.rotation ?? 0);
     const bw = layer.bounds.right - layer.bounds.left;
     const bh = layer.bounds.bottom - layer.bounds.top;
+    const shotRelX = flipX
+      ? (layer.bounds.right - (shot.origin.x + shot.width))
+      : (shot.origin.x - layer.bounds.left);
+    const shadowRelX = shot.shadow
+      ? (flipX ? (layer.bounds.right - shot.shadow.cx) : (shot.shadow.cx - layer.bounds.left))
+      : 0;
     if (rotation === 0) {
       const boxW = Math.max(1, Math.round(bw * sx));
       const boxH = Math.max(1, Math.round(bh * sy));
       const boxLeft = Math.round((layer.x - originX) * outputScale - (bw * sx) / 2);
       const boxTop = Math.round((layer.y - originY) * outputScale - bh * sy);
-      const shotLeft = boxLeft + Math.round((shot.origin.x - layer.bounds.left) * sx);
+      const shotLeft = boxLeft + Math.round(shotRelX * sx);
       const shotTop = boxTop + Math.round((shot.origin.y - layer.bounds.top) * sy);
       const shotW = Math.max(1, Math.round(shot.width * sx));
       const shotH = Math.max(1, Math.round(shot.height * sy));
@@ -343,6 +363,8 @@ export function compositeSceneFrame({
         sy,
         scaleX: rawSx,
         scaleY: rawSy,
+        flipX,
+        shadowRelX,
         rotation: 0,
         cos: 1,
         sin: 0,
@@ -371,7 +393,7 @@ export function compositeSceneFrame({
     const boxH = Math.max(1, bh * sy);
     const cx = (layer.x - originX) * outputScale;
     const cy = (layer.y - originY) * outputScale - boxH / 2;
-    const localShotLeft = -boxW / 2 + (shot.origin.x - layer.bounds.left) * sx;
+    const localShotLeft = -boxW / 2 + shotRelX * sx;
     const localShotTop = -boxH / 2 + (shot.origin.y - layer.bounds.top) * sy;
     const shotW = Math.max(1, shot.width * sx);
     const shotH = Math.max(1, shot.height * sy);
@@ -382,6 +404,8 @@ export function compositeSceneFrame({
       sy,
       scaleX: rawSx,
       scaleY: rawSy,
+      flipX,
+      shadowRelX,
       rotation,
       cos,
       sin,
@@ -408,14 +432,14 @@ export function compositeSceneFrame({
       if (!item.shot.shadow) continue;
       let cx, cy, rx, ry;
       if (item.rotation === 0) {
-        cx = item.left + (item.shot.shadow.cx - item.bounds.left) * item.sx;
+        cx = item.left + item.shadowRelX * item.sx;
         cy = item.top + (item.shot.shadow.cy - item.bounds.top) * item.sy;
         rx = Math.max(1, item.shot.shadow.rx * item.sx);
         ry = Math.max(1, item.shot.shadow.ry * item.sy);
       } else {
         ({ cx, cy, rx, ry } = rotatedShadowGeometry(
           item.cx, item.cy, item.boxW, item.boxH,
-          item.bounds, item.shot, item.sx, item.sy, item.cos, item.sin,
+          item.shadowRelX, item.shot, item.sx, item.sy, item.cos, item.sin,
         ));
       }
       const yMin = Math.max(0, Math.floor(cy - ry));
@@ -451,7 +475,8 @@ export function compositeSceneFrame({
         const srcRow = sy * shot.width * 4;
         const dstRow = ((shotTop + dy) * outW + shotLeft) * 4;
         for (let dx = xStart; dx < xEnd; dx++) {
-          const sx = unitScale ? dx : Math.floor((dx * shot.width) / shotW);
+          const rawSx = unitScale ? dx : Math.floor((dx * shot.width) / shotW);
+          const sx = item.flipX ? (shot.width - 1 - rawSx) : rawSx;
           const s = srcRow + sx * 4;
           if (shot.rgba[s + 3] === 0) continue;
           const d = dstRow + dx * 4;
@@ -486,7 +511,8 @@ export function compositeSceneFrame({
         if (lx < localShotLeft || lx >= localShotRight) continue;
         const ly = -dx * sin + dyCos;
         if (ly < localShotTop || ly >= localShotBottom) continue;
-        const srcX = Math.min(shot.width - 1, Math.floor((lx - localShotLeft) * scaleToSrcX));
+        const rawSrcX = Math.min(shot.width - 1, Math.floor((lx - localShotLeft) * scaleToSrcX));
+        const srcX = item.flipX ? (shot.width - 1 - rawSrcX) : rawSrcX;
         const srcY = Math.min(shot.height - 1, Math.floor((ly - localShotTop) * scaleToSrcY));
         const s = (srcY * shot.width + srcX) * 4;
         if (shot.rgba[s + 3] === 0) continue;
@@ -549,7 +575,8 @@ export function hitTestPet(hitBoxes, px, py) {
     if (!item.rotation) {
       if (px < item.shotLeft || px >= item.shotLeft + item.shotW ||
           py < item.shotTop || py >= item.shotTop + item.shotH) continue;
-      const sx = Math.min(item.shot.width - 1, Math.floor(((px - item.shotLeft) * item.shot.width) / item.shotW));
+      const rawSx = Math.min(item.shot.width - 1, Math.floor(((px - item.shotLeft) * item.shot.width) / item.shotW));
+      const sx = item.flipX ? (item.shot.width - 1 - rawSx) : rawSx;
       const sy = Math.min(item.shot.height - 1, Math.floor(((py - item.shotTop) * item.shot.height) / item.shotH));
       if (item.shot.rgba[(sy * item.shot.width + sx) * 4 + 3] > 0) return item.id;
       continue;
@@ -560,7 +587,8 @@ export function hitTestPet(hitBoxes, px, py) {
     const ly = -dx * item.sin + dy * item.cos;
     if (lx < item.localShotLeft || lx >= item.localShotLeft + item.shotW ||
         ly < item.localShotTop || ly >= item.localShotTop + item.shotH) continue;
-    const sx = Math.min(item.shot.width - 1, Math.floor(((lx - item.localShotLeft) * item.shot.width) / item.shotW));
+    const rawSx = Math.min(item.shot.width - 1, Math.floor(((lx - item.localShotLeft) * item.shot.width) / item.shotW));
+    const sx = item.flipX ? (item.shot.width - 1 - rawSx) : rawSx;
     const sy = Math.min(item.shot.height - 1, Math.floor(((ly - item.localShotTop) * item.shot.height) / item.shotH));
     if (item.shot.rgba[(sy * item.shot.width + sx) * 4 + 3] > 0) return item.id;
   }

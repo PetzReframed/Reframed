@@ -162,6 +162,7 @@ export function parsePaletteBmpFile(bytes, fileName) {
     hex,
     rgb768,
     previewStops: palettePreviewStops(hex),
+    petzBands: buildPetzPaintSwatches(hex),
   };
 }
 
