@@ -335,7 +335,10 @@ XL format, used for every new camera capture and postcard, is no package: it is 
   slot; work in the background (the pictures stored before) takes only the last slot and only while nobody holds it,
   trying again each second.
 - **No worker.** Where a module worker cannot start (an older browser), every job runs on the calling thread, the
-  event loop turning between codestreams; a worker that fails before its first answer is not tried again.
+  event loop turning between codestreams via `MessageChannel` (`setTimeout` fallback). Before any worker has started
+  on a visit, a worker that fails or stays silent before its first message ends the use of workers for the visit, as
+  does a codec start error (`error.start`). Once a worker has started, a later worker that stalls or fails retries
+  that single job on the calling thread while workers stay in use.
 - **The game.** A starting game mounts each store's pictures in its filesystem as files listed with their file's size
   whose bytes are made when the game first opens them (`createBrowserPictureFiles`, the filesystem's `load`); a record
   stored before this form is mounted with its bytes until it is packed. The game opens files synchronously, so that
