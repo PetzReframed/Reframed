@@ -16,6 +16,8 @@
   "messageBox.yes": "Yes",
   "messageBox.no": "No",
   "messageBox.retry": "Retry",
+  "cleanup.keepWalls": "Keep Items Hung On Walls",
+  "cleanup.keepLedges": "Keep Items On Ledges",
   "voiceFeedback.heard": "Heard: “{transcript}” {outcome}",
   "voiceFeedback.commands": "→ {commands}",
   "voiceFeedback.noCommand": "(no command)",

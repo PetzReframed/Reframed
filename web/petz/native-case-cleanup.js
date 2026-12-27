@@ -35,6 +35,11 @@ import {nativeWeatherSpriteKind} from './native-weather-sprite-construction.js';
 import {nativeFamilyRoomBackgroundKind} from './native-family-room-background.js';
 import {isNativeLairTable} from './native-family-room-lair.js';
 import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
+import {isMountedWallDecoration} from './native-wall-decorations.js';
+import {isNativeNightLightTable} from './native-toy-night-light.js';
+import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
+import {createNativeAreaPermissions} from './native-area-permissions.js';
+import {nativeActorRecordViews} from './native-actor-storage.js';
 // Options > Cleanup, 4046b0 arm 404a2d..404aec: Get_g_Case 4e0950 into a
 // SpriteReference local, Case +2ec CleanUpPlaypen(1) 4e2f70, retire the local,
 // Sprite_CClo::NukeClot 4e6c20 on g_CClo (66ab98), a second Get_g_Case local,
@@ -59,6 +64,21 @@ import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 // Alpo 4a85e0, Pet 4d3cd0 or Sprite_Spra 499cc0; +20 is 4cfdb0 for toys.
 const TOYZ_MATCH=Object.freeze({address:0x5b696c}),CLOT_MATCH=Object.freeze({address:0x5bac88}),SMART_OBJECT=Object.freeze({address:0x5a76d0});
 export const NATIVE_CASE_CLEANUP_PREDICATES=Object.freeze({toys:TOYZ_MATCH,clothing:CLOT_MATCH});
+export const BROWSER_CLEANUP_OPTIONS_KEY='petz-port.cleanup-options';
+export const normalizeNativeCleanupOptions=value=>({keepWalls:value?.keepWalls===true,keepLedges:value?.keepLedges===true});
+export function readBrowserCleanupOptions(storage,fallback=null){
+ try{const raw=storage?.getItem?.(BROWSER_CLEANUP_OPTIONS_KEY);return normalizeNativeCleanupOptions(raw?JSON.parse(raw):fallback);}
+ catch{return normalizeNativeCleanupOptions(fallback);}
+}
+export function writeBrowserCleanupOptions(storage,options,onError=null){
+ const next=normalizeNativeCleanupOptions(options);
+ if(!storage)return next;
+ try{
+  if(!next.keepWalls&&!next.keepLedges)storage.removeItem?.(BROWSER_CLEANUP_OPTIONS_KEY);
+  else storage.setItem?.(BROWSER_CLEANUP_OPTIONS_KEY,JSON.stringify({version:1,...next}));
+ }catch(error){onError?.(error);}
+ return next;
+}
 export function createNativeCaseCleanup(world){
  const fail=n=>{throw Error(`Native Case cleanup requires ${n}.`);},nil=x=>x===null||x===0||x===undefined,low=x=>(Number(x)&255)!==0;
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
@@ -121,28 +141,92 @@ export function createNativeCaseCleanup(world){
  const retire=p=>{p.field0=SMART_OBJECT;while(p.field4!==p)links.unlink(p.field4);p.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;links.detach(p);}; //XSmartObject, then XDLink::Detach
  const caseHost=actor=>actor.execution.field3430;
  const moveInside=(host,sprite)=>{if(world.moveNativeAlpoInsideCase4e2560!==undefined)return call('moveNativeAlpoInsideCase4e2560',host,sprite,0);if(host.field0!==NATIVE_CASE_TABLES.host)fail('Sprite_Case Host +14');return createNativeCaseHostAdd(world).add(host,sprite,0);}; //4e2560
+ const ledgeOf=actor=>{const heap=nativeRuntimeMemoryFor(actor);if(heap)nativeActorRecordViews(heap,actor).pointers.add(0x367c);return actor?.execution?.field367c??null;};
+ const childrenOf=host=>{if(nil(host)||!(host.field114>0)||nil(host.field110))return[];if(Array.isArray(host.field110))return host.field110.slice(0,host.field114);const heap=nativeRuntimeMemoryFor(host.field110);if(!heap)return[];const out=[];for(let i=0;i<host.field114;i++)out.push(heap.readPointer(host.field110,i*4));return out;};
+ function preservedFilter(area,options){
+  const {keepWalls,keepLedges}=normalizeNativeCleanupOptions(options);
+  if((!keepWalls&&!keepLedges)||nil(area))return null;
+  let hasOutlet=null;
+  const outletAvailable=()=>{
+   if(hasOutlet!==null)return hasOutlet;
+   if(nil(area.field668)||!(area.field66c>13))return hasOutlet=true;
+   const region=createNativeAreaPermissions(world).invoke(area,area.field0,0xb0,13);
+   return hasOutlet=!nil(region?.field2c)||(region?.field4??0)>0;
+  };
+  const stoolLedges=new Map(),direct=childrenOf(area);
+  for(const a of direct){
+   const s=a?.execution;
+   if(!s||low(s.flag1c8)||nativeFamilyRoomToyKind(s.field0)!=='stol')continue;
+   if(!nil(s.field3c68))stoolLedges.set(s.field3c68,a);
+   if(!nil(s.field3c6c))stoolLedges.set(s.field3c6c,a);
+  }
+  const isWallHung=top=>{
+   if(!keepWalls||isNativePlaypenAreaTable(area.field0))return false;
+   const s=top?.execution;
+   if(!s||s.field3b64!==area||!isMountedWallDecoration(s))return false;
+   if(isNativeNightLightTable(s.field0)&&!outletAvailable())return false;
+   return true;
+  };
+  const isOnRoomLedge=top=>{
+   if(!keepLedges)return false;
+   const seen=new Set();let current=top;
+   while(current&&!seen.has(current)){
+    seen.add(current);
+    const s=current.execution;
+    if(!s||s.field3b64!==area||!nil(s.field3c38))return false;
+    const ledge=ledgeOf(current);
+    if(nil(ledge))return false;
+    const stool=stoolLedges.get(ledge);
+    if(!stool)return true;
+    current=stool;
+   }
+   return false;
+  };
+  const rootMemo=new Map();
+  const keptRoot=top=>{
+   if(rootMemo.has(top))return rootMemo.get(top);
+   const kept=isWallHung(top)||isOnRoomLedge(top);
+   rootMemo.set(top,kept);return kept;
+  };
+  for(const a of direct)if(a)keptRoot(a);
+  return actor=>{
+   const seen=new Set();let current=actor;
+   while(current&&!seen.has(current)){
+    seen.add(current);
+    const s=current.execution;
+    if(!s||!nil(s.field3c38))return false;
+    if(s.field3b64===area)return keptRoot(current);
+    if(nil(s.field3b64))return false;
+    const holder=cast(current,s.field3b64,'AlpoSprite');
+    if(nil(holder)||pet(holder.execution?.field0)||holder.execution?.field0===NATIVE_MOUSE_SPRITE_TABLES.root)return false;
+    current=holder;
+   }
+   return false;
+  };
+ }
  // Sprite_Case::CleanUpPlaypen 4e2f70.
- function cleanUpPlaypen(caseActor,all,repairSalon=false){
-  const v=vector();
+ function cleanUpPlaypen(caseActor,all,repairSalon=false,options=null){
+  const v=vector(),area=global('global66a820'),skip=preservedFilter(area,options);
   try{
-   const pets=match(NATIVE_PET_SCENE_PREDICATE);query.query(global('global66a820'),v,pets,2,0);retire(pets);
+   const pets=match(NATIVE_PET_SCENE_PREDICATE);query.query(area,v,pets,2,0);retire(pets);
    for(let i=v.field4-1;i>=0;i--){
     const actor=at(v,i),s=actor.execution;
-    const held=!nil(s.field3b64)&&!nil(cast(actor,s.field3b64,'AlpoSprite'));
+    const holder=!nil(s.field3b64)?cast(actor,s.field3b64,'AlpoSprite'):null;
+    const held=!nil(holder)&&!skip?.(holder);
     if((held||!nil(s.field330c))&&!low(s.flag3e0c))child(actor,0x918);
    }
-   const toys=match(TOYZ_MATCH);query.query(global('global66a820'),v,toys,0x18,0);retire(toys);
+   const toys=match(TOYZ_MATCH);query.query(area,v,toys,0x18,0);retire(toys);
    for(let pass=0;pass<4;pass++)for(let i=v.field4-1;i>=0;i--){
-    const actor=at(v,i);
+    const actor=at(v,i);if(skip?.(actor))continue;
     if(low(child(actor,0x144))&&(child(actor,0x1c4)|0)===pass&&!low(child(actor,0x1bc,caseActor)))moveInside(caseHost(caseActor),actor);
     if((child(at(v,i),0x18c,2)|0)===16)child(at(v,i),0x6c,1);
    }
-   if(low(all))for(let i=v.field4-1;i>=0;i--){const actor=at(v,i);if(!low(child(actor,0x178)))child(actor,0x6c,1);}
+   if(low(all))for(let i=v.field4-1;i>=0;i--){const actor=at(v,i);if(!skip?.(actor)&&!low(child(actor,0x178)))child(actor,0x6c,1);}
    // Reframed explicit Cleanup enhancement: restored surplus tools are non-caseable.
    // Preserve Salon's live pair and nested/carried tools; use normal deferred removal.
-   const area=global('global66a820');
    if(repairSalon&&isNativeSalonAreaTable(area.field0))for(let i=v.field4-1;i>=0;i--){
-    const actor=at(v,i),kind=nativeSalonToyKind(actor.execution.field0),canonical=kind==='sponge'?area.fieldc6c:kind==='towel'?area.fieldc70:null;
+    const actor=at(v,i);if(skip?.(actor))continue;
+    const kind=nativeSalonToyKind(actor.execution.field0),canonical=kind==='sponge'?area.fieldc6c:kind==='towel'?area.fieldc70:null;
     if(!nil(canonical)&&nativeSalonToyKind(canonical.execution.field0)===kind&&actor!==canonical&&actor.execution.field3b64===area&&nil(actor.execution.field3c38))child(actor,0x6c,1);
    }
    if(world.setNativeCaseSize4e2b90!==undefined)call('setNativeCaseSize4e2b90',caseActor,caseActor.execution.field3c60);else createNativeCaseSize(world).size(caseActor,caseActor.execution.field3c60);
@@ -160,12 +244,12 @@ export function createNativeCaseCleanup(world){
  }
  // Sprite_CClo::NukeClot 4e6c20, each garment handed to the closet's Host +14 (MoveAlpoInside 4e6510).
  const moveClothing=(host,alpo)=>{if(world.invokeNativeClothingCaseHostVirtual!==undefined)return call('invokeNativeClothingCaseHostVirtual',host,0x14,alpo,0);if(host.field0!==NATIVE_CLOTHES_CLOSET_TABLES.host)fail('Sprite_CClo Host +14');return createNativeClothesCloset(world).moveInside(host,alpo,0);};
- function nukeClot(clothingCase,toys=false){
-  const v=vector();
+ function nukeClot(clothingCase,toys=false,options=null){
+  const v=vector(),area=global('global66a820'),skip=preservedFilter(area,options);
   try{
-   const filter=match(toys?TOYZ_MATCH:CLOT_MATCH);query.query(global('global66a820'),v,filter,8,0);retire(filter);
+   const filter=match(toys?TOYZ_MATCH:CLOT_MATCH);query.query(area,v,filter,8,0);retire(filter);
    for(let i=0;i<v.field4;i++){
-    const actor=at(v,i);
+    const actor=at(v,i);if(skip?.(actor))continue;
     if(toys&&(child(actor,0x18c,4)!==-1||createNativeCaseDropTarget(world).children(actor)))continue;
     if(nil(clothingCase))fail(toys?'g_TClo':'g_CClo (NukeClot dereferences its null receiver at 4e6ceb)');
     moveClothing(clothingCase.execution.field3430,actor);
@@ -181,18 +265,18 @@ export function createNativeCaseCleanup(world){
   fail(`Sprite_Case slot 0x${slot.toString(16)}`);
  }
  // 4046b0 0x4e2e arm (404a2d..404aec).
- function command(){
+ function command(options=null){
   if(world.restoredRoomSet){
    // Return closet items before the room pass retires unsaveable garments.
    const clothes=world.restoredClosets?.get('Clothes Closet'),toys=world.restoredClosets?.get('Toy Closet');
-   if(clothes)nukeClot(clothes);
-   if(toys)nukeClot(toys,true);
+   if(clothes)nukeClot(clothes,false,options);
+   if(toys)nukeClot(toys,true,options);
   }
   const references=createNativePetStartupWorldReferences(world);
   let local=references.caseReference();
-  try{caseVirtual(local.fieldc,0x2ec,1,true);}catch(error){if(Number.isInteger(error?.nativeCode))links.destroy(local,0);throw error;}
+  try{caseVirtual(local.fieldc,0x2ec,1,true,options);}catch(error){if(Number.isInteger(error?.nativeCode))links.destroy(local,0);throw error;}
   links.destroy(local,0);
-  if(!world.restoredRoomSet)nukeClot(global('global66ab98'));
+  if(!world.restoredRoomSet)nukeClot(global('global66ab98'),false,options);
   local=references.caseReference();
   try{caseVirtual(local.fieldc,0x2f0);}catch(error){if(Number.isInteger(error?.nativeCode))links.destroy(local,0);throw error;}
   links.destroy(local,0);

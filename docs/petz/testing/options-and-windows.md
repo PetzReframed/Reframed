@@ -65,6 +65,17 @@ original-game defect or additional persistence coverage is claimed.
 Component coverage: `tests/petz/native-case-cleanup.test.mjs` and the byte evidence
 in `tests/petz/test_native_case_cleanup.py` (see
 [Options: Cleanup](../interface/options-windows.md#options-cleanup)).
+Focused Node tests in `tests/petz/browser-native-error-dialog-mobile.test.mjs`,
+`tests/petz/native-application-menu-command.test.mjs`,
+`tests/petz/native-case-cleanup.test.mjs` and
+`tests/petz/browser-game-reset.test.mjs` also verify the **Keep Items Hung On
+Walls** and **Keep Items On Ledges** confirmation checkboxes: default Cancel
+focus and dismissal paths, OK persistence and Reset clearing of
+`petz-port.cleanup-options`, wall decorations versus floor/held/tree/Playpen
+and outlet-less room items, room ledges versus floor stools and pet-carried
+toys, nested ledge containers and pets inside kept baskets, and both Petz 5
+and restored closet passes. Live browser gameplay with the boxes ticked is not
+recorded.
 
 ## Options: Cleanup with many toys
 
