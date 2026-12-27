@@ -467,8 +467,11 @@ generated litter in the original Nursery and strokes a newborn kitten over
 balls of all four region classes. It requires StatePetting and the mother's
 goal 34 at 99 toward (Empty, newborn), from `ILoveYouMom` (`581840`). Before
 the fix it failed with "Native petting requires mapAndPlayPetSound."
-`tests/petz/native-pet-i-love-you-mom.test.mjs` checks the original fault when no
-pet in `66a85c` is the mother, and that the pet registry count is required.
+`tests/petz/native-pet-i-love-you-mom.test.mjs` checks that `ILoveYouMom`
+returns when no pet in `66a85c` matches `+4902` so a motherless newborn enters
+StatePetting
+([the null-mother fix](../pets/bugs/original/petting-a-newborn-without-a-mother-crashes.md)),
+and that the pet registry count is required.
 `tests/petz/test_native_pet_i_love_you_mom.py` pins HandlePetting's `+988` call,
 the `581840` body and the shipped breed tables' import of it.
 

@@ -58,6 +58,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [Pick A Pet pauses the breed folders](bugs/original/pick-a-pet-leaves-the-breed-folders-paused.md) | Closing Pick A Pet without a choice leaves the breed folder watchers paused (inferred). |
 | [The distant dog script is missing](bugs/original/distant-dog-script-is-missing.md) | The distant-barking goal loads a script no shipped file contains. |
 | [A catch beside the Case can miss the toy](bugs/original/a-catch-beside-the-case-can-miss-the-toy.md) | Beside the Case, the attach routine's Case rule refuses many catches of the toss game. |
+| [Petting a newborn without its mother in the room crashes the game](bugs/original/petting-a-newborn-without-a-mother-crashes.md) | ILoveYouMom dereferences a null mother pointer when no room pet matches +4902. |
 
 ### Port
 

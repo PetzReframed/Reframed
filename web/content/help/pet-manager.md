@@ -19,7 +19,7 @@ Choose **File > Save Petz** to keep the change. Their actions in the game can ch
 
 ## Growth and breeding
 
-**Set Age** uses a growth value from 0 to 100. **Grow Up** takes the pet to the stage you choose. Some changes are unavailable for a dependent youngster or an expectant pet.
+**Set Age** uses a growth value from 6 to 100. **Grow Up** takes the pet to the stage you choose. Some changes are unavailable for a dependent youngster or an expectant pet.
 
 **Swap Sex** ends an existing pregnancy. To manage a pregnancy, choose **Tools > Breed...** and open the **Pregnancy** tab.
 

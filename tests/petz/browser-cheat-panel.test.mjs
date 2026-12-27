@@ -180,11 +180,14 @@ test('a pet in the Case has no live growth stage and can still have neglect rese
 test('each pet action sends its exact request',async()=>{
  const f=fixture([row('a',maleCat.name,false),row('c',maleDog.name,false,{species:'dog'})]);await f.api.open('pet-manager');
  f.choose('Pet','a');
+ assert.equal(f.input('Age / Growth (6–100)').min,'6');
+ for(const newbornAge of [0,5]){f.type('Age / Growth (6–100)',newbornAge);assert.equal(f.button('Set Age').disabled,true);}
+ f.type('Age / Growth (6–100)',6);assert.equal(f.button('Set Age').disabled,false);f.button('Set Age').fire('click');await settle();
  f.choose('Need','3');f.type('Need Value (0–100)',0);f.button('Set Need').fire('click');await settle();
  f.type('Trait Value (0–100)',77);f.button('Set Trait').fire('click');await settle();
  f.button('Spay / Neuter').fire('click');await settle();f.button('Award Certificate').fire('click');await settle();
  f.choose('Mini-Game','1');f.type('Wins',3);f.type('Games Played',2);assert.equal(f.button('Set Results').disabled,true,'wins above played');f.type('Games Played',9);f.button('Set Results').fire('click');await settle();
- assert.deepEqual(f.calls,[{action:'set-need',petId:'a',need:3,value:0},{action:'set-trait',petId:'a',trait:0,value:77},{action:'spay',petId:'a'},{action:'award-certificate',petId:'a'},{action:'set-mini-game',petId:'a',game:1,wins:3,played:9}]);
+ assert.deepEqual(f.calls,[{action:'set-age',petId:'a',value:6},{action:'set-need',petId:'a',need:3,value:0},{action:'set-trait',petId:'a',trait:0,value:77},{action:'spay',petId:'a'},{action:'award-certificate',petId:'a'},{action:'set-mini-game',petId:'a',game:1,wins:3,played:9}]);
  f.api.dispose();
 });
 const affinityRows=()=>[
