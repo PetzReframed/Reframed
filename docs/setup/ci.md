@@ -57,15 +57,18 @@ hash per source payload. The exporter verifies the copied files against the
 digests approved by the asset build before passing the tree to Docker. Each physical Oddballz bundle payload is hashed once at the source and once after copying, even when several entries share it.
 
 The offline gzip and Brotli steps compress identical file contents once per
-format. Each URL still has its own manifest entry and source integrity check.
-A shared Brotli stream is copied once and decoded once during image verification.
-A cached gzip member must decode to the current source bytes before reuse.
+format across parallel workers, starting with the largest payloads. Each URL
+still has its own manifest entry and source integrity check. The container
+workflow caches active compression directories across runs and verifies every
+reused gzip and Brotli stream by decompressing and comparing it against the
+current source bytes before reuse. A shared Brotli stream is copied once and
+decoded once again during image verification.
 
 Desktop packaging uploads each game's static files as a separate Actions artifact. Web release verification uses the same filesystem metadata to check for links and validate file sizes, then hashes the bytes read. Each installer job checks out the native app, packaging tools and icon folders. Its game scripts come from the verified payload.
 The Windows, macOS and Linux jobs download their game's artifact directly into
 the Tauri payload directory and check for its entry page and runtime configuration
 before compiling. The release job collects the installers after their launch checks. It submits missing files in one upload command, checks each remote digest, and publishes the draft only after all files match.
-All three games share a Cargo registry download cache keyed by operating system, architecture and `desktop/Cargo.lock`. Each package job compiles against its own payload and verifies its installer.
+All three games share a Cargo registry and compiled-dependency cache keyed by operating system, architecture, `rustc -vV`, `desktop/Cargo.toml`, `desktop/Cargo.lock` and `desktop/vendor/**`. Before building, [the cache helper](../../tools/shared/prune_cargo_cache.py) normalizes timestamps under `desktop/vendor` so fresh checkouts do not invalidate cached path-dependency builds. After verifying and collecting each installer, it removes game bundles, NSIS staging, incremental outputs and leaf application binaries from `desktop/target` before the cache is saved. Each package job compiles against its own payload and verifies its installer.
 
 Game Build runs the Babyz inventory, pose, resting prop, sound, save-reader, care-field and page-module tests with generated fixtures, alongside the JavaScript component suites, which include the Babyz storage and backup suites. Its installation comparisons of the resting props and of the feeding rules record a skip because the workflow has no `BABYZ_GAME_DIR`. The `fixtures` job in **Check: Browser tests** prepares an authored Nursery and mounts it through the production HTTP handler. Its checkout includes `web/`, `tools/`, `server/` and `deploy/`, covering the Back Up and Restore modules, the English language catalog, the gzip and brotli tools ([Compression](../babyz/prepared-pages.md#compression)) and the FLAC choice with its Node bridge. It installs Ubuntu's `flac` package and sets `PETZ_FLAC_TOOLS` to its folder, so a page made from recordings carries them as FLAC ([the pages' sounds](../babyz/prepared-pages.md#sounds-of-the-prepared-pages)). It fetches the page, its hashed resources and the module files it lists and reopens a JavaScript-renamed save with the Python format reader. Chromium then exercises pickup and release, downloads a renamed copy through the Nursery form and opens that copy again under the production content security policy. It keeps the baby and a window across a reload, backs them up, restores the backup and refuses another game's backup ([Babyz browser storage](../babyz/storage.md#checks)). It also throws the Back Yard's balls, carries the Sponge and a food out of an authored food closet and follows the baby's voice ([authored browser checks](../babyz/testing/authored-browser-checks.md)).
 

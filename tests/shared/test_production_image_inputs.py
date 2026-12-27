@@ -379,11 +379,19 @@ class ImageInputsTests(unittest.TestCase):
         cargo = re.search(r'uses: actions/cache@[0-9a-f]{40}[^\n]*\n        with:\n'
                          r'          path: \|\n((?:            [^\n]+\n)+)          key: ([^\n]+)', package)
         self.assertIsNotNone(cargo)
-        self.assertEqual(set(cargo[1].split()), {'~/.cargo/registry/cache', '~/.cargo/registry/index'})
-        self.assertEqual(cargo[2], "desktop-cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('desktop/Cargo.lock') }}")
+        self.assertEqual(set(cargo[1].split()), {
+            '~/.cargo/registry/cache', '~/.cargo/registry/index', '~/.cargo/registry/src', 'desktop/target',
+        })
+        self.assertEqual(
+            cargo[2],
+            "desktop-cargo-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust-toolchain.outputs.rustc }}-${{ hashFiles('desktop/Cargo.toml', 'desktop/Cargo.lock', 'desktop/vendor/**') }}",
+        )
+        self.assertLess(package.index('--prepare-vendor desktop/vendor --rustc-key'), package.index('uses: actions/cache@'))
         self.assertIn('-- --locked', package)
         self.assertLess(package.index('tauri build'), package.index('python tools/shared/check_desktop_installer.py'))
-        self.assertLess(package.index('python tools/shared/check_desktop_installer.py'), package.index('actions/upload-artifact@'))
+        self.assertLess(package.index('python tools/shared/check_desktop_installer.py'),
+                        package.index('--prune-target desktop/target'))
+        self.assertLess(package.index('--prune-target desktop/target'), package.index('actions/upload-artifact@'))
         self.assertIn('    needs: package\n    if: inputs.publish_release == true', release)
         for key in ('PRIVATE_KEY', 'KEY_PASSWORD'):
             self.assertIn('inputs.publish_release && secrets.DESKTOP_UPDATER_' + key, workflow)
@@ -397,7 +405,7 @@ class ImageInputsTests(unittest.TestCase):
         self.assertIn('sparse-checkout-cone-mode: false', package)
         patterns = re.search(r'sparse-checkout: \|\n((?:            [^\n]+\n)+)', package)[1].split()
         needed = {'desktop/Cargo.lock', 'desktop/src/main.rs', 'tools/shared/check_desktop_installer.py',
-                  'tools/shared/desktop_updates.py'}
+                  'tools/shared/desktop_updates.py', 'tools/shared/prune_cargo_cache.py'}
         for game in ('tauri', 'petz', 'oddballz', 'babyz'):
             config = ROOT / 'desktop' / f'{game}.conf.json'
             needed.add(config.relative_to(ROOT).as_posix())
@@ -1277,8 +1285,12 @@ class ImageInputsTests(unittest.TestCase):
         self.assertLess(compress, build)
         # Published images carry brotli beside gzip for the bundle and the help packet; Node makes it. The voice
         # files a browser keeps are not in the image: the server offers them from its own folder (PETZ_VOICE_ENGINE_DIR).
+        record_command = self.step_running(workflow, 'docker buildx build', '--target record-tools')
+        self.assertIn('--build-arg "PETZ_BUILD_COMMIT=$engine_commit"', record_command)
+        self.assertIn('path: ${{ runner.temp }}/http-compression-cache', workflow)
         lines = [line for line in workflow[compress:build].splitlines() if '-m tools.shared.prepare_http_compression' in line]
         self.assertEqual([re.search(r'--kind (\S+)', line)[1] for line in lines], ['bundle', 'help', 'oddballz', 'babyz', 'babyz-bundle'])
+        self.assertTrue(all(' --cache ' in line for line in lines), lines)
         self.assertNotIn('resources/petz/voice', workflow)
         self.assertTrue(all(line.rstrip().endswith('--brotli node') for line in lines), lines)
         self.assertLess(workflow.index('actions/setup-node'), compress)
