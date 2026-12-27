@@ -37,9 +37,10 @@ the global random rows. The adapter retains row geometry, not native
 stride-packed memory. Checksum-pinned tests cover the flag branch, global
 guard and table setup.
 
-Saved-individual previews use this shared owner in place of their manual
-pair of page-persistent lookups. Their browser-generated random source and
-rendering defaults are unchanged. The texture inspector retains its existing
+Saved-pet previews with a variation seed build both lookups from the game's
+random number generator at that seed. Previews without a seed reuse the
+page's lookups. Neither reconstructs the original session's startup time
+or the sequence of earlier draws. The texture inspector retains its existing
 page-persistent caches and batched browser samples. Tests verify zero draws
 for unflagged preparation, exactly 58,695 on first flagged preparation,
 identity retention across ports/reseeding, lazy line growth using the reseeded

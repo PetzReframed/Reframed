@@ -150,6 +150,7 @@ tests/shared/browser-recovered-errors.test.mjs
 tests/petz/browser-recovered-error-report.test.mjs
 tests/petz/browser-recovered-error-sources.test.mjs
 tests/petz/browser-skip-intro-setting.test.mjs
+tests/petz/browser-startup-welcome-in-game.test.mjs
 tests/petz/browser-picture-gallery-two-tabs.test.mjs
 tests/petz/native-script-sprite-attachment.test.mjs
 tests/petz/browser-adoption-dialog-gdi.test.mjs
@@ -528,6 +529,7 @@ tests/petz/browser-photo-format-settings.test.mjs
 tests/petz/browser-picture-png.test.mjs
 tests/petz/browser-picture-chosen-jxl.test.mjs
 tests/petz/pet-picture-attachments.test.mjs
+tests/petz/petz-player.test.mjs
 tests/petz/native-pet-startup-info.test.mjs
 tests/petz/native-pet-lnz-loading.test.mjs
 tests/petz/browser-shell-i18n.test.mjs
@@ -822,3 +824,4 @@ tests/babyz/render-songs.test.mjs
 tests/oddballz/oddballz-toy-options-page.test.mjs
 tests/oddballz/oddballz-atomic-ball.test.mjs
 tests/petz/native-filmstrip-loading.test.mjs
+tests/babyz/babyz-bundle.test.mjs

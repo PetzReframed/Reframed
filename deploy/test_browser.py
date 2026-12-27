@@ -85,11 +85,13 @@ class BrowserSelectionTests(unittest.TestCase):
 
     def test_all_four_browser_checks_run_after_readiness_and_gate_publication(self):
         workflow=(ROOT/'.github/workflows/game-container.yml').read_text()
+        publish_expr="inputs.publish && github.event_name != 'pull_request' && (github.event_name == 'schedule' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v'))"
+        self.assertIn(f"CHECK_PETZ: ${{{{ inputs.check_petz || ({publish_expr}) }}}}",workflow)
         steps=workflow.split('\n      - name: ')
         browsers=[s for s in steps if s.startswith('Verify the production game in ')]
         self.assertEqual(len(browsers),4)
         for step in browsers:
-            self.assertIn("if: ${{ !cancelled() && steps.ready.outcome == 'success' }}",step)
+            self.assertIn("if: ${{ !cancelled() && steps.ready.outcome == 'success' && env.CHECK_PETZ == 'true' }}",step)
             self.assertNotIn('continue-on-error',step)
         publish=next(s for s in steps if 'docker push' in s)
         # Only a publishing run pushes, and with no status function the implied success() requires every check to pass.

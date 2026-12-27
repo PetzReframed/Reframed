@@ -80,11 +80,11 @@ class CompressionIndex:
         manifest = source_path(encoded_root, MANIFEST)
         value = json.loads(read_bounded(manifest, 8 * 1024 * 1024), object_pairs_hook=unique_object)
         if (not isinstance(value, dict) or value.get('format') != 'petz-http-compression-v1'
-                or kind not in ('engine', 'bundle', 'oddballz', 'help', 'voice', 'ant-model', 'babyz') or value.get('kind') != kind
+                or kind not in ('engine', 'bundle', 'oddballz', 'babyz-bundle', 'help', 'voice', 'ant-model', 'babyz') or value.get('kind') != kind
                 or not isinstance(value.get('entries'), list) or len(value['entries']) > 10000):
             raise ValueError('Invalid compression manifest')
-        if kind in ('bundle', 'oddballz'):
-            manifest_limit = (4 if kind == 'oddballz' else 1) * 1024 * 1024
+        if kind in ('bundle', 'oddballz', 'babyz-bundle'):
+            manifest_limit = (8 if kind == 'babyz-bundle' else 4 if kind == 'oddballz' else 1) * 1024 * 1024
             source = read_bounded(source_path(raw_root, 'manifest.json'), manifest_limit)
             if value.get('sourceManifestSha256') != sha256(source):
                 raise ValueError('Compression belongs to a different application manifest')
@@ -108,6 +108,9 @@ class CompressionIndex:
             elif kind == 'oddballz':
                 if entry['path'] not in ('manifest.json', entry['rawSha256'] + '.bin'):
                     raise ValueError('Ineligible compressed Oddballz input')
+            elif kind == 'babyz-bundle':
+                if entry['path'] not in ('manifest.json', entry['rawSha256'] + '.bin'):
+                    raise ValueError('Ineligible compressed Babyz bundle input')
             elif kind == 'help':
                 if entry['path'] != 'petz5-help.json':
                     raise ValueError('Ineligible compressed help input')

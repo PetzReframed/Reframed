@@ -137,8 +137,8 @@ def load_runtime_config(path=ENV_PATH, environ=None):
             'growWhileAway': boolean('PETZ_GROW_WHILE_AWAY', 'false'),
             # Draw name tags on petz (port addition, presentation only), off by default.
             'nameTags': boolean('PETZ_NAME_TAGS', 'false'),
-            # General Options > Gameplay: Don't show the Happy Pet Certificate (port addition), off by default.
-            'hideHappyPetCertificate': boolean('PETZ_HIDE_HAPPY_PET_CERTIFICATE', 'false'),
+            # General Options > Gameplay: Don't show the Happy Pet Certificate (port addition), on by default.
+            'hideHappyPetCertificate': boolean('PETZ_HIDE_HAPPY_PET_CERTIFICATE', 'true'),
             # Debug Options' Test crash report button (a testing aid): shown only when asked for.
             'testCrash': boolean('PETZ_TEST_CRASH', 'false'),
             # Local Files (port addition): the most the player's own files may take together, in MiB, and the most files.

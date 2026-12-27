@@ -50,27 +50,30 @@ function fixture(){
  const template=async(kind,id)=>{assert.equal(kind,'clothes');return catalog.get(id).slice();};
  const tools=createOutfitTools({get,stage,template});
  const {assetId}=stage({kind:'pet',bytes,name,textureDrafts:{STRIPES:'draft-9'}});
- const {assetId:clothesId}=stage({kind:'clothes',bytes:garment(['Shirt'],78),templateId:key});
+ const {assetId:clothesId}=stage({kind:'clothes',name:'Lacy Custom.clo',bytes:garment(['Shirt'],78),templateId:key});
  return {...tools,assetId,clothesId,key,socks,pants,catalog,get,stage,drafts,template};
 }
 
-test('a dressed copy loads the chosen garment resource in a trial and undressing restores the original bytes',async()=>{
+test('a dressed copy loads the chosen custom garment in a trial and undressing restores the original bytes',async()=>{
  const f=fixture(),{assetId,clothesId}=f,original=f.get(assetId).bytes.slice();
- assert.deepEqual(await f.call('pet_outfit',{assetId,clothesId}),{worn:[],file:'Lacy.clo',resource:'CLOT_LACE',slots:['Shirt']});
+ assert.deepEqual(await f.call('pet_outfit',{assetId,clothesId}),{worn:[],file:'Lacy Custom.clo',resource:'CLOT_LACE',slots:['Shirt']});
  const result=await f.call('pet_dress',{assetId,clothesId});
  const pet=f.get(result.assetId),{bytes}=pet;
  assert.deepEqual(pet.textureDrafts,f.get(assetId).textureDrafts);
- assert.deepEqual(result.worn,[{file:'Lacy.clo',slot:'Shirt',clothesId}]);
+ assert.deepEqual(result.worn,[{file:'Lacy Custom.clo',slot:'Shirt',clothesId}]);
  assert.deepEqual(f.get(assetId).bytes,original);
  assert.equal(f.get(assetId).clothingDrafts,undefined);
  const at=readSavedPetSections(bytes).slots[0]+196;
  assert.equal(new DataView(bytes.buffer).getInt32(at,true),1);
  const path=offset=>String.fromCharCode(...bytes.subarray(offset,bytes.indexOf(0,offset)));
- assert.equal(path(at+4),'\\Resource\\Clothes\\Lacy.clo');
+ assert.equal(path(at+4),'\\Resource\\Clothes\\Lacy Custom.clo');
  assert.equal(path(at+68),'\\Art\\Sprites\\Toyz\\Clot_Lace\\Clot_Lace.clz');
- const trial=await trialConfiguration(pet,null,f,Object.values(pet.clothingDrafts).map(id=>f.get(id)));
+ const trial=await trialConfiguration(pet,null,f,Object.values(pet.clothingDrafts).map(id=>f.get(id)),[{templateId:f.key,palette:''}]);
  assert.deepEqual(trial.assetTrial.pet.bytes,bytes);
- assert.equal(trial.assetOverrides.get(f.key)[0].name,'CLOT_LACE');
+ assert.equal(trial.assetTrial.files.length,1);
+ assert.equal(trial.assetTrial.files[0].folder,'clothes');
+ assert.equal(trial.assetTrial.files[0].name,'Lacy Custom.clo');
+ assert.equal(trial.assetTrial.itemPalettes[0].templateId,'Clothes/Lacy Custom.clo');
  const removed=await f.call('pet_dress',{assetId:result.assetId,remove:true,slot:'Shirt'});
  assert.deepEqual(removed.worn,[]);
  assert.deepEqual(f.get(removed.assetId).bytes,original);

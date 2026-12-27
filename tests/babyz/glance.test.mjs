@@ -335,7 +335,9 @@ test("a page without the dance only looks at the Record Player that sends its ev
   const player = {type: 47, rect: [280, 180, 320, 220], playing: () => true, style: () => 1};
   baby.words.push(YES);
   baby.binding.pushed({event: 17, at: [300, 200], sprite: player});
-  assert.deepEqual(baby.looks(), [["follow", [300, 200]]]);
+  player.rect = [310, 180, 350, 220];
+  assert.deepEqual(baby.looks(), [["follow", [330, 200]]]);
+  assert.equal(baby.state.follows, player);
   assert.deepEqual(baby.words, [YES]);
 });
 

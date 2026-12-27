@@ -23,24 +23,9 @@ the bottom remain accessible.
 
 In desktop Petz, each category supported by the [AI Asset Editor](../petz/interface/asset-editor.md) has an **Editor** folder. For example, **Clothes > Editor** lists saved garment drafts and installed garments from the editor. It includes drafts saved in older subfolders. Look under **Wallpapers > Editor** for Petz 4 Playpen wallpaper drafts. Double-click a row to open a copy. The status column shows the game it was made for. Deleting a draft leaves the installed file in place.
 
-## File Manager implementation plan
-
-1. Share the Explorer layout and folder index across the three games. Verify
-   keyboard and pointer navigation, moves, duplicate names, cycle detection
-   and recovery after a refused write. Keep existing file and backup paths.
-2. Keep game actions on their own rows. Check pet appearance and palette
-   selection, Case colors, Pop Box choices, photos and books after moving
-   files and reopening the window.
-3. Add sound folders for Petz. Match listed recordings by action and loose WAVs by filename,
-   trying the pet, then the breed, then the game's normal lookup. Check missing
-   clips, invalid imports and assignment changes while the game runs.
-4. Verify the assembled interface at desktop and phone sizes. Repeat with a
-   keyboard, touch and mouse, then back up and restore the library. Check
-   original game exports separately from Reframed backups.
-
 ### Installed desktop games
 
-The desktop games keep supported player files as ordinary files under `resources/petz/` or `resources/oddballz/`. Windows places this directory beside the game executable. Linux places it beside the installed game’s `payload` directory. macOS places it beside the signed application bundle. A Windows per-user installation normally has a writable installation directory. System-wide installs on Linux or macOS often require administrator privileges to change that directory.
+The desktop Petz and Oddballz apps keep supported player files as ordinary files under `resources/petz/` or `resources/oddballz/`. Desktop Babyz (`org.reframed.babyz`) keeps its saves, photos and Baby Book in its WebView profile instead and omits a separate resources directory ([Babyz storage](../babyz/storage.md)). Windows places `resources/<game>/` beside the game executable. Linux places it beside the installed game’s `payload` directory. macOS places it beside the signed application bundle. A Windows per-user installation normally has a writable installation directory. System-wide installs on Linux or macOS often require administrator privileges to change that directory.
 
 When the installation directory is read-only, the game creates the same directory structure in its per-user application data directory. It remembers that choice across updates. The Local Files API reports the actual directory and the installation directory. Imported bytes remain separate from the package files replaced during an update. A Petz save can be found under `Adopted Petz`, a custom playscene under `Area`, and the Oddballz live checkpoint under `Profiles`.
 
@@ -101,7 +86,7 @@ size of the player's files against the most the deployment lets a player keep he
 ones the Editor saves and are not counted there; the most files is 1,000 unless
 `PETZ_LOCAL_FILES_MAX_FILES` says otherwise). Below that line, in Petz 5, the
 [storage summary](#the-storage-summary) says what this browser keeps. At the bottom is **Reload game**, on
-the left (Petz 5 only). Close and Help sit on the right in both games. The title-bar X and Escape also close the window.
+the left (Petz 5 only). Close and Help sit on the right. The title-bar X and Escape also close the window.
 
 The desktop apps show the file count and space used. Their Local Files libraries have no application quota for total bytes or file count. Available device storage, file format requirements and ZIP limits still apply.
 
@@ -389,7 +374,8 @@ until you put it away and take it out again.
 
 - Keep the original ID to replace an item's appearance. File Manager asks before
   replacing a file. Delete the imported copy to restore the original.
-- Give a single closet item an unused ID to keep both versions. If the internal
+- Give a closet item an unused ID to keep both versions. Petz 4 toys can also
+  use IDs from 32768 through 65534. File Manager shows the number in the file. If the internal
   name is unchanged, File Manager uses the new filename or adds the ID to the name.
   An update with the same custom ID asks before replacing the installed item
   and keeps its path so that saved outfits and rooms can still find it.
@@ -399,8 +385,19 @@ until you put it away and take it out again.
   and saved pets that use it. Put a new toy away or take a new garment off before
   deleting its file.
 
-The item keeps the built-in behavior. Compatible changes to sprites, textures,
-colors and model data are read from the file. Petz 4 shelf pictures keep
+When a recognized Petz 4 edit uses a stock behavior, the upload result and
+the selected row name it. You can also import your own Despawn Phaser, Pet
+Despawn Phaser or Sleep Ray. These toys only appear after import. Reframed
+handles [their effects](../petz/world/toys-in-the-port.md#rays-imported-through-file-manager)
+without running Windows code from the file.
+
+Custom copies of the Coal Bag, individual treat boxes, Olive Treat Dish
+and Water, Flea and Perfume Spray Bottles can use their own pictures
+for what they dispense. Some toys with several parts, such as a Paint
+Can and its brush, still need the original ID to replace the stock toy.
+
+Compatible changes to sprites, textures, colors and model data are read
+from the file. Petz 4 shelf pictures keep
 their transparency. Simple toy models can replace painted markings with
 extra balls and connecting lines while keeping their original skeleton.
 Incompatible original host costumes can use the built-in definition.
@@ -409,7 +406,8 @@ Select the file to see a compatibility notice.
 A garment with its own ID can replace one Add Clothing model with another.
 It can use a different clothing slot and its own connected geometry.
 Cats and dogs can share the same three size values and anchor or use
-separate ones. This import path accepts up to 16 textures, 64 balls
+separate ones. A size row can end with `-1 -1` to keep all the balls
+and lines. This import path accepts up to 16 textures, 64 balls
 including the anchor and 128 lines. It expects no remap table. Stock
 replacements still keep the original slot and attachments.
 
@@ -484,7 +482,7 @@ a Catz 1.0 pet file that is damaged…", with the reader's reason), and a file n
 like a pet (`.pet`) that none of these games wrote is refused too. A Petz 5 file
 with the name of a pet file the player has is refused; give it another name. A
 deployment's restriction of an Import From row
-([deployment settings](../setup/deployment-settings.md#native-game-menus)) holds here too:
+([deployment settings](../setup/deployment-menus-and-routes.md#native-game-menus)) holds here too:
 that game's files are refused ("Importing Petz II pets is turned off in this game.").
 Where Local Files cannot be opened, File > Import From keeps its rows with their
 own flows ([below](../petz/interface/import-from.md)), Auto Search included.
@@ -932,8 +930,8 @@ such Blobs in memory is not known.
 
 ### Shared modules
 
-**One store for both games.** The store itself and the rules no
-game owns are shared modules, which [Oddballz's Local Files](../oddballz/page-and-storage.md#oddballzs-local-files)
+**One store for Petz 5 and Oddballz.** The store itself and the rules no
+game owns are shared modules, which [Oddballz's Local Files](../oddballz/storage.md#oddballzs-local-files)
 uses too:
 
 | Module | Holds |
@@ -967,8 +965,7 @@ Engine), the texts of a row, what a box is and does (the Case's skin, the off li
 offers of the running game), what an added file is (content files, pets of five games, a Dogz 1.0 dog's two files),
 how a file is stored, renamed, deleted and read (the store, the running game's playscenes and pets, the engine), the
 breed questions, the reading of the game's snapshot, the wording of every refusal and the check of a reopened
-place. The window is tested without either game in `tests/shared/browser-local-files-window.test.mjs`;
-no run of Petz 5's browser checks against the shared window is recorded.
+place. The window is tested without either game in `tests/shared/browser-local-files-window.test.mjs`.
 
 The window of File > Backup... and File > Restore... is shared the same way
 (`web/shared/browser-player-transfer-panel.js`, archive checks in `web/shared/browser-backup-core.js`); see
@@ -980,8 +977,10 @@ File Manager reads data from known Petz 4 and 5 toy and clothing programs.
 It matches the code fingerprint to a shipped template and validates appearance
 resources before the closet scan. The game runs only its built-in implementations.
 A different program, conflicting ID or incompatible attachment change is refused.
-Items with several selectors can replace their original but cannot be duplicated
-with a single new ID. See [item validation](../../web/petz/browser-item-file.js)
+Petz 4 copies of the Coal Bag, Bone Treat Box and Water Spray Bottle can keep
+their own secondary artwork. The second object comes from the same file as
+the first and keeps the built-in type. Other items with several selectors
+can only replace their original. See [item validation](../../web/petz/browser-item-file.js)
 and [catalog registration](../../web/petz/native-starter-toy-module-platform.js).
 
 [Custom breeds](../petz/interface/file-storage.md#players-breed-files) must use
@@ -1007,10 +1006,13 @@ what they cover is in [Local Files checks](../testing/local-files.md#local-files
 
 ## Bugs
 
+- [Custom 3D toys based on shared starter templates lost their model](bugs/port/custom-3d-toy-models.md)
+- [Custom Petz 4 toys failed to load](bugs/port/custom-toy-imports.md)
 - [File Manager rejected every toy and clothing download](bugs/port/file-manager-closet-imports.md)
 - [Desktop File Manager could reject custom textures](bugs/port/desktop-texture-folder.md)
 - [Loose toys and clothes could stop the game during a palette swap](bugs/port/item-palette-drawing.md)
 - [Disabled pets remained in the running game](bugs/port/file-manager-live-switches.md)
+- [Blank lines in imported clothing could stop the closet](bugs/port/clothing-section-breaks.md)
 - [File Manager refused custom clothing with a different shape](bugs/port/custom-clothing-geometry.md)
 - [Petz 4 clothing could fail to import or lose its pattern](bugs/port/clothing-templates-and-textures.md)
 - [Delete was unavailable for multiple selected Petz](bugs/port/file-manager-pet-selection.md)
@@ -1022,5 +1024,6 @@ what they cover is in [Local Files checks](../testing/local-files.md#local-files
 - [An assigned folder could miss pet sounds](bugs/port/assigned-pet-sound-lists.md)
 - [File Manager rejected Resource sound lists](bugs/port/imported-sound-list-paths.md)
 - [Room sounds could stop the game with a custom sound folder active](bugs/port/custom-sounds-on-room-objects.md)
+- [Returning to My Files could stop the game](bugs/port/file-manager-return-to-root.md)
 - [A second click could miss a folder](bugs/port/file-manager-folder-navigation.md)
 - [Import From > Petz II crashes when a file cannot be opened](../petz/interface/bugs/original/import-from-petz-ii-crashes-on-a-file-it-cannot-open.md) (original game): The Petz II importer reads through a null file when a file cannot be opened.

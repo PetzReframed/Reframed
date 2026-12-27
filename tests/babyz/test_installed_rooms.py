@@ -529,6 +529,15 @@ class InstalledRoomTests(unittest.TestCase):
                 (0x564e3d, "c7822054000062020000"), (0x564e6f, "c7821476000001000000"),
                 (0x564e83, "6a036a01"), (0x565275, "83fa50"), (0x565290, "6a016a13"),
                 (0x434eaa, "c78018750000a9020000"),
+                # The riding baby takes the Dino at Area_BackYard +0xa50 as the target for Z fix 1.
+                (0x56507a, "8b91500a0000"), (0x56509b, "c78554ffffff01000000"),
+                (0x5650ba, "899118440000"), (0x5650c3, "c6800444000001"),
+                # The landing byte skips both the three looks and the movement, leaving the pop.
+                (0x564fad, "8a916875000085d20f85a3010000"),
+                (0x5650dd, "83fa02"), (0x5650f4, "ff92fc000000"),
+                (0x56510f, "83fa02"), (0x565126, "ff92f0000000"),
+                (0x565141, "83fa04"), (0x565158, "ff92f4000000"),
+                (0x565163, "8a886875000085c90f857b030000"), (0x565324, "c6806875000001"),
                 # Even steps increment speed. Only steps 8 through 15 draw rand2(1, 2). Add twice the
                 # speed to y, skip the landing while y <= 500, then draw for 611 or 612 at height >= 700.
                 (0x5651c9, "2501000080"), (0x5651d5, "85c07515"), (0x5651e2, "83c201"),
@@ -632,6 +641,17 @@ class RebuiltRoomActionTests(unittest.TestCase):
                     self.assertEqual(ids.count(name), 1, name)
                 self.assertEqual(candidate["idleGroups"]["walk-23-4-"]["pickup"], "crib-lift-back-")
                 self.assertIn("681", candidate["vocalActions"])
+                self.assertEqual(candidate["scripts"]["slideLayers"],
+                                 {"slide-sit-6": "before", "slide-back-0": "before", "slide-back-5": "after"})
+                # CU replaces the master's two single scripts with six variants for each gesture.
+                for action, first_slot, count, delay in (("109", 188, 11, 1), ("110", 335, 10, 2)):
+                    voices = candidate["vocalActions"][action]
+                    poses = candidate["layerPoses"][action]
+                    self.assertEqual(voices[0], (count, ((delay, (first_slot,)),)))
+                    self.assertEqual(len(poses), 6)
+                    self.assertEqual([length for length, _ in voices], [len(frames) for _, frames in poses])
+                    self.assertEqual([slots for _, events in voices for _, slots in events],
+                                     [(slot,) for slot in range(first_slot, first_slot + 6)])
 
 
 @unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")

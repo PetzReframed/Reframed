@@ -37,6 +37,16 @@ test('balls, added balls and overrides are read with their positions; an overrid
  assert.deepEqual([0,255,8,9,5,244].map(overrideColorIndex),[244,245,248,7,5,244]);
 });
 
+test('a color edit after a paint normal keeps its exponent and all surrounding bytes',()=>{
+ const text='[Paint Ballz]\r\n  6, 50, 1e-005, -2.5E-006, 1, 30, -1, 0, -1, 2, -1, 0 ; coat\r\n[Move]\r\n6 1e-005 2 3';
+ const bytes=encodeLnzText(text),fields=inspectLnzFields(bytes);
+ assert.equal(fields.token('paint ballz',0,2).text,'1e-005');
+ assert.equal(fields.token('paint ballz',0,9).value,2);
+ assert.equal(fields.token('move',0,1).text,'1');
+ const edited=changeLnzNumbers(bytes,[{token:fields.token('paint ballz',0,5),value:42}]);
+ assert.equal(decodeLnzText(edited),text.replace(', 30,',', 42,'));
+});
+
 test('a guided edit changes only its numbers; an unchanged value keeps its spelling; a stale or overlapping edit is refused',()=>{
  const fields=inspectLnzFields(bytes);
  const changed=changeLnzNumbers(bytes,[{token:fields.ballToken(0,'color'),value:13},{token:fields.ballToken(2,'size'),value:-4}]);

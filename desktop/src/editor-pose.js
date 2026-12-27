@@ -18,8 +18,8 @@ export const poseFields = {
     }, []),
     description: "Set any combination of native body, head and eye controls. An empty object restores the ordinary pose.",
   },
-  depthOrder: { type: "boolean", description: "Sort the pet's balls in native depth order." },
-  shading: { type: "boolean", description: "Apply native depth shading to colors and textures." },
+  depthOrder: { type: "boolean", description: "Sort the pet's balls in native depth order. On by default." },
+  shading: { type: "boolean", description: "Apply native depth shading to colors and textures. On by default." },
 };
 
 export function checkPose({ pose, depthOrder, shading }) {

@@ -2,38 +2,58 @@
 // (babyz/toys.md#the-picture-books).
 import assert from "node:assert/strict";
 import test from "node:test";
+import {bindCloset, closetTaking} from "../../web/babyz/closet.mjs";
 import {bindNurseryToy, restoreMembership, takeFromCloset} from "../../web/babyz/intercom.mjs";
 
 const kind = "alphabet-book", id = kind + "-closet-1", key = "babyz:Nursery:toy:" + id;
 const hand = (clientX, clientY, timeStamp = 1) =>
   ({isPrimary: true, pointerType: "touch", pointerId: 1, button: 0, clientX, clientY, timeStamp});
 
-function nursery(records = new Map(), importedPage = null) {
+function nursery(records = new Map(), importedPage = null, house = false) {
   const timers = new Set(), sounds = [], events = [], copies = new Map();
   const clock = {
     Math: {random: () => 0}, localStorage: {getItem: key => records.get(key) ?? null,
       setItem: (key, value) => records.set(key, value), removeItem: key => records.delete(key)},
-    setTimeout(fn, delay) { assert.equal(delay, 1000 / 14); timers.add(fn); return fn; },
+    setTimeout(fn, delay) { assert.equal(delay, 30); timers.add(fn); return fn; },
     clearTimeout(fn) { timers.delete(fn); },
   };
   function tick() {
     for (const fn of [...timers]) { timers.delete(fn); fn(); }
   }
   const surface = {dataset: {floorCell: "768", roomFloors: "400", roomMaterials: "d"}};
-  const scene = {dataset: {}, querySelectorAll: () => [], querySelector(selector) {
-    if (selector === "[data-room-floors]") return surface;
-    if (selector === ".closet-contents[data-keeps]") return {};
-    if (selector === '.movable-toy [data-toy-kind="alphabet-book"]') return model;
-    return null;
-  }};
-  const doc = {addEventListener() {}, getElementById: id => copies.get(id),
-               querySelectorAll: selector => selector === ".movable-toy [role=button]" ? [model] : []};
+  const scene = {
+    dataset: {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() {},
+    querySelectorAll(selector) { return selector === ".closet-contents[data-keeps]" && this === scene ? [shelf] : []; },
+    querySelector(selector) {
+      if (selector === "[data-room-floors]") return surface;
+      if (selector === ".closet-contents[data-keeps]") return this.querySelectorAll(selector)[0] ?? null;
+      if (selector === '.movable-toy [data-toy-kind="alphabet-book"]') return model;
+      return null;
+    },
+  };
+  const kitchen = {...scene, dataset: {room: "Kitchen"}, append(view) { view.parentElement = this; }};
+  const doc = {
+    addEventListener() {},
+    getElementById(id) {
+      if (house && id === "babyz-chest") return {};
+      if (house && id === "chest-picture-" + kind) return {firstElementChild: model.frames[0]};
+      return copies.get(id);
+    },
+    querySelectorAll(selector) {
+      if (selector === ".movable-toy [role=button]") return [model];
+      if (selector === "section.house-room") return [{dataset: kitchen.dataset, querySelector: () => kitchen}];
+      return selector.endsWith('[data-toy-kind="alphabet-book"]') ? [model, ...copies.values()] : [];
+    },
+  };
+  const shelf = {id: "nursery-bookshelf", dataset: {keeps: kind, drop: "123,226,543,429"},
+    closest: selector => selector === ".scene" ? scene : null, querySelectorAll: () => []};
+  bindCloset(doc, shelf, {}, clock);
   const node = attrs => ({attrs, getAttribute: key => attrs[key] ?? null,
     setAttribute(key, value) { attrs[key] = value; }, removeAttribute(key) { delete attrs[key]; }});
   function make(frames) {
     const toy = {
       ...node({transform: "translate(0 140)"}), id: kind, dataset: {toyKind: kind, pictureBook: "", toySize: "100"},
-      frames, ownerDocument: doc, closest: () => scene, setPointerCapture() {},
+      frames, ownerDocument: doc, closest: () => toy.ownerSVGElement.parentElement ?? scene, setPointerCapture() {},
       querySelectorAll(selector) {
         const [, attr, value] = /^\[([\w-]+)(?:="(.*)")?\]$/.exec(selector);
         return frames.filter(({attrs}) => attr in attrs && (value === undefined || attrs[attr] === value));
@@ -43,8 +63,8 @@ function nursery(records = new Map(), importedPage = null) {
         if (event.type === "babyz-event-to-all") events.push(event.detail);
         if (event.type.startsWith("babyz-" + kind + "-")) sounds.push(event.type.slice(7 + kind.length));
         if (event.type === "babyz-closet-drop") {
-          const [x, y] = event.detail.point;
-          if (event.detail.kind === kind && x >= 153 && x < 513 && y >= 276 && y < 379) event.preventDefault();
+          const {scene, kind, point} = event.detail;
+          if (closetTaking(scene, kind, point)) event.preventDefault();
         }
         this[event.type]?.(event);
       },
@@ -79,7 +99,7 @@ function nursery(records = new Map(), importedPage = null) {
     assert.equal(takeFromCloset(doc, {toy: kind, pointer}, clock), true);
     return copies.get(kind + "-closet-" + copies.size);
   }
-  return {records, copies, scene, take, tick, sounds, events, model};
+  return {records, copies, scene, take, tick, sounds, events, model, doc, kitchen};
 }
 
 function drop(toy, y = 440) {
@@ -165,6 +185,82 @@ test("each copy remembers its own page through a lift, cancellation and reload, 
   assert.equal(reloaded.copies.has(id), false);
   assert.equal(records.has(key), false);
   assert.deepEqual(JSON.parse(records.get("babyz:Nursery:toys")), {away: [], copies: [second.id]});
+});
+
+test("a gentle release can return a book just beyond the four painted edges of the Nursery shelf", () => {
+  // The centre of this fixture's held frame is 8 pixels right and 103 below the hand.
+  for (const [cx, cy, dx, returns] of [
+    [122, 320, 0, false], [123, 320, 0, true], [542, 320, 0, true], [543, 320, 0, false],
+    [300, 225, 0, false], [300, 226, 0, true], [300, 428, 29, true], [300, 429, 0, false],
+    [300, 428, 30, false],
+  ]) {
+    const room = nursery(), book = room.take();
+    book.pointermove(hand(cx - 8 - dx, cy - 103, 31));
+    book.pointerup(hand(cx - 8, cy - 103, 61));
+    assert.equal(room.copies.has(id), !returns, `release at ${cx},${cy} moving ${dx}`);
+    assert.deepEqual(room.events.map(({event}) => event), returns ? [] : [17]);
+  }
+});
+
+test("a closed book goes into the red chest first where it overlaps the Nursery shelf's return area", () => {
+  for (const [x, y, target] of [[34, 250, "chest"], [103, 250, "chest"], [104, 250, "shelf"],
+                                [109, 250, "shelf"], [104, 359, "floor"]]) {
+    const room = nursery(new Map(), null, true);
+    // The last GrabbedA frame of the Alphabet Book. Its centre is 44 pixels right and 70 below the grip.
+    Object.assign(room.model.frames[9].attrs, {x: 276, y: 298, width: 137, height: 144});
+    const book = room.take(), offers = [];
+    // The open red chest stands flush left. Its last 25 columns overlap the shelf's return area.
+    book.addEventListener("babyz-chest-drop", ({detail}) => {
+      offers.push(detail.point);
+      const [cx, cy] = detail.point;
+      if (cx >= 0 && cx < 148 && cy >= 205 && cy < 375) detail.slot = 0;
+    });
+    book.pointermove(hand(x, y, 31));
+    book.pointerup(hand(x, y, 61));
+    // Fitting the 247-pixel spread on screen first would move the book's centre to x 159.
+    assert.deepEqual(offers, [[x + 44, y + 70]]);
+    assert.equal(room.copies.has(id), target !== "shelf");
+    if (target === "shelf") {
+      assert.equal(room.records.has(key), false);
+    } else if (target === "chest") {
+      assert.equal(JSON.parse(room.records.get(key)).chest, 0);
+      assert.equal(book.ownerSVGElement.getAttribute("display"), "none");
+    } else {
+      room.tick();
+      assert.deepEqual(book.shown(), [0]);
+      assert.equal(JSON.parse(room.records.get(key)).rect[0], 0);
+    }
+  }
+});
+
+test("a book unpacked in the Kitchen keeps its spread while the Nursery offers a fresh copy", () => {
+  const records = new Map([
+    ["babyz:Nursery:toys", JSON.stringify({away: [], copies: [id]})],
+    [key, JSON.stringify({rect: [185, 477, 432, 610], friction: 62, elasticity: 54, page: 4, chest: 0})],
+  ]);
+  const room = nursery(records, null, true);
+  const item = {dataset: {takes: kind, unique: "", slot: "0", entry: "0"}, setAttribute() {}, removeAttribute() {}};
+  const shelf = bindCloset(room.doc, {
+    dataset: {slots: "0,0,20,20"}, closest: selector => selector === ".scene" ? room.scene : null,
+    querySelectorAll: selector => selector === "[data-closet-item]" ? [item] : [],
+  });
+  assert.equal(shelf.itemAt(0), undefined);
+  const packed = room.copies.get(id), detail = {scene: room.kitchen, pointer: hand(300, 300), taken: false};
+  packed.dispatchEvent(new CustomEvent("babyz-chest-take", {detail}));
+  assert.equal(detail.taken, true);
+  drop(packed);
+  room.tick();
+  assert.equal(shelf.itemAt(0), item);
+  const second = room.take();
+  drop(second);
+  room.tick();
+  assert.equal(shelf.itemAt(0), undefined);
+  const reopened = nursery(records, null, true);
+  const first = reopened.copies.get(id), fresh = reopened.copies.get(second.id);
+  assert.equal(first.closest(".scene"), reopened.kitchen);
+  assert.equal(fresh.closest(".scene"), reopened.scene);
+  assert.deepEqual([first.dataset.pictureBook, fresh.dataset.pictureBook], ["4", "1"]);
+  assert.deepEqual([first.shown(), fresh.shown()], [[3], [0]]);
 });
 
 test("a native book starts on its saved spread, then remembers a turn and a return to the shelf", () => {

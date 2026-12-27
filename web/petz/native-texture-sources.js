@@ -1,4 +1,4 @@
-import { createNativeTextureImages } from "./native-texture-images.js";
+import { createNativeTextureImages, isNativeCoatSource } from "./native-texture-images.js";
 import { createNativeReferenceLink, destroyNativeReferenceArray,
   NATIVE_TEXTURE_CACHE_LINK_VTABLE } from "./native-reference-link.js";
 import { nativeRuntimeMemoryFor } from "../shared/native-runtime-memory.js";
@@ -126,12 +126,13 @@ export function createNativeTextureSources(world) {
     if (!nil(old)) call(world?.freeNativeTextureCache === undefined ? "freeNativePetConstruction" : "freeNativeTextureCache", old);
     return cache;
   }
-  function lookup(texture) {
+  function lookup(texture, coat = false) {
     const cache = record(call("getNativeTextureCache"));
     let hole = -1;
     for (let i = (signed(cache.field4) - 1) | 0; i >= 0; i--) {
       const candidate = pointer(entry(cache.field0, i).fieldc);
       if (nil(candidate)) { hole = i; continue; }
+      if (isNativeCoatSource(candidate) !== coat) continue;
       const descriptor = prefix(texture);
       if (signed(call("compareNativeTexturePaths", record(candidate).field24, descriptor.subarray(0x14))) !== 0) continue;
       const view = new DataView(descriptor.buffer, descriptor.byteOffset, descriptor.byteLength);
@@ -147,7 +148,7 @@ export function createNativeTextureSources(world) {
     const allocation = pointer(call("allocateNativePetConstruction", 0x184));
     let data = null;
     if (!nil(allocation)) {
-      try { data = images.constructData(allocation, pointer(record(texture).field124), prefix(texture)); }
+      try { data = images.constructData(allocation, pointer(record(texture).field124), prefix(texture), coat); }
       catch (error) {
         if (Number.isInteger(error?.nativeCode)) call("freeNativePetConstruction", allocation);
         throw error;

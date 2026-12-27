@@ -99,6 +99,8 @@ EXPORTS = {
     "?RunUpdate@BabySprite@@UAEXXZ": 0x58749a,
     "?Draw@BabySprite@@UAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z": 0x5887a0,
     "?ResetCharacter@BabySprite@@UAEXXZ": 0x58e338,
+    "?ResetStack@BabySprite@@UAEXW4ResetType@@H@Z": 0x59129f,
+    "?SupressNextAutoTransition@ScriptSprite@@UAEXXZ": 0x4d8ed2,
     "?DetachSprites@CharacterSprite@@UAEXHH@Z": 0x5d8114,
     "?GetSpriteRotation1@CharacterSprite@@UBEHPAVAlpoSprite@@@Z": 0x5d6aa5,
     "?SwitchToNewEnvironment@BabySprite@@UAEXXZ": 0x58e81e,
@@ -140,7 +142,11 @@ VTABLES = {
                                     0x78: "?GetHorizonAt@DownloadArea@@UBEHABU?$XTPoint@H@@@Z",
                                     0xc8: "?RealInitArea@DownloadArea@@UAEXXZ", 0x11c: "?InitTempAlpo@Area@@UAEXXZ",
                                     0x120: "?KillTempAlpo@Area@@UAEXXZ"},
-    "??_7BabySprite@@6BXSound@@@": {0x44: SET_DRAW_POINT, 0x2ec: "?ClipToPlaypen@AlpoSprite@@UAEXXZ",
+    "??_7Sprite_Util@@6BXSound@@@": {0x44: SET_DRAW_POINT},
+    "??_7BabySprite@@6BXSound@@@": {0x44: SET_DRAW_POINT,
+                                    0x98: "?ResetStack@BabySprite@@UAEXW4ResetType@@H@Z",
+                                    0xd4: "?SupressNextAutoTransition@ScriptSprite@@UAEXXZ",
+                                    0x2ec: "?ClipToPlaypen@AlpoSprite@@UAEXXZ",
                                     0x3c8: "?ResetCharacter@BabySprite@@UAEXXZ",
                                     0x3cc: "?SwitchToNewEnvironment@BabySprite@@UAEXXZ",
                                     0x4a8: "?DetachSprites@CharacterSprite@@UAEXHH@Z",
@@ -259,6 +265,19 @@ CODE = (
     # SwitchToNewEnvironment (+0x3cc).
     (0x6886ed, "8b55e88b028b4de8ff902c05000025ff00000085c07402eb1e6aff8b4de851b910747c00e85db3f6ff8b55e88b028b4de8ff90"
                "cc030000"),
+    # ResetCharacter discards the queued frames and suppresses the first
+    # transition. PushTransitionToNeutralPos tests the flag and PushStoredAction
+    # clears it for subsequent actions. SetDrawPoint moves the existing rectangle.
+    (0x58e341, "6a056a028b45a48b108b4da4ff92980000008b45a48b108b4da4ff92d4000000"),
+    (0x4d521f, "c7828c340000000000008b8540ffffffc7808834000000000000"),
+    (0x4d8edc, "c680ad36000001"),
+    (0x4d81d5, "8a82ad36000085c07405e942010000"),
+    (0x4d8e6e, "c681ad36000000"),
+    (0x58e8e7, "ff5244"),
+    # The location sprite used for walking to a point starts with an empty
+    # XSprite rectangle and uses the same SetDrawPoint.
+    (0x4f37c9, "05400100008945d48b4dd4c701000000008b55d4c74204000000008b45d4c74008000000008b4dd4c7410c00000000"),
+    (0x582a19, "e82a550f00"),
     # BabySprite::ResetCharacter lets go of the sprites attached to the baby: DetachSprites(-1, 666) through slot
     # +0x4a8, so a toy the baby holds stays in the room the baby leaves.
     (0x58e430, "689a0200006aff8b4da48b118b4da4ff92a8040000"),
@@ -562,6 +581,49 @@ class InstalledTravelTests(unittest.TestCase):
             self.assertIn("&quot;ticks&quot;: 70", banner)
         self.assertEqual(toy_banner(PeFile(GAME / "Resource/Toyz/Dogz Plush.toy")), "")
 
+    def test_medicine_food_chair_garment_and_record_grabs_use_the_first_banner(self):
+        def grab(sprite):
+            return f"?RunClicksGrabbed@{sprite}@@UAEXPBD@Z"
+
+        for garment, sprite in (("Flat", "ToySprite"), ("More", "ToySprite3D"), ("Diaper", "Sprite_Clot_Diaper")):
+            slot = self.exports[f"??_7Sprite_Clot_{garment}@@6BXSound@@@"] + 0x250
+            self.assertEqual(self.exe.get_dword_at_rva(slot - self.base), self.exports[grab(sprite)])
+        for sprite, offset in (("ToySprite3D", 0x10), ("Sprite_Food_Container", 0x36), ("Sprite_Clot_Diaper", 0x2f)):
+            self.assertEqual(self.called(self.exports[grab(sprite)] + offset), self.exports[grab("ToySprite")])
+
+        # Main table RVA, offset of the imported grab in slot +0x250 (zero for a jump),
+        # and offset of a local banner copy when the grab bypasses ToySprite.
+        meals = ("Banana Food Jar", "Carrot Food Jar", "Peas Food Jar", "Oatmeal Food Bowl", "Veggies Food Bowl")
+        for name, table, target, call, copy, words in (
+            ("Medicine Bottle", 0x35c4, "AlpoSprite", 0x0a, 0x8d, "High Chair"),
+            ("Medicine Dropper", 0x25f0, "ToySprite3D", 0, 0, "High Chair"),
+            ("Milk Bottle", 0x25f0, "ToySprite3D", 0, 0, "Milk Bottle"),
+            ("Spoon", 0x2600, "ToySprite3D", 0, 0, "scoop food"),
+            ("Food Blob", 0x25f0, "ToySprite3D", 0, 0, "Sponge"),
+            *((meal, 0x35c0, "Sprite_Food_Container", 0, 0, meal.split()[0]) for meal in meals),
+            ("Bowl of Meat With Gravy", 0x35c0, "Sprite_Food_Container", 0, 0, "Meat With Gravy"),
+            ("High Chair", 0x4600, "ToySprite", 0x1c, 0, "High Chair"),
+            ("Record", 0x3664, "AlpoSprite", 0x13, 0xad, "Put this Record on the Record Player to hear some music."),
+            ("Record Player", 0x4aa4, "AlpoSprite", 0x0a, 0xc6,
+             "Put a Record on the Record Player and watch your Babyz dance!"),
+        ):
+            path = GAME / "Resource/Toyz" / (name + ".toy")
+            with pefile.PE(str(path), fast_load=True) as pe:
+                pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_IMPORT"]])
+                imports = {item.address: item.name.decode() for entry in pe.DIRECTORY_ENTRY_IMPORT
+                           for item in entry.imports if item.name}
+                start = pe.get_dword_at_rva(table + 0x250) - pe.OPTIONAL_HEADER.ImageBase
+                self.assertEqual(pe.get_data(start + call, 2), b"\xff\x15" if call else b"\xff\x25", name)
+                self.assertEqual(imports[pe.get_dword_at_rva(start + call + 2)], grab(target), name)
+                if copy:
+                    code = pe.get_data(start + copy, 29)
+                    self.assertEqual(code[:18].hex(), "8b86903d000085c074138bb68c3d00008b3d", name)
+                    self.assertEqual(imports[struct.unpack_from("<I", code, 18)[0]], "?s_BEvent@BannerAble@@2UBanner@@A")
+                    self.assertEqual(code[22:].hex(), "b98f000000f3a5", name)
+            banner = toy_banner(PeFile(path))
+            self.assertIn(words, banner, name)
+            self.assertIn("&quot;ticks&quot;: 70", banner, name)
+
     def test_banner_caps_and_bar_labels(self):
         frames = frames_of(PeFile(GAME / LIBRARY), "FONTBAR")
         self.assertEqual({f["name"]: (f["width"], f["height"], f["top"]) for f in frames},
@@ -582,9 +644,12 @@ class RebuiltTravelTests(unittest.TestCase):
         sections = [(attrs["data-room"], "hidden" in attrs) for tag, attrs in page.tags
                     if tag == "section" and attrs.get("class") == "house-room"]
         self.assertEqual(sections, [(room, room != FIRST_ROOM) for room, *_ in HOUSE_BUTTONS])
-        # No room repeats the line of its own page on how that page was prepared, and the pose view stays closed.
+        # No room repeats the line of its own page on how that page was prepared, and developer pose controls are absent.
         self.assertNotIn("window layout", html)
-        self.assertEqual(html.count('<details id="baby-pose-view"><summary>'), 1)
+        for removed in ("baby-pose-view", "baby-save-copy", "pose-play", "pose-frame", "pose-number"):
+            self.assertEqual(page.having("id", removed), [], removed)
+        (_, pose_svg), = page.having("id", "baby-pose")
+        self.assertEqual((pose_svg["width"], pose_svg["height"]), ("0", "0"))
         controls = page.having("id", "house-controls")[0][1]
         self.assertEqual((controls["data-size"], controls["data-first-room"]), ("1024,768", FIRST_ROOM))
         layout = house_layout(BAR, HOUSE, 1024, 768)
@@ -603,10 +668,11 @@ class RebuiltTravelTests(unittest.TestCase):
         # Each selectable chest has its own bank, unlike the controls below.
         self.assertEqual({name: len(bank["clips"]) for name, bank in sounds.pop("chest").items()},
                          {"Chest": 13, "Hippo": 26, "Frog": 21})
-        # The bar and the house each have their press, and the camera its shutter.
+        # Button presses, camera shutter and the four cursor recordings for petting.
         self.assertEqual({key: ({action: slots for action, slots in bank.items() if action != "clips"},
                                 len(bank["clips"])) for key, bank in sounds.items()},
-                         {"bar": ({"press": [0]}, 1), "house": ({"press": [0]}, 1), "camera": ({"shutter": [0]}, 1)})
+                         {"bar": ({"press": [0]}, 1), "house": ({"press": [0]}, 1), "camera": ({"shutter": [0]}, 1),
+                          "petting": ({"stroke": [0, 1, 2, 3]}, 4)})
         # The Baby Book's bitmaps at the executable's sizes: the missing photo, the background, the cover, a button and
         # the page line's background.
         sizes = {int(attrs["data-book-bitmap"]): (int(attrs["width"]), int(attrs["height"]))

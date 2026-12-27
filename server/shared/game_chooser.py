@@ -11,10 +11,12 @@ from urllib.parse import parse_qs
 from server.shared.runtime_config import ENV_PATH, load_environment_values
 
 KEYS = ('PETZ_GAME_CHOOSER',)
+BABYZ_KEYS = ('BABYZ_ENABLED',)
 PETZ_PAGE = '/petz/'
 PETZ_REDIRECTS = ('/index.html', '/petz')
 GAMES_PAGE = '/games/'
 ODDBALLZ_PAGE = '/oddballz/'
+BABYZ_PAGE = '/babyz/'
 
 
 def retired_petz_mode(query):
@@ -44,4 +46,16 @@ def load_game_chooser(path=ENV_PATH, environ=None):
     value = load_environment_values(KEYS, path, environ).get('PETZ_GAME_CHOOSER', 'true').lower()
     if value not in ('true', 'false'):
         raise ValueError('PETZ_GAME_CHOOSER must be true or false')
+    return value == 'true'
+
+
+def raw_babyz_enabled(path=ENV_PATH, environ=None):
+    return load_environment_values(BABYZ_KEYS, path, environ).get('BABYZ_ENABLED')
+
+
+def load_babyz_enabled(path=ENV_PATH, environ=None):
+    raw = raw_babyz_enabled(path, environ)
+    value = ('true' if raw is None else raw).strip().lower()
+    if value not in ('true', 'false'):
+        raise ValueError('BABYZ_ENABLED must be true or false')
     return value == 'true'

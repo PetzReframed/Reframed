@@ -9,7 +9,7 @@ import {createNativeResourceLibrary} from './native-resource-library.js';
 import {createNativeFilmstripLoading} from './native-filmstrip-loading.js';
 import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
 import {createNativeFilmstripPlayback} from './native-filmstrip-playback.js';
-import {nativeStackStorage} from './native-stack-storage.js';
+import {appendNativeFilmstripWord,nativeStackStorage} from './native-stack-storage.js';
 import {compressNativeStack} from './native-stack-compress.js';
 import {createNativePetUtilitySprites} from './native-pet-utility-sprites.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
@@ -54,7 +54,7 @@ export function createNativeCircusProps(world){
  }
  function allocate(){const raw=call('allocateNativePetConstruction',0x150);if(!nil(raw)){nativeRuntimeMemoryFor(raw).bytes(raw).fill(0);return raw;}const error=call('getRawMemoryErrorState');error.parameter='336';error.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Native Circus Filmstrip allocation failed.'),{nativeCode:error.code});}
  // Imported435d00: compress, append signed WORD; unlike SelectNamed this queues one frame.
- function pushFrame(film,index){compressNativeStack(nativeStackStorage(film.field114));const stack=nativeStackStorage(film.field114);stack.words[stack.field90]=(index<<16)>>16;stack.field90=(stack.field90+1)|0;}
+ function pushFrame(film,index){compressNativeStack(nativeStackStorage(film.field114));const stack=nativeStackStorage(film.field114),count=stack.field90,frame=(index<<16)>>16;if(!appendNativeFilmstripWord(stack,count,frame))stack.words[count]=frame;stack.field90=(stack.field90+1)|0;}
  function initArt(actor,depth,library,spriteName,groupName,point,module=actor.execution.field0.module){
   actor=nativeCircusPropView(actor);const s=actor.execution,row=nativeCircusPropTables(module),heap=nativeRuntimeMemoryFor(actor),bytes=call('getNativeCircusPropsStackBytes',actor,8);
   if(!(bytes instanceof Uint8Array)||bytes.length!==8)throw Error('Native Circus props require exact8 automatic bytes.');const raw=heap.registerStackStorage(bytes),v=createNativeHeapRecordViews(heap,raw);let pending=null;

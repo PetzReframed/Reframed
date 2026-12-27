@@ -167,7 +167,7 @@ export function createNativeTextureOwnership(world) {
       release(previous);
     }
   }
-  function constructSource(texture, libraries, path, width, height, flag, color) {
+  function constructSource(texture, libraries, path, width, height, flag, color, coat = false) {
     texture = textureView(texture);
     record(texture).field0 = NATIVE_TEXTURE_BASE_VTABLE;
     let baseReady = false, linkReady = false;
@@ -192,7 +192,7 @@ export function createNativeTextureOwnership(world) {
       linkReady = true;
       texture.field0 = NATIVE_TEXTURE_VTABLE;
       texture.field124 = nil(pointer(libraries)) ? null : pointer(call("getRawMemoryLibrary", libraries));
-      assignCounted(link, createNativeTextureSources(world).lookup(texture));
+      assignCounted(link, createNativeTextureSources(world).lookup(texture, coat));
       texture.field13c = -1; texture.field140 = -1; texture.field138 = 0;
       return texture;
     } catch (error) {

@@ -11,7 +11,19 @@ const DIVISOR = 24;
 // The speeds of a fudger: the one it has by itself, which Fudger::Reset brings back (VA 0x4ae49d), and the one that
 // SetAimRate(700) gives the head while the baby follows a sprite (VA 0x4ae5f2, field 0x33c8).
 const PLAIN = {rate: 10, acceleration: 10 / 3}, FOLLOWING = {rate: 7, acceleration: 7 / 3};
+// InitBabySprite uses a divisor of two for torso channels 12 and 13. States 40 and 46 set their rate to 400.
+const UPRIGHT = {rate: 7, acceleration: 3.5}, TRACKING = {rate: 4, acceleration: 2};
+const REACHING = {rate: 5, acceleration: 5 / 3};
 const point = ([x, y]) => ({x, y});
+
+// SetTorsoTarget (0x4d9b8f) and the right arm's aim in state 40 (0x55e3ba).
+// A target right at the pivot yields zero even when the baby is turned.
+function trackingAngles(pivot, at, turn) {
+  const dx = pivot[0] - at[0], dy = pivot[1] - at[1];
+  const angle = Math.atan2(dy, dx), distance = Math.min(64, Math.trunc(Math.sqrt(dx * dx + dy * dy)));
+  return [distance ? normalizePetzAngle(Math.trunc(Math.cos(angle) * distance) - turn) : 0,
+          Math.trunc(Math.sin(angle) * distance) || 0];
+}
 
 // The look of one baby. `head` gives how far its head turns and nods, as a form does (tools/babyz/baby_model.py), or is
 // null for a baby whose head the pages leave as the frames have it, whose eyes look all the same. A look at a point
@@ -20,7 +32,10 @@ const point = ([x, y]) => ({x, y});
 export function createLook(head = null) {
   const fudger = (speed, limits = null) => ({value: 0, velocity: 0, target: null, ...speed, limits});
   const yaw = fudger(PLAIN, head?.yaw), pitch = fudger(PLAIN, head?.pitch), roll = fudger(PLAIN);
+  const twist = fudger(UPRIGHT, [-30, 30]), nod = fudger(UPRIGHT, [-5, 5]);
+  const arm = [[-20, 64], [-35, 35], [-10, 10]].map(limits => fudger(REACHING, limits));
   const eyes = [0, 1].map(() => fudger({rate: 10, acceleration: 10}));
+  const channels = [yaw, pitch, roll, twist, nod, ...eyes, ...arm];
   // Whether the irises lie on their eyes' centers, toward the player (field 0x3928 at 2), and the sprite the baby
   // follows with its look, as a function that answers the middle of its draw rectangle or null.
   let centered = false, followed = null;
@@ -56,11 +71,37 @@ export function createLook(head = null) {
     aimHead(targets.head.yaw, targets.head.pitch);
     aimEyes(targets.iris);
   }
+  // SetTorsoTracking, SetTorsoTarget and TorsoForward (0x4db4fc, 0x4d9b8f, 0x4dbbd5).
+  // The full distance from the belly contributes up to 64 units. At the belly itself
+  // the two aims are zero, whatever direction the baby faces.
+  function aimTorso(at, {belly, turn}) {
+    if (!at || !belly) {
+      Object.assign(twist, UPRIGHT);
+      Object.assign(nod, UPRIGHT);
+      twist.target = nod.target = 0;
+      return;
+    }
+    Object.assign(twist, TRACKING);
+    Object.assign(nod, TRACKING);
+    [twist.target, nod.target] = trackingAngles(belly, at, turn);
+  }
+  // BabyStateReachOutForCursorHeldSprite subtracts the torso's previous angles, before
+  // UpdateFudgers. The grab resets only yaw and pitch. Leaving state 40 also clears roll.
+  function aimArm(target, {shoulder, turn}) {
+    if (target?.at && shoulder) {
+      const [side, up] = trackingAngles(shoulder, target.at, turn);
+      arm[0].target = normalizePetzAngle(side + target.yaw - twist.value);
+      arm[1].target = normalizePetzAngle(up + target.pitch - nod.value + 30);
+    } else {
+      arm[0].target = arm[1].target = 0;
+    }
+    arm[2].target = target?.roll ?? 0;
+  }
 
   return {
     // A fresh baby's look: the head straight, the irises where the frames put them and no aim.
     fresh() {
-      for (const each of [yaw, pitch, roll, ...eyes]) Object.assign(each, {value: 0, velocity: 0, target: null});
+      for (const each of channels) Object.assign(each, {value: 0, velocity: 0, target: null});
       Object.assign(yaw, PLAIN);
       Object.assign(pitch, PLAIN);
       centered = false;
@@ -128,16 +169,25 @@ export function createLook(head = null) {
     },
     // One update (PopScript, VA 0x4e3dee-0x4e3f26, and UpdateFudgers, VA 0x4e5b6b): the aim at the sprite the baby
     // follows, then a step of each fudger. The turn and the nod stop at their limits.
-    step(sight) {
+    step(sight, torsoTarget = null, armTarget = null) {
       const at = followed?.();
       if (at) aimAt(at, sight);
-      for (const each of [yaw, pitch, roll, ...eyes]) {
-        if (each.target !== null) Object.assign(each, advanceAim({...each, damping: .9, braking: 0}));
+      if (torsoTarget || twist.target !== null) aimTorso(torsoTarget, sight);
+      if (armTarget || arm[0].target !== null) aimArm(armTarget, sight);
+      for (const each of channels) {
+        if (each.target === null) continue;
+        Object.assign(each, advanceAim({...each, damping: .9, braking: 0}));
         if (!each.limits) continue;
         const [low, high] = each.limits, kept = Math.max(low, Math.min(high, each.value));
         if (each.value <= low || each.value >= high) Object.assign(each, {value: kept, velocity: 0});
       }
+      if (!torsoTarget && !twist.value && !nod.value && !twist.velocity && !nod.velocity) twist.target = nod.target = null;
+      if (!armTarget && arm[0].target !== null && arm.every(each => !each.value && !each.velocity)) {
+        for (const each of arm) each.target = null;
+      }
     },
+    torso: () => twist.value || nod.value ? [twist.value, nod.value, 0] : null,
+    arm: () => arm.some(each => each.value) ? arm.map(each => each.value) : null,
     // The head's turn as web/babyz/live-models.mjs draws it, its yaw, its nod and its tilt, or null.
     head: () => head && [yaw.value, pitch.value, roll.value],
     // Where an iris lies from its eye's center, given where the frame puts it.

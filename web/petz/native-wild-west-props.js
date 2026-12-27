@@ -11,7 +11,7 @@ import {createNativeBreedLoadInfo} from './native-breed-load-info.js';
 import {createNativeFilmstripLoading} from './native-filmstrip-loading.js';
 import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
 import {createNativeFilmstripPlayback} from './native-filmstrip-playback.js';
-import {nativeStackStorage} from './native-stack-storage.js';
+import {appendNativeFilmstripWord,nativeStackStorage} from './native-stack-storage.js';
 import {compressNativeStack} from './native-stack-compress.js';
 import {createNativePetUtilitySprites} from './native-pet-utility-sprites.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
@@ -70,7 +70,7 @@ export function createNativeWildWestProps(world){
   try{
    s.field4=nil(library)?null:use('cloneNativeWildWestPropLibrary',l=>createNativeResourceLibrary(world).clone(l),library);
    pending=allocateFilm();const film=use('constructNativeWildWestFilmstrip',(p,l)=>films.construct(p,l),pending,s.field4);film.field0=row.film;film.field8=row.texture;pending=null;s.field3c24=film;
-   use('loadNativeWildWestFilmstrip',(f,p)=>films.load(f,p),s.field3c24,path);playback.reset(s.field3c24,0);const index=frames.find(s.field3c24,group),q=s.field3c24.field114;compressNativeStack(nativeStackStorage(q));const slots=nativeStackStorage(q);slots.words[slots.field90]=(index<<16)>>16;slots.field90=(slots.field90+1)|0;
+   use('loadNativeWildWestFilmstrip',(f,p)=>films.load(f,p),s.field3c24,path);playback.reset(s.field3c24,0);const index=frames.find(s.field3c24,group),q=s.field3c24.field114;compressNativeStack(nativeStackStorage(q));const slots=nativeStackStorage(q),count=slots.field90,frame=(index<<16)>>16;if(!appendNativeFilmstripWord(slots,count,frame))slots.words[count]=frame;slots.field90=(slots.field90+1)|0;
    use('registerNativeWildWestProp',a=>createNativePetUtilitySprites(a,world).register(a),actor);s.field3b6c=depth;s.flag3b78=1;use('moveNativeWildWestPropHere',a=>createNativeSceneMembership(world).addToCurrent(world.global66a810,a,-1),actor);release();
   }catch(e){if(Number.isInteger(e?.nativeCode)){if(pending!==null)call('freeNativePetConstruction',pending);release();}throw e;}
  }

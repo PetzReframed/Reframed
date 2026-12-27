@@ -80,6 +80,17 @@ EXE_CODE = (
     (0x65ab55, "558bec83ec10833d58487c00007415a158487c0033c98a88af06000085c9740432c0eb53c745fc280000008b1558487c0081"
                "ba8c06000096000000732bc745f80a0000008b45f83b45fc7d088d4df8894df0eb068d55fc8955f08b45f08945f48b4df48b"
                "118955fca180877c0033c93b45fc0f9cc18ac18be55dc3"),
+    # InitBubble sets adjective 2 to toy type 10. RealExitArea requests GetHostList
+    # with flag 2, clears its count and marks each bubble after the fourth for deletion.
+    (0x65a072, "6a0a6a02"),
+    (0x65a084, "ff903c020000"),
+    (0x687eb3, "6a02"),
+    (0x687ed7, "e8c3bbf5ff"),
+    (0x687eeb, "c745e000000000"),
+    (0x687f73, "6a028b55f08b45e48b0c90894d848b55848b028b4d84ff903802000083f80a7528"
+               "8b4de083c101894de0837de0047e196a018b55f08b45e48b0c90894d808b55808b028b4d80ff507c"),
+    # The destructor returns one slot to s_BublCount, the counter read by AnyLeft above.
+    (0x659f12, "8b0d80877c0083e901890d80877c00"),
     # GetPhysical answers byte 0x3ddf, which the bubble's constructor clears.
     (0x40e760, "558bec51894dfc8b45fc8a80df3d00008be55dc3"),
     # percentChance(n) answers (rand() >> 2) % 100 < n.
@@ -144,6 +155,9 @@ class InstalledBubbleMachineTests(unittest.TestCase):
         for address in (0x7849f4, 0x784df8):
             self.assertEqual(exe.get_string_at_rva(address - base), b"Turn off bubbles")
         self.assertEqual(exe.get_string_at_rva(exe.get_dword_at_rva(0x6c8710 - base) + 2), b"timeGetTime")
+        # Sprite_Bubble inherits SetShouldIBeDeleted, GetAdjValue and SetAdjValue from AlpoSprite.
+        for slot, address in ((0x7c, 0x642af6), (0x238, 0x40f340), (0x23c, 0x40f360)):
+            self.assertEqual(exe.get_dword_at_rva(0x6dc134 + slot - base), address)
         for address, expected in EXE_CODE:
             self.assertEqual(exe.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
         for address, size, digest in EXE_ROUTINES:

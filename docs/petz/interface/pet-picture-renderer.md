@@ -18,11 +18,19 @@ missing coat bitmap. The preview supports indexed 8-bit textures up to
 
 ## What is drawn
 
-The pet's two definitions (adult and juvenile), its age and its fatness come from its saved file
-([`pet-save.js`](../../../web/petz/pet-save.js) `inspectPetAppearance`). Its breed's resources come from the game's
+The [save reader](../../../web/petz/pet-save.js) checks the file and reads the classic
+17-slot or 18-slot layout directly. The pet's Metabolism determines how its Fatness
+need affects body size. [Preview definitions](../../../web/petz/editor/saved-appearance.js)
+apply the saved paint and eyelid colour to copies of the adult and juvenile definitions.
+The renderer uses the game's drawing order, one-pixel whiskers and depth shading.
+It reads `[Z Shade Slope]` from the pet, then the species master, defaulting to zero.
+`--no-depth-order` and `--no-shading` turn these passes off for comparisons.
+
+Its breed's resources come from the game's
 built bundle, read through the game's own loader ([`native-application-loader.js`](../../../web/petz/native-application-loader.js),
 every file checked against the manifest's size and SHA-256) and made into the provider the game makes, the Bunny's with
-its look textures. The model is the one [Tools > Basic Petz Editor](pet-editor.md#the-preview) draws
+its look textures. The common bitmap library supplies coat textures beyond the stock breed's list.
+The model is the one [Tools > Basic Petz Editor](pet-editor.md#the-preview) draws
 ([`preview-model.js`](../../../web/petz/editor/preview-model.js) and
 [`individual-model.js`](../../../web/petz/individual-model.js) `individualRenderer`), drawn in Node at the game's size
 on a transparent background by a software canvas
@@ -30,10 +38,11 @@ on a transparent background by a software canvas
 translation, whiskers as one-pixel lines, and no shadow (the one fill of a frame, which a transparent background leaves
 out).
 
-Two options of the renderer exist for these pictures and change nothing in the editor:
+Two inputs control how the picture is drawn.
 
-- `furSeed`: the fur drawn from its own stream of the game's `rand` (MSVCRT's), started at that seed, so the same pet
-  draws the same pixels on every run. The renderer uses seed 1.
+- `furSeed` starts the game's random number sequence for fur. Pictures use the saved variation
+  seed unless a command supplies `--seed`. This gives repeatable pictures without assuming the
+  running game was at the start of that sequence.
 - `headRotation`: the head turned about the neck by the native head rotation
   ([`native-live-head-rotation.js`](../../../web/petz/native-live-head-rotation.js)), after the body is built and before
   the actor's turn, as the game turns a pet's head.
@@ -164,6 +173,7 @@ moves a pet between `available/` and `claimed/` by a rename, which one listing c
 
 ## Bugs
 
+- [Saved pet pictures could show the wrong body size or coat](bugs/port/saved-coat-preview.md)
 - [Mixed-breed pets could lose their Rehome pictures](bugs/port/inherited-outline-stopped-rehome-pictures.md)
 - [A waiting pet can stay on its saved portrait](bugs/port/rehoming-animation-retry.md)
 
@@ -208,12 +218,10 @@ the game container ([Docker](../../setup/docker.md#the-pet-picture-renderer)).
 ## What the pictures leave out
 
 - Clothes: the saved pet's clothes are not drawn.
-- The game's depth shading and its native draw order, which the editor leaves off too. The command-line tool can turn
-  them on (`--shading`, `--depth-order`) to compare.
 - A young pet's shape is the preview's approximation of the game's age anatomy (the
   [research inspector rendering](../engine/rendering-size-and-anatomy.md#research-inspector-rendering)).
 - The shadow under the pet, the room and anything the pet holds.
-- Whiskers are one-pixel lines, where a browser's canvas draws them smoothed.
+- A saved portrait, a completed set of pictures and an existing bot post keep their original pixels. New draws use the current renderer.
 
 ## The command-line tool
 

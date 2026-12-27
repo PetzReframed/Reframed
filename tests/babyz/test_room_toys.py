@@ -15,7 +15,7 @@ import unittest
 from unittest.mock import patch
 
 from server.petz.assets import AssetError
-from tests.babyz.test_kitchen_scene import filmstrip, string_block
+from tests.babyz.test_kitchen_scene import COLORS, filmstrip, string_block, write_cookie_jar
 from tests.babyz.clothing_fixture import HAT, write_garment
 from tests.babyz.test_nursery_inventory import pcm_clip
 from tests.babyz.test_nursery_props import RATTLE, bitmap, single_pose
@@ -23,6 +23,7 @@ from tests.babyz.test_room_inventory import catalogue, saved
 from tests.babyz.test_room_scenes import FAMILY_ROOM, pixel_filmstrip
 from tests.petz.fixtures.resource_pe import resource_pe
 from tools.babyz import room_browser
+from tools.babyz.chest import chest_pictures
 from tools.babyz.pose_preview import SCRIPT_SOUND_LISTENER
 from tools.babyz.room_browser import write_room_page
 from tools.babyz.room_preview import ROOMS
@@ -121,6 +122,8 @@ class RoomToyTests(unittest.TestCase):
                 self.assertEqual(html.count("export function bindMovableToys"), 1)
                 self.assertIn("Press the ball and drag to carry it.", html)
                 self.assertIn(f"in the {'larger' if larger else 'smaller'} window layout", html)
+                self.assertEqual([attrs["data-stain-area"] for tag, attrs in tags if "data-nursery-window" in attrs],
+                                 ["0,0,4,4"])
 
     def test_saved_playroom_keeps_the_copies_apart_and_the_closet_gives_fresh_toys(self):
         self.playroom_closet()
@@ -160,6 +163,19 @@ class RoomToyTests(unittest.TestCase):
                              struct.unpack_from("<39i", record, 0x220))
         self.assertEqual((first["data-gravity"], first["data-floor-offset"]), ("29", "-2"))
         self.assertEqual(html.count('toyScene.addEventListener("babyz-beach-ball-drop",'), 1)
+
+    def test_carried_toys_have_a_label_in_every_room(self):
+        self.assertEqual(set(room_browser.CARRIED_MODULES), set(room_browser.TOY_LABELS) | set(room_browser.PICTURE_BOOKS))
+
+    def test_cookie_jar_saved_in_the_playroom_can_still_give_a_cookie(self):
+        write_cookie_jar(self.toys)
+        host = self.root / "room.lkv"
+        host.write_bytes(saved(r"\Resource\Toyz\Cookie Jar.toy", "Cookie Jar", 7, (26, 18, 34, 24)))
+        html, _ = self.page(toy_placements=host)
+        self.assertIn('id="playroom-cookie-jar-7"', html)
+        self.assertIn('id="playroom-cookie" data-toy-kind="cookie"', html)
+        self.assertIn('"babyz-cookie-pickup"', html)
+        self.assertIn('the cookie jar', html)
 
     def test_saved_playroom_replaces_the_first_fill_and_skips_missing_or_other_classes(self):
         host = self.root / "Host Playroom's AlpoInfo.lkv"
@@ -461,7 +477,7 @@ class RoomToyTests(unittest.TestCase):
             **{("WAV", f"PLASTIC{n}"): pcm_clip(bytes([n, 9])) for n in (1, 2, 3)},
             **{("WAV", f"LIFT{n}"): pcm_clip(bytes([n, 10])) for n in (1, 2, 3)}})[0])
 
-    def test_family_room_carries_its_train_and_plane_of_the_larger_layout_with_flavor_8_sounds(self):
+    def family_room_toys(self):
         # The Family Room's props, Train, Plane and Tall Green Plant, each with three groups, ten by six pixels and no
         # sound list the page plays.
         (self.root / "Resource/Area/Family Room.env").write_bytes(resource_pe({
@@ -475,6 +491,27 @@ class RoomToyTests(unittest.TestCase):
                 ("RestingA", (0, 0, 10, 6), color), ("GrabbedA", (0, 0, 10, 6), color + 1),
                 ("DroppedA", (0, 0, 10, 6), color + 2))))[0])
         self.plastic_sounds()
+
+    def test_small_house_keeps_hidden_models_for_large_layout_toys_but_imported_records_replace_them(self):
+        self.family_room_toys()
+        rooms = []
+        write_room_page(self.root, "Family Room", None, house=rooms, pose_view=POSE, smaller_layout=True)
+        small = rooms[0].parts
+        tags = Tags(small.scene).tags
+        views = [a for tag, a in tags if tag == "svg" and a.get("class") == "movable-toy"]
+        self.assertEqual([a.get("display") for a in views], ["none"] * 3)
+        self.assertEqual([a["id"] for tag, a in tags if tag == "g" and "data-larger-only" in a],
+                         ["family-room-tall-green-plant", "family-room-train", "family-room-plane"])
+        self.assertNotIn("the train", small.instructions)
+        self.assertIn("babyz-train-pickup", small.lines)
+        host = self.root / "Host Family Room's AlpoInfo.lkv"
+        host.write_bytes(b"")
+        write_room_page(self.root, "Family Room", None, house=rooms, pose_view=POSE, smaller_layout=True,
+                        toy_placements=host)
+        self.assertNotIn('class="movable-toy"', rooms[1].parts.scene)
+
+    def test_family_room_carries_its_train_and_plane_of_the_larger_layout_with_flavor_8_sounds(self):
+        self.family_room_toys()
         # Only the larger layout's first fill places them.
         html, _ = self.page("Family Room")
         self.assertNotIn('class="movable-toy"', html)
@@ -1320,6 +1357,21 @@ class RoomToyTests(unittest.TestCase):
                         html.index(f'<script type="module">{rules}</script>'))
         self.assertEqual(html.count("export function bindBlocks"), 1)
 
+    def test_seed_boxes_and_picked_flowers_use_separate_chest_pictures(self):
+        for flower in ("Tulip", "Daisy", "Rose"):
+            code = flower[0] + "1"
+            box, seed = "SBOX_" + code, "SEED_" + code
+            records = catalogue(("Sprite_SBox_" + code, 10064, 0x40003), ("Sprite_Seed_" + code, 10065, 1))
+            (self.toys / f"{flower} Seeds.toy").write_bytes(resource_pe({
+                (6, 63): string_block(box), (10, 1003): records,
+                **filmstrip(box + "_AWAY", (("AwayA", (0, 0, 8, 7), 18),)),
+                **filmstrip(seed + "_AWAY", (("AwayA", (1, 2, 4, 8), 40), ("", (1, 2, 4, 9), 41))),
+            })[0])
+        pictures = chest_pictures(self.root, COLORS)
+        for flower in ("tulip", "daisy", "rose"):
+            self.assertIn(f'id="chest-picture-{flower}-seeds"><image x="0" y="0" width="8" height="7"', pictures)
+            self.assertIn(f'id="chest-picture-{flower}-seed"><image x="0" y="0" width="3" height="6"', pictures)
+
     def test_attic_closet_gives_the_bowl_of_flowers_from_a_hidden_model_with_flavor_12_sounds(self):
         # The Attic with its window and its closet, and Flowers.toy: the bowl's catalogue record, which holds the
         # Attic's category, beside the butterfly's, which no closet takes, the bowl's away frame and its filmstrip,
@@ -1342,6 +1394,9 @@ class RoomToyTests(unittest.TestCase):
                                             ("RestingA", (1, 2, 5, 6), color + 2, 6),
                                             ("RestingB", (0, 1, 8, 4), color + 3, 6))))
         (self.toys / "Flowers.toy").write_bytes(resource_pe(flowers)[0])
+        pictures = chest_pictures(self.root, COLORS)
+        self.assertIn('id="chest-picture-flowers"><image x="0" y="0" width="4" height="6"', pictures)
+        self.assertNotIn('id="chest-picture-flowers-1"', pictures)
         # The global list's wooden drops of slots 32 to 34 and wooden pickups of slots 45 to 47.
         rows = (["Sounds root path=."] + ["unused.wav"] * 32 + [f"wood{n}.wav" for n in (1, 2, 3)]
                 + ["unused.wav"] * 10 + [f"take{n}.wav" for n in (1, 2, 3)])

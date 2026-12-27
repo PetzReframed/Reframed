@@ -6,6 +6,9 @@ import struct
 import unittest
 
 from server.petz.assets import PeFile
+from tools.babyz.chest import CHEST_FOLDER, CHESTS
+from tools.babyz.closet import CLOSETS
+from tools.babyz.kitchen_fridge import bounds, frames_of
 from tools.babyz.nursery_browser import filmstrip_group
 from tools.babyz.nursery_preview import BOOK_LESSONS, BOOK_SPREADS, PICTURE_BOOKS, named_frame, toy_filmstrip
 
@@ -82,6 +85,15 @@ class InstalledPictureBookTests(unittest.TestCase):
         # after FillAlpoInfo. All five book tables bind those slots to the base class's page reader and writer.
         for table in (0x6d771c, 0x6d7ba4, 0x6d802c, 0x6d84b4, 0x6d893c):
             self.assertEqual(struct.unpack("<II", read(table + 0x1ac, 8)), (0x6a4439, 0x6a44b5))
+            # GetHoldPoint, SetHoldPoint, the book's drop, RunUpdateGrabbed, GetHoldMagic and ClipToPlaypen.
+            self.assertEqual(struct.unpack("<II", read(table + 0x48, 8)), (0x642140, 0x642436))
+            self.assertEqual(struct.unpack("<II", read(table + 0x254, 8)), (0x6a475d, 0x64129d))
+            self.assertEqual(struct.unpack("<II", read(table + 0x2e8, 8)), (0x598b90, 0x64268f))
+        # The grip is (300,300). RunClicks asks GetDropTest before calling the book's RunClicksDropped.
+        self.assertEqual(read(0x598b99, 14).hex(), "c745f82c010000c745fc2c010000")
+        self.assertEqual(read(0x642664, 6).hex(), "ff90ec020000")
+        self.assertEqual(read(0x640a78, 6).hex(), "ff9260020000")
+        self.assertEqual(read(0x640c83, 6).hex(), "ff9054020000")
         self.assertEqual(read(0x5e5990, 5).hex(), "e863d2ffff")
         self.assertEqual(read(0x5e5a87, 6).hex(), "ff92b0010000")
         self.assertEqual(read(0x5e4f0f, 6).hex(), "69c9e0020000")
@@ -133,3 +145,14 @@ class InstalledPictureBookTests(unittest.TestCase):
                                  [count, count, 9, 10, 11])
                 self.assertEqual({tuple(frames[named_frame(frames, name, g)][key] for key in ("width", "height"))
                                   for g in BOOK_SPREADS}, {(247, 133)})
+                if book == "Alphabet Book":
+                    held = filmstrip_group(frames, named_frame(frames, name, "GrabbedA"))[-1]
+                    self.assertEqual(bounds(held), (276, 298, 413, 442))
+                    self.assertEqual(bounds(frames[named_frame(frames, name, "FrontRest")]), (185, 337, 432, 470))
+        # The red chest fits to the left of the Nursery shelf with five pixels to spare.
+        strip = CHESTS["Chest"].strip
+        chest = frames_of(PeFile(game / CHEST_FOLDER / "Chest.chest"), strip)
+        self.assertEqual(bounds(chest[named_frame(chest, strip, "Open")]), (222, 272, 370, 442))
+        strip = CLOSETS["nursery-bookshelf"].filmstrip
+        shelf = frames_of(PeFile(game / "Resource/Area/Nursery.env"), strip)
+        self.assertEqual(bounds(shelf[named_frame(shelf, strip, "EntireArea")]), (153, 276, 513, 379))

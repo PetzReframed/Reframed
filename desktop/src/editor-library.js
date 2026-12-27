@@ -52,7 +52,6 @@ export function editorLibrary({application,files,configuration},installer,templa
  // Index confirmed installations by identity. File Manager still owns the
  // real file, including any later saves of a pet.
  async function installed({kind,name,bytes,templateId}){
-  if(overrideKind(kind))return;
   // Import may assign a fresh GUID when the source was a copy of another pet.
   let identity;
   if(kind==='pet'){
@@ -99,13 +98,17 @@ export function editorLibrary({application,files,configuration},installer,templa
   }
   const game=application()?.localFiles;
   let file;
-  if(overrideKind(kind))file=await installer.appearance(templateId);
+  if(id.startsWith('appearance:'))file=await installer.appearance(templateId);
   else if(kind==='pet')file=await game?.pets('read',{file:name});
   else if(kind==='playscene')file=await game?.playscene('read',{name});
   else{
    const store=await files.openBrowserLocalFilesStore({configuration});
    try{file=await store.read(entry.key);}finally{store.close();}
    if(file?.id!==entry.identity)throw Error('The installed file changed. Refresh File Manager.');
+   if((kind==='toy'||kind==='clothes')&&installer.adjectives){
+    const adj=installer.adjectives((kind==='clothes'?'Clothes/':'Toyz/')+name);
+    if(adj)file={...file,adjectives:adj};
+   }
   }
   if(!file?.bytes)throw Error('This installed file is no longer available.');
   if(kind==='playscene'&&await assetHash(file.bytes)!==entry.identity)throw Error('The playscene changed. Refresh File Manager.');

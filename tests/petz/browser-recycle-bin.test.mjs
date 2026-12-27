@@ -262,3 +262,27 @@ test('a storage error never authorizes permanent deletion, even after a failed i
  assert.equal(view.status().dataset.code,'store');
  assert.ok(db.data.bytes.has(key));
 });
+
+test('eraseMany, clear and migrateScope respect Recycle Bin scope boundaries',async()=>{
+ const db=memoryIndexedDB();
+ const files=createRecycleBin('files',db);
+ const legacy=createRecycleBin('drafts',db);
+ const first=createRecycleBin('drafts:s1',db);
+ const second=createRecycleBin('drafts:s2',db);
+ const f1=await files.add({name:'Keep.wav'},Uint8Array.of(1));
+ const l1=await legacy.add({name:'Old.bmp'},Uint8Array.of(2));
+ const b1=await second.add({name:'Two.bmp'},Uint8Array.of(3));
+ assert.equal(await first.migrateScope('drafts','drafts:s1'),1);
+ assert.deepEqual((await legacy.list()),[]);
+ assert.deepEqual((await first.list()).map(i=>i.id),[l1.id]);
+ const a2=await first.add({name:'One.bmp'},Uint8Array.of(4));
+ // Trying to erase an item from another scope via first deletes only first's own item.
+ assert.equal(await first.eraseMany([l1.id,b1.id,f1.id]),1);
+ assert.deepEqual((await first.list()).map(i=>i.id),[a2.id]);
+ assert.deepEqual((await second.list()).map(i=>i.id),[b1.id]);
+ assert.deepEqual((await files.list()).map(i=>i.id),[f1.id]);
+ assert.equal(await first.clear(),1);
+ assert.deepEqual(await first.list(),[]);
+ assert.deepEqual((await second.list()).map(i=>i.id),[b1.id]);
+ assert.deepEqual((await files.list()).map(i=>i.id),[f1.id]);
+});

@@ -22,10 +22,12 @@ import {isNativeLairTable} from './native-family-room-lair.js';
 import {nativeFamilyRoomToyKind,isNativeFamilyRoomModuleToyRoot} from './native-family-room-toy-construction.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {nativeFamilyRoomBackgroundKind} from './native-family-room-background.js';
-import {nativeActorCollector,nativeRuntimeMemoryFor,nativeRuntimePointerSlots,nativeByteDataView,tryClearNativePointerTail,tryCopyNativeActorTail} from '../shared/native-runtime-memory.js';
+import {nativeActorCollector,nativeRuntimeMemoryFor,nativeRuntimePointerSlots,nativeByteDataView,nativeRuntimeByteDataView,tryClearNativePointerTail,tryCopyNativeActorTail} from '../shared/native-runtime-memory.js';
 import {nativeHeapRecordHasDirectFields,isNativeBaseActor,isNativeDirectCandidate} from './native-actor-storage.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
+import {hasNativeParticleChecks} from './native-weather-dormancy.js';
+import {NATIVE_ADJECTIVE_PREDICATE_TABLE} from './native-adjective-predicate.js';
 
 //41b6b0..41b817 snapshot query and5a76e0 predicate4c9350/405940.
 //4c0c90 traversal retains the original policy priority2,4,8,then1/default.
@@ -33,18 +35,96 @@ import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 export const NATIVE_PET_SCENE_PREDICATE=Object.freeze({address:0x5a76e0});
 export const NATIVE_SCENE_KIND_PREDICATE=Object.freeze({address:0x5a799c});
 export const NATIVE_CHARACTER_SCENE_PREDICATE=Object.freeze({address:0x5b1538});
+export const NATIVE_SCENE_DEFAULT_SKIP=Symbol('native scene default skip');
+export const NATIVE_ADJECTIVE_PREDICATE_DIRECT=Symbol('native adjective predicate direct');
 // Cache only positive classifications of canonical immutable table identities.
 // Mutable/foreign tables and accessor-backed addresses keep every original
 // classification read. Actor table and unavailable-byte loads remain live.
-const actorTableClasses=new WeakMap();
+const actorTableClasses=new WeakMap(),candidateQueryCache=new WeakMap(),sceneIndexCache=new WeakMap();
 const PET_TABLES=new Set([0x5b7e28,0x5b88c0,0x5b92d8]),UTILITY_TABLES=new Set([0x5b5510,0x5b7648,0x5bbe20,0x5b64c8]);
 // Filling an empty result needs only the copy. Reserve also clears slots.
 const BATCH_SIZE=16,RESULT_BATCH_SIZE=9;
 const VECTOR_COUNT_FIELDS=Object.freeze(['field4','field8']),VECTOR_STORAGE=Object.freeze(['field0']);
 const SCENE_FIELDS=Object.freeze(['field110','field114']),FILTER_FIELDS=Object.freeze(['field0','fieldc']);
+const ADJ_FILTER_FIELDS=Object.freeze(['field0','fieldc','field10','field14','field1c','field28']);
+const denseAdjScratch=new Int32Array(16),denseOpScratch=new Int32Array(16),denseThreshScratch=new Int32Array(16);
 // The four predicate tables 5a76e0 itself answers (pet, kind, character, basket).
 const answered=address=>address===0x5a76e0||address===0x5a799c||address===0x5b1538||address===0x5b63e4;
+function hasPropertyOnChain(object,key){
+ if(!object||(typeof object!=='object'&&typeof object!=='function'))return false;
+ for(let o=object;o!==null;o=Object.getPrototypeOf(o))if(Object.getOwnPropertyDescriptor(o,key)!==undefined)return true;
+ return false;
+}
+function allFallingCollisionless(fallingData,checkHost){
+ for(let i=0;i<fallingData.length;i++){
+  const d=fallingData[i];
+  if(d.byteLength<0x3c84)return false;
+  const a=d.getInt32(0x3ac4,true);
+  if(a!==4&&a!==5)return false;
+  if(checkHost&&d.getUint8(0x3438)!==0)return false;
+ }
+ return true;
+}
+function allFallingHostless(fallingData){
+ for(let i=0;i<fallingData.length;i++){
+  const d=fallingData[i];
+  if(d.byteLength<=0x3438||d.getUint8(0x3438)!==0)return false;
+ }
+ return true;
+}
+function evalAdjectiveOp(value,op,threshold){
+ if((op>>>0)>5)return false;
+ switch(op){
+  case 0:return value===threshold;
+  case 1:return value>=threshold;
+  case 2:return value<=threshold;
+  case 3:return value!==threshold;
+  default:{const difference=(value-threshold)|0,mask=difference>>31,absolute=((difference^mask)-mask)|0;return absolute<(op===4?10:20);}
+ }
+}
+function canSkipParticlesForAdjective(particleData,recursive,mode,termCount,adjArr,opArr,threshArr){
+ for(let i=0;i<particleData.length;i++){
+  const d=particleData[i];
+  if(d.byteLength<0x3c84)return false;
+  if(recursive&&d.getUint8(0x3438)!==0)return false;
+  if(d.getUint8(0x1c8)!==0)continue;
+  let matched=mode!==1;
+  for(let t=0;t<termCount;t++){
+   const ok=evalAdjectiveOp(d.getInt32(0x3ac4+adjArr[t]*4,true),opArr[t],threshArr[t]);
+   if(mode===0&&!ok||mode===2&&ok){matched=false;break;}
+   if(mode===1&&ok){matched=true;break;}
+  }
+  if(matched)return false;
+ }
+ return true;
+}
+// Dense non-particle scene indices, invalidated whenever the scene's vector
+// storage, length, slot version or weather dormancy changes.
+function getSceneIndexEntry(scene,storage,count,slots,dormancy){
+ if(typeof slots?.version!=='function'||count>slots.count)return null;
+ const slotsVersion=slots.version(),dormancyVersion=dormancy.version;
+ if(!Number.isInteger(dormancyVersion))return null;
+ let entry=sceneIndexCache.get(scene);
+ if(entry&&entry.storage===storage&&entry.count===count&&entry.slotsVersion===slotsVersion&&entry.dormancy===dormancy&&entry.dormancyVersion===dormancyVersion)return entry;
+ const nonParticles=[],nonParked=[],fallingData=[],particleData=[];
+ let fallingCount=0;
+ for(let i=0;i<count;i++){
+  const child=slots.read(i*4);
+  const pkData=dormancy.parkedData(child);
+  if(pkData!==undefined){particleData.push(pkData);continue;}
+  nonParked.push(i);
+  const pData=dormancy.particleData(child);
+  if(pData===undefined)nonParticles.push(i);
+  else{fallingCount++;fallingData.push(pData);particleData.push(pData);}
+ }
+ const np=Int32Array.from(nonParticles);
+ entry={storage,count,slotsVersion,dormancy,dormancyVersion,nonParticles:np,nonParked:fallingCount===0?np:Int32Array.from(nonParked),fallingCount,fallingData,particleData};
+ sceneIndexCache.set(scene,entry);
+ return entry;
+}
 export function createNativeSceneCandidateQuery(world){
+ const cacheable=world&&(typeof world==='object'||typeof world==='function');
+ if(cacheable){const cached=candidateQueryCache.get(world);if(cached!==undefined)return cached;}
  // Port bookkeeping (speed pass): foreign counts the calls this query makes
  // into other code (world services, the basket class query, a skip that is
  // not the parked or collisionless test, a caller getter of a scene that is
@@ -92,10 +172,19 @@ export function createNativeSceneCandidateQuery(world){
   const count=signed(world.global66a860);
   if(count===0)return;
   if(count>vector.field8)reserve(vector,count);
+  let backing=null,slots=null,backingMark=-1;
   for(let i=0;i<signed(world.global66a860);i++){
-   const child=at(world.global66a85c,i),dormancy=world.nativeWeatherDormancy;
-   if(dormancy!==undefined&&dormancy.particle(child)){dormancy.unavailableByte(child);continue;}
-   if(nil(child)||(Number(actorVirtual(child,0x68))&255))continue;
+   if(backingMark!==foreign){backing=world.global66a85c;slots=nativeRuntimePointerSlots(backing);backingMark=foreign;}
+   const child=slots!==null&&i<slots.count?slots.read(i*4):at(backing,i),dormancy=world.nativeWeatherDormancy;
+   if(dormancy!==undefined){
+    if(typeof dormancy.particleData==='function'&&hasNativeParticleChecks(world)){
+     const pData=dormancy.particleData(child);
+     if(pData!==undefined){pData.getUint8(0x1c8);continue;}
+    }else if(dormancy.particle(child)){dormancy.unavailableByte(child);continue;}
+   }
+   if(nil(child))continue;
+   backingMark=-1;
+   if(Number(actorVirtual(child,0x68))&255)continue;
    if(Number(actorVirtual(child,slot))&255)append(vector,world.global66a85c,i);
   }
  }
@@ -133,42 +222,53 @@ export function createNativeSceneCandidateQuery(world){
  //last read, are kept (filterFor/filterMark) while foreign is unchanged.
  //A filter that is not a direct heap record is read live every time.
  const UNREAD={};
- let filterFor=null,filterMark=-1,filterTable=null,filterMode=null,filterDormancy=UNREAD;
- //callback: world's predicate callback, looked up once per enumerate or count
- //call (UNREAD at each entry) instead of once per child; still a foreign call.
- let callback=UNREAD;
- function callbackPredicate(filter,table,actor){
-  foreign++;if(callback===UNREAD)callback=world.invokeNativeSceneCandidatePredicate;const f=callback;
+ let filterFor=null,filterMark=-1,filterTable=null,filterMode=null,filterDormancy=UNREAD,filterNativeParticle=false;
+ function callbackPredicate(filter,table,slot,actor,cb,withZero){
+  foreign++;
+  let f;
+  if(typeof cb==='function')f=cb;
+  else{if(cb.fn===UNREAD)cb.fn=world.invokeNativeSceneCandidatePredicate;f=cb.fn;}
   if(typeof f!=='function')throw new Error('Native scene candidates requires invokeNativeSceneCandidatePredicate.');
-  const v=f.call(world,filter,table,0xc,actor);if(v?.then)throw new Error('Native scene candidates requires synchronous invokeNativeSceneCandidatePredicate.');return v;
+  const v=withZero?f.call(world,filter,table,slot,actor,0):f.call(world,filter,table,slot,actor);
+  if(v?.then)throw new Error('Native scene candidates requires synchronous invokeNativeSceneCandidatePredicate.');
+  return v;
  }
  const filterMode12=filter=>{const heap=nativeRuntimeMemoryFor(filter),raw=heap?.bytes(filter);return raw?nativeByteDataView(raw).getInt32(12,true):signed(filter.fieldc);};
- function predicate(filter,actor,walk=false){
+ function predicate(filter,actor,walk=false,cb=undefined){
   const hit=walk&&filterFor===filter&&filterMark===foreign,table=hit?filterTable:filter.field0;
-  if(!answered(table?.address))return walk?callbackPredicate(filter,table,actor):call('invokeNativeSceneCandidatePredicate',filter,table,0xc,actor);
+  if(!answered(table?.address))return walk?callbackPredicate(filter,table,0xc,actor,cb,false):call('invokeNativeSceneCandidatePredicate',filter,table,0xc,actor);
   const keep=hit||walk&&nativeHeapRecordHasDirectFields(filter,FILTER_FIELDS);
-  if(keep&&!hit){filterFor=filter;filterMark=foreign;filterTable=table;filterMode=null;filterDormancy=UNREAD;}
-  let dormancy;
-  if(!keep)dormancy=world.nativeWeatherDormancy;
-  else{if(filterDormancy===UNREAD)filterDormancy=world.nativeWeatherDormancy;dormancy=filterDormancy;}
-  const particle=dormancy!==undefined&&dormancy.particle(actor);
-  if(particle){if(dormancy.unavailableByte(actor))return null;}
-  else if(nil(actor)||(Number(actorVirtual(actor,0x68))&255))return null;
+  if(keep&&!hit){filterFor=filter;filterMark=foreign;filterTable=table;filterMode=null;filterDormancy=UNREAD;filterNativeParticle=false;}
+  let dormancy,nativeParticle;
+  if(!keep){dormancy=world.nativeWeatherDormancy;nativeParticle=dormancy!==undefined&&typeof dormancy.particleData==='function'&&hasNativeParticleChecks(world);}
+  else{if(filterDormancy===UNREAD){filterDormancy=world.nativeWeatherDormancy;filterNativeParticle=filterDormancy!==undefined&&typeof filterDormancy.particleData==='function'&&hasNativeParticleChecks(world);}dormancy=filterDormancy;nativeParticle=filterNativeParticle;}
+  let particle=false;
+  if(dormancy!==undefined){
+   if(nativeParticle){const pData=dormancy.particleData(actor);if(pData!==undefined){particle=true;if(pData.getUint8(0x1c8)!==0)return null;}}
+   else if(dormancy.particle(actor)){particle=true;if(dormancy.unavailableByte(actor))return null;}
+  }
+  if(!particle&&(nil(actor)||(Number(actorVirtual(actor,0x68))&255)))return null;
   //predicate table is reloaded AFTER the actor unavailable callback.
   let mode,next;
   if(keep&&filterFor===filter&&filterMark===foreign){if(filterMode===null)filterMode=filterMode12(filter);mode=filterMode;next=filterTable;}
-  else{mode=filterMode12(filter);next=filter.field0;if(keep){filterFor=filter;filterMark=foreign;filterTable=next;filterMode=mode;filterDormancy=UNREAD;}}
+  else{mode=filterMode12(filter);next=filter.field0;if(keep){filterFor=filter;filterMark=foreign;filterTable=next;filterMode=mode;filterDormancy=UNREAD;filterNativeParticle=false;}}
   const invert=mode===2,address=next?.address;
-  const result=particle&&answered(address)?0:address===0x5a76e0?actorVirtual(actor,0x10):address===0x5a799c?actorVirtual(actor,0x1c):address===0x5b1538?actorVirtual(actor,0xc):address===0x5b63e4?actorVirtual(actor,0x240):call('invokeNativeSceneCandidatePredicate',filter,next,0x14,actor,0);
+  const result=particle&&answered(address)?0:address===0x5a76e0?actorVirtual(actor,0x10):address===0x5a799c?actorVirtual(actor,0x1c):address===0x5b1538?actorVirtual(actor,0xc):address===0x5b63e4?actorVirtual(actor,0x240):walk?callbackPredicate(filter,next,0x14,actor,cb,true):call('invokeNativeSceneCandidatePredicate',filter,next,0x14,actor,0);
   return ((Number(result)&255)!==0)===!invert?actor:null;
  }
  //skip (port addition, Fast weather): a flat walk leaves out the children it
  //names, for a caller to which they are known to make no difference.
- function enumerate(scene,vector,filter,flags,skip=null){foreign++;callback=UNREAD;return walk(scene,vector,filter,flags,skip);}
+ function enumerate(scene,vector,filter,flags,skip=null,predicateCallback=undefined){
+  foreign++;
+  const fromDefault=skip===null&&typeof world?.[NATIVE_SCENE_DEFAULT_SKIP]==='function';
+  const effectiveSkip=fromDefault?world[NATIVE_SCENE_DEFAULT_SKIP]:skip;
+  const cb=predicateCallback!==undefined?predicateCallback:{fn:UNREAD};
+  return walk(scene,vector,filter,flags,effectiveSkip,false,false,cb,fromDefault);
+ }
  //A walk of a direct heap-record scene reads +114 at each loop test and +110
  //(with its pointer slots) at each child read as the original does, but
  //only the first read after foreign changes goes through the accessors.
- function walk(scene,vector,filter,flags,skip,privateResult=false,firstOnly=false){
+ function walk(scene,vector,filter,flags,skip,privateResult=false,firstOnly=false,cb={fn:UNREAD},fromDefaultSkip=false){
   if(flags&16){flags^=16;vector.field4=0;}
   const before=signed(vector.field4),sceneCount=signed(scene.field114);
   if(sceneCount===0)return 0;
@@ -187,17 +287,118 @@ export function createNativeSceneCandidateQuery(world){
   const retainNull=!recursive&&Boolean(scene.flag109)&&Boolean(flags&1);
   // The parked and collisionless tests (Fast weather) read only dormancy
   // state and the particle's bytes, like predicate's particle test.
-  const dormancy=typeof skip==="function"?world.nativeWeatherDormancy:undefined,parkedSkip=dormancy!==undefined&&dormancy!==null&&(skip===dormancy.parked||skip===dormancy.collisionless);
+  const activeDormancy=world.nativeWeatherDormancy;
+  const dormancy=typeof skip==="function"?activeDormancy:undefined,parkedSkip=dormancy!==undefined&&dormancy!==null&&(skip===dormancy.parked||skip===dormancy.collisionless);
   const direct=nativeHeapRecordHasDirectFields(scene,SCENE_FIELDS);
   let collect,collectMark=-1;
-  let count=0,countMark=-1,source=null,slots=null,sourceMark=-1;
-  for(let i=single<0?0:single;;i++){
+  let count=0,countMark=-1,source=null,slots=null,sourceMark=-1,startI=single<0?0:single;
+  if(direct&&single<0&&!retainNull&&activeDormancy?.enabled&&activeDormancy.hasParticles&&typeof activeDormancy.particleData==='function'&&typeof activeDormancy.parkedData==='function'&&hasNativeParticleChecks(world)){
+   count=signed(scene.field114);countMark=foreign;
+   source=scene.field110;slots=nativeRuntimePointerSlots(source);sourceMark=foreign;
+   const entry=slots!==null?getSceneIndexEntry(scene,source,count,slots,activeDormancy):null;
+   if(entry!==null&&entry.particleData.length>0){
+    let denseIndices=null,denseKind=0,denseFilterTable=null,denseFilterMode=0,skipFalling=false;
+    let denseTermCount=0,denseAdjPtr=null,denseOpPtr=null,denseThreshPtr=null;
+    if(skip===activeDormancy.parked){denseIndices=entry.nonParked;denseKind=1;}
+    else if(skip===activeDormancy.collisionless){
+     if(entry.fallingCount===0||allFallingCollisionless(entry.fallingData,recursive)){denseIndices=entry.nonParticles;skipFalling=true;}
+     else denseIndices=entry.nonParked;
+     denseKind=2;
+    }else if(nil(skip)){
+     if(nativeHeapRecordHasDirectFields(filter,FILTER_FIELDS)){
+      const ft=filter.field0;
+      if(answered(ft?.address)){
+       const fm=filterMode12(filter);
+       if(fm!==2){
+        denseIndices=!recursive||entry.fallingCount===0||allFallingHostless(entry.fallingData)?entry.nonParticles:entry.nonParked;
+        denseKind=3;denseFilterTable=ft;denseFilterMode=fm;
+       }
+      }else if(ft===NATIVE_ADJECTIVE_PREDICATE_TABLE&&typeof cb!=='function'&&nativeHeapRecordHasDirectFields(filter,ADJ_FILTER_FIELDS)){
+       const directAdj=typeof world?.[NATIVE_ADJECTIVE_PREDICATE_DIRECT]==='function'
+        ?world[NATIVE_ADJECTIVE_PREDICATE_DIRECT]()
+        :(typeof world?.invokeNativeSceneCandidatePredicate==='function'&&
+          typeof world?.invokeNativeAdjectivePredicateActorVirtual==='function'&&
+          world?.invokeNativePetCandidateActorVirtual===undefined&&world?.invokeNativeGoalCandidateOwnerVirtual===undefined&&
+          world?.invokeNativeSceneCandidateActorVirtual===undefined&&
+          !hasPropertyOnChain(world,'invokeNativeSceneCandidatePredicate')&&
+          !hasPropertyOnChain(world,'invokeNativeAdjectivePredicateActorVirtual'));
+       if(directAdj){
+        const fm=filterMode12(filter),tc=filter.field14;
+        if((fm===0||fm===1||fm===2)&&Number.isInteger(tc)&&tc>=0&&tc<=16){
+         const ap=filter.field10,op=filter.field1c,tp=filter.field28;
+         const ad=tc===0?null:nativeRuntimeByteDataView(ap),od=tc===0?null:nativeRuntimeByteDataView(op),td=tc===0?null:nativeRuntimeByteDataView(tp);
+         let ok=tc===0||(ad!==null&&od!==null&&td!==null&&ad.byteLength>=tc*4&&od.byteLength>=tc*4&&td.byteLength>=tc*4);
+         if(ok){
+          for(let t=0;t<tc;t++){
+           const a=ad.getInt32(t*4,true);
+           if(a<0||a>36){ok=false;break;}
+           denseAdjScratch[t]=a;denseOpScratch[t]=od.getInt32(t*4,true);denseThreshScratch[t]=td.getInt32(t*4,true);
+          }
+         }
+         if(ok&&canSkipParticlesForAdjective(entry.particleData,recursive,fm,tc,denseAdjScratch,denseOpScratch,denseThreshScratch)){
+          denseIndices=entry.nonParticles;denseKind=4;denseFilterTable=ft;denseFilterMode=fm;
+          denseTermCount=tc;denseAdjPtr=ap;denseOpPtr=op;denseThreshPtr=tp;
+         }
+        }
+       }
+      }
+     }
+    }
+    if(denseIndices!==null&&denseIndices.length<count){
+     let fellBack=false;
+     for(let k=0;k<denseIndices.length;k++){
+      const i=denseIndices[k],read=foreign,child=slots.read(i*4);
+      if(recursive&&nil(child))continue;
+      if(denseKind===2&&!skipFalling&&skip(child))continue;
+      const found=predicate(filter,child,true,cb);
+      if(!nil(found)){
+       if(privateResult&&!recursive&&read===foreign&&filterMark===foreign&&filterFor===filter&&
+          vector.field4>0&&vector.field4<count&&i<count&&vector.field8>=count){
+        if(collectMark!==foreign){
+         collect=nativeActorCollector(vector.field0,source,count,scene,filter,isNativeDirectCandidate);
+         collectMark=foreign;
+        }
+        if(collect&&collect(i,vector.field4,child)){
+         vector.field4++;filterMode=null;filterDormancy=UNREAD;filterNativeParticle=false;
+         // Direct copy ran no user code, so the scene and filter remain unchanged.
+         continue;
+        }
+       }
+       if(sourceMark!==foreign){source=scene.field110;slots=nativeRuntimePointerSlots(source);sourceMark=foreign;}
+       append(vector,source,i);
+       if(firstOnly)return (signed(vector.field4)-before)|0;
+      }
+      if(recursive){
+       let current=child;
+       if(read!==foreign){if(sourceMark!==foreign){source=scene.field110;slots=nativeRuntimePointerSlots(source);sourceMark=foreign;}current=slots!==null&&i<slots.count?slots.read(i*4):at(source,i);}
+       const nested=current.execution.field3430;if(nested.flag8)walk(nested,vector,filter,flags,skip,false,false,cb,fromDefaultSkip);
+      }
+      if(read!==foreign){
+       let stillValid=scene.field114===entry.count&&scene.field110===entry.storage&&
+        nativeRuntimePointerSlots(entry.storage)===slots&&
+        slots!==null&&slots.version()===entry.slotsVersion&&activeDormancy.version===entry.dormancyVersion&&
+        world.nativeWeatherDormancy===activeDormancy&&activeDormancy.enabled;
+       if(stillValid&&denseKind===3)stillValid=filter.field0===denseFilterTable&&filterMode12(filter)===denseFilterMode;
+       else if(stillValid&&denseKind===4)stillValid=filter.field0===denseFilterTable&&filterMode12(filter)===denseFilterMode&&filter.field14===denseTermCount&&filter.field10===denseAdjPtr&&filter.field1c===denseOpPtr&&filter.field28===denseThreshPtr;
+       if(stillValid&&fromDefaultSkip)stillValid=world[NATIVE_SCENE_DEFAULT_SKIP]===skip;
+       if(!stillValid){
+        startI=i+1;countMark=-1;sourceMark=-1;
+        if(fromDefaultSkip)skip=typeof world?.[NATIVE_SCENE_DEFAULT_SKIP]==='function'?world[NATIVE_SCENE_DEFAULT_SKIP]:null;
+        fellBack=true;break;
+       }
+      }
+     }
+     if(!fellBack)return (signed(vector.field4)-before)|0;
+    }
+   }
+  }
+  for(let i=startI;;i++){
    if(countMark!==foreign){count=signed(scene.field114);if(direct)countMark=foreign;else foreign++;}
    if(!(i<count||single>=0))break;
    if(sourceMark!==foreign){source=scene.field110;slots=nativeRuntimePointerSlots(source);if(direct)sourceMark=foreign;else foreign++;}
    const read=foreign,child=slots!==null&&i<slots.count?slots.read(i*4):at(source,i);if(recursive&&nil(child)){if(single>=0)break;continue;}
    if(typeof skip==="function"&&single<0&&!retainNull){if(!parkedSkip)foreign++;if(skip(child))continue;}
-   const found=predicate(filter,child,true);
+   const found=predicate(filter,child,true,cb);
    if(retainNull)append(vector,found);
    else if(!nil(found)){
     // Only the private compact result has no visible intermediate count or
@@ -209,7 +410,7 @@ export function createNativeSceneCandidateQuery(world){
       collectMark=foreign;
      }
      if(collect&&collect(i,vector.field4,child)){
-      vector.field4++;filterMode=null;filterDormancy=UNREAD;continue;
+      vector.field4++;filterMode=null;filterDormancy=UNREAD;filterNativeParticle=false;continue;
      }
     }
     if(sourceMark!==foreign){source=scene.field110;slots=nativeRuntimePointerSlots(source);if(direct)sourceMark=foreign;else foreign++;}
@@ -218,17 +419,19 @@ export function createNativeSceneCandidateQuery(world){
     if(firstOnly)break;
    }
    if(recursive){let current=child;if(!direct||read!==foreign){if(sourceMark!==foreign){source=scene.field110;slots=nativeRuntimePointerSlots(source);if(direct)sourceMark=foreign;else foreign++;}current=slots!==null&&i<slots.count?slots.read(i*4):at(source,i);}
-    const nested=current.execution.field3430;if(nested.flag8)walk(nested,vector,filter,flags,skip);}
+    const nested=current.execution.field3430;if(nested.flag8)walk(nested,vector,filter,flags,skip,false,false,cb,fromDefaultSkip);}
    if(single>=0)break;
   }
   return (signed(vector.field4)-before)|0;
  }
- function query(scene,output,filter,flags=0,skip=null,firstOnly=false){
+ function query(scene,output,filter,flags=0,skip=null,firstOnly=false,predicateCallback=undefined){
   const temporary={field0:allocate(0),field4:0,field8:0};flags=signed(flags);
   if(flags&16){flags^=16;output.field4=0;}const before=signed(output.field4);
   let result;
   try{
-   foreign++;callback=UNREAD;walk(scene,temporary,filter,flags,skip,true,firstOnly);
+   foreign++;
+   const cb=predicateCallback!==undefined?predicateCallback:{fn:UNREAD};
+   walk(scene,temporary,filter,flags,skip,true,firstOnly,cb,false);
    if(temporary.field4!==0){const capacity=Math.max((output.field4*2)|0,(output.field4+temporary.field4)|0);if(capacity>output.field8)reserve(output,capacity);
     let first=0;
     if(temporary.field4>=RESULT_BATCH_SIZE&&before===0){
@@ -247,9 +450,13 @@ export function createNativeSceneCandidateQuery(world){
   if(!nil(temporary.field0))call('freeNativePetConstruction',temporary.field0);return result;
  }
  //Host::Count4c13d0 and predicate vector count4ca0d0 allocate no output.
- function count(scene,filter,flags=0){foreign++;callback=UNREAD;return countWalk(scene,filter,flags);}
+ function count(scene,filter,flags=0,predicateCallback=undefined){
+  foreign++;
+  const cb=predicateCallback!==undefined?predicateCallback:{fn:UNREAD};
+  return countWalk(scene,filter,flags,cb);
+ }
  //Each pass reads +114/+110 as enumerate's walk does.
- function countWalk(scene,filter,flags){
+ function countWalk(scene,filter,flags,cb){
   if(signed(scene.field114)===0)return 0;
   let recursive=Boolean(flags&2),single=-1;
   if(!recursive&&(flags&4)){
@@ -261,20 +468,64 @@ export function createNativeSceneCandidateQuery(world){
   let result=0;
   const direct=nativeHeapRecordHasDirectFields(scene,SCENE_FIELDS);
   let total=0,totalMark=-1,source=null,slots=null,sourceMark=-1;
-  if(single>=0){if(!nil(predicate(filter,at(scene.field110,single),true)))result=1;}
-  else for(let i=0;;i++){
-   if(totalMark!==foreign){total=signed(scene.field114);if(direct)totalMark=foreign;else foreign++;}
-   if(!(i<total))break;
-   if(sourceMark!==foreign){source=scene.field110;slots=nativeRuntimePointerSlots(source);if(direct)sourceMark=foreign;else foreign++;}
-   if(!nil(predicate(filter,slots!==null&&i<slots.count?slots.read(i*4):at(source,i),true)))result=(result+1)|0;
+  const activeDormancy=world.nativeWeatherDormancy;
+  let entry=null,denseFilterTable=null,denseFilterMode=0;
+  if(direct&&single<0&&activeDormancy?.enabled&&activeDormancy.hasParticles&&typeof activeDormancy.particleData==='function'&&typeof activeDormancy.parkedData==='function'&&hasNativeParticleChecks(world)){
+   total=signed(scene.field114);totalMark=foreign;
+   source=scene.field110;slots=nativeRuntimePointerSlots(source);sourceMark=foreign;
+   entry=slots!==null?getSceneIndexEntry(scene,source,total,slots,activeDormancy):null;
+   if(entry!==null&&entry.particleData.length===0)entry=null;
   }
-  if(recursive)for(let i=single>=0?single:0;;i++){
-   if(single<0){if(totalMark!==foreign){total=signed(scene.field114);if(direct)totalMark=foreign;else foreign++;}if(!(i<total))break;}
-   if(sourceMark!==foreign){source=scene.field110;slots=nativeRuntimePointerSlots(source);if(direct)sourceMark=foreign;else foreign++;}
-   const actor=slots!==null&&i<slots.count?slots.read(i*4):at(source,i);if(!nil(actor)&&actor.execution.field3430.flag8)result=(result+countWalk(actor.execution.field3430,filter,flags))|0;
-   if(single>=0)break;
+  if(single>=0){if(!nil(predicate(filter,at(scene.field110,single),true,cb)))result=1;}
+  else{
+   let startI=0,usedDense=false;
+   if(entry!==null&&nativeHeapRecordHasDirectFields(filter,FILTER_FIELDS)){
+    const ft=filter.field0;
+    if(answered(ft?.address)){
+     const fm=filterMode12(filter);
+     if(fm!==2){
+      denseFilterTable=ft;denseFilterMode=fm;usedDense=true;
+      const dense=entry.nonParticles;
+      for(let k=0;k<dense.length;k++){
+       const i=dense[k],read=foreign;
+       if(!nil(predicate(filter,slots.read(i*4),true,cb)))result=(result+1)|0;
+       if(read!==foreign&&!(scene.field114===entry.count&&scene.field110===entry.storage&&nativeRuntimePointerSlots(entry.storage)===slots&&slots.version()===entry.slotsVersion&&activeDormancy.version===entry.dormancyVersion&&world.nativeWeatherDormancy===activeDormancy&&activeDormancy.enabled&&filter.field0===denseFilterTable&&filterMode12(filter)===denseFilterMode)){
+        startI=i+1;totalMark=-1;sourceMark=-1;entry=null;usedDense=false;break;
+       }
+      }
+     }
+    }
+   }
+   if(!usedDense)for(let i=startI;;i++){
+    if(totalMark!==foreign){total=signed(scene.field114);if(direct)totalMark=foreign;else foreign++;}
+    if(!(i<total))break;
+    if(sourceMark!==foreign){source=scene.field110;slots=nativeRuntimePointerSlots(source);if(direct)sourceMark=foreign;else foreign++;}
+    if(!nil(predicate(filter,slots!==null&&i<slots.count?slots.read(i*4):at(source,i),true,cb)))result=(result+1)|0;
+   }
+  }
+  if(recursive){
+   let startI=single>=0?single:0,usedDense=false;
+   if(single<0&&entry!==null&&slots!==null&&scene.field114===entry.count&&scene.field110===entry.storage&&nativeRuntimePointerSlots(entry.storage)===slots&&slots.version()===entry.slotsVersion&&activeDormancy.version===entry.dormancyVersion&&world.nativeWeatherDormancy===activeDormancy&&activeDormancy.enabled){
+    usedDense=true;
+    const dense=entry.fallingCount===0||allFallingHostless(entry.fallingData)?entry.nonParticles:entry.nonParked;
+    for(let k=0;k<dense.length;k++){
+     const i=dense[k],read=foreign,actor=slots.read(i*4);
+     if(!nil(actor)&&actor.execution.field3430.flag8)result=(result+countWalk(actor.execution.field3430,filter,flags,cb))|0;
+     if(read!==foreign&&!(scene.field114===entry.count&&scene.field110===entry.storage&&nativeRuntimePointerSlots(entry.storage)===slots&&slots.version()===entry.slotsVersion&&activeDormancy.version===entry.dormancyVersion&&world.nativeWeatherDormancy===activeDormancy&&activeDormancy.enabled)){
+      startI=i+1;totalMark=-1;sourceMark=-1;usedDense=false;break;
+     }
+    }
+   }
+   if(!usedDense)for(let i=startI;;i++){
+    if(single<0){if(totalMark!==foreign){total=signed(scene.field114);if(direct)totalMark=foreign;else foreign++;}if(!(i<total))break;}
+    if(sourceMark!==foreign){source=scene.field110;slots=nativeRuntimePointerSlots(source);if(direct)sourceMark=foreign;else foreign++;}
+    const actor=slots!==null&&i<slots.count?slots.read(i*4):at(source,i);if(!nil(actor)&&actor.execution.field3430.flag8)result=(result+countWalk(actor.execution.field3430,filter,flags,cb))|0;
+    if(single>=0)break;
+   }
   }
   return result;
  }
- return {query,enumerate,predicate,count,collectRecipients,invokeActor:actorVirtual};
+ const api={query,enumerate,predicate,count,collectRecipients,invokeActor:actorVirtual};
+ if(cacheable)candidateQueryCache.set(world,api);
+ return api;
 }

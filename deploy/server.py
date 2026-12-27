@@ -24,15 +24,20 @@ from deploy.compression import CompressionIndex, negotiate_encoding
 from deploy.web_releases import ODDBALLZ_PREFIX, WebReleases, cached_house_asset, retain_house_assets
 from server.petz.import_assets import load_project_assets
 from server.petz.runtime_assets import load_runtime_assets
-from server.shared.babyz_house import ASSET_TYPES, HOUSE_MARKER, referenced_assets, stock_page_digest
+from server.shared.babyz_house import (ASSET_TYPES, HOUSE_MARKER, load_babyz_nursery, load_stock_house,
+                                       referenced_assets, requested_part, stock_page_digest, with_babyz_card)
 from server.shared.crash_reports import load_crash_report_config, warn_crash_report_storage
-from server.shared.game_chooser import PETZ_PAGE, PETZ_REDIRECTS, retired_petz_mode, GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser
-from server.shared.server import CHANGELOG_GAMES, ODDBALLZ_HELP_PAGE, PetzHTTPServer, STATIC, WEB_ROOT, RESTORED_ROOM_PREFIX, handler_for
+from server.shared.game_chooser import (PETZ_PAGE, PETZ_REDIRECTS, retired_petz_mode, GAMES_PAGE, ODDBALLZ_BUNDLE,
+                                        ODDBALLZ_PAGE, load_babyz_enabled, load_game_chooser, raw_babyz_enabled)
+from server.shared.game_versions import compute_game_versions
+from server.shared.server import (BABYZ_BUNDLE, CHANGELOG_GAMES, ODDBALLZ_HELP_PAGE, PETZ_IMAGE_PAGE, PETZ_PLAYER_PAGE,
+                                  PUBLIC_PAGES, PetzHTTPServer, STATIC, WEB_ROOT, RESTORED_ROOM_PREFIX, handler_for,
+                                  resolve_babyz_bundle_root)
 from server.petz.voice_engine import KEPT_ROUTES, load_voice_engine_dir
 
 # Only routes needed by the game, not the server-side research renderers. /api/crash-reports: the report settings a game
 # that sends its reports here from elsewhere asks for (the desktop game, a page of another origin).
-GAME_APIS = frozenset(('/api/health', '/api/runtime-config', '/api/native-help',
+GAME_APIS = frozenset(('/api/health', '/api/version', '/api/runtime-config', '/api/native-help',
                        '/api/voice-engine', '/api/voice-vocabulary', '/api/rehoming/pets', '/api/rehoming/name-rules',
                        '/api/crash-reports', '/api/restored-family-room-art', '/api/petz/backyard-ants/model.json'))
 
@@ -40,7 +45,8 @@ GAME_APIS = frozenset(('/api/health', '/api/runtime-config', '/api/native-help',
 def allowed_get(path):
     # CHANGELOG_GAMES: each game's combined changelog; the base handler answers Oddballz's only with the game chooser on.
     # A chooser page's address without its last slash: the base handler sends it to the page, only with the game chooser on.
-    if path == '/' or path in PETZ_REDIRECTS or path in GAME_APIS or path in CHANGELOG_GAMES or path + '/' in (GAMES_PAGE, ODDBALLZ_PAGE):
+    if (path == '/' or path in PETZ_REDIRECTS or path in GAME_APIS or path in CHANGELOG_GAMES
+            or path + '/' in (GAMES_PAGE, ODDBALLZ_PAGE, PETZ_PLAYER_PAGE, PETZ_IMAGE_PAGE)):
         return True
     if path.startswith(RESTORED_ROOM_PREFIX):
         room, _, filename = path[len(RESTORED_ROOM_PREFIX):].partition('/')
@@ -51,9 +57,10 @@ def allowed_get(path):
         filename = str(STATIC[path][0]).replace('\\', '/')
         return not path.startswith('/tests/') and not filename.startswith('../') and (
             # GAMES_PAGE, ODDBALLZ_PAGE: the game chooser's pages, which the base handler answers only when it is on.
-            path in (PETZ_PAGE, '/petz/diagnostics.html', GAMES_PAGE, ODDBALLZ_PAGE) or not filename.endswith('.html'))
+            path in PUBLIC_PAGES or not filename.endswith('.html'))
     return bool(re.fullmatch(r'/api/native-application/(?:manifest|sizes|[a-f0-9]{64})\.json|/api/native-application/[a-f0-9]{64}\.bin', path)
                 or ODDBALLZ_BUNDLE.fullmatch(path)  # the Oddballz bundle, which the base handler answers only with the game chooser on
+                or BABYZ_BUNDLE.fullmatch(path)  # the Babyz bundle, which the base handler answers only with the chooser and Babyz on
                 or ODDBALLZ_HELP_PAGE.fullmatch(path)  # a page of Oddballz's Help, the same
                 or re.fullmatch(r'/api/rehoming/pets/[0-9a-f]{24}/preview', path)  # one listed pet, beside the list (server/petz/rehoming.py preview)
                 or re.fullmatch(r'/content/(?:help/)?[a-z0-9]+(?:-[a-z0-9]+)*\.md', path)
@@ -198,28 +205,6 @@ def proxy_client(peer, headers, proxy_host, resolver=socket.getaddrinfo):
     return str(ipaddress.ip_address(values[0]))
 
 
-def load_babyz_nursery(directory):
-    """Load only files referenced by the privately prepared Nursery page."""
-    root = directory.resolve(strict=True)
-    index = root / 'index.html'
-    if index.resolve(strict=True) != index:
-        raise ValueError('Linked Nursery index')
-    page = index.read_bytes()
-    # Each route: the body, its media type, its ETag and the file, by which the server finds its prepared gzip and
-    # brotli (babyz_compression).
-    routes = {'/babyz/': (page, 'text/html; charset=utf-8', f'"{hashlib.sha256(page).hexdigest()}"', index)}
-    for name in referenced_assets(page):
-        path = root / 'assets' / name
-        if path.resolve(strict=True) != path:
-            raise ValueError(f'Linked Nursery resource: {name}')
-        body = path.read_bytes()
-        digest, extension = name.split('.')
-        if hashlib.sha256(body).hexdigest() != digest:
-            raise ValueError(f'Nursery resource hash mismatch: {name}')
-        routes[f'/babyz/assets/{name}'] = (body, ASSET_TYPES[extension], f'"{digest}"', path)
-    return routes
-
-
 def babyz_compression(directory):
     """The prepared gzip and brotli of the page and its text files, when the prepared directory has them in
     http-compression/ (tools/babyz/hosted_nursery.py writes them there); () without them. Damaged ones stop the start,
@@ -230,31 +215,19 @@ def babyz_compression(directory):
     return (CompressionIndex(directory, sidecars, 'babyz'),)
 
 
-def requested_part(header, size):
-    """The first and last byte a Range header asks for of a body of this size, or None for no header, several
-    ranges or one that cannot be met. The whole body is then the answer, which a server may always give."""
-    match = re.fullmatch(r'bytes=(\d*)-(\d*)', header or '')
-    if not match or not (match[1] or match[2]):
-        return None
-    if not match[1]:
-        start, end = max(0, size - int(match[2])), size - 1
-    else:
-        start, end = int(match[1]), min(int(match[2]), size - 1) if match[2] else size - 1
-    return (start, end) if start <= end else None
+def babyz_bundle_compression(directory):
+    if directory is None:
+        return ()
+    sidecars = Path(directory).resolve(strict=True) / 'http-compression'
+    if not (sidecars / 'http-compression.json').is_file():
+        return ()
+    return (CompressionIndex(directory, sidecars, 'babyz-bundle'),)
 
 
-def load_stock_house(directory):
-    """Only the stock build marks its finished page. Private Nursery and saved-baby pages stay separate."""
-    routes = load_babyz_nursery(directory)
-    marker = directory / HOUSE_MARKER
-    if not marker.is_file() or marker.resolve() != directory.resolve() / HOUSE_MARKER:
-        raise ValueError('Expected the stock house from the Babyz asset build')
-    stock_page_digest(routes['/babyz/'][0], marker.read_bytes())
-    return routes
-
-
-def packaged_babyz_house(prepared, chooser, setting):
-    """The image can carry the stock house while still serving a two-game site."""
+def packaged_babyz_house(prepared, chooser, setting=None):
+    """Offer the packaged stock house by default while allowing BABYZ_ENABLED=false to keep a two-game site."""
+    if setting is None:
+        return prepared.babyz_house_root if chooser and prepared is not None else None
     value = setting.strip().lower()
     if value not in ('true', 'false'):
         raise ValueError('BABYZ_ENABLED must be true or false')
@@ -269,9 +242,14 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
                        babyz_house_dir=None, babyz_cache=None):
     if babyz_house_dir and babyz_nursery is not None:
         raise ValueError('Choose one Babyz directory, either the stock house or a prepared Nursery')
+    discovered_babyz_bundle = None
     if babyz_house_dir and base.game_chooser:
         babyz_nursery = load_stock_house(babyz_house_dir)
         compression = (*compression, *babyz_compression(babyz_house_dir))
+        if not getattr(base, 'explicit_babyz_bundle_root', False):
+            discovered_babyz_bundle = resolve_babyz_bundle_root(babyz_house_dir)
+            if discovered_babyz_bundle is not None and not any(index.kind == 'babyz-bundle' for index in compression):
+                compression = (*compression, *babyz_bundle_compression(discovered_babyz_bundle))
         if babyz_cache is not None:
             current = {file.name: body for route, (body, _, _, file) in babyz_nursery.items() if route != '/babyz/'}
             previous = retain_house_assets(babyz_cache, babyz_nursery['/babyz/'][2].strip('"'), current)
@@ -282,25 +260,38 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
     class Handler(base):
         # The SHA-256 of a response body that was verified when the server started (send_verified_file).
         prepared_etag = None
+        if discovered_babyz_bundle is not None:
+            served_babyz_bundle_root = discovered_babyz_bundle
+        _production_version_lock = threading.Lock()
+        _production_versions = None
+
+        @classmethod
+        def game_versions(cls):
+            if releases is None and not babyz_nursery:
+                return super().game_versions()
+            if cls._production_versions is None:
+                with cls._production_version_lock:
+                    if cls._production_versions is None:
+                        if releases is not None:
+                            cls._production_versions = compute_game_versions(
+                                getattr(base, 'served_web_root', WEB_ROOT),
+                                releases=releases,
+                                prepared_runtime=getattr(base, 'served_prepared_runtime', None),
+                                chooser=bool(getattr(base, 'game_chooser', False)),
+                                babyz_routes=babyz_nursery,
+                            )
+                        else:
+                            versions = super().game_versions()
+                            if babyz_nursery and '/babyz/' in babyz_nursery:
+                                versions['babyz'] = babyz_nursery['/babyz/'][2].strip('"')[:20]
+                            cls._production_versions = versions
+            return dict(cls._production_versions)
 
         def entry_page(self, raw):
             page = super().entry_page(raw)
             if not babyz_house_dir or not self.game_chooser or urlsplit(self.path).path != GAMES_PAGE:
                 return page
-            opening, closing = b'<!-- babyz-card -->', b'<!-- /babyz-card -->'
-            if page.count(opening) != 1 or page.count(closing) != 1:
-                return page
-            before, _, rest = page.partition(opening)
-            _, end, after = rest.partition(closing)
-            if not end:
-                return page
-            # Keep the chooser a plain link even before the language catalogue loads.
-            card = (b'<li><a href="/babyz/" data-game="babyz"><span class="tile">'
-                    b'<img src="/babyz/icons/icon-192.png" alt="" width="96" height="96"></span>'
-                    b'<span class="card-heading"><span class="name" id="babyz-name">Babyz Reframed</span>'
-                    b'<span class="play"><span data-i18n="chooser.play">Play in browser</span>'
-                    b'<span aria-hidden="true">&#8599;</span></span></span></a></li>')
-            return before + card + after
+            return with_babyz_card(page)
 
         def is_voice_worker_response(self):
             return (super().is_voice_worker_response() or
@@ -315,8 +306,8 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
         def send_file(self, path, content_type):
             route = urlsplit(self.path).path
             # A bundle file or a kept voice file: served from the startup check of its representations.
-            packet = re.fullmatch(r'/api/native-application/[a-f0-9]{64}\.(?:json|bin)', route) or ODDBALLZ_BUNDLE.fullmatch(route) or route.startswith(KEPT_ROUTES)
-            eligible = (route == PETZ_PAGE or (route in STATIC and route.endswith(('.js', '.css', '.wasm')))
+            packet = re.fullmatch(r'/api/native-application/[a-f0-9]{64}\.(?:json|bin)', route) or ODDBALLZ_BUNDLE.fullmatch(route) or BABYZ_BUNDLE.fullmatch(route) or route.startswith(KEPT_ROUTES)
+            eligible = (route == PETZ_PAGE or (route in STATIC and route.endswith(('.js', '.mjs', '.css', '.wasm')))
                         or (releases is not None and releases.resolve(route) is not None) or packet)
             if route == REVALIDATED[0]:
                 return self.send_revalidated(path.read_bytes(), content_type)
@@ -415,16 +406,17 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
             # <file>?nostore is a bundle file for a loader that keeps its own verified copy (CacheStorage): it
             # falls through to no-store below, so the browser's HTTP cache does not keep a second copy.
             if not parsed.query and (release_file or re.fullmatch(
-                    r'/api/native-application/[a-f0-9]{64}\.(?:json|bin)|/api/oddballz/bundle/[a-f0-9]{64}\.bin', parsed.path)):
+                    r'/api/native-application/[a-f0-9]{64}\.(?:json|bin)|/api/(?:oddballz|babyz)/bundle/[a-f0-9]{64}\.bin', parsed.path)):
                 return 'public, max-age=31536000, immutable', self.prepared_etag or '"' + hashlib.sha256(body).hexdigest() + '"'
             # The help packet changes only with the assets: kept by the browser, revalidated by its hash.
             if not parsed.query and (parsed.path in ('/api/native-help', '/api/oddballz/bundle/manifest.json',
+                                                    '/api/babyz/bundle/manifest.json',
                                                     '/api/petz/backyard-ants/model.json') or parsed.path in REVALIDATED):
                 return 'no-cache', self.prepared_etag or '"' + hashlib.sha256(body).hexdigest() + '"'
             # Stable engine URLs must revalidate across deployments. Hash the
             # actual response, including the materialized language catalog.
-            if parsed.path in (PETZ_PAGE, GAMES_PAGE, ODDBALLZ_PAGE) or (parsed.path in STATIC and
-                    parsed.path.endswith(('.js', '.css', '.wasm', '.ico', '.png'))):
+            if parsed.path in (PETZ_PAGE, PETZ_PLAYER_PAGE, PETZ_IMAGE_PAGE, GAMES_PAGE, ODDBALLZ_PAGE) or (parsed.path in STATIC and
+                    parsed.path.endswith(('.js', '.mjs', '.css', '.wasm', '.ico', '.png', '.jxl'))):
                 return 'no-cache', '"' + hashlib.sha256(body).hexdigest() + '"'
             return 'no-store', None
 
@@ -444,7 +436,7 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
                 path = urlsplit(getattr(self, 'path', '')).path
             except ValueError:
                 path = '<invalid>'
-            if getattr(self, 'command', '') == 'GET' and path == '/api/health' and str(code) == '200':
+            if getattr(self, 'command', '') == 'GET' and path in ('/api/health', '/api/version') and str(code) == '200':
                 return
             logging.getLogger('petz').info('HTTP %s %s %s %s',
                 safe_log_text(getattr(self, 'command', ''), 32), safe_log_text(path, 512),
@@ -641,9 +633,14 @@ def main():
             oddballz_sidecars = args.asset_compression_dir / 'oddballz'
             if oddballz_sidecars.exists() and load_game_chooser():
                 compression.append(CompressionIndex(args.assets_dir / 'oddballz/bundle', oddballz_sidecars, 'oddballz'))
-        packaged = packaged_babyz_house(prepared, load_game_chooser(), os.environ.get('BABYZ_ENABLED', 'false'))
+            babyz_bundle_sidecars = args.asset_compression_dir / 'babyz-bundle'
+            if babyz_bundle_sidecars.exists() and load_game_chooser() and load_babyz_enabled():
+                compression.append(CompressionIndex(args.assets_dir / 'babyz/bundle', babyz_bundle_sidecars, 'babyz-bundle'))
+        raw_babyz = raw_babyz_enabled()
+        mounted_babyz = bool(args.babyz_house_dir or args.babyz_nursery_dir)
+        packaged = None if raw_babyz is None and mounted_babyz else packaged_babyz_house(prepared, load_game_chooser(), raw_babyz)
         if packaged:
-            if args.babyz_house_dir or args.babyz_nursery_dir:
+            if mounted_babyz:
                 raise ValueError('Choose BABYZ_ENABLED or a mounted Babyz directory')
             if args.asset_compression_dir:
                 compression.append(CompressionIndex(packaged, args.asset_compression_dir / 'babyz', 'babyz'))

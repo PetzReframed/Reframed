@@ -215,7 +215,7 @@ stays `Area::GetWorldBoundary` (the module's misspelled `GetWorldBoundry`
   (`Sprite_DayToCloudy_Salon`, built inline). **KillTempAlpo** deletes
   `+c74`, `+c78` (never assigned), the windows, the weather, the Sponge, the
   Towel and the cloud, wherever they are (see
-  [quirks](../original-game/quirks.md#the-salon-throws-away-a-carried-sponge-or-towel)).
+  [quirks](../original-game/quirks-world-and-interface.md#the-salon-throws-away-a-carried-sponge-or-towel)).
 - **RealGoToArea:** `Area::RealGoToArea`, then a `Sprite_Shower` (a plain
   0x20-byte object, table `9080`) with its five parts; the session IDs are
   drawn in push order (tub 1000, handle 4000, bubbles 1000, suds 4000, head
@@ -224,7 +224,7 @@ stays `Area::GetWorldBoundary` (the module's misspelled `GetWorldBoundry`
 - **RealFillOnce(mode, explicit):** builds the fill rectangle, then for mode 0
   or 2 the Wood Cat Brush at a random point; the second argument is not read.
 - **RunUpdate:** Shell `+1` is set to 1 (see
-  [quirks](../original-game/quirks.md#the-salon-sets-the-shell-flag-every-other-scene-clears)),
+  [quirks](../original-game/quirks-world-and-interface.md#the-salon-sets-the-shell-flag-every-other-scene-clears)),
   `Area::RunUpdate`, then the Family Room's weather logic with the Salon's
   sprites (day and night, the cloud transition `+9c0`), the shower update and
   a pet scan whose result nothing reads.
@@ -257,7 +257,7 @@ Petz 5Filmstrip subclass `7984/7960`.
   `Salon.env`). A press anywhere in the fixed box `[0,300)×[0,300)` turns
   the water on while it is off and settled (stage 0), or off while it runs
   (stage 4) (see
-  [quirks](../original-game/quirks.md#the-shower-answers-a-press-anywhere-in-the-corner)).
+  [quirks](../original-game/quirks-world-and-interface.md#the-shower-answers-a-press-anywhere-in-the-corner)).
   Stage 1 plays `StartA` and `FoamA` with shower sound 2 (`ENVSALON_SHOWER`,
   up to three times on its first frame), stage 2 `CycleA` and `FoamB`, stage
   3 `EndA`, stage 4 a 10% `DripA` and a 10% `BubbleA` whenever each strip has
@@ -269,7 +269,7 @@ Petz 5Filmstrip subclass `7984/7960`.
   last in the registry: on the tub ledge the tub goes to layer 150 and the
   Case to 250, otherwise the tub to 50 and the Case to 0 (10000 while the
   Case holds a sprite) (see
-  [quirks](../original-game/quirks.md#the-tub-front-moves-the-suitcase-for-whoever-is-last)).
+  [quirks](../original-game/quirks-world-and-interface.md#the-tub-front-moves-the-suitcase-for-whoever-is-last)).
 
 **Port additions.** The Salon's deleting head (`10005860` -> `100043f0`,
 destructor `10004430`) is routed in `native-area-head-deletion.js`: it deletes
@@ -548,7 +548,7 @@ foley 1 and deletes itself (`+6c(1)`).
 
 `PutOnNearestEmptySlot` skips garments of a worn category and the type 17
 combinations described in
-[quirks](../original-game/quirks.md#dressing-picks-the-nearest-garment-ball-in-3d-with-sticky-exclusions);
+[quirks](../original-game/quirks-world-and-interface.md#dressing-picks-the-nearest-garment-ball-in-3d-with-sticky-exclusions);
 for the rest it measures `XBallz::HitTestDistance` (`457fd0`, BallState
 `+31b8`) from the garment's first ball (ClothingInfo `+18`: `427e40` flat,
 `428b20` added) to the drop point and keeps the nearest. While a type 5 or 6

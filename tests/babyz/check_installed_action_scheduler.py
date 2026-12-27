@@ -129,6 +129,18 @@ class InstalledActionSchedulerTests(unittest.TestCase):
                          [("mov", "al, byte ptr [edx + 0x20]"), ("push", "1"), ("call", "dword ptr [edx + 0x2c]"),
                           ("push", "3"), ("call", "dword ptr [edx + 0x5c]")])
 
+    def test_completed_landing_clears_even_a_close_character_before_resuming(self):
+        # The proximity scan can set the smart pointer at +0x47bc. Empty queue bit 0
+        # detaches it and clears the pointer's sprite (+0xc) before the resume gate.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x664), 0x53d930)
+        self.assertEqual(self.at(0x53ced9, 0x53cefb, 0x53d0be, 0x53d0c3, 0x53d0d6, 0x53d0f4, 0x53d101),
+                         [("call", "dword ptr [eax + 0x664]"), ("add", "ecx, 0x47bc"), ("and", "eax, 1"),
+                          ("je", "0x53d198"), ("mov", "edx, dword ptr [ecx + 0x47c8]"),
+                          ("mov", "dword ptr [ebp - 0x94], 0"), ("add", "ecx, 0x47bc")])
+        self.assertEqual(self.at(0x53d14c, 0x53d152, 0x53d1a5, 0x53d1b3, 0x53d1be),
+                         [("mov", "edx, dword ptr [ebp - 0x94]"), ("mov", "dword ptr [ecx + 0xc], edx"),
+                          ("mov", "ecx, dword ptr [eax + 0x47c8]"), ("sete", "dl"), ("je", "0x53d1eb")])
+
     def test_resumed_processing_deletes_goals_marked_when_they_started(self):
         self.assertEqual(self.at(0x5acb47, 0x5acb52, 0x5acb54, 0x5acb5e, 0x5acb69),
                          [("mov", "dl, byte ptr [eax + ecx + 0x15c]"), ("push", "1"), ("push", "0"),
@@ -343,6 +355,28 @@ class InstalledActionSchedulerTests(unittest.TestCase):
                           ("mov", "dword ptr [eax + 0x158], edx"), ("mov", "dword ptr [ecx + 0x34], 0"),
                           ("call", "dword ptr [eax + 0x14]"), ("mov", "dword ptr [ecx + 0x34], 5"),
                           ("mov", "dword ptr [edx + 0x34], 5")])
+
+    def test_pause_cue_25_can_ask_for_the_player_after_a_script_pop(self):
+        # All three pauses can insert this cue before the eyelid action and the next sit.
+        sources = [source for source in (self.scp, *self.children.values()) if 48 in source.actions]
+        self.assertTrue(sources)
+        for source in sources:
+            self.assertEqual(len(source.actions[48].scripts), 3)
+            for offset in source.actions[48].scripts:
+                ops = [(op.command, op.arguments) for op in source.scripts[offset].instructions]
+                cue = ops.index(("cueCode1", (25,)))
+                self.assertEqual(ops[cue - 2:cue + 3],
+                                 [("startBlockChance1", (30,)), ("startBlockChance1", (50,)), ("cueCode1", (25,)),
+                                  ("endBlock0", ()), ("playAction2", (12, 1))])
+        # BabySprite::PopScript asks for the urgency of drama variable 0, then tests percentChance.
+        self.assertEqual(self.at(0x588a75, 0x588a7f, 0x588a84, 0x588a90, 0x588a92, 0x588a97, 0x588a9d,
+                                 0x588aab, 0x588ab8),
+                         [("call", "0x4dd52c"), ("push", "0x19"), ("call", "0x4d4774"), ("je", "0x588ace"),
+                          ("push", "0"), ("add", "ecx, 0x75c8"), ("call", "0x453851"),
+                          ("call", "dword ptr [eax + 0x394]"), ("je", "0x588ace")])
+        self.assertEqual(self.at(0x588aba, 0x588abc, 0x588abe, 0x588ac8),
+                         [("push", "0"), ("push", "-1"), ("push", "0x1f"), ("call", "dword ptr [edx + 0x5ac]")])
+        self.assertEqual(self.slot(BABY_VTABLE, 0x5ac), 0x4351e4)
 
     def test_filters_answer_only_their_search_contexts(self):
         for address, context in ((0x542d82, 3), (0x54386e, 0), (0x543f2c, 3), (0x544548, 0), (0x546316, 3),

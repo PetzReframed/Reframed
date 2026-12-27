@@ -340,7 +340,7 @@ export function modelDrawSequence(model, projected, { frame = 0, ballOrder = nul
   return shapes;
 }
 
-export function drawModel(ctx, model, { time, angle, scale, x, y, centered = false, ballImages = null, eyeImages = null, ballSurfaces = null, lineSurfaces = null, whiskerSurfaces = null, frame = null, ballOrder = null }) {
+export function drawModel(ctx, model, { time, angle, scale, x, y, centered = false, shadow = true, ballImages = null, eyeImages = null, ballSurfaces = null, lineSurfaces = null, whiskerSurfaces = null, frame = null, ballOrder = null }) {
   validateAddedActivityFrames(model);
   if (model.frameAddedActivity !== undefined && (frame === null ? model.frames.length !== 1 :
       !Number.isInteger(frame) || frame < 0 || frame >= model.frames.length)) {
@@ -385,10 +385,12 @@ export function drawModel(ctx, model, { time, angle, scale, x, y, centered = fal
     }
   }
   ctx.save();
-  ctx.fillStyle = "#24331f30";
-  ctx.beginPath();
-  ctx.ellipse(centered ? bounds.x : x, y + 3, Math.max(35, (right - left) * 0.45), 13, 0, 0, Math.PI * 2);
-  ctx.fill();
+  if (shadow) {
+    ctx.fillStyle = "#24331f30";
+    ctx.beginPath();
+    ctx.ellipse(centered ? bounds.x : x, y + 3, Math.max(35, (right - left) * 0.45), 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.translate(x, y - originBottom);
   for (const shape of shapes) {
     if (shape.kind === "line") {
@@ -481,6 +483,7 @@ export function drawModel(ctx, model, { time, angle, scale, x, y, centered = fal
           ctx.restore();
           continue;
         }
+        if (tip.whiskerTransparent) continue;
         ctx.strokeStyle = tip.color;
         ctx.lineWidth = 1;
         ctx.lineCap = "butt";

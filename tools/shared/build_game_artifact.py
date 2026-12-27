@@ -55,8 +55,8 @@ def package(files, commit, out, *, with_breed_validator=False):
     required.update(MOD_VALIDATOR_FILES)
     if not required <= selected.keys():
         raise ValueError('Incomplete engine source tree: ' + ', '.join(sorted(required-selected.keys())))
-    if not any(re.fullmatch(r'web/content/changelog/\d{4}-\d{2}-\d{2}\.json', name) for name in selected):
-        raise ValueError('Incomplete engine source tree: web/content/changelog/YYYY-MM-DD.json')
+    if not any(re.fullmatch(r'web/content/changelog/\d{4}-\d{2}-\d{2}(?:-pr-[1-9]\d*)?\.json', name) for name in selected):
+        raise ValueError('Incomplete engine source tree: web/content/changelog/YYYY-MM-DD[-pr-<number>].json')
     digest = lambda data: hashlib.sha256(data).hexdigest()
     inventory = [{'path': name, 'bytes': len(data), 'sha256': digest(data)} for name, data in sorted(selected.items())]
     selected['engine-files.json'] = (json.dumps({'sourceCommit': commit, 'files': inventory}, sort_keys=True, indent=2)+'\n').encode()

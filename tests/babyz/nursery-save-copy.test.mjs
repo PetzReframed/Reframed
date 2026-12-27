@@ -74,8 +74,13 @@ test("the complete record walk locates only the first baby's care, speech, wardr
     }
   }
   const different = savedBabyLayout(fullBaby({matchingCaches: false}));
-  assert.deepEqual(different, {wordsAt: wordsAt + 1, spotLists: spotLists + 1, traitZero: expected.traitZero, attitudes,
-    initialFatness: 50, dislikedFoods: [112]});
+  // An extra CR in the second cache shifts the slots and remembered names by one.
+  assert.deepEqual(different, {...expected, wardrobeAt: [records + 1, names + 1], wordsAt: wordsAt + 1, spotLists: spotLists + 1});
+  const unknown = fullBaby({matchingCaches: false, editBody(body) {
+    body[Buffer.from(body).indexOf("[Texture List]", records - 24 - 0x435)] = 0x21;
+    return body;
+  }});
+  assert.equal(savedBabyLayout(unknown).wardrobeAt, undefined);
 });
 
 test("out-of-range preferences leave the house defaults and current favorite intact", () => {
@@ -203,6 +208,23 @@ test("a checked file with unknown, truncated or excessive records grants no edit
   const damaged = fullBaby();
   damaged[0x445] ^= 1;
   assert.throws(() => savedBabyLayout(damaged), /body checksum/);
+});
+
+test("shortening a name clears its old letters but keeps the bytes after the old terminator", () => {
+  const {original, name} = authoredSave();
+  const short = name.slice(0, 1), end = 2 + name.length;
+  const shortened = renameBabySave(original, short);
+  assert.equal(readBabySave(shortened), short);
+  assert.ok(shortened.subarray(2 + short.length, end + 1).every(byte => byte === 0));
+  assert.deepEqual(shortened.subarray(end + 1, 0x31c), new Uint8Array(original.subarray(end + 1, 0x31c)));
+
+  // Earlier versions wrote just the new terminator and left the last letters in place.
+  const legacy = new Uint8Array(original);
+  legacy[2 + short.length] = 0;
+  new DataView(legacy.buffer).setUint16(0x31c, babySaveHeaderSum(legacy), true);
+  assert.deepEqual(renameBabySave(original, short, {restoring: legacy}), legacy);
+  legacy[end + 1] ^= 1;
+  assert.deepEqual(renameBabySave(original, short, {restoring: legacy}), shortened);
 });
 
 test("exports a renamed native copy and preserves opaque fields and portraits", () => {

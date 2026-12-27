@@ -5,7 +5,8 @@
 What is verified about the player backup (File > Back Up... and Restore...), the files for another game that the
 Backup window makes instead, the two icons of the menu bar, the
 backup reminder, frame pictures in a backup, and the storage failures a backup recovers from. The feature is described in
-[backup and restore](../interface/backup-and-restore.md). Unless a section says otherwise, the browser checks run
+[backup and restore](../interface/backup-and-restore.md); Babyz backup checks
+are in [Babyz storage](../babyz/storage.md#checks). Unless a section says otherwise, the browser checks run
 the production page in headless Edge with their own server and fresh profiles and make their own pets and files;
 they are Chromium only.
 
@@ -168,7 +169,7 @@ two rows leave the stage 720 pixels tall). In the phone zoom check a tap after t
 the game's cursor when a pet has walked into the room; the tap lands on the same point of the picture with and
 without the icons, so this is a property of that check, not of the icons.
 
-**Oddballz's download icon** ([the Oddballz menu bar](../oddballz/page-and-storage.md#the-chooser-and-the-oddballz-page)).
+**Oddballz's download icon** ([the Oddballz menu bar](../oddballz/page-and-dialogs.md#the-chooser-and-the-oddballz-page)).
 `tests/petz/browser-application-menu-platform.test.mjs` checks that a main bar given `backUpNow` instead of
 `playerFiles` has the download icon alone, named by the game's label, whose press is the game's, and that its File
 menu gets none of the rows `playerFiles` brings. `tests/oddballz/oddballz-menubar.test.mjs` checks that Oddballz's
@@ -177,8 +178,7 @@ titled "Download a backup of your Oddballz", disabled, busy and named "Backing u
 meanwhile making no other, the keyboard's focus given back, and no download icon on a page without Back Up....
 `tests/oddballz/oddballz-backup-page.test.mjs` checks the press itself: Back Up...'s backup downloaded at once,
 Back Up...'s window offering the made file when `navigator.userActivation` reports an expired activation, whose
-Download then starts it, a failure said as Back Up... says it, and nothing made while Back Up... is greyed. Node
-component tests only, not run when written. No browser check presses Oddballz's icon.
+Download then starts it, a failure said as Back Up... says it, and nothing made while Back Up... is greyed. Node component tests only. No browser check presses Oddballz's icon.
 
 ```
 node --test tests/petz/browser-application-menu-platform.test.mjs tests/oddballz/oddballz-menubar.test.mjs tests/oddballz/oddballz-backup-page.test.mjs
@@ -190,10 +190,7 @@ The window that replaced the hourly notice
 ([what it does](../interface/backup-and-restore.md#the-backup-reminder),
 [the window](../interface/backup-and-restore.md#the-backup-reminder-window)).
 
-The reminder was first written with a timer of the page; in that form the Node groups below and the browser check
-passed on both runtimes. The countdown was then changed to carry on across restarts (a stamp kept in storage),
-which changed the module, its tests and four browser checks. **No run of the kept countdown is recorded**; the
-descriptions below are of the tests as written.
+The reminder was first written with a timer of the page, then changed to carry its countdown across restarts using a stored timestamp in Petz 5 and Oddballz.
 
 `tests/shared/browser-backup-reminder.test.mjs` (on a small model of a
 page) covers the shared module: the countdown on an injected time of day (the
@@ -335,10 +332,9 @@ Restore button outside the File menu.
 
 What is checked of the Backup window's **Make files for:** and of the files it makes for an original game
 ([Petz 5's choice](../petz/interface/file-storage.md#make-files-for-the-game-a-download-is-made-for),
-[the files for the original Oddballz](../oddballz/page-and-storage.md#files-for-the-original-oddballz)). Written with the
-three choices and not run by their writer:
+[the files for the original Oddballz](../oddballz/storage.md#files-for-the-original-oddballz)):
 
-- `tests/shared/browser-game-files.test.mjs`: the choice both games share (the default kept as no key, a kept value
+- `tests/shared/browser-game-files.test.mjs`: the choice Petz 5 and Oddballz share (the default kept as no key, a kept value
   that is no target read as the default, a storage that refuses), its classic drop-down in the game's words, a set of
   files (stored members and no `backup.json`, two names that Windows takes for one refused, what is left out named and
   then counted, no file when nothing was put in) and the window's lines.
@@ -352,18 +348,17 @@ three choices and not run by their writer:
   Petz 4 breed left out, and every kind left out with its sentence. Also: no file when nothing can be given, a GIF photo
   without the page's decoder, a local file that cannot be read, two pets under one name.
 - `tests/oddballz/oddballz-original-files.test.mjs`, the Original test of `tests/oddballz/oddballz-backup-page.test.mjs`
-  and its row in `tests/oddballz/oddballz-kept-settings.test.mjs` ([what they cover](../oddballz/page-and-storage.md#files-for-the-original-oddballz)).
+  and its row in `tests/oddballz/oddballz-kept-settings.test.mjs` ([what they cover](../oddballz/storage.md#files-for-the-original-oddballz)).
 - Brought to the three choices: `tests/petz/browser-player-transfer-panel.test.mjs` (the options and the default), the
   breed inventory rows of `tests/petz/browser-container-form.test.mjs` and `tests/petz/custom-breed-file.test.mjs`
   (`petz4`).
-- Browser checks, changed and not run: `tests/petz/check_browser_file_transfer_menu.py` downloads the files for the
+- Browser checks: `tests/petz/check_browser_file_transfer_menu.py` downloads the files for the
   original Petz 5 (the male cat's file and the photo in their folders, no `backup.json`) before those for Petz 4, then
   chooses Reframed again. `tests/petz/check_browser_local_files.py` sees the three choices, Ignore errors greyed for
   Petz 5 and the skin downloaded as it is. The Oddballz step `local_files_backup` of
   `tests/oddballz/check_browser_oddballz_playpen.py` downloads the Original files.
 
-Not established: that the original Petz 5 or the original Oddballz takes any of these files. No browser run of the
-choice is recorded.
+Not established: that the original Petz 5 or the original Oddballz takes any of these files.
 
 ## Frame pictures in the player backup
 
@@ -544,7 +539,3 @@ Chromium through `check_browser_file_backup.py`.
     saves again after the page's path changed.
   - Not covered: another origin (another host name or port, or a Home Screen app on an iPhone). A check would back up
     at one origin and restore at a second one served by the same server.
-
-## Bugs
-
-- [The game could not close after the Editor was used](../petz/engine/bugs/port/close-after-editor-use-failed.md) (port): The Editor SurfaceMap's destructor route was missing.

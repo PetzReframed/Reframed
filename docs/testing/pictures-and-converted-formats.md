@@ -242,7 +242,7 @@ four codec files and the two notices have their STATIC routes, and the server se
 The measurements in [JPEG XL pictures](../formats/jpeg-xl-pictures.md#measurements) were made with scripts that are
 not tracked.
 
-Not covered: Firefox, Safari and mobile WebKit; the bridge under Node 24 on Linux; a `.jxl` saved by an actual paint
+Not covered: Firefox, Safari and mobile WebKit; a `.jxl` saved by an actual paint
 program.
 
 ## The source tree read in memory
@@ -648,8 +648,6 @@ No run is recorded of the last test of `tests/petz/browser-picture-keep.test.mjs
 unpack fails for the codec's reasons is answered `store`, not `stored`, and Back Up asks to try again).
 
 ## Tree sounds as FLAC
-
-No run of these tests is recorded; the files were only checked for syntax.
 
 `python -m unittest tests.petz.test_assets_sounds_flac` (`tools/petz/assets/sounds_flac.py`,
 [asset layout](../formats/asset-layout.md#sounds)). Every sound is made by the test; the streams are the project's own

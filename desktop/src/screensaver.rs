@@ -2,8 +2,8 @@
 use axum::{http::{HeaderMap, StatusCode}, routing::post, Router};
 use std::{env, fs, io::{self, Read, Write}, net::TcpStream, os::windows::process::CommandExt,
           path::{Path, PathBuf}, process::Command, time::Duration};
+use crate::dialog;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
-use tauri_plugin_dialog::DialogExt;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode { Show, Preview(isize), Settings }
@@ -74,7 +74,7 @@ fn options() -> io::Result<()> {
 }
 
 fn report(app: &AppHandle, error: impl std::fmt::Display) {
-    app.dialog().message(error.to_string()).title("Petz Reframed Screen Saver").show(|_| {});
+    dialog::notify(app, "Petz Reframed Screen Saver", error.to_string());
 }
 
 // The menu and Windows /s share the running game's controller and profile.
@@ -166,7 +166,7 @@ pub fn build_window(app: &AppHandle, mode: Mode, parent: Option<tauri::webview::
     let owner = app.clone();
     let mut window = WebviewWindowBuilder::new(app, name, WebviewUrl::External(url))
         .incognito(incognito)
-        .title("Petz Reframed Screen Saver").initialization_script("window.__REFRAMED_DESKTOP__=true;window.__REFRAMED_DESKTOP_PETZ__=true;window.__REFRAMED_DESKTOP_RESOURCES__=true;window.__REFRAMED_PETZ_SAVER_WINDOW__=true;")
+        .title("Petz Reframed Screen Saver").initialization_script("window.__REFRAMED_DESKTOP__=true;window.__REFRAMED_DESKTOP_PETZ__=true;window.__REFRAMED_DESKTOP_RESOURCES__=true;window.__REFRAMED_PETZ_SAVER_WINDOW__=true;window.addEventListener('contextmenu',event=>event.preventDefault(),true);")
         .on_navigation(move |url| {
             if url.scheme() != "http" || url.host_str() != Some("127.0.0.1") || url.port() != Some(47551) { return false; }
             if url.path() == "/__desktop/close" {

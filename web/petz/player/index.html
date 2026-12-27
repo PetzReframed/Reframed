@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0055e6">
+  <title>Petz Player · Reframed</title>
+  <link rel="icon" type="image/png" href="/petz/player/icon.png">
+  <link rel="stylesheet" href="/shared/xp-window.css">
+  <link rel="stylesheet" href="/petz/player/style.css">
+  <script type="module" src="/petz/player/generator.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <img src="/petz/player/icon.png" width="24" height="24" alt="">
+      <h1>Petz Player</h1>
+      <a href="/" title="Back to Reframed" aria-label="Back to Reframed">
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+          <path d="M2 2L12 12M12 2L2 12" stroke="currentColor" stroke-width="3"/>
+        </svg>
+      </a>
+    </header>
+    <div class="workspace">
+      <section class="options">
+        <h2>Your pet <span>Petz&nbsp;4, Petz&nbsp;5 or Reframed</span></h2>
+        <label id="drop">
+          <input id="pet" type="file" accept=".pet">
+          <strong id="filename">Choose a .pet file…</strong>
+          <span id="drop-hint">or drag one here</span>
+        </label>
+        <details id="hex">
+          <summary>Hex options <span>Breed, palette &amp; textures</span></summary>
+          <div class="file">
+            <label class="button">Breed…<input id="breed" type="file" accept=".cat,.dog,.bunny,.pig"></label>
+            <span>.cat, .dog, .bunny or .pig</span>
+            <button type="button" aria-label="Remove breed" hidden>×</button>
+          </div>
+          <div class="file">
+            <label class="button">Palette…<input id="palette" type="file" accept=".bmp"></label>
+            <span>256-color BMP</span>
+            <button type="button" aria-label="Remove palette" hidden>×</button>
+          </div>
+          <div class="file">
+            <label class="button">Textures…<input id="textures" type="file" accept=".bmp" multiple></label>
+            <span>One or more BMP files</span>
+            <button type="button" aria-label="Remove textures" hidden>×</button>
+          </div>
+          <p>To replace a texture, choose a BMP with the same filename as the one in [Texture List].</p>
+          <label><input type="checkbox" id="irises"> Use iris textures</label>
+          <label><input type="checkbox" id="transparent"> Make color 253 transparent</label>
+          <button type="button" id="reset-hex" disabled>Reset hex options</button>
+        </details>
+        <fieldset id="size">
+          <legend>Player size</legend>
+          <label><input type="radio" name="size" value="200"><span>200 px</span></label>
+          <label><input type="radio" name="size" value="300"><span>300 px</span></label>
+          <label><input type="radio" name="size" value="400" checked><span>400 px</span></label>
+          <label><input type="radio" name="size" value="500"><span>500 px</span></label>
+          <label><input type="radio" name="size" value="600"><span>600 px</span></label>
+        </fieldset>
+        <fieldset id="interactions">
+          <legend>Visitors can</legend>
+          <label><input type="checkbox" id="petting" checked>Stroke your pet</label>
+          <label><input type="checkbox" id="pickup" checked>Pick up your pet</label>
+        </fieldset>
+        <fieldset id="toys">
+          <legend>Toyz</legend>
+          <label><input type="checkbox" name="toy" value="0" checked>Star ball</label>
+          <label><input type="checkbox" name="toy" value="1" checked>Yarn ball</label>
+          <label><input type="checkbox" name="toy" value="2" checked>Milk bottle</label>
+          <label><input type="checkbox" name="toy" value="3">Bone</label>
+          <label><input type="checkbox" name="toy" value="4">Tennis ball</label>
+          <label><input type="checkbox" name="toy" value="5">Soccer ball</label>
+          <label><input type="checkbox" name="toy" value="6">Flying disk</label>
+          <label><input type="checkbox" name="toy" value="7">Red feather</label>
+          <label><input type="checkbox" name="toy" value="8">Wool chew doll</label>
+        </fieldset>
+        <fieldset id="design">
+          <legend>Appearance</legend>
+          <label for="frame">Frame</label>
+          <select id="frame">
+            <option value="none">None</option>
+            <option value="line">Thin border</option>
+            <option value="3.1">Windows 3.1</option>
+            <option value="95">Windows 95</option>
+            <option value="98">Windows 98</option>
+            <option value="xp">Windows XP</option>
+            <option value="vista">Windows Vista</option>
+            <option value="7">Windows 7</option>
+          </select>
+          <div class="colors" id="bar-colors" hidden>
+            <label>Left <input id="left" type="color" value="#000080" aria-label="Left title bar color"></label>
+            <label>Right <input id="right" type="color" value="#1084d0" aria-label="Right title bar color"></label>
+          </div>
+          <label for="caption">Caption</label>
+          <input id="caption" type="text" maxlength="64" autocomplete="off" placeholder="Optional">
+          <div class="colors" id="caption-colors" hidden>
+            <label>Text <input id="text" type="color" value="#ffffff"></label>
+            <label>Outline <input id="outline" type="color" value="#15264a"></label>
+          </div>
+          <label for="background">Background</label>
+          <select id="background">
+            <option value="sky">Sky blue</option>
+            <option value="tile">Playpen wallpaper</option>
+            <option value="daily">New wallpaper each day</option>
+            <option value="solid">Solid color</option>
+            <option value="clear">Transparent</option>
+            <option value="photo">My picture</option>
+          </select>
+          <select id="wallpaper" aria-label="Playpen wallpaper" hidden></select>
+          <input id="color" type="color" value="#d3e7ff" aria-label="Background color" hidden>
+          <div id="picture" hidden>
+            <label class="button">Choose a picture…<input id="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+            <button type="button" id="clear" hidden>Remove</button>
+          </div>
+          <p id="photo-status" role="status"></p>
+          <label for="linkMode">Link</label>
+          <select id="linkMode">
+            <option value="https://reframed.petzonline.party/tools/petz-player/">Petz Player</option>
+            <option value="https://reframed.petzonline.party/">Reframed</option>
+            <option value="custom">Custom site</option>
+            <option value="">No link</option>
+          </select>
+          <input id="linkUrl" type="url" aria-label="Website address" aria-describedby="linkHint"
+            placeholder="https://example.com" autocomplete="off" spellcheck="false" hidden>
+          <p id="linkHint" class="error" role="status" hidden></p>
+          <label><input type="checkbox" id="showPause" checked>Show pause button</label>
+        </fieldset>
+        <fieldset id="lettering">
+          <legend>Pet label</legend>
+          <label for="petName">Name</label>
+          <input id="petName" type="text" maxlength="64" autocomplete="off" placeholder="Optional">
+          <select id="nameSize" aria-label="Name size" data-number></select>
+          <input id="nameColor" type="color" value="#ffffff" aria-label="Name color" title="Name color">
+          <label for="credit">Credit</label>
+          <input id="credit" type="text" maxlength="96" autocomplete="off" placeholder="Optional">
+          <select id="creditSize" aria-label="Credit size" data-number></select>
+          <input id="creditColor" type="color" value="#ffffff" aria-label="Credit color" title="Credit color">
+          <details>
+            <summary>Text options</summary>
+            <div class="type-options">
+              <label for="font">Font</label>
+              <select id="font">
+                <option>Tahoma</option>
+                <option>Arial</option>
+                <option>Comic Sans MS</option>
+                <option>Georgia</option>
+                <option>Trebuchet MS</option>
+                <option>Verdana</option>
+              </select>
+              <div class="row">
+                <label><input type="checkbox" id="bold" checked>Bold</label>
+                <label><input type="checkbox" id="italic">Italic</label>
+              </div>
+              <label for="stroke">Outline</label>
+              <div class="row">
+                <select id="stroke" data-number>
+                  <option value="0">None</option>
+                  <option value="1">1 px</option>
+                  <option value="2" selected>2 px</option>
+                  <option value="3">3 px</option>
+                </select>
+                <input id="labelOutline" type="color" value="#000000" aria-label="Label outline color" title="Outline color">
+              </div>
+              <label for="position">Position</label>
+              <select id="position">
+                <option value="bottom center">Bottom center</option>
+                <option value="bottom left">Bottom left</option>
+                <option value="bottom right">Bottom right</option>
+                <option value="top center">Top center</option>
+                <option value="top left">Top left</option>
+                <option value="top right">Top right</option>
+              </select>
+            </div>
+          </details>
+        </fieldset>
+      </section>
+      <section class="preview">
+        <h2>Preview <span id="dimensions"></span></h2>
+        <div id="stage">
+          <p id="status" role="status">No pet selected</p>
+          <div id="player"></div>
+        </div>
+        <p id="notice" role="status" hidden></p>
+        <ul id="hint" hidden>
+          <li>Tap the ground to call your pet.</li>
+          <li id="petting-hint">Drag the hand to stroke your pet.</li>
+          <li id="pickup-hint">Press and hold to pick up your pet.</li>
+          <li id="toy-hint">Tap a toy or flick it across the pen.</li>
+          <li id="milk-hint">Hold the bottle to your pet’s mouth.</li>
+          <li id="disk-hint" hidden>Throw the disk out of the pen and it’ll fly back.</li>
+        </ul>
+      </section>
+    </div>
+    <section class="export">
+      <h2>Add to your website</h2>
+      <p>Paste the code into an HTML block that allows scripts and iframes.</p>
+      <p id="exportLinkError" class="error" hidden>Enter a website address under Custom site or choose No link to enable copying and downloading.</p>
+      <div class="row">
+        <button type="button" id="copy" disabled>Copy HTML</button>
+        <button type="button" id="download" disabled>Download for offline play</button>
+      </div>
+      <details id="embed" hidden>
+        <summary>Show HTML</summary>
+        <textarea readonly spellcheck="false" aria-label="HTML for your website" rows="4"></textarea>
+      </details>
+      <details>
+        <summary>About Petz Player</summary>
+        <p>Visitors can copy the player, including your text, your pet’s markings, textures and background. Your .pet file, family tree and original hex files stay on your device.</p>
+        <p>Petz Player doesn’t support clothes or sound.</p>
+      </details>
+    </section>
+    <footer>
+      <a href="/">Back to Reframed</a>
+      <output id="result" role="status"></output>
+    </footer>
+  </main>
+</body>
+</html>

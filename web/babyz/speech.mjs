@@ -66,7 +66,7 @@ export function initialWordStrength(concept, first) {
 
 // InitBabyTalkWordMemory (0x44d9c6) fills only an empty list. A nonempty save may
 // have no match for some of this dictionary's talk words (see storage-page.mjs).
-export function speechMemory(dictionary, stored) {
+export function speechMemory(dictionary, stored, learnObjectWord) {
   const recalled = stored?.wordStrengths !== undefined;
   const known = JSON.parse(stored?.wordStrengths ?? stored?.wordStrengthChanges ?? "[]");
   const strengths = new Map(known.map(([id, , strength]) => [id, strength]));
@@ -93,7 +93,20 @@ export function speechMemory(dictionary, stored) {
     // same alternatives so practice changes what the baby says next.
     concepts.set(concept, {entries, alternatives});
   }
-  return {heard, concepts};
+  // A lesson can already point at this list. Keep that reference and the dictionary's tie order.
+  function objectWord(concept) {
+    const added = learnObjectWord(concept);
+    if (!added) return;
+    const {alternatives, entries} = concepts.get(concept);
+    const words = new Map(alternatives.map(word => [word.id, word]));
+    for (const [id, phonemes, strength] of added) words.set(id, {id, phonemes, strength});
+    alternatives.length = 0;
+    for (const entry of entries) {
+      for (const [id] of entry.talk) if (words.has(id)) alternatives.push(words.get(id));
+    }
+    return true;
+  }
+  return {heard, concepts, objectWord: learnObjectWord && objectWord};
 }
 
 // TrainBabyTalkWordForConcept (0x44df3f) changes every pronunciation of this concept.
@@ -136,8 +149,9 @@ function wordForConcept(phrase, vary, random) {
 
 // BabyGoalTalkAboutSprite's filter needs a positive strength (0x54ebbc–0x54ecc1).
 // A direct offer bypasses the filter and the plan itself only needs a pronunciation.
-export function topicWord(words, concept, minimum = 1) {
-  const word = wordForConcept(words?.concepts.get(concept), false);
+// Supply the random draw for a varied pronunciation, as in BabyPlanPoop (0x572fa2).
+export function topicWord(words, concept, minimum = 1, random = null) {
+  const word = wordForConcept(words?.concepts.get(concept), Boolean(random), random);
   return word?.strength >= minimum ? word : null;
 }
 

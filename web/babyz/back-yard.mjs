@@ -142,23 +142,55 @@ export function bindBackYard(scene, clock = globalThis) {
   // The game's count runs in every room, and only the room the player is in runs its update (Oberon::Run,
   // VA 0x5f3287). Leaving the yard stops its recordings at once (DownloadArea::RealExitArea, VA 0x689bb1,
   // CDxSound::StopAll, VA 0x457a71), and the yard keeps its birds, machines and dog as they are for the next entry.
-  let now = 0, away = false;
-  function step() {
-    clock.setTimeout(step, UPDATE);
-    now++;
+  function quiet() {
+    sounding.clear();
+    scene.dispatchEvent(new Event("babyz-back-yard-quiet", {bubbles: true}));
+  }
+  let away = Boolean(scene.closest("[hidden]"));
+  function travel() {
     const hidden = Boolean(scene.closest("[hidden]"));
     if (hidden && !away) {
       visits?.leave();
-      sounding.clear();
-      scene.dispatchEvent(new Event("babyz-back-yard-quiet", {bubbles: true}));
+      quiet();
     }
     away = hidden;
-    if (!hidden) {
-      visits?.update(now);
-      lookAround(yard, now, draw, play, push);
-    }
   }
-  clock.setTimeout(step, UPDATE);
+  function step(frame) {
+    if (away) return;
+    visits?.update(frame);
+    lookAround(yard, frame, draw, play, push);
+  }
+
+  // The house supplies its shell count, including the phase carried from a previous group. Its first baby
+  // can start after the yard binds. A standalone room has storage controls too, but runs its own timer.
+  const doc = scene.ownerDocument;
+  const storage = doc?.getElementById("babyz-house") && doc.getElementById("babyz-storage");
+  let timer;
+  if (storage) {
+    storage.updateBackYard = step;
+    doc.addEventListener("babyz-room-enter", travel);
+    doc.addEventListener("babyz-house-visit", travel);
+  } else {
+    let now = 0;
+    function tick() {
+      timer = clock.setTimeout(tick, UPDATE);
+      travel();
+      step(++now);
+    }
+    timer = clock.setTimeout(tick, UPDATE);
+  }
+  function hide({persisted}) {
+    if (sounding.size) quiet();
+    if (persisted) return;
+    visits?.leave();
+    if (storage) {
+      delete storage.updateBackYard;
+      doc.removeEventListener("babyz-room-enter", travel);
+      doc.removeEventListener("babyz-house-visit", travel);
+    } else clock.clearTimeout(timer);
+    clock.removeEventListener("pagehide", hide);
+  }
+  clock.addEventListener?.("pagehide", hide);
   return yard;
 }
 

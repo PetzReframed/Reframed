@@ -2,6 +2,7 @@ import {classicDialogSheet} from '../../web/shared/browser-classic-dialog-style.
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {createRecycleBin} from '../../web/petz/browser-recycle-bin.js';
 import {editorDrafts} from './editor-drafts.js';
+import {editorSessions,editorSessionsPanel,nextSessionTitle} from './editor-sessions.js';
 import {createTrial,PEN_SIZE} from './editor-trial.js';
 import {penColorButton} from './editor-pen-color.js';
 import {penInput} from './editor-pen-input.js';
@@ -10,13 +11,16 @@ import {createEditorTemplates} from './editor-templates.js';
 import {createWorkspace} from './editor-workspace.js';
 import {targets,targetNames} from './editor-target.js';
 import {editorLibrary} from './editor-library.js';
-import {editorInstaller,overrideKind} from './editor-install.js';
+import {editorInstaller} from './editor-install.js';
 import {readBrowserPetSoundFolder} from '../../web/petz/browser-pet-sounds.js';
+
+const PEN_CHECKERBOARD='repeating-conic-gradient(#d8d8d8 0 25%,#fff 0 50%) 0 0/16px 16px';
+const penBackdrop=color=>color==='transparent'?PEN_CHECKERBOARD:color;
 
 // MCP placement and captures use a fixed coordinate system. A single pet in
 // Rotate View gets the whole pane, with one game pixel per canvas pixel.
 function testPen(canvas){
- let background='#9bc8bc',zoom=1;
+ let background='transparent',zoom=1;
  const ctx=canvas.getContext('2d'),layers=new Map();
  function nativeView(){
   if(layers.size===1)return layers.values().next().value.nativeView;
@@ -24,8 +28,11 @@ function testPen(canvas){
  function paint(target,pet){
   const {width,height}=target.canvas;
   target.imageSmoothingEnabled=false;
-  target.fillStyle=background;
-  target.fillRect(0,0,width,height);
+  target.clearRect(0,0,width,height);
+  if(background!=='transparent'){
+   target.fillStyle=background;
+   target.fillRect(0,0,width,height);
+  }
   if(pet){
    const w=pet.width*zoom,h=pet.height*zoom;
    target.drawImage(pet,Math.round((width-w)/2),Math.round((height-h)/2),w,h);
@@ -79,7 +86,7 @@ const styles=`
 :host{display:block;width:100%;height:100%}
 [hidden]{display:none!important}
 *{box-sizing:border-box;min-width:0}
-.panel,dialog.terms{font:12px Tahoma,"Microsoft Sans Serif",Arial,sans-serif}
+.panel,dialog.nd-window{font:12px Tahoma,"Microsoft Sans Serif",Arial,sans-serif}
 .panel{display:flex;flex-direction:column;height:100%;padding:4px 8px 8px;gap:7px}
 .nd-window.panel{overflow:auto}
 .panel>*{flex:none}
@@ -87,23 +94,28 @@ header.nd-caption{position:relative;flex:none}
 .panel>header.nd-caption{margin:0 -4px}
 .bar,.details{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
 button,input,select{font:inherit}
+button,header.nd-caption{user-select:none}
 button{background:#d4d0c8;border:2px outset #eee;padding:5px 7px}
 button:active{border-style:inset}
-.panel button.nd-push{height:25px;padding:0 6px}
+.nd-window.panel button:is(.nd-push,.nd-push:hover:not(:disabled)){height:25px;padding:0 6px}
+.nd-window.panel button.nd-push:active:not(:disabled){padding:2px 5px 0 7px}
 .panel select.nd-combo{flex:1}
 .space{flex:1}
 .pen-toggle{display:grid;place-items:center;width:28px}
-.panel button.pen-toggle{padding:0;color:#142d55}
-.panel button.pen-toggle:disabled{color:#929087}
-.panel button.pen-toggle[aria-pressed=true]{box-shadow:inset 1px 1px #404040,inset -1px -1px white;background:#eeeae2}
+.nd-window.panel button.pen-toggle:is(.nd-push,.nd-push:hover:not(:disabled)){padding:0}
+.nd-window.panel button.pen-toggle:is(.nd-push,.nd-push:hover):not(:disabled){color:#142d55}
+.nd-window.panel button.pen-toggle.nd-push:active:not(:disabled){padding:2px 0 0 2px;color:#142d55}
+.nd-window.panel button.pen-toggle.nd-push:disabled{color:#929087}
+.nd-window.panel button.pen-toggle[aria-pressed=true]:is(.nd-push,.nd-push:hover:not(:disabled)){box-shadow:inset 1px 1px #404040,inset -1px -1px white;background:#eeeae2}
 .pen-toggle svg{width:16px;height:16px;fill:currentColor}
 .connection,.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
 .connection input{grid-column:1/-1;grid-row:1;font:12px monospace;border:0;padding:5px}
 .zoom>.bar{flex:1 0 150px;flex-wrap:nowrap}
 .zoom .ages{flex-basis:168px;gap:2px}
-.panel .ages button.nd-push{padding-inline:2px}
+.nd-window.panel .ages button:is(.nd-push,.nd-push:hover:not(:disabled)){padding-inline:2px}
+.nd-window.panel .ages button.nd-push:active:not(:disabled){padding:2px 1px 0 3px}
 .ages button:last-child{flex:1.55}
-.panel .zoom .ages button.nd-push[aria-pressed=true]{box-shadow:inset 1px 1px #404040,inset -1px -1px white;background:#eeeae2}
+.nd-window.panel .zoom .ages button[aria-pressed=true]:is(.nd-push,.nd-push:hover:not(:disabled)){box-shadow:inset 1px 1px #404040,inset -1px -1px white;background:#eeeae2}
 .recordings,.details{flex-wrap:nowrap}
 .recordings button,.details button{flex:none}
 .actions [aria-haspopup] span{display:inline-block;width:14px;height:14px;margin-right:5px;border:2px inset #eee;vertical-align:middle}
@@ -114,10 +126,28 @@ section:last-child{order:-1;border-block:2px groove #eee;padding:5px 0}
 .pen-title{flex-wrap:nowrap}
 .pen-title b{margin-right:auto}
 .hint{flex:1;text-align:center;color:#45423d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.draft-title{justify-content:space-between}
-.draft-title span{font-size:11px;color:#444}
-.file-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
-.panel .file-actions button.nd-push{padding-inline:1px}
+.draft-title{flex-wrap:nowrap;gap:4px;height:19px}
+.draft-title b{margin-right:auto;flex:none}
+.draft-title span{font-size:11px;color:#444;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nd-window.panel .draft-title button.draft-move:is(.nd-push,.nd-push:hover:not(:disabled)),.nd-window.panel .draft-title button.draft-select-toggle:is(.nd-push,.nd-push:hover:not(:disabled)){height:19px;padding:0 5px;font-size:10px;white-space:nowrap;flex:none}
+.nd-window.panel .draft-title button.draft-move.nd-push:active:not(:disabled),.nd-window.panel .draft-title button.draft-select-toggle.nd-push:active:not(:disabled)){height:19px;padding:1px 4px 0 6px;font-size:10px;white-space:nowrap;flex:none}
+.nd-window.panel .draft-title button.draft-move.nd-push{min-width:48px}
+.nd-window.panel .draft-title button.draft-select-toggle.nd-push{min-width:60px}
+.sessions-pane{padding:4px;font-size:11px;border:1px solid #808080;background:#d4d0c8;box-shadow:inset 1px 1px #fff}
+.sessions-pane>[data-session-toggle]{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;background:transparent;padding:1px 2px;font-family:inherit;font-weight:bold;text-align:left;cursor:default;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sessions-pane>[data-session-toggle]::after{content:'▴'}
+.sessions-pane>[data-session-toggle][aria-expanded=false]::after{content:'▾'}
+.sessions-body{display:flex;flex-direction:column;gap:4px;margin-top:4px}
+.session-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.nd-window.panel .session-actions button:is(.nd-push,.nd-push:hover:not(:disabled)){height:21px;padding:0 4px;font-size:11px}
+.nd-window.panel .session-actions button.nd-push:active:not(:disabled){height:21px;padding:2px 3px 0 5px;font-size:11px}
+.session-list{height:84px;max-height:clamp(54px,100vh - 670px,104px);overflow:auto}
+.session-row{display:flex;flex-direction:column;gap:1px;width:100%;padding:2px 4px!important}
+.session-name{font-weight:bold;overflow:hidden;text-overflow:ellipsis}
+.session-meta{font-size:10px;opacity:.8;overflow:hidden;text-overflow:ellipsis}
+.file-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:-2px}
+.nd-window.panel .file-actions button:is(.nd-push,.nd-push:hover:not(:disabled)){padding-inline:1px}
+.nd-window.panel .file-actions button.nd-push:active:not(:disabled){padding:2px 0 0 2px}
 .panel [data-file-sidebar]{padding:4px;font-size:11px}
 .panel [data-file-sidebar]>button{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;font-family:inherit;text-align:left}
 .panel [data-file-sidebar]>button::after{content:'▴'}
@@ -128,7 +158,7 @@ section:last-child{order:-1;border-block:2px groove #eee;padding:5px 0}
 .panel [data-local-files-folder=breeds][data-expanded=true]{grid-column:1/-1}
 .panel [data-local-files-folder=breeds]::after{content:' ▸'}
 .panel [data-local-files-folder=breeds][data-expanded=true]::after{content:' ▾'}
-.drafts{flex:1 0 64px;height:0;scroll-padding-top:25px;outline-offset:-3px;font:11px Tahoma,"Microsoft Sans Serif",Arial,sans-serif}
+.drafts{flex:1 0 64px;height:0;margin-top:-2px;scroll-padding-top:25px;outline-offset:-3px;font:11px Tahoma,"Microsoft Sans Serif",Arial,sans-serif}
 .drafts [data-column=name]{display:flex;gap:3px}
 .drafts [data-column=name] span{overflow:hidden;text-overflow:ellipsis}
 .drafts button{align-items:center}
@@ -137,7 +167,8 @@ section:last-child{order:-1;border-block:2px groove #eee;padding:5px 0}
 .footer button{flex:1}
 @media(max-width:940px){
  .footer .space{display:none}
- .panel .footer button.nd-push{padding-inline:1px}
+ .nd-window.panel .footer button:is(.nd-push,.nd-push:hover:not(:disabled)){padding-inline:1px}
+ .nd-window.panel .footer button.nd-push:active:not(:disabled){padding:2px 0 0 2px}
 }
 @media(max-height:610px){
  .panel{gap:4px;padding-bottom:4px}
@@ -147,7 +178,8 @@ section:last-child{order:-1;border-block:2px groove #eee;padding:5px 0}
  .drafts [data-column=size]{display:none}
  .panel .file-actions,.panel .zoom,.panel .recordings,.panel .details,.panel .status{font-size:11px}
  .footer{display:grid;grid-template-columns:1fr 1fr}
- .panel .actions button.nd-push{font-size:11px;padding-inline:1px}
+ .nd-window.panel .actions button:is(.nd-push,.nd-push:hover:not(:disabled)){font-size:11px;padding-inline:1px}
+ .nd-window.panel .actions button.nd-push:active:not(:disabled){font-size:11px;padding:2px 0 0 2px}
  .actions [aria-haspopup] span{width:10px;height:10px;margin-right:2px}
  .panel{padding-inline:6px}
  .panel .status{line-height:12px;height:44px;padding:3px}
@@ -161,7 +193,15 @@ canvas.turn{cursor:grab}canvas.turn:active{cursor:grabbing}
 .status{padding:5px;height:42px;overflow:auto;line-height:15px;border:1px inset #eee;background:#fffce5;overflow-wrap:anywhere}
 dialog{font:inherit;max-width:min(420px,90vw);background:#d4d0c8;border:3px outset white}
 dialog .bar{justify-content:flex-end}
-dialog.terms{width:min(450px,94vw);max-width:none;max-height:94vh;padding:3px;border:0;overflow:auto;line-height:1.45}
+dialog.nd-window{padding:3px;border:0}
+dialog.nd-window .bar button:is(.nd-push,.nd-push:hover:not(:disabled)){min-width:82px;height:23px;padding:0 8px}
+dialog.nd-window .bar button.nd-push:active:not(:disabled){min-width:82px;height:23px;padding:2px 7px 0 9px}
+dialog.prompt-dialog{width:min(400px,92vw)}
+dialog.prompt-dialog[open],dialog.rename-dialog[open]{display:flex;flex-direction:column}
+.prompt-body{display:flex;flex-direction:column;gap:8px;padding:10px 12px 9px}
+.prompt-body p,.prompt-body ul{margin:0}
+.prompt-body ul{padding-left:20px}
+dialog.terms{width:min(450px,94vw);max-width:none;max-height:94vh;overflow:auto;line-height:1.45}
 dialog.terms[open]{display:flex;flex-direction:column}
 .terms .nd-scroll{min-height:6em;overflow:auto;overflow-wrap:anywhere;padding:12px 12px 0}
 .terms p{margin:3px 0 11px}
@@ -169,7 +209,11 @@ dialog.terms[open]{display:flex;flex-direction:column}
 .terms label{display:flex;align-items:flex-start;gap:6px;padding:3px 0}
 .terms input{flex:none;margin:3px 0 0}
 .terms .bar{margin-top:8px}
-.terms .bar button{min-width:82px;height:23px}
+dialog.rename-dialog{width:min(340px,90vw)}
+dialog.rename-dialog input,dialog.move-dialog input[type=text]{width:100%;border:0;padding:4px 5px;background:#fff;font:inherit}
+dialog.move-dialog select.nd-combo{width:100%}
+.move-note{font-size:11px;color:#45423d}
+.move-switch{display:flex;align-items:center;gap:6px;user-select:none}
 `;
 function openEditor(env,templates,installer,library,snapshot){
  const win=document.createElement('dialog');
@@ -216,7 +260,11 @@ function openEditor(env,templates,installer,library,snapshot){
   closeHelp();
   input.cancel();
   try{
-   try{await Promise.all([server.stop(),trial.stop()]);}
+   try{
+    await Promise.all([server.stop(),trial.stop()]);
+    await sessionOp.catch(()=>{});
+    await flushSession().catch(()=>{});
+   }
    finally{await game.assetTrial.close();}
   }finally{win.close();}
  };
@@ -255,25 +303,75 @@ function openEditor(env,templates,installer,library,snapshot){
  const auth=button(toolbar,'Copy Token',()=>copy(credentials.token));
  const body=element(panel,'main');
  const sidebar=element(body,'section');
+ const store=globalThis.indexedDB?editorSessions():null;
+ let activeSessionId=null,sessionRows=[],hydrating=false,dirty=false,persistChain=Promise.resolve(),sessionOp=Promise.resolve(),switchingSession=false,pendingUiSessionOp=false,bulkUpdating=false;
+ function serializeSessionOp(work){
+  const run=sessionOp.then(work,work);
+  sessionOp=run.then(()=>{},()=>{});
+  return run;
+ }
+ function runUiSessionOp(work){
+  if(!store)return Promise.reject(Error('Workbench sessions are unavailable.'));
+  if(pendingUiSessionOp||switchingSession)return Promise.reject(Error('A session switch is already in progress.'));
+  pendingUiSessionOp=true;
+  sessionPanel.setBusy(true);
+  return serializeSessionOp(async()=>{
+   if(closing)return;
+   return work();
+  }).finally(()=>{
+   pendingUiSessionOp=false;
+   if(!switchingSession)sessionPanel.setBusy(false);
+   controls(!end.hidden);
+  });
+ }
+ const formatSession=row=>row&&({sessionId:row.id,title:row.title,target:row.target,draftCount:row.draftCount,createdAt:row.createdAt,updatedAt:row.updatedAt,active:row.id===activeSessionId});
+ const sessionPanel=editorSessionsPanel(sidebar,{
+  onSelect:id=>void runUiSessionOp(()=>switchSessionCore(id)).catch(fail),
+  onCreate:()=>void runUiSessionOp(()=>createNewSessionCore()).catch(fail),
+  onRename:()=>{try{askRenameSession();}catch(error){fail(error);}},
+  onDelete:()=>void requestDeleteSession().catch(fail)
+ });
+ if(!store)sessionPanel.element.hidden=true;
  const heading=bar(sidebar);
  heading.classList.add('draft-title');
  element(heading,'b','Drafts');
  const count=element(heading,'span');
+ const moveItems=button(heading,'Move…',()=>{try{askMoveItems();}catch(error){fail(error);}});
+ moveItems.classList.add('draft-move');
+ moveItems.title='Move selected items to another session';
+ moveItems.disabled=true;
+ if(!store)moveItems.hidden=true;
+ const selectToggle=button(heading,'Select All',()=>{
+  if(list.allVisibleSelected)list.clearSelection();
+  else list.selectAll();
+ });
+ selectToggle.classList.add('draft-select-toggle');
+ selectToggle.disabled=true;
  const files=bar(sidebar);
  files.classList.add('file-actions');
  files.setAttribute('role','group');
  files.setAttribute('aria-label','Draft actions');
- const {t}=createBrowserI18n(),bin=createRecycleBin('drafts');
+ const {t}=createBrowserI18n();
+ let bin=createRecycleBin('drafts'),unwatch=()=>{};
  const draftHint='Select a draft or open a file to preview it.';
  const list=editorDrafts(sidebar,count,()=>{
   select(true,true);
-  if(!list.value)report(list.folder==='recycle'?'Choose Restore to return a draft to the workspace.':draftHint);
+  if(!list.value)report(list.folder==='recycle'?'Choose Restore, Delete or Empty Bin to manage discarded drafts.':draftHint);
  },()=>{
   controls(!end.hidden);
-  if(list.folder!=='recycle')report(draftHint);
+  if(list.folder!=='recycle'&&!list.selectedValues.length)report(draftHint);
+ },()=>{
+  if(list.folder==='recycle'){if(!eraseRecycled.disabled)eraseRecycled.click();}
+  else if(!discard.disabled)discard.click();
  });
+ list.element.before(heading,files);
  const refreshBin=()=>bin.list().then(list.setRecycled).catch(fail);
- const layout=new ResizeObserver(list.resize);
+ function attachBin(sessionId){
+  unwatch();
+  bin=store&&sessionId?store.recycleBin(sessionId):createRecycleBin('drafts');
+  unwatch=bin.watch(refreshBin);
+ }
+ const layout=new ResizeObserver(()=>{list.resize();sessionPanel.resize();});
  layout.observe(list.element);
  layout.observe(host);
  const choose=element(files,'input');
@@ -289,32 +387,92 @@ function openEditor(env,templates,installer,library,snapshot){
   return {savedName,location};
  }
  const saveDraft=button(files,'Save Draft',async()=>{
-  const snapshot=workspace.snapshot(list.value);
+  const ids=list.selectedValues.filter(id=>canSave(workspace.get(id)));
+  if(!ids.length)return;
   saveDraft.disabled=true;
   try{
-   await saveCopy(snapshot);
-  }finally{saveDraft.disabled=!list.value||!canSave(workspace.get(list.value));}
+   if(ids.length===1){
+    await saveCopy(workspace.snapshot(ids[0]));
+   }else{
+    for(const id of ids)await library.save(workspace.snapshot(id));
+    report('Saved '+ids.length+' drafts in File Manager.');
+   }
+  }finally{controls(!end.hidden);}
  });
  let changingDraft=false;
  const discard=button(files,'Discard',async()=>{
+  const ids=list.selectedValues;
+  if(!ids.length)return;
   changingDraft=discard.disabled=true;
-  try{await workspace.drop(list.value);}
-  finally{changingDraft=false;controls(!end.hidden);}
+  bulkUpdating=ids.length>1;
+  try{
+   if(ids.length===1)await workspace.drop(ids[0]);
+   else{
+    await workspace.dropMany(ids);
+    select(true);
+    report('Moved '+ids.length+' drafts to '+t('localFiles.folder.recycle')+'.');
+   }
+  }finally{bulkUpdating=false;changingDraft=false;controls(!end.hidden);}
  });
  const restore=button(files,t('localFiles.action.restore'),async()=>{
+  const ids=list.selectedRecycled;
+  if(!ids.length)return;
   changingDraft=restore.disabled=true;
+  bulkUpdating=ids.length>1;
   try{
-   const id=await bin.restore(list.recycled,async snapshot=>{
-    const id=await workspace.recover(snapshot);
-    if(closing)throw Error('The editor closed before the draft was restored.');
-    return id;
-   });
-   if(list.value!==id){list.select(id);select(true);}
-   list.focus();
-   report('Restored '+workspace.get(id).name+'.');
-  }finally{changingDraft=false;controls(!end.hidden);await refreshBin();}
+   if(ids.length===1){
+    const id=await bin.restore(ids[0],async snapshot=>{
+     const id=await workspace.recover(snapshot);
+     if(closing)throw Error('The editor closed before the draft was restored.');
+     return id;
+    });
+    if(list.value!==id){list.select(id);select(true);}
+    list.focus();
+    report('Restored '+workspace.get(id).name+'.');
+   }else{
+    let lastId='',restored=0;
+    try{
+     for(const recycleId of ids){
+      lastId=await bin.restore(recycleId,async snapshot=>{
+       const id=await workspace.recover(snapshot);
+       if(closing)throw Error('The editor closed before the draft was restored.');
+       return id;
+      });
+      restored++;
+     }
+    }catch(error){
+     if(lastId){list.select(lastId);select(true);}
+     if(restored)report('Restored '+restored+' of '+ids.length+' drafts. '+error.message);
+     else throw error;
+     return;
+    }
+    if(lastId){list.select(lastId);select(true);}
+    list.focus();
+    report('Restored '+restored+' drafts.');
+   }
+  }finally{bulkUpdating=false;changingDraft=false;controls(!end.hidden);await refreshBin();}
  });
- restore.style.gridColumn='1 / -1';
+ const eraseRecycled=button(files,'Delete',async()=>{
+  const ids=list.selectedRecycled;
+  if(!ids.length)return;
+  const label=ids.length===1?'this discarded draft':ids.length+' discarded drafts';
+  if(!window.confirm('Permanently delete '+label+' from this session’s Recycle Bin? This cannot be undone.'))return;
+  changingDraft=eraseRecycled.disabled=true;
+  try{
+   const deleted=await bin.eraseMany(ids);
+   report('Permanently deleted '+deleted+(deleted===1?' item':' items')+' from the Recycle Bin.');
+  }finally{changingDraft=false;await refreshBin();controls(!end.hidden);}
+ });
+ const emptyBin=button(files,'Empty Bin',async()=>{
+  const total=list.recycledCount;
+  if(!total)return;
+  if(!window.confirm('Permanently delete all '+total+(total===1?' item':' items')+' in this session’s Recycle Bin? This cannot be undone.'))return;
+  changingDraft=emptyBin.disabled=true;
+  try{
+   const deleted=await bin.clear();
+   report('Emptied the Recycle Bin ('+deleted+(deleted===1?' item':' items')+' deleted).');
+  }finally{changingDraft=false;await refreshBin();controls(!end.hidden);}
+ });
  const scene=element(body,'section');
  const penTitle=bar(scene);
  penTitle.classList.add('pen-title');
@@ -367,13 +525,13 @@ function openEditor(env,templates,installer,library,snapshot){
  const canvas=element(view,'canvas');
  canvas.setAttribute('aria-label','Test Pen');
  const pen=testPen(canvas);
- view.style.background=pen.background;
+ view.style.background=penBackdrop(pen.background);
  const live=element(scene,'canvas',undefined,'trial');
  live.setAttribute('aria-label','Live Petz Test Pen');
  live.hidden=true; // MCP captures only. The player uses the game's actual window.
  const actions=bar(scene);
  actions.classList.add('actions');
- const background=penColorButton(actions,pen.background,color=>{pen.background=color;view.style.background=color;});
+ const background=penColorButton(actions,pen.background,color=>{pen.background=color;view.style.background=penBackdrop(color);});
  background.classList.add('nd-push');
  const unlock=button(actions,'Unlock Pen',()=>{
   setLocked(false);
@@ -457,10 +615,10 @@ function openEditor(env,templates,installer,library,snapshot){
  // A live trial exposes the 2px window frame and the space left by the Playpen's four-pixel width steps.
  // Match the preview background without moving the client or changing pointer coordinates.
  const gamePage=gameWindow?.closest('[data-game-view]')?.parentElement;
- const border=gameWindow?.style.borderColor,pageColor=gamePage?.style.backgroundColor;
+ const border=gameWindow?.style.borderColor,pageBackground=gamePage?.style.background;
  function penFrame(color){
-  if(gameWindow)gameWindow.style.borderColor=color??border;
-  if(gamePage)gamePage.style.backgroundColor=color??pageColor;
+  if(gameWindow)gameWindow.style.borderColor=color==='transparent'?'#d8d8d8':color??border;
+  if(gamePage)gamePage.style.background=color===null?pageBackground:penBackdrop(color);
  }
  function trialKeys(event){
   if(event.isComposing||document.querySelector('dialog:modal')||root.querySelector('dialog:modal'))return;
@@ -479,7 +637,8 @@ function openEditor(env,templates,installer,library,snapshot){
   }
  }
  function controls(live){
-  const asset=list.value&&workspace.get(list.value),pet=asset?.kind==='pet';
+  const selectedIds=list.selectedValues,single=selectedIds.length===1;
+  const asset=single&&list.value?workspace.get(list.value):null,pet=asset?.kind==='pet';
   // Keep a view button and a trial button in the same two slots in every mode.
   run.hidden=reset.hidden=live;
   run.disabled=!(pet||asset?.liveTrial);
@@ -492,13 +651,21 @@ function openEditor(env,templates,installer,library,snapshot){
   view.hidden=live;
   showZoom();
   background.disabled=live;
-  saveDraft.disabled=!canSave(asset);
+  const saveable=selectedIds.some(id=>canSave(workspace.get(id)));
   const recycling=list.folder==='recycle';
   openFile.hidden=saveDraft.hidden=discard.hidden=recycling;
-  restore.hidden=!recycling;
-  restore.disabled=changingDraft||!list.recycled;
-  discard.disabled=changingDraft||!asset;
-  save.disabled=live||saveDraft.disabled||!!asset.previewOnly;
+  restore.hidden=eraseRecycled.hidden=emptyBin.hidden=!recycling;
+  saveDraft.disabled=changingDraft||!saveable;
+  discard.disabled=changingDraft||!selectedIds.length;
+  restore.disabled=changingDraft||!list.selectedRecycled.length;
+  eraseRecycled.disabled=changingDraft||!list.selectedRecycled.length;
+  emptyBin.disabled=changingDraft||!list.recycledCount;
+  const moveCount=recycling?list.selectedRecycled.length:selectedIds.length;
+  moveItems.hidden=!store;
+  moveItems.disabled=!store||changingDraft||pendingUiSessionOp||switchingSession||!moveCount;
+  selectToggle.disabled=changingDraft||!list.visibleCount;
+  selectToggle.textContent=list.allVisibleSelected?'Clear':'Select All';
+  save.disabled=live||!asset||!canSave(asset)||!!asset.previewOnly;
   keep.disabled=save.disabled||asset.petz4===true||asset.kind==='wallpaper';
  }
  const trial=createTrial({container:live,application:env.application,templates,report,getBackground:()=>pen.background,active(on,lockInput=false){
@@ -539,12 +706,13 @@ function openEditor(env,templates,installer,library,snapshot){
  const save=button(bottom,'Export…',async()=>{
   const asset=workspace.get(list.value),linked=workspace.supportFor(asset);
   if(!linked.length)return exportDraft(asset,false);
-  const prompt=element(root,'dialog');
-  element(prompt,'b','Export '+asset.name+' for '+targetNames[target.value]);
-  element(prompt,'p','Include these linked files in a ZIP?');
-  const files=element(prompt,'ul');
+  const prompt=element(root,'dialog',undefined,'nd-window nd-frame3 prompt-dialog');
+  caption(prompt,'Export '+asset.name+' for '+targetNames[target.value],()=>prompt.close());
+  const content=element(prompt,'div',undefined,'prompt-body');
+  element(content,'p','Include these linked files in a ZIP?');
+  const files=element(content,'ul');
   for(const item of linked)element(files,'li',item.name);
-  const buttons=bar(prompt);
+  const buttons=bar(content);
   const choose=pack=>{prompt.close();return exportDraft(asset,pack);};
   button(buttons,'Include files',()=>choose(true));
   button(buttons,'File only',()=>choose(false));
@@ -556,16 +724,19 @@ function openEditor(env,templates,installer,library,snapshot){
   const asset=workspace.get(list.value);
   const {dependencies}=await workspace.validate(asset,'reframed');
   if(!win.open||!end.hidden||list.value!==asset.assetId)return;
-  const prompt=element(root,'dialog');
-  element(prompt,'b','Install '+asset.name+'?');
-  const action=overrideKind(asset.kind)?'Replace the appearance of '+asset.templateId+(['toy','clothes'].includes(asset.kind)?' now.':' at the next start.')+' You can restore the original here.':
-   ['cat','dog'].includes(asset.kind)?'Install this breed in File Manager. A replacement will affect every pet that uses that breed.':
-   'Keep this draft in File Manager. Existing files with the same name will be left alone.';
-  element(prompt,'p',action);
-  if(asset.adjectives)element(prompt,'p','New items will use '+Object.entries(asset.adjectives)
+  const prompt=element(root,'dialog',undefined,'nd-window nd-frame3 prompt-dialog');
+  caption(prompt,'Install '+asset.name+'?',()=>prompt.close());
+  const content=element(prompt,'div',undefined,'prompt-body');
+  const action=['cat','dog','pig','bunny'].includes(asset.kind)
+   ?'Add this new breed to File Manager. Existing breeds will be left alone.'
+   :['toy','clothes'].includes(asset.kind)
+    ?'Add this new '+(asset.kind==='toy'?'toy':'garment')+' to File Manager. Existing items will be left alone.'
+    :'Keep this draft in File Manager. Existing files with the same name will be left alone.';
+  element(content,'p',action);
+  if(asset.adjectives)element(content,'p','New items will use '+Object.entries(asset.adjectives)
    .map(([key,value])=>(/^\d+$/.test(key)?'adjective '+key:key)+' = '+value).join(', ')+'.');
-  if(dependencies.length)element(prompt,'p','Install these linked files separately for this appearance or voice to work. '+dependencies.map(item=>item.name).join(', '));
-  const buttons=bar(prompt);
+  if(dependencies.length)element(content,'p','Install these linked files separately for this appearance or voice to work. '+dependencies.map(item=>item.name).join(', '));
+  const buttons=bar(content);
   button(buttons,'Install',async()=>{
    prompt.close();
    await trial.stop();
@@ -617,22 +788,399 @@ function openEditor(env,templates,installer,library,snapshot){
  }
  helpArea.addEventListener('click',afterHelp);
  let credentials,playing,audioURL;
- const workspace=createWorkspace({templates,pen,trial,fail,saveDraft:saveCopy,application:env.application,async recycle(meta,snapshot){
+ function scheduleSave(){
+  if(!store||!activeSessionId||hydrating)return;
+  dirty=true;
+  persistChain=persistChain.then(async()=>{
+   if(!dirty||!activeSessionId)return;
+   const id=activeSessionId,state=workspace.exportSession();
+   dirty=false;
+   await store.save(id,state);
+   sessionRows=await store.list();
+   sessionPanel.render(sessionRows,activeSessionId);
+  }).catch(fail);
+ }
+ async function flushSession(){
+  if(dirty)scheduleSave();
+  await persistChain;
+ }
+ async function refreshSessions(){
+  if(!store)return;
+  sessionRows=await store.list();
+  sessionPanel.render(sessionRows,activeSessionId);
+ }
+ async function hydrateWorkspace(state,initialFolder=''){
+  hydrating=true;
+  try{
+   await workspace.loadSession(state);
+   target.value=state.target;
+   list.reset();
+   for(const item of workspace.list())list.add(workspace.get(item.assetId));
+   list.setTarget(target.value,initialFolder);
+  }finally{hydrating=false;}
+ }
+ async function switchSessionCore(id,{fromMcp=false,preview=true}={}){
+  if(!store)throw Error('Workbench sessions are unavailable.');
+  if(switchingSession)throw Error('A session switch is already in progress.');
+  if(id===activeSessionId){
+   const current=sessionRows.find(row=>row.id===id)??(await store.list()).find(row=>row.id===id);
+   if(!current)throw Error('Choose an existing session.');
+   return {...formatSession(current),target:target.value,draftCount:workspace.list().length};
+  }
+  switchingSession=true;
+  sessionPanel.setBusy(true);
+  try{
+   await flushSession();
+   const {meta,state}=await store.load(id);
+   if(credentials&&state.target!==target.value)
+    throw Error('This session uses '+targetNames[state.target]+'. Stop MCP and switch sessions in the editor.');
+   input.cancel();
+   silence();
+   workspace.stopPlayback();
+   await trial.stop();
+   await store.setActive(id);
+   activeSessionId=id;
+   attachBin(id);
+   await hydrateWorkspace(state,'');
+   await refreshBin();
+   await refreshSessions();
+   const items=workspace.list();
+   if(items.length)list.select(items.at(-1).assetId);
+   select(preview);
+   if(!fromMcp)report('Switched to '+meta.title+'.');
+   return formatSession(meta);
+  }finally{switchingSession=false;if(!pendingUiSessionOp)sessionPanel.setBusy(false);controls(!end.hidden);}
+ }
+ async function createNewSessionCore(title,{fromMcp=false}={}){
+  if(!store)throw Error('Workbench sessions are unavailable.');
+  if(switchingSession)throw Error('A session switch is already in progress.');
+  switchingSession=true;
+  sessionPanel.setBusy(true);
+  try{
+   await flushSession();
+   input.cancel();
+   silence();
+   workspace.stopPlayback();
+   await trial.stop();
+   const meta=await store.create({title,target:target.value});
+   activeSessionId=meta.id;
+   attachBin(meta.id);
+   await hydrateWorkspace({target:meta.target,serial:0,assets:[]},'');
+   await refreshBin();
+   await refreshSessions();
+   select(true);
+   if(!fromMcp)report('Started '+meta.title+'.');
+   return formatSession(meta);
+  }finally{switchingSession=false;if(!pendingUiSessionOp)sessionPanel.setBusy(false);controls(!end.hidden);}
+ }
+ async function renameSession(id,title){
+  if(!store)throw Error('Workbench sessions are unavailable.');
+  const targetId=id??activeSessionId;
+  if(!targetId)throw Error('Choose an existing session.');
+  const meta=await store.rename(targetId,title);
+  await refreshSessions();
+  report('Renamed session to '+meta.title+'.');
+  return formatSession(meta);
+ }
+ function askRenameSession(){
+  const current=sessionRows.find(row=>row.id===activeSessionId);
+  if(!current)return;
+  const prompt=element(root,'dialog',undefined,'nd-window nd-frame3 rename-dialog');
+  caption(prompt,'Rename session',()=>prompt.close());
+  const content=element(prompt,'div',undefined,'prompt-body');
+  const box=element(content,'input',undefined,'nd-sunken');
+  box.type='text';
+  box.maxLength=80;
+  box.value=current.title;
+  box.setAttribute('aria-label','Session name');
+  const buttons=bar(content);
+  const submit=async()=>{
+   const next=box.value.trim();
+   if(!next)return;
+   prompt.close();
+   await renameSession(current.id,next);
+  };
+  button(buttons,'Rename',submit);
+  button(buttons,'Cancel',()=>prompt.close());
+  box.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();void submit().catch(fail);}});
+  prompt.onclose=()=>prompt.remove();
+  prompt.showModal();
+  box.focus();
+  box.select();
+ }
+ async function requestDeleteSession(){
+  if(!store)throw Error('Workbench sessions are unavailable.');
+  if(pendingUiSessionOp||switchingSession)throw Error('A session switch is already in progress.');
+  const targetId=activeSessionId;
+  const existing=sessionRows.find(row=>row.id===targetId)??(await store.list()).find(row=>row.id===targetId);
+  if(!existing)throw Error('Choose an existing session.');
+  if(!window.confirm('Delete session "'+existing.title+'" and its Recycle Bin? This cannot be undone.'))return;
+  return runUiSessionOp(()=>deleteSessionCore(targetId,{fromMcp:false}));
+ }
+ async function deleteSessionCore(id,{fromMcp=false}={}){
+  if(!store)throw Error('Workbench sessions are unavailable.');
+  if(switchingSession)throw Error('A session switch is already in progress.');
+  const targetId=id??activeSessionId;
+  const existing=sessionRows.find(row=>row.id===targetId)??(await store.list()).find(row=>row.id===targetId);
+  if(!existing)throw Error('Choose an existing session.');
+  switchingSession=true;
+  sessionPanel.setBusy(true);
+  try{
+   if(targetId!==activeSessionId){
+    await store.remove(targetId);
+    await refreshSessions();
+    if(!fromMcp)report('Deleted session '+existing.title+'.');
+    return {deleted:targetId,activeSession:formatSession(sessionRows.find(row=>row.id===activeSessionId)),sessions:sessionRows.map(formatSession)};
+   }
+   dirty=false;
+   await persistChain.catch(()=>{});
+   input.cancel();
+   silence();
+   workspace.stopPlayback();
+   await trial.stop();
+   const {remaining}=await store.remove(targetId);
+   const candidate=credentials?remaining.find(row=>row.target===target.value):remaining[0];
+   let nextMeta,nextState;
+   if(candidate){
+    await store.setActive(candidate.id);
+    ({meta:nextMeta,state:nextState}=await store.load(candidate.id));
+   }else{
+    nextMeta=await store.create({target:target.value});
+    nextState={target:nextMeta.target,serial:0,assets:[]};
+   }
+   activeSessionId=nextMeta.id;
+   attachBin(nextMeta.id);
+   await hydrateWorkspace(nextState,'');
+   await refreshBin();
+   await refreshSessions();
+   const items=workspace.list();
+   if(items.length)list.select(items.at(-1).assetId);
+   select(true);
+   if(!fromMcp)report('Deleted session '+existing.title+'.');
+   return {deleted:targetId,activeSession:formatSession(nextMeta),sessions:sessionRows.map(formatSession)};
+  }finally{switchingSession=false;if(!pendingUiSessionOp)sessionPanel.setBusy(false);controls(!end.hidden);}
+ }
+ async function moveItemsCore({assetIds,recycleIds,toSessionId,newSessionTitle,switchTo=false,fromMcp=false}={}){
+  if(!store||!activeSessionId)throw Error('Workbench sessions are unavailable.');
+  if(switchingSession)throw Error('A session switch is already in progress.');
+  await flushSession();
+  const prevValue=list.value;
+  const result=await store.moveItems({
+   fromSessionId:activeSessionId,
+   workspace,
+   assetIds,
+   recycleIds,
+   toSessionId,
+   newSessionTitle,
+   defaultTarget:target.value,
+   allowSwitch:(_destMeta,destState)=>{
+    if(switchTo&&credentials&&destState.target!==target.value)
+     throw Error('This session uses '+targetNames[destState.target]+'. Stop MCP and switch sessions in the editor.');
+   },
+   beforeCommit:async plan=>{
+    input.cancel();
+    silence();
+    workspace.stopPlayback();
+    await trial.stop();
+    if(closing)throw Error('The editor is closing.');
+    bulkUpdating=plan.selectedIds.length>1;
+   }
+  }).finally(()=>{bulkUpdating=false;});
+  if(result.mode==='recycle')await refreshBin();
+  await refreshSessions();
+  const updatedFrom=sessionRows.find(row=>row.id===result.fromMeta.id)??result.fromMeta;
+  const updatedTo=sessionRows.find(row=>row.id===result.destMeta.id)??result.destMeta;
+  let switched=false;
+  if(switchTo){
+   await switchSessionCore(updatedTo.id,{fromMcp,preview:false});
+   switched=true;
+   if(result.mode==='drafts'){
+    const lastMoved=result.moved.at(-1)?.toAssetId;
+    if(lastMoved){
+     list.select(lastMoved);
+     select(!fromMcp);
+    }
+   }else if(!fromMcp){
+    root.querySelector('[data-local-files-folder=recycle]')?.click();
+   }
+  }else if(result.mode==='drafts'){
+   if(prevValue&&!workspace.list().some(row=>row.assetId===prevValue))select(!fromMcp);
+   else controls(!end.hidden);
+  }else{
+   controls(!end.hidden);
+  }
+  if(!fromMcp){
+   if(result.mode==='drafts'){
+    const label=result.moved.length===1?result.moved[0].name:result.moved.length+' drafts';
+    const extra=result.copiedDependencies.length
+     ?' (with '+(result.copiedDependencies.length===1?'1 linked file':result.copiedDependencies.length+' linked files')+')'
+     :'';
+    report('Moved '+label+extra+' to '+updatedTo.title+'.');
+   }else{
+    const label=result.moved.length===1?result.moved[0].name:result.moved.length+' discarded items';
+    report('Moved '+label+' to '+updatedTo.title+' ('+t('localFiles.folder.recycle')+').');
+   }
+  }
+  return result.mode==='drafts'
+   ?{
+     mode:'drafts',
+     fromSession:formatSession(updatedFrom),
+     toSession:formatSession(updatedTo),
+     createdSession:result.createdSession,
+     switched,
+     moved:result.moved,
+     copiedDependencies:result.copiedDependencies,
+     drafts:workspace.list()
+    }
+   :{
+     mode:'recycle',
+     fromSession:formatSession(updatedFrom),
+     toSession:formatSession(updatedTo),
+     createdSession:result.createdSession,
+     switched,
+     moved:result.moved,
+     remainingInRecycleBin:result.remainingInRecycleBin
+    };
+ }
+ function askMoveItems(){
+  if(!store||!activeSessionId||changingDraft||pendingUiSessionOp||switchingSession)return;
+  const recycling=list.folder==='recycle';
+  const ids=recycling?[...list.selectedRecycled]:[...list.selectedValues];
+  if(!ids.length)return;
+  let extraLinked=0;
+  if(!recycling){
+   const plan=workspace.prepareMove(ids);
+   extraLinked=plan.closure.length-plan.selectedIds.length;
+  }
+  const others=sessionRows.filter(row=>row.id!==activeSessionId);
+  const prompt=element(root,'dialog',undefined,'nd-window nd-frame3 prompt-dialog move-dialog');
+  caption(prompt,'Move to session',()=>prompt.close());
+  const content=element(prompt,'div',undefined,'prompt-body');
+  const summary=recycling
+   ?'Move '+(ids.length===1?'1 discarded item':ids.length+' discarded items')+' to another session’s Recycle Bin:'
+   :'Move '+(ids.length===1?workspace.get(ids[0]).name:ids.length+' drafts')+' to:';
+  element(content,'p',summary);
+  if(extraLinked>0){
+   element(content,'p','Includes a copy of '+(extraLinked===1?'1 linked file':extraLinked+' linked files')+' needed by this selection.','move-note');
+  }
+  const dest=element(content,'select',undefined,'nd-combo');
+  dest.setAttribute('aria-label','Destination session');
+  for(const row of others){
+   const countLabel=row.draftCount===1?'1 draft':row.draftCount+' drafts';
+   dest.add(new Option(row.title+' ('+countLabel+' · '+(targetNames[row.target]??row.target)+')',row.id));
+  }
+  dest.add(new Option('+ New session…','__new__'));
+  dest.value=others[0]?.id??'__new__';
+  const newBox=element(content,'input',undefined,'nd-sunken');
+  newBox.type='text';
+  newBox.maxLength=80;
+  newBox.value=nextSessionTitle(sessionRows);
+  newBox.placeholder='New session name';
+  newBox.setAttribute('aria-label','New session name');
+  const switchLabel=element(content,'label',undefined,'move-switch');
+  const switchBox=element(switchLabel,'input');
+  switchBox.type='checkbox';
+  element(switchLabel,'span','Switch to destination session');
+  function syncDest(){
+   const isNew=dest.value==='__new__';
+   newBox.hidden=!isNew;
+   const chosen=!isNew&&others.find(row=>row.id===dest.value);
+   const crossTarget=!!(credentials&&chosen&&chosen.target!==target.value);
+   if(crossTarget)switchBox.checked=false;
+   switchBox.disabled=crossTarget;
+   switchLabel.title=crossTarget?'Stop MCP before switching to a session for another game.':'';
+  }
+  dest.onchange=()=>{
+   syncDest();
+   if(!newBox.hidden){newBox.focus();newBox.select();}
+  };
+  syncDest();
+  const buttons=bar(content);
+  const submit=()=>{
+   const isNew=dest.value==='__new__';
+   const title=isNew?newBox.value.trim():undefined;
+   if(isNew&&!title){newBox.focus();return;}
+   const toSessionId=isNew?undefined:dest.value;
+   const switchTo=switchBox.checked&&!switchBox.disabled;
+   prompt.close();
+   void runUiSessionOp(()=>moveItemsCore({
+    ...(recycling?{recycleIds:ids}:{assetIds:ids}),
+    ...(isNew?{newSessionTitle:title}:{toSessionId}),
+    switchTo,
+    fromMcp:false
+   })).catch(fail);
+  };
+  button(buttons,'Move',submit);
+  button(buttons,'Cancel',()=>prompt.close());
+  newBox.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();submit();}});
+  prompt.onclose=()=>prompt.remove();
+  prompt.showModal();
+  if(!newBox.hidden){newBox.focus();newBox.select();}
+  else dest.focus();
+ }
+ const workspace=createWorkspace({templates,pen,trial,fail,saveDraft:saveCopy,application:env.application,onPenAction(){selection++;input.cancel();},async recycle(meta,snapshot){
   await bin.add(meta,snapshot);
   await refreshBin();
+ },recycleBin:{
+  list:()=>bin.list(),
+  async restore(id){
+   const restoredId=await bin.restore(id,async snap=>{
+    const rid=await workspace.recover(snap);
+    if(closing)throw Error('The editor closed before the draft was restored.');
+    return rid;
+   });
+   await refreshBin();
+   return restoredId;
+  },
+  async eraseMany(ids){
+   const deleted=await bin.eraseMany(ids);
+   await refreshBin();
+   return deleted;
+  },
+  async clear(){
+   const deleted=await bin.clear();
+   await refreshBin();
+   return deleted;
+  }
+ },sessions:store&&{
+  async current(){
+   const row=sessionRows.find(item=>item.id===activeSessionId)??(await store.list()).find(item=>item.id===activeSessionId);
+   return row?{...formatSession(row),target:target.value,draftCount:workspace.list().length}:null;
+  },
+  async list(){
+   await flushSession();
+   const rows=await store.list();
+   return {activeSessionId,sessions:rows.map(formatSession)};
+  },
+  create:title=>createNewSessionCore(title,{fromMcp:true}),
+  switchTo:(id,options)=>switchSessionCore(id,options),
+  rename:(id,title)=>renameSession(id,title),
+  remove:(id,options)=>deleteSessionCore(id,options),
+  move:options=>moveItemsCore(options)
  },change(event,id){
   showZoom();
-  if(event==='added')list.add(workspace.get(id));
+  if(event==='running'){
+   if(!bulkUpdating){list.select(id);select();}
+   return;
+  }
+  if(event==='added'){list.add(workspace.get(id));scheduleSave();}
+  if(event==='moved'){
+   list.remove(id);
+   return;
+  }
   if(event==='removed'){
    const selected=list.value===id;
    list.remove(id);
-   if(selected){select(true);report('Moved to '+t('localFiles.folder.recycle')+'. '+t('localFiles.note.recycle'));}
+   scheduleSave();
+   if(selected&&!bulkUpdating){select(true);report('Moved to '+t('localFiles.folder.recycle')+'. '+t('localFiles.note.recycle'));}
+   else if(!bulkUpdating)controls(!end.hidden);
    return;
   }
   const changed=list.value!==id;
-  list.select(id);
-  if(event==='added'||changed)select(event!=='placed',openingFile);
+  if(!bulkUpdating)list.select(id);
+  if(!bulkUpdating&&(event==='added'||changed))select(event!=='placed',openingFile);
   const asset=workspace.get(id);
+  if(bulkUpdating)return;
   if(asset.previewOnly&&event!=='placed')report(asset.name+' is open for preview only. Choose an original template to edit or export.');
   else if(event==='review')report('Review '+asset.name+' and choose Install to keep it.');
   else if(event==='added')report('Selected '+asset.name+'.');
@@ -640,33 +1188,29 @@ function openEditor(env,templates,installer,library,snapshot){
  }});
  workspace.setTarget(target.value);
  list.setTarget(target.value);
- const unwatch=bin.watch(refreshBin);
- void refreshBin();
  target.onchange=()=>{
   workspace.setTarget(target.value);
   list.setTarget(target.value);
   env.storage?.setItem(preference,target.value);
+  scheduleSave();
   report('Exports use '+targetNames[target.value]+'. Install adds a copy to Reframed.');
  };
  const input=penInput(canvas,{
   selected:selectedDraft,
   place:workspace.place,fail
  });
- const server=editorConnection({tools:workspace.tools,invoke:async(...args)=>{
+ const server=editorConnection({tools:workspace.tools,invoke:(...args)=>serializeSessionOp(async()=>{
+  const [name,params,signal]=args;
   if(closing)throw Error('The editor is closing.');
-  if(['pen_place','pen_play','pen_stage','pen_end','pen_run','pen_clear'].includes(args[0]))input.cancel();
-  if(args[0]==='pen_run'&&workspace.list().some(item=>(item.kind==='pet'||item.liveTrial)&&item.assetId===args[1]?.assetId)){
-   list.select(args[1].assetId);
-   select();
-  }
-  report('Client requested '+args[0]+'.');
+  if(signal?.aborted)throw Error('The editor session ended.');
+  report('Client requested '+name+'.');
   try{
-   const result=await workspace.invoke(...args);
-   if(args[0]==='pen_clear')showZoom();
+   const result=await workspace.invoke(name,params,signal);
+   if(name==='pen_clear')showZoom();
    return result;
   }
   catch(error){fail(error);throw error;}
- },disconnected(error){
+ }),disconnected(error){
   connected(null);
   void trial.stop().catch(fail);
   fail(error);
@@ -674,6 +1218,7 @@ function openEditor(env,templates,installer,library,snapshot){
  function connected(info){
   hideCopy();
   credentials=info;
+  workspace.resetMcpSession();
   if(!info){workspace.stopPlayback();workspace.clearUploads();}
   target.disabled=!!info;
   toggle.textContent=info?'Stop MCP':'Start MCP';
@@ -843,11 +1388,45 @@ function openEditor(env,templates,installer,library,snapshot){
     await workspace.restore(snapshot);
     target.value=snapshot.target;
     list.setTarget(target.value,snapshot.assets.at(-1).kind);
+    if(store){
+     const meta=await store.create({title:snapshot.assets.at(-1).name.slice(0,80),target:snapshot.target,state:workspace.exportSession()});
+     activeSessionId=meta.id;
+     attachBin(activeSessionId);
+     await refreshSessions();
+    }
+    await refreshBin();
     report('Opened a copy. Use Save Draft to keep changes.');
    }catch(error){
     await close();
     throw error;
    }finally{openingFile=false;}
+  }else if(store){
+   try{
+    const {meta,state,sessions:rows}=await store.ensureActive(target.value);
+    activeSessionId=meta.id;
+    sessionRows=rows;
+    attachBin(activeSessionId);
+    try{
+     await hydrateWorkspace(state,'');
+    }catch(error){
+     fail(error);
+    }
+    sessionPanel.render(sessionRows,activeSessionId);
+    await refreshBin();
+    const restoredCount=workspace.list().length;
+    if(restoredCount){
+     list.select(workspace.list().at(-1).assetId);
+     select(true);
+     report('Restored '+meta.title+' ('+restoredCount+(restoredCount===1?' draft':' drafts')+').');
+    }
+   }catch(error){
+    fail(error);
+    attachBin(null);
+    await refreshBin();
+   }
+  }else{
+   attachBin(null);
+   await refreshBin();
   }
   win.inert=false;
   list.focus();

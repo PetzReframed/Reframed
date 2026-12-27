@@ -21,6 +21,12 @@ FRESH_BRAIN = 50
 FRESH_BRAIN3 = 0
 
 
+def crib_toy_attribute(front: dict) -> str:
+    """Sprite_Crib::FixRects grows the top by 150 and trims 25 from the bottom (0x671759, 0x671777)."""
+    x, y = front["left"], front["top"]
+    return f' data-crib-drop="{x},{y - 150},{x + front["width"]},{y + front["height"] - 25}"'
+
+
 def crib_attribute(pose_view: str) -> str:
     """The scene's crib places, each with its bounds, sit point and turn, when the pose view holds the crib's frames."""
     if not holds_frames(pose_view, "crib-sit-"):

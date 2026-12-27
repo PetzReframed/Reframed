@@ -5,7 +5,7 @@ from pathlib import Path
 
 from server.petz.assets import PeFile
 from tools.babyz.kitchen_fridge import frame_image, frames_of
-from tools.babyz.nursery_browser import filmstrip_group
+from tools.babyz.nursery_browser import filmstrip_group, toy_class_setting
 from tools.babyz.nursery_preview import named_frame
 from tools.babyz.page_modules import BUTTERFLY_MODULE, module_script
 
@@ -48,7 +48,8 @@ def butterfly_view(game_dir: Path, room: str, colors: list[str], width: int, hei
     slug = room.lower().replace(" ", "-")
     view = f'viewBox="0 0 {width} {height}" aria-hidden="true"'
     foreground = f'<svg class="butterflies" data-butterfly-foreground {view}>'
-    layer = f'<g id="{slug}-butterflies" data-butterfly-layer="" data-room="{room}"'
+    # Flowers.toy uses its first class for the bowl and its second for both kinds of visitor.
+    layer = f'<g id="{slug}-butterflies" data-butterfly-layer="" data-room="{room}"{toy_class_setting(module, 1)}'
     if room in WINDOWS:
         (left, top, right, bottom), sill = WINDOWS[room]
         points = " ".join(f"{x},{y}" for x, y in sill)

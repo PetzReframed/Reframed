@@ -60,15 +60,25 @@ const heapFrames = new WeakMap();
 const typedPrototype = Object.getPrototypeOf(Uint32Array.prototype);
 const arrayBufferOf = Object.getOwnPropertyDescriptor(typedPrototype, 'buffer').get;
 const arrayLength = Object.getOwnPropertyDescriptor(typedPrototype, 'length').get;
+const lookupGetter = typeof Object.prototype.__lookupGetter__ === 'function'
+  ? Object.prototype.__lookupGetter__
+  : function (name) { return Object.getOwnPropertyDescriptor(this, name)?.get; };
 
 // nativeBallzFrameStorage installs a lifetime-checked getter over the private
 // frame projection. Its ordinary heap and that exact getter permit a single
 // destination lookup during a callback-free MOVSD.
 export function registerNativeCartesianFrameStorage(frame, span) {
-  if (span?.bytes === frame) heapFrames.set(frame, {
-    getter: Object.getOwnPropertyDescriptor(frame, 'state').get,
-    memory: span.memory, bytes: span.memory.bytes, life: span.life,
-  });
+  if (span?.bytes === frame) {
+    const getter = Object.getOwnPropertyDescriptor(frame, 'state')?.get;
+    const initialState = getter ? frame.state : null;
+    const initialWords = initialState && plainStates.has(initialState) ? initialState[WORDS] : null;
+    const dstBuffer = initialWords && ArrayBuffer.isView(initialWords) &&
+      Object.getPrototypeOf(initialWords) === Uint32Array.prototype ? arrayBufferOf.call(initialWords) : null;
+    heapFrames.set(frame, {
+      getter, memory: span.memory, bytes: span.memory.bytes, life: span.life,
+      state: initialState, words: initialWords, dst: dstBuffer instanceof ArrayBuffer ? dstBuffer : null,
+    });
+  }
 }
 
 // Every state and frame field is an own enumerable accessor over the DWORDs
@@ -206,35 +216,48 @@ export function createNativeCartesianPoseCache(actor, world) {
 
 function copyPrivatePose(frame, input) {
   const owner = heapFrames.get(frame);
-  if (!owner || owner.life.freed || Object.getOwnPropertyDescriptor(owner.memory, 'bytes')?.value !== owner.bytes ||
-      Object.getOwnPropertyDescriptor(frame, 'state')?.get !== owner.getter ||
-      !ArrayBuffer.isView(input) || Object.getPrototypeOf(input) !== Uint32Array.prototype) return false;
+  if (!owner || owner.life.freed ||
+      lookupGetter.call(owner.memory, 'bytes') !== undefined || owner.memory.bytes !== owner.bytes ||
+      lookupGetter.call(frame, 'state') !== owner.getter ||
+      !ArrayBuffer.isView(input) || Object.getPrototypeOf(input) !== Uint32Array.prototype ||
+      arrayLength.call(input) !== 77) return false;
+  const src = arrayBufferOf.call(input);
+  if (!(src instanceof ArrayBuffer)) return false;
   const state = frame.state;
-  if (!plainStates.has(state)) return false;
-  const destination = Object.getOwnPropertyDescriptor(state, 'words')?.value;
-  if (destination !== state[WORDS] || !ArrayBuffer.isView(destination) ||
-      Object.getPrototypeOf(destination) !== Uint32Array.prototype ||
-      arrayLength.call(destination) !== 77 || arrayLength.call(input) !== 77) return false;
-  const src = arrayBufferOf.call(input), dst = arrayBufferOf.call(destination);
-  if (!(src instanceof ArrayBuffer) || !(dst instanceof ArrayBuffer) || src === dst) return false;
+  let destination, dst;
+  if (state === owner.state && owner.dst !== null) {
+    if (lookupGetter.call(state, 'words') !== undefined || state.words !== owner.words) return false;
+    destination = owner.words;
+    if (arrayLength.call(destination) !== 77) return false;
+    dst = owner.dst;
+  } else {
+    if (!plainStates.has(state) || lookupGetter.call(state, 'words') !== undefined) return false;
+    destination = state.words;
+    if (destination !== state[WORDS] || !ArrayBuffer.isView(destination) ||
+        Object.getPrototypeOf(destination) !== Uint32Array.prototype ||
+        arrayLength.call(destination) !== 77) return false;
+    dst = arrayBufferOf.call(destination);
+    if (!(dst instanceof ArrayBuffer)) return false;
+  }
+  if (src === dst) return false;
   Uint32Array.prototype.set.call(destination, input);
   return true;
 }
 
-// 459140 supplies a new adapter over its live BallState. Validate both views
-// before looking up the renderer hook. Only the hook or a cache miss receives
-// that adapter; a hit writes four DWORDs directly into the same storage.
+// 459140 supplies a new adapter over its live BallState. Validate the input
+// words before looking up the renderer hook. Only the hook or a cache miss
+// builds the adapter, while a hit writes four DWORDs directly into storage.
 export function getNativeCartesianDrawingFrame(actor, world, nodeKey, words, callDrawing) {
-  const state = poseStorage(words);
+  if (!(words instanceof Uint32Array) || words.length !== 77) fail("77 explicit state DWORDs");
   if (world.getNativeBallzDrawingCartesian !== undefined)
-    return callDrawing('getNativeBallzDrawingCartesian', actor, nodeKey, exposePoseFields(state));
-  return getCartesianPose(actor, world, nodeKey, state, true);
+    return callDrawing('getNativeBallzDrawingCartesian', actor, nodeKey, exposePoseFields(poseStorage(words)));
+  return getCartesianPose(actor, world, nodeKey, null, words);
 }
 
-function getCartesianPose(actor, world, nodeKey, state, drawingInput = false) {
+function getCartesianPose(actor, world, nodeKey, state, drawingWords = null) {
   const node = object(call(actor, world, "getRawFrameNode", nodeKey), "a live receiver");
   const count = (signed(node.field150, "field150") + signed(node.field10c0, "field10c0")) | 0;
-  const input = stateWords(state);
+  const input = drawingWords !== null ? drawingWords : stateWords(state);
   for (let index = 0; index < 4; index++) {
     const candidate = slot(node, index);
     if (candidate.field130 === 0) continue;
@@ -244,7 +267,7 @@ function getCartesianPose(actor, world, nodeKey, state, drawingInput = false) {
     if (word !== 57) continue;
     node.field7b28 = index;
     const hit = slot(node, index);
-    if (drawingInput) {
+    if (drawingWords !== null) {
       input[0x104 / 4] = hit.bounds[0];
       input[0x108 / 4] = hit.bounds[1];
       input[0x10c / 4] = hit.bounds[3];
@@ -258,7 +281,7 @@ function getCartesianPose(actor, world, nodeKey, state, drawingInput = false) {
     return slot(node, index);
   }
 
-  if (drawingInput) exposePoseFields(state);
+  if (drawingWords !== null) state = exposePoseFields(poseStorage(drawingWords));
   node.field7b2c = (signed(node.field7b2c, "field7b2c") + 1) | 0;
   if (node.field7b2c >= 4) node.field7b2c = 0;
   node.field7b28 = node.field7b2c;

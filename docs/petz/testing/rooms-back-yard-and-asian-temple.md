@@ -31,7 +31,7 @@ passive observer wraps the Host loader's single `InitToy` call and forwards it u
 - **The Stick.** The restored Stick keeps ID, module, selector, properties, left and top; its right and bottom must
   equal the bounds of its newly initialised 3D pose. The observer shows that the saved rectangle was applied before
   `InitToy`, that the new projection existed right after it, and that it stays after ordinary updates. This is the
-  original [saved Stick orientation quirk](../original-game/quirks.md#a-saved-stick-gets-a-fresh-3d-orientation).
+  original [saved Stick orientation quirk](../original-game/quirks-world-and-interface.md#a-saved-stick-gets-a-fresh-3d-orientation).
   Original evidence (needs `PETZ_GAME_DIR`):
   `python -m unittest tests.petz.test_native_stick_toy tests.petz.test_native_adoption_starter_toy_initialization tests.petz.test_native_host_saved_objects`.
 - A host or a butterfly that arrives by itself is recorded, not required: one main run saw a pig host, registered
@@ -359,7 +359,7 @@ Tests of the faults these behaviours exposed in the port: `tests/petz/native-pet
 flutters while on screen) and `tests/petz/native-sled.test.mjs` (the Sled reads the Shell's screen rectangle by its
 names). `tests/petz/test_native_goal_bury_filter.py` pins `FindBuryToy`.
 `tests/petz/test_native_garden_plant_eating.py` scans the executable and all 392 modules and shows that no pet eats
-a plant ([quirk](../original-game/quirks.md#no-pet-ever-eats-a-plant)).
+a plant ([quirk](../original-game/quirks-world-and-interface.md#no-pet-ever-eats-a-plant)).
 
 `tests/petz/native-mouse-scenes-original.test.mjs` adds the Family Room Mice to the pet world fixture
 (`mice: true`): before the first pet is admitted the fixture builds the start-up banner and runs the production

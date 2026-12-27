@@ -247,16 +247,13 @@ committed.
   ([when a picture is written](#pictures-kept-as-jpeg-xl)); a tab closed
   inside that window has not stored it. Open item: write the plain bytes at
   once and exchange them later, as Editor playscenes do.
-- **Adopting a rehomed visitor.** The server accepts the adoption first; Adopt
-  Now then writes the pet's file. A page that ends between the two has the pet
-  neither on the server's list nor in this browser. The window is the time of
-  one pet write, longer if that write fails into the retry dialog. Returning a
-  shared pet uploads before it deletes, so an interruption there leaves a copy
-  on both sides, not a loss. Open item, server side: complete the adoption only
-  after the browser confirms its write, or keep the pet recoverable by its
-  claim for a time.
-- **A visitor's claim** is released by a `keepalive` request sent as the page
-  goes; if it does not arrive, the claim lasts until the server lets it lapse.
+- **Adopting a rehomed visitor.** The server accepts the adoption before
+  Adopt Now writes the pet's file. If the page exits or that write fails,
+  the server operator can [recover the offered files during the configured retention period](../../setup/deployment-settings.md#recovering-an-adopted-pet).
+  A failed save can leave a pet in memory. Try **File > Save Petz** before closing.
+- **A visitor's claim** is released by a `keepalive` request when the page
+  closes unless adoption confirmation is in progress. A claim that reaches
+  expiry without acceptance or release goes back on the list.
 - **A General Options change in the worker runtime** reaches the page's
   storage by a posted message; a page closed in the same instant can lose that
   one change.
@@ -325,7 +322,8 @@ reports a conflict.
 Quarantine follows the original separate destination-delete and source-move
 operations. A successful delete remains committed if the later move fails.
 Moved files return to their saved folders after reload and are excluded from
-the Adopted Petz scan. The page does not yet provide archive management controls.
+the Adopted Petz scan. Archived files can be reviewed, restored or deleted in
+[File Manager](../../interface/local-files.md).
 
 ## Make files for: the game a download is made for
 
@@ -372,7 +370,7 @@ exactly. Petz 5 and Petz 4 are for the original programs, which read neither tho
 only what its game can hold, in that game's form, and says what it left out. The two share their parts (the ZIP, the
 names compared as Windows compares them, what is left out, the window's lines: `createBrowserGameFiles` and
 `browserGameFilesLines` of `browser-game-files.js`), and so does Oddballz, whose Backup window has the same drop-down
-with Reframed and Original ([files for the original Oddballz](../../oddballz/page-and-storage.md#files-for-the-original-oddballz)).
+with Reframed and Original ([files for the original Oddballz](../../oddballz/storage.md#files-for-the-original-oddballz)).
 Tests: [files for another game](../../testing/backup-and-restore.md#files-for-another-game).
 
 ## Files for the original Petz 5
@@ -623,7 +621,7 @@ tabs cannot silently overwrite each other's photo with the same name; a failed
 or conflicting write stops the game with an error, keeping the stored copy.
 A photo deleted in [File > Picture Gallery](../../interface/picture-gallery.md) leaves the
 store and the game's `PetzPix` folder, so the game's free-name search gives its number to
-the next photo of that format ([quirk](../original-game/quirks.md#a-deleted-photos-number-is-used-again)).
+the next photo of that format ([quirk](../original-game/quirks-world-and-interface.md#a-deleted-photos-number-is-used-again)).
 PNG/GIF commits, loads and backup restores validate their generated still-image
 profile against the filename extension. PNG preserves true RGB; GIF is exact
 up to 256 colours and palette-quantized beyond that. A photo taken with the

@@ -465,6 +465,28 @@ class WalretGrubRewardTests(unittest.TestCase):
         self.assertIsNone(checker.approach_walret_jar(lambda *point: moves.append(point), (1184, 695), until))
         self.assertEqual(moves, [])
 
+    def test_favorite_grub_greeting_counts_toward_returning_walret_before_offering_a_grub(self):
+        # Reaching a favorite Grub transitions 14,25 -> 14,53 -> 15,24 -> 14,24.
+        # Both arrival before 160 updates and a one-update 15,24 bounce must still exit for funnel return.
+        for path, expected_tick, expected_moves in [
+            ([(403, '14,24'), (446, '14,25'), (542, '14,53'), (562, '14,53'), (563, '14,53')], 563, []),
+            ([(550, '14,24'), (570, '14,53'), (703, '15,24'), (704, '14,24'), (709, '14,25'), (710, '14,25')],
+             710, [(1184, 695), (500, 360)]),
+        ]:
+            with self.subTest(expected_tick=expected_tick):
+                moves = []
+
+                def until(predicate, description):
+                    for tick, state in path:
+                        data = dict(creature='776,590,866,701', states=state, cursor='1000', updates=str(tick))
+                        if predicate(data):
+                            self.assertEqual(tick, expected_tick)
+                            return data
+                    self.fail(description)
+
+                self.assertIsNone(checker.approach_walret_jar(lambda *point: moves.append(point), (1184, 695), until))
+                self.assertEqual(moves, expected_moves)
+
     def test_only_a_walk_interrupting_a_funnel_drop_requires_another_pickup(self):
         def replay(rows):
             def until(predicate, description):

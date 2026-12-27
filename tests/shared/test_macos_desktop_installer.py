@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from tools.shared.check_desktop_installer import run as run_installer_command, verify
+from tools.shared.check_desktop_installer import SMOKE_TIMEOUT_SECONDS, run as run_installer_command, verify
 
 
 class MacOSDesktopInstallerTests(TestCase):
@@ -32,6 +32,7 @@ class MacOSDesktopInstallerTests(TestCase):
             with redirect_stderr(messages), self.assertRaisesRegex(RuntimeError, 'exit code 1'):
                 run_installer_command('game.exe', '--smoke-test')
         self.assertTrue(launch.call_args.kwargs['capture_output'])
+        self.assertEqual(launch.call_args.kwargs['timeout'], SMOKE_TIMEOUT_SECONDS)
         self.assertIn('storage error', messages.getvalue())
         self.assertIn('WebView startup', messages.getvalue())
 
@@ -42,9 +43,11 @@ class MacOSDesktopInstallerTests(TestCase):
             package.parent.mkdir(parents=True)
             package.touch()
             commands = []
+            options = []
 
             def run(*args, **kwargs):
                 commands.append(args)
+                options.append(kwargs)
                 if args[:2] == ('hdiutil', 'attach'):
                     volume = args[args.index('-mountpoint') + 1]
                     binary = volume / 'Petz Reframed.app/Contents/MacOS/petz-reframed'
@@ -70,6 +73,7 @@ class MacOSDesktopInstallerTests(TestCase):
                 (binary, '--smoke-test'),
                 (binary, '--desktop-overlay-smoke'),
             ])
+            self.assertEqual(options[1], {'timeout': 420})
 
     def test_detach_failure_preserves_missing_bundle_error(self):
         with TemporaryDirectory() as temp:

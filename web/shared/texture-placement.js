@@ -12,7 +12,7 @@ function axisPlacement(size, diameter, angle) {
   const period = repeats >= 2 && repeats * size === TILE_SIZE
     ? size * Math.trunc(repeats / 2) : TILE_SIZE / 2;
   const center = Math.trunc((TILE_SIZE - diameter) / 2);
-  const requested = center + Math.trunc(angle * diameter / 128);
+  const requested = center + Math.trunc(Math.imul(angle, diameter) / 128);
   let origin = requested;
   if (origin < 0) origin += Math.ceil(-origin / period) * period;
   if (origin + diameter > TILE_SIZE) {
@@ -25,11 +25,29 @@ function axisPlacement(size, diameter, angle) {
 }
 
 export function texturePlacement(width, height, diameter, horizontal = 0, vertical = 0) {
+  return placementFor(width, height, diameter, horizontal, vertical, -MAX_ANGLE, MAX_ANGLE);
+}
+
+// A hidden marking can accumulate signed DWORD angles until the next sample.
+// CircleTexture 4643d0 wraps the signed product and rebases both angles together.
+// The rasterizer needs bounded angles that reach this sample's exact pixel.
+// Rounding away from zero reverses the truncation in axisPlacement.
+export function traceTexturePlacement(width, height, diameter, horizontal, vertical, live) {
+  if (!live || (Math.abs(horizontal) <= MAX_ANGLE && Math.abs(vertical) <= MAX_ANGLE)) {
+    return { horizontal, vertical, placement: texturePlacement(width, height, diameter, horizontal, vertical) };
+  }
+  const placement = placementFor(width, height, diameter, horizontal, vertical, -0x80000000, 0x7fffffff);
+  const center = Math.trunc((TILE_SIZE - diameter) / 2);
+  const angle = origin => Math.sign(origin - center) * Math.ceil(Math.abs(origin - center) * 128 / diameter);
+  return { horizontal: angle(placement.x), vertical: angle(placement.y), placement };
+}
+
+function placementFor(width, height, diameter, horizontal, vertical, low, high) {
   integer(width, 1, TILE_SIZE, "Texture width");
   integer(height, 1, TILE_SIZE, "Texture height");
   integer(diameter, 1, 128, "Sampling diameter");
-  integer(horizontal, -MAX_ANGLE, MAX_ANGLE, "Horizontal texture angle");
-  integer(vertical, -MAX_ANGLE, MAX_ANGLE, "Vertical texture angle");
+  integer(horizontal, low, high, "Horizontal texture angle");
+  integer(vertical, low, high, "Vertical texture angle");
   const x = axisPlacement(width, diameter, horizontal);
   const y = axisPlacement(height, diameter, vertical);
   const rebased = x.origin !== x.requested || y.origin !== y.requested;

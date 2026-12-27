@@ -8,7 +8,7 @@ import re
 import shutil
 
 
-LABELS = {'petz': 'Petz-Reframed', 'oddballz': 'Oddballz-Reframed'}
+LABELS = {'petz': 'Petz-Reframed', 'oddballz': 'Oddballz-Reframed', 'babyz': 'Babyz-Reframed'}
 PACKAGES = {
     'windows-x64': ('nsis', '.exe'),
     'macos-universal': ('dmg', '.dmg'),
@@ -97,7 +97,7 @@ def collect(game, platform, target, output, config):
 def write_feeds(inputs, assets, tag):
     expected = {f'{game}-{platform}.json' for game in LABELS for platform in TARGETS}
     if {p.name for p in inputs.iterdir()} != expected:
-        raise ValueError('Expected all six desktop update metadata files')
+        raise ValueError('Expected all nine desktop update metadata files')
     extras = set()
     for game in LABELS:
         versions, platforms = set(), {}

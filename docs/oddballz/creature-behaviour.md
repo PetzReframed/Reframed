@@ -34,7 +34,7 @@ original hand runs. `egg.js`, `states.js` and `world.js` own the crate, egg,
 funnel and creature state transitions. The page maps coordinates from the canvas
 box to stage pixels. One touch is left-button input; a second contact supplies
 right-button input while the first remains the position owner. Mouse double
-clicks and successive tap pairs retain their original latch behavior. Saved Photos and the Pop Box tune selector release any playpen touch capture on opening. Mouse movement and releases inside those dialogs leave the hand in place. No dialog is modal ([No menu or dialog stops the playpen](page-and-storage.md#no-menu-or-dialog-stops-the-playpen)): beside any open dialog the playpen stays interactive.
+clicks and successive tap pairs retain their original latch behavior. Saved Photos and the Pop Box tune selector release any playpen touch capture on opening. Mouse movement and releases inside those dialogs leave the hand in place. No dialog is modal ([No menu or dialog stops the playpen](page-and-dialogs.md#no-menu-or-dialog-stops-the-playpen)): beside any open dialog the playpen stays interactive.
 
 **One finger held still lifts a creature** (port addition: a long hold on an Oddball
 lifts it). The cause was the mapping above, not a lost event: the original lifts a creature with a fresh
@@ -260,8 +260,8 @@ machine. Each JSON table is encoded back to its original resource bytes,
 with its own provenance, padding and closing-NUL checks. EYE owners receive independent models, and
 food models do not inherit creature MASTER. The exporter includes one common/default_sounds record from
 common/base TXT/ODDSND for both Shelf toys and optional food owners.
-Its exact source string is1130:02f5, `\ptzfiles\odd\oddsnd.txt`; the PUSH CS
-at034d selects1130, not1018. The loader returns verified unpadded defaultSounds.
+Its exact source string is `1130:02f5`, `\ptzfiles\odd\oddsnd.txt`; the PUSH CS
+at `034d` selects `1130`, not `1018`. The loader returns verified unpadded defaultSounds.
 Food also accepts the older food/default_sounds key. Constructing Shelf
 toys through the resource loader requires the common table and verifies its
 source and padding before passing its bytes to the constructors.
@@ -347,7 +347,7 @@ The two introductory Egg Info cards display original program bitmaps. The welcom
 
 Egg Info stores a complete adult portrait on the first successful generation. Native dialog `11b8:2ebb` looks up the frame count and numbered images under the original slot filename. Installed Jester uses `JESTER`, while its advertised library card uses `JE`. The browser uses the same distinction in an on-demand IndexedDB store. Reopening a complete set reuses its palette and frames even after the lighting changes. An incomplete set regenerates, and unavailable storage still permits viewing the card. The advertised Jester regression compares all 20 frames and all 768 palette bytes after reopening. A comparison against an independently captured original Windows portrait remains open.
 
-The Help menu shortcut, Alt+H followed by H, asks the Help again after a failed read ([Help](page-and-storage.md#help)). Repeating the command while a read is pending shares that read. Closing the Help discards a late result, and a successful load leaves the focus where it is when the player has returned to the stage.
+The Help menu shortcut, Alt+H followed by H, asks the Help again after a failed read ([Help](page-and-dialogs.md#help)). Repeating the command while a read is pending shares that read. Closing the Help discards a late result, and a successful load leaves the focus where it is when the player has returned to the stage.
 
 Egg Info's Help opens the original help's Get Oddballz Info topic beside the current card (a port choice; the original asks for the contents). Closing Help returns focus to its button and preserves the draft name and notes. In the original dialog 602, command 10 calls `11b0:00d4` and bypasses the save-and-close branch. Enter on the scrollable description activates OK. Enter in Notes inserts a new line.
 
@@ -377,7 +377,7 @@ A fresh right press at the creature's current pickup point can also catch it whi
 
 An unopened shell loses its takeability as soon as it starts falling (`1158:09a7`). Both the common left handler (`1130:105f`) and the egg's right handler (`1158:0269`) read that flag. In an install-free stage with the optional funnel artwork omitted, both fresh presses reach the moving shell's sampled position. The hand stays empty, the shell continues down, and its visible tray slot is restored.
 
-The first-return Name prompt includes the retail Help button from dialog 616. It opens the original help's contents topic beside the prompt. Closing Help or pressing Escape returns to the pending name. The playpen runs on under both (the prompt holds nothing of the game: see [No menu or dialog stops the playpen](page-and-storage.md#no-menu-or-dialog-stops-the-playpen)). A component test checks both dismissal paths and the eventual save.
+The first-return Name prompt includes the retail Help button from dialog 616. It opens the original help's contents topic beside the prompt. Closing Help or pressing Escape returns to the pending name. The playpen runs on under both (the prompt holds nothing of the game: see [No menu or dialog stops the playpen](page-and-dialogs.md#no-menu-or-dialog-stops-the-playpen)). A component test checks both dismissal paths and the eventual save.
 
 The original INI importer reads `Brand New Egg` (string 1137). A saved value of zero suppresses the first tray greeting. A value of one plays it once. Reopening the imported profile preserves the greeting state and the creature’s age.
 
@@ -555,21 +555,21 @@ With the walk in place the same soak stopped one step later, in swatting (local 
 
 The port now takes the same path for the detached eyes (types 12 and 13) and for the creature's own type 8, which the soak reached. One branch is particular to the eyes: an eye held by the open Shelf ends the swat in idling (global 5) before the Shelf is struck (`1170:0c3e` to `0c68`). Two tests in `tests/oddballz/oddballz-playing.test.mjs` cover these targets.
 
-The remaining types (2, 3, 4, 6, 7, 14 and 27 upward) no longer stop either (in the code; its component tests passed on the development machine, and nothing was run on GitHub or in a browser). The decompiled program settles which tables the sprites have. The type byte `+5a` is written in one place, the base setup `1080:0228`, and that routine is called from three setups only: the creature's (`10c0:0fcf`), the Food's (`1108:0719`) and the physical sprite's (`1130:030e`). The stage setup `11a0:1bbb` builds every sprite with one of 28 constructors: the creature's (`10c0:07fa`), the Food's (`1108:0178`), nine in segment `1140`, six in `1150` and eleven in `1158`. With the base class that is 29 classes, the same number in each segment as the 29 tables found in the relocation records. The match is by count per segment; the table address was not read out of each constructor. A target type for which the stage holds no sprite (33 to 36 in the port's stage) is not a special case: the stage search `1080:17dc` then returns the left eye, and the swat strikes that. `tests/oddballz/oddballz-gaps-specials-swat.test.mjs` swats each of these types loose, one toy type held by the open Shelf, and two types with no sprite.
+The remaining types (2, 3, 4, 6, 7, 14 and 27 upward) no longer stop either. The decompiled program settles which tables the sprites have. The type byte `+5a` is written in one place, the base setup `1080:0228`, and that routine is called from three setups only: the creature's (`10c0:0fcf`), the Food's (`1108:0719`) and the physical sprite's (`1130:030e`). The stage setup `11a0:1bbb` builds every sprite with one of 28 constructors: the creature's (`10c0:07fa`), the Food's (`1108:0178`), nine in segment `1140`, six in `1150` and eleven in `1158`. With the base class that is 29 classes, the same number in each segment as the 29 tables found in the relocation records. The match is by count per segment; the table address was not read out of each constructor. A target type for which the stage holds no sprite (33 to 36 in the port's stage) is not a special case: the stage search `1080:17dc` then returns the left eye, and the swat strikes that. `tests/oddballz/oddballz-gaps-specials-swat.test.mjs` swats each of these types loose, one toy type held by the open Shelf, and two types with no sprite.
 
 Two stops remain in swatting, both for a model whose `[Swat Type]` is neither 0 nor 1. All 25 LNZ files in the tree have 0 (six files) or 1 (nineteen), so only an added egg could reach them. For such a model the original chooses no action (it plays action -1 and draws no emotion roll), but which ball strikes is not established: `1170:24d9` takes the ball from the creature's `+2c` with arguments that the decompiled text does not show. The port keeps both stops until that routine is read in the program file.
 
 ## Special responses and the emotional state for every reason
 
-In the code. Its component tests passed on the development machine (the new file 23 tests, the base-response file 25, the response sweep 13 and the soak 13); nothing was run on GitHub or in a browser. The special receiver `+588` (`1110:1af4`) ends in a switch (`1110:1e34`) that has a case for every response from 182 to 301. The port had stopped at six of them, none of which a shipped table uses: 199, 205, 218, 245, 246 and 301. Response 199 finishes the current script and enters the ignoring state (global 11) toward its source. Response 218 finishes the script and enters blindness (global 27). The other four join the common emotional tail (global 26). In the emotional state's local 79 (`1110:2b10`), 205 looks at its source, rolls the age for the script variant and plays action 931; 245, 246 and 301 play actions 1006, 910 and 1003 without a look or a roll. Response 183 also has a case there (action 1021), which the port lacked.
+The special receiver `+588` (`1110:1af4`) ends in a switch (`1110:1e34`) that has a case for every response from 182 to 301. The port had stopped at six of them, none of which a shipped table uses: 199, 205, 218, 245, 246 and 301. Response 199 finishes the current script and enters the ignoring state (global 11) toward its source. Response 218 finishes the script and enters blindness (global 27). The other four join the common emotional tail (global 26). In the emotional state's local 79 (`1110:2b10`), 205 looks at its source, rolls the age for the script variant and plays action 931; 245, 246 and 301 play actions 1006, 910 and 1003 without a look or a roll. Response 183 also has a case there (action 1021), which the port lacked.
 
-The emotional state itself (global 26, `1110:29c4`) enters local 79 whatever reason is stored; the port had entered it only for the reasons it listed and otherwise passed the time. Local 79's switch has a default: a reason without a case plays no action and looks nowhere, and the state then runs the script to its end as for any other reason. Last, a base response whose secondary response is a special one (181 to 301) hands the copied packet to `+588` (`1110:10e2`); the port stopped there. No shipped table row was found with such a secondary in the morning tally, and the 179 default rows were not tallied.
+The emotional state itself (global 26, `1110:29c4`) enters local 79 whatever reason is stored; the port had entered it only for the reasons it listed and otherwise passed the time. Local 79's switch has a default: a reason without a case plays no action and looks nowhere, and the state then runs the script to its end as for any other reason. Last, a base response whose secondary response is a special one (181 to 301) hands the copied packet to `+588` (`1110:10e2`); the port stopped there. No shipped table row was found with such a secondary in the table survey, and the 179 default rows were not tallied.
 
 `tests/oddballz/oddballz-gaps-specials-swat.test.mjs` covers the six responses through the event processor, the receiver with a packet that has no source, and the emotional state entered with reasons that have no case. One existing expectation in `tests/oddballz/oddballz-base-response.test.mjs` pinned the old stop for a special secondary and now expects the receiver.
 
 ## The New Egg dialog (615)
 
-In the code; its tests have not been run yet, and it has not been opened in a browser. The dialog's own routines were not in the decompiled listing (a jump table hides them), so they were read from the program file with a disassembler and its relocation records.
+The dialog's own routines were not in the decompiled listing (a jump table hides them), so they were read from the program file with a disassembler and its relocation records.
 
 - **When.** The timer handler (`11b0:36f1`) counts its updates. When the count is 2, it calls `11b8:0068` if two things hold (`11b0:38a6` to `38c5`): the "Num Times Run" value the program read at start is not zero (profile integer 138, default 0), and the egg manager counted at least one new egg. An egg is new while its "Brand New Egg" flag (integer 137, default 1) is set; the count that clears the flags was already ported (`cat-sound.js`). So nothing is announced on the very first run, when every egg is new, and an egg added later is announced once, at the second update of the next run.
 - **What.** `11b8:0068` shows dialog 615 once for each new egg, from the last one registered to the first, as a modal dialog. On opening (`11b8:0152`) it writes the egg's breed name into the Static 10006. On painting (`11b8:01d2`) it loads the egg's filmstrip (`<folder><code>.FLM`) and copies one picture, unscaled, into the middle of the frame 10002, two pixels inside it, with the clear colour 253 shown as the button face. OK ends the dialog; Help opens the manual and ends it too; so does the close box.
@@ -580,7 +580,7 @@ In the code; its tests have not been run yet, and it has not been opened in a br
 
 ## Remaining stops read in the decompiled listing
 
-Read in the decompiled listing after the gap analysis; the code changes are not yet run.
+Read in the decompiled listing after the gap analysis:
 
 | Stop | Original | Result |
 | --- | --- | --- |
@@ -1062,3 +1062,32 @@ The stock Flavorizer replay releases the toy after pointer moves of 58 and 59 pi
 A free-hand coat stroke can interrupt the window reaction (global 20). A stock Quadrapus replay enters that reaction through its Brain and strokes an exposed coat ball through the normal pointer path. The original Cat update calls the free-hand contact check during this reaction.
 
 A retail creature entering its egg saves its current coat before hiding. The state handler at 10d8:0386 checks the completed stage setup and calls Ballz +8 (1030:63d7). This save tests whether the paint rows are dirty (+df8), even if an earlier effect prepared a saved coat (+dfa). A routine page checkpoint during that effect still preserves the prepared coat. The authored Alder regression paints the same ball twice, returns Alder through the funnel and checks the newer colour on the next hatch. The three earlier first-visit and returning emergence checks passed.
+
+## Bugs
+
+- [A returning Honker's calendar response stopped the game](bugs/port/returning-honkers-calendar-response-stopped-the-game.md)
+- [Some attacking phases blocked coat strokes](bugs/port/attack-phase-gates-blocked-coat-strokes.md)
+- [A bare-hand snag blocked coat strokes](bugs/port/bare-hand-snags-blocked-coat-strokes.md)
+- [The hand could return to rest before the hatch response](bugs/port/cat-input-update-order.md)
+- [Compact hatchlings skipped the periodic fear reaction](bugs/port/compact-hatchling-periodic-fear.md)
+- [A missing OddLove partner could interrupt a compact playpen](bugs/port/compact-missing-oddlove-tip.md)
+- [Directed wall exploration stopped at idle](bugs/port/compact-playpen-missed-directed-wall-exploration.md)
+- [The walk back to the Incubator lacked a destination](bugs/port/compact-playpen-missing-walking-point.md)
+- [A hatchling could not finish its jump through the moved funnel](bugs/port/compact-playpen-moved-funnel-return.md)
+- [Lining up with a dropped Locopop blocked coat strokes](bugs/port/dropped-locopop-alignment-blocked-coat-strokes.md)
+- [Hatching could retain reversed head tracking](bugs/port/egg-hatch-inherited-reversed-gaze.md)
+- [Hatching could retain the previous walking target](bugs/port/egg-hatch-retained-walking-target.md)
+- [Recovering a detached eye blocked coat strokes](bugs/port/eye-recovery-blocked-coat-strokes.md)
+- [A hatchling missed hand waves and shaking](bugs/port/hatchling-missed-hand-waves-and-shaking.md)
+- [A hatchling could overlook a loose Grub](bugs/port/hatchling-overlooked-loose-grub.md)
+- [Loose eggs retained a temporary pickup rectangle](bugs/port/loose-egg-retained-pickup-rectangle.md)
+- [Active Oddballz missed their periodic overlays](bugs/port/periodic-cat-animation-layer-missing.md)
+- [A favorite Grub could miss its greeting](bugs/port/presented-favorite-grub-missed-greeting.md)
+- [A presented Jar Grub could fail to delay coat input](bugs/port/presented-grub-missed-coat-gate.md)
+- [The Cat could miss its favorite Grub at the Jar](bugs/port/presented-grub-missed-food-poll.md)
+- [A replacement touch could cancel a creature’s funnel release](bugs/port/quick-touch-regrab-cancelled-funnel-release.md)
+- [Handling a released Slime Tube blocked coat strokes](bugs/port/released-slime-tube-blocked-coat-strokes.md)
+- [Swallowed Gravitron play blocked coat strokes](bugs/port/swallowed-gravitron-blocked-coat-strokes.md)
+- [A swallowed Gravitron did not pull loose toys](bugs/port/swallowed-gravitron-did-not-pull-toys.md)
+- [Walking to the funnel blocked coat strokes](bugs/port/walking-to-funnel-blocked-coat-strokes.md)
+- [Window reactions ignored coat strokes](bugs/port/window-reactions-ignored-coat-strokes.md)

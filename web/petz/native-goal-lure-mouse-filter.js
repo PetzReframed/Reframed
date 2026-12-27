@@ -4,7 +4,7 @@ import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeGoalGiftFilter} from './native-goal-gift-filter.js';
 import {createNativeReferenceLink,constructNativeSpriteReference} from './native-reference-link.js';
 import {createNativeAdjectivePredicate,NATIVE_ADJECTIVE_PREDICATE_TABLE} from './native-adjective-predicate.js';
-import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js';
+import {createNativeSceneCandidateQuery,NATIVE_ADJECTIVE_PREDICATE_DIRECT} from './native-scene-candidate-query.js';
 import {createNativePersonalityTraitScoring} from './native-personality-trait-scoring.js';
 import {randomSample} from './goal-selection.js';
 // LureMouse5425c0..542b0f. Automatic selection borrows the recursive scene
@@ -15,7 +15,12 @@ export function createNativeGoalLureMouseFilter(world){
  const shell=()=>world.getShlGlobals===undefined?call('getShell'):call('getShlGlobals');
  const allocation={allocateNativePetConstruction:(...a)=>call('allocateNativePetConstruction',...a),freeNativePetConstruction:(...a)=>call('freeNativePetConstruction',...a),getRawMemoryErrorState:()=>call('getRawMemoryErrorState'),reportRawMemoryDiagnostic:(...a)=>call('reportRawMemoryDiagnostic',...a)};
  const predicates=createNativeAdjectivePredicate({...allocation,invokeNativeAdjectivePredicateActorVirtual:(a,t,s,...args)=>s===0x68?scene.invokeActor(a,s):child(a,t,s,...args)});
- const scene=createNativeSceneCandidateQuery({...allocation,invokeNativeSceneCandidatePredicate:(p,t,s,...args)=>t===NATIVE_ADJECTIVE_PREDICATE_TABLE?predicates.invoke(p,t,s,...args):call('invokeNativeSceneCandidatePredicate',p,t,s,...args),invokeNativeSceneCandidateActorVirtual:(...a)=>call('invokeNativeSceneCandidateActorVirtual',...a)});
+ const sceneWorld=Object.assign(Object.create(world),allocation,{
+  invokeNativeSceneCandidatePredicate:(p,t,s,...args)=>t===NATIVE_ADJECTIVE_PREDICATE_TABLE?predicates.invoke(p,t,s,...args):call('invokeNativeSceneCandidatePredicate',p,t,s,...args),
+  invokeNativeSceneCandidateActorVirtual:(...a)=>call('invokeNativeSceneCandidateActorVirtual',...a),
+  [NATIVE_ADJECTIVE_PREDICATE_DIRECT]:()=>world.invokeNativeGoalCandidateOwnerVirtual===undefined&&world.invokeNativePetCandidateActorVirtual===undefined&&world.invokeNativeSceneCandidateActorVirtual===undefined&&world.invokeNativeSceneCandidatePredicate===undefined,
+ });
+ const scene=createNativeSceneCandidateQuery(sceneWorld);
  function filter(descriptor,owner,mode,priority,priorityOut,first,second,_value28,_value2c,_value30){
   const actor=known(owner?.execution?.field0)?owner:call('castNativeGoalCandidateOwnerToPet',owner,0,0x649510,0x6477a0,1),allowChild=descriptor.flag1b,allowInfant=descriptor.flag1a,allowAttached=descriptor.flag19;
   if((actor.execution.field4900&65535)!==65535&&!low(allowAttached))return 0;

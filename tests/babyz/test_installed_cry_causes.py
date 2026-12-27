@@ -53,8 +53,14 @@ class InstalledCryCauseTests(unittest.TestCase):
                                (0x5e4, 0x52efbe), (0x5ec, 0x52fa4d), (0x608, 0x52fbd0), (0x610, 0x52fc56),
                                (0x818, 0x52cf9c), (0x84c, 0x52dc30), (0x878, 0x52ec68), (0x9d0, 0x52fc6e)):
             self.assertEqual(self.slot(BABY_VTABLE, offset), target, hex(offset))
-        # RunUpdate calls HandleVocalization in every update, whatever the state.
-        self.same([(0x5880d4, "call", "dword ptr [edx + 0x59c]")])
+        # RunUpdate calls the voice after recognition, the environment and the face.
+        # Interaction, care, event handling, goals and the state can then queue a sound for the next turn.
+        self.same([(0x58807a, "call", "dword ptr [edx + 0x79c]"), (0x588098, "call", "dword ptr [edx + 0x688]"),
+                   (0x5880b6, "call", "dword ptr [edx + 0x6a0]"), (0x5880d4, "call", "dword ptr [edx + 0x59c]"),
+                   (0x5880f2, "call", "dword ptr [edx + 0x790]"), (0x588110, "call", "dword ptr [edx + 0x698]"),
+                   (0x58812e, "call", "dword ptr [edx + 0x69c]"), (0x58814c, "call", "dword ptr [edx + 0x694]"),
+                   (0x58816a, "call", "dword ptr [edx + 0x8a0]"), (0x5881a7, "call", "dword ptr [edx + 0x14]"),
+                   (0x5881df, "call", "dword ptr [edx + 0x10]")])
         # SetWhatICurrentlyWant keeps the concept, the strength and the shell frame, and marks drama variable 4.
         self.same([(0x52fbdd, "mov", "dword ptr [eax + 0x74cc], ecx"),
                    (0x52fbe9, "mov", "dword ptr [edx + 0x74d0], eax"),

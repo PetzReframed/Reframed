@@ -14,8 +14,9 @@ from server.petz.assets import AssetError, PeFile
 from tests.babyz.test_care_fields import authored_save
 from tests.babyz.test_nursery_inventory import pcm_clip
 from tests.babyz.test_nursery_props import MILK, bitmap, single_pose
-from tests.babyz.test_room_inventory import catalogue
+from tests.babyz.test_room_inventory import catalogue, saved
 from tests.petz.fixtures.resource_pe import resource_pe
+from tools.babyz.chest import chest_pictures
 from tools.babyz.kitchen_browser import saved_foods, write_kitchen_page
 from tools.babyz.nursery_browser import saved_toy_placements
 from tools.babyz.kitchen_closet import catalogue_order, closet_view
@@ -80,6 +81,70 @@ SPOON = {(10, 1003): catalogue(("Sprite_Spoon_X1", 10071, 0x8003)), (6, 63): str
 RIGHT_CABINET = filmstrip("KITCHEN_R_CAB", (("R_Cab_State1", (0, 20, 140, 120), 1),))
 
 
+def write_cookie_jar(toys):
+    # A Cookie Jar the food closet lists: its catalogue record, string 1002, DroppedA of two frames, GrabbedA,
+    # FloorLidOpen and RestingA, each group ending on its flag 4, its away filmstrip, its cookie's filmstrip and its
+    # twelve recordings, eight drops and four pickups.
+    rows = ["Sounds root path=.", *(f"j{slot}.wav" for slot in range(12))]
+    (toys / "Cookie Jar.toy").write_bytes(resource_pe({
+        (10, 1003): catalogue(("Sprite_Cookie_Jar_X1", 10016, 0x8083)), (6, 63): string_block("Cookie_Jar_X1"),
+        **filmstrip("COOKIE_JAR_X1", (("DroppedA", (0, 2, 8, 8), 120), ("", (0, 2, 8, 8), 121, 4),
+                                      ("GrabbedA", (0, 2, 8, 8), 122, 4), ("FloorLidOpen", (0, 0, 8, 8), 123, 4),
+                                      ("RestingA", (0, 2, 8, 8), 124, 4))),
+        **filmstrip("COOKIE_JAR_X1_AWAY", (("AwayA", (0, 0, 4, 6), 125, 4),)),
+        **filmstrip("COOKIE_X1", (("DroppedA", (0, 0, 4, 4), 130, 4), ("GrabbedA", (0, 0, 4, 4), 131, 4),
+                                  ("RestingA", (0, 0, 4, 2), 132, 4))),
+        ("TXT", "SOUNDS_COOKIE_JAR_X1"): "\r\n".join(rows).encode(),
+        **{("WAV", f"J{slot}"): pcm_clip(bytes([slot, 5])) for slot in range(12)}})[0])
+
+
+def toy_attributes(test, scene, ident, size, hidden):
+    start = scene.index(f'<g id="{ident}" ')
+    svg = scene[scene.rindex("<svg", 0, start):start]
+    test.assertIn('class="movable-toy"', svg)
+    test.assertIn(f'viewBox="0 0 {size}"', svg)
+    test.assertEqual('display="none"' in svg, hidden)
+    attrs = dict(re.findall(r'([\w-]+)="([^"]*)"', scene[start:scene.index(">", start)]))
+    return attrs
+
+
+def check_treat_models(test, scene, kind, size):
+    """Check each hidden copy before the first treat is taken."""
+    prefix = f"kitchen-{kind}"
+    ids = re.findall(rf'<g id="({prefix}(?:-\d+)?)" ', scene)
+    test.assertEqual(ids, [prefix] if kind == "cookie" else [f"{prefix}-{n}" for n in range(1, 5)])
+    frames = []
+    for ident in ids:
+        attrs = toy_attributes(test, scene, ident, size, True)
+        expected = {"data-toy-kind": kind, "tabindex": "0", "role": "button", "aria-label": kind.capitalize(),
+                    "aria-pressed": "false", "data-room": "Kitchen", "data-edible": "100", "data-flavor": "-1"}
+        for key, value in expected.items():
+            test.assertEqual(attrs.get(key), value, (ident, key))
+        test.assertIn("transform", attrs)
+        ratings = [int(value) for value in attrs["data-toy-adjectives"].split(",")]
+        test.assertEqual([ratings[i] for i in (0, 2, 6, 12)], [6, 55, 9, 100])
+        start = scene.index(f'<g id="{ident}" ')
+        frames.append(scene[start:scene.index("</g></svg>", start)])
+    return frames
+
+
+def check_toy_model(test, scene, room, kind, name, size, *, toy_class=None, hidden=False, position=None,
+                    toy_size="100"):
+    """Check the view and button independently of the order of their attributes."""
+    attrs = toy_attributes(test, scene, f'{room.lower().replace(" ", "-")}-{kind}', size, hidden)
+    for attr, value in {"data-toy-kind": kind, "data-toy-module": name, "tabindex": "0", "role": "button",
+                        "aria-label": name, "aria-pressed": "false", "data-room": room}.items():
+        test.assertEqual(attrs[attr], value, attr)
+    test.assertEqual(attrs.get("data-toy-size"), toy_size)
+    test.assertEqual("data-closet-model" in attrs, hidden)
+    if toy_class:
+        test.assertEqual(attrs["data-toy-class"], toy_class)
+    if position:
+        test.assertEqual(attrs["transform"], f"translate({position[0]} {position[1]})")
+    else:
+        test.assertIn("transform", attrs)
+
+
 class KitchenSceneTests(unittest.TestCase):
     def setUp(self):
         temp = TemporaryDirectory()
@@ -122,25 +187,32 @@ class KitchenSceneTests(unittest.TestCase):
         return PeFile(path)
 
     def test_saved_foods_keep_each_room_copy_and_each_shelf_slot_separate(self):
-        def row(name, rect=(0, 0, 0, 0)):
+        def row(name, rect=(0, 0, 0, 0), gravity=50, offset=0, elasticity=83, friction=40):
             data = bytearray(736)
             path = rf"\Resource\Toyz\{name}.toy".encode("ascii")
             data[:len(path)] = path
             struct.pack_into("<4i", data, 0x210, *rect)
+            struct.pack_into("<i", data, 0x248, friction)
+            struct.pack_into("<ii", data, 0x274, gravity, offset)
+            struct.pack_into("<i", data, 0x288, elasticity)
             return data
 
-        data = (row("Milk Bottle", (5, 6, 44, 82)) + row("Milk Bottle", (50, 51, 50, 51))
-                + row("Spoon", (72, 84, 124, 93)) + row("Banana Food Jar", (41, 5, 84, 53)))
+        data = (row("Milk Bottle", (5, 6, 44, 82), 30, -6) + row("Milk Bottle", (50, 51, 50, 51))
+                + row("Spoon", (72, 84, 124, 93)) + row("Banana Food Jar", (41, 5, 84, 53), 32, 8, 22, 31))
         room = saved_toy_placements(data, ("Milk Bottle", "Spoon", "Banana Food Jar"), "Kitchen")
         fridge = (row("Milk Bottle") + bytes(736) + row("Banana Food Jar") + row("Banana Food Jar")
                   + row("Peas Food Jar") + bytes(736 * 3) + row("Milk Bottle"))
         entries = {entry["id"]: entry for entry in saved_foods(room, fridge)}
         self.assertEqual(entries["milk-bottle"]["slots"], [0, 8])
-        self.assertEqual(entries["milk-bottle"]["room"], [{"center": (24, 44)}, {"center": (50, 51)}])
-        self.assertEqual(entries["spoon"]["room"], [{"center": (98, 88)}])
+        motion = {"gravity": 50, "floorOffset": 0, "elasticity": 83, "friction": 40}
+        self.assertEqual(entries["milk-bottle"]["room"], [{**motion, "center": (24, 44), "gravity": 30, "floorOffset": -6},
+                                                          {**motion, "center": (50, 51)}])
+        self.assertEqual(entries["spoon"]["room"], [{**motion, "center": (98, 88)}])
         self.assertEqual(entries["banana-food-jar"]["slot"], 2)
         self.assertEqual(entries["banana-food-jar-closet-1"]["slot"], 3)
-        self.assertEqual(entries["banana-food-jar-closet-2"]["center"], (62, 29))
+        self.assertEqual(entries["banana-food-jar-closet-2"], {"id": "banana-food-jar-closet-2", "center": (62, 29),
+                                                               "gravity": 32, "floorOffset": 8,
+                                                               "elasticity": 22, "friction": 31})
         self.assertEqual(entries["peas-food-jar-closet-1"]["slot"], 4)
         self.assertEqual(len(entries), 6)
         freezer = row("Milk Bottle") + row("Banana Food Jar") + row("Peas Food Jar")
@@ -155,7 +227,7 @@ class KitchenSceneTests(unittest.TestCase):
             left=row("Banana Food Jar"), middle=row("Rag"))}
         self.assertEqual(entries["banana-food-jar-closet-2"]["slot"], 12)
         self.assertEqual(entries["banana-food-jar-closet-3"]["center"], (62, 29))
-        self.assertEqual(entries["spoon"]["room"], [{"center": (98, 88)}])
+        self.assertEqual(entries["spoon"]["room"], [{**motion, "center": (98, 88)}])
         self.assertEqual(entries["cabinet-toys"]["items"],
                          [{"kind": "spoon", "slot": 9}, {"kind": "rag", "slot": 10},
                           {"kind": "medicine-bottle", "slot": 11}, {"kind": "rag", "slot": 13}])
@@ -398,7 +470,7 @@ class KitchenSceneTests(unittest.TestCase):
         rows = ["Sounds root path=.", *(f"c{slot}.wav" for slot in range(13))]
         path.write_bytes(resource_pe({
             ("TXT", "SOUNDS_HIGHCHAIR_X1"): "\r\n".join(rows).encode(),
-            **{("WAV", f"C{slot}"): pcm_clip(bytes([slot, 9])) for slot in range(7, 13)}})[0])
+            **{("WAV", f"C{slot}"): pcm_clip(bytes([slot, 9])) for slot in range(13)}})[0])
         # A sound bank indexes its own clips. Adding the Food Blob must leave all tray sounds intact.
         (self.toys / "Food Blob.toy").write_bytes(resource_pe({
             ("TXT", "SOUNDS_FOODBLOB_X1"): "\r\n".join(rows).encode(),
@@ -410,7 +482,9 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertEqual(len(food["clips"]), 9)
         sounds = json.loads(re.search(r'<script type="application/json" id="chair-audio">(.*?)</script>', html)[1])
         self.assertEqual(sounds["tray"], list(range(6)))
-        self.assertEqual(len(sounds["clips"]), 6)
+        self.assertEqual(sounds["pickup"], list(range(6, 10)))
+        self.assertEqual(sounds["drop"], list(range(10, 13)))
+        self.assertEqual(len(sounds["clips"]), 13)
         self.assertIn('document.addEventListener("babyz-chair-tray", () => playFoley(chairSounds, "tray"));', html)
 
     def test_spoon_sounds_come_from_the_global_list_for_empty_and_loaded_spoons(self):
@@ -439,8 +513,10 @@ class KitchenSceneTests(unittest.TestCase):
     def test_large_house_has_a_hidden_reversed_chair_with_its_own_seat_and_tray(self):
         self.write_toys()
         module(self.toys / "High Chair.toy", {
-            "HIGHCHAIR_X1": (("RestingA", (10, 10, 30, 50), 51),),
-            "HIGHCHAIR_X1_REV": (("RestingA", (12, 6, 92, 86), 54),),
+            "HIGHCHAIR_X1": (("RestingA", (10, 10, 30, 50), 51, 4), ("GrabbedA", (9, 7, 31, 47), 50, 4),
+                             ("DroppedA", (10, 8, 30, 48), 49, 4)),
+            "HIGHCHAIR_X1_REV": (("RestingA", (12, 6, 92, 86), 54, 4), ("GrabbedA", (11, 6, 92, 86), 53, 4),
+                                 ("DroppedA", (11, 4, 93, 84), 52, 4)),
             "HIGHCHAIR_TRAY_X1": (("Banging", (12, 5, 28, 9), 52), *(("", (10, 3, 30, 11), 52),) * 10,
                                     ("RestingA", (12, 5, 28, 9), 53), ("BangingRev", (30, 20, 90, 32), 55),
                                     *(("", (30, 20, 91, 33), 56),) * 10, ("RestingARev", (32, 22, 92, 34), 57))})
@@ -450,16 +526,32 @@ class KitchenSceneTests(unittest.TestCase):
         rooms = []
         with (patch("tools.babyz.kitchen_browser.entry_pose_view", return_value='<g id="chair-drop-0"></g>'),
               patch("tools.babyz.kitchen_browser.larger_layout", return_value=True),
+              patch("tools.babyz.kitchen_browser.draw_layers", wraps=draw_layers) as drawn,
               patch("tools.babyz.kitchen_browser.held_audio", return_value={}),
               patch("tools.babyz.kitchen_browser.feeding_scripts", return_value="")):
             for small in (True, False):
                 write_kitchen_page(self.root, None, smaller_layout=small, house=rooms)
+                # Neither the chair nor its tray can leave a second copy in the static picture.
+                self.assertEqual(next(layer["draws"] for layer in drawn.call_args.args[3]
+                                      if layer["name"] == "High Chair"), [])
         small, large = [room.parts.scene for room in rooms]
-        self.assertNotIn("second-chair", small)
+        # Both layouts can include the toy script that looks for a second chair.
+        # Check the seat, tray and reversed chair in the markup itself.
+        self.assertIn('data-chair-sit="583,371" data-chair-tray="543,421,593,481"', small)
+        self.assertEqual(small.count("<image data-chair-frame="), 12)
+        self.assertNotIn('id="second-chair', small)
+        self.assertNotIn('data-second-chair-', small)
+        self.assertNotIn('href="#second-chair-tray-frames"', small)
         self.assertIn('data-second-chair-sit="200,500" data-second-chair-tray="190,530,240,590" '
                       'data-second-chair-rect="160,510,240,590"', large)
         self.assertIn('id="second-chair" display="none"', large)
-        self.assertIn('<image transform="translate(148 504)"', large)
+        self.assertIn('<g transform="translate(148 504)"><image data-chair-pose="RestingA"', large)
+        self.assertIn('data-chair-grab="" x="12" y="6" width="80" height="40"', large)
+        for page, count in ((small, 1), (large, 2)):
+            self.assertIn('<g transform="translate(563 391)"><image data-chair-pose="RestingA"', page)
+            self.assertIn('data-chair-grab="" x="10" y="10" width="20" height="40"', page)
+            for pose in ("GrabbedA", "DroppedA"):
+                self.assertEqual(page.count(f'data-chair-pose="{pose}" display="none"'), count)
         self.assertEqual(large.count("<image data-chair-frame="), 12)
         self.assertEqual(large.count("<image data-second-chair-frame="), 12)
         # The right and bottom stay at (227,569), including the 7 pixel shift of the reversed tray.
@@ -580,6 +672,26 @@ class KitchenSceneTests(unittest.TestCase):
             ("TXT", "SOUNDS_JAR_X1"): "\r\n".join(rows).encode(),
             **{("WAV", f"J{slot}"): pcm_clip(bytes([slot, 7])) for slot in range(13)}})[0])
 
+    def test_kitchen_restores_a_train_and_jar_even_without_a_food_closet(self):
+        self.write_toys()
+        write_cookie_jar(self.toys)
+        module(self.toys / "Train.toy",
+               {"TRAIN_X1": [(group, (0, 0, 6, 4), n, 4)
+                             for n, group in enumerate(("RestingA", "GrabbedA", "DroppedA"), 1)]})
+        surface = surface_map({"cellSize": 8, "materials": ["0" * 8], "horizon": [30] * 8, "lowest": [0] * 8})
+        self.room({("BMP", "KITCHEN"): bitmap(64, 48, [bytes(64)] * 48), ("SRF", "KITCHEN"): surface})
+        host = self.root / "kitchen.lkv"
+        host.write_bytes(saved(r"\Resource\Toyz\Train.toy", "Train", 42, (8, 30, 14, 34)) +
+                         saved(r"\Resource\Toyz\Cookie Jar.toy", "Cookie Jar", 9, (23, 34, 31, 40)))
+        with patch("tools.babyz.kitchen_browser.entry_pose_view", return_value=""):
+            rooms = []
+            write_kitchen_page(self.root, None, toy_placements=host, house=rooms)
+        room = rooms[0].parts
+        self.assertIn('id="kitchen-train-42"', room.scene)
+        self.assertIn('id="kitchen-cookie-jar-9"', room.scene)
+        self.assertIn('id="kitchen-cookie" data-toy-kind="cookie"', room.scene)
+        self.assertEqual(room.lines.count('"babyz-cookie-jar-pickup"'), 1)
+
     def test_saved_yellow_flowers_plants_leave_the_counter_and_keep_separate_physics(self):
         self.write_toys()
         surface = surface_map({"cellSize": 8, "materials": ["0" * 8], "horizon": [30] * 8, "lowest": [0] * 8})
@@ -641,7 +753,9 @@ class KitchenSceneTests(unittest.TestCase):
             '<svg class="movable-toy"', '<g id="milk-bottle"', '<svg class="movable-toy"', '<g id="banana-food-jar"',
             '<svg class="movable-toy"', '<g id="kitchen-yellow-flowers-plant"'])
         plant = re.search(r'<g id="kitchen-yellow-flowers-plant".*?</g>', scene)[0]
-        self.assertIn('data-toy-size="100" transform="translate(340 170)"', plant)
+        self.assertIn('data-toy-size="100"', plant)
+        self.assertIn('data-toy-module="Yellow Flowers Plant"', plant)
+        self.assertIn('transform="translate(340 170)"', plant)
         self.assertEqual(re.findall(r'data-toy-frame="(\w+)"', plant),
                          ["RestingA", "GrabbedA", "DroppedA", "DroppedA"])
         self.assertEqual([[layer["name"] for layer in call.args[3]] for call in drawn.call_args_list], [
@@ -765,6 +879,9 @@ class KitchenSceneTests(unittest.TestCase):
                              ("Bib", {(10, 1003): catalogue(("Sprite_Clot_Bib", 15020, 0x8001))})):
             (self.toys / f"{toy}.toy").write_bytes(resource_pe(entries)[0])
         self.assertEqual(catalogue_order(self.root), ["Spoon", "Sponge", "Milk Bottle", "Cookie Jar"])
+        # The travelling chest uses the first AwayA frame. The refrigerator uses the later frames.
+        self.assertIn('id="chest-picture-milk-bottle"><image x="0" y="0" width="4" height="6"',
+                      chest_pictures(self.root, COLORS))
         room = self.room(RIGHT_CABINET)
         closet = next(layer for layer in kitchen_layers(self.root, room, COLORS, 400, 300, False)
                       if layer["name"] == "KITCHEN_CLOSET")
@@ -905,6 +1022,8 @@ class KitchenSceneTests(unittest.TestCase):
             write_kitchen_page(self.root, page)
         html = page.read_text(encoding="utf-8")
         scene = re.search(r'<div class="scene"[^>]*>(.*?)</div>', html, re.S)[1]
+        self.assertIn('id="chest-picture-peas-food-jar"><image x="0" y="0" width="6" height="6"',
+                      chest_pictures(self.root, COLORS))
         # The closet gives the jar from its slot and takes it back, as it does the Spoon.
         self.assertIn('<use data-closet-item="peas-food-jar" data-slot="1" data-entry="1" data-takes="peas-food-jar"',
                       scene)
@@ -914,7 +1033,7 @@ class KitchenSceneTests(unittest.TestCase):
                          [("peas-food-jar", ""), ("", "spoon-view")])
         self.assertIn('<g id="peas-food-jar" role="img" aria-label="Peas Food Jar" data-hold-magic="300,300" '
                       'data-flavor="0" data-capacity="10" data-taken="0" data-food-kind="peas-food-jar" '
-                      'data-food-model="" display="none" transform="translate(0 0)">', scene)
+                      'data-food-model="" display="none" transform="translate(0 0)" data-toy-class="10040">', scene)
         self.assertEqual(re.findall(r'data-food-frame="(\w+)"', scene), ["grabbed", "dropped", "resting"])
         self.assertIn('<g data-food="peas-food-jar" data-places="[[1,122,107],[1,187,106],[1,253,105],[2,124,197],'
                       '[2,189,195],[2,255,193],[2,129,289],[2,194,285],[2,261,281],[0,115,91],[0,182,91],[0,251,91]]" '
@@ -993,9 +1112,7 @@ class KitchenSceneTests(unittest.TestCase):
         # its resting, grabbed and dropped frames.
         self.assertEqual(re.findall(r'<g id="(kitchen-sponge)"|<svg class="movable-toy" id="(spoon-view)"', scene),
                          [("kitchen-sponge", ""), ("", "spoon-view")])
-        self.assertIn('<svg class="movable-toy" display="none" viewBox="0 0 400 410"><g id="kitchen-sponge" '
-                      'data-toy-kind="sponge" tabindex="0" role="button" aria-label="Sponge" aria-pressed="false" '
-                      'data-room="Kitchen" data-toy-size="100" data-toy-class="10070" transform=', scene)
+        check_toy_model(self, scene, "Kitchen", "sponge", "Sponge", "400 410", toy_class="10070", hidden=True)
         self.assertEqual(re.findall(r'<image data-toy-frame="(\w+)"', scene),
                          ["RestingA", "GrabbedA", "GrabbedA", "DroppedA", "Scrubbing", "Scrubbing"])
         self.assertEqual(html.count("bindMovableToys(document)"), 1)
@@ -1044,9 +1161,10 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertIn('data-keeps="rag,spoon" data-drop="0,20,10,30">', scene)
         # The Rag's model, hidden and drawn before the Spoon, in the Kitchen, without a size, which each copy draws,
         # with its resting, grabbed, dropped and scrubbing frames.
-        self.assertIn('<svg class="movable-toy" display="none" viewBox="0 0 400 410"><g id="kitchen-rag" '
-                      'data-toy-kind="rag" tabindex="0" role="button" aria-label="Rag" aria-pressed="false" '
-                      'data-room="Kitchen" data-toy-class="10060" transform=', scene)
+        self.assertEqual(re.findall(r'<g id="(kitchen-rag)"|<svg class="movable-toy" id="(spoon-view)"', scene),
+                         [("kitchen-rag", ""), ("", "spoon-view")])
+        check_toy_model(self, scene, "Kitchen", "rag", "Rag", "400 410", toy_class="10060", hidden=True,
+                        toy_size=None)
         self.assertEqual(re.findall(r'<image data-toy-frame="(\w+)"', scene),
                          ["RestingA", "GrabbedA", "DroppedA", "Scrubbing", "Scrubbing"])
         # One of its five drops for a pickup and a slow drop, one of its six wipes for a scrub, and flavor 8's
@@ -1060,6 +1178,17 @@ class KitchenSceneTests(unittest.TestCase):
             self.assertIn(f'toyScene.addEventListener("babyz-{event}", () => playFoley({call}));', html)
         self.assertIn("Take the rag from the food closet too, and hold it over the baby to give the baby a wipe.", html)
         self.assertNotIn("Drag the sponge", html)
+
+    def test_chest_uses_the_box_and_jar_away_pictures_without_offering_loose_treats(self):
+        for name, strip in (("Cracker Box", "Cracker_Box_X1"), ("Cookie Jar", "Cookie_Jar_X1")):
+            (self.toys / f"{name}.toy").write_bytes(resource_pe({
+                (6, 63): string_block(strip),
+                **filmstrip(strip.upper() + "_AWAY", (("AwayA", (0, 0, 4, 6), 125, 4),))})[0])
+        pictures = chest_pictures(self.root, COLORS)
+        for kind in ("cracker-box", "cookie-jar"):
+            self.assertIn(f'id="chest-picture-{kind}"><image x="0" y="0" width="4" height="6"', pictures)
+        self.assertNotIn('id="chest-picture-cracker"', pictures)
+        self.assertNotIn('id="chest-picture-cookie"', pictures)
 
     def test_page_carries_the_first_fill_cracker_box_with_its_crackers_and_sounds(self):
         self.write_toys()
@@ -1126,13 +1255,8 @@ class KitchenSceneTests(unittest.TestCase):
                                     scene),
                          [("kitchen-cracker-box", ""), ("kitchen-cracker-1", ""), ("kitchen-cracker-2", ""),
                           ("kitchen-cracker-3", ""), ("kitchen-cracker-4", ""), ("", "spoon-view")])
-        self.assertIn('<svg class="movable-toy" viewBox="0 0 400 410"><g id="kitchen-cracker-box" '
-                      'data-toy-kind="cracker-box" tabindex="0" role="button" aria-label="Cracker Box" '
-                      'aria-pressed="false" data-room="Kitchen" data-toy-size="100" data-toy-class="10018" transform=', scene)
-        for n in range(1, 5):
-            self.assertIn(f'<svg class="movable-toy" display="none" viewBox="0 0 400 410"><g id="kitchen-cracker-{n}" '
-                          'data-toy-kind="cracker" tabindex="0" role="button" aria-label="Cracker" aria-pressed="false" '
-                          'data-room="Kitchen" data-edible="100" data-flavor="-1" transform=', scene)
+        check_toy_model(self, scene, "Kitchen", "cracker-box", "Cracker Box", "400 410", toy_class="10018")
+        check_treat_models(self, scene, "cracker", "400 410")
         self.assertEqual(re.findall(r'<image data-toy-frame="(\w+)"', scene),
                          ["RestingA", "GrabbedA", "DroppedA", "DroppedA", *(["RestingA", "GrabbedA", "DroppedA"] * 4)])
         # One of the box's two pickups, and one of its four drops for a slow drop, a contact and a new treat. A
@@ -1154,20 +1278,7 @@ class KitchenSceneTests(unittest.TestCase):
     def test_page_carries_the_cookie_jar_with_its_lid_and_cookie_as_hidden_models(self):
         self.write_toys()
         (self.toys / "Spoon.toy").write_bytes(resource_pe(SPOON)[0])
-        # A Cookie Jar the food closet lists: its catalogue record, string 1002, DroppedA of two frames, GrabbedA,
-        # FloorLidOpen and RestingA, each group ending on its flag 4, its away filmstrip, its cookie's filmstrip and its
-        # twelve recordings, eight drops and four pickups.
-        rows = ["Sounds root path=.", *(f"j{slot}.wav" for slot in range(12))]
-        (self.toys / "Cookie Jar.toy").write_bytes(resource_pe({
-            (10, 1003): catalogue(("Sprite_Cookie_Jar_X1", 10016, 0x8083)), (6, 63): string_block("Cookie_Jar_X1"),
-            **filmstrip("COOKIE_JAR_X1", (("DroppedA", (0, 2, 8, 8), 120), ("", (0, 2, 8, 8), 121, 4),
-                                          ("GrabbedA", (0, 2, 8, 8), 122, 4), ("FloorLidOpen", (0, 0, 8, 8), 123, 4),
-                                          ("RestingA", (0, 2, 8, 8), 124, 4))),
-            **filmstrip("COOKIE_JAR_X1_AWAY", (("AwayA", (0, 0, 4, 6), 125, 4),)),
-            **filmstrip("COOKIE_X1", (("DroppedA", (0, 0, 4, 4), 130, 4), ("GrabbedA", (0, 0, 4, 4), 131, 4),
-                                      ("RestingA", (0, 0, 4, 2), 132, 4))),
-            ("TXT", "SOUNDS_COOKIE_JAR_X1"): "\r\n".join(rows).encode(),
-            **{("WAV", f"J{slot}"): pcm_clip(bytes([slot, 5])) for slot in range(12)}})[0])
+        write_cookie_jar(self.toys)
         surface = surface_map({"cellSize": 8, "materials": ["0" * 50], "horizon": [300] * 50, "lowest": [0] * 50})
         self.room({("BMP", "KITCHEN"): bitmap(400, 410, [bytes(400)] * 410), ("SRF", "KITCHEN"): surface,
                    **RIGHT_CABINET})
@@ -1188,12 +1299,8 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertEqual(re.findall(r'<g id="(kitchen-cookie[\w-]*)"|<svg class="movable-toy" id="(spoon-view)"',
                                     scene),
                          [("kitchen-cookie-jar", ""), ("kitchen-cookie", ""), ("", "spoon-view")])
-        self.assertIn('<svg class="movable-toy" display="none" viewBox="0 0 400 410"><g id="kitchen-cookie-jar" '
-                      'data-toy-kind="cookie-jar" tabindex="0" role="button" aria-label="Cookie Jar" '
-                      'aria-pressed="false" data-room="Kitchen" data-toy-size="100" data-toy-class="10016" transform=', scene)
-        self.assertIn('<svg class="movable-toy" display="none" viewBox="0 0 400 410"><g id="kitchen-cookie" '
-                      'data-toy-kind="cookie" tabindex="0" role="button" aria-label="Cookie" aria-pressed="false" '
-                      'data-room="Kitchen" data-edible="100" data-flavor="-1" transform=', scene)
+        check_toy_model(self, scene, "Kitchen", "cookie-jar", "Cookie Jar", "400 410", toy_class="10016", hidden=True)
+        check_treat_models(self, scene, "cookie", "400 410")
         self.assertEqual(re.findall(r'<image data-toy-frame="(\w+)"', scene),
                          ["RestingA", "GrabbedA", "DroppedA", "DroppedA", "FloorLidOpen", "RestingA", "GrabbedA",
                           "DroppedA"])

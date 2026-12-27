@@ -180,7 +180,8 @@ class FoodBundleTests(unittest.TestCase):
             contents[tree / folder / 'module.json'] = json.dumps({'entries': entries}).encode()
         return tree, out, contents, written, modules
 
-    def export(self, fixture, *, cli_args=None, hatchable=('WA',), sounds=lambda waves: {}, **options):
+    def export(self, fixture, *, cli_args=None, hatchable=('WA',), sounds=lambda waves: {},
+               animations=lambda clips, balls: {}, **options):
         tree, out, contents, written, _ = fixture
 
         def write(path, data, **_kwargs):
@@ -199,8 +200,9 @@ class FoodBundleTests(unittest.TestCase):
             stack.enter_context(patch('tools.oddballz.assets.bundle.palettes',return_value={}))
             stack.enter_context(patch('tools.oddballz.assets.bundle.expand',side_effect=lambda r,t:r))
             stack.enter_context(patch('tools.oddballz.assets.bundle.package',side_effect=lambda r,d:b'packed:'+d))
-            # No Node here: the sounds' packages are the given stand-ins (none: every sound travels as its file).
-            stack.enter_context(patch('tools.oddballz.assets.bundle.sound_packages',side_effect=sounds))
+            # No Node here: the sound and animation packages are the given stand-ins.
+            stack.enter_context(patch('tools.oddballz.assets.bundle.format_packages',
+                                      side_effect=lambda waves, clips=None, balls=(): (sounds(waves), animations(clips or {}, balls))))
             if cli_args is not None:
                 with patch('sys.argv',['oddballz_assets','bundle','--tree',str(tree),'--out',str(out),*cli_args]), redirect_stdout(io.StringIO()) as said:
                     self.assertEqual(main(),0,said.getvalue())  # what the command printed (its "NOT DONE: ..." line)
@@ -368,6 +370,104 @@ class FoodBundleTests(unittest.TestCase):
         named = {row['file'] for row in (*files.values(), *packed['packets'].values()) if 'file' in row}
         self.assertEqual({path.name for path in written}, named | {'manifest.json'})
         self.assertLess(len(named), len({row['file'] for row in plain['files'].values()}) // 2)
+
+    def test_animation_packages_pack_shared_animations_as_a_form_and_start_and_egg_clips_in_packets(self):
+        from server.petz.runtime_assets import oddballz_manifest_records
+        fixture = self.fixture()
+        tree, out, contents, written, modules = fixture
+
+        def put_entry(folder, file, data, kind, name, **extra):
+            row = dict(file=file, type=kind, name=name, size=len(data), padded=(len(data) + 511) // 512 * 512,
+                       sha256=sha256(data).hexdigest(), **extra)
+            modules[folder] = [r for r in modules.get(folder, ()) if r.get('file') != file] + [row]
+            contents[tree / folder / file] = data
+
+        def make_bhd(balls, count):
+            header = bytearray(3830 + 4 * count)
+            for offset, value in ((0, 3830), (2, 14), (4, 11), (6, balls), (8, count), (1428, count)):
+                struct.pack_into('<H', header, offset, value)
+            for n in range(count):
+                struct.pack_into('<H', header, 1430 + 2 * n, n + 1)
+            return bytes(header)
+
+        put_entry('common/base', 'animations/ODD.bhd', make_bhd(67, 340), 'BHD', 'ODD')
+        put_entry('common/base', 'animations/ODD0.bdt', b'odd clip 0', 'BDT', 'ODD0')
+        for n in range(1, 340):
+            put_entry('common/base', f'animations/ODD{n}.bdt', b'odd clip shared', 'BDT', f'ODD{n}')
+        put_entry('common/base', 'animations/GRUB.bhd', make_bhd(16, 2), 'BHD', 'GRUB')
+        put_entry('common/retail', 'animations/LOLP.bhd', make_bhd(9, 2), 'BHD', 'LOLP')
+        put_entry('common/retail', 'animations/SNOW.bhd', make_bhd(14, 2), 'BHD', 'SNOW')
+        put_entry('common/retail', 'animations/LOLP0.bdt', b'lolp clip 0', 'BDT', 'LOLP0')
+        put_entry('common/retail', 'animations/SNOW1.bdt', b'snow clip 1', 'BDT', 'SNOW1')
+
+        index = json.loads(contents[tree / 'index.json'])
+        index['creatures'].append(dict(code='JE', name='Jester', egg='eggs/JESTER', origin='download', tray=1, slot=5))
+        index['modules'].append({'tree': 'eggs/JESTER/odd', 'install': 'EGGZ/JESTER/JESTER.ODD'})
+        contents[tree / 'index.json'] = json.dumps(index).encode()
+        je_folder = 'eggs/JESTER/odd'
+        put_entry(je_folder, 'filmstrips/JE.flh', b'je table', 'FLH', 'JE')
+        put_entry(je_folder, 'filmstrips/JE.jxl', b'je sheet', 'FLM', 'JE',
+                  picture={'size': 8, 'sha256': sha256(b'je sheet').hexdigest()})
+        put_entry(je_folder, 'lnz/JE.lnz', b'[Texture List]\n\\art\\textures\\HAIR10.bmp 1\n\n', 'LNZ', 'JE')
+        put_entry(je_folder, 'scripts/JE.scp', b'je script', 'SCP', 'JE')
+        put_entry(je_folder, 'text/JE.stb', b'[ODDBALLZ]\r\nstring0=Jester\r\n', 'STB', 'JE')
+        je_table = contents[tree / 'eggs/WA/odd/text/WA_SND.txt'].replace(b'\\WA\\', b'\\JE\\').replace(b'\\WA_', b'\\JE_')
+        put_entry(je_folder, 'text/JE_SND.txt', je_table, 'TXT', 'JE_SND')
+        for stem in ('JE_EGGG1', 'JE_EGOT1', 'JE_LAFF1', 'JE_ROAR1', 'JE_SING1', 'JE_EATG4', 'JE_SWAL1'):
+            put_entry(je_folder, f'sounds/{stem}.wav', stem.encode(), 'WAV', stem)
+        put_entry(je_folder, 'animations/ODD.bhd', make_bhd(67, 341), 'BHD', 'ODD')
+        put_entry(je_folder, 'animations/ODD10.bdt', b'jester clip 10', 'BDT', 'ODD10')
+        put_entry(je_folder, 'animations/ODD339.bdt', b'jester clip 339', 'BDT', 'ODD339')
+        put_entry(je_folder, 'animations/ODD340.bdt', b'jester empty 340', 'BDT', 'ODD340')
+        for folder, entries in modules.items():
+            contents[tree / folder / 'module.json'] = json.dumps({'entries': entries}).encode()
+
+        chosen = {b'odd clip 0', b'jester clip 10', b'jester clip 339', b'first animation', b'lolp clip 0', b'snow clip 1'}
+        seen = []
+
+        def stand_in(clips, balls):
+            seen.append((set(clips.values()), list(balls)))
+            return {digest: b'PZAN\x02\x00\x00\x00' + raw.ljust(48, b'.') for digest, raw in clips.items() if raw in chosen}
+
+        manifest = self.export(fixture, include_food=True, packets=True, animations=stand_in)
+        self.assertEqual(len(seen), 1)
+        self.assertEqual(seen[0][1], [67, 16, 14, 9])
+        self.assertTrue(chosen <= seen[0][0])
+
+        # creature/animations stays a whole item, written as a PZJF v2 form with row['animations'] naming the raw set.
+        anim_row = manifest['files']['creature/animations']
+        raw_shared = b'odd clip 0' + b'odd clip shared' * 339
+        self.assertNotIn('packet', anim_row)
+        self.assertEqual(anim_row['animations'], {'size': len(raw_shared), 'sha256': sha256(raw_shared).hexdigest()})
+        self.assertEqual(sum(part['size'] for part in anim_row['parts']), len(raw_shared))
+        self.assertNotIn(out / (anim_row['animations']['sha256'] + '.bin'), written)
+        whole_shared, places_shared = self.packet_parts({'bytes': anim_row['animations']['size']}, written[out / anim_row['file']])
+        self.assertEqual(places_shared, {0: (len(b'odd clip 0'), 3, b'PZAN\x02\x00\x00\x00' + b'odd clip 0'.ljust(48, b'.'))})
+        self.assertEqual(whole_shared[len(b'odd clip 0'):], b'odd clip shared' * 339)
+
+        # Jester's packet packs ODD10 and ODD339 as kind 3 PZAN places and leaves unpacked ODD340 literal.
+        whole_je, places_je = self.packet_parts(manifest['packets']['eggs/JE'], written[out / manifest['packets']['eggs/JE']['file']])
+        for number, raw in ((10, b'jester clip 10'), (339, b'jester clip 339')):
+            row = manifest['files'][f'creatures/JE/animations/{number}']
+            self.assertEqual(row['packet'], 'eggs/JE')
+            self.assertEqual(places_je[row['offset']], (len(raw), 3, b'PZAN\x02\x00\x00\x00' + raw.ljust(48, b'.')))
+        row_340 = manifest['files']['creatures/JE/animations/340']
+        self.assertEqual(whole_je[row_340['offset']:row_340['offset'] + row_340['size']], b'jester empty 340')
+
+        # The start packet packs LOLP0, SNOW1 and the packed GRUB0 part inside food/animations as kind 3 PZAN places.
+        whole_start, places_start = self.packet_parts(manifest['packets']['start'], written[out / manifest['packets']['start']['file']])
+        for key, raw in (('lollipop/animation0', b'lolp clip 0'), ('snow/animation1', b'snow clip 1')):
+            row = manifest['files'][key]
+            self.assertEqual(places_start[row['offset']], (len(raw), 3, b'PZAN\x02\x00\x00\x00' + raw.ljust(48, b'.')))
+        food_row = manifest['files']['food/animations']
+        self.assertEqual(places_start[food_row['offset']],
+                         (len(b'first animation'), 3, b'PZAN\x02\x00\x00\x00' + b'first animation'.ljust(48, b'.')))
+        second_at = food_row['offset'] + len(b'first animation')
+        self.assertEqual(whole_start[second_at:food_row['offset'] + food_row['size']], b'second')
+
+        # runtime_assets validates every physical .bin blob without extra manifest rules.
+        records = oddballz_manifest_records(manifest)
+        self.assertEqual(records, {path.name: (len(data), path.stem) for path, data in written.items() if path.suffix == '.bin'})
 
     def test_help_exports_the_converted_disk_file_only_for_the_prepared_playpen(self):
         # The bundle's Help is the help file converted (server/oddballz/help.py, a stand-in here), each picture the

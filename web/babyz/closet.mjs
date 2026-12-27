@@ -18,6 +18,15 @@ export const TAKEN_UPDATES = 14;
 export const REPEAT_UPDATES = 8;
 export const UPDATE = 30;
 
+// A jar, bottle or disc can be lifted from several different containers. Post
+// the sprite's first tip only once the player has actually taken the object.
+export function showGrabTip(doc, toy, caption) {
+  if (!toy.dataset?.banner) return;
+  const tip = JSON.parse(toy.dataset.banner);
+  if (caption) tip.text = caption;
+  doc.dispatchEvent(new CustomEvent("babyz-banner", {detail: tip}));
+}
+
 export function rects(text) {
   return text ? text.split(";").map(rect => rect.split(",").map(Number)) : [];
 }
@@ -89,14 +98,15 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
     node, hit: rects(node.dataset.hit)[0], state: 0, repeat: 0, step: node.dataset.closetButton === "up" ? -1 : 1,
     frames: Array.from(node.querySelectorAll("[data-button-state]"))}));
   let countTimer = null, buttonTimer = null, pointer = null, at = null;
-  const closet = {position: start, counts: slots.map(() => 0), slots, columns, isOpen};
+  const closet = {position: start, start, limit, counts: slots.map(() => 0), slots, columns, isOpen};
   // SpriteCloset::toy_can_be_instantiated (VA 0x6605f7) checks the unique flag for both drawing and pickup.
-  // A book can be in another room or hidden inside the Frog. Hidden models and returned books have no slot.
+  // GetHostList searches this area and its child hosts (0x660667, 0x66068d). A packed book travels with
+  // the chest even when its hidden SVG still belongs to the room where the hand packed it.
   function available(item) {
     if (item.dataset.unique === undefined) return true;
     const copies = doc.querySelectorAll(`[data-toy-kind="${item.dataset.takes}"]`);
-    return !Array.from(copies).some(toy => toy.dataset.chestSlot !== undefined ||
-                                      toy.ownerSVGElement.getAttribute("display") !== "none");
+    return !Array.from(copies).some(toy => toy.dataset.chestSlot !== undefined || toy.closest(".scene") === scene &&
+      (toy.dataset.shelfSlot !== undefined || toy.ownerSVGElement.getAttribute("display") !== "none"));
   }
   closet.entryAt = slot => slot + closet.position * columns;
   closet.itemAt = slot => items.find(item => Number(item.dataset.slot) === slot &&
@@ -144,7 +154,7 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
   closet.scroll = step => {
     // The position moves within 0 to the limit less one, with slot 0 of the closets' sound list. Either way every
     // count goes back to 0.
-    if (step < 0 ? closet.position > 0 : closet.position < limit - 1) {
+    if (step < 0 ? closet.position > 0 : closet.position < closet.limit - 1) {
       closet.position += step;
       (options.scrolled ?? (() => doc.dispatchEvent(new CustomEvent("babyz-closet-scroll"))))();
     }
@@ -154,7 +164,7 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
   closet.reset = () => {
     // InitTempAlpo builds the room's closets on every entry, so a closet starts again from its first position with
     // no slot counting and its buttons in state 0.
-    closet.position = start;
+    closet.position = closet.start;
     closet.counts.fill(0);
     for (const button of buttons) button.state = button.repeat = 0;
     closet.refresh();
@@ -228,13 +238,17 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
 // The closet that takes back a toy of `kind` released gently with its draw point at `point`, or null.
 // AlpoSprite::RunClicks asks the room's sprites from the last drawn to the first (VA 0x640a78-0x640afc), and
 // SpriteCloset::GetDropTest (VA 0x6618b3) answers while the door is open or the closet has none, when the point lies
-// in the closet's EntireArea rectangle (data-drop) and the toy's flags share a bit with the closet's category. Every
-// toy the pages carry is caseable and holds no character, so the closet takes it. The preparer lists the kinds whose
-// flags match as data-keeps.
-export function closetTaking(scene, kind, point) {
+// in its drop rectangle (EntireArea plus a margin for the Nursery shelf, VA 0x67fdcc) and the toy's flags share
+// a bit with the closet's category. Every toy the pages carry is caseable and holds no character, so the closet
+// takes it. The preparer lists the kinds whose flags match as data-keeps.
+// The Clothes Closet's genie shares the closets' -50000 offset, so Host::FixZOrder (VA 0x5e61fc) draws it in
+// front of the medicine cabinet and behind the diaper closet. Only a closet in front can take a toy over the genie.
+export function closetTaking(scene, kind, point, genieBottom = -Infinity) {
   for (const svg of Array.from(scene.querySelectorAll(".closet-contents[data-keeps]")).reverse()) {
     const closet = closets.get(svg.id);
-    if (closet?.isOpen() && inside(rects(svg.dataset.drop)[0], point) &&
+    if (!closet?.isOpen()) continue;
+    const area = rects(svg.dataset.drop)[0];
+    if (area[3] >= genieBottom && inside(area, point) &&
         svg.dataset.keeps.split(",").includes(kind)) return closet;
   }
   return null;
@@ -245,8 +259,8 @@ export function closetTaking(scene, kind, point) {
 // kitchen-fridge.mjs).
 export function bindClosetDrops(doc) {
   doc.addEventListener("babyz-closet-drop", event => {
-    const {kind, point, scene} = event.detail;
-    if (closetTaking(scene, kind, point)) event.preventDefault();
+    const {kind, point, scene, genieBottom} = event.detail;
+    if (closetTaking(scene, kind, point, genieBottom)) event.preventDefault();
   });
 }
 
@@ -275,29 +289,41 @@ export function bindRoomCloset(doc, svg, clock = globalThis) {
 // entries. A new press with a free hand anywhere on the shut doors opens them, and one on the left or right seventh of
 // the open doors shuts them (Medicine_Cabinet_Doors::RunClicks, Clothes Closet RVA 0x1e50-0x21ed), each with the
 // doors' sound. A press on a slot of the open cabinet gives the hand that slot's toy, as a closet without a door does.
-// The page asks the slots before the doors' strips, as the Kitchen's food closet does. The doors start shut on every
-// page and each time the player comes into the room.
+// Both this and the Kitchen's food closet ask the slots before the closing strips. MedCab and R_Cab
+// set the saved-state flag (Sprite_Bi_State_Alpo, 0x6589b0 and 0x658de7). The slots reset separately.
 export function bindDoorCloset(doc, svg, clock = globalThis) {
   const scene = svg.closest(".scene");
   const [opening] = rects(svg.dataset.opening);
   const closing = rects(svg.dataset.closing);
+  const kitchen = svg.id === "kitchen-closet";
+  const key = kitchen ? "babyz:Kitchen:door:right" : "babyz:Clothes Closet:door:medicine";
+  const frames = kitchen ? doc.querySelectorAll("[data-closet-shown]") : svg.querySelectorAll("[data-door-shown]");
   let open = false;
+  try {
+    open = clock.localStorage?.getItem(key) === "1";
+  } catch {
+    // A page without storage starts with the doors shut.
+  }
   const closet = bindCloset(doc, svg, {isOpen: () => open}, clock);
-  function setOpen(next, sound = true) {
-    open = next;
+  function drawDoor() {
     svg.dataset.open = String(open);
-    for (const node of svg.querySelectorAll("[data-door-shown]")) {
-      shown(node, node.dataset.doorShown === (open ? "open" : "shut"));
+    for (const node of frames) {
+      shown(node, (kitchen ? node.dataset.closetShown : node.dataset.doorShown) === (open ? "open" : "shut"));
     }
+  }
+  if (open) drawDoor();
+  function setOpen(next) {
+    open = next;
+    drawDoor();
     closet.refresh();
     closet.resume();
-    if (sound) svg.dispatchEvent(new Event(open ? "babyz-closet-door-open" : "babyz-closet-door-close", {bubbles: true}));
+    try {
+      clock.localStorage?.setItem(key, open ? "1" : "0");
+    } catch {
+      // The doors still work during this visit.
+    }
+    svg.dispatchEvent(new Event(open ? "babyz-closet-door-open" : "babyz-closet-door-close", {bubbles: true}));
   }
-  const reset = closet.reset;
-  closet.reset = () => {
-    setOpen(false, false);
-    reset();
-  };
   scene.addEventListener("pointerdown", event => {
     // The baby's own listener, bound before this one, takes a press on the baby first, as the baby stands in front.
     if (!event.isPrimary || event.button !== 0 || event.target.closest?.("input,button,.movable-toy") ||

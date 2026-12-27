@@ -239,7 +239,7 @@ The adoption catalog switch takes effect on the next game load.
   (`tests/petz/native-oberon-initialization.test.mjs` and
   `tests/petz/browser-gameplay-options.test.mjs`). Browser travel acceptance is
   not recorded.
-- **Don't show the Happy Pet Certificate** is a Gameplay option (off by default, from
+- **Don't show the Happy Pet Certificate** is a Gameplay option (on by default, from
   `PETZ_HIDE_HAPPY_PET_CERTIFICATE`). Ticked, a pet earns the certificate as
   before, but its window and its music do not come
   ([The Happy Pet Certificate](../pets/adoption.md#the-happy-pet-certificate)).
@@ -301,10 +301,11 @@ the dialog.
 - A box the port layout hides is not applied, as IDOK does not read it back.
   Mouse Holes Closed (`0x3fb`) is one of them: its row in
   [the Scene menu](scene-menu.md#mouse-holes-closed) instead saves a room-specific choice.
-- A scroll of the Playpen Wallpaper scroll bar that changes the row writes the
-  row's name into `+3f4`, then "Playpen Wallpaper", and reloads the Playpen's
-  background when the game is there, as IDOK's `+fc` and `+9c` do. Cancel puts
-  back the opening wallpaper the same way
+- A scroll of the Playpen Wallpaper scroll bar (arrows, track, thumb, keyboard
+  or mouse wheel anywhere inside the Playpen Wallpaper group) that changes the
+  row writes the row's name into `+3f4`, then "Playpen Wallpaper", and reloads
+  the Playpen's background when the game is there, as IDOK's `+fc` and `+9c`
+  do. Cancel puts back the opening wallpaper the same way
   ([The Playpen](../world/playpen.md#playpen-wallpaper-in-general-options)).
 The first click on an option remembers the value it replaces
 (`world.nativeGeneralOptionsOpening`, emptied at WM_INITDIALOG); the Cancel
@@ -685,7 +686,7 @@ Petz’s admission routines (`4f2a30`, `4f2be0`) allow up to two pets out. An em
 
 The standalone game uses the desktop host for wake input and window ownership. The original handshake for taking over the window of an already-running game, its password-control-panel callbacks, and restoration of that live game's pets and windows are separate original paths.
 
-Three component regressions passed for standalone scene entry and exit, startup polling of mouse clicks and movement, and two-dimensional edge reflection. An end-to-end packaged run with an adopted pet is still pending.
+Three component regressions passed for standalone scene entry and exit, startup polling of mouse clicks and movement, and two-dimensional edge reflection. An end-to-end packaged run with an adopted pet is not automated in CI.
 
 ## Options: Cleanup
 
@@ -744,7 +745,7 @@ Options > Cleanup (command `0x4e2e`) puts the room's toys back into the Case.
    saveable (`+366a` 0), so `CleanUpPlaypen`'s unsaveable pass has already
    marked it for deletion, and ClotMatch skips sprites marked for deletion
    (`+68`) (see
-   [quirks](../original-game/quirks.md#cleanup-throws-garments-away-before-the-closet-sees-them)).
+   [quirks](../original-game/quirks-world-and-interface.md#cleanup-throws-garments-away-before-the-closet-sees-them)).
    Without the Salon packet `g_CClo` stays null, and a garment would stop the
    port explicitly at the null receiver, where the original would fault.
 4. **DestroyAllToys (`4e31a0`).** The Case Host's own toys (`4c0c90` on Case
@@ -1278,7 +1279,7 @@ in a browser, `https://reframed.petzonline.party` in the installed game, whose o
 **Reset** restores it. Both apply at once, as Rehome's do; a refused server changes nothing. The choices are kept per
 browser (`petz-port.reports-enabled`, `petz-port.reports-server`), and Reset rooms
 and settings clears them with Rehome's. Oddballz's window has the same section, with choices of its own, kept in its
-preferences ([Oddballz: reports and Online Options](../../oddballz/page-and-storage.md#reports-and-online-options)).
+preferences ([Oddballz: reports and Online Options](../../oddballz/page-and-dialogs.md#reports-and-online-options)).
 
 **Disable online** (port addition) is a check box at the left end of the row of Close, in both games' Online
 Options. It is ticked while every online switch of the window is off: Enable Rehome, Allow sending reports and, in the
@@ -1307,7 +1308,7 @@ Rehome's so that a browser page keeps sending to its own server unless the playe
 game, which has no report server, sends to the public site. Checks:
 [sending to another report server](../../testing/crash-and-bug-reports.md#sending-to-another-report-server).
 
-Desktop Petz and Oddballz also show the update server and **Check for updates automatically**, initially checked. Reset restores the packaged release endpoint. The desktop updater checks on launch even with **Skip The Intro** selected. **Help > Check for Updates** is available only on desktop. It checks the saved server once without changing the automatic setting. Each change of either writes both to the installed game's own server (`desktop/src/update_settings.rs`, which checks the server), one write at a time: a change made while one is under way waits, the newest taking the place of any that waits, and a window opened meanwhile reads them after the writes. A write the installed game refuses shows on the error line. Oddballz's window has no Rehome section: Oddballz has no rehoming.
+Desktop Petz and Oddballz also show the update server and **Check for updates automatically**, initially checked. Reset restores the packaged release endpoint. The desktop updater checks on launch even with **Skip The Intro** selected. **Help > Check for Updates** is available only on desktop. It checks the saved server once without changing the automatic setting. After an update downloads, the desktop host prompts with **Restart** or **Later**. Choosing **Later** keeps playing with a **Restart** button on the menu bar, and choosing **Restart** saves directly without the quit confirmation before installing and restarting. Each change of either writes both to the installed game's own server (`desktop/src/update_settings.rs`, which checks the server), one write at a time: a change made while one is under way waits, the newest taking the place of any that waits, and a window opened meanwhile reads them after the writes. A write the installed game refuses shows on the error line. Oddballz's window has no Rehome section: Oddballz has no rehoming.
 
 Hosts can hide or disable the menu or command using `menu.options`, `menu.options.online_options`, or `command.61210`. Petz player backups include the browser's Rehome and report preferences when settings are included. Desktop update preferences are stored by the installed application.
 

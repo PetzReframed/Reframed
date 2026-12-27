@@ -19,5 +19,5 @@ Check the [roadmap](https://github.com/orgs/PetzReframed/projects/1) and [sugges
 1. Read the [project guidelines](AGENTS.md) and [run a local copy](README.md#run-a-local-copy). Start a branch from `main`. The [architecture guide](docs/project/architecture.md) explains which parts the games share.
 2. For a bug, write a small test that reproduces it. Use generated pets for tests. Keep players’ files, local installation paths and private reports out of the repository.
 3. Make the change and run the relevant [focused tests](docs/testing/README.md). Leave full builds and browser gameplay checks to CI or an approved test machine.
-4. Update the relevant [documentation](docs/README.md). For a player-visible Petz change, add an entry to `web/content/changelog/YYYY-MM-DD.json` and run `python -m tools.shared.check_changelog`.
+4. Update the relevant [documentation](docs/README.md). For a player-visible Petz change, open the pull request (draft or ready) to get its number, add `web/content/changelog/YYYY-MM-DD-pr-<number>.json` and run `python -m tools.shared.check_changelog`.
 5. Open the pull request against `main`. Link the issue, explain how to try the change and say what you tested. For a visual change, include a screenshot of the result in the game and check the affected display sizes and lighting states.

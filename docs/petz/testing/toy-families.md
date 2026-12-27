@@ -581,7 +581,7 @@ The Skull intentionally uses its existing `BALL_S3` `RollA`/`RollB` groups for
 loose ground motion, preserving the physical bottom-center, and keeps the roll
 frame it stops on until something moves it. This is a port activation policy,
 not recovered original speed logic; `SpinA` and Coconut rolling remain unused.
-See [the source distinction](../original-game/quirks.md#unused-skull-and-coconut-animation).
+See [the source distinction](../original-game/quirks-world-and-interface.md#unused-skull-and-coconut-animation).
 
 `native-pirate-skull-rolling.test.mjs` reads the original SPR as data and checks
 both directions, the played-out strip after every update, the

@@ -299,7 +299,7 @@ class RoomSceneTests(unittest.TestCase):
                 hit = 'style="left:0.0%;top:0.0%;width:25.0%;height:100.0%"'
                 audio = f"{backdrop}-window-audio"
                 control = (f'<input type="checkbox" aria-label="{room} window" data-nursery-window="{name}" '
-                           f'data-window-audio="{audio}" {hit}>')
+                           f'data-window-audio="{audio}" data-stain-area="0,0,4,8" {hit}>')
                 images = re.findall(f'<img {hit} src="([^"]+)"', html.split(control)[1])
                 self.assertEqual(len(set(images)), 2)
                 sounds = json.loads(re.search(f'id="{audio}">(.*?)</script>', html)[1])

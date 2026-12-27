@@ -11,6 +11,7 @@ from server.petz.textures import indexed_bitmap, png_image
 from server.petz.ui_assets import sprite_png
 from tools.babyz.adoption import NewBaby
 from tools.babyz.butterflies import butterfly_view
+from tools.babyz.chest import storage_strips
 from tools.babyz.closet import door_sounds
 from tools.babyz.clothing import WHITE_DIAPER, saved_clothes
 from tools.babyz.hosted_nursery import write_hosted_nursery
@@ -20,16 +21,17 @@ from tools.babyz.kitchen_feeding import (INSTRUCTIONS, SPOON_INSTRUCTIONS, bottl
 from tools.babyz.kitchen_fridge import (CABINET, FIRST_CONTENTS, FOODS, FREEZER, FREEZER_SLOT_EDGES, SLOT_EDGES,
                                         WALL_CABINETS, food_colors, food_models, frame_image, fridge_scripts,
                                         fridge_view, rect_list, slug)
-from tools.babyz.kitchen_preview import (KITCHEN_MODULE, TRAY_DROP, draw_layers, first_fill_points,
+from tools.babyz.kitchen_preview import (KITCHEN_MODULE, TRAY_DROP, draw_layers, first_fill_magnets, first_fill_points,
                                          high_chair_layer, kitchen_layers, larger_layout)
 from tools.babyz.kitchen_sink import sink_view
-from tools.babyz.nursery_browser import (PLASTIC_DROP, PLASTIC_PICKUP, TREATS, WINDOW_SCRIPT, HouseRoom, RoomParts,
-                                         filmstrip_group, frame_source, held_audio, image_source,
-                                         matching_saved_appearance, movable_dolls,
-                                         movable_toy_element, play_foley, room_page, room_toys, saved_baby_identity,
+from tools.babyz.nursery_browser import (BOOK_INSTRUCTIONS, CARRIED_MODULES, FRAME_PICTURES, PLASTIC_DROP,
+                                         PLASTIC_PICKUP, WINDOW_SCRIPT, container_models,
+                                         HouseRoom, RoomParts, filmstrip_group, frame_source, held_audio, image_source,
+                                         larger_layout_toys, matching_saved_appearance, movable_dolls,
+                                         movable_toy_element, picture_tools, play_foley, room_page, room_toys, saved_baby_identity,
                                          saved_baby_portrait, saved_body_and_portraits, saved_center,
-                                         saved_toy_placements, sound_bank, storage_panel, window_audio)
-from tools.babyz.nursery_preview import DOLLS, named_frame
+                                         saved_stains, saved_toy_placements, sound_bank, storage_panel, toy_banner, window_audio)
+from tools.babyz.nursery_preview import DOLLS, PICTURE_BOOKS, named_frame
 from tools.babyz.page_modules import BUTTERFLY_MODULE, ROOM_MODULES, inline_module
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view
 from tools.babyz.room_inventory import ALPO_INFO_SIZE
@@ -71,12 +73,14 @@ def window_view(layer: dict, colors: list[str], width: int, height: int) -> str:
         f'src="{frame_source(frame, colors)}" alt="">' for frame in (closed, opened))
 
 
-def magnet_view(layer: dict, colors: list[str], width: int, height: int) -> str:
+def magnet_view(layer: dict, colors: list[str], width: int, height: int, *, larger_only=False) -> str:
     """Keep the preview's artwork origin across the magnet's four filmstrip groups."""
     name, frames = layer["name"], layer["magnet"]
     letter = name.removeprefix("KITCHEN_MAGNET_")
     location = "fridge" if layer["fridge"] else "freezer" if layer["stuck"] else "loose"
     settings = f' data-magnet="{location}"'
+    if larger_only:
+        settings += ' data-larger-only=""'
     record = layer["placement"]
     if record:
         key = f'{rect_list([layer["rect"]])},{record.friction},{record.elasticity}'
@@ -97,17 +101,28 @@ def magnet_view(layer: dict, colors: list[str], width: int, height: int) -> str:
             hidden = "" if frame is rest else ' display="none"'
             images.append(frame_image(frame, colors, f'data-toy-frame="{group}"{hidden}'))
     return movable_toy_element(width, height, f"Kitchen Magnet {letter}", f"magnet-{letter.lower()}", layer["instance"],
-                               "Kitchen", settings, x - rest["left"], y - rest["top"], images, kind="kitchen-magnet")
+                               "Kitchen", settings, x - rest["left"], y - rest["top"], images,
+                               hidden=larger_only, kind="kitchen-magnet")
 
 
-def tray_view(layer: dict, colors: list[str], width: int, height: int, *, reverse: bool = False) -> str:
-    """One Banging sequence. The group-only chair shares its tray's visibility, so keep it off the backdrop."""
+def tray_view(layer: dict, colors: list[str], width: int, height: int, tip: str, *, reverse: bool = False) -> str:
+    """A high chair and its tray. The tray also draws between the seated baby's balls."""
     prefix = "second-chair" if reverse else "chair"
-    attributes = chair = ""
-    if reverse:
-        attributes = ' id="second-chair" display="none"'
-        frame, dx, dy = layer["draws"][0][1]
-        chair = frame_image(frame, colors, f'transform="translate({dx} {dy})" style="image-rendering:pixelated"')
+    attributes = ' id="second-chair" display="none"' if reverse else ""
+    frame, dx, dy = layer["draws"][0][1]
+    face = f'<use href="#{prefix}-tray-frames"/>'
+    if frames := layer.get("chair_frames"):
+        body = frame_image(frame, colors, 'data-chair-pose="RestingA"')
+        for group in ("GrabbedA", "DroppedA"):
+            for pose in filmstrip_group(frames, named_frame(frames, "High Chair", group)):
+                body += frame_image(pose, colors, f'data-chair-pose="{group}" display="none"')
+        # FixRects doubles the distance from the chair's top to the top of the tray's drop area.
+        grab = (f'<rect data-chair-grab="" x="{frame["left"]}" y="{frame["top"]}" width="{frame["width"]}"'
+                ' height="40" fill="none" pointer-events="all" style="cursor:grab;touch-action:none"/>')
+        face = (f'<g id="{prefix}-body" style="image-rendering:pixelated"{tip}>'
+                f'<g transform="translate({dx} {dy})">{body}{grab}</g>{face}</g>')
+    elif reverse:
+        face = frame_image(frame, colors, f'transform="translate({dx} {dy})" style="image-rendering:pixelated"') + face
     # DrawExtraHackedStacked offsets each frame by the first frame's dimensions less its own, so the lower right
     # corner stays in place (VA 0x62e95e-0x62ea36).
     first = layer["tray"][0]
@@ -124,7 +139,7 @@ def tray_view(layer: dict, colors: list[str], width: int, height: int, *, revers
     # is not one of the layer's own groups, which the camera photographs as sprites (web/babyz/camera.mjs).
     return (f'<svg class="nursery-prop"{attributes} aria-hidden="true" viewBox="0 0 {width} {height}"><defs>'
             f'<g id="{prefix}-tray-frames" style="image-rendering:pixelated">{"".join(images)}</g></defs>'
-            f'{chair}<use href="#{prefix}-tray-frames"/></svg>')
+            f'{face}</svg>')
 
 
 def saved_foods(room, cabinet: bytes | None, freezer: bytes | None = None, *,
@@ -172,7 +187,8 @@ def saved_foods(room, cabinet: bytes | None, freezer: bytes | None = None, *,
             foods.append({"id": food_id(name), "slot": slot})
     if room is not None:
         def positions(name):
-            return [{"center": saved_center(row.rect, name)} for row in room.get(name, ())]
+            return [{"center": saved_center(row.rect, name), "gravity": row.gravity, "floorOffset": row.floor_offset,
+                     "elasticity": row.elasticity, "friction": row.friction} for row in room.get(name, ())]
 
         milk["room"] = positions("Milk Bottle")
         if spoons := positions("Spoon"):
@@ -208,14 +224,20 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     language = next(r.language for r in room.resources if (r.kind, r.name) == ("BMP", "KITCHEN"))
     larger = not smaller_layout and larger_layout(width, height)
     host = toy_placements.read_bytes() if toy_placements is not None else None
-    placements = (saved_toy_placements(host, (*CARRIED, "Medicine Bottle", "Milk Bottle", "Spoon", "Yellow Flowers Plant",
-                                              *sorted(DOLLS), *FOODS), "Kitchen")
+    placements = (saved_toy_placements(host, (*CARRIED_MODULES, "Milk Bottle", "Spoon", *FOODS), "Kitchen")
                   if host is not None else None)
+    restored = [toy for toy in placements or {} if toy in CARRIED_MODULES
+                and (game_dir / "Resource/Toyz" / f"{toy}.toy").is_file()]
+    books = [name for name in restored if name in PICTURE_BOOKS]
+    has_blocks = "Block Bucket" in restored and (game_dir / "Resource/Toyz/Block.toy").is_file()
     layers = kitchen_layers(game_dir, room, colors, width, height, larger, saved=host)
     # The refrigerator's cabinet is the last prop. Each magnet draws separately above it so it can move between doors.
     index = next(i for i, layer in enumerate(layers) if layer["name"] == CABINET)
     after = [layer for layer in layers[index + 1:] if layer["name"] != "Milk Bottle"]
-    magnets = "".join(magnet_view(layer, colors, width, height) for layer in after if "magnet" in layer)
+    hidden_letters = house is not None and not larger and placements is None
+    letters = (sorted(first_fill_magnets(game_dir), key=lambda layer: layer["key"]) if hidden_letters else
+               [layer for layer in after if "magnet" in layer])
+    magnets = "".join(magnet_view(layer, colors, width, height, larger_only=hidden_letters) for layer in letters)
     toys = [layer for layer in after if "magnet" not in layer]
     freezer = next(layer for layer in layers if layer["name"] == FREEZER)
     strips = {r.name for r in room.resources if r.kind == "FLH"}
@@ -229,11 +251,12 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     chair = chair_rect if bottle_point else None
     stock_house = house is not None and saved_baby is None and adoption is None
     pose_view = entry_pose_view(game_dir, colors, 0, load_type, 0, room_pose=True, interactive=True,
-                                saved_appearance=saved_appearance, chair=chair is not None, crib=crib, reach=crib,
-                                table=crib, live=True, crawl=crib, music=crib, books=crib, blocks=crib, slide=crib,
-                                couch=crib, pillow=crib, speech=speech, standing=crib, worn=worn,
+                                saved_appearance=saved_appearance, chair=chair is not None, crib=crib,
+                                reach=crib or bool(restored), table=crib, live=True, crawl=crib or has_blocks, music=crib,
+                                books=crib or bool(books), blocks=crib or has_blocks, slide=crib, couch=crib, pillow=crib,
+                                speech=speech, standing=crib, worn=worn,
                                 adoption=adoption.code if adoption else None,
-                                stock_house=stock_house)
+                                stock_house=stock_house, inspect=house is None)
     live = 'id="baby-live"' in pose_view
     bottle = bottle_view(game_dir, colors, width, height, bottle_point, live=live)
     feeding = scene_attribute(chair, pose_view) if bottle else ""
@@ -254,7 +277,8 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     caseable = carried + (["Spoon"] if closet else [])
     microwave = next((layer["microwave"] for layer in layers if "microwave" in layer), ())
     fridge = fridge_view(game_dir, room, colors, width, height, language, layers[index], freezer,
-                         walls=walls, caseable=caseable if walls else (), microwave=microwave)
+                         walls=walls, caseable=caseable if walls else (), microwave=microwave,
+                         visitors=storage_strips(game_dir, cabinet=True) if house is not None else ())
     # The foods the closet gives that the refrigerator does not hold come as models (babyz/kitchen.md#the-food-closet).
     models = (food_models(game_dir, fridge["slots"], colors, width, height, language)
               if closet else {"foods": "", "sounds": {}})
@@ -267,28 +291,32 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
         loose = [("Cracker Box", dict(first_fill_points(larger))["Cracker Box"])] if "Cracker Box" in carried else []
         hidden = [toy for toy in carried if toy != "Cracker Box"]
     else:
-        loose = [(toy, saved_center(placements[toy][0].rect, toy)) for toy in carried if toy in placements]
+        # The host can contain a toy carried from another room. It belongs on the floor,
+        # without becoming a new choice in the Food Closet or a cabinet.
+        loose = [(toy, saved_center(placements[toy][0].rect, toy)) for toy in restored]
         hidden = list(carried)
-    hidden += [treat for treat, (module, _) in TREATS.items() if module in carried]
-    if "Medicine Bottle" in carried and (game_dir / "Resource/Toyz/Medicine Dropper.toy").is_file():
-        hidden.append("Medicine Dropper")
-    # The preview puts the Yellow Flowers Plant's bottom on the counter. Use that rectangle's centre so that
-    # picking up the plant reveals the counter without leaving another copy in the room's picture.
+        carried.extend(toy for toy in restored if toy not in carried)
+    seeds, blocks, droppers, treats = container_models(game_dir, set(carried))
+    hidden += treats + droppers + seeds + blocks
+    # The preview puts the Yellow Flowers Plant on the counter. Draw each carried toy only once.
     plant = next((layer for layer in toys if layer["name"] == "Yellow Flowers Plant"), None)
-    if plant:
-        loose.append((plant["name"], draw_point(plant["rect"])))
-        carried.append(plant["name"])
-    # A doll comes from the room's first fill or saved floor. Neither the food closet nor the cabinets supply it.
-    points = dict(first_fill_points(larger))
-    dolls = tuple(name for name in (points if placements is None else placements) if name in DOLLS and
-                  (game_dir / "Resource/Toyz" / f"{name}.toy").is_file())
-    for name in dolls:
-        point = points[name] if placements is None else saved_center(placements[name][0].rect, name)
-        loose.append((name, point))
-        carried.append(name)
+    if placements is None:
+        if plant:
+            loose.append((plant["name"], draw_point(plant["rect"])))
+            carried.append(plant["name"])
+        for name, center in first_fill_points(larger):
+            if name in DOLLS and (game_dir / "Resource/Toyz" / f"{name}.toy").is_file():
+                loose.append((name, center))
+                carried.append(name)
+    dolls = tuple(name for name in carried if name in DOLLS)
+    larger_only = (larger_layout_toys(game_dir, first_fill_points(True), first_fill_points(False))
+                   if house is not None and not larger and placements is None else [])
     toy_layer, toy_data, toy_lines = (room_toys(game_dir, "Kitchen", loose, width, height, colors, language, hidden,
-                                                placements=placements) if carried else ("", "", ""))
+                                                placements=placements, larger_only=larger_only)
+                                       if carried or larger_only else ("", "", ""))
     if house is None:
+        if set(FRAME_PICTURES).intersection(restored):
+            toy_layer = picture_tools(colors) + toy_layer
         toy_data += movable_dolls(game_dir, colors, dolls)
     zones = ""
     if magnets:
@@ -325,14 +353,16 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     foreground = [None] * (width * height)
     tray = ""
     if feeding:
+        chair = game_dir / "Resource/Toyz/High Chair.toy"
+        tip = toy_banner(PeFile(chair)) if chair.is_file() else ""
         for layer in toys:
             if "tray" in layer:
-                tray = tray_view(layer, colors, width, height)
-                # Only the chair remains in the static image, so a moving frame can uncover the room behind it.
-                layer["draws"] = layer["draws"][:1]
+                tray = tray_view(layer, colors, width, height, tip)
+                # A partial scene with no grab or drop frames keeps the chair in the backdrop.
+                layer["draws"] = [] if "chair_frames" in layer else layer["draws"][:1]
         if larger and stock_house:
             second = high_chair_layer(game_dir, reverse=True)
-            tray += tray_view(second, colors, width, height, reverse=True)
+            tray += tray_view(second, colors, width, height, tip, reverse=True)
             feeding += scene_attribute(second["rect"], pose_view, reverse=True)
             feeding += f' data-second-chair-rect="{",".join(map(str, second["rect"]))}"'
     draw_layers(foreground, width, height, [layer for layer in toys if layer["name"] not in carried])
@@ -363,11 +393,12 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
                     (" Butterflies can land at the middle right and far right windows when open." if visitors else "") +
                     (INSTRUCTIONS if feeding else "") + FRIDGE_INSTRUCTIONS + (SPOON_INSTRUCTIONS if closet else "") +
                     (WALL_INSTRUCTIONS if walls else "") + (MICROWAVE_INSTRUCTIONS if microwave else "") +
-                    (MAGNET_INSTRUCTIONS if magnets else "") + (SINK_INSTRUCTIONS if sink else "") +
+                    (MAGNET_INSTRUCTIONS if magnets and not hidden_letters else "") + (SINK_INSTRUCTIONS if sink else "") +
                     (SPONGE_INSTRUCTIONS if closet and "Sponge" in carried else "") +
                     (RAG_INSTRUCTIONS if "Rag" in carried else "") +
                     (" Drag the yellow flowers plant to move it off the counter or put it back." if plant else "") +
                     (" Drag a doll to carry it. Let go to drop or throw it." if dolls else "") +
+                    (BOOK_INSTRUCTIONS if books else "") +
                     (CRACKER_INSTRUCTIONS if "Cracker Box" in carried else "") +
                     (COOKIE_INSTRUCTIONS if "Cookie Jar" in carried else ""))
     portrait_image = "".join(
@@ -385,7 +416,7 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
         middle = middle_cabinet_placements.read_bytes() if middle_cabinet_placements is not None else None
         data = json.dumps(saved_foods(placements, cabinet, frozen, left=left, middle=middle), separators=(",", ":"))
         foods = f' data-kitchen-foods="{escape(data)}"'
-    scene = f'<div class="scene" data-room="Kitchen"{feeding}{case}{foods}{zones}>{content}</div>'
+    scene = f'<div class="scene" data-room="Kitchen"{feeding}{case}{foods}{zones}{saved_stains(host, width, height)}>{content}</div>'
     below = care_output(save, adoption.code.fatness if adoption else None) if feeding else ""
     scripts = (f'{feeding_scripts(game_dir, language, spoon=bool(closet)) if feeding else ""}{fridge_scripts(fridge["sounds"])}'
                f'{closet_script(game_dir, room, language) if closet else ""}{sink_script}')
@@ -394,13 +425,14 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
         scripts += inline_module(WINDOW_SCRIPT)
     if walls and not closet:
         scripts += door_sounds("Kitchen", room, language)
-    if not carried:
+    if not carried and not larger_only:
         # The Milk Bottle, the Spoon and the foods fall by the movable toys' module, which the closet's carried toys
         # bring with them (room_toys, babyz/kitchen.md#the-fall-of-the-kitchens-toys). A Kitchen without them holds the
         # module alone.
         motion = Path(__file__).resolve().parents[2] / "web/babyz/intercom.mjs"
         scripts += f'<script type="module">{motion.read_text(encoding="utf-8")}</script>'
     if house is not None:
+        dolls += tuple(name for name in larger_only if name in DOLLS)
         house.append(HouseRoom(RoomParts("Kitchen", (width, height), instructions, scene, care=below, data=toy_data,
                                          lines=toy_lines, scripts=scripts, dolls=dolls), pose_view, held_sounds))
         return

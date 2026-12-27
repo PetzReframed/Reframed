@@ -30,7 +30,7 @@ The table describes the formats and implementations in this repository. An edito
 | Ball sizes and fuzz | The [native circle renderer](../../../web/petz/native-surface-circle.js) clamps fuzz to 0–7 and width plus fuzz to 128 pixels. The [Reframed drawing layer](../../../web/petz/native-reframed-ballz.js) scales copies after rasterization. |
 | Geometry | The [movement tables](../../../web/petz/native-lnz-movement.js) hold 512 moves and 512 projections. The [line table](../../../web/petz/native-lnz-lines-paint.js) holds 512 records, but each ball's adjacency list uses byte-sized line references. Raising one count alone cannot extend these references. |
 | Editor preview | The [model reader](../../../web/petz/editor/preview-model.js) accepts up to 256 base balls and 512 base plus added balls. It checks up to 512 paint rows, 16 whisker rows, 256 texture definitions and 64 distinct requested texture/color pairs. Added balls must reference an earlier ball. |
-| Oddballz | Add Ballz are extra parts of a Petz model. The separate [Oddballz renderer](../../../web/oddballz/draw.js) keeps 350 entries each for drawing order, shade and depth. Its [General Options](../../oddballz/page-and-storage.md) control whole-creature opacity on the playpen. |
+| Oddballz | Add Ballz are extra parts of a Petz model. The separate [Oddballz renderer](../../../web/oddballz/draw.js) keeps 350 entries each for drawing order, shade and depth. Its [General Options](../../oddballz/page-and-dialogs.md#general-options) control whole-creature opacity on the playpen. |
 
 ## Saving and transferring
 

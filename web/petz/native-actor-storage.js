@@ -1,4 +1,4 @@
-import { nativeRuntimeMemoryFor, nativeRuntimeByteAccessIsPure, NativeRuntimeView } from "../shared/native-runtime-memory.js";
+import { nativeByteDataView, nativeRuntimeAttachments, nativeRuntimeMemoryFor, nativeRuntimeByteAccessIsPure, NativeRuntimeView } from "../shared/native-runtime-memory.js";
 
 // Storage projections only: no native constructor stores, allocation policy,
 // uninitialized-byte defaults, or resource acquisition happen here.
@@ -18,7 +18,15 @@ const dataViewBuffer=Object.getOwnPropertyDescriptor(DataView.prototype,'buffer'
 // these shared functions' inline caches. toStringTag is undefined for every
 // value that is not a typed array, which then keeps the spelled lookups.
 const TYPED_ARRAY=Object.getPrototypeOf(Uint8Array.prototype),typedMember=name=>Object.getOwnPropertyDescriptor(TYPED_ARRAY,name);
-const typedOffset=typedMember('byteOffset').get,typedLength=typedMember('length').get,typedSubarray=typedMember('subarray').value,typedTag=typedMember(Symbol.toStringTag).get;
+const typedBuffer=typedMember('buffer').get,typedOffset=typedMember('byteOffset').get,typedLength=typedMember('length').get,typedSubarray=typedMember('subarray').value,typedTag=typedMember(Symbol.toStringTag).get;
+const resizableBuffer=Object.getOwnPropertyDescriptor(ArrayBuffer.prototype,'resizable')?.get;
+const growableBuffer=typeof SharedArrayBuffer==='function'?Object.getOwnPropertyDescriptor(SharedArrayBuffer.prototype,'growable')?.get:undefined;
+function isFixedUint8Array(backing){
+  if(!(backing instanceof Uint8Array))return false;
+  const buffer=typedBuffer.call(backing);
+  if(buffer instanceof ArrayBuffer)return !resizableBuffer?.call(buffer);
+  return typeof SharedArrayBuffer==='function'&&buffer instanceof SharedArrayBuffer&&!growableBuffer?.call(buffer);
+}
 // Only the property spelling is invariant. Width, pointer membership, bytes and
 // allocation lifetime remain live on every access.
 const parsedFields = new Map();
@@ -79,22 +87,22 @@ for (let i = 1; i < FIELD_LINKS; i++) { FieldLink = class extends FieldLink {}; 
 class NativeHeapRecord extends FieldLink {}
 const recordPrototype = NativeHeapRecord.prototype;
 fieldLinks.unshift(recordPrototype);
-// Only the state class's constructor runs; the prototype is recordPrototype.
-const createRecord = (state, backing, target = NativeHeapRecord) => Reflect.construct(NativeHeapRecordState, [state, backing], target);
+const createRecord = (state, backing, type = NativeHeapRecord) => Reflect.construct(NativeHeapRecordState, [state, backing], type);
 let fieldLink = 0, fieldLinkSize = 0;
 // A layout is the record length with its byte, word and unsigned relative
-// offsets. Integer layouts precompute each offset's kind; others keep the sets.
+// offsets. Shared integer layouts precompute kinds[relative] so the accessor
+// reads one byte; custom Set or non-integer layouts keep kinds null.
 function kindOf(layout, relative, flag) {
   if (flag) return BYTE;
-  if (layout.kinds) return relative < layout.length ? layout.kinds[relative] : BYTE;
+  if (layout.kinds !== null) return relative < layout.length ? layout.kinds[relative] : BYTE;
   return layout.bytes.has(relative) ? BYTE : layout.words.has(relative) ? WORD : layout.unsigned.has(relative) ? UNSIGNED : DWORD;
 }
 // Base allocation of an unmodified heap: the access check already
 // established a live owner; misaligned or out-of-range words and replaced
 // readPointer methods take the heap's public path.
 // A record views' pointer slots: a Set, which also keeps its integer members
-// below POINTER_BITS as a bitmap (16 bits per Smi element), updated by its own
-// add, delete and clear. While a set's has is the intrinsic one, the field
+// below POINTER_BITS as a bitmap (16 bits per cell), updated by its own add,
+// delete and clear. While a set's has is the intrinsic one, the field
 // accessors test membership there instead of hashing.
 const POINTER_BITS = 0x100000;
 class NativePointerSlots extends Set {
@@ -122,14 +130,17 @@ class NativePointerSlots extends Set {
   }
   delete(value) {
     const result = super.delete(value), bits = this.#bits;
+    if (bits === -1) return result;
     if (typeof bits === "number") {
       if (value === bits) this.#bits = -1;
     } else if (typeof value === "number" && (value >>> 0) === value && (value >>> 4) < bits.length) bits[value >>> 4] &= ~(1 << (value & 15));
     return result;
   }
   clear() { super.clear(); this.#bits = -1; }
+  static isEmpty(p) { return p.#bits === -1; }
   static hasFudgerPointer(p) {
     const bits = p.#bits;
+    if (bits === -1) return false;
     if (typeof bits === "number") return bits >= 0x1e0 && bits < 0x2c48;
     for (let i = 0x1e0 >>> 4; i < (0x2c40 >>> 4) && i < bits.length; i++) if (bits[i]) return true;
     return bits.length > (0x2c40 >>> 4) && (bits[0x2c40 >>> 4] & 255) !== 0;
@@ -141,6 +152,7 @@ class NativePointerSlots extends Set {
     if (has !== originalSetHas) return Reflect.apply(has, p, [absolute]);
     if ((absolute >>> 0) !== absolute || absolute >= POINTER_BITS) return originalSetHas.call(p, absolute);
     const bits = p.#bits;
+    if (bits === -1) return false;
     if (typeof bits === "number") return bits === absolute;
     const w = absolute >>> 4;
     return w < bits.length && (bits[w] & (1 << (absolute & 15))) !== 0;
@@ -150,6 +162,7 @@ class NativePointerSlots extends Set {
   static intrinsicHas(p, absolute) {
     if ((absolute >>> 0) !== absolute || absolute >= POINTER_BITS) return originalSetHas.call(p, absolute);
     const bits = p.#bits;
+    if (bits === -1) return false;
     if (typeof bits === "number") return bits === absolute;
     const w = absolute >>> 4;
     return w < bits.length && (bits[w] & (1 << (absolute & 15))) !== 0;
@@ -260,14 +273,14 @@ const byteAccessor = (property, relative) => ({ configurable: true, enumerable: 
     let s; if (typeof this === "object" && this !== null) s = this[STATE];
     if (s === undefined) return fail("native heap record receiver");
     const life = s.life; if (life === null || life.freed) s.access();
-    if (relative + 1 > s.layout.length) fail(`allocated ${property} backing`);
+    if (relative + 1 > s.length) fail(`allocated ${property} backing`);
     return s.data.getUint8(s.offset + relative);
   },
   set(value) {
     let s; if (typeof this === "object" && this !== null) s = this[STATE];
     if (s === undefined) return fail("native heap record receiver");
     const life = s.life; if (life === null || life.freed) s.access();
-    if (relative + 1 > s.layout.length) fail(`allocated ${property} backing`);
+    if (relative + 1 > s.length) fail(`allocated ${property} backing`);
     s.data.setUint8(s.offset + relative, value);
   },
 });
@@ -288,8 +301,8 @@ const fieldAccessor = (property, relative) => ({ configurable: true, enumerable:
     let s; if (typeof this === "object" && this !== null) s = this[STATE];
     if (s === undefined) return fail("native heap record receiver");
     const life = s.life; if (life === null || life.freed) s.access();
-    const layout = s.layout, kind = layout.kinds ? (relative < layout.length ? layout.kinds[relative] : BYTE) : kindOf(layout, relative, false);
-    if (relative + (kind & 7) > layout.length) fail(`allocated ${property} backing`);
+    const kinds = s.kinds, kind = kinds !== null ? (relative < s.length ? kinds[relative] : BYTE) : kindOf(s.layout, relative, false);
+    if (relative + (kind & 7) > s.length) fail(`allocated ${property} backing`);
     const absolute = s.offset + relative;
     if (kind === BYTE) s.data.setUint8(absolute, value);
     else if (kind === WORD) s.data.setInt16(absolute, value, true);
@@ -343,8 +356,11 @@ function layoutFor(length, bytes, words, unsigned) {
   layout.narrow = [...layout.bytes, ...layout.words, ...layout.unsigned];
   if (shared) {
     const kinds = layout.kinds = new Uint8Array(length).fill(DWORD);
-    for (const [set, kind] of [[layout.unsigned, UNSIGNED], [layout.words, WORD], [layout.bytes, BYTE]]) for (const relative of set) if (relative >= 0 && relative < length) kinds[relative] = kind;
-    if (plain) plainLayouts.set(length, layout); else layouts.set(id, layout);
+    if (plain) plainLayouts.set(length, layout);
+    else {
+      for (const [set, kind] of [[layout.unsigned, UNSIGNED], [layout.words, WORD], [layout.bytes, BYTE]]) for (const relative of set) if (relative >= 0 && relative < length) kinds[relative] = kind;
+      layouts.set(id, layout);
+    }
   }
   return layout;
 }
@@ -404,7 +420,7 @@ export function createNativeHeapRecordViews(memory, allocation, checkedBase = Na
     const bases = pureBases.get(memory); base = bases?.get(allocation);
     if (!base) {
       const access = memory.createByteAccess ? memory.createByteAccess(allocation) : () => memory.bytes(allocation);
-      const backing = access(), data = new DataView(backing.buffer, backing.byteOffset, backing.byteLength);
+      const backing = access(), data = isFixedUint8Array(backing) ? nativeByteDataView(backing) : new DataView(backing.buffer, backing.byteOffset, backing.byteLength);
       base = { access, backing, data, pureAccess: nativeRuntimeByteAccessIsPure(access) && nativeRuntimeMemoryFor(backing)===memory };
       if (base.pureAccess && backing === allocation) { if (!bases) pureBases.set(memory, new WeakMap([[allocation, base]])); else bases.set(allocation, base); }
     } else base.access();
@@ -419,19 +435,31 @@ export function createNativeHeapRecordViews(memory, allocation, checkedBase = Na
   // pointer reads test; otherwise -1, and each read tests the live backing.
   const slotLimit = heapBase && heapBase.fixed && !(typedOffset.call(backing) & 3) ? typedLength.call(backing) : -1;
   function record(offset, length, options = defaultRecordOptions, initialBase = null) {
-    const { bytes = noFieldOffsets, words = noFieldOffsets, unsigned = noFieldOffsets, [FUDGER_ALIASES]: fudgerAliases = false } = options;
+    let bytes = noFieldOffsets, words = noFieldOffsets, unsigned = noFieldOffsets, fudgerAliases = false;
+    const knownOption = options === defaultRecordOptions || options === FUDGER_TYPES ||
+      options === fixedLinkTypes || options === caseHeadTypes || options === rawFrameLinkTypes;
+    if (!knownOption) {
+      ({ bytes = noFieldOffsets, words = noFieldOffsets, unsigned = noFieldOffsets, [FUDGER_ALIASES]: fudgerAliases = false } = options);
+    }
     if (offset < 0 || length < 0 || offset + length > (typed ? typedLength.call(backing) : backing.length)) fail("allocated receiver backing");
     if (firstRecord !== undefined && (offset === firstOffset || (Number.isNaN(offset) && Number.isNaN(firstOffset)))) return firstRecord;
-    const existing = additional?.get(offset);
-    if (existing !== undefined) return existing;
+    if (additional !== undefined) {
+      const existing = additional.get(offset);
+      if (existing !== undefined) return existing;
+    }
     const layout = options === FUDGER_TYPES ? fudgerLayout : layoutFor(length, bytes, words, unsigned);
-    const type = options === fixedLinkTypes && slotLimit >= 0 ? NativeLinkRecord :
+    const type = options === defaultRecordOptions ? NativeHeapRecord :
+      options === fixedLinkTypes && slotLimit >= 0 ? NativeLinkRecord :
       options === caseHeadTypes && slotLimit >= 0 ? NativeLinkHead :
       options === rawFrameLinkTypes && slotLimit >= 0 ? RawFrameLink : fudgerAliases ? FudgerAliasRecord : NativeHeapRecord;
     const value = createRecord({ layout, kinds: layout.kinds, length: layout.length, offset, access, life: heapBase ? heapBase.life : null, data, backing, memory, pointers, pureAccess, base: heapBase, slotLimit }, typed ? typedSubarray.call(backing, offset, offset + length) : backing.subarray(offset, offset + length), type);
     if (firstRecord === undefined) { firstOffset = offset; firstRecord = value; }
     else (additional ??= new Map()).set(offset, value);
-    if (heapBase && (heapBase === initialBase || memory.bindView === heapBase.bindView)) heapBase.attach(value); else memory.bindView(value, interiorOwners.get(allocation) ?? allocation);
+    if (heapBase && (heapBase === initialBase || memory.bindView === heapBase.bindView)) heapBase.attach(value);
+    else {
+      const owner = interiorOwners.get(allocation) ?? allocation;
+      if (!NativeRuntimeView.attachIfDirect(value, memory, owner)) memory.bindView(value, owner);
+    }
     return value;
   }
   // Binding an embedded view must not overwrite the native bytes at its start.
@@ -445,43 +473,146 @@ export function createNativeHeapRecordViews(memory, allocation, checkedBase = Na
 // a fresh projection: unchanged pointer slots, prototype, extensibility and
 // sole own backing property (no aliases or embeds). Callers still validate the
 // receiver; bytes and lifetime stay live.
+const PLAIN_RECORDS = Symbol("native plain records");
 const plainRecords = new WeakMap();
+function plainOwnerCache(owner) {
+  const attached = nativeRuntimeAttachments(owner);
+  if (attached !== null) {
+    let cache = attached[PLAIN_RECORDS];
+    if (cache === undefined) {
+      cache = plainRecords.get(owner);
+      if (cache !== undefined) attached[PLAIN_RECORDS] = cache;
+    }
+    return cache;
+  }
+  return plainRecords.get(owner);
+}
+function storePlainOwnerCache(owner, cache) {
+  const attached = nativeRuntimeAttachments(owner);
+  if (attached !== null) attached[PLAIN_RECORDS] = cache;
+  else plainRecords.set(owner, cache);
+}
 function plainShape(cached) {
   const value = cached.record, keys = Reflect.ownKeys(value), backing = keys.length === 2 && Object.getOwnPropertyDescriptor(value, "backing");
   return Boolean(backing) && backing.value === cached.backing && backing.writable && backing.enumerable && backing.configurable
     && Object.isExtensible(value) && prototypeOf(value) === recordPrototype;
 }
-// `${length}:${pointers}` kept per frozen pointers array (a caller's
-// constant): used again while the array still converts through the intrinsic
-// toString and join (no @@toPrimitive) and reads the same number at every
-// index, as join would read it; otherwise built by that same expression.
-const arrayToString = Array.prototype.toString, arrayJoin = Array.prototype.join, layoutKeys = new WeakMap();
+// Short 1- and 2-element plain pointer arrays memoize canonical string keys by
+// packed integer code so fast hits allocate no strings while matching `${length}:${pointers}`
+// across Array.prototype.join hooks. Frozen plain arrays of 3+ own numeric
+// elements memoize per-length keys, rechecking Array.prototype conversion methods on hit.
+const arrayToString = Array.prototype.toString, arrayJoin = Array.prototype.join;
+const nativeWeakMapGet = WeakMap.prototype.get, nativeMapGet = Map.prototype.get, nativeMapSet = Map.prototype.set;
+const shortLayoutKeys = new Map(), layoutKeys = new WeakMap();
+function short1LayoutKey(length, p0) {
+  const code = (length << 14) | p0;
+  let key = nativeMapGet.call(shortLayoutKeys, code);
+  if (key === undefined) nativeMapSet.call(shortLayoutKeys, code, key = `${length}:${p0}`);
+  return key;
+}
+function short2LayoutKey(length, p0, p1) {
+  const code = -1 - ((length << 20) | (p0 << 10) | p1);
+  let key = nativeMapGet.call(shortLayoutKeys, code);
+  if (key === undefined) nativeMapSet.call(shortLayoutKeys, code, key = `${length}:${p0},${p1}`);
+  return key;
+}
 function layoutKey(length, pointers) {
-  const memo = Array.isArray(pointers) && Object.isFrozen(pointers) && pointers[Symbol.toPrimitive] === undefined && pointers.toString === arrayToString && pointers.join === arrayJoin;
-  const known = memo ? layoutKeys.get(pointers) : undefined;
-  if (known !== undefined && known.length === length) {
-    const values = known.values, count = pointers.length;
-    let same = count === values.length;
-    for (let i = 0; same && i < count; i++) same = pointers[i] === values[i];
-    if (same) return known.key;
+  const count = pointers.length;
+  if (WeakMap.prototype.get === nativeWeakMapGet && (count === 1 || count === 2) && Array.isArray(pointers) &&
+      pointers[Symbol.toPrimitive] === undefined && pointers.toString === arrayToString && pointers.join === arrayJoin &&
+      typeof length === "number" && (length >>> 0) === length) {
+    if (count === 1 && length < 0x4000) {
+      const p0 = pointers[0];
+      if (typeof p0 === "number") {
+        if ((p0 >>> 0) === p0 && p0 < 0x4000) return short1LayoutKey(length, p0);
+        return `${length}:${p0}`;
+      }
+      return `${length}:${p0 === null || p0 === undefined ? "" : p0}`;
+    }
+    if (count === 2 && length < 0x400) {
+      const p0 = pointers[0];
+      if (typeof p0 === "number") {
+        const p1 = pointers[1];
+        if (typeof p1 === "number") {
+          if ((p0 >>> 0) === p0 && p0 < 0x400 && (p1 >>> 0) === p1 && p1 < 0x400) {
+            return short2LayoutKey(length, p0, p1);
+          }
+          return `${length}:${p0},${p1}`;
+        }
+        return `${length}:${p0},${p1 === null || p1 === undefined ? "" : p1}`;
+      }
+      const s0 = p0 === null || p0 === undefined ? "" : `${p0}`;
+      const p1 = pointers[1];
+      return `${length}:${s0},${p1 === null || p1 === undefined ? "" : p1}`;
+    }
+  }
+  const known = typeof pointers === "object" && pointers !== null ? layoutKeys.get(pointers) : undefined;
+  if (known !== undefined) {
+    if (Array.prototype[Symbol.toPrimitive] === undefined && Array.prototype.toString === arrayToString && Array.prototype.join === arrayJoin) {
+      if (known.length === length) return known.key;
+      if (known.more !== null) {
+        const hit = known.more.get(length);
+        if (hit !== undefined) return hit;
+      }
+      if (typeof length === "number" && length === length) {
+        const key = `${length}:${known.joined}`;
+        (known.more ??= new Map()).set(length, key);
+        return key;
+      }
+    }
+    return `${length}:${pointers}`;
   }
   const key = `${length}:${pointers}`;
-  if (memo && typeof length === "number") {
-    const values = new Array(pointers.length);
-    for (let i = 0; i < values.length; i++) { const value = pointers[i]; if (typeof value !== "number") return key; values[i] = value; }
-    layoutKeys.set(pointers, { length, values, key });
+  if (typeof length === "number" && length === length && Array.isArray(pointers) &&
+      prototypeOf(pointers) === Array.prototype && Object.isFrozen(pointers) &&
+      !ownProperty(pointers, Symbol.toPrimitive) && !ownProperty(pointers, "toString") && !ownProperty(pointers, "join") &&
+      Array.prototype[Symbol.toPrimitive] === undefined && Array.prototype.toString === arrayToString && Array.prototype.join === arrayJoin) {
+    for (let i = 0; i < count; i++) {
+      const desc = Object.getOwnPropertyDescriptor(pointers, i);
+      if (desc === undefined || !("value" in desc) || typeof desc.value !== "number") return key;
+    }
+    const joined = key.slice(key.indexOf(":") + 1);
+    layoutKeys.set(pointers, { length, key, joined, more: null });
   }
   return key;
 }
-export function nativePlainHeapRecord(memory, owner, offset, length, pointers = []) {
-  let layouts = plainRecords.get(owner)?.get(offset);
-  const layout = pointers.length ? layoutKey(length, pointers) : length, cached = layouts?.get(layout);
-  if (cached && cached.slots.size === cached.size && plainShape(cached)) return cached.record;
+export function nativePlainHeapRecord(memory, owner, offset, length, pointers = noFieldOffsets) {
+  const layout = pointers.length ? layoutKey(length, pointers) : length;
+  let cache = plainOwnerCache(owner), cached;
+  if (cache !== undefined) {
+    if (cache.offset === offset && cache.layout === layout) {
+      cached = cache.entry;
+    } else if (cache.offsets !== null) {
+      cached = cache.offsets.get(offset)?.get(layout);
+      if (cached !== undefined) {
+        cache.offset = offset;
+        cache.layout = layout;
+        cache.entry = cached;
+      }
+    }
+  }
+  if (cached !== undefined && cached.slots.size === cached.size && plainShape(cached)) return cached.record;
   const views = createNativeHeapRecordViews(memory, owner);
   for (const p of pointers) views.pointers.add(offset + p);
   const record = views.record(offset, length);
-  if (!layouts) { const offsets = plainRecords.get(owner) ?? new Map(); plainRecords.set(owner, offsets); offsets.set(offset, layouts = new Map()); }
-  layouts.set(layout, { record, slots: views.pointers, size: views.pointers.size, backing: record.backing });
+  const entry = { record, slots: views.pointers, size: views.pointers.size, backing: record.backing };
+  if (cache === undefined) {
+    storePlainOwnerCache(owner, { offset, layout, entry, offsets: null });
+  } else {
+    if (cache.offsets === null) {
+      if (cache.offset === offset && cache.layout === layout) {
+        cache.entry = entry;
+        return record;
+      }
+      cache.offsets = new Map([[cache.offset, new Map([[cache.layout, cache.entry]])]]);
+    }
+    let layouts = cache.offsets.get(offset);
+    if (layouts === undefined) cache.offsets.set(offset, layouts = new Map());
+    layouts.set(layout, entry);
+    cache.offset = offset;
+    cache.layout = layout;
+    cache.entry = entry;
+  }
   return record;
 }
 
@@ -515,15 +646,72 @@ export function nativeHeapRecordHasDirectFields(value, names, scalar = false) {
   // The direct-name test for each name, with the prototype read once.
   const prototype = prototypeOf(value), plain = prototype === recordPrototype;
   if (!plain && prototype !== fudgerAliasPrototype) { for (const name of names) return false; return true; }
-  // A names array tryWriteNativeHeapRecordScalars has stored through keeps
-  // the parse of each name, reused while the same name is at the same step.
-  const list = parsedNameLists.get(names);
-  let step = 0;
+  // Fast typed path for frozen constant name lists.
+  let list = parsedNameLists.get(names);
+  const kinds = info.kinds, length = info.length;
+  if (list?.frozen) {
+    if (!plain && list.hasFudgerAlias) return false;
+    const listNames = list.names, offsets = list.offsets, flags = list.flags, count = listNames.length;
+    const cleanFallback = prototypeOf(fallbackTarget) === Object.prototype;
+    const pointers = info.pointers, baseOffset = info.offset;
+    const checkScalar = scalar && (pointers.has !== originalSetHas || !NativePointerSlots.isEmpty(pointers));
+    const intrinsicPtr = checkScalar && pointers.has === originalSetHas;
+    const plainDword = info.layout === plainLayouts.get(length);
+    if (plainDword && list.maxEnd > length) return false;
+    if (cleanFallback) {
+      if (!checkScalar && plainDword) {
+        for (let i = 0; i < count; i++) if (ownProperty(value, listNames[i])) return false;
+        return true;
+      }
+      for (let i = 0; i < count; i++) {
+        if (ownProperty(value, listNames[i])) return false;
+        const relative = offsets[i];
+        if (!plainDword) {
+          const kind = flags[i] ? BYTE : (kinds !== null ? (relative < length ? kinds[relative] : BYTE) : kindOf(info.layout, relative, false));
+          if (relative + (kind & 7) > length) return false;
+        }
+        if (checkScalar && (intrinsicPtr ? intrinsicPointerMember(pointers, baseOffset + relative) : pointerMember(pointers, baseOffset + relative))) return false;
+      }
+      return true;
+    }
+    for (let i = 0; i < count; i++) {
+      const name = listNames[i];
+      if (ownProperty(value, name) || name in fallbackTarget) return false;
+      const relative = offsets[i];
+      const kind = flags[i] ? BYTE : (kinds !== null ? (relative < length ? kinds[relative] : BYTE) : kindOf(info.layout, relative, false));
+      if (relative + (kind & 7) > length || (checkScalar && pointerMember(pointers, baseOffset + relative))) return false;
+    }
+    return true;
+  }
+  const isPlainArray = Array.isArray(names) && prototypeOf(names) === Array.prototype && !ownProperty(names, Symbol.iterator);
+  const canCache = list === undefined && isPlainArray;
+  const newNames = canCache ? [] : null, newFields = canCache ? [] : null;
+  let step = 0, hasFudgerAlias = false;
   for (const name of names) {
     const parsed = list !== undefined ? parsedField(list, step++, name) : field(name);
     if (!parsed || ownProperty(value, name) || name in fallbackTarget || (!plain && fudgerAliasNames.has(name))) return false;
+    if (canCache) {
+      newNames.push(name); newFields.push(parsed);
+      if (fudgerAliasNames.has(name)) hasFudgerAlias = true;
+    }
     const [relative, flag] = parsed;
-    if (relative + (kindOf(info.layout, relative, flag) & 7) > info.layout.length || (scalar && pointerMember(info.pointers, info.offset + relative))) return false;
+    const kind = flag ? BYTE : (kinds !== null ? (relative < length ? kinds[relative] : BYTE) : kindOf(info.layout, relative, false));
+    if (relative + (kind & 7) > length || (scalar && pointerMember(info.pointers, info.offset + relative))) return false;
+  }
+  if (canCache) {
+    if (Object.isFrozen(names) && prototypeOf(fallbackTarget) === Object.prototype) {
+      const offsets = new Int32Array(newFields.length), flags = new Uint8Array(newFields.length);
+      let maxEnd = 0;
+      for (let i = 0; i < newFields.length; i++) {
+        const rel = newFields[i][0], fl = newFields[i][1] ? 1 : 0;
+        offsets[i] = rel; flags[i] = fl;
+        const end = rel + (fl ? 1 : 4);
+        if (end > maxEnd) maxEnd = end;
+      }
+      parsedNameLists.set(names, { frozen: true, names: newNames, fields: newFields, offsets, flags, maxEnd, hasFudgerAlias });
+    } else {
+      parsedNameLists.set(names, { frozen: false, names: newNames, fields: newFields });
+    }
   }
   return true;
 }
@@ -695,8 +883,13 @@ function copyRange(start,count){
     const names=Array.from({length:count},(_,i)=>key(start+i*4));
     let fudger=false;
     for(let i=0;i<count;i++)if(fudgerAliasNames.has(names[i]))fudger=true;
-    range={names,fudger};
+    range={names,fudger,allDefined:false};
     if(copyRanges.size<32)copyRanges.set(id,range);
+  }
+  if(!range.allDefined){
+    let all=true;
+    for(let i=0;i<range.names.length;i++)if(!definedNames.has(range.names[i])){all=false;break;}
+    if(all)range.allDefined=true;
   }
   return range;
 }
@@ -733,11 +926,15 @@ function dwordRuns(destination,destinationOffset,source,sourceOffset,count){
   // only for an own property of one of the two. With no own name of either
   // starting with field or flag, it is false for every name; otherwise each
   // is tested. No other code runs between this and the tests below.
-  const inherited=prototypeOf(fallbackTarget)!==Object.prototype||fieldNamed(Reflect.ownKeys(fallbackTarget))||fieldNamed(Reflect.ownKeys(Object.prototype));
   const size=count*4;
   if(!Number.isSafeInteger(size)||destinationOffset+size>d.layout.length||sourceOffset+size>s.layout.length)return null;
+  const srcRange=copyRange(sourceOffset,count);
+  const sameRange=source===destination&&sourceOffset===destinationOffset;
+  const dstRange=sameRange?srcRange:copyRange(destinationOffset,count);
+  const allDefined=srcRange.allDefined&&dstRange.allDefined&&prototypeOf(fallbackTarget)===Object.prototype;
+  const inherited=!allDefined&&(prototypeOf(fallbackTarget)!==Object.prototype||fieldNamed(Reflect.ownKeys(fallbackTarget))||fieldNamed(Reflect.ownKeys(Object.prototype)));
   if(!plainDwordRange(s,source,sourceOffset,count,size,inherited))return null;
-  if((source!==destination||sourceOffset!==destinationOffset)&&!plainDwordRange(d,destination,destinationOffset,count,size,inherited))return null;
+  if(!sameRange&&!plainDwordRange(d,destination,destinationOffset,count,size,inherited))return null;
   const from=s.offset+sourceOffset,to=d.offset+destinationOffset;
   try{
     const sourceAddress=dataViewOffset.call(s.data)+from,destinationAddress=dataViewOffset.call(d.data)+to;
@@ -811,18 +1008,32 @@ export function nativeActorPointers(allocation) {
   return memory ? memory.pointerWords(allocation) : allocation;
 }
 
+const GLOBAL_MACHINE = Symbol("native global pet state machine");
+const stateMachineUnsigned = Object.freeze([0x38, 0x3c]);
+const stateMachineRecordTypes = Object.freeze({ unsigned: stateMachineUnsigned });
+const globalPetStateDescriptors = [...Array.from({ length: 16 }, (_, index) => key(index * 4)), "flag40", "flag41", "field44"].map(name => [
+  name,
+  {
+    configurable: true,
+    enumerable: true,
+    get() { return this[GLOBAL_MACHINE][name]; },
+    set(value) { this[GLOBAL_MACHINE][name] = value; },
+  },
+]);
+
 export function nativeGlobalPetStateStorage(allocation) {
   const memory = nativeRuntimeMemoryFor(allocation);
   if (!memory || views.has(allocation)) return allocation;
   const { record, embed, pointers } = createNativeHeapRecordViews(memory, allocation);
-  const machine = record(0, 0x54, { unsigned: [0x38, 0x3c] });
+  const machine = record(0, 0x54, stateMachineRecordTypes);
   for (const offset of [0, 0x44, 0x48, 0x4c, 0x50]) pointers.add(offset);
   embed(machine, "field44", record(0x44, 16));
   Object.defineProperty(allocation, "backing", { value: machine.backing });
-  const fields = [...Array.from({ length: 16 }, (_, index) => key(index * 4)), "flag40", "flag41", "field44"];
-  for (const name of fields) Object.defineProperty(allocation, name, {
-    configurable: true, enumerable: true, get: () => machine[name], set: value => { machine[name] = value; },
-  });
+  Object.defineProperty(allocation, GLOBAL_MACHINE, { value: machine });
+  for (let i = 0; i < globalPetStateDescriptors.length; i++) {
+    const [name, descriptor] = globalPetStateDescriptors[i];
+    Object.defineProperty(allocation, name, descriptor);
+  }
   views.set(allocation, allocation); return allocation;
 }
 
@@ -887,101 +1098,197 @@ export function nativeInteriorActorOffset(actor) {
   const inner = actor?.backing;
   return inner instanceof Uint8Array && interiorOwners.has(inner) ? inner.byteOffset - interiorOwners.get(inner).byteOffset : 0;
 }
+const ALIAS_TARGET = Symbol("native actor alias target");
+const STACK_RESET_STATE = Symbol("native stack reset state");
+const EXECUTION_TARGETS = Symbol("native actor execution targets");
+const actorLengths = Object.freeze({ sprite: 0x1d8, script: 0x343c, alpo: 0x3c6c, utility: 0x3c6c, door: 0x3ca4, pet: 0x4be4 });
+const actorWords = Object.freeze([0x3692, 0x3694, 0x39b0, 0x39b2, 0x3e16, 0x4900, 0x4902]);
+const actorPetUnsigned = Object.freeze([0x3d38, 0x3d3c]);
+const actorSpriteRecordTypes = Object.freeze({ words: actorWords, unsigned: noFieldOffsets, [FUDGER_ALIASES]: false });
+const actorExecutionRecordTypes = Object.freeze({ words: actorWords, unsigned: noFieldOffsets, [FUDGER_ALIASES]: true });
+const actorPetRecordTypes = Object.freeze({ words: actorWords, unsigned: actorPetUnsigned, [FUDGER_ALIASES]: true });
+const spriteBasePointers = Object.freeze([0, 4, 0x20, 0x24, 0x28, 0x130, 0x160, 0x16c, 0x194, 0x1a0]);
+const spriteTailPointers = Object.freeze([0x1cc, 0x1d0, 0x1d4]);
+const scriptLinkOffsets = Object.freeze([0x3074, 0x32f0, 0x3300, 0x3314, 0x3324, 0x3334, 0x3344, 0x3358, 0x3368, 0x3378]);
+const scriptPointers = Object.freeze([0x3168, 0x329c, 0x3354, 0x3390, 0x33a0, 0x33ac, 0x33b8, 0x33c4, 0x33c8, 0x33d4, 0x33e0, 0x33f4, 0x33f8, 0x33fc]);
+const scriptTailPointers = Object.freeze([0x3430, 0x3434, 0x3438]);
+const alpoPointers = Object.freeze([0x3430, 0x3434, 0x3540, 0x364c, 0x3650, 0x3ba0, 0x3c18]);
+const alpoLinkOffsets = Object.freeze([0x3b58, 0x3b7c, 0x3c2c, 0x3c3c, 0x3c4c]);
+const doorTailPointers = Object.freeze([0x3c24, 0x3c98, 0x3c9c, 0x3ca0]);
+const alpoTailPointers = Object.freeze([0x3c60, 0x3c64, 0x3c68]);
+const petMemberLinkOffsets = Object.freeze([0x3cd0, 0x3dc8, 0x3dd8, 0x3ed8, 0x3ee8, 0x3ef8, 0x3f08, 0x3f18, 0x3f28, 0x48b0, 0x48c0, 0x48d0, 0x4930, 0x495c, 0x4a80, 0x4a90, 0x4aa0, 0x4ab0, 0x4ac0, 0x4ad0, 0x4ae0, 0x4af0, 0x4b00, 0x4b10, 0x4b20, 0x4b34, 0x4b58, 0x4ba0, 0x4bb0]);
+const petExtraLinkOffsets = Object.freeze([0x3eac, 0x3ebc]);
+const petPointers = Object.freeze([0x48e0, 0x48ec, 0x4b48, 0x4bc0, 0x3c28, 0x3d00, 0x3d44, 0x3d48, 0x3d4c, 0x3d50, 0x3d54, 0x3d58, 0x3ea4, 0x4bd8, 0x4bdc, 0x4be0]);
+const petShortMembers = Object.freeze([0x48e0, 0x48ec, 0x4b48, 0x4bc0]);
+const alpoByteSlices = Object.freeze([[0x3696, 256, key(0x3696)], [0x3796, 256, key(0x3796)], [0x3896, 260, key(0x3896)], [0x39c4, 256, key(0x39c4)]]);
+const stackResetPointerDescriptors = [
+  ["normalActions", 0x33a0], ["specialActions", 0x33ac],
+  ["baseActions", 0x33b8], ["transitions", 0x33c8],
+  ["downloadActionIndices", 0x33d4], ["downloadOffsets", 0x33e0],
+  ["activeStack", 0x3418], ["selectorValues", 0x33f4],
+].map(([name, offset]) => [
+  name,
+  {
+    enumerable: true,
+    configurable: true,
+    get() { const s = this[STACK_RESET_STATE]; return s.memory.readPointer(s.backing, offset); },
+    set(value) { const s = this[STACK_RESET_STATE]; s.memory.writePointer(s.backing, offset, value); },
+  },
+  key(offset),
+  {
+    configurable: true,
+    enumerable: true,
+    get() { return this[EXECUTION_TARGETS].stackReset[name]; },
+    set(value) { this[EXECUTION_TARGETS].stackReset[name] = value; },
+  },
+]);
+const capturedValueDescriptors = Array.from({ length: 100 }, (_, i) => {
+  const fieldName = key(0x2df8 + i * 4);
+  return {
+    configurable: true,
+    enumerable: true,
+    get() { return this[ALIAS_TARGET][fieldName]; },
+    set(value) { this[ALIAS_TARGET][fieldName] = value; },
+  };
+});
+const executionStackAliasDescriptors = [];
+for (const [group, base, count] of [["stackSlots", 0x3400, 6], ["secondaryStacks", 0x341c, 5]]) {
+  for (let i = 0; i < count; i++) {
+    executionStackAliasDescriptors.push([
+      key(base + i * 4),
+      {
+        configurable: true,
+        enumerable: true,
+        get() { return this[EXECUTION_TARGETS][group][i]; },
+        set(value) { this[EXECUTION_TARGETS][group][i] = value; },
+      },
+    ]);
+  }
+}
+const executionField3439Descriptor = {
+  configurable: true,
+  enumerable: true,
+  get() { return this[EXECUTION_TARGETS].update.field9; },
+  set(value) { this[EXECUTION_TARGETS].update.field9 = value; },
+};
+const executionField354cDescriptor = {
+  configurable: true,
+  enumerable: true,
+  get() { return this[EXECUTION_TARGETS].update.field11c; },
+  set(value) { this[EXECUTION_TARGETS].update.field11c = value; },
+};
+const pettingModeDescriptors = Array.from({ length: 40 }, (_, i) => {
+  const fieldName = key(0x49ac + i * 4);
+  return {
+    configurable: true,
+    enumerable: true,
+    get() { return this[ALIAS_TARGET][fieldName]; },
+    set(value) { this[ALIAS_TARGET][fieldName] = value; },
+  };
+});
+
 export function createNativeActorStorage(memory, allocation, kind = "alpo") {
   if (views.has(allocation)) return views.get(allocation);
-  const lengths = { sprite: 0x1d8, script: 0x343c, alpo: 0x3c6c, utility: 0x3c6c, door: 0x3ca4, pet: 0x4be4 };
-  if (!(kind in lengths)) fail("known actor layout");
+  if (!ownProperty(actorLengths, kind)) fail("known actor layout");
   const { record, embed, backing, pointers } = createNativeHeapRecordViews(memory, allocation);
   // Pointer classification is layout metadata, independent of constructor
   // writes. A raw copy into a fresh projection must resolve its pointers too.
-  const pointerSlots = offsets => { for (const offset of offsets) pointers.add(offset); };
-  const links = offsets => { for (const offset of offsets) pointerSlots([offset, offset + 4, offset + 8, offset + 12]); };
-  pointerSlots([0, 4, 0x20, 0x24, 0x28, 0x130, 0x160, 0x16c, 0x194, 0x1a0]);
-  if (kind === "sprite") pointerSlots([0x1cc, 0x1d0, 0x1d4]);
+  const pointerSlots = offsets => { for (let i = 0; i < offsets.length; i++) pointers.add(offsets[i]); };
+  const links = offsets => {
+    for (let i = 0; i < offsets.length; i++) {
+      const offset = offsets[i];
+      pointers.add(offset); pointers.add(offset + 4); pointers.add(offset + 8); pointers.add(offset + 12);
+    }
+  };
+  pointerSlots(spriteBasePointers);
+  if (kind === "sprite") pointerSlots(spriteTailPointers);
   else {
-    links([0x3074, 0x32f0, 0x3300, 0x3314, 0x3324, 0x3334, 0x3344, 0x3358, 0x3368, 0x3378]);
-    pointerSlots([0x3168, 0x329c, 0x3354, 0x3390, 0x33a0, 0x33ac,
-      0x33b8, 0x33c4, 0x33c8, 0x33d4, 0x33e0, 0x33f4, 0x33f8, 0x33fc]);
-    if (kind === "script") pointerSlots([0x3430, 0x3434, 0x3438]);
+    links(scriptLinkOffsets);
+    pointerSlots(scriptPointers);
+    if (kind === "script") pointerSlots(scriptTailPointers);
     else {
-      pointerSlots([0x3430, 0x3434, 0x3540, 0x364c, 0x3650, 0x3ba0, 0x3c18]);
-      links([0x3b58, 0x3b7c, 0x3c2c, 0x3c3c, 0x3c4c]);
-      if (kind === "door") pointerSlots([0x3c24, 0x3c98, 0x3c9c, 0x3ca0]);
-      else if (kind !== "pet") pointerSlots([0x3c60, 0x3c64, 0x3c68]);
+      pointerSlots(alpoPointers);
+      links(alpoLinkOffsets);
+      if (kind === "door") pointerSlots(doorTailPointers);
+      else if (kind !== "pet") pointerSlots(alpoTailPointers);
       else {
-        links([0x3cd0, 0x3dc8, 0x3dd8, 0x3ed8, 0x3ee8, 0x3ef8, 0x3f08,
-          0x3f18, 0x3f28, 0x48b0, 0x48c0, 0x48d0, 0x4930, 0x495c, 0x4a80, 0x4a90,
-          0x4aa0, 0x4ab0, 0x4ac0, 0x4ad0, 0x4ae0, 0x4af0, 0x4b00, 0x4b10, 0x4b20,
-          0x4b34, 0x4b58, 0x4ba0, 0x4bb0, 0x3eac, 0x3ebc]);
-        pointerSlots([0x48e0, 0x48ec, 0x4b48, 0x4bc0, 0x3c28, 0x3d00, 0x3d44,
-          0x3d48, 0x3d4c, 0x3d50, 0x3d54, 0x3d58, 0x3ea4, 0x4bd8, 0x4bdc, 0x4be0]);
+        links(petMemberLinkOffsets);
+        links(petExtraLinkOffsets);
+        pointerSlots(petPointers);
       }
     }
   }
-  const execution = record(0, lengths[kind], { words: [0x3692, 0x3694, 0x39b0, 0x39b2, 0x3e16, 0x4900, 0x4902],
-    unsigned: kind === "pet" ? [0x3d38, 0x3d3c] : [], [FUDGER_ALIASES]: kind !== "sprite" });
+  const execution = record(0, actorLengths[kind], kind === "sprite" ? actorSpriteRecordTypes : kind === "pet" ? actorPetRecordTypes : actorExecutionRecordTypes);
   const actor = { execution, fudgers: {}, stackReset: {} };
   embed(execution, "field2c", backing.subarray(0x2c, 0x130));
   memory.bindView(actor, interiorOwners.get(allocation) ?? allocation);
-  const alias = (owner, property, target, targetProperty) => Object.defineProperty(owner, property, {
-    configurable: true, enumerable: true, get: () => target[targetProperty], set: value => { target[targetProperty] = value; },
+  // Scene-prop views copy Object.getOwnPropertyDescriptor(actor, "field130")
+  // directly onto their raw Uint8Array base allocation, so keep field130 receiver-independent.
+  Object.defineProperty(actor, "field130", {
+    configurable: true,
+    enumerable: true,
+    get: () => execution.field130,
+    set: value => { execution.field130 = value; },
   });
-  alias(actor, "field130", execution, "field130");
   const member = (offset, length = 16, types) => {
     const value = record(offset, length, types); embed(execution, key(offset), value); return value;
   };
   if (kind === "sprite") member(0x1cc, 12);
   else {
-    const fudgers = [];
+    const fudgers = new Array(59);
     for (let i = 0; i < 59; i++) {
-      const offset = 0x1e0 + i * 0xb8;
-      const fudger = record(offset, 0xb8, FUDGER_TYPES);
-      actor.fudgers[`0x${offset.toString(16)}`] = fudger; fudgers.push(fudger);
+      const fudger = record(0x1e0 + i * 0xb8, 0xb8, FUDGER_TYPES);
+      actor.fudgers[fudgerKeys[i]] = fudger; fudgers[i] = fudger;
     }
     fudgerRecords.set(recordState(execution), fudgers);
     fudgerRecords.set(actor.fudgers, fudgers);
-    for (const offset of [0x3074, 0x32f0, 0x3300, 0x3314, 0x3324, 0x3334, 0x3344, 0x3358, 0x3368, 0x3378]) member(offset, 16, fixedLinkTypes);
-    for (const [name, offset] of [["normalActions", 0x33a0], ["specialActions", 0x33ac],
-      ["baseActions", 0x33b8], ["transitions", 0x33c8],
-      ["downloadActionIndices", 0x33d4], ["downloadOffsets", 0x33e0],
-      ["activeStack", 0x3418], ["selectorValues", 0x33f4]]) {
-      Object.defineProperty(actor.stackReset, name, { enumerable: true, configurable: true,
-        get: () => memory.readPointer(backing, offset), set: value => memory.writePointer(backing, offset, value) });
-      alias(execution, key(offset), actor.stackReset, name);
+    for (let i = 0; i < scriptLinkOffsets.length; i++) member(scriptLinkOffsets[i], 16, fixedLinkTypes);
+    const stackReset = actor.stackReset;
+    const executionTargets = { stackReset, stackSlots: null, secondaryStacks: null, update: null };
+    Object.defineProperty(stackReset, STACK_RESET_STATE, { value: { memory, backing } });
+    Object.defineProperty(execution, EXECUTION_TARGETS, { value: executionTargets });
+    for (let i = 0; i < stackResetPointerDescriptors.length; i++) {
+      const [name, resetDesc, execField, execDesc] = stackResetPointerDescriptors[i];
+      Object.defineProperty(stackReset, name, resetDesc);
+      Object.defineProperty(execution, execField, execDesc);
     }
-    actor.stackReset.requestedFudgers = memory.pointerWords(backing, 0x2c48, 59);
-    actor.stackReset.capturedValues = new Array(100);
-    for (let i = 0; i < 100; i++) alias(actor.stackReset.capturedValues, i, execution, key(0x2df8 + i * 4));
-    actor.stackReset.stackSlots = memory.pointerWords(backing, 0x3400, 6);
-    actor.stackReset.secondaryStacks = memory.pointerWords(backing, 0x341c, 5);
-    for (const [name, base, count] of [["stackSlots", 0x3400, 6], ["secondaryStacks", 0x341c, 5]]) {
-      for (let i = 0; i < count; i++) alias(execution, key(base + i * 4), actor.stackReset[name], i);
+    stackReset.requestedFudgers = memory.pointerWords(backing, 0x2c48, 59);
+    const capturedValues = stackReset.capturedValues = new Array(100);
+    Object.defineProperty(capturedValues, ALIAS_TARGET, { value: execution });
+    for (let i = 0; i < 100; i++) Object.defineProperty(capturedValues, i, capturedValueDescriptors[i]);
+    const stackSlots = stackReset.stackSlots = memory.pointerWords(backing, 0x3400, 6);
+    const secondaryStacks = stackReset.secondaryStacks = memory.pointerWords(backing, 0x341c, 5);
+    executionTargets.stackSlots = stackSlots;
+    executionTargets.secondaryStacks = secondaryStacks;
+    for (let i = 0; i < executionStackAliasDescriptors.length; i++) {
+      const [execField, execDesc] = executionStackAliasDescriptors[i];
+      Object.defineProperty(execution, execField, execDesc);
     }
     if (kind === "script") member(0x3430, 12);
     else {
       const update = member(0x3430, 0x21c);
+      executionTargets.update = update;
       embed(update, "field9", backing.subarray(0x3439, 0x3539));
       embed(update, "field11c", backing.subarray(0x354c, 0x364c));
-      alias(execution, "field3439", update, "field9");
-      alias(execution, "field354c", update, "field11c");
+      Object.defineProperty(execution, "field3439", executionField3439Descriptor);
+      Object.defineProperty(execution, "field354c", executionField354cDescriptor);
       member(0x364c);
-      for (const [offset, length] of [[0x3696, 256], [0x3796, 256], [0x3896, 260], [0x39c4, 256]]) {
-        embed(execution, key(offset), backing.subarray(offset, offset + length));
+      for (let i = 0; i < alpoByteSlices.length; i++) {
+        const [offset, length, sliceKey] = alpoByteSlices[i];
+        embed(execution, sliceKey, backing.subarray(offset, offset + length));
       }
-      for (const offset of [0x3b58, 0x3b7c, 0x3c2c, 0x3c3c, 0x3c4c]) member(offset, 16, fixedLinkTypes);
+      for (let i = 0; i < alpoLinkOffsets.length; i++) member(alpoLinkOffsets[i], 16, fixedLinkTypes);
       if (kind === "door") member(0x3c98, 12);
       else if (kind !== "pet") member(0x3c60, 12);
       else {
-        for (const offset of [0x3cd0, 0x3dc8, 0x3dd8, 0x3ed8, 0x3ee8, 0x3ef8, 0x3f08,
-          0x3f18, 0x3f28, 0x48b0, 0x48c0, 0x48d0, 0x4930, 0x495c, 0x4a80, 0x4a90,
-          0x4aa0, 0x4ab0, 0x4ac0, 0x4ad0, 0x4ae0, 0x4af0, 0x4b00, 0x4b10, 0x4b20,
-          0x4b34, 0x4b58, 0x4ba0, 0x4bb0]) member(offset, 16, fixedLinkTypes);
-        for (const offset of [0x48e0, 0x48ec, 0x4b48, 0x4bc0]) member(offset, 12);
+        for (let i = 0; i < petMemberLinkOffsets.length; i++) member(petMemberLinkOffsets[i], 16, fixedLinkTypes);
+        for (let i = 0; i < petShortMembers.length; i++) member(petShortMembers[i], 12);
         const event = member(0x3ea4, 0x28);
         embed(event, "field8", record(0x3eac, 16, fixedLinkTypes)); embed(event, "field18", record(0x3ebc, 16, fixedLinkTypes));
-        actor.stateMachine = record(0x3d00, 0x44, { unsigned: [0x38, 0x3c] });
-        actor.pettingModes = new Array(40);
-        for (let i = 0; i < 40; i++) alias(actor.pettingModes, i, execution, key(0x49ac + i * 4));
+        actor.stateMachine = record(0x3d00, 0x44, stateMachineRecordTypes);
+        const pettingModes = actor.pettingModes = new Array(40);
+        Object.defineProperty(pettingModes, ALIAS_TARGET, { value: execution });
+        for (let i = 0; i < 40; i++) Object.defineProperty(pettingModes, i, pettingModeDescriptors[i]);
         member(0x4bd8, 12);
       }
     }

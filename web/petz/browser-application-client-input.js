@@ -64,7 +64,7 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
  const unfocused=()=>{const a=doc.activeElement;return a==null||a===doc.body;};
  const heldFocus=()=>held!==null&&windows.has(held)&&covered()&&unfocused()?held:null;
  function deliverClicks(){if(disposed||suspended)return;for(const target of waiting.splice(0))if(target.isConnected!==false)target.click();}
- function bindWindow(hwnd,{client,classStyle,menuButton=null,toggleMenu=null}){live();if(windows.has(hwnd)||!messagePlatform.ownsWindow(hwnd)||!client?.addEventListener||!Number.isInteger(classStyle))fail('distinct live HWND and client');client.tabIndex=0;const previousTouchAction=client.style?.touchAction;if(client.style)client.style.touchAction='pinch-zoom';const onWheel=e=>wheel(hwnd,e);client.addEventListener('wheel',onWheel,{passive:false});windows.set(hwnd,{client,classStyle,onWheel,previousTouchAction,menuButton,toggleMenu});if(menuButton&&keybinds)markMenuShortcut(windows.get(hwnd));}
+ function bindWindow(hwnd,{client,classStyle,menuButton=null,toggleMenu=null}){live();if(windows.has(hwnd)||!messagePlatform.ownsWindow(hwnd)||!client?.addEventListener||!Number.isInteger(classStyle))fail('distinct live HWND and client');client.tabIndex=0;if(client.dataset)client.dataset.nativeClient='true';const previousTouchAction=client.style?.touchAction;if(client.style)client.style.touchAction='pinch-zoom';const onWheel=e=>wheel(hwnd,e);client.addEventListener('wheel',onWheel,{passive:false});windows.set(hwnd,{client,classStyle,onWheel,previousTouchAction,menuButton,toggleMenu});if(menuButton&&keybinds)markMenuShortcut(windows.get(hwnd));}
  // Port addition: WM_MOUSEWHEEL for the wheel over the client, which the page
  // then does not scroll. wParam: signed delta high word (WHEEL_DELTA 120 a
  // notch, positive away from the user), key state low word; lParam: screen
@@ -86,7 +86,7 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
  }
  function setCapture(hwnd){live();if(!windows.has(hwnd))fail('owned capture HWND');return changeCapture(hwnd);}
  function releaseCapture(){live();changeCapture(null);return true;}
- function unbindWindow(hwnd){live();releaseBindings(hwnd);if(capture===hwnd)changeCapture(null);const w=windows.get(hwnd);if(touch?.hwnd===hwnd)cancelTouch();if(w?.client.style)w.client.style.touchAction=w.previousTouchAction??'';w?.client.removeEventListener('wheel',w.onWheel);return windows.delete(hwnd);}
+ function unbindWindow(hwnd){live();releaseBindings(hwnd);if(capture===hwnd)changeCapture(null);const w=windows.get(hwnd);if(touch?.hwnd===hwnd)cancelTouch();if(w?.client.dataset)delete w.client.dataset.nativeClient;if(w?.client.style)w.client.style.touchAction=w.previousTouchAction??'';w?.client.removeEventListener('wheel',w.onWheel);return windows.delete(hwnd);}
  const mask=e=>(e.buttons&1?1:0)|(e.buttons&2?2:0)|(e.shiftKey?4:0)|(e.ctrlKey?8:0)|(e.buttons&4?16:0)|(e.buttons&8?32:0)|(e.buttons&16?64:0);
  // Port addition: an alternate press on a page element bound here (the zone over the Case's camera button, which
  // opens the Picture Gallery, browser-camera-options.js) is that element's: the secondary mouse button, or the
@@ -96,7 +96,7 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
  // without acting (an abandoned press, as when the phone page takes one for its two-finger view) and the handler
  // runs. Every other press on the element is the game's, as if the element were not there.
  const alternates=new Map();let alternate=null;
- function alternatePress(element,handler){live();if(!element||typeof handler!=='function'||alternates.has(element))fail('a distinct element and its alternate press handler');alternates.set(element,handler);}
+ function alternatePress(element,handler){live();if(!element||typeof handler!=='function'||alternates.has(element))fail('a distinct element and its alternate press handler');if(element.dataset)element.dataset.nativeAlternate='true';alternates.set(element,handler);}
  function alternateMouse(e){
   if(e.type==='mousedown'){alternate=null;if(capture!==null||!(e.button===2||e.button===0&&e.altKey))return false;const target=e.target,handler=alternates.get(target);if(!handler)return false;alternate={button:e.button,target,handler};if(e.altKey){altAlone=false;keys.delete('AltLeft');keys.delete('AltRight');}return true;}
   if(e.type!=='mouseup'||alternate===null||e.button!==alternate.button)return false;
@@ -241,6 +241,6 @@ export function createBrowserApplicationClientInput({container,messagePlatform,i
  // The boundary resumes input before its messages and its own state: waiting clicks are given in a task of their own.
  function suspend(){live();if(suspended)fail('exclusive asynchronous input suspension');suspended=true;held=hit(doc.activeElement);let released=false;return()=>{if(released)return;released=true;suspended=false;
   const client=windows.get(held)?.client;held=null;if(client&&!disposed&&unfocused())client.focus({preventScroll:true});if(waiting.length)setTimeout(deliverClicks,0);};}
- function dispose(){if(disposed)return;unwatchDrag?.();unsubscribeBindings?.();for(const binding of heldBindings.values())inputPlatform.setGameKey(binding.action.vk,false);heldBindings.clear();cancelTouch();changeCapture(null);for(const [owner,name,fn,capture]of listeners)owner.removeEventListener(name,fn,capture);for(const w of windows.values()){w.client.removeEventListener('wheel',w.onWheel);if(w.client.style)w.client.style.touchAction=w.previousTouchAction??'';}windows.clear();keys.clear();alternates.clear();disposed=true;}
+ function dispose(){if(disposed)return;unwatchDrag?.();unsubscribeBindings?.();for(const binding of heldBindings.values())inputPlatform.setGameKey(binding.action.vk,false);heldBindings.clear();cancelTouch();changeCapture(null);for(const [owner,name,fn,capture]of listeners)owner.removeEventListener(name,fn,capture);for(const w of windows.values()){w.client.removeEventListener('wheel',w.onWheel);if(w.client.dataset)delete w.client.dataset.nativeClient;if(w.client.style)w.client.style.touchAction=w.previousTouchAction??'';}for(const el of alternates.keys())if(el?.dataset)delete el.dataset.nativeAlternate;windows.clear();keys.clear();alternates.clear();disposed=true;}
  return{bindWindow,unbindWindow,alternatePress,suspend,dispose,hostServices:{setCapture,releaseCapture,getCapture:()=>{live();return capture;}},diagnostics:()=>({windows:windows.size,captured:capture!==null,active,disposed})};
 }

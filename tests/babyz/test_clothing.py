@@ -150,6 +150,9 @@ class GarmentTests(unittest.TestCase):
         # The pants grew ball 70 by 2, so that the tail was fitted to 21. Without them it is fitted to 20.
         bare = dressed_sections(sections, [tail], [38] * 71)["add ball"][-1]
         self.assertEqual(bare, "70, 0, 0, 16, 60, 53, 0, 0, 0, -1, 8, 19, 0, 1")
+        # The combined factor .7 * 1.25 gives 10.5 exactly. Scaling 12 by .7 first loses the half.
+        smaller = dressed_sections(sections, [hat._replace(scales=(100, 70, 8))], [12] * 71)
+        self.assertEqual(smaller["add ball"][-1].split(", ")[10], "11")
         with self.assertRaises(AssetError):
             dressed_sections(sections, [hat._replace(parent=71)], [38] * 71)
 

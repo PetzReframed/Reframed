@@ -12,6 +12,9 @@ export const BABY_NAMES = Object.freeze({
   kept: "K" + letters(3) + " " + letters(4),
   other: "O" + letters(4) + " " + letters(4),
   source: letters(4),
+  visitor: "V" + letters(6),
+  // BabyPlanDanceSingOrListen compares this exact string at 0x56ab03.
+  dancer: "Travolta",
 });
 export const CARE_OFFSETS = Object.freeze({lastMeal: 0x435 + 9 + 50, saved: 0x435 + 9 + 66, brains: 0x435 + 9 + 74 + 0x960});
 const encoder = new TextEncoder();
@@ -123,10 +126,11 @@ export function fullBaby({dependent = false, ancestry = false, matchingCaches = 
   }
   const goals = counted(...Array.from({length: 10}, (_, i) => attitude(goalTraits[i] ?? (i ? null : trait))));
   const sprites = counted(...Array.from({length: 43}, (_, i) => attitude(spriteTraits[i])));
-  const {keys, values, times} = associations ?? {keys: [{classId: 0, indices: [0]}], values: [0, 0], times: [0]};
+  const {keys, values, times, goals: links = [{id: 0, indices: [0, 0]}]} = associations ?? {keys: [{classId: 0, indices: [0]}], values: [0, 0], times: [0]};
   const matrix = joined(counted(...keys.map(({classId, indices, uuid = blank(16)}) =>
     joined(ints(indices.length, ...indices), uuid, ints(classId).subarray(0, 2)))),
-    counted(joined(rows(2, 4), blank(2))), ints(values.length, ...values), ints(times.length, ...times), rows(2, 33));
+    counted(...links.map(({id, indices}) => joined(ints(indices.length, ...indices), ints(id).subarray(0, 2)))),
+    ints(values.length, ...values), ints(times.length, ...times), rows(2, 33));
   const comments = joined(encoder.encode("pfmagic3\0"), ints(14), text("field pfmagic2\0"), text(""), ints(9),
     counted(joined(text("entry"), ints(4))));
   const stream = joined(pod({savedSeed: 0, ...options, development}), colors, marker, clothing, ints(...wordMemory), care,

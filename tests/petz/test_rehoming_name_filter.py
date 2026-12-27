@@ -257,7 +257,7 @@ class HttpTests(unittest.TestCase):
 
     def test_filter_off_gives_the_page_no_rules(self):
         with http_server(name_filter=False) as server:
-            self.assertEqual(request(server, 'GET', '/api/runtime-config')[1]['rehoming'], {'enabled': True, 'maxPetBytes': 262144, 'visitSeconds': 60})
+            self.assertEqual(request(server, 'GET', '/api/runtime-config')[1]['rehoming'], {'enabled': True, 'maxPetBytes': 262144, 'visitSeconds': 60, 'adoptedRetentionHours': RehomingConfig.adopted_retention_hours})
             self.assertEqual(request(server, 'GET', '/api/rehoming/name-rules'), (404, {'error': 'The name check is off'}))
             self.assertEqual(request(server, 'POST', '/api/rehoming/pets', {'pet': base64.b64encode(build_pet(name=b'Sh1t')).decode()})[0], 201)
 

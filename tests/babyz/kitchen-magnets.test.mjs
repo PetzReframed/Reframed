@@ -1,8 +1,11 @@
 // The Kitchen's letters use the same hand as the other rooms. Exercise it with the working refrigerator door.
 import assert from "node:assert/strict";
 import test from "node:test";
+import {restoreRoomToys} from "../../web/babyz/backup.mjs";
 import {bindMovableToys} from "../../web/babyz/intercom.mjs";
 import {bindKitchenFridge} from "../../web/babyz/kitchen-fridge.mjs";
+import {memoryStorage} from "./kept-baby-fixture.mjs";
+import {roomFile, roomRecord} from "./room-placements-fixture.mjs";
 
 function element(dataset, attributes = {}) {
   const listeners = {};
@@ -17,10 +20,10 @@ function element(dataset, attributes = {}) {
   };
 }
 
-function kitchen({records = new Map(), second = false, placement, loose = false} = {}) {
+function kitchen({records = new Map(), second = false, placement, loose = false, largerOnly = false} = {}) {
   const timers = new Set(), sounds = [];
   const clock = {
-    setTimeout(fn, delay) { assert.equal(delay, 1000 / 14); timers.add(fn); return fn; },
+    setTimeout(fn, delay) { assert.equal(delay, 30); timers.add(fn); return fn; },
     clearTimeout(fn) { timers.delete(fn); },
     Math: {random: () => 0},
     localStorage: {getItem: key => records.get(key), setItem: (key, value) => records.set(key, value)},
@@ -29,7 +32,7 @@ function kitchen({records = new Map(), second = false, placement, loose = false}
     for (const fn of [...timers]) if (timers.delete(fn)) fn();
   };
   const doc = element({});
-  const scene = element({magnetZones: "71,15,253,71;90,100,248,368"});
+  const scene = element({room: "Kitchen", magnetZones: "71,15,253,71;90,100,248,368"});
   const surface = element({roomFloors: "410,410", floorCell: "512", roomMaterials: "00,00"});
   const svg = () => Object.assign(element({}), {
     viewBox: {baseVal: {width: 1024, height: 768}},
@@ -53,11 +56,16 @@ function kitchen({records = new Map(), second = false, placement, loose = false}
     frames.push(element({toyFrame: group}, {x, y, width, height, display: visible ? null : "none"}));
   }
   const data = {room: "Kitchen", toyKind: "kitchen-magnet", magnet: loose ? "loose" : "fridge"};
+  if (largerOnly) {
+    data.largerOnly = "";
+    view.setAttribute("display", "none");
+  }
   if (placement) Object.assign(data, {placement, friction: "66", elasticity: "44"});
   const letter = element(data, {transform: loose ? "translate(0 80)" : "translate(-176 -190)"});
   Object.assign(letter, {
     id: second ? "kitchen-magnet-b2" : "kitchen-magnet-b1", ownerDocument: doc, ownerSVGElement: view,
     closest: selector => selector === ".scene" ? scene : view,
+    querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; },
     querySelectorAll: selector => frames.filter(f => selector === '[data-toy-frame="' + f.dataset.toyFrame + '"]'),
     setPointerCapture(id) { this.captured = id; },
   });
@@ -117,6 +125,93 @@ test("a press lifts the letter instead of opening the door and a fast release ca
   again.door(10);
   assert.equal(again.view.getAttribute("display"), null);
   assert.deepEqual(again.shown(), ["Stuck"]);
+});
+
+test("Restore places the host's first B on the freezer and the loose second B at its floor rectangle", async () => {
+  const storage = memoryStorage();
+  const open = second => kitchen({records: storage.values, largerOnly: true, second});
+  const letters = [open(false).letter, open(true).letter];
+  const doc = {getElementById: id => letters.find(letter => letter.id === id) ?? null, querySelectorAll: () => []};
+  // Only a stuck magnet uses the extra draw point. Each starts with a hidden Stuck model in this layout.
+  function magnet(letter, stuck, rect) {
+    const record = roomRecord("Kitchen Magnet", rect, {session: letter + 1, friction: 72, elasticity: 49});
+    [33, stuck, letter, 100, 40].forEach((value, index) => record.setInt32(0x2bc + index * 4, value, true));
+    return record;
+  }
+  const file = roomFile("Kitchen", magnet(0, 1, [200, 190, 224, 221]), magnet(1, 0, [500, 394, 522, 410]));
+  await restoreRoomToys({doc, file, storage, confirm: () => true});
+  const stuck = open(false), loose = open(true);
+  assert.deepEqual(stuck.kept().rect, [88, 25, 112, 56]);
+  assert.equal(stuck.kept().stuck, true);
+  assert.equal(stuck.position(), "translate(-210 -275)");
+  assert.deepEqual(stuck.shown(), ["Stuck"]);
+  assert.equal(stuck.view.dataset.freezerShown, "shut");
+  stuck.door(100, 40);
+  assert.equal(stuck.view.getAttribute("display"), "none");
+  assert.deepEqual(loose.kept().rect, [500, 394, 522, 410]);
+  assert.equal(loose.kept().stuck, false);
+  assert.equal(loose.position(), "translate(201 59)");
+  assert.deepEqual(loose.shown(), ["RestingA"]);
+  assert.equal(loose.view.getAttribute("display"), null);
+  loose.press("pointerdown", 510, 402);
+  assert.equal(loose.scene.dataset.heldToy, loose.letter.id);
+});
+
+test("changing to the smaller house keeps the two Bs apart on the freezer and the floor", () => {
+  const first = kitchen();
+  first.press("pointerdown", 130, 120);
+  first.press("pointerup", 100, 25, 80);
+  first.door(100, 40);
+  const {records} = first;
+  records.set("babyz:Kitchen:toy:kitchen-magnet-b2", JSON.stringify({rect: [500, 642, 522, 658], stuck: false}));
+  const stuck = kitchen({records, largerOnly: true});
+  assert.equal(stuck.view.dataset.freezerShown, "shut");
+  assert.equal(stuck.view.getAttribute("display"), "none");
+  stuck.door(10, 40);
+  assert.equal(stuck.view.getAttribute("display"), null);
+  assert.equal(stuck.position(), first.position());
+  const loose = kitchen({records, largerOnly: true, second: true});
+  assert.equal(loose.view.getAttribute("display"), null);
+  assert.equal(loose.position(), "translate(201 307)");
+  assert.deepEqual(loose.shown(), ["RestingA"]);
+  loose.door(100);
+  assert.equal(loose.view.getAttribute("display"), null);
+  loose.press("pointerdown", 510, 650);
+  assert.equal(loose.scene.dataset.heldToy, loose.letter.id);
+});
+
+test("the smaller Kitchen leaves untouched or invalid letters hidden even after both doors close", () => {
+  for (const saved of [null, {stuck: true, rect: [0, 0, 1, 1]}, {stuck: "0", rect: [59, 25, 83, 56]}]) {
+    const records = new Map();
+    if (saved) records.set("babyz:Kitchen:toy:kitchen-magnet-b1", JSON.stringify(saved));
+    const k = kitchen({records, largerOnly: true});
+    assert.equal(k.view.getAttribute("display"), "none");
+    assert.equal(k.view.dataset.fridgeShown, undefined);
+    assert.equal(k.view.dataset.freezerShown, undefined);
+    k.door(100, 40);
+    k.door(10, 40);
+    k.door(100);
+    k.door(10);
+    assert.equal(k.view.getAttribute("display"), "none");
+    assert.equal(k.timers.size, 0);
+  }
+});
+
+test("restored cold doors hide letters according to their saved attachment", () => {
+  const k = kitchen();
+  k.press("pointerdown", 130, 120);
+  k.press("pointerup", 100, 25, 80);
+  k.door(100, 40);
+  const next = kitchen({records: k.records});
+  assert.equal(next.fridge.dataset.freezerOpen, "true");
+  assert.equal(next.view.dataset.freezerShown, "shut");
+  assert.equal(next.view.getAttribute("display"), "none");
+  next.door(10, 40);
+  assert.equal(next.view.getAttribute("display"), null);
+  next.door(100);
+  const last = kitchen({records: k.records});
+  assert.equal(last.fridge.dataset.open, "true");
+  assert.equal(last.view.getAttribute("display"), null);
 });
 
 test("the freezer's strips hide only its own letters and both doors can open at once", () => {

@@ -802,7 +802,8 @@ implements the pinned legacy CRT double scanner, including its28-byte token
 limit and destination retention. Incomplete-exponent putback still needs an
 uninitialized native scratch byte and fails explicitly. Zero paint directions
 retain native negative-indefinite NaNs rather than receiving a fallback vector.
-Direction normalization preserves the startup53-bit significand precision and
+The parser and age interpolation share [direction normalization](../../../web/petz/paintball-direction.js).
+It preserves the startup 53-bit significand precision and
 extended x87 exponent range, including the separate final subnormal store.
 Windows tests compare exact output bytes against the recovered x87 arithmetic
 sequence for extreme magnitudes, signed zero, infinities and256 seeded finite
@@ -1094,6 +1095,7 @@ invalid bounds or invent a centered point when native division would fail.
 
 ## Bugs
 
+- [Markings and whiskers could change in a pet preview](bugs/port/preview-markings-and-whiskers.md) (port)
 - [XMemory line reading peeks past an unterminated final line](bugs/original/xmemory-line-reading-peeks-past-the-end.md) (original game): Reading an unterminated last line looks one byte past the allocation.
 - [Taking patterned clothing from the closet could stop the game](bugs/port/partial-texture-tiles.md) (port)
 - [A byte from 128 in a pet's LnZ text stopped the port's parser](bugs/port/lnz-byte-from-128-stopped-the-parser.md) (port): The parser stopped at a byte from 128 in a pet's LnZ text.

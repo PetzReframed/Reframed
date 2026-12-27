@@ -7,8 +7,12 @@ import {createNativeToyModulePlatform,installNativeItem,detachNativeItem} from '
 import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-toy-resource-inventory.js';
 import {NATIVE_GARMENT_RESOURCE_INVENTORY} from '../../web/petz/native-garment-resource-inventory.js';
 import {createNativeGarmentFactory} from '../../web/petz/native-garment-factory.js';
+import {nativeToySprayEffect} from '../../web/petz/native-breed-load-info.js';
 import {createNativeStarterToyFactory} from '../../web/petz/native-starter-toy-factory.js';
 import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
+import {createNativeCoalBag} from '../../web/petz/native-coal-bag.js';
+import {createNativeSpriteTreatBox} from '../../web/petz/native-sprite-treat-box.js';
+import {createNativeSpriteSpray} from '../../web/petz/native-sprite-spray.js';
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 import {NATIVE_LEGACY_TOY_LOAD_INFO} from '../../web/petz/native-legacy-toy-load-info.js';
 import {createNativeRuntimeModulePlatform} from '../../web/petz/native-runtime-module-platform.js';
@@ -19,20 +23,30 @@ import {createNativeDownloadLoading} from '../../web/petz/native-download-loadin
 const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
 const path=container=>'\\Resource\\'+container.replaceAll('/','\\');
 const art=(...bytes)=>({type:'SPR',name:'ART',language:'1033',bytes:Uint8Array.from(bytes)});
+const dispensers=new Map([
+ ['Toyz/Coal Bag.toy',{id:10089,childId:10090,child:'Coal',create:createNativeCoalBag}],
+ ['Toyz/Bone Treat Box.toy',{id:10075,childId:10076,child:'Bone Treat',create:createNativeSpriteTreatBox}],
+ ['Toyz/Water Spray Bottle.toy',{id:10063,childId:10064,child:'Mist',create:createNativeSpriteSpray}]
+]);
 
 // Exercise the real catalog, loader and factories with small synthetic
 // descriptor and appearance rows. No original installation is needed.
 function fixture(templateId='Toyz/Tennis Ball.toy',overrides,trial){
  const toy=templateId.endsWith('.toy'),kind=toy?'toy':'clothes';
  const legacy=NATIVE_LEGACY_TOY_LOAD_INFO.find(row=>row.container===templateId)?.records[0];
- const stock=(legacy?NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:toy?NATIVE_TOY_RESOURCE_INVENTORY:NATIVE_GARMENT_RESOURCE_INVENTORY).find(row=>row.container===templateId);
- const originalId=legacy?.originalId??(toy?10103:15001),name=templateId.split('/')[1],stem=name.slice(0,-4);
+ const dispenser=dispensers.get(templateId),family=legacy||dispenser;
+ const stock=(family?NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:toy?NATIVE_TOY_RESOURCE_INVENTORY:NATIVE_GARMENT_RESOURCE_INVENTORY).find(row=>row.container===templateId);
+ const originalId=legacy?.originalId??dispenser?.id??(toy?10103:15001),name=templateId.split('/')[1],stem=name.slice(0,-4);
  const block=new Uint8Array(32+stem.length*2),strings=new DataView(block.buffer);
  strings.setUint16(18,stem.length,true);
  for(let i=0;i<stem.length;i++)strings.setUint16(20+i*2,stem.charCodeAt(i),true);
- const bytes=new Uint8Array(76),descriptor=new DataView(bytes.buffer);
+ const bytes=new Uint8Array(dispenser?148:76),descriptor=new DataView(bytes.buffer);
  if(legacy)bytes.set(new TextEncoder().encode(legacy.internalName),4);
- descriptor.setInt32(0,1,true);descriptor.setInt32(68,originalId,true);descriptor.setInt32(72,3,true);
+ descriptor.setInt32(0,dispenser?2:1,true);descriptor.setInt32(68,originalId,true);descriptor.setInt32(72,3,true);
+ if(dispenser){
+  bytes.set(new TextEncoder().encode(dispenser.child),108);
+  descriptor.setInt32(140,dispenser.childId,true);descriptor.setInt32(144,1,true);
+ }
  const registry=createNativeResourceModuleRegistry(overrides,trial),resources=[
   {type:'6',name:'63',bytes:block},{type:'10',name:'1003',bytes},art(1)
  ].map(({bytes,...metadata})=>({bytes,metadata:Object.freeze({...metadata,container:templateId,size:bytes.length})}));
@@ -44,7 +58,7 @@ function fixture(templateId='Toyz/Tennis Ball.toy',overrides,trial){
  const libraries=createNativeResourceLibrary(world);
  world.getRawMemoryLibrary=library=>libraries.clone(library);
  world.getRawMemoryLibraryHandles=library=>libraries.handles(library);
- const factory=(legacy?createNativeFamilyRoomToyFactory:toy?createNativeStarterToyFactory:createNativeGarmentFactory)(world,heap);
+ const factory=(family?createNativeFamilyRoomToyFactory:toy?createNativeStarterToyFactory:createNativeGarmentFactory)(world,heap);
  const platform=createNativeToyModulePlatform({provider:{moduleRegistry:registry,modules},factory,resourceRoot:'.\\Resource'},[stock]);
  Object.assign(world,createNativeRuntimeModulePlatform([platform]).hostServices);
  const original={kind,name,container:templateId,templateId,originalId,id:originalId};
@@ -128,6 +142,46 @@ for(const template of ['Toyz/Tennis Ball.toy','Clothes/Red Sweater.clo','Clothes
  });
 }
 
+test('only an imported ray gets an effect, even when a normal spray uses the same path later',()=>{
+ const {registry,original,alias,catalog,loader,scan}=fixture('Toyz/Water Spray Bottle.toy');
+ scan(original);
+ const effect=item=>nativeToySprayEffect(loader.load(2,path(item.container),0));
+ assert.equal(catalog.findPath(2,path(alias.container),0),null);
+ installNativeItem(registry,{...alias,sprayEffect:'sleep'},[art(2)]);
+ scan(alias);
+ assert.equal(effect(alias),'sleep');
+ assert.equal(effect(original),undefined);
+ detachNativeItem(registry,alias);
+ installNativeItem(registry,alias,[art(3)]);
+ assert.equal(effect(alias),undefined);
+});
+
+for(const [template,{childId,child,create}] of dispensers){
+ test(template+' dispenses from its own file alongside positive and high-ID clones',()=>{
+  const {world,registry,original,alias,stock,catalog,read,loader,scan}=fixture(template);
+  const high={...alias,name:'High.toy',container:'Toyz/High.toy',id:65534};
+  assert.throws(()=>installNativeItem(registry,{...alias,id:childId},[]),/ID already/);
+  installNativeItem(registry,alias,[art(2)]);
+  installNativeItem(registry,high,[art(3)]);
+  scan(high);scan(original);scan(alias);
+  assert.equal(catalog.toyVector.field4,6);
+  for(const [item,id,pixel] of [[original,original.id,1],[alias,alias.id,2],[high,-2,3]]){
+   const file=path(item.container),parent=loader.load(2,file,0);
+   assert.equal(catalog.findPath(2,file,0).field0,id);
+   assert.equal(parent.execution.field3692,id);
+   const s=create(world).dispense(parent).execution;
+   assert.equal(s.field0.module,stock);
+   assert.equal(s.field3692,childId);
+   assert.equal(s.field39a8&2,0);
+   assert.equal(text(s.field3696),child);
+   assert.equal(text(s.field3896),file);
+   assert.equal(s.field399c,1);
+   assert.equal(s.field4.field10,parent.execution.field4.field10);
+   assert.deepEqual(read(s.field4.field10),[pixel]);
+  }
+ });
+}
+
 function pattern(blue){
  const bytes=new Uint8Array(52),view=new DataView(bytes.buffer);
  view.setUint32(0,40,true);view.setUint32(4,1,true);view.setUint32(8,1,true);
@@ -201,11 +255,66 @@ test('a custom Dogbed keeps its own ID alongside the original compatibility ID',
 
 test('item registration rejects invalid IDs, collisions and non-appearance rows without changing stock',()=>{
  const {registry,original,alias,stock,read}=fixture();
- for(const id of [0,15000,original.id])assert.throws(()=>installNativeItem(registry,{...alias,id},[]));
+ for(const id of [0,15000,65535,original.id])assert.throws(()=>installNativeItem(registry,{...alias,id},[]));
  assert.throws(()=>installNativeItem(registry,{...original,id:alias.id},[]));
  assert.throws(()=>installNativeItem(registry,alias,[art(7),{...art(8),type:'10',name:'1003'}]));
  assert.equal(installNativeItem(registry,alias,[art(7)]),alias.container);
  assert.throws(()=>installNativeItem(registry,{...alias,name:'Other.toy',container:'Toyz/Other.toy'},[]),/ID already/);
  assert.throws(()=>installNativeItem(registry,{...alias,id:alias.id+1},[]),/path/);
  assert.deepEqual(read(stock),[1]);
+});
+
+test('shared-Rez 3D toys read stock LNZ from Petz 5 Rez.dll and isolate custom, replacement and trial overrides',()=>{
+ const trial=new Map(),template='Toyz/Bone.toy';
+ const {world,registry,original,alias,stock}=fixture(template,undefined,trial);
+ const rez=NATIVE_TOY_RESOURCE_INVENTORY.find(row=>row.container==='Petz 5 Rez.dll');
+ const stockLnz=Uint8Array.from(Buffer.from('[Num Ballz]\r\n7\r\n'));
+ const customLnz=Uint8Array.from(Buffer.from('[Num Ballz]\r\n7\r\n[Omissions]\r\n1\r\n'));
+ const replacedLnz=Uint8Array.from(Buffer.from('[Num Ballz]\r\n7\r\n[Omissions]\r\n2\r\n'));
+ const trialLnz=Uint8Array.from(Buffer.from('[Num Ballz]\r\n7\r\n[Omissions]\r\n3\r\n'));
+ registerNativeResourceModules(registry,[{module:rez,resources:[
+  {metadata:Object.freeze({type:'LNZ',name:'BONE',language:'1033',container:rez.container,size:stockLnz.length}),bytes:stockLnz},
+  {metadata:Object.freeze({type:'LNZ',name:'MILK',language:'1033',container:rez.container,size:stockLnz.length}),bytes:stockLnz}
+ ]}]);
+ const base=nativeItemTemplateResources(registry,template);
+ assert.deepEqual(base.map(r=>r.type+':'+r.name),['SPR:ART','LNZ:BONE']);
+ assert.deepEqual(base[1].bytes,stockLnz);
+ const findLnz=module=>world.findResource(module,'BONE','LNZ');
+ const readLnz=module=>{
+  const handle=world.loadResource(module,findLnz(module));
+  try{return new Uint8Array(world.lockResource(handle));}finally{world.freeResource(handle);}
+ };
+ assert.equal(findLnz(stock),null);
+ // Wrong shared LNZ name, wrong language, or a non-shared toy must be rejected.
+ for(const bad of [
+  {type:'LNZ',name:'MILK',language:'1033',bytes:customLnz},
+  {type:'LNZ',name:'BONE',language:'1031',bytes:customLnz}
+ ]){
+  assert.throws(()=>installNativeItem(registry,alias,[bad]),/invalid item/);
+  assert.throws(()=>installNativeItem(registry,original,[bad]),/invalid item/);
+ }
+ const other=fixture('Toyz/Tennis Ball.toy');
+ assert.throws(()=>installNativeItem(other.registry,other.alias,[{type:'LNZ',name:'BONE',language:'1033',bytes:customLnz}]),/invalid item/);
+ // Standalone custom clone carries its own LNZ without altering stock Bone.toy.
+ installNativeItem(registry,alias,[{type:'LNZ',name:'BONE',language:'1033',bytes:customLnz}]);
+ const cloned=world.loadLibraryA('.'+path(alias.container));
+ assert.deepEqual(readLnz(cloned),customLnz);
+ assert.equal(findLnz(stock),null);
+ // Replacement installs on stock Bone.toy, yields to Test Pen trials and restores on detach.
+ installNativeItem(registry,original,[{type:'LNZ',name:'BONE',language:'1033',bytes:replacedLnz}]);
+ assert.deepEqual(readLnz(stock),replacedLnz);
+ assert.deepEqual(readLnz(cloned),customLnz);
+ trial.set(template,[]);
+ assert.equal(findLnz(stock),null);
+ trial.set(template,new Map([['LNZ:BONE',trialLnz]]));
+ assert.deepEqual(readLnz(stock),trialLnz);
+ trial.clear();
+ assert.deepEqual(readLnz(stock),replacedLnz);
+ const restore=detachNativeItem(registry,original);
+ assert.equal(findLnz(stock),null);
+ restore();
+ assert.deepEqual(readLnz(stock),replacedLnz);
+ detachNativeItem(registry,alias);
+ world.freeLibrary(cloned);
+ assert.equal(registry.diagnostics().outstandingLoads,0);
 });

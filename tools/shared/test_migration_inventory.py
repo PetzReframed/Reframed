@@ -68,8 +68,25 @@ def source_selections(root):
     for line, required in commands():
         command = line.strip()
         if command.startswith(("python -m unittest ", "python -m tools.shared.ci_unittest ")):
-            for selection in shlex.split(command)[3:]:
-                python(selection)
+            tokens = shlex.split(command)[3:]
+            index = 0
+            while index < len(tokens):
+                token = tokens[index]
+                if token == "--manifest" and index + 1 < len(tokens):
+                    for row in (root / tokens[index + 1]).read_text(encoding="utf-8").splitlines():
+                        selector = row.strip()
+                        if selector and not selector.startswith("#"):
+                            python(selector)
+                    index += 2
+                elif token.startswith("--manifest="):
+                    for row in (root / token.split("=", 1)[1]).read_text(encoding="utf-8").splitlines():
+                        selector = row.strip()
+                        if selector and not selector.startswith("#"):
+                            python(selector)
+                    index += 1
+                else:
+                    python(token)
+                    index += 1
         elif command == "python -m tests.petz.authored_fixtures":
             # Parse the literal roster without importing its unittest/audit-hook runner.
             program = ast.parse((root / "tests/petz/authored_fixtures.py").read_text(encoding="utf-8"))

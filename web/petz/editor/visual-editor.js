@@ -1,4 +1,5 @@
 import { inspectLnzFields, changeLnzNumbers, overrideColorIndex, lnzRecordAt } from "./lnz-fields.js";
+import { previewDefinitions } from "./saved-appearance.js";
 import { individualRenderer } from "../individual-model.js";
 import { projectModel, lineVertices, ballVisibleAtFrame } from "../../shared/renderer.js";
 import { eyelidExpressionTargets } from "../eyelids.js";
@@ -555,13 +556,18 @@ export class VisualPetEditor {
     const savedAge = $("age-mode").value === "saved";
     const appearance = savedAge ? { ...this.selection.petAppearance, [this.selection.key]: fields.text } : null;
     const breed = this.catalog.find(row => row.id === $("breed").value);
-    const result = await this.models.load({ breed, adult: appearance?.adult ?? fields.text,
-      juvenile: appearance?.juvenile ?? fields.text, animation: this.animation, signal });
+    const definitions = previewDefinitions({ appearance: {
+      adult: { text: appearance?.adult ?? fields.text }, juvenile: { text: appearance?.juvenile ?? fields.text },
+      ballColors: appearance?.ballColors, groupColors: appearance?.groupColors, eyelidOverride: appearance?.eyelidOverride ?? null,
+    } });
+    const result = await this.models.load({ breed, ...definitions, animation: this.animation, signal });
     signal.throwIfAborted();
     result.warnings = [];
     result.previewState = {
       mode: savedAge ? "saved" : "definition",
       age: savedAge ? appearance.age : 100, fatness: savedAge ? appearance.fatness : 50,
+      furSeed: this.selection.petAppearance?.furSeed,
+      bodyFatness: savedAge ? appearance.bodyFatness ?? appearance.fatness : 50,
     };
     if (!Array.isArray(result.base.palette) || result.base.palette.length < 1 || result.base.palette.length > 256 ||
         result.base.palette.some(color => !/^#[0-9a-f]{6}$/i.test(color))) {
@@ -576,8 +582,9 @@ export class VisualPetEditor {
   makeRenderer(result, hidden = null, rotation = this.view()) {
     const eyelids = eyelidExpressionTargets(NEUTRAL_EYES, $("expression").value);
     const base = hidden?.size ? withHiddenBalls(result.base, hidden) : { ...result.base };
-    const renderer = individualRenderer(base, result.pixels, result.previewState.age, result.previewState.fatness, null,
-      { eyelids, actorRotation: rotation });
+    const renderer = individualRenderer({ ...base, ...result.nativePasses() }, result.pixels,
+      result.previewState.age, result.previewState.bodyFatness, null, { eyelids, actorRotation: rotation,
+        depthOrder: true, shading: true, textureSources: result.textureSources, furSeed: result.previewState.furSeed });
     views.set(renderer, rotation);
     return renderer;
   }

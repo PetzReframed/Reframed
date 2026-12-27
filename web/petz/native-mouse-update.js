@@ -3,7 +3,7 @@ import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './native-reference-link.js';
 import {nativePetStartupWorldReferencesFor} from './native-pet-startup-world-references.js';
-import {createNativePetUpdate} from './native-pet-update.js';
+import {runNativeAlpoUpdate} from './native-pet-update.js';
 import {createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
 import {createNativePetBiorhythmUpdate} from './native-pet-biorhythm-update.js';
 import {createNativeMouseStateMachine} from './native-mouse-state-machine.js';
@@ -12,24 +12,26 @@ import {createNativeShiftSpriteUpdate} from './native-shift-sprite-update.js';
 // inline retirement sequences; trait storage and both state machines stay live.
 export function createNativeMouseUpdate(world,updateScenePhase){
  const nil=x=>x===null||x===0,call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native Mouse update requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native Mouse update requires synchronous ${n}.`);return r;};
+ let linksCache,biorhythmCache,shiftSpriteCache,framePointsCache;
+ const stateMachines=new WeakMap();
  function invoke(actor,table,slot,...args){
   if(world.invokeNativeMouseUpdateVirtual!==undefined)return call('invokeNativeMouseUpdateVirtual',actor,table,slot,...args);
   if(table===NATIVE_MOUSE_SPRITE_TABLES.root){
    if(slot===0x350)return nativePetStartupWorldReferencesFor(world).shelfHere();
-   if(slot===0x108)return createNativeShiftSpriteUpdate(world).updateShiftSprite(actor);
+   if(slot===0x108)return (shiftSpriteCache??=createNativeShiftSpriteUpdate(world)).updateShiftSprite(actor);
   }
-  if(slot===0x34){const p=createNativeFramePointVirtuals(world).invoke(actor,table,slot);args[0].field0=p.x;args[0].field4=p.y;return args[0];}
-  if(slot===0x28){const r=createNativeFramePointVirtuals(world).invoke(actor,table,slot);return {get field0(){return r.left;},get field4(){return r.top;},get field8(){return r.right;},get fieldc(){return r.bottom;}};}
+  if(slot===0x34){const p=(framePointsCache??=createNativeFramePointVirtuals(world)).invoke(actor,table,slot);args[0].field0=p.x;args[0].field4=p.y;return args[0];}
+  if(slot===0x28){const r=(framePointsCache??=createNativeFramePointVirtuals(world)).invoke(actor,table,slot);return {get field0(){return r.left;},get field4(){return r.top;},get field8(){return r.right;},get fieldc(){return r.bottom;}};}
   return call('invokeUnknownNativeMouseUpdateVirtual',actor,table,slot,...args);
  }
  function run(actor){
   const s=actor.execution,heap=nativeRuntimeMemoryFor(actor),bytes=call('getNativeMouseUpdateStackBytes',actor,40);
   if(!heap||!(bytes instanceof Uint8Array)||bytes.length!==40)throw Error('Native Mouse update requires shared actor and 40 automatic bytes.');
-  const raw=heap.registerStackStorage(bytes),views=createNativeHeapRecordViews(heap,raw),links=createNativeReferenceLink(world),refs=nativePetStartupWorldReferencesFor(world);let active=null;
+  const raw=heap.registerStackStorage(bytes),views=createNativeHeapRecordViews(heap,raw),links=linksCache??=createNativeReferenceLink(world),refs=nativePetStartupWorldReferencesFor(world);let active=null;
   for(const offset of [8,24])for(const field of [0,4,8,12])views.pointers.add(offset+field);
   const retireFirst=r=>{const next=r.field4;active=null;if(next!==r){next.field8=r.field8;r.field8.field4=r.field4;}};
   try{
-   if(world.runNativeMouseAlpoUpdate===undefined)createNativePetUpdate(actor,world,updateScenePhase).runAlpoUpdate();else call('runNativeMouseAlpoUpdate',actor);
+   if(world.runNativeMouseAlpoUpdate===undefined)runNativeAlpoUpdate(actor,world,updateScenePhase);else call('runNativeMouseAlpoUpdate',actor);
    let inside=true;const state=s.field3d04;
    if(state!==6&&state!==7){
     const ref=refs.caseReference(views.record(24,16));active=ref;const target=ref.fieldc,table=s.field0;
@@ -43,9 +45,11 @@ export function createNativeMouseUpdate(world,updateScenePhase){
     links.assign(s.field3b7c,target);s.field3b8c=nil(target)?-1:0;
     active=null;ref.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;links.detach(ref);
    }
-   const biorhythms=createNativePetBiorhythmUpdate(world);
-   for(let offset=0;offset<176;offset+=44){const traits=createNativeHeapRecordViews(heap,s.field3d4c.field0);traits.pointers.add(offset);const trait=traits.record(offset,44);biorhythms.traitVirtual(trait,trait.field0,8);}
-   const states=createNativeMouseStateMachine(world,actor),machine=s.field3d48;states.invoke(machine,machine.field0,0x10);
+   const biorhythms=biorhythmCache??=createNativePetBiorhythmUpdate(world);
+   let traitArray=s.field3d4c.field0,traits=createNativeHeapRecordViews(heap,traitArray);
+   for(let offset=0;offset<176;offset+=44){const current=s.field3d4c.field0;if(current!==traitArray){traitArray=current;traits=createNativeHeapRecordViews(heap,traitArray);}traits.pointers.add(offset);const trait=traits.record(offset,44);biorhythms.traitVirtual(trait,trait.field0,8);}
+   let states=stateMachines.get(actor);if(!states){states=createNativeMouseStateMachine(world,actor);stateMachines.set(actor,states);}
+   const machine=s.field3d48;states.invoke(machine,machine.field0,0x10);
    const embedded=s.field3d00;states.invoke(embedded,embedded.field0,0x10);
    invoke(actor,s.field0,0x108);
    const sliders=s.field3d58;if(!nil(sliders))call('updateNativeMouseSliders4dcf30',sliders);

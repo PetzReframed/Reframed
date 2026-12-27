@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 
 from tools.babyz.assets.build import build, reconstruct
+from tools.babyz.assets.bundle import BUNDLE_ROOT, bundle as write_bundle
 from tools.babyz.assets.tree import BUILD, TREE, extract
 
 
@@ -20,6 +21,11 @@ def main():
     make.add_argument("--tree", type=Path, default=TREE)
     make.add_argument("--out", type=Path, default=BUILD)
     make.add_argument("--no-bundle", action="store_true", help="Reconstruct the files only")
+    pack = commands.add_parser("bundle", help="Write the content-addressed Babyz asset bundle")
+    pack.add_argument("--tree", type=Path, default=TREE)
+    pack.add_argument("--out", type=Path, default=BUNDLE_ROOT)
+    pack.add_argument("--songs", type=Path, help="Optional directory of rendered CC0 record songs")
+    pack.add_argument("--no-packets", action="store_true", help="Write each item as its own file instead of PZJF packets")
     check = commands.add_parser("verify", help="Check the tree, optionally against an installation")
     check.add_argument("--tree", type=Path, default=TREE)
     check.add_argument("--game-dir", type=Path)
@@ -37,6 +43,11 @@ def main():
         elif args.command == "build":
             count = build(args.tree, args.out, bundle=not args.no_bundle)
             print(f"Rebuilt {count} sources into {args.out}")
+        elif args.command == "bundle":
+            manifest = write_bundle(args.tree, args.out, packets=not args.no_packets, songs=args.songs)
+            packets = len(manifest.get("packets", {}))
+            print(f"Wrote {len(manifest['files'])} Babyz bundle items"
+                  + (f" in {packets} packets" if packets else "") + f" into {args.out}")
         else:
             print(f"Verified {reconstruct(args.tree, game_dir=args.game_dir)} Babyz sources")
     except (OSError, ValueError, KeyError) as error:

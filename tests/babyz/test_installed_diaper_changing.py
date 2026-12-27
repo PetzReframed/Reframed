@@ -15,11 +15,12 @@ import pefile
 
 from server.petz.assets import PeFile
 from server.petz.scp import ScpFile, command_table
+from tools.babyz.closet import CLOSETS
 from tools.babyz.diaper_genie import FRAMES, GENIE, SOUND_LIST
 from tools.babyz.entry_animation import (CRIB_GROUPS, TABLE_CRY_GROUPS, TABLE_CRY_METASCRIPTS, TABLE_CRY_VOCAL,
                                          TABLE_SCRUB_METASCRIPTS, metascripts, table_groups, transition_action,
                                          vocal_actions)
-from tools.babyz.kitchen_fridge import frames_of
+from tools.babyz.kitchen_fridge import bounds, frames_of
 from tools.babyz.nursery_browser import filmstrip_group, sound_bank
 from tools.babyz.nursery_inventory import WINDOW_FOLEY_SLOTS
 from tools.babyz.nursery_preview import named_frame
@@ -316,6 +317,35 @@ class InstalledDiaperChangingTests(unittest.TestCase):
         self.assertEqual(len(frames), 29)
         listing = next(r for r in module.resources if (r.kind, r.name) == ("TXT", DIAPER_SOUNDS))
         self.assertEqual(sound_paths(module, listing)[1], ["NONE"])
+
+    def test_diaper_genie_drop_order(self):
+        # DiaperGenie::Init and SpriteContainer::initialize_container both set the sorting offset to -50000.
+        closet = pefile.PE(str(GAME / CLOSET))
+        self.assertEqual(closet.get_data(0x18e1, 10).hex(), "c786f8430000b03cffff")
+        self.assertEqual(self.code(0x664ad5, 10).hex(), "c780f8430000b03cffff")
+        # Host::FixZOrder compares the offset plus the bottom of GetLevitateRect plus GetAddH.
+        # AlpoSprite::GetLevitateRect returns GetDrawRect. The diaper closet refuses the dirty flag.
+        for address, expected in (
+                (0x5e61fc, "8b4dd08b91f84300008955a08b45f08b88f8430000894d9c8b55d08b028b4dd0ff90c40200008b700c0375a0"
+                           "8b4dd0e832e7050003f08b4df08b118b4df0ff92c40200008b780c037d9c8b4df0e814e7050003f83bf77e19"),
+                (0x4103b0, "558bec51894dfc8b45fc8b108b4dfcff52388be55dc3"),
+                (0x67e4ac, "8b45fc8a88d8450000884de48b55e481e2ff00000085d20f85cd000000")):
+            self.assertEqual(self.code(address, len(expected) // 2).hex(), expected, f"{address:#x}")
+        room = PeFile(GAME / CLOSET)
+
+        def area(strip, name):
+            frames = frames_of(room, strip)
+            return bounds(frames[named_frame(frames, strip, name)])
+
+        cabinet = area(CLOSETS["medicine-cabinet"].filmstrip, "EntireArea")
+        diapers = area(CLOSETS["diaper-closet"].filmstrip, "EntireArea")
+        self.assertEqual((cabinet, diapers), ((37, 249, 290, 327), (50, 320, 255, 383)))
+        for name in FRAMES:
+            _, top, right, bottom = area(GENIE, name)
+            self.assertLess(cabinet[3], bottom)
+            self.assertLess(bottom, diapers[3])
+            self.assertLess(top, cabinet[3])
+            self.assertEqual((right + 5 - cabinet[0], right + 5 - diapers[0]), (16, 3))
 
     def test_diaper_genie(self):
         closet = pefile.PE(str(GAME / CLOSET))

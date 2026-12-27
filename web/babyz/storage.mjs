@@ -14,7 +14,8 @@
 //   settings (BABYZ_SOUND_KEY) and voice option (BABYZ_VOICE_KEY) are kept and backed up with them.
 // The photos of the Picture Gallery are in an IndexedDB database of Babyz's own, BABYZ_GALLERY_DATABASE (photos.mjs).
 import {adoptionFields, readCareFields} from "./care-fields.mjs";
-import {adoptionUuid, readBabySaveParts} from "./save-copy.mjs";
+import {savedPlaymates} from "./save-layout.mjs";
+import {adoptionUuid, hasDependentPortrait, readBabySaveParts} from "./save-copy.mjs";
 export {newBabyTraits} from "./adoption-traits.mjs";
 export {validFamiliarToys} from "./adoption-tail.mjs";
 
@@ -41,7 +42,7 @@ export const babyzClothesKey = id => BABYZ_STORAGE_PREFIX + "clothes:" + id;
 // {"sick":true or false,"spots":null or seventeen "0" or "1"}: whether it has caught the illness and which of its
 // spots show, as the original keeps a byte and the spots' sizes in the baby's information.
 export const babyzIllnessKey = id => BABYZ_STORAGE_PREFIX + "illness:" + id;
-// The current favorite food at PetzInfo +0x95490, concept 108 through 116, or -1 for none.
+// Current food and choice time (+0x95490 and +0x95494). Older records keep just the concept or -1 for none.
 export const babyzFavoriteFoodKey = id => BABYZ_STORAGE_PREFIX + "favorite-food:" + id;
 // The current favorite toy and the time that choice was made (PetzInfo +0x95488 and +0x9548c).
 export const babyzFavoriteToyKey = id => BABYZ_STORAGE_PREFIX + "favorite-toy:" + id;
@@ -72,12 +73,13 @@ const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$
 
 // A playmate can come back in a different room or slot. Remember the house identifier
 // across visits, while the behavior code continues to address the other baby's live state.
-export function babyzRelations(id, raw, save, imported) {
+const validPeer = (id, peer) => peer !== id && typeof peer === "string" && ID.test(peer);
+
+export function readMeetings(id, raw) {
   const peers = new Map();
-  const validPeer = peer => peer !== id && typeof peer === "string" && ID.test(peer);
   try {
     for (const [peer, entry] of Object.entries(JSON.parse(raw) ?? {})) {
-      if (validPeer(peer) && Number.isInteger(entry?.value) && entry.value >= 0 && entry.value <= 100 &&
+      if (validPeer(id, peer) && Number.isInteger(entry?.value) && entry.value >= 0 && entry.value <= 100 &&
           Number.isSafeInteger(entry.lastInteraction) && entry.lastInteraction >= 0) {
         const record = {value: entry.value, lastInteraction: entry.lastInteraction};
         if (Number.isInteger(entry.lastThrow) && entry.lastThrow >= 0 && entry.lastThrow <= 0x7fffffff) {
@@ -89,22 +91,33 @@ export function babyzRelations(id, raw, save, imported) {
   } catch {
     // An unreadable list leaves this baby free to meet the others again.
   }
+  return peers;
+}
+
+export function babyzRelations(id, raw, save, imported, partnerIds) {
+  const peers = readMeetings(id, raw);
   // Keep original impressions out of browser writes until a meeting changes them.
   // Cache misses too so repeated glances only search the file once per playmate.
   const saved = new WeakMap();
   function get(other) {
     const key = other.houseId;
-    if (!validPeer(key)) return;
+    if (!validPeer(id, key)) return;
     if (peers.has(key)) return peers.get(key);
-    if (!saved.has(other)) saved.set(other, imported?.lookup(other.relations?.uuid));
-    return saved.get(other);
+    const uuid = other.relations?.uuid;
+    if (!imported || !uuid) return;
+    if (!saved.has(other)) saved.set(other, imported.lookup(uuid));
+    // Another copy can join through File Manager after the first glance.
+    // A native impression can only identify one partner in this house.
+    const entry = saved.get(other);
+    if (entry && partnerIds().get(uuid) === key) return entry;
   }
   return {
     uuid: imported?.uuid,
+    changes: () => new Map(peers),
     has: other => get(other) !== undefined,
     get,
     set(other, entry) {
-      if (!validPeer(other.houseId)) return;
+      if (!validPeer(id, other.houseId)) return;
       peers.set(other.houseId, entry);
       save(JSON.stringify(Object.fromEntries(peers)));
     },
@@ -112,6 +125,9 @@ export function babyzRelations(id, raw, save, imported) {
 }
 
 export const babyzStorageKey = key => typeof key === "string" && key.startsWith(BABYZ_STORAGE_PREFIX);
+export const BABYZ_KITCHEN_FOODS = "babyz:Kitchen:foods";
+export const babyzToyKey = key => babyzStorageKey(key) &&
+  (key.endsWith(":toys") || key.endsWith(":stains") || key.includes(":toy:") || key === BABYZ_KITCHEN_FOODS);
 export const babyzRoomStateKey = key => babyzStorageKey(key) && !key.startsWith(BABY);
 // The id of a baby's name, or null for any other name.
 export const babyzBabyId = key => typeof key === "string" && key.startsWith(BABY) && ID.test(key.slice(BABY.length)) ?
@@ -137,6 +153,23 @@ export const ADOPTION_PREFIX = BABYZ_STORAGE_PREFIX + "adoption:";
 // The original house baby keeps its fixed ID. Only additional house babies carry the house
 // flag. A code adoption belongs to a separately prepared page with its own model and scripts.
 export const HOUSE_BABY_KEY = BABYZ_STORAGE_PREFIX + "house-baby";
+export const HOUSE_PLAYMATES_KEY = BABYZ_STORAGE_PREFIX + "playmates";
+
+// A group belongs to one active baby. The caller checks membership against the
+// roster in the same browser or ZIP, before adding any babies from another house.
+export function playmateIds(raw, active) {
+  let group;
+  try {
+    group = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  const ids = group?.ids;
+  if (!Array.isArray(ids) || ids.length < 1 || ids.length > 2 || Object.keys(group).length !== 2 ||
+      group.active !== active || typeof active !== "string" || !ID.test(active) ||
+      new Set(ids).size !== ids.length || !ids.every(id => validPeer(active, id))) return null;
+  return ids;
+}
 
 export function readAdoption(key, value) {
   let record;
@@ -150,13 +183,17 @@ export function readAdoption(key, value) {
   const selected = record?.appearance !== undefined;
   const dislike = record?.dislikedFood, initial = record?.initialFatness, seed = record?.seed;
   const loadType = record?.loadType, nativeId = record?.nativeId;
+  const adoptedTime = record?.adoptedTime, playedAt = record?.playedAt;
   const id = key.slice(ADOPTION_PREFIX.length);
-  const fields = (selected ? "appearance," : "") + "care," + (dislike !== undefined ? "dislikedFood," : "") +
+  const fields = (adoptedTime !== undefined ? "adoptedTime," : "") + (selected ? "appearance," : "") +
+    "care," + (dislike !== undefined ? "dislikedFood," : "") +
     (record?.house === true ? "house," : "") + (initial !== undefined ? "initialFatness," : "") +
     (loadType !== undefined ? "loadType," : "") + "name," + (nativeId !== undefined ? "nativeId," : "") +
-    "room," + (seed !== undefined ? "seed," : "") + "version";
+    (playedAt !== undefined ? "playedAt," : "") + "room," + (seed !== undefined ? "seed," : "") + "version";
   if (!key.startsWith(ADOPTION_PREFIX) || !ID.test(id) ||
       record?.version !== 1 || Object.keys(record).sort().join() !== fields ||
+      [adoptedTime, playedAt].some(time => time !== undefined &&
+        (!Number.isInteger(time) || time < 0 || time > 0x7fffffff)) ||
       (selected && !validAppearance(record.appearance)) ||
       (loadType !== undefined && (record.house !== true || ![1, 2, 3].includes(loadType))) ||
       (seed !== undefined && (record.house !== true || !Number.isInteger(seed) || seed < 1 || seed > 0x7fffffff)) ||
@@ -173,6 +210,8 @@ export function readAdoption(key, value) {
         adoptionUuid(nativeId).every((byte, index) => byte === shared[index])) throw new Error("Invalid starter identity.");
   }
   adoptionFields(record.care);
+  // Older adoptions only have the last save. Keep that time before play or a transfer dates the copy.
+  record.adoptedTime ??= record.care.savedTime;
   return record;
 }
 
@@ -212,25 +251,72 @@ export function houseBaby(storage, first, playmate) {
   return null;
 }
 
-export function houseBabies(storage, first, visiting = null) {
-  const babies = new Map();
-  function include(id, name) {
-    if (storage.getItem(GRANDMA_PREFIX + id) === "1") visiting?.set(id, name);
-    else babies.set(id, name);
-  }
-  if (!storage) return babies;
+function* houseRecords(storage, first) {
+  if (!storage) return;
   for (let index = 0; index < storage.length; index++) {
     const key = storage.key(index);
     try {
       const prefix = key?.startsWith(IMPORT_PREFIX) ? IMPORT_PREFIX : ADOPTION_PREFIX;
       if (!key?.startsWith(prefix)) continue;
       const record = houseMember(storage, first, key.slice(prefix.length));
-      if (record) include(record.id, record.name);
+      if (record) yield record;
     } catch {
       // Leave damaged records in storage, but never offer them for play.
     }
   }
+}
+
+export function houseBabies(storage, first, visiting = null, dependents = null) {
+  const babies = new Map();
+  for (const {id, name, save} of houseRecords(storage, first)) {
+    if (storage.getItem(GRANDMA_PREFIX + id) === "1") visiting?.set(id, name);
+    else {
+      babies.set(id, name);
+      if (dependents && save && hasDependentPortrait(save, readBabySaveParts(save).bodyEnd)) dependents.add(id);
+    }
+  }
   return babies;
+}
+
+// A different name can only be reconciled for one identifiable import.
+// Count headers even for saves without readable playmate lists or a place in the current group.
+export function uniqueImportIdentity(storage, id, copy) {
+  const uuid = copy.subarray(0x320, 0x330);
+  if (!uuid.some(Boolean)) return false;
+  const matches = other => uuid.every((byte, i) => byte === other[i]);
+  let found = false;
+  for (let index = 0; index < storage.length; index++) {
+    const key = storage.key(index);
+    if (key?.startsWith(BABY)) {
+      const {save} = readBabyRecord(storage.getItem(key));
+      if (!matches(save.subarray(0x320, 0x330))) continue;
+      if (key !== babyzBabyKey(id)) return false;
+      found = true;
+    } else if (key?.startsWith(ADOPTION_PREFIX)) {
+      const {nativeId, house} = readAdoption(key, storage.getItem(key));
+      const identity = nativeId ?? (house && key.slice(ADOPTION_PREFIX.length));
+      if (identity && matches(adoptionUuid(identity))) return false;
+    }
+  }
+  return found;
+}
+
+// A second import of the same file makes its UUID ambiguous, even at Grandma's.
+// Keep native relationship lookups bounded independently of the number of settings in a backup.
+export function housePlaymates(storage, first) {
+  const ids = new Map();
+  for (const {id, save, appearance, nativeId} of houseRecords(storage, first)) {
+    const identity = id === first ? nativeId : id;
+    const bytes = save ? save.subarray(0x320, 0x330) : identity && adoptionUuid(identity);
+    if (!bytes || !bytes.some(Boolean)) continue;
+    const uuid = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+    // Basic-care imports and adoptions switched to Default keep their IDs.
+    // Neither can transfer meetings, but another copy must not inherit them.
+    const eligible = !ids.has(uuid) && (save ? savedPlaymates(save) : appearance);
+    ids.set(uuid, eligible ? id : null);
+    if (ids.size > 256) return new Map();
+  }
+  return new Map([...ids].filter(([, id]) => id).sort(([a], [b]) => a.localeCompare(b)));
 }
 
 // A kept baby's value; the save must be one the game reads.
@@ -265,30 +351,30 @@ export function keepBaby(storage, id, baby) {
   storage.setItem(babyzBabyKey(id), babyRecord(baby));
 }
 
-// Every Babyz name of a Storage, in key order, as [key, value] pairs. The shared settings store lists a game's names
-// the same way (createBackupSettingsStore); this module does not import it, so that a page loads the backup code
-// (backup.mjs) only when Back Up or Restore is used.
-export function babyzEntries(storage) {
+// Babyz names of a Storage, in key order, as [key, value] pairs. Filter before
+// reading values so Back Up reads each save and Baby Book only once.
+export function babyzEntries(storage, include) {
   const keys = [];
   for (let index = 0; index < storage.length; index++) {
     const key = storage.key(index);
-    if (babyzStorageKey(key)) keys.push(key);
+    if (babyzStorageKey(key) && (!include || include(key))) keys.push(key);
   }
   return keys.sort().map(key => [key, storage.getItem(key)]);
 }
 
-// The babies that can be read, by id, and the number of babyz:baby: names that cannot.
-export function keptBabies(storage) {
+// Count unreadable files and let Back Up identify an affected house import
+// without reading that file again.
+export function keptBabies(storage, unreadableIds) {
   const babies = [];
   let unreadable = 0;
-  for (const [key, value] of babyzEntries(storage)) {
-    if (babyzRoomStateKey(key)) continue;
+  for (const [key, value] of babyzEntries(storage, key => key.startsWith(BABY))) {
     const id = babyzBabyId(key);
     try {
       if (id === null) throw new Error("name");
       babies.push({id, ...readBabyRecord(value)});
     } catch {
       unreadable++;
+      if (id) unreadableIds?.add(id);
     }
   }
   return {babies, unreadable};

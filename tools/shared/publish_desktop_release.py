@@ -1,4 +1,4 @@
-"""Publish the six checked desktop installers from a trusted GitHub Actions run."""
+"""Publish the nine checked desktop installers from a trusted GitHub Actions run."""
 
 import argparse
 import hashlib
@@ -19,16 +19,23 @@ ASSETS = tuple(installer_name(game, platform) for game in LABELS for platform in
 
 
 def release_tag(env, event):
-    repo = event.get('repository', {})
-    if (env.get('GITHUB_REPOSITORY') != REPOSITORY or repo.get('full_name') != REPOSITORY
-            or env.get('GITHUB_EVENT_NAME') not in ('push', 'workflow_dispatch') or event.get('deleted')):
-        raise ValueError('Desktop publication requires a trusted push or manual run in the release repository')
+    event_name = env.get('GITHUB_EVENT_NAME')
+    repo = event.get('repository')
+    if (env.get('GITHUB_REPOSITORY') != REPOSITORY
+            or event_name not in ('push', 'schedule', 'workflow_dispatch')
+            or event.get('deleted')):
+        raise ValueError('Desktop publication requires a trusted push, schedule, or manual run in the release repository')
+    if repo is None:
+        if event_name != 'schedule':
+            raise ValueError('Desktop publication requires a trusted push, schedule, or manual run in the release repository')
+    elif not isinstance(repo, dict) or repo.get('full_name') != REPOSITORY:
+        raise ValueError('Desktop publication requires a trusted push, schedule, or manual run in the release repository')
     ref, sha = env['GITHUB_REF'], env['GITHUB_SHA']
     if not re.fullmatch('[0-9a-f]{40}', sha):
         raise ValueError('Invalid workflow commit')
-    if ref == 'refs/heads/main' and repo.get('default_branch') == 'main':
+    if ref == 'refs/heads/main' and (repo is None or repo.get('default_branch') == 'main'):
         return 'desktop-' + sha
-    if ref.startswith('refs/tags/v'):
+    if event_name != 'schedule' and ref.startswith('refs/tags/v'):
         tag = ref.removeprefix('refs/tags/')
         if len(tag) <= 128 and valid_version(tag[1:]):
             return tag
@@ -38,7 +45,7 @@ def release_tag(env, event):
 def asset_digests(directory, extras=()):
     names = (*ASSETS, *sorted(extras))
     if {p.name for p in directory.iterdir()} != set(names):
-        raise ValueError('Expected exactly six desktop installers: ' + ', '.join(ASSETS))
+        raise ValueError('Expected exactly nine desktop installers: ' + ', '.join(ASSETS))
     digests = {}
     for name in names:
         path = directory / name

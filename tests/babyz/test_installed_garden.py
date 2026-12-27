@@ -48,6 +48,15 @@ EXE_CODE = (
                "00018b55e8c6822d450000008b45e8c78030450000050000008b4de8c78134450000050000008b55e8c78238450000010000"
                "008b45e8c7803c45000000000000ff152c846c00c1f80299b980030000f7f983c2708b45e88990404500008b4de8c7814445"
                "00000a000000c745fcffffffff8b45e88b4df464890d000000008be55dc20400"),
+    # InitToyExtraCode(false) on a loaded flower calls SetLive, sets stage 1,
+    # draws a new wait of 896 to 1007 updates and uses the growth table.
+    (0x6a88d9, "85c00f85c7000000"),
+    (0x6a88e9, "ff92f4030000"),
+    (0x6a88f2, "c7803445000001000000"),
+    (0x6a893b, "b970000000"),
+    (0x6a8942, "81c280030000"),
+    (0x6a894b, "899040450000"),
+    (0x6a8968, "8b148d48587b00"),
     # Sprite_Seed::RunAlways, on the Host part, which lies 0x3b50 into the seed. A seed (0x9dc) whose host (0x8a0) is
     # an Area and which nothing grabs (slot +0x28c) counts its wait (0x9f0) down to 0. At 0, when its draw point (slot
     # +0x40) lies in a rectangle of the Area's region row 2 (slot +0x54 of the Area at 0x7c7420, helper 0x658170), it
@@ -345,7 +354,7 @@ class InstalledGardenTests(unittest.TestCase):
 
         # A seed under the water takes the toy branch (+0x30 only). SetUsed and SetRush are different slots.
         for slot, address in ((0x18, 0x419810), (0x2c, 0x419810), (0x30, 0x67e920),
-                              (0x354, 0x6a8f74), (0x3fc, 0x6a908c)):
+                              (0x354, 0x6a8f74), (0x3f4, 0x6a91f5), (0x3fc, 0x6a908c)):
             self.assertEqual(exe.get_dword_at_rva(0x6eec44 + slot - base), address)
         self.assertEqual(exe.get_data(0x419817 - base, 2).hex(), "32c0")
         self.assertEqual(exe.get_data(0x67e927 - base, 2).hex(), "b001")
@@ -354,6 +363,48 @@ class InstalledGardenTests(unittest.TestCase):
         self.assertEqual(exe.get_data(0x4ab117 - base, 6).hex(), "66c745e4ffff")
         self.assertEqual(exe.get_data(0x4ab12c - base, 4).hex(), "668b45e4")
         self.assertEqual(set(SEED_GROUPS[6:]), set().union(*EXE_TABLES.values()) - {"PlantedDE", "PlantedDF"})
+
+    def test_seed_and_treat_boxes_keep_the_other_kind_on_top_of_their_own_supply(self):
+        with pefile.PE(str(Path(GAME_DIR) / "Babyz.exe"), fast_load=True) as exe:
+            base = exe.OPTIONAL_HEADER.ImageBase
+            for addresses, code in (
+                # Both constructors set both flags. SetLive clears them when a seed sprouts.
+                ((0x6a87f0, 0x6a9ee0), "c680d13d0000018b4de8c681d23d000001"),
+                ((0x6a9206,), "8b4dfcc681d13d0000008b55fcc682d23d000000"),
+                ((0x40e640,), "558bec51894dfc8b45fc8a80d13d00008be55dc3"),
+                ((0x40e660,), "558bec51894dfc8b45fc8a80d23d00008be55dc3"),
+                # Each initializes a mode 1 host with no fixed slots. MoveAlpoInside deletes one type only.
+                ((0x6a96e1, 0x6aa062), "558bec51894dfc6a006a006a018b4dfc81c1503b0000"),
+                ((0x6a9831,), "83f834751a837d0c0074146a018b45088b108b4d08ff527c"),
+                ((0x6aa1b2,), "83f837751a837d0c0074146a018b45088b108b4d08ff527c"),
+                # Otherwise set the grab rectangle and call Host::MoveAlpoInside (0x5e5f80).
+                ((0x6a98c2,), "ff92000300008b450c508b4d08518b4dd8e8a8c6f3ff"),
+                ((0x6aa243,), "ff92000300008b450c508b4d08518b4dd8e827bdf3ff"),
+                # Give the last child the grab band. RunClicks starts with the last child.
+                ((0x6a9b92, 0x6aa513), "44e96affffff8b45e8894588837d880074318b8d74ffffff81c128450000518b55e8"
+                                       "8b45e48b4c90fc898d64ffffff8b9564ffffff8b028b8d64ffffffff9000030000"),
+                ((0x5e38db,), "83e8018945fc837dfc007c448b4df08b91100100008b45fc833c82007430"),
+                # RemAlpoExtraCode draws a replacement at +0x3f0 only when the size reached zero.
+                ((0x6a98ef, 0x6aa270), "85c075188b4dfc81e9503b00008b45fc8b90b0c4ffffff92f0030000"),
+                # Host::~Host marks each remaining child for deletion.
+                ((0x5e31b2,), "8b85a4feffff8b108b8da4feffffff527c"),
+            ):
+                for address in addresses:
+                    self.assertEqual(exe.get_data(address - base, len(code) // 2).hex(), code, hex(address))
+
+        # All three seed varieties, the cookie and all four crackers use both AlpoSprite getters.
+        for name, tables in [
+            *((f"{flower} Seeds", (0x364c,)) for flower in FLOWERS),
+            ("Cookie Jar", (0x3a90,)), ("Cracker Box", (0x4600, 0x4a5c, 0x4eb8, 0x5314)),
+        ]:
+            with self.subTest(toy=name), pefile.PE(str(Path(GAME_DIR) / "Resource/Toyz" / f"{name}.toy")) as module:
+                imports = {item.address: item.name for entry in module.DIRECTORY_ENTRY_IMPORT for item in entry.imports}
+                for table in tables:
+                    for slot, expected in ((0x1d8, b"?GetSBoxable@AlpoSprite@@UBE_NXZ"),
+                                           (0x1dc, b"?GetTBoxable@AlpoSprite@@UBE_NXZ")):
+                        routine = module.get_dword_at_rva(table + slot) - module.OPTIONAL_HEADER.ImageBase
+                        self.assertEqual(module.get_data(routine, 2), b"\xff\x25")
+                        self.assertEqual(imports[module.get_dword_at_rva(routine + 2)], expected)
 
     def test_watering_can_checks_the_baby_behind_the_chest_in_room_draw_order(self):
         exe = pefile.PE(str(Path(GAME_DIR) / "Babyz.exe"))
@@ -410,6 +461,45 @@ class InstalledGardenTests(unittest.TestCase):
             imports = {item.address: item.name for entry in module.DIRECTORY_ENTRY_IMPORT for item in entry.imports}
             for slot, expected in ((0x30, toy), (0x38, b"?GetDrawRect@XSprite@@UBEABU?$XTRect@HJ@@XZ")):
                 routine = module.get_dword_at_rva(0x25c4 + slot) - module.OPTIONAL_HEADER.ImageBase
+                self.assertEqual(module.get_data(routine, 2), b"\xff\x25", name)
+                self.assertEqual(imports[module.get_dword_at_rva(routine + 2)], expected, name)
+
+    def test_watering_can_checks_the_room_before_direct_contact_with_a_seated_baby(self):
+        exe = pefile.PE(str(Path(GAME_DIR) / "Babyz.exe"))
+        base = exe.OPTIONAL_HEADER.ImageBase
+        for address, code in (
+            # The chair and bathtub move the baby into their own Host. The can lists the
+            # room with flags zero, which visits the furniture without descending into it.
+            (0x62d6c4, "e8b788fbff"), (0x5e5fa0, "e8f0dc0000"),
+            (0x6aab31, "a120747c00898574ffffff6a006a00"), (0x6aab52, "e8e9b5e5ff"), (0x5061fb, "e89fd80d00"),
+            # CheckForScrubbingOrTickling asks IsPouringOnTopOfHead, a comparison with
+            # the can's one target. WhichBallBeingPet can still find direct cursor contact.
+            (0x5cb1d0, "83f83a7528"), (0x5cb1e7, "ff90f0030000"), (0x6ab552, "8b884045000033c03b4d080f94c0"),
+            (0x5cb28c, "ff9220070000"), (0x5ce732, "ff90f0030000"), (0x5ce8a7, "e849b7ebff"),
+        ):
+            self.assertEqual(exe.get_data(address - base, len(code) // 2).hex(), code, hex(address))
+        tub = pefile.PE(str(Path(GAME_DIR) / "Resource/Toyz/BathTub.toy"))
+        imports = {item.address: item.name for entry in tub.DIRECTORY_ENTRY_IMPORT for item in entry.imports}
+        self.assertEqual(tub.get_data(0x22dd, 9).hex(), "8bcf8b07ff501c84c0")
+        self.assertEqual(tub.get_data(0x25ba, 6).hex(), "ff1568500010")
+        self.assertEqual(imports[0x10005068], b"?MoveAlpoInside@Host@@UAE_NAAVAlpoSprite@@PAV2@@Z")
+
+    def test_spoon_meals_and_music_player_answer_the_watering_cans_toy_test(self):
+        # GetSprite installs the table for the actual toy. The player's needle has a separate table.
+        for name, constructor, table in (
+            ("Spoon", 0x1381, 0x2600), ("Record", 0x244d, 0x3664), ("Record Player", 0x2a2c, 0x4aa4),
+            ("High Chair", 0x2b9d, 0x4600), ("BathTub", 0x164a, 0x5ad4),
+            ("Banana Food Jar", 0x162b, 0x35c0), ("Carrot Food Jar", 0x162b, 0x35c0),
+            ("Peas Food Jar", 0x162b, 0x35c0), ("Bowl of Meat With Gravy", 0x162b, 0x35c0),
+            ("Oatmeal Food Bowl", 0x162b, 0x35c0), ("Veggies Food Bowl", 0x162b, 0x35c0),
+        ):
+            module = pefile.PE(str(Path(GAME_DIR) / "Resource/Toyz" / f"{name}.toy"))
+            base = module.OPTIONAL_HEADER.ImageBase
+            self.assertEqual(module.get_dword_at_rva(constructor), base + table, name)
+            imports = {item.address: item.name for entry in module.DIRECTORY_ENTRY_IMPORT for item in entry.imports}
+            for slot, expected in ((0x30, b"?GetIsToyz@ToySprite@@UBE_NXZ"),
+                                   (0x38, b"?GetDrawRect@XSprite@@UBEABU?$XTRect@HJ@@XZ")):
+                routine = module.get_dword_at_rva(table + slot) - base
                 self.assertEqual(module.get_data(routine, 2), b"\xff\x25", name)
                 self.assertEqual(imports[module.get_dword_at_rva(routine + 2)], expected, name)
 
@@ -477,6 +567,9 @@ class RebuiltGardenTests(unittest.TestCase):
                     for slot, routine in slots.items():
                         self.assertEqual(struct.unpack("<I", module.get_data(table - base + slot, 4))[0], routine,
                                          f"{table:#x}+{slot:#x}")
+                # Each module hands the load flag to the base seed initializer.
+                imports = {item.address: item.name for entry in module.DIRECTORY_ENTRY_IMPORT for item in entry.imports}
+                self.assertEqual(imports[0x10003060], b"?InitToyExtraCode@Sprite_Seed@@UAEX_NPAVHost@@@Z")
                 # The three modules share the code the page cites.
                 for address, expected in SEED_CODE:
                     self.assertEqual(module.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))

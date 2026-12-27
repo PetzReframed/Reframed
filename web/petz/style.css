@@ -181,6 +181,8 @@ body.game-window{background:#202020;color:#222}
 #bootstrap-status{position:fixed;left:50%;top:min(387px,calc(100vh - 40px));transform:translate(-50%,-50%);margin:0;width:max-content;max-width:min(560px,calc(100vw - 32px));text-align:center}
 @media (max-width:1055.98px){#bootstrap-status{left:calc(8px + min(512px,(100vw - 16px) / 2,(100vh - 72px) * 0.6900));top:calc(8px + min(371px,(100vw - 16px) * 0.3623,(100vh - 72px) / 2))}}
 @media (max-width:1055.98px) and (any-pointer:coarse) and (orientation:landscape){#bootstrap-status{left:calc(8px + min(512px,(100vw - 172px) / 2,(100vh - 16px) * 0.6900));top:calc(8px + min(371px,(100vw - 172px) * 0.3623,(100vh - 16px) / 2))}}
+/* Port: the Reframed loading picture stays up through startup in place of the original splash dialog. */
+[data-native-splash-dialog="true"]{visibility:hidden!important;pointer-events:none!important}
 /* Port: the start-up Intro pages minimize the main window, as the original does; its taskbar-style restore button (window.restore_minimized) is not shown while an Intro page is open. */
 body:has([role=dialog]:is([data-native-dialog-id="2006"],[data-native-dialog-id="2007"],[data-native-dialog-id="2000"])) [data-native-taskbar-button]{display:none!important}
 
@@ -227,6 +229,7 @@ dialog.case-color-dialog.nd-window .case-color-parts .nd-push[aria-pressed=true]
 .case-color-palette { display:grid; grid-template-columns:repeat(8,1fr); gap:2px; }
 .case-color-palette button { min-width:0; padding:0; height:18px; border:1px solid #666; }
 .case-color-preview { box-sizing:border-box; width:85px; margin:6px auto 0; background:#0b609e; border:1px solid var(--case-divider); text-align:center; font:bold 10px/20px Tahoma,sans-serif; }
+.case-color-preview[data-transparent=true] { background:repeating-conic-gradient(#d8d8d8 0 25%,#fff 0 50%) 0 0/12px 12px!important; }
 .case-color-comparison { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin-top:6px; text-align:center; }
 .case-color-comparison span { display:block; overflow-wrap:anywhere; }
 .case-color-comparison .case-color-preview { width:100%; margin:2px 0; border:1px solid #666; }
@@ -237,6 +240,8 @@ dialog.case-color-dialog.nd-window .case-color-parts .nd-push[aria-pressed=true]
 .case-color-preview-toolbar canvas { display:block; width:auto; height:auto; border:0; border-radius:0; background:transparent; image-rendering:pixelated; }
 .case-color-fields label { display:flex; align-items:center; justify-content:space-between; gap:5px; margin:0 0 3px; }
 .case-color-fields input { width:72px; height:23px; border:0; border-radius:0; }
+.case-color-fields label.case-color-transparent { justify-content:flex-start; margin:4px 0 0; }
+.case-color-fields label.case-color-transparent input { width:auto; height:auto; margin:0; }
 .case-color-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; margin-top:10px; }
 .case-color-actions button { width:75px; }
 dialog.case-color-dialog.nd-window .case-color-actions button.nd-push:first-child { margin-right:auto; }

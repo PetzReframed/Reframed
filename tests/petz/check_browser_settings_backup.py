@@ -16,7 +16,7 @@ from collections import Counter
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
-from tests.petz.check_browser_native_options import start,open_toy_case,unlock_supported_toys
+from tests.petz.check_browser_native_options import start,open_toy_case
 from tests.petz.check_browser_native_cleanup import CASE
 from tests.petz.native_application_context import native
 from tests.petz.backup_window_download import press_download
@@ -82,14 +82,14 @@ def idle_page(browser,origin,result):
  assert not errors,errors
 
 def engine(browser,origin,runtime,out,result):
- # Source profile: unlock the Case's toys with the public cheat, then back up while playing.
+ # Source profile: clear Always unlock all Toyz to restore starter toys and unlock one toy, then back up while playing.
  context=browser.new_context(viewport={'width':1200,'height':900},accept_downloads=True);page,errors,poll,tick=start(context,origin,runtime)
  initial=native(page,CHEATS);panel=open_toy_case(page)
  settled=lambda:poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");settled()
- unlock_supported_toys(panel);settled();assert panel.locator('[role=alert]').inner_text()==''
+ panel.get_by_role('checkbox',name='Always unlock all Toyz',exact=True).uncheck();settled();assert panel.locator('[role=alert]').inner_text()==''
  panel.get_by_role('button',name='Close window',exact=True).click();panel.wait_for(state='detached')
- unlocked=native(page,CHEATS);case=native(page,CASE);result['toys']={'initial':initial['inventory']['toys'],'unlocked':unlocked['inventory']['toys']}
- assert unlocked['inventory']['toys']['available']==unlocked['inventory']['toys']['total']>initial['inventory']['toys']['available'],result['toys']
+ updated=native(page,CHEATS);case=native(page,CASE);result['toys']={'initial':initial['inventory']['toys'],'updated':updated['inventory']['toys']}
+ assert initial['inventory']['toys']['available']==initial['inventory']['toys']['total']>updated['inventory']['toys']['available'],result['toys']
  # A port setting beside the native ones; then let a room checkpoint commit.
  page.evaluate("localStorage.setItem('petz-port.frame-rate','60')");page.wait_for_timeout(2500);data=download(page)
  with zipfile.ZipFile(io.BytesIO(data)) as archive:names=archive.namelist();entries=dict(json.loads(archive.read('Settings/storage.json'))['entries'])
@@ -105,7 +105,7 @@ def engine(browser,origin,runtime,out,result):
  page.wait_for_load_state('load');assert len(asked)==1,asked;result['restoredKeys']=sorted(page.evaluate(OWNED))
  page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");poll(PLAYING)
  restored=native(page,CHEATS);result['restoredToys']=restored['inventory']['toys']
- assert restored['inventory']['toys']==unlocked['inventory']['toys'],(restored['inventory'],unlocked['inventory'])
+ assert restored['inventory']['toys']==updated['inventory']['toys'],(restored['inventory'],updated['inventory'])
  assert Counter(native(page,CASE)['rows'])==Counter(case['rows']),'The restored profile has different Case rows'
  assert page.evaluate("localStorage.getItem('petz-port.frame-rate')")=='60'
  assert not errors,errors;page.screenshot(path=str(out/'restored-playing.png'));context.close()

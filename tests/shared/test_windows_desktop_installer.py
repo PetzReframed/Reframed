@@ -121,8 +121,10 @@ class WindowsDesktopInstallerTests(TestCase):
         self.assertEqual(commands.call_count, 2)
 
     def test_release_requires_removed_executables_and_intact_player_data(self):
-        for game in ('petz', 'oddballz'):
-            failures = ['executable', 'install resource', 'local resource', 'profile', 'roaming profile']
+        for game in ('petz', 'oddballz', 'babyz'):
+            failures = ['executable', 'profile', 'roaming profile']
+            if game != 'babyz':
+                failures.extend(['install resource', 'local resource'])
             if game == 'petz':
                 failures.append('screen saver')
             for failure in [*failures, None]:
@@ -152,13 +154,20 @@ class WindowsDesktopInstallerTests(TestCase):
                             if game == 'petz' and failure != 'screen saver':
                                 (installed / 'Petz Reframed.scr').unlink()
                             app_data = local / f'org.reframed.{game}'
-                            resource = Path('resources') / game / (
-                                'Adopted Petz/retention.pet' if game == 'petz' else 'Eggz/retention.egg'
-                            )
-                            for case, path in [('install resource', installed / resource),
-                                               ('local resource', app_data / resource),
-                                               ('profile', app_data / 'EBWebView/retention-check'),
-                                               ('roaming profile', roaming / app_data.name / 'retention-check')]:
+                            checks = [
+                                ('profile', app_data / 'EBWebView/retention-check'),
+                                ('roaming profile', roaming / app_data.name / 'retention-check'),
+                            ]
+                            if game == 'babyz':
+                                self.assertFalse((installed / 'resources').exists())
+                                self.assertFalse((app_data / 'resources').exists())
+                            else:
+                                resource = Path('resources') / game / (
+                                    'Adopted Petz/retention.pet' if game == 'petz' else 'Eggz/retention.egg'
+                                )
+                                checks.extend([('install resource', installed / resource),
+                                               ('local resource', app_data / resource)])
+                            for case, path in checks:
                                 self.assertTrue(path.is_file())
                                 if failure == case:
                                     path.write_bytes(b'changed')

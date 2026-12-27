@@ -119,6 +119,15 @@ export function createNativePetDiscipline(world){
   if(event.field4===15)return yield* addGoalTask(actor,0x12,99,event.field8.fieldc,event.field18.fieldc,-1,-1,-1);
   if(event.field4===16)return yield* addGoalTask(actor,0x39,99,event.field8.fieldc,event.field18.fieldc,0x17f,1,-1);
  }
+ // The Sleep Ray starts ordinary sleep without changing energy or
+ // punishing the pet. Leave an existing sleep or sleepwalk alone.
+ function* sleepRayTask(actor){
+  const manager=actor.execution.field3d50;
+  if(!manager.flag20)return;
+  const current=yield* managerTask(actor,0xc);
+  if(current.field4===88||((current.field4===86||current.field4===87)&&current.field28===1))return;
+  yield* addGoalTask(actor,86,100,empty(),empty(),1,1,0);
+ }
  // Lightning uses either a startle or the milder camera flash reaction.
  // Goal 24 at 98 respects sleep and behavior settings, with no punishment,
  // fear target or stack reset from the Watering Can event.
@@ -332,5 +341,5 @@ export function createNativePetDiscipline(world){
   if(known(table)&&slot===0x7c8)return runNativeSynchronousTask(eventOverDisciplinedTask(actor,...args));
   return call('invokeUnknownNativePetDisciplineVirtual',actor,table,slot,...args);
  }
- return{lightningTask,eventCameraTask,eventClothedTask,eventDisciplineToyTask,eventFleaToyTask,eventScentToyTask,eventWateringCanTask,eventOverDisciplinedTask,handleDisciplined,handleOnLedge,invoke};
+ return{sleepRayTask,lightningTask,eventCameraTask,eventClothedTask,eventDisciplineToyTask,eventFleaToyTask,eventScentToyTask,eventWateringCanTask,eventOverDisciplinedTask,handleDisciplined,handleOnLedge,invoke};
 }

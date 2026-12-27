@@ -25,13 +25,13 @@ const hooks=registerHooks({resolve(path,context,next){
  return next(path,context);
 }});
 const {mountNativeApplicationPage}=await import('../../web/petz/native-application-page.js?restart-test');
-test('desktop update waits for Petz close even with the toolbar command disabled',async()=>{
- const listeners=new Map(),locations=[],stores=[];
+test('desktop update waits for Petz close without quit confirmation and mounts a menu bar Restart button',async()=>{
+ const listeners=new Map(),locations=[],stores=[],closeOptions=[];
  let allowClose=false,closes=0,runtime;
  globalThis.restartTest={
   openStore(){const store={closed:false,close(){this.closed=true;}};stores.push(store);return store;},
   makeRuntime(owners){runtime=owners;return {initialize:async()=>true,start(){},currentTick:()=>2,
-   snapshot:()=>({tick:2,state:'initialized'}),redToyCarOut:()=>false,async close(){closes++;return allowClose;}};},
+   snapshot:()=>({tick:2,state:'initialized'}),redToyCarOut:()=>false,async close(request,options){closes++;closeOptions.push([request,options]);return allowClose;}};},
  };
  const {root}=dom({__REFRAMED_DESKTOP__:true,addEventListener:(type,fn)=>listeners.set(type,fn),
   location:{search:'',origin:'http://127.0.0.1:47551',assign:path=>locations.push(path)},console,
@@ -57,13 +57,23 @@ test('desktop update waits for Petz close even with the toolbar command disabled
  assert.equal(await session.close(),false);
  assert.equal(closes,0);
  assert.equal(await prepare(),false);
+ assert.deepEqual(closeOptions.at(-1),[null,{skipConfirmation:true}]);
  assert.equal(session.snapshot().phase,'playing');
  assert.ok(stores.every(store=>!store.closed));
  allowClose=true;
  assert.equal(await prepare(),true);
  assert.equal(closes,2);assert.equal(session.snapshot().phase,'closed');
+ assert.deepEqual(closeOptions.at(-1),[null,{skipConfirmation:true}]);
  assert.ok(stores.every(store=>store.closed));
+ // After a deferred update becomes ready on the idle menu bar, clicking Restart requests installation.
+ listeners.get('reframed-update-ready')({detail:{ready:true}});
+ const findRestart=node=>node.dataset?.portCommand==='restart-update'?node:node.children.map(findRestart).find(Boolean);
+ const restartButton=findRestart(root);
+ assert.ok(restartButton,'Expected a Restart button on the desktop menu bar');
+ assert.equal(restartButton.textContent,'Restart');
  assert.deepEqual(locations,[]);
+ // Pending save from prepare() prevents duplicate clicks, while a fresh non-pending ready state navigates.
+ assert.equal(restartButton.disabled,false);
 });
 for(const mode of ['main','worker'])test(mode+' restarts twice in the same page and preserves a cancelled session',async()=>{
  let allowClose=false,audioOpened=0,audioClosed=0,closeCalls=0,downloadAvailable=false;

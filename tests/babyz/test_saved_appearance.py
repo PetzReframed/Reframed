@@ -165,6 +165,25 @@ class SavedSectionTests(unittest.TestCase):
                           "head rotation limits": ["-30 35"], "head tilt limits": ["-20, 5"],
                           "thin/fat": ["0, 5, 5"]})
 
+    def test_a_texture_lock_names_individual_balls_or_the_whole_appearance(self):
+        def read(rows):
+            return baby_sections(self.module, COLORS, b"[No Texture Rotate]\n" + rows + b"\n")
+
+        self.assertEqual(read(b"0\n644")["no texture rotate"], ["0", "644"])
+        self.assertEqual(read(b"-1")["no texture rotate"], ["-1"])
+        for bad in (b"", b"-2", b"0\n645", b"1,0", b"1.5", b"-1\n0", b"0\n-1", b"1\n" * 646):
+            with self.subTest(bad=bad):
+                self.assertEqual(read(bad), self.stock)
+
+    def test_the_two_body_enlargements_are_checked_independently(self):
+        feet = b"[Feet Enlargement]\n90\n-10\n"
+        own = baby_sections(self.module, COLORS, b"[Head Enlargement]\n95\n20\n" + feet)
+        self.assertEqual(own, {**self.stock, "head enlargement": ["95", "20"], "feet enlargement": ["90", "-10"]})
+        for bad in (b"120", b"90\n10\n5", b"120\n31", b"90\n-41", b"80\n11.5", b"bad\n20"):
+            with self.subTest(bad=bad):
+                read = baby_sections(self.module, COLORS, b"[Head Enlargement]\n" + bad + b"\n" + feet)
+                self.assertEqual(read, {**self.stock, "feet enlargement": ["90", "-10"]})
+
     def test_a_saved_section_that_does_not_read_keeps_the_stock_one(self):
         count = len(BALLS)
         unread = (
@@ -258,6 +277,10 @@ class SavedSectionTests(unittest.TestCase):
         self.assertEqual(baby_sections(module, COLORS, b"[Add Ball]\n" + tuft), stock)
         with_tears = b"[Add Ball]\n" + tuft * 12 + TEARS
         self.assertEqual(baby_sections(module, COLORS, with_tears)["add ball"], lnz_sections(with_tears)["add ball"])
+        short = b"[Add Ball]\n" + tuft * 12 + TEARS.replace(b", -1\n", b"\n")
+        self.assertEqual(baby_sections(module, COLORS, short)["add ball"], lnz_sections(short)["add ball"])
+        missing_group = short.replace(b", 8, 4\n", b", 8\n", 1)
+        self.assertEqual(baby_sections(module, COLORS, missing_group), stock)
         # The authored CU holds no tears, so the same section takes its place.
         self.assertEqual(baby_sections(self.module, COLORS, b"[Add Ball]\n" + tuft)["add ball"],
                          lnz_sections(b"[Add Ball]\n" + tuft)["add ball"])
@@ -277,15 +300,14 @@ class SavedSectionTests(unittest.TestCase):
         listed = {"texture list": ["\\art\\missing.bmp 0", "\\art\\hair.bmp 1 64 64", "\\art\\clear.bmp 0"]}
         missing, small, clear = baby_textures(self.module, COLORS, listed)
         self.assertEqual((missing, small), (None, None))
-        # The added balls of group 0 that are drawn: the tuft with the hair and the ball with the spots. Ball 15 names
-        # the hair on color 245 and is left out, and ball 16 is in group 1.
+        # The tuft and the spots use their textures. Ball 15 uses plain color 245 and ball 16 is in group 1.
         count = len(BALLS)
         self.assertEqual([(ball.index, ball.parent, ball.diameter, ball.color, ball.texture, ball.fuzz, ball.outline)
                           for ball in baby_attachments(sections, count, COLORS, textures)],
-                         [(13, 1, 24, 66, 0, 2, -1), (14, 10, 12, 150, 1, 0, 1)])
+                         [(13, 1, 24, 66, 0, 2, -1), (14, 10, 12, 150, 1, 0, 1), (15, 1, 20, 245, 0, 0, -1)])
         # A ball whose texture is transparent at every pixel shows nothing and is left out, as the stock baby's
         # ball 123 is. The same ball without a texture is drawn.
-        for texture, drawn in ((2, []), (-1, [13])):
+        for texture, drawn in ((0, [13]), (2, []), (-1, [13])):
             row = f"1, 0, -22, 2, 66, 244, 0, 0, 0, -1, 24, 8, 0, {texture}"
             self.assertEqual([ball.index for ball in baby_attachments({"add ball": [row]}, count, COLORS,
                                                                        [missing, small, clear])], drawn)
@@ -333,9 +355,24 @@ class SavedLayerTests(unittest.TestCase):
 
 
 class SavedBabyPageTests(unittest.TestCase):
-    def test_a_saved_baby_whose_frames_do_not_convert_keeps_its_prepared_frames(self):
-        # The prepared pictures draw an added ball that takes its size from another ball, which the live frames do
-        # not convert (tools/babyz/baby_model.py baby_form): the tuft, here with the body for its size reference.
+    def test_a_saved_tuft_without_a_texture_matches_the_plain_tuft(self):
+        tuft = b"1, 0, -22, 2, 66, 244, 0, 2, 0, -1, 24, 8, 0"
+        short = SAVED.replace(tuft + b", 0\n", tuft + b"\n")
+        plain = SAVED.replace(tuft + b", 0\n", tuft + b", -1\n")
+        self.assertNotEqual(short, plain)
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            write_saved_baby(root)
+            for live in (False, True):
+                with self.subTest(live=live):
+                    options = {"room_pose": True, "interactive": True, "live": live}
+                    actual = entry_pose_view(root, COLORS, 0, 0, 0, saved_appearance=short, **options)
+                    self.assertEqual(actual, entry_pose_view(root, COLORS, 0, 0, 0, saved_appearance=plain, **options))
+                    if not live:
+                        self.assertIn('data-ball="13"', actual)
+
+    def test_a_saved_tuft_can_take_its_radius_from_the_body_in_live_frames(self):
+        # The tuft is attached to the head but follows the size of the body.
         tuft = b"1, 0, -22, 2, 66, 244, 0, 2, 0, -1, 24, 8, 0, 0\n"
         sized = SAVED.replace(tuft, tuft[:-1] + b", 0\n")
         self.assertNotEqual(sized, SAVED)
@@ -346,8 +383,8 @@ class SavedBabyPageTests(unittest.TestCase):
             prepared = entry_pose_view(root, COLORS, 0, 0, 0, **options)
             live = entry_pose_view(root, COLORS, 0, 0, 0, live=True, **options)
         self.assertIn('data-ball="13"', prepared)
-        self.assertNotIn('id="baby-live"', live)
-        self.assertEqual(live, prepared)
+        data = live.split('<script type="application/json" id="baby-live">', 1)[1].split("</script>", 1)[0]
+        self.assertEqual(json.loads(data)["balls"][13]["sizeReference"], 0)
 
     def test_a_saved_text_of_which_no_section_reads_draws_the_stock_baby(self):
         with TemporaryDirectory() as folder:
@@ -423,10 +460,9 @@ class SavedBabyDrawingTests(unittest.TestCase):
                            paint["project"]) for paint in form["paintBalls"]],
                          [(1, 40, 80, 0, 1, True), (1, 30, 90, 2, None, False), (0, 35, 100, 0, None, True),
                           (13, 50, 70, 0, 3, True), (1, 20, 120, 0, None, False), (10, 60, 75, 0, 4, True)])
-        # Ball 12 names the hair on color 245 and is drawn plain. Added ball 15, which does so too, is not drawn and
-        # keeps its place on the head. Ball 16, of group 1, is not drawn and has none.
+        # Balls 12 and 15 name the hair on color 245 and are drawn plain. Ball 16 is in group 1.
         self.assertEqual([(ball["diameter"], ball["shown"]) for ball in form["balls"][12:]],
-                         [(16, True), (24, True), (12, True), (0, False), (0, False)])
+                         [(16, True), (24, True), (12, True), (20, True), (0, False)])
         self.assertEqual(form["attached"], {"13": [1, 0, -22, 2], "14": [10, 8, 0, -4], "15": [1, 4, 8, 10]})
         self.assertEqual((form["balls"][0]["outline"], form["balls"][13]["fuzz"], form["balls"][14]["outline"]),
                          (3, 2, 1))
@@ -493,6 +529,52 @@ class SavedBabyDrawingTests(unittest.TestCase):
                 with self.subTest(yaw=yaw, group=name):
                     compare_frame(self, drawing, frames_of(view)[name])
         self.assertNotEqual(ET.tostring(frames_of(turned)["entry-reference-0"]), ET.tostring(group))
+
+    def test_a_tuft_with_a_negative_radius_offset_matches_the_prepared_pose(self):
+        tuft = b"1, 0, -22, 2, 66, 244, 0, 2, 0, -1, 24, 8, 0, 0"
+        style = SAVED.replace(tuft, b"1, 0, -22, 2, 66, 244, 0, 2, 0, -1, -3, 8, 0, 0, 0")
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            write_saved_baby(root)
+            options = {"room_pose": True, "interactive": True, "saved_appearance": style}
+            prepared = entry_pose_view(root, COLORS, 0, 0, 0, **options)
+            live = entry_pose_view(root, COLORS, 0, 0, 0, live=True, **options)
+        form = live_form(self, prepared, live)
+        self.assertEqual(form["balls"][13]["sizeReference"], 0)
+        compare_frame(self, live_drawings(form, ["0"])[0], frames_of(prepared)["entry-reference-0"])
+
+    def test_a_strand_with_a_missing_bitmap_and_a_plain_color_both_show_the_saved_fill(self):
+        # Move ball 15 out from behind the head so it contributes visible pixels.
+        style = SAVED.replace(b"1, 4, 8, 10, 245", b"1, 92, 8, 10, 245").replace(b"hair.bmp", b"absent.bmp")
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            write_saved_baby(root)
+            options = {"room_pose": True, "interactive": True, "saved_appearance": style}
+            prepared = entry_pose_view(root, COLORS, 0, 0, 0, **options)
+            live = entry_pose_view(root, COLORS, 0, 0, 0, live=True, **options)
+        form = live_form(self, prepared, live)
+        group = frames_of(prepared)["entry-reference-0"]
+        for index, fill in ((13, 66), (15, 245)):
+            ball = next(item for item in primitives(group) if item.get("data-ball") == str(index))
+            self.assertEqual({COLORS.index(path.get("fill")) for path in ball.iter("path")}, {fill})
+            self.assertIsNone(form["balls"][index]["texture"])
+        compare_frame(self, live_drawings(form, ["0"])[0], group)
+
+    def test_the_head_and_its_tuft_can_turn_without_turning_their_textures(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            write_saved_baby(root)
+            options = {"room_pose": True, "interactive": True, "saved_appearance": SAVED}
+            moving = entry_pose_view(root, COLORS, 0, 0, 0, entry_rotation=30, **options)
+            options["saved_appearance"] += b"[No Texture Rotate]\n1\n13\n"
+            prepared = entry_pose_view(root, COLORS, 0, 0, 0, entry_rotation=30, **options)
+            live = entry_pose_view(root, COLORS, 0, 0, 0, live=True, **options)
+        form = live_form(self, prepared, live)
+        self.assertEqual(form["fixedTextures"], [1, 13])
+        group = "entry-reference-0"
+        expected = frames_of(prepared)[group]
+        self.assertNotEqual(ET.tostring(expected), ET.tostring(frames_of(moving)[group]))
+        compare_frame(self, live_drawings(form, ["0"], yaw=30)[0], expected)
 
     def test_a_saved_babys_head_turns_within_its_own_limits_with_its_textures_and_paint_balls(self):
         with TemporaryDirectory() as folder, patch("tests.babyz.test_baby_drawing.MASTER", MASTER + HEAD):

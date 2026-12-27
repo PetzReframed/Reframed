@@ -368,8 +368,15 @@ fn open_root(base:&FsPath,game:&str)->io::Result<Arc<Dir>>{
  let parent=Dir::root(base)?;let root=parent.child("resources")?.child(game)?;
  let (probe,file)=Stage::new(&root)?;drop(file);drop(probe);Ok(root)
 }
+fn game_folders(game:&str)->io::Result<&'static [(&'static str,&'static str,&'static str)]>{
+ match game{
+  "petz"=>Ok(PETZ),
+  "oddballz"=>Ok(ODD),
+  other=>Err(io::Error::new(io::ErrorKind::InvalidInput,format!("Desktop resources are not configured for {other}"))),
+ }
+}
 fn folders(root:&Arc<Dir>,game:&str)->io::Result<BTreeMap<&'static str,(Arc<Dir>,&'static str)>>{
- (if game=="petz"{PETZ}else{ODD}).iter().map(|&(id,name,ext)|Ok((id,(root.child(name)?,ext)))).collect()
+ game_folders(game)?.iter().map(|&(id,name,ext)|Ok((id,(root.child(name)?,ext)))).collect()
 }
 fn lock_store(s:&Store)->io::Result<File>{
  let file=match s.root.create(LOCK){
@@ -383,7 +390,7 @@ fn inherit_read_only_install(base:&FsPath,game:&str,to:&Arc<Dir>,destination:&BT
  };
  let source_times=read_directory_times(&source)?;
  let mut times=read_directory_times(to)?;
- for &(id,physical,ext) in if game=="petz"{PETZ}else{ODD}{
+ for &(id,physical,ext) in game_folders(game)?{
   let dir=match source.existing(physical){
    Ok(dir)=>dir,Err(e) if e.kind()==io::ErrorKind::NotFound=>continue,Err(e)=>return Err(e.into())
   };

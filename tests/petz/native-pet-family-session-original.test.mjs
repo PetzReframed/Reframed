@@ -21,6 +21,7 @@ import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web
 import {constructNativePetzInfo} from '../../web/petz/native-petz-info-construction.js';
 import {createNativePetzInfoDestruction} from '../../web/petz/native-petz-info-destruction.js';
 import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
+import {nativeLoadInfoRows} from '../../web/petz/native-breed-load-info.js';
 
 // Observation of a family session: the generated pregnancy (test female cat
 // mother) is restored, delivered through ordinary updates, and the mother and
@@ -107,13 +108,14 @@ async function relaunchFamily(context,family,resources,day){let messages=null,su
    async function finish(task){let step=task.next(),count=0;while(!step.done){assert.ok(++count<=12,'bounded native writes per operation');written.push(step.value.relativePath);const now=world.nextUnixTime();assert.equal(inspectPetAppearance(step.value.bytes).payloadChecksumVerified,true);if(![MOTHER_FILE,FATHER_FILE].includes(step.value.relativePath))savedChildren.set(step.value.relativePath,{bytes:step.value.bytes.slice(),savedAt:now});if(step.value.relativePath===MOTHER_FILE)saved={bytes:step.value.bytes.slice(),savedAt:now};filesystem.mountFile({path:'C:\\Petz5'+step.value.relativePath,bytes:step.value.bytes,stat:{mtime:now,ctime:now}});step=task.next(true);}return step.value;}
    const update=createNativeWorldUpdate(shell,world);let ticks=0;
    const live=a=>{try{heap.bytes(a);return true;}catch{return false;}},destruction=createNativePetDestruction(world);
-   while(ticks<8&&live(mother)&&(mother.execution.field4bd0!==-1||world.global66a810.field4.fieldc!==nursery.room)){await finish(update.updateTask());ticks++;}
+   while(ticks<8&&live(mother)&&mother.execution.field4bd0!==-1){await finish(update.updateTask());ticks++;}
    const pets=()=>heap.pointerWords(world.global66a810.field4c).slice(0,world.global66a810.field50).filter(a=>a&&isNativeBreedVtable(a.execution?.field0));
-   const childInfoTokens=new Set(slots.filter(c=>c!==null&&c!==0).map(c=>heap.token(c)));
+   const present=slots.filter(c=>c!==null&&c!==0),childInfoTokens=new Set(present.map(c=>heap.token(c)));
    const children=pets().filter(a=>childInfoTokens.has(heap.token(a.execution.field4b64)));
    const noticeBytes=new Uint8Array(28),notices=[];while(messages.hostServices.peekMessageA(noticeBytes,null,0,0,1))notices.push(new DataView(noticeBytes.buffer).getUint32(4,true));
    const after=live(mother)?[...Array(n)].map((_,i)=>info['field'+(0x5bc10+i*16).toString(16)]):[];
-   summary={day,ages,restorationUpdates:ticks,motherLive:live(mother),children:children.map(a=>({name:(b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))))(heap.bytes(a.execution.field4b64.field5bbb4.field8)),info:heap.token(a.execution.field4b64),actor:heap.token(a),newborn:a.execution.flag4917,mother:a.execution.field4902&65535,age:age(a.execution.field4b64),characterId:a.execution.field3694,guid:[...heap.bytes(a.execution.field4b64.field5bbb4,0x1c,16)]})),remainingSlots:after.filter(c=>c!==null&&c!==0).length,independent:notices.includes(0x864),notices:notices.map(x=>'0x'+x.toString(16)),written:[...written]};
+   const rows=nativeLoadInfoRows(world.global66aa00),idOf=c=>rows[Array.from({length:world.global66aa04},(_,i)=>i).find(i=>heap.token(heap.readPointer(world.global66aa10,i*16+12))===heap.token(c))].field0&65535;
+   summary={day,ages,restorationUpdates:ticks,motherLive:live(mother),children:present.map(c=>{const a=children.find(p=>heap.token(p.execution.field4b64)===heap.token(c));return{name:(b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))))(heap.bytes(c.field5bbb4.field8)),info:heap.token(c),actor:a?heap.token(a):0,newborn:a?a.execution.flag4917:0,mother:a?a.execution.field4902&65535:65535,age:age(c),characterId:a?a.execution.field3694:idOf(c),guid:[...heap.bytes(c.field5bbb4,0x1c,16)]};}),remainingSlots:after.filter(c=>c!==null&&c!==0).length,independent:notices.includes(0x864),notices:notices.map(x=>'0x'+x.toString(16)),written:[...written]};
    for(const child of children)if(live(child))await finish(destruction.deletePetTask(child,1));if(live(mother))await finish(destruction.deletePetTask(mother,1));
    for(const a of pets())if(a!==owners.actor&&live(a))await finish(destruction.deletePetTask(a,1));
    world.assignWorldSceneReference(world.global66a810.field14,area);await finish(update.transitionOrPauseTask());

@@ -1,6 +1,6 @@
 # A moving compact Incubator could miss a click on its visible egg
 
-[Oddballz bugs](../../README.md#bugs)
+[Documentation](../../../README.md) | [Oddballz](../../README.md) | [Bugs](../../README.md#bugs)
 
 The original Shelf publishes egg slot rectangles as it draws them at `1150:4b86`. Pickup at `1150:2a7b` searches those rectangles. The compact playpen instead calculated slot coordinates from the latest Shelf position when the player pressed the mouse button. After a throw, the Shelf could coast more than an egg’s width between the last paint and the next input update.
 

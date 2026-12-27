@@ -1,8 +1,10 @@
 import {createBrowserLanguageSettings} from './browser-language-settings.js';
 import {createBrowserI18n} from '../shared/browser-i18n.js';
+import {suppressBrowserContextMenu} from '../shared/browser-game-page.js';
 import {loadUiConfiguration} from '../shared/ui-availability.js';
 import {loadBrowserHelpMenu} from './browser-help-content.js';
 import {loadIntroPages,notifyPetzUpdateFeed} from './browser-intro-pages.js';
+suppressBrowserContextMenu(window);
 export let applicationSession=null;
 let languageStorage=null;try{languageStorage=window.localStorage;}catch{}
 const language=createBrowserLanguageSettings({storage:languageStorage}),i18n=createBrowserI18n({locale:language.locale});

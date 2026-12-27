@@ -80,6 +80,10 @@ class InstalledMusicGoalTests(unittest.TestCase):
         self.assertEqual(self.at(0x530950, 0x53095a, 0x530960, 0x530965, 0x530f37),
                          [("push", "2"), ("call", "dword ptr [edx + 0x238]"), ("cmp", "eax, 0x2f"),
                           ("cmp", "dword ptr [ebp - 0x2c], 0x11"), ("call", "dword ptr [edx + 0x8b8]")])
+        # An unfamiliar sprite is handled before the music, with only the event 38 camera check in between.
+        self.assertEqual(self.at(0x530ecf, 0x530ed5, 0x530ed9, 0x530f10),
+                         [("call", "dword ptr [edx + 0x8c0]"), ("cmp", "dword ptr [ebp - 0x2c], 0x26"),
+                          ("jne", "0x530f06"), ("je", "0x530f3d")])
         # EventMusic calls DeleteAllGoalsBeyondIndex(-1, 0) when the active goal's priority lies below 100 and the baby
         # is awake.
         self.assertEqual(self.at(0x5326c3, 0x5326d1, 0x5326e0, 0x5326e2, 0x5326f8),
@@ -127,9 +131,13 @@ class InstalledMusicGoalTests(unittest.TestCase):
         # The Record Player's InitToyExtraCode, slot +0x3e8, sets adjectives 2, 6 to 10, 19, 23, 24 and 26 with
         # SetAdjValue, slot +0x23c, and leaves adjectives 0 and 34 alone.
         code = list(self.decoder.disasm(self.read(0x639d9b, 0xd1), 0x639d9b))
-        self.assertEqual([int(code[index - 4].op_str, 0) for index, instruction in enumerate(code)
+        self.assertEqual([(int(code[index - 4].op_str, 0), int(code[index - 5].op_str, 0))
+                          for index, instruction in enumerate(code)
                           if (instruction.mnemonic, instruction.op_str) == ("call", "dword ptr [edx + 0x23c]")],
-                         [2, 6, 7, 8, 9, 10, 19, 23, 24, 26])
+                         [(2, 47), (6, 5), (7, 8), (8, 100), (9, 50), (10, 50), (19, 10), (23, 10), (24, 10), (26, 10)])
+        # SetUsed clears the holder through SetGrabbing when a baby swats the player in the room.
+        self.assertEqual([self.slot(RECORD_PLAYER_VTABLE, offset) for offset in (0x354, 0x290)], [0x638e2e, 0x642b58])
+        self.assertEqual(self.at(0x638fcc), [("call", "dword ptr [edx + 0x290]")])
         # HandleEvents calls EventMusicalInstrument only for a sprite whose adjective 34 is above 0. Goal 22 refuses a
         # sprite whose adjective 34 is not, and goal 23 one whose adjective 34 is. Goal 4 refuses a sprite whose
         # adjective 0 is 4 or 5 before it asks AmIOKToDoStuff.
@@ -200,6 +208,10 @@ class InstalledMusicGoalTests(unittest.TestCase):
         # GetOtherChrzSprites and GetActiveGoalToken. GetIsBaby precedes the goal test.
         self.assertEqual(self.slot(BABY_VTABLE, 0x508), 0x5da8d6)
         self.assertEqual(self.slot(GOAL_MANAGER_VTABLE, 0xc), 0x5ac5ba)
+        # GetActiveGoalToken returns slot zero even when the stored goal ID is empty.
+        self.assertEqual(self.at(0x5ac5c1, 0x5ac5c3, 0x5ac5cc, 0x5ac5cf, 0x5ac5d4),
+                         [("xor", "eax, eax"), ("imul", "eax, eax, 0x164"), ("mov", "edx, dword ptr [ecx + 0x14]"),
+                          ("add", "eax, edx"), ("ret", "")])
         for step, code in ((10, 0x56ac8d), (12, 0x56b0be), (14, 0x56b26b)):
             case = self.read(0x56b9d3 + step, 1)[0]
             self.assertEqual(self.slot(0x56b99f, 4 * case), code)
@@ -299,10 +311,10 @@ class InstalledMusicGoalTests(unittest.TestCase):
         # the page takes action 2 for.
         poses = {2: 1, 10: 1, 22: 1, 29: 1, 3: 2, 13: 2, 16: 2, 25: 2, 4: 3, 5: 3, 23: 283, 61: 283, 52: 525, 55: 529,
                  9: 36, 11: 36, 12: 36, 14: 36, 7: 262, 31: 262, 59: 262, 27: 356, 41: 356, 50: 356, 58: 356, 42: 433,
-                 46: 433, 47: 473, 64: 473, 66: 473, 53: 516, 54: 521, 35: 650}
+                 46: 433, 47: 473, 64: 473, 65: 473, 66: 473, 53: 516, 54: 521, 35: 650}
         self.assertEqual({state: self.pose_actions(state)[1] for state in poses}, poses)
-        # The lift of the dance's states 22 and 61 is that of states 2 and 23.
-        for state in (22, 61):
+        # The ordinary dance draws on the floor poses. The disco moves all use the standing lift.
+        for state in (22, 61, 64, 65, 66):
             self.assertEqual(self.pose_actions(state)[0], self.pose_actions(LIFT_STATES[state])[0], state)
 
 

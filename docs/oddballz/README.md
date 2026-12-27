@@ -4,13 +4,14 @@
 
 PF.Magic released Oddballz in 1996. Reframed rebuilds its playpen, creatures and toys from the original program and game files.
 
-For test coverage, see the [game chooser and page](testing/page-and-chooser.md), [creature and playpen components](testing/components.md) and [play with several creatures](testing/several-creatures.md).
+For test coverage, see the [testing overview](testing/README.md), [tests](testing/tests.md), [page checks](testing/page-and-chooser.md), [creature and playpen components](testing/components.md) and [play with several creatures](testing/several-creatures.md).
 
 | Page | Contents |
 | --- | --- |
 | [Oddballz: scope and assets](scope-and-assets.md) | Port scope, assets from the original disk, downloadable eggs and how to import, verify and rebuild `resources/oddballz/`. |
 | [Oddballz: formats and the bundle](formats-and-bundle.md) | Oddballz file formats, their relationship to Petz 5 formats and the bundle the browser loads. |
-| [Oddballz: the page and what it stores](page-and-storage.md) | Game selection, dialogs, the Welcome page, reports and Online Options, Local Files, backups, persistent storage and browser support. |
+| [Oddballz: the page and its dialogs](page-and-dialogs.md) | Phone views, game selection, the Oddballz page, menus, dialogs, the Welcome page, Help, reports, Online Options and browser support. |
+| [Oddballz: storage, Local Files and backups](storage.md) | Desktop egg profiles, File Manager (Songs, Egg Profiles, Palettes, Skinz and Toyz), backups, files for the original game and persistent storage. |
 | [Oddballz: the playpen and the creature](playpen-and-creature-drawing.md) | How the game draws the playpen and its creatures, and how scripts animate them. |
 | [Oddballz: hatching, hands and behaviour](creature-behaviour.md) | Hatching, hand interactions, creature responses from the original program, the creatures' food preferences, transformation coats and natural play. |
 | [Oddballz: the camera and the Pop Box](camera-and-pop-box.md) | Camera and gallery features shared with Petz 5, the Photo window, postcards and the Pop Box panel. |
@@ -73,3 +74,5 @@ For test coverage, see the [game chooser and page](testing/page-and-chooser.md),
 | [A replacement touch could cancel a creature’s funnel release](bugs/port/quick-touch-regrab-cancelled-funnel-release.md) | A new second-finger press could arrive before the original two-sample release completed. |
 | [A stationary touch could lift a creature through Help](bugs/port/stationary-touch-lift-through-help.md) | The hold timer could generate a playpen press after an article covered the finger. |
 | [The hand could return to rest before the hatch response](bugs/port/cat-input-update-order.md) | The Cat’s hand, Brain, Gravitron and food updates ran in a different order. |
+| [Desktop icons used a different frame from Petz](bugs/port/desktop-icon-frame.md) | Desktop shortcuts enlarged the unframed 32-pixel browser icon instead of using the yellow-framed icon. |
+| [Fitted phone views need space above the funnel](bugs/port/fitted-phone-view-funnel-clearance.md) | Fitting the 375 by 300 minimum playpen placed the Shelf against the top edge without room for funnel returns. |

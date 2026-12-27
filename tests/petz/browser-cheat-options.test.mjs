@@ -29,6 +29,14 @@ test('default Toyz protection only accepts an explicit boolean and saves with in
  assert.deepEqual(f.calls,['enter',['inventory',command],'commit','leave']);
 });
 
+test('Always unlock all Toyz only accepts an explicit boolean and saves with inventory changes',async()=>{
+ const f=fixture(),command={action:'set-unlock-all',enabled:false};
+ assert.equal(browserCheatControlKey(command.action),'menu.options.cheat_options.unlock_toys.all');
+ for(const invalid of [{enabled:1},{enabled:undefined},{toyId:'entry'}])assert.throws(()=>f.api.apply({...command,...invalid}),TypeError);
+ await f.api.apply(command);
+ assert.deepEqual(f.calls,['enter',['inventory',command],'commit','leave']);
+});
+
 test('Lock All saves once through the Toy Case action without accepting a target',async()=>{
  const f=fixture(),command={action:'lock-toys'};
  assert.equal(browserCheatControlKey(command.action),'menu.options.cheat_options.unlock_toys.lock_all');

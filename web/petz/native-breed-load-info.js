@@ -21,8 +21,21 @@ const rowsCache=new WeakMap(),infoCache=new WeakMap();
 // A custom item has its own catalog and save identity. Keep selector behavior
 // and the internal filmstrip and clothing names from the verified template.
 const itemAliases=new WeakMap();
-export function registerNativeItemAlias(module,template,id,name){
-  itemAliases.set(module,{template,id,name});
+export function registerNativeItemAlias(module,template,id,name,sprayEffect){
+  itemAliases.set(module,{template,id,name,sprayEffect});
+}
+export function nativeItemAlias(module){
+  return itemAliases.get(module)??null;
+}
+export function nativeToySprayEffect(actor){
+  return itemAliases.get(actor.execution.field4?.field10)?.sprayEffect;
+}
+// A dispenser's class belongs to the template, but selector 1 must use the
+// same file as selector 0. The Small library retains the actual download.
+export function nativeToyDispenserPath(actor){
+  const s=actor.execution;
+  if(itemAliases.has(s.field4?.field10))return string(s.field3896);
+  return '\\Resource\\'+s.field0.module.container.replaceAll('/','\\');
 }
 function backing(value){const result=value instanceof Uint8Array?value:value?.backing;if(!(result instanceof Uint8Array))fail('byte backing');return result;}
 function ansi(value){
@@ -138,7 +151,10 @@ export function createNativeBreedLoadInfo(world,explicitHeap=null,adaptRecordId=
       const alias=type===2&&itemAliases.get(module);
       if(adaptRecordId!==null)info.field0=adaptRecordId(alias?.template??module,0,resource.subarray(4,36),info.field0);
       if(alias){
-        if(count!==1)return done(false);
+        // The registry permits a second record for reviewed dispensers.
+        // Only the primary gets a custom ID. The child keeps its template
+        // type and name and is resolved by the alias path and selector.
+        if(count>2)return done(false);
         info.field0=alias.id;
         strcpy(info.field2,alias.name);strcpy(info.field102,alias.name);strcpy(info.field330,alias.name);
       }
@@ -159,7 +175,7 @@ export function createNativeBreedLoadInfo(world,explicitHeap=null,adaptRecordId=
       append(vector,info,heap);
       for(let index=1;index<data.getInt32(0,true);index++){
         const offset=4+index*72;
-        const originalId=data.getInt32(offset+64,true),id=adaptRecordId===null?originalId:adaptRecordId(module,index,resource.subarray(offset,offset+32),originalId);
+        const originalId=data.getInt32(offset+64,true),id=adaptRecordId===null?originalId:adaptRecordId(alias?.template??module,index,resource.subarray(offset,offset+32),originalId);
         variant(info,resource.subarray(offset+32),id,data.getInt32(offset+68,true));
         append(vector,info,heap);
       }

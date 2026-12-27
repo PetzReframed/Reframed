@@ -14,8 +14,9 @@ from server.petz.assets import PeFile
 from server.petz.scp import ScpFile, command_table
 from tests.petz.fixtures.resource_pe import resource_pe
 from tests.shared.scp_fixture import END, SEQUENCE, START, descriptors, fixture as script_fixture
+from tools.babyz.pose_preview import interrupted_lift, transition_pickups
 from tools.babyz.entry_animation import (CHAIR_GROUPS, CRIB_GROUPS, IDLE_GROUPS, LANDING_STATES, LIFT_STATES,
-                                         PLANNER_STATES, WALK_LIFT, WALK_STATE, entry_animation, held_motion_prefix,
+                                         PLANNER_STATES, STAND_ACTIONS, WALK_LIFT, WALK_STATE, entry_animation, held_motion_prefix,
                                          transition_action)
 
 # (action, script count, start state, end state, transition flag, script). A two-script action reads the
@@ -110,19 +111,37 @@ def house_actions():
     # Other actions share these lifts while crawling, walking, playing and dancing.
     by_state = {start: action for _, action, start, end, *_ in IDLE_GROUPS if end == 6}
     by_state.update({3: repickup, 23: lifts[WALK_LIFT]})
+    by_state.update({start: action for _, action, start, end, *_ in (*CRIB_GROUPS, *CHAIR_GROUPS) if end == 6})
+    by_state.update({start: action for action, start, end in STAND_ACTIONS if end == 6})
     yield WALK_STATE, 1, lifts[WALK_LIFT]
+    yield 47, 1, by_state[47]
     for state, base in LIFT_STATES.items():
         yield state, 1, by_state[base]
 
 
 class GoalPlannerFrameTests(unittest.TestCase):
+    def test_a_second_lift_uses_the_nearer_state_and_favors_held_at_the_midpoint(self):
+        for length, early in ((20, 9), (21, 10), (23, 11), (26, 12)):
+            choices = [interrupted_lift(54, 17, shown, length) for shown in range(1, length + 1)]
+            self.assertEqual(choices, [54] * early + [17] * (length - early))
+
+    def test_a_pickup_can_switch_between_lifts_in_either_direction(self):
+        groups = {"sit": {"states": (4, 6)}, "low": {"states": (2, 6)}, "back": {"states": (23, 6)},
+                  "take": {"states": (7, 9)}, "return": {"states": (9, 7)}, "fall": {"states": (33, 48)},
+                  "stay": {"states": (7, 4)}, "held": {"states": (62, 6)}}
+        self.assertEqual(transition_pickups(groups, "default"), {
+            "sit": ("sit", "default"), "low": ("low", "default"), "back": ("back", "default"),
+            "take": ("sit", "low"), "return": ("low", "sit"), "fall": ("default", "back")})
+        del groups["back"]
+        self.assertNotIn("fall", transition_pickups(groups, "default"))
+
     def test_generated_actions_match_the_core_pose_selector(self):
         # GetNearestActionForCorePose (0x5942ad), checked independently by check_original_pickups.
         sitting = {2: 1, 3: 2, 4: 3, 24: 2}
         lifts = {17: (3, 6, 16, 24, 30, 52, 55, 62),
-                 18: (4, 5, 17, 18, 19, 20, 21, 28, 40, 53),
-                 54: (2, 10, 22, 29, 38, 39),
-                 290: (23, 26, 49, 61), 429: (27, 50), 442: (42,)}
+                 18: (4, 5, 7, 8, 17, 18, 19, 20, 21, 28, 31, 40, 53, 59),
+                 54: (2, 9, 10, 11, 12, 14, 22, 29, 37, 38, 39, 54),
+                 290: (23, 26, 48, 49, 61), 429: (27, 41, 50, 58), 442: (42, 43, 44, 45, 46), 502: (47, 64, 65, 66)}
         wanted = {(state, 0, action) for state, action in sitting.items()}
         wanted.update((state, 1, action) for action, states in lifts.items() for state in states)
         self.assertEqual(set(house_actions()), wanted)

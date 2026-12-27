@@ -308,6 +308,26 @@ test("default indexed tile drawing writes native bottom-up pixels and retains th
   assert.equal(f.cache.field0[0].fieldc, null);
 });
 
+test("a pet and a garment can share a bitmap name without sharing reversed rows", () => {
+  const tile = Uint8Array.of(10, 11, 12, 13, 20, 21, 22, 23, 30, 31, 32, 33);
+  const f = fixture(4, 8, 4, 3, tile);
+  delete f.world.drawNativeBitmap;
+  f.world.compareNativeTexturePaths = () => 0;
+  const make = () => f.owners.constructSource(createNativeTextureStorage(new Uint8Array(0x144)), null,
+    new TextEncoder().encode("Coat.bmp\0"), 4, 8, 1, -1, true);
+  const coat = make(), copy = make();
+  assert.equal(coat.field134, copy.field134);
+  const live = f.owners.lockPixels(coat), clothing = f.owners.lockPixels(f.texture);
+  for (let row = 0; row < 8; row++) {
+    const expected = tile.subarray(row % 3 * 4, row % 3 * 4 + 4);
+    assert.deepEqual(live.subarray(row * 4, row * 4 + 4), expected);
+    assert.deepEqual(clothing.subarray((7 - row) * 4, (8 - row) * 4), expected);
+  }
+  f.owners.unlockPixels(coat);
+  f.owners.unlockPixels(f.texture);
+  for (const texture of [copy, coat, f.texture]) f.owners.destroy(texture);
+});
+
 test("a 24-pixel garment pattern fills the partial right and bottom tiles of a 256-pixel texture", () => {
   const tile = Uint8Array.from({ length: 24 * 24 }, (_, i) => i % 251);
   const f = fixture(256, 256, 24, 24, tile);

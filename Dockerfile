@@ -58,9 +58,10 @@ CMD ["python", "-m", "deploy.server", "--assets-dir", "/app/assets", "--web-rele
 # writable by it.
 FROM node:26-bookworm-slim AS pet-picture
 ENV REHOMING_DIR=/rehoming PICTURES_DIR=/pictures
-WORKDIR /app
+# Create /app with the other directories so WORKDIR needs no separate directory layer.
 RUN groupadd --gid 10001 petz && useradd --uid 10001 --gid petz --no-create-home petz \
-    && mkdir -p /pictures /cache && chown petz:petz /pictures /cache && chmod 0755 /pictures /cache
+    && mkdir -p /app /pictures /cache && chown petz:petz /pictures /cache && chmod 0755 /pictures /cache
+WORKDIR /app
 COPY web/ web/
 COPY tools/petz/pet_picture/ tools/petz/pet_picture/
 USER 10001:10001
@@ -79,7 +80,8 @@ RUN --mount=type=bind,from=runtime_assets,source=/assets,target=/check/assets \
     && node tools/shared/http_brotli.mjs --root /check/assets/help --out /check/http-compression/help --verify \
     && node tools/shared/http_brotli.mjs --root /check/assets/backyard-ants --out /check/http-compression/backyard-ants --verify \
     && if [ -d /check/http-compression/oddballz ]; then node tools/shared/http_brotli.mjs --root /check/assets/oddballz/bundle --out /check/http-compression/oddballz --verify; fi \
-    && if [ -d /check/assets/babyz ]; then node tools/shared/http_brotli.mjs --root /check/assets/babyz --out /check/http-compression/babyz --verify; fi \
+    && if [ -f /check/assets/babyz/index.html ]; then node tools/shared/http_brotli.mjs --root /check/assets/babyz --out /check/http-compression/babyz --verify; fi \
+    && if [ -d /check/assets/babyz/bundle ]; then node tools/shared/http_brotli.mjs --root /check/assets/babyz/bundle --out /check/http-compression/babyz-bundle --verify; fi \
     && echo verified > /check/brotli-verified
 
 # Prepared original resources enter only through an explicitly supplied context.
@@ -88,7 +90,7 @@ COPY --link --from=runtime_assets /assets/ /app/assets/
 COPY --link --from=runtime_assets /http-compression/ /app/asset-compression/
 COPY --from=asset-brotli-check /check/brotli-verified /app/asset-compression-brotli-verified
 RUN python -c "from pathlib import Path; from server.petz.runtime_assets import load_runtime_assets; from deploy.compression import CompressionIndex; load_runtime_assets(Path('/app/assets')); CompressionIndex(Path('/app/assets/native-application'), Path('/app/asset-compression'), 'bundle'); CompressionIndex(Path('/app/assets/help'), Path('/app/asset-compression/help'), 'help'); CompressionIndex(Path('/app/assets/backyard-ants'), Path('/app/asset-compression/backyard-ants'), 'ant-model'); odd=Path('/app/asset-compression/oddballz'); CompressionIndex(Path('/app/assets/oddballz/bundle'), odd, 'oddballz') if odd.exists() else None"
-RUN python -c "from pathlib import Path; from deploy.compression import CompressionIndex; house=Path('/app/assets/babyz'); CompressionIndex(house, Path('/app/asset-compression/babyz'), 'babyz') if house.exists() else None"
+RUN python -c "from pathlib import Path; from deploy.compression import CompressionIndex; house=Path('/app/assets/babyz'); CompressionIndex(house, Path('/app/asset-compression/babyz'), 'babyz') if (house / 'index.html').is_file() else None; bundle=Path('/app/assets/babyz/bundle'); CompressionIndex(bundle, Path('/app/asset-compression/babyz-bundle'), 'babyz-bundle') if bundle.is_dir() else None"
 CMD ["python", "-m", "deploy.server", "--assets-dir", "/app/assets", "--web-release-dir", "/app/web-release", "--engine-compression-dir", "/app/web-compression", "--release-cache-dir", "/data/engine-releases", "--asset-compression-dir", "/app/asset-compression", "--bind", "0.0.0.0", "--port", "8081"]
 
 # The published game includes its validated runtime assets.

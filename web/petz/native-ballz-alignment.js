@@ -1,4 +1,4 @@
-import { nativeBallzDwords } from './native-ballz-storage.js';
+import { readNativeBallzDword } from './native-ballz-storage.js';
 import { createNativeRawFrameCache } from './native-raw-frame-cache.js';
 import { createNativeRawFrameRelease } from './native-raw-frame-release.js';
 
@@ -51,8 +51,8 @@ export function createNativeBallzAlignment(world) {
       if(cursor===receiver)missing();
     }
     let current=node(receiver);
-    const first=signed(current.field158),headings=nativeBallzDwords(current.field144);
-    if(signed(cell(headings,(frame-first)|0))===9998){
+    const first=signed(current.field158);
+    if(signed(readNativeBallzDword(current.field144,(frame-first)|0,cell))===9998){
       if(world?.acquireRawFrame===undefined)createNativeRawFrameCache(actor,world).acquire(receiver,frame);
       else call('acquireRawFrame',receiver,frame);
       cursor=receiver;
@@ -71,15 +71,15 @@ export function createNativeBallzAlignment(world) {
         const start=signed(current.field158),headerMemory=current.field164;
         const localIndex=(frame-start)|0;
         const header=record(call('lockRawFrameMemory',headerMemory,false,false));
-        const groupIndex=signed(cell(nativeBallzDwords(current.field138),localIndex));
+        const groupIndex=signed(readNativeBallzDword(current.field138,localIndex,cell));
         const group=cell(header.field496,groupIndex);
         call('unlockRawFrameMemory',group);
         call('unlockRawFrameMemory',current.field164);
       }
     }
     current=node(receiver);
-    const finalFirst=signed(current.field158),finalHeadings=nativeBallzDwords(current.field144);
-    const heading=signed(cell(finalHeadings,(frame-finalFirst)|0));
+    const finalFirst=signed(current.field158);
+    const heading=signed(readNativeBallzDword(current.field144,(frame-finalFirst)|0,cell));
     return heading===9999?0:heading;
   }
   return Object.freeze({getFrameUpdateAlignment,hostServices:Object.freeze({getFrameUpdateAlignment})});

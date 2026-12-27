@@ -1,4 +1,4 @@
-"""Player-facing changelog, assembled from one JSON file per calendar date."""
+"""Player-facing changelog, assembled from dated JSON files (YYYY-MM-DD.json or YYYY-MM-DD-pr-<number>.json)."""
 from __future__ import annotations
 
 import datetime
@@ -14,6 +14,7 @@ GAME_ROUTES = {'petz': '/content/changelog.json', 'oddballz': '/oddballz/content
 ROOT = WEB_ROOT / GAME_FOLDERS['petz']
 TYPES = ('add', 'fix', 'tweak', 'remove')
 MAX_TEXT = 1000
+FILENAME_PATTERN = re.compile(r'^(?P<date>\d{4}-\d{2}-\d{2})(?:-pr-(?P<pr>[1-9]\d*))?\.json$')
 
 
 class ChangelogError(ValueError):
@@ -30,6 +31,17 @@ def valid_date(value):
     return True
 
 
+def parse_filename(name):
+    """Return (YYYY-MM-DD, pr_number_or_None) for a dated changelog filename."""
+    if not isinstance(name, str):
+        raise ChangelogError(f'{name}: use YYYY-MM-DD.json or YYYY-MM-DD-pr-<number>.json with a valid calendar date.')
+    match = FILENAME_PATTERN.fullmatch(name)
+    if not match or not valid_date(match.group('date')):
+        raise ChangelogError(f'{name}: use YYYY-MM-DD.json or YYYY-MM-DD-pr-<number>.json with a valid calendar date.')
+    pr = match.group('pr')
+    return match.group('date'), (int(pr) if pr is not None else None)
+
+
 def unique_object(pairs):
     result = {}
     for key, value in pairs:
@@ -40,14 +52,13 @@ def unique_object(pairs):
 
 
 def parse_day(name, text):
-    """The filename supplies the date; dates and version numbers are not repeated inside."""
-    if not isinstance(name, str) or not name.endswith('.json') or not valid_date(name[:-5]):
-        raise ChangelogError(f'{name}: use YYYY-MM-DD.json with a valid calendar date.')
+    """The filename supplies the date (and optional PR number); dates and version numbers are not repeated inside."""
+    date, _ = parse_filename(name)
     try:
         data = json.loads(text, object_pairs_hook=unique_object)
     except (ValueError, UnicodeError) as error:
         raise ChangelogError(f'{name}: invalid JSON ({error}).') from error
-    # A day's file is its changes and nothing else: no summary (dropped from the format), version or bump.
+    # A changelog file is its changes and nothing else: no summary (dropped from the format), version or bump.
     if not isinstance(data, dict) or set(data) != {'changes'}:
         raise ChangelogError(f'{name}: needs exactly changes; no summary, version or bump.')
     if not isinstance(data['changes'], list) or not data['changes']:
@@ -64,7 +75,7 @@ def parse_day(name, text):
             raise ChangelogError(f'{name}: duplicate change {i}.')
         seen.add(key)
         changes.append(item)
-    return {'date': name[:-5], 'changes': changes}
+    return {'date': date, 'changes': changes}
 
 
 def game_root(game, web_root=WEB_ROOT):
@@ -77,18 +88,36 @@ def read_changelog(directory=ROOT):
     directory = Path(directory)
     if not directory.is_dir() or directory.is_symlink():
         raise ChangelogError(f'{directory}: changelog folder is missing or is a symlink.')
-    entries = []
-    for path in sorted(directory.iterdir(), reverse=True):
+    by_date = {}
+    seen_prs = {}
+    for path in sorted(directory.iterdir()):
         if path.name in ('README.md', 'AGENTS.md'):
             continue
         if path.is_symlink() or not path.is_file():
             raise ChangelogError(f'{path.name}: expected a regular dated JSON file.')
+        date, pr = parse_filename(path.name)
+        if pr is not None:
+            if pr in seen_prs:
+                raise ChangelogError(f'{path.name}: duplicate pull request number {pr} (already in {seen_prs[pr]}).')
+            seen_prs[pr] = path.name
         try:
-            entries.append(parse_day(path.name, path.read_text(encoding='utf-8')))
+            parsed = parse_day(path.name, path.read_text(encoding='utf-8'))
         except OSError as error:
             raise ChangelogError(f'{path.name}: could not read changelog.') from error
-    if not entries:
+        by_date.setdefault(date, []).append((pr is not None, pr or 0, path.name, parsed['changes']))
+    if not by_date:
         raise ChangelogError(f'{directory}: no dated changelog entries.')
+    entries = []
+    for date in sorted(by_date, reverse=True):
+        changes, seen = [], set()
+        for _, _, name, file_changes in sorted(by_date[date]):
+            for item in file_changes:
+                key = item['type'], item['message']
+                if key in seen:
+                    raise ChangelogError(f'{name}: duplicate change for {date}.')
+                seen.add(key)
+                changes.append(item)
+        entries.append({'date': date, 'changes': changes})
     return entries
 
 

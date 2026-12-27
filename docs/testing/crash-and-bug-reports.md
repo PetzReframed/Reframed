@@ -218,7 +218,7 @@ native pet, and its canvas capture is not a further check of the game's screensh
 ## Bug reports (Help > Report a Bug...)
 
 What was built is described in [the Help menu](../petz/interface/help-and-profile.md#help-menu) and
-[deployment settings](../setup/deployment-settings.md#bug-reports). The
+[deployment settings](../setup/deployment-menus-and-routes.md#bug-reports). The
 first line of a crash report is "Petz Reframed error report"; the server still
 accepts the former "Petz5Reframed error report". The crash tests and checks now
 use the new line, and one store test sends the former one.
@@ -391,7 +391,7 @@ python -m tests.petz.check_browser_recovered_error --runtime main|worker --out <
 - The bug tracker bot's own test (`tests/test_bot.py` in its repository) reads and posts an `ERR-` report as a
   "Recovered error report".
 
-These checks are written to the rules above; their results are recorded here once they have run. Not covered: the
+Not covered: the
 pose drawing worker's report and the failed asset deferral plan are covered by the unit tests only (no browser check
 makes them happen). Oddballz's calm window has a browser check of its own ([Oddballz reports](#oddballz-reports)).
 
@@ -451,17 +451,17 @@ cd desktop && cargo test --locked --features custom-protocol desktop_rehoming_
   with that origin as `Origin` and without cookies, authorization or forwarded addresses, refuses a stale selection
   (409), another page (403), a non-JSON report (415), a query or another method (404), keeps the upstream status and
   answer, uncached, and refuses an answer over 64 KiB or a redirect (502); selecting the report server does not move
-  Rehome's. The forwarder is mounted for both games (`desktop/src/main.rs`, Rehome's for Petz 5 alone); no Rust test
+  Rehome's. The forwarder is mounted for Petz 5 and Oddballz (`desktop/src/main.rs`, Rehome's for Petz 5 alone); no Rust test
   checks that mounting.
 
-These checks are written to the rules above; their results are recorded here once they have run. Not covered: no
+Not covered: no
 browser check sends a report from the installed desktop game, or from a page of one origin to a server of another
 through the network worker, so a real browser's CORS handling, the desktop WebView's `Origin` on the forwarded
 request and a reverse proxy or CDN in front of the report server are not verified.
 
 ## Oddballz reports
 
-What was built is described in [Oddballz: reports and Online Options](../oddballz/page-and-storage.md#reports-and-online-options).
+What was built is described in [Oddballz: reports and Online Options](../oddballz/page-and-dialogs.md#reports-and-online-options).
 The shared modules moved from `web/petz/` to `web/shared/`; Petz 5's tests above import them from there and keep
 their assertions.
 
@@ -506,6 +506,6 @@ python -m tests.oddballz.check_browser_oddballz_reports --out <new folder>
   online kept as it is ticked, Close closing the window, and Report a Bug... then without Send; a refused bundle
   opening the crash popup, sent.
 
-These checks are written to the rules above; their results are recorded here once they have run. Not covered: the
+Not covered: the
 installed Oddballz sending through the real forwarder (the routes are stand-ins in the Node test), Firefox and Safari,
 and a phone size for Oddballz's windows.

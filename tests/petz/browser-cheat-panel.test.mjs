@@ -76,6 +76,48 @@ test('default Toyz protection follows the saved setting and only disables Lock f
  assert.equal(box.checked,false);f.api.dispose();
 });
 
+test('Always unlock all Toyz greys out Case management settings while checked and restores them when cleared',async()=>{
+ const f=fixture([]),items=[{id:'starter',name:'First',starter:true,unlocked:true},{id:'extra',name:'Second',starter:false,unlocked:true}];
+ const inventory={ready:true,unlockAll:true,keepDefaults:true,items,toys:{available:2,total:2}};
+ f.cheats.snapshot=async()=>({ready:true,inventory});
+ f.cheats.apply=async command=>{
+  f.calls.push(command);
+  if(command.action==='set-unlock-all'){
+   inventory.unlockAll=command.enabled;
+   items[1].unlocked=command.enabled;
+   inventory.toys={available:command.enabled?2:1,total:2};
+  }
+  return f.cheats.snapshot();
+ };
+ await f.api.open('cheat');
+ const all=f.input('Always unlock all Toyz'),keep=f.input('Always keep default Toyz unlocked'),toy=f.input('Toy');
+ assert.equal(all.type,'checkbox');assert.equal(all.checked,true);assert.equal(all.disabled,false);
+ for(const element of [toy,f.button('Unlock'),f.button('Unlock All'),f.button('Lock All'),keep])assert.equal(element.disabled,true);
+ f.button('Unlock All').fire('click');f.button('Lock All').fire('click');keep.fire('change');await settle();
+ assert.deepEqual(f.calls,[]);
+ all.checked=false;all.fire('change');await settle();
+ assert.deepEqual(f.calls,[{action:'set-unlock-all',enabled:false}]);
+ assert.equal(all.checked,false);
+ for(const element of [toy,f.button('Unlock All'),f.button('Lock All'),keep])assert.equal(element.disabled,false);
+ f.choose('Toy','extra');assert.equal(f.button('Unlock').disabled,false);
+ all.checked=true;all.fire('change');await settle();
+ assert.deepEqual(f.calls.at(-1),{action:'set-unlock-all',enabled:true});
+ for(const element of [toy,f.button('Lock'),f.button('Unlock All'),f.button('Lock All'),keep])assert.equal(element.disabled,true);
+ f.cheats.apply=async()=>{throw Error('Busy');};
+ all.checked=false;all.fire('change');await settle();
+ assert.equal(all.checked,true);f.api.dispose();
+});
+
+test('deployments can hide or disable Always unlock all Toyz',async()=>{
+ for(const policy of ['hidden','disabled']){
+  const f=fixture([],{[policy]:[key('unlock_toys.all')]});await f.api.open('cheat');
+  const box=f.input('Always unlock all Toyz');
+  if(policy==='hidden')assert.equal(box,undefined);
+  else{assert.equal(box.disabled,true);box.fire('change');}
+  assert.deepEqual(f.calls,[]);f.api.dispose();
+ }
+});
+
 test('deployments can hide or disable the default Toyz checkbox',async()=>{
  for(const policy of ['hidden','disabled']){
   const f=fixture([],{[policy]:[key('unlock_toys.defaults')]});await f.api.open('cheat');

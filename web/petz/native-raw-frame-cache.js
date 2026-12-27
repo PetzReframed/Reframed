@@ -1,5 +1,5 @@
 import { nativeRawFrameOffsetReader, nativeRawFrameStorageData } from "./native-raw-frame-storage.js";
-import { nativeBallzDwords } from "./native-ballz-storage.js";
+import { readNativeBallzDword } from "./native-ballz-storage.js";
 import { nativeRuntimeMemoryFor } from "../shared/native-runtime-memory.js";
 // XBallzData::GetRawFramePtr, 451f80..452572 (1522 bytes), read-only x86.
 // Petz 5.exe: 8679424 bytes, SHA256
@@ -118,6 +118,7 @@ export function createNativeRawFrameCache(actor, world) {
     }
     return result;
   };
+  const readGroupIndex = (array, index) => item(array, index, "field138");
   const groupAt = (header, index) => key(item(header.field496, index, "field496"), "group", true);
   const errorState = () => object(call("getRawFrameErrorState"), "error state");
   const throwState = state => {
@@ -158,7 +159,7 @@ export function createNativeRawFrameCache(actor, world) {
     const localFrame = (frame - integer(node.field158, "field158")) | 0;
     const header = object(call("lockRawFrameMemory",
       key(node.field164, "header memory"), false, false), "locked node header");
-    const groupIndex = integer(item(nativeBallzDwords(node.field138), localFrame, "field138"), "group index", 0);
+    const groupIndex = integer(readNativeBallzDword(node.field138, localFrame, readGroupIndex), "group index", 0);
     const warmKey = groupAt(header, groupIndex);
     let groupHeader = null;
     if (!absent(warmKey)) {

@@ -162,13 +162,28 @@ Case profile; the change has no new frame timing.
   and stores its pointer on every call (one token), moves the slider rectangle, and writes `+3e38`/`+3e39` and
   `+43a8`; leaving the call out changes
   [pointer token numbering](native-records.md#pointer-token-numbering).
+  On stock 24-bit `XDrawPort` (`0x5aa34c`) surfaces, [native-case-drawing.js](../../../web/petz/native-case-drawing.js)
+  retains a composited Case pixel layer (`caseLayerCache`) keyed by the Case dimensions, clip, button states, slider
+  geometry, theme colors, palette hash, slot icons and translated label bytes. On a cache hit it still executes the
+  one-byte vector allocation, pointer store, `+3e38`/`+3e39`/`+43a8` updates and `nativeCaseControls` notification,
+  then blits the cached Case layer instead of re-decoding the RLE sprites, row slices and text. Custom world drawing
+  overrides and non-stock surfaces bypass the cache. Verified in
+  [perf-phase1-bleed-stop.test.mjs](../../../tests/petz/perf-phase1-bleed-stop.test.mjs) and
+  [native-case-drawing-integration.test.mjs](../../../tests/petz/native-case-drawing-integration.test.mjs).
 - About 1 ms on each frame in the texture sprite path (`native-texture-drawing.js`, `native-texture-sprite.js`:
   kernel 0.35, plus about 0.45 of call and validation glue) and 0.3 in the Adoption Door drawing. These belong to
   other files (see [texture drawing glue](ballz-drawing.md#texture-drawing-glue)).
 - Text drawing is mostly the platform's `drawTextA`.
-- The per-update decodes of the Case rows: eight whole-frame decodes for a Case draw (0.4 ms), one per slice, and
-  one more for the grid's two colours. A merge that halves the eight is designed and not built:
-  [one decode for three slices of a Case row](profiling.md#one-decode-for-three-slices-of-a-case-row).
+- The per-update decodes of the Case rows when the layer cache misses or is bypassed: `paintRow` in
+  [native-case-drawing.js](../../../web/petz/native-case-drawing.js) merges the left cap, first middle piece and
+  right cap into one decode when the row is at least four pixels wide, `rowSteady` holds, and none of the filmstrip,
+  frame-descriptor, run or palette byte views shares the destination surface's buffer
+  ([one decode for three slices of a Case row](profiling.md#one-decode-for-three-slices-of-a-case-row)). That halves
+  the four decodes of a 108-pixel toolbar row over an 85-pixel button frame to two, and reduces rows no wider than
+  their source frame to one decode. Narrower rows, custom hooks, observable getters and surface-aliased buffers keep
+  the per-slice path. Verified against the per-pixel reference in
+  [native-case-drawing-overnight-fast.test.mjs](../../../tests/petz/native-case-drawing-overnight-fast.test.mjs) and
+  [perf-case-and-checkpoint-lag.test.mjs](../../../tests/petz/perf-case-and-checkpoint-lag.test.mjs).
 
 ## The refresh checkpoint
 
@@ -259,7 +274,10 @@ On average 42 to 45 Host saves per capture were skipped.
 The cheaper reuse test: the checkpoint's cost per update follows how often idle time lets it run (2.34 → 2.30 ms on
 the main runtime and 2.22 → 1.86 on the worker in the profile of the previous section), so a per-capture measure is
 better. Node scene bench, two interleaved rounds, median ms per capture: in the Back Yard (353 actors) 1.45–1.54 →
-1.22–1.23; in the Family Room 0.51–0.54 → 0.41–0.42. The stored data and the checkpoint schedule are unchanged.
+1.22–1.23; in the Family Room 0.51–0.54 → 0.41–0.42. The stored data and the checkpoint schedule are unchanged. In
+[browser-native-application.js](../../../web/petz/browser-native-application.js), `idleCheckpoint` also enforces a
+minimum two-second interval between clean background checkpoints unless option storage is dirty, preventing repeated
+world-checkpoint walks on every 50 ms tick when `checkpointCost` is smaller than the remaining timer delay.
 
 ### How the checkpoint changes were verified
 
@@ -296,10 +314,13 @@ These differentials used harnesses that are not tracked.
 
 ### What remains in the checkpoint
 
-The checkpoint still reads each child's table and `+1c8`, and each registered actor's Host, table and holder,
-through the record getters: about 1 ms in outdoor rooms, roughly 2 ms per checkpoint in rooms with about 400
-weather children. Skipping these reads would need proof that a parked weather particle's bytes are unchanged, which
-nothing guarantees outside its own update passes.
+The checkpoint still reads each child's table and `+1c8`, and each registered actor's Host, table and holder. For
+known base allocations without property overrides or replaced heap hooks,
+[browser-world-checkpoint.js](../../../web/petz/browser-world-checkpoint.js) reads those live bytes and pointer slots
+through guarded base-allocation spans and reuses scratch collections across captures, verified in
+[perf-case-and-checkpoint-lag.test.mjs](../../../tests/petz/perf-case-and-checkpoint-lag.test.mjs). Skipping the live
+reads altogether would need proof that a parked weather particle's bytes are unchanged, which nothing guarantees
+outside its own update passes.
 
 ## Pigs and bunnies compared
 

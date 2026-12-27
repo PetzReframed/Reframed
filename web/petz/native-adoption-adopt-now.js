@@ -42,16 +42,18 @@ export function createNativeAdoptionAdoptNow(world){
   return call('invokeUnknownNativeAdoptNowVirtual',pet,table,slot,...args);
  }
  function releaseFonts(){const fonts=world.global659534;if(!nil(fonts)){dialogs.destroyFonts(fonts);world.global659534=null;}}
+ function playJingle(played){if(!played.value){played.value=1;dialogs.cursorSound(0x10);}}
  // 40fef0(descriptor, PetzInfo, &soundPlayed): true only after the certificate.
- function* name(descriptor,info,played){
-  if(nil(info))return false;
+ function* name(descriptor,info,played,visit=null){
+  const unavailable=()=>visit&&!visit.canAdopt();
+  if(nil(info)||unavailable())return false;
   if(shell().field550!==0)return false;
   {const s=shell();s.field550=(s.field550+1)|0;}
   world.global6587ec=0;world.global6587ed=0;
   world.global659534=dialogs.createFonts();
   if((global('global66aa04')|0)>2){
    {const o=options();o.field34=(o.field34+1)|0;}{const o=options();o.field34=(o.field34+1)|0;}
-   if((yield* dialog(0xb1,NATIVE_ADOPTION_DIALOGS.alert,0))===0){const s=shell();s.field550=(s.field550-1)|0;releaseFonts();return false;}
+   if((yield* dialog(0xb1,NATIVE_ADOPTION_DIALOGS.alert,0))===0||unavailable()){const s=shell();s.field550=(s.field550-1)|0;releaseFonts();return false;}
   }
   world.global658f24=-1;
   strcpy(global('global658e10'),descriptor.field2);strcpy(global('global659104'),descriptor.field330);
@@ -60,7 +62,7 @@ export function createNativeAdoptionAdoptNow(world){
   else strcpy(owner,shellText(0x240));
   const param=(Number(info.flag5bbb0)&255?2:0)+1;
   {const o=options();o.field34=(o.field34+1)|0;}
-  if((yield* dialog(0xa3,NATIVE_ADOPTION_DIALOGS.name,param))===0){const s=shell();s.field550=(s.field550-1)|0;releaseFonts();return false;}
+  if((yield* dialog(0xa3,NATIVE_ADOPTION_DIALOGS.name,param))===0||unavailable()){const s=shell();s.field550=(s.field550-1)|0;releaseFonts();return false;}
   strcpy(descriptor.field2,global('global658e10'));
   if(nil(info.field5bbb8)){const raw=call('allocateNativePetConstruction',12);info.field5bbb8=nil(raw)?null:identity.constructText(raw);}
   identity.adoptText(info.field5bbb8,owner,-1);
@@ -79,7 +81,7 @@ export function createNativeAdoptionAdoptNow(world){
    for(;index<count;index++)if((heap.readPointer(vector.field0,index*4).execution.field3694&65535)===id)break;
    if(index===count)fail('a scene pet with the named descriptor ID (410293 then reads past the candidate vector)');
    const pet=heap.readPointer(vector.field0,index*4);petVirtual(pet,0x474,0xf3);
-   if(!played.value){played.value=1;dialogs.cursorSound(0x10);}
+   if(!visit)playJingle(played);
    {const o=options();o.field34=(o.field34+1)|0;}
    const owner=heap.readPointer(vector.field0,index*4).execution.field4b64,picture=nativeRuntimeMemoryFor(owner).readPointer(owner,0x1404),bitmap=nil(picture)?null:nativeRuntimeMemoryFor(picture).readPointer(picture,0); //46d940
    const result=yield* dialog(0xa4,NATIVE_ADOPTION_DIALOGS.certificate,bitmap);
@@ -101,23 +103,29 @@ export function createNativeAdoptionAdoptNow(world){
     kept[i]=1;const pet=slot(i).fieldc;
     if(nil(pet)||pet.execution.flag3e0c)continue;
     copyNativeLoadInfoBytes(descriptor,nativeLoadInfoStorage(heap.bytes(pet,0x3694,0x430)),0x430);
-    if(!(yield* name(descriptor,pet.execution.field4b64,played)))continue;
-    if(world.nativeAdoptionRehome&&!(yield* world.nativeAdoptionRehome.adoptTask(pet)))continue; //port addition: a visitor from another player is adopted only once the server accepts it (native-adoption-rehome.js)
-    kept[i]=0;adopted=true;
-    const live=slot(i).fieldc;strcpy(heap.bytes(live,0x3696,0x100),descriptor.field2);petVirtual(live,0x474,0xf3);
-    const info=()=>slot(i).fieldc.execution.field4b64;info().flag5bbb2=0;
-    const counter=heap.registerStackStorage(new Uint8Array(8));try{call('queryPerformanceCounter',counter);info().field9bc=new DataView(counter.buffer,counter.byteOffset,8).getInt32(0,true);}finally{heap.releaseStackStorage(counter);}
-    info().field5bbb4.field18=call('nextUnixTime',null);
-    createNativePetIdentityInfo(world).adoptText(info().field5bbb8,shellText(0x240),-1);
-    if(!world.nativeAdoptionRehome?.isVisitor(slot(i).fieldc)){const age=nativePetzInfoTraits(info().field9b0.field0)[8];createNativePetBiorhythmUpdate(world).traitVirtual(age,age.field0,0x10,12);} //Age trait; 4db210 returns 12 (port addition: a visitor keeps its age)
-    if(((descriptor.field314>>>3)&1)&&!nativeSpecialBreedOn(world,descriptor.field310))info().flag5bbb1=1; //port switches: an adopted pig or bunny can breed while its animal is on (native-pigs-bunnies.js)
-    {const p=slot(i).fieldc.execution;if(p.field39a8&0x200)p.field39a8^=0x200;}
-    const registry=call('getNativePetRegistry'),row=registry.appendDescriptor();copyNativeLoadInfoBytes(row,nativeLoadInfoStorage(heap.bytes(slot(i).fieldc,0x3694,0x430)),0x430);
-    registry.assignInfo(registry.appendInfo(),info());
-    {const w=global('global6597e4');if(!nil(w)){const e=w.field0;w.flag14=1;call('resetEvent',e);}}
-    const count=global('global66aa04'),rows=global('global66aa10'),savedRow=nativeLoadInfoStorage(nativeRuntimeMemoryFor(global('global66aa00')).bytes(global('global66aa00'),(count-1)*0x430,0x430)),savedInfo=nativeRuntimeMemoryFor(rows).readPointer(rows,count*16-4);
-    yield* use('saveNativeAdoptedPet4d9d20',(d,p,sync)=>createNativePetSaveCoordinator(world).save(d,p,sync),savedRow,savedInfo,1); //result ignored by 4dea91
-    {const w=global('global6597e4');if(!nil(w)){w.flag15=1;call('setEvent',w.field0);w.flag14=0;}}
+    const visit=world.nativeAdoptionRehome?.visitFor(pet);
+    if(!(yield* name(descriptor,pet.execution.field4b64,played,visit)))continue;
+    // Keep the visit that opened the dialog, even if the slot has since emptied.
+    if(visit)yield* visit.adoptTask(register);else yield* register();
+    function* register(){
+     kept[i]=0;adopted=true;
+     const live=slot(i).fieldc;strcpy(heap.bytes(live,0x3696,0x100),descriptor.field2);petVirtual(live,0x474,0xf3);
+     const info=()=>slot(i).fieldc.execution.field4b64;info().flag5bbb2=0;
+     const counter=heap.registerStackStorage(new Uint8Array(8));try{call('queryPerformanceCounter',counter);info().field9bc=new DataView(counter.buffer,counter.byteOffset,8).getInt32(0,true);}finally{heap.releaseStackStorage(counter);}
+     info().field5bbb4.field18=call('nextUnixTime',null);
+     createNativePetIdentityInfo(world).adoptText(info().field5bbb8,shellText(0x240),-1);
+     if(!visit){const age=nativePetzInfoTraits(info().field9b0.field0)[8];createNativePetBiorhythmUpdate(world).traitVirtual(age,age.field0,0x10,12);} //Age trait; 4db210 returns 12 (port addition: a visitor keeps its age)
+     if(((descriptor.field314>>>3)&1)&&!nativeSpecialBreedOn(world,descriptor.field310))info().flag5bbb1=1; //port switches: an adopted pig or bunny can breed while its animal is on (native-pigs-bunnies.js)
+     {const p=slot(i).fieldc.execution;if(p.field39a8&0x200)p.field39a8^=0x200;}
+     const registry=call('getNativePetRegistry'),row=registry.appendDescriptor();copyNativeLoadInfoBytes(row,nativeLoadInfoStorage(heap.bytes(slot(i).fieldc,0x3694,0x430)),0x430);
+     registry.assignInfo(registry.appendInfo(),info());
+     {const w=global('global6597e4');if(!nil(w)){const e=w.field0;w.flag14=1;call('resetEvent',e);}}
+     const count=global('global66aa04'),rows=global('global66aa10'),savedRow=nativeLoadInfoStorage(nativeRuntimeMemoryFor(global('global66aa00')).bytes(global('global66aa00'),(count-1)*0x430,0x430)),savedInfo=nativeRuntimeMemoryFor(rows).readPointer(rows,count*16-4);
+     const saved=yield* use('saveNativeAdoptedPet4d9d20',(d,p,sync)=>createNativePetSaveCoordinator(world).save(d,p,sync),savedRow,savedInfo,1);
+     {const w=global('global6597e4');if(!nil(w)){w.flag15=1;call('setEvent',w.field0);w.flag14=0;}}
+     if(visit&&saved)playJingle(played);
+     return saved;
+    }
    }
    if(adopted){
     const links=createNativeReferenceLink(world);

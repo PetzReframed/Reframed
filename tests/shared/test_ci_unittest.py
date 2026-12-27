@@ -44,3 +44,24 @@ class SummaryTests(unittest.TestCase):
             self.assertIn("missing &lt;fixture&gt; (2)", text)
             self.assertIn("fixture_cases.Cases.test_skip", text)
             self.assertIn("setUpClass (fixture_cases.Missing)", text)
+
+    def test_manifest_expands_selectors_ignores_comments_and_rejects_empty(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "sample_cases.py").write_text(
+                "import unittest\n"
+                "class Sample(unittest.TestCase):\n"
+                " def test_ok(self): pass\n", encoding="utf-8")
+            manifest = root / "suites.txt"
+            manifest.write_text("# comment\n\nsample_cases.Sample.test_ok\n", encoding="utf-8")
+            empty = root / "empty.txt"
+            empty.write_text("# only a comment\n\n", encoding="utf-8")
+            project = Path(__file__).resolve().parents[2]
+            env = {**os.environ, "PYTHONPATH": str(project)}
+            ok = subprocess.run([sys.executable, "-m", "tools.shared.ci_unittest", "--manifest", str(manifest)],
+                                cwd=root, env=env, capture_output=True, text=True, timeout=10)
+            self.assertEqual(ok.returncode, 0, ok.stderr)
+            bad = subprocess.run([sys.executable, "-m", "tools.shared.ci_unittest", f"--manifest={empty}"],
+                                 cwd=root, env=env, capture_output=True, text=True, timeout=10)
+            self.assertEqual(bad.returncode, 1)
+            self.assertIn("Empty unittest manifest", bad.stderr)

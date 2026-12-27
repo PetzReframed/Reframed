@@ -4,12 +4,14 @@ import { localPetKind } from "../../web/petz/browser-local-pet-files.js";
 import { NATIVE_COLOR_GROUP_COUNT, nativeCircleColor, nativeDefinitionColor } from "../../web/petz/color-state.js";
 import { inspectCustomBreedFile, readBreedModule } from "../../web/petz/custom-breed-file.js";
 import { changeLnzNumbers, inspectLnzFields, overrideColorIndex } from "../../web/petz/editor/lnz-fields.js";
+import { encodeLnzText } from "../../web/petz/editor/lnz-text.js";
 import { createPreviewModels } from "../../web/petz/editor/preview-model.js";
+import { previewDefinitions } from "../../web/petz/editor/saved-appearance.js";
 import { individualRenderer } from "../../web/petz/individual-model.js";
 import { nativeAdoptionNameAllows } from "../../web/petz/native-adoption-dialogs.js";
 import { nativeAnsiByte, nativeAnsiText } from "../../web/petz/native-ansi-text.js";
 import { NATIVE_ADOPTED_PET_NAME_MAX } from "../../web/petz/native-pet-save-path.js";
-import { clearPetEyelidOverride, inspectPetAppearance, inspectPetBehavior, replacePetLnz, sealPetCopy } from "../../web/petz/pet-save.js";
+import { clearPetEyelidOverride, inspectPetAppearance, inspectPetBehavior, replacePetLnz, savedBodyFatness, sealPetCopy } from "../../web/petz/pet-save.js";
 import { decodeRawFrameDirectory } from "../../web/petz/raw-frame-directory.js";
 import {
   appearanceSchema, checkAppearance, editAppearance, inspectAppearance, linkedTextures, outlineToken, remapColors, sections,
@@ -44,7 +46,7 @@ const eyelidSchema = {
 };
 const tools = [
   { name: "pet_breeds", description: "List enabled built-in breeds and their creation indices. For a custom breed, use a draft opened in the editor.", inputSchema: object({}) },
-  { name: "pet_create", description: "Generate a staged pet. Supply exactly one of breed (built-in pet_breeds index) or breedAssetId (staged cat or dog breed). A staged breed and its files stay linked to the new pet.",
+  { name: "pet_create", description: "Generate a staged pet. Supply exactly one of breed (built-in pet_breeds index) or breedAssetId (staged breed). A staged breed and its files stay linked to the new pet.",
     inputSchema: object({ name, breed: integer(0, 65535), breedAssetId: { type: "string", minLength: 1 },
       sex: { type: "string", enum: BROWSER_PET_EDITOR_SEXES }, age: integer(minAge, maxAge) }, ["name", "sex", "age"]) },
   { name: "pet_inspect", description: "Read one stage (default adult). Use anatomy for named groups of base ball IDs or colors for all coat pigments. Inspect balls, addBalls, moves, projections, whiskers, paint and lines in pages. total is the next ball ID. counts gives section lengths. eyes identifies iris edges and pupils. eyelids shows the definition, optional saved override and actual blink color.",
@@ -104,10 +106,10 @@ function renamed(bytes, encoded) {
   return sealPetCopy(copy, payloadOffset + payloadBytes + delta);
 }
 
-function inspect(asset) {
+function inspect(asset, options) {
   if (asset?.kind !== "pet") throw new Error("Choose a staged .pet asset.");
   readLocalSavedPet(asset.bytes);
-  return inspectPetAppearance(asset.bytes);
+  return inspectPetAppearance(asset.bytes, options);
 }
 
 function summary(pet, bytes) {
@@ -382,9 +384,10 @@ export function createPetTools(context) {
   async function stagedBreed(id) {
     if (typeof id !== "string" || !id) throw new Error("Choose a staged breed ID.");
     const draft = await context.get(id);
-    if (!["cat", "dog"].includes(draft?.kind) || draft.petz4) throw new Error("Choose a Petz 5 or Reframed cat or dog breed.");
+    if (!["cat", "dog", "pig", "bunny"].includes(draft?.kind) || draft.petz4) throw new Error("Choose a Petz 5 or Reframed breed.");
+    if (draft.previewOnly) throw new Error("Custom breeds opened for preview only cannot be used to create pets.");
     const info = inspectCustomBreedFile(draft.name, draft.bytes);
-    if (info.petz4 || info.species !== draft.kind) throw new Error("Incompatible breed draft.");
+    if (info.petz4 || info.animal !== draft.kind) throw new Error("Incompatible breed draft.");
     return { draft, info };
   }
 
@@ -428,7 +431,8 @@ export function createPetTools(context) {
   }
 
   async function preparePreview(asset, provider, animation, palette, texture, textureIndex, stage) {
-    const pet = inspect(asset), { breed, draft } = await previewBreed(pet, provider, asset.breedDraft);
+    const pet = inspect(asset, { savedColors: true }), definitions = previewDefinitions(pet);
+    const { breed, draft } = await previewBreed(pet, provider, asset.breedDraft);
     const embedded = new Map();
     if (draft) for (const row of readBreedModule(draft.bytes).resources) {
       if (row.type === "BMP") embedded.set(row.name.toUpperCase(), draft.bytes.subarray(row.offset, row.offset + row.size));
@@ -443,8 +447,8 @@ export function createPetTools(context) {
     // The renderer takes materials and markings from its adult definition. For an explicit
     // stage, use that definition for both endpoints to preview its geometry and colors together.
     const selected = stage ?? "adult";
-    let adult = pet.appearance[selected].text, slot = "PEN_TEXTURE";
-    const lnz = inspectLnzFields(definition(asset.bytes, pet, selected));
+    let adult = definitions[selected], slot = "PEN_TEXTURE";
+    const lnz = inspectLnzFields(encodeLnzText(adult));
     const rows = lnz.sections.get("texture list") ?? [];
     const names = rows.map(textureKey);
     if (texture) {
@@ -475,7 +479,7 @@ export function createPetTools(context) {
       return { ...answer, resources, module: draft?.bytes ?? answer.module };
     }, { paletteOverride });
     const { base, pixels, textureSources, nativePasses } = await models.load({ breed, adult,
-      juvenile: stage ? adult : pet.appearance.juvenile.text, animation });
+      juvenile: stage ? adult : definitions.juvenile, animation });
     if (transparent.size) for (const [key, image] of pixels) {
       const [index, color] = key.split(":").map(Number);
       if (!transparent.has(names[index])) continue;
@@ -487,14 +491,11 @@ export function createPetTools(context) {
       }
     }
     if (texture && !textureSources.has(textureIndex)) throw new Error("This texture index is unused by the pet's appearance.");
-    const saved = pet.appearance.eyelidOverride;
-    const eyes = saved === null ? base.eyes : { ...base.eyes, colorIndex: saved,
-      lidColor: base.palette[bounded(nativeCircleColor(saved), 0, base.palette.length - 1, "Saved eyelid color")] };
-    return { base: { ...base, eyes }, pixels, textureSources, nativePasses, pet };
+    return { base, pixels, textureSources, nativePasses, pet, bodyFatness: savedBodyFatness(asset.bytes, pet) };
   }
 
   async function preparePet(asset, { animation = 0, frame = 0, globalFrame, eyeClosure = 20,
-    pose = {}, depthOrder = false, shading = false,
+    pose = {}, depthOrder = true, shading = true,
     yaw = 0, pitch = 0, roll = 0, palette = null, texture = null, textureIndex = 0, stage } = {}) {
     if (stage !== undefined && !stages.includes(stage)) throw new Error("Choose adult or juvenile.");
     bounded(animation, 0, 65535, "Animation");
@@ -514,7 +515,7 @@ export function createPetTools(context) {
       });
       preview = entry;
     }
-    const { base, pixels, pet, textureSources, nativePasses } = await preview.ready;
+    const { base, pixels, pet, textureSources, nativePasses, bodyFatness } = await preview.ready;
     bounded(frame, 0, base.frames.length - 1, "Frame");
     const id = base.resourceFrameIds[frame];
     if (globalFrame !== undefined && globalFrame !== id) {
@@ -528,7 +529,7 @@ export function createPetTools(context) {
       const scaled = ({ points, balls }) => ({ points: roundedScale(points, ratio), balls: roundedScale(balls, ratio) });
       const adult = scaled(base.ageScales.adult), juvenile = scaled(base.ageScales.juvenile);
       const model = { ...base, ...passes, scales: adult, ageScales: { ...base.ageScales, adult, juvenile } };
-      return individualRenderer(model, pixels, age, pet.biorhythms[2].value, null,
+      return individualRenderer(model, pixels, age, bodyFatness, null,
         { eyelids, actorRotation, headRotation: pose.headRotation, gaze: pose.gaze,
           depthOrder, shading, textureSources, furSeed: pet.lnzVariationSeed });
     }

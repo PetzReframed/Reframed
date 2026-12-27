@@ -24,17 +24,25 @@ CLOSET_MODULE = WEB / "babyz/closet.mjs"
 LIVE_MODULE = WEB / "babyz/live-models-page.mjs"
 DOLL_MODULE = WEB / "babyz/doll.mjs"
 SPEECH_MODULE = WEB / "babyz/speech.mjs"
-# The entries of a playable room's import map: the renaming form, the storage controls, the Back Up and Restore
-# that the controls load at their first use, the closets and the live drawing.
-ROOM_MODULES = (SAVE_COPY_MODULE, STORAGE_MODULE, WEB / "babyz/backup.mjs", CLOSET_MODULE, LIVE_MODULE, SPEECH_MODULE)
+# The hosted stock house loads Back Up and Restore in advance. In other rooms the storage
+# controls load that module at first use.
+ROOM_MODULES = (SAVE_COPY_MODULE, STORAGE_MODULE, WEB / "babyz/backup.mjs", CLOSET_MODULE, LIVE_MODULE, SPEECH_MODULE,
+                WEB / "babyz/crib-toys.mjs", WEB / "babyz/record-audio.mjs")
 # The Back Yard's bunny imports the live drawing used by the baby (babyz/toys.md#the-bunny).
 BUNNY_MODULE = WEB / "babyz/bunny.mjs"
 # The butterflies in the Attic and Back Yard import the bubbles' random walks
 # (babyz/toys.md#the-flowers-and-the-butterflies).
 BUTTERFLY_MODULE = WEB / "babyz/butterflies.mjs"
-# The house page's map adds travel between its rooms (babyz/travel.md), the butterflies and the bunny.
+# The house page's map adds travel between its rooms (babyz/travel.md), classic menus/dialogs, the start screen,
+# the butterflies and the bunny.
 HOUSE_MODULE = WEB / "babyz/house-travel.mjs"
-HOUSE_MODULES = (*ROOM_MODULES, HOUSE_MODULE, BUTTERFLY_MODULE, BUNNY_MODULE)
+CLASSIC_UI_MODULE = WEB / "babyz/classic-ui.mjs"
+START_PAGE_MODULE = WEB / "babyz/start-page.mjs"
+BUNDLE_MODULE = WEB / "babyz/bundle.mjs"
+RAW_POSES_MODULE = WEB / "babyz/raw-poses.mjs"
+BALLZ_ANIMATIONS_MODULE = WEB / "shared/ballz-animations.js"
+HOUSE_MODULES = (*ROOM_MODULES, HOUSE_MODULE, CLASSIC_UI_MODULE, START_PAGE_MODULE, BUNDLE_MODULE, RAW_POSES_MODULE,
+                 BALLZ_ANIMATIONS_MODULE, BUTTERFLY_MODULE, BUNNY_MODULE)
 
 
 def bare_name(path: Path, root: Path = WEB) -> str:
@@ -80,10 +88,13 @@ def module_script(entry: Path, root: Path = WEB) -> str:
     return f'<script type="module">import "{bare_name(entry, root)}";</script>'
 
 
-def inline_module(path: Path, root: Path = WEB) -> str:
-    """A module written into the page, whose relative imports name modules of the page's import map by their bare
-    names."""
+def inline_source(path: Path, root: Path = WEB) -> str:
+    """Resolve an inline module's relative imports against the page's import map."""
     path = Path(path).resolve()
-    text = SPECIFIER.sub(lambda match: match[1] + match[2] + bare_name((path.parent / match[3]).resolve(), root) +
+    return SPECIFIER.sub(lambda match: match[1] + match[2] + bare_name((path.parent / match[3]).resolve(), root) +
                          match[2], path.read_text(encoding="utf-8"))
-    return f'<script type="module">{text}</script>'
+
+
+def inline_module(path: Path, root: Path = WEB) -> str:
+    """A module written into the page with the imports renamed."""
+    return f'<script type="module">{inline_source(path, root)}</script>'

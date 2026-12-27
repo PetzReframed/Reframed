@@ -175,7 +175,8 @@ MODULE_CODE = (
     # ... overlapped, edges apart, by the draw rectangle (slot +0x38) of the first sprite but the car in the room's
     # list. A toy (slot +0x30) smaller than 100 (adjective 8, slot +0x238) that nothing holds takes, unless it is rooted
     # (slot +0x334), a velocity (slot +0x378) of twice the speed at the heading's angle (table 0x10003268) plus
-    # rand2(-50, 50) hundredths, and is used (slot +0x354). A car under the arrow keys skips the back-off.
+    # rand2(-50, 50) hundredths. The branch at 0x30aa skips 40 bytes to 0x30d4. Both paths call SetUsed
+    # (slot +0x354). A car under the arrow keys skips the back-off.
     (0x10002f7b, "8b4424348b0cb03bcf74248b11ff52383b68087d1a8b4c24208b500c3bca7d0f3b187e0b8b5424288b48043bd17f0f8b4424"
                  "38463bf00f8d81020000ebc28b4424348b0cb08b11ff523084c00f84170100008b4424346a088b0cb08b11ff923802000083"
                  "f8640f8dfd0000008b4424348b0cb051ff152850001083c40485c00f85e4000000dd87484500008b8728450000dcc083f803"
@@ -228,6 +229,7 @@ VTABLES = {
                  0x238: "?GetAdjValue@AlpoSprite@@UBEHW4EAdj@@@Z", 0x23c: "?SetAdjValue@AlpoSprite@@UAEHW4EAdj@@H@Z",
                  0x28c: "?GetGrabbing@AlpoSprite@@UBEPAV1@XZ", 0x2b0: "?GetFalling@AlpoSprite@@UBE_NXZ",
                  0x2d4: "?UpdateFilmstripAndRect@AlpoSprite@@UAEXXZ", 0x334: "?GetRooted@AlpoSprite@@UAE_NXZ",
+                 0x21c: "?GetPhysicsMode@AlpoSprite@@UBE?AW4PhysicsMode@@XZ", 0x360: "?GetAngle@AlpoSprite@@UAENXZ",
                  0x354: "?SetUsed@AlpoSprite@@UAEXPAV1@@Z", 0x370: "?SetVelocity@AlpoSprite@@UAE?AU?$XTPoint@N@@U2@@Z",
                  0x378: "?AddVelocity@AlpoSprite@@UAE?AU?$XTPoint@N@@NN@Z",
                  0x380: "?PlaySoundIndex@AlpoSprite@@UBE?AVDxSHandle@@H_NHHH@Z",
@@ -252,6 +254,17 @@ MODULE_IMPORTS = {0x10005270: "?NonTestingKeyIsPressed@XSystem@@SA_NH@Z",
                   0x100054a0: "?RunClicksDropped@ToySprite@@UAEXPBD0@Z", 0x100054d8: "sprintf", 0x100054e0: "rand"}
 # Babyz.exe, by virtual address.
 EXE_CODE = (
+    # Sprite_Block_X1::RunUpdate asks the room, then checks speed, holder, physics mode and full draw
+    # rectangle. Mode 1 must match the base row. The push reads GetSpeed and GetAngle independently.
+    (0x616d4b, "6a00"), (0x616d6e, "e82ccdfcff"), (0x616e9a, "ff9058030000dc1de8ae6c00"),
+    (0x616ecc, "ff928c02000085c0"), (0x616ef8, "ff921c02000083f803"), (0x616f25, "ff5238"),
+    (0x616fb3, "ff921c02000083e801f7d81bc040"), (0x616fd5, "3bc17405e965feffff"),
+    (0x617035, "ff9258030000"), (0x617061, "ff9260030000"), (0x617096, "ff9078030000"),
+    # The car inherits mode (+0x44a0) and angle (+0x4468). It starts in mode 1 at angle zero.
+    # The end of a roll clears speed (+0x4460) and skips ahead to the motion remainders.
+    (0x40f07a, "8b80a0440000"), (0x4111ea, "dd8068440000"), (0x63f839, "c781a044000001000000"),
+    (0x63f76e, "c7826844000000000000c7826c44000000000000"), (0x642e0c, "c782a044000001000000"),
+    (0x6485f8, "c7826044000000000000c78264440000000000008b85ccf9ffffc7807844000000000000"),
     # MoveCase puts g_Case in the current room through MoveAlpoToHere and AddAlpo. Its size adjective
     # is 100, so BumpLove can stop on the chest but cannot push it or call SetUsed on it.
     (0x5f3d12, "a15c907c008945f46aff8b4df4518b4de4e84bfdffff"),
@@ -268,6 +281,8 @@ EXE_CODE = (
     (0x5e4088, "8b028901"), (0x5e40b9, "8b4d10518b550c528b4508508b8d08ffffff8b91100100008b45f88b0c8281c1503b0000"
                                        "e8bdf9ffffe9cbfeffff"),
     (0x5e63be, "8b82100100008b4dec8b55ec8b75dc8b1496891488"),
+    # Like the modules, the executable sets size 100 on the player and on each record.
+    (0x639de8, "6a646a088b45fc8b108b4dfcff923c020000"), (0x63bf2e, "6a646a088b45fc8b108b4dfcff923c020000"),
     # AlpoSprite::SetUsed: a toy whose filmstrip names UsedA pushes UsedA and RestingA when no frame is to come (the
     # stack's count at +0x90 no more than its read position at +0x98), plays foley type 1 (slot +0x384) and returns.
     (0x642f94, "6818447a008b4dd88b89b4440000e8cc80e6ff0fbfd085d20f8cb60000008b45d88b88b44400008b51188955f88b45f88b4df8"
@@ -275,6 +290,9 @@ EXE_CODE = (
                "0fbfc085c07c186a006820447a008b4df4e86380e6ff508b4df4e87e82e6ff8b4dd88b91b44400008955f06828447a008b4df0"
                "e84180e6ff0fbfc085c07c186a006828447a008b4df0e82b80e6ff508b4df0e84682e6ff6aff6a018b4dd88b118b4dd8ff9284"
                "030000e96d010000"),
+    # Sprite_Seed::GetRooted reads the same live flag as SetUsed.
+    (0x6a94e7, "558bec51894dfc8b45fc8a802d4500008be55dc3"),
+    (0x6a8f74, "558bec83ec18894de88b45e833c98a882d45000085c90f84e4000000"),
     # BumpLove calls AddVelocity before SetUsed. The old heading and speed (+0x4468, +0x4460)
     # give the first vector. Add the push's components with the same cos and sin and pass the
     # sum to SetVelocity (+0x370), which writes the speed and heading and clears both remainders.
@@ -388,6 +406,7 @@ class InstalledToyCarTests(unittest.TestCase):
             self.assertEqual(exe.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
         for address, text in EXE_STRINGS.items():
             self.assertEqual(exe.get_data(address - base, len(text) + 1), text.encode("ascii") + b"\0", hex(address))
+        self.assertEqual(struct.unpack("<d", exe.get_data(0x6caee8 - base, 8)), (1.0,))
         self.assertEqual(struct.unpack("<d", exe.get_data(0x6daa08 - base, 8)), (30.0,))
         imports = {item.address: item.name for entry in exe.DIRECTORY_ENTRY_IMPORT for item in entry.imports}
         self.assertEqual((imports[0x6c83b4], imports[0x6c83bc]), (b"cos", b"sin"))
@@ -399,6 +418,87 @@ class InstalledToyCarTests(unittest.TestCase):
 @unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
 @patch("tools.babyz.closet.closet_names", attic_names)
 class RebuiltToyCarTests(unittest.TestCase):
+    def test_car_impact_uses_the_hit_toys_own_action(self):
+        toys = Path(GAME_DIR) / "Resource/Toyz"
+        # The four cracker classes and the cookie all draw size 5 to 10. The Rubber
+        # Ducky and Stuffed Man draw 35 to 45. Only the seed overrides GetRooted.
+        for name, tables, action in (("Cracker Box", (0x5314, 0x4eb8, 0x4a5c, 0x4600), "AlpoSprite"),
+                                     ("Cookie Jar", (0x3a90,), "AlpoSprite"),
+                                     ("Rubber Ducky", (0x2590,), "Sprite_Chew"),
+                                     ("Stuffed Man", (0x25a0,), "Sprite_Chew"),
+                                     ("Tulip Seeds", (0x364c,), "Sprite_Seed")):
+            module = pefile.PE(str(toys / f"{name}.toy"))
+            base = module.OPTIONAL_HEADER.ImageBase
+            imports = {item.address: item.name for entry in module.DIRECTORY_ENTRY_IMPORT for item in entry.imports}
+            rooted = "Sprite_Seed" if action == "Sprite_Seed" else "AlpoSprite"
+            for table in tables:
+                for slot, method in ((0x334, f"GetRooted@{rooted}"), (0x378, "AddVelocity@AlpoSprite"),
+                                     (0x354, f"SetUsed@{action}")):
+                    thunk = module.get_dword_at_rva(table + slot) - base
+                    self.assertEqual(module.get_data(thunk, 2), b"\xff\x25", name)
+                    self.assertTrue(imports[module.get_dword_at_rva(thunk + 2)].startswith(f"?{method}@@".encode()), name)
+                init = module.get_dword_at_rva(table + 0x3e8) - base
+                if action == "AlpoSprite":
+                    self.assertEqual(module.get_data(init + 0x4d, 27).hex(),
+                                     "ffd6c1f80299b906000000f7f98bcd83c205526a08ff973c020000", name)
+                elif action == "Sprite_Chew":
+                    self.assertEqual(module.get_data(init + 0x41, 27).hex(),
+                                     "ffd7c1f80299b90b000000f7f98bce83c223526a08ff933c020000", name)
+
+    def test_chair_and_bathtub_block_the_car_before_their_contents(self):
+        toys = Path(GAME_DIR) / "Resource/Toyz"
+        # GetHostList(8) visits a mode 3 host first, then its contents. Both toys use
+        # the current draw rectangle and set adjective 8 to 100, outside the push range.
+        for name, table, init, size, host, code in (
+                ("High Chair", 0x4600, 0x13c0, 0x1497, 0x2230, "6a006a006a0381c1503b0000ff15c8400010"),
+                ("BathTub", 0x5ad4, 0x1850, 0x1965, 0x25d0, "568bf1576a008dbe503b00006a006a038bcfff15d8540010")):
+            module = pefile.PE(str(toys / f"{name}.toy"))
+            base = module.OPTIONAL_HEADER.ImageBase
+            imports = {item.address: item.name for entry in module.DIRECTORY_ENTRY_IMPORT for item in entry.imports}
+            for slot, method in ((0x30, b"?GetIsToyz@ToySprite@@"), (0x38, b"?GetDrawRect@XSprite@@")):
+                thunk = module.get_dword_at_rva(table + slot) - base
+                self.assertEqual(module.get_data(thunk, 2), b"\xff\x25", name)
+                self.assertTrue(imports[module.get_dword_at_rva(thunk + 2)].startswith(method), name)
+            self.assertEqual(module.get_dword_at_rva(table + 0x3e8), base + init, name)
+            self.assertEqual(module.get_data(size, 12).hex(), "6a646a088bceff923c020000", name)
+            self.assertEqual(module.get_dword_at_rva(table + 0x3ec), base + host, name)
+            length = len(code) // 2
+            self.assertEqual(module.get_data(host, length).hex(), code, name)
+            self.assertEqual(imports[module.get_dword_at_rva(host + length - 4)], b"?InitHost@Host@@QAEXW4EOpen@@_NH@Z", name)
+
+    def test_only_the_spoon_is_small_enough_for_a_push_among_meals_and_records(self):
+        toys = Path(GAME_DIR) / "Resource/Toyz"
+        spoon = pefile.PE(str(toys / "Spoon.toy"))
+        base = spoon.OPTIONAL_HEADER.ImageBase
+        # BumpLove asks for size below 100, then GetRooted, AddVelocity and SetUsed. A Spoon
+        # draws 55 + (rand() >> 2) % 11 and inherits the same methods as the Milk Bottle.
+        self.assertEqual(spoon.get_dword_at_rva(0x2600 + 0x3e8), base + 0x1120)
+        self.assertEqual(spoon.get_data(0x1187, 35).hex(),
+                         "8b3de82400108b1effd7c1f80299b90b000000f7f98bce83c237526a08ff933c020000")
+        imports = {item.address: item.name for entry in spoon.DIRECTORY_ENTRY_IMPORT for item in entry.imports}
+        for slot, method in ((0x334, "GetRooted"), (0x378, "AddVelocity"), (0x354, "SetUsed"), (0x398, "DoPhysics")):
+            thunk = spoon.get_dword_at_rva(0x2600 + slot) - base
+            self.assertEqual(spoon.get_data(thunk, 2), b"\xff\x25")
+            self.assertTrue(imports[spoon.get_dword_at_rva(thunk + 2)].startswith(f"?{method}@AlpoSprite@@".encode()))
+
+        # InitToyExtraCode in each jar, bowl, record and player pushes 100, then adjective 8.
+        for name in ("Banana Food Jar", "Carrot Food Jar", "Peas Food Jar", "Bowl of Meat With Gravy",
+                     "Oatmeal Food Bowl", "Veggies Food Bowl"):
+            module = pefile.PE(str(toys / f"{name}.toy"))
+            self.assertEqual(module.get_dword_at_rva(0x35c0 + 0x3e8), module.OPTIONAL_HEADER.ImageBase + 0x1120, name)
+            self.assertEqual(module.get_data(0x116b + int("Jar" in name), 12).hex(), "6a646a088bcbff923c020000", name)
+        for name, table, init in (("Record", 0x3664, 0x2020), ("Record Player", 0x4aa4, 0x2250)):
+            module = pefile.PE(str(toys / f"{name}.toy"))
+            self.assertEqual(module.get_dword_at_rva(table + 0x3e8), module.OPTIONAL_HEADER.ImageBase + init, name)
+            self.assertEqual(module.get_data(init + 0x39, 12).hex(), "6a646a088bceff923c020000", name)
+            if name == "Record Player":
+                # The player initializes a mode 3 host and adds the needle at +0x4554 to it.
+                self.assertEqual(module.get_dword_at_rva(table + 0x3ec), module.OPTIONAL_HEADER.ImageBase + 0x19a0)
+                self.assertEqual(module.get_data(0x19a0, 18).hex(), "6a006a006a0381c1503b0000ff15d4440010")
+                self.assertEqual(module.get_string_at_rva(module.get_dword_at_rva(0x44d4) + 2),
+                                 b"?InitHost@Host@@QAEXW4EOpen@@_NH@Z")
+                self.assertEqual(module.get_data(0x23d6, 24).hex(), "8b87544500008b97503b00008d8f503b00006a0050ff5218")
+
     def test_playroom_pages_carry_the_red_toy_car_from_the_closet(self):
         game = Path(GAME_DIR)
         driver = (Path(__file__).resolve().parents[2] / "web/babyz/toy-car.mjs").read_text(encoding="utf-8")

@@ -1,0 +1,27 @@
+:root {
+  color-scheme: light;
+  font: 14px/1.45 Tahoma, "Segoe UI", sans-serif;
+  color: #111;
+  background: #3d79b8;
+  --button-face: linear-gradient(#fff,#f8f8f6 44%,#e3e1d5);
+  --green-button-face: linear-gradient(#86cf63,#3ca32f 42%,#248519 76%,#3ba933);
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: clamp(.45rem,3vw,2.25rem); min-height: 100vh; background: linear-gradient(153deg,#679fdb,#2a68ae 80%); }
+main { max-width: 840px; margin: auto; background: #ece9d8; border: 3px solid #0758dc; border-top: 0; border-radius: 9px 9px 4px 4px; box-shadow: 2px 6px 18px #00275770, inset 0 0 0 1px #fff; }
+header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 5px 6px;
+  margin-inline: -3px;
+  border: 1px solid #0042ae;
+  border-radius: 9px 9px 0 0;
+  background: linear-gradient(#4598ff,#0864f2 14%,#0055e6 40%,#0754da 80%,#0042c0);
+  box-shadow: inset 0 1px 2px #98c9ff;
+  color: white;
+  font: bold 16px "Trebuchet MS", Tahoma, sans-serif;
+  text-shadow: 1px 1px 1px #003697;
+}
+header h1 { font: inherit; }

@@ -16,6 +16,7 @@ from server.petz.assets import PeFile
 from server.petz.textures import indexed_bitmap
 from tests.babyz.room_fixture import attic_names
 from tests.babyz.test_kitchen_magnets import magnet
+from tests.babyz.test_kitchen_scene import check_treat_models
 from tests.babyz.test_room_inventory import saved
 from tools.babyz.butterflies import KITCHEN_WINDOWS
 from tools.babyz.kitchen_browser import write_kitchen_page
@@ -40,6 +41,8 @@ FINGERPRINTS = {
     "Resource/Toyz/High Chair.toy": "223b0504064d7243c09c569a32bd69d8a9024d0118f3cbe4561e5206d7fa1533",
 }
 CODE = (
+    # ToySprite starts without an Away filmstrip at +0x4524. The snack classes leave it empty.
+    (EXE, 0x678f2c, "8b4dd8c7812445000000000000"),
     # The right cabinet, freezer, refrigerator, middle and left cabinet doors' Draw routines return at once.
     *((KITCHEN_MODULE, address, "c21000") for address in (0x10001500, 0x10001c00, 0x10002180, 0x100026e0, 0x10002b10)),
     # Area_Right_Cabinet::RunClicks plays the door's foley type 1 as it shuts and type 0 as it opens (slot +0x384).
@@ -233,6 +236,11 @@ CODE = (
     # SpriteCabinet::initialize_container hands its number to load_contained_sprites (slot +0x3f8). Without a saved
     # record, that calls initfill_contained_sprites (slot +0x3fc), which dispatches on 0, 1 and 2.
     (EXE, 0x65be2b, "8b5510528b45fc8b108b4dfcff92f8030000"),
+    # The occupied slot supplies its own AlpoInfo, not the other copy of the toy in Limbo.
+    # FillAlpoInfo reads 39 adjectives from +0x220. MoveAlpoToHost and on_add_to_cabinet follow.
+    (EXE, 0x65c309, "69c0e00200008b8df8fdffff03c8e8fe69f8ff"),
+    (EXE, 0x5e2d6e, "837dfc277d228b55fc8b45f48b8c9020020000518b55fc528b45088b108b4d08ff923c020000ebcf"),
+    (EXE, 0x65c3e1, "e8af78f9ff8b8df0fdffffe8b6d10100"),
     (EXE, 0x65c40a, "ff92fc030000"),
     (EXE, 0x65c45c, "8b45088945e0837de0007419837de0010f84b1010000837de0020f847a020000"),
     # Number 0 sets the slot to 0, 2, 4 and 5 before each item and stores the item in that slot. Numbers 1 and 2 set
@@ -281,6 +289,8 @@ EXPORTS = {
     "?IsStackEmpty@Stack@@QAE_NXZ": 0x425d50,
     "?initialize_container@SpriteCabinet@@UAEXFPBVXLibraryList@@H@Z": 0x65be13,
     "?load_contained_sprites@SpriteCabinet@@UAEXH@Z": 0x65c0a8,
+    "?FillAlpoInfo@AlpoInfo@@QBEXAAVAlpoSprite@@@Z": 0x5e2d1a,
+    "?on_add_to_cabinet@ToySprite@@QAEXXZ": 0x6795a7,
     "?initfill_contained_sprites@SpriteCabinet@@UAEXH@Z": 0x65c44c,
 }
 DRAW = "?Draw@{}@@UAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z"
@@ -399,6 +409,21 @@ class InstalledKitchenTests(KitchenInputs):
         ):
             self.assertEqual(self.exe.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
 
+    def test_area_stain_rows_cover_six_more_destinations(self):
+        from tools.babyz.room_inventory import at_rva
+        from tools.babyz.room_preview import room_module
+
+        # The food blob asks the current Area for rows 10 and 11. SetAdjRegion appends
+        # each rectangle to its row at 44 bytes per list (add ecx, row * 44).
+        for room, start, end, walls, floors in (
+            ("Nursery", 0x1e00, 0x1f31, 3, 2), ("Playroom", 0x14d0, 0x15fd, 2, 2),
+            ("Attic", 0x1600, 0x163d, 0, 1), ("Back Yard", 0x19e0, 0x1d13, 4, 0),
+            ("Clothes Closet", 0x2970, 0x2ad8, 3, 2), ("Family Room", 0x2360, 0x2504, 3, 3),
+        ):
+            code = at_rva(room_module(GAME, room), start, end - start)
+            self.assertEqual((code.count(bytes.fromhex("81c1b8010000")), code.count(bytes.fromhex("81c1e4010000"))),
+                             (walls, floors), room)
+
     def test_kitchen_stains_keep_their_food_color_floor_flag_and_variant_on_reload(self):
         base = self.exe.OPTIONAL_HEADER.ImageBase
         for address, expected in (
@@ -436,6 +461,10 @@ class InstalledKitchenTests(KitchenInputs):
         for address, expected in (
             # RunAlways alters the temperature then checks whether to push another loop.
             (0x64107d, "e8ff8703008b4d9c81e9503b0000e8d4880300"),
+            # Reheating changes only the delta. A missing steam sprite above 49 starts again.
+            (0x6795ce, "558bec51894dfc8b45fc8b4d088b118990204500008be55dc20400"),
+            (0x679964, "558bec83ec40894dc48b45c48b8818450000894dfc837dfc000f84e4010000"),
+            (0x679b67, "8b4dc483b91c450000327c088b4dc4e86efaffff"),
             # A negative delta needs percentChance(20). Clamp to 0–100 and start or stop at a crossing of 50.
             (0x6798a9, "83b820450000007d456a148b4df88b118b4df8ff929403000025ff00000085c0"),
             (0x4113d7, "ff152c846c00c1f80299b964000000f7f933c03b55080f9cc0"),
@@ -647,6 +676,34 @@ class RebuiltKitchenTests(KitchenInputs):
         self.assertEqual(bank, {"beep": [0], "close": [1, 2], "hum": [3], "off": [4], "on": [5], "open": [6, 7, 8],
                                 "areaSound": True})
 
+    def test_microwave_uses_the_first_drop_frame_of_all_five_snacks(self):
+        room = pefile.PE(str(GAME / KITCHEN_MODULE), fast_load=True)
+        # With +0x4524 empty, Draw and RunClicks both ask +0x44b4 for DroppedA.
+        self.assertEqual(room.get_data(0x366a, 10).hex(), "8bb02445000085f67463")
+        self.assertEqual(room.get_data(0x3ef9, 10).hex(), "8b88244500003bcf7420")
+        self.assertEqual(room.get_string_at_rva(0x136a4), b"DroppedA")
+        for rva in (0x36d7, 0x3f23):
+            self.assertEqual(room.get_data(rva, 21).hex(), "8b80b44400008b1dc494001068a43601108bc8ffd3")
+        for name, tables, rects in (
+                ("Cracker Box", (0x5314, 0x4eb8, 0x4a5c, 0x4600),
+                 ((286, 294, 315, 317), (290, 294, 317, 315), (290, 295, 322, 317), (289, 293, 318, 317))),
+                ("Cookie Jar", (0x3a90,), ((293, 301, 318, 311),))):
+            path = GAME / "Resource/Toyz" / f"{name}.toy"
+            toy, module = PeFile(path), pefile.PE(str(path), fast_load=True)
+            base = module.OPTIONAL_HEADER.ImageBase
+            for index, (table, rect) in enumerate(zip(tables, rects), 1):
+                film = name.split()[0].upper() + "_X" + str(index)
+                load = module.get_dword_at_rva(table + 0x3e4) - base
+                init = module.get_dword_at_rva(table + 0x3e8) - base
+                resources = module.get_data(load, init - load)
+                self.assertIn(bytes.fromhex("898eb4440000"), resources, film)
+                self.assertNotIn(bytes.fromhex("24450000"), resources, film)
+                # Toy type 55 and Edible 100 pass GetDropTest.
+                self.assertEqual(module.get_data(init + 0x2b, 10).hex(), "6a376a02ff903c020000", film)
+                self.assertEqual(module.get_data(init + 0xc4, 12).hex(), "6a646a0c8bcdff923c020000", film)
+                frame = frames_of(toy, film)[0]
+                self.assertEqual((frame["name"], bounds(frame)), ("DroppedA", rect), film)
+
     def test_food_stain_groups_and_kitchen_regions(self):
         area = pefile.PE(str(GAME / KITCHEN_MODULE), fast_load=True)
         # SetAdjRegion starts the floor and wall rows with these rectangles. The microwave's
@@ -776,7 +833,9 @@ class RebuiltKitchenTests(KitchenInputs):
                                   "suckle-b-": 16, "suckle-end-": 9, "chair-lift-": 26})
         # Action 62 plays one of the five suckle sounds after its third frame.
         self.assertEqual(frames["suckle-a-3"]["data-sound"], "2395,2396,2397,2398,2399")
-        self.assertIn('<g id="milk-bottle" role="img" aria-label="Milk Bottle" data-hold-ball=', html)
+        bottle = re.search(r'<g id="milk-bottle" [^>]*>', html)[0]
+        for attribute in ('role="img"', 'aria-label="Milk Bottle"', 'data-toy-class="10043"', 'data-hold-ball="0,4"'):
+            self.assertIn(attribute, bottle)
         self.assertIn('data-fullness="50" data-fatness="50" data-last-meal-time="0"', html)
         # The spoon feeding: action 443's 19 frames, the layered chew, the Spoon with a full pose for each food of the
         # refrigerator and the food closet that gives it (babyz/feeding.md#the-spoon-in-the-browser).
@@ -785,7 +844,9 @@ class RebuiltKitchenTests(KitchenInputs):
         self.assertIn('<g id="layered-chew" data-frames="12,12,11,11,11,11,8,8,8"><g data-layer-frame="2" '
                       'data-sound="2400,2401,2402,2403,2404" data-script="0"></g>', html)
         self.assertIn('<g data-layer-frame="1" data-sound="2410,2411,2412,2413,2414" data-script="8"></g>', html)
-        self.assertIn('<g id="spoon" role="img" aria-label="Spoon" display="none"', html)
+        spoon = re.search(r'<g id="spoon" [^>]*>', html)[0]
+        for attribute in ('role="img"', 'aria-label="Spoon"', 'data-toy-class="10071"', 'display="none"'):
+            self.assertIn(attribute, spoon)
         self.assertIn('<g id="spoon-live" data-model=', html)
         self.assertEqual(re.findall(r'data-spoon-pose="([\w-]+)"', html),
                          ["empty", "bitten", "full-veggies-food-bowl", "full-banana-food-jar", "full-carrot-food-jar",
@@ -828,12 +889,8 @@ class RebuiltKitchenTests(KitchenInputs):
                         r'transform="translate\(563 107\)">(.*?)</g></svg>', html)[1]
         frames = re.findall(r'data-toy-frame="(\w+)"', box)
         self.assertEqual([frames.count(group) for group in ("RestingA", "GrabbedA", "DroppedA")], [1, 1, 15])
-        crackers = re.findall(r'<svg class="movable-toy" display="none" viewBox="0 0 1024 768"><g id="kitchen-cracker-'
-                              r'(\d)" data-toy-kind="cracker" tabindex="0" role="button" aria-label="Cracker" '
-                              r'aria-pressed="false" data-room="Kitchen" data-edible="100" data-flavor="-1" [^>]*'
-                              r'transform="[^"]*">(.*?)</g></svg>', html)
-        self.assertEqual([number for number, _ in crackers], ["1", "2", "3", "4"])
-        for number, cracker in crackers:
+        crackers = check_treat_models(self, html, "cracker", "1024 768")
+        for number, cracker in enumerate(crackers, 1):
             with self.subTest(cracker=number):
                 frames = re.findall(r'data-toy-frame="(\w+)"', cracker)
                 self.assertEqual([frames.count(group) for group in ("RestingA", "GrabbedA", "DroppedA")], [1, 1, 11])
@@ -855,10 +912,7 @@ class RebuiltKitchenTests(KitchenInputs):
         frames = re.findall(r'data-toy-frame="(\w+)"', jar)
         self.assertEqual([frames.count(group) for group in ("RestingA", "GrabbedA", "DroppedA", "FloorLidOpen")],
                          [1, 1, 10, 1])
-        cookie = re.search(r'<svg class="movable-toy" display="none" viewBox="0 0 1024 768"><g id="kitchen-cookie" '
-                           r'data-toy-kind="cookie" tabindex="0" role="button" aria-label="Cookie" '
-                           r'aria-pressed="false" data-room="Kitchen" data-edible="100" data-flavor="-1" [^>]*'
-                           r'transform="[^"]*">(.*?)</g></svg>', html)[1]
+        cookie, = check_treat_models(self, html, "cookie", "1024 768")
         frames = re.findall(r'data-toy-frame="(\w+)"', cookie)
         self.assertEqual([frames.count(group) for group in ("RestingA", "GrabbedA", "DroppedA")], [1, 1, 13])
         self.assertEqual((toy_sounds["cookieJar"]["drop"], toy_sounds["cookieJar"]["pickup"],

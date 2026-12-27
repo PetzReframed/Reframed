@@ -193,18 +193,33 @@ export function createBrowserLocalFilesRuntime({filesystem,registry,world={},edi
   }
   if(next){
    itemsInUse.set(key,{info,unmount});
-   mounted.set(key,{key,folder:file.folder,name:file.name,id:file.id,size:file.size,source:info.source,itemId:info.id,fallback:next.fallback});
+   mounted.set(key,{key,folder:file.folder,name:file.name,id:file.id,size:file.size,source:info.source,itemId:info.id,behavior:info.behavior,fallback:next.fallback});
   }else{
    unmount?.();
    itemsInUse.delete(key);
    mounted.delete(key);
+   if(extra&&editorOverrides instanceof Map)editorOverrides.delete(before.info.container);
+   if(extra&&storage){
+    try{
+     const raw=storage.getItem('petz.editor.itemAdjectives');
+     if(raw){
+      const map=JSON.parse(raw);
+      if(map&&typeof map==='object'&&Object.hasOwn(map,before.info.container)){
+       delete map[before.info.container];
+       if(Object.keys(map).length)storage.setItem('petz.editor.itemAdjectives',JSON.stringify(map));
+       else storage.removeItem('petz.editor.itemAdjectives');
+      }
+     }
+    }catch{}
+   }
   }
   if(extra&&!clothes){
    // The Case also offers custom toys without writing them to its saved
    // unlock list. The Hermit Crab has no Case filmstrip.
+   // File Manager displays the unsigned ID. LoadInfo stores it as a signed WORD.
    const toys=world.localCaseToys??=new Set();
-   if(before)toys.delete(before.info.id);
-   if(next&&info.templateId!=='Toyz/Hermit Crab.toy')toys.add(info.id);
+   if(before)toys.delete((before.info.id<<16)>>16);
+   if(next&&info.templateId!=='Toyz/Hermit Crab.toy')toys.add((info.id<<16)>>16);
   }
   if(scan){
    const directory=localFileFolder(info.folder).path.slice(7);
@@ -240,7 +255,7 @@ export function createBrowserLocalFilesRuntime({filesystem,registry,world={},edi
   for(const folder of LOCAL_FILE_FOLDERS)if(folder.switch===true&&!folder.external)for(const row of capture().get(folder.id)??[]){if(!isOff(folder.id,row.name)||[...mounted.values()].some(m=>m.folder===folder.id&&m.name.toLowerCase()===row.name.toLowerCase()))continue;try{keepOriginal(folder.id,row.name);if(filesystem.removeFile(folder.path+'\\'+row.name)&&!hidden.some(h=>h.folder===folder.id&&h.name.toLowerCase()===row.name.toLowerCase()))hidden.push({folder:folder.id,name:row.name,size:row.size});}catch{}}
   return snapshot();
  }
- async function sync({folder,name,previousName,checkItem,editorAppearance}={}){
+ async function sync({folder,name,previousName,checkItem,editorAppearance,editorAdjectives}={}){
   if(localFileFolder(folder)?.item&&checkItem instanceof Uint8Array){
    try{
     const {info,fallback}=await prepareItem(name,checkItem);
@@ -261,6 +276,12 @@ export function createBrowserLocalFilesRuntime({filesystem,registry,world={},edi
    (world.localItemFilms??=new Map()).set(container,{});
    dirtyNativeItemShelves(world,clothes);
    return {applied:true};
+  }
+  if(where.item&&editorAdjectives!==undefined&&editorOverrides instanceof Map){
+   const {items}=await loadLocalBreedTools();
+   const kind=folder==='clothes'?'clothes':'toy';
+   const container=(kind==='clothes'?'Clothes/':'Toyz/')+name;
+   editorOverrides.set(container,[{type:'ADJ',values:items.checkedItemAdjectives(kind,editorAdjectives)}]);
   }
   let store=null,file;try{store=await open();
    if(folder==='sounds'){

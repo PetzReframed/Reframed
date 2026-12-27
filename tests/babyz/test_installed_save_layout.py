@@ -44,6 +44,18 @@ class InstalledSaveLayoutTests(unittest.TestCase):
         head_balls, = struct.unpack("<I", self.read(0x6cc3f0 + 8 * 8, 4))
         self.assertEqual(self.read(head_balls, 13), b"[Head Balls]\0")
 
+    def test_saved_clothes_and_binary_colors_load_separately_from_the_two_linez_caches(self):
+        for at, target in (
+            # LnzInfo::StreamIn reads the two caches in order.
+            (0x5e84c6, 0x4b9fb3), (0x5e84d8, 0x4b9fb3),
+            # LoadClothes loads one ClothingSpec array and copies the clothing to the other form.
+            (0x5e933b, 0x4416c9), (0x5e936d, 0x440d2d),
+            # UpdateLinezFileStuff averages the forms before applying PetSavedColorInfo.
+            (0x58beb4, 0x4c234e), (0x58bf48, 0x4899cf),
+        ):
+            with self.subTest(address=hex(at)):
+                self.assertEqual(self.read(at, 5), b"\xe8" + struct.pack("<i", target - at - 5))
+
     def test_stock_linez_reuses_the_seed_and_initializes_empty_garment_slots(self):
         # Load the first form and pass the resolved seed to its [Little one].
         for at, target in ((0x5e903f, 0x4bbee5), (0x5e9057, 0x4b7b20), (0x5e9077, 0x4b7afe),
@@ -77,6 +89,11 @@ class InstalledSaveLayoutTests(unittest.TestCase):
             self.assertEqual(self.read(call - 10, 15),
                              struct.pack("<BIBIBi", 0x68, 0x6d0f50, 0xb9, 0x7c1690, 0xe8, target - call - 5))
 
+        # Commands start at 24000. Pass the selected index, check the dependent and show dialog 161.
+        self.assertEqual(self.read(0x50c085, 6), bytes.fromhex("2d c0 5d 00 00 50"))
+        for call, target in ((0x50c08b, 0x51721e), (0x517275, 0x6012b4)):
+            self.assertEqual(self.read(call, 5), b"\xe8" + struct.pack("<i", target - call - 5))
+        self.assertEqual(self.read(0x517303, 5), b"\x68" + struct.pack("<I", 161))
         # The last adopted baby triggers the one-baby warning and returns before SaveAdoptedPets.
         self.assertEqual(self.read(0x517290, 18).hex(), "837dd401751b6a40688915000068ba150000")
         self.assertEqual(self.read(0x5172ac, 5).hex(), "e940030000")
@@ -102,6 +119,19 @@ class InstalledSaveLayoutTests(unittest.TestCase):
         for address, offset, default in ((0x5eba51, 0x308, -1), (0x5eba5e, 0x30c, -1),
                                          (0x5eba6b, 0x310, -1), (0x5eba78, 0x314, 0)):
             self.assertEqual(self.read(address + 2, 8), struct.pack("<ii", offset, default))
+
+    def test_new_babies_keep_the_adopted_flag_when_the_original_reads_them_back(self):
+        # The first CreateBaby call is unconditional. Twins get another call with the same true argument.
+        for address in (0x60fc86, 0x60fcc9):
+            self.assertEqual(self.read(address, 2), b"\x6a\x01")
+            self.assertEqual(self.read(address + 8, 5), b"\xe8" + struct.pack("<i", 0x60ffb7 - address - 13))
+        # CreateBaby copies the argument into LoadInfo at EBP - 0x5f0. StreamOut and StreamIn use one byte.
+        self.assertEqual(self.read(0x610088, 9), b"\x8a\x55\x08\x88\x95" + struct.pack("<i", 0x530 - 0x5f0))
+        self.assertEqual(self.read(0x5ebce2, 11).hex(), "6a018b4dfc81c130050000")
+        self.assertEqual(self.read(0x5ebdaf, 11).hex(), "6a018b4df481c130050000")
+        # CheckForAdoptedBabyz skips adopted babies. After accepting a new name it sets the flag.
+        self.assertEqual(self.read(0x60f0ee, 13).hex(), "8a840a3005000085c07402ebbe")
+        self.assertEqual(self.read(0x60f2e6, 8).hex(), "c684103005000001")
 
     def test_headshot_dimensions_dib_fields_and_both_portrait_loads(self):
         # CreateHeadShot calls Snapshot, which takes its DIB from MakePictureFromBuffer.
@@ -170,6 +200,19 @@ class InstalledSaveLayoutTests(unittest.TestCase):
             # Only an initially empty list gets the default tokens.
             (0x44db2d, "3b45dc0f85cf000000"), (0x44dba2, "3b0cb27404c645d800"),
             (0x44dbfd, "8b54100489540e04"), (0x44dc19, "8b45ec25ff00000085c00f8405030000"),
+        ):
+            with self.subTest(address=hex(at)):
+                self.assertEqual(self.read(at, len(expected) // 2).hex(), expected)
+
+    def test_a_new_object_adds_only_missing_pronunciations_to_the_saved_word_memory(self):
+        # PossibleNewObjectWord visits every entry and every talk token of the object's concept.
+        for at, expected in (
+            (0x435396, "ff92400200008945d4837dd4ff7507"), (0x4353c8, "e89c8f0100"),
+            (0x43543c, "3b55a40f8d3a010000"), (0x43546a, "3b4da00f8d07010000"),
+            # GetWord looks up token +4 in PetzInfo +0x9543c. A match skips the append.
+            (0x4354a5, "8b440204508b4d9c81c13c540900e8e2411600"), (0x4354bd, "85c0754a"),
+            # Copy the token to [ebp-0x48], set its strength at +0x14 to zero and call AddWord.
+            (0x4354da, "e82ffb0300c745cc00000000"), (0x4354fc, "81c13c540900e8133f1600c645d801"),
         ):
             with self.subTest(address=hex(at)):
                 self.assertEqual(self.read(at, len(expected) // 2).hex(), expected)

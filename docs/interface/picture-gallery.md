@@ -126,7 +126,7 @@ pictures...** and **Details**, and the grid ends under the second separator.
   frames of this room show the game's own picture at once, given to them through their own Select a Picture, and
   the others the next time their room is built, as in the original for a picture file that is gone. A deleted photo
   leaves the game's `PetzPix` folder too, so its number is free again for the next photo of its format, as in the
-  original ([quirk](../petz/original-game/quirks.md#a-deleted-photos-number-is-used-again)).
+  original ([quirk](../petz/original-game/quirks-world-and-interface.md#a-deleted-photos-number-is-used-again)).
 
 Before Run and after Close the window works on the stored pictures alone: everything above but Put in a frame...,
 which is refused with its reason, and its bottom line says "The game is not running: you can look at, download and
@@ -159,7 +159,7 @@ shows, so one tab's window can still list a picture the other tab has deleted. W
   to the computer or to a frame; **Download all** leaves such a picture out and counts it. A download that was started
   before the other tab's delete gets the whole picture.
 - A photo is the one listed only while its file name still holds that content. Once a photo is deleted its number is
-  free and the game's next photo may take it ([quirk](../petz/original-game/quirks.md#a-deleted-photos-number-is-used-again)); the other
+  free and the game's next photo may take it ([quirk](../petz/original-game/quirks-world-and-interface.md#a-deleted-photos-number-is-used-again)); the other
   tab's window then treats its old entry as gone in the same way and does not show, download, frame, rename or delete
   the new photo under the old one's name. After its list is read again it shows the new photo.
 - A name or a star is written to the picture's own record in one step that first checks the picture is still the one

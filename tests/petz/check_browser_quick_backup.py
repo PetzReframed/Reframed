@@ -221,8 +221,8 @@ def idle(browser,origin,result):
   page.goto(origin+'/petz/');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");page.wait_for_function("()=>entryModule.applicationSession?.snapshot().phase==='idle'",timeout=60000)
   row=page.evaluate("""()=>({inBars:document.querySelectorAll('[role=menubar] :is([data-port-command="save-now"],[data-port-command="back-up-now"])').length,shown:[...document.querySelectorAll(':is([data-port-command="save-now"],[data-port-command="back-up-now"])')].filter(e=>e.getClientRects().length).length,
    bars:[...document.querySelectorAll('[role=menubar]')].filter(e=>e.getClientRects().length).map(e=>[...e.children].map(c=>c.textContent))})""")
-  # The page's own bar before Run: File, and Options for Online Options (attachBrowserIdleFileMenu); no quick icons.
-  assert row['inBars']==0 and row['shown']==0 and row['bars']==[['File','Options']],row
+  # The page's own bar before Run: File, Options (Online Options) and Web (attachBrowserIdleFileMenu); no quick icons.
+  assert row['inBars']==0 and row['shown']==0 and row['bars']==[['File','Options','Web']],row
   page.get_by_role('menubar').get_by_role('menuitem',name='File',exact=True).click();page.locator('[role=menubar] [role=menu]').first.wait_for()
   row['fileRows']=page.evaluate(FILE_ROWS);result['beforePlay']=row
   # The page's own File menu offers File Manager... and omits Save Petz (attachBrowserIdleFileMenu, browser-application-menu-platform.js).

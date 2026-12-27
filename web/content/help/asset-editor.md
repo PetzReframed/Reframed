@@ -2,11 +2,11 @@
 
 Choose **Build for**, then click **Open File** to see the file types for that game. Open a .pet file to play with a copy of your pet.
 
-For Petz 4, you can also open original toys (.toy), clothes (.clo) and breeds (.cat or .dog). You can try supported custom toys without installing them. Some older items have only a picture available.
+You can open toys (.toy or .toyz), clothes (.clo) and breeds (.cat, .dog, .pig or .bunny) for the selected game. Supported custom toys can play in the Test Pen without installing them. Other custom or cross-game toys, clothes and breeds open as a read-only picture preview.
 
-For a .bmp file, select **Palettes**, **Skinz** or **Wallpapers** first if available. In other folders the editor opens it as a texture.
+For a .bmp file, select **Palettes**, **Skinz** or **Wallpapers** first if available. In other folders the editor opens it as a texture. For Reframed and Petz 5, **Open File** also accepts 800 × 600 .png Case skins.
 
-**Save Draft** shows the exact numbered copy and its folder in **File Manager**. Closing the editor clears unsaved drafts.
+**Save Draft** shows the exact numbered copy and its folder in **File Manager**. Your open workbench sessions are saved automatically between editor runs and MCP restarts.
 
 ## Ask the creator first
 
@@ -31,7 +31,7 @@ Keep the token private.
 
 ## Check the result
 
-Choose a folder under **Drafts** to see one kind of file. **All Drafts** shows every open file. The number after a filename tells you which draft it is, even if several have the same name. Click **Folders** to give the list more room.
+Choose a folder in **Folders** to see one kind of file. **All Drafts** shows every open file. The number after a filename tells you which draft it is, even if several have the same name. Click **Folders** to give the list more room.
 
 - Choose a pet or toy under **Drafts** to play with a copy for up to five minutes. You can play with a toy on its own.
 - Choose **Case Picture** to compare a toy’s icon with how it looks in the room. Choose **Run in Game** to play with it again.
@@ -44,6 +44,7 @@ Choose a folder under **Drafts** to see one kind of file. **All Drafts** shows e
 - Ask your AI app to turn the head independently, aim the eyes, adjust each eyelid or apply the game's depth order and shading to a still or moving pet.
 - Ask for a pet’s size in game pixels, then resize a copy by percentage or target height. Check the same pose again at **100%**. Rounding and the game’s size limits can affect the final height.
 - Use **+**, **−** or the mouse wheel to zoom. Click the percentage to return to **100%**.
+- Click **Background…** to pick a solid backdrop color or switch back to **Transparent** (the default). Transparent shows a checkerboard on screen and gives pictures taken over MCP a transparent background.
 - **End Trial** stops play and keeps the draft.
 
 ## Try custom colors and textures
@@ -54,9 +55,9 @@ The Test Pen can try these effects without changing your settings. After install
 
 ## Name a breed and choose its picture
 
-For a Reframed or Petz 5 cat or dog, ask your connected app to change the breed name shown in **Pick a Pet** and **Petz Profile**. It can keep the filename and ID so your saved pets still find their breed.
+Editing a toy or garment for Reframed, Petz 5 or Petz 4 always creates a new standalone file with its own name and ID rather than replacing the built-in original. For Reframed and Petz 5, editing a built-in breed also creates a new standalone breed file. Ask your connected app to set a custom breed name, item name or Pick a Pet display label, or let the editor choose an unused name and ID automatically.
 
-Ask for an Adoption Center picture from a pet draft at its saved age, as a child or as an adult. You can also supply a PNG up to 256 by 256 pixels. Check the breed draft in the Test Pen before installing it. Petz 4 templates can change pictures and keep their original names.
+Ask for an Adoption Center picture from a pet draft at its saved age, as a child or as an adult. You can also supply a PNG up to 256 by 256 pixels. Check the breed draft in the Test Pen before installing it. Petz 4 breed templates can change pictures and keep their original names.
 
 ## Reopen a draft
 
@@ -68,12 +69,14 @@ When you open a breed, **Breeds** expands to show the species folders. Saving a 
 
 Click **Save Draft** to keep the selected version with its linked files. In **File → File Manager**, open the matching category and then **Editor**. Open **Breeds** to choose **Catz**, **Dogz**, **Pigz** or **Bunnyz**. Each has its own **Editor** folder. Look for garments in **Clothes → Editor** and Petz 4 Playpen wallpapers in **Wallpapers → Editor**. Double-click a saved draft or an installed item to open a copy. Choose **All Drafts** to see its linked files. MCP stays off until you start it.
 
-Use **Drafts → Recycle Bin** to restore a discarded working copy with its linked files. If you deleted a saved draft in File Manager, restore it from **File Manager → Recycle Bin**. Each item stays in its bin for 3 days.
+Use the collapsible **Sessions** list above **Drafts** to switch between saved workbench sessions, start a **New** session, **Rename** the active session or **Delete** a session and its Recycle Bin. Reopening the editor restores your last active session automatically. Opening a saved draft from File Manager starts a fresh session for that file while keeping your earlier sessions in the list. Connected AI apps can check the active session or target a session by ID, and switching sessions in the editor will not silently redirect an app's pending edits into the new session.
+
+Select multiple drafts or Recycle Bin items with **Ctrl/Cmd+Click**, **Shift+Click**, **Ctrl+A** or **Select All** to **Save Draft**, **Discard**, **Restore**, **Delete** or **Move…** several items at once. **Move…** moves the selected drafts (including copies of any linked files they need) or selected Recycle Bin items into another saved session or a newly created session, with an option to switch to that session right away. Connected AI apps can also move drafts or Recycle Bin items between sessions over MCP. In **Drafts → Recycle Bin**, use **Restore**, **Delete** or **Empty Bin** to manage the active session’s discarded copies. If you deleted a saved draft in File Manager, restore it from **File Manager → Recycle Bin**. Each item stays in its bin for 3 days.
 
 ## Export or install
 
 - **Export** saves a copy for your chosen game. Choose **Include files** to pack linked files in a ZIP.
-- **Install** adds the draft to Reframed after you confirm. Install any linked files separately.
-- Toy and clothing appearances change during play. Select an installed appearance and click **Restore Original** to undo it. If an item is already out, put it away and take it out again.
+- **Install** adds the draft as a new file in Reframed’s File Manager after you confirm, leaving built-in toys, clothes and breeds untouched. Install any linked files separately.
+- New toys and clothes appear on the shelves during play and can be managed in **File Manager → Toyz** or **Clothes**. Any earlier appearance replacements can still be undone with **Restore Original**.
 
 The Test Pen runs Reframed. To change **Build for**, click **Stop MCP** first. Use **Copy Config** again when you reconnect.

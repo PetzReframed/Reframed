@@ -129,11 +129,12 @@ const onlineKeys=['menu.online','menu.online.online_options','command.61210'];
 export function attachBrowserIdleFileMenu(container,{i18n,uiConfiguration,playerFiles,pictureGallery,online,localFiles=null,onError=()=>{}}){
  const report=reason=>{try{onError(reason);}catch{}};
  const guard=action=>typeof action==='function'?(...args)=>{try{const result=action(...args);return result&&typeof result.then==='function'?Promise.resolve(result).catch(reason=>{report(reason);return null;}):result;}catch(reason){report(reason);return null;}}:action;
- const root={},file={},options={};
+ const root={},file={},options={},web={};
  const policy=createUiAvailability(uiConfiguration);
  const headers=[{text:'File',displayText:i18n.t('menu.file.title'),children:file,flags:0}];
  if(typeof online==='function'&&![...onlineKeys,'menu.options.online_options'].some(policy.hidden))headers.push({text:'Options',displayText:i18n.t('menu.options.title'),children:options,flags:0});
- const resources={menuItems:handle=>handle===root?headers:[]};
+ if(!policy.hidden('menu.web'))headers.push({text:'Web',displayText:'Web',children:web,flags:0});
+ const resources={menuItems:handle=>handle===root?headers:handle===web?BROWSER_WEB_LINKS.map(({id,text})=>({text,id,flags:0})):[]};
  const hidden=[...(uiConfiguration.hidden??[]),'menu.file.save_petz',...(typeof localFiles==='function'?[]:['menu.file.local_files'])];
  const menus=createBrowserApplicationMenuPlatform(resources,{i18n,uiConfiguration:{...uiConfiguration,hidden},
   sendMessage:()=>0,playerFiles:guard(playerFiles),optionsPanels:{pictureGallery:guard(pictureGallery),online:guard(online),localFiles:guard(localFiles)}});

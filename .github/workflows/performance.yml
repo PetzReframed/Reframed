@@ -1,0 +1,431 @@
+name: 'Manual: Performance benchmarks'
+# Runs hosted Petz room performance benchmarks (single, paired, ABBA, fixed replay)
+# and Oddballz Toy Shelf zoom / 50-creature moving benchmarks (docs/setup/ci.md).
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Game benchmark suite to run
+        type: choice
+        options: [petz-room, oddballz-shelf]
+        default: petz-room
+      baseline:
+        description: Optional full commit SHA in this revision's history for paired comparison
+        type: string
+        required: false
+      modules:
+        description: Game modules to serve for Petz room measurements
+        type: choice
+        options: [source, release]
+        default: source
+      workload:
+        description: Petz room workload (fixed replays and ABBA runs compare two releases)
+        type: choice
+        options:
+          - family
+          - family-50
+          - family-100
+          - family-sustained
+          - back-yard-rain
+          - restored-yard
+          - fixed-replay
+          - restored-yard-8
+          - restored-yard-12
+          - main-20-abba
+          - worker-20-abba
+          - worker-20-crowded-abba
+        default: family
+  push:
+    branches: [verify/petz-room-performance]
+
+permissions:
+  contents: read
+concurrency:
+  group: performance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # --- 1. Petz room performance ---
+  petz:
+    name: Petz room performance
+    if: github.event_name == 'push' || inputs.target == 'petz-room'
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ (github.event_name == 'push' || inputs.workload == 'family-sustained') && 60 || 40 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            deploy
+            resources/petz
+            resources/shared
+            resources/restored-rooms
+            server
+            tests
+            tools
+            wasm
+            web
+      - name: Select paired measurement baseline
+        id: pair
+        env:
+          INPUT_BASELINE: ${{ inputs.baseline }}
+          INPUT_MODULES: ${{ inputs.modules }}
+          INPUT_WORKLOAD: ${{ inputs.workload }}
+        run: |
+          baseline="$INPUT_BASELINE"
+          modules="$INPUT_MODULES"
+          workload="$INPUT_WORKLOAD"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            baseline=$(git log -1 --format='%(trailers:key=Room-Performance-Baseline,valueonly)')
+            modules=$(git log -1 --format='%(trailers:key=Room-Performance-Modules,valueonly)')
+            workload=$(git log -1 --format='%(trailers:key=Room-Performance-Workload,valueonly)')
+          fi
+          if [[ -n "$baseline" && ! "$baseline" =~ ^[[:xdigit:]]{40}$ ]]; then
+            echo 'The comparison baseline must be a full Git commit SHA.' >&2
+            exit 1
+          fi
+          printf 'sha=%s\n' "$baseline" >> "$GITHUB_OUTPUT"
+          modules=${modules:-source}
+          workload=${workload:-family}
+          [[ "$modules" == source || "$modules" == release ]]
+          [[ "$workload" == family || "$workload" == family-50 || "$workload" == family-100 || "$workload" == family-sustained || "$workload" == back-yard-rain || "$workload" == restored-yard || "$workload" == fixed-replay || "$workload" == restored-yard-8 || "$workload" == restored-yard-12 || "$workload" == main-20-abba || "$workload" == worker-20-abba || "$workload" == worker-20-crowded-abba ]]
+          replay=false
+          if [[ "$workload" == fixed-replay || "$workload" == restored-yard-8 || "$workload" == restored-yard-12 ]]; then replay=true; fi
+          echo "replay=$replay" >> "$GITHUB_OUTPUT"
+          if [[ "$replay" == true || "$workload" == *-abba ]]; then
+            [[ -n "$baseline" ]] || { echo 'The selected workload requires a baseline commit SHA.' >&2; exit 1; }
+            modules=release
+          fi
+          printf 'modules=%s\nworkload=%s\n' "$modules" "$workload" >> "$GITHUB_OUTPUT"
+      - name: Fetch the measured revision's history for the baseline game
+        if: steps.pair.outputs.sha != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: baseline-game
+          fetch-depth: 0
+          persist-credentials: false
+          sparse-checkout: |
+            deploy
+            resources/petz
+            resources/shared
+            resources/restored-rooms
+            server
+            tests
+            tools
+            wasm
+            web
+      - name: Select a baseline from the measured revision's history
+        if: steps.pair.outputs.sha != ''
+        working-directory: baseline-game
+        env:
+          BASELINE: ${{ steps.pair.outputs.sha }}
+        run: |
+          trusted=$(git rev-list "$GITHUB_SHA" | grep -Fxi -- "$BASELINE") || {
+            echo 'The baseline must be the measured commit or one of its ancestors.' >&2
+            exit 1
+          }
+          git checkout --detach "$trusted"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.15'
+          cache: pip
+          cache-dependency-path: tests/shared/requirements.txt
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Prepare the room assets and browser
+        run: |
+          python -m pip install -r tests/shared/requirements.txt
+          npm ci --ignore-scripts
+          python -m tools.petz.assets build --out build/resources/petz
+          python -m playwright install --with-deps --only-shell chromium
+      - name: Check gameplay and presentation changes
+        if: steps.pair.outputs.replay != 'true' && steps.pair.outputs.workload != 'main-20-abba'
+        run: |
+          python -m unittest tests.shared.test_build_release
+          node --test --test-concurrency=1 \
+            tests/petz/native-actor-storage.test.mjs \
+            tests/petz/native-runtime-memory.test.mjs \
+            tests/petz/native-pet-update-phases.test.mjs \
+            tests/petz/native-scene-candidate-query.test.mjs \
+            tests/petz/native-ballz-raster-differential.test.mjs \
+            tests/petz/native-lnz-added-storage.test.mjs \
+            tests/petz/native-ballz-draw-kernel.test.mjs \
+            tests/petz/browser-frame-gpu.test.mjs \
+            tests/petz/browser-frame-producer.test.mjs \
+            tests/petz/browser-frame-motion-packed.test.mjs \
+            tests/petz/browser-frame-motion-small-clips.test.mjs \
+            tests/petz/browser-worker-motion-transfer.test.mjs \
+            tests/petz/native-runtime-memory-alignment.test.mjs \
+            tests/petz/native-stack-storage.test.mjs \
+            tests/petz/native-texture-bitmap-storage.test.mjs
+          python -m tests.petz.check_browser_gpu_drawing --channel chromium --only backends --out "$RUNNER_TEMP/petz-gpu-backends"
+          python -m tests.petz.check_browser_gpu_drawing --channel chromium --only desktop --out "$RUNNER_TEMP/petz-gpu-desktop"
+      - name: Prepare the baseline room server
+        if: steps.pair.outputs.sha != ''
+        working-directory: baseline-game
+        env:
+          MODULES: ${{ steps.pair.outputs.modules }}
+        run: |
+          npm ci --ignore-scripts
+          python -m tools.petz.assets build --out build/resources/petz
+          if [[ "$MODULES" == release ]]; then python -m tools.shared.build_release; fi
+      - name: Compare fixed-tick room gameplay on both releases
+        if: steps.pair.outputs.replay == 'true'
+        env:
+          WORKLOAD: ${{ steps.pair.outputs.workload }}
+        run: |
+          export PETZ_TEST_PYTHON="$(command -v python)"
+          python -m unittest tests.petz.test_controlled_room_replay tests.petz.test_controlled_room_endpoint_timing
+          node --test tests/petz/controlled-room-replay.test.mjs
+          python -m tools.shared.build_release
+          evidence="$RUNNER_TEMP/petz-room-rates"
+          mkdir -p "$evidence"
+          printf 'before %s\nafter %s\n' "$(git -C baseline-game rev-parse HEAD)" "$(git rev-parse HEAD)" > "$evidence/revisions.txt"
+          server="$GITHUB_WORKSPACE/tests/petz/room_performance_server.py"
+          pids=()
+          trap 'for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done' EXIT
+          for checkout in baseline-game .; do
+            port=8181
+            if [[ "$checkout" == . ]]; then port=8182; fi
+            (cd "$checkout" && PYTHONPATH="$PWD" exec python -u "$server" --release --port "$port") >"$evidence/server-$port.log" 2>&1 &
+            pids+=("$!")
+            curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 \
+              --max-time 5 "http://127.0.0.1:$port/tests/petz/controlled-room-replay.html" -o /dev/null
+          done
+          replay_args=(--abba --seconds 180)
+          if [[ "$WORKLOAD" == restored-yard-8 || "$WORKLOAD" == restored-yard-12 ]]; then
+            replay_args=(--workload "$WORKLOAD" --abba --seconds 300)
+          fi
+          replay_timeout=28m
+          if [[ "$WORKLOAD" == restored-yard-12 ]]; then
+            replay_args+=(--worker-allocations --worker-endpoint-timing)
+            replay_timeout=32m
+          fi
+          timeout --kill-after=10s "$replay_timeout" python -u -m tests.petz.check_browser_controlled_room_replay \
+            --before http://127.0.0.1:8181 --after http://127.0.0.1:8182 \
+            --updates 60 "${replay_args[@]}" --out "$evidence/fixed-replay"
+      - name: Summarize fixed replay
+        if: ${{ !cancelled() && steps.pair.outputs.replay == 'true' }}
+        run: python -m tools.petz.summarize_room_performance --mode fixed-replay --folder "$RUNNER_TEMP/petz-room-rates"
+      - name: Compare live frame delivery in the selected room
+        if: steps.pair.outputs.replay != 'true'
+        env:
+          MODULES: ${{ steps.pair.outputs.modules }}
+          WORKLOAD: ${{ steps.pair.outputs.workload }}
+        run: |
+          python -m unittest tests.petz.test_many_pets_frame_delivery tests.petz.test_worker_profile_session tests.petz.test_room_allocation_profile
+          pair_args=()
+          module_args=()
+          room="$WORKLOAD"
+          lanes=(--runtime worker,main --measure 2,4,8 --fps 20 40 60 --motion-census)
+          max_pets=8
+          settle=40
+          timing=(--profile-main --updates 120 --seconds 60)
+          if [[ "$WORKLOAD" == restored-yard ]]; then
+            max_pets=12
+            lanes=(--runtime worker,main --measure 4,8,12 --fps 20 40 60 --motion-census --allocation-profile worker)
+          elif [[ "$WORKLOAD" == family-50 || "$WORKLOAD" == family-100 || "$WORKLOAD" == family-sustained ]]; then
+            room=family
+            max_pets=50
+            counts=2,10,20,50
+            settle=16
+            timing=(--updates 80 --seconds 200)
+            if [[ "$WORKLOAD" == family-100 ]]; then
+              max_pets=100
+              counts+=,80,100
+              settle=8
+              timing=(--updates 40 --seconds 240)
+            elif [[ "$WORKLOAD" == family-sustained ]]; then
+              max_pets=100
+              counts=2,50,100
+              settle=20
+              timing=(--updates 180 --seconds 360)
+            fi
+            lanes=(--runtime worker --measure "$counts" --fps 20)
+            if [[ ! -d baseline-game/.git ]]; then lanes+=(--profile-worker); fi
+          elif [[ "$WORKLOAD" == worker-20-crowded-abba ]]; then
+            max_pets=50
+            lanes=(--repeat-worker-20 --runtime worker --measure 2,10,20,50 --fps 20)
+            timing=(--updates 180 --seconds 180)
+            room=family
+          elif [[ "$WORKLOAD" == worker-20-abba ]]; then
+            max_pets=10
+            lanes=(--repeat-worker-20 --runtime worker --measure 2,10 --fps 20)
+            timing=(--updates 600 --seconds 150)
+            room=family
+          elif [[ "$WORKLOAD" == main-20-abba ]]; then
+            lanes=(--repeat-main-20 --runtime main --measure 8 --fps 20)
+            room=family
+          fi
+          if [[ "$MODULES" == release ]]; then module_args+=(--release); fi
+          if [[ -d baseline-game/.git ]]; then
+            (
+              cd baseline-game
+              export PETZ_SKIP_PREGAME=true PETZ_MAX_PETS="$max_pets" PETZ_MAX_PETS_CAP="$max_pets"
+              export PYTHONPATH="$PWD"
+              exec python -u "$GITHUB_WORKSPACE/tests/petz/room_performance_server.py" --port 8181 "${module_args[@]}"
+            ) >"$RUNNER_TEMP/petz-baseline-server.log" 2>&1 &
+            server_pid=$!
+            trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+            curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 \
+              --max-time 5 http://127.0.0.1:8181/content/ui-en.json -o /dev/null
+            pair_args+=(--baseline-origin http://127.0.0.1:8181)
+            if [[ "$WORKLOAD" != *-abba ]]; then pair_args+=(--profile-worker); fi
+          fi
+          python -u -m tests.petz.check_browser_many_pets --channel chromium \
+            "${lanes[@]}" "${timing[@]}" \
+            --settle "$settle" --out "$RUNNER_TEMP/petz-room-rates" \
+            --workload "$room" "${module_args[@]}" "${pair_args[@]}"
+          if [[ -n "${server_pid:-}" ]]; then
+            printf 'before %s\nafter %s\n' "$(git -C baseline-game rev-parse HEAD)" "$(git rev-parse HEAD)" \
+              > "$RUNNER_TEMP/petz-room-rates/revisions.txt"
+          fi
+      - name: Summarize crowded rooms
+        if: startsWith(steps.pair.outputs.workload, 'family-')
+        run: python -m tools.petz.summarize_room_performance --mode crowded --folder "$RUNNER_TEMP/petz-room-rates"
+      - name: Summarize paired room measurements
+        if: steps.pair.outputs.sha != '' && steps.pair.outputs.replay != 'true'
+        run: python -m tools.petz.summarize_room_performance --mode paired --folder "$RUNNER_TEMP/petz-room-rates"
+      - name: Measure scratch-backed Canvas uploads
+        if: ${{ !cancelled() && steps.pair.outputs.modules == 'release' && steps.pair.outputs.replay != 'true' && steps.pair.outputs.workload != 'main-20-abba' }}
+        run: python -m tests.petz.probe_canvas_dib_upload --out "$RUNNER_TEMP/petz-room-rates/canvas-dib-upload.json"
+      - name: Verify native canvas uploads on desktop browser engines
+        if: ${{ !cancelled() && steps.pair.outputs.workload == 'main-20-abba' }}
+        env:
+          PETZ_CHECK_WEBKIT: 1
+        run: |
+          python -m playwright install --with-deps firefox webkit
+          for engine in chromium firefox webkit; do
+            timeout --kill-after=5s 90s python -m tests.petz.probe_canvas_dib_upload --engine "$engine" --production-only --out "$RUNNER_TEMP/petz-room-rates/canvas-$engine.json"
+          done
+      - name: Bundle browser measurement entry points
+        if: ${{ !cancelled() && (steps.pair.outputs.workload == 'restored-yard' || steps.pair.outputs.workload == 'back-yard-rain' || steps.pair.outputs.workload == 'restored-yard-8') }}
+        run: |
+          out="$RUNNER_TEMP/browser-probe-modules"
+          node_modules/.bin/esbuild tests/petz/pose-idle-visibility.mjs web/petz/browser-worker-bridge.js web/petz/browser-frame-motion.js web/petz/browser-frame-display.js \
+            --bundle --platform=browser --format=esm --keep-names --external:node:* --outbase=. --outdir="$out"
+          echo "PETZ_PERF_PROBE_MODULES=$out" >> "$GITHUB_ENV"
+      - name: Compare worker frame transport and canvas readback using the measured room
+        if: steps.pair.outputs.workload == 'back-yard-rain'
+        run: |
+          evidence="$RUNNER_TEMP/petz-room-rates"
+          timeout 2m python -m tests.petz.probe_worker_motion_transfer "$evidence/after/worker-motion-volume.json" --out "$evidence/worker-transfer.json"
+          timeout 3m python -m tests.petz.probe_motion_phase_restore "$evidence/after/main-motion-volume.json" --out "$evidence/phase-restore.json"
+          timeout 2m python -m tests.petz.probe_motion_readback_ranges "$evidence/after/worker-motion-volume.json" --out "$evidence/readback-ranges.json"
+      - name: Compare CPU motion scratch on measured Back Yard frames
+        if: steps.pair.outputs.workload == 'restored-yard'
+        run: |
+          evidence="$RUNNER_TEMP/petz-room-rates"
+          timeout 3m python -m tests.petz.probe_motion_phase_pool "$evidence/after/worker-motion-volume.json" --out "$evidence/phase-pool.json"
+          timeout 3m python -c "from tests.petz.probe_worker_motion_transfer import run_geometry_probe; run_geometry_probe('browser-frame-plane-transfer.js', 'Worker motion plane transfers')" \
+            "$evidence/after/worker-motion-volume.json" --out "$evidence/plane-transfer.json"
+      - name: Check pose timer activity during real tab switches
+        if: ${{ !cancelled() && (steps.pair.outputs.workload == 'restored-yard' || steps.pair.outputs.workload == 'back-yard-rain' || steps.pair.outputs.workload == 'restored-yard-8') }}
+        run: |
+          python -m playwright install --with-deps chromium
+          timeout --kill-after=5s 3m xvfb-run -a python -u -m tests.petz.probe_pose_idle_visibility \
+            --out "$RUNNER_TEMP/petz-room-rates/pose-idle-visibility.json"
+      - name: Measure Snow Globe use and return to the Case
+        if: steps.pair.outputs.modules == 'release' && steps.pair.outputs.workload == 'back-yard-rain'
+        run: |
+          timeout --kill-after=10s 10m python -u -m tests.petz.check_browser_native_snow_globe_performance \
+            --runtime worker --channel chromium --release --evidence-prefix "$RUNNER_TEMP/petz-room-rates/snow-globe"
+      - name: Keep measurements and screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: petz-room-rates
+          path: ${{ runner.temp }}/petz-room-rates
+          if-no-files-found: warn
+          retention-days: 7
+
+  # --- 2. Oddballz Toy Shelf zoom and 50-creature moving room ---
+  oddballz:
+    name: Oddballz shelf and moving room
+    if: github.event_name == 'workflow_dispatch' && inputs.target == 'oddballz-shelf'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Validate the optional comparison commit
+        if: inputs.baseline != ''
+        env:
+          BASELINE_SHA: ${{ inputs.baseline }}
+        run: |
+          if [[ ! "$BASELINE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo 'Supply a full lowercase 40-digit commit SHA for the comparison baseline.' >&2
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          filter: blob:none
+          sparse-checkout: |
+            deploy
+            server
+            tests
+            tools
+            wasm
+            web
+      - name: Fetch the measured revision's history for the baseline runtime
+        if: inputs.baseline != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: baseline-game
+          fetch-depth: 0
+          persist-credentials: false
+          sparse-checkout: |
+            web/oddballz
+            web/shared
+            web/content
+            web/vendor
+      - name: Select a baseline from the measured revision's history
+        if: inputs.baseline != ''
+        working-directory: baseline-game
+        env:
+          BASELINE: ${{ inputs.baseline }}
+        run: |
+          trusted=$(git rev-list "$GITHUB_SHA" | grep -Fxi -- "$BASELINE") || {
+            echo 'The baseline must be the measured commit or one of its ancestors.' >&2
+            exit 1
+          }
+          git checkout --detach "$trusted"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.15'
+          cache: pip
+          cache-dependency-path: tests/shared/requirements.txt
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+      - name: Install browser and test dependencies
+        run: |
+          python -m pip install -r tests/shared/requirements.txt
+          python -m playwright install --with-deps --only-shell chromium
+      - name: Measure the moving Toy Shelf at both zoom levels
+        timeout-minutes: 3
+        run: |
+          node --test tests/oddballz/oddballz-moving-crate-probe.test.mjs
+          python -m tests.oddballz.probe_dirty_rectangle_upload --moving-crate > "$RUNNER_TEMP/oddballz-zoom.json"
+      - name: Measure the authored moving room
+        timeout-minutes: 5
+        env:
+          BASELINE_SHA: ${{ inputs.baseline }}
+        run: |
+          if [[ -n "$BASELINE_SHA" ]]; then
+            ODDBALLZ_BASELINE_REPO="$GITHUB_WORKSPACE/baseline-game" node tests/oddballz/compare-authored-updates.mjs "$BASELINE_SHA" --moving 50 > "$RUNNER_TEMP/comparison.json"
+          else
+            node tests/oddballz/benchmark-authored-updates.mjs --moving 50 > "$RUNNER_TEMP/oddballz-moving-50.json"
+          fi
+      - name: Keep the zoom timings and image hashes
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: oddballz-shelf-zoom
+          path: |
+            ${{ runner.temp }}/oddballz-zoom.json
+            ${{ runner.temp }}/oddballz-moving-50.json
+            ${{ runner.temp }}/comparison.json
+          retention-days: 7

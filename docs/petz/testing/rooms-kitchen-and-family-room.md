@@ -248,7 +248,3 @@ scenery tables answer `+268` with 0 and that an unknown module still stops.
 `tests/petz/check_browser_native_family_window_pet.py` (default both runtimes)
 adopts an Alley Cat through Pick A Pet, clicks the window open with real input
 and runs 300 more updates; it passes in both runtimes.
-
-## Bugs
-
-- [A pet walking toward the Family Room scenery stopped the game](../world/bugs/port/pet-walking-toward-family-room-scenery-stopped-the-game.md) (port): The locomotion dispatcher lacked the scenery's speed query.

@@ -120,6 +120,33 @@ function repeatTextureGroups(pixels,start,end){
   copySolidBytes.call(pixels,at,start,start+bytes);at+=bytes;
  }
 }
+const typedPrototype=Object.getPrototypeOf(Uint8Array.prototype);
+const typedGetter=name=>Object.getOwnPropertyDescriptor(typedPrototype,name).get;
+const bufferOf=typedGetter('buffer'),offsetOf=typedGetter('byteOffset'),lengthOf=typedGetter('byteLength'),kindOf=typedGetter(Symbol.toStringTag);
+const isResizable=Object.getOwnPropertyDescriptor(ArrayBuffer.prototype,'resizable')?.get;
+const origGetUint32=DataView.prototype.getUint32,origSetUint32=DataView.prototype.setUint32;
+const littleEndian=new Uint16Array(Uint8Array.of(1,0).buffer)[0]===1;
+class TextureWordView extends DataView {}
+// These views never escape the rasterizer. Short rows previously made plain
+// byte writes, with no calls out to a replacement DataView method.
+Object.defineProperties(TextureWordView.prototype,{
+ getUint32:{value:origGetUint32},setUint32:{value:origSetUint32},
+});
+let wordPixels,wordPalette,wordTexture,pixelView,paletteView,paletteU32;
+let packedPalette=null,packedPaletteU32=null;
+function paletteWordsFor(palette,colors){
+ if(DataView.prototype.getUint32!==origGetUint32||DataView.prototype.setUint32!==origSetUint32||!littleEndian)return null;
+ if(Object.getPrototypeOf(colors)!==DataView.prototype||Object.hasOwn(colors,'getUint32'))return null;
+ let words;
+ if(palette===wordPalette)words=paletteU32;
+ else if(palette===packedPalette)words=packedPaletteU32;
+ else{
+  const off=offsetOf.call(palette),len=lengthOf.call(palette);
+  packedPalette=palette;
+  words=packedPaletteU32=(off&3)===0&&len>=1024?new Uint32Array(bufferOf.call(palette),off,256):null;
+ }
+ return words!==null&&lengthOf.call(words)===1024?words:null;
+}
 // Callers have checked a complete palette, destination bounds, and disjoint
 // input/output storage. Keep the scalar path for nonstandard byte views.
 // Only the indexed sprite decoder supplies a cache, local to its draw
@@ -129,11 +156,76 @@ export function tryCopyPackedNativeTextureSpan(pixels,palette,at,texture,source,
     (!views?.input&&(!privateBytes(pixels)||!privateBytes(palette)||!privateBytes(texture)))||source+count>texture.length)return false;
  const input=views?.input??nativeByteDataView(texture),colors=views?.colors??nativeByteDataView(palette),out=views?.out??nativeByteDataView(pixels);
  if(views&&!views.input){views.input=input;views.colors=colors;views.out=out;}
- const end=source+count,limit=selective?10:256;
+ const end=source+count;
  // Keep packed words in signed 32-bit arithmetic. Every bit pattern,
  // including -1 (four indices of 255), is a valid first group.
  let previous=0,firstWord=0,secondWord=0,thirdWord=0,haveGroup=false;
  let runAt=at,pending=false,canRepeat;
+ if(shift===0&&!skipTransparent){
+  const palWords=paletteWordsFor(palette,colors);
+  if(palWords!==null){
+   for(;source+4<=end;source+=4,at+=12){
+    const indices=input.getUint32(source,true)|0;
+    if(haveGroup&&indices===previous){
+     if(at-runAt>=24){
+      if(canRepeat===undefined){
+       const buffer=pixels.buffer;
+       canRepeat=runAt>=0&&at+(end-source)*3<=pixels.length&&buffer!==texture.buffer&&buffer!==palette.buffer;
+      }
+      if(canRepeat){pending=true;continue;}
+     }
+    }else{
+     if(pending){repeatTextureGroups(pixels,runAt,at);pending=false;}
+     runAt=at;
+     const ia=indices&255,ib=(indices>>>8)&255;
+     const a=palWords[ia]|0;
+     let b=a,c=a,d=a;
+     if((indices&65535)===(indices>>>16)){
+      if(ib!==ia)b=d=palWords[ib]|0;
+     }else{
+      b=palWords[ib]|0;c=palWords[(indices>>>16)&255]|0;d=palWords[indices>>>24]|0;
+     }
+     haveGroup=true;previous=indices;firstWord=(a&0xffffff)|(b<<24);
+     secondWord=((b>>>8)&65535)|(c<<16);thirdWord=((c>>>16)&255)|(d<<8);
+    }
+    out.setUint32(at,firstWord,true);out.setUint32(at+4,secondWord,true);out.setUint32(at+8,thirdWord,true);
+   }
+  }else{
+   for(;source+4<=end;source+=4,at+=12){
+    const indices=input.getUint32(source,true)|0;
+    if(haveGroup&&indices===previous){
+     if(at-runAt>=24){
+      if(canRepeat===undefined){
+       const buffer=pixels.buffer;
+       canRepeat=runAt>=0&&at+(end-source)*3<=pixels.length&&buffer!==texture.buffer&&buffer!==palette.buffer;
+      }
+      if(canRepeat){pending=true;continue;}
+     }
+    }else{
+     if(pending){repeatTextureGroups(pixels,runAt,at);pending=false;}
+     runAt=at;
+     const ia=indices&255,ib=(indices>>>8)&255;
+     const a=colors.getUint32(ia*4,true)|0;
+     let b=a,c=a,d=a;
+     if((indices&65535)===(indices>>>16)){
+      if(ib!==ia)b=d=colors.getUint32(ib*4,true)|0;
+     }else{
+      b=colors.getUint32(ib*4,true)|0;c=colors.getUint32(((indices>>>16)&255)*4,true)|0;d=colors.getUint32((indices>>>24)*4,true)|0;
+     }
+     haveGroup=true;previous=indices;firstWord=(a&0xffffff)|(b<<24);
+     secondWord=((b>>>8)&65535)|(c<<16);thirdWord=((c>>>16)&255)|(d<<8);
+    }
+    out.setUint32(at,firstWord,true);out.setUint32(at+4,secondWord,true);out.setUint32(at+8,thirdWord,true);
+   }
+  }
+  if(pending)repeatTextureGroups(pixels,runAt,at);
+  for(;source<end;source++,at+=3){
+   const color=texture[source]*4;
+   pixels[at]=palette[color];pixels[at+1]=palette[color+1];pixels[at+2]=palette[color+2];
+  }
+  return true;
+ }
+ const limit=selective?10:256;
  for(;source+4<=end;source+=4,at+=12){
   const indices=input.getUint32(source,true)|0;
   if(haveGroup&&indices===previous){
@@ -197,40 +289,46 @@ const packedPaletteSpanMin=256;
 // Medium-length fur spans share their byte views across scanlines. A four-byte
 // write paints one BGR pixel and overlaps the next. Paint the last pixel by
 // hand so neither end of the span changes. The destination must be private.
-const shortTextureSpanMin=24;
-const typedPrototype=Object.getPrototypeOf(Uint8Array.prototype);
-const typedGetter=name=>Object.getOwnPropertyDescriptor(typedPrototype,name).get;
-const bufferOf=typedGetter('buffer'),offsetOf=typedGetter('byteOffset'),lengthOf=typedGetter('byteLength'),kindOf=typedGetter(Symbol.toStringTag);
-const isResizable=Object.getOwnPropertyDescriptor(ArrayBuffer.prototype,'resizable')?.get;
-class TextureWordView extends DataView {}
-// These views never escape the rasterizer. Short rows previously made plain
-// byte writes, with no calls out to a replacement DataView method.
-Object.defineProperties(TextureWordView.prototype,{
- getUint32:{value:DataView.prototype.getUint32},setUint32:{value:DataView.prototype.setUint32},
-});
-let wordPixels,wordPalette,wordTexture,pixelView,paletteView;
+const shortTextureSpanMin=8;
 function prepareTextureWords(pixels,palette,texture){
- for(const value of [pixels,palette,texture])if(!ArrayBuffer.isView(value)||kindOf.call(value)!=='Uint8Array')return false;
+ if(!ArrayBuffer.isView(pixels)||kindOf.call(pixels)!=='Uint8Array'||
+    !ArrayBuffer.isView(palette)||kindOf.call(palette)!=='Uint8Array'||
+    !ArrayBuffer.isView(texture)||kindOf.call(texture)!=='Uint8Array')return false;
  const output=bufferOf.call(pixels),colors=bufferOf.call(palette),source=bufferOf.call(texture);
  if(output===colors||output===source)return false;
- for(const buffer of [output,colors,source])if(!(buffer instanceof ArrayBuffer)||isResizable?.call(buffer))return false;
+ if(!(output instanceof ArrayBuffer)||isResizable?.call(output)||
+    !(colors instanceof ArrayBuffer)||isResizable?.call(colors)||
+    !(source instanceof ArrayBuffer)||isResizable?.call(source))return false;
  // Detached views are empty. Constructing a DataView over one would throw
  // before the caller can use its existing partial-write path.
- if(!lengthOf.call(pixels)||!lengthOf.call(palette)||!lengthOf.call(texture))return false;
- if(pixels!==wordPixels)pixelView=new TextureWordView(output,offsetOf.call(pixels),lengthOf.call(pixels));
- if(palette!==wordPalette)paletteView=new TextureWordView(colors,offsetOf.call(palette),lengthOf.call(palette));
+ const pixelsLen=lengthOf.call(pixels),paletteLen=lengthOf.call(palette),textureLen=lengthOf.call(texture);
+ if(!pixelsLen||!paletteLen||!textureLen)return false;
+ if(pixels!==wordPixels)pixelView=new TextureWordView(output,offsetOf.call(pixels),pixelsLen);
+ if(palette!==wordPalette){
+  const paletteOff=offsetOf.call(palette);
+  paletteView=new TextureWordView(colors,paletteOff,paletteLen);
+  paletteU32=littleEndian&&(paletteOff&3)===0&&paletteLen>=1024?new Uint32Array(colors,paletteOff,256):null;
+ }
  wordPixels=pixels;wordPalette=palette;wordTexture=texture;
  return true;
 }
 function copyMediumTextureSpan(pixels,palette,at,texture,source,count,selective,shift){
- if(!Number.isInteger(count)||!Number.isInteger(at)||!Number.isInteger(source)||!Number.isInteger(shift)||source<0)return false;
+ if(!Number.isInteger(count)||!Number.isInteger(at)||!Number.isInteger(source)||!Number.isInteger(shift)||at<0||source<0)return false;
  if((pixels!==wordPixels||palette!==wordPalette||texture!==wordTexture)&&!prepareTextureWords(pixels,palette,texture))return false;
  const last=source+count-1;
  // Indexed reads check the actual extent even if .length was shadowed, and
  // an already cached source or destination may have been detached since.
  if(pixels[at+3*count-1]===undefined||texture[last]===undefined||palette[1023]===undefined)return false;
  const limit=selective?10:256;
- if(shift===0)for(;source<last;source++,at+=3)pixelView.setUint32(at,paletteView.getUint32(texture[source]*4,true),true);
+ const words=DataView.prototype.getUint32===origGetUint32&&DataView.prototype.setUint32===origSetUint32?paletteU32:null;
+ if(words!==null){
+  if(shift===0)for(;source<last;source++,at+=3)pixelView.setUint32(at,words[texture[source]],true);
+  else if(selective)for(;source<last;source++,at+=3){
+   let index=texture[source];
+   if(index<10)index=(index+shift)&255;
+   pixelView.setUint32(at,words[index],true);
+  }else for(;source<last;source++,at+=3)pixelView.setUint32(at,words[(texture[source]+shift)&255],true);
+ }else if(shift===0)for(;source<last;source++,at+=3)pixelView.setUint32(at,paletteView.getUint32(texture[source]*4,true),true);
  else for(;source<last;source++,at+=3){
   let index=texture[source];
   if(index<limit)index=(index+shift)&255;

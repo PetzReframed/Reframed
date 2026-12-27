@@ -191,7 +191,7 @@
         <input id="pet-preview-animation" type="number" min="0" max="4095" step="1" value="1" disabled>
         <label for="pet-preview-age">Preview native age (0 through 100, not days)</label>
         <input id="pet-preview-age" type="number" min="0" max="100" step="1" value="12" disabled>
-        <label for="pet-preview-fatness">Preview fatness (0 through 100)</label>
+        <label for="pet-preview-fatness">Body size after metabolism (0 through 100)</label>
         <input id="pet-preview-fatness" type="number" min="0" max="100" step="1" value="50" disabled>
         <label class="transition-toggle"><input id="pet-preview-eyes" type="checkbox" disabled>
           Preview native eyelids and iris materials</label>
@@ -210,9 +210,8 @@
         <p class="small-note">Draw order replays a fixed static-group timeline from frame zero.
           Scrubbing does not change its history.</p>
         <label class="transition-toggle"><input id="pet-preview-shading" type="checkbox" disabled>
-          Preview native depth shading (contrast 0 probe)</label>
-        <p class="small-note">Shading uses an explicit contrast-zero timeline, not saved or live contrast state.
-          Coat colors are remapped locally from the loaded indexed textures; no additional upload is needed.</p>
+          Preview native depth shading</label>
+        <p class="small-note">Shading uses the pet’s Z Shade Slope. The preview sends both LNZ definitions with saved paint and eyelid colors applied.</p>
         <button id="pet-preview-load" disabled>Preview: send LNZ to this server</button>
         <p id="pet-preview-error" role="alert" hidden></p>
         <label for="pet-preview-frame">Animation frame</label>

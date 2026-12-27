@@ -26,43 +26,50 @@ const FUDGERS = {15: "rightClosure", 16: "leftClosure", 17: "rightSlant", 18: "l
 // CharacterSprite::HandleBlinkingHiccupingBurping asks for with a blink (VA 0x5d87ae), as layered actions.
 const AWAKE = {shellField30: 0, asleep: false, fullness: 0, fatness: 0};
 
-// The eyes of one baby. The lids start 30 percent closed and level (InitScriptSprite, VA 0x4d0cea), and aim at the eyes
-// of a rested baby until another expression is asked for. `rand15` draws as the C library's rand() does. `onBlink`
-// hears each blink, "closed" as it shuts the lids and "opened" as it opens them, with the count of updates it drew to
-// its next step, and gives back the count to keep, which a yawn or the hiccups change (entry-playback.mjs blinked).
-export function createEyes(rand15, onBlink = (blink, countdown) => countdown) {
+// InitScriptSprite starts the lids 30 percent closed and level. PopScript steps the channels for any
+// ScriptSprite (0x4e4dfc), including the Back Yard bunny. Only a character has a blink timer.
+export function createEyelids() {
   const lids = {leftClosure: 30, rightClosure: 30, leftSlant: 0, rightSlant: 0}, target = {...lids};
   const velocities = {leftClosure: 0, rightClosure: 0, leftSlant: 0, rightSlant: 0};
-  let blink = {countdown: 0, closed: false, savedClosure: 0, special: false};
-  const eyes = {
+  return {
     lids,
-    // CharacterSprite::EyesBlink (0x5d8767) makes the next update step the blink.
-    blink() { blink.countdown = 0; },
+    step() { advanceEyelidChannels(lids, target, velocities); },
     // Aims the lids at an expression. `now` puts them there at once, as SetFudgerNow does.
     ask(expression, tired = 0, now = false) {
-      const [closure, slant = target.leftSlant] = EXPRESSIONS[expression](tired);
-      Object.assign(target, {leftClosure: closure, rightClosure: closure, leftSlant: slant, rightSlant: slant});
+      const [closure, slant] = EXPRESSIONS[expression](tired);
+      const requested = {leftClosure: closure, rightClosure: closure};
+      if (slant !== undefined) Object.assign(requested, {leftSlant: slant, rightSlant: slant});
+      Object.assign(target, requested);
       if (!now) return;
-      Object.assign(lids, target);
-      for (const channel of Object.keys(velocities)) velocities[channel] = 0;
+      Object.assign(lids, requested);
+      for (const channel of Object.keys(requested)) velocities[channel] = 0;
     },
     // Aims the fudger of a type, as a script's setFudgerTarget2 does. Other fudgers than the lids' are not drawn.
     aim(fudger, value) {
       if (FUDGERS[fudger]) target[FUDGERS[fudger]] = value;
     },
-    // One update: the blink, which puts both lids at 100 and, after a count of two or three updates, where they were,
-    // and then the step of each lid toward its aim from where the blink left it (ScriptSprite::UpdateFudgers,
-    // VA 0x4e5b6b, which the state's PopScript calls).
+  };
+}
+
+// A baby's eyes aim at the rested expression until another one is requested. onBlink receives "closed"
+// or "opened" and the countdown. A yawn or the hiccups can change that delay (entry-playback.mjs blinked).
+export function createEyes(rand15, onBlink = (blink, countdown) => countdown) {
+  const eyes = createEyelids(), {lids} = eyes;
+  eyes.ask("normal");
+  let blink = {countdown: 0, closed: false, savedClosure: 0, special: false};
+  return {
+    ...eyes,
+    // CharacterSprite::EyesBlink (0x5d8767) makes the next update step the blink.
+    blink() { blink.countdown = 0; },
+    // The blink changes both closures before the lids move toward their targets.
     step() {
       const {state: {leftClosure, rightClosure, ...next}, transition} =
         stepBlink({...blink, ...lids}, AWAKE, rand15, () => {});
       blink = transition ? {...next, countdown: onBlink(transition, next.countdown)} : next;
       Object.assign(lids, {leftClosure, rightClosure});
-      advanceEyelidChannels(lids, target, velocities);
+      eyes.step();
     },
   };
-  eyes.ask("normal");
-  return eyes;
 }
 
 // The upper lid DrawEyeball draws on an eye, as drawnEyes takes the eye: the angle of its edge in 256ths of a turn and

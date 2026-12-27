@@ -27,13 +27,16 @@ export function encodePhotoRgbPng({width,height,rgb},mask=null){
  if(mask!==null&&(mask.width!==width||mask.height!==height||!(mask.clear instanceof Uint8Array)||mask.clear.length!==width*height))throw Error('Photo mask does not match the photo.');const n=mask?4:3;if(height*(width*n+1)>MAX_BYTES)throw Error('PNG scanlines exceed64MiB.');const scan=new Uint8Array(height*(width*n+1));if(mask)for(let y=0,p=0,o=0;y<height;y++){o++;for(let x=0;x<width;x++,p++,o+=4){scan[o]=rgb[p*3];scan[o+1]=rgb[p*3+1];scan[o+2]=rgb[p*3+2];scan[o+3]=mask.clear[p]?0:255;}}else for(let y=0;y<height;y++)scan.set(rgb.subarray(y*width*3,(y+1)*width*3),y*(width*3+1)+1);return pngFromScanlines(width,height,Boolean(mask),scan);}
 // The gallery decoder already supplies top-down RGBA. Its Transparent photo
 // mask treats only zero alpha as clear and preserves the colour underneath.
-export function encodePhotoRgbaPng(width,height,rgba){
+// Animation sheets need the full alpha range for edges and shadows.
+export function encodePhotoRgbaPng(width,height,rgba,{preserveAlpha=false}={}){
  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||
     40+Math.ceil(width*3/4)*4*height>MAX_BYTES)throw Error('Unsupported photo DIB.');
  const row=width*4+1;
  if(row*height>MAX_BYTES)throw Error('PNG scanlines exceed64MiB.');
  const scan=new Uint8Array(row*height);
- for(let y=0,p=0;y<height;y++){
+ if(preserveAlpha){
+  for(let y=0;y<height;y++)scan.set(rgba.subarray(y*width*4,(y+1)*width*4),y*row+1);
+ }else for(let y=0,p=0;y<height;y++){
   let at=y*row+1;
   for(let x=0;x<width;x++,p+=4,at+=4){
    scan[at]=rgba[p];scan[at+1]=rgba[p+1];scan[at+2]=rgba[p+2];scan[at+3]=rgba[p+3]===0?0:255;

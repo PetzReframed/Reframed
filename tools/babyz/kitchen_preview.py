@@ -80,6 +80,8 @@ def high_chair_layer(game_dir: Path, *, reverse: bool = False) -> dict:
     # InitToyResources shows RestingA from the start (Babyz.exe VA 0x62bfcb-0x62c007).
     chair = frames[named_frame(frames, name, "RestingA")]
     layer = frame_layer("High Chair", chair, *centering_offset(chair, SECOND_CHAIR if reverse else HIGH_CHAIR))
+    if {"GrabbedA", "DroppedA"} <= {frame["name"] for frame in frames}:
+        layer["chair_frames"] = frames
     trays = toy_filmstrip(game_dir, "High Chair", "HIGHCHAIR_TRAY_X1")
     resting = named_frame(trays, "HIGHCHAIR_TRAY_X1", "RestingARev" if reverse else "RestingA")
     tray = trays[resting]
@@ -89,6 +91,22 @@ def high_chair_layer(game_dir: Path, *, reverse: bool = False) -> dict:
     layer["tray_left"] = left + (REVERSED_TRAY_SHIFT if reverse else 0)
     layer["draws"].append((draw_frame, (tray, layer["tray_left"] - tray["left"], top + TRAY_DROP - tray["top"])))
     return layer
+
+
+def first_fill_magnets(game_dir: Path):
+    """The larger Kitchen's five letters, also used to restore a moved letter in the smaller house."""
+    if not (game_dir / "Resource/Toyz/Kitchen Magnet.toy").is_file():
+        return
+    for letter, point in MAGNETS:
+        name = MAGNET_FILMSTRIPS[letter]
+        frames = toy_filmstrip(game_dir, "Kitchen Magnet", name)
+        # Leaving Limbo, the magnet shows RestingA centred on its point. on_drop_onto_fridge then pushes Stuck
+        # (VA 0x632feb-0x633035), and Filmstrip::MoveFrameRect moves the rectangle by the change of artwork
+        # origin (VA 0x4ab9be).
+        dx, dy = centering_offset(frames[named_frame(frames, name, "RestingA")], point)
+        layer = frame_layer(name, frames[named_frame(frames, name, "Stuck")], dx, dy)
+        layer.update(magnet=frames, stuck=True, fridge=True, placement=None, instance="")
+        yield layer
 
 
 def kitchen_layers(game_dir: Path, room: PeFile, colors: list[str], width: int, height: int,
@@ -163,17 +181,8 @@ def kitchen_layers(game_dir: Path, room: PeFile, colors: list[str], width: int, 
             if placed := resting_3d_toy(game_dir, colors, toy, point, width, height):
                 layers.append({"name": toy, "rect": placed["rect"], "key": placed["rect"][3],
                                "draws": [(draw_shapes, (placed["shapes"], colors, placed["origin"]))]})
-    if saved is None and larger and (toys / "Kitchen Magnet.toy").is_file():
-        for letter, point in MAGNETS:
-            name = MAGNET_FILMSTRIPS[letter]
-            frames = toy_filmstrip(game_dir, "Kitchen Magnet", name)
-            # Leaving Limbo, the magnet shows RestingA centred on its point. on_drop_onto_fridge then pushes Stuck
-            # (VA 0x632feb-0x633035), and Filmstrip::MoveFrameRect moves the rectangle by the change of artwork
-            # origin (VA 0x4ab9be).
-            dx, dy = centering_offset(frames[named_frame(frames, name, "RestingA")], point)
-            layer = frame_layer(name, frames[named_frame(frames, name, "Stuck")], dx, dy)
-            layer.update(magnet=frames, stuck=True, fridge=True, placement=None, instance="")
-            layers.append(layer)
+    if saved is None and larger:
+        layers.extend(first_fill_magnets(game_dir))
     if (toys / "High Chair.toy").is_file():
         layers.append(high_chair_layer(game_dir))
     # FixZOrder swaps neighbours only when the later key is smaller, so equal keys keep creation order (VA 0x5e6250).

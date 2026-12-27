@@ -1,6 +1,6 @@
 # The compact Incubator gave no refusal sound
 
-[Oddballz bugs](../../README.md#bugs)
+[Documentation](../../../README.md) | [Oddballz](../../README.md) | [Bugs](../../README.md#bugs)
 
 The Shelf's click handler at `1150:3349` requests its refusal sound, ID 85, for a press inside the crate that cannot issue an egg. The compact creature playpen can load this recording independently of the optional shelf toys. It previously skipped the check for that layout. It now checks the twelve egg cells against the displayed tray and the number of eggs already out. The compact layout derives those same rectangles from its Shelf filmstrip.
 

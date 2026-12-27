@@ -278,11 +278,12 @@ def package(data, files):
 
 class StoreTests(unittest.TestCase):
     def test_files_follow_only_the_reviewed_claim_through_release_expiry_and_adoption(self):
-        with store() as (target, clock, root):
+        with store(adopted_retention_hours=7) as (target, clock, root):
             pet = build_pet(breed=b'Patchwork', species=1, path=b'\\Resource\\Dogz\\PATCHWORK.DOG', sex=255)
             files = [companion('dogz', 'Patchwork.dog', module_header()), companion('textures', 'Coat.bmp', bitmap(24)),
                      companion('palettes', 'Colors.bmp', bitmap()), companion('sounds', 'Voice.pzsound', sound_bank())]
-            receipt = target.upload(package(pet, files))
+            mask = bytes(range(216)) * 5
+            receipt = target.upload({**package(pet, files), 'portraitMask': base64.b64encode(mask).decode('ascii')})
             key = receipt['id']
             self.assertEqual(target.list(), [{'id': key, 'name': pet_name(), 'breed': 'Patchwork', 'species': 'dog', 'files': True}])
             shown = target.preview(key)
@@ -303,8 +304,21 @@ class StoreTests(unittest.TestCase):
             self.assertEqual(other.preview(key)['files'], shown['files'])
             final = other.claim(key, 'three', files=True)
             other.adopted(key, {'claim': final['claim']}, 'three')
-            self.assertFalse((root / 'files' / key).exists())
-            self.assertEqual(target.list(), [])
+            recovery = root / 'adopted' / f'{key}.{int(clock.now)}.pet'
+            folder, portrait = root / 'files' / key, root / 'portraits' / f'{key}.mask'
+            restarted = RehomingStore(target.config, breeds=BREEDS, clock=clock)
+            self.assertEqual(restarted.list(), [])
+            clock.now += 7 * 3600 - 1
+            waiting = upload(restarted, build_pet())['id']
+            self.assertEqual(recovery.read_bytes(), sanitize(pet))
+            self.assertEqual(portrait.read_bytes(), mask)
+            self.assertEqual(json.loads((folder / 'manifest.json').read_bytes()), shown['files'])
+            for index, row in enumerate(files):
+                self.assertEqual((folder / f'{index}.bin').read_bytes(), base64.b64decode(row['data']))
+            clock.now += 1
+            self.assertEqual([p['id'] for p in restarted.list()], [waiting])
+            for path in (recovery, folder, portrait):
+                self.assertFalse(path.exists())
 
     def test_custom_breed_requires_its_own_file_and_only_supported_companions(self):
         with store() as (target, clock, root):
@@ -342,6 +356,10 @@ class StoreTests(unittest.TestCase):
                 upload(target, build_pet())
             self.assertEqual(caught.exception.status, 507)
             target.adopted(key, {'claim': visit['claim']}, 'one')
+            with self.assertRaises(RehomingRejected) as caught:
+                upload(target, build_pet())
+            self.assertEqual(caught.exception.status, 507)
+            clock.now += target.config.adopted_retention_hours * 3600
             receipt = target.upload(package(pet, [texture]))
             target.withdraw(receipt['id'], {'withdraw': receipt['withdraw']})
             self.assertEqual(list((root / 'files').iterdir()), [])
@@ -423,10 +441,22 @@ class StoreTests(unittest.TestCase):
             for folder in ('files', 'available', 'portraits'):
                 self.assertEqual(list((root / folder).iterdir()), [])
 
+    def test_adoption_retention_from_env_file_and_process(self):
+        key = 'PETZ_REHOMING_ADOPTED_RETENTION_HOURS'
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / '.env'
+            path.write_text(f'{key}=7\n', encoding='utf-8')
+            self.assertEqual(load_rehoming_config(path, {}).adopted_retention_hours, 7)
+            self.assertEqual(load_rehoming_config(path, {key: '120'}).adopted_retention_hours, 120)
+            for invalid in ('0', '-1', '1.5', 'hours', ''):
+                with self.subTest(value=invalid), self.assertRaisesRegex(ValueError, key):
+                    load_rehoming_config(path, {key: invalid})
+
     def test_config(self):
         default = load_rehoming_config(path='missing', environ={})
         self.assertEqual((default.enabled, default.max_pets, default.max_total_bytes, default.max_pet_bytes, default.uploads_per_ip,
                           default.adoptions_per_ip, default.visit_seconds, default.visits_per_ip), (False, 300, 83886080, 262144, 3, 5, 60, 20))
+        self.assertEqual(default.adopted_retention_hours, 72)
         self.assertGreaterEqual(default.max_total_bytes, default.max_pets * (default.max_pet_bytes + PORTRAIT_MASK_BYTES))
         for requested, effective in ((12, 12), (300, 300), (10000, 300)):
             config = load_rehoming_config(path='missing', environ={'PETZ_REHOMING_MAX_PETS': str(requested),
@@ -491,7 +521,38 @@ class StoreTests(unittest.TestCase):
                 claim(target, receipt['id'])
             self.assertEqual((caught.exception.status, str(caught.exception)), (409, 'adopted'))
             self.assertEqual(target.adopted(receipt['id'], {'claim': result['claim']}, '203.0.113.9'), {'adopted': True})
-            self.assertEqual(list(root.rglob('*.pet')), [])
+            recovery = root / 'adopted' / f"{receipt['id']}.{int(clock.now)}.pet"
+            self.assertEqual(list(root.rglob('*.pet')), [recovery])
+            self.assertEqual(recovery.read_bytes(), stored)
+
+    def test_expiry_refuses_redirected_companion_storage(self):
+        with store() as (target, clock, root):
+            key = upload(target, build_pet())['id']
+            target.adopted(key, {'claim': claim(target, key)['claim']}, '203.0.113.9')
+            outside = root.parent / 'outside'
+            outside.mkdir()
+            mask = outside / f'{key}.mask'
+            mask.write_bytes(bytes(PORTRAIT_MASK_BYTES))
+            try:
+                (root / 'portraits').symlink_to(outside, target_is_directory=True)
+            except OSError as error:
+                self.skipTest(f'Directory links unavailable: {error}')
+            clock.now += target.config.adopted_retention_hours * 3600
+            with self.assertRaises(RehomingRejected) as caught:
+                target.list()
+            self.assertEqual(caught.exception.status, 503)
+            self.assertTrue(mask.exists())
+            self.assertEqual(len(list((root / 'adopted').glob('*.pet'))), 1)
+
+    def test_failed_adoption_move_preserves_claim_and_allowance(self):
+        with store(adoptions_per_ip=1) as (target, clock, root):
+            key = upload(target, build_pet())['id']
+            payload = {'claim': claim(target, key)['claim']}
+            source = next((root / 'claimed').glob('*.pet'))
+            with patch('server.petz.rehoming.os.rename', side_effect=OSError), self.assertRaises(OSError):
+                target.adopted(key, payload, '203.0.113.9')
+            self.assertEqual(list(root.rglob('*.pet')), [source])
+            self.assertEqual(target.adopted(key, payload, '203.0.113.9'), {'adopted': True})
 
     def test_upload_of_a_hand_edited_pet_stores_a_repaired_copy_and_says_nothing(self):
         with store() as (target, clock, root):
@@ -621,6 +682,22 @@ class StoreTests(unittest.TestCase):
             upload(target, build_pet())
             claim(target, ids[2], '203.0.113.10')
 
+    def test_last_visit_and_adoption_allowances_leave_other_pets_in_place(self):
+        with store(visits_per_ip=1, adoptions_per_ip=1) as (target, clock, root):
+            first, second = [upload(target, build_pet())['id'] for _ in range(2)]
+            address = '203.0.113.9'
+            with target.admission('visit', address):
+                # A second request uses today's last visit before the first one claims its pet.
+                visit = claim(target, first, address)
+                with self.assertRaisesRegex(RehomingRejected, 'visit-limit'):
+                    target.claim(second, address)
+            self.assertEqual([row['id'] for row in target.list()], [second])
+            other = claim(target, second, '203.0.113.10')
+            target.adopted(first, {'claim': visit['claim']}, address)
+            with self.assertRaisesRegex(RehomingRejected, 'adoption-limit'):
+                target.adopted(second, {'claim': other['claim']}, address)
+            self.assertTrue(target.renew(second, {'claim': other['claim']})['renewed'])
+
     def test_concurrent_claims_take_the_pet_once(self):
         with store(adoptions_per_ip=100) as (target, clock, root):
             for _ in range(5):
@@ -679,7 +756,7 @@ class StoreTests(unittest.TestCase):
             self.assertEqual(target.adopted(pet, {'claim': second['claim']}, '203.0.113.2'), {'adopted': True})
             with self.assertRaises(RehomingRejected):
                 target.adopted(pet, {'claim': second['claim']}, '203.0.113.2')
-            self.assertEqual(list(root.rglob('*.pet')), [])
+            self.assertEqual(list(root.rglob('*.pet')), [root / 'adopted' / f'{pet}.{int(clock.now)}.pet'])
 
     def test_claimed_files_of_the_earlier_layout_still_expire(self):
         with store() as (target, clock, root):
@@ -738,7 +815,7 @@ class StoreTests(unittest.TestCase):
 
 
 @contextmanager
-def http_server(enabled=True, *, name_filter=True, allowed_origins=()):
+def http_server(enabled=True, *, name_filter=True, allowed_origins=(), adopted_retention_hours=RehomingConfig.adopted_retention_hours):
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
         names = root / 'web' / 'content' / 'pet-names' / 'en'
@@ -751,7 +828,7 @@ def http_server(enabled=True, *, name_filter=True, allowed_origins=()):
                               web_root=root / 'web', content_images=root / 'web' / 'images', runtime_config={},
                               crash_report_config=CrashReportConfig(enabled=False),
                               rehoming_config=RehomingConfig(enabled=enabled, directory=root / 'rehoming', name_filter=name_filter,
-                                                             allowed_origins=allowed_origins))
+                                                             allowed_origins=allowed_origins, adopted_retention_hours=adopted_retention_hours))
         handler.log_message = lambda *args: None
         server = PetzHTTPServer(('127.0.0.1', 0), handler)
         thread = threading.Thread(target=server.serve_forever, kwargs={'poll_interval': .02}, daemon=True)
@@ -789,6 +866,12 @@ class HttpTests(unittest.TestCase):
             status, claimed = request(server, 'POST', pet + '/claim', {'files': True})
             self.assertEqual(status, 200)
             self.assertEqual(claimed['files'], [file])
+            payload = {'claim': claimed['claim']}
+            self.assertEqual(request(server, 'POST', pet + '/adopted', payload), (200, {'adopted': True}))
+            self.assertEqual(request(server, 'GET', route), (200, {'pets': []}))
+            self.assertEqual(request(server, 'GET', pet + '/preview'), (404, {'error': 'adopted'}))
+            self.assertEqual(request(server, 'POST', pet + '/claim', {'files': True}), (409, {'error': 'adopted'}))
+            self.assertEqual(request(server, 'POST', pet + '/adopted', payload), (409, {'error': 'adopted'}))
 
     def test_custom_game_origins_must_be_exact_http_origins(self):
         def origins(value):
@@ -843,8 +926,8 @@ class HttpTests(unittest.TestCase):
             self.assertEqual(request(server, 'GET', '/api/rehoming/pets/' + 'a' * 24 + '/preview')[0], 404)
 
     def test_round_trip_and_origin(self):
-        with http_server() as server:
-            self.assertEqual(request(server, 'GET', '/api/runtime-config')[1]['rehoming'], {'enabled': True, 'maxPetBytes': 262144, 'visitSeconds': 60, 'nameFilter': True})
+        with http_server(adopted_retention_hours=96) as server:
+            self.assertEqual(request(server, 'GET', '/api/runtime-config')[1]['rehoming'], {'enabled': True, 'maxPetBytes': 262144, 'visitSeconds': 60, 'adoptedRetentionHours': 96, 'nameFilter': True})
             pet = {'pet': base64.b64encode(build_pet(breed=b'Calico')).decode()}
             self.assertEqual(request(server, 'POST', '/api/rehoming/pets', pet, origin=False)[0], 403)
             status, receipt = request(server, 'POST', '/api/rehoming/pets', pet)
