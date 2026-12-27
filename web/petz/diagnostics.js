@@ -6,6 +6,7 @@
 // purpose (see browser-capabilities.js): the page must work in a browser the game cannot run in.
 (function(){
  'use strict';
+ window.addEventListener('contextmenu',function(event){event.preventDefault();},true);
  var api=window.petzBrowserCapabilities,doc=document,main=doc.getElementById('diagnostics'),catalog=null,MEMORY='petz-port.memory-test',STEP=64,LIMIT=2048;
  function attempt(read){try{return read();}catch(error){return undefined;}}
  function T(key,fallback,values){var text=catalog&&typeof catalog[key]==='string'?catalog[key]:fallback;if(values)Object.keys(values).forEach(function(name){text=text.replace('{'+name+'}',values[name]);});return text;}

@@ -11,11 +11,11 @@ const tags = source => [...source.matchAll(/<(\w+)([^>]*)>/g)].map(([, tag, attr
   attributes: Object.fromEntries([...attrs.matchAll(/([\w:-]+)="([^"]*)"/g)].map(([, k, v]) => [k, v])),
 }));
 
-test("Petz Image Maker page is CSP-clean and loads only local assets", () => {
+test("Image Maker page is CSP-clean and loads only local assets", () => {
   assert.match(html, /^<!doctype html>\r?\n<html lang="en">/);
   assert.doesNotMatch(html, /<style|style=|\son\w+=/i);
-  assert.match(html, /<title>Petz Image Maker · Reframed<\/title>/);
-  assert.match(html, /<h1>Petz Image Maker<\/h1>/);
+  assert.match(html, /<title>Image Maker · Reframed<\/title>/);
+  assert.match(html, /<h1>Image Maker<\/h1>/);
   const elements = tags(html);
   assert.deepEqual(
     elements.filter(e => e.tag === "script").map(e => e.attributes),
@@ -36,14 +36,17 @@ test("Petz Image Maker page is CSP-clean and loads only local assets", () => {
   assert.match(css, /image-rendering:\s*pixelated/);
 });
 
-test("Petz Image Maker exposes multi-pet tabs, clothes, wallpapers, playscenes, background upload, placement, and GIF/PNG/JXL download controls", () => {
-  const ids = new Set(tags(html).map(e => e.attributes.id).filter(Boolean));
+test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clothes, wallpapers, playscenes, background upload, placement, and GIF/PNG/JXL download controls", () => {
+  const elements = tags(html);
+  const ids = new Set(elements.map(e => e.attributes.id).filter(Boolean));
   for (const required of [
     "pet", "pet-count", "pet-bar", "pet-list", "active-pet-label", "move-back", "move-front", "clear-pets",
-    "breed", "palette", "textures", "irises", "transparent", "reset-hex",
+    "catalog", "catalog-game", "catalog-kind", "catalog-item", "catalog-little-one", "catalog-seed", "add-catalog", "catalog-status",
+    "hex", "breed", "palette", "textures", "irises", "transparent", "reset-hex",
+    "babyz-clothes", "babyz-clothing",
     "clothes", "worn-clothes", "clear-clothes", "cloth-upload", "cloth-category", "cloth-search", "cloth-list",
-    "preset", "clip-search", "standing-only", "clip-list", "in-place",
-    "view", "motion", "yaw", "pitch", "roll", "reset-angles", "expression", "blink",
+    "animation", "preset", "clip-search", "standing-only", "clip-list", "in-place",
+    "camera", "view", "motion", "yaw", "pitch", "roll", "reset-angles", "expression", "blink",
     "background", "bg-color", "wallpaper", "playscene", "playscene-variant", "playscene-fixture", "bg-image", "remove-bg-image",
     "placement", "pet-scale", "pet-x", "pet-y", "center-pet",
     "scale", "speed-preset", "delay", "shadow",
@@ -55,21 +58,45 @@ test("Petz Image Maker exposes multi-pet tabs, clothes, wallpapers, playscenes, 
   assert.match(html, /up to 50 files/);
   assert.match(html, /JPEG XL \(still\)/);
   assert.doesNotMatch(html, /JPEG XL \(\.jxl/);
-  const scaleValues = tags(html)
+  const petInput = elements.find(e => e.tag === "input" && e.attributes.id === "pet");
+  assert.equal(petInput?.attributes.accept, ".pet,.baby,.ini,.toy");
+  const babyzClothesPanel = elements.find(e => e.tag === "details" && e.attributes.id === "babyz-clothes");
+  assert.ok(babyzClothesPanel, "Expected #babyz-clothes details drawer");
+  assert.match(html, /<details id="babyz-clothes"[^>]*\bhidden\b/);
+
+  const scaleValues = elements
     .filter(e => e.tag === "input" && e.attributes.name === "scale")
     .map(e => e.attributes.value);
   assert.deepEqual(scaleValues, ["1", "2", "3", "4"]);
-  const formatValues = tags(html)
+  const formatValues = elements
     .filter(e => e.tag === "input" && e.attributes.name === "format")
     .map(e => e.attributes.value);
   assert.deepEqual(formatValues, ["gif", "png", "jxl"]);
-  const bgValues = tags(html)
+  const bgValues = elements
     .filter(e => e.tag === "option" && ["transparent", "solid", "tile", "playscene", "image"].includes(e.attributes.value))
     .map(e => e.attributes.value);
   assert.deepEqual(bgValues, ["transparent", "solid", "tile", "playscene", "image"]);
 });
 
-test("Petz Image Maker and Petz Player dock controls to the left edge of the browser without shifting or stretching", () => {
+test("Image Maker wires cross-game worker routing and gates Oddballz and Babyz UI on gameChooser", () => {
+  const imageApp = read("petz/image/app.js");
+  const imageWorker = read("petz/image/worker.js");
+  const imageRender = read("petz/image/render.js");
+  assert.match(imageApp, /\/api\/runtime-config/);
+  assert.match(imageApp, /gameChooser/);
+  assert.match(imageApp, /ODDBALLZ_PLAYSCENES/);
+  assert.match(imageApp, /BABYZ_PLAYSCENES/);
+  assert.match(imageApp, /setPetClothes/);
+  assert.match(imageApp, /addCatalogActor/);
+  assert.match(imageWorker, /isBabyzSaveBytes/);
+  assert.match(imageWorker, /isOddballzSaveBytes/);
+  assert.match(imageWorker, /isPetzToyBytes/);
+  assert.match(imageRender, /createPetzCatalogAdapter/);
+  assert.match(imageRender, /createOddballzAdapter/);
+  assert.match(imageRender, /createBabyzAdapter/);
+});
+
+test("Image Maker and Petz Player dock controls to the left edge of the browser without shifting or stretching", () => {
   const imageApp = read("petz/image/app.js");
   const playerCss = read("petz/player/style.css");
   const playerApp = read("petz/player/generator.js");

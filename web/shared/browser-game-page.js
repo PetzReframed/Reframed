@@ -4,6 +4,16 @@ import {BROWSER_GAME_TOP} from './browser-game-area.js';
 // area, the loading line that takes its place, and the notices over the game. What a game does when its start button is
 // pressed is its own.
 
+const contextMenuGuarded=new WeakSet();
+// Suppress the browser or WebView default right-click menu across game and tool
+// pages while letting in-game contextmenu and secondary-button handlers run.
+export function suppressBrowserContextMenu(target){
+ const view=target?.defaultView??target;
+ if(!view||typeof view.addEventListener!=='function'||contextMenuGuarded.has(view))return;
+ contextMenuGuarded.add(view);
+ view.addEventListener('contextmenu',event=>event.preventDefault(),{capture:true});
+}
+
 // Page-owned notices sit over the visible game, outside native mount/replaceChildren.
 // They never change native geometry, capture input or replace the loading/crash UI.
 export function createBrowserGameStatus({status,viewport}){
@@ -180,6 +190,7 @@ function paintLoadingPicture(canvas,url,view,loadPictureKeeper,onReady=null,onFa
 
 export function createBrowserGameFrame(doc,{t,gameLabel,icon=null,loadingPicture=null,loadingBarBottom=null,loadingBarInset=null,loadLabel='Load',loadPictureKeeper=null,fill=false}){
  const view=doc.defaultView;
+ suppressBrowserContextMenu(view);
  const page=doc.createElement('main'),start=doc.createElement('button'),viewport=doc.createElement('div'),workspace=doc.createElement('div'),overlay=doc.createElement('div'),progress=doc.createElement('p');
  // When a loading picture is provided, the start button itself displays that framed picture with a "Load" label
  // on its bottom bar so starting the game transitions straight into loading progress without a layout jump.

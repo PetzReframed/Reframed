@@ -264,6 +264,11 @@ jobs:
           docker buildx build --platform linux/amd64 --target record-tools --output type=local,dest=node_modules .
           "$READY_WORK/venv/bin/python" -m tools.babyz.assets build --out "$READY_WORK/babyz"
           "$READY_WORK/venv/bin/python" -m tests.babyz.check_rebuilt "$READY_WORK/babyz/source" --parallel
+          node --input-type=module - "$READY_WORK/babyz/bundle/manifest.json" <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {checkBabyzManifest} from './web/babyz/bundle.mjs';
+          checkBabyzManifest(JSON.parse(readFileSync(process.argv[2], 'utf8')));
+          JS
       - name: Build and validate the Oddballz bundle
         if: env.CHECK_ODDBALLZ == 'true'
         run: |
@@ -280,7 +285,7 @@ jobs:
             export_args+=(--oddballz-bundle "$READY_WORK/oddballz")
           fi
           if [[ "$CHECK_BABYZ" == true ]]; then
-            export_args+=(--babyz-house "$READY_WORK/babyz/house")
+            export_args+=(--babyz-house "$READY_WORK/babyz/house" --babyz-bundle "$READY_WORK/babyz/bundle")
           fi
           "$READY_WORK/venv/bin/python" -m server.petz.runtime_assets --assets-dir "$READY_WORK/built-assets" --out "$READY_WORK/context/assets" "${export_args[@]}" --restored-rooms resources/restored-rooms --widescreen-art resources/shared/widescreen
           python - <<'PY'
@@ -303,6 +308,7 @@ jobs:
         if: env.CHECK_BABYZ == 'true'
         run: |
           "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind babyz --root "$READY_WORK/context/assets/babyz" --out "$READY_WORK/context/http-compression/babyz" --cache "$READY_WORK/babyz/house/http-compression" --brotli node
+          "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind babyz-bundle --root "$READY_WORK/context/assets/babyz/bundle" --out "$READY_WORK/context/http-compression/babyz-bundle" --brotli node
 
       # --- 5. Production image build and end-to-end validation ---
       - name: Build the production image
@@ -348,7 +354,9 @@ jobs:
           }
           if [[ "$CHECK_BABYZ" == true ]]; then
             start_image -e PETZ_GAME_CHOOSER=true -e BABYZ_ENABLED=false
-            test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/babyz/)" = 404
+            for route in /babyz/ /api/babyz/bundle/manifest.json; do
+              test "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:18080$route")" = 404
+            done
             curl -fsS http://127.0.0.1:18080/games/ -o "$READY_WORK/chooser.html"
             grep -q 'id="babyz-soon"' "$READY_WORK/chooser.html"
             docker rm -f "$READY_CONTAINER"
@@ -356,6 +364,21 @@ jobs:
           if [[ "$CHECK_BABYZ" == true || "$CHECK_ODDBALLZ" == true ]]; then
             start_image -e PETZ_GAME_CHOOSER=true
             if [[ "$CHECK_BABYZ" == true ]]; then
+              test "$(curl -sS -D "$READY_WORK/babyz-bundle.headers" -H 'Accept-Encoding: br' \
+                -o "$READY_WORK/babyz-bundle.manifest.br" -w '%{http_code}' \
+                http://127.0.0.1:18080/api/babyz/bundle/manifest.json)" = 200
+              grep -iq '^content-encoding:[[:space:]]*br[[:space:]]*$' "$READY_WORK/babyz-bundle.headers"
+              BABYZ_MANIFEST_BR="$READY_WORK/babyz-bundle.manifest.br" \
+              BABYZ_MANIFEST_RAW="$READY_WORK/babyz/bundle/manifest.json" \
+              node --input-type=module -e '
+                import assert from "node:assert/strict";
+                import {readFileSync} from "node:fs";
+                import {brotliDecompressSync} from "node:zlib";
+                const body = readFileSync(process.env.BABYZ_MANIFEST_BR);
+                const raw = readFileSync(process.env.BABYZ_MANIFEST_RAW);
+                assert.ok(body.length > 0 && body.length < raw.length);
+                assert.deepEqual(brotliDecompressSync(body), raw);
+              '
               # Allow the same four minutes for the full house as the stock rebuild in browser-tests.yml.
               docker exec "$READY_CONTAINER-browsers" timeout --kill-after=10s 4m python3 -m tests.babyz.check_built_house --url http://127.0.0.1:18080
             fi
@@ -374,7 +397,7 @@ jobs:
             docker rm -f "$READY_CONTAINER"
           fi
           start_image -e PETZ_GAME_CHOOSER=false
-          for route in /babyz /babyz/; do
+          for route in /babyz /babyz/ /api/babyz/bundle/manifest.json; do
             test "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:18080$route")" = 404
           done
           if [[ "$CHECK_ODDBALLZ" == true ]]; then

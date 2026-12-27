@@ -1,9 +1,11 @@
-"""Browser end-to-end check for Petz Image Maker (/tools/petz-image/).
+"""Browser end-to-end check for Image Maker (/tools/petz-image/).
 
 Builds test pets by role through the port's own adoption fixture, loads them in
 /tools/petz-image/, exercises animation switching, camera sway, GIF/PNG/JXL
-downloads, uploading a custom background image, adding a second pet, and
-dragging a pet directly on the preview canvas.
+downloads, uploading a custom background image, adding a second pet, dragging on
+the preview canvas, and composing stock Petz, Oddballz, and Babyz characters,
+Toyz, Babyz clothes, and cross-game rooms together on one mixed canvas when the
+corresponding asset bundles are built.
 """
 from __future__ import annotations
 
@@ -27,8 +29,21 @@ import server.shared.server as shared_server
 from server.shared.server import PetzHTTPServer, handler_for
 
 ROOT = Path(__file__).resolve().parents[2]
-BUNDLE = Path(os.environ.get('PETZ_ASSETS_DIR') or ROOT / 'build' / 'resources' / 'petz') / 'native-application'
+ASSETS_DIR = Path(os.environ.get('PETZ_ASSETS_DIR') or ROOT / 'build' / 'resources' / 'petz')
+BUNDLE = ASSETS_DIR / 'native-application'
 RESTORED_ROOMS = Path(os.environ.get('PETZ_RESTORED_ROOMS_DIR') or ROOT / 'resources' / 'restored-rooms')
+
+
+def find_game_bundle(env_var: str, game: str) -> Path | None:
+    candidates: list[Path] = []
+    if os.environ.get(env_var):
+        candidates.append(Path(os.environ[env_var]))
+    candidates.append(ASSETS_DIR.parent / game / 'bundle')
+    candidates.append(ROOT / 'build' / 'resources' / game / 'bundle')
+    for candidate in candidates:
+        if (candidate / 'manifest.json').is_file():
+            return candidate
+    return None
 
 
 def build_role_pets(directory: Path, *roles: str) -> list[Path]:
@@ -98,6 +113,9 @@ def count_gif_frames(data: bytes) -> tuple[int, int, int]:
 def run_check(out_dir: Path | None = None) -> None:
     if not (BUNDLE / 'manifest.json').is_file():
         raise SystemExit(f'Built native-application bundle required at {BUNDLE}')
+    oddballz_bundle = find_game_bundle('ODDBALLZ_BUNDLE_DIR', 'oddballz')
+    babyz_bundle = find_game_bundle('BABYZ_BUNDLE_DIR', 'babyz')
+    chooser_on = oddballz_bundle is not None or babyz_bundle is not None
     has_restored = (RESTORED_ROOMS / 'rooms.json').is_file()
     if has_restored:
         shared_server.RESTORED_ROOM_ROOT = RESTORED_ROOMS
@@ -115,6 +133,10 @@ def run_check(out_dir: Path | None = None) -> None:
             voice_root=root / 'voice',
             runtime_config={'hidden': [], 'disabled': []},
             crash_report_config=CrashReportConfig(enabled=False, directory=root / 'reports'),
+            game_chooser=chooser_on,
+            oddballz_bundle_root=oddballz_bundle,
+            babyz_bundle_root=babyz_bundle,
+            babyz_enabled=bool(babyz_bundle),
         )
 
         class QuietHandler(handler):
@@ -140,12 +162,13 @@ def run_check(out_dir: Path | None = None) -> None:
                     page.on('pageerror', lambda err: errors.append('pageerror: ' + str(err)))
                     page.on('console', lambda msg: errors.append('console.' + msg.type + ': ' + msg.text) if msg.type == 'error' else None)
                     page.goto(origin + '/tools/petz-image/', wait_until='networkidle')
-                    assert page.locator('h1').inner_text() == 'Petz Image Maker'
+                    assert page.locator('h1').inner_text() == 'Image Maker'
                     assert page.locator('#canvas').is_hidden()
                     assert page.locator('#playback').is_hidden()
                     assert page.locator('#download').is_disabled()
                     assert page.locator('#preset').is_disabled()
                     assert page.locator('#view').is_disabled()
+                    assert page.locator('#babyz-clothes').is_hidden()
 
                     # Load the first built test pet and wait for default preset preview.
                     page.locator('#pet').set_input_files(str(cat_path))
@@ -365,8 +388,137 @@ def run_check(out_dir: Path | None = None) -> None:
                         arg=all_count,
                         timeout=15000,
                     )
+
+                    # Compose a mixed scene from the built-in catalog: Petz stock breed + Petz toy,
+                    # plus Oddballz creature/toy and clothed Babyz baby when their bundles are present.
+                    page.locator('#clear-pets').click()
+                    page.wait_for_function("() => document.querySelectorAll('#pet-list li').length === 0", timeout=10000)
+                    page.locator('#catalog summary').click()
+                    page.wait_for_function(
+                        "() => !document.getElementById('catalog-item').disabled && document.getElementById('catalog-item').options.length > 5",
+                        timeout=30000,
+                    )
+                    page.locator('#catalog-seed').fill('7')
+                    page.locator('#add-catalog').click()
+                    expected_tabs = 1
+                    page.wait_for_function(
+                        "(n) => document.querySelectorAll('#pet-list li').length === n && !document.getElementById('download').disabled",
+                        arg=expected_tabs,
+                        timeout=30000,
+                    )
+                    assert page.locator('#hex').is_visible()
+                    assert page.locator('#clothes').is_visible()
+
+                    page.locator('#catalog-kind').select_option('toy')
+                    page.wait_for_function(
+                        "() => !document.getElementById('catalog-item').disabled && document.getElementById('catalog-item').options.length > 5",
+                        timeout=30000,
+                    )
+                    page.locator('#add-catalog').click()
+                    expected_tabs += 1
+                    page.wait_for_function(
+                        "(n) => document.querySelectorAll('#pet-list li').length === n && !document.getElementById('download').disabled",
+                        arg=expected_tabs,
+                        timeout=30000,
+                    )
+                    assert page.locator('#hex').is_hidden()
+                    assert page.locator('#clothes').is_hidden()
+
+                    if oddballz_bundle is not None:
+                        page.locator('#catalog-game').select_option('oddballz')
+                        page.locator('#catalog-kind').select_option('character')
+                        page.wait_for_function(
+                            "() => !document.getElementById('catalog-item').disabled && document.getElementById('catalog-item').options.length >= 7",
+                            timeout=30000,
+                        )
+                        page.locator('#add-catalog').click()
+                        expected_tabs += 1
+                        page.wait_for_function(
+                            "(n) => document.querySelectorAll('#pet-list li').length === n && !document.getElementById('download').disabled",
+                            arg=expected_tabs,
+                            timeout=30000,
+                        )
+                        assert page.locator('#hex').is_hidden()
+
+                        page.locator('#catalog-kind').select_option('toy')
+                        page.wait_for_function(
+                            "() => !document.getElementById('catalog-item').disabled && document.getElementById('catalog-item').options.length >= 3",
+                            timeout=30000,
+                        )
+                        page.locator('#add-catalog').click()
+                        expected_tabs += 1
+                        page.wait_for_function(
+                            "(n) => document.querySelectorAll('#pet-list li').length === n && !document.getElementById('download').disabled",
+                            arg=expected_tabs,
+                            timeout=30000,
+                        )
+
+                        page.locator('#background').select_option('playscene')
+                        page.locator('#playscene').select_option('oddballz:PLAIN')
+                        page.wait_for_function(
+                            "() => document.getElementById('canvas').width >= 375 && !document.getElementById('download').disabled && document.getElementById('bg-status').textContent === ''",
+                            timeout=30000,
+                        )
+
+                    if babyz_bundle is not None:
+                        page.locator('#catalog-game').select_option('babyz')
+                        page.locator('#catalog-kind').select_option('character')
+                        page.wait_for_function(
+                            "() => !document.getElementById('catalog-item').disabled && document.getElementById('catalog-item').options.length >= 16",
+                            timeout=30000,
+                        )
+                        page.locator('#add-catalog').click()
+                        expected_tabs += 1
+                        page.wait_for_function(
+                            "(n) => document.querySelectorAll('#pet-list li').length === n && !document.getElementById('download').disabled",
+                            arg=expected_tabs,
+                            timeout=45000,
+                        )
+                        assert page.locator('#babyz-clothes').is_visible()
+                        page.wait_for_function(
+                            "() => !document.getElementById('babyz-clothing').disabled && document.getElementById('babyz-clothing').options.length >= 120",
+                            timeout=30000,
+                        )
+                        first_outfit = page.evaluate("() => document.getElementById('babyz-clothing').options[1].value")
+                        assert first_outfit
+                        page.locator('#babyz-clothes summary').click()
+                        page.locator('#babyz-clothing').select_option(first_outfit)
+                        page.wait_for_function(
+                            "() => !document.getElementById('download').disabled && !document.getElementById('babyz-clothing').disabled",
+                            timeout=45000,
+                        )
+
+                        # Verify All clips lists all 422 Babyz animation clips.
+                        page.locator('input[name="clipMode"][value="all"]').check()
+                        page.wait_for_function(
+                            "() => document.getElementById('clip-list').options.length === 422 && !document.getElementById('download').disabled",
+                            timeout=30000,
+                        )
+
+                        page.locator('#background').select_option('playscene')
+                        page.locator('#playscene').select_option('babyz:playroom')
+                        page.wait_for_function(
+                            "() => document.getElementById('canvas').width === 1024 && document.getElementById('canvas').height === 768 && !document.getElementById('download').disabled && document.getElementById('bg-status').textContent === ''",
+                            timeout=45000,
+                        )
+
+                    # Export the mixed-canvas scene as PNG.
+                    mixed_w = page.evaluate("() => document.getElementById('canvas').width")
+                    mixed_h = page.evaluate("() => document.getElementById('canvas').height")
+                    page.locator('input[name="format"][value="png"]').check()
+                    with page.expect_download(timeout=30000) as dl_mixed:
+                        page.locator('#download').click()
+                    mixed_dl = dl_mixed.value
+                    mixed_path = root / ('mixed-' + mixed_dl.suggested_filename)
+                    mixed_dl.save_as(str(mixed_path))
+                    assert read_png_dimensions(mixed_path.read_bytes()) == (mixed_w, mixed_h)
+
                     assert not errors, errors
-                    print(f'OK: verified GIF ({width}x{height}, {frames}f), PNG, JXL ({len(jxl_bytes)}B), and 2-pet custom image drag ({before_x},{before_y} -> {after_x},{after_y})')
+                    print(
+                        f'OK: verified GIF ({width}x{height}, {frames}f), PNG, JXL ({len(jxl_bytes)}B), '
+                        f'2-pet drag ({before_x},{before_y} -> {after_x},{after_y}), '
+                        f'and {expected_tabs}-item mixed canvas ({mixed_w}x{mixed_h})'
+                    )
                 finally:
                     browser.close()
         finally:

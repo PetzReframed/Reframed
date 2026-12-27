@@ -14,7 +14,7 @@ These pages describe the controls players use to manage pets, take pictures and 
 | [Mods catalog and resource packs](mods.md) | The Mods window, the browser installer, skin, music and room packs, and the catalog. |
 | [Options windows](options-windows.md) | General Options, Screen Saver Options, Behavior Options, Mutation Options, Keybind Options, the keyboard and Options > Cleanup. |
 | [The pet editor (Tools > Basic Petz Editor)](pet-editor.md) | The editor that opens one of the player's pets or a template pet over the whole window while the game is saved and paused: the chooser, the swap and the way back, where the pet's bytes come from, and the editor's tools and limits. |
-| [Petz Image Maker](petz-image.md) | Create animated GIFs, PNGs or JPEG XL pictures of one or more saved pets locally in the browser, including on your own background image. |
+| [Image Maker](petz-image.md) | Create animated GIFs, PNGs or JPEG XL pictures combining characters, Toyz, clothes and rooms from Petz, Oddballz and Babyz locally in the browser. |
 | [Petz Photo, postcards and pictures](petz-photo.md) | The Case camera and the Petz Photo dialog, postcards, and how pet pictures are rendered and stored. |
 | [Petz Player for websites](petz-player.md) | Create an interactive HTML player locally and share it without the pet file. |
 | [The pet picture renderer](pet-picture-renderer.md) | The still and animations the rehoming bot posts of a waiting pet, drawn by the editor's preview outside the game: the pose, the choice of animations, the limits, the folder the bot reads, the service and what the pictures leave out. |
@@ -93,6 +93,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [The room shifted sideways after closing the AI Asset Editor](bugs/port/asset-editor-room-return.md) | Lighting changes during a Test Pen session could leave the room shifted sideways after closing the editor. |
 | [Toys only showed a Case picture in the Test Pen](bugs/port/asset-editor-toy-trials.md) | The Test Pen showed a static Case picture for toys because live trials required a saved pet. |
 | [MCP warning lost its title bar](bugs/port/asset-editor-warning-layout.md) | The MCP startup warning opened without a proper title bar and overflowed horizontally. |
+| [Buttons shifted on hover in the AI Asset Editor](bugs/port/asset-editor-select-all-layout.md) | Shared hover rules overrode panel button styles, shifting Select All, the footer and other editor buttons on hover while the draft buttons sat above the folder tree. |
 | [A moving toy left the Test Pen close-up](bugs/port/asset-editor-zoom-target.md) | A magnified Test Pen view without coordinates stayed on the center of the room as a toy moved. |
 | [The Test Pen started at the saved age after selecting Child or Adult](bugs/port/editor-trial-age.md) | Selecting Child or Adult in Rotate View did not carry over when starting a Test Pen trial. |
 | [Test Pen previews included installed files](bugs/port/editor-trial-private-files.md) | A stock toy or garment on a trial pet could read locally installed files instead of stock data. |

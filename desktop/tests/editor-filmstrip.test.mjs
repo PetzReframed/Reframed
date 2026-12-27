@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {inspectFilmstrip,editFilmstrip,renderFilmstrip,validateFilmstripEdit,replayFilmstrips,remapFilmstrips} from '../src/editor-filmstrip.js';
+import {inspectFilmstrip,editFilmstrip,editLegacyFilmstrips,packLegacyFilmstrip,renderFilmstrip,validateFilmstripEdit,replayFilmstrips,remapFilmstrips} from '../src/editor-filmstrip.js';
 import {encodeSprite,filmstripSprite,scan} from '../../web/petz/browser-item-sprites.js';
 import {createWorkspace} from '../src/editor-workspace.js';
-import {changedResources,renderAsset} from '../src/editor-assets.js';
+import {changedResources,checkNewItemIdentity,renderAsset} from '../src/editor-assets.js';
+import {inspectBreedLayoutForModule,replaceModuleResourceTree} from '../../web/petz/breed-file.js';
+import {customBreedSha256,identityStrings,readItemModule} from '../../web/petz/custom-breed-file.js';
+import {inspectItemFile,itemResources} from '../../web/petz/browser-item-file.js';
+import {NATIVE_ITEM_CODE_EVIDENCE} from '../../web/petz/native-item-code-evidence.js';
 
 const header=512+176,pixels=header+12+4*40;
 const palette=new Uint8Array(1024);
@@ -300,7 +304,7 @@ function trueColorSprite(){
 }
 
 function identityEntries(stem,key,id=61001,flags=3){
- const strings=Buffer.alloc(64);
+ const strings=Buffer.alloc(256);
  let at=18;
  const put=text=>{strings.writeUInt16LE(text.length,at);at+=2+strings.write(text,at+2,'utf16le');};
  put(stem);put(key);
@@ -409,4 +413,144 @@ test('session reload, recovery and restore reject tampered preview metadata',asy
  await assert.rejects(workspace.restore(structuredClone(session)),/empty editor|preview|template/i);
  workspace.drop('draft-1');
  await assert.rejects(workspace.restore(structuredClone(session)));
+});
+
+test('preview-only SPR and FLH/FLM drafts expose read-only sprite, filmstrip and asset inspection across targets',async()=>{
+ const sprToy=itemPe([['SPR','FOSS_X1',indexedSprite()]]);
+ const flmToy=fixture('toy').bytes;
+ const clzGarment=itemPe([
+  ...identityEntries('Sample','Clot_Sample',30001,3),
+  ['CLZ','CLOT_SAMPLE',Buffer.from('[Flat Clothing]\r\nPant\r\nend\r\n49 1 1 0 -1 1 0 -1\r\nend\r\nend\r\n')]
+ ]);
+ for(const target of ['petz4','reframed','petz5']){
+  const workspace=createWorkspace({
+   templates:{palette:()=>palette,templates:async()=>[]},application:()=>null,
+   pen:{place(){},clear(){}},trial:{stop(){}},change(){}
+  });
+  workspace.setTarget(target);
+  const call=async(...args)=>JSON.parse((await workspace.invoke(...args)).content[0].text);
+  const openedSpr=await workspace.openFile('GnomeFossil.toy',sprToy);
+  assert.equal(workspace.get(openedSpr.assetId).previewOnly,true);
+  const sprList=await call('inspect_toy_sprites',{assetId:openedSpr.assetId});
+  assert.deepEqual(sprList.resources.map(r=>r.resource),['FOSS_X1']);
+  const sprSeq=await call('inspect_toy_sprites',{assetId:openedSpr.assetId,resource:'FOSS_X1'});
+  assert.equal(sprSeq.sequences[0].sequence,'RestingA');
+  const sprFrame=await call('inspect_toy_sprites',{assetId:openedSpr.assetId,resource:'FOSS_X1',sequence:'RestingA',frame:0});
+  assert.deepEqual([sprFrame.width,sprFrame.height,sprFrame.format],[1,1,'indexAlpha']);
+  assert.deepEqual([...Buffer.from(sprFrame.pixels,'base64')],[1,255]);
+  const sprAsset=await call('inspect_asset',{kind:'toy',assetId:openedSpr.assetId});
+  assert.equal(sprAsset.sprites[0].resource,'FOSS_X1');
+
+  const openedFlm=await workspace.openFile('LegacyCustom.toy',flmToy);
+  assert.equal(workspace.get(openedFlm.assetId).previewOnly,true);
+  const flmList=await call('inspect_filmstrip',{assetId:openedFlm.assetId});
+  assert.deepEqual(flmList.resources,[{resource:'1',maxWidth:3,maxHeight:2,frames:4}]);
+  const flmFrame=await call('inspect_filmstrip',{assetId:openedFlm.assetId,resource:'1',frame:0});
+  assert.deepEqual([...Buffer.from(flmFrame.pixels,'base64')],[1,2,3,3,4,253]);
+
+  const openedClz=await workspace.openFile('Sample.clo',clzGarment);
+  const clzInfo=await call('inspect_asset',{kind:'clothes',assetId:openedClz.assetId});
+  assert.equal(clzInfo.itemName,'Sample');
+  assert.equal(clzInfo.definitions[0].resource,'CLOT_SAMPLE');
+
+  await assert.rejects(call('edit_filmstrip',{assetId:openedFlm.assetId,resource:'1',colors:[{from:1,to:2}]}),/preview only|selected game/);
+  await assert.rejects(call('validate_asset',{assetId:openedSpr.assetId}),/preview only/);
+ }
+});
+
+test('standalone Petz 4 resource tree replacement resizes multi-strip frames, promotes closet flags and converts to Reframed SPR',t=>{
+ const makeStrip=(groupName,w,h,fill)=>{
+  const flh=new Uint8Array(12+40);
+  const dv=new DataView(flh.buffer);
+  dv.setUint32(0,101,true);dv.setUint16(4,1,true);dv.setUint16(6,w,true);dv.setUint16(8,h,true);
+  dv.setInt16(12,10,true);dv.setInt16(14,20,true);dv.setInt16(16,10+w,true);dv.setInt16(18,20+h,true);
+  flh.set(Buffer.from(groupName),28);dv.setUint32(44,4,true);
+  return packLegacyFilmstrip(flh,[{x:10,y:20,width:w,height:h,topDown:new Uint8Array(w*h).fill(fill)}]);
+ };
+ const mainOrig=makeStrip('RestingA',6,2,12);
+ const awayOrig=makeStrip('AwayA',4,2,15);
+ // Build a canonical aligned PE32 DLL with .text and .rsrc and a spare section-header slot.
+ const base=new Uint8Array(1536),dv=new DataView(base.buffer);
+ const w=(i,n)=>dv.setUint16(i,n,true),u=(i,n)=>dv.setUint32(i,n,true);
+ w(0,0x5a4d);u(60,64);u(64,0x4550);w(68,0x14c);w(70,2);w(84,224);w(86,0x2102);
+ w(88,0x10b);u(96,512);u(120,4096);u(124,512);u(144,0x3000);u(148,512);u(180,16);
+ u(200,0x2000);u(204,512);
+ base.set(Buffer.from('.text'),312);
+ u(320,512);u(324,0x1000);u(328,512);u(332,512);u(348,0x60000020);
+ base.set(Buffer.from('.rsrc'),352);
+ u(360,512);u(364,0x2000);u(368,512);u(372,1024);u(388,0x40000040);
+ base.fill(0x90,512,1024);base[512]=0xc3;
+ // Minimal valid empty root resource directory in .rsrc before building the full template resource tree.
+ w(1024+14,1);u(1024+16,6);u(1024+20,0x80000018);
+ w(1024+24+14,1);u(1024+24+16,63);u(1024+24+20,0x80000030);
+ w(1024+48+14,1);u(1024+48+16,1033);u(1024+48+20,72);
+ u(1024+72,0x2000+88);u(1024+76,32);
+
+ const [[, , block63], [, , rec1003]] = identityEntries('Fossil','Foss_X1',10095,1);
+ const origPe=replaceModuleResourceTree(base,[
+  {kind:6,name:63,language:1033,bytes:new Uint8Array(block63)},
+  {kind:10,name:1003,language:1033,bytes:new Uint8Array(rec1003)},
+  {kind:'FLH',name:'FOSS_X1',language:1033,bytes:mainOrig.flh},
+  {kind:'FLM',name:'FOSS_X1',language:1033,bytes:mainOrig.flm},
+  {kind:'FLH',name:'FOSS_X1_AWAY',language:1033,bytes:awayOrig.flh},
+  {kind:'FLM',name:'FOSS_X1_AWAY',language:1033,bytes:awayOrig.flm},
+  {kind:'TXT',name:'BEVENT_FOSS_X1',language:1033,bytes:new Uint8Array(Buffer.from('banner\r\n'))},
+  {kind:'TXT',name:'SOUNDS_FOSS_X1',language:1033,bytes:new Uint8Array(Buffer.from('sound\r\n'))},
+  {kind:'WAV',name:'CLICK01',language:1033,bytes:new Uint8Array([1,2,3,4])}
+ ]);
+ const codeHash=customBreedSha256(origPe.subarray(512,1024));
+ const existing=NATIVE_ITEM_CODE_EVIDENCE.find(r=>r.petz4&&r.templateId==='Toyz/Fossil.toy');
+ const synthetic={...existing,sha256:codeHash};
+ NATIVE_ITEM_CODE_EVIDENCE.push(synthetic);
+ t.after(()=>NATIVE_ITEM_CODE_EVIDENCE.splice(NATIVE_ITEM_CODE_EVIDENCE.indexOf(synthetic),1));
+
+ // Resize both main and AwayA strips to tall 3x7 gnome frames in one batch edit.
+ const tallMain=new Uint8Array(21).fill(42);tallMain[0]=253;
+ const tallAway=new Uint8Array(15).fill(77);
+ const asset={kind:'toy',name:'Fossil.toy',petz4:true,bytes:origPe};
+ const editedStrips=editLegacyFilmstrips(asset,origPe,'FOSS_X1','FOSS_X1',{
+  frames:[
+   {resource:'FOSS_X1',frame:0,x:-4,y:-18,width:3,height:7,pixels:encode(tallMain)},
+   {resource:'FOSS_X1_AWAY',frame:0,x:2,y:4,width:3,height:5,pixels:encode(tallAway)}
+  ]
+ });
+ const [[, , gnome63], [, , gnome1003]] = identityEntries('Gnome','Gnome_4123',4123,3);
+ const rebuilt=replaceModuleResourceTree(origPe,[
+  {kind:6,name:63,language:1033,bytes:new Uint8Array(gnome63)},
+  {kind:10,name:1003,language:1033,bytes:new Uint8Array(gnome1003)},
+  {kind:'FLH',name:'GNOME_4123',language:1033,bytes:editedStrips.get('FOSS_X1').flh},
+  {kind:'FLM',name:'GNOME_4123',language:1033,bytes:editedStrips.get('FOSS_X1').flm},
+  {kind:'FLH',name:'GNOME_4123_AWAY',language:1033,bytes:editedStrips.get('FOSS_X1_AWAY').flh},
+  {kind:'FLM',name:'GNOME_4123_AWAY',language:1033,bytes:editedStrips.get('FOSS_X1_AWAY').flm},
+  {kind:'TXT',name:'BEVENT_FOSS_X1',language:1033,bytes:new Uint8Array(Buffer.from('banner\r\n'))},
+  {kind:'TXT',name:'BEVENT_GNOME_4123',language:1033,bytes:new Uint8Array(Buffer.from('banner\r\n'))},
+  {kind:'TXT',name:'SOUNDS_FOSS_X1',language:1033,bytes:new Uint8Array(Buffer.from('sound\r\n'))},
+  {kind:'TXT',name:'SOUNDS_GNOME_4123',language:1033,bytes:new Uint8Array(Buffer.from('sound\r\n'))},
+  {kind:'WAV',name:'CLICK01',language:1033,bytes:new Uint8Array([1,2,3,4])}
+ ]);
+ inspectBreedLayoutForModule(rebuilt);
+ const idInfo=checkNewItemIdentity({kind:'toy',name:'Gnome.toy',bytes:rebuilt},origPe);
+ assert.deepEqual(idInfo,{itemName:'Gnome',itemId:4123});
+ const parsed=readItemModule(rebuilt);
+ const strings=identityStrings(rebuilt.subarray(parsed.resources.find(r=>r.type==='6'&&r.name==='63').offset,
+  parsed.resources.find(r=>r.type==='6'&&r.name==='63').offset+parsed.resources.find(r=>r.type==='6'&&r.name==='63').size));
+ assert.equal(strings.get(1002),'Gnome_4123');
+ const itemInfo=inspectItemFile('Gnome.toy',rebuilt,true);
+ assert.equal(itemInfo.petz4,true);
+ assert.equal(itemInfo.replaces,null);
+ assert.equal(itemInfo.id,4123);
+ assert.equal(itemInfo.flags,3);
+ assert.equal(itemInfo.templateId,'Toyz/Fossil.toy');
+ const baseSpr=(flh,flm)=>{
+  const groups=[{name:flh===mainOrig.flh?'RestingA':'AwayA',frames:[{x:10,y:20,width:flh===mainOrig.flh?6:4,height:2,block:{at:0,stride:flh===mainOrig.flh?8:4}}]}];
+  const out=new Uint8Array(encodeSprite(flm,groups));encodeSprite(flm,groups,out);return out;
+ };
+ const converted=itemResources(itemInfo,rebuilt,[
+  {type:'SPR',name:'FOSS_X1',language:'1033',bytes:baseSpr(mainOrig.flh,mainOrig.flm)},
+  {type:'SPR',name:'FOSS_X1_AWAY',language:'1033',bytes:baseSpr(awayOrig.flh,awayOrig.flm)}
+ ]);
+ assert.deepEqual(converted.map(r=>r.name),['FOSS_X1','FOSS_X1_AWAY']);
+ const [group]=scan(converted[0].bytes,()=>true,true);
+ assert.deepEqual([group.frames[0].x,group.frames[0].y,group.frames[0].width,group.frames[0].height],[-4,-18,3,7]);
+ assert.deepEqual([...group.frames[0].data.slice(0,4)],[0,0,42,255]);
 });

@@ -1,11 +1,11 @@
 // The editor chooses resource offsets from the installed templates or verified
 // original files. Only recognized appearance resources are editable.
 import {identityStrings,inspectCustomBreedFile,matchBreedProgram,readBreedModule,readItemModule} from '../../web/petz/custom-breed-file.js';
-import {replaceBreedLnz,replaceModuleLabels} from '../../web/petz/breed-file.js';
+import {inspectBreedLayoutForModule,replaceBreedLnz,replaceModuleLabels,replaceModuleResourceTree} from '../../web/petz/breed-file.js';
 import {breedAppearanceSchema,checkBreedAppearance,editBreedAppearance,inspectBreedAppearance} from './editor-breed-appearance.js';
 import {linkedTextures} from './editor-pet-appearance.js';
-import {editFilmstrip,filmstripTools,inspectFilmstrip,renderFilmstrip,validateFilmstripEdit,replayFilmstrips,remapFilmstrips} from './editor-filmstrip.js';
-import {importLegacyTemplate,legacyTemplates,legacyTemplateEdit,verifyLegacyTemplate} from './editor-legacy.js';
+import {canonicalizeLegacyStrip,editFilmstrip,editLegacyFilmstrips,filmstripTools,inspectFilmstrip,renderFilmstrip,replayFilmstrips,remapFilmstrips} from './editor-filmstrip.js';
+import {importLegacyTemplate,legacyOriginal,legacyTemplates,legacyTemplateEdit,standaloneLegacyItem,verifyLegacyTemplate} from './editor-legacy.js';
 import {editToySprite,inspectToySprite,validateToySprite} from './editor-sprites.js';
 import {trialToy} from '../../web/petz/browser-asset-trial.js';
 import {nativeDefinitionColor} from '../../web/petz/color-state.js';
@@ -15,7 +15,7 @@ import {checkLocalFile,localFileName,LOCAL_FILE_KINDS} from '../../web/petz/brow
 import {paletteFileName,readPaletteFile} from '../../web/shared/browser-palette-file.js';
 import {browserPngToRgba} from '../../web/shared/browser-picture-png.js';
 import {replaceBreedPicture,rgb,makePalette,inspectPalette,makeTexture,inspectTexture,textureData,bitmapDetails,extractBitmap,replayBitmap,replaceBitmap} from './editor-bitmaps.js';
-import {checkedItemAdjectives} from '../../web/petz/browser-item-file.js';
+import {checkedItemAdjectives,inspectItemFile} from '../../web/petz/browser-item-file.js';
 import {NATIVE_BREED_CODE_EVIDENCE} from '../../web/petz/native-breed-code-evidence.js';
 import {NATIVE_ITEM_CODE_EVIDENCE} from '../../web/petz/native-item-code-evidence.js';
 import {NATIVE_LEGACY_TOY_LOAD_INFO,legacyToyChildren,validNativeItemId} from '../../web/petz/native-legacy-toy-load-info.js';
@@ -55,8 +55,9 @@ const fileName=(stem,kind)=>{
  return result;
 };
 
-export function standaloneItemTemplate(kind,id){
+export function standaloneItemTemplate(kind,id,petz4=false){
  if(!spriteKinds.includes(kind))return true;
+ if(petz4)return standaloneLegacyItem(kind,id);
  const row=stockItems.find(item=>item.templateId===id);
  if(!row)return true;
  return Boolean((row.flags&2)&&(kind==='toy'&&legacyToyChildren.has(id)||!row.variantIds?.length));
@@ -336,21 +337,22 @@ function itemIdentityRows(rows){
 export function itemDetails(bytes,rows){
  const pair=itemIdentityRows(rows??moduleRows({kind:'toy',bytes}));
  if(!pair||pair.record.size<76)return null;
- const strings=identityStrings(slice(bytes,pair.block));
+ let strings;
+ try{strings=identityStrings(slice(bytes,pair.block));}catch{return null;}
  const itemName=strings.get(1001);
  const itemId=view(slice(bytes,pair.record)).getInt32(68,true);
  return itemName?{itemName,itemId}:null;
 }
-function buildItemLabels(bytes,rows,stem){
+function buildItemLabels(bytes,rows,stem,resourceKey){
  const row=rows.find(r=>r.type==='6'&&r.name==='63');
  requireValue(row,'Missing item label block.');
  const block=slice(bytes,row),strings=view(block);
- const replacement=new Uint8Array(block.length+stem.length*6),d=view(replacement);
+ const replacement=new Uint8Array(block.length+(stem.length*3+(resourceKey?.length??0))*2),d=view(replacement);
  let from=0,to=0;
  for(let i=0;i<16;i++){
   const length=strings.getUint16(from,true),end=from+2+length*2;
   requireValue(end<=block.length,'Invalid item label block.');
-  const value=i===8||i===9||i===12&&length?stem:undefined;
+  const value=i===8||i===9||i===12&&length?stem:i===10&&resourceKey!==undefined?resourceKey:undefined;
   if(value!==undefined){
    d.setUint16(to,value.length,true);to+=2;
    for(const c of value){d.setUint16(to,c.charCodeAt(0),true);to+=2;}
@@ -358,6 +360,21 @@ function buildItemLabels(bytes,rows,stem){
   from=end;
  }
  return {block,bytes:replacement.slice(0,to)};
+}
+function legacyItemKey(kind,stem,id){
+ const clean=stem.replace(/[^A-Za-z0-9]+/g,'')||(kind==='clothes'?'Item':'Toy');
+ return (kind==='clothes'?'Clot_'+clean.slice(0,13):clean.slice(0,18))+'_'+id;
+}
+function buildLegacyItemRecord(origRecordBytes,newKey,id){
+ requireValue(origRecordBytes.length>=76&&(origRecordBytes.length-4)%72===0,'Missing item ID.');
+ const record=new Uint8Array(origRecordBytes),d=view(record);
+ const spriteName='Sprite_'+newKey;
+ requireValue(spriteName.length<=31,'Item sprite key is too long.');
+ record.fill(0,4,36);
+ for(let i=0;i<spriteName.length;i++)record[4+i]=spriteName.charCodeAt(i);
+ d.setInt32(68,id,true);
+ d.setInt32(72,d.getInt32(72,true)|2,true);
+ return record;
 }
 function applyItemIdentity(clean,rows,stem,id){
  const {block,bytes:labels}=buildItemLabels(clean,rows,stem);
@@ -422,6 +439,132 @@ function rebuildItem(original,input,editedBytes,args,context){
  }
  return {name,bytes:clean};
 }
+function rebuildLegacyItem(original,input,{stripsMap,editedBytes},args,context){
+ const {kind}=original;
+ requireValue(standaloneItemTemplate(kind,original.templateId,true),'This template cannot be made into a separate item. Choose one from list_asset_templates.');
+ const {name,stem,id}=resolveItemIdentity(context,kind,original,input,args);
+ const newKey=legacyItemKey(kind,stem,id),newKeyUpper=newKey.toUpperCase();
+ const origRows=moduleRows(original),origPair=itemIdentityRows(origRows);
+ requireValue(origPair,'Missing item identity.');
+ const origKey=identityStrings(slice(original.bytes,origPair.block)).get(1002);
+ requireValue(origKey,'Missing item sprite key.');
+ const origKeyUpper=origKey.toUpperCase();
+ const inputPair=itemIdentityRows(moduleRows(input));
+ const curKeyUpper=(inputPair&&identityStrings(slice(input.bytes,inputPair.block)).get(1002)||origKey).toUpperCase();
+ const sourceBytes=editedBytes??input.bytes;
+ const candResources=readItemModule(sourceBytes).resources;
+ const findCandidate=(type,origUpper,langStr)=>{
+  const names=[origUpper];
+  if((type==='FLH'||type==='FLM'||type==='CLZ')&&origUpper===origKeyUpper)names.unshift(curKeyUpper);
+  else if((type==='FLH'||type==='FLM')&&origUpper===origKeyUpper+'_AWAY')names.unshift(curKeyUpper+'_AWAY');
+  for(const targetName of names){
+   const found=candResources.find(r=>r.type===type&&r.name.toUpperCase()===targetName&&r.language===langStr);
+   if(found)return found;
+  }
+  return null;
+ };
+ const origLayout=inspectBreedLayoutForModule(original.bytes).inspection.resources;
+ const canonicalStrips=new Map();
+ function resolveStrip(origUpper,lang){
+  const key=origUpper+':'+lang;
+  if(canonicalStrips.has(key))return canonicalStrips.get(key);
+  if(stripsMap){
+   const edited=stripsMap.get(origUpper);
+   requireValue(edited,'Missing Petz 4 filmstrip '+origUpper+'.');
+   canonicalStrips.set(key,edited);
+   return edited;
+  }
+  const origFlhRow=origLayout.find(r=>r.kind==='FLH'&&typeof r.name==='string'&&r.name.toUpperCase()===origUpper&&r.language===lang);
+  const origFlmRow=origLayout.find(r=>r.kind==='FLM'&&typeof r.name==='string'&&r.name.toUpperCase()===origUpper&&r.language===lang);
+  const candFlhRow=findCandidate('FLH',origUpper,String(lang));
+  const candFlmRow=findCandidate('FLM',origUpper,String(lang));
+  requireValue(origFlhRow&&origFlmRow&&candFlhRow&&candFlmRow,'Missing Petz 4 filmstrip '+origUpper+'.');
+  const pair=canonicalizeLegacyStrip(
+   original.bytes.subarray(origFlhRow.offset,origFlhRow.offset+origFlhRow.byteLength),
+   original.bytes.subarray(origFlmRow.offset,origFlmRow.offset+origFlmRow.byteLength),
+   slice(sourceBytes,candFlhRow),slice(sourceBytes,candFlmRow)
+  );
+  canonicalStrips.set(key,pair);
+  return pair;
+ }
+ const entries=[];
+ for(const res of origLayout){
+  const origSlice=original.bytes.subarray(res.offset,res.offset+res.byteLength),langStr=String(res.language);
+  if(res.kind===6&&res.name===63){
+   entries.push({kind:6,name:63,language:res.language,codePage:res.codePage,bytes:buildItemLabels(original.bytes,origRows,stem,newKey).bytes});
+   continue;
+  }
+  if(res.kind===10&&res.name===1003){
+   entries.push({kind:10,name:1003,language:res.language,codePage:res.codePage,bytes:buildLegacyItemRecord(origSlice,newKey,id)});
+   continue;
+  }
+  if((res.kind==='FLH'||res.kind==='FLM')&&typeof res.name==='string'){
+   const upper=res.name.toUpperCase();
+   const outName=upper===origKeyUpper?newKeyUpper:upper===origKeyUpper+'_AWAY'?newKeyUpper+'_AWAY':res.name;
+   const pair=resolveStrip(upper,res.language);
+   entries.push({kind:res.kind,name:outName,language:res.language,codePage:res.codePage,bytes:res.kind==='FLH'?pair.flh:pair.flm});
+   continue;
+  }
+  if(res.kind==='BMP'&&typeof res.name==='string'){
+   const candRow=findCandidate('BMP',res.name.toUpperCase(),langStr);
+   requireValue(candRow,'Missing bitmap resource '+res.name+'.');
+   const candBytes=slice(sourceBytes,candRow);
+   if(!equal(origSlice,candBytes)){
+    const copy=new Uint8Array(origSlice);
+    replayBitmap(copy,candBytes);
+    requireValue(equal(copy,candBytes),'Only supported bitmap pixels can change.');
+   }
+   entries.push({kind:'BMP',name:res.name,language:res.language,codePage:res.codePage,bytes:candBytes});
+   continue;
+  }
+  if((res.kind==='CLZ'||res.kind==='LNZ')&&typeof res.name==='string'){
+   const upper=res.name.toUpperCase(),expected=kind==='clothes'?'CLZ':'LNZ';
+   const outName=res.kind==='CLZ'&&upper===origKeyUpper?newKeyUpper:res.name;
+   const candRow=findCandidate(res.kind,upper,langStr);
+   requireValue(candRow,'Missing definition resource '+res.name+'.');
+   const candBytes=slice(sourceBytes,candRow);
+   if(!equal(origSlice,candBytes)){
+    requireValue(res.kind===expected&&candBytes.length===origSlice.length,'Keep the original Petz 4 definition layout.');
+    const copy=new Uint8Array(origSlice),after=definition(candBytes,res.kind),changes=[];
+    for(const [section,rows] of definition(copy,res.kind).sections){
+     rows.forEach((fields,index)=>{
+      for(const [field,token] of Object.entries(fields)){
+       const next=after.sections.get(section)?.[index]?.[field];
+       requireValue(!token.file||token.file===next?.file,'Keep the Petz 4 texture paths unchanged.');
+       if(next?.value!==token.value)changes.push({section,row:index,field,value:next?.value});
+      }
+     });
+    }
+    const edited=editDefinition(copy,{type:res.kind},new Map(),changes,true,[]);
+    if(edited)copy.set(edited);
+    requireValue(equal(copy,candBytes),'Only supported appearance fields can change.');
+   }
+   entries.push({kind:res.kind,name:outName,language:res.language,codePage:res.codePage,bytes:candBytes});
+   continue;
+  }
+  if(res.kind==='TXT'&&typeof res.name==='string'){
+   entries.push({kind:'TXT',name:res.name,language:res.language,codePage:res.codePage,bytes:origSlice});
+   const upper=res.name.toUpperCase();
+   if(upper==='BEVENT_'+origKeyUpper&&newKeyUpper!==origKeyUpper)
+    entries.push({kind:'TXT',name:'BEVENT_'+newKeyUpper,language:res.language,codePage:res.codePage,bytes:origSlice});
+   if(upper==='SOUNDS_'+origKeyUpper&&newKeyUpper!==origKeyUpper)
+    entries.push({kind:'TXT',name:'SOUNDS_'+newKeyUpper,language:res.language,codePage:res.codePage,bytes:origSlice});
+   continue;
+  }
+  entries.push({kind:res.kind,name:res.name,language:res.language,codePage:res.codePage,bytes:origSlice});
+ }
+ const rebuiltBytes=replaceModuleResourceTree(original.bytes,entries);
+ checkNewItemIdentity({kind,name,bytes:rebuiltBytes},original.bytes);
+ const checked=inspectItemFile(name,rebuiltBytes,true);
+ requireValue(checked.petz4&&checked.replaces===null&&checked.templateId===original.templateId,'Invalid standalone Petz 4 item.');
+ return {name,bytes:rebuiltBytes};
+}
+export function verifyStandaloneLegacyItem(asset,originalBytes){
+ const source=importLegacyTemplate(originalBytes,true);
+ const info=checkNewItemIdentity(asset,originalBytes);
+ const rebuilt=rebuildLegacyItem(source,asset,{editedBytes:asset.bytes},{itemName:info.itemName,itemId:info.itemId},{});
+ requireValue(rebuilt.name===asset.name&&equal(rebuilt.bytes,asset.bytes),'The original Petz 4 template and all other resources must be intact.');
+}
 export function checkNewItemIdentity(asset,templateBytes){
  const {kind,name,bytes}=asset;
  requireValue(spriteKinds.includes(kind),'Choose a toy or clothing item.');
@@ -438,6 +581,14 @@ export function checkNewItemIdentity(asset,templateBytes){
  return curInfo;
 }
 export function ensureNewItemDraft(context,input,original,args={}){
+ if(input.petz4){
+  const baseBytes=legacyOriginal(input)??input.bytes;
+  const base=importLegacyTemplate(baseBytes,true);
+  requireValue(standaloneItemTemplate(input.kind,base.templateId,true),'This template cannot be made into a separate item. Choose one from list_asset_templates.');
+  if(!equal(baseBytes,input.bytes))verifyStandaloneLegacyItem(input,baseBytes);
+  const rebuilt=rebuildLegacyItem(base,input,{editedBytes:input.bytes},args,context);
+  return legacyTemplateEdit(input,{...input,...rebuilt},verifyStandaloneLegacyItem);
+ }
  requireValue(standaloneItemTemplate(input.kind,original.templateId),'This template cannot be made into a separate item. Choose one from list_asset_templates.');
  if(input!==original)changedResources(input,original.bytes);
  const {name,bytes}=rebuildItem(original,input,input.bytes,args,context);
@@ -551,13 +702,13 @@ async function editModule(context,template,{colors=[],changes=[],bitmaps=[],text
   requireValue(!map.has(from),'Only one replacement per color.');
   map.set(integer(from,0,255),integer(to,0,255));
  }
- const {kind,petz4}=template,breed=!petz4&&breedKinds.includes(kind),item=!petz4&&spriteKinds.includes(kind);
- if(item)requireValue(standaloneItemTemplate(kind,original.templateId),'This template cannot be made into a separate item. Choose one from list_asset_templates.');
+ const {kind,petz4}=template,breed=!petz4&&breedKinds.includes(kind),item=!petz4&&spriteKinds.includes(kind),legacyItem=Boolean(petz4)&&spriteKinds.includes(kind);
+ if(item||legacyItem)requireValue(standaloneItemTemplate(kind,original.templateId,legacyItem),'This template cannot be made into a separate item. Choose one from list_asset_templates.');
  if(breedName!==undefined||breedId!==undefined||breedDisplayName!==undefined){
   requireValue(breed,'Breed identity fields require a Petz 5 or Reframed breed template.');
  }
  if(itemName!==undefined||itemId!==undefined){
-  requireValue(item,'Item identity fields require a Petz 5 or Reframed toy or clothing template.');
+  requireValue(item||legacyItem,'Item identity fields require a toy or clothing template.');
  }
  let {name}=template,bytes=new Uint8Array(template.bytes);
  const rows=moduleRows({kind,bytes,petz4});
@@ -629,7 +780,7 @@ async function editModule(context,template,{colors=[],changes=[],bitmaps=[],text
  }
  if(map.size&&(kind==='toy'||kind==='clothes')){
   for(const row of rows)if(row.type==='SPR')sprite(slice(bytes,row),{colors:map});
-  if(!petz4)remapFilmstrips({kind,bytes},map);
+  remapFilmstrips({kind,petz4,bytes},map);
  }
  const relinked=Object.entries(textureDrafts).some(([key,id])=>template.textureDrafts?.[key]!==id);
  const artworkChanged=relinked||replacements.size>0||bytes.length!==template.bytes.length||bytes.some((value,index)=>template.bytes[index]!==value);
@@ -645,6 +796,13 @@ async function editModule(context,template,{colors=[],changes=[],bitmaps=[],text
  }else if(item){
   const identityRequested=itemName!==undefined||itemId!==undefined;
   const rebuilt=rebuildItem(original,template,bytes,{itemName,itemId},context);
+  name=rebuilt.name;
+  bytes=rebuilt.bytes;
+  const changed=bytes.length!==template.bytes.length||bytes.some((value,index)=>template.bytes[index]!==value);
+  requireValue(artworkChanged||identityRequested&&changed,'No editable value changed. Inspect the template for colors and fields.');
+ }else if(legacyItem){
+  const identityRequested=itemName!==undefined||itemId!==undefined;
+  const rebuilt=rebuildLegacyItem(original,template,{editedBytes:bytes},{itemName,itemId},context);
   name=rebuilt.name;
   bytes=rebuilt.bytes;
   const changed=bytes.length!==template.bytes.length||bytes.some((value,index)=>template.bytes[index]!==value);
@@ -722,22 +880,19 @@ export function changedResources(asset,templateBytes){
 }
 // Edited Petz 4 drafts keep their retail input. Rebuild trust from its whole
 // file hash, then replay filmstrip pixels separately from other appearance edits.
-export function reopenLegacyAsset({kind,bytes,legacyOriginal}){
+export function reopenLegacyAsset({kind,name,bytes,legacyOriginal:original}){
  const item=spriteKinds.includes(kind);
- const source=importLegacyTemplate(legacyOriginal??bytes,item);
- if(!legacyOriginal||equal(source.bytes,bytes))return source;
- return legacyTemplateEdit(source,{...source,bytes},(next,original)=>{
-  requireValue(bytes.length===original.length,'Keep the original Petz 4 module size.');
-  let prior=original;
-  if(item){
-   const pixels=new Uint8Array(original);
-   for(const row of readItemModule(original).resources)if(row.type==='FLM')slice(pixels,row).set(slice(bytes,row));
-   if(!equal(original,pixels)){
-    validateFilmstripEdit(source,{...source,bytes:pixels});
-    prior=pixels;
-   }
-  }
-  if(!equal(prior,bytes))replayResources(next,prior);
+ const source=importLegacyTemplate(original??bytes,item);
+ if(!original||equal(source.bytes,bytes))return source;
+ if(item){
+  const details=itemDetails(bytes,moduleRows({kind,bytes,petz4:true}));
+  requireValue(details,'Missing Petz 4 item identity.');
+  const resolvedName=name??fileName(details.itemName,kind);
+  return legacyTemplateEdit(source,{kind,name:resolvedName,bytes,petz4:true},verifyStandaloneLegacyItem);
+ }
+ return legacyTemplateEdit(source,{...source,bytes},(next,base)=>{
+  requireValue(bytes.length===base.length,'Keep the original Petz 4 module size.');
+  if(!equal(base,bytes))replayResources(next,base);
  });
 }
 
@@ -1016,14 +1171,25 @@ export function createAssetTools(context){
    requireValue((args.assetId===undefined)!==(args.templateId===undefined),'Choose one templateId or assetId.');
    if(legacy)requireValue(args.assetId,'Import an original Petz 4 item first.');
    const input=args.assetId?await context.get(args.assetId):await builtIn(args.kind??'toy',args.templateId);
-   requireValue(spriteKinds.includes(input.kind)&&(!args.kind||args.kind===input.kind)&&Boolean(input.petz4)===legacy,'Choose a toy or garment for the selected game.');
+   requireValue(input&&spriteKinds.includes(input.kind)&&(!args.kind||args.kind===input.kind),'Choose a toy or garment.');
+   if(name==='inspect_filmstrip'){
+    if(!input.previewOnly){
+     requireValue(Boolean(input.petz4)===legacy,'Choose a toy or garment for the selected game.');
+     if(legacy)verifyLegacyTemplate(input);
+    }
+    return inspectFilmstrip(input,args,args.frame===undefined?null:await context.palette());
+   }
+   requireValue(Boolean(input.petz4)===legacy,'Choose a toy or garment for the selected game.');
    requireValue(!input.previewOnly,'Custom items are for preview only.');
-   if(legacy)verifyLegacyTemplate(input);
-   if(name==='inspect_filmstrip')return inspectFilmstrip(input,args,args.frame===undefined?null:await context.palette());
    if(legacy){
-    requireValue(args.itemName===undefined&&args.itemId===undefined,'Petz 4 templates keep their original filename and ID.');
-    const edited={...input,bytes:editFilmstrip(input,args)};
-    return stage(legacyTemplateEdit(input,edited,next=>validateFilmstripEdit(input,next)));
+    verifyLegacyTemplate(input);
+    const baseBytes=legacyOriginal(input)??input.bytes;
+    const original=importLegacyTemplate(baseBytes,true);
+    const origKey=identityStrings(slice(original.bytes,itemIdentityRows(moduleRows(original)).block)).get(1002);
+    const curKey=identityStrings(slice(input.bytes,itemIdentityRows(moduleRows(input)).block)).get(1002);
+    const stripsMap=editLegacyFilmstrips(input,original.bytes,origKey?.toUpperCase(),curKey?.toUpperCase(),args);
+    const rebuilt=rebuildLegacyItem(original,input,{stripsMap},args,context);
+    return stage(legacyTemplateEdit(input,{...input,...rebuilt},verifyStandaloneLegacyItem));
    }
    const original=args.assetId?await builtIn(input.kind,input.templateId):input;
    if(args.assetId!==undefined)changedResources(input,original.bytes);
@@ -1057,6 +1223,17 @@ export function createAssetTools(context){
   requireValue((assetId===undefined)!==(templateId===undefined),'Choose exactly one templateId or assetId.');
   const input=assetId===undefined?await builtIn(kind,templateId):await context.get(assetId);
   requireValue(input?.kind===kind,'This asset is not in the selected category.');
+  if(name==='inspect_toy_sprites'){
+   if(!input.previewOnly)requireValue(!input.petz4,'This Petz 4 item uses filmstrips. Use inspect_filmstrip.');
+   const rows=moduleRows(input).filter(row=>row.type==='SPR');
+   requireValue(rows.length,'No SPR sprites found. Use inspect_filmstrip for FLH and FLM filmstrips.');
+   if(args.resource===undefined){
+    requireValue(args.sequence===undefined&&args.frame===undefined,'Choose a sprite resource.');
+    return {resources:rows.map(({name,size})=>({resource:name,capacity:size}))};
+   }
+   return inspectToySprite(slice(input.bytes,toyResource(rows,args.resource)),args,args.frame===undefined?null:await context.palette());
+  }
+  if(name==='inspect_asset'&&input.previewOnly)return inspectAsset(input,args);
   requireValue(Boolean(input.petz4)===legacy,'This template is for a different game target.');
   requireValue(!input.previewOnly,'Custom items are for preview only.');
   if(legacy)verifyLegacyTemplate(input);
@@ -1066,18 +1243,18 @@ export function createAssetTools(context){
    return stage({kind:'texture',name:fileName(args.name,'texture'),...extractBitmap(slice(input.bytes,row))});
   }
   if(legacy){
-   requireValue(name==='edit_asset'&&args.breedName===undefined&&args.breedId===undefined&&args.breedDisplayName===undefined&&args.itemName===undefined&&args.itemId===undefined&&args.textures===undefined&&args.appearance===undefined,
-    'Petz 4 templates support numeric appearance fields and embedded bitmap pixels only.');
+   requireValue(name==='edit_asset'&&args.breedName===undefined&&args.breedId===undefined&&args.breedDisplayName===undefined&&args.textures===undefined&&args.appearance===undefined,
+    'Petz 4 templates support colors, numeric appearance fields and embedded bitmap pixels only.');
+   if(spriteKinds.includes(kind)){
+    requireValue(args.breedPicture===undefined,'Choose a breed for the Adoption Center picture.');
+    const baseBytes=legacyOriginal(input)??input.bytes;
+    const original=importLegacyTemplate(baseBytes,true);
+    const edited=await editModule(context,input,args,original);
+    return stage(legacyTemplateEdit(input,edited,verifyStandaloneLegacyItem));
+   }
+   requireValue(args.itemName===undefined&&args.itemId===undefined,'Item identity fields apply to toys and clothes only.');
    const edited=await editModule(context,input,args);
    return stage(legacyTemplateEdit(input,edited,replayResources));
-  }
-  if(name==='inspect_toy_sprites'){
-   const rows=moduleRows(input).filter(row=>row.type==='SPR');
-   if(args.resource===undefined){
-    requireValue(args.sequence===undefined&&args.frame===undefined,'Choose a sprite resource.');
-    return {resources:rows.map(({name,size})=>({resource:name,capacity:size}))};
-   }
-   return inspectToySprite(slice(input.bytes,toyResource(rows,args.resource)),args,args.frame===undefined?null:await context.palette());
   }
   const original=assetId===undefined?input:await builtIn(kind,input.templateId);
   const breed=breedKinds.includes(kind);

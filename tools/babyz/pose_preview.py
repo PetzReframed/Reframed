@@ -208,6 +208,37 @@ def holds_frames(pose_view: str, prefix: str) -> bool:
     return f'"{prefix}0"' in pose_view
 
 
+BABYZ_BUNDLE_ROUTE = "/api/babyz/bundle/"
+_BABY_LIVE_SCRIPT = '<script type="application/json" id="baby-live">'
+
+
+def hosted_stock_pose_view(pose_view: str, bundle_route: str = BABYZ_BUNDLE_ROUTE) -> str:
+    """Drop pre-baked pose and layer frame tables when the hosted stock house hydrates them from /api/babyz/bundle/."""
+    if _BABY_LIVE_SCRIPT not in pose_view:
+        return pose_view
+    before, rest = pose_view.split(_BABY_LIVE_SCRIPT, 1)
+    raw, after = rest.split("</script>", 1)
+    data = json.loads(raw)
+    data.pop("frames", None)
+    data.pop("layers", None)
+    appearances = data.get("appearances")
+    if isinstance(appearances, dict):
+        appearances = {key: value for key, value in appearances.items() if key not in ("positions", "layers")}
+        projection = appearances.get("projection")
+        if isinstance(projection, dict):
+            slim_projection = {
+                **projection,
+                "choices": [None if choice is None else {} for choice in projection.get("choices", ())],
+            }
+            geometry = projection.get("geometry")
+            if isinstance(geometry, dict):
+                slim_projection["geometry"] = {key: value for key, value in geometry.items() if key != "frames"}
+            appearances["projection"] = slim_projection
+        data["appearances"] = appearances
+    slim = json.dumps(data, separators=(",", ":")).replace("<", "\\u003c")
+    return f'{before}<script type="application/json" id="baby-live" data-babyz-bundle="{bundle_route}">{slim}</script>{after}'
+
+
 def appearance_eyes(sections: dict, materials: list, colors: list[str]) -> tuple[dict, dict]:
     """The iris pairs and the colors for the lids, including the head's skin color from key ball 0."""
     specs = eye_specs({}, sections, [{"colorIndex": int(row[0])} for row in materials], colors)

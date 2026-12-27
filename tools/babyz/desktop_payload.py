@@ -1,12 +1,20 @@
 """Materialize the local HTTP resources used by the packaged Babyz desktop game."""
 
+from hashlib import sha256
 import json
 from pathlib import Path
 import shutil
 
+from server.petz.runtime_assets import (
+    BABYZ_BUNDLE_MANIFEST_LIMIT,
+    babyz_bundle_manifest_records,
+    checked_path,
+    parse_json_bytes,
+    read_json_bytes,
+)
 from server.shared.babyz_house import load_stock_house
 from server.shared.browser_i18n import browser_i18n_module
-from server.shared.changelog import WEB_ROOT
+from server.shared.changelog import WEB_ROOT, game_root, read_changelog
 from tools.petz.desktop_voice import write_desktop_voice
 
 
@@ -15,10 +23,24 @@ def _write_json(path: Path, value) -> None:
     path.write_text(json.dumps(value, separators=(',', ':')), encoding='utf-8')
 
 
-def write_babyz_payload(root: Path, house: Path) -> str:
-    """Copy the verified stock Babyz house and the shared/vendor/voice files it loads."""
+def resolve_babyz_bundle_root(house: Path | None) -> Path | None:
+    """Discover a Babyz bundle directory inside or beside a built house directory."""
+    if house is None:
+        return None
+    base = Path(house)
+    for candidate in (base / 'bundle', base.parent / 'bundle'):
+        if (candidate / 'manifest.json').is_file():
+            return candidate
+    return None
+
+
+def write_babyz_payload(root: Path, house: Path, bundle: Path | None = None) -> str:
+    """Copy the verified stock Babyz house, its runtime bundle and the shared/vendor/voice files it loads."""
     routes = load_stock_house(house)
     page, _, etag, _ = routes['/babyz/']
+    bundle_root = Path(bundle) if bundle is not None else resolve_babyz_bundle_root(house)
+    if bundle_root is None and b'data-babyz-bundle=' in page:
+        raise ValueError('Stock Babyz house requires a Babyz bundle')
     game = root / 'babyz'
     assets = game / 'assets'
     assets.mkdir(parents=True, exist_ok=True)
@@ -28,6 +50,22 @@ def write_babyz_payload(root: Path, house: Path) -> str:
             continue
         name = route.removeprefix('/babyz/assets/')
         (assets / name).write_bytes(body)
+
+    if bundle_root is not None:
+        manifest = read_json_bytes(checked_path(bundle_root, 'manifest.json'), BABYZ_BUNDLE_MANIFEST_LIMIT)
+        records = babyz_bundle_manifest_records(parse_json_bytes(manifest))
+        destination = root / 'api' / 'babyz' / 'bundle'
+        destination.mkdir(parents=True, exist_ok=True)
+        for name, (size, digest) in records.items():
+            path = checked_path(bundle_root, name)
+            if not path.is_file():
+                raise ValueError('Babyz bundle payload integrity mismatch: ' + name)
+            with path.open('rb') as source:
+                data = source.read(size + 1)
+            if len(data) != size or sha256(data).hexdigest() != digest:
+                raise ValueError('Babyz bundle payload integrity mismatch: ' + name)
+            (destination / name).write_bytes(data)
+        (destination / 'manifest.json').write_bytes(manifest)
 
     icons = WEB_ROOT / 'babyz' / 'icons'
     shutil.copytree(icons, game / 'icons', dirs_exist_ok=True)
@@ -45,6 +83,7 @@ def write_babyz_payload(root: Path, house: Path) -> str:
     content = root / 'content'
     content.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(WEB_ROOT / 'content' / 'voice-aliases.json', content / 'voice-aliases.json')
+    _write_json(content / 'changelog.json', {'entries': read_changelog(game_root('petz'))})
 
     _write_json(root / 'api/voice-engine', write_desktop_voice(root))
     return etag.strip('"')

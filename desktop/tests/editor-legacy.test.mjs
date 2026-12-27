@@ -8,6 +8,7 @@ import {createAssetTools,changedResources} from '../src/editor-assets.js';
 import {createSoundTools} from '../src/editor-sounds.js';
 import {verifyLegacyTemplate} from '../src/editor-legacy.js';
 import {NATIVE_PETZ4_BREED_CODE_EVIDENCE} from '../../web/petz/native-breed-code-evidence.js';
+import {inspectItemFile} from '../../web/petz/browser-item-file.js';
 import {readBreedModule} from '../../web/petz/custom-breed-file.js';
 
 function editor(bytes,target='petz4'){
@@ -43,19 +44,24 @@ test('an upload cannot name itself as a trusted breed or use a different target'
  await assert.rejects(other.call('inspect_asset',{kind:'cat',assetId:'forged'}),/different game/);
 });
 
-test('the Petz 4 item catalog uses original names and rejects unrecognized programs',async()=>{
+test('the Petz 4 item catalog lists standalone-capable original names and rejects unrecognized programs',async()=>{
  const {call,drafts}=editor(new Uint8Array(1024));
  const names=new Set();
- for(const [kind,count] of [['toy',145],['clothes',168]]){
+ for(const [kind,count] of [['toy',102],['clothes',133]]){
   const {templates}=await call('list_asset_templates',{kind});
   assert.equal(templates.length,count);
-  for(const {name,importTool} of templates){
+  for(const {name,templateId,importTool} of templates){
    assert.equal(importTool,'import_item_template');
    assert.ok(name.endsWith(kind==='toy'?'.toy':'.clo'));
+   assert.equal(templateId,(kind==='toy'?'Toyz/':'Clothes/')+name);
    assert.ok(!names.has(name));
    names.add(name);
   }
  }
+ assert.ok(names.has('Fossil.toy'));
+ assert.ok(!names.has('Hermit Crab.toy'));
+ assert.ok(!names.has('Candy Hearts.toy'));
+ assert.ok(!names.has('Admiral Hat SouthHost.clo'));
  await assert.rejects(call('import_item_template',{uploadId:'input'}),/unmodified/);
  assert.equal(drafts.size,0);
 });
@@ -132,12 +138,16 @@ test('a verified original toy and garment stay exportable after a one-pixel film
   const pixels=Buffer.from(info.pixels,'base64');
   pixels[0]^=1;
   const edit=await call('edit_filmstrip',{assetId,resource,frame,pixels:pixels.toString('base64')});
+  assert.notEqual(edit.name.toLowerCase(),name.toLowerCase());
   const traits=await call('edit_item_adjectives',{assetId:edit.assetId,adjectives:{color:5}});
   const file=await workspace.exportFile(traits.assetId);
   assert.deepEqual(file.lost,['itemAdjectives']);
   assert.equal((await call('inspect_item_adjectives',{assetId:traits.assetId})).effective.color,5);
-  assert.equal(file.name,name);
-  assert.equal(file.bytes.filter((byte,i)=>byte!==bytes[i]).length,1);
+  assert.equal(file.name,edit.name);
+  const inspected=inspectItemFile(file.name,file.bytes,true);
+  assert.equal(inspected.petz4,true);
+  assert.equal(inspected.replaces,null);
+  assert.equal(inspected.templateId,(dir==='Toyz'?'Toyz/':'Clothes/')+name);
   await assert.rejects(call('request_install',{assetId:edit.assetId}),/export only/);
   bytes[0]^=1;
   const other=editor(bytes);

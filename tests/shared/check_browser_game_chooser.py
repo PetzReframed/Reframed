@@ -198,7 +198,7 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
         assert player.is_visible() and player.get_attribute('href') == '/tools/petz-player/'
         box, nav = player.bounding_box(), page.locator('nav').bounding_box()
         assert box['height'] >= 44 and box['y'] >= nav['y'] + nav['height'], box
-        image_tool = tools.get_by_role('link', name='Petz Image Maker Open tool', exact=True)
+        image_tool = tools.get_by_role('link', name='Image Maker Open tool', exact=True)
         assert image_tool.is_visible() and image_tool.get_attribute('href') == '/tools/petz-image/'
         image_box = image_tool.bounding_box()
         assert image_box['height'] >= 44 and image_box['y'] >= box['y'] + box['height'], (box, image_box)

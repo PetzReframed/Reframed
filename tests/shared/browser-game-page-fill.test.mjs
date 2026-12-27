@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserGameFrame,browserOptionsKept} from '../../web/shared/browser-game-page.js';
+import {createBrowserGameFrame,browserOptionsKept,suppressBrowserContextMenu} from '../../web/shared/browser-game-page.js';
 
 function documentModel(){
  const node=tag=>{
@@ -161,4 +161,20 @@ test('decoded loading pictures are cached by source ETag in CacheStorage so relo
  for(let i=0;i<20&&f3.start.dataset.runSplashLoaded!=='true';i++)await new Promise(r=>setTimeout(r,5));
  assert.equal(f3.start.dataset.runSplashLoaded,'true');
  assert.equal(keeperCalls,2,'ETag change must re-decode the updated JXL');
+});
+
+test('suppressBrowserContextMenu registers one capture listener per window without stopping propagation',()=>{
+ const added=[];
+ const doc=documentModel();
+ doc.defaultView.addEventListener=(type,fn,options)=>added.push({type,fn,options});
+ createBrowserGameFrame(doc,{t,gameLabel:'Game'});
+ suppressBrowserContextMenu(doc);
+ suppressBrowserContextMenu(doc.defaultView);
+ const listeners=added.filter(row=>row.type==='contextmenu');
+ assert.equal(listeners.length,1);
+ assert.deepEqual(listeners[0].options,{capture:true});
+ let prevented=false,stopped=false;
+ listeners[0].fn({preventDefault(){prevented=true;},stopPropagation(){stopped=true;}});
+ assert.equal(prevented,true);
+ assert.equal(stopped,false);
 });

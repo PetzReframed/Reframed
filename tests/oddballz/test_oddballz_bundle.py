@@ -14,8 +14,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from tools.oddballz.assets.bundle import BUNDLE_ROOT, FORMAT, PHOTO_PICTURES, PHOTO_TREE, bundle, sound_packages
+from tools.oddballz.assets.bundle import BUNDLE_ROOT, FORMAT, PHOTO_PICTURES, PHOTO_TREE, bundle, format_packages, sound_packages
 from tools.oddballz.assets.tree import BUILD_ROOT, TREE_ROOT, TreeError
+from tools.petz.bundle_jxl import rebuilt
 
 HAS_TREE = (TREE_ROOT / 'index.json').is_file()
 
@@ -615,6 +616,18 @@ class SoundPackageTests(unittest.TestCase):
         return (b'RIFF' + struct.pack('<I', 36 + len(data)) + b'WAVEfmt ' + struct.pack('<IHHIIHH', 16, kind, 1, 22050, 44100, 2, 16)
                 + b'data' + struct.pack('<I', len(data)) + data)
 
+    @staticmethod
+    def bdt_v11(balls, frames, text=b'(c) PF.Magic\0'):
+        body = bytearray()
+        for bounds, word, positions, changes in frames:
+            body += struct.pack('<7h', *bounds, word)
+            body += struct.pack(f'<{3 * balls}h', *positions)
+            body += struct.pack('<h', len(changes))
+            for ball, delta in changes:
+                body += struct.pack('<2h', ball, delta)
+        total = 6 + len(text) + len(body)
+        return struct.pack('<IH', total, 11) + text + bytes(body)
+
     def test_a_pcm_sound_is_packed_and_everything_else_is_left_as_it_is(self):
         seed, samples = 1, []
         for i in range(20000):  # a tone under a little noise: far smaller as FLAC than as brotli
@@ -634,11 +647,38 @@ class SoundPackageTests(unittest.TestCase):
         self.assertLess(len(package), len(tone) // 2)
         self.assertEqual(sound_packages({'text': b'not a sound'}), {})
 
+    def test_version_11_animations_pack_with_sounds_in_one_bridge_step(self):
+        tone = self.wave([round(7000 * math.sin(i / 40)) + (i * 17) % 7 - 3 for i in range(12000)])
+        balls = 16
+        frames = []
+        for f in range(32):
+            positions = []
+            for b in range(balls):
+                positions.extend((200 + b * 11 + f * 3 + (f & 1), -200 + b * 5 - f * 2, 300 + b * 7 + f * 4))
+            frames.append(((-290, -290, -260, 290, 260, 260), 1 if f == 0 else 2 if f == 31 else 0, positions, [(f % balls, 2)]))
+        clip = self.bdt_v11(balls, frames)
+        empty = self.bdt_v11(balls, [])
+        waves, anims = format_packages({'tone': tone, 'text': b'not a sound'},
+                                       {'clip': clip, 'again': clip, 'empty': empty, 'plain': b'not a bdt'},
+                                       [67, balls, 9])
+        self.assertEqual(sorted(waves), ['tone'])
+        self.assertEqual(sorted(anims), ['again', 'clip'])
+        self.assertEqual(anims['clip'], anims['again'])
+        packed = anims['clip']
+        self.assertEqual(packed[:8], b'PZAN\x02\x00\x00\x00')
+        self.assertEqual(struct.unpack_from('<4I', packed, 8), (len(clip), 19, balls, 32))
+        self.assertEqual(packed[24:56].hex(), sha256(clip).hexdigest())
+        self.assertEqual(len(packed), 56 + len(clip))
+
     def test_without_node_a_bundle_with_sounds_stops_and_one_without_them_does_not_need_it(self):
+        clip = self.bdt_v11(2, [((0, 0, 0, 1, 1, 1), 3, [1, 2, 3, 4, 5, 6], [])])
         with patch('tools.oddballz.assets.bundle.shutil.which', return_value=None):
             self.assertEqual(sound_packages({'text': b'not a sound'}), {})
+            self.assertEqual(format_packages({'text': b'not a sound'}, {'standin': b'not a bdt'}, [67]), ({}, {}))
             with self.assertRaisesRegex(TreeError, 'need Node.js'):
                 sound_packages({'tone': self.wave([0, 1, 2, 3])})
+            with self.assertRaisesRegex(TreeError, 'need Node.js'):
+                format_packages({}, {'clip': clip}, [2])
 
 
 @unittest.skipUnless(HAS_TREE, 'needs the asset tree resources/oddballz/')
@@ -779,9 +819,13 @@ class BundleTests(unittest.TestCase):
         entries = [base.get(f'animations/ODD{n}.bdt') or retail[f'animations/ODD{n}.bdt'] for n in range(340)]
         self.assertEqual(sum(f'animations/ODD{n}.bdt' in base for n in range(340)), 102)
         self.assertEqual(row['parts'], [{'size': entry['size'], 'sha256': entry['sha256']} for entry in entries])
+        expected = b''.join((TREE_ROOT / ('common/base' if f'animations/ODD{n}.bdt' in base else 'common/retail') / entry['file']).read_bytes() for n, entry in enumerate(entries))
+        self.assertEqual(len(expected), 4845140)
+        self.assertEqual(row['animations'], {'size': len(expected), 'sha256': sha256(expected).hexdigest()})
         data = (self.out / row['file']).read_bytes()
-        self.assertEqual(data, b''.join((TREE_ROOT / ('common/base' if f'animations/ODD{n}.bdt' in base else 'common/retail') / entry['file']).read_bytes() for n, entry in enumerate(entries)))
-        self.assertEqual(len(data), 4845140)
+        self.assertEqual(data[:5], b'PZJF\x02')
+        self.assertFalse((self.out / (row['animations']['sha256'] + '.bin')).exists())
+        self.assertEqual(rebuilt(self.out / row['file'], row['animations']['size'], row['animations']['sha256']), expected)
         texture = next(row for row in self.index['files'] if row.get('tree') == 'textures/HAIR10.jxl')
         self.assertEqual(texture['install'], 'art/textures/HAIR10.BMP')
         self.assertEqual(self.manifest['files']['textures/HAIR10.bmp']['picture'], {'size': texture['size'], 'sha256': texture['sha256']})

@@ -687,3 +687,53 @@ test('Local Files: a packed file the codec cannot rebuild now (its deadline, a c
  await assert.rejects(store.read(key),e=>e.code==='stored'&&e.detail==='checksum');await assert.rejects(exportBrowserPlayerBackup({...others(),localFiles:store}),/damaged: Tune\.wav/);
  store.close();
 });
+
+test('inline keeper pack, photo and unpack complete while setTimeout is paused, and a stalled second worker does not disable proven workers',{timeout:5000},async t=>{
+ await loadBrowserPictureJxl({encoder:true});
+ const bmp=bmp24(32,24,2),png=encodePhotoPng(bmp.subarray(14));
+ const pausedClock={setTimeout:()=>0,clearTimeout(){}};
+ const keeper=createBrowserPictureKeeper({Worker:null,locks:null,quiet:0,clock:pausedClock});
+ t.after(()=>keeper.close());
+ const timerMock=t.mock.method(globalThis,'setTimeout',()=>0);
+ const packed=await keeper.pack(bmp,{thumb:16});
+ assert.ok(packed?.packed&&packed.thumb);
+ const photo=await keeper.photo(png,{thumb:16});
+ assert.ok(photo?.file&&photo.thumb);
+ const photoBack=await keeper.photo(photo.file,{thumb:16});
+ assert.ok(photoBack?.file&&same(photoBack.file,photo.file)&&photoBack.thumb);
+ const rebuilt=await keeper.unpack(packed.packed);
+ assert.ok(same(rebuilt,bmp));
+ timerMock.mock.restore();
+
+ // Once Worker 1 has proven module workers work, a second worker that stalls at startup falls back once without disabling workers.
+ // Worker 1 holds its first reply until Worker 2 exists, so the second job cannot reuse Worker 1 from the idle pool.
+ const clock=keeperClock(),workers=[];let deliverFirst=null;
+ class FlakySecondWorker{
+  constructor(){this.index=workers.length;workers.push(this);}
+  postMessage({bytes}){
+   if(this.index===1)return;
+   const reply=()=>{this.onmessage({data:{ready:true}});this.onmessage({data:{bytes:bytes.length>4?unpackBrowserPictureNow(bytes):bytes}});};
+   if(!this.held){this.held=true;deliverFirst=reply;}else queueMicrotask(reply);
+  }
+  terminate(){this.ended=true;}
+ }
+ const warned=[],{warn}=console;console.warn=msg=>warned.push(String(msg));
+ const pool=createBrowserPictureKeeper({Worker:FlakySecondWorker,locks:null,slots:2,quiet:0,clock,start:8000});
+ try{
+  const first=pool.unpack(packed.packed),second=pool.unpack(packed.packed);
+  for(let i=0;i<10&&(workers.length<2||!deliverFirst);i++)await keeperTurn();
+  assert.equal(workers.length,2,'the second job starts its own worker');
+  deliverFirst();
+  assert.ok(same(await first,bmp));
+  clock.expire(8000);clock.expire(500);
+  assert.ok(same(await second,bmp),'the stalled worker\'s job is decoded on the calling thread');
+  assert.equal(workers[1].ended,true);
+  const third=await pool.unpack(Uint8Array.of(42));
+  assert.deepEqual(third,Uint8Array.of(42),'workers remain enabled after a single stalled worker');
+  assert.equal(workers.length,2,'the proven worker is reused');
+ }finally{
+  console.warn=warn;
+  pool.close();
+ }
+ assert.equal(warned.some(msg=>/not used on this visit/.test(msg)),false);
+});

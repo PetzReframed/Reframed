@@ -22,6 +22,13 @@ export function oddballzStageLayout(width,height){return browserStageLayout(widt
 export const createOddballzSurface=(width,height)=>({width,height,pixels:new Uint8Array(width*height)});
 // A frame's pixels with their top left at (x, y), clipped to the surface; an index equal to clear is skipped
 // (Filmstrip draw, XPLAT\XFLMSTRP.CPP 1048:1609). A frame's rows are bottom-up.
+const bufferViews=new WeakMap();
+function bufferViewOf(bytes){
+ let view=bufferViews.get(bytes.buffer);
+ if(!view){view=new DataView(bytes.buffer);bufferViews.set(bytes.buffer,view);}
+ return view;
+}
+
 export function drawOddballzFrame(surface,frame,x,y,clear=-1){
  const left=Math.max(0,-x),right=Math.min(frame.width,surface.width-x);
  const top=Math.max(0,-y),bottom=Math.min(frame.height,surface.height-y);
@@ -32,17 +39,18 @@ export function drawOddballzFrame(surface,frame,x,y,clear=-1){
      Number.isInteger(frame.width)&&Number.isInteger(frame.height)&&Number.isInteger(frame.stride)&&
      frame.stride>=frame.width&&frame.stride*frame.height<=src.length&&
      Number.isInteger(surface.width)&&Number.isInteger(surface.height)&&surface.width*surface.height<=dst.length){
-   const read=new DataView(src.buffer,src.byteOffset,src.byteLength),write=new DataView(dst.buffer,dst.byteOffset,dst.byteLength);
+   const read=bufferViewOf(src),write=bufferViewOf(dst),srcBase=src.byteOffset,dstBase=dst.byteOffset;
    const key=clear*0x01010101;
    for(let row=top;row<bottom;row++){
     const from=(frame.height-1-row)*frame.stride,to=(y+row)*surface.width+x;
+    const readFrom=srcBase+from,writeTo=dstBase+to;
     let p=left;
     for(;p+4<=right;p+=4){
-     const word=read.getUint32(from+p),different=word^key;
+     const word=read.getUint32(readFrom+p),different=word^key;
      if(different===0)continue;
      // Subtracting one per byte tests for any zero byte in the XOR.
      // With none, all four source pixels are opaque, even at unaligned offsets.
-     if(((different-0x01010101)&~different&0x80808080)===0){write.setUint32(to+p,word);continue;}
+     if(((different-0x01010101)&~different&0x80808080)===0){write.setUint32(writeTo+p,word);continue;}
      for(let k=0;k<4;k++){const ink=src[from+p+k];if(ink!==clear)dst[to+p+k]=ink;}
     }
     for(;p<right;p++){const ink=src[from+p];if(ink!==clear)dst[to+p]=ink;}
@@ -247,11 +255,21 @@ export function oddballzPackedPalette(rgb){
 // passed over four at a time while their indices are the same, over the picture and inside a row; a pixel whose index
 // changed is compared by colour, since two indices can share one. Answers the box of what changed, [left, top, right,
 // bottom], or null: the same words and box as comparing every pixel's colour.
+const wordViews=new WeakMap();
+function wordsOf(bytes){
+ let view=wordViews.get(bytes);
+ const length=bytes.length>>2;
+ if(!view||view.buffer!==bytes.buffer||view.byteOffset!==bytes.byteOffset||view.length!==length){
+  view=new Uint32Array(bytes.buffer,bytes.byteOffset,length);
+  wordViews.set(bytes,view);
+ }
+ return view;
+}
 const nextDifferentWord=(now,before,w,end)=>{while(w<end&&now[w]===before[w])w++;return w;};
 const lastDifferentWord=(now,before,w,start)=>{while(w>=start&&now[w]===before[w])w--;return w;};
 export function updateOddballzShownPicture(pixels,shown,words,palette,width,height){
  const aligned=!(pixels.byteOffset&3)&&!(shown.byteOffset&3);
- const now=aligned?new Uint32Array(pixels.buffer,pixels.byteOffset,pixels.length>>2):null,before=aligned?new Uint32Array(shown.buffer,shown.byteOffset,shown.length>>2):null;
+ const now=aligned?wordsOf(pixels):null,before=aligned?wordsOf(shown):null;
  let left=width,right=0,top=height,bottom=0;
  const row=y=>{
   const start=y*width,end=start+width;let first=start,last=end;

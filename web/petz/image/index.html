@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0055e6">
-  <title>Petz Image Maker · Reframed</title>
+  <title>Image Maker · Reframed</title>
   <link rel="icon" type="image/png" href="/petz/image/icon.png">
   <link rel="stylesheet" href="/shared/xp-window.css">
   <link rel="stylesheet" href="/petz/image/style.css">
@@ -14,7 +14,7 @@
   <main>
     <header>
       <img src="/petz/image/icon.png" width="24" height="24" alt="">
-      <h1>Petz Image Maker</h1>
+      <h1>Image Maker</h1>
       <a href="/" title="Back to Reframed" aria-label="Back to Reframed">
         <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
           <path d="M2 2L12 12M12 2L2 12" stroke="currentColor" stroke-width="3"/>
@@ -25,22 +25,55 @@
       <section class="options">
         <h2>Your pets <span id="pet-count">Petz&nbsp;4, Petz&nbsp;5 or Reframed</span></h2>
         <label id="drop">
-          <input id="pet" type="file" accept=".pet" multiple>
-          <strong id="filename">Choose .pet file(s)…</strong>
+          <input id="pet" type="file" accept=".pet,.baby,.ini,.toy" multiple>
+          <strong id="filename">Choose .pet or .toy file(s)…</strong>
           <span id="drop-hint">or drag up to 50 files here</span>
         </label>
         <div id="pet-bar" hidden>
-          <ul id="pet-list" class="pet-tabs" role="tablist" aria-label="Loaded pets"></ul>
+          <ul id="pet-list" class="pet-tabs" role="tablist" aria-label="Loaded scene items"></ul>
           <div id="pet-bar-meta" class="pet-bar-meta" hidden>
             <span id="active-pet-label"></span>
             <span class="pet-bar-actions">
-              <button type="button" id="move-back" title="Send selected pet backward" aria-label="Send selected pet backward">↓</button>
-              <button type="button" id="move-front" title="Bring selected pet forward" aria-label="Bring selected pet forward">↑</button>
+              <button type="button" id="move-back" title="Send selected item backward" aria-label="Send selected item backward">↓</button>
+              <button type="button" id="move-front" title="Bring selected item forward" aria-label="Bring selected item forward">↑</button>
               <button type="button" id="clear-pets" class="link-button">Clear all</button>
             </span>
           </div>
         </div>
-        <details id="hex" class="collapsible">
+        <details id="catalog" class="drawer">
+          <summary>Add stock character or toy <span id="catalog-scope">Built-in catalog</span></summary>
+          <div class="drawer-body">
+            <div id="catalog-game-row" class="field-row">
+              <label for="catalog-game">Game</label>
+              <select id="catalog-game">
+                <option value="petz" selected>Petz</option>
+              </select>
+            </div>
+            <div class="field-row">
+              <label for="catalog-kind">Category</label>
+              <select id="catalog-kind">
+                <option value="character" selected>Characters</option>
+                <option value="toy">Toyz</option>
+              </select>
+            </div>
+            <div class="field-row">
+              <label for="catalog-item">Item</label>
+              <select id="catalog-item"></select>
+            </div>
+            <label id="catalog-little-one-row" class="check-row" hidden>
+              <input type="checkbox" id="catalog-little-one"> Little one
+            </label>
+            <div id="catalog-seed-row" class="field-row">
+              <label for="catalog-seed">Seed</label>
+              <input id="catalog-seed" type="number" min="1" max="999999" step="1" placeholder="Optional (1–999999)">
+            </div>
+            <div class="row">
+              <button type="button" id="add-catalog" disabled>Add to scene</button>
+            </div>
+            <p id="catalog-status" role="status" hidden></p>
+          </div>
+        </details>
+        <details id="hex" class="drawer">
           <summary>Hex options <span id="hex-scope">Breed, palette &amp; textures</span></summary>
           <div class="file">
             <label class="button">Breed…<input id="breed" type="file" accept=".cat,.dog,.bunny,.pig"></label>
@@ -62,8 +95,19 @@
           <label><input type="checkbox" id="transparent"> Make color 253 transparent</label>
           <button type="button" id="reset-hex" disabled>Reset hex options</button>
         </details>
+        <details id="babyz-clothes" class="drawer" hidden>
+          <summary>Babyz clothes <span id="babyz-clothes-scope">Outfit</span></summary>
+          <div class="drawer-body">
+            <div class="field-row">
+              <label for="babyz-clothing">Outfit</label>
+              <select id="babyz-clothing">
+                <option value="" selected>Default / Diaper</option>
+              </select>
+            </div>
+          </div>
+        </details>
 
-        <details id="clothes" class="collapsible">
+        <details id="clothes" class="drawer">
           <summary>Clothes <span id="clothes-scope">None worn</span></summary>
           <div id="worn-clothes-bar" class="worn-clothes-bar" hidden>
             <div id="worn-clothes" class="worn-chips"></div>
@@ -105,7 +149,7 @@
           <div id="all-clips-picker" class="clip-browser" hidden>
             <div class="field-row">
               <label for="clip-search">Filter</label>
-              <input id="clip-search" type="search" autocomplete="off" placeholder="Clip number…">
+              <input id="clip-search" type="search" autocomplete="off" placeholder="Clip number or name…">
             </div>
             <label><input type="checkbox" id="standing-only"> Standing loops only</label>
             <div class="field-row">
@@ -215,7 +259,7 @@
           </div>
           <p id="bg-status" role="status"></p>
           <div id="placement" class="placement" hidden>
-            <p class="placement-hint">Drag pets on the preview to position them.</p>
+            <p class="placement-hint">Drag characters or toys on the preview to position them.</p>
             <div class="slider-row">
               <label for="pet-scale">Pet size</label>
               <input id="pet-scale" type="range" min="0.5" max="4" step="0.25" value="1">
@@ -296,9 +340,9 @@
         <output id="export-status" role="status"></output>
       </div>
       <details>
-        <summary>About Petz Image Maker</summary>
-        <p>Your .pet files, hex files, clothes and pictures stay in your browser.</p>
-        <p>Petz Image Maker doesn’t include sound.</p>
+        <summary>About Image Maker</summary>
+        <p>Uploaded .pet, .baby, .ini, .toy and .clo files, hex files and pictures stay in your browser.</p>
+        <p>Image Maker doesn’t include sound.</p>
       </details>
     </section>
 
