@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import {restoreRoomToys} from "../../web/babyz/backup.mjs";
+import {roomFile, roomRecord} from "./room-placements-fixture.mjs";
+import {memoryStorage} from "./kept-baby-fixture.mjs";
 import {createHouseTimers} from "../../web/babyz/house-travel.mjs";
 import {bindToyMotion} from "../../web/babyz/intercom.mjs";
 import {bindSpoon} from "../../web/babyz/spoon.mjs";
@@ -482,6 +485,49 @@ test("a stain from the original room loads settled and stays gone after a wipe a
   assert.deepEqual(load(), []);
 });
 
+function savedStain(point, floor, variant, color = 184) {
+  const [x, y] = point;
+  const view = roomRecord("", [x - 5, y - 7, x + 6, y + 7], {type: 1});
+  [29, color, floor, 0, variant].forEach((value, i) => view.setInt32(0x2bc + i * 4, value, true));
+  return view;
+}
+
+test("Restore places original wall and floor stains once and respects an empty room after sponging", async () => {
+  const store = memoryStorage(), open = () => kitchen(store, {stains: true});
+  const file = roomFile("Kitchen", savedStain([145, 200], 0, 8), savedStain([195, 600], 1, 1),
+    savedStain([130, 400], 1, 2), savedStain([145, 200], 0, 5, 183), savedStain([400, 200], 0, 8));
+  const restore = confirm => restoreRoomToys({doc: open().doc, file, storage: store, confirm});
+  await restore(prompt => {
+    assert.match(prompt, /2 food stains in the Kitchen/);
+    assert.match(prompt, /3 records skipped/);
+    return true;
+  });
+  const marks = open().scene.querySelectorAll("[data-food-stain]");
+  assert.deepEqual(marks.map(mark => [mark.dataset.foodStain, mark.getAttribute("href")]),
+    [["145,200", stainImage(8)], ["195,600", stainImage(10)]]);
+  await assert.rejects(restore(assert.fail), /unchanged/);
+  for (const mark of marks) mark.dispatchEvent(new Event("babyz-wipe"));
+  await assert.rejects(restore(assert.fail), /unchanged/);
+  assert.deepEqual(open().scene.querySelectorAll("[data-food-stain]"), []);
+});
+
+test("room import counts up to twenty supported stains and leaves a concurrent cleanup intact", async () => {
+  const store = memoryStorage(), {doc} = kitchen(store, {stains: true});
+  const key = "babyz:Kitchen:stains", file = roomFile("Kitchen", savedStain([123, 400], 0, -1),
+    ...Array.from({length: 22}, (_, i) => savedStain([102 + i, 310], 0, i % 9)));
+  await assert.rejects(restoreRoomToys({doc, file, storage: store, confirm(prompt) {
+    assert.match(prompt, /20 food stains in the Kitchen/);
+    assert.match(prompt, /3 records skipped/);
+    store.setItem(key, "[]");
+    return true;
+  }}), /changed/);
+  assert.equal(store.getItem(key), "[]");
+  store.removeItem(key);
+  await restoreRoomToys({doc, file, storage: store, confirm: () => true});
+  assert.deepEqual(JSON.parse(store.getItem(key)).map(mark => mark.point[0]),
+    Array.from({length: 20}, (_, i) => 102 + i));
+});
+
 test("only in-room stain records using a prepared palette and matching variant can reload", () => {
   const saved = {color: 184, floor: false, variant: 4, point: [145, 200]};
   const read = json => stainKitchen(new Map([["babyz:Kitchen:stains", json]])).marks();
@@ -544,7 +590,11 @@ test("an open pane hides existing stains and blocks new ones, and a thrown servi
   fling([345, 60], [], {aimed: true, thrower});
   assert.deepEqual(hits, [thrower]);
   assert.equal(marks().length, 1);
-  for (let i = 0; i < 6; i++) tick();
+  for (let i = 0; i < 6; i++) {
+    assert.equal(scene.querySelector("[data-loose-serving]").dataset.foodSplat, "");
+    tick();
+  }
+  assert.equal(scene.querySelector("[data-loose-serving]"), null);
   assert.equal(timers.length, 0);
   fling([370, 60], [4], {aimed: true, thrower});
   assert.equal(hits.length, 1);
@@ -602,7 +652,9 @@ test("a portion dropped without motion spreads its balls and shrinks them before
   assert.deepEqual(sounds, []);
   tick();
   assert.deepEqual(sounds, ["splat"]);
+  assert.equal(serving.dataset.foodSplat, undefined);
   tick();
+  assert.equal(serving.dataset.foodSplat, "");
   assert.equal(serving.dataset.drawRect, "-6,-7,6,7");
   // Fudgers set after a pop take effect at the next pop. All four sizes keep the middle of the rectangle.
   for (const rect of ["-31,-9,32,9", "-40,-9,41,9", "-48,-8,49,8", "-57,-7,58,7"]) {
@@ -1137,6 +1189,44 @@ test("a swat moves a loose jar and sounds its drop without taking a portion", ()
   while (k.timers.length) k.tick();
   assert.ok(x() > start);
   assert.equal(k.jar.dataset.taken, taken);
+});
+
+test("a crawl moves a loose jar and a separate room use plays its drop without taking food", () => {
+  const k = kitchen(undefined, {...floored(), placement: [{id: "banana-food-jar", center: [138, 113]}]});
+  const toy = k.jar.id, taken = k.jar.dataset.taken;
+  const x = () => Number(/translate\((\S+) /.exec(k.jar.getAttribute("transform"))[1]);
+  const start = x();
+  k.doc.dispatchEvent({type: "babyz-toy-nudge", detail: {toy, dx: 12, dy: -9}});
+  k.doc.dispatchEvent({type: "babyz-toy-used", detail: {toy}});
+  assert.deepEqual(k.events, []);
+  assert.deepEqual(k.visibleFrames(), ["resting"]);
+  k.tick();
+  assert.ok(x() > start);
+  k.doc.dispatchEvent({type: "babyz-toy-used", detail: {toy, room: true}});
+  assert.deepEqual(k.events, [["food-drop", {food: k.jar.dataset.foodKind}]]);
+  assert.deepEqual(k.visibleFrames(), ["dropped"]);
+  while (k.timers.length) k.tick();
+  assert.deepEqual(k.visibleFrames(), ["resting"]);
+  assert.equal(k.jar.dataset.taken, taken);
+});
+
+test("a crawling baby leaves a refrigerated or held jar alone", () => {
+  const k = kitchen(undefined, floored());
+  let motions = 0;
+  k.doc.addEventListener("babyz-toy-motion", () => motions++);
+  function bump() {
+    const toy = k.jar.id, before = k.events.length;
+    k.doc.dispatchEvent({type: "babyz-toy-nudge", detail: {toy, dx: 12, dy: -9}});
+    k.doc.dispatchEvent({type: "babyz-toy-used", detail: {toy, room: true}});
+    assert.equal(motions, 0);
+    assert.equal(k.events.length, before);
+  }
+  assert.equal(k.jar.getAttribute("display"), "none");
+  bump();
+  k.press([40, 50]);
+  k.press([62, 40], 1000);
+  assert.equal(k.scene.dataset.heldToy, k.jar.id);
+  bump();
 });
 
 test("on a floor with materials a food bounces, slides to rest and plays each floor contact", () => {

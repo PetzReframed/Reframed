@@ -1,8 +1,11 @@
 // The Kitchen's letters use the same hand as the other rooms. Exercise it with the working refrigerator door.
 import assert from "node:assert/strict";
 import test from "node:test";
+import {restoreRoomToys} from "../../web/babyz/backup.mjs";
 import {bindMovableToys} from "../../web/babyz/intercom.mjs";
 import {bindKitchenFridge} from "../../web/babyz/kitchen-fridge.mjs";
+import {memoryStorage} from "./kept-baby-fixture.mjs";
+import {roomFile, roomRecord} from "./room-placements-fixture.mjs";
 
 function element(dataset, attributes = {}) {
   const listeners = {};
@@ -29,7 +32,7 @@ function kitchen({records = new Map(), second = false, placement, loose = false,
     for (const fn of [...timers]) if (timers.delete(fn)) fn();
   };
   const doc = element({});
-  const scene = element({magnetZones: "71,15,253,71;90,100,248,368"});
+  const scene = element({room: "Kitchen", magnetZones: "71,15,253,71;90,100,248,368"});
   const surface = element({roomFloors: "410,410", floorCell: "512", roomMaterials: "00,00"});
   const svg = () => Object.assign(element({}), {
     viewBox: {baseVal: {width: 1024, height: 768}},
@@ -62,6 +65,7 @@ function kitchen({records = new Map(), second = false, placement, loose = false,
   Object.assign(letter, {
     id: second ? "kitchen-magnet-b2" : "kitchen-magnet-b1", ownerDocument: doc, ownerSVGElement: view,
     closest: selector => selector === ".scene" ? scene : view,
+    querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; },
     querySelectorAll: selector => frames.filter(f => selector === '[data-toy-frame="' + f.dataset.toyFrame + '"]'),
     setPointerCapture(id) { this.captured = id; },
   });
@@ -121,6 +125,36 @@ test("a press lifts the letter instead of opening the door and a fast release ca
   again.door(10);
   assert.equal(again.view.getAttribute("display"), null);
   assert.deepEqual(again.shown(), ["Stuck"]);
+});
+
+test("Restore places the host's first B on the freezer and the loose second B at its floor rectangle", async () => {
+  const storage = memoryStorage();
+  const open = second => kitchen({records: storage.values, largerOnly: true, second});
+  const letters = [open(false).letter, open(true).letter];
+  const doc = {getElementById: id => letters.find(letter => letter.id === id) ?? null, querySelectorAll: () => []};
+  // Only a stuck magnet uses the extra draw point. Each starts with a hidden Stuck model in this layout.
+  function magnet(letter, stuck, rect) {
+    const record = roomRecord("Kitchen Magnet", rect, {session: letter + 1, friction: 72, elasticity: 49});
+    [33, stuck, letter, 100, 40].forEach((value, index) => record.setInt32(0x2bc + index * 4, value, true));
+    return record;
+  }
+  const file = roomFile("Kitchen", magnet(0, 1, [200, 190, 224, 221]), magnet(1, 0, [500, 394, 522, 410]));
+  await restoreRoomToys({doc, file, storage, confirm: () => true});
+  const stuck = open(false), loose = open(true);
+  assert.deepEqual(stuck.kept().rect, [88, 25, 112, 56]);
+  assert.equal(stuck.kept().stuck, true);
+  assert.equal(stuck.position(), "translate(-210 -275)");
+  assert.deepEqual(stuck.shown(), ["Stuck"]);
+  assert.equal(stuck.view.dataset.freezerShown, "shut");
+  stuck.door(100, 40);
+  assert.equal(stuck.view.getAttribute("display"), "none");
+  assert.deepEqual(loose.kept().rect, [500, 394, 522, 410]);
+  assert.equal(loose.kept().stuck, false);
+  assert.equal(loose.position(), "translate(201 59)");
+  assert.deepEqual(loose.shown(), ["RestingA"]);
+  assert.equal(loose.view.getAttribute("display"), null);
+  loose.press("pointerdown", 510, 402);
+  assert.equal(loose.scene.dataset.heldToy, loose.letter.id);
 });
 
 test("changing to the smaller house keeps the two Bs apart on the freezer and the floor", () => {

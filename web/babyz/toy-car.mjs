@@ -52,7 +52,7 @@ const overlaps = ([l, t, r, b], [left, top, right, bottom]) => l < right && t < 
 
 // The car's update on the body the movable toy module gives, one in each update of the page while the car is in a
 // shown room. `keys` are the arrow keys the player holds.
-export function driveCar(body, keys) {
+export function driveCar(body, keys, {visibilityChanged, grabbed} = {}) {
   const {clock} = body;
   const car = {state: -1, target: -1, goals: [], needGoal: true, speed: 0, user: 0, left: false};
   // The bump's wait, a turn's realignment, the engine and its wait, the frames still to show, and whether the next
@@ -102,15 +102,27 @@ export function driveCar(body, keys) {
   // so BumpLove's extra copy at the end cannot change the first hit. Its size of 100 prevents a push.
   function hit(rect) {
     const scene = body.scene, hits = [];
+    // GetHostList adds a chair before it visits the tray. Use the current pose's rectangle,
+    // including while the chair moves. Older pages paint the first chair into the room.
+    function furniture(view, bounds) {
+      if (bounds && view?.getAttribute("display") !== "none" && overlaps(rect, bounds.split(",").map(Number))) {
+        hits.push({view});
+      }
+    }
+    if (scene.dataset?.chairRect) {
+      furniture(scene.babyzChairs?.[0]?.view ?? null, scene.dataset.chairRect);
+      const second = scene.babyzChairs?.[1]?.view ?? scene.querySelector("#second-chair");
+      if (second) furniture(second, scene.dataset.secondChairRect);
+    }
     scene.dispatchEvent(new CustomEvent("babyz-toy-bump", {detail: {toy: body.toy, rect, hits}}));
     for (const [view, baby] of body.roomBabies()) {
       if (overlaps(rect, baby.rect)) hits.push({view: view ?? scene.querySelector(":scope > svg.entry-centers")});
     }
     const chest = scene.querySelector("#babyz-chest");
-    if (chest?.dataset.drawRect && chest.getAttribute("display") !== "none" &&
-        overlaps(rect, chest.dataset.drawRect.split(",").map(Number))) hits.push({view: chest});
-    // The player's needle and mounted record share the player's level.
-    const level = ({toy, view = toy?.ownerSVGElement}) => Number(view?.style.zIndex ?? Number.MAX_SAFE_INTEGER);
+    if (chest) furniture(chest, chest.dataset.drawRect);
+    // The painted chair is at level zero. The player's needle and mounted record share the player's level.
+    const level = ({toy, view = toy?.ownerSVGElement}) =>
+      view === null ? 0 : Number(view?.style.zIndex ?? Number.MAX_SAFE_INTEGER);
     return hits.sort((a, b) => level(a) - level(b))[0];
   }
   // BumpLove (0x10002ea0), while the car drives: its drawn rectangle less 20 pixels at the sides and the bottom and
@@ -242,13 +254,19 @@ export function driveCar(body, keys) {
     if (next) body.show(next);
     centre = false;
   }
+  let wasHidden = true;
   // RunUpdate (0x100016f0). A car in the hand only beeps and lets its engine run down. Pressing an arrow key ends the
   // car's own goal once its frames have shown.
   function tick() {
-    if (body.away()) return;
+    const away = body.away(), hidden = away || body.hidden(), held = !hidden && body.held();
+    // Wait for a new car to be dropped before making space for the controls under the room.
+    if (!held && wasHidden !== hidden) {
+      wasHidden = hidden;
+      visibilityChanged?.();
+    }
+    if (away) return;
     clock.setTimeout(tick, 30);
-    if (body.hidden()) return;
-    const held = body.held();
+    if (hidden) return;
     if (!held) {
       // AlpoSprite::RunUpdate handles a fall or throw before the car advances its own goals (0x100016ff).
       body.physics?.();
@@ -266,6 +284,7 @@ export function driveCar(body, keys) {
   const driver = {
     // RunClicksGrabbed (0x10002890): the hand shows the grabbed frame, and the car forgets its goals and stops.
     grab() {
+      grabbed?.();
       queue = [];
       Object.assign(car, {goals: [], speed: 0, state: -1, needGoal: true});
     },
@@ -291,20 +310,80 @@ const bound = new WeakSet();
 export function bindToyCars(doc) {
   if (bound.has(doc)) return;
   bound.add(doc);
-  const keys = new Set(), drivers = [];
-  const typing = target => Boolean(target?.closest?.("input, textarea, select, [contenteditable]"));
-  doc.addEventListener("keydown", event => {
-    if (!ARROW_GOALS.some(([key]) => key === event.key) || typing(event.target)) return;
-    keys.add(event.key);
-    if (drivers.some(driver => driver.shown())) event.preventDefault();
+  const keyboard = new Set(), drivers = [];
+  const shown = () => drivers.some(driver => driver.shown());
+  const controls = doc.getElementById?.("house-car-controls");
+  const touch = controls && doc.defaultView.matchMedia("(any-pointer: coarse)");
+  let pressed = null, pointer;
+  const keys = {has: key => keyboard.has(key) || pressed?.dataset.carKey === key};
+  function release() {
+    if (!pressed) return;
+    const button = pressed;
+    pressed = null;
+    button.setAttribute("aria-pressed", "false");
+    if (button.hasPointerCapture(pointer)) button.releasePointerCapture(pointer);
+  }
+  function reset() {
+    keyboard.clear();
+    release();
+  }
+  function refresh() {
+    if (!drivers.length) return;
+    const visible = shown();
+    if (!visible) reset();
+    if (!controls) return;
+    controls.hidden = !visible || !touch.matches;
+    if (controls.hidden) return;
+    // The Nursery can have a picture chooser immediately below its viewport.
+    const view = doc.querySelector(".house-room:not([hidden]) .room-viewport");
+    if (view && view.nextElementSibling !== controls) view.after(controls);
+  }
+  for (const button of controls?.querySelectorAll("[data-car-key]") ?? []) {
+    button.addEventListener("pointerdown", event => {
+      if (pressed || !event.isPrimary || event.button !== 0 || controls.hidden || !shown()) return;
+      event.preventDefault();
+      button.setPointerCapture(event.pointerId);
+      pressed = button;
+      pointer = event.pointerId;
+      button.setAttribute("aria-pressed", "true");
+    });
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+      button.addEventListener(type, event => {
+        if (pressed === button && pointer === event.pointerId) release();
+      });
+    }
+    button.addEventListener("contextmenu", event => event.preventDefault());
+  }
+  touch?.addEventListener("change", () => {
+    release();
+    refresh();
   });
-  doc.addEventListener("keyup", event => keys.delete(event.key));
-  doc.defaultView?.addEventListener("blur", () => keys.clear());
+  for (const type of ["babyz-house-visit", "babyz-room-enter"]) {
+    doc.addEventListener(type, () => {
+      reset();
+      refresh();
+    });
+  }
+  doc.addEventListener("visibilitychange", reset);
+  doc.defaultView?.addEventListener("blur", reset);
+  doc.defaultView?.addEventListener("pagehide", reset);
+  doc.defaultView?.addEventListener("resize", release);
+  doc.defaultView?.visualViewport?.addEventListener("resize", release);
+  const typing = target => Boolean(target?.closest?.("input, textarea, select, [contenteditable]"));
+  doc.addEventListener("focusin", event => {
+    if (typing(event.target)) reset();
+  });
+  doc.addEventListener("keydown", event => {
+    if (!ARROW_GOALS.some(([key]) => key === event.key) || typing(event.target) || !shown()) return;
+    keyboard.add(event.key);
+    event.preventDefault();
+  });
+  doc.addEventListener("keyup", event => keyboard.delete(event.key));
   doc.addEventListener("babyz-toy-car-bind", event => {
     const body = event.detail;
     if (body.driven) return;
     body.driven = true;
-    drivers.push(driveCar(body, keys));
+    drivers.push(driveCar(body, keys, {visibilityChanged: refresh, grabbed: release}));
   });
   // The movable toy module may have bound the cars before this module ran: it binds them again when asked.
   doc.dispatchEvent(new Event("babyz-toy-car-ready"));

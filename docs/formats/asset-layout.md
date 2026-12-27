@@ -278,7 +278,7 @@ and SHA-256; a newly registered kind takes effect at the next extract.
 Every kind round-trips exactly: resource bytes, to file, to the same bytes. When a readable format cannot carry
 a resource exactly, that resource keeps its bytes as `<stem>.raw` next to a readable copy and its note says why;
 original data is never corrected. No resource of the game needs a raw copy. `tools.petz.assets.kinds.roundtrip(kind,
-entries)` runs a kind both ways as the pipeline does; `tests/test_assets_<kind>.py` runs it over every module of
+entries)` runs a kind both ways as the pipeline does; `tests/petz/test_assets_<kind>.py` runs it over every module of
 the installation (`PETZ_GAME_DIR`, skipped without it) and the legacy modules.
 
 ### Pictures
@@ -407,7 +407,7 @@ bytes. ADPCM sounds stay `.wav` files, untouched: they are already 4 bits a samp
 Measured before the conversion: 4,449 `.wav` files in the tree, 693 of them PCM that the packer takes
 (621 in modules, 72 loose; 55,272,551 bytes), 518 different ones (45.10 MB), whose reference streams are 21.83 MB
 together and each rebuild their `.wav` with the project's decoder (`tools/petz/sound_flac_reference.mjs`); 3,756
-are ADPCM. The totals of the conversion itself are to be recorded here from its run.
+are ADPCM.
 
 Checked over the installation: every `.wav` is a valid RIFF/WAVE file; Windows' own RIFF reader (mmio) finds
 its fmt and data chunks, and Windows' ACM codecs decode the IMA and Microsoft ADPCM data to the same samples
@@ -519,7 +519,7 @@ Only the opaque `pe/` parts are stored once: the resource-only modules share mos
 sections. A later module's `module.json` maps its own `pe/` path to the stored copy (`shared`) and `index.json`
 marks it `storedAt`. The order is the table above: program, common, species, sounds, intro, rooms, editor, toys,
 clothes, breeds. Kinds never see this: `from_files` receives every file under the module's own paths.
-The same two fields name the place of a module file kept outside the tree (the six pictures both games show,
+The same two fields name the place of a module file kept outside the tree (the six pictures Petz 5 and Oddballz show,
 `../shared/photo/`); such a row is not a copy of another row and takes no part in `sameAs`.
 
 ## Fonts
@@ -643,8 +643,7 @@ has no build record of the current format yet (a fresh clone, or a directory an 
 unchanged tree only compares that signature. A code change to a packet or bundle layout needs an explicit build,
 as the packager did before.
 
-CI builds the tree the same way before exporting the runtime files (`game-container.yml`); the approved-assets
-smoke check (`game-runtime-private.yml`) takes a directory built with `--out DIR`.
+CI builds the tree the same way before exporting the runtime files (`game-container.yml`).
 
 ### The source tree read in memory
 
@@ -697,7 +696,7 @@ then go into the tree: `tools/petz/assets/add.py` puts each one where extract wo
 A build that fails puts the tree back and builds again. Stop the server first.
 
 The game only uses a module its runtime inventories list (`server/petz/native_*_inventory.py` and the
-`web/native-*-resource-inventory.js` copies). A new download is among the game's files and in their manifest, and
+`web/petz/native-*-resource-inventory.js` copies). A new download is among the game's files and in their manifest, and
 becomes part of the game when that code lists it, as the 21 earlier downloads are.
 
 `tests/petz/legacy_downloads.py` reads the record of the legacy downloads from the tree (`index.json` rows with origin
@@ -756,7 +755,7 @@ What accept checks, before it writes anything:
   `.flac` stays a `.flac` whatever its size and a `.wav` stays a `.wav`; a new sound the FLAC form does not take
   (ADPCM, another depth) turns a module's place into a `.wav` and is refused for a loose file.
 - Pins: when the game's code checks the original bytes of the module, resource or file, accept refuses and names
-  the files that check them. Those checks are SHA-256 values in `petz/` or `web/`, found by `tools/petz/assets/pins.py`.
+  the files that check them. Those checks are SHA-256 values in `server/petz/` or `web/`, found by `tools/petz/assets/pins.py`.
   `--force` accepts anyway, for a scratch tree; the build then stops at the first such check.
 - Code and headers (`pe/`) are not assets and are refused. A table (`program/tables/`) must keep its size: the
   game reads it at a fixed place in `Petz 5.exe`.
@@ -940,9 +939,6 @@ What the tree builds did not change, compared by SHA-256 lists of whole director
   11,878 files identical, and `tools/petz/assets/packets.json` unchanged.
 - The startup check (`tests/petz/check_browser_application_startup.py`) reaches the initialized application in the
   Adoption Center on the main-thread and the worker runtime from the directory built from the converted tree.
-
-Not run since the change: the hosted workflows (the container workflow builds the tree with Node 24 on Linux) and
-a Docker build.
 
 ## Limits
 

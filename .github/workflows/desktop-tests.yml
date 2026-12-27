@@ -1,0 +1,94 @@
+name: 'Check: Desktop tests'
+# Verifies desktop JS integration, the AI Asset Editor bundle, the patched GLib dependency,
+# and Linux Rust unit tests on pull requests affecting the desktop app (docs/setup/ci.md).
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - '.github/workflows/desktop-tests.yml'
+      - 'desktop/*.conf.json'
+      - 'desktop/Cargo.lock'
+      - 'desktop/Cargo.toml'
+      - 'desktop/build.rs'
+      - 'desktop/icons/**'
+      - 'desktop/package.json'
+      - 'desktop/src/**'
+      - 'desktop/tests/**'
+      - 'desktop/vendor/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tools/shared/build_desktop_editor.mjs'
+      - 'tools/shared/desktop_test_scope.py'
+      - 'tools/shared/pr_image_scope.py'
+      - 'web/icons/**'
+      - 'web/petz/browser-desktop-*.js'
+      - 'web/shared/browser-name-tags.js'
+
+permissions:
+  contents: read
+concurrency:
+  group: desktop-tests-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  linux:
+    name: Linux application and dependencies
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          filter: blob:none
+          fetch-depth: 0
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/*/
+            /desktop/
+            /web/
+            /tests/petz/
+            /tests/shared/
+            /tools/shared/
+      - name: Select desktop test sections from the PR diff
+        if: github.event_name == 'pull_request'
+        id: scope
+        run: python3 -m tools.shared.desktop_test_scope "$GITHUB_EVENT_PATH" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: &desktop_editor github.event_name != 'pull_request' || steps.scope.outputs.editor == 'true'
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Cache locked Cargo downloads
+        if: &desktop_rust github.event_name != 'pull_request' || steps.scope.outputs.rust == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+          key: desktop-cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('desktop/Cargo.lock') }}
+      - name: Check desktop integration and package the client
+        if: *desktop_editor
+        run: |
+          npm ci --ignore-scripts
+          node --test --test-concurrency=1 desktop/tests/*.test.mjs
+          node tools/shared/build_desktop_editor.mjs "$RUNNER_TEMP/payload"
+          test -s "$RUNNER_TEMP/payload/__desktop_editor/editor.js"
+      - name: Verify the Linux desktop uses the patched GLib
+        if: *desktop_rust
+        working-directory: desktop
+        run: |
+          cargo metadata --locked --format-version 1 > "$RUNNER_TEMP/desktop-metadata.json"
+          jq -e --arg path "$PWD/vendor/glib/Cargo.toml" '[.packages[] | select(.name == "glib") | .manifest_path] == [$path]' "$RUNNER_TEMP/desktop-metadata.json"
+      - name: Test the Linux desktop
+        if: *desktop_rust
+        working-directory: desktop
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+          mkdir -p payload
+          cargo test --locked --features custom-protocol

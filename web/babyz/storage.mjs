@@ -42,7 +42,7 @@ export const babyzClothesKey = id => BABYZ_STORAGE_PREFIX + "clothes:" + id;
 // {"sick":true or false,"spots":null or seventeen "0" or "1"}: whether it has caught the illness and which of its
 // spots show, as the original keeps a byte and the spots' sizes in the baby's information.
 export const babyzIllnessKey = id => BABYZ_STORAGE_PREFIX + "illness:" + id;
-// The current favorite food at PetzInfo +0x95490, concept 108 through 116, or -1 for none.
+// Current food and choice time (+0x95490 and +0x95494). Older records keep just the concept or -1 for none.
 export const babyzFavoriteFoodKey = id => BABYZ_STORAGE_PREFIX + "favorite-food:" + id;
 // The current favorite toy and the time that choice was made (PetzInfo +0x95488 and +0x9548c).
 export const babyzFavoriteToyKey = id => BABYZ_STORAGE_PREFIX + "favorite-toy:" + id;
@@ -94,7 +94,7 @@ export function readMeetings(id, raw) {
   return peers;
 }
 
-export function babyzRelations(id, raw, save, imported) {
+export function babyzRelations(id, raw, save, imported, partnerIds) {
   const peers = readMeetings(id, raw);
   // Keep original impressions out of browser writes until a meeting changes them.
   // Cache misses too so repeated glances only search the file once per playmate.
@@ -103,8 +103,13 @@ export function babyzRelations(id, raw, save, imported) {
     const key = other.houseId;
     if (!validPeer(id, key)) return;
     if (peers.has(key)) return peers.get(key);
-    if (!saved.has(other)) saved.set(other, imported?.lookup(other.relations?.uuid));
-    return saved.get(other);
+    const uuid = other.relations?.uuid;
+    if (!imported || !uuid) return;
+    if (!saved.has(other)) saved.set(other, imported.lookup(uuid));
+    // Another copy can join through File Manager after the first glance.
+    // A native impression can only identify one partner in this house.
+    const entry = saved.get(other);
+    if (entry && partnerIds().get(uuid) === key) return entry;
   }
   return {
     uuid: imported?.uuid,
@@ -120,6 +125,9 @@ export function babyzRelations(id, raw, save, imported) {
 }
 
 export const babyzStorageKey = key => typeof key === "string" && key.startsWith(BABYZ_STORAGE_PREFIX);
+export const BABYZ_KITCHEN_FOODS = "babyz:Kitchen:foods";
+export const babyzToyKey = key => babyzStorageKey(key) &&
+  (key.endsWith(":toys") || key.endsWith(":stains") || key.includes(":toy:") || key === BABYZ_KITCHEN_FOODS);
 export const babyzRoomStateKey = key => babyzStorageKey(key) && !key.startsWith(BABY);
 // The id of a baby's name, or null for any other name.
 export const babyzBabyId = key => typeof key === "string" && key.startsWith(BABY) && ID.test(key.slice(BABY.length)) ?
@@ -175,13 +183,17 @@ export function readAdoption(key, value) {
   const selected = record?.appearance !== undefined;
   const dislike = record?.dislikedFood, initial = record?.initialFatness, seed = record?.seed;
   const loadType = record?.loadType, nativeId = record?.nativeId;
+  const adoptedTime = record?.adoptedTime, playedAt = record?.playedAt;
   const id = key.slice(ADOPTION_PREFIX.length);
-  const fields = (selected ? "appearance," : "") + "care," + (dislike !== undefined ? "dislikedFood," : "") +
+  const fields = (adoptedTime !== undefined ? "adoptedTime," : "") + (selected ? "appearance," : "") +
+    "care," + (dislike !== undefined ? "dislikedFood," : "") +
     (record?.house === true ? "house," : "") + (initial !== undefined ? "initialFatness," : "") +
     (loadType !== undefined ? "loadType," : "") + "name," + (nativeId !== undefined ? "nativeId," : "") +
-    "room," + (seed !== undefined ? "seed," : "") + "version";
+    (playedAt !== undefined ? "playedAt," : "") + "room," + (seed !== undefined ? "seed," : "") + "version";
   if (!key.startsWith(ADOPTION_PREFIX) || !ID.test(id) ||
       record?.version !== 1 || Object.keys(record).sort().join() !== fields ||
+      [adoptedTime, playedAt].some(time => time !== undefined &&
+        (!Number.isInteger(time) || time < 0 || time > 0x7fffffff)) ||
       (selected && !validAppearance(record.appearance)) ||
       (loadType !== undefined && (record.house !== true || ![1, 2, 3].includes(loadType))) ||
       (seed !== undefined && (record.house !== true || !Number.isInteger(seed) || seed < 1 || seed > 0x7fffffff)) ||
@@ -198,6 +210,8 @@ export function readAdoption(key, value) {
         adoptionUuid(nativeId).every((byte, index) => byte === shared[index])) throw new Error("Invalid starter identity.");
   }
   adoptionFields(record.care);
+  // Older adoptions only have the last save. Keep that time before play or a transfer dates the copy.
+  record.adoptedTime ??= record.care.savedTime;
   return record;
 }
 
@@ -264,16 +278,42 @@ export function houseBabies(storage, first, visiting = null, dependents = null) 
   return babies;
 }
 
+// A different name can only be reconciled for one identifiable import.
+// Count headers even for saves without readable playmate lists or a place in the current group.
+export function uniqueImportIdentity(storage, id, copy) {
+  const uuid = copy.subarray(0x320, 0x330);
+  if (!uuid.some(Boolean)) return false;
+  const matches = other => uuid.every((byte, i) => byte === other[i]);
+  let found = false;
+  for (let index = 0; index < storage.length; index++) {
+    const key = storage.key(index);
+    if (key?.startsWith(BABY)) {
+      const {save} = readBabyRecord(storage.getItem(key));
+      if (!matches(save.subarray(0x320, 0x330))) continue;
+      if (key !== babyzBabyKey(id)) return false;
+      found = true;
+    } else if (key?.startsWith(ADOPTION_PREFIX)) {
+      const {nativeId, house} = readAdoption(key, storage.getItem(key));
+      const identity = nativeId ?? (house && key.slice(ADOPTION_PREFIX.length));
+      if (identity && matches(adoptionUuid(identity))) return false;
+    }
+  }
+  return found;
+}
+
 // A second import of the same file makes its UUID ambiguous, even at Grandma's.
 // Keep native relationship lookups bounded independently of the number of settings in a backup.
 export function housePlaymates(storage, first) {
   const ids = new Map();
   for (const {id, save, appearance, nativeId} of houseRecords(storage, first)) {
     const identity = id === first ? nativeId : id;
-    const uuid = save ? savedPlaymates(save)?.uuid : appearance && identity &&
-      Array.from(adoptionUuid(identity), byte => byte.toString(16).padStart(2, "0")).join("");
-    if (!uuid) continue;
-    ids.set(uuid, ids.has(uuid) ? null : id);
+    const bytes = save ? save.subarray(0x320, 0x330) : identity && adoptionUuid(identity);
+    if (!bytes || !bytes.some(Boolean)) continue;
+    const uuid = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+    // Basic-care imports and adoptions switched to Default keep their IDs.
+    // Neither can transfer meetings, but another copy must not inherit them.
+    const eligible = !ids.has(uuid) && (save ? savedPlaymates(save) : appearance);
+    ids.set(uuid, eligible ? id : null);
     if (ids.size > 256) return new Map();
   }
   return new Map([...ids].filter(([, id]) => id).sort(([a], [b]) => a.localeCompare(b)));

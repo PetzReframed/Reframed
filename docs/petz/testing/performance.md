@@ -47,7 +47,7 @@ Python environment, the asset tree and the sibling editor repository beside it, 
 
 ## Measuring large households
 
-Select `family-50` or `family-100` in [Measure Petz room performance](../../../.github/workflows/petz-room-performance.yml).
+Select `family-50` or `family-100` in [Manual: Performance benchmarks](../../../.github/workflows/performance.yml).
 The worker runs at 20 presentation FPS in the Family Room. It brings out 2, 10, 20 and 50 pets.
 The larger run continues to 80 and 100. Each count settles for 16 updates in the first run and
 8 in the larger one. The measurement stops at 80 updates or 200 seconds in the first run and
@@ -79,7 +79,7 @@ the four runs. The pets still choose their own actions.
 
 ## Repeating a ten-pet Family Room comparison
 
-Select `worker-20-abba` in [Measure Petz room performance](../../../.github/workflows/petz-room-performance.yml)
+Select `worker-20-abba` in [Manual: Performance benchmarks](../../../.github/workflows/performance.yml)
 and supply the full commit SHA of a baseline in the candidate's history. Both revisions use release
 modules and 20 presentation FPS. The [browser check](../../../tests/petz/check_browser_many_pets.py)
 creates a ten-pet household once, then restores the same files and settings in fresh browser contexts.

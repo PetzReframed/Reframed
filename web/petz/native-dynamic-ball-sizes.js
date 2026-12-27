@@ -33,6 +33,7 @@ import { nativeLnzAddedSizeReference } from "./native-lnz-added-storage.js";
 // writing so a short or malformed row takes the checked path with its
 // original partial writes. A reference may read a radius just written.
 const SIZE_FIELDS = ["field150", "field10c0", "field184", "field188"];
+const ADDED_SIZE_GATE_FIELDS = Object.freeze(["field15108"]);
 function privateArray(value, type) {
   return ArrayBuffer.isView(value) && Object.getPrototypeOf(value) === type.prototype &&
     !Object.hasOwn(value, "buffer") && !Object.hasOwn(value, "length") &&
@@ -41,7 +42,7 @@ function privateArray(value, type) {
 function applyAddedSizes(node, words, radii) {
   if (!words || !nativeBallzAccessorsIntact(node, SIZE_FIELDS) || !nativeRuntimeSpan(node)) return false;
   const base = node.field150, added = node.field10c0, own = node.field184;
-  if (!nativeHeapRecordHasDirectFields(own, ["field15108"])) return false;
+  if (!nativeHeapRecordHasDirectFields(own, ADDED_SIZE_GATE_FIELDS)) return false;
   const rows = Object.getOwnPropertyDescriptor(own, "field15110")?.value, diameters = node.field188;
   if (!privateArray(rows, Int32Array) || !privateArray(diameters, Int32Array) ||
       !privateArray(radii, Int16Array) || !privateArray(words, Uint32Array) || words.length !== 77 ||

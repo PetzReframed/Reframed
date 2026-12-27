@@ -1,12 +1,13 @@
-import {changedResources,reopenBreed} from './editor-assets.js';
-import {inspectItemFile} from '../../web/petz/browser-item-file.js';
+import {changedResources,renderAsset,reopenBreed} from './editor-assets.js';
+import {inspectItemFile,ItemFileError} from '../../web/petz/browser-item-file.js';
+import {CustomBreedError,inspectCustomBreedFile,matchBreedProgram,readBreedModule,readItemModule} from '../../web/petz/custom-breed-file.js';
 import {trialToy} from '../../web/petz/browser-asset-trial.js';
 import {PETZ_HOSTED_SPECIES} from '../../web/petz/species.js';
 import {assetHash,folders} from './editor-install.js';
 import {checkKind,hexSetup,retailVoiceEntries,targetFile} from './editor-target.js';
 import {inspectExtra} from './editor-extras.js';
 import {indexedBitmap} from '../../web/petz/editor/preview-model.js';
-import {checkLocalFile,loadLocalBreedTools} from '../../web/petz/browser-local-files-types.js';
+import {checkLocalFile,identifyLocalFile,loadLocalBreedTools,localFileName,localFileNeedsBreedTools} from '../../web/petz/browser-local-files-types.js';
 import {createBackupArchiveWriter} from '../../web/shared/browser-file-backup.js';
 import {editablePetForPetz5} from '../../web/petz/browser-export-target.js';
 import {savedPetFilename} from './editor-pets.js';
@@ -20,7 +21,7 @@ const tool=(name,description,properties,required)=>({name,description,inputSchem
 export const transferTools=[
  tool('upload_chunk','Stage input bytes in memory only. First call includes size in bytes. Continue with the returned uploadId and next offset. Use import_asset or an authoring tool when complete, then discard_upload.',{uploadId,size:integer(1,max),offset:integer(0,max),data},['data']),
  tool('discard_upload','Release a temporary upload. Completed drafts stay available.',{uploadId},['uploadId']),
- tool('import_appearance','Reopen an exported Petz 5 or Reframed .cat, .dog, .toy, .clo, .pig or .bunny appearance by its original filename and uploadId. Pig.dog and Bunny.cat are accepted too. Only appearance differences against the installed template are allowed. Supply any loose textures separately.',{name:{type:'string',minLength:1,maxLength:128},uploadId},['name','uploadId']),
+ tool('import_appearance','Reopen an exported Petz 5 or Reframed .cat, .dog, .toy, .clo, .pig or .bunny file by its filename and uploadId. Custom names and IDs are preserved, and Pig.dog and Bunny.cat are accepted too. Only appearance and identity differences against the installed template are allowed. Supply any loose textures separately.',{name:{type:'string',minLength:1,maxLength:128},uploadId},['name','uploadId']),
  tool('import_asset','Stage a checked Petz 4 or 5 pet, palette, texture, voice, Case skin, custom playscene or song. Supply one of data or uploadId. Pet names come from the file. Other files require a filename including extension. For a .toy use kind toy to stage a read-only copy for pen_run. Use import_appearance for editable appearance files.',{
   kind:{type:'string',enum:['pet','toy','palette','texture','sound','skin','music','playscene']},name:{type:'string',maxLength:128},data,uploadId
  },['kind']),
@@ -74,14 +75,21 @@ export function createTransfers(){
    if((data===undefined)===(uploadId===undefined))throw Error('Choose either data or uploadId.');
    const bytes=data===undefined?upload(uploadId):decode(data);
    if(kind==='pet')return context.stage(petDraft(bytes));
-   if(kind==='toy')return context.stage(previewToy(name,bytes));
+   if(kind==='toy')return context.stage(openItemPreview('toy',name,bytes));
    if(!['palette','texture','sound','skin','music','playscene'].includes(kind)||!name)throw Error('Choose a supported data file and give its filename.');
-   const asset={kind,name,bytes};
+   let fileName=name,fileBytes=bytes;
+   if(kind==='texture'||kind==='music'||kind==='skin'){
+    if(localFileNeedsBreedTools(name,bytes,folders[kind]))await loadLocalBreedTools();
+    const found=identifyLocalFile(name,bytes,{folder:folders[kind]});
+    if(found.kind!==kind)throw Error('Choose a valid '+kind+' file.');
+    fileName=found.name;fileBytes=found.bytes;
+   }
+   const asset={kind,name:fileName,bytes:fileBytes};
    if(kind==='playscene')inspectExtra(asset);
    else{
     if(kind==='palette')await loadLocalBreedTools();
-    checkLocalFile(folders[kind],name,bytes);
-    if(kind==='texture'&&bytes[28]===8&&indexedBitmap(bytes).indices.includes(253))asset.transparentIndex=253;
+    checkLocalFile(folders[kind],fileName,fileBytes);
+    if(kind==='texture'&&fileBytes[28]===8&&indexedBitmap(fileBytes).indices.includes(253))asset.transparentIndex=253;
    }
    return context.stage(asset);
   }
@@ -96,26 +104,111 @@ export function createTransfers(){
  return {call,upload,clear:()=>uploads.clear()};
 }
 
+const blankPalette=new Uint8Array(1024);
+
 // Only the worker mounts the visuals, after comparison with the installed
 // original. A recognized behavior never grants permission to export code.
 export function previewToy(name,bytes){
- if(!/^[^\\/:*?"<>|\x00-\x1f]+\.toy$/i.test(name))throw Error('Supply a .toy filename.');
- const {templateId,petz4}=inspectItemFile(name,bytes,true);
+ const normalized=typeof name==='string'&&/\.toyz$/i.test(name)?name.slice(0,-1):name;
+ if(typeof normalized!=='string'||!/^[^\\/:*?"<>|\x00-\x1f]+\.toy$/i.test(normalized))throw Error('Supply a .toy filename.');
+ const {templateId,petz4}=inspectItemFile(normalized,bytes,true);
  if(!trialToy(templateId))throw Error('Choose a toy that supports live trials.');
- return {kind:'toy',name,bytes,petz4,templateId,previewOnly:true};
+ return {kind:'toy',name:normalized,bytes,petz4,templateId,previewOnly:true};
+}
+
+// A custom or cross-game item can open for read-only preview without executing
+// its program. Live Test Pen trials still require a recognized trial template.
+export function openItemPreview(kind,name,bytes){
+ if(kind!=='toy'&&kind!=='clothes')throw Error('Choose a toy or clothing file.');
+ const normalized=kind==='toy'&&typeof name==='string'&&/\.toyz$/i.test(name)?name.slice(0,-1):name;
+ if(typeof normalized!=='string'||!new RegExp('^[^\\\\/:*?"<>|\\x00-\\x1f]+\\.'+(kind==='toy'?'toy':'clo')+'$','i').test(normalized))
+  throw Error('Supply a '+(kind==='toy'?'.toy':'.clo')+' filename.');
+ let module;
+ try{module=readItemModule(bytes);}catch{throw Error('The toy or clothing file is damaged or too large.');}
+ let info=null;
+ try{
+  const found=inspectItemFile(normalized,bytes,true);
+  if(found.kind===kind)info=found;
+ }catch(error){
+  if(!(error instanceof ItemFileError))throw error;
+ }
+ const hasFilmstrip=module.resources.some(r=>r.type==='FLH')&&module.resources.some(r=>r.type==='FLM');
+ const hasSprite=module.resources.some(r=>r.type==='SPR');
+ const hasIdentity=module.resources.some(r=>r.type==='6'&&r.name==='63')&&module.resources.some(r=>r.type==='10'&&r.name==='1003');
+ const hasDefinition=module.resources.some(r=>r.type===(kind==='clothes'?'CLZ':'LNZ'));
+ const hasBitmap=module.resources.some(r=>r.type==='BMP');
+ if(!hasFilmstrip&&!hasSprite&&!(hasIdentity&&(hasDefinition||hasBitmap)))
+  throw Error('No readable filmstrip, sprite or item artwork found in this file.');
+ const petz4=info?info.petz4:hasFilmstrip&&!hasSprite;
+ const live=kind==='toy'&&info&&!!trialToy(info.templateId);
+ const asset={kind,name:normalized,bytes,petz4,previewOnly:true,...(live?{templateId:info.templateId}:{})};
+ renderAsset(asset,{palette:blankPalette});
+ return asset;
+}
+
+export function openBreedPreview(kind,name,bytes){
+ if(!['cat','dog','pig','bunny'].includes(kind))throw Error('Choose a breed file.');
+ const ext=typeof name==='string'?name.slice(name.lastIndexOf('.')).toLowerCase():'';
+ let info=null,actualName=name,petz4=false,actualKind=kind;
+ try{
+  info=inspectCustomBreedFile(name,bytes);
+ }catch(error){
+  if(error instanceof CustomBreedError&&error.code==='name-mismatch'){
+   try{
+    actualName=localFileName(error.detail+ext,kind);
+    info=inspectCustomBreedFile(actualName,bytes);
+   }catch(again){
+    if(!(again instanceof CustomBreedError)||again.code!=='unchanged')throw again;
+   }
+  }else if(!(error instanceof CustomBreedError)||error.code!=='unchanged')throw error;
+ }
+ if(info){
+  actualKind=info.animal;
+  actualName=info.fileName;
+  petz4=info.petz4;
+ }else{
+  const module=readBreedModule(bytes),matched=matchBreedProgram(module,bytes);
+  const hosted=PETZ_HOSTED_SPECIES.find(s=>s.original===matched.parent.name);
+  actualKind=hosted?.animal??matched.parent.name.slice(-3);
+  actualName=hosted?hosted.breed+hosted.extension:matched.parent.name;
+  petz4=matched.petz4;
+ }
+ const asset={kind:actualKind,name:actualName,bytes,petz4,previewOnly:true};
+ renderAsset(asset,{palette:blankPalette});
+ return asset;
 }
 
 export async function appearanceDraft(context,name,bytes,adjectives){
  if(context.target==='petz4')throw Error('Choose Reframed or Petz 5 to reopen a saved appearance.');
  const leaf=name.toLowerCase();
- const hosted=PETZ_HOSTED_SPECIES.find(row=>[row.original,row.breed+row.extension].some(file=>file.toLowerCase()===leaf));
- if(!hosted&&/\.(cat|dog)$/.test(leaf))return reopenBreed(context,name,bytes);
- const kind=hosted?.animal??(leaf.endsWith('.clo')?'clothes':leaf.endsWith('.toy')?'toy':null);
+ if(/\.(cat|dog|pig|bunny)$/.test(leaf))return reopenBreed(context,name,bytes);
+ const kind=leaf.endsWith('.clo')?'clothes':leaf.endsWith('.toy')?'toy':null;
  if(!kind)throw Error('Choose a toy, clothing or breed appearance exported by the editor.');
- const file=hosted?hosted.breed+hosted.extension:name;
- const template=(await context.templates(kind)).find(row=>row.name.toLowerCase()===file.toLowerCase());
- if(!template)throw Error('Use the original template filename.');
- const asset={kind,name:template.name,templateId:template.id,bytes,...(adjectives?{adjectives}:{})};
+ const catalog=await context.templates(kind);
+ let template=null;
+ try{
+  const info=inspectItemFile(name,bytes,true);
+  if(info.kind===kind&&!info.petz4){
+   template=catalog.find(row=>row.id===info.templateId||row.name.toLowerCase()===info.templateId.split('/').pop().toLowerCase());
+  }
+ }catch(error){
+  if(!(error instanceof ItemFileError))throw error;
+ }
+ template??=catalog.find(row=>row.name.toLowerCase()===leaf);
+ if(!template){
+  // Match a renamed synthetic test template only when its full-file replay
+  // verifies against a single catalog template.
+  const matches=[];
+  for(const candidate of catalog){
+   try{
+    changedResources({kind,name,templateId:candidate.id,bytes,...(adjectives?{adjectives}:{})},await context.template(kind,candidate.id));
+    matches.push(candidate);
+   }catch{}
+  }
+  if(matches.length===1)template=matches[0];
+ }
+ if(!template)throw Error('Use an exported toy or clothing file from a supported template.');
+ const asset={kind,name,templateId:template.id,bytes,...(adjectives?{adjectives}:{})};
  // Derive every editable range from the installed original before staging.
  changedResources(asset,await context.template(kind,template.id));
  return asset;

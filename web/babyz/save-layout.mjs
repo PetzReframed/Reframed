@@ -1,5 +1,6 @@
 // PetzInfo::StreamOut (0x60135c), in the order documented in babyz/save-layout.md.
 // Only a complete walk of both babies can authorize edits to variable-length records.
+import {normalizePetzAngle} from "../shared/native-arithmetic.js";
 import {validFamiliarToys} from "./adoption-tail.mjs";
 import {hasDependentPortrait, readBabySaveParts} from "./save-copy.mjs";
 
@@ -19,10 +20,52 @@ function savedEyelashes(rows) {
   return color < 0 || !lengths.length ? null : {lengths, angle, spacing, color, brows: [left, right]};
 }
 
+// ClothingInfo::GetType compares the case-sensitive names at 0x77c2a8.
+// ClothingAdjustment::StreamOut writes one row per kind (0x442dce).
+const clothingKinds = ["Diaper", "Coveralls", "Jumper", "Onesie", "Pants", "Shirt", "Socks", "Hat", "Hat2",
+  "NoseThing", "NoseThing2", "Glasses", "EarringL", "EarringR", "EarringL2", "EarringR2", "Tail",
+  "Bubble1", "Bubble2", "Bubble3"];
+
+function savedClothingAdjustments(rows) {
+  if (!rows?.length || rows.length > clothingKinds.length) return;
+  const adjustments = {};
+  for (const row of rows) {
+    const [name, ...fields] = row.split(/\s*,\s*|\s+/, 6);
+    const kind = clothingKinds.indexOf(name) + 1;
+    if (!kind || row[name.length] === "," || adjustments[kind] || fields.length !== 4 ||
+        !fields.slice(0, 3).every(value => /^[+-]?\d{1,3}$/.test(value)) ||
+        !/^\+?(?:\d{1,3}(?:\.\d{0,12})?|\.\d{1,12})$/.test(fields[3])) return;
+    // Bound the translation and multiplier like [Move] and [Default Scales].
+    const values = fields.map(Number);
+    if (values.slice(0, 3).some(value => Math.abs(value) > 96) || values[3] < .5 || values[3] > 1.5) return;
+    adjustments[kind] = values;
+  }
+  return adjustments;
+}
+
+// ReallyLoadLinezFile (0x4bc6a5) reads seven single values and three pairs.
+// BABYMASTER follows the numbers with captions, including "R / L eyelid height".
+function savedHeadShot(rows) {
+  if (rows?.length !== 10) return;
+  const values = [];
+  for (const [i, row] of rows.entries()) {
+    const fields = row.replace(/\s+[A-Za-z(].*$/, "").split(/[,\s]+/);
+    if (fields.length !== (i < 7 ? 1 : 2) || !fields.every(field => /^[+-]?\d{1,6}$/.test(field))) return;
+    values.push(...fields.map(Number));
+  }
+  const [number, yaw, roll, tilt, turn, nod, cock, rightClosure, leftClosure, rightSlant, leftSlant, x, y] = values;
+  if (number < 0 || [yaw, roll, tilt, turn, nod, cock, rightSlant, leftSlant, x, y].some(n => Math.abs(n) > 256) ||
+      [rightClosure, leftClosure].some(n => n < 0 || n > 100)) return;
+  // A full turn is 256. The renderer takes signed half-turns for the body and head only.
+  return {number, yaw: normalizePetzAngle(yaw), roll: normalizePetzAngle(roll), tilt: normalizePetzAngle(tilt),
+          head: [turn, nod, cock].map(normalizePetzAngle),
+          lids: {rightClosure, leftClosure, rightSlant, leftSlant}, iris: [x, y]};
+}
+
 // Keep original slot numbers, even for textures the house cannot draw. Only a
 // resource name is used to match a converted stock tile. Never open a saved path.
 function savedLinez(cache, formOnly = false) {
-  const balls = [], lids = [], names = [], paint = [], added = [];
+  const balls = [], lids = [], names = [], modes = [], paint = [], added = [];
   const forms = [], lines = [], lashes = [], thinFat = [];
   const display = new Map();
   let rows, formSections = 0, lineSections = 0, lashSections = 0, sizeSections = 0;
@@ -40,7 +83,9 @@ function savedLinez(cache, formOnly = false) {
       if (!formOnly && (section === "[default scales]" || section === "[draw small balls]" ||
           section === "[draw linez before ballz]" || section === "[head rotation limits]" ||
           section === "[head tilt limits]" || section === "[omissions]" || section === "[move]" ||
-          section === "[project ball]")) {
+          section === "[project ball]" || section === "[adjust clothing]" || section === "[no texture rotate]" ||
+          section === "[head enlargement]" || section === "[feet enlargement]" || section === "[head shot]" ||
+          section === "[polygons]" || section === "[eyes]" || section === "[key balls]")) {
         // Keep one copy of each setting. A duplicate invalidates only that setting.
         rows = display.has(section) ? null : [];
         display.set(section, rows);
@@ -55,24 +100,33 @@ function savedLinez(cache, formOnly = false) {
       if (names.length >= 256) continue;
       const [file, mode, width = "256", height = "256"] = line.split(/[,\s]+/, 5);
       const stem = file.split(/[\\/]/).pop().replace(/\.bmp$/i, "");
-      names.push(/^0+$/.test(mode) && width === "256" && height === "256" && /^[\w-]{1,64}$/.test(stem)
-        ? stem.toUpperCase() : null);
+      const valid = /^\d+$/.test(mode) && Number(mode) <= 0x7fffffff &&
+        width === "256" && height === "256" && /^[\w-]{1,64}$/.test(stem);
+      names.push(valid ? stem.toUpperCase() : null);
+      modes.push(valid ? Number(mode) : 0);
     } else if (line && rows === paint) {
       if (paint.length > 64) continue;
       const fields = line.split(/[,\s]+/, 13);
       paint.push(fields.every((text, i) => i >= 2 && i <= 4 ?
         /^[+-]?(?:\d{1,8}(?:\.\d{0,12})?|\.\d{1,12})(?:e[+-]?\d{1,2})?$/i.test(text) :
         /^[+-]?\d{1,6}$/.test(text)) ? fields.map(Number) : []);
+    } else if (line && rows && rows === display.get("[head shot]")) {
+      if (rows.length <= 10) rows.push(line);
+    } else if (line && rows && rows === display.get("[adjust clothing]")) {
+      if (rows.length <= clothingKinds.length) rows.push(line);
     } else if (line && rows) {
       // Keep one excess row and field so an oversized section fails as a whole.
-      const limit = rows === balls ? 120 : rows === added ? 64 : rows === lines || rows === thinFat ||
-        rows === display.get("[omissions]") ? 645 :
-        rows === lashes ? 6 : rows === display.get("[move]") ? 5 :
-        rows === display.get("[default scales]") || rows === display.get("[project ball]") ? 2 : 1;
+      const polygons = rows === display.get("[polygons]");
+      const limit = rows === balls ? 120 : rows === added || polygons ? 64 : rows === lines || rows === thinFat ||
+        rows === display.get("[omissions]") || rows === display.get("[no texture rotate]") ? 645 :
+        rows === display.get("[key balls]") ? 13 : rows === lashes ? 6 : rows === display.get("[move]") ? 5 :
+        rows === display.get("[default scales]") || rows === display.get("[project ball]") || rows === display.get("[eyes]") ||
+        rows === display.get("[head enlargement]") || rows === display.get("[feet enlargement]") ? 2 : 1;
       if (rows.length > limit) continue;
-      // BABYMASTER labels its six hidden teeth with a word after the index.
-      const fields = rows === display.get("[omissions]") ? line.replace(/\s+tooth$/i, "") : line;
-      const values = fields.split(/[,\s]+/, rows === added ? 16 : rows === lines ? 11 : rows === lashes ? 647 : 9);
+      // The original lists can name a key ball or eye after its numeric fields.
+      const fields = rows === display.get("[key balls]") || rows === display.get("[eyes]") ?
+        line.replace(/\s+[A-Za-z].*$/, "") : rows === display.get("[omissions]") ? line.replace(/\s+tooth$/i, "") : line;
+      const values = fields.split(/[,\s]+/, rows === added ? 16 : rows === lines || polygons ? 11 : rows === lashes ? 647 : 9);
       rows.push(values.every(text => /^[+-]?\d{1,6}$/.test(text)) ? values.map(Number) : []);
     }
   }
@@ -82,6 +136,28 @@ function savedLinez(cache, formOnly = false) {
     result.form = forms[0].slice(0, -4).toUpperCase();
   }
   if (formOnly) return result;
+  // DrawEyeball uses key ball 0's fill for the lower and side lids.
+  const keys = display.get("[key balls]");
+  if (keys?.length && keys.length <= 13 && keys.every(row => row.length === 1 && row[0] >= -1 && row[0] < 120)) {
+    if (keys[0][0] >= 0) result.lidSkinBall = keys[0][0];
+    if (keys.length === 13) result.tiltBall = keys[12][0];
+  }
+  // [Eyes] (0x4f0f62) lists the right and left eyes first, then their irises in the same order.
+  const eyes = display.get("[eyes]");
+  if (eyes?.length === 2 && eyes.every(row => row.length === 2 && row.every(index => index >= 0)) &&
+      new Set(eyes.flat()).size === 4) {
+    result.eyes = eyes[0].map((eye, side) => ({eye, iris: eyes[1][side]}));
+  }
+  const headShot = savedHeadShot(display.get("[head shot]"));
+  if (headShot) result.headShot = headShot;
+  const adjustments = savedClothingAdjustments(display.get("[adjust clothing]"));
+  if (adjustments) result.clothingAdjustments = adjustments;
+  for (const area of ["head", "feet"]) {
+    const pair = display.get("[" + area + " enlargement]");
+    if (pair?.length !== 2 || !pair.every(row => row.length === 1)) continue;
+    const percent = pair[0][0] + pair[1][0];
+    if (percent !== 100 && percent >= 50 && percent <= 150) (result.enlargement ??= {})[area] = percent;
+  }
   const scales = display.get("[default scales]");
   // Limit imported point spacing and diameters to half through one and a half times stock.
   if (scales?.length === 2 && scales.every(row => row.length === 1 && row[0] >= 50 && row[0] <= 150)) {
@@ -101,15 +177,21 @@ function savedLinez(cache, formOnly = false) {
       (result.headLimits ??= {})[axis] = [low, high];
     }
   }
-  // The stock house can reposition the head and both eye pairs. The optional
-  // fifth number repeats the ball whose frame angles turn the offset.
+  // MoveBallz defaults the rotation reference to the target (0x4bd44f).
+  // The house checks both indices against the points packed for each pose.
   const moves = display.get("[move]");
   if (moves?.length && moves.length <= 5 && moves.every(row =>
-      (row.length === 4 || (row.length === 5 && row[4] === row[0])) &&
-      row[0] >= 0 && row.slice(1, 4).every(value => Math.abs(value) <= 96)) &&
-      new Set(moves.map(row => row[0])).size === moves.length) result.moves = moves.map(row => row.slice(0, 4));
+      (row.length === 4 || (row.length === 5 && row[4] >= 0)) &&
+      row[0] >= 0 && row.slice(1, 4).every(value => Math.abs(value) <= 96))) {
+    result.moves = moves.map(row => row[4] === row[0] ? row.slice(0, 4) : row);
+  }
   const project = display.get("[project ball]");
   if (project?.length && project.length <= 2 && project.every(row => row.length === 3)) result.project = project;
+  const fixed = display.get("[no texture rotate]");
+  if (fixed?.length && fixed.length <= 645 && fixed.every(row =>
+      row.length === 1 && ((row[0] >= 0 && row[0] < 645) || (row[0] === -1 && fixed.length === 1)))) {
+    result.fixedTextures = fixed.flat();
+  }
   const omissions = display.get("[omissions]");
   if (omissions?.length && omissions.length <= 645 &&
       omissions.every(row => row.length === 1 && row[0] >= 0 && row[0] < 645)) {
@@ -133,14 +215,26 @@ function savedLinez(cache, formOnly = false) {
         row[1] !== 0 && Math.abs(row[1]) <= 100 && Math.hypot(row[2], row[3], row[4]) > 0 &&
         row[5] >= 0 && row[5] <= 255 && row[7] >= 0 && row[7] <= 8 && row[8] === -1 &&
         row[10] >= -1 && row[10] < 256)) result.paint = paint;
-  if (added.length && added.length <= 64 && added.every(row => row.length === 14 || row.length === 15)) {
+  if (added.length && added.length <= 64 && added.every(row => row.length >= 13 && row.length <= 15)) {
     result.added = added;
   }
-  if ((result.balls || result.paint || result.added) && names.length) result.textureNames = names;
+  if ((result.balls || result.paint || result.added) && names.length) {
+    result.textureNames = names;
+    if (modes.some(Boolean)) result.textureModes = modes;
+  }
   // Linez translates four reserved indices on input. The binary overrides below
   // already contain palette indices and do not go through that translation.
   const aliases = {0: 244, 255: 245, 8: 248, 9: 7};
   const color = value => aliases[value] ?? value;
+  // A -1 edge inherits the fill (0x4bddb1). Keep the original mouth if any
+  // row needs a material the solid face renderer cannot draw.
+  const polygons = display.get("[polygons]");
+  if (polygons?.length && polygons.length <= 64 && polygons.every(row =>
+    (row.length === 9 || row.length === 10) && row.slice(0, 4).every(vertex => vertex >= 0) &&
+    row[4] >= 0 && row[4] <= 255 && (row[5] === -1 || row[5] === row[4]) && (row[6] === -1 || row[6] === row[4]) &&
+    row[7] === 0 && row[8] === -1 && (row.length === 9 || row[9] === -1))) {
+    result.polygons = polygons.map(row => ({vertices: row.slice(0, 4), fill: color(row[4])}));
+  }
   // ParseALineSpec (0x4c1374) resolves the outline from the two edge colors.
   if (lineSections === 1 && lines.length && lines.length <= 645 && lines.every(row =>
     (row.length === 9 || row.length === 10) && row[0] >= 0 && row[1] >= 0 && row[2] >= -1 && row[2] <= 8 &&
@@ -593,6 +687,15 @@ function readLayout(bytes, select) {
       if (saved && saved.value !== -1) spriteRows[i] = {...saved, weight, mode: body[row + 13]};
     }
     layout.attitudes = {goals: goalRows, sprites: spriteRows, associations: toyAssociations(matrix)};
+    // Only an existing adjustment on a known numeric row can move toward zero.
+    // Keep the checked primary offsets off the page's dataset.
+    const driftRows = [];
+    for (const [group, start] of [["sprites", sprites], ["goals", goals]]) {
+      layout.attitudes[group].forEach((row, index) => {
+        if (row?.rate && row.value !== -1) driftRows.push({group, index, at: start + 23 * index + 15, drift: row.drift});
+      });
+    }
+    if (driftRows.length) Object.defineProperty(layout, "driftRows", {value: driftRows});
     const first = goalRows[0];
     if (first && first.value >= 0 && first.value <= 100) layout.traitZero = [first.value, first.drift, first.rate];
     return layout;

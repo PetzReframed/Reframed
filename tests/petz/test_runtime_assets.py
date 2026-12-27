@@ -185,7 +185,13 @@ class RuntimeAssetsTests(unittest.TestCase):
             house = root / 'house'
             house.mkdir()
             form = b'<form id="babyz-stock-form"></form>'
+            shell = b'<div id="babyz-start" data-babyz-stock-house="true"></div>'
+            (house / 'index.html').write_bytes(shell)
+            (house / 'stock-house.sha256').write_text(hashlib.sha256(shell).hexdigest())
+            self.assertEqual(runtime.export_runtime_assets(root / 'source', root / 'shell', babyz_house=house).babyz_house_root,
+                             root / 'shell/babyz')
             for index, page in enumerate((b'<main>private</main>', form + b'<div id="babyz-saved-baby"></div>',
+                                          shell + b'<span id="babyz-saved-baby"></span>',
                                           form + b'<img src="./assets/../private.baby">', form)):
                 with self.subTest(index=index):
                     (house / 'index.html').write_bytes(page)

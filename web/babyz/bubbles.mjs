@@ -141,23 +141,30 @@ function bubbleField(body) {
         remove(bubble);
         bubbles.splice(bubbles.indexOf(bubble), 1);
       }
+      // A bubble keeps physics mode 1 even in the air. Blocks check the bottom row against its drawn frame
+      // (Block.toy RVA 0x1877–0x1923). Share one list per update and only build it for a room with a tower.
+      if (bubbles.length && body.scene.babyzHasBlockStructure) {
+        const hits = bubbles.map(({sprite, heading}) => ({rect: sprite.rect, heading}));
+        body.scene.dispatchEvent(new CustomEvent("babyz-block-bump", {detail: {rolling: true, bubbles: hits}}));
+      }
       body.emptyTub?.();
     }
     timer = bubbles.length || body.emptyTub ? clock.setTimeout(tick, BUBBLE_STEP) : null;
   }
   if (body.emptyTub) timer = clock.setTimeout(tick, BUBBLE_STEP);
   return {
-    // Sprite_Bubble's constructor draws the updates the bubble lasts, 100 to 399, and InitBubble its size class
-    // (VA 0x659d48, 0x659f2d). The speed that the machine then gives the bubble, 7 toward the left, is the sprite's
-    // own, which nothing reads for a sprite that is not physical (0x100015ae-0x100015e9). The bubble suit moves the
-    // bubble from `at` by the offset it draws after those draws (wearBubbleSuit).
-    add(at, offset = () => [0, 0]) {
-      const life = 100 + draw(300), size = bubbleClass(draw), [dx, dy] = offset();
-      const bubble = {at: [at[0] + dx, at[1] + dy], rest: [0, 0], speed: 0, angle: 0, life, size, popped: false,
+    // InitBubble draws the adjectives before the source chooses the position and launch angle.
+    // GetAngle reads that heading (+0x4468) even as the bubble drifts on its own angle (+0x4520).
+    add(at, launch) {
+      const life = 100 + draw(300), size = bubbleClass(draw);
+      for (const range of ADJECTIVE_DRAWS) draw(range);
+      const [dx, dy, heading] = launch();
+      const bubble = {at: [at[0] + dx, at[1] + dy], rest: [0, 0], speed: 0, angle: 0, heading, life, size, popped: false,
                       queue: [], view: make.bubble(size)};
       // PushEventToAllChrz (VA 0x5f4c66) sends the same sprite each time. A chase keeps following this
       // bubble until its last pop frame goes away (babyz/autonomous-play.md#chasing-a-flying-sprite).
       bubble.sprite = {...BUBBLE_SPRITE, get rect() { return bubble.view?.rect(bubble.at) ?? null; }};
+      if (bubble.view.drawing) bubble.view.drawing.babyzBubble = bubble.sprite;
       bubble.view.place(bubble.at);
       bubble.view.show(bubble.view.used[0]);
       bubbles.push(bubble);
@@ -181,14 +188,20 @@ function layerBubbles(layer, models = layer) {
       node.removeAttribute("data-bubble-class");
       node.removeAttribute("display");
       node.setAttribute("data-bubble", "");
-      layer.append(node);
+      // A bubble sorts independently of its neighbors. Keep the models and pointer events
+      // on the shared layer, and leave any mirror ID on the drawing it names.
+      const drawing = layer.ownerSVGElement.cloneNode(false);
+      drawing.removeAttribute("id");
+      drawing.setAttribute("aria-hidden", "true");
+      drawing.append(node);
+      layer.ownerSVGElement.parentNode.append(drawing);
       const frames = group => Array.from(node.querySelectorAll(`[data-bubble-frame="${group}"]`));
       const used = frames("Used"), [first] = used;
       const middle = [Math.trunc((2 * number(first, "x") + number(first, "width")) / 2),
                       Math.trunc((2 * number(first, "y") + number(first, "height")) / 2)];
       let current = first;
       return {
-        used, pop: frames("Pop"),
+        drawing, used, pop: frames("Pop"),
         place: ([x, y]) => node.setAttribute("transform", `translate(${x - middle[0]} ${y - middle[1]})`),
         rect([x, y]) {
           const left = x - middle[0] + number(current, "x"), top = y - middle[1] + number(current, "y");
@@ -199,7 +212,7 @@ function layerBubbles(layer, models = layer) {
           frame.removeAttribute("display");
           current = frame;
         },
-        remove: () => node.remove(),
+        remove: () => drawing.remove(),
       };
     },
     sound: name => models.dispatchEvent(new Event("babyz-bubble-" + name, {bubbles: true})),
@@ -266,7 +279,9 @@ export function blowBubbles(body) {
         const [left, top, right, bottom] = body.drawRect();
         if (!fields.has(body.scene)) fields.set(body.scene, bubbleField(body.field?.() ?? body));
         const field = fields.get(body.scene);
-        const sprite = field.add([Math.trunc((left + right) / 2) + NOZZLE[0], Math.trunc((top + bottom) / 2) + NOZZLE[1]]);
+        // SetVelocity(7, pi + 0.1 * draw(3)), RVA 0x15ae–0x15e9.
+        const at = [Math.trunc((left + right) / 2) + NOZZLE[0], Math.trunc((top + bottom) / 2) + NOZZLE[1]];
+        const sprite = field.add(at, () => [0, 0, Math.PI + 0.1 * body.draw(3)]);
         // The machine then sends event 5 about the new bubble at a draw of 20 in 100 (0x100015fb-0x1000160f).
         if (body.draw(100) < 20) field.send(5, sprite);
       }
@@ -298,10 +313,9 @@ export function wearBubbleSuit(body) {
   let worn = true;
   // CreateBubble (VA 0x65b3a3) makes a bubble while fewer than the limit exist and puts it rand2(-20, 20) pixels to
   // the right of the suit's draw point and rand2(-20, 20) below it, drawn after the bubble's own draws
-  // (0x65b456-0x65b4a0). The speed it then draws is the bubble's own, which nothing reads for a sprite that is not
-  // physical (0x65b4a3-0x65b4d7).
+  // (0x65b456-0x65b4a0).
   function blow() {
-    addBubble(body, body.point(), () => [rand2(-20, 20), rand2(-20, 20)]);
+    addBathBubble(body, body.point(), () => [rand2(-20, 20), rand2(-20, 20)]);
   }
   function tick() {
     if (!worn) return;
@@ -317,31 +331,25 @@ export function wearBubbleSuit(body) {
   clock.setTimeout(tick, 30);
 }
 
-// A bubble in the body's room, while fewer than the limit exist (Sprite_Bubble::AnyLeft, VA 0x65ab55), at `at` moved by
-// the offset that `offset` draws after the bubble's own draws.
-function addBubble(body, at, offset) {
+// The suit (0x65b4a3–0x65b4d7) and tub (RVA 0x2c14–0x2c84) give each bubble a launch velocity after placing it.
+// SetVelocity stores the angle as a float (0x643285). The blocks read this angle for the direction of a push.
+function addBathBubble(body, at, offset) {
   if (!anyLeft(body)) return;
   if (!fields.has(body.scene)) fields.set(body.scene, bubbleField(body));
-  fields.get(body.scene).add(at, offset);
+  fields.get(body.scene).add(at, () => {
+    const [dx, dy] = offset(), vx = body.draw(41) - 20, vy = -10 - body.draw(21);
+    return [dx, dy, Math.fround(Math.atan2(vy, vx))];
+  });
 }
 
 // Sprite_BathTub_X1::CreateBubble (BathTub RVA 0x2b70), which the tub's update asks for with `body.rect`, the tub's
 // draw rectangle (web/babyz/entry-playback.mjs tubUpdate). It makes a bubble while AnyLeft allows one (RVA 0x2b8c).
-// After the bubble's life and size class InitBubble draws eight of its adjectives, which nothing on the pages reads.
 // The tub then puts the bubble's draw point at rand2(left + 10, right - 10) across and rand2(10, 40) above its own
-// draw point, the middle of the rectangle halved toward zero (XSprite::GetDrawPoint, VA 0x42c6e0), and draws the
-// bubble's speed, rand2(-20, 20) across and rand2(10, 30) upward, which nothing reads for a bubble (RVA 0x2c14-0x2c84).
-// The tub's bubble then lives, wanders and pops as the machine's do.
+// draw point, the middle of the rectangle halved toward zero (XSprite::GetDrawPoint, VA 0x42c6e0).
 export function tubBubble(body) {
   const {draw, rect: [left, top, right, bottom]} = body;
   const rand2 = (low, high) => low + draw(high - low + 1);
-  addBubble(body, [0, Math.trunc((top + bottom) / 2)], () => {
-    for (const range of ADJECTIVE_DRAWS) draw(range);
-    const offset = [rand2(left + 10, right - 10), -rand2(10, 40)];
-    rand2(-20, 20);
-    rand2(10, 30);
-    return offset;
-  });
+  addBathBubble(body, [0, Math.trunc((top + bottom) / 2)], () => [rand2(left + 10, right - 10), -rand2(10, 40)]);
 }
 
 // Sprite_BathTub_X1::RunUpdate checks for a bubble before it tests for a sprite inside (RVA 0x1d88–0x1dd6).
@@ -362,7 +370,8 @@ function bindEmptyTub(doc) {
     afterLift = event.detail.step;
   });
   const body = {
-    clock, scene, layer, draw, rect: scene.dataset.bathtubRect.split(",").map(Number),
+    clock, scene, layer, draw,
+    get rect() { return scene.dataset.bathtubRect.split(",").map(Number); },
     hidden: () => Boolean(scene.closest("[hidden]")),
     emptyTub() {
       if (scene.querySelector('[data-container="bathtub"]')) {

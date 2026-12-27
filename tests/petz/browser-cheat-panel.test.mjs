@@ -76,6 +76,48 @@ test('default Toyz protection follows the saved setting and only disables Lock f
  assert.equal(box.checked,false);f.api.dispose();
 });
 
+test('Always unlock all Toyz greys out Case management settings while checked and restores them when cleared',async()=>{
+ const f=fixture([]),items=[{id:'starter',name:'First',starter:true,unlocked:true},{id:'extra',name:'Second',starter:false,unlocked:true}];
+ const inventory={ready:true,unlockAll:true,keepDefaults:true,items,toys:{available:2,total:2}};
+ f.cheats.snapshot=async()=>({ready:true,inventory});
+ f.cheats.apply=async command=>{
+  f.calls.push(command);
+  if(command.action==='set-unlock-all'){
+   inventory.unlockAll=command.enabled;
+   items[1].unlocked=command.enabled;
+   inventory.toys={available:command.enabled?2:1,total:2};
+  }
+  return f.cheats.snapshot();
+ };
+ await f.api.open('cheat');
+ const all=f.input('Always unlock all Toyz'),keep=f.input('Always keep default Toyz unlocked'),toy=f.input('Toy');
+ assert.equal(all.type,'checkbox');assert.equal(all.checked,true);assert.equal(all.disabled,false);
+ for(const element of [toy,f.button('Unlock'),f.button('Unlock All'),f.button('Lock All'),keep])assert.equal(element.disabled,true);
+ f.button('Unlock All').fire('click');f.button('Lock All').fire('click');keep.fire('change');await settle();
+ assert.deepEqual(f.calls,[]);
+ all.checked=false;all.fire('change');await settle();
+ assert.deepEqual(f.calls,[{action:'set-unlock-all',enabled:false}]);
+ assert.equal(all.checked,false);
+ for(const element of [toy,f.button('Unlock All'),f.button('Lock All'),keep])assert.equal(element.disabled,false);
+ f.choose('Toy','extra');assert.equal(f.button('Unlock').disabled,false);
+ all.checked=true;all.fire('change');await settle();
+ assert.deepEqual(f.calls.at(-1),{action:'set-unlock-all',enabled:true});
+ for(const element of [toy,f.button('Lock'),f.button('Unlock All'),f.button('Lock All'),keep])assert.equal(element.disabled,true);
+ f.cheats.apply=async()=>{throw Error('Busy');};
+ all.checked=false;all.fire('change');await settle();
+ assert.equal(all.checked,true);f.api.dispose();
+});
+
+test('deployments can hide or disable Always unlock all Toyz',async()=>{
+ for(const policy of ['hidden','disabled']){
+  const f=fixture([],{[policy]:[key('unlock_toys.all')]});await f.api.open('cheat');
+  const box=f.input('Always unlock all Toyz');
+  if(policy==='hidden')assert.equal(box,undefined);
+  else{assert.equal(box.disabled,true);box.fire('change');}
+  assert.deepEqual(f.calls,[]);f.api.dispose();
+ }
+});
+
 test('deployments can hide or disable the default Toyz checkbox',async()=>{
  for(const policy of ['hidden','disabled']){
   const f=fixture([],{[policy]:[key('unlock_toys.defaults')]});await f.api.open('cheat');
@@ -138,11 +180,14 @@ test('a pet in the Case has no live growth stage and can still have neglect rese
 test('each pet action sends its exact request',async()=>{
  const f=fixture([row('a',maleCat.name,false),row('c',maleDog.name,false,{species:'dog'})]);await f.api.open('pet-manager');
  f.choose('Pet','a');
+ assert.equal(f.input('Age / Growth (6–100)').min,'6');
+ for(const newbornAge of [0,5]){f.type('Age / Growth (6–100)',newbornAge);assert.equal(f.button('Set Age').disabled,true);}
+ f.type('Age / Growth (6–100)',6);assert.equal(f.button('Set Age').disabled,false);f.button('Set Age').fire('click');await settle();
  f.choose('Need','3');f.type('Need Value (0–100)',0);f.button('Set Need').fire('click');await settle();
  f.type('Trait Value (0–100)',77);f.button('Set Trait').fire('click');await settle();
  f.button('Spay / Neuter').fire('click');await settle();f.button('Award Certificate').fire('click');await settle();
  f.choose('Mini-Game','1');f.type('Wins',3);f.type('Games Played',2);assert.equal(f.button('Set Results').disabled,true,'wins above played');f.type('Games Played',9);f.button('Set Results').fire('click');await settle();
- assert.deepEqual(f.calls,[{action:'set-need',petId:'a',need:3,value:0},{action:'set-trait',petId:'a',trait:0,value:77},{action:'spay',petId:'a'},{action:'award-certificate',petId:'a'},{action:'set-mini-game',petId:'a',game:1,wins:3,played:9}]);
+ assert.deepEqual(f.calls,[{action:'set-age',petId:'a',value:6},{action:'set-need',petId:'a',need:3,value:0},{action:'set-trait',petId:'a',trait:0,value:77},{action:'spay',petId:'a'},{action:'award-certificate',petId:'a'},{action:'set-mini-game',petId:'a',game:1,wins:3,played:9}]);
  f.api.dispose();
 });
 const affinityRows=()=>[

@@ -12,14 +12,16 @@
 // (babyz/live-drawing.md#the-eyelids).
 import {createNativeDepthOrder, createNativeDepthOrderState, stepNativeDepthOrder, updateNativeDepthOrderGroups}
   from "../shared/renderer.js";
-import {rotateRawOffset} from "../shared/texture-orientation.js";
-import {afterTilt, alignToyDepth, drawBallModel, drawEye, eyeBasis, keptIris, projectBallModel} from "./ball-model-drawing.mjs";
+import {rotateNativeAddedOffsetInPlace, rotateRawOffset} from "../shared/texture-orientation.js";
+import {afterTilt, alignToyDepth, drawBallModel, drawEye, drawPictureSurfaces, eyeBasis, keptIris, projectBallModel,
+        savedAttachmentTurns} from "./ball-model-drawing.mjs";
 import {createWardrobe, dressedForm, garmentModel} from "./clothing.mjs";
 import {createEyes, drawnEyes} from "./eyes.mjs";
 import {gamePalette, writeGameDib} from "./game-dib.mjs";
 import {createLook} from "./look.mjs";
 
-const SVG = "http://www.w3.org/2000/svg";
+const SVG = "http://www.w3.org/2000/svg", XHTML = "http://www.w3.org/1999/xhtml";
+const LAZY_FRAMES = Symbol.for("babyz.lazyFrames"), LAZY_LAYERS = Symbol.for("babyz.lazyLayers");
 // The name among a place's layers that shows the baby's tears with its frame (web/babyz/entry-playback.mjs showLayers).
 const TEARS = "tears";
 const short = value => (value << 16) >> 16;
@@ -28,50 +30,82 @@ const short = value => (value << 16) >> 16;
 // tools/babyz/ball_raster.py run_path writes it. Runs on consecutive rows that overlap join one outline: down along
 // their right ends, back along the last run and up along their left ends, so that a fill paints exactly their pixels.
 export function runPath(runs) {
+  if (!runs.length) return "";
   const outlines = [];
-  let above = [], current = [], row = null;
-  for (const run of runs) {
-    const [x, y, width] = run;
+  let above = [], aboveStart = 0, current = [], row = null;
+  for (let r = 0; r < runs.length; r++) {
+    const run = runs[r], x = run[0], y = run[1], width = run[2];
     if (y !== row) {
       above = row === y - 1 ? current : [];
+      aboveStart = 0;
       current = [];
       row = y;
     }
-    const joined = above.findIndex(outline => {
-      const [left, , length] = outline.at(-1);
-      return left < x + width && x < left + length;
-    });
-    const outline = joined < 0 ? [] : above.splice(joined, 1)[0];
-    if (joined < 0) outlines.push(outline);
+    let outline = null;
+    for (let i = aboveStart; i < above.length; i++) {
+      const candidate = above[i];
+      if (candidate === null) continue;
+      const last = candidate[candidate.length - 1], left = last[0], length = last[2];
+      if (left < x + width && x < left + length) {
+        outline = candidate;
+        above[i] = null;
+        if (i === aboveStart) while (aboveStart < above.length && above[aboveStart] === null) aboveStart++;
+        break;
+      }
+    }
+    if (outline === null) {
+      outline = [];
+      outlines.push(outline);
+    }
     outline.push(run);
     current.push(outline);
   }
   const pair = (x, y) => `${x}${y < 0 ? "" : " "}${y}`;
-  let path = "", previous = null;
-  for (const outline of outlines) {
-    const [x, y, width] = outline[0], last = outline.at(-1);
-    const steps = [["h", width]];
+  let path = "", hasPrevious = false, prevX = 0, prevY = 0;
+  for (let o = 0; o < outlines.length; o++) {
+    const outline = outlines[o], count = outline.length;
+    const first = outline[0], x = first[0], y = first[1], width = first[2];
+    const last = outline[count - 1];
+    let cmd = "", pendingV = 0;
+    const emitH = dh => {
+      if (dh === 0) return;
+      if (pendingV !== 0) {
+        cmd += "v" + pendingV;
+        pendingV = 0;
+      }
+      cmd += "h" + dh;
+    };
+    const emitV = dv => {
+      if (pendingV === 0) pendingV = dv;
+      else if ((dv > 0) === (pendingV > 0)) pendingV += dv;
+      else {
+        cmd += "v" + pendingV;
+        pendingV = dv;
+      }
+    };
+    emitH(width);
     let right = x + width;
-    for (const [runX, , runWidth] of outline.slice(1)) {
-      steps.push(["v", 1], ["h", runX + runWidth - right]);
-      right = runX + runWidth;
+    for (let i = 1; i < count; i++) {
+      const run = outline[i], nextRight = run[0] + run[2];
+      emitV(1);
+      emitH(nextRight - right);
+      right = nextRight;
     }
-    steps.push(["v", 1], ["h", last[0] - right]);
+    emitV(1);
+    emitH(last[0] - right);
     let left = last[0];
-    for (let index = outline.length - 2; index >= 0; index--) {
-      steps.push(["v", -1], ["h", outline[index][0] - left]);
-      left = outline[index][0];
+    for (let i = count - 2; i >= 0; i--) {
+      const nextLeft = outline[i][0];
+      emitV(-1);
+      emitH(nextLeft - left);
+      left = nextLeft;
     }
-    const commands = [];
-    for (const [axis, length] of steps) {
-      const end = commands.at(-1);
-      if (end && axis === "v" && end[0] === "v" && (length > 0) === (end[1] > 0)) end[1] += length;
-      else if (length) commands.push([axis, length]);
-    }
+    if (pendingV !== 0) cmd += "v" + pendingV;
     // Each closed outline leaves the current point at its start, so a later one moves relative to it.
-    path += (previous === null ? `M${pair(x, y)}` : `m${pair(x - previous[0], y - previous[1])}`) +
-      commands.map(([axis, length]) => axis + length).join("") + "z";
-    previous = [x, y];
+    path += (hasPrevious ? `m${pair(x - prevX, y - prevY)}` : `M${pair(x, y)}`) + cmd + "z";
+    hasPrevious = true;
+    prevX = x;
+    prevY = y;
   }
   return path;
 }
@@ -80,49 +114,136 @@ export function runPath(runs) {
 // their vertical edges lie on the pixel's row and not right of it.
 export function pathCovers(path) {
   const edges = new Map();
-  let x = 0, y = 0, start = [0, 0];
+  let x = 0, y = 0, startX = 0, startY = 0;
   const edgeTo = end => {
-    for (let row = Math.min(y, end); row < Math.max(y, end); row++) edges.set(row, [...edges.get(row) ?? [], x]);
+    const low = y < end ? y : end, high = y < end ? end : y;
+    for (let row = low; row < high; row++) {
+      let rowEdges = edges.get(row);
+      if (rowEdges === undefined) edges.set(row, rowEdges = []);
+      rowEdges.push(x);
+    }
     y = end;
   };
   for (const [, move, dx, dy, axis, length] of path.matchAll(/([Mm])(-?\d+) ?(-?\d+)|([hv])(-?\d+)|z/g)) {
-    if (move) start = [x, y] = move === "M" ? [Number(dx), Number(dy)] : [x + Number(dx), y + Number(dy)];
-    else if (axis === "h") x += Number(length);
+    if (move) {
+      if (move === "M") {
+        x = Number(dx);
+        y = Number(dy);
+      } else {
+        x += Number(dx);
+        y += Number(dy);
+      }
+      startX = x;
+      startY = y;
+    } else if (axis === "h") x += Number(length);
     else if (axis === "v") edgeTo(y + Number(length));
     else {
-      edgeTo(start[1]);
-      x = start[0];
+      edgeTo(startY);
+      x = startX;
     }
   }
-  return (column, row) => (edges.get(row) ?? []).filter(edge => edge <= column).length % 2 === 1;
+  return (column, row) => {
+    const rowEdges = edges.get(row);
+    if (rowEdges === undefined) return false;
+    let count = 0;
+    for (let i = 0; i < rowEdges.length; i++) if (rowEdges[i] <= column) count++;
+    return (count & 1) === 1;
+  };
 }
 
-// The runs of a picture's pixels, each [x, y, width] at (left, top), by the key `keyOf` gives a pixel, row by row. A
-// pixel whose key is null is left out.
-function pictureRuns(width, height, left, top, keyOf) {
-  const runs = new Map();
+// The runs of a 0/1 mask's non-zero pixels, each [x, y, width] at (left, top), row by row.
+function maskRuns(mask, width, height, left, top) {
+  const runs = [];
   for (let row = 0; row < height; row++) {
+    const rowOffset = row * width;
     let column = 0;
     while (column < width) {
-      const key = keyOf(row * width + column);
-      let end = column + 1;
-      while (end < width && keyOf(row * width + end) === key) end++;
-      if (key !== null) {
-        if (!runs.has(key)) runs.set(key, []);
-        runs.get(key).push([left + column, top + row, end - column]);
+      if (!mask[rowOffset + column]) {
+        column++;
+        continue;
       }
+      let end = column + 1;
+      while (end < width && mask[rowOffset + end]) end++;
+      runs.push([left + column, top + row, end - column]);
       column = end;
     }
   }
   return runs;
 }
 
-// A path of runs at (left, top) for each color of RGBA pixels, of those alone that `shown` takes.
-function colorPaths({width, height, data}, left, top, shown) {
-  const colors = pictureRuns(width, height, left, top, pixel => data[pixel * 4 + 3] && shown(pixel) ?
-    data[pixel * 4] << 16 | data[pixel * 4 + 1] << 8 | data[pixel * 4 + 2] : null);
-  return Array.from(colors, ([color, runs]) =>
-    `<path fill="#${color.toString(16).padStart(6, "0")}" d="${runPath(runs)}"/>`).join("");
+// Runs at (left, top) grouped by 24-bit RGB color for RGBA pixels, of those alone that the optional masks or `shown` take.
+function collectColorRuns({width, height, data}, left, top, after = null, before = null, shown = null) {
+  const colors = new Map();
+  const afterPixels = after?.pixels ?? null, beforePixels = before?.pixels ?? null;
+  for (let row = 0; row < height; row++) {
+    const rowOffset = row * width;
+    let column = 0;
+    while (column < width) {
+      const pixel = rowOffset + column, offset = pixel << 2;
+      if (!data[offset + 3] || (afterPixels !== null && !afterPixels[pixel]) ||
+          (beforePixels !== null && beforePixels[pixel]) || (shown !== null && !shown(pixel))) {
+        column++;
+        continue;
+      }
+      const color = (data[offset] << 16) | (data[offset + 1] << 8) | data[offset + 2];
+      let end = column + 1;
+      while (end < width) {
+        const nextPixel = rowOffset + end, nextOffset = nextPixel << 2;
+        if (!data[nextOffset + 3] ||
+            ((data[nextOffset] << 16) | (data[nextOffset + 1] << 8) | data[nextOffset + 2]) !== color ||
+            (afterPixels !== null && !afterPixels[nextPixel]) ||
+            (beforePixels !== null && beforePixels[nextPixel]) ||
+            (shown !== null && !shown(nextPixel))) break;
+        end++;
+      }
+      let runs = colors.get(color);
+      if (runs === undefined) colors.set(color, runs = []);
+      runs.push([left + column, top + row, end - column]);
+      column = end;
+    }
+  }
+  return colors;
+}
+
+// A path of runs at (left, top) for each color of RGBA pixels, of those alone that the optional masks or `shown` take.
+function colorPaths(picture, left, top, after = null, before = null, shown = null) {
+  let markup = "";
+  for (const [color, runs] of collectColorRuns(picture, left, top, after, before, shown)) {
+    markup += `<path fill="#${color.toString(16).padStart(6, "0")}" d="${runPath(runs)}"/>`;
+  }
+  return markup;
+}
+
+function makeCanvas(doc) {
+  const host = doc?.mainDocument ?? doc;
+  if (host?.createElement) return host.createElement("canvas");
+  return doc?.createElementNS?.(XHTML, "canvas") ?? null;
+}
+
+function canBlitCanvases(doc, places, data) {
+  if (data?.dataset?.render === "svg" || !doc?.createElementNS || !places?.length) return false;
+  for (const place of places) if (!place?.ownerSVGElement || !place.parentNode) return false;
+  const probe = makeCanvas(doc);
+  const context = probe?.getContext?.("2d");
+  return Boolean(context?.createImageData && context?.putImageData);
+}
+
+// Blits a direct RGBA surface `{width, height, data}` onto a 2D `<canvas>`, reusing `state.imageData` when the
+// frame dimensions match.
+export function blitSurfaceToCanvas(canvas, surface, state = null) {
+  const {width, height, data} = surface;
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  if (width <= 0 || height <= 0) return state;
+  const context = state?.context ?? canvas.getContext("2d");
+  let imageData = state?.imageData ?? null;
+  if (!imageData || imageData.width !== width || imageData.height !== height) {
+    imageData = context.createImageData(width, height);
+  }
+  imageData.data.set(data);
+  context.putImageData(imageData, 0, 0);
+  if (state) state.imageData = imageData;
+  return state ?? {context, imageData};
 }
 
 // A picture of drawBallModel as SVG, moved by (dx, dy): a path of runs for each color, then each iris as a circle in a
@@ -138,11 +259,11 @@ export function pictureMarkup(picture, {dx = 0, dy = 0, clipId = "live-eye", loo
   const {bounds, width, height} = picture, left = bounds[0] + dx, top = bounds[1] + dy;
   const over = overId === null ? null : picture.over ?? null;
   const part = (after, before) => {
-    let markup = colorPaths(picture, left, top, pixel => (!after || after.pixels[pixel]) && !before?.pixels[pixel]);
+    let markup = colorPaths(picture, left, top, after, before);
     for (const iris of picture.irises) {
       if ((after && !after.eyes.includes(iris.eye)) || before?.eyes.includes(iris.eye)) continue;
       const id = `${clipId}-${iris.eye}`, [x, y] = lookAtUser ? [iris.eyeX, iris.eyeY] : [iris.x, iris.y];
-      const clip = pictureRuns(width, height, left, top, pixel => iris.clip[pixel] ? 1 : null).get(1) ?? [];
+      const clip = maskRuns(iris.clip, width, height, left, top);
       // An iris with a ring carries its width: the circle's stroke, which lies inside the iris's half-width
       // (tools/babyz/pose_lines.py room_primitives).
       const ring = iris.ring ? ` stroke="${iris.ringColor}" stroke-width="${iris.ring}"` : "";
@@ -205,19 +326,47 @@ export function unpackLayer(text) {
 // angles, which no layer changes, and its place kept in 16-bit words (VA 0x4876f4-0x4877ff, 0x4864e5-0x48669e).
 // `form.layers` holds each pair's moves, unpacked the first time they are asked for and kept, and a pair it does not
 // hold adds nothing. The frame's own records are left as they are.
+const offsetScratch = new Int32Array(3);
+const isOffsetWord = value => typeof value === "number" && Number.isInteger(value) && value >= -65535 && value <= 65535;
+const isAngleByte = value => typeof value === "number" && (value << 24 >> 24) === value;
+
+function addRotatedRecord(record, dx, dy, dz) {
+  if (Array.isArray(record) && record.length === 6 && isOffsetWord(dx) && isOffsetWord(dy) && isOffsetWord(dz) &&
+      isAngleByte(record[3]) && isAngleByte(record[4]) && isAngleByte(record[5])) {
+    offsetScratch[0] = dx;
+    offsetScratch[1] = dy;
+    offsetScratch[2] = dz;
+    rotateNativeAddedOffsetInPlace(offsetScratch, record[3], record[4], record[5]);
+    return [short(record[0] + offsetScratch[0]), short(record[1] + offsetScratch[1]), short(record[2] + offsetScratch[2]),
+            record[3], record[4], record[5]];
+  }
+  const turned = rotateRawOffset([dx, dy, dz], record.slice(3));
+  return record.map((value, axis) => axis < 3 ? short(value + turned[axis]) : value);
+}
+
 function layeredRecords(form, records, layers) {
-  const layered = records.slice();
-  for (const pair of layers) {
-    if (typeof form.layers?.[pair] === "string") form.layers[pair] = unpackLayer(form.layers[pair]);
-    for (const [ball, ...move] of form.layers?.[pair] ?? []) {
-      const record = layered[ball], turned = rotateRawOffset(move, record.slice(3));
-      layered[ball] = record.map((value, axis) => axis < 3 ? short(value + turned[axis]) : value);
+  let layered = records;
+  const formLayers = form.layers;
+  if (!formLayers) return layered;
+  for (let i = 0; i < layers.length; i++) {
+    const pair = layers[i];
+    if (!pair) continue;
+    let entry = formLayers[pair];
+    if (entry == null) continue;
+    if (typeof entry === "string") entry = formLayers[pair] = unpackLayer(entry);
+    if (!entry.length) continue;
+    if (layered === records) layered = records.slice();
+    for (let m = 0; m < entry.length; m++) {
+      const move = entry[m], ball = move[0];
+      layered[ball] = addRotatedRecord(layered[ball], move[1], move[2], move[3]);
     }
   }
   return layered;
 }
 
-function attachedRecord(records, [parent, ...offset]) {
+function attachedRecord(records, place) {
+  if (place.length === 4) return addRotatedRecord(records[place[0]], place[1], place[2], place[3]);
+  const [parent, ...offset] = place;
   const record = records[parent], turned = rotateRawOffset(offset, record.slice(3));
   return record.map((value, axis) => axis < 3 ? short(value + turned[axis]) : value);
 }
@@ -230,7 +379,9 @@ function savedFace(projection, branch, saved, form) {
   if (!geometry || (!saved.moves && !saved.project)) return;
   const {indices, percentages} = geometry;
   const initial = percentages[branch];
-  const moves = saved.moves?.every(([ball]) => indices.indexOf(ball) > 0) ? saved.moves : geometry.moves;
+  // The fixed projection anchor supplies angles but cannot itself move.
+  const moves = saved.moves?.every(row => indices.indexOf(row[0]) > 0 &&
+    (row.length === 4 || indices.includes(row[4]))) ? saved.moves : geometry.moves;
   // A projection onto an added ball has no effect on the base skeleton.
   const valid = saved.project?.every(([a, b]) => a >= 0 && a < form.balls.length && b >= 0 && b < form.balls.length);
   const rows = valid && saved.project.filter(([, ball]) => ball < form.baseBallCount);
@@ -238,18 +389,22 @@ function savedFace(projection, branch, saved, form) {
   const scale = anchor === indices[0] && target === projection.ball && percent >= 50 && percent <= 150 ?
     percent : initial;
   if (scale === initial && moves.length === geometry.moves.length &&
-      moves.every((row, i) => row.every((v, j) => v === geometry.moves[i][j]))) return;
+      moves.every((row, i) => row.length === geometry.moves[i].length &&
+        row.every((v, j) => v === geometry.moves[i][j]))) return;
   return {geometry, moves, target: projection.ball, scale};
 }
 
 function facePoints({geometry, moves, target, scale}, number) {
-  const {indices, frames} = geometry, records = unpackFrame(frames[number], indices.length);
+  const {indices, frames} = geometry, rawRecords = frames[number];
+  const records = Array.isArray(rawRecords) ? rawRecords : unpackFrame(rawRecords, indices.length);
   const points = {};
   for (let i = 1; i < indices.length; i++) points[indices[i]] = records[i].slice(0, 3);
-  for (const [ball, ...offset] of moves) {
-    const record = records[indices.indexOf(ball)];
-    const delta = rotateRawOffset(offset, record.slice(3));
-    points[ball] = delta.map((v, i) => short(record[i] + v));
+  // MoveBallz (0x4803ec) turns each offset by its reference and accumulates
+  // signed-short changes to the target before any projection.
+  for (const [ball, x, y, z, reference = ball] of moves) {
+    const record = records[indices.indexOf(reference)];
+    const delta = rotateRawOffset([x, y, z], record.slice(3));
+    points[ball] = delta.map((v, i) => short(points[ball][i] + v));
   }
   // MoveBallz then ProjectBallz. Division truncates toward zero on each axis.
   points[target] = points[target].map((v, i) => {
@@ -318,9 +473,31 @@ function adoptionDetails(form, details, textures, draw) {
     textures: form.textures.concat(details.textures.map(slot => textures[choose(slot)]))};
 }
 
+// XTexture::CreateRemap (0x4fc0d7) uses the fill's shade to select a row at 0x789364.
+const TEXTURE_SHADES = [
+  [0, 1, 1, 2, 2, 3, 3, 4, 4, 5], [0, 1, 1, 2, 3, 3, 4, 5, 5, 6],
+  [0, 1, 2, 2, 3, 4, 5, 6, 6, 7], [0, 1, 2, 3, 4, 5, 5, 6, 7, 8],
+  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [1, 2, 3, 4, 5, 5, 6, 7, 8, 9],
+  [2, 3, 4, 4, 5, 6, 7, 7, 8, 9], [3, 4, 4, 5, 6, 6, 7, 8, 8, 9],
+  [4, 5, 5, 6, 6, 7, 7, 8, 8, 9], [5, 5, 6, 6, 7, 7, 8, 8, 9, 9],
+];
+
+function remappedTexture(texture, mode, fill) {
+  const base = fill - fill % 10;
+  // GetTextureOffset (0x418930) shifts only the first ten indices for a partial remap.
+  const colors = texture.colors.map(value => {
+    if (value < 0) return value;
+    if (mode >= 2) return value < 10 ? base + value : value;
+    if (value >= 10 && value <= 229) return base + TEXTURE_SHADES[fill % 10][value % 10];
+    return (value + base - 10) & 255;
+  });
+  return {...texture, colors};
+}
+
 // The house carries a single animation. The adoption forms share its frame angles and size changes,
 // with their own materials, attached balls and projected positions (tools/babyz/baby_model.py).
 export function houseAppearance(source, name, saved, seed) {
+  if (!source?.frames) return null;
   if (!source.appearances) return source;
   const {appearances, ...stock} = source;
   if (!Object.hasOwn(appearances.forms, name)) return stock;
@@ -334,13 +511,23 @@ export function houseAppearance(source, name, saved, seed) {
   let placement;
   let {form, lids, garmentSizes} = choice;
   if (choice.details && draw) form = adoptionDetails(form, choice.details, appearances.textures, draw);
-  // Match slots only to converted stock tiles. An unknown texture leaves
-  // the seeded material in place. Never look up a path from a save.
+  // Match only converted stock tiles. CleanupTextureInfo (0x4b879e) clears
+  // a missing bitmap on balls and paint alike. Keep unsupported rows separate.
+  const remapped = new Map();
   function savedTexture(textures, slot, fill) {
     if (slot < 0 || fill < 10 || fill > 229) return null;
-    const tile = appearances.textureNames?.indexOf(saved.textureNames?.[slot]) ?? -1;
-    if (tile < 0) return -1;
-    const entry = appearances.textures[tile], index = textures.indexOf(entry);
+    const name = saved.textureNames?.[slot];
+    if (!name) return -1;
+    const tile = appearances.textureNames?.indexOf(name) ?? -1;
+    if (tile < 0) return null;
+    let entry = appearances.textures[tile];
+    const mode = saved.textureModes?.[slot];
+    if (mode) {
+      const key = tile + ":" + mode + ":" + fill;
+      if (!remapped.has(key)) remapped.set(key, remappedTexture(entry, mode, fill));
+      entry = remapped.get(key);
+    }
+    const index = textures.indexOf(entry);
     return index < 0 ? textures.push(entry) - 1 : index;
   }
   const materials = saved?.balls?.length === form.baseBallCount && saved.balls;
@@ -378,46 +565,97 @@ export function houseAppearance(source, name, saved, seed) {
   }
   // Use the seeded form's attachment order. Its hidden landing, mouth and
   // tear anchors control play and must never move with a cosmetic edit.
-  if (saved?.added && saved.added.length === form.balls.length - form.baseBallCount) {
+  const sameForm = saved && (!saved.form || saved.form === name) && (!saved.balls || materials);
+  const fixed = form.balls.length - form.baseBallCount;
+  // The same number can name a different attachment on another hairstyle.
+  function sameBall(index, count = form.balls.length) {
+    if (index < form.baseBallCount) return true;
+    const offset = index - form.baseBallCount;
+    return index < count && saved.added?.length === count - form.baseBallCount &&
+      form.attached[index]?.[0] === saved.added[offset][0];
+  }
+  function validOmissions(count) {
+    return saved.omissions?.every(index => index !== headBall && index < count &&
+      (!form.balls[index]?.shown || sameBall(index, count)));
+  }
+  function extendsStyle(rows) {
+    return sameForm && rows.length > fixed && form.addedGroups.every((group, i) => {
+      const attachment = form.attached[form.baseBallCount + i];
+      return group === rows[i][12] && (!attachment || rows[i][0] === attachment[0]);
+    });
+  }
+  let attachmentAreas;
+  if (saved?.added && (saved.added.length === fixed || extendsStyle(saved.added))) {
+    // InitBabySprite sets group 1 to 100 (0x5837d0). It includes the hidden landing
+    // point and the first tooth. All stock forms omit both ends of that line.
+    const omissions = sameForm && validOmissions(form.baseBallCount + saved.added.length);
     const attached = {...form.attached}, balls = form.balls.slice(), textures = [...(form.textures ?? [])];
+    const addedGroups = form.addedGroups.slice(), areas = new Map();
     for (const [offset, row] of saved.added.entries()) {
       const index = form.baseBallCount + offset;
-      const [parent, x, y, z, fill, outlineColor, , fuzz, , outline, diameter, , group, slot, reference = -1] = row;
-      if (!balls[index].shown || group !== 0 || form.addedGroups[offset] !== 0 ||
-          attached[index]?.[0] !== parent || reference !== -1 || diameter < 1 || diameter > 100 ||
+      // ReallyLoadLinezFile initializes an omitted texture to -1 (0x4bca6e).
+      const [parent, x, y, z, fill, outlineColor, , fuzz, , outline, diameter, area, group, slot = -1, reference = -1] = row;
+      const tooth = group === 1 && addedGroups[offset] === 1 && (index === 124 || index === 125) &&
+        parent === 112 && form.baseBallCount === 120 && omissions && !saved.omissions.includes(index);
+      if (group !== 0 && !tooth) continue;
+      if (offset < fixed && !tooth) {
+        if (!balls[index].shown || addedGroups[offset] !== 0 || attached[index]?.[0] !== parent) continue;
+      } else if (parent < 0 || parent >= form.baseBallCount) break;
+      const relative = reference >= 0 && reference < form.baseBallCount && group === 0 && !saved.fixedAttachmentSizes;
+      if ((!relative && reference !== -1) || diameter < (relative ? -100 : 1) || diameter > 100 || area < 0 || area > 20 ||
           Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) > 256 || fill < 0 || fill > 255 ||
           outlineColor < -1 || outlineColor > 255 || fuzz < -1 || fuzz > 8 || outline < -2 || outline > 3 ||
           slot < -1 || slot >= 256) continue;
       const texture = savedTexture(textures, slot, fill);
       if (texture === -1) continue;
+      if (offset >= fixed) {
+        if (offset !== addedGroups.length) break;
+        addedGroups.push(0);
+      }
+      areas.set(index, area);
       attached[index] = [parent, x, y, z];
-      balls[index] = {...balls[index], diameter, fill, outlineColor, fuzz, outline, texture};
+      balls[index] = {...balls[index], shown: true, diameter, fill, outlineColor, fuzz, outline, texture};
+      if (relative) balls[index].sizeReference = reference;
+      else delete balls[index].sizeReference;
     }
-    form = {...form, balls, attached, textures};
+    // Lines and omissions address absolute indices. Never compact a partial extension.
+    if (addedGroups.length === saved.added.length) {
+      form = {...form, balls, attached, textures, addedGroups};
+      if (form.head && areas.size) attachmentAreas = areas;
+    }
   }
   const originalScales = form.scales ?? stock.scales;
   // Resolve endpoints on this hairstyle before clothing adds any new balls.
-  if (saved && (!saved.form || saved.form === name) && (!saved.balls || materials)) {
+  if (sameForm) {
+    // FirstTimeBallMods (0x47ff3c) scales the BHD diameters alone. Apply the
+    // difference to the form and garment anchors before frame and weight changes.
+    if (saved.enlargement && appearances.baseSizes) {
+      const balls = form.balls.slice();
+      garmentSizes = {...garmentSizes};
+      for (const [area, percent] of Object.entries(saved.enlargement)) {
+        for (const i of (area === "head" ? form.head?.balls : appearances.feet) ?? []) {
+          if (i >= form.baseBallCount) continue;
+          const size = appearances.baseSizes[i];
+          const delta = Math.trunc(size * percent / 100) - size;
+          balls[i] = {...balls[i], diameter: balls[i].diameter + delta};
+          if (Object.hasOwn(garmentSizes, i)) garmentSizes[i] += delta;
+        }
+      }
+      form = {...form, balls};
+    }
     placement = savedFace(projection, branch, saved, form);
     if (saved.scales && (saved.scales.points !== originalScales.points || saved.scales.balls !== originalScales.balls)) {
       form = {...form, scales: saved.scales};
     }
     if (saved.headLimits && form.head) form = {...form, head: {...form.head, ...saved.headLimits}};
+    if (saved.fixedTextures) form = {...form, fixedTextures: saved.fixedTextures};
     if (saved.drawSmallBalls !== undefined) form = {...form, drawSmallBalls: saved.drawSmallBalls};
     if (saved.drawLinesBeforeBalls !== undefined) form = {...form, drawLinesBeforeBalls: saved.drawLinesBeforeBalls};
     const count = form.balls.length;
-    // The same number can name a different attachment on another hairstyle.
-    function sameBall(index) {
-      if (index < form.baseBallCount) return true;
-      const offset = index - form.baseBallCount;
-      return index < count && saved.added?.length === count - form.baseBallCount &&
-        form.attached[index]?.[0] === saved.added[offset][0];
-    }
     if (saved.thinFat?.every(([index]) => sameBall(index))) form = {...form, thinFat: saved.thinFat};
     // Omission leaves the attachment in the pose. Keep stock anchors hidden and
     // require a visible head so even a malformed list cannot erase the frame.
-    if (saved.omissions?.every(index => index !== headBall && index < count &&
-        (!form.balls[index].shown || sameBall(index)))) {
+    if (validOmissions(count)) {
       const hidden = new Set(saved.omissions);
       const balls = form.balls.map((ball, i) => ball.shown && hidden.has(i) ? {...ball, shown: false} : ball);
       const tears = (form.tears ?? stock.tears).filter(i => !hidden.has(i));
@@ -428,6 +666,14 @@ export function houseAppearance(source, name, saved, seed) {
     }
     if (saved.lines && (!saved.added || saved.added.length === count - form.baseBallCount) &&
         saved.lines.every(({start, end}) => start < count && end < count)) form = {...form, lines: saved.lines};
+    if (saved.polygons?.every(({vertices}) => vertices.every(i => i < form.baseBallCount))) {
+      form = {...form, polygons: saved.polygons};
+    }
+    if (saved.eyes?.every(({eye, iris}) => eye < form.baseBallCount && iris < form.baseBallCount)) {
+      form = {...form, eyes: saved.eyes};
+      lids = {...lids, left: saved.eyes[1].eye};
+    }
+    if (attachmentAreas) form = savedAttachmentTurns(form, attachmentAreas);
     if (saved.eyelashes === null || saved.eyelashes?.brows.every(side => side.every(ball => ball < count))) {
       form = {...form, eyelashes: saved.eyelashes};
     }
@@ -457,21 +703,36 @@ export function houseAppearance(source, name, saved, seed) {
     }
     if (spots.length + paintBalls.length === saved.paint.length) form = {...form, paintBalls, spots, textures};
   }
+  // CalcAfterTilt reads key ball 12. A negative reference leaves only the actor's turn.
+  const tilt = form.actorTilt ?? stock.actorTilt;
+  if (sameForm && tilt && saved.tiltBall >= -1 && saved.tiltBall < form.baseBallCount) {
+    form = {...form, actorTilt: {...tilt, referenceBall: saved.tiltBall}};
+  }
+  // Read the skin after changed colors, without redirecting the head's gameplay anchors.
+  if (sameForm && saved.lidSkinBall >= 0 && saved.lidSkinBall < form.baseBallCount) {
+    lids = {...lids, skin: stock.palette[form.balls[saved.lidSkinBall].fill]};
+  }
   if (saved?.lid !== undefined) lids = {...lids, upper: stock.palette[saved.lid]};
-  const frames = {};
-  for (const [number, entry] of Object.entries(stock.frames)) {
-    const frame = frames[number] = {frame: entry.frame};
+  const mapAppearanceFrame = (number, entry) => {
+    const frame = {frame: entry.frame};
     const point = patch?.positions[number];
     if (point) frame.positions = {...appearances.positions[number], [projection.ball]: point};
     else if (appearances.positions[number]) frame.positions = appearances.positions[number];
     // Added balls have the selected form's own sizes, including when CU had more of them.
     if (entry.diameters) frame.diameters = entry.diameters.slice(0, form.baseBallCount).map((size, ball) =>
       size - stock.balls[ball].diameter + form.balls[ball].diameter);
-  }
+    return frame;
+  };
+  const frames = typeof stock.frames?.[LAZY_FRAMES] === "function"
+    ? stock.frames[LAZY_FRAMES]((entry, number) => mapAppearanceFrame(number, entry))
+    : Object.fromEntries(Object.entries(stock.frames).map(([number, entry]) =>
+        [number, mapAppearanceFrame(number, entry)]));
   const clothing = stock.clothing && {...stock.clothing, garments: {...stock.clothing.garments}};
   for (const [item, garment] of Object.entries(clothing?.garments ?? {})) {
     if (!garment.added) continue;
     const fitted = clothing.garments[item] = {...garment, size: garmentSizes[garment.parent]};
+    const adjustment = sameForm && saved.form === name && saved.clothingAdjustments?.[garment.kind];
+    if (adjustment) fitted.adjustment = adjustment;
     // The packed factors are relative to the baby's scales (baby_model.py clothing_form).
     if (garment.scales && form.scales && form.scales !== originalScales) {
       const [points, balls, base] = garment.scales;
@@ -479,7 +740,11 @@ export function houseAppearance(source, name, saved, seed) {
                        balls * originalScales.balls / form.scales.balls, base];
     }
   }
-  const layers = {...appearances.layers, ...patch?.layers};
+  const layers = typeof patch?.layers?.[LAZY_LAYERS] === "function"
+    ? patch.layers[LAZY_LAYERS]()
+    : typeof appearances.layers?.[LAZY_LAYERS] === "function"
+      ? appearances.layers[LAZY_LAYERS](patch?.layers)
+      : {...appearances.layers, ...patch?.layers};
   if (placement) {
     adjustFaceLayers(layers, placement);
     form = {...form, placement};
@@ -488,17 +753,23 @@ export function houseAppearance(source, name, saved, seed) {
   return {...stock, ...form, frames, clothing, lidColors: lids, layers, landingBall: appearances.landingBall};
 }
 
+// The first read unpacks the frame. Face placement and layers leave the base balls' angles intact.
+function frameEntry(form, number) {
+  const entry = form.frames[number];
+  if (!entry) throw new Error(`The baby's live form holds no frame ${number}.`);
+  if (typeof entry.frame === "string") entry.frame = unpackFrame(entry.frame, form.baseBallCount);
+  return entry;
+}
+
 // One frame of the baby's form as a model to draw, turned by `yaw`, the rotation fudger's value in 256ths of a turn,
-// with the layers `layers` added (layeredRecords) and with the tears where TEARS is among them. A packed frame is
-// unpacked the first time it is asked for and kept. GetCartesianCoordinates gives an added ball the record of its base
+// with the layers `layers` added (layeredRecords) and with the tears where TEARS is among them.
+// GetCartesianCoordinates gives an added ball the record of its base
 // ball, as the layers leave it, and adds the ball's own offset turned by that record's angles
 // (VA 0x487a51-0x487b07): `form.attached` names both. It parks the balls of a group at level 0 (VA 0x487a00-0x487a1f),
 // the tears' while they are not up, and a ball without a place here is parked too. `headTurn` turns the head of a form
 // that names one, as [yaw, pitch, roll] (headTurns in web/babyz/ball-model-drawing.mjs).
 function babyFrameModel(form, number, yaw, layers = "", headTurn = null) {
-  const entry = form.frames[number], names = layers.split(" "), tears = names.includes(TEARS) ? form.tears : [];
-  if (!entry) throw new Error(`The baby's live form holds no frame ${number}.`);
-  if (typeof entry.frame === "string") entry.frame = unpackFrame(entry.frame, form.baseBallCount);
+  const entry = frameEntry(form, number), names = layers.split(" "), tears = names.includes(TEARS) ? form.tears : [];
   if (form.placement && !entry.placed) {
     entry.positions = {...entry.positions, ...facePoints(form.placement, number)};
     entry.placed = true;
@@ -536,6 +807,38 @@ export function drawBabyFrame(form, number, depthOrder = null, yaw = 0, overBall
   return drawBallModel(model, depthOrder ?? babyDepthOrder(form), overBall, inPlace);
 }
 
+// A portrait and the Back Yard visitor draw the gaze into the picture itself. Use the same eye
+// clips as the live overlay so nearer balls and the outline still cover the irises and lids.
+function paintEyes(picture, frame, gaze, actor) {
+  const {width, data, irises, bounds: [left, top]} = picture, {lidColors: colors, lids} = frame;
+  const pixels = new Uint32Array(data.buffer);
+  const turn = frame.yaw + (frame.headTurn?.[0] ?? 0);
+  const [up, across] = eyeBasis(frame, actor);
+  for (const eye of irises) {
+    const {half, eyeX, eyeY, clip} = eye;
+    const drawn = drawnEyes({half, left: eye.eye === Number(colors.left), up, across, turn,
+                             iris: keptIris(gaze(eye.from), half)}, lids);
+    const overlay = drawEye(half, {...eye, x: drawn.iris[0], y: drawn.iris[1]},
+      [[colors.skin, drawn.lids.lower], [colors.upper, drawn.lids.upper], [colors.skin, drawn.lids.side]]);
+    const ink = new Uint32Array(overlay.data.buffer);
+    for (let y = 0; y < overlay.height; y++) {
+      const row = (eyeY - top - half + y) * width + eyeX - left - half;
+      for (let x = 0; x < overlay.width; x++) {
+        const i = y * overlay.width + x;
+        if (clip[row + x] && overlay.data[i * 4 + 3]) pixels[row + x] = ink[i];
+      }
+    }
+  }
+  picture.irises = []; // pictureMarkup must not draw the SVG circles over the lids.
+}
+
+export function drawGazingFrame(form, number, depthOrder, yaw, head, lids, gaze) {
+  const frame = babyFrameModel({...form, lids}, number, yaw, "", head);
+  const picture = drawBallModel(frame, depthOrder ?? babyDepthOrder(form));
+  if (frame.lidColors?.skin && frame.lidColors.upper && picture.irises.length) paintEyes(picture, frame, gaze);
+  return picture;
+}
+
 // The data of a frame's group that depends on where its balls lie, relative to the form's origin, as
 // tools/babyz/pose_preview.py entry_pose_view writes it for a prepared group. Drawn balls are deepest first in the
 // displayed order, or sorted from ball order for a pose read ahead of time. Each gives [ball, x, y, half-width].
@@ -544,33 +847,46 @@ export function drawBabyFrame(form, number, depthOrder = null, yaw = 0, overBall
 // attribute comes with the rectangle's height. With `layers` and `headTurn` the balls lie where those leave them
 // (babyFrameModel), as the original measures them. For two eyes the eyelids follow the up and across directions
 // of their average basis, each component truncated as DrawEyeball truncates it (Babyz.exe VA 0x48e3ba).
-export function liveFrameAttributes(form, number, ballPoints = {}, yaw = 0, layers = "", headTurn = null,
-                                    drawnOrder = null) {
-  const model = babyFrameModel(form, number, yaw, layers, headTurn), [cx, cy] = form.origin;
-  const {actor, points, halves} = projectBallModel(model);
+function frameAttributesFromProjected(model, projected, [cx, cy], ballPoints, drawnOrder) {
+  const {actor, points, halves} = projected;
   const order = drawnOrder ?? stepNativeDepthOrder(createNativeDepthOrder(model.balls.length), {
     depths: points.map(point => point[2]), headBall: -1, eyeBalls: [-1, -1], mouthBalls: [-1, -1, -1, -1], threshold: 0
   });
-  const drawn = order.filter(index => model.balls[index].shown && halves[index] > 0);
   let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
-  for (const index of drawn) {
-    const [x, y] = points[index], half = halves[index];
-    [left, top] = [Math.min(left, x - half), Math.min(top, y - half)];
-    [right, bottom] = [Math.max(right, x + half), Math.max(bottom, y + half)];
+  const hitBalls = [];
+  for (let i = 0; i < order.length; i++) {
+    const index = order[i], half = halves[index];
+    if (!model.balls[index].shown || half <= 0) continue;
+    const [x, y] = points[index];
+    if (x - half < left) left = x - half;
+    if (y - half < top) top = y - half;
+    if (x + half > right) right = x + half;
+    if (y + half > bottom) bottom = y + half;
+    hitBalls.push([index, x - cx, y - cy, half]);
   }
-  [left, top, right, bottom] = [left - 5, top - 5, right + 5, bottom + 5];
+  left -= 5;
+  top -= 5;
+  right += 5;
+  bottom += 5;
   const attributes = {
-    "data-hit-balls": JSON.stringify(drawn.map(index => [index, points[index][0] - cx, points[index][1] - cy,
-                                                         halves[index]])),
+    "data-hit-balls": JSON.stringify(hitBalls),
     "data-hold-center": `${Math.trunc((left + right) / 2) - cx},${Math.trunc((top + bottom) / 2) - cy}`};
   for (const [name, ball] of Object.entries(ballPoints)) {
-    attributes[name] = [ball].flat().map(index => `${points[index][0] - cx},${points[index][1] - cy}`).join(" ");
+    attributes[name] = Array.isArray(ball)
+      ? ball.map(index => `${points[index][0] - cx},${points[index][1] - cy}`).join(" ")
+      : `${points[ball][0] - cx},${points[ball][1] - cy}`;
     if (name === "data-landing-ball") attributes["data-frame-height"] = String(bottom - top);
     if (name === "data-hand-ball") attributes["data-hand-angles"] = model.frame[ball].slice(3).join(",");
   }
   const basis = eyeBasis(model, actor);
   if (basis) attributes["data-eye-basis"] = basis.join(" ");
   return attributes;
+}
+
+export function liveFrameAttributes(form, number, ballPoints = {}, yaw = 0, layers = "", headTurn = null,
+                                    drawnOrder = null) {
+  const model = babyFrameModel(form, number, yaw, layers, headTurn);
+  return frameAttributesFromProjected(model, projectBallModel(model), form.origin, ballPoints, drawnOrder);
 }
 
 // Where a 3D toy that shows the frame `next` lies when it showed the rectangle `shown`, both about the toy's place.
@@ -607,11 +923,15 @@ export function turnedPlace(shown, next, moving, at, room) {
 // (VA 0x4e5b6b), so a new roll, `toRoll` after `fromRoll`, moves the origin as a new turn does.
 export function turnShift(form, number, fromYaw, toYaw, next = number, layers = "", headTurn = null,
                           fromRoll = form.roll, toRoll = fromRoll) {
-  if (fromYaw === toYaw && next === number && fromRoll === toRoll) return [0, 0];
-  const before = projectBallModel(babyFrameModel({...form, roll: fromRoll}, number, fromYaw, layers, headTurn)).bounds;
-  const tilt = afterTilt(babyFrameModel(form, next, toYaw));
-  const after = projectBallModel(
-    {...babyFrameModel({...form, roll: toRoll}, number, toYaw, layers, headTurn), tilt}).bounds;
+  const sameFacing = fromYaw === toYaw && fromRoll === toRoll;
+  if (sameFacing && (next === number || !(form.actorTilt?.referenceBall >= 0))) return [0, 0];
+  // The facer can tilt between poses even at a fixed yaw. Check its angles before projecting either rectangle.
+  const tiltAt = (pose, yaw) => afterTilt({actorTilt: form.actorTilt, frame: frameEntry(form, pose).frame, yaw});
+  const tilt = tiltAt(next, toYaw);
+  if (sameFacing && tiltAt(number, fromYaw) === tilt) return [0, 0];
+  const previous = babyFrameModel(form, number, fromYaw, layers, headTurn);
+  const before = projectBallModel({...previous, roll: fromRoll}).bounds;
+  const after = projectBallModel({...previous, yaw: toYaw, roll: toRoll, tilt}).bounds;
   return [before[0] - after[0], before[1] - after[1]];
 }
 
@@ -695,6 +1015,7 @@ function makeLiveGroups(doc, form) {
 // A certificate draws the last sitting frame of action 2. Project just that frame so reviewing
 // a different appearance never unpacks the active baby's animation or changes its wardrobe.
 export function adoptionPortrait(model, number, {appearance, seed, outfit, fatness}) {
+  if (!model?.frames?.[number]) return null;
   const single = {...model, frames: {[number]: {...model.frames[number]}}};
   const form = houseAppearance(single, appearance, null, seed);
   const wardrobe = form.clothing && createWardrobe(form.clothing, form.balls.length);
@@ -703,14 +1024,22 @@ export function adoptionPortrait(model, number, {appearance, seed, outfit, fatne
     wardrobe.need();
   }
   const baby = sizedBody(dressedForm(form, wardrobe?.state().worn), bodyLevel(fatness));
-  // Use the same level lids as the first live frame, independent of the current baby's blink.
-  return drawBabyFrame({...baby, lids: createEyes(() => 0).lids}, number);
+  // Look at the player with the first live frame's level lids, independent of the current baby's blink.
+  return drawGazingFrame(baby, number, null, 0, null, createEyes(() => 0).lids, () => [0, 0]);
 }
 
-// BabySprite::CreateHeadShot (0x588b3c) uses BABYMASTER's [Head Shot] pose. Work on a private frame
+const STOCK_HEAD_SHOT = {
+  number: 1123, yaw: -43, roll: 0, tilt: -1, head: [43, 7, 0],
+  lids: {leftClosure: 32, rightClosure: 32, leftSlant: 26, rightSlant: 26}, iris: [1, -2],
+};
+
+// BabySprite::CreateHeadShot (0x588b3c) uses the [Head Shot] pose. Work on a private frame
 // so taking a portrait cannot unpack or move the playing baby's frame or alter the clothes it wears.
 function headshotPixels(model, {appearance, seed, materials, outfit, fatness, spots} = {}) {
-  const entry = model?.frames?.[1123];
+  const saved = !materials?.form || materials.form === appearance ? materials?.headShot : null;
+  const shot = saved && model?.frames?.[saved.number] ? saved : STOCK_HEAD_SHOT;
+  const {number, yaw, head, lids} = shot;
+  const entry = model?.frames?.[number];
   if (!entry || !Array.isArray(model.palette) ||
       (appearance && !Object.hasOwn(model.appearances?.forms ?? {}, appearance))) return null;
   let palette;
@@ -719,7 +1048,7 @@ function headshotPixels(model, {appearance, seed, materials, outfit, fatness, sp
   } catch {
     return null;
   }
-  const single = {...model, frames: {1123: {...entry}}};
+  const single = {...model, frames: {[number]: {...entry}}};
   const form = houseAppearance(single, appearance, materials, seed);
   const colors = form.lidColors;
   if (!form.head || form.eyes?.length !== 2 || !colors?.skin || !colors.upper ||
@@ -728,35 +1057,16 @@ function headshotPixels(model, {appearance, seed, materials, outfit, fatness, sp
   if (outfit && (!wardrobe?.wear(outfit) || wardrobe.state().worn.length !== outfit.worn.length)) return null;
   if (!outfit) wardrobe?.need();
   const dressed = dressedForm(spottedForm(form, spots ?? ""), wardrobe?.state().worn);
-  const lids = {leftClosure: 32, rightClosure: 32, leftSlant: 26, rightSlant: 26};
-  const pose = {...sizedBody(dressed, bodyLevel(fatness)), lids, roll: 0, rotationYZ: -1, outline: true};
-  const frame = babyFrameModel(pose, 1123, -43, "", [43, 7, 0]);
-  const {actor, bounds: [left, top, right, bottom]} = projectBallModel(frame);
+  const pose = {...sizedBody(dressed, bodyLevel(fatness)), lids, roll: shot.roll, rotationYZ: shot.tilt, outline: true};
+  const frame = babyFrameModel(pose, number, yaw, "", head);
+  const projected = projectBallModel(frame);
+  const {actor, bounds: [left, top, right, bottom]} = projected;
   // A full room is already larger than the stock pose. Bound the work before allocating the frame's surfaces.
   if (!(right > left && bottom > top && right - left <= 1024 && bottom - top <= 768)) return null;
-  const {width, height, data, irises, outlineMask} = drawBallModel({...frame, keepOutlineMask: true},
-                                                                  babyDepthOrder(frame));
-  if (irises.length !== 2) return null;
-  const pixels = new Uint32Array(data.buffer);
-
-  // The live picture leaves the irises and lids to the gaze overlay. Keep its clipping mask so hair,
-  // lashes and the outline still cover the eyes. The head's turn cancels the body's turn for the lids.
-  const [up, across] = eyeBasis(frame, actor);
-  for (const eye of irises) {
-    const {half, eyeX, eyeY, clip} = eye;
-    const drawn = drawnEyes({half, left: eye.eye === Number(colors.left), up, across, turn: 0,
-                             iris: keptIris([1, -2], half)}, lids);
-    const overlay = drawEye(half, {...eye, x: drawn.iris[0], y: drawn.iris[1]},
-      [[colors.skin, drawn.lids.lower], [colors.upper, drawn.lids.upper], [colors.skin, drawn.lids.side]]);
-    const ink = new Uint32Array(overlay.data.buffer);
-    for (let y = 0; y < overlay.height; y++) {
-      const row = (eyeY - top - half + y) * width + eyeX - left - half;
-      for (let x = 0; x < overlay.width; x++) {
-        const i = y * overlay.width + x;
-        if (clip[row + x] && overlay.data[i * 4 + 3]) pixels[row + x] = ink[i];
-      }
-    }
-  }
+  const picture = drawBallModel({...frame, keepOutlineMask: true}, babyDepthOrder(frame), null, false, projected);
+  if (picture.irises.length !== 2) return null;
+  paintEyes(picture, frame, () => shot.iris, actor);
+  const {width, height, data, outlineMask} = picture, pixels = new Uint32Array(data.buffer);
 
   // Snapshot centres a 200 by 150 rectangle on the frame's midpoint, truncating toward zero
   // (0x588cbf–0x588d7f). XDib stores just the DIB. The .baby writer supplies the length.
@@ -784,9 +1094,18 @@ export function babyHeadshot(model, options) {
 function houseModel(doc) {
   const main = doc.mainDocument ?? doc;
   const source = main.getElementById("baby-live");
-  if (!source?.textContent) return null;
+  if (!source?.liveForm && !source?.textContent) return null;
   const {model, lids} = liveSource(main, source);
   return {...model, lidColors: lids};
+}
+
+// Earlier downloads skipped material rows whose bitmaps were missing.
+// Reconstruct just those unsupported slots when checking the old picture.
+export function earlierPictureMaterials(doc, materials) {
+  if (!materials?.textureNames) return materials;
+  const stock = houseModel(doc)?.appearances?.textureNames ?? [];
+  if (!materials.textureNames.some(name => name && !stock.includes(name))) return materials;
+  return {...materials, textureNames: materials.textureNames.map(name => stock.includes(name) ? name : null)};
 }
 
 export function houseHeadshot(doc, options) {
@@ -806,17 +1125,22 @@ export function drawRosterPortrait(doc, canvas, options) {
 
 function showAdoptionPortraits(doc, base, choices) {
   const portraits = doc.getElementById("adoption-portraits");
+  if (!portraits) return;
+  const model = houseModel(doc);
   const number = base.model.groups?.findLast(([id]) => id.startsWith("planner-"))?.[1] ??
-    Number(base.first.dataset.liveFrame);
-  portraits.replaceChildren(...choices.map((choice, index) => {
-    const picture = adoptionPortrait(base.model, number, choice);
+    Number(base.first?.dataset?.liveFrame);
+  const previews = [];
+  for (const [index, choice] of choices.entries()) {
+    const picture = adoptionPortrait(model, number, choice);
+    if (!picture) continue;
     const [x, y] = picture.bounds;
     const preview = doc.createElementNS(SVG, "svg");
     preview.setAttribute("viewBox", [x, y, picture.width, picture.height].join(" "));
     preview.setAttribute("aria-hidden", "true");
     preview.innerHTML = pictureMarkup(picture, {clipId: "certificate-eye-" + index, lookAtUser: true});
-    return preview;
-  }));
+    previews.push(preview);
+  }
+  portraits.replaceChildren(...previews);
 }
 
 // Share the packed animation. Remember the entry, lids and script pivots before the first
@@ -825,7 +1149,7 @@ const liveSources = new WeakMap();
 function liveSource(doc, source) {
   if (!liveSources.has(source)) {
     liveSources.set(source, {
-      model: JSON.parse(source.textContent),
+      model: source.liveForm ?? JSON.parse(source.textContent),
       first: doc.getElementById("entry-reference-0")?.cloneNode?.(false),
       lids: {...doc.getElementById("baby-eyes")?.dataset},
       scripts: doc.getElementById("baby-scripts")?.dataset.scripts,
@@ -972,16 +1296,23 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
       group.innerHTML = pictureMarkup(drawBallModel({...models[group.dataset.liveModel], palette}));
     }
   }
-  const data = doc.getElementById("baby-live"), lidColors = doc.getElementById("baby-eyes")?.dataset;
+  const data = doc.getElementById("baby-live"), eyeData = doc.getElementById("baby-eyes");
+  const lidColors = eyeData?.dataset;
   if (!data && !lidColors) return;
   const base = data && liveSource(doc.mainDocument ?? doc, source ?? data);
-  let form = data && houseAppearance(base.model, data.dataset?.appearance, data.savedMaterials,
-                                     Number(data.dataset?.seed));
+  const hasLiveFrames = Boolean(base?.model?.frames);
+  let form = data && hasLiveFrames ? houseAppearance(base.model, data.dataset?.appearance, data.savedMaterials,
+                                                     Number(data.dataset?.seed)) : null;
   if (form) {
     // The default form has no projection of its own. Keep its unpacking cache private too.
     if (form.frames === base.model.frames) {
-      const frames = Object.fromEntries(Object.entries(form.frames).map(([id, frame]) => [id, {...frame}]));
-      form = {...form, frames, layers: {...form.layers}};
+      const frames = typeof form.frames?.[LAZY_FRAMES] === "function"
+        ? form.frames[LAZY_FRAMES](entry => ({...entry}))
+        : Object.fromEntries(Object.entries(form.frames).map(([id, frame]) => [id, {...frame}]));
+      const layers = typeof form.layers?.[LAZY_LAYERS] === "function"
+        ? form.layers[LAZY_LAYERS]()
+        : {...form.layers};
+      form = {...form, frames, layers};
     }
     if (prefix) {
       playmateFrames(doc, prefix, base, form);
@@ -997,6 +1328,11 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
     // The stock belly is also the pillow pivot. Other pages still need it for torso tracking.
     if (form.baseBallCount > 4 && form.ballPoints?.["data-pillow-ball"] !== 4) {
       form.ballPoints = {...form.ballPoints, "data-belly-ball": 4};
+    }
+    // ShedTears uses the two universal eye points even if a saved appearance
+    // omits the balls or shrinks them out of the hit list.
+    if (form.baseBallCount === 120) {
+      form.ballPoints = {...form.ballPoints, "data-eye-points": [35, 36]};
     }
     if (form.baseBallCount === 120 && form.ballPoints?.["data-hand-ball"] === 91) {
       form.ballPoints = {...form.ballPoints, "data-right-shoulder": 95};
@@ -1028,17 +1364,20 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
   });
   const look = createLook(form?.head);
   const gaze = doc.getElementById("pose-gaze"), shown = new Map();
+  const places = doc.querySelectorAll("#room-entry-pose, use[data-house-baby]");
+  const currentPlace = () => places.length === 1 ? places[0] : doc.getElementById("room-entry-pose");
+  const canvasMode = Boolean(form) && canBlitCanvases(doc, places, data);
   // The turns and the layers each group's data from the balls was last worked out with, and the baby's depth order.
   const written = new WeakMap();
   let depthOrder = null;
   // The baby's clothes, its form in them and how often they changed.
-  const wardrobe = form?.clothing && createWardrobe(form.clothing, form.balls.length,
-                                                    doc.getElementById("babyz-storage")?.dataset);
+  const storage = doc.getElementById("babyz-storage");
+  const wardrobe = form?.clothing && createWardrobe(form.clothing, form.balls.length, storage?.dataset);
   if (wardrobe) {
     if (data.dataset?.clothes) wardrobe.wear(JSON.parse(data.dataset.clothes));
     // A baby that arrives in a room without a diaper gets one, and the bubble suit's garments come off
     // (BabySprite::SwitchToNewEnvironment, VA 0x58e93a-0x58ea39, babyz/clothing.md#the-bath-on-the-pages).
-    wardrobe.need();
+    if (storage?.dataset.continuingVisit !== "true" || storage.dataset.room !== "Clothes Closet") wardrobe.need();
   }
   const care = doc.getElementById("baby-care") ?? doc.getElementById("babyz-storage");
   let level = bodyLevel(Number(care?.dataset?.fatness)), spots = "";
@@ -1054,7 +1393,8 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
   function redraw() {
     dressed = appearance();
     dressing++;
-    for (const place of Array.from(shown.keys())) show(place);
+    const place = currentPlace();
+    if (place) show(place);
   }
   const layersOf = place => place.getAttribute("data-layers") ?? "";
   // A frame of the high chair's names the ball the chair's tray is drawn after (data-tray-ball,
@@ -1065,7 +1405,281 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
   const markup = ({id, picture, held, tray}) => pictureMarkup(picture, {
     dx: -x, dy: -y, clipId: `live-eye-${id}`, lookAtUser: Boolean(gaze?.checked),
     overId: {[tray]: `${id}-over-tray`, [held]: `${id}-over-toy`}});
-  function write(group, turn, layers, head, roll, torsoTurn, armTurn, picture) {
+  const placeCanvases = new WeakMap();
+  const groupSkeletons = new WeakMap();
+  const snapshotSurfaces = new WeakMap();
+  const cloneWrapped = new WeakSet();
+  let cloningGroup = false;
+  function createCanvasSlot(kind) {
+    const layer = doc.createElementNS(SVG, "g");
+    layer.setAttribute("data-live-layer", kind);
+    layer.setAttribute("pointer-events", "none");
+    layer.setAttribute("display", "none");
+    const foreign = doc.createElementNS(SVG, "foreignObject");
+    foreign.setAttribute("pointer-events", "none");
+    foreign.setAttribute("overflow", "visible");
+    const canvas = makeCanvas(doc);
+    if (canvas.style) {
+      Object.assign(canvas.style, {
+        display: "block", width: "100%", height: "100%", margin: "0", padding: "0",
+        imageRendering: "pixelated", pointerEvents: "none",
+      });
+    }
+    canvas.setAttribute?.("style",
+      "display:block;width:100%;height:100%;margin:0;padding:0;image-rendering:pixelated;pointer-events:none");
+    if (foreign.append) foreign.append(canvas);
+    else foreign.appendChild(canvas);
+    if (layer.append) layer.append(foreign);
+    else layer.appendChild(foreign);
+    return {group: layer, foreign, canvas, context: canvas.getContext("2d"), imageData: null, box: "",
+            surface: null, shown: false};
+  }
+  function paintCanvasSlot(slot, surface) {
+    if (!surface || surface.width <= 0 || surface.height <= 0) {
+      slot.surface = null;
+      slot.shown = false;
+      if (slot.group.getAttribute("display") !== "none") slot.group.setAttribute("display", "none");
+      return;
+    }
+    if (slot.surface === surface && slot.shown) return;
+    slot.surface = surface;
+    const box = `${surface.x},${surface.y},${surface.width},${surface.height}`;
+    if (slot.box !== box) {
+      slot.box = box;
+      slot.foreign.setAttribute("x", String(surface.x));
+      slot.foreign.setAttribute("y", String(surface.y));
+      slot.foreign.setAttribute("width", String(surface.width));
+      slot.foreign.setAttribute("height", String(surface.height));
+    }
+    blitSurfaceToCanvas(slot.canvas, surface, slot);
+    slot.shown = true;
+  }
+  function syncSlotPlacement(slot, anchor) {
+    if (!slot) return;
+    const hidden = !slot.shown || !anchor || anchor.getAttribute("display") === "none";
+    if (hidden) {
+      if (slot.group.getAttribute("display") !== "none") slot.group.setAttribute("display", "none");
+      return;
+    }
+    if (slot.group.getAttribute("display") !== null) slot.group.removeAttribute("display");
+    const transform = anchor.getAttribute("transform");
+    if (transform !== null) {
+      if (slot.group.getAttribute("transform") !== transform) slot.group.setAttribute("transform", transform);
+    } else if (slot.group.getAttribute("transform") !== null) {
+      slot.group.removeAttribute("transform");
+    }
+  }
+  function appendChildNode(parent, child) {
+    if (parent.append) parent.append(child);
+    else parent.appendChild(child);
+  }
+  function clearGroupChildren(node) {
+    if (node.replaceChildren) node.replaceChildren();
+    else if (Array.isArray(node.children)) node.children.length = 0;
+    node.innerHTML = "";
+  }
+  function makeBoundsSlot(left, top, width, height) {
+    const slot = doc.createElementNS(SVG, "g");
+    if (width > 0 && height > 0) {
+      const box = doc.createElementNS(SVG, "path");
+      box.setAttribute("d", `M${left} ${top}h${width}v${height}h-${width}z`);
+      box.setAttribute("fill", "none");
+      appendChildNode(slot, box);
+    }
+    return slot;
+  }
+  function appendSurfacePaths(slot, surface) {
+    if (!slot || !surface) return;
+    for (const [color, runs] of collectColorRuns(surface, surface.x, surface.y)) {
+      const path = doc.createElementNS(SVG, "path");
+      path.setAttribute("fill", `#${color.toString(16).padStart(6, "0")}`);
+      path.setAttribute("d", runPath(runs));
+      appendChildNode(slot, path);
+    }
+  }
+  function installSplitClone(splitNode, group, splitIndex) {
+    if (!splitNode?.cloneNode || cloneWrapped.has(splitNode)) return;
+    cloneWrapped.add(splitNode);
+    const nativeClone = splitNode.cloneNode.bind(splitNode);
+    splitNode.cloneNode = function cloneLiveSplit(deep = false) {
+      const copy = nativeClone(deep);
+      if (cloningGroup) return copy;
+      const surfaces = deep ? snapshotSurfaces.get(group) : null;
+      if (!surfaces) return copy;
+      let current = copy;
+      for (let i = splitIndex; i < surfaces.parts.over.length; i++) {
+        const part = surfaces.parts.over[i];
+        const target = i === splitIndex ? current :
+          Array.from(current.children ?? []).find(child => child.id === part.id);
+        appendSurfacePaths(target?.firstElementChild ?? target?.children?.[0],
+                           {x: part.x, y: part.y, width: part.width, height: part.height, data: part.slice});
+        if (target) current = target;
+      }
+      return copy;
+    };
+  }
+  function updateCanvasGroupSkeleton(group, surfaces) {
+    const {x: left, y: top, width, height} = surfaces.whole;
+    const overIds = surfaces.parts.over.map(part => part.id);
+    const key = `${left},${top},${width},${height}:${overIds.join(",")}`;
+    snapshotSurfaces.set(group, surfaces);
+    if (groupSkeletons.get(group) !== key) {
+      clearGroupChildren(group);
+      appendChildNode(group, makeBoundsSlot(left, top, width, height));
+      let current = group;
+      overIds.forEach((splitId, index) => {
+        const splitNode = doc.createElementNS(SVG, "g");
+        splitNode.setAttribute("id", splitId);
+        appendChildNode(splitNode, makeBoundsSlot(left, top, width, height));
+        installSplitClone(splitNode, group, index);
+        appendChildNode(current, splitNode);
+        current = splitNode;
+      });
+      groupSkeletons.set(group, key);
+    }
+    if (group.cloneNode && !cloneWrapped.has(group)) {
+      cloneWrapped.add(group);
+      const nativeClone = group.cloneNode.bind(group);
+      group.cloneNode = function cloneLiveGroup(deep = false) {
+        const wasCloning = cloningGroup;
+        cloningGroup = true;
+        let copy;
+        try {
+          copy = nativeClone(deep);
+        } finally {
+          cloningGroup = wasCloning;
+        }
+        const currentSurfaces = deep ? snapshotSurfaces.get(group) : null;
+        if (!currentSurfaces) return copy;
+        const {over} = currentSurfaces.parts;
+        appendSurfacePaths(copy.firstElementChild ?? copy.children?.[0],
+                           over.length ? currentSurfaces.parts.base : currentSurfaces.whole);
+        let node = copy;
+        for (const part of over) {
+          const splitGroup = Array.from(node.children ?? []).find(child => child.id === part.id);
+          appendSurfacePaths(splitGroup?.firstElementChild ?? splitGroup?.children?.[0],
+                             {x: part.x, y: part.y, width: part.width, height: part.height, data: part.slice});
+          if (splitGroup) node = splitGroup;
+        }
+        return copy;
+      };
+    }
+  }
+  function ensurePlaceView(place) {
+    if (!placeCanvases.has(place)) {
+      const svg = place.ownerSVGElement;
+      const mirror = svg.parentNode?.querySelector?.("#mirror-image") ?? null;
+      placeCanvases.set(place, {
+        svg, mirror, body: createCanvasSlot("body"), tray: null, toy: null,
+        mirrorBody: null, mirrorToy: null, traySurface: null, toySurface: null, wholeSurface: null,
+      });
+    }
+    return placeCanvases.get(place);
+  }
+  function findChildUse(svg, attribute) {
+    if (svg.querySelector) return svg.querySelector(`use[${attribute}]`);
+    return Array.from(svg.children ?? []).find(node => node.localName === "use" && node.hasAttribute?.(attribute)) ?? null;
+  }
+  function insertBeforeNode(parent, node, reference) {
+    if (reference.previousSibling === node) return;
+    if (reference.before) reference.before(node);
+    else parent.insertBefore(node, reference);
+  }
+  function insertAfterNode(parent, node, reference) {
+    if (reference.nextSibling === node) return;
+    if (reference.after) reference.after(node);
+    else parent.insertBefore(node, reference.nextSibling ?? null);
+  }
+  function syncPlaceCanvases(place) {
+    if (!canvasMode || !place) return;
+    const view = ensurePlaceView(place);
+    const frame = shown.get(place);
+    insertBeforeNode(place.parentNode, view.body.group, place);
+    syncSlotPlacement(view.body, frame?.picture ? place : null);
+    const trayUse = findChildUse(view.svg, "data-baby-over-tray");
+    const activeTray = Boolean(frame?.picture && view.traySurface && trayUse &&
+      trayUse.getAttribute("href") === `#${frame.id}-over-tray`);
+    if (trayUse && (view.tray || activeTray)) {
+      view.tray ??= createCanvasSlot("over-tray");
+      if (activeTray && view.traySurface) paintCanvasSlot(view.tray, view.traySurface);
+      insertAfterNode(trayUse.parentNode, view.tray.group, trayUse);
+      syncSlotPlacement(view.tray, activeTray ? trayUse : null);
+    } else if (view.tray) {
+      syncSlotPlacement(view.tray, null);
+    }
+    const toyUse = findChildUse(view.svg, "data-baby-over-toy");
+    const activeToy = Boolean(frame?.picture && view.toySurface && toyUse &&
+      toyUse.getAttribute("href") === `#${frame.id}-over-toy`);
+    if (toyUse && (view.toy || activeToy)) {
+      view.toy ??= createCanvasSlot("over-toy");
+      if (activeToy && view.toySurface) paintCanvasSlot(view.toy, view.toySurface);
+      insertAfterNode(toyUse.parentNode, view.toy.group, toyUse);
+      syncSlotPlacement(view.toy, activeToy ? toyUse : null);
+    } else if (view.toy) {
+      syncSlotPlacement(view.toy, null);
+    }
+    if (view.mirror && view.svg.id) {
+      const reflection = Array.from(view.mirror.children ?? []).find(
+        node => node.localName === "use" && node.getAttribute("href") === `#${view.svg.id}`);
+      if (reflection && frame?.picture && view.wholeSurface) {
+        view.mirrorBody ??= createCanvasSlot("mirror-body");
+        paintCanvasSlot(view.mirrorBody, view.wholeSurface);
+        insertBeforeNode(view.mirror, view.mirrorBody.group, reflection);
+        syncSlotPlacement(view.mirrorBody, place);
+        if (activeToy && view.toySurface) {
+          view.mirrorToy ??= createCanvasSlot("mirror-over-toy");
+          paintCanvasSlot(view.mirrorToy, view.toySurface);
+          insertAfterNode(view.mirror, view.mirrorToy.group, reflection);
+          syncSlotPlacement(view.mirrorToy, toyUse);
+        } else if (view.mirrorToy) {
+          syncSlotPlacement(view.mirrorToy, null);
+        }
+      } else {
+        syncSlotPlacement(view.mirrorBody, null);
+        syncSlotPlacement(view.mirrorToy, null);
+      }
+    }
+  }
+  function renderCanvasFrame(frame) {
+    const {place, id, group, picture, turn, head, held, tray} = frame;
+    const basisText = eyes && group?.dataset.eyeBasis;
+    const basis = basisText ? basisText.split(" ").map(row => row.split(",").map(Number)) : null;
+    const facing = turn + (head?.[0] ?? 0);
+    const lookUser = Boolean(gaze?.checked);
+    const aims = picture.irises.map(iris => keptIris(lookUser ? [0, 0] : look.iris(iris.from), iris.half));
+    const eyeKey = [
+      basis ? Object.values(eyes.lids).join(",") : "",
+      facing,
+      lookUser ? 1 : 0,
+      ...aims.flat(),
+    ].join(" ");
+    if (frame.eyeKey === eyeKey) {
+      syncPlaceCanvases(place);
+      return;
+    }
+    frame.eyeKey = eyeKey;
+    const overId = {[tray]: `${id}-over-tray`, [held]: `${id}-over-toy`};
+    const surfaces = drawPictureSurfaces(picture, {
+      dx: -x, dy: -y, lookAtUser: lookUser,
+      gaze: from => lookUser ? [0, 0] : look.iris(from),
+      lids: basis ? eyes.lids : null,
+      lidColors: basis ? lidColors : null,
+      basis, turn: facing, overId,
+    });
+    frame.surfaces = surfaces;
+    updateCanvasGroupSkeleton(group, surfaces);
+    const view = ensurePlaceView(place);
+    view.wholeSurface = surfaces.whole;
+    const trayPart = surfaces.parts.over.find(part => part.id === `${id}-over-tray`) ?? null;
+    const toyPart = surfaces.parts.over.find(part => part.id === `${id}-over-toy`) ?? null;
+    view.traySurface = trayPart;
+    view.toySurface = toyPart;
+    paintCanvasSlot(view.body, surfaces.whole);
+    if (view.tray) paintCanvasSlot(view.tray, trayPart);
+    if (view.toy) paintCanvasSlot(view.toy, toyPart);
+    syncPlaceCanvases(place);
+  }
+  function write(group, turn, layers, head, roll, torsoTurn, armTurn, picture, prepared = null) {
     // The data of a live group from its frame's balls at a turn and a roll of the baby and a turn of its head, with the
     // layers its place names.
     const key = `${dressing} ${turn} ${roll} ${head} ${torsoTurn} ${armTurn} ${layers}`;
@@ -1076,8 +1690,11 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
         ([ball, bx, by, half]) => [ball, bx - x, by - y, half])));
       return;
     }
-    const attributes = liveFrameAttributes({...dressed, roll, torsoTurn, armTurn}, group.dataset.liveFrame,
-                                           form.ballPoints, turn, layers, head, picture?.depthOrder.order);
+    const attributes = prepared
+      ? frameAttributesFromProjected(prepared.model, prepared.projected, dressed.origin, form.ballPoints ?? {},
+                                     picture?.depthOrder.order)
+      : liveFrameAttributes({...dressed, roll, torsoTurn, armTurn}, group.dataset.liveFrame,
+                            form.ballPoints, turn, layers, head, picture?.depthOrder.order);
     for (const [name, value] of Object.entries(attributes)) group.setAttribute(name, value);
     written.set(group, key);
   }
@@ -1087,7 +1704,15 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
   // house page's pose view is. The gaze moves an iris from where the frame puts it, and the eye keeps it near its
   // center (keptIris). `drawn` holds what each eye was last drawn from.
   const drawn = new WeakMap();
-  function drawEyes({group, turn, head}) {
+  function drawEyes(frame) {
+    if (canvasMode) {
+      if (frame.picture) {
+        renderCanvasFrame(frame);
+        return;
+      }
+      syncPlaceCanvases(frame.place);
+    }
+    const {group, turn, head} = frame;
     const basis = eyes && group?.dataset.eyeBasis;
     if (!basis) return;
     const [up, across] = basis.split(" ").map(row => row.split(",").map(Number));
@@ -1112,7 +1737,7 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
       const picture = drawEye(half, {x: iris[0], y: iris[1], radius: Number(circle.getAttribute("r")) + ring / 2,
         color: circle.getAttribute("fill"), ring, ringColor: circle.getAttribute("stroke")},
         [[lidColors.skin, lids.lower], [lidColors.upper, lids.upper], [lidColors.skin, lids.side]]);
-      last.place.innerHTML = colorPaths(picture, x - half, y - half, pixel =>
+      last.place.innerHTML = colorPaths(picture, x - half, y - half, null, null, pixel =>
         last.covers(x - half + pixel % picture.width, y - half + Math.trunc(pixel / picture.width)));
     }
   }
@@ -1124,10 +1749,13 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
     const {group, number, turn, roll, layers, head, held, tray, torsoTurn, armTurn} = frame;
     const overBall = tray === null ? held : held === null ? tray : [held, tray];
     frame.lids = lashLids();
-    frame.picture = drawBabyFrame({...dressed, roll, torsoTurn, armTurn, lids: eyes?.lids}, number, depthOrder, turn,
-                                  overBall, layers, head, held !== null);
+    const model = babyFrameModel({...dressed, roll, torsoTurn, armTurn, lids: eyes?.lids}, number, turn, layers, head);
+    const projected = projectBallModel(model);
+    frame.picture = drawBallModel(model, depthOrder ?? babyDepthOrder(model), overBall, held !== null, projected);
     depthOrder = frame.picture.depthOrder;
-    group.innerHTML = markup(frame);
+    if (canvasMode) frame.eyeKey = null;
+    else group.innerHTML = markup(frame);
+    return {model, projected};
   }
   function show(place) {
     // The frame name also becomes part of SVG clip and foreground IDs.
@@ -1138,18 +1766,21 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
     const layers = layersOf(place), last = shown.get(place), group = doc.getElementById(id);
     const held = ballNumber(place.getAttribute("data-held-ball")), tray = ballNumber(group?.dataset.trayBall);
     // A prepared frame exists at turn 0 only with its head ahead, as it was prepared, and no layer is added to it.
-    const number = group?.dataset.liveFrame, head = number === undefined ? null : look.head();
+    const number = form ? group?.dataset.liveFrame : undefined, head = number === undefined ? null : look.head();
     const torsoTurn = number === undefined ? null : look.torso();
     const armTurn = number === undefined ? null : look.arm();
     if (last?.id === id && last.turn === turn && last.roll === roll && last.layers === layers &&
         String(last.torsoTurn) === String(torsoTurn) && String(last.armTurn) === String(armTurn) &&
         String(last.head) === String(head) && last.dressing === dressing && last.held === held && last.tray === tray) {
+      if (canvasMode) syncPlaceCanvases(place);
       return last;
     }
-    const frame = {id, group, picture: null, turn: 0, roll: 0, layers, head, torsoTurn, armTurn, dressing, held, tray};
+    const frame = {place, id, group, picture: null, turn: 0, roll: 0, layers, head, torsoTurn, armTurn, dressing,
+                   held, tray, eyeKey: null, surfaces: null};
+    shown.set(place, frame);
     if (number !== undefined) {
-      paint(Object.assign(frame, {number, turn, roll}));
-      write(group, turn, layers, head, roll, torsoTurn, armTurn, frame.picture);
+      const prepared = paint(Object.assign(frame, {number, turn, roll}));
+      write(group, turn, layers, head, roll, torsoTurn, armTurn, frame.picture, prepared);
       // The hand can cross the tray in depth. Tell the playback which pair of <use> goes behind the other,
       // including a pickup that changed data-held-ball after the frame was first shown.
       if (frame.picture.over?.next) {
@@ -1158,11 +1789,18 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
       }
     }
     drawEyes(frame);
-    shown.set(place, frame);
+    // All rooms use this baby's same SVG groups. Returning to another room
+    // that referenced this group must repaint its turn and hit areas.
+    for (const [other, previous] of shown) {
+      if (other !== place && previous.group === group) shown.delete(other);
+    }
     // A live frame that no place shows any more gives its shapes up, as it is drawn again when it is next shown. The
     // page would otherwise gather about a hundred elements for each of the baby's frames as it plays.
     if (last?.picture && Array.from(shown.values()).every(other => other.group !== last.group)) {
-      last.group.innerHTML = "";
+      snapshotSurfaces.delete(last.group);
+      groupSkeletons.delete(last.group);
+      if (canvasMode) clearGroupChildren(last.group);
+      else last.group.innerHTML = "";
     }
     return frame;
   }
@@ -1177,13 +1815,12 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
   }
   doc.addEventListener("babyz-baby-look", ({detail}) => look[detail.kind](detail, sight(detail.place)));
   doc.addEventListener("babyz-baby-frame", event => {
-    // XBallz::MoveFrameRect works the frame before out again at the new frame's turn (VA 0x485102), with the layers
-    // and the turn of the head it was shown with, so a new turn moves the model origin by turnShift. The frame before
-    // a prepared frame lies at turn 0.
+    // XBallz::MoveFrameRect works the previous pose out again at the new turn, roll and tilt
+    // (VA 0x485102), keeping the layers and head turn it was shown with. A prepared frame lies at turn 0.
     const {place, read} = event.detail;
     if (read !== undefined) {
       const group = doc.getElementById(read);
-      if (group?.dataset.liveFrame !== undefined) {
+      if (form && group?.dataset.liveFrame !== undefined) {
         write(group, Number(place.getAttribute("data-turn") ?? 0), layersOf(place), look.head(),
               Number(place.getAttribute("data-roll") ?? 0), look.torso(), look.arm());
       }
@@ -1192,18 +1829,47 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
     const {torsoTarget, armTarget} = event.detail;
     look.step(sight(place, torsoTarget, armTarget), torsoTarget, armTarget);
     const last = shown.get(place), now = show(place);
+    if (last === now) drawEyes(now);
     if (now.head) event.detail.head = now.head;
-    if (last?.number !== undefined && (last.turn !== now.turn || last.roll !== now.roll)) {
+    if (last?.number !== undefined && (last.number !== now.number || last.turn !== now.turn || last.roll !== now.roll)) {
       const before = last.torsoTurn || last.armTurn ? {...dressed, torsoTurn: last.torsoTurn, armTurn: last.armTurn} : dressed;
       event.detail.shift = turnShift(before, last.number, last.turn, now.turn, now.number ?? last.number, last.layers,
                                      last.head, last.roll, now.roll);
     }
   });
   // A mutation is delivered before the page draws again, so a frame is in place by the time the page shows it.
-  const observer = new MutationObserver(records => records.forEach(record => show(record.target)));
-  for (const place of doc.querySelectorAll("#room-entry-pose, use[data-house-baby]")) {
-    observer.observe(place, {attributeFilter: ["href", "data-layers", "data-held-ball"]});
-    show(place);
+  const observer = new MutationObserver(records => {
+    if (canvasMode) {
+      for (const place of places) {
+        if (records.some(record => record.target === place)) syncPlaceCanvases(place);
+      }
+    }
+    // A queued mutation from the previous room must not replace the active
+    // drawing. Explicit frame requests still prepare hidden arrivals and cribs.
+    const current = currentPlace();
+    if (records.some(record => record.target === current)) show(current);
+  });
+  const placeFilter = canvasMode
+    ? ["id", "href", "data-layers", "data-held-ball", "transform", "display"]
+    : ["href", "data-layers", "data-held-ball"];
+  const partObserver = canvasMode ? new MutationObserver(records => {
+    const isLiveLayer = node => node?.getAttribute?.("data-live-layer") || node?.parentNode?.getAttribute?.("data-live-layer");
+    if (records.every(record => isLiveLayer(record.target))) return;
+    for (const place of places) syncPlaceCanvases(place);
+  }) : null;
+  const observedMirrors = new WeakSet();
+  for (const place of places) {
+    observer.observe(place, {attributeFilter: placeFilter});
+    if (partObserver) {
+      const view = ensurePlaceView(place);
+      partObserver.observe(view.svg, {childList: true, subtree: true, attributes: true,
+                                      attributeFilter: ["href", "transform", "display"]});
+      if (view.mirror && !observedMirrors.has(view.mirror)) {
+        observedMirrors.add(view.mirror);
+        partObserver.observe(view.mirror, {childList: true});
+      }
+    }
+    if (place === currentPlace()) show(place);
   }
   if (wardrobe) {
     doc.addEventListener("babyz-baby-clothes", ({detail}) => {
@@ -1226,7 +1892,8 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
       doc.dispatchEvent(new CustomEvent("babyz-clothes", {detail: detail.state}));
     });
     doc.addEventListener("babyz-garment-frame", ({detail}) => {
-      detail.frame = toyFrame(doc, {...garmentModel(form, detail.garment), roll: detail.roll});
+      const {garment, roll, rotationYZ} = detail;
+      detail.frame = toyFrame(doc, {...garmentModel(form, garment), roll, rotationYZ});
     });
     doc.dispatchEvent(new Event("babyz-garments-ready"));
   }
@@ -1249,11 +1916,13 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
   gaze?.addEventListener("change", () => {
     for (const frame of shown.values()) {
       if (!frame.picture) continue;
-      frame.group.innerHTML = markup(frame);
+      if (canvasMode) frame.eyeKey = null;
+      else frame.group.innerHTML = markup(frame);
       drawEyes(frame);
     }
   });
   if (!eyes) return;
+  eyeData.bothShut = () => eyes.lids.leftClosure === 100 && eyes.lids.rightClosure === 100;
   doc.addEventListener("babyz-baby-eyes", ({detail}) => {
     if (detail.blink) eyes.blink();
     if (detail.fudger === undefined) eyes.ask(detail.expression, detail.tired, detail.now);

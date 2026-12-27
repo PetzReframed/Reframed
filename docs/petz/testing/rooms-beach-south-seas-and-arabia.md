@@ -148,7 +148,7 @@ What the Beach run verifies:
 - **Temporary owners are not saved.** The live checkpoint follows Beach KillTemp `0x100035c0`: the crab at `+ca4`
   always; the theme at `+c6c` only with the original Area and non-Alpo Host casts; and, without recursion, the
   Host's Match(0) candidates whose adjective 2 equals 26, skipping unavailable actors through `+68`. This keeps the
-  original [shell clean-up](../original-game/quirks.md#leaving-the-beach-clears-away-its-shells), which also removes
+  original [shell clean-up](../original-game/quirks-world-and-interface.md#leaving-the-beach-clears-away-its-shells), which also removes
   a Diamond the player brought. Shells and themes that are carried or were taken to another room survive; the
   room's own crab does not. Resource names and classes do not select what is excluded, and live flags and ownership
   are not changed. This is a rule of the port's checkpoint, not a change to the original game.
@@ -203,7 +203,7 @@ This is an observation, **not an accepted wash-away**. Worker runtime, one run:
   by the Area.
 - The original bytes explain this: when the wave's Prop ends it resets and moves into the Crib, which stops its
   Area updates, and the next Wave Start clears the carried reference without deleting the toy
-  ([quirk](../original-game/quirks.md#a-beach-wave-can-stop-sinking-a-toy-before-deletion)). The observation shows
+  ([quirk](../original-game/quirks-world-and-interface.md#a-beach-wave-can-stop-sinking-a-toy-before-deletion)). The observation shows
   no fault of the port, and does not show that no capture ever ends in deletion.
 
 The checkpoint taken before the capture excluded the free shell under the shell clean-up rule. That exclusion is not
@@ -327,7 +327,7 @@ Beach then never draws its crab; these tests make the tick count follow the simu
   crossing, slide to rest, and draw the cat (goal 47 with the boomerang as target).
 - **Treasure Chest.** The General Options box "No Host Characters in Scene" is ticked (synthetic). The test builds
   its own cat, a male B+W Shorthair of age 33. The South Seas sound list names `env_ocean08.wav`, which the module
-  does not ship ([quirk](../original-game/quirks.md#half-of-the-south-seas-surf-is-silent)); the test records the
+  does not ship ([quirk](../original-game/quirks-world-and-interface.md#half-of-the-south-seas-surf-is-silent)); the test records the
   missing sound as a diagnostic, as the page does. Visits repeat until one draws the Chest. The player closes the
   Case and drops the Chest beside the cat, and again every 200 updates while the cat has no goal on it, up to eight
   times. A pet must investigate the Chest (goal 47), then choose to play with it (goal 70, PlaySprite) and swat at

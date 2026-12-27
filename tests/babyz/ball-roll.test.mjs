@@ -164,7 +164,8 @@ test("a ball let go without a roll keeps its dropped frame, and a reload shows t
   assert.equal(shown.at(-1), "UsedA 1");
   pagehide();
   assert.deepEqual(JSON.parse(records.get("babyz:Playroom:toy:playroom-star-ball")),
-                   {rect: [78, 154, 114, 190], friction: 33, elasticity: 92});
+                   {rect: [78, 154, 114, 190], friction: 33, elasticity: 92,
+                    adjectives: [42, 47, 57, 17, 92, 17, 52]});
   const reopened = ball("playroom-star-ball", {toyKind: "star-ball", room: "Playroom"},
                         () => assert.fail("a kept ball drew its physics again"), storage);
   assert.deepEqual([reopened.toy.transform, reopened.shown], ["translate(78 154)", []]);
@@ -370,13 +371,17 @@ test("a cancelled grab leaves the ball's rolling frames as they were", () => {
   assert.deepEqual(interrupted.updates(), reference.updates());
 });
 
-test("a Duo Ball from a closet draws its size before its bounce and friction, and its record keeps it", () => {
+test("a Duo Ball from a closet draws size, traits and friction in order and keeps them on reload", () => {
   const records = new Map();
   const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};
-  // (rand() >> 2) % 11 gives 4 for the size, then 0 for the bounce and 2 of 100 for the friction.
-  const draws = [16 / 32768, 0, 8 / 32768];
+  // Size, slots 9, 11, 19, 23, 25, 26 (bounce), 27 and 36, then friction out of 100.
+  const draws = [4, 1, 3, 5, 6, 7, 0, 8, 9, 2];
   const dataset = {toyKind: "duo-ball", room: "Playroom"};
-  const {toy, sounds, updates, pagehide} = ball("playroom-duo-ball-closet-1", dataset, () => draws.shift(), storage);
+  const {toy, sounds, updates, pagehide} = ball("playroom-duo-ball-closet-1", dataset, () => {
+    assert.ok(draws.length, "unexpected Duo Ball draw");
+    return draws.shift() * 4 / 32768;
+  }, storage);
+  assert.deepEqual(draws, []);
   assert.equal(dataset.toySize, "39");
   roll(toy, 12);
   updates();
@@ -384,7 +389,8 @@ test("a Duo Ball from a closet draws its size before its bounce and friction, an
   // Its own events, which the page answers with the Star Ball's pickup and its own ball.wav.
   assert.deepEqual(sounds, ["babyz-duo-ball-pickup", "babyz-duo-ball-drop"]);
   assert.deepEqual(JSON.parse(records.get("babyz:Playroom:toy:playroom-duo-ball-closet-1")),
-                   {rect: [134, 154, 170, 190], friction: 33, elasticity: 90, size: 39});
+                   {rect: [134, 154, 170, 190], friction: 33, elasticity: 90, size: 39,
+                    adjectives: [36, 48, 60, 21, 97, 23, 59]});
   // A reload keeps the size with the bounce and the friction, and draws nothing.
   const kept = {toyKind: "duo-ball", room: "Playroom"};
   ball("playroom-duo-ball-closet-1", kept, () => assert.fail("a kept Duo Ball drew again"), storage);

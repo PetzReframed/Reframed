@@ -9,10 +9,13 @@ import json
 import os
 from pathlib import Path, PureWindowsPath
 import re
+import shutil
 import struct
+import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
+import xml.etree.ElementTree as ET
 
 import pefile
 
@@ -20,17 +23,22 @@ from server.petz.assets import PeFile
 from server.petz.textures import indexed_bitmap
 from tests.babyz.room_fixture import attic_names, room_records, write_room_keys
 from tests.babyz.test_installed_rooms import FINGERPRINTS as ROOM_FINGERPRINTS
+from tests.babyz.test_kitchen_magnets import magnet
 from tools.babyz.back_yard import SOUND_LIST as YARD_SOUND_LIST, SOUNDS as YARD_SOUNDS
 from tools.babyz.butterflies import GROUPS as FLIGHT_GROUPS, KINDS as BUTTERFLY_KINDS, WINDOWS as BUTTERFLY_WINDOWS
 from tools.babyz.closet import closet_toys
+from tools.babyz.kitchen_browser import magnet_view
+from tools.babyz.kitchen_feeding import carried_bottle
 from tools.babyz.kitchen_fridge import frames_of
-from tools.babyz.kitchen_preview import first_fill_points as kitchen_fill
-from tools.babyz.nursery_browser import filmstrip_group, larger_layout_toys, room_toys, saved_center, saved_toy_placements
-from tools.babyz.nursery_preview import RESTING_3D_TOYS, first_fill_points as nursery_fill, named_frame
+from tools.babyz.kitchen_preview import first_fill_magnets, first_fill_points as kitchen_fill, kitchen_layers
+from tools.babyz.nursery_browser import (filmstrip_group, larger_layout_toys, movable_toy_view, room_toys,
+                                         saved_center, saved_toy_placements)
+from tools.babyz.nursery_preview import RESTING_3D_TOYS, first_fill_points as nursery_fill, named_frame, resting_3d_toy
 from tools.babyz.pose_preview import entry_pose_view
 from tools.babyz.room_browser import BUTTERFLY_INSTRUCTIONS, write_room_page
 from tools.babyz.room_inventory import saved_keys, sound_paths
-from tools.babyz.room_preview import MIRROR_STRIP, RESTING_FILMSTRIPS, ROOMS, room_layers, room_module, write_preview
+from tools.babyz.room_preview import (MIRROR_STRIP, RESTING_FILMSTRIPS, ROOMS, room_layers, room_module, toy_layer,
+                                     write_preview)
 from tools.petz.assets.kinds import dialogs
 from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
 
@@ -334,6 +342,17 @@ FLOWERS_CODE = (
     (0x10001c7e, "8b86f40900003bc57e07488986f4090000"),
     (0x10001cfd, "8b0da05400108b39b9380000008b877c06000099f7f985d27559"),
     (0x10001d65, "6a13ff15e0540010"),
+    # The butterfly asks the current area for its direct sprites. It compares GetSpeed with
+    # zero, then accepts g_CursorSprite, GetIsPetz or GetIsToyz. A hand is also a startle
+    # target at a distance below 50 on every fifth update.
+    (0x10001dcc, "8b0dc4540010558d54242c558b41108d4c244c525150c644246c02e8941b0000"),
+    (0x100039e5, "ff1508500010"),
+    (0x10001e23, "ff9058030000dc1d105b0010dfe0f6c4400f8448010000"),
+    (0x10001e3e, "8b15d45400108b0cb98b023bc8741d8b01ff502084c07514"),
+    (0x10001e5f, "ff523084c00f8418010000"),
+    (0x100020fc, "8b15a0540010b90500000033ff8b028b807c06000099f7f985d27514"),
+    (0x10002124, "ff9200040000"),
+    (0x10002b87, "8b1dd45400108b14be8bc22b03f7d81bc0259600000083c0323bc87d0e"),
     # When life ends with no window to choose, byte 0x455c is set. A departing butterfly goes once its
     # rectangle lies fully outside the shell.
     (0x10001c9f, "a1c45400108b401039a83c0200007e128b96b0c4ffff8d8eb0c4ffffff92fc03000039aed80900007c0a8a86180a000084"
@@ -381,7 +400,7 @@ FLOWERS_ROUTINES = (
 )
 # The module's doubles: the pull's limit and step, the distance that is near, the speeds' limits and the steps of the
 # wind and of a butterfly's own walk.
-FLOWERS_DOUBLES = {0x10005b00: 4.0, 0x10005b08: 15.0, 0x10005b18: 0.5, 0x10005b20: 3.0, 0x10005b28: -0.1,
+FLOWERS_DOUBLES = {0x10005b00: 4.0, 0x10005b08: 15.0, 0x10005b10: 0.0, 0x10005b18: 0.5, 0x10005b20: 3.0, 0x10005b28: -0.1,
                    0x10005b30: 0.1, 0x10005b38: -0.2, 0x10005b40: 0.2}
 # The texts the module pushes, and its tables of group names: the resting, the flying and the bowl's away groups.
 FLOWERS_TEXT = {0x1000b5e0: r"\Art\Sprites\Toyz\Bowl_F1\BFly_O1.flm",
@@ -393,6 +412,17 @@ FLOWERS_VTABLES = {0x10005684: {0x3e4: 0x100013d0, 0x3e8: 0x100014e0, 0x3f4: 0x1
                    0x1000564c: {0x8: 0x100019b0}}
 # Babyz.exe, by virtual address at its image base 0x400000.
 BUTTERFLY_EXE_CODE = (
+    # RealGoToArea moves the cursor into the room. DoDrawFrame puts it at the hand's point
+    # through SetDrawPointForSpriteOnly (+0x3c8). The cursor's speed starts at zero.
+    (0x687ada, "8b15a0717c0052b910747c00e8aac1f6ff"),
+    (0x61166a, "8b0d58487c008b940118060000528b840114060000508d4dd4518b0da0717c008b15a0717c008b02ff90c8030000"),
+    (0x6d0714, "20d55d00"), (0x5dd538, "e8614a0600"),
+    (0x63f754, "c7816044000000000000c7816444000000000000"),
+    # GetSpeed (+0x358) on the cursor, player and loose disc. Both music sprites answer
+    # GetIsToyz (+0x30) with true.
+    (0x6d06a4, "90114100"), (0x6d9ea0, "90114100"), (0x6da3bc, "90114100"),
+    (0x411190, "558bec51894dfc8b45fcdd8060440000"),
+    (0x6d9b78, "20e96700"), (0x6da094, "20e96700"), (0x67e920, "558bec51894dfcb001"),
     # DownloadArea calls Area and Host runs the sprites' slot +8 before the room tests the frame count.
     (0x689cde, "e8efc6ffff"), (0x6863de, "e802d6f5ff"), (0x5e3a82, "8b028b4decff5008ebba"),
     # GetSecondsSinceFrame subtracts the saved count from the shell's and divides by 14.
@@ -856,7 +886,9 @@ class RebuiltRoomModuleTests(RoomSceneInputs):
         for address, name in ((0x10005484, "?LoadFilmstrip@Filmstrip@@QAEXPBD@Z"),
                               (0x10005480, "?GetCommentIndex@Filmstrip@@QBEFPBD@Z"),
                               (0x1000547c, "?PushGroup@Filmstrip@@QAEXF_N@Z"), (0x10005578, "rand"),
-                              (0x100054c4, "?g_Oberon@@3VOberon@@A")):
+                              (0x100054c4, "?g_Oberon@@3VOberon@@A"),
+                              (0x100054d4, "?g_CursorSprite@@3PAVCursorSprite@@A"),
+                              (0x10005008, "?GetHostList@Host@@QAEHAAV?$pfvector@PAVAlpoSprite@@PBD@@ABVMatch@@H@Z")):
             self.assertEqual(imports[address], name)
 
     def test_attic_window_and_update(self):
@@ -1175,6 +1207,105 @@ class RebuiltRoomSceneTests(unittest.TestCase):
                         self.assertEqual(((x0 + x1) // 2, (y0 + y1) // 2), (x, y), name)
                     else:
                         self.assertEqual(rect, drawn[name], name)
+
+    def test_restore_room_toys_matches_generated_host_placements(self):
+        node = os.environ.get("NODE") or shutil.which("node")
+        if not node:
+            self.skipTest("The browser room placement comparison needs Node.js.")
+        width, height, _, colors = indexed_bitmap(room_module(GAME, "Nursery").get("BMP", "NURSERY"))
+        models, expected = [], {}
+
+        def add_model(svg):
+            # Keep the page's own IDs, module names and frame bounds. Intercom marks the first
+            # RestingA frame of the pillows, watering can and seed box as their resting frame.
+            toy = ET.fromstring(svg).find("g")
+            dataset = {re.sub(r"-(.)", lambda match: match[1].upper(), key[5:]): value
+                       for key, value in toy.items() if key.startswith("data-")}
+            frames = {}
+            for part in toy:
+                group = part.get("data-toy-frame")
+                if group in ("RestingA", "Stuck") or part.tag == "rect":
+                    box = {key: part.attrib[key] for key in ("x", "y", "width", "height")}
+                    frames.setdefault(f'[data-toy-frame="{group}"]' if group else "rect", box)
+                    if group == "RestingA":
+                        frames.setdefault("[data-toy-rest]", box)
+            models.append({"id": toy.attrib["id"], "dataset": dataset, "frames": frames})
+            return toy.attrib["id"]
+
+        # A second pillow repeats a session number and needs clipping at the playpen edge.
+        # The saved Watering Can pose differs from the resting frame in both dimensions.
+        attic = bytearray(room_records("Attic"))
+        start = saved_toy_placements(attic, ("White Pillow",), "Attic")["White Pillow"][0].record * 736
+        attic.extend(attic[start:start + 736])
+        struct.pack_into("<4i", attic, len(attic) - 736 + 0x210, 1023, 766, 1023, 766)
+        hosts = {"Attic": attic, "Back Yard": room_records("Back Yard", rectangles={"Watering Can": (113, 101, 142, 114)}),
+                 "Nursery": room_records("Nursery", rectangles={"Milk Bottle": (101, 57, 162, 92)},
+                                         adjectives={"Milk Bottle": {26: 84}}),
+                 "Kitchen": magnet(0, (134, 125)) + magnet(1, (300, 300), stuck=0, rect=(490, 390, 512, 406))}
+        for room, names in (("Attic", ("White Pillow", "Blue Pillow")), ("Back Yard", ("Watering Can", "Tulip Seeds"))):
+            placements = saved_toy_placements(hosts[room], names, room)
+            for name in names:
+                hidden = name not in dict(ROOMS[room].smaller)
+                model = add_model(movable_toy_view(GAME, width, height, colors, name, room=room,
+                                                   center=dict(ROOMS[room].larger)[name], hidden=hidden,
+                                                   larger_only=hidden))
+                for index, record in enumerate(placements[name]):
+                    layer = toy_layer(GAME, colors, name, saved_center(record.rect, name), width, height,
+                                      saved_rect=record.rect)
+                    item = f"{model}-closet-{index}" if index else model
+                    if index:
+                        expected[f"babyz:{room}:toys"] = {"copies": [item], "away": []}
+                    expected[f"babyz:{room}:toy:{item}"] = {"rect": list(layer["rect"]), "size": record.size,
+                                                           "friction": record.friction, "elasticity": record.elasticity}
+
+        magnets = {layer["name"]: add_model(magnet_view(layer, colors, width, height, larger_only=True))
+                   for layer in first_fill_magnets(GAME)}
+        kitchen = kitchen_layers(GAME, room_module(GAME, "Kitchen"), colors, width, height, False, saved=hosts["Kitchen"])
+        for layer in kitchen:
+            if "magnet" in layer:
+                item = magnets[layer["name"]]
+                expected[f"babyz:Kitchen:toy:{item}"] = {"rect": list(layer["rect"]), "stuck": layer["stuck"]}
+
+        point = dict(nursery_fill(width, height))["Milk Bottle"]
+        bottle = resting_3d_toy(GAME, colors, "Milk Bottle", point, width, height)
+        bottle["id"] = "nursery-" + bottle["id"]
+        item = add_model(carried_bottle(GAME, colors, width, height, bottle, settings=' data-nursery-bottle=""'))
+        record, = saved_toy_placements(hosts["Nursery"], ("Milk Bottle",))["Milk Bottle"]
+        point = saved_center(record.rect, "Milk Bottle")
+        upright = resting_3d_toy(GAME, colors, "Milk Bottle", point, width, height)
+        expected[f"babyz:Nursery:toy:{item}"] = {"rect": list(upright["rect"]), "elasticity": record.elasticity}
+
+        script = """
+import {readFileSync} from "node:fs";
+import {restoreRoomToys} from "./web/babyz/backup.mjs";
+import {memoryStorage} from "./tests/babyz/kept-baby-fixture.mjs";
+import {roomFile} from "./tests/babyz/room-placements-fixture.mjs";
+const {models, hosts, width, height} = JSON.parse(readFileSync(0, "utf8"));
+for (const model of models) {
+  model.ownerSVGElement = {viewBox: {baseVal: {width, height}}};
+  model.querySelector = selector => {
+    const frame = model.frames[selector];
+    return frame ? {getAttribute: attr => frame[attr] ?? null} : null;
+  };
+}
+const doc = {getElementById: id => models.find(model => model.id === id) ?? null,
+  querySelectorAll: selector => selector === "[data-toy-module]" ? models.filter(m => m.dataset.toyModule) : []};
+const storage = memoryStorage();
+for (const [room, bytes] of Object.entries(hosts)) {
+  const file = roomFile(room, Buffer.from(bytes, "hex"));
+  await restoreRoomToys({doc, file, storage, confirm: () => true});
+}
+console.log(JSON.stringify(Object.fromEntries([...storage.values].map(([k, v]) => [k, JSON.parse(v)]))));
+"""
+        data = {"models": models, "width": width, "height": height, "hosts": {k: v.hex() for k, v in hosts.items()}}
+        result = subprocess.run([node, "--input-type=module", "-e", script], input=json.dumps(data),
+                                text=True, capture_output=True, cwd=Path(__file__).resolve().parents[2], timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        actual = json.loads(result.stdout)
+        self.assertEqual(actual.keys(), expected.keys())
+        for key, fields in expected.items():
+            with self.subTest(key=key):
+                self.assertEqual({name: actual[key][name] for name in fields}, fields)
 
     def test_butterfly_filmstrips(self):
         flowers = PeFile(GAME / FLOWERS)

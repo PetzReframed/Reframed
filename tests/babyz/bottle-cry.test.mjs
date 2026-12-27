@@ -18,14 +18,16 @@ const GROUPS = {
 // test keeps the baby's state (createBabyState) and sets its talk wait to 1000, so that the baby says nothing of its
 // own. Each draw of the page takes the next word. The page draws the baby's eyelids, as asks() tells. With `feels` the
 // baby keeps its emotions, and a draw past the last word takes word 0.
-function chairBaby({words = [], fullness, feels = false} = {}) {
+function chairBaby({words = [], fullness, feels = false, eyePoints} = {}) {
   const handlers = {};
   const scene = {dataset: {chairSit: "150,100"}, addEventListener: (type, handler) => { handlers[type] = handler; },
                  querySelectorAll: () => [], setPointerCapture() {}};
   const nodes = {"baby-touch": {}, "baby-eyes": {}, "baby-voice": {dataset: {babble: "27"}},
                  "layered-112": {dataset: {frames: "2", voice: ""},
                                  children: [{dataset: {layerFrame: "1", sound: "112a", script: "0"}}]}};
-  const frame = extra => ({dataset: {hitBalls: "[[81,0,0,12],[35,8,-30,9],[36,-8,-30,9]]", grabCenter: "0,0",
+  const points = eyePoints ? {eyePoints, hitBalls: "[[81,0,0,12]]"} :
+    {hitBalls: "[[81,0,0,12],[35,8,-30,9],[36,-8,-30,9]]"};
+  const frame = extra => ({dataset: {...points, grabCenter: "0,0",
                                      holdCenter: "0,0", landingBall: "0,5", frameHeight: "24", ...extra}});
   for (const id of ["entry-reference-0", "held-reference-0", "held-reference-1", "held-reference-2",
                     "landing-0", "landing-1"]) nodes[id] = frame({});
@@ -63,6 +65,7 @@ function chairBaby({words = [], fullness, feels = false} = {}) {
   const asked = [];
   // The drawing of a falling tear's first frame and the sprites the page puts beside the baby's place.
   nodes["tear-left-0"] = {dataset: {rect: "0,0,4,2"}};
+  nodes["tear-right-0"] = {dataset: {rect: "0,0,4,2"}};
   const drawn = new Set();
   room.after = use => drawn.add(use);
   const doc = {getElementById: id => nodes[id] ?? null, addEventListener() {},
@@ -102,6 +105,7 @@ function chairBaby({words = [], fullness, feels = false} = {}) {
     asks: () => asked.splice(0),
     // Whether each falling tear shows.
     tears: () => Array.from(drawn, ({given}) => given.get("display") !== "none"),
+    tearPositions: () => Array.from(drawn, ({given}) => given.get("transform")),
     stages: () => events.filter(([type]) => type === "crying-stage").map(([, detail]) => detail.stage),
     voices: () => events.filter(([type]) => type === "baby-voice").map(([, sound]) => sound),
   };
@@ -123,44 +127,48 @@ function chairBaby({words = [], fullness, feels = false} = {}) {
 test("below fullness 10 the end of the suckle state starts a cry about the bottle, and the next suckle ends it", () => {
   const baby = chairBaby({words: [0], fullness: 5});
   baby.seat();
-  // The talk wait ran in the two updates of the drop, as the hand left the baby free to talk, and in the three of
-  // state 25. State 46 takes that freedom in each of its updates.
-  assert.equal(baby.state.voice.wait, 995);
-  // Taken away, the bottle ends state 46, which starts a cry about concept 108, milkBottle. In the same update state
-  // 25 draws again, and the cry draws its sound chance, the 20 percent chance of its word, which word 80 fails, and its
-  // eyes, and puts action 112 on the layer.
-  baby.words.push(80, 80, 80, 80);
+  // HandleVocalization (0x5880d4) runs before the state (0x5881df). The talk wait runs in both updates of the
+  // drop and all four of state 25, including the one that starts state 46.
+  assert.equal(baby.state.voice.wait, 994);
+  // Taken away, the bottle ends state 46, which starts a cry about concept 108, milkBottle. Only state 25 draws.
+  baby.words.push(80);
   baby.hold([300, 150]);
   baby.tick();
   assert.deepEqual(baby.stages(), [0]);
   assert.equal(baby.state.voice.cry.concept, 108);
+  assert.equal(baby.state.voice.cry.plays, 0);
   assert.deepEqual(baby.words, []);
-  // The next update says the sound in the high chair, and the cry draws again with no layered frame left.
+  // The next voice turn draws the sound chance, the 20 percent word chance (word 80 fails) and the eyes.
   baby.words.push(80, 80, 80);
   baby.hold([146, 110]);
   baby.tick();
-  assert.deepEqual(baby.voices(), ["112a"]);
-  baby.words.push(80, 80, 80);
+  assert.equal(baby.state.voice.cry.plays, 1);
+  assert.deepEqual(baby.voices(), []);
+  assert.deepEqual(baby.words, []);
+  // HandleCrying checks the layer before the pop (0x52f0cf). Action 112's second frame plays without another draw.
   baby.tick();
-  // The fourth update of state 25 starts state 46 again, whose entry ends the cry. The talk wait did not run while
-  // the baby cried.
+  assert.deepEqual(baby.voices(), ["112a"]);
+  // The next turn draws again before the fourth update of state 25 starts state 46 and ends the cry.
+  baby.words.push(80, 80, 80);
   baby.tick();
   assert.deepEqual(baby.stages(), [0, -1]);
   assert.equal(baby.state.voice.cry, null);
-  assert.equal(baby.state.voice.wait, 995);
+  assert.equal(baby.state.voice.wait, 994);
   assert.deepEqual(baby.words, []);
 });
 
 test("from fullness 10 to 29 the suckle state's end cries at a percentChance(30), and from 30 it draws nothing", () => {
-  // Word 116 passes the 30 percent chance and word 120 fails it. After it state 25 draws, word 0, and a cry draws as
-  // above.
-  for (const [fullness, words, stages] of [[20, [116, 0, 80, 80, 80], [0]], [20, [120, 0], []], [30, [0], []]]) {
+  // Word 116 passes the 30 percent chance and word 120 fails it. State 25 draws word 0.
+  for (const [fullness, words, stages] of [[20, [116, 0], [0]], [20, [120, 0], []], [30, [0], []]]) {
     const baby = chairBaby({words: [0], fullness});
     baby.seat();
     baby.words.push(...words);
     baby.hold([300, 150]);
     baby.tick();
     assert.deepEqual(baby.stages(), stages, String(words));
+    assert.deepEqual(baby.words, [], String(words));
+    if (stages.length) baby.words.push(80, 80, 80);
+    baby.tick();
     assert.deepEqual(baby.words, [], String(words));
   }
 });
@@ -169,27 +177,34 @@ test("a crying baby's eyes turn sad or close by the sound's last draw, and open 
   const baby = chairBaby({fullness: 5, feels: true});
   baby.seat();
   assert.deepEqual(baby.asks(), ["normal"]);
-  // The cry's first update comes before its first sound's draw, 25 percent here, which word 80 (20) passes.
-  baby.words.push(80, 80, 80, 80);
+  baby.words.push(80);
   baby.hold([300, 150]);
   baby.tick();
-  assert.deepEqual(baby.asks(), ["sad"]);
-  // The next update's first two draws are those of the cry's own expression, whose eyes are sad too.
+  assert.deepEqual(baby.asks(), []);
   assert.deepEqual(baby.state.emotions.map(({emotion, strength}) => [emotion, strength]), [[1, 50]]);
-  baby.words.push(0, 0, 80, 80, 100);
-  baby.hold([146, 110]);
+  // The next update draws the cry's own sad expression before the first sound's 25 percent eye draw.
+  baby.words.push(0, 0, 80, 80, 80);
   baby.tick();
-  // Word 100 (25) fails it, so the eyes open to a sad look in the update after.
+  assert.deepEqual(baby.asks(), ["sad"]);
+  // Word 80 (20) passes it. The eyes close as the second frame plays without another draw.
+  baby.tick();
   assert.deepEqual(baby.asks(), ["closed"]);
+  assert.deepEqual(baby.voices(), ["112a"]);
+  assert.deepEqual(baby.words, []);
+  // Word 100 (25) fails the next eye draw, so the eyes reopen to a sad look one update later.
+  baby.words.push(80, 80, 100);
+  baby.tick();
+  assert.deepEqual(baby.asks(), []);
+  assert.deepEqual(baby.words, []);
   baby.words.push(80, 80, 80);
+  baby.hold([146, 110]);
   baby.tick();
   assert.deepEqual(baby.asks(), ["sad"]);
   // The suckle state ends the cry and takes its emotion away, so that the next update's expression opens the eyes.
-  baby.tick();
   assert.deepEqual(baby.stages(), [0, -1]);
   assert.deepEqual(baby.state.emotions, []);
   baby.tick();
-  assert.deepEqual(baby.asks().at(-1), "normal");
+  assert.deepEqual(baby.asks(), ["normal"]);
 });
 
 test("the high chair covers the tears its baby sheds", () => {
@@ -198,12 +213,33 @@ test("the high chair covers the tears its baby sheds", () => {
   baby.words.push(80, 80, 80, 80);
   baby.hold([300, 150]);
   baby.tick();
-  // The next update draws for both eyes' tears, words 0 and 100, and then for the cry as above. The left eye's falls.
-  baby.state.voice.cry.shed = true;
-  baby.words.push(0, 100, 80, 80, 80);
   baby.tick();
   assert.deepEqual(baby.words, []);
+  // The next update draws only for the two tears while action 112 finishes. Only the left eye's falls.
+  baby.state.voice.cry.shed = true;
+  baby.words.push(0, 100);
+  baby.tick();
+  assert.deepEqual(baby.voices(), ["112a"]);
+  assert.deepEqual(baby.words, []);
   assert.deepEqual(baby.tears(), [false]);
+});
+
+test("a crying baby places both tears at the projected eyes even when neither eye is hittable", () => {
+  const baby = chairBaby({words: [0], fullness: 5, eyePoints: "8,-30 -8,-29"});
+  baby.seat();
+  baby.words.push(80, 80, 80, 80);
+  baby.hold([300, 150]);
+  baby.tick();
+  baby.tick();
+  const [, x, y] = /^translate\((\S+) (\S+)\)$/.exec(baby.room.transform).map(Number);
+  baby.state.voice.cry.shed = true;
+  baby.words.push(0, 0);
+  baby.tick();
+  assert.deepEqual(baby.words, []);
+  assert.deepEqual(baby.voices(), ["112a"]);
+  // Each 4 by 2 frame is centered ten pixels to its own side of the eye.
+  assert.deepEqual(baby.tearPositions(), [`translate(${x + 16} ${y - 31})`, `translate(${x - 20} ${y - 30})`]);
+  assert.deepEqual(baby.tears(), [false, false]);
 });
 
 test("a baby shuts its eyes at a fifth of its completed suckle actions", () => {
@@ -231,9 +267,11 @@ test("a hungry baby cries for the bottle during pickup before the held action fi
   // Leaving the suckle asks for sad eyes. The first held update keeps them without repeating the cue.
   assert.deepEqual(baby.asks(), ["sad"]);
   // A clear layer lets the cry draw. Word 80 misses the bottle word and closes the eyes.
-  baby.words.push(80, 80, 80, 80, 80, 80);
+  baby.words.push(80, 80, 80);
   assert.equal(baby.tick(), "held-reference-1");
   assert.equal(baby.state.voice.cry.plays, 1);
+  assert.deepEqual(baby.voices(), []);
+  assert.deepEqual(baby.words, []);
   assert.equal(baby.tick(), "held-reference-2");
   assert.deepEqual(baby.voices(), ["112a"]);
   assert.deepEqual(baby.asks(), ["closed"]);

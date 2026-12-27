@@ -15,9 +15,10 @@ const STACK_REACH = 21, SIDE_REACH = 15;
 // so that its middle is the block's draw point, the middle of its draw rectangle. Each half is cut toward zero.
 // `bounds` are the frame's own, and the block is drawn `x` and `y` away from them.
 export function physicsRect({left, top, right, bottom}, [x, y]) {
-  const dx = Math.trunc((left + right) / 2) - Math.trunc((left + 10 + right) / 2);
-  const dy = Math.trunc((top + bottom) / 2) - Math.trunc((top + 9 + bottom) / 2);
-  return [x + left + 10 + dx, y + top + 9 + dy, x + right + dx, y + bottom + dy];
+  // A held frame can cross zero before the drop is clipped to the room.
+  const dx = Math.trunc((2 * x + left + right) / 2) - Math.trunc((left + 10 + right) / 2);
+  const dy = Math.trunc((2 * y + top + bottom) / 2) - Math.trunc((top + 9 + bottom) / 2);
+  return [left + 10 + dx, top + 9 + dy, right + dx, bottom + dy];
 }
 
 const overlaps = (a, b) => a[0] < b[2] && a[1] < b[3] && b[0] < a[2] && b[1] < a[3];
@@ -116,9 +117,8 @@ export function topple(list, steady, floor) {
 
 // The blocks of each room, in the order the page made them.
 const rooms = new WeakMap();
-// The checks of a structure run while this is 0. ReHost, CheckJoinStructures and CheckStability lower the shell's
-// counter at field 0x578 while they move blocks between hosts, so that those moves start no check of their own. What
-// the counter starts at was not read: the page takes it that the checks run.
+// The shell starts field 0x578 at one (0x4cb289) and lowers it during moves
+// between hosts. Track the nesting depth here so only the outer move checks stability.
 let quiet = 0;
 // The speed and the heading that a moving toy gave the block it ran into, which the blocks that fall with it take a
 // part of (the shell's fields 0x580 and 0x588, Sprite_Block_X1::RunUpdate, VA 0x6168d0).
@@ -387,18 +387,23 @@ function moveInside(host, block) {
 // along the sprite's heading and leaves the structure, a block above the floor line falling to that line, and the
 // blocks the structure then lets fall take their part of that speed. `detail` names the moving toy, its draw
 // rectangle, its velocity and whether it rolls on the ground.
-export function bumpBlocks(scene, {toy, rect: hit, vx, vy, rolling}) {
-  const speed = Math.hypot(vx, vy);
+export function bumpBlocks(scene, {toy, rect: hit, vx, vy, rolling, bubbles}) {
+  // Sprite_Bubble::GetSpeed always answers exactly 1 (0x615640), even while the bubble drifts more slowly.
+  // Each base piece takes the direction of the first bubble touching it (Block.toy RVA 0x1956–0x1977).
+  const speed = bubbles ? 1 : Math.hypot(vx, vy);
   if (speed < 1) return;
   let changed = false;
   for (const block of [...(rooms.get(scene) ?? [])]) {
     if (block.body.toy === toy || !inStructure(block) || !usable(block)) continue;
     const mine = rect(block), floor = floorHeight(block), base = mine[3] === floor;
-    if (!overlaps(hit, mine) || rolling !== base) continue;
+    if (rolling !== base) continue;
+    const bubble = bubbles?.find(item => overlaps(item.rect, mine));
+    if (bubbles ? !bubble : !overlaps(hit, mine)) continue;
     const pace = speed * (50 + block.body.draw(25)) * 0.01;
-    block.velocity = [vx / speed * pace, vy / speed * pace];
+    const heading = bubble?.heading ?? Math.atan2(vy, vx);
+    block.velocity = bubble ? [Math.cos(heading) * pace, Math.sin(heading) * pace] : [vx / speed * pace, vy / speed * pace];
     if (!base) block.fallFloor = floor;
-    push = {speed: pace, heading: Math.atan2(vy, vx)};
+    push = {speed: pace, heading};
     if (block.members.length) rehost(block, true);
     leave(block);
     push = null;
@@ -412,8 +417,10 @@ export function bumpBlocks(scene, {toy, rect: hit, vx, vy, rolling}) {
 // check ends the tower search too. The turn signs are exclusive, so the original tie draw cannot run.
 function landingBase(scene, {point: [x, y], turn, room: [left, , right]}) {
   if (!turn) return null;
-  for (const host of roomBlocks(scene)) {
-    if (!host.members.length || !usable(host)) continue;
+  // GetHostList with flags zero visits the room in draw order (0x58cdfd–0x58ce13, 0x5e41ef).
+  const towers = roomBlocks(scene).filter(block => block.members.length && usable(block));
+  towers.sort((a, b) => a.body.level - b.body.level);
+  for (const host of towers) {
     const [l, t, r, b] = host.body.drawRect();
     const cx = Math.trunc((l + r) / 2), cy = Math.trunc((t + b) / 2);
     if (x < cx - 200 || x >= cx + 200 || y < cy - 200 || y >= cy + 10) continue;

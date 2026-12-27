@@ -24,7 +24,17 @@ export function createNativeWorldFrameDrawing(world) {
     if (typeof service !== 'function') fail(name);
     const result = service.call(world, ...args); if (result?.then) fail(`synchronous ${name}`); return result;
   }
-  const virtual = (receiver, slot, ...args) => {const memory=nativeRuntimeMemoryFor(receiver),table=memory?memory.readPointer(receiver,0):receiver.field0;return invokeNativeFramePublicationVirtual(world, receiver, table, slot, ...args);};
+  const virtual = (receiver, slot, ...args) => {
+    const span = nativeRuntimeSpan(receiver);
+    let table;
+    if (span !== null && span.bytes === receiver && span.length >= 4 && !(span.bytes.byteOffset & 3)) {
+      table = (span.resolveWord ?? span.resolvePointer)(span.data.getUint32(0, true));
+    } else {
+      const memory = nativeRuntimeMemoryFor(receiver);
+      table = memory ? memory.readPointer(receiver, 0) : receiver.field0;
+    }
+    return invokeNativeFramePublicationVirtual(world, receiver, table, slot, ...args);
+  };
   function state(renderer) {
     const memory = nativeRuntimeMemoryFor(renderer); if (!memory) fail('actual renderer storage');
     const views = createNativeHeapRecordViews(memory, renderer);
@@ -32,20 +42,32 @@ export function createNativeWorldFrameDrawing(world) {
     return views.record(0, 0xbc);
   }
   function background(renderer, destination, dirty) {
-    const s = state(renderer), memory = nativeRuntimeMemoryFor(renderer);
+    const rSpan = nativeRuntimeSpan(renderer);
+    const directRenderer = rSpan !== null && rSpan.direct() && rSpan.length >= 0xbc && !((rSpan.bytes.byteOffset + rSpan.offset) & 3) ? rSpan : null;
+    const memory = directRenderer !== null ? directRenderer.memory : nativeRuntimeMemoryFor(renderer);
+    if (!memory) fail('actual renderer storage');
     const wide=world.wideRoomBackground?.();
     if(wide){
+      if (directRenderer === null) state(renderer);
       const source={field0:dirty.field0+WIDE_ROOM_WING,field4:dirty.field4,field8:dirty.field8+WIDE_ROOM_WING,fieldc:dirty.fieldc};
       call('blitNativeFramePublicationSurface',wide,destination,source,dirty,0);
       return dirty;
     }
+    let s = directRenderer === null ? state(renderer) : null;
+    const rendererPtr = offset => {
+      if (directRenderer !== null && directRenderer.direct()) {
+        if (directRenderer.life.freed) directRenderer.access();
+        return (directRenderer.resolveWord ?? directRenderer.resolvePointer)(directRenderer.data.getUint32(directRenderer.offset + offset, true));
+      }
+      return (s ??= state(renderer))[offset === 4 ? 'field4' : 'field8'];
+    };
     const stack = memory.registerStackStorage(call('getNativeFrameDrawingStackBytes', 0x48));
     const views = createNativeHeapRecordViews(memory, stack), locals = views.record(0, 0x48);
     const sourceRect = views.record(8, 16), destinationRect = views.record(0x18, 16);
     const firstBounds = views.record(0x28, 16), scratchBounds = views.record(0x38, 16);
     locals.field0 = renderer;
     try {
-      const bounds = virtual(s.field4, 12, firstBounds);
+      const bounds = virtual(rendererPtr(4), 12, firstBounds);
       const boundLeft = bounds.field0, boundRight = bounds.field8, boundTop = bounds.field4, boundBottom = bounds.fieldc;
       let width = (boundRight - boundLeft) | 0, height = (boundBottom - boundTop) | 0;
       let shell = call('getShell');
@@ -55,11 +77,11 @@ export function createNativeWorldFrameDrawing(world) {
       const top = (Math.imul(divide(dirty.field4, height), height) - shell.field2c0) | 0;
       let right = (width + left) | 0, bottom = (height + top) | 0;
       locals.field4 = top; locals.field2c = top;
-      copy(sourceRect, virtual(s.field4, 12, scratchBounds));
-      copy(destinationRect, virtual(s.field8, 12, scratchBounds));
+      copy(sourceRect, virtual(rendererPtr(4), 12, scratchBounds));
+      copy(destinationRect, virtual(rendererPtr(8), 12, scratchBounds));
       if (locals.field4 < dirty.fieldc) do {
         while (left < dirty.field8) {
-          copy(sourceRect, virtual(s.field4, 12, scratchBounds));
+          copy(sourceRect, virtual(rendererPtr(4), 12, scratchBounds));
           destinationRect.field0 = left; destinationRect.field8 = right;
           destinationRect.field4 = locals.field2c; destinationRect.fieldc = bottom;
           let edge = dirty.field0;
@@ -70,7 +92,7 @@ export function createNativeWorldFrameDrawing(world) {
           if (right > edge) { destinationRect.field8 = edge; sourceRect.field8 = (sourceRect.field8 + ((edge - right) | 0)) | 0; }
           edge = dirty.fieldc;
           if (bottom > edge) { destinationRect.fieldc = edge; sourceRect.fieldc = (sourceRect.fieldc + ((edge - bottom) | 0)) | 0; }
-          call('blitNativeFramePublicationSurface', s.field4, destination, sourceRect, destinationRect, 0);
+          call('blitNativeFramePublicationSurface', rendererPtr(4), destination, sourceRect, destinationRect, 0);
           width = (right - left) | 0; left = (left + width) | 0; right = (right + width) | 0;
         }
         const xReset = (initialLeft - left) | 0;
@@ -90,7 +112,7 @@ export function createNativeWorldFrameDrawing(world) {
     if (span !== null && span.direct() && span.length >= 0xbc && !((span.bytes.byteOffset + span.offset) & 3)) {
       const o = span.offset;
       if (span.bytes[o + 0xb4] !== 0) virtual(destination, 0x18, dirty, span.data.getInt32(o + 0xb0, true));
-      else call('blitNativeFramePublicationSurface', span.resolvePointer(span.data.getUint32(o + 8, true)), destination, dirty, dirty, 0);
+      else call('blitNativeFramePublicationSurface', (span.resolveWord ?? span.resolvePointer)(span.data.getUint32(o + 8, true)), destination, dirty, dirty, 0);
       return dirty;
     }
     const s = state(renderer);

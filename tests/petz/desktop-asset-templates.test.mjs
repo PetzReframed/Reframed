@@ -9,23 +9,25 @@ import {trialConfiguration} from '../../desktop/src/editor-trial.js';
 import {readLocalSavedPet} from '../../web/petz/browser-rehoming-pet-file.js';
 import {savedPetForPetz4} from '../../web/petz/browser-export-target.js';
 import {createAssetTools,changedResources,inspectAsset,renderAsset} from '../../desktop/src/editor-assets.js';
+import {inspectItemFile} from '../../web/petz/browser-item-file.js';
 import {inspectCustomBreedFile,lnzSections,readBreedModule} from '../../web/petz/custom-breed-file.js';
 import {checkLocalFile,loadLocalBreedTools} from '../../web/petz/browser-local-files-types.js';
 
-test('desktop template edits retain the stock program and pass the intended importer',{
+test('desktop template edits always produce new standalone files and pass the intended importer',{
  skip:!gameFilesAvailable&&'Requires converted Petz assets and PETZ_TEST_PYTHON.'
 },async()=>{
  const examples=[
   ['cat','Catz/Calico.cat',15],['dog','Dogz/Poodle.dog',25],
   ['bunny','Catz/Bunny.cat',15],['pig','Dogz/Pig.dog',75],
   ['toy','Toyz/Fish Bone.toy',19],['toy','Toyz/Tennis Ball.toy',null],
+  ['toy','Toyz/Daisy Seeds.toy',null],
   ['clothes','Clothes/Black Sweater.clo',35],['clothes','Clothes/Mohawk.clo',75]
  ];
  const files=gameFiles(...examples.map(([,file])=>'Resource/'+file));
  await loadLocalBreedTools();
  for(const [i,[kind,file,color]] of examples.entries()){
   const name=kind==='bunny'?'Bunny.bunny':kind==='pig'?'Pig.pig':file.split('/')[1];
-  const template=files[i],id='base',source={kind,name,bytes:template};
+  const template=files[i],id=file,source={kind,name,bytes:template};
   const from=color??inspectAsset(source).sprites[0].colors[0],to=from===85?86:85;
   let output;
   const {call}=createAssetTools({
@@ -44,25 +46,34 @@ test('desktop template edits retain the stock program and pass the intended impo
   const additional=kind==='cat'?{breedName:'Dapple',breedId:22010}:{};
   await call('edit_asset',{kind,templateId:id,colors:[{from,to}],...additional});
   assert.equal(output.templateId,id);
+  assert.notEqual(output.name.toLowerCase(),name.toLowerCase(),name);
   for(const section of readBreedModule(template).sections.filter(section=>section.flags&0x20000000)){
    const part=bytes=>bytes.subarray(section.offset,section.offset+section.rawSize);
    assert.deepEqual(part(output.bytes),part(template),name);
   }
-  if(kind==='cat'||kind==='dog'){
+  const context={target:'petz5',templates:()=>[{id,name}],template:()=>template};
+  if(['cat','dog','pig','bunny'].includes(kind)){
    const breed=inspectCustomBreedFile(output.name,output.bytes);
-   assert.equal(breed.parent,name);
-   assert.equal(breed.replaces,kind==='cat'?null:name);
+   assert.equal(breed.parent,file.split('/')[1]);
+   assert.equal(breed.replaces,null,name);
    assert.equal(checkLocalFile(kind+'z',output.name,output.bytes).info.id,breed.id);
-   const context={target:'petz5',templates:()=>[{id,name}],template:()=>template};
    const opened=await appearanceDraft(context,output.name,output.bytes);
    assert.equal(opened.templateId,id);
    const invalid=output.bytes.slice();
    invalid[2]^=1;
    await assert.rejects(appearanceDraft(context,output.name,invalid));
   }else{
+   const itemInfo=inspectItemFile(output.name,output.bytes,true);
+   assert.equal(itemInfo.templateId,file);
+   assert.equal(itemInfo.replaces,null,name);
+   const folder=kind==='toy'?'toyz':'clothes';
+   assert.equal(checkLocalFile(folder,output.name,output.bytes).info.id,itemInfo.id);
    const resources=changedResources(output,template);
    const expected=kind==='clothes'?'CLZ':color===null?'SPR':'LNZ';
    assert.ok(resources.some(resource=>resource.type===expected),name);
+   const opened=await appearanceDraft(context,output.name,output.bytes);
+   assert.equal(opened.templateId,id);
+   assert.equal(opened.name,output.name);
   }
   const frame=renderAsset(output,{palette:new Uint8Array(1024)});
   assert.equal(frame.rgba.length,frame.width*frame.height*4,name);
@@ -101,9 +112,10 @@ test('new cat and dog breed rows keep the original program and every variation b
   }
   const {assetId}=await call('edit_asset',{...source,appearance});
   const output=staged.get(assetId);
-  const breed=inspectCustomBreedFile(name,output.bytes);
+  const breed=inspectCustomBreedFile(output.name,output.bytes);
   assert.equal(breed.parent,name);
-  assert.equal(checkLocalFile(kind+'z',name,output.bytes).info.id,breed.id);
+  assert.equal(breed.replaces,null);
+  assert.equal(checkLocalFile(kind+'z',output.name,output.bytes).info.id,breed.id);
   const tables=bytes=>{
    const row=readBreedModule(bytes).resources.find(row=>row.type==='LNZ'&&row.name===resource);
    const data=bytes.subarray(row.offset,row.offset+row.size);
@@ -125,11 +137,11 @@ test('new cat and dog breed rows keep the original program and every variation b
   assert.deepEqual((await appearanceDraft(restore,renamed.name,renamed.bytes)).bytes,renamed.bytes);
   assert.equal(readBreedModule(final.bytes).sections.length,readBreedModule(template).sections.length+1);
   assert.equal(tables(final.bytes).rows.get('move').length,after.rows.get('move').length+6);
-  const reopened=await appearanceDraft(restore,name,final.bytes);
+  const reopened=await appearanceDraft(restore,final.name,final.bytes);
   const stale=final.bytes.slice();
   const old=readBreedModule(template).resources.find(row=>row.type==='LNZ'&&row.name===resource);
   stale[old.offset]^=1;
-  await assert.rejects(appearanceDraft(restore,name,stale),/Only supported/);
+  await assert.rejects(appearanceDraft(restore,final.name,stale),/Only supported/);
   assert.deepEqual(reopened.bytes,final.bytes);
   assert.deepEqual(after.branches,before.branches);
   assert.equal(after.rows.get('move').at(-1),'2 3 0 0 2');
@@ -170,31 +182,40 @@ test('a pet can wear edited flat and added clothing, glasses and one sock, then 
  let {assetId}=workspace.importPet(readLocalSavedPet(original).name+'.pet',original);
  for(const [index,[name,slot,from]] of garments.entries()){
   const templateId=ids[index];
-  const selection=from===undefined?{templateId}:{clothesId:(await call('edit_asset',{
+  const created=from===undefined?null:await call('edit_asset',{
    kind:'clothes',templateId,colors:[{from,to:85}]
-  })).assetId};
+  });
+  const expectedFile=created?created.name:name+'.clo';
+  const selection=created?{clothesId:created.assetId}:{templateId};
   const options=await call('pet_outfit',{assetId,...selection});
-  assert.equal(options.file,name+'.clo');
+  assert.equal(options.file,expectedFile);
   assert.ok(options.slots.includes(slot),name);
   const dressed=await call('pet_dress',{assetId,...selection,slot});
   assert.equal(dressed.worn.length,index+1);
-  assert.equal(dressed.worn.find(row=>row.slot===slot).file,name+'.clo');
+  assert.equal(dressed.worn.find(row=>row.slot===slot).file,expectedFile);
   assetId=dressed.assetId;
  }
  const pet=workspace.get(assetId),support=workspace.supportFor(pet);
  const trial=await trialConfiguration(pet,null,templates,support);
- assert.deepEqual([...trial.assetOverrides.keys()],ids.slice(0,2));
- // These four garments share the file, CLZ and slot identities checked by the older export format.
- assert.deepEqual(savedPetForPetz4(pet.bytes).ignored,[]);
+ assert.deepEqual(trial.assetTrial.files.map(file=>[file.folder,file.name]),[
+  ['clothes','Black Sweater Custom.clo'],
+  ['clothes','Mohawk Custom.clo']
+ ]);
+ // Custom standalone garments cannot export to Petz 4, while stock Glasses and Blue Socks can.
+ assert.throws(()=>savedPetForPetz4(pet.bytes),/Black Sweater Custom, Mohawk Custom/);
  workspace.setTarget('petz4');
- await assert.rejects(call('validate_asset',{assetId}),/Black Sweater\.clo.*Petz 4/);
- await assert.rejects(workspace.exportBundle(assetId),/Petz 4/);
- assert.deepEqual((await workspace.exportFile(assetId)).bytes,savedPetForPetz4(pet.bytes).bytes);
+ await assert.rejects(call('validate_asset',{assetId}),/dressed|Petz 4/);
+ await assert.rejects(workspace.exportBundle(assetId),/dressed|Petz 4/);
+ await assert.rejects(workspace.exportFile(assetId),/dressed|Petz 4/);
  assert.equal((await call('request_install',{assetId})).target,'reframed');
  workspace.setTarget('petz5');
  assert.equal((await call('validate_asset',{assetId})).dependencies.length,2);
  workspace.setTarget('reframed');
- for(const [,slot] of garments){
+ for(const [,slot] of garments.slice(0,2)){
+  ({assetId}=await call('pet_dress',{assetId,slot,remove:true}));
+ }
+ assert.deepEqual(savedPetForPetz4(workspace.get(assetId).bytes).ignored,[]);
+ for(const [,slot] of garments.slice(2)){
   ({assetId}=await call('pet_dress',{assetId,slot,remove:true}));
  }
  assert.deepEqual((await call('pet_outfit',{assetId})).worn,[]);
@@ -265,12 +286,47 @@ test('clothes sprite edits keep the wearable definition and all other module dat
   assert.deepEqual([...rgba.slice(at,at+4)],[7,21,42,255]);
   const changes=changedResources(draft,original);
   assert.deepEqual(changes.map(row=>[row.type,row.name]),[['SPR',resource]]);
-  const row=readBreedModule(original).resources.find(r=>r.type==='SPR'&&r.name===resource);
-  const replay=before.slice();
-  replay.set(changes[0].bytes,row.offset);
-  assert.deepEqual(draft.bytes,replay);
+  const itemInfo=inspectItemFile(draft.name,draft.bytes,true);
+  assert.equal(itemInfo.templateId,templateId);
+  assert.equal(itemInfo.replaces,null);
+  const row=readBreedModule(draft.bytes).resources.find(r=>r.type==='SPR'&&r.name===resource);
+  assert.deepEqual(draft.bytes.subarray(row.offset,row.offset+row.size),changes[0].bytes);
   assert.deepEqual(original,before);
   await assert.rejects(call('edit_toy_sprites',{kind:'cat',templateId,frames:[edit]}),/toy or clothes/);
   await assert.rejects(call('edit_toy_sprites',{kind,assetId,frames:[{...edit,x:1025}]}));
  }
+});
+
+test('filmstrip seed packets create standalone custom toys with preserved child strips',{
+ skip:!gameFilesAvailable&&'Requires converted Petz assets and PETZ_TEST_PYTHON.'
+},async()=>{
+ await loadLocalBreedTools();
+ const templateId='Toyz/Sunflower Seeds.toy',name='Sunflower Seeds.toy';
+ const [original]=gameFiles('Resource/'+templateId);
+ const drafts=new Map();
+ const templates={templates:()=>[{id:templateId,name}],template:()=>original};
+ const {call}=createAssetTools({
+  ...templates,palette:()=>new Uint8Array(1024),
+  get:id=>drafts.get(id),
+  stage:asset=>{const assetId='draft-'+(drafts.size+1);drafts.set(assetId,asset);return {assetId};}
+ });
+ const strips=await call('inspect_filmstrip',{templateId});
+ const resource=strips.resources[0].resource;
+ const frames=(await call('inspect_filmstrip',{templateId,resource})).frames;
+ const frame=frames.find(row=>row.width&&row.height).frame;
+ const art=await call('inspect_filmstrip',{templateId,resource,frame});
+ const color=[...Buffer.from(art.pixels,'base64')].find(c=>c!==253);
+ const edited=await call('edit_filmstrip',{templateId,resource,frame,itemName:'Golden Sunflowers',itemId:4888,
+  colors:[{from:color,to:color===85?15:85}]});
+ assert.equal(edited.name,'Golden Sunflowers.toy');
+ assert.equal(edited.itemId,4888);
+ const draft=drafts.get(edited.assetId);
+ const info=inspectItemFile(draft.name,draft.bytes,true);
+ assert.equal(info.templateId,templateId);
+ assert.equal(info.replaces,null);
+ assert.equal(info.id,4888);
+ assert.equal(checkLocalFile('toyz',draft.name,draft.bytes).info.id,4888);
+ const reopened=await appearanceDraft({...templates,target:'reframed'},draft.name,draft.bytes);
+ assert.equal(reopened.name,draft.name);
+ assert.equal(reopened.templateId,templateId);
 });

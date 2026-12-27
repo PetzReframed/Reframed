@@ -13,6 +13,8 @@ export const BABY_NAMES = Object.freeze({
   other: "O" + letters(4) + " " + letters(4),
   source: letters(4),
   visitor: "V" + letters(6),
+  // BabyPlanDanceSingOrListen compares this exact string at 0x56ab03.
+  dancer: "Travolta",
 });
 export const CARE_OFFSETS = Object.freeze({lastMeal: 0x435 + 9 + 50, saved: 0x435 + 9 + 66, brains: 0x435 + 9 + 74 + 0x960});
 const encoder = new TextEncoder();

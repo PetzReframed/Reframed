@@ -972,3 +972,4 @@ not yet observed.
 - [The Surprise's lid and Bubble Maker kept stale rectangles](bugs/port/surprise-contents-kept-stale-rectangles.md) (port): The present's SetRects got the caller's 0 after a move.
 - [The Vacuum failed on a mouse holding a floor toy](bugs/port/vacuum-failed-on-a-mouse-holding-a-toy.md) (port): Two routes for a mouse's Host and FixRects were missing.
 - [The Vacuum stopped the game when it reached a seed](bugs/port/vacuum-stopped-on-a-seed.md) (port): The toy update router had no route for the seeds' +6c.
+- [Bumping a Christmas toy stopped the game](bugs/port/bumping-a-christmas-toy-stopped-the-game.md) (port): The Christmas toys' +274 had no handler.

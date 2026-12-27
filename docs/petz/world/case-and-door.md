@@ -133,7 +133,6 @@ Case interaction.
 - [Custom Case colors obscure pet icons](bugs/port/custom-case-colors-obscure-pet-icons.md)
 - [Pet paging arrows stay blue on a custom Case background](bugs/port/case-paging-arrow-colors.md)
 - [Case buttons overlap the custom skin frame](bugs/port/case-buttons-overlap-custom-skin-frame.md)
-
 - [The Case takes a Hermit Crab it cannot show, and the game crashes](bugs/original/case-takes-a-hermit-crab-and-crashes.md) (original game): The Case accepts a Hermit Crab it cannot show, and pressing its row crashes the game.
 - [Carrying Case destruction loses downloaded thumbnails](bugs/original/case-destruction-loses-its-thumbnails.md) (original game): The Case's destructor frees the thumbnail array but not the thumbnails.
 - [A pet in front of the suitcase stops the slider drag](bugs/original/pet-in-front-of-the-case-stops-the-slider-drag.md) (original game): A pet in front of the Case claims the click and ends a slider drag.

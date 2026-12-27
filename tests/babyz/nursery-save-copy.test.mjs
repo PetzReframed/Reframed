@@ -210,6 +210,23 @@ test("a checked file with unknown, truncated or excessive records grants no edit
   assert.throws(() => savedBabyLayout(damaged), /body checksum/);
 });
 
+test("shortening a name clears its old letters but keeps the bytes after the old terminator", () => {
+  const {original, name} = authoredSave();
+  const short = name.slice(0, 1), end = 2 + name.length;
+  const shortened = renameBabySave(original, short);
+  assert.equal(readBabySave(shortened), short);
+  assert.ok(shortened.subarray(2 + short.length, end + 1).every(byte => byte === 0));
+  assert.deepEqual(shortened.subarray(end + 1, 0x31c), new Uint8Array(original.subarray(end + 1, 0x31c)));
+
+  // Earlier versions wrote just the new terminator and left the last letters in place.
+  const legacy = new Uint8Array(original);
+  legacy[2 + short.length] = 0;
+  new DataView(legacy.buffer).setUint16(0x31c, babySaveHeaderSum(legacy), true);
+  assert.deepEqual(renameBabySave(original, short, {restoring: legacy}), legacy);
+  legacy[end + 1] ^= 1;
+  assert.deepEqual(renameBabySave(original, short, {restoring: legacy}), shortened);
+});
+
 test("exports a renamed native copy and preserves opaque fields and portraits", () => {
   for (const count of [1, 2]) {
     const {original, name, renamed} = authoredSave(count);

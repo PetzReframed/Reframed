@@ -1,0 +1,7 @@
+# Loose feeding toys could stay in midair
+
+Restoring a loose Milk Bottle, Spoon, food jar or bowl above the floor could leave it hanging in the room. A baby moving behind a settled toy could also leave it suspended in front of the baby. The [Kitchen's toys](../../kitchen.md#the-fall-of-the-kitchens-toys) ran their physics on release and stopped checking once the motion ended.
+
+`AlpoSprite::DoDefaultPhysics` compares two unchanged rectangles at zero speed. Above the floor it checks for a ledge with the same bottom (VA `0x648742–0x6488dd`). Below the horizon it can start another fall in front of a lower sprite (`0x648983–0x6489aa`). The [motion module](../../../../web/babyz/intercom.mjs) uses the same checks as for ordinary toys on the active room's existing draws. A fall from rest keeps the current pose and skips the nearby ledge test for a new hand release.
+
+The [generated Kitchen](../../../../tests/babyz/kitchen-spoon.test.mjs) covers a bottle one pixel above a counter's bottom, a Spoon, both kinds of food container and a baby moving behind a jar. It also checks the tray, the counter, a Spoon in the hand and an untouched bottle. The [original room comparison](../../../../tests/babyz/test_installed_rooms.py) checks the two branches. The [refrigerator comparison](../../../../tests/babyz/test_installed_fridge.py) checks that all eight modules use this physics routine. These checks do not compare the animation with the running game.

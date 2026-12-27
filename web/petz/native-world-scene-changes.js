@@ -22,11 +22,49 @@ import {isNativeFamilyRoomModuleToyRoot,nativeFamilyRoomToyKind} from './native-
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {nativeFamilyRoomBackgroundKind} from './native-family-room-background.js';
 import { createNativeReferenceLink, NATIVE_SPRITE_REFERENCE_LINK_VTABLE, NATIVE_REFERENCE_LINK_BASE_VTABLE } from './native-reference-link.js';
-import { createNativeHeapRecordViews } from './native-actor-storage.js';
+import { createNativeHeapRecordViews, nativeActorStorageExecution, nativeHeapRecordHasDirectFields } from './native-actor-storage.js';
 import { nativeRuntimeMemoryFor, nativeRuntimePointerSlots } from '../shared/native-runtime-memory.js';
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
 import { createNativeModuleUnloading } from './native-module-unloading.js';
 import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
+import {hasNativeParticleChecks} from './native-weather-dormancy.js';
+
+const KNOWN_ADDRESSES = new Set([0x5b5510, 0x5b7648, 0x5bbe20, 0x5b64c8, 0x5bad18]);
+const knownSceneChangeTables = new WeakSet();
+const ACTOR_DOOMED_FIELDS = Object.freeze(['field0', 'flag1c8']);
+function isKnownSceneChangeTable(table) {
+  if (!table || typeof table !== 'object') return false;
+  if (knownSceneChangeTables.has(table)) return true;
+  const desc = Object.getOwnPropertyDescriptor(table, 'address');
+  const address = desc !== undefined && 'value' in desc ? desc.value : undefined;
+  const pet = isNativeBreedVtable(table) || address === 0x5b7e28;
+  const known = pet ||
+    nativeWeatherParticleKind(table) || isNativeFamilyRoomModuleToyRoot(table) ||
+    nativeFamilyRoomToyKind(table) || isNativeCaseTable(table) ||
+    nativeFamilyRoomBackgroundKind(table) || isNativeLairTable(table) ||
+    table === NATIVE_MOUSE_SPRITE_TABLES.root || table === NATIVE_BANNER_SPRITE_TABLES.root ||
+    table === NATIVE_HART_TABLES.root || table === NATIVE_DOOR_TABLES.root ||
+    isNativeAdoptionSpriteTable(table) || isNativePictureFrameTable(table) ||
+    nativeStarterToyKind(table) || nativeAdoptionBallKind(table) ||
+    nativeAdoptionBackgroundKind(table) || nativeWeatherSpriteKind(table) ||
+    isNativeFootprintTable(table) || isNativeEnchantedBoxTable(table) ||
+    nativeNurseryPropKind(table) || nativeKitchenPropKind(table) ||
+    isNativeKitchenCabinetTable(table) || nativeEditorOutlineKind(table) ||
+    isNativeUtilitySpriteSubclass(table);
+  if (known) {
+    if (Object.isFrozen(table) && (desc === undefined || 'value' in desc)) knownSceneChangeTables.add(table);
+    return true;
+  }
+  if (address !== undefined && KNOWN_ADDRESSES.has(address)) {
+    if (Object.isFrozen(table)) knownSceneChangeTables.add(table);
+    return true;
+  }
+  if (desc !== undefined && !('value' in desc)) {
+    const live = table.address;
+    return live === 0x5b7e28 || KNOWN_ADDRESSES.has(live);
+  }
+  return false;
+}
 
 // Original PE SHA256 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // Complete bodies and five native unwind entries pinned by Python evidence.
@@ -57,17 +95,19 @@ export function createNativeWorldSceneChanges(world) {
   const links=createNativeReferenceLink(world);
   function invoke(actor,slot,...args) {
     const s=state(actor),table=s.field0;
-    // The registry scans every loaded toy and weather particle each tick.
-    // These canonical tables answer +68 from the live deletion byte.
-    if(slot===0x68&&(nativeWeatherParticleKind(table)||isNativeFamilyRoomModuleToyRoot(table)))
-      return integer(s.flag1c8)&255;
-    const pet=isNativeBreedVtable(table)||table?.address===0x5b7e28;
-    const known=nativeEditorOutlineKind(table)||(nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table))||isNativeEnchantedBoxTable(table)||isNativeFootprintTable(table)||table===NATIVE_MOUSE_SPRITE_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||pet||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeAdoptionBackgroundKind(table)||nativeWeatherSpriteKind(table)||nativeWeatherParticleKind(table)||table===NATIVE_HART_TABLES.root||table===NATIVE_DOOR_TABLES.root||isNativeAdoptionSpriteTable(table)||isNativeCaseTable(table)||isNativeLairTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeFamilyRoomBackgroundKind(table)||([0x5b5510,0x5b7648,0x5bbe20,0x5b64c8,0x5bad18].includes(table?.address)||isNativeUtilitySpriteSubclass(table));
-    if(isNativeFootprintTable(table)&&slot===0)return createNativeFootprint(world).destroy(actor,...args);
-    if(slot===0&&world.invokeNativeWorldSceneChangeVirtual===undefined)return createNativeActorDeletion(world).invoke(actor,table,slot,...args);
-    if(known&&slot===0x68)return integer(s.flag1c8)&255;
-    if(known&&slot===0x10)return Number(pet);
+    if(slot===0){
+      if(isNativeFootprintTable(table))return createNativeFootprint(world).destroy(actor,...args);
+      if(world.invokeNativeWorldSceneChangeVirtual===undefined)return createNativeActorDeletion(world).invoke(actor,table,slot,...args);
+    }
+    if(slot===0x68&&isKnownSceneChangeTable(table))return integer(s.flag1c8)&255;
+    if(slot===0x10&&isKnownSceneChangeTable(table))return Number(isNativeBreedVtable(table)||table?.address===0x5b7e28);
     return call('invokeNativeWorldSceneChangeVirtual',actor,table,slot,...args);
+  }
+  // Dedicated +68 helper without rest-argument allocation for the registry scan.
+  function isDoomed(actor) {
+    const s=state(actor),table=s.field0;
+    if(isKnownSceneChangeTable(table))return integer(s.flag1c8)&255;
+    return call('invokeNativeWorldSceneChangeVirtual',actor,table,0x68);
   }
   function reference() {
     const r={field0:NATIVE_SPRITE_REFERENCE_LINK_VTABLE,fieldc:null};r.field4=r;r.field8=r;return r;
@@ -104,14 +144,41 @@ export function createNativeWorldSceneChanges(world) {
     }
     const cleanup=()=>{for(let i=0;i<count;i++)links.destroy(records[i],0);if(raw!==null)call('freeNativePetConstruction',raw);};
     try {
-      for(let i=0;i<integer(manager.field50);i++){
-        if(!(invoke(at(manager.field4c,i),0x68)&255))continue;
+      const dormancy=world.nativeWeatherDormancy;
+      const nativeParticle=dormancy!==undefined&&typeof dormancy.particleData==='function'&&hasNativeParticleChecks(world);
+      let dirty=true,total=0,backing=null,slots=null;
+      for(let i=0;;i++){
+        if(dirty){
+          total=integer(manager.field50);
+          if(!(i<total))break;
+          backing=manager.field4c;
+          slots=nativeRuntimePointerSlots(backing);
+          dirty=false;
+        }else if(!(i<total))break;
+        const actor=slots!==null&&i<slots.count?slots.read(i*4):at(backing,i);
+        if(nativeParticle){
+          const pData=dormancy.particleData(actor);
+          if(pData!==undefined&&pData.byteLength>0x1c8){
+            if(pData.getUint8(0x1c8)===0)continue;
+            dirty=true;
+          }
+        }
+        if(!dirty){
+          const exec=nativeActorStorageExecution(actor);
+          if(exec!==null&&nativeHeapRecordHasDirectFields(exec,ACTOR_DOOMED_FIELDS)&&isKnownSceneChangeTable(exec.field0)){
+            if(exec.flag1c8===0)continue;
+            dirty=true;
+          }else{
+            dirty=true;
+            if(!(isDoomed(actor)&255))continue;
+          }
+        }
         if(invoke(at(manager.field4c,i),0x10)&255){
           const id=integer(state(at(manager.field4c,i)).field4900)&65535;
           if(id!==65535){
             let partner=null;const n=integer(world.global66a860);
             for(let j=0;j<n;j++){const candidate=at(world.global66a85c,j);if((integer(state(candidate).field3694)&65535)===id){partner=at(world.global66a85c,j);break;}}
-            if(!(invoke(partner,0x68)&255))append(partner);
+            if(!(isDoomed(partner)&255))append(partner);
           }
         }
         append(at(manager.field4c,i));

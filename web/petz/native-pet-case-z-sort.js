@@ -132,12 +132,22 @@ export function createNativePetCaseZSort(world) {
   }
   function handleCaseZSort(actor) {
     const heap=nativeRuntimeMemoryFor(actor);if(!heap)fail('shared CaseZSort actor');
-    const bytes=call('getNativePetCaseZSortStackBytes',0x58);if(!(bytes instanceof Uint8Array)||bytes.length!==0x58)fail('exact88-byte automatic frame');
-    const raw=heap.registerStackStorage(bytes),views=createNativeHeapRecordViews(heap,raw);
-    try{handleCaseBody(actor,views);heap.releaseStackStorage(raw);}
-    catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
+    if(typeof world.getNativePetCaseZSortStackBytes!=='function')fail('getNativePetCaseZSortStackBytes');
+    let raw=null,views=null;
+    const ensureViews=()=>{
+      if(views!==null)return views;
+      const bytes=call('getNativePetCaseZSortStackBytes',0x58);if(!(bytes instanceof Uint8Array)||bytes.length!==0x58)fail('exact88-byte automatic frame');
+      raw=heap.registerStackStorage(bytes);
+      return views=createNativeHeapRecordViews(heap,raw);
+    };
+    try{handleCaseBody(actor,ensureViews);if(raw!==null)heap.releaseStackStorage(raw);}
+    catch(error){
+      if(Number.isInteger(error?.nativeCode)){if(raw!==null)heap.releaseStackStorage(raw);}
+      else if(raw===null){try{ensureViews();}catch{}}
+      throw error;
+    }
   }
-  function handleCaseBody(actor,views) {
+  function handleCaseBody(actor,ensureViews) {
     const s = actor.execution, v = (slot, ...args) => invoke(actor, s.field0, slot, ...args);
     const cv = (target, slot, ...args) => invoke(target, target.execution.field0, slot, ...args);
     const shell = () => call('getScriptCallbackGlobals', actor);
@@ -185,6 +195,7 @@ export function createNativePetCaseZSort(world) {
         withCase(target => cv(target, 0x38, {}, origin.field0, origin.field4));
         // The geometry temporary at automatic+1c is retired in place and then
         // reused as the20-byte sound result (51dea4/51df44).
+        const views=ensureViews();
         for(const offset of [0x1c,0x20,0x24,0x28])views.pointers.add(offset);
         withCase(target => cv(target, 0x1ac, 0),true,views.record(0x1c,20));
         if ((dx > 0 || dy > 0) && i32(shell().field368) % 5 === 0) {

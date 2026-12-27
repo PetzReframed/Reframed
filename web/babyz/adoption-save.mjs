@@ -10,7 +10,7 @@ import {adoptionUuid, frameBabySave} from "./save-copy.mjs";
 import {savedBabyLayout} from "./save-layout.mjs";
 import {HOUSE_SAVE_BYTES} from "./storage.mjs";
 
-function careRecord({baby, development, diaper, illness, favoriteToy, favoriteFood}, marks, draw) {
+function careRecord({baby, development, diaper, illness, favoriteToy, favoriteFood}, marks, draw, adoptedTime) {
   const spots = illness?.spots, clock = development.diaperClock;
   if (spots && marks.length !== 17) throw new Error("This appearance cannot carry the baby's spots.");
   const sizes = spots ? marks.map(([, size], i) => spots[i] === "1" ? -size : size) : [];
@@ -41,11 +41,11 @@ function careRecord({baby, development, diaper, illness, favoriteToy, favoriteFo
   bytes[at++] = diaper ?? 0;
   integers(clock?.time ?? 0, sizes.length, ...sizes, paints.length, ...paints, development.visits);
   bytes[at++] = Number(illness?.sick ?? false);
-  // The house tracks toy choice time, but only the current food and no favorite
-  // spoken word. InitNewBabySprite records a timestamp even for an empty choice.
-  const time = baby.care.savedTime;
-  integers(baby.initialFatness, favoriteToy?.concept ?? -1, favoriteToy?.time ?? time,
-           favoriteFood ?? -1, time, -1, time);
+  // Keep the old transfer defaults for adoptions saved before food choices carried a time.
+  const food = favoriteFood?.concept ?? favoriteFood ?? -1;
+  const foodTime = favoriteFood?.time ?? (food === -1 ? adoptedTime : baby.care.savedTime);
+  integers(baby.initialFatness, favoriteToy?.concept ?? -1, favoriteToy?.time ?? adoptedTime,
+           food, foodTime, -1, adoptedTime);
   integers(0, 0, 0, hated.length, ...hated);
   integers(0, 0); // The house adds known playmates after dressing the baby.
   at += 256; // Two remembered garment names, filled by nativeWardrobe.
@@ -61,15 +61,14 @@ export function adoptionSave(data, {cache, portrait, catalog, words}) {
   const {baby, id} = data;
   const {record, marks} = adoptionLinez(cache, baby.appearance, baby.seed);
   const uuid = adoptionUuid(id);
-  // Older house records have no original creation timestamp or performance
-  // counter. Use the transfer timestamp and a stable per-baby counter.
-  const adoptedTime = baby.care.savedTime, counter = Number.parseInt(id.slice(8, 16), 16);
+  // InitNewBabySprite stamps these clocks once, separately from SaveAnAdoptedPet's last save time.
+  const adoptedTime = baby.adoptedTime ?? baby.care.savedTime, counter = Number.parseInt(id.slice(8, 16), 16);
   const draw = adoptionDraws(counter);
   const bodyStart = adoptionBody(data, baby.seed, draw, {adoptedTime, counter});
   const tail = adoptionTail(uuid, draw, adoptedTime, data.familiar);
   const parts = [
     bodyStart,
-    record, encodeWordMemory(words), careRecord(data, marks, draw),
+    record, encodeWordMemory(words), careRecord(data, marks, draw, adoptedTime),
     adoptionTraits(adoptionDraws(Number.parseInt(id.slice(0, 8), 16))),
     tail,
   ];

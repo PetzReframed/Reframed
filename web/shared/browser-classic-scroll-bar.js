@@ -13,11 +13,29 @@
 //   SB_ENDSCROLL (8).
 // - With the focus (WS_TABSTOP), the arrow keys send lines, Page Up and Page Down pages, Home SB_TOP (6) and End
 //   SB_BOTTOM (7).
+// - Port addition: the mouse wheel over the bar (or a companion target bound with bindWheel) sends one line per whole
+//   120-unit notch (partial deltas accumulate; away/left sends SB_LINEUP/LEFT, toward/right sends SB_LINEDOWN/RIGHT).
+//   A horizontal bar accepts horizontal wheel deltas too, taking the larger axis. Ctrl+wheel, a disabled bar and an
+//   active pointer drag ignore the wheel.
 // The control itself never moves its thumb: the dialog does, with SetScrollInfo (set below), as in Windows. During a
 // drag the thumb follows the pointer and goes to the dialog's position when it is released.
 // send(code, position) delivers the WM_HSCROLL/WM_VSCROLL; allowed() says whether the dialog takes input now.
+import {trackbarWheelLines} from './browser-trackbar-wheel.js';
 export const CLASSIC_SCROLL_BAR=Object.freeze({arrow:16,minimumThumb:6,firstDelay:200,repeatDelay:50});
 const SB={lineBack:0,lineForward:1,pageBack:2,pageForward:3,thumbPosition:4,thumbTrack:5,top:6,bottom:7,end:8};
+const axisWheelDelta=(legacy,delta,mode)=>{
+ if(Number.isFinite(legacy)&&legacy!==0)return Math.max(-32768,Math.min(32767,Math.round(legacy)));
+ if(!Number.isFinite(delta)||delta===0)return 0;
+ return Math.max(-32768,Math.min(32767,Math.round(-delta*(mode===1?40:mode===2?120:1.2))));
+};
+// The WM_MOUSEWHEEL delta of a DOM wheel event for a classic scroll bar: vertical on any bar, and horizontal too on a
+// horizontal bar (taking the larger axis, so Shift+wheel and horizontal touchpad swipes scroll it).
+export function classicScrollBarWheelDelta(event,vertical=false){
+ const mode=event.deltaMode,y=axisWheelDelta(event.wheelDeltaY,event.deltaY,mode);
+ if(vertical)return y;
+ const x=axisWheelDelta(event.wheelDeltaX,event.deltaX,mode);
+ return Math.abs(x)>Math.abs(y)?x:y;
+}
 // Windows' MulDiv: the product rounded to the nearest integer, halves away from zero.
 export function classicMulDiv(a,b,c){if(c===0)return -1;const p=a*b,h=Math.trunc(Math.abs(c)/2);return Math.trunc((p+(Math.sign(p)*Math.sign(c)<0?-h:h))/c);}
 // The parts along a bar of length pixels: {arrow, thumbPos, thumbSize} (thumbSize 0: no thumb).
@@ -94,14 +112,28 @@ export function createClassicScrollBar(doc,node,{vertical=false,width,height,sen
   const code={ArrowLeft:SB.lineBack,ArrowUp:SB.lineBack,ArrowRight:SB.lineForward,ArrowDown:SB.lineForward,PageUp:SB.pageBack,PageDown:SB.pageForward,Home:SB.top,End:SB.bottom}[event.key];
   if(code===undefined)return;event.preventDefault();send(code,0);
  });
+ const wheel={wheel:0},wheelTargets=[];
+ const onWheel=event=>{
+  if(press||!enabled||!allowed()||event.ctrlKey)return;
+  const delta=classicScrollBarWheelDelta(event,vertical);if(delta===0)return;
+  event.preventDefault();
+  const lines=trackbarWheelLines(wheel,delta),code=lines<0?SB.lineBack:SB.lineForward;
+  for(let n=Math.abs(lines);n>0&&enabled&&allowed();n--)send(code,0);
+ };
+ const bindWheel=target=>{
+  if(!target||wheelTargets.includes(target))return;
+  target.addEventListener('wheel',onWheel,{passive:false});wheelTargets.push(target);
+ };
+ bindWheel(node);
  draw();
  const Resize=view?.ResizeObserver,observer=typeof Resize==='function'?new Resize(()=>draw()):null;observer?.observe(node);
  return{
   // SetScrollInfo: the fields its mask names (SIF_RANGE 1, SIF_PAGE 2, SIF_POS 4), the page and position kept inside the range.
   set({mask,min,max,page,pos}){if(mask&1){info.min=min;info.max=max;}if(mask&2)info.page=Math.max(0,Math.min(page,info.max-info.min+1));if(mask&4)info.pos=pos;
    const top=info.max-Math.max(info.page-1,0);info.pos=Math.max(info.min,Math.min(info.pos,Math.max(top,info.min)));draw();return info.pos;},
-  enable(on){enabled=Boolean(on);if(!enabled)end();node.setAttribute('aria-disabled',String(!enabled));draw();},
-  dispose(){stopTimer();press=null;observer?.disconnect();},
+  enable(on){enabled=Boolean(on);if(!enabled){end();wheel.wheel=0;}node.setAttribute('aria-disabled',String(!enabled));draw();},
+  bindWheel,
+  dispose(){stopTimer();press=null;wheel.wheel=0;for(const target of wheelTargets)target.removeEventListener?.('wheel',onWheel);wheelTargets.length=0;observer?.disconnect();},
   get info(){return{...info};},
  };
 }

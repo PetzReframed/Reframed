@@ -115,8 +115,13 @@ def open_toy_case(page):
 
 
 def unlock_supported_toys(panel, **click):
-    """Press Unlock All on an open Toy Case panel."""
-    panel.get_by_role('button', name='Unlock All', exact=True).click(**click)
+    """Ensure all supported toys are unlocked on an open Toy Case panel."""
+    button = panel.get_by_role('button', name='Unlock All', exact=True)
+    if button.is_disabled():
+        always = panel.get_by_role('checkbox', name='Always unlock all Toyz', exact=True)
+        if always.is_checked():
+            return
+    button.click(**click)
 
 
 def open_pet_manager(page):

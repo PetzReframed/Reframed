@@ -3,7 +3,7 @@ import {randomBytes} from "node:crypto";
 import test from "node:test";
 
 import {writeGameDib} from "../../web/babyz/game-dib.mjs";
-import {frameBabySave, hasDependentPortrait, hasStockPortraits, readBabySaveParts, savedBabyCode}
+import {frameBabySave, hasDependentPortrait, hasStockPortraits, readBabySaveParts, savedBabyCode, savedPortraitDibs}
   from "../../web/babyz/save-copy.mjs";
 import {savedBabyLayout} from "../../web/babyz/save-layout.mjs";
 import {BABY_NAMES, fullBaby} from "./kept-baby-fixture.mjs";
@@ -96,6 +96,24 @@ test("both imported portraits are checked even though their bytes lie outside bo
   assert.ok(savedBabyLayout(bytes));
   assert.equal(hasStockPortraits(bytes), false);
   assert.equal(hasStockPortraits(fullBaby()), false);
+});
+
+test("saved portrait extraction keeps each complete row and excludes the next record and allocation padding", () => {
+  const {portrait} = parts();
+  new DataView(portrait.buffer).setInt32(4, 199, true);
+  portrait[portrait.length - 1] = 37;
+  const padded = new Uint8Array(portrait.length + 8);
+  padded.set(portrait);
+  padded.fill(99, portrait.length);
+  const save = withPortraits(padded, portrait), before = Buffer.from(save);
+  const images = savedPortraitDibs(save);
+  assert.deepEqual(images.map(image => new Uint8Array(image)), [portrait, portrait]);
+  assert.deepEqual(save, before);
+  const bad = portrait.subarray(0, -1);
+  assert.deepEqual(savedPortraitDibs(withPortraits(bad, padded)).map(dib => dib?.length), [undefined, portrait.length]);
+  assert.deepEqual(savedPortraitDibs(withPortraits(bad)), [null]);
+  save[0x435] ^= 1;
+  assert.throws(() => savedPortraitDibs(save), /body/);
 });
 
 test("each appearance round-trips through a solo code with empty outfit slots and the starting weight", () => {

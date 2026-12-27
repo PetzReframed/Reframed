@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from tools.shared.retry_hdiutil import install, run
+from tools.shared.retry_hdiutil import TIMEOUT_SECONDS, install, run
 
 
 class HdiutilRetryTests(TestCase):
@@ -39,10 +39,11 @@ class HdiutilRetryTests(TestCase):
                 sleep.assert_not_called()
 
     def test_timeout_is_not_retried(self):
-        with patch('tools.shared.retry_hdiutil.subprocess.run', side_effect=TimeoutExpired('hdiutil', 180)) as launch:
+        with patch('tools.shared.retry_hdiutil.subprocess.run', side_effect=TimeoutExpired('hdiutil', TIMEOUT_SECONDS)) as launch:
             with self.assertRaises(TimeoutExpired):
                 run('hdiutil', ['create', 'image.dmg'])
         launch.assert_called_once()
+        self.assertEqual(launch.call_args.kwargs['timeout'], TIMEOUT_SECONDS)
 
     def test_wrapper_quotes_paths_and_cannot_wrap_itself(self):
         with TemporaryDirectory() as temp:

@@ -48,7 +48,7 @@ Open <http://127.0.0.1:8000/petz/> in Microsoft Edge, or open the game chooser a
 Keep the terminal running.
 Ctrl+C stops the server. It listens on loopback only.
 
-Copy the whole project, **including the complete `assets` folder**, to
+Copy the whole project, **including the complete `resources` folder**, to
 another folder or machine with Python 3.11+ and Node.js. Launch it the same way.
 `--assets-dir PATH` selects another asset directory (the server builds it from `resources/petz/` when needed).
 The game's files are made from `resources/petz/` in memory and each is checked against its record when it is first
@@ -64,8 +64,8 @@ and falls back to `web/` with a warning if a build pass no longer matches its
 source. A running release server picks up edits to `web/` only after a restart.
 `python -m tools.shared.build_release --check` reports whether the build is current.
 `build/` is git-ignored, and tests always run against `web/`. Release mode is
-opt-in because it is not yet measurably faster in Edge (see the release build
-in game-runtime.md).
+opt-in because it is not yet measurably faster in Edge (see
+[Release build](../petz/performance/release-build.md)).
 
 The server answers every file of `web/petz/` (with the editor window's folder below it),
 `web/shared/` and `web/vendor/` at the address of its own path, with the content type of its
@@ -80,10 +80,9 @@ checks the listing.
 
 ### Running from a fresh clone
 
-The repository tracks the game's assets as named files, taken from a Petz 5
-installation. A clone runs with no import; its first server
-start builds the files the game reads (a few minutes; it needs Node.js on the
-PATH for the tree's pictures):
+The repository tracks each game's assets as named files under `resources/`. A
+clone runs Petz 5 with no import; its first server start builds `build/resources/petz/`
+(a few minutes; it needs Node.js on the PATH for the tree's pictures and FLAC sounds):
 
 ```powershell
 git clone https://github.com/PetzReframed/Reframed
@@ -91,10 +90,22 @@ cd Reframed
 python -m server.shared.server --port 8000
 ```
 
-| Tracked in Git | Size | Why it is needed |
+To prepare Oddballz and Babyz locally beside Petz 5, build their bundles once
+before starting the server (Babyz also uses the locked `node_modules` packages
+for its stock-house build):
+
+```powershell
+npm ci --ignore-scripts
+python -m tools.oddballz.assets bundle --include-food
+python -m tools.babyz.assets build
+```
+
+| Tracked in Git | Contents | Why it is needed |
 | --- | --- | --- |
-| `resources/petz/` (all but `voice/`) | 322 MiB, 11,878 files | The game's assets as named files ([asset layout](../formats/asset-layout.md)), its bitmaps as lossless JPEG XL (391 MiB when they were `.bmp` files); everything the game reads is built from them. |
+| `resources/petz/` (all but `voice/`) | 322 MiB, 11,878 files | Petz 5's assets as named files ([asset layout](../formats/asset-layout.md)), its bitmaps as lossless JPEG XL (391 MiB when they were `.bmp` files); everything Petz 5 reads is built from them. |
 | `resources/petz/voice/vosk/` and `resources/petz/voice/dictionary/` | 76 MB, 20 files | Voice commands with the Vosk engine, and the matcher's sound table. |
+| `resources/oddballz/` | Oddballz named asset tree | Oddballz's playpen, creatures, toys and sounds; `tools.oddballz.assets bundle --include-food` builds `build/resources/oddballz/bundle/` from it ([Oddballz assets](../oddballz/scope-and-assets.md)). |
+| `resources/babyz/` | Babyz named asset tree | Babyz's seven rooms, babies, clothes, toys and songs; `tools.babyz.assets build` builds `build/resources/babyz/house/` from it ([Babyz assets](../babyz/assets.md)). |
 
 No tracked file is over 95 MB; the largest is a 9 MB sprite.
 
@@ -166,9 +177,9 @@ Never overwrite the original installation or silently convert a user's
 
 ### Runtime asset location requirement
 
-All assets used by the finished game must live under the project's `assets`
-folder (the named tree); the files the runtime reads are built from it into
-`build/resources/petz`. Original installation/installer folders are import and research inputs,
+All assets used by the finished games live under the project's `resources/`
+folder (each game's named tree); the files the runtime reads are built from it into
+`build/resources/`. Original installation/installer folders are import and research inputs,
 not dependencies of the final deployed server. Imported source data and
 browser-ready derivatives must be kept separate, with provenance and conversion
 validation. Do not overwrite the original installation.
@@ -288,9 +299,8 @@ modified cursor resources fail explicitly, without reading the installation.
 
 `/api/ui/cursor` exposes the verified manifest and
 `/api/ui/cursor/<frame>` serves each decoded PNG. The browser preloads these
-images and uses the original hotspot coordinates for native cursor commands.
-This resource delivery does not imply that the main game's native input/world
-bootstrap is complete; see [game runtime](../petz/engine/shell-and-actor-updates.md#native-shell-and-actor-update-ownership).
+images and uses the original hotspot coordinates for native cursor commands
+(see [game runtime](../petz/engine/shell-and-actor-updates.md#native-shell-and-actor-update-ownership)).
 
 ### Original application icon
 
@@ -322,7 +332,7 @@ The standalone UI file and the startup packet must both contain dialog 180 for
 the runaway notification. A missing template produces the original failed
 DialogBox result; native runaway handling still proceeds with the file move.
 The browser menu, accelerator and monochrome-bitmap owners read those original
-bytes; native menu command execution remains part of application integration.
+bytes.
 
 The game's files also hold the splash graphics, dialog and quote files (`application-splash-resources.bin`).
 `/api/native-application-splash-sources` serves those verified payloads;
@@ -341,7 +351,7 @@ holds the 28x28 paw as a pixel map in the 16-colour VGA palette; run
 The other games' icons are their programs' own icons in the same frame, so the game
 chooser shows one family of icons. `tools/oddballz/make_site_icons.py` writes
 `web/oddballz/icons/` from the icon of `ODDBALLZ.EXE` in the Oddballz asset tree
-([Oddballz icons](../oddballz/page-and-storage.md)). `tools/babyz/make_site_icons.py`
+([Oddballz icons](../oddballz/page-and-dialogs.md)). `tools/babyz/make_site_icons.py`
 writes `web/babyz/icons/` from the icon of `Babyz.exe` (32 by 32 pixels, 256 colours,
 the program's first icon group) in the installation `BABYZ_GAME_DIR` names, or
 `--game-dir`; without either it stops and names the variable. Both use the frame's
@@ -377,7 +387,7 @@ site that is given the game's address shows its name, a sentence about it and th
 a path on the same site, which the server answers like the other icons; a site that only accepts a full address for
 the picture shows the name and the sentence without it. A deployment that sets `PETZ_PUBLIC_URL` to its public
 address is sent the page with `og:url` and the picture as a full address
-([Public address for the link preview](deployment-settings.md#public-address-for-the-link-preview)).
+([Public address for the link preview](deployment-menus-and-routes.md#public-address-for-the-link-preview)).
 
 ### Original application palette
 
@@ -387,8 +397,6 @@ query parameters or caller-selected paths. The browser validates their original
 identities, lengths and hashes before exposing synchronous source access.
 Missing resources produce an explicit error;
 there is no fallback to the installation or an arbitrary breed palette.
-Native palette/table routines still require explicit platform palette/DC and
-memory services; resource availability does not complete the main-game bootstrap.
 
 ### Original startup state names
 
@@ -396,11 +404,9 @@ The game's files include all four original state-name tables (`state-name-resour
 `/api/native-state-name-sources` serves the fixed, verified resources. It accepts
 no query parameters or caller-selected paths. Browser acquisition verifies source
 identity, lengths and hashes before supplying synchronous resource lookup and
-owned resource leases to the native numeric-ID/XMemory loader. State-name loading
-and index construction are recovered; the application's owning actor and memory
-host remain integration work. Version 3 adds the Mouse tables; versions 1/2
-remain readable. Requesting missing state-name data produces an explicit upgrade
-error.
+owned resource leases to the native numeric-ID/XMemory loader. Version 3 adds
+the Mouse tables; versions 1/2 remain readable. Requesting missing state-name
+data produces an explicit upgrade error.
 
 ### Original shell menu bitmaps
 
@@ -455,9 +461,9 @@ negative-size requests require an explicit `--negative-size`.
 
 Keep `native-fonts.json` with the asset bundle. `/api/native-font-resources`
 serves this fixed file without query parameters or runtime Windows calls;
-`--assets-dir` selects its bundle directory along with the other assets. The
-main application still needs native runtime integration. Complex text shaping,
-tabs, mnemonic underlines and indexed text drawing remain explicit dependencies.
+`--assets-dir` selects its bundle directory along with the other assets.
+Complex text shaping, tabs, mnemonic underlines and indexed text drawing remain
+explicit dependencies.
 
 ### Load on demand (rooms)
 

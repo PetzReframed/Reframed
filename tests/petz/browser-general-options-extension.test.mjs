@@ -344,18 +344,19 @@ function dialog128Bytes(){
  }
  return Uint8Array.from(a);
 }
-async function generalOptionsWindow(){
+async function generalOptionsWindow({extension=null}={}){
  const [{createBrowserIntroDialogPlatform},{createBrowserWindowPlatform},{NATIVE_GENERAL_OPTIONS_DIALOG}]=await Promise.all([import('../../web/petz/browser-intro-dialog-platform.js'),import('../../web/petz/browser-window-platform.js'),import('../../web/petz/native-general-options.js')]);
  const doc={adoptedStyleSheets:[],activeElement:null,defaultView:{CSSStyleSheet:class{replaceSync(){}},setTimeout:()=>0},createElement(tag){return new Node(this,tag);}};
  const container=doc.createElement('div');Object.assign(container.style,{left:'0px',top:'0px',width:'1024px',height:'768px'});
- const data=dialog128Bytes(),commands=[];let next=1;
+ const data=dialog128Bytes(),commands=[],scrolls=[];let next=1;
  const api=createBrowserIntroDialogPlatform({},{container,resourceServices:{findResource:()=>1,loadResource:()=>1,lockResource:()=>data,freeResource:()=>{}},messagePlatform:{createWindow:()=>next++,destroyWindow:()=>{}},surface:{bindWindow(){},unbindWindow(){}},
   windowPlatform:createBrowserWindowPlatform({bytes(){}}),viewport:()=>({left:0,top:0,right:1024,bottom:768}),
-  resolveProcedure:()=>({procedure:(_h,message,wp)=>{if(message===0x110)return 1;if(message===0x111)commands.push(wp&65535);return 0;}}),
+  resolveProcedure:()=>({procedure:(_h,message,wp,lp)=>{if(message===0x110)return 1;if(message===0x111)commands.push(wp&65535);if(message===0x114)scrolls.push([wp,lp]);return 0;}}),
+  extension:({entry,doc:d,units})=>entry===NATIVE_GENERAL_OPTIONS_DIALOG&&extension?extension(d,{units}):null,
   templateOverride:({entry,template})=>entry===NATIVE_GENERAL_OPTIONS_DIALOG?browserGeneralOptionsLayout(template):null,closeCommand:({entry})=>entry===NATIVE_GENERAL_OPTIONS_DIALOG?1:2});
  const hwnd=api.hostServices.createDialogParamA({},128,null,NATIVE_GENERAL_OPTIONS_DIALOG,0),element=api.element(hwnd),control=id=>api.element(api.hostServices.getDlgItem(hwnd,id));
  const walk=node=>[node,...node.children.flatMap(walk)];
- return{doc,element,control,commands,close:walk(element).find(node=>node.className==='nd-close')};
+ return{api,hwnd,doc,element,control,commands,scrolls,close:walk(element).find(node=>node.className==='nd-close')};
 }
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 test('General Options starts on OK, the caption X, Escape and Enter send IDOK, and Cancel sends IDCANCEL',async()=>{
@@ -367,6 +368,37 @@ test('General Options starts on OK, the caption X, Escape and Enter send IDOK, a
  f.element.fire('keydown',{key:'Enter'});await settle();assert.deepEqual(f.commands,[1,1],'Enter presses the default button');
  assert.ok(f.close,'the caption has its close button');f.close.fire('click');await settle();assert.deepEqual(f.commands,[1,1,1],'the X: WM_CLOSE unhandled, then IDOK');
  f.control(2).fire('click');await settle();assert.deepEqual(f.commands,[1,1,1,2],'Cancel puts everything back');
+});
+
+test('General Options accepts the mouse wheel anywhere in the Playpen Wallpaper group and cleans up on close',async()=>{
+ const f=await generalOptionsWindow({extension:createBrowserGeneralOptionsExtension({frameRate:{fps:20,set(){}}})});
+ const barHwnd=f.api.hostServices.getDlgItem(f.hwnd,0x3fc);
+ const [group,preview,bar,name]=[0x52f,0x405,0x3fc,0x3fe].map(id=>f.control(id));
+ // Group sits behind its controls so clicks/drags on the scroll bar stay unobstructed while gaps still take the wheel.
+ assert.deepEqual([group.style.pointerEvents,group.style.zIndex],['auto','0']);
+ assert.deepEqual([preview.style.pointerEvents,preview.style.zIndex],['auto','1']);
+ assert.deepEqual([bar.style.zIndex,name.style.zIndex],['1','1']);
+ for(const target of [preview,bar,name,group]){
+  const down=target.fire('wheel',{wheelDeltaY:-120,deltaY:100,deltaMode:0});
+  assert.equal(down.prevented,true);assert.deepEqual(f.scrolls.at(-1),[1,barHwnd]);
+  const up=target.fire('wheel',{wheelDeltaY:120,deltaY:-100,deltaMode:0});
+  assert.equal(up.prevented,true);assert.deepEqual(f.scrolls.at(-1),[0,barHwnd]);
+ }
+ // Horizontal wheel and shared partial-notch accumulation across preview and bar.
+ f.scrolls.length=0;
+ preview.fire('wheel',{wheelDeltaX:-120,deltaX:100,deltaMode:0});
+ assert.deepEqual(f.scrolls,[[1,barHwnd]]);
+ preview.fire('wheel',{wheelDeltaY:-60,deltaY:50,deltaMode:0});
+ assert.equal(f.scrolls.length,1);
+ bar.fire('wheel',{wheelDeltaY:-60,deltaY:50,deltaMode:0});
+ assert.deepEqual(f.scrolls,[[1,barHwnd],[1,barHwnd]]);
+ // Disabling the scroll bar suppresses the wheel on every Playpen Wallpaper element.
+ f.scrolls.length=0;f.api.hostServices.enableWindow(barHwnd,0);
+ for(const target of [preview,bar,name,group])assert.equal(target.fire('wheel',{wheelDeltaY:-120,deltaY:100,deltaMode:0}).prevented,false);
+ assert.deepEqual(f.scrolls,[]);
+ f.api.hostServices.enableWindow(barHwnd,1);
+ f.api.hostServices.destroyWindow(f.hwnd);
+ for(const target of [preview,bar,name,group])assert.deepEqual(target.events.wheel??[],[]);
 });
 
 test('General Options omits Fast weather even with an old disabled setting',()=>{

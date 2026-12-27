@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Reframed</title>
-  <meta name="description" content="Play Petz Reframed and Oddballz Reframed in your browser or download them for your desktop.">
+  <meta name="description" content="Play Petz Reframed, Oddballz Reframed and Babyz Reframed in your browser or download them for your desktop.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Reframed">
   <meta property="og:title" content="Reframed">
-  <meta property="og:description" content="Play Petz Reframed and Oddballz Reframed in your browser or download them for your desktop.">
+  <meta property="og:description" content="Play Petz Reframed, Oddballz Reframed and Babyz Reframed in your browser or download them for your desktop.">
   <meta property="og:image" content="/icons/icon-512.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="512">
@@ -27,6 +27,7 @@
 <body>
   <main>
     <header>Reframed</header>
+    <div id="browser-notice" class="browser-notice" role="note" hidden><span class="browser-notice-icon" aria-hidden="true">!</span><div class="browser-notice-copy"><strong id="browser-notice-title"></strong><p id="browser-notice-text"></p></div></div>
     <nav aria-labelledby="chooser-title">
       <h1 id="chooser-title" data-i18n="chooser.title">Choose a game</h1>
       <ul>
@@ -64,10 +65,18 @@
       <a class="tool" href="/tools/petz-player/" aria-labelledby="player-name player-action" aria-describedby="player-description">
         <img src="/petz/player/icon.png" alt="" width="52" height="52">
         <span>
-          <span id="player-name">Petz Player</span>
-          <span id="player-description" data-i18n="chooser.playerDescription">Let visitors play with your pet on your website.</span>
+          <span id="player-name" class="tool-name">Petz Player</span>
+          <span id="player-description" class="tool-description" data-i18n="chooser.playerDescription">Let visitors play with your pet on your website.</span>
         </span>
         <span class="play"><span id="player-action" data-i18n="chooser.openTool">Open tool</span><span aria-hidden="true">&#8599;</span></span>
+      </a>
+      <a class="tool" href="/tools/image-maker/" aria-labelledby="image-name image-action" aria-describedby="image-description">
+        <img src="/petz/image/icon.png" alt="" width="52" height="52">
+        <span>
+          <span id="image-name" class="tool-name">Image Maker</span>
+          <span id="image-description" class="tool-description" data-i18n="chooser.imageDescription">Make animated GIFs, PNGs or JPEG XL pictures from Petz, Oddballz and Babyz.</span>
+        </span>
+        <span class="play"><span id="image-action" data-i18n="chooser.openTool">Open tool</span><span aria-hidden="true">&#8599;</span></span>
       </a>
     </section>
   </main>

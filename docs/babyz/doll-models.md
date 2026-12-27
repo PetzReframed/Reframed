@@ -1,5 +1,7 @@
 # The dolls' models
 
+[Documentation](../README.md) | [Babyz](README.md)
+
 The Panda Bear, the Pink Rag Doll, the Big Teddy Bear and three more dolls are 3D toys that `Babyz.exe` draws from balls, lines and paint, as it draws the baby. This page traces where the original keeps their models, in which formats, and which routines load and draw them, then compares them with the baby's model and with Petz 5's. It ends with how the port draws a resting doll live in the browser, with the ball rasterizers it shares with Petz 5.
 
 ## The six dolls
@@ -211,11 +213,6 @@ On the 1024 by 768 Nursery the two dolls' prepared shapes would take 43,331 byte
 - The Petz 5 rasterizers moved to `web/shared` keep their own checks, which import them from there, among them [`native-filled-circle.test.mjs`](../../tests/petz/native-filled-circle.test.mjs), [`native-surface-line.test.mjs`](../../tests/petz/native-surface-line.test.mjs) and [`native-clipped-circle.test.mjs`](../../tests/petz/native-clipped-circle.test.mjs).
 - Routines cited only by their start address were read in the decompiled reading aid or in disassembly. The live drawing is compared with the prepared pictures, and nothing on this page was compared with the running original game.
 
-## Bugs
-
-- [Dolls slipped in a baby's hands](bugs/port/dolls-slip-in-a-babys-hands.md)
-- [Dolls turned too fast when picked up](bugs/port/doll-turn-speed.md)
-
 ## Not established
 
 - What the nine words at offset `0x14` of the skeleton header hold, what the dwords that `_LoadBallzHeader` keeps at fields `0x158` and `0x160` are for, and what reads its table of 9998.
@@ -233,3 +230,10 @@ On the 1024 by 768 Nursery the two dolls' prepared shapes would take 43,331 byte
   - For a ball whose turned Z axis has a negative depth and no vertical part, the shared texture angles can answer 0 where the prepared pictures answer half a turn. No textured ball of the five dolls is turned so in frame 297.
   - A paint ball's parent size comes from the parent's rectangle after its fuzz cap in the shared modules and before it in the prepared pictures, which differ only for half-widths above 60. The largest half-width of the five dolls is 42, the Big Teddy Bear's.
   - The two normalise a paint ball's direction in a different order of floating-point steps, which could move a paint ball by a pixel only at an exact half.
+
+## Bugs
+
+### Port
+
+- [Dolls slipped in a baby's hands](bugs/port/dolls-slip-in-a-babys-hands.md)
+- [Dolls turned too fast when picked up](bugs/port/doll-turn-speed.md)

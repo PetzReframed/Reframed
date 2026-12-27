@@ -2,7 +2,7 @@
 // Captures pre-draw Ballz state, immutable circle LUTs, breed topology, fur
 // variant textures and versioned palette/fuzz/binding tables without heap copies.
 
-import {nativeByteDataView,nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
+import {nativeByteDataView,nativeRuntimeMemoryFor,nativeRuntimeSpan} from '../shared/native-runtime-memory.js';
 import {NATIVE_HEAD_FLAGS} from './native-base-ball-sizes.js';
 import {NATIVE_TEXTURE_REMAP,NATIVE_TEXTURE_BAND_REMAP} from './native-texture-images.js';
 import {BALLZ_POSE_SIZES} from './browser-ballz-pose-interpolation.js';
@@ -64,6 +64,24 @@ function resolveBytes(heap,value){
  return heap?heap.bytes(value):null;
 }
 
+function directSpanFor(mem,value){
+ if(!value||typeof value!=='object')return null;
+ const s=nativeRuntimeSpan(value);
+ if(!s||s.life.freed||s.memory!==mem||!s.direct()||(s.bytes.byteOffset&3)!==0)return null;
+ return s;
+}
+
+function readSpanPointer(span,mem,value,offset){
+ if(span!==null&&!span.life.freed&&span.direct()){
+  const at=span.offset+offset;
+  if(offset>=0&&offset+4<=span.length&&(at&3)===0){
+   const word=span.data.getUint32(at,true);
+   return span.resolveWord?span.resolveWord(word):span.resolvePointer(word);
+  }
+ }
+ return mem.readPointer(value,offset);
+}
+
 export function buildFurLookup(furs){
  if(!furs||furs.length===0)return EMPTY_FUR_TABLE;
  let maxId=-1;
@@ -87,33 +105,60 @@ export function canCaptureBallzScenePose(world,heap,ballz,destination,stateBytes
  for(let i=0;i<STOCK_DRAW_HOOKS.length;i++)if(world[STOCK_DRAW_HOOKS[i]]!==undefined)return false;
  if(!(world.global663530 instanceof Uint8Array)||world.global663530.length<8385)return false;
  if(!world.global663328||!world.global663388||!world.global662cd8||!world.global6634a0)return false;
- const destTable=heap.readPointer(destination,0);
+ const destSpan=directSpanFor(heap,destination);
+ const destTable=readSpanPointer(destSpan,heap,destination,0);
  if(destTable?.address!==0x5aa34c)return false;
- const destBytes=heap.bytes(destination);
- if(!(destBytes instanceof Uint8Array)||destBytes.length<0x9c)return false;
- const destView=nativeByteDataView(destBytes);
- if(destView.getInt32(8,true)!==24)return false;
+ if(destSpan!==null){
+  if(destSpan.length<0x9c||destSpan.data.getInt32(destSpan.offset+8,true)!==24)return false;
+ }else{
+  const destBytes=heap.bytes(destination);
+  if(!(destBytes instanceof Uint8Array)||destBytes.length<0x9c)return false;
+  if(nativeByteDataView(destBytes).getInt32(8,true)!==24)return false;
+ }
  const model=ballz.field184;
  if(!model)return false;
- const modelBytes=heap.bytes(model);
- if(!(modelBytes instanceof Uint8Array)||modelBytes.length<0x1ea70)return false;
- const md=nativeByteDataView(modelBytes);
- if(md.getInt32(0x3224,true)!==0||md.getInt32(0x3228,true)!==0)return false;
+ const modelSpan=directSpanFor(heap,model);
+ if(modelSpan!==null){
+  if(modelSpan.length<0x1e270)return false;
+  const md=modelSpan.data,mo=modelSpan.offset;
+  if(md.getInt32(mo+0x3224,true)!==0||md.getInt32(mo+0x3228,true)!==0)return false;
+ }else{
+  const modelBytes=heap.bytes(model);
+  if(!(modelBytes instanceof Uint8Array)||modelBytes.length<0x1e270)return false;
+  const md=nativeByteDataView(modelBytes);
+  if(md.getInt32(0x3224,true)!==0||md.getInt32(0x3228,true)!==0)return false;
+ }
  const baseCount=ballz.field150|0,addCount=ballz.field10c0|0,total=(baseCount+addCount)|0;
  if(baseCount<0||addCount<0||total<=0||total>MAX_BALLS)return false;
  // Reject draws with active stacked AlpoSprite attachments (slot 0x70) so held toys use full actor draw.
- const statePtrOwner=heap.owner(stateBytes);
- if(statePtrOwner){
-  const stateOffset=stateBytes.byteOffset-statePtrOwner.byteOffset;
-  const retained=heap.readPointer(statePtrOwner,stateOffset+0xe4);
-  if(!nil(retained)){
-   if(!nil(heap.readPointer(retained,0x18)))return false;
-   const rb=heap.bytes(retained);
-   const rCount=nativeByteDataView(rb).getInt32(4,true);
-   const rows=heap.readPointer(retained,0);
-   if(!nil(rows)&&rCount>0){
+ const stateSpan=directSpanFor(heap,stateBytes);
+ let retained=null;
+ if(stateSpan!==null){
+  retained=readSpanPointer(stateSpan,heap,stateBytes,0xe4);
+ }else{
+  const statePtrOwner=heap.owner(stateBytes);
+  if(statePtrOwner){
+   const stateOffset=stateBytes.byteOffset-statePtrOwner.byteOffset;
+   retained=heap.readPointer(statePtrOwner,stateOffset+0xe4);
+  }
+ }
+ if(!nil(retained)){
+  const retSpan=directSpanFor(heap,retained);
+  if(!nil(readSpanPointer(retSpan,heap,retained,0x18)))return false;
+  const rCount=retSpan!==null&&retSpan.length>=8
+   ?retSpan.data.getInt32(retSpan.offset+4,true)
+   :nativeByteDataView(heap.bytes(retained)).getInt32(4,true);
+  const rows=readSpanPointer(retSpan,heap,retained,0);
+  if(!nil(rows)&&rCount>0){
+   const lim=Math.min(total,rCount);
+   const rowsSpan=directSpanFor(heap,rows);
+   if(rowsSpan!==null&&(rowsSpan.offset&3)===0&&rowsSpan.offset+lim*16<=rowsSpan.bytes.length){
+    const rd=rowsSpan.data,rBase=rowsSpan.offset,resolve=rowsSpan.resolveWord??rowsSpan.resolvePointer;
+    for(let i=0;i<lim;i++){
+     if(!nil(resolve(rd.getUint32(rBase+i*16+12,true))))return false;
+    }
+   }else{
     const rOwner=heap.owner(rows),rBase=heap.bytes(rows).byteOffset-rOwner.byteOffset;
-    const lim=Math.min(total,rCount);
     for(let i=0;i<lim;i++){
      if(!nil(heap.readPointer(rOwner,rBase+i*16+12)))return false;
     }
@@ -334,10 +379,11 @@ export function snapshotBallzSceneBeforeDraw(world,heap,ballz,destination,state)
  const paintBallIndices=topology.paintBallIndices;
  const paintAnglesBefore=new Int32Array(topology.totalPaintAngles);
  let maxOverride=-1,paCursor=0;
+ const modelSpan=paintBallIndices.length>0?directSpanFor(heap,model):null;
  for(let k=0;k<paintBallIndices.length;k++){
   const i=paintBallIndices[k];
   const pCount=topology.ballPaintCounts[i];
-  const storage=heap.readPointer(model,0x8e4+i*20);
+  const storage=readSpanPointer(modelSpan,heap,model,0x8e4+i*20);
   if(nil(storage)){paCursor+=pCount*2;continue;}
   const sb=heap.bytes(storage),sd=nativeByteDataView(sb);
   for(let r=0;r<pCount;r++){
@@ -402,6 +448,12 @@ function getSynthesizedFurVariant(rawPix,needBytes,collapseFlag,ownBand,row){
 
 function readMemoryPixels(heap,mem){
  if(nil(mem))return null;
+ const mSpan=nativeRuntimeSpan(mem);
+ if(mSpan!==null&&!mSpan.life.freed&&mSpan.direct()&&(mSpan.bytes.byteOffset&3)===0&&(mSpan.offset&3)===0&&mSpan.length>=8){
+  const word=mSpan.data.getUint32(mSpan.offset+4,true);
+  const ptr=mSpan.resolveWord?mSpan.resolveWord(word):mSpan.resolvePointer(word);
+  return resolveBytes(mSpan.memory,ptr);
+ }
  const mHeap=nativeRuntimeMemoryFor(mem);
  if(mHeap)return resolveBytes(mHeap,mHeap.readPointer(mem,4));
  if(mem instanceof Uint8Array)return heap?resolveBytes(heap,heap.readPointer(mem,4)):null;
@@ -410,28 +462,32 @@ function readMemoryPixels(heap,mem){
 
 export function extractTextureRecord(heap,texturePtr,furMap){
  if(nil(texturePtr))return -1;
- const tb=heap.bytes(texturePtr);
+ const tSpan=directSpanFor(heap,texturePtr);
+ const tb=tSpan!==null&&tSpan.offset===0&&tSpan.length===tSpan.bytes.length?tSpan.bytes:heap.bytes(texturePtr);
  if(!(tb instanceof Uint8Array)||tb.length<0x144)return null;
- const table=heap.readPointer(texturePtr,0);
+ const table=readSpanPointer(tSpan,heap,texturePtr,0);
  if(table?.address!==0x5ab550)return null;
- const td=nativeByteDataView(tb);
- const width=(td.getInt32(12,true)-td.getInt32(4,true))|0;
- const height=(td.getInt32(16,true)-td.getInt32(8,true))|0;
- const stride=td.getInt32(20,true);
+ const td=tSpan!==null?tSpan.data:nativeByteDataView(tb),to=tSpan!==null?tSpan.offset:0;
+ const width=(td.getInt32(to+12,true)-td.getInt32(to+4,true))|0;
+ const height=(td.getInt32(to+16,true)-td.getInt32(to+8,true))|0;
+ const stride=td.getInt32(to+20,true);
  if(width<=0||height<=0||stride<width)return null;
- const collapseFlag=td.getUint8(0x11c);
- const ownBand=td.getInt32(0x120,true);
- const dataPtr=heap.readPointer(texturePtr,0x134);
+ const collapseFlag=td.getUint8(to+0x11c);
+ const ownBand=td.getInt32(to+0x120,true);
+ const dataPtr=readSpanPointer(tSpan,heap,texturePtr,0x134);
  if(nil(dataPtr))return null;
- const db=heap.bytes(dataPtr);
+ const dSpan=directSpanFor(heap,dataPtr);
+ const db=dSpan!==null&&dSpan.offset===0&&dSpan.length===dSpan.bytes.length?dSpan.bytes:heap.bytes(dataPtr);
  if(!(db instanceof Uint8Array)||db.length<0x184)return null;
- const dd=nativeByteDataView(db);
- const periodX=dd.getInt32(0x17c,true),periodY=dd.getInt32(0x180,true);
+ const dd=dSpan!==null?dSpan.data:nativeByteDataView(db),doff=dSpan!==null?dSpan.offset:0;
+ const periodX=dd.getInt32(doff+0x17c,true),periodY=dd.getInt32(doff+0x180,true);
  const needBytes=stride*height;
  // XTextureData embeds its raw source XMemory at +0x134..0x154 (pixels pointer at +0x138),
  // while +0x154..0x17c holds 10 pointers to heap-allocated variant XMemory structs.
- const rawPix=heap.readPointer(dataPtr,0x138)??dataPtr.field134?.field4;
+ const rawPix=readSpanPointer(dSpan,heap,dataPtr,0x138)??dataPtr.field134?.field4;
  const validRaw=rawPix instanceof Uint8Array&&rawPix.length>=needBytes?rawPix:null;
+ const dDirect=dSpan!==null&&(doff&3)===0&&0x17c<=dSpan.length;
+ const dResolve=dDirect?(dSpan.resolveWord??dSpan.resolvePointer):null;
 
  const cached=textureRecordCache.get(tb);
  if(cached&&cached.width===width&&cached.height===height&&cached.stride===stride&&
@@ -440,7 +496,8 @@ export function extractTextureRecord(heap,texturePtr,furMap){
     cached.dataBytes===db&&cached.rawPix===validRaw){
   let sameMems=true;
   for(let v=0;v<10;v++){
-   if(heap.readPointer(dataPtr,0x154+v*4)!==cached.variantMems[v]){
+   const mem=dDirect?dResolve(dd.getUint32(doff+0x154+v*4,true)):heap.readPointer(dataPtr,0x154+v*4);
+   if(mem!==cached.variantMems[v]){
     sameMems=false;
     break;
    }
@@ -457,7 +514,8 @@ export function extractTextureRecord(heap,texturePtr,furMap){
  if(dataCached&&dataCached.rawPix===validRaw){
   let sameMems=true;
   for(let v=0;v<10;v++){
-   if(heap.readPointer(dataPtr,0x154+v*4)!==dataCached.variantMems[v]){
+   const mem=dDirect?dResolve(dd.getUint32(doff+0x154+v*4,true)):heap.readPointer(dataPtr,0x154+v*4);
+   if(mem!==dataCached.variantMems[v]){
     sameMems=false;
     break;
    }
@@ -474,7 +532,7 @@ export function extractTextureRecord(heap,texturePtr,furMap){
  const variantMems=new Array(10).fill(null);
  if(validRaw)variants[10]=getSharedFurVariant(validRaw,needBytes);
  for(let v=0;v<10;v++){
-  const mem=heap.readPointer(dataPtr,0x154+v*4);
+  const mem=dDirect?dResolve(dd.getUint32(doff+0x154+v*4,true)):heap.readPointer(dataPtr,0x154+v*4);
   variantMems[v]=mem;
   const pix=readMemoryPixels(heap,mem);
   if(pix instanceof Uint8Array&&pix.length>=needBytes)variants[v]=getSharedFurVariant(pix,needBytes);
@@ -523,13 +581,17 @@ function lineFuzzBucketMatches(arr,bytes,n){
 
 function extractLineFuzzVersioned(heap,fuzzObj,fuzzBytes){
  const fuzzMem=nativeRuntimeMemoryFor(fuzzObj)??heap;
- const fd=nativeByteDataView(fuzzBytes);
+ const fSpan=directSpanFor(fuzzMem,fuzzObj);
+ const fDirect=fSpan!==null&&(fSpan.offset&3)===0&&88<=fSpan.length;
+ const fData=fDirect?fSpan.data:null,fBase=fDirect?fSpan.offset:0;
+ const fResolve=fDirect?(fSpan.resolveWord??fSpan.resolvePointer):null;
+ const fd=fDirect?fData:nativeByteDataView(fuzzBytes);
  const cached=lineFuzzCache.get(fuzzBytes);
  let changed=!cached;
  try{
   for(let f=1;f<8;f++){
-   const ptr=fuzzMem.readPointer(fuzzObj,f*12);
-   const cnt=fd.getInt32(f*12+4,true);
+   const ptr=fDirect?fResolve(fData.getUint32(fBase+f*12,true)):fuzzMem.readPointer(fuzzObj,f*12);
+   const cnt=fd.getInt32((fDirect?fBase:0)+f*12+4,true);
    if(!nil(ptr)&&cnt>0){
     const b=resolveBytes(fuzzMem,ptr);
     const n=Math.min(cnt,b.byteLength>>2);
@@ -621,8 +683,12 @@ export function finalizeBallzScenePose(world,heap,actor,ballz,previous,current,b
   scratchBallFurIds.fill(-1,0,count);
   const texList=ballz.field10dc;
   if(!nil(texList)){
+   const tlSpan=directSpanFor(heap,texList);
+   const tlDirect=tlSpan!==null&&(tlSpan.offset&3)===0&&count*4<=tlSpan.length;
+   const tlData=tlDirect?tlSpan.data:null,tlBase=tlDirect?tlSpan.offset:0;
+   const tlResolve=tlDirect?(tlSpan.resolveWord??tlSpan.resolvePointer):null;
    for(let i=0;i<count;i++){
-    const tPtr=heap.readPointer(texList,i*4);
+    const tPtr=tlDirect?tlResolve(tlData.getUint32(tlBase+i*4,true)):heap.readPointer(texList,i*4);
     if(nil(tPtr))continue;
     let id=scratchSeenTextures.get(tPtr);
     if(id===undefined){
@@ -634,11 +700,16 @@ export function finalizeBallzScenePose(world,heap,actor,ballz,previous,current,b
    }
   }
   let paintCount=0;
-  const modelTexList=heap.readPointer(model,0x8cc);
+  const mSpan=directSpanFor(heap,model);
+  const modelTexList=readSpanPointer(mSpan,heap,model,0x8cc);
   if(!nil(modelTexList)&&topology.maxPaintTexIndex>=0){
    paintCount=topology.maxPaintTexIndex+1;
+   const mtlSpan=directSpanFor(heap,modelTexList);
+   const mtlDirect=mtlSpan!==null&&(mtlSpan.offset&3)===0&&paintCount*4<=mtlSpan.length;
+   const mtlData=mtlDirect?mtlSpan.data:null,mtlBase=mtlDirect?mtlSpan.offset:0;
+   const mtlResolve=mtlDirect?(mtlSpan.resolveWord??mtlSpan.resolvePointer):null;
    for(let t=0;t<paintCount;t++){
-    const tPtr=heap.readPointer(modelTexList,t*4);
+    const tPtr=mtlDirect?mtlResolve(mtlData.getUint32(mtlBase+t*4,true)):heap.readPointer(modelTexList,t*4);
     if(nil(tPtr)){scratchPaintFurIds[t]=-1;continue;}
     let id=scratchSeenTextures.get(tPtr);
     if(id===undefined){

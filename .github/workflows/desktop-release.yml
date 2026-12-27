@@ -1,4 +1,7 @@
-name: Desktop installers
+name: 'Build: Desktop installers'
+# Exports per-game payloads from a published production image, builds and smoke-tests
+# nine Tauri installers, and optionally publishes them to GitHub Releases (docs/setup/ci.md).
+
 on:
   workflow_dispatch:
     inputs:
@@ -21,6 +24,7 @@ on:
         description: Published and tested production image, including its digest
         required: true
         type: string
+
 permissions:
   contents: read
 defaults:
@@ -28,6 +32,7 @@ defaults:
     shell: bash
 
 jobs:
+  # --- 1. Export per-game payloads from the verified image ---
   prepare:
     runs-on: ubuntu-24.04
     outputs:
@@ -41,6 +46,7 @@ jobs:
         with:
           persist-credentials: false
           filter: blob:none
+          fetch-depth: 0
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /tools/shared/
@@ -49,6 +55,7 @@ jobs:
             /web/
             ${{ !inputs.publish_release && '/server/' || '' }}
             ${{ !inputs.publish_release && '/deploy/' || '' }}
+            /tools/babyz/
             /tools/oddballz/
             /tools/petz/
             /resources/petz/voice/notices/
@@ -72,11 +79,13 @@ jobs:
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import os
           from tools.shared.desktop_updates import package_version
-          print("version=" + package_version(os.environ["GITHUB_REF_TYPE"], os.environ["GITHUB_REF_NAME"], os.environ["GITHUB_RUN_NUMBER"]))
+          print("version=" + package_version(os.environ["GITHUB_REF_TYPE"], os.environ["GITHUB_REF_NAME"]))
           PY
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
+          cache: npm
+          cache-dependency-path: package-lock.json
       - run: npm ci --ignore-scripts
       - name: Build the game code under verification
         if: ${{ !inputs.publish_release }}
@@ -84,7 +93,7 @@ jobs:
           PETZ_BUILD_COMMIT: ${{ github.sha }}
         run: |
           npm run build:web -- --out "$RUNNER_TEMP/desktop-web-release"
-      - name: Export the two games from the verified image
+      - name: Export the three games from the verified image
         env:
           IMAGE: ${{ inputs.image }}
           GH_TOKEN: ${{ github.token }}
@@ -107,7 +116,7 @@ jobs:
             --mount "type=bind,src=$GITHUB_WORKSPACE/resources/petz/voice,dst=/app/resources/petz/voice,readonly" \
             --mount "type=bind,src=$GITHUB_WORKSPACE/tools,dst=/app/tools,readonly" \
             --mount "type=bind,src=$RUNNER_TEMP/desktop-export,dst=/out" \
-            --entrypoint python "$IMAGE" -m tools.shared.prepare_desktop --game both \
+            --entrypoint python "$IMAGE" -m tools.shared.prepare_desktop --game all \
             --web-release /app/web-release --assets /app/assets --out /out/game-payloads
       - name: Add desktop tools to the Petz payload
         run: node tools/shared/build_desktop_editor.mjs "$RUNNER_TEMP/desktop-export/game-payloads/petz"
@@ -129,7 +138,17 @@ jobs:
           compression-level: 1
           include-hidden-files: true
           overwrite: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-game-data-babyz
+          path: ${{ runner.temp }}/desktop-export/game-payloads/babyz/
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 1
+          include-hidden-files: true
+          overwrite: true
 
+  # --- 2. Build, sign, and smoke-test all nine native installers ---
   package:
     needs: prepare
     runs-on: ${{ matrix.os }}
@@ -139,7 +158,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        game: [petz, oddballz]
+        game: [petz, oddballz, babyz]
         os: [windows-2022, macos-15-intel, ubuntu-24.04]
         include:
           - os: windows-2022
@@ -169,13 +188,28 @@ jobs:
             /web/shared/browser-name-tags.js
             /web/icons/
             /web/oddballz/icons/
-      - name: Cache locked Cargo downloads for both games
+            /web/babyz/icons/
+      - name: Configure Rust targets and normalize vendored crate timestamps
+        id: rust-toolchain
+        run: |
+          set -euo pipefail
+          rustup default stable
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          fi
+          py=$(command -v python3 || command -v python)
+          "$py" tools/shared/prune_cargo_cache.py --prepare-vendor desktop/vendor --rustc-key >> "$GITHUB_OUTPUT"
+      - name: Cache locked Cargo downloads and compiled dependencies
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
-          key: desktop-cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('desktop/Cargo.lock') }}
+            ~/.cargo/registry/src
+            desktop/target
+          key: desktop-cargo-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust-toolchain.outputs.rustc }}-${{ hashFiles('desktop/Cargo.toml', 'desktop/Cargo.lock', 'desktop/vendor/**') }}
+          restore-keys: |
+            desktop-cargo-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust-toolchain.outputs.rustc }}-
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: desktop-game-data-${{ matrix.game }}
@@ -240,14 +274,15 @@ jobs:
             if [[ "$RUNNER_OS" == macOS ]]; then
               native_target=(--target "$(rustc -vV | sed -n 's/^host: //p')")
             fi
-            cargo test --release --locked --features custom-protocol "${native_target[@]}" native_resources_
-            cargo test --release --locked --features custom-protocol "${native_target[@]}" voice_install_
-            cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_update_
-            cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_dialog_
-            cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_fullscreen::tests
-            cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_rehoming_
-            cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_reports_
-            cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_asset_editor_
+            cargo test --release --locked --features custom-protocol "${native_target[@]}" -- \
+              native_resources_ \
+              voice_install_ \
+              desktop_update_ \
+              desktop_dialog_ \
+              desktop_fullscreen::tests \
+              desktop_rehoming_ \
+              desktop_reports_ \
+              desktop_asset_editor_
           fi
       - name: Install the Windows WebView test driver
         if: runner.os == 'Windows' && matrix.game == 'petz'
@@ -259,6 +294,10 @@ jobs:
         run: |
           python tools/shared/check_desktop_installer.py --game "$GAME" --platform "$PLATFORM" --target desktop/target --out dist/installers --updater-config "desktop/$GAME.conf.json" --check-windows-uninstall
           python -m tools.shared.desktop_updates --game "$GAME" --platform "$PLATFORM" --target desktop/target --out dist --config "desktop/$GAME.conf.json"
+      - name: Remove packaged game bundles and leaf binaries before caching Cargo dependencies
+        run: |
+          py=$(command -v python3 || command -v python)
+          "$py" tools/shared/prune_cargo_cache.py --prune-target desktop/target
       - name: Keep the Windows installer for diagnosing a failed package
         if: failure() && runner.os == 'Windows'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -276,6 +315,7 @@ jobs:
           compression-level: 0
           overwrite: true
 
+  # --- 3. Publish verified installers and update feeds ---
   release:
     needs: package
     if: inputs.publish_release == true
@@ -296,7 +336,7 @@ jobs:
           pattern: desktop-installer-*
           path: dist
           merge-multiple: true
-      - name: Publish the six verified installers to GitHub Releases
+      - name: Publish the nine verified installers to GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 -m tools.shared.publish_desktop_release --assets dist/installers --updates dist/updates

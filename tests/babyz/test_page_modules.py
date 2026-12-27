@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from tools.babyz.hosted_nursery import write_hosted_nursery
+from tools.babyz.kitchen_fridge import fridge_scripts
 from tools.babyz.page_modules import (BUTTERFLY_MODULE, HOUSE_MODULES, ROOM_MODULES, SPECIFIER, SPEECH_MODULE,
                                       import_map, inline_module,
                                       module_script, module_sources)
@@ -99,6 +100,23 @@ class PageModuleTests(unittest.TestCase):
                           .replace("./later.mjs", f"./{later}")]
         self.assertEqual(files[loader], f'import "./{entry}";')
 
+    def test_only_the_hosted_stock_house_loads_the_backup_module_before_first_use(self):
+        storage = self.write("babyz/storage-page.mjs", 'export const load = () => import("./backup.mjs");')
+        backup = self.write("babyz/backup.mjs", 'export const zip = true;')
+        digest = sha256(backup.read_bytes()).hexdigest()
+        script = f'<script async type="module" src="./assets/{digest}.mjs"></script>'
+        for stock in (False, True):
+            form = '<form id="babyz-stock-form"></form>' if stock else ""
+            page = import_map([storage, backup], self.root) + form + module_script(storage, self.root)
+            with self.subTest(stock=stock), TemporaryDirectory() as temp:
+                output = Path(temp) / "babyz"
+                write_hosted_nursery(page, output)
+                html = (output / "index.html").read_text(encoding="utf-8")
+                self.assertEqual(html.count(script), int(stock))
+                # The button imports the same URL as the independent startup script.
+                source = f'export const load = () => import("./{digest}.mjs");'
+                self.assertIn(source, [path.read_text(encoding="utf-8") for path in (output / "assets").iterdir()])
+
     def test_modules_that_import_one_another_cannot_be_named_by_their_content(self):
         self.write("a/one.mjs", 'import "./two.mjs";\n')
         self.write("a/two.mjs", 'import "./one.mjs";\n')
@@ -108,6 +126,7 @@ class PageModuleTests(unittest.TestCase):
     def test_the_room_modules_reach_the_shared_backup_code_only_through_bare_names(self):
         sources = module_sources(ROOM_MODULES)
         for name in ("babyz/save-copy.mjs", "babyz/storage-page.mjs", "babyz/backup.mjs", "babyz/storage.mjs",
+                     "babyz/record-library.mjs", "babyz/record-audio.mjs", "babyz/record-score.mjs",
                      "babyz/care-fields.mjs", "shared/browser-backup-core.js", "shared/browser-file-backup.js",
                      "vendor/fflate.js", "babyz/photos.mjs", "babyz/camera.mjs", "babyz/camera-plan.mjs",
                      "babyz/book.mjs", "babyz/book-plan.mjs", "babyz/local-files.mjs", "babyz/local-files-plan.mjs"):
@@ -128,6 +147,15 @@ class PageModuleTests(unittest.TestCase):
         self.assertIn(f'from "{name}"', script)
         for modules in ((SPEECH_MODULE,), ROOM_MODULES, HOUSE_MODULES):
             self.assertIn(name, module_sources(modules))
+
+    def test_feeding_controls_can_import_crib_and_pickup_tips_in_room_and_house_pages(self):
+        for module in ("crib-toys.mjs", "closet.mjs"):
+            name = f"babyz-module/babyz/{module}"
+            self.assertIn(f'from "{name}"', fridge_scripts({}))
+            for script in ("milk-bottle.mjs", "spoon.mjs"):
+                self.assertIn(f'from "{name}"', inline_module(SPEECH_MODULE.with_name(script)))
+            for modules in (ROOM_MODULES, HOUSE_MODULES):
+                self.assertIn(name, module_sources(modules))
 
     def test_the_butterflies_reach_the_bubbles_walks_through_a_bare_name(self):
         # The house page's map carries the Attic's butterflies, which take their random walks from the bubbles'

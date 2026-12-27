@@ -24,7 +24,7 @@ from zipfile import ZipFile
 
 from deploy.server import GameServer, babyz_compression, load_babyz_nursery, production_handler
 from server.shared.crash_reports import CrashReportConfig
-from server.shared.server import handler_for
+from server.shared.server import handler_for, resolve_babyz_bundle_root
 from server.petz.textures import png_image
 from tests.babyz.baby_fixture import baby_name
 from tools.babyz.adoption import new_baby
@@ -321,8 +321,19 @@ def check_live_baby(browser, url):
         made = page.evaluate(attributes)
         assert made == {"id": "entry-reference-1", "data-live-frame": "11"}, made
         page.evaluate("document.getElementById('room-entry-pose').setAttribute('href', '#entry-reference-1')")
-        fills = ("[...document.querySelectorAll('#entry-reference-1 path')]"
-                 ".map(path => path.getAttribute('fill')).sort()")
+        fills = """() => {
+          const canvas = document.querySelector('[data-live-layer="body"] canvas');
+          if (!canvas || !canvas.width || !canvas.height) return [];
+          const {data} = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+          const colors = new Set();
+          for (let i = 0; i < data.length; i += 4) {
+            if (data[i + 3]) {
+              colors.add('#' + [data[i], data[i + 1], data[i + 2]]
+                .map(part => part.toString(16).padStart(2, '0')).join(''));
+            }
+          }
+          return [...colors].sort();
+        }"""
         poll(page, lambda: page.evaluate(fills), message="The page did not draw the live frame")
         assert page.evaluate(fills) == ["#282828", "#5a5a5a"]
         # The balls deepest first, ball order for one depth, their squares widened by five pixels from (-10, -10) to
@@ -332,12 +343,17 @@ def check_live_baby(browser, url):
                          "data-landing-ball": "4,0", "data-frame-height": "20", "data-grab-center": "0,0"}, shown
         # Keep the same pose. The drawing and the pickup circles must change together.
         body = page.locator("#entry-reference-1")
-        original = body.inner_html()
+        snapshot = """() => {
+          const canvas = document.querySelector('[data-live-layer="body"] canvas');
+          const {data} = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+          return `${canvas.width}x${canvas.height}:` + Array.from(data).join(',');
+        }"""
+        original = page.evaluate(snapshot)
         for fatness, radius in ((100, 8), (0, 3), (75, 5)):
             page.evaluate("""fatness => document.dispatchEvent(new CustomEvent("babyz-care-fields",
                               {detail: {fatness}}))""", fatness)
             assert json.loads(body.get_attribute("data-hit-balls"))[0] == [0, 0, 0, radius]
-            assert (body.inner_html() == original) == (radius == 5)
+            assert (page.evaluate(snapshot) == original) == (radius == 5)
         assert not errors, errors
     finally:
         page.close()
@@ -396,15 +412,28 @@ def check_eyelids(browser, url):
         ask("normal")
         poll(page, lambda: seen() == rested, message="The page did not open the baby's eyes")
         # A blink is over in a few updates, too soon for a look from here, so the page itself watches for an upper lid
-        # over more than 16 of the 24 rows of its eye. The outline of a lid goes down once through each of its rows, and
-        # the upper lid of a rested baby has eight.
-        page.evaluate("""() => new MutationObserver((records, observer) => {
-          const rows = path => [...path.matchAll(/v(\\d+)/g)].reduce((sum, [, down]) => sum + Number(down), 0);
-          const lids = records.flatMap(({target}) => [...target.querySelectorAll('path[fill="#d0a080"]')]);
-          if (!lids.some(lid => rows(lid.getAttribute('d')) > 16)) return;
-          observer.disconnect();
-          window.blinked = true;
-        }).observe(document.getElementById('entry-reference-1'), {subtree: true, childList: true})""")
+        # over more than 16 of the 24 rows of its eye on the live canvas, where the rested lid covers eight.
+        page.evaluate("""() => {
+          const canvas = document.querySelector('[data-live-layer="body"] canvas');
+          const context = canvas.getContext('2d');
+          const put = context.putImageData.bind(context);
+          const check = image => {
+            let rows = 0;
+            for (let row = 29; row < 53; row++) {
+              const at = (row * image.width + 29) * 4;
+              if (image.data[at] === 0xd0 && image.data[at + 1] === 0xa0 && image.data[at + 2] === 0x80) rows++;
+            }
+            if (rows > 16) {
+              context.putImageData = put;
+              window.blinked = true;
+            }
+          };
+          context.putImageData = function (image, x, y) {
+            put(image, x, y);
+            check(image);
+          };
+          if (canvas.width && canvas.height) check(context.getImageData(0, 0, canvas.width, canvas.height));
+        }""")
         poll(page, lambda: page.evaluate("window.blinked === true"), message="The baby did not blink")
         poll(page, lambda: seen() == rested, message="The baby's eyes stayed shut after the blink")
         page.evaluate("""() => {
@@ -803,6 +832,7 @@ def check_cracker_box(browser, url):
         x, y = translation(page, CRACKER)
         key = "babyz:Kitchen:toy:" + CRACKER
         record = page.evaluate("key => JSON.parse(localStorage.getItem(key))", key)
+        assert 5 <= record["size"] <= 10 and cracker.get_attribute("data-toy-size") == str(record["size"]), record
         assert record["rect"] == [x + 294, y + 294, x + 306, y + 306], (record, x, y)
         assert page.evaluate("() => JSON.parse(localStorage.getItem('babyz:Kitchen:toys'))") == {
             "away": [], "copies": [CRACKER]}
@@ -2658,7 +2688,9 @@ def serve_house(route: Path, *, stock=False):
     root = Path(__file__).resolve().parents[2]
     with TemporaryDirectory() as temp:
         store = SimpleNamespace(breeds={}, scenes={}, resource_root=route)
+        bundle = resolve_babyz_bundle_root(route) if stock else None
         base = handler_for(store, runtime_config={}, web_root=root / "web", game_chooser=stock,
+                           babyz_bundle_root=bundle,
                            crash_report_config=CrashReportConfig(enabled=False, directory=Path(temp) / "reports"))
         if stock:
             handler = production_handler(base, babyz_house_dir=route)
@@ -2775,6 +2807,28 @@ def check_camera(browser, url):
         with ZipFile(BytesIO(pending.value.path().read_bytes())) as archive:
             photo = archive.read("Babyz/Photos/babyz0.jxl")
         assert photo[:2] == b"\xff\x0a" or photo[:12] == b"\0\0\0\x0cJXL \r\n\x87\n", photo[:12]
+        # The bitmap command stays reachable on a phone. The fixture has no game palette.
+        page.set_viewport_size({"width": 320, "height": 480})
+        page.evaluate("document.dispatchEvent(new CustomEvent('babyz-house-camera-press'))")
+        expect(dialog).to_be_visible()
+        button = dialog.get_by_role("button", name="Save Bitmap...")
+        expect(button).to_be_in_viewport(ratio=1)
+        expect(preview).to_be_in_viewport(ratio=1)
+        button.click()
+        destination = page.get_by_role("dialog", name="Select Photo Destination")
+        name = destination.get_by_label("File name")
+        expect(name).to_have_value("babyz1.bmp")
+        name.fill("Play time")
+        with page.expect_download() as pending:
+            destination.get_by_role("button", name="Download").click()
+        expect(dialog).to_be_hidden()
+        assert pending.value.suggested_filename == "Play time.bmp"
+        bitmap = pending.value.path().read_bytes()
+        assert bitmap[:2] == b"BM" and struct.unpack_from("<iiHH", bitmap, 18) == (width, height, 1, 24)
+        stride = (width * 3 + 3) & ~3
+        for (x, y, _), rgb in zip(CAMERA_POINTS, camera_expected(True)):
+            offset = 54 + (height - 1 - y) * stride + 3 * x
+            assert bitmap[offset:offset + 3] == bytes(reversed(rgb))
         assert not refused, refused
         assert not errors, errors
     finally:
@@ -2854,19 +2908,51 @@ def check_mirror(browser, url):
     def colors(points):
         return [[int(CAMERA_COLORS[name][i:i + 2], 16) for i in (1, 3, 5)] for _, _, name in points]
 
-    try:
-        page.goto(url)
-        poll(page, lambda: seen(MIRROR_POINTS) == colors(MIRROR_POINTS), message="The glass does not show the strip")
-        # The photo with the background holds the glass as the page shows it.
+    def check_reflection(points):
+        poll(page, lambda: seen(points) == colors(points), message="The glass does not show the strip")
         page.evaluate("() => document.dispatchEvent(new CustomEvent('babyz-house-camera-press'))")
         dialog = page.locator("#babyz-camera")
         expect(dialog).to_be_visible()
-        dialog.get_by_role("checkbox", name="Include background in photo").check()
-        dialog.get_by_role("button", name="Take Another Photo").click()
+        background = dialog.get_by_role("checkbox", name="Include background in photo")
+        if not background.is_checked():
+            background.check()
+            dialog.get_by_role("button", name="Take Another Photo").click()
         poll(page, lambda: dialog.locator("canvas").evaluate(
-            CAMERA_PIXELS, [[point[:2] for point in MIRROR_POINTS], CAMERA_PHOTO]) == colors(MIRROR_POINTS),
+            CAMERA_PIXELS, [[point[:2] for point in points], CAMERA_PHOTO]) == colors(points),
             message="The photo does not show the strip in the glass")
         dialog.evaluate("dialog => dialog.close()")
+
+    try:
+        page.goto(url)
+        loose = (*MIRROR_POINTS, (10, 2, "toy"))
+        check_reflection(loose)
+        # Like drawParts, put the picture in the baby's drawing, under a hand at (29, 10).
+        # The original toy layer stays in place to receive input.
+        page.evaluate("""() => {
+          const pose = document.querySelector('use[data-house-baby]'), svg = pose.namespaceURI;
+          const hand = document.createElementNS(svg, 'rect');
+          hand.id = 'camera-hand';
+          hand.setAttribute('width', '1');
+          hand.setAttribute('height', '1');
+          hand.setAttribute('fill', document.querySelector('#camera-pose rect').getAttribute('fill'));
+          document.getElementById('camera-pose').after(hand);
+          const toy = document.createElementNS(svg, 'use'), front = document.createElementNS(svg, 'use');
+          toy.setAttribute('data-baby-toy', '');
+          toy.setAttribute('href', '#camera-toy');
+          front.setAttribute('data-baby-over-toy', '');
+          front.setAttribute('href', '#camera-hand');
+          front.setAttribute('transform', 'translate(29 10)');
+          pose.after(toy, front);
+          document.getElementById('camera-toy').ownerSVGElement.setAttribute('opacity', '0');
+        }""")
+        check_reflection((*MIRROR_POINTS, (10, 2, "baby"), (9, 2, "toy")))
+        # The baby hides the two extra uses on release, keeping them for the next hold.
+        page.evaluate("""() => {
+          for (const use of document.querySelectorAll('use[data-baby-toy], use[data-baby-over-toy]'))
+            use.setAttribute('display', 'none');
+          document.getElementById('camera-toy').ownerSVGElement.removeAttribute('opacity');
+        }""")
+        check_reflection(loose)
         # The toy leaves the strip, and a copy of it joins the room higher up in the strip.
         names = page.evaluate("""() => {
           const toy = document.getElementById('camera-toy'), drawing = toy.ownerSVGElement;
@@ -2895,7 +2981,7 @@ def check_book(browser, url):
     from playwright.sync_api import expect
 
     name, _ = saved_baby_identity(authored_kept_save())
-    context = browser.new_context(viewport={"width": 640, "height": 720}, accept_downloads=True)
+    context = browser.new_context(viewport={"width": 640, "height": 720}, has_touch=True, accept_downloads=True)
     try:
         page = context.new_page()
         errors, refused = [], []
@@ -2937,7 +3023,20 @@ def check_book(browser, url):
         page.keyboard.press("Control+KeyZ")
         expect(book).to_be_visible()
         opened("First bath")
-        book.get_by_role("button", name="Close").click()
+        # Turn the page on a phone and rotate while the book is open.
+        viewport = page.viewport_size
+        try:
+            page.set_viewport_size({"width": 320, "height": 480})
+            expect(book).to_be_in_viewport(ratio=1)
+            book.get_by_role("button", name="Previous Page").tap()
+            expect(book.get_by_text("Cover Page", exact=True)).to_be_visible()
+            page.set_viewport_size({"width": 480, "height": 320})
+            expect(book).to_be_in_viewport(ratio=1)
+            book.get_by_role("button", name="Next Page").tap()
+            expect(book.get_by_role("textbox", name="Caption")).to_have_value("First bath")
+            book.get_by_role("button", name="Close").tap()
+        finally:
+            page.set_viewport_size(viewport)
         expect(book).to_be_hidden()
         with page.expect_download() as pending:
             page.get_by_role("button", name="Back Up").click()
@@ -3704,11 +3803,11 @@ def authored_food_closet_server():
     sounds = dict(zip(("sponge", "contact"), clip_sources([authored_tone(660), authored_tone(220)])))
     toy_sounds = {"sponge": {"clips": [sounds["sponge"]], "own": [0]},
                   "plastic": {"clips": [sounds["contact"]], "contact": [0]}}
-    modules = "".join(f'<script type="module">{(root / "web/babyz" / name).read_text(encoding="utf-8")}</script>'
+    modules = "".join(inline_module(root / "web/babyz" / name)
                       for name in ("intercom.mjs", "kitchen-fridge.mjs"))
     page = f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-{import_map((CLOSET_MODULE,))}
+{import_map((CLOSET_MODULE, root / "web/babyz/crib-toys.mjs"))}
 <title>Authored food closet fixture</title>
 <style>
   body {{ margin: 0 }}

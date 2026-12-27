@@ -77,7 +77,10 @@ class PictureBookTests(unittest.TestCase):
         parts = house[0].parts
         for html in (output.read_text(encoding="utf-8"), parts.scene + parts.lines + parts.data):
             self.assertIn('data-takes="color-book" data-unique=""', html)
-            self.assertIn('data-keeps="color-book" data-drop="50,10,410,113"', html)
+            # Only a return uses the extra 30 horizontal and 50 vertical pixels on each side.
+            self.assertIn('data-keeps="color-book" data-drop="20,-40,440,163"', html)
+            self.assertIn('data-slots="67,23,112,98;112,25,157,100;', html)
+            self.assertIn('<rect x="50" y="10" width="360" height="103"/>', html)
             self.assertIn('<svg class="movable-toy" display="none"', html)
             self.assertEqual(html.count("export function bindMovableToys"), 1)
             tags = Tags(html).tags

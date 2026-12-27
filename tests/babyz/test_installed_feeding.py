@@ -246,6 +246,30 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x627a82, "call", "dword ptr [edx + 0x44c]"), (0x627a98, "call", "dword ptr [edx + 0x7c]"),
                    (0x627b2d, "call", "0x67af23")])
 
+    def test_a_serving_in_the_babys_hand_uses_the_tug_grip(self):
+        # A scoop on the tray or floor and a bite taken back out of the mouth in the chair or on the floor
+        # all pass true for AttachSprite argument seven. The floor fight uses universal ball 23 instead of 20.
+        for start, call, register, ball in ((0x55d69d, 0x55d6c6, "edx", 20), (0x533cb2, 0x533cdb, "edx", 23),
+                                            (0x5c6a33, 0x5c6a5f, "edx", 20), (0x55f802, 0x55f82b, "eax", 20)):
+            with self.subTest(call=hex(call)):
+                self.assertEqual(self.read(start, 14), bytes.fromhex("6a006a016a006aff6a006a006a") + bytes([ball]))
+                self.same([(call, "call", f"dword ptr [{register} + 0x49c]")])
+        # The Food Blob passes HandleUserTugging's character exclusion. The tenth update detaches it
+        # and calls AttachedToGrabbing. test_installed_tickling follows the shift grip and count.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x49c), 0x5d7cea)
+        self.assertEqual(self.slot(0x6d3fd4, 0x18), 0x419810)
+        self.same([(0x55b148, "call", "dword ptr [edx + 0x18]"), (0x419817, "xor", "al, al"),
+                   (0x55b16f, "mov", "edx, dword ptr [ecx + 0x39fc]"),
+                   (0x55b2c6, "cmp", "dword ptr [ecx + 0x7458], 0xa"),
+                   (0x55b314, "call", "dword ptr [edx + 0x4a8]"), (0x55b322, "call", "dword ptr [edx + 0x2f8]")])
+        blob = PeFile(Path(GAME_DIR) / "Resource/Toyz/Food Blob.toy")
+        for offset, thunk, address, name in ((0x18, 0x1e5e, 0x2494, b"?GetIsChrz@XSprite@@UBE_NXZ"),
+                                             (0x2f8, 0x1a14, 0x21b8, b"?AttachedToGrabbing@AlpoSprite@@UAEXXZ")):
+            self.assertEqual(at_rva(blob, 0x25f0 + offset, 4), struct.pack("<I", 0x10000000 + thunk))
+            self.assertEqual(at_rva(blob, thunk, 6), b"\xff\x25" + struct.pack("<I", 0x10000000 + address))
+            symbol = struct.unpack("<I", at_rva(blob, address, 4))[0] + 2
+            self.assertEqual(at_rva(blob, symbol, len(name) + 1), name + b"\0")
+
     def test_a_stopped_food_blob_spreads_its_balls_before_deletion(self):
         # Sprite_FoodBlob::RunUpdate pops first, then checks the draw point against both copies
         # of its last position. A match starts the five-update countdown and plays foley 5.
@@ -253,11 +277,14 @@ class InstalledFeedingTests(unittest.TestCase):
         self.assertEqual([self.slot(table, at) for at in (0x40, 0x78, 0x7c, 0x198, 0x384)],
                          [0x42c6e0, 0x42cb70, 0x642af6, 0x4e5b6b, 0x643791])
         self.same([(0x6265d4, "call", "0x4d5ed1"), (0x6265dc, "cmp", "dword ptr [eax + 0xa20], 0"),
+                   (0x6265f6, "mov", "dword ptr [edx + 0x8a8], 0x4e20"), (0x626603, "mov", "byte ptr [eax + 0x8b4], 1"),
                    (0x62670a, "call", "dword ptr [edx + 0x40]"), (0x626716, "cmp", "edx, dword ptr [eax]"),
                    (0x626740, "cmp", "edx, dword ptr [eax + 4]"), (0x626767, "cmp", "edx, dword ptr [eax]"),
                    (0x62678d, "cmp", "edx, dword ptr [eax + 4]"), (0x626795, "mov", "dword ptr [eax + 0xa20], 5"),
                    (0x6267a1, "push", "5"), (0x6267b5, "call", "dword ptr [eax + 0x384]"),
                    (0x6267ff, "mov", "dword ptr [eax + 0xa24], ecx"), (0x62681d, "mov", "dword ptr [ecx + 0xa2c], edx")])
+        # A hit on a baby sets the same depth and sort flag immediately, before the countdown.
+        self.same([(0x626b60, "mov", "dword ptr [ecx + 0x43f8], 0x4e20"), (0x626b70, "mov", "byte ptr [edx + 0x4404], 1")])
         # Decrement, delete at zero, otherwise give fudgers 27 and 26 offsets of 150 and -9
         # times six minus the remaining count. Oberon draws before collecting deleted sprites.
         self.same([(0x626613, "sub", "edx, 1"), (0x626619, "mov", "dword ptr [eax + 0xa20], edx"),
@@ -681,10 +708,12 @@ class InstalledFeedingTests(unittest.TestCase):
         self.same([(0x58fde4, "add", "ecx, 0x954ac"), (0x58fe0b, "cmp", "dword ptr [ecx + 0x95490], -1"),
                    (0x58fe90, "call", "0x4f9165"), (0x58fa3a, "mov", "dword ptr [ebp - 0x10], 0x6c"),
                    (0x58fa4c, "cmp", "dword ptr [ebp - 0x10], 0x74"), (0x58fa64, "call", "dword ptr [edx + 0x9d4]"),
-                   (0x58fadd, "call", "0x4f9165"), (0x58fb11, "mov", "dword ptr [ecx + 0x95490], edx")])
+                   (0x58fadd, "call", "0x4f9165"), (0x58fb11, "mov", "dword ptr [ecx + 0x95490], edx"),
+                   (0x58fb19, "call", TIME), (0x58fb37, "mov", "dword ptr [eax + 0x95494], edx")])
         # PetzInfo writes both the single field and the second favorite list. IsThisSpriteAFavorite
         # checks the sprite's concept against both when testing comfort.
-        self.same([(0x601532, "add", "edx, 0x95490"), (0x6015db, "mov", "edx, dword ptr [ecx + 0x954b0]"),
+        self.same([(0x601532, "add", "edx, 0x95490"), (0x601542, "push", "4"), (0x601547, "add", "eax, 0x95494"),
+                   (0x601550, "call", "dword ptr [0x6c8308]"), (0x6015db, "mov", "edx, dword ptr [ecx + 0x954b0]"),
                    (0x5908ef, "cmp", "dword ptr [ecx + 0x95490], eax"),
                    (0x5909b5, "mov", "esi, dword ptr [ecx + 0x954ac]"),
                    (0x5909cc, "cmp", "dword ptr [esi + ecx*4], eax")])
@@ -1019,6 +1048,38 @@ class InstalledFeedingTests(unittest.TestCase):
         # GetNearestActionForCorePose reaches the same case for states 42 and 43.
         self.assertEqual(self.read(0x59450a + 42 - 2, 2), b"\x07\x07")
         self.assertEqual(self.slot(0x5944d2, 4 * 7), 0x5943cb)
+
+    def test_high_chair_grab_area_and_moving_its_contents(self):
+        # The chair keeps AlpoSprite's grab flag, clears saveable and inherits RunClicks.
+        self.assertEqual(self.slot(HIGH_CHAIR_HOST_VTABLE, 0), 0x64029f)
+        self.assertEqual(self.slot(HIGH_CHAIR_HOST_VTABLE, 8), 0x62c3f7)
+        self.same([(0x63f0f5, "mov", "byte ptr [eax + 0x3ddd], 1"),
+                   (0x62b7c7, "mov", "byte ptr [edx + 0x3de0], 0"),
+                   (0x6403dc, "mov", "dl, byte ptr [ecx + 0x28d]")])
+        self.assertEqual([self.slot(HIGH_CHAIR_VTABLE, offset) for offset in (0x250, 0x254, 0x2e8, 0x2fc, 0x3f4)],
+                         [0x62c516, 0x62c558, 0x598b90, 0x410920, 0x62ce92])
+        # Hold magic (300, 300). FixRects adds the distance to the tray top twice for the grab strip.
+        self.same([(0x598b99, "mov", "dword ptr [ebp - 8], 0x12c"),
+                   (0x598ba0, "mov", "dword ptr [ebp - 4], 0x12c"),
+                   (0x62e072, "add", "ecx, 0x14"), (0x62e2f6, "mov", "ecx, dword ptr [eax + 0x4564]"),
+                   (0x62e323, "sub", "edx, dword ptr [ecx + 4]"), (0x62e335, "add", "ecx, dword ptr [ebp - 0x20]"),
+                   (0x62e33e, "mov", "dword ptr [edx + 0x4448], ecx")])
+        # IsChairEmpty checks the seated baby and all three tray links on pickup and release.
+        self.same([(0x62c527, "call", "dword ptr [edx + 0x3f4]"), (0x62c569, "call", "dword ptr [edx + 0x3f4]"),
+                   (0x62ce9e, "mov", "ecx, dword ptr [eax + 0x45ac]"), (0x62ceb0, "mov", "eax, dword ptr [edx + 0x4534]"),
+                   (0x62cec2, "mov", "edx, dword ptr [ecx + 0x4544]"), (0x62ced4, "mov", "ecx, dword ptr [eax + 0x4554]")])
+        self.assertEqual([self.literal(struct.unpack_from("<I", self.read(at, 7), 3)[0])
+                          for at in (0x62c536, 0x62c53f, 0x62c578, 0x62c581)],
+                         ["GrabbedA", "RestingA", "DroppedA", "RestingA"])
+        # FixRects shifts each hosted sprite by the change of draw point. RunUpdate caps speed at 40.
+        self.same([(0x62de21, "call", "dword ptr [edx + 0x40]"), (0x62de32, "add", "ecx, dword ptr [ebp - 0x40]"),
+                   (0x62de46, "add", "ecx, dword ptr [ebp - 0x3c]"), (0x62de80, "call", "dword ptr [edx + 0x44]"),
+                   (0x62c423, "mov", "dword ptr [ecx + 0x914], 0x40440000"),
+                   (0x62bd68, "add", "edx, 0x46"), (0x62bd6c, "push", "0xa"),
+                   (0x62bdfc, "add", "edx, 5"), (0x62be00, "push", "0x1a")])
+        # Pickup and drop use slots 3–6 and 0–2 of the same list as a tray tap.
+        self.same([(0x62c1e9, "call", RAND), (0x62c1f2, "and", "eax, 0x80000003"), (0x62c1fe, "add", "eax, 3"),
+                   (0x62c21e, "call", RAND), (0x62c228, "mov", "ecx, 3"), (0x62c22d, "idiv", "ecx")])
 
     def test_high_chair_drop_uses_the_nearest_of_three_places_for_baskable_toys(self):
         # AlpoSprite::RunClicks asks for GetDropTest before RunClicksDropped chooses the Spoon's resting angles.
@@ -1458,6 +1519,18 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x5e2198, "imul", "edx, edx, 0x3c"), (0x5e219e, "add", "eax, edx"),
                    (0x5e21a3, "mov", "dword ptr [ecx + 0x1c], eax")])
 
+    def test_saving_updates_each_live_attitude_and_writes_the_adjustment_and_rate(self):
+        self.same([(0x60192e, "mov", "ecx, dword ptr [ecx + 0x953b8]"), (0x601934, "call", "0x5ba097"),
+                   (0x60194c, "mov", "ecx, dword ptr [ecx + 0x953bc]"), (0x601952, "call", "0x5ba097"),
+                   (0x5ba0df, "shl", "ecx, 5"), (0x5ba0e5, "mov", "eax, dword ptr [edx + 4]"),
+                   (0x5ba0e8, "add", "eax, ecx"), (0x5ba0ea, "mov", "dword ptr [ebp - 0x14], eax"),
+                   (0x5ba0f2, "mov", "ecx, dword ptr [ebp - 0x14]"), (0x5ba0f5, "call", "dword ptr [edx + 8]"),
+                   (0x5e1fc4, "mov", "dword ptr [eax], 0x6d07b8"), (0x5e2350, "call", "0x5e20c6"),
+                   (0x5e235c, "call", "0x5e1ebb"), (0x5e2366, "add", "ecx, 0x14"),
+                   (0x5e236d, "call", "dword ptr [0x6c8308]"), (0x5e2378, "add", "edx, 0x18"),
+                   (0x5e237f, "call", "dword ptr [0x6c8308]")])
+        self.assertEqual(self.slot(0x6d07b8, 8), 0x5e2346)
+
     def test_the_hand_carries_the_bottle_at_ball_0_and_the_suckle_tests_measure_to_ball_123(self):
         # GetHandDistFromChrzMouth measures from the hand, GetToyDistFromChrzMouth from the toy's ball at 0x4528
         # (3 for the Milk Bottle), each to the character's ball for the toy's snap ball.
@@ -1603,6 +1676,12 @@ class RebuiltFeedingTests(unittest.TestCase):
         self.assertEqual([ball["texture"] for ball in model["balls"]], [None] * 11)
         self.assertEqual({item.get("data-food-portion"): item.find("svg/g").get("data-food-color")
                           for item in page.findall("template")}, {"banana-food-jar": "160", "treat": "184"})
+        for portion in page.findall("template/svg/g"):
+            left, top, right, bottom = map(int, portion.get("data-draw-rect").split(","))
+            hit = portion.find("rect[@data-serving-hit]")
+            self.assertEqual([int(hit.get(key)) for key in ("x", "y", "width", "height")],
+                             [left, top, right - left, bottom - top])
+            self.assertEqual((hit.get("fill"), hit.get("pointer-events")), ("none", "none"))
 
     def test_the_chair_refusal_scripts_choose_the_face_gestures(self):
         master = self.master
@@ -1775,6 +1854,19 @@ class RebuiltFeedingTests(unittest.TestCase):
                         self.assertEqual(module.data[at:at + 7], bytes.fromhex("c685cc3d000001"))
                         start = module.rva_offset(rva + 0x38, 15)
                         self.assertEqual(module.data[start:start + 15], bytes.fromhex("b906000000f7f98bcd83c205526a08"))
+
+    def test_both_chairs_have_pickup_and_drop_poses_and_sounds(self):
+        for name, expected in (
+                ("HIGHCHAIR_X1", [(188, 304, 353, 579), (187, 295, 353, 570), (188, 295, 353, 571)]),
+                ("HIGHCHAIR_X1_REV", [(256, 304, 422, 579), (256, 295, 422, 570), (256, 295, 421, 571)])):
+            poses = {frame["name"]: frame for frame in toy_filmstrip(self.game, "High Chair", name)}
+            self.assertEqual([tuple(poses[group][k] for k in ("left", "top", "right", "bottom"))
+                              for group in ("RestingA", "GrabbedA", "DroppedA")], expected)
+        chair = PeFile(self.game / "Resource/Toyz/High Chair.toy")
+        listing = next(r for r in chair.resources if (r.kind, r.name) == ("TXT", "SOUNDS_HIGHCHAIR_X1"))
+        self.assertEqual(sound_paths(chair, listing)[1][:7],
+                         [f"highchair{sound}0{n}.wav" for sound, count in (("drop", 3), ("pickup", 4))
+                          for n in range(1, count + 1)])
 
     def test_a_high_chair_tap_uses_twelve_frames_and_six_recordings(self):
         frames = toy_filmstrip(self.game, "High Chair", "HIGHCHAIR_TRAY_X1")[:12]

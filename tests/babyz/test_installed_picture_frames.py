@@ -99,6 +99,11 @@ EXE_CODE = (
     # Sprite_Pict::RunClicksClicked, which opens the picture chooser.
     (0x64053f, "a158487c0033c98a88ec05000085c974308b1558487c0033c08a82ed05000085c0751e8b8d18ffffff81e9503b00008b9518"
                "ffffff8b82b0c4ffffff904c020000"),
+    # DoLoadPictureDialog starts in BabyPix when the previous folder is empty.
+    # Only a successful selection calls this frame's LoadPicture slot (+0x3f0).
+    (0x5224cb, "8b0d58487c0083c138516848d678008d9570fdffff52ff15e0836c0083c40c"),
+    (0x52265f, "85d274658d853cfbffff50684c627c00"),
+    (0x5226ab, "6a018d8d3cfbffff518b9508fbffff8b028b8d08fbffffff90f0030000"),
     # AlpoSprite::PlayFoleySound takes the flavor less 8 through the byte table at 0x643f2a to the routines at 0x643f16,
     # and flavors 11, 12 and 23 then take the foley type through the table at 0x643f62. A pickup plays global slot 45 +
     # (rand() >> 2) % 3, and a slow drop and a contact slot 32 + (rand() >> 2) % 3.
@@ -112,11 +117,13 @@ EXE_CODE = (
     (0x643b96, "6a008b95a4fdffff83c20852ff152c846c00c1f80299b903000000f7f983c220528d95d4feffff52b920847c00e837eeeaffe9"
                "43030000"),
 )
-EXE_STRINGS = {0x7b46dc: "HangingA", 0x7b46e8: "HangingA", 0x7b46f4: "MountedA",
+EXE_STRINGS = {0x78d604: "Select a Picture", 0x78d618: "Picture files (*.BMP)", 0x78d648: r"%s\BabyPix\.",
+               0x7b46dc: "HangingA", 0x7b46e8: "HangingA", 0x7b46f4: "MountedA",
                0x7b4700: "\\Art\\AutoBuild\\Picture2.bmp", 0x7b471c: "\\Art\\AutoBuild\\Picture3.bmp",
                0x7b4738: "\\Art\\AutoBuild\\Picture.bmp", 0x7b4754: "RestingA", 0x7b4760: "HangingA",
                0x7b476c: "GrabbedA", 0x7b4778: "MountedA", 0x6ed070: "%s %d's Physical", 0x6ed084: "%s %d's PictFile"}
 EXE_EXPORTS = {"??0Sprite_Pict@@QAE@XZ": 0x6a2818, "??1Sprite_Pict@@UAE@XZ": 0x6a2993,
+               "?DoLoadPictureDialog@@YAXV?$XTSmartPtr@PAVSprite_Pict@@@@@Z": 0x522319,
                "?InitToyExtraCode@Sprite_Pict@@UAEX_NPAVHost@@@Z": 0x6a2c71,
                "?RunClicksClicked@Sprite_Pict@@UAEXXZ": 0x6a2de2,
                "?RunClicksDropped@Sprite_Pict@@UAEXPBD0@Z": 0x6a2e12, "?FixRects@Sprite_Pict@@UAEX_N@Z": 0x6a32da,

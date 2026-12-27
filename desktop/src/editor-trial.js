@@ -1,4 +1,4 @@
-import {folders,overrideKind} from './editor-install.js';
+import {folders} from './editor-install.js';
 import {paletteFileName} from '../../web/shared/browser-palette-file.js';
 import {copyTrialHexOptions} from '../../web/petz/browser-asset-trial-files.js';
 import {BROWSER_PET_EDITOR_AGES} from '../../web/petz/browser-pet-editor-options.js';
@@ -21,19 +21,35 @@ function trialBytes({bytes,trialStage}){
 }
 
 export async function trialConfiguration(pet,toy,templates,support=[],items=[],hexOptions){
- const files=[],names=new Set(),assetOverrides=new Map();
+ const files=[],names=new Set(),assetOverrides=new Map(),garmentByTemplate=new Map();
  const toyFile=toy&&(toy.petz4||toy.previewOnly)?{name:toy.name,bytes:toy.bytes.slice()}:undefined;
  if(toyFile&&toy.adjectives)toyFile.adjectives={...toy.adjectives};
  for(const asset of toy&&!toy.stock&&!toyFile?[toy,...support]:support){
   if(asset.petz4)throw Error('Petz 4 templates are for export only.');
   const {kind,name,templateId,bytes}=asset;
-  if(overrideKind(kind)){
-   if((kind==='toy'&&asset!==toy)||assetOverrides.has(templateId))throw Error('Select one appearance per item. Pass a toy using toyId.');
+  if(kind==='toy'){
+   if(asset!==toy||assetOverrides.has(templateId))throw Error('Select one appearance per item. Pass a toy using toyId.');
    const original=await templates.template(kind,templateId);
    assetOverrides.set(templateId,changedResources(asset,original));
+  }else if(kind==='clothes'){
+   const original=await templates.template(kind,templateId);
+   const resources=changedResources(asset,original);
+   const stockFile=templateId?.split('/').pop()??'';
+   if(name.toLowerCase()===stockFile.toLowerCase()){
+    if(assetOverrides.has(templateId))throw Error('Select one appearance per item. Pass a toy using toyId.');
+    assetOverrides.set(templateId,resources);
+   }else{
+    const key='clothes/'+name.toLowerCase();
+    if(names.has(key))throw Error('Use distinct breeds, textures, palettes, voices or garments as trial support files.');
+    names.add(key);
+    files.push({folder:'clothes',name,bytes:bytes.slice(),...(asset.adjectives?{adjectives:{...asset.adjectives}}:{})});
+    const list=garmentByTemplate.get(templateId.toLowerCase())??[];
+    list.push('Clothes/'+name);
+    garmentByTemplate.set(templateId.toLowerCase(),list);
+   }
   }else{
    const folder=folders[kind],key=folder+'/'+name.toLowerCase();
-   if(!['cat','dog','palette','texture','sound'].includes(kind)||names.has(key))throw Error('Use distinct breeds, textures, palettes, voices or appearances as trial support files.');
+   if(!['cat','dog','pig','bunny','palette','texture','sound'].includes(kind)||names.has(key))throw Error('Use distinct breeds, textures, palettes, voices or appearances as trial support files.');
    if((kind==='palette'||kind==='sound')&&files.some(file=>file.folder===folder))throw Error('Choose one palette and one voice per trial.');
    names.add(key);
    files.push({folder,name,bytes:bytes.slice(),...(asset.transparentIndex===253?{transparentIndex:253}:{})});
@@ -62,22 +78,28 @@ export async function trialConfiguration(pet,toy,templates,support=[],items=[],h
    }
    return paletteFileName(name);
   }
+  const resolveItem=id=>{
+   if(toy&&!toy.stock&&!toyFile&&id.toLowerCase()===('toyz/'+toy.name).toLowerCase())return toy.templateId;
+   const custom=garmentByTemplate.get(id.toLowerCase());
+   return custom?.length===1?custom[0]:id;
+  };
   assetTrial.itemPalettes=items.map(({templateId,palette,addballz})=>({
-   templateId,palette:addPalette(palette),addballz:addPalette(addballz)
+   templateId:resolveItem(templateId),palette:addPalette(palette),addballz:addPalette(addballz)
   }));
  }
  return {desktopBuild:true,desktopAssetEditor:true,assetOverrides,assetTrial};
 }
 
 // Locate the subjects in the same frame we will crop. A moving toy may have
-// already left the position from the last game tick. The pen has a solid
-// background, and only the small overview needs a readback.
+// already left the position from the last game tick. Only the small overview
+// needs a readback, using alpha for transparent captures or RGB for solid ones.
 function subjects(ctx,left,top,width,height,background){
- const {data}=ctx.getImageData(left,top,width,height),color=parseInt(background.slice(1),16);
+ const {data}=ctx.getImageData(left,top,width,height);
+ const transparent=background==='transparent',color=transparent?0:parseInt(background.slice(1),16);
  const red=color>>16,green=color>>8&255,blue=color&255;
  let x0=width,y0=height,x1=-1,y1=-1;
  for(let i=0;i<data.length;i+=4){
-  if(Math.abs(data[i]-red)<=3&&Math.abs(data[i+1]-green)<=3&&Math.abs(data[i+2]-blue)<=3)continue;
+  if(transparent?data[i+3]===0:Math.abs(data[i]-red)<=3&&Math.abs(data[i+1]-green)<=3&&Math.abs(data[i+2]-blue)<=3)continue;
   const pixel=i/4,x=pixel%width,y=Math.floor(pixel/width);
   x0=Math.min(x,x0);x1=Math.max(x,x1);y0=Math.min(y,y0);y1=Math.max(y,y1);
  }
@@ -159,32 +181,51 @@ export function createTrial({container:canvas,application,templates,report,activ
    throw error;
   }
  }
- function view({zoom=1,x,y}={}){
-  if(!current||!canvas.dataset.trialReady)throw Error('Start a live trial first.');
-  const source=client(current),scale=Math.min(canvas.width/source.width,canvas.height/source.height);
+ async function view({zoom=1,x,y}={}){
+  const trial=current;
+  if(!trial||!canvas.dataset.trialReady)throw Error('Start a live trial first.');
+  if(zoom===0&&(x!==undefined||y!==undefined))throw Error('Automatic zoom chooses its own center.');
+  const transparent=trial.background==='transparent';
+  let source,tick;
+  if(transparent){
+   const captured=await trial.game.assetTrial.capture();
+   if(current!==trial||!canvas.dataset.trialReady)throw Error('The live Playpen is no longer available.');
+   if(!captured?.width||!captured.height||!(captured.rgba instanceof Uint8ClampedArray))throw Error('The Playpen frame is not ready.');
+   const frame=canvas.ownerDocument.createElement('canvas');
+   frame.width=captured.width;frame.height=captured.height;
+   const frameCtx=frame.getContext('2d'),image=frameCtx.createImageData(captured.width,captured.height);
+   image.data.set(captured.rgba);frameCtx.putImageData(image,0,0);
+   source=frame;tick=captured.tick;
+  }else{
+   source=client(trial);
+   tick=trial.game.currentTick();
+  }
+  const scale=Math.min(canvas.width/source.width,canvas.height/source.height);
   const width=Math.round(source.width*scale),height=Math.round(source.height*scale);
   const left=Math.floor((canvas.width-width)/2),top=Math.floor((canvas.height-height)/2);
   function draw(factor,cx,cy){
-   ctx.fillStyle=current.background;
-   ctx.fillRect(0,0,canvas.width,canvas.height);
+   ctx.clearRect(0,0,canvas.width,canvas.height);
+   if(!transparent){
+    ctx.fillStyle=trial.background;
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+   }
    ctx.imageSmoothingEnabled=factor===1;
    const dx=canvas.width/2+(left-cx)*factor,dy=canvas.height/2+(top-cy)*factor;
    ctx.drawImage(source,Math.round(dx),Math.round(dy),width*factor,height*factor);
   }
   const midX=canvas.width/2,midY=canvas.height/2;
-  if(zoom===0&&(x!==undefined||y!==undefined))throw Error('Automatic zoom chooses its own center.');
   if(zoom===1)draw(1,midX,midY);
   else if(x!==undefined||y!==undefined)draw(zoom,x??midX,y??midY);
   else{
    draw(1,midX,midY);
-   const box=subjects(ctx,left,top,width,height,current.background);
+   const box=subjects(ctx,left,top,width,height,trial.background);
    if(box){
     const fit=Math.floor(.75*Math.min(canvas.width/box.width,canvas.height/box.height));
     const factor=zoom||Math.min(32,Math.max(1,fit));
     if(factor>1)draw(factor,box.x,box.y);
    }
   }
-  return {tick:current.game.currentTick(),data:canvas.toDataURL('image/png').split(',')[1]};
+  return {tick,data:canvas.toDataURL('image/png').split(',')[1]};
  }
  return {run,stop,view,get stage(){return current?.stage;},get running(){return !!canvas.dataset.trialReady;}};
 }

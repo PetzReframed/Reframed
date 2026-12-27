@@ -179,6 +179,14 @@ class GameBuildArtifactTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'changelog/YYYY-MM-DD'):
                 package(files, 'a'*40, out)
             self.assertFalse(out.exists())
+            files['web/content/changelog/2026-11-16-pr-0.json'] = b'invalid pr number'
+            with self.assertRaisesRegex(ValueError, 'changelog/YYYY-MM-DD'):
+                package(files, 'a'*40, out)
+            self.assertFalse(out.exists())
+            del files['web/content/changelog/2026-11-16-pr-0.json']
+            files['web/content/changelog/2026-11-16-pr-167.json'] = b'fixture'
+            contract = package(files, 'a'*40, out)
+            self.assertEqual(contract['contractVersion'], 1)
 
     def test_committed_blobs_ignore_dirty_worktree_and_exclude_original_assets(self):
         with tempfile.TemporaryDirectory() as tmp:

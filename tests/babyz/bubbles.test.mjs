@@ -16,6 +16,9 @@ import {
 } from "../../web/babyz/bubbles.mjs";
 import {bindNurseryToy} from "../../web/babyz/intercom.mjs";
 
+const INIT_BUBBLE = [300, 10, 11, 11, 5, 11, 11, 11, 11, 11];
+const SUIT_BUBBLE = [...INIT_BUBBLE, 41, 41, 41, 21];
+
 // A machine's body whose draw rectangle is 66 pixels square about `at`, with six UsedA frames as the installed
 // filmstrip has. `pick` answers each draw from its range, 0 unless given. A bubble's view is 6 pixels square for size
 // class 0 and two more for each class above, with four Used frames and one Pop frame. The shell's rectangle is 640 by
@@ -340,12 +343,12 @@ test("a room that the page hides keeps its bubbles as they are", () => {
 test("the machine sends event 5 about its new bubble at a draw below 20 in 100, after the bubble's draws", () => {
   // The bubble is a sprite of toy type 10, Flies 10 and Mouselike 20, which the hand cannot take.
   assert.deepEqual(BUBBLE_SPRITE, {type: 10, flies: 10, mouselike: 20, grabable: false});
-  // The bubble draws its life and its class, and the machine then its chance (0x100015fb-0x1000160f).
+  // The machine draws the launch angle after InitBubble and then the event chance (0x100015ae-0x1000160f).
   for (const [chance, events] of [[20, []], [19, [[5, {...BUBBLE_SPRITE, rect: [287, 179, 293, 185]}]]]]) {
     still();
     const fixture = machine({pick: range => range === 100 ? chance : 0});
     fixture.advance();
-    assert.deepEqual([fixture.asked, fixture.events, fixture.heard], [[300, 10, 100], events, ["pump"]]);
+    assert.deepEqual([fixture.asked, fixture.events, fixture.heard], [[...INIT_BUBBLE, 3, 100], events, ["pump"]]);
     fixture.drain();
   }
 });
@@ -359,8 +362,9 @@ test("a bubble inside the shell's rectangle sends event 19 at a draw below 10 in
   const {state, asked, events, advance, run, drain} = machine({pick});
   advance();
   state.away = true;
+  const made = asked.length;
   run(41);
-  assert.deepEqual([asked.slice(3).includes(100), events], [false, []]);
+  assert.deepEqual([asked.slice(made).includes(100), events], [false, []]);
   // The 42nd update draws the chance before the walks of its speed, its angle and the wind's.
   chance = 9;
   let before = asked.length;
@@ -404,35 +408,45 @@ function layer() {
       querySelectorAll: selector => frames.filter(
         frame => `[data-bubble-frame="${frame.attributes["data-bubble-frame"]}"]` === selector),
       cloneNode(deep) { assert.equal(deep, true); return group(size, node.attributes); },
-      remove() { node.layer.children.splice(node.layer.children.indexOf(node), 1); },
     };
     return node;
   }
   const models = [0, 1, 2, 3].map(size => group(size, {"data-bubble-class": String(size), display: "none"}));
+  const drawings = [];
   const root = {
     children: [...models],
+    ownerSVGElement: {
+      parentNode: {append(view) { drawings.push(view); }},
+      cloneNode(deep) {
+        assert.equal(deep, false);
+        return {...element({id: "mirrored-1"}), append(node) { this.firstElementChild = node; },
+                remove() { drawings.splice(drawings.indexOf(this), 1); }};
+      },
+    },
     querySelector: selector => models.find(
       model => `[data-bubble-class="${model.attributes["data-bubble-class"]}"]` === selector) ?? null,
-    append(node) { this.children.push(node); node.layer = this; },
     dispatchEvent(event) {
       heard.push([event.type, event.bubbles]);
       if (event.detail) sent.push(event.detail);
     },
   };
-  return {root, models, heard, sent};
+  return {root, models, heard, sent, drawings};
 }
 
-test("a bubble of the page is a copy of its class's model in the room's bubble layer", () => {
+test("each bubble has its own drawing and follows the frame the hand sees", () => {
   still();
-  const {root, models, heard, sent} = layer();
+  const {root, models, heard, sent, drawings} = layer();
   const {body, advance, drain, state} = machine({pick: range => range === 10 ? 4 : 0});
   delete body.bubbles;
   body.layer = root;
   advance();
   state.away = true;
   // The copy of class 2's model is shown above the models, its first Used frame alone, its middle on the draw point.
-  assert.equal(root.children.length, 5);
-  const copy = root.children[4];
+  assert.equal(root.children.length, 4);
+  assert.equal(drawings.length, 1);
+  assert.deepEqual(drawings[0].attributes, {"aria-hidden": "true"});
+  assert.equal(drawings[0].babyzBubble, sent[0].sprite);
+  const copy = drawings[0].firstElementChild;
   assert.deepEqual([copy.attributes["data-bubble"], "display" in copy.attributes,
                     "data-bubble-class" in copy.attributes, copy.attributes.transform],
                    ["", false, false, "translate(162 93)"]);
@@ -450,6 +464,7 @@ test("a bubble of the page is a copy of its class's model in the room's bubble l
   assert.deepEqual(sent, [{event: 5, sprite: {...BUBBLE_SPRITE, rect: [285, 177, 295, 187]}}]);
   advance();
   assert.equal(sent[0].sprite.rect, null);
+  assert.equal(drawings.length, 0);
   assert.equal(root.children.length, 4);
   drain();
 });
@@ -459,7 +474,7 @@ test("the room's view box is the shell's rectangle of the page's bubbles", () =>
   // The bubble of class 0 starts at (90, 82) and covers (87, 79) to (93, 85), inside the room's 256 by 240 pixels.
   // Every draw from 100 is 9, which sends event 5 and, in the bubble's 42nd update, event 19.
   const {root, heard, sent} = layer();
-  root.ownerSVGElement = {viewBox: {baseVal: {x: 0, y: 0, width: 256, height: 240}}};
+  root.ownerSVGElement.viewBox = {baseVal: {x: 0, y: 0, width: 256, height: 240}};
   const {body, advance, run, drain, state} = machine({at: [100, 100], pick: range => range === 100 ? 9 : 0});
   delete body.bubbles;
   body.layer = root;
@@ -531,33 +546,33 @@ test("the bubble suit makes a bubble at a chance of 5 in 100 in each update, abo
   // A draw of 5 from 100 fails the chance and one of 4 passes it. The bubble draws its life and its class, and the
   // suit then its offsets, rand2(-20, 20) each: 40 puts it 20 pixels right of the point and 5 puts it 15 above.
   let chance = 5;
-  const offsets = [40, 5];
+  const offsets = [40, 5, 20];
   const pick = range => range === 100 ? chance : range === 41 ? offsets.shift() : 0;
   const {views, asked, advance, drain} = suit({pick});
   advance();
   assert.deepEqual([asked, views.length], [[100], 0]);
   chance = 4;
   advance();
-  assert.deepEqual(asked, [100, 100, 300, 10, 41, 41]);
+  assert.deepEqual(asked, [100, 100, ...SUIT_BUBBLE]);
   assert.deepEqual([views.length, views[0].size, views[0].at, views[0].shown], [1, 0, [320, 185], ["Used0 0"]]);
   // The next update draws the suit's chance, and then the bubble's update its random walks.
   chance = 5;
   advance();
-  assert.deepEqual(asked.slice(6), [100, 2, 2, 2, 2]);
+  assert.deepEqual(asked.slice(2 + SUIT_BUBBLE.length), [100, 2, 2, 2, 2]);
   drain();
 });
 
 test("the bubble suit goes away with a burst of rand2(4, 8) bubbles or without one, and blows no more", () => {
   still();
-  // Every chance fails, and a draw of 2 from five makes six bubbles, each with its life, its class and its offsets.
+  // Every chance fails, and a draw of 2 from five makes six bubbles, each with its own launch velocity.
   const {state, views, asked, advance, drain} = suit({pick: range => range === 100 ? 99 : range === 5 ? 2 : 0});
   advance();
   state.hooks.goAway(true);
-  assert.deepEqual(asked, [100, 5, ...Array.from({length: 6}, () => [300, 10, 41, 41]).flat()]);
+  assert.deepEqual(asked, [100, 5, ...Array(6).fill(SUIT_BUBBLE).flat()]);
   assert.equal(views.length, 6);
   // The suit's update has ended, and only the bubbles draw.
   advance();
-  assert.equal(asked.slice(26).includes(100), false);
+  assert.equal(asked.slice(2 + 6 * SUIT_BUBBLE.length).includes(100), false);
   drain();
   // Sent away without its burst, the suit draws nothing.
   const quiet = suit();
@@ -585,9 +600,9 @@ test("no more than 40 bubbles exist with the suit's, and a burst at the limit ma
 
 test("the suit's bubbles lie in the room's bubble layer, where the pointer of the layer's document pops them", () => {
   still();
-  const {root, heard} = layer();
+  const {root, heard, drawings} = layer();
   const listeners = {};
-  root.ownerSVGElement = {getScreenCTM: () => ({inverse() {}}),
+  root.ownerSVGElement = {...root.ownerSVGElement, getScreenCTM: () => ({inverse() {}}),
                           createSVGPoint: () => ({matrixTransform() { return this; }})};
   root.ownerDocument = {
     addEventListener(type, fn, options) {
@@ -602,7 +617,7 @@ test("the suit's bubbles lie in the room's bubble layer, where the pointer of th
   body.layer = root;
   advance();
   state.hooks.goAway(false);
-  assert.equal(root.children[4].attributes.transform, "translate(172 111)");
+  assert.equal(drawings[0].firstElementChild.attributes.transform, "translate(172 111)");
   // A touch that ends leaves no point. A mouse's point stays after its button comes up, and the bubble under it pops
   // at a draw below 75.
   listeners.pointermove({isPrimary: true, pointerType: "touch", clientX: 300, clientY: 200});
@@ -667,9 +682,46 @@ test("a bubble of the tub draws its adjectives, its place above the tub and its 
   // 15, and draws its speed, rand2(-20, 20) and rand2(10, 30).
   const {views, asked, blow, drain} = tub({pick: range => range === 219 ? 9 : range === 31 ? 15 : 0});
   blow();
-  assert.deepEqual(asked, [300, 10, 11, 11, 5, 11, 11, 11, 11, 11, 219, 31, 41, 21]);
+  assert.deepEqual(asked, [...INIT_BUBBLE, 219, 31, 41, 21]);
   assert.deepEqual([views.length, views[0].size, views[0].at, views[0].shown], [1, 0, [400, 575], ["Used0 0"]]);
   drain();
+});
+
+test("only a visible tower gets the room's bubbles with their launch angles, once per update", t => {
+  still();
+  const pump = machine({pick: range => range === 3 ? 2 : 0});
+  const worn = suit({pick: range => range === 41 ? 40 : 0});
+  const bath = tub({pick: range => range === 21 ? 20 : 0});
+  pump.advance();
+  pump.state.away = true;
+  worn.advance();
+  worn.state.hooks.goAway(false);
+  bath.blow();
+  bath.blow();
+  for (const [fixture, heading, count] of [[pump, Math.PI + 0.2, 1], [worn, Math.fround(Math.atan2(-10, 20)), 1],
+                                          [bath, Math.fround(Math.atan2(-30, -20)), 2]]) {
+    const {body: {scene}, state, advance, drain} = fixture;
+    t.after(() => { state.hidden = false; drain(); });
+    const hits = [];
+    scene.dispatchEvent = event => hits.push([event.type, event.detail]);
+    advance();
+    scene.babyzHasBlockStructure = true;
+    state.hidden = true;
+    advance();
+    assert.deepEqual(hits, []);
+    state.hidden = false;
+    advance();
+    const bubbles = roomBubbles(scene);
+    assert.equal(bubbles.length, count);
+    assert.notEqual(bubbles[0].angle, heading);
+    assert.deepEqual(hits, [["babyz-block-bump", {rolling: true,
+      bubbles: bubbles.map(({sprite}) => ({rect: sprite.rect, heading}))}]]);
+    state.cursor = bubbles[0].at;
+    advance();
+    assert.equal(hits.length, 2);  // Pop still draws.
+    advance();
+    assert.equal(hits.length, 2);
+  }
 });
 
 test("the tub makes no bubble and draws nothing for one while 40 exist", () => {
@@ -704,7 +756,7 @@ function emptyTub() {
   };
   root.dataset = {};
   root.ownerDocument = doc;
-  root.ownerSVGElement = {viewBox: {baseVal: {x: 0, y: 0, width: 1024, height: 768}}};
+  root.ownerSVGElement.viewBox = {baseVal: {x: 0, y: 0, width: 1024, height: 768}};
   const scene = Object.assign(new EventTarget(), {
     dataset: {bathtubRect: "381,545,619,655", bathtubSlosh: "22,24,21"},
     closest: selector => selector === "[hidden]" && state.hidden,
@@ -753,6 +805,15 @@ test("the visible empty tub gets one chance every 30 ms and a draw below 3 makes
   run(30);
   assert.deepEqual([state.draws, bubbles[0].life], [115, 102]);
   state.hidden = false;
+  drain();
+});
+
+test("a bubble starts at the moved waterline even when the tub is empty", () => {
+  const {state, scene, run, drain, bubbles} = emptyTub();
+  scene.dataset.bathtubRect = "283,410,521,520";
+  state.roll = 2;
+  run(1);
+  assert.deepEqual(bubbles[0].at, [295, 453]);
   drain();
 });
 
@@ -811,7 +872,7 @@ function boundMachine(random = () => 0, chest = null) {
     getElementById: id => chest && (id === "babyz-chest" || id === "chest-picture-bubble-machine") ? chest : null,
   };
   bubbleLayer.ownerDocument = doc;
-  bubbleLayer.ownerSVGElement = {viewBox: {baseVal: {x: 0, y: 0, width: 256, height: 240}},
+  bubbleLayer.ownerSVGElement = {...bubbleLayer.ownerSVGElement, viewBox: {baseVal: {x: 0, y: 0, width: 256, height: 240}},
     getScreenCTM: () => ({inverse() {}}), createSVGPoint: () => ({matrixTransform() { return this; }})};
   const surface = {dataset: {floorCell: "64", roomFloors: "90,90,90,90", roomMaterials: "dddd,dddd,dddd,dddd"}};
   const scene = {
@@ -903,8 +964,11 @@ test("the machine leaves bubbles behind, reuses its models in the next room and 
   const chest = {accept: true};
   const {toy, bodies, scene, heard, listeners, advance, timers} = boundMachine(() => 0, chest);
   const [body] = bodies, source = body.layer, remote = layer();
-  const view = {...source.ownerSVGElement, append(node) { this.layer = node; node.ownerSVGElement = this; }};
-  source.ownerSVGElement.cloneNode = deep => { assert.equal(deep, false); return view; };
+  const clone = source.ownerSVGElement.cloneNode;
+  source.ownerSVGElement.cloneNode = deep => ({
+    ...clone(deep), ...remote.root.ownerSVGElement, viewBox: source.ownerSVGElement.viewBox,
+    append(node) { this.layer = node; node.ownerSVGElement = this; },
+  });
   source.cloneNode = deep => {
     assert.equal(deep, false);  // No hidden models or live bubbles get copied into the other room.
     return Object.assign(remote.root, {
@@ -940,7 +1004,7 @@ test("the machine leaves bubbles behind, reuses its models in the next room and 
   assert.equal(roomBubbles(scene).length, 1);
   assert.equal(roomBubbles(attic).length, 1);
   assert.equal(mounted.layer.dataset.room, "Attic");
-  assert.equal(remote.root.children.length, 1);
+  assert.equal(remote.drawings.length, 1);
   assert.equal(remote.sent[0].event, 5);
   assert.equal(remote.sent[0].sprite, roomBubbles(attic)[0].sprite);
   assert.equal(heard.filter(name => name === "babyz-bubble-machine-pump").length, 2);
@@ -954,7 +1018,7 @@ test("the machine leaves bubbles behind, reuses its models in the next room and 
   assert.equal(timers.size, 2);
   for (let i = 0; i < 110; i++) advance();
   assert.equal(roomBubbles(attic).length, 0);
-  assert.equal(remote.root.children.length, 0);
+  assert.equal(remote.drawings.length, 0);
   assert.equal(timers.size, 1);
   hidden = false;
   for (let i = 0; i < 110; i++) advance();

@@ -32,10 +32,13 @@ class AssetBuildTests(unittest.TestCase):
             pledge = "A pledge for %s"
             strings = bytes(11 * 2) + pack("<H", len(pledge)) + pledge.encode("utf-16-le") + bytes(4 * 2)
             resources = {(2, 227): image[14:], (2, 511): image[14:], (6, 492): strings}
-            numbers = (*range(1240, 1244), 1000, 1002, 1006, *range(1120, 1124), *range(1140, 1147), 1200, 1204)
+            petting_ids = (1000, 1002, 1006, *range(1120, 1124), *range(1140, 1147), 1200, 1204)
+            grips = (1004, 1005, *range(1040, 1045), *range(1060, 1063), *range(1080, 1083))
+            numbers = (*range(1240, 1244), *petting_ids, *grips)
+            hotspots = {n: (i % 16, i // 16 + 3) for i, n in enumerate(numbers)}
             for index, number in enumerate(numbers):
                 member = len(numbers) - index
-                data = pack("<HH", index, index + 3) + mono_cursor()[4:]
+                data = pack("<HH", *hotspots[number]) + mono_cursor()[4:]
                 resources[1, member] = data
                 resources[12, number] = pack("<7HIH", 0, 2, 1, 32, 64, 1, 1, len(data), member)
             rows = []
@@ -77,13 +80,19 @@ class AssetBuildTests(unittest.TestCase):
                 self.assertEqual(reconstruct(tree, game_dir=game), 4)
                 hand = support_hand(game)
                 frames = json.loads(hand.split(">", 1)[1].split("<", 1)[0])
-                self.assertEqual([(f["x"], f["y"]) for f in frames], [(i, i + 3) for i in range(4)])
+                self.assertEqual([(f["x"], f["y"]) for f in frames], [hotspots[n] for n in range(1240, 1244)])
                 self.assertTrue(all(f["src"].startswith("data:image/png;base64,") for f in frames))
                 petting = json.loads(hand.split('id="babyz-petting-hand">')[1].split("<", 1)[0])
-                self.assertEqual(set(map(int, petting)), set(numbers[4:]))
-                for index, number in enumerate(numbers[4:], 4):
-                    frame = petting[str(number)]
-                    self.assertEqual((frame["x"], frame["y"]), (index, index + 3))
+                self.assertEqual(set(map(int, petting)), set(petting_ids))
+                hands = json.loads(hand.split('id="babyz-toy-hands">')[1].split("<", 1)[0])
+                self.assertEqual(hands["normal"], [1080, 1081, 1082, 1004])
+                self.assertEqual(hands["normalRelease"], [1082, 1081, 1080, 1000])
+                self.assertEqual(hands["special"], [1040, 1041, 1042, 1043, 1044, 1005])
+                self.assertEqual(hands["specialRelease"], [1060, 1061, 1062, 1000])
+                self.assertEqual(set(map(int, hands["frames"])), {1000, *grips})
+                self.assertEqual(hands["frames"]["1000"], petting["1000"])
+                for number, frame in {**petting, **hands["frames"]}.items():
+                    self.assertEqual((frame["x"], frame["y"]), hotspots[int(number)])
                     self.assertTrue(frame["src"].startswith("data:image/png;base64,"))
                 review = adoption_certificate(game)
                 self.assertIn(pledge, review)

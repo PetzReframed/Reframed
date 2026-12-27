@@ -1,5 +1,7 @@
 import { PET_INSPECTION_MAX_BYTES } from "../pet-save.js";
+import { suppressBrowserContextMenu } from "../../shared/browser-game-page.js";
 import { playerPackage } from "./package.js";
+suppressBrowserContextMenu(window);
 import { play } from "./player.js";
 import { createPlayerFrame, frameHeight, playerDesign, websiteLink } from "./frame.js";
 

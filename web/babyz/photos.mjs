@@ -9,7 +9,7 @@
 // (tools/babyz/page_modules.py): the codec finds its worker and its WebAssembly beside its own module (import.meta.url),
 // and a module of the map is a data URL or a file among the page's assets. A page opened from disk therefore keeps no
 // photo and shows no Picture Gallery (storage-page.mjs).
-import {checkBitmap} from "./local-files-plan.mjs";
+import {checkBitmap, gameBitmap, gamePalette, PHOTO_NAME_LIMIT} from "./local-files-plan.mjs";
 import {BABYZ_GALLERY_DATABASE, babyzGalleryExists, babyzPreferences} from "./storage.mjs";
 
 export const BABYZ_PHOTO_PREFIX = "babyz", BABYZ_PHOTO_LIMIT = 256;
@@ -42,10 +42,57 @@ export async function createBabyzPhotoGallery({indexedDB, load = loadShared}) {
     indexedDB});
 }
 
+// The camera and Baby Book can use the original indexed format when it
+// preserves every colour. A live drawing can also contain off-palette pixels.
+export async function cameraBitmap({width, height, rgba}, colors, load) {
+  if (colors) {
+    const palette = gamePalette(colors), available = new Set();
+    for (let i = 0; i < palette.length; i += 4) {
+      available.add(palette[i + 2] << 16 | palette[i + 1] << 8 | palette[i]);
+    }
+    let i = 0;
+    while (i < rgba.length && available.has(rgba[i] << 16 | rgba[i + 1] << 8 | rgba[i + 2])) i += 4;
+    if (i === rgba.length) return gameBitmap(width, height, rgba, palette);
+  }
+  const {browserPictureGalleryBmp} = await load("browser-picture-gallery.js");
+  return browserPictureGalleryBmp(width, height, rgba);
+}
+
+// Keep other pages' filenames free. A numbered copy from a previous import
+// can serve the same bitmap again. Gallery IDs cover the original bitmap bytes.
+export async function galleryBitmapName({name, bytes}, photos, load, reserved = new Set(), pending) {
+  const original = photos.get(name.toLowerCase());
+  if (!original && !pending) return name;
+  const {localFileDigest} = await load("browser-local-files-store-core.js");
+  const id = await localFileDigest(bytes);
+  if (original && !original.damaged && original.id === id) return name;
+  const stem = name.slice(0, -4);
+  const numbered = number => {
+    const suffix = ` (${number}).bmp`;
+    return stem.slice(0, PHOTO_NAME_LIMIT - suffix.length) + suffix;
+  };
+  // A lower number may have been deleted. Check the loaded catalog for a
+  // matching copy before filling any gap, without opening the pictures.
+  let copy = Infinity;
+  for (const [key, item] of photos) {
+    if (item.damaged || item.id !== id || reserved.has(key)) continue;
+    const number = Number(/ \((\d+)\)\.bmp$/.exec(key)?.[1]);
+    if (number >= 2 && number < copy && numbered(number).toLowerCase() === key) copy = number;
+  }
+  if (copy < Infinity) return numbered(copy);
+  for (let number = 2; ; number++) {
+    const candidate = numbered(number), key = candidate.toLowerCase();
+    if (!reserved.has(key) && !photos.has(key)) return candidate;
+  }
+}
+
 // The gallery's pixel reader handles JPEG XL and PNG. The Baby Book and picture frames use
 // the browser's decoder for the original Windows bitmaps that File Manager keeps intact.
 export async function galleryBitmap(doc, shelf, item) {
-  const bytes = await shelf.file(item);
+  return decodeBitmap(doc, await shelf.file(item));
+}
+
+export function decodeBitmap(doc, bytes) {
   checkBitmap(bytes);
   const view = doc.defaultView ?? globalThis;
   return view.createImageBitmap(new view.Blob([bytes], {type: "image/bmp"}));

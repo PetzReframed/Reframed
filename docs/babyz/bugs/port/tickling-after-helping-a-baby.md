@@ -1,6 +1,6 @@
 # Tickling after helping a baby
 
-A baby that grabbed a toy, took a bite from the hand or got [help standing](../../autonomous-play.md#standing-practice) stopped reacting to [tickling](../../autonomous-play.md#tickling) for the rest of the session. Even a baby that fumbled its first toy could lose the ability to giggle at a stroke.
+A baby that grabbed a toy, took a bite from the hand or got [help standing](../../locomotion.md#standing-practice) stopped reacting to [tickling](../../autonomous-play.md#tickling) for the rest of the session. Even a baby that fumbled its first toy could lose the ability to giggle at a stroke.
 
 The reach's grab (`0x55ec98`), `PossiblyChompDownOnFood` (`0x5a04c7`) and `HandleBeingHelpedToStand` (`0x59df37`) set byte `+0x51e5`. `HandleTickling` reads it at `0x55b723`. A search for that displacement found only the initial clear at `0x583df3` and missed a second way to address the same byte.
 

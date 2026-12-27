@@ -34,7 +34,7 @@ const areaTable=t=>t===NATIVE_AREA_TABLES.root||t===NATIVE_AREA_TABLES.crib||t==
 // on the room floor this checks the cursor, takes a private snapshot of the
 // scene's pets and reads their held sprites. A non-Area host needs a live
 // cast. Custom allocators and virtuals can observe the walk even when forced.
-const attachment=['field3b64'];
+const attachment=Object.freeze(['field3b64']);
 export function canShortenHolderQuery(world,actor){
  if(world.nativePrivateHolderScene!==true||
     !canBorrowNativeSnapshot(nativeRuntimeMemoryFor(actor),world)||!hasNativeParticleChecks(world)||

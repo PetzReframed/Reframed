@@ -6,13 +6,19 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {bindBlocks, bumpBlocks, canStackOnTop, canStackToTheSide, physicsRect, restOn, roomBlocks, topple}
   from "../../web/babyz/blocks.mjs";
+import {roomToyPlan} from "../../web/babyz/room-restore.mjs";
+import {roomFile, roomRecord} from "./room-placements-fixture.mjs";
 import {bindToyCars} from "../../web/babyz/toy-car.mjs";
+import {tubBubble} from "../../web/babyz/bubbles.mjs";
 import {bindNurseryToy, restoreMembership} from "../../web/babyz/intercom.mjs";
 
 test("a block is measured by the middle of its frame without the left 10 columns and the top 9 rows", () => {
   // The frame a new block shows, (277, 288)-(309, 321): 22 by 24 about the frame's middle, halves cut toward zero.
   const frame = {left: 277, top: 288, right: 309, bottom: 321};
   assert.deepEqual(physicsRect(frame, [0, 0]), [282, 292, 304, 316]);
+  // BLOCK_1's first face is one row shorter. A rolling frame can straddle both room edges.
+  assert.deepEqual(physicsRect({left: 281, top: 288, right: 313, bottom: 320}, [0, 0]), [286, 293, 308, 316]);
+  assert.deepEqual(physicsRect({left: 273, top: 281, right: 312, bottom: 320}, [-300, -305]), [-21, -19, 8, 11]);
   assert.deepEqual(physicsRect(frame, [10, -5]), [292, 287, 314, 311]);
   assert.deepEqual(physicsRect({left: 0, top: 0, right: 32, bottom: 33}, [100, 300]), [105, 304, 127, 328]);
 });
@@ -156,6 +162,7 @@ function playroom(sounds, asked = []) {
           for (const fn of heard[event.type] ?? []) fn(event);
         } else if (event.bubbles) toy.closest(".scene").dispatchEvent(event);
       },
+      querySelector(selector) { return toy.querySelectorAll(selector)[0] ?? null; },
       querySelectorAll(selector) {
         const [, name, value] = /^\[([\w-]+)(?:="(.*)")?\]$/.exec(selector);
         return frames.filter(({attributes}) => (
@@ -287,6 +294,35 @@ function unpack(toy, scene) {
   assert.equal(scene.dataset.heldToy, toy.id);
 }
 
+test("original loose blocks get distinct copies, keep their motion settings and can join a tower", async () => {
+  function loose(x, kind = 6, type = 0) {
+    const item = roomRecord("Block", [x, 300, x + 32, 333], {type, friction: 31, elasticity: 44});
+    item.setInt32(0x228, kind, true);
+    item.setInt32(0x240, 42, true);
+    return item.buffer;
+  }
+  const file = roomFile("Playroom", loose(100), loose(200), loose(300, 8), loose(400, 6, 1));
+  const other = roomFile("Back Yard", loose(250));
+  const {changes, placed, skipped} = await roomToyPlan(room().doc, [file, other], new Map());
+  assert.equal(placed, "2 toys in the Playroom, 1 toy in the Back Yard");
+  assert.equal(skipped, 2);
+  const {copies} = JSON.parse(changes.get("babyz:Playroom:toys"));
+  assert.equal(new Set(copies).size, 3);
+  const next = room(changes, undefined, true);
+  const [base, top, visitor] = copies.map(id => next.doc.getElementById(id));
+  assert.deepEqual([place(base), place(top), place(visitor)], [[100, 300], [200, 300], [250, 300]]);
+  assert.equal(visitor.closest(".scene"), next.yard);
+  assert.equal(top.dataset.toySize, "42");
+  top.listeners.pointerdown({...HAND, clientX: 210, clientY: 310});
+  next.letGo(top, 100, 270);
+  const {stack, friction, elasticity} = record(changes, top);
+  assert.deepEqual([stack, friction, elasticity], [base.id, 31, 44]);
+  await assert.rejects(roomToyPlan(next.doc, [other, file], new Map(changes)), /No new toys/);
+  const last = room(changes, undefined, true);
+  assert.equal(inStructure(last.doc.getElementById(top.id)), true);
+  assert.equal(roomBlocks(last.yard).length, 1);
+});
+
 test("the bucket gives both hands blocks in the destination and takes them back there", () => {
   const records = new Map();
   const {bucket, scene, yard, letGo, run, take, doc, asked} = room(records, undefined, true);
@@ -384,7 +420,8 @@ test("a press on the bucket's top gives the hand a block, and one below it carri
   block.listeners.pointerup({...HAND, clientX: 400, clientY: 600, timeStamp: 31});
   assert.deepEqual([place(block), shown(block), sounds.at(-1)], [[100, 300], ["ShortRollB29 0"], "babyz-block-drop"]);
   assert.deepEqual(record(records, block),
-                   {rect: [100, 300, 132, 333], friction: 28, elasticity: 35, size: 35, face: 0});
+                   {rect: [100, 300, 132, 333], friction: 28, elasticity: 35, size: 35,
+                   adjectives: [35, 90, 15, 35], face: 0});
   // The row 35 below the bucket's top is no longer the block's: the hand takes the bucket there.
   sounds.length = 0;
   bucket.listeners.pointerdown({...HAND, clientX: 430, clientY: 385});
@@ -404,7 +441,8 @@ test("a block let go gently above another one stands on it, and their records ke
   assert.deepEqual([inStructure(base), inStructure(top)], [true, true]);
   // The upper block is drawn after the lower one.
   assert.ok(toys.indexOf(top) > toys.indexOf(base));
-  assert.deepEqual(record(records, top), {rect: [100, 275, 132, 308], friction: 28, elasticity: 35, size: 35, face: 0,
+  assert.deepEqual(record(records, top), {rect: [100, 275, 132, 308], friction: 28, elasticity: 35, size: 35,
+                   adjectives: [35, 90, 15, 35], face: 0,
                                          stack: base.id});
   assert.equal("stack" in record(records, base), false);
   // A block let go gently beside the base, 3 pixels from it and 2 above its line, comes down to that line.
@@ -501,6 +539,13 @@ test("landing beside a tower checks the first host in range even if a closer tow
   assert.equal(landingBase(scene, [295, 316], -1), first);
   assert.equal(landingBase(scene, [320, 316], -1), null);
   assert.equal(landingBase(scene, [320, 326], -1), second);
+  // The tower drawn first gets the attempt even if it joined the room later.
+  first.ownerSVGElement.style.zIndex = "9";
+  second.ownerSVGElement.style.zIndex = "2";
+  assert.equal(landingBase(scene, [295, 316], -1), second);
+  assert.equal(landingBase(scene, [320, 316], -1), second);
+  first.ownerSVGElement.style.zIndex = "1";
+  assert.equal(landingBase(scene, [320, 316], -1), null);
 });
 
 test("a baby places a block on its own base and can reach the new top", () => {
@@ -674,6 +719,32 @@ test("a toy that rolls into the base of a structure knocks the base away, and th
   assert.equal(place(base)[1], 300);
   assert.ok(place(top)[1] >= 300, `the upper block lies at ${place(top)}`);
   assert.ok(sounds.includes("babyz-block-fall"), sounds.join(" "));
+});
+
+test("even a drifting bubble at rest can dislodge a tower's base but leaves the upper row alone", () => {
+  const {scene, clock, advance, run, drop, asked} = room();
+  const base = drop(100, 300), top = drop(100, 270);
+  // The bottom block spans [105, 127) by [304, 328). With all draws zero the bubble stays at the given point.
+  function blow(x, y) {
+    tubBubble({
+      scene, clock, rect: [x - 10, y - 10, x + 50, y + 30], draw: () => 0, cursor: () => null, hidden: () => false,
+      bubbles: {
+        bubble: () => ({used: [0], pop: [1], place() {}, show() {}, remove() {},
+                        rect: ([cx, cy]) => [cx - 3, cy - 3, cx + 3, cy + 3]}),
+        event() {}, sound() {}, shell: () => [0, 0, 640, 480],
+      },
+    });
+  }
+  blow(116, 290);  // Only the upper block.
+  blow(102, 315);  // Exactly against the left edge of the base.
+  advance();
+  assert.ok(inStructure(base) && inStructure(top));
+  blow(103, 315);  // One pixel inside, at the bubble's fixed speed of 1.
+  advance();
+  assert.ok(!inStructure(base) && !inStructure(top));
+  run(110);
+  assert.ok(place(top)[1] >= 300);
+  assert.equal(asked.filter(type => type === "babyz-block-bump").length, 2);
 });
 
 function carInPlayroom({doc, add, clock, scene}, at) {

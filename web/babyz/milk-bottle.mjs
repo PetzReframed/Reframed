@@ -1,4 +1,6 @@
+import {showGrabTip} from "./closet.mjs";
 import {alignToyDepth, drawBallModel, projectBallModel} from "./ball-model-drawing.mjs";
+import {dropInCrib, finishCribLift, liftFromCrib, restoreFeedingPhysics, restoreFeedingToy} from "./crib-toys.mjs";
 import {pictureMarkup, turnedPlace} from "./live-models.mjs";
 
 // A Milk Bottle carried by the hand (babyz/feeding.md). The hand holds it at its hold point, ball 0
@@ -110,6 +112,30 @@ export function bindMilkBottle(doc, clock = globalThis) {
     if (remove) putAway();
     kitchen.dispatchEvent(new Event("babyz-milk-bottle-placed"));
   }
+  // Sprite_Milk sets both GetBaskable and GetTubbable (0x69ff46, 0x69ff6e).
+  // The tub positions the resting bottle and its other toy together, even while the tub moves.
+  function floatBottle(bottle, point, slot) {
+    const {scene} = bodies.get(bottle);
+    const floating = scene.babyzFloatBottle?.(bottle, rect, point, slot);
+    if (!floating) return false;
+    const timers = scene.babyzTimers ?? clock;
+    function tick() {
+      floating.tick();
+      floating.resume();
+    }
+    bottle.babyzTub = floating;
+    floating.resume = () => { floating.timer = timers.setTimeout(tick, 30); };
+    floating.resume();
+    return true;
+  }
+  function restorePlace(bottle, at, crib, slot) {
+    restoreFeedingToy(bottle, rect, at, crib);
+    const {scene} = bodies.get(bottle);
+    if (!scene.dataset.bathtubRect || ![0, 1].includes(slot)) return;
+    // A room can bind its bottles before the tub. An occupied place leaves this one on the floor.
+    if (scene.babyzFloatBottle) floatBottle(bottle, null, slot);
+    else scene.addEventListener("babyz-tub-ready", () => floatBottle(bottle, null, slot), {once: true});
+  }
   // The Nursery keeps one rectangle per bottle, separate from the Kitchen's inventory and shelves.
   function restoreNursery(bottle, body) {
     const placement = bottle.dataset.placement;
@@ -128,21 +154,23 @@ export function bindMilkBottle(doc, clock = globalThis) {
     if (!Array.isArray(box) || box.length !== 4 || !box.every(Number.isSafeInteger) ||
         box[0] < 0 || box[1] < 0 || box[2] > width || box[3] > height ||
         box[2] - box[0] !== rect[2] - rect[0] || box[3] - box[1] !== rect[3] - rect[1]) return;
-    bottle.setAttribute("transform", `translate(${box[0] - rect[0]} ${box[1] - rect[1]})`);
-    if (Number.isInteger(saved.elasticity) && saved.elasticity >= 75 && saved.elasticity <= 85) {
-      body.elasticity = saved.elasticity;
-    }
-    if (away && Number.isInteger(saved.chest) && saved.chest >= 0) return saved.chest;
-    travel(bottle, rooms.find(room => room.dataset.room === saved.destination));
+    const packed = away && Number.isInteger(saved.chest) && saved.chest >= 0;
+    if (!packed) travel(bottle, rooms.find(room => room.dataset.room === saved.destination));
+    restorePlace(bottle, [box[0] - rect[0], box[1] - rect[1]], !packed && !saved.destination && saved.crib, saved.tub);
+    body.placed = true;
+    if (!placement) restoreFeedingPhysics(bottle, saved, height);
+    if (packed) return saved.chest;
   }
   function placed(bottle) {
     const {key, elasticity, scene} = bodies.get(bottle);
     if (!key) return kitchen.dispatchEvent(new CustomEvent("babyz-milk-bottle-placed", {detail: bottle}));
     if (doc.getElementById("babyz-storage")?.dataset.roomsRestored === "true") return;
-    const at = translation(bottle);
-    const record = {rect: rect.map((side, index) => side + at[index % 2]), elasticity};
+    const at = bottle.babyzTub?.at ?? translation(bottle);
+    const record = {rect: rect.map((side, index) => side + at[index % 2]), ...bottle.babyzPhysics, elasticity};
     if (bottle.dataset.chestSlot !== undefined) record.chest = Number(bottle.dataset.chestSlot);
+    else if (bottle.dataset.cribX !== undefined) record.crib = true;
     else if (scene.dataset.room !== "Nursery") record.destination = scene.dataset.room;
+    if (bottle.babyzTub) record.tub = bottle.babyzTub.slot;
     try {
       clock.localStorage?.setItem(key, JSON.stringify(record));
     } catch {
@@ -203,10 +231,11 @@ export function bindMilkBottle(doc, clock = globalThis) {
   // AlpoSprite::DoDefaultPhysics moves a bottle that nothing holds (Milk Bottle module, slots +0x398 to +0x3a0), with
   // the frame of its turn. Each floor contact plays foley type 4, which the module's own foley answers with the
   // recordings of a slow drop (RVA 0x1270-0x1317). Each room keeps the place again when the motion and turns end.
-  function fall(bottle, dx, dy) {
+  function fall(bottle, dx, dy, fromRest = false) {
     const body = bodies.get(bottle), {width, height} = body.svg.viewBox.baseVal;
+    body.placed = true;
     const request = {
-      toy: bottle, scene: body.scene, width, height, dx, dy, elasticity: body.elasticity,
+      toy: bottle, scene: body.scene, width, height, dx, dy, fromRest, elasticity: body.elasticity,
       bounds() {
         const [left, top, right, bottom] = body.shown ?? rect;
         return {left, top, right, bottom};
@@ -224,8 +253,8 @@ export function bindMilkBottle(doc, clock = globalThis) {
     doc.dispatchEvent(new CustomEvent("babyz-toy-motion", {detail: request}));
     body.motion = request.stop ? request : null;
   }
-  function release(event, cancel) {
-    if (event.pointerId !== pointer) return;
+  function release(event, cancel = false) {
+    if (event && event.pointerId !== pointer) return;
     pointer = null;
     // RunClicks asks the shelf, closet and tray about the turned drawing before the bottle rests.
     const body = bodies.get(toy), {scene, svg} = body;
@@ -243,8 +272,21 @@ export function bindMilkBottle(doc, clock = globalThis) {
     mouth = null;
     inMouth = false;
     delete scene.dataset.heldToy;
+    delete toy.babyzGrip;
     delete toy.dataset.held;
     delete toy.dataset.hand;
+    finishCribLift(toy, cancel);
+    if (toy.babyzTub) {
+      if (cancel) {
+        toy.dataset.tubSlot = String(toy.babyzTub.slot);
+        toy.babyzPositionInTub();
+        toy.babyzTub.resume();
+        return;
+      }
+      delete toy.babyzTub;
+      delete toy.babyzPositionInTub;
+    }
+    if (!event) return; // The baby takes the grip directly, without a drop.
     if (cancel && toy.dataset.chestSlot !== undefined) {
       restoreSlot(toy, Number(toy.dataset.chestSlot));
       return;
@@ -277,6 +319,11 @@ export function bindMilkBottle(doc, clock = globalThis) {
         placed(toy);
         return;
       }
+    }
+    if (slow && !cancel && (dropInCrib(toy, point, rect) || floatBottle(toy, point))) {
+      dropSound(toy);
+      placed(toy);
+      return;
     }
     if (scene === kitchen && (slow || from !== null)) {
       // The refrigerator takes a gentle drop in an empty slot. Cancelling a take puts the bottle back.
@@ -331,11 +378,20 @@ export function bindMilkBottle(doc, clock = globalThis) {
     toy.querySelector("rect").setPointerCapture(event.pointerId);
     pointer = event.pointerId;
     previous = fresh ? null : translation();
+    liftFromCrib(toy, previous);
+    if (toy.babyzTub) {
+      // An intervening save still sees the old place until the hand lets go.
+      (bodies.get(toy).scene.babyzTimers ?? clock).clearTimeout(toy.babyzTub.timer);
+      delete toy.dataset.tubSlot;
+    }
     from = slot;
     handTick = -1;
     lastHand = prior = null;
     bodies.get(toy).scene.dataset.heldToy = toy.id;
+    showGrabTip(doc, toy);
     toy.dataset.held = "true";
+    // State 46 reserves this grip for the baby drinking from the bottle.
+    toy.babyzGrip = {get held() { return bottle.babyzGrip === this && !inMouth; }};
     // The glance and the walk to the held bottle use its draw point, as for a Spoon (entry-playback.mjs heldRect).
     toy.dataset.drawRect = rect.join(",");
     toy.dispatchEvent(new Event("babyz-milk-bottle-pickup", {bubbles: true}));
@@ -378,7 +434,16 @@ export function bindMilkBottle(doc, clock = globalThis) {
     bodies.set(bottle, body);
     bottle.dataset.drawRect = rect.join(",");
     const slot = bottle.dataset.nurseryBottle !== undefined ? restoreNursery(bottle, body) : undefined;
-    body.elasticity = Number(bottle.dataset.elasticity ?? body.elasticity ?? bounce());
+    if (bottle.dataset.placement) {
+      const {elasticity, gravity, floorOffset} = bottle.dataset;
+      restoreFeedingPhysics(bottle, {elasticity: Number(elasticity), gravity: Number(gravity),
+        floorOffset: Number(floorOffset)}, body.svg.viewBox.baseVal.height);
+    }
+    body.elasticity = bottle.babyzPhysics?.elasticity ?? bounce();
+    // Leave the first-fill displays in place until a bottle is moved or restored.
+    bottle.babyzCheckRest = (rect, behind) => {
+      if (body.placed && !body.motion && body.scene.babyzNeedsFall?.(bottle, rect, behind)) fall(bottle, 0, 0, true);
+    };
     if (away) {
       if (slot !== undefined) restoreSlot(bottle, slot);
       bottle.addEventListener("babyz-chest-sync", () => restoreSlot(bottle, Number(bottle.dataset.chestSlot)));
@@ -400,6 +465,11 @@ export function bindMilkBottle(doc, clock = globalThis) {
       });
     }
     bottle.addEventListener("babyz-utensil-grip", () => {
+      if (toy === bottle && pointer !== null) {
+        const id = pointer;
+        release();
+        if (hit.hasPointerCapture?.(id)) hit.releasePointerCapture(id);
+      }
       body.motion?.stop();
       endTurn(bottle);
     });
@@ -435,10 +505,11 @@ export function bindMilkBottle(doc, clock = globalThis) {
     });
     for (const type of ["pointercancel", "lostpointercapture"]) hit.addEventListener(type, event => release(event, true));
   }
-  // The car adds to the velocity before SetUsed tests for speed 30. A bottle on the tray plays
+  // The car adds to the velocity before SetUsed tests for speed 30. A bottle on the tray, in the tub or in the crib plays
   // its drop sound at any speed, but only one in the room runs its own physics (0x643068, 0x641190).
   function pushed(bottle, dx, dy) {
-    if (bottle.dataset.chairSlot !== undefined) return dropSound(bottle);
+    if (bottle.dataset.chairSlot !== undefined || bottle.dataset.cribX !== undefined ||
+        bottle.dataset.tubSlot !== undefined) return dropSound(bottle);
     const motion = bodies.get(bottle).motion;
     if (motion?.addVelocity) {
       if (motion.addVelocity(dx, dy) >= 30) dropSound(bottle);
@@ -473,7 +544,8 @@ export function bindMilkBottle(doc, clock = globalThis) {
     scene.addEventListener("babyz-toy-pour", ({detail: {rect, under}}) => {
       // GetHostList(0) stays in the room. Unlike the car's flag 8 it never visits the chair's tray.
       for (const toy of overlapping(rect)) {
-        if (toy.dataset.chairSlot === undefined && toy.closest("svg").getAttribute("opacity") !== "0") under.push(toy);
+        if (toy.dataset.chairSlot === undefined && toy.dataset.cribX === undefined && toy.dataset.tubSlot === undefined &&
+            toy.closest("svg").getAttribute("opacity") !== "0") under.push(toy);
       }
     });
   }
@@ -481,6 +553,11 @@ export function bindMilkBottle(doc, clock = globalThis) {
   // including after the player has put every bottle away (SpriteCloset::check_run_clicks_on_rect, 0x660ec8).
   const model = first.cloneNode(true);
   let number = 0;
+  function restoreMotion(bottle, entry) {
+    const body = bodies.get(bottle);
+    const values = restoreFeedingPhysics(bottle, entry, body.svg.viewBox.baseVal.height);
+    body.elasticity = values.elasticity ?? body.elasticity;
+  }
   function makeCopy(source) {
     const copy = model.cloneNode(true);
     copy.id = `milk-bottle-${source}-${++number}`;
@@ -497,7 +574,9 @@ export function bindMilkBottle(doc, clock = globalThis) {
   });
   kitchen.addEventListener("babyz-fridge-bottle-take", event => {
     if (pointer !== null) return;
-    grab(makeCopy("fridge"), event.detail.pointer, true, event.detail.slot);
+    const copy = makeCopy("fridge");
+    restoreMotion(copy, event.detail.physics);
+    grab(copy, event.detail.pointer, true, event.detail.slot);
     event.preventDefault();
   });
   // The refrigerator restores its contents after this module binds. Reuse the first-fill bottle for the
@@ -515,13 +594,15 @@ export function bindMilkBottle(doc, clock = globalThis) {
           at[0] + rect[0] >= 0 && at[0] + rect[2] <= width && at[1] + rect[1] >= 0 && at[1] + rect[3] <= height)) continue;
       const bottle = used ? makeCopy("kept") : first;
       used = true;
+      restoreMotion(bottle, entry);
       if (stored) restoreSlot(bottle, slot);
       else if (onTray) {
         bottle.dataset.chairSlot = String(tray);
         kitchen.dispatchEvent(new CustomEvent("babyz-chair-position", {detail: {toy: bottle, rect}}));
       } else {
         travel(bottle, rooms.find(room => room.dataset.room === area));
-        bottle.setAttribute("transform", `translate(${at[0]} ${at[1]})`);
+        restorePlace(bottle, at, entry.crib, entry.tub);
+        bodies.get(bottle).placed = true;
       }
     }
     if (!detail.length) first.remove();

@@ -1,5 +1,5 @@
 import {isNativeEditorDrawPortTable} from './native-editor-area-tables.js';
-import {nativeRuntimeMemoryFor,nativeRuntimeByteDataView,nativeRuntimePointerWordsAreDirect} from '../shared/native-runtime-memory.js';
+import {nativeRuntimeMemoryFor,nativeRuntimeByteDataView,nativeRuntimePointerWordsAreDirect,nativeRuntimeSpan} from '../shared/native-runtime-memory.js';
 import { createNativeTextureImages, copyNativeTextureRow, isNativeCoatSource, NATIVE_TEXTURE_VTABLE } from "./native-texture-images.js";
 import { createNativeTextureDibDrawing } from "./native-texture-dib-drawing.js";
 import { createNativeTextureSprite } from "./native-texture-sprite.js";
@@ -42,6 +42,25 @@ function tail(bytes, offset) {
   return bytes.subarray(offset);
 }
 
+class HeldSurface {
+  constructor(ops) {
+    this.ops = ops;
+    this.held = false; this.surface = null; this.table = null; this.data = null; this.span = null; this.pure = true;
+  }
+  reset() {
+    this.held = false; this.surface = null; this.table = null; this.data = null; this.span = null; this.pure = true;
+    return this;
+  }
+  lock(surface) { return this.ops.lockIn(this, surface); }
+  stride(surface) { return this.ops.strideIn(this, surface); }
+  origin(surface, output) { return this.ops.originIn(this, surface, output); }
+  rectangle(surface, output) { return this.ops.rectangleIn(this, surface, output); }
+  bitDepth(surface) { return this.ops.bitDepthIn(this, surface); }
+  palette() { this.held = false; return this.ops.palette(); }
+  unlock(surface) { this.held = false; return this.ops.unlock(surface); }
+  directPortData(surface) { return this.ops.directPortData(this, surface); }
+}
+
 export function createNativeTextureDrawing(world) {
   const call = (name, ...args) => {
     const receiver=args[0],memory=nativeRuntimeMemoryFor(receiver),table=memory?memory.readPointer(receiver,0):receiver?.field0;
@@ -68,18 +87,47 @@ export function createNativeTextureDrawing(world) {
   // resolved for a surface while only reads have run since: each resolution
   // would return them again. serve() and the texture lock clear it, as world
   // code may run there; null resolves on every call.
-  const fresh = () => ({ held: false, surface: null, table: null, data: null, pure: true });
+  const fresh = () => ({ held: false, surface: null, table: null, data: null, span: null, pure: true });
+  let cachedSurface = null, cachedSurfaceSpan = null;
+  function surfaceSpanOf(surface) {
+    if (surface === cachedSurface && cachedSurfaceSpan !== null) {
+      const s = cachedSurfaceSpan;
+      if (!s.life.freed && s.direct() && (!s.backed || surface.backing === s.held)) return s;
+      cachedSurface = null; cachedSurfaceSpan = null;
+    }
+    const span = nativeRuntimeSpan(surface);
+    if (span !== null && !span.life.freed && span.direct() && span.offset === 0 && span.length >= 4 && !(span.bytes.byteOffset & 3)) {
+      cachedSurface = surface; cachedSurfaceSpan = span;
+      return span;
+    }
+    return null;
+  }
   function port(memo, name, surface) {
-    let table;
-    if (memo !== null && memo.held && memo.surface === surface) table = memo.table;
-    else {
-      const memory = nativeRuntimeMemoryFor(surface);
-      table = memory ? memory.readPointer(surface, 0) : surface?.field0;
-      // Held only for a heap whose byte and pointer methods are its own.
-      if (memo !== null) { memo.held = memory !== null && nativeRuntimePointerWordsAreDirect(memory); memo.surface = surface; memo.table = table; memo.data = null; }
+    let table, span = null;
+    if (memo !== null && memo.held && memo.surface === surface) {
+      table = memo.table; span = memo.span;
+    } else {
+      span = surfaceSpanOf(surface);
+      if (span !== null) {
+        table = (span.resolveWord ?? span.resolvePointer)(span.data.getUint32(0, true));
+        if (memo !== null) {
+          memo.held = nativeRuntimePointerWordsAreDirect(span.memory);
+          memo.surface = surface; memo.table = table; memo.data = span.data; memo.span = span;
+        }
+      } else {
+        span = null;
+        const memory = nativeRuntimeMemoryFor(surface);
+        table = memory ? memory.readPointer(surface, 0) : surface?.field0;
+        // Held only for a heap whose byte and pointer methods are its own.
+        if (memo !== null) {
+          memo.held = memory !== null && nativeRuntimePointerWordsAreDirect(memory);
+          memo.surface = surface; memo.table = table; memo.data = null; memo.span = null;
+        }
+      }
     }
     if (world?.[name] !== undefined || !(table?.address === 0x5aa34c || isNativeEditorDrawPortTable(table))) return null;
     if (memo !== null && memo.data !== null) return memo.data;
+    if (span !== null) return span.data;
     const d = nativeRuntimeByteDataView(surface); if (!d) fail('shared XDrawPort');
     if (memo !== null) memo.data = d;
     return d;
@@ -126,12 +174,25 @@ export function createNativeTextureDrawing(world) {
       return pointer(createNativeTextureImages(world).lockPixels(surface));
     }
     const d = port(memo, "lockNativeTexturePixels", surface);
-    return pointer(d === null ? serve(memo, "lockNativeTexturePixels", surface) : nativeRuntimeMemoryFor(surface).readPointer(surface, 0x94));
+    if (d === null) return pointer(serve(memo, "lockNativeTexturePixels", surface));
+    const s = memo !== null && memo.held && memo.surface === surface ? memo.span : surfaceSpanOf(surface);
+    if (s !== null && !s.life.freed && s.direct() && s.length >= 0x98) {
+      return pointer((s.resolveWord ?? s.resolvePointer)(s.data.getUint32(0x94, true)));
+    }
+    return pointer(nativeRuntimeMemoryFor(surface).readPointer(surface, 0x94));
   }
   function bitDepthIn(memo, surface) {
     if (world?.getNativeTextureBitDepth === undefined && record(surface).field0 === NATIVE_TEXTURE_VTABLE) return 8;
     const d = port(memo, "getNativeTextureBitDepth", surface);
     return signed(d === null ? serve(memo, "getNativeTextureBitDepth", surface) : d.getInt32(8, true));
+  }
+  function directPortData(memo, surface) {
+    if (!memo.held || memo.surface !== surface || memo.data === null || memo.span === null ||
+        memo.span.life.freed || !memo.span.direct() || memo.span.length < 32) return null;
+    if (world?.getNativeTextureStride !== undefined || world?.getNativeTextureOrigin !== undefined ||
+        world?.getNativeTextureRectangle !== undefined || world?.getNativeTextureBitDepth !== undefined) return null;
+    if (record(surface).field0 === NATIVE_TEXTURE_VTABLE) return null;
+    return memo.table?.address === 0x5aa34c || isNativeEditorDrawPortTable(memo.table) ? memo.data : null;
   }
   function rectangle(surface, output) { return rectangleIn(null, surface, output); }
   function origin(surface, output) { return originIn(null, surface, output); }
@@ -147,25 +208,35 @@ export function createNativeTextureDrawing(world) {
   // From its lock to its depth read the blit makes no call but these (it reads
   // the sprite, its descriptor, area and sourcePoint), so they share one memo;
   // its palette (the run kernel's only call) and unlock end it.
+  const heldOps = { lockIn, strideIn, originIn, rectangleIn, bitDepthIn, palette, unlock, directPortData };
+  let heldInUse = false;
+  const sharedHeld = new HeldSurface(heldOps);
   function held() {
-    const memo = fresh();
-    return {
-      lock: surface => lockIn(memo, surface), stride: surface => strideIn(memo, surface),
-      origin: (surface, output) => originIn(memo, surface, output), rectangle: (surface, output) => rectangleIn(memo, surface, output),
-      bitDepth: surface => bitDepthIn(memo, surface),
-      palette: () => { memo.held = false; return palette(); },
-      unlock: surface => { memo.held = false; return unlock(surface); },
-    };
+    if (!heldInUse) { heldInUse = true; return sharedHeld.reset(); }
+    return new HeldSurface(heldOps);
   }
-  const sprites = createNativeTextureSprite(world, { held });
+  function releaseHeld(handle) {
+    if (handle === sharedHeld) { sharedHeld.reset(); heldInUse = false; }
+  }
+  const sprites = createNativeTextureSprite(world, { held, releaseHeld });
+  let blitInUse = false;
+  const blitOrigin = { field0: 0, field4: 0 };
+  const blitBounds = { field0: 0, field4: 0, field8: 0, fieldc: 0 };
   function blitIndexedIn(memo, dib, surface, area, sourcePoint, clipTextureRow = false) {
     record(dib);
     if (byte(dib.field20) === 0 || signed(dib.field8) !== 8) return false;
-    const offset = originIn(memo, surface, {});
-    let x = add(offset.field0, record(area).field0);
-    const bounds = rectangleIn(memo, surface, {}), position = originIn(memo, surface, {});
-    let y = sub(sub(sub(bounds.fieldc, bounds.field4), position.field4), area.field4);
-    y = sub(y, 1);
+    const ownBlit = !blitInUse;
+    if (ownBlit) blitInUse = true;
+    let x, y;
+    try {
+      const originOut = ownBlit ? blitOrigin : { field0: 0, field4: 0 };
+      const boundsOut = ownBlit ? blitBounds : { field0: 0, field4: 0, field8: 0, fieldc: 0 };
+      const offset = originIn(memo, surface, originOut);
+      x = add(offset.field0, record(area).field0);
+      const bounds = rectangleIn(memo, surface, boundsOut), position = originIn(memo, surface, originOut);
+      y = sub(sub(sub(bounds.fieldc, bounds.field4), position.field4), area.field4);
+      y = sub(y, 1);
+    } finally { if (ownBlit) blitInUse = false; }
     if (!nil(pointer(sourcePoint))) {
       x = sub(x, record(sourcePoint).field0);
       y = add(y, sourcePoint.field4);
@@ -191,6 +262,14 @@ export function createNativeTextureDrawing(world) {
     return true;
   }
   function blitIndexed(dib, surface, area, sourcePoint) { return blitIndexedIn(fresh(), dib, surface, area, sourcePoint); }
+  let drawInUse = false;
+  const drawBounds = { field0: 0, field4: 0, field8: 0, fieldc: 0 };
+  const drawSelected = { index: 0, frame: 0 };
+  const drawArea = { field0: 0, field4: 0, field8: 0, fieldc: 0 };
+  const drawSourcePoint = { field0: 0, field4: 0 };
+  const drawMemo = fresh();
+  const drawPointOut = { field0: 0, field4: 0 };
+  const drawBoundsOut = { field0: 0, field4: 0, field8: 0, fieldc: 0 };
   function draw(bitmap, frame, surface, requested, clip, color, clipSpritePixels=false) {
     record(bitmap);
     const initialKind = signed(bitmap.fieldc);
@@ -198,101 +277,128 @@ export function createNativeTextureDrawing(world) {
     if (initialKind !== 2 && (initialKind !== 1 || world?.drawNativeBitmap !== undefined)) {
       return call("drawNativeBitmap", bitmap, frame, surface, requested, clip, color);
     }
-    let width, height, shared, chosen;
-    if (initialKind === 1) {
-      const bounds = {};
-      shared = bitmap.field148; chosen = sprites.bounds(shared, bounds, frame);
-      width = sub(bounds.field8, bounds.field0); height = sub(bounds.fieldc, bounds.field4);
-    } else {
-      const dib = record(bitmap.field11c);
-      width = signed(dib.field4); height = signed(dib.field0);
-    }
-    const req = record(requested);
-    let a0 = signed(req.field0), a4 = signed(req.field4), a8 = signed(req.field8), ac = signed(req.fieldc);
-    let sp0 = 0, sp4 = 0;
-    if (width === 0 || height === 0) return;
-    if (width < sub(a8, a0)) a8 = add(a0, width);
-    if (height < sub(ac, a4)) ac = add(a4, height);
-    if (!nil(pointer(clip)) && clip !== requested) {
-      const c = record(clip);
-      const r0 = signed(req.field0), c0 = signed(c.field0);
-      let same = r0 === c0;
-      let c4 = 0, c8 = 0, cc = 0;
-      if (same) { const r4 = signed(req.field4); c4 = signed(c.field4); same = r4 === c4; }
-      if (same) { const r8 = signed(req.field8); c8 = signed(c.field8); same = r8 === c8; }
-      if (same) { const rc = signed(req.fieldc); cc = signed(c.fieldc); same = rc === cc; }
-      if (!same) {
-        c4 = signed(c.field4);
-        if (a0 < c0) sp0 = sub(c0, a0);
-        if (a4 < c4) sp4 = sub(c4, a4);
-        c8 = signed(c.field8); cc = signed(c.fieldc);
-        if (a0 >= c8 || a4 >= cc || a8 <= c0 || ac <= c4) {
-          a0 = 0; a4 = 0; a8 = 0; ac = 0;
-        } else {
-          a0 = Math.max(a0, c0); a4 = Math.max(a4, c4);
-          a8 = Math.min(a8, c8); ac = Math.min(ac, cc);
+    const ownDraw = !drawInUse;
+    if (ownDraw) drawInUse = true;
+    try {
+      let width, height, shared, chosen;
+      if (initialKind === 1) {
+        const bounds = ownDraw ? drawBounds : { field0: 0, field4: 0, field8: 0, fieldc: 0 };
+        shared = bitmap.field148; chosen = sprites.bounds(shared, bounds, frame, ownDraw ? drawSelected : undefined);
+        width = sub(bounds.field8, bounds.field0); height = sub(bounds.fieldc, bounds.field4);
+      } else {
+        const dib = record(bitmap.field11c);
+        width = signed(dib.field4); height = signed(dib.field0);
+      }
+      const req = record(requested);
+      let a0 = signed(req.field0), a4 = signed(req.field4), a8 = signed(req.field8), ac = signed(req.fieldc);
+      let sp0 = 0, sp4 = 0;
+      if (width === 0 || height === 0) return;
+      if (width < sub(a8, a0)) a8 = add(a0, width);
+      if (height < sub(ac, a4)) ac = add(a4, height);
+      if (!nil(pointer(clip)) && clip !== requested) {
+        const c = record(clip);
+        const r0 = signed(req.field0), c0 = signed(c.field0);
+        let same = r0 === c0;
+        let c4 = 0, c8 = 0, cc = 0;
+        if (same) { const r4 = signed(req.field4); c4 = signed(c.field4); same = r4 === c4; }
+        if (same) { const r8 = signed(req.field8); c8 = signed(c.field8); same = r8 === c8; }
+        if (same) { const rc = signed(req.fieldc); cc = signed(c.fieldc); same = rc === cc; }
+        if (!same) {
+          c4 = signed(c.field4);
+          if (a0 < c0) sp0 = sub(c0, a0);
+          if (a4 < c4) sp4 = sub(c4, a4);
+          c8 = signed(c.field8); cc = signed(c.fieldc);
+          if (a0 >= c8 || a4 >= cc || a8 <= c0 || ac <= c4) {
+            a0 = 0; a4 = 0; a8 = 0; ac = 0;
+          } else {
+            a0 = Math.max(a0, c0); a4 = Math.max(a4, c4);
+            a8 = Math.min(a8, c8); ac = Math.min(ac, cc);
+          }
+          if (a0 >= a8 || a4 >= ac) return;
         }
-        if (a0 >= a8 || a4 >= ac) return;
       }
-    }
-    const area = { field0: a0, field4: a4, field8: a8, fieldc: ac }, sourcePoint = { field0: sp0, field4: sp4 };
-    // From here to the blit only the surface services and these reads run.
-    const memo = fresh();
-    const directPort = world?.getNativeTextureOrigin === undefined && world?.getNativeTextureRectangle === undefined &&
-      record(surface).field0 !== NATIVE_TEXTURE_VTABLE ? port(memo, "getNativeTextureOrigin", surface) : null;
-    if (directPort !== null && memo.held) {
-      const ox = directPort.getInt32(12, true), oy = directPort.getInt32(16, true);
-      const sw = directPort.getInt32(20, true), sh = directPort.getInt32(24, true);
-      if (((ox + area.field0) | 0) < 0) {
-        sourcePoint.field0 = (sourcePoint.field0 - ((ox + area.field0) | 0)) | 0;
-        area.field0 = (-ox) | 0;
+      const reuseArea = ownDraw && world?.blitNativeBitmapDib === undefined &&
+        world?.drawNativeBitmapSpriteClipped === undefined && world?.blitNativeBitmapSpriteFrame === undefined;
+      const area = reuseArea ? drawArea : { field0: a0, field4: a4, field8: a8, fieldc: ac };
+      const sourcePoint = reuseArea ? drawSourcePoint : { field0: sp0, field4: sp4 };
+      if (reuseArea) {
+        area.field0 = a0; area.field4 = a4; area.field8 = a8; area.fieldc = ac;
+        sourcePoint.field0 = sp0; sourcePoint.field4 = sp4;
       }
-      if (((oy + area.field4) | 0) < 0) {
-        sourcePoint.field4 = (sourcePoint.field4 - ((oy + area.field4) | 0)) | 0;
-        area.field4 = (-oy) | 0;
+      // From here to the blit only the surface services and these reads run.
+      const memo = ownDraw ? drawMemo : fresh();
+      if (ownDraw) { memo.held = false; memo.surface = null; memo.table = null; memo.data = null; memo.span = null; memo.pure = true; }
+      const directPort = world?.getNativeTextureOrigin === undefined && world?.getNativeTextureRectangle === undefined &&
+        record(surface).field0 !== NATIVE_TEXTURE_VTABLE ? port(memo, "getNativeTextureOrigin", surface) : null;
+      if (directPort !== null && memo.held) {
+        const ox = directPort.getInt32(12, true), oy = directPort.getInt32(16, true);
+        const sw = directPort.getInt32(20, true), sh = directPort.getInt32(24, true);
+        if (((ox + area.field0) | 0) < 0) {
+          sourcePoint.field0 = (sourcePoint.field0 - ((ox + area.field0) | 0)) | 0;
+          area.field0 = (-ox) | 0;
+        }
+        if (((oy + area.field4) | 0) < 0) {
+          sourcePoint.field4 = (sourcePoint.field4 - ((oy + area.field4) | 0)) | 0;
+          area.field4 = (-oy) | 0;
+        }
+        if (((ox + area.field8) | 0) > sw) area.field8 = (sw - ox) | 0;
+        if (((oy + area.fieldc) | 0) > sh) area.fieldc = (sh - oy) | 0;
+      } else {
+        const pointOut = ownDraw ? drawPointOut : {}, boundsOut = ownDraw ? drawBoundsOut : {};
+        if (add(originIn(memo, surface, pointOut).field0, area.field0) < 0) {
+          const position = originIn(memo, surface, pointOut);
+          sourcePoint.field0 = sub(sourcePoint.field0, add(position.field0, area.field0));
+          area.field0 = (-signed(originIn(memo, surface, pointOut).field0)) | 0;
+        }
+        if (add(originIn(memo, surface, pointOut).field4, area.field4) < 0) {
+          const position = originIn(memo, surface, pointOut);
+          sourcePoint.field4 = sub(sourcePoint.field4, add(position.field4, area.field4));
+          area.field4 = (-signed(originIn(memo, surface, pointOut).field4)) | 0;
+        }
+        let bounds = rectangleIn(memo, surface, boundsOut), extent = sub(bounds.field8, bounds.field0);
+        if (add(originIn(memo, surface, pointOut).field0, area.field8) > extent) {
+          bounds = rectangleIn(memo, surface, boundsOut);
+          const position = originIn(memo, surface, pointOut);
+          area.field8 = sub(sub(bounds.field8, bounds.field0), position.field0);
+        }
+        bounds = rectangleIn(memo, surface, boundsOut); extent = sub(bounds.fieldc, bounds.field4);
+        if (add(originIn(memo, surface, pointOut).field4, area.fieldc) > extent) {
+          bounds = rectangleIn(memo, surface, boundsOut);
+          const position = originIn(memo, surface, pointOut);
+          area.fieldc = sub(sub(bounds.fieldc, bounds.field4), position.field4);
+        }
       }
-      if (((ox + area.field8) | 0) > sw) area.field8 = (sw - ox) | 0;
-      if (((oy + area.fieldc) | 0) > sh) area.fieldc = (sh - oy) | 0;
-    } else {
-      const pointOut = {}, boundsOut = {};
-      if (add(originIn(memo, surface, pointOut).field0, area.field0) < 0) {
-        const position = originIn(memo, surface, pointOut);
-        sourcePoint.field0 = sub(sourcePoint.field0, add(position.field0, area.field0));
-        area.field0 = (-signed(originIn(memo, surface, pointOut).field0)) | 0;
+      if (area.field0 >= area.field8 || area.field4 >= area.fieldc ||
+          sourcePoint.field0 < 0 || sourcePoint.field0 >= width ||
+          sourcePoint.field4 < 0 || sourcePoint.field4 >= height) return;
+      const kind = signed(bitmap.fieldc);
+      if (kind !== initialKind && kind !== 1) cancelStackedPortrait(surface);
+      if (kind === 2) {
+        if (signed(bitmap.field11c.field8) === 8) {
+          blitIndexedIn(memo, bitmap.field11c, surface, area, sourcePoint, surface.field0 === NATIVE_TEXTURE_VTABLE);
+        } else if (world?.blitNativeBitmapDib !== undefined) {
+          const a = reuseArea ? { field0: area.field0, field4: area.field4, field8: area.field8, fieldc: area.fieldc } : area;
+          const p = reuseArea ? { field0: sourcePoint.field0, field4: sourcePoint.field4 } : sourcePoint;
+          call("blitNativeBitmapDib", bitmap.field11c, surface, a, p);
+        } else blitDib(bitmap.field11c, surface, area, sourcePoint);
+      } else if (kind === 1) {
+        if (world?.drawNativeBitmapSpriteClipped !== undefined) {
+          const a = reuseArea ? { field0: area.field0, field4: area.field4, field8: area.field8, fieldc: area.fieldc } : area;
+          const p = reuseArea ? { field0: sourcePoint.field0, field4: sourcePoint.field4 } : sourcePoint;
+          call("drawNativeBitmapSpriteClipped", bitmap, frame, surface, a, p);
+        } else {
+          const cloneDynamic = reuseArea && !memo.pure && world?.blitNativeBitmapSpriteFrame !== undefined;
+          const a = cloneDynamic ? { field0: area.field0, field4: area.field4, field8: area.field8, fieldc: area.fieldc } : area;
+          const p = cloneDynamic ? { field0: sourcePoint.field0, field4: sourcePoint.field4 } : sourcePoint;
+          if (memo.pure && initialKind === 1) sprites.drawClipped(bitmap, frame, surface, a, p, shared, chosen, clipSpritePixels);
+          else sprites.drawClipped(bitmap, frame, surface, a, p, undefined, undefined, clipSpritePixels);
+        }
       }
-      if (add(originIn(memo, surface, pointOut).field4, area.field4) < 0) {
-        const position = originIn(memo, surface, pointOut);
-        sourcePoint.field4 = sub(sourcePoint.field4, add(position.field4, area.field4));
-        area.field4 = (-signed(originIn(memo, surface, pointOut).field4)) | 0;
+    } finally {
+      if (ownDraw) {
+        drawMemo.held = false; drawMemo.surface = null; drawMemo.table = null; drawMemo.data = null; drawMemo.span = null;
+        drawInUse = false;
       }
-      let bounds = rectangleIn(memo, surface, boundsOut), extent = sub(bounds.field8, bounds.field0);
-      if (add(originIn(memo, surface, pointOut).field0, area.field8) > extent) {
-        bounds = rectangleIn(memo, surface, boundsOut);
-        const position = originIn(memo, surface, pointOut);
-        area.field8 = sub(sub(bounds.field8, bounds.field0), position.field0);
-      }
-      bounds = rectangleIn(memo, surface, boundsOut); extent = sub(bounds.fieldc, bounds.field4);
-      if (add(originIn(memo, surface, pointOut).field4, area.fieldc) > extent) {
-        bounds = rectangleIn(memo, surface, boundsOut);
-        const position = originIn(memo, surface, pointOut);
-        area.fieldc = sub(sub(bounds.fieldc, bounds.field4), position.field4);
-      }
-    }
-    if (area.field0 >= area.field8 || area.field4 >= area.fieldc ||
-        sourcePoint.field0 < 0 || sourcePoint.field0 >= width ||
-        sourcePoint.field4 < 0 || sourcePoint.field4 >= height) return;
-    const kind = signed(bitmap.fieldc);
-    if (kind !== initialKind && kind !== 1) cancelStackedPortrait(surface);
-    if (kind === 2) {
-      if (signed(bitmap.field11c.field8) === 8) {
-        blitIndexedIn(memo, bitmap.field11c, surface, area, sourcePoint, surface.field0 === NATIVE_TEXTURE_VTABLE);
-      } else if (world?.blitNativeBitmapDib !== undefined) call("blitNativeBitmapDib", bitmap.field11c, surface, area, sourcePoint);
-      else blitDib(bitmap.field11c, surface, area, sourcePoint);
-    } else if (kind === 1) {
-      if (world?.drawNativeBitmapSpriteClipped !== undefined) {
-        call("drawNativeBitmapSpriteClipped", bitmap, frame, surface, area, sourcePoint);
-      } else if (memo.pure && initialKind === 1) sprites.drawClipped(bitmap, frame, surface, area, sourcePoint, shared, chosen, clipSpritePixels);
-      else sprites.drawClipped(bitmap, frame, surface, area, sourcePoint, undefined, undefined, clipSpritePixels);
     }
   }
   return { draw, blitIndexed, blitDib, rectangle, origin, stride, bitDepth, lock, unlock, palette };

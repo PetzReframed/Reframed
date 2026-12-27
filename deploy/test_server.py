@@ -17,6 +17,7 @@ os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never r
 from deploy.server import (GameServer, allowed_get, load_babyz_nursery, production_handler, proxy_client,
                            requested_part, verify_bundle)
 from server.shared.crash_reports import CrashReportConfig
+from server.shared.game_versions import compute_game_versions
 from server.petz.rehoming import RehomingConfig
 from server.shared.server import handler_for
 
@@ -113,7 +114,7 @@ class DeploymentTests(unittest.TestCase):
                              [(0, 0), (7, 7), None, None, None])
 
     def test_game_routes_and_research_routes_are_separate(self):
-        for path in ('/', '/index.html', '/petz', '/petz/', '/api/health', '/api/runtime-config', '/api/native-help',
+        for path in ('/', '/index.html', '/petz', '/petz/', '/api/health', '/api/version', '/api/runtime-config', '/api/native-help',
                      '/petz/browser-native-application-host.js', '/petz/native-wasm-kernels.wasm',
                      '/shared/browser-voice-recognizer-worker.js', '/content/about.md', '/content/help/welcome.md', '/content/help/contents.json',
                      '/content/images/intro.png', '/content/images/petz5-reframed-logo.jxl', '/content/images/Logo.2.JXL', '/voice/vosk/model.tar.gz',
@@ -279,6 +280,112 @@ class DeploymentTests(unittest.TestCase):
             finally:
                 server.shutdown();server.server_close();thread.join(timeout=5)
                 self.assertFalse(thread.is_alive())
+
+    def test_version_endpoint_and_per_game_isolation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            web = root / 'web'
+            for rel, content in (
+                ('petz/browser-capabilities.js', b'window.ok=1;'),
+                ('shared/xp-window.css', b'.win{}'),
+                ('shared/browser-picture-keep-worker.js', b'self.onmessage=()=>{};'),
+                ('shared/browser-file-archive-worker.js', b'self.onmessage=()=>{};'),
+                ('content/about.md', b'About Petz'),
+                ('icons/icon-192.png', b'PNG'),
+                ('oddballz/content/status.json', b'{"milestone":1}'),
+                ('oddballz/icons/icon-192.png', b'OPNG'),
+            ):
+                target = web / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(content)
+
+            def make_release(petz_js, odd_js, shared_wasm=b'WASM'):
+                entries = {
+                    'app.js': petz_js,
+                    'oddballz-app.js': odd_js,
+                    'jxl_dec.wasm': shared_wasm,
+                }
+                files = {name: {'path': name, 'size': len(data), 'sha256': sha256(data).hexdigest()}
+                         for name, data in entries.items()}
+                release_id = sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()
+                return SimpleNamespace(
+                    current=SimpleNamespace(identifier=release_id, files=files),
+                    index=f'<script src="/releases/{release_id}/app.js"></script>'.encode(),
+                    oddballz_index=f'<script src="/releases/{release_id}/oddballz-app.js"></script>'.encode(),
+                )
+
+            def make_runtime(petz_hash, odd_hash, babyz_hash):
+                return SimpleNamespace(manifest={'files': [
+                    {'path': 'native-application/manifest.json', 'size': 10, 'sha256': petz_hash},
+                    {'path': 'oddballz/bundle/manifest.json', 'size': 10, 'sha256': odd_hash},
+                    {'path': 'babyz/index.html', 'size': 10, 'sha256': babyz_hash},
+                ]})
+
+            def make_babyz(html):
+                return {'/babyz/': (html, 'text/html; charset=utf-8', f'"{sha256(html).hexdigest()}"', root / 'index.html')}
+
+            rel_a = make_release(b'petz-v1', b'odd-v1')
+            rt_a = make_runtime('1' * 64, '2' * 64, '3' * 64)
+            bz_a = make_babyz(b'<html>babyz-v1</html>')
+            v0 = compute_game_versions(web, releases=rel_a, prepared_runtime=rt_a, chooser=True, babyz_routes=bz_a)
+            self.assertEqual(set(v0), {'petz', 'oddballz', 'babyz'})
+            for token in v0.values():
+                self.assertRegex(token, r'^[0-9a-f]{20}$')
+
+            # Changing only Petz release code or assets updates only Petz.
+            v_petz_code = compute_game_versions(web, releases=make_release(b'petz-v2', b'odd-v1'), prepared_runtime=rt_a, chooser=True, babyz_routes=bz_a)
+            self.assertNotEqual(v_petz_code['petz'], v0['petz'])
+            self.assertEqual(v_petz_code['oddballz'], v0['oddballz'])
+            self.assertEqual(v_petz_code['babyz'], v0['babyz'])
+
+            v_petz_asset = compute_game_versions(web, releases=rel_a, prepared_runtime=make_runtime('4' * 64, '2' * 64, '3' * 64), chooser=True, babyz_routes=bz_a)
+            self.assertNotEqual(v_petz_asset['petz'], v0['petz'])
+            self.assertEqual(v_petz_asset['oddballz'], v0['oddballz'])
+            self.assertEqual(v_petz_asset['babyz'], v0['babyz'])
+
+            # Changing only Oddballz release code or assets updates only Oddballz.
+            v_odd_code = compute_game_versions(web, releases=make_release(b'petz-v1', b'odd-v2'), prepared_runtime=rt_a, chooser=True, babyz_routes=bz_a)
+            self.assertEqual(v_odd_code['petz'], v0['petz'])
+            self.assertNotEqual(v_odd_code['oddballz'], v0['oddballz'])
+            self.assertEqual(v_odd_code['babyz'], v0['babyz'])
+
+            v_odd_asset = compute_game_versions(web, releases=rel_a, prepared_runtime=make_runtime('1' * 64, '5' * 64, '3' * 64), chooser=True, babyz_routes=bz_a)
+            self.assertEqual(v_odd_asset['petz'], v0['petz'])
+            self.assertNotEqual(v_odd_asset['oddballz'], v0['oddballz'])
+            self.assertEqual(v_odd_asset['babyz'], v0['babyz'])
+
+            # Changing only Babyz updates only Babyz.
+            v_babyz = compute_game_versions(web, releases=rel_a, prepared_runtime=make_runtime('1' * 64, '2' * 64, '6' * 64), chooser=True, babyz_routes=make_babyz(b'<html>babyz-v2</html>'))
+            self.assertEqual(v_babyz['petz'], v0['petz'])
+            self.assertEqual(v_babyz['oddballz'], v0['oddballz'])
+            self.assertNotEqual(v_babyz['babyz'], v0['babyz'])
+
+            # Disabled games are omitted.
+            v_petz_only = compute_game_versions(web, releases=rel_a, prepared_runtime=rt_a, chooser=False, babyz_routes=None)
+            self.assertEqual(set(v_petz_only), {'petz'})
+
+            # HTTP contract: 200 JSON with Cache-Control: no-store, 400 on query parameters.
+            base = handler_for(SimpleNamespace(breeds={}, scenes={}, resource_root=root), root / 'audio', root / 'textures',
+                               font_packet_path=root / 'native-fonts.json', runtime_config={}, game_chooser=True,
+                               crash_report_config=CrashReportConfig(enabled=False, directory=root / 'reports'))
+            with GameServer(('127.0.0.1', 0), production_handler(base, babyz_nursery=bz_a)) as server:
+                thread = threading.Thread(target=server.serve_forever, kwargs={'poll_interval': .01}, daemon=True)
+                thread.start()
+                origin = f'http://127.0.0.1:{server.server_port}'
+                try:
+                    with urlopen(origin + '/api/version', timeout=5) as response:
+                        self.assertEqual(response.status, 200)
+                        self.assertEqual(response.headers['Cache-Control'], 'no-store')
+                        payload = json.load(response)
+                        self.assertEqual(set(payload), {'petz', 'oddballz', 'babyz'})
+                        self.assertEqual(payload['babyz'], v0['babyz'])
+                    with self.assertRaises(HTTPError) as rejected:
+                        urlopen(origin + '/api/version?game=petz', timeout=5)
+                    with rejected.exception as response:
+                        self.assertEqual(response.status, 400)
+                finally:
+                    server.shutdown()
+                    thread.join()
 
 
 if __name__=='__main__':unittest.main()

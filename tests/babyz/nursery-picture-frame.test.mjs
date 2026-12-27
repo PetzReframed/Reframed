@@ -67,6 +67,115 @@ test("a frame taken from the Attic opens its own BMP picker in the room where th
   assert.deepEqual(shown[1], ["data:image/png;base64,chosen", true]);
 });
 
+test("Right tap chooses a picture once on release without picking up the frame", () => {
+  const room = {hidden: false}, scene = {dataset: {}, querySelector: () => null, closest: () => room};
+  const frame = Object.assign(new EventTarget(), {dataset: {}, closest: () => scene,
+    setPointerCapture(id) { this.captured = id; }});
+  const input = new EventTarget(), canvas = {dataset: {palette: Array(256).fill("#000000").join(",")}};
+  let choices = 0, grabs = 0;
+  const doc = {getElementById: () => ({content: {}}),
+    importNode: () => ({querySelector: tag => ({input, canvas})[tag]}),
+    dispatchEvent({type, detail}) {
+      assert.equal(type, "babyz-select-picture");
+      choices++;
+      detail.choice = null;
+    }};
+  bindPictureCopy(doc, {frame, width: 40, height: 30}, null);
+  frame.addEventListener("pointerdown", event => { if (event.button === 0) grabs++; });
+  const send = (type, extra = {}) => frame.dispatchEvent(Object.assign(new Event(type, {cancelable: true}),
+    {pointerId: 3, pointerType: "touch", button: 0, isPrimary: true, ...extra}));
+  const tap = () => assert.equal(send("pointerdown", {babyzRightTap: true}), false);
+  tap();
+  assert.equal(frame.captured, 3);
+  send("pointerup", {pointerId: 4});
+  assert.equal(send("contextmenu"), false);
+  assert.equal(choices, 0);
+  send("pointerup");
+  send("lostpointercapture");
+  send("contextmenu");
+  assert.equal(choices, 1);
+  for (const event of ["pointercancel", "lostpointercapture"]) {
+    tap();
+    send(event);
+    send("pointerup");
+  }
+  scene.dataset.heldToy = "rattle";
+  tap();
+  delete scene.dataset.heldToy;
+  send("pointerup");
+  tap();
+  room.hidden = true;
+  send("pointerup");
+  room.hidden = false;
+  assert.deepEqual([choices, grabs], [1, 0]);
+  assert.equal(send("pointerdown"), true);
+  send("pointerup");
+  send("pointerdown", {pointerType: "mouse", button: 2});
+  send("contextmenu", {pointerType: "mouse", button: 2});
+  assert.deepEqual([choices, grabs], [2, 1]);
+});
+
+test("the frame picker leaves a travelling copy alone until a valid photo arrives in its own room", async () => {
+  const room = {hidden: false}, scene = {dataset: {}, querySelector: () => null, closest: () => room};
+  const frame = {dataset: {}, closest: () => scene, addEventListener(type, fn) { this[type] = fn; }};
+  const input = {addEventListener() {}, click: () => assert.fail("the gallery handles the selection")};
+  const paints = [], shown = [], status = {}, png = "data:image/png;base64,new";
+  const canvas = {dataset: {palette: Array(256).fill("#000000").join(",")}, toDataURL: () => png,
+    getContext: () => ({fillRect() {}, drawImage: (...args) => paints.push(args)})};
+  let finish, closed = 0;
+  const doc = {getElementById: id => id === "baby-touch" ? status : {content: {}},
+    importNode: () => ({querySelector: tag => ({input, canvas})[tag]}),
+    dispatchEvent({type, detail}) {
+      assert.equal(type, "babyz-select-picture");
+      assert.ok(detail.available());
+      detail.choice = new Promise(resolve => { finish = resolve; });
+    }};
+  const open = () => frame.contextmenu(new Event("contextmenu", {cancelable: true}));
+  const bitmap = {width: 10, height: 8, close() { closed++; }};
+  await bindPictureCopy(doc, {frame, width: 40, height: 30, show(url, restored) {
+    shown.push([url, restored]);
+    return false;
+  }}, () => assert.fail("a gallery photo is already decoded"));
+  const cancelled = open();
+  finish();
+  await cancelled;
+  const late = open();
+  room.hidden = true;
+  finish({bitmap});
+  await late;
+  assert.equal(closed, 1);
+  assert.deepEqual(shown, []);
+  assert.deepEqual(paints, []);
+  room.hidden = false;
+  const accepted = open();
+  finish({bitmap});
+  await accepted;
+  assert.equal(closed, 2);
+  assert.deepEqual(paints, [[bitmap, 15, 11, 10, 8]]);
+  assert.deepEqual(shown, [[png, false]]);
+  assert.match(status.textContent, /could not be saved/);
+});
+
+test("the Nursery button can show a gallery photo even when the browser refuses to replace the saved inset", async () => {
+  const scene = {dataset: {}, querySelector: () => null};
+  const frame = {closest: () => scene, querySelector: () => null, addEventListener() {}};
+  const canvas = {hidden: true, width: 40, height: 30, dataset: {storageKey: "picture"},
+    toDataURL: () => "data:image/png;base64,new", getContext: () => ({fillRect() {}, drawImage() {}})};
+  const button = {addEventListener(type, fn) { this[type] = fn; }}, status = {};
+  const nodes = {"choose-picture": button, "picture-file": {addEventListener() {}}, "red-picture-frame": frame,
+    "picture-status": status, "chosen-picture": canvas};
+  const doc = {getElementById: id => nodes[id], dispatchEvent({detail}) {
+    detail.choice = Promise.resolve({bitmap: {width: 4, height: 3}});
+  }};
+  let writes = 0;
+  const storage = {getItem: () => null, setItem() { writes++; throw new Error("Quota exceeded"); }};
+  await bindPictureFrame(doc, null, () => storage);
+  await button.click();
+  assert.equal(writes, 1);
+  assert.equal(canvas.hidden, false);
+  assert.match(status.textContent, /could not be saved/);
+});
+
 test("the Nursery frame keeps its selected picture when an extended Windows DIB is chosen", async () => {
   function picture(headerSize) {
     const offset = 14 + headerSize + 8;

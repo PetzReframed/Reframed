@@ -35,16 +35,22 @@ const BALL_STATE = 0x3084, NEXT_BALL_STATE = 0x31b8, BALL_STATE_DWORDS = 77;
 const particleChecks = new WeakMap();
 export function hasNativeParticleChecks(world) {
   if (!('nativeWeatherDormancy' in world)) return true;
-  const active = Object.getOwnPropertyDescriptor(world, 'nativeWeatherDormancy')?.value;
+  let descriptor;
+  for (let o = world; o !== null; o = Object.getPrototypeOf(o)) {
+    descriptor = Object.getOwnPropertyDescriptor(o, 'nativeWeatherDormancy');
+    if (descriptor !== undefined) break;
+  }
+  const active = descriptor?.value;
   const original = particleChecks.get(active);
   return !!original && Object.getOwnPropertyDescriptor(active, 'particle')?.value === original.particle &&
     Object.getOwnPropertyDescriptor(active, 'unavailableByte')?.value === original.unavailableByte &&
     Object.getOwnPropertyDescriptor(active, 'particleData')?.value === original.particleData &&
-    Object.getOwnPropertyDescriptor(active, 'parkedData')?.value === original.parkedData;
+    Object.getOwnPropertyDescriptor(active, 'parkedData')?.value === original.parkedData &&
+    Object.getOwnPropertyDescriptor(active, 'parked')?.value === original.parked;
 }
 
 export function createNativeWeatherDormancy(world, {enabled = true} = {}) {
-  let on = enabled === true, draws = 0, version = 0;
+  let on = enabled === true, draws = 0, version = 0, fallingCount = 0;
   // falling: a falling particle's bytes view, kept from its first falling
   // update. A particle's storage is freed only by its maker's destructor
   // (4f0d60/4f12e0 through 4f04f0/4f07c0, native-weather-destruction.js),
@@ -109,6 +115,7 @@ export function createNativeWeatherDormancy(world, {enabled = true} = {}) {
   function wake(actor) {
     const entry = parked.get(actor); if (entry === undefined) return;
     parked.delete(actor); idle.delete(actor);
+    if (on && !falling.has(actor)) { falling.set(actor, entry.data); fallingCount++; }
     version++;
     const missed = (draws - entry.draws) | 0, d = entry.data;
     if (missed !== 0) {
@@ -126,21 +133,39 @@ export function createNativeWeatherDormancy(world, {enabled = true} = {}) {
     },
     parked: actor => parked.has(actor),
     get count() { return parked.size; },
+    get hasParticles() { return parked.size > 0 || fallingCount > 0; },
     // An idle particle after its update phase (4f02b0 with +3c75 clear).
     observe(actor) {
       if (!on || parked.has(actor)) return;
       const n = (idle.get(actor) ?? 0) + 1; idle.set(actor, n);
       if (n < IDLE_UPDATES) return;
-      const entry = settled(actor); if (typeof entry !== 'string') { parked.set(actor, entry); version++; }
+      const entry = settled(actor);
+      if (typeof entry !== 'string') {
+        if (falling.delete(actor)) fallingCount--;
+        parked.set(actor, entry);
+        version++;
+      }
     },
-    active(actor) { idle.delete(actor); if (!falling.has(actor)) { falling.set(actor, nativeByteDataView(nativeRuntimeMemoryFor(actor).bytes(actor))); version++; } },
+    active(actor) {
+      idle.delete(actor);
+      if (!falling.has(actor)) {
+        falling.set(actor, nativeByteDataView(nativeRuntimeMemoryFor(actor).bytes(actor)));
+        fallingCount++;
+        version++;
+      }
+    },
     // A weather particle (parked or falling) whose own Host has no children:
     // scene order's nested sort of that Host (4c1ce0 on an empty Host) changes
     // nothing but its temporary vector, so it is skipped while the setting is on.
     hostless(actor) { if (!on) return false; const d = view(actor); return d !== undefined && d.byteLength > 0x3438 && d.getUint8(0x3438) === 0; },
     wake,
     // The particle is destroyed (its maker or Area exits): nothing to restore.
-    forget(actor) { const wasParked = parked.delete(actor), wasFalling = falling.delete(actor); idle.delete(actor); if (wasParked || wasFalling) version++; },
+    forget(actor) {
+      const wasParked = parked.delete(actor), wasFalling = falling.delete(actor);
+      if (wasFalling) fallingCount--;
+      idle.delete(actor);
+      if (wasParked || wasFalling) version++;
+    },
     // Why an idle particle is not parked (for tests): the failed condition, or null.
     why: actor => { const entry = settled(actor); return typeof entry === 'string' ? entry : null; },
     row: actor => parked.get(actor)?.row,
@@ -162,6 +187,6 @@ export function createNativeWeatherDormancy(world, {enabled = true} = {}) {
     // A publish whose pending region drew (and AfterDrew) every listed actor.
     afterDraw() { if (parked.size !== 0) draws = (draws + 1) | 0; },
   };
-  particleChecks.set(dormancy, {particle: dormancy.particle, unavailableByte: dormancy.unavailableByte, particleData: dormancy.particleData, parkedData: dormancy.parkedData});
+  particleChecks.set(dormancy, {particle: dormancy.particle, unavailableByte: dormancy.unavailableByte, particleData: dormancy.particleData, parkedData: dormancy.parkedData, parked: dormancy.parked});
   return dormancy;
 }

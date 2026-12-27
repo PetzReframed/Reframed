@@ -157,11 +157,13 @@ const commands={
  setBackupReminders:value=>backupReminders.set(value===true),
  initialize:()=>application.initialize(),
  start:()=>application.start(),
+ startupIntro:()=>application.startupIntro(),
  assetTrialOpen:value=>application.assetTrial.open(value),
  assetTrialClose:()=>application.assetTrial.close(),
  assetTrialRun:value=>application.assetTrial.run(value),
  assetTrialStop:()=>application.assetTrial.stop(),
  assetTrialPaused:value=>application.assetTrial.setPaused(value),
+ assetTrialCapture:()=>application.assetTrial.capture(),
  stop:()=>application.stop(),
  savePets:()=>application.savePets(),
  saveOnLeave:hidden=>application.saveOnLeave(hidden),
@@ -233,7 +235,7 @@ const commands={
  voiceWords:value=>application.voiceOptions.words(value),
  voiceSnapshot:()=>application.voiceOptions.snapshot(),
  debug:(name,...args)=>{if(!['status','pause','resume','step','diagnosticsText','setGeometry'].includes(name))throw Error('Unknown debug operation.');return application.debugOptions[name](...args);},
- close:async id=>{const request=id===null?null:closeRequests.get(id);try{return await application.close(request);}finally{closeRequests.delete(id);}},
+ close:async(id,skipConfirmation=false)=>{const request=id===null?null:closeRequests.get(id);try{return await application.close(request,skipConfirmation===true?{skipConfirmation:true}:null);}finally{closeRequests.delete(id);}},
  failCloseRequest:(id,error)=>{const request=closeRequests.get(id);closeRequests.delete(id);const failure=Object.assign(Error(error.m),{name:error.n});if(request)request.commands.fail(failure);else application.fail(failure);},
 };
 
@@ -274,6 +276,10 @@ self.onmessage=async({data})=>{
     resources:value.resources.map(({type,name,bytes})=>({type,name,bytes:bytes.map(own)}))};
    for(const bytes of [answer.module,...answer.resources.flatMap(row=>row.bytes)])if(bytes)buffers.add(bytes.buffer);
    post({k:'result',i:data.i,v:answer},[...buffers]);
+  }else if(data.name==='assetTrialCapture'&&value?.rgba instanceof Uint8ClampedArray){
+   const {rgba,...rest}=value,buffer=rgba.buffer;
+   const pixels=buffer instanceof ArrayBuffer&&!buffer.resizable&&rgba.byteOffset===0&&rgba.byteLength===buffer.byteLength?rgba:new Uint8ClampedArray(rgba);
+   post({k:'result',i:data.i,v:{...JSON.parse(JSON.stringify(rest)),rgba:pixels}},[pixels.buffer]);
   }else post({k:'result',i:data.i,v:value===undefined?null:JSON.parse(JSON.stringify(value))});
  }
  catch(error){bridge?.flush();publishSnapshot();post({k:'result',i:data.i,e:failure(error)});}

@@ -48,4 +48,7 @@ export function restoreNurseryWindows(doc, getStorage) {
   }
 }
 
+if (typeof window !== "undefined") {
+  window.addEventListener("contextmenu", event => event.preventDefault(), {capture: true});
+}
 if (typeof document !== "undefined") restoreNurseryWindows(document, () => window.localStorage);

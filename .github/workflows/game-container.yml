@@ -1,4 +1,7 @@
-name: Game container
+name: 'Build: Game container'
+# Reusable production image build, multi-browser validation, pet picture renderer check,
+# and optional GHCR publication called by game-build.yml (docs/setup/ci.md).
+
 on:
   workflow_call:
     inputs:
@@ -6,14 +9,32 @@ on:
         description: Push the checked images, the game's and the pet picture renderer's; only a trusted default-branch or version-tag run can.
         type: boolean
         default: false
+      check_petz:
+        description: Run Petz container browser and asset checks on non-publishing runs; trusted publication always runs every check.
+        type: boolean
+        default: true
+      check_oddballz:
+        description: Build, export, and check the Oddballz bundle on non-publishing runs; trusted publication always runs every check.
+        type: boolean
+        default: true
+      check_babyz:
+        description: Rebuild, export, and check the Babyz stock house on non-publishing runs; trusted publication always runs every check.
+        type: boolean
+        default: true
+      check_pet_picture:
+        description: Build and verify the pet picture renderer image on non-publishing runs; trusted publication always runs every check.
+        type: boolean
+        default: true
     outputs:
       published_image:
         description: Exact registry digest of the checked production image
         value: ${{ jobs.prepared.outputs.published_image }}
+
 # No token rights are asked for here: the job has those of the calling job (game-build.yml) and never more.
 defaults:
   run:
     shell: bash
+
 jobs:
   prepared:
     name: Container build and browser validation
@@ -23,7 +44,11 @@ jobs:
     timeout-minutes: 90
     env:
       # Decided again here, whatever the caller passed: a pull request or another branch builds and checks only.
-      PUBLISH: ${{ inputs.publish && github.event_name != 'pull_request' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v')) }}
+      PUBLISH: ${{ inputs.publish && github.event_name != 'pull_request' && (github.event_name == 'schedule' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v')) }}
+      CHECK_PETZ: ${{ inputs.check_petz || (inputs.publish && github.event_name != 'pull_request' && (github.event_name == 'schedule' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v'))) }}
+      CHECK_ODDBALLZ: ${{ inputs.check_oddballz || (inputs.publish && github.event_name != 'pull_request' && (github.event_name == 'schedule' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v'))) }}
+      CHECK_BABYZ: ${{ inputs.check_babyz || (inputs.publish && github.event_name != 'pull_request' && (github.event_name == 'schedule' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v'))) }}
+      CHECK_PET_PICTURE: ${{ inputs.check_pet_picture || (inputs.publish && github.event_name != 'pull_request' && (github.event_name == 'schedule' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v'))) }}
       READY_CONTAINER: petz-ready-${{ github.run_id }}-${{ github.run_attempt }}
       READY_IMAGE: petz-ready-ci:${{ github.run_id }}-${{ github.run_attempt }}
       # The rehoming bot's pet picture renderer (Dockerfile target pet-picture): built and checked here, and published
@@ -33,6 +58,7 @@ jobs:
       BROWSER_IMAGE: mcr.microsoft.com/playwright/python:v1.65.2-noble@sha256:38dd67fc654b56b3cba611e4c8eb71cd33750e1cd29eea2a5dc00b484817a75f
       APPROVED_ASSETS: ${{ github.workspace }}/resources/petz
     steps:
+      # --- 1. Checkout and toolchain ---
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -57,6 +83,13 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.15'
+      - name: Cache verified HTTP compression representations
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/http-compression-cache
+          key: container-http-compression-${{ hashFiles('resources/petz/index.json', 'resources/oddballz/index.json', 'resources/babyz/index.json', 'resources/restored-rooms/**', 'resources/shared/**', 'tools/shared/prepare_http_compression.py', 'tools/shared/http_brotli.mjs') }}
+          restore-keys: |
+            container-http-compression-
       - name: Select the production package and channel
         if: env.PUBLISH == 'true'
         env:
@@ -69,7 +102,7 @@ jobs:
           image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/reframed"
           picture="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/reframed-pet-picture"
           [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
-          if [[ "$GITHUB_REF" == "refs/heads/$DEFAULT_BRANCH" ]]; then
+          if [[ (-n "$DEFAULT_BRANCH" && "$GITHUB_REF" == "refs/heads/$DEFAULT_BRANCH") || ("$GITHUB_EVENT_NAME" == schedule && "$GITHUB_REF" == refs/heads/*) ]]; then
             channel=main
           elif [[ "$GITHUB_REF" =~ ^refs/tags/(v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?)$ ]]; then
             channel="${BASH_REMATCH[1]}"
@@ -94,6 +127,8 @@ jobs:
           with open(os.environ['GITHUB_ENV'], 'a', encoding='utf8') as output:
               output.write('READY_WORK='+work+'\n')
           PY
+
+      # --- 2. Standalone runtime and pet-picture renderer checks ---
       - name: Build and smoke-test the standalone runtime
         run: |
           engine_commit=$(git rev-parse --verify HEAD^{commit})
@@ -102,6 +137,7 @@ jobs:
             --build-arg "PETZ_BUILD_COMMIT=$engine_commit" -t "$READY_IMAGE-runtime" .
           docker run --rm --network none --entrypoint python "$READY_IMAGE-runtime" -m deploy.server --help
       - name: Build and smoke-test the pet picture renderer
+        if: env.CHECK_PET_PICTURE == 'true'
         run: |
           engine_commit=$(git rev-parse --verify HEAD^{commit})
           # Labelled with this repository, as the game image is, so that its package belongs to it.
@@ -119,25 +155,42 @@ jobs:
           diff "$READY_WORK/picture-expected.txt" "$READY_WORK/picture-files.txt"
           if grep -iE '\.(pet|dog|cat|lnz|clz|bhd|bdt|scp|flh|clo|toy|spr|cur|wav|bmp|mid|avi|hlp|cnt|rdb|sdb|stb|dll|exe)$' "$READY_WORK/picture-files.txt"; then exit 1; fi
           docker run --rm --network none --entrypoint sh "$PICTURE_IMAGE" -c 'for path in /resources /assets /build /local /data /app/.env; do if [ -e "$path" ]; then echo "$path"; exit 1; fi; done'
-          docker run --rm --network none --entrypoint node "$PICTURE_IMAGE" -e "
-          const {readdirSync,openSync,readSync,closeSync}=require('fs'),{join}=require('path'),found=[];
-          (function walk(dir){for(const entry of readdirSync(dir,{withFileTypes:true})){const path=join(dir,entry.name);
-           if(entry.isDirectory()){walk(path);continue;}
-           if(!entry.isFile())continue;
-           const file=openSync(path,'r'),head=Buffer.alloc(64),length=readSync(file,head,0,64,0),pe=Buffer.alloc(4);
-           if(length===64&&head.toString('latin1',0,2)==='MZ'&&readSync(file,pe,0,4,head.readUInt32LE(60))===4&&pe.toString('latin1')==='PE\0\0')found.push(path);
-           closeSync(file);}})('/app');
-          if(found.length){console.error(found.join('\n'));process.exit(1);}"
+          docker run --rm -i --network none --entrypoint node "$PICTURE_IMAGE" <<'JS'
+          const {readdirSync, openSync, readSync, closeSync} = require('fs');
+          const {join} = require('path');
+          const found = [];
+          (function walk(dir) {
+            for (const entry of readdirSync(dir, {withFileTypes: true})) {
+              const path = join(dir, entry.name);
+              if (entry.isDirectory()) { walk(path); continue; }
+              if (!entry.isFile()) continue;
+              const file = openSync(path, 'r');
+              const head = Buffer.alloc(64);
+              const length = readSync(file, head, 0, 64, 0);
+              const pe = Buffer.alloc(4);
+              if (length === 64 && head.toString('latin1', 0, 2) === 'MZ' &&
+                  readSync(file, pe, 0, 4, head.readUInt32LE(60)) === 4 &&
+                  pe.toString('latin1') === 'PE\0\0') {
+                found.push(path);
+              }
+              closeSync(file);
+            }
+          })('/app');
+          if (found.length) { console.error(found.join('\n')); process.exit(1); }
+          JS
           # The image published is the one checked here and drawn with below.
           echo "PICTURE_IMAGE_ID=$(docker image inspect --format '{{.Id}}' "$PICTURE_IMAGE")" >> "$GITHUB_ENV"
           # Without a bundle address it names the setting it needs and stops, with no default host.
           if docker run --rm --network none --read-only "$PICTURE_IMAGE" 2> "$READY_WORK/picture-settings.txt"; then exit 1; fi
           grep -q 'Set BUNDLE_URL' "$READY_WORK/picture-settings.txt"
+
+      # --- 3. Browser runner and pre-image asset checks ---
       - name: Install the asset build tools
         run: |
           python -m venv "$READY_WORK/venv"
           "$READY_WORK/venv/bin/python" -m pip install 'pefile==2024.8.26'
       - name: Prepare the pinned Playwright browser runner
+        if: env.CHECK_PETZ == 'true' || env.CHECK_ODDBALLZ == 'true' || env.CHECK_BABYZ == 'true'
         run: |
           docker pull "$BROWSER_IMAGE"
           # Firefox requires a live audio sink. The browser process uses the runner's UID.
@@ -153,41 +206,46 @@ jobs:
           test -S "$pulse_socket"
           # The runner's Python packages are installed by the browser image's own Python: a compiled package
           # (greenlet) built for the runner's Python version does not load in the image's.
-          packages="$READY_WORK/browser-packages"
-          mkdir -p "$packages"
+          deps="$READY_WORK/browser-deps"
+          mkdir -p "$deps"
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
-            --mount "type=bind,src=$packages,dst=/ci-packages" "$BROWSER_IMAGE" \
-            python3 -m pip install --no-cache-dir --target /ci-packages 'playwright==1.65.2' 'pefile==2024.8.26'
+            --mount "type=bind,src=$deps,dst=/ci-deps" "$BROWSER_IMAGE" \
+            python3 -m pip install --no-cache-dir --target /ci-deps 'playwright==1.65.2' 'pefile==2024.8.26'
           # The cursor comparison reads the committed tree, whose JPEG XL pictures Node.js decodes (tools/petz/picture_jxl.mjs).
           node_bin=$(dirname "$(readlink -f "$(command -v node)")")
           mkdir -p "$READY_WORK/browser-evidence"
           docker run -d --init --name "$READY_CONTAINER-browsers" --network host --ipc=host \
             --user "$(id -u):$(id -g)" --workdir /repo \
             --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/repo,readonly" \
-            --mount "type=bind,src=$packages,dst=/ci-packages,readonly" \
+            --mount "type=bind,src=$deps,dst=/ci-deps,readonly" \
             --mount "type=bind,src=$node_bin,dst=/ci-node,readonly" \
             --mount "type=bind,src=$READY_WORK/browser-evidence,dst=/out" \
             --mount "type=bind,src=$pulse_socket,dst=/ci-pulse/native,readonly" \
             -e HOME=/tmp/browser-home -e PULSE_SERVER=unix:/ci-pulse/native \
-            -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/ci-packages \
+            -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/ci-deps \
             -e PATH=/ci-node:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin "$BROWSER_IMAGE" sleep infinity
           docker exec "$READY_CONTAINER-browsers" node --version
           docker exec "$READY_CONTAINER-browsers" mkdir -m 700 /tmp/browser-home
       - name: Verify iPhone WebKit touch, cursor and cache before preparing the image
+        if: env.CHECK_PETZ == 'true'
         run: |
           docker exec -e PETZ_CHECK_WEBKIT=1 "$READY_CONTAINER-browsers" python3 -m tests.petz.check_native_cursor_browser --iphone webkit --packet-cache
+
+      # --- 4. Build, export, and compress runtime assets ---
       - name: Build Petz assets
         run: |
           # The build writes the bundle's byte files that hold pictures only as their JPEG XL forms (Node checks each);
           # the export copies them, so neither the image nor the sidecars hold a plain copy of those files.
           "$READY_WORK/venv/bin/python" -m tools.petz.assets build --out "$READY_WORK/built-assets"
       - name: Check the original help files and converted topics
+        if: env.CHECK_PETZ == 'true' || env.CHECK_ODDBALLZ == 'true'
         run: |
           test -s resources/oddballz/help/ODDZHELP.HLP
           test -s resources/petz/help/Petz5.hlp
           test -s resources/petz/help/Petz5.cnt
           "$READY_WORK/venv/bin/python" -m unittest tests.shared.test_help_resources
       - name: Check File Manager, Help and Rehome with the built assets
+        if: env.CHECK_PETZ == 'true'
         env:
           REQUIRED_NODE_TEST: '.+'
           REQUIRED_NODE_TEST_NO_SKIPS: '1'
@@ -203,14 +261,25 @@ jobs:
           )
           REQUIRED_NODE_TEST_FILES="$(printf '%s\n' "${suites[@]}")"
           export REQUIRED_NODE_TEST_FILES
-          node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout \
-            --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr "${suites[@]}"
+          node --test --test-concurrency=1 \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr \
+            "${suites[@]}"
       - name: Rebuild the Babyz house from the committed assets
+        if: env.CHECK_BABYZ == 'true'
         run: |
-          docker buildx build --platform linux/amd64 --target record-tools --output type=local,dest=node_modules .
+          engine_commit=$(git rev-parse --verify HEAD^{commit})
+          docker buildx build --platform linux/amd64 --target record-tools \
+            --build-arg "PETZ_BUILD_COMMIT=$engine_commit" --output type=local,dest=node_modules .
           "$READY_WORK/venv/bin/python" -m tools.babyz.assets build --out "$READY_WORK/babyz"
           "$READY_WORK/venv/bin/python" -m tests.babyz.check_rebuilt "$READY_WORK/babyz/source" --parallel
+          node --input-type=module - "$READY_WORK/babyz/bundle/manifest.json" <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {checkBabyzManifest} from './web/babyz/bundle.mjs';
+          checkBabyzManifest(JSON.parse(readFileSync(process.argv[2], 'utf8')));
+          JS
       - name: Build and validate the Oddballz bundle
+        if: env.CHECK_ODDBALLZ == 'true'
         run: |
           "$READY_WORK/venv/bin/python" -m tools.oddballz.assets bundle --include-food --out "$READY_WORK/oddballz"
           node --input-type=module - "$READY_WORK/oddballz/manifest.json" <<'JS'
@@ -220,7 +289,14 @@ jobs:
           JS
       - name: Export runtime assets and record the manifest digest
         run: |
-          "$READY_WORK/venv/bin/python" -m server.petz.runtime_assets --assets-dir "$READY_WORK/built-assets" --out "$READY_WORK/context/assets" --oddballz-bundle "$READY_WORK/oddballz" --babyz-house "$READY_WORK/babyz/house" --restored-rooms resources/restored-rooms --widescreen-art resources/shared/widescreen
+          export_args=()
+          if [[ "$CHECK_ODDBALLZ" == true ]]; then
+            export_args+=(--oddballz-bundle "$READY_WORK/oddballz")
+          fi
+          if [[ "$CHECK_BABYZ" == true ]]; then
+            export_args+=(--babyz-house "$READY_WORK/babyz/house" --babyz-bundle "$READY_WORK/babyz/bundle")
+          fi
+          "$READY_WORK/venv/bin/python" -m server.petz.runtime_assets --assets-dir "$READY_WORK/built-assets" --out "$READY_WORK/context/assets" "${export_args[@]}" --restored-rooms resources/restored-rooms --widescreen-art resources/shared/widescreen
           python - <<'PY'
           import hashlib, os
           from pathlib import Path
@@ -231,14 +307,36 @@ jobs:
           PY
       - name: Compress Petz application and help packets
         run: |
-          "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind bundle --root "$READY_WORK/context/assets/native-application" --out "$READY_WORK/context/http-compression" --brotli node
-          "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind help --root "$READY_WORK/context/assets/help" --out "$READY_WORK/context/http-compression/help" --brotli node
+          cache_root="$RUNNER_TEMP/http-compression-cache"
+          "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind bundle --root "$READY_WORK/context/assets/native-application" --out "$READY_WORK/context/http-compression" --cache "$cache_root" --brotli node
+          "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind help --root "$READY_WORK/context/assets/help" --out "$READY_WORK/context/http-compression/help" --cache "$cache_root/help" --brotli node
       - name: Compress the Oddballz bundle
+        if: env.CHECK_ODDBALLZ == 'true'
         run: |
-          "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind oddballz --root "$READY_WORK/context/assets/oddballz/bundle" --out "$READY_WORK/context/http-compression/oddballz" --brotli node
+          "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind oddballz --root "$READY_WORK/context/assets/oddballz/bundle" --out "$READY_WORK/context/http-compression/oddballz" --cache "$RUNNER_TEMP/http-compression-cache/oddballz" --brotli node
       - name: Verify and reuse the stock house compression
+        if: env.CHECK_BABYZ == 'true'
         run: |
           "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind babyz --root "$READY_WORK/context/assets/babyz" --out "$READY_WORK/context/http-compression/babyz" --cache "$READY_WORK/babyz/house/http-compression" --brotli node
+          "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind babyz-bundle --root "$READY_WORK/context/assets/babyz/bundle" --out "$READY_WORK/context/http-compression/babyz-bundle" --cache "$RUNNER_TEMP/http-compression-cache/babyz-bundle" --brotli node
+      - name: Refresh the HTTP compression cache with active representations
+        run: |
+          cache_root="$RUNNER_TEMP/http-compression-cache"
+          mkdir -p "$cache_root"
+          rm -rf "$cache_root/backyard-ants"
+          find "$cache_root" -maxdepth 1 -type f \( -name '*.gz' -o -name '*.br' -o -name '*.json' \) -delete
+          find "$READY_WORK/context/http-compression" -maxdepth 1 -type f \( -name '*.gz' -o -name '*.br' -o -name '*.json' \) -exec cp -a {} "$cache_root/" \;
+          if [[ -d "$READY_WORK/context/http-compression/backyard-ants" ]]; then
+            cp -a "$READY_WORK/context/http-compression/backyard-ants" "$cache_root/backyard-ants"
+          fi
+          for section in help oddballz babyz-bundle; do
+            if [[ -d "$READY_WORK/context/http-compression/$section" ]]; then
+              rm -rf "$cache_root/$section"
+              cp -a "$READY_WORK/context/http-compression/$section" "$cache_root/$section"
+            fi
+          done
+
+      # --- 5. Production image build and end-to-end validation ---
       - name: Build the production image
         run: |
           engine_commit=$(git rev-parse --verify HEAD^{commit})
@@ -253,7 +351,20 @@ jobs:
           # What /app holds: the validated runtime export (load_runtime_assets refuses an unlisted or altered file), the
           # server, the browser code, its release and their compressed forms, nothing else; no original installation or
           # source tree, no .env, nothing of local/, build/ or Git; and no player file in the data folder.
-          docker run --rm --network none --entrypoint python "$READY_IMAGE" -c "from pathlib import Path; from server.petz.runtime_assets import load_runtime_assets; load_runtime_assets(Path('/app/assets')); assert not any(Path(p).exists() for p in ['/app/assets/source', '/app/.env', '/app/local', '/app/.git']); top = sorted(p.name for p in Path('/app').iterdir()); assert top == ['LICENSE', 'asset-compression', 'asset-compression-brotli-verified', 'assets', 'deploy', 'server', 'web', 'web-compression', 'web-release'], top; assert not list(Path('/app').rglob('.env')); assert not [p for p in Path('/data').rglob('*') if not p.is_dir()]"
+          docker run --rm -i --network none --entrypoint python "$READY_IMAGE" - <<'PY'
+          from pathlib import Path
+          from server.petz.runtime_assets import load_runtime_assets
+          load_runtime_assets(Path('/app/assets'))
+          assert not any(Path(p).exists() for p in ['/app/assets/source', '/app/.env', '/app/local', '/app/.git'])
+          top = sorted(p.name for p in Path('/app').iterdir())
+          expected = [
+              'LICENSE', 'asset-compression', 'asset-compression-brotli-verified',
+              'assets', 'deploy', 'server', 'web', 'web-compression', 'web-release',
+          ]
+          assert top == expected, top
+          assert not list(Path('/app').rglob('.env'))
+          assert not [p for p in Path('/data').rglob('*') if not p.is_dir()]
+          PY
       - name: Verify the chooser, Babyz, Oddballz and HTTP readiness
         id: ready
         run: |
@@ -267,50 +378,77 @@ jobs:
               -e PETZ_UI_HIDDEN= -e PETZ_UI_DISABLED= -e PETZ_LOG_DIR=/var/log/petz "$@" "$READY_IMAGE"
             "$READY_WORK/venv/bin/python" -m deploy.wait_container "$READY_CONTAINER"
           }
-          start_image -e PETZ_GAME_CHOOSER=true
-          test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/babyz/)" = 404
-          curl -fsS http://127.0.0.1:18080/games/ -o "$READY_WORK/chooser.html"
-          grep -q 'id="babyz-soon"' "$READY_WORK/chooser.html"
-          docker rm -f "$READY_CONTAINER"
-          start_image -e PETZ_GAME_CHOOSER=true -e BABYZ_ENABLED=true
-          # Allow the same four minutes for the full house as the stock rebuild in browser-tests.yml.
-          docker exec "$READY_CONTAINER-browsers" timeout --kill-after=10s 4m python3 -m tests.babyz.check_built_house --url http://127.0.0.1:18080
-          timeout --kill-after=10s 3m "$READY_WORK/venv/bin/python" -m deploy.check_oddballz_image --url http://127.0.0.1:18080 --mode enabled
-          failed=0
-          for browser in chromium firefox; do
-            if ! docker exec "$READY_CONTAINER-browsers" timeout --kill-after=10s 3m python3 -m deploy.check_oddballz_image \
-              --url http://127.0.0.1:18080 --mode enabled --browser-only --browser-name "$browser" --out "/out/oddballz-$browser"; then
-              echo "::error::Oddballz gameplay failed in $browser"
-              failed=1
+          if [[ "$CHECK_BABYZ" == true ]]; then
+            start_image -e PETZ_GAME_CHOOSER=true -e BABYZ_ENABLED=false
+            for route in /babyz/ /api/babyz/bundle/manifest.json; do
+              test "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:18080$route")" = 404
+            done
+            curl -fsS http://127.0.0.1:18080/games/ -o "$READY_WORK/chooser.html"
+            grep -q 'id="babyz-soon"' "$READY_WORK/chooser.html"
+            docker rm -f "$READY_CONTAINER"
+          fi
+          if [[ "$CHECK_BABYZ" == true || "$CHECK_ODDBALLZ" == true ]]; then
+            start_image -e PETZ_GAME_CHOOSER=true
+            if [[ "$CHECK_BABYZ" == true ]]; then
+              test "$(curl -sS -D "$READY_WORK/babyz-bundle.headers" -H 'Accept-Encoding: br' \
+                -o "$READY_WORK/babyz-bundle.manifest.br" -w '%{http_code}' \
+                http://127.0.0.1:18080/api/babyz/bundle/manifest.json)" = 200
+              grep -iq '^content-encoding:[[:space:]]*br[[:space:]]*$' "$READY_WORK/babyz-bundle.headers"
+              BABYZ_MANIFEST_BR="$READY_WORK/babyz-bundle.manifest.br" \
+              BABYZ_MANIFEST_RAW="$READY_WORK/babyz/bundle/manifest.json" \
+              node --input-type=module -e '
+                import assert from "node:assert/strict";
+                import {readFileSync} from "node:fs";
+                import {brotliDecompressSync} from "node:zlib";
+                const body = readFileSync(process.env.BABYZ_MANIFEST_BR);
+                const raw = readFileSync(process.env.BABYZ_MANIFEST_RAW);
+                assert.ok(body.length > 0 && body.length < raw.length);
+                assert.deepEqual(brotliDecompressSync(body), raw);
+              '
+              # Allow the same four minutes for the full house as the stock rebuild in browser-tests.yml.
+              docker exec "$READY_CONTAINER-browsers" timeout --kill-after=10s 4m python3 -m tests.babyz.check_built_house --url http://127.0.0.1:18080
             fi
-          done
-          if (( failed )); then exit 1; fi
-          docker rm -f "$READY_CONTAINER"
-          start_image -e PETZ_GAME_CHOOSER=false -e BABYZ_ENABLED=true
-          for route in /babyz /babyz/; do
+            if [[ "$CHECK_ODDBALLZ" == true ]]; then
+              timeout --kill-after=10s 3m "$READY_WORK/venv/bin/python" -m deploy.check_oddballz_image --url http://127.0.0.1:18080 --mode enabled
+              failed=0
+              for browser in chromium firefox; do
+                if ! docker exec "$READY_CONTAINER-browsers" timeout --kill-after=10s 3m python3 -m deploy.check_oddballz_image \
+                  --url http://127.0.0.1:18080 --mode enabled --browser-only --browser-name "$browser" --out "/out/oddballz-$browser"; then
+                  echo "::error::Oddballz gameplay failed in $browser"
+                  failed=1
+                fi
+              done
+              if (( failed )); then exit 1; fi
+            fi
+            docker rm -f "$READY_CONTAINER"
+          fi
+          start_image -e PETZ_GAME_CHOOSER=false
+          for route in /babyz /babyz/ /api/babyz/bundle/manifest.json; do
             test "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:18080$route")" = 404
           done
-          "$READY_WORK/venv/bin/python" -m deploy.check_oddballz_image --url http://127.0.0.1:18080 --mode disabled
+          if [[ "$CHECK_ODDBALLZ" == true ]]; then
+            "$READY_WORK/venv/bin/python" -m deploy.check_oddballz_image --url http://127.0.0.1:18080 --mode disabled
+          fi
           "$READY_WORK/venv/bin/python" deploy/smoke.py --url http://127.0.0.1:18080
       # Each browser reports independently against the same running image.
       - name: Verify the production game in iPhone WebKit
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && env.CHECK_PETZ == 'true' }}
         run: |
           docker exec -e PETZ_CHECK_WEBKIT=1 "$READY_CONTAINER-browsers" timeout --kill-after=10s 12m python3 -m tests.petz.check_browser_mobile_webkit --base-url http://127.0.0.1:18080 --out /out/browser-mobile-webkit
       - name: Verify the production game in Chromium worker
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && env.CHECK_PETZ == 'true' }}
         run: |
           docker exec "$READY_CONTAINER-browsers" python3 deploy/check_browser.py --url http://127.0.0.1:18080 --runtime worker --out /out/browser-worker
       - name: Verify the production game in Chromium main
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && env.CHECK_PETZ == 'true' }}
         run: |
           docker exec "$READY_CONTAINER-browsers" python3 deploy/check_browser.py --url http://127.0.0.1:18080 --runtime main --out /out/browser-main
       - name: Verify the production game in Firefox worker
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && env.CHECK_PETZ == 'true' }}
         run: |
           docker exec "$READY_CONTAINER-browsers" python3 deploy/check_browser.py --url http://127.0.0.1:18080 --runtime worker --browser firefox --out /out/browser-firefox-worker
       - name: Draw a test cat's and dog's pictures from the production game's bundle
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && env.CHECK_PET_PICTURE == 'true' }}
         run: |
           # The male cat and the male dog, built by role through the port's adoption and laid out as the rehoming store
           # keeps its pets (server/petz/rehoming.py): available/<ID>.<hash>.<hash>.pet, readable by the renderer's user.
@@ -318,10 +456,14 @@ jobs:
           store="$READY_WORK/rehoming"
           mkdir -p "$store/available" "$store/claimed"
           node --input-type=module - "$READY_WORK/pets.json" "$store/available" <<'JS'
-          import {readFileSync,copyFileSync} from 'node:fs';
+          import {readFileSync, copyFileSync} from 'node:fs';
           import {join} from 'node:path';
-          const [list,folder]=process.argv.slice(2),pets=JSON.parse(readFileSync(list,'utf8').trim().split('\n').at(-1));
-          pets.forEach((pet,index)=>copyFileSync(pet.file,join(folder,`${String(index+1).padStart(24,'0')}.${'0'.repeat(32)}.${'0'.repeat(32)}.pet`)));
+          const [list, folder] = process.argv.slice(2);
+          const pets = JSON.parse(readFileSync(list, 'utf8').trim().split('\n').at(-1));
+          pets.forEach((pet, index) => copyFileSync(
+            pet.file,
+            join(folder, `${String(index + 1).padStart(24, '0')}.${'0'.repeat(32)}.${'0'.repeat(32)}.pet`),
+          ));
           JS
           chmod -R a+rX "$store"
           # The service as deployed: a read-only root, the store read only, the pictures on a volume of their own.
@@ -350,23 +492,37 @@ jobs:
           (( fresh ))
           # Each set keeps to the contract the bot reads: set.json's shape and limits, every file it names of its size,
           # a PNG still and GIF animations of the set's size, the skeleton's default clip first; and the heartbeat.
-          docker run --rm --network none --read-only --mount "type=volume,source=$READY_CONTAINER-pictures,target=/pictures,readonly" \
-            --entrypoint node "$PICTURE_IMAGE" --input-type=module -e "
-          import {readFileSync,statSync,existsSync} from 'node:fs';
+          docker run --rm -i --network none --read-only \
+            --mount "type=volume,source=$READY_CONTAINER-pictures,target=/pictures,readonly" \
+            --entrypoint node "$PICTURE_IMAGE" --input-type=module <<'JS'
+          import {readFileSync, statSync, existsSync} from 'node:fs';
           import {contractValid} from '/app/tools/petz/pet_picture/service.mjs';
           import {SET} from '/app/tools/petz/pet_picture/set.mjs';
-          if(!existsSync('/pictures/.heartbeat'))throw Error('no heartbeat');
-          for(const [id,clip] of [['000000000000000000000001',91],['000000000000000000000002',427]]){
-           const dir='/pictures/'+id,set=JSON.parse(readFileSync(dir+'/set.json','utf8'));
-           if(!contractValid(set,SET)||!set.animations.length||set.animations[0].clip!==clip)throw Error(id+': '+JSON.stringify(set));
-           for(const item of [set.still,...set.animations]){
-            const bytes=readFileSync(dir+'/'+item.file),view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
-            const size=item.file.endsWith('.png')?[view.getUint32(16),view.getUint32(20)]:[view.getUint16(6,true),view.getUint16(8,true)];
-            const kind=item.file.endsWith('.png')?bytes.subarray(0,16).equals(Buffer.from('89504e470d0a1a0a0000000d49484452','hex')):bytes.subarray(0,6).toString()==='GIF89a';
-            if(!kind||statSync(dir+'/'+item.file).size!==item.bytes||size[0]!==item.width||size[1]!==item.height)throw Error(id+': '+item.file);
-           }
-           console.log(id,set.animations.length,'animations',set.animations.map(item=>item.clip).join(' '));
-          }"
+          if (!existsSync('/pictures/.heartbeat')) throw Error('no heartbeat');
+          for (const [id, clip] of [['000000000000000000000001', 91], ['000000000000000000000002', 427]]) {
+            const dir = '/pictures/' + id;
+            const set = JSON.parse(readFileSync(dir + '/set.json', 'utf8'));
+            if (!contractValid(set, SET) || !set.animations.length || set.animations[0].clip !== clip) {
+              throw Error(id + ': ' + JSON.stringify(set));
+            }
+            for (const item of [set.still, ...set.animations]) {
+              const bytes = readFileSync(dir + '/' + item.file);
+              const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+              const size = item.file.endsWith('.png')
+                ? [view.getUint32(16), view.getUint32(20)]
+                : [view.getUint16(6, true), view.getUint16(8, true)];
+              const kind = item.file.endsWith('.png')
+                ? bytes.subarray(0, 16).equals(Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex'))
+                : bytes.subarray(0, 6).toString() === 'GIF89a';
+              if (!kind || statSync(dir + '/' + item.file).size !== item.bytes || size[0] !== item.width || size[1] !== item.height) {
+                throw Error(id + ': ' + item.file);
+              }
+            }
+            console.log(id, set.animations.length, 'animations', set.animations.map(item => item.clip).join(' '));
+          }
+          JS
+
+      # --- 6. Trusted registry publication and cleanup ---
       - name: Publish validated tags
         id: registry
         # No status function: the implied success() still requires every check above to pass, the pet picture
@@ -430,14 +586,5 @@ jobs:
           docker image rm "$READY_IMAGE-runtime" 2>/dev/null || true
           docker image rm "$PICTURE_IMAGE" 2>/dev/null || true
           docker logout ghcr.io || true
-          python - <<'PY'
-          import os, shutil
-          from pathlib import Path
-          value = os.environ.get('READY_WORK')
-          if value:
-              work, parent = Path(value), Path(os.environ['RUNNER_TEMP']).resolve()
-              if work.is_symlink() or work.resolve().parent != parent or not work.name.startswith('petz-ready-'):
-                  raise SystemExit('Refusing cleanup outside this run temporary directory')
-              shutil.rmtree(work)
-          PY
+          python -m tools.shared.ci_cleanup_temp --env READY_WORK --prefix petz-ready-
       # Prepared assets, player data, container exports and logs are never workflow artifacts.

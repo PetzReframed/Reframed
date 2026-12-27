@@ -163,7 +163,7 @@ export function createBrowserFrameProducer({canvasFor,readRgba=null,snapshot,sen
      const current=poses.current(actor);
      if(!current?.native||!poses.sameBitmap(current.destination,offset.source))continue;
      if(!current.scenePose){
-      if(!current.local||localUsed>=localLimit)continue;
+      if(!current.local||localUsed>=localLimit||poses.stationary?.(actor))continue;
      }else if(stationaryScenePose(current.scenePose))continue;
      const dx=offset.dx+current.ox,dy=offset.dy+current.oy;
      const item={actor,current,dx,dy,displayDx:offset.dx,displayDy:offset.dy,x:current.left+dx-24,y:current.top+dy-24,width:current.width+48,height:current.height+48};

@@ -181,11 +181,21 @@ test('each game reads its own changelog: Oddballz\'s address and files are not P
  for(const name of ['parseIntroChangelog','loadIntroChangelog','createIntroWelcomeExtension','introHelpLayout','introWelcomeSizeLayout','introLogoLayout','INTRO_CHANGE_MARKS','INTRO_DISCORD_URL','INTRO_GAMES_URL'])
   assert.equal(petzIntro[name],shared[name],name);
  // The shipped Oddballz files: valid days in Oddballz's own folder, shown without a warning.
- const folder=new URL('web/oddballz/content/changelog/',root),files=readdirSync(folder).sort().reverse();
- assert.ok(files.length>0);for(const name of files)assert.match(name,/^\d{4}-\d{2}-\d{2}\.json$/);
- const entries=files.map(name=>({date:name.slice(0,-5),...JSON.parse(readFileSync(new URL(name,folder),'utf8'))}));
+ const changelogName=/^(\d{4}-\d{2}-\d{2})(?:-pr-([1-9]\d*))?\.json$/;
+ const folder=new URL('web/oddballz/content/changelog/',root),files=readdirSync(folder).filter(name=>name.endsWith('.json'));
+ assert.ok(files.length>0);
+ const byDate=new Map();
+ for(const name of files){
+  const match=changelogName.exec(name);assert.ok(match,name);
+  const [,date,pr]=match,{changes}=JSON.parse(readFileSync(new URL(name,folder),'utf8'));
+  if(!byDate.has(date))byDate.set(date,[]);
+  byDate.get(date).push({pr:pr?Number(pr):0,hasPr:Boolean(pr),changes});
+ }
+ const entries=[...byDate.entries()].sort(([a],[b])=>b.localeCompare(a)).map(([date,parts])=>({
+  date,changes:parts.sort((a,b)=>Number(a.hasPr)-Number(b.hasPr)||a.pr-b.pr).flatMap(part=>part.changes)
+ }));
  const shown=parseIntroChangelog(JSON.stringify({entries}),reason=>assert.fail(reason),ODDBALLZ_CHANGELOG_ADDRESS);
- assert.deepEqual(shown.map(e=>e.date),files.map(name=>name.slice(0,-5)));
+ assert.deepEqual(shown.map(e=>e.date),entries.map(e=>e.date));
  for(const entry of shown)for(const change of entry.changes)assert.ok(INTRO_CHANGE_TYPES.includes(change.type)&&change.message.trim(),entry.date);
  const petz=readdirSync(new URL('web/content/changelog/',root)).filter(name=>name.endsWith('.json')).flatMap(name=>JSON.parse(readFileSync(new URL('web/content/changelog/'+name,root),'utf8')).changes.map(c=>c.message));
  assert.deepEqual(shown.flatMap(e=>e.changes.map(c=>c.message)).filter(message=>petz.includes(message)),[],'no Oddballz line is a Petz 5 line');

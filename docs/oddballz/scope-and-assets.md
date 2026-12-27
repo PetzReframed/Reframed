@@ -148,13 +148,13 @@ creature's checkpoint is merged into the rows the page last read or wrote, and t
 put directly; the transaction is asked to commit at once (`web/oddballz/storage.js`, `immediate`), because a
 request's success handler is a later task that a page being torn down never runs. The writes of one
 checkpoint share one transaction ("One checkpoint, one transaction" under
-[what Oddballz keeps between visits](page-and-storage.md#what-oddballz-keeps-between-visits)). Limits: such a write does not
+[what Oddballz keeps between visits](storage.md#what-oddballz-keeps-between-visits)). Limits: such a write does not
 see rows another tab stored since, and a guarded tray or Shelf retry (an unmoved Shelf, or a repeat of an attempt
 still pending) still reads first and is therefore not written by a page that is torn down.
 `tests/oddballz/oddballz-leave-checkpoint-storage.test.mjs` covers this against a model of IndexedDB on a leaving
 page.
 
-Adding an egg profile ([File → Local Files, Egg Profiles](page-and-storage.md#file--local-files)) requests the
+Adding an egg profile ([File → Local Files, Egg Profiles](storage.md#file--local-files)) requests the
 browser's leave warning while a confirmed write is pending; a successful commit or a failed attempt removes it,
 and a failed save can be tried again by adding the file again. The same folder's Download writes an egg's saved
 values as such a file.
@@ -181,10 +181,6 @@ values as such a file.
 
 ### Not yet verified
 
-- The hosted playpen check and the image check have not been run since the change to thirteen eggs in every
-  bundle; the touch gestures of the hosted check (a second finger lifted at the return funnel, Name
-  releasing the first finger's canvas capture, a tap on Cleanup where a menu and the Help's window overlap) have
-  passed only without a browser.
 - A physical touchscreen, audio playback on a device, Dynaroo's complete textured appearance in a browser, and a
   browser run with the complete original artwork for the food and Shelf tests.
 - **The background checkpoint on a phone.** To check it: on a later-day visit, start with a painted Walret of saved
@@ -220,7 +216,7 @@ and creature profiles are in `oddballz.game.v1`, by tray slot and code, and are 
 bundle is opened, the page looks for `oddballz.egg-packs.v1` without creating it and deletes it when every egg its
 packs name is hatchable in the served bundle; a pack of an egg the bundle does not ship leaves it alone, and Reset
 deletes it in any case (`removeOddballzInstalledEggPacks`, `tests/oddballz/oddballz-egg-pack-removal.test.mjs`). The
-page does not wait for this, and a failure of it is silent. This has not been run in a browser.
+page does not wait for this, and a failure of it is silent.
 
 **What was kept, for a later import of original `.esp` files in the browser** (fan-made eggs exist): the Python
 readers of the original files (`server/oddballz/downloads.py`, `cabinet.py`, `installshield.py`), the asset tool's
@@ -236,7 +232,7 @@ and `espinfo.inf` fields, which is not the removed manifest key).
 - Same repository, new Oddballz folders; no Petz 5 path, URL, database name or test command moves.
 - A game chooser page behind a deployment setting (on by default).
 - In scope beyond the core game: installing extra eggs.
-- Out of scope: roaming the whole desktop ("Fullscreen"), the screen saver, the Starter Kit maker. (The Shelf's Fullscreen button is the browser's full screen instead: see The Shelf's Fullscreen button under [The chooser and the Oddballz page](page-and-storage.md#the-chooser-and-the-oddballz-page). Its Create Starter Kit button is the menu bar's gear instead: see [The Shelf's gear](page-and-storage.md#the-shelfs-gear).)
+- Out of scope: roaming the whole desktop ("Fullscreen"), the screen saver, the Starter Kit maker. (The Shelf's Fullscreen button is the browser's full screen instead: see The Shelf's Fullscreen button under [The chooser and the Oddballz page](page-and-dialogs.md#the-chooser-and-the-oddballz-page). Its Create Starter Kit button is the menu bar's gear instead: see [The Shelf's gear](page-and-dialogs.md#the-shelfs-gear).)
 - Code only: the original program is read, never run.
 
 ## Where things are
@@ -254,7 +250,6 @@ and `espinfo.inf` fields, which is not the removed manifest key).
 | `tools/oddballz/assets/bundle.py` | `python -m tools.oddballz.assets bundle`: what the page loads, written from the tree |
 | `build/resources/oddballz/bundle/` | The bundle (generated, ignored by Git) |
 | `tools/oddballz/make_site_icons.py` | Writes `web/oddballz/icons/` from the game's icon in the tree, in the frame of Petz Reframed's site icon |
-| `tools/babyz/make_site_icons.py` | Writes `web/babyz/icons/`, the picture of Babyz's card on the game chooser, from the icon of `Babyz.exe` in the installation `BABYZ_GAME_DIR` names, with the functions of the Oddballz tool; the written files are the icon's tracked form, as Babyz has no tracked asset tree |
 
 ## The disk
 
@@ -340,9 +335,9 @@ Not imported; the index lists each with its size, SHA-256 and reason (`notImport
 
 ### Original Starter Kit creation
 
-The player releases Shelf button 3 or chooses **Create Starter Kit**. Shelf handler `1150:0e3c` issues command 5. The shell command dispatcher in `11b0:286e` calls `11b0:4717` to confirm and invokes `11b0:3e13` only on result 1. The program includes confirmation dialog 609 and strings 7025–7026. Resource 7850 formats `%s\startkit\setup.exe -f%s\StartKit\StartKit.ins`. The launcher calls WinExec with show mode 5 and handles return values below 32 as launch failures. The external InstallShield script owns media creation. The button's release itself (`1150:166f..16dd`) tells the creature event 12, leaves command 5 and plays a button click. The port makes no Starter Kits: on the page the button is the menu bar's gear, and command 5 shows or hides the bar ([The Shelf's gear](page-and-storage.md#the-shelfs-gear)).
+The player releases Shelf button 3 or chooses **Create Starter Kit**. Shelf handler `1150:0e3c` issues command 5. The shell command dispatcher in `11b0:286e` calls `11b0:4717` to confirm and invokes `11b0:3e13` only on result 1. The program includes confirmation dialog 609 and strings 7025–7026. Resource 7850 formats `%s\startkit\setup.exe -f%s\StartKit\StartKit.ins`. The launcher calls WinExec with show mode 5 and handles return values below 32 as launch failures. The external InstallShield script owns media creation. The button's release itself (`1150:166f..16dd`) tells the creature event 12, leaves command 5 and plays a button click. The port makes no Starter Kits: on the page the button is the menu bar's gear, and command 5 shows or hides the bar ([The Shelf's gear](page-and-dialogs.md#the-shelfs-gear)).
 
-The shipped 39,196-byte `StartKit/STARTKIT.INS` asks for two blank 1.44 MB floppy disks at offset `0x0943`. Its disk-one copy sequence names `Readme.txt`, `Setup.pkg`, `ODDZITRO.DLL`, `Setup.ins`, `~ins0762.lib`, `Setup.exe`, `MANIFEST.Z`, `SYSTEM.Z` and `ODDLINGZ.1` (offsets `0x0b02–0x0d99`). The second prompt is at `0x0dcd` and its copy sequence names `Oddlingz.2` at `0x0e99`. The original nested `STARTKIT.Z` contains two archive listings. `ODDLINGZ.LST` records nine members including the Walret egg, game libraries and both maker scripts. `SYSTEM.LST` records the Windows redistributables. The extraction inventory is retained under `local/oddballz/extract-STARTKIT.Z.json`.
+The shipped 39,196-byte `StartKit/STARTKIT.INS` asks for two blank 1.44 MB floppy disks at offset `0x0943`. Its disk-one copy sequence names `Readme.txt`, `Setup.pkg`, `ODDZITRO.DLL`, `Setup.ins`, `~ins0762.lib`, `Setup.exe`, `MANIFEST.Z`, `SYSTEM.Z` and `ODDLINGZ.1` (offsets `0x0b02–0x0d99`). The second prompt is at `0x0dcd` and its copy sequence names `Oddlingz.2` at `0x0e99`. The original nested `STARTKIT.Z` contains two archive listings. `ODDLINGZ.LST` records nine members including the Walret egg, game libraries and both maker scripts. `SYSTEM.LST` records the Windows redistributables.
 
 The retained UK installer CD contains all ten named output basenames. Its InstallShield 3 archives allow a closer comparison. A reader of InstallShield 3 archives (a scratch script, not committed) identifies the two members of the 1,070-byte `STARTKIT.Z` as `ODDLINGZ.LST` (837 bytes) and `SYSTEM.LST` (734 bytes). Both decompressed lists are byte-identical to their namesakes in the CD's `MANIFEST.Z`. All nine listed ODDLINGZ members match the corresponding CD archive entries by path, original size and compressed size. The CD volumes have one additional member, `StartKit/STARTKIT.Z` (1,070 bytes, compressed to 859), absent from the list. The CD's `SYSTEM.Z` matches all seven listed members by those three fields, with no additional member.
 
@@ -583,8 +578,7 @@ Measurements with the downloadable eggs before adding the re-release backgrounds
 six cabinets take about a quarter of a second), `verify` without them about five seconds. Result: 34 modules, 60
 plain files, 2,767 resources, 2 programs, 134 pictures, 43,041,593 rebuilt bytes, 76 disk files compared, 21 not
 imported, 6 cabinets and their 18 files compared; `identical`. A second `extract` rewrote no file (same paths,
-times and hashes). Before the downloadable eggs, `build` wrote 74 files, each equal to the copy an earlier,
-separate unpacking of the disk had made; `build` was not run again with the eggs (`verify` compared their bytes).
+times and hashes). Before the downloadable eggs, `build` wrote 74 files matching an independent unpacking of the disk.
 
 Before adding the extra backgrounds, every one of the tree's 2,830 files gave the same blob with and without Git's clean filter (`git hash-object`
 against `git hash-object --no-filters`, in a checkout with `core.autocrlf=true`), so the committed bytes are the

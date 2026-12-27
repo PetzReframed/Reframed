@@ -80,6 +80,8 @@ def high_chair_layer(game_dir: Path, *, reverse: bool = False) -> dict:
     # InitToyResources shows RestingA from the start (Babyz.exe VA 0x62bfcb-0x62c007).
     chair = frames[named_frame(frames, name, "RestingA")]
     layer = frame_layer("High Chair", chair, *centering_offset(chair, SECOND_CHAIR if reverse else HIGH_CHAIR))
+    if {"GrabbedA", "DroppedA"} <= {frame["name"] for frame in frames}:
+        layer["chair_frames"] = frames
     trays = toy_filmstrip(game_dir, "High Chair", "HIGHCHAIR_TRAY_X1")
     resting = named_frame(trays, "HIGHCHAIR_TRAY_X1", "RestingARev" if reverse else "RestingA")
     tray = trays[resting]

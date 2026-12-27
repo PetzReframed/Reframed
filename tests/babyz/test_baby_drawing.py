@@ -46,7 +46,7 @@ MASTER = b"""[Default Scales]
 [Project Ball]
 0, 12, 50
 """
-# Added ball 13 is in group 1 and 14 is textured, so neither is drawn, 15 is omitted and 16 hangs from the hand. The
+# Added ball 13 is in group 1, 14 lacks its bitmap, 15 is omitted and 16 hangs from the hand. The
 # lines: under their balls, over them by BABYMASTER's order, to the omitted ball, to an iris, in an outline mode that
 # draws nothing, to the hand's added ball in its color, to the group-1 ball, and from the right eye to the mouth over
 # the eye's iris. The faces: the mouth, one with an omitted corner and one with an added ball for a corner.
@@ -246,14 +246,15 @@ class AuthoredBabyDrawingTests(unittest.TestCase):
         # The hand moved by CU's [Move] in its own frame and ball 12 projected.
         self.assertEqual(model["frames"]["0"]["frame"][10:],
                          [[-52, 16, -8, 0, 0, 64], [40, 20, 0, 0, 0, 0], [30, 44, 10, 0, 0, 0]])
-        # The added balls of group 0 have a place, the textured one that no frame draws and the omitted one among them.
+        # Both the ball without a bitmap and the omitted ball retain their attachment points.
         self.assertEqual(model["attached"], {"14": [1, -4, 8, 10], "15": [1, 0, 0, 0], "16": [10, 10, 0, -2]})
         self.assertEqual((model["baseBallCount"], model["addedGroups"], model["tears"]), (13, [1, 0, 0, 0], []))
         records = all_records(model, 0)
         # The omitted one lies at its parent, and the hand's is turned by the hand's frame words.
         self.assertEqual(records[13:], [None, [-4, -24, 10, 0, 0, 0], [0, -32, 0, 0, 0, 0], [-52, 6, -10, 0, 0, 64]])
         self.assertEqual([(ball["diameter"], ball["shown"]) for ball in model["balls"][10:]],
-                         [(14, True), (10, False), (16, True), (0, False), (0, False), (50, False), (12, True)])
+                         [(14, True), (10, False), (16, True), (0, False), (20, True), (50, False), (12, True)])
+        self.assertEqual((model["balls"][14]["fill"], model["balls"][14]["texture"]), (150, None))
         self.assertEqual(model["balls"][16], {"diameter": 12, "shown": True, "fill": 47, "outline": -1,
                                               "outlineColor": 244, "fuzz": 0, "texture": None})
         # The line in outline mode 2 draws nothing and is left out. The drawing leaves out the line to the iris.
@@ -268,7 +269,7 @@ class AuthoredBabyDrawingTests(unittest.TestCase):
         # The after-tilt of the unturned baby, -13 as BABYMASTER names no facer, turns its top toward the viewer: the
         # hand now lies deeper than the head, and the lower mouth corners deeper than the eyes.
         self.assertEqual(model["actorTilt"], {"base": -7, "referenceBall": -1})
-        self.assertEqual([hit[0] for hit in prepared["hits"]], [0, 12, 10, 16, 1, 8, 9, 2, 3, 6, 7, 4, 5])
+        self.assertEqual([hit[0] for hit in prepared["hits"]], [0, 12, 14, 10, 16, 1, 8, 9, 2, 3, 6, 7, 4, 5])
         self.assertIsNotNone(group.find("*[@data-face='0']"))
         # The right iris sits one pixel right of its eye's center, the left one is held two pixels out, and the line
         # from the right eye to the mouth hides part of the right iris.

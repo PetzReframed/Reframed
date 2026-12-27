@@ -971,7 +971,7 @@ class NurseryInventoryTests(unittest.TestCase):
                 if chair:
                     # Actions 435, 433, 466, 62, 651, 467 and 442 take rows 9 to 15. TO_END is the fixture's
                     # one-slot soundPlay1 here.
-                    scripts.extend([[START, 1, END], [START, 2, END], [START, TO_START, 24, 0, END],
+                    scripts.extend([[START, SEQUENCE, 0, 2, END], [START, 2, END], [START, TO_START, 24, 0, END],
                                     [START, 1, TO_END, 2395, 2, END], [START, 0, END], [START, 1, END],
                                     [START, SEQUENCE, 2, 1, END]])
         master = script_fixture(scripts)
@@ -1070,8 +1070,8 @@ class NurseryInventoryTests(unittest.TestCase):
         self.assertTrue(all(g.get("data-pickup-sequence") == "held-repickup-" for g in loops))
         self.assertEqual([g.get("id") for g in defs[-4:]], [f"held-repickup-{i}" for i in range(4)])
         self.assertTrue(all(g.get("data-pickup-sequence") == "held-repickup-" for g in defs[-4:]))
-        self.assertTrue(all(g.get("data-pickup-sequence") is None for g in defs
-                            if g.get("id").startswith("held-reference-")))
+        self.assertEqual([g.get("data-pickup-sequence") for g in defs if g.get("id").startswith("held-reference-")],
+                         ["held-reference-"] + ["held-repickup-"] * 3)
         default = entry_pose_view(self.root, colors, 0, 0, 0, room_pose=True, interactive=True)
         self.assertIn('data-pickup-sequence="held-reference-"', default)
         self.assertNotIn('id="held-repickup-', default)
@@ -1095,13 +1095,14 @@ class NurseryInventoryTests(unittest.TestCase):
         chair = [g for g in defs if g.get("id").startswith(("chair-", "suckle-"))]
         # A frame in script state 42 is lifted with action 442, one in state 16 or 6 with action 17.
         self.assertEqual([(g.get("id"), g.get("data-states"), g.get("data-pickup-sequence")) for g in chair], [
-            ("chair-drop-0", "6,42", "chair-lift-"), ("chair-sit-0", "42,42", "chair-lift-"),
+            ("chair-drop-0", "6,42", "held-reference-"), ("chair-drop-1", None, "chair-lift-"),
+            ("chair-drop-2", None, "chair-lift-"), ("chair-sit-0", "42,42", "chair-lift-"),
             ("suckle-start-0", "42,16", "held-reference-"), ("suckle-a-0", "16,16", "held-reference-"),
             ("suckle-a-1", None, "held-reference-"), ("suckle-b-0", "16,16", "held-reference-"),
             ("suckle-end-0", "16,42", "chair-lift-"), ("chair-lift-0", "42,6", "held-reference-"),
             ("chair-lift-1", None, "held-reference-")])
-        self.assertEqual([g.get("data-cue-mask") for g in chair], [None, None, str(1 << 24)] + [None] * 6)
-        self.assertEqual([g.get("data-sound") for g in chair], [None] * 4 + ["2395"] + [None] * 4)
+        self.assertEqual([g.get("data-cue-mask") for g in chair], [None] * 4 + [str(1 << 24)] + [None] * 6)
+        self.assertEqual([g.get("data-sound") for g in chair], [None] * 6 + ["2395"] + [None] * 4)
         # The two-ball appearance has no added ball 123 to mark.
         self.assertTrue(all(g.get("data-suckle-ball") is None for g in chair))
         self.assertNotIn('id="chair-', entry_pose_view(self.root, colors, 0, 0, 0, room_pose=True, interactive=True))
@@ -1518,18 +1519,23 @@ class NurseryInventoryTests(unittest.TestCase):
 
     def test_default_attachment_group_draws_and_picks_only_active_unomitted_balls(self):
         self.write_entry_animation_fixture(held=True)
-        rows = [f"0 20 4 0 2 0 0 0 0 -1 16 8 {group} {texture} -1"
-                for group, texture in ((1, -1), (0, -1), (0, 1), (0, -1))]
-        # With two base balls, slot 1 becomes ball 3. Slot 3 (ball 5) is omitted.
-        cache = ("[Add Ball]\n" + "\n".join(rows) + "\n[Omissions]\n1\n5\n").encode()
-        colors = ["#112233", "#445566", "#abcdef"]
+        # Ball 2 belongs to group 1 and ball 5 is omitted. Ball 4 names a missing
+        # bitmap. CleanupTextureInfo clears its texture and keeps its fill (0x4b8811).
+        rows = [f"0 {x} 4 0 {color} 0 0 0 0 -1 16 8 {group} {texture} -1"
+                for x, color, group, texture in ((0, 2, 1, -1), (20, 2, 0, -1), (60, 10, 0, 0), (100, 2, 0, -1))]
+        cache = ("[Texture List]\n\\art\\missing.bmp 0\n[Add Ball]\n"
+                 + "\n".join(rows) + "\n[Omissions]\n1\n5\n").encode()
+        colors = [f"#{i:02x}0000" for i in range(11)]
         html = entry_pose_view(self.root, colors, 1, 2, 0, room_pose=True, interactive=True, saved_appearance=cache)
         defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + 7])
         self.assertTrue(any(frame.get("id").startswith("held-") for frame in defs))
         for frame in defs:
-            self.assertEqual(sorted(row[0] for row in json.loads(frame.get("data-hit-balls"))), [0, 3])
-            dot, = [node for node in frame.findall("*[@data-ball]") if set(raster(node).values()) == {colors[2]}]
-            self.assertEqual((dot.get("data-ball"), ball_circle(dot)[2]), ("3", 8))
+            self.assertEqual(sorted(row[0] for row in json.loads(frame.get("data-hit-balls"))), [0, 3, 4])
+            balls = {int(node.get("data-ball")): node for node in frame.findall("*[@data-ball]")}
+            self.assertEqual(set(balls), {0, 3, 4})
+            for index, color in ((3, 2), (4, 10)):
+                self.assertEqual(ball_circle(balls[index])[2], 8)
+                self.assertEqual(set(raster(balls[index]).values()), {colors[color]})
 
     def test_attachment_size_reference_uses_current_hidden_ball_before_clamping(self):
         self.write_entry_animation_fixture()

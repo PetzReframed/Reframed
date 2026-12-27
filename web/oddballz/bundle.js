@@ -68,11 +68,12 @@ export function checkOddballzManifest(manifest){
   if(row.packet===undefined){if(row.file!==row.sha256+'.bin')fail();}
   else{
    const packet=typeof row.packet==='string'&&Object.hasOwn(packets,row.packet)?packets[row.packet]:fail();
-   if(row.file!==undefined||row.sound!==undefined||row.voice!==undefined||!Number.isInteger(row.offset)||row.offset<0||row.offset+row.size>(packet.bytes??packet.size))fail();
+   if(row.file!==undefined||row.sound!==undefined||row.animations!==undefined||row.voice!==undefined||!Number.isInteger(row.offset)||row.offset<0||row.offset+row.size>(packet.bytes??packet.size))fail();
   }
   if(row.picture!==undefined&&!sized(row.picture)||row.frames!==undefined&&!(sized(row.frames)&&row.picture)||row.sound!==undefined&&!(sized(row.sound)&&!row.picture)
-   ||row.resource!==undefined&&!(sized(row.resource)&&row.resource.size<=(row.sound??row).size))fail();
-  if(row.parts!==undefined&&!(Array.isArray(row.parts)&&row.parts.length>0&&row.parts.length<=1200&&row.parts.every(sized)&&row.parts.reduce((total,part)=>total+part.size,0)===row.size))fail();
+   ||row.animations!==undefined&&!(sized(row.animations)&&!row.picture&&!row.sound&&!row.voice)
+   ||row.resource!==undefined&&!(sized(row.resource)&&row.resource.size<=(row.sound??row.animations??row).size))fail();
+  if(row.parts!==undefined&&!(Array.isArray(row.parts)&&row.parts.length>0&&row.parts.length<=1200&&row.parts.every(sized)&&row.parts.reduce((total,part)=>total+part.size,0)===(row.animations??row).size))fail();
  }
  for(const egg of manifest.eggs)if(typeof egg?.code!=='string'||!/^[A-Z0-9]{1,8}$/.test(egg.code)||typeof egg.name!=='string'||!Number.isInteger(egg.tray)||!Number.isInteger(egg.slot)||egg.tray<1||egg.slot<1||egg.slot>12
   ||egg.sourceModule!==undefined&&!(typeof egg.sourceModule==='string'&&MODULE.test(egg.sourceModule)))fail();
@@ -187,6 +188,12 @@ export async function openOddballzBundle({fetch=globalThis.fetch,signal,onProgre
     let rebuilt=null;try{rebuilt=unpackBrowserSound(raw.bytes,{verify:false});}catch(error){if(!error?.reason)throw error;}
     return await checked(rebuilt,item.sound,name+' (rebuilt)',true);
    }
+   if(item.animations){
+    let rebuilt=null;
+    try{rebuilt=await rebuildNativeApplicationJxl(raw.bytes,item.animations.size,keeper,request);}
+    catch(error){checkLifetime();if(!error?.reason)throw error;}
+    return await checked(rebuilt,item.animations,name+' (rebuilt)',true);
+   }
    return raw;
   }finally{
    if(waiting.length)waiting.shift()();
@@ -215,7 +222,7 @@ export async function openOddballzBundle({fetch=globalThis.fetch,signal,onProgre
    const whole=await packetBytes(item.packet);checkLifetime();
    return checked(whole.slice(item.offset,item.offset+item.size),item,name,true);
   }
-  const rebuilt=item.picture??item.sound,key=item.file+':'+item.size+(rebuilt?':'+rebuilt.sha256+':'+rebuilt.size:'');
+  const rebuilt=item.picture??item.sound??item.animations,key=item.file+':'+item.size+(rebuilt?':'+rebuilt.sha256+':'+rebuilt.size:'');
   const existing=pendingFiles.get(key);
   if(existing){const {bytes,digest}=await existing;return {bytes:new Uint8Array(bytes),digest};}
   const pending=readFile(name,item);
@@ -241,7 +248,7 @@ export async function namedResource(bundle,key,type,name,path,module='common/bas
  return checkedOriginalResource(bundle,key,padded);
 }
 async function checkedOriginalResource(bundle,key,padded){
- const item=bundle.manifest.files[key],size=sized(item?.sound)?item.sound.size:item?.size; //what the item gives: a sound's rebuilt file
+ const item=bundle.manifest.files[key],size=sized(item?.sound)?item.sound.size:sized(item?.animations)?item.animations.size:item?.size; //what the item gives: a sound's or animation set's rebuilt file
  if(!sized(item?.resource)||item.resource.size>size)throw Error(`The resource ${key} has no valid original record.`);
  const {bytes,digest}=await readBundleFile(bundle,key);
  const r=item.resource,raw=bytes.subarray(0,r.size);

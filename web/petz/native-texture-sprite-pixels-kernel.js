@@ -30,8 +30,9 @@ function privateRunBytes(bytes){
   !Object.hasOwn(bytes,'length')&&!Object.hasOwn(bytes,'buffer')&&
   bytes.buffer instanceof ArrayBuffer&&!bytes.buffer.resizable;
 }
+const SPRITE_FIELD8=Object.freeze(['field8']);
 function steady(sprite,destination){
- if(!nativeHeapRecordHasDirectFields(sprite,['field8']))return false;
+ if(!nativeHeapRecordHasDirectFields(sprite,SPRITE_FIELD8))return false;
  const span=nativeRuntimeSpan(sprite);
  return span!==null&&span.bytes.buffer!==destination.buffer;
 }
@@ -174,7 +175,7 @@ export function runNativeTextureSpriteKernel(views,sprite,descriptors,descriptor
      copyNativeTextureBytes(destination.subarray(d),source.subarray(s),size);
     }
     sourceOffset=(s+size)|0;destinationOffset=(d+size)|0;
-   }else if(count>=8&&Number.isInteger(sourceOffset)&&Number.isInteger(destinationOffset)&&sourceOffset>=0&&sourceOffset+count*3<=source.length&&destinationOffset>=0&&
+   }else if(count>=2&&Number.isInteger(sourceOffset)&&Number.isInteger(destinationOffset)&&sourceOffset>=0&&sourceOffset+count*3<=source.length&&destinationOffset>=0&&
      destinationOffset+count*3<=Math.min(destination.length,0x7fffffff)&&privateRunBytes(source)&&privateRunBytes(destination)&&
      source.buffer!==destination.buffer&&!Object.hasOwn(source,'byteOffset')&&!Object.hasOwn(source,'byteLength')&&
      !Object.hasOwn(destination,'byteOffset')&&!Object.hasOwn(destination,'byteLength')){
@@ -208,7 +209,7 @@ export function runNativeTextureSpriteKernel(views,sprite,descriptors,descriptor
      if(destinationOffset<0||destinationOffset>=destination.length)fail(ACCESS);
      old=destination[destinationOffset];
     }
-    destination[destinationOffset]=Math.trunc((operation===1?value+old*2:old+value*2)/3);
+    destination[destinationOffset]=Math.imul(operation===1?value+old*2:old+value*2,0x5556)>>>16;
     destinationOffset=(destinationOffset+1)|0;
    }
   }else if(control&128){

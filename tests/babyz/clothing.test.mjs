@@ -96,6 +96,9 @@ test("an added garment brings balls and lines of its own, fitted to the ball it 
   assert.deepEqual([grown.attached[4], grown.balls[4].diameter, grown.balls[1].diameter], [[1, 7, -9, 4], 25, 42]);
   form.clothing.garments.Shirt.balls[0][5] = 1;
   assert.deepEqual(form, before);
+  // The combined factor .7 * 1.25 gives 10.5 exactly. Scaling 12 by .7 first loses the half.
+  form.clothing.garments.Hat = {...hat, size: 14, scales: [.5, .7, 8]};
+  assert.equal(dressedForm(form, ["Hat"]).balls[4].diameter, 11);
 });
 
 test("a garment goes on only over the kinds it can be worn with", () => {
@@ -297,6 +300,26 @@ test("a press where a hat and glasses overlap takes off the one drawn in front a
   assert.equal(ask({take: press()}).taken, "Glasses");
 });
 
+test("a hat drawn in the hand combines depth swing with roll around its center", () => {
+  const {form, start, listeners} = clothingPage();
+  // Two visible balls at different depths make the pitch visible even after centering the drawing.
+  form.clothing.garments.Hat.added.push([-8, 7, -15, 10, 80, 53, 0, -1, -1]);
+  start();
+  const pictures = [];
+  for (const rotationYZ of [0, 16]) {
+    const detail = {garment: "Hat", roll: -5, rotationYZ};
+    listeners["babyz-garment-frame"]({detail});
+    const picture = drawBallModel({...garmentModel(form, "Hat"), roll: -5, rotationYZ});
+    const [x, y] = [-(picture.width >> 1), -(picture.height >> 1)];
+    assert.equal(detail.frame.attributes["data-hold"], "0,0");
+    assert.equal(detail.frame.innerHTML,
+      `<rect x="${x}" y="${y}" width="${picture.width}" height="${picture.height}" fill="none"/>` +
+      pictureMarkup(picture, {dx: x - picture.bounds[0], dy: y - picture.bounds[1]}));
+    pictures.push(detail.frame.innerHTML);
+  }
+  assert.notEqual(pictures[0], pictures[1]);
+});
+
 test("the page draws the baby shown in the clothes it wears as they change, and answers about them", () => {
   const {form, start, place, listeners, changes, ask, group} = clothingPage();
   start();
@@ -374,6 +397,26 @@ test("the page draws the baby shown in the clothes it wears as they change, and 
   check("entry-reference-0", 10, ["Jumper"]);
   assert.deepEqual(ask({take: 1, table: false}).state.worn, ["Socks", "Other Diaper"]);
   check("entry-reference-0", 10, ["Socks", "Other Diaper"]);
+});
+
+test("a continuing visit in the Clothes Closet keeps a bubble suit or undressed bath state, while a new visit diapers", () => {
+  const {form, start, ask} = clothingPage();
+  form.clothing.garments["White Diaper"] = garment(1, [1]);
+  start({worn: ["Bubble Pants Center"], diaper: "White Diaper", socks: ""},
+        {continuingVisit: "true", room: "Clothes Closet"});
+  assert.deepEqual(ask({}).state.worn, ["Bubble Pants Center"]);
+  assert.equal(ask({}).suited, true);
+  start({worn: [], diaper: "White Diaper", socks: ""},
+        {continuingVisit: "true", room: "Clothes Closet"});
+  assert.deepEqual(ask({}).state.worn, []);
+  assert.equal(ask({}).diapered, false);
+  // Leaving for another room or starting a fresh visit still removes the suit and puts on a diaper.
+  start({worn: ["Bubble Pants Center"], diaper: "White Diaper", socks: ""},
+        {continuingVisit: "true", room: "Kitchen"});
+  assert.deepEqual(ask({}).state.worn, ["White Diaper"]);
+  start({worn: ["Bubble Pants Center"], diaper: "White Diaper", socks: ""},
+        {continuingVisit: "false", room: "Clothes Closet"});
+  assert.deepEqual(ask({}).state.worn, ["White Diaper"]);
 });
 
 test("a garment in the hand keeps its own size and place, and its balls take the third color of their ramps", () => {

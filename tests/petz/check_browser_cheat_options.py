@@ -28,7 +28,7 @@ from tests.petz.check_browser_native_pet_portrait import LIVE, STORED, PALETTE4,
 ROOT=Path(__file__).parents[2]
 CHEATS='R=>R.cheatOptions.snapshot()'
 CASE_DETAILS=r"""async R=>{const {nativeLoadInfoRows}=await import('/petz/native-breed-load-info.js'),w=R.owners.world,s=w.global66ab54.execution,text=b=>String.fromCharCode(...b).split('\0')[0],read=row=>({path:text(row.field202),id:row.field0&65535,selector:row.field308}),rows=Array.from({length:s.field3dcc},(_,i)=>read(nativeLoadInfoRows(s.field3dc8)[i])),paths=new Set(rows.map(r=>r.path)),catalog=[];for(let i=0;i<w.global66a34c;i++){const row=nativeLoadInfoRows(w.global66a348)[i];if((row.field314&2)&&((row.field0<<16)>>16)<15000&&paths.has(text(row.field202)))catalog.push(read(row));}return{rows,catalog};}"""
-GROWTH='Age / Growth (0\u2013100)'
+GROWTH='Age / Growth (6\u2013100)'
 TRAITS=r"""async R=>{const {nativePetzInfoTraits}=await import('/petz/native-petz-info-storage.js'),{manager}=R.owners,a=manager.actors.slice(0,manager.actorCount).find(a=>a&&""" + IS_CAT + r"""(a)&&!(a.execution.field39a8&0x200));if(!a)return null;const s=a.execution,rows=nativePetzInfoTraits(s.field4b64.field9b0.field0);return{traits:Array.from({length:9},(_,i)=>rows[i].field4),growth:s.field3e44,tick:R.snapshot().tick};}"""
 READ_SAVED=(r"""async R=>{
  const [{openBrowserNativePetStorage},{createNativePetSaveDeserialization},{createNativePetSaveInput,nativePetSaveInputHostServices},{constructNativePetzInfo},{createNativePetzInfoDestruction},{nativePetzInfoTraits}]=await Promise.all([import('/petz/browser-native-pet-storage.js'),import('/petz/native-pet-save-deserialization.js'),import('/petz/native-pet-save-input.js'),import('/petz/native-petz-info-construction.js'),import('/petz/native-petz-info-destruction.js'),import('/petz/native-petz-info-storage.js')]);
@@ -70,19 +70,28 @@ def run(browser,origin,runtime):
         def apply(node,label):
             node.get_by_role('button',name=label,exact=True).click();tool_ready(node)
 
-        initial=native(page,CHEATS);before_case=native(page,CASE);assert initial['ready'] and initial['pets']==[],initial
+        initial_all=native(page,CHEATS);assert initial_all['ready'] and initial_all['pets']==[],initial_all
         cheat=open_toy_case(page)
         assert cheat.locator('.nd-caption').inner_text()=='Toy Case'
         assert cheat.get_by_role('tab',include_hidden=True).count()==0
         assert cheat.get_by_role('group',name='Toy Case',exact=True).is_visible()
+        always=cheat.get_by_role('checkbox',name='Always unlock all Toyz',exact=True)
         keep=cheat.get_by_role('checkbox',name='Always keep default Toyz unlocked',exact=True)
-        assert keep.is_checked() and initial['inventory']['keepDefaults']
+        toy=cheat.get_by_label('Toy',exact=True)
+        assert always.is_checked() and initial_all['inventory']['unlockAll']
+        assert initial_all['inventory']['toys']['available']==initial_all['inventory']['toys']['total']
+        assert keep.is_checked() and initial_all['inventory']['keepDefaults']
+        assert toy.is_disabled() and keep.is_disabled()
+        for label in ('Unlock','Unlock All','Lock All'):
+            assert cheat.get_by_role('button',name=label,exact=True).is_disabled()
         for label in ('Neglect...','Restore'):
             assert cheat.get_by_role('button',name=label,exact=True,include_hidden=True).count()==0
         for label in ('Hosts','Room Items','Room Access','Pregnancy','Pet','Pets Out','Cannot Be Undone','Pets That Left'):
             assert cheat.get_by_role('group',name=label,exact=True,include_hidden=True).count()==0
+        always.uncheck();tool_ready(cheat)
+        assert not always.is_checked() and not toy.is_disabled() and not keep.is_disabled()
+        initial=native(page,CHEATS);before_case=native(page,CASE)
         # Choose by the visible lock state so catalog additions and ordering do not matter.
-        toy=cheat.get_by_label('Toy',exact=True)
         locked=toy.locator('option').filter(has_text='(Locked)').first
         toy_id=locked.get_attribute('value')
         assert toy_id and not toy.input_value()

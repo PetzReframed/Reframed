@@ -58,6 +58,9 @@ test('an Oddballz backup is refused with the catalog\'s sentence before anything
  assert.equal(await refusal({}),createBrowserI18n().t('restore.reason.otherGame'));
  assert.equal(await refusal({i18n:createBrowserI18n({messages:{'restore.reason.otherGame':'<b>Another game’s backup.</b>'}})}),'<b>Another game’s backup.</b>');
  assert.equal(await refusal({i18n:createBrowserI18n({messages:{'restore.reason.noRoom':'No room.'}})}),createBrowserI18n().t('restore.reason.otherGame'));
+ const babyz=archive({format:'babyz-player-backup',version:2},{});
+ assert.equal(await refusal({file:babyz}),'This is a Babyz Reframed backup. Open File > Restore in Babyz Reframed.');
+ assert.equal(await refusal({file:babyz}),createBrowserI18n().t('restore.reason.babyzBackup'));
 });
 
 // Restore's and Back Up's checks of an archive are refusals of the catalog (restore.check.*, backup.check.*): the

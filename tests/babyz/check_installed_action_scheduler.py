@@ -129,6 +129,18 @@ class InstalledActionSchedulerTests(unittest.TestCase):
                          [("mov", "al, byte ptr [edx + 0x20]"), ("push", "1"), ("call", "dword ptr [edx + 0x2c]"),
                           ("push", "3"), ("call", "dword ptr [edx + 0x5c]")])
 
+    def test_completed_landing_clears_even_a_close_character_before_resuming(self):
+        # The proximity scan can set the smart pointer at +0x47bc. Empty queue bit 0
+        # detaches it and clears the pointer's sprite (+0xc) before the resume gate.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x664), 0x53d930)
+        self.assertEqual(self.at(0x53ced9, 0x53cefb, 0x53d0be, 0x53d0c3, 0x53d0d6, 0x53d0f4, 0x53d101),
+                         [("call", "dword ptr [eax + 0x664]"), ("add", "ecx, 0x47bc"), ("and", "eax, 1"),
+                          ("je", "0x53d198"), ("mov", "edx, dword ptr [ecx + 0x47c8]"),
+                          ("mov", "dword ptr [ebp - 0x94], 0"), ("add", "ecx, 0x47bc")])
+        self.assertEqual(self.at(0x53d14c, 0x53d152, 0x53d1a5, 0x53d1b3, 0x53d1be),
+                         [("mov", "edx, dword ptr [ebp - 0x94]"), ("mov", "dword ptr [ecx + 0xc], edx"),
+                          ("mov", "ecx, dword ptr [eax + 0x47c8]"), ("sete", "dl"), ("je", "0x53d1eb")])
+
     def test_resumed_processing_deletes_goals_marked_when_they_started(self):
         self.assertEqual(self.at(0x5acb47, 0x5acb52, 0x5acb54, 0x5acb5e, 0x5acb69),
                          [("mov", "dl, byte ptr [eax + ecx + 0x15c]"), ("push", "1"), ("push", "0"),

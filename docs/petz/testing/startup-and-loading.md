@@ -21,13 +21,13 @@ python -m tests.petz.check_browser_loading_indicator --runtime main --scenario p
 python -m tests.petz.check_browser_travel_paint_determinism --updates 60 --at 20
 ```
 
-`tests/petz/check_browser_loading_indicator.py` checks the indicator on the production page:
+`tests/petz/check_browser_loading_indicator.py` checks the startup loading picture and travel indicator on the production page:
 
-- the ring with every start-up text and with "Building Family Room…" during Go To travel, both gone afterwards;
+- the framed Reframed loading picture and progress bar through every start-up text, switching to the compact turning ring for "Building Family Room…" during Go To travel, both gone afterwards;
 - never shown when the deployment hides `toolbar.loading_indicator` (`tests/petz/test_runtime_config.py` checks the
   key's syntax);
 - gone when a page error stops the game while "Building …" shows, and when an aborted resource file stops loading;
-- the reduced-motion pulse.
+- the reduced-motion pulse on the indeterminate loading bar.
 
 With `--runtime main` the browser is traced (categories `viz` and `blink.user_timing`): the compositor keeps
 drawing frames during each long start-up step while the ring is shown and draws none during the same steps with the
@@ -793,5 +793,5 @@ rejection of errors and unexpected traffic during clean-up.
 The check passed in Edge on Windows on both runtimes against a local production back end behind a reverse proxy.
 That establishes start-up, continued updates, one Help dialog and native shutdown through the serving layer. It
 does not establish complete gameplay, Linux container permissions or TLS on a real domain; the
-[deployment workflow](../../setup/ci.md#approved-assets-deployment-check) runs the same check against the container,
+[container workflow](../../setup/ci.md#publishing-the-app-image) runs the same check against the container,
 and that result is recorded only from the hosted run.

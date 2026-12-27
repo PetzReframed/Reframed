@@ -7,6 +7,7 @@ import {createNativeHeapRecordViews,nativeHeapRecordHasDirectFields} from './nat
 //static global storage and its initialization byte belong to the caller.
 //Uses the shared CRT nextRandom(), exactly seven samples per8385 entries.
 //sqrt/asin use binary64, not an x87 extended precision emulator.
+const VECTOR_FIELD0=Object.freeze(['field0']);
 export function createNativeScreenSurface(world){
  const fail=n=>{throw new Error(`Native screen surface requires ${n}.`);};
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
@@ -105,7 +106,7 @@ export function createNativeScreenSurface(world){
   const pairs=[];
   for(let i=0;i<8;i++){
    const input=vector(source,i),output=vector(surface,i,0x2c);
-   if(!nativeHeapRecordHasDirectFields(input,['field0'])||!nativeHeapRecordHasDirectFields(output,['field0']))return false;
+   if(!nativeHeapRecordHasDirectFields(input,VECTOR_FIELD0)||!nativeHeapRecordHasDirectFields(output,VECTOR_FIELD0))return false;
    // A replaced, freed or unrecognised pointer goes through the checked loop
    // in row order, including all writes leading up to a possible failure.
    const sourceWord=sourceOwner.data.getUint32(sourceOwner.offset+i*12,true);

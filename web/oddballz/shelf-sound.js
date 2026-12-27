@@ -246,19 +246,20 @@ export async function loadOddballzShelfWaves(bundle){
 // sound table has the root ".", so its files are the Oddball's voice and the sounds it makes; the Pop Box plays from
 // \songs; every other file is the shelf's, a toy's or the food's). The single Wave slot has the master alone. What the
 // program admits, queues and stops is unchanged. backgroundMute (shared, optional) adds its stage before the output.
-// eggVoices (optional: Sound Options' "Mute Oddballz in their eggs", app.js createOddballzNoCreatureMute): a sound of
-// the Oddball kind that starts while the creature is in its egg (eggVoices.inEgg()) sounds through one more gain in
-// front of that kind's, which is 0 while the box is ticked and 1 otherwise. Those are the voices of the eggs in the
-// tray (10e0:0bea, cat-sound.js tickOddballzTrayVoices) and whatever else the creature's table sounds from inside its
-// egg. Every other kind, and every Oddball sound started while the creature is out, hatching or going back, never
-// passes that gain. The single Wave slot has no gains of its own: there an Oddball sound that would start in the egg
-// while the box is ticked is not sounded (the slot falls silent, as it does when a new sound takes it).
+// introVoices and eggVoices (optional: Sound Options' "Mute intro" and "Mute Oddballz in their eggs", app.js
+// createOddballzIntroMute and createOddballzNoCreatureMute): an Oddball sound that starts during the opening tray
+// greeting or while the Welcome window is open (introVoices.inIntro()) sounds through introVoices' own gain in front
+// of the Oddball kind's, and any later Oddball sound started while every creature is in its egg (eggVoices.inEgg())
+// sounds through eggVoices' own gain. Each gain is 0 while its box is ticked and 1 otherwise. Every other kind, and
+// every Oddball sound started while a creature is out, hatching or going back, never passes either gain. The single
+// Wave slot has no gains of its own: there an in-egg Oddball sound during the intro or during play is not sounded
+// while its own box is ticked (the slot falls silent, as it does when a new sound takes it).
 export const ODDBALLZ_SOUND_CHANNELS=Object.freeze([{id:'pets',key:'petsVolume',labelKey:'oddballz.sound.creatures'},
  {id:'effects',key:'effectsVolume'},{id:'music',key:'musicVolume'}].map(Object.freeze));
 const soundCategory=path=>path.startsWith('\\.\\')?'pets':/^\\songs\\/i.test(path)?'music':'effects';
-export function createOddballzPlaypenWaveOutput(win,{storage=null,backgroundMute=null,eggVoices=null}={}){
+export function createOddballzPlaypenWaveOutput(win,{storage=null,backgroundMute=null,introVoices=null,eggVoices=null}={}){
  const Audio=win?.AudioContext??win?.webkitAudioContext;
- let context=null,device=null,mixer=null,pending=null,disposed=false,levels=null,inEggGain=null;
+ let context=null,device=null,mixer=null,pending=null,disposed=false,levels=null,introGain=null,inEggGain=null;
  const kept={storage,key:'sound-output',channels:ODDBALLZ_SOUND_CHANNELS};
  // Before the browser gives a context, the levels are read and kept all the same: a context without sound stands in.
  const output=()=>levels??createBrowserSoundOutput({createGain:()=>({gain:{},connect(){},disconnect(){}}),destination:{}},kept);
@@ -277,11 +278,14 @@ export function createOddballzPlaypenWaveOutput(win,{storage=null,backgroundMute
     levels=storage?createBrowserSoundOutput(backgroundMute?backgroundMute.attach(context):context,kept):null;
     const sounding=levels?.context??context;
     device=createOddballzWaveDevice(sounding,{cacheSmallPcm:true});
+    introGain=levels&&introVoices?context.createGain():null;
+    if(introGain){introGain.gain.value=introVoices.enabled?0:1;introGain.connect(levels.destinationFor('pets'));introVoices.changed=()=>{if(introGain)introGain.gain.value=introVoices.enabled?0:1;};}
     inEggGain=levels&&eggVoices?context.createGain():null;
     if(inEggGain){inEggGain.gain.value=eggVoices.enabled?0:1;inEggGain.connect(levels.destinationFor('pets'));eggVoices.changed=()=>{if(inEggGain)inEggGain.gain.value=eggVoices.enabled?0:1;};}
+    const petsDestination=()=>introVoices?.inIntro()?introGain??levels.destinationFor('pets'):inEggGain&&eggVoices.inEgg()?inEggGain:levels.destinationFor('pets');
     mixer=createOddballzMixerDevice(sounding,levels?sample=>{
      const kind=sample.category??'effects';
-     return inEggGain&&kind==='pets'&&eggVoices.inEgg()?inEggGain:levels.destinationFor(kind);
+     return kind==='pets'?petsDestination():levels.destinationFor(kind);
     }:undefined);pending=null;
    }
    if(context.state==='running'||pending)return;
@@ -300,7 +304,7 @@ export function createOddballzPlaypenWaveOutput(win,{storage=null,backgroundMute
   }
   const closing=context;
   try{silence();}catch{/* A device already interrupted by the browser can no longer stop the source. */}
-  device=null;mixer=null;context=null;pending=null;levels=null;inEggGain=null;
+  device=null;mixer=null;context=null;pending=null;levels=null;introGain=null;inEggGain=null;
   if(closing&&closing.state!=='closed'){
    try{void closing.close().catch(()=>{});}catch{/* The stage can still finish closing. */}
   }
@@ -317,11 +321,14 @@ export function createOddballzPlaypenWaveOutput(win,{storage=null,backgroundMute
   // What the Sound Options panel reads and writes (shared/browser-options-panels.js), and the Pop Box panel's Music
   // volume with it: each hears the other's writes (createBrowserSoundLevels). null when the page has no sound.
   soundOptions:storage&&typeof Audio==='function'?createBrowserSoundLevels({snapshot:()=>output().snapshot(),apply:values=>output().setMaster(values)}):null,
-  // category: the kind of the file in the slot (resourcePlatform), for the egg voices' box alone.
+  // category: the kind of the file in the slot (resourcePlatform), for the intro and egg voices' boxes alone.
   playWave(bytes,flags,category){
    if(bytes===null){return device?device.playWave(null,flags):1;}
    if(!this.running)return 0;
-   if(inEggGain&&category==='pets'&&eggVoices.enabled&&eggVoices.inEgg())return device.playWave(null,0);
+   if(category==='pets'){
+    if(introGain&&introVoices.inIntro())return introVoices.enabled?device.playWave(null,0):device.playWave(bytes,flags);
+    if(inEggGain&&eggVoices.enabled&&eggVoices.inEgg())return device.playWave(null,0);
+   }
    return device.playWave(bytes,flags);
   },
   samplesPlaying:()=>mixer?mixer.samplesPlaying():0,

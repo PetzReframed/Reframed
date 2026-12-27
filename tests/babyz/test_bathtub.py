@@ -55,18 +55,21 @@ class BathTubTests(unittest.TestCase):
         self.assertEqual(attributes, ' data-bathtub="500,610" data-bathtub-slosh="2,3,1"'
                                      ' data-bathtub-rect="490,594,510,606"')
         self.assertNotIn("bathtub-drip", layer)
-        self.assertTrue(layer.startswith('<svg class="nursery-prop" aria-hidden="true" viewBox="0 0 1024 768"><defs>'
-                                         '<g id="bathtub-front" style="image-rendering:pixelated"><image '))
-        self.assertTrue(layer.endswith('</g></defs><use href="#bathtub-front"/></svg>'))
+        self.assertIn('<g id="bathtub-front" style="image-rendering:pixelated"><g id="bathtub-water"><image ', layer)
+        self.assertTrue(layer.endswith('</g></defs><g id="bathtub-rim"><use href="#bathtub-front"/></g></svg>'))
         self.assertIn('id="bathtub-audio">{}</script>', scripts)
         # Draw puts the first frame of the state's group 15 pixels below the tub's top-left, at (490, 609), and each
         # other frame as far left and up of it as the frame is wider and taller than the first: SloshSmall's second
         # frame 2 pixels each way, and SloshInMid's second 2 pixels back each way, as it is narrower and shorter. Only
         # the first SloshSmall frame shows.
         tags = Tags(layer).tags
+        back = next(attrs for tag, attrs in tags if tag == "g" and attrs.get("id") == "bathtub")
+        self.assertEqual((back["transform"], back["role"], back["data-unsaved"]), ("translate(490 594)", "button", ""))
+        self.assertIn("pointer-events:all", back["style"])
+        self.assertEqual([attrs.get("data-toy-frame") for tag, attrs in tags if tag == "image"][:1], ["Back"])
         placed = []
         for tag, attrs in tags:
-            if tag == "image":
+            if tag == "image" and "data-toy-frame" not in attrs:
                 dx, dy = map(int, re.fullmatch(r"translate\((\S+) (\S+)\)", attrs["transform"]).groups())
                 placed.append((attrs["id"], int(attrs["x"]) + dx, int(attrs["y"]) + dy, int(attrs["width"]),
                                int(attrs["height"]), attrs.get("display")))
@@ -77,12 +80,12 @@ class BathTubTests(unittest.TestCase):
                                   ("bathtub-slosh-1-2", 490, 609, 20, 10, "none"),
                                   ("bathtub-slosh-2-0", 490, 609, 16, 8, "none")])
         # Each frame is a picture of its own.
-        self.assertEqual(len({attrs["href"] for tag, attrs in tags if tag == "image"}), 6)
-        # The tub's layer now draws the back alone, so the room's image holds no front.
+        self.assertEqual(len({attrs["href"] for tag, attrs in tags if tag == "image"}), 7)
+        # Neither half leaves a copy on the floor when the hand moves the tub.
         indices = bytearray(1024 * 768)
         draw_layers(indices, 1024, 768, [tub])
         self.assertEqual([indices[y * 1024 + x] for x, y in ((490, 594), (509, 605), (490, 609), (509, 617))],
-                         [30, 30, 0, 0])
+                         [0, 0, 0, 0])
 
     def test_the_front_holds_the_drip_where_its_draw_point_puts_it(self):
         (self.root / "Resource/BabyzRez.dll").write_bytes(resource_pe(filmstrip("BIGDRIP_X1", DRIP))[0])
@@ -97,15 +100,15 @@ class BathTubTests(unittest.TestCase):
         # bounds.
         tags = Tags(layer).tags
         start = tags.index(("g", {"id": "bathtub-drip", "display": "none"}))
-        self.assertEqual([attrs["id"] for tag, attrs in tags[:start] if tag == "image"][-1], "bathtub-slosh-2-0")
+        self.assertEqual([attrs.get("id") for tag, attrs in tags[:start] if tag == "image"][-1], "bathtub-slosh-2-0")
         self.assertEqual(tags[start + 1], ("g", {"transform": "translate(-11 -20)"}))
         self.assertEqual([(attrs["id"], int(attrs["x"]), int(attrs["y"]), int(attrs["width"]), int(attrs["height"]),
                            attrs["display"]) for tag, attrs in tags[start + 2:] if tag == "image"],
                          [("bathtub-drip-0", 10, 20, 3, 1, "none"), ("bathtub-drip-1", 9, 22, 5, 4, "none"),
                           ("bathtub-drip-2", 8, 30, 7, 3, "none")])
-        self.assertTrue(layer.endswith('</g></g></g></defs><use href="#bathtub-front"/></svg>'))
+        self.assertTrue(layer.endswith('</g></g></g></defs><g id="bathtub-rim"><use href="#bathtub-front"/></g></svg>'))
 
-    def test_the_clothes_closet_page_draws_the_front_above_the_room_that_keeps_the_tub_alone(self):
+    def test_the_clothes_closet_page_moves_both_halves_even_without_other_toys(self):
         # The Clothes Closet's props, with the mirror's glass over the backdrop.
         glass = (9, 253, 253, 9)
         (self.root / "Resource/Area/Clothes Closet.env").write_bytes(resource_pe({
@@ -130,14 +133,14 @@ class BathTubTests(unittest.TestCase):
               patch("tools.babyz.room_browser.draw_layers", side_effect=record)):
             write_room_page(self.root, "Clothes Closet", output)
         html = output.read_text(encoding="utf-8")
-        # The room's one image above the backdrop draws the tub's back alone, the front's layer lies above that image
-        # and below the baby, and the scene names the tub's sit point, the lengths of its slosh groups and its draw
-        # rectangle.
-        self.assertEqual(drawn[-1], ("BathTub", 1))
+        self.assertEqual(drawn[-1], ("BathTub", 0))
+        back = html.index('<g id="bathtub"')
         front = html.index('<svg class="nursery-prop" aria-hidden="true" viewBox="0 0 240 48"><defs>'
                            '<g id="bathtub-front"')
-        self.assertLess(html.index('<img style="inset:0;width:100%;height:100%"'), front)
+        self.assertLess(html.index('<img style="inset:0;width:100%;height:100%"'), back)
+        self.assertLess(back, front)
         self.assertLess(front, html.index('aria-label="Baby in the Clothes Closet"'))
+        self.assertEqual(html.count('bindNurseryToy(doc.getElementById("bathtub"), clock)'), 1)
         self.assertIn(' data-bathtub="500,610" data-bathtub-slosh="2,3,1" data-bathtub-rect="490,594,510,606"', html)
 
 

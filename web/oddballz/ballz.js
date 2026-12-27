@@ -2,11 +2,12 @@
 // XPLAT\XBALLZ.CPP, segment 1030; addresses are Ghidra selector:offset). A creature is balls: a frame of a BDT gives
 // each ball a position (x, y, z); the pose scales and turns them and gives each ball its radius on the stage.
 // Animation-load and per-frame shape changes are in shape.js; layered animations (+0x98): blendOddballzFrames.
+import {readBallzDirectory,readBallzAnimationFrames} from '../shared/ballz-animations.js';
 import {shapeOddballzPose} from './shape.js';
 import {ODDBALLZ_RAMPS,x87Int,x87Double,x87Div,x87Store,x87Mul,x87Chop} from './raster.js';
 import {remapOddballzSpeckles} from './lnz.js';
 export const ODDBALLZ_BALLZ_VERSION=11,ODDBALLZ_MAX_BALLS=350;
-const fail=message=>{throw Error(message);};
+const fail=message=>{throw Error(message);},directories=new WeakMap();
 // BHD (as server/oddballz/ballz.py reads it): 3,830 bytes of header, then one 32-bit offset per frame into its animation's
 // BDT. Words: 0 frame table (3830), 2 frame header size (14), 4 version (11), 6 ball count, 8 frame count, 10 bounds,
 // 28 ball sizes (350 slots), 1428 animation count, 1430 the frame each animation ends at (1,200 slots).
@@ -17,33 +18,36 @@ export function readOddballzBallzHeader(bytes){
  if(version!==ODDBALLZ_BALLZ_VERSION||table!==3830||frameHeader!==14)fail(`Not a version 11 BHD (version ${version}).`);
  const animations=word(1428);
  if(balls<1||balls>ODDBALLZ_MAX_BALLS||animations<1||animations>1200||table+4*frames>bytes.length)fail('The BHD is damaged.');
- const ends=Array.from({length:animations},(_,i)=>word(1430+2*i)),offsets=Uint32Array.from({length:frames},(_,i)=>view.getUint32(table+4*i,true));
- let first=0;const ranges=ends.map(end=>{if(end<first||end>frames)fail('The BHD\'s animations are not in order.');const range={first,count:end-first};first=end;return range;});
- if(first!==frames)fail('The BHD\'s animations do not cover its frames.');
+ for(let i=0,first=0;i<animations;i++){
+  const end=word(1430+2*i);
+  if(end<first||end>frames)fail('The BHD\'s animations are not in order.');
+  first=end;if(i===animations-1&&first!==frames)fail('The BHD\'s animations do not cover its frames.');
+ }
+ const directory=readBallzDirectory(bytes.length===table+4*frames?bytes:bytes.subarray(0,table+4*frames));
  // The sizes as the program copies them into the ballz (1030:2604: this+0x3a + 2i, words used signed).
- return{balls,frames,sizes:Int16Array.from({length:balls},(_,i)=>view.getInt16(28+2*i,true)),animations:ranges,offsets};
+ const header={balls:directory.ballCount,frames:directory.frameCount,sizes:directory.sizes,
+  animations:directory.groups.map(({first,count})=>({first,count})),offsets:directory.frameOffsets};
+ directories.set(header,directory);
+ return header;
 }
 // One animation's frames from its BDT: its length (32 bits), version 11, a NUL-ended text, then frames one after
 // another: six signed words of bounds, one word, x, y, z per ball, a count of size changes and that many
 // (ball, change) pairs. Each frame is where the BHD's offset says.
 export function readOddballzBallzFrames(bytes,header,animation){
- const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),range=header.animations[animation]??fail(`The BHD has no animation ${animation}.`),{balls}=header;
+ if(!header.animations[animation])fail(`The BHD has no animation ${animation}.`);
+ const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
  if(bytes.length<7||view.getUint32(0,true)!==bytes.length||view.getUint16(4,true)!==ODDBALLZ_BALLZ_VERSION)fail('Not a whole version 11 BDT.');
- let at=bytes.indexOf(0,6)+1;if(!at)fail('The BDT\'s text is not closed.');
- return Array.from({length:range.count},(_,n)=>{
-  if(header.offsets[range.first+n]!==at)fail('The BDT\'s frames do not follow one another.');
-  const rows=at+14+6*balls;if(rows+2>bytes.length)fail('A BDT frame runs past the end.');
-  const changes=view.getInt16(rows,true);if(changes<0||changes>balls||rows+2+4*changes>bytes.length)fail('A BDT frame has an invalid size-change count.');
-  const bounds=Array.from({length:6},(_,i)=>view.getInt16(at+2*i,true)),word=view.getInt16(at+12,true);
-  // Shaping mutates these words, so every frame owns its positions. BDT
-  // headers can end on an odd byte; DataView reads either alignment.
-  const positions=new Int16Array(3*balls);
-  for(let i=0;i<positions.length;i++)positions[i]=view.getInt16(at+14+2*i,true);
-  const frame={bounds,word,positions,
-   sizeChanges:Array.from({length:changes},(_,i)=>[view.getInt16(rows+2+4*i,true),view.getInt16(rows+4+4*i,true)])};
-  if(frame.sizeChanges.some(([ball])=>ball<0||ball>=balls))fail('A BDT size change names no ball.');
-  at=rows+2+4*changes;return frame;
- }).concat(at===bytes.length?[]:fail('The BDT has bytes after its last frame.'));
+ const directory=directories.get(header)??{
+  version:ODDBALLZ_BALLZ_VERSION,ballCount:header.balls,frameCount:header.frames,
+  groupCount:header.animations.length,fixedFrameHeaderSize:14,frameOffsets:header.offsets,
+  groups:header.animations.map(({first,count})=>({first,count,offsets:header.offsets.subarray(first,first+count)}))
+ };
+ // Shaping mutates these words, so every frame owns its positions.
+ return readBallzAnimationFrames(bytes,directory,animation).frames.map(({bounds,flags,positions,sizeChanges})=>({
+  bounds:Array.from(bounds),word:(flags<<16)>>16,
+  positions:positions.byteLength===positions.buffer.byteLength?positions:positions.slice(),
+  sizeChanges
+ }));
 }
 // The turning tables (XPLAT\XSTRUCT.CPP? 1090:1942, at start-up): for k = 0..256 the angle a = (k - 128) * PI / 256
 // * 2, stored as a double, with the program's own PI (3.14159265358979, a 15-digit constant at DS:2336), and

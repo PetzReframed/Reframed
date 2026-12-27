@@ -6,8 +6,8 @@
 // {"version":1,"pages":[{"photo":{"key","id","own"} or null,"caption"},…]}. A page's photo is one of the Picture
 // Gallery's (photos.mjs), named by its key there and the SHA-256 of its file: the gallery reuses a free name, so the
 // SHA-256 tells a later photo of the same name apart. own marks a photo that Put in Babybook kept for the book, which
-// the original saves in the book's own folder and asks about when its page is deleted. Being a babyz: name that is not
-// a baby's, a book is kept, backed up, restored and reset with the rooms' states (storage.mjs).
+// the original saves in the book's own folder and asks about when its page is deleted. Version 2 adds a missing bitmap's
+// filename to pages without a photo. A book is kept, backed up, restored and reset with the rooms' states (storage.mjs).
 import {BABYZ_STORAGE_PREFIX, readHouseRecord} from "./storage.mjs";
 
 const BOOK = BABYZ_STORAGE_PREFIX + "book:";
@@ -37,12 +37,23 @@ function photoOf(value) {
       !ID.test(value.id) || typeof value.own !== "boolean") throw new Error(UNREADABLE);
   return {key: value.key, id: value.id, own: value.own};
 }
+// An imported book can arrive before its pictures. Keep a display hint only.
+// A file with that name in another folder or the gallery may be a different picture.
+export const missingPhotoName = file => typeof file === "string" && /^.+\.bmp$/i.test(file) &&
+  typedBookName(file) === file && !/[\p{Cc}\p{Cf}]/u.test(file);
+
 function pageOf(value) {
   if (value === null || typeof value !== "object" || Array.isArray(value) ||
-      Object.keys(value).sort().join() !== "caption,photo" || typeof value.caption !== "string" ||
+      typeof value.caption !== "string" ||
       value.caption.length > CAPTION_LIMIT) throw new Error(UNREADABLE);
+  const keys = Object.keys(value).sort().join();
+  if (keys === "caption,missing,photo" && value.photo === null && missingPhotoName(value.missing)) {
+    return {photo: null, caption: value.caption, missing: value.missing};
+  }
+  if (keys !== "caption,photo") throw new Error(UNREADABLE);
   return {photo: photoOf(value.photo), caption: value.caption};
 }
+const bookVersion = pages => pages.some(page => page.missing) ? 2 : 1;
 // A book's pages from its kept value.
 export function readBook(text) {
   let record;
@@ -52,13 +63,16 @@ export function readBook(text) {
     throw new Error(UNREADABLE);
   }
   if (record === null || typeof record !== "object" || Array.isArray(record) ||
-      Object.keys(record).sort().join() !== "pages,version" || record.version !== 1 || !Array.isArray(record.pages) ||
+      Object.keys(record).sort().join() !== "pages,version" || !Array.isArray(record.pages) ||
       record.pages.length > BOOK_PAGES) throw new Error(UNREADABLE);
-  return record.pages.map(pageOf);
+  const pages = record.pages.map(pageOf);
+  if (record.version !== bookVersion(pages)) throw new Error(UNREADABLE);
+  return pages;
 }
 export const bookText = pages => {
   if (!Array.isArray(pages) || pages.length > BOOK_PAGES) throw new Error(UNREADABLE);
-  return JSON.stringify({version: 1, pages: pages.map(pageOf)});
+  const checked = pages.map(pageOf);
+  return JSON.stringify({version: bookVersion(checked), pages: checked});
 };
 
 // The chooser compares names without case. Use that same comparison for opening and
@@ -118,10 +132,14 @@ export function addPage(pages, photo, caption = NEW_CAPTION) {
 }
 // Only the babies in the snapshot belong to dialog 201, even if the player
 // has since left the room. The list box sorts the names without case.
-export function picturedBooks(storage, ids) {
+export function picturedBooks(storage, ids, house) {
   const names = ids.map(id => {
     const record = readHouseRecord(storage, id);
     if (!record) throw new Error("A baby in this photo is no longer in this household.");
+    // Different households can use the same first roster key after Restore.
+    if (id === house?.first && (record.save || record.house || record.nativeId !== house.starterId())) {
+      throw new Error("The first baby's identity changed. Reload the house before adding a photo.");
+    }
     return record.name;
   });
   if (new Set(names.map(name => name.toLowerCase())).size !== names.length) {
@@ -176,7 +194,7 @@ export function deletePage(pages, at) {
 }
 // Change Photo puts another photo on the page shown and keeps its caption (on_change_photo, VA 0x501146).
 export const changePhoto = (pages, at, photo) => ({
-  pages: pages.map((page, index) => index === at ? {...page, photo} : page), at});
+  pages: pages.map((page, index) => index === at ? {photo, caption: page.caption} : page), at});
 // The caption the edit box holds, kept as the original keeps it: at most CAPTION_LIMIT characters.
 export const setCaption = (pages, at, caption) => ({pages: pages.map((page, index) => index === at ?
   {...page, caption: String(caption).slice(0, CAPTION_LIMIT)} : page), at});
@@ -254,9 +272,8 @@ export const BOOK_MENU = Object.freeze([
 
 // The small dialogs in dialog units of MS Sans Serif 8 (camera-plan.mjs dialogPixels), each control's rect
 // [x, y, width, height]. Dialog 201 puts a group shot into selected books, dialog 203 chooses a book
-// and dialog 204 where a page goes (tests/babyz/test_installed_media.py). The other three are the page's own: the photo of the
-// Picture Gallery that the original's file box asks for, a name for the book of a baby the page knows by no name, and
-// the original's message boxes.
+// and dialog 204 where a page goes (tests/babyz/test_installed_media.py). The page supplies its own
+// photo and portrait choosers, a name for an unnamed baby's book and the original's message boxes.
 export const GROUP_PHOTO = Object.freeze({
   caption: "There are multiple Babyz in the picture...", width: 237, height: 242, controls: Object.freeze([
   {id: 1233, name: "ok", text: "Add Photo", rect: [167, 29, 50, 14]},
@@ -286,8 +303,17 @@ export const MOVE_PAGE = Object.freeze({caption: "Where do you want to move page
 export const PICK_PHOTO = Object.freeze({caption: "Picture Gallery", width: 187, height: 116, controls: Object.freeze([
   {name: "text", rect: [7, 5, 173, 18]},
   {name: "list", rect: [7, 26, 105, 83]},
-  {name: "ok", text: "OK", rect: [120, 45, 50, 14]},
-  {name: "cancel", text: "Cancel", rect: [120, 69, 50, 14]},
+  {name: "browse", text: "Choose File...", rect: [115, 26, 65, 14]},
+  {name: "prompt", text: ".bmp or .baby", rect: [120, 42, 60, 12]},
+  {name: "ok", text: "OK", rect: [120, 60, 50, 14]},
+  {name: "cancel", text: "Cancel", rect: [120, 82, 50, 14]},
+])});
+export const PICK_PORTRAIT = Object.freeze({caption: "Saved portrait", width: 187, height: 180, controls: Object.freeze([
+  {name: "text", rect: [7, 5, 173, 30]},
+  {name: "preview", rect: [27, 36, 133, 92]},
+  {name: "list", rect: [7, 134, 105, 39]},
+  {name: "ok", text: "Use Photo", rect: [116, 134, 64, 14]},
+  {name: "cancel", text: "Cancel", rect: [116, 157, 64, 14]},
 ])});
 export const NAME_BOOK = Object.freeze({caption: "New Baby Book", width: 190, height: 76, controls: Object.freeze([
   {name: "text", text: "This baby has no name here. Type a name for its Baby Book.", rect: [10, 6, 170, 20]},
@@ -323,17 +349,20 @@ export const openBookKey = event => event.ctrlKey && !event.altKey && !event.shi
 export const pagePhoto = (page, items) => page?.photo &&
   items.find(item => item.key === page.photo.key && item.id === page.photo.id) || null;
 
-// Another page can reuse a snapshot through the gallery or an imported book.
-// If any book is unreadable, the snapshot cannot safely be deleted here.
-export function photoInBooks(storage, item) {
+// A gallery picture can also be hanging in a frame. Like a book page, the
+// frame keeps the gallery key and content ID, even after travelling to another room.
+export function snapshotInUse(storage, item) {
   const items = [item];
   for (let index = 0; index < storage.length; index++) {
     const key = storage.key(index);
-    if (!bookName(key)) continue;
+    const book = bookName(key);
+    if (!book && !(key?.startsWith(BABYZ_STORAGE_PREFIX) && key.includes(":toy:"))) continue;
     try {
-      if (readBook(storage.getItem(key)).some(page => pagePhoto(page, items))) return true;
+      const text = storage.getItem(key);
+      if (book ? readBook(text).some(page => pagePhoto(page, items)) : pagePhoto(JSON.parse(text), items)) return true;
     } catch {
-      return true;
+      // An unreadable book or camera frame could still need this picture.
+      if (book || key.includes("-camera-frame-")) return true;
     }
   }
   return false;

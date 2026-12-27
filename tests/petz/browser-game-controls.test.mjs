@@ -7,17 +7,27 @@ import {dom} from './browser-application-dom-fixture.mjs';
 const source=readFileSync(new URL('../../web/petz/native-application-page.js',import.meta.url),'utf8');
 const descendants=node=>(node.children??[]).flatMap(child=>[child,...descendants(child)]);
 function mounted(){const f=dom({matchMedia:query=>({matches:query==='(pointer: coarse)',addEventListener(){},removeEventListener(){}})});f.session=mountNativeApplicationPage(f.root);f.page=f.root.children[0];f.layer=descendants(f.root).find(n=>n.dataset.gameControls==='true');f.viewport=f.layer.parentElement;f.workspace=f.viewport.children.find(n=>n['aria-label']==='Game area')??f.viewport.children[0];[f.nav]=f.layer.children;f.touch=f.page.children.find(n=>n.dataset.touchBar==='true');return f;}
-test('right-click stays in the room and its popups even before a worker can respond',()=>{
- const {workspace}=mounted();
- function prevented(ancestor){
+test('right-click cancels the browser context menu across the entire page and workspace',()=>{
+ const windowEvents=[];
+ const f=dom({
+  matchMedia:query=>({matches:query==='(pointer: coarse)',addEventListener(){},removeEventListener(){}}),
+  addEventListener(type,fn,options){windowEvents.push({type,fn,options});}
+ });
+ mountNativeApplicationPage(f.root);
+ const layer=descendants(f.root).find(n=>n.dataset.gameControls==='true');
+ const workspace=layer.parentElement.children.find(n=>n['aria-label']==='Game area')??layer.parentElement.children[0];
+ const winContext=windowEvents.filter(e=>e.type==='contextmenu');
+ assert.equal(winContext.length,1);
+ assert.deepEqual(winContext[0].options,{capture:true});
+ let windowCanceled=false;
+ winContext[0].fn({preventDefault(){windowCanceled=true;}});
+ assert.equal(windowCanceled,true);
+ for(const ancestor of ['[data-desktop-client]','[data-native-popup]','input','button']){
   let canceled=false;
   const target={closest:selector=>selector.split(',').some(part=>part.trim()===ancestor)?workspace:null};
   workspace.listeners.contextmenu({target,preventDefault(){canceled=true;}});
-  return canceled;
+  assert.equal(canceled,true,ancestor);
  }
- assert.equal(prevented('[data-desktop-client]'),true);
- assert.equal(prevented('[data-native-popup]'),true);
- assert.equal(prevented('input'),false);
 });
 test('actual page owns the File menu over the game and the touch bar outside it, across native workspace replacement',()=>{
  const f=mounted();assert.equal(f.viewport.parentElement,f.page);assert.equal(f.layer.parentElement,f.viewport);assert.notEqual(f.layer.parentElement,f.workspace);
@@ -32,11 +42,20 @@ test('actual page owns the File menu over the game and the touch bar outside it,
  assert.equal(descendants(f.root).some(n=>['Close game','View error report'].includes(n.textContent)),false);
  assert.ok(f.page.children.every(n=>n===f.viewport||n===f.touch||n.hidden),'the touch bar is the only page control outside the game');
 });
-test('actual controls callback keeps idle menu and touch phases separate, and releases held keys and withdraws the arrow keys outside play',()=>{
- const f=mounted(),begin=source.indexOf(' function controls(){'),end=source.indexOf(' // Startup phases',begin);assert.ok(begin>=0&&end>begin);
- let releases=0,syncs=0;const withdrawn=[];const controls=Function('mobileControls','idleMenu','touchControls','availability','start','syncFileControls','overlay','progress','syncRateOverlay',`let phase='idle',importing=false;${source.slice(begin,end)};return value=>{phase=value;controls();};`)({releaseArrows(){releases++;},setArrows(value){withdrawn.push(value);}},f.nav,f.touch,createUiAvailability({}),f.doc.createElement('button'),()=>syncs++,{style:{}},{hidden:true},()=>{});
- for(const phase of ['idle','loading','playing','stopped','failed','closed']){const before=releases;controls(phase);assert.equal(f.nav.hidden,!['idle','closed'].includes(phase),phase);assert.equal(f.touch.hidden,phase!=='playing',phase);assert.equal(releases-before,phase==='playing'?0:1,phase);}
- assert.equal(syncs,6);assert.deepEqual(withdrawn,[false,false,false,false,false]);
+test('actual controls callback keeps idle menu visible during load until native menubar mounts, keeps touch phases separate, and withdraws arrow keys outside play',()=>{
+ const f=mounted(),begin=source.indexOf(' const nativeMenuMounted='),end=source.indexOf(' // Startup phases',begin);assert.ok(begin>=0&&end>begin);
+ const controlsBody=source.slice(begin,end).replace(/const fileControlsObserver=.*?;\n/s,'');
+ let releases=0,syncs=0,nativeMenu=false;const withdrawn=[];
+ const workspace={querySelector:selector=>nativeMenu&&selector==='[role=menubar]'?{}:null};
+ const controls=Function('mobileControls','idleMenu','touchControls','availability','start','syncFileControls','overlay','progress','syncRateOverlay','workspace',`let phase='idle',importing=false;${controlsBody};return value=>{phase=value;controls();};`)({releaseArrows(){releases++;},setArrows(value){withdrawn.push(value);}},f.nav,f.touch,createUiAvailability({}),f.doc.createElement('button'),()=>syncs++,{style:{}},{hidden:true},()=>{},workspace);
+ for(const phase of ['idle','loading','awaiting-audio','initializing','playing','stopped','failed','closed']){
+  const before=releases;controls(phase);
+  assert.equal(f.nav.hidden,!['idle','closed','loading','awaiting-audio','initializing'].includes(phase),phase);
+  assert.equal(f.touch.hidden,phase!=='playing',phase);
+  assert.equal(releases-before,phase==='playing'?0:1,phase);
+ }
+ nativeMenu=true;controls('initializing');assert.equal(f.nav.hidden,true,'hides idle menu once native menubar mounts');
+ assert.equal(syncs,9);assert.deepEqual(withdrawn,[false,false,false,false,false,false,false,false]);
 });
 test('cancelling a slow exit confirmation resumes car arrows and backup reminders',()=>{
  const start=source.indexOf(' function sampleWhilePlaying('),end=source.indexOf(' const picturePicker=',start);

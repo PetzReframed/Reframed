@@ -1,6 +1,6 @@
 # The walk back to the Incubator lacked a destination
 
-[Oddballz bugs](../../README.md#bugs)
+[Documentation](../../../README.md) | [Oddballz](../../README.md) | [Bugs](../../README.md#bugs)
 
 The original stage creates an invisible Utility sprite of type 6 during startup at `11a0:2118`. Response 99 requests a return to the Incubator at `1110:0830`. The egg activity at `10d8:0000` selects a point above the funnel and starts local 24. The approach places the Utility at that point so the creature can look and walk toward it.
 

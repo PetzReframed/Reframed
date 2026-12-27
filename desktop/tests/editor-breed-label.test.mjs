@@ -64,9 +64,14 @@ test('a breed keeps its adoption label and picture through reopening and a later
  assert.deepEqual(renderAsset(drafts.get(recolored.assetId)).rgba,portrait.rgba);
 
  const label=await call('edit_asset',{...base,breedDisplayName:identity.breedDisplayName});
- assert.equal(label.name,name);
- const replacement=inspectCustomBreedFile(label.name,drafts.get(label.assetId).bytes);
- assert.deepEqual([replacement.breedName,replacement.id,replacement.listedName],[stock.breedName,stock.breedId,identity.breedDisplayName]);
+ assert.equal(label.name,'Persian Custom.cat');
+ const standalone=inspectCustomBreedFile(label.name,drafts.get(label.assetId).bytes);
+ assert.equal(standalone.replaces,null);
+ assert.notEqual(standalone.id,stock.breedId);
+ assert.deepEqual([standalone.breedName,standalone.listedName],['Persian Custom',identity.breedDisplayName]);
+ await assert.rejects(call('edit_asset',{...base,breedName:'Persian',breedId:21022}),/built-in game breed/);
+ await assert.rejects(call('edit_asset',{...base,breedName:'Unique Cat',breedId:stock.breedId}),/built-in game breed/);
+ await assert.rejects(call('edit_asset',{...base,...identity,breedDisplayName:'Persian'}),/built-in game breed/);
  await assert.rejects(call('edit_asset',{...base,...identity,breedDisplayName:'   '}));
  await assert.rejects(call('edit_asset',{...base,breedPicture,bitmaps:[{resource,...breedPicture}]}));
 });

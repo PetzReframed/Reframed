@@ -2,7 +2,7 @@
 
 ## Reproduction
 
-Start a fresh Nursery with an Intercom or take a Block Bucket from the Playroom closet. When [weighing the toy](../../autonomous-play.md#how-the-baby-weighs-play), a baby skipped its Mass, Chew, Soft and Fuzzy traits even if the baby had preferences for them. Those four entries in the toy's descriptor were still unknown.
+Start a fresh Nursery with an Intercom or take a Block Bucket from the Playroom closet. When [weighing the toy](../../locomotion.md#how-the-baby-weighs-play), a baby skipped its Mass, Chew, Soft and Fuzzy traits even if the baby had preferences for them. Those four entries in the toy's descriptor were still unknown.
 
 ## Cause and fix
 

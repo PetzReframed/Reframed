@@ -6,8 +6,9 @@
 //
 // JOB.json is {"balls": [ball counts of the BHDs], "sounds": {SHA-256 of a sound's bytes: the asset tree's .flac file of
 // it}, "tasks": [{"file": a byte file, "out": FILE, "ranges": [[offset,
-// length], ...]}, ...]}. Each range is told by its bytes: RIFF/WAVE is packed as a sound (kind 2), a version 15 BDT
-// (its size, then 15) as an animation (kind 3) with the first ball count that tiles it, anything else as a sprite
+// length], ...]}, ...]}. Each range is told by its bytes: RIFF/WAVE is packed as a sound (kind 2), a version 11, 14 or
+// 15 BDT (its size, then 11, 14 or 15) as an animation (kind 3) with the first ball count that tiles it, anything else
+// as a sprite
 // (kind 1). A package is answered only when it unpacks to the range's bytes and is smaller after brotli (quality 5)
 // than those bytes after brotli; everything else stays in the byte file as it is. A sound that "sounds" names is
 // packed with the tree's stream (the reference encoder's) and the recipe of the range's own bytes; only when that pair
@@ -40,7 +41,7 @@ function convert(bytes,key){
  if(ascii(bytes,0,'RIFF')&&ascii(bytes,8,'WAVE')){kind=2;unpack=unpackBrowserSound;packed=treeSound(bytes,key);
   if(!packed){const made=browserSoundFlacPack(bytes);if(made)packed=writeBrowserSoundFlacPackage(made);}
  }
- else if(bytes.length>=6&&(bytes[0]|bytes[1]<<8|bytes[2]<<16|bytes[3]<<24)>>>0===bytes.length&&bytes[4]===15&&bytes[5]===0){
+ else if(bytes.length>=6&&(bytes[0]|bytes[1]<<8|bytes[2]<<16|bytes[3]<<24)>>>0===bytes.length&&(bytes[4]===15||bytes[4]===14||bytes[4]===11)&&bytes[5]===0){
   kind=3;unpack=unpackBrowserAnimation;for(const balls of job.balls){packed=packBrowserAnimation(bytes,balls);if(packed)break;}
  }else{kind=1;unpack=unpackBrowserSprite;packed=packBrowserSprite(bytes);}
  if(!packed||Buffer.compare(unpack(packed),bytes)||brotli(packed)>=brotli(bytes))return null;

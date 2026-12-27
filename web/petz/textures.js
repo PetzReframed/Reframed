@@ -1,4 +1,6 @@
 import { sampleTexture } from "../shared/texture-placement.js";
+import { suppressBrowserContextMenu } from "../shared/browser-game-page.js";
+suppressBrowserContextMenu(window);
 import { rawOrientationTrace } from "../shared/texture-orientation.js";
 import { BaseTexturePreview, bodyTextureRequests, prepareBodyModel, prepareNativeShading, prepareNativeDepthOrder } from "./texture-body.js";
 import { headAimTrace } from "./motion.js";

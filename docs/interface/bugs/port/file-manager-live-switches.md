@@ -1,5 +1,7 @@
 # Disabled pets remained in the running game
 
+[Documentation](../../../README.md) | [Interface](../../README.md) | [Bugs](../../README.md#bugs)
+
 Unticking a folder saved its checkboxes while the running game still used
 its startup list. The directory monitor could add pets, but leaving a file
 out of its scan did not remove an existing roster entry.

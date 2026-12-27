@@ -61,6 +61,35 @@ class MigrationInventoryTests(unittest.TestCase):
                 self.assertTrue(path.startswith(f'tests/{game}/') and (ROOT / path).is_file(), path)
         self.assertNotIn('--test-name-pattern', workflow)
 
+    def test_python_suite_manifests_are_sorted_unique_and_registered(self):
+        source = source_selections(ROOT)
+        source_manifests = (
+            'tests/shared/python-suites.txt',
+            'tests/petz/python-suites.txt',
+            'tests/oddballz/python-suites.txt',
+            'tests/babyz/python-suites.txt',
+        )
+        asset_manifests = (
+            'tests/petz/python-asset-suites.txt',
+            'tests/oddballz/python-asset-suites.txt',
+        )
+        seen_source = []
+        for name in (*source_manifests, *asset_manifests):
+            lines = [line.strip() for line in (ROOT / name).read_text(encoding='utf-8').splitlines()
+                     if line.strip() and not line.strip().startswith('#')]
+            with self.subTest(manifest=name):
+                self.assertTrue(lines)
+                self.assertEqual(lines, sorted(set(lines)))
+                for selector in lines:
+                    parts = selector.split('.')
+                    file_path = ('/'.join(parts[:2]) if parts[0] == 'deploy' else '/'.join(parts[:3])) + '.py'
+                    self.assertTrue((ROOT / file_path).is_file(), selector)
+                    if name in source_manifests:
+                        seen_source.append(selector)
+                        member = '.'.join(parts[2:] if parts[0] == 'deploy' else parts[3:])
+                        self.assertIn(member, source[file_path], selector)
+        self.assertCountEqual(seen_source, set(seen_source))
+
     def test_shared_and_babyz_modules_run_in_source_or_their_asset_job(self):
         selected = source_selections(ROOT)
         browser = (ROOT / '.github/workflows/browser-tests.yml').read_text(encoding='utf-8')
@@ -87,7 +116,7 @@ class MigrationInventoryTests(unittest.TestCase):
             write(".github/workflows/game-build.yml", """jobs:
   source:
     steps:
-      - run: python -m tools.shared.ci_unittest tests.shared.test_desktop
+      - run: python -m tools.shared.ci_unittest --manifest tests/shared/python.txt
       - name: Folded source selection
         run: >-
           python -m unittest
@@ -113,6 +142,7 @@ class MigrationInventoryTests(unittest.TestCase):
       - run: |
           python -m unittest tests.petz.test_private
 """)
+            write("tests/shared/python.txt", "# desktop tests\ntests.shared.test_desktop\n")
             write("tests/petz/authored_fixtures.py", 'SELECTIONS = ("tests.petz.test_pixels.Binary",)\nraise Exception()')
             write("tests/oddballz/authored-fixtures-ci.sh", "check_fixture 'egg drag' tests/oddballz/input.test.mjs\n"
                   "check_whole_file tests/oddballz/input.test.mjs\n")

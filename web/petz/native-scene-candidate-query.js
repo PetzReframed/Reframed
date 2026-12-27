@@ -22,11 +22,12 @@ import {isNativeLairTable} from './native-family-room-lair.js';
 import {nativeFamilyRoomToyKind,isNativeFamilyRoomModuleToyRoot} from './native-family-room-toy-construction.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {nativeFamilyRoomBackgroundKind} from './native-family-room-background.js';
-import {nativeActorCollector,nativeRuntimeMemoryFor,nativeRuntimePointerSlots,nativeByteDataView,tryClearNativePointerTail,tryCopyNativeActorTail} from '../shared/native-runtime-memory.js';
+import {nativeActorCollector,nativeRuntimeMemoryFor,nativeRuntimePointerSlots,nativeByteDataView,nativeRuntimeByteDataView,tryClearNativePointerTail,tryCopyNativeActorTail} from '../shared/native-runtime-memory.js';
 import {nativeHeapRecordHasDirectFields,isNativeBaseActor,isNativeDirectCandidate} from './native-actor-storage.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 import {hasNativeParticleChecks} from './native-weather-dormancy.js';
+import {NATIVE_ADJECTIVE_PREDICATE_TABLE} from './native-adjective-predicate.js';
 
 //41b6b0..41b817 snapshot query and5a76e0 predicate4c9350/405940.
 //4c0c90 traversal retains the original policy priority2,4,8,then1/default.
@@ -35,6 +36,7 @@ export const NATIVE_PET_SCENE_PREDICATE=Object.freeze({address:0x5a76e0});
 export const NATIVE_SCENE_KIND_PREDICATE=Object.freeze({address:0x5a799c});
 export const NATIVE_CHARACTER_SCENE_PREDICATE=Object.freeze({address:0x5b1538});
 export const NATIVE_SCENE_DEFAULT_SKIP=Symbol('native scene default skip');
+export const NATIVE_ADJECTIVE_PREDICATE_DIRECT=Symbol('native adjective predicate direct');
 // Cache only positive classifications of canonical immutable table identities.
 // Mutable/foreign tables and accessor-backed addresses keep every original
 // classification read. Actor table and unavailable-byte loads remain live.
@@ -44,8 +46,58 @@ const PET_TABLES=new Set([0x5b7e28,0x5b88c0,0x5b92d8]),UTILITY_TABLES=new Set([0
 const BATCH_SIZE=16,RESULT_BATCH_SIZE=9;
 const VECTOR_COUNT_FIELDS=Object.freeze(['field4','field8']),VECTOR_STORAGE=Object.freeze(['field0']);
 const SCENE_FIELDS=Object.freeze(['field110','field114']),FILTER_FIELDS=Object.freeze(['field0','fieldc']);
+const ADJ_FILTER_FIELDS=Object.freeze(['field0','fieldc','field10','field14','field1c','field28']);
+const denseAdjScratch=new Int32Array(16),denseOpScratch=new Int32Array(16),denseThreshScratch=new Int32Array(16);
 // The four predicate tables 5a76e0 itself answers (pet, kind, character, basket).
 const answered=address=>address===0x5a76e0||address===0x5a799c||address===0x5b1538||address===0x5b63e4;
+function hasPropertyOnChain(object,key){
+ if(!object||(typeof object!=='object'&&typeof object!=='function'))return false;
+ for(let o=object;o!==null;o=Object.getPrototypeOf(o))if(Object.getOwnPropertyDescriptor(o,key)!==undefined)return true;
+ return false;
+}
+function allFallingCollisionless(fallingData,checkHost){
+ for(let i=0;i<fallingData.length;i++){
+  const d=fallingData[i];
+  if(d.byteLength<0x3c84)return false;
+  const a=d.getInt32(0x3ac4,true);
+  if(a!==4&&a!==5)return false;
+  if(checkHost&&d.getUint8(0x3438)!==0)return false;
+ }
+ return true;
+}
+function allFallingHostless(fallingData){
+ for(let i=0;i<fallingData.length;i++){
+  const d=fallingData[i];
+  if(d.byteLength<=0x3438||d.getUint8(0x3438)!==0)return false;
+ }
+ return true;
+}
+function evalAdjectiveOp(value,op,threshold){
+ if((op>>>0)>5)return false;
+ switch(op){
+  case 0:return value===threshold;
+  case 1:return value>=threshold;
+  case 2:return value<=threshold;
+  case 3:return value!==threshold;
+  default:{const difference=(value-threshold)|0,mask=difference>>31,absolute=((difference^mask)-mask)|0;return absolute<(op===4?10:20);}
+ }
+}
+function canSkipParticlesForAdjective(particleData,recursive,mode,termCount,adjArr,opArr,threshArr){
+ for(let i=0;i<particleData.length;i++){
+  const d=particleData[i];
+  if(d.byteLength<0x3c84)return false;
+  if(recursive&&d.getUint8(0x3438)!==0)return false;
+  if(d.getUint8(0x1c8)!==0)continue;
+  let matched=mode!==1;
+  for(let t=0;t<termCount;t++){
+   const ok=evalAdjectiveOp(d.getInt32(0x3ac4+adjArr[t]*4,true),opArr[t],threshArr[t]);
+   if(mode===0&&!ok||mode===2&&ok){matched=false;break;}
+   if(mode===1&&ok){matched=true;break;}
+  }
+  if(matched)return false;
+ }
+ return true;
+}
 // Dense non-particle scene indices, invalidated whenever the scene's vector
 // storage, length, slot version or weather dormancy changes.
 function getSceneIndexEntry(scene,storage,count,slots,dormancy){
@@ -54,17 +106,19 @@ function getSceneIndexEntry(scene,storage,count,slots,dormancy){
  if(!Number.isInteger(dormancyVersion))return null;
  let entry=sceneIndexCache.get(scene);
  if(entry&&entry.storage===storage&&entry.count===count&&entry.slotsVersion===slotsVersion&&entry.dormancy===dormancy&&entry.dormancyVersion===dormancyVersion)return entry;
- const nonParticles=[],nonParked=[];
+ const nonParticles=[],nonParked=[],fallingData=[],particleData=[];
  let fallingCount=0;
  for(let i=0;i<count;i++){
   const child=slots.read(i*4);
-  if(dormancy.parkedData(child)!==undefined)continue;
+  const pkData=dormancy.parkedData(child);
+  if(pkData!==undefined){particleData.push(pkData);continue;}
   nonParked.push(i);
-  if(dormancy.particleData(child)===undefined)nonParticles.push(i);
-  else fallingCount++;
+  const pData=dormancy.particleData(child);
+  if(pData===undefined)nonParticles.push(i);
+  else{fallingCount++;fallingData.push(pData);particleData.push(pData);}
  }
  const np=Int32Array.from(nonParticles);
- entry={storage,count,slotsVersion,dormancy,dormancyVersion,nonParticles:np,nonParked:fallingCount===0?np:Int32Array.from(nonParked),fallingCount};
+ entry={storage,count,slotsVersion,dormancy,dormancyVersion,nonParticles:np,nonParked:fallingCount===0?np:Int32Array.from(nonParked),fallingCount,fallingData,particleData};
  sceneIndexCache.set(scene,entry);
  return entry;
 }
@@ -238,27 +292,64 @@ export function createNativeSceneCandidateQuery(world){
   const direct=nativeHeapRecordHasDirectFields(scene,SCENE_FIELDS);
   let collect,collectMark=-1;
   let count=0,countMark=-1,source=null,slots=null,sourceMark=-1,startI=single<0?0:single;
-  if(direct&&single<0&&!retainNull&&activeDormancy?.enabled&&activeDormancy.count>0&&typeof activeDormancy.particleData==='function'&&typeof activeDormancy.parkedData==='function'&&hasNativeParticleChecks(world)){
+  if(direct&&single<0&&!retainNull&&activeDormancy?.enabled&&activeDormancy.hasParticles&&typeof activeDormancy.particleData==='function'&&typeof activeDormancy.parkedData==='function'&&hasNativeParticleChecks(world)){
    count=signed(scene.field114);countMark=foreign;
    source=scene.field110;slots=nativeRuntimePointerSlots(source);sourceMark=foreign;
    const entry=slots!==null?getSceneIndexEntry(scene,source,count,slots,activeDormancy):null;
-   if(entry!==null){
-    let denseIndices=null,denseKind=0,denseFilterTable=null,denseFilterMode=0;
+   if(entry!==null&&entry.particleData.length>0){
+    let denseIndices=null,denseKind=0,denseFilterTable=null,denseFilterMode=0,skipFalling=false;
+    let denseTermCount=0,denseAdjPtr=null,denseOpPtr=null,denseThreshPtr=null;
     if(skip===activeDormancy.parked){denseIndices=entry.nonParked;denseKind=1;}
-    else if(skip===activeDormancy.collisionless){denseIndices=entry.fallingCount===0?entry.nonParticles:entry.nonParked;denseKind=2;}
-    else if(skip===null&&nativeHeapRecordHasDirectFields(filter,FILTER_FIELDS)){
-     const ft=filter.field0;
-     if(answered(ft?.address)){
-      const fm=filterMode12(filter);
-      if(fm!==2){denseIndices=!recursive||entry.fallingCount===0?entry.nonParticles:entry.nonParked;denseKind=3;denseFilterTable=ft;denseFilterMode=fm;}
+    else if(skip===activeDormancy.collisionless){
+     if(entry.fallingCount===0||allFallingCollisionless(entry.fallingData,recursive)){denseIndices=entry.nonParticles;skipFalling=true;}
+     else denseIndices=entry.nonParked;
+     denseKind=2;
+    }else if(nil(skip)){
+     if(nativeHeapRecordHasDirectFields(filter,FILTER_FIELDS)){
+      const ft=filter.field0;
+      if(answered(ft?.address)){
+       const fm=filterMode12(filter);
+       if(fm!==2){
+        denseIndices=!recursive||entry.fallingCount===0||allFallingHostless(entry.fallingData)?entry.nonParticles:entry.nonParked;
+        denseKind=3;denseFilterTable=ft;denseFilterMode=fm;
+       }
+      }else if(ft===NATIVE_ADJECTIVE_PREDICATE_TABLE&&typeof cb!=='function'&&nativeHeapRecordHasDirectFields(filter,ADJ_FILTER_FIELDS)){
+       const directAdj=typeof world?.[NATIVE_ADJECTIVE_PREDICATE_DIRECT]==='function'
+        ?world[NATIVE_ADJECTIVE_PREDICATE_DIRECT]()
+        :(typeof world?.invokeNativeSceneCandidatePredicate==='function'&&
+          typeof world?.invokeNativeAdjectivePredicateActorVirtual==='function'&&
+          world?.invokeNativePetCandidateActorVirtual===undefined&&world?.invokeNativeGoalCandidateOwnerVirtual===undefined&&
+          world?.invokeNativeSceneCandidateActorVirtual===undefined&&
+          !hasPropertyOnChain(world,'invokeNativeSceneCandidatePredicate')&&
+          !hasPropertyOnChain(world,'invokeNativeAdjectivePredicateActorVirtual'));
+       if(directAdj){
+        const fm=filterMode12(filter),tc=filter.field14;
+        if((fm===0||fm===1||fm===2)&&Number.isInteger(tc)&&tc>=0&&tc<=16){
+         const ap=filter.field10,op=filter.field1c,tp=filter.field28;
+         const ad=tc===0?null:nativeRuntimeByteDataView(ap),od=tc===0?null:nativeRuntimeByteDataView(op),td=tc===0?null:nativeRuntimeByteDataView(tp);
+         let ok=tc===0||(ad!==null&&od!==null&&td!==null&&ad.byteLength>=tc*4&&od.byteLength>=tc*4&&td.byteLength>=tc*4);
+         if(ok){
+          for(let t=0;t<tc;t++){
+           const a=ad.getInt32(t*4,true);
+           if(a<0||a>36){ok=false;break;}
+           denseAdjScratch[t]=a;denseOpScratch[t]=od.getInt32(t*4,true);denseThreshScratch[t]=td.getInt32(t*4,true);
+          }
+         }
+         if(ok&&canSkipParticlesForAdjective(entry.particleData,recursive,fm,tc,denseAdjScratch,denseOpScratch,denseThreshScratch)){
+          denseIndices=entry.nonParticles;denseKind=4;denseFilterTable=ft;denseFilterMode=fm;
+          denseTermCount=tc;denseAdjPtr=ap;denseOpPtr=op;denseThreshPtr=tp;
+         }
+        }
+       }
+      }
      }
     }
-    if(denseIndices!==null){
+    if(denseIndices!==null&&denseIndices.length<count){
      let fellBack=false;
      for(let k=0;k<denseIndices.length;k++){
       const i=denseIndices[k],read=foreign,child=slots.read(i*4);
       if(recursive&&nil(child))continue;
-      if(denseKind===2&&entry.fallingCount!==0&&skip(child))continue;
+      if(denseKind===2&&!skipFalling&&skip(child))continue;
       const found=predicate(filter,child,true,cb);
       if(!nil(found)){
        if(privateResult&&!recursive&&read===foreign&&filterMark===foreign&&filterFor===filter&&
@@ -282,16 +373,19 @@ export function createNativeSceneCandidateQuery(world){
        if(read!==foreign){if(sourceMark!==foreign){source=scene.field110;slots=nativeRuntimePointerSlots(source);sourceMark=foreign;}current=slots!==null&&i<slots.count?slots.read(i*4):at(source,i);}
        const nested=current.execution.field3430;if(nested.flag8)walk(nested,vector,filter,flags,skip,false,false,cb,fromDefaultSkip);
       }
-      let stillValid=scene.field114===entry.count&&scene.field110===entry.storage&&
-       (read===foreign||nativeRuntimePointerSlots(entry.storage)===slots)&&
-       slots!==null&&slots.version()===entry.slotsVersion&&activeDormancy.version===entry.dormancyVersion&&
-       world.nativeWeatherDormancy===activeDormancy&&activeDormancy.enabled;
-      if(stillValid&&denseKind===3)stillValid=filter.field0===denseFilterTable&&filterMode12(filter)===denseFilterMode;
-      if(stillValid&&fromDefaultSkip)stillValid=world[NATIVE_SCENE_DEFAULT_SKIP]===skip;
-      if(!stillValid){
-       startI=i+1;countMark=-1;sourceMark=-1;
-       if(fromDefaultSkip)skip=typeof world?.[NATIVE_SCENE_DEFAULT_SKIP]==='function'?world[NATIVE_SCENE_DEFAULT_SKIP]:null;
-       fellBack=true;break;
+      if(read!==foreign){
+       let stillValid=scene.field114===entry.count&&scene.field110===entry.storage&&
+        nativeRuntimePointerSlots(entry.storage)===slots&&
+        slots!==null&&slots.version()===entry.slotsVersion&&activeDormancy.version===entry.dormancyVersion&&
+        world.nativeWeatherDormancy===activeDormancy&&activeDormancy.enabled;
+       if(stillValid&&denseKind===3)stillValid=filter.field0===denseFilterTable&&filterMode12(filter)===denseFilterMode;
+       else if(stillValid&&denseKind===4)stillValid=filter.field0===denseFilterTable&&filterMode12(filter)===denseFilterMode&&filter.field14===denseTermCount&&filter.field10===denseAdjPtr&&filter.field1c===denseOpPtr&&filter.field28===denseThreshPtr;
+       if(stillValid&&fromDefaultSkip)stillValid=world[NATIVE_SCENE_DEFAULT_SKIP]===skip;
+       if(!stillValid){
+        startI=i+1;countMark=-1;sourceMark=-1;
+        if(fromDefaultSkip)skip=typeof world?.[NATIVE_SCENE_DEFAULT_SKIP]==='function'?world[NATIVE_SCENE_DEFAULT_SKIP]:null;
+        fellBack=true;break;
+       }
       }
      }
      if(!fellBack)return (signed(vector.field4)-before)|0;
@@ -376,10 +470,11 @@ export function createNativeSceneCandidateQuery(world){
   let total=0,totalMark=-1,source=null,slots=null,sourceMark=-1;
   const activeDormancy=world.nativeWeatherDormancy;
   let entry=null,denseFilterTable=null,denseFilterMode=0;
-  if(direct&&single<0&&activeDormancy?.enabled&&activeDormancy.count>0&&typeof activeDormancy.particleData==='function'&&typeof activeDormancy.parkedData==='function'&&hasNativeParticleChecks(world)){
+  if(direct&&single<0&&activeDormancy?.enabled&&activeDormancy.hasParticles&&typeof activeDormancy.particleData==='function'&&typeof activeDormancy.parkedData==='function'&&hasNativeParticleChecks(world)){
    total=signed(scene.field114);totalMark=foreign;
    source=scene.field110;slots=nativeRuntimePointerSlots(source);sourceMark=foreign;
    entry=slots!==null?getSceneIndexEntry(scene,source,total,slots,activeDormancy):null;
+   if(entry!==null&&entry.particleData.length===0)entry=null;
   }
   if(single>=0){if(!nil(predicate(filter,at(scene.field110,single),true,cb)))result=1;}
   else{
@@ -394,7 +489,7 @@ export function createNativeSceneCandidateQuery(world){
       for(let k=0;k<dense.length;k++){
        const i=dense[k],read=foreign;
        if(!nil(predicate(filter,slots.read(i*4),true,cb)))result=(result+1)|0;
-       if(!(scene.field114===entry.count&&scene.field110===entry.storage&&(read===foreign||nativeRuntimePointerSlots(entry.storage)===slots)&&slots.version()===entry.slotsVersion&&activeDormancy.version===entry.dormancyVersion&&world.nativeWeatherDormancy===activeDormancy&&activeDormancy.enabled&&filter.field0===denseFilterTable&&filterMode12(filter)===denseFilterMode)){
+       if(read!==foreign&&!(scene.field114===entry.count&&scene.field110===entry.storage&&nativeRuntimePointerSlots(entry.storage)===slots&&slots.version()===entry.slotsVersion&&activeDormancy.version===entry.dormancyVersion&&world.nativeWeatherDormancy===activeDormancy&&activeDormancy.enabled&&filter.field0===denseFilterTable&&filterMode12(filter)===denseFilterMode)){
         startI=i+1;totalMark=-1;sourceMark=-1;entry=null;usedDense=false;break;
        }
       }
@@ -412,11 +507,11 @@ export function createNativeSceneCandidateQuery(world){
    let startI=single>=0?single:0,usedDense=false;
    if(single<0&&entry!==null&&slots!==null&&scene.field114===entry.count&&scene.field110===entry.storage&&nativeRuntimePointerSlots(entry.storage)===slots&&slots.version()===entry.slotsVersion&&activeDormancy.version===entry.dormancyVersion&&world.nativeWeatherDormancy===activeDormancy&&activeDormancy.enabled){
     usedDense=true;
-    const dense=entry.fallingCount===0?entry.nonParticles:entry.nonParked;
+    const dense=entry.fallingCount===0||allFallingHostless(entry.fallingData)?entry.nonParticles:entry.nonParked;
     for(let k=0;k<dense.length;k++){
      const i=dense[k],read=foreign,actor=slots.read(i*4);
      if(!nil(actor)&&actor.execution.field3430.flag8)result=(result+countWalk(actor.execution.field3430,filter,flags,cb))|0;
-     if(!(scene.field114===entry.count&&scene.field110===entry.storage&&(read===foreign||nativeRuntimePointerSlots(entry.storage)===slots)&&slots.version()===entry.slotsVersion&&activeDormancy.version===entry.dormancyVersion&&world.nativeWeatherDormancy===activeDormancy&&activeDormancy.enabled)){
+     if(read!==foreign&&!(scene.field114===entry.count&&scene.field110===entry.storage&&nativeRuntimePointerSlots(entry.storage)===slots&&slots.version()===entry.slotsVersion&&activeDormancy.version===entry.dormancyVersion&&world.nativeWeatherDormancy===activeDormancy&&activeDormancy.enabled)){
       startI=i+1;totalMark=-1;sourceMark=-1;usedDense=false;break;
      }
     }

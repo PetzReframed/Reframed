@@ -23,8 +23,11 @@ from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from tests.babyz.room_fixture import attic_names
 from tests.babyz.test_house_travel import Page
 from tools.babyz.closet import CLOSETS, closet_entries, closet_toys
+from tools.babyz.kitchen_fridge import bounds, frames_of
 from tools.babyz.nursery_browser import CLOCK_FACE_STEP, CLOCK_SOUNDS, filmstrip_group
 from tools.babyz.nursery_preview import centering_offset, named_frame
+from tools.babyz.pose_preview import SHORT_LEDGES
+from tools.babyz.record_player import COLORS, HOLD_MAGIC, RECORD
 from tools.babyz.room_browser import (CARRIED, CLOCK_INSTRUCTIONS, NO_WALL_INSTRUCTIONS, WALL_INSTRUCTIONS, WALLS,
                                       write_room_page)
 from tools.babyz.room_inventory import catalogue, sound_paths
@@ -254,6 +257,29 @@ class RebuiltCuckooClockTests(unittest.TestCase):
         point = dict(ROOMS["Family Room"].larger)["Cuckoo Clock"]
         self.assertEqual(point, (930, 48))
 
+    def test_record_on_family_room_ledge_can_block_a_clock(self):
+        game = Path(GAME_DIR)
+        ledge = SHORT_LEDGES["Family Room"][1]
+        self.assertEqual(ledge, (637, 254, 827, 274))
+        # A stationary release at (817,234) catches that ledge in the first DroppedS frame.
+        disc = frames_of(PeFile(game / RECORD), COLORS[0])
+        drop = filmstrip_group(disc, named_frame(disc, COLORS[0], "DroppedS"))
+        x, y = 817 - HOLD_MAGIC[0], 234 - HOLD_MAGIC[1]
+        left, _, right, bottom = bounds(drop[0])
+        self.assertEqual((left + x, right + x, bottom + y), (768, 828, 248))
+        # The first slide update aligns the second frame's bottom with the ledge.
+        y = ledge[3] - drop[1]["bottom"]
+        left, top, right, bottom = bounds(disc[named_frame(disc, COLORS[0], "RestingS")])
+        self.assertEqual((left + x, top + y, right + x, bottom + y), (767, 254, 826, 274))
+        # The clock held at (802,203) is within the second wall and covers one row of the disc.
+        clock = frames_of(PeFile(game / MODULE), FILM)
+        l, t, r, b = bounds(clock[named_frame(clock, FILM, "GrabbedA")])
+        dx, dy = 802 - 128, 203 - 90
+        self.assertEqual((l + dx, t + dy, r + dx, b + dy), (771, 154, 834, 255))
+        wl, wt, wr, wb = WALLS["Family Room"][1]
+        self.assertTrue(wl <= l + dx < right + x <= r + dx <= wr)
+        self.assertTrue(wt <= t + dy < top + y == b + dy - 1 < wb)
+
     def test_wall_regions_for_clocks_and_pictures_carried_to_other_rooms(self):
         # SetAdjRegion adds 3 * 0x2c to the area region pointer, then calls XRegion::RealAppend.
         # Read each rectangle at its four immediates. Back Yard pushes the edges in reverse order.
@@ -299,6 +325,10 @@ class RebuiltCuckooClockTests(unittest.TestCase):
         for index, rect in RECTS.items():
             frame = frames[index]
             self.assertEqual((frame["left"], frame["top"], frame["right"], frame["bottom"]), rect, index)
+        # Restore can recognize a fallen clock by its size. Only the last
+        # five DroppedA frames and RestingA share these dimensions.
+        self.assertEqual([i for i, frame in enumerate(frames) if (frame["width"], frame["height"]) == (69, 80)],
+                         [6, 7, 8, 9, 10, 11])
         # The pendulum hangs below the body of a clock that hangs.
         hanging = frames[GROUPS["HangingA"][0]]
         for frame in filmstrip_group(frames, GROUPS["TimeA"][0]):

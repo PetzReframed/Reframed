@@ -1,5 +1,6 @@
 """Compare the house's travelling chest with a supplied Babyz installation (babyz/rooms.md)."""
 
+import json
 import os
 from pathlib import Path
 import struct
@@ -7,7 +8,7 @@ import unittest
 
 from server.petz.assets import PeFile
 from tools.babyz.chest import CHEST_FOLDER, CHEST_TOYS, CHESTS, SLOTS, chest_pictures
-from tools.babyz.house_browser import HOUSE_BUTTONS
+from tools.babyz.house_browser import HOUSE_BUTTONS, support_hand
 from tools.babyz.kitchen_fridge import bounds, frames_of
 from tools.babyz.nursery_browser import filmstrip_group, sound_bank
 from tools.babyz.room_inventory import at_rva, catalogue, coff_symbols, host_table
@@ -95,9 +96,10 @@ class InstalledChestTests(unittest.TestCase):
         slots = [(0x1e4, "?GetCleanable@AlpoSprite@@UBE_NXZ", 0x40e6a0),
                  (0x334, "?GetRooted@AlpoSprite@@UAE_NXZ", 0x419810),
                  (0x1fc, "?GetPhysical@AlpoSprite@@UBE_NXZ", 0x40e760)]
-        # Record uses Sprite_Record_X1 in the executable. The Kitchen toys use module import thunks.
+        # The record and player use the executable's classes. The Kitchen toys use module import thunks.
         for slot, _, target in slots:
             self.assertEqual(at_rva(self.exe, 0x2da064 + slot, 4), struct.pack("<I", target))
+            self.assertEqual(at_rva(self.exe, 0x2d9b48 + slot, 4), struct.pack("<I", target))
         for name in ("Milk Bottle", "Spoon", "Banana Food Jar", "Carrot Food Jar", "Peas Food Jar",
                      "Bowl of Meat With Gravy", "Oatmeal Food Bowl", "Veggies Food Bowl"):
             with self.subTest(toy=name):
@@ -106,6 +108,24 @@ class InstalledChestTests(unittest.TestCase):
                 table = symbols[f"??_7{catalogue(toy)[0]['name']}@@6BXSound@@@"]
                 for slot, method, _ in slots:
                     self.assertEqual(at_rva(toy, table + slot, 4), struct.pack("<I", 0x10000000 + symbols[method]))
+
+    def test_clean_up_toyz_exempts_the_player_only_in_the_family_room(self):
+        # The room comparison can skip the name check. Both toys mark themselves
+        # for deletion through +0x7c. The player's Host also marks its contents.
+        self.same([(0x683774, "jne 0x68379b"), (0x683776, "push 0x7ad610"),
+                   (0x638c8f, "mov dword ptr [eax], 0x6d9b48"),
+                   (0x5e3198, "push 1"), (0x5e31c0, "call dword ptr [edx + 0x7c]")])
+        for table in (0x2d9b48, 0x2da064):
+            self.assertEqual(at_rva(self.exe, table + 0x7c, 4), struct.pack("<I", 0x642af6))
+        # InitTempAlpo creates a new player at the layout's starting point when
+        # the link to the previous one is empty.
+        family = PeFile(self.game / "Resource/Area/Family Room.env")
+        self.assertEqual(at_rva(family, 0xd878, 14), b"Record Player\0")
+        self.same([(0x2533, "mov eax, dword ptr [esi + 0xa6c]"), (0x253f, "jne 0x263e"),
+                   (0x2580, "push 0x1000d878"), (0x2587, "mov dword ptr [esp + 0x28], 0x275"),
+                   (0x258f, "mov dword ptr [esp + 0x2c], 0x1ea"), (0x2597, "call dword ptr [eax + 0x1c]"),
+                   (0x25db, "push 0x1000d878"), (0x25e2, "mov dword ptr [esp + 0x28], 0x1bd"),
+                   (0x25ea, "mov dword ptr [esp + 0x2c], 0x1b7"), (0x25f2, "call dword ptr [eax + 0x1c]")], family)
 
     def test_general_options_selects_a_chest_by_name_and_paints_its_thumbnail(self):
         options = self.exe.get("5", "128")
@@ -199,6 +219,97 @@ class InstalledChestTests(unittest.TestCase):
                    (0x681995, "call 0x68329f"), (0x6819ab, "add ecx, 6"), (0x6819c1, "call dword ptr [eax + 0x384]"),
                    (0x6832b9, "cmp dword ptr [edx + 0x4544], 0"), (0x6832c0, "sete al"),
                    (0x6832c6, "mov byte ptr [ecx + 0x3ddd], al"), (0x40fe4a, "mov al, byte ptr [eax + 0x3ddd]")])
+
+    def test_closed_chest_tests_the_grip_before_the_lid_and_releases_the_cursor(self):
+        # Sprite_Case::FixRects gives GetGrabRect a strip at the top of the current draw rectangle.
+        self.same([(0x682b7d, "mov edx, dword ptr [ecx + 0x443c]"), (0x682b83, "add edx, 0x32"),
+                   (0x682b98, "mov edx, dword ptr [ecx + 0x4444]"), (0x682b9e, "sub edx, 0x32"),
+                   (0x682bb3, "mov edx, dword ptr [ecx + 0x4440]"), (0x682bb9, "add edx, 0x1e"),
+                   (0x682bc2, "mov dword ptr [eax + 0x4448], edx"), (0x410987, "add eax, 0x443c")])
+        # The base click handler stops the press on the full body before testing the grip.
+        self.same([(0x6817ba, "call 0x64029f"), (0x681813, "add edx, 0xa08"),
+                   (0x640535, "mov ecx, 0x7c8578"), (0x64053a, "call 0x611ef0"),
+                   (0x6405ad, "call dword ptr [eax + 0x2fc]"),
+                   (0x6405c0, "jl 0x6405f7"), (0x6405cd, "jge 0x6405f7"),
+                   (0x6405db, "jl 0x6405f7"), (0x6405e9, "jge 0x6405f7"),
+                   (0x640661, "call dword ptr [eax + 0x290]"), (0x64068e, "call dword ptr [eax + 0x214]"),
+                   (0x64069b, "call 0x498f18"), (0x6407b1, "call dword ptr [eax + 0x290]"),
+                   (0x6407b7, "push 0"), (0x6407bf, "call 0x498f18")])
+        # The closet excludes the active chest. A cabinet checks the caseable flag, initially clear.
+        self.same([(0x6618bc, "mov eax, dword ptr [0x7c905c]"), (0x6618ca, "je 0x6618f7"),
+                   (0x65e37c, "call dword ptr [edx + 0x1c4]"), (0x63f066, "mov byte ptr [ecx + 0x3dcd], 0")])
+
+    def test_toy_grips_and_releases_follow_the_cursor_rows_and_hotspots(self):
+        # The grip starts at neutral. Release appends the return to neutral. Push skips the first
+        # entry and XCursor::Update advances one frame before each Oberon::Run.
+        self.same([(0x640671, "call 0x49930c"), (0x64068e, "call dword ptr [eax + 0x214]"),
+                   (0x64069b, "call 0x498f18"), (0x6407bf, "call 0x498f18"), (0x498f97, "call 0x4991e2"),
+                   (0x4991f4, "call 0x4f4569"), (0x4991f9, "mov dword ptr [ebp - 4], 1"),
+                   (0x499247, "imul edx, edx, 0x78"), (0x49924d, "mov ecx, dword ptr [edx + eax*4 + 0x782900]"),
+                   (0x498d43, "mov dword ptr [eax + 0x140], 1"), (0x499458, "cmp ecx, dword ptr [eax + 0x140]"),
+                   (0x4994e4, "call 0x4995e2"), (0x499715, "add eax, 0x3e8"),
+                   (0x61179c, "call 0x4993ab"), (0x6117ae, "call 0x5f3287")])
+        markup = support_hand(self.game)
+        hands = json.loads(markup.split('id="babyz-toy-hands">')[1].split("<", 1)[0])
+        for index, name, start, end in ((0, "special", 0, 5), (1, "specialRelease", 5, 0),
+                                        (2, "normal", 0, 4), (3, "normalRelease", 4, 0)):
+            row = struct.unpack("<30i", at_rva(self.exe, 0x382900 + index * 0x78, 120))
+            order = row[:row.index(-1)]
+            self.assertEqual((order[0], order[-1]), (start, end))
+            self.assertEqual(hands[name], [n + 1000 for n in order[1:]])
+            for number in hands[name]:
+                frame = hands["frames"][str(number)]
+                member, = struct.unpack_from("<H", self.exe.get("12", str(number)), 18)
+                self.assertEqual((frame["x"], frame["y"]), struct.unpack_from("<HH", self.exe.get("1", str(member))))
+
+    def test_the_chest_uses_the_default_grip_and_toys_can_choose_a_second_grip(self):
+        # AlpoSprite sets type 4. GetGrabCurs reads the same field. A loose seed starts at
+        # 4 and changes to 5 as it grows. Food jars and bowls inherit Sprite_Bowl's choice.
+        self.same([(0x63f177, "mov dword ptr [ecx + 0x3de4], 4"), (0x40e82a, "mov eax, dword ptr [eax + 0x3de4]"),
+                   (0x6a8818, "mov dword ptr [ecx + 0x3de4], 4"), (0x69d8f1, "call 0x6962b8")])
+        # Block Bucket, Dropper, Drum, Spoon, Ball, Bowl, Chew, Clock, Doll, Milk,
+        # Picture Frame, Rattle, live plant, seed box and treat box.
+        for reg, addresses in (("edx", (0x615976, 0x6243e2, 0x69c66a)),
+                               ("eax", (0x625a0e, 0x63c6ee, 0x6963ae, 0x6977de, 0x6a291b, 0x6a968a, 0x6aa00b)),
+                               ("ecx", (0x691c58, 0x697478, 0x69ff78, 0x6a813f, 0x6a9263))):
+            self.same([(va, f"mov dword ptr [{reg} + 0x3de4], 5") for va in addresses])
+        for name, rva in (("Block Bucket", 0x11d1), ("Drum", 0x11e9), ("Intercom", 0x11e1),
+                          ("Medicine Bottle", 0x11e6), ("Towel", 0x11e0)):
+            self.same([(rva, "mov dword ptr [esi + 0x3de4], 5")], PeFile(self.game / f"Resource/Toyz/{name}.toy"))
+
+    def test_all_three_chests_use_floor_physics_with_a_limited_release_speed(self):
+        # Each downloaded chest routes its update through the same Host and sprite slots.
+        for name in ("Chest", "Frog", "Hippo"):
+            module = PeFile(self.game / CHEST_FOLDER / f"{name}.chest")
+            symbols = coff_symbols(module)
+            for offset, method in ((0x258c, "RunClicks@Sprite_Case"),
+                                   (0x258c + 8, "RunUpdate@Sprite_Case"),
+                                   (0x25c4 + 0x1c4, "GetCaseable@AlpoSprite"),
+                                   (0x25c4 + 0x1fc, "GetPhysical@AlpoSprite"),
+                                   (0x25c4 + 0x214, "GetGrabCurs@AlpoSprite"),
+                                   (0x25c4 + 0x268, "FixRects@Sprite_Case"),
+                                   (0x25c4 + 0x2fc, "GetGrabRect@AlpoSprite"),
+                                   (0x25c4 + 0x374, "SetVelocity@AlpoSprite"),
+                                   (0x25c4 + 0x398, "DoPhysics@AlpoSprite"),
+                                   (0x25c4 + 0x39c, "DoDefaultPhysics@AlpoSprite")):
+                thunk = struct.unpack("<I", at_rva(module, offset, 4))[0] - 0x10000000
+                jump, imported = struct.unpack("<2sI", at_rva(module, thunk, 6))
+                self.assertEqual(jump, b"\xff\x25")
+                self.assertTrue(any(s["rva"] == imported - 0x10000000 and
+                                    s["name"].startswith(f"__imp_?{method}@@") for s in symbols), (name, method))
+        # Friction 70, an offset of 20 below the floor and no ledge landings.
+        self.same([(0x68136e, "push 0x46"), (0x681370, "push 0xa"), (0x681380, "call dword ptr [edx + 0x23c]"),
+                   (0x681386, "push 0x14"), (0x681388, "push 0x16"), (0x681398, "call dword ptr [edx + 0x23c]"),
+                   (0x680a05, "mov byte ptr [eax + 0x3dd5], 0")])
+        # RunClicks supplies velocity. RunUpdate reaches the area's default physics,
+        # which limits the active chest's speed before choosing the flight or roll.
+        self.same([(0x640873, "call dword ptr [eax + 0x374]"), (0x6819fa, "call 0x641094"),
+                   (0x641157, "call dword ptr [eax + 0x1fc]"), (0x6411ce, "call dword ptr [eax + 0x398]"),
+                   (0x644102, "call dword ptr [edx + 0xb8]"), (0x414da1, "call dword ptr [edx + 0x39c]"),
+                   (0x645625, "mov edx, dword ptr [0x7c905c]"), (0x64564b, "fcomp qword ptr [0x6d2b58]"),
+                   (0x64565e, "mov dword ptr [edx + 0x4460], 0"),
+                   (0x645668, "mov dword ptr [edx + 0x4464], 0x402e0000")])
+        self.assertEqual(at_rva(self.exe, 0x2d2b58, 8), struct.pack("<d", 15))
 
     def test_the_toy_centre_and_its_caseable_flag_decide_a_drop(self):
         self.same([(0x681e3d, "call dword ptr [edx + 0x40]"), (0x42c703, "sar eax, 1"), (0x42c716, "sar eax, 1"),

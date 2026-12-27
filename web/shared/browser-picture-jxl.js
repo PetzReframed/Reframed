@@ -88,14 +88,16 @@ const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
 // The packers and unpackers are generators that yield after each codec call: run() goes straight through (a
 // synchronous call), turns() lets the event loop turn at each yield.
 const run=steps=>{for(;;){const step=steps.next();if(step.done)return step.value;}};
-const turn=()=>new Promise(resolve=>setTimeout(resolve,0));
+const turn=typeof MessageChannel==='function'
+ ?()=>new Promise(resolve=>{const {port1,port2}=new MessageChannel();port1.onmessage=()=>{port1.close();resolve();};port2.postMessage(null);port2.close();})
+ :()=>new Promise(resolve=>setTimeout(resolve,0));
 async function turns(steps){for(;;){const step=steps.next();if(step.done)return step.value;await turn();}}
 const CODECS={decoder:{js:()=>import('../vendor/jxl_dec.js'),wasm:'../vendor/jxl_dec.wasm',call:'decode'},encoder:{js:()=>import('../vendor/jxl_enc.js'),wasm:'../vendor/jxl_enc.wasm',call:'encode'}};
 const loaded={},loading={};
 async function compile(file){
  const url=new URL(file,import.meta.url);
  if(url.protocol==='file:'){const {readFile}=await import('node:fs/promises');return WebAssembly.compile(await readFile(url));}
- const response=await fetch(url);if(!response.ok)throw Error(`${url} ${response.status}`);return WebAssembly.compile(await response.arrayBuffer());
+ const response=await fetch(url);if(!response.ok)throw Object.assign(Error(`${url} ${response.status}`),{status:response.status});return WebAssembly.compile(await response.arrayBuffer());
 }
 // Resolves when the decoder (and with encoder:true the encoder) can be used; each loads once, and a failed load is
 // tried again by the next call.

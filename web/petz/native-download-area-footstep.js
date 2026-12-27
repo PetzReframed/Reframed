@@ -24,7 +24,7 @@ export function createNativeDownloadAreaFootstep(world){
  }
  function play(area,point,dog,kind,flag){
   const heap=nativeRuntimeMemoryFor(area);if(!heap)throw Error('Native DownloadArea footstep requires shared area.');
-  const raw=heap.registerStackStorage(new Uint8Array(72)),views=createNativeHeapRecordViews(heap,raw),out=views.record(0,20);let pending=null;
+  const raw=heap.registerStackStorage(heap.borrowStackBytes?heap.borrowStackBytes(72):new Uint8Array(72)),views=createNativeHeapRecordViews(heap,raw),out=views.record(0,20);let pending=null;
   try{
    // Only footsteps follow the moving wash. Other uses of the original
    // surface map, such as digging, keep their authored sand and water.

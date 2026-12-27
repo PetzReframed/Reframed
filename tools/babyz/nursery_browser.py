@@ -94,29 +94,30 @@ def save_copy_panel() -> str:
 
 def sound_options(house: bool) -> str:
     """General Options on the house page. A single room has only sound settings."""
-    sounds = """<label><input id="babyz-sounds" type="checkbox" checked> Babyz Sounds On</label>
-<label><input id="babyz-area-sounds" type="checkbox" checked> Play Area Sounds</label>
-<label><input id="babyz-front-sounds" type="checkbox"> Play Sound Effects Only if Front Window</label>"""
+    sounds = """<label class="house-check"><input id="babyz-sounds" type="checkbox" checked> Babyz Sounds On</label>
+<label class="house-check"><input id="babyz-area-sounds" type="checkbox" checked> Play Area Sounds</label>
+<label class="house-check"><input id="babyz-front-sounds" type="checkbox"> Play Sound Effects Only if Front Window</label>"""
     if not house:
         return f'<details class="sound-options"><summary>Sound Options</summary>{sounds}</details>'
     return f"""<dialog id="house-options" class="house-panel" aria-labelledby="house-options-title">
 <h2 id="house-options-title">General Options</h2>
 <form method="dialog" id="house-options-form">
-<label><input id="house-tips" type="checkbox" checked> Show On-screen Tips</label>
+<label class="house-check"><input id="house-tips" type="checkbox" checked> Show On-screen Tips</label>
 <fieldset><legend>Sounds</legend>{sounds}</fieldset>
 <div id="house-options-camera"></div>
 <div id="house-options-chest"></div>
-<label><input id="house-bubbles-off" type="checkbox"> Turn off bubbles</label>
-<details><summary>Help</summary>
+<label class="house-check"><input id="house-bubbles-off" type="checkbox"> Turn off bubbles</label>
+<footer class="house-dialog-footer"><button type="submit">OK</button>
+<button type="button" id="house-options-cancel">Cancel</button>
+<button type="button" id="house-options-help-toggle" aria-expanded="false" aria-controls="house-options-help-note">Help</button></footer>
+<div id="house-options-help-note" class="house-help-note" hidden>
 <p>Turn off tips to hide the rotating messages. Point at a button to see its name.</p>
 <p>Babyz Sounds On controls all sound. Play Area Sounds controls background noises in the rooms.
 The front window option quiets effects while you use another window. Music keeps playing.</p>
 <p>Auto Save Photos puts each picture in the Picture Gallery without asking.</p>
 <p>If a smaller ToyChest is full, extra toys stay in the room.</p>
 <p>Turn off bubbles stops new bubbles from the Bubble Machine, bathtub and bubble suit.
-Bubbles already in the room can still pop.</p></details>
-<footer><button type="submit">OK</button>
-<button type="button" id="house-options-cancel">Cancel</button></footer></form></dialog>"""
+Bubbles already in the room can still pop.</p></div></form></dialog>"""
 
 
 def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...] = (),
@@ -189,6 +190,7 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
     # select the first baby by omitting babyz:house-baby.
     house_first = sha256(b"Babyz Reframed stock house").hexdigest()
     if stock_house:
+        accept += ",.lkv"
         development += f' data-adoption-id="{house_first}" data-adoption-name="Baby"'
         # baby.dat gives the appearances in code order and uses a different outfit list for each sex.
         options = ['<option value="">Default (CU)</option>']
@@ -198,6 +200,10 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
                            for index, name in enumerate(choices, 1))
         download = ('<button type="button" id="babyz-download-baby" hidden disabled>Download .baby</button>'
                     '<button type="button" id="babyz-download-portrait" hidden disabled>Download with new picture...</button>'
+                    '<button type="button" id="babyz-restore-adoption" hidden disabled '
+                    'title="Restore this baby’s progress from a household ZIP. Save a first baby before backing up.">'
+                    'Restore this baby from ZIP...</button>'
+                    '<input hidden id="babyz-restore-adoption-file" type="file" accept=".zip,application/zip">'
                     '<button type="button" id="babyz-download-adoption" hidden disabled '
                     'title="Save this baby’s name, appearance, care, clothes and learning in a Babyz Reframed file. '
                     'Books, photos and other babies stay here.">Download adoption</button>'
@@ -206,53 +212,74 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
         naming = f"""<dialog id="house-adopt" class="house-panel" aria-labelledby="house-adopt-title">
 <h2 id="house-adopt-title">Babyz Adoption Center</h2>
 <form id="house-adopt-form">
-<canvas id="house-adopt-portrait" width="200" height="150" hidden aria-hidden="true"></canvas>
-<label>Name <input id="house-adopt-name" maxlength="255" required autofocus></label>
-<label>Appearance <select id="house-adopt-appearance">{"".join(options)}</select></label>
-<button type="button" id="house-adopt-variation" disabled>Another Look</button>
+<div class="house-portrait-box"><canvas id="house-adopt-portrait" width="200" height="150" hidden aria-hidden="true"></canvas></div>
+<label class="house-field"><span>Name</span><input id="house-adopt-name" maxlength="255" required autofocus></label>
+<label class="house-field"><span>Appearance</span><select id="house-adopt-appearance">{"".join(options)}</select></label>
+<div class="house-inline-action"><button type="button" id="house-adopt-variation" disabled>Another Look</button></div>
 <output id="house-adopt-error" role="alert"></output>
 </form>
-<div><button form="house-adopt-form" type="submit">Adopt</button>
-<form method="dialog"><button>Cancel</button></form></div></dialog>
-<div popover id="house-babies" class="house-menu" aria-label="Babyz">
-<form id="babyz-stock-form">
+<footer class="house-dialog-footer"><button form="house-adopt-form" type="submit">Adopt</button>
+<form method="dialog"><button>Cancel</button></form></footer></dialog>
+<dialog id="house-babies" class="house-panel" aria-labelledby="house-babies-title">
+<h2 id="house-babies-title">Manage Babyz</h2>
+<fieldset><legend>Babies at Home</legend>
 <div id="babyz-stock-choice">
 <canvas id="babyz-stock-portrait" width="200" height="150" hidden aria-hidden="true"></canvas>
-<label>Baby <select id="babyz-stock-list" disabled></select></label>
+<label class="house-field"><span>Baby</span><select id="babyz-stock-list" aria-describedby="babyz-stock-editing" disabled></select></label>
 <button type="button" id="babyz-stock-switch" disabled>Switch Baby</button>
 </div>
-<label>Name
+<form id="babyz-stock-rename" hidden>
+<label class="house-field"><span>New name</span><input id="babyz-stock-new-name" maxlength="255" required disabled></label>
+<button type="submit" disabled>Rename</button>
+</form></fieldset>
+<fieldset><legend>Active Baby</legend>
+<form id="babyz-stock-form">
+<output id="babyz-stock-editing" aria-live="polite"></output>
+<label class="house-field"><span>Name</span>
 <input id="babyz-stock-name" maxlength="255" required disabled></label>
-<label>Appearance <select id="babyz-stock-appearance" disabled>{"".join(options)}</select></label>
+<label class="house-field"><span>Appearance</span><select id="babyz-stock-appearance" disabled>{"".join(options)}</select></label>
+<div class="house-button-row">
 <button type="submit" disabled>Save</button>
 <button type="button" id="babyz-stock-add" disabled>Adopt Another</button>
-<button type="button" id="babyz-stock-import" disabled title="Open an original .baby or a Babyz Reframed .babyz.json file">Import baby...</button>
-<input type="file" hidden id="babyz-stock-file" accept=".baby,.babyz.json"></form>
-<details hidden><summary>Play Together</summary>
+<button type="button" id="babyz-stock-import" disabled title="Open an original .baby or a Babyz Reframed .babyz.json file">Import Baby...</button>
+</div>
+<input type="file" hidden id="babyz-stock-file" accept=".baby,.babyz.json"></form></fieldset>
+<form method="dialog" class="house-dialog-footer"><button>Close</button></form></dialog>
+<dialog id="house-playmates-dialog" class="house-panel" aria-labelledby="house-playmates-title">
+<h2 id="house-playmates-title">Play Together</h2>
 <form id="babyz-playmates">
 <fieldset id="babyz-playmates-list"><legend>Choose up to two playmates</legend></fieldset>
 <p>The babies you choose join you in all seven rooms in this tab.
 Clear all choices to play alone.
 Applying your choice reloads the house.</p>
-<button type="submit">Apply</button></form></details>
-<details><summary>Grandma's House</summary>
-<label>At home <select id="babyz-grandma-home" disabled></select></label>
-<button type="button" id="babyz-grandma-send" disabled>Send to Grandma's House</button>
-<label>Visiting <select id="babyz-grandma-list" disabled></select></label>
-<button type="button" id="babyz-grandma-bring" disabled>Bring Home</button></details>"""
+<footer class="house-dialog-footer"><button type="submit">Apply</button>
+<button type="button" data-close-dialog>Cancel</button></footer></form></dialog>
+<dialog id="house-grandma-dialog" class="house-panel" aria-labelledby="house-grandma-title">
+<h2 id="house-grandma-title">Grandma's House</h2>
+<fieldset><legend>At Home</legend>
+<label class="house-field"><span>Baby</span><select id="babyz-grandma-home" disabled></select></label>
+<div class="house-inline-action"><button type="button" id="babyz-grandma-send" disabled>Send to Grandma's House</button></div>
+</fieldset>
+<fieldset><legend>Visiting Grandma</legend>
+<label class="house-field"><span>Baby</span><select id="babyz-grandma-list" disabled></select></label>
+<div class="house-inline-action"><button type="button" id="babyz-grandma-bring" disabled>Bring Home</button></div>
+</fieldset>
+<form method="dialog" class="house-dialog-footer"><button>Close</button></form></dialog>"""
         if outfits:
             catalog = json.dumps(outfits, separators=(",", ":")).replace("<", "\\u003c")
-            naming += f"""<details><summary>Adopt with a code</summary>
+            naming += f"""<dialog id="house-code-dialog" class="house-panel" aria-labelledby="house-code-title">
+<h2 id="house-code-title">Adopt with a Code</h2>
 <form id="babyz-code-form"><fieldset id="babyz-code-controls" disabled>
-<legend>Adoption code</legend>
-<label>Code <input id="babyz-code" required maxlength="28" spellcheck="false" autocomplete="off"></label>
-<label>Name <input id="babyz-code-name" required maxlength="255"></label>
-<label hidden>Twin's name <input id="babyz-code-twin" maxlength="255"></label>
-<button type="submit">Adopt</button>
+<legend>Adoption Code</legend>
+<label class="house-field"><span>Code</span><input id="babyz-code" required maxlength="28" spellcheck="false" autocomplete="off"></label>
+<label class="house-field"><span>Name</span><input id="babyz-code-name" required maxlength="255"></label>
+<label class="house-field" hidden><span>Twin's name</span><input id="babyz-code-twin" maxlength="255"></label>
 <output id="babyz-code-info" aria-live="polite"></output>
 <p>The code selects a look, hairstyle, outfit and starting size. The voice may differ.
-Twins start together. Use Play Together to change who joins in.</p></fieldset></form></details>
-<script type="application/json" id="babyz-outfits">{catalog}</script></div>"""
+Twins start together. Use Play Together to change who joins in.</p></fieldset>
+<footer class="house-dialog-footer"><button type="submit">Adopt</button>
+<button type="button" data-close-dialog>Cancel</button></footer></form>
+<script type="application/json" id="babyz-outfits">{catalog}</script></dialog>"""
     elif adoption is not None:
         # Include the child script and the resolved appearance in the key. No original
         # code, native save or adoption data apart from the display name goes into it as text.
@@ -264,16 +291,23 @@ Twins start together. Use Play Together to change who joins in.</p></fieldset></
         development += f' data-initial-fatness="{initial_fatness}"'
     if disliked_foods:
         development += f' data-disliked-foods="{",".join(map(str, disliked_foods))}"'
-    before = '<span popover id="house-files" class="house-menu" aria-label="File">' if house else ""
-    after = "</span>" if house else ""
-    return f"""{naming}<p id="babyz-storage" data-room="{room}"{development}>{before}<button type="button" id="babyz-back-up" disabled>Back Up</button>
+    if house:
+        return f"""{naming}<div id="babyz-storage" data-room="{room}"{development}><div popover id="house-files" class="house-menu" role="menu" aria-label="File"><button type="button" id="babyz-back-up" disabled>Back Up...</button>
+<button type="button" id="babyz-restore" disabled>Restore...</button><input hidden id="babyz-restore-file" type="file" accept="{accept}" data-house-first="{house_first}">{download}
+<button type="button" id="babyz-photos-open" aria-haspopup="dialog" aria-controls="babyz-photos" hidden>Picture Gallery...</button></div>
+<output id="babyz-storage-status" class="house-sr-only" aria-live="polite"></output></div>{baby}
+{sound_options(house)}
+<dialog id="babyz-photos" aria-label="Picture Gallery"><p id="babyz-photos-status" role="status"></p>
+<button type="button" id="babyz-photos-close">Close</button></dialog>
+"""
+    return f"""{naming}<p id="babyz-storage" data-room="{room}"{development}><button type="button" id="babyz-back-up" disabled>Back Up</button>
 <button type="button" id="babyz-restore" disabled>Restore</button><input hidden id="babyz-restore-file" type="file" accept="{accept}" data-house-first="{house_first}">{download}
-<button type="button" id="babyz-photos-open" aria-haspopup="dialog" aria-controls="babyz-photos" hidden>Picture Gallery</button>{after}
+<button type="button" id="babyz-photos-open" aria-haspopup="dialog" aria-controls="babyz-photos" hidden>Picture Gallery</button>
 <output id="babyz-storage-status" aria-live="polite"></output></p>{baby}
 {sound_options(house)}
 <dialog id="babyz-photos" aria-label="Picture Gallery"><p id="babyz-photos-status" role="status"></p>
 <button type="button" id="babyz-photos-close">Close</button></dialog>
-{"" if house else module_script(STORAGE_MODULE)}"""
+{module_script(STORAGE_MODULE)}"""
 
 
 def saved_header_checksum(header: bytes | bytearray) -> int:
@@ -602,7 +636,7 @@ CLOCK_HAND_COLOR = 0xF4
 FRAME_PICTURES = {"Yellow Picture Frame": "PICTURE", "Red Picture Frame": "PICTURE2", "Blue Picture Frame": "PICTURE3"}
 # A treat box's treats are classes of the box's own module, each with a filmstrip of its own, and all of one kind
 # (babyz/toys.md#the-cracker-box-and-the-cookie-jar): the module and the kind of each treat's model. A new treat draws
-# its size, which no rule of the pages reads, so the model has none.
+# its own size when the hand takes it out. A baby can choose the loose treat as a small gift.
 TREATS = {**{f"Cracker {n}": ("Cracker Box", "cracker") for n in range(1, 5)}, "Cookie": ("Cookie Jar", "cookie")}
 # A seed box's seed is the second class of the box's own module, with a filmstrip of its own
 # (babyz/toys.md#the-seed-boxes-and-their-seeds): the module and the kind of each seed's model, under the name the
@@ -728,6 +762,17 @@ FRESH_TOY_ADJECTIVES = {
     "Plane": {6: 0, 7: 8},
     "Intercom": {2: 32, 6: 0, 7: 8},
     "Rubber Ducky": {2: 14, 6: 0, 7: 10, 29: 50},
+    "Rag": {2: 44, 6: 0, 7: 8},
+    "Sponge": {2: 49, 6: 0, 7: 8},
+    "Towel": {2: 56, 6: 0, 7: 8},
+    "Blue Brush": {2: 9, 6: 5, 7: 12},
+    "Medicine Dropper": {2: 35, 6: 0, 7: 13, 16: 100},
+    "Medicine Bottle": {2: 34, 6: 0, 7: 13},
+    "Thermometer": {2: 54, 6: 0, 7: 8},
+    "Cracker Box": {2: 53, 6: 9},
+    "Cookie Jar": {2: 53, 6: 9},
+    "Cuckoo Clock": {2: 15, 6: 9, 7: 12},
+    "Watering Can": {2: 58, 6: 10, 7: 13},
     "Stuffed Man": {2: 14, 6: 0, 7: 10, 29: 50},
     "Dogz Plush": {2: 23, 6: 9, 7: 10, 29: 50},
     "Catz Plush": {2: 13, 6: 8, 7: 10, 29: 50},
@@ -901,8 +946,14 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
         settings += f' data-friction="{friction}" data-elasticity="{elasticity}"'
     elif toy_name in NEW_TOY_GRAVITY:
         settings += f' data-gravity="{NEW_TOY_GRAVITY[toy_name]}"'
+    if toy_name in CARRIED_MODULES and not garment and toy_name != "Medicine Dropper":
+        settings += f' data-toy-module="{escape(toy_name)}"'
+        if hidden and not larger_only:
+            settings += ' data-closet-model=""'
     adjectives = placement.adjectives if placement is not None else ()
-    if not adjectives and (fixed := FRESH_TOY_ADJECTIVES.get("Block" if toy_name in BLOCKS else toy_name)):
+    fixed = ({2: 55, 6: 9, 12: 100} if toy_name in TREATS else
+             FRESH_TOY_ADJECTIVES.get("Block" if toy_name in BLOCKS else toy_name))
+    if not adjectives and fixed:
         # InitToy sets kind 6. AlpoSprite starts with gravity 50, floor offset 0 and slot 38 at 0.
         values = {0: 6, 8: size if size is not None else -1, 21: NEW_TOY_GRAVITY.get(toy_name, 50), 22: 0, 38: 0, **fixed}
         adjectives = tuple(values.get(i, -1) for i in range(39))
@@ -1062,12 +1113,15 @@ def movable_toy_element(width: int, height: int, toy_name: str, toy_id: str, ins
             + "".join(images) + "</g></svg>")
 
 
-def garment_model(width: int, height: int, garment: str, room: str) -> str:
+def garment_model(game_dir: Path, width: int, height: int, garment: str, room: str) -> str:
     """The model of the copies that the hand takes of an added garment, a 3D toy without pictures of its own: the page
     draws it as it draws the baby (web/babyz/live-models.mjs, babyz/clothing.md#a-garment-in-the-hand)."""
     # closet imports this module, so it is imported here.
     from tools.babyz.closet import slug
     settings = f' data-gravity="{GARMENT_GRAVITY}" data-garment="{garment}" data-model=""'
+    path = game_dir / "Resource/Clothes" / f"{garment}.clo"
+    if path.is_file():
+        settings += toy_banner(PeFile(path))
     return movable_toy_element(width, height, garment, slug(garment), "", room, settings, width // 2, height // 2, [])
 
 
@@ -1202,7 +1256,7 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
         worn = [(name, name) for name in garments] + [(f"Dirty {name}", name) for name, garment in garments.items()
                                                       if garment.kind == KINDS.index("Diaper") + 1]
         views.append('<template data-toy-models="">' + "".join(
-            garment_model(width, height, garment, room) if isinstance(garments[garment], AddedGarment) else
+            garment_model(game_dir, width, height, garment, room) if isinstance(garments[garment], AddedGarment) else
             movable_toy_view(game_dir, width, height, colors, toy, None, "", (width // 2, height // 2), room,
                              garment=garment) for toy, garment in worn) + "</template>")
     intercom = Path(__file__).resolve().parents[2] / "web/babyz/intercom.mjs"
@@ -1823,7 +1877,7 @@ class HouseRoom(NamedTuple):
     held_sounds: dict
 
 
-def room_page(title: str, width: int, main: str, tail: str, modules=(), *, extra_style: str = "") -> str:
+def room_page(title: str, width: int, main: str, tail: str, modules=(), *, extra_head: str = "", extra_style: str = "") -> str:
     """A prepared room's page: the import map of its modules that import others, the shared style, the room's main
     element, then its data blocks and scripts. The map comes first: a browser can refuse one added after a module."""
     # The first room's movable-toy module binds toys throughout a house. Register the live doll drawing
@@ -1831,7 +1885,7 @@ def room_page(title: str, width: int, main: str, tail: str, modules=(), *, extra
     dolls = inline_module(DOLL_MODULE) if 'id="movable-dolls"' in tail else ""
     return f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-{import_map(modules) if modules else ""}<title>{title}</title>
+{import_map(modules) if modules else ""}<title>{title}</title>{extra_head}
 <style>
 body {{ margin:0; padding:1rem; background:#f6f2e9; color:#332c24; font:1rem system-ui,sans-serif }}
 main {{ max-width:{width}px; margin:auto }}
@@ -1860,20 +1914,20 @@ p {{ margin:.4em 0 1em }}
 .scene [data-chest] {{ cursor:grab; touch-action:none }}
 .scene .house-bar, .scene .house-nav {{ position:absolute; z-index:999 }}
 .scene .house-nav {{ overflow:hidden }}
-.house-panel {{ box-sizing:border-box; width:min(26rem, 94vw); max-height:90dvh; overflow:auto;
+.house-panel:not(.nd-window) {{ box-sizing:border-box; width:min(26rem, 94vw); max-height:90dvh; overflow:auto;
   background:#f6f2e9; color:inherit; border:2px solid #735838; border-radius:.5rem; padding:1rem }}
-.house-panel::backdrop {{ background:#20180866 }}
-.house-panel h2 {{ font:normal 1.5rem Georgia,serif; margin:0 0 .75rem }}
-.house-panel label, .house-panel output {{ display:block; margin:.5rem 0 }}
-.house-panel :is(input, select, button) {{ padding:.4rem; font:inherit; max-width:100%; box-sizing:border-box }}
-.house-panel :is(input, select) {{ display:block; width:100% }}
-.house-panel button {{ min-width:6rem; cursor:pointer }}
-.house-panel form[method=dialog] {{ text-align:right }}
-#house-options-form {{ text-align:left }}
-#house-options-form input {{ display:inline-block; width:auto; vertical-align:middle }}
-#house-options-form fieldset {{ min-width:0; margin:.6rem 0; padding:.25rem .65rem }}
-#house-options-form p {{ margin:.6rem 0 }}
-#house-options-form footer {{ text-align:right; margin-top:1rem }}
+.house-panel:not(.nd-window)::backdrop {{ background:#20180866 }}
+.house-panel:not(.nd-window) h2 {{ font:normal 1.5rem Georgia,serif; margin:0 0 .75rem }}
+.house-panel:not(.nd-window) label, .house-panel:not(.nd-window) output {{ display:block; margin:.5rem 0 }}
+.house-panel:not(.nd-window) :is(input, select, button) {{ padding:.4rem; font:inherit; max-width:100%; box-sizing:border-box }}
+.house-panel:not(.nd-window) :is(input, select) {{ display:block; width:100% }}
+.house-panel:not(.nd-window) button {{ min-width:6rem; cursor:pointer }}
+.house-panel:not(.nd-window) form[method=dialog] {{ text-align:right }}
+.house-panel:not(.nd-window) #house-options-form {{ text-align:left }}
+.house-panel:not(.nd-window) #house-options-form input {{ display:inline-block; width:auto; vertical-align:middle }}
+.house-panel:not(.nd-window) #house-options-form fieldset {{ min-width:0; margin:.6rem 0; padding:.25rem .65rem }}
+.house-panel:not(.nd-window) #house-options-form p {{ margin:.6rem 0 }}
+.house-panel:not(.nd-window) #house-options-form footer {{ text-align:right; margin-top:1rem }}
 #house-options-chest select {{ width:auto; display:inline-block }}
 #house-options-chest img {{ max-width:45%; height:auto; vertical-align:middle }}
 #house-adopt-error, #adoption-error {{ color:#8c200a }}
@@ -1895,7 +1949,7 @@ p {{ margin:.4em 0 1em }}
 }}
 #house-adopt-portrait:not([hidden]) {{ display:block; margin:auto; max-width:100%; height:auto }}
 #house-adopt-variation {{ display:block; margin:0 auto .6rem }}
-#house-adopt div {{ display:flex; justify-content:space-between; flex-wrap:wrap; gap:.5rem }}
+#house-adopt:not(.nd-window) div {{ display:flex; justify-content:space-between; flex-wrap:wrap; gap:.5rem }}
 #house-bar-grip {{ cursor:grab; touch-action:none }}
 #house-bar-grip:active {{ cursor:grabbing }}
 .scene:has([data-held="true"]) {{ cursor:grabbing }}
@@ -1903,7 +1957,7 @@ p {{ margin:.4em 0 1em }}
 .scene input[type=checkbox]:checked + img, .scene input[type=checkbox]:not(:checked) + img + img {{ display:none }}
 #babyz-photos {{ color-scheme:light; position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none; margin:0; padding:.75rem; border:0; background:transparent; pointer-events:none; z-index:2 }}
 #babyz-photos > p, #babyz-photos > button {{ pointer-events:auto }}
-#babyz-book-open, #babyz-local-files-open {{ margin-left:.25em }}
+#babyz-storage > #babyz-book-open, #babyz-storage > #babyz-local-files-open {{ margin-left:.25em }}
 {extra_style}</style>
 {dolls}{main}
 {tail}</html>

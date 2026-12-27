@@ -50,6 +50,7 @@ class TowelObserver(unittest.TestCase):
         calls=[]
         class Control:
             def __init__(self,name):self.name=name
+            def is_disabled(self):return False
             def click(self):calls.append(self.name)
         class Container:
             def get_by_role(self,role,**kwargs):return Control(kwargs['name'])

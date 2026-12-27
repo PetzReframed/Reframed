@@ -307,6 +307,30 @@ test("the after-tilt turns a frame's balls in y and z after its turn and moves t
   assert.deepEqual(turnShift(baby, 10, 0, 0), [0, 0]);
 });
 
+test("a fixed turn still moves the live origin when the next pose changes the facer's tilt", () => {
+  const baby = form({actorTilt: {base: -7, referenceBall: 0},
+                     groups: [["crawl-0", 10, {}], ["crawl-1", 12, {}], ["crawl-2", 11, {}]]});
+  baby.frames[12] = {frame: [[0, 0, 0, 0, 64, 0], [4, 0, 20, 0, 0, 0]]};
+  const defs = {append(child) { elements[child.attributes.id] = child; }};
+  const elements = {"entry-reference-0": {dataset: {}, innerHTML: "", parentNode: defs},
+                    "baby-live": {textContent: JSON.stringify(baby)}};
+  const {place, listeners} = shownPlace(elements);
+  function show(href) {
+    place.attributes.href = href;
+    const detail = {place, shift: [0, 0]};
+    listeners["babyz-baby-frame"]({detail});
+    return detail.shift;
+  }
+  // Both pictures have their top at -14. The previous pose reprojected at the
+  // new tilt has its top at -12 going forward and -17 coming back.
+  assert.deepEqual(show("#crawl-0"), [0, 0]);
+  assert.deepEqual(show("#crawl-1"), [0, -2]);
+  assert.deepEqual(show("#crawl-1"), [0, 0]);
+  assert.deepEqual(show("#crawl-0"), [0, 3]);
+  // Frame 11 has different bounds but the same tilt as 10.
+  assert.deepEqual(show("#crawl-2"), [0, 0]);
+});
+
 test("a frame shown at a roll is drawn and measured at that roll, and a new roll moves the origin", () => {
   // The playback names the roll in the place's data-roll (babyz/clothing.md#the-changing-table-on-the-pages).
   const baby = form({origin: [3, -2], groups: [["crawl-0", 10, {}], ["crawl-1", 11, {}]],
@@ -423,11 +447,12 @@ test("the page draws its dolls and each live frame a place shows, carrying the b
 
 // A page of `elements` with a place that shows the first entry frame, bound to the live drawing, and the listeners the
 // module added.
-function shownPlace(elements) {
+function shownPlace(elements, ...others) {
   const place = {attributes: {href: "#entry-reference-0", transform: "translate(100 200)"},
                  getAttribute(name) { return this.attributes[name] ?? null; }};
   const listeners = {};
-  const doc = {getElementById: id => elements[id] ?? null, querySelectorAll: () => [place],
+  elements["room-entry-pose"] = place;
+  const doc = {getElementById: id => elements[id] ?? null, querySelectorAll: () => [place, ...others],
                addEventListener(type, listener) { listeners[type] = listener; },
                createElementNS: () => ({attributes: {}, dataset: {}, innerHTML: "", setAttribute(key, value) {
                  this.attributes[key] = value;
@@ -435,13 +460,17 @@ function shownPlace(elements) {
                    this.dataset[key.slice(5).replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())] = value;
                  }
                }})};
-  globalThis.MutationObserver = class { observe() {} };
+  let notify;
+  globalThis.MutationObserver = class {
+    constructor(callback) { notify = callback; }
+    observe() {}
+  };
   try {
     bindLiveModels(doc);
   } finally {
     delete globalThis.MutationObserver;
   }
-  return {place, listeners};
+  return {place, listeners, notify};
 }
 
 // A shared SVG with the two-ball stock baby and a second appearance. Only the main
@@ -553,6 +582,24 @@ test("a hidden playmate pauses its blink while the two visible babies keep going
   assert.notEqual(next.get("entry-reference-0"), last.get("entry-reference-0"));
 });
 
+test("the live frame keeps both eye points when an omitted eye and a zero-size eye leave the hit list", () => {
+  const balls = Array.from({length: 120}, () => ball({shown: false}));
+  balls[0] = ball();
+  balls[36] = ball({diameter: 0});
+  const frame = balls.map(() => [0, 0, 0, 0, 0, 0]);
+  frame[35] = [11, -32, 0, 0, 0, 0];
+  frame[36] = [-5, -31, 0, 0, 0, 0];
+  const baby = form({baseBallCount: 120, balls, frames: {10: {frame}}, origin: [3, -2], groups: [["sit-0", 10, {}]]});
+  const defs = {append(child) { elements[child.attributes.id] = child; }};
+  const elements = {"entry-reference-0": {dataset: {}, innerHTML: "", parentNode: defs},
+                    "baby-live": {textContent: JSON.stringify(baby)}};
+  const {place, listeners} = shownPlace(elements);
+  place.attributes.href = "#sit-0";
+  listeners["babyz-baby-frame"]({detail: {place}});
+  assert.equal(elements["sit-0"].dataset.eyePoints, "8,-30 -8,-29");
+  assert.equal(elements["sit-0"].dataset.hitBalls, "[[0,-3,2,5]]");
+});
+
 test("a frame shown at a turn is drawn there at once, with its data, and answers how far the origin moves", () => {
   // The pose view leaves the groups of frames 10 and 11 to the page, and the playback shows them through
   // babyz-baby-frame with the place's data-turn.
@@ -591,6 +638,38 @@ test("a frame shown at a turn is drawn there at once, with its data, and answers
   assert.deepEqual(show("#crawl-1", 0), [0, 0]);
   assert.deepEqual(elements["crawl-1"].attributes["data-hit-balls"],
                    liveFrameAttributes(baby, 11, {"data-landing-ball": 1})["data-hit-balls"]);
+});
+
+test("a hidden room sharing the baby's frame cannot turn it back during a body redraw", () => {
+  const baby = form({groups: [["crawl-0", 10, {}]], thinFat: [[1, 0, 4]]});
+  const defs = {append(child) { elements[child.attributes.id] = child; }};
+  const elements = {"entry-reference-0": {dataset: {}, innerHTML: "", parentNode: defs},
+                    "baby-live": {textContent: JSON.stringify(baby)}, "baby-care": {dataset: {fatness: "50"}}};
+  const other = {attributes: {href: "#crawl-0", display: "none", "data-turn": "0"},
+                 getAttribute(name) { return this.attributes[name] ?? null; }};
+  const {place, listeners, notify} = shownPlace(elements, other);
+  const show = current => listeners["babyz-baby-frame"]({detail: {place: current}});
+  Object.assign(place.attributes, {href: "#crawl-0", "data-turn": "32"});
+  show(place);
+  listeners["babyz-care-fields"]({detail: {fatness: 100}});
+  const grown = form({balls: [ball(), ball({fill: 90, diameter: 14})]});
+  function check(turn) {
+    const picture = drawBabyFrame(grown, 10, null, turn);
+    assert.equal(elements["crawl-0"].dataset.hitBalls, liveFrameAttributes(grown, 10, {}, turn)["data-hit-balls"]);
+    assert.equal(elements["crawl-0"].innerHTML, pictureMarkup(picture, {clipId: "live-eye-crawl-0"}));
+  }
+  check(32);
+  notify([{target: other}]);
+  check(32);
+  // Arrival measures the new room's frame before revealing the baby. On return the old
+  // place still has the same frame and turn, but the shared drawing now faces forward.
+  place.attributes.display = "none";
+  elements["room-entry-pose"] = other;
+  show(other);
+  check(0);
+  elements["room-entry-pose"] = place;
+  show(place);
+  check(32);
 });
 
 test("the saved body and later meals resize live pixels and hits without accumulating diameter changes", () => {
@@ -1051,6 +1130,7 @@ test("the irises and the lids of the frame shown are drawn on the eyes' pixels, 
     own.step();
     check("entry-reference-0", own.lids);
   }
+  assert.equal(elements["baby-eyes"].bothShut(), false);
   // The expressions and the aims the playback asks for reach the eyes.
   page.ask({expression: "closed", tired: 20, now: false});
   own.ask("closed", 20);
@@ -1063,9 +1143,12 @@ test("the irises and the lids of the frame shown are drawn on the eyes' pixels, 
   // Another frame takes the lids as they are when it is shown, and the frame before keeps the ones it had.
   page.show("held-still-0");
   check("held-still-0", own.lids);
+  assert.equal(elements["baby-eyes"].bothShut(), true);
   page.ask({fudger: 16, target: 40});
   own.aim(16, 40);
+  assert.equal(elements["baby-eyes"].bothShut(), true);
   page.update();
+  assert.equal(elements["baby-eyes"].bothShut(), false);
   own.step();
   check("held-still-0", own.lids);
   assert.throws(() => check("entry-reference-0", own.lids));
@@ -1118,6 +1201,39 @@ test("the irises follow the look of the baby on prepared frames too, as far as t
   page.look("user");
   page.play("held-still-0");
   assert.deepEqual(iris(), [10, 20]);
+});
+
+test("an eyes-only look moves both irises on the same pose before the next blink tick", () => {
+  const elements = {"baby-eyes": {dataset: {upper: "#d0a080", skin: "#f0c0a0", left: "7"}}};
+  const id = "entry-reference-0", page = eyedPage(elements, "#" + id);
+  const frame = elements[id] = page.frame("0,-255,0 -255,0,0", [
+    [4, 12, "10,20", 10, 20, "M-2 8h24v24h-24z"], [7, 12, "40,20", 40, 20, "M28 8h24v24h-24z"],
+  ]);
+  frame.dataset.grabCenter = "5,40";
+  page.bind();
+  for (let step = 0; step < 6; step++) page.update();
+  page.ask({expression: "reset", now: true});
+  page.update();
+  function check(aside) {
+    for (const eye of frame.eyes) {
+      const [circle, drawing] = eye.children;
+      const [x, y] = circle.dataset.eyeCenter.split(",").map(Number);
+      const paths = [...drawing.markup.matchAll(/<path fill="#000000" d="([^"]+)"\/>/g)].map(([, d]) => pathCovers(d));
+      assert.equal(paths.some(covers => covers(x, y)), !aside);
+      assert.equal(paths.some(covers => covers(x + 3, y - 3)), aside);
+    }
+  }
+  check(false);
+  // The neck is at (105, 240). The script looks 30 pixels right and up without turning the head.
+  page.look("scriptEyes", {at: [135, 210]});
+  page.play(id);
+  check(true);
+  const {writes} = page.counts;
+  page.play(id);
+  assert.equal(page.counts.writes, writes);
+  page.look("scriptUser");
+  page.play(id);
+  check(false);
 });
 
 test("each blink goes to the playback as babyz-baby-blink, which may put off the blink's next step", () => {

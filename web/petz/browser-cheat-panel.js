@@ -29,8 +29,8 @@ async function buildPanel(p,{node,button,input,run,enabled,footer,isActive,cheat
  function petControls(){
   // Leave room for the pet's details and populated lists before the first selection.
   p.dialog.style.width='560px';
-  const number=(parent,label,max,allowed)=>{const e=input(p,label,'number',parent);e.min='0';e.max=String(max);e.step='1';e.style.width='70px';p.controls.at(-1).allowed=allowed;e.addEventListener('input',()=>enabled(p));return e;};
-  const valid=(e,max=100)=>e.value.trim()!==''&&Number.isInteger(Number(e.value))&&Number(e.value)>=0&&Number(e.value)<=max;
+  const number=(parent,label,max,allowed,min=0)=>{const e=input(p,label,'number',parent);e.min=String(min);e.max=String(max);e.step='1';e.style.width='70px';p.controls.at(-1).allowed=allowed;e.addEventListener('input',()=>enabled(p));return e;};
+  const valid=(e,max=100,min=0)=>e.value.trim()!==''&&Number.isInteger(Number(e.value))&&Number(e.value)>=min&&Number(e.value)<=max;
   const petSection=section(t('cheats.pet'));petSection.appendChild(node('p',t('cheats.saveNote')));
   const owned=()=>[...(p.status?.pets??[]),...(p.status?.awayPets??[])];
   const pet=combo(petSection,t('cheats.pet'),()=>Boolean(p.status?.ready&&owned().length));
@@ -41,8 +41,8 @@ async function buildPanel(p,{node,button,input,run,enabled,footer,isActive,cheat
   const basics=line(petSection);
   for(const [label,action]of [[t('cheats.satisfyNeeds'),'satisfy-needs'],[t('cheats.heal'),'heal']])act(basics,label,action,()=>applyPet(action),canAct);
   act(basics,t('cheats.resetNeglect'),'reset-neglect',()=>applyPet('reset-neglect'),canOwn);
-  const ageLine=line(petSection),age=number(ageLine,t('cheats.ageInput'),100,has(row=>row.canSetAge));
-  act(ageLine,t('cheats.setAge'),'set-age',()=>applyPet('set-age',{value:Number(age.value)}),()=>has(row=>row.canSetAge)()&&valid(age));
+  const ageLine=line(petSection),age=number(ageLine,t('cheats.ageInput'),100,has(row=>row.canSetAge),6);
+  act(ageLine,t('cheats.setAge'),'set-age',()=>applyPet('set-age',{value:Number(age.value)}),()=>has(row=>row.canSetAge)()&&valid(age,100,6));
   const growLine=line(petSection),grow=combo(growLine,t('cheats.growTo'),has(row=>row.growUp?.length));
   act(growLine,t('cheats.grow'),'grow-up',()=>applyPet('grow-up',{value:Number(grow.value)}),has(row=>row.growUp?.some(t=>String(t.value)===grow.value)));
   const needLine=line(petSection),need=combo(needLine,t('cheats.need'),canAct),needValue=number(needLine,t('cheats.needInput'),100,canAct);options(need,NEEDS.map((name,i)=>[i,t('cheats.need.'+name)]));
@@ -132,37 +132,52 @@ async function buildPanel(p,{node,button,input,run,enabled,footer,isActive,cheat
  function cheatControls(){
   const toys=section(t('cheats.toyCase')),inventorySummary=add(toys,node('p'));
   const ready=()=>Boolean(p.status?.ready&&p.status.inventory?.ready!==false);
+  const managed=()=>ready()&&!p.status.inventory?.unlockAll;
+  const allSetting=control('set-unlock-all');
+  let select,toggle,defaults,unlockAll;
+  if(!allSetting.hidden){
+   unlockAll=input(p,t('cheats.unlockAllToys'),'checkbox',toys);
+   p.controls.at(-1).allowed=()=>ready()&&allSetting.allowed;
+   unlockAll.addEventListener('change',()=>{
+    if(unlockAll.disabled)return;
+    const enabled=unlockAll.checked;
+    void run(p,async()=>{
+     try{show(await cheats.apply({action:'set-unlock-all',enabled}));}
+     finally{unlockAll.checked=!!p.status?.inventory?.unlockAll;}
+    });
+   });
+  }
   const gate=control('set-toy-lock');
-  let select,toggle,defaults;
   const selected=()=>p.status?.inventory?.items?.find(item=>item.id===select.value);
   if(!gate.hidden){
    const row=line(toys);
-   select=combo(row,t('cheats.toy'),()=>ready()&&gate.allowed&&!!p.status.inventory?.items?.length);
+   select=combo(row,t('cheats.toy'),()=>managed()&&gate.allowed&&!!p.status.inventory?.items?.length);
    Object.assign(select.parentElement.style,{display:'flex',gap:'6px',alignItems:'center',flex:'1 1 185px',minWidth:'0'});
    Object.assign(select.style,{flex:'1',minWidth:'0'});
    toggle=act(row,t('cheats.unlockToy'),'set-toy-lock',async()=>{
     const item=selected();
     show(await cheats.apply({action:'set-toy-lock',toyId:item.id,locked:item.unlocked}));
-   },()=>ready()&&!!selected()&&!selected().off&&!(p.status.inventory.keepDefaults&&selected().starter));
+   },()=>managed()&&!!selected()&&!selected().off&&!(p.status.inventory.keepDefaults&&selected().starter));
   }
   const bulk=line(toys);
-  act(bulk,t('cheats.unlockToys'),'unlock-toys',async()=>show(await cheats.apply({action:'unlock-toys'})),ready);
-  act(bulk,t('cheats.lockToys'),'lock-toys',async()=>show(await cheats.apply({action:'lock-toys'})),ready);
+  act(bulk,t('cheats.unlockToys'),'unlock-toys',async()=>show(await cheats.apply({action:'unlock-toys'})),managed);
+  act(bulk,t('cheats.lockToys'),'lock-toys',async()=>show(await cheats.apply({action:'lock-toys'})),managed);
   const setting=control('set-default-toys');
   if(!setting.hidden){
    defaults=input(p,t('cheats.keepDefaults'),'checkbox',toys);
-   p.controls.at(-1).allowed=()=>ready()&&setting.allowed;
+   p.controls.at(-1).allowed=()=>managed()&&setting.allowed;
    defaults.addEventListener('change',()=>{
     if(defaults.disabled)return;
     const enabled=defaults.checked;
     void run(p,async()=>{
      try{show(await cheats.apply({action:'set-default-toys',enabled}));}
-     finally{defaults.checked=!!p.status.inventory?.keepDefaults;}
+     finally{defaults.checked=!!p.status?.inventory?.keepDefaults;}
     });
    });
   }
   return reload=>{
    const {inventory}=p.status,toys=inventory?.toys;
+   if(unlockAll)unlockAll.checked=!!inventory?.unlockAll;
    if(defaults)defaults.checked=!!inventory?.keepDefaults;
    if(select){
     if(reload)options(select,[['',t('cheats.chooseToy')],...(inventory?.items??[]).map(item=>[

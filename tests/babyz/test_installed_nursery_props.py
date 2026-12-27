@@ -193,6 +193,18 @@ CODE = (
     (EXE, 0x48b36d, "837da40a7c15817da4e6000000"),
     (EXE, 0x48b5f6, "e8f79a220083c410dd957cffffffdc0d508a6c00dd957cffffffdc3560ee7b00dd9d7cffffff8b4580508b8d7cffffff51"
                     "e884760000"),
+    # CleanupTextureInfo clears a missing bitmap on the ball and on each paint record.
+    (EXE, 0x4b8811, "c7840afc0a0000ffffffff"),
+    (EXE, 0x4b8912, "837dd400750a8b4df0c74134ffffffff"),
+    # Linez clears all 645 rotation switches for -1 or individual entries by index.
+    (EXE, 0x783df0, "5b4e6f205465787475726520526f746174655d00"),
+    (EXE, 0x4bc634, "837dc8ff7542"),
+    (EXE, 0x4bc670, "c68401000b000000"),
+    (EXE, 0x4bc688, "c68410000b000000"),
+    # A cleared switch leaves the texture in place but removes the turn from the circle and its paint.
+    (EXE, 0x48b425, "8a9408000b000085d20f8450040000"),
+    (EXE, 0x48b884, "8b4d08c7413000000000"),
+    (EXE, 0x48bb79, "8379300074468b55e4837a3000"),
     # _initTextureDrawing moves the window by each angle times its size over 128, truncated toward zero.
     (EXE, 0x4a1319, "9983e27f03c2c1f80789853cffffff8b45b49983e27f03c2c1f807"),
     # ParseTexture recolors for a mode above 0 and tiles 256 by 256 pixels by default.

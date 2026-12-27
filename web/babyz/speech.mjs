@@ -149,8 +149,9 @@ function wordForConcept(phrase, vary, random) {
 
 // BabyGoalTalkAboutSprite's filter needs a positive strength (0x54ebbc–0x54ecc1).
 // A direct offer bypasses the filter and the plan itself only needs a pronunciation.
-export function topicWord(words, concept, minimum = 1) {
-  const word = wordForConcept(words?.concepts.get(concept), false);
+// Supply the random draw for a varied pronunciation, as in BabyPlanPoop (0x572fa2).
+export function topicWord(words, concept, minimum = 1, random = null) {
+  const word = wordForConcept(words?.concepts.get(concept), Boolean(random), random);
   return word?.strength >= minimum ? word : null;
 }
 

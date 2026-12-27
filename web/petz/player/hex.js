@@ -1,8 +1,7 @@
-import { identifyLocalFile } from "../browser-local-files-types.js";
 import { CUSTOM_BREED_LIMITS, readBreedModule, matchBreedProgram, lnzSections } from "../custom-breed-file.js";
 import { PETZ_SPECIES } from "../species.js";
 import { PALETTE_FILE_LIMITS, readPaletteFile } from "../../shared/browser-palette-file.js";
-import { previewDefinition, previewTextureList } from "../editor/preview-model.js";
+import { previewDefinition, previewTextureList, validateTextureBitmap } from "../editor/preview-model.js";
 
 const MiB = 1024 * 1024;
 export class HexFileError extends Error {}
@@ -50,13 +49,13 @@ function breedPictures(file, bytes, species) {
   return { bytes, parent: parent.name.slice(0, -4), pictures, palette: adult.get("palette")?.[0] };
 }
 
-export async function playerHex({ adult, species }, { breed, palette, textures = [], texturedIrises, enableTransparency }) {
+export async function playerHex({ adult, species, furSeed }, { breed, palette, textures = [], texturedIrises, enableTransparency }) {
   const files = [breed, palette, ...textures].filter(Boolean);
   if (files.length > 64 || files.reduce((size, file) => size + file.size, 0) > 32 * MiB) {
     throw new HexFileError("Choose up to 64 hex files, with a combined size of 32 MB or less.");
   }
-  const definition = previewDefinition(adult, "adult", species, { loose: true });
-  const names = new Set(previewTextureList(definition, { looseTextures: true, loose: true }).map(row => row.name));
+  const definition = previewDefinition(adult, "adult", species, { loose: true, seed: furSeed });
+  const names = new Set(previewTextureList(definition, { looseTextures: true, loose: true }).map(row => row.name).filter(Boolean));
   const custom = breed && await read(breed, CUSTOM_BREED_LIMITS.fileBytes,
     bytes => breedPictures(breed, bytes, species), "Use a Petz breed file no larger than 4 MB.");
   const paletteOverride = palette && await read(palette, PALETTE_FILE_LIMITS.fileBytes, bytes => {
@@ -82,8 +81,8 @@ export async function playerHex({ adult, species }, { breed, palette, textures =
       unused.push(file.name);
       continue;
     }
-    pictures.set(key, await read(file, 54 + 3 * MiB,
-      bytes => identifyLocalFile(file.name, bytes, { folder: "textures" }).bytes,
+    pictures.set(key, await read(file, 4 * MiB,
+      bytes => validateTextureBitmap(bytes),
       "Use an uncompressed 8-bit or 24-bit Windows BMP up to 1024 × 1024 pixels."));
   }
   if (unused.length) notices.push("This pet doesn’t use " + unused.join(", ") + ".");

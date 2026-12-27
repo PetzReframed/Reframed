@@ -18,6 +18,15 @@ export const TAKEN_UPDATES = 14;
 export const REPEAT_UPDATES = 8;
 export const UPDATE = 30;
 
+// A jar, bottle or disc can be lifted from several different containers. Post
+// the sprite's first tip only once the player has actually taken the object.
+export function showGrabTip(doc, toy, caption) {
+  if (!toy.dataset?.banner) return;
+  const tip = JSON.parse(toy.dataset.banner);
+  if (caption) tip.text = caption;
+  doc.dispatchEvent(new CustomEvent("babyz-banner", {detail: tip}));
+}
+
 export function rects(text) {
   return text ? text.split(";").map(rect => rect.split(",").map(Number)) : [];
 }
@@ -89,7 +98,7 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
     node, hit: rects(node.dataset.hit)[0], state: 0, repeat: 0, step: node.dataset.closetButton === "up" ? -1 : 1,
     frames: Array.from(node.querySelectorAll("[data-button-state]"))}));
   let countTimer = null, buttonTimer = null, pointer = null, at = null;
-  const closet = {position: start, counts: slots.map(() => 0), slots, columns, isOpen};
+  const closet = {position: start, start, limit, counts: slots.map(() => 0), slots, columns, isOpen};
   // SpriteCloset::toy_can_be_instantiated (VA 0x6605f7) checks the unique flag for both drawing and pickup.
   // GetHostList searches this area and its child hosts (0x660667, 0x66068d). A packed book travels with
   // the chest even when its hidden SVG still belongs to the room where the hand packed it.
@@ -145,7 +154,7 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
   closet.scroll = step => {
     // The position moves within 0 to the limit less one, with slot 0 of the closets' sound list. Either way every
     // count goes back to 0.
-    if (step < 0 ? closet.position > 0 : closet.position < limit - 1) {
+    if (step < 0 ? closet.position > 0 : closet.position < closet.limit - 1) {
       closet.position += step;
       (options.scrolled ?? (() => doc.dispatchEvent(new CustomEvent("babyz-closet-scroll"))))();
     }
@@ -155,7 +164,7 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
   closet.reset = () => {
     // InitTempAlpo builds the room's closets on every entry, so a closet starts again from its first position with
     // no slot counting and its buttons in state 0.
-    closet.position = start;
+    closet.position = closet.start;
     closet.counts.fill(0);
     for (const button of buttons) button.state = button.repeat = 0;
     closet.refresh();
@@ -229,9 +238,9 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
 // The closet that takes back a toy of `kind` released gently with its draw point at `point`, or null.
 // AlpoSprite::RunClicks asks the room's sprites from the last drawn to the first (VA 0x640a78-0x640afc), and
 // SpriteCloset::GetDropTest (VA 0x6618b3) answers while the door is open or the closet has none, when the point lies
-// in the closet's EntireArea rectangle (data-drop) and the toy's flags share a bit with the closet's category. Every
-// toy the pages carry is caseable and holds no character, so the closet takes it. The preparer lists the kinds whose
-// flags match as data-keeps.
+// in its drop rectangle (EntireArea plus a margin for the Nursery shelf, VA 0x67fdcc) and the toy's flags share
+// a bit with the closet's category. Every toy the pages carry is caseable and holds no character, so the closet
+// takes it. The preparer lists the kinds whose flags match as data-keeps.
 // The Clothes Closet's genie shares the closets' -50000 offset, so Host::FixZOrder (VA 0x5e61fc) draws it in
 // front of the medicine cabinet and behind the diaper closet. Only a closet in front can take a toy over the genie.
 export function closetTaking(scene, kind, point, genieBottom = -Infinity) {

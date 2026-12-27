@@ -461,7 +461,3 @@ setter, while skipping the intermediate write at which the original would
 throw. Its scalar loop still visits every edge step and adds guards and allocation.
 The census counts 349,866 repeated non-horizontal row visits (22.17% of all
 visits), but that count does not measure recoverable frame time; no timing was taken for this variant.
-
-## Bugs
-
-- [A pet picking up at the Enchanted Box or Haunted Box stopped the game](../pets/bugs/port/picking-up-at-the-enchanted-or-haunted-box-stopped-the-game.md) (port): The pickup states had no route for the two box classes.

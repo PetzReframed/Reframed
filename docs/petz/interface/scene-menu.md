@@ -200,7 +200,7 @@ checkbox is inverted, preserving existing saved choices. The default remains
 
 A hidden row is left out of the menu, and a room whose only rows are hidden greys the menu out. A disabled row
 cannot be clicked. Disabled switches still show their tick when on. The General Options keys do not restrict the Mouse Holes Closed row. For
-other menu keys, see [Deployment settings](../../setup/deployment-settings.md#native-game-menus).
+other menu keys, see [Deployment settings](../../setup/deployment-menus-and-routes.md#native-game-menus).
 
 ## Limits
 

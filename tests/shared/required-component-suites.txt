@@ -4,9 +4,17 @@ tests/petz/petz-player-heading.test.mjs
 tests/petz/petz-player-look.test.mjs
 tests/petz/petz-player-modules.test.mjs
 tests/petz/petz-player-texture-history.test.mjs
+tests/shared/animated-gif.test.mjs
+tests/shared/image-provenance.test.mjs
+tests/petz/petz-image-babyz.test.mjs
+tests/petz/petz-image-oddballz.test.mjs
+tests/petz/petz-image-page.test.mjs
+tests/petz/petz-image-petz-catalog.test.mjs
+tests/petz/petz-image-render.test.mjs
 tests/petz/browser-frame-motion-layer-retention.test.mjs
 tests/petz/browser-frame-producer-pose-worker.test.mjs
 tests/shared/browser-name-tags.test.mjs
+tests/shared/browser-server-update.test.mjs
 tests/petz/browser-name-tag-frames.test.mjs
 tests/petz/browser-frame-presenter.test.mjs
 tests/petz/browser-frame-presenter-empty-queues.test.mjs
@@ -24,6 +32,7 @@ tests/petz/native-case-resources.test.mjs
 tests/petz/native-case-skin-loading.test.mjs
 tests/petz/native-import-skin.test.mjs
 tests/petz/native-case-bottom-border.test.mjs
+tests/petz/perf-case-and-checkpoint-lag.test.mjs
 tests/petz/native-enchanted-box-resources.test.mjs
 tests/petz/native-circus-resources.test.mjs
 tests/petz/native-editor-resources.test.mjs
@@ -76,6 +85,9 @@ tests/babyz/babyz-storage.test.mjs
 tests/babyz/sound-options.test.mjs
 tests/babyz/babyz-backup.test.mjs
 tests/babyz/house-travel.test.mjs
+tests/babyz/classic-ui.test.mjs
+tests/babyz/start-page.test.mjs
+tests/babyz/babyz-welcome-page.test.mjs
 tests/babyz/house-playmates.test.mjs
 tests/babyz/house-appearance.test.mjs
 tests/babyz/chest.test.mjs
@@ -105,6 +117,9 @@ tests/babyz/blocks.test.mjs
 tests/babyz/cuckoo-clock.test.mjs
 tests/babyz/flowers.test.mjs
 tests/babyz/garden.test.mjs
+tests/babyz/record-audio.test.mjs
+tests/babyz/record-library.test.mjs
+tests/babyz/record-score.test.mjs
 tests/babyz/records.test.mjs
 tests/babyz/fireplace.test.mjs
 tests/babyz/back-yard.test.mjs
@@ -120,6 +135,7 @@ tests/babyz/babyz-voice.test.mjs
 tests/babyz/babyz-book.test.mjs
 tests/babyz/babyz-book-window.test.mjs
 tests/babyz/babyz-local-files.test.mjs
+tests/babyz/babyz-desktop.test.mjs
 tests/babyz/doll-drawing.test.mjs
 tests/babyz/doll.test.mjs
 tests/babyz/baby-drawing.test.mjs
@@ -172,6 +188,7 @@ tests/petz/native-case-geometry.test.mjs
 tests/petz/native-case-options.test.mjs
 tests/petz/native-case-size.test.mjs
 tests/petz/native-pet-save-deserialization.test.mjs
+tests/petz/perf-memory-and-startup-lag.test.mjs
 tests/petz/native-wide-nursery-art.test.mjs
 tests/petz/native-wide-south-seas-water.test.mjs
 tests/petz/native-wide-south-seas-wave-clock.test.mjs
@@ -221,6 +238,7 @@ tests/petz/native-goto-scene-list.test.mjs
 tests/petz/native-host-object-saving.test.mjs
 tests/petz/native-oberon-area-loading.test.mjs
 tests/petz/native-pet-update-phases.test.mjs
+tests/petz/perf-goal-and-sim-lag.test.mjs
 tests/petz/native-restored-area-lifecycle.test.mjs
 tests/petz/native-restored-counterpart-runtime.test.mjs
 tests/petz/native-restored-counterpart-text.test.mjs
@@ -247,3 +265,9 @@ tests/oddballz/oddballz-shell.test.mjs
 tests/oddballz/oddballz-snow-collision.test.mjs
 tests/oddballz/oddballz-sound-package-bundle.test.mjs
 tests/oddballz/oddballz-target-action-setup.test.mjs
+tests/shared/ballz-animations.test.mjs
+tests/babyz/canvas-rendering.test.mjs
+tests/babyz/raw-poses.test.mjs
+tests/babyz/house-bundle-cutover.test.mjs
+tests/babyz/perf-babyz-lag.test.mjs
+tests/oddballz/perf-oddballz-lag.test.mjs

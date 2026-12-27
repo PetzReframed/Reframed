@@ -28,8 +28,9 @@ const spriteToys = [
 export function playerAppearance(bytes) {
   const pet = inspectPetAppearance(bytes, { needs: "report", allowPetz4: true, savedColors: true });
   const need = name => Math.max(0, Math.min(100, pet.biorhythms.find(row => row.name === name).value));
-  return { species: pet.species, breedName: pet.breedName, age: need("Age"), fatness: savedBodyFatness(bytes, pet),
-    furSeed: pet.lnzVariationSeed, ...previewDefinitions(pet, { loose: true }) };
+  return { species: pet.species, breedName: pet.breedName, definitionPath: pet.definitionPath,
+    age: need("Age"), fatness: savedBodyFatness(bytes, pet),
+    furSeed: pet.lnzVariationSeed, ...previewDefinitions(pet, { loose: true, seed: pet.lnzVariationSeed }) };
 }
 
 async function picture(canvas) {
@@ -76,16 +77,17 @@ function spriteSheet({ encoded, name }, palette) {
 
 // Resolve only names in the game manifest. Nothing from the save is used
 // as a request URL, query, body or cache key.
-async function resources({ species, breedName }, { names, pictures, custom }, pictureKeeper) {
+async function resources({ species, breedName, definitionPath }, { names, pictures, custom }, pictureKeeper) {
   const kind = species.toUpperCase();
   const wanted = new Set(["BHD:" + kind, "LNZ:" + kind + "MASTER",
     ...Object.values(actions[species]).map(clip => "BDT:" + kind + clip)]);
   const bundle = await openNativeApplicationBundle({ pictureKeeper, cacheStorage: null });
   const payload = bundle.payload({ partial: true });
   const breeds = payload.breeds.filter(packet => packet.species === species);
-  const matches = name => breeds.find(packet =>
+  const matches = name => name && breeds.find(packet =>
     packet.modules[0].container.split("/").pop().split(".")[0].toLowerCase() === name.toLowerCase());
-  const own = matches(custom?.parent ?? breedName);
+  const pathStem = definitionPath?.split(/[\\/]/).pop()?.replace(/\.[^.]+$/, "");
+  const own = matches(custom?.parent) ?? matches(breedName) ?? matches(pathStem);
   const packet = nativeBunnyLooksPacket(own ?? matches(species === "cat" ? "Calico" : "Scottie"), payload.bunnyLooks);
   const sprites = spriteToys.map(([toy, key]) => payload.adoptionToys.modules
     .find(module => module.container === "Toyz/" + toy + ".toy").resources
@@ -99,21 +101,30 @@ async function resources({ species, breedName }, { names, pictures, custom }, pi
   // Each stock packet lists only the shared textures its breed needs. A hex
   // can also reference other entries in those same species and game libraries.
   const stock = new Map();
-  for (const [index, module] of packet.modules.entries()) {
-    if (!index && custom) continue;
-    const sources = index ? [module, ...payload.breeds.map(other => other.modules[index])
-      .filter(other => other.container === module.container)] : [module];
-    for (const source of sources) for (const row of source.resources) {
+  const collectStock = source => {
+    for (const row of source?.resources ?? []) {
       if (row.type !== "BMP") continue;
       const name = row.name.toUpperCase();
       if (names.has(name) && !pictures.has(name) && !stock.has(name)) stock.set(name, row);
     }
+  };
+  for (const [index, module] of packet.modules.entries()) {
+    if (!index && custom) continue;
+    const sources = index ? [module, ...payload.breeds.map(other => other.modules[index])
+      .filter(other => other.container === module.container)] : [module];
+    for (const source of sources) collectStock(source);
   }
   // Each clothing packet lists the complete common bitmap library. Only
   // fetch the saved coat's remaining textures after the breed libraries.
-  for (const row of payload.clothes?.[0]?.modules[1].resources ?? []) {
-    const name = row.name.toUpperCase();
-    if (row.type === "BMP" && names.has(name) && !pictures.has(name) && !stock.has(name)) stock.set(name, row);
+  collectStock(payload.clothes?.[0]?.modules[1]);
+  // Cross-breed hexes can also reference bitmaps shipped in other stock breeds, species Rez libraries, or restored looks.
+  if (stock.size < names.size) {
+    collectStock(payload.bunnyLooks);
+    for (const other of payload.breeds) {
+      for (const module of other.modules) collectStock(module);
+      if (other.restored) collectStock({ resources: other.restored });
+      if (other.port) collectStock({ resources: other.port });
+    }
   }
   const rows = [...sprites, ...milk, ...bone, palette, ...library, ...stock.values()];
   if (!custom) rows.push(packet.breedModule);

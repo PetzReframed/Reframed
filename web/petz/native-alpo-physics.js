@@ -15,7 +15,7 @@ import {NATIVE_UTILITY_SPRITE_VTABLES} from './native-pet-utility-sprites.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {isNativeAdoptionSpriteTable} from './native-adoption-sprite-construction.js';
 import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.js';
-import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
+import {nativeRuntimeMemoryFor,nativeRuntimePointerSlots,nativeByteDataView} from '../shared/native-runtime-memory.js';
 import {createNativeFixedLink,createNativeHeapRecordViews,nativeHeapRecordHasDirectFields,nativeActorRecordViews} from './native-actor-storage.js';
 import {createNativeAlpoPhysicsArea} from './native-alpo-physics-area.js';
 import {createNativeAlpoPhysicsMotion,stepNativeAlpo2D} from './native-alpo-physics-motion.js';
@@ -45,16 +45,16 @@ import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 // The predicates read only registries that never remove a table, so the set
 // is shared by every instance instead of rebuilt per call.
 const knownAlpoTables=new WeakSet();
-// Rectangle entries of actors other than an instance's first, and one DataView
-// per checked actor byte array (+27c speed): kept across instances, each entry
-// still validated on every use exactly as an instance's own was.
-const sharedRectangleViews=new WeakMap(),speedViews=new WeakMap();
+// Rectangle entries of actors other than an instance's first are kept across
+// instances, each entry still validated on every use exactly as an instance's own was.
+const sharedRectangleViews=new WeakMap();
+const RECTANGLE_FIELDS=Object.freeze(['field0','field4','field8','fieldc']);
 // 'field'+offset.toString(16), kept per offset: property spelling only.
 const fieldNames=new Map(),fieldName=offset=>{let name=fieldNames.get(offset);if(name===undefined){name='field'+offset.toString(16);if(fieldNames.size<256)fieldNames.set(offset,name);}return name;};
 // AlpoSprite::SpurtFromShelf4a9950..4a996e (ret 8): the receiver's vtable is read first, the int
 // speed and angle are stored as doubles at +3bd0/+3bd8, then that table's +2c0 DoDefaultPhysics(1)
 // runs through the caller's dispatch.
-export function spurtNativeAlpoFromShelf(actor,speed,angle,physics){const captured=actor.execution.field0,b=nativeRuntimeMemoryFor(actor).bytes(actor),d=new DataView(b.buffer,b.byteOffset,b.byteLength);d.setFloat64(0x3bd0,speed|0,true);d.setFloat64(0x3bd8,angle|0,true);physics(actor,captured,0x2c0,1);}
+export function spurtNativeAlpoFromShelf(actor,speed,angle,physics){const captured=actor.execution.field0,b=nativeRuntimeMemoryFor(actor).bytes(actor),d=nativeByteDataView(b);d.setFloat64(0x3bd0,speed|0,true);d.setFloat64(0x3bd8,angle|0,true);physics(actor,captured,0x2c0,1);}
 const alpoPhysicsCache=new WeakMap();
 export function createNativeAlpoPhysics(world){
  const cacheable=world&&(typeof world==='object'||typeof world==='function');
@@ -64,9 +64,9 @@ export function createNativeAlpoPhysics(world){
  // Actor/table loads and explicit virtual overrides remain live on every call.
  // Most instances live for one call and see one actor: its rectangle entry is
  // held here, and further actors' entries go to a WeakMap made on demand.
- let rectangleActor=null,rectangleView=null;const rectangleViews=sharedRectangleViews,rectangleFields=['field0','field4','field8','fieldc'];
+ let rectangleActor=null,rectangleView=null;const rectangleViews=sharedRectangleViews;
  function actorRect(actor){const heap=nativeRuntimeMemoryFor(actor),backing=heap.bytes(actor),cached=actor===rectangleActor?rectangleView:rectangleViews.get(actor);
-  if(cached&&cached.heap===heap&&cached.backing.buffer===backing.buffer&&cached.backing.byteOffset===backing.byteOffset&&cached.backing.length===backing.length&&nativeHeapRecordHasDirectFields(cached.rect,rectangleFields,true))return cached.rect;
+  if(cached&&cached.heap===heap&&cached.backing.buffer===backing.buffer&&cached.backing.byteOffset===backing.byteOffset&&cached.backing.length===backing.length&&nativeHeapRecordHasDirectFields(cached.rect,RECTANGLE_FIELDS,true))return cached.rect;
   const rect=createNativeHeapRecordViews(heap,actor).record(0x140,16),entry={heap,backing,rect};
   if(rectangleActor===null||actor===rectangleActor){rectangleActor=actor;rectangleView=entry;}else rectangleViews.set(actor,entry);
   return rect;
@@ -105,7 +105,7 @@ export function createNativeAlpoPhysics(world){
    if(slot===0x28)return actorRect(actor);
    if(slot===0x18c){const at=Math.imul(args[0],4);return at===0?actor.execution.field3ac4:at===0x28?actor.execution.field3aec:at===0x54?actor.execution.field3b18:at===0x58?actor.execution.field3b1c:at===0x68?actor.execution.field3b2c:actor.execution[fieldName(0x3ac4+at)];} //adjectives 0, 10, 21, 22 and 26 spelled
    if(slot===0x30)return child(actor,table,0x28);
-   if(slot===0x27c){const own=nativeFamilyRoomToyModuleSpeed(table);if(own!==undefined)return own;const b=nativeRuntimeMemoryFor(actor).bytes(actor);let d=speedViews.get(b);if(d===undefined){d=new DataView(b.buffer,b.byteOffset,b.length);speedViews.set(b,d);}return d.getFloat64(0x3bd0,true);} //420b50; butterfly, bubble and Red Toy Car module GetSpeed constants
+   if(slot===0x27c){const own=nativeFamilyRoomToyModuleSpeed(table);if(own!==undefined)return own;return nativeByteDataView(nativeRuntimeMemoryFor(actor).bytes(actor)).getFloat64(0x3bd0,true);} //420b50; butterfly, bubble and Red Toy Car module GetSpeed constants
    if(slot===0x2c0)return run(actor,...args);if(slot===0x2bc)return area(world.global66a820,0xa4,actor);
    if(slot===0x2c4)return runScreenSaverPhysics(actor);
    if(slot===0x2c)return createNativeAlpoDrawPoint(actor,world).setDrawRect(...args);
@@ -133,7 +133,12 @@ export function createNativeAlpoPhysics(world){
   const vector=views.record(0,12),predicate=views.record(12,16),output=outputCache??=createNativeWorldFrameOutput(world);vector.field4=0;vector.field8=0;let stage=-1;
   try{vector.field0=allocateBytes(0);stage=0;output.constructPredicate(predicate);predicate.fieldc=0;stage=1;
    (sceneQueryCache??=createNativeSceneCandidateQuery(world)).query(world.global66a820,vector,predicate,2,null,false,output.invokePredicate);stage=0;output.destroyPredicate(predicate);let result=1;
-   for(let i=0;i<vector.field4;i++)if(heap.readPointer(vector.field0,i*4)===actor){for(++i;i<vector.field4;i++)if(heap.readPointer(vector.field0,i*4)===target){result=0;break;}if(!result)break;}
+   const orderCount=vector.field4,orderStorage=vector.field0,orderSlots=nativeRuntimePointerSlots(orderStorage);
+   if(orderSlots!==null&&orderCount<=orderSlots.count){
+    for(let i=0;i<orderCount;i++)if(orderSlots.read(i*4)===actor){for(++i;i<orderCount;i++)if(orderSlots.read(i*4)===target){result=0;break;}if(!result)break;}
+   }else{
+    for(let i=0;i<orderCount;i++)if(heap.readPointer(orderStorage,i*4)===actor){for(++i;i<orderCount;i++)if(heap.readPointer(orderStorage,i*4)===target){result=0;break;}if(!result)break;}
+   }
    stage=-1;if(!nil(vector.field0))call('freeNativePetConstruction',vector.field0);heap.releaseStackStorage(raw);return result;
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(stage===1)output.destroyPredicate(predicate);if(stage>=0&&!nil(vector.field0))call('freeNativePetConstruction',vector.field0);heap.releaseStackStorage(raw);}throw error;}
  }
@@ -142,7 +147,7 @@ export function createNativeAlpoPhysics(world){
  // AlpoSprite::Do2DPhysics 4a9420. The showcase has four screen edges, no
  // floor map. Preserve fractional displacement between calls.
  function runScreenSaverPhysics(actor){
-  const b=nativeRuntimeMemoryFor(actor).bytes(actor),d=new DataView(b.buffer,b.byteOffset,b.length);
+  const b=nativeRuntimeMemoryFor(actor).bytes(actor),d=nativeByteDataView(b);
   const read=o=>d.getFloat64(o,true),write=(o,value)=>d.setFloat64(o,value,true);
   const v=(slot,...args)=>child(actor,actor.execution.field0,slot,...args),rect=v(0x28);
   const left=rect.field0,top=rect.field4,right=rect.field8,bottom=rect.fieldc,screen=world.getShlGlobals().field2ac;
@@ -155,12 +160,12 @@ export function createNativeAlpoPhysics(world){
  function run(actor,force){
   if(isNativeBackyardAntCarried(actor))return;
   const heap=nativeRuntimeMemoryFor(actor),automatic=call('getNativeAlpoPhysicsStackBytes',actor,0x1f4);if(!(automatic instanceof Uint8Array)||automatic.length!==0x1f4)throw Error('Native Alpo physics requires exact0x1f4 automatic bytes.');
-  const raw=heap.registerStackStorage(automatic),views=createNativeHeapRecordViews(heap,raw),rec=(o,n)=>views.record(o-12,n),bytes=heap.bytes(actor),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.length),s=actor.execution;
-  nativeActorRecordViews(heap,actor).pointers.add(0x367c);
+  const raw=heap.registerStackStorage(automatic),views=createNativeHeapRecordViews(heap,raw),rec=(o,n)=>views.record(o-12,n),bytes=heap.bytes(actor),data=nativeByteDataView(bytes),s=actor.execution,own=nativeActorRecordViews(heap,actor);
+  own.pointers.add(0x367c);
   const number=o=>data.getFloat64(o,true),setNumber=(o,v)=>data.setFloat64(o,v,true),v=(slot,...args)=>child(actor,s.field0,slot,...args),peer=(a,slot,...args)=>child(a,a.execution.field0,slot,...args),shell=()=>call('getShlGlobals');
   const shellRect=()=>{const r=shell().field2ac;return{field0:r.field0??r.left,field4:r.field4??r.top,field8:r.field8??r.right,fieldc:r.fieldc??r.bottom};};
   for(const o of[0x5c,0x90])views.pointers.add(o-12);
-  const retained=rec(0x5c,12),candidates=rec(0x90,12),rect=rec(0x14,16),initial=rec(0xac,16),screen=rec(0x68,16),bounds=rec(0x104,16),collision=rec(0x3c,16),own=nativeActorRecordViews(heap,actor),physical=own.record(0x3c00,16);
+  const retained=rec(0x5c,12),candidates=rec(0x90,12),rect=rec(0x14,16),initial=rec(0xac,16),screen=rec(0x68,16),bounds=rec(0x104,16),collision=rec(0x3c,16),physical=own.record(0x3c00,16);
   const links=linksCache??=createNativeReferenceLink(world),refs=refsCache??=createNativePetStartupWorldReferences(world),output=outputCache??=createNativeWorldFrameOutput(world);let activeReference=null,predicateActive=false,candidateLive=false,retainedLive=false;
   const allocate=()=>allocateBytes(0),free=p=>{if(!nil(p))call('freeNativePetConstruction',p);};
   const reference=(offset,body)=>{const ref=createNativeFixedLink(views,offset-12);refs.caseReference(ref);activeReference=ref;const result=body(ref.fieldc);activeReference=null;links.destroy(ref,0);return result;};
@@ -195,7 +200,12 @@ export function createNativeAlpoPhysics(world){
    (sceneQueryCache??=createNativeSceneCandidateQuery(world)).query(world.global66a820,candidates,predicate,0,world.nativeWeatherDormancy?.enabled?world.nativeWeatherDormancy.collisionless:null,false,output.invokePredicate);predicateActive=false;output.destroyPredicate(predicate);
    collision.field0=0;collision.field4=0;collision.field8=0;collision.fieldc=0;
    if((v(0x18c,0)===4||v(0x18c,0)===5)&&!c.caseMatches(0x190))return;
-   for(let i=0;i<candidates.field4;i++){const target=heap.readPointer(candidates.field0,i*4);if(target===actor||target===world.global66a338||!low(v(0x1b4,target,0))||!(peer(target,0x27c)<1))continue;
+   let candRaw=candidates.field0,candSlots=world.invokeNativeAlpoPhysicsVirtual===undefined?nativeRuntimePointerSlots(candRaw):null;
+   for(let i=0;i<candidates.field4;i++){
+    const curRaw=candidates.field0;
+    if(curRaw!==candRaw){candRaw=curRaw;candSlots=world.invokeNativeAlpoPhysicsVirtual===undefined?nativeRuntimePointerSlots(candRaw):null;}
+    const target=candSlots!==null&&i<candSlots.count?candSlots.read(i*4):heap.readPointer(curRaw,i*4);
+    if(target===actor||target===world.global66a338||!low(v(0x1b4,target,0))||!(peer(target,0x27c)<1))continue;
     if((peer(target,0x18c,0)===4||peer(target,0x18c,0)===5)&&!reference(0x180,selected=>selected===target))continue;if(target===world.global66a094)continue;
     // The drinkable trough keeps the pump's solid footprint, not a draw-rectangle obstacle.
     if(nativeKitchenPropKind(target.execution.field0)==='westtrough')continue;
