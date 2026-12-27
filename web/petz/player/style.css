@@ -29,6 +29,11 @@ fieldset input { margin: 0; accent-color: #29960c; }
 #hex .file span, #notice, #status { overflow-wrap: anywhere; }
 #hex .file span { max-height: 5.8em; overflow: auto; }
 #hex .file button { min-width: 28px; padding: 2px; font-size: 16px; }
+.texture-chips { display: flex; flex-wrap: wrap; gap: 4px; max-height: 84px; overflow-y: auto; margin: 2px 0 6px; }
+.texture-chip { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; padding: 1px 5px; border: 1px solid #6b91c9; border-radius: 3px; background: #e8f1fd; color: #00358f; font-size: 11px; }
+.texture-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 170px; }
+.texture-chip button { min-width: 0; padding: 0 2px; border: 0; box-shadow: none; background: transparent; color: #00358f; font-size: 13px; line-height: 1; }
+.texture-chip button:hover:enabled { box-shadow: none; color: #91250e; }
 #hex > label { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
 #hex input { margin: 0; accent-color: #29960c; }
 #hex p { color: #49483c; margin: 8px 0; }

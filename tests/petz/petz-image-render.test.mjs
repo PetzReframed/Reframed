@@ -8,12 +8,18 @@ import {
   CURATED_CLIPS,
   IMAGE_LIMITS,
   ODDBALLZ_PLAYSCENES,
+  PAIRED_PETZ_INTERACTIONS,
   PETZ4_PLAYSCENES,
   PETZ5_PLAYSCENES,
   VIEW_PRESETS,
   buildFrameSchedule,
   degreesToTurn,
+  filterShotsByCutFrames,
+  formatCutFrameList,
+  pairedInteractionsForSpecies,
+  parseCutFrameList,
   parseHeadShot,
+  resolvePairedInteractionRoles,
   turnToDegrees,
   wrapTurn,
 } from "../../web/petz/image/presets.js";
@@ -41,7 +47,7 @@ import {
   decodeSpriteFrame,
   roomPropSpecs,
 } from "../../web/petz/image/room-props.js";
-import { GifPixels, compositeGifFrames, decodeBmpRgba, opaqueBounds, parseHexColor } from "../../web/petz/image/render.js";
+import { GifPixels, compositeGifFrames, createImageWorkspace, decodeBmpRgba, opaqueBounds, parseHexColor } from "../../web/petz/image/render.js";
 import {
   clampPetScale,
   compositeSceneFrame,
@@ -768,13 +774,28 @@ test("SPR frame decoder, room prop composition, Circus fixtures, and foreground 
   // Pixel (1, 1) blends 1/3 foreground (30, 60, 90) over 2/3 white pet (240, 240, 240).
   assert.deepEqual([...scene.rgba.slice((1 * 6 + 1) * 4, (1 * 6 + 1) * 4 + 4)], [170, 180, 190, 255]);
 
-  // Circus fixtures switch cleanly between One-Man Band (8 parts), Balloon Machine (4 parts), and None (0 parts).
-  assert.deepEqual(CIRCUS_FIXTURES.map(f => f.id), ["band", "machine", "none"]);
-  assert.equal(roomPropSpecs("petz5", "circus", "day", "band").length, 8);
-  assert.equal(roomPropSpecs("petz5", "circus", "day", "machine").length, 4);
+  // Circus fixtures switch cleanly across One-Man Band & Cannon (9), Balloon Machine & Cannon (5),
+  // One-Man Band only (8), Balloon Machine only (4), Cannon only (1), and None (0).
+  assert.deepEqual(CIRCUS_FIXTURES.map(f => f.id), [
+    "band",
+    "machine",
+    "band-only",
+    "machine-only",
+    "cannon",
+    "none",
+  ]);
+  assert.equal(roomPropSpecs("petz5", "circus", "day", "band").length, 9);
+  assert.equal(roomPropSpecs("petz5", "circus", "day", "machine").length, 5);
+  assert.equal(roomPropSpecs("petz5", "circus", "day", "band-only").length, 8);
+  assert.equal(roomPropSpecs("petz5", "circus", "day", "machine-only").length, 4);
+  assert.deepEqual(
+    roomPropSpecs("petz5", "circus", "day", "cannon").map(s => s.spr),
+    ["CNON_C1"],
+  );
   assert.equal(roomPropSpecs("petz5", "circus", "day", "none").length, 0);
-  assert.equal(roomPropSpecs("petz4", "Gypsy Circus", "day", "band").length, 8);
-  assert.equal(roomPropSpecs("petz4", "Gypsy Circus", "day", "machine").length, 4);
+  assert.equal(roomPropSpecs("petz4", "Gypsy Circus", "day", "band").length, 9);
+  assert.equal(roomPropSpecs("petz4", "Gypsy Circus", "day", "machine").length, 5);
+  assert.equal(roomPropSpecs("petz4", "Gypsy Circus", "day", "cannon").length, 1);
   assert.equal(roomPropSpecs("petz4", "Gypsy Circus", "day", "none").length, 0);
 });
 
@@ -1248,4 +1269,114 @@ test("Petz Paint Can body-part coloring, Custom RGB 10-shade ramps, 256-color BM
   assert.notEqual(frameBalls[24].color, basePalette[headAssignedIdx]);
   assert.equal(frameBalls[3].color, basePalette[22]);
   assert.equal(shaded.eyes.lidColor, "#12abef");
+});
+
+test("cut-frame helpers parse range lists, preserve at least one kept frame, and recompute filtered bounds", () => {
+  assert.deepEqual(parseCutFrameList("1-4, 9, 20-18", 25), [1, 2, 3, 4, 9, 18, 19, 20]);
+  assert.equal(formatCutFrameList([1, 2, 3, 4, 9, 18, 19, 20]), "1-4, 9, 18-20");
+  // Attempting to cut every frame preserves at least one kept frame.
+  assert.deepEqual(parseCutFrameList("1-5", 5), [1, 2, 3, 4]);
+
+  const fullRender = {
+    bounds: { left: -40, top: -50, right: 40, bottom: 10 },
+    width: 80,
+    height: 60,
+    frameCount: 4,
+    shots: [
+      { width: 20, height: 20, origin: { x: -40, y: -50 }, rgba: new Uint8ClampedArray(1600) },
+      { width: 12, height: 14, origin: { x: -6, y: -12 }, rgba: new Uint8ClampedArray(672) },
+      { width: 14, height: 16, origin: { x: -4, y: -14 }, rgba: new Uint8ClampedArray(896) },
+      { width: 20, height: 20, origin: { x: 20, y: -10 }, rgba: new Uint8ClampedArray(1600) },
+    ],
+  };
+  const filtered = filterShotsByCutFrames(fullRender, [1, 4]);
+  assert.deepEqual(filtered.cutFrames, [1, 4]);
+  assert.deepEqual(filtered.keptFrameIndices, [1, 2]);
+  assert.equal(filtered.render.shots.length, 2);
+  assert.equal(filtered.render.frameCount, 2);
+  assert.deepEqual(filtered.render.bounds, { left: -6, top: -14, right: 10, bottom: 2 });
+  assert.equal(filtered.render.width, 16);
+  assert.equal(filtered.render.height, 16);
+});
+
+test("2-pet paired interaction catalog resolves species compatibility and role swapping across cats and dogs", () => {
+  assert.ok(PAIRED_PETZ_INTERACTIONS.length >= 9);
+  const catCat = pairedInteractionsForSpecies("cat", "cat").map(i => i.id);
+  const dogDog = pairedInteractionsForSpecies("dog", "dog").map(i => i.id);
+  const catDog = pairedInteractionsForSpecies("cat", "dog").map(i => i.id);
+
+  assert.ok(catCat.includes("cat-fight") && catCat.includes("wrestle-tumble"));
+  assert.ok(!dogDog.includes("cat-fight") && dogDog.includes("dog-nip") && dogDog.includes("wrestle-tumble"));
+  assert.ok(!catDog.includes("cat-fight") && !catDog.includes("dog-nip") && catDog.includes("wrestle-tumble") && catDog.includes("groom"));
+
+  const fightAB = resolvePairedInteractionRoles("cat-fight", "cat", "cat", "A");
+  assert.equal(fightAB.firstRole, "A");
+  assert.equal(fightAB.secondRole, "B");
+  assert.equal(fightAB.first.clip, 143);
+  assert.equal(fightAB.second.clip, 250);
+  assert.equal(fightAB.first.end - fightAB.first.start, fightAB.second.end - fightAB.second.start);
+
+  const fightBA = resolvePairedInteractionRoles("cat-fight", "cat", "cat", "B");
+  assert.equal(fightBA.firstRole, "B");
+  assert.equal(fightBA.first.clip, 250);
+  assert.equal(fightBA.second.clip, 143);
+
+  const mixedWrestle = resolvePairedInteractionRoles("wrestle-grapple", "cat", "dog", "A");
+  assert.equal(mixedWrestle.first.clip, 154);
+  assert.equal(mixedWrestle.second.clip, 351);
+  assert.equal(mixedWrestle.first.end - mixedWrestle.first.start, 39);
+  assert.equal(mixedWrestle.second.end - mixedWrestle.second.start, 39);
+});
+
+test("workspace custom texture pool registers multiple BMPs case-insensitively and separates uploads from Local Files", () => {
+  function makeValid8BitBmp(width, height, fill = 12) {
+    const stride = (width + 3) & ~3;
+    const dataOffset = 14 + 40 + 1024;
+    const out = new Uint8Array(dataOffset + stride * height);
+    const v = new DataView(out.buffer);
+    out[0] = 0x42; out[1] = 0x4d;
+    v.setUint32(2, out.length, true);
+    v.setUint32(10, dataOffset, true);
+    v.setUint32(14, 40, true);
+    v.setInt32(18, width, true);
+    v.setInt32(22, height, true);
+    v.setUint16(26, 1, true);
+    v.setUint16(28, 8, true);
+    v.setUint32(46, 256, true);
+    for (let i = 0; i < 256; i++) {
+      out[54 + i * 4] = i;
+      out[54 + i * 4 + 1] = i;
+      out[54 + i * 4 + 2] = i;
+    }
+    out.fill(fill, dataOffset);
+    return out;
+  }
+
+  const ws = createImageWorkspace();
+  try {
+    ws.addCustomTexture(makeValid8BitBmp(16, 16, 5), "Resource\\Textures\\plaid_red.bmp", { source: "localFiles" });
+    ws.addCustomTexture(makeValid8BitBmp(16, 16, 9), "Spots_Blue.bmp", { source: "upload" });
+    assert.deepEqual(
+      ws.listCustomTextures().map(t => `${t.stem}:${t.source}`),
+      ["PLAID_RED:localFiles", "SPOTS_BLUE:upload"],
+    );
+    // An explicit upload overrides a Local Files texture of the same stem; removing the upload reveals Local Files again.
+    ws.addCustomTexture(makeValid8BitBmp(16, 16, 22), "plaid_red.bmp", { source: "upload" });
+    assert.deepEqual(
+      ws.listCustomTextures().map(t => `${t.stem}:${t.source}`),
+      ["PLAID_RED:upload", "SPOTS_BLUE:upload"],
+    );
+    ws.removeCustomTexture("PLAID_RED", { source: "upload" });
+    assert.deepEqual(
+      ws.listCustomTextures().map(t => `${t.stem}:${t.source}`),
+      ["PLAID_RED:localFiles", "SPOTS_BLUE:upload"],
+    );
+    ws.clearCustomTextures({ source: "upload" });
+    assert.deepEqual(
+      ws.listCustomTextures().map(t => `${t.stem}:${t.source}`),
+      ["PLAID_RED:localFiles"],
+    );
+  } finally {
+    ws.dispose();
+  }
 });
