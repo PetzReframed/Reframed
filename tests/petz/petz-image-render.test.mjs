@@ -111,6 +111,18 @@ test("buildFrameSchedule handles still, sway, spin, cycle repetition, and frame 
   const capped = buildFrameSchedule({ clipFrames: 300, motion: "still", maxFrames: IMAGE_LIMITS.maxFrames });
   assert.equal(capped.steps.length, IMAGE_LIMITS.maxFrames);
   assert.equal(capped.truncated, true);
+
+  // Full 360° (-180°..180° -> -128..128 turns) 3D pitch and roll pass through unclamped at ±90°.
+  assert.equal(degreesToTurn(-180), -128);
+  assert.equal(degreesToTurn(180), 128);
+  const fullTilt = buildFrameSchedule({
+    clipFrames: 4,
+    motion: "still",
+    baseYaw: degreesToTurn(-135),
+    pitch: degreesToTurn(150),
+    roll: degreesToTurn(-180),
+  });
+  assert.ok(fullTilt.steps.every(s => s.pitch === degreesToTurn(150) && s.roll === -128));
 });
 
 test("GifPixels enforces unit scale and per-frame pixel budget", () => {

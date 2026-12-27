@@ -39,7 +39,8 @@ input[type=file] { position: absolute; width: 1px; height: 1px; clip-path: inset
 .link-button { min-width: 0; padding: 1px 4px; border: 0; box-shadow: none; background: transparent; color: #003c91; font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }
 .link-button:hover:enabled { box-shadow: none; color: #91250e; }
 fieldset { display: grid; gap: 8px; margin: 13px 0 0; padding: 8px 10px 10px; border: 1px solid #b8b4a3; border-radius: 5px; box-shadow: 0 1px white; }
-fieldset:disabled { opacity: .68; }
+fieldset:disabled, .camera-3d.disabled { opacity: .68; }
+.camera-3d { display: grid; gap: 8px; }
 legend { margin: 0; padding: 0 4px; }
 fieldset label, .export label { display: inline-flex; align-items: center; gap: 5px; }
 fieldset input[type=checkbox], fieldset input[type=radio], .export input[type=radio] { margin: 0; accent-color: #29960c; }

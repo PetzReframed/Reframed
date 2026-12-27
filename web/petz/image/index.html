@@ -210,54 +210,85 @@
 
         <fieldset id="camera" disabled>
           <legend>Camera &amp; pose</legend>
-          <div class="field-row">
-            <label for="view">View</label>
-            <select id="view">
-              <option value="portrait" selected>Portrait (Head Shot)</option>
-              <option value="front">Front</option>
-              <option value="three-quarter">Three-quarter</option>
-              <option value="left">Left</option>
-              <option value="right">Right</option>
-              <option value="back">Back</option>
-            </select>
-          </div>
-          <div class="field-row">
-            <label for="motion">Motion</label>
-            <select id="motion">
-              <option value="still" selected>Still</option>
-              <option value="sway">Gentle sway</option>
-              <option value="spin">360° spin</option>
-            </select>
-          </div>
-          <details id="angles">
-            <summary>Fine angles</summary>
-            <div class="slider-grid">
-              <label for="yaw">Turn</label>
-              <input id="yaw" type="range" min="-180" max="180" step="1" value="72">
-              <output id="yaw-value">72°</output>
-              <label for="pitch">Pitch</label>
-              <input id="pitch" type="range" min="-90" max="90" step="1" value="0">
-              <output id="pitch-value">0°</output>
-              <label for="roll">Roll</label>
-              <input id="roll" type="range" min="-90" max="90" step="1" value="0">
-              <output id="roll-value">0°</output>
+          <div id="camera-3d" class="camera-3d">
+            <div class="field-row">
+              <label for="view">View</label>
+              <select id="view">
+                <option value="portrait" selected>Portrait (Head Shot)</option>
+                <option value="front">Front</option>
+                <option value="three-quarter">Three-quarter</option>
+                <option value="left">Left</option>
+                <option value="right">Right</option>
+                <option value="back">Back</option>
+              </select>
             </div>
-            <button type="button" id="reset-angles">Reset angles</button>
-          </details>
-          <div class="field-row">
-            <label for="expression">Eyes</label>
-            <select id="expression">
-              <option value="portrait" selected>Portrait default</option>
-              <option value="normal">Normal</option>
-              <option value="wide">Wide</option>
-              <option value="pleased">Pleased</option>
-              <option value="sad">Sad</option>
-              <option value="mean">Mean</option>
-              <option value="tired">Tired</option>
-              <option value="closed">Closed</option>
-            </select>
+            <div class="field-row">
+              <label for="motion">Motion</label>
+              <select id="motion">
+                <option value="still" selected>Still</option>
+                <option value="sway">Gentle sway</option>
+                <option value="spin">360° spin</option>
+              </select>
+            </div>
+            <details id="angles">
+              <summary>Fine angles</summary>
+              <div class="slider-grid">
+                <label for="yaw">Turn</label>
+                <input id="yaw" type="range" min="-180" max="180" step="1" value="72">
+                <output id="yaw-value">72°</output>
+                <label for="pitch">Pitch</label>
+                <input id="pitch" type="range" min="-180" max="180" step="1" value="0">
+                <output id="pitch-value">0°</output>
+                <label for="roll">Roll</label>
+                <input id="roll" type="range" min="-180" max="180" step="1" value="0">
+                <output id="roll-value">0°</output>
+              </div>
+              <button type="button" id="reset-angles">Reset angles</button>
+            </details>
+            <div class="field-row">
+              <label for="expression">Eyes</label>
+              <select id="expression">
+                <option value="portrait" selected>Portrait default</option>
+                <option value="normal">Normal</option>
+                <option value="wide">Wide</option>
+                <option value="pleased">Pleased</option>
+                <option value="sad">Sad</option>
+                <option value="mean">Mean</option>
+                <option value="tired">Tired</option>
+                <option value="closed">Closed</option>
+              </select>
+            </div>
+            <label><input type="checkbox" id="blink" checked> Blink</label>
           </div>
-          <label><input type="checkbox" id="blink" checked> Blink</label>
+          <div id="placement" class="placement" hidden>
+            <p id="placement-hint" class="placement-hint">Drag handles on the preview to resize, stretch or rotate.</p>
+            <div class="slider-row">
+              <label for="pet-scale">Pet size</label>
+              <input id="pet-scale" type="range" min="0.1" max="6" step="0.05" value="1">
+              <output id="pet-scale-value">1×</output>
+            </div>
+            <div class="slider-row">
+              <label for="pet-rotation">Rotation</label>
+              <input id="pet-rotation" type="range" min="-180" max="180" step="1" value="0">
+              <output id="pet-rotation-value">0°</output>
+            </div>
+            <div id="position-sliders" class="position-sliders">
+              <div class="slider-row">
+                <label for="pet-x">Position X</label>
+                <input id="pet-x" type="range" min="-400" max="400" step="1" value="0">
+                <output id="pet-x-value">0 px</output>
+              </div>
+              <div class="slider-row">
+                <label for="pet-y">Position Y</label>
+                <input id="pet-y" type="range" min="-250" max="250" step="1" value="0">
+                <output id="pet-y-value">0 px</output>
+              </div>
+            </div>
+            <div class="row">
+              <button type="button" id="center-pet">Center pet</button>
+              <button type="button" id="reset-box">Reset size &amp; angle</button>
+            </div>
+          </div>
         </fieldset>
 
         <fieldset id="appearance">
@@ -306,35 +337,6 @@
             <p id="bg-image-status" role="status" hidden></p>
           </div>
           <p id="bg-status" role="status"></p>
-          <div id="placement" class="placement" hidden>
-            <p id="placement-hint" class="placement-hint">Drag handles on the preview to resize, stretch or rotate.</p>
-            <div class="slider-row">
-              <label for="pet-scale">Pet size</label>
-              <input id="pet-scale" type="range" min="0.1" max="6" step="0.05" value="1">
-              <output id="pet-scale-value">1×</output>
-            </div>
-            <div class="slider-row">
-              <label for="pet-rotation">Rotation</label>
-              <input id="pet-rotation" type="range" min="-180" max="180" step="1" value="0">
-              <output id="pet-rotation-value">0°</output>
-            </div>
-            <div id="position-sliders" class="position-sliders">
-              <div class="slider-row">
-                <label for="pet-x">Position X</label>
-                <input id="pet-x" type="range" min="-400" max="400" step="1" value="0">
-                <output id="pet-x-value">0 px</output>
-              </div>
-              <div class="slider-row">
-                <label for="pet-y">Position Y</label>
-                <input id="pet-y" type="range" min="-250" max="250" step="1" value="0">
-                <output id="pet-y-value">0 px</output>
-              </div>
-            </div>
-            <div class="row">
-              <button type="button" id="center-pet">Center pet</button>
-              <button type="button" id="reset-box">Reset size &amp; angle</button>
-            </div>
-          </div>
           <div id="scale-row" class="field-row">
             <span class="field-label" id="scale-label">Scale</span>
             <div class="radios" id="scale" role="radiogroup" aria-labelledby="scale-label">

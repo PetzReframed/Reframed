@@ -48,13 +48,26 @@ test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clo
     "body-look", "body-age", "body-fatness", "body-scale", "ball-scale", "body-proportions",
     "body-head", "body-ears", "body-paws", "body-length", "body-face", "body-legs", "body-zscale", "body-fuzz", "reset-body",
     "animation", "preset", "clip-search", "standing-only", "clip-list", "in-place",
-    "camera", "view", "motion", "yaw", "pitch", "roll", "reset-angles", "expression", "blink",
-    "background", "bg-color", "wallpaper", "playscene", "playscene-variant", "playscene-fixture", "bg-image", "remove-bg-image",
+    "camera", "camera-3d", "view", "motion", "yaw", "pitch", "roll", "reset-angles", "expression", "blink",
     "placement", "pet-scale", "pet-rotation", "position-sliders", "pet-x", "pet-y", "center-pet", "reset-box",
+    "background", "bg-color", "wallpaper", "playscene", "playscene-variant", "playscene-fixture", "bg-image", "remove-bg-image",
     "scale", "speed-preset", "delay", "shadow",
     "stage", "canvas", "playback-pet", "toggle-play", "prev-frame", "next-frame", "toggle-play-all", "format", "download",
   ]) {
     assert.ok(ids.has(required), "Missing control #" + required);
+  }
+  const cameraStart = html.indexOf('<fieldset id="camera"');
+  const cameraEnd = html.indexOf("</fieldset>", cameraStart);
+  const placementIndex = html.indexOf('<div id="placement"');
+  const appearanceStart = html.indexOf('<fieldset id="appearance"');
+  assert.ok(
+    cameraStart >= 0 && placementIndex > cameraStart && placementIndex < cameraEnd && cameraEnd < appearanceStart,
+    "Expected #placement box controls inside Camera & pose fieldset",
+  );
+  for (const angleId of ["yaw", "pitch", "roll"]) {
+    const slider = elements.find(e => e.tag === "input" && e.attributes.id === angleId);
+    assert.equal(slider?.attributes.min, "-180", `#${angleId} min`);
+    assert.equal(slider?.attributes.max, "180", `#${angleId} max`);
   }
   assert.match(html, /<input id="pet"[^>]*\bmultiple\b/);
   assert.match(html, /up to 200 files/);

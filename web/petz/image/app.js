@@ -113,6 +113,7 @@ const bodyFuzzInput = byId("body-fuzz");
 const bodyFuzzValue = byId("body-fuzz-value");
 const resetBodyButton = byId("reset-body");
 const cameraFieldset = byId("camera");
+const camera3d = byId("camera-3d");
 const presetPicker = byId("preset-picker");
 const allClipsPicker = byId("all-clips-picker");
 const presetSelect = byId("preset");
@@ -993,8 +994,8 @@ function applyViewPresetAngles(entry) {
     roll = turnToDegrees(VIEW_PRESETS[view].roll);
   }
   entry.anim.yaw = Math.max(-180, Math.min(180, yaw));
-  entry.anim.pitch = Math.max(-90, Math.min(90, pitch));
-  entry.anim.roll = Math.max(-90, Math.min(90, roll));
+  entry.anim.pitch = Math.max(-180, Math.min(180, pitch));
+  entry.anim.roll = Math.max(-180, Math.min(180, roll));
   entry.anim.customAngles = false;
   if (entry.id === activePetId) {
     yawInput.value = String(entry.anim.yaw);
@@ -1004,16 +1005,22 @@ function applyViewPresetAngles(entry) {
   }
 }
 
-function syncExpressionControls() {
+function setCamera3dInputsDisabled(disabled) {
+  for (const el of [viewSelect, motionSelect, yawInput, pitchInput, rollInput, resetAngles, expressionSelect, blinkCheck]) {
+    el.disabled = disabled;
+  }
+}
+
+function syncExpressionControls(is3d = true) {
   const portraitOption = expressionSelect.querySelector('option[value="portrait"]');
   const isPortrait = viewSelect.value === "portrait";
-  portraitOption.disabled = !isPortrait;
+  portraitOption.disabled = !is3d || !isPortrait;
   if (!isPortrait && expressionSelect.value === "portrait") {
     expressionSelect.value = "normal";
     const entry = activePet();
     if (entry) entry.anim.expression = "normal";
   }
-  blinkCheck.disabled = expressionSelect.value === "closed";
+  blinkCheck.disabled = !is3d || expressionSelect.value === "closed";
 }
 
 function populatePlayscenes() {
@@ -1139,7 +1146,11 @@ function syncBackgroundControls() {
 function syncPlacementControls() {
   const entry = activePet();
   const visible = canTransformPets() && Boolean(entry?.render);
+  const hasSession = Boolean(entry?.sessionInfo);
+  const is3d = entry?.sessionInfo?.is3d !== false;
   placementBox.hidden = !visible;
+  cameraFieldset.disabled = !hasSession || (!is3d && !visible);
+  camera3d.classList.toggle("disabled", hasSession && !is3d && visible);
   if (!visible) return;
   const movable = canMovePets();
   positionSliders.hidden = !movable;
@@ -1450,7 +1461,7 @@ function syncControlsFromActivePet() {
   syncBodyControls(entry);
   if (!entry || !entry.sessionInfo) {
     animationFieldset.disabled = true;
-    cameraFieldset.disabled = true;
+    setCamera3dInputsDisabled(false);
     standingOnly.disabled = false;
     inPlace.disabled = false;
     document.querySelector('input[name="clipMode"][value="preset"]').disabled = false;
@@ -1459,7 +1470,7 @@ function syncControlsFromActivePet() {
   }
   const is3d = entry.sessionInfo.is3d !== false;
   animationFieldset.disabled = false;
-  cameraFieldset.disabled = !is3d;
+  setCamera3dInputsDisabled(!is3d);
   standingOnly.disabled = !is3d;
   inPlace.disabled = !is3d;
 
@@ -1483,7 +1494,7 @@ function syncControlsFromActivePet() {
   syncAngleOutputs();
   expressionSelect.value = entry.anim.expression;
   blinkCheck.checked = entry.anim.blink;
-  syncExpressionControls();
+  syncExpressionControls(is3d);
   syncPlacementControls();
 }
 
