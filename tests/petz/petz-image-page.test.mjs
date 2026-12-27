@@ -62,10 +62,26 @@ test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clo
   ]) {
     assert.ok(ids.has(required), "Missing control #" + required);
   }
+  const catalogStart = html.indexOf('<details id="catalog"');
+  const bodyLookStart = html.indexOf('<fieldset id="body-look"');
+  const bodyPaintStart = html.indexOf('<details id="body-paint"');
+  const clothesStart = html.indexOf('<details id="clothes"');
+  const hexStart = html.indexOf('<details id="hex"');
+  const animationStart = html.indexOf('<fieldset id="animation"');
   const cameraStart = html.indexOf('<fieldset id="camera"');
   const cameraEnd = html.indexOf("</fieldset>", cameraStart);
   const placementIndex = html.indexOf('<div id="placement"');
   const appearanceStart = html.indexOf('<fieldset id="appearance"');
+  assert.ok(
+    catalogStart >= 0 &&
+      bodyLookStart > catalogStart &&
+      bodyPaintStart > bodyLookStart &&
+      clothesStart > bodyPaintStart &&
+      hexStart > clothesStart &&
+      animationStart > hexStart &&
+      cameraStart > animationStart,
+    "Expected left sidebar workflow order: catalog -> body-look -> body-paint -> clothes -> hex -> animation -> camera",
+  );
   assert.ok(
     cameraStart >= 0 && placementIndex > cameraStart && placementIndex < cameraEnd && cameraEnd < appearanceStart,
     "Expected #placement box controls inside Camera & pose fieldset",

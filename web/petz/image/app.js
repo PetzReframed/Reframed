@@ -147,14 +147,19 @@ const headRollInput = byId("head-roll");
 const headYawValue = byId("head-yaw-value");
 const headPitchValue = byId("head-pitch-value");
 const headRollValue = byId("head-roll-value");
+const headRotationTitle = byId("head-rotation-title");
+const headRotationGrid = byId("head-rotation-grid");
 const resetAngles = byId("reset-angles");
+const expressionRow = byId("expression-row");
 const expressionSelect = byId("expression");
+const gazeRow = byId("gaze-row");
 const gazeModeSelect = byId("gaze-mode");
 const gazeOffsetGrid = byId("gaze-offset-grid");
 const gazeXInput = byId("gaze-x");
 const gazeYInput = byId("gaze-y");
 const gazeXValue = byId("gaze-x-value");
 const gazeYValue = byId("gaze-y-value");
+const fineEyelidsDetails = byId("fine-eyelids");
 const lidLeftClosureInput = byId("lid-left-closure");
 const lidRightClosureInput = byId("lid-right-closure");
 const lidLeftSlantInput = byId("lid-left-slant");
@@ -163,7 +168,9 @@ const lidLeftClosureValue = byId("lid-left-closure-value");
 const lidRightClosureValue = byId("lid-right-closure-value");
 const lidLeftSlantValue = byId("lid-left-slant-value");
 const lidRightSlantValue = byId("lid-right-slant-value");
+const blinkRow = byId("blink-row");
 const blinkCheck = byId("blink");
+const poseJsonPanel = byId("pose-json-panel");
 const poseJsonInput = byId("pose-json");
 const applyPoseJsonBtn = byId("apply-pose-json");
 const copyPoseJsonBtn = byId("copy-pose-json");
@@ -952,7 +959,7 @@ function syncClothesUi() {
     wornClothesEl.replaceChildren(...worn.map(id => {
       const item = clothesById.get(id);
       const card = document.createElement("div");
-      card.className = "worn-item-card";
+      card.className = "worn-chip worn-item-card";
       card.dataset.wornClothId = id;
 
       const head = document.createElement("div");
@@ -1293,9 +1300,28 @@ function syncBodyPaintControls(entry) {
 
   const map = activePaintMap(entry);
   buildPaintSelectOptions(paintAllSelect, config, "Choose color…");
-  paintAllSelect.value = "";
-  paintAllCustom.hidden = true;
-  drawSwatchCanvas(paintAllSwatch, "default");
+  const partValues = config.parts.map(p => map[p.id]);
+  const sharedVal = partValues.length > 0 &&
+    partValues[0] !== undefined &&
+    partValues[0] !== null &&
+    partValues[0] !== "" &&
+    partValues.every(v => v === partValues[0])
+    ? partValues[0]
+    : "";
+  if (typeof sharedVal === "string" && /^#[0-9a-f]{6}$/i.test(sharedVal)) {
+    paintAllSelect.value = "custom";
+    paintAllCustom.value = sharedVal;
+    paintAllCustom.hidden = false;
+    updatePaintSwatchForValue(paintAllSwatch, config, sharedVal, sharedVal);
+  } else if (sharedVal !== "") {
+    paintAllSelect.value = String(sharedVal);
+    paintAllCustom.hidden = true;
+    updatePaintSwatchForValue(paintAllSwatch, config, sharedVal);
+  } else {
+    paintAllSelect.value = "";
+    paintAllCustom.hidden = true;
+    drawSwatchCanvas(paintAllSwatch, "default");
+  }
 
   const rows = config.parts.map(part => {
     const row = document.createElement("div");
@@ -1414,6 +1440,10 @@ function isTurn256Units() {
   return angleUnitsSelect.value === "turn256";
 }
 
+function hasCustomAngles(entry) {
+  return Boolean(entry?.anim && (entry.anim.customAngles || entry.anim.customTilt || entry.anim.customHead));
+}
+
 function syncAngleInputsFromEntry(entry) {
   const turnMode = isTurn256Units();
   const minStr = turnMode ? "-128" : "-180";
@@ -1422,7 +1452,14 @@ function syncAngleInputsFromEntry(entry) {
     slider.min = minStr;
     slider.max = maxStr;
     const turnVal = clampTurn256(entry?.anim?.[turnKey] ?? (degKey === "yaw" ? 51 : 0));
-    const displayVal = turnMode ? turnVal : Math.max(-180, Math.min(180, turnToDegrees(turnVal)));
+    let displayVal;
+    if (turnMode) {
+      displayVal = turnVal;
+    } else if (entry?.anim?.angleSourceUnit === "deg" && Number.isFinite(entry?.anim?.[degKey])) {
+      displayVal = Math.max(-180, Math.min(180, Math.round(entry.anim[degKey])));
+    } else {
+      displayVal = Math.max(-180, Math.min(180, turnToDegrees(turnVal)));
+    }
     slider.value = String(displayVal);
     output.textContent = turnMode ? String(turnVal) : `${displayVal}°`;
   }
@@ -1477,11 +1514,18 @@ function applyViewPresetAngles(entry) {
   entry.anim.headYawTurn = headTurn[0];
   entry.anim.headPitchTurn = headTurn[1];
   entry.anim.headRollTurn = headTurn[2];
+  entry.anim.headYaw = Math.max(-180, Math.min(180, turnToDegrees(headTurn[0])));
+  entry.anim.headPitch = Math.max(-180, Math.min(180, turnToDegrees(headTurn[1])));
+  entry.anim.headRoll = Math.max(-180, Math.min(180, turnToDegrees(headTurn[2])));
+  entry.anim.angleSourceUnit = null;
   entry.anim.customAngles = false;
   entry.anim.customTilt = false;
   entry.anim.customHead = false;
   if (entry.id === activePetId) {
+    viewSelect.value = entry.anim.view;
+    resetAngles.disabled = true;
     syncAngleInputsFromEntry(entry);
+    refreshLivePoseJsonPreview(entry);
   }
 }
 
@@ -1550,10 +1594,11 @@ function setCamera3dInputsDisabled(disabled) {
 }
 
 function syncExpressionControls(is3d = true) {
-  const portraitOption = expressionSelect.querySelector('option[value="portrait"]');
-  const isPortrait = viewSelect.value === "portrait";
-  portraitOption.disabled = !is3d || !isPortrait;
   const entry = activePet();
+  const hasHeadAndEyes = !entry?.sessionInfo || entry.sessionInfo.kind !== "toy";
+  const portraitOption = expressionSelect.querySelector('option[value="portrait"]');
+  const isPortrait = (entry?.anim?.view ?? viewSelect.value) === "portrait";
+  portraitOption.disabled = !is3d || !isPortrait;
   if (!isPortrait && expressionSelect.value === "portrait") {
     expressionSelect.value = "normal";
     if (entry) {
@@ -1562,6 +1607,7 @@ function syncExpressionControls(is3d = true) {
     }
   }
   syncFineEyelidsAndGazeUi(entry);
+  if (!hasHeadAndEyes) gazeOffsetGrid.hidden = true;
   const fullyClosed = expressionSelect.value === "closed" || (
     expressionSelect.value === "custom" &&
     Number(lidLeftClosureInput.value) >= 100 &&
@@ -1696,6 +1742,7 @@ function syncPlacementControls() {
   const hasSession = Boolean(entry?.sessionInfo);
   const is3d = entry?.sessionInfo?.is3d !== false;
   placementBox.hidden = !visible;
+  camera3d.hidden = hasSession && !is3d;
   cameraFieldset.disabled = !hasSession || (!is3d && !visible);
   camera3d.classList.toggle("disabled", hasSession && !is3d && visible);
   if (!visible) return;
@@ -1979,6 +2026,7 @@ function setRowVisible(elements, visible) {
 
 function syncBodyControls(entry) {
   const supportsBody = Boolean(entry?.sessionInfo?.supportsBody);
+  bodyLookFieldset.hidden = Boolean(entry?.sessionInfo && !supportsBody);
   bodyLookFieldset.disabled = !supportsBody;
   const features = entry?.sessionInfo?.bodyFeatures ?? null;
   const game = entry?.sessionInfo?.game ?? "petz";
@@ -2010,7 +2058,10 @@ function syncControlsFromActivePet() {
   syncBodyPaintControls(entry);
   if (!entry || !entry.sessionInfo) {
     animationFieldset.disabled = true;
+    camera3d.hidden = false;
+    setRowVisible([headRotationTitle, headRotationGrid, expressionRow, gazeRow, fineEyelidsDetails, blinkRow], true);
     setCamera3dInputsDisabled(false);
+    resetAngles.disabled = true;
     standingOnly.disabled = false;
     inPlace.disabled = false;
     document.querySelector('input[name="clipMode"][value="preset"]').disabled = false;
@@ -2018,7 +2069,10 @@ function syncControlsFromActivePet() {
     return;
   }
   const is3d = entry.sessionInfo.is3d !== false;
+  const hasHeadAndEyes = entry.sessionInfo.kind !== "toy";
   animationFieldset.disabled = false;
+  camera3d.hidden = !is3d;
+  setRowVisible([headRotationTitle, headRotationGrid, expressionRow, gazeRow, fineEyelidsDetails, blinkRow], is3d && hasHeadAndEyes);
   setCamera3dInputsDisabled(!is3d);
   standingOnly.disabled = !is3d;
   inPlace.disabled = !is3d;
@@ -2035,12 +2089,14 @@ function syncControlsFromActivePet() {
   populateClipList(entry, entry.anim.clip);
   inPlace.checked = is3d && entry.anim.inPlace;
 
-  viewSelect.value = entry.anim.view;
+  viewSelect.value = hasCustomAngles(entry) ? "custom" : entry.anim.view;
   motionSelect.value = entry.anim.motion;
   syncAngleInputsFromEntry(entry);
+  resetAngles.disabled = !is3d || !hasCustomAngles(entry);
   expressionSelect.value = entry.anim.expression;
   blinkCheck.checked = entry.anim.blink;
   syncExpressionControls(is3d);
+  refreshLivePoseJsonPreview(entry);
   syncPlacementControls();
 }
 
@@ -2728,6 +2784,10 @@ function createSceneEntry({ file = null, catalogSpec = null, sourceName = "", na
       pitch: 0,
       roll: 0,
       tilt: 0,
+      headYaw: 0,
+      headPitch: 0,
+      headRoll: 0,
+      angleSourceUnit: null,
       expression: "portrait",
       gazeMode: "default",
       gazeX: 0,
@@ -3435,7 +3495,7 @@ angleUnitsSelect.onchange = () => {
 
 viewSelect.onchange = () => {
   const entry = activePet();
-  if (!entry) return;
+  if (!entry || viewSelect.value === "custom") return;
   entry.anim.view = viewSelect.value;
   applyViewPresetAngles(entry);
   syncExpressionControls();
@@ -3452,15 +3512,20 @@ for (const [slider, , turnKey, degKey] of ANGLE_SLIDER_DEFS) {
     const entry = activePet();
     if (!entry) return;
     const raw = Number(slider.value) || 0;
-    const turnVal = isTurn256Units() ? clampTurn256(raw) : clampTurn256(degreesToTurn(raw));
+    const turnMode = isTurn256Units();
+    const turnVal = turnMode ? clampTurn256(raw) : clampTurn256(degreesToTurn(raw));
     entry.anim[turnKey] = turnVal;
-    if (degKey === "yaw" || degKey === "pitch" || degKey === "roll" || degKey === "tilt") {
-      entry.anim[degKey] = Math.max(-180, Math.min(180, turnToDegrees(turnVal)));
-    }
+    entry.anim[degKey] = turnMode
+      ? Math.max(-180, Math.min(180, turnToDegrees(turnVal)))
+      : Math.max(-180, Math.min(180, Math.round(raw)));
+    entry.anim.angleSourceUnit = turnMode ? "turn256" : "deg";
     if (degKey === "tilt") entry.anim.customTilt = true;
     else if (degKey.startsWith("head")) entry.anim.customHead = true;
     else entry.anim.customAngles = true;
+    viewSelect.value = "custom";
+    resetAngles.disabled = false;
     syncAngleOutputs();
+    refreshLivePoseJsonPreview(entry);
     requestPetRender(entry, debounceMs);
   };
   slider.oninput = () => updateAngle(150);
@@ -3480,6 +3545,7 @@ expressionSelect.onchange = () => {
     entry.anim.eyelids = resolvePresetEyelids(entry, expressionSelect.value);
   }
   syncExpressionControls();
+  refreshLivePoseJsonPreview(entry);
   requestPetRender(entry, 0);
 };
 gazeModeSelect.onchange = () => {
@@ -3487,6 +3553,7 @@ gazeModeSelect.onchange = () => {
   if (!entry) return;
   entry.anim.gazeMode = gazeModeSelect.value;
   gazeOffsetGrid.hidden = gazeModeSelect.value !== "1";
+  refreshLivePoseJsonPreview(entry);
   requestPetRender(entry, 0);
 };
 for (const [input, out, key] of [[gazeXInput, gazeXValue, "gazeX"], [gazeYInput, gazeYValue, "gazeY"]]) {
@@ -3496,6 +3563,7 @@ for (const [input, out, key] of [[gazeXInput, gazeXValue, "gazeX"], [gazeYInput,
     const val = Math.max(-32, Math.min(32, Math.round(Number(input.value) || 0)));
     entry.anim[key] = val;
     out.textContent = String(val);
+    refreshLivePoseJsonPreview(entry);
     if (entry.anim.gazeMode === "1") requestPetRender(entry, debounceMs);
   };
   input.oninput = () => updateGazeOffset(100);
@@ -3521,6 +3589,7 @@ for (const [input, out, key, isPercent] of [
     entry.anim.eyelids[key] = val;
     out.textContent = isPercent ? `${val}%` : String(val);
     syncExpressionControls();
+    refreshLivePoseJsonPreview(entry);
     requestPetRender(entry, debounceMs);
   };
   input.oninput = () => updateLid(100);
@@ -3538,6 +3607,20 @@ function setPoseJsonStatus(text, isError = false) {
   poseJsonStatus.classList.toggle("error", isError);
   poseJsonStatus.hidden = !text;
 }
+
+function refreshLivePoseJsonPreview(entry) {
+  if (!poseJsonPanel?.open || !entry?.sessionInfo || entry.sessionInfo.is3d === false) return;
+  if (document.activeElement === poseJsonInput) return;
+  poseJsonInput.value = JSON.stringify(serializeEntryPoseJson(entry), null, 2);
+}
+
+poseJsonPanel.addEventListener("toggle", () => {
+  if (!poseJsonPanel.open) return;
+  const entry = activePet();
+  if (entry?.sessionInfo && entry.sessionInfo.is3d !== false && !poseJsonInput.value.trim()) {
+    poseJsonInput.value = JSON.stringify(serializeEntryPoseJson(entry), null, 2);
+  }
+});
 
 function serializeEntryPoseJson(entry) {
   const clipCfg = activeClipConfig(entry);
@@ -3632,12 +3715,14 @@ function applyPoseJsonText(entry, rawText) {
   const pose = parsed.pose && typeof parsed.pose === "object" ? parsed.pose : parsed;
   if (pose.actorRotation && typeof pose.actorRotation === "object") {
     const ar = pose.actorRotation;
+    entry.anim.view = "front";
     if (ar.yaw !== undefined) entry.anim.yawTurn = toTurn(ar.yaw);
     if (ar.pitch !== undefined) entry.anim.pitchTurn = toTurn(ar.pitch);
     if (ar.roll !== undefined) entry.anim.rollTurn = toTurn(ar.roll);
     entry.anim.yaw = Math.max(-180, Math.min(180, turnToDegrees(entry.anim.yawTurn)));
     entry.anim.pitch = Math.max(-180, Math.min(180, turnToDegrees(entry.anim.pitchTurn)));
     entry.anim.roll = Math.max(-180, Math.min(180, turnToDegrees(entry.anim.rollTurn)));
+    entry.anim.angleSourceUnit = useDegrees ? "deg" : "turn256";
     entry.anim.customAngles = true;
     if (ar.tilt !== undefined) {
       entry.anim.tiltTurn = toTurn(ar.tilt);
@@ -3649,11 +3734,17 @@ function applyPoseJsonText(entry, rawText) {
     entry.anim.headYawTurn = toTurn(pose.headRotation[0]);
     entry.anim.headPitchTurn = toTurn(pose.headRotation[1]);
     entry.anim.headRollTurn = toTurn(pose.headRotation[2]);
+    entry.anim.headYaw = Math.max(-180, Math.min(180, turnToDegrees(entry.anim.headYawTurn)));
+    entry.anim.headPitch = Math.max(-180, Math.min(180, turnToDegrees(entry.anim.headPitchTurn)));
+    entry.anim.headRoll = Math.max(-180, Math.min(180, turnToDegrees(entry.anim.headRollTurn)));
     entry.anim.customHead = true;
   } else if (pose.headRotation && typeof pose.headRotation === "object") {
     entry.anim.headYawTurn = toTurn(pose.headRotation.yaw ?? 0);
     entry.anim.headPitchTurn = toTurn(pose.headRotation.pitch ?? 0);
     entry.anim.headRollTurn = toTurn(pose.headRotation.roll ?? 0);
+    entry.anim.headYaw = Math.max(-180, Math.min(180, turnToDegrees(entry.anim.headYawTurn)));
+    entry.anim.headPitch = Math.max(-180, Math.min(180, turnToDegrees(entry.anim.headPitchTurn)));
+    entry.anim.headRoll = Math.max(-180, Math.min(180, turnToDegrees(entry.anim.headRollTurn)));
     entry.anim.customHead = true;
   }
   if (pose.gaze && typeof pose.gaze === "object" && [0, 1, 2].includes(pose.gaze.mode)) {

@@ -315,7 +315,7 @@ def run_check(out_dir: Path | None = None) -> None:
                     page.locator('#cloth-search').dispatch_event('input')
                     page.locator('#cloth-list .cloth-item').first.click()
                     page.wait_for_function(
-                        "() => document.querySelectorAll('#worn-clothes .worn-chip').length === 1 && !document.getElementById('download').disabled && document.getElementById('error').hidden",
+                        "() => document.querySelectorAll('#worn-clothes .worn-chip').length === 1 && !document.getElementById('download').disabled && !document.getElementById('status').classList.contains('error')",
                         timeout=20000,
                     )
                     page.locator('#clear-clothes').click()
