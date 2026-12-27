@@ -1,0 +1,1901 @@
+// Oddballz creatures, .ini saves, 2D/3D Toyz, and playpen backgrounds adapter
+// for Image Maker (port addition, web/petz/image).
+
+import { blinkTrace, eyelidExpressionTargets } from "../eyelids.js";
+import {
+  oddballzColourLookup,
+  readOddballzBitmapFrame,
+  readOddballzPalette,
+} from "../../oddballz/art.js";
+import {
+  createOddballzBallz,
+  paintOddballzBall,
+  paintableBalls,
+  poseOddballzFrame,
+  readOddballzBallzFrames,
+  readOddballzBallzHeader,
+  realizeOddballzMaterials,
+} from "../../oddballz/ballz.js";
+import {
+  createOddballzDrawState,
+  drawOddballzBallzFrame,
+} from "../../oddballz/draw.js";
+import {
+  applyOddballzLnzModel,
+  emptyOddballzLnzModel,
+  readOddballzLnz,
+  readOddballzLnzModel,
+  remapOddballzSpeckles,
+} from "../../oddballz/lnz.js";
+import {
+  ODDBALLZ_FUZZ_SEED,
+  ODDBALLZ_RAMPS,
+  createOddballzRandom,
+  createOddballzSpanTables,
+} from "../../oddballz/raster.js";
+import { shapeOddballzFrames } from "../../oddballz/shape.js";
+import { readOddballzTexture } from "../../oddballz/texture.js";
+import {
+  IMAGE_LIMITS,
+  NEUTRAL_EYES,
+  VIEW_PRESETS,
+  buildFrameSchedule,
+  wrapTurn,
+} from "./presets.js";
+import {
+  compositeGifFrames,
+  cropRgba,
+  opaqueBounds,
+} from "./render.js";
+
+const ODDBALLZ_STAGE_WIDTH = 640;
+const ODDBALLZ_STAGE_HEIGHT = 480;
+const ODDBALLZ_INI_MAX_BYTES = 65536;
+const TRANSPARENT_SENTINEL = 256;
+
+const BINARY_EXTENSIONS = /\.(?:pet|dog|cat|baby|toy|clz|bmp|png|jxl|gif|wav|flh|flm|bhd|bdt)$/i;
+
+const STOCK_NUMERIC_INI_KEYS = new Map([
+  ["liveliness", [0, 100]],
+  ["energy", [0, 100]],
+  ["independence", [0, 100]],
+  ["seriousness", [0, 100]],
+  ["fullness", [0, 100]],
+  ["analness", [0, 100]],
+  ["fleas", [0, 100]],
+  ["fear", [0, 100]],
+  ["sickness", [0, 100]],
+  ["proper diet", [0, 100]],
+  ["talkative", [0, 100]],
+  ["happiness", [0, 100]],
+  ["normal walk", [0, 100]],
+  ["fast walk", [0, 100]],
+  ["age", [0, 100]],
+  ["last day", [1, 31]],
+  ["last month", [1, 12]],
+  ["last year", [0, 32767]],
+  ["first time", [0, 1]],
+  ["brand new egg", [0, 1]],
+]);
+
+const EXTENDED_NUMERIC_INI_KEYS = new Map([
+  ["uniquie seed", [-0x80000000, 0xffffffff]],
+  ["unique seed", [-0x80000000, 0xffffffff]],
+  ["adopt seed", [-0x80000000, 0xffffffff]],
+  ["seed", [-0x80000000, 0xffffffff]],
+  ["brush color index", [0, 15]],
+  ["scale", [10, 500]],
+  ["master scale", [10, 500]],
+  ["ball scale", [10, 500]],
+  ["z scale", [-200, 400]],
+  ["zscale", [-200, 400]],
+  ["fatness", [0, 100]],
+  ["color", [0, 255]],
+  ["ball color", [0, 255]],
+  ["eyelid color", [0, 255]],
+  ["pupil color", [0, 255]],
+]);
+
+const BOOLEAN_INI_KEYS = new Set(["little one", "littleone"]);
+
+const TEXT_INI_KEYS = new Set([
+  "oddball name",
+  "code",
+  "creature",
+  "breed",
+  "egg",
+  "last oddball",
+]);
+
+const SHELF_FILMSTRIP_LABELS = Object.freeze([
+  ["RGUN", "Transformer"],
+  ["BALL", "Seismo-Ball"],
+  ["MAGN", "Gravitron"],
+  ["MOLE", "Atomic Ball"],
+  ["JACK", "Pop Box"],
+  ["WIND", "Robo Pogo"],
+  ["FIRE", "Sno-Blaster"],
+  ["FOOD", "Liqui-Food"],
+  ["DROP", "Flavorizer"],
+  ["VIEW", "Flavorizer Selector"],
+  ["RBUL", "Transformer Ray"],
+  ["QURK", "Atomic Quark"],
+  ["FUNL", "Funnel"],
+]);
+
+const PLAYPEN_LABELS = Object.freeze({
+  AGAR: "Agar",
+  AREA_51: "Area 51",
+  BIOLAB: "Biolab",
+  BULLSEYE: "Bullseye",
+  CLOUDS: "Clouds",
+  DARKRAIN: "Dark Rain",
+  DOTS: "Dots",
+  EMERALD: "Emerald",
+  FLOWER: "Flower",
+  GRN_SAND: "Green Sand",
+  GRY_SAND: "Gray Sand",
+  JADE: "Jade",
+  LAVALAMP: "Lava Lamp",
+  LAVENDER: "Lavender",
+  LIGHTS: "Lights",
+  LILAC: "Lilac",
+  NIGHTSKY: "Night Sky",
+  NON_SKID: "Non-Skid",
+  ODDBALL1: "Oddball 1",
+  ODDBALL2: "Oddball 2",
+  ODDBALL3: "Oddball 3",
+  ODDBALL4: "Oddball 4",
+  ODDBALL5: "Oddball 5",
+  ODD_MOON: "Odd Moon",
+  OIC: "OIC",
+  PATIO: "Patio",
+  PLAIN: "Plain",
+  PLANET_Z: "Planet Z",
+  RUBY: "Ruby",
+  SAND: "Sand",
+  SQUARES: "Squares",
+  XENA: "Xena",
+  YELLOW: "Yellow",
+});
+
+const CURATED_ODDBALLZ_CLIPS = Object.freeze([
+  Object.freeze({ id: "walk", label: "Walk", clip: 97, start: 10, end: 30, inPlace: true }),
+  Object.freeze({ id: "trot", label: "Trot", clip: 98, start: 5, end: 20, inPlace: true }),
+  Object.freeze({ id: "bounce", label: "Bounce", clip: 28, inPlace: true }),
+  Object.freeze({ id: "play", label: "Play", clip: 76, start: 25, end: 58 }),
+  Object.freeze({ id: "look", label: "Look around", clip: 75 }),
+  Object.freeze({ id: "gesture", label: "Gesture", clip: 38 }),
+  Object.freeze({ id: "greet", label: "Stretch & greet", clip: 0 }),
+]);
+
+const ansiDecoder = new TextDecoder("windows-1252");
+
+let runtimeModulesPromise = null;
+
+function loadOddballzRuntimeModules() {
+  if (!runtimeModulesPromise) {
+    runtimeModulesPromise = Promise.all([
+      import("../../oddballz/bundle.js"),
+      import("../../oddballz/model.js"),
+      import("../../oddballz/egg-profile-import.js"),
+    ]).then(([bundleModule, modelModule, profileModule]) => ({
+      openOddballzBundle: bundleModule.openOddballzBundle,
+      reconstructOddballzAgeModel: modelModule.reconstructOddballzAgeModel,
+      readOddballzEggProfile: profileModule.readOddballzEggProfile,
+    }));
+    runtimeModulesPromise.catch(() => {
+      runtimeModulesPromise = null;
+    });
+  }
+  return runtimeModulesPromise;
+}
+
+const s16 = value => (value << 16) >> 16;
+const clampAngle = value => Math.max(-128, Math.min(128, Math.round(Number(value) || 0)));
+const trimIni = value => value.replace(/^[ \t]+|[ \t]+$/g, "");
+
+function unquoteIni(value) {
+  if (value.length >= 2 && (value[0] === '"' || value[0] === "'") && value.at(-1) === value[0]) {
+    return value.slice(1, -1);
+  }
+  return value;
+}
+
+function hasUtf8Bom(bytes) {
+  return bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
+}
+
+function hasBinaryControlBytes(bytes) {
+  if (bytes.length >= 2 && ((bytes[0] === 0xff && bytes[1] === 0xfe) || (bytes[0] === 0xfe && bytes[1] === 0xff))) {
+    return true;
+  }
+  const start = hasUtf8Bom(bytes) ? 3 : 0;
+  for (let i = start; i < bytes.length; i++) {
+    const b = bytes[i];
+    if (b === 0 || (b < 0x20 && b !== 9 && b !== 10 && b !== 13) || b === 0x7f) return true;
+  }
+  return false;
+}
+
+function parseOddballzIniEntries(bytes, fileName = "") {
+  if (!(bytes instanceof Uint8Array) || bytes.length === 0 || bytes.length > ODDBALLZ_INI_MAX_BYTES) {
+    return null;
+  }
+  if (typeof fileName === "string" && BINARY_EXTENSIONS.test(fileName.trim())) {
+    return null;
+  }
+  if (hasBinaryControlBytes(bytes)) return null;
+
+  const body = hasUtf8Bom(bytes) ? bytes.subarray(3) : bytes;
+  const lines = ansiDecoder.decode(body).split(/\r\n|[\r\n]/);
+  const entries = new Map();
+  let sawSection = false;
+  let inOddballz = false;
+  let recognizedCount = 0;
+  let hasStockField = false;
+
+  for (const raw of lines) {
+    const line = trimIni(raw);
+    if (!line || line.startsWith(";")) continue;
+    if (line.startsWith("[")) {
+      if (!line.endsWith("]")) return null;
+      inOddballz = line.toLowerCase() === "[oddballz]";
+      if (inOddballz) sawSection = true;
+      continue;
+    }
+    const eq = line.indexOf("=");
+    if (eq < 1) {
+      if (inOddballz) return null;
+      continue;
+    }
+    if (!inOddballz) continue;
+
+    const key = trimIni(line.slice(0, eq)).toLowerCase();
+    const rawValue = trimIni(line.slice(eq + 1));
+    if (!key) return null;
+
+    if (STOCK_NUMERIC_INI_KEYS.has(key)) {
+      const [min, max] = STOCK_NUMERIC_INI_KEYS.get(key);
+      const n = Number(rawValue);
+      if (!/^\+?\d+$/.test(rawValue) || !Number.isInteger(n) || n < min || n > max) return null;
+      entries.set(key, n);
+      recognizedCount++;
+      hasStockField = true;
+    } else if (EXTENDED_NUMERIC_INI_KEYS.has(key)) {
+      const [min, max] = EXTENDED_NUMERIC_INI_KEYS.get(key);
+      const n = Number(rawValue);
+      if (!/^[+-]?\d+$/.test(rawValue) || !Number.isInteger(n) || n < min || n > max) return null;
+      entries.set(key, n);
+      recognizedCount++;
+    } else if (BOOLEAN_INI_KEYS.has(key)) {
+      const lower = unquoteIni(rawValue).trim().toLowerCase();
+      if (lower === "1" || lower === "true" || lower === "yes") entries.set(key, true);
+      else if (lower === "0" || lower === "false" || lower === "no") entries.set(key, false);
+      else return null;
+      recognizedCount++;
+    } else if (TEXT_INI_KEYS.has(key)) {
+      const value = unquoteIni(rawValue);
+      if (!value || value.length > 128 || /[\u0000-\u001f\u007f-\u009f]/.test(value)) return null;
+      entries.set(key, value);
+      recognizedCount++;
+      if (key === "oddball name") hasStockField = true;
+    }
+  }
+
+  if (!sawSection || recognizedCount === 0) return null;
+  return { entries, body, hasStockField };
+}
+
+export function isOddballzSaveBytes(bytes, fileName = "") {
+  return parseOddballzIniEntries(bytes, fileName) !== null;
+}
+
+function formatTitleWords(stem) {
+  return String(stem)
+    .split("_")
+    .filter(Boolean)
+    .map(part => (/^\d+$/.test(part) ? part : part[0].toUpperCase() + part.slice(1).toLowerCase()))
+    .join(" ");
+}
+
+function formatPlaypenLabel(stem) {
+  return PLAYPEN_LABELS[stem] ?? formatTitleWords(stem);
+}
+
+function stemOfPath(path) {
+  return String(path || "")
+    .split(/[\\/]/)
+    .pop()
+    .replace(/\.[^.]*$/, "")
+    .toUpperCase();
+}
+
+function cleanFileStem(fileName) {
+  const base = String(fileName || "")
+    .split(/[\\/]/)
+    .pop()
+    .replace(/\.ini$/i, "")
+    .trim();
+  return base;
+}
+
+async function sha256Hex(bytes) {
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function sliceVerifiedParts(bytes, parts, label) {
+  if (!Array.isArray(parts) || !parts.length) {
+    throw Error(`The Oddballz bundle has no ${label} parts.`);
+  }
+  const out = new Array(parts.length);
+  let offset = 0;
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i];
+    const end = offset + part.size;
+    if (end > bytes.length) throw Error(`The Oddballz bundle ${label} part ${i} is truncated.`);
+    const slice = bytes.subarray(offset, end);
+    if ((await sha256Hex(slice)) !== part.sha256) {
+      throw Error(`The Oddballz bundle ${label} part ${i} does not match its manifest hash.`);
+    }
+    out[i] = slice;
+    offset = end;
+  }
+  if (offset !== bytes.length) {
+    throw Error(`The Oddballz bundle ${label} set has unrecorded trailing bytes.`);
+  }
+  return out;
+}
+
+async function readBundleResource(bundle, key, { padded = false } = {}) {
+  const bytes = await bundle.file(key);
+  const resourceSize = bundle.manifest.files?.[key]?.resource?.size;
+  if (!padded && Number.isInteger(resourceSize) && resourceSize > 0 && resourceSize < bytes.length) {
+    return bytes.subarray(0, resourceSize);
+  }
+  return bytes;
+}
+
+function neutralHeadShot() {
+  return {
+    source: "default",
+    frame: 0,
+    actorRotation: { yaw: 0, pitch: 0, roll: 0, tilt: 0 },
+    headRotation: [0, 0, 0],
+    eyelids: { leftClosure: 0, rightClosure: 0, leftSlant: 0, rightSlant: 0 },
+    gaze: null,
+  };
+}
+
+function buildCreatureHeadShot(adultModel) {
+  const info = adultModel?.getInfo;
+  if (!info) {
+    return {
+      source: "species",
+      frame: 0,
+      actorRotation: { yaw: 32, pitch: 0, roll: 0, tilt: 0 },
+      headRotation: [-24, 0, -8],
+      eyelids: { ...NEUTRAL_EYES },
+      gaze: null,
+    };
+  }
+  const lid = Math.max(0, Math.min(100, info.eyelid ?? 20));
+  const slant = Math.max(-100, Math.min(100, info.eyelidTilt ?? 0));
+  return {
+    source: "definition",
+    frame: Math.max(0, info.first ?? 0),
+    actorRotation: { yaw: wrapTurn(info.pan ?? 32), pitch: 0, roll: 0, tilt: 0 },
+    headRotation: [wrapTurn(info.rotation ?? 0), wrapTurn(info.tilt ?? 0), wrapTurn(info.cock ?? 0)],
+    eyelids: {
+      leftClosure: lid,
+      rightClosure: lid,
+      leftSlant: slant,
+      rightSlant: slant,
+    },
+    gaze: null,
+  };
+}
+
+function findClipForGlobalFrame(header, globalFrame) {
+  if (!Number.isInteger(globalFrame) || globalFrame < 0) return null;
+  for (let clip = 0; clip < header.animations.length; clip++) {
+    const range = header.animations[clip];
+    if (range.count > 0 && globalFrame >= range.first && globalFrame < range.first + range.count) {
+      return { clip, frame: globalFrame - range.first, count: range.count };
+    }
+  }
+  return null;
+}
+
+function buildCreaturePresets(header, adultModel, creatureEntry, manifestCreature) {
+  const presets = [];
+  const usedIds = new Set();
+  const addPreset = ({ id, label, clip, start = 0, end, inPlace = false }) => {
+    const range = header.animations[clip];
+    if (!range || range.count < 1 || usedIds.has(id)) return;
+    const clampedStart = Math.max(0, Math.min(range.count - 1, start));
+    const clampedEnd = end !== undefined ? Math.max(clampedStart + 1, Math.min(range.count, end)) : undefined;
+    usedIds.add(id);
+    presets.push(Object.freeze({
+      id,
+      label,
+      clip,
+      ...(clampedStart > 0 || clampedEnd !== undefined ? { start: clampedStart } : {}),
+      ...(clampedEnd !== undefined ? { end: clampedEnd } : {}),
+      ...(inPlace ? { inPlace: true } : {}),
+    }));
+  };
+
+  const defaultClip = Number.isInteger(manifestCreature?.animation) && header.animations[manifestCreature.animation]?.count > 0
+    ? manifestCreature.animation
+    : header.animations.findIndex(r => r.count > 0);
+  if (defaultClip >= 0) {
+    addPreset({ id: "idle", label: "Idle", clip: defaultClip });
+  }
+
+  const info = adultModel?.getInfo;
+  if (info && info.count > 0) {
+    const hit = findClipForGlobalFrame(header, info.first);
+    if (hit && !(hit.clip === defaultClip && hit.frame === 0 && hit.count <= info.count)) {
+      addPreset({
+        id: "showcase",
+        label: "Showcase",
+        clip: hit.clip,
+        start: hit.frame,
+        end: Math.min(hit.count, hit.frame + info.count),
+        inPlace: Boolean(info.center),
+      });
+    }
+  }
+
+  if (creatureEntry?.animationOverrides?.clips) {
+    for (const idText of Object.keys(creatureEntry.animationOverrides.clips).sort((a, b) => Number(a) - Number(b))) {
+      const clip = Number(idText);
+      if (header.animations[clip]?.count > 0 && !presets.some(p => p.clip === clip)) {
+        addPreset({
+          id: `special-${clip}`,
+          label: `${creatureEntry.name} special (${clip})`,
+          clip,
+        });
+      }
+    }
+  }
+
+  for (const candidate of CURATED_ODDBALLZ_CLIPS) {
+    const range = header.animations[candidate.clip];
+    if (!range || range.count < 1) continue;
+    if (candidate.start !== undefined && candidate.start >= range.count) continue;
+    if (presets.some(p => p.clip === candidate.clip && (p.start ?? 0) === (candidate.start ?? 0))) continue;
+    addPreset(candidate);
+  }
+
+  if (presets.length < 3) {
+    for (let clip = 0; clip < header.animations.length && presets.length < 4; clip++) {
+      if (header.animations[clip].count > 0 && !presets.some(p => p.clip === clip)) {
+        addPreset({ id: `clip-${clip}`, label: `Clip ${clip}`, clip });
+      }
+    }
+  }
+
+  return Object.freeze(presets);
+}
+
+function computeOddballzStandingLoops(header, getClipBytes, model, defaultClip) {
+  const count = header.balls;
+  const { chest, butt } = model.keyBalls;
+  const hasTorso = chest >= 0 && chest < count && butt >= 0 && butt < count;
+
+  const readFrames = clip => {
+    try {
+      const bytes = getClipBytes(clip);
+      return bytes ? readOddballzBallzFrames(bytes, header, clip) : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const stanceClip = Number.isInteger(defaultClip) && header.animations[defaultClip]?.count > 0
+    ? defaultClip
+    : header.animations.findIndex(r => r.count > 0);
+  const stanceFrames = stanceClip >= 0 ? readFrames(stanceClip) : null;
+  if (!stanceFrames?.length) return new Set();
+  const stance = stanceFrames[0].positions;
+
+  const activeBalls = [];
+  for (let i = 0; i < count; i++) {
+    if (!model.omitted[i]) activeBalls.push(i);
+  }
+  const sampleBalls = activeBalls.length ? activeBalls : Array.from({ length: count }, (_, i) => i);
+
+  const meanDist = (a, b) => {
+    let sum = 0;
+    for (const i of sampleBalls) {
+      const j = i * 3;
+      sum += Math.hypot(a[j] - b[j], a[j + 1] - b[j + 1], a[j + 2] - b[j + 2]);
+    }
+    return sum / sampleBalls.length;
+  };
+
+  const torsoCenter = pos => {
+    if (hasTorso) {
+      return [
+        (pos[chest * 3] + pos[butt * 3]) / 2,
+        (pos[chest * 3 + 1] + pos[butt * 3 + 1]) / 2,
+        (pos[chest * 3 + 2] + pos[butt * 3 + 2]) / 2,
+      ];
+    }
+    let sx = 0, sy = 0, sz = 0;
+    for (const i of sampleBalls) {
+      sx += pos[i * 3];
+      sy += pos[i * 3 + 1];
+      sz += pos[i * 3 + 2];
+    }
+    return [sx / sampleBalls.length, sy / sampleBalls.length, sz / sampleBalls.length];
+  };
+
+  const loops = new Set();
+  for (let clip = 0; clip < header.animations.length; clip++) {
+    const len = header.animations[clip].count;
+    if (len < 4 || len > 96) continue;
+    const frames = clip === stanceClip ? stanceFrames : readFrames(clip);
+    if (!frames || frames.length < 2) continue;
+    const first = frames[0].positions;
+    const last = frames[frames.length - 1].positions;
+    if (meanDist(first, last) > 16) continue;
+    if (meanDist(first, stance) > 22 || meanDist(last, stance) > 22) continue;
+
+    const origin = torsoCenter(first);
+    let maxTravel = 0;
+    let maxMotion = 0;
+    for (let f = 1; f < frames.length; f++) {
+      const pos = frames[f].positions;
+      const center = torsoCenter(pos);
+      const travel = Math.hypot(center[0] - origin[0], center[2] - origin[2]);
+      if (travel > maxTravel) maxTravel = travel;
+      const motion = meanDist(pos, first);
+      if (motion > maxMotion) maxMotion = motion;
+    }
+    if (maxTravel <= 32 && (maxMotion >= 1.5 || clip === stanceClip)) {
+      loops.add(clip);
+    }
+  }
+  return loops;
+}
+
+function computeShotsBounds(shots) {
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+  for (const shot of shots) {
+    left = Math.min(left, shot.origin.x);
+    top = Math.min(top, shot.origin.y);
+    right = Math.max(right, shot.origin.x + shot.width);
+    bottom = Math.max(bottom, shot.origin.y + shot.height);
+  }
+  if (!Number.isFinite(left)) return { left: 0, top: 0, right: 1, bottom: 1 };
+  return { left, top, right, bottom };
+}
+
+function finalizeSessionRender(session, shots, schedule, notices, options = {}) {
+  const bounds = computeShotsBounds(shots);
+  const rawResult = {
+    shots,
+    bounds,
+    width: Math.max(1, bounds.right - bounds.left),
+    height: Math.max(1, bounds.bottom - bounds.top),
+    frameCount: shots.length,
+    cycles: schedule.cycles,
+    truncated: schedule.truncated,
+    notices: [...notices],
+  };
+  session.lastRender = rawResult;
+  if (options.raw === false) {
+    const background = options.background ?? "transparent";
+    const composited = compositeGifFrames(shots, {
+      background,
+      color: options.color ?? "#d3e7ff",
+      shadow: Boolean(options.shadow),
+    });
+    return {
+      ...rawResult,
+      width: composited.width,
+      height: composited.height,
+      frames: composited.frames,
+      transparent: background !== "solid",
+    };
+  }
+  return rawResult;
+}
+
+function frameHorizontalAnchor(frame, ballz, model) {
+  const { chest, butt } = model.keyBalls;
+  const p = frame.positions;
+  if (chest >= 0 && chest < ballz.balls && butt >= 0 && butt < ballz.balls) {
+    return [(p[chest * 3] + p[butt * 3]) / 2, (p[chest * 3 + 2] + p[butt * 3 + 2]) / 2];
+  }
+  let sx = 0, sz = 0, n = 0;
+  for (let i = 0; i < ballz.balls; i++) {
+    if (model.omitted[i]) continue;
+    sx += p[i * 3];
+    sz += p[i * 3 + 2];
+    n++;
+  }
+  if (!n) return [p[0] ?? 0, p[2] ?? 0];
+  return [sx / n, sz / n];
+}
+
+function shiftFrameHorizontal(frame, balls, dx, dz) {
+  if (dx === 0 && dz === 0) return frame;
+  const positions = Int16Array.from(frame.positions);
+  for (let i = 0; i < balls; i++) {
+    positions[i * 3] = s16(positions[i * 3] + dx);
+    positions[i * 3 + 2] = s16(positions[i * 3 + 2] + dz);
+  }
+  return { ...frame, positions };
+}
+
+function createBallzActorSession({
+  petId,
+  kind,
+  name,
+  species,
+  breedName,
+  header,
+  getClipBytes,
+  baseModel,
+  textures,
+  art,
+  headShot,
+  presets,
+  defaultClip,
+  ballzTilt = -7,
+  zScaleOffset = 0,
+  paintOverride = null,
+  seed = ODDBALLZ_FUZZ_SEED,
+  notices = [],
+}) {
+  const model = structuredClone(baseModel);
+  const ballz = createOddballzBallz(header, model);
+  ballz.tilt = ballzTilt;
+  const scene = { tables: art.tables, index: art.colours.index, textures };
+  realizeOddballzMaterials(ballz, model, scene);
+
+  if (paintOverride !== null) {
+    if (paintOverride.mode === "ramp") {
+      const being = { model, ballz, scene };
+      for (const i of paintableBalls(ballz, model)) {
+        paintOddballzBall(being, i, paintOverride.selector);
+      }
+      remapOddballzSpeckles(model);
+    } else if (paintOverride.mode === "colour") {
+      const { eyes, irises, keyBalls } = model;
+      for (const i of paintableBalls(ballz, model)) {
+        if (eyes.includes(i) || irises.includes(i) || i === keyBalls.nose || i === keyBalls.nostril1 || i === keyBalls.nostril2) {
+          continue;
+        }
+        model.colours[i] = s16(paintOverride.colour);
+        ballz.paintFlags[i] = 1;
+      }
+      remapOddballzSpeckles(model);
+    }
+  }
+
+  const clips = Object.freeze(
+    header.animations
+      .map((range, clip) => (range.count > 0 ? Object.freeze({ clip, frames: range.count }) : null))
+      .filter(Boolean),
+  );
+
+  const shapedClips = new Map();
+  let standingSet = null;
+
+  function ensureShapedClip(clip) {
+    if (!Number.isInteger(clip) || !header.animations[clip] || header.animations[clip].count < 1) {
+      throw RangeError(`Oddballz clip ${clip} is not available.`);
+    }
+    let shaped = shapedClips.get(clip);
+    if (!shaped) {
+      const decoded = readOddballzBallzFrames(getClipBytes(clip), header, clip);
+      shapeOddballzFrames(decoded, ballz, model);
+      shaped = decoded;
+      shapedClips.set(clip, shaped);
+    }
+    return shaped;
+  }
+
+  const totalSlots = () => ballz.balls + ballz.added;
+  const canOrientEyelids = () =>
+    model.eyes[0] >= 0 &&
+    model.eyes[0] < totalSlots() &&
+    model.eyes[1] >= 0 &&
+    model.eyes[1] < totalSlots() &&
+    model.keyBalls.nose >= 0 &&
+    model.keyBalls.nose < totalSlots();
+
+  const session = {
+    petId,
+    game: "oddballz",
+    kind,
+    is3d: true,
+    supportsHex: false,
+    supportsClothes: false,
+    equippedClothes: "",
+    name,
+    species,
+    breedName,
+    headShot,
+    presets,
+    clips,
+    lastRender: null,
+    get notices() {
+      return [...notices];
+    },
+    standingLoops() {
+      if (kind !== "creature") return new Set();
+      if (!standingSet) {
+        standingSet = computeOddballzStandingLoops(header, getClipBytes, model, defaultClip);
+      }
+      return standingSet;
+    },
+    async render(options = {}) {
+      const fallbackClip = presets[0]?.clip ?? clips[0]?.clip ?? 0;
+      const clipId = Number.isInteger(options.clip) ? options.clip : fallbackClip;
+      const frames = ensureShapedClip(clipId);
+
+      const {
+        start = 0,
+        end = frames.length,
+        view = "portrait",
+        yaw = null,
+        pitch = null,
+        roll = null,
+        motion = "still",
+        expression = "portrait",
+        blink = true,
+        inPlace = false,
+        maxFrames = IMAGE_LIMITS.maxFrames,
+        maxSide = IMAGE_LIMITS.maxSide,
+        pixelBudget = IMAGE_LIMITS.pixelBudget,
+      } = options;
+
+      const isPortrait = view === "portrait";
+      const preset = VIEW_PRESETS[view] ?? null;
+      const baseYaw = yaw !== null && yaw !== undefined ? yaw : (isPortrait ? headShot.actorRotation.yaw : (preset?.yaw ?? 0));
+      const basePitch = pitch !== null && pitch !== undefined ? pitch : (isPortrait ? headShot.actorRotation.pitch : (preset?.pitch ?? 0));
+      const baseRoll = roll !== null && roll !== undefined ? roll : (isPortrait ? headShot.actorRotation.roll : (preset?.roll ?? 0));
+
+      const schedule = buildFrameSchedule({
+        clipFrames: frames.length,
+        start,
+        end,
+        motion,
+        baseYaw,
+        pitch: basePitch,
+        roll: baseRoll,
+        maxFrames,
+      });
+
+      const baseEyes = expression === "portrait"
+        ? (isPortrait ? headShot.eyelids : eyelidExpressionTargets(NEUTRAL_EYES, "normal"))
+        : eyelidExpressionTargets(NEUTRAL_EYES, expression);
+      const eyelidFrames = blink && expression !== "closed" && schedule.steps.length >= 6 && schedule.steps.length <= 256
+        ? blinkTrace(baseEyes, schedule.steps.length, {
+          initialCountdown: Math.floor(schedule.steps.length / 2),
+          closeSample: 0,
+          reopenSample: 0,
+        }).map(row => row.eyes)
+        : null;
+
+      const shiftedFrames = new Map();
+      if (inPlace) {
+        const [originX, originZ] = frameHorizontalAnchor(frames[schedule.start], ballz, model);
+        for (let f = schedule.start; f < schedule.end; f++) {
+          const [cx, cz] = frameHorizontalAnchor(frames[f], ballz, model);
+          const dx = Math.round(originX - cx);
+          const dz = Math.round(originZ - cz);
+          shiftedFrames.set(f, shiftFrameHorizontal(frames[f], ballz.balls, dx, dz));
+        }
+      }
+
+      const headAngles = isPortrait && model.keyBalls.neck >= 0 ? headShot.headRotation : [0, 0, 0];
+      const eyelidsSupported = canOrientEyelids();
+      const rgb = art.rgb;
+      const drawRandom = createOddballzRandom(seed);
+      const drawState = createOddballzDrawState(drawRandom);
+      drawState.eyelidMemory = { angle: 0 };
+
+      const shots = schedule.steps.map((step, stepIndex) => {
+        const sourceFrame = inPlace ? (shiftedFrames.get(step.frame) ?? frames[step.frame]) : frames[step.frame];
+        const pose = poseOddballzFrame(sourceFrame, ballz, model, {
+          scale: model.scale,
+          axes: { x: 0, y: 0, z: zScaleOffset },
+          ballScale: model.ballScale,
+          pan: clampAngle(wrapTurn(step.yaw)),
+          tilt: clampAngle(step.pitch),
+          roll: clampAngle(step.roll),
+          head: headAngles,
+          shape: null,
+          margin: 0,
+          eyeGrowth: [0, 0],
+          areaGrowth: null,
+        });
+
+        const poseW = pose.bounds.right - pose.bounds.left;
+        const poseH = pose.bounds.bottom - pose.bounds.top;
+        if (poseW <= 0 || poseH <= 0) {
+          throw Error("This Oddballz frame has no visible balls.");
+        }
+        if (poseW > maxSide || poseH > maxSide) {
+          throw Object.assign(
+            RangeError(`The Oddballz actor exceeds the ${maxSide} × ${maxSide} pixel drawing limit.`),
+            { code: "limits" },
+          );
+        }
+
+        const eyes = eyelidFrames ? eyelidFrames[stepIndex] : baseEyes;
+        const eyeWiden = expression === "wide" ? 3 : 0;
+        const drawWords = {
+          margin: 0,
+          eyeWiden,
+          eyelids: eyelidsSupported
+            ? [Math.round(eyes.leftClosure), Math.round(eyes.rightClosure)]
+            : [0, 0],
+          eyelidTilts: eyelidsSupported
+            ? [Math.round(eyes.leftSlant), Math.round(eyes.rightSlant)]
+            : [0, 0],
+          lookMode: 0,
+          look: [0, 0],
+        };
+
+        const snapshotOrder = drawState.order.slice();
+        const snapshotShade = drawState.shade.slice();
+        const snapshotDepth = drawState.depth.slice();
+        const snapshotFull = drawState.full;
+        const snapshotWhisker = drawState.whiskerPhase;
+        const snapshotRandomState = drawState.random.state;
+        const snapshotEyelidAngle = drawState.eyelidMemory.angle;
+
+        const drawOnce = margin => {
+          const surfaceW = poseW + margin * 2;
+          const surfaceH = poseH + margin * 2;
+          if (surfaceW * surfaceH > pixelBudget) {
+            throw Object.assign(RangeError("This Oddballz frame exceeds the pixel budget."), { code: "limits" });
+          }
+          const surface = {
+            width: surfaceW,
+            height: surfaceH,
+            pixels: new Uint16Array(surfaceW * surfaceH).fill(TRANSPARENT_SENTINEL),
+          };
+          drawOddballzBallzFrame(
+            surface,
+            scene,
+            {
+              pose,
+              ballz,
+              model,
+              drawState,
+              point: { x: margin, y: margin },
+              state: drawWords,
+            },
+            true,
+          );
+
+          const rgba = new Uint8ClampedArray(surfaceW * surfaceH * 4);
+          const indexed = surface.pixels;
+          for (let i = 0; i < indexed.length; i++) {
+            const paletteIndex = indexed[i];
+            if (paletteIndex >= TRANSPARENT_SENTINEL) continue;
+            const c = paletteIndex * 3;
+            const d = i * 4;
+            rgba[d] = rgb[c];
+            rgba[d + 1] = rgb[c + 1];
+            rgba[d + 2] = rgb[c + 2];
+            rgba[d + 3] = 255;
+          }
+
+          const box = opaqueBounds(rgba, surfaceW, surfaceH);
+          if (!box) throw Error("This Oddballz frame drew no pixels.");
+          const clipped = box.left === 0 || box.top === 0 || box.right === surfaceW || box.bottom === surfaceH;
+          if (clipped && margin < 192) {
+            drawState.order.set(snapshotOrder);
+            drawState.shade.set(snapshotShade);
+            drawState.depth.set(snapshotDepth);
+            drawState.full = snapshotFull;
+            drawState.whiskerPhase = snapshotWhisker;
+            drawState.random = createOddballzRandom(snapshotRandomState);
+            drawState.eyelidMemory.angle = snapshotEyelidAngle;
+            return drawOnce(192);
+          }
+
+          return {
+            width: box.right - box.left,
+            height: box.bottom - box.top,
+            rgba: cropRgba(rgba, surfaceW, box),
+            origin: {
+              x: Math.round(pose.bounds.left - margin + box.left),
+              y: Math.round(pose.bounds.top - margin + box.top),
+            },
+            shadow: {
+              cx: (pose.bounds.left + pose.bounds.right) / 2,
+              cy: pose.bounds.bottom - 5,
+              rx: Math.max(16, (poseW - 10) * 0.42),
+              ry: 8,
+            },
+          };
+        };
+
+        return drawOnce(64);
+      });
+
+      return finalizeSessionRender(session, shots, schedule, notices, options);
+    },
+    dispose() {
+      shapedClips.clear();
+      session.lastRender = null;
+    },
+  };
+
+  return session;
+}
+
+function buildFilmstripSequences(strip) {
+  const frames = strip.frames;
+  const hasFlagEnds = frames.some(frame => (frame.flags & 4) !== 0);
+  const sequences = [];
+
+  for (let i = 0; i < frames.length; i++) {
+    const name = frames[i].name;
+    if (!name) continue;
+    let count = 1;
+    if (hasFlagEnds) {
+      for (let j = i; j < frames.length; j++) {
+        if ((frames[j].flags & 4) !== 0) {
+          count = j - i + 1;
+          break;
+        }
+      }
+    } else {
+      let next = i + 1;
+      while (next < frames.length && !frames[next].name) next++;
+      count = next - i;
+    }
+    sequences.push({ name, start: i, count });
+  }
+
+  if (!sequences.length) {
+    sequences.push({ name: "Default", start: 0, count: frames.length });
+  } else if (frames.length > 1 && !(sequences.length === 1 && sequences[0].count === frames.length)) {
+    sequences.push({ name: "All frames", start: 0, count: frames.length });
+  }
+  return sequences;
+}
+
+function pickPreferredSequenceIndex(sequences) {
+  const preferred = [
+    /^playloop/i,
+    /^wobbles/i,
+    /^idle/i,
+    /^base/i,
+    /^putaway/i,
+    /^grabbed/i,
+    /^dropped/i,
+  ];
+  for (const pattern of preferred) {
+    const index = sequences.findIndex(seq => pattern.test(seq.name));
+    if (index >= 0) return index;
+  }
+  return 0;
+}
+
+function renderFilmstripFrameToShot(frame, rgb, clearIndex) {
+  const { width, height, stride, pixels } = frame;
+  if (width <= 0 || height <= 0) {
+    return {
+      width: 1,
+      height: 1,
+      rgba: new Uint8ClampedArray(4),
+      origin: { x: frame.left, y: frame.top },
+      shadow: null,
+    };
+  }
+  const rgba = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    const srcRow = (height - 1 - y) * stride;
+    const dstRow = y * width * 4;
+    for (let x = 0; x < width; x++) {
+      const idx = pixels[srcRow + x];
+      if (idx === clearIndex || idx === 253) continue;
+      const c = idx * 3;
+      const d = dstRow + x * 4;
+      rgba[d] = rgb[c];
+      rgba[d + 1] = rgb[c + 1];
+      rgba[d + 2] = rgb[c + 2];
+      rgba[d + 3] = 255;
+    }
+  }
+  const box = opaqueBounds(rgba, width, height);
+  if (!box) {
+    return {
+      width: 1,
+      height: 1,
+      rgba: new Uint8ClampedArray(4),
+      origin: { x: frame.left, y: frame.top },
+      shadow: null,
+    };
+  }
+  return {
+    width: box.right - box.left,
+    height: box.bottom - box.top,
+    rgba: cropRgba(rgba, width, box),
+    origin: { x: frame.left + box.left, y: frame.top + box.top },
+    shadow: {
+      cx: frame.left + (box.left + box.right) / 2,
+      cy: frame.top + box.bottom,
+      rx: Math.max(10, (box.right - box.left) * 0.4),
+      ry: 5,
+    },
+  };
+}
+
+function createFilmstripToySession({ petId, label, strip, art, notices = [] }) {
+  const sequences = buildFilmstripSequences(strip);
+  const preferredIndex = pickPreferredSequenceIndex(sequences);
+  const ordered = preferredIndex === 0
+    ? sequences
+    : [sequences[preferredIndex], ...sequences.filter((_, i) => i !== preferredIndex)];
+
+  const clips = Object.freeze(
+    ordered.map((seq, clip) => Object.freeze({
+      clip,
+      frames: seq.count,
+      label: seq.name,
+    })),
+  );
+  const presets = Object.freeze(
+    ordered.map((seq, clip) => Object.freeze({
+      id: `seq-${clip}`,
+      label: seq.name,
+      clip,
+    })),
+  );
+  const headShot = neutralHeadShot();
+  const clearIndex = art.colours.index(253);
+
+  const session = {
+    petId,
+    game: "oddballz",
+    kind: "toy",
+    is3d: false,
+    supportsHex: false,
+    supportsClothes: false,
+    equippedClothes: "",
+    name: label,
+    species: "oddballz toy",
+    breedName: label,
+    headShot,
+    presets,
+    clips,
+    lastRender: null,
+    get notices() {
+      return [...notices];
+    },
+    standingLoops() {
+      return new Set();
+    },
+    async render(options = {}) {
+      const clipId = Number.isInteger(options.clip) ? options.clip : 0;
+      const seq = ordered[clipId];
+      if (!seq) throw RangeError(`Oddballz filmstrip sequence ${clipId} is not available.`);
+
+      const schedule = buildFrameSchedule({
+        clipFrames: seq.count,
+        start: options.start ?? 0,
+        end: options.end ?? seq.count,
+        motion: "still",
+        baseYaw: 0,
+        pitch: 0,
+        roll: 0,
+        maxFrames: options.maxFrames ?? IMAGE_LIMITS.maxFrames,
+      });
+
+      const shots = schedule.steps.map(step => {
+        const frame = strip.frames[seq.start + step.frame];
+        return renderFilmstripFrameToShot(frame, art.rgb, clearIndex);
+      });
+
+      return finalizeSessionRender(session, shots, schedule, notices, options);
+    },
+    dispose() {
+      session.lastRender = null;
+    },
+  };
+
+  return session;
+}
+
+function tileFrameToPlaypenStage(tile, rgb, width = ODDBALLZ_STAGE_WIDTH, height = ODDBALLZ_STAGE_HEIGHT) {
+  if (!tile || tile.width < 1 || tile.height < 1) {
+    throw Error("Oddballz playpen background tile is empty.");
+  }
+  const rgba = new Uint8ClampedArray(width * height * 4);
+  const tileW = tile.width;
+  const tileH = tile.height;
+  const stride = tile.stride;
+  const pixels = tile.pixels;
+
+  for (let y = 0; y < height; y++) {
+    const ty = y % tileH;
+    const srcRow = (tileH - 1 - ty) * stride;
+    const dstRow = y * width * 4;
+    for (let x = 0; x < width; x++) {
+      const idx = pixels[srcRow + (x % tileW)];
+      const c = idx * 3;
+      const d = dstRow + x * 4;
+      rgba[d] = rgb[c];
+      rgba[d + 1] = rgb[c + 1];
+      rgba[d + 2] = rgb[c + 2];
+      rgba[d + 3] = 255;
+    }
+  }
+  return { width, height, rgba };
+}
+
+function catalogCreaturesFromManifest(manifest) {
+  if (Array.isArray(manifest.hatchable) && manifest.hatchable.length) {
+    return manifest.hatchable.map(entry => ({
+      id: entry.code,
+      code: entry.code,
+      label: entry.name,
+      hasLittleOne: Boolean(entry.littleOne),
+      record: entry,
+    }));
+  }
+  if (Array.isArray(manifest.eggs) && manifest.eggs.length) {
+    return manifest.eggs
+      .filter(egg => Boolean(manifest.files?.[`creatures/${egg.code}/lnz`]))
+      .map(egg => ({
+        id: egg.code,
+        code: egg.code,
+        label: egg.name,
+        hasLittleOne: Boolean(manifest.files?.[`creatures/${egg.code}/little_one`]),
+        record: {
+          code: egg.code,
+          name: egg.name,
+          textures: [],
+          ...(manifest.files?.[`creatures/${egg.code}/little_one`]
+            ? { littleOne: { name: `${egg.code}.LNZ`, file: `creatures/${egg.code}/little_one` } }
+            : {}),
+        },
+      }));
+  }
+  if (manifest.creature && manifest.files?.["creature/lnz"]) {
+    return [{
+      id: manifest.creature.code,
+      code: manifest.creature.code,
+      label: manifest.creature.name,
+      hasLittleOne: false,
+      record: { ...manifest.creature, singleKey: "creature/lnz" },
+    }];
+  }
+  return [];
+}
+
+function catalogToysFromManifest(manifest) {
+  const files = manifest.files ?? {};
+  const toys = [];
+
+  if (files["lollipop/model"] && files["lollipop/header"] && files["lollipop/animation0"]) {
+    toys.push({ id: "LOLP", label: "Lollipop", is3d: true, kind: "shelf3d", owner: "lollipop" });
+  }
+  if (files["snow/model"] && files["snow/header"] && files["snow/animation0"]) {
+    toys.push({ id: "SNOW", label: "Snowball", is3d: true, kind: "shelf3d", owner: "snow" });
+  }
+  if (files["food/header"] && files["food/animations"] && (files["food/lnz/GRUB1"] || files["food/lnz/GRUB"])) {
+    toys.push({
+      id: "GRUB",
+      label: "Grub",
+      is3d: true,
+      kind: "food3d",
+      lnzKey: files["food/lnz/GRUB1"] ? "food/lnz/GRUB1" : "food/lnz/GRUB",
+    });
+  }
+  if (files["food/header"] && files["food/animations"] && files["food/lnz/EYE"]) {
+    toys.push({
+      id: "EYE",
+      label: "Eyeball",
+      is3d: true,
+      kind: "food3d",
+      lnzKey: "food/lnz/EYE",
+    });
+  }
+
+  const listedFilmstrips = new Set();
+  for (const [stem, label] of SHELF_FILMSTRIP_LABELS) {
+    if (files[`filmstrips/${stem}.flh`] && files[`filmstrips/${stem}.flm`]) {
+      listedFilmstrips.add(stem);
+      toys.push({ id: stem, label, is3d: false, kind: "filmstrip", stripKey: `filmstrips/${stem}` });
+    }
+  }
+  for (const key of Object.keys(files).sort()) {
+    const match = /^filmstrips\/([A-Z0-9_]+)\.flh$/.exec(key);
+    if (!match) continue;
+    const stem = match[1];
+    if (stem === "PLAY" || stem === "SHLF" || listedFilmstrips.has(stem)) continue;
+    if (!files[`filmstrips/${stem}.flm`]) continue;
+    listedFilmstrips.add(stem);
+    toys.push({
+      id: stem,
+      label: formatTitleWords(stem),
+      is3d: false,
+      kind: "filmstrip",
+      stripKey: `filmstrips/${stem}`,
+    });
+  }
+
+  for (const egg of manifest.eggs ?? []) {
+    if (files[`eggs/${egg.code}.flh`] && files[`eggs/${egg.code}.flm`]) {
+      toys.push({
+        id: `egg:${egg.code}`,
+        label: `${egg.name} Egg`,
+        is3d: false,
+        kind: "filmstrip",
+        stripKey: `eggs/${egg.code}`,
+      });
+    }
+  }
+
+  return toys;
+}
+
+function catalogPlayscenesFromManifest(manifest) {
+  const files = manifest.files ?? {};
+  const scenes = [];
+  if (files["filmstrips/PLAY.flh"] && files["filmstrips/PLAY.flm"]) {
+    scenes.push({ id: "Logo", label: "Logo" });
+  }
+  for (const stem of manifest.playpens ?? []) {
+    if (files[`playpens/${stem}.bmp`]) {
+      scenes.push({ id: stem, label: formatPlaypenLabel(stem) });
+    }
+  }
+  return scenes;
+}
+
+function matchCreatureRecord(creatures, query) {
+  if (!query) return null;
+  const trimmed = String(query).trim();
+  if (!trimmed) return null;
+  const upper = trimmed.toUpperCase();
+  const lower = trimmed.toLowerCase();
+  return (
+    creatures.find(c => c.code.toUpperCase() === upper) ??
+    creatures.find(c => c.label.toLowerCase() === lower) ??
+    null
+  );
+}
+
+function resolveUploadedCreature(creatures, manifest, entries, fileName) {
+  for (const key of ["code", "creature", "breed", "egg"]) {
+    const hit = matchCreatureRecord(creatures, entries.get(key));
+    if (hit) return hit;
+  }
+
+  const lastOddball = entries.get("last oddball");
+  if (lastOddball !== undefined) {
+    const direct = matchCreatureRecord(creatures, lastOddball);
+    if (direct) return direct;
+    if (/^\d+$/.test(String(lastOddball))) {
+      const idx = Number(lastOddball);
+      if (idx >= 1 && idx <= creatures.length) return creatures[idx - 1];
+      if (idx === 0 && creatures.length) return creatures[0];
+    }
+  }
+
+  const stem = cleanFileStem(fileName);
+  if (stem) {
+    const exact = matchCreatureRecord(creatures, stem);
+    if (exact) return exact;
+    const stemLower = stem.toLowerCase();
+    const byName = [...creatures]
+      .sort((a, b) => b.label.length - a.label.length)
+      .find(c => stemLower.includes(c.label.toLowerCase()));
+    if (byName) return byName;
+    const tokens = stem.split(/[^A-Za-z0-9]+/).filter(Boolean);
+    for (const token of tokens) {
+      const tokenHit = matchCreatureRecord(creatures, token);
+      if (tokenHit) return tokenHit;
+    }
+  }
+
+  const byOddballName = matchCreatureRecord(creatures, entries.get("oddball name"));
+  if (byOddballName) return byOddballName;
+
+  if (manifest.creature?.code) {
+    const fallback = matchCreatureRecord(creatures, manifest.creature.code);
+    if (fallback) return fallback;
+  }
+  return creatures[0] ?? null;
+}
+
+export function createOddballzAdapter({ fetch = globalThis.fetch, unpack } = {}) {
+  let bundlePromise = null;
+  let artPromise = null;
+  let creatureCorePromise = null;
+  let foodCorePromise = null;
+
+  const texturePixelsByKey = new Map();
+  const creatureAssetCache = new Map();
+  const shelfModelCache = new Map();
+  const filmstripCache = new Map();
+  const playsceneCache = new Map();
+
+  function ensureBundle() {
+    if (!bundlePromise) {
+      bundlePromise = (async () => {
+        const { openOddballzBundle } = await loadOddballzRuntimeModules();
+        return openOddballzBundle({
+          fetch,
+          ...(unpack ? { unpack } : {}),
+        });
+      })();
+      bundlePromise.catch(() => {
+        bundlePromise = null;
+      });
+    }
+    return bundlePromise;
+  }
+
+  function ensureArt() {
+    if (!artPromise) {
+      artPromise = (async () => {
+        const bundle = await ensureBundle();
+        const paletteBytes = await bundle.file("palette");
+        const rgb = readOddballzPalette(paletteBytes);
+        const colours = oddballzColourLookup(rgb);
+        const tables = createOddballzSpanTables(createOddballzRandom(ODDBALLZ_FUZZ_SEED));
+        return { bundle, rgb, colours, tables };
+      })();
+      artPromise.catch(() => {
+        artPromise = null;
+      });
+    }
+    return artPromise;
+  }
+
+  function loadDecodedTexture(art, key) {
+    let pending = texturePixelsByKey.get(key);
+    if (!pending) {
+      pending = art.bundle.file(key).then(bytes => readOddballzTexture(bytes, art.rgb, art.colours));
+      texturePixelsByKey.set(key, pending);
+      pending.catch(() => {
+        if (texturePixelsByKey.get(key) === pending) texturePixelsByKey.delete(key);
+      });
+    }
+    return pending;
+  }
+
+  async function buildTextureResolver(art, model, overrides = null) {
+    const slots = new Array(model.textureList.length).fill(null);
+    const pending = [];
+    for (let i = 0; i < model.textureList.length; i++) {
+      const name = model.textureList[i]?.name;
+      if (!name) continue;
+      const stem = stemOfPath(name);
+      const key = overrides?.[stem] ?? `textures/${stem}.bmp`;
+      pending.push(loadDecodedTexture(art, key).then(pixels => {
+        slots[i] = pixels;
+      }));
+    }
+    await Promise.all(pending);
+    return index => slots[index] ?? null;
+  }
+
+  function ensureCreatureCore() {
+    if (!creatureCorePromise) {
+      creatureCorePromise = (async () => {
+        const art = await ensureArt();
+        const { bundle } = art;
+        const [masterBytes, headerBytes, animationSet] = await Promise.all([
+          readBundleResource(bundle, "creature/master", { padded: true }),
+          readBundleResource(bundle, "creature/header", { padded: false }),
+          bundle.file("creature/animations"),
+        ]);
+        const masterText = readOddballzLnz(masterBytes);
+        const header = readOddballzBallzHeader(headerBytes);
+        const partRecords = bundle.manifest.files["creature/animations"]?.parts;
+        const parts = await sliceVerifiedParts(animationSet, partRecords, "creature animation");
+        if (parts.length !== header.animations.length) {
+          throw Error("The Oddballz creature animation count does not match its header.");
+        }
+        return { art, masterText, header, parts };
+      })();
+      creatureCorePromise.catch(() => {
+        creatureCorePromise = null;
+      });
+    }
+    return creatureCorePromise;
+  }
+
+  function ensureCreatureAssets(creatureInfo) {
+    let pending = creatureAssetCache.get(creatureInfo.code);
+    if (!pending) {
+      pending = (async () => {
+        const core = await ensureCreatureCore();
+        const { bundle } = core.art;
+        const h = creatureInfo.record;
+        const primaryKey = h.singleKey ?? `creatures/${h.code}/lnz`;
+        const primaryBytes = await readBundleResource(bundle, primaryKey, { padded: true });
+        const adultModel = readOddballzLnzModel(primaryBytes, applyOddballzLnzModel(core.masterText));
+
+        let littleModel = null;
+        if (h.littleOne?.file && bundle.manifest.files?.[h.littleOne.file]) {
+          const littleBytes = await readBundleResource(bundle, h.littleOne.file, { padded: true });
+          littleModel = readOddballzLnzModel(littleBytes, applyOddballzLnzModel(core.masterText));
+        }
+
+        let header = core.header;
+        let getClipBytes = clip => {
+          const bytes = core.parts[clip];
+          if (!bytes) throw RangeError(`The Oddballz bundle has no animation ${clip}.`);
+          return bytes;
+        };
+
+        if (h.animationOverrides) {
+          const overrideHeaderBytes = await readBundleResource(bundle, h.animationOverrides.header, { padded: false });
+          const overrideHeader = readOddballzBallzHeader(overrideHeaderBytes);
+          const localClips = new Map();
+          const entries = Object.entries(h.animationOverrides.clips ?? {});
+          await Promise.all(entries.map(async ([clipText, key]) => {
+            const clipNum = Number(clipText);
+            const clipBytes = await readBundleResource(bundle, key, { padded: false });
+            localClips.set(clipNum, clipBytes);
+          }));
+          header = overrideHeader;
+          getClipBytes = clip => {
+            if (!Number.isInteger(clip) || !overrideHeader.animations[clip]) {
+              throw RangeError(`The ${h.code} header has no animation ${clip}.`);
+            }
+            return localClips.get(clip) ?? core.parts[clip];
+          };
+        }
+
+        const textures = await buildTextureResolver(core.art, adultModel, h.textureOverrides ?? null);
+        return {
+          core,
+          adultModel,
+          littleModel,
+          header,
+          getClipBytes,
+          textures,
+        };
+      })();
+      creatureAssetCache.set(creatureInfo.code, pending);
+      pending.catch(() => {
+        if (creatureAssetCache.get(creatureInfo.code) === pending) creatureAssetCache.delete(creatureInfo.code);
+      });
+    }
+    return pending;
+  }
+
+  function ensureShelf3dModel(owner) {
+    let pending = shelfModelCache.get(owner);
+    if (!pending) {
+      pending = (async () => {
+        const art = await ensureArt();
+        const { bundle } = art;
+        const files = bundle.manifest.files;
+        const animKeys = [];
+        for (let n = 0; files[`${owner}/animation${n}`]; n++) {
+          animKeys.push(`${owner}/animation${n}`);
+        }
+        const [lnzBytes, bhdBytes, ...parts] = await Promise.all([
+          readBundleResource(bundle, `${owner}/model`, { padded: true }),
+          readBundleResource(bundle, `${owner}/header`, { padded: false }),
+          ...animKeys.map(key => readBundleResource(bundle, key, { padded: false })),
+        ]);
+        const model = readOddballzLnzModel(lnzBytes);
+        const header = readOddballzBallzHeader(bhdBytes);
+        if (parts.length !== header.animations.length) {
+          throw Error(`The Oddballz ${owner} animations do not match their header.`);
+        }
+        const textures = await buildTextureResolver(art, model);
+        return {
+          art,
+          model,
+          header,
+          textures,
+          getClipBytes: clip => {
+            const bytes = parts[clip];
+            if (!bytes) throw RangeError(`The ${owner} header has no animation ${clip}.`);
+            return bytes;
+          },
+        };
+      })();
+      shelfModelCache.set(owner, pending);
+      pending.catch(() => {
+        if (shelfModelCache.get(owner) === pending) shelfModelCache.delete(owner);
+      });
+    }
+    return pending;
+  }
+
+  function ensureFoodCore() {
+    if (!foodCorePromise) {
+      foodCorePromise = (async () => {
+        const art = await ensureArt();
+        const { bundle } = art;
+        const [headerBytes, animationSet] = await Promise.all([
+          readBundleResource(bundle, "food/header", { padded: false }),
+          bundle.file("food/animations"),
+        ]);
+        const header = readOddballzBallzHeader(headerBytes);
+        const parts = await sliceVerifiedParts(
+          animationSet,
+          bundle.manifest.files["food/animations"]?.parts,
+          "food animation",
+        );
+        if (parts.length !== header.animations.length) {
+          throw Error("The Oddballz food animation count does not match its header.");
+        }
+        return { art, header, parts };
+      })();
+      foodCorePromise.catch(() => {
+        foodCorePromise = null;
+      });
+    }
+    return foodCorePromise;
+  }
+
+  function ensureFilmstrip(stripKey) {
+    let pending = filmstripCache.get(stripKey);
+    if (!pending) {
+      pending = (async () => {
+        const art = await ensureArt();
+        const strip = await art.bundle.filmstrip(stripKey);
+        return { art, strip };
+      })();
+      filmstripCache.set(stripKey, pending);
+      pending.catch(() => {
+        if (filmstripCache.get(stripKey) === pending) filmstripCache.delete(stripKey);
+      });
+    }
+    return pending;
+  }
+
+  async function listCatalog() {
+    const bundle = await ensureBundle();
+    const creatures = catalogCreaturesFromManifest(bundle.manifest).map(({ id, code, label, hasLittleOne }) => ({
+      id,
+      code,
+      label,
+      hasLittleOne,
+    }));
+    const toys = catalogToysFromManifest(bundle.manifest).map(({ id, label, is3d }) => ({
+      id,
+      label,
+      is3d,
+    }));
+    const playscenes = catalogPlayscenesFromManifest(bundle.manifest);
+    return { creatures, toys, playscenes };
+  }
+
+  async function buildCreatureSession(petId, {
+    creatureInfo,
+    age = 100,
+    seed = 1,
+    name,
+    scaleOverride = null,
+    ballScaleOverride = null,
+    fatness = null,
+    zScaleOffset = 0,
+    eyelidColour = null,
+    pupilColour = null,
+    paintOverride = null,
+    notices = [],
+  }, onLoading) {
+    onLoading?.();
+    const [{ reconstructOddballzAgeModel }, assets] = await Promise.all([
+      loadOddballzRuntimeModules(),
+      ensureCreatureAssets(creatureInfo),
+    ]);
+
+    const clampedAge = Math.max(0, Math.min(100, Math.round(age)));
+    const safeSeed = (Number.isInteger(seed) ? seed : 1) >>> 0 || 1;
+    let workingModel;
+    if (assets.littleModel && clampedAge < 100) {
+      workingModel = reconstructOddballzAgeModel(
+        emptyOddballzLnzModel(),
+        assets.adultModel,
+        assets.littleModel,
+        clampedAge,
+        createOddballzRandom(safeSeed),
+      );
+    } else {
+      workingModel = structuredClone(assets.adultModel);
+    }
+
+    if (scaleOverride !== null) workingModel.scale = s16(scaleOverride);
+    if (ballScaleOverride !== null) workingModel.ballScale = s16(ballScaleOverride);
+    if (fatness !== null) {
+      const factor = 0.7 + 0.6 * (Math.max(0, Math.min(100, fatness)) / 100);
+      workingModel.ballScale = s16(Math.max(10, Math.round(workingModel.ballScale * factor)));
+    }
+    if (eyelidColour !== null) workingModel.eyelidColour = s16(eyelidColour);
+    if (pupilColour !== null) workingModel.pupilColour = s16(pupilColour);
+
+    const manifestCreature = assets.core.art.bundle.manifest.creature;
+    const headShot = buildCreatureHeadShot(assets.adultModel);
+    const presets = buildCreaturePresets(assets.header, assets.adultModel, creatureInfo.record, manifestCreature);
+    const defaultClip = presets[0]?.clip ?? 0;
+
+    return createBallzActorSession({
+      petId,
+      kind: "creature",
+      name: name || creatureInfo.label,
+      species: "oddballz",
+      breedName: creatureInfo.label,
+      header: assets.header,
+      getClipBytes: assets.getClipBytes,
+      baseModel: workingModel,
+      textures: assets.textures,
+      art: assets.core.art,
+      headShot,
+      presets,
+      defaultClip,
+      ballzTilt: -7,
+      zScaleOffset,
+      paintOverride,
+      seed: safeSeed,
+      notices,
+    });
+  }
+
+  async function addStockCreature(petId, { code, id, littleOne = false, seed = 1, name } = {}, onLoading = () => {}) {
+    const bundle = await ensureBundle();
+    const creatures = catalogCreaturesFromManifest(bundle.manifest);
+    const creatureInfo = matchCreatureRecord(creatures, code ?? id);
+    if (!creatureInfo) {
+      throw Error(`Unknown Oddballz creature: ${code ?? id ?? ""}.`);
+    }
+    const notices = [];
+    if (littleOne && !creatureInfo.hasLittleOne) {
+      notices.push(`${creatureInfo.label} has no separate Little one model in this bundle.`);
+    }
+    return buildCreatureSession(petId, {
+      creatureInfo,
+      age: littleOne && creatureInfo.hasLittleOne ? 0 : 100,
+      seed,
+      name: name?.trim() || creatureInfo.label,
+      notices,
+    }, onLoading);
+  }
+
+  async function addUploadedCreature(petId, { bytes, fileName = "" } = {}, onLoading = () => {}) {
+    const parsed = parseOddballzIniEntries(bytes, fileName);
+    if (!parsed) {
+      throw Error("This file is not a valid Oddballz .ini creature save.");
+    }
+    const { readOddballzEggProfile } = await loadOddballzRuntimeModules();
+    if (parsed.hasStockField) {
+      readOddballzEggProfile(parsed.body);
+    }
+
+    const bundle = await ensureBundle();
+    const creatures = catalogCreaturesFromManifest(bundle.manifest);
+    if (!creatures.length) {
+      throw Error("This Oddballz bundle contains no creatures.");
+    }
+    const creatureInfo = resolveUploadedCreature(creatures, bundle.manifest, parsed.entries, fileName);
+    if (!creatureInfo) {
+      throw Error("Could not resolve an Oddballz creature for this .ini save.");
+    }
+
+    const entries = parsed.entries;
+    const explicitLittle = entries.get("little one") ?? entries.get("littleone");
+    let age = 100;
+    if (explicitLittle === true) age = 0;
+    else if (entries.has("age")) age = entries.get("age");
+
+    const seed =
+      entries.get("seed") ??
+      entries.get("unique seed") ??
+      entries.get("uniquie seed") ??
+      entries.get("adopt seed") ??
+      1;
+    const scaleOverride = entries.get("scale") ?? entries.get("master scale") ?? null;
+    const ballScaleOverride = entries.get("ball scale") ?? null;
+    const fatness = entries.has("fatness") ? entries.get("fatness") : null;
+    const zScaleOffset = entries.get("z scale") ?? entries.get("zscale") ?? 0;
+    const eyelidColour = entries.has("eyelid color") ? entries.get("eyelid color") : null;
+    const pupilColour = entries.has("pupil color") ? entries.get("pupil color") : null;
+
+    let paintOverride = null;
+    if (entries.has("brush color index")) {
+      paintOverride = { mode: "ramp", selector: entries.get("brush color index") };
+    } else if (entries.has("color") || entries.has("ball color")) {
+      const colour = entries.get("color") ?? entries.get("ball color");
+      const { first, length, count } = ODDBALLZ_RAMPS;
+      if (colour >= first && colour < first + length * count) {
+        paintOverride = { mode: "ramp", selector: Math.trunc((colour - first) / length) };
+      } else {
+        paintOverride = { mode: "colour", colour };
+      }
+    }
+
+    const customName =
+      entries.get("oddball name") ||
+      cleanFileStem(fileName) ||
+      creatureInfo.label;
+
+    return buildCreatureSession(petId, {
+      creatureInfo,
+      age,
+      seed,
+      name: customName,
+      scaleOverride,
+      ballScaleOverride,
+      fatness,
+      zScaleOffset,
+      eyelidColour,
+      pupilColour,
+      paintOverride,
+    }, onLoading);
+  }
+
+  async function addToy(petId, { toyId } = {}, onLoading = () => {}) {
+    if (!toyId || typeof toyId !== "string") {
+      throw Error("Choose an Oddballz toy.");
+    }
+    const bundle = await ensureBundle();
+    const toys = catalogToysFromManifest(bundle.manifest);
+    const trimmed = toyId.trim();
+    const upper = trimmed.toUpperCase();
+
+    let spec =
+      toys.find(item => item.id.toUpperCase() === upper) ??
+      toys.find(item => item.label.toUpperCase() === upper) ??
+      null;
+
+    if (!spec) {
+      const files = bundle.manifest.files ?? {};
+      if (/^GRUB[123]$/.test(upper) && files["food/header"] && files["food/animations"] && files[`food/lnz/${upper}`]) {
+        spec = { id: upper, label: `Grub (${upper})`, is3d: true, kind: "food3d", lnzKey: `food/lnz/${upper}` };
+      } else if (upper.startsWith("EGGS/")) {
+        const eggCode = upper.slice(5).replace(/\.FL[HM]$/, "");
+        spec = toys.find(item => item.id.toUpperCase() === `EGG:${eggCode}`) ?? null;
+      } else if (upper.startsWith("FILMSTRIPS/")) {
+        const stem = upper.slice(11).replace(/\.FL[HM]$/, "");
+        if (files[`filmstrips/${stem}.flh`] && files[`filmstrips/${stem}.flm`]) {
+          spec = { id: stem, label: formatTitleWords(stem), is3d: false, kind: "filmstrip", stripKey: `filmstrips/${stem}` };
+        }
+      } else if (files[`filmstrips/${upper}.flh`] && files[`filmstrips/${upper}.flm`]) {
+        spec = { id: upper, label: formatTitleWords(upper), is3d: false, kind: "filmstrip", stripKey: `filmstrips/${upper}` };
+      } else if (files[`eggs/${upper}.flh`] && files[`eggs/${upper}.flm`]) {
+        const egg = bundle.manifest.eggs?.find(e => e.code === upper);
+        spec = { id: `egg:${upper}`, label: `${egg?.name ?? upper} Egg`, is3d: false, kind: "filmstrip", stripKey: `eggs/${upper}` };
+      }
+    }
+
+    if (!spec) {
+      throw Error(`Unknown Oddballz toy: ${toyId}.`);
+    }
+
+    onLoading?.();
+
+    if (spec.kind === "shelf3d") {
+      const loaded = await ensureShelf3dModel(spec.owner);
+      const presets = Object.freeze(
+        loaded.header.animations
+          .map((range, clip) => (range.count > 0
+            ? Object.freeze({ id: `clip-${clip}`, label: clip === 0 ? "Default" : `Clip ${clip}`, clip })
+            : null))
+          .filter(Boolean),
+      );
+      return createBallzActorSession({
+        petId,
+        kind: "toy",
+        name: spec.label,
+        species: "oddballz toy",
+        breedName: spec.label,
+        header: loaded.header,
+        getClipBytes: loaded.getClipBytes,
+        baseModel: loaded.model,
+        textures: loaded.textures,
+        art: loaded.art,
+        headShot: neutralHeadShot(),
+        presets,
+        defaultClip: presets[0]?.clip ?? 0,
+        ballzTilt: 0,
+      });
+    }
+
+    if (spec.kind === "food3d") {
+      const foodCore = await ensureFoodCore();
+      const lnzBytes = await readBundleResource(foodCore.art.bundle, spec.lnzKey, { padded: true });
+      const model = readOddballzLnzModel(lnzBytes);
+      const textures = await buildTextureResolver(foodCore.art, model);
+      const presets = Object.freeze(
+        foodCore.header.animations
+          .map((range, clip) => (range.count > 0
+            ? Object.freeze({ id: `clip-${clip}`, label: clip === 0 ? "Idle" : `Clip ${clip}`, clip })
+            : null))
+          .filter(Boolean)
+          .slice(0, 8),
+      );
+      return createBallzActorSession({
+        petId,
+        kind: "toy",
+        name: spec.label,
+        species: "oddballz toy",
+        breedName: spec.label,
+        header: foodCore.header,
+        getClipBytes: clip => {
+          const bytes = foodCore.parts[clip];
+          if (!bytes) throw RangeError(`The food header has no animation ${clip}.`);
+          return bytes;
+        },
+        baseModel: model,
+        textures,
+        art: foodCore.art,
+        headShot: neutralHeadShot(),
+        presets,
+        defaultClip: presets[0]?.clip ?? 0,
+        ballzTilt: -7,
+      });
+    }
+
+    const { art, strip } = await ensureFilmstrip(spec.stripKey);
+    return createFilmstripToySession({
+      petId,
+      label: spec.label,
+      strip,
+      art,
+    });
+  }
+
+  async function loadPlayscene(sceneId) {
+    if (!sceneId || typeof sceneId !== "string") {
+      throw Error("Choose an Oddballz playpen background.");
+    }
+    const art = await ensureArt();
+    const { manifest } = art.bundle;
+    const trimmed = sceneId.trim();
+    const canonical = trimmed.toLowerCase() === "logo" ? "Logo" : trimmed.toUpperCase();
+    const cacheKey = `oddballz:${canonical}:day`;
+    if (playsceneCache.has(cacheKey)) {
+      return playsceneCache.get(cacheKey);
+    }
+
+    let tile;
+    if (canonical === "Logo") {
+      if (!manifest.files?.["filmstrips/PLAY.flh"] || !manifest.files?.["filmstrips/PLAY.flm"]) {
+        throw Error("The Oddballz Logo background is not available in this bundle.");
+      }
+      const { strip } = await ensureFilmstrip("filmstrips/PLAY");
+      tile = strip.frames[0];
+    } else {
+      if (!manifest.playpens?.includes(canonical) || !manifest.files?.[`playpens/${canonical}.bmp`]) {
+        throw Error(`Unknown Oddballz playpen background: ${sceneId}.`);
+      }
+      const bmpBytes = await art.bundle.file(`playpens/${canonical}.bmp`);
+      tile = readOddballzBitmapFrame(bmpBytes, art.rgb, art.colours);
+    }
+
+    const rendered = {
+      key: cacheKey,
+      ...tileFrameToPlaypenStage(tile, art.rgb, ODDBALLZ_STAGE_WIDTH, ODDBALLZ_STAGE_HEIGHT),
+    };
+    playsceneCache.set(cacheKey, rendered);
+    while (playsceneCache.size > 6) {
+      playsceneCache.delete(playsceneCache.keys().next().value);
+    }
+    return rendered;
+  }
+
+  return {
+    listCatalog,
+    addStockCreature,
+    addUploadedCreature,
+    addToy,
+    loadPlayscene,
+  };
+}

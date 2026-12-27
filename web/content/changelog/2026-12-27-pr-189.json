@@ -1,0 +1,12 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "Petz Image Maker now composes characters and Toyz from Petz, Oddballz and Babyz together on one shared canvas, supporting local .pet, .baby, .ini and .toy files alongside a built-in stock character and toy catalog."
+    },
+    {
+      "type": "add",
+      "message": "Petz Image Maker now includes a Babyz clothes picker with all 123 outfits, full 422-clip animation browsing for Babyz characters, and Oddballz playpen backgrounds and Babyz rooms under Playscene."
+    }
+  ]
+}

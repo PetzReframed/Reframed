@@ -2,8 +2,10 @@
 // File menu pattern as Petz Reframed and Oddballz Reframed (shared/browser-game-page.js).
 import {startBrowserBackupDownload} from "../shared/browser-back-up-now.js";
 import {browserOptionsKept, createBrowserGameFrame, createBrowserGameStatus, suppressBrowserContextMenu} from "../shared/browser-game-page.js";
+import {openBabyzBundle} from "./bundle.mjs";
 import {bindClassicMenubar, hideMenu} from "./classic-menubar.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary, loadShared as defaultLoadShared} from "./photos.mjs";
+import {hydrateBabyLiveFormFromBundle} from "./raw-poses.mjs";
 import {babyzEntries} from "./storage.mjs";
 
 export const AUTO_START_KEY = "babyz:auto-start";
@@ -224,6 +226,7 @@ export function mountBabyzStartPage(doc, {
   loadBackup = () => import("./backup.mjs"),
   loadLocalFiles = () => import("./local-files.mjs"),
   loadShared,
+  unpackBundlePicture,
   getStorage = () => view.localStorage,
   getSession = () => view.sessionStorage,
   getIndexedDB = () => view.indexedDB ?? null,
@@ -236,6 +239,7 @@ export function mountBabyzStartPage(doc, {
 
   const payloadUrl = marker.dataset.payload;
   const payloadBytes = Number(marker.dataset.payloadBytes) || 0;
+  const initialBundleRoute = marker.dataset.babyzBundle || "";
   const icon = marker.dataset.icon || doc.querySelector('link[rel="apple-touch-icon"]')?.getAttribute("href") ||
     "/babyz/icons/icon-192.png";
   const [roomW, roomH] = (marker.dataset.roomSize || "1024,768").split(",").map(Number);
@@ -533,6 +537,41 @@ export function mountBabyzStartPage(doc, {
     phase = "loading";
     showProgress("Loading game engine and files\u2026");
 
+    let sharedCodec = null;
+    const bundleUnpack = unpackBundlePicture ?? (loadShared
+      ? async (packed, options = {}) => {
+          sharedCodec ??= Promise.all([
+            loadShared("browser-picture-jxl.js"),
+            loadShared("browser-picture-keep.js"),
+          ]);
+          const [jxl, keep] = await sharedCodec;
+          const info = keep.browserPictureKeptInfo(packed);
+          if (info.width > jxl.BROWSER_PICTURE_JXL_LIMITS.side || info.height > jxl.BROWSER_PICTURE_JXL_LIMITS.side) {
+            if (options.signal?.aborted) throw options.signal.reason;
+            await jxl.loadBrowserPictureJxl();
+            if (options.signal?.aborted) throw options.signal.reason;
+            return jxl.browserPictureJxlUnpackTurns(jxl.readBrowserPictureJxlPackage(packed), {trusted: true});
+          }
+          return keep.browserPictureKeeper().unpack(packed, options);
+        }
+      : undefined);
+    const openBundle = route => openBabyzBundle({
+      route,
+      fetch: fetchImpl,
+      ...(bundleUnpack ? {unpack: bundleUnpack} : {}),
+    });
+    const earlyBundle = initialBundleRoute
+      ? openBundle(initialBundleRoute).then(
+          bundle => {
+            if (bundle.manifest?.animations?.BABY && typeof bundle.animationReader === "function") {
+              void bundle.animationReader("BABY").catch(() => {});
+            }
+            return {bundle, error: null};
+          },
+          error => ({bundle: null, error}),
+        )
+      : null;
+
     let payload;
     try {
       const response = await fetchImpl(payloadUrl);
@@ -587,6 +626,26 @@ export function mountBabyzStartPage(doc, {
       const template = doc.createElement("template");
       template.innerHTML = payload.html;
       doc.body.append(template.content);
+
+      const liveNode = doc.getElementById("baby-live");
+      if (liveNode && !liveNode.liveForm) {
+        const baseMeta = liveNode.textContent ? JSON.parse(liveNode.textContent) : null;
+        const bundleRoute = liveNode.dataset?.babyzBundle || initialBundleRoute;
+        if (bundleRoute && !baseMeta?.frames) {
+          showProgress("Loading Babyz animations\u2026", 0.9);
+          const opened = earlyBundle && bundleRoute === initialBundleRoute
+            ? await earlyBundle
+            : await openBundle(bundleRoute).then(
+                bundle => ({bundle, error: null}),
+                error => ({bundle: null, error}),
+              );
+          if (opened.error) {
+            if (!opened.error.missing || baseMeta?.groups?.length) throw opened.error;
+          } else {
+            liveNode.liveForm = await hydrateBabyLiveFormFromBundle(opened.bundle, baseMeta);
+          }
+        }
+      }
 
       const houseFiles = doc.getElementById("house-files");
       for (const button of desktopFiles) houseFiles?.append(button);
