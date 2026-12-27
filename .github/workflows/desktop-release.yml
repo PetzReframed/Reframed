@@ -46,6 +46,7 @@ jobs:
         with:
           persist-credentials: false
           filter: blob:none
+          fetch-depth: 0
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /tools/shared/
@@ -78,7 +79,7 @@ jobs:
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import os
           from tools.shared.desktop_updates import package_version
-          print("version=" + package_version(os.environ["GITHUB_REF_TYPE"], os.environ["GITHUB_REF_NAME"], os.environ["GITHUB_RUN_NUMBER"]))
+          print("version=" + package_version(os.environ["GITHUB_REF_TYPE"], os.environ["GITHUB_REF_NAME"]))
           PY
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
