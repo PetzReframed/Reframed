@@ -1,20 +1,22 @@
-// Persistent Web Worker for Petz Image Maker (web/petz/image).
-// Keeps shared Petz, Oddballz, and Babyz bundle handles and up to 10 actor or toy
-// sessions in memory, accepts local .pet, .baby, .ini, .toy, and Hex files over a
-// private MessageChannel port, loads wallpapers and playscenes across all three games,
-// renders raw transparent per-frame shots, and encodes animated GIFs off-thread.
+// Persistent Web Worker for Image Maker (web/petz/image).
+// Keeps shared Petz, Oddballz, and Babyz bundle handles and up to 200 actor or toy
+// sessions in memory, accepts local .pet, .baby, .ini, .toy, .clo, and Hex files over
+// private MessageChannel ports, loads clothes, wallpapers, and playscenes across all
+// three games, renders raw transparent per-frame shots, and encodes animated GIFs off-thread.
 
 import { PET_INSPECTION_MAX_BYTES } from "../pet-save.js";
 import { HexFileError } from "../player/hex.js";
 import { encodeAnimatedGif } from "../../shared/animated-gif.js";
 import { isBabyzSaveBytes } from "./babyz-actors.js";
 import { isOddballzSaveBytes } from "./oddballz-actors.js";
+import { PALETTE_FILE_LIMITS, PaletteFileError } from "./paint-palettes.js";
 import { isPetzToyBytes } from "./petz-catalog.js";
 import { IMAGE_LIMITS } from "./presets.js";
 import { createImageWorkspace, gifAppearance } from "./render.js";
 import { compositeSceneFrame } from "./scene.js";
 
 const workspace = createImageWorkspace();
+const MAX_CLOTH_BYTES = 8 * 1024 * 1024;
 
 function gameDisplayName(game) {
   if (game === "babyz") return "Babyz";
@@ -42,7 +44,7 @@ function formatError(error, loaded, game = "petz") {
       : "Couldn’t load Oddballz assets. Check your connection and try again.";
   }
   if (loaded) return "Couldn’t draw this pet or toy. Check its markings and hex files.";
-  return "Couldn’t load Petz Image Maker. Check your connection and try again.";
+  return "Couldn’t load Image Maker. Check your connection and try again.";
 }
 
 function safeDetect(fn, bytes, fileName) {
@@ -63,6 +65,13 @@ function serializePetReady(id, petId, session) {
     is3d: session.is3d !== false,
     supportsHex: Boolean(session.supportsHex),
     supportsClothes: Boolean(session.supportsClothes),
+    supportsBody: Boolean(session.supportsBody),
+    bodyFeatures: session.bodyFeatures ?? null,
+    bodyDefaults: session.bodyDefaults ?? null,
+    supportsPaint: Boolean(session.supportsPaint),
+    paintConfig: session.paintConfig ?? null,
+    supportsItemPalette: Boolean(session.supportsItemPalette),
+    supportsAddballzPalette: Boolean(session.supportsAddballzPalette),
     equippedClothes: session.equippedClothes ?? "",
     name: session.name,
     species: session.species,
@@ -161,6 +170,54 @@ async function handleLoadPet(id, petId, { file, options }) {
   }
 }
 
+async function handleAddCloth(id, { file }) {
+  try {
+    if (!(file instanceof File) || !file.size || file.size > MAX_CLOTH_BYTES) {
+      throw RangeError("Choose a .clo file no larger than 8 MB.");
+    }
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const item = workspace.addCustomCloth(bytes, file.name);
+    postMessage({ type: "customClothAdded", id, item });
+  } catch (error) {
+    postMessage({
+      type: "customClothError",
+      id,
+      message: error?.message || "Couldn’t open this clothing file. Try a Petz .clo file.",
+    });
+  }
+}
+
+async function handleAddPalette(id, { file, bytes: rawBytes, fileName, source = "upload" }) {
+  try {
+    let bytes = rawBytes;
+    let name = fileName;
+    if (file instanceof File) {
+      if (!file.size || file.size > PALETTE_FILE_LIMITS.fileBytes) {
+        throw RangeError("Choose an 8-bit 256-color BMP palette no larger than 8 MB.");
+      }
+      bytes = new Uint8Array(await file.arrayBuffer());
+      name = file.name;
+    }
+    if (!(bytes instanceof Uint8Array) || !bytes.length) {
+      throw RangeError("Choose an 8-bit 256-color BMP palette.");
+    }
+    const item = workspace.addCustomPalette(bytes, name, { source });
+    postMessage({
+      type: "customPaletteAdded",
+      id,
+      item,
+      palettes: workspace.listPalettes(),
+      silent: source === "localFiles",
+    });
+  } catch (error) {
+    if (source === "localFiles") return;
+    const message = error instanceof PaletteFileError
+      ? "Use an uncompressed 8-bit Windows BMP with all 256 colors."
+      : (error?.message || "Couldn’t open this palette file. Use a 256-color .bmp palette.");
+    postMessage({ type: "customPaletteError", id, message });
+  }
+}
+
 self.onmessage = async ({ data }) => {
   const { type, id, petId } = data ?? {};
   try {
@@ -172,6 +229,36 @@ self.onmessage = async ({ data }) => {
       }, { once: true });
       port1.start();
       postMessage({ type: "petRequest", id, petId, port: port2 }, [port2]);
+      return;
+    }
+
+    if (type === "addCustomCloth") {
+      const { port1, port2 } = new MessageChannel();
+      port1.addEventListener("message", ({ data: payload }) => {
+        port1.close();
+        handleAddCloth(id, payload ?? {});
+      }, { once: true });
+      port1.start();
+      postMessage({ type: "clothRequest", id, port: port2 }, [port2]);
+      return;
+    }
+
+    if (type === "addCustomPalette") {
+      if (data.bytes instanceof Uint8Array) {
+        await handleAddPalette(id, {
+          bytes: data.bytes,
+          fileName: data.fileName ?? "",
+          source: data.source ?? "localFiles",
+        });
+        return;
+      }
+      const { port1, port2 } = new MessageChannel();
+      port1.addEventListener("message", ({ data: payload }) => {
+        port1.close();
+        handleAddPalette(id, payload ?? {});
+      }, { once: true });
+      port1.start();
+      postMessage({ type: "paletteRequest", id, port: port2 }, [port2]);
       return;
     }
 
@@ -235,7 +322,10 @@ self.onmessage = async ({ data }) => {
 
     if (type === "renderPet") {
       const pet = workspace.getPet(petId);
-      if (!pet) return;
+      if (!pet) {
+        postMessage({ type: "petRenderSkipped", id, petId });
+        return;
+      }
       const rendered = await pet.render({ ...(data.options ?? {}), raw: true });
       const rawShots = rendered.shots ?? [];
       let bounds = rendered.bounds;
@@ -286,6 +376,12 @@ self.onmessage = async ({ data }) => {
       return;
     }
 
+    if (type === "loadClothesCatalog") {
+      const items = await workspace.loadClothesCatalog();
+      postMessage({ type: "clothesCatalog", id, items });
+      return;
+    }
+
     if (type === "loadWallpapers") {
       const list = await workspace.loadWallpapers();
       const copies = list.map(item => ({
@@ -299,8 +395,17 @@ self.onmessage = async ({ data }) => {
     }
 
     if (type === "loadPlayscene") {
-      const scene = await workspace.loadPlayscene(data.set, data.sceneId, data.variant ?? "day");
+      const scene = await workspace.loadPlayscene(
+        data.set,
+        data.sceneId,
+        data.variant ?? "day",
+        data.fixture ?? "band",
+      );
       const copy = scene.rgba instanceof Uint8ClampedArray ? scene.rgba.slice() : new Uint8ClampedArray(scene.rgba);
+      const fgCopy = scene.foregroundRgba
+        ? (scene.foregroundRgba instanceof Uint8ClampedArray ? scene.foregroundRgba.slice() : new Uint8ClampedArray(scene.foregroundRgba))
+        : null;
+      const transfers = fgCopy ? [copy.buffer, fgCopy.buffer] : [copy.buffer];
       postMessage({
         type: "playscene",
         id,
@@ -308,7 +413,8 @@ self.onmessage = async ({ data }) => {
         width: scene.width,
         height: scene.height,
         rgba: copy,
-      }, [copy.buffer]);
+        foregroundRgba: fgCopy,
+      }, transfers);
       return;
     }
 
@@ -334,6 +440,7 @@ self.onmessage = async ({ data }) => {
           loop: 0,
           scale: safeScale,
           transparent: Boolean(transparent),
+          provenance: options.provenance ?? null,
         });
       } else {
         const layers = [];
@@ -347,6 +454,11 @@ self.onmessage = async ({ data }) => {
             x: spec.x,
             y: spec.y,
             scale: spec.scale,
+            scaleX: spec.scaleX,
+            scaleY: spec.scaleY,
+            rotation: spec.rotation ?? 0,
+            frameOffset: spec.frameOffset ?? 0,
+            paused: Boolean(spec.paused),
           });
         }
         if (!layers.length) throw Error("Add at least one character or toy before downloading a GIF.");
@@ -355,10 +467,20 @@ self.onmessage = async ({ data }) => {
         let bgImage = null;
         if (background === "playscene") {
           bgImage = workspace.getPlayscene(options.playsceneKey);
-          if (!bgImage) bgImage = await workspace.loadPlayscene(options.playsceneSet, options.playsceneId, options.playsceneVariant ?? "day");
+          if (!bgImage) {
+            bgImage = await workspace.loadPlayscene(
+              options.playsceneSet,
+              options.playsceneId,
+              options.playsceneVariant ?? "day",
+              options.playsceneFixture ?? "band",
+            );
+          }
         } else if (background === "image" && options.bgImage?.rgba) {
           bgImage = options.bgImage;
         }
+        const bgForeground = bgImage?.foregroundRgba
+          ? { width: bgImage.width, height: bgImage.height, rgba: bgImage.foregroundRgba }
+          : null;
         const frameCount = Math.max(1, Math.trunc(options.frameCount ?? 1));
         encoded = encodeAnimatedGif({
           width,
@@ -374,6 +496,7 @@ self.onmessage = async ({ data }) => {
               color: options.color ?? "#d3e7ff",
               wallpaper,
               bgImage,
+              bgForeground,
               layers,
               frameIndex: index,
               shadow: Boolean(options.shadow),
@@ -386,6 +509,7 @@ self.onmessage = async ({ data }) => {
           loop: 0,
           scale: safeScale,
           transparent: Boolean(transparent),
+          provenance: options.provenance ?? null,
         });
       }
 
@@ -407,6 +531,8 @@ self.onmessage = async ({ data }) => {
         ? `${gameDisplayName(data?.set)} room assets aren’t installed on this server.`
         : "Couldn’t load that playscene. Choose another room or try again.";
       postMessage({ type: "playsceneError", id, message });
+    } else if (type === "loadClothesCatalog") {
+      postMessage({ type: "clothesCatalogError", id, message: "Couldn’t load the clothing catalog. Try again." });
     } else {
       const activeGame = workspace.getPet(petId)?.game ?? "petz";
       postMessage({ type: "renderError", id, petId, message: formatError(error, true, activeGame) });

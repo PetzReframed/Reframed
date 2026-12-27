@@ -158,8 +158,10 @@ Older Petz builds that require the former package filename also need one manual 
 The application's identifier and save origin stay the same after installation. Versions are compared as SemVer.
 A tagged 1.x installation, for example, waits for a newer release than 1.x when main is publishing 0.x builds.
 Desktop preparation validates the version before downloading game data and passes it to all nine packaging jobs.
-Tag `v1.2.3-rc.1` produces package version `1.2.3-rc.1`. On main, run `65534` produces
-`0.0.65534` and run `65535` produces `0.1.0`.
+Tag `v1.2.3-rc.1` produces package version `1.2.3-rc.1`. Branch builds derive their version from the Git commit count
+of `HEAD` starting at minor version `1` (`0.<1 + count // 65535>.<count % 65535>`), so scheduled and manual releases
+advance monotonically above earlier `0.0.x` run-numbered packages regardless of which workflow built them. Commit
+`65534` produces `0.1.65534` and commit `65535` produces `0.2.0`.
 
 The desktop app reads the public release feed anonymously. When the feed is unavailable, the game starts normally and checks again on its next launch.
 

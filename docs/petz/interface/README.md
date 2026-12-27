@@ -15,7 +15,7 @@ These pages describe the controls players use to manage pets, take pictures and 
 | [Options windows](options-windows.md) | General Options, Screen Saver Options, Behavior Options, Mutation Options, Keybind Options, the keyboard and Options > Cleanup. |
 | [Reframed Hex settings](reframed-hex.md) | Eye pairs, heads, tails, Ballz opacity, editor and runtime limits, and transfers to Petz 4 and 5. |
 | [The pet editor (Tools > Basic Petz Editor)](pet-editor.md) | The editor that opens one of the player's pets or a template pet over the whole window while the game is saved and paused: the chooser, the swap and the way back, where the pet's bytes come from, and the editor's tools and limits. |
-| [Petz Image Maker](petz-image.md) | Create animated GIFs, PNGs or JPEG XL pictures of one or more saved pets locally in the browser, including on your own background image. |
+| [Image Maker](petz-image.md) | Create animated GIFs, PNGs or JPEG XL pictures combining characters, Toyz, clothes and rooms from Petz, Oddballz and Babyz locally in the browser. |
 | [Petz Photo, postcards and pictures](petz-photo.md) | The Case camera and the Petz Photo dialog, postcards, and how pet pictures are rendered and stored. |
 | [Petz Player for websites](petz-player.md) | Create an interactive HTML player locally and share it without the pet file. |
 | [The pet picture renderer](pet-picture-renderer.md) | The still and animations the rehoming bot posts of a waiting pet, drawn by the editor's preview outside the game: the pose, the choice of animations, the limits, the folder the bot reads, the service and what the pictures leave out. |

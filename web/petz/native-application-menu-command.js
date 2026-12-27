@@ -7,7 +7,7 @@ import {createNativeScreenSaverOptions} from './native-screen-saver-options.js';
 import {desktopScreenSaverAction} from './desktop-screen-saver.js';
 import {activeRoomPetz} from './native-active-room-pets.js';
 import {createNativeActorRemoval} from './native-actor-removal.js';
-import {createNativeCaseCleanup} from './native-case-cleanup.js';
+import {createNativeCaseCleanup,normalizeNativeCleanupOptions} from './native-case-cleanup.js';
 import {createNativeAboutDialogs} from './native-about-dialogs.js';
 import {createNativeApplicationHelp} from './native-application-help.js';
 import {createNativeApplicationIntroSequence} from './native-application-intro-sequence.js';
@@ -73,10 +73,15 @@ export function createNativeApplicationMenuCommand(world){
    // Browser confirmation precedes every effect of the original 404a2d..404aec arm.
    const ansi=text=>Uint8Array.from(text+'\0',c=>c.charCodeAt(0));
    const prompt=command===20045?'Put away the loose toys in this room?':command===20046?'Put away the clothing in this room?':'Clean up this room? Toys and clothing will be put away.';
-   const answer=yield Object.freeze({kind:'message-box',parent:call('getShlGlobals').field540,title:ansi('Cleanup'),message:ansi(prompt),flags:0x121});
-   if(answer===1){
-    if(command===0x4e2e)use('nativeApplicationCleanup4e2e',()=>createNativeCaseCleanup(world).command());
-    else{const toys=command===20045,closet=world.restoredClosets?.get(toys?'Toy Closet':'Clothes Closet');if(closet)createNativeCaseCleanup(world).nukeClot(closet,toys);}
+   const saved=command===0x4e2e?normalizeNativeCleanupOptions(world.readNativeCleanupOptions?.()):null;
+   const checks=saved?Object.freeze([Object.freeze({id:'keepWalls',labelKey:'cleanup.keepWalls',checked:saved.keepWalls}),Object.freeze({id:'keepLedges',labelKey:'cleanup.keepLedges',checked:saved.keepLedges})]):undefined;
+   const answer=yield Object.freeze({kind:'message-box',...(command===0x4e2e?{owner:'cleanup',checks}:{}),parent:call('getShlGlobals').field540,title:ansi('Cleanup'),message:ansi(prompt),flags:0x121});
+   if(answer===1||answer?.result===1){
+    if(command===0x4e2e){
+     const options=answer?.checks?normalizeNativeCleanupOptions(answer.checks):saved;
+     if(answer?.checks)world.writeNativeCleanupOptions?.(options);
+     use('nativeApplicationCleanup4e2e',opts=>createNativeCaseCleanup(world).command(opts),options);
+    }else{const toys=command===20045,closet=world.restoredClosets?.get(toys?'Toy Closet':'Clothes Closet');if(closet)createNativeCaseCleanup(world).nukeClot(closet,toys);}
    }
    return 1;
   }

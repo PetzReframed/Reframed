@@ -22,9 +22,9 @@ It does not prove that the client has updated.
 To trace a packaged report, find its hash in the `release` field printed by the
 production workflow's web build. That workflow records its source commit. Desktop
 releases are tagged `desktop-<commit>` unless built from a version tag. The desktop
-package version for a branch run is derived from the workflow run number by
-[package_version](../../tools/shared/desktop_updates.py), not the run database ID:
-`0.<run_number // 65535>.<run_number % 65535>`. The release's `petz-update.json`
+package version for a branch build is derived from the Git commit count of `HEAD` by
+[package_version](../../tools/shared/desktop_updates.py):
+`0.<1 + count // 65535>.<count % 65535>`. The release's `petz-update.json`
 also records the package version.
 
 The desktop export copies that web release unchanged and uses its identifier in

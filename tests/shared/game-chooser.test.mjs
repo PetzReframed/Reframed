@@ -99,7 +99,7 @@ test('when Babyz is enabled its card has a playable tile and three desktop insta
  mountGameChooser(doc,{t:key=>key==='chooser.game.babyz'?'Babyz':english[key],search:'?runtime=main&assets=all'});
  assert.deepEqual(doc.elements.filter(e=>e.tag==='a').map(e=>e.attributes.href),
   ['/petz/?runtime=main&assets=all',...downloadUrls(allGames[0][3]),'/oddballz/',...downloadUrls(allGames[1][3]),
-   '/babyz/',...downloadUrls(allGames[2][3]),'/tools/petz-player/','/tools/petz-image/']);
+   '/babyz/',...downloadUrls(allGames[2][3]),'/tools/petz-player/','/tools/image-maker/']);
 });
 
 test('the chooser loads only local resources and has no inline scripts or styles',()=>{
@@ -152,7 +152,7 @@ test('a query given to the chooser goes on to Petz 5 and to nothing else',()=>{
  const hrefs=doc=>doc.elements.filter(e=>e.tag==='a').map(e=>e.attributes.href);
  for(const search of [undefined,'','?runtime=main&assets=all']){
   const doc=page();mountGameChooser(doc,{t:key=>key,search});
-  assert.deepEqual(hrefs(doc),['/petz/'+(search??''),...downloadUrls(games[0][3]),'/oddballz/',...downloadUrls(games[1][3]),'/tools/petz-player/','/tools/petz-image/']);
+  assert.deepEqual(hrefs(doc),['/petz/'+(search??''),...downloadUrls(games[0][3]),'/oddballz/',...downloadUrls(games[1][3]),'/tools/petz-player/','/tools/image-maker/']);
  }
 });
 

@@ -278,6 +278,7 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
     currentFile(id) { return guests?.find(guest => guest.id === id)?.storage.currentFile(); },
     flushProgress(endingVisit) { for (const guest of guests ?? []) guest.storage.flushProgress(endingVisit); },
     stop(departing) {
+      if (stopped) return undefined;
       stopped = true;
       let actor;
       for (const guest of guests ?? []) {

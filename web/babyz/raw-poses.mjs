@@ -650,7 +650,7 @@ function parseEyesAndLidColors(sections, materials, palette) {
   if (pairs.some(pair => pair.length !== 2 || pair.some(v => !Number.isInteger(v) || v < 0 || v >= materials.length))) {
     throw new Error("[Eyes] requires valid base ball indices.");
   }
-  const ids = [pairs[0][0], pairs[1][0], pairs[0][1], pairs[1][1]];
+  const ids = [pairs[0][0], pairs[0][1], pairs[1][0], pairs[1][1]];
   if (new Set(ids).size !== 4) throw new Error("[Eyes] requires four distinct eye and iris balls.");
   const eyes = [{eye: ids[0], iris: ids[2]}, {eye: ids[1], iris: ids[3]}];
   let lidIndex = 244;
@@ -1349,16 +1349,47 @@ export function hydrateBabyAppearancesFromRaw({
 }
 
 function decodeProgramPalette(bytes) {
-  if (!(bytes instanceof Uint8Array) || bytes.length < 768) {
+  if (!(bytes instanceof Uint8Array)) {
+    throw new Error("Unsupported Babyz palette resource.");
+  }
+  const bmpOffset = bytes.length >= 54 && bytes[0] === 0x42 && bytes[1] === 0x4d ? 14 : 0;
+  if (bytes.length >= bmpOffset + 40 + 1024) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if (view.getUint32(bmpOffset, true) === 40 && view.getUint16(bmpOffset + 14, true) === 8) {
+      const palOffset = bmpOffset + 40;
+      return Array.from({length: 256}, (_, index) => {
+        const at = palOffset + index * 4;
+        const b = bytes[at], g = bytes[at + 1], r = bytes[at + 2];
+        return `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${b.toString(16).padStart(2, "0")}`;
+      });
+    }
+  }
+  if (![768, 1024, 1028, 1032, 1048].includes(bytes.length)) {
     throw new Error("Unsupported Babyz palette resource.");
   }
   const stride = bytes.length >= 1024 ? 4 : 3;
-  const offset = bytes.length === 1032 || bytes.length === 1048 ? bytes.length - 1024 : 0;
+  const offset = bytes.length > 1024 ? bytes.length - 1024 : 0;
   return Array.from({length: 256}, (_, index) => {
     const at = offset + index * stride;
     const r = bytes[at], g = bytes[at + 1], b = bytes[at + 2];
     return `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${b.toString(16).padStart(2, "0")}`;
   });
+}
+
+async function resolveBundlePalette(bundle) {
+  const {manifest} = bundle;
+  const candidates = [
+    "program/bitmaps/PALETTE",
+    manifest.ui?.palette ?? "program/palette",
+    manifest.rooms?.find(room => room.backdrop)?.backdrop,
+  ].filter(key => typeof key === "string" && Object.hasOwn(manifest.files, key));
+  for (const key of candidates) {
+    try {
+      const decoded = decodeProgramPalette(await bundle.file(key));
+      if (decoded?.length === 256) return decoded;
+    } catch {}
+  }
+  throw new Error("Babyz live form hydration requires a 256-color room palette.");
 }
 
 // Hydrate the hosted stock house's live baby form at runtime from an opened `/api/babyz/bundle/`
@@ -1390,9 +1421,7 @@ export async function hydrateBabyLiveFormFromBundle(bundle, baseMeta = null) {
     sampleKey ? bundle.text(sampleKey) : Promise.resolve(""),
     Array.isArray(baseMeta?.palette) && baseMeta.palette.length
       ? Promise.resolve(baseMeta.palette)
-      : manifest.ui?.palette && Object.hasOwn(manifest.files, manifest.ui.palette)
-        ? bundle.file(manifest.ui.palette).then(decodeProgramPalette)
-        : Promise.reject(new Error("Babyz live form hydration requires a 256-color room palette.")),
+      : resolveBundlePalette(bundle),
   ]);
 
   const dir = readBallzDirectory(babyAnim.header);

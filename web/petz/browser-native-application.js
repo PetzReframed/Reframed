@@ -86,7 +86,7 @@ import {createNativeGotoSceneList,NATIVE_GOTO_SCENE_LIST_DIALOG,initializeNative
 import {createBrowserAboutBox,browserAboutTitle,loadBrowserHelpPage} from './browser-help-content.js';
 import {createBrowserWindowsShellPlatform} from './browser-windows-shell-platform.js';
 import {createBrowserAdoptionDialogGdi} from './browser-adoption-dialog-gdi.js';
-import {createNativeApplicationCleanup} from './native-application-cleanup.js';
+import {createNativeApplicationCleanup} from './native-application-cleanup.js';import {readBrowserCleanupOptions,writeBrowserCleanupOptions} from './native-case-cleanup.js';
 import {createNativeModuleLoading} from './native-module-loading.js';
 import {createBrowserUuidPlatform} from './browser-uuid-platform.js';
 import {createNativeAlpoEventSound} from './native-alpo-event-sound.js';
@@ -469,7 +469,7 @@ world.getBrowserPhotoFormat=()=>photoFormat.format;world.encodeBrowserPhotoDib=e
 if(Object.values(uiConfiguration.introPages??{}).some(page=>page.pictures?.some(Boolean)))world.drawNativeIntroBitmap41a390=createIntroPictureDraw(world,{draw:createNativeIntroBitmap(world,heap).draw,picture:(hwnd,id)=>{const d=introDialogs.dialog(hwnd);return d?.entry===NATIVE_INTRO_DIALOG?uiConfiguration.introPages[d.id]?.pictures?.[id-6000]??null:null;},size:introDialogs.controlSize}); /*port addition: images in web/content/intro-page-<n>.md replace the Intro pages' pictures*/
 const devicePlatform=createBrowserDevicePlatform({fallback:{...world},lastError});Object.assign(world,devicePlatform.hostServices);Object.assign(world,createBrowserWindowsShellPlatform({fallback:{...world},onHelp:onHelpRequest}).hostServices);
 const gotoMenu=createNativeGotoMenu(world);ui.bindOwnerDrawMenuText(index=>gotoMenu.text(world.global658868,index));
-initializeNativeErrorMessageGlobals(world,heap);const errorDialog=createBrowserNativeErrorDialog({world,container:document.body,area:container,i18n:gameI18n,cancelMode:()=>{const captured=clientInput.hostServices.getCapture();if(captured!==null)windows.sendMessage(captured,0x1f,0,0);}});world.resolveNativeMessageBox=intent=>{const exit=messages.enterModal();try{return errorDialog.messageBox(intent).finally(exit);}catch(error){exit();throw error;}}; /*a MessageBox's modal loop keeps delivering WM_TIMER (browser-message-platform.js)*/
+initializeNativeErrorMessageGlobals(world,heap);const errorDialog=createBrowserNativeErrorDialog({world,container:document.body,area:container,i18n:gameI18n,cancelMode:()=>{const captured=clientInput.hostServices.getCapture();if(captured!==null)windows.sendMessage(captured,0x1f,0,0);}});world.resolveNativeMessageBox=intent=>{const exit=messages.enterModal();try{return errorDialog.messageBox(intent).finally(exit);}catch(error){exit();throw error;}};let cleanupFallback=null;world.readNativeCleanupOptions=()=>readBrowserCleanupOptions(optionStorage,cleanupFallback);world.writeNativeCleanupOptions=options=>{cleanupFallback=null;return writeBrowserCleanupOptions(optionStorage,options,()=>{cleanupFallback=options;});}; /*a MessageBox's modal loop keeps delivering WM_TIMER (browser-message-platform.js)*/
 let state='prepared',loop=null;
 // Original initialization can already run Family Room phases; prepare their
 // exact automatic storage before entering402570. Callees initialize the bytes.

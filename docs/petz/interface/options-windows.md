@@ -700,10 +700,42 @@ extra unheld Sponge/Towel copies directly in the room, keeping the Salon's
 own pair and nested/carried tools. It is disabled in the Adoption Center.
 See [Salon duplicate-tool Cleanup](../testing/salon-and-clothing.md#salon-duplicate-tool-cleanup).
 
+Two optional checkboxes appear on the Cleanup confirmation dialog
+([`browser-native-error-dialog.js`](../../../web/petz/browser-native-error-dialog.js),
+[`native-application-menu-command.js`](../../../web/petz/native-application-menu-command.js)
+and [`native-case-cleanup.js`](../../../web/petz/native-case-cleanup.js)),
+both unchecked by default:
+
+- **Keep Items Hung On Walls** (`cleanup.keepWalls`) leaves mounted wall
+  decorations in the room, including custom `.toy` items built on wall
+  templates: clocks, picture frames, bird feeders, wall-hung Xmas lights
+  (non-physical `+3669 == 0`, directly in the Area, unheld, and not attached
+  to an Xmas Tree via `+3c6c`) and outlet-mounted night lights (when the Area
+  defines no region table or has a non-empty wall-outlet region 13). Items in
+  the Playpen, where physics has no walls, and items lying on the floor or
+  held by the cursor are still cleaned up.
+- **Keep Items On Ledges** (`cleanup.keepLedges`) leaves unheld items resting
+  on a room ledge (`+367c` set to a room `Ledge`, such as the Family Room
+  fireplace mantle) and anything nested inside a kept ledge container (such as
+  flowers in a vase, items in a basket, a goldfish in its bowl or a sleeping
+  pet that is not carrying a toy). A Short Stool or Tall Stool standing on the
+  floor registers its own movable ledges (`+3c68`, `+3c6c`), so a floor stool
+  and anything resting on it are cleaned up unless the stool itself sits on a
+  room ledge. Direct Area items are evaluated before `ResetPet` detaches
+  pet-carried toys so a carried toy with a stale ledge pointer is still put
+  away.
+- **Saved choices.** Checkbox states are saved under
+  `petz-port.cleanup-options` only when the player confirms with OK (or presses
+  Enter while a checkbox is focused). Cancel, Escape and the close button
+  leave the saved choices unchanged, and clearing both boxes removes the key.
+  The key is included in player backups and cleared by Reset rooms and
+  settings.
+
 Both room sets show one Cleanup entry and use the same confirmation. With
 restored rooms, it first returns clothing and eligible loose toys to their
-respective closets, then runs the normal room cleanup. Clothing reaches its
-closet before the room pass removes unsaveable sprites.
+respective closets, then runs the normal room cleanup, applying the active
+wall and ledge exclusions across both closet passes and the Case pass.
+Clothing reaches its closet before the room pass removes unsaveable sprites.
 
 Options > Cleanup (command `0x4e2e`) puts the room's toys back into the Case.
 `native-case-cleanup.js` ports the `4046b0` arm and the three bodies it runs;

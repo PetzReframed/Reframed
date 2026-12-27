@@ -17,13 +17,43 @@ import {
   turnToDegrees,
   wrapTurn,
 } from "../../web/petz/image/presets.js";
+import {
+  applyClothingToBody,
+  blendAdjustClothing,
+  extractClothingPaletteRouting,
+  inspectUploadedCloth,
+  parseAdjustClothing,
+  parseClzClothing,
+  toggleWornGarment,
+} from "../../web/petz/image/clothes.js";
+import {
+  applyPartPalettesToShadedModel,
+  applyPetzPaintToAppearance,
+  inspectPetzPaintConfig,
+  isolatePartPaletteTextures,
+  parsePaletteBmpFile,
+} from "../../web/petz/image/paint-palettes.js";
+import { prepareNativeShading } from "../../web/petz/texture-body.js";
+import { nativeBallMaterial, validateClippedMaterial } from "../../web/shared/ball-surface.js";
+import {
+  CIRCUS_FIXTURES,
+  composeRoomProps,
+  decodeSpriteFrame,
+  roomPropSpecs,
+} from "../../web/petz/image/room-props.js";
 import { GifPixels, compositeGifFrames, decodeBmpRgba, opaqueBounds, parseHexColor } from "../../web/petz/image/render.js";
 import {
+  clampPetScale,
   compositeSceneFrame,
   computeAutoSceneBounds,
+  computeResizedPlacement,
+  computeRotatedAngle,
   computeSceneFrameCount,
   fitBackgroundSize,
   hitTestPet,
+  hitTestSelectionHandle,
+  normalizeRotation,
+  selectionBoxHandles,
   suggestPetScale,
 } from "../../web/petz/image/scene.js";
 
@@ -90,6 +120,18 @@ test("buildFrameSchedule handles still, sway, spin, cycle repetition, and frame 
   const capped = buildFrameSchedule({ clipFrames: 300, motion: "still", maxFrames: IMAGE_LIMITS.maxFrames });
   assert.equal(capped.steps.length, IMAGE_LIMITS.maxFrames);
   assert.equal(capped.truncated, true);
+
+  // Full 360° (-180°..180° -> -128..128 turns) 3D pitch and roll pass through unclamped at ±90°.
+  assert.equal(degreesToTurn(-180), -128);
+  assert.equal(degreesToTurn(180), 128);
+  const fullTilt = buildFrameSchedule({
+    clipFrames: 4,
+    motion: "still",
+    baseYaw: degreesToTurn(-135),
+    pitch: degreesToTurn(150),
+    roll: degreesToTurn(-180),
+  });
+  assert.ok(fullTilt.steps.every(s => s.pitch === degreesToTurn(150) && s.roll === -128));
 });
 
 test("GifPixels enforces unit scale and per-frame pixel budget", () => {
@@ -227,15 +269,29 @@ test("compositeSceneFrame positions and scales multiple pets over an uploaded ba
 });
 
 test("playscene catalogs, max pet limit, BMP decoding, tiled wallpapers, and playscene backdrops work accurately", () => {
-  assert.equal(IMAGE_LIMITS.maxPets, 10);
+  assert.equal(IMAGE_LIMITS.maxPets, 200);
   assert.equal(PETZ5_PLAYSCENES.length, 15);
   for (const room of PETZ5_PLAYSCENES) {
     assert.ok(room.id && room.label && room.variants.day);
   }
+  assert.equal(PETZ5_PLAYSCENES.find(r => r.id === "snowScene").label, "Snow");
+  assert.equal(PETZ5_PLAYSCENES.find(r => r.id === "circus").fixtures, true);
+  assert.deepEqual(Object.keys(PETZ5_PLAYSCENES.find(r => r.id === "fantasyCastle").variants), ["day"]);
+
   assert.equal(PETZ4_PLAYSCENES.length, Object.keys(restoredRoomInventory).length);
   for (const room of PETZ4_PLAYSCENES) {
     assert.ok(Object.hasOwn(restoredRoomInventory, room.id), "Unknown Petz 4 room: " + room.id);
+    assert.doesNotMatch(room.label, /Training/i);
   }
+  assert.equal(PETZ4_PLAYSCENES.find(r => r.id === "Snow Scene").label, "Snow");
+  assert.equal(PETZ4_PLAYSCENES.find(r => r.id === "Snow SceneTrn").label, "Snow Intro");
+  assert.equal(PETZ4_PLAYSCENES.find(r => r.id === "South Seas Island").label, "South Seas");
+  assert.equal(PETZ4_PLAYSCENES.find(r => r.id === "South Seas IslandTrn").label, "South Seas Intro");
+  assert.equal(PETZ4_PLAYSCENES.find(r => r.id === "Gypsy Circus").label, "Circus");
+  assert.equal(PETZ4_PLAYSCENES.find(r => r.id === "Gypsy Circus").fixtures, true);
+  assert.equal(PETZ4_PLAYSCENES.find(r => r.id === "Gypsy CircusTrn").label, "Circus Intro");
+  assert.equal(PETZ4_PLAYSCENES.find(r => r.id === "Wild WestTrn").label, "Wild West Intro");
+
   assert.equal(ODDBALLZ_PLAYSCENES.length, 34);
   assert.equal(ODDBALLZ_PLAYSCENES[0].id, "Logo");
   assert.equal(new Set(ODDBALLZ_PLAYSCENES.map(room => room.id)).size, 34);
@@ -356,4 +412,840 @@ test("playscene catalogs, max pet limit, BMP decoding, tiled wallpapers, and pla
   for (const box of mixedFrame.hitBoxes) {
     assert.equal(hitTestPet(mixedFrame.hitBoxes, box.shotLeft + 1, box.shotTop + 1), box.id);
   }
+});
+
+test("CLZ clothing parser, [Adjust Clothing] blending, and 17-slot conflicts follow native rules", () => {
+  const clz = [
+    "[Flat Clothing]",
+    "Sock_FrontL",
+    "stripe.bmp 0 64 64",
+    "end",
+    "#2.A",
+    "14, 35, 39, 0, -1, 4, 0, 0",
+    "#1",
+    "24, 45, 49, 1, 2, 3, 0, 0",
+    "##",
+    "end",
+    "#2.A",
+    "14, 40, 0, 1, 0, 25, 29, 2, 1, 0, -1, 1",
+    "#1",
+    "24, 40, 0, 1, 0, 25, 29, 3, -1, 0, -1, 0",
+    "##",
+    "end",
+    "end",
+    "Sock_FrontR",
+    "end",
+    "15, 35, 39, 0, -1, 4, 0, -1",
+    "end",
+    "end",
+    "end",
+    "",
+    "99, 99, 99 ; stray line after blank terminator must be ignored",
+    "",
+    "[Add Clothing]",
+    "Hat",
+    "end",
+    "256, 256, 40, 2, 1",
+    "#2.A",
+    "26, 0, -20, 0, 15, -1, 0, -1, -1, 30, -1",
+    "#1",
+    "12, 0, -15, 0, 15, -1, 0, -1, -1, 28, -1",
+    "##",
+    "0, 0, -10, 0, 25, -1, 0, -1, -1, 20, -1",
+    "0, 0, -30, 0, 35, -1, 0, -1, -1, 10, -1",
+    "end",
+    "0, 1, 0, -1, 244, 244, 100, 100",
+    "1, 2, 0, -1, 244, 244, 100, 100",
+    "end",
+    "1, 26",
+    "end",
+    "",
+    "0, 99 ; stray remap after blank terminator must be ignored",
+  ].join("\r\n");
+
+  const dog = parseClzClothing(clz, "dog");
+  assert.equal(dog.flat.length, 2);
+  assert.equal(dog.flat[0].parts[0].ball, 14);
+  assert.equal(dog.flat[0].parts[0].paintballs[0].fuzz, 2);
+  assert.equal(dog.flat[0].parts[0].paintballs[0].outline, 1);
+  assert.equal(dog.flat[0].parts[0].paintballs[0].project, true);
+  assert.equal(dog.added.length, 1);
+  assert.equal(dog.added[0].balls[0].parent, 26);
+  assert.equal(dog.added[0].numPetBalls, 2);
+  assert.equal(dog.added[0].numPetLines, 1);
+  assert.deepEqual(dog.added[0].remaps, [{ ball: 1, petBall: 26 }]);
+
+  const cat = parseClzClothing(clz, "cat");
+  assert.equal(cat.flat[0].parts[0].ball, 24);
+  assert.equal(cat.flat[0].parts[0].paintballs[0].fuzz, 3);
+  assert.equal(cat.flat[0].parts[0].paintballs[0].outline, -1);
+  assert.equal(cat.flat[0].parts[0].paintballs[0].project, false);
+  assert.equal(cat.added[0].balls[0].parent, 12);
+
+  const adultAdj = parseAdjustClothing(new Map([["adjust clothing", ["Hat, 10, -20, 0, 1.2"]]]));
+  const juvAdj = parseAdjustClothing(new Map([["adjust clothing", ["Hat, 0, 0, 0, 0.8"]]]));
+  assert.equal(adultAdj[8].active, true);
+  const mid = blendAdjustClothing(adultAdj, juvAdj, 57);
+  assert.ok(mid[8].x > 0 && mid[8].x < 10);
+  assert.ok(mid[8].scale > 0.8 && mid[8].scale < 1.2);
+
+  const slots = new Map([
+    ["hatA", [8]],
+    ["hatB", [8]],
+    ["pants", [2]],
+    ["hindSocks", [5, 6]],
+    ["longPants", [17]],
+  ]);
+  const slotsOf = id => slots.get(id) ?? [];
+  let worn = [];
+  worn = toggleWornGarment(worn, "hatA", slotsOf);
+  worn = toggleWornGarment(worn, "pants", slotsOf);
+  worn = toggleWornGarment(worn, "hindSocks", slotsOf);
+  assert.deepEqual(worn, ["hatA", "pants", "hindSocks"]);
+  // Equipping a second hat replaces only the hat; Pant_Long replaces both pants and hind socks.
+  worn = toggleWornGarment(worn, "hatB", slotsOf);
+  assert.deepEqual(worn, ["pants", "hindSocks", "hatB"]);
+  worn = toggleWornGarment(worn, "longPants", slotsOf);
+  assert.deepEqual(worn, ["hatB", "longPants"]);
+  // Equipping pants takes off Pant_Long; toggling off removes the item.
+  worn = toggleWornGarment(worn, "pants", slotsOf);
+  assert.deepEqual(worn, ["hatB", "pants"]);
+  worn = toggleWornGarment(worn, "pants", slotsOf);
+  assert.deepEqual(worn, ["hatB"]);
+});
+
+test("applyClothingToBody resolves negative and out-of-range ball, paint, and line colors and outline modes", () => {
+  const palette = Array.from({ length: 256 }, (_, idx) => {
+    const c = idx.toString(16).padStart(2, "0");
+    return `#${c}${c}${c}`;
+  });
+  palette[0] = "#ffffff";
+  palette[32] = "#224466";
+  palette[109] = "#885522";
+  palette[139] = "#cc2233";
+  palette[244] = "#111111";
+  palette[245] = "#fefefe";
+
+  const baseBalls = Array.from({ length: 67 }, () => ({
+    colorIndex: 35,
+    color: palette[35],
+    outlineColorIndex: -1,
+    outlineColor: null,
+    fuzz: 0,
+    outline: -1,
+    texture: -1,
+    radius: 10,
+    visible: true,
+    omitted: false,
+    noTextureRotate: false,
+  }));
+  const baseModel = {
+    baseBallCount: 67,
+    palette,
+    balls: baseBalls,
+    lines: [
+      {
+        start: 0,
+        end: 1,
+        fuzz: 0,
+        textureBall: 0,
+        colorIndex: -1,
+        color: palette[35],
+        leftColor: null,
+        rightColor: null,
+        startWidth: 1,
+        endWidth: 1,
+        drawAfter: false,
+        extra: [],
+      },
+      {
+        start: 1,
+        end: 3,
+        fuzz: 0,
+        textureBall: 1,
+        colorIndex: -1,
+        color: palette[35],
+        leftColor: null,
+        rightColor: null,
+        startWidth: 1,
+        endWidth: 1,
+        drawAfter: false,
+        extra: [],
+      },
+    ],
+    paintballs: [],
+    scales: { points: 180, balls: 180 },
+    head: { percent: 100, balance: 0, sizeOffsets: new Array(67).fill(0) },
+    feet: { percent: 100, balance: 0, sizeOffsets: new Array(67).fill(0) },
+    sizing: { baseSizes: new Array(67).fill(20), sizeOffsets: new Array(67).fill(0) },
+    headRotation: { pivot: 24, balls: [24] },
+    attachments: { balls: [], lines: [], paintballs: [] },
+  };
+
+  // Exercises drawn outlines with outCol=-1 (outline 1 and -2), out-of-range ball fill/outline modes,
+  // zero-vector and out-of-range paintballs, and line color/outline edge cases.
+  const clzBytes = new TextEncoder().encode([
+    "[Flat Clothing]",
+    "Pant",
+    "end",
+    "#1",
+    "41, 109, -1, 0, 1, 0, 0, -1",
+    "0, 139, -1, 4, -2, 17, 0, -1",
+    "1, -1, 300, 0, -4, 0, 0, 0",
+    "3, 300, -3, 0, -9, 0, 0, 0",
+    "##",
+    "end",
+    "41, 40, 0, 0, 0, 25, -1, 0, -1, 0, -1, 1",
+    "41, 45, 0, 1, 0, -1, -1, 1, -9, 99, 0, 1",
+    "end",
+    "0, 1, 0, 300, 0, -1, 80, 80",
+    "1, 3, 0, 25, 244, 244, 90, 90, 9",
+    "end",
+    "",
+    "[Add Clothing]",
+    "Hat",
+    "end",
+    "180, 180, 20",
+    "#1",
+    "24, 0, -10, 0, -1, -1, 0, -1, 1, 16, 0",
+    "0, 0, -8, 0, 35, -1, 0, -1, -4, 12, -1",
+    "##",
+    "end",
+    "0, 1, 0, 300, 0, -2, 100, 100, 7",
+    "end",
+    "end",
+  ].join("\r\n"));
+
+  const dressed = applyClothingToBody(baseModel, {
+    species: "cat",
+    age: 100,
+    garments: [{ clzBytes, bitmaps: new Map() }],
+    textureSources: new Map(),
+    resolveBitmap: () => null,
+    originalPalette: palette,
+  });
+
+  // Ball 41 (outline 1, outCol -1) and ball 0 (outline -2, outCol -1) map edge color -1 to palette[0].
+  assert.equal(dressed.balls[41].outline, 1);
+  assert.equal(dressed.balls[41].outlineColor, palette[0]);
+  assert.doesNotThrow(() => nativeBallMaterial(dressed.balls[41].outline, dressed.balls[41].outlineColor, palette));
+
+  assert.equal(dressed.balls[0].outline, -2);
+  assert.equal(dressed.balls[0].outlineColor, palette[0]);
+  assert.doesNotThrow(() => nativeBallMaterial(dressed.balls[0].outline, dressed.balls[0].outlineColor, palette));
+
+  // Out-of-range ball colors clamp into 0..255 with texture cleared, and outline -4/-9 normalize to -1/1.
+  assert.equal(dressed.balls[1].colorIndex, 0);
+  assert.equal(dressed.balls[1].texture, -1);
+  assert.equal(dressed.balls[1].outline, -1);
+  assert.equal(dressed.balls[1].outlineColor, null);
+  assert.equal(dressed.balls[3].colorIndex, 0);
+  assert.equal(dressed.balls[3].outline, 1);
+  assert.equal(dressed.balls[3].outlineColor, palette[32]);
+
+  // Zero-direction paintball is skipped; remaining paintball clamps outline to -4, colorGroup to -1, and fill -1 to 245.
+  assert.equal(dressed.paintballs.length, 1);
+  const mark = dressed.paintballs[0];
+  assert.equal(mark.colorIndex, 245);
+  assert.equal(mark.outline, -4);
+  assert.equal(mark.outlineColor, null);
+  assert.equal(mark.colorGroup, -1);
+  assert.equal(mark.texture, -1);
+  assert.doesNotThrow(() => validateClippedMaterial(mark, true));
+
+  // Line leftColor=0 aliases to 244, fill=300 clamps to 0, and non-standard outline mode hides line width.
+  assert.equal(dressed.lines[0].colorIndex, 0);
+  assert.equal(dressed.lines[0].leftColor, palette[244]);
+  assert.equal(dressed.lines[0].rightColor, null);
+  assert.equal(dressed.lines[1].startWidth, 0);
+  assert.equal(dressed.lines[1].endWidth, 0);
+  assert.deepEqual(dressed.lines[1].extra, [-1]);
+
+  // Added balls and lines follow the same normalization.
+  assert.equal(dressed.attachments.balls.length, 2);
+  const [added0, added1] = dressed.attachments.balls;
+  assert.equal(added0.colorIndex, 0);
+  assert.equal(added0.texture, -1);
+  assert.equal(added0.outline, 1);
+  assert.equal(added0.outlineColor, palette[0]);
+  assert.doesNotThrow(() => nativeBallMaterial(added0.outline, added0.outlineColor, palette));
+  assert.equal(added1.outline, -1);
+  assert.equal(added1.outlineColor, null);
+  assert.equal(dressed.attachments.lines.length, 1);
+  assert.equal(dressed.attachments.lines[0].colorIndex, 0);
+  assert.equal(dressed.attachments.lines[0].leftColor, palette[244]);
+  assert.equal(dressed.attachments.lines[0].rightColor, null);
+  assert.equal(dressed.attachments.lines[0].startWidth, 0);
+  assert.deepEqual(dressed.attachments.lines[0].extra, [-1]);
+});
+
+test("SPR frame decoder, room prop composition, Circus fixtures, and foreground layers work accurately", () => {
+  function buildSingleFrameSpr(groupName, { x, y, width, height, mode, bits, runBytes }) {
+    const nameBytes = [...groupName].map(c => c.charCodeAt(0));
+    const headerSize = nameBytes.length + 2 + 8 + 24 + 4;
+    const frameChunk = mode === 5 ? 0 : 4 + runBytes.length;
+    const total = 8 + headerSize + frameChunk;
+    const out = new Uint8Array(total);
+    const v = new DataView(out.buffer);
+    v.setUint32(0, 1, true);
+    v.setUint32(4, 0, true);
+    let at = 8;
+    out[at++] = nameBytes.length;
+    out.set(nameBytes, at);
+    at += nameBytes.length + 1;
+    v.setUint32(at, bits, true);
+    v.setUint32(at + 4, 1, true);
+    const rec = at + 8;
+    v.setInt16(rec, x, true);
+    v.setInt16(rec + 2, y, true);
+    v.setUint16(rec + 8, height, true);
+    v.setUint16(rec + 10, width, true);
+    v.setUint32(rec + 12, 0, true);
+    v.setUint32(rec + 20, mode, true);
+    const pay = rec + 24 + 4;
+    v.setUint32(pay - 4, frameChunk, true);
+    if (mode !== 5) {
+      v.setUint32(pay, frameChunk, true);
+      out.set(runBytes, pay + 4);
+    }
+    return out;
+  }
+
+  // Mode 1 (8-bit indexed): 1 transparent pixel, 1 index-1 pixel (RGB 10, 20, 30).
+  const pal = new Uint8Array(1024);
+  pal.set([30, 20, 10, 0], 4);
+  const spr1 = buildSingleFrameSpr("TestA", { x: 2, y: 3, width: 2, height: 1, mode: 1, bits: 8, runBytes: [0x81, 0x01, 1] });
+  const f1 = decodeSpriteFrame(spr1, "TestA", 0, pal);
+  assert.deepEqual([f1.x, f1.y, f1.width, f1.height], [2, 3, 2, 1]);
+  assert.deepEqual([...f1.rgba], [0, 0, 0, 0, 10, 20, 30, 255]);
+
+  // Mode 3 (24-bit BGR + 2-bit alpha): 1 pixel at alpha=85 (op=1) BGR=(90, 60, 30), 1 pixel at alpha=255 (op=3) BGR=(15, 25, 35).
+  const spr3 = buildSingleFrameSpr("TubFrontStill", {
+    x: 1, y: 1, width: 2, height: 1, mode: 3, bits: 32,
+    runBytes: [(1 << 6) | 1, 90, 60, 30, (3 << 6) | 1, 15, 25, 35],
+  });
+  const f3 = decodeSpriteFrame(spr3, "TubFrontStill", 0);
+  assert.deepEqual([...f3.rgba], [30, 60, 90, 85, 35, 25, 15, 255]);
+
+  // Mode 5 empty frame decodes cleanly as 0x0.
+  const spr5 = buildSingleFrameSpr("Empty", { x: 0, y: 0, width: 0, height: 0, mode: 5, bits: 32, runBytes: [] });
+  const f5 = decodeSpriteFrame(spr5, "Empty", 0);
+  assert.equal(f5.width, 0);
+
+  // Salon places BATHTUBFRONT into foregroundRgba so compositeSceneFrame draws it over pets.
+  const baseRgba = new Uint8ClampedArray(6 * 4 * 4);
+  for (let i = 0; i < baseRgba.length; i += 4) baseRgba.set([100, 100, 100, 255], i);
+  const composed = composeRoomProps({
+    set: "petz5",
+    id: "salon",
+    variant: "day",
+    baseRgba,
+    width: 6,
+    height: 4,
+    getSpriteBytes: name => (name === "BATHTUBFRONT" ? spr3 : null),
+  });
+  assert.ok(composed.foregroundRgba instanceof Uint8ClampedArray);
+  const petShot = {
+    width: 4,
+    height: 3,
+    rgba: (() => {
+      const a = new Uint8ClampedArray(4 * 3 * 4);
+      for (let i = 0; i < a.length; i += 4) a.set([240, 240, 240, 255], i);
+      return a;
+    })(),
+    origin: { x: 0, y: 0 },
+  };
+  const scene = compositeSceneFrame({
+    width: 6,
+    height: 4,
+    background: "playscene",
+    bgImage: { width: 6, height: 4, rgba: composed.rgba },
+    bgForeground: { width: 6, height: 4, rgba: composed.foregroundRgba },
+    layers: [{ id: 1, shots: [petShot], bounds: { left: 0, top: 0, right: 4, bottom: 3 }, x: 2, y: 3, scale: 1 }],
+  });
+  // Pixel (2, 1) is opaque foreground (35, 25, 15) drawn IN FRONT OF the white pet (240, 240, 240).
+  assert.deepEqual([...scene.rgba.slice((1 * 6 + 2) * 4, (1 * 6 + 2) * 4 + 4)], [35, 25, 15, 255]);
+  // Pixel (1, 1) blends 1/3 foreground (30, 60, 90) over 2/3 white pet (240, 240, 240).
+  assert.deepEqual([...scene.rgba.slice((1 * 6 + 1) * 4, (1 * 6 + 1) * 4 + 4)], [170, 180, 190, 255]);
+
+  // Circus fixtures switch cleanly between One-Man Band (8 parts), Balloon Machine (4 parts), and None (0 parts).
+  assert.deepEqual(CIRCUS_FIXTURES.map(f => f.id), ["band", "machine", "none"]);
+  assert.equal(roomPropSpecs("petz5", "circus", "day", "band").length, 8);
+  assert.equal(roomPropSpecs("petz5", "circus", "day", "machine").length, 4);
+  assert.equal(roomPropSpecs("petz5", "circus", "day", "none").length, 0);
+  assert.equal(roomPropSpecs("petz4", "Gypsy Circus", "day", "band").length, 8);
+  assert.equal(roomPropSpecs("petz4", "Gypsy Circus", "day", "machine").length, 4);
+  assert.equal(roomPropSpecs("petz4", "Gypsy Circus", "day", "none").length, 0);
+});
+
+test("inspectUploadedCloth reads a PE32 .clo module with CLZ and string table resources", () => {
+  function buildMinimalPe32Clo(clzText, displayName) {
+    const clzBytes = new TextEncoder().encode(clzText);
+    // RT_STRING block 63 covers IDs 992..1007; put displayName at slot 9 (ID 1001).
+    const strChunks = [];
+    for (let slot = 0; slot < 16; slot++) {
+      const s = slot === 9 ? displayName : "";
+      const buf = new Uint8Array(2 + s.length * 2);
+      new DataView(buf.buffer).setUint16(0, s.length, true);
+      for (let i = 0; i < s.length; i++) new DataView(buf.buffer).setUint16(2 + i * 2, s.charCodeAt(i), true);
+      strChunks.push(buf);
+    }
+    const strBytes = new Uint8Array(strChunks.reduce((n, b) => n + b.length, 0));
+    let sp = 0;
+    for (const chunk of strChunks) { strBytes.set(chunk, sp); sp += chunk.length; }
+
+    // Build .rsrc section starting at RVA 0x1000, file offset 0x200.
+    const rsrcRva = 0x1000;
+    const rsrcOff = 0x200;
+    const encUtf16 = text => {
+      const b = new Uint8Array(2 + text.length * 2);
+      const v = new DataView(b.buffer);
+      v.setUint16(0, text.length, true);
+      for (let i = 0; i < text.length; i++) v.setUint16(2 + i * 2, text.charCodeAt(i), true);
+      return b;
+    };
+    const typeName = encUtf16("CLZ");
+    const itemName = encUtf16("TESTHAT");
+
+    // Layout inside .rsrc:
+    // 0x000: root dir (16 + 2*8 = 32 bytes: 1 named "CLZ", 1 id 6)
+    // 0x020: type "CLZ" dir (16 + 8 = 24 bytes: 1 named "TESTHAT")
+    // 0x038: name "TESTHAT" dir (16 + 8 = 24 bytes: 1 id 1033)
+    // 0x050: type 6 dir (16 + 8 = 24 bytes: 1 id 63)
+    // 0x068: name 63 dir (16 + 8 = 24 bytes: 1 id 1033)
+    // 0x080: leaf CLZ (16 bytes)
+    // 0x090: leaf STR (16 bytes)
+    // 0x0A0: typeName ("CLZ"), then itemName ("TESTHAT"), then data payloads
+    const typeNameOff = 0xa0;
+    const itemNameOff = typeNameOff + ((typeName.length + 3) & ~3);
+    const clzDataOff = itemNameOff + ((itemName.length + 3) & ~3);
+    const strDataOff = clzDataOff + ((clzBytes.length + 3) & ~3);
+    const rsrcSize = (strDataOff + strBytes.length + 0x1ff) & ~0x1ff;
+
+    const pe = new Uint8Array(rsrcOff + rsrcSize);
+    const v = new DataView(pe.buffer);
+    // DOS + PE header at 0x80
+    v.setUint16(0, 0x5a4d, true);
+    v.setUint32(60, 0x80, true);
+    v.setUint32(0x80, 0x4550, true);
+    v.setUint16(0x84, 0x14c, true);
+    v.setUint16(0x86, 1, true); // 1 section
+    v.setUint16(0x94, 0xe0, true); // optional header size
+    const opt = 0x98;
+    v.setUint16(opt, 0x10b, true);
+    v.setUint32(opt + 92, 16, true); // NumberOfRvaAndSizes
+    v.setUint32(opt + 96 + 2 * 8, rsrcRva, true); // Resource directory RVA
+    v.setUint32(opt + 100 + 2 * 8, rsrcSize, true);
+    // Section header for ".rsrc" at opt + 0xe0 = 0x178
+    const sec = opt + 0xe0;
+    pe.set([0x2e, 0x72, 0x73, 0x72, 0x63], sec); // ".rsrc"
+    v.setUint32(sec + 8, rsrcSize, true);
+    v.setUint32(sec + 12, rsrcRva, true);
+    v.setUint32(sec + 16, rsrcSize, true);
+    v.setUint32(sec + 20, rsrcOff, true);
+
+    const writeDir = (rel, named, ids) => {
+      const a = rsrcOff + rel;
+      v.setUint16(a + 12, named.length, true);
+      v.setUint16(a + 14, ids.length, true);
+      let p = a + 16;
+      for (const [k, val] of [...named, ...ids]) {
+        v.setUint32(p, k >>> 0, true);
+        v.setUint32(p + 4, val >>> 0, true);
+        p += 8;
+      }
+    };
+    writeDir(0x00, [[0x80000000 | typeNameOff, 0x80000020]], [[6, 0x80000050]]);
+    writeDir(0x20, [[0x80000000 | itemNameOff, 0x80000038]], []);
+    writeDir(0x38, [], [[1033, 0x80]]);
+    writeDir(0x50, [], [[63, 0x80000068]]);
+    writeDir(0x68, [], [[1033, 0x90]]);
+
+    v.setUint32(rsrcOff + 0x80, rsrcRva + clzDataOff, true);
+    v.setUint32(rsrcOff + 0x84, clzBytes.length, true);
+    v.setUint32(rsrcOff + 0x90, rsrcRva + strDataOff, true);
+    v.setUint32(rsrcOff + 0x94, strBytes.length, true);
+
+    pe.set(typeName, rsrcOff + typeNameOff);
+    pe.set(itemName, rsrcOff + itemNameOff);
+    pe.set(clzBytes, rsrcOff + clzDataOff);
+    pe.set(strBytes, rsrcOff + strDataOff);
+    return pe;
+  }
+
+  const clz = "[Add Clothing]\r\nHat\r\nend\r\n256, 256, 40\r\n#2.A\r\n52, 0, -25, 0, 15, -1, 0, -1, -1, 28, -1\r\n#1\r\n24, 0, -20, 0, 15, -1, 0, -1, -1, 26, -1\r\n##\r\nend\r\nend\r\nend\r\n";
+  const pe = buildMinimalPe32Clo(clz, "Party Hat");
+  const item = inspectUploadedCloth(pe, "party.clo");
+  assert.equal(item.name, "Party Hat");
+  assert.equal(item.category, "hats");
+  assert.deepEqual(item.slots, [8]);
+  assert.equal(item.clzName, "TESTHAT");
+  assert.throws(() => inspectUploadedCloth(new Uint8Array(64), "bad.clo"));
+});
+
+test("compositeSceneFrame supports independent per-pet frame offsets and paused holds", () => {
+  const solidShot = (r, g, b) => {
+    const rgba = new Uint8ClampedArray(2 * 2 * 4);
+    for (let i = 0; i < 4; i++) rgba.set([r, g, b, 255], i * 4);
+    return { width: 2, height: 2, rgba, origin: { x: 0, y: 0 } };
+  };
+  const pet1 = {
+    id: 1,
+    shots: [solidShot(200, 10, 10), solidShot(10, 200, 10), solidShot(10, 10, 200)],
+    bounds: { left: 0, top: 0, right: 2, bottom: 2 },
+    x: 2,
+    y: 4,
+    scale: 1,
+    frameOffset: 1,
+    paused: true,
+  };
+  const pet2 = {
+    id: 2,
+    shots: [solidShot(240, 200, 0), solidShot(0, 200, 240)],
+    bounds: { left: 0, top: 0, right: 2, bottom: 2 },
+    x: 6,
+    y: 4,
+    scale: 1,
+    frameOffset: 1,
+    paused: false,
+  };
+
+  // On scene frame 0: pet1 is paused at frame 1 (green), pet2 starts at offset 1 (cyan).
+  const f0 = compositeSceneFrame({ width: 8, height: 6, background: "transparent", layers: [pet1, pet2], frameIndex: 0 });
+  const px = (frame, x, y) => [...frame.rgba.slice((y * 8 + x) * 4, (y * 8 + x) * 4 + 4)];
+  assert.deepEqual(px(f0, 1, 2), [10, 200, 10, 255]);
+  assert.deepEqual(px(f0, 5, 2), [0, 200, 240, 255]);
+
+  // On scene frame 1: pet1 stays paused on frame 1 (green), while pet2 advances to frame (1+1)%2 = 0 (yellow).
+  const f1 = compositeSceneFrame({ width: 8, height: 6, background: "transparent", layers: [pet1, pet2], frameIndex: 1 });
+  assert.deepEqual(px(f1, 1, 2), [10, 200, 10, 255]);
+  assert.deepEqual(px(f1, 5, 2), [240, 200, 0, 255]);
+});
+
+test("Paint box handles support downscaling, edge stretching, and full 360-degree rotation across bounds, compositing, and hit-testing", () => {
+  assert.equal(IMAGE_LIMITS.minPetScale, 0.1);
+  assert.equal(IMAGE_LIMITS.maxPetScale, 6);
+  assert.equal(clampPetScale(0.02), 0.1);
+  assert.equal(clampPetScale(9), 6);
+  assert.equal(normalizeRotation(270), -90);
+  assert.equal(normalizeRotation(-270), 90);
+  assert.equal(normalizeRotation(180), 180);
+  assert.equal(normalizeRotation(360), 0);
+
+  // Build an asymmetric 10x4 bar (red on left half, blue on right half) to verify orientation after rotation.
+  const barRgba = new Uint8ClampedArray(10 * 4 * 4);
+  for (let y = 0; y < 4; y++) {
+    for (let x = 0; x < 10; x++) {
+      const rgb = x < 5 ? [220, 20, 20, 255] : [20, 60, 220, 255];
+      barRgba.set(rgb, (y * 10 + x) * 4);
+    }
+  }
+  const barShot = { width: 10, height: 4, rgba: barRgba, origin: { x: 0, y: 0 }, shadow: { cx: 5, cy: 4, rx: 4, ry: 1 } };
+  const barBounds = { left: 0, top: 0, right: 10, bottom: 4 };
+
+  // 1. Uniform downscale to 0.2x shrinks 10x4 -> 2x1.
+  const tinyLayer = { id: 1, shots: [barShot], bounds: barBounds, x: 10, y: 10, scaleX: 0.2, scaleY: 0.2, rotation: 0 };
+  const tinyComp = compositeSceneFrame({ width: 20, height: 20, layers: [tinyLayer] });
+  assert.equal(tinyComp.hitBoxes[0].width, 2);
+  assert.equal(tinyComp.hitBoxes[0].height, 1);
+
+  // 2. Non-uniform Paint stretch (scaleX = 2, scaleY = 0.5) turns 10x4 -> 20x2.
+  const stretchedLayer = { id: 2, shots: [barShot], bounds: barBounds, x: 20, y: 12, scaleX: 2, scaleY: 0.5, rotation: 0 };
+  const stretchedBounds = computeAutoSceneBounds([stretchedLayer], { padding: 0 });
+  assert.equal(stretchedBounds.width, 20);
+  assert.equal(stretchedBounds.height, 2);
+
+  // 3. 90-degree clockwise rotation turns horizontal 10x4 bar (left=red, right=blue) into vertical ~4x10 bar (top=red, bottom=blue).
+  const rot90Layer = { id: 3, shots: [barShot], bounds: barBounds, x: 20, y: 17, scaleX: 1, scaleY: 1, rotation: 90 };
+  const rot90Bounds = computeAutoSceneBounds([rot90Layer], { shadow: true, padding: 2 });
+  assert.ok(rot90Bounds.height > rot90Bounds.width, `Expected vertical bounds after 90° rotation: ${JSON.stringify(rot90Bounds)}`);
+  const rot90Comp = compositeSceneFrame({
+    width: 40,
+    height: 40,
+    layers: [rot90Layer],
+    shadow: true,
+    shadowMode: "alpha",
+  });
+  const px40 = (x, y) => [...rot90Comp.rgba.slice((y * 40 + x) * 4, (y * 40 + x) * 4 + 4)];
+  // Center is cx=20, cy=17 - 4/2 = 15; top end (20, 12) is red, bottom end (20, 18) is blue.
+  assert.deepEqual(px40(20, 12), [220, 20, 20, 255]);
+  assert.deepEqual(px40(20, 18), [20, 60, 220, 255]);
+  assert.equal(hitTestPet(rot90Comp.hitBoxes, 20, 12), 3);
+  assert.equal(hitTestPet(rot90Comp.hitBoxes, 20, 18), 3);
+  assert.equal(hitTestPet(rot90Comp.hitBoxes, 13, 15), null);
+
+  // 4. 180-degree rotation flips left/right (left=blue, right=red) and diagonal 45/-135 expand auto-bounds cleanly without clipping.
+  const rot180Layer = { id: 4, shots: [barShot], bounds: barBounds, x: 20, y: 17, scaleX: 1, scaleY: 1, rotation: 180 };
+  const rot180Comp = compositeSceneFrame({ width: 40, height: 40, layers: [rot180Layer] });
+  assert.deepEqual([...rot180Comp.rgba.slice((15 * 40 + 17) * 4, (15 * 40 + 17) * 4 + 4)], [20, 60, 220, 255]);
+  assert.deepEqual([...rot180Comp.rgba.slice((15 * 40 + 22) * 4, (15 * 40 + 22) * 4 + 4)], [220, 20, 20, 255]);
+
+  // 4b. Horizontal flip (flipX) mirrors asymmetric pixels, shot origin within bounds, hit-testing, and rotated composition.
+  const asymBounds = { left: 0, top: 0, right: 16, bottom: 4 };
+  const asymShot = { width: 10, height: 4, rgba: barRgba, origin: { x: 0, y: 0 }, shadow: { cx: 3, cy: 4, rx: 3, ry: 1 } };
+  // Unflipped: shot sits at [12..22) around x=20 (boxLeft = 20 - 8 = 12), left half [12..17) is red, right half [17..22) is blue.
+  // Flipped (flipX=true): shot mirrors to [18..28), left half [18..23) is blue, right half [23..28) is red!
+  const bgUnderLayer = { id: 9, shots: [barShot], bounds: barBounds, x: 15, y: 17, scaleX: 1, scaleY: 1, rotation: 0 };
+  const flippedLayer = { id: 6, shots: [asymShot], bounds: asymBounds, x: 20, y: 17, scaleX: 1, scaleY: 1, rotation: 0, flipX: true };
+  const flippedComp = compositeSceneFrame({ width: 40, height: 40, layers: [bgUnderLayer, flippedLayer], shadow: true });
+  assert.deepEqual([...flippedComp.rgba.slice((15 * 40 + 19) * 4, (15 * 40 + 19) * 4 + 4)], [20, 60, 220, 255]);
+  assert.deepEqual([...flippedComp.rgba.slice((15 * 40 + 26) * 4, (15 * 40 + 26) * 4 + 4)], [220, 20, 20, 255]);
+  assert.equal(hitTestPet(flippedComp.hitBoxes, 26, 15), 6);
+  // At x=14 (inside flippedLayer's outer bounds [12..28) where flipped shot [18..28) is empty), opaque bgUnderLayer wins!
+  assert.equal(hitTestPet(flippedComp.hitBoxes, 14, 15), 9);
+  assert.equal(hitTestPet(flippedComp.hitBoxes, 5, 15), null);
+
+  // Flipped + 90-degree clockwise rotation mirrors local X before rotating (top becomes blue, bottom becomes red).
+  const flipRot90 = compositeSceneFrame({
+    width: 40,
+    height: 40,
+    layers: [{ id: 7, shots: [barShot], bounds: barBounds, x: 20, y: 17, scaleX: 1, scaleY: 1, rotation: 90, flipX: true }],
+  });
+  assert.deepEqual([...flipRot90.rgba.slice((12 * 40 + 20) * 4, (12 * 40 + 20) * 4 + 4)], [20, 60, 220, 255]);
+  assert.deepEqual([...flipRot90.rgba.slice((18 * 40 + 20) * 4, (18 * 40 + 20) * 4 + 4)], [220, 20, 20, 255]);
+
+  for (const angle of [45, -45, 135, -135]) {
+    const diagLayer = { id: 5, shots: [barShot], bounds: barBounds, x: 0, y: 0, scaleX: 1.5, scaleY: 1, rotation: angle };
+    const diagBounds = computeAutoSceneBounds([diagLayer], { padding: 2 });
+    const diagComp = compositeSceneFrame({
+      width: diagBounds.width,
+      height: diagBounds.height,
+      originX: diagBounds.left,
+      originY: diagBounds.top,
+      layers: [diagLayer],
+    });
+    let opaqueCount = 0;
+    for (let i = 3; i < diagComp.rgba.length; i += 4) {
+      if (diagComp.rgba[i] === 255) opaqueCount++;
+    }
+    assert.ok(opaqueCount >= 40, `Expected unclipped rotated pixels at ${angle}° (got ${opaqueCount})`);
+  }
+
+  // 5. Handle geometry, hit-testing, opposite-pinned corner/edge resizing, and 360-degree angle snapping.
+  const box = rot90Comp.hitBoxes[0];
+  const geom = selectionBoxHandles(box, { stemLength: 16 });
+  assert.equal(geom.handles.length, 9);
+  const rotHandle = geom.handles.find(h => h.id === "rotate");
+  assert.equal(hitTestSelectionHandle(box, rotHandle.x, rotHandle.y, { stemLength: 16 })?.id, "rotate");
+  const seHandle = geom.handles.find(h => h.id === "se");
+  assert.equal(hitTestSelectionHandle(box, seHandle.x, seHandle.y, { stemLength: 16 })?.id, "se");
+
+  // Auto-cropped tight canvas flips rotation knob inward so it stays visible and clickable.
+  const tightGeom = selectionBoxHandles(
+    { cx: 34, cy: 34, width: 60, height: 60, rotation: 0 },
+    { stemLength: 18, canvasWidth: 68, canvasHeight: 68, margin: 6 },
+  );
+  const tightRot = tightGeom.handles.find(h => h.id === "rotate");
+  assert.ok(tightRot.y >= 6 && tightRot.y <= 62, `Expected rotation handle inside canvas bounds: ${tightRot.y}`);
+
+  // Dragging 'e' handle doubles scaleX while keeping west edge pinned and scaleY unchanged.
+  const start = { x: 50, y: 80, scaleX: 1, scaleY: 1, rotation: 0, boundsWidth: 20, boundsHeight: 40 };
+  // Initial west edge = 50 - 10 = 40; dragging east edge to x = 80 -> width = 40 -> scaleX = 2, center x = 60.
+  const eastStretched = computeResizedPlacement(start, "e", 80, 60);
+  assert.equal(eastStretched.scaleX, 2);
+  assert.equal(eastStretched.scaleY, 1);
+  assert.equal(eastStretched.x, 60);
+  assert.equal(eastStretched.y, 80);
+
+  // Dragging 'se' corner downscales uniformly to 0.25x while keeping 'nw' corner (40, 40) pinned.
+  const downscaled = computeResizedPlacement(start, "se", 45, 50);
+  assert.equal(downscaled.scaleX, 0.25);
+  assert.equal(downscaled.scaleY, 0.25);
+  assert.equal(downscaled.x - (20 * downscaled.scaleX) / 2, 40);
+  assert.equal(downscaled.y - 40 * downscaled.scaleY, 40);
+
+  // Rotating handle 90 degrees clockwise and snapping to 15-degree increments.
+  const rotStart = { centerX: 50, centerY: 60, startPointerAngle: -90, startRotation: 0 };
+  assert.equal(computeRotatedAngle(rotStart, 90, 60), 90);
+  assert.equal(computeRotatedAngle(rotStart, 50, 100), 180);
+  assert.equal(computeRotatedAngle(rotStart, 10, 60), -90);
+  assert.equal(computeRotatedAngle(rotStart, 75, 20, { snap: true }) % 15, 0);
+});
+
+test("Petz Paint Can body-part coloring, Custom RGB 10-shade ramps, 256-color BMP palettes, and per-garment palettes work independently", () => {
+  // Build a valid 256-color 8-bit Windows BMP palette file and parse it through parsePaletteBmpFile.
+  const bmp = new Uint8Array(54 + 1024 + 4);
+  const view = new DataView(bmp.buffer);
+  bmp[0] = 0x42;
+  bmp[1] = 0x4d;
+  view.setUint32(2, bmp.length, true);
+  view.setUint32(10, 54 + 1024, true);
+  view.setUint32(14, 40, true);
+  view.setInt32(18, 1, true);
+  view.setInt32(22, 1, true);
+  view.setUint16(26, 1, true);
+  view.setUint16(28, 8, true);
+  view.setUint32(46, 256, true);
+  for (let i = 0; i < 256; i++) {
+    const at = 54 + i * 4;
+    bmp[at] = (i * 5) & 255;       // B
+    bmp[at + 1] = (i * 3) & 255;   // G
+    bmp[at + 2] = (255 - i) & 255; // R
+  }
+  const parsedPal = parsePaletteBmpFile(bmp, "NeonCoat.bmp");
+  assert.equal(parsedPal.name, "NeonCoat");
+  assert.equal(parsedPal.hex.length, 256);
+  assert.equal(parsedPal.rgb768.length, 768);
+  assert.equal(parsedPal.petzBands.length, 18);
+
+  // Build a 67-ball cat LNZ with distinct color groups: 0 = Head & eyelids, 1 = Body, 2 = Tail, 3 = Markings.
+  const basePalette = Array.from({ length: 256 }, (_, idx) => {
+    const r = ((idx * 17) + 20) & 255;
+    const g = ((idx * 31) + 40) & 255;
+    const b = ((idx * 47) + 60) & 255;
+    return `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${b.toString(16).padStart(2, "0")}`;
+  });
+  const ballRows = Array.from({ length: 67 }, (_, b) => {
+    if (b === 15 || b === 16 || b === 32 || b === 33) return "244, 244, 0, 0, -1, 0, 0, -1";
+    if (b === 24 || b === 14) return "35, 244, 0, 1, -1, 0, 0, 0";
+    if (b >= 43 && b <= 48) return "44, 244, 0, 1, -1, 0, 2, -1";
+    return "22, 244, 0, 1, -1, 0, 1, 0";
+  });
+  const adultLnz = [
+    "[Species]",
+    "1",
+    "[Eyes]",
+    "15 16",
+    "32 33",
+    "[256 Eyelid Color]",
+    "35 0",
+    "[Texture List]",
+    "\\art\\textures\\fur.bmp 1",
+    "[Ballz Info]",
+    ...ballRows,
+    "[Paint Ballz]",
+    "6, 35, 0, 0, 1, 25, 244, 0, -1, 3, -1, 1",
+    "[Linez]",
+    "3, 6, 0, 22, 244, 244, 100, 100",
+    "",
+  ].join("\r\n");
+
+  const config = inspectPetzPaintConfig(adultLnz, "cat", 1, basePalette);
+  assert.equal(config.mode, "petz");
+  assert.equal(config.bands.length, 18);
+  assert.deepEqual(config.parts.map(p => p.id), [0, 1, 2, 3]);
+  assert.equal(config.parts.find(p => p.id === 3)?.label, "Spots & markings");
+
+  // Apply classic Paint Can band 7 (Red, ref 82) to group 2 (Tail) & group 3 (Markings),
+  // and Custom RGB #12abef to group 0 (Head + eyelids).
+  const painted = applyPetzPaintToAppearance(
+    { adult: adultLnz, juvenile: adultLnz, species: "cat", furSeed: 1 },
+    { groups: { 0: "#12abef", 2: 7, 3: 12 } },
+    basePalette,
+  );
+  assert.ok(painted.customPaint, "Expected customPaint routing for Custom RGB group 0");
+  assert.match(painted.appearance.adult, /\[256 Eyelid Color\]\r?\n\d+ 0/, "Head group 0 paint must update [256 Eyelid Color]");
+  // Tail ball 43 had original shade (44 - 10) % 10 = 4 -> band 7 (start 80, ref 82) + (4 - 2) = 84!
+  const rewrittenBallRows = painted.appearance.adult.split(/\[Ballz Info\]\r?\n/i)[1].split(/\r?\n/);
+  assert.match(rewrittenBallRows[43], /^84,/, "Tail ball 43 must preserve its original shade offset (+2) inside Red band 80..89");
+  // Unpainted body ball 6 must keep its original color 22.
+  assert.match(rewrittenBallRows[6], /^22,/, "Unpainted body group 1 must keep original color 22");
+
+  // Verify two worn garments on the same pet can use two different per-item palettes while uncovered fur keeps pet palette.
+  const neonHex = Array.from({ length: 256 }, () => "#11ff88");
+  const goldHex = Array.from({ length: 256 }, () => "#ffcc22");
+  const rubyHex = Array.from({ length: 256 }, () => "#ee2255");
+
+  const hatClz = new TextEncoder().encode([
+    "[Add Clothing]",
+    "Hat",
+    "end",
+    "180, 180, 20",
+    "24, 0, -12, 0, 52, -1, 0, -1, -1, 18, -1",
+    "end",
+    "end",
+    "end",
+  ].join("\r\n"));
+  const shirtClz = new TextEncoder().encode([
+    "[Flat Clothing]",
+    "Shirt",
+    "end",
+    "6, 62, -1, 0, -1, 2, 0, -1",
+    "end",
+    "end",
+    "end",
+  ].join("\r\n"));
+
+  const headCustomPal = painted.customPaint.ballPalettes.get(24);
+  const headAssignedIdx = Number(rewrittenBallRows[24].split(",")[0]);
+  const baseBalls = Array.from({ length: 67 }, (_, idx) => ({
+    colorIndex: idx === 24 && headCustomPal ? headAssignedIdx : 22,
+    color: basePalette[22],
+    outlineColorIndex: -1,
+    outlineColor: null,
+    fuzz: 0,
+    outline: -1,
+    texture: -1,
+    radius: 10,
+    visible: true,
+    omitted: false,
+    noTextureRotate: false,
+  }));
+  const testModel = {
+    baseBallCount: 67,
+    palette: basePalette,
+    balls: baseBalls,
+    lines: [],
+    paintballs: [],
+    scales: { points: 180, balls: 180 },
+    head: { percent: 100, balance: 0, sizeOffsets: new Array(67).fill(0) },
+    feet: { percent: 100, balance: 0, sizeOffsets: new Array(67).fill(0) },
+    sizing: { baseSizes: new Array(67).fill(20), sizeOffsets: new Array(67).fill(0) },
+    headRotation: { pivot: 24, balls: [24] },
+    eyes: {
+      left: { ball: 15, iris: 32, color: basePalette[244], irisColor: basePalette[244] },
+      right: { ball: 16, iris: 33, color: basePalette[244], irisColor: basePalette[244] },
+      colorIndex: headAssignedIdx - ((headAssignedIdx - 10) % 10) + 2,
+      defaultColorIndex: 35,
+      lidColor: basePalette[52],
+    },
+    shading: { referenceBalls: [6, 3], contrast: 0 },
+    attachments: { balls: [], lines: [], paintballs: [] },
+  };
+
+  const garmentPalettes = new Map([
+    ["shirt", { paletteHex: neonHex, addballzHex: undefined }],
+    ["hat", { paletteHex: goldHex, addballzHex: rubyHex }],
+  ]);
+  const clothingTexPalettes = new Map();
+  const textureSources = new Map();
+  const dressed = applyClothingToBody(testModel, {
+    species: "cat",
+    age: 100,
+    garments: [
+      { id: "shirt", clzBytes: shirtClz, bitmaps: new Map() },
+      { id: "hat", clzBytes: hatClz, bitmaps: new Map() },
+    ],
+    garmentPalettes,
+    clothingTexturePalettes: clothingTexPalettes,
+    textureSources,
+    resolveBitmap: () => null,
+    originalPalette: basePalette,
+  });
+
+  // Merge added ball into flat prepared structure to run isolatePartPaletteTextures + prepareNativeShading.
+  const mergedBalls = [...dressed.balls, ...dressed.attachments.balls];
+  const preparedGeometry = {
+    ...dressed,
+    balls: mergedBalls,
+    attachmentMode: "raw-parent-offsets",
+    frames: [Array.from({ length: mergedBalls.length }, (_, i) => [i * 2, 0, 0])],
+    frameRotations: [Array.from({ length: mergedBalls.length }, () => [0, 0, 0])],
+    frameRadii: [Array.from({ length: mergedBalls.length }, () => 8)],
+  };
+  const routing = extractClothingPaletteRouting(preparedGeometry, clothingTexPalettes);
+  const { bodyModel: isolated, partPalettes } = isolatePartPaletteTextures(preparedGeometry, textureSources, {
+    customPaint: painted.customPaint,
+    clothingPalettes: routing,
+  });
+  const shaded = applyPartPalettesToShadedModel(prepareNativeShading(isolated, 0), partPalettes);
+  const frameBalls = shaded.nativeShading.frames[0].balls;
+
+  // Flat Shirt on ball 6 uses neonHex; Added Hat on ball 67 uses rubyHex (addballz override);
+  // Head ball 24 uses Custom RGB #12abef ramp; unpainted ball 3 keeps pet basePalette!
+  assert.equal(frameBalls[6].color, "#11ff88");
+  assert.equal(frameBalls[67].color, "#ee2255");
+  assert.notEqual(frameBalls[24].color, basePalette[headAssignedIdx]);
+  assert.equal(frameBalls[3].color, basePalette[22]);
+  assert.equal(shaded.eyes.lidColor, "#12abef");
 });

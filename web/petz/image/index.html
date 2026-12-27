@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0055e6">
-  <title>Petz Image Maker · Reframed</title>
+  <title>Image Maker · Reframed</title>
   <link rel="icon" type="image/png" href="/petz/image/icon.png">
   <link rel="stylesheet" href="/shared/xp-window.css">
   <link rel="stylesheet" href="/petz/image/style.css">
@@ -14,7 +14,7 @@
   <main>
     <header>
       <img src="/petz/image/icon.png" width="24" height="24" alt="">
-      <h1>Petz Image Maker</h1>
+      <h1>Image Maker</h1>
       <a href="/" title="Back to Reframed" aria-label="Back to Reframed">
         <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
           <path d="M2 2L12 12M12 2L2 12" stroke="currentColor" stroke-width="3"/>
@@ -27,13 +27,14 @@
         <label id="drop">
           <input id="pet" type="file" accept=".pet,.baby,.ini,.toy" multiple>
           <strong id="filename">Choose .pet or .toy file(s)…</strong>
-          <span id="drop-hint">or drag up to 10 files here</span>
+          <span id="drop-hint">or drag up to 200 files here</span>
         </label>
         <div id="pet-bar" hidden>
           <ul id="pet-list" class="pet-tabs" role="tablist" aria-label="Loaded scene items"></ul>
           <div id="pet-bar-meta" class="pet-bar-meta" hidden>
             <span id="active-pet-label"></span>
             <span class="pet-bar-actions">
+              <button type="button" id="duplicate-pet" title="Duplicate selected item" aria-label="Duplicate selected item">Duplicate</button>
               <button type="button" id="move-back" title="Send selected item backward" aria-label="Send selected item backward">↓</button>
               <button type="button" id="move-front" title="Bring selected item forward" aria-label="Bring selected item forward">↑</button>
               <button type="button" id="clear-pets" class="link-button">Clear all</button>
@@ -73,6 +74,150 @@
             <p id="catalog-status" role="status" hidden></p>
           </div>
         </details>
+        <fieldset id="body-look" disabled>
+          <legend>Body &amp; look</legend>
+          <div class="slider-grid body-grid">
+            <label id="body-age-label" for="body-age">Age</label>
+            <input id="body-age" type="range" min="0" max="100" step="1" value="100">
+            <output id="body-age-value">100</output>
+            <label for="body-fatness">Weight</label>
+            <input id="body-fatness" type="range" min="0" max="100" step="1" value="50">
+            <output id="body-fatness-value">50</output>
+            <label for="body-scale">Body size</label>
+            <input id="body-scale" type="range" min="50" max="180" step="5" value="100">
+            <output id="body-scale-value">100%</output>
+            <label for="ball-scale">Plumpness</label>
+            <input id="ball-scale" type="range" min="50" max="175" step="5" value="100">
+            <output id="ball-scale-value">100%</output>
+          </div>
+          <details id="body-proportions">
+            <summary>Proportions &amp; fuzz</summary>
+            <div class="slider-grid body-grid">
+              <label for="body-head">Head</label>
+              <input id="body-head" type="range" min="50" max="175" step="5" value="100">
+              <output id="body-head-value">100%</output>
+              <label id="body-ears-label" for="body-ears">Ears</label>
+              <input id="body-ears" type="range" min="50" max="200" step="5" value="100">
+              <output id="body-ears-value">100%</output>
+              <label id="body-paws-label" for="body-paws">Paws</label>
+              <input id="body-paws" type="range" min="50" max="175" step="5" value="100">
+              <output id="body-paws-value">100%</output>
+              <label id="body-length-label" for="body-length">Length</label>
+              <input id="body-length" type="range" min="-50" max="80" step="5" value="0">
+              <output id="body-length-value">0</output>
+              <label id="body-face-label" for="body-face">Snout</label>
+              <input id="body-face" type="range" min="-40" max="60" step="5" value="0">
+              <output id="body-face-value">0</output>
+              <label id="body-legs-label" for="body-legs">Legs</label>
+              <input id="body-legs" type="range" min="-45" max="75" step="5" value="0">
+              <output id="body-legs-value">0</output>
+              <label id="body-zscale-label" for="body-zscale" hidden>3D depth</label>
+              <input id="body-zscale" type="range" min="-100" max="150" step="5" value="0" hidden>
+              <output id="body-zscale-value" hidden>0</output>
+              <label for="body-fuzz">Fuzz</label>
+              <input id="body-fuzz" type="range" min="-4" max="6" step="1" value="0">
+              <output id="body-fuzz-value">0</output>
+            </div>
+          </details>
+          <button type="button" id="reset-body" disabled>Reset body</button>
+        </fieldset>
+
+        <details id="body-paint" class="drawer" hidden>
+          <summary>Body paint <span id="body-paint-scope">Default coat</span></summary>
+          <div class="drawer-body">
+            <div id="coat-palette-block" class="coat-palette-block" hidden>
+              <div class="cloth-upload-row">
+                <label class="button">Add palette…<input id="coat-palette-upload" type="file" accept=".bmp" multiple></label>
+                <span id="coat-palette-status">256-color BMP</span>
+              </div>
+              <div class="field-row">
+                <label for="coat-palette-select">Palette</label>
+                <select id="coat-palette-select">
+                  <option value="" selected>Default</option>
+                </select>
+              </div>
+            </div>
+            <div class="paint-part-row paint-all-row">
+              <label class="paint-part-label" for="paint-all-select">All parts</label>
+              <canvas id="paint-all-swatch" class="paint-swatch" width="30" height="14" aria-hidden="true"></canvas>
+              <select id="paint-all-select"></select>
+              <input id="paint-all-custom" type="color" value="#3388ff" aria-label="Custom color for all parts" hidden>
+            </div>
+            <div id="paint-parts-list" class="paint-parts-list"></div>
+            <label id="paint-shift-row" class="check-row" hidden>
+              <input type="checkbox" id="paint-shift"> Alternate pattern orientation
+            </label>
+            <div class="row">
+              <button type="button" id="reset-paint" disabled>Reset paint</button>
+            </div>
+          </div>
+        </details>
+
+        <details id="clothes" class="drawer">
+          <summary>Clothes <span id="clothes-scope">None worn</span></summary>
+          <div id="worn-clothes-bar" class="worn-clothes-bar" hidden>
+            <div id="worn-clothes" class="worn-chips"></div>
+            <button type="button" id="clear-clothes" class="link-button">Take off all</button>
+          </div>
+          <div class="cloth-upload-row">
+            <label class="button">Add .clo…<input id="cloth-upload" type="file" accept=".clo" multiple></label>
+            <label class="button">Add palette…<input id="cloth-palette-upload" type="file" accept=".bmp" multiple></label>
+            <span id="cloth-status">Session clothes &amp; palettes</span>
+          </div>
+          <div class="cloth-filters">
+            <select id="cloth-category" aria-label="Clothing category">
+              <option value="all" selected>All items</option>
+              <option value="uploaded">Uploaded</option>
+              <option value="hats">Hats</option>
+              <option value="glasses">Glasses</option>
+              <option value="face">Face</option>
+              <option value="shirts">Shirts</option>
+              <option value="pants">Pants</option>
+              <option value="socks">Socks &amp; shoes</option>
+              <option value="accessories">Accessories</option>
+              <option value="other">Other</option>
+            </select>
+            <input id="cloth-search" type="search" autocomplete="off" placeholder="Search clothes…">
+          </div>
+          <p id="clothes-catalog-status" role="status" hidden></p>
+          <div id="cloth-list" class="cloth-list" role="listbox" aria-label="Clothing items"></div>
+        </details>
+
+        <details id="babyz-clothes" class="drawer" hidden>
+          <summary>Babyz clothes <span id="babyz-clothes-scope">Outfit</span></summary>
+          <div class="drawer-body">
+            <div class="field-row">
+              <label for="babyz-clothing">Outfit</label>
+              <select id="babyz-clothing">
+                <option value="" selected>Default / Diaper</option>
+              </select>
+            </div>
+          </div>
+        </details>
+
+        <details id="item-palette" class="drawer" hidden>
+          <summary>Item palette <span id="item-palette-scope">Default</span></summary>
+          <div class="drawer-body">
+            <div class="cloth-upload-row">
+              <label class="button">Add palette…<input id="toy-palette-upload" type="file" accept=".bmp" multiple></label>
+              <span id="toy-palette-status">256-color BMP</span>
+            </div>
+            <div class="field-row">
+              <label for="toy-palette-select">Palette</label>
+              <select id="toy-palette-select">
+                <option value="" selected>Default</option>
+              </select>
+            </div>
+            <div id="toy-addballz-row" class="field-row" hidden>
+              <label for="toy-addballz-select">Addballz</label>
+              <select id="toy-addballz-select">
+                <option value=":same" selected>Same as Ballz</option>
+                <option value="">Default</option>
+              </select>
+            </div>
+          </div>
+        </details>
+
         <details id="hex" class="drawer">
           <summary>Hex options <span id="hex-scope">Breed, palette &amp; textures</span></summary>
           <div class="file">
@@ -95,17 +240,6 @@
           <label><input type="checkbox" id="transparent"> Make color 253 transparent</label>
           <button type="button" id="reset-hex" disabled>Reset hex options</button>
         </details>
-        <details id="babyz-clothes" class="drawer" hidden>
-          <summary>Babyz clothes <span id="clothes-scope">Outfit</span></summary>
-          <div class="drawer-body">
-            <div class="field-row">
-              <label for="babyz-clothing">Outfit</label>
-              <select id="babyz-clothing">
-                <option value="" selected>Default / Diaper</option>
-              </select>
-            </div>
-          </div>
-        </details>
 
         <fieldset id="animation" disabled>
           <legend>Animation</legend>
@@ -127,60 +261,171 @@
               <label for="clip-list">Clip</label>
               <select id="clip-list"></select>
             </div>
+            <div id="clip-trim-row" class="field-row">
+              <label for="clip-start">Frames</label>
+              <div class="trim-row">
+                <input id="clip-start" type="number" min="1" max="1" step="1" value="1" aria-label="Start frame">
+                <span>to</span>
+                <input id="clip-end" type="number" min="1" max="1" step="1" value="1" aria-label="End frame">
+                <button type="button" id="reset-clip-trim" class="link-button" hidden>All</button>
+              </div>
+            </div>
           </div>
           <label><input type="checkbox" id="in-place"> Keep in place</label>
         </fieldset>
 
         <fieldset id="camera" disabled>
           <legend>Camera &amp; pose</legend>
-          <div class="field-row">
-            <label for="view">View</label>
-            <select id="view">
-              <option value="portrait" selected>Portrait (Head Shot)</option>
-              <option value="front">Front</option>
-              <option value="three-quarter">Three-quarter</option>
-              <option value="left">Left</option>
-              <option value="right">Right</option>
-              <option value="back">Back</option>
-            </select>
-          </div>
-          <div class="field-row">
-            <label for="motion">Motion</label>
-            <select id="motion">
-              <option value="still" selected>Still</option>
-              <option value="sway">Gentle sway</option>
-              <option value="spin">360° spin</option>
-            </select>
-          </div>
-          <details id="angles">
-            <summary>Fine angles</summary>
-            <div class="slider-grid">
-              <label for="yaw">Turn</label>
-              <input id="yaw" type="range" min="-180" max="180" step="1" value="72">
-              <output id="yaw-value">72°</output>
-              <label for="pitch">Pitch</label>
-              <input id="pitch" type="range" min="-90" max="90" step="1" value="0">
-              <output id="pitch-value">0°</output>
-              <label for="roll">Roll</label>
-              <input id="roll" type="range" min="-90" max="90" step="1" value="0">
-              <output id="roll-value">0°</output>
+          <div id="camera-3d" class="camera-3d">
+            <div class="field-row">
+              <label for="view">View</label>
+              <select id="view">
+                <option value="portrait" selected>Portrait (Head Shot)</option>
+                <option value="front">Front</option>
+                <option value="three-quarter">Three-quarter</option>
+                <option value="left">Left</option>
+                <option value="right">Right</option>
+                <option value="back">Back</option>
+                <option value="custom" hidden>Custom</option>
+              </select>
             </div>
-            <button type="button" id="reset-angles">Reset angles</button>
-          </details>
-          <div class="field-row">
-            <label for="expression">Eyes</label>
-            <select id="expression">
-              <option value="portrait" selected>Portrait default</option>
-              <option value="normal">Normal</option>
-              <option value="wide">Wide</option>
-              <option value="pleased">Pleased</option>
-              <option value="sad">Sad</option>
-              <option value="mean">Mean</option>
-              <option value="tired">Tired</option>
-              <option value="closed">Closed</option>
-            </select>
+            <div class="field-row">
+              <label for="motion">Motion</label>
+              <select id="motion">
+                <option value="still" selected>Still</option>
+                <option value="sway">Gentle sway</option>
+                <option value="spin">360° spin</option>
+              </select>
+            </div>
+            <details id="angles">
+              <summary>Fine angles</summary>
+              <div class="field-row angle-units-row">
+                <label for="angle-units">Units</label>
+                <select id="angle-units">
+                  <option value="deg" selected>Degrees (°)</option>
+                  <option value="turn256">1/256 turn (-128..128)</option>
+                </select>
+              </div>
+              <div class="angle-group-title">Body rotation</div>
+              <div class="slider-grid">
+                <label for="yaw">Turn</label>
+                <input id="yaw" type="range" min="-180" max="180" step="1" value="72">
+                <output id="yaw-value">72°</output>
+                <label for="pitch">Pitch</label>
+                <input id="pitch" type="range" min="-180" max="180" step="1" value="0">
+                <output id="pitch-value">0°</output>
+                <label for="roll">Roll</label>
+                <input id="roll" type="range" min="-180" max="180" step="1" value="0">
+                <output id="roll-value">0°</output>
+                <label for="tilt">Tilt</label>
+                <input id="tilt" type="range" min="-180" max="180" step="1" value="0">
+                <output id="tilt-value">0°</output>
+              </div>
+              <div id="head-rotation-title" class="angle-group-title">Head rotation</div>
+              <div id="head-rotation-grid" class="slider-grid head-angle-grid">
+                <label for="head-yaw">Turn</label>
+                <input id="head-yaw" type="range" min="-180" max="180" step="1" value="0">
+                <output id="head-yaw-value">0°</output>
+                <label for="head-pitch">Pitch</label>
+                <input id="head-pitch" type="range" min="-180" max="180" step="1" value="0">
+                <output id="head-pitch-value">0°</output>
+                <label for="head-roll">Roll</label>
+                <input id="head-roll" type="range" min="-180" max="180" step="1" value="0">
+                <output id="head-roll-value">0°</output>
+              </div>
+              <button type="button" id="reset-angles" disabled>Reset angles</button>
+            </details>
+            <div id="expression-row" class="field-row">
+              <label for="expression">Eyes</label>
+              <select id="expression">
+                <option value="portrait" selected>Portrait default</option>
+                <option value="normal">Normal</option>
+                <option value="wide">Wide</option>
+                <option value="pleased">Pleased</option>
+                <option value="sad">Sad</option>
+                <option value="mean">Mean</option>
+                <option value="tired">Tired</option>
+                <option value="closed">Closed</option>
+                <option value="custom">Custom eyelids</option>
+              </select>
+            </div>
+            <div id="gaze-row" class="field-row">
+              <label for="gaze-mode">Gaze</label>
+              <select id="gaze-mode">
+                <option value="default" selected>Default</option>
+                <option value="2">Look at camera (mode 2)</option>
+                <option value="0">Animation (mode 0)</option>
+                <option value="1">Custom offset (mode 1)</option>
+              </select>
+            </div>
+            <div id="gaze-offset-grid" class="slider-grid" hidden>
+              <label for="gaze-x">Gaze X</label>
+              <input id="gaze-x" type="range" min="-32" max="32" step="1" value="0">
+              <output id="gaze-x-value">0</output>
+              <label for="gaze-y">Gaze Y</label>
+              <input id="gaze-y" type="range" min="-32" max="32" step="1" value="0">
+              <output id="gaze-y-value">0</output>
+            </div>
+            <details id="fine-eyelids">
+              <summary>Fine eyelids</summary>
+              <div class="slider-grid body-grid">
+                <label for="lid-left-closure">Left lid</label>
+                <input id="lid-left-closure" type="range" min="0" max="100" step="1" value="20">
+                <output id="lid-left-closure-value">20%</output>
+                <label for="lid-right-closure">Right lid</label>
+                <input id="lid-right-closure" type="range" min="0" max="100" step="1" value="20">
+                <output id="lid-right-closure-value">20%</output>
+                <label for="lid-left-slant">Left slant</label>
+                <input id="lid-left-slant" type="range" min="-128" max="128" step="1" value="10">
+                <output id="lid-left-slant-value">10</output>
+                <label for="lid-right-slant">Right slant</label>
+                <input id="lid-right-slant" type="range" min="-128" max="128" step="1" value="10">
+                <output id="lid-right-slant-value">10</output>
+              </div>
+            </details>
+            <label id="blink-row"><input type="checkbox" id="blink" checked> Blink</label>
+            <details id="pose-json-panel">
+              <summary>Pose JSON</summary>
+              <div class="pose-json-body">
+                <textarea id="pose-json" rows="6" spellcheck="false" aria-label="Pose JSON" placeholder="Paste or copy native 1/256-turn pose JSON…"></textarea>
+                <div class="row">
+                  <button type="button" id="apply-pose-json">Apply pose</button>
+                  <button type="button" id="copy-pose-json">Copy pose</button>
+                </div>
+                <p id="pose-json-status" role="status" hidden></p>
+              </div>
+            </details>
           </div>
-          <label><input type="checkbox" id="blink" checked> Blink</label>
+          <div id="placement" class="placement" hidden>
+            <p id="placement-hint" class="placement-hint">Drag handles on the preview to resize, stretch or rotate.</p>
+            <div class="slider-row">
+              <label for="pet-scale">Pet size</label>
+              <input id="pet-scale" type="range" min="0.1" max="6" step="0.05" value="1">
+              <output id="pet-scale-value">1×</output>
+            </div>
+            <div class="slider-row">
+              <label for="pet-rotation">Rotation</label>
+              <input id="pet-rotation" type="range" min="-180" max="180" step="1" value="0">
+              <output id="pet-rotation-value">0°</output>
+            </div>
+            <label class="check-row"><input type="checkbox" id="pet-flip-x"> Flip horizontal</label>
+            <div id="position-sliders" class="position-sliders">
+              <div class="slider-row">
+                <label for="pet-x">Position X</label>
+                <input id="pet-x" type="range" min="-400" max="400" step="1" value="0">
+                <output id="pet-x-value">0 px</output>
+              </div>
+              <div class="slider-row">
+                <label for="pet-y">Position Y</label>
+                <input id="pet-y" type="range" min="-250" max="250" step="1" value="0">
+                <output id="pet-y-value">0 px</output>
+              </div>
+            </div>
+            <div class="row">
+              <button type="button" id="center-pet">Center pet</button>
+              <button type="button" id="reset-box">Reset size &amp; angle</button>
+            </div>
+          </div>
         </fieldset>
 
         <fieldset id="appearance">
@@ -211,6 +456,14 @@
               <label for="playscene-variant">Time</label>
               <select id="playscene-variant" aria-label="Playscene time or weather"></select>
             </div>
+            <div id="playscene-fixture-row" class="field-row" hidden>
+              <label for="playscene-fixture">Props</label>
+              <select id="playscene-fixture" aria-label="Circus room props">
+                <option value="band" selected>One-Man Band</option>
+                <option value="machine">Balloon Machine</option>
+                <option value="none">None</option>
+              </select>
+            </div>
           </div>
           <div id="bg-image-controls" class="bg-image-controls" hidden>
             <div class="bg-image-row">
@@ -221,25 +474,6 @@
             <p id="bg-image-status" role="status" hidden></p>
           </div>
           <p id="bg-status" role="status"></p>
-          <div id="placement" class="placement" hidden>
-            <p class="placement-hint">Drag characters or toys on the preview to position them.</p>
-            <div class="slider-row">
-              <label for="pet-scale">Pet size</label>
-              <input id="pet-scale" type="range" min="0.5" max="4" step="0.25" value="1">
-              <output id="pet-scale-value">1×</output>
-            </div>
-            <div class="slider-row">
-              <label for="pet-x">Position X</label>
-              <input id="pet-x" type="range" min="-400" max="400" step="1" value="0">
-              <output id="pet-x-value">0 px</output>
-            </div>
-            <div class="slider-row">
-              <label for="pet-y">Position Y</label>
-              <input id="pet-y" type="range" min="-250" max="250" step="1" value="0">
-              <output id="pet-y-value">0 px</output>
-            </div>
-            <button type="button" id="center-pet">Center pet</button>
-          </div>
           <div id="scale-row" class="field-row">
             <span class="field-label" id="scale-label">Scale</span>
             <div class="radios" id="scale" role="radiogroup" aria-labelledby="scale-label">
@@ -276,10 +510,12 @@
           <canvas id="canvas" hidden></canvas>
         </div>
         <div id="playback" class="playback" hidden>
+          <span id="playback-pet" class="playback-pet" hidden></span>
           <button type="button" id="toggle-play">Pause</button>
           <button type="button" id="prev-frame" aria-label="Previous frame">◀</button>
           <span id="frame-counter">Frame 1 / 1</span>
           <button type="button" id="next-frame" aria-label="Next frame">▶</button>
+          <button type="button" id="toggle-play-all" hidden>Pause all</button>
         </div>
         <p id="notice" role="status" hidden></p>
       </section>
@@ -292,18 +528,18 @@
         <div class="radios" id="format" role="radiogroup" aria-labelledby="format-label">
           <label><input type="radio" name="format" value="gif" checked> GIF (animated)</label>
           <label><input type="radio" name="format" value="png"> PNG (still)</label>
-          <label><input type="radio" name="format" value="jxl"> JPEG XL (.jxl, still)</label>
+          <label><input type="radio" name="format" value="jxl"> JPEG XL (still)</label>
         </div>
       </div>
-      <p id="export-hint">Save the animation as an animated GIF. Nothing leaves your device.</p>
+      <p id="export-hint" hidden></p>
       <div class="row">
         <button type="button" id="download" disabled>Download GIF</button>
         <output id="export-status" role="status"></output>
       </div>
       <details>
-        <summary>About Petz Image Maker</summary>
-        <p>Your .pet, .baby, .ini and .toy files, family trees, hex files and custom pictures stay on your device. Only the finished image is saved when you download.</p>
-        <p>Babyz outfits are included for Babyz characters. Petz clothes and sound are not included.</p>
+        <summary>About Image Maker</summary>
+        <p>Uploaded .pet, .baby, .ini, .toy and .clo files, hex files and pictures stay in your browser.</p>
+        <p>Image Maker doesn’t include sound.</p>
       </details>
     </section>
 
