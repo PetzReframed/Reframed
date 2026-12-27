@@ -1331,4 +1331,241 @@ test("3D ballz toys render bundled v15 and uploaded PE32 v14 models across clips
   assert.equal(swayRender.cycles, 5);
   assert.ok(swayRender.shots.every(shot => shot.width > 8 && shot.height > 8 && shot.rgba.some(v => v > 0)));
   assert.equal(uploaded3d.lastRender, swayRender);
+
+  // Per-item palettes recolor 3D toy Ballz and Addballz independently, and recolor 2D sprite toys.
+  assert.equal(uploaded3d.supportsItemPalette, true);
+  assert.equal(uploaded3d.supportsAddballzPalette, true);
+  const neonPalette = palette.map((_, idx) => (idx >= 10 && idx < 190 ? "#00eecc" : palette[idx]));
+  const goldPalette = palette.map((_, idx) => (idx >= 10 && idx < 190 ? "#ffbb11" : palette[idx]));
+  const base3dShot = (await uploaded3d.render({ clip: 0, start: 0, end: 1, view: "front" })).shots[0];
+  const neon3dShot = (await uploaded3d.render({
+    clip: 0,
+    start: 0,
+    end: 1,
+    view: "front",
+    itemPaletteId: "pal:neon",
+    itemPaletteHex: neonPalette,
+  })).shots[0];
+  const split3dShot = (await uploaded3d.render({
+    clip: 0,
+    start: 0,
+    end: 1,
+    view: "front",
+    itemPaletteId: "pal:neon",
+    itemPaletteHex: neonPalette,
+    addballzPaletteKey: "pal:gold",
+    addballzPaletteHex: goldPalette,
+  })).shots[0];
+  const sameRgba = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+  assert.equal(sameRgba(base3dShot.rgba, neon3dShot.rgba), false, "3D toy item palette must recolor base and added balls");
+  assert.equal(sameRgba(neon3dShot.rgba, split3dShot.rgba), false, "3D toy Addballz palette must recolor [Add Ball] separately from base Ballz");
+});
+
+test("renderPreparedClip supports fine 1/256-turn actorRotation (including tilt), 3-axis headRotation in non-Portrait views, gaze modes, and fine eyelids", async () => {
+  const palette = makeTestPalette();
+  const furBmp = buildBmp8(16, 16, palette, (x, y) => 10 + ((x + y) % 8));
+  const breedModuleBytes = buildSyntheticPe32([{ type: "BMP", name: "FUR1", bytes: furBmp }]);
+
+  const sizes = new Array(67).fill(14);
+  sizes[3] = 34;
+  sizes[6] = 36;
+  sizes[24] = 38;
+  sizes[15] = 22;
+  sizes[16] = 22;
+  sizes[32] = 10;
+  sizes[33] = 10;
+
+  // Coherent 3D cat pose with head pivot 24, eyeballs 15/16 on the front of the head, and irises 32/33 directly in front of them.
+  const pose = Array.from({ length: 67 }, (_, idx) => {
+    if (idx === 3) return [0, 12, 26];
+    if (idx === 6) return [0, 8, 0];
+    if (idx === 24) return [0, -14, -22];
+    if (idx === 25) return [-14, -30, -20];
+    if (idx === 26) return [14, -30, -20];
+    if (idx === 15) return [-9, -14, -36];
+    if (idx === 16) return [9, -14, -36];
+    if (idx === 32) return [-9, -14, -42];
+    if (idx === 33) return [9, -14, -42];
+    return [(idx % 5) * 4 - 8, 22 + (idx % 3) * 4, ((idx % 4) - 1) * 6];
+  });
+
+  const { bhd: catBhd, bdtByClip: catBdts } = buildBallzBhdAndBdts({
+    version: 15,
+    ballCount: 67,
+    sizes,
+    groups: [[{ points: pose }]],
+  });
+
+  const ballRows = Array.from({ length: 67 }, (_, idx) => {
+    if (idx === 15 || idx === 16) return "245 244 0 0 2 0 -1 -1";
+    if (idx === 32 || idx === 33) return "10 244 0 0 -1 0 -1 -1";
+    if (idx === 24 || idx === 25 || idx === 26) return "45 244 0 0 2 0 -1 0";
+    return "35 244 0 0 2 0 -1 0";
+  }).join("\r\n");
+
+  const lnzBytes = asciiBytes([
+    "[Species]",
+    "1",
+    "[Default Scales]",
+    "220",
+    "220",
+    "[Eyes]",
+    "15 16",
+    "32 33",
+    "[256 Eyelid Color]",
+    "85 0",
+    "[Key Balls]",
+    "24",
+    "6",
+    "24",
+    "25",
+    "26",
+    "15",
+    "16",
+    "32",
+    "33",
+    "[Ballz Info]",
+    ballRows,
+    "[Linez]",
+    "3 6 0 -1 244 244 100 100",
+    "6 24 0 -1 244 244 100 100",
+    "",
+  ].join("\r\n"));
+
+  const libraryMap = new Map([
+    ["BHD:CAT", catBhd],
+    ["BDT:CAT0", catBdts.get(0)],
+    ["LNZ:CATMASTER", lnzBytes],
+  ]);
+  const models = createPreviewModels(request => ({
+    ready: true,
+    module: breedModuleBytes,
+    resources: request.resources.map(({ type, name }) => ({
+      type,
+      name,
+      bytes: type === "BMP"
+        ? [furBmp]
+        : [null, libraryMap.get(`${type.toUpperCase()}:${name.toUpperCase()}`)],
+    })),
+  }), {
+    missingTextures: "undrawn",
+    looseTextures: true,
+    loose: true,
+    defaultPalette: palette,
+  });
+
+  const appearance = {
+    species: "cat",
+    adult: new TextDecoder().decode(lnzBytes),
+    juvenile: new TextDecoder().decode(lnzBytes),
+    age: 100,
+    fatness: 50,
+    furSeed: 1,
+    headShot: {
+      source: "species",
+      frame: 0,
+      actorRotation: { yaw: 51, pitch: 0, roll: 0, tilt: 0 },
+      headRotation: [-51, 0, 0],
+      eyelids: { leftClosure: 20, rightClosure: 20, leftSlant: 10, rightSlant: 10 },
+      gaze: { mode: 2 },
+    },
+  };
+  const loaded = await models.load({
+    ...appearance,
+    breed: { id: "cat-calico", species: "cat", container: "Catz/Calico.cat" },
+    animation: 0,
+  });
+  const preparedClip = prepareBodyModel({ ...loaded.base, ...loaded.nativePasses() }, {
+    attachments: true,
+    projections: true,
+    moves: true,
+    head: true,
+    extensions: true,
+    legs: true,
+    ears: true,
+    feet: true,
+    sizes: true,
+    scales: true,
+    ageAnatomy: true,
+    age: 100,
+    fatness: 50,
+    retainUnscaledFrames: true,
+    allowInactiveProjections: true,
+  });
+
+  const renderShot = opts => renderPreparedClip({
+    preparedClip,
+    textureSources: new Map(),
+    species: "cat",
+    headShot: appearance.headShot,
+    furSeed: 1,
+    options: { raw: true, view: "front", motion: "still", blink: false, ...opts },
+  }).shots[0];
+
+  const samePixels = (a, b) => a.width === b.width && a.height === b.height && a.rgba.every((v, i) => v === b.rgba[i]);
+
+  // Exact 1/256-turn pose record: yaw=-58, pitch=0, roll=-7, tilt=0, headRotation=[50,0,0], gaze={mode:2}, eyelids={45,45,40,40}.
+  const exactPoseShot = renderShot({
+    yaw: -58,
+    pitch: 0,
+    roll: -7,
+    tilt: 0,
+    headRotation: [50, 0, 0],
+    gaze: { mode: 2 },
+    expression: "custom",
+    eyelids: { leftClosure: 45, rightClosure: 45, leftSlant: 40, rightSlant: 40 },
+  });
+  assert.ok(exactPoseShot.width > 20 && exactPoseShot.height > 20);
+
+  // 1. Head rotation [50, 0, 0] turns the head in non-Portrait ("front") view relative to [0, 0, 0].
+  const noHeadTurnShot = renderShot({
+    yaw: -58,
+    pitch: 0,
+    roll: -7,
+    tilt: 0,
+    headRotation: [0, 0, 0],
+    gaze: { mode: 2 },
+    expression: "custom",
+    eyelids: { leftClosure: 45, rightClosure: 45, leftSlant: 40, rightSlant: 40 },
+  });
+  assert.equal(samePixels(exactPoseShot, noHeadTurnShot), false, "headRotation must apply in non-Portrait views");
+
+  // 2. Actor tilt (4th rotation axis) alters projection relative to tilt: 0.
+  const tiltedShot = renderShot({
+    yaw: -58,
+    pitch: 0,
+    roll: -7,
+    tilt: 36,
+    headRotation: [50, 0, 0],
+    gaze: { mode: 2 },
+    expression: "custom",
+    eyelids: { leftClosure: 45, rightClosure: 45, leftSlant: 40, rightSlant: 40 },
+  });
+  assert.equal(samePixels(exactPoseShot, tiltedShot), false, "actorRotation.tilt must alter 3D projection");
+
+  // 3. Gaze mode 1 custom offset shifts iris placement relative to mode 2 look-at-camera.
+  const customGazeShot = renderShot({
+    yaw: -58,
+    pitch: 0,
+    roll: -7,
+    tilt: 0,
+    headRotation: [50, 0, 0],
+    gaze: { mode: 1, x: 24, y: -16 },
+    expression: "custom",
+    eyelids: { leftClosure: 0, rightClosure: 0, leftSlant: 0, rightSlant: 0 },
+  });
+  const cameraGazeShot = renderShot({
+    yaw: -58,
+    pitch: 0,
+    roll: -7,
+    tilt: 0,
+    headRotation: [50, 0, 0],
+    gaze: { mode: 2 },
+    expression: "custom",
+    eyelids: { leftClosure: 0, rightClosure: 0, leftSlant: 0, rightSlant: 0 },
+  });
+  assert.equal(samePixels(customGazeShot, cameraGazeShot), false, "gaze mode 1 X/Y offset must shift iris pixels");
+
+  // 4. Fine eyelids (closure 45 + slant 40) draw eyelid pixels distinct from open unslanted eyelids.
+  assert.equal(samePixels(exactPoseShot, cameraGazeShot), false, "custom fine eyelids closure and slant must draw onto eyeballs");
 });

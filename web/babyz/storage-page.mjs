@@ -1195,7 +1195,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       progressCard?.update(development);
     }
     return {flushProgress, currentFile, visitRecord, renameRecord, stop() {
-      stoppedPlace = place();
+      stoppedPlace ??= place();
       kept = false;
       doc.defaultView?.removeEventListener?.("pagehide", saveOnHide);
     }};
@@ -1235,6 +1235,9 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     } catch {
       // The household is safe. Start fresh clocks if the tab cannot pass them on.
     }
+    playmates?.stop();
+    kept = false;
+    doc.defaultView?.removeEventListener?.("pagehide", saveOnHide);
     reload();
   }
   const backUp = doc.getElementById("babyz-back-up"), restore = doc.getElementById("babyz-restore");

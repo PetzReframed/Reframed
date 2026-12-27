@@ -1390,3 +1390,63 @@ test("Babyz characters expose Body & look defaults and respond to age, weight, b
     adapter.dispose();
   }
 });
+
+test("Babyz characters draw both left and right eyeballs and irises symmetrically across front and portrait views", async () => {
+  const env = await ensureSyntheticBabyzEnvironment();
+  const { fetch } = env.createFakeFetch();
+  const adapter = createBabyzAdapter({ fetch });
+  try {
+    const baby = await adapter.addStockBaby(50, { babyId: "AB", seed: 1 });
+    const front = await baby.render({ clip: 0, view: "front", expression: "wide", blink: false });
+    const shot = front.shots[0];
+    const midX = Math.floor(shot.width / 2);
+
+    let leftEyeWhite = 0;
+    let rightEyeWhite = 0;
+    let leftIrisGreen = 0;
+    let rightIrisGreen = 0;
+    for (let y = 0; y < shot.height; y++) {
+      for (let x = 0; x < shot.width; x++) {
+        const at = (y * shot.width + x) * 4;
+        if (shot.rgba[at + 3] !== 255) continue;
+        const r = shot.rgba[at];
+        const g = shot.rgba[at + 1];
+        const b = shot.rgba[at + 2];
+        // Eyeball white (palette index 15 -> RGB 255, 255, 255; diaper is in lower half y > shot.height / 2)
+        if (y < Math.floor(shot.height * 0.55) && r === 255 && g === 255 && b === 255) {
+          if (x < midX) leftEyeWhite++;
+          else rightEyeWhite++;
+        }
+        // Seed 1 iris ring outline (palette index 16 -> RGB 40, 140, 80)
+        if (r === 40 && g === 140 && b === 80) {
+          if (x < midX) leftIrisGreen++;
+          else rightIrisGreen++;
+        }
+      }
+    }
+
+    assert.ok(leftEyeWhite >= 10, `Expected viewer-left eye white pixels >= 10, got ${leftEyeWhite}`);
+    assert.ok(rightEyeWhite >= 10, `Expected viewer-right eye white pixels >= 10, got ${rightEyeWhite}`);
+    assert.ok(leftIrisGreen >= 4, `Expected viewer-left iris pixels >= 4, got ${leftIrisGreen}`);
+    assert.ok(rightIrisGreen >= 4, `Expected viewer-right iris pixels >= 4, got ${rightIrisGreen}`);
+
+    const portrait = await baby.render({ clip: 0, view: "portrait", blink: false });
+    const pShot = portrait.shots[0];
+    const pMidX = Math.floor(pShot.width / 2);
+    let portraitLeftIris = 0;
+    let portraitRightIris = 0;
+    for (let y = 0; y < Math.floor(pShot.height * 0.6); y++) {
+      for (let x = 0; x < pShot.width; x++) {
+        const at = (y * pShot.width + x) * 4;
+        if (pShot.rgba[at + 3] === 255 && pShot.rgba[at] === 40 && pShot.rgba[at + 1] === 140 && pShot.rgba[at + 2] === 80) {
+          if (x < pMidX) portraitLeftIris++;
+          else portraitRightIris++;
+        }
+      }
+    }
+    assert.ok(portraitLeftIris > 0 && portraitRightIris > 0,
+      `Expected both irises visible in portrait view (got left=${portraitLeftIris}, right=${portraitRightIris})`);
+  } finally {
+    adapter.dispose();
+  }
+});

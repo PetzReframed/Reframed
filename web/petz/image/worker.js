@@ -9,6 +9,7 @@ import { HexFileError } from "../player/hex.js";
 import { encodeAnimatedGif } from "../../shared/animated-gif.js";
 import { isBabyzSaveBytes } from "./babyz-actors.js";
 import { isOddballzSaveBytes } from "./oddballz-actors.js";
+import { PALETTE_FILE_LIMITS, PaletteFileError } from "./paint-palettes.js";
 import { isPetzToyBytes } from "./petz-catalog.js";
 import { IMAGE_LIMITS } from "./presets.js";
 import { createImageWorkspace, gifAppearance } from "./render.js";
@@ -67,6 +68,10 @@ function serializePetReady(id, petId, session) {
     supportsBody: Boolean(session.supportsBody),
     bodyFeatures: session.bodyFeatures ?? null,
     bodyDefaults: session.bodyDefaults ?? null,
+    supportsPaint: Boolean(session.supportsPaint),
+    paintConfig: session.paintConfig ?? null,
+    supportsItemPalette: Boolean(session.supportsItemPalette),
+    supportsAddballzPalette: Boolean(session.supportsAddballzPalette),
     equippedClothes: session.equippedClothes ?? "",
     name: session.name,
     species: session.species,
@@ -182,6 +187,37 @@ async function handleAddCloth(id, { file }) {
   }
 }
 
+async function handleAddPalette(id, { file, bytes: rawBytes, fileName, source = "upload" }) {
+  try {
+    let bytes = rawBytes;
+    let name = fileName;
+    if (file instanceof File) {
+      if (!file.size || file.size > PALETTE_FILE_LIMITS.fileBytes) {
+        throw RangeError("Choose an 8-bit 256-color BMP palette no larger than 8 MB.");
+      }
+      bytes = new Uint8Array(await file.arrayBuffer());
+      name = file.name;
+    }
+    if (!(bytes instanceof Uint8Array) || !bytes.length) {
+      throw RangeError("Choose an 8-bit 256-color BMP palette.");
+    }
+    const item = workspace.addCustomPalette(bytes, name, { source });
+    postMessage({
+      type: "customPaletteAdded",
+      id,
+      item,
+      palettes: workspace.listPalettes(),
+      silent: source === "localFiles",
+    });
+  } catch (error) {
+    if (source === "localFiles") return;
+    const message = error instanceof PaletteFileError
+      ? "Use an uncompressed 8-bit Windows BMP with all 256 colors."
+      : (error?.message || "Couldn’t open this palette file. Use a 256-color .bmp palette.");
+    postMessage({ type: "customPaletteError", id, message });
+  }
+}
+
 self.onmessage = async ({ data }) => {
   const { type, id, petId } = data ?? {};
   try {
@@ -204,6 +240,25 @@ self.onmessage = async ({ data }) => {
       }, { once: true });
       port1.start();
       postMessage({ type: "clothRequest", id, port: port2 }, [port2]);
+      return;
+    }
+
+    if (type === "addCustomPalette") {
+      if (data.bytes instanceof Uint8Array) {
+        await handleAddPalette(id, {
+          bytes: data.bytes,
+          fileName: data.fileName ?? "",
+          source: data.source ?? "localFiles",
+        });
+        return;
+      }
+      const { port1, port2 } = new MessageChannel();
+      port1.addEventListener("message", ({ data: payload }) => {
+        port1.close();
+        handleAddPalette(id, payload ?? {});
+      }, { once: true });
+      port1.start();
+      postMessage({ type: "paletteRequest", id, port: port2 }, [port2]);
       return;
     }
 

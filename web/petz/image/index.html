@@ -115,7 +115,8 @@
           </div>
           <div class="cloth-upload-row">
             <label class="button">Add .clo…<input id="cloth-upload" type="file" accept=".clo" multiple></label>
-            <span id="cloth-status">Session clothes</span>
+            <label class="button">Add palette…<input id="cloth-palette-upload" type="file" accept=".bmp" multiple></label>
+            <span id="cloth-status">Session clothes &amp; palettes</span>
           </div>
           <div class="cloth-filters">
             <select id="cloth-category" aria-label="Clothing category">
@@ -134,6 +135,28 @@
           </div>
           <p id="clothes-catalog-status" role="status" hidden></p>
           <div id="cloth-list" class="cloth-list" role="listbox" aria-label="Clothing items"></div>
+        </details>
+        <details id="item-palette" class="drawer" hidden>
+          <summary>Item palette <span id="item-palette-scope">Default</span></summary>
+          <div class="drawer-body">
+            <div class="cloth-upload-row">
+              <label class="button">Add palette…<input id="toy-palette-upload" type="file" accept=".bmp" multiple></label>
+              <span id="toy-palette-status">256-color BMP</span>
+            </div>
+            <div class="field-row">
+              <label for="toy-palette-select">Palette</label>
+              <select id="toy-palette-select">
+                <option value="" selected>Default</option>
+              </select>
+            </div>
+            <div id="toy-addballz-row" class="field-row" hidden>
+              <label for="toy-addballz-select">Addballz</label>
+              <select id="toy-addballz-select">
+                <option value=":same" selected>Same as Ballz</option>
+                <option value="">Default</option>
+              </select>
+            </div>
+          </div>
         </details>
 
         <fieldset id="body-look" disabled>
@@ -184,6 +207,25 @@
           <button type="button" id="reset-body" disabled>Reset body</button>
         </fieldset>
 
+        <details id="body-paint" class="drawer" hidden>
+          <summary>Body paint <span id="body-paint-scope">Default coat</span></summary>
+          <div class="drawer-body">
+            <div class="paint-part-row paint-all-row">
+              <label class="paint-part-label" for="paint-all-select">All parts</label>
+              <canvas id="paint-all-swatch" class="paint-swatch" width="30" height="14" aria-hidden="true"></canvas>
+              <select id="paint-all-select"></select>
+              <input id="paint-all-custom" type="color" value="#3388ff" aria-label="Custom color for all parts" hidden>
+            </div>
+            <div id="paint-parts-list" class="paint-parts-list"></div>
+            <label id="paint-shift-row" class="check-row" hidden>
+              <input type="checkbox" id="paint-shift"> Alternate pattern orientation
+            </label>
+            <div class="row">
+              <button type="button" id="reset-paint" disabled>Reset paint</button>
+            </div>
+          </div>
+        </details>
+
         <fieldset id="animation" disabled>
           <legend>Animation</legend>
           <div class="mode-row">
@@ -232,6 +274,14 @@
             </div>
             <details id="angles">
               <summary>Fine angles</summary>
+              <div class="field-row angle-units-row">
+                <label for="angle-units">Units</label>
+                <select id="angle-units">
+                  <option value="deg" selected>Degrees (°)</option>
+                  <option value="turn256">1/256 turn (-128..128)</option>
+                </select>
+              </div>
+              <div class="angle-group-title">Body rotation</div>
               <div class="slider-grid">
                 <label for="yaw">Turn</label>
                 <input id="yaw" type="range" min="-180" max="180" step="1" value="72">
@@ -242,6 +292,21 @@
                 <label for="roll">Roll</label>
                 <input id="roll" type="range" min="-180" max="180" step="1" value="0">
                 <output id="roll-value">0°</output>
+                <label for="tilt">Tilt</label>
+                <input id="tilt" type="range" min="-180" max="180" step="1" value="0">
+                <output id="tilt-value">0°</output>
+              </div>
+              <div class="angle-group-title">Head rotation</div>
+              <div class="slider-grid head-angle-grid">
+                <label for="head-yaw">Turn</label>
+                <input id="head-yaw" type="range" min="-180" max="180" step="1" value="0">
+                <output id="head-yaw-value">0°</output>
+                <label for="head-pitch">Pitch</label>
+                <input id="head-pitch" type="range" min="-180" max="180" step="1" value="0">
+                <output id="head-pitch-value">0°</output>
+                <label for="head-roll">Roll</label>
+                <input id="head-roll" type="range" min="-180" max="180" step="1" value="0">
+                <output id="head-roll-value">0°</output>
               </div>
               <button type="button" id="reset-angles">Reset angles</button>
             </details>
@@ -256,9 +321,55 @@
                 <option value="mean">Mean</option>
                 <option value="tired">Tired</option>
                 <option value="closed">Closed</option>
+                <option value="custom">Custom eyelids</option>
               </select>
             </div>
+            <div class="field-row">
+              <label for="gaze-mode">Gaze</label>
+              <select id="gaze-mode">
+                <option value="default" selected>Default</option>
+                <option value="2">Look at camera (mode 2)</option>
+                <option value="0">Animation (mode 0)</option>
+                <option value="1">Custom offset (mode 1)</option>
+              </select>
+            </div>
+            <div id="gaze-offset-grid" class="slider-grid" hidden>
+              <label for="gaze-x">Gaze X</label>
+              <input id="gaze-x" type="range" min="-32" max="32" step="1" value="0">
+              <output id="gaze-x-value">0</output>
+              <label for="gaze-y">Gaze Y</label>
+              <input id="gaze-y" type="range" min="-32" max="32" step="1" value="0">
+              <output id="gaze-y-value">0</output>
+            </div>
+            <details id="fine-eyelids">
+              <summary>Fine eyelids</summary>
+              <div class="slider-grid body-grid">
+                <label for="lid-left-closure">Left lid</label>
+                <input id="lid-left-closure" type="range" min="0" max="100" step="1" value="20">
+                <output id="lid-left-closure-value">20%</output>
+                <label for="lid-right-closure">Right lid</label>
+                <input id="lid-right-closure" type="range" min="0" max="100" step="1" value="20">
+                <output id="lid-right-closure-value">20%</output>
+                <label for="lid-left-slant">Left slant</label>
+                <input id="lid-left-slant" type="range" min="-128" max="128" step="1" value="10">
+                <output id="lid-left-slant-value">10</output>
+                <label for="lid-right-slant">Right slant</label>
+                <input id="lid-right-slant" type="range" min="-128" max="128" step="1" value="10">
+                <output id="lid-right-slant-value">10</output>
+              </div>
+            </details>
             <label><input type="checkbox" id="blink" checked> Blink</label>
+            <details id="pose-json-panel">
+              <summary>Pose JSON</summary>
+              <div class="pose-json-body">
+                <textarea id="pose-json" rows="6" spellcheck="false" aria-label="Pose JSON" placeholder="Paste or copy native 1/256-turn pose JSON…"></textarea>
+                <div class="row">
+                  <button type="button" id="apply-pose-json">Apply pose</button>
+                  <button type="button" id="copy-pose-json">Copy pose</button>
+                </div>
+                <p id="pose-json-status" role="status" hidden></p>
+              </div>
+            </details>
           </div>
           <div id="placement" class="placement" hidden>
             <p id="placement-hint" class="placement-hint">Drag handles on the preview to resize, stretch or rotate.</p>

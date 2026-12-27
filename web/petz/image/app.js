@@ -18,10 +18,18 @@ import {
   attachPngProvenance,
   embedPixelWatermarkRgba,
 } from "../../shared/image-provenance.js";
+import { eyelidExpressionTargets } from "../eyelids.js";
 import { toggleWornGarment } from "./clothes.js";
+import {
+  packToyPaint,
+  parseHexRgbTuple,
+  rgbToHex,
+} from "./paint-palettes.js";
+import { toyPaintRamp } from "../toy-paint-color.js";
 import {
   BABYZ_PLAYSCENES,
   IMAGE_LIMITS,
+  NEUTRAL_EYES,
   ODDBALLZ_PLAYSCENES,
   PETZ4_PLAYSCENES,
   PETZ5_PLAYSCENES,
@@ -124,15 +132,42 @@ const inPlace = byId("in-place");
 
 const viewSelect = byId("view");
 const motionSelect = byId("motion");
+const angleUnitsSelect = byId("angle-units");
 const yawInput = byId("yaw");
 const pitchInput = byId("pitch");
 const rollInput = byId("roll");
+const tiltInput = byId("tilt");
 const yawValue = byId("yaw-value");
 const pitchValue = byId("pitch-value");
 const rollValue = byId("roll-value");
+const tiltValue = byId("tilt-value");
+const headYawInput = byId("head-yaw");
+const headPitchInput = byId("head-pitch");
+const headRollInput = byId("head-roll");
+const headYawValue = byId("head-yaw-value");
+const headPitchValue = byId("head-pitch-value");
+const headRollValue = byId("head-roll-value");
 const resetAngles = byId("reset-angles");
 const expressionSelect = byId("expression");
+const gazeModeSelect = byId("gaze-mode");
+const gazeOffsetGrid = byId("gaze-offset-grid");
+const gazeXInput = byId("gaze-x");
+const gazeYInput = byId("gaze-y");
+const gazeXValue = byId("gaze-x-value");
+const gazeYValue = byId("gaze-y-value");
+const lidLeftClosureInput = byId("lid-left-closure");
+const lidRightClosureInput = byId("lid-right-closure");
+const lidLeftSlantInput = byId("lid-left-slant");
+const lidRightSlantInput = byId("lid-right-slant");
+const lidLeftClosureValue = byId("lid-left-closure-value");
+const lidRightClosureValue = byId("lid-right-closure-value");
+const lidLeftSlantValue = byId("lid-left-slant-value");
+const lidRightSlantValue = byId("lid-right-slant-value");
 const blinkCheck = byId("blink");
+const poseJsonInput = byId("pose-json");
+const applyPoseJsonBtn = byId("apply-pose-json");
+const copyPoseJsonBtn = byId("copy-pose-json");
+const poseJsonStatus = byId("pose-json-status");
 
 const backgroundSelect = byId("background");
 const bgColor = byId("bg-color");
@@ -201,11 +236,30 @@ const wornClothesBar = byId("worn-clothes-bar");
 const wornClothesEl = byId("worn-clothes");
 const clearClothesBtn = byId("clear-clothes");
 const clothUploadInput = byId("cloth-upload");
+const clothPaletteUploadInput = byId("cloth-palette-upload");
 const clothStatus = byId("cloth-status");
 const clothCategorySelect = byId("cloth-category");
 const clothSearchInput = byId("cloth-search");
 const clothesCatalogStatus = byId("clothes-catalog-status");
 const clothListEl = byId("cloth-list");
+
+const itemPaletteDetails = byId("item-palette");
+const itemPaletteScope = byId("item-palette-scope");
+const toyPaletteUploadInput = byId("toy-palette-upload");
+const toyPaletteStatus = byId("toy-palette-status");
+const toyPaletteSelect = byId("toy-palette-select");
+const toyAddballzRow = byId("toy-addballz-row");
+const toyAddballzSelect = byId("toy-addballz-select");
+
+const bodyPaintDetails = byId("body-paint");
+const bodyPaintScope = byId("body-paint-scope");
+const paintAllSwatch = byId("paint-all-swatch");
+const paintAllSelect = byId("paint-all-select");
+const paintAllCustom = byId("paint-all-custom");
+const paintPartsList = byId("paint-parts-list");
+const paintShiftRow = byId("paint-shift-row");
+const paintShiftInput = byId("paint-shift");
+const resetPaintButton = byId("reset-paint");
 
 const VARIANT_LABELS = { day: "Day", night: "Night", rain: "Rain" };
 const GAME_LABELS = { petz: "Petz", oddballz: "Oddballz", babyz: "Babyz" };
@@ -225,6 +279,7 @@ let nextPetId = 1;
 let activePetId = null;
 const pendingPortPayloads = new Map();
 const pendingClothPayloads = new Map();
+const pendingPalettePayloads = new Map();
 
 let workerRenderBusy = false;
 let inFlightRenderId = 0;
@@ -233,6 +288,9 @@ let stockClothes = null;
 let loadingClothesCatalog = false;
 const customClothes = [];
 const clothesById = new Map();
+let sessionPalettes = [];
+let localPalettesLoaded = false;
+let activePaletteStatusTarget = "cloth";
 
 let bgImage = null;
 let wallpapers = null;
@@ -890,10 +948,15 @@ function syncClothesUi() {
 
   wornClothesBar.hidden = !entry || !worn.length;
   if (entry && worn.length) {
+    ensureLocalStorePalettes();
     wornClothesEl.replaceChildren(...worn.map(id => {
       const item = clothesById.get(id);
-      const chip = document.createElement("span");
-      chip.className = "worn-chip";
+      const card = document.createElement("div");
+      card.className = "worn-item-card";
+      card.dataset.wornClothId = id;
+
+      const head = document.createElement("div");
+      head.className = "worn-item-head";
       const label = document.createElement("span");
       label.textContent = item?.name ?? id;
       const remove = document.createElement("button");
@@ -901,8 +964,43 @@ function syncClothesUi() {
       remove.textContent = "×";
       remove.setAttribute("aria-label", `Take off ${label.textContent}`);
       remove.onclick = () => togglePetCloth(entry, id);
-      chip.append(label, remove);
-      return chip;
+      head.append(label, remove);
+
+      const palettesRow = document.createElement("div");
+      palettesRow.className = "worn-item-palettes";
+      const current = entry.clothPalettes?.[id] ?? { palette: "", addballz: ":same" };
+
+      const palWrap = document.createElement("label");
+      palWrap.textContent = "Palette";
+      const palSelect = document.createElement("select");
+      palSelect.dataset.clothPalette = id;
+      palSelect.setAttribute("aria-label", `Palette for ${label.textContent}`);
+      populateItemPaletteSelect(palSelect, current.palette ?? "", false);
+      palSelect.onchange = () => {
+        entry.clothPalettes ??= {};
+        const prev = entry.clothPalettes[id] ?? { palette: "", addballz: ":same" };
+        entry.clothPalettes[id] = { ...prev, palette: palSelect.value };
+        requestPetRender(entry, 0);
+      };
+      palWrap.append(palSelect);
+
+      const addWrap = document.createElement("label");
+      addWrap.textContent = "Addballz";
+      const addSelect = document.createElement("select");
+      addSelect.dataset.clothAddballz = id;
+      addSelect.setAttribute("aria-label", `Addballz palette for ${label.textContent}`);
+      populateItemPaletteSelect(addSelect, current.addballz ?? ":same", true);
+      addSelect.onchange = () => {
+        entry.clothPalettes ??= {};
+        const prev = entry.clothPalettes[id] ?? { palette: "", addballz: ":same" };
+        entry.clothPalettes[id] = { ...prev, addballz: addSelect.value };
+        requestPetRender(entry, 0);
+      };
+      addWrap.append(addSelect);
+
+      palettesRow.append(palWrap, addWrap);
+      card.append(head, palettesRow);
+      return card;
     }));
   }
 
@@ -956,6 +1054,331 @@ function syncClothesUi() {
   }));
 }
 
+function populateItemPaletteSelect(selectEl, selectedValue, isAddballz = false) {
+  const opts = [];
+  if (isAddballz) opts.push(new Option("Same as Ballz", ":same"));
+  opts.push(new Option("Default", ""));
+  let found = selectedValue === "" || (isAddballz && selectedValue === ":same");
+  for (const pal of sessionPalettes) {
+    opts.push(new Option(pal.name, pal.id));
+    if (pal.id === selectedValue) found = true;
+  }
+  if (!found && selectedValue) {
+    opts.push(new Option(selectedValue, selectedValue));
+  }
+  selectEl.replaceChildren(...opts);
+  selectEl.value = selectedValue;
+}
+
+function setPaletteUploadStatus(text, isError = false, target = activePaletteStatusTarget) {
+  const el = target === "toy" ? toyPaletteStatus : clothStatus;
+  if (!el) return;
+  el.textContent = text;
+  el.classList.toggle("error", isError);
+}
+
+function uploadPaletteFiles(fileList, target = "cloth") {
+  const files = [...(fileList ?? [])].filter(Boolean);
+  if (!files.length) return;
+  activePaletteStatusTarget = target;
+  for (const file of files) {
+    if (!/\.bmp$/i.test(file.name)) {
+      setPaletteUploadStatus("Choose a 256-color .bmp palette file.", true, target);
+      continue;
+    }
+    setPaletteUploadStatus(`Loading ${file.name}…`, false, target);
+    const id = ++requestSeq;
+    pendingPalettePayloads.set(id, { file });
+    ensureWorker().postMessage({ type: "addCustomPalette", id });
+  }
+}
+
+function ensureLocalStorePalettes() {
+  if (localPalettesLoaded) return;
+  localPalettesLoaded = true;
+  let hasStored = false;
+  try {
+    hasStored =
+      localStorage.getItem("petz-local-files.active") !== null ||
+      localStorage.getItem("petz-custom-breeds.active") !== null;
+  } catch {
+    hasStored = false;
+  }
+  if (!hasStored) return;
+  void (async () => {
+    let store = null;
+    try {
+      const { openBrowserLocalFilesStore } = await import("../browser-local-files-store.js");
+      store = await openBrowserLocalFilesStore();
+      const { files } = await store.loadFiles({ folders: ["palettes"] });
+      for (const row of files ?? []) {
+        if (!(row?.bytes instanceof Uint8Array)) continue;
+        const copy = row.bytes.slice();
+        ensureWorker().postMessage(
+          {
+            type: "addCustomPalette",
+            id: ++requestSeq,
+            fileName: row.name,
+            source: "localFiles",
+            bytes: copy,
+          },
+          [copy.buffer],
+        );
+      }
+    } catch {
+      // Ignore unavailable IndexedDB or empty Local Files palette folders.
+    } finally {
+      try { store?.close?.(); } catch {}
+    }
+  })();
+}
+
+function syncItemPaletteControls(entry) {
+  const showToyPalette = Boolean(entry?.sessionInfo?.supportsItemPalette);
+  itemPaletteDetails.hidden = !showToyPalette;
+  if (!showToyPalette) return;
+  ensureLocalStorePalettes();
+  const state = entry.itemPalette ?? { palette: "", addballz: ":same" };
+  const activeName = sessionPalettes.find(p => p.id === state.palette)?.name ?? "";
+  const addName = state.addballz && state.addballz !== ":same"
+    ? (sessionPalettes.find(p => p.id === state.addballz)?.name ?? "Default")
+    : "";
+  itemPaletteScope.textContent = activeName
+    ? (addName ? `${activeName} / ${addName}` : activeName)
+    : (addName ? `Default / ${addName}` : "Default");
+
+  populateItemPaletteSelect(toyPaletteSelect, state.palette ?? "", false);
+  const showAddballz = Boolean(entry.sessionInfo.supportsAddballzPalette);
+  toyAddballzRow.hidden = !showAddballz;
+  if (showAddballz) {
+    populateItemPaletteSelect(toyAddballzSelect, state.addballz ?? ":same", true);
+  }
+}
+
+function drawSwatchCanvas(canvasEl, kind, stopsOrHex = null) {
+  const sctx = canvasEl.getContext("2d");
+  if (!sctx) return;
+  const w = canvasEl.width;
+  const h = canvasEl.height;
+  sctx.clearRect(0, 0, w, h);
+  if (kind === "default") {
+    for (let y = 0; y < h; y += 7) {
+      for (let x = 0; x < w; x += 6) {
+        sctx.fillStyle = ((x / 6 + y / 7) & 1) ? "#dcd8c6" : "#ffffff";
+        sctx.fillRect(x, y, 6, 7);
+      }
+    }
+    return;
+  }
+  if (kind === "pattern") {
+    for (let y = 0; y < h; y += 4) {
+      for (let x = 0; x < w; x += 4) {
+        sctx.fillStyle = ((x / 4 + y / 4) & 1) ? "#3b6eb5" : "#cfe3ff";
+        sctx.fillRect(x, y, 4, 4);
+      }
+    }
+    return;
+  }
+  if (kind === "custom" && typeof stopsOrHex === "string") {
+    const rgb = parseHexRgbTuple(stopsOrHex) ?? [51, 136, 255];
+    const ramp = toyPaintRamp(packToyPaint(rgb));
+    const stepW = w / 10;
+    for (let i = 0; i < 10; i++) {
+      const at = i * 4;
+      sctx.fillStyle = rgbToHex(ramp[at + 2], ramp[at + 1], ramp[at]);
+      sctx.fillRect(Math.floor(i * stepW), 0, Math.ceil(stepW), h);
+    }
+    return;
+  }
+  if (Array.isArray(stopsOrHex) && stopsOrHex.length) {
+    const n = stopsOrHex.length;
+    const stepW = w / n;
+    for (let i = 0; i < n; i++) {
+      sctx.fillStyle = stopsOrHex[i];
+      sctx.fillRect(Math.floor(i * stepW), 0, Math.ceil(stepW), h);
+    }
+  }
+}
+
+function buildPaintSelectOptions(selectEl, config, includeDefaultLabel) {
+  const frag = document.createDocumentFragment();
+  frag.append(new Option(includeDefaultLabel, ""));
+  if (config.mode === "oddballz") {
+    const colorGroup = document.createElement("optgroup");
+    colorGroup.label = "Colors";
+    for (const ramp of config.ramps ?? []) {
+      colorGroup.append(new Option(ramp.label, String(ramp.selector)));
+    }
+    frag.append(colorGroup);
+    if (config.patterns?.length) {
+      const patGroup = document.createElement("optgroup");
+      patGroup.label = "Patterns";
+      for (const pat of config.patterns) {
+        patGroup.append(new Option(pat.label, String(pat.selector)));
+      }
+      frag.append(patGroup);
+    }
+  } else {
+    const bandGroup = document.createElement("optgroup");
+    bandGroup.label = "Paint Can colors";
+    for (const band of config.bands ?? []) {
+      bandGroup.append(new Option(band.label, String(band.band)));
+    }
+    frag.append(bandGroup);
+    if (config.supportsCustomRgb) {
+      frag.append(new Option("Custom color…", "custom"));
+    }
+  }
+  selectEl.replaceChildren(frag);
+}
+
+function updatePaintSwatchForValue(canvasEl, config, rawVal, customHex = "#3388ff") {
+  if (rawVal === "" || rawVal === null || rawVal === undefined) {
+    drawSwatchCanvas(canvasEl, "default");
+    return;
+  }
+  if (config.mode === "oddballz") {
+    const sel = Number(rawVal);
+    const ramp = (config.ramps ?? []).find(r => r.selector === sel);
+    if (ramp) drawSwatchCanvas(canvasEl, "stops", ramp.stops);
+    else drawSwatchCanvas(canvasEl, "pattern");
+    return;
+  }
+  if (rawVal === "custom" || (typeof rawVal === "string" && rawVal.startsWith("#"))) {
+    const hex = typeof rawVal === "string" && rawVal.startsWith("#") ? rawVal : customHex;
+    drawSwatchCanvas(canvasEl, "custom", hex);
+    return;
+  }
+  const bandIdx = Number(rawVal);
+  const band = (config.bands ?? []).find(b => b.band === bandIdx);
+  if (band) drawSwatchCanvas(canvasEl, "stops", band.stops);
+  else drawSwatchCanvas(canvasEl, "default");
+}
+
+function activePaintMap(entry) {
+  const mode = entry?.sessionInfo?.paintConfig?.mode;
+  entry.bodyPaint ??= { groups: {}, areas: {}, shift: false };
+  return mode === "oddballz" ? entry.bodyPaint.areas : entry.bodyPaint.groups;
+}
+
+function syncBodyPaintSummaryAndMeta(entry) {
+  const config = entry?.sessionInfo?.paintConfig;
+  if (!config) return;
+  const map = activePaintMap(entry);
+  const activeValues = Object.values(map).filter(v => v !== "" && v !== null && v !== undefined);
+  const count = activeValues.length;
+  if (count === 0) {
+    bodyPaintScope.textContent = "Default coat";
+  } else if (count >= (config.parts?.length ?? 0) && count > 1) {
+    bodyPaintScope.textContent = "All parts painted";
+  } else {
+    bodyPaintScope.textContent = `${count} ${count === 1 ? "part" : "parts"} painted`;
+  }
+  resetPaintButton.disabled = count === 0 && !entry.bodyPaint?.shift;
+
+  if (config.mode === "oddballz") {
+    const hasPattern = activeValues.some(v => Number(v) >= (config.ramps?.length ?? 16));
+    paintShiftRow.hidden = !hasPattern;
+    paintShiftInput.checked = Boolean(entry.bodyPaint?.shift);
+  } else {
+    paintShiftRow.hidden = true;
+  }
+}
+
+function syncBodyPaintControls(entry) {
+  const config = entry?.sessionInfo?.paintConfig;
+  const showPaint = Boolean(entry?.sessionInfo?.supportsPaint && config?.parts?.length);
+  bodyPaintDetails.hidden = !showPaint;
+  if (!showPaint) return;
+
+  const map = activePaintMap(entry);
+  buildPaintSelectOptions(paintAllSelect, config, "Choose color…");
+  paintAllSelect.value = "";
+  paintAllCustom.hidden = true;
+  drawSwatchCanvas(paintAllSwatch, "default");
+
+  const rows = config.parts.map(part => {
+    const row = document.createElement("div");
+    row.className = "paint-part-row";
+    row.dataset.paintPart = String(part.id);
+
+    const lbl = document.createElement("label");
+    lbl.className = "paint-part-label";
+    const selectId = `paint-part-${part.id}`;
+    lbl.htmlFor = selectId;
+    lbl.textContent = part.label;
+    lbl.title = part.label;
+
+    const swatch = document.createElement("canvas");
+    swatch.className = "paint-swatch";
+    swatch.width = 30;
+    swatch.height = 14;
+    swatch.setAttribute("aria-hidden", "true");
+
+    const select = document.createElement("select");
+    select.id = selectId;
+    select.dataset.partId = String(part.id);
+    buildPaintSelectOptions(select, config, "Default");
+
+    const colorInput = document.createElement("input");
+    colorInput.type = "color";
+    colorInput.setAttribute("aria-label", `Custom color for ${part.label}`);
+    const savedVal = map[part.id];
+    const isCustomHex = typeof savedVal === "string" && /^#[0-9a-f]{6}$/i.test(savedVal);
+    colorInput.value = isCustomHex ? savedVal : "#3388ff";
+    colorInput.hidden = !isCustomHex;
+
+    if (isCustomHex) {
+      select.value = "custom";
+    } else if (savedVal !== undefined && savedVal !== null && savedVal !== "") {
+      select.value = String(savedVal);
+    } else {
+      select.value = "";
+    }
+    updatePaintSwatchForValue(swatch, config, savedVal, colorInput.value);
+
+    select.onchange = () => {
+      const targetMap = activePaintMap(entry);
+      if (select.value === "") {
+        delete targetMap[part.id];
+        colorInput.hidden = true;
+        updatePaintSwatchForValue(swatch, config, "");
+      } else if (select.value === "custom") {
+        targetMap[part.id] = colorInput.value;
+        colorInput.hidden = false;
+        updatePaintSwatchForValue(swatch, config, colorInput.value);
+      } else {
+        targetMap[part.id] = Number(select.value);
+        colorInput.hidden = true;
+        updatePaintSwatchForValue(swatch, config, Number(select.value));
+      }
+      syncBodyPaintSummaryAndMeta(entry);
+      requestPetRender(entry, 0);
+    };
+
+    colorInput.oninput = () => {
+      const targetMap = activePaintMap(entry);
+      targetMap[part.id] = colorInput.value;
+      updatePaintSwatchForValue(swatch, config, colorInput.value);
+      syncBodyPaintSummaryAndMeta(entry);
+      requestPetRender(entry, 100);
+    };
+    colorInput.onchange = () => {
+      const targetMap = activePaintMap(entry);
+      targetMap[part.id] = colorInput.value;
+      updatePaintSwatchForValue(swatch, config, colorInput.value);
+      syncBodyPaintSummaryAndMeta(entry);
+      requestPetRender(entry, 0);
+    };
+
+    row.append(lbl, swatch, select, colorInput);
+    return row;
+  });
+
+  paintPartsList.replaceChildren(...rows);
+  syncBodyPaintSummaryAndMeta(entry);
+}
+
 function uploadClothFiles(fileList) {
   const files = [...(fileList ?? [])].filter(Boolean);
   if (!files.length) return;
@@ -973,40 +1396,155 @@ function uploadClothFiles(fileList) {
   }
 }
 
+function clampTurn256(value) {
+  return Math.max(-128, Math.min(128, Math.round(Number(value) || 0)));
+}
+
+const ANGLE_SLIDER_DEFS = [
+  [yawInput, yawValue, "yawTurn", "yaw"],
+  [pitchInput, pitchValue, "pitchTurn", "pitch"],
+  [rollInput, rollValue, "rollTurn", "roll"],
+  [tiltInput, tiltValue, "tiltTurn", "tilt"],
+  [headYawInput, headYawValue, "headYawTurn", "headYaw"],
+  [headPitchInput, headPitchValue, "headPitchTurn", "headPitch"],
+  [headRollInput, headRollValue, "headRollTurn", "headRoll"],
+];
+
+function isTurn256Units() {
+  return angleUnitsSelect.value === "turn256";
+}
+
+function syncAngleInputsFromEntry(entry) {
+  const turnMode = isTurn256Units();
+  const minStr = turnMode ? "-128" : "-180";
+  const maxStr = turnMode ? "128" : "180";
+  for (const [slider, output, turnKey, degKey] of ANGLE_SLIDER_DEFS) {
+    slider.min = minStr;
+    slider.max = maxStr;
+    const turnVal = clampTurn256(entry?.anim?.[turnKey] ?? (degKey === "yaw" ? 51 : 0));
+    const displayVal = turnMode ? turnVal : Math.max(-180, Math.min(180, turnToDegrees(turnVal)));
+    slider.value = String(displayVal);
+    output.textContent = turnMode ? String(turnVal) : `${displayVal}°`;
+  }
+}
+
 function syncAngleOutputs() {
-  yawValue.textContent = yawInput.value + "°";
-  pitchValue.textContent = pitchInput.value + "°";
-  rollValue.textContent = rollInput.value + "°";
+  const turnMode = isTurn256Units();
+  for (const [slider, output] of ANGLE_SLIDER_DEFS) {
+    output.textContent = turnMode ? slider.value : `${slider.value}°`;
+  }
+}
+
+function defaultViewTiltTurn(entry, view) {
+  const hsRot = entry?.sessionInfo?.headShot?.actorRotation ?? entry?.sessionInfo?.headShot;
+  if (view === "portrait" && hsRot && Number.isFinite(hsRot.tilt)) {
+    return clampTurn256(hsRot.tilt);
+  }
+  if (entry?.sessionInfo?.game === "oddballz" && entry?.sessionInfo?.kind === "creature") {
+    return -7;
+  }
+  return 0;
 }
 
 function applyViewPresetAngles(entry) {
   if (!entry) return;
   const view = entry.anim.view;
-  let yaw = 0, pitch = 0, roll = 0;
-  const hsRot = entry.sessionInfo?.headShot?.actorRotation ?? entry.sessionInfo?.headShot;
+  let yawTurn = 0, pitchTurn = 0, rollTurn = 0;
+  let headTurn = [0, 0, 0];
+  const hs = entry.sessionInfo?.headShot;
+  const hsRot = hs?.actorRotation ?? hs;
   if (view === "portrait" && hsRot && Number.isFinite(hsRot.yaw)) {
-    yaw = turnToDegrees(hsRot.yaw);
-    pitch = turnToDegrees(hsRot.pitch ?? 0);
-    roll = turnToDegrees(hsRot.roll ?? 0);
+    yawTurn = clampTurn256(hsRot.yaw);
+    pitchTurn = clampTurn256(hsRot.pitch ?? 0);
+    rollTurn = clampTurn256(hsRot.roll ?? 0);
+    if (Array.isArray(hs?.headRotation) && hs.headRotation.length === 3) {
+      headTurn = hs.headRotation.map(clampTurn256);
+    }
   } else if (VIEW_PRESETS[view]) {
-    yaw = turnToDegrees(VIEW_PRESETS[view].yaw);
-    pitch = turnToDegrees(VIEW_PRESETS[view].pitch);
-    roll = turnToDegrees(VIEW_PRESETS[view].roll);
+    yawTurn = clampTurn256(VIEW_PRESETS[view].yaw);
+    pitchTurn = clampTurn256(VIEW_PRESETS[view].pitch);
+    rollTurn = clampTurn256(VIEW_PRESETS[view].roll);
   }
-  entry.anim.yaw = Math.max(-180, Math.min(180, yaw));
-  entry.anim.pitch = Math.max(-180, Math.min(180, pitch));
-  entry.anim.roll = Math.max(-180, Math.min(180, roll));
+  const tiltTurn = defaultViewTiltTurn(entry, view);
+  entry.anim.yawTurn = yawTurn;
+  entry.anim.pitchTurn = pitchTurn;
+  entry.anim.rollTurn = rollTurn;
+  entry.anim.tiltTurn = tiltTurn;
+  entry.anim.yaw = Math.max(-180, Math.min(180, turnToDegrees(yawTurn)));
+  entry.anim.pitch = Math.max(-180, Math.min(180, turnToDegrees(pitchTurn)));
+  entry.anim.roll = Math.max(-180, Math.min(180, turnToDegrees(rollTurn)));
+  entry.anim.tilt = Math.max(-180, Math.min(180, turnToDegrees(tiltTurn)));
+  entry.anim.headYawTurn = headTurn[0];
+  entry.anim.headPitchTurn = headTurn[1];
+  entry.anim.headRollTurn = headTurn[2];
   entry.anim.customAngles = false;
+  entry.anim.customTilt = false;
+  entry.anim.customHead = false;
   if (entry.id === activePetId) {
-    yawInput.value = String(entry.anim.yaw);
-    pitchInput.value = String(entry.anim.pitch);
-    rollInput.value = String(entry.anim.roll);
-    syncAngleOutputs();
+    syncAngleInputsFromEntry(entry);
   }
 }
 
+function resolvePresetEyelids(entry, expression) {
+  const isPortrait = (entry?.anim?.view ?? viewSelect.value) === "portrait";
+  if (expression === "portrait") {
+    const hsLids = entry?.sessionInfo?.headShot?.eyelids;
+    if (isPortrait && hsLids) {
+      return {
+        leftClosure: Math.round(hsLids.leftClosure ?? 20),
+        rightClosure: Math.round(hsLids.rightClosure ?? 20),
+        leftSlant: Math.round(hsLids.leftSlant ?? 10),
+        rightSlant: Math.round(hsLids.rightSlant ?? 10),
+      };
+    }
+    return eyelidExpressionTargets(NEUTRAL_EYES, "normal");
+  }
+  if (expression === "custom" && entry?.anim?.eyelids) {
+    return { ...entry.anim.eyelids };
+  }
+  try {
+    return eyelidExpressionTargets(NEUTRAL_EYES, expression);
+  } catch {
+    return { ...NEUTRAL_EYES };
+  }
+}
+
+function syncFineEyelidsAndGazeUi(entry) {
+  const lids = entry
+    ? (entry.anim.expression === "custom" && entry.anim.eyelids
+      ? entry.anim.eyelids
+      : resolvePresetEyelids(entry, entry.anim.expression))
+    : NEUTRAL_EYES;
+  lidLeftClosureInput.value = String(lids.leftClosure);
+  lidRightClosureInput.value = String(lids.rightClosure);
+  lidLeftSlantInput.value = String(lids.leftSlant);
+  lidRightSlantInput.value = String(lids.rightSlant);
+  lidLeftClosureValue.textContent = `${lids.leftClosure}%`;
+  lidRightClosureValue.textContent = `${lids.rightClosure}%`;
+  lidLeftSlantValue.textContent = String(lids.leftSlant);
+  lidRightSlantValue.textContent = String(lids.rightSlant);
+
+  const gMode = entry?.anim?.gazeMode ?? "default";
+  gazeModeSelect.value = gMode;
+  const gx = entry?.anim?.gazeX ?? 0;
+  const gy = entry?.anim?.gazeY ?? 0;
+  gazeXInput.value = String(gx);
+  gazeYInput.value = String(gy);
+  gazeXValue.textContent = String(gx);
+  gazeYValue.textContent = String(gy);
+  gazeOffsetGrid.hidden = gMode !== "1";
+}
+
 function setCamera3dInputsDisabled(disabled) {
-  for (const el of [viewSelect, motionSelect, yawInput, pitchInput, rollInput, resetAngles, expressionSelect, blinkCheck]) {
+  for (const el of [
+    viewSelect, motionSelect, angleUnitsSelect,
+    yawInput, pitchInput, rollInput, tiltInput,
+    headYawInput, headPitchInput, headRollInput,
+    resetAngles, expressionSelect,
+    gazeModeSelect, gazeXInput, gazeYInput,
+    lidLeftClosureInput, lidRightClosureInput, lidLeftSlantInput, lidRightSlantInput,
+    blinkCheck, poseJsonInput, applyPoseJsonBtn, copyPoseJsonBtn,
+  ]) {
     el.disabled = disabled;
   }
 }
@@ -1015,12 +1553,21 @@ function syncExpressionControls(is3d = true) {
   const portraitOption = expressionSelect.querySelector('option[value="portrait"]');
   const isPortrait = viewSelect.value === "portrait";
   portraitOption.disabled = !is3d || !isPortrait;
+  const entry = activePet();
   if (!isPortrait && expressionSelect.value === "portrait") {
     expressionSelect.value = "normal";
-    const entry = activePet();
-    if (entry) entry.anim.expression = "normal";
+    if (entry) {
+      entry.anim.expression = "normal";
+      entry.anim.eyelids = resolvePresetEyelids(entry, "normal");
+    }
   }
-  blinkCheck.disabled = !is3d || expressionSelect.value === "closed";
+  syncFineEyelidsAndGazeUi(entry);
+  const fullyClosed = expressionSelect.value === "closed" || (
+    expressionSelect.value === "custom" &&
+    Number(lidLeftClosureInput.value) >= 100 &&
+    Number(lidRightClosureInput.value) >= 100
+  );
+  blinkCheck.disabled = !is3d || fullyClosed;
 }
 
 function populatePlayscenes() {
@@ -1457,8 +2004,10 @@ function syncControlsFromActivePet() {
   const entry = activePet();
   syncHexControls(entry);
   syncClothesUi();
+  syncItemPaletteControls(entry);
   syncBabyzClothesControls(entry);
   syncBodyControls(entry);
+  syncBodyPaintControls(entry);
   if (!entry || !entry.sessionInfo) {
     animationFieldset.disabled = true;
     setCamera3dInputsDisabled(false);
@@ -1488,10 +2037,7 @@ function syncControlsFromActivePet() {
 
   viewSelect.value = entry.anim.view;
   motionSelect.value = entry.anim.motion;
-  yawInput.value = String(entry.anim.yaw);
-  pitchInput.value = String(entry.anim.pitch);
-  rollInput.value = String(entry.anim.roll);
-  syncAngleOutputs();
+  syncAngleInputsFromEntry(entry);
   expressionSelect.value = entry.anim.expression;
   blinkCheck.checked = entry.anim.blink;
   syncExpressionControls(is3d);
@@ -1513,6 +2059,7 @@ function activeClipConfig(entry) {
   if (entry.anim.clipMode === "preset" && presets.length) {
     const preset = presets.find(item => item.id === entry.anim.presetId) ?? presets[0];
     return {
+      presetId: preset.id,
       clip: preset.clip,
       label: preset.id,
       start: preset.start ?? 0,
@@ -1533,20 +2080,71 @@ function renderOptionsFor(entry) {
   if (!clipCfg) return null;
   const is3d = entry.sessionInfo?.is3d !== false;
   const supportsBody = Boolean(entry.sessionInfo?.supportsBody);
+  const supportsPaint = Boolean(entry.sessionInfo?.supportsPaint);
+  const supportsItemPalette = Boolean(entry.sessionInfo?.supportsItemPalette);
+  const paintMode = entry.sessionInfo?.paintConfig?.mode;
+  let bodyPaint = null;
+  if (supportsPaint && entry.bodyPaint) {
+    if (paintMode === "oddballz") {
+      if (Object.keys(entry.bodyPaint.areas ?? {}).length > 0 || entry.bodyPaint.shift) {
+        bodyPaint = {
+          areas: { ...(entry.bodyPaint.areas ?? {}) },
+          shift: Boolean(entry.bodyPaint.shift),
+        };
+      }
+    } else if (Object.keys(entry.bodyPaint.groups ?? {}).length > 0) {
+      bodyPaint = { groups: { ...(entry.bodyPaint.groups ?? {}) } };
+    }
+  }
+  const hasClothPalettes = entry.clothes?.length > 0 &&
+    entry.clothPalettes &&
+    Object.keys(entry.clothPalettes).length > 0;
+  const hasItemPalette = supportsItemPalette &&
+    entry.itemPalette &&
+    (entry.itemPalette.palette || (entry.itemPalette.addballz !== undefined && entry.itemPalette.addballz !== ":same"));
+
+  let gaze = null;
+  if (is3d && entry.anim.gazeMode !== "default") {
+    const gm = Number(entry.anim.gazeMode);
+    if (gm === 1) {
+      gaze = { mode: 1, x: Math.round(entry.anim.gazeX || 0), y: Math.round(entry.anim.gazeY || 0) };
+    } else if (gm === 0 || gm === 2) {
+      gaze = { mode: gm };
+    }
+  }
+  const customEyelids = is3d && entry.anim.expression === "custom" && entry.anim.eyelids
+    ? { ...entry.anim.eyelids }
+    : null;
+  const customHead = is3d && entry.anim.customHead
+    ? [
+      clampTurn256(entry.anim.headYawTurn),
+      clampTurn256(entry.anim.headPitchTurn),
+      clampTurn256(entry.anim.headRollTurn),
+    ]
+    : null;
+
   return {
+    ...(clipCfg.presetId ? { presetId: clipCfg.presetId } : {}),
     clip: clipCfg.clip,
     start: clipCfg.start,
     end: clipCfg.end,
     view: is3d ? entry.anim.view : "front",
-    yaw: is3d && entry.anim.customAngles ? degreesToTurn(entry.anim.yaw) : null,
-    pitch: is3d && entry.anim.customAngles ? degreesToTurn(entry.anim.pitch) : null,
-    roll: is3d && entry.anim.customAngles ? degreesToTurn(entry.anim.roll) : null,
+    yaw: is3d && entry.anim.customAngles ? clampTurn256(entry.anim.yawTurn) : null,
+    pitch: is3d && entry.anim.customAngles ? clampTurn256(entry.anim.pitchTurn) : null,
+    roll: is3d && entry.anim.customAngles ? clampTurn256(entry.anim.rollTurn) : null,
+    tilt: is3d && entry.anim.customTilt ? clampTurn256(entry.anim.tiltTurn) : null,
+    ...(customHead ? { headRotation: customHead } : {}),
+    ...(gaze ? { gaze } : {}),
+    ...(customEyelids ? { eyelids: customEyelids } : {}),
     motion: is3d ? entry.anim.motion : "still",
-    expression: is3d ? entry.anim.expression : "normal",
+    expression: is3d ? (customEyelids ? "normal" : entry.anim.expression) : "normal",
     blink: is3d ? entry.anim.blink : false,
     inPlace: is3d ? entry.anim.inPlace : false,
     clothes: [...(entry.clothes ?? [])],
+    ...(hasClothPalettes ? { clothPalettes: structuredClone(entry.clothPalettes) } : {}),
     ...(supportsBody && entry.body ? { body: { ...entry.body } } : {}),
+    ...(bodyPaint ? { bodyPaint } : {}),
+    ...(hasItemPalette ? { itemPalette: { ...entry.itemPalette } } : {}),
   };
 }
 
@@ -1699,6 +2297,7 @@ function ensureWorker() {
     worker = null;
     pendingPortPayloads.clear();
     pendingClothPayloads.clear();
+    pendingPalettePayloads.clear();
     catalogLoadingGames.clear();
     workerRenderBusy = false;
     inFlightRenderId = 0;
@@ -1732,6 +2331,13 @@ function ensureWorker() {
     if (data.type === "clothRequest") {
       const payload = pendingClothPayloads.get(data.id);
       pendingClothPayloads.delete(data.id);
+      if (payload) data.port.postMessage(payload);
+      data.port.close();
+      return;
+    }
+    if (data.type === "paletteRequest") {
+      const payload = pendingPalettePayloads.get(data.id);
+      pendingPalettePayloads.delete(data.id);
       if (payload) data.port.postMessage(payload);
       data.port.close();
       return;
@@ -1887,6 +2493,24 @@ function ensureWorker() {
     if (data.type === "customClothError") {
       clothStatus.textContent = data.message;
       clothStatus.classList.add("error");
+      return;
+    }
+    if (data.type === "customPaletteAdded") {
+      sessionPalettes = Array.isArray(data.palettes) ? data.palettes : sessionPalettes;
+      if (!data.silent && data.item) {
+        setPaletteUploadStatus(`Added palette ${data.item.name}`, false);
+        const cur = activePet();
+        if (cur?.sessionInfo?.supportsItemPalette && !cur.itemPalette?.palette) {
+          cur.itemPalette = { ...(cur.itemPalette ?? { addballz: ":same" }), palette: data.item.id };
+          requestPetRender(cur, 0);
+        }
+      }
+      syncClothesUi();
+      syncItemPaletteControls(activePet());
+      return;
+    }
+    if (data.type === "customPaletteError") {
+      setPaletteUploadStatus(data.message, true);
       return;
     }
     if (data.type === "wallpapers") {
@@ -2060,6 +2684,9 @@ function createSceneEntry({ file = null, catalogSpec = null, sourceName = "", na
     sourceName,
     expectedSupportsHex,
     clothes: [],
+    clothPalettes: {},
+    itemPalette: { palette: "", addballz: ":same" },
+    bodyPaint: { groups: {}, areas: {}, shift: false },
     clothesSlug: "",
     name,
     loadTimer: null,
@@ -2088,10 +2715,24 @@ function createSceneEntry({ file = null, catalogSpec = null, sourceName = "", na
       view: "portrait",
       motion: "still",
       customAngles: false,
+      customTilt: false,
+      customHead: false,
+      yawTurn: 51,
+      pitchTurn: 0,
+      rollTurn: 0,
+      tiltTurn: 0,
+      headYawTurn: 0,
+      headPitchTurn: 0,
+      headRollTurn: 0,
       yaw: 72,
       pitch: 0,
       roll: 0,
+      tilt: 0,
       expression: "portrait",
+      gazeMode: "default",
+      gazeX: 0,
+      gazeY: 0,
+      eyelids: { ...NEUTRAL_EYES },
       blink: true,
       paused: false,
       frameOffset: 0,
@@ -2506,6 +3147,89 @@ clothUploadInput.onchange = event => {
   uploadClothFiles(event.target.files);
   event.target.value = "";
 };
+clothPaletteUploadInput.onchange = event => {
+  uploadPaletteFiles(event.target.files, "cloth");
+  event.target.value = "";
+};
+toyPaletteUploadInput.onchange = event => {
+  uploadPaletteFiles(event.target.files, "toy");
+  event.target.value = "";
+};
+toyPaletteSelect.onchange = () => {
+  const entry = activePet();
+  if (!entry?.sessionInfo?.supportsItemPalette) return;
+  entry.itemPalette = { ...(entry.itemPalette ?? { addballz: ":same" }), palette: toyPaletteSelect.value };
+  syncItemPaletteControls(entry);
+  requestPetRender(entry, 0);
+};
+toyAddballzSelect.onchange = () => {
+  const entry = activePet();
+  if (!entry?.sessionInfo?.supportsAddballzPalette) return;
+  entry.itemPalette = { ...(entry.itemPalette ?? { palette: "" }), addballz: toyAddballzSelect.value };
+  syncItemPaletteControls(entry);
+  requestPetRender(entry, 0);
+};
+
+function applyAllPartsPaint(entry, rawVal, debounceMs = 0) {
+  const config = entry?.sessionInfo?.paintConfig;
+  if (!config?.parts?.length) return;
+  const targetMap = activePaintMap(entry);
+  for (const part of config.parts) {
+    if (rawVal === "") delete targetMap[part.id];
+    else targetMap[part.id] = rawVal;
+  }
+  syncBodyPaintControls(entry);
+  if (rawVal === "") {
+    paintAllSelect.value = "";
+  } else if (typeof rawVal === "string" && rawVal.startsWith("#")) {
+    paintAllSelect.value = "custom";
+    paintAllCustom.value = rawVal;
+    paintAllCustom.hidden = false;
+    updatePaintSwatchForValue(paintAllSwatch, config, rawVal, rawVal);
+  } else {
+    paintAllSelect.value = String(rawVal);
+    updatePaintSwatchForValue(paintAllSwatch, config, rawVal);
+  }
+  requestPetRender(entry, debounceMs);
+}
+
+paintAllSelect.onchange = () => {
+  const entry = activePet();
+  if (!entry?.sessionInfo?.supportsPaint) return;
+  if (paintAllSelect.value === "") return;
+  if (paintAllSelect.value === "custom") {
+    paintAllCustom.hidden = false;
+    applyAllPartsPaint(entry, paintAllCustom.value, 0);
+  } else {
+    paintAllCustom.hidden = true;
+    applyAllPartsPaint(entry, Number(paintAllSelect.value), 0);
+  }
+};
+paintAllCustom.oninput = () => {
+  const entry = activePet();
+  if (!entry?.sessionInfo?.supportsPaint) return;
+  applyAllPartsPaint(entry, paintAllCustom.value, 100);
+};
+paintAllCustom.onchange = () => {
+  const entry = activePet();
+  if (!entry?.sessionInfo?.supportsPaint) return;
+  applyAllPartsPaint(entry, paintAllCustom.value, 0);
+};
+paintShiftInput.onchange = () => {
+  const entry = activePet();
+  if (!entry?.sessionInfo?.supportsPaint) return;
+  entry.bodyPaint ??= { groups: {}, areas: {}, shift: false };
+  entry.bodyPaint.shift = paintShiftInput.checked;
+  syncBodyPaintSummaryAndMeta(entry);
+  requestPetRender(entry, 0);
+};
+resetPaintButton.onclick = () => {
+  const entry = activePet();
+  if (!entry?.sessionInfo?.supportsPaint) return;
+  entry.bodyPaint = { groups: {}, areas: {}, shift: false };
+  syncBodyPaintControls(entry);
+  requestPetRender(entry, 0);
+};
 clothCategorySelect.onchange = () => syncClothesUi();
 clothSearchInput.oninput = () => syncClothesUi();
 
@@ -2588,8 +3312,14 @@ breedInput.onchange = () => {
 paletteInput.onchange = () => {
   const entry = activePet();
   if (!entry) return;
-  entry.hex.palette = paletteInput.files[0] ?? null;
+  const chosenFile = paletteInput.files[0] ?? null;
+  entry.hex.palette = chosenFile;
   paletteInput.value = "";
+  if (chosenFile && /\.bmp$/i.test(chosenFile.name)) {
+    const id = ++requestSeq;
+    pendingPalettePayloads.set(id, { file: chosenFile });
+    ensureWorker().postMessage({ type: "addCustomPalette", id });
+  }
   syncHexControls(entry);
   rebuildPet(entry);
 };
@@ -2699,6 +3429,10 @@ inPlace.onchange = () => {
   requestPetRender(entry, 0);
 };
 
+angleUnitsSelect.onchange = () => {
+  syncAngleInputsFromEntry(activePet());
+};
+
 viewSelect.onchange = () => {
   const entry = activePet();
   if (!entry) return;
@@ -2713,23 +3447,24 @@ motionSelect.onchange = () => {
   entry.anim.motion = motionSelect.value;
   requestPetRender(entry, 0);
 };
-for (const [slider, key] of [[yawInput, "yaw"], [pitchInput, "pitch"], [rollInput, "roll"]]) {
-  slider.oninput = () => {
+for (const [slider, , turnKey, degKey] of ANGLE_SLIDER_DEFS) {
+  const updateAngle = debounceMs => {
     const entry = activePet();
     if (!entry) return;
-    entry.anim.customAngles = true;
-    entry.anim[key] = Number(slider.value);
+    const raw = Number(slider.value) || 0;
+    const turnVal = isTurn256Units() ? clampTurn256(raw) : clampTurn256(degreesToTurn(raw));
+    entry.anim[turnKey] = turnVal;
+    if (degKey === "yaw" || degKey === "pitch" || degKey === "roll" || degKey === "tilt") {
+      entry.anim[degKey] = Math.max(-180, Math.min(180, turnToDegrees(turnVal)));
+    }
+    if (degKey === "tilt") entry.anim.customTilt = true;
+    else if (degKey.startsWith("head")) entry.anim.customHead = true;
+    else entry.anim.customAngles = true;
     syncAngleOutputs();
-    requestPetRender(entry, 150);
+    requestPetRender(entry, debounceMs);
   };
-  slider.onchange = () => {
-    const entry = activePet();
-    if (!entry) return;
-    entry.anim.customAngles = true;
-    entry.anim[key] = Number(slider.value);
-    syncAngleOutputs();
-    requestPetRender(entry, 0);
-  };
+  slider.oninput = () => updateAngle(150);
+  slider.onchange = () => updateAngle(0);
 }
 resetAngles.onclick = () => {
   const entry = activePet();
@@ -2741,14 +3476,236 @@ expressionSelect.onchange = () => {
   const entry = activePet();
   if (!entry) return;
   entry.anim.expression = expressionSelect.value;
+  if (expressionSelect.value !== "custom") {
+    entry.anim.eyelids = resolvePresetEyelids(entry, expressionSelect.value);
+  }
   syncExpressionControls();
   requestPetRender(entry, 0);
 };
+gazeModeSelect.onchange = () => {
+  const entry = activePet();
+  if (!entry) return;
+  entry.anim.gazeMode = gazeModeSelect.value;
+  gazeOffsetGrid.hidden = gazeModeSelect.value !== "1";
+  requestPetRender(entry, 0);
+};
+for (const [input, out, key] of [[gazeXInput, gazeXValue, "gazeX"], [gazeYInput, gazeYValue, "gazeY"]]) {
+  const updateGazeOffset = debounceMs => {
+    const entry = activePet();
+    if (!entry) return;
+    const val = Math.max(-32, Math.min(32, Math.round(Number(input.value) || 0)));
+    entry.anim[key] = val;
+    out.textContent = String(val);
+    if (entry.anim.gazeMode === "1") requestPetRender(entry, debounceMs);
+  };
+  input.oninput = () => updateGazeOffset(100);
+  input.onchange = () => updateGazeOffset(0);
+}
+for (const [input, out, key, isPercent] of [
+  [lidLeftClosureInput, lidLeftClosureValue, "leftClosure", true],
+  [lidRightClosureInput, lidRightClosureValue, "rightClosure", true],
+  [lidLeftSlantInput, lidLeftSlantValue, "leftSlant", false],
+  [lidRightSlantInput, lidRightSlantValue, "rightSlant", false],
+]) {
+  const updateLid = debounceMs => {
+    const entry = activePet();
+    if (!entry) return;
+    if (entry.anim.expression !== "custom") {
+      entry.anim.eyelids = resolvePresetEyelids(entry, entry.anim.expression);
+      entry.anim.expression = "custom";
+      expressionSelect.value = "custom";
+    }
+    const val = isPercent
+      ? Math.max(0, Math.min(100, Math.round(Number(input.value) || 0)))
+      : clampTurn256(input.value);
+    entry.anim.eyelids[key] = val;
+    out.textContent = isPercent ? `${val}%` : String(val);
+    syncExpressionControls();
+    requestPetRender(entry, debounceMs);
+  };
+  input.oninput = () => updateLid(100);
+  input.onchange = () => updateLid(0);
+}
 blinkCheck.onchange = () => {
   const entry = activePet();
   if (!entry) return;
   entry.anim.blink = blinkCheck.checked;
   requestPetRender(entry, 0);
+};
+
+function setPoseJsonStatus(text, isError = false) {
+  poseJsonStatus.textContent = text;
+  poseJsonStatus.classList.toggle("error", isError);
+  poseJsonStatus.hidden = !text;
+}
+
+function serializeEntryPoseJson(entry) {
+  const clipCfg = activeClipConfig(entry);
+  const clipId = clipCfg?.clip ?? 0;
+  const clipRow = (entry.sessionInfo?.clips ?? []).find(c => c.clip === clipId) ?? null;
+  const shotIndex = entry.render ? petCurrentFrame(entry) : 0;
+  const localFrame = (clipCfg?.start ?? 0) + (clipRow ? (shotIndex % Math.max(1, clipRow.frames)) : shotIndex);
+  const globalFrame = (clipRow?.first ?? 0) + localFrame;
+  const lids = entry.anim.expression === "custom" && entry.anim.eyelids
+    ? entry.anim.eyelids
+    : resolvePresetEyelids(entry, entry.anim.expression);
+  let gazeObj = { mode: 0 };
+  if (entry.anim.gazeMode !== "default") {
+    const gm = Number(entry.anim.gazeMode);
+    gazeObj = gm === 1
+      ? { mode: 1, x: Math.round(entry.anim.gazeX || 0), y: Math.round(entry.anim.gazeY || 0) }
+      : { mode: gm };
+  } else if (entry.anim.view === "portrait" && entry.sessionInfo?.headShot?.gaze) {
+    const hg = entry.sessionInfo.headShot.gaze;
+    gazeObj = hg.mode === 1 ? { mode: 1, x: hg.x ?? 0, y: hg.y ?? 0 } : { mode: hg.mode ?? 0 };
+  }
+  return {
+    animation: clipId,
+    frame: localFrame,
+    globalFrame,
+    angleUnits: "1/256 turn",
+    pose: {
+      actorRotation: {
+        yaw: clampTurn256(entry.anim.yawTurn),
+        pitch: clampTurn256(entry.anim.pitchTurn),
+        roll: clampTurn256(entry.anim.rollTurn),
+        tilt: clampTurn256(entry.anim.tiltTurn),
+      },
+      headRotation: [
+        clampTurn256(entry.anim.headYawTurn),
+        clampTurn256(entry.anim.headPitchTurn),
+        clampTurn256(entry.anim.headRollTurn),
+      ],
+      gaze: gazeObj,
+      eyelids: {
+        leftClosure: Math.round(lids.leftClosure ?? 20),
+        rightClosure: Math.round(lids.rightClosure ?? 20),
+        leftSlant: Math.round(lids.leftSlant ?? 10),
+        rightSlant: Math.round(lids.rightSlant ?? 10),
+      },
+    },
+    depthOrder: true,
+    shading: true,
+  };
+}
+
+function applyPoseJsonText(entry, rawText) {
+  let parsed;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    throw Error("Paste valid JSON with pose or rotation fields.");
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw Error("Expected a JSON pose object.");
+  }
+  const useDegrees = typeof parsed.angleUnits === "string" && /deg/i.test(parsed.angleUnits);
+  const toTurn = v => (useDegrees ? clampTurn256(degreesToTurn(Number(v) || 0)) : clampTurn256(v));
+  angleUnitsSelect.value = useDegrees ? "deg" : "turn256";
+
+  const clips = entry.sessionInfo?.clips ?? [];
+  let targetClip = Number.isInteger(parsed.animation) ? parsed.animation : null;
+  let targetFrame = Number.isInteger(parsed.frame) ? Math.max(0, parsed.frame) : null;
+  if (targetClip === null && Number.isInteger(parsed.globalFrame) && clips.length) {
+    const hit = clips.find(c => Number.isInteger(c.first) && parsed.globalFrame >= c.first && parsed.globalFrame < c.first + c.frames);
+    if (hit) {
+      targetClip = hit.clip;
+      if (targetFrame === null) targetFrame = parsed.globalFrame - hit.first;
+    }
+  }
+  if (targetClip !== null) {
+    const foundClip = clips.find(c => c.clip === targetClip);
+    if (!foundClip && clips.length) {
+      throw Error(`This character has no animation clip ${targetClip}.`);
+    }
+    entry.anim.clipMode = "all";
+    entry.anim.clipSearch = "";
+    entry.anim.standingOnly = false;
+    entry.anim.clip = targetClip;
+  }
+  if (targetFrame !== null) {
+    entry.anim.motion = "still";
+    entry.anim.frameOffset = targetFrame;
+    entry.anim.paused = true;
+  }
+
+  const pose = parsed.pose && typeof parsed.pose === "object" ? parsed.pose : parsed;
+  if (pose.actorRotation && typeof pose.actorRotation === "object") {
+    const ar = pose.actorRotation;
+    if (ar.yaw !== undefined) entry.anim.yawTurn = toTurn(ar.yaw);
+    if (ar.pitch !== undefined) entry.anim.pitchTurn = toTurn(ar.pitch);
+    if (ar.roll !== undefined) entry.anim.rollTurn = toTurn(ar.roll);
+    entry.anim.yaw = Math.max(-180, Math.min(180, turnToDegrees(entry.anim.yawTurn)));
+    entry.anim.pitch = Math.max(-180, Math.min(180, turnToDegrees(entry.anim.pitchTurn)));
+    entry.anim.roll = Math.max(-180, Math.min(180, turnToDegrees(entry.anim.rollTurn)));
+    entry.anim.customAngles = true;
+    if (ar.tilt !== undefined) {
+      entry.anim.tiltTurn = toTurn(ar.tilt);
+      entry.anim.tilt = Math.max(-180, Math.min(180, turnToDegrees(entry.anim.tiltTurn)));
+      entry.anim.customTilt = true;
+    }
+  }
+  if (Array.isArray(pose.headRotation) && pose.headRotation.length >= 3) {
+    entry.anim.headYawTurn = toTurn(pose.headRotation[0]);
+    entry.anim.headPitchTurn = toTurn(pose.headRotation[1]);
+    entry.anim.headRollTurn = toTurn(pose.headRotation[2]);
+    entry.anim.customHead = true;
+  } else if (pose.headRotation && typeof pose.headRotation === "object") {
+    entry.anim.headYawTurn = toTurn(pose.headRotation.yaw ?? 0);
+    entry.anim.headPitchTurn = toTurn(pose.headRotation.pitch ?? 0);
+    entry.anim.headRollTurn = toTurn(pose.headRotation.roll ?? 0);
+    entry.anim.customHead = true;
+  }
+  if (pose.gaze && typeof pose.gaze === "object" && [0, 1, 2].includes(pose.gaze.mode)) {
+    entry.anim.gazeMode = String(pose.gaze.mode);
+    entry.anim.gazeX = Math.max(-32, Math.min(32, Math.round(Number(pose.gaze.x) || 0)));
+    entry.anim.gazeY = Math.max(-32, Math.min(32, Math.round(Number(pose.gaze.y) || 0)));
+  }
+  if (pose.eyelids && typeof pose.eyelids === "object") {
+    const el = pose.eyelids;
+    entry.anim.eyelids = {
+      leftClosure: Math.max(0, Math.min(100, Math.round(Number(el.leftClosure ?? 20)))),
+      rightClosure: Math.max(0, Math.min(100, Math.round(Number(el.rightClosure ?? 20)))),
+      leftSlant: clampTurn256(el.leftSlant ?? 10),
+      rightSlant: clampTurn256(el.rightSlant ?? 10),
+    };
+    entry.anim.expression = "custom";
+    if (parsed.blink === undefined) entry.anim.blink = false;
+  }
+  if (typeof parsed.blink === "boolean") {
+    entry.anim.blink = parsed.blink;
+  }
+}
+
+applyPoseJsonBtn.onclick = () => {
+  const entry = activePet();
+  if (!entry?.sessionInfo) return;
+  const raw = poseJsonInput.value.trim();
+  if (!raw) {
+    setPoseJsonStatus("Paste a pose JSON object first.", true);
+    return;
+  }
+  try {
+    applyPoseJsonText(entry, raw);
+    syncControlsFromActivePet();
+    setPoseJsonStatus("Applied pose.", false);
+    requestPetRender(entry, 0);
+  } catch (error) {
+    setPoseJsonStatus(error?.message || "Couldn’t apply that pose JSON.", true);
+  }
+};
+
+copyPoseJsonBtn.onclick = async () => {
+  const entry = activePet();
+  if (!entry?.sessionInfo) return;
+  const formatted = JSON.stringify(serializeEntryPoseJson(entry), null, 2);
+  poseJsonInput.value = formatted;
+  try {
+    await navigator.clipboard?.writeText(formatted);
+    setPoseJsonStatus("Copied pose JSON to clipboard.", false);
+  } catch {
+    setPoseJsonStatus("Generated pose JSON below.", false);
+  }
 };
 
 backgroundSelect.onchange = () => {

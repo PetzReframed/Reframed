@@ -553,6 +553,8 @@ export function applyClothingToBody(base, {
   species,
   age = 100,
   garments = [],
+  garmentPalettes = null,
+  clothingTexturePalettes = null,
   adjustments = null,
   textureSources,
   resolveBitmap,
@@ -605,7 +607,7 @@ export function applyClothingToBody(base, {
 
   let nearest = null;
   const remapsCache = new Map();
-  const loadTextureSlice = (garment, defs) => {
+  const loadTextureSlice = (garment, defs, boundPalette = null) => {
     const map = [];
     for (const def of defs) {
       const bmpBytes = resolveBitmap(garment, def.name);
@@ -621,9 +623,20 @@ export function applyClothingToBody(base, {
       }
       const idx = nextTexIndex++;
       textureSources.set(idx, tile);
+      if (boundPalette && clothingTexturePalettes) {
+        clothingTexturePalettes.set(idx, boundPalette);
+      }
       map.push(idx);
     }
     return map;
+  };
+
+  const resolveGarmentTables = garment => {
+    const entry = garmentPalettes?.get(garment.id) ?? null;
+    if (!entry) return { table: null, added: null };
+    const table = entry.paletteHex ?? null;
+    const added = entry.addballzHex === undefined ? table : entry.addballzHex;
+    return { table, added };
   };
 
   // Parse all worn garments in order; native applies all flat rows first, then all added rows.
@@ -639,8 +652,16 @@ export function applyClothingToBody(base, {
 
   // 1. Flat clothing (4275a0)
   for (const { garment, row } of flatItems) {
-    const texMap = loadTextureSlice(garment, row.textures);
-    const mapTex = raw => (raw >= 0 && raw < texMap.length ? texMap[raw] : -1);
+    const { table: garmentTable, added: garmentAdded } = resolveGarmentTables(garment);
+    const texMap = loadTextureSlice(garment, row.textures, garmentTable);
+    let addedTexMap = null;
+    const mapTexFor = (raw, isAddedBall) => {
+      if (isAddedBall && garmentAdded !== garmentTable) {
+        addedTexMap ??= loadTextureSlice(garment, row.textures, garmentAdded);
+        return raw >= 0 && raw < addedTexMap.length ? addedTexMap[raw] : -1;
+      }
+      return raw >= 0 && raw < texMap.length ? texMap[raw] : -1;
+    };
 
     const partIndexByBall = new Map();
     row.parts.forEach((part, idx) => {
@@ -648,45 +669,58 @@ export function applyClothingToBody(base, {
     });
 
     const applyPart = (target, ballIndex, part) => {
-      const outOfRangeColor = part.color < 0 || part.color >= palette.length;
-      const colorIndex = resolvePaletteIndex(part.color);
+      const isAddedBall = ballIndex >= baseCount;
+      const partPalette = isAddedBall ? garmentAdded : garmentTable;
+      const activePal = partPalette ?? palette;
+      const resolveActiveIndex = idx =>
+        idx >= 0 && idx < activePal.length ? idx : looseColorTableIndex(idx, activePal.length);
+      const resolveActiveOutline = (idx, outline) => {
+        if (outline === -1 || outline === -3) return null;
+        if (idx === -1) return activePal[0];
+        return activePal[resolveActiveIndex(idx)] ?? activePal[0];
+      };
+      const outOfRangeColor = part.color < 0 || part.color >= activePal.length;
+      const colorIndex = resolveActiveIndex(part.color);
       const outline = normalizeBallOutline(part.outline);
       target.colorIndex = colorIndex;
-      target.color = palette[colorIndex] ?? palette[0];
+      target.color = activePal[colorIndex] ?? activePal[0];
       target.outlineColorIndex = part.outlineColor;
-      target.outlineColor = resolveBallOutlineColor(part.outlineColor, outline);
+      target.outlineColor = resolveActiveOutline(part.outlineColor, outline);
       target.fuzz = part.fuzz;
       target.outline = outline;
-      target.texture = outOfRangeColor ? -1 : mapTex(part.texture);
+      target.texture = outOfRangeColor ? -1 : mapTexFor(part.texture, isAddedBall);
+      target.garmentCovered = true;
+      target.garmentPalette = partPalette;
       if (ballIndex < baseCount) {
         sizeOffsets[ballIndex] = (sizeOffsets[ballIndex] + part.sizeDiff) | 0;
       } else if (target.sizeReference === null) {
         target.sizeValue = (target.sizeValue + part.sizeDiff) | 0;
       }
       const newMarks = part.paintballs.map(mark => {
-        const outOfRangeMark = mark.colorIndex < 0 || mark.colorIndex >= palette.length;
+        const outOfRangeMark = mark.colorIndex < 0 || mark.colorIndex >= activePal.length;
         let markColorIndex = mark.colorIndex;
         if (outOfRangeMark) {
-          const mapped = looseColorTableIndex(markColorIndex, palette.length);
-          markColorIndex = mapped === 0 && palette.length > 245 ? 245 : mapped;
+          const mapped = looseColorTableIndex(markColorIndex, activePal.length);
+          markColorIndex = mapped === 0 && activePal.length > 245 ? 245 : mapped;
         }
         const markOutline = mark.outline < -4 ? -4 : mark.outline > 0x40000000 ? 0x40000000 : mark.outline;
         const markOutlineColor = [-1, -3, -4].includes(markOutline) || mark.outlineColorIndex === -1
           ? null
-          : (palette[resolvePaletteIndex(mark.outlineColorIndex)] ?? palette[0]);
+          : (activePal[resolveActiveIndex(mark.outlineColorIndex)] ?? activePal[0]);
         return {
           ball: ballIndex,
           sizePercent: mark.sizePercent,
           direction: mark.direction,
           colorIndex: markColorIndex,
-          color: palette[outOfRangeMark ? looseColorTableIndex(mark.colorIndex, palette.length) : markColorIndex] ?? palette[0],
+          color: activePal[outOfRangeMark ? looseColorTableIndex(mark.colorIndex, activePal.length) : markColorIndex] ?? activePal[0],
           outlineColorIndex: mark.outlineColorIndex,
           outlineColor: markOutlineColor,
           outline: markOutline,
           fuzz: mark.fuzz,
           colorGroup: mark.colorGroup >= -1 && mark.colorGroup < 15 ? mark.colorGroup : -1,
-          texture: outOfRangeMark ? -1 : mapTex(mark.texture),
+          texture: outOfRangeMark ? -1 : mapTexFor(mark.texture, isAddedBall),
           project: mark.project,
+          garmentPalette: partPalette,
         };
       });
       if (ballIndex < baseCount) {
@@ -721,19 +755,33 @@ export function applyClothingToBody(base, {
       const existing = targetList.find(cur =>
         (cur.start === l.start && cur.end === l.end) || (cur.start === l.end && cur.end === l.start));
       if (!existing) continue;
+      const activePal = garmentTable ?? palette;
+      const resolveLineIdx = idx =>
+        idx >= 0 && idx < activePal.length ? idx : looseColorTableIndex(idx, activePal.length);
+      const resolveEdge = rawIdx => {
+        if (rawIdx < 0) return null;
+        if (rawIdx < 256) {
+          const def = nativeDefinitionColor(rawIdx);
+          return activePal[def < activePal.length ? def : 0] ?? activePal[0];
+        }
+        return activePal[looseColorTableIndex(rawIdx, activePal.length)] ?? activePal[0];
+      };
       const fill = l.fill < -1 ? -2 : l.fill;
       const textureBall = fill === -1 ? existing.start : fill === -2 ? existing.end : null;
       const ownerBall = textureBall === null ? null : (textureBall < baseCount ? balls[textureBall] : addedBalls[textureBall - baseCount]);
       const resolvedFill = textureBall !== null
         ? fill
-        : (fill < 256 ? resolvePaletteIndex(nativeDefinitionColor(fill)) : looseColorTableIndex(fill, palette.length));
+        : (fill < 256 ? resolveLineIdx(nativeDefinitionColor(fill)) : looseColorTableIndex(fill, activePal.length));
       const hiddenOutline = l.extra.length > 0 && ![-2, -1, 0, 1].includes(l.extra[0]);
       existing.fuzz = l.fuzz;
       existing.textureBall = textureBall;
       existing.colorIndex = resolvedFill;
-      existing.color = textureBall !== null && ownerBall ? ownerBall.color : (palette[resolvedFill] ?? palette[0]);
-      existing.leftColor = resolveLineEdgeColor(l.leftColor);
-      existing.rightColor = resolveLineEdgeColor(l.rightColor);
+      existing.color = textureBall !== null && ownerBall ? ownerBall.color : (activePal[resolvedFill] ?? activePal[0]);
+      existing.leftColor = resolveEdge(l.leftColor);
+      existing.rightColor = resolveEdge(l.rightColor);
+      existing.rawLeftColor = l.leftColor;
+      existing.rawRightColor = l.rightColor;
+      existing.garmentPalette = garmentTable;
       if (enableTransparency) {
         existing.leftColorIndex = l.leftColor;
         existing.rightColorIndex = l.rightColor;
@@ -770,7 +818,24 @@ export function applyClothingToBody(base, {
   // 2. Added clothing (4286b0 + 472230)
   for (const { garment, row } of addedItems) {
     if (!row.balls.length) continue;
-    const texMap = loadTextureSlice(garment, row.textures);
+    const { added: garmentAdded } = resolveGarmentTables(garment);
+    const activePal = garmentAdded ?? palette;
+    const resolveActiveIdx = idx =>
+      idx >= 0 && idx < activePal.length ? idx : looseColorTableIndex(idx, activePal.length);
+    const resolveActiveOutline = (idx, outline) => {
+      if (outline === -1 || outline === -3) return null;
+      if (idx === -1) return activePal[0];
+      return activePal[resolveActiveIdx(idx)] ?? activePal[0];
+    };
+    const resolveActiveEdge = rawIdx => {
+      if (rawIdx < 0) return null;
+      if (rawIdx < 256) {
+        const def = nativeDefinitionColor(rawIdx);
+        return activePal[def < activePal.length ? def : 0] ?? activePal[0];
+      }
+      return activePal[looseColorTableIndex(rawIdx, activePal.length)] ?? activePal[0];
+    };
+    const texMap = loadTextureSlice(garment, row.textures, garmentAdded);
     const mapTex = raw => (raw >= 0 && raw < texMap.length ? texMap[raw] : -1);
 
     const flattened = row.balls.map(b => ({ ...b }));
@@ -829,17 +894,17 @@ export function applyClothingToBody(base, {
       const y = (roundHalfAway(b.y * vertical) + dy) | 0;
       const z = (roundHalfAway(b.z * horizontal) + dz) | 0;
       const sizeValue = roundHalfAway(b.size * vertical);
-      const outOfRangeBallColor = b.color < 0 || b.color >= palette.length;
-      const ballColorIndex = resolvePaletteIndex(b.color);
+      const outOfRangeBallColor = b.color < 0 || b.color >= activePal.length;
+      const ballColorIndex = resolveActiveIdx(b.color);
       const ballOutline = normalizeBallOutline(b.outline);
       const tex = outOfRangeBallColor ? -1 : mapTex(b.texture);
       addedBalls.push({
         parent: rootParent,
         offset: [x, y, z],
         colorIndex: ballColorIndex,
-        color: palette[ballColorIndex] ?? palette[0],
+        color: activePal[ballColorIndex] ?? activePal[0],
         outlineColorIndex: b.outlineColor,
-        outlineColor: resolveBallOutlineColor(b.outlineColor, ballOutline),
+        outlineColor: resolveActiveOutline(b.outlineColor, ballOutline),
         fuzz: b.fuzz,
         group: b.group,
         outline: ballOutline,
@@ -852,6 +917,8 @@ export function applyClothingToBody(base, {
         omitted: false,
         bodyArea: isHeadAnchored ? 20 : 19,
         noTextureRotate: allNoRotate,
+        garmentCovered: true,
+        garmentPalette: garmentAdded,
       });
       if (isHeadAnchored) headBallsSet.add(ballIndex);
     }
@@ -868,7 +935,7 @@ export function applyClothingToBody(base, {
       const ownerBall = textureBall === null ? null : addedBalls[textureBall - baseCount];
       const resolvedFill = textureBall !== null
         ? fill
-        : (fill < 256 ? resolvePaletteIndex(nativeDefinitionColor(fill)) : looseColorTableIndex(fill, palette.length));
+        : (fill < 256 ? resolveActiveIdx(nativeDefinitionColor(fill)) : looseColorTableIndex(fill, activePal.length));
       const hiddenOutline = l.extra.length > 0 && ![-2, -1, 0, 1].includes(l.extra[0]);
       const totalBefore = lines.length + addedLines.length;
       if (linePositions) linePositions.push(totalBefore);
@@ -878,9 +945,12 @@ export function applyClothingToBody(base, {
         fuzz: l.fuzz,
         textureBall,
         colorIndex: resolvedFill,
-        color: textureBall !== null && ownerBall ? ownerBall.color : (palette[resolvedFill] ?? palette[0]),
-        leftColor: resolveLineEdgeColor(l.leftColor),
-        rightColor: resolveLineEdgeColor(l.rightColor),
+        color: textureBall !== null && ownerBall ? ownerBall.color : (activePal[resolvedFill] ?? activePal[0]),
+        leftColor: resolveActiveEdge(l.leftColor),
+        rightColor: resolveActiveEdge(l.rightColor),
+        rawLeftColor: l.leftColor,
+        rawRightColor: l.rightColor,
+        garmentPalette: garmentAdded,
         ...(enableTransparency && { leftColorIndex: l.leftColor, rightColorIndex: l.rightColor }),
         startWidth: hiddenOutline ? 0 : Math.max(0, l.startWidth) / 100,
         endWidth: hiddenOutline ? 0 : Math.max(0, l.endWidth) / 100,
@@ -908,5 +978,32 @@ export function applyClothingToBody(base, {
       ...(linePositions ? { linePositions } : {}),
       paintballs: addedPaintballs,
     },
+  };
+}
+
+export function extractClothingPaletteRouting(preparedBody, clothingTexturePalettes) {
+  const coveredBalls = new Set();
+  const balls = new Map();
+  const lines = new Map();
+  const paintballs = new Map();
+  preparedBody.balls.forEach((ball, idx) => {
+    if (ball.garmentCovered) coveredBalls.add(idx);
+    if (ball.garmentPalette) balls.set(idx, ball.garmentPalette);
+  });
+  preparedBody.lines.forEach((line, idx) => {
+    if (line.garmentPalette) lines.set(idx, line.garmentPalette);
+  });
+  (preparedBody.paintballs ?? []).forEach((mark, idx) => {
+    if (mark.garmentPalette) paintballs.set(idx, mark.garmentPalette);
+  });
+  if (!balls.size && !lines.size && !paintballs.size && !(clothingTexturePalettes?.size > 0)) {
+    return null;
+  }
+  return {
+    coveredBalls,
+    balls,
+    lines,
+    paintballs,
+    textures: clothingTexturePalettes ?? new Map(),
   };
 }

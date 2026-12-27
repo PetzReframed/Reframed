@@ -650,7 +650,7 @@ function parseEyesAndLidColors(sections, materials, palette) {
   if (pairs.some(pair => pair.length !== 2 || pair.some(v => !Number.isInteger(v) || v < 0 || v >= materials.length))) {
     throw new Error("[Eyes] requires valid base ball indices.");
   }
-  const ids = [pairs[0][0], pairs[1][0], pairs[0][1], pairs[1][1]];
+  const ids = [pairs[0][0], pairs[0][1], pairs[1][0], pairs[1][1]];
   if (new Set(ids).size !== 4) throw new Error("[Eyes] requires four distinct eye and iris balls.");
   const eyes = [{eye: ids[0], iris: ids[2]}, {eye: ids[1], iris: ids[3]}];
   let lidIndex = 244;

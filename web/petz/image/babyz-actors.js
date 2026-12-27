@@ -598,6 +598,18 @@ function resolveBabySections({
     });
   }
 
+  if (Array.isArray(sections["eyelash info"]) && sections["eyelash info"].length >= 4) {
+    const lashRows = sections["eyelash info"].slice();
+    const colorMatch = /^\s*([-+]?\d+)/.exec(lashRows[3]);
+    if (colorMatch) {
+      const rawColor = Number(colorMatch[1]);
+      if (rawColor >= 0) {
+        lashRows[3] = String(aliasLnzColor(rawColor));
+        sections["eyelash info"] = lashRows;
+      }
+    }
+  }
+
   return sections;
 }
 
@@ -1099,6 +1111,7 @@ function applyBabyBodyLook(baseDressed, look) {
 function buildBabyFrameModel(form, globalFrame, {
   yaw = 0,
   roll = 0,
+  rotationYZ = 0,
   tilt = null,
   headTurn = null,
   lids = null,
@@ -1152,6 +1165,7 @@ function buildBabyFrameModel(form, globalFrame, {
     balls,
     yaw: wrapTurn(yaw),
     roll: wrapTurn(roll),
+    rotationYZ: wrapTurn(rotationYZ),
     ...(tilt !== null && tilt !== undefined ? { tilt: wrapTurn(tilt) } : {}),
     headTurn,
     ...(lids ? { lids } : {}),
@@ -1570,7 +1584,7 @@ export function createBabyzAdapter({ fetch = globalThis.fetch, unpack } = {}) {
             return clipPromises.get(clipIndex);
           }
           const clips = directory.groups
-            .map((group, clip) => ({ clip, frames: group.count }))
+            .map((group, clip) => ({ clip, frames: group.count, first: group.first }))
             .filter(row => row.frames > 0 && row.clip < animEntry.clips.length);
           const modelState = { animEntry, directory, clips, resolvedClips, ensureClip };
           animStates.set(modelName, modelState);
@@ -1957,6 +1971,10 @@ export function createBabyzAdapter({ fetch = globalThis.fetch, unpack } = {}) {
           yaw = null,
           pitch = null,
           roll = null,
+          tilt = null,
+          headRotation: customHeadRotation = null,
+          gaze: customGaze = null,
+          eyelids: customEyelids = null,
           motion = "still",
           expression = "portrait",
           blink = true,
@@ -1966,6 +1984,10 @@ export function createBabyzAdapter({ fetch = globalThis.fetch, unpack } = {}) {
           pixelBudget = GIF_LIMITS.pixelBudget,
         } = options;
 
+        const clampInt = (v, min, max, fallback) => {
+          const n = Number(v);
+          return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : fallback;
+        };
         const isPortrait = view === "portrait";
         const presetView = VIEW_PRESETS[view] ?? null;
         const baseYaw = yaw !== null && yaw !== undefined
@@ -1977,6 +1999,7 @@ export function createBabyzAdapter({ fetch = globalThis.fetch, unpack } = {}) {
         const baseRoll = roll !== null && roll !== undefined
           ? roll
           : (isPortrait ? headShot.actorRotation.roll : (presetView?.roll ?? 0));
+        const explicitTilt = tilt !== null && tilt !== undefined ? wrapTurn(Math.round(Number(tilt) || 0)) : null;
 
         const schedule = buildFrameSchedule({
           clipFrames: group.count,
@@ -1989,15 +2012,47 @@ export function createBabyzAdapter({ fetch = globalThis.fetch, unpack } = {}) {
           maxFrames,
         });
 
-        const baseLids = eyelidsForExpression(expression, isPortrait, headShot);
-        const lidFrames = blink && expression !== "closed" && schedule.steps.length >= 6
+        const baseLids = customEyelids && typeof customEyelids === "object"
+          ? {
+            leftClosure: clampInt(customEyelids.leftClosure, 0, 100, 32),
+            rightClosure: clampInt(customEyelids.rightClosure, 0, 100, 32),
+            leftSlant: clampInt(customEyelids.leftSlant, -128, 128, 15),
+            rightSlant: clampInt(customEyelids.rightSlant, -128, 128, 15),
+          }
+          : eyelidsForExpression(expression, isPortrait, headShot);
+        const isFullyClosed = customEyelids
+          ? (baseLids.leftClosure >= 100 && baseLids.rightClosure >= 100)
+          : expression === "closed";
+        const lidFrames = blink && !isFullyClosed && schedule.steps.length >= 6
           ? buildBlinkFrames(baseLids, schedule.steps.length)
           : null;
-        const headTurn = isPortrait && activeForm.head ? headShot.headRotation : null;
-        const gazeFn = isPortrait && headShot.gaze
-          ? from => [from[0] + headShot.gaze.x, from[1] + headShot.gaze.y]
+        let headTurn = null;
+        if (activeForm.head) {
+          if (Array.isArray(customHeadRotation) && customHeadRotation.length === 3) {
+            const triple = customHeadRotation.map(v => wrapTurn(Math.round(Number(v) || 0)));
+            if (isPortrait || triple.some(v => v !== 0)) headTurn = triple;
+          } else if (isPortrait) {
+            headTurn = headShot.headRotation;
+          }
+        }
+        let gazeFn = isPortrait && headShot.gaze
+          ? () => [headShot.gaze.x, headShot.gaze.y]
           : null;
-        const lookAtUser = isPortrait && !headShot.gaze;
+        let lookAtUser = isPortrait && !headShot.gaze;
+        if (customGaze && typeof customGaze === "object" && [0, 1, 2].includes(customGaze.mode)) {
+          if (customGaze.mode === 2) {
+            lookAtUser = true;
+            gazeFn = null;
+          } else if (customGaze.mode === 1) {
+            const gx = clampInt(customGaze.x, -128, 128, 0);
+            const gy = clampInt(customGaze.y, -128, 128, 0);
+            lookAtUser = false;
+            gazeFn = from => [from[0] + gx, from[1] + gy];
+          } else {
+            lookAtUser = false;
+            gazeFn = null;
+          }
+        }
 
         const anchorA = activeForm.baseBallCount > 4 ? 4 : 0;
         const anchorB = activeForm.baseBallCount > 10 ? 10 : anchorA;
@@ -2022,17 +2077,15 @@ export function createBabyzAdapter({ fetch = globalThis.fetch, unpack } = {}) {
         const shots = schedule.steps.map((step, index) => {
           const globalFrame = group.first + step.frame;
           const lids = lidFrames ? lidFrames[index] : baseLids;
-          const provisional = buildBabyFrameModel(activeForm, globalFrame, {
+          const frameModel = buildBabyFrameModel(activeForm, globalFrame, {
             yaw: step.yaw,
             roll: step.roll,
+            rotationYZ: step.pitch,
+            tilt: explicitTilt,
             headTurn,
             lids,
             travelDelta: inPlace ? travelOffsets.get(step.frame) : null,
           });
-          const tilt = isPortrait && (pitch === null || pitch === undefined)
-            ? step.pitch
-            : wrapTurn(mods.afterTilt(provisional) + step.pitch);
-          const frameModel = { ...provisional, tilt };
           const rendered = mods.drawModelSurfaces(frameModel, {
             depthOrder,
             lids,
@@ -2167,6 +2220,7 @@ export function createBabyzAdapter({ fetch = globalThis.fetch, unpack } = {}) {
         is3d: true,
         supportsHex: false,
         supportsClothes: false,
+        supportsItemPalette: true,
         equippedClothes: "",
         name: entry.name,
         species: "babyz toy",
@@ -2217,6 +2271,9 @@ export function createBabyzAdapter({ fetch = globalThis.fetch, unpack } = {}) {
             maxFrames,
           });
 
+          const activePalette = Array.isArray(options.itemPaletteHex) && options.itemPaletteHex.length >= 256
+            ? options.itemPaletteHex
+            : palette;
           const modelsByLocal = new Map();
           const getToyModel = localFrame => {
             if (!modelsByLocal.has(localFrame)) {
@@ -2226,7 +2283,7 @@ export function createBabyzAdapter({ fetch = globalThis.fetch, unpack } = {}) {
                 groupIndex: clip,
                 frameIndex: localFrame,
                 lnzText,
-                palette,
+                palette: activePalette,
                 textures,
                 outlined: spec3d.outlined,
                 roll: spec3d.roll,
@@ -2269,9 +2326,9 @@ export function createBabyzAdapter({ fetch = globalThis.fetch, unpack } = {}) {
               frame: frameRecords,
               yaw: wrapTurn(step.yaw),
               roll: wrapTurn(spec3d.roll + step.roll),
+              rotationYZ: wrapTurn(step.pitch),
             };
-            const tilt = wrapTurn(mods.afterTilt(positioned) + step.pitch);
-            const rendered = mods.drawModelSurfaces({ ...positioned, tilt }, { depthOrder });
+            const rendered = mods.drawModelSurfaces(positioned, { depthOrder });
             depthOrder = rendered.picture.depthOrder ?? depthOrder;
             return shotFromSurface(rendered.whole, maxSide, pixelBudget);
           });
@@ -2316,6 +2373,7 @@ export function createBabyzAdapter({ fetch = globalThis.fetch, unpack } = {}) {
       is3d: false,
       supportsHex: false,
       supportsClothes: false,
+      supportsItemPalette: true,
       equippedClothes: "",
       name: entry.name,
       species: "babyz toy",
@@ -2349,12 +2407,18 @@ export function createBabyzAdapter({ fetch = globalThis.fetch, unpack } = {}) {
           maxFrames,
         });
 
+        const activePaletteRgb = Array.isArray(options.itemPaletteRgbTable) && options.itemPaletteRgbTable.length >= 256
+          ? options.itemPaletteRgbTable
+          : paletteRgb;
+        const paletteKey = typeof options.itemPaletteId === "string" && options.itemPaletteId
+          ? options.itemPaletteId
+          : "default";
         const shots = schedule.steps.map(step => {
-          const cacheKey = `${clip}:${step.frame}:${maxSide}:${pixelBudget}`;
+          const cacheKey = `${paletteKey}:${clip}:${step.frame}:${maxSide}:${pixelBudget}`;
           if (!decodedShotCache.has(cacheKey)) {
             decodedShotCache.set(
               cacheKey,
-              decodeFilmstripFrameShot(chosen.stripFrames[step.frame], paletteRgb, maxSide, pixelBudget),
+              decodeFilmstripFrameShot(chosen.stripFrames[step.frame], activePaletteRgb, maxSide, pixelBudget),
             );
           }
           return decodedShotCache.get(cacheKey);

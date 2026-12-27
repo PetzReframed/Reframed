@@ -20,11 +20,20 @@ import {
 import {
   applyClothingToBody,
   blendAdjustClothing,
+  extractClothingPaletteRouting,
   inspectUploadedCloth,
   parseAdjustClothing,
   parseClzClothing,
   toggleWornGarment,
 } from "../../web/petz/image/clothes.js";
+import {
+  applyPartPalettesToShadedModel,
+  applyPetzPaintToAppearance,
+  inspectPetzPaintConfig,
+  isolatePartPaletteTextures,
+  parsePaletteBmpFile,
+} from "../../web/petz/image/paint-palettes.js";
+import { prepareNativeShading } from "../../web/petz/texture-body.js";
 import { nativeBallMaterial, validateClippedMaterial } from "../../web/shared/ball-surface.js";
 import {
   CIRCUS_FIXTURES,
@@ -1027,4 +1036,191 @@ test("Paint box handles support downscaling, edge stretching, and full 360-degre
   assert.equal(computeRotatedAngle(rotStart, 50, 100), 180);
   assert.equal(computeRotatedAngle(rotStart, 10, 60), -90);
   assert.equal(computeRotatedAngle(rotStart, 75, 20, { snap: true }) % 15, 0);
+});
+
+test("Petz Paint Can body-part coloring, Custom RGB 10-shade ramps, 256-color BMP palettes, and per-garment palettes work independently", () => {
+  // Build a valid 256-color 8-bit Windows BMP palette file and parse it through parsePaletteBmpFile.
+  const bmp = new Uint8Array(54 + 1024 + 4);
+  const view = new DataView(bmp.buffer);
+  bmp[0] = 0x42;
+  bmp[1] = 0x4d;
+  view.setUint32(2, bmp.length, true);
+  view.setUint32(10, 54 + 1024, true);
+  view.setUint32(14, 40, true);
+  view.setInt32(18, 1, true);
+  view.setInt32(22, 1, true);
+  view.setUint16(26, 1, true);
+  view.setUint16(28, 8, true);
+  view.setUint32(46, 256, true);
+  for (let i = 0; i < 256; i++) {
+    const at = 54 + i * 4;
+    bmp[at] = (i * 5) & 255;       // B
+    bmp[at + 1] = (i * 3) & 255;   // G
+    bmp[at + 2] = (255 - i) & 255; // R
+  }
+  const parsedPal = parsePaletteBmpFile(bmp, "NeonCoat.bmp");
+  assert.equal(parsedPal.name, "NeonCoat");
+  assert.equal(parsedPal.hex.length, 256);
+  assert.equal(parsedPal.rgb768.length, 768);
+
+  // Build a 67-ball cat LNZ with distinct color groups: 0 = Head & eyelids, 1 = Body, 2 = Tail, 3 = Markings.
+  const basePalette = Array.from({ length: 256 }, (_, idx) => {
+    const r = ((idx * 17) + 20) & 255;
+    const g = ((idx * 31) + 40) & 255;
+    const b = ((idx * 47) + 60) & 255;
+    return `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${b.toString(16).padStart(2, "0")}`;
+  });
+  const ballRows = Array.from({ length: 67 }, (_, b) => {
+    if (b === 15 || b === 16 || b === 32 || b === 33) return "244, 244, 0, 0, -1, 0, 0, -1";
+    if (b === 24 || b === 14) return "35, 244, 0, 1, -1, 0, 0, 0";
+    if (b >= 43 && b <= 48) return "44, 244, 0, 1, -1, 0, 2, -1";
+    return "22, 244, 0, 1, -1, 0, 1, 0";
+  });
+  const adultLnz = [
+    "[Species]",
+    "1",
+    "[Eyes]",
+    "15 16",
+    "32 33",
+    "[256 Eyelid Color]",
+    "35 0",
+    "[Texture List]",
+    "\\art\\textures\\fur.bmp 1",
+    "[Ballz Info]",
+    ...ballRows,
+    "[Paint Ballz]",
+    "6, 35, 0, 0, 1, 25, 244, 0, -1, 3, -1, 1",
+    "[Linez]",
+    "3, 6, 0, 22, 244, 244, 100, 100",
+    "",
+  ].join("\r\n");
+
+  const config = inspectPetzPaintConfig(adultLnz, "cat", 1, basePalette);
+  assert.equal(config.mode, "petz");
+  assert.equal(config.bands.length, 18);
+  assert.deepEqual(config.parts.map(p => p.id), [0, 1, 2, 3]);
+  assert.equal(config.parts.find(p => p.id === 3)?.label, "Spots & markings");
+
+  // Apply classic Paint Can band 7 (Red, ref 82) to group 2 (Tail) & group 3 (Markings),
+  // and Custom RGB #12abef to group 0 (Head + eyelids).
+  const painted = applyPetzPaintToAppearance(
+    { adult: adultLnz, juvenile: adultLnz, species: "cat", furSeed: 1 },
+    { groups: { 0: "#12abef", 2: 7, 3: 12 } },
+    basePalette,
+  );
+  assert.ok(painted.customPaint, "Expected customPaint routing for Custom RGB group 0");
+  assert.match(painted.appearance.adult, /\[256 Eyelid Color\]\r?\n\d+ 0/, "Head group 0 paint must update [256 Eyelid Color]");
+  // Tail ball 43 had original shade (44 - 10) % 10 = 4 -> band 7 (start 80, ref 82) + (4 - 2) = 84!
+  const rewrittenBallRows = painted.appearance.adult.split(/\[Ballz Info\]\r?\n/i)[1].split(/\r?\n/);
+  assert.match(rewrittenBallRows[43], /^84,/, "Tail ball 43 must preserve its original shade offset (+2) inside Red band 80..89");
+  // Unpainted body ball 6 must keep its original color 22.
+  assert.match(rewrittenBallRows[6], /^22,/, "Unpainted body group 1 must keep original color 22");
+
+  // Verify two worn garments on the same pet can use two different per-item palettes while uncovered fur keeps pet palette.
+  const neonHex = Array.from({ length: 256 }, () => "#11ff88");
+  const goldHex = Array.from({ length: 256 }, () => "#ffcc22");
+  const rubyHex = Array.from({ length: 256 }, () => "#ee2255");
+
+  const hatClz = new TextEncoder().encode([
+    "[Add Clothing]",
+    "Hat",
+    "end",
+    "180, 180, 20",
+    "24, 0, -12, 0, 52, -1, 0, -1, -1, 18, -1",
+    "end",
+    "end",
+    "end",
+  ].join("\r\n"));
+  const shirtClz = new TextEncoder().encode([
+    "[Flat Clothing]",
+    "Shirt",
+    "end",
+    "6, 62, -1, 0, -1, 2, 0, -1",
+    "end",
+    "end",
+    "end",
+  ].join("\r\n"));
+
+  const headCustomPal = painted.customPaint.ballPalettes.get(24);
+  const headAssignedIdx = Number(rewrittenBallRows[24].split(",")[0]);
+  const baseBalls = Array.from({ length: 67 }, (_, idx) => ({
+    colorIndex: idx === 24 && headCustomPal ? headAssignedIdx : 22,
+    color: basePalette[22],
+    outlineColorIndex: -1,
+    outlineColor: null,
+    fuzz: 0,
+    outline: -1,
+    texture: -1,
+    radius: 10,
+    visible: true,
+    omitted: false,
+    noTextureRotate: false,
+  }));
+  const testModel = {
+    baseBallCount: 67,
+    palette: basePalette,
+    balls: baseBalls,
+    lines: [],
+    paintballs: [],
+    scales: { points: 180, balls: 180 },
+    head: { percent: 100, balance: 0, sizeOffsets: new Array(67).fill(0) },
+    feet: { percent: 100, balance: 0, sizeOffsets: new Array(67).fill(0) },
+    sizing: { baseSizes: new Array(67).fill(20), sizeOffsets: new Array(67).fill(0) },
+    headRotation: { pivot: 24, balls: [24] },
+    eyes: {
+      left: { ball: 15, iris: 32, color: basePalette[244], irisColor: basePalette[244] },
+      right: { ball: 16, iris: 33, color: basePalette[244], irisColor: basePalette[244] },
+      colorIndex: headAssignedIdx - ((headAssignedIdx - 10) % 10) + 2,
+      defaultColorIndex: 35,
+      lidColor: basePalette[52],
+    },
+    shading: { referenceBalls: [6, 3], contrast: 0 },
+    attachments: { balls: [], lines: [], paintballs: [] },
+  };
+
+  const garmentPalettes = new Map([
+    ["shirt", { paletteHex: neonHex, addballzHex: undefined }],
+    ["hat", { paletteHex: goldHex, addballzHex: rubyHex }],
+  ]);
+  const clothingTexPalettes = new Map();
+  const textureSources = new Map();
+  const dressed = applyClothingToBody(testModel, {
+    species: "cat",
+    age: 100,
+    garments: [
+      { id: "shirt", clzBytes: shirtClz, bitmaps: new Map() },
+      { id: "hat", clzBytes: hatClz, bitmaps: new Map() },
+    ],
+    garmentPalettes,
+    clothingTexturePalettes: clothingTexPalettes,
+    textureSources,
+    resolveBitmap: () => null,
+    originalPalette: basePalette,
+  });
+
+  // Merge added ball into flat prepared structure to run isolatePartPaletteTextures + prepareNativeShading.
+  const mergedBalls = [...dressed.balls, ...dressed.attachments.balls];
+  const preparedGeometry = {
+    ...dressed,
+    balls: mergedBalls,
+    attachmentMode: "raw-parent-offsets",
+    frames: [Array.from({ length: mergedBalls.length }, (_, i) => [i * 2, 0, 0])],
+    frameRotations: [Array.from({ length: mergedBalls.length }, () => [0, 0, 0])],
+    frameRadii: [Array.from({ length: mergedBalls.length }, () => 8)],
+  };
+  const routing = extractClothingPaletteRouting(preparedGeometry, clothingTexPalettes);
+  const { bodyModel: isolated, partPalettes } = isolatePartPaletteTextures(preparedGeometry, textureSources, {
+    customPaint: painted.customPaint,
+    clothingPalettes: routing,
+  });
+  const shaded = applyPartPalettesToShadedModel(prepareNativeShading(isolated, 0), partPalettes);
+  const frameBalls = shaded.nativeShading.frames[0].balls;
+
+  // Flat Shirt on ball 6 uses neonHex; Added Hat on ball 67 uses rubyHex (addballz override);
+  // Head ball 24 uses Custom RGB #12abef ramp; unpainted ball 3 keeps pet basePalette!
+  assert.equal(frameBalls[6].color, "#11ff88");
+  assert.equal(frameBalls[67].color, "#ee2255");
+  assert.notEqual(frameBalls[24].color, basePalette[headAssignedIdx]);
+  assert.equal(frameBalls[3].color, basePalette[22]);
+  assert.equal(shaded.eyes.lidColor, "#12abef");
 });

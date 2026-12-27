@@ -373,7 +373,14 @@ function buildMasterLnzText() {
   ].join("\r\n");
 }
 
-function buildCreatureLnzText({ rampIndex, scale = 110, ballScale = 120, littleOneName = "", getInfoFirst = null }) {
+function buildCreatureLnzText({
+  rampIndex,
+  scale = 110,
+  ballScale = 120,
+  littleOneName = "",
+  getInfoFirst = null,
+  includeSignaturePropGroups = false,
+}) {
   const baseColour = 10 + (rampIndex % 16) * 10 + 3;
   const accentColour = 10 + ((rampIndex + 3) % 16) * 10 + 2;
   const sections = [
@@ -390,6 +397,13 @@ function buildCreatureLnzText({ rampIndex, scale = 110, ballScale = 120, littleO
     "",
     "[Add Ball]",
     `24, 14, -14, -4, ${accentColour}, 244, -1, 1, 0, 0, 14, 8, 0, -1`,
+    ...(includeSignaturePropGroups
+      ? [
+        `24, 0, -48, -4, 22, 244, -1, 0, 0, 0, 22, 8, 16, -1`,
+        `37, 0, 0, -18, 42, 244, -1, 0, 0, 0, 20, 8, 17, -1`,
+        `24, 0, -52, 0, 62, 244, -1, 0, 0, 0, 24, 8, 29, -1`,
+      ]
+      : []),
     "-1",
     "",
     "[Ballz Info]",
@@ -437,7 +451,7 @@ function buildToy3dLnzText({ colour, textured = false, scale = 110, ballScale = 
   ].join("\r\n");
 }
 
-function createSyntheticOddballzBundleServer() {
+function createSyntheticOddballzBundleServer({ richCreaturePresets = false } = {}) {
   const { rgb, bytes: paletteBytes } = buildSyntheticPalette();
   const blobs = new Map();
   const files = {};
@@ -510,7 +524,42 @@ function createSyntheticOddballzBundleServer() {
     positions: baseCreaturePose({ bounce: f % 2 === 0 ? -8 : 8 }),
   })));
   const sharedClips = [clip0.bdt, clip1.bdt, clip2.bdt, clip3.bdt];
-  const sharedHeader = v11Bhd(creatureSizes, [clip0.offsets, clip1.offsets, clip2.offsets, clip3.offsets]);
+  const sharedOffsetGroups = [clip0.offsets, clip1.offsets, clip2.offsets, clip3.offsets];
+  if (richCreaturePresets) {
+    const emptyClip = v11Bdt(CREATURE_BALL_COUNT, [{ word: 3, positions: baseCreaturePose() }]);
+    const noseHonkClip = v11Bdt(CREATURE_BALL_COUNT, Array.from({ length: 6 }, (_, f) => {
+      const pos = baseCreaturePose();
+      // Ball 37 (nose) thrusts forward and swells during frames 1..4 like Honker's ODD10 nose honk.
+      const honk = f === 0 || f === 5 ? 0 : 18 + f * 4;
+      pos[37 * 3 + 2] -= honk;
+      return {
+        word: f === 0 ? 1 : f === 5 ? 2 : 0,
+        positions: pos,
+        changes: honk ? [[37, 22]] : [],
+      };
+    }));
+    const grooveClip = v11Bdt(CREATURE_BALL_COUNT, Array.from({ length: 6 }, (_, f) => ({
+      word: f === 0 ? 1 : f === 5 ? 2 : 0,
+      positions: baseCreaturePose({ bounce: f % 2 === 0 ? -3 : 3 }),
+    })));
+    const longClip = v11Bdt(CREATURE_BALL_COUNT, Array.from({ length: 122 }, (_, f) => ({
+      word: f === 0 ? 1 : f === 121 ? 2 : 0,
+      positions: baseCreaturePose({ headNod: (f % 3) * 2, dx: f * 2 }),
+    })));
+    while (sharedClips.length < 340) {
+      const idx = sharedClips.length;
+      const chosen = idx === 10
+        ? noseHonkClip
+        : (idx === 252 || idx === 258 || idx === 75)
+          ? grooveClip
+          : (idx === 331 || idx === 311 || idx === 97)
+            ? longClip
+            : emptyClip;
+      sharedClips.push(chosen.bdt);
+      sharedOffsetGroups.push(chosen.offsets);
+    }
+  }
+  const sharedHeader = v11Bhd(creatureSizes, sharedOffsetGroups);
 
   // Pack creature/animations as a real PZJF v2 form containing PZAN v2 v11 packages.
   const rawAnimConcat = new Uint8Array(Buffer.concat(sharedClips));
@@ -539,14 +588,12 @@ function createSyntheticOddballzBundleServer() {
     positions: baseCreaturePose({ dy: -26, dx: (f - 2) * 4, headNod: -6 }),
   })));
   const jesterHeader = v11Bhd(creatureSizes, [
-    clip0.offsets,
-    clip1.offsets,
-    clip2.offsets,
-    clip3.offsets,
+    ...sharedOffsetGroups,
     jesterClip4.offsets,
   ]);
+  const jesterOverrideSlot = String(sharedOffsetGroups.length);
   putWhole("creatures/JE/header", padResource(jesterHeader), { resource: record(jesterHeader) });
-  putWhole("creatures/JE/animations/4", padResource(jesterClip4.bdt), { resource: record(jesterClip4.bdt) });
+  putWhole(`creatures/JE/animations/${jesterOverrideSlot}`, padResource(jesterClip4.bdt), { resource: record(jesterClip4.bdt) });
 
   // All 13 stock hatchable creatures + Little one LNZs + egg filmstrips.
   const eggs = [];
@@ -567,6 +614,7 @@ function createSyntheticOddballzBundleServer() {
       ballScale: 124,
       littleOneName: littleName,
       getInfoFirst: egg.code === "JE" ? 24 : null,
+      includeSignaturePropGroups: richCreaturePresets,
     }));
     const littleRaw = new TextEncoder().encode(buildCreatureLnzText({
       rampIndex: index,
@@ -586,7 +634,7 @@ function createSyntheticOddballzBundleServer() {
           textureOverrides: { HAIR10: "creatures/JE/textures/HAIR10" },
           animationOverrides: {
             header: "creatures/JE/header",
-            clips: { "4": "creatures/JE/animations/4" },
+            clips: { [jesterOverrideSlot]: `creatures/JE/animations/${jesterOverrideSlot}` },
           },
         }
         : {}),
@@ -728,6 +776,7 @@ function createSyntheticOddballzBundleServer() {
     format: ODDBALLZ_BUNDLE_FORMAT,
     eggs,
     playpens: STOCK_PLAYPENS,
+    paintPatterns: ["ANT4"],
     creature: { code: "WA", name: "Walret", animation: 1, frame: 0, textures: ["HAIR10"] },
     hatchable,
     files,
@@ -1078,4 +1127,123 @@ test("Oddballz creatures expose Body & look defaults and respond to age, weight,
 
   const toy = await adapter.addToy(31, { toyId: "LOLP" });
   assert.equal(Boolean(toy.supportsBody), false);
+});
+
+test("Oddballz creatures expose unique creature-specific presets including Honker nose-honking music and prop reveals", async () => {
+  const fixture = createSyntheticOddballzBundleServer({ richCreaturePresets: true });
+  const adapter = createOddballzAdapter({ fetch: fixture.fetch, unpack: fixture.unpack });
+
+  const honker = await adapter.addStockCreature(40, { code: "HK" });
+  const skorch = await adapter.addStockCreature(41, { code: "PF" });
+  const grinnz = await adapter.addStockCreature(42, { code: "GZ" });
+
+  const honkMusic = honker.presets.find(p => p.id === "honk-music");
+  const noseHonk = honker.presets.find(p => p.id === "nose-honk");
+  const bunnyDance = honker.presets.find(p => p.id === "bunny-dance");
+  assert.ok(honkMusic, "Honker must expose Play music (honk nose) preset");
+  assert.equal(honkMusic.label, "Play music (honk nose)");
+  assert.equal(honkMusic.clip, 252);
+  assert.deepEqual(honkMusic.overlay, { clip: 10 });
+  assert.ok(noseHonk && noseHonk.label === "Honk nose");
+  assert.ok(bunnyDance && Array.isArray(bunnyDance.addedGroups) && bunnyDance.addedGroups.includes(16));
+
+  // Skorch and Grinnz get their own species-specific signature presets rather than Honker's.
+  assert.equal(skorch.presets.some(p => p.id === "honk-music"), false);
+  assert.ok(skorch.presets.some(p => p.id === "breathe-fire" && p.label === "Breathe dragon fire"));
+  assert.ok(grinnz.presets.some(p => p.id === "punk-rock" && p.label === "Punk Mohawk rock"));
+
+  // Rendering Honker's honk-music preset blends the clip-10 nose-honking overlay onto clip 252.
+  const rawGroove = await honker.render({ clip: 252, view: "left", blink: false });
+  const honkedGroove = await honker.render({ presetId: "honk-music", clip: 252, view: "left", blink: false });
+  assert.equal(honkedGroove.shots.length, rawGroove.shots.length);
+  assert.ok(
+    honkedGroove.shots.some((shot, i) => shotsDiffer(shot, rawGroove.shots[i])),
+    "Honker Play music (honk nose) must blend the nose-honking overlay onto the music groove",
+  );
+
+  // Prop-group preset activates added group 16 above the head, and rendering Idle hides it again.
+  const idleBefore = await honker.render({ presetId: "idle", clip: 1, start: 0, end: 1, view: "front", blink: false });
+  const withBunnyProps = await honker.render({
+    presetId: "bunny-dance",
+    clip: bunnyDance.clip,
+    start: bunnyDance.start,
+    end: (bunnyDance.start ?? 0) + 1,
+    view: "front",
+    blink: false,
+  });
+  const idleAfter = await honker.render({ presetId: "idle", clip: 1, start: 0, end: 1, view: "front", blink: false });
+
+  assert.ok(withBunnyProps.shots[0].height > idleBefore.shots[0].height + 8,
+    `Expected bunny prop group 16 to extend height (${withBunnyProps.shots[0].height} vs ${idleBefore.shots[0].height})`);
+  assert.equal(shotsDiffer(idleBefore.shots[0], idleAfter.shots[0]), false,
+    "Switching back to Idle must reset temporary signature prop groups");
+});
+
+test("Oddballz creatures support per-body-area ramp and Flavorizer pattern painting and toys support per-item palettes", async () => {
+  const fixture = createSyntheticOddballzBundleServer();
+  const adapter = createOddballzAdapter({ fetch: fixture.fetch, unpack: fixture.unpack });
+
+  const creature = await adapter.addStockCreature(50, { code: "HK" });
+  assert.equal(creature.supportsPaint, true);
+  assert.equal(creature.paintConfig.mode, "oddballz");
+  assert.equal(creature.paintConfig.ramps.length, 16);
+  assert.deepEqual(creature.paintConfig.patterns.map(p => p.stem), ["ANT4"]);
+  // Synthetic creature LNZ defines area 1 (Body) and area 8 (Head), skipping nose/eyes/irises.
+  const partIds = creature.paintConfig.parts.map(p => p.id);
+  assert.deepEqual(partIds, [1, 8]);
+
+  const stock = await creature.render({ clip: 0, start: 0, end: 1, view: "front", blink: false });
+  const headPainted = await creature.render({
+    clip: 0,
+    start: 0,
+    end: 1,
+    view: "front",
+    blink: false,
+    bodyPaint: { areas: { 8: 7 } },
+  });
+  const bodyAndHeadPainted = await creature.render({
+    clip: 0,
+    start: 0,
+    end: 1,
+    view: "front",
+    blink: false,
+    bodyPaint: { areas: { 1: 11, 8: 7 } },
+  });
+  const patterned = await creature.render({
+    clip: 0,
+    start: 0,
+    end: 1,
+    view: "front",
+    blink: false,
+    bodyPaint: { areas: { 1: 16 }, shift: false },
+  });
+  const patternedShifted = await creature.render({
+    clip: 0,
+    start: 0,
+    end: 1,
+    view: "front",
+    blink: false,
+    bodyPaint: { areas: { 1: 16 }, shift: true },
+  });
+  const reset = await creature.render({ clip: 0, start: 0, end: 1, view: "front", blink: false });
+
+  assert.equal(shotsDiffer(stock.shots[0], headPainted.shots[0]), true, "Painting Head area must recolor head pixels");
+  assert.equal(shotsDiffer(headPainted.shots[0], bodyAndHeadPainted.shots[0]), true, "Painting Body area must recolor body independently of Head");
+  assert.equal(shotsDiffer(stock.shots[0], patterned.shots[0]), true, "Applying Flavorizer pattern selector 16 must apply patterned body paint");
+  assert.equal(shotsDiffer(patterned.shots[0], patternedShifted.shots[0]), true, "Shift flag must toggle native pattern texture orientation");
+  assert.equal(shotsDiffer(stock.shots[0], reset.shots[0]), false, "Clearing bodyPaint must restore original stock coat and textures");
+
+  // Oddballz 2D and 3D toys accept per-item 768-byte RGB palettes without affecting default renders.
+  const invertedRgb = Uint8Array.from(fixture.rgb, v => 255 - v);
+  const toy3d = await adapter.addToy(51, { toyId: "LOLP" });
+  assert.equal(toy3d.supportsItemPalette, true);
+  const toy3dDefault = await toy3d.render({ clip: 0, start: 0, end: 1 });
+  const toy3dSwapped = await toy3d.render({ clip: 0, start: 0, end: 1, itemPaletteRgb: invertedRgb });
+  assert.equal(shotsDiffer(toy3dDefault.shots[0], toy3dSwapped.shots[0]), true);
+
+  const toy2d = await adapter.addToy(52, { toyId: "BALL" });
+  assert.equal(toy2d.supportsItemPalette, true);
+  const toy2dDefault = await toy2d.render({ clip: 0, start: 0, end: 1 });
+  const toy2dSwapped = await toy2d.render({ clip: 0, start: 0, end: 1, itemPaletteRgb: invertedRgb });
+  assert.equal(shotsDiffer(toy2dDefault.shots[0], toy2dSwapped.shots[0]), true);
 });

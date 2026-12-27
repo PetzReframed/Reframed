@@ -8,6 +8,7 @@ import {
   readOddballzPalette,
 } from "../../oddballz/art.js";
 import {
+  blendOddballzFrames,
   createOddballzBallz,
   paintOddballzBall,
   paintableBalls,
@@ -15,6 +16,8 @@ import {
   readOddballzBallzFrames,
   readOddballzBallzHeader,
   realizeOddballzMaterials,
+  resetOddballzPaint,
+  setOddballzAddedGroup,
 } from "../../oddballz/ballz.js";
 import {
   createOddballzDrawState,
@@ -47,6 +50,7 @@ import {
   cropRgba,
   opaqueBounds,
 } from "./render.js";
+import { inspectOddballzPaintConfig } from "./paint-palettes.js";
 
 const ODDBALLZ_STAGE_WIDTH = 640;
 const ODDBALLZ_STAGE_HEIGHT = 480;
@@ -159,11 +163,101 @@ const PLAYPEN_LABELS = Object.freeze({
   YELLOW: "Yellow",
 });
 
+// Creature-specific signature presets recovered from each creature's <CODE>.scp actions,
+// [Locomote Types], [Vocal Type] / [Sing Type] overlays, and [Add Ball] prop groups.
+const CREATURE_SIGNATURE_PRESETS = Object.freeze({
+  HK: Object.freeze([
+    Object.freeze({ id: "honk-music", label: "Play music (honk nose)", clip: 252, overlay: Object.freeze({ clip: 10 }) }),
+    Object.freeze({ id: "nose-honk", label: "Honk nose", clip: 258, overlay: Object.freeze({ clip: 10 }) }),
+    Object.freeze({ id: "bunny-dance", label: "Bunny costume dance", clip: 331, start: 7, end: 42, addedGroups: Object.freeze([16]), requiresGroups: true }),
+    Object.freeze({ id: "tail-glow", label: "Light-up tail", clip: 247, start: 14, end: 29, addedGroups: Object.freeze([18, 19]), requiresGroups: true }),
+    Object.freeze({ id: "honker-walk", label: "Honker strut", clip: 34, start: 0, end: 19, inPlace: true }),
+  ]),
+  QP: Object.freeze([
+    Object.freeze({ id: "devil-horns", label: "Devil horns & tail", clip: 76, start: 25, end: 58, addedGroups: Object.freeze([16, 21, 24]), requiresGroups: true }),
+    Object.freeze({ id: "spit-spray", label: "Spit spray", clip: 18, start: 7, end: 22, addedGroups: Object.freeze([18, 19, 20]), requiresGroups: true }),
+    Object.freeze({ id: "santa-bow", label: "Santa hat & bowtie", clip: 108, start: 0, end: 36, addedGroups: Object.freeze([22, 23]), requiresGroups: true }),
+    Object.freeze({ id: "tentacle-crawl", label: "Tentacle crawl", clip: 72, start: 0, end: 17, inPlace: true }),
+  ]),
+  NV: Object.freeze([
+    Object.freeze({ id: "cry-tears", label: "Cry gushing tears", clip: 75, start: 0, end: 21, addedGroups: Object.freeze([14, 16, 17, 18, 19, 20, 21, 22]), requiresGroups: true }),
+    Object.freeze({ id: "propeller-fly", label: "Propeller beanie", clip: 61, start: 0, end: 21, addedGroups: Object.freeze([23, 24, 25]), requiresGroups: true }),
+    Object.freeze({ id: "bright-idea", label: "Bright idea", clip: 75, start: 0, end: 21, addedGroups: Object.freeze([32, 33, 34]), requiresGroups: true }),
+    Object.freeze({ id: "norvil-sing", label: "Sing to music", clip: 252, start: 0, end: 26, addedGroups: Object.freeze([27, 28, 29, 30, 31]) }),
+    Object.freeze({ id: "ceiling-hang", label: "Ceiling cling", clip: 116, start: 0, end: 55 }),
+  ]),
+  AN: Object.freeze([
+    Object.freeze({ id: "zott-code", label: "Transmit Zott Code", clip: 247, start: 14, end: 29, addedGroups: Object.freeze([19, 20, 21, 22, 23]), requiresGroups: true }),
+    Object.freeze({ id: "antenna-lightning", label: "Antenna lightning", clip: 247, start: 0, end: 29, addedGroups: Object.freeze([29, 30, 31, 32, 33, 34, 35]), requiresGroups: true }),
+    Object.freeze({ id: "star-gaze", label: "Stars & comet", clip: 133, start: 24, end: 55, addedGroups: Object.freeze([16, 17, 18]), requiresGroups: true }),
+    Object.freeze({ id: "zott-glide", label: "Alien stride", clip: 330, start: 5, end: 20, inPlace: true }),
+  ]),
+  JE: Object.freeze([
+    Object.freeze({ id: "juggle-show", label: "Juggle & acrobatics", clip: 339, addedGroups: Object.freeze([21, 24, 27]) }),
+    Object.freeze({ id: "jester-sing", label: "Play music & wink", clip: 252, overlay: Object.freeze({ clip: 10, start: 13, end: 23 }) }),
+    Object.freeze({ id: "eye-pop", label: "Pop eyeballs", clip: 75, start: 0, end: 21, addedGroups: Object.freeze([16, 20]), requiresGroups: true }),
+    Object.freeze({ id: "nose-flower", label: "Groucho & nose flower", clip: 75, start: 0, end: 21, addedGroups: Object.freeze([17, 19]), requiresGroups: true }),
+  ]),
+  SM: Object.freeze([
+    Object.freeze({ id: "snowman-dress", label: "Top hat & candy cane", clip: 98, start: 5, end: 20, inPlace: true, addedGroups: Object.freeze([16, 17, 18, 20, 22]), requiresGroups: true }),
+    Object.freeze({ id: "holiday-tree", label: "Holiday tree dance", clip: 76, start: 25, end: 58, addedGroups: Object.freeze([23]), requiresGroups: true }),
+    Object.freeze({ id: "snowball-cheer", label: "Snowball cheer", clip: 252, start: 0, end: 26, addedGroups: Object.freeze([18, 20, 21]) }),
+    Object.freeze({ id: "flipper-swat", label: "Snowman swat", clip: 12, start: 0, end: 22 }),
+  ]),
+  WA: Object.freeze([
+    Object.freeze({ id: "bomb-trick", label: "Lit bomb trick", clip: 75, start: 0, end: 21, addedGroups: Object.freeze([16, 17]), requiresGroups: true }),
+    Object.freeze({ id: "carrot-swat", label: "Carrot flipper swat", clip: 12, start: 0, end: 22, addedGroups: Object.freeze([22]) }),
+    Object.freeze({ id: "snow-shake", label: "Snowball shake-off", clip: 325, start: 0, end: 29 }),
+    Object.freeze({ id: "walret-waddle", label: "Walret waddle", clip: 93, start: 7, end: 16, inPlace: true }),
+  ]),
+  DI: Object.freeze([
+    Object.freeze({ id: "kangaroo-hop", label: "Kangaroo hop", clip: 7, start: 9, end: 22, inPlace: true }),
+    Object.freeze({ id: "beanie-spin", label: "Propeller beanie", clip: 61, start: 0, end: 21, addedGroups: Object.freeze([20, 21, 22, 23, 24]), requiresGroups: true }),
+    Object.freeze({ id: "sunshine-pose", label: "Sunshine & bowtie", clip: 247, start: 0, end: 29, addedGroups: Object.freeze([18, 25, 26, 27]), requiresGroups: true }),
+    Object.freeze({ id: "boxing-swat", label: "Kangaroo swat", clip: 12, start: 0, end: 22 }),
+  ]),
+  AE: Object.freeze([
+    Object.freeze({ id: "beatnik-groove", label: "Beatnik music groove", clip: 252, start: 0, end: 26, addedGroups: Object.freeze([16, 17, 18, 19, 20]) }),
+    Object.freeze({ id: "rainbow-magic", label: "Rainbow & moon", clip: 247, start: 14, end: 29, addedGroups: Object.freeze([21, 22, 23, 24, 25, 26, 27, 28]), requiresGroups: true }),
+    Object.freeze({ id: "cool-shades", label: "Cool shades strut", clip: 77, start: 14, end: 43, addedGroups: Object.freeze([20]), requiresGroups: true }),
+  ]),
+  LP: Object.freeze([
+    Object.freeze({ id: "sing-chatter", label: "Sing & chatter", clip: 252, start: 0, end: 26, overlay: Object.freeze({ clip: 14, start: 4, end: 14 }) }),
+    Object.freeze({ id: "giant-tongue", label: "Giant tongue", clip: 75, start: 0, end: 21, overlay: Object.freeze({ clip: 14, start: 4, end: 11 }), addedGroups: Object.freeze([17]), requiresGroups: true }),
+    Object.freeze({ id: "wild-hair", label: "Wild hair antics", clip: 76, start: 25, end: 58, addedGroups: Object.freeze([20]), requiresGroups: true }),
+    Object.freeze({ id: "lips-hop", label: "Lips hop", clip: 330, start: 5, end: 20, inPlace: true }),
+  ]),
+  PF: Object.freeze([
+    Object.freeze({ id: "breathe-fire", label: "Breathe dragon fire", clip: 311, start: 72, end: 121, addedGroups: Object.freeze([16, 17, 18]), requiresGroups: true }),
+    Object.freeze({ id: "flame-roar", label: "Flame roar", clip: 5, start: 0, end: 25, addedGroups: Object.freeze([19, 20, 21]), requiresGroups: true }),
+    Object.freeze({ id: "tail-flame", label: "Rear flame blast", clip: 323, start: 17, end: 30, addedGroups: Object.freeze([22, 23, 24]), requiresGroups: true }),
+    Object.freeze({ id: "baby-tantrum", label: "Baby bonnet & rattle", clip: 96, start: 4, end: 19, addedGroups: Object.freeze([25]), requiresGroups: true }),
+  ]),
+  DA: Object.freeze([
+    Object.freeze({ id: "puppy-bark", label: "Puppy bark & wag", clip: 77, start: 0, end: 43, overlay: Object.freeze({ clip: 44, start: 0, end: 15 }) }),
+    Object.freeze({ id: "puppy-shake", label: "Head shake & paw", clip: 231, start: 6, end: 24 }),
+    Object.freeze({ id: "puppy-fetch", label: "Playful pounce", clip: 166, start: 7, end: 20 }),
+    Object.freeze({ id: "puppy-gallop", label: "Dalmatian gallop", clip: 32, start: 8, end: 24, inPlace: true }),
+  ]),
+  GZ: Object.freeze([
+    Object.freeze({ id: "punk-rock", label: "Punk Mohawk rock", clip: 331, start: 7, end: 60, addedGroups: Object.freeze([28, 29, 31, 32, 33]) }),
+    Object.freeze({ id: "grinnz-sing", label: "Sing & grin", clip: 252, start: 0, end: 26, overlay: Object.freeze({ clip: 14, start: 10, end: 14 }), addedGroups: Object.freeze([28, 32, 33]) }),
+    Object.freeze({ id: "antenna-glow", label: "Antenna flash", clip: 141, start: 0, end: 46, addedGroups: Object.freeze([16, 17, 29]), requiresGroups: true }),
+    Object.freeze({ id: "ceiling-hang", label: "Ceiling cling", clip: 116, start: 0, end: 55 }),
+  ]),
+});
+
 const CURATED_ODDBALLZ_CLIPS = Object.freeze([
+  Object.freeze({ id: "pop-dance", label: "Pop Box dance", clip: 331, start: 7, end: 42 }),
+  Object.freeze({ id: "blimp", label: "Blimp float", clip: 322, start: 15, end: 44 }),
+  Object.freeze({ id: "locopop", label: "Suckle Locopop", clip: 103, start: 15, end: 27 }),
+  Object.freeze({ id: "roar", label: "Monster roar", clip: 16, start: 0, end: 12 }),
+  Object.freeze({ id: "hatch", label: "Hatch from egg", clip: 2, start: 0, end: 38 }),
   Object.freeze({ id: "walk", label: "Walk", clip: 97, start: 10, end: 30, inPlace: true }),
   Object.freeze({ id: "trot", label: "Trot", clip: 98, start: 5, end: 20, inPlace: true }),
   Object.freeze({ id: "bounce", label: "Bounce", clip: 28, inPlace: true }),
   Object.freeze({ id: "play", label: "Play", clip: 76, start: 25, end: 58 }),
+  Object.freeze({ id: "sleep", label: "Deep sleep", clip: 70, start: 24, end: 48 }),
   Object.freeze({ id: "look", label: "Look around", clip: 75 }),
   Object.freeze({ id: "gesture", label: "Gesture", clip: 38 }),
   Object.freeze({ id: "greet", label: "Stretch & greet", clip: 0 }),
@@ -411,9 +505,42 @@ function findClipForGlobalFrame(header, globalFrame) {
 function buildCreaturePresets(header, adultModel, creatureEntry, manifestCreature) {
   const presets = [];
   const usedIds = new Set();
-  const addPreset = ({ id, label, clip, start = 0, end, inPlace = false }) => {
+  const availableGroups = new Set((adultModel?.added ?? []).map(row => row.group));
+
+  const addPreset = ({
+    id,
+    label,
+    clip,
+    start = 0,
+    end,
+    inPlace = false,
+    addedGroups = null,
+    overlay = null,
+    requiresGroups = false,
+  }) => {
     const range = header.animations[clip];
-    if (!range || range.count < 1 || usedIds.has(id)) return;
+    if (!range || range.count < 1 || usedIds.has(id) || start >= range.count) return;
+    const validGroups = Array.isArray(addedGroups)
+      ? addedGroups.filter(g => Number.isInteger(g) && g > 0 && availableGroups.has(g))
+      : [];
+    if (requiresGroups && !validGroups.length) return;
+
+    let resolvedOverlay = null;
+    if (overlay && Number.isInteger(overlay.clip)) {
+      const ovRange = header.animations[overlay.clip];
+      const ovStart = Math.max(0, overlay.start ?? 0);
+      if (ovRange && ovRange.count > ovStart + 1) {
+        const ovEnd = overlay.end !== undefined
+          ? Math.max(ovStart + 1, Math.min(ovRange.count, overlay.end))
+          : ovRange.count;
+        resolvedOverlay = Object.freeze({
+          clip: overlay.clip,
+          ...(ovStart > 0 ? { start: ovStart } : {}),
+          ...(ovEnd < ovRange.count ? { end: ovEnd } : {}),
+        });
+      }
+    }
+
     const clampedStart = Math.max(0, Math.min(range.count - 1, start));
     const clampedEnd = end !== undefined ? Math.max(clampedStart + 1, Math.min(range.count, end)) : undefined;
     usedIds.add(id);
@@ -424,6 +551,8 @@ function buildCreaturePresets(header, adultModel, creatureEntry, manifestCreatur
       ...(clampedStart > 0 || clampedEnd !== undefined ? { start: clampedStart } : {}),
       ...(clampedEnd !== undefined ? { end: clampedEnd } : {}),
       ...(inPlace ? { inPlace: true } : {}),
+      ...(validGroups.length ? { addedGroups: Object.freeze(validGroups) } : {}),
+      ...(resolvedOverlay ? { overlay: resolvedOverlay } : {}),
     }));
   };
 
@@ -434,10 +563,18 @@ function buildCreaturePresets(header, adultModel, creatureEntry, manifestCreatur
     addPreset({ id: "idle", label: "Idle", clip: defaultClip });
   }
 
+  const creatureCode = String(creatureEntry?.code ?? "").toUpperCase();
+  const signatureList = CREATURE_SIGNATURE_PRESETS[creatureCode] ?? [];
+  for (const signature of signatureList) {
+    addPreset(signature);
+  }
+
   const info = adultModel?.getInfo;
   if (info && info.count > 0) {
     const hit = findClipForGlobalFrame(header, info.first);
-    if (hit && !(hit.clip === defaultClip && hit.frame === 0 && hit.count <= info.count)) {
+    const sameAsStandardWalk = hit && hit.clip === 97 && hit.frame === 10 && Math.min(hit.count, hit.frame + info.count) === 30 &&
+      header.animations[97]?.count >= 30;
+    if (hit && !sameAsStandardWalk && !(hit.clip === defaultClip && hit.frame === 0 && hit.count <= info.count)) {
       addPreset({
         id: "showcase",
         label: "Showcase",
@@ -452,7 +589,7 @@ function buildCreaturePresets(header, adultModel, creatureEntry, manifestCreatur
   if (creatureEntry?.animationOverrides?.clips) {
     for (const idText of Object.keys(creatureEntry.animationOverrides.clips).sort((a, b) => Number(a) - Number(b))) {
       const clip = Number(idText);
-      if (header.animations[clip]?.count > 0 && !presets.some(p => p.clip === clip)) {
+      if (header.animations[clip]?.count > 0 && !presets.some(p => p.clip === clip && !p.overlay)) {
         addPreset({
           id: `special-${clip}`,
           label: `${creatureEntry.name} special (${clip})`,
@@ -466,7 +603,9 @@ function buildCreaturePresets(header, adultModel, creatureEntry, manifestCreatur
     const range = header.animations[candidate.clip];
     if (!range || range.count < 1) continue;
     if (candidate.start !== undefined && candidate.start >= range.count) continue;
-    if (presets.some(p => p.clip === candidate.clip && (p.start ?? 0) === (candidate.start ?? 0))) continue;
+    if (presets.some(p => !p.addedGroups && !p.overlay && p.clip === candidate.clip && (p.start ?? 0) === (candidate.start ?? 0))) {
+      continue;
+    }
     addPreset(candidate);
   }
 
@@ -657,32 +796,79 @@ function createBallzActorSession({
   seed = ODDBALLZ_FUZZ_SEED,
   notices = [],
 }) {
-  function prepareActorState(sourceModel, activeZScale) {
-    const model = structuredClone(sourceModel);
-    const ballz = createOddballzBallz(header, model);
-    ballz.tilt = ballzTilt;
-    const scene = { tables: art.tables, index: art.colours.index, textures };
-    realizeOddballzMaterials(ballz, model, scene);
-
-    if (paintOverride !== null) {
-      if (paintOverride.mode === "ramp") {
-        const being = { model, ballz, scene };
-        for (const i of paintableBalls(ballz, model)) {
-          paintOddballzBall(being, i, paintOverride.selector);
+  function applyInitialPaintOverride(model, ballz, scene) {
+    if (paintOverride === null) return;
+    if (paintOverride.mode === "ramp") {
+      const being = { model, ballz, scene };
+      for (const i of paintableBalls(ballz, model)) {
+        paintOddballzBall(being, i, paintOverride.selector);
+      }
+      remapOddballzSpeckles(model);
+    } else if (paintOverride.mode === "colour") {
+      const { eyes, irises, keyBalls } = model;
+      for (const i of paintableBalls(ballz, model)) {
+        if (eyes.includes(i) || irises.includes(i) || i === keyBalls.nose || i === keyBalls.nostril1 || i === keyBalls.nostril2) {
+          continue;
         }
-        remapOddballzSpeckles(model);
-      } else if (paintOverride.mode === "colour") {
-        const { eyes, irises, keyBalls } = model;
+        model.colours[i] = s16(paintOverride.colour);
+        ballz.paintFlags[i] = 1;
+      }
+      remapOddballzSpeckles(model);
+    }
+  }
+
+  function applyActorBodyPaint(actor, rawPaint) {
+    const { model, ballz, scene } = actor;
+    const areas = rawPaint?.areas;
+    const entries = areas && typeof areas === "object"
+      ? Object.entries(areas).filter(([, v]) => v !== null && v !== undefined && v !== "" && v !== "default")
+      : [];
+    const shift = Boolean(rawPaint?.shift);
+    const paintKey = entries.length
+      ? `${shift ? 1 : 0}|${entries.map(([k, v]) => `${k}:${v}`).sort().join(",")}`
+      : "";
+    if (actor.appliedPaintKey === paintKey) return;
+
+    resetOddballzPaint(ballz, model, scene);
+    applyInitialPaintOverride(model, ballz, scene);
+
+    if (entries.length) {
+      const maxSelector = ODDBALLZ_RAMPS.count + (scene.paintPatterns?.length ?? 0);
+      const areaSelectors = new Map();
+      for (const [areaKey, rawVal] of entries) {
+        const areaId = Number(areaKey);
+        const selector = Number(rawVal);
+        if (!Number.isInteger(areaId) || areaId < 0) continue;
+        if (!Number.isInteger(selector) || selector < 0 || selector >= maxSelector) continue;
+        areaSelectors.set(areaId, selector);
+      }
+      if (areaSelectors.size) {
+        const being = { model, ballz, scene };
+        const worldCtx = { scene, shell: { shift } };
         for (const i of paintableBalls(ballz, model)) {
-          if (eyes.includes(i) || irises.includes(i) || i === keyBalls.nose || i === keyBalls.nostril1 || i === keyBalls.nostril2) {
-            continue;
+          const area = model.areas[i];
+          if (areaSelectors.has(area)) {
+            paintOddballzBall(being, i, areaSelectors.get(area), worldCtx);
           }
-          model.colours[i] = s16(paintOverride.colour);
-          ballz.paintFlags[i] = 1;
         }
         remapOddballzSpeckles(model);
       }
     }
+    actor.appliedPaintKey = paintKey;
+  }
+
+  function prepareActorState(sourceModel, activeZScale) {
+    const model = structuredClone(sourceModel);
+    const ballz = createOddballzBallz(header, model);
+    ballz.tilt = ballzTilt;
+    const scene = {
+      tables: art.tables,
+      index: art.colours.index,
+      textures,
+      paintPatterns: art.paintPatterns ?? [],
+    };
+    realizeOddballzMaterials(ballz, model, scene);
+    applyInitialPaintOverride(model, ballz, scene);
 
     const shapedClips = new Map();
     function ensureShapedClip(clip) {
@@ -699,7 +885,15 @@ function createBallzActorSession({
       return shaped;
     }
 
-    return { model, ballz, scene, shapedClips, ensureShapedClip, zScaleOffset: activeZScale };
+    return {
+      model,
+      ballz,
+      scene,
+      shapedClips,
+      ensureShapedClip,
+      zScaleOffset: activeZScale,
+      appliedPaintKey: "",
+    };
   }
 
   const defaultState = prepareActorState(baseModel, zScaleOffset);
@@ -718,11 +912,15 @@ function createBallzActorSession({
 
   const clips = Object.freeze(
     header.animations
-      .map((range, clip) => (range.count > 0 ? Object.freeze({ clip, frames: range.count }) : null))
+      .map((range, clip) => (range.count > 0 ? Object.freeze({ clip, frames: range.count, first: range.first }) : null))
       .filter(Boolean),
   );
 
   let standingSet = null;
+
+  const paintConfig = kind === "creature"
+    ? inspectOddballzPaintConfig(defaultState.model, header.balls, art.rgb, art.patternStems ?? [])
+    : null;
 
   const session = {
     petId,
@@ -734,6 +932,9 @@ function createBallzActorSession({
     supportsBody,
     bodyFeatures,
     bodyDefaults,
+    supportsPaint: Boolean(paintConfig?.parts?.length),
+    paintConfig,
+    supportsItemPalette: kind === "toy",
     equippedClothes: "",
     name,
     species,
@@ -754,6 +955,9 @@ function createBallzActorSession({
     },
     async render(options = {}) {
       const actor = activeActorState(options.body ?? null);
+      if (kind === "creature") {
+        applyActorBodyPaint(actor, options.bodyPaint ?? null);
+      }
       const { model, ballz, scene, zScaleOffset: activeZScale } = actor;
       const totalSlots = ballz.balls + ballz.added;
       const canOrientEyelids = () =>
@@ -764,17 +968,44 @@ function createBallzActorSession({
         model.keyBalls.nose >= 0 &&
         model.keyBalls.nose < totalSlots;
 
-      const fallbackClip = presets[0]?.clip ?? clips[0]?.clip ?? 0;
+      const matchedPreset = typeof options.presetId === "string" && options.presetId
+        ? presets.find(p => p.id === options.presetId) ?? null
+        : null;
+      const fallbackClip = matchedPreset?.clip ?? presets[0]?.clip ?? clips[0]?.clip ?? 0;
       const clipId = Number.isInteger(options.clip) ? options.clip : fallbackClip;
       const frames = actor.ensureShapedClip(clipId);
 
+      const activeAddedGroups = Array.isArray(options.addedGroups)
+        ? options.addedGroups
+        : (matchedPreset?.addedGroups ?? []);
+      const rawOverlay = options.overlay !== undefined ? options.overlay : (matchedPreset?.overlay ?? null);
+      let overlayFrames = null;
+      let overlayStart = 0;
+      let overlaySpan = 0;
+      if (rawOverlay && Number.isInteger(rawOverlay.clip) && header.animations[rawOverlay.clip]?.count > 0) {
+        const shapedOverlay = actor.ensureShapedClip(rawOverlay.clip);
+        const ovStart = Math.max(0, Math.min(shapedOverlay.length - 1, Math.trunc(rawOverlay.start ?? 0)));
+        const ovEnd = rawOverlay.end !== undefined
+          ? Math.max(ovStart + 1, Math.min(shapedOverlay.length, Math.trunc(rawOverlay.end)))
+          : shapedOverlay.length;
+        if (ovEnd - ovStart > 1) {
+          overlayFrames = shapedOverlay;
+          overlayStart = ovStart;
+          overlaySpan = ovEnd - ovStart;
+        }
+      }
+
       const {
-        start = 0,
-        end = frames.length,
+        start = matchedPreset?.start ?? 0,
+        end = matchedPreset?.end ?? frames.length,
         view = "portrait",
         yaw = null,
         pitch = null,
         roll = null,
+        tilt = null,
+        headRotation: customHeadRotation = null,
+        gaze: customGaze = null,
+        eyelids: customEyelids = null,
         motion = "still",
         expression = "portrait",
         blink = true,
@@ -784,11 +1015,16 @@ function createBallzActorSession({
         pixelBudget = IMAGE_LIMITS.pixelBudget,
       } = options;
 
+      const clampInt = (v, min, max, fallback) => {
+        const n = Number(v);
+        return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : fallback;
+      };
       const isPortrait = view === "portrait";
       const preset = VIEW_PRESETS[view] ?? null;
       const baseYaw = yaw !== null && yaw !== undefined ? yaw : (isPortrait ? headShot.actorRotation.yaw : (preset?.yaw ?? 0));
       const basePitch = pitch !== null && pitch !== undefined ? pitch : (isPortrait ? headShot.actorRotation.pitch : (preset?.pitch ?? 0));
       const baseRoll = roll !== null && roll !== undefined ? roll : (isPortrait ? headShot.actorRotation.roll : (preset?.roll ?? 0));
+      ballz.tilt = tilt !== null && tilt !== undefined ? clampAngle(tilt) : ballzTilt;
 
       const schedule = buildFrameSchedule({
         clipFrames: frames.length,
@@ -801,10 +1037,20 @@ function createBallzActorSession({
         maxFrames,
       });
 
-      const baseEyes = expression === "portrait"
-        ? (isPortrait ? headShot.eyelids : eyelidExpressionTargets(NEUTRAL_EYES, "normal"))
-        : eyelidExpressionTargets(NEUTRAL_EYES, expression);
-      const eyelidFrames = blink && expression !== "closed" && schedule.steps.length >= 6 && schedule.steps.length <= 256
+      const baseEyes = customEyelids && typeof customEyelids === "object"
+        ? {
+          leftClosure: clampInt(customEyelids.leftClosure, 0, 100, 20),
+          rightClosure: clampInt(customEyelids.rightClosure, 0, 100, 20),
+          leftSlant: clampInt(customEyelids.leftSlant, -128, 128, 10),
+          rightSlant: clampInt(customEyelids.rightSlant, -128, 128, 10),
+        }
+        : expression === "portrait"
+          ? (isPortrait ? headShot.eyelids : eyelidExpressionTargets(NEUTRAL_EYES, "normal"))
+          : eyelidExpressionTargets(NEUTRAL_EYES, expression);
+      const isFullyClosed = customEyelids
+        ? (baseEyes.leftClosure >= 100 && baseEyes.rightClosure >= 100)
+        : expression === "closed";
+      const eyelidFrames = blink && !isFullyClosed && schedule.steps.length >= 6 && schedule.steps.length <= 256
         ? blinkTrace(baseEyes, schedule.steps.length, {
           initialCountdown: Math.floor(schedule.steps.length / 2),
           closeSample: 0,
@@ -823,15 +1069,48 @@ function createBallzActorSession({
         }
       }
 
-      const headAngles = isPortrait && model.keyBalls.neck >= 0 ? headShot.headRotation : [0, 0, 0];
+      const headAngles = model.keyBalls.neck >= 0
+        ? (Array.isArray(customHeadRotation) && customHeadRotation.length === 3
+          ? customHeadRotation.map(v => clampAngle(Math.round(Number(v) || 0)))
+          : (isPortrait ? headShot.headRotation : [0, 0, 0]))
+        : [0, 0, 0];
+      const lookMode = customGaze && typeof customGaze === "object" && [0, 1, 2].includes(customGaze.mode)
+        ? customGaze.mode
+        : 0;
+      const lookOffset = lookMode === 1
+        ? [clampInt(customGaze.x, -128, 128, 0), clampInt(customGaze.y, -128, 128, 0)]
+        : [0, 0];
       const eyelidsSupported = canOrientEyelids();
-      const rgb = art.rgb;
+      const rgb = kind === "toy" && options.itemPaletteRgb instanceof Uint8Array && options.itemPaletteRgb.length >= 768
+        ? options.itemPaletteRgb
+        : art.rgb;
       const drawRandom = createOddballzRandom(seed);
       const drawState = createOddballzDrawState(drawRandom);
       drawState.eyelidMemory = { angle: 0 };
 
+      for (let g = 1; g < model.groupCount; g++) {
+        if (ballz.groups[g] > 0) setOddballzAddedGroup(ballz, model, drawState, g, 0);
+      }
+      for (const g of activeAddedGroups) {
+        if (Number.isInteger(g) && g > 0 && g < 256) {
+          setOddballzAddedGroup(ballz, model, drawState, g, 100);
+        }
+      }
+
       const shots = schedule.steps.map((step, stepIndex) => {
-        const sourceFrame = inPlace ? (shiftedFrames.get(step.frame) ?? frames[step.frame]) : frames[step.frame];
+        let sourceFrame = inPlace ? (shiftedFrames.get(step.frame) ?? frames[step.frame]) : frames[step.frame];
+        if (overlayFrames) {
+          const ovIndex = overlayStart + (stepIndex % overlaySpan);
+          if (ovIndex !== overlayStart) {
+            sourceFrame = blendOddballzFrames(
+              sourceFrame,
+              overlayFrames[overlayStart],
+              overlayFrames[ovIndex],
+              ballz.balls,
+              model,
+            );
+          }
+        }
         const pose = poseOddballzFrame(sourceFrame, ballz, model, {
           scale: model.scale,
           axes: { x: 0, y: 0, z: activeZScale },
@@ -862,15 +1141,15 @@ function createBallzActorSession({
         const eyeWiden = expression === "wide" ? 3 : 0;
         const drawWords = {
           margin: 0,
-          eyeWiden,
+          eyeWiden: customEyelids ? 0 : eyeWiden,
           eyelids: eyelidsSupported
             ? [Math.round(eyes.leftClosure), Math.round(eyes.rightClosure)]
             : [0, 0],
           eyelidTilts: eyelidsSupported
             ? [Math.round(eyes.leftSlant), Math.round(eyes.rightSlant)]
             : [0, 0],
-          lookMode: 0,
-          look: [0, 0],
+          lookMode,
+          look: lookOffset,
         };
 
         const snapshotOrder = drawState.order.slice();
@@ -1097,6 +1376,7 @@ function createFilmstripToySession({ petId, label, strip, art, notices = [] }) {
     is3d: false,
     supportsHex: false,
     supportsClothes: false,
+    supportsItemPalette: true,
     equippedClothes: "",
     name: label,
     species: "oddballz toy",
@@ -1127,9 +1407,12 @@ function createFilmstripToySession({ petId, label, strip, art, notices = [] }) {
         maxFrames: options.maxFrames ?? IMAGE_LIMITS.maxFrames,
       });
 
+      const activeRgb = options.itemPaletteRgb instanceof Uint8Array && options.itemPaletteRgb.length >= 768
+        ? options.itemPaletteRgb
+        : art.rgb;
       const shots = schedule.steps.map(step => {
         const frame = strip.frames[seq.start + step.frame];
-        return renderFilmstripFrameToShot(frame, art.rgb, clearIndex);
+        return renderFilmstripFrameToShot(frame, activeRgb, clearIndex);
       });
 
       return finalizeSessionRender(session, shots, schedule, notices, options);
@@ -1382,7 +1665,21 @@ export function createOddballzAdapter({ fetch = globalThis.fetch, unpack } = {})
         const rgb = readOddballzPalette(paletteBytes);
         const colours = oddballzColourLookup(rgb);
         const tables = createOddballzSpanTables(createOddballzRandom(ODDBALLZ_FUZZ_SEED));
-        return { bundle, rgb, colours, tables };
+        const rawStems = Array.isArray(bundle.manifest?.paintPatterns) ? bundle.manifest.paintPatterns : [];
+        const patternStems = rawStems.filter(stem =>
+          typeof stem === "string" && Boolean(bundle.manifest?.files?.[`textures/${stem}.bmp`]),
+        );
+        const partialArt = { bundle, rgb, colours, tables, patternStems, paintPatterns: [] };
+        if (patternStems.length) {
+          const decodedPatterns = await Promise.all(
+            patternStems.map(stem => loadDecodedTexture(partialArt, `textures/${stem}.bmp`)),
+          );
+          partialArt.paintPatterns = patternStems.map((stem, idx) => ({
+            name: `\\art\\textures\\${stem}.BMP`,
+            pixels: decodedPatterns[idx],
+          }));
+        }
+        return partialArt;
       })();
       artPromise.catch(() => {
         artPromise = null;
