@@ -27,7 +27,7 @@ from server.petz.runtime_assets import load_runtime_assets
 from server.shared.babyz_house import (ASSET_TYPES, HOUSE_MARKER, load_babyz_nursery, load_stock_house,
                                        referenced_assets, requested_part, stock_page_digest, with_babyz_card)
 from server.shared.crash_reports import load_crash_report_config, warn_crash_report_storage
-from server.shared.game_chooser import (PETZ_PAGE, PETZ_REDIRECTS, retired_petz_mode, GAMES_PAGE, ODDBALLZ_BUNDLE,
+from server.shared.game_chooser import (BABYZ_PAGE, PETZ_PAGE, PETZ_REDIRECTS, retired_petz_mode, GAMES_PAGE, ODDBALLZ_BUNDLE,
                                         ODDBALLZ_PAGE, load_babyz_enabled, load_game_chooser, raw_babyz_enabled)
 from server.shared.game_versions import compute_game_versions
 from server.shared.server import (BABYZ_BUNDLE, CHANGELOG_GAMES, IMAGE_MAKER_PAGE, ODDBALLZ_HELP_PAGE, PETZ_PLAYER_PAGE,
@@ -75,7 +75,7 @@ REVALIDATED = ('/api/native-application/manifest.json', '/api/native-application
 # is the copy. The optional Moonshine files stay plain and no-store: its own loader keeps the model in Cache Storage.
 
 
-@functools.lru_cache(maxsize=8)
+@functools.lru_cache(maxsize=16)
 def small_gzip(raw):
     return gzip.compress(raw, 9, mtime=0)
 
@@ -307,7 +307,7 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
             route = urlsplit(self.path).path
             # A bundle file or a kept voice file: served from the startup check of its representations.
             packet = re.fullmatch(r'/api/native-application/[a-f0-9]{64}\.(?:json|bin)', route) or ODDBALLZ_BUNDLE.fullmatch(route) or BABYZ_BUNDLE.fullmatch(route) or route.startswith(KEPT_ROUTES)
-            eligible = (route == PETZ_PAGE or (route in STATIC and route.endswith(('.js', '.mjs', '.css', '.wasm')))
+            eligible = (route in PUBLIC_PAGES or (route in STATIC and route.endswith(('.js', '.mjs', '.css', '.wasm')))
                         or (releases is not None and releases.resolve(route) is not None) or packet)
             if route == REVALIDATED[0]:
                 return self.send_revalidated(path.read_bytes(), content_type)
@@ -316,7 +316,7 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
             if packet:
                 return self.send_verified_file(path, content_type)
             raw = path.read_bytes()
-            if route in (PETZ_PAGE, ODDBALLZ_PAGE):  # Oddballz's page has its own link-preview tags
+            if route in PUBLIC_PAGES:
                 return self.send_entry_page(path, raw)
             return self.send_prepared_file(path, raw, content_type)
 
@@ -397,9 +397,14 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
         def response_cache(self, status, body, content_type):
             parsed = urlsplit(self.path)
             if babyz_nursery and self.command == 'GET' and status in (200, 206) and parsed.path in babyz_nursery:
-                cache = 'no-cache' if parsed.path == '/babyz/' else 'public, max-age=31536000, immutable'
+                if parsed.path == BABYZ_PAGE:
+                    etag = self.prepared_etag or (
+                        babyz_nursery[BABYZ_PAGE][2] if body == babyz_nursery[BABYZ_PAGE][0]
+                        else '"' + hashlib.sha256(body).hexdigest() + '"'
+                    )
+                    return 'no-cache', etag
                 # A prepared representation has its own validator (send_verified_file).
-                return cache, self.prepared_etag or babyz_nursery[parsed.path][2]
+                return 'public, max-age=31536000, immutable', self.prepared_etag or babyz_nursery[parsed.path][2]
             release_file = releases is not None and releases.resolve(parsed.path) is not None
             if self.command != 'GET' or status != 200 or not (allowed_get(parsed.path) or release_file):
                 return 'no-store', None
@@ -415,7 +420,7 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
                 return 'no-cache', self.prepared_etag or '"' + hashlib.sha256(body).hexdigest() + '"'
             # Stable engine URLs must revalidate across deployments. Hash the
             # actual response, including the materialized language catalog.
-            if parsed.path in (PETZ_PAGE, PETZ_PLAYER_PAGE, IMAGE_MAKER_PAGE, GAMES_PAGE, ODDBALLZ_PAGE) or (parsed.path in STATIC and
+            if parsed.path in PUBLIC_PAGES or (parsed.path in STATIC and
                     parsed.path.endswith(('.js', '.mjs', '.css', '.wasm', '.ico', '.png', '.jxl'))):
                 return 'no-cache', '"' + hashlib.sha256(body).hexdigest() + '"'
             return 'no-store', None
@@ -451,11 +456,16 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
             parsed = urlsplit(self.path)
             path = parsed.path
             if babyz_nursery:
-                if path == '/babyz':
-                    self.send_page_redirect(308, '/babyz/')
+                if path == BABYZ_PAGE[:-1]:
+                    self.send_page_redirect(308, BABYZ_PAGE)
                     return
                 if path in babyz_nursery:
                     body, content_type, _, file = babyz_nursery[path]
+                    if path == BABYZ_PAGE:
+                        page = self.entry_page(body)
+                        if page != body:
+                            self.send_revalidated(page, content_type)
+                            return
                     # The page and its text files go as the bundle files do: brotli or gzip from the startup check
                     # of the prepared directory's http-compression/, else plain.
                     if body is None:

@@ -148,3 +148,27 @@ test("Image Maker and Petz Player dock controls to the left edge of the browser 
   assert.doesNotMatch(imageApp, /canvas\.style\.height\s*=/);
   assert.match(css, /#canvas\s*\{[^}]*max-width:\s*100%;[^}]*height:\s*auto;/);
 });
+
+test("Image Maker and Petz Player carry full Open Graph and Twitter Card link-preview metadata", () => {
+  for (const [file, title, image] of [
+    ["petz/image/index.html", "Image Maker", "/petz/image/icon-512.png"],
+    ["petz/player/index.html", "Petz Player", "/petz/player/icon-512.png"],
+  ]) {
+    const meta = Object.fromEntries(
+      tags(read(file))
+        .filter(e => e.tag === "meta" && (e.attributes.property || e.attributes.name))
+        .map(e => [e.attributes.property ?? e.attributes.name, e.attributes.content]),
+    );
+    assert.equal(meta["og:type"], "website", file);
+    assert.equal(meta["og:site_name"], "Reframed", file);
+    assert.equal(meta["og:title"], title, file);
+    assert.ok(meta.description && meta.description === meta["og:description"], file);
+    assert.equal(meta["og:image"], image, file);
+    assert.equal(meta["og:image:type"], "image/png", file);
+    assert.equal(meta["og:image:width"], "512", file);
+    assert.equal(meta["og:image:height"], "512", file);
+    assert.ok(meta["og:image:alt"], file);
+    assert.equal(meta["twitter:card"], "summary", file);
+    assert.equal(meta["theme-color"], "#0055e6", file);
+  }
+});

@@ -451,6 +451,7 @@ class HousePageTests(unittest.TestCase):
         self.assertIn("<title>Babyz Reframed</title>", html)
         self.assertIn('<meta property="og:title" content="Babyz Reframed">', html)
         self.assertIn('<meta property="og:image" content="/babyz/icons/icon-512.png">', html)
+        self.assertIn('<meta name="theme-color" content="#ffd5ba">', html)
         self.assertIn('<link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,', html)
         self.assertIn('<link rel="apple-touch-icon" href="data:image/png;base64,', html)
         self.assertIn('<p id="house-web-games" hidden><a href="/games/">Choose another game</a></p>', html)
