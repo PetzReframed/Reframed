@@ -2,11 +2,11 @@
   "changes": [
     {
       "type": "add",
-      "message": "Renamed Petz Image Maker to Image Maker at /tools/image-maker/, added support for all 196 Petz Reframed clothes plus session .clo file uploads, raised the scene limit to 200 items with independent per-item frame controls, restored room windows, doors, foreground fixtures and props to classic Petz 4 and Petz 5 playscenes, and added a Props selector in the Circus rooms to switch between the One-Man Band, Balloon Machine or neither."
+      "message": "Renamed Petz Image Maker to Image Maker at /tools/image-maker/, added Paint-style box handles on the preview to scale down to 0.1×, stretch width or height from the edges, and rotate items 360°, added support for all 196 Petz Reframed clothes plus session .clo file uploads, raised the scene limit to 200 items with independent per-item frame controls, restored room windows, doors, foreground fixtures and props to classic Petz 4 and Petz 5 playscenes, and added a Props selector in the Circus rooms to switch between the One-Man Band, Balloon Machine or neither."
     },
     {
       "type": "fix",
-      "message": "Image Maker now matches Reframed's Petz 4 and Petz 5 room names (including Snow, Circus, South Seas and Intro travel rooms), updates Camera & pose angles cleanly without queuing stale renders, fixes the JPEG XL (still) label, and docks both Image Maker and Petz Player controls cleanly to the left side of the browser so resizing items or previews never shifts controls."
+      "message": "Image Maker now draws Babyz characters and toys with the 256-color Babyz room palette, draws Petz clothes with default or out-of-range outline and paint colors accurately across stock breeds and pet saves, matches Reframed's Petz 4 and Petz 5 room names (including Snow, Circus, South Seas and Intro travel rooms), updates Camera & pose angles cleanly without queuing stale renders, fixes the JPEG XL (still) label, and docks both Image Maker and Petz Player controls cleanly to the left side of the browser so resizing items or previews never shifts controls."
     }
   ]
 }

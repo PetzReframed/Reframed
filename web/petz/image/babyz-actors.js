@@ -220,11 +220,21 @@ function loadBabyzModules() {
 }
 
 function decodeProgramPalette(bytes) {
-  if (!(bytes instanceof Uint8Array) || bytes.length < 768) {
+  if (!(bytes instanceof Uint8Array)) {
+    throw Error("Unsupported Babyz palette resource.");
+  }
+  const bmpOffset = bytes.length >= 54 && bytes[0] === 0x42 && bytes[1] === 0x4d ? 14 : 0;
+  if (bytes.length >= bmpOffset + 40 + 1024) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if (view.getUint32(bmpOffset, true) === 40 && view.getUint16(bmpOffset + 14, true) === 8) {
+      return decodeIndexedTextureDib(bytes).palette;
+    }
+  }
+  if (![768, 1024, 1028, 1032, 1048].includes(bytes.length)) {
     throw Error("Unsupported Babyz palette resource.");
   }
   const stride = bytes.length >= 1024 ? 4 : 3;
-  const offset = bytes.length === 1032 || bytes.length === 1048 ? bytes.length - 1024 : 0;
+  const offset = bytes.length > 1024 ? bytes.length - 1024 : 0;
   return Array.from({ length: 256 }, (_, index) => {
     const at = offset + index * stride;
     const r = bytes[at];
@@ -1365,12 +1375,26 @@ export function createBabyzAdapter({ fetch = globalThis.fetch, unpack } = {}) {
         const mods = await loadBabyzModules();
         const bundle = await mods.openBabyzBundle({ fetch, unpack: workerSafeUnpack });
         const { manifest } = bundle;
-        const paletteKey = manifest.ui?.palette ?? "program/palette";
-        if (!Object.hasOwn(manifest.files, paletteKey)) {
-          throw Error(`The Babyz bundle has no ${paletteKey}.`);
+        const paletteCandidates = [
+          "program/bitmaps/PALETTE",
+          manifest.ui?.palette ?? "program/palette",
+          manifest.rooms?.find(room => room.backdrop)?.backdrop,
+        ].filter(key => typeof key === "string" && Object.hasOwn(manifest.files, key));
+        if (!paletteCandidates.length) {
+          throw Error("The Babyz bundle has no 256-color game palette.");
         }
-        const paletteBytes = await bundle.file(paletteKey);
-        const palette = decodeProgramPalette(paletteBytes);
+        let palette = null;
+        for (const key of paletteCandidates) {
+          try {
+            palette = decodeProgramPalette(await bundle.file(key));
+            if (palette?.length === 256) break;
+          } catch {
+            palette = null;
+          }
+        }
+        if (!palette || palette.length !== 256) {
+          throw Error("Couldn’t decode the Babyz 256-color game palette.");
+        }
         const paletteRgb = parsePaletteRgbTable(palette);
 
         const sharedBitmapKeys = new Map();

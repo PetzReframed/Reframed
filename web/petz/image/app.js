@@ -30,11 +30,17 @@ import {
   turnToDegrees,
 } from "./presets.js";
 import {
+  clampPetScale,
   compositeSceneFrame,
   computeAutoSceneBounds,
+  computeResizedPlacement,
+  computeRotatedAngle,
   computeSceneFrameCount,
   fitBackgroundSize,
   hitTestPet,
+  hitTestSelectionHandle,
+  normalizeRotation,
+  selectionBoxHandles,
   suggestPetScale,
 } from "./scene.js";
 
@@ -112,13 +118,18 @@ const bgImageStatus = byId("bg-image-status");
 const bgStatus = byId("bg-status");
 
 const placementBox = byId("placement");
+const placementHint = byId("placement-hint");
 const petScaleInput = byId("pet-scale");
 const petScaleValue = byId("pet-scale-value");
+const petRotationInput = byId("pet-rotation");
+const petRotationValue = byId("pet-rotation-value");
+const positionSliders = byId("position-sliders");
 const petXInput = byId("pet-x");
 const petXValue = byId("pet-x-value");
 const petYInput = byId("pet-y");
 const petYValue = byId("pet-y-value");
 const centerPetButton = byId("center-pet");
+const resetBoxButton = byId("reset-box");
 
 const scaleRow = byId("scale-row");
 const speedPreset = byId("speed-preset");
@@ -235,6 +246,7 @@ function activeForeground() {
 }
 
 const usingFixedBackdrop = () => activeBackdrop() !== null;
+const canTransformPets = () => readyPets().length > 0;
 const canMovePets = () => readyPets().length > 0 && (usingFixedBackdrop() || readyPets().length > 1);
 
 function setBgStatus(text, isError = false) {
@@ -277,6 +289,21 @@ function formatScale(value) {
   return `${n}×`;
 }
 
+function formatBoxScale(placement) {
+  const sx = placement.scaleX ?? placement.scale ?? 1;
+  const sy = placement.scaleY ?? placement.scale ?? 1;
+  if (Math.abs(sx - sy) < 0.01) return formatScale((sx + sy) / 2);
+  return `${formatScale(sx)} × ${formatScale(sy)}`;
+}
+
+function defaultPetScaleForBackdrop(entry) {
+  const backdrop = activeBackdrop();
+  if (!backdrop || !entry?.render) return 1;
+  return backgroundSelect.value === "playscene"
+    ? 1
+    : suggestPetScale(entry.render.height, backdrop.width, backdrop.height);
+}
+
 function stopPlayback() {
   if (rafId !== null) {
     cancelAnimationFrame(rafId);
@@ -308,7 +335,10 @@ function sceneLayers() {
     bounds: entry.render.bounds,
     x: entry.placement.x,
     y: entry.placement.y,
-    scale: usingFixedBackdrop() || readyPets().length > 1 ? entry.placement.scale : 1,
+    scale: entry.placement.scale,
+    scaleX: entry.placement.scaleX ?? entry.placement.scale,
+    scaleY: entry.placement.scaleY ?? entry.placement.scale,
+    rotation: entry.placement.rotation ?? 0,
     frameOffset: entry.anim.frameOffset,
     paused: entry.anim.paused,
   }));
@@ -359,20 +389,86 @@ function previewShadowMode() {
   return selectedFormat() === "gif" ? "stipple" : "alpha";
 }
 
+function canvasOverlayMetrics() {
+  const rect = canvas.getBoundingClientRect();
+  const cssToCanvas = rect.width > 0 ? canvas.width / rect.width : 1;
+  const handleHalf = Math.max(1.5, Math.min(6, Math.round(3.5 * cssToCanvas * 2) / 2));
+  const knobRadius = Math.max(2.5, Math.min(7.5, Math.round(4.5 * cssToCanvas * 2) / 2));
+  const stemLength = Math.max(10, Math.min(28, Math.round(18 * cssToCanvas)));
+  const margin = Math.ceil(knobRadius) + 2;
+  const hitRadius = Math.max(handleHalf + 2.5, 8 * cssToCanvas);
+  return { rect, cssToCanvas, handleHalf, knobRadius, stemLength, margin, hitRadius };
+}
+
 function drawSelectionOutline(box) {
   if (!box) return;
-  const x = Math.max(0.5, box.left + 0.5);
-  const y = Math.max(0.5, box.top + 0.5);
-  const w = Math.max(1, box.width - 1);
-  const h = Math.max(1, box.height - 1);
+  const { cssToCanvas, handleHalf, knobRadius, stemLength, margin } = canvasOverlayMetrics();
+  const geom = selectionBoxHandles(box, {
+    stemLength,
+    canvasWidth: canvas.width,
+    canvasHeight: canvas.height,
+    margin,
+  });
+  const [nw, ne, se, sw] = geom.corners;
+  const dashOn = Math.max(3, Math.round(4 * cssToCanvas));
+  const dashOff = Math.max(2, Math.round(3 * cssToCanvas));
+  const strokeW = Math.max(1, Math.round(cssToCanvas));
+
   ctx.save();
-  ctx.lineWidth = 1;
-  ctx.setLineDash([4, 3]);
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
-  ctx.strokeRect(x, y, w, h);
-  ctx.lineDashOffset = 3.5;
-  ctx.strokeStyle = "rgba(0, 60, 145, 0.95)";
-  ctx.strokeRect(x, y, w, h);
+  ctx.lineWidth = strokeW;
+  ctx.beginPath();
+  ctx.moveTo(nw.x, nw.y);
+  ctx.lineTo(ne.x, ne.y);
+  ctx.lineTo(se.x, se.y);
+  ctx.lineTo(sw.x, sw.y);
+  ctx.closePath();
+
+  ctx.setLineDash([dashOn, dashOff]);
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.92)";
+  ctx.stroke();
+  ctx.lineDashOffset = (dashOn + dashOff) / 2;
+  ctx.strokeStyle = "rgba(0, 60, 145, 0.96)";
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  const rotHandle = geom.handles.find(h => h.id === "rotate");
+  if (rotHandle) {
+    ctx.beginPath();
+    ctx.moveTo(rotHandle.stemX, rotHandle.stemY);
+    ctx.lineTo(rotHandle.x, rotHandle.y);
+    ctx.lineWidth = strokeW + 1;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+    ctx.stroke();
+    ctx.lineWidth = strokeW;
+    ctx.strokeStyle = "#003c91";
+    ctx.stroke();
+  }
+
+  const size = handleHalf * 2;
+  for (const h of geom.handles) {
+    if (h.id === "rotate") continue;
+    const hx = h.x - handleHalf;
+    const hy = h.y - handleHalf;
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = "#003c91";
+    ctx.lineWidth = strokeW;
+    ctx.fillRect(hx, hy, size, size);
+    ctx.strokeRect(hx, hy, size, size);
+  }
+
+  if (rotHandle) {
+    ctx.beginPath();
+    ctx.arc(rotHandle.x, rotHandle.y, knobRadius, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+    ctx.lineWidth = strokeW;
+    ctx.strokeStyle = "#003c91";
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(rotHandle.x, rotHandle.y, Math.max(1.2, knobRadius * 0.42), 0, Math.PI * 2);
+    ctx.fillStyle = "#0a5de0";
+    ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -414,7 +510,7 @@ function drawSceneFrame(index) {
   const total = Math.max(1, sceneMetrics.frameCount);
   frameIndex = ((index % total) + total) % total;
   const layers = sceneLayers();
-  if (!previewBuffer || previewBuffer.length !== sceneMetrics.width * sceneMetrics.height * 4) {
+  if (!previewImageData || previewImageData.width !== sceneMetrics.width || previewImageData.height !== sceneMetrics.height) {
     previewBuffer = new Uint8ClampedArray(sceneMetrics.width * sceneMetrics.height * 4);
     previewImageData = new ImageData(previewBuffer, sceneMetrics.width, sceneMetrics.height);
   }
@@ -439,14 +535,15 @@ function drawSceneFrame(index) {
   if (canvas.width !== comp.width || canvas.height !== comp.height) {
     canvas.width = comp.width;
     canvas.height = comp.height;
+    canvas.style.width = comp.width * sceneMetrics.exportScale + "px";
   }
   ctx.putImageData(previewImageData, 0, 0);
-  if (canMovePets() && activePetId !== null) {
+  if (canTransformPets() && activePetId !== null) {
     const activeBox = comp.hitBoxes.find(item => item.id === activePetId);
     drawSelectionOutline(activeBox);
   }
   canvas.hidden = false;
-  canvas.classList.toggle("draggable", canMovePets());
+  canvas.classList.toggle("draggable", canTransformPets());
   status.hidden = true;
   syncPlaybackUi();
 }
@@ -1008,29 +1105,48 @@ function syncBackgroundControls() {
 
 function syncPlacementControls() {
   const entry = activePet();
-  const visible = canMovePets() && Boolean(entry?.render);
+  const visible = canTransformPets() && Boolean(entry?.render);
   placementBox.hidden = !visible;
   if (!visible) return;
-  const backdrop = activeBackdrop();
-  if (backdrop) {
-    petXInput.min = "0";
-    petXInput.max = String(backdrop.width);
-    petYInput.min = "0";
-    petYInput.max = String(backdrop.height + Math.round((entry.render.height * entry.placement.scale) / 2));
-  } else {
-    const xBound = Math.max(400, Math.abs(Math.round(entry.placement.x)) + 100);
-    const yBound = Math.max(250, Math.abs(Math.round(entry.placement.y)) + 100);
-    petXInput.min = String(-xBound);
-    petXInput.max = String(xBound);
-    petYInput.min = String(-yBound);
-    petYInput.max = String(yBound);
-  }
+  const movable = canMovePets();
+  positionSliders.hidden = !movable;
+  centerPetButton.hidden = !movable;
+  placementHint.textContent = movable
+    ? "Drag on the preview to move, or use the box handles to resize, stretch or rotate (Shift snaps 15°)."
+    : "Drag the box handles on the preview to resize, stretch or rotate (Shift snaps 15°).";
+
+  const sx = entry.placement.scaleX ?? entry.placement.scale ?? 1;
+  const sy = entry.placement.scaleY ?? entry.placement.scale ?? 1;
+  const rot = Math.round(normalizeRotation(entry.placement.rotation ?? 0));
+  const defScale = defaultPetScaleForBackdrop(entry);
+  const isDefault = Math.abs(sx - defScale) < 0.01 && Math.abs(sy - defScale) < 0.01 && rot === 0;
+  resetBoxButton.disabled = isDefault;
+
   petScaleInput.value = String(entry.placement.scale);
-  petScaleValue.textContent = formatScale(entry.placement.scale);
-  petXInput.value = String(Math.round(entry.placement.x));
-  petXValue.textContent = `${Math.round(entry.placement.x)} px`;
-  petYInput.value = String(Math.round(entry.placement.y));
-  petYValue.textContent = `${Math.round(entry.placement.y)} px`;
+  petScaleValue.textContent = formatBoxScale(entry.placement);
+  petRotationInput.value = String(rot);
+  petRotationValue.textContent = `${rot}°`;
+
+  if (movable) {
+    const backdrop = activeBackdrop();
+    if (backdrop) {
+      petXInput.min = "0";
+      petXInput.max = String(backdrop.width);
+      petYInput.min = "0";
+      petYInput.max = String(backdrop.height + Math.round((entry.render.height * sy) / 2));
+    } else {
+      const xBound = Math.max(400, Math.abs(Math.round(entry.placement.x)) + 100);
+      const yBound = Math.max(250, Math.abs(Math.round(entry.placement.y)) + 100);
+      petXInput.min = String(-xBound);
+      petXInput.max = String(xBound);
+      petYInput.min = String(-yBound);
+      petYInput.max = String(yBound);
+    }
+    petXInput.value = String(Math.round(entry.placement.x));
+    petXValue.textContent = `${Math.round(entry.placement.x)} px`;
+    petYInput.value = String(Math.round(entry.placement.y));
+    petYValue.textContent = `${Math.round(entry.placement.y)} px`;
+  }
 }
 
 function populatePresets(entry) {
@@ -1384,6 +1500,13 @@ function chooseBackdropSlotX(backdropWidth, others) {
   return bestX;
 }
 
+function setUniformPetScale(placement, scale) {
+  const s = clampPetScale(scale);
+  placement.scale = s;
+  placement.scaleX = s;
+  placement.scaleY = s;
+}
+
 function placePetInitially(entry) {
   if (!entry.render) return;
   const backdrop = activeBackdrop();
@@ -1392,7 +1515,7 @@ function placePetInitially(entry) {
     const scale = backgroundSelect.value === "playscene"
       ? 1
       : suggestPetScale(entry.render.height, backdrop.width, backdrop.height);
-    entry.placement.scale = scale;
+    setUniformPetScale(entry.placement, scale);
     entry.placement.x = chooseBackdropSlotX(backdrop.width, others);
     const baseline = Math.round(backdrop.height * 0.82);
     const scaledHeight = Math.round(entry.render.height * scale);
@@ -1406,17 +1529,17 @@ function placePetInitially(entry) {
   if (!others.length) {
     entry.placement.x = 0;
     entry.placement.y = 0;
-    entry.placement.scale = 1;
+    setUniformPetScale(entry.placement, 1);
     entry.placement.mode = "auto";
     entry.placement.placed = true;
     return;
   }
   let rightEdge = -Infinity;
   for (const other of others) {
-    const half = ((other.render.width * other.placement.scale) / 2);
+    const half = ((other.render.width * (other.placement.scaleX ?? other.placement.scale)) / 2);
     rightEdge = Math.max(rightEdge, other.placement.x + half);
   }
-  entry.placement.scale = 1;
+  setUniformPetScale(entry.placement, 1);
   entry.placement.x = Math.round(rightEdge + entry.render.width / 2 + 14);
   entry.placement.y = 0;
   entry.placement.mode = "auto";
@@ -1429,9 +1552,10 @@ function arrangePetsForBackground(targetMode = backgroundSelect.value) {
   const backdrop = activeBackdrop();
   if (backdrop) {
     ready.forEach((entry, index) => {
-      entry.placement.scale = targetMode === "playscene"
+      const scale = targetMode === "playscene"
         ? 1
         : suggestPetScale(entry.render.height, backdrop.width, backdrop.height);
+      setUniformPetScale(entry.placement, scale);
       entry.placement.x = Math.round(((index + 1) / (ready.length + 1)) * backdrop.width);
       entry.placement.y = Math.round(backdrop.height * 0.82);
       entry.placement.mode = targetMode;
@@ -1440,7 +1564,7 @@ function arrangePetsForBackground(targetMode = backgroundSelect.value) {
   } else {
     let cursor = 0;
     ready.forEach((entry, index) => {
-      entry.placement.scale = 1;
+      setUniformPetScale(entry.placement, 1);
       entry.placement.x = index === 0 ? 0 : Math.round(cursor + entry.render.width / 2 + 12);
       entry.placement.y = 0;
       entry.placement.mode = "auto";
@@ -1851,7 +1975,7 @@ function createSceneEntry({ file = null, catalogSpec = null, sourceName = "", na
       paused: false,
       frameOffset: 0,
     },
-    placement: { x: 0, y: 0, scale: 1, mode: "auto", placed: false },
+    placement: { x: 0, y: 0, scale: 1, scaleX: 1, scaleY: 1, rotation: 0, mode: "auto", placed: false },
   };
 }
 
@@ -2026,44 +2150,188 @@ function canvasPointerCoords(event) {
   };
 }
 
-canvas.addEventListener("pointerdown", event => {
-  if (!canMovePets() || event.button > 0) return;
-  const rect = canvas.getBoundingClientRect();
+function updateCanvasHoverCursor(event) {
+  if (dragState || !canTransformPets()) {
+    canvas.style.removeProperty("cursor");
+    return;
+  }
+  const { rect, hitRadius, stemLength, margin } = canvasOverlayMetrics();
   if (!rect.width || !rect.height) return;
   const pt = canvasPointerCoords(event);
+  const activeBox = activePetId !== null ? lastHitBoxes.find(item => item.id === activePetId) : null;
+  if (activeBox) {
+    const handle = hitTestSelectionHandle(activeBox, pt.x, pt.y, {
+      hitRadius,
+      stemLength,
+      canvasWidth: canvas.width,
+      canvasHeight: canvas.height,
+      margin,
+      allowMove: canMovePets(),
+    });
+    if (handle) {
+      canvas.style.cursor = handle.cursor;
+      return;
+    }
+  }
+  const hitId = hitTestPet(lastHitBoxes, pt.x, pt.y);
+  if (hitId !== null) {
+    canvas.style.cursor = canMovePets() ? "grab" : "pointer";
+  } else {
+    canvas.style.cursor = "default";
+  }
+}
+
+canvas.addEventListener("pointerdown", event => {
+  if (!canTransformPets() || event.button > 0) return;
+  const { rect, hitRadius, stemLength, margin } = canvasOverlayMetrics();
+  if (!rect.width || !rect.height) return;
+  const pt = canvasPointerCoords(event);
+  const originX = sceneMetrics?.originX ?? 0;
+  const originY = sceneMetrics?.originY ?? 0;
+  const clientToSceneX = canvas.width / rect.width;
+  const clientToSceneY = canvas.height / rect.height;
+  const startPointerSceneX = pt.x + originX;
+  const startPointerSceneY = pt.y + originY;
+
+  const activeBox = activePetId !== null ? lastHitBoxes.find(item => item.id === activePetId) : null;
+  const handle = activeBox
+    ? hitTestSelectionHandle(activeBox, pt.x, pt.y, {
+        hitRadius,
+        stemLength,
+        canvasWidth: canvas.width,
+        canvasHeight: canvas.height,
+        margin,
+        allowMove: canMovePets(),
+      })
+    : null;
+
+  if (handle) {
+    const entry = activePet();
+    if (!entry?.render) return;
+    event.preventDefault();
+    const bounds = entry.render.bounds;
+    const bw = Math.max(1, bounds.right - bounds.left);
+    const bh = Math.max(1, bounds.bottom - bounds.top);
+    const startScaleX = entry.placement.scaleX ?? entry.placement.scale ?? 1;
+    const startScaleY = entry.placement.scaleY ?? entry.placement.scale ?? 1;
+    const startRotation = normalizeRotation(entry.placement.rotation ?? 0);
+    const centerX = entry.placement.x;
+    const centerY = entry.placement.y - (bh * startScaleY) / 2;
+    const startPointerAngle = (Math.atan2(startPointerSceneY - centerY, startPointerSceneX - centerX) * 180) / Math.PI;
+    dragState = {
+      mode: handle.id === "rotate" ? "rotate" : "resize",
+      handleId: handle.id,
+      cursor: handle.id === "rotate" ? "grabbing" : handle.cursor,
+      pointerId: event.pointerId,
+      petId: entry.id,
+      startClientX: event.clientX,
+      startClientY: event.clientY,
+      clientToSceneX,
+      clientToSceneY,
+      startPointerSceneX,
+      startPointerSceneY,
+      startX: entry.placement.x,
+      startY: entry.placement.y,
+      startScaleX,
+      startScaleY,
+      startRotation,
+      currentRotation: startRotation,
+      boundsWidth: bw,
+      boundsHeight: bh,
+      centerX,
+      centerY,
+      startPointerAngle,
+    };
+    canvas.style.cursor = dragState.cursor;
+    canvas.classList.add("dragging");
+    canvas.setPointerCapture?.(event.pointerId);
+    return;
+  }
+
   const hitId = hitTestPet(lastHitBoxes, pt.x, pt.y);
   if (hitId === null) return;
   event.preventDefault();
   selectActivePet(hitId);
+  if (!canMovePets()) return;
   const entry = activePet();
   if (!entry) return;
   dragState = {
+    mode: "move",
     pointerId: event.pointerId,
     petId: hitId,
     startClientX: event.clientX,
     startClientY: event.clientY,
-    scaleX: canvas.width / rect.width,
-    scaleY: canvas.height / rect.height,
+    clientToSceneX,
+    clientToSceneY,
     startX: entry.placement.x,
     startY: entry.placement.y,
   };
+  canvas.style.cursor = "grabbing";
   canvas.classList.add("dragging");
   canvas.setPointerCapture?.(event.pointerId);
 });
 
 canvas.addEventListener("pointermove", event => {
-  if (!dragState || event.pointerId !== dragState.pointerId) return;
-  const entry = pets.find(item => item.id === dragState.petId);
-  if (!entry) return;
-  let nx = Math.round(dragState.startX + (event.clientX - dragState.startClientX) * dragState.scaleX);
-  let ny = Math.round(dragState.startY + (event.clientY - dragState.startClientY) * dragState.scaleY);
-  const backdrop = activeBackdrop();
-  if (backdrop) {
-    nx = Math.max(0, Math.min(backdrop.width, nx));
-    ny = Math.max(0, Math.min(backdrop.height + Math.round((entry.render.height * entry.placement.scale) / 2), ny));
+  if (!dragState) {
+    updateCanvasHoverCursor(event);
+    return;
   }
-  entry.placement.x = nx;
-  entry.placement.y = ny;
+  if (event.pointerId !== dragState.pointerId) return;
+  const entry = pets.find(item => item.id === dragState.petId);
+  if (!entry?.render) return;
+
+  const sceneDx = (event.clientX - dragState.startClientX) * dragState.clientToSceneX;
+  const sceneDy = (event.clientY - dragState.startClientY) * dragState.clientToSceneY;
+
+  if (dragState.mode === "move") {
+    let nx = Math.round(dragState.startX + sceneDx);
+    let ny = Math.round(dragState.startY + sceneDy);
+    const backdrop = activeBackdrop();
+    if (backdrop) {
+      const sy = entry.placement.scaleY ?? entry.placement.scale ?? 1;
+      nx = Math.max(0, Math.min(backdrop.width, nx));
+      ny = Math.max(0, Math.min(backdrop.height + Math.round((entry.render.height * sy) / 2), ny));
+    }
+    entry.placement.x = nx;
+    entry.placement.y = ny;
+  } else if (dragState.mode === "resize") {
+    const pointerSceneX = dragState.startPointerSceneX + sceneDx;
+    const pointerSceneY = dragState.startPointerSceneY + sceneDy;
+    const next = computeResizedPlacement(
+      {
+        x: dragState.startX,
+        y: dragState.startY,
+        scaleX: dragState.startScaleX,
+        scaleY: dragState.startScaleY,
+        rotation: dragState.startRotation,
+        boundsWidth: dragState.boundsWidth,
+        boundsHeight: dragState.boundsHeight,
+      },
+      dragState.handleId,
+      pointerSceneX,
+      pointerSceneY,
+      { freeAspect: event.shiftKey, fromCenter: event.altKey },
+    );
+    entry.placement.scaleX = next.scaleX;
+    entry.placement.scaleY = next.scaleY;
+    entry.placement.scale = next.scale;
+    if (canMovePets()) {
+      entry.placement.x = next.x;
+      entry.placement.y = next.y;
+    }
+  } else if (dragState.mode === "rotate") {
+    const pointerSceneX = dragState.startPointerSceneX + sceneDx;
+    const pointerSceneY = dragState.startPointerSceneY + sceneDy;
+    const nextAngle = computeRotatedAngle(
+      dragState,
+      pointerSceneX,
+      pointerSceneY,
+      { snap: event.shiftKey },
+    );
+    dragState.currentRotation = nextAngle;
+    entry.placement.rotation = nextAngle;
+  }
+
   syncPlacementControls();
   drawSceneFrame(frameIndex);
   updateDimensionsAndScale();
@@ -2074,9 +2342,14 @@ function endDrag(event) {
   canvas.releasePointerCapture?.(dragState.pointerId);
   canvas.classList.remove("dragging");
   dragState = null;
+  if (event && event.type === "pointerup") updateCanvasHoverCursor(event);
+  else canvas.style.removeProperty("cursor");
 }
 canvas.addEventListener("pointerup", endDrag);
 canvas.addEventListener("pointercancel", endDrag);
+canvas.addEventListener("pointerleave", () => {
+  if (!dragState) canvas.style.removeProperty("cursor");
+});
 
 petInput.onchange = event => {
   addPets(event.target.files);
@@ -2377,9 +2650,17 @@ removeBgImage.onclick = () => {
 petScaleInput.oninput = () => {
   const entry = activePet();
   if (!entry) return;
-  entry.placement.scale = Number(petScaleInput.value) || 1;
+  setUniformPetScale(entry.placement, Number(petScaleInput.value) || 1);
   syncPlacementControls();
   refreshScene();
+};
+petRotationInput.oninput = () => {
+  const entry = activePet();
+  if (!entry) return;
+  entry.placement.rotation = normalizeRotation(Number(petRotationInput.value) || 0);
+  syncPlacementControls();
+  drawSceneFrame(frameIndex);
+  updateDimensionsAndScale();
 };
 petXInput.oninput = () => {
   const entry = activePet();
@@ -2407,6 +2688,21 @@ centerPetButton.onclick = () => {
   } else {
     entry.placement.x = 0;
     entry.placement.y = 0;
+  }
+  syncPlacementControls();
+  refreshScene();
+};
+resetBoxButton.onclick = () => {
+  const entry = activePet();
+  if (!entry) return;
+  const bh = entry.render ? Math.max(1, entry.render.bounds.bottom - entry.render.bounds.top) : 0;
+  const oldSy = entry.placement.scaleY ?? entry.placement.scale ?? 1;
+  const centerY = entry.placement.y - (bh * oldSy) / 2;
+  const defScale = defaultPetScaleForBackdrop(entry);
+  setUniformPetScale(entry.placement, defScale);
+  entry.placement.rotation = 0;
+  if (canMovePets() && bh > 0) {
+    entry.placement.y = Math.round(centerY + (bh * defScale) / 2);
   }
   syncPlacementControls();
   refreshScene();
@@ -2599,7 +2895,10 @@ download.onclick = async () => {
         id: entry.id,
         x: entry.placement.x,
         y: entry.placement.y,
-        scale: usingFixedBackdrop() || loaded.length > 1 ? entry.placement.scale : 1,
+        scale: entry.placement.scale,
+        scaleX: entry.placement.scaleX ?? entry.placement.scale,
+        scaleY: entry.placement.scaleY ?? entry.placement.scale,
+        rotation: entry.placement.rotation ?? 0,
         frameOffset: petCurrentFrame(entry),
         paused: entry.anim.paused,
       })),

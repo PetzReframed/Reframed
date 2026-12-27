@@ -24,7 +24,8 @@ The page is also available directly at `/tools/image-maker/` for Petz saves, sto
    - **Playscene** (all 15 classic 1024 × 768 Petz 5 rooms with Day, Night and Rain variants where shipped, all 17 restored 1024 × 768 Petz 4 rooms including travel intros with room props, windows and foreground fixtures restored, and when the game chooser is enabled, Logo plus all 33 Oddballz playpen backgrounds and all 7 classic 1024 × 768 Babyz house rooms)
    - **My picture** (a local PNG, JPEG, WebP, BMP or JPEG XL picture up to 16 MB, fitted within 1024 × 1024 pixels)
    In **Circus** (both Petz 5 and Petz 4), choose **Props** to switch between the **One-Man Band**, **Balloon Machine** or **None**.
-   In Playscene, My picture or multi-item scenes, drag characters and toys directly on the preview canvas or use **Pet size**, **Position X**, **Position Y** and **Center pet** to place them.
+   Drag the Paint-style handles on the selected box directly in the preview to scale corners proportionally (from **0.1×** to **6×**), extend or squish width and height independently from the edge handles, or spin the top handle through all **360°** (hold **Shift** while rotating to snap in 15° steps, or use **Pet size**, **Rotation** and **Reset size & angle**).
+   In Playscene, My picture or multi-item scenes, drag characters and toys across the canvas or use **Position X**, **Position Y** and **Center pet** to place them.
    On transparent, solid or wallpaper backgrounds, choose an output pixel scale from **1×** to **4×**.
    Adjust playback speed (default 20 fps, the original game rate) and toggle **Ground shadow**.
 7. Use **Pause**, **Previous frame** and **Next frame** to control the selected item's frame independently (or **Pause all** / **Play all** when several items are loaded).
@@ -58,7 +59,7 @@ The [workspace renderer](../../../web/petz/image/render.js), [Petz catalog](../.
 
 Every 3D character, 3D ballz toy and 2D sprite or filmstrip toy produces cropped transparent RGBA per-frame shots with union bounds and optional ground shadow metadata.
 The [room prop compositor](../../../web/petz/image/room-props.js) decodes Petz 5 and Petz 4 room SPR sprites (8-bit indexed and 24-bit BGR with 2-bit alpha) onto classic 1024 × 768 backdrops, keeping foreground layers such as Salon's bathtub front separate so characters and toys can stand behind them.
-The [scene compositor](../../../web/petz/image/scene.js) combines all loaded Petz, Oddballz and Babyz characters and toys, their independent positions, scales, frame offsets, paused states, layer order, ground shadows and room foreground overlays onto the chosen background.
+The [scene compositor](../../../web/petz/image/scene.js) combines all loaded Petz, Oddballz and Babyz characters and toys, their independent positions, horizontal and vertical scales, 360° 2D rotations, frame offsets, paused states, layer order, ground shadows and room foreground overlays onto the chosen background.
 
 - **GIF (`.gif`):** encoded off-thread by the shared [animated GIF encoder](../../../web/shared/animated-gif.js) as looping GIF89a (`NETSCAPE2.0`), streaming frames through a reusable RGBA buffer and encoding opaque dirty rectangles after frame 0. On transparent backgrounds, a **Ground shadow** uses a 1-bit checkerboard stipple for GIF89a 1-bit transparency. On solid colors, wallpapers, playscenes and custom pictures it blends over the background. Frames within 255/256 colors stay lossless and wider palettes fall back to deterministic weighted median-cut quantization.
 - **PNG (`.png`):** encoded from the current preview frame by the shared [photo encoder](../../../web/shared/browser-photo-encoding.js) (`encodePhotoRgbaPng`) with full lossless 8-bit RGBA alpha.

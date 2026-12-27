@@ -1307,3 +1307,56 @@ test("loadPlayscene decodes Babyz room backdrops with canonical babyz:<room>:day
     adapter.dispose();
   }
 });
+
+test("createBabyzAdapter prefers program/bitmaps/PALETTE and ignores ASCII PAL.out text in program/palette", async () => {
+  const env = await ensureSyntheticBabyzEnvironment();
+  const asciiOut = new TextEncoder().encode(
+    "// cluts from file:  green_pal\r\n128 PAL BEGIN\r\n" + "  '00 03 00 00'\r\n".repeat(257),
+  );
+  const asciiSha = await sha256Hex(asciiOut);
+  const palBmp = build8BitBmp(4, 4, env.palette768, () => 0);
+  const packedPalBmp = packBmpJxl(palBmp);
+  const packedPalSha = await sha256Hex(packedPalBmp);
+  const palBmpSha = await sha256Hex(palBmp);
+
+  const customManifest = {
+    ...env.manifest,
+    files: {
+      ...env.manifest.files,
+      "program/palette": { file: `${asciiSha}.bin`, size: asciiOut.length, sha256: asciiSha },
+      "program/bitmaps/PALETTE": {
+        file: `${packedPalSha}.bin`,
+        size: packedPalBmp.length,
+        sha256: packedPalSha,
+        picture: { size: palBmp.length, sha256: palBmpSha },
+      },
+    },
+  };
+  const baseFetch = env.createFakeFetch().fetch;
+  const fetch = async url => {
+    const path = String(url);
+    if (path === "/api/babyz/bundle/manifest.json") {
+      return new Response(JSON.stringify(customManifest), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    if (path === `/api/babyz/bundle/${asciiSha}.bin`) {
+      return new Response(asciiOut, { status: 200 });
+    }
+    if (path === `/api/babyz/bundle/${packedPalSha}.bin`) {
+      return new Response(packedPalBmp, { status: 200 });
+    }
+    return baseFetch(url);
+  };
+
+  const adapter = createBabyzAdapter({ fetch });
+  try {
+    const ball = await adapter.addToy(1, { toyId: "rubber-ball" });
+    const rendered = await ball.render({ clip: 0 });
+    // Top row of rubber-ball uses palette index 20 -> RGB (230, 50, 50), not ASCII bytes from PAL.out.
+    assert.deepEqual([...rendered.shots[0].rgba.subarray(0, 4)], [230, 50, 50, 255]);
+  } finally {
+    adapter.dispose();
+  }
+});

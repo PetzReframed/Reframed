@@ -48,7 +48,7 @@ test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clo
     "animation", "preset", "clip-search", "standing-only", "clip-list", "in-place",
     "camera", "view", "motion", "yaw", "pitch", "roll", "reset-angles", "expression", "blink",
     "background", "bg-color", "wallpaper", "playscene", "playscene-variant", "playscene-fixture", "bg-image", "remove-bg-image",
-    "placement", "pet-scale", "pet-x", "pet-y", "center-pet",
+    "placement", "pet-scale", "pet-rotation", "position-sliders", "pet-x", "pet-y", "center-pet", "reset-box",
     "scale", "speed-preset", "delay", "shadow",
     "stage", "canvas", "playback-pet", "toggle-play", "prev-frame", "next-frame", "toggle-play-all", "format", "download",
   ]) {

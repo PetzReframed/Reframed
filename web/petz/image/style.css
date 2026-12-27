@@ -55,6 +55,7 @@ fieldset input[type=checkbox], fieldset input[type=radio], .export input[type=ra
 .bg-image-row button { min-width: 28px; padding: 2px; font-size: 16px; }
 .placement { display: grid; gap: 7px; font-size: 13px; background: #f6f5ec; border: 1px solid #d0ccb9; border-radius: 4px; padding: 7px 8px; }
 .placement-hint { color: #39382f; }
+.position-sliders { display: grid; gap: 7px; }
 .clip-browser, .playscene-controls { display: grid; gap: 7px; }
 #bg-status:empty { display: none; }
 .slider-grid { display: grid; grid-template-columns: 44px minmax(0,1fr) 44px; gap: 6px 8px; align-items: center; margin-top: 6px; }

@@ -34,11 +34,17 @@ import {
 } from "../../web/petz/image/room-props.js";
 import { GifPixels, compositeGifFrames, decodeBmpRgba, opaqueBounds, parseHexColor } from "../../web/petz/image/render.js";
 import {
+  clampPetScale,
   compositeSceneFrame,
   computeAutoSceneBounds,
+  computeResizedPlacement,
+  computeRotatedAngle,
   computeSceneFrameCount,
   fitBackgroundSize,
   hitTestPet,
+  hitTestSelectionHandle,
+  normalizeRotation,
+  selectionBoxHandles,
   suggestPetScale,
 } from "../../web/petz/image/scene.js";
 
@@ -893,4 +899,120 @@ test("compositeSceneFrame supports independent per-pet frame offsets and paused 
   const f1 = compositeSceneFrame({ width: 8, height: 6, background: "transparent", layers: [pet1, pet2], frameIndex: 1 });
   assert.deepEqual(px(f1, 1, 2), [10, 200, 10, 255]);
   assert.deepEqual(px(f1, 5, 2), [240, 200, 0, 255]);
+});
+
+test("Paint box handles support downscaling, edge stretching, and full 360-degree rotation across bounds, compositing, and hit-testing", () => {
+  assert.equal(IMAGE_LIMITS.minPetScale, 0.1);
+  assert.equal(IMAGE_LIMITS.maxPetScale, 6);
+  assert.equal(clampPetScale(0.02), 0.1);
+  assert.equal(clampPetScale(9), 6);
+  assert.equal(normalizeRotation(270), -90);
+  assert.equal(normalizeRotation(-270), 90);
+  assert.equal(normalizeRotation(180), 180);
+  assert.equal(normalizeRotation(360), 0);
+
+  // Build an asymmetric 10x4 bar (red on left half, blue on right half) to verify orientation after rotation.
+  const barRgba = new Uint8ClampedArray(10 * 4 * 4);
+  for (let y = 0; y < 4; y++) {
+    for (let x = 0; x < 10; x++) {
+      const rgb = x < 5 ? [220, 20, 20, 255] : [20, 60, 220, 255];
+      barRgba.set(rgb, (y * 10 + x) * 4);
+    }
+  }
+  const barShot = { width: 10, height: 4, rgba: barRgba, origin: { x: 0, y: 0 }, shadow: { cx: 5, cy: 4, rx: 4, ry: 1 } };
+  const barBounds = { left: 0, top: 0, right: 10, bottom: 4 };
+
+  // 1. Uniform downscale to 0.2x shrinks 10x4 -> 2x1.
+  const tinyLayer = { id: 1, shots: [barShot], bounds: barBounds, x: 10, y: 10, scaleX: 0.2, scaleY: 0.2, rotation: 0 };
+  const tinyComp = compositeSceneFrame({ width: 20, height: 20, layers: [tinyLayer] });
+  assert.equal(tinyComp.hitBoxes[0].width, 2);
+  assert.equal(tinyComp.hitBoxes[0].height, 1);
+
+  // 2. Non-uniform Paint stretch (scaleX = 2, scaleY = 0.5) turns 10x4 -> 20x2.
+  const stretchedLayer = { id: 2, shots: [barShot], bounds: barBounds, x: 20, y: 12, scaleX: 2, scaleY: 0.5, rotation: 0 };
+  const stretchedBounds = computeAutoSceneBounds([stretchedLayer], { padding: 0 });
+  assert.equal(stretchedBounds.width, 20);
+  assert.equal(stretchedBounds.height, 2);
+
+  // 3. 90-degree clockwise rotation turns horizontal 10x4 bar (left=red, right=blue) into vertical ~4x10 bar (top=red, bottom=blue).
+  const rot90Layer = { id: 3, shots: [barShot], bounds: barBounds, x: 20, y: 17, scaleX: 1, scaleY: 1, rotation: 90 };
+  const rot90Bounds = computeAutoSceneBounds([rot90Layer], { shadow: true, padding: 2 });
+  assert.ok(rot90Bounds.height > rot90Bounds.width, `Expected vertical bounds after 90° rotation: ${JSON.stringify(rot90Bounds)}`);
+  const rot90Comp = compositeSceneFrame({
+    width: 40,
+    height: 40,
+    layers: [rot90Layer],
+    shadow: true,
+    shadowMode: "alpha",
+  });
+  const px40 = (x, y) => [...rot90Comp.rgba.slice((y * 40 + x) * 4, (y * 40 + x) * 4 + 4)];
+  // Center is cx=20, cy=17 - 4/2 = 15; top end (20, 12) is red, bottom end (20, 18) is blue.
+  assert.deepEqual(px40(20, 12), [220, 20, 20, 255]);
+  assert.deepEqual(px40(20, 18), [20, 60, 220, 255]);
+  assert.equal(hitTestPet(rot90Comp.hitBoxes, 20, 12), 3);
+  assert.equal(hitTestPet(rot90Comp.hitBoxes, 20, 18), 3);
+  assert.equal(hitTestPet(rot90Comp.hitBoxes, 13, 15), null);
+
+  // 4. 180-degree rotation flips left/right (left=blue, right=red) and diagonal 45/-135 expand auto-bounds cleanly without clipping.
+  const rot180Layer = { id: 4, shots: [barShot], bounds: barBounds, x: 20, y: 17, scaleX: 1, scaleY: 1, rotation: 180 };
+  const rot180Comp = compositeSceneFrame({ width: 40, height: 40, layers: [rot180Layer] });
+  assert.deepEqual([...rot180Comp.rgba.slice((15 * 40 + 17) * 4, (15 * 40 + 17) * 4 + 4)], [20, 60, 220, 255]);
+  assert.deepEqual([...rot180Comp.rgba.slice((15 * 40 + 22) * 4, (15 * 40 + 22) * 4 + 4)], [220, 20, 20, 255]);
+
+  for (const angle of [45, -45, 135, -135]) {
+    const diagLayer = { id: 5, shots: [barShot], bounds: barBounds, x: 0, y: 0, scaleX: 1.5, scaleY: 1, rotation: angle };
+    const diagBounds = computeAutoSceneBounds([diagLayer], { padding: 2 });
+    const diagComp = compositeSceneFrame({
+      width: diagBounds.width,
+      height: diagBounds.height,
+      originX: diagBounds.left,
+      originY: diagBounds.top,
+      layers: [diagLayer],
+    });
+    let opaqueCount = 0;
+    for (let i = 3; i < diagComp.rgba.length; i += 4) {
+      if (diagComp.rgba[i] === 255) opaqueCount++;
+    }
+    assert.ok(opaqueCount >= 40, `Expected unclipped rotated pixels at ${angle}° (got ${opaqueCount})`);
+  }
+
+  // 5. Handle geometry, hit-testing, opposite-pinned corner/edge resizing, and 360-degree angle snapping.
+  const box = rot90Comp.hitBoxes[0];
+  const geom = selectionBoxHandles(box, { stemLength: 16 });
+  assert.equal(geom.handles.length, 9);
+  const rotHandle = geom.handles.find(h => h.id === "rotate");
+  assert.equal(hitTestSelectionHandle(box, rotHandle.x, rotHandle.y, { stemLength: 16 })?.id, "rotate");
+  const seHandle = geom.handles.find(h => h.id === "se");
+  assert.equal(hitTestSelectionHandle(box, seHandle.x, seHandle.y, { stemLength: 16 })?.id, "se");
+
+  // Auto-cropped tight canvas flips rotation knob inward so it stays visible and clickable.
+  const tightGeom = selectionBoxHandles(
+    { cx: 34, cy: 34, width: 60, height: 60, rotation: 0 },
+    { stemLength: 18, canvasWidth: 68, canvasHeight: 68, margin: 6 },
+  );
+  const tightRot = tightGeom.handles.find(h => h.id === "rotate");
+  assert.ok(tightRot.y >= 6 && tightRot.y <= 62, `Expected rotation handle inside canvas bounds: ${tightRot.y}`);
+
+  // Dragging 'e' handle doubles scaleX while keeping west edge pinned and scaleY unchanged.
+  const start = { x: 50, y: 80, scaleX: 1, scaleY: 1, rotation: 0, boundsWidth: 20, boundsHeight: 40 };
+  // Initial west edge = 50 - 10 = 40; dragging east edge to x = 80 -> width = 40 -> scaleX = 2, center x = 60.
+  const eastStretched = computeResizedPlacement(start, "e", 80, 60);
+  assert.equal(eastStretched.scaleX, 2);
+  assert.equal(eastStretched.scaleY, 1);
+  assert.equal(eastStretched.x, 60);
+  assert.equal(eastStretched.y, 80);
+
+  // Dragging 'se' corner downscales uniformly to 0.25x while keeping 'nw' corner (40, 40) pinned.
+  const downscaled = computeResizedPlacement(start, "se", 45, 50);
+  assert.equal(downscaled.scaleX, 0.25);
+  assert.equal(downscaled.scaleY, 0.25);
+  assert.equal(downscaled.x - (20 * downscaled.scaleX) / 2, 40);
+  assert.equal(downscaled.y - 40 * downscaled.scaleY, 40);
+
+  // Rotating handle 90 degrees clockwise and snapping to 15-degree increments.
+  const rotStart = { centerX: 50, centerY: 60, startPointerAngle: -90, startRotation: 0 };
+  assert.equal(computeRotatedAngle(rotStart, 90, 60), 90);
+  assert.equal(computeRotatedAngle(rotStart, 50, 100), 180);
+  assert.equal(computeRotatedAngle(rotStart, 10, 60), -90);
+  assert.equal(computeRotatedAngle(rotStart, 75, 20, { snap: true }) % 15, 0);
 });

@@ -396,6 +396,9 @@ self.onmessage = async ({ data }) => {
             x: spec.x,
             y: spec.y,
             scale: spec.scale,
+            scaleX: spec.scaleX,
+            scaleY: spec.scaleY,
+            rotation: spec.rotation ?? 0,
             frameOffset: spec.frameOffset ?? 0,
             paused: Boolean(spec.paused),
           });
