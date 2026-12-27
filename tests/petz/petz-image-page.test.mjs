@@ -55,7 +55,7 @@ test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clo
     assert.ok(ids.has(required), "Missing control #" + required);
   }
   assert.match(html, /<input id="pet"[^>]*\bmultiple\b/);
-  assert.match(html, /up to 50 files/);
+  assert.match(html, /up to 200 files/);
   assert.match(html, /JPEG XL \(still\)/);
   assert.doesNotMatch(html, /JPEG XL \(\.jxl/);
   const petInput = elements.find(e => e.tag === "input" && e.attributes.id === "pet");

@@ -3,12 +3,12 @@
 [Documentation](../../README.md) | [Interface](README.md)
 
 Choose **Tools > Image Maker** below the game cards to make animated GIFs, PNGs or JPEG XL pictures combining characters, Toyz, clothes and rooms from Petz, Oddballz and Babyz on one shared canvas.
-The [tool](../../../web/petz/image/index.html) at `/tools/image-maker/` reads up to 50 local `.pet`, `.baby`, `.ini` or `.toy` files or built-in stock characters and toys in the browser, plays a live preview and downloads `.gif`, `.png` or `.jxl` files.
+The [tool](../../../web/petz/image/index.html) at `/tools/image-maker/` reads up to 200 local `.pet`, `.baby`, `.ini` or `.toy` files or built-in stock characters and toys in the browser, plays a live preview and downloads `.gif`, `.png` or `.jxl` files.
 The page is also available directly at `/tools/image-maker/` for Petz saves, stock breeds, clothes and Toyz when the game chooser is disabled.
 
 ## Make a picture or animation
 
-1. Choose or drop up to 50 `.pet` saves (Petz 4, Petz 5 or Reframed), `.baby` saves (Babyz), `.ini` creature profiles (Oddballz) or `.toy` files (Petz), or open **Add stock character or toy** to pick any stock Petz breed, Oddballz creature (including **Little one** variants), Babyz character or bundled Toyz from all three games. Each loaded item appears as a compact numbered tab.
+1. Choose or drop up to 200 `.pet` saves (Petz 4, Petz 5 or Reframed), `.baby` saves (Babyz), `.ini` creature profiles (Oddballz) or `.toy` files (Petz), or open **Add stock character or toy** to pick any stock Petz breed, Oddballz creature (including **Little one** variants), Babyz character or bundled Toyz from all three games. Each loaded item appears as a compact numbered tab.
 2. Click any tab (or directly on a character or toy in the preview) to edit its options, or use **↓** and **↑** to change layer order.
 3. For Petz pets and stock breeds, open **Clothes** to dress the selected pet in any of Reframed's bundled clothes or add local `.clo` files for the session, and open **Hex options** to attach custom breed, palette or texture files. For Babyz characters, open **Babyz clothes** to dress the selected baby in **Default / Diaper** or any of the 123 bundled Babyz outfits.
 4. Under **Animation**, choose **Presets** for curated loops or **All clips** to browse every animation clip or sprite sequence of the selected item, including all 422 Babyz animation clips.
@@ -51,7 +51,7 @@ For Babyz characters, the [Babyz adapter](../../../web/petz/image/babyz-actors.j
 
 ## Rendering, room props, cross-game compositing and export
 
-The [page controller](../../../web/petz/image/app.js) checks `/api/runtime-config` so Oddballz and Babyz catalogs and rooms appear only when the game chooser is enabled, and runs a persistent [worker](../../../web/petz/image/worker.js) that holds shared bundle handles for Petz (`/api/native-application/`), [Oddballz](../../../web/oddballz/bundle.js) (`/api/oddballz/bundle/`) and [Babyz](../../../web/babyz/bundle.mjs) (`/api/babyz/bundle/`) across up to 50 tabs.
+The [page controller](../../../web/petz/image/app.js) checks `/api/runtime-config` so Oddballz and Babyz catalogs and rooms appear only when the game chooser is enabled, and runs a persistent [worker](../../../web/petz/image/worker.js) that holds shared bundle handles for Petz (`/api/native-application/`), [Oddballz](../../../web/oddballz/bundle.js) (`/api/oddballz/bundle/`) and [Babyz](../../../web/babyz/bundle.mjs) (`/api/babyz/bundle/`) across up to 200 tabs.
 Render updates coalesce while the worker is busy so rapid angle or control changes never queue stale renders.
 Each local `.pet`, `.baby`, `.ini`, `.toy` or `.clo` file and its hex files cross into the worker once over a private message port that closes before reading, where the worker detects the file format automatically.
 The [workspace renderer](../../../web/petz/image/render.js), [Petz catalog](../../../web/petz/image/petz-catalog.js), [Oddballz adapter](../../../web/petz/image/oddballz-actors.js), [Babyz adapter](../../../web/petz/image/babyz-actors.js) and [presets catalog](../../../web/petz/image/presets.js) fetch only the needed palettes, stock models, clothes, toy sprites or 3D models, animation clips, wallpapers and chosen playscenes on demand.
@@ -69,7 +69,7 @@ The [scene compositor](../../../web/petz/image/scene.js) combines all loaded Pet
 
 - Uploaded `.pet`, `.baby`, `.ini`, `.toy` and `.clo` files, hex files and pictures stay in the browser and are never sent to the server or included in request URLs.
 - Sound is not included.
-- Drawing bounds cap each native actor at 512 × 512 pixels and 2,000,000 composed pixels per frame, up to 50 characters or toys per scene, 180 frames per GIF, uploaded `.clo` files up to 8 MB, uploaded pictures up to 16 MB (fitted within 1024 × 1024 pixels), 1024 × 768 classic playscenes, 1280 pixels on a side for scaled GIF/PNG output and 1,048,576 pixels (1 MP) for JPEG XL export.
+- Drawing bounds cap each native actor at 512 × 512 pixels and 2,000,000 composed pixels per frame, up to 200 characters or toys per scene, 180 frames per GIF, uploaded `.clo` files up to 8 MB, uploaded pictures up to 16 MB (fitted within 1024 × 1024 pixels), 1024 × 768 classic playscenes, 1280 pixels on a side for scaled GIF/PNG output and 1,048,576 pixels (1 MP) for JPEG XL export.
 
 ## Checks
 

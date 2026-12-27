@@ -240,7 +240,7 @@ test("compositeSceneFrame positions and scales multiple pets over an uploaded ba
 });
 
 test("playscene catalogs, max pet limit, BMP decoding, tiled wallpapers, and playscene backdrops work accurately", () => {
-  assert.equal(IMAGE_LIMITS.maxPets, 50);
+  assert.equal(IMAGE_LIMITS.maxPets, 200);
   assert.equal(PETZ5_PLAYSCENES.length, 15);
   for (const room of PETZ5_PLAYSCENES) {
     assert.ok(room.id && room.label && room.variants.day);

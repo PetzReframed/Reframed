@@ -8,7 +8,7 @@ export const IMAGE_LIMITS = Object.freeze({
   maxBackgroundSide: 1024,
   maxBackgroundBytes: 16 * 1024 * 1024,
   maxJxlPixels: 1_048_576,
-  maxPets: 50,
+  maxPets: 200,
   minPetScale: 0.5,
   maxPetScale: 4,
   pixelBudget: 2_000_000,

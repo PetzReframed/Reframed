@@ -1,5 +1,5 @@
 // Page controller for Image Maker (/tools/image-maker/).
-// Coordinates up to 50 local .pet, .baby, .ini, and .toy files or built-in stock
+// Coordinates up to 200 local .pet, .baby, .ini, and .toy files or built-in stock
 // characters and toys from Petz, Oddballz, and Babyz on one shared mixed canvas,
 // with Petz and Babyz clothes, Playpen wallpapers, cross-game playscenes, custom
 // picture uploads, interactive drag placement, per-item frame controls, and
@@ -1376,6 +1376,10 @@ function chooseBackdropSlotX(backdropWidth, others) {
       bestDist = minDist;
       bestX = candidate;
     }
+  }
+  if (bestDist === 0) {
+    const step = ((others.length * 37) % 80 + 10) / 100;
+    return Math.round(backdropWidth * step);
   }
   return bestX;
 }

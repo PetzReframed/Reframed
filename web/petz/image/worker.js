@@ -1,5 +1,5 @@
 // Persistent Web Worker for Image Maker (web/petz/image).
-// Keeps shared Petz, Oddballz, and Babyz bundle handles and up to 50 actor or toy
+// Keeps shared Petz, Oddballz, and Babyz bundle handles and up to 200 actor or toy
 // sessions in memory, accepts local .pet, .baby, .ini, .toy, .clo, and Hex files over
 // private MessageChannel ports, loads clothes, wallpapers, and playscenes across all
 // three games, renders raw transparent per-frame shots, and encodes animated GIFs off-thread.

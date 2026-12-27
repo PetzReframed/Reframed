@@ -590,7 +590,7 @@ export function renderPreparedClip({
 
 // Shared cross-game actor, toy, clothes, wallpaper, and playscene workspace inside the Image Maker worker.
 // Keeps shared bundle handles and caches species libraries, catalogs, clothes, wallpapers, and playscenes
-// so composing up to 50 Petz, Oddballz, and Babyz characters or toys never re-downloads loaded assets.
+// so composing up to 200 Petz, Oddballz, and Babyz characters or toys never re-downloads loaded assets.
 export function createImageWorkspace({ fetch } = {}) {
   let keeper = null;
   let bundlePromise = null;
