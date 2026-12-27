@@ -16,6 +16,14 @@ for(const rows of [NATIVE_CASE_TOY_RESOURCE_INVENTORY,NATIVE_FAMILY_ROOM_TOY_RES
  if(old&&(old.size!==m.size||old.sha256!==m.sha256))throw Error('Conflicting published snapshot module identity.');
  if(!old)publishedSnapshotModules.set(key,{size:m.size,sha256:m.sha256});
 }
+const sharedToyRez=NATIVE_TOY_RESOURCE_INVENTORY.find(m=>m.container==='Petz 5 Rez.dll');
+// Starter 3D toys whose stock LNZ lives in Petz 5 Rez.dll rather than the .toy module.
+const sharedToyLnz=new Map([
+ ['Toyz/Milk Bottle.toy','MILK'],
+ ['Toyz/Bone.toy','BONE'],
+ ['Toyz/Stick.toy','STIC'],
+ ['Toyz/Tug Toy.toy','TUGS'],
+]);
 import {isRuntimeFilesystemSnapshot} from './browser-runtime-filesystem.js';
 import {
   createBorrowedNativeResourceLibrary, createNativeResourceLibrary,
@@ -131,10 +139,34 @@ export function createNativeResourceModuleRegistry(appearanceOverrides,trialOver
     if (!row.pinned && row.references === 0) fail("released module handle");
     return row;
   };
-  // A garment replacement can add textures to its own definition. An editor
-  // trial of the stock garment must still see only the original resources.
-  const itemResource = (module, row, key) => row.resources.get(key) ??
-    (row.itemPictures && !trialOverrides?.has(module.container) ? row.itemPictures.get(key) : undefined);
+  // A garment replacement can add textures and a shared-Rez 3D toy can override
+  // its LNZ from Petz 5 Rez.dll. An editor trial of the stock item must still
+  // see only the original resources plus its own trial map.
+  const trialResource = (module, key) => {
+    const rows = trialOverrides?.get(module.container);
+    if (!(rows instanceof Map)) return undefined;
+    const name = sharedToyLnz.get(module.container);
+    if (!name || key !== 'LNZ:' + name || !rows.has(key)) return undefined;
+    const shared = sharedToyLnzRow(state, module), bytes = rows.get(key);
+    if (!shared || !(bytes instanceof Uint8Array)) return undefined;
+    const cache = (state.trialResources ??= new WeakMap());
+    let map = cache.get(rows);
+    if (!map) { map = new Map(); cache.set(rows, map); }
+    let entry = map.get(key);
+    if (!entry || entry.bytes !== bytes) {
+      entry = {
+        resource: Object.freeze({ type: 'LNZ', name: shared.resource.name, language: shared.resource.language,
+          container: module.container, offset: null, sha256: null, size: bytes.length, port: true }),
+        bytes,
+      };
+      map.set(key, entry);
+    }
+    return entry;
+  };
+  const itemResource = (module, row, key) => {
+    if (trialOverrides?.has(module.container)) return trialResource(module, key) ?? row.resources.get(key);
+    return row.resources.get(key) ?? row.itemPictures?.get(key);
+  };
   const resourceRecord = (module, resource) => {
     const row = live(module), key = `${resource?.type}:${resource?.name?.toUpperCase()}`;
     const variant = row.roomArt?.get(key), family = row.restoredArt?.get(key);
@@ -411,6 +443,13 @@ function itemTemplate(state,template){
   if(!owner?.pinned||!identity||identity.sha256!==template.sha256||identity.size!==template.size)fail('verified item template required');
   return owner;
 }
+function sharedToyLnzRow(state,template){
+  const name=template&&sharedToyLnz.get(template.container);
+  if(!name||!sharedToyRez)return null;
+  const rez=state?.modules.get('petz 5 rez.dll'),owner=rez&&state.records.get(rez);
+  if(!owner?.pinned||rez.sha256!==sharedToyRez.sha256||rez.size!==sharedToyRez.size)return null;
+  return owner.resources.get('LNZ:'+name)??null;
+}
 // A file may be a range of a shared transport packet. Read the verified
 // records directly, without consulting personal appearances or the Test Pen.
 export function nativeItemTemplateResources(registry,container){
@@ -420,6 +459,12 @@ export function nativeItemTemplateResources(registry,container){
     if(!itemAppearance.has(type))continue;
     if(!bytes)fail('unloaded item appearance');
     result.push({type,name,language,bytes:bytes.slice()});
+  }
+  const shared=sharedToyLnzRow(state,template);
+  if(shared){
+    if(!shared.bytes)fail('unloaded item appearance');
+    const {type,name,language}=shared.resource;
+    result.push({type,name,language,bytes:shared.bytes.slice()});
   }
   return result;
 }
@@ -462,6 +507,14 @@ export function installNativeItemResources(registry,template,{container,id,origi
       if(typeof language!=='string'||!/^\d{1,5}$/.test(language)||Number(language)>65535||bytes.length>RESOURCE_LIMIT)fail('invalid garment bitmap');
       validateNativeResourceBitmap(bytes);
       const resource=Object.freeze({type,name,language,container,offset:null,sha256:null,size:bytes.length,port:true});
+      pictures.set(key,{resource,bytes:new Uint8Array(bytes)});
+      continue;
+    }
+    if(!row&&type==='LNZ'&&kind==='toy'&&template.container.startsWith('Toyz/')&&container.startsWith('Toyz/')){
+      const shared=sharedToyLnzRow(state,template);
+      if(!shared?.bytes||key!=='LNZ:'+shared.resource.name.toUpperCase()||String(shared.resource.language)!==String(language)||bytes.length>RESOURCE_LIMIT)
+        fail('invalid item appearance');
+      const resource=Object.freeze({type,name:shared.resource.name,language:shared.resource.language,container,offset:null,sha256:null,size:bytes.length,port:true});
       pictures.set(key,{resource,bytes:new Uint8Array(bytes)});
       continue;
     }

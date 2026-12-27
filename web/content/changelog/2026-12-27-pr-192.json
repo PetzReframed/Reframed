@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Custom 3D toys based on the Bone, Milk Bottle, Stick and Tug Toy templates now load their embedded 3D models in rooms and Test Pen trials instead of falling back to the default toy shape, including remodeled geometry, moves, omissions, paint balls and stock textures."
+    }
+  ]
+}

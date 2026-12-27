@@ -1006,6 +1006,7 @@ what they cover is in [Local Files checks](../testing/local-files.md#local-files
 
 ## Bugs
 
+- [Custom 3D toys based on shared starter templates lost their model](bugs/port/custom-3d-toy-models.md)
 - [Custom Petz 4 toys failed to load](bugs/port/custom-toy-imports.md)
 - [File Manager rejected every toy and clothing download](bugs/port/file-manager-closet-imports.md)
 - [Desktop File Manager could reject custom textures](bugs/port/desktop-texture-folder.md)
