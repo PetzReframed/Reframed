@@ -117,7 +117,7 @@ function makeFilmstripFixture(seed = 10) {
 }
 
 // Build a 2-frame, 4-ball version-14 BDT and its 56-byte-header PZAN v1 delta-plane package.
-function makeV14AnimationFixture() {
+function makeV14AnimationFixture(seed = 0) {
  const balls = 4, frames = 2, first = 12;
  const frame0Size = 14 + balls * 10 + 2 + 4; // 1 size-change row
  const frame1Size = 14 + balls * 10 + 2; // 0 size-change rows
@@ -136,7 +136,7 @@ function makeV14AnimationFixture() {
   const values = at + 14;
   for (let b = 0; b < balls; b++) {
    for (let field = 0; field < 5; field++) {
-    view.setInt16(values + b * 10 + field * 2, (b + 1) * 100 + f * 7 + field * 3, true);
+    view.setInt16(values + b * 10 + field * 2, (b + 1) * 100 + f * 7 + field * 3 + seed, true);
    }
   }
   const trailer = values + balls * 10;
@@ -565,6 +565,150 @@ test('checkBabyzManifest accepts valid catalogs and single-space item keys and r
  invalid(m => { m.rooms[0].filmstrips = ['rooms/playroom/filmstrips/MISSING']; });
  invalid(m => { m.animations.BABY.clips = []; });
  invalid(m => { m.soundBanks.BabyzSnd.packet = 'no-such-packet'; });
+});
+
+test('animationReader verifies the packet upfront, unpacks PZAN clips lazily without per-clip WebCrypto digests, and rejects tampered clips', async () => {
+ const clip0 = makeV14AnimationFixture(0);
+ const clip1 = makeV14AnimationFixture(11);
+ const clip2 = makeV14AnimationFixture(23);
+ const makeMultiClipBundle = (entries) => {
+  const files = {}, packets = {}, blobs = new Map();
+  buildPacket('core', [['animations/BABY.bhd', babyBhd]], files, packets, blobs);
+  buildPacket('animations/BABY', entries, files, packets, blobs);
+  const manifest = {
+   format: BABYZ_BUNDLE_FORMAT,
+   packets,
+   rooms: [],
+   clothes: [],
+   toys: [],
+   chests: [],
+   animations: {
+    BABY: {
+     header: 'animations/BABY.bhd',
+     balls: clip0.balls,
+     count: entries.length,
+     packet: 'animations/BABY',
+     clips: entries.map(([key]) => key),
+    },
+   },
+   files,
+  };
+  return {manifest, blobs};
+ };
+
+ // 1. Valid PZJF packet with two PZAN clips and one raw literal clip: zero per-clip crypto.subtle.digest calls.
+ const valid = makeMultiClipBundle([
+  ['animations/BABY/0.bdt', clip0.bdt, clip0.pzan, 3],
+  ['animations/BABY/1.bdt', clip1.bdt, clip1.pzan, 3],
+  ['animations/BABY/2.bdt', clip2.bdt],
+ ]);
+ const server = makeServer(valid);
+ const bundle = await openBabyzBundle({fetch: server.fetch, unpack: makeKeeper().unpack, retryWait: 0});
+ await assert.rejects(bundle.animationReader('MISSING'), /no skeletal animation model MISSING/);
+
+ const [reader, readerAgain] = await Promise.all([bundle.animationReader('BABY'), bundle.animationReader('BABY')]);
+ assert.equal(reader, readerAgain, 'concurrent animationReader calls deduplicate');
+ assert.equal(reader.model, 'BABY');
+ assert.equal(reader.balls, clip0.balls);
+ assert.equal(reader.count, 3);
+ same(reader.header, babyBhd, 'animationReader header');
+ assert.equal(server.asked.length, 3, 'manifest, core, and animations/BABY fetched once upfront');
+
+ const origDigest = globalThis.crypto.subtle.digest;
+ let digestCalls = 0;
+ globalThis.crypto.subtle.digest = function (...args) {
+  digestCalls++;
+  return origDigest.apply(this, args);
+ };
+ try {
+  const out0 = reader.clip(0);
+  same(out0, clip0.bdt, 'lazy PZAN clip 0 matches BDT');
+  assert.equal(reader.clip(0), out0, 'lazy clip 0 is cached');
+  const out2 = reader.clip(2);
+  same(out2, clip2.bdt, 'lazy literal clip 2 matches BDT');
+  assert.equal(digestCalls, 0, 'lazy clip reads never invoke WebCrypto crypto.subtle.digest');
+  assert.throws(() => reader.clip(-1), RangeError);
+  assert.throws(() => reader.clip(3), RangeError);
+ } finally {
+  globalThis.crypto.subtle.digest = origDigest;
+ }
+ assert.equal(server.asked.length, 3, 'lazy clip reads issue no extra fetches');
+
+ // 2. Tampered outer packet bytes fail animationReader('BABY') immediately upfront.
+ const badOuter = makeMultiClipBundle([
+  ['animations/BABY/0.bdt', clip0.bdt, clip0.pzan, 3],
+  ['animations/BABY/1.bdt', clip1.bdt, clip1.pzan, 3],
+ ]);
+ const outerFile = badOuter.manifest.packets['animations/BABY'].file;
+ const outerCorrupt = badOuter.blobs.get(outerFile).slice();
+ outerCorrupt[outerCorrupt.length - 1] ^= 1;
+ badOuter.blobs.set(outerFile, outerCorrupt);
+ const bOuter = await openBabyzBundle({fetch: makeServer(badOuter).fetch, unpack: makeKeeper().unpack, retryWait: 0});
+ await assert.rejects(bOuter.animationReader('BABY'), /animations\/BABY is not the file its manifest names/);
+
+ // 3. Tampered PZAN clip 1 payload (valid outer packet SHA-256): startup and clip 0 succeed while clip 1 fails checksum lazily.
+ const badPzan1 = clip1.pzan.slice();
+ badPzan1[badPzan1.length - 1] ^= 1;
+ const badInner = makeMultiClipBundle([
+  ['animations/BABY/0.bdt', clip0.bdt, clip0.pzan, 3],
+  ['animations/BABY/1.bdt', clip1.bdt, badPzan1, 3],
+ ]);
+ const bInner = await openBabyzBundle({fetch: makeServer(badInner).fetch, unpack: makeKeeper().unpack, retryWait: 0});
+ const innerReader = await bInner.animationReader('BABY');
+ same(innerReader.clip(0), clip0.bdt, 'untampered clip 0 unpacks cleanly without touching clip 1');
+ assert.throws(() => innerReader.clip(1), /animations\/BABY does not rebuild its items \(checksum\)/);
+
+ // 4. Valid PZAN package whose embedded digest disagrees with manifest item.sha256 is rejected on demand (both cache hit and miss).
+ const swapped = makeMultiClipBundle([
+  ['animations/BABY/0.bdt', clip0.bdt, clip0.pzan, 3],
+  ['animations/BABY/1.bdt', clip1.bdt, clip0.pzan, 3],
+  ['animations/BABY/2.bdt', clip2.bdt, clip0.pzan.slice(), 3],
+ ]);
+ const bSwapped = await openBabyzBundle({fetch: makeServer(swapped).fetch, unpack: makeKeeper().unpack, retryWait: 0});
+ const swappedReader = await bSwapped.animationReader('BABY');
+ same(swappedReader.clip(0), clip0.bdt, 'matching clip 0 verifies');
+ assert.throws(() => swappedReader.clip(1), /animations\/BABY\/1\.bdt is not the file its manifest names/);
+ assert.throws(() => swappedReader.clip(2), /animations\/BABY\/2\.bdt is not the file its manifest names/);
+
+ // 5. Plain (non-PZJF) packet and standalone loose clips also work synchronously through animationReader.
+ const plain = makeMultiClipBundle([
+  ['animations/BABY/0.bdt', clip0.bdt],
+  ['animations/BABY/1.bdt', clip1.bdt],
+ ]);
+ assert.equal(plain.manifest.packets['animations/BABY'].bytes, undefined);
+ const bPlain = await openBabyzBundle({fetch: makeServer(plain).fetch, unpack: makeKeeper().unpack, retryWait: 0});
+ const plainReader = await bPlain.animationReader('BABY');
+ same(plainReader.clip(1), clip1.bdt, 'plain packet clip verifies synchronously');
+
+ const looseBlobs = new Map();
+ const putLoose = bytes => {
+  const file = sha(bytes) + '.bin';
+  looseBlobs.set(file, bytes);
+  return {file, ...record(bytes)};
+ };
+ const looseBundle = await openBabyzBundle({
+  fetch: makeServer({
+   manifest: {
+    format: BABYZ_BUNDLE_FORMAT,
+    rooms: [],
+    clothes: [],
+    toys: [],
+    chests: [],
+    animations: {
+     BABY: {header: 'animations/BABY.bhd', balls: clip0.balls, count: 1, clips: ['animations/BABY/0.bdt']},
+    },
+    files: {
+     'animations/BABY.bhd': putLoose(babyBhd),
+     'animations/BABY/0.bdt': {...putLoose(clip0.pzan), animation: record(clip0.bdt)},
+    },
+   },
+   blobs: looseBlobs,
+  }).fetch,
+  unpack: makeKeeper().unpack,
+  retryWait: 0,
+ });
+ const looseReader = await looseBundle.animationReader('BABY');
+ same(looseReader.clip(0), clip0.bdt, 'standalone non-packed clip preloads cleanly');
 });
 
 const realDir = process.env.BABYZ_BUNDLE_DIR

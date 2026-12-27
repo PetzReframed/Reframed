@@ -25,6 +25,7 @@ import {readNativeApplicationJxl, rebuildNativeApplicationJxl} from '../shared/b
 import {unpackBrowserSprite} from '../shared/browser-sprite-package.js';
 import {unpackBrowserSound} from '../shared/browser-sound-flac.js';
 import {unpackBrowserAnimation} from '../shared/browser-animation-package.js';
+import {createSha256} from '../shared/browser-file-backup.js';
 
 export const BABYZ_BUNDLE_FORMAT = 'babyz-bundle-v1';
 export const BABYZ_BUNDLE_ROUTE = '/api/babyz/bundle/';
@@ -50,6 +51,18 @@ const sized = value => plainObject(value)
 
 const sum = async bytes => [...new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', bytes))]
  .map(byte => byte.toString(16).padStart(2, '0')).join('');
+
+const HEX_BYTE = Array.from({length: 256}, (_, i) => i.toString(16).padStart(2, '0'));
+const hexBytes = bytes => {
+ let out = '';
+ for (let i = 0; i < bytes.length; i++) out += HEX_BYTE[bytes[i]];
+ return out;
+};
+const sumSync = bytes => {
+ const hash = createSha256();
+ hash.update(bytes);
+ return hash.hex();
+};
 
 const latin1 = bytes => {
  let out = '';
@@ -407,6 +420,18 @@ export async function openBabyzBundle({
      return {
       whole: async () => raw.bytes,
       slice: async (offset, size) => raw.bytes.slice(offset, offset + size),
+      canSliceSync: (offset, size) =>
+       Number.isInteger(offset) && Number.isInteger(size) && offset >= 0 && size >= 0 && offset + size <= raw.bytes.length,
+      sliceSync(offset, size, expectedSha256 = null, what = name) {
+       if (!Number.isInteger(offset) || !Number.isInteger(size) || offset < 0 || size < 0 || offset + size > raw.bytes.length) {
+        return null;
+       }
+       const part = raw.bytes.subarray(offset, offset + size);
+       if (expectedSha256 !== null && sumSync(part) !== expectedSha256) {
+        throw Error(`The Babyz bundle's ${what} is not the file its manifest names.`);
+       }
+       return part;
+      },
      };
     }
     let parsed;
@@ -433,6 +458,7 @@ export async function openBabyzBundle({
      literals.push({start: at, end: meta.bytes, formOffset: from});
     }
     const decodedPackages = new Map();
+    const syncDecoded = new Map();
     let rebuiltWhole = null;
 
     function unpackPackage(pkgIndex, expectedLength) {
@@ -513,7 +539,70 @@ export async function openBabyzBundle({
      return whole.slice(offset, offset + size);
     }
 
-    return {whole: buildWhole, slice};
+    function canSliceSync(offset, size) {
+     if (!Number.isInteger(offset) || !Number.isInteger(size) || offset < 0 || size < 0 || offset + size > meta.bytes) {
+      return false;
+     }
+     if (rebuiltWhole) return true;
+     const place = placeByOffset.get(offset);
+     if (place && place.length === size) return parsed.packages[place.package].kind === 3;
+     return findLiteral(offset, offset + size) !== null;
+    }
+
+    function sliceSync(offset, size, expectedSha256 = null, what = name) {
+     if (!Number.isInteger(offset) || !Number.isInteger(size) || offset < 0 || size < 0 || offset + size > meta.bytes) {
+      return null;
+     }
+     if (rebuiltWhole) {
+      const part = rebuiltWhole.subarray(offset, offset + size);
+      if (expectedSha256 !== null && sumSync(part) !== expectedSha256) {
+       throw Error(`The Babyz bundle's ${what} is not the file its manifest names.`);
+      }
+      return part;
+     }
+     const place = placeByOffset.get(offset);
+     if (place && place.length === size) {
+      const range = parsed.packages[place.package];
+      if (range.kind !== 3) return null;
+      let entry = syncDecoded.get(place.package);
+      if (!entry) {
+       const packed = raw.bytes.subarray(range.start, range.end);
+       if (expectedSha256 !== null && packed.length >= 56
+        && packed[0] === 0x50 && packed[1] === 0x5a && packed[2] === 0x41 && packed[3] === 0x4e
+        && hexBytes(packed.subarray(24, 56)) !== expectedSha256) {
+        throw Error(`The Babyz bundle's ${what} is not the file its manifest names.`);
+       }
+       let out;
+       try {
+        out = unpackBrowserAnimation(packed, {verify: true});
+       } catch (error) {
+        if (!error?.reason) throw error;
+        throw Error(`The Babyz bundle's ${name} does not rebuild its items (${error.reason}).`, {cause: error});
+       }
+       if (!(out instanceof Uint8Array) || out.length !== size) {
+        throw Error(`The Babyz bundle's ${name} does not rebuild its items (animation).`);
+       }
+       entry = {bytes: out, sha256: hexBytes(packed.subarray(24, 56))};
+       syncDecoded.set(place.package, entry);
+      }
+      if (expectedSha256 !== null && entry.sha256 !== expectedSha256) {
+       throw Error(`The Babyz bundle's ${what} is not the file its manifest names.`);
+      }
+      return entry.bytes;
+     }
+     const seg = findLiteral(offset, offset + size);
+     if (seg) {
+      const pos = seg.formOffset + (offset - seg.start);
+      const part = raw.bytes.subarray(pos, pos + size);
+      if (expectedSha256 !== null && sumSync(part) !== expectedSha256) {
+       throw Error(`The Babyz bundle's ${what} is not the file its manifest names.`);
+      }
+      return part;
+     }
+     return null;
+    }
+
+    return {whole: buildWhole, slice, canSliceSync, sliceSync};
    })();
    packetReaders.set(name, pending);
    pending.catch(() => { if (packetReaders.get(name) === pending) packetReaders.delete(name); });
@@ -567,6 +656,73 @@ export async function openBabyzBundle({
   return {model: modelName, balls: entry.balls, header, clips};
  }
 
+ const animationReaders = new Map();
+
+ function animationReader(modelName) {
+  const entry = Object.hasOwn(manifest.animations, modelName) ? manifest.animations[modelName] : null;
+  if (!entry) return Promise.reject(Error(`The Babyz bundle has no skeletal animation model ${modelName}.`));
+  let pending = animationReaders.get(modelName);
+  if (!pending) {
+   pending = (async () => {
+    checkLifetime();
+    const packetNames = new Set();
+    const looseIndices = [];
+    for (let i = 0; i < entry.clips.length; i++) {
+     const item = row(entry.clips[i]);
+     if (item.packet !== undefined) packetNames.add(item.packet);
+     else looseIndices.push(i);
+    }
+    const packetList = [...packetNames];
+    const [header, readers, looseBytes] = await Promise.all([
+     file(entry.header),
+     Promise.all(packetList.map(ensurePacketReader)),
+     Promise.all(looseIndices.map(i => file(entry.clips[i]))),
+    ]);
+    checkLifetime();
+    const readerByPacket = new Map(packetList.map((packetName, idx) => [packetName, readers[idx]]));
+    const clipCache = new Array(entry.clips.length);
+    for (let j = 0; j < looseIndices.length; j++) {
+     clipCache[looseIndices[j]] = looseBytes[j];
+    }
+    const eagerIndices = [];
+    for (let i = 0; i < entry.clips.length; i++) {
+     if (clipCache[i] !== undefined) continue;
+     const item = row(entry.clips[i]);
+     const reader = readerByPacket.get(item.packet);
+     if (!reader.canSliceSync(item.offset, item.size)) eagerIndices.push(i);
+    }
+    if (eagerIndices.length) {
+     const eagerBytes = await Promise.all(eagerIndices.map(i => file(entry.clips[i])));
+     checkLifetime();
+     for (let j = 0; j < eagerIndices.length; j++) {
+      clipCache[eagerIndices[j]] = eagerBytes[j];
+     }
+    }
+    function clip(groupIndex) {
+     if (!Number.isInteger(groupIndex) || groupIndex < 0 || groupIndex >= entry.clips.length) {
+      throw new RangeError(`The Babyz bundle animation ${modelName} has no clip ${groupIndex}.`);
+     }
+     let bytes = clipCache[groupIndex];
+     if (!bytes) {
+      const clipKey = entry.clips[groupIndex];
+      const item = row(clipKey);
+      const reader = readerByPacket.get(item.packet);
+      bytes = reader.sliceSync(item.offset, item.size, item.sha256, clipKey);
+      if (!bytes) {
+       throw Error(`The Babyz bundle's ${clipKey} cannot be read synchronously.`);
+      }
+      clipCache[groupIndex] = bytes;
+     }
+     return bytes;
+    }
+    return {model: modelName, balls: entry.balls, header, count: entry.clips.length, clip};
+   })();
+   animationReaders.set(modelName, pending);
+   pending.catch(() => { if (animationReaders.get(modelName) === pending) animationReaders.delete(modelName); });
+  }
+  return pending;
+ }
+
  async function room(roomSlug) {
   const entry = manifest.rooms.find(candidate => candidate.slug === roomSlug);
   if (!entry) throw Error(`The Babyz bundle has no room ${roomSlug}.`);
@@ -595,5 +751,5 @@ export async function openBabyzBundle({
   return new Map(pairs);
  }
 
- return {manifest, file, json, text, filmstrip, packet, animationModel, room, soundBank};
+ return {manifest, file, json, text, filmstrip, packet, animationModel, animationReader, room, soundBank};
 }

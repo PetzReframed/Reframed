@@ -1362,10 +1362,10 @@ function decodeProgramPalette(bytes) {
 }
 
 // Hydrate the hosted stock house's live baby form at runtime from an opened `/api/babyz/bundle/`
-// instance (`openBabyzBundle`), combining `BABY.bhd`, all `BABY0..N.bdt` clips from `animations/BABY`,
+// instance (`openBabyzBundle`), combining `BABY.bhd`, on-demand `BABY0..N.bdt` clips from `animations/BABY`,
 // `BABYMASTER.lnz`, `CU.lnz`, stock appearance textures and lightweight `#baby-live` house metadata.
 export async function hydrateBabyLiveFormFromBundle(bundle, baseMeta = null) {
-  if (!bundle?.manifest || typeof bundle.animationModel !== "function") {
+  if (!bundle?.manifest || (typeof bundle.animationReader !== "function" && typeof bundle.animationModel !== "function")) {
     throw new TypeError("hydrateBabyLiveFormFromBundle requires an opened Babyz bundle.");
   }
   const {manifest} = bundle;
@@ -1384,7 +1384,7 @@ export async function hydrateBabyLiveFormFromBundle(bundle, baseMeta = null) {
   const sampleKey = sampleCode ? appearancesMap[sampleCode] : null;
 
   const [babyAnim, masterLnzText, cuLnzText, sampleAppearanceLnzText, palette] = await Promise.all([
-    bundle.animationModel("BABY"),
+    typeof bundle.animationReader === "function" ? bundle.animationReader("BABY") : bundle.animationModel("BABY"),
     bundle.text(masterKey),
     cuKey ? bundle.text(cuKey) : Promise.resolve(""),
     sampleKey ? bundle.text(sampleKey) : Promise.resolve(""),
@@ -1415,7 +1415,9 @@ export async function hydrateBabyLiveFormFromBundle(bundle, baseMeta = null) {
     textures.set(stem, await bundle.file(bitmapByStem.get(stem)));
   }));
 
-  const getGroupFrames = groupIndex => babyAnim.clips[groupIndex];
+  const getGroupFrames = typeof babyAnim.clip === "function"
+    ? groupIndex => babyAnim.clip(groupIndex)
+    : groupIndex => babyAnim.clips[groupIndex];
   const rawFrameReader = createRawFrameReader(dir, getGroupFrames);
   let getCuModifiedPositions = null;
   const rawForm = buildBabyLiveFormFromRaw({

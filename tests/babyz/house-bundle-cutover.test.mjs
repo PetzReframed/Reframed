@@ -10,7 +10,7 @@ import test from "node:test";
 import {fileURLToPath} from "node:url";
 
 import {drawPictureSurfaces} from "../../web/babyz/ball-model-drawing.mjs";
-import {BABYZ_BUNDLE_FORMAT, BABYZ_BUNDLE_ROUTE} from "../../web/babyz/bundle.mjs";
+import {BABYZ_BUNDLE_FORMAT, BABYZ_BUNDLE_ROUTE, openBabyzBundle} from "../../web/babyz/bundle.mjs";
 import {dressedForm} from "../../web/babyz/clothing.mjs";
 import {createEyes} from "../../web/babyz/eyes.mjs";
 import {
@@ -21,7 +21,7 @@ import {
   liveFrameAttributes,
   variationDraw,
 } from "../../web/babyz/live-models.mjs";
-import {buildBabyLiveFormFromRaw} from "../../web/babyz/raw-poses.mjs";
+import {buildBabyLiveFormFromRaw, hydrateBabyLiveFormFromBundle} from "../../web/babyz/raw-poses.mjs";
 import {mountBabyzStartPage} from "../../web/babyz/start-page.mjs";
 import {unpackBrowserAnimation} from "../../web/shared/browser-animation-package.js";
 import {writeNativeApplicationJxl} from "../../web/shared/browser-packet-form.js";
@@ -1399,6 +1399,110 @@ test("inline #baby-live frames skip bundle requests, 404 on stripped stock house
       detail: [{appearance: "AB", seed: 1, fatness: 50}],
     }));
   } finally {
+    if (savedObserver === undefined) delete globalThis.MutationObserver;
+    else globalThis.MutationObserver = savedObserver;
+  }
+});
+
+test("hydrateBabyLiveFormFromBundle uses animationReader lazily and start page pre-warms animations/BABY during payload load", async () => {
+  const fixture = makeBundleFixture();
+  const animPacketUrl = BABYZ_BUNDLE_ROUTE + fixture.manifest.packets["animations/BABY"].file;
+  const corePacketUrl = BABYZ_BUNDLE_ROUTE + fixture.manifest.packets.core.file;
+
+  const makeBundleFetch = () => async url => {
+    if (url.startsWith(BABYZ_BUNDLE_ROUTE)) {
+      const name = url.slice(BABYZ_BUNDLE_ROUTE.length);
+      if (name === "manifest.json") return {ok: true, status: 200, json: async () => structuredClone(fixture.manifest)};
+      const blob = fixture.blobs.get(name);
+      if (blob) return {ok: true, status: 200, arrayBuffer: async () => new Uint8Array(blob).buffer};
+    }
+    return {ok: false, status: 404};
+  };
+  const unpack = async packed => fixture.pictureMap.get(Buffer.from(packed).toString("hex")).bytes.slice();
+
+  // 1. Direct hydration uses animationReader without unpacking any clip upfront, and rendering clip 0 leaves clips 1 and 2 untouched.
+  const bundle = await openBabyzBundle({fetch: makeBundleFetch(), unpack, retryWait: 0});
+  let animationModelCalls = 0;
+  let animationReaderCalls = 0;
+  const readClips = [];
+  const wrappedBundle = {
+    ...bundle,
+    animationModel(...args) {
+      animationModelCalls++;
+      return bundle.animationModel(...args);
+    },
+    async animationReader(...args) {
+      animationReaderCalls++;
+      const reader = await bundle.animationReader(...args);
+      return {
+        ...reader,
+        clip(groupIndex) {
+          readClips.push(groupIndex);
+          return reader.clip(groupIndex);
+        },
+      };
+    },
+  };
+
+  const hydrated = await hydrateBabyLiveFormFromBundle(wrappedBundle, fixture.slimBabyLiveMeta);
+  assert.equal(animationModelCalls, 0);
+  assert.equal(animationReaderCalls, 1);
+  assert.deepEqual(readClips, []);
+
+  const dressed = dressedForm(hydrated, ["White Diaper"]);
+  assert.ok(drawBabyFrame(dressed, 0).width > 0);
+  assert.deepEqual(readClips, [0]);
+  assert.ok(drawBabyFrame(dressed, 1).width > 0);
+  assert.deepEqual(readClips, [0]);
+  assert.ok(drawBabyFrame(dressed, 6).width > 0);
+  assert.deepEqual(readClips, [0, 2]);
+
+  // 2. Start page pre-warms animations/BABY in parallel with house-payload.json and reuses the single packet download.
+  const dom = createUnifiedDom({slimBabyLiveMeta: fixture.slimBabyLiveMeta});
+  const savedObserver = globalThis.MutationObserver;
+  globalThis.MutationObserver = dom.MockMutationObserver;
+  const fetches = [];
+  let releasePayload;
+  let payloadResolved = false;
+  let markAnimFetched;
+  const animFetched = new Promise(resolve => { markAnimFetched = resolve; });
+  const payload = {
+    format: "babyz-house-payload-v1",
+    styles: [],
+    html: '<main id="babyz-house"></main>',
+    scripts: [{type: "module", src: "./assets/live-models-page.mjs"}],
+  };
+  const bundleFetch = makeBundleFetch();
+  const fetchImpl = async url => {
+    fetches.push(url);
+    if (url === "./assets/house-payload.json") {
+      await new Promise(resolve => { releasePayload = resolve; });
+      payloadResolved = true;
+      return {ok: true, status: 200, text: async () => JSON.stringify(payload)};
+    }
+    if (url === animPacketUrl) markAnimFetched();
+    return bundleFetch(url);
+  };
+  try {
+    const session = mountBabyzStartPage(dom.doc, {
+      view: dom.view,
+      fetch: fetchImpl,
+      unpackBundlePicture: unpack,
+      importModule: async url => {
+        if (url.endsWith("/live-models-page.mjs")) {
+          bindLiveModels(dom.doc, {Math: {random: () => 0.5}, setTimeout: fn => dom.view.setTimeout(fn)});
+        }
+      },
+    });
+    const launching = session.start();
+    await animFetched;
+    assert.equal(payloadResolved, false, "animations/BABY starts downloading before house-payload.json finishes");
+    releasePayload();
+    assert.equal(await launching, true, dom.consoleErrors.map(err => err?.stack ?? String(err)).join("\n"));
+    assert.equal(fetches.filter(url => url === animPacketUrl).length, 1);
+    assert.equal(fetches.filter(url => url === corePacketUrl).length, 1);
+  } finally {
+    releasePayload?.();
     if (savedObserver === undefined) delete globalThis.MutationObserver;
     else globalThis.MutationObserver = savedObserver;
   }

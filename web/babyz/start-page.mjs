@@ -562,7 +562,12 @@ export function mountBabyzStartPage(doc, {
     });
     const earlyBundle = initialBundleRoute
       ? openBundle(initialBundleRoute).then(
-          bundle => ({bundle, error: null}),
+          bundle => {
+            if (bundle.manifest?.animations?.BABY && typeof bundle.animationReader === "function") {
+              void bundle.animationReader("BABY").catch(() => {});
+            }
+            return {bundle, error: null};
+          },
           error => ({bundle: null, error}),
         )
       : null;
