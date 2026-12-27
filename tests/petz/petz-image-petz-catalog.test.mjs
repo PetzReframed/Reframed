@@ -816,6 +816,8 @@ test("addStockBreed resolves LNZ inheritance, variation seeds, [Head Shot], Bunn
     "#1",
     "6 85",
     "##",
+    "[Adjust Clothing]",
+    "Hat 5 -12 3 1.25",
     "",
   ].join("\r\n"));
 
@@ -825,6 +827,8 @@ test("addStockBreed resolves LNZ inheritance, variation seeds, [Head Shot], Bunn
     "[Default Scales]",
     "110",
     "120",
+    "[Adjust Clothing]",
+    "Hat 2 -6 1 0.85",
     "",
   ].join("\r\n"));
 
@@ -1039,6 +1043,20 @@ test("addStockBreed resolves LNZ inheritance, variation seeds, [Head Shot], Bunn
   assert.ok(!/\[Default Linez File\]/i.test(capturedAppearances[0].juvenile));
   assert.match(capturedAppearances[0].juvenile, /110/);
   assert.notEqual(capturedAppearances[0].adult, capturedAppearances[1].adult);
+  assert.deepEqual(capturedAppearances[0].adjustClothing.adult[8], {
+    active: true,
+    x: 5,
+    y: -12,
+    z: 3,
+    scale: 1.25,
+  });
+  assert.deepEqual(capturedAppearances[0].adjustClothing.juvenile[8], {
+    active: true,
+    x: 2,
+    y: -6,
+    z: 1,
+    scale: 0.85,
+  });
 
   assert.equal(bunnySession.name, defaultBunnyLabel);
   assert.equal(bunnySession.kind, "breed");

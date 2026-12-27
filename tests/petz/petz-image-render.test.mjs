@@ -18,12 +18,14 @@ import {
   wrapTurn,
 } from "../../web/petz/image/presets.js";
 import {
+  applyClothingToBody,
   blendAdjustClothing,
   inspectUploadedCloth,
   parseAdjustClothing,
   parseClzClothing,
   toggleWornGarment,
 } from "../../web/petz/image/clothes.js";
+import { nativeBallMaterial, validateClippedMaterial } from "../../web/shared/ball-surface.js";
 import {
   CIRCUS_FIXTURES,
   composeRoomProps,
@@ -483,6 +485,171 @@ test("CLZ clothing parser, [Adjust Clothing] blending, and 17-slot conflicts fol
   assert.deepEqual(worn, ["hatB", "pants"]);
   worn = toggleWornGarment(worn, "pants", slotsOf);
   assert.deepEqual(worn, ["hatB"]);
+});
+
+test("applyClothingToBody resolves negative and out-of-range ball, paint, and line colors and outline modes", () => {
+  const palette = Array.from({ length: 256 }, (_, idx) => {
+    const c = idx.toString(16).padStart(2, "0");
+    return `#${c}${c}${c}`;
+  });
+  palette[0] = "#ffffff";
+  palette[32] = "#224466";
+  palette[109] = "#885522";
+  palette[139] = "#cc2233";
+  palette[244] = "#111111";
+  palette[245] = "#fefefe";
+
+  const baseBalls = Array.from({ length: 67 }, () => ({
+    colorIndex: 35,
+    color: palette[35],
+    outlineColorIndex: -1,
+    outlineColor: null,
+    fuzz: 0,
+    outline: -1,
+    texture: -1,
+    radius: 10,
+    visible: true,
+    omitted: false,
+    noTextureRotate: false,
+  }));
+  const baseModel = {
+    baseBallCount: 67,
+    palette,
+    balls: baseBalls,
+    lines: [
+      {
+        start: 0,
+        end: 1,
+        fuzz: 0,
+        textureBall: 0,
+        colorIndex: -1,
+        color: palette[35],
+        leftColor: null,
+        rightColor: null,
+        startWidth: 1,
+        endWidth: 1,
+        drawAfter: false,
+        extra: [],
+      },
+      {
+        start: 1,
+        end: 3,
+        fuzz: 0,
+        textureBall: 1,
+        colorIndex: -1,
+        color: palette[35],
+        leftColor: null,
+        rightColor: null,
+        startWidth: 1,
+        endWidth: 1,
+        drawAfter: false,
+        extra: [],
+      },
+    ],
+    paintballs: [],
+    scales: { points: 180, balls: 180 },
+    head: { percent: 100, balance: 0, sizeOffsets: new Array(67).fill(0) },
+    feet: { percent: 100, balance: 0, sizeOffsets: new Array(67).fill(0) },
+    sizing: { baseSizes: new Array(67).fill(20), sizeOffsets: new Array(67).fill(0) },
+    headRotation: { pivot: 24, balls: [24] },
+    attachments: { balls: [], lines: [], paintballs: [] },
+  };
+
+  // Exercises drawn outlines with outCol=-1 (outline 1 and -2), out-of-range ball fill/outline modes,
+  // zero-vector and out-of-range paintballs, and line color/outline edge cases.
+  const clzBytes = new TextEncoder().encode([
+    "[Flat Clothing]",
+    "Pant",
+    "end",
+    "#1",
+    "41, 109, -1, 0, 1, 0, 0, -1",
+    "0, 139, -1, 4, -2, 17, 0, -1",
+    "1, -1, 300, 0, -4, 0, 0, 0",
+    "3, 300, -3, 0, -9, 0, 0, 0",
+    "##",
+    "end",
+    "41, 40, 0, 0, 0, 25, -1, 0, -1, 0, -1, 1",
+    "41, 45, 0, 1, 0, -1, -1, 1, -9, 99, 0, 1",
+    "end",
+    "0, 1, 0, 300, 0, -1, 80, 80",
+    "1, 3, 0, 25, 244, 244, 90, 90, 9",
+    "end",
+    "",
+    "[Add Clothing]",
+    "Hat",
+    "end",
+    "180, 180, 20",
+    "#1",
+    "24, 0, -10, 0, -1, -1, 0, -1, 1, 16, 0",
+    "0, 0, -8, 0, 35, -1, 0, -1, -4, 12, -1",
+    "##",
+    "end",
+    "0, 1, 0, 300, 0, -2, 100, 100, 7",
+    "end",
+    "end",
+  ].join("\r\n"));
+
+  const dressed = applyClothingToBody(baseModel, {
+    species: "cat",
+    age: 100,
+    garments: [{ clzBytes, bitmaps: new Map() }],
+    textureSources: new Map(),
+    resolveBitmap: () => null,
+    originalPalette: palette,
+  });
+
+  // Ball 41 (outline 1, outCol -1) and ball 0 (outline -2, outCol -1) map edge color -1 to palette[0].
+  assert.equal(dressed.balls[41].outline, 1);
+  assert.equal(dressed.balls[41].outlineColor, palette[0]);
+  assert.doesNotThrow(() => nativeBallMaterial(dressed.balls[41].outline, dressed.balls[41].outlineColor, palette));
+
+  assert.equal(dressed.balls[0].outline, -2);
+  assert.equal(dressed.balls[0].outlineColor, palette[0]);
+  assert.doesNotThrow(() => nativeBallMaterial(dressed.balls[0].outline, dressed.balls[0].outlineColor, palette));
+
+  // Out-of-range ball colors clamp into 0..255 with texture cleared, and outline -4/-9 normalize to -1/1.
+  assert.equal(dressed.balls[1].colorIndex, 0);
+  assert.equal(dressed.balls[1].texture, -1);
+  assert.equal(dressed.balls[1].outline, -1);
+  assert.equal(dressed.balls[1].outlineColor, null);
+  assert.equal(dressed.balls[3].colorIndex, 0);
+  assert.equal(dressed.balls[3].outline, 1);
+  assert.equal(dressed.balls[3].outlineColor, palette[32]);
+
+  // Zero-direction paintball is skipped; remaining paintball clamps outline to -4, colorGroup to -1, and fill -1 to 245.
+  assert.equal(dressed.paintballs.length, 1);
+  const mark = dressed.paintballs[0];
+  assert.equal(mark.colorIndex, 245);
+  assert.equal(mark.outline, -4);
+  assert.equal(mark.outlineColor, null);
+  assert.equal(mark.colorGroup, -1);
+  assert.equal(mark.texture, -1);
+  assert.doesNotThrow(() => validateClippedMaterial(mark, true));
+
+  // Line leftColor=0 aliases to 244, fill=300 clamps to 0, and non-standard outline mode hides line width.
+  assert.equal(dressed.lines[0].colorIndex, 0);
+  assert.equal(dressed.lines[0].leftColor, palette[244]);
+  assert.equal(dressed.lines[0].rightColor, null);
+  assert.equal(dressed.lines[1].startWidth, 0);
+  assert.equal(dressed.lines[1].endWidth, 0);
+  assert.deepEqual(dressed.lines[1].extra, [-1]);
+
+  // Added balls and lines follow the same normalization.
+  assert.equal(dressed.attachments.balls.length, 2);
+  const [added0, added1] = dressed.attachments.balls;
+  assert.equal(added0.colorIndex, 0);
+  assert.equal(added0.texture, -1);
+  assert.equal(added0.outline, 1);
+  assert.equal(added0.outlineColor, palette[0]);
+  assert.doesNotThrow(() => nativeBallMaterial(added0.outline, added0.outlineColor, palette));
+  assert.equal(added1.outline, -1);
+  assert.equal(added1.outlineColor, null);
+  assert.equal(dressed.attachments.lines.length, 1);
+  assert.equal(dressed.attachments.lines[0].colorIndex, 0);
+  assert.equal(dressed.attachments.lines[0].leftColor, palette[244]);
+  assert.equal(dressed.attachments.lines[0].rightColor, null);
+  assert.equal(dressed.attachments.lines[0].startWidth, 0);
+  assert.deepEqual(dressed.attachments.lines[0].extra, [-1]);
 });
 
 test("SPR frame decoder, room prop composition, Circus fixtures, and foreground layers work accurately", () => {

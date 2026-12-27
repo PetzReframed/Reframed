@@ -33,6 +33,7 @@ import {
   buildFrameSchedule,
   parseHeadShot,
 } from "./presets.js";
+import { parseAdjustClothing } from "./clothes.js";
 
 const PET_HEADER_BYTES = 0x330;
 const PET_FORMAT_V5 = 0x0acb0003;
@@ -2334,7 +2335,9 @@ export function createPetzCatalogAdapter({
     const chosenName = typeof name === "string" && name.trim() ? name.trim() : defaultPetName;
     const speciesFolder = species === "dog" ? "dog" : "cat";
     const definitionPath = `\\ptzfiles\\${speciesFolder}\\${adultStem.toLowerCase()}.lnz`;
-    const headShot = parseHeadShot(looseLnzSections(encodeLnzText(definitions.adult), resolvedSeed), species);
+    const adultSections = looseLnzSections(encodeLnzText(definitions.adult), resolvedSeed);
+    const juvenileSections = looseLnzSections(encodeLnzText(definitions.juvenile), resolvedSeed);
+    const headShot = parseHeadShot(adultSections, species);
 
     const appearance = {
       name: chosenName,
@@ -2345,6 +2348,10 @@ export function createPetzCatalogAdapter({
       fatness: 50,
       furSeed: resolvedSeed,
       headShot,
+      adjustClothing: {
+        adult: parseAdjustClothing(adultSections),
+        juvenile: parseAdjustClothing(juvenileSections),
+      },
       adult: definitions.adult,
       juvenile: definitions.juvenile,
     };

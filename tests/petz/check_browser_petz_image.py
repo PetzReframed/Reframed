@@ -308,6 +308,23 @@ def run_check(out_dir: Path | None = None) -> None:
                         "() => document.querySelectorAll('#worn-clothes .worn-chip').length === 0 && !document.getElementById('download').disabled",
                         timeout=20000,
                     )
+                    # Verify cat flat garments with drawn outlines and negative outline colors render cleanly.
+                    page.locator('#pet-list .pet-select').first.click()
+                    page.locator('#cloth-category').select_option('all')
+                    page.locator('#cloth-search').fill('Elf Pants')
+                    page.locator('#cloth-search').dispatch_event('input')
+                    page.locator('#cloth-list .cloth-item').first.click()
+                    page.wait_for_function(
+                        "() => document.querySelectorAll('#worn-clothes .worn-chip').length === 1 && !document.getElementById('download').disabled && document.getElementById('error').hidden",
+                        timeout=20000,
+                    )
+                    page.locator('#clear-clothes').click()
+                    page.wait_for_function(
+                        "() => document.querySelectorAll('#worn-clothes .worn-chip').length === 0 && !document.getElementById('download').disabled",
+                        timeout=20000,
+                    )
+                    page.locator('#cloth-search').fill('')
+                    page.locator('#cloth-search').dispatch_event('input')
                     page.locator('#clothes summary').click()
 
                     # Verify Playpen wallpaper loads and renders cleanly.

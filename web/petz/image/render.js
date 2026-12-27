@@ -921,6 +921,8 @@ export function createImageWorkspace({ fetch } = {}) {
 
     let cachedClipKey = null;
     let cachedClipData = null;
+    let cachedLoadedClip = null;
+    let cachedLoadedModel = null;
     let missingTextureReported = false;
     const adjustments = appearance.adjustClothing
       ? blendAdjustClothing(appearance.adjustClothing.adult, appearance.adjustClothing.juvenile, age)
@@ -929,7 +931,11 @@ export function createImageWorkspace({ fetch } = {}) {
     async function ensureClip(clip, clothesIds = []) {
       const key = `${clip}|${clothesIds.join(",")}`;
       if (cachedClipKey === key && cachedClipData) return cachedClipData;
-      const loaded = await models.load({ ...appearance, breed, animation: clip });
+      if (cachedLoadedClip !== clip || !cachedLoadedModel) {
+        cachedLoadedModel = await models.load({ ...appearance, breed, animation: clip });
+        cachedLoadedClip = clip;
+      }
+      const loaded = cachedLoadedModel;
       if (!missingTextureReported && loaded.missingTextures.length) {
         missingTextureReported = true;
         notices.push("Add " + loaded.missingTextures.map(name => name + ".bmp").join(", ") + " under Hex options to show the missing textures.");
@@ -1030,6 +1036,8 @@ export function createImageWorkspace({ fetch } = {}) {
       dispose() {
         cachedClipData = null;
         cachedClipKey = null;
+        cachedLoadedClip = null;
+        cachedLoadedModel = null;
         session.lastRender = null;
         pictures.clear();
       },
