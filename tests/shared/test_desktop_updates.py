@@ -1,6 +1,8 @@
 import base64
 import json
 from pathlib import Path
+import shutil
+import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -63,6 +65,10 @@ class DesktopUpdates(unittest.TestCase):
         self.assertEqual(config['plugins']['updater']['windows']['installMode'], 'quiet')
         self.assertEqual(config['plugins']['updater']['pubkey'], '')
         workflow = (ROOT / '.github/workflows/desktop-release.yml').read_text(encoding='utf-8')
+        prepare = workflow.split('  package:\n', 1)[0]
+        self.assertIn('fetch-depth: 0', prepare)
+        self.assertIn('package_version(os.environ["GITHUB_REF_TYPE"], os.environ["GITHUB_REF_NAME"])', prepare)
+        self.assertNotIn('GITHUB_RUN_NUMBER', workflow)
         self.assertIn("REFRAMED_UPDATER_PUBLIC_KEY: ${{ inputs.publish_release && vars.DESKTOP_UPDATER_PUBLIC_KEY || '' }}", workflow)
         self.assertIn('tauri signer generate --ci --write-keys "$keydir/update.key"', workflow)
         self.assertIn('PACKAGE_PUBLIC_KEY=$(cat "$keydir/update.key.pub")', workflow)
@@ -105,12 +111,58 @@ class DesktopUpdates(unittest.TestCase):
         self.assertNotEqual(feed['platforms']['linux-x86_64']['publicKey'], windows['publicKey'])
 
     def test_main_versions_increase_across_rollover_and_tags_preserve_prereleases(self):
-        self.assertEqual(updates.package_version('branch', 'main', '65534'), '0.0.65534')
-        self.assertEqual(updates.package_version('branch', 'main', '65535'), '0.1.0')
-        self.assertEqual(updates.package_version('tag', 'v1.2.3-rc.7', '22'), '1.2.3-rc.7')
+        self.assertEqual(updates.package_version('branch', 'main', '1'), '0.1.1')
+        self.assertEqual(updates.package_version('branch', 'main', '65534'), '0.1.65534')
+        self.assertEqual(updates.package_version('branch', 'main', '65535'), '0.2.0')
+        self.assertEqual(updates.package_version('branch', 'main', str(65534 * 65535 + 65534)), '0.65535.65534')
+        self.assertGreater(tuple(map(int, updates.package_version('branch', 'main', '1').split('.'))), (0, 0, 1467))
+        for invalid in ('0', '01', '-1', '', str(65535 * 65535), 1, True):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                updates.package_version('branch', 'main', invalid)
+        self.assertEqual(updates.package_version('tag', 'v1.2.3-rc.7'), '1.2.3-rc.7')
         for tag in ('v01.2.3', 'v1.2.3-rc.01', 'v1.2.3-rc..7', 'v1.2.3-', 'v1.2.3-rc_', '1.2.3'):
             with self.subTest(tag=tag), self.assertRaises(ValueError):
-                updates.package_version('tag', tag, '22')
+                updates.package_version('tag', tag)
+
+    @unittest.skipUnless(shutil.which('git'), 'Git is required to verify commit-counted versions')
+    def test_commit_count_version_matches_across_workflows_and_rejects_shallow_history(self):
+        repo = self.root / 'repo'
+        repo.mkdir()
+        git = lambda *args, cwd=repo: subprocess.run(
+            ['git', *args], cwd=cwd, check=True, text=True,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        ).stdout.strip()
+        git('init', '-b', 'main')
+        git('config', 'user.name', 'Test')
+        git('config', 'user.email', 'test@example.invalid')
+        git('config', 'commit.gpgsign', 'false')
+        (repo / 'file.txt').write_text('one\n', encoding='utf-8')
+        git('add', 'file.txt')
+        git('commit', '-m', 'Initial')
+        first = updates.package_version('branch', 'main', root=repo)
+        self.assertEqual(first, '0.1.1')
+
+        git('checkout', '-b', 'feature')
+        (repo / 'file.txt').write_text('two\n', encoding='utf-8')
+        git('commit', '-am', 'Feature')
+        git('checkout', 'main')
+        (repo / 'other.txt').write_text('main\n', encoding='utf-8')
+        git('add', 'other.txt')
+        git('commit', '-m', 'Main advance')
+        second = updates.package_version('branch', 'main', root=repo)
+        self.assertEqual(second, '0.1.2')
+
+        git('merge', '--no-ff', 'feature', '-m', 'Merge feature')
+        merged = updates.package_version('branch', 'main', root=repo)
+        self.assertEqual(merged, '0.1.4')
+        self.assertLess(tuple(map(int, first.split('.'))), tuple(map(int, second.split('.'))))
+        self.assertLess(tuple(map(int, second.split('.'))), tuple(map(int, merged.split('.'))))
+
+        shallow = self.root / 'shallow'
+        git('clone', '--depth=1', repo.as_uri(), str(shallow), cwd=self.root)
+        with self.assertRaisesRegex(ValueError, 'full Git history'):
+            updates.package_version('branch', 'main', root=shallow)
+        self.assertEqual(updates.package_version('tag', 'v1.2.3', root=shallow), '1.2.3')
 
     def test_tag_release_requires_its_exact_package_version(self):
         self.collect(True)
