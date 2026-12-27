@@ -153,3 +153,21 @@ test('Cleanup failures after OK preserve the native versus host error storage bo
   assert.throws(()=>task.next(1),e=>e===error);assert.equal(cleaned,1);assert.equal(f.heap.stackDiagnostics().frames,native?0:1);
  }
 });
+
+test('Cleanup confirmation seeds checkboxes from saved options and persists changes only on OK',()=>{
+ let stored={keepWalls:true,keepLedges:false};const writes=[],cleaned=[];
+ const f=fixture(),queued=[];
+ Object.assign(f.world,{queueNativeApplicationTask:task=>queued.push(task),readNativeCleanupOptions:()=>stored,writeNativeCleanupOptions:next=>{writes.push(next);stored=next;},nativeApplicationCleanup4e2e:opts=>cleaned.push(opts)});
+ assert.equal(f.api.dispatch(f.app,null,0x4e2e,0),1);
+ let task=claimNativeTaskContinuation(queued.shift()),intent=task.next().value;
+ assert.equal(intent.owner,'cleanup');
+ assert.deepEqual(intent.checks,[{id:'keepWalls',labelKey:'cleanup.keepWalls',checked:true},{id:'keepLedges',labelKey:'cleanup.keepLedges',checked:false}]);
+ assert.deepEqual(task.next(2),{value:1,done:true});
+ assert.deepEqual(writes,[]);assert.deepEqual(cleaned,[]);
+ assert.equal(f.api.dispatch(f.app,null,0x4e2e,0),1);
+ task=claimNativeTaskContinuation(queued.shift());task.next();
+ assert.deepEqual(task.next({result:1,checks:{keepWalls:false,keepLedges:true}}),{value:1,done:true});
+ assert.deepEqual(writes,[{keepWalls:false,keepLedges:true}]);
+ assert.deepEqual(cleaned,[{keepWalls:false,keepLedges:true}]);
+ assert.equal(f.heap.stackDiagnostics().frames,0);
+});

@@ -4,7 +4,7 @@ import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 function dom(){
  const doc={activeElement:null,adoptedStyleSheets:[],addEventListener(){},timers:[],defaultView:{navigator:{clipboard:{writeText:async()=>{}}},CSSStyleSheet:class{replaceSync(text){this.text=text;}}}};
  doc.createElement=tag=>({tag,ownerDocument:doc,style:{},dataset:{},attributes:{},children:[],listeners:new Map(),disabled:false,checked:false,tabIndex:0,value:'',textContent:'',parentElement:null,
-  get classList(){return{add:()=>{},toggle:()=>{}};},replaceChildren(...children){for(const c of this.children)c.parentElement=null;this.children=[];this.append(...children);},get lastChild(){return this.children.at(-1);},querySelector(selector){return this.querySelectorAll(selector)[0]??null;},contains(e){return this===e||this.children.some(c=>c.contains(e));},scrollIntoView(){},append(...children){for(const child of children)this.appendChild(child);},insertBefore(child,before){child.parentElement=this;this.children.splice(this.children.indexOf(before),0,child);return child;},showModal(){this.open=true;},close(){this.open=false;},setAttribute(k,v){this.attributes[k]=v;},getAttribute(k){return this.attributes[k];},appendChild(child){child.parentElement=this;this.children.push(child);return child;},remove(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(c=>c!==this);this.parentElement=null;},
+  get classList(){const el=this;return{contains:c=>(el.className??'').split(/\s+/).includes(c),add:c=>{if(!el.classList.contains(c))el.className=((el.className??'')+' '+c).trim();},toggle:(c,force)=>{const has=el.classList.contains(c),on=force===undefined?!has:Boolean(force);if(on&&!has)el.className=((el.className??'')+' '+c).trim();else if(!on&&has)el.className=(el.className??'').split(/\s+/).filter(x=>x&&x!==c).join(' ');}};},replaceChildren(...children){for(const c of this.children)c.parentElement=null;this.children=[];this.append(...children);},get lastChild(){return this.children.at(-1);},querySelector(selector){return this.querySelectorAll(selector)[0]??null;},contains(e){return this===e||this.children.some(c=>c.contains(e));},scrollIntoView(){},append(...children){for(const child of children)this.appendChild(child);},insertBefore(child,before){child.parentElement=this;this.children.splice(this.children.indexOf(before),0,child);return child;},showModal(){this.open=true;},close(){this.open=false;},setAttribute(k,v){this.attributes[k]=v;},getAttribute(k){return this.attributes[k];},appendChild(child){child.parentElement=this;this.children.push(child);return child;},remove(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(c=>c!==this);this.parentElement=null;},
   get isConnected(){return this===doc.root||Boolean(this.parentElement?.isConnected);},addEventListener(type,fn){if(!this.listeners.has(type))this.listeners.set(type,[]);this.listeners.get(type).push(fn);},
   fire(type,event={}){event.preventDefault??=()=>{event.prevented=true;};event.stopPropagation??=()=>{event.stopped=true;};for(const fn of this.listeners.get(type)??[])fn(event);return event;},
   focus(){doc.activeElement=this;},select(){this.selected=true;},querySelectorAll(selector){const tags=selector.split(','),out=[];const visit=n=>{for(const c of n.children){if(tags.includes(c.tag)||selector==='[aria-selected]'&&c.attributes['aria-selected']!==undefined||selector==='[data-help-label]'&&c.dataset.helpLabel!==undefined)out.push(c);visit(c);}};visit(this);return out;}});
@@ -55,4 +55,33 @@ test('message box captions come from the catalog while the title, the text and e
  assert.equal(createBrowserI18n().t('picturePicker.openFailed'),'Picture could not be opened');
  const failed=translated.messageBox({kind:'message-box',flags:0x30,title:createBrowserI18n({messages:{'picturePicker.openFailed':'Picture test'}}).t('picturePicker.openFailed'),message:bytes('Decoder {error}')});
  assert.equal(open().querySelector('h2').textContent,'Picture test');assert.equal(open().querySelector('p').textContent,'Decoder {error}');open().fire('cancel');assert.equal(await failed,1);
+});
+test('message box checkboxes keep Cancel as the initial default and return checkbox state only on OK',async()=>{
+ const f=dom(),api=createBrowserNativeErrorDialog({world:{},container:f.container}),open=()=>f.container.children.find(e=>e.tag==='dialog');
+ const intent=()=>({kind:'message-box',owner:'cleanup',flags:0x121,title:bytes('Cleanup'),message:bytes('Clean up this room? Toys and clothing will be put away.'),checks:[{id:'keepWalls',labelKey:'cleanup.keepWalls',checked:true},{id:'keepLedges',labelKey:'cleanup.keepLedges',checked:false}]});
+ for(const dismissal of ['Cancel','Escape','EnterOnCancel','Close']){
+  const answer=api.messageBox(intent()),d=open(),inputs=d.querySelectorAll('input'),labels=d.querySelectorAll('label'),buttons=d.querySelectorAll('button');
+  assert.equal(buttons.length,3,'checkboxes do not change button count');
+  assert.deepEqual(labels.map(l=>l.querySelector('span').textContent),['Keep Items Hung On Walls','Keep Items On Ledges']);
+  assert.deepEqual(inputs.map(i=>i.checked),[true,false]);
+  assert.equal(f.doc.activeElement.textContent,'Cancel');
+  assert.equal(buttons[2].classList.contains('nd-default'),true);
+  inputs[1].checked=true;
+  if(dismissal==='Cancel')buttons[2].fire('click');
+  else if(dismissal==='Escape')d.fire('cancel');
+  else if(dismissal==='Close')buttons[0].fire('click');
+  else d.fire('keydown',{key:'Enter',target:buttons[2]});
+  assert.equal(await answer,2);
+ }
+ for(const confirm of ['ClickOk','EnterOnCheck']){
+  const answer=api.messageBox(intent()),d=open(),inputs=d.querySelectorAll('input'),buttons=d.querySelectorAll('button'),checksBox=d.children.find(c=>c.className==='nd-msg-checks');
+  inputs[0].checked=confirm==='ClickOk';inputs[1].checked=true;
+  checksBox.fire('focusin',{target:inputs[1]});
+  assert.equal(buttons[1].classList.contains('nd-default'),true,'focusing a checkbox highlights OK as default');
+  assert.equal(buttons[2].classList.contains('nd-default'),false);
+  if(confirm==='ClickOk')buttons[1].fire('click');
+  else d.fire('keydown',{key:'Enter',target:inputs[1]});
+  assert.deepEqual(await answer,{result:1,checks:{keepWalls:confirm==='ClickOk',keepLedges:true}});
+ }
+ assert.match(f.doc.adoptedStyleSheets[1].text,/\.nd-msg-check\{min-height:44px/);
 });

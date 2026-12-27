@@ -130,6 +130,9 @@ ${W} .nd-msg-body{display:flex;align-items:flex-start;gap:12px;margin:0;padding:
 ${W} .nd-msg-icon{flex:none;width:32px;height:32px;background:no-repeat}
 ${Object.entries(ICONS).map(([n,icon])=>`${W} .nd-msg-icon.nd-icon${n}{background-image:${image(icon)}}`).join('\n')}
 ${W} .nd-msg-text{margin:0;padding-top:1px;line-height:13px;white-space:pre-wrap;align-self:center}
+${W} .nd-msg-checks{display:flex;flex-direction:column;gap:5px;padding:10px 18px 0 55px}
+${W} .nd-msg-checks[data-no-icon]{padding-left:11px}
+${W} .nd-msg-check{display:flex;align-items:center;gap:6px;line-height:13px}
 ${W} .nd-msg-buttons{display:flex;justify-content:center;gap:6px;padding:15px 11px 9px}
 ${W} .nd-msg-buttons .nd-push{width:75px;height:23px}
 ${W}[data-file-manager]{container-type:inline-size}

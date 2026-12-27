@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "Options > Cleanup now includes Keep Items Hung On Walls and Keep Items On Ledges checkboxes that remember your last confirmed selections so you can clean up floor clutter while leaving wall decorations and items on room ledges in place."
+    }
+  ]
+}
