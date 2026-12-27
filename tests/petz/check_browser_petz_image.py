@@ -1,7 +1,7 @@
-"""Browser end-to-end check for Image Maker (/tools/petz-image/).
+"""Browser end-to-end check for Image Maker (/tools/image-maker/).
 
 Builds test pets by role through the port's own adoption fixture, loads them in
-/tools/petz-image/, exercises animation switching, camera sway, GIF/PNG/JXL
+/tools/image-maker/, exercises animation switching, camera sway, GIF/PNG/JXL
 downloads, uploading a custom background image, adding a second pet, dragging on
 the preview canvas, and composing stock Petz, Oddballz, and Babyz characters,
 Toyz, Babyz clothes, and cross-game rooms together on one mixed canvas when the
@@ -161,7 +161,7 @@ def run_check(out_dir: Path | None = None) -> None:
                     page = context.new_page()
                     page.on('pageerror', lambda err: errors.append('pageerror: ' + str(err)))
                     page.on('console', lambda msg: errors.append('console.' + msg.type + ': ' + msg.text) if msg.type == 'error' else None)
-                    page.goto(origin + '/tools/petz-image/', wait_until='networkidle')
+                    page.goto(origin + '/tools/image-maker/', wait_until='networkidle')
                     assert page.locator('h1').inner_text() == 'Image Maker'
                     assert page.locator('#canvas').is_hidden()
                     assert page.locator('#playback').is_hidden()

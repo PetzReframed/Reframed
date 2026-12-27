@@ -370,7 +370,7 @@ mark, and **Babyz Reframed** has the rattle from `Babyz.exe`.
   `/games/?runtime=main` leads to `/petz/?runtime=main`.
 
 Below the game cards, **Tools** links to [Petz Player](../petz/interface/petz-player.md) and [Image Maker](../petz/interface/petz-image.md).
-Both tools are also available directly at `/tools/petz-player/` and `/tools/petz-image/` when the chooser is disabled.
+Both tools are also available directly at `/tools/petz-player/` and `/tools/image-maker/` when the chooser is disabled.
 
 Petz Reframed links to the chooser in one place: the **Games** button of its
 [Welcome page](../petz/interface/intro-pages.md), which exists only with the setting on. The

@@ -1,4 +1,4 @@
-// Page controller for Image Maker (/tools/petz-image/).
+// Page controller for Image Maker (/tools/image-maker/).
 // Coordinates up to 50 local .pet, .baby, .ini, and .toy files or built-in stock
 // characters and toys from Petz, Oddballz, and Babyz on one shared mixed canvas,
 // with Petz and Babyz clothes, Playpen wallpapers, cross-game playscenes, custom
@@ -2010,7 +2010,7 @@ function exportStem() {
     const clipCfg = activeClipConfig(loaded[0]);
     return `${sanitizeStem(loaded[0].file?.name ?? loaded[0].name)}-${clipCfg?.label ?? "image"}`;
   }
-  return loaded.slice(0, 3).map(entry => sanitizeStem(entry.file?.name ?? entry.name)).join("-") || "petz-image";
+  return loaded.slice(0, 3).map(entry => sanitizeStem(entry.file?.name ?? entry.name)).join("-") || "image-maker";
 }
 
 function canvasPointerCoords(event) {
