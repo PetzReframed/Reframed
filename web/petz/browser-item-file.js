@@ -227,9 +227,12 @@ const fields={
 const texture=/^(?:\\?[a-z0-9_-]+\\)*[a-z0-9_-]{1,96}\.bmp\s+(\d{1,3})(?:\s+256(?:\s*,\s*|\s+)256)?$/i;
 function definitionRows(bytes,type){
  check(bytes.length<=256*1024&&!bytes.some(b=>b<32&&b!==9&&b!==10&&b!==13),'appearance','Invalid item definition text.');
- const rows=[];
- let section='',part=0;
- for(const {0:line,index} of new TextDecoder('latin1').decode(bytes).matchAll(/[^\r\n]+/g)){
+ const source=new TextDecoder('latin1').decode(bytes),rows=[];
+ let section='',part=0,gap=false,prevEnd=0;
+ for(const {0:line,index} of source.matchAll(/[^\r\n]+/g)){
+  if(rows.length&&/\n[ \t\r]*\n/.test(source.slice(prevEnd,index)))gap=true;
+  prevEnd=index+line.length;
+  if(!line.trim()){if(rows.length)gap=true;continue;}
   const text=line.split(/;|\/\//,1)[0].trim();
   if(!text)continue;
   check(text.length<=1024&&rows.length<4096,'appearance','The item definition exceeds the supported size.');
@@ -244,7 +247,8 @@ function definitionRows(bytes,type){
    else if(part!==1)table='';
   }
   if((section==='texture list'||type==='CLZ'&&part===0)&&texture.test(text))table='texture list';
-  rows.push({text,table,offset:index+line.indexOf(text)});
+  rows.push({text,table,gap,offset:index+line.indexOf(text)});
+  gap=false;
  }
  return rows;
 }
@@ -271,18 +275,28 @@ function compatible(row,other){
    (Number.isInteger(value)||table==='paint ballz'&&index>=2&&index<=4)&&value>=range[0]&&value<=range[1];
  });
 }
-const fuzz=[-1,7],outline=[-1,64],group=[-1,14];
+const fuzz=[-1,7],outline=[-2,64],group=[-1,14];
 function checkRow(text,ranges,min=ranges.length){
  const tokens=text.split(/\s*,\s*|\s+/),values=tokens.map(Number);
  check(values.length>=min&&values.length<=ranges.length&&tokens.every((s,i)=>
-  /^[+-]?\d+$/.test(s)&&values[i]>=ranges[i][0]&&values[i]<=ranges[i][1]),'appearance','Invalid item geometry row.');
+  /^[+-]?(?:0|[1-9]\d*)$/.test(s)&&values[i]>=ranges[i][0]&&values[i]<=ranges[i][1]),'appearance','Invalid item geometry row.');
  return values;
 }
 function checkLines(lines,count){
  const endpoint=[0,count-1],links=new Uint8Array(count);
  for(const row of lines){
-  const [a,b]=checkRow(row,[endpoint,endpoint,fuzz,color,color,color,[0,200],[0,200],[-2,64],[-1,1]],8);
+  const [a,b]=checkRow(row,[endpoint,endpoint,fuzz,color,color,color,[0,200],[0,200],[-2,64],[-1,1],[-1,1],[-1,1]],8);
   check(a!==b&&++links[a]<=32&&++links[b]<=32,'appearance','Invalid item line connections.');
+ }
+}
+function checkPaintBall(text,count,slot){
+ const tokens=text.split(/\s*,\s*|\s+/);
+ const ranges=[[0,count-1],[1,200],[-1,1],[-1,1],[-1,1],color,color,fuzz,[-4,64],group,slot,[0,1]];
+ check(tokens.length>=11&&tokens.length<=ranges.length,'appearance','Invalid item paint row.');
+ for(let i=0;i<tokens.length;i++){
+  const s=tokens[i],value=Number(s),float=i>=2&&i<=4;
+  check((float?/^[+-]?(?:\d+\.?\d*|\.\d+)$/:/^[+-]?(?:0|[1-9]\d*)$/).test(s)&&
+   Number.isFinite(value)&&value>=ranges[i][0]&&value<=ranges[i][1],'appearance','Invalid item paint row.');
  }
 }
 
@@ -340,29 +354,48 @@ function remodelClothing(rows){
 }
 
 // A self-contained toy can replace painted details with actual geometry.
-// Keep the skeleton used by its animation. Only the extra balls, their lines
-// and the appearance of the original balls can change independently.
+// Keep the skeleton used by its animation. Only the extra balls, their lines,
+// paint marks, moves, omissions and appearance can change independently.
+const toySections=new Map([
+ ['num ballz','[Num Ballz]'],
+ ['lnz version','[Lnz Version]'],
+ ['key balls','[Key Balls]'],
+ ['default scales','[Default Scales]'],
+ ['draw linez before ballz','[Draw Linez Before Ballz]'],
+ ['add ball','[Add Ball]'],
+ ['omissions','[Omissions]'],
+ ['move','[Move]'],
+ ['linez','[Linez]'],
+ ['ballz info','[Ballz Info]'],
+ ['texture list','[Texture List]'],
+ ['paint ballz','[Paint Ballz]'],
+]);
 function remodelToy(before,after){
- const tables=new Set(['num ballz','key balls','default scales','add ball','linez','ballz info','texture list','paint ballz']);
- function sections(rows){
+ function sections(rows,exact){
   const parts=new Map();
-  for(const {text,table} of rows){
-   if(!tables.has(table))return null;
+  for(const {text,table,gap} of rows){
+   if(!toySections.has(table))return null;
    if(text[0]==='['){
-    if(parts.has(table)||text.toLowerCase()!=='['+table+']')return null;
+    if(parts.has(table)||(exact?text!==toySections.get(table):lower(text)!=='['+table+']'))return null;
     parts.set(table,[]);
-   }else if(!parts.has(table)||text.startsWith('#'))return null;
+   }else if(!parts.has(table)||text.startsWith('#')||exact&&gap)return null;
    else parts.get(table).push(text);
   }
   return parts;
  }
- const base=sections(before),model=sections(after);
- if(!base||!model||!model.has('add ball')||model.has('paint ballz'))return false;
+ const base=sections(before,false),model=sections(after,true);
+ if(!base||!model)return false;
  const fail=message=>{throw new ItemFileError('appearance',message);};
  const list=key=>model.get(key)??[];
  const n=Number(base.get('num ballz')?.[0]);
  if(!Number.isInteger(n)||n<1||n>512||base.get('ballz info')?.length!==n||
     list('num ballz').length!==1||list('num ballz')[0]!==String(n)||list('ballz info').length!==n)return false;
+ const version=list('lnz version');
+ if(version.length>1)fail('Invalid toy LNZ version.');
+ if(version.length===1)checkRow(version[0].split(/\s/)[0],[[1,2]]);
+ const drawOrder=list('draw linez before ballz');
+ if(drawOrder.length>1)fail('Invalid toy draw order.');
+ if(drawOrder.length===1)checkRow(drawOrder[0].split(/\s/)[0],[[0,1]]);
  // The native reader ignores annotations like "head" after a single integer.
  const keys=base.get('key balls')??[];
  if(keys.length!==list('key balls').length||keys.some((key,i)=>key.split(/\s/)[0]!==list('key balls')[i].split(/\s/)[0]))return false;
@@ -370,33 +403,33 @@ function remodelToy(before,after){
  if(scales.length!==(base.get('default scales')?.length??0))return false;
  for(const line of scales)checkRow(line.split(/\s/)[0],[scale]);
  const textures=list('texture list');
- if(textures.length>(base.get('texture list')?.length??0))return false;
- textures.forEach((text,i)=>{
-  if(!compatible({table:'texture list',text:base.get('texture list')[i]},{table:'texture list',text}))fail('Unknown toy texture.');
- });
+ if(textures.length>16||textures.some(text=>!validTexture(text)))fail('Unknown toy texture.');
  const slot=[-1,textures.length-1];
- for(const row of list('ballz info'))checkRow(row,[color,color,color,fuzz,outline,size,group,slot]);
- const extra=list('add ball'),lines=list('linez'),count=n+extra.length;
+ for(const row of list('ballz info'))checkRow(row.replace(/\s+[a-z][a-z0-9_-]*$/i,''),[color,color,color,fuzz,outline,size,group,slot]);
+ const extra=list('add ball'),lines=list('linez'),paints=list('paint ballz'),omissions=list('omissions'),moves=list('move'),count=n+extra.length;
  // Native Add Ball storage has 445 records. Each line index is one byte,
  // with 32 available slots per endpoint in the native adjacency table.
- if(extra.length>445||count>512||lines.length>256)fail('Too many extra balls or lines.');
+ if(extra.length>445||count>512||lines.length>256||paints.length>512||omissions.length>count||moves.length>512)
+  fail('Too many extra balls or lines.');
  const points=Array.from({length:n},()=>[0,0,0]);
  for(const row of extra){
   const values=checkRow(row,[[0,points.length-1],position,position,position,color,color,color,
-    fuzz,group,outline,[1,200],[0,0],[0,0],slot,[-1,n-1]],11);
+    fuzz,group,outline,[1,200],[0,20],[0,0],slot,[-1,n-1]],11);
   const point=points[values[0]].map((v,i)=>v+values[1+i]);
   if(point.some(v=>Math.abs(v)>512))fail('An extra ball is too far from its base.');
   points.push(point);
  }
+ for(const row of omissions)checkRow(row,[[0,count-1]]);
+ for(const row of moves)checkRow(row,[[0,n-1],position,position,position,[0,n-1]],4);
  checkLines(lines,count);
+ for(const row of paints)checkPaintBall(row,count,slot);
  return true;
 }
 function prepareDefinition(original,candidate,type,custom){
  const before=definitionRows(original,type),after=definitionRows(candidate,type);
  if(type==='CLZ'&&custom&&lower(before[0]?.text??'')==='[add clothing]'&&lower(after[0]?.text??'')==='[add clothing]'&&
     (before.length!==after.length||before.some((row,i)=>!compatible(row,after[i]))))return remodelClothing(after);
- if(type==='LNZ'&&after.some(row=>row.table==='add ball')&&
-    (before.length!==after.length||before.some((r,i)=>r.table!==after[i].table))&&remodelToy(before,after))return;
+ if(type==='LNZ'&&(before.length!==after.length||before.some((r,i)=>!compatible(r,after[i])))&&remodelToy(before,after))return;
  // Paint rows do not allocate attachment IDs. Permit a changed number
  // of marks anchored to the same balls and texture slots as the template.
  const mark=row=>type==='LNZ'&&row?.table==='paint ballz'&&/^\d/.test(row.text);

@@ -18,6 +18,7 @@ Petz 5, Oddballz and Babyz share the game chooser, browser windows and tools for
 
 | Bug | Summary |
 | --- | --- |
+| [Custom 3D toys based on shared starter templates lost their model](bugs/port/custom-3d-toy-models.md) | Bone, Milk Bottle, Stick and Tug Toy clones dropped embedded `LNZ` overrides and rejected remodeled 3D toy sections. |
 | [Custom Petz 4 toys failed to load](bugs/port/custom-toy-imports.md) | File Manager rejected high toy IDs, changed animation lengths and dispensers with a second sprite. |
 | [Petz 4 clothing could fail to import or lose its pattern](bugs/port/clothing-templates-and-textures.md) | Renamed garments and separate cat and dog sizes could fail import. Added BMPs inside the garment could be skipped. |
 | [Blank lines in imported clothing could stop the closet](bugs/port/clothing-section-breaks.md) | An extra blank could hide the garment size or parts. A missing blank could change attachments. |
