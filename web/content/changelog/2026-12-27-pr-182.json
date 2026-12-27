@@ -2,7 +2,7 @@
   "changes": [
     {
       "type": "add",
-      "message": "Renamed Petz Image Maker to Image Maker at /tools/image-maker/, added Paint-style box handles on the preview to scale down to 0.1×, stretch width or height from the edges, and rotate items 360°, added support for all 196 Petz Reframed clothes plus session .clo file uploads, raised the scene limit to 200 items with independent per-item frame controls, restored room windows, doors, foreground fixtures and props to classic Petz 4 and Petz 5 playscenes, and added a Props selector in the Circus rooms to switch between the One-Man Band, Balloon Machine or neither."
+      "message": "Renamed Petz Image Maker to Image Maker at /tools/image-maker/, added Body & look controls for Petz, Oddballz and Babyz characters (Age, Weight, Body size, Plumpness, Head, Ears, Paws or Feet, Length, Snout, Legs, 3D depth and Fuzz), added Paint-style box handles on the preview to scale down to 0.1×, stretch width or height from the edges, and rotate items 360°, added support for all 196 Petz Reframed clothes plus session .clo file uploads, raised the scene limit to 200 items with independent per-item frame controls, restored room windows, doors, foreground fixtures and props to classic Petz 4 and Petz 5 playscenes, and added a Props selector in the Circus rooms to switch between the One-Man Band, Balloon Machine or neither."
     },
     {
       "type": "fix",

@@ -45,6 +45,8 @@ test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clo
     "hex", "breed", "palette", "textures", "irises", "transparent", "reset-hex",
     "babyz-clothes", "babyz-clothing",
     "clothes", "worn-clothes", "clear-clothes", "cloth-upload", "cloth-category", "cloth-search", "cloth-list",
+    "body-look", "body-age", "body-fatness", "body-scale", "ball-scale", "body-proportions",
+    "body-head", "body-ears", "body-paws", "body-length", "body-face", "body-legs", "body-zscale", "body-fuzz", "reset-body",
     "animation", "preset", "clip-search", "standing-only", "clip-list", "in-place",
     "camera", "view", "motion", "yaw", "pitch", "roll", "reset-angles", "expression", "blink",
     "background", "bg-color", "wallpaper", "playscene", "playscene-variant", "playscene-fixture", "bg-image", "remove-bg-image",

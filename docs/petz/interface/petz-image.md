@@ -11,14 +11,16 @@ The page is also available directly at `/tools/image-maker/` for Petz saves, sto
 1. Choose or drop up to 200 `.pet` saves (Petz 4, Petz 5 or Reframed), `.baby` saves (Babyz), `.ini` creature profiles (Oddballz) or `.toy` files (Petz), or open **Add stock character or toy** to pick any stock Petz breed, Oddballz creature (including **Little one** variants), Babyz character or bundled Toyz from all three games. Each loaded item appears as a compact numbered tab.
 2. Click any tab (or directly on a character or toy in the preview) to edit its options, or use **↓** and **↑** to change layer order.
 3. For Petz pets and stock breeds, open **Clothes** to dress the selected pet in any of Reframed's bundled clothes or add local `.clo` files for the session, and open **Hex options** to attach custom breed, palette or texture files. For Babyz characters, open **Babyz clothes** to dress the selected baby in **Default / Diaper** or any of the 123 bundled Babyz outfits.
-4. Under **Animation**, choose **Presets** for curated loops or **All clips** to browse every animation clip or sprite sequence of the selected item, including all 422 Babyz animation clips.
+4. Under **Body & look** (enabled for Petz, Oddballz and Babyz characters, and disabled for Toyz), adjust **Age** (`0` to `100`, interpolating juvenile and adult definitions or infant proportions), **Weight** (`0` thin to `100` fat), **Body size** (`50%` to `180%` native 3D scale) and **Plumpness** (`50%` to `175%` ball fullness).
+   Open **Proportions & fuzz** to sculpt **Head**, **Ears**, **Paws** (or **Feet** on Babyz), **Length**, **Snout**, **Legs**, **3D depth** (Oddballz Z-scale) and **Fuzz**, or press **Reset body** to restore the character's saved or stock appearance.
+5. Under **Animation**, choose **Presets** for curated loops or **All clips** to browse every animation clip or sprite sequence of the selected item, including all 422 Babyz animation clips.
    In **All clips**, filter by clip number or name, or check **Standing loops only** on 3D characters to list smooth standing animations.
    Check **Keep in place** on 3D characters to remove horizontal torso travel on walking or moving clips.
-5. Under **Camera & pose** (enabled for 3D ballz characters and 3D toys, and disabled for 2D sprite and filmstrip toys), choose **Portrait (Head Shot)** or pick **Front**, **Three-quarter**, **Left**, **Right** or **Back**.
+6. Under **Camera & pose** (enabled for 3D ballz characters and 3D toys, and disabled for 2D sprite and filmstrip toys), choose **Portrait (Head Shot)** or pick **Front**, **Three-quarter**, **Left**, **Right** or **Back**.
    Open **Fine angles** to adjust Turn, Pitch and Roll directly.
    Choose **Motion** for a **Still** camera, a **Gentle sway** or a **360° spin** over whole animation cycles.
    Choose an eye expression and toggle **Blink**.
-6. Under **Background & timing**, choose a background:
+7. Under **Background & timing**, choose a background:
    - **Transparent** or **Solid color**
    - **Playpen wallpaper** (any bundled Petz Playpen wallpaper tiled behind the scene)
    - **Playscene** (all 15 classic 1024 × 768 Petz 5 rooms with Day, Night and Rain variants where shipped, all 17 restored 1024 × 768 Petz 4 rooms including travel intros with room props, windows and foreground fixtures restored, and when the game chooser is enabled, Logo plus all 33 Oddballz playpen backgrounds and all 7 classic 1024 × 768 Babyz house rooms)
@@ -28,8 +30,8 @@ The page is also available directly at `/tools/image-maker/` for Petz saves, sto
    In Playscene, My picture or multi-item scenes, drag characters and toys across the canvas or use **Position X**, **Position Y** and **Center pet** to place them.
    On transparent, solid or wallpaper backgrounds, choose an output pixel scale from **1×** to **4×**.
    Adjust playback speed (default 20 fps, the original game rate) and toggle **Ground shadow**.
-7. Use **Pause**, **Previous frame** and **Next frame** to control the selected item's frame independently (or **Pause all** / **Play all** when several items are loaded).
-8. Under **Download**, choose **GIF (animated)**, **PNG (still)** or **JPEG XL (still)** and press **Download**.
+8. Use **Pause**, **Previous frame** and **Next frame** to control the selected item's frame independently (or **Pause all** / **Play all** when several items are loaded).
+9. Under **Download**, choose **GIF (animated)**, **PNG (still)** or **JPEG XL (still)** and press **Download**.
 
 ## Hex options
 

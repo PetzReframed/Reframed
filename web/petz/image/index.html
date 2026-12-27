@@ -136,6 +136,54 @@
           <div id="cloth-list" class="cloth-list" role="listbox" aria-label="Clothing items"></div>
         </details>
 
+        <fieldset id="body-look" disabled>
+          <legend>Body &amp; look</legend>
+          <div class="slider-grid body-grid">
+            <label id="body-age-label" for="body-age">Age</label>
+            <input id="body-age" type="range" min="0" max="100" step="1" value="100">
+            <output id="body-age-value">100</output>
+            <label for="body-fatness">Weight</label>
+            <input id="body-fatness" type="range" min="0" max="100" step="1" value="50">
+            <output id="body-fatness-value">50</output>
+            <label for="body-scale">Body size</label>
+            <input id="body-scale" type="range" min="50" max="180" step="5" value="100">
+            <output id="body-scale-value">100%</output>
+            <label for="ball-scale">Plumpness</label>
+            <input id="ball-scale" type="range" min="50" max="175" step="5" value="100">
+            <output id="ball-scale-value">100%</output>
+          </div>
+          <details id="body-proportions">
+            <summary>Proportions &amp; fuzz</summary>
+            <div class="slider-grid body-grid">
+              <label for="body-head">Head</label>
+              <input id="body-head" type="range" min="50" max="175" step="5" value="100">
+              <output id="body-head-value">100%</output>
+              <label id="body-ears-label" for="body-ears">Ears</label>
+              <input id="body-ears" type="range" min="50" max="200" step="5" value="100">
+              <output id="body-ears-value">100%</output>
+              <label id="body-paws-label" for="body-paws">Paws</label>
+              <input id="body-paws" type="range" min="50" max="175" step="5" value="100">
+              <output id="body-paws-value">100%</output>
+              <label id="body-length-label" for="body-length">Length</label>
+              <input id="body-length" type="range" min="-50" max="80" step="5" value="0">
+              <output id="body-length-value">0</output>
+              <label id="body-face-label" for="body-face">Snout</label>
+              <input id="body-face" type="range" min="-40" max="60" step="5" value="0">
+              <output id="body-face-value">0</output>
+              <label id="body-legs-label" for="body-legs">Legs</label>
+              <input id="body-legs" type="range" min="-45" max="75" step="5" value="0">
+              <output id="body-legs-value">0</output>
+              <label id="body-zscale-label" for="body-zscale" hidden>3D depth</label>
+              <input id="body-zscale" type="range" min="-100" max="150" step="5" value="0" hidden>
+              <output id="body-zscale-value" hidden>0</output>
+              <label for="body-fuzz">Fuzz</label>
+              <input id="body-fuzz" type="range" min="-4" max="6" step="1" value="0">
+              <output id="body-fuzz-value">0</output>
+            </div>
+          </details>
+          <button type="button" id="reset-body" disabled>Reset body</button>
+        </fieldset>
+
         <fieldset id="animation" disabled>
           <legend>Animation</legend>
           <div class="mode-row">

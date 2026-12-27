@@ -1055,3 +1055,27 @@ test("loadPlayscene renders Logo and playpen bitmaps onto crisp 640x480 stage RG
   const cornerRgb = [...fixture.rgb.subarray(94 * 3, 94 * 3 + 3), 255];
   assert.deepEqual([...area51.rgba.subarray((479 * 640 + 639) * 4, (479 * 640 + 639) * 4 + 4)], cornerRgb);
 });
+
+test("Oddballz creatures expose Body & look defaults and respond to age, weight, body scale, proportions, z-scale, and fuzz", async () => {
+  const fixture = createSyntheticOddballzBundleServer();
+  const adapter = createOddballzAdapter({ fetch: fixture.fetch, unpack: fixture.unpack });
+
+  const creature = await adapter.addStockCreature(30, { code: "WA", seed: 7 });
+  assert.equal(creature.supportsBody, true);
+  assert.equal(creature.bodyFeatures.zScale, true);
+  assert.equal(creature.bodyDefaults.age, 100);
+  assert.equal(creature.bodyDefaults.fatness, 50);
+
+  const adult = await creature.render({ clip: 0 });
+  const baby = await creature.render({ clip: 0, body: { age: 0 } });
+  const giantFat = await creature.render({
+    clip: 0,
+    body: { age: 100, fatness: 100, bodyScale: 150, ballScale: 130, headSize: 130, legLength: 20, zScale: 40, fuzzDelta: 2 },
+  });
+
+  assert.ok(baby.width < adult.width && baby.height < adult.height, "Age 0 Little one must render smaller than Age 100 adult");
+  assert.ok(giantFat.width > adult.width && giantFat.height > adult.height, "Enlarged plump creature must render larger than default");
+
+  const toy = await adapter.addToy(31, { toyId: "LOLP" });
+  assert.equal(Boolean(toy.supportsBody), false);
+});

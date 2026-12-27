@@ -59,11 +59,14 @@ fieldset input[type=checkbox], fieldset input[type=radio], .export input[type=ra
 .clip-browser, .playscene-controls { display: grid; gap: 7px; }
 #bg-status:empty { display: none; }
 .slider-grid { display: grid; grid-template-columns: 44px minmax(0,1fr) 44px; gap: 6px 8px; align-items: center; margin-top: 6px; }
+.slider-grid.body-grid { grid-template-columns: 68px minmax(0,1fr) 44px; margin-top: 2px; }
 .slider-row { display: grid; grid-template-columns: 78px minmax(0,1fr) auto; gap: 6px 8px; align-items: center; }
 .slider-grid output, .slider-row output { font-size: 12px; color: #39382f; text-align: right; white-space: nowrap; }
-#angles { font-size: 13px; background: #f6f5ec; border: 1px solid #d0ccb9; border-radius: 4px; padding: 5px 8px; }
-#angles summary { font-weight: bold; }
+#angles, #body-proportions { font-size: 13px; background: #f6f5ec; border: 1px solid #d0ccb9; border-radius: 4px; padding: 5px 8px; }
+#angles summary, #body-proportions summary { font-weight: bold; }
+#body-proportions .body-grid { margin-top: 7px; }
 #reset-angles { margin-top: 8px; }
+#reset-body { justify-self: start; }
 fieldset select, fieldset input[type=search], .drawer select, .drawer input[type=number], .cloth-filters select, .cloth-filters input[type=search] { width: 100%; min-width: 0; padding: 4px; background: white; border: 1px solid #7f9db9; font: inherit; color: inherit; box-sizing: border-box; }
 fieldset input[type=color] { width: 40px; height: 26px; padding: 1px; cursor: pointer; flex-shrink: 0; }
 fieldset input[type=range] { width: 100%; margin: 0; accent-color: #0758dc; }

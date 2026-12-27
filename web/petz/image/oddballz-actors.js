@@ -642,6 +642,10 @@ function createBallzActorSession({
   header,
   getClipBytes,
   baseModel,
+  resolveBodyState = null,
+  supportsBody = false,
+  bodyFeatures = null,
+  bodyDefaults = null,
   textures,
   art,
   headShot,
@@ -653,30 +657,63 @@ function createBallzActorSession({
   seed = ODDBALLZ_FUZZ_SEED,
   notices = [],
 }) {
-  const model = structuredClone(baseModel);
-  const ballz = createOddballzBallz(header, model);
-  ballz.tilt = ballzTilt;
-  const scene = { tables: art.tables, index: art.colours.index, textures };
-  realizeOddballzMaterials(ballz, model, scene);
+  function prepareActorState(sourceModel, activeZScale) {
+    const model = structuredClone(sourceModel);
+    const ballz = createOddballzBallz(header, model);
+    ballz.tilt = ballzTilt;
+    const scene = { tables: art.tables, index: art.colours.index, textures };
+    realizeOddballzMaterials(ballz, model, scene);
 
-  if (paintOverride !== null) {
-    if (paintOverride.mode === "ramp") {
-      const being = { model, ballz, scene };
-      for (const i of paintableBalls(ballz, model)) {
-        paintOddballzBall(being, i, paintOverride.selector);
-      }
-      remapOddballzSpeckles(model);
-    } else if (paintOverride.mode === "colour") {
-      const { eyes, irises, keyBalls } = model;
-      for (const i of paintableBalls(ballz, model)) {
-        if (eyes.includes(i) || irises.includes(i) || i === keyBalls.nose || i === keyBalls.nostril1 || i === keyBalls.nostril2) {
-          continue;
+    if (paintOverride !== null) {
+      if (paintOverride.mode === "ramp") {
+        const being = { model, ballz, scene };
+        for (const i of paintableBalls(ballz, model)) {
+          paintOddballzBall(being, i, paintOverride.selector);
         }
-        model.colours[i] = s16(paintOverride.colour);
-        ballz.paintFlags[i] = 1;
+        remapOddballzSpeckles(model);
+      } else if (paintOverride.mode === "colour") {
+        const { eyes, irises, keyBalls } = model;
+        for (const i of paintableBalls(ballz, model)) {
+          if (eyes.includes(i) || irises.includes(i) || i === keyBalls.nose || i === keyBalls.nostril1 || i === keyBalls.nostril2) {
+            continue;
+          }
+          model.colours[i] = s16(paintOverride.colour);
+          ballz.paintFlags[i] = 1;
+        }
+        remapOddballzSpeckles(model);
       }
-      remapOddballzSpeckles(model);
     }
+
+    const shapedClips = new Map();
+    function ensureShapedClip(clip) {
+      if (!Number.isInteger(clip) || !header.animations[clip] || header.animations[clip].count < 1) {
+        throw RangeError(`Oddballz clip ${clip} is not available.`);
+      }
+      let shaped = shapedClips.get(clip);
+      if (!shaped) {
+        const decoded = readOddballzBallzFrames(getClipBytes(clip), header, clip);
+        shapeOddballzFrames(decoded, ballz, model);
+        shaped = decoded;
+        shapedClips.set(clip, shaped);
+      }
+      return shaped;
+    }
+
+    return { model, ballz, scene, shapedClips, ensureShapedClip, zScaleOffset: activeZScale };
+  }
+
+  const defaultState = prepareActorState(baseModel, zScaleOffset);
+  let cachedBodyKey = null;
+  let cachedBodyState = null;
+
+  function activeActorState(rawBody) {
+    if (!resolveBodyState || !rawBody) return defaultState;
+    const resolved = resolveBodyState(rawBody);
+    if (resolved.isDefault) return defaultState;
+    if (cachedBodyKey === resolved.key && cachedBodyState) return cachedBodyState;
+    cachedBodyKey = resolved.key;
+    cachedBodyState = prepareActorState(resolved.model, resolved.zScaleOffset);
+    return cachedBodyState;
   }
 
   const clips = Object.freeze(
@@ -685,31 +722,7 @@ function createBallzActorSession({
       .filter(Boolean),
   );
 
-  const shapedClips = new Map();
   let standingSet = null;
-
-  function ensureShapedClip(clip) {
-    if (!Number.isInteger(clip) || !header.animations[clip] || header.animations[clip].count < 1) {
-      throw RangeError(`Oddballz clip ${clip} is not available.`);
-    }
-    let shaped = shapedClips.get(clip);
-    if (!shaped) {
-      const decoded = readOddballzBallzFrames(getClipBytes(clip), header, clip);
-      shapeOddballzFrames(decoded, ballz, model);
-      shaped = decoded;
-      shapedClips.set(clip, shaped);
-    }
-    return shaped;
-  }
-
-  const totalSlots = () => ballz.balls + ballz.added;
-  const canOrientEyelids = () =>
-    model.eyes[0] >= 0 &&
-    model.eyes[0] < totalSlots() &&
-    model.eyes[1] >= 0 &&
-    model.eyes[1] < totalSlots() &&
-    model.keyBalls.nose >= 0 &&
-    model.keyBalls.nose < totalSlots();
 
   const session = {
     petId,
@@ -718,6 +731,9 @@ function createBallzActorSession({
     is3d: true,
     supportsHex: false,
     supportsClothes: false,
+    supportsBody,
+    bodyFeatures,
+    bodyDefaults,
     equippedClothes: "",
     name,
     species,
@@ -732,14 +748,25 @@ function createBallzActorSession({
     standingLoops() {
       if (kind !== "creature") return new Set();
       if (!standingSet) {
-        standingSet = computeOddballzStandingLoops(header, getClipBytes, model, defaultClip);
+        standingSet = computeOddballzStandingLoops(header, getClipBytes, defaultState.model, defaultClip);
       }
       return standingSet;
     },
     async render(options = {}) {
+      const actor = activeActorState(options.body ?? null);
+      const { model, ballz, scene, zScaleOffset: activeZScale } = actor;
+      const totalSlots = ballz.balls + ballz.added;
+      const canOrientEyelids = () =>
+        model.eyes[0] >= 0 &&
+        model.eyes[0] < totalSlots &&
+        model.eyes[1] >= 0 &&
+        model.eyes[1] < totalSlots &&
+        model.keyBalls.nose >= 0 &&
+        model.keyBalls.nose < totalSlots;
+
       const fallbackClip = presets[0]?.clip ?? clips[0]?.clip ?? 0;
       const clipId = Number.isInteger(options.clip) ? options.clip : fallbackClip;
-      const frames = ensureShapedClip(clipId);
+      const frames = actor.ensureShapedClip(clipId);
 
       const {
         start = 0,
@@ -807,7 +834,7 @@ function createBallzActorSession({
         const sourceFrame = inPlace ? (shiftedFrames.get(step.frame) ?? frames[step.frame]) : frames[step.frame];
         const pose = poseOddballzFrame(sourceFrame, ballz, model, {
           scale: model.scale,
-          axes: { x: 0, y: 0, z: zScaleOffset },
+          axes: { x: 0, y: 0, z: activeZScale },
           ballScale: model.ballScale,
           pan: clampAngle(wrapTurn(step.yaw)),
           tilt: clampAngle(step.pitch),
@@ -929,7 +956,10 @@ function createBallzActorSession({
       return finalizeSessionRender(session, shots, schedule, notices, options);
     },
     dispose() {
-      shapedClips.clear();
+      defaultState.shapedClips.clear();
+      cachedBodyState?.shapedClips.clear();
+      cachedBodyState = null;
+      cachedBodyKey = null;
       session.lastRender = null;
     },
   };
@@ -1599,28 +1629,148 @@ export function createOddballzAdapter({ fetch = globalThis.fetch, unpack } = {})
     ]);
 
     const clampedAge = Math.max(0, Math.min(100, Math.round(age)));
+    const initialFatness = fatness !== null ? Math.max(0, Math.min(100, Math.round(fatness))) : 50;
+    const initialZScale = Math.max(-200, Math.min(400, Math.round(zScaleOffset)));
     const safeSeed = (Number.isInteger(seed) ? seed : 1) >>> 0 || 1;
-    let workingModel;
-    if (assets.littleModel && clampedAge < 100) {
-      workingModel = reconstructOddballzAgeModel(
-        emptyOddballzLnzModel(),
-        assets.adultModel,
-        assets.littleModel,
-        clampedAge,
-        createOddballzRandom(safeSeed),
-      );
-    } else {
-      workingModel = structuredClone(assets.adultModel);
+
+    const bodyFeatures = Object.freeze({
+      age: true,
+      fatness: true,
+      bodyScale: true,
+      ballScale: true,
+      headSize: true,
+      earLength: true,
+      pawSize: true,
+      bodyLength: true,
+      faceLength: true,
+      legLength: true,
+      zScale: true,
+      fuzzDelta: true,
+    });
+    const bodyDefaults = Object.freeze({
+      age: clampedAge,
+      fatness: initialFatness,
+      bodyScale: 100,
+      ballScale: 100,
+      headSize: 100,
+      earLength: 100,
+      pawSize: 100,
+      bodyLength: 0,
+      faceLength: 0,
+      legLength: 0,
+      zScale: initialZScale,
+      fuzzDelta: 0,
+    });
+
+    const clampBodyInt = (value, min, max, fallback) => {
+      const n = Number(value);
+      return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : fallback;
+    };
+
+    function buildOddballzWorkingModel(look) {
+      let workingModel;
+      if (assets.littleModel && look.age < 100) {
+        workingModel = reconstructOddballzAgeModel(
+          emptyOddballzLnzModel(),
+          assets.adultModel,
+          assets.littleModel,
+          look.age,
+          createOddballzRandom(safeSeed),
+        );
+      } else {
+        workingModel = structuredClone(assets.adultModel);
+        if (!assets.littleModel && look.age < 100) {
+          const ageRatio = 0.58 + 0.42 * (look.age / 100);
+          const headBoost = 1 + 0.22 * (1 - look.age / 100);
+          workingModel.scale = s16(Math.max(10, Math.round(workingModel.scale * ageRatio)));
+          workingModel.ballScale = s16(Math.max(10, Math.round(workingModel.ballScale * ageRatio)));
+          workingModel.shape.head[0] = s16(Math.max(15, Math.round(workingModel.shape.head[0] * headBoost)));
+        }
+      }
+
+      if (scaleOverride !== null) workingModel.scale = s16(scaleOverride);
+      if (ballScaleOverride !== null) workingModel.ballScale = s16(ballScaleOverride);
+      if (look.fatness !== 50 || fatness !== null) {
+        const factor = 0.7 + 0.6 * (look.fatness / 100);
+        workingModel.ballScale = s16(Math.max(10, Math.round(workingModel.ballScale * factor)));
+      }
+      if (look.bodyScale !== 100 || look.ballScale !== 100) {
+        const pFactor = look.bodyScale / 100;
+        const bFactor = pFactor * (look.ballScale / 100);
+        workingModel.scale = s16(Math.max(10, Math.round(workingModel.scale * pFactor)));
+        workingModel.ballScale = s16(Math.max(10, Math.round(workingModel.ballScale * bFactor)));
+      }
+      if (look.headSize !== 100) {
+        workingModel.shape.head[0] = s16(Math.max(15, Math.round((workingModel.shape.head[0] * look.headSize) / 100)));
+      }
+      if (look.earLength !== 100) {
+        workingModel.shape.ears = s16(Math.max(15, Math.round((workingModel.shape.ears * look.earLength) / 100)));
+      }
+      if (look.pawSize !== 100) {
+        workingModel.shape.feet[0] = s16(Math.max(15, Math.round((workingModel.shape.feet[0] * look.pawSize) / 100)));
+      }
+      if (look.bodyLength !== 0) {
+        workingModel.shape.body = s16(workingModel.shape.body + look.bodyLength);
+      }
+      if (look.faceLength !== 0) {
+        workingModel.shape.face = s16(workingModel.shape.face + look.faceLength);
+      }
+      if (look.legLength !== 0) {
+        workingModel.shape.legs[0] = s16(workingModel.shape.legs[0] + look.legLength);
+        workingModel.shape.legs[1] = s16(workingModel.shape.legs[1] + look.legLength);
+      }
+      if (look.fuzzDelta !== 0) {
+        const eyeSet = new Set([...workingModel.eyes, ...workingModel.irises]);
+        for (let i = 0; i < workingModel.fuzz.length; i++) {
+          if (eyeSet.has(i)) continue;
+          workingModel.fuzz[i] = s16(Math.max(0, Math.min(12, workingModel.fuzz[i] + look.fuzzDelta)));
+        }
+        for (let i = 0; i < workingModel.linez.length; i++) {
+          if (!workingModel.linez[i]) continue;
+          workingModel.linez[i] = {
+            ...workingModel.linez[i],
+            fuzz: s16(Math.max(0, Math.min(12, workingModel.linez[i].fuzz + look.fuzzDelta))),
+          };
+        }
+      }
+      if (eyelidColour !== null) workingModel.eyelidColour = s16(eyelidColour);
+      if (pupilColour !== null) workingModel.pupilColour = s16(pupilColour);
+      return workingModel;
     }
 
-    if (scaleOverride !== null) workingModel.scale = s16(scaleOverride);
-    if (ballScaleOverride !== null) workingModel.ballScale = s16(ballScaleOverride);
-    if (fatness !== null) {
-      const factor = 0.7 + 0.6 * (Math.max(0, Math.min(100, fatness)) / 100);
-      workingModel.ballScale = s16(Math.max(10, Math.round(workingModel.ballScale * factor)));
-    }
-    if (eyelidColour !== null) workingModel.eyelidColour = s16(eyelidColour);
-    if (pupilColour !== null) workingModel.pupilColour = s16(pupilColour);
+    const workingModel = buildOddballzWorkingModel(bodyDefaults);
+    const resolveBodyState = raw => {
+      const look = {
+        age: clampBodyInt(raw?.age, 0, 100, bodyDefaults.age),
+        fatness: clampBodyInt(raw?.fatness, 0, 100, bodyDefaults.fatness),
+        bodyScale: clampBodyInt(raw?.bodyScale, 50, 180, 100),
+        ballScale: clampBodyInt(raw?.ballScale, 50, 175, 100),
+        headSize: clampBodyInt(raw?.headSize, 50, 175, 100),
+        earLength: clampBodyInt(raw?.earLength, 50, 200, 100),
+        pawSize: clampBodyInt(raw?.pawSize, 50, 175, 100),
+        bodyLength: clampBodyInt(raw?.bodyLength, -50, 80, 0),
+        faceLength: clampBodyInt(raw?.faceLength, -40, 60, 0),
+        legLength: clampBodyInt(raw?.legLength, -45, 75, 0),
+        zScale: clampBodyInt(raw?.zScale, -200, 400, bodyDefaults.zScale),
+        fuzzDelta: clampBodyInt(raw?.fuzzDelta, -4, 6, 0),
+      };
+      const isDefault =
+        look.age === bodyDefaults.age &&
+        look.fatness === bodyDefaults.fatness &&
+        look.bodyScale === 100 &&
+        look.ballScale === 100 &&
+        look.headSize === 100 &&
+        look.earLength === 100 &&
+        look.pawSize === 100 &&
+        look.bodyLength === 0 &&
+        look.faceLength === 0 &&
+        look.legLength === 0 &&
+        look.zScale === bodyDefaults.zScale &&
+        look.fuzzDelta === 0;
+      if (isDefault) return { isDefault: true, key: "default", model: workingModel, zScaleOffset: initialZScale };
+      const key = `${look.age},${look.fatness},${look.bodyScale},${look.ballScale},${look.headSize},${look.earLength},${look.pawSize},${look.bodyLength},${look.faceLength},${look.legLength},${look.zScale},${look.fuzzDelta}`;
+      return { isDefault: false, key, model: buildOddballzWorkingModel(look), zScaleOffset: look.zScale };
+    };
 
     const manifestCreature = assets.core.art.bundle.manifest.creature;
     const headShot = buildCreatureHeadShot(assets.adultModel);
@@ -1636,13 +1786,17 @@ export function createOddballzAdapter({ fetch = globalThis.fetch, unpack } = {})
       header: assets.header,
       getClipBytes: assets.getClipBytes,
       baseModel: workingModel,
+      resolveBodyState,
+      supportsBody: true,
+      bodyFeatures,
+      bodyDefaults,
       textures: assets.textures,
       art: assets.core.art,
       headShot,
       presets,
       defaultClip,
       ballzTilt: -7,
-      zScaleOffset,
+      zScaleOffset: initialZScale,
       paintOverride,
       seed: safeSeed,
       notices,

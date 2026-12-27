@@ -1360,3 +1360,33 @@ test("createBabyzAdapter prefers program/bitmaps/PALETTE and ignores ASCII PAL.o
     adapter.dispose();
   }
 });
+
+test("Babyz characters expose Body & look defaults and respond to age, weight, body scale, plumpness, head/feet size, and fuzz", async () => {
+  const env = await ensureSyntheticBabyzEnvironment();
+  const { fetch } = env.createFakeFetch();
+  const adapter = createBabyzAdapter({ fetch });
+  try {
+    const baby = await adapter.addStockBaby(40, { babyId: "AB", seed: 11 });
+    assert.equal(baby.supportsBody, true);
+    assert.equal(baby.bodyFeatures.earLength, false);
+    assert.equal(baby.bodyFeatures.pawSize, true);
+    assert.equal(baby.bodyDefaults.age, 100);
+    assert.equal(baby.bodyDefaults.fatness, 50);
+
+    const normal = await baby.render({ clip: 325 });
+    const infant = await baby.render({ clip: 325, body: { age: 0, fatness: 20 } });
+    const tallChubby = await baby.render({
+      clip: 325,
+      body: { age: 100, fatness: 100, bodyScale: 145, ballScale: 125, headSize: 125, pawSize: 125, fuzzDelta: 2 },
+    });
+
+    assert.ok(infant.height < normal.height, `Expected infant height (${infant.height}) < normal (${normal.height})`);
+    assert.ok(tallChubby.height > normal.height && tallChubby.width > normal.width,
+      `Expected enlarged chubby baby (${tallChubby.width}x${tallChubby.height}) > normal (${normal.width}x${normal.height})`);
+
+    const doll = await adapter.addToy(41, { toyId: "pink-rag-doll" });
+    assert.equal(Boolean(doll.supportsBody), false);
+  } finally {
+    adapter.dispose();
+  }
+});

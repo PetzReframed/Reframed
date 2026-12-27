@@ -919,17 +919,149 @@ export function createImageWorkspace({ fetch } = {}) {
       enableTransparency,
     });
 
+    const bodyFeatures = Object.freeze({
+      age: true,
+      fatness: true,
+      bodyScale: true,
+      ballScale: true,
+      headSize: true,
+      earLength: true,
+      pawSize: true,
+      bodyLength: true,
+      faceLength: true,
+      legLength: true,
+      zScale: false,
+      fuzzDelta: true,
+    });
+    const bodyDefaults = Object.freeze({
+      age,
+      fatness,
+      bodyScale: 100,
+      ballScale: 100,
+      headSize: 100,
+      earLength: 100,
+      pawSize: 100,
+      bodyLength: 0,
+      faceLength: 0,
+      legLength: 0,
+      zScale: 0,
+      fuzzDelta: 0,
+    });
+
+    const clampBodyInt = (value, min, max, fallback) => {
+      const n = Number(value);
+      return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : fallback;
+    };
+    const normalizeBodyLook = raw => ({
+      age: clampBodyInt(raw?.age, 0, 100, bodyDefaults.age),
+      fatness: clampBodyInt(raw?.fatness, 0, 100, bodyDefaults.fatness),
+      bodyScale: clampBodyInt(raw?.bodyScale, 50, 180, 100),
+      ballScale: clampBodyInt(raw?.ballScale, 50, 175, 100),
+      headSize: clampBodyInt(raw?.headSize, 50, 175, 100),
+      earLength: clampBodyInt(raw?.earLength, 50, 200, 100),
+      pawSize: clampBodyInt(raw?.pawSize, 50, 175, 100),
+      bodyLength: clampBodyInt(raw?.bodyLength, -50, 80, 0),
+      faceLength: clampBodyInt(raw?.faceLength, -40, 60, 0),
+      legLength: clampBodyInt(raw?.legLength, -45, 75, 0),
+      fuzzDelta: clampBodyInt(raw?.fuzzDelta, -4, 6, 0),
+    });
+
+    function applyPetBodyProportions(model, look) {
+      let next = model;
+      if (look.headSize !== 100) {
+        next = {
+          ...next,
+          head: { ...next.head, percent: Math.max(15, Math.round((next.head.percent * look.headSize) / 100)) },
+        };
+      }
+      if (look.earLength !== 100) {
+        next = {
+          ...next,
+          ears: { ...next.ears, percent: Math.max(15, Math.round((next.ears.percent * look.earLength) / 100)) },
+        };
+      }
+      if (look.pawSize !== 100) {
+        next = {
+          ...next,
+          feet: { ...next.feet, percent: Math.max(15, Math.round((next.feet.percent * look.pawSize) / 100)) },
+        };
+      }
+      if (look.bodyLength !== 0 || look.faceLength !== 0) {
+        next = {
+          ...next,
+          extensions: {
+            body: (next.extensions.body + look.bodyLength) | 0,
+            face: (next.extensions.face + look.faceLength) | 0,
+          },
+        };
+      }
+      if (look.legLength !== 0) {
+        next = {
+          ...next,
+          legs: {
+            front: (next.legs.front + look.legLength) | 0,
+            hind: (next.legs.hind + look.legLength) | 0,
+          },
+        };
+      }
+      if (look.fuzzDelta !== 0) {
+        const eyeBalls = new Set(
+          [next.eyes?.left?.ball, next.eyes?.right?.ball, next.eyes?.left?.iris, next.eyes?.right?.iris]
+            .filter(Number.isInteger),
+        );
+        const shiftFuzz = val => Math.max(0, Math.min(12, (val + look.fuzzDelta) | 0));
+        next = {
+          ...next,
+          balls: next.balls.map((ball, idx) => (eyeBalls.has(idx) ? ball : { ...ball, fuzz: shiftFuzz(ball.fuzz) })),
+          lines: next.lines.map(line => ({ ...line, fuzz: shiftFuzz(line.fuzz) })),
+          paintballs: next.paintballs.map(mark => ({ ...mark, fuzz: shiftFuzz(mark.fuzz) })),
+          attachments: {
+            ...next.attachments,
+            balls: next.attachments.balls.map(ball => ({ ...ball, fuzz: shiftFuzz(ball.fuzz) })),
+            lines: next.attachments.lines.map(line => ({ ...line, fuzz: shiftFuzz(line.fuzz) })),
+            paintballs: next.attachments.paintballs.map(mark => ({ ...mark, fuzz: shiftFuzz(mark.fuzz) })),
+          },
+        };
+      }
+      return next;
+    }
+
+    function applyPetBodyScales(model, look) {
+      if (look.bodyScale === 100 && look.ballScale === 100) return model;
+      const pFactor = look.bodyScale / 100;
+      const bFactor = pFactor * (look.ballScale / 100);
+      const scaleVal = (v, factor) => Math.max(10, Math.round(v * factor));
+      const scales = {
+        points: scaleVal(model.scales.points, pFactor),
+        balls: scaleVal(model.scales.balls, bFactor),
+      };
+      const ageScales = model.ageScales
+        ? {
+            ...model.ageScales,
+            adult: { ...scales },
+            juvenile: {
+              points: scaleVal(model.ageScales.juvenile.points, pFactor),
+              balls: scaleVal(model.ageScales.juvenile.balls, bFactor),
+            },
+          }
+        : undefined;
+      return {
+        ...model,
+        scales,
+        ...(ageScales ? { ageScales } : {}),
+      };
+    }
+
     let cachedClipKey = null;
     let cachedClipData = null;
     let cachedLoadedClip = null;
     let cachedLoadedModel = null;
     let missingTextureReported = false;
-    const adjustments = appearance.adjustClothing
-      ? blendAdjustClothing(appearance.adjustClothing.adult, appearance.adjustClothing.juvenile, age)
-      : null;
 
-    async function ensureClip(clip, clothesIds = []) {
-      const key = `${clip}|${clothesIds.join(",")}`;
+    async function ensureClip(clip, clothesIds = [], rawBody = null) {
+      const look = normalizeBodyLook(rawBody);
+      const bodyKey = `${look.age},${look.fatness},${look.bodyScale},${look.ballScale},${look.headSize},${look.earLength},${look.pawSize},${look.bodyLength},${look.faceLength},${look.legLength},${look.fuzzDelta}`;
+      const key = `${clip}|${clothesIds.join(",")}|${bodyKey}`;
       if (cachedClipKey === key && cachedClipData) return cachedClipData;
       if (cachedLoadedClip !== clip || !cachedLoadedModel) {
         cachedLoadedModel = await models.load({ ...appearance, breed, animation: clip });
@@ -951,6 +1083,13 @@ export function createImageWorkspace({ fetch } = {}) {
         });
       }
       const garments = await resolveGarments(clothesIds);
+      const adjustments = appearance.adjustClothing
+        ? blendAdjustClothing(appearance.adjustClothing.adult, appearance.adjustClothing.juvenile, look.age)
+        : null;
+      const hasBodyMods =
+        look.headSize !== 100 || look.earLength !== 100 || look.pawSize !== 100 ||
+        look.bodyLength !== 0 || look.faceLength !== 0 || look.legLength !== 0 ||
+        look.fuzzDelta !== 0 || look.bodyScale !== 100 || look.ballScale !== 100;
       const body = prepareBodyModel({ ...loaded.base, ...loaded.nativePasses() }, {
         attachments: true,
         projections: true,
@@ -963,21 +1102,27 @@ export function createImageWorkspace({ fetch } = {}) {
         sizes: true,
         scales: true,
         ageAnatomy: true,
-        age,
-        fatness,
+        age: look.age,
+        fatness: look.fatness,
         retainUnscaledFrames: true,
         allowInactiveProjections: true,
-        afterAgeAnatomy: garments.length
-          ? model => applyClothingToBody(model, {
-            species,
-            age,
-            garments,
-            adjustments,
-            textureSources,
-            resolveBitmap: resolveGarmentBitmap,
-            originalPalette: palette,
-            enableTransparency,
-          })
+        afterAgeAnatomy: garments.length || hasBodyMods
+          ? model => {
+            let working = applyPetBodyProportions(model, look);
+            if (garments.length) {
+              working = applyClothingToBody(working, {
+                species,
+                age: look.age,
+                garments,
+                adjustments,
+                textureSources,
+                resolveBitmap: resolveGarmentBitmap,
+                originalPalette: palette,
+                enableTransparency,
+              });
+            }
+            return applyPetBodyScales(working, look);
+          }
           : null,
       });
       cachedClipKey = key;
@@ -986,7 +1131,7 @@ export function createImageWorkspace({ fetch } = {}) {
     }
 
     const defaultPreset = CURATED_CLIPS[species][0];
-    await ensureClip(defaultPreset.clip, []);
+    await ensureClip(defaultPreset.clip, [], null);
 
     const session = {
       petId,
@@ -995,6 +1140,9 @@ export function createImageWorkspace({ fetch } = {}) {
       is3d: true,
       supportsHex: true,
       supportsClothes: false,
+      supportsBody: true,
+      bodyFeatures,
+      bodyDefaults,
       equippedClothes: "",
       name: appearance.name,
       species,
@@ -1019,7 +1167,7 @@ export function createImageWorkspace({ fetch } = {}) {
       async render(options) {
         const clip = Number.isInteger(options?.clip) ? options.clip : defaultPreset.clip;
         const clothesIds = Array.isArray(options?.clothes) ? options.clothes : [];
-        const { preparedClip, textureSources } = await ensureClip(clip, clothesIds);
+        const { preparedClip, textureSources } = await ensureClip(clip, clothesIds, options?.body ?? null);
         const rendered = renderPreparedClip({
           preparedClip,
           textureSources,

@@ -79,6 +79,39 @@ const togglePlayAll = byId("toggle-play-all");
 const download = byId("download");
 
 const animationFieldset = byId("animation");
+const bodyLookFieldset = byId("body-look");
+const bodyAgeLabel = byId("body-age-label");
+const bodyAgeInput = byId("body-age");
+const bodyAgeValue = byId("body-age-value");
+const bodyFatnessInput = byId("body-fatness");
+const bodyFatnessValue = byId("body-fatness-value");
+const bodyScaleInput = byId("body-scale");
+const bodyScaleValue = byId("body-scale-value");
+const ballScaleInput = byId("ball-scale");
+const ballScaleValue = byId("ball-scale-value");
+const bodyHeadInput = byId("body-head");
+const bodyHeadValue = byId("body-head-value");
+const bodyEarsLabel = byId("body-ears-label");
+const bodyEarsInput = byId("body-ears");
+const bodyEarsValue = byId("body-ears-value");
+const bodyPawsLabel = byId("body-paws-label");
+const bodyPawsInput = byId("body-paws");
+const bodyPawsValue = byId("body-paws-value");
+const bodyLengthLabel = byId("body-length-label");
+const bodyLengthInput = byId("body-length");
+const bodyLengthValue = byId("body-length-value");
+const bodyFaceLabel = byId("body-face-label");
+const bodyFaceInput = byId("body-face");
+const bodyFaceValue = byId("body-face-value");
+const bodyLegsLabel = byId("body-legs-label");
+const bodyLegsInput = byId("body-legs");
+const bodyLegsValue = byId("body-legs-value");
+const bodyZScaleLabel = byId("body-zscale-label");
+const bodyZScaleInput = byId("body-zscale");
+const bodyZScaleValue = byId("body-zscale-value");
+const bodyFuzzInput = byId("body-fuzz");
+const bodyFuzzValue = byId("body-fuzz-value");
+const resetBodyButton = byId("reset-body");
 const cameraFieldset = byId("camera");
 const presetPicker = byId("preset-picker");
 const allClipsPicker = byId("all-clips-picker");
@@ -1341,11 +1374,80 @@ function syncBabyzClothesControls(entry) {
   babyzClothingSelect.disabled = Boolean(entry.loading);
 }
 
+const DEFAULT_BODY_STATE = Object.freeze({
+  age: 100,
+  fatness: 50,
+  bodyScale: 100,
+  ballScale: 100,
+  headSize: 100,
+  earLength: 100,
+  pawSize: 100,
+  bodyLength: 0,
+  faceLength: 0,
+  legLength: 0,
+  zScale: 0,
+  fuzzDelta: 0,
+});
+
+const BODY_SLIDER_BINDINGS = [
+  [bodyAgeInput, bodyAgeValue, "age", v => String(v)],
+  [bodyFatnessInput, bodyFatnessValue, "fatness", v => String(v)],
+  [bodyScaleInput, bodyScaleValue, "bodyScale", v => `${v}%`],
+  [ballScaleInput, ballScaleValue, "ballScale", v => `${v}%`],
+  [bodyHeadInput, bodyHeadValue, "headSize", v => `${v}%`],
+  [bodyEarsInput, bodyEarsValue, "earLength", v => `${v}%`],
+  [bodyPawsInput, bodyPawsValue, "pawSize", v => `${v}%`],
+  [bodyLengthInput, bodyLengthValue, "bodyLength", v => (v > 0 ? `+${v}` : String(v))],
+  [bodyFaceInput, bodyFaceValue, "faceLength", v => (v > 0 ? `+${v}` : String(v))],
+  [bodyLegsInput, bodyLegsValue, "legLength", v => (v > 0 ? `+${v}` : String(v))],
+  [bodyZScaleInput, bodyZScaleValue, "zScale", v => (v > 0 ? `+${v}` : String(v))],
+  [bodyFuzzInput, bodyFuzzValue, "fuzzDelta", v => (v > 0 ? `+${v}` : String(v))],
+];
+
+function entryBodyDefaults(entry) {
+  return { ...DEFAULT_BODY_STATE, ...(entry?.sessionInfo?.bodyDefaults ?? {}) };
+}
+
+function isBodyAtDefaults(entry) {
+  if (!entry?.sessionInfo?.supportsBody) return true;
+  const defaults = entryBodyDefaults(entry);
+  const current = entry.body ?? defaults;
+  return Object.keys(DEFAULT_BODY_STATE).every(key => (current[key] ?? defaults[key]) === defaults[key]);
+}
+
+function setRowVisible(elements, visible) {
+  for (const el of elements) el.hidden = !visible;
+}
+
+function syncBodyControls(entry) {
+  const supportsBody = Boolean(entry?.sessionInfo?.supportsBody);
+  bodyLookFieldset.disabled = !supportsBody;
+  const features = entry?.sessionInfo?.bodyFeatures ?? null;
+  const game = entry?.sessionInfo?.game ?? "petz";
+  setRowVisible([bodyAgeLabel, bodyAgeInput, bodyAgeValue], !features || features.age !== false);
+  setRowVisible([bodyEarsLabel, bodyEarsInput, bodyEarsValue], !features || features.earLength !== false);
+  setRowVisible([bodyLengthLabel, bodyLengthInput, bodyLengthValue], !features || features.bodyLength !== false);
+  setRowVisible([bodyFaceLabel, bodyFaceInput, bodyFaceValue], !features || features.faceLength !== false);
+  setRowVisible([bodyLegsLabel, bodyLegsInput, bodyLegsValue], !features || features.legLength !== false);
+  setRowVisible([bodyZScaleLabel, bodyZScaleInput, bodyZScaleValue], Boolean(features?.zScale));
+  bodyPawsLabel.textContent = game === "babyz" ? "Feet" : "Paws";
+
+  const defaults = entryBodyDefaults(entry);
+  const body = entry?.body ?? defaults;
+  for (const [input, output, key, fmt] of BODY_SLIDER_BINDINGS) {
+    const val = body[key] ?? defaults[key];
+    input.value = String(val);
+    output.textContent = fmt(val);
+  }
+  resetBodyButton.disabled = !supportsBody || isBodyAtDefaults(entry);
+}
+
 function syncControlsFromActivePet() {
   const entry = activePet();
   syncHexControls(entry);
   syncClothesUi();
   syncBabyzClothesControls(entry);
+  syncBodyControls(entry);
   if (!entry || !entry.sessionInfo) {
     animationFieldset.disabled = true;
     cameraFieldset.disabled = true;
@@ -1419,6 +1521,7 @@ function renderOptionsFor(entry) {
   const clipCfg = activeClipConfig(entry);
   if (!clipCfg) return null;
   const is3d = entry.sessionInfo?.is3d !== false;
+  const supportsBody = Boolean(entry.sessionInfo?.supportsBody);
   return {
     clip: clipCfg.clip,
     start: clipCfg.start,
@@ -1432,6 +1535,7 @@ function renderOptionsFor(entry) {
     blink: is3d ? entry.anim.blink : false,
     inPlace: is3d ? entry.anim.inPlace : false,
     clothes: [...(entry.clothes ?? [])],
+    ...(supportsBody && entry.body ? { body: { ...entry.body } } : {}),
   };
 }
 
@@ -1671,6 +1775,10 @@ function ensureWorker() {
       entry.error = null;
       if (data.supportsClothes) {
         entry.clothesSlug = data.equippedClothes ?? entry.clothesSlug ?? "";
+      }
+      if (data.supportsBody && !entry.bodyInitialized) {
+        entry.body = { ...DEFAULT_BODY_STATE, ...(data.bodyDefaults ?? {}) };
+        entry.bodyInitialized = true;
       }
       if (data.name?.trim()) entry.name = data.name.trim();
       if (!entry.anim.presetId) {
@@ -1957,6 +2065,8 @@ function createSceneEntry({ file = null, catalogSpec = null, sourceName = "", na
     error: null,
     render: null,
     hex: { breed: null, palette: null, textures: [], texturedIrises: false, enableTransparency: false },
+    bodyInitialized: false,
+    body: { ...DEFAULT_BODY_STATE },
     anim: {
       clipMode: "preset",
       presetId: null,
@@ -2501,6 +2611,29 @@ resetHex.onclick = () => {
   breedInput.value = paletteInput.value = texturesInput.value = "";
   syncHexControls(entry);
   rebuildPet(entry);
+};
+
+for (const [input, output, key, fmt] of BODY_SLIDER_BINDINGS) {
+  const updateBodyField = debounceMs => {
+    const entry = activePet();
+    if (!entry?.sessionInfo?.supportsBody) return;
+    const val = Number(input.value);
+    entry.body[key] = val;
+    entry.bodyInitialized = true;
+    output.textContent = fmt(val);
+    resetBodyButton.disabled = isBodyAtDefaults(entry);
+    requestPetRender(entry, debounceMs);
+  };
+  input.oninput = () => updateBodyField(120);
+  input.onchange = () => updateBodyField(0);
+}
+resetBodyButton.onclick = () => {
+  const entry = activePet();
+  if (!entry?.sessionInfo?.supportsBody) return;
+  entry.body = entryBodyDefaults(entry);
+  entry.bodyInitialized = true;
+  syncBodyControls(entry);
+  requestPetRender(entry, 0);
 };
 
 for (const radio of document.querySelectorAll('input[name="clipMode"]')) {

@@ -48,6 +48,9 @@ const SAVE_MODULE_SIZE = 64;
 const FILMSTRIP_TRANSPARENT = 253;
 const TILE_SIDE = 256;
 const WHITE_DIAPER = "White Diaper";
+const BABYZ_FOOT_BALLS = new Set([
+  47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 88, 89, 90, 91, 92, 93, 98, 99, 100, 101, 119,
+]);
 
 const LNZ_COLOR_ALIASES = Object.freeze({ 0: 244, 255: 245, 8: 248, 9: 7 });
 
@@ -1003,6 +1006,96 @@ function attachedRecord(records, place) {
   ];
 }
 
+function applyBabyBodyLook(baseDressed, look) {
+  let form = applyBodyFatness(baseDressed, look.fatness);
+  const ageRatio = look.age < 100 ? 0.72 + 0.28 * (look.age / 100) : 1;
+  const ageHeadBoost = look.age < 100 ? 1 + 0.16 * (1 - look.age / 100) : 1;
+  const pFactor = ageRatio * (look.bodyScale / 100);
+  const bFactor = pFactor * (look.ballScale / 100);
+  const headRatio = (look.headSize / 100) * ageHeadBoost;
+  const pawRatio = look.pawSize / 100;
+
+  if (Math.abs(pFactor - 1) < 1e-4 && Math.abs(bFactor - 1) < 1e-4 &&
+      Math.abs(headRatio - 1) < 1e-4 && Math.abs(pawRatio - 1) < 1e-4 &&
+      look.fuzzDelta === 0) {
+    return form;
+  }
+
+  const headSet = new Set(form.head?.balls ?? []);
+  const eyeSet = new Set((form.eyes ?? []).flatMap(e => [e.eye, e.iris]).filter(Number.isInteger));
+  const balls = form.balls.map(b => ({ ...b }));
+  const grown = { ...(form.grown ?? {}) };
+
+  if (Math.abs(headRatio - 1) >= 1e-4) {
+    for (const idx of headSet) {
+      if (idx >= 0 && idx < balls.length && balls[idx].sizeReference === undefined) {
+        const nextD = Math.max(1, Math.round(balls[idx].diameter * headRatio));
+        grown[idx] = (grown[idx] ?? 0) + (nextD - balls[idx].diameter);
+        balls[idx].diameter = nextD;
+      }
+    }
+  }
+  if (Math.abs(pawRatio - 1) >= 1e-4) {
+    for (const idx of BABYZ_FOOT_BALLS) {
+      if (idx >= 0 && idx < balls.length && balls[idx].sizeReference === undefined) {
+        const nextD = Math.max(1, Math.round(balls[idx].diameter * pawRatio));
+        grown[idx] = (grown[idx] ?? 0) + (nextD - balls[idx].diameter);
+        balls[idx].diameter = nextD;
+      }
+    }
+  }
+
+  let lines = form.lines;
+  let paintBalls = form.paintBalls;
+  if (look.fuzzDelta !== 0) {
+    const shiftFuzz = val => Math.max(0, Math.min(12, Math.round((val ?? 0) + look.fuzzDelta)));
+    for (let i = 0; i < balls.length; i++) {
+      if (!eyeSet.has(i)) balls[i].fuzz = shiftFuzz(balls[i].fuzz);
+    }
+    if (Array.isArray(lines)) {
+      lines = lines.map(line => ({ ...line, fuzz: shiftFuzz(line.fuzz) }));
+    }
+    if (Array.isArray(paintBalls)) {
+      paintBalls = paintBalls.map(mark => ({ ...mark, fuzz: shiftFuzz(mark.fuzz) }));
+    }
+  }
+
+  let attached = form.attached;
+  if (Math.abs(headRatio - 1) >= 1e-4 && attached) {
+    const nextAttached = Array.isArray(attached) ? attached.slice() : { ...attached };
+    for (const key of Object.keys(nextAttached)) {
+      const idx = Number(key);
+      const place = nextAttached[key];
+      if (!place) continue;
+      if (headSet.has(idx) || headSet.has(place[0])) {
+        nextAttached[key] = [
+          place[0],
+          Math.round(place[1] * headRatio),
+          Math.round(place[2] * headRatio),
+          Math.round(place[3] * headRatio),
+        ];
+      }
+    }
+    attached = nextAttached;
+  }
+
+  const scales = {
+    points: Math.max(10, Math.round(form.scales.points * pFactor)),
+    balls: Math.max(10, Math.round(form.scales.balls * bFactor)),
+  };
+
+  return {
+    ...form,
+    balls,
+    grown,
+    lines,
+    paintBalls,
+    attached,
+    scales,
+    ...(Math.abs(headRatio - 1) >= 1e-4 ? { headRatio, headBallSet: headSet } : {}),
+  };
+}
+
 function buildBabyFrameModel(form, globalFrame, {
   yaw = 0,
   roll = 0,
@@ -1022,6 +1115,22 @@ function buildBabyFrameModel(form, globalFrame, {
       short(rec[2] + dz),
       rec[3], rec[4], rec[5],
     ]);
+  }
+  if (form.headRatio && form.headBallSet?.size && form.head?.neck !== undefined) {
+    const neck = form.head.neck;
+    const pivot = baseRecords[neck];
+    if (pivot) {
+      const ratio = form.headRatio;
+      baseRecords = baseRecords.map((rec, idx) => {
+        if (!rec || idx === neck || !form.headBallSet.has(idx)) return rec;
+        return [
+          short(pivot[0] + Math.round((rec[0] - pivot[0]) * ratio)),
+          short(pivot[1] + Math.round((rec[1] - pivot[1]) * ratio)),
+          short(pivot[2] + Math.round((rec[2] - pivot[2]) * ratio)),
+          rec[3], rec[4], rec[5],
+        ];
+      });
+    }
   }
   const balls = entry.diameters
     ? form.balls.map((ball, index) => ({
@@ -1672,8 +1781,63 @@ export function createBabyzAdapter({ fetch = globalThis.fetch, unpack } = {}) {
       }
     }
 
+    const initialFatness = Number.isFinite(fatness) ? Math.max(0, Math.min(100, Math.round(fatness))) : 50;
+    const bodyFeatures = Object.freeze({
+      age: true,
+      fatness: true,
+      bodyScale: true,
+      ballScale: true,
+      headSize: true,
+      earLength: false,
+      pawSize: true,
+      bodyLength: false,
+      faceLength: false,
+      legLength: false,
+      zScale: false,
+      fuzzDelta: true,
+    });
+    const bodyDefaults = Object.freeze({
+      age: 100,
+      fatness: initialFatness,
+      bodyScale: 100,
+      ballScale: 100,
+      headSize: 100,
+      earLength: 100,
+      pawSize: 100,
+      bodyLength: 0,
+      faceLength: 0,
+      legLength: 0,
+      zScale: 0,
+      fuzzDelta: 0,
+    });
+
+    let dressedUnfat = baseForm;
     let dressed = baseForm;
     let activeSlug = "";
+    let cachedBodyKey = "";
+    let cachedBodyForm = null;
+
+    const clampBodyInt = (value, min, max, fallback) => {
+      const n = Number(value);
+      return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : fallback;
+    };
+
+    function resolveDressedForBody(rawBody) {
+      const look = {
+        age: clampBodyInt(rawBody?.age, 0, 100, bodyDefaults.age),
+        fatness: clampBodyInt(rawBody?.fatness, 0, 100, bodyDefaults.fatness),
+        bodyScale: clampBodyInt(rawBody?.bodyScale, 50, 180, 100),
+        ballScale: clampBodyInt(rawBody?.ballScale, 50, 175, 100),
+        headSize: clampBodyInt(rawBody?.headSize, 50, 175, 100),
+        pawSize: clampBodyInt(rawBody?.pawSize, 50, 175, 100),
+        fuzzDelta: clampBodyInt(rawBody?.fuzzDelta, -4, 6, 0),
+      };
+      const key = `${activeSlug}|${look.age},${look.fatness},${look.bodyScale},${look.ballScale},${look.headSize},${look.pawSize},${look.fuzzDelta}`;
+      if (cachedBodyKey === key && cachedBodyForm) return cachedBodyForm;
+      cachedBodyKey = key;
+      cachedBodyForm = applyBabyBodyLook(dressedUnfat, look);
+      return cachedBodyForm;
+    }
 
     async function applyClothesSelection(slug) {
       const normalized = typeof slug === "string" ? slug.trim() : "";
@@ -1685,8 +1849,11 @@ export function createBabyzAdapter({ fetch = globalThis.fetch, unpack } = {}) {
       }
 
       if (Object.keys(loadedGarments).length === 0) {
-        dressed = applyBodyFatness(baseForm, fatness);
+        dressedUnfat = baseForm;
         activeSlug = selectedEntry ? selectedEntry.slug : "";
+        cachedBodyKey = "";
+        cachedBodyForm = null;
+        dressed = resolveDressedForBody(null);
         return;
       }
 
@@ -1723,8 +1890,11 @@ export function createBabyzAdapter({ fetch = globalThis.fetch, unpack } = {}) {
           worn: wardrobe.state().worn,
         },
       };
-      dressed = applyBodyFatness(mods.dressedForm(withClothing), fatness);
+      dressedUnfat = mods.dressedForm(withClothing);
       activeSlug = selectedEntry ? selectedEntry.slug : "";
+      cachedBodyKey = "";
+      cachedBodyForm = null;
+      dressed = resolveDressedForBody(null);
     }
 
     await applyClothesSelection(clothesSlug);
@@ -1749,6 +1919,9 @@ export function createBabyzAdapter({ fetch = globalThis.fetch, unpack } = {}) {
       is3d: true,
       supportsHex: false,
       supportsClothes: true,
+      supportsBody: true,
+      bodyFeatures,
+      bodyDefaults,
       equippedClothes: activeSlug,
       name,
       species: "babyz",
@@ -1769,6 +1942,7 @@ export function createBabyzAdapter({ fetch = globalThis.fetch, unpack } = {}) {
         return session.equippedClothes;
       },
       async render(options = {}) {
+        const activeForm = resolveDressedForBody(options.body ?? null);
         const clip = Number.isInteger(options.clip) ? options.clip : presets[0].clip;
         if (clip < 0 || clip >= anim.directory.groupCount || !anim.directory.groups[clip]?.count) {
           throw RangeError(`Babyz has no animation clip ${clip}.`);
@@ -1819,21 +1993,21 @@ export function createBabyzAdapter({ fetch = globalThis.fetch, unpack } = {}) {
         const lidFrames = blink && expression !== "closed" && schedule.steps.length >= 6
           ? buildBlinkFrames(baseLids, schedule.steps.length)
           : null;
-        const headTurn = isPortrait && dressed.head ? headShot.headRotation : null;
+        const headTurn = isPortrait && activeForm.head ? headShot.headRotation : null;
         const gazeFn = isPortrait && headShot.gaze
           ? from => [from[0] + headShot.gaze.x, from[1] + headShot.gaze.y]
           : null;
         const lookAtUser = isPortrait && !headShot.gaze;
 
-        const anchorA = dressed.baseBallCount > 4 ? 4 : 0;
-        const anchorB = dressed.baseBallCount > 10 ? 10 : anchorA;
+        const anchorA = activeForm.baseBallCount > 4 ? 4 : 0;
+        const anchorB = activeForm.baseBallCount > 10 ? 10 : anchorA;
         const travelOffsets = new Map();
         if (inPlace) {
           let originX = null;
           let originZ = null;
           for (let local = schedule.start; local < schedule.end; local++) {
             const globalFrame = group.first + local;
-            const rec = dressed.frames[globalFrame].frame;
+            const rec = activeForm.frames[globalFrame].frame;
             const cx = (rec[anchorA][0] + rec[anchorB][0]) / 2;
             const cz = (rec[anchorA][2] + rec[anchorB][2]) / 2;
             if (originX === null) {
@@ -1844,11 +2018,11 @@ export function createBabyzAdapter({ fetch = globalThis.fetch, unpack } = {}) {
           }
         }
 
-        let depthOrder = babyDepthOrder(dressed);
+        let depthOrder = babyDepthOrder(activeForm);
         const shots = schedule.steps.map((step, index) => {
           const globalFrame = group.first + step.frame;
           const lids = lidFrames ? lidFrames[index] : baseLids;
-          const provisional = buildBabyFrameModel(dressed, globalFrame, {
+          const provisional = buildBabyFrameModel(activeForm, globalFrame, {
             yaw: step.yaw,
             roll: step.roll,
             headTurn,
@@ -1862,7 +2036,7 @@ export function createBabyzAdapter({ fetch = globalThis.fetch, unpack } = {}) {
           const rendered = mods.drawModelSurfaces(frameModel, {
             depthOrder,
             lids,
-            lidColors: dressed.lidColors ?? null,
+            lidColors: activeForm.lidColors ?? null,
             lookAtUser,
             gaze: gazeFn,
           });
