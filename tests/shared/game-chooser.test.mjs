@@ -122,6 +122,37 @@ test('a link preview of the chooser is the site\'s: its own title and descriptio
  assert.ok(own.includes('<meta property="og:site_name" content="Reframed">'));
 });
 
+test('every public game, tool and diagnostics page carries a 12-tag link preview and a 512x512 PNG icon',()=>{
+ const pages=[
+  ['games/index.html','Reframed','/icons/icon-512.png','#f2c230'],
+  ['petz/index.html','Petz Reframed','/icons/icon-512.png','#f2c230'],
+  ['oddballz/index.html','Oddballz Reframed','/oddballz/icons/icon-512.png','#0c4a4d'],
+  ['petz/player/index.html','Petz Player','/petz/player/icon-512.png','#0055e6'],
+  ['petz/image/index.html','Image Maker','/petz/image/icon-512.png','#0055e6'],
+  ['petz/diagnostics.html','Browser Diagnostics','/icons/icon-512.png','#f2c230']
+ ];
+ for(const [file,title,image,color] of pages){
+  const source=read(file);
+  const meta=Object.fromEntries(tags(source).filter(e=>e.tag==='meta'&&(e.attributes.property||e.attributes.name)).map(e=>[e.attributes.property??e.attributes.name,e.attributes.content]));
+  assert.equal(meta['og:type'],'website',file);
+  assert.equal(meta['og:site_name'],'Reframed',file);
+  assert.equal(meta['og:title'],title,file);
+  assert.ok(meta.description&&meta.description.length>=40,file);
+  assert.equal(meta['og:description'],meta.description,file);
+  assert.equal(meta['og:image'],image,file);
+  assert.equal(meta['og:image:type'],'image/png',file);
+  assert.equal(meta['og:image:width'],'512',file);
+  assert.equal(meta['og:image:height'],'512',file);
+  assert.ok(meta['og:image:alt']&&meta['og:image:alt'].length>=10,file);
+  assert.equal(meta['twitter:card'],'summary',file);
+  assert.equal(meta['theme-color'],color,file);
+  const png=fs.readFileSync(new URL('../../web'+image,import.meta.url));
+  assert.deepEqual([...png.subarray(0,8)],[0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a],image);
+  assert.equal(png.readUInt32BE(16),512,image);
+  assert.equal(png.readUInt32BE(20),512,image);
+ }
+});
+
 test('the texts come from the catalogue, and the page already carries the same English',()=>{
  const doc=page(),before=doc.querySelectorAll('[data-i18n]').map(e=>[e.dataset.i18n,e.textContent]);
  assert.deepEqual(before.filter(([key])=>key==='chooser.title'),[['chooser.title','Choose a game']]);

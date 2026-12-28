@@ -528,7 +528,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
             return None
 
         def entry_page(self, raw: bytes) -> bytes:
-            # index.html (and the chooser's page and Oddballz's) as it is sent: with PETZ_PUBLIC_URL its link-preview tags carry full addresses.
+            # A public page as it is sent: with PETZ_PUBLIC_URL its link-preview tags carry full addresses.
             path = urlsplit(self.path).path
             page = with_public_url(raw, public_url, path)
             if babyz_routes and chooser and path == GAMES_PAGE:
@@ -537,7 +537,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
 
         def send_file(self, path: Path, content_type: str) -> None:
             body = path.read_bytes()
-            self.send_data(200, self.entry_page(body) if urlsplit(self.path).path in (PETZ_PAGE, GAMES_PAGE, ODDBALLZ_PAGE) else body, content_type)
+            self.send_data(200, self.entry_page(body) if urlsplit(self.path).path in PUBLIC_PAGES else body, content_type)
 
         def send_backyard_ant_model(self, path: Path, body: bytes) -> None:
             self.send_data(200, body, 'application/json')
@@ -894,6 +894,9 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                     return
                 if parsed.path in babyz_routes:
                     body, content_type, _, _ = babyz_routes[parsed.path]
+                    if parsed.path == BABYZ_PAGE:
+                        self.send_data(200, self.entry_page(body), content_type)
+                        return
                     part = requested_part(self.headers.get("Range"), len(body)) if content_type.startswith("audio/") else None
                     if part is None:
                         self.send_data(200, body, content_type)
