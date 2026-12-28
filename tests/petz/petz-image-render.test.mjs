@@ -1380,3 +1380,57 @@ test("workspace custom texture pool registers multiple BMPs case-insensitively a
     ws.dispose();
   }
 });
+
+test("Image Maker supports much larger actor, background, BMP, PNG, and JPEG XL pixel limits", async () => {
+  assert.equal(IMAGE_LIMITS.maxSide, 8192);
+  assert.equal(IMAGE_LIMITS.pixelBudget, 128_000_000);
+  assert.equal(IMAGE_LIMITS.maxScaledSide, 16384);
+  assert.equal(IMAGE_LIMITS.maxOutputPixels, 67_108_864);
+  assert.equal(IMAGE_LIMITS.maxBackgroundSide, 8192);
+  assert.equal(IMAGE_LIMITS.maxBackgroundBytes, 64 * 1024 * 1024);
+  assert.equal(IMAGE_LIMITS.maxToyBytes, 64 * 1024 * 1024);
+  assert.equal(IMAGE_LIMITS.maxJxlSide, 4096);
+  assert.equal(IMAGE_LIMITS.maxJxlPixels, 4_194_304);
+
+  // 4K and 8K backgrounds pass fitBackgroundSize without forced downscaling; larger ones scale to 8192.
+  assert.deepEqual(fitBackgroundSize(3840, 2160), { width: 3840, height: 2160, scaled: false });
+  assert.deepEqual(fitBackgroundSize(7680, 4320), { width: 7680, height: 4320, scaled: false });
+  assert.deepEqual(fitBackgroundSize(16384, 8192), { width: 8192, height: 4096, scaled: true });
+
+  // decodeBmpRgba decodes wide BMPs beyond the old 2048 px cap.
+  const wideW = 3000;
+  const wideH = 2;
+  const stride = (wideW + 3) & ~3;
+  const dataOffset = 14 + 40 + 1024;
+  const bmp = new Uint8Array(dataOffset + stride * wideH);
+  const view = new DataView(bmp.buffer);
+  bmp[0] = 0x42; bmp[1] = 0x4d;
+  view.setUint32(2, bmp.length, true);
+  view.setUint32(10, dataOffset, true);
+  view.setUint32(14, 40, true);
+  view.setInt32(18, wideW, true);
+  view.setInt32(22, wideH, true);
+  view.setUint16(26, 1, true);
+  view.setUint16(28, 8, true);
+  view.setUint32(46, 256, true);
+  bmp[54 + 5 * 4] = 0x10; bmp[54 + 5 * 4 + 1] = 0x80; bmp[54 + 5 * 4 + 2] = 0xe0;
+  bmp[dataOffset + stride + 2999] = 5;
+  const decoded = decodeBmpRgba(bmp);
+  assert.equal(decoded.width, wideW);
+  assert.equal(decoded.height, wideH);
+  assert.deepEqual([...decoded.rgba.slice(2999 * 4, 2999 * 4 + 4)], [0xe0, 0x80, 0x10, 255]);
+
+  // Large RGBA PNG (> 1 MP) encodes cleanly and converts to lossless JPEG XL when maxPixels allows up to 4 MP.
+  const jxlW = 1200;
+  const jxlH = 1000;
+  const rgba = new Uint8ClampedArray(jxlW * jxlH * 4);
+  for (let i = 0; i < rgba.length; i += 4) {
+    rgba[i] = 40; rgba[i + 1] = 120; rgba[i + 2] = 200; rgba[i + 3] = 255;
+  }
+  const png = encodePhotoRgbaPng(jxlW, jxlH, rgba, { preserveAlpha: true, maxBytes: IMAGE_LIMITS.maxPngBytes });
+  validateEncodedPhoto(png, "png");
+  await loadBrowserPictureJxl({ encoder: true });
+  const jxl = await browserPictureJxlPhotoTurns(png, { maxPixels: IMAGE_LIMITS.maxJxlPixels });
+  assert.ok(jxl.jxl instanceof Uint8Array && browserPictureJxlFile(jxl.jxl));
+  assert.equal(jxl.alpha, false);
+});

@@ -97,7 +97,8 @@ export function decodeBmpRgba(bytes) {
   const compression = view.getUint32(base + 16, true);
   const used = view.getUint32(base + 32, true);
   if (headerSize < 40 || planes !== 1 || compression !== 0 || (bits !== 8 && bits !== 24) ||
-      width < 1 || width > 2048 || height < 1 || height > 2048) {
+      width < 1 || width > GIF_LIMITS.maxSide || height < 1 || height > GIF_LIMITS.maxSide ||
+      width * height > GIF_LIMITS.maxOutputPixels) {
     throw Error("Unsupported bitmap format.");
   }
   const paletteCount = bits === 8 ? (used || 256) : 0;
@@ -556,6 +557,9 @@ export function renderPreparedClip({
     const drawOnce = margin => {
       const canvasW = Math.ceil(bounds.right - bounds.left) + margin * 2;
       const canvasH = Math.ceil(bounds.bottom - bounds.top) + margin * 2;
+      if (canvasW * canvasH > pixelBudget) {
+        throw Object.assign(RangeError("This pet draws too many pixels in one frame."), { code: "limits" });
+      }
       const tx = margin - bounds.left;
       const ty = margin - bounds.top;
       const buffer = new GifPixels(canvasW, canvasH, pixelBudget);
@@ -594,7 +598,7 @@ export function renderPreparedClip({
       const box = opaqueBounds(buffer.data, canvasW, canvasH);
       if (!box) throw Error("This animation frame drew no pixels.");
       const clipped = box.left === 0 || box.top === 0 || box.right === canvasW || box.bottom === canvasH;
-      if (clipped && margin < 256) return drawOnce(256);
+      if (clipped && margin < 512) return drawOnce(margin < 256 ? 256 : 512);
       return {
         width: box.right - box.left,
         height: box.bottom - box.top,

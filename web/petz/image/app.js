@@ -663,6 +663,21 @@ function drawSceneFrame(index) {
   }
   const total = Math.max(1, sceneMetrics.frameCount);
   frameIndex = ((index % total) + total) % total;
+  if (
+    sceneMetrics.width > IMAGE_LIMITS.maxScaledSide ||
+    sceneMetrics.height > IMAGE_LIMITS.maxScaledSide ||
+    sceneMetrics.width * sceneMetrics.height > IMAGE_LIMITS.maxOutputPixels
+  ) {
+    stopPlayback();
+    lastHitBoxes = [];
+    canvas.hidden = true;
+    playback.hidden = true;
+    showMessage(
+      `Scene canvas (${sceneMetrics.width} × ${sceneMetrics.height} px) exceeds the preview limit. Shrink or move items closer together.`,
+      true,
+    );
+    return;
+  }
   const layers = sceneLayers();
   if (!previewImageData || previewImageData.width !== sceneMetrics.width || previewImageData.height !== sceneMetrics.height) {
     previewBuffer = new Uint8ClampedArray(sceneMetrics.width * sceneMetrics.height * 4);
@@ -785,25 +800,47 @@ function updateDimensionsAndScale() {
   canvas.style.width = outW + "px";
   canvas.style.removeProperty("height");
 
+  const outPixels = outW * outH;
   const tooLargeSide = outW > IMAGE_LIMITS.maxScaledSide || outH > IMAGE_LIMITS.maxScaledSide;
-  const tooLargeJxl = fmt === "jxl" && outW * outH > IMAGE_LIMITS.maxJxlPixels;
+  const tooLargePixels = outPixels > IMAGE_LIMITS.maxOutputPixels;
+  const tooLargeJxl = fmt === "jxl" && (
+    outW > IMAGE_LIMITS.maxJxlSide ||
+    outH > IMAGE_LIMITS.maxJxlSide ||
+    outPixels > IMAGE_LIMITS.maxJxlPixels
+  );
   const mode = backgroundSelect.value;
   const bgMissing = (mode === "image" && !bgImage) ||
     (mode === "tile" && !activeWallpaper()) ||
     (mode === "playscene" && !activePlayscene);
-  download.disabled = encoding || anyUpdating || tooLargeSide || tooLargeJxl || bgMissing;
+  download.disabled = encoding || anyUpdating || tooLargeSide || tooLargePixels || tooLargeJxl || bgMissing;
   if (tooLargeJxl) {
-    exportStatus.textContent = `At ${scale}×, JPEG XL is limited to 1 MP (1024 × 1024). Choose a smaller scale or PNG.`;
+    const maxJxlMp = Math.round(IMAGE_LIMITS.maxJxlPixels / 1_048_576);
+    exportStatus.textContent = scale > 1
+      ? `At ${scale}×, JPEG XL is limited to ${maxJxlMp} MP (up to ${IMAGE_LIMITS.maxJxlSide} px per side). Choose a smaller scale or PNG.`
+      : `JPEG XL is limited to ${maxJxlMp} MP (up to ${IMAGE_LIMITS.maxJxlSide} px per side). Choose PNG or shrink items.`;
     exportStatus.classList.add("error");
   } else if (tooLargeSide) {
-    exportStatus.textContent = `At ${scale}×, this image exceeds ${IMAGE_LIMITS.maxScaledSide} px. Choose a smaller scale.`;
+    exportStatus.textContent = scale > 1
+      ? `At ${scale}×, this image exceeds ${IMAGE_LIMITS.maxScaledSide} px. Choose a smaller scale.`
+      : `This image exceeds ${IMAGE_LIMITS.maxScaledSide} px on a side. Shrink or move items closer together.`;
+    exportStatus.classList.add("error");
+  } else if (tooLargePixels) {
+    const maxMp = Math.round(IMAGE_LIMITS.maxOutputPixels / 1_048_576);
+    exportStatus.textContent = scale > 1
+      ? `At ${scale}×, this image exceeds ${maxMp} MP. Choose a smaller scale.`
+      : `This image exceeds ${maxMp} MP. Shrink or move items closer together.`;
     exportStatus.classList.add("error");
   } else if (mode === "image" && !bgImage) {
     exportStatus.textContent = "Choose a picture or switch Background to another option.";
     exportStatus.classList.remove("error");
   } else if (!encoding) {
     exportStatus.classList.remove("error");
-    if (exportStatus.textContent.startsWith("At ") || exportStatus.textContent.startsWith("Choose a picture")) {
+    if (
+      exportStatus.textContent.startsWith("At ") ||
+      exportStatus.textContent.startsWith("This image exceeds") ||
+      exportStatus.textContent.startsWith("JPEG XL is limited") ||
+      exportStatus.textContent.startsWith("Choose a picture")
+    ) {
       exportStatus.textContent = "";
     }
   }
@@ -2021,8 +2058,8 @@ function syncPlacementControls() {
       petYInput.min = "0";
       petYInput.max = String(backdrop.height + Math.round((entry.render.height * sy) / 2));
     } else {
-      const xBound = Math.max(400, Math.abs(Math.round(entry.placement.x)) + 100);
-      const yBound = Math.max(250, Math.abs(Math.round(entry.placement.y)) + 100);
+      const xBound = Math.max(400, Math.round(entry.render.width * sx), Math.abs(Math.round(entry.placement.x)) + 100);
+      const yBound = Math.max(250, Math.round(entry.render.height * sy), Math.abs(Math.round(entry.placement.y)) + 100);
       petXInput.min = String(-xBound);
       petXInput.max = String(xBound);
       petYInput.min = String(-yBound);
@@ -3180,9 +3217,11 @@ function rebuildPet(entry) {
   } else if (!entry.file.size) {
     entry.loading = false;
     entry.error = "This file is empty. Choose another file.";
-  } else if (entry.file.size > PET_INSPECTION_MAX_BYTES) {
+  } else if (entry.file.size > (/\.toy$/i.test(entry.file.name) ? IMAGE_LIMITS.maxToyBytes : PET_INSPECTION_MAX_BYTES)) {
     entry.loading = false;
-    entry.error = "Choose a file no larger than 16 MB.";
+    entry.error = /\.toy$/i.test(entry.file.name)
+      ? "Choose a .toy file no larger than 64 MB."
+      : "Choose a file no larger than 16 MB.";
   } else {
     entry.loadTimer = setTimeout(() => sendPetToWorker(entry), 60);
   }
@@ -3737,7 +3776,7 @@ function addCatalogActorFromUi() {
 
 async function decodeUploadedImage(file) {
   if (!file.size || file.size > IMAGE_LIMITS.maxBackgroundBytes) {
-    throw RangeError("Choose an image no larger than 16 MB.");
+    throw RangeError("Choose an image no larger than 64 MB.");
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
   let sourceWidth, sourceHeight, sourceRgba = null, bitmap = null;
@@ -5442,7 +5481,10 @@ download.onclick = async () => {
         outputScale: sceneMetrics.exportScale,
       });
       embedPixelWatermarkRgba(comp.rgba, comp.width, comp.height);
-      const rawPng = encodePhotoRgbaPng(comp.width, comp.height, comp.rgba, { preserveAlpha: true });
+      const rawPng = encodePhotoRgbaPng(comp.width, comp.height, comp.rgba, {
+        preserveAlpha: true,
+        maxBytes: IMAGE_LIMITS.maxPngBytes,
+      });
       const meta = {
         width: comp.width,
         height: comp.height,
@@ -5460,12 +5502,15 @@ download.onclick = async () => {
         exportStatus.textContent = `Saved ${filename} (${sizeText})`;
         result.textContent = sizeText;
       } else {
-        const made = await browserPictureKeeper().photo(rawPng);
+        const made = await browserPictureKeeper().photo(rawPng, { maxPixels: IMAGE_LIMITS.maxJxlPixels });
         if (currentEncode !== encodeId) return;
         if (!made?.file) {
+          const maxJxlMp = Math.round(IMAGE_LIMITS.maxJxlPixels / 1_048_576);
           throw Error(made?.reason === "dimensions"
-            ? "Image exceeds the 1 MP JPEG XL limit. Choose a smaller scale or PNG."
-            : "Couldn’t encode JPEG XL. Try again or download PNG.");
+            ? `Image exceeds the ${maxJxlMp} MP (${IMAGE_LIMITS.maxJxlSide} px per side) JPEG XL limit. Choose a smaller scale or PNG.`
+            : made?.reason === "size"
+              ? "Image exceeds the 16 MB JPEG XL file size limit. Choose a smaller scale or PNG."
+              : "Couldn’t encode JPEG XL. Try again or download PNG.");
         }
         const jxlBytes = attachJxlProvenance(made.file, { ...meta, format: PROVENANCE_FORMAT.jxl });
         const filename = `${exportStem()}.jxl`;
