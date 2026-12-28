@@ -34,6 +34,7 @@ import {
   decodeBmpRgba,
   opaqueBounds,
 } from "./render.js";
+import { animationClipLabel } from "./clip-names.js";
 
 const SAVE_HEADER_SIZE = 0x435;
 const SAVE_MAGIC = 0x0acb0002;
@@ -1448,17 +1449,18 @@ function buildBabyPresets(directory) {
   return Object.freeze(fallback);
 }
 
-function build3dToyPresets(directory, restingClip) {
+function build3dToyPresets(directory, restingClip, modelName = "") {
   const firstClip = restingClip < directory.groupCount && directory.groups[restingClip]?.count > 0
     ? restingClip
     : 0;
-  const presets = [Object.freeze({ id: "resting", label: "Resting", clip: firstClip })];
+  const labelFor = (clip, fallback) => animationClipLabel("babyz", modelName, clip) || fallback;
+  const presets = [Object.freeze({ id: "resting", label: labelFor(firstClip, "Resting"), clip: firstClip })];
   if (firstClip !== 0 && directory.groups[0]?.count > 0) {
-    presets.push(Object.freeze({ id: "pose-0", label: "Clip 0", clip: 0 }));
+    presets.push(Object.freeze({ id: "pose-0", label: labelFor(0, "Clip 0"), clip: 0 }));
   }
   for (let clip = 1; clip < directory.groupCount && presets.length < 6; clip++) {
     if (clip === firstClip || !directory.groups[clip]?.count) continue;
-    presets.push(Object.freeze({ id: `clip-${clip}`, label: `Action ${clip}`, clip }));
+    presets.push(Object.freeze({ id: `clip-${clip}`, label: labelFor(clip, `Action ${clip}`), clip }));
   }
   return Object.freeze(presets);
 }
@@ -1685,7 +1687,12 @@ export function createBabyzAdapter({ fetch = globalThis.fetch, unpack } = {}) {
             return clipPromises.get(clipIndex);
           }
           const clips = directory.groups
-            .map((group, clip) => ({ clip, frames: group.count, first: group.first }))
+            .map((group, clip) => {
+              const label = animationClipLabel("babyz", modelName, clip);
+              return label
+                ? { clip, frames: group.count, first: group.first, label }
+                : { clip, frames: group.count, first: group.first };
+            })
             .filter(row => row.frames > 0 && row.clip < animEntry.clips.length);
           const modelState = { animEntry, directory, clips, resolvedClips, ensureClip };
           animStates.set(modelName, modelState);
@@ -2301,7 +2308,7 @@ export function createBabyzAdapter({ fetch = globalThis.fetch, unpack } = {}) {
       const lnzSections = mods.parseLnzSections(lnzText);
       const texSpecs = parseTextureListRows(lnzSections["texture list"]);
       const textures = await loadBitmapsByStems(texSpecs.map(s => s.name), entry.bitmaps ?? []);
-      const presets = build3dToyPresets(anim.directory, spec3d.restingClip);
+      const presets = build3dToyPresets(anim.directory, spec3d.restingClip, spec3d.skeleton);
       await anim.ensureClip(presets[0].clip);
       onLoading();
 

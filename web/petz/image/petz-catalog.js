@@ -34,6 +34,7 @@ import {
   parseHeadShot,
 } from "./presets.js";
 import { parseAdjustClothing } from "./clothes.js";
+import { animationClipLabel } from "./clip-names.js";
 import {
   applyPartPalettesToShadedModel,
   build3dToyAddballzRouting,
@@ -1985,6 +1986,7 @@ function create3dToySession({
   petId,
   name,
   breedName,
+  modelStem = "",
   sections,
   directory,
   bdtByClip,
@@ -2000,10 +2002,11 @@ function create3dToySession({
     if (!(bytes instanceof Uint8Array)) continue;
     const count = directory.groups[clip]?.count ?? 0;
     if (count > 0) {
+      const named = animationClipLabel("petz", modelStem, clip);
       clips.push({
         clip,
         frames: count,
-        label: clips.length === 0 ? "Default" : `Clip ${clip}`,
+        label: named || (clips.length === 0 ? (count > 1 ? "Idle" : "Pose") : `Clip ${clip}`),
       });
     }
   }
@@ -2011,7 +2014,7 @@ function create3dToySession({
 
   const presets = clips.slice(0, 12).map((row, index) => ({
     id: index === 0 ? "default" : `clip-${row.clip}`,
-    label: index === 0 ? (row.frames > 1 ? "Idle" : "Pose") : `Animation ${row.clip}`,
+    label: row.label || (index === 0 ? (row.frames > 1 ? "Idle" : "Pose") : `Animation ${row.clip}`),
     clip: row.clip,
   }));
 
@@ -2585,6 +2588,7 @@ export function createPetzCatalogAdapter({
             petId,
             name: resolvedName,
             breedName: resolvedBreedName,
+            modelStem,
             sections: resolved.sections,
             directory,
             bdtByClip,
