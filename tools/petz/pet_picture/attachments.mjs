@@ -46,7 +46,7 @@ export async function pictureAttachments(directory, appearance) {
   if (folder === 'sounds') continue;
   const texture = name.slice(0, -4).toUpperCase();
   if (folder === 'textures') {
-   requested ??= new Set(previewTextureList(previewDefinition(appearance.adult, 'adult', species)).map(item => item.name));
+   requested ??= new Set(previewTextureList(previewDefinition(appearance.adult, 'adult', species), { looseTextures: true }).map(item => item.name));
    if (!requested.has(texture)) continue;
    if (result.textures.has(texture)) invalid();
   } else if (folder === 'palettes') {
@@ -57,7 +57,7 @@ export async function pictureAttachments(directory, appearance) {
   if (bytes.length !== size || createHash('sha256').update(bytes).digest('hex') !== sha256) invalid();
   if (folder === 'textures') {
    const { width, height, bits } = checkLocalFile(folder, name, bytes).info;
-   if (bits === 8 && width <= 256 && height <= 256) result.textures.set(texture, bytes);
+   if ((bits === 8 || bits === 24) && width <= 1024 && height <= 1024) result.textures.set(texture, bytes);
   } else if (folder === 'palettes') {
    const table = readPaletteFile(bytes);
    result.palette = Array.from({ length: 256 }, (_, i) => '#' + [2, 1, 0]

@@ -214,8 +214,10 @@ export async function renderPlayer(appearance, options, onDraw) {
         notices.push("Add " + loaded.missingTextures.map(name => name + ".bmp").join(", ") + " under Hex options to show the missing textures.");
       }
       model = visibleModel(body);
-      textures = [...loaded.textureSources].map(([index, { width, height, indices, remaps }]) =>
-        [index, width, height, Array.from(indices), Array.from(remaps)]);
+      textures = [...loaded.textureSources].map(([index, { width, height, indices, remaps, surfaceWidth, surfaceHeight }]) =>
+        surfaceWidth !== undefined && surfaceWidth !== 256 || surfaceHeight !== undefined && surfaceHeight !== 256
+          ? [index, width, height, Array.from(indices), Array.from(remaps), surfaceWidth ?? 256, surfaceHeight ?? 256]
+          : [index, width, height, Array.from(indices), Array.from(remaps)]);
     }
     const { frames, frameRotations, frameRadii } = body;
     if (frames.some(frame => frame.some(([x, y, z], i) => body.balls[i].visible &&

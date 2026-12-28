@@ -46,6 +46,15 @@ test('a picture rejects changed bytes, oversized declarations and mismatched bre
  }
 });
 
+test('pictures accept custom Texture List surface dimensions on attached coat bitmaps', async t => {
+ const dir = await directory(t), bitmap = paletteBitmap(CHECK_PALETTE, { width: 32, height: 32 });
+ const custom = { species: 'dog', breedName: 'Hexdog', adult: '[Species]\n2\n[Texture List]\n\\resource\\textures\\custom\\Badge.bmp 0 32 32\n' };
+ await writeFile(join(dir, 'manifest.json'), JSON.stringify([row('textures', 'Badge.bmp', bitmap)]));
+ await writeFile(join(dir, '0.bin'), bitmap);
+ const files = await pictureAttachments(dir, custom);
+ assert.deepEqual([...files.textures.keys()], ['BADGE']);
+});
+
 const bundleDir = join(process.env.PETZ_ASSETS_DIR || fileURLToPath(new URL('../../build/resources/petz/', import.meta.url)), 'native-application');
 test('the bundle supplies the shared animation library for an attached custom breed',
  { skip: !existsSync(join(bundleDir, 'manifest.json')) && 'Requires the built native application bundle' }, async t => {

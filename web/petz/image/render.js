@@ -1426,6 +1426,8 @@ export function createImageWorkspace({ fetch } = {}) {
           indices: tile.indices,
           remaps: tile.remaps,
           transparentIndex: enableTransparency ? 253 : null,
+          ...(tile.surfaceWidth !== undefined ? { surfaceWidth: tile.surfaceWidth } : {}),
+          ...(tile.surfaceHeight !== undefined ? { surfaceHeight: tile.surfaceHeight } : {}),
         });
       }
       const garments = await resolveGarments(clothesIds);

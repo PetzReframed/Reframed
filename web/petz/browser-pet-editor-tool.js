@@ -332,7 +332,7 @@ export function createBrowserPetEditorTool(world,{drive=null,penBreeds=()=>null}
 // - read(id, {module, resources}): {breed, module, resources: [{type, name, bytes}]}, module the breed module's bytes
 //   when asked, bytes one entry per module of the provider (the breed module, the species library, Petz 5 Rez.dll),
 //   null where that module has no such resource; null for an id the game does not hold.
-export function createBrowserPetEditorPreview({breeds,registry,penBreeds=()=>null}){
+export function createBrowserPetEditorPreview({breeds,registry,penBreeds=()=>null,localTexture=null}){
  const available=()=>penBreeds()??breeds;
  if(!Array.isArray(breeds)||typeof registry?.hostServices?.findResource!=='function')throw TypeError('The Editor preview requires the game\'s breeds and its resources.');
  const host=registry.hostServices,stem=container=>container.slice(container.lastIndexOf('/')+1).replace(/\.[^.]*$/,'');
@@ -345,7 +345,14 @@ export function createBrowserPetEditorPreview({breeds,registry,penBreeds=()=>nul
  function read(id,{module=false,resources=[]}={}){
   const provider=available().find(entry=>entry.provider.breedId===id)?.provider;if(!provider)return null;
   return{breed:row(provider),module:module?provider.breedModuleBytes.slice():null,
-   resources:resources.map(({type,name})=>({type,name,bytes:provider.modules.map(handle=>copy(handle,type,name))}))};
+   resources:resources.map(({type,name})=>{
+    const bytes=provider.modules.map(handle=>copy(handle,type,name));
+    if(type==='BMP'&&typeof localTexture==='function'&&!bytes.some(Boolean)){
+     const loose=localTexture(name);
+     if(loose instanceof Uint8Array)return{type,name,bytes:[loose.slice()]};
+    }
+    return{type,name,bytes};
+   })};
  }
  return Object.freeze({breeds:()=>available().map(entry=>row(entry.provider)),read});
 }

@@ -504,8 +504,8 @@ function decodeGarmentTextureTile(bmpBytes, def, palette, nearest, remapsCache, 
     } catch {
       return null;
     }
-    const w = Math.min(decoded.width, def.width ?? 256, 256);
-    const h = Math.min(decoded.height, def.height ?? 256, 256);
+    const w = Math.min(decoded.width, def.width ?? 256);
+    const h = Math.min(decoded.height, def.height ?? 256);
     const read = decoded.colors.map((color, idx) =>
       idx !== 0 && idx !== 255 && color === palette[idx] ? idx : nearest(...hexBgr(color)));
     indices = new Uint8Array(w * h);
@@ -521,8 +521,8 @@ function decodeGarmentTextureTile(bmpBytes, def, palette, nearest, remapsCache, 
     const stride = (columns * 3 + 3) & ~3;
     const start = file ? view.getUint32(10, true) : base + 40;
     if (start + stride * rows > bmpBytes.length) return null;
-    width = Math.min(columns, def.width ?? 256, 256);
-    height = Math.min(rows, def.height ?? 256, 256);
+    width = Math.min(columns, def.width ?? 256);
+    height = Math.min(rows, def.height ?? 256);
     indices = new Uint8Array(width * height);
     for (let y = 0; y < height; y++) {
       const at = start + (rawHeight > 0 ? height - 1 - y : rows - height + y) * stride;
@@ -539,12 +539,15 @@ function decodeGarmentTextureTile(bmpBytes, def, palette, nearest, remapsCache, 
     remaps = textureRemaps(def.mode);
     remapsCache.set(def.mode, remaps);
   }
+  const surfaceWidth = def.width ?? 256;
+  const surfaceHeight = def.height ?? 256;
   return {
     width,
     height,
     indices,
     remaps,
     transparentIndex: enableTransparency ? 253 : null,
+    ...(surfaceWidth !== 256 || surfaceHeight !== 256 ? { surfaceWidth, surfaceHeight } : {}),
   };
 }
 

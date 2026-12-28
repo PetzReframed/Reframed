@@ -42,9 +42,11 @@ export function createPlayerActor({ model, clips, textures, texturedIrises, enab
   const { headBall } = model.depthOrder, skull = model.balls[headBall]?.visible ? headBall : null;
   const random = new NativeRandom(furSeed), next = () => random.next();
   const surfaces = new NativeSurfaceLookups(next).forPort(true);
-  const tiles = new Map(textures.map(([index, width, height, indices, remaps]) => [index, {
+  const tiles = new Map(textures.map(([index, width, height, indices, remaps, surfaceWidth, surfaceHeight]) => [index, {
     width, height, indices: Uint8Array.from(indices), remaps: Uint8Array.from(remaps),
     transparentIndex: enableTransparency ? 253 : null,
+    ...(surfaceWidth !== undefined || surfaceHeight !== undefined
+      ? { surfaceWidth: surfaceWidth ?? 256, surfaceHeight: surfaceHeight ?? 256 } : {}),
   }]));
   const pixels = new Map(), image = new OffscreenCanvas(1, 1);
   const ctx = image.getContext("2d", { willReadFrequently: true });

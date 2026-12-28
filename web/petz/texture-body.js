@@ -3,7 +3,7 @@ import { drawModel, modelDrawSequence, projectModel, validateWhiskers, validateN
   validateNativeDepthOrderState, validateAddedActivityFrames, ballActiveAtFrame, ballVisibleAtFrame } from "../shared/renderer.js";
 import { rawOrientationTrace, rotateRawPoint, rotateRawOffset, rotateNativeAddedOffset, rotateHeadPoint,
   transformNativeActorPoint, validateNativeCoordinateTransforms, validateNativeActorRotations, nativeActorTilt } from "../shared/texture-orientation.js";
-import { sampleTexture, texturePlacement, validateTextureSource } from "../shared/texture-placement.js";
+import { optionalTexturePlacement, sampleTexture, validateTextureSource } from "../shared/texture-placement.js";
 import { eyelidPose, irisGazeOffset, irisPosition, rasterEye, rasterNativeEye, applyScriptLookCommand, retargetScriptLookAfterGlue,
   nativeBallScreenPoint, refreshTrackedLookTargets } from "./eyelids.js";
 import { randomSample } from "./goal-selection.js";
@@ -3603,7 +3603,8 @@ export class BaseTexturePreview {
         return source;
       });
       const source = sources.find(candidate => candidate !== null);
-      if (sources.some(candidate => candidate !== null && (candidate.width !== source.width || candidate.height !== source.height))) {
+      if (sources.some(candidate => candidate !== null && (candidate.width !== source.width || candidate.height !== source.height ||
+          candidate.surfaceWidth !== source.surfaceWidth || candidate.surfaceHeight !== source.surfaceHeight))) {
         throw new Error("Per-frame ball remaps must retain the original texture dimensions.");
       }
       const diameter = diameters ? diameters[0] : Math.max(1, Math.round(ball.radius * BODY_SCALE * 2));
@@ -3613,10 +3614,12 @@ export class BaseTexturePreview {
         : rawOrientationTrace(model.frameRotations.map(frame => frame[index]),
         source.width, source.height, diameters || diameter,
         headMembers.has(index) ? model.headRotationFrames : null, nativeSizes?.map(size => size.samplesTexture) ?? null,
-        model.actorRotationFrames ?? null, null, textureHistory ? (textureHistory.balls[index] ??= {}) : null);
+        model.actorRotationFrames ?? null, null, textureHistory ? (textureHistory.balls[index] ??= {}) : null,
+        source.surfaceWidth, source.surfaceHeight);
       // Sources were validated above. Check the window without copying a
       // texture for every ball before the native surface pass samples it.
-      texturePlacement(source.width, source.height, diameters ? diameters.find(value => value > 0) : diameter);
+      optionalTexturePlacement(source.width, source.height, diameters ? diameters.find(value => value > 0) : diameter,
+        0, 0, source.surfaceWidth, source.surfaceHeight);
       this.traces.set(index, { source, sources, diameter, diameters, trace });
     });
     this.paintballModel = paintballs ? paintballDispatchModel(model, this.eyelids !== null) : null;
@@ -3826,6 +3829,7 @@ export class BaseTexturePreview {
         const diameter = diameters ? diameters[frame] : fixedDiameter;
         if (diameter === 0) continue;
         const state = trace[frame];
+        if (state.placement === null || diameter > (source.surfaceWidth ?? 256) || diameter > (source.surfaceHeight ?? 256)) continue;
         const result = sampleTexture(source, diameter, state.horizontal, state.vertical);
         const canvas = new OffscreenCanvas(diameter, diameter);
         const target = canvas.getContext("2d");
