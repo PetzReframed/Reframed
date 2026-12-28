@@ -604,7 +604,7 @@ address from a request: behind a proxy or CDN it is reached under an internal
 name and scheme, and a `Host` header is the caller's to choose. No request
 header is used for it.
 
-| `PETZ_PUBLIC_URL` | Entry pages (`/petz/`, `/games/`, `/oddballz/`) |
+| `PETZ_PUBLIC_URL` | Public pages (`/petz/`, `/games/`, `/oddballz/`, `/babyz/`, `/tools/petz-player/`, `/tools/image-maker/`, `/petz/diagnostics.html`) |
 | --- | --- |
 | unset or empty (default) | The page HTML as built, byte for byte: `og:image` is site-relative and there is no `og:url`. |
 | `https://petz.example.com` | `<meta property="og:url" content="https://petz.example.com<route>">` is added before `og:image`, and site-relative `og:image` and `twitter:image` values become full addresses under `https://petz.example.com`. |

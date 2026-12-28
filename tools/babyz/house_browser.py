@@ -102,6 +102,7 @@ def house_head(*, stock_house: bool) -> str:
             f'\n<meta property="og:image:height" content="512">'
             f'\n<meta property="og:image:alt" content="The Babyz rattle in a yellow frame">'
             f'\n<meta name="twitter:card" content="summary">'
+            f'\n<meta name="theme-color" content="#ffd5ba">'
             f'{icons}')
 HOUSE_STYLE = """
 :root { color-scheme:light }

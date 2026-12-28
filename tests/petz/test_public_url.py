@@ -379,6 +379,66 @@ class ProductionServerTests(Served):
         self.check_set(self.serve(self.handler(web, PUBLIC, releases=False), production.GameServer), html)
         self.assertEqual(tree(self.root), before)
 
+    def test_babyz_stock_house_unset_uses_prepared_sidecars_and_set_serves_full_addresses(self):
+        from server.shared.babyz_house import HOUSE_MARKER
+        from tools.babyz.house_browser import house_head
+        house = self.root / 'babyz'
+        (house / 'assets').mkdir(parents=True)
+        html = (
+            '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Babyz Reframed</title>'
+            + house_head(stock_house=True)
+            + '</head><body><div id="babyz-start" data-babyz-stock-house="true"></div>'
+            + '<p>babyz</p>' * 250 + '</body></html>'
+        ).encode('utf-8')
+        (house / 'index.html').write_bytes(html)
+        (house / HOUSE_MARKER).write_text(hashlib.sha256(html).hexdigest(), encoding='ascii')
+        sidecars = self.root / 'babyz-sidecars'
+        prepare(house, sidecars, 'babyz', brotli=None)
+        sidecars.rename(house / 'http-compression')
+        before = tree(house)
+        web = self.root / 'web'
+        web.mkdir()
+
+        def base_for(url):
+            return development.handler_for(
+                SimpleNamespace(breeds={}, scenes={}, resource_root=self.root),
+                audio_root=self.root / 'audio', texture_root=self.root / 'textures',
+                font_packet_path=self.root / 'fonts.json', web_root=web, runtime_config={},
+                crash_report_config=CrashReportConfig(enabled=False, directory=self.root / 'reports'),
+                public_url=url, game_chooser=True, babyz_house_root=house, babyz_enabled=True,
+            )
+
+        # Development server: raw when unset, rewritten with og:url and full og:image when set.
+        dev_unset = self.serve(base_for(''))
+        self.assertEqual(dev_unset('/babyz/')[2], html)
+        dev_set = self.serve(base_for(PUBLIC))
+        expected = with_public_url(html, PUBLIC, '/babyz/')
+        self.assertNotEqual(expected, html)
+        self.assertEqual(dev_set('/babyz/')[2], expected)
+        self.assertEqual((preview(expected)['og:url'], preview(expected)['og:image'], preview(expected)['theme-color']),
+                         ('https://reframed.example/babyz/', 'https://reframed.example/babyz/icons/icon-512.png', '#ffd5ba'))
+
+        # Production server: prepared sidecar when unset, dynamic gzip and distinct validators when set.
+        prod_unset = self.serve(production.production_handler(base_for(''), babyz_house_dir=house), production.GameServer)
+        prepared_gz = gzip_bytes(html)
+        status, headers, body = prod_unset('/babyz/', **{'Accept-Encoding': 'gzip'})
+        self.assertEqual((status, body, headers['Content-Encoding'], headers['Cache-Control']),
+                         (200, prepared_gz, 'gzip', 'no-cache'))
+        self.assertEqual(headers['ETag'], '"' + hashlib.sha256(prepared_gz).hexdigest() + '"')
+
+        prod_set = self.serve(production.production_handler(base_for(PUBLIC), babyz_house_dir=house), production.GameServer)
+        status, plain_headers, plain_body = prod_set('/babyz/')
+        self.assertEqual((status, plain_body), (200, expected))
+        self.assertNotIn('Content-Encoding', plain_headers)
+        self.assertEqual(plain_headers['ETag'], '"' + hashlib.sha256(expected).hexdigest() + '"')
+        status, gz_headers, gz_body = prod_set('/babyz/', **{'Accept-Encoding': 'gzip, br'})
+        self.assertEqual((status, gzip.decompress(gz_body), gz_headers['Content-Encoding']), (200, expected, 'gzip'))
+        self.assertEqual(gz_headers['ETag'], '"' + hashlib.sha256(gz_body).hexdigest() + '"')
+        self.assertNotEqual(gz_headers['ETag'], plain_headers['ETag'])
+        self.assertEqual(prod_set('/babyz/', **{'Accept-Encoding': 'gzip, br', 'If-None-Match': gz_headers['ETag']})[0], 304)
+        self.assertEqual(prod_set('/babyz/', **{'Accept-Encoding': 'gzip;q=0, identity;q=0'})[0], 406)
+        self.assertEqual(tree(house), before)
+
     def test_an_invalid_address_stops_the_production_server_with_a_message(self):
         errors = io.StringIO()
         with patch.dict(os.environ, {'PETZ_PUBLIC_URL': 'https://user:secret@reframed.example', 'PETZ_LOG_DIR': ''}), \
