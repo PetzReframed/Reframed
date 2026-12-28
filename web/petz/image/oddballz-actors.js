@@ -51,6 +51,7 @@ import {
   opaqueBounds,
 } from "./render.js";
 import { inspectOddballzPaintConfig } from "./paint-palettes.js";
+import { animationClipLabel } from "./clip-names.js";
 
 const ODDBALLZ_STAGE_WIDTH = 640;
 const ODDBALLZ_STAGE_HEIGHT = 480;
@@ -778,6 +779,8 @@ function createBallzActorSession({
   name,
   species,
   breedName,
+  skeletonKey = kind === "creature" ? "ODD" : "",
+  creatureCode = "",
   header,
   getClipBytes,
   baseModel,
@@ -912,7 +915,13 @@ function createBallzActorSession({
 
   const clips = Object.freeze(
     header.animations
-      .map((range, clip) => (range.count > 0 ? Object.freeze({ clip, frames: range.count, first: range.first }) : null))
+      .map((range, clip) => {
+        if (range.count <= 0) return null;
+        const label = animationClipLabel("oddballz", skeletonKey, clip, { creatureCode });
+        return Object.freeze(label
+          ? { clip, frames: range.count, first: range.first, label }
+          : { clip, frames: range.count, first: range.first });
+      })
       .filter(Boolean),
   );
 
@@ -2080,6 +2089,8 @@ export function createOddballzAdapter({ fetch = globalThis.fetch, unpack } = {})
       name: name || creatureInfo.label,
       species: "oddballz",
       breedName: creatureInfo.label,
+      skeletonKey: "ODD",
+      creatureCode: creatureInfo.code,
       header: assets.header,
       getClipBytes: assets.getClipBytes,
       baseModel: workingModel,
@@ -2236,9 +2247,15 @@ export function createOddballzAdapter({ fetch = globalThis.fetch, unpack } = {})
       const loaded = await ensureShelf3dModel(spec.owner);
       const presets = Object.freeze(
         loaded.header.animations
-          .map((range, clip) => (range.count > 0
-            ? Object.freeze({ id: `clip-${clip}`, label: clip === 0 ? "Default" : `Clip ${clip}`, clip })
-            : null))
+          .map((range, clip) => {
+            if (range.count <= 0) return null;
+            const named = animationClipLabel("oddballz", spec.owner, clip);
+            return Object.freeze({
+              id: `clip-${clip}`,
+              label: named || (clip === 0 ? "Default" : `Clip ${clip}`),
+              clip,
+            });
+          })
           .filter(Boolean),
       );
       return createBallzActorSession({
@@ -2247,6 +2264,7 @@ export function createOddballzAdapter({ fetch = globalThis.fetch, unpack } = {})
         name: spec.label,
         species: "oddballz toy",
         breedName: spec.label,
+        skeletonKey: spec.owner,
         header: loaded.header,
         getClipBytes: loaded.getClipBytes,
         baseModel: loaded.model,
@@ -2266,9 +2284,15 @@ export function createOddballzAdapter({ fetch = globalThis.fetch, unpack } = {})
       const textures = await buildTextureResolver(foodCore.art, model);
       const presets = Object.freeze(
         foodCore.header.animations
-          .map((range, clip) => (range.count > 0
-            ? Object.freeze({ id: `clip-${clip}`, label: clip === 0 ? "Idle" : `Clip ${clip}`, clip })
-            : null))
+          .map((range, clip) => {
+            if (range.count <= 0) return null;
+            const named = animationClipLabel("oddballz", "GRUB", clip);
+            return Object.freeze({
+              id: `clip-${clip}`,
+              label: named || (clip === 0 ? "Idle" : `Clip ${clip}`),
+              clip,
+            });
+          })
           .filter(Boolean)
           .slice(0, 8),
       );
@@ -2278,6 +2302,7 @@ export function createOddballzAdapter({ fetch = globalThis.fetch, unpack } = {})
         name: spec.label,
         species: "oddballz toy",
         breedName: spec.label,
+        skeletonKey: "GRUB",
         header: foodCore.header,
         getClipBytes: clip => {
           const bytes = foodCore.parts[clip];

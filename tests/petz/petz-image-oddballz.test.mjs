@@ -920,6 +920,8 @@ test("addStockCreature renders 3D Oddballz poses with spin, inPlace, expression/
   assert.equal(walret.species, "oddballz");
   assert.equal(walret.breedName, "Walret");
   assert.equal(walret.clips.length, 4);
+  assert.equal(walret.clips[0].label, "Stretch and greet");
+  assert.equal(walret.clips[2].label, "Hatch from egg");
   assert.ok(walret.presets.length >= 3);
 
   const loops = walret.standingLoops();
@@ -970,6 +972,7 @@ test("addStockCreature renders 3D Oddballz poses with spin, inPlace, expression/
   // Jester honors animationOverrides (clip 4) and scoped textureOverrides.
   const jester = await adapter.addStockCreature(3, { code: "JE" });
   assert.equal(jester.clips.length, 5);
+  assert.equal(jester.clips[4].label, "Howl and laugh");
   assert.ok(jester.presets.some(p => p.clip === 4));
   const jesterIdle = await jester.render({ clip: 1, start: 0, end: 1, view: "front" });
   assert.ok(shotsDiffer(jesterIdle.shots[0], idleRender.shots[0]), "Jester scoped texture override must change rendered coat pixels");

@@ -1174,6 +1174,10 @@ test("addStockBaby exposes all 422 clips, fetches PZAN clips lazily, and honors 
     assert.equal(session.equippedClothes, "");
     assert.equal(session.species, "babyz");
     assert.equal(session.clips.length, 422);
+    assert.equal(session.clips.every(row => typeof row.label === "string" && row.label.length > 0), true);
+    assert.equal(session.clips[325].label, "Sit & breathe");
+    assert.equal(session.clips[389].label, "Walk");
+    assert.equal(session.clips[400].label, "Sleep");
     assert.ok(session.presets.some(p => p.id === "sit" && p.clip === 325));
     assert.ok(session.presets.some(p => p.id === "walk" && p.clip === 389 && p.inPlace === true));
     assert.ok(session.standingLoops().has(325));
@@ -1308,7 +1312,10 @@ test("addToy renders 3D PZJF/PZAN v14 toys, 2D FLH/FLM filmstrip toys and chests
     assert.equal(doll.kind, "toy");
     assert.equal(doll.is3d, true);
     assert.equal(doll.clips.length, 5);
+    assert.equal(doll.clips[0].label, "Sitting reference pose");
+    assert.equal(doll.clips[4].label, "Dropped on back");
     assert.equal(doll.presets[0].clip, 4);
+    assert.equal(doll.presets[0].label, "Dropped on back");
     const dollRendered = await doll.render({ clip: 4, view: "three-quarter" });
     assert.equal(dollRendered.frameCount, 3);
     assert.ok(dollRendered.shots[0].width > 10 && dollRendered.shots[0].height > 10);

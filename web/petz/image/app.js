@@ -2070,7 +2070,12 @@ function populateClipList(entry, keepClip = null) {
     return true;
   });
   const previous = keepClip ?? entry.anim.clip;
-  clipList.replaceChildren(...filtered.map(row => new Option(formatClipOptionLabel(row), String(row.clip))));
+  clipList.replaceChildren(...filtered.map(row => {
+    const text = formatClipOptionLabel(row);
+    const opt = new Option(text, String(row.clip));
+    opt.title = text;
+    return opt;
+  }));
   if (!filtered.length) {
     clipList.add(new Option("No matching clips", ""));
     entry.anim.clip = null;

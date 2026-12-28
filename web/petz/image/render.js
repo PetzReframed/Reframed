@@ -28,6 +28,7 @@ import { blinkTrace, eyelidExpressionTargets, irisGazeOffset } from "../eyelids.
 import { HexFileError, playerHex } from "../player/hex.js";
 import { pupilOffset } from "../player/look.js";
 import { createBabyzAdapter } from "./babyz-actors.js";
+import { animationClipLabel } from "./clip-names.js";
 import { createOddballzAdapter } from "./oddballz-actors.js";
 import { createPetzCatalogAdapter } from "./petz-catalog.js";
 import {
@@ -1073,11 +1074,15 @@ export function createImageWorkspace({ fetch } = {}) {
     const libraryMap = new Map(library.map(row => [row.type.toUpperCase() + ":" + row.name.toUpperCase(), row.encoded]));
     const directory = decodeRawFrameDirectory(libraryMap.get("BHD:" + kind));
     const clips = directory.groups
-      .map((offsets, clip) => ({
-        clip,
-        frames: offsets.length,
-        first: clip === 0 ? 0 : (directory.groupEnds?.[clip - 1] ?? 0),
-      }))
+      .map((offsets, clip) => {
+        const label = animationClipLabel("petz", kind, clip);
+        return {
+          clip,
+          frames: offsets.length,
+          first: clip === 0 ? 0 : (directory.groupEnds?.[clip - 1] ?? 0),
+          ...(label ? { label } : {}),
+        };
+      })
       .filter(row => row.frames > 0 && libraryMap.has("BDT:" + kind + row.clip));
     const entry = { kind, libraryMap, directory, clips, standingCache: null };
     speciesLibraries.set(species, entry);
