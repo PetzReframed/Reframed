@@ -147,7 +147,14 @@ function textureSource(texture, palette, clear) {
       transparent = true;
     }
   });
-  return {width: texture.width, height: texture.height, data, transparent};
+  return {
+    width: texture.width,
+    height: texture.height,
+    ...(texture.surfaceWidth !== undefined ? {surfaceWidth: texture.surfaceWidth} : {}),
+    ...(texture.surfaceHeight !== undefined ? {surfaceHeight: texture.surfaceHeight} : {}),
+    data,
+    transparent,
+  };
 }
 
 // The sources of a form's textures with the color of their transparent pixels, kept by the form's texture list: every
@@ -757,7 +764,8 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
       // SetBallTextureInfo turns the basis by the frame, body part, torso and sprite angles (0x48b33a).
       const {size, fuzz} = nativeBallSize(half, ball.fuzz, ball.outline), part = turnOf(index);
       const [first] = rawOrientationTrace([frame[index].slice(3)], source.width, source.height, size + fuzz,
-                                          part && [part], null, [actor], torso);
+                                          part && [part], null, [actor], torso, null,
+                                          source.surfaceWidth, source.surfaceHeight);
       turnH = first.horizontal;
       turnV = first.vertical;
     }

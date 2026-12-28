@@ -249,11 +249,17 @@ const shadowCheck = byId("shadow");
 
 const hex = byId("hex");
 const hexScope = byId("hex-scope");
+const hexBreedRow = byId("hex-breed-row");
+const hexPaletteRow = byId("hex-palette-row");
+const hexTexturesRow = byId("hex-textures-row");
+const hexIrisesRow = byId("hex-irises-row");
+const hexTransparentRow = byId("hex-transparent-row");
 const breedInput = byId("breed");
 const paletteInput = byId("palette");
 const texturesInput = byId("textures");
 const textureChipsEl = byId("texture-chips");
 const sessionTexturesNoteEl = byId("session-textures-note");
+const hexTextureNamesEl = byId("hex-texture-names");
 const irisesCheck = byId("irises");
 const transparentCheck = byId("transparent");
 const resetHex = byId("reset-hex");
@@ -287,6 +293,7 @@ const clothesCatalogStatus = byId("clothes-catalog-status");
 const clothListEl = byId("cloth-list");
 
 const itemPaletteDetails = byId("item-palette");
+const itemPaletteTitle = byId("item-palette-title");
 const itemPaletteScope = byId("item-palette-scope");
 const toyPaletteUploadInput = byId("toy-palette-upload");
 const toyPaletteStatus = byId("toy-palette-status");
@@ -339,6 +346,7 @@ const clothesById = new Map();
 let sessionPalettes = [];
 let sessionTextures = [];
 let localPalettesLoaded = false;
+let oddballzLocalPalettesLoaded = false;
 let activePaletteStatusTarget = "cloth";
 
 let bgImage = null;
@@ -1336,62 +1344,95 @@ function attachTexturesToPet(entry, incomingFiles, { alsoRegisterPalettes = fals
 }
 
 function ensureLocalStorePalettes() {
-  if (localPalettesLoaded) return;
-  localPalettesLoaded = true;
-  let hasStored = false;
-  try {
-    hasStored =
-      localStorage.getItem("petz-local-files.active") !== null ||
-      localStorage.getItem("petz-custom-breeds.active") !== null;
-  } catch {
-    hasStored = false;
-  }
-  if (!hasStored) return;
-  void (async () => {
-    let store = null;
+  if (!localPalettesLoaded) {
+    localPalettesLoaded = true;
+    let hasStored = false;
     try {
-      const { openBrowserLocalFilesStore } = await import("../browser-local-files-store.js");
-      store = await openBrowserLocalFilesStore();
-      const { files } = await store.loadFiles({ folders: ["palettes", "textures"] });
-      const textureEntries = [];
-      const textureTransfers = [];
-      for (const row of files ?? []) {
-        if (!(row?.bytes instanceof Uint8Array)) continue;
-        if (row.folder === "textures") {
-          const copy = row.bytes.slice();
-          textureEntries.push({ fileName: row.name, bytes: copy });
-          textureTransfers.push(copy.buffer);
-          continue;
-        }
-        const copy = row.bytes.slice();
-        ensureWorker().postMessage(
-          {
-            type: "addCustomPalette",
-            id: ++requestSeq,
-            fileName: row.name,
-            source: "localFiles",
-            bytes: copy,
-          },
-          [copy.buffer],
-        );
-      }
-      if (textureEntries.length) {
-        ensureWorker().postMessage(
-          {
-            type: "addCustomTextures",
-            id: ++requestSeq,
-            source: "localFiles",
-            entries: textureEntries,
-          },
-          textureTransfers,
-        );
-      }
+      hasStored =
+        localStorage.getItem("petz-local-files.active") !== null ||
+        localStorage.getItem("petz-custom-breeds.active") !== null;
     } catch {
-      // Ignore unavailable IndexedDB or empty Local Files folders.
-    } finally {
-      try { store?.close?.(); } catch {}
+      hasStored = false;
     }
-  })();
+    if (hasStored) {
+      void (async () => {
+        let store = null;
+        try {
+          const { openBrowserLocalFilesStore } = await import("../browser-local-files-store.js");
+          store = await openBrowserLocalFilesStore();
+          const { files } = await store.loadFiles({ folders: ["palettes", "textures"] });
+          const textureEntries = [];
+          const textureTransfers = [];
+          for (const row of files ?? []) {
+            if (!(row?.bytes instanceof Uint8Array)) continue;
+            if (row.folder === "textures") {
+              const copy = row.bytes.slice();
+              textureEntries.push({ fileName: row.name, bytes: copy });
+              textureTransfers.push(copy.buffer);
+              continue;
+            }
+            const copy = row.bytes.slice();
+            ensureWorker().postMessage(
+              {
+                type: "addCustomPalette",
+                id: ++requestSeq,
+                fileName: row.name,
+                source: "localFiles",
+                bytes: copy,
+              },
+              [copy.buffer],
+            );
+          }
+          if (textureEntries.length) {
+            ensureWorker().postMessage(
+              {
+                type: "addCustomTextures",
+                id: ++requestSeq,
+                source: "localFiles",
+                entries: textureEntries,
+              },
+              textureTransfers,
+            );
+          }
+        } catch {
+          // Ignore unavailable IndexedDB or empty Local Files folders.
+        } finally {
+          try { store?.close?.(); } catch {}
+        }
+      })();
+    }
+  }
+
+  if (gameChooserEnabled && !oddballzLocalPalettesLoaded) {
+    oddballzLocalPalettesLoaded = true;
+    void (async () => {
+      let store = null;
+      try {
+        if (!globalThis.indexedDB) return;
+        const { openOddballzLocalFilesStore } = await import("../../oddballz/local-files-runtime.js");
+        store = await openOddballzLocalFilesStore({ indexedDB: globalThis.indexedDB, create: false });
+        const { files } = await store.loadFiles({ folders: ["colours"] });
+        for (const row of files ?? []) {
+          if (!(row?.bytes instanceof Uint8Array)) continue;
+          const copy = row.bytes.slice();
+          ensureWorker().postMessage(
+            {
+              type: "addCustomPalette",
+              id: ++requestSeq,
+              fileName: row.name,
+              source: "localFiles",
+              bytes: copy,
+            },
+            [copy.buffer],
+          );
+        }
+      } catch {
+        // Ignore absent Oddballz Local Files store or unavailable IndexedDB.
+      } finally {
+        try { store?.close?.(); } catch {}
+      }
+    })();
+  }
 }
 
 function syncItemPaletteControls(entry) {
@@ -1399,6 +1440,9 @@ function syncItemPaletteControls(entry) {
   itemPaletteDetails.hidden = !showToyPalette;
   if (!showToyPalette) return;
   ensureLocalStorePalettes();
+  if (itemPaletteTitle) {
+    itemPaletteTitle.textContent = entry.sessionInfo.kind === "toy" ? "Item palette" : "Palette";
+  }
   const state = entry.itemPalette ?? { palette: "", addballz: ":same" };
   const activeName = sessionPalettes.find(p => p.id === state.palette)?.name ?? "";
   const addName = state.addballz && state.addballz !== ":same"
@@ -1525,10 +1569,13 @@ function activePaintMap(entry) {
 function effectivePaintConfig(entry) {
   const config = entry?.sessionInfo?.paintConfig;
   if (!config) return null;
-  if (config.mode === "petz" && entry?.coatPalette) {
+  if (entry?.coatPalette) {
     const pal = sessionPalettes.find(p => p.id === entry.coatPalette);
-    if (pal?.petzBands?.length) {
+    if (config.mode === "petz" && pal?.petzBands?.length) {
       return { ...config, bands: pal.petzBands };
+    }
+    if (config.mode === "oddballz" && pal?.oddballzRamps?.length) {
+      return { ...config, ramps: pal.oddballzRamps };
     }
   }
   return config;
@@ -1540,7 +1587,8 @@ function syncBodyPaintSummaryAndMeta(entry) {
   const map = activePaintMap(entry);
   const activeValues = Object.values(map).filter(v => v !== "" && v !== null && v !== undefined);
   const count = activeValues.length;
-  const coatPalName = config.mode === "petz" && entry?.coatPalette
+  const supportsCoatPal = config.mode === "petz" || config.mode === "oddballz";
+  const coatPalName = supportsCoatPal && entry?.coatPalette
     ? (sessionPalettes.find(p => p.id === entry.coatPalette)?.name ?? "")
     : "";
   let partsSummary = "";
@@ -1575,9 +1623,9 @@ function syncBodyPaintControls(entry) {
   bodyPaintDetails.hidden = !showPaint;
   if (!showPaint) return;
 
-  const isPetzPaint = config.mode === "petz";
-  coatPaletteBlock.hidden = !isPetzPaint;
-  if (isPetzPaint) {
+  const supportsCoatPal = config.mode === "petz" || config.mode === "oddballz";
+  coatPaletteBlock.hidden = !supportsCoatPal;
+  if (supportsCoatPal) {
     ensureLocalStorePalettes();
     populateItemPaletteSelect(coatPaletteSelect, entry.coatPalette ?? "", false);
   }
@@ -2135,9 +2183,38 @@ const hexRows = [...hex.querySelectorAll(".file")].map(row => {
   return { input, label, remove, hint };
 });
 
+function entryHexCapabilities(entry) {
+  const caps = entry?.sessionInfo?.hexCapabilities;
+  if (caps && typeof caps === "object") {
+    return {
+      breed: Boolean(caps.breed),
+      palette: Boolean(caps.palette),
+      textures: Boolean(caps.textures),
+      irises: Boolean(caps.irises),
+      transparency: Boolean(caps.transparency),
+    };
+  }
+  const game = entry?.sessionInfo?.game ?? "petz";
+  const isPetz = game === "petz";
+  return {
+    breed: isPetz,
+    palette: true,
+    textures: true,
+    irises: isPetz,
+    transparency: isPetz,
+  };
+}
+
 function syncHexControls(entry) {
   const showHex = !entry || (entry.sessionInfo ? entry.sessionInfo.supportsHex !== false : entry.expectedSupportsHex !== false);
   hex.hidden = !showHex;
+  const caps = entryHexCapabilities(entry);
+  if (hexBreedRow) hexBreedRow.hidden = !caps.breed;
+  if (hexPaletteRow) hexPaletteRow.hidden = !caps.palette;
+  if (hexTexturesRow) hexTexturesRow.hidden = !caps.textures;
+  if (hexIrisesRow) hexIrisesRow.hidden = !caps.irises;
+  if (hexTransparentRow) hexTransparentRow.hidden = !caps.transparency;
+
   const state = entry?.hex ?? {
     breed: null,
     palette: null,
@@ -2146,7 +2223,9 @@ function syncHexControls(entry) {
     texturedIrises: false,
     enableTransparency: false,
   };
-  hexScope.textContent = entry ? `For ${entry.name}` : "Breed, palette & textures";
+  hexScope.textContent = entry
+    ? `For ${entry.name}`
+    : "Breed, palette & textures";
   const textureList = state.textures ?? [];
   const filesByInput = [
     state.breed ? [state.breed] : [],
@@ -2165,8 +2244,8 @@ function syncHexControls(entry) {
     }
   });
 
-  textureChipsEl.hidden = !entry || !textureList.length;
-  if (entry && textureList.length) {
+  textureChipsEl.hidden = !entry || !caps.textures || !textureList.length;
+  if (entry && caps.textures && textureList.length) {
     textureChipsEl.replaceChildren(...textureList.map(file => {
       const chip = document.createElement("span");
       chip.className = "texture-chip";
@@ -2195,9 +2274,9 @@ function syncHexControls(entry) {
 
   const ownStems = new Set(textureList.map(file => textureStemKey(file.name)));
   const excluded = state.excludedStems ?? new Set();
-  const sharedAvailable = sessionTextures.filter(
-    item => !ownStems.has(item.stem) && !excluded.has(item.stem),
-  );
+  const sharedAvailable = caps.textures
+    ? sessionTextures.filter(item => !ownStems.has(item.stem) && !excluded.has(item.stem))
+    : [];
   if (sharedAvailable.length) {
     sessionTexturesNoteEl.hidden = false;
     const text = document.createElement("span");
@@ -2225,15 +2304,30 @@ function syncHexControls(entry) {
     sessionTexturesNoteEl.replaceChildren();
   }
 
+  if (hexTextureNamesEl) {
+    const names = entry?.fullRender?.textureNames?.length
+      ? entry.fullRender.textureNames
+      : (entry?.sessionInfo?.textureNames ?? []);
+    if (caps.textures && names.length) {
+      const preview = names.slice(0, 10).join(", ") + (names.length > 10 ? "…" : "");
+      hexTextureNamesEl.textContent = `Textures on this item: ${preview}`;
+      hexTextureNamesEl.title = names.join(", ");
+      hexTextureNamesEl.hidden = false;
+    } else {
+      hexTextureNamesEl.hidden = true;
+      hexTextureNamesEl.textContent = "";
+      hexTextureNamesEl.removeAttribute("title");
+    }
+  }
+
   irisesCheck.checked = Boolean(state.texturedIrises);
   transparentCheck.checked = Boolean(state.enableTransparency);
   const hasAny = Boolean(
-    state.breed ||
-    state.palette ||
-    textureList.length ||
-    excluded.size ||
-    state.texturedIrises ||
-    state.enableTransparency,
+    (caps.breed && state.breed) ||
+    (caps.palette && state.palette) ||
+    (caps.textures && (textureList.length || excluded.size)) ||
+    (caps.irises && state.texturedIrises) ||
+    (caps.transparency && state.enableTransparency),
   );
   resetHex.disabled = !entry || !hasAny;
 }
@@ -2632,7 +2726,7 @@ function renderOptionsFor(entry) {
     ...(hasClothPalettes ? { clothPalettes: structuredClone(entry.clothPalettes) } : {}),
     ...(supportsBody && entry.body ? { body: { ...entry.body } } : {}),
     ...(bodyPaint ? { bodyPaint } : {}),
-    ...(paintMode === "petz" && entry.coatPalette ? { coatPalette: entry.coatPalette } : {}),
+    ...((paintMode === "petz" || paintMode === "oddballz") && entry.coatPalette ? { coatPalette: entry.coatPalette } : {}),
     ...(hasItemPalette ? { itemPalette: { ...entry.itemPalette } } : {}),
   };
 }
@@ -2972,6 +3066,7 @@ function ensureWorker() {
         alignLinkedPairPositionsIfReady(entry);
         renderPetList();
         if (entry.id === activePetId) {
+          syncHexControls(entry);
           syncBabyzClothesControls(entry);
           syncCutFramesUi(entry);
           syncPairedPickerUi(entry);
@@ -3022,10 +3117,11 @@ function ensureWorker() {
       const cur = activePet();
       if (!data.silent && data.item) {
         setPaletteUploadStatus(`Added palette ${data.item.name}`, false);
-        if (activePaletteStatusTarget === "coat" && cur?.sessionInfo?.paintConfig?.mode === "petz" && !cur.coatPalette) {
+        const curPaintMode = cur?.sessionInfo?.paintConfig?.mode;
+        if (activePaletteStatusTarget === "coat" && (curPaintMode === "petz" || curPaintMode === "oddballz") && !cur.coatPalette) {
           cur.coatPalette = data.item.id;
           requestPetRender(cur, 0);
-        } else if (cur?.sessionInfo?.supportsItemPalette && !cur.itemPalette?.palette) {
+        } else if (activePaletteStatusTarget === "toy" && cur?.sessionInfo?.supportsItemPalette && !cur.itemPalette?.palette) {
           cur.itemPalette = { ...(cur.itemPalette ?? { addballz: ":same" }), palette: data.item.id };
           requestPetRender(cur, 0);
         }
@@ -3043,17 +3139,37 @@ function ensureWorker() {
       sessionTextures = Array.isArray(data.textures) ? data.textures : sessionTextures;
       syncHexControls(activePet());
       const addedStems = new Set((data.added ?? []).map(item => item.stem).filter(Boolean));
-      if (addedStems.size > 0) {
-        for (const other of pets) {
-          if (!other.sessionInfo) continue;
-          const excluded = other.hex?.excludedStems ?? new Set();
+      for (const other of pets) {
+        if (!other.sessionInfo) continue;
+        const excluded = other.hex?.excludedStems ?? new Set();
+        const game = other.sessionInfo.game ?? "petz";
+        if (addedStems.size > 0) {
           const baseMissing = (other.sessionInfo.missingTextures ?? []).filter(s => !excluded.has(s));
-          const renderMissing = (other.render?.missingTextures ?? []).filter(s => !excluded.has(s));
-          const needsBaseRebuild = baseMissing.some(stem => addedStems.has(stem));
-          const needsClothRefresh = !needsBaseRebuild && renderMissing.some(stem => addedStems.has(stem));
-          if (needsBaseRebuild) {
-            rebuildPet(other);
-          } else if (needsClothRefresh) {
+          const renderMissing = (other.fullRender?.missingTextures ?? []).filter(s => !excluded.has(s));
+          const knownNames = new Set([
+            ...(other.sessionInfo.textureNames ?? []),
+            ...(other.fullRender?.textureNames ?? []),
+            ...((other.sessionInfo.paintConfig?.patterns ?? []).map(p => String(p.stem ?? "").toUpperCase())),
+          ].filter(s => s && !excluded.has(s)));
+          if (game === "petz") {
+            const needsBaseRebuild = baseMissing.some(stem => addedStems.has(stem));
+            const needsClothRefresh = !needsBaseRebuild && renderMissing.some(stem => addedStems.has(stem));
+            if (needsBaseRebuild) {
+              rebuildPet(other);
+            } else if (needsClothRefresh) {
+              requestPetRender(other, 0);
+            }
+          } else {
+            const matchesAny =
+              baseMissing.some(stem => addedStems.has(stem)) ||
+              renderMissing.some(stem => addedStems.has(stem)) ||
+              [...addedStems].some(stem => knownNames.has(stem));
+            if (matchesAny) {
+              requestPetRender(other, 0);
+            }
+          }
+        } else if (game === "babyz" || game === "oddballz") {
+          if ((other.sessionInfo.textureNames ?? []).length || (other.sessionInfo.paintConfig?.patterns ?? []).length) {
             requestPetRender(other, 0);
           }
         }
@@ -3677,26 +3793,28 @@ function addPets(fileList) {
   }
 
   let lastAdded = null;
-  const addedPetzEntries = [];
+  const addedHexEntries = [];
   for (const file of sceneFiles) {
     if (pets.length >= IMAGE_LIMITS.maxPets) break;
-    const isPet = /\.pet$/i.test(file.name);
+    const isHexCharacter = /\.(?:pet|baby|ini)$/i.test(file.name);
     const entry = createSceneEntry({
       file,
       sourceName: file.name,
       name: file.name.replace(/\.(?:pet|baby|ini|toy)$/i, "") || "Pet",
-      expectedSupportsHex: isPet,
+      expectedSupportsHex: isHexCharacter,
     });
-    if (isPet) addedPetzEntries.push(entry);
+    if (isHexCharacter) addedHexEntries.push(entry);
     pets.push(entry);
     lastAdded = entry;
   }
 
-  if (addedPetzEntries.length) {
-    for (const petEntry of addedPetzEntries) {
-      if (breedFiles.length === 1) petEntry.hex.breed = breedFiles[0];
+  if (addedHexEntries.length) {
+    for (const hexEntry of addedHexEntries) {
+      if (breedFiles.length === 1 && /\.pet$/i.test(hexEntry.file?.name ?? "")) {
+        hexEntry.hex.breed = breedFiles[0];
+      }
       if (bmpFiles.length) {
-        petEntry.hex.textures = mergeTextureFiles(petEntry.hex.textures, bmpFiles);
+        hexEntry.hex.textures = mergeTextureFiles(hexEntry.hex.textures, bmpFiles);
       }
     }
   } else if (!sceneFiles.length && (bmpFiles.length || breedFiles.length)) {
@@ -3705,13 +3823,14 @@ function addPets(fileList) {
       current.sessionInfo ? current.sessionInfo.supportsHex !== false : current.expectedSupportsHex !== false
     );
     if (canAttachHex) {
-      if (breedFiles.length) current.hex.breed = breedFiles[0];
-      if (bmpFiles.length) attachTexturesToPet(current, bmpFiles, { alsoRegisterPalettes: true });
+      const caps = entryHexCapabilities(current);
+      if (breedFiles.length && caps.breed) current.hex.breed = breedFiles[0];
+      if (bmpFiles.length && caps.textures) attachTexturesToPet(current, bmpFiles, { alsoRegisterPalettes: true });
       syncHexControls(current);
       rebuildPet(current);
     } else if (bmpFiles.length && !pets.length) {
       showMessage(
-        `Loaded ${bmpFiles.length} texture ${bmpFiles.length === 1 ? "file" : "files"} for this session. Choose a .pet or .toy file next.`,
+        `Loaded ${bmpFiles.length} texture ${bmpFiles.length === 1 ? "file" : "files"} for this session. Choose a character or toy file next.`,
       );
     }
   }
@@ -3765,7 +3884,7 @@ function addCatalogActorFromUi() {
     catalogSpec,
     sourceName: `${GAME_LABELS[game] ?? game} · ${displayName}`,
     name: displayName,
-    expectedSupportsHex: game === "petz" && kind === "character",
+    expectedSupportsHex: kind === "character",
   });
   pets.push(entry);
   activePetId = entry.id;
@@ -4143,7 +4262,8 @@ coatPaletteUploadInput.onchange = event => {
 };
 coatPaletteSelect.onchange = () => {
   const entry = activePet();
-  if (!entry || entry.sessionInfo?.paintConfig?.mode !== "petz") return;
+  const mode = entry?.sessionInfo?.paintConfig?.mode;
+  if (!entry || (mode !== "petz" && mode !== "oddballz")) return;
   entry.coatPalette = coatPaletteSelect.value;
   syncBodyPaintControls(entry);
   requestPetRender(entry, 0);
@@ -4316,6 +4436,7 @@ paletteInput.onchange = () => {
   entry.hex.palette = chosenFile;
   paletteInput.value = "";
   if (chosenFile && /\.bmp$/i.test(chosenFile.name)) {
+    activePaletteStatusTarget = "hex";
     const id = ++requestSeq;
     pendingPalettePayloads.set(id, { file: chosenFile });
     ensureWorker().postMessage({ type: "addCustomPalette", id });
@@ -4350,12 +4471,13 @@ hex.ondrop = event => {
     if (bmps.length) uploadSessionTextures(bmps);
     return;
   }
+  const caps = entryHexCapabilities(entry);
   let changed = false;
-  if (breeds.length) {
+  if (breeds.length && caps.breed) {
     entry.hex.breed = breeds[0];
     changed = true;
   }
-  if (bmps.length) {
+  if (bmps.length && caps.textures) {
     attachTexturesToPet(entry, bmps);
     changed = true;
   }
@@ -5094,7 +5216,8 @@ function applyPoseJsonObject(entry, parsed) {
       entry.bodyPaint = { groups, areas: {}, shift: false };
     }
   }
-  if (entry.sessionInfo?.paintConfig?.mode === "petz" && typeof parsed.coatPalette === "string") {
+  const paintMode = entry.sessionInfo?.paintConfig?.mode;
+  if ((paintMode === "petz" || paintMode === "oddballz") && typeof parsed.coatPalette === "string") {
     entry.coatPalette = parsed.coatPalette;
   }
 
@@ -5136,7 +5259,8 @@ function applyPoseJsonObject(entry, parsed) {
   }
 
   let needsRebuild = false;
-  if (entry.sessionInfo?.supportsHex !== false && parsed.hexFlags && typeof parsed.hexFlags === "object") {
+  const caps = entryHexCapabilities(entry);
+  if (entry.sessionInfo?.supportsHex !== false && caps.irises && parsed.hexFlags && typeof parsed.hexFlags === "object") {
     const nextIrises = Boolean(parsed.hexFlags.texturedIrises);
     const nextTransp = Boolean(parsed.hexFlags.enableTransparency);
     if (nextIrises !== Boolean(entry.hex.texturedIrises) || nextTransp !== Boolean(entry.hex.enableTransparency)) {
@@ -5595,6 +5719,7 @@ function syncGameChooserUi(enabled) {
   }
   updateDropText();
   syncCatalogControls();
+  if (gameChooserEnabled) ensureLocalStorePalettes();
 }
 
 async function loadRuntimeConfig() {

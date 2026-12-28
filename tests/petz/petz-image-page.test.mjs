@@ -42,10 +42,11 @@ test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clo
   for (const required of [
     "pet", "pet-count", "pet-bar", "pet-list", "active-pet-label", "duplicate-pet", "move-back", "move-front", "clear-pets",
     "catalog", "catalog-game", "catalog-kind", "catalog-item", "catalog-little-one", "catalog-seed", "add-catalog", "catalog-status",
-    "hex", "breed", "palette", "textures", "texture-chips", "session-textures-note", "irises", "transparent", "reset-hex",
+    "hex", "hex-breed-row", "hex-palette-row", "hex-textures-row", "hex-texture-names", "hex-irises-row", "hex-transparent-row",
+    "breed", "palette", "textures", "texture-chips", "session-textures-note", "irises", "transparent", "reset-hex",
     "babyz-clothes", "babyz-clothing",
     "clothes", "worn-clothes", "clear-clothes", "cloth-upload", "cloth-palette-upload", "cloth-category", "cloth-search", "cloth-list",
-    "item-palette", "toy-palette-upload", "toy-palette-select", "toy-addballz-select",
+    "item-palette", "item-palette-title", "toy-palette-upload", "toy-palette-select", "toy-addballz-select",
     "body-look", "body-age", "body-fatness", "body-scale", "ball-scale", "body-proportions",
     "body-head", "body-ears", "body-paws", "body-length", "body-face", "body-legs", "body-zscale", "body-fuzz", "reset-body",
     "body-paint", "coat-palette-block", "coat-palette-upload", "coat-palette-select",
@@ -136,6 +137,9 @@ test("Image Maker wires cross-game worker routing and gates Oddballz and Babyz U
   assert.match(imageApp, /BABYZ_PLAYSCENES/);
   assert.match(imageApp, /setPetClothes/);
   assert.match(imageApp, /addCatalogActor/);
+  assert.match(imageApp, /openOddballzLocalFilesStore/);
+  assert.match(imageApp, /entryHexCapabilities/);
+  assert.match(imageApp, /oddballzRamps/);
   assert.match(imageWorker, /isBabyzSaveBytes/);
   assert.match(imageWorker, /isOddballzSaveBytes/);
   assert.match(imageWorker, /isPetzToyBytes/);
