@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "tweak",
+      "message": "Raised Image Maker pixel and file-size limits for much larger assets: native actors and 2D/3D Toyz now render up to 8192 x 8192 pixels (128 million drawn pixels per frame), uploaded .toy files and custom My picture backgrounds support up to 64 MB (with pictures fitted within 8192 x 8192 pixels), scaled GIF and PNG exports support up to 16,384 pixels per side (64 MP), and lossless JPEG XL exports support up to 4 MP (4096 pixels per side)."
+    }
+  ]
+}
