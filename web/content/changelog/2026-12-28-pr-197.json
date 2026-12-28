@@ -1,0 +1,16 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "Image Maker now supports 2-pet linked interaction animations for Petz dogs and cats (including Cat fight, Fight / Wrestle, Play nip & takedown, Groom & lick, Lick noses, and Sniff & greet), instant frame cutting and scrubbing controls, and Export pose JSON / Import pose JSON preset files across Petz, Babyz, Oddballz, and Toyz."
+    },
+    {
+      "type": "add",
+      "message": "Image Maker and Petz Player now accumulate multiple custom .bmp textures across picks and drag-and-drop with removable chips, and Image Maker shares loaded and Local Files textures across tabs, uploaded .clo clothes, and 3D .toy items."
+    },
+    {
+      "type": "fix",
+      "message": "Image Maker now starts at 1× default scale, restores the Circus Cannon prop in Petz 5 and Petz 4 Circus rooms, and restores windows, closed doors, mirror reflections, mobile, Dino slide, and foreground crib bars across all 7 Babyz rooms."
+    }
+  ]
+}

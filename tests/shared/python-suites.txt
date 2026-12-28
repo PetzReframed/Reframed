@@ -25,6 +25,7 @@ tests.shared.test_migration_inventory
 tests.shared.test_prepare_desktop
 tests.shared.test_prepare_http_compression
 tests.shared.test_production_image_inputs
+tests.shared.test_prune_cargo_cache
 tests.shared.test_publish_changelog_discord
 tests.shared.test_publish_desktop_release
 tests.shared.test_windows_desktop_installer

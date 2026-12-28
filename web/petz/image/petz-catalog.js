@@ -34,6 +34,7 @@ import {
   parseHeadShot,
 } from "./presets.js";
 import { parseAdjustClothing } from "./clothes.js";
+import { animationClipLabel } from "./clip-names.js";
 import {
   applyPartPalettesToShadedModel,
   build3dToyAddballzRouting,
@@ -1060,6 +1061,9 @@ function create2dToySession({
     get notices() {
       return [...notices];
     },
+    get missingTextures() {
+      return [...lastMissingTextures];
+    },
     standingLoops() {
       return new Set();
     },
@@ -1982,6 +1986,7 @@ function create3dToySession({
   petId,
   name,
   breedName,
+  modelStem = "",
   sections,
   directory,
   bdtByClip,
@@ -1997,10 +2002,11 @@ function create3dToySession({
     if (!(bytes instanceof Uint8Array)) continue;
     const count = directory.groups[clip]?.count ?? 0;
     if (count > 0) {
+      const named = animationClipLabel("petz", modelStem, clip);
       clips.push({
         clip,
         frames: count,
-        label: clips.length === 0 ? "Default" : `Clip ${clip}`,
+        label: named || (clips.length === 0 ? (count > 1 ? "Idle" : "Pose") : `Clip ${clip}`),
       });
     }
   }
@@ -2008,13 +2014,14 @@ function create3dToySession({
 
   const presets = clips.slice(0, 12).map((row, index) => ({
     id: index === 0 ? "default" : `clip-${row.clip}`,
-    label: index === 0 ? (row.frames > 1 ? "Idle" : "Pose") : `Animation ${row.clip}`,
+    label: row.label || (index === 0 ? (row.frames > 1 ? "Idle" : "Pose") : `Animation ${row.clip}`),
     clip: row.clip,
   }));
 
   let cachedClipKey = null;
   let cachedPrepared = null;
   let missingReported = false;
+  let lastMissingTextures = [];
 
   function ensurePreparedClip(clipIndex, paletteHex = null, addballzHex = undefined, palKey = "") {
     const activeBasePal = Array.isArray(paletteHex) && paletteHex.length >= 256 ? paletteHex : palette;
@@ -2035,6 +2042,7 @@ function create3dToySession({
       bitmapsMap,
       palette: activeBasePal,
     });
+    lastMissingTextures = [...built.missingTextureNames];
     if (!missingReported && built.missingTextureNames.length) {
       missingReported = true;
       notices.push(`Missing toy textures: ${built.missingTextureNames.map(n => `${n}.bmp`).join(", ")}.`);
@@ -2075,6 +2083,9 @@ function create3dToySession({
     lastRender: null,
     get notices() {
       return [...notices];
+    },
+    get missingTextures() {
+      return [...lastMissingTextures];
     },
     standingLoops() {
       return new Set();
@@ -2117,6 +2128,7 @@ export function createPetzCatalogAdapter({
   ensurePalette,
   ensureSpeciesLibrary,
   addPetSession,
+  getCustomTexture = null,
 }) {
   if (typeof ensureBundle !== "function" || typeof attachRows !== "function" ||
       typeof ensurePalette !== "function" || typeof addPetSession !== "function") {
@@ -2171,15 +2183,31 @@ export function createPetzCatalogAdapter({
       }
     }
 
-    // Include shared BMP textures from breed packets when needed by 3D toys.
-    for (const packet of payload?.breeds ?? []) {
-      for (const module of packet?.modules?.slice(1) ?? []) {
-        for (const row of module?.resources ?? []) {
-          if (String(row.type).toUpperCase() !== "BMP") continue;
-          const rKey = `BMP:${String(row.name).toUpperCase()}`;
-          if (!sharedRows.has(rKey)) sharedRows.set(rKey, row);
-        }
+    // Include shared BMP textures from breed, Rez, bunnyLooks, garment, and Downloaded_Textures packets when needed by 3D toys.
+    const indexSharedBmpResources = resources => {
+      for (const row of resources ?? []) {
+        if (String(row?.type).toUpperCase() !== "BMP") continue;
+        const rKey = `BMP:${String(row.name).toUpperCase()}`;
+        if (!sharedRows.has(rKey)) sharedRows.set(rKey, row);
       }
+    };
+    indexSharedBmpResources(payload?.clothes?.[0]?.modules?.[1]?.resources);
+    indexSharedBmpResources(payload?.bunnyLooks?.resources);
+    for (const packet of payload?.breeds ?? []) {
+      for (const module of packet?.modules ?? []) {
+        indexSharedBmpResources(module?.resources);
+      }
+      indexSharedBmpResources(packet?.restored);
+      indexSharedBmpResources(packet?.port);
+    }
+    for (const mod of payload?.garments?.modules ?? []) {
+      indexSharedBmpResources(mod?.resources);
+    }
+    for (const fileRow of payload?.files ?? []) {
+      if (!/\/(?:Downloaded_Textures|Textures)\/[^/]+\.bmp$/i.test(fileRow?.path ?? "")) continue;
+      const stem = fileRow.path.split("/").pop().slice(0, -4).toUpperCase();
+      const rKey = `BMP:${stem}`;
+      if (!sharedRows.has(rKey)) sharedRows.set(rKey, fileRow);
     }
 
     const resolveToy3dInfo = entry => {
@@ -2534,15 +2562,19 @@ export function createPetzCatalogAdapter({
           .filter(Boolean);
         const missingBmpRows = [];
         for (const texName of wantedTextures) {
-          if (!bmpMap.has(texName) && sharedRows.has(`BMP:${texName}`)) {
-            missingBmpRows.push(sharedRows.get(`BMP:${texName}`));
+          if (bmpMap.has(texName)) continue;
+          const customBytes = typeof getCustomTexture === "function" ? getCustomTexture(texName) : null;
+          if (customBytes instanceof Uint8Array) {
+            bmpMap.set(texName, customBytes);
+          } else if (sharedRows.has(`BMP:${texName}`)) {
+            missingBmpRows.push({ texName, row: sharedRows.get(`BMP:${texName}`) });
           }
         }
         if (missingBmpRows.length) {
-          await attachRows(missingBmpRows);
-          for (const row of missingBmpRows) {
-            if (row.encoded instanceof Uint8Array) {
-              bmpMap.set(String(row.name).toUpperCase(), row.encoded);
+          await attachRows(missingBmpRows.map(item => item.row));
+          for (const { texName, row } of missingBmpRows) {
+            if (row?.encoded instanceof Uint8Array && !bmpMap.has(texName)) {
+              bmpMap.set(texName, row.encoded);
             }
           }
         }
@@ -2556,6 +2588,7 @@ export function createPetzCatalogAdapter({
             petId,
             name: resolvedName,
             breedName: resolvedBreedName,
+            modelStem,
             sections: resolved.sections,
             directory,
             bdtByClip,
@@ -2664,9 +2697,32 @@ export function createPetzCatalogAdapter({
     let sharedRows = new Map();
     const hasOwnBhd = types.has("BHD");
     const hasOwnLnz = types.has("LNZ");
+    const ownBmpNames = new Set(
+      parsed.resources
+        .filter(r => String(r.type).toUpperCase() === "BMP")
+        .map(r => String(r.name).toUpperCase()),
+    );
+    let needsExternalBmps = false;
+    if (hasOwnLnz) {
+      for (const r of parsed.resources) {
+        if (String(r.type).toUpperCase() !== "LNZ") continue;
+        const bytesSlice = r.bytes ?? r.encoded;
+        if (!(bytesSlice instanceof Uint8Array)) continue;
+        const secs = looseLnzSections(stripNulPadding(bytesSlice), 1);
+        for (const tex of previewTextureList(secs, { looseTextures: true, loose: true })) {
+          if (!tex.name || ownBmpNames.has(tex.name)) continue;
+          const customBytes = typeof getCustomTexture === "function" ? getCustomTexture(tex.name) : null;
+          if (!(customBytes instanceof Uint8Array)) {
+            needsExternalBmps = true;
+            break;
+          }
+        }
+        if (needsExternalBmps) break;
+      }
+    }
     const leafLower = (String(fileName ?? "").trim().split(/[\\/]/).pop() ?? "").toLowerCase();
     const sharedStem = leafLower ? (SHARED_3D_TOY_MODELS[`toyz/${leafLower}`] ?? null) : null;
-    if ((hasOwnLnz && !hasOwnBhd) || (sharedStem && !hasOwnBhd)) {
+    if ((hasOwnLnz && !hasOwnBhd) || (sharedStem && !hasOwnBhd) || needsExternalBmps) {
       try {
         const { payload } = await ensureBundle();
         ({ sharedRows } = collectBundledToys(payload));

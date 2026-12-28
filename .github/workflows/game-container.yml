@@ -83,6 +83,13 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.15'
+      - name: Cache verified HTTP compression representations
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/http-compression-cache
+          key: container-http-compression-${{ hashFiles('resources/petz/index.json', 'resources/oddballz/index.json', 'resources/babyz/index.json', 'resources/restored-rooms/**', 'resources/shared/**', 'tools/shared/prepare_http_compression.py', 'tools/shared/http_brotli.mjs') }}
+          restore-keys: |
+            container-http-compression-
       - name: Select the production package and channel
         if: env.PUBLISH == 'true'
         env:
@@ -261,7 +268,9 @@ jobs:
       - name: Rebuild the Babyz house from the committed assets
         if: env.CHECK_BABYZ == 'true'
         run: |
-          docker buildx build --platform linux/amd64 --target record-tools --output type=local,dest=node_modules .
+          engine_commit=$(git rev-parse --verify HEAD^{commit})
+          docker buildx build --platform linux/amd64 --target record-tools \
+            --build-arg "PETZ_BUILD_COMMIT=$engine_commit" --output type=local,dest=node_modules .
           "$READY_WORK/venv/bin/python" -m tools.babyz.assets build --out "$READY_WORK/babyz"
           "$READY_WORK/venv/bin/python" -m tests.babyz.check_rebuilt "$READY_WORK/babyz/source" --parallel
           node --input-type=module - "$READY_WORK/babyz/bundle/manifest.json" <<'JS'
@@ -298,17 +307,34 @@ jobs:
           PY
       - name: Compress Petz application and help packets
         run: |
-          "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind bundle --root "$READY_WORK/context/assets/native-application" --out "$READY_WORK/context/http-compression" --brotli node
-          "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind help --root "$READY_WORK/context/assets/help" --out "$READY_WORK/context/http-compression/help" --brotli node
+          cache_root="$RUNNER_TEMP/http-compression-cache"
+          "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind bundle --root "$READY_WORK/context/assets/native-application" --out "$READY_WORK/context/http-compression" --cache "$cache_root" --brotli node
+          "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind help --root "$READY_WORK/context/assets/help" --out "$READY_WORK/context/http-compression/help" --cache "$cache_root/help" --brotli node
       - name: Compress the Oddballz bundle
         if: env.CHECK_ODDBALLZ == 'true'
         run: |
-          "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind oddballz --root "$READY_WORK/context/assets/oddballz/bundle" --out "$READY_WORK/context/http-compression/oddballz" --brotli node
+          "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind oddballz --root "$READY_WORK/context/assets/oddballz/bundle" --out "$READY_WORK/context/http-compression/oddballz" --cache "$RUNNER_TEMP/http-compression-cache/oddballz" --brotli node
       - name: Verify and reuse the stock house compression
         if: env.CHECK_BABYZ == 'true'
         run: |
           "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind babyz --root "$READY_WORK/context/assets/babyz" --out "$READY_WORK/context/http-compression/babyz" --cache "$READY_WORK/babyz/house/http-compression" --brotli node
-          "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind babyz-bundle --root "$READY_WORK/context/assets/babyz/bundle" --out "$READY_WORK/context/http-compression/babyz-bundle" --brotli node
+          "$READY_WORK/venv/bin/python" -m tools.shared.prepare_http_compression --kind babyz-bundle --root "$READY_WORK/context/assets/babyz/bundle" --out "$READY_WORK/context/http-compression/babyz-bundle" --cache "$RUNNER_TEMP/http-compression-cache/babyz-bundle" --brotli node
+      - name: Refresh the HTTP compression cache with active representations
+        run: |
+          cache_root="$RUNNER_TEMP/http-compression-cache"
+          mkdir -p "$cache_root"
+          rm -rf "$cache_root/backyard-ants"
+          find "$cache_root" -maxdepth 1 -type f \( -name '*.gz' -o -name '*.br' -o -name '*.json' \) -delete
+          find "$READY_WORK/context/http-compression" -maxdepth 1 -type f \( -name '*.gz' -o -name '*.br' -o -name '*.json' \) -exec cp -a {} "$cache_root/" \;
+          if [[ -d "$READY_WORK/context/http-compression/backyard-ants" ]]; then
+            cp -a "$READY_WORK/context/http-compression/backyard-ants" "$cache_root/backyard-ants"
+          fi
+          for section in help oddballz babyz-bundle; do
+            if [[ -d "$READY_WORK/context/http-compression/$section" ]]; then
+              rm -rf "$cache_root/$section"
+              cp -a "$READY_WORK/context/http-compression/$section" "$cache_root/$section"
+            fi
+          done
 
       # --- 5. Production image build and end-to-end validation ---
       - name: Build the production image

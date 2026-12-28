@@ -34,6 +34,7 @@ import {
   decodeBmpRgba,
   opaqueBounds,
 } from "./render.js";
+import { animationClipLabel } from "./clip-names.js";
 
 const SAVE_HEADER_SIZE = 0x435;
 const SAVE_MAGIC = 0x0acb0002;
@@ -131,6 +132,107 @@ const KNOWN_3D_TOYS = Object.freeze({
 const DEFAULT_BABYZ_HEAD_SHOT_ROWS = Object.freeze([
   "1123", "-43", "0", "-1", "43", "7", "0", "32 32", "26 26", "1 -2",
 ]);
+
+// Room props constructed by each Babyz Area::InitTempAlpo on room entry
+// (tools/babyz/room_preview.py, nursery_preview.py, kitchen_preview.py).
+// NURSERY_CRIB Front is kept on foregroundRgba so characters placed in the crib stand behind its bars.
+export const BABYZ_ROOM_PROPS = Object.freeze({
+  playroom: Object.freeze([
+    Object.freeze({ stem: "PLAYROOM_WIND", frame: "Window_State0", bounds: "Window_State1" }),
+    Object.freeze({ stem: "PLAYROOM_STATIC_WINDOW", frame: "Static_Wind", bounds: "Static_Wind" }),
+  ]),
+  nursery: Object.freeze([
+    Object.freeze({ stem: "NURSERY_L_WIND", frame: "L_Wind_State0", bounds: "L_Wind_State1" }),
+    Object.freeze({ stem: "NURSERY_R_WIND", frame: "R_Wind_State0", bounds: "R_Wind_State1" }),
+    Object.freeze({ stem: "NURSERY_SPACE_MOBILE", frame: "Normal", bounds: "Normal" }),
+    Object.freeze({ stem: "NURSERY_CRIB", frame: "Front", bounds: "Front", foreground: true }),
+  ]),
+  kitchen: Object.freeze([
+    Object.freeze({ stem: "KITCHEN_MWAVE", frame: "MWave_Closed", bounds: "MWave_Entire", ox: 37, oy: 8 }),
+    Object.freeze({ stem: "KITCHEN_FR_WIND", frame: "FR_Wind_State0", bounds: "FR_Wind_State1" }),
+    Object.freeze({ stem: "KITCHEN_R_WIND", frame: "R_Wind_State0", bounds: "R_Wind_State1" }),
+    Object.freeze({ stem: "KITCHEN_L_WIND", frame: "L_Wind_State0", bounds: "L_Wind_State1" }),
+    Object.freeze({ stem: "KITCHEN_CLOSET", frame: "CabClosed", bounds: "EntireArea" }),
+    Object.freeze({ stem: "KITCHEN_FREEZER_CABINET", frame: "CabClosed", bounds: "EntireArea" }),
+    Object.freeze({ stem: "KITCHEN_FRIDGE_CABINET", frame: "CabClosed", bounds: "EntireArea" }),
+    Object.freeze({ stem: "KITCHEN_L_CABINET", frame: "CabClosed", bounds: "EntireArea" }),
+    Object.freeze({ stem: "KITCHEN_M_CABINET", frame: "CabClosed", bounds: "EntireArea" }),
+  ]),
+  "family-room": Object.freeze([
+    Object.freeze({ stem: "RECORD_CLOSET_MASK", frame: "Mask", bounds: "Mask" }),
+    Object.freeze({ stem: "FAMILYROOM_WIND", frame: "Window_State0", bounds: "Window_State1" }),
+    Object.freeze({ stem: "FAMILYROOM_FIRE", frame: "FireNormal", bounds: "FireNormal" }),
+  ]),
+  "clothes-closet": Object.freeze([
+    Object.freeze({ stem: "CHANGEROOM_MIRROR", frame: "EntireArea", bounds: "EntireArea", mirror: 215 }),
+    Object.freeze({ stem: "CHANGEROOM_DIAPER_GENIE", frame: "Closed", bounds: "Closed" }),
+    Object.freeze({ stem: "CHANGEROOM_CLOTHESCLOS", frame: "EntireArea", bounds: "EntireArea" }),
+    Object.freeze({ stem: "CHANGEROOM_CLOTHESCLOS_BOTTOM", frame: "EntireArea", bounds: "EntireArea" }),
+    Object.freeze({ stem: "CHANGEROOM_MEDCAB", frame: "CabClosed", bounds: "EntireArea" }),
+  ]),
+  attic: Object.freeze([
+    Object.freeze({ stem: "ATTIC_WINDOW", frame: "Window_State0", bounds: "Window_State1" }),
+  ]),
+  "back-yard": Object.freeze([
+    Object.freeze({ stem: "BACKYARD_DINO", frame: "Dino", bounds: "Dino" }),
+  ]),
+});
+
+function extractRoomBmpPaletteRgb(bmpBytes, fallbackRgb) {
+  if (!(bmpBytes instanceof Uint8Array) || bmpBytes.length < 54 || bmpBytes[0] !== 0x42 || bmpBytes[1] !== 0x4d) {
+    return fallbackRgb;
+  }
+  const view = new DataView(bmpBytes.buffer, bmpBytes.byteOffset, bmpBytes.byteLength);
+  if (view.getUint32(14, true) !== 40 || view.getUint16(28, true) !== 8) {
+    return fallbackRgb;
+  }
+  const used = Math.min(256, view.getUint32(46, true) || 256);
+  if (54 + used * 4 > bmpBytes.length) return fallbackRgb;
+  const rgb = fallbackRgb ? new Uint8Array(fallbackRgb) : new Uint8Array(256 * 3);
+  for (let i = 0; i < used; i++) {
+    const at = 54 + i * 4;
+    rgb[i * 3] = bmpBytes[at + 2];
+    rgb[i * 3 + 1] = bmpBytes[at + 1];
+    rgb[i * 3 + 2] = bmpBytes[at];
+  }
+  return rgb;
+}
+
+function blitBabyzRoomPropFrame(dest, width, height, frame, dx, dy, palRgb, mirrorStrip = 0, mirrorSource = null) {
+  if (!frame || frame.width <= 0 || frame.height <= 0) return;
+  const left = frame.left + dx;
+  const top = frame.top + dy;
+  const snapshot = mirrorStrip > 0 ? (mirrorSource ?? dest.slice()) : null;
+  for (let fy = 0; fy < frame.height; fy++) {
+    const y = top + fy;
+    if (y < 0 || y >= height) continue;
+    const srcRow = (frame.height - 1 - fy) * frame.stride;
+    for (let fx = 0; fx < frame.width; fx++) {
+      const x = left + fx;
+      if (x < 0 || x >= width) continue;
+      const idx = frame.pixels[srcRow + fx];
+      const dst = (y * width + x) * 4;
+      if (idx === FILMSTRIP_TRANSPARENT) {
+        if (mirrorStrip > 0 && snapshot) {
+          const srcX = left - mirrorStrip + frame.width - 1 - fx;
+          if (srcX >= 0 && srcX < width) {
+            const s = (y * width + srcX) * 4;
+            dest[dst] = snapshot[s];
+            dest[dst + 1] = snapshot[s + 1];
+            dest[dst + 2] = snapshot[s + 2];
+            dest[dst + 3] = 255;
+          }
+        }
+        continue;
+      }
+      const p = idx * 3;
+      dest[dst] = palRgb[p];
+      dest[dst + 1] = palRgb[p + 1];
+      dest[dst + 2] = palRgb[p + 2];
+      dest[dst + 3] = 255;
+    }
+  }
+}
 
 const short = value => (value << 16) >> 16;
 
@@ -1347,17 +1449,18 @@ function buildBabyPresets(directory) {
   return Object.freeze(fallback);
 }
 
-function build3dToyPresets(directory, restingClip) {
+function build3dToyPresets(directory, restingClip, modelName = "") {
   const firstClip = restingClip < directory.groupCount && directory.groups[restingClip]?.count > 0
     ? restingClip
     : 0;
-  const presets = [Object.freeze({ id: "resting", label: "Resting", clip: firstClip })];
+  const labelFor = (clip, fallback) => animationClipLabel("babyz", modelName, clip) || fallback;
+  const presets = [Object.freeze({ id: "resting", label: labelFor(firstClip, "Resting"), clip: firstClip })];
   if (firstClip !== 0 && directory.groups[0]?.count > 0) {
-    presets.push(Object.freeze({ id: "pose-0", label: "Clip 0", clip: 0 }));
+    presets.push(Object.freeze({ id: "pose-0", label: labelFor(0, "Clip 0"), clip: 0 }));
   }
   for (let clip = 1; clip < directory.groupCount && presets.length < 6; clip++) {
     if (clip === firstClip || !directory.groups[clip]?.count) continue;
-    presets.push(Object.freeze({ id: `clip-${clip}`, label: `Action ${clip}`, clip }));
+    presets.push(Object.freeze({ id: `clip-${clip}`, label: labelFor(clip, `Action ${clip}`), clip }));
   }
   return Object.freeze(presets);
 }
@@ -1584,7 +1687,12 @@ export function createBabyzAdapter({ fetch = globalThis.fetch, unpack } = {}) {
             return clipPromises.get(clipIndex);
           }
           const clips = directory.groups
-            .map((group, clip) => ({ clip, frames: group.count, first: group.first }))
+            .map((group, clip) => {
+              const label = animationClipLabel("babyz", modelName, clip);
+              return label
+                ? { clip, frames: group.count, first: group.first, label }
+                : { clip, frames: group.count, first: group.first };
+            })
             .filter(row => row.frames > 0 && row.clip < animEntry.clips.length);
           const modelState = { animEntry, directory, clips, resolvedClips, ensureClip };
           animStates.set(modelName, modelState);
@@ -2200,7 +2308,7 @@ export function createBabyzAdapter({ fetch = globalThis.fetch, unpack } = {}) {
       const lnzSections = mods.parseLnzSections(lnzText);
       const texSpecs = parseTextureListRows(lnzSections["texture list"]);
       const textures = await loadBitmapsByStems(texSpecs.map(s => s.name), entry.bitmaps ?? []);
-      const presets = build3dToyPresets(anim.directory, spec3d.restingClip);
+      const presets = build3dToyPresets(anim.directory, spec3d.restingClip, spec3d.skeleton);
       await anim.ensureClip(presets[0].clip);
       onLoading();
 
@@ -2437,7 +2545,7 @@ export function createBabyzAdapter({ fetch = globalThis.fetch, unpack } = {}) {
   }
 
   async function loadPlayscene(sceneId) {
-    const { bundle, manifest } = await ensureState();
+    const { bundle, manifest, paletteRgb } = await ensureState();
     const normalized = typeof sceneId === "string" ? sceneId.trim() : "";
     const room = (manifest.rooms ?? []).find(entry => entry.slug === normalized || entry.name === normalized);
     if (!room || !room.backdrop || !Object.hasOwn(manifest.files, room.backdrop)) {
@@ -2445,11 +2553,69 @@ export function createBabyzAdapter({ fetch = globalThis.fetch, unpack } = {}) {
     }
     const bmpBytes = await bundle.file(room.backdrop);
     const decoded = decodeBmpRgba(bmpBytes);
+    const roomPalRgb = extractRoomBmpPaletteRgb(bmpBytes, paletteRgb);
+    const rgba = decoded.rgba instanceof Uint8ClampedArray
+      ? decoded.rgba.slice()
+      : new Uint8ClampedArray(decoded.rgba);
+    let foregroundRgba = null;
+
+    const specs = BABYZ_ROOM_PROPS[room.slug] ?? [];
+    if (specs.length && Array.isArray(room.filmstrips) && room.filmstrips.length) {
+      const stripByShort = new Map();
+      for (const fullStem of room.filmstrips) {
+        const short = String(fullStem).split("/").pop();
+        if (short) stripByShort.set(short.toUpperCase(), fullStem);
+      }
+      const neededFullStems = [...new Set(
+        specs.map(s => stripByShort.get(s.stem.toUpperCase())).filter(Boolean),
+      )];
+      const loadedStrips = new Map();
+      await Promise.all(neededFullStems.map(async fullStem => {
+        loadedStrips.set(fullStem, await bundle.filmstrip(fullStem));
+      }));
+      for (const spec of specs) {
+        const fullStem = stripByShort.get(spec.stem.toUpperCase());
+        const strip = fullStem ? loadedStrips.get(fullStem) : null;
+        if (!strip?.frames?.length) continue;
+        const frame = strip.frames.find(f => f.name === spec.frame);
+        const bounds = strip.frames.find(f => f.name === (spec.bounds ?? spec.frame)) ?? frame;
+        if (!frame || !bounds) continue;
+        const dx = bounds.left + (spec.ox ?? 0) - frame.left;
+        const dy = bounds.top + (spec.oy ?? 0) - frame.top;
+        if (spec.foreground) {
+          foregroundRgba ??= new Uint8ClampedArray(decoded.width * decoded.height * 4);
+          blitBabyzRoomPropFrame(
+            foregroundRgba,
+            decoded.width,
+            decoded.height,
+            frame,
+            dx,
+            dy,
+            roomPalRgb,
+          );
+        } else {
+          const mirrorSnap = spec.mirror ? rgba.slice() : null;
+          blitBabyzRoomPropFrame(
+            rgba,
+            decoded.width,
+            decoded.height,
+            frame,
+            dx,
+            dy,
+            roomPalRgb,
+            spec.mirror ?? 0,
+            mirrorSnap,
+          );
+        }
+      }
+    }
+
     return {
       key: `babyz:${room.slug}:day`,
       width: decoded.width,
       height: decoded.height,
-      rgba: decoded.rgba,
+      rgba,
+      foregroundRgba,
     };
   }
 

@@ -246,7 +246,9 @@
             <span>One or more BMP files</span>
             <button type="button" aria-label="Remove textures" hidden>×</button>
           </div>
-          <p>To replace a texture, choose a BMP with the same filename as the one in [Texture List].</p>
+          <div id="texture-chips" class="texture-chips" hidden></div>
+          <p id="session-textures-note" class="hex-subnote" hidden></p>
+          <p>To replace a texture, choose BMP files matching the names in [Texture List].</p>
           <label><input type="checkbox" id="irises"> Use iris textures</label>
           <label><input type="checkbox" id="transparent"> Make color 253 transparent</label>
           <button type="button" id="reset-hex" disabled>Reset hex options</button>
@@ -256,11 +258,36 @@
           <legend>Animation</legend>
           <div class="mode-row">
             <label><input type="radio" name="clipMode" value="preset" checked> Presets</label>
+            <label><input type="radio" name="clipMode" value="paired"> 2-pet link</label>
             <label><input type="radio" name="clipMode" value="all"> All clips</label>
           </div>
           <div id="preset-picker" class="field-row">
             <label for="preset">Action</label>
             <select id="preset"></select>
+          </div>
+          <div id="paired-picker" class="paired-picker" hidden>
+            <p id="paired-hint" class="paired-hint" hidden></p>
+            <div id="paired-controls" class="paired-controls">
+              <div class="field-row">
+                <label for="paired-partner">Partner</label>
+                <select id="paired-partner"></select>
+              </div>
+              <div class="field-row">
+                <label for="paired-action">Action</label>
+                <select id="paired-action"></select>
+              </div>
+              <div class="slider-row">
+                <label for="paired-spacing">Spacing</label>
+                <input id="paired-spacing" type="range" min="-80" max="80" step="1" value="0">
+                <output id="paired-spacing-value">0 px</output>
+              </div>
+              <div class="cut-actions-row">
+                <button type="button" id="paired-swap">Swap roles</button>
+                <button type="button" id="paired-sync">Re-align</button>
+                <button type="button" id="paired-unlink" class="link-button">Unlink</button>
+              </div>
+            </div>
+            <button type="button" id="paired-duplicate" hidden>Duplicate pet to link</button>
           </div>
           <div id="all-clips-picker" class="clip-browser" hidden>
             <div class="field-row">
@@ -282,6 +309,22 @@
               </div>
             </div>
           </div>
+          <details id="cut-frames-panel">
+            <summary>Cut frames <span id="cut-frames-scope">None cut</span></summary>
+            <div class="cut-frames-body">
+              <div class="cut-actions-row">
+                <button type="button" id="trim-before-frame" title="Cut all frames before the current frame">Set start here</button>
+                <button type="button" id="trim-after-frame" title="Cut all frames after the current frame">Set end here</button>
+                <button type="button" id="cut-current-frame">Cut current</button>
+                <button type="button" id="reset-cut-frames" class="link-button" hidden>Restore all</button>
+              </div>
+              <div class="field-row">
+                <label for="cut-frames-input">Cut list</label>
+                <input id="cut-frames-input" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. 1-4, 9, 18-22">
+              </div>
+              <div id="cut-frames-grid" class="cut-frames-grid" role="group" aria-label="Toggle animation frames"></div>
+            </div>
+          </details>
           <label><input type="checkbox" id="in-place"> Keep in place</label>
         </fieldset>
 
@@ -395,17 +438,13 @@
               </div>
             </details>
             <label id="blink-row"><input type="checkbox" id="blink" checked> Blink</label>
-            <details id="pose-json-panel">
-              <summary>Pose JSON</summary>
-              <div class="pose-json-body">
-                <textarea id="pose-json" rows="6" spellcheck="false" aria-label="Pose JSON" placeholder="Paste or copy native 1/256-turn pose JSON…"></textarea>
-                <div class="row">
-                  <button type="button" id="apply-pose-json">Apply pose</button>
-                  <button type="button" id="copy-pose-json">Copy pose</button>
-                </div>
-                <p id="pose-json-status" role="status" hidden></p>
-              </div>
-            </details>
+          </div>
+          <div id="pose-preset-bar" class="pose-preset-bar">
+            <div class="pose-json-actions">
+              <button type="button" id="export-pose-json">Export pose JSON</button>
+              <label class="button">Import pose JSON…<input id="import-pose-json" type="file" accept=".json,application/json"></label>
+            </div>
+            <p id="pose-json-status" role="status" hidden></p>
           </div>
           <div id="placement" class="placement" hidden>
             <p id="placement-hint" class="placement-hint">Drag handles on the preview to resize, stretch or rotate.</p>
@@ -470,8 +509,11 @@
             <div id="playscene-fixture-row" class="field-row" hidden>
               <label for="playscene-fixture">Props</label>
               <select id="playscene-fixture" aria-label="Circus room props">
-                <option value="band" selected>One-Man Band</option>
-                <option value="machine">Balloon Machine</option>
+                <option value="band" selected>One-Man Band &amp; Cannon</option>
+                <option value="machine">Balloon Machine &amp; Cannon</option>
+                <option value="band-only">One-Man Band only</option>
+                <option value="machine-only">Balloon Machine only</option>
+                <option value="cannon">Cannon only</option>
                 <option value="none">None</option>
               </select>
             </div>
@@ -488,8 +530,8 @@
           <div id="scale-row" class="field-row">
             <span class="field-label" id="scale-label">Scale</span>
             <div class="radios" id="scale" role="radiogroup" aria-labelledby="scale-label">
-              <label><input type="radio" name="scale" value="1"> 1×</label>
-              <label><input type="radio" name="scale" value="2" checked> 2×</label>
+              <label><input type="radio" name="scale" value="1" checked> 1×</label>
+              <label><input type="radio" name="scale" value="2"> 2×</label>
               <label><input type="radio" name="scale" value="3"> 3×</label>
               <label><input type="radio" name="scale" value="4"> 4×</label>
             </div>
@@ -521,12 +563,20 @@
           <canvas id="canvas" hidden></canvas>
         </div>
         <div id="playback" class="playback" hidden>
-          <span id="playback-pet" class="playback-pet" hidden></span>
-          <button type="button" id="toggle-play">Pause</button>
-          <button type="button" id="prev-frame" aria-label="Previous frame">◀</button>
-          <span id="frame-counter">Frame 1 / 1</span>
-          <button type="button" id="next-frame" aria-label="Next frame">▶</button>
-          <button type="button" id="toggle-play-all" hidden>Pause all</button>
+          <div class="playback-main">
+            <span id="playback-pet" class="playback-pet" hidden></span>
+            <button type="button" id="toggle-play">Pause</button>
+            <button type="button" id="prev-frame" aria-label="Previous frame">◀</button>
+            <span id="frame-counter">Frame 1 / 1</span>
+            <button type="button" id="next-frame" aria-label="Next frame">▶</button>
+            <button type="button" id="cut-frame" title="Remove current frame from animation">Cut frame</button>
+            <button type="button" id="undo-cut" class="link-button" hidden>Undo cut</button>
+            <button type="button" id="restore-cuts" class="link-button" hidden>Restore all</button>
+            <button type="button" id="toggle-play-all" hidden>Pause all</button>
+          </div>
+          <div id="scrubber-row" class="scrubber-row" hidden>
+            <input id="frame-scrubber" type="range" min="1" max="1" step="1" value="1" aria-label="Scrub animation frame">
+          </div>
         </div>
         <p id="notice" role="status" hidden></p>
       </section>

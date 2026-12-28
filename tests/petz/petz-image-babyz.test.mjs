@@ -863,19 +863,86 @@ function ensureSyntheticBabyzEnvironment() {
       { frames: { size: chestStrip.flm.length, sha256: await sha256Hex(chestStrip.flm) } },
     );
 
-    // 7 Babyz room backdrops
+    // 7 Babyz room backdrops + room filmstrip overlays on playroom and nursery
+    const playroomWindowStrip = buildFilmstripAssets([
+      {
+        name: "Window_State0",
+        left: 2,
+        top: 2,
+        width: 4,
+        height: 4,
+        pixelAt: () => 20, // window pane
+      },
+      {
+        name: "Window_State1",
+        left: 2,
+        top: 2,
+        width: 4,
+        height: 4,
+        pixelAt: () => 20,
+      },
+    ], palette768);
+    await addRawFile("rooms/playroom/filmstrips/PLAYROOM_WIND.flh", playroomWindowStrip.flh);
+    await addPictureFile(
+      "rooms/playroom/filmstrips/PLAYROOM_WIND.flm",
+      playroomWindowStrip.sheetBmp,
+      playroomWindowStrip.packedSheet,
+      { frames: { size: playroomWindowStrip.flm.length, sha256: await sha256Hex(playroomWindowStrip.flm) } },
+    );
+
+    const nurseryMobileStrip = buildFilmstripAssets([
+      {
+        name: "Normal",
+        left: 4,
+        top: 4,
+        width: 4,
+        height: 4,
+        pixelAt: () => 40, // background mobile prop
+      },
+    ], palette768);
+    await addRawFile("rooms/nursery/filmstrips/NURSERY_SPACE_MOBILE.flh", nurseryMobileStrip.flh);
+    await addPictureFile(
+      "rooms/nursery/filmstrips/NURSERY_SPACE_MOBILE.flm",
+      nurseryMobileStrip.sheetBmp,
+      nurseryMobileStrip.packedSheet,
+      { frames: { size: nurseryMobileStrip.flm.length, sha256: await sha256Hex(nurseryMobileStrip.flm) } },
+    );
+
+    const nurseryCribStrip = buildFilmstripAssets([
+      {
+        name: "Front",
+        left: 5,
+        top: 5,
+        width: 2,
+        height: 2,
+        pixelAt: () => 60, // foreground crib bars
+      },
+    ], palette768);
+    await addRawFile("rooms/nursery/filmstrips/NURSERY_CRIB.flh", nurseryCribStrip.flh);
+    await addPictureFile(
+      "rooms/nursery/filmstrips/NURSERY_CRIB.flm",
+      nurseryCribStrip.sheetBmp,
+      nurseryCribStrip.packedSheet,
+      { frames: { size: nurseryCribStrip.flm.length, sha256: await sha256Hex(nurseryCribStrip.flm) } },
+    );
+
     const rooms = [];
     for (const def of ROOM_DEFS) {
       const bmp = build8BitBmp(16, 12, palette768, (x, y) => (y === 0 ? 15 : def.colorIndex));
       const key = `rooms/${def.slug}/bitmaps/${def.slug.replace(/-/g, "").toUpperCase()}.bmp`;
       await addPictureFile(key, bmp);
+      const filmstrips = def.slug === "playroom"
+        ? ["rooms/playroom/filmstrips/PLAYROOM_WIND"]
+        : def.slug === "nursery"
+          ? ["rooms/nursery/filmstrips/NURSERY_SPACE_MOBILE", "rooms/nursery/filmstrips/NURSERY_CRIB"]
+          : [];
       rooms.push({
         slug: def.slug,
         name: def.name,
         backdrop: key,
         icon: null,
         surfaceMaps: [],
-        filmstrips: [],
+        filmstrips,
       });
     }
 
@@ -1107,6 +1174,10 @@ test("addStockBaby exposes all 422 clips, fetches PZAN clips lazily, and honors 
     assert.equal(session.equippedClothes, "");
     assert.equal(session.species, "babyz");
     assert.equal(session.clips.length, 422);
+    assert.equal(session.clips.every(row => typeof row.label === "string" && row.label.length > 0), true);
+    assert.equal(session.clips[325].label, "Sit & breathe");
+    assert.equal(session.clips[389].label, "Walk");
+    assert.equal(session.clips[400].label, "Sleep");
     assert.ok(session.presets.some(p => p.id === "sit" && p.clip === 325));
     assert.ok(session.presets.some(p => p.id === "walk" && p.clip === 389 && p.inPlace === true));
     assert.ok(session.standingLoops().has(325));
@@ -1241,7 +1312,10 @@ test("addToy renders 3D PZJF/PZAN v14 toys, 2D FLH/FLM filmstrip toys and chests
     assert.equal(doll.kind, "toy");
     assert.equal(doll.is3d, true);
     assert.equal(doll.clips.length, 5);
+    assert.equal(doll.clips[0].label, "Sitting reference pose");
+    assert.equal(doll.clips[4].label, "Dropped on back");
     assert.equal(doll.presets[0].clip, 4);
+    assert.equal(doll.presets[0].label, "Dropped on back");
     const dollRendered = await doll.render({ clip: 4, view: "three-quarter" });
     assert.equal(dollRendered.frameCount, 3);
     assert.ok(dollRendered.shots[0].width > 10 && dollRendered.shots[0].height > 10);
@@ -1446,6 +1520,33 @@ test("Babyz characters draw both left and right eyeballs and irises symmetricall
     }
     assert.ok(portraitLeftIris > 0 && portraitRightIris > 0,
       `Expected both irises visible in portrait view (got left=${portraitLeftIris}, right=${portraitRightIris})`);
+  } finally {
+    adapter.dispose();
+  }
+});
+
+test("Babyz rooms composite extra scene filmstrip props onto backdrop and separate nursery crib foreground bars", async () => {
+  const env = await ensureSyntheticBabyzEnvironment();
+  const pal = buildPalette768();
+  const rgbaOf = idx => [pal[idx * 3], pal[idx * 3 + 1], pal[idx * 3 + 2], 255];
+  const { fetch } = env.createFakeFetch();
+  const adapter = createBabyzAdapter({ fetch });
+  try {
+    const playroom = await adapter.loadPlayscene("playroom");
+    assert.equal(playroom.foregroundRgba, null);
+    // Pixel (3, 3) is inside PLAYROOM_WINDOWS (left: 2, top: 2, 4x4, palette index 20).
+    const winIdx = (3 * playroom.width + 3) * 4;
+    assert.deepEqual([...playroom.rgba.slice(winIdx, winIdx + 4)], rgbaOf(20));
+
+    const nursery = await adapter.loadPlayscene("nursery");
+    assert.ok(nursery.foregroundRgba instanceof Uint8ClampedArray);
+    // Pixel (4, 4) has NURSERY_CRIB Back (palette index 40) on rgba, and transparent on foregroundRgba.
+    const backIdx = (4 * nursery.width + 4) * 4;
+    assert.deepEqual([...nursery.rgba.slice(backIdx, backIdx + 4)], rgbaOf(40));
+    assert.equal(nursery.foregroundRgba[backIdx + 3], 0);
+    // Pixel (5, 5) has NURSERY_CRIB Front (palette index 60) on foregroundRgba!
+    const frontIdx = (5 * nursery.width + 5) * 4;
+    assert.deepEqual([...nursery.foregroundRgba.slice(frontIdx, frontIdx + 4)], rgbaOf(60));
   } finally {
     adapter.dispose();
   }

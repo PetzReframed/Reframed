@@ -31,10 +31,16 @@ import {
   IMAGE_LIMITS,
   NEUTRAL_EYES,
   ODDBALLZ_PLAYSCENES,
+  PAIRED_PETZ_INTERACTIONS,
   PETZ4_PLAYSCENES,
   PETZ5_PLAYSCENES,
   VIEW_PRESETS,
   degreesToTurn,
+  filterShotsByCutFrames,
+  formatCutFrameList,
+  pairedInteractionsForSpecies,
+  parseCutFrameList,
+  resolvePairedInteractionRoles,
   turnToDegrees,
 } from "./presets.js";
 import {
@@ -84,7 +90,12 @@ const togglePlay = byId("toggle-play");
 const prevFrame = byId("prev-frame");
 const nextFrame = byId("next-frame");
 const frameCounter = byId("frame-counter");
+const cutFrameBtn = byId("cut-frame");
+const undoCutBtn = byId("undo-cut");
+const restoreCutsBtn = byId("restore-cuts");
 const togglePlayAll = byId("toggle-play-all");
+const scrubberRow = byId("scrubber-row");
+const frameScrubber = byId("frame-scrubber");
 const download = byId("download");
 
 const animationFieldset = byId("animation");
@@ -124,6 +135,17 @@ const resetBodyButton = byId("reset-body");
 const cameraFieldset = byId("camera");
 const camera3d = byId("camera-3d");
 const presetPicker = byId("preset-picker");
+const pairedPicker = byId("paired-picker");
+const pairedHint = byId("paired-hint");
+const pairedControls = byId("paired-controls");
+const pairedPartnerSelect = byId("paired-partner");
+const pairedActionSelect = byId("paired-action");
+const pairedSpacingInput = byId("paired-spacing");
+const pairedSpacingValue = byId("paired-spacing-value");
+const pairedSwapBtn = byId("paired-swap");
+const pairedSyncBtn = byId("paired-sync");
+const pairedUnlinkBtn = byId("paired-unlink");
+const pairedDuplicateBtn = byId("paired-duplicate");
 const allClipsPicker = byId("all-clips-picker");
 const presetSelect = byId("preset");
 const clipSearch = byId("clip-search");
@@ -132,6 +154,14 @@ const clipList = byId("clip-list");
 const clipStartInput = byId("clip-start");
 const clipEndInput = byId("clip-end");
 const resetClipTrimBtn = byId("reset-clip-trim");
+const cutFramesPanel = byId("cut-frames-panel");
+const cutFramesScope = byId("cut-frames-scope");
+const trimBeforeFrameBtn = byId("trim-before-frame");
+const trimAfterFrameBtn = byId("trim-after-frame");
+const cutCurrentFrameBtn = byId("cut-current-frame");
+const resetCutFramesBtn = byId("reset-cut-frames");
+const cutFramesInput = byId("cut-frames-input");
+const cutFramesGrid = byId("cut-frames-grid");
 const inPlace = byId("in-place");
 
 const viewSelect = byId("view");
@@ -174,10 +204,9 @@ const lidLeftSlantValue = byId("lid-left-slant-value");
 const lidRightSlantValue = byId("lid-right-slant-value");
 const blinkRow = byId("blink-row");
 const blinkCheck = byId("blink");
-const poseJsonPanel = byId("pose-json-panel");
-const poseJsonInput = byId("pose-json");
-const applyPoseJsonBtn = byId("apply-pose-json");
-const copyPoseJsonBtn = byId("copy-pose-json");
+const posePresetBar = byId("pose-preset-bar");
+const exportPoseJsonBtn = byId("export-pose-json");
+const importPoseJsonInput = byId("import-pose-json");
 const poseJsonStatus = byId("pose-json-status");
 
 const backgroundSelect = byId("background");
@@ -223,6 +252,8 @@ const hexScope = byId("hex-scope");
 const breedInput = byId("breed");
 const paletteInput = byId("palette");
 const texturesInput = byId("textures");
+const textureChipsEl = byId("texture-chips");
+const sessionTexturesNoteEl = byId("session-textures-note");
 const irisesCheck = byId("irises");
 const transparentCheck = byId("transparent");
 const resetHex = byId("reset-hex");
@@ -296,6 +327,7 @@ let activePetId = null;
 const pendingPortPayloads = new Map();
 const pendingClothPayloads = new Map();
 const pendingPalettePayloads = new Map();
+const pendingTexturePayloads = new Map();
 
 let workerRenderBusy = false;
 let inFlightRenderId = 0;
@@ -305,6 +337,7 @@ let loadingClothesCatalog = false;
 const customClothes = [];
 const clothesById = new Map();
 let sessionPalettes = [];
+let sessionTextures = [];
 let localPalettesLoaded = false;
 let activePaletteStatusTarget = "cloth";
 
@@ -597,9 +630,21 @@ function syncPlaybackUi() {
   }
   const count = target.render.shots.length;
   const cur = petCurrentFrame(target);
+  const cutCount = target.anim.cutFrames?.length ?? 0;
   togglePlay.textContent = target.anim.paused ? "Play" : "Pause";
-  frameCounter.textContent = `Frame ${cur + 1} / ${count}`;
+  frameCounter.textContent = cutCount > 0
+    ? `Frame ${cur + 1} / ${count} (${cutCount} cut)`
+    : `Frame ${cur + 1} / ${count}`;
   prevFrame.disabled = nextFrame.disabled = togglePlay.disabled = count <= 1;
+  cutFrameBtn.disabled = count <= 1;
+  undoCutBtn.hidden = !(target.anim.cutHistory?.length > 0);
+  restoreCutsBtn.hidden = cutCount === 0;
+  scrubberRow.hidden = count <= 1;
+  if (count > 1) {
+    frameScrubber.max = String(count);
+    frameScrubber.value = String(cur + 1);
+  }
+  syncCutFramesActiveHighlight(target);
   togglePlayAll.hidden = !multi;
   if (multi) {
     const anyMultiFrame = ready.some(entry => entry.render.shots.length > 1);
@@ -845,20 +890,23 @@ function renderPetList() {
   clearPetsBtn.hidden = !multi;
   petList.replaceChildren(...pets.map((entry, index) => {
     const isSelected = entry.id === activePetId;
+    const partner = linkedPartnerOf(entry);
     const li = document.createElement("li");
     li.dataset.petId = String(entry.id);
     if (isSelected) li.classList.add("selected");
+    if (partner) li.classList.add("linked");
 
     const selectBtn = document.createElement("button");
     selectBtn.type = "button";
     selectBtn.className = "pet-select";
     selectBtn.setAttribute("role", "tab");
     selectBtn.setAttribute("aria-selected", String(isSelected));
-    const badge = entry.error ? " (!)" : (entry.loading || entry.renderDirty) ? "…" : "";
+    const badge = entry.error ? " (!)" : (entry.loading || entry.renderDirty) ? "…" : (partner ? " ⇄" : "");
     const sourceLabel = entry.file?.name ?? entry.sourceName ?? entry.name;
-    selectBtn.title = entry.sessionInfo?.species
+    const baseTitle = entry.sessionInfo?.species
       ? `${sourceLabel} (${entry.sessionInfo.species})`
       : sourceLabel;
+    selectBtn.title = partner ? `${baseTitle} — linked with ${partner.name}` : baseTitle;
     const num = document.createElement("span");
     num.className = "pet-tab-num";
     num.textContent = String(index + 1);
@@ -914,6 +962,7 @@ function duplicateActivePet() {
     breed: source.hex.breed ?? null,
     palette: source.hex.palette ?? null,
     textures: [...(source.hex.textures ?? [])],
+    excludedStems: new Set(source.hex.excludedStems ?? []),
     texturedIrises: Boolean(source.hex.texturedIrises),
     enableTransparency: Boolean(source.hex.enableTransparency),
   };
@@ -921,6 +970,10 @@ function duplicateActivePet() {
   clone.body = structuredClone(source.body);
   clone.animInitialized = true;
   clone.anim = structuredClone(source.anim);
+  if (clone.anim.clipMode === "paired") {
+    clone.anim.clipMode = "all";
+  }
+  clone.anim.preserveCutFramesOnce = (clone.anim.cutFrames?.length ?? 0) > 0;
 
   if (source.placement.placed) {
     const backdrop = activeBackdrop();
@@ -959,6 +1012,7 @@ function movePetLayer(id, delta) {
 function removePet(id) {
   const index = pets.findIndex(entry => entry.id === id);
   if (index < 0) return;
+  unlinkPetPair(pets[index], { switchMode: "all" });
   const [removed] = pets.splice(index, 1);
   clearTimeout(removed.loadTimer);
   clearTimeout(removed.renderTimer);
@@ -1175,6 +1229,75 @@ function uploadPaletteFiles(fileList, target = "cloth") {
   }
 }
 
+function textureStemKey(fileName) {
+  const leaf = String(fileName ?? "").trim().split(/[\\/]/).pop() ?? "";
+  return /\.bmp$/i.test(leaf)
+    ? leaf.replace(/\.bmp$/i, "").trim().toUpperCase()
+    : leaf.trim().toLowerCase();
+}
+
+function mergeTextureFiles(existing = [], incoming = []) {
+  const out = [...existing];
+  const indexByKey = new Map();
+  out.forEach((file, idx) => indexByKey.set(textureStemKey(file.name), idx));
+  for (const file of incoming) {
+    if (!file) continue;
+    const key = textureStemKey(file.name);
+    if (indexByKey.has(key)) {
+      out[indexByKey.get(key)] = file;
+    } else {
+      indexByKey.set(key, out.length);
+      out.push(file);
+    }
+  }
+  return out;
+}
+
+function isTextureStemUsedByOtherPet(stem, exceptId = null) {
+  for (const other of pets) {
+    if (other.id === exceptId) continue;
+    if ((other.hex?.textures ?? []).some(f => textureStemKey(f.name) === stem)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function uploadSessionTextures(fileList, { alsoRegisterPalettes = false } = {}) {
+  const bmpFiles = [...(fileList ?? [])].filter(file => file && /\.bmp$/i.test(file.name));
+  if (!bmpFiles.length) return;
+  const id = ++requestSeq;
+  pendingTexturePayloads.set(id, { files: bmpFiles, source: "upload", alsoRegisterPalettes });
+  ensureWorker().postMessage({ type: "addCustomTextures", id });
+}
+
+function releaseRemovedPetTextures(entry, removedFiles) {
+  entry.hex.excludedStems ??= new Set();
+  for (const file of removedFiles) {
+    if (!file || !/\.bmp$/i.test(file.name)) continue;
+    const stem = textureStemKey(file.name);
+    if (!stem) continue;
+    if (isTextureStemUsedByOtherPet(stem, entry.id)) {
+      entry.hex.excludedStems.add(stem);
+    } else {
+      worker?.postMessage({ type: "removeCustomTexture", id: ++requestSeq, stem, source: "upload" });
+    }
+  }
+}
+
+function attachTexturesToPet(entry, incomingFiles, { alsoRegisterPalettes = false } = {}) {
+  const files = [...(incomingFiles ?? [])].filter(Boolean);
+  if (!entry || !files.length) return;
+  entry.hex.excludedStems ??= new Set();
+  for (const file of files) {
+    if (/\.bmp$/i.test(file.name)) {
+      entry.hex.excludedStems.delete(textureStemKey(file.name));
+    }
+  }
+  entry.hex.textures = mergeTextureFiles(entry.hex.textures, files);
+  uploadSessionTextures(files, { alsoRegisterPalettes });
+}
+
 function ensureLocalStorePalettes() {
   if (localPalettesLoaded) return;
   localPalettesLoaded = true;
@@ -1192,9 +1315,17 @@ function ensureLocalStorePalettes() {
     try {
       const { openBrowserLocalFilesStore } = await import("../browser-local-files-store.js");
       store = await openBrowserLocalFilesStore();
-      const { files } = await store.loadFiles({ folders: ["palettes"] });
+      const { files } = await store.loadFiles({ folders: ["palettes", "textures"] });
+      const textureEntries = [];
+      const textureTransfers = [];
       for (const row of files ?? []) {
         if (!(row?.bytes instanceof Uint8Array)) continue;
+        if (row.folder === "textures") {
+          const copy = row.bytes.slice();
+          textureEntries.push({ fileName: row.name, bytes: copy });
+          textureTransfers.push(copy.buffer);
+          continue;
+        }
         const copy = row.bytes.slice();
         ensureWorker().postMessage(
           {
@@ -1207,8 +1338,19 @@ function ensureLocalStorePalettes() {
           [copy.buffer],
         );
       }
+      if (textureEntries.length) {
+        ensureWorker().postMessage(
+          {
+            type: "addCustomTextures",
+            id: ++requestSeq,
+            source: "localFiles",
+            entries: textureEntries,
+          },
+          textureTransfers,
+        );
+      }
     } catch {
-      // Ignore unavailable IndexedDB or empty Local Files palette folders.
+      // Ignore unavailable IndexedDB or empty Local Files folders.
     } finally {
       try { store?.close?.(); } catch {}
     }
@@ -1630,7 +1772,6 @@ function applyViewPresetAngles(entry) {
     viewSelect.value = entry.anim.view;
     resetAngles.disabled = true;
     syncAngleInputsFromEntry(entry);
-    refreshLivePoseJsonPreview(entry);
   }
 }
 
@@ -1692,7 +1833,7 @@ function setCamera3dInputsDisabled(disabled) {
     resetAngles, expressionSelect,
     gazeModeSelect, gazeXInput, gazeYInput,
     lidLeftClosureInput, lidRightClosureInput, lidLeftSlantInput, lidRightSlantInput,
-    blinkCheck, poseJsonInput, applyPoseJsonBtn, copyPoseJsonBtn,
+    blinkCheck,
   ]) {
     el.disabled = disabled;
   }
@@ -1929,7 +2070,12 @@ function populateClipList(entry, keepClip = null) {
     return true;
   });
   const previous = keepClip ?? entry.anim.clip;
-  clipList.replaceChildren(...filtered.map(row => new Option(formatClipOptionLabel(row), String(row.clip))));
+  clipList.replaceChildren(...filtered.map(row => {
+    const text = formatClipOptionLabel(row);
+    const opt = new Option(text, String(row.clip));
+    opt.title = text;
+    return opt;
+  }));
   if (!filtered.length) {
     clipList.add(new Option("No matching clips", ""));
     entry.anim.clip = null;
@@ -1955,21 +2101,103 @@ const hexRows = [...hex.querySelectorAll(".file")].map(row => {
 function syncHexControls(entry) {
   const showHex = !entry || (entry.sessionInfo ? entry.sessionInfo.supportsHex !== false : entry.expectedSupportsHex !== false);
   hex.hidden = !showHex;
-  const state = entry?.hex ?? { breed: null, palette: null, textures: [], texturedIrises: false, enableTransparency: false };
+  const state = entry?.hex ?? {
+    breed: null,
+    palette: null,
+    textures: [],
+    excludedStems: new Set(),
+    texturedIrises: false,
+    enableTransparency: false,
+  };
   hexScope.textContent = entry ? `For ${entry.name}` : "Breed, palette & textures";
+  const textureList = state.textures ?? [];
   const filesByInput = [
     state.breed ? [state.breed] : [],
     state.palette ? [state.palette] : [],
-    state.textures ?? [],
+    textureList,
   ];
   hexRows.forEach((row, index) => {
     const list = filesByInput[index];
     row.remove.hidden = !list.length;
-    row.label.textContent = list.length ? list.map(file => file.name).join(", ") : row.hint;
+    if (!list.length) {
+      row.label.textContent = row.hint;
+    } else if (index === 2 && list.length > 1) {
+      row.label.textContent = `${list.length} BMP files`;
+    } else {
+      row.label.textContent = list.map(file => file.name).join(", ");
+    }
   });
+
+  textureChipsEl.hidden = !entry || !textureList.length;
+  if (entry && textureList.length) {
+    textureChipsEl.replaceChildren(...textureList.map(file => {
+      const chip = document.createElement("span");
+      chip.className = "texture-chip";
+      chip.dataset.textureName = file.name;
+      const nameEl = document.createElement("span");
+      nameEl.textContent = file.name;
+      nameEl.title = file.name;
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.textContent = "×";
+      removeBtn.setAttribute("aria-label", `Remove texture ${file.name}`);
+      removeBtn.onclick = () => {
+        const key = textureStemKey(file.name);
+        const removed = entry.hex.textures.filter(item => textureStemKey(item.name) === key);
+        entry.hex.textures = entry.hex.textures.filter(item => textureStemKey(item.name) !== key);
+        releaseRemovedPetTextures(entry, removed);
+        syncHexControls(entry);
+        rebuildPet(entry);
+      };
+      chip.append(nameEl, removeBtn);
+      return chip;
+    }));
+  } else {
+    textureChipsEl.replaceChildren();
+  }
+
+  const ownStems = new Set(textureList.map(file => textureStemKey(file.name)));
+  const excluded = state.excludedStems ?? new Set();
+  const sharedAvailable = sessionTextures.filter(
+    item => !ownStems.has(item.stem) && !excluded.has(item.stem),
+  );
+  if (sharedAvailable.length) {
+    sessionTexturesNoteEl.hidden = false;
+    const text = document.createElement("span");
+    text.textContent = `${sharedAvailable.length} shared ${sharedAvailable.length === 1 ? "texture" : "textures"} ready across tabs`;
+    sessionTexturesNoteEl.replaceChildren(text);
+    const hasUnboundUploads = sessionTextures.some(
+      item => item.source === "upload" && !isTextureStemUsedByOtherPet(item.stem, null),
+    );
+    if (hasUnboundUploads) {
+      const clearBtn = document.createElement("button");
+      clearBtn.type = "button";
+      clearBtn.className = "link-button";
+      clearBtn.textContent = "Clear shared";
+      clearBtn.onclick = () => {
+        for (const row of sessionTextures) {
+          if (row.source === "upload" && !isTextureStemUsedByOtherPet(row.stem, null)) {
+            worker?.postMessage({ type: "removeCustomTexture", id: ++requestSeq, stem: row.stem, source: "upload" });
+          }
+        }
+      };
+      sessionTexturesNoteEl.append(clearBtn);
+    }
+  } else {
+    sessionTexturesNoteEl.hidden = true;
+    sessionTexturesNoteEl.replaceChildren();
+  }
+
   irisesCheck.checked = Boolean(state.texturedIrises);
   transparentCheck.checked = Boolean(state.enableTransparency);
-  const hasAny = Boolean(state.breed || state.palette || state.textures.length || state.texturedIrises || state.enableTransparency);
+  const hasAny = Boolean(
+    state.breed ||
+    state.palette ||
+    textureList.length ||
+    excluded.size ||
+    state.texturedIrises ||
+    state.enableTransparency,
+  );
   resetHex.disabled = !entry || !hasAny;
 }
 
@@ -2172,6 +2400,9 @@ function syncControlsFromActivePet() {
     standingOnly.disabled = false;
     inPlace.disabled = false;
     document.querySelector('input[name="clipMode"][value="preset"]').disabled = false;
+    document.querySelector('input[name="clipMode"][value="paired"]').disabled = true;
+    pairedPicker.hidden = true;
+    syncCutFramesUi(null);
     syncPlacementControls();
     return;
   }
@@ -2185,16 +2416,29 @@ function syncControlsFromActivePet() {
   inPlace.disabled = !is3d;
 
   const hasPresets = (entry.sessionInfo.presets?.length ?? 0) > 0;
-  const isPreset = hasPresets && entry.anim.clipMode !== "all";
-  document.querySelector(`input[name="clipMode"][value="${isPreset ? "preset" : "all"}"]`).checked = true;
+  const canPair = isPetzPairEligible(entry);
+  if (entry.anim.clipMode === "paired" && !canPair) {
+    entry.anim.clipMode = hasPresets ? "preset" : "all";
+  }
+  if (entry.anim.clipMode === "preset" && !hasPresets) {
+    entry.anim.clipMode = "all";
+  }
+  const mode = entry.anim.clipMode;
   document.querySelector('input[name="clipMode"][value="preset"]').disabled = !hasPresets;
-  presetPicker.hidden = !isPreset;
-  allClipsPicker.hidden = isPreset;
+  const pairedRadio = document.querySelector('input[name="clipMode"][value="paired"]');
+  pairedRadio.disabled = !canPair;
+  pairedRadio.title = canPair ? "" : "2-pet linked animations are available for Petz dogs and cats.";
+  document.querySelector(`input[name="clipMode"][value="${mode}"]`).checked = true;
+  presetPicker.hidden = mode !== "preset";
+  pairedPicker.hidden = mode !== "paired";
+  allClipsPicker.hidden = mode !== "all";
   populatePresets(entry);
   clipSearch.value = entry.anim.clipSearch;
   standingOnly.checked = is3d && entry.anim.standingOnly;
   populateClipList(entry, entry.anim.clip);
   syncClipTrimControls(entry);
+  syncPairedPickerUi(entry);
+  syncCutFramesUi(entry);
   inPlace.checked = is3d && entry.anim.inPlace;
 
   viewSelect.value = hasCustomAngles(entry) ? "custom" : entry.anim.view;
@@ -2204,7 +2448,6 @@ function syncControlsFromActivePet() {
   expressionSelect.value = entry.anim.expression;
   blinkCheck.checked = entry.anim.blink;
   syncExpressionControls(is3d);
-  refreshLivePoseJsonPreview(entry);
   syncPlacementControls();
 }
 
@@ -2507,6 +2750,7 @@ function ensureWorker() {
     pendingPortPayloads.clear();
     pendingClothPayloads.clear();
     pendingPalettePayloads.clear();
+    pendingTexturePayloads.clear();
     catalogLoadingGames.clear();
     workerRenderBusy = false;
     inFlightRenderId = 0;
@@ -2551,6 +2795,13 @@ function ensureWorker() {
       data.port.close();
       return;
     }
+    if (data.type === "textureRequest") {
+      const payload = pendingTexturePayloads.get(data.id);
+      pendingTexturePayloads.delete(data.id);
+      if (payload) data.port.postMessage(payload);
+      data.port.close();
+      return;
+    }
     if (data.type === "petStatus") {
       const entry = pets.find(item => item.id === data.petId);
       if (entry) entry.statusText = data.message;
@@ -2560,7 +2811,10 @@ function ensureWorker() {
     if (data.type === "petError") {
       const entry = pets.find(item => item.id === data.petId);
       if (!entry || entry.loadId !== data.id) return;
+      unlinkPetPair(entry, { switchMode: "all" });
       entry.sessionInfo = null;
+      entry.fullRender = null;
+      entry.keptFrameIndices = null;
       entry.render = null;
       entry.loading = false;
       entry.renderDirty = false;
@@ -2620,8 +2874,20 @@ function ensureWorker() {
         applyViewPresetAngles(entry);
         entry.animInitialized = true;
       }
+      const waitingInitiator = pets.find(
+        other => other.id !== entry.id && other.pendingAutoLinkPartner && isPetzPairEligible(other) && isPetzPairEligible(entry),
+      );
+      if (waitingInitiator) {
+        waitingInitiator.pendingAutoLinkPartner = false;
+        const avail = pairedInteractionsForSpecies(waitingInitiator.sessionInfo.species, entry.sessionInfo.species);
+        if (avail.length) {
+          applyPairInteraction(waitingInitiator, entry, avail[0].id, { preferredFirstRole: "A", spacingOffset: 0, alignPositions: true });
+          activePetId = waitingInitiator.id;
+        }
+      }
       renderPetList();
-      if (entry.id === activePetId) syncControlsFromActivePet();
+      if (entry.id === activePetId || waitingInitiator) syncControlsFromActivePet();
+      else if (activePet()?.anim.clipMode === "paired") syncPairedPickerUi(activePet());
       requestPetRender(entry, 0);
       return;
     }
@@ -2653,16 +2919,25 @@ function ensureWorker() {
         entry.loading = entry.renderDirty;
         entry.renderPending = entry.renderDirty;
         entry.error = null;
-        entry.render = data;
-        if (data.shots.length > 0) {
-          entry.anim.frameOffset = ((entry.anim.frameOffset % data.shots.length) + data.shots.length) % data.shots.length;
-        } else {
-          entry.anim.frameOffset = 0;
+        entry.fullRender = data;
+        const nextCutKey = computeCutSourceKey(entry, data.shots.length);
+        if (entry.anim.preserveCutFramesOnce) {
+          entry.anim.preserveCutFramesOnce = false;
+          entry.anim.cutSourceKey = nextCutKey;
+        } else if (entry.anim.cutSourceKey && entry.anim.cutSourceKey !== nextCutKey) {
+          entry.anim.cutFrames = [];
+          entry.anim.cutHistory = [];
+          entry.anim.lastClickedCutFrame = null;
         }
+        entry.anim.cutSourceKey = nextCutKey;
+        applyFrameCutsToEntry(entry);
         if (!entry.placement.placed) placePetInitially(entry);
+        alignLinkedPairPositionsIfReady(entry);
         renderPetList();
         if (entry.id === activePetId) {
           syncBabyzClothesControls(entry);
+          syncCutFramesUi(entry);
+          syncPairedPickerUi(entry);
           syncPlacementControls();
         }
         if (readyPets().length === 1 && !entry.anim.paused) frameIndex = 0;
@@ -2725,6 +3000,31 @@ function ensureWorker() {
     }
     if (data.type === "customPaletteError") {
       setPaletteUploadStatus(data.message, true);
+      return;
+    }
+    if (data.type === "customTexturesUpdated") {
+      sessionTextures = Array.isArray(data.textures) ? data.textures : sessionTextures;
+      syncHexControls(activePet());
+      const addedStems = new Set((data.added ?? []).map(item => item.stem).filter(Boolean));
+      if (addedStems.size > 0) {
+        for (const other of pets) {
+          if (!other.sessionInfo) continue;
+          const excluded = other.hex?.excludedStems ?? new Set();
+          const baseMissing = (other.sessionInfo.missingTextures ?? []).filter(s => !excluded.has(s));
+          const renderMissing = (other.render?.missingTextures ?? []).filter(s => !excluded.has(s));
+          const needsBaseRebuild = baseMissing.some(stem => addedStems.has(stem));
+          const needsClothRefresh = !needsBaseRebuild && renderMissing.some(stem => addedStems.has(stem));
+          if (needsBaseRebuild) {
+            rebuildPet(other);
+          } else if (needsClothRefresh) {
+            requestPetRender(other, 0);
+          }
+        }
+      }
+      if (!data.silent && data.errors?.length) {
+        if (!pets.length) showMessage(data.errors[0], true);
+        else showNotices(data.errors);
+      }
       return;
     }
     if (data.type === "wallpapers") {
@@ -2832,6 +3132,7 @@ function hexOptionsPayload(entry) {
     breed: entry.hex.breed ?? undefined,
     palette: entry.hex.palette ?? undefined,
     textures: [...entry.hex.textures],
+    excludedTextures: [...(entry.hex.excludedStems ?? [])],
     texturedIrises: entry.hex.texturedIrises,
     enableTransparency: entry.hex.enableTransparency,
     clothesSlug: entry.clothesSlug || "",
@@ -2916,8 +3217,19 @@ function createSceneEntry({ file = null, catalogSpec = null, sourceName = "", na
     loading: true,
     statusText: `Loading ${name}…`,
     error: null,
+    fullRender: null,
+    keptFrameIndices: null,
     render: null,
-    hex: { breed: null, palette: null, textures: [], texturedIrises: false, enableTransparency: false },
+    pairLink: null,
+    pendingAutoLinkPartner: false,
+    hex: {
+      breed: null,
+      palette: null,
+      textures: [],
+      excludedStems: new Set(),
+      texturedIrises: false,
+      enableTransparency: false,
+    },
     bodyInitialized: false,
     body: { ...DEFAULT_BODY_STATE },
     animInitialized: false,
@@ -2958,16 +3270,376 @@ function createSceneEntry({ file = null, catalogSpec = null, sourceName = "", na
       blink: true,
       paused: false,
       frameOffset: 0,
+      cutFrames: [],
+      cutHistory: [],
+      lastClickedCutFrame: null,
+      cutSourceKey: "",
+      preserveCutFramesOnce: false,
     },
     placement: { x: 0, y: 0, scale: 1, scaleX: 1, scaleY: 1, rotation: 0, flipX: false, mode: "auto", placed: false },
   };
 }
 
+function computeCutSourceKey(entry, rawShotCount = 0) {
+  const cfg = activeClipConfig(entry);
+  return `${entry?.anim?.clipMode ?? ""}|${cfg?.presetId ?? ""}|${cfg?.clip ?? ""}|${cfg?.start ?? 0}|${cfg?.end ?? ""}|${entry?.anim?.motion ?? "still"}|${rawShotCount}`;
+}
+
+function applyFrameCutsToEntry(entry) {
+  if (!entry?.fullRender) {
+    if (entry) {
+      entry.render = null;
+      entry.keptFrameIndices = null;
+    }
+    return;
+  }
+  const filtered = filterShotsByCutFrames(entry.fullRender, entry.anim.cutFrames);
+  entry.anim.cutFrames = filtered.cutFrames;
+  entry.keptFrameIndices = filtered.keptFrameIndices;
+  entry.render = filtered.render;
+  const count = entry.render.shots.length;
+  if (count > 0) {
+    entry.anim.frameOffset = (((Math.trunc(entry.anim.frameOffset) || 0) % count) + count) % count;
+  } else {
+    entry.anim.frameOffset = 0;
+  }
+}
+
+function currentOriginalFrame1(entry) {
+  if (!entry?.render?.shots?.length) return 1;
+  const shotIdx = petCurrentFrame(entry);
+  const origIdx = entry.keptFrameIndices ? (entry.keptFrameIndices[shotIdx] ?? shotIdx) : shotIdx;
+  return origIdx + 1;
+}
+
+function syncCutFramesActiveHighlight(entry) {
+  if (!cutFramesGrid || cutFramesGrid.childElementCount === 0 || !entry?.fullRender) return;
+  const activeOrig1 = currentOriginalFrame1(entry);
+  for (const btn of cutFramesGrid.children) {
+    btn.classList.toggle("current", Number(btn.dataset.frame) === activeOrig1);
+  }
+}
+
+function commitEntryCutFrames(entry, nextCutFrames, { pushHistory = true, focusOriginalFrame1 = null } = {}) {
+  if (!entry?.fullRender) return;
+  const total = entry.fullRender.shots.length;
+  if (total <= 1) return;
+  const prevOrigin1 = focusOriginalFrame1 ?? currentOriginalFrame1(entry);
+  const prevSnapshot = [...(entry.anim.cutFrames ?? [])];
+  const filtered = filterShotsByCutFrames(entry.fullRender, nextCutFrames);
+  if (
+    filtered.cutFrames.length === prevSnapshot.length &&
+    filtered.cutFrames.every((v, idx) => v === prevSnapshot[idx])
+  ) {
+    syncCutFramesUi(entry);
+    syncPlaybackUi();
+    return;
+  }
+  if (pushHistory) {
+    entry.anim.cutHistory ??= [];
+    entry.anim.cutHistory.push(prevSnapshot);
+    if (entry.anim.cutHistory.length > 40) entry.anim.cutHistory.shift();
+  }
+  entry.anim.cutFrames = filtered.cutFrames;
+  entry.keptFrameIndices = filtered.keptFrameIndices;
+  entry.render = filtered.render;
+
+  const keptList = entry.keptFrameIndices ?? Array.from({ length: total }, (_, idx) => idx);
+  let nextShotIdx = keptList.findIndex(origIdx => origIdx + 1 >= prevOrigin1);
+  if (nextShotIdx < 0) nextShotIdx = Math.max(0, keptList.length - 1);
+  entry.anim.frameOffset = nextShotIdx;
+  entry.anim.paused = true;
+
+  syncCutFramesUi(entry);
+  refreshScene();
+}
+
+function syncCutFramesUi(entry) {
+  const total = entry?.fullRender?.shots?.length ?? 0;
+  const cutList = entry?.anim?.cutFrames ?? [];
+  const cutSet = new Set(cutList);
+  const keptCount = Math.max(0, total - cutSet.size);
+  if (!entry || total <= 1) {
+    cutFramesScope.textContent = total === 1 ? "1 frame" : "None cut";
+    trimBeforeFrameBtn.disabled = true;
+    trimAfterFrameBtn.disabled = true;
+    cutCurrentFrameBtn.disabled = true;
+    resetCutFramesBtn.hidden = true;
+    cutFramesInput.value = "";
+    cutFramesInput.disabled = true;
+    cutFramesGrid.replaceChildren();
+    cutFramesGrid.hidden = true;
+    return;
+  }
+  cutFramesScope.textContent = cutList.length
+    ? `${cutList.length} cut (${keptCount} kept)`
+    : `${total} frames`;
+  const curOrig1 = currentOriginalFrame1(entry);
+  const canCutMore = keptCount > 1;
+  cutCurrentFrameBtn.disabled = !canCutMore;
+  trimBeforeFrameBtn.disabled = curOrig1 <= 1;
+  trimAfterFrameBtn.disabled = curOrig1 >= total;
+  resetCutFramesBtn.hidden = cutList.length === 0;
+  cutFramesInput.disabled = false;
+  if (document.activeElement !== cutFramesInput) {
+    cutFramesInput.value = formatCutFrameList(cutList);
+  }
+  cutFramesGrid.hidden = false;
+  const buttons = [];
+  for (let f = 1; f <= total; f++) {
+    const isCut = cutSet.has(f);
+    const pill = document.createElement("button");
+    pill.type = "button";
+    pill.className = "frame-pill" + (isCut ? " cut" : "") + (f === curOrig1 ? " current" : "");
+    pill.dataset.frame = String(f);
+    pill.textContent = String(f);
+    pill.setAttribute("aria-pressed", String(isCut));
+    pill.title = isCut
+      ? `Restore frame ${f} (Shift+click for range)`
+      : `Cut frame ${f} (Shift+click for range)`;
+    pill.onclick = event => {
+      const curSet = new Set(entry.anim.cutFrames ?? []);
+      const targetCutState = !curSet.has(f);
+      let lo = f, hi = f;
+      if (event.shiftKey && Number.isInteger(entry.anim.lastClickedCutFrame)) {
+        lo = Math.min(f, entry.anim.lastClickedCutFrame);
+        hi = Math.max(f, entry.anim.lastClickedCutFrame);
+      }
+      entry.anim.lastClickedCutFrame = f;
+      for (let k = lo; k <= hi; k++) {
+        if (targetCutState) curSet.add(k);
+        else curSet.delete(k);
+      }
+      commitEntryCutFrames(entry, [...curSet], { focusOriginalFrame1: f });
+    };
+    buttons.push(pill);
+  }
+  cutFramesGrid.replaceChildren(...buttons);
+}
+
+function isPetzPairEligible(entry) {
+  return Boolean(
+    entry?.sessionInfo &&
+    (entry.sessionInfo.game ?? "petz") === "petz" &&
+    entry.sessionInfo.kind !== "toy" &&
+    (entry.sessionInfo.species === "cat" || entry.sessionInfo.species === "dog"),
+  );
+}
+
+function linkedPartnerOf(entry) {
+  if (!entry?.pairLink) return null;
+  const partner = pets.find(item => item.id === entry.pairLink.partnerId) ?? null;
+  if (!partner || partner.pairLink?.partnerId !== entry.id) return null;
+  return partner;
+}
+
+function compatiblePairPartnersFor(entry) {
+  if (!isPetzPairEligible(entry)) return [];
+  return pets.filter(other => other.id !== entry.id && isPetzPairEligible(other));
+}
+
+function unlinkPetPair(entry, { switchMode = null, rerender = false } = {}) {
+  if (!entry) return;
+  const partner = entry.pairLink ? pets.find(item => item.id === entry.pairLink.partnerId) : null;
+  const hadLink = Boolean(entry.pairLink);
+  entry.pairLink = null;
+  entry.pendingAutoLinkPartner = false;
+  if (switchMode && entry.anim.clipMode === "paired") {
+    entry.anim.clipMode = switchMode;
+  }
+  if (partner && partner.pairLink?.partnerId === entry.id) {
+    partner.pairLink = null;
+    if (partner.anim.clipMode === "paired") {
+      partner.anim.clipMode = "all";
+    }
+    if (rerender) requestPetRender(partner, 0);
+  }
+  if (hadLink) renderPetList();
+}
+
+function configureEntryForPairRole(entry, roleSpec) {
+  const total = Math.max(1, clipRowFor(entry, roleSpec.clip)?.frames ?? roleSpec.end ?? 1);
+  entry.anim.clipMode = "paired";
+  entry.anim.clip = roleSpec.clip;
+  entry.anim.trimStart = (roleSpec.start ?? 0) + 1;
+  entry.anim.trimEnd = roleSpec.end !== undefined && roleSpec.end < total ? roleSpec.end : null;
+  entry.anim.inPlace = Boolean(roleSpec.inPlace);
+  entry.anim.motion = "still";
+  entry.anim.view = "front";
+  entry.anim.customAngles = true;
+  entry.anim.customTilt = false;
+  entry.anim.customHead = false;
+  entry.anim.yawTurn = clampTurn256(roleSpec.yaw);
+  entry.anim.pitchTurn = 0;
+  entry.anim.rollTurn = 0;
+  entry.anim.tiltTurn = 0;
+  entry.anim.yaw = Math.max(-180, Math.min(180, turnToDegrees(entry.anim.yawTurn)));
+  entry.anim.pitch = 0;
+  entry.anim.roll = 0;
+  entry.anim.tilt = 0;
+  entry.anim.angleSourceUnit = "turn256";
+  entry.anim.cutFrames = [];
+  entry.anim.cutHistory = [];
+  entry.anim.lastClickedCutFrame = null;
+  entry.anim.frameOffset = 0;
+  entry.anim.paused = false;
+  entry.placement.rotation = 0;
+  entry.placement.flipX = false;
+}
+
+function alignLinkedPairPositionsIfReady(entry, { force = false } = {}) {
+  const partner = linkedPartnerOf(entry);
+  if (!partner || !entry.render || !partner.render) return;
+  if (!force && !entry.pairLink.alignPending && !partner.pairLink.alignPending) return;
+  const leader = entry.pairLink.role === "A" ? entry : partner;
+  const follower = leader === entry ? partner : entry;
+  if (!leader.placement.placed) placePetInitially(leader);
+  const interaction = PAIRED_PETZ_INTERACTIONS.find(item => item.id === leader.pairLink.interactionId);
+  const sxA = leader.placement.scaleX ?? leader.placement.scale ?? 1;
+  const sxB = follower.placement.scaleX ?? follower.placement.scale ?? 1;
+  const baseDx = Math.round(((leader.render.width * sxA + follower.render.width * sxB) / 2) * (interaction?.overlapFactor ?? 0));
+  const spacing = Math.round(leader.pairLink.spacingOffset || 0);
+  const dx = baseDx + spacing;
+
+  const backdrop = activeBackdrop();
+  if (backdrop && leader.placement.x + dx > backdrop.width - 24) {
+    leader.placement.x = Math.max(24, Math.round(backdrop.width - 24 - dx));
+  }
+  follower.placement.x = Math.round(leader.placement.x + dx);
+  follower.placement.y = Math.round(leader.placement.y);
+  follower.placement.mode = leader.placement.mode;
+  follower.placement.placed = true;
+
+  leader.pairLink.alignPending = false;
+  follower.pairLink.alignPending = false;
+  frameIndex = 0;
+  leader.anim.frameOffset = 0;
+  follower.anim.frameOffset = 0;
+  leader.anim.paused = false;
+  follower.anim.paused = false;
+}
+
+function applyPairInteraction(firstEntry, secondEntry, interactionId, {
+  preferredFirstRole = "A",
+  spacingOffset = 0,
+  alignPositions = true,
+} = {}) {
+  if (!isPetzPairEligible(firstEntry) || !isPetzPairEligible(secondEntry) || firstEntry.id === secondEntry.id) {
+    return false;
+  }
+  const resolved = resolvePairedInteractionRoles(
+    interactionId,
+    firstEntry.sessionInfo.species,
+    secondEntry.sessionInfo.species,
+    preferredFirstRole,
+  );
+  if (!resolved) return false;
+
+  if (firstEntry.pairLink && firstEntry.pairLink.partnerId !== secondEntry.id) {
+    unlinkPetPair(firstEntry);
+  }
+  if (secondEntry.pairLink && secondEntry.pairLink.partnerId !== firstEntry.id) {
+    unlinkPetPair(secondEntry);
+  }
+
+  const spacing = Math.max(-80, Math.min(80, Math.round(Number(spacingOffset) || 0)));
+  firstEntry.pairLink = {
+    partnerId: secondEntry.id,
+    interactionId: resolved.interaction.id,
+    role: resolved.firstRole,
+    spacingOffset: spacing,
+    alignPending: alignPositions,
+  };
+  secondEntry.pairLink = {
+    partnerId: firstEntry.id,
+    interactionId: resolved.interaction.id,
+    role: resolved.secondRole,
+    spacingOffset: spacing,
+    alignPending: alignPositions,
+  };
+
+  configureEntryForPairRole(firstEntry, resolved.first);
+  configureEntryForPairRole(secondEntry, resolved.second);
+
+  renderPetList();
+  requestPetRender(firstEntry, 0);
+  requestPetRender(secondEntry, 0);
+  return true;
+}
+
+function syncPairedPickerUi(entry) {
+  if (!entry || entry.anim.clipMode !== "paired" || !isPetzPairEligible(entry)) {
+    pairedPicker.hidden = true;
+    return;
+  }
+  pairedPicker.hidden = false;
+  const candidates = compatiblePairPartnersFor(entry);
+  if (!candidates.length) {
+    pairedControls.hidden = true;
+    pairedHint.hidden = false;
+    pairedHint.textContent = "Add a second Petz dog or cat (or duplicate this pet) to link a 2-pet interaction.";
+    pairedDuplicateBtn.hidden = pets.length >= IMAGE_LIMITS.maxPets || (!entry.file && !entry.catalogSpec);
+    return;
+  }
+  pairedDuplicateBtn.hidden = true;
+  pairedControls.hidden = false;
+
+  const existingPartner = linkedPartnerOf(entry);
+  const partnerOptions = candidates.map(other => {
+    const idx = pets.findIndex(p => p.id === other.id) + 1;
+    return new Option(`${idx} · ${other.name} (${other.sessionInfo.species})`, String(other.id));
+  });
+  pairedPartnerSelect.replaceChildren(...partnerOptions);
+  const chosenPartner = existingPartner && candidates.some(c => c.id === existingPartner.id)
+    ? existingPartner
+    : candidates[0];
+  pairedPartnerSelect.value = String(chosenPartner.id);
+
+  const actions = pairedInteractionsForSpecies(entry.sessionInfo.species, chosenPartner.sessionInfo.species);
+  pairedActionSelect.replaceChildren(...actions.map(item => new Option(item.label, item.id)));
+  const activeInteractionId = existingPartner?.id === chosenPartner.id && actions.some(a => a.id === entry.pairLink?.interactionId)
+    ? entry.pairLink.interactionId
+    : (actions[0]?.id ?? "");
+  if (activeInteractionId) pairedActionSelect.value = activeInteractionId;
+
+  const spacing = existingPartner?.id === chosenPartner.id ? (entry.pairLink?.spacingOffset ?? 0) : 0;
+  pairedSpacingInput.value = String(spacing);
+  pairedSpacingValue.textContent = spacing > 0 ? `+${spacing} px` : `${spacing} px`;
+
+  const roleText = existingPartner
+    ? `Role: ${entry.pairLink.role === "A" ? "Initiator" : "Responder"} with ${existingPartner.name}`
+    : "";
+  pairedHint.hidden = !roleText;
+  pairedHint.textContent = roleText;
+}
+
 function addPets(fileList) {
   const files = [...(fileList ?? [])].filter(Boolean);
   if (!files.length) return;
-  let lastAdded = null;
+  ensureLocalStorePalettes();
+
+  const clothFiles = [];
+  const breedFiles = [];
+  const bmpFiles = [];
+  const jsonFiles = [];
+  const sceneFiles = [];
   for (const file of files) {
+    if (/\.clo$/i.test(file.name)) clothFiles.push(file);
+    else if (/\.(?:cat|dog|bunny|pig)$/i.test(file.name)) breedFiles.push(file);
+    else if (/\.bmp$/i.test(file.name)) bmpFiles.push(file);
+    else if (/\.json$/i.test(file.name)) jsonFiles.push(file);
+    else sceneFiles.push(file);
+  }
+  if (clothFiles.length) uploadClothFiles(clothFiles);
+  if (bmpFiles.length) uploadSessionTextures(bmpFiles, { alsoRegisterPalettes: true });
+  if (jsonFiles.length && !sceneFiles.length && activePet()?.sessionInfo) {
+    void importPoseJsonFile(jsonFiles[0]);
+    if (!clothFiles.length && !bmpFiles.length && !breedFiles.length) return;
+  }
+
+  let lastAdded = null;
+  const addedPetzEntries = [];
+  for (const file of sceneFiles) {
     if (pets.length >= IMAGE_LIMITS.maxPets) break;
     const isPet = /\.pet$/i.test(file.name);
     const entry = createSceneEntry({
@@ -2976,9 +3648,37 @@ function addPets(fileList) {
       name: file.name.replace(/\.(?:pet|baby|ini|toy)$/i, "") || "Pet",
       expectedSupportsHex: isPet,
     });
+    if (isPet) addedPetzEntries.push(entry);
     pets.push(entry);
     lastAdded = entry;
-    rebuildPet(entry);
+  }
+
+  if (addedPetzEntries.length) {
+    for (const petEntry of addedPetzEntries) {
+      if (breedFiles.length === 1) petEntry.hex.breed = breedFiles[0];
+      if (bmpFiles.length) {
+        petEntry.hex.textures = mergeTextureFiles(petEntry.hex.textures, bmpFiles);
+      }
+    }
+  } else if (!sceneFiles.length && (bmpFiles.length || breedFiles.length)) {
+    const current = activePet();
+    const canAttachHex = current && (
+      current.sessionInfo ? current.sessionInfo.supportsHex !== false : current.expectedSupportsHex !== false
+    );
+    if (canAttachHex) {
+      if (breedFiles.length) current.hex.breed = breedFiles[0];
+      if (bmpFiles.length) attachTexturesToPet(current, bmpFiles, { alsoRegisterPalettes: true });
+      syncHexControls(current);
+      rebuildPet(current);
+    } else if (bmpFiles.length && !pets.length) {
+      showMessage(
+        `Loaded ${bmpFiles.length} texture ${bmpFiles.length === 1 ? "file" : "files"} for this session. Choose a .pet or .toy file next.`,
+      );
+    }
+  }
+
+  for (const entry of pets) {
+    if (sceneFiles.includes(entry.file)) rebuildPet(entry);
   }
   if (lastAdded) {
     activePetId = lastAdded.id;
@@ -2989,6 +3689,7 @@ function addPets(fileList) {
 
 function addCatalogActorFromUi() {
   if (pets.length >= IMAGE_LIMITS.maxPets) return;
+  ensureLocalStorePalettes();
   const game = catalogGameSelect.value || "petz";
   const kind = catalogKindSelect.value || "character";
   const item = selectedCatalogItem();
@@ -3239,6 +3940,7 @@ canvas.addEventListener("pointerdown", event => {
   if (!canMovePets()) return;
   const entry = activePet();
   if (!entry) return;
+  const partner = linkedPartnerOf(entry);
   dragState = {
     mode: "move",
     pointerId: event.pointerId,
@@ -3249,6 +3951,11 @@ canvas.addEventListener("pointerdown", event => {
     clientToSceneY,
     startX: entry.placement.x,
     startY: entry.placement.y,
+    partnerId: partner?.id ?? null,
+    partnerStartX: partner?.placement.x ?? 0,
+    partnerStartY: partner?.placement.y ?? 0,
+    isPairLeader: entry.pairLink?.role === "A",
+    startPairSpacing: entry.pairLink?.spacingOffset ?? 0,
   };
   canvas.style.cursor = "grabbing";
   canvas.classList.add("dragging");
@@ -3278,6 +3985,23 @@ canvas.addEventListener("pointermove", event => {
     }
     entry.placement.x = nx;
     entry.placement.y = ny;
+    if (dragState.partnerId !== null) {
+      const partner = linkedPartnerOf(entry);
+      if (partner && partner.id === dragState.partnerId) {
+        if (dragState.isPairLeader) {
+          partner.placement.x = Math.round(dragState.partnerStartX + (nx - dragState.startX));
+          partner.placement.y = Math.round(dragState.partnerStartY + (ny - dragState.startY));
+        } else if (entry.pairLink && partner.pairLink) {
+          const nextSpacing = Math.max(-80, Math.min(80, Math.round(dragState.startPairSpacing + (nx - dragState.startX))));
+          entry.pairLink.spacingOffset = nextSpacing;
+          partner.pairLink.spacingOffset = nextSpacing;
+          if (entry.id === activePetId && !pairedPicker.hidden) {
+            pairedSpacingInput.value = String(nextSpacing);
+            pairedSpacingValue.textContent = nextSpacing > 0 ? `+${nextSpacing} px` : `${nextSpacing} px`;
+          }
+        }
+      }
+    }
   } else if (dragState.mode === "resize") {
     const pointerSceneX = dragState.startPointerSceneX + sceneDx;
     const pointerSceneY = dragState.startPointerSceneY + sceneDy;
@@ -3530,8 +4254,10 @@ hexRows[1].remove.onclick = () => {
 hexRows[2].remove.onclick = () => {
   const entry = activePet();
   if (!entry) return;
+  const previous = [...entry.hex.textures];
   entry.hex.textures = [];
   texturesInput.value = "";
+  releaseRemovedPetTextures(entry, previous);
   syncHexControls(entry);
   rebuildPet(entry);
 };
@@ -3560,11 +4286,44 @@ paletteInput.onchange = () => {
 };
 texturesInput.onchange = () => {
   const entry = activePet();
-  if (!entry) return;
-  entry.hex.textures = [...texturesInput.files];
+  const chosen = [...texturesInput.files];
   texturesInput.value = "";
+  if (!chosen.length) return;
+  if (!entry) {
+    uploadSessionTextures(chosen);
+    return;
+  }
+  attachTexturesToPet(entry, chosen);
   syncHexControls(entry);
   rebuildPet(entry);
+};
+hex.ondragover = event => {
+  event.preventDefault();
+};
+hex.ondrop = event => {
+  event.preventDefault();
+  const entry = activePet();
+  const files = [...(event.dataTransfer?.files ?? [])].filter(Boolean);
+  if (!files.length) return;
+  const breeds = files.filter(f => /\.(?:cat|dog|bunny|pig)$/i.test(f.name));
+  const bmps = files.filter(f => /\.bmp$/i.test(f.name));
+  if (!entry) {
+    if (bmps.length) uploadSessionTextures(bmps);
+    return;
+  }
+  let changed = false;
+  if (breeds.length) {
+    entry.hex.breed = breeds[0];
+    changed = true;
+  }
+  if (bmps.length) {
+    attachTexturesToPet(entry, bmps);
+    changed = true;
+  }
+  if (changed) {
+    syncHexControls(entry);
+    rebuildPet(entry);
+  }
 };
 irisesCheck.onchange = () => {
   const entry = activePet();
@@ -3583,8 +4342,17 @@ transparentCheck.onchange = () => {
 resetHex.onclick = () => {
   const entry = activePet();
   if (!entry) return;
-  entry.hex = { breed: null, palette: null, textures: [], texturedIrises: false, enableTransparency: false };
+  const previous = [...entry.hex.textures];
+  entry.hex = {
+    breed: null,
+    palette: null,
+    textures: [],
+    excludedStems: new Set(),
+    texturedIrises: false,
+    enableTransparency: false,
+  };
   breedInput.value = paletteInput.value = texturesInput.value = "";
+  releaseRemovedPetTextures(entry, previous);
   syncHexControls(entry);
   rebuildPet(entry);
 };
@@ -3616,14 +4384,169 @@ for (const radio of document.querySelectorAll('input[name="clipMode"]')) {
   radio.onchange = () => {
     const entry = activePet();
     if (!entry) return;
-    entry.anim.clipMode = radio.value;
-    const isPreset = entry.anim.clipMode === "preset";
-    presetPicker.hidden = !isPreset;
-    allClipsPicker.hidden = isPreset;
-    if (!isPreset) syncClipTrimControls(entry);
+    const nextMode = radio.value;
+    if (nextMode !== "paired" && entry.pairLink) {
+      unlinkPetPair(entry, { switchMode: nextMode });
+    }
+    entry.anim.clipMode = nextMode;
+    presetPicker.hidden = nextMode !== "preset";
+    pairedPicker.hidden = nextMode !== "paired";
+    allClipsPicker.hidden = nextMode !== "all";
+    if (nextMode === "paired") {
+      const existing = linkedPartnerOf(entry);
+      if (!existing) {
+        const candidates = compatiblePairPartnersFor(entry);
+        if (candidates.length) {
+          const partner = candidates[0];
+          const avail = pairedInteractionsForSpecies(entry.sessionInfo.species, partner.sessionInfo.species);
+          if (avail.length) {
+            applyPairInteraction(entry, partner, avail[0].id, { preferredFirstRole: "A", spacingOffset: 0, alignPositions: true });
+          }
+        }
+      }
+      syncControlsFromActivePet();
+      return;
+    }
+    if (nextMode === "all") syncClipTrimControls(entry);
     requestPetRender(entry, 0);
   };
 }
+
+pairedPartnerSelect.onchange = () => {
+  const entry = activePet();
+  if (!entry || !isPetzPairEligible(entry)) return;
+  const partner = pets.find(item => item.id === Number(pairedPartnerSelect.value));
+  if (!partner || !isPetzPairEligible(partner)) return;
+  const avail = pairedInteractionsForSpecies(entry.sessionInfo.species, partner.sessionInfo.species);
+  if (!avail.length) return;
+  const wantedId = avail.some(a => a.id === pairedActionSelect.value) ? pairedActionSelect.value : avail[0].id;
+  applyPairInteraction(entry, partner, wantedId, {
+    preferredFirstRole: entry.pairLink?.role ?? "A",
+    spacingOffset: Number(pairedSpacingInput.value) || 0,
+    alignPositions: true,
+  });
+  syncControlsFromActivePet();
+};
+
+pairedActionSelect.onchange = () => {
+  const entry = activePet();
+  if (!entry || !isPetzPairEligible(entry)) return;
+  const partner = pets.find(item => item.id === Number(pairedPartnerSelect.value)) ?? linkedPartnerOf(entry);
+  if (!partner || !isPetzPairEligible(partner)) return;
+  applyPairInteraction(entry, partner, pairedActionSelect.value, {
+    preferredFirstRole: entry.pairLink?.role ?? "A",
+    spacingOffset: Number(pairedSpacingInput.value) || 0,
+    alignPositions: true,
+  });
+  syncControlsFromActivePet();
+};
+
+pairedSpacingInput.oninput = () => {
+  const entry = activePet();
+  const partner = linkedPartnerOf(entry);
+  const val = Math.max(-80, Math.min(80, Math.round(Number(pairedSpacingInput.value) || 0)));
+  pairedSpacingValue.textContent = val > 0 ? `+${val} px` : `${val} px`;
+  if (!entry || !partner) return;
+  entry.pairLink.spacingOffset = val;
+  partner.pairLink.spacingOffset = val;
+  alignLinkedPairPositionsIfReady(entry, { force: true });
+  syncPlacementControls();
+  drawSceneFrame(frameIndex);
+  updateDimensionsAndScale();
+};
+
+pairedSwapBtn.onclick = () => {
+  const entry = activePet();
+  const partner = linkedPartnerOf(entry);
+  if (!entry || !partner) return;
+  const nextRole = entry.pairLink.role === "A" ? "B" : "A";
+  applyPairInteraction(entry, partner, entry.pairLink.interactionId, {
+    preferredFirstRole: nextRole,
+    spacingOffset: entry.pairLink.spacingOffset ?? 0,
+    alignPositions: true,
+  });
+  syncControlsFromActivePet();
+};
+
+pairedSyncBtn.onclick = () => {
+  const entry = activePet();
+  const partner = linkedPartnerOf(entry);
+  if (!entry || !partner) return;
+  alignLinkedPairPositionsIfReady(entry, { force: true });
+  syncPlacementControls();
+  refreshScene();
+};
+
+pairedUnlinkBtn.onclick = () => {
+  const entry = activePet();
+  if (!entry) return;
+  const hasPresets = (entry.sessionInfo?.presets?.length ?? 0) > 0;
+  unlinkPetPair(entry, { switchMode: hasPresets ? "preset" : "all" });
+  syncControlsFromActivePet();
+  requestPetRender(entry, 0);
+};
+
+pairedDuplicateBtn.onclick = () => {
+  const entry = activePet();
+  if (!entry || !isPetzPairEligible(entry)) return;
+  entry.pendingAutoLinkPartner = true;
+  duplicateActivePet();
+};
+
+function cutActiveCurrentFrame() {
+  const entry = playbackTargetPet();
+  if (!entry?.fullRender || !entry.render || entry.render.shots.length <= 1) return;
+  const orig1 = currentOriginalFrame1(entry);
+  const next = new Set(entry.anim.cutFrames ?? []);
+  next.add(orig1);
+  commitEntryCutFrames(entry, [...next], { focusOriginalFrame1: orig1 + 1 });
+}
+
+cutFrameBtn.onclick = cutActiveCurrentFrame;
+cutCurrentFrameBtn.onclick = cutActiveCurrentFrame;
+
+trimBeforeFrameBtn.onclick = () => {
+  const entry = activePet();
+  if (!entry?.fullRender) return;
+  const orig1 = currentOriginalFrame1(entry);
+  if (orig1 <= 1) return;
+  const next = new Set(entry.anim.cutFrames ?? []);
+  for (let f = 1; f < orig1; f++) next.add(f);
+  commitEntryCutFrames(entry, [...next], { focusOriginalFrame1: orig1 });
+};
+
+trimAfterFrameBtn.onclick = () => {
+  const entry = activePet();
+  if (!entry?.fullRender) return;
+  const total = entry.fullRender.shots.length;
+  const orig1 = currentOriginalFrame1(entry);
+  if (orig1 >= total) return;
+  const next = new Set(entry.anim.cutFrames ?? []);
+  for (let f = orig1 + 1; f <= total; f++) next.add(f);
+  commitEntryCutFrames(entry, [...next], { focusOriginalFrame1: orig1 });
+};
+
+undoCutBtn.onclick = () => {
+  const entry = playbackTargetPet();
+  if (!entry?.fullRender || !entry.anim.cutHistory?.length) return;
+  const previous = entry.anim.cutHistory.pop();
+  commitEntryCutFrames(entry, previous, { pushHistory: false });
+};
+
+function restoreAllCutFrames(entry) {
+  if (!entry?.fullRender || !entry.anim.cutFrames?.length) return;
+  commitEntryCutFrames(entry, [], { pushHistory: true });
+}
+restoreCutsBtn.onclick = () => restoreAllCutFrames(playbackTargetPet());
+resetCutFramesBtn.onclick = () => restoreAllCutFrames(activePet());
+
+cutFramesInput.onchange = () => {
+  const entry = activePet();
+  if (!entry?.fullRender) return;
+  const parsed = parseCutFrameList(cutFramesInput.value, entry.fullRender.shots.length);
+  commitEntryCutFrames(entry, parsed, { pushHistory: true });
+  cutFramesInput.value = formatCutFrameList(entry.anim.cutFrames);
+};
 presetSelect.onchange = () => {
   const entry = activePet();
   if (!entry) return;
@@ -3748,7 +4671,6 @@ for (const [slider, , turnKey, degKey] of ANGLE_SLIDER_DEFS) {
     viewSelect.value = "custom";
     resetAngles.disabled = false;
     syncAngleOutputs();
-    refreshLivePoseJsonPreview(entry);
     requestPetRender(entry, debounceMs);
   };
   slider.oninput = () => updateAngle(150);
@@ -3768,7 +4690,6 @@ expressionSelect.onchange = () => {
     entry.anim.eyelids = resolvePresetEyelids(entry, expressionSelect.value);
   }
   syncExpressionControls();
-  refreshLivePoseJsonPreview(entry);
   requestPetRender(entry, 0);
 };
 gazeModeSelect.onchange = () => {
@@ -3776,7 +4697,6 @@ gazeModeSelect.onchange = () => {
   if (!entry) return;
   entry.anim.gazeMode = gazeModeSelect.value;
   gazeOffsetGrid.hidden = gazeModeSelect.value !== "1";
-  refreshLivePoseJsonPreview(entry);
   requestPetRender(entry, 0);
 };
 for (const [input, out, key] of [[gazeXInput, gazeXValue, "gazeX"], [gazeYInput, gazeYValue, "gazeY"]]) {
@@ -3786,7 +4706,6 @@ for (const [input, out, key] of [[gazeXInput, gazeXValue, "gazeX"], [gazeYInput,
     const val = Math.max(-32, Math.min(32, Math.round(Number(input.value) || 0)));
     entry.anim[key] = val;
     out.textContent = String(val);
-    refreshLivePoseJsonPreview(entry);
     if (entry.anim.gazeMode === "1") requestPetRender(entry, debounceMs);
   };
   input.oninput = () => updateGazeOffset(100);
@@ -3812,7 +4731,6 @@ for (const [input, out, key, isPercent] of [
     entry.anim.eyelids[key] = val;
     out.textContent = isPercent ? `${val}%` : String(val);
     syncExpressionControls();
-    refreshLivePoseJsonPreview(entry);
     requestPetRender(entry, debounceMs);
   };
   input.oninput = () => updateLid(100);
@@ -3831,26 +4749,13 @@ function setPoseJsonStatus(text, isError = false) {
   poseJsonStatus.hidden = !text;
 }
 
-function refreshLivePoseJsonPreview(entry) {
-  if (!poseJsonPanel?.open || !entry?.sessionInfo || entry.sessionInfo.is3d === false) return;
-  if (document.activeElement === poseJsonInput) return;
-  poseJsonInput.value = JSON.stringify(serializeEntryPoseJson(entry), null, 2);
-}
-
-poseJsonPanel.addEventListener("toggle", () => {
-  if (!poseJsonPanel.open) return;
-  const entry = activePet();
-  if (entry?.sessionInfo && entry.sessionInfo.is3d !== false && !poseJsonInput.value.trim()) {
-    poseJsonInput.value = JSON.stringify(serializeEntryPoseJson(entry), null, 2);
-  }
-});
-
 function serializeEntryPoseJson(entry) {
   const clipCfg = activeClipConfig(entry);
   const clipId = clipCfg?.clip ?? 0;
   const clipRow = (entry.sessionInfo?.clips ?? []).find(c => c.clip === clipId) ?? null;
   const shotIndex = entry.render ? petCurrentFrame(entry) : 0;
-  const localFrame = (clipCfg?.start ?? 0) + (clipRow ? (shotIndex % Math.max(1, clipRow.frames)) : shotIndex);
+  const rawShotIndex = entry.keptFrameIndices ? (entry.keptFrameIndices[shotIndex] ?? shotIndex) : shotIndex;
+  const localFrame = (clipCfg?.start ?? 0) + (clipRow ? (rawShotIndex % Math.max(1, clipRow.frames)) : rawShotIndex);
   const globalFrame = (clipRow?.first ?? 0) + localFrame;
   const lids = entry.anim.expression === "custom" && entry.anim.eyelids
     ? entry.anim.eyelids
@@ -3865,7 +4770,27 @@ function serializeEntryPoseJson(entry) {
     const hg = entry.sessionInfo.headShot.gaze;
     gazeObj = hg.mode === 1 ? { mode: 1, x: hg.x ?? 0, y: hg.y ?? 0 } : { mode: hg.mode ?? 0 };
   }
+  const stockClothesOnly = (entry.clothes ?? []).filter(id => !String(id).startsWith("custom:"));
+  const stockClothPalettes = {};
+  for (const cid of stockClothesOnly) {
+    if (entry.clothPalettes?.[cid]) {
+      stockClothPalettes[cid] = { ...entry.clothPalettes[cid] };
+    }
+  }
+  const hasPaintGroups = Object.keys(entry.bodyPaint?.groups ?? {}).length > 0;
+  const hasPaintAreas = Object.keys(entry.bodyPaint?.areas ?? {}).length > 0 || Boolean(entry.bodyPaint?.shift);
+  const exportMode = entry.anim.clipMode === "paired" ? "all" : entry.anim.clipMode;
+  const totalClipFrames = Math.max(1, clipRow?.frames ?? 1);
+  const exportTrimStart = exportMode === "preset" ? ((clipCfg?.start ?? 0) + 1) : entry.anim.trimStart;
+  const exportTrimEnd = exportMode === "preset"
+    ? (clipCfg?.end !== undefined && clipCfg.end < totalClipFrames ? clipCfg.end : null)
+    : entry.anim.trimEnd;
+
   return {
+    schema: "reframed.image-maker.pose.v1",
+    game: entry.sessionInfo?.game ?? "petz",
+    kind: entry.sessionInfo?.kind ?? "character",
+    ...(entry.sessionInfo?.species ? { species: entry.sessionInfo.species } : {}),
     animation: clipId,
     frame: localFrame,
     globalFrame,
@@ -3890,72 +4815,168 @@ function serializeEntryPoseJson(entry) {
         rightSlant: Math.round(lids.rightSlant ?? 10),
       },
     },
+    animationPreset: {
+      clipMode: exportMode,
+      presetId: exportMode === "preset" ? entry.anim.presetId : null,
+      clip: clipId,
+      trimStart: exportTrimStart,
+      trimEnd: exportTrimEnd,
+      cutFrames: [...(entry.anim.cutFrames ?? [])],
+      inPlace: Boolean(entry.anim.inPlace),
+      view: entry.anim.view,
+      motion: entry.anim.motion,
+      customAngles: Boolean(entry.anim.customAngles),
+      customTilt: Boolean(entry.anim.customTilt),
+      customHead: Boolean(entry.anim.customHead),
+      expression: entry.anim.expression,
+      gazeMode: entry.anim.gazeMode,
+      gazeX: Math.round(entry.anim.gazeX || 0),
+      gazeY: Math.round(entry.anim.gazeY || 0),
+      blink: Boolean(entry.anim.blink),
+      paused: Boolean(entry.anim.paused),
+      frameOffset: shotIndex,
+    },
+    ...(entry.sessionInfo?.supportsBody && entry.body ? { body: { ...entry.body } } : {}),
+    ...(hasPaintGroups || hasPaintAreas ? { bodyPaint: structuredClone(entry.bodyPaint) } : {}),
+    ...(entry.coatPalette ? { coatPalette: entry.coatPalette } : {}),
+    ...(stockClothesOnly.length ? { clothes: stockClothesOnly } : {}),
+    ...(Object.keys(stockClothPalettes).length ? { clothPalettes: stockClothPalettes } : {}),
+    ...(entry.sessionInfo?.supportsClothes ? { clothesSlug: entry.clothesSlug ?? "" } : {}),
+    ...(entry.sessionInfo?.supportsItemPalette && entry.itemPalette ? { itemPalette: { ...entry.itemPalette } } : {}),
+    ...(entry.sessionInfo?.supportsHex !== false ? {
+      hexFlags: {
+        texturedIrises: Boolean(entry.hex.texturedIrises),
+        enableTransparency: Boolean(entry.hex.enableTransparency),
+      },
+    } : {}),
+    placement: {
+      x: Math.round(entry.placement.x || 0),
+      y: Math.round(entry.placement.y || 0),
+      scale: entry.placement.scale ?? 1,
+      scaleX: entry.placement.scaleX ?? entry.placement.scale ?? 1,
+      scaleY: entry.placement.scaleY ?? entry.placement.scale ?? 1,
+      rotation: normalizeRotation(entry.placement.rotation ?? 0),
+      flipX: Boolean(entry.placement.flipX),
+    },
+    timing: {
+      delayCs: delayCs(),
+    },
     depthOrder: true,
     shading: true,
   };
 }
 
-function applyPoseJsonText(entry, rawText) {
-  let parsed;
-  try {
-    parsed = JSON.parse(rawText);
-  } catch {
-    throw Error("Paste valid JSON with pose or rotation fields.");
-  }
+function applyPoseJsonObject(entry, parsed) {
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw Error("Expected a JSON pose object.");
+    throw Error("Expected a JSON pose preset object.");
   }
+  const isPresetSchema = typeof parsed.schema === "string" && parsed.schema.startsWith("reframed.image-maker.pose");
   const useDegrees = typeof parsed.angleUnits === "string" && /deg/i.test(parsed.angleUnits);
   const toTurn = v => (useDegrees ? clampTurn256(degreesToTurn(Number(v) || 0)) : clampTurn256(v));
   angleUnitsSelect.value = useDegrees ? "deg" : "turn256";
 
-  const clips = entry.sessionInfo?.clips ?? [];
-  let targetClip = Number.isInteger(parsed.animation) ? parsed.animation : null;
-  let targetFrame = Number.isInteger(parsed.frame) ? Math.max(0, parsed.frame) : null;
-  if (targetClip === null && Number.isInteger(parsed.globalFrame) && clips.length) {
-    const hit = clips.find(c => Number.isInteger(c.first) && parsed.globalFrame >= c.first && parsed.globalFrame < c.first + c.frames);
-    if (hit) {
-      targetClip = hit.clip;
-      if (targetFrame === null) targetFrame = parsed.globalFrame - hit.first;
-    }
+  if (entry.pairLink) {
+    unlinkPetPair(entry, { switchMode: "all" });
   }
-  if (targetClip !== null) {
-    const foundClip = clips.find(c => c.clip === targetClip);
-    if (!foundClip && clips.length) {
-      throw Error(`This character has no animation clip ${targetClip}.`);
-    }
-    entry.anim.clipMode = "all";
-    entry.anim.clipSearch = "";
-    entry.anim.standingOnly = false;
-    entry.anim.clip = targetClip;
+
+  const ap = parsed.animationPreset && typeof parsed.animationPreset === "object" ? parsed.animationPreset : null;
+  const clips = entry.sessionInfo?.clips ?? [];
+  const presets = entry.sessionInfo?.presets ?? [];
+  let clipSkippedNote = "";
+
+  if (ap && ap.clipMode === "preset" && ap.presetId && presets.some(p => p.id === ap.presetId)) {
+    entry.anim.clipMode = "preset";
+    entry.anim.presetId = ap.presetId;
+    const matchPreset = presets.find(p => p.id === ap.presetId);
+    entry.anim.clip = matchPreset.clip;
     entry.anim.trimStart = 1;
     entry.anim.trimEnd = null;
+  } else {
+    let targetClip = Number.isInteger(ap?.clip)
+      ? ap.clip
+      : (Number.isInteger(parsed.animation) ? parsed.animation : null);
+    let targetFrame = Number.isInteger(parsed.frame) ? Math.max(0, parsed.frame) : null;
+    if (targetClip === null && Number.isInteger(parsed.globalFrame) && clips.length) {
+      const hit = clips.find(c => Number.isInteger(c.first) && parsed.globalFrame >= c.first && parsed.globalFrame < c.first + c.frames);
+      if (hit) {
+        targetClip = hit.clip;
+        if (targetFrame === null) targetFrame = parsed.globalFrame - hit.first;
+      }
+    }
+    if (targetClip !== null) {
+      const foundClip = clips.find(c => c.clip === targetClip);
+      if (!foundClip && clips.length) {
+        if (!isPresetSchema) {
+          throw Error(`This character has no animation clip ${targetClip}.`);
+        }
+        clipSkippedNote = ` (clip ${targetClip} not on this character)`;
+      } else {
+        entry.anim.clipMode = "all";
+        entry.anim.clipSearch = "";
+        entry.anim.standingOnly = false;
+        entry.anim.clip = targetClip;
+        const maxFrames = Math.max(1, foundClip?.frames ?? 1);
+        const ts = Number.isInteger(ap?.trimStart) ? Math.max(1, Math.min(maxFrames, ap.trimStart)) : 1;
+        const te = Number.isInteger(ap?.trimEnd) ? Math.max(ts, Math.min(maxFrames, ap.trimEnd)) : null;
+        entry.anim.trimStart = ts;
+        entry.anim.trimEnd = te !== null && te < maxFrames ? te : null;
+      }
+    }
+    if (!ap && targetFrame !== null) {
+      entry.anim.motion = "still";
+      entry.anim.frameOffset = targetFrame;
+      entry.anim.paused = true;
+    }
   }
-  if (targetFrame !== null) {
-    entry.anim.motion = "still";
-    entry.anim.frameOffset = targetFrame;
-    entry.anim.paused = true;
+
+  if (ap) {
+    if (typeof ap.inPlace === "boolean") entry.anim.inPlace = ap.inPlace;
+    if (typeof ap.view === "string" && ["portrait", "front", "three-quarter", "left", "right", "back"].includes(ap.view)) {
+      entry.anim.view = ap.view;
+      if (!ap.customAngles && !ap.customTilt && !ap.customHead) {
+        applyViewPresetAngles(entry);
+      }
+    }
+    if (typeof ap.motion === "string" && ["still", "sway", "spin"].includes(ap.motion)) {
+      entry.anim.motion = ap.motion;
+    }
+    if (Array.isArray(ap.cutFrames)) {
+      entry.anim.cutFrames = ap.cutFrames.map(n => Math.trunc(Number(n))).filter(n => n >= 1);
+      entry.anim.cutHistory = [];
+      entry.anim.preserveCutFramesOnce = entry.anim.cutFrames.length > 0;
+    } else {
+      entry.anim.cutFrames = [];
+      entry.anim.cutHistory = [];
+    }
+    if (typeof ap.paused === "boolean") entry.anim.paused = ap.paused;
+    if (Number.isInteger(ap.frameOffset) && ap.frameOffset >= 0) entry.anim.frameOffset = ap.frameOffset;
   }
 
   const pose = parsed.pose && typeof parsed.pose === "object" ? parsed.pose : parsed;
+  const applyCustomBodyRot = !ap || Boolean(ap.customAngles);
+  const applyCustomTilt = !ap || Boolean(ap.customTilt);
+  const applyCustomHead = !ap || Boolean(ap.customHead);
+
   if (pose.actorRotation && typeof pose.actorRotation === "object") {
     const ar = pose.actorRotation;
-    entry.anim.view = "front";
-    if (ar.yaw !== undefined) entry.anim.yawTurn = toTurn(ar.yaw);
-    if (ar.pitch !== undefined) entry.anim.pitchTurn = toTurn(ar.pitch);
-    if (ar.roll !== undefined) entry.anim.rollTurn = toTurn(ar.roll);
-    entry.anim.yaw = Math.max(-180, Math.min(180, turnToDegrees(entry.anim.yawTurn)));
-    entry.anim.pitch = Math.max(-180, Math.min(180, turnToDegrees(entry.anim.pitchTurn)));
-    entry.anim.roll = Math.max(-180, Math.min(180, turnToDegrees(entry.anim.rollTurn)));
-    entry.anim.angleSourceUnit = useDegrees ? "deg" : "turn256";
-    entry.anim.customAngles = true;
-    if (ar.tilt !== undefined) {
+    if (applyCustomBodyRot) {
+      if (!ap) entry.anim.view = "front";
+      if (ar.yaw !== undefined) entry.anim.yawTurn = toTurn(ar.yaw);
+      if (ar.pitch !== undefined) entry.anim.pitchTurn = toTurn(ar.pitch);
+      if (ar.roll !== undefined) entry.anim.rollTurn = toTurn(ar.roll);
+      entry.anim.yaw = Math.max(-180, Math.min(180, turnToDegrees(entry.anim.yawTurn)));
+      entry.anim.pitch = Math.max(-180, Math.min(180, turnToDegrees(entry.anim.pitchTurn)));
+      entry.anim.roll = Math.max(-180, Math.min(180, turnToDegrees(entry.anim.rollTurn)));
+      entry.anim.angleSourceUnit = useDegrees ? "deg" : "turn256";
+      entry.anim.customAngles = true;
+    }
+    if (applyCustomTilt && ar.tilt !== undefined) {
       entry.anim.tiltTurn = toTurn(ar.tilt);
       entry.anim.tilt = Math.max(-180, Math.min(180, turnToDegrees(entry.anim.tiltTurn)));
       entry.anim.customTilt = true;
     }
   }
-  if (Array.isArray(pose.headRotation) && pose.headRotation.length >= 3) {
+  if (applyCustomHead && Array.isArray(pose.headRotation) && pose.headRotation.length >= 3) {
     entry.anim.headYawTurn = toTurn(pose.headRotation[0]);
     entry.anim.headPitchTurn = toTurn(pose.headRotation[1]);
     entry.anim.headRollTurn = toTurn(pose.headRotation[2]);
@@ -3963,7 +4984,7 @@ function applyPoseJsonText(entry, rawText) {
     entry.anim.headPitch = Math.max(-180, Math.min(180, turnToDegrees(entry.anim.headPitchTurn)));
     entry.anim.headRoll = Math.max(-180, Math.min(180, turnToDegrees(entry.anim.headRollTurn)));
     entry.anim.customHead = true;
-  } else if (pose.headRotation && typeof pose.headRotation === "object") {
+  } else if (applyCustomHead && pose.headRotation && typeof pose.headRotation === "object") {
     entry.anim.headYawTurn = toTurn(pose.headRotation.yaw ?? 0);
     entry.anim.headPitchTurn = toTurn(pose.headRotation.pitch ?? 0);
     entry.anim.headRollTurn = toTurn(pose.headRotation.roll ?? 0);
@@ -3972,12 +4993,21 @@ function applyPoseJsonText(entry, rawText) {
     entry.anim.headRoll = Math.max(-180, Math.min(180, turnToDegrees(entry.anim.headRollTurn)));
     entry.anim.customHead = true;
   }
-  if (pose.gaze && typeof pose.gaze === "object" && [0, 1, 2].includes(pose.gaze.mode)) {
+
+  if (ap && typeof ap.gazeMode === "string" && ["default", "0", "1", "2"].includes(ap.gazeMode)) {
+    entry.anim.gazeMode = ap.gazeMode;
+    entry.anim.gazeX = Math.max(-32, Math.min(32, Math.round(Number(ap.gazeX) || 0)));
+    entry.anim.gazeY = Math.max(-32, Math.min(32, Math.round(Number(ap.gazeY) || 0)));
+  } else if (pose.gaze && typeof pose.gaze === "object" && [0, 1, 2].includes(pose.gaze.mode)) {
     entry.anim.gazeMode = String(pose.gaze.mode);
     entry.anim.gazeX = Math.max(-32, Math.min(32, Math.round(Number(pose.gaze.x) || 0)));
     entry.anim.gazeY = Math.max(-32, Math.min(32, Math.round(Number(pose.gaze.y) || 0)));
   }
-  if (pose.eyelids && typeof pose.eyelids === "object") {
+
+  if (ap && typeof ap.expression === "string" && ap.expression !== "custom") {
+    entry.anim.expression = ap.expression;
+    entry.anim.eyelids = resolvePresetEyelids(entry, ap.expression);
+  } else if (pose.eyelids && typeof pose.eyelids === "object") {
     const el = pose.eyelids;
     entry.anim.eyelids = {
       leftClosure: Math.max(0, Math.min(100, Math.round(Number(el.leftClosure ?? 20)))),
@@ -3986,42 +5016,168 @@ function applyPoseJsonText(entry, rawText) {
       rightSlant: clampTurn256(el.rightSlant ?? 10),
     };
     entry.anim.expression = "custom";
-    if (parsed.blink === undefined) entry.anim.blink = false;
+    if (parsed.blink === undefined && !ap) entry.anim.blink = false;
   }
-  if (typeof parsed.blink === "boolean") {
+  if (typeof ap?.blink === "boolean") {
+    entry.anim.blink = ap.blink;
+  } else if (typeof parsed.blink === "boolean") {
     entry.anim.blink = parsed.blink;
   }
+
+  if (entry.sessionInfo?.supportsBody && parsed.body && typeof parsed.body === "object") {
+    const nextBody = { ...entryBodyDefaults(entry), ...(entry.body ?? {}) };
+    for (const [slider, , key] of BODY_SLIDER_BINDINGS) {
+      if (parsed.body[key] === undefined) continue;
+      const num = Number(parsed.body[key]);
+      if (!Number.isFinite(num)) continue;
+      const lo = Number(slider.min);
+      const hi = Number(slider.max);
+      nextBody[key] = Math.max(lo, Math.min(hi, Math.round(num)));
+    }
+    entry.body = nextBody;
+    entry.bodyInitialized = true;
+  }
+
+  if (entry.sessionInfo?.supportsPaint && parsed.bodyPaint && typeof parsed.bodyPaint === "object") {
+    const mode = entry.sessionInfo.paintConfig?.mode;
+    const validParts = new Set((entry.sessionInfo.paintConfig?.parts ?? []).map(p => String(p.id)));
+    if (mode === "oddballz") {
+      const areas = {};
+      for (const [k, v] of Object.entries(parsed.bodyPaint.areas ?? {})) {
+        if (!validParts.size || validParts.has(String(k))) areas[k] = v;
+      }
+      entry.bodyPaint = { groups: {}, areas, shift: Boolean(parsed.bodyPaint.shift) };
+    } else if (mode === "petz") {
+      const groups = {};
+      for (const [k, v] of Object.entries(parsed.bodyPaint.groups ?? {})) {
+        if (!validParts.size || validParts.has(String(k))) groups[k] = v;
+      }
+      entry.bodyPaint = { groups, areas: {}, shift: false };
+    }
+  }
+  if (entry.sessionInfo?.paintConfig?.mode === "petz" && typeof parsed.coatPalette === "string") {
+    entry.coatPalette = parsed.coatPalette;
+  }
+
+  if ((entry.sessionInfo?.game ?? "petz") === "petz" && entry.sessionInfo?.supportsHex !== false && Array.isArray(parsed.clothes)) {
+    const stockIds = parsed.clothes.filter(id => typeof id === "string" && !id.startsWith("custom:"));
+    if (stockIds.length) ensureClothesCatalog();
+    entry.clothes = stockIds;
+    if (parsed.clothPalettes && typeof parsed.clothPalettes === "object") {
+      entry.clothPalettes = structuredClone(parsed.clothPalettes);
+    }
+  }
+
+  if (entry.sessionInfo?.supportsItemPalette && parsed.itemPalette && typeof parsed.itemPalette === "object") {
+    entry.itemPalette = {
+      palette: typeof parsed.itemPalette.palette === "string" ? parsed.itemPalette.palette : "",
+      addballz: typeof parsed.itemPalette.addballz === "string" ? parsed.itemPalette.addballz : ":same",
+    };
+  }
+
+  if (parsed.placement && typeof parsed.placement === "object") {
+    const pl = parsed.placement;
+    if (Number.isFinite(Number(pl.scale))) entry.placement.scale = clampPetScale(Number(pl.scale));
+    if (Number.isFinite(Number(pl.scaleX))) entry.placement.scaleX = clampPetScale(Number(pl.scaleX));
+    else entry.placement.scaleX = entry.placement.scale;
+    if (Number.isFinite(Number(pl.scaleY))) entry.placement.scaleY = clampPetScale(Number(pl.scaleY));
+    else entry.placement.scaleY = entry.placement.scale;
+    if (Number.isFinite(Number(pl.rotation))) entry.placement.rotation = normalizeRotation(Number(pl.rotation));
+    if (typeof pl.flipX === "boolean") entry.placement.flipX = pl.flipX;
+    if (canMovePets()) {
+      if (Number.isFinite(Number(pl.x))) entry.placement.x = Math.round(Number(pl.x));
+      if (Number.isFinite(Number(pl.y))) entry.placement.y = Math.round(Number(pl.y));
+    }
+  }
+
+  if (parsed.timing && Number.isFinite(Number(parsed.timing.delayCs))) {
+    const cs = Math.max(IMAGE_LIMITS.minDelay, Math.min(IMAGE_LIMITS.maxDelay, Math.round(Number(parsed.timing.delayCs))));
+    delayInput.value = String(cs);
+    updateDelayLabel();
+  }
+
+  let needsRebuild = false;
+  if (entry.sessionInfo?.supportsHex !== false && parsed.hexFlags && typeof parsed.hexFlags === "object") {
+    const nextIrises = Boolean(parsed.hexFlags.texturedIrises);
+    const nextTransp = Boolean(parsed.hexFlags.enableTransparency);
+    if (nextIrises !== Boolean(entry.hex.texturedIrises) || nextTransp !== Boolean(entry.hex.enableTransparency)) {
+      entry.hex.texturedIrises = nextIrises;
+      entry.hex.enableTransparency = nextTransp;
+      needsRebuild = true;
+    }
+  }
+
+  let needsBabyzClothes = false;
+  if (entry.sessionInfo?.supportsClothes && typeof parsed.clothesSlug === "string" && parsed.clothesSlug !== entry.clothesSlug) {
+    entry.clothesSlug = parsed.clothesSlug;
+    needsBabyzClothes = true;
+  }
+
+  return { needsRebuild, needsBabyzClothes, clipSkippedNote };
 }
 
-applyPoseJsonBtn.onclick = () => {
+exportPoseJsonBtn.onclick = () => {
   const entry = activePet();
   if (!entry?.sessionInfo) return;
-  const raw = poseJsonInput.value.trim();
-  if (!raw) {
-    setPoseJsonStatus("Paste a pose JSON object first.", true);
+  const payload = serializeEntryPoseJson(entry);
+  const formatted = JSON.stringify(payload, null, 2) + "\n";
+  const filename = `${sanitizeStem(entry.file?.name ?? entry.name)}-pose.json`;
+  triggerDownload(new Blob([formatted], { type: "application/json" }), filename);
+  setPoseJsonStatus(`Saved ${filename}`, false);
+};
+
+async function importPoseJsonFile(file) {
+  const entry = activePet();
+  if (!file || !entry?.sessionInfo) return;
+  if (!file.size || file.size > 2 * 1024 * 1024) {
+    setPoseJsonStatus("Choose a pose JSON file no larger than 2 MB.", true);
     return;
   }
   try {
-    applyPoseJsonText(entry, raw);
+    const rawText = await file.text();
+    let parsed;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      throw Error("Invalid JSON file. Export a pose JSON from Image Maker first.");
+    }
+    const { needsRebuild, needsBabyzClothes, clipSkippedNote } = applyPoseJsonObject(entry, parsed);
     syncControlsFromActivePet();
-    setPoseJsonStatus("Applied pose.", false);
-    requestPetRender(entry, 0);
+    setPoseJsonStatus(`Loaded ${file.name}${clipSkippedNote}`, false);
+    if (needsRebuild) {
+      rebuildPet(entry);
+    } else if (needsBabyzClothes) {
+      const id = ++requestSeq;
+      entry.clothesId = id;
+      entry.loading = true;
+      entry.statusText = `Dressing ${entry.name}…`;
+      download.disabled = true;
+      babyzClothingSelect.disabled = true;
+      renderPetList();
+      ensureWorker().postMessage({ type: "setPetClothes", id, petId: entry.id, clothesSlug: entry.clothesSlug });
+    } else {
+      requestPetRender(entry, 0);
+    }
   } catch (error) {
-    setPoseJsonStatus(error?.message || "Couldn’t apply that pose JSON.", true);
+    setPoseJsonStatus(error?.message || "Couldn’t load that pose JSON file.", true);
   }
+}
+
+importPoseJsonInput.onchange = event => {
+  const file = event.target.files?.[0];
+  event.target.value = "";
+  if (file) void importPoseJsonFile(file);
 };
 
-copyPoseJsonBtn.onclick = async () => {
-  const entry = activePet();
-  if (!entry?.sessionInfo) return;
-  const formatted = JSON.stringify(serializeEntryPoseJson(entry), null, 2);
-  poseJsonInput.value = formatted;
-  try {
-    await navigator.clipboard?.writeText(formatted);
-    setPoseJsonStatus("Copied pose JSON to clipboard.", false);
-  } catch {
-    setPoseJsonStatus("Generated pose JSON below.", false);
-  }
+posePresetBar.ondragover = event => {
+  if (!activePet()?.sessionInfo) return;
+  event.preventDefault();
+};
+posePresetBar.ondrop = event => {
+  if (!activePet()?.sessionInfo) return;
+  event.preventDefault();
+  const file = [...(event.dataTransfer?.files ?? [])].find(f => /\.json$/i.test(f.name));
+  if (file) void importPoseJsonFile(file);
 };
 
 backgroundSelect.onchange = () => {
@@ -4160,24 +5316,61 @@ function stepActivePetFrame(delta) {
   const count = target.render.shots.length;
   if (count <= 1) return;
   const current = petCurrentFrame(target);
-  target.anim.frameOffset = (((current + delta) % count) + count) % count;
+  const nextFrameIdx = (((current + delta) % count) + count) % count;
+  target.anim.frameOffset = nextFrameIdx;
   target.anim.paused = true;
+  const partner = linkedPartnerOf(target);
+  if (partner?.render?.shots?.length > 1) {
+    const pCount = partner.render.shots.length;
+    partner.anim.frameOffset = nextFrameIdx % pCount;
+    partner.anim.paused = true;
+  }
   drawSceneFrame(frameIndex);
   startPlayback();
   updateDimensionsAndScale();
 }
+
+frameScrubber.oninput = () => {
+  const target = playbackTargetPet();
+  if (!target?.render) return;
+  const count = target.render.shots.length;
+  if (count <= 1) return;
+  const nextIdx = Math.max(0, Math.min(count - 1, Math.trunc(Number(frameScrubber.value) || 1) - 1));
+  target.anim.frameOffset = nextIdx;
+  target.anim.paused = true;
+  const partner = linkedPartnerOf(target);
+  if (partner?.render?.shots?.length > 1) {
+    partner.anim.frameOffset = nextIdx % partner.render.shots.length;
+    partner.anim.paused = true;
+  }
+  drawSceneFrame(frameIndex);
+  startPlayback();
+  updateDimensionsAndScale();
+};
 
 togglePlay.onclick = () => {
   const target = playbackTargetPet();
   if (!target) return;
   const count = target.render.shots.length;
   if (count <= 1) return;
+  const partner = linkedPartnerOf(target);
   if (target.anim.paused) {
-    target.anim.frameOffset = (((target.anim.frameOffset - frameIndex) % count) + count) % count;
+    const resumeCur = petCurrentFrame(target);
+    target.anim.frameOffset = (((resumeCur - frameIndex) % count) + count) % count;
     target.anim.paused = false;
+    if (partner?.render?.shots?.length > 1) {
+      const pCount = partner.render.shots.length;
+      partner.anim.frameOffset = ((((resumeCur % pCount) - frameIndex) % pCount) + pCount) % pCount;
+      partner.anim.paused = false;
+    }
   } else {
-    target.anim.frameOffset = petCurrentFrame(target);
+    const cur = petCurrentFrame(target);
+    target.anim.frameOffset = cur;
     target.anim.paused = true;
+    if (partner?.render?.shots?.length > 1) {
+      partner.anim.frameOffset = cur % partner.render.shots.length;
+      partner.anim.paused = true;
+    }
   }
   drawSceneFrame(frameIndex);
   startPlayback();
@@ -4325,8 +5518,9 @@ download.onclick = async () => {
         scaleY: entry.placement.scaleY ?? entry.placement.scale,
         rotation: entry.placement.rotation ?? 0,
         flipX: Boolean(entry.placement.flipX),
-        frameOffset: petCurrentFrame(entry),
+        frameOffset: entry.anim.paused ? petCurrentFrame(entry) : entry.anim.frameOffset,
         paused: entry.anim.paused,
+        ...(entry.keptFrameIndices ? { keptFrameIndices: entry.keptFrameIndices } : {}),
       })),
       frameCount: sceneMetrics.frameCount,
       shadow: shadowCheck.checked,
@@ -4378,4 +5572,5 @@ syncClothesUi();
 updateDelayLabel();
 updateFormatUi();
 renderPetList();
+ensureLocalStorePalettes();
 void loadRuntimeConfig();
