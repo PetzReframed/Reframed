@@ -162,6 +162,7 @@ tests/oddballz/oddballz-gaps-new-egg.test.mjs
 tests/shared/desktop-smoke-startup.test.mjs
 tests/petz/pet-picture-render.test.mjs
 tests/petz/pet-picture-service.test.mjs
+tests/petz/texture-surface-dimensions.test.mjs
 tests/petz/browser-case-text-color.test.mjs
 tests/petz/browser-debug-region-outlines.test.mjs
 tests/petz/browser-debug-south-seas-wave.test.mjs
