@@ -59,7 +59,7 @@ async function drawPet(job) {
  if (!breed) failure('breed-missing');
  installSoftwareCanvas();
  const source = withLooseTextures(previewSource(bundle.reader), files.textures);
- const models = createPreviewModels(source, { missingTextures: 'undrawn', paletteOverride: files.palette });
+ const models = createPreviewModels(source, { missingTextures: 'undrawn', looseTextures: true, paletteOverride: files.palette });
  let set;
  try {
   const ranking = await cachedRanking(job.cacheDir, bundle.manifest.id, appearance.species, speciesResource(bundle.reader, breed));

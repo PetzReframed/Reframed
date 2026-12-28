@@ -73,3 +73,4 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [A colour outside the colour table stopped the game](bugs/port/a-colour-outside-the-colour-table-stopped-the-game.md) | A colour outside 0 to 255 threw where the original reads the bytes beside its colour table. |
 | [A pet that failed to load could stop startup](bugs/port/failed-breed-admission.md) | Roster admission tried to delete a partially constructed actor when a saved pet failed to initialise. |
 | [Markings and whiskers could change in a pet preview](bugs/port/preview-markings-and-whiskers.md) | A pet preview could lose markings, recolour whiskers or fail to load on coats with saved changes. |
+| [Custom texture surface dimensions shifted motifs off balls in previews](bugs/port/custom-texture-surface-dimensions.md) | Previews and tools hardcoded 256 by 256 texture tiles and shifted motifs on smaller declared surfaces. |

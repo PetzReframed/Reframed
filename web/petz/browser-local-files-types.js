@@ -205,28 +205,31 @@ export function preparePetFolders(rows){
  const roots=new Set(),sets=new Set(),lists=new Map();
  for(const row of rows){
   const {file,path}=row;
-  if(/\.bmp$/i.test(file.name)&&/^(?:resource\/)?textures$/i.test(path.join('/')))row.folder??='textures';
+  if(/\.bmp$/i.test(file.name)&&/^(?:resource\/)?textures(?:\/|$)/i.test(path.join('/')))row.folder??='textures';
   if(/snd\.txt$/i.test(file.name))lists.set(key(row),path);
   if(/(?:\.wav|snd\.txt)$/i.test(file.name)&&/^(?:ptzfiles\/(?:cat|dog)|resource\/(?:cat|dog)z)$/i.test(path.slice(-3,-1).join('/'))){
    sets.add(key(row));
    roots.add(key(row,path.slice(0,-3)));
   }
  }
- if(!sets.size&&!lists.size)return;
- const pets=new Set(rows.filter(row=>/\.pet$/i.test(row.file.name)).map(row=>key(row)));
- for(const row of rows){
-  // Some lists use a Sounds subdirectory for extra recordings. Group it
-  // with the containing list, leaving independent voice folders alone.
-  if(/\.wav$/i.test(row.file.name)&&/^sounds$/i.test(row.path.at(-1))&&!lists.has(key(row))){
-   const parent=lists.get(key(row,row.path.slice(0,-1)));
-   if(parent)row.path=parent;
+ if(sets.size||lists.size){
+  const pets=new Set(rows.filter(row=>/\.pet$/i.test(row.file.name)).map(row=>key(row)));
+  for(const row of rows){
+   // Some lists use a Sounds subdirectory for extra recordings. Group it
+   // with the containing list, leaving independent voice folders alone.
+   if(/\.wav$/i.test(row.file.name)&&/^sounds$/i.test(row.path.at(-1))&&!lists.has(key(row))){
+    const parent=lists.get(key(row,row.path.slice(0,-1)));
+    if(parent)row.path=parent;
+   }
+   const here=key(row);
+   if(sets.has(here)&&/(?:\.wav|snd\.txt)$/i.test(row.file.name))row.soundSet=row.path.at(-1);
+   if(/\.bmp$/i.test(row.file.name)&&(sets.has(here)||roots.has(here)&&pets.has(here)))row.folder??='textures';
   }
-  const here=key(row);
-  if(sets.has(here)&&/(?:\.wav|snd\.txt)$/i.test(row.file.name))row.soundSet=row.path.at(-1);
-  if(/\.bmp$/i.test(row.file.name)&&(sets.has(here)||roots.has(here)&&pets.has(here)))row.folder??='textures';
  }
  // Load dependencies before the running game's legacy pet import.
- rows.sort((a,b)=>Number(/\.pet$/i.test(a.file.name))-Number(/\.pet$/i.test(b.file.name)));
+ if(rows.some(row=>/\.pet$/i.test(row.file.name))){
+  rows.sort((a,b)=>Number(/\.pet$/i.test(a.file.name))-Number(/\.pet$/i.test(b.file.name)));
+ }
 }
 
 // Indexed BMPs can store only the colors they use. The native texture reader

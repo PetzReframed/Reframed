@@ -205,9 +205,10 @@ export function rasterNativeLine({ color, leftColor = null, rightColor = null, o
   if (!geometry) return null;
   if (source !== null) {
     validateTextureSource(source);
-    if (geometry.width > TILE_SIZE || geometry.height > TILE_SIZE) {
+    const surfaceWidth = source.surfaceWidth ?? TILE_SIZE, surfaceHeight = source.surfaceHeight ?? TILE_SIZE;
+    if (geometry.width > surfaceWidth || geometry.height > surfaceHeight) {
       if (options.skipOversizedTexture) return null;
-      throw new Error("Native line texture window cannot fit inside the 256-pixel tile.");
+      throw new Error("Native line texture window cannot fit inside the native tile.");
     }
   }
   return { ...fillQuad(geometry, material, source),
@@ -232,7 +233,8 @@ function fillQuad(geometry, { fill, left, right, outline, lookup }, source) {
   const { width, height, fuzz } = geometry;
   let placement = null;
   if (source !== null) {
-    placement = { x: Math.trunc((TILE_SIZE - width) / 2), y: Math.trunc((TILE_SIZE - height) / 2),
+    const surfaceWidth = source.surfaceWidth ?? TILE_SIZE, surfaceHeight = source.surfaceHeight ?? TILE_SIZE;
+    placement = { x: Math.trunc((surfaceWidth - width) / 2), y: Math.trunc((surfaceHeight - height) / 2),
       width, height };
   }
   const vertices = geometry.vertices.map(point => ({ x: point.x - geometry.left, y: point.y - geometry.top }));

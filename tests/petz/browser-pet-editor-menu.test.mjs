@@ -100,7 +100,7 @@ test('the Editor is wired: the page\'s gate and services, the game\'s service, t
  assert.match(app,/const editorEnabled=uiConfiguration\?\.desktopBuild===true&&uiConfiguration\.desktopAssetEditor===true/);
  assert.match(app,/if\(editorEnabled\)\{\s*const \{createDesktopAssetTrial\}=await import\('\.\/browser-asset-trial\.js'\);\s*assetTrial=createDesktopAssetTrial\(/);
  assert.match(app,/tool:editorTool,makeDraft:assetTrial\?\.makeTemplate,pets:\(\)=>assetTrial\?\.active\?\[\]:localFilePets\('list'\)/);
- assert.match(app,/preview:createBrowserPetEditorPreview\(\{breeds,registry,penBreeds\}\)/);
+ assert.match(app,/preview:createBrowserPetEditorPreview\(\{breeds,registry,penBreeds,localTexture:name=>\{if\(assetTrial\?\.active\)return null;const path=world\.localTexturePath\?\.\(name\+'\.bmp'\);return path\?fs\.fileBytes\(path\):null;\}\}\)/);
  assert.match(host,/setPaused:value=>command\('assetTrialPaused',value\)/);
  assert.match(worker,/assetTrialPaused:value=>application\.assetTrial\.setPaused\(value\)/);
  assert.match(app,/petEditor:petEditorOptions,/);

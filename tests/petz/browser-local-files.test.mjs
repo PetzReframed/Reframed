@@ -208,7 +208,9 @@ test('a texture folder routes BMPs without a voice pack and preserves other dest
  const file={name:'Pattern.BMP'},bytes=paletteBitmap(CHECK_PALETTE);
  const rows=[
   {file,path:['Resource','Textures'],archive:'assets'},
+  {file,path:['Resource','Textures','custom'],archive:'assets'},
   {file,path:['textures']},
+  {file,path:['textures','nested','set']},
   {file,path:['RESOURCE','TEXTURES'],folder:'palettes'},
   {file,path:['Palettes']},
   {file,path:[]},
@@ -216,9 +218,12 @@ test('a texture folder routes BMPs without a voice pack and preserves other dest
   {file:{name:'Notes.txt'},path:['Textures']}
  ];
  preparePetFolders(rows);
- assert.deepEqual(rows.map(row=>row.folder),['textures','textures','palettes',undefined,undefined,undefined,undefined]);
- assert.deepEqual(rows.slice(0,6).map(({folder})=>identifyLocalFile(file.name,bytes,{folder}).kind),
-  ['texture','texture','palette','palette','palette','palette']);
+ assert.deepEqual(rows.map(row=>row.folder),['textures','textures','textures','textures','palettes',undefined,undefined,undefined,undefined]);
+ assert.deepEqual(rows.slice(0,8).map(({folder})=>identifyLocalFile(file.name,bytes,{folder}).kind),
+  ['texture','texture','texture','texture','palette','palette','palette','palette']);
+ const withPet=[{file:{name:'Imported.pet'},path:[]},{file,path:['Resource','Textures','custom']}];
+ preparePetFolders(withPet);
+ assert.deepEqual(withPet.map(row=>[row.file.name,row.folder]),[['Pattern.BMP','textures'],['Imported.pet',undefined]]);
 });
 
 test('a short texture palette expands without changing color entries, indices or row padding',()=>{

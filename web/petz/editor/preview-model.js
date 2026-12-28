@@ -1036,10 +1036,10 @@ function readBitmap(bytes, texture = null) {
   const header = layout.base + 40 + (colors?.length ?? 0) * 4;
   const start = layout.file ? view.getUint32(10, true) : header;
   if (start < header || start + stride * rows > bytes.length) fail("model.pixels");
-  // Native texture drawing clips a bottom-up DIB to the destination. The ball renderer
-  // samples at most the first 256 columns and bottom 256 rows, even for a larger BMP.
-  const width = texture ? Math.min(columns, texture.width ?? 256, 256) : columns;
-  const height = texture ? Math.min(rows, texture.height ?? 256, 256) : rows;
+  // Native texture drawing clips a bottom-up DIB to the declared texture surface,
+  // defaulting to 256 by 256 when the [Texture List] row omits dimensions.
+  const width = texture ? Math.min(columns, texture.width ?? 256) : columns;
+  const height = texture ? Math.min(rows, texture.height ?? 256) : rows;
   const indices = new Uint8Array(width * height);
   for (let y = 0; y < height; y++) {
     const at = start + (layout.height > 0 ? height - 1 - y : rows - height + y) * stride;
@@ -1134,9 +1134,11 @@ export function previewTextureSources(requests, definitions, bitmaps, palette) {
     }
     nearest ??= texturePaletteLookup(palette);
     const { width, height, indices, colors } = readBitmap(found[0], { ...definitions[index], nearest });
+    const surfaceWidth = definitions[index].width ?? 256, surfaceHeight = definitions[index].height ?? 256;
     if (!remaps.has(mode)) remaps.set(mode, textureRemaps(mode));
     sources.set(index, { width, height, indices: colors ? gameTextureIndices(indices, colors, palette, nearest) : indices,
-      remaps: remaps.get(mode) });
+      remaps: remaps.get(mode),
+      ...(surfaceWidth !== 256 || surfaceHeight !== 256 ? { surfaceWidth, surfaceHeight } : {}) });
   }
   return sources;
 }

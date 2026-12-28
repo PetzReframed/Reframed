@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Image Maker, Petz Player, the in-game Pet Editor, and pet pictures now preserve custom [Texture List] dimensions (such as 32 x 32 icons and badges) so centered motifs appear accurately on balls and clothes, the Pet Editor loads loose textures from File Manager, and File Manager routes textures inside nested Resource/Textures folders directly into Textures."
+    }
+  ]
+}
