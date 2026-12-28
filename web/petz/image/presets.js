@@ -320,6 +320,29 @@ export function pairedInteractionsForSpecies(speciesA, speciesB) {
   );
 }
 
+export function pairedInteractionsForSoloSpecies(species) {
+  if (!species) return [];
+  return PAIRED_PETZ_INTERACTIONS.filter(item =>
+    Boolean(item.roleA[species]) || Boolean(item.roleB[species]),
+  );
+}
+
+function equalizeRoleSliceLengths(firstSpec, secondSpec) {
+  const firstStart = firstSpec.start ?? 0;
+  const secondStart = secondSpec.start ?? 0;
+  if (!Number.isInteger(firstSpec.end) || !Number.isInteger(secondSpec.end)) {
+    return [firstSpec, secondSpec];
+  }
+  const lenFirst = Math.max(1, firstSpec.end - firstStart);
+  const lenSecond = Math.max(1, secondSpec.end - secondStart);
+  if (lenFirst === lenSecond) return [firstSpec, secondSpec];
+  const shared = Math.min(lenFirst, lenSecond);
+  return [
+    { ...firstSpec, start: firstStart, end: firstStart + shared },
+    { ...secondSpec, start: secondStart, end: secondStart + shared },
+  ];
+}
+
 export function resolvePairedInteractionRoles(interactionId, speciesFirst, speciesSecond, preferredFirstRole = "A") {
   const item = PAIRED_PETZ_INTERACTIONS.find(row => row.id === interactionId);
   if (!item || !speciesFirst || !speciesSecond) return null;
@@ -328,21 +351,44 @@ export function resolvePairedInteractionRoles(interactionId, speciesFirst, speci
   const canBFirst = Boolean(item.roleB[speciesFirst]) && Boolean(item.roleA[speciesSecond]);
   if (!canAFirst && !canBFirst) return null;
   const firstIsA = wantA ? (canAFirst ? true : false) : (canBFirst ? false : true);
-  if (firstIsA) {
-    return {
-      interaction: item,
-      firstRole: "A",
-      secondRole: "B",
-      first: { ...item.roleA[speciesFirst], yaw: item.yawA, inPlace: item.inPlace },
-      second: { ...item.roleB[speciesSecond], yaw: item.yawB, inPlace: item.inPlace },
-    };
-  }
+  const rawFirst = firstIsA
+    ? { ...item.roleA[speciesFirst], yaw: item.yawA, inPlace: item.inPlace }
+    : { ...item.roleB[speciesFirst], yaw: item.yawB, inPlace: item.inPlace };
+  const rawSecond = firstIsA
+    ? { ...item.roleB[speciesSecond], yaw: item.yawB, inPlace: item.inPlace }
+    : { ...item.roleA[speciesSecond], yaw: item.yawA, inPlace: item.inPlace };
+  const [first, second] = equalizeRoleSliceLengths(rawFirst, rawSecond);
   return {
     interaction: item,
-    firstRole: "B",
-    secondRole: "A",
-    first: { ...item.roleB[speciesFirst], yaw: item.yawB, inPlace: item.inPlace },
-    second: { ...item.roleA[speciesSecond], yaw: item.yawA, inPlace: item.inPlace },
+    firstRole: firstIsA ? "A" : "B",
+    secondRole: firstIsA ? "B" : "A",
+    canSwap: canAFirst && canBFirst,
+    first,
+    second,
+  };
+}
+
+export function resolveSoloPairedInteraction(interactionId, species, preferredRole = "A") {
+  const item = PAIRED_PETZ_INTERACTIONS.find(row => row.id === interactionId);
+  if (!item || !species) return null;
+  const hasA = Boolean(item.roleA[species]);
+  const hasB = Boolean(item.roleB[species]);
+  if (!hasA && !hasB) return null;
+  const useA = preferredRole !== "B" ? hasA : !hasB;
+  const spec = useA
+    ? { ...item.roleA[species], yaw: item.yawA, inPlace: item.inPlace }
+    : { ...item.roleB[species], yaw: item.yawB, inPlace: item.inPlace };
+  const canSwap = hasA && hasB && (
+    item.roleA[species].clip !== item.roleB[species].clip ||
+    item.roleA[species].start !== item.roleB[species].start ||
+    item.roleA[species].end !== item.roleB[species].end ||
+    item.yawA !== item.yawB
+  );
+  return {
+    interaction: item,
+    role: useA ? "A" : "B",
+    canSwap,
+    spec,
   };
 }
 

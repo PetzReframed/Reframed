@@ -812,3 +812,88 @@ export function computeRotatedAngle(start, pointerSceneX, pointerSceneY, { snap 
   if (snap) next = normalizeRotation(Math.round(next / 15) * 15);
   return Math.round(next);
 }
+
+export const PAIR_SPACING_LIMIT = 200;
+
+export function clampPairSpacing(value) {
+  const n = Math.round(Number(value) || 0);
+  return Math.max(-PAIR_SPACING_LIMIT, Math.min(PAIR_SPACING_LIMIT, n));
+}
+
+export function computePairedAlignment({
+  leaderX,
+  leaderY,
+  leaderWidth,
+  followerWidth,
+  leaderScaleX = 1,
+  followerScaleX = 1,
+  overlapFactor = 0,
+  spacingOffset = 0,
+  backdropWidth = null,
+  margin = 24,
+}) {
+  const sxA = Number.isFinite(leaderScaleX) && leaderScaleX > 0 ? leaderScaleX : 1;
+  const sxB = Number.isFinite(followerScaleX) && followerScaleX > 0 ? followerScaleX : 1;
+  const wA = Math.max(1, Number(leaderWidth) || 0);
+  const wB = Math.max(1, Number(followerWidth) || 0);
+  const baseDx = Math.round(((wA * sxA + wB * sxB) / 2) * (Number(overlapFactor) || 0));
+  const spacing = clampPairSpacing(spacingOffset);
+  const dx = baseDx + spacing;
+
+  let lx = Math.round(Number(leaderX) || 0);
+  const ly = Math.round(Number(leaderY) || 0);
+  if (Number.isFinite(backdropWidth) && backdropWidth > 0) {
+    const pad = Math.max(0, Math.min(margin, Math.floor(backdropWidth / 4)));
+    const minLeaderX = Math.max(pad, pad - dx);
+    const maxLeaderX = Math.min(backdropWidth - pad, backdropWidth - pad - dx);
+    if (minLeaderX <= maxLeaderX) {
+      lx = Math.max(minLeaderX, Math.min(maxLeaderX, lx));
+    } else {
+      lx = Math.round((backdropWidth - dx) / 2);
+    }
+  }
+  return {
+    leaderX: lx,
+    leaderY: ly,
+    followerX: Math.round(lx + dx),
+    followerY: ly,
+    baseDx,
+    spacingOffset: spacing,
+    dx,
+  };
+}
+
+export function clampPairMoveDelta({
+  startLeaderX,
+  startLeaderY,
+  startFollowerX,
+  startFollowerY,
+  dx,
+  dy,
+  backdropWidth = null,
+  backdropHeight = null,
+  maxBottomOverflow = 0,
+}) {
+  let clampedDx = Math.round(Number(dx) || 0);
+  let clampedDy = Math.round(Number(dy) || 0);
+  if (Number.isFinite(backdropWidth) && backdropWidth > 0) {
+    const minX = Math.min(startLeaderX, startFollowerX);
+    const maxX = Math.max(startLeaderX, startFollowerX);
+    const lo = Math.min(0, -minX);
+    const hi = Math.max(0, backdropWidth - maxX);
+    if (minX + clampedDx < 0) clampedDx = Math.max(lo, -minX);
+    if (maxX + clampedDx > backdropWidth) clampedDx = Math.min(hi, backdropWidth - maxX);
+    if (minX >= 0 && maxX <= backdropWidth) {
+      clampedDx = Math.max(-minX, Math.min(backdropWidth - maxX, clampedDx));
+    }
+  }
+  if (Number.isFinite(backdropHeight) && backdropHeight > 0) {
+    const maxYLimit = backdropHeight + Math.max(0, Math.round(Number(maxBottomOverflow) || 0));
+    const minY = Math.min(startLeaderY, startFollowerY);
+    const maxY = Math.max(startLeaderY, startFollowerY);
+    if (minY >= 0 && maxY <= maxYLimit) {
+      clampedDy = Math.max(-minY, Math.min(maxYLimit - maxY, clampedDy));
+    }
+  }
+  return { dx: Math.round(clampedDx), dy: Math.round(clampedDy) };
+}
