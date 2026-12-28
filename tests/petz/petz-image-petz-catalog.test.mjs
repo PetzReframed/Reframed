@@ -1569,3 +1569,70 @@ test("renderPreparedClip supports fine 1/256-turn actorRotation (including tilt)
   // 4. Fine eyelids (closure 45 + slant 40) draw eyelid pixels distinct from open unslanted eyelids.
   assert.equal(samePixels(exactPoseShot, cameraGazeShot), false, "custom fine eyelids closure and slant must draw onto eyeballs");
 });
+
+test("Petz toy loaders render large 2D SPR/FLH-FLM frames beyond 1024 px and large 3D toys beyond 512 px", async () => {
+  const palette = makeTestPalette();
+  const wideW = 1500;
+  const wideH = 4;
+  // Mode 4 RLE: repeat palette index 10 for 128-pixel runs across wideW * wideH pixels.
+  const runBytes = [];
+  let remaining = wideW * wideH;
+  while (remaining > 0) {
+    const chunk = Math.min(128, remaining);
+    runBytes.push(0x80 | (chunk === 128 ? 0 : chunk), 10);
+    remaining -= chunk;
+  }
+  const spr = buildSprResource([{
+    name: "GIANT",
+    frames: [{ x: 0, y: 0, width: wideW, height: wideH, encoding: 4, runs: Uint8Array.from(runBytes) }],
+  }]);
+  const bigSprToy = buildSyntheticPe32([
+    { type: "SPR", name: "BIG_Y1", bytes: spr },
+    { type: "10", name: "1003", bytes: buildItemRecord1003(10088) },
+  ]);
+
+  const flmRow = new Array(wideW).fill(253);
+  flmRow[0] = 10;
+  flmRow[wideW - 1] = 20;
+  const { flh, flm } = buildFlhFlmPair([
+    { name: "WIDE", width: wideW, height: 2, rows: [flmRow, flmRow], endGroup: true },
+  ]);
+  const bigFlmToy = buildSyntheticNe16([
+    { typeNum: 300, typeName: "FLH", itemNum: 1, itemName: "BIGF", bytes: flh },
+    { typeNum: 301, typeName: "FLM", itemNum: 1, itemName: "BIGF", bytes: flm },
+  ]);
+
+  const { bhd, bdtByClip } = buildBallzBhdAndBdts({
+    version: 14,
+    ballCount: 2,
+    sizes: [30, 30],
+    groups: [[{ points: [[-1600, 0, 0], [1600, 0, 0]] }]],
+  });
+  const big3dToy = buildSyntheticPe32([
+    { type: "LNZ", name: "GIANT_A1", bytes: asciiBytes("[Ballz Info]\r\n35 244 0 0 2 0 -1 -1\r\n45 244 0 0 2 0 -1 -1\r\n") },
+    { type: "BHD", name: "GIANT_A1", bytes: bhd },
+    { type: "BDT", name: "GIANT_A10", bytes: bdtByClip.get(0) },
+  ]);
+
+  const adapter = createPetzCatalogAdapter({
+    ensureBundle: async () => ({ payload: { files: [] } }),
+    attachRows: async () => {},
+    ensurePalette: async () => palette,
+    ensureSpeciesLibrary: async () => { throw Error("unused"); },
+    addPetSession: async () => { throw Error("unused"); },
+  });
+
+  const sprSession = await adapter.addUploadedToy(1, { bytes: bigSprToy, fileName: "GiantSpr.toy" });
+  const sprRendered = await sprSession.render({ clip: 0, raw: true });
+  assert.equal(sprRendered.shots[0].width, wideW);
+  assert.equal(sprRendered.shots[0].height, wideH);
+
+  const flmSession = await adapter.addUploadedToy(2, { bytes: bigFlmToy, fileName: "GiantFlm.toy" });
+  const flmRendered = await flmSession.render({ clip: 0, raw: true });
+  assert.equal(flmRendered.shots[0].width, wideW);
+  assert.equal(flmRendered.shots[0].height, 2);
+
+  const toy3dSession = await adapter.addUploadedToy(3, { bytes: big3dToy, fileName: "Giant3d.toy" });
+  const toy3dRendered = await toy3dSession.render({ clip: 0, view: "front", raw: true });
+  assert.ok(toy3dRendered.shots[0].width > 800, `Expected > 800px wide 3D toy shot, got ${toy3dRendered.shots[0].width}`);
+});

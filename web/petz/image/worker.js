@@ -88,15 +88,19 @@ function serializePetReady(id, petId, session) {
 async function handleLoadPet(id, petId, { file, options }) {
   let bytes;
   const fileName = file instanceof File ? file.name : "";
+  const isToyName = /\.toy$/i.test(fileName);
+  const maxFileBytes = isToyName ? IMAGE_LIMITS.maxToyBytes : PET_INSPECTION_MAX_BYTES;
   try {
-    if (!(file instanceof File) || !file.size || file.size > PET_INSPECTION_MAX_BYTES) throw new TypeError();
+    if (!(file instanceof File) || !file.size || file.size > maxFileBytes) throw new TypeError();
     bytes = new Uint8Array(await file.arrayBuffer());
   } catch {
     postMessage({
       type: "petError",
       id,
       petId,
-      message: "Couldn’t open this file. Try a .pet, .baby, .ini or .toy file up to 16 MB.",
+      message: isToyName
+        ? "Couldn’t open this toy. Try a .toy file up to 64 MB."
+        : "Couldn’t open this file. Try a .pet, .baby, .ini or .toy file up to 16 MB (or .toy up to 64 MB).",
     });
     return;
   }
@@ -527,9 +531,18 @@ self.onmessage = async ({ data }) => {
       const { width, height, delay, scale, transparent } = options;
       const safeScale = Math.max(1, Math.min(4, Math.trunc(scale ?? 1)));
       const safeDelay = Math.max(IMAGE_LIMITS.minDelay, Math.min(IMAGE_LIMITS.maxDelay, Math.trunc(delay ?? IMAGE_LIMITS.defaultDelay)));
-      if (width * safeScale > IMAGE_LIMITS.maxScaledSide || height * safeScale > IMAGE_LIMITS.maxScaledSide) {
+      const outW = width * safeScale;
+      const outH = height * safeScale;
+      if (outW > IMAGE_LIMITS.maxScaledSide || outH > IMAGE_LIMITS.maxScaledSide) {
         throw Object.assign(
           RangeError(`Choose a smaller scale. At ${safeScale}×, this GIF would exceed ${IMAGE_LIMITS.maxScaledSide} pixels on a side.`),
+          { code: "limits" },
+        );
+      }
+      if (outW * outH > IMAGE_LIMITS.maxOutputPixels) {
+        const maxMp = Math.round(IMAGE_LIMITS.maxOutputPixels / 1_048_576);
+        throw Object.assign(
+          RangeError(`Choose a smaller scale. At ${safeScale}×, this GIF would exceed ${maxMp} MP.`),
           { code: "limits" },
         );
       }

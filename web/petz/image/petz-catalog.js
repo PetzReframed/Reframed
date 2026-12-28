@@ -43,7 +43,7 @@ import {
 const PET_HEADER_BYTES = 0x330;
 const PET_FORMAT_V5 = 0x0acb0003;
 const PET_FORMAT_V4 = 0x0acb0002;
-const MAX_TOY_FILE_BYTES = 16 * 1024 * 1024;
+const MAX_TOY_FILE_BYTES = GIF_LIMITS.maxToyBytes;
 const MAX_PE_SECTIONS = 32;
 const MAX_RESOURCE_ENTRIES = 4096;
 const TRANSPARENT_INDEX = 253;
@@ -906,7 +906,8 @@ function decodeSprResource(bytes, spriteName, rgbTable, transparentIndex = TRANS
       const width = view.getUint16(rec + 10, true);
       const relOffset = view.getUint32(rec + 12, true);
       const encoding = view.getUint32(rec + 20, true);
-      if (width > 1024 || height > 1024 || (encoding !== 5 && relOffset > payloadSize)) {
+      if (width > GIF_LIMITS.maxSide || height > GIF_LIMITS.maxSide ||
+          width * height > GIF_LIMITS.maxOutputPixels || (encoding !== 5 && relOffset > payloadSize)) {
         throw Error(`SPR frame ${f} in ${spriteName} exceeds bounds.`);
       }
       const rgba = decodeSprFrameRgba(bytes, payloadStart + relOffset, width, height, encoding, rgbTable, transparentIndex);
@@ -948,7 +949,8 @@ function decodeFlhFlmResource(flhBytes, flmBytes, spriteName, rgbTable, transpar
     const bottom = view.getInt16(rec + 6, true);
     const width = right - left;
     const height = bottom - top;
-    if (width < 0 || height < 0 || width > 1024 || height > 1024) {
+    if (width < 0 || height < 0 || width > GIF_LIMITS.maxSide || height > GIF_LIMITS.maxSide ||
+        width * height > GIF_LIMITS.maxOutputPixels) {
       throw Error(`Filmstrip ${spriteName} frame ${i} has invalid bounds.`);
     }
     const nameSlice = flhBytes.subarray(rec + 16, rec + 32);
@@ -1883,6 +1885,9 @@ function render3dToyClip({ preparedClip, textureSources, partPalettes = null, he
     const drawOnce = margin => {
       const canvasW = Math.ceil(bounds.right - bounds.left) + margin * 2;
       const canvasH = Math.ceil(bounds.bottom - bounds.top) + margin * 2;
+      if (canvasW * canvasH > pixelBudget) {
+        throw Object.assign(RangeError("This toy draws too many pixels in one frame."), { code: "limits" });
+      }
       const tx = margin - bounds.left;
       const ty = margin - bounds.top;
       const buffer = new ToyPixels(canvasW, canvasH, pixelBudget);
@@ -1910,7 +1915,7 @@ function render3dToyClip({ preparedClip, textureSources, partPalettes = null, he
       const box = opaqueBounds(buffer.data, canvasW, canvasH);
       if (!box) throw Error("This toy animation frame drew no pixels.");
       const clipped = box.left === 0 || box.top === 0 || box.right === canvasW || box.bottom === canvasH;
-      if (clipped && margin < 256) return drawOnce(256);
+      if (clipped && margin < 512) return drawOnce(margin < 256 ? 256 : 512);
       return {
         width: box.right - box.left,
         height: box.bottom - box.top,

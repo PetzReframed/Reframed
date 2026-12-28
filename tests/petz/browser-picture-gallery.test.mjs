@@ -347,6 +347,7 @@ test('a JPEG XL photo file from the photo writer\'s PNG: lossless with its alpha
  // A PNG the writer did not make, a photo larger than one codestream may be, a damaged file.
  const filtered=png.slice();assert.equal((await browserPictureJxlPhotoTurns(filtered.subarray(0,20))).reason,'corrupt');
  const wide=encodePhotoPng(bmp24(1025,1024,1).subarray(14));assert.ok(1025*1024>BROWSER_PICTURE_JXL_BAND);assert.equal((await browserPictureJxlPhotoTurns(wide)).reason,'dimensions');
+ const wideOk=await browserPictureJxlPhotoTurns(wide,{maxPixels:4_194_304});assert.ok(browserPictureJxlFile(wideOk.jxl));assert.deepEqual(browserPictureJxlFileInfo(wideOk.jxl),{width:1025,height:1024});
  const broken=made.jxl.slice(0,12);await assert.rejects(browserPictureJxlPhotoTurns(broken),e=>typeof e.reason==='string');
  assert.equal((await keeper.photo(png,{thumb:8})).alpha,true);assert.ok(same((await keeper.photo(png)).file,made.jxl),'the keeper runs the same job');assert.equal((await keeper.photo(Uint8Array.of(1,2,3))).reason,'corrupt');
 });

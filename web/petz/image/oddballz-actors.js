@@ -1210,7 +1210,7 @@ function createBallzActorSession({
           const box = opaqueBounds(rgba, surfaceW, surfaceH);
           if (!box) throw Error("This Oddballz frame drew no pixels.");
           const clipped = box.left === 0 || box.top === 0 || box.right === surfaceW || box.bottom === surfaceH;
-          if (clipped && margin < 192) {
+          if (clipped && margin < 512) {
             drawState.order.set(snapshotOrder);
             drawState.shade.set(snapshotShade);
             drawState.depth.set(snapshotDepth);
@@ -1218,7 +1218,7 @@ function createBallzActorSession({
             drawState.whiskerPhase = snapshotWhisker;
             drawState.random = createOddballzRandom(snapshotRandomState);
             drawState.eyelidMemory.angle = snapshotEyelidAngle;
-            return drawOnce(192);
+            return drawOnce(margin < 192 ? 192 : 512);
           }
 
           return {
