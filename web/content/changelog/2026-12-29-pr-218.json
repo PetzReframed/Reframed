@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Fixed a crash when bringing out saved or hexed pets whose ball or paintball definitions reference a texture index past their Texture List, drawing those parts untextured instead."
+    }
+  ]
+}
