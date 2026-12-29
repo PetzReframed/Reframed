@@ -676,7 +676,11 @@ def run_check(out_dir: Path | None = None) -> None:
                         arg=expected_tabs,
                         timeout=30000,
                     )
-                    assert page.locator('#hex').is_hidden()
+                    assert page.locator('#hex').is_visible()
+                    assert page.locator('#item-palette').is_visible()
+                    assert page.locator('#hex-breed-row').is_hidden()
+                    assert page.locator('#hex-palette-row').is_hidden()
+                    assert page.locator('#hex-textures-row').is_hidden()
                     assert page.locator('#clothes').is_hidden()
                     assert page.locator('#connected-toy-panel').is_hidden()
 
