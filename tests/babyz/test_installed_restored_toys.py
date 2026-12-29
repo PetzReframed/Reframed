@@ -11,7 +11,7 @@ import unittest
 from server.petz.assets import PeFile
 from server.petz.textures import indexed_bitmap
 from tools.babyz.chest import CHEST_TOYS, chest_pictures
-from tools.babyz.closet import closet_entries, closet_toys, closet_view
+from tools.babyz.closet import CLOSETS, closet_entries, closet_toys, room_closets
 from tools.babyz.doll_model import playable_dolls
 from tools.babyz.kitchen_closet import catalogue_order, closet_view as kitchen_closet_view
 from tools.babyz.kitchen_feeding import extra_spoon_views, sippy_cup_views
@@ -90,25 +90,26 @@ class RebuiltRestoredToysTests(unittest.TestCase):
 
     def test_playroom_kitchen_closets_and_chest_keep_stock_helpers_and_include_restored_items(self):
         playroom = room_module(self.game, "Playroom")
-        self.assertEqual(len(closet_entries(self.game, "playroom-closet")), 19)
-        playroom_html = closet_view(self.game, "Playroom", playroom, 1024, 768, self.colors)
-        for name, kind in PLAYROOM_RESTORED:
-            self.assertIn(f'data-closet-item="{kind}"', playroom_html, name)
+        self.assertEqual(len(closet_entries(self.game, CLOSETS["playroom-closet"])), 19)
         held = closet_toys(self.game, "Playroom", playroom)
         for name, _ in PLAYROOM_RESTORED:
             self.assertIn(name, held)
+        playroom_html = room_closets(self.game, "Playroom", playroom, self.colors, 1024, 768, held)
+        for name, kind in PLAYROOM_RESTORED:
+            self.assertIn(f'data-takes="{kind}"', playroom_html, name)
 
         self.assertEqual(len(catalogue_order(self.game)), 12)
         kitchen = PeFile(self.game / KITCHEN_MODULE)
-        kitchen_html = kitchen_closet_view(self.game, kitchen, 1024, 768, self.colors)
+        dummy = {"rect": (0, 0, 1, 1), "draws": []}
+        kitchen_html = kitchen_closet_view(self.game, kitchen, self.colors, 1024, 768, dummy)
         for name, kind in KITCHEN_RESTORED:
-            self.assertIn(f'data-closet-item="{kind}"', kitchen_html, name)
+            self.assertIn(f'data-takes="{kind}"', kitchen_html, name)
 
         stock_chest = chest_pictures(self.game, self.colors)
-        self.assertEqual(len(stock_chest), len(CHEST_TOYS))
+        self.assertEqual(stock_chest.count('id="chest-picture-'), len(CHEST_TOYS))
         full_chest = chest_pictures(self.game, self.colors, restored=True)
         for _, kind in PLAYROOM_RESTORED + KITCHEN_RESTORED:
-            self.assertIn(kind, full_chest)
+            self.assertIn(f'id="chest-picture-{kind}"', full_chest)
 
     def test_playroom_and_kitchen_views_wire_surprise_sippy_cups_and_restored_spoons(self):
         surprise_closed = movable_toy_view(self.game, 1024, 768, self.colors, "Surprise", center=(300, 300),
@@ -146,9 +147,12 @@ class RebuiltRestoredToysTests(unittest.TestCase):
             self.assertIn('data-spoon-pose="full-banana-food-jar"', spoons_html, name)
 
         kitchen = PeFile(self.game / KITCHEN_MODULE)
-        fridge_html = fridge_view(self.game, kitchen, 1024, 768, self.colors,
-                                  restored_bottles=tuple(RESTORED_SIPPY_CUPS),
-                                  restored_spoons=tuple(RESTORED_SPOONS))
+        dummy = {"rect": (0, 0, 1, 1), "draws": []}
+        fridge_html = fridge_view(
+            self.game, kitchen, self.colors, 1024, 768, "English", dummy, dummy,
+            restored_bottles=tuple((name, kind) for name, (_, kind, _) in RESTORED_SIPPY_CUPS.items()),
+            restored_spoons=tuple((name, kind) for name, (_, kind, _) in RESTORED_SPOONS.items()),
+        )["images"]
         for _, (_, kind, _) in RESTORED_SIPPY_CUPS.items():
             self.assertIn(f'data-bottle-shelf="{kind}"', fridge_html)
         for _, (_, kind, _) in RESTORED_SPOONS.items():
