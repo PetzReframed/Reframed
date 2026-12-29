@@ -46,7 +46,8 @@ test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clo
     "breed", "palette", "textures", "texture-chips", "session-textures-note", "irises", "transparent", "reset-hex",
     "babyz-clothes", "babyz-clothing",
     "clothes", "worn-clothes", "clear-clothes", "cloth-upload", "cloth-palette-upload", "cloth-category", "cloth-search", "cloth-list",
-    "item-palette", "item-palette-title", "toy-palette-upload", "toy-palette-select", "toy-addballz-select",
+    "item-palette", "toy-palette-upload", "toy-palette-select", "toy-addballz-select",
+    "hex-textures-help", "hex-reset-row",
     "body-look", "body-age", "body-fatness", "body-scale", "ball-scale", "body-proportions",
     "body-head", "body-ears", "body-paws", "body-length", "body-face", "body-legs", "body-zscale", "body-fuzz", "reset-body",
     "body-paint", "coat-palette-block", "coat-palette-upload", "coat-palette-select",
@@ -200,6 +201,36 @@ test("Image Maker and Petz Player unify button and file-label box sizing across 
     assert.match(sheet, /@media\s*\(max-width:\s*680px\)[\s\S]*font-size:\s*16px/);
   }
   assert.match(css, /\.pose-json-actions\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+});
+
+test("Image Maker and Petz Player drawer summaries never wrap primary titles in spans or duplicate Hex options drawers", () => {
+  for (const file of ["petz/image/index.html", "petz/player/index.html"]) {
+    const source = read(file);
+    const summaries = [...source.matchAll(/<summary\b[^>]*>([\s\S]*?)<\/summary>/gi)];
+    assert.ok(summaries.length > 0, `Expected <summary> elements in ${file}`);
+    for (const [full, inner] of summaries) {
+      const trimmed = inner.trim();
+      assert.doesNotMatch(
+        trimmed,
+        /^<span\b/i,
+        `Summary title in ${file} must be direct bold text, not wrapped in a <span>: ${full}`,
+      );
+      const spanMatches = [...trimmed.matchAll(/<span\b/gi)];
+      assert.ok(
+        spanMatches.length <= 1,
+        `Summary in ${file} may contain at most one secondary scope <span>, got ${spanMatches.length}: ${full}`,
+      );
+    }
+  }
+  // #item-palette lives inside the single #hex ("Hex options") drawer so toys and characters never show two separate hex/palette drawers.
+  const hexOpen = html.indexOf('<details id="hex"');
+  const hexClose = html.indexOf("</details>", hexOpen);
+  const itemPalPos = html.indexOf('id="item-palette"');
+  assert.ok(
+    hexOpen >= 0 && itemPalPos > hexOpen && itemPalPos < hexClose,
+    "Expected #item-palette controls inside the single #hex ('Hex options') drawer",
+  );
+  assert.match(css, /\.drawer-body\s+\.cloth-upload-row[^{]*\{[^}]*margin-bottom:\s*0/);
 });
 
 test("Image Maker and Petz Player carry full Open Graph and Twitter Card link-preview metadata", () => {

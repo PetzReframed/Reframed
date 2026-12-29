@@ -51,8 +51,10 @@ The drifting veil and gusts evaluate on a 32-pixel horizontal grid and blend thr
 [WebAssembly fog-grid shader](../performance/wasm-kernels.md) (with a byte-identical JavaScript fallback),
 followed by viewport-scaled sunlit sand and dark desert-grit particles and a nighttime desert palette after dark.
 Storms spawn across the room width, fade in over one second (and fade out at the end of a natural storm), and
-repaint through a single room dirty rectangle in the regular frame compositor. Resizing uses the live room
-bounds. Foreground sprites and controls are drawn after the dust.
+shade composed dirty rectangles as a front layer ([native-sandstorm-drawing.js](../../../web/petz/native-sandstorm-drawing.js))
+after room fixtures, tumbleweeds, toys, pets and Case control hit-testing. When smooth presentation is active, an
+unshaded composition mirror supplies clean pixels to [motion and Ballz pose frames](../../../web/petz/browser-frame-motion.js)
+before applying the matching RGBA front sandstorm pass. Resizing uses the live room bounds.
 
 ### Tumbleweeds in a sandstorm
 
@@ -213,5 +215,7 @@ snow (both runtimes, no pets; 4.2–7.0 before). That is still below 20.
 - [Fog clipped under room fixtures and drew behind pets and toys](bugs/port/fog-clipped-under-room-assets.md)
 
 - [Wild West sandstorms were too faint to notice](bugs/port/wild-west-sandstorm-too-faint.md)
+
+- [Wild West sandstorms drew behind saloon doors, the pump, tumbleweeds and pets](bugs/port/sandstorm-behind-room-sprites.md)
 
 - [A toy in the air slowed the weather rooms nearly to a stop](../performance/bugs/port/things-in-the-air-slowed-the-weather-rooms.md) (port): Scene order took its slow path while a toy was in the air.

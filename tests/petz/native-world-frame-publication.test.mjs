@@ -138,6 +138,38 @@ test('weather changes restore the room once and shade composed pixels after fore
  assert.deepEqual(f.log.map(row=>row[0]),['screen']);
 });
 
+test('sandstorm tumbleweeds draw among actors before Case controls and the front sandstorm shader',()=>{
+ const f=fixture(),roomRect={field0:0,field4:0,field8:40,fieldc:30};
+ f.renderer.record.field8=f.buffer;
+ f.world.nativeFrameMotion={};
+ f.world.nativeCaseControls={composing(){f.log.push(['composing']);},composed(){f.log.push(['composed']);}};
+ f.world.nativeSandstorm={
+  dirty:add=>add(roomRect),
+  beginDraw(destination){
+   assert.equal(destination,f.screen);
+   return{finish:()=>f.log.push(['tumbleweeds'])};
+  },
+  frontShader(destination){
+   assert.equal(destination,f.screen);
+   const shade=()=>{throw Error('expected shadeRects');};
+   shade.captureUnshaded=(rects,motion)=>{
+    assert.deepEqual(rects,[roomRect]);
+    assert.equal(motion,f.world.nativeFrameMotion);
+    f.log.push(['captureUnshaded']);
+   };
+   shade.shadeRects=rects=>{
+    assert.deepEqual(rects,[roomRect]);
+    f.log.push(['sandstormFront']);
+   };
+   return shade;
+  },
+ };
+ f.api.publish(f.renderer.raw,f.vector);
+ const order=f.log.map(row=>row[0]).filter(name=>['copy','composing','tumbleweeds','composed','captureUnshaded','sandstormFront','blit'].includes(name));
+ assert.deepEqual(order,['copy','composing','tumbleweeds','composed','captureUnshaded','sandstormFront','blit']);
+ assert.equal(f.memory.stackDiagnostics().frames,0);
+});
+
 test('ant footprints restore the composition buffer and draw before the screen copy even with no native actor dirt',()=>{
  const f=fixture(),footprint={field0:2,field4:3,field8:8,fieldc:9};
  f.renderer.record.field8=f.buffer;

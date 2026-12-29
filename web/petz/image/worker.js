@@ -200,7 +200,7 @@ async function handleLoadPet(id, petId, { file, options }) {
     } else if (isToy) {
       session = await workspace.addUploadedPetzToy(
         petId,
-        { bytes, fileName },
+        { bytes, fileName, hexOptions: options ?? {} },
         () => onPreparing("Preparing toy…"),
       );
     } else {
@@ -484,7 +484,6 @@ self.onmessage = async ({ data }) => {
       petChainStepCaches.delete(petId);
       const spec = data.spec ?? {};
       let loaded = false;
-  petChainStepCaches.delete(petId);
       try {
         const session = await workspace.addCatalogActor(
           petId,

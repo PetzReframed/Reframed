@@ -457,7 +457,10 @@ export function createNativeWorldFramePublication(world) {
           }
         }
       }
-      const shadeWeather=world.nativeRareWeather?.beginDraw(state.fieldc,()=>{state.flag11=1;},rectangle(shell(),0x2ac));
+      const roomBounds=rectangle(shell(),0x2ac);
+      const sandWeather=world.nativeSandstorm?.frontShader?.(state.fieldc,()=>{state.flag11=1;},roomBounds)??null;
+      const rareWeather=world.nativeRareWeather?.beginDraw(state.fieldc,()=>{state.flag11=1;},roomBounds)??null;
+      const shadeWeather=rareWeather??sandWeather;
       world.updateWideRoomAnimation?.(rect=>{add(current,rect);add(background,rect);},
         (state.fieldb8>>>0)===0x3f800000?state.fieldc:null);
       if (count(current) !== 0 && !nil(state.field8)) {
@@ -534,7 +537,6 @@ export function createNativeWorldFramePublication(world) {
           }
         }
         const ants=world.nativeBackyardAnts?.beginDraw(state.fieldc,antClips);
-        world.nativeSandstorm?.draw(state.fieldc);
         const tumbleweeds=world.nativeSandstorm?.beginDraw(state.fieldc);
         loadVector();
         for (let i = 0; i < vecCount; i++) {
@@ -555,10 +557,10 @@ export function createNativeWorldFramePublication(world) {
             const r = at(pending, i);
             weatherRects[i] = { field0: r.field0, field4: r.field4, field8: r.field8, fieldc: r.fieldc };
           }
-          if (typeof shadeWeather.captureUnshaded === 'function')
-            shadeWeather.captureUnshaded(weatherRects, (state.fieldb8 >>> 0) === 0x3f800000 ? world.nativeFrameMotion : null);
-          else if ((state.fieldb8 >>> 0) !== 0x3f800000)
+          if ((state.fieldb8 >>> 0) !== 0x3f800000)
             world.nativeFrameMotion?.weather?.(state.fieldc, null);
+          else if (typeof shadeWeather.captureUnshaded === 'function')
+            shadeWeather.captureUnshaded(weatherRects, world.nativeFrameMotion);
           if (typeof shadeWeather.shadeRects === 'function') shadeWeather.shadeRects(weatherRects);
           else for (let i = 0; i < nPending; i++) shadeWeather(weatherRects[i]);
         }
