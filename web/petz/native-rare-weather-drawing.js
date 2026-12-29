@@ -1,4 +1,5 @@
 import {nativeWasmKernels} from './native-wasm-kernels.js';
+import {shadeSandstormRgba} from './native-sandstorm-drawing.js';
 
 const plainByteView=view=>ArrayBuffer.isView(view)&&Object.getPrototypeOf(view)===Uint8Array.prototype&&
  !Object.hasOwn(view,'subarray')&&!Object.hasOwn(view,'set')&&!view.buffer.resizable;
@@ -26,6 +27,7 @@ function densityFromTrig(t,y){
 // integer fixed-point fog and storm math of the 24-bit composition pass.
 export function shadeWeatherRgba(rgba,x,y,width,height,weather,desktop=false){
  if(!weather||width<=0||height<=0)return rgba;
+ if(weather.mode==='sandstorm')return shadeSandstormRgba(rgba,x,y,width,height,weather,desktop);
  const {mode,night,light,wind=0,dx=0,dy=0,minX,minY,maxX,maxY}=weather;
  const left=Math.max(minX,x-dx),right=Math.min(maxX,x+width-dx);
  const top=Math.max(minY,y-dy),bottom=Math.min(maxY,y+height-dy);

@@ -543,6 +543,7 @@ export function renderPreparedClip({
       ? connectedToyProvider({
         step,
         stepIndex: index,
+        totalSteps: schedule.steps.length,
         body,
         petBounds,
         headRotation,
@@ -1795,7 +1796,7 @@ export function createImageWorkspace({ fetch } = {}) {
               ? petz3dToyGrabSpec(toySession.modelStem, resolvedSocket, clip)
               : { grabBall: 0, auxYaw: 0, hideBalls: null };
 
-            connectedToyProvider = ({ step, stepIndex, body, petBounds, headRotation, baseTilt }) => {
+            connectedToyProvider = ({ step, stepIndex, totalSteps, body, petBounds, headRotation, baseTilt }) => {
               let toyYaw = wrapTurn(step.yaw + grabSpec.auxYaw);
               let toyPitch = wrapTurn(step.pitch);
               let toyRoll = wrapTurn(step.roll);
@@ -1813,6 +1814,7 @@ export function createImageWorkspace({ fetch } = {}) {
               }
               const rawToy = toySession.renderConnectedFrame({
                 stepIndex,
+                totalSteps,
                 clip: connSpec.clip,
                 socket: resolvedSocket,
                 yaw: toyYaw,
@@ -2026,9 +2028,10 @@ export function createImageWorkspace({ fetch } = {}) {
     const isToy = spec?.kind === "toy";
     if (game === "petz") {
       if (isToy) {
+        const resolvedHex = await resolveNonPetzHexOptions(hexOptions);
         const session = await ensurePetzCatalog().addBundledToy(
           petId,
-          { toyId: spec.toyId ?? spec.itemId },
+          { toyId: spec.toyId ?? spec.itemId, hexOptions: resolvedHex },
           onLoading,
         );
         return storeSession(petId, session);
@@ -2100,8 +2103,9 @@ export function createImageWorkspace({ fetch } = {}) {
     throw Error("Unknown catalog game.");
   }
 
-  async function addUploadedPetzToy(petId, { bytes, fileName }, onLoading = () => {}) {
-    const session = await ensurePetzCatalog().addUploadedToy(petId, { bytes, fileName }, onLoading);
+  async function addUploadedPetzToy(petId, { bytes, fileName, hexOptions = null }, onLoading = () => {}) {
+    const resolvedHex = await resolveNonPetzHexOptions(hexOptions);
+    const session = await ensurePetzCatalog().addUploadedToy(petId, { bytes, fileName, hexOptions: resolvedHex }, onLoading);
     return storeSession(petId, session);
   }
 

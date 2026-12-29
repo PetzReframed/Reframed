@@ -676,13 +676,40 @@ def run_check(out_dir: Path | None = None) -> None:
                     page.locator('#add-catalog').click()
                     expected_tabs += 1
                     page.wait_for_function(
-                        "(n) => document.querySelectorAll('#pet-list li').length === n && !document.getElementById('download').disabled",
+                        """(n) => {
+                            const tabs = [...document.querySelectorAll('#pet-list .pet-tab-name')];
+                            return tabs.length === n &&
+                                tabs.every(el => !el.textContent.endsWith('…') && !el.textContent.includes('(!)')) &&
+                                !document.getElementById('download').disabled;
+                        }""",
                         arg=expected_tabs,
                         timeout=30000,
                     )
-                    assert page.locator('#hex').is_hidden()
+                    assert page.locator('#hex').is_visible()
+                    assert page.locator('#item-palette').is_visible()
+                    assert page.locator('#hex-breed-row').is_hidden()
+                    assert page.locator('#hex-palette-row').is_hidden()
+                    assert page.locator('#hex-palette-select-row').is_hidden()
+                    assert page.locator('#hex-textures-row').is_hidden()
                     assert page.locator('#clothes').is_hidden()
                     assert page.locator('#connected-toy-panel').is_hidden()
+
+                    if page.locator('#catalog-item option[value="rez3d:DIRT"]').count() > 0:
+                        page.locator('#catalog-item').select_option('rez3d:DIRT')
+                        page.locator('#add-catalog').click()
+                        expected_tabs += 1
+                        page.wait_for_function(
+                            """(n) => {
+                                const tabs = [...document.querySelectorAll('#pet-list .pet-tab-name')];
+                                return tabs.length === n &&
+                                    tabs.every(el => !el.textContent.endsWith('…') && !el.textContent.includes('(!)')) &&
+                                    !document.getElementById('download').disabled;
+                            }""",
+                            arg=expected_tabs,
+                            timeout=30000,
+                        )
+                        assert page.locator('#clothes').is_hidden()
+                        assert page.locator('#connected-toy-panel').is_hidden()
 
                     if oddballz_bundle is not None:
                         page.locator('#catalog-game').select_option('oddballz')

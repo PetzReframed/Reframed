@@ -4,6 +4,8 @@ import {createNativeSandstorm,SANDSTORM_PARTICLES,SANDSTORM_GUSTS,SANDSTORM_PIXE
 import {SANDSTORM_TUMBLEWEEDS,decodeNativeSpriteSequence} from '../../web/petz/native-sandstorm-tumbleweeds.js';
 import {registerNativeSceneAreaTables} from '../../web/petz/native-scene-area-tables.js';
 import {createNativeWasmKernels,nativeWasmKernels,nativeWasmKernelsLoaded} from '../../web/petz/native-wasm-kernels.js';
+import {shadeWeatherRgba} from '../../web/petz/native-rare-weather-drawing.js';
+import {createBrowserFrameMotionCapture,composeBrowserFrameMotion,composeBrowserFramePoses} from '../../web/petz/browser-frame-motion.js';
 
 // The dust tests run without tumbleweeds: their loader finds no frames.
 function fixture(seed=0,tumbleweeds={load:()=>null}){
@@ -184,6 +186,168 @@ test('sandstorms visibly veil the sky and desert floor and draw contrasting sand
   assert.ok(noticeable>width*height*.9,`${width}x${height} night=${isNight} must visibly veil at least 90% of the room`);
   assert.ok(sharpParticles>=250,`${width}x${height} night=${isNight} must show hundreds of distinct sand grains and streaks`);
  }
+});
+
+test('front-layer sandstorm covers Wild West props, tumbleweeds, toys and pets once without compounding overlapping dirty rects and matches RGBA sub-rects',()=>{
+ const width=96,height=48,stride=width*3+4,origin={x:16,y:4};
+ const bounds={field0:-16,field4:-4,field8:width-16,fieldc:height-4};
+ const root={};registerNativeSceneAreaTables('wildWest',{root,download:{},banner:{}});
+ const base=new Uint8Array(stride*height);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const o=y*stride+x*3;
+  base[o]=70;base[o+1]=115;base[o+2]=170;
+ }
+ // Paint unshaded dark props (saloon door, pump, tumbleweed and pet) onto the composed surface before the front pass.
+ for(const [x0,y0,b,g,r] of [[12,6,18,48,82],[34,18,14,24,42],[54,30,46,46,48],[72,22,220,220,230]]){
+  for(let dy=0;dy<6;dy++)for(let dx=0;dx<8;dx++){
+   const o=(y0+dy)*stride+(x0+dx)*3;
+   base[o]=b;base[o+1]=g;base[o+2]=r;
+  }
+ }
+ const runPass=split=>{
+  const pixels=base.slice();
+  const shell={field4f8:1,field368:1,field2ac:{...bounds}};
+  const area={field0:root,field9b8:{},field6a4:0};
+  const world={getShlGlobals:()=>shell,nextRandom:()=>2345<<2,nativeRoomWeatherMode:()=>'sandstorm',wideRoomNight:()=>false,getNativeBitmapDibPalette:()=>new Uint8Array(1024)};
+  const surface={bitmapForSurface:()=>1,describeBitmap:()=>({bitsPerPixel:24,width,height,stride,topDown:true}),bitmapPixels:()=>pixels,bitmapOriginForSurface:()=>origin};
+  const storm=createNativeSandstorm(world,{surface,tumbleweeds:{load:()=>null}});
+  for(let i=0;i<28;i++){shell.field368++;storm.update(area);}
+  let repainted=0;
+  const shader=storm.frontShader({},()=>{repainted++;},bounds);
+  assert.equal(repainted,1);
+  if(split){
+   shader.shadeRects([
+    {field0:-16,field4:-4,field8:32,fieldc:28},
+    {field0:8,field4:10,field8:width-16,fieldc:height-4},
+    {field0:-16,field4:20,field8:24,fieldc:height-4},
+    {field0:20,field4:-4,field8:width-16,fieldc:18},
+   ]);
+  }else shader.shadeRects([bounds]);
+  return{pixels,storm,surface};
+ };
+ const full=runPass(false),split=runPass(true);
+ assert.deepEqual(split.pixels,full.pixels,'overlapping dirty rects decompose without double-shading');
+ // Every painted prop (saloon door, pump, tumbleweed and pet) is veiled by the front sandstorm pass.
+ for(const [x0,y0,b,g,r] of [[12,6,18,48,82],[34,18,14,24,42],[54,30,46,46,48],[72,22,220,220,230]]){
+  const o=(y0+2)*stride+(x0+3)*3;
+  assert.notDeepEqual([full.pixels[o],full.pixels[o+1],full.pixels[o+2]],[b,g,r]);
+ }
+ // Sub-rectangle RGBA presentation pass matches the 24-bit front pass byte-for-byte (and skips transparent desktop pixels).
+ let captured=null;
+ const motionMock={beforeClip(){},weather(_dest,rec){captured=rec;}};
+ const unshadedSurface={...full.surface,bitmapPixels:()=>base.slice()};
+ const shell2={field4f8:1,field368:1,field2ac:{...bounds}};
+ const storm2World={getShlGlobals:()=>shell2,nextRandom:()=>2345<<2,nativeRoomWeatherMode:()=>'sandstorm',wideRoomNight:()=>false,getNativeBitmapDibPalette:()=>new Uint8Array(1024),nativeFrameMotion:motionMock};
+ const storm2=createNativeSandstorm(storm2World,{surface:unshadedSurface,tumbleweeds:{load:()=>null}});
+ const area={field0:root,field9b8:{},field6a4:0};
+ for(let i=0;i<28;i++){shell2.field368++;storm2.update(area);}
+ const shader2=storm2.frontShader({},()=>{},bounds);
+ shader2.captureUnshaded([bounds],motionMock);
+ assert.ok(captured?.spec);
+ const subX=11,subY=5,subW=67,subH=34;
+ const rgba=new Uint8ClampedArray(subW*subH*4);
+ for(let ry=0;ry<subH;ry++)for(let rx=0;rx<subW;rx++){
+  const s=(subY+ry)*stride+(subX+rx)*3,d=(ry*subW+rx)*4;
+  rgba[d]=base[s+2];rgba[d+1]=base[s+1];rgba[d+2]=base[s];
+  rgba[d+3]=rx===0&&ry===0?0:255;
+ }
+ shadeWeatherRgba(rgba,subX+7,subY+9,subW,subH,{...captured.spec,dx:7+origin.x,dy:9+origin.y},true);
+ assert.deepEqual([...rgba.subarray(0,4)],[base[subY*stride+subX*3+2],base[subY*stride+subX*3+1],base[subY*stride+subX*3],0]);
+ for(let ry=0;ry<subH;ry++)for(let rx=0;rx<subW;rx++){
+  if(rx===0&&ry===0)continue;
+  const s=(subY+ry)*stride+(subX+rx)*3,d=(ry*subW+rx)*4;
+  assert.deepEqual([rgba[d],rgba[d+1],rgba[d+2]],[full.pixels[s+2],full.pixels[s+1],full.pixels[s]],`RGBA mismatch at (${rx},${ry})`);
+ }
+});
+
+test('smooth presentation composes moving tumbleweeds/toys and interpolated pet poses beneath the front sandstorm layer',()=>{
+ const width=32,height=16,stride=width*3,pixels=new Uint8Array(width*height*3);
+ const surface={bitmapForSurface:()=>1,describeBitmap:()=>({bitsPerPixel:24,width,height,stride,topDown:true}),bitmapPixels:()=>pixels,bitmapOriginForSurface:()=>({x:0,y:0})};
+ const bounds={field0:0,field4:0,field8:width,fieldc:height};
+ const root={};registerNativeSceneAreaTables('wildWest',{root,download:{},banner:{}});
+ const shell={field4f8:1,field368:1,field2ac:{...bounds}};
+ const area={field0:root,field9b8:{},field6a4:0};
+ const canvas={},destination={};
+ const capture=createBrowserFrameMotionCapture({surface,wasm:null});
+ capture.display(canvas,{source:1,x:0,y:0,sourceX:0,sourceY:0});
+ const world={getShlGlobals:()=>shell,nextRandom:()=>999<<2,nativeRoomWeatherMode:()=>'sandstorm',wideRoomNight:()=>false,nativeFrameMotion:capture,getNativeBitmapDibPalette:()=>new Uint8Array(1024)};
+ const storm=createNativeSandstorm(world,{surface,tumbleweeds:{load:()=>null}});
+ for(let i=0;i<24;i++){shell.field368++;storm.update(area);}
+
+ // Frame 1: establish moving prop/tumbleweed anchor at x=4..8, y=6..10.
+ for(let i=0;i<pixels.length;i+=3){pixels[i]=75;pixels[i+1]=118;pixels[i+2]=172;}
+ const weed={},prevBox={field0:4,field4:6,field8:8,fieldc:10},nextBox={field0:10,field4:6,field8:14,fieldc:10};
+ capture.before(weed,destination,prevBox,null);
+ for(let y=6;y<10;y++)for(let x=4;x<8;x++){
+  const at=(y*width+x)*3;pixels[at]=42;pixels[at+1]=44;pixels[at+2]=48;
+ }
+ capture.after(weed,destination,prevBox,prevBox);
+ capture.take(canvas);
+
+ // Frame 2: advance storm, move weed to x=10..14, and draw unshaded pet at x=20..24, y=6..10.
+ shell.field368++;storm.update(area);
+ for(let i=0;i<pixels.length;i+=3){pixels[i]=75;pixels[i+1]=118;pixels[i+2]=172;}
+ capture.before(weed,destination,{field0:4,field4:6,field8:14,fieldc:10},null);
+ for(let y=6;y<10;y++)for(let x=10;x<14;x++){
+  const at=(y*width+x)*3;pixels[at]=42;pixels[at+1]=44;pixels[at+2]=48;
+ }
+ capture.after(weed,destination,{field0:4,field4:6,field8:14,fieldc:10},nextBox);
+ const petUnder=new Uint8Array(4*4*3),petNative=new Uint8Array(4*4*3);
+ for(let i=0;i<petUnder.length;i+=3){petUnder[i]=75;petUnder[i+1]=118;petUnder[i+2]=172;}
+ for(let y=6;y<10;y++)for(let x=20;x<24;x++){
+  const at=(y*width+x)*3,p=((y-6)*4+(x-20))*3;
+  pixels[at]=petNative[p]=20;pixels[at+1]=petNative[p+1]=30;pixels[at+2]=petNative[p+2]=45;
+ }
+ const shader=storm.frontShader(destination,()=>{},bounds);
+ shader.captureUnshaded([bounds],capture);
+ shader.shadeRects([bounds]);
+
+ const front=capture.weatherFor(canvas);
+ assert.ok(front);
+ const patch=capture.take(canvas);
+ assert.ok(patch);
+ patch.weather=front.spec;
+ const unshadedBase=front.readRgba(patch.x,patch.y,patch.width,patch.height);
+ // Midpoint phase 0.5 slides weed halfway (x=7..11) and shades it with the exact front sandstorm layer.
+ const midMotion=composeBrowserFrameMotion(patch,unshadedBase,0.5);
+ const expectedMidWeed=new Uint8ClampedArray([48,44,42,255]);
+ shadeWeatherRgba(expectedMidWeed,8,7,1,1,front.spec);
+ const midIdx=((7-patch.y)*patch.width+(8-patch.x))*4;
+ assert.deepEqual([...midMotion.subarray(midIdx,midIdx+4)],[...expectedMidWeed]);
+ // Endpoint phase 1 matches the 24-bit shaded composition surface byte-for-byte.
+ const endMotion=composeBrowserFrameMotion(patch,unshadedBase,1);
+ for(let py=0;py<patch.height;py++)for(let px=0;px<patch.width;px++){
+  const bgr=((patch.y+py)*width+(patch.x+px))*3,rgba=(py*patch.width+px)*4;
+  assert.deepEqual([endMotion[rgba],endMotion[rgba+1],endMotion[rgba+2],endMotion[rgba+3]],
+   [pixels[bgr+2],pixels[bgr+1],pixels[bgr],255]);
+ }
+ // Interpolated pet pose at phase 0.5 erases frame-2 pet cleanly and shades intermediate pose at x=18..22 seamlessly.
+ const posePixels=new Uint8Array(4*4*3);
+ for(let i=0;i<posePixels.length;i+=3){posePixels[i]=20;posePixels[i+1]=30;posePixels[i+2]=45;}
+ const poseData={
+  frame:2,x:18,y:6,width:6,height:4,
+  base:front.readRgba(18,6,6,4),
+  weather:front.spec,
+  pets:[{
+   erase:{x:20,y:6,width:4,height:4,under:petUnder,native:petNative},
+   poses:[{t:0.5,x:18,y:6,width:4,height:4,pixels:posePixels,mask:new Uint8Array(16).fill(1)}],
+  }],
+ };
+ const midPoses=composeBrowserFramePoses(poseData,0.5);
+ const expectedShadedBackdrop=new Uint8ClampedArray([172,118,75,255]);
+ shadeWeatherRgba(expectedShadedBackdrop,23,7,1,1,front.spec);
+ const erasedIdx=(1*6+5)*4; // world (23, 7): vacated by pet at phase 0.5
+ assert.deepEqual([...midPoses.subarray(erasedIdx,erasedIdx+4)],[...expectedShadedBackdrop]);
+ const expectedShadedPet=new Uint8ClampedArray([45,30,20,255]);
+ shadeWeatherRgba(expectedShadedPet,19,7,1,1,front.spec);
+ const posedIdx=(1*6+1)*4; // world (19, 7): occupied by intermediate pet pose
+ assert.deepEqual([...midPoses.subarray(posedIdx,posedIdx+4)],[...expectedShadedPet]);
+
+ // Stopping the storm clears the motion weather mirror immediately.
+ world.nativeRoomWeatherMode=()=>'clear';
+ shell.field368++;storm.update(area);
+ assert.equal(storm.frontShader(destination,()=>{},bounds),null);
+ assert.equal(capture.weatherFor(canvas),null);
 });
 
 test('a storm blows tumbleweeds in past the upwind edge and removes them once they cross the far edge',()=>{
