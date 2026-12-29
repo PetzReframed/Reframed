@@ -135,6 +135,8 @@ test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clo
     .filter(e => e.tag === "option" && ["transparent", "solid", "tile", "playscene", "image"].includes(e.attributes.value))
     .map(e => e.attributes.value);
   assert.deepEqual(bgValues, ["transparent", "solid", "tile", "playscene", "image"]);
+  assert.match(html, /<label><input type="radio" name="clipMode" value="paired">\s*Linked<\/label>/);
+  assert.doesNotMatch(html, /2-pet link/i);
 });
 
 test("Image Maker wires cross-game worker routing and gates Oddballz and Babyz UI on gameChooser", () => {

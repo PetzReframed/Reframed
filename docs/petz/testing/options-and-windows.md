@@ -1202,9 +1202,9 @@ applied while its window is open as a player sees it.
 
 What the group does is on [Affinity Goals](../pets/affinity.md). Node tests with stand-in pets, no original file:
 
-- `tests/petz/native-affinity-options.test.mjs`: the 28 rules' catalog and which tab lists which (20 a tab, each
+- `tests/petz/native-affinity-options.test.mjs`: the 29 rules' catalog and which tab lists which (21 a tab, each
   pair's courtship, mating and litter in that order, every pair of kinds with a litter, Mixed looks on all four tabs,
-  every rule the port's own), the
+  Multi-father litters under Parents needing Courtship while pregnant, every rule the port's own), the
   four goals'
   rows (Play Chase With Buddy on Dogz, Groom Buddy on Catz, Root Together on Pigz, Nap With Buddy on Bunnyz) cleared
   like any goal of their own tab, a
@@ -1219,7 +1219,7 @@ What the group does is on [Affinity Goals](../pets/affinity.md). Node tests with
   (right after Goals, in the order Goals, Affinity Goals, then Extra Options below the tabs) and its own scrolling list,
   no Enable all or Disable all of its own, every line of it marked "(Reframed)" just before its "?", the four goal
   lines and their "?", a goal unticked as that tab's cleared goal and the game's veto, the Goals pair leaving it and the
-  Catz switch line alone, the 20 rule lines under their headings, a rule between two kinds ticked on both tabs in one
+  Catz switch line alone, the 21 rule lines under their headings, a rule between two kinds ticked on both tabs in one
   write (a pair's mating or litter once the rules it needs are ticked in their order), Mixed looks ticked on all four
   tabs in one write and greyed with its tick kept until some pair's litter rule is in effect, a rule that needs another
   greyed with its tick kept (the tab's pairs' mating and litter lines among them), the "?" texts in the words of each

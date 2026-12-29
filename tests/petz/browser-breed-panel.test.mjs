@@ -24,7 +24,7 @@ function dom(){
 const pet=(id,name,female,extra={})=>({id,name,species:'cat',female,age:40,pregnant:false,raisingLitter:false,...extra});
 // The rows' pets are named by role (tests/petz/test-pets.js): the breeding pair, a male dog, a second female cat (a
 // young one here), a pet of no breeding kind (the boar's name), a young male cat, the buck and the sow.
-const {maleCat:{name:MALE},femaleCat:{name:FEMALE},maleDog:{name:DOG},secondFemaleCat:{name:YOUNG_FEMALE},boar:{name:OTHER_KIND},youngMaleCat:{name:YOUNG_MALE},buck:{name:BUNNY_NAME},sow:{name:SOW_NAME}}=TEST_PETS;
+const {maleCat:{name:MALE},femaleCat:{name:FEMALE},maleDog:{name:DOG},secondFemaleCat:{name:YOUNG_FEMALE},boar:{name:OTHER_KIND},youngMaleCat:{name:YOUNG_MALE},olderMaleCat:{name:OLDER_MALE},buck:{name:BUNNY_NAME},sow:{name:SOW_NAME}}=TEST_PETS;
 const kid=(name,extra={})=>({name,female:true,age:12,saved:true,out:false,...extra});
 // answer(request, state): what the service returns for a Breed request; the state alone otherwise.
 // blocked: the tool's pairs that may not be parents and why (browser-breed-tool.js snapshot).
@@ -157,7 +157,7 @@ test('every refusal and stop of the Breed tool names its sentence in the catalog
  // A pair's refusal is the code of its pairing (never, needs), thrown as it is; the window's own is start.
  assert.match(tool,/\{code:'never',args:\{first:a\.name,second:b\.name\}\}:\{code:'needs',args:needs\}/);assert.match(tool,/const blocked=pairing\(a\.row,b\.row\);if\(blocked\)refuse\(blocked\.code,blocked\.args\);/);assert.match(source('petz/browser-breed-options.js'),/refused:\{code:'start'/);
  const refusals=[...new Set([...tool.matchAll(/refuse\('([A-Za-z]+)'/g)].map(m=>m[1])),'needs','start'],stops=[...new Set([...tool.matchAll(/stopped='([a-z]+)'|return'([a-z]+)'/g)].map(m=>m[1]??m[2]))];
- assert.deepEqual([refusals.length,stops.sort()],[11,['away','child','conceive','save']]);
+ assert.deepEqual([refusals.length,stops.sort()],[13,['away','child','conceive','save']]);
  for(const code of refusals)assert.equal(typeof catalog['breed.error.'+code],'string',code);for(const code of stops)assert.equal(typeof catalog['breed.stopped.'+code],'string',code);
  // needs says its boxes in one of three sentences, by whether a pair's rules or a sex's (with its tabs) or both are missing.
  for(const key of ['breed.error.needsTab','breed.error.needsBoth'])assert.deepEqual(Object.keys(catalog[key]),['one','other'],key);
@@ -190,6 +190,64 @@ test('the last litter survives a reload and resolves the parents after their roo
  const missing=fixture([father,{...mother,guid:'c'.repeat(32)}]);missing.doc.defaultView.localStorage=storage;
  await missing.api.open('breed');assert.equal(missing.part('first').value,father.id);
  assert.equal(missing.part('second').value,'');assert.equal(missing.button('Breed').disabled,true);missing.api.dispose();
+});
+test('Multiple male parents checkbox selects one female with two or more males, bumps kid count, reports each kid\'s father, and remembers the selection across reload',async()=>{
+ const roster=[
+  pet('m1',MALE,false,{guid:'1'.repeat(32)}),
+  pet('f1',FEMALE,true,{guid:'2'.repeat(32)}),
+  pet('m2',YOUNG_MALE,false,{age:12,away:true,guid:'3'.repeat(32)}),
+  pet('m3',OLDER_MALE,false,{guid:'4'.repeat(32)}),
+  pet('d1',DOG,false,{species:'dog',guid:'5'.repeat(32)}),
+ ];
+ const blocked={f1:{d1:dogCat}};
+ const values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
+ const f=fixture(roster,{blocked,answer:(request,state)=>({...state,result:{made:[kid('Calico2',{father:MALE}),kid('Calico3',{father:YOUNG_MALE}),kid('Calico4',{father:OLDER_MALE})],mother:FEMALE,fathers:[MALE,YOUNG_MALE,OLDER_MALE],stopped:null}})});
+ f.doc.defaultView.localStorage=storage;
+ await f.api.open('breed');
+ // If male was first and female second before ticking Multiple male parents, ticking swaps the female into First parent and pre-ticks the male.
+ f.choose('First parent','m1');f.choose('Second parent','f1');
+ f.tick('Multiple male parents');
+ assert.equal(f.part('first').value,'f1');
+ assert.deepEqual(f.input('First parent').children.map(o=>o.value),['','f1'],'only females are offered in First parent');
+ assert.equal(f.part('fathers').parentElement.hidden,false);
+ const fatherBox=id=>{let found=null;const visit=n=>{for(const c of n.children){if(c.dataset?.breedFather===id)found=c;visit(c);}};visit(f.part('fathers'));return found;};
+ assert.equal(fatherBox('m1').checked,true,'previous male partner stays ticked');
+ assert.equal(f.part('mother').textContent,`Mother: ${FEMALE}. Choose at least two male parents.`);
+ assert.equal(f.button('Breed').disabled,true,'needs at least two fathers');
+ // Ticking a second and third father automatically bumps Amount of kids from 1 -> 2 -> 3.
+ fatherBox('m2').checked=true;fatherBox('m2').fire('change');
+ assert.equal(f.input('Amount of kids (1–10)').value,'2');
+ assert.equal(f.part('mother').textContent,`Mother: ${FEMALE}. Fathers: ${MALE} and ${YOUNG_MALE}.`);
+ assert.equal(f.button('Breed').disabled,false);
+ fatherBox('m3').checked=true;fatherBox('m3').fire('change');
+ assert.equal(f.input('Amount of kids (1–10)').value,'3');
+ assert.equal(f.part('mother').textContent,`Mother: ${FEMALE}. Fathers: ${MALE}, ${YOUNG_MALE} and ${OLDER_MALE}.`);
+ // Ticking a blocked cross-kind male shows the Behavior Options boxes to tick and disables Breed.
+ assert.equal(fatherBox('d1').parentElement.dataset.breedBlocked,'true');
+ fatherBox('d1').checked=true;fatherBox('d1').fire('change');
+ assert.equal(f.part('mother').textContent,'Tick Dogz With Catz Courtship, Dogz With Catz Mating and Dogz With Catz Litter in Options > Behavior Options to breed these two.');
+ assert.equal(f.button('Breed').disabled,true);
+ fatherBox('d1').checked=false;fatherBox('d1').fire('change');
+ // Lowering Amount of kids below the number of ticked fathers disables Breed with guidance.
+ f.type('Amount of kids (1–10)',2);
+ assert.equal(f.part('mother').textContent,'Choose at least 3 kids so each male parent fathers at least one.');
+ assert.equal(f.button('Breed').disabled,true);
+ f.type('Amount of kids (1–10)',3);
+ assert.equal(f.button('Breed').disabled,false);
+ const text=await f.press();
+ assert.deepEqual(f.calls,[{firstId:'f1',fatherIds:['m1','m2','m3'],count:3,age:null,sex:null,tree:null,destination:'case'}]);
+ assert.equal(text,`3 kids of ${FEMALE} with ${MALE}, ${YOUNG_MALE} and ${OLDER_MALE} were made: Calico2 (${MALE}), Calico3 (${YOUNG_MALE}) and Calico4 (${OLDER_MALE}). They are put away and wait in Pick A Pet.`);
+ f.api.dispose();
+
+ // Reload with changed room/case IDs restores multi-father mode, female mother, all three fathers, and kid count.
+ const reloaded=fixture(roster.map((row,i)=>({...row,id:'new-'+i})),{blocked:{}});
+ reloaded.doc.defaultView.localStorage=storage;
+ await reloaded.api.open('breed');
+ assert.equal(reloaded.input('Multiple male parents').checked,true);
+ assert.equal(reloaded.button('Breed').disabled,false);
+ await reloaded.press();
+ assert.deepEqual(reloaded.calls,[{firstId:'new-1',fatherIds:['new-0','new-2','new-3'],count:3,age:null,sex:null,tree:null,destination:'case'}]);
+ reloaded.api.dispose();
 });
 test('a refused call leaves the last litter intact when browser storage is unavailable',async()=>{
  let refuse=false;
