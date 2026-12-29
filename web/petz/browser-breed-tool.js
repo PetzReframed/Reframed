@@ -26,7 +26,7 @@ import {createNativePetIdentityInfo} from './native-pet-identity-info.js';
 import {nativePigsBunniesOn} from './native-pigs-bunnies.js';
 import {nativeAffinityLitterNeeds,nativeAffinityMixedLooksOn,nativeAffinityPartMixingOn} from './native-affinity-rules.js';
 import {renewNativeSiblingGuid} from './browser-cheat-pets.js';
-import {BROWSER_BREED_LIMITS,BROWSER_BREED_KINDS,browserBreedLitters,browserBreedSexes,browserBreedMother} from './browser-breed-options.js';
+import {BROWSER_BREED_LIMITS,BROWSER_BREED_KINDS,browserBreedLitters,browserBreedFatherShares,browserBreedSexes,browserBreedMother} from './browser-breed-options.js';
 
 // Tools > Breed (port addition): kids of two of the player's pets, made at once. Every kid is made by the game's
 // own routines, in the order a natural litter takes over two days and a growing up:
@@ -239,11 +239,61 @@ export function createBrowserBreedTool(world,{live,drive=null,kidNames=null}){
   finally{heap.releaseStackStorage(result);}
   return out(id);
  }
- // {made: [{name, female, age, saved, out}], mother, father, stopped}. stopped: null, or why fewer kids than asked
- // were made or kept: 'conceive', 'child', 'away', 'save'. A refusal before anything is made is thrown with its code.
- async function breed({firstId,secondId,count:wanted,age=null,sex=null,tree=null,destination='case'}){
+ // {made: [{name, female, age, saved, out}], mother, father (or fathers), stopped}. stopped: null, or why fewer kids
+ // than asked were made or kept: 'conceive', 'child', 'away', 'save'. A refusal before anything is made is thrown with its code.
+ async function breed({firstId,secondId,fatherIds,count:wanted,age=null,sex=null,tree=null,destination='case'}){
   if(typeof drive!=='function')refuse('storage');
-  const all=[...live(),...stored()],a=all.find(x=>x.row.id===firstId),b=all.find(x=>x.row.id===secondId),never=()=>refuse('never',{first:a.row.name,second:b.row.name});
+  const all=[...live(),...stored()],a=all.find(x=>x.row.id===firstId),multi=Array.isArray(fatherIds);
+  if(multi){
+   if(!a)refuse('gone');
+   if(!a.row.female)refuse('multiMother');
+   const fathers=fatherIds.map(id=>all.find(x=>x.row.id===id));
+   if(fathers.some(x=>!x))refuse('gone');
+   if(new Set([a,...fathers]).size!==1+fathers.length)refuse('same');
+   const nonMale=fathers.find(x=>x.row.female);
+   if(nonMale)refuse('multiFather',{name:nonMale.row.name});
+   for(const f of fathers){const blocked=pairing(a.row,f.row);if(blocked)refuse(blocked.code,blocked.args);}
+   for(const x of [a,...fathers])if(x.row.away&&(x.row.pregnant||x.row.raisingLitter))refuse('awayFamily',{name:x.row.name});
+   if(a.row.pregnant)refuse('pregnant',{name:a.row.name});
+   if(a.row.raisingLitter)refuse('litter',{name:a.row.name});
+   const list=kidNames===null?null:await kidNames.load();
+   const standIns=[],made=[];let stopped=null,names;
+   try{
+    const preparePet=x=>{if(!x.row.away)return x;const pet=standIn(x);standIns.push(pet);return pet;};
+    const mother=preparePet(a),liveFathers=fathers.map(preparePet),info=mother.info;
+    for(const father of liveFathers)if(mother.row.species===father.row.species&&mating.child(mother.actor,mother.actor.execution.field0,0x18c,1)!==mating.child(father.actor,father.actor.execution.field0,0x18c,1))refuse('never',{first:mother.row.name,second:father.row.name});
+    names={mother:mother.row.name,fathers:liveFathers.map(f=>f.row.name)};
+    const kept={count:info.field5bb8c,time:info.field5bb98,sex:info.flag5bb9c,seed:info.field4c},sexes=browserBreedSexes(wanted,sex),shares=browserBreedFatherShares(wanted,fatherIds);
+    for(let k=0;k<shares.length&&!stopped;k++){
+     const father=liveFathers[k];
+     for(const size of browserBreedLitters(shares[k].count)){
+      const kids=[];
+      const task=mating.mate(mother.actor,father.actor,{litterSize:size,mother:mother.actor}),conceived=task.next();
+      if(!conceived.done||!(Number(conceived.value)&255)){if(!made.length)refuse('conceive');stopped='conceive';break;}
+      try{
+       for(let index=0;index<size;index++)writeUnborn(heapOf(info).readPointer(info,0x5bba0+index*4));
+       for(let index=0;index<size;index++){
+        const child=world.createPetLifecycleChild===undefined?createNativePetChildFactory(world).create(mother.actor,index):world.createPetLifecycleChild(mother.actor,index);
+        if(nil(child)){stopped='child';break;}
+        rename(child,list,[...made,...kids].map(kid=>kid.name));
+        kids.push({actor:child,...settle(mother,index,child,{age:age??BROWSER_BREED_LIMITS.age[0],sex:sexes[made.length+kids.length],tree,sibling:index>0}),father:father.row.name});
+       }
+      }catch(error){
+       if(!Number.isInteger(error?.nativeCode))throw error;stopped='child';
+      }finally{
+       createNativePetLifecycle(mother.actor,world).retirePregnancyOwners();
+       info.field5bb8c=kept.count;info.field5bb98=kept.time;info.flag5bb9c=kept.sex;info.field4c=kept.seed;
+      }
+      stopped=await putAway(kids)??stopped;
+      made.push(...kids.map(({actor,...kid})=>kid));
+      if(stopped)break;
+     }
+    }
+   }finally{await release(standIns);}
+   if(destination==='room')for(const kid of made){if(!kid.saved)continue;const {slot}=room();if(slot===undefined)break;kid.out=await takeOut(kid.id,slot);if(!kid.out)break;}
+   return{made:made.map(({id,...kid})=>kid),...names,stopped};
+  }
+  const b=all.find(x=>x.row.id===secondId),never=()=>refuse('never',{first:a.row.name,second:b.row.name});
   if(!a||!b)refuse('gone');
   if(a===b)refuse('same');
   const blocked=pairing(a.row,b.row);if(blocked)refuse(blocked.code,blocked.args);

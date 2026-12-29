@@ -34,9 +34,14 @@ const BREEDS=new Set(['Calico']);
 test('saved breed paths protect the file, unborn sire and dependent breed without treating family history as installed assets',()=>{
  const historical=ancestry('Grandma','Owner',[],'Past Breed');
  const sire=ancestry('Father','Owner',[historical],'Stud');
+ const extraSirePayload=cat(genome(),ancestry('Kitten','Owner',[ancestry('Dam','Owner',[],'Dam'),ancestry('SecondFather','Owner',[historical],'Extra Stud')],'Extra Stud'));
+ const extraSireB64=Buffer.from(extraSirePayload).toString('base64');
+ const extraSireLnz=`[Species]\n1\n; reframed-sire-begin\n; reframed-sire ${extraSireB64}\n; reframed-sire-end\n`;
  const kitten={dependent:1,family:ancestry('Kitten','Owner',[historical],'Patchwork')};
- const file=buildPet({breed:'Dam',path:'\\Resource\\Catz\\Dam file.cat',children:[kitten],sire});
- assert.deepEqual([...readSavedPetBreedPaths(file)].sort(),['dam file','patchwork','stud'].map(name=>'c:\\petz\\resource\\catz\\'+name+'.cat'));
+ const file=buildPet({breed:'Dam',path:'\\Resource\\Catz\\Dam file.cat',lnz:extraSireLnz,children:[kitten],sire});
+ assert.deepEqual([...readSavedPetBreedPaths(file)].sort(),['dam file','extra stud','patchwork','stud'].map(name=>'c:\\petz\\resource\\catz\\'+name+'.cat'));
+ const brokenSireLnz=`[Species]\n1\n; reframed-sire-begin\n; reframed-sire ${Buffer.from(cat(extraSirePayload,Uint8Array.of(0))).toString('base64')}\n; reframed-sire-end\n`;
+ assert.throws(()=>readRehomingPet(buildPet({lnz:brokenSireLnz,sire}),{breeds:BREEDS}),/unborn sire/i);
  assert.throws(()=>readRehomingPet(buildPet({children:[kitten]})),/dependent newborns/);
  const scrambled=file.slice();scrambled[0x330+18]^=1;
  assert.throws(()=>readSavedPetBreedPaths(scrambled),/checksum/);

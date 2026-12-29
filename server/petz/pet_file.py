@@ -41,6 +41,7 @@ adopted), and bit 3 of the header's flags (0x314), for which the profile shows n
 """
 from __future__ import annotations
 
+import base64
 import struct
 
 from server.petz.species import ENGINE_TYPES, SPECIES
@@ -159,11 +160,76 @@ def _lnz(reader, label):
         reader.repairs.append((start, end - start, written))
     reader.position = end + 1
     reader.marker(LNZ_END, label + ' LnZ end')
+    return start, end
 
 
-def _aggregate(reader):
+_SIRE_BEGIN = b'; reframed-sire-begin'
+_SIRE_PREFIX = b'; reframed-sire '
+_SIRE_END = b'; reframed-sire-end'
+
+
+def _format_unborn_sire_block(sire_bytes):
+    encoded = base64.b64encode(sire_bytes).decode('ascii')
+    lines = ['; reframed-sire-begin']
+    for index in range(0, len(encoded), 72):
+        lines.append('; reframed-sire ' + encoded[index:index + 72])
+    lines.append('; reframed-sire-end')
+    return '\r\n'.join(lines).encode('ascii')
+
+
+def _check_unborn_sire(reader, start, end, state):
+    segment = reader.data[start:end]
+    if b'reframed-sire' not in segment:
+        return
+    offset = 0
+    block_start = None
+    block_end = None
+    inside = False
+    chunks = []
+    for raw_line in segment.splitlines(keepends=True):
+        body = raw_line.rstrip(b'\r\n')
+        stripped = body.strip(b' \t')
+        if not inside:
+            if stripped == _SIRE_BEGIN:
+                if block_start is not None:
+                    raise PetFileError('Duplicate unborn sire block')
+                block_start = offset
+                inside = True
+            elif b'reframed-sire' in stripped:
+                raise PetFileError('Malformed unborn sire block')
+        else:
+            if stripped == _SIRE_END:
+                block_end = offset + len(body)
+                inside = False
+            elif stripped.startswith(_SIRE_PREFIX):
+                chunks.append(stripped[len(_SIRE_PREFIX):].strip(b' \t'))
+            else:
+                raise PetFileError('Malformed unborn sire line')
+        offset += len(raw_line)
+    if block_start is None or inside or block_end is None:
+        raise PetFileError('Malformed unborn sire block')
+    joined = b''.join(chunks)
+    if not joined or len(joined) % 4 != 0:
+        raise PetFileError('Malformed unborn sire encoding')
+    try:
+        sire_bytes = base64.b64decode(joined, validate=True)
+    except ValueError as exc:
+        raise PetFileError('Malformed unborn sire encoding') from exc
+    sire_reader = _Reader(sire_bytes, 0)
+    _genome(sire_reader)
+    sire_state = {'nodes': state['nodes'], 'adopters': [], 'relatives': []}
+    _ancestry(sire_reader, sire_state, 0)
+    state['nodes'] = sire_state['nodes']
+    if sire_reader.position != len(sire_bytes):
+        raise PetFileError('Unexpected unborn sire bytes')
+    state['unborn_sires'].append((start + block_start, start + block_end, sire_bytes, sire_state))
+
+
+def _aggregate(reader, state=None, *, unborn_slot=False):
     # LnzInfo 4c7320: adult and juvenile LnZ, a DWORD, the 0xdc8-byte descriptor, records.
-    _lnz(reader, 'adult')
+    adult_start, adult_end = _lnz(reader, 'adult')
+    if unborn_slot and state is not None:
+        _check_unborn_sire(reader, adult_start, adult_end, state)
     _lnz(reader, 'juvenile')
     reader.take(4 + 0xdc8, 'appearance fields')
     for _ in range(reader.count('appearance record', MAX_RECORDS)):
@@ -249,7 +315,7 @@ def _petz_info(reader, state):
     if unborn:
         _genome(reader)
         for _ in range(litter):
-            _aggregate(reader)
+            _aggregate(reader, state, unborn_slot=True)
         _ancestry(reader, state, 0)
         reader.take(5, 'pregnancy fields')
     reader.marker(STATE, 'attitude')
@@ -324,7 +390,7 @@ def read_pet(data, breeds=None, repairs=None):
     name, breed, species, payload = _header(data)
     if breeds is not None and breed.decode('latin-1') not in breeds:
         raise PetFileError('Unknown breed')
-    reader, state = _Reader(data, HEADER, repairs), {'nodes': 0, 'adopters': [], 'relatives': []}
+    reader, state = _Reader(data, HEADER, repairs), {'nodes': 0, 'adopters': [], 'relatives': [], 'unborn_sires': []}
     _petz_info(reader, state)
     state['facts']['noPregnancyLine'] = bool(struct.unpack_from('<I', data, 0x314)[0] & 8)
     end = reader.position
@@ -342,7 +408,7 @@ def read_pet(data, breeds=None, repairs=None):
     return {'name': name.decode('latin-1'), 'breed': breed.decode('latin-1'), 'species': 'dog' if species else 'cat',
             'payloadEnd': end, 'owner': state['owner'], 'comment': state['comment'],
             'adopters': state['adopters'], 'commentRows': state['rows'], 'facts': state['facts'], 'picture': block,
-            'ownName': state['ownName'], 'relatives': state['relatives']}
+            'ownName': state['ownName'], 'relatives': state['relatives'], 'unbornSires': state['unborn_sires']}
 
 
 def _span(data, span):
@@ -352,7 +418,9 @@ def _span(data, span):
 def shared_texts(data, pet):
     """The typed text a sanitized pet still carries: its name, its name in its own family record, then its
     relatives' names and breed texts."""
-    return [pet['name'], _span(data, pet['ownName'])] + [_span(data, span) for span in pet['relatives']]
+    extra = [_span(sire_bytes, span) for _, _, sire_bytes, sire_state in pet.get('unbornSires', ())
+             for span in sire_state['relatives']]
+    return [pet['name'], _span(data, pet['ownName'])] + [_span(data, span) for span in pet['relatives']] + extra
 
 
 def sanitize(data, breeds=None, blocked=None):
@@ -365,6 +433,30 @@ def sanitize(data, breeds=None, blocked=None):
     owner = struct.pack('<i', len(OWNER)) + OWNER
     # Each replacement: (start, old length including its 4-byte length, new bytes). A repair keeps its length.
     edits = repairs + [(start, 4 + length, owner) for start, length in pet['adopters']]
+    for block_start, block_end, sire_bytes, sire_state in pet.get('unbornSires', ()):
+        sire_edits = [(start, 4 + length, owner) for start, length in sire_state['adopters']]
+        if blocked is not None:
+            sire_edits += [(start, 4 + length, struct.pack('<i', len(UNKNOWN)) + UNKNOWN)
+                           for start, length in sire_state['relatives'] if blocked(_span(sire_bytes, (start, length)))]
+        sire_out, sire_at = bytearray(), 0
+        for start, length, value in sorted(sire_edits):
+            sire_out += sire_bytes[sire_at:start] + value
+            sire_at = start + length
+        sire_out += sire_bytes[sire_at:]
+        replacement = _format_unborn_sire_block(bytes(sire_out))
+        merged = False
+        for index, (r_start, r_length, r_value) in enumerate(edits):
+            if r_start <= block_start and block_end <= r_start + r_length:
+                rel_start = block_start - r_start
+                rel_end = block_end - r_start
+                patched = r_value[:rel_start] + replacement + r_value[rel_end:]
+                if len(patched) > MAX_LNZ:
+                    raise PetFileError('adult LnZ is unterminated or too long')
+                edits[index] = (r_start, r_length, patched)
+                merged = True
+                break
+        if not merged:
+            edits.append((block_start, block_end - block_start, replacement))
     start, length = pet['owner']
     edits.append((start, 4 + length, struct.pack('<i', 0)))
     start, length = pet['comment']
