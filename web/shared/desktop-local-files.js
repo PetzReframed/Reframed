@@ -8,6 +8,12 @@ const fail=(code,detail)=>{throw new LocalFileError(code,detail);};
 const address=(folder,name)=>root+'/'+encodeURIComponent(folder)+'/'+encodeURIComponent(name);
 const etag=id=>'"'+id+'"';
 const compare=(a,b)=>a.key<b.key?-1:a.key>b.key?1:0;
+async function mapConcurrent(items,limit,fn){
+ const out=new Array(items.length);let next=0;
+ async function worker(){while(next<items.length){const i=next++;out[i]=await fn(items[i],i);}}
+ await Promise.all(Array.from({length:Math.min(limit,items.length)},worker));
+ return out;
+}
 
 export function createDesktopLocalFiles({kinds,limits,fetch=globalThis.fetch}){
  let closed=false;
@@ -43,23 +49,56 @@ export function createDesktopLocalFiles({kinds,limits,fetch=globalThis.fetch}){
   return {file:{...row,bytes,blob},found};
  }
  async function read(key){
+  const cached=lastInventory.get(key);
+  if(cached){
+   try{return (await checked(cached)).file;}
+   catch(error){if(error.code!=='exists'&&error.code!=='missing')throw error;}
+  }
   const row=(await list()).find(r=>r.key===key);
   return row?(await checked(row)).file:null;
  }
  async function selected(rows,select,wantBlob){
-  const files=[],damaged=[];
-  for(const row of rows.filter(select)){
+  const chosen=rows.filter(select),files=[],damaged=[];
+  if(!chosen.length)return {files,damaged};
+  await kinds.prepare?.([...new Set(chosen.map(row=>row.folder))]);
+  const outcomes=await mapConcurrent(chosen,8,async row=>{
    try{
     if(wantBlob&&kinds.checkHead){
      const blob=await snapshot(row);
-     await kinds.prepare?.([row.folder]);
      const head=new Uint8Array(await blob.slice(0,LOCAL_FILE_HEAD_BYTES).arrayBuffer());
      kinds.checkHead(row.folder,row.name,head,row.size);
-     files.push({...row,blob});
-    }else files.push((await checked(row)).file);
+     return {file:{...row,blob}};
+    }
+    return {file:(await checked(row)).file};
+   }catch(error){return {damaged:{folder:row.folder,name:row.name,code:error.code??'stored'}};}
+  });
+  for(const outcome of outcomes){if(outcome.file)files.push(outcome.file);else damaged.push(outcome.damaged);}
+  return {files,damaged};
+ }
+ async function readVerifiedBytes(keys){
+  if(!keys.length)return {files:[],damaged:[]};
+  const wanted=new Set(keys);
+  const rows=lastInventory.size&&keys.every(k=>lastInventory.has(k))?[...wanted].map(k=>lastInventory.get(k)).sort(compare):(await list()).filter(r=>wanted.has(r.key));
+  const files=[],damaged=[];
+  const outcomes=await mapConcurrent(rows,8,async row=>{
+   try{
+    const blob=await snapshot(row),bytes=new Uint8Array(await blob.arrayBuffer());
+    if(bytes.length!==row.size||await localFileDigest(bytes)!==row.id)fail('stored','checksum');
+    return {file:{...row,bytes,blob}};
+   }catch(error){
+    if(error.code==='exists'||error.code==='missing'){
+     try{
+      const refreshed=(await list()).find(r=>r.key===row.key);
+      if(!refreshed)return {damaged:{folder:row.folder,name:row.name,code:'missing'}};
+      const blob=await snapshot(refreshed),bytes=new Uint8Array(await blob.arrayBuffer());
+      if(bytes.length!==refreshed.size||await localFileDigest(bytes)!==refreshed.id)fail('stored','checksum');
+      return {file:{...refreshed,bytes,blob}};
+     }catch(retryError){error=retryError;}
+    }
+    return {damaged:{folder:row.folder,name:row.name,code:error.code??'stored'}};
    }
-   catch(error){damaged.push({folder:row.folder,name:row.name,code:error.code??'stored'});}
-  }
+  });
+  for(const outcome of outcomes){if(outcome.file)files.push(outcome.file);else damaged.push(outcome.damaged);}
   return {files,damaged};
  }
  function fitsRows(rows,entries,replace=false){
@@ -100,8 +139,9 @@ export function createDesktopLocalFiles({kinds,limits,fetch=globalThis.fetch}){
   return (await request(root+'/restore',{method:'POST',headers:exclusive?{'If-None-Match':'*'}:{},body:new Blob([length,json,...payload])})).json();
  }
  return {list,read,put,limits,get path(){return resourcePath;},records:async()=>({rows:await list(),damaged:[]}),
-  handles:async keys=>{const selectedKeys=new Set(keys);return selected(await list(),row=>selectedKeys.has(row.key),true);},
-  loadFiles:async({folders=null}={})=>selected(await list(),row=>!folders||folders.includes(row.folder),false),
+  handles:async keys=>{const selectedKeys=new Set(keys);const rows=lastInventory.size&&keys.every(k=>lastInventory.has(k))?[...lastInventory.values()]:await list();return selected(rows,row=>selectedKeys.has(row.key),true);},
+  loadFiles:async({folders=null,keys=null}={})=>{const keySet=keys===null?null:new Set(keys);const rows=keySet&&lastInventory.size&&keys.every(k=>lastInventory.has(k))?[...lastInventory.values()]:await list();return selected(rows,row=>(!folders||folders.includes(row.folder))&&(!keySet||keySet.has(row.key)),false);},
+  readVerifiedBytes,
   async inspect(folders,pick){const result=[];for(const row of await list()){if(folders.includes(row.folder)){const {found}=await checked(row);result.push(pick(found,row));}}return result;},
   async backupEntry(key){
    const row=lastInventory.get(key);

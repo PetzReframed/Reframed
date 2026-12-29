@@ -539,8 +539,7 @@ function clothingBitmap(bytes){
 
 // A renamed item can rename its inner resource identifiers too. Nothing
 // outside known visual rows crosses into the stock provider.
-export function itemResources(info,bytes,originalModuleBytes,onFallback){
- const candidate=identify(info.name,bytes,true);
+function extractItemResources(candidate,info,bytes,originalModuleBytes,onFallback){
  const stockRow=stock.find(row=>row.templateId===info.templateId);
  check(stockRow&&candidate.info.templateId===info.templateId&&candidate.info.kind===info.kind&&
   candidate.info.id===info.id&&candidate.info.name===info.name,'identity','The item or its original template changed.');
@@ -623,4 +622,15 @@ export function itemResources(info,bytes,originalModuleBytes,onFallback){
   else if(linked!==original)result.push({type,name,language,bytes:linked});
  }
  return result;
+}
+
+export function itemResources(info,bytes,originalModuleBytes,onFallback){
+ return extractItemResources(identify(info.name,bytes,true),info,bytes,originalModuleBytes,onFallback);
+}
+
+// Single-pass item verification and resource delta extraction for startup and live sync.
+export function prepareItemResources(name,bytes,resolveTemplate,{stored=true}={}){
+ const candidate=identify(name,bytes,stored),fallback=[];
+ const resources=extractItemResources(candidate,candidate.info,bytes,resolveTemplate(candidate.info.templateId),row=>fallback.push(row.name));
+ return {info:candidate.info,resources,fallback};
 }

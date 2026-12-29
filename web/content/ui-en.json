@@ -516,6 +516,7 @@
   "progress.strings": "resource strings",
   "progress.bytes": "resource data",
   "progress.prepare": "Preparing game resources…",
+  "progress.localFiles": "Loading your files ({done}/{total})…",
   "progress.verify": "Verifying {file} (file {count})…",
   "progress.images": "Preparing game files (file {count}, part {done}/{total})…",
   "progress.load": "Loading {file} (file {count}) · {loaded} of {total} MB ({percent}%)",

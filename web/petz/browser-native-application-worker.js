@@ -117,6 +117,7 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
   onTickState:(init,tick,car)=>{tickStateLive=true;if(sharedControl){Atomics.store(sharedControl,8,tick|0);Atomics.store(sharedControl,9,car|0);Atomics.store(sharedControl,7,init|0);}},
   viewport:mode=>mode===undefined?viewport():viewport(mode),
   onFailure:reportRuntimeFailure,
+  onProgress:progress=>post({k:'progress',v:progress}),
   onRecoveredError:recovered,
   onCloseRequest:request=>{const id=nextCloseRequest++;closeRequests.set(id,request);post({k:'closeRequest',i:id});},
   onSceneLoad:load=>{publishSnapshot();post({k:'sceneLoad',v:load});},
