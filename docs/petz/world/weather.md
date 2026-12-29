@@ -41,14 +41,17 @@ left or right. Leaving the room discards its transient storm, and disabling weat
 clears it on the next game update. A saved forced Sandstorm choice starts a new
 storm on returning to Wild West.
 
-The [sandstorm controller](../../../web/petz/native-sandstorm.js) uses 96 dust streaks, ten soft dust gusts
-and a local random stream seeded once at the start of a storm. Motion advances once
+The [sandstorm controller](../../../web/petz/native-sandstorm.js) uses a room-wide drifting airborne sand veil,
+16 broad wind-stretched dust gusts, a fixed pool of 640 interleaved sand grains, wind streaks and feathered sand
+ribbons, and a local random stream seeded once at the start of a storm. Motion advances once
 per original game tick. Rendering reads the current positions without advancing
 randomness or the simulation. The pool does not grow with window size or elapsed
-play time and creates no native actors, filmstrips or full-screen image buffers.
-The combined drawing work is bounded to fewer than 230,000 pixel visits per frame,
-even at maximum particle sizes. Translucent dust blends with the room, and its current and previous rectangles
-are repainted through the regular frame compositor. Resizing uses the live room
+play time and creates no native actors, filmstrips or persistent full-screen image copies.
+The drifting veil and gusts evaluate on a 32-pixel horizontal grid and blend through the
+[WebAssembly fog-grid shader](../performance/wasm-kernels.md) (with a byte-identical JavaScript fallback),
+followed by viewport-scaled sunlit sand and dark desert-grit particles and a nighttime desert palette after dark.
+Storms spawn across the room width, fade in over one second (and fade out at the end of a natural storm), and
+repaint through a single room dirty rectangle in the regular frame compositor. Resizing uses the live room
 bounds. Foreground sprites and controls are drawn after the dust.
 
 ### Tumbleweeds in a sandstorm
@@ -72,7 +75,9 @@ stream and create no native actors. Their ground contact is their motion anchor 
 changing crop of the rolling frames does not show as movement.
 
 [Focused sandstorm checks](../../../tests/petz/native-sandstorm.test.mjs) cover the
-fixed pool, both wind directions, update/draw separation, clipping, natural timing
+fixed pool, both wind directions, update/draw separation, room-wide veil and sand contrast across Classic and
+Widescreen daytime and nighttime palettes, WebAssembly SIMD/scalar/JavaScript byte parity, single-rectangle dirty
+restoration, clipping, natural timing
 and cleanup, and for tumbleweeds their entry and removal at the room's edges, the limit of three, their rows, their
 order among actors, palette drawing, the motion anchor, their cleanup and the reading of a sprite sequence.
 [Room-weather checks](../../../tests/petz/browser-cheat-room-weather.test.mjs)
@@ -206,5 +211,7 @@ snow (both runtimes, no pets; 4.2–7.0 before). That is still below 20.
 - [Wild West weather selector rejected sandstorms](bugs/port/wild-west-weather-selector.md)
 
 - [Fog clipped under room fixtures and drew behind pets and toys](bugs/port/fog-clipped-under-room-assets.md)
+
+- [Wild West sandstorms were too faint to notice](bugs/port/wild-west-sandstorm-too-faint.md)
 
 - [A toy in the air slowed the weather rooms nearly to a stop](../performance/bugs/port/things-in-the-air-slowed-the-weather-rooms.md) (port): Scene order took its slow path while a toy was in the air.
