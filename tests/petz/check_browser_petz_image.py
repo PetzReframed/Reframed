@@ -168,7 +168,16 @@ def run_check(out_dir: Path | None = None) -> None:
                     assert page.locator('#download').is_disabled()
                     assert page.locator('#preset').is_disabled()
                     assert page.locator('#view').is_disabled()
-                    assert page.locator('#babyz-clothes').is_hidden()
+                    assert page.locator('#babyz-clothes').count() == 0
+                    if chooser_on:
+                        page.wait_for_function(
+                            "() => document.getElementById('scene-items-title')?.textContent === 'Scene items'",
+                            timeout=10000,
+                        )
+                        assert page.locator('#status').inner_text() == 'No item selected'
+                    else:
+                        assert page.locator('#scene-items-title').inner_text() == 'Your pets'
+                        assert page.locator('#status').inner_text() == 'No pet selected'
                     assert page.locator('input[name="scale"][value="1"]').is_checked()
 
                     # Load the first built test pet and wait for default preset preview.
@@ -690,6 +699,9 @@ def run_check(out_dir: Path | None = None) -> None:
                             timeout=30000,
                         )
                         assert page.locator('#item-palette').is_hidden()
+                        assert page.locator('#clothes').is_hidden()
+                        assert page.locator('#paired-mode-label').is_hidden()
+                        assert page.locator('#pet-scale-label').inner_text() == 'Creature size'
                         assert page.locator('#hex').is_visible()
                         assert page.locator('#hex-breed-row').is_hidden()
                         assert page.locator('#hex-palette-row').is_visible()
@@ -731,23 +743,50 @@ def run_check(out_dir: Path | None = None) -> None:
                             arg=expected_tabs,
                             timeout=45000,
                         )
-                        assert page.locator('#babyz-clothes').is_visible()
+                        assert page.locator('#clothes').is_visible()
+                        assert page.locator('#body-paint').is_visible()
+                        assert page.locator('#body-paint-scope').inner_text() == 'Default colors'
+                        assert page.locator('#paired-mode-label').is_hidden()
+                        assert page.locator('#pet-scale-label').inner_text() == 'Baby size'
                         assert page.locator('#item-palette').is_hidden()
                         assert page.locator('#hex').is_visible()
                         assert page.locator('#hex-breed-row').is_hidden()
                         assert page.locator('#hex-palette-row').is_visible()
                         assert page.locator('#hex-palette-select-row').is_visible()
                         assert page.locator('#hex-textures-row').is_visible()
+
+                        # Open unified Clothes drawer on Babyz and wear a hat and a onesie simultaneously.
+                        page.locator('#clothes summary').click()
                         page.wait_for_function(
-                            "() => !document.getElementById('babyz-clothing').disabled && document.getElementById('babyz-clothing').options.length >= 120",
+                            "() => document.querySelectorAll('#cloth-list .cloth-item').length >= 120 && !document.getElementById('cloth-cat-onesies').hidden",
                             timeout=30000,
                         )
-                        first_outfit = page.evaluate("() => document.getElementById('babyz-clothing').options[1].value")
-                        assert first_outfit
-                        page.locator('#babyz-clothes summary').click()
-                        page.locator('#babyz-clothing').select_option(first_outfit)
+                        page.locator('#cloth-category').select_option('hats')
                         page.wait_for_function(
-                            "() => !document.getElementById('download').disabled && !document.getElementById('babyz-clothing').disabled",
+                            "() => document.querySelectorAll('#cloth-list .cloth-item').length >= 5",
+                            timeout=10000,
+                        )
+                        page.locator('#cloth-list .cloth-item').first.click()
+                        page.wait_for_function(
+                            "() => document.querySelectorAll('#worn-clothes .worn-chip').length === 1 && !document.getElementById('download').disabled",
+                            timeout=45000,
+                        )
+                        page.locator('#cloth-category').select_option('onesies')
+                        page.wait_for_function(
+                            "() => document.querySelectorAll('#cloth-list .cloth-item').length >= 5",
+                            timeout=10000,
+                        )
+                        page.locator('#cloth-list .cloth-item').first.click()
+                        page.wait_for_function(
+                            "() => document.querySelectorAll('#worn-clothes .worn-chip').length === 2 && document.getElementById('clothes-scope').textContent === '2 worn' && !document.getElementById('download').disabled",
+                            timeout=45000,
+                        )
+
+                        # Verify Babyz Body paint recolors body parts cleanly.
+                        page.locator('#body-paint summary').click()
+                        page.locator('#paint-all-select').select_option('14')
+                        page.wait_for_function(
+                            "() => document.getElementById('body-paint-scope').textContent === 'All parts painted' && !document.getElementById('download').disabled",
                             timeout=45000,
                         )
 

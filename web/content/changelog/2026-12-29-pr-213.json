@@ -1,6 +1,14 @@
 {
   "changes": [
     {
+      "type": "add",
+      "message": "Image Maker now includes Body paint for Babyz characters with per-part and all-parts recoloring across all 18 classic 10-shade color bands, custom RGB color ramps and whole-character BMP palettes."
+    },
+    {
+      "type": "tweak",
+      "message": "Babyz characters in Image Maker now share the unified Clothes drawer with multi-item outfit combinations, category filters, search, custom .clo uploads and per-garment BMP Palette and Addballz overrides, with item-matched labels across games."
+    },
+    {
       "type": "fix",
       "message": "Image Maker now keeps Babyz character palette selection inside Hex options alongside session and Local Files palettes instead of showing a separate duplicate Palette drawer above Hex options."
     }

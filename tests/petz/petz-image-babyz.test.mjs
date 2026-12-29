@@ -16,6 +16,7 @@ import {
   createBabyzAdapter,
   isBabyzSaveBytes,
 } from "../../web/petz/image/babyz-actors.js";
+import { toggleBabyzWornGarment } from "../../web/petz/image/paint-palettes.js";
 
 const UPLOADED_BABY_ROLE = Object.freeze({
   name: "Sprout",
@@ -1736,6 +1737,213 @@ test("Babyz characters connect 3D and 2D Toyz across hand, mouth, and floor-behi
       with2dBall.width > bare.width || rgbaBuffersDiffer(bare.rgba, with2dBall.rgba),
       "Connected 2D filmstrip toy with offset/scale/angle must composite behind Babyz character",
     );
+  } finally {
+    adapter.dispose();
+  }
+});
+
+function buildSyntheticBabyzCloPe(resourceName, clzText) {
+  const typeUtf16 = "CLZ";
+  const nameUpper = String(resourceName).toUpperCase();
+  const payload = new TextEncoder().encode(clzText);
+  const strTypeOffset = 88;
+  const strNameOffset = strTypeOffset + 2 + typeUtf16.length * 2;
+  const dirBlockSize = (strNameOffset + 2 + nameUpper.length * 2 + 3) & ~3;
+  const rsrcPayloadEnd = dirBlockSize + payload.length;
+  const rsrcRawSize = Math.max(512, (rsrcPayloadEnd + 511) & ~511);
+  const rsrcFileOffset = 0x200;
+  const rsrcRva = 0x1000;
+  const out = new Uint8Array(rsrcFileOffset + rsrcRawSize);
+  const view = new DataView(out.buffer);
+
+  // DOS + PE32 headers
+  view.setUint16(0, 0x5a4d, true);
+  view.setUint32(60, 0x40, true);
+  view.setUint32(0x40, 0x00004550, true);
+  view.setUint16(0x44, 0x014c, true);
+  view.setUint16(0x46, 1, true);
+  view.setUint16(0x54, 0x00e0, true);
+
+  // Optional header at 0x58
+  const opt = 0x58;
+  view.setUint16(opt, 0x010b, true);
+  view.setUint32(opt + 92, 16, true);
+  // Resource data directory [2]
+  view.setUint32(opt + 96 + 16, rsrcRva, true);
+  view.setUint32(opt + 100 + 16, dirBlockSize, true);
+
+  // Single .rsrc section header at 0x138
+  const sec = opt + 0xe0;
+  out.set(new TextEncoder().encode(".rsrc"), sec);
+  view.setUint32(sec + 8, rsrcPayloadEnd, true);
+  view.setUint32(sec + 12, rsrcRva, true);
+  view.setUint32(sec + 16, rsrcRawSize, true);
+  view.setUint32(sec + 20, rsrcFileOffset, true);
+
+  // 3-level resource directory tree inside .rsrc
+  const base = rsrcFileOffset;
+  view.setUint16(base + 12, 1, true);
+  view.setUint32(base + 16, (0x80000000 | strTypeOffset) >>> 0, true);
+  view.setUint32(base + 20, (0x80000000 | 24) >>> 0, true);
+
+  view.setUint16(base + 24 + 12, 1, true);
+  view.setUint32(base + 24 + 16, (0x80000000 | strNameOffset) >>> 0, true);
+  view.setUint32(base + 24 + 20, (0x80000000 | 48) >>> 0, true);
+
+  view.setUint16(base + 48 + 14, 1, true);
+  view.setUint32(base + 48 + 16, 1033, true);
+  view.setUint32(base + 48 + 20, 72, true);
+
+  // Leaf data entry at +72
+  view.setUint32(base + 72, rsrcRva + dirBlockSize, true);
+  view.setUint32(base + 76, payload.length, true);
+
+  // Length-prefixed UTF-16 resource strings
+  view.setUint16(base + strTypeOffset, typeUtf16.length, true);
+  for (let i = 0; i < typeUtf16.length; i++) {
+    view.setUint16(base + strTypeOffset + 2 + i * 2, typeUtf16.charCodeAt(i), true);
+  }
+  view.setUint16(base + strNameOffset, nameUpper.length, true);
+  for (let i = 0; i < nameUpper.length; i++) {
+    view.setUint16(base + strNameOffset + 2 + i * 2, nameUpper.charCodeAt(i), true);
+  }
+
+  out.set(payload, base + dirBlockSize);
+  return out;
+}
+
+test("Babyz clothes catalog, multi-slot wardrobe conflicts, per-garment palettes, and uploaded .clo PE modules work like Petz", async () => {
+  const env = await ensureSyntheticBabyzEnvironment();
+  const { fetch } = env.createFakeFetch();
+  const adapter = createBabyzAdapter({ fetch });
+
+  try {
+    const items = await adapter.loadClothesCatalog();
+    assert.deepEqual(
+      items.map(item => ({ id: item.id, name: item.name, category: item.category, kind: item.kind })),
+      [
+        { id: "baseball-hat", name: "Baseball Hat", category: "hats", kind: 8 },
+        { id: "bee-jumper", name: "Bee Jumper", category: "onesies", kind: 3 },
+        { id: "white-diaper", name: "White Diaper", category: "onesies", kind: 1 },
+      ],
+    );
+
+    const kindOf = new Map(items.map(item => [item.id, item.kind]));
+    // Non-conflicting jumper (kind 3) + hat (kind 8) stay worn together
+    let worn = toggleBabyzWornGarment([], "bee-jumper", id => kindOf.get(id) ?? 0);
+    worn = toggleBabyzWornGarment(worn, "baseball-hat", id => kindOf.get(id) ?? 0);
+    assert.deepEqual(worn, ["bee-jumper", "baseball-hat"]);
+    // Diaper (kind 1) conflicts with Jumper (kind 3) and replaces it while keeping Hat (kind 8)
+    worn = toggleBabyzWornGarment(worn, "white-diaper", id => kindOf.get(id) ?? 0);
+    assert.deepEqual(worn, ["baseball-hat", "white-diaper"]);
+
+    const baby = await adapter.addStockBaby(101, { babyId: "WG", seed: 5 });
+    // Wearing both Bee Jumper (RGB 245, 205, 45) and Baseball Hat (RGB 45, 95, 235) simultaneously
+    const bothShot = (await baby.render({
+      clip: 0,
+      view: "front",
+      blink: false,
+      clothes: ["bee-jumper", "baseball-hat"],
+    })).shots[0];
+    assert.equal(hasOpaqueRgb(bothShot.rgba, 245, 205, 45), true, "Expected Bee Jumper pixels");
+    assert.equal(hasOpaqueRgb(bothShot.rgba, 45, 95, 235), true, "Expected Baseball Hat pixels");
+
+    // Per-garment Addballz palette override recolors Baseball Hat (index 40 -> magenta #dc14be) without altering Bee Jumper
+    const hatPalHex = Array.from({ length: 256 }, (_, i) => {
+      if (i === 40) return "#dc14be";
+      const r = env.palette768[i * 3];
+      const g = env.palette768[i * 3 + 1];
+      const b = env.palette768[i * 3 + 2];
+      return `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${b.toString(16).padStart(2, "0")}`;
+    });
+    const recoloredHatShot = (await baby.render({
+      clip: 0,
+      view: "front",
+      blink: false,
+      clothes: ["bee-jumper", "baseball-hat"],
+      resolvedClothPalettes: {
+        "baseball-hat": { palette: null, addballz: hatPalHex },
+      },
+    })).shots[0];
+    assert.equal(hasOpaqueRgb(recoloredHatShot.rgba, 220, 20, 190), true, "Expected recolored Baseball Hat pixels");
+    assert.equal(hasOpaqueRgb(recoloredHatShot.rgba, 245, 205, 45), true, "Expected Bee Jumper to keep default palette");
+
+    // Uploaded Babyz .clo PE32 module (Glasses, kind 10, palette index 60 = RGB 40, 175, 90)
+    const glassesClz = [
+      "[Add Clothing]",
+      "Glasses",
+      "end",
+      "100, 120, 80",
+      "0, -28, 8, -72, 60, 244, 0, 0, 1, 56, -1",
+      "0, 28, 8, -72, 60, 244, 0, 0, 1, 56, -1",
+      "end",
+      "0, 1, 0, 60, 244, 244, 80, 80, 0, 0",
+      "end",
+    ].join("\n");
+    const cloBytes = buildSyntheticBabyzCloPe("PARTYGLASSES", glassesClz);
+    const customItem = await adapter.addCustomCloth(cloBytes, "Party Glasses.clo");
+    assert.equal(customItem.custom, true);
+    assert.equal(customItem.category, "glasses");
+    assert.equal(customItem.kind, 12);
+    assert.equal(customItem.name, "Party Glasses");
+
+    const tripleOutfitShot = (await baby.render({
+      clip: 0,
+      view: "front",
+      blink: false,
+      clothes: ["bee-jumper", "baseball-hat", customItem.id],
+    })).shots[0];
+    assert.equal(hasOpaqueRgb(tripleOutfitShot.rgba, 40, 175, 90), true, "Expected uploaded Party Glasses pixels");
+    assert.equal(hasOpaqueRgb(tripleOutfitShot.rgba, 245, 205, 45), true, "Expected Bee Jumper pixels alongside uploaded .clo");
+    assert.equal(hasOpaqueRgb(tripleOutfitShot.rgba, 45, 95, 235), true, "Expected Baseball Hat pixels alongside uploaded .clo");
+  } finally {
+    adapter.dispose();
+  }
+});
+
+test("Babyz characters support Body paint across classic 10-shade bands and Custom RGB ramps without tainting eye whites or worn clothes", async () => {
+  const env = await ensureSyntheticBabyzEnvironment();
+  const { fetch } = env.createFakeFetch();
+  const adapter = createBabyzAdapter({ fetch });
+
+  try {
+    const baby = await adapter.addStockBaby(102, { babyId: "AB", seed: 1 });
+    assert.equal(baby.supportsPaint, true);
+    assert.equal(baby.paintConfig?.mode, "babyz");
+    assert.equal(baby.paintConfig?.supportsCustomRgb, true);
+    assert.equal(baby.paintConfig?.bands?.length, 18);
+    const partIds = (baby.paintConfig?.parts ?? []).map(p => p.id);
+    for (const expectedPart of ["head", "hair", "eyelids", "irises", "body"]) {
+      assert.ok(partIds.includes(expectedPart), `Expected ${expectedPart} in Babyz paintConfig.parts (${partIds})`);
+    }
+
+    const baseShot = (await baby.render({
+      clip: 0,
+      view: "front",
+      expression: "wide",
+      blink: false,
+      clothes: ["bee-jumper"],
+    })).shots[0];
+
+    // Paint head and hair with Custom RGB ramps and irises with a classic 10-shade band
+    const paintedShot = (await baby.render({
+      clip: 0,
+      view: "front",
+      expression: "wide",
+      blink: false,
+      clothes: ["bee-jumper"],
+      bodyPaint: {
+        groups: {
+          head: "#22aacc",
+          hair: "#cc33aa",
+          irises: 14,
+        },
+      },
+    })).shots[0];
+    assert.equal(rgbaBuffersDiffer(baseShot.rgba, paintedShot.rgba), true, "Body paint must recolor Babyz head, hair, and irises");
+    // Eyeball sclera white (palette index 15 = 255, 255, 255) and Bee Jumper yellow (245, 205, 45) stay intact
+    assert.equal(hasOpaqueRgb(paintedShot.rgba, 255, 255, 255), true, "Eyeball whites must stay white under Custom RGB body paint");
+    assert.equal(hasOpaqueRgb(paintedShot.rgba, 245, 205, 45), true, "Worn Bee Jumper must keep its default colors when body is painted");
   } finally {
     adapter.dispose();
   }

@@ -40,13 +40,14 @@ test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clo
   const elements = tags(html);
   const ids = new Set(elements.map(e => e.attributes.id).filter(Boolean));
   for (const required of [
+    "scene-items-title",
     "pet", "pet-count", "pet-bar", "pet-list", "active-pet-label", "duplicate-pet", "move-back", "move-front", "clear-pets",
     "catalog", "catalog-game", "catalog-kind", "catalog-item", "catalog-little-one", "catalog-seed", "add-catalog", "catalog-status",
     "hex", "hex-breed-row", "hex-palette-row", "hex-palette-select-row", "hex-palette-select",
     "hex-textures-row", "hex-texture-names", "hex-irises-row", "hex-transparent-row",
     "breed", "palette", "textures", "texture-chips", "session-textures-note", "irises", "transparent", "reset-hex",
-    "babyz-clothes", "babyz-clothing",
-    "clothes", "worn-clothes", "clear-clothes", "cloth-upload", "cloth-palette-upload", "cloth-category", "cloth-search", "cloth-list",
+    "clothes", "worn-clothes", "clear-clothes", "cloth-upload", "cloth-palette-upload",
+    "cloth-category", "cloth-cat-onesies", "cloth-search", "cloth-list",
     "item-palette", "item-palette-title", "toy-palette-upload", "toy-palette-select", "toy-addballz-select",
     "body-look", "body-age", "body-fatness", "body-scale", "ball-scale", "body-proportions",
     "body-head", "body-ears", "body-paws", "body-length", "body-face", "body-legs", "body-zscale", "body-fuzz", "reset-body",
@@ -54,8 +55,8 @@ test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clo
     "paint-all-select", "paint-all-custom", "paint-parts-list", "paint-shift", "reset-paint",
     "animation", "chain-bar", "chain-summary", "chain-add-step", "chain-step-list", "chain-step-toolbar",
     "chain-active-label", "chain-dup-step", "chain-move-prev", "chain-move-next", "chain-remove-step", "chain-clear",
-    "chain-settings", "chain-timing-scope", "step-order", "step-repeat", "step-speed", "step-hold-start", "step-hold-end",
-    "chain-end-mode", "chain-start-delay", "preset",
+    "chain-settings", "chain-timing-scope", "chain-timeline-title", "step-order", "step-repeat", "step-speed", "step-hold-start", "step-hold-end",
+    "chain-end-mode", "chain-start-delay", "paired-mode-label", "preset",
     "paired-picker", "paired-partner", "paired-action", "paired-spacing-row", "paired-spacing", "paired-swap", "paired-sync", "paired-unlink", "paired-duplicate",
     "clip-search", "standing-only", "clip-list",
     "clip-trim-row", "clip-start", "clip-end", "reset-clip-trim",
@@ -72,7 +73,7 @@ test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clo
     "fine-eyelids", "lid-left-closure", "lid-right-closure", "lid-left-slant", "lid-right-slant", "blink", "apply-camera-all-steps",
     "pose-preset-bar", "export-pose-json", "import-pose-json", "pose-json-status",
     "placement", "step-placement-controls", "step-custom-placement", "step-glide-row", "step-glide-placement",
-    "pet-scale", "pet-rotation", "pet-flip-x", "position-sliders", "pet-x", "pet-y", "center-pet", "reset-box",
+    "pet-scale-label", "pet-scale", "pet-rotation", "pet-flip-x", "position-sliders", "pet-x", "pet-y", "center-pet", "reset-box",
     "background", "bg-color", "wallpaper", "playscene", "playscene-variant", "playscene-fixture", "bg-image", "remove-bg-image",
     "scale", "speed-preset", "delay", "shadow",
     "stage", "canvas", "playback-pet", "toggle-play", "prev-frame", "next-frame",
@@ -81,6 +82,9 @@ test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clo
   ]) {
     assert.ok(ids.has(required), "Missing control #" + required);
   }
+  assert.equal(ids.has("babyz-clothes"), false, "Separate #babyz-clothes drawer must be removed in favor of unified #clothes");
+  assert.equal(ids.has("babyz-clothing"), false, "Separate #babyz-clothing select must be removed");
+  assert.doesNotMatch(html, /Babyz clothes/);
   const catalogStart = html.indexOf('<details id="catalog"');
   const bodyLookStart = html.indexOf('<fieldset id="body-look"');
   const bodyPaintStart = html.indexOf('<details id="body-paint"');
@@ -116,9 +120,9 @@ test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clo
   assert.doesNotMatch(html, /JPEG XL \(\.jxl/);
   const petInput = elements.find(e => e.tag === "input" && e.attributes.id === "pet");
   assert.equal(petInput?.attributes.accept, ".pet,.baby,.ini,.toy");
-  const babyzClothesPanel = elements.find(e => e.tag === "details" && e.attributes.id === "babyz-clothes");
-  assert.ok(babyzClothesPanel, "Expected #babyz-clothes details drawer");
-  assert.match(html, /<details id="babyz-clothes"[^>]*\bhidden\b/);
+  const onesiesOption = elements.find(e => e.tag === "option" && e.attributes.id === "cloth-cat-onesies");
+  assert.ok(onesiesOption, "Expected #cloth-cat-onesies option inside unified #cloth-category");
+  assert.match(html, /<option id="cloth-cat-onesies"[^>]*\bhidden\b/);
 
   const scaleInputs = elements.filter(e => e.tag === "input" && e.attributes.name === "scale");
   const scaleValues = scaleInputs.map(e => e.attributes.value);
@@ -145,7 +149,9 @@ test("Image Maker wires cross-game worker routing and gates Oddballz and Babyz U
   assert.match(imageApp, /gameChooser/);
   assert.match(imageApp, /ODDBALLZ_PLAYSCENES/);
   assert.match(imageApp, /BABYZ_PLAYSCENES/);
-  assert.match(imageApp, /setPetClothes/);
+  assert.match(imageApp, /toggleBabyzWornGarment/);
+  assert.match(imageApp, /clothesCatalogByGame/);
+  assert.match(imageApp, /Default colors/);
   assert.match(imageApp, /addCatalogActor/);
   assert.match(imageApp, /openOddballzLocalFilesStore/);
   assert.match(imageApp, /entryHexCapabilities/);

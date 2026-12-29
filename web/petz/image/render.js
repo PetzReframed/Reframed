@@ -1127,6 +1127,36 @@ export function createImageWorkspace({ fetch } = {}) {
         };
       }
     }
+    if (session?.game === "babyz" && options?.clothPalettes && typeof options.clothPalettes === "object") {
+      const resolvedClothPalettes = Object.create(null);
+      let hasAnyClothPal = false;
+      for (const [cid, row] of Object.entries(options.clothPalettes)) {
+        if (!row || typeof row !== "object") continue;
+        const baseRec = resolvePaletteRecord(row.palette);
+        const addKey = row.addballz === undefined ? ":same" : String(row.addballz);
+        let addballzHex;
+        if (addKey !== ":same") {
+          if (addKey === "") {
+            addballzHex = baseRec ? null : undefined;
+          } else {
+            const addRec = resolvePaletteRecord(addKey);
+            if (addRec) addballzHex = addRec.hex;
+          }
+        }
+        if (baseRec || addballzHex !== undefined) {
+          resolvedClothPalettes[cid] = {
+            paletteId: baseRec?.id ?? "",
+            paletteHex: baseRec?.hex ?? null,
+            addballzKey: addKey,
+            addballzHex,
+          };
+          hasAnyClothPal = true;
+        }
+      }
+      if (hasAnyClothPal) {
+        next = { ...next, resolvedClothPalettes };
+      }
+    }
     if (options?.connectedToy && typeof options.connectedToy === "object" && options.connectedToy.palette) {
       const connPal = resolvePaletteRecord(options.connectedToy.palette);
       if (connPal) {
@@ -1150,7 +1180,7 @@ export function createImageWorkspace({ fetch } = {}) {
     return session;
   }
 
-  function addCustomCloth(bytes, filename) {
+  function addCustomPetzCloth(bytes, filename) {
     const inspected = inspectUploadedCloth(bytes, filename);
     const id = `custom:${nextCustomClothId++}`;
     customGarments.set(id, {
@@ -1169,6 +1199,33 @@ export function createImageWorkspace({ fetch } = {}) {
       hostOnly: false,
       custom: true,
     };
+  }
+
+  function addCustomCloth(bytes, filename, preferredGame = "petz") {
+    if (preferredGame === "babyz") {
+      try {
+        const item = ensureBabyz().addCustomCloth(bytes, filename);
+        return { ...item, game: "babyz" };
+      } catch (babyzError) {
+        try {
+          const item = addCustomPetzCloth(bytes, filename);
+          return { ...item, game: "petz" };
+        } catch {
+          throw babyzError;
+        }
+      }
+    }
+    const item = addCustomPetzCloth(bytes, filename);
+    if (item.slots.length === 1 && item.slots[0] === 18) {
+      try {
+        const babyzItem = ensureBabyz().addCustomCloth(bytes, filename);
+        customGarments.delete(item.id);
+        return { ...babyzItem, game: "babyz" };
+      } catch {
+        // Keep Petz custom cloth entry if not a Babyz garment.
+      }
+    }
+    return { ...item, game: "petz" };
   }
 
   async function ensureCommonClothBitmaps() {
@@ -2250,7 +2307,7 @@ export function createImageWorkspace({ fetch } = {}) {
     getWallpaper: name => wallpaperByName.get(name) ?? null,
     loadPlayscene,
     getPlayscene: key => playsceneCache.get(key) ?? null,
-    loadClothesCatalog,
+    loadClothesCatalog: (game = "petz") => (game === "babyz" ? ensureBabyz().loadClothesCatalog() : loadClothesCatalog()),
     addCustomCloth,
     addCustomConnectedToy,
     listCustomConnectedToys,
