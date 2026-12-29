@@ -246,7 +246,7 @@ export function createNativeWorldFrameActorDrawing(world) {
     const memory = nativeRuntimeMemoryFor(rows); if (!memory) fail('actual heap storage');
     return nativePlainHeapRecord(memory, rows, Math.imul(index, 16), 16);
   }
-  function draw(_renderer, actor, destination, region, shadeWeather) {
+  function draw(_renderer, actor, destination, region) {
     const ownScratch = !drawScratchBusy;
     if (ownScratch) drawScratchBusy = true;
     try {
@@ -310,9 +310,7 @@ export function createNativeWorldFrameActorDrawing(world) {
         }
       }
       if (poseFrames && posePaints === 0) priorPoseNative = poseFrames.current(actor)?.native;
-      const finishFixture = shadeWeather?.beforeFixture(table, clipArg, bounds);
       virtual(actor, table, 0x74, clipArg, bounds, destination, 0);
-      finishFixture?.();
       if (poseFrames) {
         if (posePaints === 0) {
           const p = poseFrames.current(actor);
