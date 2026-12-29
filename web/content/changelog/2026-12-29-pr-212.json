@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "Image Maker now supports multi-step GIF animation chains of up to 64 steps per character or toy and up to 1,800 frames per GIF, with per-step clip, cut frames, playback order, repeat, pace, start and end holds, camera and eye angles, optional per-step placement and smooth canvas glide, per-item timeline flow and start delay, and full pose JSON export and import."
+    }
+  ]
+}
