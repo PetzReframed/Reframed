@@ -593,6 +593,71 @@ def run_check(out_dir: Path | None = None) -> None:
                     )
                     assert page.locator('#hex').is_visible()
                     assert page.locator('#clothes').is_visible()
+                    assert page.locator('#connected-toy-panel').is_visible()
+
+                    # Connect a recommended toy to an item-needing Petz animation clip and verify pose JSON round-trip.
+                    pet_title = page.evaluate("() => document.querySelector('#pet-list .pet-select')?.title || ''")
+                    is_cat_tab = '(cat)' in pet_title.lower()
+                    item_clip = '313' if is_cat_tab else '371'
+                    page.locator('input[name="clipMode"][value="all"]').check()
+                    page.locator('#clip-list').select_option(item_clip)
+                    page.wait_for_function(
+                        "() => !document.getElementById('download').disabled && document.getElementById('connected-toy-panel').classList.contains('has-hint')",
+                        timeout=30000,
+                    )
+                    bare_clip_sig = page.evaluate(
+                        """() => {
+                            const c = document.getElementById('canvas');
+                            const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+                            let h = 2166136261 >>> 0;
+                            for (let i = 0; i < d.length; i += 16) h = Math.imul(h ^ d[i], 16777619) >>> 0;
+                            return `${c.width}x${c.height}:${h}`;
+                        }"""
+                    )
+                    page.locator('#connected-toy-panel summary').click()
+                    page.wait_for_function(
+                        "() => document.getElementById('connected-toy-select').options.length > 5 && !document.getElementById('connected-toy-quick').disabled",
+                        timeout=30000,
+                    )
+                    page.locator('#connected-toy-quick').click()
+                    page.wait_for_function(
+                        "() => !document.getElementById('download').disabled && !document.getElementById('connected-toy-options').hidden && document.getElementById('connected-toy-select').value !== ''",
+                        timeout=30000,
+                    )
+                    connected_toy_val = page.evaluate("() => document.getElementById('connected-toy-select').value")
+                    assert connected_toy_val
+                    connected_clip_sig = page.evaluate(
+                        """() => {
+                            const c = document.getElementById('canvas');
+                            const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+                            let h = 2166136261 >>> 0;
+                            for (let i = 0; i < d.length; i += 16) h = Math.imul(h ^ d[i], 16777619) >>> 0;
+                            return `${c.width}x${c.height}:${h}`;
+                        }"""
+                    )
+                    assert connected_clip_sig != bare_clip_sig, (connected_clip_sig, bare_clip_sig)
+
+                    with page.expect_download(timeout=15000) as dl_conn_pose:
+                        page.locator('#export-pose-json').click()
+                    conn_pose_path = root / ('conn-' + dl_conn_pose.value.suggested_filename)
+                    dl_conn_pose.value.save_as(str(conn_pose_path))
+                    conn_pose_obj = json.loads(conn_pose_path.read_text(encoding='utf-8'))
+                    assert conn_pose_obj['animationPreset']['connectedToy']['toyId'] == connected_toy_val
+
+                    page.locator('#connected-toy-clear').click()
+                    page.wait_for_function(
+                        "() => document.getElementById('connected-toy-select').value === '' && !document.getElementById('download').disabled",
+                        timeout=30000,
+                    )
+                    page.locator('#import-pose-json').set_input_files(str(conn_pose_path))
+                    page.wait_for_function(
+                        "(expected) => document.getElementById('connected-toy-select').value === expected && !document.getElementById('download').disabled",
+                        arg=connected_toy_val,
+                        timeout=30000,
+                    )
+                    page.locator('#connected-toy-clear').click()
+                    page.locator('input[name="clipMode"][value="preset"]').check()
+                    page.wait_for_function("() => !document.getElementById('download').disabled", timeout=30000)
 
                     page.locator('#catalog-kind').select_option('toy')
                     page.wait_for_function(
@@ -608,6 +673,7 @@ def run_check(out_dir: Path | None = None) -> None:
                     )
                     assert page.locator('#hex').is_hidden()
                     assert page.locator('#clothes').is_hidden()
+                    assert page.locator('#connected-toy-panel').is_hidden()
 
                     if oddballz_bundle is not None:
                         page.locator('#catalog-game').select_option('oddballz')

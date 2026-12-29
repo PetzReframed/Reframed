@@ -3,6 +3,10 @@
     {
       "type": "add",
       "message": "Image Maker now supports multi-step GIF animation chains of up to 64 steps per character or toy and up to 1,800 frames per GIF, with per-step clip, cut frames, playback order, repeat, pace, start and end holds, camera and eye angles, optional per-step placement and smooth canvas glide, per-item timeline flow and start delay, and full pose JSON export and import."
+    },
+    {
+      "type": "add",
+      "message": "Image Maker can now connect Petz, Babyz and Oddballz Toyz (plus session-uploaded Petz .toy files) directly to character animations, with automatic item recommendations for clips that use props, native per-frame body-socket anchoring and depth layering, per-item clip, palette, offset, size, angle and horizontal flip controls, per-step GIF chain item changes, and pose JSON export and import."
     }
   ]
 }

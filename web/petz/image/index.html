@@ -343,6 +343,67 @@
               <div id="cut-frames-grid" class="cut-frames-grid" role="group" aria-label="Toggle animation frames"></div>
             </div>
           </details>
+          <details id="connected-toy-panel" class="connected-toy-panel">
+            <summary>Connected item <span id="connected-toy-scope">None</span></summary>
+            <div class="connected-toy-body">
+              <div id="connected-toy-recommend-bar" class="connected-toy-recommend" hidden>
+                <span id="connected-toy-hint"></span>
+                <button type="button" id="connected-toy-quick">Connect recommended</button>
+              </div>
+              <div id="connected-toy-upload-row" class="cloth-upload-row connected-toy-upload-row">
+                <label class="button">Add .toy…<input id="connected-toy-upload" type="file" accept=".toy" multiple></label>
+                <span id="connected-toy-upload-status">Session .toy files</span>
+              </div>
+              <div class="field-row">
+                <label for="connected-toy-search">Filter</label>
+                <input id="connected-toy-search" type="search" autocomplete="off" placeholder="Search items…">
+              </div>
+              <div class="field-row">
+                <label for="connected-toy-select">Item</label>
+                <select id="connected-toy-select">
+                  <option value="" selected>None</option>
+                </select>
+              </div>
+              <div id="connected-toy-options" class="connected-toy-options" hidden>
+                <div class="field-row">
+                  <label for="connected-toy-socket">Attach to</label>
+                  <select id="connected-toy-socket"></select>
+                </div>
+                <div class="field-row">
+                  <label for="connected-toy-clip">Item clip</label>
+                  <select id="connected-toy-clip">
+                    <option value="" selected>Auto (match state)</option>
+                  </select>
+                </div>
+                <div class="field-row">
+                  <label for="connected-toy-palette">Palette</label>
+                  <select id="connected-toy-palette">
+                    <option value="" selected>Default</option>
+                  </select>
+                </div>
+                <div class="slider-grid body-grid">
+                  <label for="connected-toy-x">Offset X</label>
+                  <input id="connected-toy-x" type="range" min="-240" max="240" step="1" value="0">
+                  <output id="connected-toy-x-value">0 px</output>
+                  <label for="connected-toy-y">Offset Y</label>
+                  <input id="connected-toy-y" type="range" min="-240" max="240" step="1" value="0">
+                  <output id="connected-toy-y-value">0 px</output>
+                  <label for="connected-toy-scale">Item size</label>
+                  <input id="connected-toy-scale" type="range" min="25" max="250" step="5" value="100">
+                  <output id="connected-toy-scale-value">100%</output>
+                  <label for="connected-toy-angle">Angle</label>
+                  <input id="connected-toy-angle" type="range" min="-180" max="180" step="1" value="0">
+                  <output id="connected-toy-angle-value">0°</output>
+                </div>
+                <label class="check-row"><input type="checkbox" id="connected-toy-flip"> Flip item horizontal</label>
+                <div class="cut-actions-row">
+                  <button type="button" id="connected-toy-reset">Reset offset</button>
+                  <button type="button" id="connected-toy-clear">Disconnect</button>
+                  <button type="button" id="apply-toy-all-steps" class="link-button" hidden>Apply item to all steps</button>
+                </div>
+              </div>
+            </div>
+          </details>
           <details id="chain-settings" class="chain-settings">
             <summary>Step &amp; chain timing <span id="chain-timing-scope">1× · Forward</span></summary>
             <div class="chain-settings-body">

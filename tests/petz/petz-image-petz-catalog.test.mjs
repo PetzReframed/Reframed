@@ -1636,3 +1636,84 @@ test("Petz toy loaders render large 2D SPR/FLH-FLM frames beyond 1024 px and lar
   const toy3dRendered = await toy3dSession.render({ clip: 0, view: "front", raw: true });
   assert.ok(toy3dRendered.shots[0].width > 800, `Expected > 800px wide 3D toy shot, got ${toy3dRendered.shots[0].width}`);
 });
+
+test("Petz catalog exposes shared Rez.dll 3D props and renders connected 2D and 3D toy frames with grab-ball anchors", async () => {
+  const palette = makeTestPalette();
+  const { bhd: mouseBhd, bdtByClip: mouseBdts } = buildBallzBhdAndBdts({
+    version: 15,
+    ballCount: 2,
+    sizes: [22, 16],
+    groups: [
+      [{ points: [[0, 0, 0], [0, 14, 0]] }],
+      [{ points: [[0, -16, 0], [0, 18, 0]] }], // Clip 1: Dangling by tail
+    ],
+  });
+  const mouseLnz = asciiBytes("[Ballz Info]\r\n35 244 0 0 2 0 -1 -1\r\n45 244 0 0 2 0 -1 -1\r\n");
+
+  const spr = buildSprResource([
+    {
+      name: "RestingA",
+      frames: [{ x: 0, y: 0, width: 12, height: 20, encoding: 1, runs: Uint8Array.of(12, ...new Array(12).fill(15)) }],
+    },
+    {
+      name: "GrabbedA",
+      frames: [{ x: 0, y: 0, width: 10, height: 24, encoding: 1, runs: Uint8Array.of(10, ...new Array(10).fill(25)) }],
+    },
+  ]);
+
+  const payload = {
+    breeds: [],
+    clothes: [{
+      modules: [
+        { container: "Clothes.dll", resources: [] },
+        {
+          container: "Petz 5 Rez.dll",
+          resources: [
+            { type: "LNZ", name: "MOUSE", encoded: mouseLnz },
+            { type: "BHD", name: "MOUSE", encoded: mouseBhd },
+            { type: "BDT", name: "MOUSE0", encoded: mouseBdts.get(0) },
+            { type: "BDT", name: "MOUSE1", encoded: mouseBdts.get(1) },
+          ],
+        },
+      ],
+    }],
+    adoptionToys: {
+      modules: [{
+        container: "Toyz/Plush.toy",
+        resources: [{ type: "SPR", name: "PLSH", encoded: spr }],
+      }],
+    },
+  };
+
+  const adapter = createPetzCatalogAdapter({
+    ensureBundle: async () => ({ bundle: {}, payload }),
+    attachRows: async () => {},
+    ensurePalette: async () => palette,
+    ensureSpeciesLibrary: async () => ({}),
+    addPetSession: async () => ({}),
+  });
+
+  const catalog = await adapter.listCatalog();
+  assert.ok(
+    catalog.toys.some(t => t.id === "rez3d:MOUSE" && t.label === "Mouse" && t.is3d === true),
+    `Expected shared Rez.dll Mouse prop in catalog: ${JSON.stringify(catalog.toys)}`,
+  );
+
+  const mouseSession = await adapter.addBundledToy(10, { toyId: "rez3d:MOUSE" });
+  assert.equal(mouseSession.modelStem, "MOUSE");
+  const mouthMouse = mouseSession.renderConnectedFrame({ stepIndex: 0, clip: null, socket: "mouth", yaw: 0 });
+  assert.ok(mouthMouse && mouthMouse.width > 0 && mouthMouse.height > 0);
+  // Clip 1 ("Dangling by tail") anchors near top tail tip (grabY <= 3).
+  assert.ok(mouthMouse.grabY <= 3, `Expected dangling Mouse tail anchor near top, got grabY=${mouthMouse.grabY}`);
+  const propMouse = mouseSession.renderConnectedFrame({ stepIndex: 0, clip: null, socket: "prop", grabBall: 0 });
+  assert.ok(propMouse.grabY > mouthMouse.grabY, "Prop socket uses ball 0 center rather than tail tip");
+
+  const sprSession = await adapter.addBundledToy(11, { toyId: "Toyz/Plush.toy" });
+  const mouthSpr = sprSession.renderConnectedFrame({ stepIndex: 0, clip: null, socket: "mouth" });
+  // Auto clip on "mouth" selects GrabbedA (width 10) instead of RestingA (width 12).
+  assert.equal(mouthSpr.width, 10);
+  assert.equal(mouthSpr.grabX, 5);
+  const rideSpr = sprSession.renderConnectedFrame({ stepIndex: 0, clip: null, socket: "ride" });
+  // Auto clip on "ride" selects RestingA (width 12).
+  assert.equal(rideSpr.width, 12);
+});

@@ -59,6 +59,11 @@ test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clo
     "clip-search", "standing-only", "clip-list",
     "clip-trim-row", "clip-start", "clip-end", "reset-clip-trim",
     "cut-frames-panel", "cut-frames-scope", "trim-before-frame", "trim-after-frame", "cut-current-frame", "reset-cut-frames", "cut-frames-input", "cut-frames-grid",
+    "connected-toy-panel", "connected-toy-scope", "connected-toy-recommend-bar", "connected-toy-hint", "connected-toy-quick",
+    "connected-toy-upload-row", "connected-toy-upload", "connected-toy-upload-status", "connected-toy-search", "connected-toy-select",
+    "connected-toy-options", "connected-toy-socket", "connected-toy-clip", "connected-toy-palette",
+    "connected-toy-x", "connected-toy-y", "connected-toy-scale", "connected-toy-angle", "connected-toy-flip",
+    "connected-toy-reset", "connected-toy-clear", "apply-toy-all-steps",
     "in-place",
     "camera", "camera-3d", "view", "motion",
     "angle-units", "yaw", "pitch", "roll", "tilt", "head-yaw", "head-pitch", "head-roll", "reset-angles",
@@ -151,8 +156,12 @@ test("Image Maker wires cross-game worker routing and gates Oddballz and Babyz U
   assert.match(imageApp, /clampPairMoveDelta/);
   assert.match(imageApp, /assembleChainTimeline/);
   assert.match(imageApp, /petChainRendered/);
+  assert.match(imageApp, /toy-attachments\.js/);
+  assert.match(imageApp, /syncConnectedToyControls/);
   assert.match(imageWorker, /petChainStepCaches/);
   assert.match(imageWorker, /maxGifTotalPixels/);
+  assert.match(imageWorker, /addCustomConnectedToy/);
+  assert.match(imageWorker, /inspectConnectedToy/);
   const spacingSlider = tags(html).find(e => e.tag === "input" && e.attributes.id === "paired-spacing");
   assert.equal(spacingSlider?.attributes.min, "-200");
   assert.equal(spacingSlider?.attributes.max, "200");

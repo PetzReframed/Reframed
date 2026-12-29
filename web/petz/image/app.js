@@ -68,6 +68,13 @@ import {
   selectionBoxHandles,
   suggestPetScale,
 } from "./scene.js";
+import {
+  classifyClipItemHint,
+  matchRecommendedToys,
+  normalizeConnectedToySpec,
+  resolveAutoToySocket,
+  toySocketsForGame,
+} from "./toy-attachments.js";
 
 suppressBrowserContextMenu(window);
 
@@ -192,6 +199,32 @@ const cutCurrentFrameBtn = byId("cut-current-frame");
 const resetCutFramesBtn = byId("reset-cut-frames");
 const cutFramesInput = byId("cut-frames-input");
 const cutFramesGrid = byId("cut-frames-grid");
+const connectedToyPanel = byId("connected-toy-panel");
+const connectedToyScope = byId("connected-toy-scope");
+const connectedToyRecommendBar = byId("connected-toy-recommend-bar");
+const connectedToyHint = byId("connected-toy-hint");
+const connectedToyQuickBtn = byId("connected-toy-quick");
+const connectedToyUploadRow = byId("connected-toy-upload-row");
+const connectedToyUploadInput = byId("connected-toy-upload");
+const connectedToyUploadStatus = byId("connected-toy-upload-status");
+const connectedToySearchInput = byId("connected-toy-search");
+const connectedToySelect = byId("connected-toy-select");
+const connectedToyOptions = byId("connected-toy-options");
+const connectedToySocketSelect = byId("connected-toy-socket");
+const connectedToyClipSelect = byId("connected-toy-clip");
+const connectedToyPaletteSelect = byId("connected-toy-palette");
+const connectedToyXInput = byId("connected-toy-x");
+const connectedToyXValue = byId("connected-toy-x-value");
+const connectedToyYInput = byId("connected-toy-y");
+const connectedToyYValue = byId("connected-toy-y-value");
+const connectedToyScaleInput = byId("connected-toy-scale");
+const connectedToyScaleValue = byId("connected-toy-scale-value");
+const connectedToyAngleInput = byId("connected-toy-angle");
+const connectedToyAngleValue = byId("connected-toy-angle-value");
+const connectedToyFlipCheck = byId("connected-toy-flip");
+const connectedToyResetBtn = byId("connected-toy-reset");
+const connectedToyClearBtn = byId("connected-toy-clear");
+const applyToyAllStepsBtn = byId("apply-toy-all-steps");
 const inPlace = byId("in-place");
 
 const viewSelect = byId("view");
@@ -369,8 +402,12 @@ let nextChainStepId = 1;
 let activePetId = null;
 const pendingPortPayloads = new Map();
 const pendingClothPayloads = new Map();
+const pendingConnectedToyPayloads = new Map();
 const pendingPalettePayloads = new Map();
 const pendingTexturePayloads = new Map();
+let customConnectedToys = [];
+const connectedToyInfoCache = new Map();
+const connectedToyInfoPending = new Set();
 
 let workerRenderBusy = false;
 let inFlightRenderId = 0;
@@ -1176,6 +1213,17 @@ function removePet(id) {
   clearTimeout(removed.renderTimer);
   removed.renderDirty = false;
   removed.renderPending = false;
+  const removedTabToyId = `tab-toy:${id}`;
+  for (const other of pets) {
+    let changed = false;
+    for (const st of other.chain ?? []) {
+      if (st.anim?.connectedToy?.toyId === removedTabToyId) {
+        st.anim.connectedToy = null;
+        changed = true;
+      }
+    }
+    if (changed) requestPetRender(other, 0);
+  }
   worker?.postMessage({ type: "removePet", petId: removed.id });
   if (activePetId === id) {
     activePetId = pets[Math.min(index, pets.length - 1)]?.id ?? null;
@@ -2671,6 +2719,7 @@ function syncControlsFromActivePet() {
     pairedPicker.hidden = true;
     syncChainControls(null);
     syncCutFramesUi(null);
+    syncConnectedToyControls(null);
     syncPlacementControls();
     return;
   }
@@ -2708,6 +2757,7 @@ function syncControlsFromActivePet() {
   syncPairedPickerUi(entry);
   syncChainControls(entry);
   syncCutFramesUi(entry);
+  syncConnectedToyControls(entry);
   inPlace.checked = is3d && entry.anim.inPlace;
 
   viewSelect.value = hasCustomAngles(entry) ? "custom" : entry.anim.view;
@@ -2842,6 +2892,10 @@ function renderOptionsFor(entry, anim = entry?.anim) {
       clampTurn256(anim.headRollTurn),
     ]
     : null;
+  const entryGame = entry.sessionInfo?.game ?? "petz";
+  const connectedToy = entry.sessionInfo?.kind !== "toy" && anim.connectedToy
+    ? normalizeConnectedToySpec(anim.connectedToy, entryGame)
+    : null;
 
   return {
     ...(clipCfg.presetId ? { presetId: clipCfg.presetId } : {}),
@@ -2866,6 +2920,7 @@ function renderOptionsFor(entry, anim = entry?.anim) {
     ...(bodyPaint ? { bodyPaint } : {}),
     ...((paintMode === "petz" || paintMode === "oddballz") && entry.coatPalette ? { coatPalette: entry.coatPalette } : {}),
     ...(hasItemPalette ? { itemPalette: { ...entry.itemPalette } } : {}),
+    ...(connectedToy ? { connectedToy } : {}),
   };
 }
 
@@ -3087,8 +3142,10 @@ function ensureWorker() {
     worker = null;
     pendingPortPayloads.clear();
     pendingClothPayloads.clear();
+    pendingConnectedToyPayloads.clear();
     pendingPalettePayloads.clear();
     pendingTexturePayloads.clear();
+    connectedToyInfoPending.clear();
     catalogLoadingGames.clear();
     workerRenderBusy = false;
     inFlightRenderId = 0;
@@ -3123,6 +3180,13 @@ function ensureWorker() {
     if (data.type === "clothRequest") {
       const payload = pendingClothPayloads.get(data.id);
       pendingClothPayloads.delete(data.id);
+      if (payload) data.port.postMessage(payload);
+      data.port.close();
+      return;
+    }
+    if (data.type === "connectedToyRequest") {
+      const payload = pendingConnectedToyPayloads.get(data.id);
+      pendingConnectedToyPayloads.delete(data.id);
       if (payload) data.port.postMessage(payload);
       data.port.close();
       return;
@@ -3168,14 +3232,19 @@ function ensureWorker() {
       catalogLoadingGames.delete(data.game);
       catalogErrors.delete(data.game);
       catalogCache.set(data.game, data.catalog);
+      if (data.game === "petz" && Array.isArray(data.catalog?.customToys)) {
+        customConnectedToys = data.catalog.customToys;
+      }
       syncCatalogControls();
       if (data.game === "babyz") syncBabyzClothesControls(activePet());
+      syncConnectedToyControls(activePet());
       return;
     }
     if (data.type === "catalogError") {
       catalogLoadingGames.delete(data.game);
       catalogErrors.set(data.game, data.message);
       syncCatalogControls();
+      syncConnectedToyControls(activePet());
       return;
     }
     if (data.type === "petClothesUpdated") {
@@ -3431,6 +3500,51 @@ function ensureWorker() {
       clothStatus.classList.add("error");
       return;
     }
+    if (data.type === "customConnectedToyAdded") {
+      if (Array.isArray(data.customToys)) {
+        customConnectedToys = data.customToys;
+      }
+      for (const item of data.added ?? []) {
+        connectedToyInfoCache.set(`petz:${item.id}`, {
+          toyId: item.id,
+          label: item.label,
+          is3d: Boolean(item.is3d),
+          clips: item.clips ?? [],
+        });
+      }
+      if (data.errors?.length && !data.added?.length) {
+        connectedToyUploadStatus.textContent = data.errors[0];
+        connectedToyUploadStatus.classList.add("error");
+      } else if (data.added?.length) {
+        const first = data.added[0];
+        connectedToyUploadStatus.textContent = data.added.length > 1
+          ? `Added ${data.added.length} .toy files`
+          : `Added ${first.label}`;
+        connectedToyUploadStatus.classList.remove("error");
+        const cur = activePet();
+        if (cur?.sessionInfo && (cur.sessionInfo.game ?? "petz") === "petz" && cur.sessionInfo.kind !== "toy") {
+          setEntryConnectedToy(cur, {
+            ...(cur.anim.connectedToy ?? {}),
+            toyId: first.id,
+            clip: null,
+          });
+        } else {
+          syncConnectedToyControls(cur);
+        }
+      }
+      return;
+    }
+    if (data.type === "connectedToyInfo") {
+      const key = `${data.game}:${data.toyId}`;
+      connectedToyInfoPending.delete(key);
+      if (data.info) connectedToyInfoCache.set(key, data.info);
+      syncConnectedToyClipSelect(activePet());
+      return;
+    }
+    if (data.type === "connectedToyInfoError") {
+      connectedToyInfoPending.delete(`${data.game}:${data.toyId}`);
+      return;
+    }
     if (data.type === "customPaletteAdded") {
       sessionPalettes = Array.isArray(data.palettes) ? data.palettes : sessionPalettes;
       for (const p of pets) invalidateEntryStepRenders(p);
@@ -3449,6 +3563,7 @@ function ensureWorker() {
       syncClothesUi();
       syncItemPaletteControls(cur);
       syncBodyPaintControls(cur);
+      syncConnectedToyControls(cur);
       return;
     }
     if (data.type === "customPaletteError") {
@@ -3736,6 +3851,7 @@ function createDefaultAnimState() {
     lastClickedCutFrame: null,
     cutSourceKey: "",
     preserveCutFramesOnce: false,
+    connectedToy: null,
   };
 }
 
@@ -4394,6 +4510,285 @@ function commitEntryCutFrames(entry, nextCutFrames, { pushHistory = true, focusO
   syncChainControls(entry);
   syncCutFramesUi(entry);
   refreshScene();
+}
+
+function syncConnectedToyClipSelect(entry) {
+  if (!connectedToyClipSelect) return;
+  const game = entry?.sessionInfo?.game ?? "petz";
+  const spec = entry?.anim?.connectedToy
+    ? normalizeConnectedToySpec(entry.anim.connectedToy, game)
+    : null;
+  const opts = [new Option("Auto (match state)", "")];
+  if (!spec) {
+    connectedToyClipSelect.replaceChildren(...opts);
+    connectedToyClipSelect.value = "";
+    return;
+  }
+  const cacheKey = `${game}:${spec.toyId}`;
+  const info = connectedToyInfoCache.get(cacheKey);
+  if (info?.clips?.length) {
+    for (const row of info.clips) {
+      const text = row.label
+        ? `${row.label} (${row.frames}f)`
+        : `Clip ${row.clip} (${row.frames}f)`;
+      opts.push(new Option(text, String(row.clip)));
+    }
+  } else if (spec.clip !== null) {
+    opts.push(new Option(`Clip ${spec.clip}`, String(spec.clip)));
+  }
+  connectedToyClipSelect.replaceChildren(...opts);
+  const wanted = spec.clip === null ? "" : String(spec.clip);
+  if ([...connectedToyClipSelect.options].some(o => o.value === wanted)) {
+    connectedToyClipSelect.value = wanted;
+  } else {
+    connectedToyClipSelect.value = "";
+  }
+  if (!info && !connectedToyInfoPending.has(cacheKey) && entry?.sessionInfo) {
+    connectedToyInfoPending.add(cacheKey);
+    ensureWorker().postMessage({
+      type: "inspectConnectedToy",
+      id: ++requestSeq,
+      game,
+      toyId: spec.toyId,
+    });
+  }
+}
+
+function collectConnectableToysForEntry(entry) {
+  const game = entry?.sessionInfo?.game ?? "petz";
+  const bundled = catalogCache.get(game)?.toys ?? [];
+  const customList = [];
+  if (game === "petz") {
+    for (const item of customConnectedToys) {
+      customList.push({
+        id: item.id,
+        label: item.label,
+        is3d: Boolean(item.is3d),
+        custom: true,
+      });
+    }
+    for (const other of pets) {
+      if (other.id === entry?.id || !other.sessionInfo) continue;
+      if ((other.sessionInfo.game ?? "petz") === "petz" && other.sessionInfo.kind === "toy") {
+        const tabId = `tab-toy:${other.id}`;
+        connectedToyInfoCache.set(`petz:${tabId}`, {
+          toyId: tabId,
+          label: other.name,
+          is3d: other.sessionInfo.is3d !== false,
+          clips: other.sessionInfo.clips ?? [],
+        });
+        customList.push({
+          id: tabId,
+          label: `${other.name} (scene tab)`,
+          is3d: other.sessionInfo.is3d !== false,
+          custom: true,
+        });
+      }
+    }
+  }
+  return { bundled, customList, all: [...customList, ...bundled] };
+}
+
+function setEntryConnectedToy(entry, nextRaw, { debounceMs = 0 } = {}) {
+  if (!entry?.sessionInfo || entry.sessionInfo.kind === "toy") return;
+  const game = entry.sessionInfo.game ?? "petz";
+  entry.anim.connectedToy = nextRaw ? normalizeConnectedToySpec(nextRaw, game) : null;
+  syncConnectedToyControls(entry);
+  requestPetRender(entry, debounceMs);
+}
+
+function syncConnectedToyControls(entry) {
+  if (!connectedToyPanel) return;
+  const isToyActor = Boolean(entry?.sessionInfo && entry.sessionInfo.kind === "toy");
+  connectedToyPanel.hidden = isToyActor;
+  if (isToyActor) return;
+
+  if (!entry?.sessionInfo) {
+    connectedToyScope.textContent = "None";
+    connectedToyPanel.classList.remove("has-hint");
+    connectedToyRecommendBar.hidden = true;
+    connectedToyOptions.hidden = true;
+    connectedToySelect.replaceChildren(new Option("None", ""));
+    connectedToySelect.value = "";
+    return;
+  }
+
+  const game = entry.sessionInfo.game ?? "petz";
+  const species = entry.sessionInfo.species ?? "dog";
+  connectedToyUploadRow.hidden = game !== "petz";
+  if (connectedToyPanel.open && !catalogCache.has(game)) {
+    ensureCatalogLoaded(game);
+  }
+
+  const clipCfg = activeClipConfig(entry);
+  const clipId = clipCfg?.clip ?? -1;
+  const hint = classifyClipItemHint({ game, species, clipId });
+  const spec = entry.anim.connectedToy
+    ? normalizeConnectedToySpec(entry.anim.connectedToy, game)
+    : null;
+
+  const { bundled, customList, all } = collectConnectableToysForEntry(entry);
+  const recommended = hint ? matchRecommendedToys(all, hint) : [];
+  const recommendedIds = new Set(recommended.map(t => t.id));
+  const query = connectedToySearchInput.value.trim().toLowerCase();
+  const matchesQuery = item =>
+    !query ||
+    String(item.label ?? "").toLowerCase().includes(query) ||
+    String(item.id ?? "").toLowerCase().includes(query);
+
+  const frag = document.createDocumentFragment();
+  frag.append(new Option("None", ""));
+  let addedSelected = !spec;
+
+  const appendOption = (parent, item) => {
+    const opt = new Option(item.label, String(item.id));
+    parent.append(opt);
+    if (spec && String(item.id) === spec.toyId) addedSelected = true;
+  };
+
+  const filteredCustom = customList.filter(item => matchesQuery(item) || (spec && item.id === spec.toyId));
+  if (filteredCustom.length) {
+    const grp = document.createElement("optgroup");
+    grp.label = "Uploaded & scene .toy";
+    for (const item of filteredCustom) appendOption(grp, item);
+    frag.append(grp);
+  }
+
+  const customIds = new Set(customList.map(item => item.id));
+  const filteredRec = recommended.filter(
+    item => !customIds.has(item.id) && (matchesQuery(item) || (spec && item.id === spec.toyId)),
+  );
+  if (filteredRec.length) {
+    const grp = document.createElement("optgroup");
+    grp.label = "Recommended for this clip";
+    for (const item of filteredRec) appendOption(grp, item);
+    frag.append(grp);
+  }
+
+  const remaining3d = bundled.filter(
+    item => item.is3d && !recommendedIds.has(item.id) && (matchesQuery(item) || (spec && item.id === spec.toyId)),
+  );
+  if (remaining3d.length) {
+    const grp = document.createElement("optgroup");
+    grp.label = "3D Toyz";
+    for (const item of remaining3d) appendOption(grp, item);
+    frag.append(grp);
+  }
+
+  const remaining2d = bundled.filter(
+    item => !item.is3d && !recommendedIds.has(item.id) && (matchesQuery(item) || (spec && item.id === spec.toyId)),
+  );
+  if (remaining2d.length) {
+    const grp = document.createElement("optgroup");
+    grp.label = "2D Toyz";
+    for (const item of remaining2d) appendOption(grp, item);
+    frag.append(grp);
+  }
+
+  if (!catalogCache.has(game)) {
+    const statusText = catalogLoadingGames.has(game)
+      ? `Loading ${GAME_LABELS[game] ?? game} catalog…`
+      : catalogErrors.has(game)
+        ? catalogErrors.get(game)
+        : "Open panel to load built-in Toyz…";
+    const noteOpt = new Option(statusText, "");
+    noteOpt.disabled = true;
+    frag.append(noteOpt);
+  }
+
+  if (spec && !addedSelected) {
+    const cachedLabel = connectedToyInfoCache.get(`${game}:${spec.toyId}`)?.label ?? spec.toyId;
+    frag.append(new Option(cachedLabel, spec.toyId));
+  }
+
+  connectedToySelect.replaceChildren(frag);
+  connectedToySelect.value = spec ? spec.toyId : "";
+
+  if (hint && !spec) {
+    const quickToy = recommended[0] ?? customList[0] ?? null;
+    const quickId = quickToy?.id ?? (catalogErrors.has(game) ? "" : (hint.recommendedIds?.[0] ?? ""));
+    connectedToyRecommendBar.hidden = false;
+    connectedToyHint.textContent = hint.hintLabel;
+    connectedToyQuickBtn.dataset.toyId = quickId;
+    connectedToyQuickBtn.disabled = !quickId;
+    connectedToyQuickBtn.textContent = quickToy?.label
+      ? `Connect ${quickToy.label}`
+      : "Connect recommended";
+  } else {
+    connectedToyRecommendBar.hidden = true;
+  }
+
+  if (spec) {
+    const matchedToy = all.find(item => String(item.id) === spec.toyId);
+    const toyLabel = matchedToy?.label
+      ?? connectedToyInfoCache.get(`${game}:${spec.toyId}`)?.label
+      ?? spec.toyId;
+    connectedToyScope.textContent = toyLabel;
+    connectedToyPanel.classList.remove("has-hint");
+    connectedToyOptions.hidden = false;
+
+    const sockets = toySocketsForGame(game);
+    const autoSocketId = resolveAutoToySocket({
+      game,
+      species,
+      clipId,
+      toyId: spec.toyId,
+      toyLabel,
+    });
+    const autoSocketDef = sockets.find(s => s.id === autoSocketId);
+    const socketOpts = sockets.map(s => {
+      if (s.id === "auto" && autoSocketDef) {
+        return new Option(`Auto (${autoSocketDef.label})`, "auto");
+      }
+      return new Option(s.label, s.id);
+    });
+    connectedToySocketSelect.replaceChildren(...socketOpts);
+    connectedToySocketSelect.value = spec.socket;
+
+    syncConnectedToyClipSelect(entry);
+    ensureLocalStorePalettes();
+    populateItemPaletteSelect(connectedToyPaletteSelect, spec.palette ?? "", false);
+
+    connectedToyXInput.value = String(spec.offsetX);
+    connectedToyXValue.textContent = `${spec.offsetX} px`;
+    connectedToyYInput.value = String(spec.offsetY);
+    connectedToyYValue.textContent = `${spec.offsetY} px`;
+    connectedToyScaleInput.value = String(spec.scalePercent);
+    connectedToyScaleValue.textContent = `${spec.scalePercent}%`;
+    connectedToyAngleInput.value = String(spec.angleDeg);
+    connectedToyAngleValue.textContent = `${spec.angleDeg}°`;
+    connectedToyFlipCheck.checked = Boolean(spec.flipX);
+
+    connectedToyResetBtn.disabled =
+      spec.offsetX === 0 &&
+      spec.offsetY === 0 &&
+      spec.scalePercent === 100 &&
+      spec.angleDeg === 0 &&
+      !spec.flipX;
+    applyToyAllStepsBtn.hidden = (entry.chain?.length ?? 1) <= 1;
+  } else {
+    connectedToyOptions.hidden = true;
+    if (hint) {
+      connectedToyScope.textContent = `${hint.hintLabel} — pick item`;
+      connectedToyPanel.classList.add("has-hint");
+    } else {
+      connectedToyScope.textContent = "None";
+      connectedToyPanel.classList.remove("has-hint");
+    }
+  }
+}
+
+function applyConnectedToyToAllSteps() {
+  const entry = activePet();
+  if (!entry || (entry.chain?.length ?? 1) <= 1) return;
+  const game = entry.sessionInfo?.game ?? "petz";
+  const src = activeChainStep(entry)?.anim?.connectedToy
+    ? normalizeConnectedToySpec(activeChainStep(entry).anim.connectedToy, game)
+    : null;
+  for (const step of entry.chain) {
+    step.anim.connectedToy = src ? { ...src } : null;
+  }
+  requestPetRender(entry, 0);
 }
 
 function syncCutFramesUi(entry) {
@@ -5858,6 +6253,142 @@ chainStartDelayInput.onchange = commitActiveChainTiming;
 
 applyCameraAllStepsBtn.onclick = applyCameraToAllSteps;
 
+connectedToyPanel.addEventListener("toggle", () => {
+  if (!connectedToyPanel.open) return;
+  const entry = activePet();
+  const game = entry?.sessionInfo?.game ?? "petz";
+  if (!catalogCache.has(game)) ensureCatalogLoaded(game);
+  syncConnectedToyControls(entry);
+});
+
+connectedToyQuickBtn.onclick = () => {
+  const entry = activePet();
+  const toyId = connectedToyQuickBtn.dataset.toyId || "";
+  if (!entry?.sessionInfo || !toyId) return;
+  const game = entry.sessionInfo.game ?? "petz";
+  if (!catalogCache.has(game)) ensureCatalogLoaded(game);
+  connectedToyPanel.open = true;
+  setEntryConnectedToy(entry, { toyId, socket: "auto", clip: null });
+};
+
+connectedToyUploadInput.onchange = event => {
+  const files = [...(event.target.files ?? [])].filter(Boolean);
+  event.target.value = "";
+  if (!files.length) return;
+  const valid = files.filter(file => /\.toy$/i.test(file.name));
+  if (!valid.length) {
+    connectedToyUploadStatus.textContent = "Choose a Petz .toy file.";
+    connectedToyUploadStatus.classList.add("error");
+    return;
+  }
+  connectedToyUploadStatus.textContent = valid.length > 1
+    ? `Loading ${valid.length} .toy files…`
+    : `Loading ${valid[0].name}…`;
+  connectedToyUploadStatus.classList.remove("error");
+  const id = ++requestSeq;
+  pendingConnectedToyPayloads.set(id, { files: valid });
+  ensureWorker().postMessage({ type: "addCustomConnectedToy", id });
+};
+
+connectedToySearchInput.oninput = () => {
+  syncConnectedToyControls(activePet());
+};
+
+connectedToySelect.onchange = () => {
+  const entry = activePet();
+  if (!entry?.sessionInfo) return;
+  const val = connectedToySelect.value;
+  if (!val) {
+    setEntryConnectedToy(entry, null);
+    return;
+  }
+  const prev = entry.anim.connectedToy;
+  setEntryConnectedToy(entry, {
+    ...(prev ?? {}),
+    toyId: val,
+    socket: prev?.toyId === val ? prev.socket : "auto",
+    clip: prev?.toyId === val ? prev.clip : null,
+  });
+};
+
+connectedToySocketSelect.onchange = () => {
+  const entry = activePet();
+  if (!entry?.anim?.connectedToy) return;
+  setEntryConnectedToy(entry, {
+    ...entry.anim.connectedToy,
+    socket: connectedToySocketSelect.value || "auto",
+  });
+};
+
+connectedToyClipSelect.onchange = () => {
+  const entry = activePet();
+  if (!entry?.anim?.connectedToy) return;
+  const raw = connectedToyClipSelect.value;
+  setEntryConnectedToy(entry, {
+    ...entry.anim.connectedToy,
+    clip: raw === "" ? null : Number(raw),
+  });
+};
+
+connectedToyPaletteSelect.onchange = () => {
+  const entry = activePet();
+  if (!entry?.anim?.connectedToy) return;
+  setEntryConnectedToy(entry, {
+    ...entry.anim.connectedToy,
+    palette: connectedToyPaletteSelect.value || "",
+  });
+};
+
+for (const [input, output, key, fmt] of [
+  [connectedToyXInput, connectedToyXValue, "offsetX", v => `${v} px`],
+  [connectedToyYInput, connectedToyYValue, "offsetY", v => `${v} px`],
+  [connectedToyScaleInput, connectedToyScaleValue, "scalePercent", v => `${v}%`],
+  [connectedToyAngleInput, connectedToyAngleValue, "angleDeg", v => `${v}°`],
+]) {
+  const commitField = debounceMs => {
+    const entry = activePet();
+    if (!entry?.anim?.connectedToy) return;
+    const val = Math.round(Number(input.value) || 0);
+    output.textContent = fmt(val);
+    setEntryConnectedToy(entry, {
+      ...entry.anim.connectedToy,
+      [key]: val,
+    }, { debounceMs });
+  };
+  input.oninput = () => commitField(100);
+  input.onchange = () => commitField(0);
+}
+
+connectedToyFlipCheck.onchange = () => {
+  const entry = activePet();
+  if (!entry?.anim?.connectedToy) return;
+  setEntryConnectedToy(entry, {
+    ...entry.anim.connectedToy,
+    flipX: connectedToyFlipCheck.checked,
+  });
+};
+
+connectedToyResetBtn.onclick = () => {
+  const entry = activePet();
+  if (!entry?.anim?.connectedToy) return;
+  setEntryConnectedToy(entry, {
+    ...entry.anim.connectedToy,
+    offsetX: 0,
+    offsetY: 0,
+    scalePercent: 100,
+    angleDeg: 0,
+    flipX: false,
+  });
+};
+
+connectedToyClearBtn.onclick = () => {
+  const entry = activePet();
+  if (!entry) return;
+  setEntryConnectedToy(entry, null);
+};
+
+applyToyAllStepsBtn.onclick = applyConnectedToyToAllSteps;
+
 function cutActiveCurrentFrame() {
   const entry = playbackTargetPet();
   if (!entry?.render || entry.render.shots.length <= 1) return;
@@ -5930,6 +6461,7 @@ presetSelect.onchange = () => {
     inPlace.checked = entry.anim.inPlace;
   }
   syncChainControls(entry);
+  syncConnectedToyControls(entry);
   requestPetRender(entry, 0);
 };
 clipSearch.oninput = () => {
@@ -5970,6 +6502,7 @@ clipList.onchange = () => {
   entry.anim.frameOffset = 0;
   syncClipTrimControls(entry);
   syncChainControls(entry);
+  syncConnectedToyControls(entry);
   requestPetRender(entry, 0);
 };
 
@@ -6215,7 +6748,17 @@ function serializeChainStepPreset(entry, step) {
     useStepPlacement: Boolean(step.useStepPlacement),
     glidePlacement: Boolean(step.glidePlacement),
     ...(step.stepPlacement ? { stepPlacement: clonePlacementBox(step.stepPlacement) } : {}),
+    ...(exportableConnectedToySpec(anim.connectedToy, entry.sessionInfo?.game ?? "petz")
+      ? { connectedToy: exportableConnectedToySpec(anim.connectedToy, entry.sessionInfo?.game ?? "petz") }
+      : {}),
   };
+}
+
+function exportableConnectedToySpec(rawSpec, game = "petz") {
+  const spec = normalizeConnectedToySpec(rawSpec, game);
+  if (!spec) return null;
+  if (spec.toyId.startsWith("custom-toy:") || spec.toyId.startsWith("tab-toy:")) return null;
+  return spec;
 }
 
 function serializeEntryPoseJson(entry) {
@@ -6308,6 +6851,9 @@ function serializeEntryPoseJson(entry) {
       blink: Boolean(entry.anim.blink),
       paused: Boolean(entry.anim.paused),
       frameOffset: shotIndex,
+      ...(exportableConnectedToySpec(entry.anim.connectedToy, entry.sessionInfo?.game ?? "petz")
+        ? { connectedToy: exportableConnectedToySpec(entry.anim.connectedToy, entry.sessionInfo?.game ?? "petz") }
+        : {}),
     },
     chain: {
       endMode: entry.chainEndMode || "loop",
@@ -6435,6 +6981,13 @@ function applyPoseJsonObject(entry, parsed) {
     }
     if (typeof ap.paused === "boolean") entry.anim.paused = ap.paused;
     if (Number.isInteger(ap.frameOffset) && ap.frameOffset >= 0) entry.anim.frameOffset = ap.frameOffset;
+    entry.anim.connectedToy = ap.connectedToy && entry.sessionInfo?.kind !== "toy"
+      ? normalizeConnectedToySpec(ap.connectedToy, entry.sessionInfo?.game ?? "petz")
+      : null;
+  } else if (parsed.connectedToy && entry.sessionInfo?.kind !== "toy") {
+    entry.anim.connectedToy = normalizeConnectedToySpec(parsed.connectedToy, entry.sessionInfo?.game ?? "petz");
+  } else {
+    entry.anim.connectedToy = null;
   }
 
   const pose = parsed.pose && typeof parsed.pose === "object" ? parsed.pose : parsed;
@@ -6711,6 +7264,9 @@ function applyPoseJsonObject(entry, parsed) {
         sa.expression = "custom";
       }
       if (typeof rawStep.blink === "boolean") sa.blink = rawStep.blink;
+      sa.connectedToy = rawStep.connectedToy && entry.sessionInfo?.kind !== "toy"
+        ? normalizeConnectedToySpec(rawStep.connectedToy, entry.sessionInfo?.game ?? "petz")
+        : null;
       builtSteps.push(st);
     }
     if (builtSteps.length > 0) {

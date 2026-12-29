@@ -109,9 +109,17 @@ fieldset input[type=checkbox], fieldset input[type=radio], .export input[type=ra
 .slider-grid.body-grid { grid-template-columns: 74px minmax(0,1fr) 44px; margin-top: 2px; }
 .slider-row { display: grid; grid-template-columns: 78px minmax(0,1fr) auto; gap: 6px 8px; align-items: center; }
 .slider-grid output, .slider-row output { font-size: 12px; color: #39382f; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-#angles, #body-proportions, #fine-eyelids, #cut-frames-panel, #chain-settings { font-size: 13px; background: #f6f5ec; border: 1px solid #d0ccb9; border-radius: 4px; padding: 5px 8px; }
-#angles summary, #body-proportions summary, #fine-eyelids summary, #cut-frames-panel summary, #chain-settings summary { font-weight: bold; }
-#cut-frames-panel summary span, #chain-settings summary span { font-weight: normal; margin-left: 6px; color: #39382f; font-size: 12px; }
+#angles, #body-proportions, #fine-eyelids, #cut-frames-panel, #connected-toy-panel, #chain-settings { font-size: 13px; background: #f6f5ec; border: 1px solid #d0ccb9; border-radius: 4px; padding: 5px 8px; }
+#connected-toy-panel.has-hint:not([open]) { background: #eef5fe; border-color: #8eaed8; }
+#angles summary, #body-proportions summary, #fine-eyelids summary, #cut-frames-panel summary, #connected-toy-panel summary, #chain-settings summary { font-weight: bold; }
+#cut-frames-panel summary span, #connected-toy-panel summary span, #chain-settings summary span { font-weight: normal; margin-left: 6px; color: #39382f; font-size: 12px; }
+#connected-toy-panel.has-hint summary span { color: #003c91; font-weight: bold; }
+.connected-toy-body, .connected-toy-options { display: grid; gap: 7px; }
+.connected-toy-body { margin-top: 7px; }
+.connected-toy-options { padding-top: 5px; border-top: 1px solid #dedad0; }
+.connected-toy-upload-row { margin-bottom: 0; }
+.connected-toy-recommend { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; padding: 5px 7px; background: #eef5fe; border: 1px solid #b7d2f8; border-radius: 3px; font-size: 12px; color: #00358f; }
+.connected-toy-recommend button { min-width: 0; min-height: 26px; padding: 3px 9px; font-size: 12px; }
 .chain-settings-body { display: grid; gap: 7px; margin-top: 7px; }
 .chain-pair-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 label.chain-inline-field { display: grid !important; gap: 3px; font-size: 12px; color: #39382f; align-items: stretch; }
@@ -147,7 +155,7 @@ fieldset input[type=range] { width: 100%; margin: 0; accent-color: #0758dc; }
 .drawer-body { display: grid; gap: 8px; }
 .check-row { display: inline-flex; align-items: center; gap: 6px; }
 #hex .file { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; margin-bottom: 6px; }
-#hex .file span, #notice, #status, #bg-image-status, #bg-status, #catalog-status, #cloth-status, #toy-palette-status, #clothes-catalog-status { overflow-wrap: anywhere; }
+#hex .file span, #notice, #status, #bg-image-status, #bg-status, #catalog-status, #cloth-status, #connected-toy-upload-status, #toy-palette-status, #clothes-catalog-status { overflow-wrap: anywhere; }
 #hex .file span { max-height: 5.8em; overflow: auto; }
 #hex .file .button { min-width: 84px; min-height: 28px; padding: 4px 10px; font-size: 12px; white-space: nowrap; }
 #hex .file button { min-width: 28px; min-height: 28px; padding: 2px; font-size: 16px; }
@@ -248,7 +256,7 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 
   .cloth-upload-row .button, #hex .file .button, .bg-image-row .button { min-height: 34px; padding: 6px 12px; font-size: 13px; }
   #hex .file button, .bg-image-row button { min-width: 34px; min-height: 34px; }
   .pet-bar-actions button:not(.link-button), .chain-step-actions button:not(.link-button) { min-width: 32px; min-height: 32px; padding: 4px 8px; }
-  .cut-actions-row button:not(.link-button), #chain-add-step { min-height: 34px; padding: 5px 10px; font-size: 12px; }
+  .cut-actions-row button:not(.link-button), .connected-toy-recommend button, #chain-add-step { min-height: 34px; padding: 5px 10px; font-size: 12px; }
   .playback-main button:not(.link-button) { min-height: 36px; padding: 6px 12px; }
   #pet-list .pet-select, .chain-steps .chain-step-select { min-height: 32px; padding: 4px 8px; }
   #pet-list .pet-remove, .chain-steps .chain-step-x { min-width: 30px; min-height: 32px; }

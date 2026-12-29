@@ -234,6 +234,32 @@ async function handleAddCloth(id, { file }) {
   }
 }
 
+async function handleAddConnectedToy(id, { files, file }) {
+  const list = Array.isArray(files) ? files : (file ? [file] : []);
+  const added = [];
+  const errors = [];
+  for (const entry of list) {
+    if (!(entry instanceof File)) continue;
+    try {
+      if (!entry.size || entry.size > IMAGE_LIMITS.maxToyBytes) {
+        throw RangeError("Choose a .toy file no larger than 64 MB.");
+      }
+      const bytes = new Uint8Array(await entry.arrayBuffer());
+      const item = await workspace.addCustomConnectedToy(bytes, entry.name);
+      added.push(item);
+    } catch (error) {
+      errors.push(error?.message || `Couldn’t open ${entry.name || "this .toy file"}.`);
+    }
+  }
+  postMessage({
+    type: "customConnectedToyAdded",
+    id,
+    added,
+    errors,
+    customToys: workspace.listCustomConnectedToys(),
+  });
+}
+
 async function handleAddPalette(id, { file, bytes: rawBytes, fileName, source = "upload" }) {
   try {
     let bytes = rawBytes;
@@ -344,6 +370,35 @@ self.onmessage = async ({ data }) => {
       }, { once: true });
       port1.start();
       postMessage({ type: "clothRequest", id, port: port2 }, [port2]);
+      return;
+    }
+
+    if (type === "addCustomConnectedToy") {
+      const { port1, port2 } = new MessageChannel();
+      port1.addEventListener("message", ({ data: payload }) => {
+        port1.close();
+        handleAddConnectedToy(id, payload ?? {});
+      }, { once: true });
+      port1.start();
+      postMessage({ type: "connectedToyRequest", id, port: port2 }, [port2]);
+      return;
+    }
+
+    if (type === "inspectConnectedToy") {
+      const game = data.game ?? "petz";
+      const toyId = data.toyId ?? "";
+      try {
+        const info = await workspace.inspectConnectedToy(game, toyId);
+        postMessage({ type: "connectedToyInfo", id, game, toyId, info });
+      } catch (error) {
+        postMessage({
+          type: "connectedToyInfoError",
+          id,
+          game,
+          toyId,
+          message: formatError(error, true, game),
+        });
+      }
       return;
     }
 
