@@ -452,19 +452,19 @@ function sharedToyLnzRow(state,template){
 }
 // A file may be a range of a shared transport packet. Read the verified
 // records directly, without consulting personal appearances or the Test Pen.
-export function nativeItemTemplateResources(registry,container){
+export function nativeItemTemplateResources(registry,container,{readonly=false}={}){
   const state=moduleRegistries.get(registry),template=state?.modules.get(container.toLowerCase());
   const result=[];
   for(const {resource:{type,name,language},bytes} of itemTemplate(state,template).resources.values()){
     if(!itemAppearance.has(type))continue;
     if(!bytes)fail('unloaded item appearance');
-    result.push({type,name,language,bytes:bytes.slice()});
+    result.push({type,name,language,bytes:readonly?bytes:bytes.slice()});
   }
   const shared=sharedToyLnzRow(state,template);
   if(shared){
     if(!shared.bytes)fail('unloaded item appearance');
     const {type,name,language}=shared.resource;
-    result.push({type,name,language,bytes:shared.bytes.slice()});
+    result.push({type,name,language,bytes:readonly?shared.bytes:shared.bytes.slice()});
   }
   return result;
 }

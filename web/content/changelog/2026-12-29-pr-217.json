@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "tweak",
+      "message": "Starting the game with large collections of imported toys, clothes, breeds, sound folders and textures in File Manager is now much faster, and the startup loading bar shows progress while your files prepare."
+    }
+  ]
+}
