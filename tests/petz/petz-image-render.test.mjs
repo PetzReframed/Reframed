@@ -5,15 +5,21 @@ import { browserPictureJxlFile, browserPictureJxlPhotoTurns, loadBrowserPictureJ
 import { restoredRoomInventory } from "../../web/petz/native-restored-room-inventory.js";
 import {
   BABYZ_PLAYSCENES,
+  CHAIN_END_MODES,
   CURATED_CLIPS,
   IMAGE_LIMITS,
   ODDBALLZ_PLAYSCENES,
   PAIRED_PETZ_INTERACTIONS,
   PETZ4_PLAYSCENES,
   PETZ5_PLAYSCENES,
+  STEP_ORDER_MODES,
+  STEP_SPEED_VALUES,
   VIEW_PRESETS,
+  assembleChainTimeline,
   buildFrameSchedule,
   degreesToTurn,
+  effectiveMaxGifFrames,
+  expandStepFrameIndices,
   filterShotsByCutFrames,
   formatCutFrameList,
   pairedInteractionsForSoloSpecies,
@@ -61,8 +67,10 @@ import {
   computeResizedPlacement,
   computeRotatedAngle,
   computeSceneFrameCount,
+  computeTimelineSceneFrameCount,
   fitBackgroundSize,
   hitTestPet,
+  resolveLayerShotState,
   hitTestSelectionHandle,
   normalizeRotation,
   selectionBoxHandles,
@@ -1544,4 +1552,158 @@ test("Image Maker supports much larger actor, background, BMP, PNG, and JPEG XL 
   const jxl = await browserPictureJxlPhotoTurns(png, { maxPixels: IMAGE_LIMITS.maxJxlPixels });
   assert.ok(jxl.jxl instanceof Uint8Array && browserPictureJxlFile(jxl.jxl));
   assert.equal(jxl.alpha, false);
+});
+
+test("GIF chain step expansion, timeline assembly, shot deduplication, glide placement, and pet flow modes work accurately", () => {
+  assert.equal(IMAGE_LIMITS.maxChainSteps, 64);
+  assert.equal(IMAGE_LIMITS.maxChainFrames, 1800);
+  assert.deepEqual(STEP_ORDER_MODES, ["forward", "reverse", "pingpong"]);
+  assert.deepEqual(STEP_SPEED_VALUES, [0.25, 0.5, 1, 1.5, 2, 3]);
+  assert.deepEqual(CHAIN_END_MODES, ["loop", "hold", "pingpong", "hide"]);
+
+  // Stream budget adapts frame limit to output dimensions while capping small canvases at 1,800 frames.
+  assert.equal(effectiveMaxGifFrames(200, 200), 1800);
+  assert.equal(effectiveMaxGifFrames(1024, 768), Math.floor(IMAGE_LIMITS.maxGifTotalPixels / (1024 * 768)));
+
+  // Reverse, ping-pong, slow-motion, fast pace, holds, repeats, and cap truncation.
+  assert.deepEqual(
+    expandStepFrameIndices([0, 1, 2], { order: "reverse", repeat: 2 }),
+    { indices: [2, 1, 0, 2, 1, 0], truncated: false },
+  );
+  assert.deepEqual(
+    expandStepFrameIndices([0, 1, 2, 3], { order: "pingpong" }),
+    { indices: [0, 1, 2, 3, 2, 1], truncated: false },
+  );
+  assert.deepEqual(
+    expandStepFrameIndices([0, 1], { speed: 0.5, holdStart: 2, holdEnd: 1 }),
+    { indices: [0, 0, 0, 0, 1, 1, 1], truncated: false },
+  );
+  assert.deepEqual(
+    expandStepFrameIndices([0, 1, 2, 3], { speed: 2 }),
+    { indices: [0, 2], truncated: false },
+  );
+  assert.deepEqual(
+    expandStepFrameIndices([0, 1, 2], { repeat: 5, maxFrames: 7 }),
+    { indices: [0, 1, 2, 0, 1, 2, 0], truncated: true },
+  );
+
+  // Assemble a 2-step chain with cuts, repeats, holds, and smooth glide placement, verifying shot reference reuse.
+  const makeShot = (r, ox = 0, oy = 0) => ({
+    width: 2,
+    height: 2,
+    rgba: new Uint8ClampedArray([
+      r, 10, 20, 255, r, 10, 20, 255,
+      r, 10, 20, 255, r, 10, 20, 255,
+    ]),
+    origin: { x: ox, y: oy },
+    shadow: null,
+  });
+  const step1Shots = [makeShot(10, -2, -4), makeShot(20, -2, -4), makeShot(30, -2, -4)];
+  const step2Shots = [makeShot(110, -1, -3), makeShot(120, 0, -3)];
+
+  const timeline = assembleChainTimeline(
+    [
+      {
+        stepId: "s1",
+        fullRender: { shots: step1Shots, bounds: { left: -2, top: -4, right: 0, bottom: -2 }, notices: ["n1"] },
+        cutFrames: [2], // keeps raw indices 0 and 2
+        order: "forward",
+        speed: 1,
+        repeat: 2,
+        holdStart: 0,
+        holdEnd: 1,
+        useStepPlacement: false,
+      },
+      {
+        stepId: "s2",
+        fullRender: { shots: step2Shots, bounds: { left: -1, top: -3, right: 2, bottom: -1 }, notices: ["n1", "n2"] },
+        cutFrames: [],
+        order: "reverse",
+        speed: 1,
+        repeat: 1,
+        holdStart: 0,
+        holdEnd: 1,
+        useStepPlacement: true,
+        glidePlacement: true,
+        stepPlacement: { x: 40, y: 20, scale: 1, scaleX: 1, scaleY: 1, rotation: 0, flipX: false },
+      },
+    ],
+    { basePlacement: { x: 10, y: 20, scale: 1, scaleX: 1, scaleY: 1, rotation: 0, flipX: false } },
+  );
+
+  // Step 1: [0, 2, 0, 2, 2] (5 frames); Step 2: [1, 0, 0] (3 frames) => 8 frames referencing only 4 unique shot objects.
+  assert.equal(timeline.frameCount, 8);
+  assert.equal(timeline.uniqueShotCount, 4);
+  assert.equal(timeline.shots[0], timeline.shots[2]);
+  assert.equal(timeline.shots[1], timeline.shots[4]);
+  assert.deepEqual(timeline.chainFrames, [
+    ["s1", 0], ["s1", 2], ["s1", 0], ["s1", 2], ["s1", 2],
+    ["s2", 1], ["s2", 0], ["s2", 0],
+  ]);
+  assert.deepEqual(timeline.notices, ["n1", "n2"]);
+  assert.deepEqual(timeline.bounds, { left: -2, top: -4, right: 2, bottom: -1 });
+
+  // Glide interpolates X smoothly across Step 2's 3 frames (10 -> 25 -> 40).
+  assert.equal(timeline.framePlacements[4].x, 10);
+  assert.equal(timeline.framePlacements[5].x, 10);
+  assert.equal(timeline.framePlacements[6].x, 25);
+  assert.equal(timeline.framePlacements[7].x, 40);
+
+  // Timeline flow modes: loop, hold, pingpong, hide, and startDelay.
+  const hideLayer = {
+    id: 1,
+    shots: timeline.shots.slice(0, 3),
+    bounds: timeline.bounds,
+    x: 10,
+    y: 10,
+    scale: 1,
+    startDelay: 2,
+    endMode: "hide",
+  };
+  assert.deepEqual(resolveLayerShotState(hideLayer, 1), { visible: false, shotIndex: -1 });
+  assert.deepEqual(resolveLayerShotState(hideLayer, 2), { visible: true, shotIndex: 0 });
+  assert.deepEqual(resolveLayerShotState(hideLayer, 4), { visible: true, shotIndex: 2 });
+  assert.deepEqual(resolveLayerShotState(hideLayer, 5), { visible: false, shotIndex: -1 });
+
+  const holdLayer = { ...hideLayer, endMode: "hold" };
+  assert.deepEqual(resolveLayerShotState(holdLayer, 0), { visible: true, shotIndex: 0 });
+  assert.deepEqual(resolveLayerShotState(holdLayer, 9), { visible: true, shotIndex: 2 });
+
+  const bounceLayer = { ...hideLayer, startDelay: 0, endMode: "pingpong" }; // 3 shots -> period 4: 0,1,2,1
+  assert.deepEqual(
+    [0, 1, 2, 3, 4].map(f => resolveLayerShotState(bounceLayer, f).shotIndex),
+    [0, 1, 2, 1, 0],
+  );
+
+  // computeTimelineSceneFrameCount spans delayed one-shot layers while preserving looping LCM cycles.
+  assert.equal(
+    computeTimelineSceneFrameCount([
+      { shots: new Array(4), endMode: "loop", startDelay: 0, paused: false },
+      { shots: new Array(5), endMode: "hide", startDelay: 2, paused: false }, // span 7 -> rounds up to 8 (multiple of 4)
+    ]),
+    8,
+  );
+
+  // Auto bounds and compositing honor framePlacements and hide invisible frames.
+  const travelLayer = {
+    id: 7,
+    shots: timeline.shots,
+    bounds: timeline.bounds,
+    x: 10,
+    y: 20,
+    scale: 1,
+    framePlacements: timeline.framePlacements,
+    endMode: "loop",
+    startDelay: 0,
+  };
+  const autoBounds = computeAutoSceneBounds([travelLayer]);
+  assert.ok(autoBounds.width >= 34, `Expected travel width >= 34, got ${autoBounds.width}`);
+  const hiddenComp = compositeSceneFrame({
+    width: 32,
+    height: 32,
+    background: "transparent",
+    layers: [hideLayer],
+    frameIndex: 5,
+  });
+  assert.equal(hiddenComp.hitBoxes.length, 0);
 });

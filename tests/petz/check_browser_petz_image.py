@@ -479,7 +479,58 @@ def run_check(out_dir: Path | None = None) -> None:
                     page.locator('#paired-unlink').click()
                     page.wait_for_function("() => document.getElementById('paired-picker').hidden && !document.getElementById('download').disabled", timeout=20000)
 
-                    # Verify Export pose JSON downloads a full pose preset and Import pose JSON restores it cleanly.
+                    # Verify multi-step GIF chains: add a second step with different action, repeat and end hold,
+                    # confirm total frame count expands, round-trip via Export/Import pose JSON, and export chained GIF.
+                    page.locator('#background').select_option('transparent')
+                    page.locator('#pet-list .pet-remove').nth(1).click()
+                    page.wait_for_function(
+                        "() => document.querySelectorAll('#pet-list li').length === 1 && !document.getElementById('download').disabled",
+                        timeout=20000,
+                    )
+                    page.locator('input[name="clipMode"][value="preset"]').check()
+                    page.locator('#preset').select_option('sit')
+                    page.wait_for_function(
+                        "() => !document.getElementById('download').disabled && !document.getElementById('dimensions').textContent.includes('Updating')",
+                        timeout=20000,
+                    )
+                    step1_frames = page.evaluate("""() => {
+                        const m = document.getElementById('dimensions').textContent.match(/(\\d+)\\s+frames/);
+                        return m ? Number(m[1]) : 0;
+                    }""")
+                    assert step1_frames >= 1, step1_frames
+                    page.locator('#chain-add-step').click()
+                    page.wait_for_function(
+                        "() => document.querySelectorAll('#chain-step-list li').length === 2 && !document.getElementById('download').disabled && !document.getElementById('dimensions').textContent.includes('Updating')",
+                        timeout=25000,
+                    )
+                    page.locator('#preset').select_option('walk')
+                    page.wait_for_function(
+                        "() => !document.getElementById('download').disabled && !document.getElementById('dimensions').textContent.includes('Updating')",
+                        timeout=25000,
+                    )
+                    page.locator('#chain-settings summary').click()
+                    page.locator('#step-repeat').fill('2')
+                    page.locator('#step-repeat').dispatch_event('change')
+                    page.locator('#step-hold-end').fill('5')
+                    page.locator('#step-hold-end').dispatch_event('change')
+                    chained_frames = page.evaluate("""() => {
+                        const m = document.getElementById('dimensions').textContent.match(/(\\d+)\\s+frames/);
+                        return m ? Number(m[1]) : 0;
+                    }""")
+                    assert chained_frames > step1_frames + 20, (step1_frames, chained_frames)
+                    assert 'Step ' in page.locator('#frame-counter').inner_text()
+
+                    page.locator('input[name="format"][value="gif"]').check()
+                    with page.expect_download(timeout=30000) as dl_chain_gif:
+                        page.locator('#download').click()
+                    chain_gif_dl = dl_chain_gif.value
+                    assert '-chain-2steps.gif' in chain_gif_dl.suggested_filename, chain_gif_dl.suggested_filename
+                    chain_gif_path = root / chain_gif_dl.suggested_filename
+                    chain_gif_dl.save_as(str(chain_gif_path))
+                    _, _, encoded_chain_frames = count_gif_frames(chain_gif_path.read_bytes())
+                    assert encoded_chain_frames == chained_frames, (encoded_chain_frames, chained_frames)
+
+                    # Verify Export pose JSON downloads a full multi-step chain preset and Import pose JSON restores all steps.
                     with page.expect_download(timeout=20000) as dl_pose:
                         page.locator('#export-pose-json').click()
                     pose_dl = dl_pose.value
@@ -487,12 +538,19 @@ def run_check(out_dir: Path | None = None) -> None:
                     pose_path = root / pose_dl.suggested_filename
                     pose_dl.save_as(str(pose_path))
                     pose_text = pose_path.read_text(encoding='utf-8')
-                    assert '"reframed.image-maker.pose.v1"' in pose_text, pose_text[:120]
+                    assert '"reframed.image-maker.pose.v1"' in pose_text and '"chain"' in pose_text, pose_text[:180]
+                    page.locator('#chain-clear').click()
+                    page.wait_for_function("() => document.getElementById('chain-step-list').hidden && !document.getElementById('download').disabled", timeout=20000)
                     page.locator('#view').select_option('back')
                     page.wait_for_function("() => !document.getElementById('download').disabled", timeout=20000)
                     page.locator('#import-pose-json').set_input_files(str(pose_path))
                     page.wait_for_function(
-                        "() => document.getElementById('pose-json-status').textContent.includes('Loaded ') && !document.getElementById('download').disabled",
+                        "() => document.getElementById('pose-json-status').textContent.includes('Loaded ') && document.querySelectorAll('#chain-step-list li').length === 2 && !document.getElementById('download').disabled && !document.getElementById('dimensions').textContent.includes('Updating')",
+                        timeout=30000,
+                    )
+                    page.locator('#duplicate-pet').click()
+                    page.wait_for_function(
+                        "() => document.querySelectorAll('#pet-list li').length === 2 && document.querySelectorAll('#chain-step-list li').length === 2 && !document.getElementById('download').disabled && !document.getElementById('dimensions').textContent.includes('Updating')",
                         timeout=30000,
                     )
 

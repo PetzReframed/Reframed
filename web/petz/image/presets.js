@@ -6,6 +6,9 @@ export const IMAGE_LIMITS = Object.freeze({
   maxSide: 8192,
   maxScaledSide: 16384,
   maxOutputPixels: 67_108_864,
+  maxGifTotalPixels: 480_000_000,
+  maxPetChainShotBytes: 192 * 1024 * 1024,
+  maxSceneShotBytes: 512 * 1024 * 1024,
   maxPngBytes: 288 * 1024 * 1024,
   maxBackgroundSide: 8192,
   maxBackgroundBytes: 64 * 1024 * 1024,
@@ -13,6 +16,11 @@ export const IMAGE_LIMITS = Object.freeze({
   maxJxlSide: 4096,
   maxJxlPixels: 4_194_304,
   maxPets: 200,
+  maxChainSteps: 64,
+  maxChainFrames: 1800,
+  maxStepRepeat: 20,
+  maxStepHold: 180,
+  maxChainStartDelay: 600,
   minPetScale: 0.1,
   maxPetScale: 6,
   pixelBudget: 128_000_000,
@@ -712,5 +720,276 @@ export function filterShotsByCutFrames(fullRender, rawCutFrames = []) {
     },
     cutFrames,
     keptFrameIndices,
+  };
+}
+
+export const STEP_ORDER_MODES = Object.freeze(["forward", "reverse", "pingpong"]);
+export const STEP_SPEED_VALUES = Object.freeze([0.25, 0.5, 1, 1.5, 2, 3]);
+export const CHAIN_END_MODES = Object.freeze(["loop", "hold", "pingpong", "hide"]);
+
+function wrapPlacementDegrees(degrees) {
+  const n = Number(degrees) || 0;
+  if (!Number.isFinite(n)) return 0;
+  let wrapped = (((n + 180) % 360) + 360) % 360 - 180;
+  if (wrapped === -180 && n > 0) wrapped = 180;
+  return Object.is(wrapped, -0) ? 0 : wrapped;
+}
+
+function normalizeStepPlacement(placement, fallback = null) {
+  const src = placement && typeof placement === "object" ? placement : (fallback ?? {});
+  const baseScale = Number.isFinite(Number(src.scale))
+    ? Math.max(IMAGE_LIMITS.minPetScale, Math.min(IMAGE_LIMITS.maxPetScale, Number(src.scale)))
+    : 1;
+  const scaleX = Number.isFinite(Number(src.scaleX))
+    ? Math.max(IMAGE_LIMITS.minPetScale, Math.min(IMAGE_LIMITS.maxPetScale, Number(src.scaleX)))
+    : baseScale;
+  const scaleY = Number.isFinite(Number(src.scaleY))
+    ? Math.max(IMAGE_LIMITS.minPetScale, Math.min(IMAGE_LIMITS.maxPetScale, Number(src.scaleY)))
+    : baseScale;
+  return {
+    x: Math.round(Number(src.x) || 0),
+    y: Math.round(Number(src.y) || 0),
+    scale: (scaleX + scaleY) / 2,
+    scaleX,
+    scaleY,
+    rotation: wrapPlacementDegrees(src.rotation ?? 0),
+    flipX: Boolean(src.flipX),
+  };
+}
+
+export function effectiveMaxGifFrames(outWidth, outHeight, maxChainFrames = IMAGE_LIMITS.maxChainFrames) {
+  const w = Math.max(1, Math.round(Number(outWidth) || 1));
+  const h = Math.max(1, Math.round(Number(outHeight) || 1));
+  const byStream = Math.max(1, Math.floor(IMAGE_LIMITS.maxGifTotalPixels / (w * h)));
+  return Math.max(1, Math.min(Math.trunc(maxChainFrames), byStream));
+}
+
+// Expand a step's 0-based kept shot indices by playback order, speed multiplier,
+// start hold, repeat count, and end hold while enforcing the remaining chain frame cap.
+export function expandStepFrameIndices(keptIndices, {
+  order = "forward",
+  speed = 1,
+  repeat = 1,
+  holdStart = 0,
+  holdEnd = 0,
+  maxFrames = IMAGE_LIMITS.maxChainFrames,
+} = {}) {
+  const base = Array.isArray(keptIndices)
+    ? keptIndices.filter(idx => Number.isInteger(idx) && idx >= 0)
+    : [];
+  if (!base.length) return { indices: [], truncated: false };
+  const cap = Math.max(1, Math.trunc(Number(maxFrames) || IMAGE_LIMITS.maxChainFrames));
+
+  let ordered;
+  if (order === "reverse") {
+    ordered = [...base].reverse();
+  } else if (order === "pingpong") {
+    ordered = base.length <= 2
+      ? [...base]
+      : [...base, ...base.slice(1, -1).reverse()];
+  } else {
+    ordered = [...base];
+  }
+
+  const rawSpeed = Number(speed);
+  const spd = Number.isFinite(rawSpeed) && rawSpeed > 0 ? rawSpeed : 1;
+  let paced;
+  if (Math.abs(spd - 1) < 1e-6) {
+    paced = ordered;
+  } else if (spd < 1) {
+    const mult = Math.max(1, Math.min(4, Math.round(1 / spd)));
+    paced = [];
+    for (const idx of ordered) {
+      for (let m = 0; m < mult; m++) paced.push(idx);
+    }
+  } else {
+    const sampleCount = Math.max(1, Math.round(ordered.length / spd));
+    paced = [];
+    for (let i = 0; i < sampleCount; i++) {
+      paced.push(ordered[Math.min(ordered.length - 1, Math.floor(i * spd))]);
+    }
+  }
+
+  const rep = Math.max(1, Math.min(IMAGE_LIMITS.maxStepRepeat, Math.trunc(Number(repeat) || 1)));
+  const hStart = Math.max(0, Math.min(IMAGE_LIMITS.maxStepHold, Math.trunc(Number(holdStart) || 0)));
+  const hEnd = Math.max(0, Math.min(IMAGE_LIMITS.maxStepHold, Math.trunc(Number(holdEnd) || 0)));
+  const firstIdx = paced[0];
+  const lastIdx = paced[paced.length - 1];
+
+  const desiredTotal = hStart + paced.length * rep + hEnd;
+  const indices = [];
+  let truncated = false;
+
+  const pushIdx = idx => {
+    if (indices.length >= cap) {
+      truncated = true;
+      return false;
+    }
+    indices.push(idx);
+    return true;
+  };
+
+  for (let i = 0; i < hStart; i++) {
+    if (!pushIdx(firstIdx)) break;
+  }
+  if (!truncated) {
+    outer: for (let r = 0; r < rep; r++) {
+      for (let i = 0; i < paced.length; i++) {
+        if (!pushIdx(paced[i])) break outer;
+      }
+    }
+  }
+  if (!truncated) {
+    for (let i = 0; i < hEnd; i++) {
+      if (!pushIdx(lastIdx)) break;
+    }
+  }
+  if (desiredTotal > indices.length) truncated = true;
+  return { indices, truncated };
+}
+
+// Concatenate one or more rendered steps of a pet's GIF chain into a unified shot timeline,
+// reusing unique shot RGBA references for repeats/holds/ping-pong and computing optional
+// per-step placement overrides and smooth glide trajectories.
+export function assembleChainTimeline(steps, {
+  basePlacement = null,
+  maxFrames = IMAGE_LIMITS.maxChainFrames,
+} = {}) {
+  const validSteps = Array.isArray(steps) ? steps.slice(0, IMAGE_LIMITS.maxChainSteps) : [];
+  const cap = Math.max(1, Math.trunc(Number(maxFrames) || IMAGE_LIMITS.maxChainFrames));
+  const defaultPl = normalizeStepPlacement(basePlacement);
+  const shots = [];
+  const framePlacements = [];
+  const frameMap = [];
+  const chainFrames = [];
+  const stepRanges = [];
+  const notices = [];
+  const seenNotices = new Set();
+  const seenUniqueShots = new Set();
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+  let anyCustomPlacement = false;
+  let truncated = Array.isArray(steps) && steps.length > IMAGE_LIMITS.maxChainSteps;
+  let prevEndPlacement = defaultPl;
+
+  for (let stepIndex = 0; stepIndex < validSteps.length; stepIndex++) {
+    const step = validSteps[stepIndex];
+    const fullRender = step?.fullRender;
+    const rawShots = fullRender?.shots ?? [];
+    if (!rawShots.length) continue;
+
+    for (const msg of fullRender.notices ?? []) {
+      if (msg && !seenNotices.has(msg)) {
+        seenNotices.add(msg);
+        notices.push(msg);
+      }
+    }
+    if (fullRender.truncated) truncated = true;
+
+    const filtered = filterShotsByCutFrames(fullRender, step.cutFrames ?? []);
+    const keptIndices = filtered.keptFrameIndices
+      ?? Array.from({ length: rawShots.length }, (_, i) => i);
+
+    const remaining = cap - shots.length;
+    if (remaining <= 0) {
+      truncated = true;
+      stepRanges.push({
+        stepIndex,
+        stepId: step.stepId,
+        startFrame: shots.length,
+        endFrame: shots.length,
+        frameCount: 0,
+        keptCount: keptIndices.length,
+        rawCount: rawShots.length,
+        cutFrames: filtered.cutFrames,
+        truncated: true,
+      });
+      continue;
+    }
+
+    const expanded = expandStepFrameIndices(keptIndices, {
+      order: step.order ?? "forward",
+      speed: step.speed ?? 1,
+      repeat: step.repeat ?? 1,
+      holdStart: step.holdStart ?? 0,
+      holdEnd: step.holdEnd ?? 0,
+      maxFrames: remaining,
+    });
+    if (expanded.truncated) truncated = true;
+
+    const useCustom = Boolean(step.useStepPlacement && step.stepPlacement);
+    if (useCustom) anyCustomPlacement = true;
+    const targetPl = useCustom ? normalizeStepPlacement(step.stepPlacement, defaultPl) : defaultPl;
+    const glide = Boolean(useCustom && step.glidePlacement);
+    const startPl = glide ? prevEndPlacement : targetPl;
+    const deltaAngle = wrapPlacementDegrees(targetPl.rotation - startPl.rotation);
+    const stepLen = expanded.indices.length;
+    const startFrame = shots.length;
+
+    for (let f = 0; f < stepLen; f++) {
+      const rawIdx = expanded.indices[f];
+      const shot = rawShots[rawIdx];
+      shots.push(shot);
+      if (!seenUniqueShots.has(shot)) {
+        seenUniqueShots.add(shot);
+        const ox = shot.origin?.x ?? 0;
+        const oy = shot.origin?.y ?? 0;
+        if (ox < left) left = ox;
+        if (oy < top) top = oy;
+        if (ox + shot.width > right) right = ox + shot.width;
+        if (oy + shot.height > bottom) bottom = oy + shot.height;
+      }
+      chainFrames.push([step.stepId, rawIdx]);
+      frameMap.push({
+        stepIndex,
+        stepId: step.stepId,
+        stepLocalFrame: f,
+        rawShotIndex: rawIdx,
+        rawFrame1: rawIdx + 1,
+      });
+      const t = !glide || stepLen <= 1 ? 1 : f / (stepLen - 1);
+      const sx = startPl.scaleX + (targetPl.scaleX - startPl.scaleX) * t;
+      const sy = startPl.scaleY + (targetPl.scaleY - startPl.scaleY) * t;
+      framePlacements.push({
+        x: Math.round(startPl.x + (targetPl.x - startPl.x) * t),
+        y: Math.round(startPl.y + (targetPl.y - startPl.y) * t),
+        scale: (sx + sy) / 2,
+        scaleX: sx,
+        scaleY: sy,
+        rotation: wrapPlacementDegrees(startPl.rotation + deltaAngle * t),
+        flipX: targetPl.flipX,
+      });
+    }
+
+    prevEndPlacement = targetPl;
+    stepRanges.push({
+      stepIndex,
+      stepId: step.stepId,
+      startFrame,
+      endFrame: shots.length,
+      frameCount: stepLen,
+      keptCount: keptIndices.length,
+      rawCount: rawShots.length,
+      cutFrames: filtered.cutFrames,
+      truncated: expanded.truncated,
+    });
+  }
+
+  if (!shots.length) return null;
+  const bounds = Number.isFinite(left)
+    ? { left, top, right, bottom }
+    : { left: 0, top: 0, right: 1, bottom: 1 };
+  return {
+    shots,
+    uniqueShotCount: seenUniqueShots.size,
+    framePlacements: anyCustomPlacement ? framePlacements : null,
+    frameMap,
+    chainFrames,
+    stepRanges,
+    bounds,
+    width: Math.max(1, bounds.right - bounds.left),
+    height: Math.max(1, bounds.bottom - bounds.top),
+    frameCount: shots.length,
+    truncated,
+    notices,
   };
 }
