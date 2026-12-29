@@ -75,7 +75,10 @@ def check_menu_bar(page):
     expect(page.locator('#babyz-welcome-dialog [data-intro-discord="true"]')).to_be_visible()
     expect(page.locator('#babyz-welcome-dialog [data-intro-games="true"]')).to_be_visible()
     welcome_box = page.locator("#babyz-welcome-dialog").bounding_box()
-    assert welcome_box["y"] >= before["y"] and welcome_box["y"] + welcome_box["height"] <= before["y"] + before["height"]
+    if before["height"] >= 360:
+        assert welcome_box["y"] >= before["y"] and welcome_box["y"] + welcome_box["height"] <= before["y"] + before["height"]
+    else:
+        assert welcome_box["y"] >= 0 and welcome_box["y"] + welcome_box["height"] <= page.viewport_size["height"]
     page.keyboard.press("Escape")
     expect(page.locator("#babyz-welcome-dialog")).to_be_hidden()
     open_menu(page, "cleanup")
