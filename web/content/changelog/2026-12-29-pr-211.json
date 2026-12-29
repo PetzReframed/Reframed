@@ -5,6 +5,10 @@
       "message": "Babyz Reframed now lets you send your last baby at home or choose Send All to Grandma's in Grandma's House so you can explore, arrange toys, adopt or back up an empty house."
     },
     {
+      "type": "tweak",
+      "message": "Babyz Reframed on-screen tips and button labels now float inside the bottom of the room frame using Petz Reframed's clear white-on-dark outlined lettering instead of the opaque lower strip, staying clear of the corner button bar."
+    },
+    {
       "type": "fix",
       "message": "Babyz Reframed now keeps the Welcome window and classic dialogs inside the room frame, stops dialog buttons from shifting on hover, removes the empty strip below the room, and restores dragging the corner button bar across all four screen corners."
     }

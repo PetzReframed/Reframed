@@ -16,6 +16,7 @@
 // Oberon::InitOberon starts in the room the game was left in, which KillOberon keeps under "Oberon's Area"
 // (VA 0x5f2136, 0x5f2885). The page keeps the room the player arrives in under babyz:area and starts there, or in
 // the room the preparer names as the original's first (data-first-room, tools/babyz/house_browser.py).
+import {browserRoomTipTextCss} from "../shared/browser-name-tags.js";
 import {BABYZ_AREA_KEY, BABYZ_BAR_KEY, BABYZ_BUBBLES_OFF_KEY, BABYZ_TIPS_KEY, HOUSE_BABY_KEY, HOUSE_PLAYMATES_KEY, houseBabies, houseBaby} from "./storage.mjs";
 
 export function inside([left, top, right, bottom], [x, y]) {
@@ -392,12 +393,6 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     banner.hidden = !text;
     if (!text || label.textContent === text) return;
     label.textContent = text;
-    // Preserve the decorative end caps even when the browser uses a wider fallback font.
-    label.removeAttribute("textLength");
-    if (label.getComputedTextLength?.() > width - 114) {
-      label.setAttribute("lengthAdjust", "spacingAndGlyphs");
-      label.setAttribute("textLength", String(width - 114));
-    }
   }
   function clearAdvice() {
     if (adviceTimer == null) return;
@@ -707,6 +702,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
           }
         }
       });
+      rules.push(`#house-banner-label { ${browserRoomTipTextCss()} }`);
       const sheet = new StyleSheet();
       sheet.replaceSync(rules.join("\n"));
       doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];

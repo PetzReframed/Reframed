@@ -572,17 +572,14 @@ test("Clean Up Toyz asks for the current room and refreshes shelves only after t
   assert.equal(status.textContent, "");
 });
 
-test("timed tips skip unavailable controls, let focus speak first and fit the middle of the strip", () => {
+test("timed tips skip unavailable controls and let focus speak first", () => {
   const tips = [{text: "Feed", chance: 3, ticks: 200}, {text: "Talk", needs: "babyz-mic-button", chance: 1, ticks: 200},
                 {text: "Hold", chance: 1, ticks: 200}];
   const {banner, label, controls, navButton, tick, delays} = housePage([], {tips});
-  label.getComputedTextLength = () => label.textContent === "Hold" ? 1500 : 100;
   tick();
   assert.equal(banner.hidden, false);
   assert.equal(label.textContent, "Hold");
-  assert.equal(label.getAttribute("textLength"), "910");
   controls.fire("focusin", {target: navButton});
-  assert.equal(label.getAttribute("textLength"), null);
   tick();
   assert.equal(label.textContent, "House Navigation");
   controls.fire("focusout", {target: navButton});
@@ -823,6 +820,7 @@ test("constructed stylesheets place the corner bar across all four corners witho
   for (const corner of ["TL", "TR", "LL", "LR"]) {
     assert.match(css, new RegExp(`#house-controls\\[data-corner="${corner}"\\] \\[data-bar-slot="0"\\]`));
   }
+  assert.match(css, /#house-banner-label \{[^}]*color:#fff;-webkit-text-stroke:2px #1c1c1c/);
   assert.equal(bar.getAttribute("data-bar-slot"), "0");
   assert.equal(bar.getAttribute("data-nursery-style"), null);
   assert.equal(bar.getAttribute("style"), null);

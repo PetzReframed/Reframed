@@ -220,6 +220,16 @@ dialog.nd-window :is(.house-dialog-footer, .house-button-row, .house-inline-acti
 #babyz-certificate .adoption-paper { margin-bottom:8px;
   box-shadow:inset 1px 1px #808080, inset -1px -1px #fff, inset 2px 2px #404040, inset -2px -2px #d4d0c8; padding:2px }
 #babyz-welcome-logo { image-rendering:pixelated }
+#house-banner { position:absolute; left:12px; right:12px; bottom:8px; z-index:998;
+  display:flex; justify-content:center; align-items:flex-end; pointer-events:none; text-align:center }
+#house-banner[hidden] { display:none }
+#house-controls[data-corner=LL] #house-banner { left:calc(24.2% + 10px) }
+#house-controls[data-corner=LR] #house-banner { right:calc(24.2% + 10px) }
+#house-banner-label { max-width:100%; font:700 clamp(12px,1.45vw,15px)/1.3 Tahoma,"Microsoft Sans Serif",Arial,sans-serif;
+  color:#fff; -webkit-text-stroke:2px #1c1c1c; paint-order:stroke fill;
+  text-shadow:-1.5px -1.5px 0 #1c1c1c,0 -1.5px 0 #1c1c1c,1.5px -1.5px 0 #1c1c1c,-1.5px 0 0 #1c1c1c,1.5px 0 0 #1c1c1c,
+    -1.5px 1.5px 0 #1c1c1c,0 1.5px 0 #1c1c1c,1.5px 1.5px 0 #1c1c1c,0 2px 3px rgba(0,0,0,.45);
+  overflow-wrap:break-word; text-wrap:balance }
 .babyz-classic-menu { background:#d4d0c8 !important; color:#000 !important; border:0 !important; padding:3px !important;
   box-shadow:inset -1px -1px #404040, inset 1px 1px #d4d0c8, inset -2px -2px #808080, inset 2px 2px #fff, 2px 2px 3px #0005 !important }
 .babyz-classic-menu button { color:#000 !important; cursor:default !important }
@@ -452,18 +462,10 @@ def support_hand(game_dir: Path) -> str:
 
 
 def house_banner(library: PeFile, colors: list[str], width: int, height: int, *, voice: bool) -> str:
-    # BannerSprite::set_draw_position and draw_font_bar (0x64b995, 0x64c2f4) put the caps at the bottom
-    # corners of the shell. Only the plain middle needs to fill the space between them.
-    frames = frames_of(library, "FONTBAR")
-    left, middle, right = [frames[named_frame(frames, "FONTBAR", name)] for name in ("Left", "Middle", "Right")]
-    h = left["height"]
-    style = placed((0, height - h, width, height), (0, 0, width, height))
-
-    def piece(frame, x, w):
-        return (f'<image x="{x}" y="{h - frame["height"]}" width="{w}" height="{frame["height"]}" '
-                f'preserveAspectRatio="none" href="{frame_source(frame, colors)}"/>')
-
-    start, end = left["width"], width - right["width"]
+    # Floating room tips inside the bottom of the room frame use the shared Reframed white
+    # lettering and dark outline (web/shared/browser-name-tags.js) instead of the opaque FONTBAR strip,
+    # staying clear of the corner button bar when it rests in LL or LR.
+    _ = (colors, width, height)
     cycle = banner_tips(library)
     if not voice:
         cycle = [tip for tip in cycle if tip["needs"] not in {"babyz-say-word", "babyz-mic-button"}]
@@ -473,13 +475,8 @@ def house_banner(library: PeFile, colors: list[str], width: int, height: int, *,
         lines = library.get("TXT", "BEVENT_GLOBAL").decode("cp1252").splitlines()
         events = [banner_row(line, "BEVENT_GLOBAL") for line in lines[:4]]
     messages = escape(json.dumps(events, separators=(",", ":")))
-    return (f'<div data-tips="{tips}" data-events="{messages}" id="house-banner" hidden aria-hidden="true" '
-            f'style="position:absolute;pointer-events:none;'
-            f'z-index:998;{style}"><svg viewBox="0 0 {width} {h}" width="100%" height="100%">'
-            f'{piece(left, 0, start)}{piece(middle, start, end - start)}{piece(right, end, width - end)}'
-            f'<text id="house-banner-label" x="50%" y="{h - middle["height"] / 2}" text-anchor="middle" '
-            f'dominant-baseline="central" font-family="Arial, sans-serif" font-size="16" fill="black"></text>'
-            '</svg></div>')
+    return (f'<div data-tips="{tips}" data-events="{messages}" id="house-banner" hidden aria-hidden="true">'
+            '<span id="house-banner-label"></span></div>')
 
 
 def house_controls(game_dir: Path, colors: list[str], width: int, height: int, language: str,

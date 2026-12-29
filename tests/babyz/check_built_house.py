@@ -102,6 +102,17 @@ def check_menu_bar(page):
     page.keyboard.press("ArrowLeft")
     page.keyboard.press("ArrowDown")
     assert corner_bar.bounding_box() == ll_box
+    grip.focus()
+    room.locator("#house-nav-button").focus()
+    banner_el = page.locator("#house-banner")
+    expect(banner_el).to_be_visible()
+    expect(page.locator("#house-banner-label")).to_have_text("House Navigation")
+    expect(page.locator("#house-banner-label")).to_have_css("color", "rgb(255, 255, 255)")
+    banner_box = banner_el.bounding_box()
+    assert banner_box["x"] >= before["x"] and banner_box["x"] + banner_box["width"] <= before["x"] + before["width"]
+    assert banner_box["y"] >= before["y"] and banner_box["y"] + banner_box["height"] <= before["y"] + before["height"]
+    if before["width"] >= 600:
+        assert banner_box["x"] >= ll_box["x"] + ll_box["width"]
     page.locator("#house-web-button").click()
     expect(page.locator('#house-web-games a[href="/games/"]')).to_be_visible()
     page.keyboard.press("Escape")
