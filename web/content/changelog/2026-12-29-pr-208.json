@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Image Maker and Petz Player now keep paired action buttons and file pickers (including Export pose JSON and Import pose JSON...) at matching width and height on phones and desktops, with touch-friendly mobile controls, stable tabular frame counters, and no mobile viewport zoom on dropdowns or inputs."
+    }
+  ]
+}
