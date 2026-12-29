@@ -2744,7 +2744,7 @@ function syncControlsFromActivePet() {
   document.querySelector('input[name="clipMode"][value="preset"]').disabled = !hasPresets;
   const pairedRadio = document.querySelector('input[name="clipMode"][value="paired"]');
   pairedRadio.disabled = !canPair;
-  pairedRadio.title = canPair ? "" : "2-pet linked animations are available for Petz dogs and cats.";
+  pairedRadio.title = canPair ? "" : "Linked animations are available for Petz dogs and cats.";
   document.querySelector(`input[name="clipMode"][value="${mode}"]`).checked = true;
   presetPicker.hidden = mode !== "preset";
   pairedPicker.hidden = mode !== "paired";

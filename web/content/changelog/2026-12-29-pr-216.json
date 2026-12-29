@@ -2,7 +2,7 @@
   "changes": [
     {
       "type": "fix",
-      "message": "Image Maker 2-pet link animations now follow Petz 5 interaction rules: Lick noses and Sniff & greet play as two-turn exchanges where one pet acts while its partner receives and the partner then responds in turn, social leans keep paws planted on the ground, and Cat fight, Fight / Wrestle and Play nip & takedown align both pets' headings and contact positions."
+      "message": "Image Maker's Linked animation mode (renamed from 2-pet link) now follows Petz 5 interaction rules: Lick noses and Sniff & greet play as two-turn exchanges where one pet acts while its partner receives and the partner then responds in turn, social leans keep paws planted on the ground, and Cat fight, Fight / Wrestle and Play nip & takedown align both pets' headings and contact positions."
     }
   ]
 }
