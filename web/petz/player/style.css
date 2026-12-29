@@ -11,12 +11,17 @@ h2 span, #hint, footer, #photo-status { font-size: 13px; font-weight: normal; co
 label, button, summary { cursor: pointer; }
 input[type=file] { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
 :focus-visible, label:has(input[type=file]:focus-visible) { outline: 2px dotted #000; outline-offset: 2px; }
-#drop { display: grid; gap: 9px; justify-items: center; text-align: center; background: #fff; padding: 1.2rem .85rem; border: 1px solid #7f9db9; outline: 1px dashed #a4bad3; outline-offset: -6px; }
+button, .button, #filename { position: relative; display: inline-flex; align-items: center; justify-content: center; margin: 0; padding: 5px 14px; min-width: 90px; min-height: 30px; border: 1px solid #003c74; box-shadow: inset 1px 1px white, inset -1px -1px #ccc5b2; border-radius: 4px; background: var(--button-face); font: inherit; line-height: 1.25; color: #111; text-align: center; text-decoration: none; user-select: none; appearance: none; -webkit-appearance: none; }
+button:hover:enabled, .button:hover, #drop:hover #filename { box-shadow: inset 0 0 0 2px #ffc75f; }
+button:active:enabled, .button:active { background: #d8d6c9; box-shadow: inset 1px 1px 2px #777; }
+button:disabled, fieldset:disabled .button, .button:has(input:disabled) { border-color: #aca899; background: #f3f2ed; color: #747263; cursor: default; pointer-events: none; }
+#drop { position: relative; display: grid; gap: 9px; justify-items: center; text-align: center; background: #fff; padding: 1.2rem .85rem; border: 1px solid #7f9db9; outline: 1px dashed #a4bad3; outline-offset: -6px; }
 #drop span { font-size: 13px; color: #404040; }
 #drop:hover, #drop.over, #drop:focus-within { background: #edf5ff; outline-color: #0359dc; }
+#filename { overflow-wrap: anywhere; max-width: 100%; box-shadow: inset 0 0 0 2px #98c2f5; }
 fieldset { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 13px 0; padding: 6px 10px 10px; border: 1px solid #b8b4a3; border-radius: 5px; box-shadow: 0 1px white; }
 legend { margin: 0; padding: 0 4px; }
-fieldset label { display: inline-flex; align-items: center; gap: 4px; }
+fieldset label:not(.button) { display: inline-flex; align-items: center; gap: 4px; }
 fieldset input { margin: 0; accent-color: #29960c; }
 #size { column-gap: 8px; }
 #toys { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); column-gap: 8px; }
@@ -25,14 +30,15 @@ fieldset input { margin: 0; accent-color: #29960c; }
 #hex summary { padding: 7px 10px; font-weight: bold; background: linear-gradient(white,#dbe8fb); }
 #hex[open] summary { margin: 0 -10px 10px; border-bottom: 1px solid #b8b4a3; }
 #hex summary span { font-weight: normal; margin-left: 6px; }
-#hex .file { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; margin-bottom: 6px; }
+#hex .file { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; margin-bottom: 6px; }
 #hex .file span, #notice, #status { overflow-wrap: anywhere; }
 #hex .file span { max-height: 5.8em; overflow: auto; }
-#hex .file button { min-width: 28px; padding: 2px; font-size: 16px; }
+#hex .file .button { min-width: 84px; min-height: 28px; padding: 4px 10px; font-size: 12px; white-space: nowrap; }
+#hex .file button { min-width: 28px; min-height: 28px; padding: 2px; font-size: 16px; }
 .texture-chips { display: flex; flex-wrap: wrap; gap: 4px; max-height: 84px; overflow-y: auto; margin: 2px 0 6px; }
 .texture-chip { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; padding: 1px 5px; border: 1px solid #6b91c9; border-radius: 3px; background: #e8f1fd; color: #00358f; font-size: 11px; }
 .texture-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 170px; }
-.texture-chip button { min-width: 0; padding: 0 2px; border: 0; box-shadow: none; background: transparent; color: #00358f; font-size: 13px; line-height: 1; }
+.texture-chip button { min-width: 18px; min-height: 18px; padding: 0 2px; border: 0; box-shadow: none; background: transparent; color: #00358f; font-size: 13px; line-height: 1; }
 .texture-chip button:hover:enabled { box-shadow: none; color: #91250e; }
 #hex > label { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
 #hex input { margin: 0; accent-color: #29960c; }
@@ -42,8 +48,9 @@ fieldset input { margin: 0; accent-color: #29960c; }
 fieldset select, fieldset input[type=text], #linkUrl { width: 100%; min-width: 0; padding: 4px; background: white; border: 1px solid #7f9db9; font: inherit; color: inherit; }
 fieldset input[type=color] { width: 44px; height: 26px; padding: 1px; cursor: pointer; }
 #design .colors, #wallpaper, #color { grid-column: 2; }
-#design .colors:not([hidden]), #picture:not([hidden]) { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
+#design .colors:not([hidden]), #picture:not([hidden]) { display: flex; align-items: stretch; flex-wrap: wrap; gap: 6px 10px; }
 #picture, #photo-status, #linkUrl, #linkHint, #design label:has(#showPause) { grid-column: 1 / -1; }
+#picture .button, #picture button { flex: 1 1 130px; min-width: 0; }
 #linkUrl[aria-invalid=true] { border-color: #91250e; }
 #linkHint, #exportLinkError { font-size: 13px; }
 #exportLinkError { margin-top: 6px; }
@@ -61,11 +68,6 @@ fieldset input[type=color] { width: 44px; height: 26px; padding: 1px; cursor: po
   #lettering > label { grid-column: 1 / -1; min-height: 0; }
 }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-button, .button, #filename { padding: 5px 14px; min-width: 90px; border: 1px solid #003c74; box-shadow: inset 1px 1px white, inset -1px -1px #ccc5b2; border-radius: 4px; background: var(--button-face); font: inherit; color: #111; text-align: center; }
-#filename { overflow-wrap: anywhere; max-width: 100%; box-shadow: inset 0 0 0 2px #98c2f5; }
-button:hover:enabled, .button:hover, #drop:hover #filename { box-shadow: inset 0 0 0 2px #ffc75f; }
-button:active:enabled, .button:active { background: #d8d6c9; box-shadow: inset 1px 1px 2px #777; }
-button:disabled { border-color: #aca899; background: #f3f2ed; color: #747263; cursor: default; }
 #hint { padding-left: 1.3rem; margin-bottom: 0; }
 #hint, #notice { margin-top: 8px; }
 #notice, .error { color: #91250e; }
@@ -96,6 +98,13 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 
   .workspace { grid-template-columns: minmax(0,1fr); gap: 12px; padding: 12px; }
   .export { margin-inline: 12px; }
   main { min-height: 0; }
-  button, .button, #filename { padding-block: 8px; }
-  fieldset label { min-height: 32px; }
+  button, .button, #filename { min-height: 36px; padding-block: 7px; }
+  #hex .file .button { min-height: 34px; padding: 6px 12px; font-size: 13px; }
+  #hex .file button { min-width: 34px; min-height: 34px; }
+  .texture-chip button { min-width: 24px; min-height: 24px; }
+  .export .row { align-items: stretch; }
+  .export .row button { flex: 1 1 180px; min-height: 38px; }
+  fieldset label:not(.button), #hex > label { min-height: 32px; }
+  fieldset select, fieldset input[type=text], #linkUrl, textarea { min-height: 34px; padding: 5px 8px; font-size: 16px; }
+  fieldset input[type=color] { width: 44px; height: 34px; }
 }

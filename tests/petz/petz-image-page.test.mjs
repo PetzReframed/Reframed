@@ -170,6 +170,19 @@ test("Image Maker and Petz Player dock controls to the left edge of the browser 
   assert.match(css, /#canvas\s*\{[^}]*max-width:\s*100%;[^}]*height:\s*auto;/);
 });
 
+test("Image Maker and Petz Player unify button and file-label box sizing across desktop and phone viewports", () => {
+  const xpCss = read("shared/xp-window.css");
+  const playerCss = read("petz/player/style.css");
+  assert.match(xpCss, /text-size-adjust:\s*100%/);
+  for (const sheet of [css, playerCss]) {
+    assert.match(sheet, /button,\s*\.button,\s*#filename\s*\{[^}]*display:\s*inline-flex;[^}]*align-items:\s*center;[^}]*justify-content:\s*center;/);
+    assert.match(sheet, /fieldset\s+label:not\(\.button\)/);
+    assert.doesNotMatch(sheet, /fieldset\s+label\s*[,{]/);
+    assert.match(sheet, /@media\s*\(max-width:\s*680px\)[\s\S]*font-size:\s*16px/);
+  }
+  assert.match(css, /\.pose-json-actions\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+});
+
 test("Image Maker and Petz Player carry full Open Graph and Twitter Card link-preview metadata", () => {
   for (const [file, title, image] of [
     ["petz/image/index.html", "Image Maker", "/petz/image/icon-512.png"],
