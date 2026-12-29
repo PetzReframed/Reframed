@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Wild West sandstorms now draw their drifting sand veil, gusts, and blowing sand in front of saloon doors, the Wanted Poster, the water pump and trough, rolling tumbleweeds, toys, and pets instead of clipping behind them."
+    }
+  ]
+}

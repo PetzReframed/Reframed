@@ -4,6 +4,7 @@ import {browserFramePhaseRate} from '../shared/browser-game-speed.js';
 import {BROWSER_FRAME_RATES} from './browser-frame-rate-setting.js';
 import {nativeWasmKernels,nativeMotionInput,nativeMotionScratch} from './native-wasm-kernels.js';
 import {evaluateBallzScenePoseCpu} from './browser-scene-display-list.js';
+import {shadeWeatherRgba} from './native-rare-weather-drawing.js';
 
 // In-between frames. Presentation only: the capture reads back-surface pixels
 // and actor bounds after the native code wrote them; it never writes native
@@ -28,7 +29,7 @@ function createSurfaceState(ownerSize){
   dirtyStart:Infinity,dirtyEnd:0,dirtyStride:0,dirtyLeft:0,dirtyRight:0,
   dirtyRects:new Int32Array(MAX_DIRTY_RECTS*4),dirtyRectCount:0,
   moveX0:Infinity,moveY0:Infinity,moveX1:-Infinity,moveY1:-Infinity,hasMoving:false,
-  privateDepth:false,background:null,
+  privateDepth:false,background:null,weather:null,
  };
 }
 const OwnerWords=Uint16Array,ownerSlice=Uint16Array.prototype.slice;
@@ -489,6 +490,60 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,
   const record=underlays.get(actor);
   return record?.handle===handle&&record.token===surfaces.get(handle)?.background?.token?record:null;
  }
+ function weather(destination,record){
+  const handle=surface.bitmapForSurface(destination);
+  if(!record){
+   const s=surfaces.get(handle);if(s)s.weather=null;
+   return;
+  }
+  if(!active)return;
+  const info=record.info??surface.describeBitmap(handle);
+  let state=surfaces.get(handle);
+  if(!state||state.ownerSize!==info.width*info.height){
+   if(state)releasePixels(state.layers);
+   state=createSurfaceState(info.width*info.height);
+   surfaces.set(handle,state);
+  }
+  state.weather=record;
+ }
+ function unshadedPixelsFor(handle){
+  return active?surfaces.get(handle)?.weather?.pixels??null:null;
+ }
+ function weatherFor(canvas){
+  if(!active)return null;
+  const blit=blits.get(canvas),w=blit&&surfaces.get(blit.source)?.weather;
+  if(!w)return null;
+  const {info,origin,pixels,spec}=w;
+  const fullSpec={...spec,dx:blit.dx+origin.x,dy:blit.dy+origin.y};
+  return {
+   spec:fullSpec,
+   readRgba(x,y,width,height,fallbackRead){
+    if(width<=0||height<=0)return new Uint8ClampedArray(0);
+    const bx0=x-blit.dx,by0=y-blit.dy,bx1=bx0+width,by1=by0+height;
+    const ix0=Math.max(0,bx0),iy0=Math.max(0,by0),ix1=Math.min(info.width,bx1),iy1=Math.min(info.height,by1);
+    let out;
+    if(bx0>=0&&by0>=0&&bx1<=info.width&&by1<=info.height){
+     out=new Uint8ClampedArray(width*height*4);
+    }else{
+     const fb=fallbackRead?.(x,y,width,height);
+     out=fb instanceof Uint8ClampedArray?new Uint8ClampedArray(fb):new Uint8ClampedArray(width*height*4);
+     if(ix0>=ix1||iy0>=iy1)return out;
+    }
+    const span=ix1-ix0,step=info.topDown?info.stride:-info.stride;
+    let srcRow=(info.topDown?iy0:info.height-1-iy0)*info.stride+ix0*3;
+    let dstRow=((iy0-by0)*width+(ix0-bx0))*4;
+    for(let ry=iy0;ry<iy1;ry++,srcRow+=step,dstRow+=width*4){
+     for(let c=0,s=srcRow,d=dstRow;c<span;c++,s+=3,d+=4){
+      out[d]=pixels[s+2];
+      out[d+1]=pixels[s+1];
+      out[d+2]=pixels[s];
+      out[d+3]=255;
+     }
+    }
+    return out;
+   },
+  };
+ }
  function display(canvas,blit){
   if(!blit)return;
   const source=blit.source,dx=blit.x-blit.sourceX,dy=blit.y-blit.sourceY;
@@ -744,12 +799,12 @@ export function createBrowserFrameMotionCapture({surface,wasm=nativeWasmKernels,
   for(const state of surfaces.values()){
    // No display needs the depth map while interpolation is off. The next
    // changed paint starts with zero depth and keeps the actor's logical anchor.
-   state.owner=null;state.background=null;state.dirtyStart=Infinity;state.dirtyEnd=0;state.dirtyRectCount=0;
+   state.owner=null;state.background=null;state.weather=null;state.dirtyStart=Infinity;state.dirtyEnd=0;state.dirtyRectCount=0;
    state.moveX0=Infinity;state.moveY0=Infinity;state.moveX1=-Infinity;state.moveY1=-Infinity;state.hasMoving=false;
    releasePixels(state.layers);state.layers=[];state.deferredPoses.length=0;state.depth=0;
   }
  }
- return {before,get beforeClip(){return active?before:null;},get background(){return active?background:null;},hasBackground,deferPose,backgroundUnder,sprite,after,display,unbind,retireBitmap,take,offset,slide,setActive};
+ return {before,get beforeClip(){return active?before:null;},get background(){return active?background:null;},hasBackground,deferPose,backgroundUnder,weather,weatherFor,unshadedPixelsFor,sprite,after,display,unbind,retireBitmap,take,offset,slide,setActive};
 }
 
 const nativeLayerFilter=Array.prototype.filter;
@@ -850,8 +905,9 @@ function packedMotion(out,width,height,owner,layers,progress,desktop){
 export function composeBrowserFrameMotion(patch,base,t,scratch=null,desktop=false){
  const out=scratch??new Uint8ClampedArray(base);
  if(scratch)scratch.set(base);
- const {width,height,owner,layers}=patch,progress=Math.min(1,Math.max(0,t));
- if(progress>=1)return out;
+ const {width,height,owner,layers,weather}=patch,progress=Math.min(1,Math.max(0,t));
+ const finish=()=>{if(weather)shadeWeatherRgba(out,patch.x,patch.y,width,height,weather,desktop);return out;};
+ if(progress>=1)return finish();
  const background=patch.background;
  if(background)composeBackground(patch,out,progress,patch.x,patch.y,width,height,desktop);
  let firstDepth,secondDepth,movingDepths,lastFront,lastFrontMoves;
@@ -867,7 +923,7 @@ export function composeBrowserFrameMotion(patch,base,t,scratch=null,desktop=fals
  for(let i=1;i<layers.length;i++){
   if(!(layers[i-1].z<layers[i].z)){inPaintOrder=false;break;}
  }
- if(!background&&inPaintOrder&&filter===nativeLayerFilter&&packedMotion(out,width,height,owner,layers,progress,desktop))return out;
+ if(!background&&inPaintOrder&&filter===nativeLayerFilter&&packedMotion(out,width,height,owner,layers,progress,desktop))return finish();
  // Remove moving actors where they are still topmost, back to front.
  const eraseOrder=inPaintOrder?layers:[...layers].sort((a,b)=>b.z-a.z);
  for(let i=0;i<eraseOrder.length;i++){
@@ -929,7 +985,7 @@ export function composeBrowserFrameMotion(patch,base,t,scratch=null,desktop=fals
    putBgr(out,dest*4,l.color,src*3,desktop);
   }
  }
- return out;
+ return finish();
 }
 
 // Pose-level phases for one published frame (browser-ballz-pose-frames.js): t
@@ -958,7 +1014,9 @@ export function higherBrowserPoseErases(pets,index,t,draws,phasePoses){
 export function composeBrowserFramePoses(data,t,scratch=null,desktop=false,backgroundPatch=null){
  const out=scratch??new Uint8ClampedArray(data.base);
  if(scratch)scratch.set(data.base);
- if(t>=1)return out;
+ const weather=data.weather??backgroundPatch?.weather??null;
+ const finish=()=>{if(weather)shadeWeatherRgba(out,data.x,data.y,data.width,data.height,weather,desktop);return out;};
+ if(t>=1)return finish();
  const background=backgroundPatch?.background;
  if(background)composeBackground(backgroundPatch,out,t,data.x,data.y,data.width,data.height,desktop);
  const index=(x,y)=>((y-data.y)*data.width+(x-data.x))*4;
@@ -1019,7 +1077,7 @@ export function composeBrowserFramePoses(data,t,scratch=null,desktop=false,backg
    }
   }
  }
- if(frontmostPose<0)return out;
+ if(frontmostPose<0)return finish();
  // A partially delivered worker frame often has just one pose to paint.
  for(let n=backmostPose;n<=frontmostPose;n++){
   const pose=phasePoses?phasePoses[n]:singlePose;if(!pose)continue;
@@ -1061,5 +1119,5 @@ export function composeBrowserFramePoses(data,t,scratch=null,desktop=false,backg
    }
   }
  }
- return out;
+ return finish();
 }

@@ -67,6 +67,70 @@ export function computeSceneFrameCount(counts, maxFrames = IMAGE_LIMITS.maxFrame
   return Math.min(cap, lcm);
 }
 
+export function resolveLayerShotState(layer, frameIndex = 0) {
+  const shotCount = layer?.shots?.length ?? 0;
+  if (shotCount <= 0) return { visible: false, shotIndex: -1 };
+  const offset = (((Math.trunc(layer.frameOffset) || 0) % shotCount) + shotCount) % shotCount;
+  if (layer.paused) return { visible: true, shotIndex: offset };
+
+  const startDelay = Math.max(0, Math.min(IMAGE_LIMITS.maxChainStartDelay, Math.trunc(Number(layer.startDelay) || 0)));
+  const endMode = layer.endMode || "loop";
+  const f = Math.max(0, Math.trunc(Number(frameIndex) || 0));
+
+  if (endMode === "hide") {
+    if (f < startDelay || f >= startDelay + shotCount) {
+      return { visible: false, shotIndex: -1 };
+    }
+    return { visible: true, shotIndex: f - startDelay };
+  }
+  if (endMode === "hold") {
+    if (f < startDelay) return { visible: true, shotIndex: 0 };
+    return { visible: true, shotIndex: Math.min(shotCount - 1, f - startDelay) };
+  }
+  if (endMode === "pingpong") {
+    if (f < startDelay || shotCount <= 1) return { visible: true, shotIndex: 0 };
+    const period = shotCount * 2 - 2;
+    const pos = (((f - startDelay + offset) % period) + period) % period;
+    return { visible: true, shotIndex: pos < shotCount ? pos : period - pos };
+  }
+  if (startDelay > 0 && f < startDelay) {
+    return { visible: true, shotIndex: 0 };
+  }
+  const rel = f - startDelay + offset;
+  return { visible: true, shotIndex: ((rel % shotCount) + shotCount) % shotCount };
+}
+
+export function computeTimelineSceneFrameCount(layers, maxFrames = IMAGE_LIMITS.maxChainFrames) {
+  const active = (layers ?? []).filter(layer => !layer.paused && (layer.shots?.length ?? 0) > 0);
+  if (!active.length) return 1;
+  const cap = Math.max(1, Math.trunc(Number(maxFrames) || IMAGE_LIMITS.maxChainFrames));
+  const cycleCounts = [];
+  let minSpan = 1;
+  for (const layer of active) {
+    const count = layer.shots.length;
+    const delay = Math.max(0, Math.min(IMAGE_LIMITS.maxChainStartDelay, Math.trunc(Number(layer.startDelay) || 0)));
+    const mode = layer.endMode || "loop";
+    if (mode === "hold" || mode === "hide") {
+      minSpan = Math.max(minSpan, delay + count);
+    } else if (mode === "pingpong") {
+      const cycle = count > 1 ? count * 2 - 2 : 1;
+      cycleCounts.push(cycle);
+      minSpan = Math.max(minSpan, delay + cycle);
+    } else {
+      cycleCounts.push(count);
+      minSpan = Math.max(minSpan, delay + count);
+    }
+  }
+  if (!cycleCounts.length) return Math.min(cap, minSpan);
+  const cycleLcm = computeSceneFrameCount(cycleCounts, cap);
+  if (cycleLcm >= minSpan) return Math.min(cap, cycleLcm);
+  if (cycleLcm > 0) {
+    const multiple = Math.ceil(minSpan / cycleLcm) * cycleLcm;
+    if (multiple <= cap) return multiple;
+  }
+  return Math.min(cap, Math.max(minSpan, cycleLcm));
+}
+
 export function fitBackgroundSize(width, height, maxSide = IMAGE_LIMITS.maxBackgroundSide) {
   const w = Math.round(Number(width) || 0);
   const h = Math.round(Number(height) || 0);
@@ -123,42 +187,40 @@ function rotatedShadowGeometry(cx, cy, boxW, boxH, shadowRelX, shot, sx, sy, cos
 
 export function computeAutoSceneBounds(layers, { shadow = false, padding = FRAME_PADDING } = {}) {
   let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
-  for (const layer of layers) {
-    const { sx, sy } = layerScales(layer);
-    const flipX = Boolean(layer.flipX);
-    const rotation = normalizeRotation(layer.rotation ?? 0);
-    const bw = layer.bounds.right - layer.bounds.left;
-    const bh = layer.bounds.bottom - layer.bounds.top;
+  const expandForShotPlacement = (layerBounds, shot, pl) => {
+    const { sx, sy } = layerScales(pl);
+    const flipX = Boolean(pl.flipX);
+    const rotation = normalizeRotation(pl.rotation ?? 0);
+    const bw = layerBounds.right - layerBounds.left;
+    const bh = layerBounds.bottom - layerBounds.top;
     if (rotation === 0) {
-      const boxLeft = Math.round(layer.x - (bw * sx) / 2);
-      const boxTop = Math.round(layer.y - bh * sy);
-      for (const shot of layer.shots) {
-        const shotRelX = flipX
-          ? (layer.bounds.right - (shot.origin.x + shot.width))
-          : (shot.origin.x - layer.bounds.left);
-        const shotLeft = boxLeft + Math.round(shotRelX * sx);
-        const shotTop = boxTop + Math.round((shot.origin.y - layer.bounds.top) * sy);
-        const shotW = Math.max(1, Math.round(shot.width * sx));
-        const shotH = Math.max(1, Math.round(shot.height * sy));
-        if (shotLeft < left) left = shotLeft;
-        if (shotTop < top) top = shotTop;
-        if (shotLeft + shotW > right) right = shotLeft + shotW;
-        if (shotTop + shotH > bottom) bottom = shotTop + shotH;
-        if (shadow && shot.shadow) {
-          const shadowRelX = flipX
-            ? (layer.bounds.right - shot.shadow.cx)
-            : (shot.shadow.cx - layer.bounds.left);
-          const scx = boxLeft + shadowRelX * sx;
-          const scy = boxTop + (shot.shadow.cy - layer.bounds.top) * sy;
-          const rx = shot.shadow.rx * sx;
-          const ry = shot.shadow.ry * sy;
-          if (Math.floor(scx - rx) < left) left = Math.floor(scx - rx);
-          if (Math.ceil(scx + rx) + 1 > right) right = Math.ceil(scx + rx) + 1;
-          if (Math.floor(scy - ry) < top) top = Math.floor(scy - ry);
-          if (Math.ceil(scy + ry) + 1 > bottom) bottom = Math.ceil(scy + ry) + 1;
-        }
+      const boxLeft = Math.round(pl.x - (bw * sx) / 2);
+      const boxTop = Math.round(pl.y - bh * sy);
+      const shotRelX = flipX
+        ? (layerBounds.right - (shot.origin.x + shot.width))
+        : (shot.origin.x - layerBounds.left);
+      const shotLeft = boxLeft + Math.round(shotRelX * sx);
+      const shotTop = boxTop + Math.round((shot.origin.y - layerBounds.top) * sy);
+      const shotW = Math.max(1, Math.round(shot.width * sx));
+      const shotH = Math.max(1, Math.round(shot.height * sy));
+      if (shotLeft < left) left = shotLeft;
+      if (shotTop < top) top = shotTop;
+      if (shotLeft + shotW > right) right = shotLeft + shotW;
+      if (shotTop + shotH > bottom) bottom = shotTop + shotH;
+      if (shadow && shot.shadow) {
+        const shadowRelX = flipX
+          ? (layerBounds.right - shot.shadow.cx)
+          : (shot.shadow.cx - layerBounds.left);
+        const scx = boxLeft + shadowRelX * sx;
+        const scy = boxTop + (shot.shadow.cy - layerBounds.top) * sy;
+        const rx = shot.shadow.rx * sx;
+        const ry = shot.shadow.ry * sy;
+        if (Math.floor(scx - rx) < left) left = Math.floor(scx - rx);
+        if (Math.ceil(scx + rx) + 1 > right) right = Math.ceil(scx + rx) + 1;
+        if (Math.floor(scy - ry) < top) top = Math.floor(scy - ry);
+        if (Math.ceil(scy + ry) + 1 > bottom) bottom = Math.ceil(scy + ry) + 1;
       }
-      continue;
+      return;
     }
 
     const rad = (rotation * Math.PI) / 180;
@@ -166,30 +228,44 @@ export function computeAutoSceneBounds(layers, { shadow = false, padding = FRAME
     const sin = Math.sin(rad);
     const boxW = Math.max(1, bw * sx);
     const boxH = Math.max(1, bh * sy);
-    const cx = layer.x;
-    const cy = layer.y - boxH / 2;
-    for (const shot of layer.shots) {
-      const shotRelX = flipX
-        ? (layer.bounds.right - (shot.origin.x + shot.width))
-        : (shot.origin.x - layer.bounds.left);
-      const localLeft = -boxW / 2 + shotRelX * sx;
-      const localTop = -boxH / 2 + (shot.origin.y - layer.bounds.top) * sy;
-      const shotW = Math.max(1, shot.width * sx);
-      const shotH = Math.max(1, shot.height * sy);
-      const q = rotatedQuadBounds(cx, cy, localLeft, localTop, shotW, shotH, cos, sin);
-      if (q.left < left) left = q.left;
-      if (q.top < top) top = q.top;
-      if (q.right > right) right = q.right;
-      if (q.bottom > bottom) bottom = q.bottom;
-      if (shadow && shot.shadow) {
-        const shadowRelX = flipX
-          ? (layer.bounds.right - shot.shadow.cx)
-          : (shot.shadow.cx - layer.bounds.left);
-        const sg = rotatedShadowGeometry(cx, cy, boxW, boxH, shadowRelX, shot, sx, sy, cos, sin);
-        if (Math.floor(sg.cx - sg.rx) < left) left = Math.floor(sg.cx - sg.rx);
-        if (Math.ceil(sg.cx + sg.rx) + 1 > right) right = Math.ceil(sg.cx + sg.rx) + 1;
-        if (Math.floor(sg.cy - sg.ry) < top) top = Math.floor(sg.cy - sg.ry);
-        if (Math.ceil(sg.cy + sg.ry) + 1 > bottom) bottom = Math.ceil(sg.cy + sg.ry) + 1;
+    const cx = pl.x;
+    const cy = pl.y - boxH / 2;
+    const shotRelX = flipX
+      ? (layerBounds.right - (shot.origin.x + shot.width))
+      : (shot.origin.x - layerBounds.left);
+    const localLeft = -boxW / 2 + shotRelX * sx;
+    const localTop = -boxH / 2 + (shot.origin.y - layerBounds.top) * sy;
+    const shotW = Math.max(1, shot.width * sx);
+    const shotH = Math.max(1, shot.height * sy);
+    const q = rotatedQuadBounds(cx, cy, localLeft, localTop, shotW, shotH, cos, sin);
+    if (q.left < left) left = q.left;
+    if (q.top < top) top = q.top;
+    if (q.right > right) right = q.right;
+    if (q.bottom > bottom) bottom = q.bottom;
+    if (shadow && shot.shadow) {
+      const shadowRelX = flipX
+        ? (layerBounds.right - shot.shadow.cx)
+        : (shot.shadow.cx - layerBounds.left);
+      const sg = rotatedShadowGeometry(cx, cy, boxW, boxH, shadowRelX, shot, sx, sy, cos, sin);
+      if (Math.floor(sg.cx - sg.rx) < left) left = Math.floor(sg.cx - sg.rx);
+      if (Math.ceil(sg.cx + sg.rx) + 1 > right) right = Math.ceil(sg.cx + sg.rx) + 1;
+      if (Math.floor(sg.cy - sg.ry) < top) top = Math.floor(sg.cy - sg.ry);
+      if (Math.ceil(sg.cy + sg.ry) + 1 > bottom) bottom = Math.ceil(sg.cy + sg.ry) + 1;
+    }
+  };
+
+  for (const layer of layers) {
+    const fps = Array.isArray(layer.framePlacements) ? layer.framePlacements : null;
+    if (fps) {
+      for (let i = 0; i < layer.shots.length; i++) {
+        expandForShotPlacement(layer.bounds, layer.shots[i], fps[i] ?? layer);
+      }
+    } else {
+      const seen = new Set();
+      for (const shot of layer.shots) {
+        if (seen.has(shot)) continue;
+        seen.add(shot);
+        expandForShotPlacement(layer.bounds, shot, layer);
       }
     }
   }
@@ -327,16 +403,17 @@ export function compositeSceneFrame({
   const stipple = resolvedMode === "stipple";
   const step = Math.max(1, outputScale);
 
-  const placed = layers.map(layer => {
-    const shotCount = layer.shots.length;
-    const offset = (((Math.trunc(layer.frameOffset) || 0) % shotCount) + shotCount) % shotCount;
-    const shotIndex = layer.paused ? offset : (offset + frameIndex) % shotCount;
+  const placed = layers.flatMap(layer => {
+    const state = resolveLayerShotState(layer, frameIndex);
+    if (!state.visible) return [];
+    const shotIndex = state.shotIndex;
     const shot = layer.shots[shotIndex];
-    const { sx: rawSx, sy: rawSy } = layerScales(layer);
-    const flipX = Boolean(layer.flipX);
+    const pl = layer.framePlacements?.[shotIndex] ?? layer;
+    const { sx: rawSx, sy: rawSy } = layerScales(pl);
+    const flipX = Boolean(pl.flipX);
     const sx = rawSx * outputScale;
     const sy = rawSy * outputScale;
-    const rotation = normalizeRotation(layer.rotation ?? 0);
+    const rotation = normalizeRotation(pl.rotation ?? 0);
     const bw = layer.bounds.right - layer.bounds.left;
     const bh = layer.bounds.bottom - layer.bounds.top;
     const shotRelX = flipX
@@ -348,17 +425,18 @@ export function compositeSceneFrame({
     if (rotation === 0) {
       const boxW = Math.max(1, Math.round(bw * sx));
       const boxH = Math.max(1, Math.round(bh * sy));
-      const boxLeft = Math.round((layer.x - originX) * outputScale - (bw * sx) / 2);
-      const boxTop = Math.round((layer.y - originY) * outputScale - bh * sy);
+      const boxLeft = Math.round((pl.x - originX) * outputScale - (bw * sx) / 2);
+      const boxTop = Math.round((pl.y - originY) * outputScale - bh * sy);
       const shotLeft = boxLeft + Math.round(shotRelX * sx);
       const shotTop = boxTop + Math.round((shot.origin.y - layer.bounds.top) * sy);
       const shotW = Math.max(1, Math.round(shot.width * sx));
       const shotH = Math.max(1, Math.round(shot.height * sy));
       const cx = boxLeft + boxW / 2;
       const cy = boxTop + boxH / 2;
-      return {
+      return [{
         id: layer.id,
         shot,
+        shotIndex,
         sx,
         sy,
         scaleX: rawSx,
@@ -383,7 +461,7 @@ export function compositeSceneFrame({
         shotTop,
         shotW,
         shotH,
-      };
+      }];
     }
 
     const rad = (rotation * Math.PI) / 180;
@@ -391,15 +469,16 @@ export function compositeSceneFrame({
     const sin = Math.sin(rad);
     const boxW = Math.max(1, bw * sx);
     const boxH = Math.max(1, bh * sy);
-    const cx = (layer.x - originX) * outputScale;
-    const cy = (layer.y - originY) * outputScale - boxH / 2;
+    const cx = (pl.x - originX) * outputScale;
+    const cy = (pl.y - originY) * outputScale - boxH / 2;
     const localShotLeft = -boxW / 2 + shotRelX * sx;
     const localShotTop = -boxH / 2 + (shot.origin.y - layer.bounds.top) * sy;
     const shotW = Math.max(1, shot.width * sx);
     const shotH = Math.max(1, shot.height * sy);
-    return {
+    return [{
       id: layer.id,
       shot,
+      shotIndex,
       sx,
       sy,
       scaleX: rawSx,
@@ -424,7 +503,7 @@ export function compositeSceneFrame({
       shotTop: Math.round(cy + localShotTop),
       shotW,
       shotH,
-    };
+    }];
   });
 
   if (shadow) {
@@ -811,4 +890,89 @@ export function computeRotatedAngle(start, pointerSceneX, pointerSceneY, { snap 
   let next = normalizeRotation(start.startRotation + (angle - start.startPointerAngle));
   if (snap) next = normalizeRotation(Math.round(next / 15) * 15);
   return Math.round(next);
+}
+
+export const PAIR_SPACING_LIMIT = 200;
+
+export function clampPairSpacing(value) {
+  const n = Math.round(Number(value) || 0);
+  return Math.max(-PAIR_SPACING_LIMIT, Math.min(PAIR_SPACING_LIMIT, n));
+}
+
+export function computePairedAlignment({
+  leaderX,
+  leaderY,
+  leaderWidth,
+  followerWidth,
+  leaderScaleX = 1,
+  followerScaleX = 1,
+  overlapFactor = 0,
+  spacingOffset = 0,
+  backdropWidth = null,
+  margin = 24,
+}) {
+  const sxA = Number.isFinite(leaderScaleX) && leaderScaleX > 0 ? leaderScaleX : 1;
+  const sxB = Number.isFinite(followerScaleX) && followerScaleX > 0 ? followerScaleX : 1;
+  const wA = Math.max(1, Number(leaderWidth) || 0);
+  const wB = Math.max(1, Number(followerWidth) || 0);
+  const baseDx = Math.round(((wA * sxA + wB * sxB) / 2) * (Number(overlapFactor) || 0));
+  const spacing = clampPairSpacing(spacingOffset);
+  const dx = baseDx + spacing;
+
+  let lx = Math.round(Number(leaderX) || 0);
+  const ly = Math.round(Number(leaderY) || 0);
+  if (Number.isFinite(backdropWidth) && backdropWidth > 0) {
+    const pad = Math.max(0, Math.min(margin, Math.floor(backdropWidth / 4)));
+    const minLeaderX = Math.max(pad, pad - dx);
+    const maxLeaderX = Math.min(backdropWidth - pad, backdropWidth - pad - dx);
+    if (minLeaderX <= maxLeaderX) {
+      lx = Math.max(minLeaderX, Math.min(maxLeaderX, lx));
+    } else {
+      lx = Math.round((backdropWidth - dx) / 2);
+    }
+  }
+  return {
+    leaderX: lx,
+    leaderY: ly,
+    followerX: Math.round(lx + dx),
+    followerY: ly,
+    baseDx,
+    spacingOffset: spacing,
+    dx,
+  };
+}
+
+export function clampPairMoveDelta({
+  startLeaderX,
+  startLeaderY,
+  startFollowerX,
+  startFollowerY,
+  dx,
+  dy,
+  backdropWidth = null,
+  backdropHeight = null,
+  maxBottomOverflow = 0,
+}) {
+  let clampedDx = Math.round(Number(dx) || 0);
+  let clampedDy = Math.round(Number(dy) || 0);
+  if (Number.isFinite(backdropWidth) && backdropWidth > 0) {
+    const minX = Math.min(startLeaderX, startFollowerX);
+    const maxX = Math.max(startLeaderX, startFollowerX);
+    const lo = Math.min(0, -minX);
+    const hi = Math.max(0, backdropWidth - maxX);
+    if (minX + clampedDx < 0) clampedDx = Math.max(lo, -minX);
+    if (maxX + clampedDx > backdropWidth) clampedDx = Math.min(hi, backdropWidth - maxX);
+    if (minX >= 0 && maxX <= backdropWidth) {
+      clampedDx = Math.max(-minX, Math.min(backdropWidth - maxX, clampedDx));
+    }
+  }
+  if (Number.isFinite(backdropHeight) && backdropHeight > 0) {
+    const maxYLimit = backdropHeight + Math.max(0, Math.round(Number(maxBottomOverflow) || 0));
+    const minY = Math.min(startLeaderY, startFollowerY);
+    const maxY = Math.max(startLeaderY, startFollowerY);
+    if (minY >= 0 && maxY <= maxYLimit) {
+      clampedDy = Math.max(-minY, Math.min(maxYLimit - maxY, clampedDy));
+    }
+  }
+  return { dx: Math.round(clampedDx), dy: Math.round(clampedDy) };
 }

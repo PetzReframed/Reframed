@@ -108,12 +108,22 @@ export function babyzWelcomeTemplate(
     ?? fallbackSizeLayout(plain, extraWidth, extraHeight);
 }
 
-export function babyzWelcomeRoom(doc, view) {
+export function babyzHouseArea(doc) {
+  const house = doc?.getElementById?.("babyz-house");
+  return house?.querySelector?.("section.house-room:not([hidden]) .room-viewport") ?? house ?? null;
+}
+
+export function babyzWelcomeRoom(doc, view, area = () => babyzHouseArea(doc)) {
   const u = classicDialogUnits(doc, BASE_FONT);
+  const g = area?.()?.getBoundingClientRect?.();
+  const hasArea = g?.width > 0 && g?.height > 0;
+  const availW = hasArea ? Math.min(view.innerWidth, Math.max(0, Math.min(view.innerWidth, g.right) - Math.max(0, g.left))) : view.innerWidth;
+  const areaH = hasArea ? Math.max(0, Math.min(view.innerHeight, g.bottom) - Math.max(0, g.top)) : 0;
+  const availH = hasArea && areaH >= u.y(BASE_HEIGHT) + 41 ? Math.min(view.innerHeight, areaH) : view.innerHeight;
   const extra = (room, unit, own, most) => Math.max(0, Math.min(most, Math.floor(room / unit) - own));
   return {
-    width: extra(view.innerWidth - 22, u.x(4) / 4, BASE_WIDTH, BABYZ_WELCOME_EXTRA_WIDTH),
-    height: extra(view.innerHeight - 41, u.y(8) / 8, BASE_HEIGHT, BABYZ_WELCOME_EXTRA_HEIGHT),
+    width: extra(availW - 22, u.x(4) / 4, BASE_WIDTH, BABYZ_WELCOME_EXTRA_WIDTH),
+    height: extra(availH - 41, u.y(8) / 8, BASE_HEIGHT, BABYZ_WELCOME_EXTRA_HEIGHT),
   };
 }
 
@@ -188,7 +198,8 @@ export function bindBabyzWelcome(doc, {
     if (playLabel && playLabel !== "intro.play") play.textContent = playLabel;
     if (logo?.style) Object.assign(logo.style, {imageRendering: "pixelated", objectFit: "contain"});
 
-    const room = babyzWelcomeRoom(doc, view);
+    const area = () => babyzHouseArea(doc);
+    const room = babyzWelcomeRoom(doc, view, area);
     const template = babyzWelcomeTemplate(room.width, room.height, intro);
     const closeText = t("dialog.closeWindow");
     const layout = layoutClassicDialog(dialog, template, {
@@ -201,6 +212,7 @@ export function bindBabyzWelcome(doc, {
         return found ? {node: found} : false;
       },
       closeLabel: closeText && closeText !== "dialog.closeWindow" ? closeText : "Close window",
+      area,
       resizable: true,
     });
     Object.assign(dialog.style, CLASSIC_DIALOG);

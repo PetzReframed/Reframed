@@ -5,21 +5,29 @@ import { browserPictureJxlFile, browserPictureJxlPhotoTurns, loadBrowserPictureJ
 import { restoredRoomInventory } from "../../web/petz/native-restored-room-inventory.js";
 import {
   BABYZ_PLAYSCENES,
+  CHAIN_END_MODES,
   CURATED_CLIPS,
   IMAGE_LIMITS,
   ODDBALLZ_PLAYSCENES,
   PAIRED_PETZ_INTERACTIONS,
   PETZ4_PLAYSCENES,
   PETZ5_PLAYSCENES,
+  STEP_ORDER_MODES,
+  STEP_SPEED_VALUES,
   VIEW_PRESETS,
+  assembleChainTimeline,
   buildFrameSchedule,
   degreesToTurn,
+  effectiveMaxGifFrames,
+  expandStepFrameIndices,
   filterShotsByCutFrames,
   formatCutFrameList,
+  pairedInteractionsForSoloSpecies,
   pairedInteractionsForSpecies,
   parseCutFrameList,
   parseHeadShot,
   resolvePairedInteractionRoles,
+  resolveSoloPairedInteraction,
   turnToDegrees,
   wrapTurn,
 } from "../../web/petz/image/presets.js";
@@ -47,16 +55,40 @@ import {
   decodeSpriteFrame,
   roomPropSpecs,
 } from "../../web/petz/image/room-props.js";
-import { GifPixels, compositeGifFrames, createImageWorkspace, decodeBmpRgba, opaqueBounds, parseHexColor } from "../../web/petz/image/render.js";
 import {
+  GifPixels,
+  compositeGifFrames,
+  createImageWorkspace,
+  decodeBmpRgba,
+  opaqueBounds,
+  parseHexColor,
+  renderPreparedClip,
+} from "../../web/petz/image/render.js";
+import {
+  classifyClipItemHint,
+  matchRecommendedToys,
+  normalizeConnectedToySpec,
+  petz3dToyGrabSpec,
+  petzAnchorBallForSocket,
+  resolveAutoToySocket,
+  toySocketsForGame,
+  transformConnectedToySprite,
+} from "../../web/petz/image/toy-attachments.js";
+import {
+  PAIR_SPACING_LIMIT,
+  clampPairMoveDelta,
+  clampPairSpacing,
   clampPetScale,
   compositeSceneFrame,
   computeAutoSceneBounds,
+  computePairedAlignment,
   computeResizedPlacement,
   computeRotatedAngle,
   computeSceneFrameCount,
+  computeTimelineSceneFrameCount,
   fitBackgroundSize,
   hitTestPet,
+  resolveLayerShotState,
   hitTestSelectionHandle,
   normalizeRotation,
   selectionBoxHandles,
@@ -1326,6 +1358,111 @@ test("2-pet paired interaction catalog resolves species compatibility and role s
   assert.equal(mixedWrestle.second.clip, 351);
   assert.equal(mixedWrestle.first.end - mixedWrestle.first.start, 39);
   assert.equal(mixedWrestle.second.end - mixedWrestle.second.start, 39);
+
+  // Every valid species combination resolves to identical slice lengths so pairs never drift on loop wrap.
+  for (const speciesA of ["cat", "dog"]) {
+    for (const speciesB of ["cat", "dog"]) {
+      for (const item of pairedInteractionsForSpecies(speciesA, speciesB)) {
+        for (const pref of ["A", "B"]) {
+          const resolved = resolvePairedInteractionRoles(item.id, speciesA, speciesB, pref);
+          assert.ok(resolved, `${item.id} ${speciesA}+${speciesB} (${pref})`);
+          assert.equal(
+            resolved.first.end - resolved.first.start,
+            resolved.second.end - resolved.second.start,
+            `Equal slice length required for ${item.id} (${speciesA}+${speciesB}, role ${pref})`,
+          );
+        }
+      }
+    }
+  }
+  const mixedGroom = resolvePairedInteractionRoles("groom", "cat", "dog", "A");
+  assert.equal(mixedGroom.first.end - mixedGroom.first.start, 21);
+  assert.equal(mixedGroom.second.end - mixedGroom.second.start, 21);
+  const mixedSniff = resolvePairedInteractionRoles("sniff-greet", "cat", "dog", "A");
+  assert.equal(mixedSniff.first.end - mixedSniff.first.start, 17);
+  assert.equal(mixedSniff.second.end - mixedSniff.second.start, 17);
+
+  // Solo 2-pet interaction mode resolves Role A and Role B without requiring a second pet.
+  const soloCat = pairedInteractionsForSoloSpecies("cat").map(i => i.id);
+  const soloDog = pairedInteractionsForSoloSpecies("dog").map(i => i.id);
+  assert.ok(soloCat.includes("cat-fight") && !soloCat.includes("dog-nip"));
+  assert.ok(soloDog.includes("dog-nip") && !soloDog.includes("cat-fight"));
+  const soloFightA = resolveSoloPairedInteraction("cat-fight", "cat", "A");
+  const soloFightB = resolveSoloPairedInteraction("cat-fight", "cat", "B");
+  assert.equal(soloFightA.role, "A");
+  assert.equal(soloFightA.spec.clip, 143);
+  assert.equal(soloFightA.canSwap, true);
+  assert.equal(soloFightB.role, "B");
+  assert.equal(soloFightB.spec.clip, 250);
+  assert.equal(resolveSoloPairedInteraction("cat-fight", "dog", "A"), null);
+});
+
+test("2-pet alignment clamps both backdrop edges, honors spacing resets, and drags both pets by a shared delta", () => {
+  assert.equal(clampPairSpacing(999), PAIR_SPACING_LIMIT);
+  assert.equal(clampPairSpacing(-999), -PAIR_SPACING_LIMIT);
+  assert.equal(clampPairSpacing(0), 0);
+
+  // Zero-overlap fight places both pets at the exact same X and Y when spacing resets to 0.
+  const fight = computePairedAlignment({
+    leaderX: 300,
+    leaderY: 500,
+    leaderWidth: 120,
+    followerWidth: 140,
+    overlapFactor: 0,
+    spacingOffset: 0,
+    backdropWidth: 1024,
+  });
+  assert.equal(fight.leaderX, 300);
+  assert.equal(fight.followerX, 300);
+  assert.equal(fight.followerY, 500);
+  assert.equal(fight.dx, 0);
+
+  // Right-edge clamping shifts both leader and follower inward together.
+  const groomRight = computePairedAlignment({
+    leaderX: 990,
+    leaderY: 600,
+    leaderWidth: 100,
+    followerWidth: 100,
+    overlapFactor: 0.63,
+    spacingOffset: 20,
+    backdropWidth: 1024,
+    margin: 24,
+  });
+  assert.equal(groomRight.dx, 83);
+  assert.equal(groomRight.followerX, 1000);
+  assert.equal(groomRight.leaderX, 917);
+
+  // Negative spacing near left edge keeps follower inside the left margin too.
+  const negLeft = computePairedAlignment({
+    leaderX: 40,
+    leaderY: 600,
+    leaderWidth: 100,
+    followerWidth: 100,
+    overlapFactor: 0,
+    spacingOffset: -100,
+    backdropWidth: 1024,
+    margin: 24,
+  });
+  assert.equal(negLeft.dx, -100);
+  assert.equal(negLeft.followerX, 24);
+  assert.equal(negLeft.leaderX, 124);
+
+  // Dragging either linked pet moves both by the same clamped delta so spacing never drifts.
+  const moved = clampPairMoveDelta({
+    startLeaderX: 900,
+    startLeaderY: 600,
+    startFollowerX: 980,
+    startFollowerY: 600,
+    dx: 100,
+    dy: 50,
+    backdropWidth: 1024,
+    backdropHeight: 768,
+    maxBottomOverflow: 60,
+  });
+  assert.equal(moved.dx, 44);
+  assert.equal(900 + moved.dx, 944);
+  assert.equal(980 + moved.dx, 1024);
+  assert.equal(moved.dy, 50);
 });
 
 test("workspace custom texture pool registers multiple BMPs case-insensitively and separates uploads from Local Files", () => {
@@ -1433,4 +1570,350 @@ test("Image Maker supports much larger actor, background, BMP, PNG, and JPEG XL 
   const jxl = await browserPictureJxlPhotoTurns(png, { maxPixels: IMAGE_LIMITS.maxJxlPixels });
   assert.ok(jxl.jxl instanceof Uint8Array && browserPictureJxlFile(jxl.jxl));
   assert.equal(jxl.alpha, false);
+});
+
+test("GIF chain step expansion, timeline assembly, shot deduplication, glide placement, and pet flow modes work accurately", () => {
+  assert.equal(IMAGE_LIMITS.maxChainSteps, 64);
+  assert.equal(IMAGE_LIMITS.maxChainFrames, 1800);
+  assert.deepEqual(STEP_ORDER_MODES, ["forward", "reverse", "pingpong"]);
+  assert.deepEqual(STEP_SPEED_VALUES, [0.25, 0.5, 1, 1.5, 2, 3]);
+  assert.deepEqual(CHAIN_END_MODES, ["loop", "hold", "pingpong", "hide"]);
+
+  // Stream budget adapts frame limit to output dimensions while capping small canvases at 1,800 frames.
+  assert.equal(effectiveMaxGifFrames(200, 200), 1800);
+  assert.equal(effectiveMaxGifFrames(1024, 768), Math.floor(IMAGE_LIMITS.maxGifTotalPixels / (1024 * 768)));
+
+  // Reverse, ping-pong, slow-motion, fast pace, holds, repeats, and cap truncation.
+  assert.deepEqual(
+    expandStepFrameIndices([0, 1, 2], { order: "reverse", repeat: 2 }),
+    { indices: [2, 1, 0, 2, 1, 0], truncated: false },
+  );
+  assert.deepEqual(
+    expandStepFrameIndices([0, 1, 2, 3], { order: "pingpong" }),
+    { indices: [0, 1, 2, 3, 2, 1], truncated: false },
+  );
+  assert.deepEqual(
+    expandStepFrameIndices([0, 1], { speed: 0.5, holdStart: 2, holdEnd: 1 }),
+    { indices: [0, 0, 0, 0, 1, 1, 1], truncated: false },
+  );
+  assert.deepEqual(
+    expandStepFrameIndices([0, 1, 2, 3], { speed: 2 }),
+    { indices: [0, 2], truncated: false },
+  );
+  assert.deepEqual(
+    expandStepFrameIndices([0, 1, 2], { repeat: 5, maxFrames: 7 }),
+    { indices: [0, 1, 2, 0, 1, 2, 0], truncated: true },
+  );
+
+  // Assemble a 2-step chain with cuts, repeats, holds, and smooth glide placement, verifying shot reference reuse.
+  const makeShot = (r, ox = 0, oy = 0) => ({
+    width: 2,
+    height: 2,
+    rgba: new Uint8ClampedArray([
+      r, 10, 20, 255, r, 10, 20, 255,
+      r, 10, 20, 255, r, 10, 20, 255,
+    ]),
+    origin: { x: ox, y: oy },
+    shadow: null,
+  });
+  const step1Shots = [makeShot(10, -2, -4), makeShot(20, -2, -4), makeShot(30, -2, -4)];
+  const step2Shots = [makeShot(110, -1, -3), makeShot(120, 0, -3)];
+
+  const timeline = assembleChainTimeline(
+    [
+      {
+        stepId: "s1",
+        fullRender: { shots: step1Shots, bounds: { left: -2, top: -4, right: 0, bottom: -2 }, notices: ["n1"] },
+        cutFrames: [2], // keeps raw indices 0 and 2
+        order: "forward",
+        speed: 1,
+        repeat: 2,
+        holdStart: 0,
+        holdEnd: 1,
+        useStepPlacement: false,
+      },
+      {
+        stepId: "s2",
+        fullRender: { shots: step2Shots, bounds: { left: -1, top: -3, right: 2, bottom: -1 }, notices: ["n1", "n2"] },
+        cutFrames: [],
+        order: "reverse",
+        speed: 1,
+        repeat: 1,
+        holdStart: 0,
+        holdEnd: 1,
+        useStepPlacement: true,
+        glidePlacement: true,
+        stepPlacement: { x: 40, y: 20, scale: 1, scaleX: 1, scaleY: 1, rotation: 0, flipX: false },
+      },
+    ],
+    { basePlacement: { x: 10, y: 20, scale: 1, scaleX: 1, scaleY: 1, rotation: 0, flipX: false } },
+  );
+
+  // Step 1: [0, 2, 0, 2, 2] (5 frames); Step 2: [1, 0, 0] (3 frames) => 8 frames referencing only 4 unique shot objects.
+  assert.equal(timeline.frameCount, 8);
+  assert.equal(timeline.uniqueShotCount, 4);
+  assert.equal(timeline.shots[0], timeline.shots[2]);
+  assert.equal(timeline.shots[1], timeline.shots[4]);
+  assert.deepEqual(timeline.chainFrames, [
+    ["s1", 0], ["s1", 2], ["s1", 0], ["s1", 2], ["s1", 2],
+    ["s2", 1], ["s2", 0], ["s2", 0],
+  ]);
+  assert.deepEqual(timeline.notices, ["n1", "n2"]);
+  assert.deepEqual(timeline.bounds, { left: -2, top: -4, right: 2, bottom: -1 });
+
+  // Glide interpolates X smoothly across Step 2's 3 frames (10 -> 25 -> 40).
+  assert.equal(timeline.framePlacements[4].x, 10);
+  assert.equal(timeline.framePlacements[5].x, 10);
+  assert.equal(timeline.framePlacements[6].x, 25);
+  assert.equal(timeline.framePlacements[7].x, 40);
+
+  // Timeline flow modes: loop, hold, pingpong, hide, and startDelay.
+  const hideLayer = {
+    id: 1,
+    shots: timeline.shots.slice(0, 3),
+    bounds: timeline.bounds,
+    x: 10,
+    y: 10,
+    scale: 1,
+    startDelay: 2,
+    endMode: "hide",
+  };
+  assert.deepEqual(resolveLayerShotState(hideLayer, 1), { visible: false, shotIndex: -1 });
+  assert.deepEqual(resolveLayerShotState(hideLayer, 2), { visible: true, shotIndex: 0 });
+  assert.deepEqual(resolveLayerShotState(hideLayer, 4), { visible: true, shotIndex: 2 });
+  assert.deepEqual(resolveLayerShotState(hideLayer, 5), { visible: false, shotIndex: -1 });
+
+  const holdLayer = { ...hideLayer, endMode: "hold" };
+  assert.deepEqual(resolveLayerShotState(holdLayer, 0), { visible: true, shotIndex: 0 });
+  assert.deepEqual(resolveLayerShotState(holdLayer, 9), { visible: true, shotIndex: 2 });
+
+  const bounceLayer = { ...hideLayer, startDelay: 0, endMode: "pingpong" }; // 3 shots -> period 4: 0,1,2,1
+  assert.deepEqual(
+    [0, 1, 2, 3, 4].map(f => resolveLayerShotState(bounceLayer, f).shotIndex),
+    [0, 1, 2, 1, 0],
+  );
+
+  // computeTimelineSceneFrameCount spans delayed one-shot layers while preserving looping LCM cycles.
+  assert.equal(
+    computeTimelineSceneFrameCount([
+      { shots: new Array(4), endMode: "loop", startDelay: 0, paused: false },
+      { shots: new Array(5), endMode: "hide", startDelay: 2, paused: false }, // span 7 -> rounds up to 8 (multiple of 4)
+    ]),
+    8,
+  );
+
+  // Auto bounds and compositing honor framePlacements and hide invisible frames.
+  const travelLayer = {
+    id: 7,
+    shots: timeline.shots,
+    bounds: timeline.bounds,
+    x: 10,
+    y: 20,
+    scale: 1,
+    framePlacements: timeline.framePlacements,
+    endMode: "loop",
+    startDelay: 0,
+  };
+  const autoBounds = computeAutoSceneBounds([travelLayer]);
+  assert.ok(autoBounds.width >= 34, `Expected travel width >= 34, got ${autoBounds.width}`);
+  const hiddenComp = compositeSceneFrame({
+    width: 32,
+    height: 32,
+    background: "transparent",
+    layers: [hideLayer],
+    frameIndex: 5,
+  });
+  assert.equal(hiddenComp.hitBoxes.length, 0);
+});
+
+test("toy-attachments classifies item-needing clips, resolves cross-game sockets and grab specs, transforms RGBA sprites, and interleaves in renderPreparedClip", () => {
+  // Socket catalogs and spec normalization across Petz, Babyz, and Oddballz.
+  assert.ok(toySocketsForGame("petz").some(s => s.id === "mouth" && s.label));
+  assert.ok(toySocketsForGame("babyz").some(s => s.id === "hand" && s.label));
+  assert.ok(toySocketsForGame("oddballz").some(s => s.id === "suckle" && s.label));
+
+  assert.equal(normalizeConnectedToySpec(null, "petz"), null);
+  assert.equal(normalizeConnectedToySpec({ toyId: "  " }, "petz"), null);
+  assert.deepEqual(
+    normalizeConnectedToySpec({
+      toyId: "Toyz/Tug Toy.toy",
+      socket: "invalid-socket",
+      clip: "2",
+      palette: "pal:1",
+      offsetX: 999,
+      offsetY: -999,
+      scalePercent: 500,
+      angleDeg: -270,
+      flipX: 1,
+    }, "petz"),
+    {
+      toyId: "Toyz/Tug Toy.toy",
+      socket: "auto",
+      clip: 2,
+      palette: "pal:1",
+      offsetX: 240,
+      offsetY: -240,
+      scalePercent: 250,
+      angleDeg: -180,
+      flipX: true,
+    },
+  );
+
+  // Clip hints & Auto socket resolution across all 3 games.
+  const dogTugHint = classifyClipItemHint({ game: "petz", species: "dog", clipId: 371 });
+  assert.equal(dogTugHint?.category, "tug");
+  assert.equal(dogTugHint?.defaultSocket, "mouth");
+  const matchedDogToys = matchRecommendedToys([
+    { id: "Toyz/Beach Ball.toy", label: "Beach Ball", is3d: false },
+    { id: "Toyz/Tug Toy.toy", label: "Tug Toy", is3d: true },
+    { id: "Toyz/Bone.toy", label: "Bone", is3d: true },
+  ], dogTugHint);
+  assert.deepEqual(matchedDogToys.map(t => t.id), ["Toyz/Tug Toy.toy", "Toyz/Bone.toy"]);
+
+  const catSuckleHint = classifyClipItemHint({ game: "petz", species: "cat", clipId: 313 });
+  assert.equal(catSuckleHint?.defaultSocket, "suckle");
+  assert.equal(
+    resolveAutoToySocket({ game: "petz", species: "cat", clipId: 313, toyId: "Toyz/Milk Bottle.toy", toyLabel: "Milk Bottle" }),
+    "suckle",
+  );
+  assert.equal(
+    resolveAutoToySocket({ game: "petz", species: "dog", clipId: 120, toyId: "Toyz/Dogbed.toy", toyLabel: "Dogbed" }),
+    "ride",
+  );
+  assert.equal(
+    resolveAutoToySocket({ game: "petz", species: "dog", clipId: 28, toyId: "Toyz/Blue Dog Food Bowl.toy", toyLabel: "Blue Dog Food Bowl" }),
+    "floor-front",
+  );
+
+  const babyBottleHint = classifyClipItemHint({ game: "babyz", species: "babyz", clipId: 151 });
+  assert.equal(babyBottleHint?.defaultSocket, "mouth");
+  assert.equal(resolveAutoToySocket({ game: "babyz", clipId: 151, toyId: "milk-bottle" }), "mouth");
+  assert.equal(resolveAutoToySocket({ game: "babyz", clipId: 64, toyId: "rattle" }), "hand");
+  assert.equal(resolveAutoToySocket({ game: "babyz", clipId: 64, toyId: "drum" }), "belly");
+  assert.equal(resolveAutoToySocket({ game: "babyz", clipId: 56, toyId: "floor-piano" }), "floor-behind");
+
+  const oddSuckleHint = classifyClipItemHint({ game: "oddballz", species: "oddballz", clipId: 103 });
+  assert.equal(oddSuckleHint?.defaultSocket, "suckle");
+  assert.equal(resolveAutoToySocket({ game: "oddballz", clipId: 103, toyId: "LOLP" }), "suckle");
+  assert.equal(resolveAutoToySocket({ game: "oddballz", clipId: 50, toyId: "GRUB" }), "paws");
+  assert.equal(resolveAutoToySocket({ game: "oddballz", clipId: 302, toyId: "SNOW" }), "hand-right");
+  assert.equal(resolveAutoToySocket({ game: "oddballz", clipId: 283, toyId: "BALL" }), "ride");
+
+  // Petz native UBall mapping & 3D grab ball / tug specs.
+  assert.equal(petzAnchorBallForSocket("cat", "mouth"), 7);
+  assert.equal(petzAnchorBallForSocket("dog", "mouth"), 51);
+  assert.equal(petzAnchorBallForSocket("cat", "suckle"), 55);
+  assert.equal(petzAnchorBallForSocket("dog", "suckle"), 63);
+  assert.equal(petzAnchorBallForSocket("dog", "prop"), 66);
+  assert.equal(petz3dToyGrabSpec("BONE", "mouth", 11).grabBall, 3);
+  assert.equal(petz3dToyGrabSpec("BONE", "mouth", 371).grabBall, 4);
+  assert.equal(petz3dToyGrabSpec("TUGS", "mouth", 371).grabBall, 13);
+  assert.equal(petz3dToyGrabSpec("TUGS", "mouth", 371).hideBalls.has(13), true);
+  assert.equal(petz3dToyGrabSpec("MILK", "suckle", 313).hideBalls.has(3), true);
+
+  // Nearest-neighbor transformConnectedToySprite: 200% scale, flipX, and 90-degree rotation around grab point.
+  const twoPx = {
+    width: 4,
+    height: 2,
+    rgba: new Uint8ClampedArray([
+      250, 10, 10, 255, 250, 10, 10, 255, 10, 40, 250, 255, 10, 40, 250, 255,
+      250, 10, 10, 255, 250, 10, 10, 255, 10, 40, 250, 255, 10, 40, 250, 255,
+    ]),
+    grabX: 1,
+    grabY: 1,
+  };
+  const scaled = transformConnectedToySprite(twoPx, { scalePercent: 200, angleDeg: 0, flipX: false });
+  assert.equal(scaled.width, 8);
+  assert.equal(scaled.height, 4);
+  assert.equal(scaled.grabX, 2);
+  assert.equal(scaled.grabY, 2);
+  const rotated = transformConnectedToySprite(twoPx, { scalePercent: 100, angleDeg: 90, flipX: false });
+  assert.ok(rotated.height > rotated.width, `Expected vertical sprite after 90° rotation: ${rotated.width}x${rotated.height}`);
+
+  // Mid-pass ball Z-interleaving in renderPreparedClip:
+  // Build a minimal 67-ball dog preparedClip where ball 51 (chin, red #dd2222) is at z=+20 (deeper),
+  // connected green toy (#11cc44) attaches to ball 51, and ball 55 (nose, blue #2244ee) is at z=-20 (nearer)
+  // overlapping the center! In the rendered shot:
+  // - Deeper red ball 51 is covered by the green connected toy at their overlap
+  // - Green connected toy is covered by the nearer blue nose ball 55 at (0, 0)!
+  const palette = Array.from({ length: 256 }, (_, i) => `#${i.toString(16).padStart(2, "0")}0000`);
+  palette[20] = "#dd2222";
+  palette[30] = "#2244ee";
+  const balls = Array.from({ length: 67 }, (_, idx) => ({
+    radius: idx === 51 ? 10 : idx === 55 ? 6 : 4,
+    color: idx === 51 ? "#dd2222" : idx === 55 ? "#2244ee" : "#444444",
+    colorIndex: idx === 51 ? 20 : idx === 55 ? 30 : 10,
+    outlineColor: null,
+    fuzz: 0,
+    outline: -1,
+    texture: -1,
+    visible: idx === 51 || idx === 55,
+    omitted: !(idx === 51 || idx === 55),
+    parent: null,
+  }));
+  const framePts = Array.from({ length: 67 }, (_, idx) => {
+    if (idx === 51) return [0, 0, 20];
+    if (idx === 55) return [0, 0, -20];
+    return [0, 0, 0];
+  });
+  const frameRots = Array.from({ length: 67 }, () => [0, 0, 0]);
+  const frameRadii = Array.from({ length: 67 }, (_, idx) => balls[idx].radius);
+  const minimalClip = {
+    baseBallCount: 67,
+    species: "dog",
+    balls,
+    lines: [],
+    whiskers: [],
+    paintballs: [],
+    attachments: { balls: [], lines: [], whiskers: [], paintballs: [] },
+    palette,
+    eyes: {
+      lidColor: "#444444",
+      left: { ball: 40, iris: 42, color: "#ffffff", irisColor: "#000000" },
+      right: { ball: 41, iris: 43, color: "#ffffff", irisColor: "#000000" },
+    },
+    depthOrder: { headBall: 52, mouthBalls: [53, 51, 63, 64] },
+    scaleStats: { points: 256 },
+    shading: { referenceBalls: [-1, -1], contrast: 0 },
+    unscaledFrames: [framePts],
+    frameRotations: [frameRots],
+    frameRadii: [frameRadii],
+  };
+  const headShot = {
+    actorRotation: { yaw: 0, pitch: 0, roll: 0, tilt: 0 },
+    headRotation: [0, 0, 0],
+    eyelids: { leftClosure: 20, rightClosure: 20, leftSlant: 0, rightSlant: 0 },
+    gaze: null,
+  };
+  const greenBar = new Uint8ClampedArray(28 * 6 * 4);
+  for (let i = 0; i < greenBar.length; i += 4) greenBar.set([0x11, 0xcc, 0x44, 255], i);
+  const interleaved = renderPreparedClip({
+    preparedClip: minimalClip,
+    textureSources: new Map(),
+    species: "dog",
+    headShot,
+    options: { view: "front", raw: true, blink: false },
+    connectedToyProvider: () => ({
+      layer: { width: 28, height: 6, data: greenBar, rgba: greenBar, grabX: 14, grabY: 3 },
+      socket: "mouth",
+      anchorBall: 51,
+      beforeBalls: false,
+      drawX: -14,
+      drawY: -3,
+    }),
+  });
+  const shot = interleaved.shots[0];
+  assert.ok(shot.width >= 26, `Expected connected toy to widen pet shot to >= 26px, got ${shot.width}`);
+  const pixelAtModel = (mx, my) => {
+    const px = mx - shot.origin.x;
+    const py = my - shot.origin.y;
+    const at = (py * shot.width + px) * 4;
+    return [shot.rgba[at], shot.rgba[at + 1], shot.rgba[at + 2], shot.rgba[at + 3]];
+  };
+  // At center (0, 0): nearer blue nose ball 55 (z = -20) is drawn OVER the green toy attached to ball 51 (z = +20)!
+  assert.deepEqual(pixelAtModel(0, 0), [0x22, 0x44, 0xee, 255]);
+  // At (-8, 0): inside red chin ball 51 (radius 10) and outside blue nose ball 55 (radius 6), green toy covers ball 51!
+  assert.deepEqual(pixelAtModel(-8, 0), [0x11, 0xcc, 0x44, 255]);
+  // At (0, -8): inside red chin ball 51 above the 6px-tall green bar, red chin ball 51 remains visible!
+  assert.deepEqual(pixelAtModel(0, -8), [0xdd, 0x22, 0x22, 255]);
 });

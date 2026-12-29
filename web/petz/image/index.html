@@ -206,56 +206,74 @@
           </div>
         </details>
 
-        <details id="item-palette" class="drawer" hidden>
-          <summary>Item palette <span id="item-palette-scope">Default</span></summary>
-          <div class="drawer-body">
-            <div class="cloth-upload-row">
-              <label class="button">Add palette…<input id="toy-palette-upload" type="file" accept=".bmp" multiple></label>
-              <span id="toy-palette-status">256-color BMP</span>
-            </div>
-            <div class="field-row">
-              <label for="toy-palette-select">Palette</label>
-              <select id="toy-palette-select">
-                <option value="" selected>Default</option>
-              </select>
-            </div>
-            <div id="toy-addballz-row" class="field-row" hidden>
-              <label for="toy-addballz-select">Addballz</label>
-              <select id="toy-addballz-select">
-                <option value=":same" selected>Same as Ballz</option>
-                <option value="">Default</option>
-              </select>
-            </div>
-          </div>
-        </details>
-
         <details id="hex" class="drawer">
           <summary>Hex options <span id="hex-scope">Breed, palette &amp; textures</span></summary>
-          <div class="file">
-            <label class="button">Breed…<input id="breed" type="file" accept=".cat,.dog,.bunny,.pig"></label>
-            <span>.cat, .dog, .bunny or .pig</span>
-            <button type="button" aria-label="Remove breed" hidden>×</button>
+          <div class="drawer-body">
+            <div id="hex-breed-row" class="file">
+              <label class="button">Breed…<input id="breed" type="file" accept=".cat,.dog,.bunny,.pig"></label>
+              <span>.cat, .dog, .bunny or .pig</span>
+              <button type="button" aria-label="Remove breed" hidden>×</button>
+            </div>
+            <div id="hex-palette-row" class="file">
+              <label class="button">Palette…<input id="palette" type="file" accept=".bmp"></label>
+              <span>256-color BMP</span>
+              <button type="button" aria-label="Remove palette" hidden>×</button>
+            </div>
+            <div id="item-palette" class="hex-item-palette" hidden>
+              <div class="hex-upload-row">
+                <label class="button">Add palette…<input id="toy-palette-upload" type="file" accept=".bmp" multiple></label>
+                <span id="toy-palette-status">256-color BMP</span>
+              </div>
+              <div class="field-row">
+                <label for="toy-palette-select">Palette</label>
+                <select id="toy-palette-select">
+                  <option value="" selected>Default</option>
+                </select>
+              </div>
+              <div id="toy-addballz-row" class="field-row" hidden>
+                <label for="toy-addballz-select">Addballz</label>
+                <select id="toy-addballz-select">
+                  <option value=":same" selected>Same as Ballz</option>
+                  <option value="">Default</option>
+                </select>
+              </div>
+            </div>
+            <div id="hex-textures-row" class="file">
+              <label class="button">Textures…<input id="textures" type="file" accept=".bmp" multiple></label>
+              <span>One or more BMP files</span>
+              <button type="button" aria-label="Remove textures" hidden>×</button>
+            </div>
+            <div id="texture-chips" class="texture-chips" hidden></div>
+            <p id="session-textures-note" class="hex-subnote" hidden></p>
+            <p id="hex-texture-names" class="hex-subnote" hidden></p>
+            <p id="hex-textures-help">To replace a texture, choose BMP files matching the names in [Texture List].</p>
+            <label id="hex-irises-row" class="check-row"><input type="checkbox" id="irises"> Use iris textures</label>
+            <label id="hex-transparent-row" class="check-row"><input type="checkbox" id="transparent"> Make color 253 transparent</label>
+            <div id="hex-reset-row" class="row">
+              <button type="button" id="reset-hex" disabled>Reset hex options</button>
+            </div>
           </div>
-          <div class="file">
-            <label class="button">Palette…<input id="palette" type="file" accept=".bmp"></label>
-            <span>256-color BMP</span>
-            <button type="button" aria-label="Remove palette" hidden>×</button>
-          </div>
-          <div class="file">
-            <label class="button">Textures…<input id="textures" type="file" accept=".bmp" multiple></label>
-            <span>One or more BMP files</span>
-            <button type="button" aria-label="Remove textures" hidden>×</button>
-          </div>
-          <div id="texture-chips" class="texture-chips" hidden></div>
-          <p id="session-textures-note" class="hex-subnote" hidden></p>
-          <p>To replace a texture, choose BMP files matching the names in [Texture List].</p>
-          <label><input type="checkbox" id="irises"> Use iris textures</label>
-          <label><input type="checkbox" id="transparent"> Make color 253 transparent</label>
-          <button type="button" id="reset-hex" disabled>Reset hex options</button>
         </details>
 
         <fieldset id="animation" disabled>
           <legend>Animation</legend>
+          <div id="chain-bar" class="chain-bar">
+            <div class="chain-bar-head">
+              <span id="chain-summary" class="chain-summary">1 step</span>
+              <button type="button" id="chain-add-step">+ Add step</button>
+            </div>
+            <ul id="chain-step-list" class="chain-steps" role="tablist" aria-label="Animation chain steps" hidden></ul>
+            <div id="chain-step-toolbar" class="chain-step-toolbar" hidden>
+              <span id="chain-active-label" class="chain-active-label">Step 1</span>
+              <div class="chain-step-actions">
+                <button type="button" id="chain-dup-step" title="Duplicate selected step">Duplicate</button>
+                <button type="button" id="chain-move-prev" aria-label="Move step earlier" title="Move step earlier">←</button>
+                <button type="button" id="chain-move-next" aria-label="Move step later" title="Move step later">→</button>
+                <button type="button" id="chain-remove-step" aria-label="Remove selected step" title="Remove selected step">×</button>
+                <button type="button" id="chain-clear" class="link-button">Single clip</button>
+              </div>
+            </div>
+          </div>
           <div class="mode-row">
             <label><input type="radio" name="clipMode" value="preset" checked> Presets</label>
             <label><input type="radio" name="clipMode" value="paired"> 2-pet link</label>
@@ -276,9 +294,9 @@
                 <label for="paired-action">Action</label>
                 <select id="paired-action"></select>
               </div>
-              <div class="slider-row">
+              <div id="paired-spacing-row" class="slider-row">
                 <label for="paired-spacing">Spacing</label>
-                <input id="paired-spacing" type="range" min="-80" max="80" step="1" value="0">
+                <input id="paired-spacing" type="range" min="-200" max="200" step="1" value="0">
                 <output id="paired-spacing-value">0 px</output>
               </div>
               <div class="cut-actions-row">
@@ -323,6 +341,124 @@
                 <input id="cut-frames-input" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. 1-4, 9, 18-22">
               </div>
               <div id="cut-frames-grid" class="cut-frames-grid" role="group" aria-label="Toggle animation frames"></div>
+            </div>
+          </details>
+          <details id="connected-toy-panel" class="connected-toy-panel">
+            <summary>Connected item <span id="connected-toy-scope">None</span></summary>
+            <div class="connected-toy-body">
+              <div id="connected-toy-recommend-bar" class="connected-toy-recommend" hidden>
+                <span id="connected-toy-hint"></span>
+                <button type="button" id="connected-toy-quick">Connect recommended</button>
+              </div>
+              <div id="connected-toy-upload-row" class="cloth-upload-row connected-toy-upload-row">
+                <label class="button">Add .toy…<input id="connected-toy-upload" type="file" accept=".toy" multiple></label>
+                <span id="connected-toy-upload-status">Session .toy files</span>
+              </div>
+              <div class="field-row">
+                <label for="connected-toy-search">Filter</label>
+                <input id="connected-toy-search" type="search" autocomplete="off" placeholder="Search items…">
+              </div>
+              <div class="field-row">
+                <label for="connected-toy-select">Item</label>
+                <select id="connected-toy-select">
+                  <option value="" selected>None</option>
+                </select>
+              </div>
+              <div id="connected-toy-options" class="connected-toy-options" hidden>
+                <div class="field-row">
+                  <label for="connected-toy-socket">Attach to</label>
+                  <select id="connected-toy-socket"></select>
+                </div>
+                <div class="field-row">
+                  <label for="connected-toy-clip">Item clip</label>
+                  <select id="connected-toy-clip">
+                    <option value="" selected>Auto (match state)</option>
+                  </select>
+                </div>
+                <div class="field-row">
+                  <label for="connected-toy-palette">Palette</label>
+                  <select id="connected-toy-palette">
+                    <option value="" selected>Default</option>
+                  </select>
+                </div>
+                <div class="slider-grid body-grid">
+                  <label for="connected-toy-x">Offset X</label>
+                  <input id="connected-toy-x" type="range" min="-240" max="240" step="1" value="0">
+                  <output id="connected-toy-x-value">0 px</output>
+                  <label for="connected-toy-y">Offset Y</label>
+                  <input id="connected-toy-y" type="range" min="-240" max="240" step="1" value="0">
+                  <output id="connected-toy-y-value">0 px</output>
+                  <label for="connected-toy-scale">Item size</label>
+                  <input id="connected-toy-scale" type="range" min="25" max="250" step="5" value="100">
+                  <output id="connected-toy-scale-value">100%</output>
+                  <label for="connected-toy-angle">Angle</label>
+                  <input id="connected-toy-angle" type="range" min="-180" max="180" step="1" value="0">
+                  <output id="connected-toy-angle-value">0°</output>
+                </div>
+                <label class="check-row"><input type="checkbox" id="connected-toy-flip"> Flip item horizontal</label>
+                <div class="cut-actions-row">
+                  <button type="button" id="connected-toy-reset">Reset offset</button>
+                  <button type="button" id="connected-toy-clear">Disconnect</button>
+                  <button type="button" id="apply-toy-all-steps" class="link-button" hidden>Apply item to all steps</button>
+                </div>
+              </div>
+            </div>
+          </details>
+          <details id="chain-settings" class="chain-settings">
+            <summary>Step &amp; chain timing <span id="chain-timing-scope">1× · Forward</span></summary>
+            <div class="chain-settings-body">
+              <div class="field-row">
+                <label for="step-order">Order</label>
+                <select id="step-order">
+                  <option value="forward" selected>Forward</option>
+                  <option value="reverse">Reverse</option>
+                  <option value="pingpong">Ping-pong</option>
+                </select>
+              </div>
+              <div class="chain-pair-grid">
+                <label class="chain-inline-field" for="step-repeat">
+                  <span>Repeat</span>
+                  <input id="step-repeat" type="number" min="1" max="20" step="1" value="1">
+                </label>
+                <label class="chain-inline-field" for="step-speed">
+                  <span>Pace</span>
+                  <select id="step-speed">
+                    <option value="0.25">0.25× (slow)</option>
+                    <option value="0.5">0.5×</option>
+                    <option value="1" selected>1×</option>
+                    <option value="1.5">1.5×</option>
+                    <option value="2">2×</option>
+                    <option value="3">3× (fast)</option>
+                  </select>
+                </label>
+                <label class="chain-inline-field" for="step-hold-start">
+                  <span>Hold start (f)</span>
+                  <input id="step-hold-start" type="number" min="0" max="180" step="1" value="0">
+                </label>
+                <label class="chain-inline-field" for="step-hold-end">
+                  <span>Hold end (f)</span>
+                  <input id="step-hold-end" type="number" min="0" max="180" step="1" value="0">
+                </label>
+              </div>
+              <div class="chain-flow-group">
+                <div class="angle-group-title">Pet timeline</div>
+                <div class="field-row">
+                  <label for="chain-end-mode">Flow</label>
+                  <select id="chain-end-mode">
+                    <option value="loop" selected>Loop chain</option>
+                    <option value="hold">Play once &amp; hold end</option>
+                    <option value="pingpong">Ping-pong chain</option>
+                    <option value="hide">Play once &amp; hide</option>
+                  </select>
+                </div>
+                <div class="field-row">
+                  <label for="chain-start-delay">Start delay</label>
+                  <div class="trim-row">
+                    <input id="chain-start-delay" type="number" min="0" max="600" step="1" value="0">
+                    <span>frames</span>
+                  </div>
+                </div>
+              </div>
             </div>
           </details>
           <label><input type="checkbox" id="in-place"> Keep in place</label>
@@ -438,6 +574,7 @@
               </div>
             </details>
             <label id="blink-row"><input type="checkbox" id="blink" checked> Blink</label>
+            <button type="button" id="apply-camera-all-steps" class="link-button" hidden>Apply camera &amp; eyes to all steps</button>
           </div>
           <div id="pose-preset-bar" class="pose-preset-bar">
             <div class="pose-json-actions">
@@ -448,6 +585,10 @@
           </div>
           <div id="placement" class="placement" hidden>
             <p id="placement-hint" class="placement-hint">Drag handles on the preview to resize, stretch or rotate.</p>
+            <div id="step-placement-controls" class="step-placement-controls" hidden>
+              <label class="check-row"><input type="checkbox" id="step-custom-placement"> Custom position &amp; size on this step</label>
+              <label id="step-glide-row" class="check-row" hidden><input type="checkbox" id="step-glide-placement"> Glide smoothly across this step</label>
+            </div>
             <div class="slider-row">
               <label for="pet-scale">Pet size</label>
               <input id="pet-scale" type="range" min="0.1" max="6" step="0.05" value="1">

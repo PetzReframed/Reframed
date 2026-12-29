@@ -123,3 +123,4 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [Rehome briefly opened a short window](bugs/port/rehoming-opening.md) | The Adoption Center's house button briefly opened a short loading window before resizing. |
 | [Saved toy locks misplaced the Case slider](bugs/port/saved-toy-lock-slider.md) | Opening the Carrying Case after a restart with saved toy locks misplaced the Case slider. |
 | [The Vase offered Petz 5 rooms while playing in Petz 4 rooms](bugs/port/vase-destinations-room-set.md) | Send the Vase to Another Room listed Petz 5 rooms while the Petz 4 room set was active. |
+| [Petz Toyz failed to load or draw in Image Maker](bugs/port/image-maker-petz-toyz-loading.md) | 2D Petz Toyz threw an undefined texture-list error during worker serialization and 3D digging mounds failed on blank opening frames. |

@@ -75,9 +75,11 @@ async function keptPhotos(photos) {
 function checkHousehold(settings, babies, houseFirst, unreadableIds) {
   const ids = [];
   const selected = settings.find(([key]) => key === HOUSE_BABY_KEY)?.[1];
+  const emptySelection = selected === "";
   const group = settings.find(([key]) => key === HOUSE_PLAYMATES_KEY)?.[1];
   const home = new Set();
   const visiting = new Set();
+  let householdCount = 0;
   for (const [key, value] of settings) {
     if (key === RECORDS_KEY) readRecordLibrary(value);
     if (key.startsWith(babyzFavoriteFoodKey("")) && !validFoodPreference(JSON.parse(value))) {
@@ -102,7 +104,10 @@ function checkHousehold(settings, babies, houseFirst, unreadableIds) {
         throw new Error("The imported baby is missing or has invalid settings.");
       }
       readCareFields(source.save);
-      if (id !== houseFirst && !visiting.has(id)) home.add(id);
+      if (id !== houseFirst) {
+        householdCount++;
+        if (!visiting.has(id)) home.add(id);
+      }
       visiting.delete(id);
       if (selected === id) included = true;
     }
@@ -111,13 +116,21 @@ function checkHousehold(settings, babies, houseFirst, unreadableIds) {
     const id = key.slice(ADOPTION_PREFIX.length);
     if (babies.some(baby => baby.id === id)) throw new Error("Two babies share a save identifier.");
     ids.push(id);
-    if ((record.house || id === houseFirst) && !visiting.has(id)) home.add(id);
+    if (record.house || id === houseFirst || visiting.has(id)) {
+      householdCount++;
+      if (!visiting.has(id)) home.add(id);
+    }
     if (record.house && selected === id) included = true;
     // The first house baby is active when there is no explicit selection.
     if (record.house || selected !== undefined) visiting.delete(id);
   }
   if (visiting.size) throw new Error("A baby visiting Grandma's House is missing or still active.");
-  if (selected !== undefined && !included) throw new Error("The selected house baby is missing from the backup.");
+  if (emptySelection) {
+    if (!householdCount) throw new Error("The selected house baby is missing from the backup.");
+    if (group !== undefined) throw new Error("The Play Together group does not match the babies at home in this backup.");
+  } else if (selected !== undefined && !included) {
+    throw new Error("The selected house baby is missing from the backup.");
+  }
   if (group !== undefined) {
     const active = selected ?? houseFirst, guests = playmateIds(group, active);
     if (!home.has(active) || !guests || guests.some(id => !home.has(id))) {
@@ -573,14 +586,18 @@ export async function restoreBabyzBackup({file, storage, photos = null, houseFir
     // Only a ZIP containing the stock first baby can select it by omitting the key.
     // An adoption prepared for a separate page also has no house flag or selection.
     if (withSettings && !next.has(HOUSE_BABY_KEY) && !adoptions.includes(houseFirst)) {
-      const active = houseBaby(storage, null);
-      if (active && !next.has(GRANDMA_PREFIX + active.id)) next.set(HOUSE_BABY_KEY, active.id);
-      else if (firstAway) throw new Error("Restoring this backup would leave the active baby at Grandma's House.");
-      // A rooms-only or private-page ZIP leaves the household in play. A stock
-      // ZIP without a group opens solo, even if later house babies are retained.
-      const group = storage.getItem(HOUSE_PLAYMATES_KEY);
-      const guests = playmateIds(group, next.get(HOUSE_BABY_KEY) ?? houseFirst);
-      if (guests && !guests.some(id => next.has(GRANDMA_PREFIX + id))) next.set(HOUSE_PLAYMATES_KEY, group);
+      if (storage.getItem(HOUSE_BABY_KEY) === "") {
+        next.set(HOUSE_BABY_KEY, "");
+      } else {
+        const active = houseBaby(storage, null);
+        if (active && !next.has(GRANDMA_PREFIX + active.id)) next.set(HOUSE_BABY_KEY, active.id);
+        else if (firstAway) throw new Error("Restoring this backup would leave the active baby at Grandma's House.");
+        // A rooms-only or private-page ZIP leaves the household in play. A stock
+        // ZIP without a group opens solo, even if later house babies are retained.
+        const group = storage.getItem(HOUSE_PLAYMATES_KEY);
+        const guests = playmateIds(group, next.get(HOUSE_BABY_KEY) ?? houseFirst);
+        if (guests && !guests.some(id => next.has(GRANDMA_PREFIX + id))) next.set(HOUSE_PLAYMATES_KEY, group);
+      }
     }
     for (const [key, value] of visits) next.set(key, value);
     if (withSettings) checkedSettingsBytes([...next].filter(([key]) => babyzRoomStateKey(key)));

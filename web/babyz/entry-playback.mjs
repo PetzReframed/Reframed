@@ -13524,10 +13524,12 @@ export function bindEntryPlayback(doc, clock = globalThis) {
     return;
   }
   if (state.fromGrandma && shownBaby()?.bringHome()) return;
-  if (roomPose && !clock.matchMedia("(prefers-reduced-motion: reduce)").matches) playback.play();
-  else if (roomPose) {
-    shownBaby()?.enter();
-    playback.settle();
+  if (roomPose && roomPose.dataset?.babyAbsent !== "true") {
+    if (!clock.matchMedia("(prefers-reduced-motion: reduce)").matches) playback.play();
+    else {
+      shownBaby()?.enter();
+      playback.settle();
+    }
   }
 }
 
