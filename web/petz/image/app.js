@@ -2034,6 +2034,9 @@ function syncPlacementControls() {
   camera3d.hidden = hasSession && !is3d;
   cameraFieldset.disabled = !hasSession || (!is3d && !visible);
   camera3d.classList.toggle("disabled", hasSession && !is3d && visible);
+  exportPoseJsonBtn.disabled = !hasSession;
+  importPoseJsonInput.disabled = !hasSession;
+  posePresetBar.classList.toggle("disabled", !hasSession);
   if (!visible) return;
   const movable = canMovePets();
   positionSliders.hidden = !movable;

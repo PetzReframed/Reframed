@@ -496,6 +496,26 @@ def run_check(out_dir: Path | None = None) -> None:
                         timeout=30000,
                     )
 
+                    # Verify phone viewport layout: Export pose JSON and Import pose JSON... match width and height
+                    # without horizontal page overflow, then restore the default desktop viewport.
+                    orig_viewport = page.viewport_size or {'width': 1280, 'height': 720}
+                    page.set_viewport_size({'width': 390, 'height': 844})
+                    pose_metrics = page.evaluate("""() => {
+                        const exp = document.getElementById('export-pose-json').getBoundingClientRect();
+                        const imp = document.querySelector('.pose-json-actions .button').getBoundingClientRect();
+                        const doc = document.documentElement;
+                        return {
+                            expW: exp.width, expH: exp.height, expTop: exp.top,
+                            impW: imp.width, impH: imp.height, impTop: imp.top,
+                            scrollW: doc.scrollWidth, clientW: doc.clientWidth,
+                        };
+                    }""")
+                    assert abs(pose_metrics['expW'] - pose_metrics['impW']) < 0.5, pose_metrics
+                    assert abs(pose_metrics['expH'] - pose_metrics['impH']) < 0.5, pose_metrics
+                    assert abs(pose_metrics['expTop'] - pose_metrics['impTop']) < 0.5, pose_metrics
+                    assert pose_metrics['scrollW'] <= pose_metrics['clientW'], pose_metrics
+                    page.set_viewport_size(orig_viewport)
+
                     # Compose a mixed scene from the built-in catalog: Petz stock breed + Petz toy,
                     # plus Oddballz creature/toy and clothed Babyz baby when their bundles are present.
                     page.locator('#clear-pets').click()

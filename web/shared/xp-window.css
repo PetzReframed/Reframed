@@ -1,6 +1,8 @@
 :root {
   color-scheme: light;
   font: 14px/1.45 Tahoma, "Segoe UI", sans-serif;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   color: #111;
   background: #3d79b8;
   --button-face: linear-gradient(#fff,#f8f8f6 44%,#e3e1d5);
@@ -24,4 +26,5 @@ header {
   font: bold 16px "Trebuchet MS", Tahoma, sans-serif;
   text-shadow: 1px 1px 1px #003697;
 }
-header h1 { font: inherit; }
+header img, header a { flex-shrink: 0; }
+header h1 { font: inherit; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
