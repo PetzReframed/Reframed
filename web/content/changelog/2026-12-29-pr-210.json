@@ -1,0 +1,16 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "The Toy Case now comes along into the Adoption Center so your toys and Go To menu stay available while browsing shelter petz. Shelter preview petz, walk-in strays, and visiting Rehome petz cannot be placed into the Toy Case."
+    },
+    {
+      "type": "tweak",
+      "message": "Replaced the Go To button on the Adoption Center panel with split Adopt and Rehome buttons for browsing petz looking for a home and returning a pet to the Adoption Center."
+    },
+    {
+      "type": "add",
+      "message": "Added a Go to room drop-down on the Adoption Pledge certificate so you can head straight to any eligible optional room instead of the Family Room after adopting, with your confirmed room choice remembered for next time."
+    }
+  ]
+}
