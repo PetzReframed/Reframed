@@ -676,11 +676,50 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     // The house embeds PNGs. The hosted page replaces them with content-hashed paths.
     const png = /^(?:data:image\/png;base64,[A-Za-z0-9+/]+={0,2}|\.\/assets\/[a-f0-9]{64}\.png)$/;
     const placementProp = /^(left|top|width|height):(-?\d+(?:\.\d+)?(?:e[+-]?\d+)?%)$/i;
+    const validRule = rule => typeof rule === "string" &&
+      rule.split(";").every(part => !part.trim() || placementProp.test(part.trim()));
+    const StyleSheet = doc.defaultView?.CSSStyleSheet;
+    const useCornerSheet = Boolean(StyleSheet && Array.isArray(doc.adoptedStyleSheets));
+    if (useCornerSheet) {
+      const slots = [
+        [bar, face => face.bar],
+        [grip, face => face.grip],
+        ...Array.from(pictures, (pic, i) => [pic, face => face.pictures[i]?.[0]]),
+        [navButton, face => face.nav?.[0]],
+        [cameraButton, face => face.camera?.[0]],
+        [mic, face => face.mic?.[0]],
+        ...shortcuts.map(({button, name}) => [button, face => face[name]?.[0]]),
+        [house, face => face.house],
+      ];
+      const rules = [];
+      slots.forEach(([node, ruleOf], slot) => {
+        if (!node) return;
+        node.dataset?.barSlot !== undefined && (node.dataset.barSlot = String(slot));
+        node.setAttribute?.("data-bar-slot", String(slot));
+        node.removeAttribute?.("data-nursery-style");
+        node.removeAttribute?.("style");
+        if (node.dataset) delete node.dataset.nurseryStyle;
+        for (const corner of ["TL", "TR", "LL", "LR"]) {
+          if (!Object.hasOwn(corners, corner)) continue;
+          const rule = ruleOf(corners[corner]);
+          if (validRule(rule)) {
+            rules.push(`#house-controls[data-corner="${corner}"] [data-bar-slot="${slot}"] { ${rule} }`);
+          }
+        }
+      });
+      const sheet = new StyleSheet();
+      sheet.replaceSync(rules.join("\n"));
+      doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];
+    }
 
     function setPlacement(node, rule) {
       if (!node || typeof rule !== "string") return;
       node.removeAttribute("data-nursery-style");
       if (node.dataset) delete node.dataset.nurseryStyle;
+      if (useCornerSheet) {
+        node.removeAttribute("style");
+        return;
+      }
       if (!node.style) return;
       for (const part of rule.split(";")) {
         const match = placementProp.exec(part.trim());

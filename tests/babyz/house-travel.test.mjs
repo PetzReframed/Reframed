@@ -143,7 +143,8 @@ const CAMERA = "10,729,45,764";
 const barPicture = (corner, i) => "data:image/png;base64," + btoa(corner + i);
 
 function housePage(entries = [], {camera = false, movable = false, first, shortcuts = false, tips, messages,
-                                  options = false, hands = false, picture = barPicture, pathname} = {}) {
+                                  options = false, hands = false, picture = barPicture, pathname,
+                                  styleSheets = false} = {}) {
   const storage = memoryStorage(entries);
   const rooms = new Map(BUTTONS.map(([room]) => {
     const scene = element(), baby = element({dataset: {houseBaby: ""}}), section = element({dataset: {room}});
@@ -269,6 +270,10 @@ function housePage(entries = [], {camera = false, movable = false, first, shortc
   if (pathname !== undefined) doc.location = {pathname};
   doc.documentElement = element();
   doc.defaultView = element();
+  if (styleSheets) {
+    doc.adoptedStyleSheets = [];
+    doc.defaultView.CSSStyleSheet = class { replaceSync(text) { this.text = text; } };
+  }
   doc.getElementById = id => ids[id] ?? null;
   doc.querySelectorAll = selector => {
     assert.equal(selector, "section.house-room");
@@ -808,6 +813,24 @@ test("moving the house bar accepts hosted PNGs and ignores other picture sources
     assert.equal(barImages[0].getAttribute("src"), null);
     assert.equal(barImages[1].getAttribute("src"), hosted);
   }
+});
+
+test("constructed stylesheets place the corner bar across all four corners without inline styles", () => {
+  const page = housePage([], {movable: true, camera: true, styleSheets: true});
+  const {doc, bar, grip, controls} = page;
+  assert.equal(doc.adoptedStyleSheets.length, 1);
+  const css = doc.adoptedStyleSheets[0].text;
+  for (const corner of ["TL", "TR", "LL", "LR"]) {
+    assert.match(css, new RegExp(`#house-controls\\[data-corner="${corner}"\\] \\[data-bar-slot="0"\\]`));
+  }
+  assert.equal(bar.getAttribute("data-bar-slot"), "0");
+  assert.equal(bar.getAttribute("data-nursery-style"), null);
+  assert.equal(bar.getAttribute("style"), null);
+  grip.fire("keydown", {key: "ArrowRight", preventDefault() {}});
+  grip.fire("keydown", {key: "ArrowUp", preventDefault() {}});
+  assert.equal(controls.dataset.corner, "TR");
+  assert.equal(bar.getAttribute("style"), null);
+  assert.equal(bar.style.left, undefined);
 });
 
 test("a kept corner survives cancelled moves and a busy hand, and the arrow keys change it", () => {
