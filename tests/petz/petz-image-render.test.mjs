@@ -1331,7 +1331,7 @@ test("cut-frame helpers parse range lists, preserve at least one kept frame, and
   assert.equal(filtered.render.height, 16);
 });
 
-test("2-pet paired interaction catalog resolves species compatibility and role swapping across cats and dogs", () => {
+test("2-pet paired interaction catalog resolves species compatibility, turn-taking dialog steps, and combat alignment", () => {
   assert.ok(PAIRED_PETZ_INTERACTIONS.length >= 9);
   const catCat = pairedInteractionsForSpecies("cat", "cat").map(i => i.id);
   const dogDog = pairedInteractionsForSpecies("dog", "dog").map(i => i.id);
@@ -1341,11 +1341,23 @@ test("2-pet paired interaction catalog resolves species compatibility and role s
   assert.ok(!dogDog.includes("cat-fight") && dogDog.includes("dog-nip") && dogDog.includes("wrestle-tumble"));
   assert.ok(!catDog.includes("cat-fight") && !catDog.includes("dog-nip") && catDog.includes("wrestle-tumble") && catDog.includes("groom"));
 
+  // Attached combat and takedown interactions share a common world yaw and 3D actor origin
+  // (CheckAlignment 0x4851cb + AttachSprite 0x4b6c90) with in-place torso cancellation disabled.
+  for (const attachedId of ["cat-fight", "wrestle-tumble", "wrestle-grapple", "wrestle-pin", "wrestle-flip", "dog-nip"]) {
+    const item = PAIRED_PETZ_INTERACTIONS.find(row => row.id === attachedId);
+    assert.ok(item, attachedId);
+    assert.equal(item.sharedOrigin, true, `${attachedId} sharedOrigin`);
+    assert.equal(item.inPlace, false, `${attachedId} inPlace`);
+    assert.equal(item.yawA, item.yawB, `${attachedId} world yaw must match`);
+  }
+
   const fightAB = resolvePairedInteractionRoles("cat-fight", "cat", "cat", "A");
   assert.equal(fightAB.firstRole, "A");
   assert.equal(fightAB.secondRole, "B");
   assert.equal(fightAB.first.clip, 143);
   assert.equal(fightAB.second.clip, 250);
+  assert.equal(fightAB.firstSteps.length, 1);
+  assert.equal(fightAB.secondSteps.length, 1);
   assert.equal(fightAB.first.end - fightAB.first.start, fightAB.second.end - fightAB.second.start);
 
   const fightBA = resolvePairedInteractionRoles("cat-fight", "cat", "cat", "B");
@@ -1359,18 +1371,87 @@ test("2-pet paired interaction catalog resolves species compatibility and role s
   assert.equal(mixedWrestle.first.end - mixedWrestle.first.start, 39);
   assert.equal(mixedWrestle.second.end - mixedWrestle.second.start, 39);
 
-  // Every valid species combination resolves to identical slice lengths so pairs never drift on loop wrap.
+  const dogFlip = resolvePairedInteractionRoles("wrestle-flip", "dog", "dog", "A");
+  assert.deepEqual([dogFlip.first.clip, dogFlip.first.start, dogFlip.first.end], [353, 0, 18]);
+  assert.deepEqual([dogFlip.second.clip, dogFlip.second.start, dogFlip.second.end], [216, 1, 19]);
+
+  // Helper to build a synthetic fullRender of N frames for timeline verification.
+  const makeStepRender = count => ({
+    shots: Array.from({ length: count }, (_, idx) => ({
+      width: 4,
+      height: 4,
+      origin: { x: idx, y: 0 },
+      rgba: new Uint8ClampedArray(4 * 4 * 4),
+    })),
+    bounds: { left: 0, top: 0, right: 4 + count, bottom: 4 },
+    width: 4 + count,
+    height: 4,
+    frameCount: count,
+  });
+
+  // Every valid species combination resolves to identical per-turn and total timeline lengths,
+  // and dialog interactions (lick-noses, sniff-greet) alternate turns instead of firing simultaneously.
   for (const speciesA of ["cat", "dog"]) {
     for (const speciesB of ["cat", "dog"]) {
       for (const item of pairedInteractionsForSpecies(speciesA, speciesB)) {
         for (const pref of ["A", "B"]) {
           const resolved = resolvePairedInteractionRoles(item.id, speciesA, speciesB, pref);
           assert.ok(resolved, `${item.id} ${speciesA}+${speciesB} (${pref})`);
-          assert.equal(
-            resolved.first.end - resolved.first.start,
-            resolved.second.end - resolved.second.start,
-            `Equal slice length required for ${item.id} (${speciesA}+${speciesB}, role ${pref})`,
+          assert.equal(resolved.firstSteps.length, resolved.secondSteps.length);
+          const expectedSteps = item.alternatingTurns ? 2 : 1;
+          assert.equal(resolved.firstSteps.length, expectedSteps, `${item.id} step count`);
+
+          const timelineFirst = assembleChainTimeline(
+            resolved.firstSteps.map((st, idx) => ({
+              stepId: `a${idx}`,
+              fullRender: makeStepRender(st.end - (st.start ?? 0)),
+              holdEnd: st.holdEnd ?? 0,
+            })),
           );
+          const timelineSecond = assembleChainTimeline(
+            resolved.secondSteps.map((st, idx) => ({
+              stepId: `b${idx}`,
+              fullRender: makeStepRender(st.end - (st.start ?? 0)),
+              holdEnd: st.holdEnd ?? 0,
+            })),
+          );
+          assert.equal(
+            timelineFirst.shots.length,
+            timelineSecond.shots.length,
+            `Equal assembled timeline length required for ${item.id} (${speciesA}+${speciesB}, role ${pref})`,
+          );
+          assert.equal(timelineFirst.shots.length, resolved.totalFrames);
+          for (let t = 0; t < expectedSteps; t++) {
+            assert.equal(
+              timelineFirst.stepRanges[t].frameCount,
+              timelineSecond.stepRanges[t].frameCount,
+              `Equal turn ${t + 1} length required for ${item.id} (${speciesA}+${speciesB}, role ${pref})`,
+            );
+          }
+
+          if (item.alternatingTurns) {
+            // Turn 1: Initiator (Role A) talks while Responder (Role B) listens.
+            // Turn 2: Responder (Role B) talks while Initiator (Role A) listens.
+            const initiatorSteps = resolved.firstRole === "A" ? resolved.firstSteps : resolved.secondSteps;
+            const responderSteps = resolved.firstRole === "A" ? resolved.secondSteps : resolved.firstSteps;
+            const initiatorSpecies = resolved.firstRole === "A" ? speciesA : speciesB;
+            const responderSpecies = resolved.firstRole === "A" ? speciesB : speciesA;
+
+            assert.equal(initiatorSteps[0].turnPhase, "talk");
+            assert.equal(responderSteps[0].turnPhase, "listen");
+            assert.equal(initiatorSteps[0].clip, item.roleA[initiatorSpecies].clip);
+            assert.equal(responderSteps[0].clip, item.roleB[responderSpecies].clip);
+            assert.notEqual(
+              initiatorSteps[0].clip,
+              initiatorSteps[1].clip,
+              `${item.id} initiator must switch between active and listening clips across turns`,
+            );
+
+            assert.equal(initiatorSteps[1].turnPhase, "listen");
+            assert.equal(responderSteps[1].turnPhase, "talk");
+            assert.equal(initiatorSteps[1].clip, item.roleB[initiatorSpecies].clip);
+            assert.equal(responderSteps[1].clip, item.roleA[responderSpecies].clip);
+          }
         }
       }
     }
@@ -1378,9 +1459,30 @@ test("2-pet paired interaction catalog resolves species compatibility and role s
   const mixedGroom = resolvePairedInteractionRoles("groom", "cat", "dog", "A");
   assert.equal(mixedGroom.first.end - mixedGroom.first.start, 21);
   assert.equal(mixedGroom.second.end - mixedGroom.second.start, 21);
+  assert.equal(mixedGroom.first.inPlace, false);
+
+  const catLickNoses = resolvePairedInteractionRoles("lick-noses", "cat", "cat", "A");
+  assert.deepEqual(catLickNoses.firstSteps.map(s => s.clip), [41, 184]);
+  assert.deepEqual(catLickNoses.secondSteps.map(s => s.clip), [184, 41]);
+  assert.equal(catLickNoses.totalFrames, 72);
+
+  const dogLickNoses = resolvePairedInteractionRoles("lick-noses", "dog", "dog", "A");
+  assert.deepEqual(dogLickNoses.firstSteps.map(s => s.clip), [50, 420]);
+  assert.deepEqual(dogLickNoses.secondSteps.map(s => s.clip), [420, 50]);
+  assert.equal(dogLickNoses.totalFrames, 52);
+
+  const mixedLickNoses = resolvePairedInteractionRoles("lick-noses", "cat", "dog", "A");
+  assert.equal(mixedLickNoses.firstSteps[0].clip, 41);
+  assert.equal(mixedLickNoses.secondSteps[0].clip, 420);
+  assert.equal(mixedLickNoses.secondSteps[0].holdEnd, 7);
+  assert.equal(mixedLickNoses.firstSteps[1].clip, 184);
+  assert.equal(mixedLickNoses.secondSteps[1].clip, 50);
+  assert.equal(mixedLickNoses.totalFrames, 62);
+
   const mixedSniff = resolvePairedInteractionRoles("sniff-greet", "cat", "dog", "A");
-  assert.equal(mixedSniff.first.end - mixedSniff.first.start, 17);
-  assert.equal(mixedSniff.second.end - mixedSniff.second.start, 17);
+  assert.deepEqual(mixedSniff.firstSteps.map(s => s.clip), [273, 184]);
+  assert.deepEqual(mixedSniff.secondSteps.map(s => s.clip), [420, 422]);
+  assert.equal(mixedSniff.totalFrames, 59);
 
   // Solo 2-pet interaction mode resolves Role A and Role B without requiring a second pet.
   const soloCat = pairedInteractionsForSoloSpecies("cat").map(i => i.id);
@@ -1394,15 +1496,20 @@ test("2-pet paired interaction catalog resolves species compatibility and role s
   assert.equal(soloFightA.canSwap, true);
   assert.equal(soloFightB.role, "B");
   assert.equal(soloFightB.spec.clip, 250);
+  const soloLickA = resolveSoloPairedInteraction("lick-noses", "dog", "A");
+  const soloLickB = resolveSoloPairedInteraction("lick-noses", "dog", "B");
+  assert.equal(soloLickA.canSwap, true);
+  assert.equal(soloLickA.spec.clip, 50);
+  assert.equal(soloLickB.spec.clip, 420);
   assert.equal(resolveSoloPairedInteraction("cat-fight", "dog", "A"), null);
 });
 
-test("2-pet alignment clamps both backdrop edges, honors spacing resets, and drags both pets by a shared delta", () => {
+test("2-pet alignment aligns shared 3D actor origins, clamps backdrop edges, and drags both pets by a shared delta", () => {
   assert.equal(clampPairSpacing(999), PAIR_SPACING_LIMIT);
   assert.equal(clampPairSpacing(-999), -PAIR_SPACING_LIMIT);
   assert.equal(clampPairSpacing(0), 0);
 
-  // Zero-overlap fight places both pets at the exact same X and Y when spacing resets to 0.
+  // Zero-overlap fight without explicit bounds keeps both pets at the exact same X and Y.
   const fight = computePairedAlignment({
     leaderX: 300,
     leaderY: 500,
@@ -1416,6 +1523,59 @@ test("2-pet alignment clamps both backdrop edges, honors spacing resets, and dra
   assert.equal(fight.followerX, 300);
   assert.equal(fight.followerY, 500);
   assert.equal(fight.dx, 0);
+
+  // Attached combat pairs with asymmetric 3D union bounds compensate followerX and followerY so
+  // both pets' 3D actor origin (0, 0) maps to the exact same canvas pixel in compositeSceneFrame.
+  const boundsA = { left: -100, top: -180, right: 220, bottom: 10 };
+  const boundsB = { left: -190, top: -140, right: 90, bottom: 48 };
+  const sharedAligned = computePairedAlignment({
+    leaderX: 400,
+    leaderY: 500,
+    leaderWidth: boundsA.right - boundsA.left,
+    followerWidth: boundsB.right - boundsB.left,
+    leaderBounds: boundsA,
+    followerBounds: boundsB,
+    sharedOrigin: true,
+    overlapFactor: 0,
+    spacingOffset: 0,
+    backdropWidth: 1024,
+  });
+  assert.equal(sharedAligned.baseDx, -110);
+  assert.equal(sharedAligned.baseDy, 38);
+  assert.equal(sharedAligned.followerX, 290);
+  assert.equal(sharedAligned.followerY, 538);
+
+  const markerRed = {
+    width: 1,
+    height: 1,
+    origin: { x: 0, y: 0 },
+    rgba: new Uint8ClampedArray([255, 0, 0, 255]),
+  };
+  const markerBlue = {
+    width: 1,
+    height: 1,
+    origin: { x: 0, y: 0 },
+    rgba: new Uint8ClampedArray([0, 0, 255, 255]),
+  };
+  const onlyRed = compositeSceneFrame({
+    width: 800,
+    height: 700,
+    layers: [{ id: 1, shots: [markerRed], bounds: boundsA, x: sharedAligned.leaderX, y: sharedAligned.leaderY, scale: 1 }],
+  });
+  const redOverwrittenByBlue = compositeSceneFrame({
+    width: 800,
+    height: 700,
+    layers: [
+      { id: 1, shots: [markerRed], bounds: boundsA, x: sharedAligned.leaderX, y: sharedAligned.leaderY, scale: 1 },
+      { id: 2, shots: [markerBlue], bounds: boundsB, x: sharedAligned.followerX, y: sharedAligned.followerY, scale: 1 },
+    ],
+  });
+  let redIdx = -1;
+  for (let i = 0; i < onlyRed.rgba.length; i += 4) {
+    if (onlyRed.rgba[i + 3] === 255) { redIdx = i; break; }
+  }
+  assert.ok(redIdx >= 0, "Expected leader origin pixel on canvas");
+  assert.deepEqual([...redOverwrittenByBlue.rgba.slice(redIdx, redIdx + 4)], [0, 0, 255, 255]);
 
   // Right-edge clamping shifts both leader and follower inward together.
   const groomRight = computePairedAlignment({

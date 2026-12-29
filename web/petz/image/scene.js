@@ -906,6 +906,11 @@ export function computePairedAlignment({
   followerWidth,
   leaderScaleX = 1,
   followerScaleX = 1,
+  leaderScaleY = leaderScaleX,
+  followerScaleY = followerScaleX,
+  leaderBounds = null,
+  followerBounds = null,
+  sharedOrigin = false,
   overlapFactor = 0,
   spacingOffset = 0,
   backdropWidth = null,
@@ -913,9 +918,30 @@ export function computePairedAlignment({
 }) {
   const sxA = Number.isFinite(leaderScaleX) && leaderScaleX > 0 ? leaderScaleX : 1;
   const sxB = Number.isFinite(followerScaleX) && followerScaleX > 0 ? followerScaleX : 1;
+  const syA = Number.isFinite(leaderScaleY) && leaderScaleY > 0 ? leaderScaleY : sxA;
+  const syB = Number.isFinite(followerScaleY) && followerScaleY > 0 ? followerScaleY : sxB;
   const wA = Math.max(1, Number(leaderWidth) || 0);
   const wB = Math.max(1, Number(followerWidth) || 0);
-  const baseDx = Math.round(((wA * sxA + wB * sxB) / 2) * (Number(overlapFactor) || 0));
+  const hasOriginBounds = Boolean(
+    sharedOrigin &&
+    leaderBounds &&
+    followerBounds &&
+    Number.isFinite(leaderBounds.left) &&
+    Number.isFinite(leaderBounds.right) &&
+    Number.isFinite(leaderBounds.bottom) &&
+    Number.isFinite(followerBounds.left) &&
+    Number.isFinite(followerBounds.right) &&
+    Number.isFinite(followerBounds.bottom),
+  );
+  // Attached combat/wrestling states lock the responder's belly (UBall 16) to the initiator's
+  // attachment ball (UBall 20) in native 3D actor coordinates, so both pets' (0, 0) actor
+  // origins must map to the exact same canvas pixel regardless of asymmetric union crop bounds.
+  const baseDx = hasOriginBounds
+    ? Math.round(((followerBounds.left + followerBounds.right) / 2) * sxB - ((leaderBounds.left + leaderBounds.right) / 2) * sxA)
+    : Math.round(((wA * sxA + wB * sxB) / 2) * (Number(overlapFactor) || 0));
+  const baseDy = hasOriginBounds
+    ? Math.round(followerBounds.bottom * syB - leaderBounds.bottom * syA)
+    : 0;
   const spacing = clampPairSpacing(spacingOffset);
   const dx = baseDx + spacing;
 
@@ -935,8 +961,9 @@ export function computePairedAlignment({
     leaderX: lx,
     leaderY: ly,
     followerX: Math.round(lx + dx),
-    followerY: ly,
+    followerY: Math.round(ly + baseDy),
     baseDx,
+    baseDy,
     spacingOffset: spacing,
     dx,
   };

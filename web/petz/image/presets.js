@@ -177,6 +177,10 @@ export const CURATED_CLIPS = Object.freeze({
 // Synchronized two-pet interaction sequences from the Petz 5 combat and social state tables
 // (States 82/83 CatFight, States 73/74/75/78 Wrestling, Goal 39 GroomOther, Goal 49 LickNoses,
 // and Goal 89 SniffPet). Frame slices are 0-based [start, end) into each species' BHD/BDT clip.
+// Attached combat/wrestling bouts lock the responder's belly (UBall 16) to the initiator's
+// attachment ball (UBall 20) at a shared 3D origin and world yaw (CheckAlignment 0x4851cb).
+// Dialog interactions (Goal 49 LickNoses, Goal 89 SniffPet) run two alternating turns in
+// StateMaltoscript (0x504e10): roleA talks while roleB listens, then roleB talks while roleA listens.
 export const PAIRED_PETZ_INTERACTIONS = Object.freeze([
   Object.freeze({
     id: "cat-fight",
@@ -188,8 +192,9 @@ export const PAIRED_PETZ_INTERACTIONS = Object.freeze([
       cat: Object.freeze({ clip: 250, start: 3, end: 37 }),
     }),
     yawA: 0,
-    yawB: 64,
+    yawB: 0,
     inPlace: false,
+    sharedOrigin: true,
     overlapFactor: 0,
   }),
   Object.freeze({
@@ -204,8 +209,9 @@ export const PAIRED_PETZ_INTERACTIONS = Object.freeze([
       dog: Object.freeze({ clip: 352, start: 0, end: 46 }),
     }),
     yawA: 32,
-    yawB: -32,
+    yawB: 32,
     inPlace: false,
+    sharedOrigin: true,
     overlapFactor: 0,
   }),
   Object.freeze({
@@ -220,8 +226,9 @@ export const PAIRED_PETZ_INTERACTIONS = Object.freeze([
       dog: Object.freeze({ clip: 351, start: 7, end: 46 }),
     }),
     yawA: 32,
-    yawB: -32,
+    yawB: 32,
     inPlace: false,
+    sharedOrigin: true,
     overlapFactor: 0,
   }),
   Object.freeze({
@@ -236,8 +243,9 @@ export const PAIRED_PETZ_INTERACTIONS = Object.freeze([
       dog: Object.freeze({ clip: 217, start: 1, end: 23 }),
     }),
     yawA: 32,
-    yawB: -32,
+    yawB: 32,
     inPlace: false,
+    sharedOrigin: true,
     overlapFactor: 0,
   }),
   Object.freeze({
@@ -249,11 +257,12 @@ export const PAIRED_PETZ_INTERACTIONS = Object.freeze([
     }),
     roleB: Object.freeze({
       cat: Object.freeze({ clip: 156, start: 2, end: 20 }),
-      dog: Object.freeze({ clip: 216, start: 2, end: 20 }),
+      dog: Object.freeze({ clip: 216, start: 1, end: 19 }),
     }),
     yawA: 32,
-    yawB: -32,
+    yawB: 32,
     inPlace: false,
+    sharedOrigin: true,
     overlapFactor: 0,
   }),
   Object.freeze({
@@ -266,9 +275,10 @@ export const PAIRED_PETZ_INTERACTIONS = Object.freeze([
       dog: Object.freeze({ clip: 323, start: 5, end: 16 }),
     }),
     yawA: -64,
-    yawB: 64,
-    inPlace: true,
-    overlapFactor: 0.18,
+    yawB: -64,
+    inPlace: false,
+    sharedOrigin: true,
+    overlapFactor: 0,
   }),
   Object.freeze({
     id: "groom",
@@ -283,49 +293,61 @@ export const PAIRED_PETZ_INTERACTIONS = Object.freeze([
     }),
     yawA: -52,
     yawB: 40,
-    inPlace: true,
-    overlapFactor: 0.63,
+    inPlace: false,
+    overlapFactor: 0.72,
   }),
   Object.freeze({
     id: "lick-noses",
     label: "Lick noses",
     roleA: Object.freeze({
-      cat: Object.freeze({ clip: 41, start: 15, end: 26 }),
-      dog: Object.freeze({ clip: 50, start: 5, end: 16 }),
+      cat: Object.freeze({ clip: 41, start: 0, end: 36 }),
+      dog: Object.freeze({ clip: 50, start: 0, end: 26 }),
     }),
     roleB: Object.freeze({
-      cat: Object.freeze({ clip: 41, start: 15, end: 26 }),
-      dog: Object.freeze({ clip: 50, start: 5, end: 16 }),
+      cat: Object.freeze({ clip: 184, start: 0, end: 36 }),
+      dog: Object.freeze({ clip: 420, start: 0, end: 29 }),
     }),
+    alternatingTurns: true,
     yawA: -58,
     yawB: 58,
-    inPlace: true,
-    overlapFactor: 0.68,
+    inPlace: false,
+    overlapFactor: 0.80,
   }),
   Object.freeze({
     id: "sniff-greet",
     label: "Sniff & greet",
     roleA: Object.freeze({
-      cat: Object.freeze({ clip: 48, start: 13, end: 30 }),
-      dog: Object.freeze({ clip: 95, start: 3, end: 22 }),
+      cat: Object.freeze({ clip: 273, start: 0, end: 28 }),
+      dog: Object.freeze({ clip: 422, start: 0, end: 31 }),
     }),
     roleB: Object.freeze({
-      cat: Object.freeze({ clip: 307, start: 14, end: 31 }),
-      dog: Object.freeze({ clip: 420, start: 10, end: 29 }),
+      cat: Object.freeze({ clip: 184, start: 0, end: 36 }),
+      dog: Object.freeze({ clip: 420, start: 0, end: 29 }),
     }),
+    alternatingTurns: true,
     yawA: -58,
     yawB: 58,
-    inPlace: true,
-    overlapFactor: 0.72,
+    inPlace: false,
+    overlapFactor: 0.78,
   }),
 ]);
 
 export function pairedInteractionsForSpecies(speciesA, speciesB) {
   if (!speciesA || !speciesB) return [];
-  return PAIRED_PETZ_INTERACTIONS.filter(item =>
-    (Boolean(item.roleA[speciesA]) && Boolean(item.roleB[speciesB])) ||
-    (Boolean(item.roleB[speciesA]) && Boolean(item.roleA[speciesB])),
-  );
+  return PAIRED_PETZ_INTERACTIONS.filter(item => {
+    if (item.alternatingTurns) {
+      return (
+        Boolean(item.roleA[speciesA]) &&
+        Boolean(item.roleB[speciesA]) &&
+        Boolean(item.roleA[speciesB]) &&
+        Boolean(item.roleB[speciesB])
+      );
+    }
+    return (
+      (Boolean(item.roleA[speciesA]) && Boolean(item.roleB[speciesB])) ||
+      (Boolean(item.roleB[speciesA]) && Boolean(item.roleA[speciesB]))
+    );
+  });
 }
 
 export function pairedInteractionsForSoloSpecies(species) {
@@ -333,6 +355,12 @@ export function pairedInteractionsForSoloSpecies(species) {
   return PAIRED_PETZ_INTERACTIONS.filter(item =>
     Boolean(item.roleA[species]) || Boolean(item.roleB[species]),
   );
+}
+
+function stepTimelineLength(spec) {
+  const start = spec.start ?? 0;
+  const rawLen = Number.isInteger(spec.end) ? Math.max(1, spec.end - start) : 1;
+  return rawLen + Math.max(0, Math.trunc(Number(spec.holdEnd) || 0));
 }
 
 function equalizeRoleSliceLengths(firstSpec, secondSpec) {
@@ -351,10 +379,83 @@ function equalizeRoleSliceLengths(firstSpec, secondSpec) {
   ];
 }
 
+// Match a listening turn's timeline length to the active talking turn without cutting
+// off the active gesture: trim excess frames when the listen clip is longer, or hold its
+// neutral end frame when the listen clip is shorter.
+function equalizeDialogTurnSpecs(talkSpec, listenSpec) {
+  const talkStart = talkSpec.start ?? 0;
+  const listenStart = listenSpec.start ?? 0;
+  if (!Number.isInteger(talkSpec.end) || !Number.isInteger(listenSpec.end)) {
+    return [
+      { ...talkSpec, holdEnd: 0, turnPhase: "talk" },
+      { ...listenSpec, holdEnd: 0, turnPhase: "listen" },
+    ];
+  }
+  const talkLen = Math.max(1, talkSpec.end - talkStart);
+  const listenLen = Math.max(1, listenSpec.end - listenStart);
+  const active = { ...talkSpec, start: talkStart, end: talkStart + talkLen, holdEnd: 0, turnPhase: "talk" };
+  if (listenLen >= talkLen) {
+    return [
+      active,
+      { ...listenSpec, start: listenStart, end: listenStart + talkLen, holdEnd: 0, turnPhase: "listen" },
+    ];
+  }
+  return [
+    active,
+    {
+      ...listenSpec,
+      start: listenStart,
+      end: listenStart + listenLen,
+      holdEnd: talkLen - listenLen,
+      turnPhase: "listen",
+    },
+  ];
+}
+
 export function resolvePairedInteractionRoles(interactionId, speciesFirst, speciesSecond, preferredFirstRole = "A") {
   const item = PAIRED_PETZ_INTERACTIONS.find(row => row.id === interactionId);
   if (!item || !speciesFirst || !speciesSecond) return null;
   const wantA = preferredFirstRole !== "B";
+
+  if (item.alternatingTurns) {
+    const firstOk = Boolean(item.roleA[speciesFirst]) && Boolean(item.roleB[speciesFirst]);
+    const secondOk = Boolean(item.roleA[speciesSecond]) && Boolean(item.roleB[speciesSecond]);
+    if (!firstOk || !secondOk) return null;
+    const firstIsA = wantA;
+    const firstYaw = firstIsA ? item.yawA : item.yawB;
+    const secondYaw = firstIsA ? item.yawB : item.yawA;
+    const firstTalk = { ...item.roleA[speciesFirst], yaw: firstYaw, inPlace: item.inPlace };
+    const firstListen = { ...item.roleB[speciesFirst], yaw: firstYaw, inPlace: item.inPlace };
+    const secondTalk = { ...item.roleA[speciesSecond], yaw: secondYaw, inPlace: item.inPlace };
+    const secondListen = { ...item.roleB[speciesSecond], yaw: secondYaw, inPlace: item.inPlace };
+
+    let firstSteps;
+    let secondSteps;
+    if (firstIsA) {
+      const [t1First, t1Second] = equalizeDialogTurnSpecs(firstTalk, secondListen);
+      const [t2Second, t2First] = equalizeDialogTurnSpecs(secondTalk, firstListen);
+      firstSteps = [t1First, t2First];
+      secondSteps = [t1Second, t2Second];
+    } else {
+      const [t1Second, t1First] = equalizeDialogTurnSpecs(secondTalk, firstListen);
+      const [t2First, t2Second] = equalizeDialogTurnSpecs(firstTalk, secondListen);
+      firstSteps = [t1First, t2First];
+      secondSteps = [t1Second, t2Second];
+    }
+    const totalFrames = firstSteps.reduce((sum, st) => sum + stepTimelineLength(st), 0);
+    return {
+      interaction: item,
+      firstRole: firstIsA ? "A" : "B",
+      secondRole: firstIsA ? "B" : "A",
+      canSwap: true,
+      first: firstSteps[0],
+      second: secondSteps[0],
+      firstSteps,
+      secondSteps,
+      totalFrames,
+    };
+  }
+
   const canAFirst = Boolean(item.roleA[speciesFirst]) && Boolean(item.roleB[speciesSecond]);
   const canBFirst = Boolean(item.roleB[speciesFirst]) && Boolean(item.roleA[speciesSecond]);
   if (!canAFirst && !canBFirst) return null;
@@ -366,13 +467,18 @@ export function resolvePairedInteractionRoles(interactionId, speciesFirst, speci
     ? { ...item.roleB[speciesSecond], yaw: item.yawB, inPlace: item.inPlace }
     : { ...item.roleA[speciesSecond], yaw: item.yawA, inPlace: item.inPlace };
   const [first, second] = equalizeRoleSliceLengths(rawFirst, rawSecond);
+  const firstStep = { ...first, holdEnd: 0 };
+  const secondStep = { ...second, holdEnd: 0 };
   return {
     interaction: item,
     firstRole: firstIsA ? "A" : "B",
     secondRole: firstIsA ? "B" : "A",
     canSwap: canAFirst && canBFirst,
-    first,
-    second,
+    first: firstStep,
+    second: secondStep,
+    firstSteps: [firstStep],
+    secondSteps: [secondStep],
+    totalFrames: stepTimelineLength(firstStep),
   };
 }
 
