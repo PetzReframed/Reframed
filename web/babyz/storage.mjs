@@ -243,7 +243,7 @@ export function houseBaby(storage, first, playmate) {
   if (!storage) return null;
   try {
     const id = playmate ?? storage.getItem(HOUSE_BABY_KEY) ?? first;
-    if (storage.getItem(GRANDMA_PREFIX + id) === "1") return null;
+    if (!id || storage.getItem(GRANDMA_PREFIX + id) === "1") return null;
     return houseMember(storage, first, id);
   } catch {
     // The storage panel handles inaccessible or damaged records.

@@ -308,7 +308,8 @@ class HousePageTests(unittest.TestCase):
         for small in (False, True):
             output = self.root / f"house-{small}.html"
             self.write(output, smaller_layout=small)
-            page = Page(output.read_text(encoding="utf-8"))
+            html = output.read_text(encoding="utf-8")
+            page = Page(html)
             (_, panel), = page.having("id", "babyz-storage")
             self.assertRegex(panel["data-adoption-id"], "^[0-9a-f]{64}$")
             identities.add(panel["data-adoption-id"])
@@ -352,8 +353,11 @@ class HousePageTests(unittest.TestCase):
             for panel_id in ("babyz-code-form", "babyz-code-name", "babyz-code-twin", "babyz-outfits",
                              "babyz-playmates", "babyz-playmates-list"):
                 self.assertEqual(len(page.having("id", panel_id)), 1)
-            for control in ("home", "send", "list", "bring"):
+            for control in ("home", "send", "send-all", "list", "bring"):
                 self.assertEqual(len(page.having("id", f"babyz-grandma-{control}")), 1)
+            self.assertIn('svg[width="0"][height="0"] { position:absolute; width:0; height:0; overflow:hidden; pointer-events:none }',
+                          html)
+            self.assertIn(':is(.nd-push, .nd-push:hover:not(:disabled)) { margin:0 }', html)
             for control in ("appearance", "list", "switch", "add", "import"):
                 self.assertEqual(len(page.having("id", f"babyz-stock-{control}")), 1)
             self.assertFalse(page.having("id", "babyz-saved-baby"))

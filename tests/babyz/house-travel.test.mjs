@@ -118,9 +118,12 @@ test("a baby's take opens the hand, a new grab interrupts it and a cancelled mou
 
 function element({dataset = {}, hidden = false} = {}) {
   return {
-    dataset: {...dataset}, hidden, attributes: new Map(), listeners: {}, children: [], textContent: "",
+    dataset: {...dataset}, style: {}, hidden, attributes: new Map(), listeners: {}, children: [], textContent: "",
     addEventListener(type, handler) { (this.listeners[type] ??= []).push(handler); },
-    setAttribute(name, value) { this.attributes.set(name, String(value)); },
+    setAttribute(name, value) {
+      if (name === "style") throw new Error("CSP style-src 'self' forbids setAttribute('style')");
+      this.attributes.set(name, String(value));
+    },
     removeAttribute(name) { this.attributes.delete(name); },
     getAttribute(name) { return this.attributes.get(name) ?? null; },
     contains(other) { return other === this || this.children.some(child => child.contains(other)); },
@@ -225,18 +228,25 @@ function housePage(entries = [], {camera = false, movable = false, first, shortc
   }
   if (movable) {
     controls.dataset.corner = "LL";
+    bar.setAttribute("data-nursery-style", "12");
+    bar.dataset.nurseryStyle = "12";
     grip.setPointerCapture = id => { grip.captured = id; };
     ids["house-bar-grip"] = grip;
     ids["babyz-mic-button"] = microphone;
+    const placeStyle = (x, y, w = 10, h = 10) => `left:${x}%;top:${y}%;width:${w}%;height:${h}%`;
     const corners = {};
     for (const corner of ["LL", "TL", "TR", "LR"]) {
-      const dx = corner.endsWith("R") ? 700 : 0, dy = corner.startsWith("T") ? -500 : 0;
+      const right = corner.endsWith("R"), top = corner.startsWith("T");
+      const dx = right ? 700 : 0, dy = top ? -500 : 0;
       const move = rect => rect.split(",").map((v, i) => Number(v) + (i % 2 ? dy : dx));
       corners[corner] = {
-        bar: "bar-" + corner, house: "house-" + corner, grip: "grip-" + corner,
-        pictures: bar.querySelectorAll("img").map((_, i) => ["position-" + i, picture(corner, i)]),
-        camera: ["camera-" + corner, move(CAMERA)], nav: ["nav-" + corner, move(NAV)],
-        mic: ["mic-" + corner, move("190,729,225,764")],
+        bar: placeStyle(right ? 75 : 0, top ? 0 : 87, 25, 13),
+        house: placeStyle(right ? 60 : 5, top ? 3 : 68, 16, 21),
+        grip: placeStyle(right ? 0 : 66, 0, 34, 13),
+        pictures: bar.querySelectorAll("img").map((_, i) => [placeStyle(i * 5, i * 4), picture(corner, i)]),
+        camera: [placeStyle(right ? 44 : 17, 12, 35, 14), move(CAMERA)],
+        nav: [placeStyle(right ? 11 : 49, 36, 35, 14), move(NAV)],
+        mic: [placeStyle(right ? 44 : 17, 75, 35, 14), move("190,729,225,764")],
         rooms: Object.fromEntries(BUTTONS.map(([room, rect]) => [room, move(rect)])),
       };
     }
@@ -739,12 +749,14 @@ test("dragging the grip moves the same bar, camera, meter controls and all house
   pointer("pointerup", grip, [300, 100]);
   assert.equal(controls.dataset.corner, "TR");
   assert.equal(storage.getItem("babyz:bar-corner"), "TR");
-  assert.equal(bar.getAttribute("style"), "bar-TR");
+  assert.equal(bar.getAttribute("data-nursery-style"), null);
+  assert.equal(bar.dataset.nurseryStyle, undefined);
+  assert.deepEqual([bar.style.left, bar.style.top], ["75%", "0%"]);
   assert.equal(page.barImages[0].getAttribute("src"), barPicture("TR", 2));
   assert.equal(navButton.dataset.rect, "734,197,769,232");
-  assert.equal(house.getAttribute("style"), "house-TR");
+  assert.deepEqual([house.style.left, house.style.top], ["60%", "3%"]);
   assert.equal(buttons.get("Attic").dataset.rect, "774,38,877,70");
-  assert.equal(microphone.getAttribute("style"), "mic-TR");
+  assert.deepEqual([microphone.style.left, microphone.style.top], ["44%", "75%"]);
   assert.ok(microphone.hidden);
   pointer("pointermove", bar, [30, 373]);
   assert.equal(page.barState(), "0");
@@ -876,6 +888,28 @@ test("the selected house baby's saved room takes priority over the last room vis
   assert.deepEqual(selected.shown(), ["Back Yard"]);
   assert.equal(selected.storage.getItem(HOUSE_BABY_KEY), other);
   assert.deepEqual(housePage(entries).shown(), ["Back Yard"]);
+});
+
+test("an empty house with all babies at Grandma's keeps every room's baby hidden while travelling", async () => {
+  const first = await sha256(authoredBaby());
+  const care = {energy: 45, fullness: 68, fatness: 30, sickness: 0, illness: 0,
+    medicine: 0, chickenPox: 0, savedTime: 123, lastMealTime: 100};
+  const entries = [
+    [BABYZ_AREA_KEY, "Nursery"],
+    [ADOPTION_PREFIX + first, JSON.stringify({version: 1, name: BABY_NAMES.kept, room: "Kitchen", care})],
+    ["babyz:grandma:" + first, "1"],
+    [HOUSE_BABY_KEY, ""],
+  ];
+  const empty = housePage(entries, {first});
+  assert.deepEqual(empty.shown(), ["Nursery"]);
+  const nurseryBaby = empty.rooms.get("Nursery").baby;
+  assert.equal(nurseryBaby.getAttribute("display"), "none");
+  assert.equal(nurseryBaby.dataset.babyAbsent, "true");
+  empty.destinations.get("Attic").fire("click");
+  assert.deepEqual(empty.shown(), ["Attic"]);
+  assert.equal(empty.rooms.get("Attic").baby.getAttribute("display"), "none");
+  assert.equal(empty.rooms.get("Attic").baby.dataset.babyAbsent, "true");
+  assert.equal(empty.storage.getItem(BABYZ_AREA_KEY), "Attic");
 });
 
 test("the bar's Nav button lights under the pointer, and a press on it plays the bar's sound and opens the house", () => {

@@ -179,10 +179,9 @@ body { padding:0; margin:0; background:#f7f5ef; color:#000; font:12px Tahoma,"Mi
 .nd-window .house-dialog-footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end;
   gap:6px; margin-top:10px }
 .nd-window .house-dialog-footer form { display:contents }
-.nd-window .house-dialog-footer .nd-push { margin:0 }
-.nd-window .house-inline-action { display:flex; justify-content:flex-end; margin:4px 0 2px }
+.nd-window .house-inline-action { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; margin:4px 0 2px }
 .nd-window .house-button-row { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px }
-.nd-window .house-button-row .nd-push { margin:0 }
+dialog.nd-window :is(.house-dialog-footer, .house-button-row, .house-inline-action, #babyz-stock-rename, #babyz-say) :is(.nd-push, .nd-push:hover:not(:disabled)) { margin:0 }
 .nd-window fieldset + fieldset { margin-top:8px }
 .nd-window .house-help-note { margin-top:8px; padding:6px 8px; background:#fff; color:#000;
   box-shadow:inset 1px 1px #808080, inset -1px -1px #fff, inset 2px 2px #404040, inset -2px -2px #d4d0c8 }

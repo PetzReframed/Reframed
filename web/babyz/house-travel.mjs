@@ -16,7 +16,7 @@
 // Oberon::InitOberon starts in the room the game was left in, which KillOberon keeps under "Oberon's Area"
 // (VA 0x5f2136, 0x5f2885). The page keeps the room the player arrives in under babyz:area and starts there, or in
 // the room the preparer names as the original's first (data-first-room, tools/babyz/house_browser.py).
-import {BABYZ_AREA_KEY, BABYZ_BAR_KEY, BABYZ_BUBBLES_OFF_KEY, BABYZ_TIPS_KEY, houseBaby} from "./storage.mjs";
+import {BABYZ_AREA_KEY, BABYZ_BAR_KEY, BABYZ_BUBBLES_OFF_KEY, BABYZ_TIPS_KEY, HOUSE_BABY_KEY, HOUSE_PLAYMATES_KEY, houseBabies, houseBaby} from "./storage.mjs";
 
 export function inside([left, top, right, bottom], [x, y]) {
   // The bar's and the house's tests take the left and top edges and leave out the right and bottom ones.
@@ -187,16 +187,21 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   } catch {
     // Local HTML can run in a browser that disables storage for file origins: the player starts in the first room.
   }
-  let kept = null;
+  let kept = null, emptyHouse = false;
   try {
-    const active = doc.getElementById("babyz-stock-form") && houseBaby(storage, storageLine.dataset.adoptionId);
+    const stock = Boolean(doc.getElementById("babyz-stock-form"));
+    if (stock && storage?.getItem(HOUSE_BABY_KEY) === "" && storage?.getItem(HOUSE_PLAYMATES_KEY) === null) {
+      const visiting = new Map(), atHome = houseBabies(storage, storageLine.dataset.adoptionId, visiting);
+      emptyHouse = visiting.size > 0 || atHome.size > 0;
+    }
+    const active = stock && !emptyHouse && houseBaby(storage, storageLine.dataset.adoptionId);
     kept = active?.room ?? storage?.getItem(BABYZ_AREA_KEY) ?? null;
   } catch {
     kept = null;
   }
   let current = sections.has(kept) ? kept : controls.dataset.firstRoom;
-  // The room the baby is in: the player's, unless it stayed behind in its crib.
-  let babyRoom = current;
+  // The room the baby is in: the player's, unless it stayed behind in its crib or all babies are visiting Grandma.
+  let babyRoom = emptyHouse ? null : current;
   let barPointer = null, cameraPointer = null, housePointer = null, pending = null, timer = null;
 
   // DownloadArea::RealExitArea stops the room's sounds before moving the baby (VA 0x689bb1).
@@ -652,7 +657,9 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     }
   }
 
-  enter(current).removeAttribute("display");
+  const firstBaby = enter(current);
+  if (emptyHouse) firstBaby.dataset.babyAbsent = "true";
+  else firstBaby.removeAttribute("display");
   doc.addEventListener("babyz-crib-resumed", () => {
     if (current === "Nursery" || !sections.has("Nursery")) return;
     babyRoom = "Nursery";
@@ -668,10 +675,21 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     const pictures = bar.querySelectorAll("img");
     // The house embeds PNGs. The hosted page replaces them with content-hashed paths.
     const png = /^(?:data:image\/png;base64,[A-Za-z0-9+/]+={0,2}|\.\/assets\/[a-f0-9]{64}\.png)$/;
+    const placementProp = /^(left|top|width|height):(-?\d+(?:\.\d+)?(?:e[+-]?\d+)?%)$/i;
 
+    function setPlacement(node, rule) {
+      if (!node || typeof rule !== "string") return;
+      node.removeAttribute("data-nursery-style");
+      if (node.dataset) delete node.dataset.nurseryStyle;
+      if (!node.style) return;
+      for (const part of rule.split(";")) {
+        const match = placementProp.exec(part.trim());
+        if (match) node.style[match[1].toLowerCase()] = match[2];
+      }
+    }
     function place(button, [style, rect]) {
       if (button) {
-        button.setAttribute("style", style);
+        setPlacement(button, style);
         button.dataset.rect = rect.join(",");
       }
       return rect;
@@ -680,10 +698,10 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
       if (corner === controls.dataset.corner || !Object.hasOwn(corners, corner)) return;
       const face = corners[corner];
       controls.dataset.corner = corner;
-      bar.setAttribute("style", face.bar);
-      grip.setAttribute("style", face.grip);
+      setPlacement(bar, face.bar);
+      setPlacement(grip, face.grip);
       face.pictures.forEach(([style, source], i) => {
-        pictures[i].setAttribute("style", style);
+        setPlacement(pictures[i], style);
         if (typeof source === "string" && png.test(source)) pictures[i].setAttribute("src", source);
         else pictures[i].removeAttribute("src");
       });
@@ -694,7 +712,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
         place(button, face[name]);
         state(0);
       }
-      house.setAttribute("style", face.house);
+      setPlacement(house, face.house);
       for (const entry of buttons) {
         entry.rect = face.rooms[entry.room];
         entry.button.dataset.rect = entry.rect.join(",");
@@ -725,6 +743,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     grip.addEventListener("pointerdown", event => {
       event.stopPropagation();
       if (drag || !event.isPrimary || event.button !== 0 || !handFree()) return;
+      event.preventDefault?.();
       grip.setPointerCapture(event.pointerId);
       const start = controls.dataset.corner;
       drag = {pointer: event.pointerId, restore: () => move(start)};

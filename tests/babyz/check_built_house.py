@@ -42,8 +42,10 @@ def check_menu_bar(page):
     else:
         expect(right_tap).to_be_hidden()
     before = room.bounding_box()
+    house_box = page.locator("#babyz-house").bounding_box()
     assert before["y"] >= bar.bounding_box()["height"] - 1
     assert before["y"] + before["height"] <= page.viewport_size["height"] + 1
+    assert house_box["y"] + house_box["height"] <= before["y"] + before["height"] + 3
     assert bar.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
     for menu in ("files", "settings", "goto", "babies-menu", "speech-menu", "web-menu", "help-menu"):
         open_menu(page, menu)
@@ -72,8 +74,31 @@ def check_menu_bar(page):
     expect(page.locator('#babyz-welcome-dialog [data-intro-changelog="true"]')).to_be_visible()
     expect(page.locator('#babyz-welcome-dialog [data-intro-discord="true"]')).to_be_visible()
     expect(page.locator('#babyz-welcome-dialog [data-intro-games="true"]')).to_be_visible()
+    welcome_box = page.locator("#babyz-welcome-dialog").bounding_box()
+    assert welcome_box["y"] >= before["y"] and welcome_box["y"] + welcome_box["height"] <= before["y"] + before["height"]
     page.keyboard.press("Escape")
     expect(page.locator("#babyz-welcome-dialog")).to_be_hidden()
+    open_menu(page, "cleanup")
+    cancel_btn = page.locator("#house-cleanup form[method=dialog] button:first-child")
+    confirm_btn = page.locator("#house-cleanup-confirm")
+    cancel_rest, confirm_rest = cancel_btn.bounding_box(), confirm_btn.bounding_box()
+    cancel_btn.hover()
+    assert cancel_btn.bounding_box() == cancel_rest
+    confirm_btn.hover()
+    assert confirm_btn.bounding_box() == confirm_rest
+    page.keyboard.press("Escape")
+    expect(page.locator("#house-cleanup")).to_be_hidden()
+    corner_bar = room.locator(".house-bar")
+    grip = room.locator("#house-bar-grip")
+    ll_box = corner_bar.bounding_box()
+    grip.focus()
+    page.keyboard.press("ArrowRight")
+    page.keyboard.press("ArrowUp")
+    tr_box = corner_bar.bounding_box()
+    assert tr_box["x"] > before["x"] + before["width"] / 2 and tr_box["y"] < before["y"] + before["height"] / 2
+    page.keyboard.press("ArrowLeft")
+    page.keyboard.press("ArrowDown")
+    assert corner_bar.bounding_box() == ll_box
     page.locator("#house-web-button").click()
     expect(page.locator('#house-web-games a[href="/games/"]')).to_be_visible()
     page.keyboard.press("Escape")
@@ -563,10 +588,26 @@ def check_progress(page):
     expect(roster).to_have_value(other_id)
     expect(roster.locator("option")).to_have_count(1)
     open_menu(page, "grandma")
-    expect(page.locator("#babyz-grandma-send")).to_be_disabled()
+    expect(page.locator("#babyz-grandma-send")).to_be_enabled()
+    expect(page.locator("#babyz-grandma-send-all")).to_be_enabled()
     expect(page.locator("#babyz-grandma-list")).to_have_value(identity)
     expect(page.locator("#babyz-grandma-bring")).to_be_enabled()
-    page.keyboard.press("Escape")
+    page.once("dialog", lambda dialog: dialog.accept())
+    with page.expect_navigation(timeout=60000):
+        page.locator("#babyz-grandma-send-all").click()
+    wait_house_ready(page)
+    expect(roster.locator("option")).to_have_count(0)
+    expect(page.locator("#room-entry-pose")).to_be_hidden()
+    open_menu(page, "grandma")
+    expect(page.locator("#babyz-grandma-send")).to_be_disabled()
+    expect(page.locator("#babyz-grandma-send-all")).to_be_disabled()
+    expect(page.locator("#babyz-grandma-list option")).to_have_count(2)
+    page.locator("#babyz-grandma-list").select_option(other_id)
+    with page.expect_navigation(timeout=60000):
+        page.locator("#babyz-grandma-bring").click()
+    wait_house_ready(page)
+    expect(roster).to_have_value(other_id)
+    expect(roster.locator("option")).to_have_count(1)
     open_menu(page, "files")
     page.locator("#babyz-local-files-open").click()
     manager = page.get_by_role("dialog", name="File Manager")

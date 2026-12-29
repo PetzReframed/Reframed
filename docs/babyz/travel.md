@@ -210,6 +210,10 @@ This is a display choice for the current visit. Movement, room boundaries and ca
 
 | Bug | Summary |
 | --- | --- |
+| [The Welcome window extended below the Babyz room](bugs/port/welcome-window-below-room.md) | Fit and center Welcome and classic house dialogs inside the visible room viewport on tall screens. |
+| [House dialog buttons shifted on hover](bugs/port/dialog-buttons-shifted-on-hover.md) | Keep push button margins at zero on hover in house dialog action rows. |
+| [Hidden pose SVG definitions left an empty bar below the room](bugs/port/empty-strip-below-room.md) | Take zero-size SVG definition blocks out of normal flow so the house ends flush with the room. |
+| [The corner button bar stayed in its starting corner on hosted pages](bugs/port/hosted-corner-bar-drag.md) | Move the corner bar through CSSOM styles so the hosted content security policy allows all four corners. |
 | [An interrupted camera press could block the room map](bugs/port/interrupted-travel-controls.md) | After switching windows or cancelling a touch, use the camera and Nav again without reloading. |
 | [Phones could miss a lift or a replay](bugs/port/touch-secondary-actions.md) | Use Right tap to lift a baby during standing practice or in the Clothes Closet, replay a record or choose a picture for a frame. |
 | [Touch players could miss a photo while holding a baby or toy](bugs/port/second-touch-camera.md) | Tap the camera with a second finger while keeping hold of the baby or toy. |
