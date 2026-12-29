@@ -543,7 +543,7 @@ def run(browser, runtime):
         a, a_errors, a_poll, a_tick = start(a_context, origin, runtime)
         a.screenshot(path=str(OUT / f'desktop-{runtime}-button.png'))
         geometry = native(a, REHOME); result['button'] = geometry
-        assert geometry['adopt'][0] == geometry['row'][0] and geometry['adopt'][2] == geometry['rehome'][0] and geometry['rehome'][2] == geometry['row'][2], geometry
+        assert geometry['adopt'][0] == geometry['row'][0] and geometry['adopt'][2] + 1 == geometry['rehome'][0] and geometry['rehome'][2] == geometry['row'][2], geometry
         # A pet out in a room cannot be returned (the Petz Profile's Return rule); Adopt Now puts
         # the pets that were out away, so the first pet is put away when the second is adopted.
         adopt(a, a_poll, a_tick, 'Calico', first, 'Owner Alpha')

@@ -53,8 +53,6 @@
 // listed pet's file, of which only the lines about the pet itself are given out.
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {removeNativeRosterPetTask} from './native-pet-removal.js';
-import {createNativeTextureDrawing} from './native-texture-drawing.js';
-import {NATIVE_TEXTURE_VTABLE} from './native-texture-images.js';
 import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
 import {createNativeCasePetPopup} from './native-case-pet-popup.js';
 import {createNativeAreaLookup} from './native-area-lookup.js';
@@ -80,8 +78,8 @@ import {nativePetzInfoTraits} from './native-petz-info-storage.js';
 import {createNativeCaseIconCache} from './native-case-icon-cache.js';
 
 export const NATIVE_ADOPTION_REHOME_CONTROL='adoption.rehome',NATIVE_ADOPTION_REHOME_SHARE_CONTROL='adoption.rehome.share',NATIVE_ADOPTION_LOOKING_CONTROL='adoption.looking_for_home';
-const LEFT_BEVEL=6,RIGHT_BEVEL=5;
-export const NATIVE_ADOPTION_REHOME_DISABLED_RGB=Object.freeze([0x47,0x7e,0x9e]);
+const SPLIT_GAP=1,SPLIT_BIAS=8;
+export const NATIVE_ADOPTION_REHOME_DISABLED_RGB=Object.freeze([0x78,0xa4,0xd4]);
 const LABELS=Object.freeze({
  adopt:Uint8Array.from([...'Adopt'].map(c=>c.charCodeAt(0)).concat(0)),
  rehome:Uint8Array.from([...'Rehome'].map(c=>c.charCodeAt(0)).concat(0)),
@@ -156,7 +154,7 @@ export function createNativeAdoptionRehome(world,{policy,shared=false,playerEnab
  const sharedEnabled=()=>typeof shared==='function'?Boolean(shared()):Boolean(shared);
  const returns=!!policy&&!policy.hidden(NATIVE_ADOPTION_REHOME_CONTROL),adopts=!!policy&&!policy.hidden(NATIVE_ADOPTION_LOOKING_CONTROL);
  if(!returns&&!adopts)return null;
- const states=new WeakMap(),frames=createNativeFilmstripFrames(world);let textures=null,visitor=null,startingVisitor=null;
+ const states=new WeakMap(),frames=createNativeFilmstripFrames(world);let visitor=null,startingVisitor=null;
  const state=s=>{let st=states.get(s);if(!st){st={full:null,pressed:null,outside:false};states.set(s,st);}return st;};
  const rect=(l,t,r,b)=>({field0:l,field4:t,field8:r,fieldc:b});
  // Geometry (4ddbb0): capture ButtD's rectangle (+3c90..+3c9c) for the split Rehome row.
@@ -165,9 +163,14 @@ export function createNativeAdoptionRehome(world,{policy,shared=false,playerEnab
  function bounds(s,kind){
   const f=rowRect(s);if(!f||f.field8<=f.field0||f.fieldc<=f.field4)return null;
   if(kind===undefined)return rect(f.field0,f.field4,f.field8,f.fieldc);
-  const split=(f.field0+((f.field8-f.field0)>>1))|0;
-  if(kind==='adopt')return adopts?(returns?rect(f.field0,f.field4,split,f.fieldc):rect(f.field0,f.field4,f.field8,f.fieldc)):null;
-  if(kind==='rehome')return returns?(adopts?rect(split,f.field4,f.field8,f.fieldc):rect(f.field0,f.field4,f.field8,f.fieldc)):null;
+  if(!adopts||!returns){
+   if(kind==='adopt')return adopts?rect(f.field0,f.field4,f.field8,f.fieldc):null;
+   if(kind==='rehome')return returns?rect(f.field0,f.field4,f.field8,f.fieldc):null;
+   return null;
+  }
+  const w=(f.field8-f.field0)|0,gap=w>=24?SPLIT_GAP:0,bias=w>=24?SPLIT_BIAS:0,leftWidth=Math.max(1,((w-gap-bias)>>1)|0);
+  if(kind==='adopt')return rect(f.field0,f.field4,(f.field0+leftWidth)|0,f.fieldc);
+  if(kind==='rehome')return rect((f.field0+leftWidth+gap)|0,f.field4,f.field8,f.fieldc);
   return null;
  }
  const sideEnabled=kind=>Boolean(playerEnabled()&&(kind==='adopt'?adopts&&sharedEnabled()&&policy.allowed(NATIVE_ADOPTION_LOOKING_CONTROL):kind==='rehome'?returns&&policy.allowed(NATIVE_ADOPTION_REHOME_CONTROL):false));
@@ -203,33 +206,27 @@ export function createNativeAdoptionRehome(world,{policy,shared=false,playerEnab
   }
   return false;
  }
- // Pixel access to the drawing destination (the world's 24-bit bottom-up back buffer, BGR; or 8-bit).
- function pixels(destination,body){
-  if(destination?.field0!==NATIVE_TEXTURE_VTABLE&&typeof world.getNativeTextureBitDepth!=='function')return;
-  const t=textures??=createNativeTextureDrawing(world),bits=t.bitDepth(destination);if(bits!==24&&bits!==8)return;
-  const area=t.rectangle(destination,{}),origin=t.origin(destination,{}),stride=t.stride(destination),data=t.lock(destination),size=bits>>3,height=(area.fieldc-area.field4)|0,width=(area.field8-area.field0)|0;
-  const at=(x,y)=>{const col=(origin.field0+x)|0,row=(height-origin.field4-y-1)|0;if(col<0||col>=width||row<0||row>=height)return -1;const i=(Math.imul(stride,row)+Math.imul(col,size))|0;return i<0||i+size>data.length?-1:i;};
-  try{body({bits,get:(x,y)=>{const i=at(x,y);return i<0?null:data.slice(i,i+size);},set:(x,y,v)=>{const i=at(x,y);if(i>=0&&v)data.set(v,i);}});}finally{t.unlock(destination);}
+ function drawCell(drawing,strip,frame,destination,fullWidth,cell){
+  const cellWidth=(cell.field8-cell.field0)|0;
+  if(cellWidth>=fullWidth){drawing.draw(strip,frame,destination,cell,cell,253);return;}
+  const mid=(cell.field0+((cellWidth+1)>>1))|0;
+  drawing.draw(strip,frame,destination,rect(cell.field0,cell.field4,(cell.field0+fullWidth)|0,cell.fieldc),rect(cell.field0,cell.field4,mid,cell.fieldc),253,true);
+  drawing.draw(strip,frame,destination,rect((cell.field8-fullWidth)|0,cell.field4,cell.field8,cell.fieldc),rect(mid,cell.field4,cell.field8,cell.fieldc),253,true);
  }
- const copy=(px,x0,x1,y0,y1)=>{const cols=[];for(let x=x0;x<x1;x++){const col=[];for(let y=y0;y<y1;y++)col.push(px.get(x,y));cols.push(col);}return cols;};
- const paste=(px,cols,x0,y0)=>cols.forEach((col,i)=>col.forEach((v,j)=>px.set(x0+i,y0+j,v)));
- // Sprite_Adpt drawing (4deba0): compose the two bevelled halves (or one full button when the other side is hidden) and draw their labels.
+ // Sprite_Adpt drawing (4deba0): compose the two bevelled buttons (or one full button when the other side is hidden) and draw their labels.
  function draw(drawing,strip,destination,s,baseFrame,drawLabel){
   const f=bounds(s);if(!f)return;
-  const base=baseFrame??frames.find(strip,'ButtD'),frameFor=kind=>(((base+(pressed(s,kind)?1:0))<<16)>>16);
-  if(adopts&&returns){
-   const left=f.field0,top=f.field4,right=f.field8,bottom=f.fieldc,split=(left+((right-left)>>1))|0,leftWidth=(split-left)|0;
-   let leftButton=null;
-   drawing.draw(strip,frameFor('adopt'),destination,f,f,253);
-   pixels(destination,px=>{leftButton=copy(px,left,(left+leftWidth-RIGHT_BEVEL)|0,top,bottom).concat(copy(px,(right-RIGHT_BEVEL)|0,right,top,bottom));});
-   drawing.draw(strip,frameFor('rehome'),destination,f,f,253);
-   pixels(destination,px=>{const bevel=copy(px,left,(left+LEFT_BEVEL)|0,top,bottom);if(leftButton)paste(px,leftButton,left,top);paste(px,bevel,split,top);});
-  }else{
-   drawing.draw(strip,frameFor(adopts?'adopt':'rehome'),destination,f,f,253);
+  const base=baseFrame??frames.find(strip,'ButtD'),fullWidth=(f.field8-f.field0)|0;
+  const frameFor=kind=>(((base+(pressed(s,kind)?1:0))<<16)>>16);
+  for(const kind of ['adopt','rehome']){
+   const cell=bounds(s,kind);
+   if(cell)drawCell(drawing,strip,frameFor(kind),destination,fullWidth,cell);
   }
   if(typeof drawLabel==='function'){
-   if(adopts)drawLabel(LABELS.adopt,bounds(s,'adopt'),sideEnabled('adopt'),pressed(s,'adopt'));
-   if(returns)drawLabel(LABELS.rehome,bounds(s,'rehome'),sideEnabled('rehome'),pressed(s,'rehome'));
+   for(const kind of ['adopt','rehome']){
+    const cell=bounds(s,kind);
+    if(cell)drawLabel(LABELS[kind],cell,sideEnabled(kind),pressed(s,kind));
+   }
   }
  }
  const slotRef=(s,i)=>s['field'+(0x3ce4+i*16).toString(16)];

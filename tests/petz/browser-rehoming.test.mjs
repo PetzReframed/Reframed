@@ -128,8 +128,8 @@ test('the split Rehome row divides ButtD into Adopt and Rehome halves with indep
  rehome.layout(s);
  assert.equal(s.field3c90,452);
  assert.deepEqual(rehome.bounds(s),{field0:452,field4:286,field8:560,fieldc:317});
- assert.deepEqual(rehome.bounds(s,'adopt'),{field0:452,field4:286,field8:506,fieldc:317});
- assert.deepEqual(rehome.bounds(s,'rehome'),{field0:506,field4:286,field8:560,fieldc:317});
+ assert.deepEqual(rehome.bounds(s,'adopt'),{field0:452,field4:286,field8:501,fieldc:317});
+ assert.deepEqual(rehome.bounds(s,'rehome'),{field0:502,field4:286,field8:560,fieldc:317});
  assert.equal(rehome.input(actor,460,300,true,false,false,r=>dirty.push(r)),false);
  assert.equal(rehome.pressed(s,'adopt'),true);assert.equal(rehome.pressed(s,'rehome'),false);assert.equal(shell.field514,10);
  // Dragging outside un-depresses; dragging back inside re-depresses.

@@ -15,7 +15,7 @@ test('Adpt draws the split Rehome row on ButtD with independent enabled and disa
  f.world.nativeAdoptionRehome.layout(f.actor.execution);
  f.api.draw(f.actor,{},{},destination,0);
  assert.deepEqual(f.events.filter(x=>x[0]==='label').map(x=>x[1]),['Pick A Pet','Pick A Pet','Adopt Now','Adopt','Rehome']);
- assert.deepEqual(f.events.filter(x=>x[0]==='text').slice(3),[['text',4,10,46,20,NATIVE_ADOPTION_REHOME_DISABLED_RGB,-1,9,1,42],['text',54,10,96,20,245,-1,9,1,42]]);
+ assert.deepEqual(f.events.filter(x=>x[0]==='text').slice(3),[['text',1,10,44,20,NATIVE_ADOPTION_REHOME_DISABLED_RGB,-1,9,1,0],['text',47,10,99,20,245,-1,9,1,0]]);
 });
 test('complete widescreen shelter painting replaces only the static facade',()=>{
  const original=setup(),destination={};
@@ -48,9 +48,63 @@ test('restored shelter keeps yellow Adopt Now lettering with its medal and uses 
    if(pressed)f.world.nativeAdoptionRehome.input(f.actor,20,10,true,false,false,()=>{});
   }
   f.api.draw(f.actor,{},{},{},0);
-  assert.deepEqual(draws,split?[[pressed,100],[2+pressed,100],[pressed,100],[4+pressed,27],[pressed,100],[0,100]]:[[pressed,100],[2+pressed,100],[pressed,100],[4+pressed,27]]);
+  assert.deepEqual(draws,split?[[pressed,100],[2+pressed,100],[pressed,100],[4+pressed,27],[pressed,23],[pressed,100],[0,27],[0,100]]:[[pressed,100],[2+pressed,100],[pressed,100],[4+pressed,27]]);
   assert.deepEqual(translated,split?['Pick A Pet','Pick A Pet','Adopt Now','Adopt','Rehome']:['Pick A Pet','Pick A Pet','Adopt Now']);
   assert.deepEqual(colors,split?[245,245,251,245,245]:[245,245,251]);
  }
 });
 test('nonnull adoption pet selects its icon and inline ANSI name with original text left edge',()=>{const f=setup(),pet=f.world.allocateNativePetConstruction(0x3a00),name=Uint8Array.from([...ADOPTION_NAMES.adopted].map(c=>c.charCodeAt(0)).concat(0));f.heap.bytes(pet,0x39c4,name.length).set(name);f.heap.writePointer(f.actor,0x3cf0,pet);const views=createNativeHeapRecordViews(f.heap,f.actor);Object.assign(views.record(0x3cc4,16),{field0:10,field4:0,field8:30,fieldc:20});f.world.invokeNativeAdoptionDrawingVirtual=(owner,_table,slot)=>{if(slot===0x478){assert.equal(owner,pet);return f.actor.execution.field3c24;}f.events.push(['door',slot]);};f.api.draw(f.actor,{}, {},{},0);assert.deepEqual(f.events.filter(x=>x[0]==='label')[0],['label',ADOPTION_NAMES.adopted]);assert.deepEqual(f.events.filter(x=>x[0]==='text')[0],['text',50,10,70,20,245,-1,1,1,45]);assert.deepEqual(f.events.at(-1),['door',0x70]);});
+test('split Rehome row blits two separate bevelled buttons onto a live 0x5aa34c XDrawPort without pixel readback hooks',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction;
+ const width=120,height=40,stride=width*3,pixels=alloc(stride*height);
+ // Fill surface with dark recessed gap RGB (1, 2, 3 -> BGR 3, 2, 1).
+ for(let i=0;i<pixels.length;i+=3){pixels[i]=3;pixels[i+1]=2;pixels[i+2]=1;}
+ const port=alloc(0xa0),portView=new DataView(heap.bytes(port).buffer,heap.bytes(port).byteOffset,0xa0);
+ heap.writePointer(port,0,{address:0x5aa34c});
+ portView.setInt32(8,24,true);portView.setInt32(12,0,true);portView.setInt32(16,0,true);
+ portView.setInt32(20,width,true);portView.setInt32(24,height,true);portView.setInt32(28,stride,true);
+ heap.writePointer(port,0x94,pixels);
+ // Build a 98x4 mode-2 SPR frame: left bevel col 0 = cyan (BGR 220,170,30), interior = blue (BGR 200,100,40), right bevel col 97 = navy (BGR 80,30,10).
+ const fw=98,fh=4,stream=[];
+ for(let y=0;y<fh;y++){
+  stream.push(fw);
+  for(let x=0;x<fw;x++){
+   if(x===0)stream.push(220,170,30);
+   else if(x===fw-1)stream.push(80,30,10);
+   else stream.push(200,100,40);
+  }
+ }
+ const encoded=new Uint8Array(4+stream.length);
+ new DataView(encoded.buffer).setUint32(0,encoded.length,true);encoded.set(stream,4);
+ const desc=new Uint8Array(24),dv=new DataView(desc.buffer);
+ dv.setInt16(0,10,true);dv.setInt16(2,10,true);dv.setUint16(8,fh,true);dv.setUint16(10,fw,true);dv.setUint32(12,0,true);dv.setUint32(20,2,true);
+ const film=createNativeTextureBitmapStorage(alloc(0x150));
+ film.fieldc=1;film.field148={field88:1,field84:[{field8:encoded,field10:Uint8Array.from([...'ButtA',0].map(c=>typeof c==='number'?c:c.charCodeAt(0))),field14:0,field18:desc,field1c:1}]};
+ const world={...heap.hostServices,global6626a8:{pal:true},getPaletteEntries:()=>256,getShlGlobals:()=>({field514:0}),restoredRoomSet:{'Adoption Center':true}};
+ const actor=constructNativeAdoptionSprite(heap,alloc(0x3d2c),{...world,nextUnixTime:()=>1,nextRandom:()=>0,getNativeNullSprite:()=>null});
+ const s=actor.execution,av=createNativeHeapRecordViews(heap,actor);
+ s.field3c24=film;s.field3d1c={execution:{field0:{door:true}}};
+ for(let i=0;i<3;i++)Object.assign(av.record(0x3c60+i*16,16),{field0:10,field4:2,field8:10+fw,fieldc:2+fh});
+ Object.assign(av.record(0x3c90,16),{field0:10,field4:10,field8:10+fw,fieldc:10+fh});
+ world.nativeAdoptionRehome=createNativeAdoptionRehome(world,{policy:createUiAvailability({}),shared:true});
+ world.nativeAdoptionRehome.layout(s);
+ world.wideAdoptionFacadeActive=()=>true;
+ world.getNativeAdoptionSpriteDrawingStackBytes=(_a,n)=>new Uint8Array(n);
+ world.translateNativeAdoptionLabel47b0a0=()=>{};
+ const textCalls=[];
+ world.measureNativeAdoptionText4405d0=(_surf,out)=>Object.assign(out,{field0:0,field4:0,field8:33,fieldc:13});
+ world.drawNativeAdoptionText440040=(_surf,_txt,r,fg,_bg,style,size,w)=>textCalls.push({l:r.field0,r:r.field8,fg,style,size,w});
+ world.invokeNativeAdoptionDrawingVirtual=()=>{};
+ createNativeAdoptionSpriteDrawing(world).draw(actor,{},{},port,0);
+ // Bottom-up row for y=11: rowIndex = height - 1 - 11 = 28.
+ const bgrAt=x=>{const o=28*stride+x*3;return[pixels[o],pixels[o+1],pixels[o+2]];};
+ // Adopt spans x=10..53 (44 px), gap at x=54 (1 px untouched), Rehome spans x=55..107 (53 px).
+ assert.deepEqual(bgrAt(10),[220,170,30],'Adopt left bevel');
+ assert.deepEqual(bgrAt(30),[200,100,40],'Adopt blue face');
+ assert.deepEqual(bgrAt(53),[80,30,10],'Adopt right bevel');
+ assert.deepEqual(bgrAt(54),[3,2,1],'1px dark recessed divider gap');
+ assert.deepEqual(bgrAt(55),[220,170,30],'Rehome left bevel');
+ assert.deepEqual(bgrAt(80),[200,100,40],'Rehome blue face');
+ assert.deepEqual(bgrAt(107),[80,30,10],'Rehome right bevel');
+ assert.deepEqual(textCalls.slice(3),[{l:11,r:53,fg:245,style:9,size:1,w:0},{l:56,r:107,fg:245,style:9,size:1,w:0}]);
+});

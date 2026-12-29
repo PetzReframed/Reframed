@@ -62,19 +62,35 @@ export function createNativeAdoptionSpriteDrawing(world){
    }
    if(world.nativeAdoptionRehome){
     const captioned=Boolean(world.restoredRoomSet?.['Adoption Center']);
-    const base=frames.find(s.field3c24,strings[captioned?0:3]);
-    world.nativeAdoptionRehome.draw(drawing,s.field3c24,destination,s,base,(source,cell,allowed,isPressed)=>{
-     copy(placement,cell);if(isPressed)shift(placement,1,1);
-     let length=source.indexOf(0);if(length<0)throw Error('Native Adoption sprite drawing requires terminated ANSI label.');length++;
-     const target=heap.bytes(raw,0xa4,length);for(let off=0;off<length;off++)target[off]=source[off];
-     const shell=call('getShlGlobals');if(world.translateNativeAdoptionLabel47b0a0===undefined)translateNativeShellLabel(shell,text,world);else call('translateNativeAdoptionLabel47b0a0',shell,text);
-     const out=views.record(0x84,16),measured=call('measureNativeAdoptionText4405d0',destination,out,text,1,1);
-     const inset=(placement.field8-placement.field0)>8?4:0,top=(half(placement.field4+placement.fieldc)-half(measured.field4+measured.fieldc))|0;
-     textBounds.field0=(placement.field0+inset)|0;textBounds.field8=(placement.field8-inset)|0;
-     textBounds.field4=top;textBounds.fieldc=(top+(measured.fieldc-measured.field4))|0;
-     const width=Math.max(1,(textBounds.field8-textBounds.field0)|0);
-     call('drawNativeAdoptionText440040',destination,text,textBounds,allowed?245:NATIVE_ADOPTION_REHOME_DISABLED_RGB,-1,9,1,width);
-    });
+    const base=frames.find(s.field3c24,strings[captioned?0:3]),items=[];
+    world.nativeAdoptionRehome.draw(drawing,s.field3c24,destination,s,base,(source,cell,allowed,isPressed)=>items.push({source,cell,allowed,isPressed}));
+    if(items.length){
+     const shell=call('getShlGlobals'),out=views.record(0x84,16),translated=[];
+     for(const item of items){
+      let length=item.source.indexOf(0);if(length<0)throw Error('Native Adoption sprite drawing requires terminated ANSI label.');length++;
+      const target=heap.bytes(raw,0xa4,length);for(let off=0;off<length;off++)target[off]=item.source[off];
+      if(world.translateNativeAdoptionLabel47b0a0===undefined)translateNativeShellLabel(shell,text,world);else call('translateNativeAdoptionLabel47b0a0',shell,text);
+      const end=text.indexOf(0);if(end<0)throw Error('Native Adoption sprite drawing requires terminated ANSI label.');
+      translated.push(text.slice(0,end+1));
+     }
+     const cloneRect=r=>({field0:r.field0,field4:r.field4,field8:r.field8,fieldc:r.fieldc});
+     let textStyle=1,fontSize=1,measured=translated.map(buf=>{text.set(buf);return cloneRect(call('measureNativeAdoptionText4405d0',destination,out,text,1,1));});
+     const fits=pad=>measured.every((m,idx)=>(m.field8-m.field0)<=Math.max(1,(items[idx].cell.field8-items[idx].cell.field0-pad)|0));
+     if(!fits(4)&&world.measureNativeAdoptionText4405d0===undefined){
+      textStyle=0;measured=translated.map(buf=>{text.set(buf);return cloneRect(call('measureNativeAdoptionText4405d0',destination,out,text,0,1));});
+      if(!fits(2)){fontSize=0;measured=translated.map(buf=>{text.set(buf);return cloneRect(call('measureNativeAdoptionText4405d0',destination,out,text,0,0));});}
+     }
+     for(let idx=0;idx<items.length;idx++){
+      const {cell,allowed,isPressed}=items[idx],m=measured[idx];
+      copy(placement,cell);if(isPressed)shift(placement,1,1);
+      text.set(translated[idx]);
+      const inset=(placement.field8-placement.field0)>4?1:0,top=(half(placement.field4+placement.fieldc)-half(m.field4+m.fieldc))|0;
+      textBounds.field0=(placement.field0+inset)|0;textBounds.field8=(placement.field8-inset)|0;
+      textBounds.field4=top;textBounds.fieldc=(top+(m.fieldc-m.field4))|0;
+      const width=fontSize===0?Math.max(1,(textBounds.field8-textBounds.field0)|0):0;
+      call('drawNativeAdoptionText440040',destination,text,textBounds,allowed?245:NATIVE_ADOPTION_REHOME_DISABLED_RGB,-1,textStyle|8,fontSize,width);
+     }
+    }
    }
    virtual(s.field3d1c,0x70,destination,0);
   }catch(error){if(!Number.isInteger(error?.nativeCode))retire=false;throw error;}finally{if(retire)heap.releaseStackStorage(raw);}
