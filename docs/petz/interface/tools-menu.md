@@ -97,7 +97,8 @@ cheat do, because it calls native routines and writes pet files.
 | Control | What it does |
 | --- | --- |
 | First parent, Second parent | Two lists of the player's pets, out in the room or put away (a put-away pet is marked). The second list holds every other pet, the first one's kind first and then the other kinds (cats, dogs, pigs, bunnies). A pet that may not be the first one's partner ([Parents](#parents)) is greyed but can still be chosen. |
-| Mother line | Names the mother of the chosen pair, and for two kinds the kind of the kids (hers) and whose looks they have: her family's, or both parents' while Mixed looks is in effect (the snapshot's `mixedLooks`), with parts from both for a dog and a pig while the Dogz with Pigz litter rule is in effect too (`partMixing`). For a pair that may not be parents it says instead which Behavior Options boxes to tick, or that the two can't have kids together; Breed then stays off. |
+| Multiple male parents, Male parents | Ticked: **First parent** lists female pets and **Male parents** replaces **Second parent** with a checkbox list of male pets (the mother's kind first). Tick two or more fathers (up to 10) to split the requested kids evenly across them in order, with at least one kid per father. Unticked: one pair as above. |
+| Mother line | Names the mother of the chosen pair (and the ticked fathers when **Multiple male parents** is on), and for two kinds the kind of the kids (hers) and whose looks they have: her family's, or both parents' while Mixed looks is in effect (the snapshot's `mixedLooks`), with parts from both for a dog and a pig while the Dogz with Pigz litter rule is in effect too (`partMixing`). For a pair that may not be parents it says instead which Behavior Options boxes to tick, or that the two can't have kids together; Breed then stays off. |
 | Amount of kids | 1 to 10. |
 | Set age to | Ticked: every kid gets this age (12 to 100). Unticked: 12. |
 | Sex of all kids | Ticked: Male, Female, or Half and half. Unticked: the game draws each kid's sex. |
@@ -204,7 +205,10 @@ child. So the tool runs the aggregate writer for each unborn child, into an outp
 the mother is written.
 
 **Litters.** A litter of the original is 1 to 4. More kids are more litters of the same pair in one press: fours,
-then the rest (10 is 4, 4 and 2). As in the original, the kids of one litter share one copy of the litter's genome
+then the rest (10 is 4, 4 and 2). With **Multiple male parents** ticked, the requested count is divided evenly in
+order across the checked fathers (`browserBreedFatherShares` in `web/petz/browser-breed-options.js`), and each
+father's share is made in litters of up to 4 with the chosen female mother, so every kid gets that father's genome,
+looks and family tree. As in the original, the kids of one litter share one copy of the litter's genome
 and differ in looks and sex; kids of different litters come from different gametes.
 
 **Names.** The factory names each child as it names a newborn: the breed's name and a number from 2, the first one

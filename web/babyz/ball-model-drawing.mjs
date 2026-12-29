@@ -133,6 +133,7 @@ function ballSurface(options) {
 // which the palette does not hold: the shared rasterizers of lines and paint balls draw every texture pixel they copy,
 // and withoutClear takes the pixels of that color out of their surfaces.
 function textureSource(texture, palette, clear) {
+  const activePalette = texture.palette ?? palette;
   const pixels = Uint8Array.from(atob(texture.pixels), character => character.charCodeAt(0));
   if (pixels.length !== texture.width * texture.height || texture.colors.length !== 256) {
     throw new Error("A model texture needs one pixel value per pixel and a palette index for each value.");
@@ -141,7 +142,7 @@ function textureSource(texture, palette, clear) {
   let transparent = false;
   pixels.forEach((value, pixel) => {
     const index = texture.colors[value];
-    if (index >= 0) data.set([...rgbColor(palette[index]), 255], pixel * 4);
+    if (index >= 0) data.set([...rgbColor(activePalette[index]), 255], pixel * 4);
     else {
       data.set(clear, pixel * 4);
       transparent = true;
@@ -167,6 +168,11 @@ function modelSources(model) {
   let held = textureSources.get(textures);
   if (held?.palette !== palette) {
     const colors = new Set(palette.map(color => color.toLowerCase()));
+    for (const tex of textures) {
+      if (Array.isArray(tex.palette)) {
+        for (const color of tex.palette) colors.add(color.toLowerCase());
+      }
+    }
     let value = 0;
     while (colors.has(`#${value.toString(16).padStart(6, "0")}`)) value++;
     const clear = [value >> 16, value >> 8 & 255, value & 255];
@@ -668,11 +674,13 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
     const [ax, ay] = points[line.start], [bx, by] = points[line.end];
     // A line of color -1 or -2 takes the color and texture of its first or second ball.
     const inherited = line.fill === -1 ? line.start : line.fill === -2 ? line.end : null;
+    const linePal = line.palette ?? (inherited !== null ? (balls[inherited].palette ?? palette) : palette);
+    const edgePal = line.edgePalette ?? line.palette ?? palette;
     const texture = inherited === null ? null : balls[inherited].texture;
     const source = texture === null ? null : sources[texture];
     const surface = withoutClear(rasterNativeLine({
-      color: palette[inherited === null ? line.fill : balls[inherited].fill],
-      leftColor: line.left < 0 ? null : palette[line.left], rightColor: line.right < 0 ? null : palette[line.right],
+      color: linePal[inherited === null ? line.fill : balls[inherited].fill],
+      leftColor: line.left < 0 ? null : edgePal[line.left], rightColor: line.right < 0 ? null : edgePal[line.right],
       outline: line.outline, lookup: lineFur, source,
       a: {x: ax, y: ay}, b: {x: bx, y: by}, startRadius: halves[line.start], endRadius: halves[line.end],
       startWidth: line.startWidth / 100, endWidth: line.endWidth / 100, fuzz: line.fuzz}), source, clear);
@@ -713,7 +721,8 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
   const inPort = ([px, py]) => px >= bounds[0] && py >= bounds[1] && px < bounds[0] + portWidth &&
     py < bounds[1] + portHeight;
   const drawLashes = side => {
-    const color = [...rgbColor(palette[model.eyelashes.color]), 255];
+    const lashPal = model.eyelashes.palette ?? palette;
+    const color = [...rgbColor(lashPal[model.eyelashes.color]), 255];
     side.done = true;
     for (const line of side.lines) {
       if (!line.every(inPort)) continue;
@@ -769,10 +778,12 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
       turnH = first.horizontal;
       turnV = first.vertical;
     }
+    const ballPal = ball.palette ?? palette;
+    const ballOutlinePal = ball.outlinePalette ?? ballPal;
     const iris = eyes.get(index), covered = iris !== undefined && drawn(iris) ? [] : null;
-    put(ballSurface({radius: half, fuzz: ball.fuzz, color: palette[ball.fill], lookup: fur, source,
+    put(ballSurface({radius: half, fuzz: ball.fuzz, color: ballPal[ball.fill], lookup: fur, source,
       horizontal: turnH, vertical: turnV, outline: ball.outline,
-      outlineColor: ball.outlineColor < 0 ? null : palette[ball.outlineColor]}), x, y, covered);
+      outlineColor: ball.outlineColor < 0 ? null : ballOutlinePal[ball.outlineColor]}), x, y, covered);
     // A drawn ball's paint follows it inside its circle (VA 0x48d9eb-0x48da50), its texture moved by the textured
     // ball's angles (VA 0x48bb79-0x48bbd4).
     const ballPaints = paints?.[index];
@@ -784,10 +795,12 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
           project: paint.project, rotation: frame[index].slice(3), headRotation: turnOf(index), torsoRotation: torso,
           actorRotation: actor});
         if (!geometry) continue;
+        const paintPal = paint.palette ?? ballPal;
+        const paintOutlinePal = paint.outlinePalette ?? paintPal;
         const painted = paint.texture === null ? null : sources[paint.texture];
         const surface = withoutClear(rasterNativeClippedCircle({parent, geometry, lookup: fur,
-          material: {color: palette[paint.fill],
-                     outlineColor: paint.outlineColor >= 0 ? palette[paint.outlineColor] : null,
+          material: {color: paintPal[paint.fill],
+                     outlineColor: paint.outlineColor >= 0 ? paintOutlinePal[paint.outlineColor] : null,
                      fuzz: paint.fuzz, outline: paint.outline ?? -1},
           source: painted, horizontal: turnH, vertical: turnV}), painted, clear);
         if (surface) put(surface, x, y);
@@ -801,11 +814,14 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
       // more is a ring of mode - 1 pixels inside the circle, and a ring as thick as the circle fills it. The picture
       // carries the ring's width and color as the prepared pictures draw them, as the circle's stroke
       // (tools/babyz/pose_lines.py room_primitives).
-      const {fill, outline, outlineColor} = balls[iris];
+      const irisBall = balls[iris];
+      const irisPal = irisBall.palette ?? palette;
+      const irisOutlinePal = irisBall.outlinePalette ?? irisPal;
+      const {fill, outline, outlineColor} = irisBall;
       const ring = outline >= 2 && outlineColor >= 0 ? outline - 1 : 0, whole = 2 * ring >= 2 * halves[iris] - 1;
       shownIrises.push({eye: index, iris, half, eyeX: x, eyeY: y, x: x + dx, y: y + dy, from, radius: halves[iris],
-                        color: palette[ring && whole ? outlineColor : fill],
-                        ...(ring && !whole ? {ring, ringColor: palette[outlineColor]} : {}), after: drawing, covered});
+                        color: ring && whole ? irisOutlinePal[outlineColor] : irisPal[fill],
+                        ...(ring && !whole ? {ring, ringColor: irisOutlinePal[outlineColor]} : {}), after: drawing, covered});
     }
     const ballFaces = faces?.[index];
     if (ballFaces) {
@@ -815,8 +831,9 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
         if (visits[face] !== faceCorners[face]) continue;
         // DoDrawPolygon fills the face through XDrawLine with its corners moved one pixel up and left
         // (VA 0x490391-0x4903e7).
+        const polyPal = polygons[face].palette ?? palette;
         const surface = rasterNativeQuad({vertices: polygons[face].vertices.map(vertex => ({x: points[vertex][0] - 1,
-          y: points[vertex][1] - 1})), color: palette[polygons[face].fill], outline: -1, lookup: lineFur});
+          y: points[vertex][1] - 1})), color: polyPal[polygons[face].fill], outline: -1, lookup: lineFur});
         if (surface) put(surface, 0, 0);
       }
     }

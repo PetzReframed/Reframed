@@ -29,7 +29,7 @@ export const NATIVE_AFFINITY_RULES=Object.freeze([
  ['catzBunnyzMateScene','acrossKinds',null,[C,B]],['catzBunnyzLitter','acrossKinds','catzBunnyzMateScene',[C,B]],
  ['pigzBunnyzCourtship','acrossKinds',null,[P,B]],['pigzBunnyzMateScene','acrossKinds','pigzBunnyzCourtship',[P,B]],['pigzBunnyzLitter','acrossKinds','pigzBunnyzMateScene',[P,B]],
  ['mixedLooks','acrossKinds',['dogzCatzLitter','dogzPigzLitter','dogzBunnyzLitter','catzPigzLitter','catzBunnyzLitter','pigzBunnyzLitter'],[D,C,P,B]],
- ['raisingYoung','ageFamily'],['pregnantCourtship','ageFamily'],
+ ['raisingYoung','ageFamily'],['pregnantCourtship','ageFamily'],['multiFatherLitter','ageFamily','pregnantCourtship'],
  ['enemiesBecomeFriends','overTime'],['friendsFallOut','overTime'],['courtshipLasts','overTime'],
 ].map(([name,group,needs=null,kinds=null])=>Object.freeze({name,group,needs:Array.isArray(needs)?Object.freeze(needs):needs,kinds:kinds&&Object.freeze(kinds),port:true}))); //port: only this port has the rule (Behavior Options marks it "(Reframed)")
 const RULES=new Map(NATIVE_AFFINITY_RULES.map(rule=>[rule.name,rule]));
@@ -148,6 +148,17 @@ export function nativeAffinityFamilyBlocks(rules,a,b){
  const blocks=pet=>{const s=pet.execution,unborn=s.field4b64.field5bb90,pregnant=unborn!==null&&unborn!==0&&unborn!==undefined,young=(s.field4900&65535)!==65535;
   return pregnant&&!onFor(rules,'pregnantCourtship',pet)||young&&!onFor(rules,'raisingYoung',pet);};
  return blocks(a)||blocks(b);
+}
+// GoalMate::Filter 543020 and PetSprite::Mate 57f1b0: a pregnant female whose litter has fewer than four unborn young
+// may mate with a different male and add his young to the same litter while Multi-Father Litters is in effect for her kind.
+export function nativeAffinityMultiFatherOn(rules,mother){return onFor(rules,'multiFatherLitter',mother);}
+export function nativeAffinityMultiFatherCandidate(rules,mother,father,hasSire=null){
+ if(!onFor(rules,'multiFatherLitter',mother)||!female(mother)||female(father))return false;
+ const m=mother.execution,f=father.execution,unborn=m.field4b64?.field5bb90,count=m.field4b64?.field5bb8c,fatherUnborn=f.field4b64?.field5bb90;
+ if(unborn===null||unborn===0||unborn===undefined||!Number.isInteger(count)||count<1||count>=4)return false;
+ if((m.field4900&65535)!==65535||![0,-1].includes(m.field4bd0??0))return false;
+ if(fatherUnborn!==null&&fatherUnborn!==0&&fatherUnborn!==undefined||(f.field4900&65535)!==65535)return false;
+ return !(typeof hasSire==='function'&&hasSire(mother,father));
 }
 // 52a630 mode 0, the decay.
 export const nativeAffinityCourtshipLasts=(rules,a,b)=>both(rules,'courtshipLasts',a,b);

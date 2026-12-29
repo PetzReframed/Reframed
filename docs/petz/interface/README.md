@@ -118,9 +118,11 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [Pet Manager showed an adult stage for pets in the Case](bugs/port/pet-manager-case-controls.md) | Pet Manager offered an adult growth control for pets stored in the Case. |
 | [Direct pet changes ignored Pet Manager restrictions](bugs/port/pet-manager-policy.md) | Hiding or disabling Pet Manager still allowed direct pet edits through individual action controls. |
 | [Phone layout refresh blocked page startup](bugs/port/phone-layout-refresh-blocked-startup.md) | The first phone-layout refresh updated the file toolbar before backup state was initialized. |
+| [Babyz characters showed a separate Palette drawer above Hex options in Image Maker](bugs/port/image-maker-babyz-duplicate-palette-drawer.md) | Enabling `supportsItemPalette` on Babyz characters showed a duplicate **Palette** drawer directly above **Hex options**. |
 | [A rehomed pet could arrive with a different sex](bugs/port/rehomed-pet-sex-changed.md) | Rehome listings and Discord posts read the offered pet's sex differently from the adopted result. |
 | [A waiting pet can stay on its saved portrait](bugs/port/rehoming-animation-retry.md) | The picture service skipped retrying folders whenever `set.json` already existed. |
 | [Rehome briefly opened a short window](bugs/port/rehoming-opening.md) | The Adoption Center's house button briefly opened a short loading window before resizing. |
 | [Saved toy locks misplaced the Case slider](bugs/port/saved-toy-lock-slider.md) | Opening the Carrying Case after a restart with saved toy locks misplaced the Case slider. |
 | [The Vase offered Petz 5 rooms while playing in Petz 4 rooms](bugs/port/vase-destinations-room-set.md) | Send the Vase to Another Room listed Petz 5 rooms while the Petz 4 room set was active. |
 | [Petz Toyz failed to load or draw in Image Maker](bugs/port/image-maker-petz-toyz-loading.md) | 2D Petz Toyz threw an undefined texture-list error during worker serialization and 3D digging mounds failed on blank opening frames. |
+| [Linked two-pet animations in Image Maker played dialog turns simultaneously and misaligned attached bouts](bugs/port/image-maker-paired-animations.md) | Two-pet dialog presets played simultaneously instead of taking turns, and attached combat bouts used unaligned headings and box centers. |

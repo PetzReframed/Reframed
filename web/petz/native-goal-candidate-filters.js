@@ -80,7 +80,8 @@ import {createNativeGoalPropUsedFilter} from './native-goal-prop-used-filter.js'
 import {createNativeGoalPushWithNoseFilter} from './native-goal-push-with-nose-filter.js';
 import {createNativeBackYardBehavior,isNativeBackYardBehaviorTable} from './native-back-yard-behavior.js';
 import {isNativeAffinityGoalTable,nativeAffinityGoalName,NATIVE_AFFINITY_GOAL_DEFINITIONS} from './native-affinity-goals.js';
-import {nativeAffinityMateSceneRefused} from './native-affinity-rules.js';
+import {nativeAffinityMateSceneRefused,nativeAffinityMultiFatherCandidate} from './native-affinity-rules.js';
+import {pregnancyHasNativeUnbornSire} from './native-unborn-sire.js';
 import {nativePetTokenArray} from './native-pet-manager-storage.js';
 
 // Original descriptor+c wrappers around Pet+810. Store lists retain ordering
@@ -188,12 +189,14 @@ export function createNativeGoalCandidateFilters(world){
    }
    if((body===0x5386b0||body===0x551400)&&priority>=24&&priority<=37){heap.releaseStackStorage(raw);return 0;}
    if(body===0x543020){
-    const cursor='global66a338'in world?world.global66a338:call('getNativeCursorSprite4ba5a0');
-    if(cursor.execution.field3cbc>12000||(pet.execution.field4b64.field5bb90!==null&&pet.execution.field4b64.field5bb90!==0)||pet.execution.field4900!==-1||low(child(pet,pet.execution.field0,0x930))){heap.releaseStackStorage(raw);return 0;}
+    const cursor='global66a338'in world?world.global66a338:call('getNativeCursorSprite4ba5a0'),rules=world.nativeAffinityRules??null,partner=second.fieldc,hasPeer=partner!==null&&partner!==0&&partner!==pet&&known(partner.execution?.field0),pregnant=pet.execution.field4b64.field5bb90!==null&&pet.execution.field4b64.field5bb90!==0;
+    const hasSire=(m,f)=>pregnancyHasNativeUnbornSire(world,m.execution.field4b64,f);
+    if(cursor.execution.field3cbc>12000||(pregnant&&!(rules!==null&&hasPeer&&nativeAffinityMultiFatherCandidate(rules,pet,partner,hasSire)))||pet.execution.field4900!==-1||low(child(pet,pet.execution.field0,0x930))){heap.releaseStackStorage(raw);return 0;}
     const v=slot=>child(pet,pet.execution.field0,slot),finish=result=>{heap.releaseStackStorage(raw);return result;};
     if(!low(v(0x14))&&!low(v(0x18))&&nativePigBunnyBreed(world,pet)===null)return finish(0); //port switch: a pig or bunny may seek a mate (native-pigs-bunnies.js)
-    //Port addition (Affinity Goals, native-affinity-rules.js): two pets of one sex, or of two kinds that court only through a rule, never choose Mate unless their scene's rule is on.
-    const partner=second.fieldc;if(partner!==null&&partner!==0&&partner!==pet&&known(partner.execution?.field0)&&nativeAffinityMateSceneRefused(world.nativeAffinityRules??null,pet,partner))return finish(0);
+    //Port addition (Affinity Goals, native-affinity-rules.js): two pets of one sex, or of two kinds that court only through a rule, never choose Mate unless their scene's rule is on; a male courting a pregnant partner chooses Mate only when Multi-Father Litters can add to her litter.
+    if(hasPeer&&nativeAffinityMateSceneRefused(rules,pet,partner))return finish(0);
+    if(rules!==null&&hasPeer&&partner.execution.field4b64?.field5bb90!==null&&partner.execution.field4b64?.field5bb90!==0&&partner.execution.field4b64?.field5bb90!==undefined&&!nativeAffinityMultiFatherCandidate(rules,partner,pet,hasSire))return finish(0);
    }
    if(body===0x544a10&&child(pet,pet.execution.field0,0x18c,1)!==1){heap.releaseStackStorage(raw);return 0;}
    const before=definition.before;

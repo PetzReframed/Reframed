@@ -59,7 +59,9 @@ export async function openDesktopNativeSaveStore({name,sceneDirectory,locatePet,
  async function loadFiles({budget}={}){
   const rows=await list();
   for(const row of rows){budget?.count();budget?.reserve(row.size);}
-  for(const row of rows)Object.assign(row,{bytes:await readBytes(row),owned:true});
+  let next=0;
+  async function worker(){while(next<rows.length){const row=rows[next++];Object.assign(row,{bytes:await readBytes(row),owned:true});}}
+  await Promise.all(Array.from({length:Math.min(8,rows.length)},worker));
   return rows;
  }
  function conditions(id){

@@ -602,6 +602,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  let loadingFraction=null;
  function loaderProgress(event){
   if(phase!=='loading')return;loadingStage=event.stage;if(event.stage==='prepare'){noteStartStep('prepare');loadingFraction=0.88;showProgress(t('progress.prepare'),false,{fraction:loadingFraction});return;}
+  if(event.stage==='localFiles'){noteStartStep(`localFiles ${event.done} of ${event.total}`);loadingFraction=0.88+0.03*(event.total>0?event.done/event.total:0);showProgress(t('progress.localFiles',{done:event.done,total:event.total}),false,{fraction:loadingFraction});return;}
   if(event.stage==='retry'){showProgress(t('progress.retry',{attempt:event.attempt,count:event.attempts}),false,{fraction:loadingFraction});return;}
   const {files,bytes,images}=event,done=Math.min(files.done+(event.completed?0:1),files.count),count=`${done}/${files.count}`;
   noteStartStep(`${event.stage} ${event.resource??event.file} ${done} of ${files.count}${images?` image ${images.done} of ${images.count}`:''}`);

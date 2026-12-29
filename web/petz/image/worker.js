@@ -113,6 +113,7 @@ function serializePetReady(id, petId, session) {
     supportsItemPalette: Boolean(session.supportsItemPalette),
     supportsAddballzPalette: Boolean(session.supportsAddballzPalette),
     equippedClothes: session.equippedClothes ?? "",
+    defaultClothes: Array.isArray(session.defaultClothes) ? [...session.defaultClothes] : [],
     name: session.name,
     species: session.species,
     breedName: session.breedName,
@@ -217,19 +218,20 @@ async function handleLoadPet(id, petId, { file, options }) {
   }
 }
 
-async function handleAddCloth(id, { file }) {
+async function handleAddCloth(id, { file, game = "petz" }) {
   try {
     if (!(file instanceof File) || !file.size || file.size > MAX_CLOTH_BYTES) {
       throw RangeError("Choose a .clo file no larger than 8 MB.");
     }
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const item = workspace.addCustomCloth(bytes, file.name);
-    postMessage({ type: "customClothAdded", id, item });
+    const item = workspace.addCustomCloth(bytes, file.name, game);
+    postMessage({ type: "customClothAdded", id, game: item.game ?? game, item });
   } catch (error) {
     postMessage({
       type: "customClothError",
       id,
-      message: error?.message || "Couldn’t open this clothing file. Try a Petz .clo file.",
+      game,
+      message: error?.message || "Couldn’t open this clothing file. Try a Petz or Babyz .clo file.",
     });
   }
 }
@@ -640,8 +642,9 @@ self.onmessage = async ({ data }) => {
     }
 
     if (type === "loadClothesCatalog") {
-      const items = await workspace.loadClothesCatalog();
-      postMessage({ type: "clothesCatalog", id, items });
+      const game = data.game ?? "petz";
+      const items = await workspace.loadClothesCatalog(game);
+      postMessage({ type: "clothesCatalog", id, game, items });
       return;
     }
 
@@ -871,7 +874,7 @@ self.onmessage = async ({ data }) => {
         : "Couldn’t load that playscene. Choose another room or try again.";
       postMessage({ type: "playsceneError", id, message });
     } else if (type === "loadClothesCatalog") {
-      postMessage({ type: "clothesCatalogError", id, message: "Couldn’t load the clothing catalog. Try again." });
+      postMessage({ type: "clothesCatalogError", id, game: data?.game ?? "petz", message: "Couldn’t load the clothing catalog. Try again." });
     } else {
       const activeGame = workspace.getPet(petId)?.game ?? "petz";
       postMessage({ type: "renderError", id, petId, message: formatError(error, true, activeGame) });
