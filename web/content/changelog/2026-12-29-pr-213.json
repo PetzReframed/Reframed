@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Image Maker now keeps Babyz character palette selection inside Hex options alongside session and Local Files palettes instead of showing a separate duplicate Palette drawer above Hex options."
+    }
+  ]
+}
