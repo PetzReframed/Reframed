@@ -18,6 +18,44 @@ import { compositeSceneFrame } from "./scene.js";
 const workspace = createImageWorkspace();
 const MAX_CLOTH_BYTES = 8 * 1024 * 1024;
 const MAX_TEXTURE_BYTES = 4 * 1024 * 1024;
+const petChainStepCaches = new Map();
+
+function normalizeRenderedShots(rendered) {
+  const rawShots = rendered.shots ?? [];
+  let bounds = rendered.bounds;
+  if (!bounds) {
+    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    for (const shot of rawShots) {
+      const ox = shot.origin?.x ?? 0;
+      const oy = shot.origin?.y ?? 0;
+      left = Math.min(left, ox);
+      top = Math.min(top, oy);
+      right = Math.max(right, ox + shot.width);
+      bottom = Math.max(bottom, oy + shot.height);
+    }
+    bounds = Number.isFinite(left) ? { left, top, right, bottom } : { left: 0, top: 0, right: 1, bottom: 1 };
+  }
+  let shotBytes = 0;
+  for (const shot of rawShots) shotBytes += shot.rgba?.byteLength ?? 0;
+  return {
+    ...rendered,
+    bounds,
+    width: rendered.width ?? Math.max(1, bounds.right - bounds.left),
+    height: rendered.height ?? Math.max(1, bounds.bottom - bounds.top),
+    frameCount: rendered.frameCount ?? rawShots.length,
+    shots: rawShots,
+    shotBytes,
+  };
+}
+
+function totalCachedSceneShotBytes(excludePetId = null) {
+  let total = 0;
+  for (const [id, stepMap] of petChainStepCaches) {
+    if (id === excludePetId) continue;
+    for (const entry of stepMap.values()) total += entry.shotBytes ?? 0;
+  }
+  return total;
+}
 
 function gameDisplayName(game) {
   if (game === "babyz") return "Babyz";
@@ -140,6 +178,7 @@ async function handleLoadPet(id, petId, { file, options }) {
   }
 
   let loaded = false;
+  petChainStepCaches.delete(petId);
   const onPreparing = message => {
     loaded = true;
     postMessage({ type: "petStatus", id, petId, message });
@@ -193,6 +232,32 @@ async function handleAddCloth(id, { file }) {
       message: error?.message || "Couldn’t open this clothing file. Try a Petz .clo file.",
     });
   }
+}
+
+async function handleAddConnectedToy(id, { files, file }) {
+  const list = Array.isArray(files) ? files : (file ? [file] : []);
+  const added = [];
+  const errors = [];
+  for (const entry of list) {
+    if (!(entry instanceof File)) continue;
+    try {
+      if (!entry.size || entry.size > IMAGE_LIMITS.maxToyBytes) {
+        throw RangeError("Choose a .toy file no larger than 64 MB.");
+      }
+      const bytes = new Uint8Array(await entry.arrayBuffer());
+      const item = await workspace.addCustomConnectedToy(bytes, entry.name);
+      added.push(item);
+    } catch (error) {
+      errors.push(error?.message || `Couldn’t open ${entry.name || "this .toy file"}.`);
+    }
+  }
+  postMessage({
+    type: "customConnectedToyAdded",
+    id,
+    added,
+    errors,
+    customToys: workspace.listCustomConnectedToys(),
+  });
 }
 
 async function handleAddPalette(id, { file, bytes: rawBytes, fileName, source = "upload" }) {
@@ -308,6 +373,35 @@ self.onmessage = async ({ data }) => {
       return;
     }
 
+    if (type === "addCustomConnectedToy") {
+      const { port1, port2 } = new MessageChannel();
+      port1.addEventListener("message", ({ data: payload }) => {
+        port1.close();
+        handleAddConnectedToy(id, payload ?? {});
+      }, { once: true });
+      port1.start();
+      postMessage({ type: "connectedToyRequest", id, port: port2 }, [port2]);
+      return;
+    }
+
+    if (type === "inspectConnectedToy") {
+      const game = data.game ?? "petz";
+      const toyId = data.toyId ?? "";
+      try {
+        const info = await workspace.inspectConnectedToy(game, toyId);
+        postMessage({ type: "connectedToyInfo", id, game, toyId, info });
+      } catch (error) {
+        postMessage({
+          type: "connectedToyInfoError",
+          id,
+          game,
+          toyId,
+          message: formatError(error, true, game),
+        });
+      }
+      return;
+    }
+
     if (type === "addCustomPalette") {
       if (data.bytes instanceof Uint8Array) {
         await handleAddPalette(id, {
@@ -387,8 +481,10 @@ self.onmessage = async ({ data }) => {
     }
 
     if (type === "addCatalogActor") {
+      petChainStepCaches.delete(petId);
       const spec = data.spec ?? {};
       let loaded = false;
+  petChainStepCaches.delete(petId);
       try {
         const session = await workspace.addCatalogActor(
           petId,
@@ -418,6 +514,7 @@ self.onmessage = async ({ data }) => {
     }
 
     if (type === "removePet") {
+      petChainStepCaches.delete(petId);
       workspace.removePet(petId);
       return;
     }
@@ -435,33 +532,89 @@ self.onmessage = async ({ data }) => {
         postMessage({ type: "petRenderSkipped", id, petId });
         return;
       }
-      const rendered = await pet.render({ ...(data.options ?? {}), raw: true });
-      const rawShots = rendered.shots ?? [];
-      let bounds = rendered.bounds;
-      if (!bounds) {
-        let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
-        for (const shot of rawShots) {
-          const ox = shot.origin?.x ?? 0;
-          const oy = shot.origin?.y ?? 0;
-          left = Math.min(left, ox);
-          top = Math.min(top, oy);
-          right = Math.max(right, ox + shot.width);
-          bottom = Math.max(bottom, oy + shot.height);
+
+      if (Array.isArray(data.chainSteps)) {
+        if (data.chainSteps.length > IMAGE_LIMITS.maxChainSteps) {
+          throw Object.assign(
+            RangeError(`A GIF chain supports up to ${IMAGE_LIMITS.maxChainSteps} steps per character.`),
+            { code: "limits" },
+          );
         }
-        bounds = Number.isFinite(left) ? { left, top, right, bottom } : { left: 0, top: 0, right: 1, bottom: 1 };
+        let stepCache = petChainStepCaches.get(petId);
+        if (!stepCache) {
+          stepCache = new Map();
+          petChainStepCaches.set(petId, stepCache);
+        }
+        if (Array.isArray(data.keepStepIds)) {
+          const keep = new Set(data.keepStepIds);
+          for (const existingId of [...stepCache.keys()]) {
+            if (!keep.has(existingId)) stepCache.delete(existingId);
+          }
+        }
+        const otherPetsBytes = totalCachedSceneShotBytes(petId);
+        const stepResults = [];
+        const transfers = [];
+        for (const stepReq of data.chainSteps) {
+          const stepId = stepReq.stepId;
+          const rendered = await pet.render({ ...(stepReq.options ?? {}), raw: true });
+          const normalized = normalizeRenderedShots(rendered);
+          let petBytes = normalized.shotBytes;
+          for (const [cachedId, cachedEntry] of stepCache) {
+            if (cachedId !== stepId) petBytes += cachedEntry.shotBytes ?? 0;
+          }
+          if (petBytes > IMAGE_LIMITS.maxPetChainShotBytes) {
+            throw Object.assign(
+              RangeError("This character’s GIF chain reached the frame-memory limit. Use Repeat or Hold, trim clip ranges, or remove a step."),
+              { code: "limits" },
+            );
+          }
+          if (otherPetsBytes + petBytes > IMAGE_LIMITS.maxSceneShotBytes) {
+            throw Object.assign(
+              RangeError("The scene reached the combined GIF chain memory limit across all tabs. Use Repeat or Hold, trim clips, or remove steps."),
+              { code: "limits" },
+            );
+          }
+          stepCache.set(stepId, normalized);
+          try {
+            pet.lastRender = normalized;
+          } catch {}
+          const shots = normalized.shots.map(shot => ({
+            width: shot.width,
+            height: shot.height,
+            rgba: shot.rgba instanceof Uint8ClampedArray ? shot.rgba.slice() : new Uint8ClampedArray(shot.rgba),
+            origin: shot.origin ?? { x: 0, y: 0 },
+            shadow: shot.shadow ?? null,
+          }));
+          for (const shot of shots) transfers.push(shot.rgba.buffer);
+          stepResults.push({
+            stepId,
+            bounds: normalized.bounds,
+            width: normalized.width,
+            height: normalized.height,
+            frameCount: normalized.frameCount,
+            cycles: rendered.cycles ?? 1,
+            truncated: Boolean(rendered.truncated),
+            notices: rendered.notices ?? pet.notices ?? [],
+            shots,
+          });
+        }
+        postMessage({
+          type: "petChainRendered",
+          id,
+          petId,
+          textureNames: [...(pet.textureNames ?? [])],
+          missingTextures: [...(pet.missingTextures ?? [])],
+          stepResults,
+        }, transfers);
+        return;
       }
-      const normalized = {
-        ...rendered,
-        bounds,
-        width: rendered.width ?? Math.max(1, bounds.right - bounds.left),
-        height: rendered.height ?? Math.max(1, bounds.bottom - bounds.top),
-        frameCount: rendered.frameCount ?? rawShots.length,
-        shots: rawShots,
-      };
+
+      const rendered = await pet.render({ ...(data.options ?? {}), raw: true });
+      const normalized = normalizeRenderedShots(rendered);
       try {
         pet.lastRender = normalized;
       } catch {}
-      const shots = rawShots.map(shot => ({
+      const shots = normalized.shots.map(shot => ({
         width: shot.width,
         height: shot.height,
         rgba: shot.rgba instanceof Uint8ClampedArray ? shot.rgba.slice() : new Uint8ClampedArray(shot.rgba),
@@ -550,6 +703,15 @@ self.onmessage = async ({ data }) => {
         );
       }
 
+      const frameCount = Math.max(1, Math.min(IMAGE_LIMITS.maxChainFrames, Math.trunc(options.frameCount ?? 1)));
+      if (outW * outH * frameCount > IMAGE_LIMITS.maxGifTotalPixels) {
+        const maxAllowedFrames = Math.max(1, Math.floor(IMAGE_LIMITS.maxGifTotalPixels / (outW * outH)));
+        throw Object.assign(
+          RangeError(`At ${outW} × ${outH} px, GIF chains support up to ${maxAllowedFrames} frames (currently ${frameCount}). Shorten steps or choose a smaller scale.`),
+          { code: "limits" },
+        );
+      }
+
       let encoded;
       if (Array.isArray(options.frames)) {
         encoded = encodeAnimatedGif({
@@ -566,18 +728,23 @@ self.onmessage = async ({ data }) => {
         const layers = [];
         for (const spec of options.layers ?? []) {
           const pet = workspace.getPet(spec.id);
-          if (!pet?.lastRender?.shots?.length) continue;
-          const baseShots = pet.lastRender.shots;
-          let shots = baseShots;
-          let bounds = pet.lastRender.bounds;
-          if (Array.isArray(spec.keptFrameIndices) && spec.keptFrameIndices.length) {
-            const filtered = spec.keptFrameIndices
-              .filter(idx => Number.isInteger(idx) && idx >= 0 && idx < baseShots.length)
-              .map(idx => baseShots[idx]);
-            if (filtered.length) {
-              shots = filtered;
-              let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
-              for (const shot of shots) {
+          if (!pet) continue;
+          const stepCache = petChainStepCaches.get(spec.id);
+          let shots = null;
+          let bounds = null;
+
+          if (Array.isArray(spec.chainFrames) && spec.chainFrames.length && stepCache?.size) {
+            const assembled = [];
+            const seen = new Set();
+            let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+            for (const pair of spec.chainFrames) {
+              if (!Array.isArray(pair) || pair.length < 2) continue;
+              const stepRender = stepCache.get(pair[0]);
+              const shot = stepRender?.shots?.[pair[1]];
+              if (!shot) continue;
+              assembled.push(shot);
+              if (!seen.has(shot)) {
+                seen.add(shot);
                 const ox = shot.origin?.x ?? 0;
                 const oy = shot.origin?.y ?? 0;
                 left = Math.min(left, ox);
@@ -585,9 +752,38 @@ self.onmessage = async ({ data }) => {
                 right = Math.max(right, ox + shot.width);
                 bottom = Math.max(bottom, oy + shot.height);
               }
-              if (Number.isFinite(left)) bounds = { left, top, right, bottom };
+            }
+            if (assembled.length) {
+              shots = assembled;
+              bounds = Number.isFinite(left) ? { left, top, right, bottom } : { left: 0, top: 0, right: 1, bottom: 1 };
             }
           }
+
+          if (!shots) {
+            if (!pet.lastRender?.shots?.length) continue;
+            const baseShots = pet.lastRender.shots;
+            shots = baseShots;
+            bounds = pet.lastRender.bounds;
+            if (Array.isArray(spec.keptFrameIndices) && spec.keptFrameIndices.length) {
+              const filtered = spec.keptFrameIndices
+                .filter(idx => Number.isInteger(idx) && idx >= 0 && idx < baseShots.length)
+                .map(idx => baseShots[idx]);
+              if (filtered.length) {
+                shots = filtered;
+                let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+                for (const shot of shots) {
+                  const ox = shot.origin?.x ?? 0;
+                  const oy = shot.origin?.y ?? 0;
+                  left = Math.min(left, ox);
+                  top = Math.min(top, oy);
+                  right = Math.max(right, ox + shot.width);
+                  bottom = Math.max(bottom, oy + shot.height);
+                }
+                if (Number.isFinite(left)) bounds = { left, top, right, bottom };
+              }
+            }
+          }
+
           layers.push({
             id: spec.id,
             shots,
@@ -599,8 +795,11 @@ self.onmessage = async ({ data }) => {
             scaleY: spec.scaleY,
             rotation: spec.rotation ?? 0,
             flipX: Boolean(spec.flipX),
+            framePlacements: Array.isArray(spec.framePlacements) ? spec.framePlacements : null,
             frameOffset: spec.frameOffset ?? 0,
             paused: Boolean(spec.paused),
+            endMode: spec.endMode || "loop",
+            startDelay: spec.startDelay ?? 0,
           });
         }
         if (!layers.length) throw Error("Add at least one character or toy before downloading a GIF.");
@@ -623,7 +822,6 @@ self.onmessage = async ({ data }) => {
         const bgForeground = bgImage?.foregroundRgba
           ? { width: bgImage.width, height: bgImage.height, rgba: bgImage.foregroundRgba }
           : null;
-        const frameCount = Math.max(1, Math.trunc(options.frameCount ?? 1));
         encoded = encodeAnimatedGif({
           width,
           height,

@@ -3639,6 +3639,7 @@ export class BaseTexturePreview {
   draw(context, frame, textured = true, {
     clear = true, x = context.canvas.width / 2, y = context.canvas.height - 45,
     angle = 0, viewScale = BODY_SCALE, shadow = true, surface = canvasSurface,
+    attachedBalls = null, onAttachment = null, beforeBalls = null,
   } = {}) {
     if (this.disposed) throw new Error("Cannot draw a disposed body preview.");
     if (![x, y, angle, viewScale].every(Number.isFinite) || viewScale <= 0 || viewScale > 4) {
@@ -3848,6 +3849,7 @@ export class BaseTexturePreview {
       centered: true, ballImages: textured ? this.images : null, eyeImages: this.eyeImages, ballSurfaces: this.surfaces,
       lineSurfaces: this.lineSurfaces, whiskerSurfaces: this.whiskerSurfaces,
       ballOrder: this.model.nativeDepthOrder?.frames[frame] ?? null,
+      attachedBalls, onAttachment, beforeBalls,
     });
   }
 }

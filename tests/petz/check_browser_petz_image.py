@@ -479,7 +479,58 @@ def run_check(out_dir: Path | None = None) -> None:
                     page.locator('#paired-unlink').click()
                     page.wait_for_function("() => document.getElementById('paired-picker').hidden && !document.getElementById('download').disabled", timeout=20000)
 
-                    # Verify Export pose JSON downloads a full pose preset and Import pose JSON restores it cleanly.
+                    # Verify multi-step GIF chains: add a second step with different action, repeat and end hold,
+                    # confirm total frame count expands, round-trip via Export/Import pose JSON, and export chained GIF.
+                    page.locator('#background').select_option('transparent')
+                    page.locator('#pet-list .pet-remove').nth(1).click()
+                    page.wait_for_function(
+                        "() => document.querySelectorAll('#pet-list li').length === 1 && !document.getElementById('download').disabled",
+                        timeout=20000,
+                    )
+                    page.locator('input[name="clipMode"][value="preset"]').check()
+                    page.locator('#preset').select_option('sit')
+                    page.wait_for_function(
+                        "() => !document.getElementById('download').disabled && !document.getElementById('dimensions').textContent.includes('Updating')",
+                        timeout=20000,
+                    )
+                    step1_frames = page.evaluate("""() => {
+                        const m = document.getElementById('dimensions').textContent.match(/(\\d+)\\s+frames/);
+                        return m ? Number(m[1]) : 0;
+                    }""")
+                    assert step1_frames >= 1, step1_frames
+                    page.locator('#chain-add-step').click()
+                    page.wait_for_function(
+                        "() => document.querySelectorAll('#chain-step-list li').length === 2 && !document.getElementById('download').disabled && !document.getElementById('dimensions').textContent.includes('Updating')",
+                        timeout=25000,
+                    )
+                    page.locator('#preset').select_option('walk')
+                    page.wait_for_function(
+                        "() => !document.getElementById('download').disabled && !document.getElementById('dimensions').textContent.includes('Updating')",
+                        timeout=25000,
+                    )
+                    page.locator('#chain-settings summary').click()
+                    page.locator('#step-repeat').fill('2')
+                    page.locator('#step-repeat').dispatch_event('change')
+                    page.locator('#step-hold-end').fill('5')
+                    page.locator('#step-hold-end').dispatch_event('change')
+                    chained_frames = page.evaluate("""() => {
+                        const m = document.getElementById('dimensions').textContent.match(/(\\d+)\\s+frames/);
+                        return m ? Number(m[1]) : 0;
+                    }""")
+                    assert chained_frames > step1_frames + 20, (step1_frames, chained_frames)
+                    assert 'Step ' in page.locator('#frame-counter').inner_text()
+
+                    page.locator('input[name="format"][value="gif"]').check()
+                    with page.expect_download(timeout=30000) as dl_chain_gif:
+                        page.locator('#download').click()
+                    chain_gif_dl = dl_chain_gif.value
+                    assert '-chain-2steps.gif' in chain_gif_dl.suggested_filename, chain_gif_dl.suggested_filename
+                    chain_gif_path = root / chain_gif_dl.suggested_filename
+                    chain_gif_dl.save_as(str(chain_gif_path))
+                    _, _, encoded_chain_frames = count_gif_frames(chain_gif_path.read_bytes())
+                    assert encoded_chain_frames == chained_frames, (encoded_chain_frames, chained_frames)
+
+                    # Verify Export pose JSON downloads a full multi-step chain preset and Import pose JSON restores all steps.
                     with page.expect_download(timeout=20000) as dl_pose:
                         page.locator('#export-pose-json').click()
                     pose_dl = dl_pose.value
@@ -487,12 +538,19 @@ def run_check(out_dir: Path | None = None) -> None:
                     pose_path = root / pose_dl.suggested_filename
                     pose_dl.save_as(str(pose_path))
                     pose_text = pose_path.read_text(encoding='utf-8')
-                    assert '"reframed.image-maker.pose.v1"' in pose_text, pose_text[:120]
+                    assert '"reframed.image-maker.pose.v1"' in pose_text and '"chain"' in pose_text, pose_text[:180]
+                    page.locator('#chain-clear').click()
+                    page.wait_for_function("() => document.getElementById('chain-step-list').hidden && !document.getElementById('download').disabled", timeout=20000)
                     page.locator('#view').select_option('back')
                     page.wait_for_function("() => !document.getElementById('download').disabled", timeout=20000)
                     page.locator('#import-pose-json').set_input_files(str(pose_path))
                     page.wait_for_function(
-                        "() => document.getElementById('pose-json-status').textContent.includes('Loaded ') && !document.getElementById('download').disabled",
+                        "() => document.getElementById('pose-json-status').textContent.includes('Loaded ') && document.querySelectorAll('#chain-step-list li').length === 2 && !document.getElementById('download').disabled && !document.getElementById('dimensions').textContent.includes('Updating')",
+                        timeout=30000,
+                    )
+                    page.locator('#duplicate-pet').click()
+                    page.wait_for_function(
+                        "() => document.querySelectorAll('#pet-list li').length === 2 && document.querySelectorAll('#chain-step-list li').length === 2 && !document.getElementById('download').disabled && !document.getElementById('dimensions').textContent.includes('Updating')",
                         timeout=30000,
                     )
 
@@ -535,6 +593,71 @@ def run_check(out_dir: Path | None = None) -> None:
                     )
                     assert page.locator('#hex').is_visible()
                     assert page.locator('#clothes').is_visible()
+                    assert page.locator('#connected-toy-panel').is_visible()
+
+                    # Connect a recommended toy to an item-needing Petz animation clip and verify pose JSON round-trip.
+                    pet_title = page.evaluate("() => document.querySelector('#pet-list .pet-select')?.title || ''")
+                    is_cat_tab = '(cat)' in pet_title.lower()
+                    item_clip = '313' if is_cat_tab else '371'
+                    page.locator('input[name="clipMode"][value="all"]').check()
+                    page.locator('#clip-list').select_option(item_clip)
+                    page.wait_for_function(
+                        "() => !document.getElementById('download').disabled && document.getElementById('connected-toy-panel').classList.contains('has-hint')",
+                        timeout=30000,
+                    )
+                    bare_clip_sig = page.evaluate(
+                        """() => {
+                            const c = document.getElementById('canvas');
+                            const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+                            let h = 2166136261 >>> 0;
+                            for (let i = 0; i < d.length; i += 16) h = Math.imul(h ^ d[i], 16777619) >>> 0;
+                            return `${c.width}x${c.height}:${h}`;
+                        }"""
+                    )
+                    page.locator('#connected-toy-panel summary').click()
+                    page.wait_for_function(
+                        "() => document.getElementById('connected-toy-select').options.length > 5 && !document.getElementById('connected-toy-quick').disabled",
+                        timeout=30000,
+                    )
+                    page.locator('#connected-toy-quick').click()
+                    page.wait_for_function(
+                        "() => !document.getElementById('download').disabled && !document.getElementById('connected-toy-options').hidden && document.getElementById('connected-toy-select').value !== ''",
+                        timeout=30000,
+                    )
+                    connected_toy_val = page.evaluate("() => document.getElementById('connected-toy-select').value")
+                    assert connected_toy_val
+                    connected_clip_sig = page.evaluate(
+                        """() => {
+                            const c = document.getElementById('canvas');
+                            const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+                            let h = 2166136261 >>> 0;
+                            for (let i = 0; i < d.length; i += 16) h = Math.imul(h ^ d[i], 16777619) >>> 0;
+                            return `${c.width}x${c.height}:${h}`;
+                        }"""
+                    )
+                    assert connected_clip_sig != bare_clip_sig, (connected_clip_sig, bare_clip_sig)
+
+                    with page.expect_download(timeout=15000) as dl_conn_pose:
+                        page.locator('#export-pose-json').click()
+                    conn_pose_path = root / ('conn-' + dl_conn_pose.value.suggested_filename)
+                    dl_conn_pose.value.save_as(str(conn_pose_path))
+                    conn_pose_obj = json.loads(conn_pose_path.read_text(encoding='utf-8'))
+                    assert conn_pose_obj['animationPreset']['connectedToy']['toyId'] == connected_toy_val
+
+                    page.locator('#connected-toy-clear').click()
+                    page.wait_for_function(
+                        "() => document.getElementById('connected-toy-select').value === '' && !document.getElementById('download').disabled",
+                        timeout=30000,
+                    )
+                    page.locator('#import-pose-json').set_input_files(str(conn_pose_path))
+                    page.wait_for_function(
+                        "(expected) => document.getElementById('connected-toy-select').value === expected && !document.getElementById('download').disabled",
+                        arg=connected_toy_val,
+                        timeout=30000,
+                    )
+                    page.locator('#connected-toy-clear').click()
+                    page.locator('input[name="clipMode"][value="preset"]').check()
+                    page.wait_for_function("() => !document.getElementById('download').disabled", timeout=30000)
 
                     page.locator('#catalog-kind').select_option('toy')
                     page.wait_for_function(
@@ -550,6 +673,7 @@ def run_check(out_dir: Path | None = None) -> None:
                     )
                     assert page.locator('#hex').is_hidden()
                     assert page.locator('#clothes').is_hidden()
+                    assert page.locator('#connected-toy-panel').is_hidden()
 
                     if oddballz_bundle is not None:
                         page.locator('#catalog-game').select_option('oddballz')

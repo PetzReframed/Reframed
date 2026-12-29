@@ -28,14 +28,19 @@ import {
 import { toyPaintRamp } from "../toy-paint-color.js";
 import {
   BABYZ_PLAYSCENES,
+  CHAIN_END_MODES,
   IMAGE_LIMITS,
   NEUTRAL_EYES,
   ODDBALLZ_PLAYSCENES,
   PAIRED_PETZ_INTERACTIONS,
   PETZ4_PLAYSCENES,
   PETZ5_PLAYSCENES,
+  STEP_ORDER_MODES,
+  STEP_SPEED_VALUES,
   VIEW_PRESETS,
+  assembleChainTimeline,
   degreesToTurn,
+  effectiveMaxGifFrames,
   filterShotsByCutFrames,
   formatCutFrameList,
   pairedInteractionsForSoloSpecies,
@@ -54,14 +59,22 @@ import {
   computePairedAlignment,
   computeResizedPlacement,
   computeRotatedAngle,
-  computeSceneFrameCount,
+  computeTimelineSceneFrameCount,
   fitBackgroundSize,
   hitTestPet,
   hitTestSelectionHandle,
   normalizeRotation,
+  resolveLayerShotState,
   selectionBoxHandles,
   suggestPetScale,
 } from "./scene.js";
+import {
+  classifyClipItemHint,
+  matchRecommendedToys,
+  normalizeConnectedToySpec,
+  resolveAutoToySocket,
+  toySocketsForGame,
+} from "./toy-attachments.js";
 
 suppressBrowserContextMenu(window);
 
@@ -139,6 +152,24 @@ const bodyFuzzValue = byId("body-fuzz-value");
 const resetBodyButton = byId("reset-body");
 const cameraFieldset = byId("camera");
 const camera3d = byId("camera-3d");
+const chainSummaryEl = byId("chain-summary");
+const chainAddStepBtn = byId("chain-add-step");
+const chainStepList = byId("chain-step-list");
+const chainStepToolbar = byId("chain-step-toolbar");
+const chainActiveLabel = byId("chain-active-label");
+const chainDupStepBtn = byId("chain-dup-step");
+const chainMovePrevBtn = byId("chain-move-prev");
+const chainMoveNextBtn = byId("chain-move-next");
+const chainRemoveStepBtn = byId("chain-remove-step");
+const chainClearBtn = byId("chain-clear");
+const chainTimingScope = byId("chain-timing-scope");
+const stepOrderSelect = byId("step-order");
+const stepRepeatInput = byId("step-repeat");
+const stepSpeedSelect = byId("step-speed");
+const stepHoldStartInput = byId("step-hold-start");
+const stepHoldEndInput = byId("step-hold-end");
+const chainEndModeSelect = byId("chain-end-mode");
+const chainStartDelayInput = byId("chain-start-delay");
 const presetPicker = byId("preset-picker");
 const pairedPicker = byId("paired-picker");
 const pairedHint = byId("paired-hint");
@@ -168,6 +199,32 @@ const cutCurrentFrameBtn = byId("cut-current-frame");
 const resetCutFramesBtn = byId("reset-cut-frames");
 const cutFramesInput = byId("cut-frames-input");
 const cutFramesGrid = byId("cut-frames-grid");
+const connectedToyPanel = byId("connected-toy-panel");
+const connectedToyScope = byId("connected-toy-scope");
+const connectedToyRecommendBar = byId("connected-toy-recommend-bar");
+const connectedToyHint = byId("connected-toy-hint");
+const connectedToyQuickBtn = byId("connected-toy-quick");
+const connectedToyUploadRow = byId("connected-toy-upload-row");
+const connectedToyUploadInput = byId("connected-toy-upload");
+const connectedToyUploadStatus = byId("connected-toy-upload-status");
+const connectedToySearchInput = byId("connected-toy-search");
+const connectedToySelect = byId("connected-toy-select");
+const connectedToyOptions = byId("connected-toy-options");
+const connectedToySocketSelect = byId("connected-toy-socket");
+const connectedToyClipSelect = byId("connected-toy-clip");
+const connectedToyPaletteSelect = byId("connected-toy-palette");
+const connectedToyXInput = byId("connected-toy-x");
+const connectedToyXValue = byId("connected-toy-x-value");
+const connectedToyYInput = byId("connected-toy-y");
+const connectedToyYValue = byId("connected-toy-y-value");
+const connectedToyScaleInput = byId("connected-toy-scale");
+const connectedToyScaleValue = byId("connected-toy-scale-value");
+const connectedToyAngleInput = byId("connected-toy-angle");
+const connectedToyAngleValue = byId("connected-toy-angle-value");
+const connectedToyFlipCheck = byId("connected-toy-flip");
+const connectedToyResetBtn = byId("connected-toy-reset");
+const connectedToyClearBtn = byId("connected-toy-clear");
+const applyToyAllStepsBtn = byId("apply-toy-all-steps");
 const inPlace = byId("in-place");
 
 const viewSelect = byId("view");
@@ -210,6 +267,7 @@ const lidLeftSlantValue = byId("lid-left-slant-value");
 const lidRightSlantValue = byId("lid-right-slant-value");
 const blinkRow = byId("blink-row");
 const blinkCheck = byId("blink");
+const applyCameraAllStepsBtn = byId("apply-camera-all-steps");
 const posePresetBar = byId("pose-preset-bar");
 const exportPoseJsonBtn = byId("export-pose-json");
 const importPoseJsonInput = byId("import-pose-json");
@@ -234,6 +292,10 @@ const bgStatus = byId("bg-status");
 
 const placementBox = byId("placement");
 const placementHint = byId("placement-hint");
+const stepPlacementControls = byId("step-placement-controls");
+const stepCustomPlacementCheck = byId("step-custom-placement");
+const stepGlideRow = byId("step-glide-row");
+const stepGlidePlacementCheck = byId("step-glide-placement");
 const petScaleInput = byId("pet-scale");
 const petScaleValue = byId("pet-scale-value");
 const petRotationInput = byId("pet-rotation");
@@ -336,11 +398,16 @@ let seedWarningActive = false;
 let worker = null;
 let requestSeq = 0;
 let nextPetId = 1;
+let nextChainStepId = 1;
 let activePetId = null;
 const pendingPortPayloads = new Map();
 const pendingClothPayloads = new Map();
+const pendingConnectedToyPayloads = new Map();
 const pendingPalettePayloads = new Map();
 const pendingTexturePayloads = new Map();
+let customConnectedToys = [];
+const connectedToyInfoCache = new Map();
+const connectedToyInfoPending = new Set();
 
 let workerRenderBusy = false;
 let inFlightRenderId = 0;
@@ -402,7 +469,14 @@ function activeForeground() {
 
 const usingFixedBackdrop = () => activeBackdrop() !== null;
 const canTransformPets = () => readyPets().length > 0;
-const canMovePets = () => readyPets().length > 0 && (usingFixedBackdrop() || readyPets().length > 1);
+const hasMultiStepCustomPlacement = () => readyPets().some(
+  entry => (entry.chain?.length ?? 0) > 1 && entry.chain.some(step => step.useStepPlacement),
+);
+const canMovePets = () => readyPets().length > 0 && (
+  usingFixedBackdrop() ||
+  readyPets().length > 1 ||
+  hasMultiStepCustomPlacement()
+);
 
 function setBgStatus(text, isError = false) {
   bgStatus.textContent = text;
@@ -466,15 +540,30 @@ function stopPlayback() {
   }
 }
 
+function petCurrentFrameState(entry) {
+  const shots = entry?.render?.shots;
+  const count = shots?.length ?? 0;
+  if (!count) return { visible: false, shotIndex: 0 };
+  const state = resolveLayerShotState({
+    shots,
+    paused: Boolean(entry.anim?.paused),
+    frameOffset: entry.anim?.frameOffset ?? 0,
+    endMode: entry.chainEndMode || "loop",
+    startDelay: entry.chainStartDelay || 0,
+  }, frameIndex);
+  if (state.visible && state.shotIndex >= 0) return state;
+  const delay = Math.max(0, Math.trunc(Number(entry.chainStartDelay) || 0));
+  return { visible: false, shotIndex: frameIndex < delay ? 0 : count - 1 };
+}
+
 function petCurrentFrame(entry) {
-  const count = entry?.render?.shots?.length ?? 0;
-  if (!count) return 0;
-  const offset = (((Math.trunc(entry.anim.frameOffset) || 0) % count) + count) % count;
-  return entry.anim.paused ? offset : (offset + frameIndex) % count;
+  return petCurrentFrameState(entry).shotIndex;
 }
 
 function anyPetPlaying() {
-  return readyPets().some(entry => !entry.anim.paused && entry.render.shots.length > 1);
+  return readyPets().some(
+    entry => !entry.anim.paused && (entry.render.shots.length > 1 || (entry.chainStartDelay || 0) > 0),
+  );
 }
 
 function playbackTargetPet() {
@@ -495,15 +584,17 @@ function sceneLayers() {
     scaleY: entry.placement.scaleY ?? entry.placement.scale,
     rotation: entry.placement.rotation ?? 0,
     flipX: Boolean(entry.placement.flipX),
+    framePlacements: entry.render.framePlacements ?? null,
     frameOffset: entry.anim.frameOffset,
     paused: entry.anim.paused,
+    endMode: entry.chainEndMode || "loop",
+    startDelay: entry.chainStartDelay || 0,
   }));
 }
 
 function computeSceneMetrics() {
   const layers = sceneLayers();
-  const playingCounts = layers.filter(l => !l.paused).map(l => l.shots.length);
-  const frameCount = playingCounts.length ? computeSceneFrameCount(playingCounts) : 1;
+  const frameCount = computeTimelineSceneFrameCount(layers, IMAGE_LIMITS.maxChainFrames);
   const backdrop = activeBackdrop();
   if (backdrop) {
     return {
@@ -643,25 +734,36 @@ function syncPlaybackUi() {
     playbackPet.title = target.name;
   }
   const count = target.render.shots.length;
-  const cur = petCurrentFrame(target);
-  const cutCount = target.anim.cutFrames?.length ?? 0;
+  const visState = petCurrentFrameState(target);
+  const cur = visState.shotIndex;
+  const multiSteps = (target.chain?.length ?? 0) > 1;
+  const fmap = target.render?.frameMap?.[cur] ?? null;
+  const playingStepIdx = fmap?.stepIndex ?? target.activeStepIndex ?? 0;
+  const playingStep = target.chain?.[playingStepIdx] ?? activeChainStep(target);
+  const cutCount = (multiSteps ? playingStep?.anim?.cutFrames : target.anim.cutFrames)?.length ?? 0;
   togglePlay.textContent = target.anim.paused ? "Play" : "Pause";
-  frameCounter.textContent = cutCount > 0
-    ? `Frame ${cur + 1} / ${count} (${cutCount} cut)`
-    : `Frame ${cur + 1} / ${count}`;
-  prevFrame.disabled = nextFrame.disabled = togglePlay.disabled = count <= 1;
-  cutFrameBtn.disabled = count <= 1;
+  const stepPrefix = multiSteps ? `Step ${playingStepIdx + 1}/${target.chain.length} · ` : "";
+  const cutSuffix = cutCount > 0 ? ` (${cutCount} cut)` : "";
+  const hiddenSuffix = !visState.visible ? " · hidden" : "";
+  frameCounter.textContent = `${stepPrefix}Frame ${cur + 1} / ${count}${cutSuffix}${hiddenSuffix}`;
+  const hasTimelineMotion = count > 1 || (target.chainStartDelay || 0) > 0;
+  prevFrame.disabled = nextFrame.disabled = count <= 1;
+  togglePlay.disabled = !hasTimelineMotion;
+  const activeStepKeptCount = target.render?.stepRanges?.[playingStepIdx]?.keptCount ?? count;
+  cutFrameBtn.disabled = activeStepKeptCount <= 1;
+  const activeCutCount = target.anim.cutFrames?.length ?? 0;
   undoCutBtn.hidden = !(target.anim.cutHistory?.length > 0);
-  restoreCutsBtn.hidden = cutCount === 0;
+  restoreCutsBtn.hidden = activeCutCount === 0;
   scrubberRow.hidden = count <= 1;
   if (count > 1) {
     frameScrubber.max = String(count);
     frameScrubber.value = String(cur + 1);
   }
   syncCutFramesActiveHighlight(target);
+  syncChainPlayingHighlight(target, playingStepIdx);
   togglePlayAll.hidden = !multi;
   if (multi) {
-    const anyMultiFrame = ready.some(entry => entry.render.shots.length > 1);
+    const anyMultiFrame = ready.some(entry => entry.render.shots.length > 1 || (entry.chainStartDelay || 0) > 0);
     togglePlayAll.disabled = !anyMultiFrame;
     togglePlayAll.textContent = anyPetPlaying() ? "Pause all" : "Play all";
   }
@@ -817,6 +919,8 @@ function updateDimensionsAndScale() {
   const outPixels = outW * outH;
   const tooLargeSide = outW > IMAGE_LIMITS.maxScaledSide || outH > IMAGE_LIMITS.maxScaledSide;
   const tooLargePixels = outPixels > IMAGE_LIMITS.maxOutputPixels;
+  const maxGifFramesForSize = effectiveMaxGifFrames(outW, outH, IMAGE_LIMITS.maxChainFrames);
+  const tooManyGifPixels = fmt === "gif" && sceneMetrics.frameCount > maxGifFramesForSize;
   const tooLargeJxl = fmt === "jxl" && (
     outW > IMAGE_LIMITS.maxJxlSide ||
     outH > IMAGE_LIMITS.maxJxlSide ||
@@ -826,7 +930,8 @@ function updateDimensionsAndScale() {
   const bgMissing = (mode === "image" && !bgImage) ||
     (mode === "tile" && !activeWallpaper()) ||
     (mode === "playscene" && !activePlayscene);
-  download.disabled = encoding || anyUpdating || tooLargeSide || tooLargePixels || tooLargeJxl || bgMissing;
+  download.disabled = encoding || anyUpdating || tooLargeSide || tooLargePixels || tooManyGifPixels || tooLargeJxl || bgMissing;
+  syncChainSummaryText(activePet());
   if (tooLargeJxl) {
     const maxJxlMp = Math.round(IMAGE_LIMITS.maxJxlPixels / 1_048_576);
     exportStatus.textContent = scale > 1
@@ -843,6 +948,11 @@ function updateDimensionsAndScale() {
     exportStatus.textContent = scale > 1
       ? `At ${scale}×, this image exceeds ${maxMp} MP. Choose a smaller scale.`
       : `This image exceeds ${maxMp} MP. Shrink or move items closer together.`;
+    exportStatus.classList.add("error");
+  } else if (tooManyGifPixels) {
+    exportStatus.textContent = scale > 1
+      ? `At ${scale}× (${outW} × ${outH} px), GIF chains support up to ${maxGifFramesForSize} frames (currently ${sceneMetrics.frameCount}). Choose a smaller scale or shorten steps.`
+      : `At ${outW} × ${outH} px, GIF chains support up to ${maxGifFramesForSize} frames (currently ${sceneMetrics.frameCount}). Shorten steps or shrink items.`;
     exportStatus.classList.add("error");
   } else if (mode === "image" && !bgImage) {
     exportStatus.textContent = "Choose a picture or switch Background to another option.";
@@ -866,7 +976,15 @@ function collectNotices() {
     for (const item of entry.render?.notices ?? entry.sessionInfo?.notices ?? []) {
       notices.push(pets.length > 1 ? `${entry.name}: ${item}` : item);
     }
-    if (entry.render?.truncated) notices.push(`${entry.name}: clipped to ${IMAGE_LIMITS.maxFrames} frames.`);
+    if (entry.render?.truncated) {
+      const anyRawClipped = (entry.chain ?? []).some(step => step.fullRender?.truncated);
+      const totalCapped = (entry.render.frameCount ?? 0) >= IMAGE_LIMITS.maxChainFrames;
+      if (anyRawClipped && !totalCapped && (entry.chain?.length ?? 1) === 1) {
+        notices.push(`${entry.name}: clipped to ${IMAGE_LIMITS.maxFrames} frames.`);
+      } else {
+        notices.push(`${entry.name}: chain capped at ${IMAGE_LIMITS.maxChainFrames} frames.`);
+      }
+    }
   }
   if (backgroundSelect.value === "image" && bgImage?.scaled) {
     notices.push(`Background picture was scaled to ${bgImage.width} × ${bgImage.height} px.`);
@@ -1020,11 +1138,29 @@ function duplicateActivePet() {
   clone.bodyInitialized = source.bodyInitialized;
   clone.body = structuredClone(source.body);
   clone.animInitialized = true;
-  clone.anim = structuredClone(source.anim);
-  if (clone.anim.clipMode === "paired") {
-    clone.anim.clipMode = "all";
-  }
-  clone.anim.preserveCutFramesOnce = (clone.anim.cutFrames?.length ?? 0) > 0;
+  clone.chainEndMode = source.chainEndMode || "loop";
+  clone.chainStartDelay = source.chainStartDelay || 0;
+  clone.activeStepIndex = source.activeStepIndex ?? 0;
+  clone.chain = (source.chain ?? []).map(step => {
+    const stepAnim = structuredClone(step.anim);
+    if (stepAnim.clipMode === "paired") {
+      stepAnim.clipMode = "all";
+    }
+    stepAnim.preserveCutFramesOnce = (stepAnim.cutFrames?.length ?? 0) > 0;
+    return createChainStep({
+      anim: stepAnim,
+      order: step.order,
+      repeat: step.repeat,
+      speed: step.speed,
+      holdStart: step.holdStart,
+      holdEnd: step.holdEnd,
+      useStepPlacement: step.useStepPlacement,
+      glidePlacement: step.glidePlacement,
+      stepPlacement: step.stepPlacement,
+    });
+  });
+  if (!clone.chain.length) clone.chain = [createChainStep()];
+  syncEntryActiveStepBinding(clone);
 
   if (source.placement.placed) {
     const backdrop = activeBackdrop();
@@ -1034,11 +1170,19 @@ function duplicateActivePet() {
     if (backdrop && nextX > backdrop.width - 20) {
       nextX = Math.max(20, Math.round(source.placement.x - step));
     }
+    const dx = nextX - Math.round(source.placement.x || 0);
     clone.placement = {
       ...source.placement,
       x: nextX,
       placed: true,
     };
+    for (const st of clone.chain) {
+      if (st.stepPlacement) {
+        let sx = Math.round(st.stepPlacement.x + dx);
+        if (backdrop) sx = Math.max(0, Math.min(backdrop.width, sx));
+        st.stepPlacement.x = sx;
+      }
+    }
   }
 
   const sourceIdx = pets.findIndex(item => item.id === source.id);
@@ -1069,6 +1213,17 @@ function removePet(id) {
   clearTimeout(removed.renderTimer);
   removed.renderDirty = false;
   removed.renderPending = false;
+  const removedTabToyId = `tab-toy:${id}`;
+  for (const other of pets) {
+    let changed = false;
+    for (const st of other.chain ?? []) {
+      if (st.anim?.connectedToy?.toyId === removedTabToyId) {
+        st.anim.connectedToy = null;
+        changed = true;
+      }
+    }
+    if (changed) requestPetRender(other, 0);
+  }
   worker?.postMessage({ type: "removePet", petId: removed.id });
   if (activePetId === id) {
     activePetId = pets[Math.min(index, pets.length - 1)]?.id ?? null;
@@ -2078,14 +2233,31 @@ function syncPlacementControls() {
   const visible = canTransformPets() && Boolean(entry?.render);
   const hasSession = Boolean(entry?.sessionInfo);
   const is3d = entry?.sessionInfo?.is3d !== false;
+  const multiSteps = (entry?.chain?.length ?? 0) > 1;
   placementBox.hidden = !visible;
   camera3d.hidden = hasSession && !is3d;
+  applyCameraAllStepsBtn.hidden = !hasSession || !is3d || !multiSteps;
   cameraFieldset.disabled = !hasSession || (!is3d && !visible);
   camera3d.classList.toggle("disabled", hasSession && !is3d && visible);
   exportPoseJsonBtn.disabled = !hasSession;
   importPoseJsonInput.disabled = !hasSession;
   posePresetBar.classList.toggle("disabled", !hasSession);
-  if (!visible) return;
+  if (!visible) {
+    stepPlacementControls.hidden = true;
+    return;
+  }
+
+  const activeStep = activeChainStep(entry);
+  stepPlacementControls.hidden = !multiSteps;
+  if (multiSteps && activeStep) {
+    stepCustomPlacementCheck.checked = Boolean(activeStep.useStepPlacement);
+    stepGlideRow.hidden = !activeStep.useStepPlacement;
+    stepGlidePlacementCheck.checked = Boolean(activeStep.glidePlacement);
+  } else {
+    stepGlideRow.hidden = true;
+  }
+
+  const targetPl = editablePlacementFor(entry) ?? entry.placement;
   const movable = canMovePets();
   positionSliders.hidden = !movable;
   centerPetButton.hidden = !movable;
@@ -2093,16 +2265,16 @@ function syncPlacementControls() {
     ? "Drag on the preview to move, or use the box handles to resize, stretch or rotate (Shift snaps 15°)."
     : "Drag the box handles on the preview to resize, stretch or rotate (Shift snaps 15°).";
 
-  const sx = entry.placement.scaleX ?? entry.placement.scale ?? 1;
-  const sy = entry.placement.scaleY ?? entry.placement.scale ?? 1;
-  const rot = Math.round(normalizeRotation(entry.placement.rotation ?? 0));
-  const flipped = Boolean(entry.placement.flipX);
+  const sx = targetPl.scaleX ?? targetPl.scale ?? 1;
+  const sy = targetPl.scaleY ?? targetPl.scale ?? 1;
+  const rot = Math.round(normalizeRotation(targetPl.rotation ?? 0));
+  const flipped = Boolean(targetPl.flipX);
   const defScale = defaultPetScaleForBackdrop(entry);
   const isDefault = Math.abs(sx - defScale) < 0.01 && Math.abs(sy - defScale) < 0.01 && rot === 0 && !flipped;
   resetBoxButton.disabled = isDefault;
 
-  petScaleInput.value = String(entry.placement.scale);
-  petScaleValue.textContent = formatBoxScale(entry.placement);
+  petScaleInput.value = String(targetPl.scale);
+  petScaleValue.textContent = formatBoxScale(targetPl);
   petRotationInput.value = String(rot);
   petRotationValue.textContent = `${rot}°`;
   petFlipXCheck.checked = flipped;
@@ -2115,17 +2287,17 @@ function syncPlacementControls() {
       petYInput.min = "0";
       petYInput.max = String(backdrop.height + Math.round((entry.render.height * sy) / 2));
     } else {
-      const xBound = Math.max(400, Math.round(entry.render.width * sx), Math.abs(Math.round(entry.placement.x)) + 100);
-      const yBound = Math.max(250, Math.round(entry.render.height * sy), Math.abs(Math.round(entry.placement.y)) + 100);
+      const xBound = Math.max(400, Math.round(entry.render.width * sx), Math.abs(Math.round(targetPl.x)) + 100);
+      const yBound = Math.max(250, Math.round(entry.render.height * sy), Math.abs(Math.round(targetPl.y)) + 100);
       petXInput.min = String(-xBound);
       petXInput.max = String(xBound);
       petYInput.min = String(-yBound);
       petYInput.max = String(yBound);
     }
-    petXInput.value = String(Math.round(entry.placement.x));
-    petXValue.textContent = `${Math.round(entry.placement.x)} px`;
-    petYInput.value = String(Math.round(entry.placement.y));
-    petYValue.textContent = `${Math.round(entry.placement.y)} px`;
+    petXInput.value = String(Math.round(targetPl.x));
+    petXValue.textContent = `${Math.round(targetPl.x)} px`;
+    petYInput.value = String(Math.round(targetPl.y));
+    petYValue.textContent = `${Math.round(targetPl.y)} px`;
   }
 }
 
@@ -2314,9 +2486,11 @@ function syncHexControls(entry) {
   }
 
   if (hexTextureNamesEl) {
-    const names = entry?.fullRender?.textureNames?.length
-      ? entry.fullRender.textureNames
-      : (entry?.sessionInfo?.textureNames ?? []);
+    const names = entry?.lastTextureNames?.length
+      ? entry.lastTextureNames
+      : entry?.fullRender?.textureNames?.length
+        ? entry.fullRender.textureNames
+        : (entry?.sessionInfo?.textureNames ?? []);
     if (caps.textures && names.length) {
       const preview = names.slice(0, 10).join(", ") + (names.length > 10 ? "…" : "");
       hexTextureNamesEl.textContent = `Textures on this item: ${preview}`;
@@ -2525,6 +2699,7 @@ function syncBodyControls(entry) {
 
 function syncControlsFromActivePet() {
   const entry = activePet();
+  if (entry) syncEntryActiveStepBinding(entry);
   syncHexControls(entry);
   syncClothesUi();
   syncItemPaletteControls(entry);
@@ -2542,7 +2717,9 @@ function syncControlsFromActivePet() {
     document.querySelector('input[name="clipMode"][value="preset"]').disabled = false;
     document.querySelector('input[name="clipMode"][value="paired"]').disabled = true;
     pairedPicker.hidden = true;
+    syncChainControls(null);
     syncCutFramesUi(null);
+    syncConnectedToyControls(null);
     syncPlacementControls();
     return;
   }
@@ -2578,7 +2755,9 @@ function syncControlsFromActivePet() {
   populateClipList(entry, entry.anim.clip);
   syncClipTrimControls(entry);
   syncPairedPickerUi(entry);
+  syncChainControls(entry);
   syncCutFramesUi(entry);
+  syncConnectedToyControls(entry);
   inPlace.checked = is3d && entry.anim.inPlace;
 
   viewSelect.value = hasCustomAngles(entry) ? "custom" : entry.anim.view;
@@ -2604,12 +2783,12 @@ function clipRowFor(entry, clipId) {
   return (entry?.sessionInfo?.clips ?? []).find(row => row.clip === clipId) ?? null;
 }
 
-function normalizedClipTrim(entry, clipId) {
+function normalizedClipTrim(entry, clipId, anim = entry?.anim) {
   const row = clipRowFor(entry, clipId);
   const total = Math.max(1, row?.frames ?? 1);
-  const rawStart = Number.isInteger(entry?.anim?.trimStart) ? entry.anim.trimStart : 1;
+  const rawStart = Number.isInteger(anim?.trimStart) ? anim.trimStart : 1;
   const start1 = Math.max(1, Math.min(total, rawStart));
-  const rawEnd = Number.isInteger(entry?.anim?.trimEnd) ? entry.anim.trimEnd : total;
+  const rawEnd = Number.isInteger(anim?.trimEnd) ? anim.trimEnd : total;
   const end1 = Math.max(start1, Math.min(total, rawEnd));
   return { total, start1, end1 };
 }
@@ -2639,11 +2818,11 @@ function syncClipTrimControls(entry) {
   resetClipTrimBtn.hidden = singleFrame || (start1 === 1 && end1 === total);
 }
 
-function activeClipConfig(entry) {
-  if (!entry?.sessionInfo) return null;
+function activeClipConfig(entry, anim = entry?.anim) {
+  if (!entry?.sessionInfo || !anim) return null;
   const presets = entry.sessionInfo.presets ?? [];
-  if (entry.anim.clipMode === "preset" && presets.length) {
-    const preset = presets.find(item => item.id === entry.anim.presetId) ?? presets[0];
+  if (anim.clipMode === "preset" && presets.length) {
+    const preset = presets.find(item => item.id === anim.presetId) ?? presets[0];
     return {
       presetId: preset.id,
       clip: preset.clip,
@@ -2652,12 +2831,12 @@ function activeClipConfig(entry) {
       end: preset.end,
     };
   }
-  const rawClip = Number(entry.anim.clip);
+  const rawClip = Number(anim.clip);
   const resolvedClip = Number.isInteger(rawClip)
     ? rawClip
     : entry.sessionInfo.clips?.[0]?.clip;
   if (!Number.isInteger(resolvedClip)) return null;
-  const { total, start1, end1 } = normalizedClipTrim(entry, resolvedClip);
+  const { total, start1, end1 } = normalizedClipTrim(entry, resolvedClip, anim);
   return {
     clip: resolvedClip,
     label: "clip-" + resolvedClip,
@@ -2666,8 +2845,8 @@ function activeClipConfig(entry) {
   };
 }
 
-function renderOptionsFor(entry) {
-  const clipCfg = activeClipConfig(entry);
+function renderOptionsFor(entry, anim = entry?.anim) {
+  const clipCfg = activeClipConfig(entry, anim);
   if (!clipCfg) return null;
   const is3d = entry.sessionInfo?.is3d !== false;
   const supportsBody = Boolean(entry.sessionInfo?.supportsBody);
@@ -2695,23 +2874,27 @@ function renderOptionsFor(entry) {
     (entry.itemPalette.palette || (entry.itemPalette.addballz !== undefined && entry.itemPalette.addballz !== ":same"));
 
   let gaze = null;
-  if (is3d && entry.anim.gazeMode !== "default") {
-    const gm = Number(entry.anim.gazeMode);
+  if (is3d && anim.gazeMode !== "default") {
+    const gm = Number(anim.gazeMode);
     if (gm === 1) {
-      gaze = { mode: 1, x: Math.round(entry.anim.gazeX || 0), y: Math.round(entry.anim.gazeY || 0) };
+      gaze = { mode: 1, x: Math.round(anim.gazeX || 0), y: Math.round(anim.gazeY || 0) };
     } else if (gm === 0 || gm === 2) {
       gaze = { mode: gm };
     }
   }
-  const customEyelids = is3d && entry.anim.expression === "custom" && entry.anim.eyelids
-    ? { ...entry.anim.eyelids }
+  const customEyelids = is3d && anim.expression === "custom" && anim.eyelids
+    ? { ...anim.eyelids }
     : null;
-  const customHead = is3d && entry.anim.customHead
+  const customHead = is3d && anim.customHead
     ? [
-      clampTurn256(entry.anim.headYawTurn),
-      clampTurn256(entry.anim.headPitchTurn),
-      clampTurn256(entry.anim.headRollTurn),
+      clampTurn256(anim.headYawTurn),
+      clampTurn256(anim.headPitchTurn),
+      clampTurn256(anim.headRollTurn),
     ]
+    : null;
+  const entryGame = entry.sessionInfo?.game ?? "petz";
+  const connectedToy = entry.sessionInfo?.kind !== "toy" && anim.connectedToy
+    ? normalizeConnectedToySpec(anim.connectedToy, entryGame)
     : null;
 
   return {
@@ -2719,28 +2902,30 @@ function renderOptionsFor(entry) {
     clip: clipCfg.clip,
     start: clipCfg.start,
     end: clipCfg.end,
-    view: is3d ? entry.anim.view : "front",
-    yaw: is3d && entry.anim.customAngles ? clampTurn256(entry.anim.yawTurn) : null,
-    pitch: is3d && entry.anim.customAngles ? clampTurn256(entry.anim.pitchTurn) : null,
-    roll: is3d && entry.anim.customAngles ? clampTurn256(entry.anim.rollTurn) : null,
-    tilt: is3d && entry.anim.customTilt ? clampTurn256(entry.anim.tiltTurn) : null,
+    view: is3d ? anim.view : "front",
+    yaw: is3d && anim.customAngles ? clampTurn256(anim.yawTurn) : null,
+    pitch: is3d && anim.customAngles ? clampTurn256(anim.pitchTurn) : null,
+    roll: is3d && anim.customAngles ? clampTurn256(anim.rollTurn) : null,
+    tilt: is3d && anim.customTilt ? clampTurn256(anim.tiltTurn) : null,
     ...(customHead ? { headRotation: customHead } : {}),
     ...(gaze ? { gaze } : {}),
     ...(customEyelids ? { eyelids: customEyelids } : {}),
-    motion: is3d ? entry.anim.motion : "still",
-    expression: is3d ? (customEyelids ? "normal" : entry.anim.expression) : "normal",
-    blink: is3d ? entry.anim.blink : false,
-    inPlace: is3d ? entry.anim.inPlace : false,
+    motion: is3d ? anim.motion : "still",
+    expression: is3d ? (customEyelids ? "normal" : anim.expression) : "normal",
+    blink: is3d ? anim.blink : false,
+    inPlace: is3d ? anim.inPlace : false,
     clothes: [...(entry.clothes ?? [])],
     ...(hasClothPalettes ? { clothPalettes: structuredClone(entry.clothPalettes) } : {}),
     ...(supportsBody && entry.body ? { body: { ...entry.body } } : {}),
     ...(bodyPaint ? { bodyPaint } : {}),
     ...((paintMode === "petz" || paintMode === "oddballz") && entry.coatPalette ? { coatPalette: entry.coatPalette } : {}),
     ...(hasItemPalette ? { itemPalette: { ...entry.itemPalette } } : {}),
+    ...(connectedToy ? { connectedToy } : {}),
   };
 }
 
-// Coalesce render requests so the single worker never builds a backlog of stale poses.
+// Coalesce render requests so the single worker never builds a backlog of stale poses,
+// rendering only dirty/unrendered steps in a pet's GIF chain.
 function pumpRenderQueue() {
   if (workerRenderBusy) return;
   const current = activePet();
@@ -2748,24 +2933,58 @@ function pumpRenderQueue() {
     pets.find(entry => entry.renderDirty && entry.sessionInfo);
   if (!next) return;
   next.renderDirty = false;
-  const options = renderOptionsFor(next);
-  if (!options) {
+  syncEntryActiveStepBinding(next);
+
+  const dirtySteps = [];
+  const pendingKeys = new Map();
+  for (const step of next.chain) {
+    const opts = renderOptionsFor(next, step.anim);
+    if (!opts) continue;
+    const key = JSON.stringify(opts);
+    if (step.renderKey !== key || !step.fullRender) {
+      dirtySteps.push({ stepId: step.id, options: opts });
+      pendingKeys.set(step.id, key);
+    }
+  }
+
+  if (!dirtySteps.length && !next.needsStepCachePrune) {
+    next.loading = false;
     next.renderPending = false;
+    rebuildEntryChainTimeline(next);
+    if (!next.placement.placed && next.render) placePetInitially(next);
+    renderPetList();
+    if (next.id === activePetId) {
+      syncChainControls(next);
+      syncCutFramesUi(next);
+      syncPlacementControls();
+    }
+    refreshScene();
     pumpRenderQueue();
     return;
   }
+
+  next.needsStepCachePrune = false;
   const id = ++requestSeq;
   workerRenderBusy = true;
   inFlightRenderId = id;
   next.renderId = id;
+  next.pendingStepKeys = pendingKeys;
   next.loading = true;
-  next.statusText = `Rendering ${next.name}…`;
+  next.statusText = dirtySteps.length > 1
+    ? `Rendering ${next.name} (${dirtySteps.length} steps)…`
+    : `Rendering ${next.name}…`;
   exportStatus.textContent = "";
   exportStatus.classList.remove("error");
   renderPetList();
   updateDimensionsAndScale();
   if (!readyPets().length && !usingFixedBackdrop()) showMessage("Rendering frames…");
-  ensureWorker().postMessage({ type: "renderPet", id, petId: next.id, options });
+  ensureWorker().postMessage({
+    type: "renderPet",
+    id,
+    petId: next.id,
+    chainSteps: dirtySteps,
+    keepStepIds: next.chain.map(step => step.id),
+  });
 }
 
 function requestPetRender(entry, debounceMs = 0) {
@@ -2851,12 +3070,37 @@ function placePetInitially(entry) {
   entry.placement.placed = true;
 }
 
+function shiftEntryStepPlacements(entry, oldX, oldY) {
+  if (!entry?.chain?.length) return;
+  const dx = Math.round(entry.placement.x) - Math.round(oldX);
+  const dy = Math.round(entry.placement.y) - Math.round(oldY);
+  if (!dx && !dy) return;
+  const backdrop = activeBackdrop();
+  let changed = false;
+  for (const step of entry.chain) {
+    if (!step.stepPlacement) continue;
+    let nx = Math.round(step.stepPlacement.x + dx);
+    let ny = Math.round(step.stepPlacement.y + dy);
+    if (backdrop) {
+      const sy = step.stepPlacement.scaleY ?? step.stepPlacement.scale ?? 1;
+      nx = Math.max(0, Math.min(backdrop.width, nx));
+      ny = Math.max(0, Math.min(backdrop.height + Math.round(((entry.render?.height ?? 64) * sy) / 2), ny));
+    }
+    step.stepPlacement.x = nx;
+    step.stepPlacement.y = ny;
+    changed = true;
+  }
+  if (changed) rebuildEntryChainTimeline(entry);
+}
+
 function arrangePetsForBackground(targetMode = backgroundSelect.value) {
   const ready = readyPets();
   if (!ready.length) return;
   const backdrop = activeBackdrop();
   if (backdrop) {
     ready.forEach((entry, index) => {
+      const oldX = entry.placement.x;
+      const oldY = entry.placement.y;
       const scale = targetMode === "playscene"
         ? 1
         : suggestPetScale(entry.render.height, backdrop.width, backdrop.height);
@@ -2865,16 +3109,20 @@ function arrangePetsForBackground(targetMode = backgroundSelect.value) {
       entry.placement.y = Math.round(backdrop.height * 0.82);
       entry.placement.mode = targetMode;
       entry.placement.placed = true;
+      shiftEntryStepPlacements(entry, oldX, oldY);
     });
   } else {
     let cursor = 0;
     ready.forEach((entry, index) => {
+      const oldX = entry.placement.x;
+      const oldY = entry.placement.y;
       setUniformPetScale(entry.placement, 1);
       entry.placement.x = index === 0 ? 0 : Math.round(cursor + entry.render.width / 2 + 12);
       entry.placement.y = 0;
       entry.placement.mode = "auto";
       cursor = entry.placement.x + entry.render.width / 2;
       entry.placement.placed = true;
+      shiftEntryStepPlacements(entry, oldX, oldY);
     });
   }
   for (const entry of ready) {
@@ -2894,8 +3142,10 @@ function ensureWorker() {
     worker = null;
     pendingPortPayloads.clear();
     pendingClothPayloads.clear();
+    pendingConnectedToyPayloads.clear();
     pendingPalettePayloads.clear();
     pendingTexturePayloads.clear();
+    connectedToyInfoPending.clear();
     catalogLoadingGames.clear();
     workerRenderBusy = false;
     inFlightRenderId = 0;
@@ -2908,6 +3158,7 @@ function ensureWorker() {
       entry.renderDirty = false;
       entry.renderPending = false;
       entry.sessionInfo = null;
+      invalidateEntryStepRenders(entry, { clearFullRender: true });
       entry.error = "Image Maker didn’t start. Try reloading the page.";
     }
     renderPetList();
@@ -2929,6 +3180,13 @@ function ensureWorker() {
     if (data.type === "clothRequest") {
       const payload = pendingClothPayloads.get(data.id);
       pendingClothPayloads.delete(data.id);
+      if (payload) data.port.postMessage(payload);
+      data.port.close();
+      return;
+    }
+    if (data.type === "connectedToyRequest") {
+      const payload = pendingConnectedToyPayloads.get(data.id);
+      pendingConnectedToyPayloads.delete(data.id);
       if (payload) data.port.postMessage(payload);
       data.port.close();
       return;
@@ -2974,14 +3232,19 @@ function ensureWorker() {
       catalogLoadingGames.delete(data.game);
       catalogErrors.delete(data.game);
       catalogCache.set(data.game, data.catalog);
+      if (data.game === "petz" && Array.isArray(data.catalog?.customToys)) {
+        customConnectedToys = data.catalog.customToys;
+      }
       syncCatalogControls();
       if (data.game === "babyz") syncBabyzClothesControls(activePet());
+      syncConnectedToyControls(activePet());
       return;
     }
     if (data.type === "catalogError") {
       catalogLoadingGames.delete(data.game);
       catalogErrors.set(data.game, data.message);
       syncCatalogControls();
+      syncConnectedToyControls(activePet());
       return;
     }
     if (data.type === "petClothesUpdated") {
@@ -2989,6 +3252,7 @@ function ensureWorker() {
       if (!entry || entry.clothesId !== data.id) return;
       entry.clothesSlug = data.equippedClothes ?? "";
       if (entry.sessionInfo) entry.sessionInfo.equippedClothes = entry.clothesSlug;
+      invalidateEntryStepRenders(entry);
       requestPetRender(entry, 0);
       return;
     }
@@ -3092,6 +3356,67 @@ function ensureWorker() {
       }
       return;
     }
+    if (data.type === "petChainRendered") {
+      if (data.id === inFlightRenderId) {
+        workerRenderBusy = false;
+        inFlightRenderId = 0;
+      }
+      const entry = pets.find(item => item.id === data.petId);
+      if (entry && entry.renderId === data.id) {
+        entry.loading = entry.renderDirty;
+        entry.renderPending = entry.renderDirty;
+        entry.error = null;
+        entry.lastTextureNames = data.textureNames ?? [];
+        entry.lastMissingTextures = data.missingTextures ?? [];
+        const pendingKeys = entry.pendingStepKeys ?? new Map();
+        entry.pendingStepKeys = null;
+        for (const res of data.stepResults ?? []) {
+          const step = entry.chain.find(item => item.id === res.stepId);
+          if (!step) continue;
+          step.fullRender = {
+            ...res,
+            textureNames: entry.lastTextureNames,
+            missingTextures: entry.lastMissingTextures,
+          };
+          if (pendingKeys.has(step.id)) {
+            step.renderKey = pendingKeys.get(step.id);
+          }
+          const nextCutKey = computeCutSourceKey(entry, res.shots.length, step.anim);
+          if (step.anim.preserveCutFramesOnce) {
+            step.anim.preserveCutFramesOnce = false;
+            step.anim.cutSourceKey = nextCutKey;
+          } else if (step.anim.cutSourceKey && step.anim.cutSourceKey !== nextCutKey) {
+            step.anim.cutFrames = [];
+            step.anim.cutHistory = [];
+            step.anim.lastClickedCutFrame = null;
+          }
+          step.anim.cutSourceKey = nextCutKey;
+        }
+        syncEntryActiveStepBinding(entry);
+        rebuildEntryChainTimeline(entry);
+        if (!entry.placement.placed && entry.render) placePetInitially(entry);
+        handleLinkedPairRendered(entry, data.id);
+        renderPetList();
+        const active = activePet();
+        if (entry.id === activePetId) {
+          syncHexControls(entry);
+          syncBabyzClothesControls(entry);
+          syncChainControls(entry);
+          syncCutFramesUi(entry);
+          syncPairedPickerUi(entry);
+          syncPlacementControls();
+        } else if (active && linkedPartnerOf(entry)?.id === active.id) {
+          syncChainControls(active);
+          syncCutFramesUi(active);
+          syncPairedPickerUi(active);
+          syncPlacementControls();
+        }
+        if (readyPets().length === 1 && !entry.anim.paused && entry.chain.length === 1) frameIndex = 0;
+        refreshScene();
+      }
+      pumpRenderQueue();
+      return;
+    }
     if (data.type === "petRendered") {
       if (data.id === inFlightRenderId) {
         workerRenderBusy = false;
@@ -3102,6 +3427,10 @@ function ensureWorker() {
         entry.loading = entry.renderDirty;
         entry.renderPending = entry.renderDirty;
         entry.error = null;
+        entry.lastTextureNames = data.textureNames ?? [];
+        entry.lastMissingTextures = data.missingTextures ?? [];
+        const activeStep = activeChainStep(entry);
+        if (activeStep) activeStep.fullRender = data;
         entry.fullRender = data;
         const nextCutKey = computeCutSourceKey(entry, data.shots.length);
         if (entry.anim.preserveCutFramesOnce) {
@@ -3121,10 +3450,12 @@ function ensureWorker() {
         if (entry.id === activePetId) {
           syncHexControls(entry);
           syncBabyzClothesControls(entry);
+          syncChainControls(entry);
           syncCutFramesUi(entry);
           syncPairedPickerUi(entry);
           syncPlacementControls();
         } else if (active && linkedPartnerOf(entry)?.id === active.id) {
+          syncChainControls(active);
           syncCutFramesUi(active);
           syncPairedPickerUi(active);
           syncPlacementControls();
@@ -3169,8 +3500,54 @@ function ensureWorker() {
       clothStatus.classList.add("error");
       return;
     }
+    if (data.type === "customConnectedToyAdded") {
+      if (Array.isArray(data.customToys)) {
+        customConnectedToys = data.customToys;
+      }
+      for (const item of data.added ?? []) {
+        connectedToyInfoCache.set(`petz:${item.id}`, {
+          toyId: item.id,
+          label: item.label,
+          is3d: Boolean(item.is3d),
+          clips: item.clips ?? [],
+        });
+      }
+      if (data.errors?.length && !data.added?.length) {
+        connectedToyUploadStatus.textContent = data.errors[0];
+        connectedToyUploadStatus.classList.add("error");
+      } else if (data.added?.length) {
+        const first = data.added[0];
+        connectedToyUploadStatus.textContent = data.added.length > 1
+          ? `Added ${data.added.length} .toy files`
+          : `Added ${first.label}`;
+        connectedToyUploadStatus.classList.remove("error");
+        const cur = activePet();
+        if (cur?.sessionInfo && (cur.sessionInfo.game ?? "petz") === "petz" && cur.sessionInfo.kind !== "toy") {
+          setEntryConnectedToy(cur, {
+            ...(cur.anim.connectedToy ?? {}),
+            toyId: first.id,
+            clip: null,
+          });
+        } else {
+          syncConnectedToyControls(cur);
+        }
+      }
+      return;
+    }
+    if (data.type === "connectedToyInfo") {
+      const key = `${data.game}:${data.toyId}`;
+      connectedToyInfoPending.delete(key);
+      if (data.info) connectedToyInfoCache.set(key, data.info);
+      syncConnectedToyClipSelect(activePet());
+      return;
+    }
+    if (data.type === "connectedToyInfoError") {
+      connectedToyInfoPending.delete(`${data.game}:${data.toyId}`);
+      return;
+    }
     if (data.type === "customPaletteAdded") {
       sessionPalettes = Array.isArray(data.palettes) ? data.palettes : sessionPalettes;
+      for (const p of pets) invalidateEntryStepRenders(p);
       const cur = activePet();
       if (!data.silent && data.item) {
         setPaletteUploadStatus(`Added palette ${data.item.name}`, false);
@@ -3186,6 +3563,7 @@ function ensureWorker() {
       syncClothesUi();
       syncItemPaletteControls(cur);
       syncBodyPaintControls(cur);
+      syncConnectedToyControls(cur);
       return;
     }
     if (data.type === "customPaletteError") {
@@ -3202,10 +3580,10 @@ function ensureWorker() {
         const game = other.sessionInfo.game ?? "petz";
         if (addedStems.size > 0) {
           const baseMissing = (other.sessionInfo.missingTextures ?? []).filter(s => !excluded.has(s));
-          const renderMissing = (other.fullRender?.missingTextures ?? []).filter(s => !excluded.has(s));
+          const renderMissing = ((other.lastMissingTextures ?? other.fullRender?.missingTextures) ?? []).filter(s => !excluded.has(s));
           const knownNames = new Set([
             ...(other.sessionInfo.textureNames ?? []),
-            ...(other.fullRender?.textureNames ?? []),
+            ...((other.lastTextureNames ?? other.fullRender?.textureNames) ?? []),
             ...((other.sessionInfo.paintConfig?.patterns ?? []).map(p => String(p.stem ?? "").toUpperCase())),
           ].filter(s => s && !excluded.has(s)));
           if (game === "petz") {
@@ -3214,6 +3592,7 @@ function ensureWorker() {
             if (needsBaseRebuild) {
               rebuildPet(other);
             } else if (needsClothRefresh) {
+              invalidateEntryStepRenders(other);
               requestPetRender(other, 0);
             }
           } else {
@@ -3222,11 +3601,13 @@ function ensureWorker() {
               renderMissing.some(stem => addedStems.has(stem)) ||
               [...addedStems].some(stem => knownNames.has(stem));
             if (matchesAny) {
+              invalidateEntryStepRenders(other);
               requestPetRender(other, 0);
             }
           }
         } else if (game === "babyz" || game === "oddballz") {
           if ((other.sessionInfo.textureNames ?? []).length || (other.sessionInfo.paintConfig?.patterns ?? []).length) {
+            invalidateEntryStepRenders(other);
             requestPetRender(other, 0);
           }
         }
@@ -3380,6 +3761,10 @@ function rebuildPet(entry) {
   clearTimeout(entry.renderTimer);
   entry.sessionInfo = null;
   entry.render = null;
+  entry.keptFrameIndices = null;
+  entry.lastTextureNames = [];
+  entry.lastMissingTextures = [];
+  invalidateEntryStepRenders(entry, { clearFullRender: true });
   entry.error = null;
   entry.loading = true;
   entry.renderDirty = false;
@@ -3406,7 +3791,162 @@ function rebuildPet(entry) {
   refreshScene();
 }
 
+function clonePlacementBox(src = {}) {
+  const baseScale = Number.isFinite(Number(src.scale)) ? clampPetScale(Number(src.scale)) : 1;
+  const scaleX = Number.isFinite(Number(src.scaleX)) ? clampPetScale(Number(src.scaleX)) : baseScale;
+  const scaleY = Number.isFinite(Number(src.scaleY)) ? clampPetScale(Number(src.scaleY)) : baseScale;
+  return {
+    x: Math.round(Number(src.x) || 0),
+    y: Math.round(Number(src.y) || 0),
+    scale: (scaleX + scaleY) / 2,
+    scaleX,
+    scaleY,
+    rotation: normalizeRotation(src.rotation ?? 0),
+    flipX: Boolean(src.flipX),
+  };
+}
+
+function createDefaultAnimState() {
+  return {
+    clipMode: "preset",
+    presetId: null,
+    pairedActionId: null,
+    pairedRole: "A",
+    clip: null,
+    trimStart: 1,
+    trimEnd: null,
+    clipSearch: "",
+    standingOnly: false,
+    inPlace: false,
+    view: "portrait",
+    motion: "still",
+    customAngles: false,
+    customTilt: false,
+    customHead: false,
+    yawTurn: 51,
+    pitchTurn: 0,
+    rollTurn: 0,
+    tiltTurn: 0,
+    headYawTurn: 0,
+    headPitchTurn: 0,
+    headRollTurn: 0,
+    yaw: 72,
+    pitch: 0,
+    roll: 0,
+    tilt: 0,
+    headYaw: 0,
+    headPitch: 0,
+    headRoll: 0,
+    angleSourceUnit: null,
+    expression: "portrait",
+    gazeMode: "default",
+    gazeX: 0,
+    gazeY: 0,
+    eyelids: { ...NEUTRAL_EYES },
+    blink: true,
+    paused: false,
+    frameOffset: 0,
+    cutFrames: [],
+    cutHistory: [],
+    lastClickedCutFrame: null,
+    cutSourceKey: "",
+    preserveCutFramesOnce: false,
+    connectedToy: null,
+  };
+}
+
+function createChainStep(overrides = {}) {
+  return {
+    id: `s${nextChainStepId++}`,
+    anim: overrides.anim ? structuredClone(overrides.anim) : createDefaultAnimState(),
+    order: STEP_ORDER_MODES.includes(overrides.order) ? overrides.order : "forward",
+    repeat: Math.max(1, Math.min(IMAGE_LIMITS.maxStepRepeat, Math.trunc(Number(overrides.repeat) || 1))),
+    speed: STEP_SPEED_VALUES.includes(Number(overrides.speed)) ? Number(overrides.speed) : 1,
+    holdStart: Math.max(0, Math.min(IMAGE_LIMITS.maxStepHold, Math.trunc(Number(overrides.holdStart) || 0))),
+    holdEnd: Math.max(0, Math.min(IMAGE_LIMITS.maxStepHold, Math.trunc(Number(overrides.holdEnd) || 0))),
+    useStepPlacement: Boolean(overrides.useStepPlacement),
+    glidePlacement: Boolean(overrides.glidePlacement),
+    stepPlacement: overrides.stepPlacement ? clonePlacementBox(overrides.stepPlacement) : null,
+    renderKey: "",
+    fullRender: null,
+  };
+}
+
+function activeChainStep(entry) {
+  if (!entry?.chain?.length) return null;
+  const idx = Math.max(0, Math.min(entry.chain.length - 1, entry.activeStepIndex ?? 0));
+  return entry.chain[idx] ?? null;
+}
+
+function syncEntryActiveStepBinding(entry) {
+  if (!entry?.chain?.length) return;
+  const prevPaused = Boolean(entry.anim?.paused);
+  const prevOffset = Math.trunc(entry.anim?.frameOffset) || 0;
+  entry.activeStepIndex = Math.max(0, Math.min(entry.chain.length - 1, entry.activeStepIndex ?? 0));
+  const step = entry.chain[entry.activeStepIndex];
+  step.anim.paused = prevPaused;
+  step.anim.frameOffset = prevOffset;
+  entry.anim = step.anim;
+  entry.fullRender = step.fullRender;
+}
+
+function invalidateEntryStepRenders(entry, { clearFullRender = false } = {}) {
+  if (!entry?.chain?.length) return;
+  for (const step of entry.chain) {
+    step.renderKey = "";
+    if (clearFullRender) step.fullRender = null;
+  }
+  if (clearFullRender) entry.fullRender = null;
+}
+
+function effectiveStepBasePlacement(entry, stepIndex) {
+  if (!entry?.chain?.length) return clonePlacementBox(entry?.placement ?? {});
+  for (let i = stepIndex - 1; i >= 0; i--) {
+    const prev = entry.chain[i];
+    if (prev?.useStepPlacement && prev.stepPlacement) {
+      return clonePlacementBox(prev.stepPlacement);
+    }
+  }
+  return clonePlacementBox(entry.placement);
+}
+
+function editablePlacementFor(entry) {
+  const step = activeChainStep(entry);
+  if (entry?.chain?.length > 1 && step?.useStepPlacement) {
+    if (!step.stepPlacement) {
+      step.stepPlacement = effectiveStepBasePlacement(entry, entry.activeStepIndex ?? 0);
+    }
+    return step.stepPlacement;
+  }
+  return entry?.placement ?? null;
+}
+
+function focusPreviewOnEditableStepFrame(entry) {
+  if (!entry || (entry.chain?.length ?? 0) <= 1) return;
+  const step = activeChainStep(entry);
+  if (!step?.useStepPlacement) return;
+  const range = entry.render?.stepRanges?.[entry.activeStepIndex ?? 0];
+  if (!range || range.frameCount <= 0) return;
+  const wantedShot = step.glidePlacement
+    ? Math.max(range.startFrame, range.endFrame - 1)
+    : range.startFrame;
+  const cur = petCurrentFrame(entry);
+  const outsideRange = cur < range.startFrame || cur >= range.endFrame;
+  if (outsideRange || (step.glidePlacement && cur !== wantedShot)) {
+    entry.anim.frameOffset = wantedShot;
+    entry.anim.paused = true;
+  }
+}
+
+function commitEditablePlacementUpdate(entry) {
+  if ((entry?.chain?.length ?? 0) > 1 && entry.chain.some(s => s.useStepPlacement)) {
+    rebuildEntryChainTimeline(entry);
+    focusPreviewOnEditableStepFrame(entry);
+  }
+}
+
 function createSceneEntry({ file = null, catalogSpec = null, sourceName = "", name = "Pet", expectedSupportsHex = true }) {
+  const firstStep = createChainStep();
   return {
     id: nextPetId++,
     file,
@@ -3427,11 +3967,15 @@ function createSceneEntry({ file = null, catalogSpec = null, sourceName = "", na
     clothesId: 0,
     renderDirty: false,
     renderPending: false,
+    needsStepCachePrune: false,
+    pendingStepKeys: null,
     sessionInfo: null,
     standingSet: null,
     loading: true,
     statusText: `Loading ${name}…`,
     error: null,
+    lastTextureNames: [],
+    lastMissingTextures: [],
     fullRender: null,
     keptFrameIndices: null,
     render: null,
@@ -3448,90 +3992,449 @@ function createSceneEntry({ file = null, catalogSpec = null, sourceName = "", na
     bodyInitialized: false,
     body: { ...DEFAULT_BODY_STATE },
     animInitialized: false,
-    anim: {
-      clipMode: "preset",
-      presetId: null,
-      pairedActionId: null,
-      pairedRole: "A",
-      clip: null,
-      trimStart: 1,
-      trimEnd: null,
-      clipSearch: "",
-      standingOnly: false,
-      inPlace: false,
-      view: "portrait",
-      motion: "still",
-      customAngles: false,
-      customTilt: false,
-      customHead: false,
-      yawTurn: 51,
-      pitchTurn: 0,
-      rollTurn: 0,
-      tiltTurn: 0,
-      headYawTurn: 0,
-      headPitchTurn: 0,
-      headRollTurn: 0,
-      yaw: 72,
-      pitch: 0,
-      roll: 0,
-      tilt: 0,
-      headYaw: 0,
-      headPitch: 0,
-      headRoll: 0,
-      angleSourceUnit: null,
-      expression: "portrait",
-      gazeMode: "default",
-      gazeX: 0,
-      gazeY: 0,
-      eyelids: { ...NEUTRAL_EYES },
-      blink: true,
-      paused: false,
-      frameOffset: 0,
-      cutFrames: [],
-      cutHistory: [],
-      lastClickedCutFrame: null,
-      cutSourceKey: "",
-      preserveCutFramesOnce: false,
-    },
+    chainEndMode: "loop",
+    chainStartDelay: 0,
+    activeStepIndex: 0,
+    chain: [firstStep],
+    anim: firstStep.anim,
     placement: { x: 0, y: 0, scale: 1, scaleX: 1, scaleY: 1, rotation: 0, flipX: false, mode: "auto", placed: false },
   };
 }
 
-function computeCutSourceKey(entry, rawShotCount = 0) {
-  const cfg = activeClipConfig(entry);
-  return `${entry?.anim?.clipMode ?? ""}|${cfg?.presetId ?? ""}|${cfg?.clip ?? ""}|${cfg?.start ?? 0}|${cfg?.end ?? ""}|${entry?.anim?.motion ?? "still"}|${rawShotCount}`;
+function computeCutSourceKey(entry, rawShotCount = 0, anim = entry?.anim) {
+  const cfg = activeClipConfig(entry, anim);
+  return `${anim?.clipMode ?? ""}|${cfg?.presetId ?? ""}|${cfg?.clip ?? ""}|${cfg?.start ?? 0}|${cfg?.end ?? ""}|${anim?.motion ?? "still"}|${rawShotCount}`;
 }
 
-function applyFrameCutsToEntry(entry) {
-  if (!entry?.fullRender) {
+function rebuildEntryChainTimeline(entry) {
+  if (!entry?.chain?.length) {
     if (entry) {
       entry.render = null;
       entry.keptFrameIndices = null;
     }
     return;
   }
-  const filtered = filterShotsByCutFrames(entry.fullRender, entry.anim.cutFrames);
-  entry.anim.cutFrames = filtered.cutFrames;
-  entry.keptFrameIndices = filtered.keptFrameIndices;
-  entry.render = filtered.render;
-  const count = entry.render.shots.length;
-  if (count > 0) {
-    entry.anim.frameOffset = (((Math.trunc(entry.anim.frameOffset) || 0) % count) + count) % count;
+  syncEntryActiveStepBinding(entry);
+  const assembled = assembleChainTimeline(
+    entry.chain.map(step => ({
+      stepId: step.id,
+      fullRender: step.fullRender,
+      cutFrames: step.anim.cutFrames,
+      order: step.order,
+      speed: step.speed,
+      repeat: step.repeat,
+      holdStart: step.holdStart,
+      holdEnd: step.holdEnd,
+      useStepPlacement: step.useStepPlacement,
+      glidePlacement: step.glidePlacement,
+      stepPlacement: step.stepPlacement,
+    })),
+    {
+      basePlacement: entry.placement,
+      maxFrames: IMAGE_LIMITS.maxChainFrames,
+    },
+  );
+  if (!assembled) {
+    entry.render = null;
+    entry.keptFrameIndices = null;
+    return;
+  }
+  for (let i = 0; i < assembled.stepRanges.length; i++) {
+    const range = assembled.stepRanges[i];
+    if (entry.chain[i]) {
+      entry.chain[i].anim.cutFrames = range.cutFrames;
+    }
+  }
+  entry.render = assembled;
+  if (
+    entry.chain.length === 1 &&
+    entry.chain[0].order === "forward" &&
+    Number(entry.chain[0].speed) === 1 &&
+    entry.chain[0].repeat === 1 &&
+    entry.chain[0].holdStart === 0 &&
+    entry.chain[0].holdEnd === 0
+  ) {
+    const singleFiltered = filterShotsByCutFrames(entry.chain[0].fullRender, entry.chain[0].anim.cutFrames);
+    entry.keptFrameIndices = singleFiltered.keptFrameIndices;
   } else {
-    entry.anim.frameOffset = 0;
+    entry.keptFrameIndices = null;
+  }
+  const count = entry.render.shots.length;
+  entry.anim.frameOffset = count > 0
+    ? (((Math.trunc(entry.anim.frameOffset) || 0) % count) + count) % count
+    : 0;
+}
+
+function applyFrameCutsToEntry(entry) {
+  if (!entry) return;
+  const step = activeChainStep(entry);
+  if (step && entry.fullRender && !step.fullRender) {
+    step.fullRender = entry.fullRender;
+  }
+  rebuildEntryChainTimeline(entry);
+}
+
+function formatChainStepBaseName(entry, step) {
+  if (!entry || !step) return "Step";
+  const anim = step.anim;
+  if (anim.clipMode === "preset") {
+    const found = (entry.sessionInfo?.presets ?? []).find(item => item.id === anim.presetId);
+    if (found?.label) return found.label;
+  } else if (anim.clipMode === "paired") {
+    const found = PAIRED_PETZ_INTERACTIONS.find(item => item.id === anim.pairedActionId);
+    if (found?.label) return found.label;
+  }
+  const clipNum = Number(anim.clip);
+  if (Number.isInteger(clipNum)) {
+    const row = clipRowFor(entry, clipNum);
+    return row?.label ? row.label : `Clip ${clipNum}`;
+  }
+  return "Clip";
+}
+
+function formatChainStepShortLabel(entry, step) {
+  let label = formatChainStepBaseName(entry, step);
+  if (step.order === "reverse") label += " ↺";
+  else if (step.order === "pingpong") label += " ⇄";
+  if (Number(step.speed) !== 1) label += ` ${step.speed}×`;
+  if (step.repeat > 1) label += ` ×${step.repeat}`;
+  return label;
+}
+
+function formatChainTimingScope(entry) {
+  const step = activeChainStep(entry);
+  if (!entry || !step) return "1× · Forward";
+  const parts = [];
+  if (step.repeat > 1) parts.push(`${step.repeat}×`);
+  if (Number(step.speed) !== 1) parts.push(`${step.speed}× pace`);
+  else if (step.repeat <= 1) parts.push("1×");
+  parts.push(step.order === "reverse" ? "Reverse" : step.order === "pingpong" ? "Ping-pong" : "Forward");
+  if (step.holdStart > 0 || step.holdEnd > 0) {
+    parts.push(`Hold ${step.holdStart}/${step.holdEnd}f`);
+  }
+  if (entry.chainEndMode && entry.chainEndMode !== "loop") {
+    const modeText = entry.chainEndMode === "hold"
+      ? "Hold end"
+      : entry.chainEndMode === "pingpong"
+        ? "Bounce chain"
+        : "Hide end";
+    parts.push(modeText);
+  }
+  if (entry.chainStartDelay > 0) {
+    parts.push(`+${entry.chainStartDelay}f`);
+  }
+  return parts.join(" · ");
+}
+
+function currentGifFrameCap() {
+  if (!sceneMetrics || !sceneMetrics.hasPets) return IMAGE_LIMITS.maxChainFrames;
+  const outW = sceneMetrics.width * sceneMetrics.exportScale;
+  const outH = sceneMetrics.height * sceneMetrics.exportScale;
+  return effectiveMaxGifFrames(outW, outH, IMAGE_LIMITS.maxChainFrames);
+}
+
+function syncChainSummaryText(entry) {
+  if (!chainSummaryEl) return;
+  if (!entry?.sessionInfo) {
+    chainSummaryEl.textContent = "1 step";
+    return;
+  }
+  const stepsCount = entry.chain?.length ?? 1;
+  const totalFrames = entry.render?.shots?.length ?? 0;
+  const maxAllowed = currentGifFrameCap();
+  if (stepsCount <= 1) {
+    chainSummaryEl.textContent = totalFrames > 0
+      ? `1 step · ${totalFrames} / ${maxAllowed}f`
+      : "1 step";
+  } else {
+    chainSummaryEl.textContent = `${stepsCount} / ${IMAGE_LIMITS.maxChainSteps} steps · ${totalFrames} / ${maxAllowed}f`;
+  }
+  const atStepLimit = stepsCount >= IMAGE_LIMITS.maxChainSteps;
+  const atFrameLimit = totalFrames >= IMAGE_LIMITS.maxChainFrames;
+  chainAddStepBtn.disabled = !entry.sessionInfo || atStepLimit || atFrameLimit;
+  chainDupStepBtn.disabled = !entry.sessionInfo || atStepLimit || atFrameLimit;
+}
+
+function syncChainPlayingHighlight(target, playingStepIdx) {
+  if (!chainStepList || chainStepList.hidden || !target || target.id !== activePetId) return;
+  for (const li of chainStepList.children) {
+    li.classList.toggle("playing", Number(li.dataset.stepIndex) === playingStepIdx);
+  }
+}
+
+function syncChainControls(entry) {
+  syncChainSummaryText(entry);
+  if (!entry?.sessionInfo || !entry.chain?.length) {
+    chainStepList.hidden = true;
+    chainStepList.replaceChildren();
+    chainStepToolbar.hidden = true;
+    chainTimingScope.textContent = "1× · Forward";
+    stepOrderSelect.value = "forward";
+    stepRepeatInput.value = "1";
+    stepSpeedSelect.value = "1";
+    stepHoldStartInput.value = "0";
+    stepHoldEndInput.value = "0";
+    chainEndModeSelect.value = "loop";
+    chainStartDelayInput.value = "0";
+    return;
+  }
+  syncEntryActiveStepBinding(entry);
+  const step = activeChainStep(entry);
+  const count = entry.chain.length;
+  const multi = count > 1;
+  chainStepList.hidden = !multi;
+  chainStepToolbar.hidden = !multi;
+
+  if (multi) {
+    const curFrame = entry.render ? petCurrentFrame(entry) : 0;
+    const playingIdx = entry.render?.frameMap?.[curFrame]?.stepIndex ?? entry.activeStepIndex;
+    chainStepList.replaceChildren(...entry.chain.map((st, idx) => {
+      const isSelected = idx === entry.activeStepIndex;
+      const li = document.createElement("li");
+      li.dataset.stepIndex = String(idx);
+      if (isSelected) li.classList.add("selected");
+      if (idx === playingIdx) li.classList.add("playing");
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "chain-step-select";
+      btn.setAttribute("role", "tab");
+      btn.setAttribute("aria-selected", String(isSelected));
+      const range = entry.render?.stepRanges?.[idx];
+      const shortText = formatChainStepShortLabel(entry, st);
+      btn.title = range
+        ? `Step ${idx + 1}: ${shortText} (${range.frameCount} frames)`
+        : `Step ${idx + 1}: ${shortText}`;
+      const num = document.createElement("span");
+      num.className = "chain-step-num";
+      num.textContent = String(idx + 1);
+      const nameSpan = document.createElement("span");
+      nameSpan.className = "chain-step-name";
+      nameSpan.textContent = shortText;
+      btn.append(num, nameSpan);
+      btn.onclick = () => selectChainStep(entry, idx, { jumpPreview: true });
+
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "chain-step-x";
+      removeBtn.textContent = "×";
+      removeBtn.title = `Remove step ${idx + 1}`;
+      removeBtn.setAttribute("aria-label", `Remove step ${idx + 1}`);
+      removeBtn.onclick = () => removeChainStepAt(entry, idx);
+
+      li.append(btn, removeBtn);
+      return li;
+    }));
+
+    const activeRange = entry.render?.stepRanges?.[entry.activeStepIndex];
+    const framesBadge = activeRange ? ` (${activeRange.frameCount}f)` : "";
+    chainActiveLabel.textContent = `Editing step ${entry.activeStepIndex + 1} of ${count}${framesBadge}`;
+    chainMovePrevBtn.disabled = entry.activeStepIndex <= 0;
+    chainMoveNextBtn.disabled = entry.activeStepIndex >= count - 1;
+    chainRemoveStepBtn.disabled = count <= 1;
+  } else {
+    chainStepList.replaceChildren();
+  }
+
+  stepOrderSelect.value = step.order;
+  stepRepeatInput.value = String(step.repeat);
+  stepSpeedSelect.value = String(step.speed);
+  stepHoldStartInput.value = String(step.holdStart);
+  stepHoldEndInput.value = String(step.holdEnd);
+  chainEndModeSelect.value = entry.chainEndMode || "loop";
+  chainStartDelayInput.value = String(entry.chainStartDelay || 0);
+  chainTimingScope.textContent = formatChainTimingScope(entry);
+}
+
+function selectChainStep(entry, index, { jumpPreview = true } = {}) {
+  if (!entry?.chain?.length) return;
+  const clamped = Math.max(0, Math.min(entry.chain.length - 1, index));
+  entry.activeStepIndex = clamped;
+  syncEntryActiveStepBinding(entry);
+  const range = entry.render?.stepRanges?.[clamped];
+  if (jumpPreview && range && range.frameCount > 0) {
+    const step = entry.chain[clamped];
+    const targetShot = step?.useStepPlacement && step.glidePlacement
+      ? Math.max(range.startFrame, range.endFrame - 1)
+      : range.startFrame;
+    if (entry.anim.paused) {
+      entry.anim.frameOffset = targetShot;
+    } else if (readyPets().length === 1) {
+      entry.anim.frameOffset = 0;
+      frameIndex = (entry.chainStartDelay || 0) + targetShot;
+    } else if ((entry.chainEndMode || "loop") === "loop") {
+      const total = Math.max(1, entry.render.shots.length);
+      const rel = frameIndex - (entry.chainStartDelay || 0);
+      entry.anim.frameOffset = (((targetShot - rel) % total) + total) % total;
+    }
+  }
+  syncControlsFromActivePet();
+  syncPlaybackUi();
+  if (sceneMetrics) drawSceneFrame(frameIndex);
+}
+
+function addChainStep({ duplicateCurrent = false } = {}) {
+  const entry = activePet();
+  if (!entry?.sessionInfo) return;
+  if (entry.chain.length >= IMAGE_LIMITS.maxChainSteps) return;
+  if ((entry.render?.shots?.length ?? 0) >= IMAGE_LIMITS.maxChainFrames) return;
+  if (entry.pairLink) {
+    unlinkPetPair(entry, { switchMode: "all", partnerSwitchMode: "all" });
+    syncEntryActiveStepBinding(entry);
+  }
+  const sourceStep = activeChainStep(entry);
+  if (!sourceStep) return;
+  const nextAnim = structuredClone(sourceStep.anim);
+  if (nextAnim.clipMode === "paired" && !isPetzPairEligible(entry)) {
+    nextAnim.clipMode = (entry.sessionInfo.presets?.length ?? 0) > 0 ? "preset" : "all";
+  }
+  if (duplicateCurrent) {
+    nextAnim.preserveCutFramesOnce = (nextAnim.cutFrames?.length ?? 0) > 0;
+  } else {
+    nextAnim.cutFrames = [];
+    nextAnim.cutHistory = [];
+    nextAnim.lastClickedCutFrame = null;
+    nextAnim.preserveCutFramesOnce = false;
+  }
+  const newStep = createChainStep({
+    anim: nextAnim,
+    order: duplicateCurrent ? sourceStep.order : "forward",
+    repeat: duplicateCurrent ? sourceStep.repeat : 1,
+    speed: duplicateCurrent ? sourceStep.speed : 1,
+    holdStart: duplicateCurrent ? sourceStep.holdStart : 0,
+    holdEnd: duplicateCurrent ? sourceStep.holdEnd : 0,
+    useStepPlacement: duplicateCurrent ? sourceStep.useStepPlacement : false,
+    glidePlacement: duplicateCurrent ? sourceStep.glidePlacement : false,
+    stepPlacement: duplicateCurrent && sourceStep.stepPlacement ? sourceStep.stepPlacement : null,
+  });
+  newStep.fullRender = sourceStep.fullRender;
+  newStep.renderKey = "";
+  const insertAt = Math.min(entry.chain.length, (entry.activeStepIndex ?? 0) + 1);
+  entry.chain.splice(insertAt, 0, newStep);
+  entry.activeStepIndex = insertAt;
+  syncEntryActiveStepBinding(entry);
+  rebuildEntryChainTimeline(entry);
+  syncControlsFromActivePet();
+  refreshScene();
+  requestPetRender(entry, 0);
+}
+
+function moveActiveChainStep(delta) {
+  const entry = activePet();
+  if (!entry || entry.chain.length <= 1) return;
+  const idx = entry.activeStepIndex ?? 0;
+  const target = idx + delta;
+  if (target < 0 || target >= entry.chain.length) return;
+  const [moved] = entry.chain.splice(idx, 1);
+  entry.chain.splice(target, 0, moved);
+  entry.activeStepIndex = target;
+  syncEntryActiveStepBinding(entry);
+  rebuildEntryChainTimeline(entry);
+  syncChainControls(entry);
+  refreshScene();
+}
+
+function removeChainStepAt(entry, index) {
+  if (!entry || entry.chain.length <= 1) return;
+  if (index < 0 || index >= entry.chain.length) return;
+  entry.chain.splice(index, 1);
+  if (index < entry.activeStepIndex) {
+    entry.activeStepIndex--;
+  } else if (entry.activeStepIndex >= entry.chain.length) {
+    entry.activeStepIndex = entry.chain.length - 1;
+  }
+  if (entry.chain.length === 1) {
+    entry.chain[0].useStepPlacement = false;
+    entry.chain[0].glidePlacement = false;
+  }
+  entry.needsStepCachePrune = true;
+  syncEntryActiveStepBinding(entry);
+  rebuildEntryChainTimeline(entry);
+  syncControlsFromActivePet();
+  refreshScene();
+  requestPetRender(entry, 0);
+}
+
+function resetToSingleChainStep() {
+  const entry = activePet();
+  if (!entry || entry.chain.length <= 1) return;
+  const keep = activeChainStep(entry) ?? entry.chain[0];
+  keep.useStepPlacement = false;
+  keep.glidePlacement = false;
+  entry.chain = [keep];
+  entry.activeStepIndex = 0;
+  entry.needsStepCachePrune = true;
+  syncEntryActiveStepBinding(entry);
+  rebuildEntryChainTimeline(entry);
+  syncControlsFromActivePet();
+  refreshScene();
+  requestPetRender(entry, 0);
+}
+
+function applyCameraToAllSteps() {
+  const entry = activePet();
+  if (!entry || entry.chain.length <= 1) return;
+  const src = activeChainStep(entry)?.anim;
+  if (!src) return;
+  for (const step of entry.chain) {
+    if (step.anim === src) continue;
+    for (const key of [
+      "view", "motion", "customAngles", "customTilt", "customHead",
+      "yawTurn", "pitchTurn", "rollTurn", "tiltTurn",
+      "headYawTurn", "headPitchTurn", "headRollTurn",
+      "yaw", "pitch", "roll", "tilt",
+      "headYaw", "headPitch", "headRoll",
+      "angleSourceUnit", "expression", "gazeMode", "gazeX", "gazeY", "blink",
+    ]) {
+      step.anim[key] = src[key];
+    }
+    step.anim.eyelids = src.eyelids ? { ...src.eyelids } : { ...NEUTRAL_EYES };
+  }
+  requestPetRender(entry, 0);
+}
+
+function mirrorTimingToLinkedPartner(entry) {
+  const partner = linkedPartnerOf(entry);
+  if (!partner || !entry.chain?.[0] || !partner.chain?.[0]) return;
+  const src = entry.chain[0];
+  const dst = partner.chain[0];
+  dst.order = src.order;
+  dst.repeat = src.repeat;
+  dst.speed = src.speed;
+  dst.holdStart = src.holdStart;
+  dst.holdEnd = src.holdEnd;
+  partner.chainEndMode = entry.chainEndMode;
+  partner.chainStartDelay = entry.chainStartDelay;
+  if (partner.chain[0].fullRender) {
+    rebuildEntryChainTimeline(partner);
+    const leader = entry.pairLink.role === "A" ? entry : partner;
+    const follower = leader === entry ? partner : entry;
+    enforcePairFrameCountLock(leader, follower);
   }
 }
 
 function currentOriginalFrame1(entry) {
   if (!entry?.render?.shots?.length) return 1;
   const shotIdx = petCurrentFrame(entry);
+  const fmap = entry.render.frameMap?.[shotIdx];
+  if (fmap) {
+    if (fmap.stepIndex === (entry.activeStepIndex ?? 0)) return fmap.rawFrame1;
+    const activeRange = entry.render.stepRanges?.[entry.activeStepIndex ?? 0];
+    if (activeRange && activeRange.frameCount > 0) {
+      return entry.render.frameMap[activeRange.startFrame]?.rawFrame1 ?? 1;
+    }
+    return 1;
+  }
   const origIdx = entry.keptFrameIndices ? (entry.keptFrameIndices[shotIdx] ?? shotIdx) : shotIdx;
   return origIdx + 1;
 }
 
 function syncCutFramesActiveHighlight(entry) {
   if (!cutFramesGrid || cutFramesGrid.childElementCount === 0 || !entry?.fullRender) return;
-  const activeOrig1 = currentOriginalFrame1(entry);
+  const shotIdx = entry.render ? petCurrentFrame(entry) : 0;
+  const fmap = entry.render?.frameMap?.[shotIdx];
+  const onActiveStep = !fmap || fmap.stepIndex === (entry.activeStepIndex ?? 0);
+  const activeOrig1 = onActiveStep ? currentOriginalFrame1(entry) : -1;
   for (const btn of cutFramesGrid.children) {
     btn.classList.toggle("current", Number(btn.dataset.frame) === activeOrig1);
   }
@@ -3558,13 +4461,29 @@ function commitEntryCutFrames(entry, nextCutFrames, { pushHistory = true, focusO
     if (entry.anim.cutHistory.length > 40) entry.anim.cutHistory.shift();
   }
   entry.anim.cutFrames = filtered.cutFrames;
-  entry.keptFrameIndices = filtered.keptFrameIndices;
-  entry.render = filtered.render;
+  rebuildEntryChainTimeline(entry);
 
-  const keptList = entry.keptFrameIndices ?? Array.from({ length: total }, (_, idx) => idx);
-  let nextShotIdx = keptList.findIndex(origIdx => origIdx + 1 >= prevOrigin1);
-  if (nextShotIdx < 0) nextShotIdx = Math.max(0, keptList.length - 1);
-  entry.anim.frameOffset = nextShotIdx;
+  const activeIdx = entry.activeStepIndex ?? 0;
+  let nextShotIdx = -1;
+  if (Array.isArray(entry.render?.frameMap)) {
+    nextShotIdx = entry.render.frameMap.findIndex(
+      m => m.stepIndex === activeIdx && m.rawFrame1 >= prevOrigin1,
+    );
+    if (nextShotIdx < 0) {
+      for (let i = entry.render.frameMap.length - 1; i >= 0; i--) {
+        if (entry.render.frameMap[i].stepIndex === activeIdx) {
+          nextShotIdx = i;
+          break;
+        }
+      }
+    }
+  }
+  if (nextShotIdx < 0) {
+    const keptList = filtered.keptFrameIndices ?? Array.from({ length: total }, (_, idx) => idx);
+    nextShotIdx = keptList.findIndex(origIdx => origIdx + 1 >= prevOrigin1);
+    if (nextShotIdx < 0) nextShotIdx = Math.max(0, keptList.length - 1);
+  }
+  entry.anim.frameOffset = Math.max(0, nextShotIdx);
   entry.anim.paused = true;
 
   const partner = linkedPartnerOf(entry);
@@ -3579,18 +4498,297 @@ function commitEntryCutFrames(entry, nextCutFrames, { pushHistory = true, focusO
       if (partner.anim.cutHistory.length > 40) partner.anim.cutHistory.shift();
     }
     partner.anim.cutFrames = partnerFiltered.cutFrames;
-    partner.keptFrameIndices = partnerFiltered.keptFrameIndices;
-    partner.render = partnerFiltered.render;
+    rebuildEntryChainTimeline(partner);
     enforcePairFrameCountLock(entry, partner);
     const sharedCount = Math.max(1, entry.render.shots.length);
-    const clampedIdx = Math.min(sharedCount - 1, nextShotIdx);
+    const clampedIdx = Math.min(sharedCount - 1, Math.max(0, nextShotIdx));
     entry.anim.frameOffset = clampedIdx;
     partner.anim.frameOffset = clampedIdx;
     partner.anim.paused = true;
   }
 
+  syncChainControls(entry);
   syncCutFramesUi(entry);
   refreshScene();
+}
+
+function syncConnectedToyClipSelect(entry) {
+  if (!connectedToyClipSelect) return;
+  const game = entry?.sessionInfo?.game ?? "petz";
+  const spec = entry?.anim?.connectedToy
+    ? normalizeConnectedToySpec(entry.anim.connectedToy, game)
+    : null;
+  const opts = [new Option("Auto (match state)", "")];
+  if (!spec) {
+    connectedToyClipSelect.replaceChildren(...opts);
+    connectedToyClipSelect.value = "";
+    return;
+  }
+  const cacheKey = `${game}:${spec.toyId}`;
+  const info = connectedToyInfoCache.get(cacheKey);
+  if (info?.clips?.length) {
+    for (const row of info.clips) {
+      const text = row.label
+        ? `${row.label} (${row.frames}f)`
+        : `Clip ${row.clip} (${row.frames}f)`;
+      opts.push(new Option(text, String(row.clip)));
+    }
+  } else if (spec.clip !== null) {
+    opts.push(new Option(`Clip ${spec.clip}`, String(spec.clip)));
+  }
+  connectedToyClipSelect.replaceChildren(...opts);
+  const wanted = spec.clip === null ? "" : String(spec.clip);
+  if ([...connectedToyClipSelect.options].some(o => o.value === wanted)) {
+    connectedToyClipSelect.value = wanted;
+  } else {
+    connectedToyClipSelect.value = "";
+  }
+  if (!info && !connectedToyInfoPending.has(cacheKey) && entry?.sessionInfo) {
+    connectedToyInfoPending.add(cacheKey);
+    ensureWorker().postMessage({
+      type: "inspectConnectedToy",
+      id: ++requestSeq,
+      game,
+      toyId: spec.toyId,
+    });
+  }
+}
+
+function collectConnectableToysForEntry(entry) {
+  const game = entry?.sessionInfo?.game ?? "petz";
+  const bundled = catalogCache.get(game)?.toys ?? [];
+  const customList = [];
+  if (game === "petz") {
+    for (const item of customConnectedToys) {
+      customList.push({
+        id: item.id,
+        label: item.label,
+        is3d: Boolean(item.is3d),
+        custom: true,
+      });
+    }
+    for (const other of pets) {
+      if (other.id === entry?.id || !other.sessionInfo) continue;
+      if ((other.sessionInfo.game ?? "petz") === "petz" && other.sessionInfo.kind === "toy") {
+        const tabId = `tab-toy:${other.id}`;
+        connectedToyInfoCache.set(`petz:${tabId}`, {
+          toyId: tabId,
+          label: other.name,
+          is3d: other.sessionInfo.is3d !== false,
+          clips: other.sessionInfo.clips ?? [],
+        });
+        customList.push({
+          id: tabId,
+          label: `${other.name} (scene tab)`,
+          is3d: other.sessionInfo.is3d !== false,
+          custom: true,
+        });
+      }
+    }
+  }
+  return { bundled, customList, all: [...customList, ...bundled] };
+}
+
+function setEntryConnectedToy(entry, nextRaw, { debounceMs = 0 } = {}) {
+  if (!entry?.sessionInfo || entry.sessionInfo.kind === "toy") return;
+  const game = entry.sessionInfo.game ?? "petz";
+  entry.anim.connectedToy = nextRaw ? normalizeConnectedToySpec(nextRaw, game) : null;
+  syncConnectedToyControls(entry);
+  requestPetRender(entry, debounceMs);
+}
+
+function syncConnectedToyControls(entry) {
+  if (!connectedToyPanel) return;
+  const isToyActor = Boolean(entry?.sessionInfo && entry.sessionInfo.kind === "toy");
+  connectedToyPanel.hidden = isToyActor;
+  if (isToyActor) return;
+
+  if (!entry?.sessionInfo) {
+    connectedToyScope.textContent = "None";
+    connectedToyPanel.classList.remove("has-hint");
+    connectedToyRecommendBar.hidden = true;
+    connectedToyOptions.hidden = true;
+    connectedToySelect.replaceChildren(new Option("None", ""));
+    connectedToySelect.value = "";
+    return;
+  }
+
+  const game = entry.sessionInfo.game ?? "petz";
+  const species = entry.sessionInfo.species ?? "dog";
+  connectedToyUploadRow.hidden = game !== "petz";
+  if (connectedToyPanel.open && !catalogCache.has(game)) {
+    ensureCatalogLoaded(game);
+  }
+
+  const clipCfg = activeClipConfig(entry);
+  const clipId = clipCfg?.clip ?? -1;
+  const hint = classifyClipItemHint({ game, species, clipId });
+  const spec = entry.anim.connectedToy
+    ? normalizeConnectedToySpec(entry.anim.connectedToy, game)
+    : null;
+
+  const { bundled, customList, all } = collectConnectableToysForEntry(entry);
+  const recommended = hint ? matchRecommendedToys(all, hint) : [];
+  const recommendedIds = new Set(recommended.map(t => t.id));
+  const query = connectedToySearchInput.value.trim().toLowerCase();
+  const matchesQuery = item =>
+    !query ||
+    String(item.label ?? "").toLowerCase().includes(query) ||
+    String(item.id ?? "").toLowerCase().includes(query);
+
+  const frag = document.createDocumentFragment();
+  frag.append(new Option("None", ""));
+  let addedSelected = !spec;
+
+  const appendOption = (parent, item) => {
+    const opt = new Option(item.label, String(item.id));
+    parent.append(opt);
+    if (spec && String(item.id) === spec.toyId) addedSelected = true;
+  };
+
+  const filteredCustom = customList.filter(item => matchesQuery(item) || (spec && item.id === spec.toyId));
+  if (filteredCustom.length) {
+    const grp = document.createElement("optgroup");
+    grp.label = "Uploaded & scene .toy";
+    for (const item of filteredCustom) appendOption(grp, item);
+    frag.append(grp);
+  }
+
+  const customIds = new Set(customList.map(item => item.id));
+  const filteredRec = recommended.filter(
+    item => !customIds.has(item.id) && (matchesQuery(item) || (spec && item.id === spec.toyId)),
+  );
+  if (filteredRec.length) {
+    const grp = document.createElement("optgroup");
+    grp.label = "Recommended for this clip";
+    for (const item of filteredRec) appendOption(grp, item);
+    frag.append(grp);
+  }
+
+  const remaining3d = bundled.filter(
+    item => item.is3d && !recommendedIds.has(item.id) && (matchesQuery(item) || (spec && item.id === spec.toyId)),
+  );
+  if (remaining3d.length) {
+    const grp = document.createElement("optgroup");
+    grp.label = "3D Toyz";
+    for (const item of remaining3d) appendOption(grp, item);
+    frag.append(grp);
+  }
+
+  const remaining2d = bundled.filter(
+    item => !item.is3d && !recommendedIds.has(item.id) && (matchesQuery(item) || (spec && item.id === spec.toyId)),
+  );
+  if (remaining2d.length) {
+    const grp = document.createElement("optgroup");
+    grp.label = "2D Toyz";
+    for (const item of remaining2d) appendOption(grp, item);
+    frag.append(grp);
+  }
+
+  if (!catalogCache.has(game)) {
+    const statusText = catalogLoadingGames.has(game)
+      ? `Loading ${GAME_LABELS[game] ?? game} catalog…`
+      : catalogErrors.has(game)
+        ? catalogErrors.get(game)
+        : "Open panel to load built-in Toyz…";
+    const noteOpt = new Option(statusText, "");
+    noteOpt.disabled = true;
+    frag.append(noteOpt);
+  }
+
+  if (spec && !addedSelected) {
+    const cachedLabel = connectedToyInfoCache.get(`${game}:${spec.toyId}`)?.label ?? spec.toyId;
+    frag.append(new Option(cachedLabel, spec.toyId));
+  }
+
+  connectedToySelect.replaceChildren(frag);
+  connectedToySelect.value = spec ? spec.toyId : "";
+
+  if (hint && !spec) {
+    const quickToy = recommended[0] ?? customList[0] ?? null;
+    const quickId = quickToy?.id ?? (catalogErrors.has(game) ? "" : (hint.recommendedIds?.[0] ?? ""));
+    connectedToyRecommendBar.hidden = false;
+    connectedToyHint.textContent = hint.hintLabel;
+    connectedToyQuickBtn.dataset.toyId = quickId;
+    connectedToyQuickBtn.disabled = !quickId;
+    connectedToyQuickBtn.textContent = quickToy?.label
+      ? `Connect ${quickToy.label}`
+      : "Connect recommended";
+  } else {
+    connectedToyRecommendBar.hidden = true;
+  }
+
+  if (spec) {
+    const matchedToy = all.find(item => String(item.id) === spec.toyId);
+    const toyLabel = matchedToy?.label
+      ?? connectedToyInfoCache.get(`${game}:${spec.toyId}`)?.label
+      ?? spec.toyId;
+    connectedToyScope.textContent = toyLabel;
+    connectedToyPanel.classList.remove("has-hint");
+    connectedToyOptions.hidden = false;
+
+    const sockets = toySocketsForGame(game);
+    const autoSocketId = resolveAutoToySocket({
+      game,
+      species,
+      clipId,
+      toyId: spec.toyId,
+      toyLabel,
+    });
+    const autoSocketDef = sockets.find(s => s.id === autoSocketId);
+    const socketOpts = sockets.map(s => {
+      if (s.id === "auto" && autoSocketDef) {
+        return new Option(`Auto (${autoSocketDef.label})`, "auto");
+      }
+      return new Option(s.label, s.id);
+    });
+    connectedToySocketSelect.replaceChildren(...socketOpts);
+    connectedToySocketSelect.value = spec.socket;
+
+    syncConnectedToyClipSelect(entry);
+    ensureLocalStorePalettes();
+    populateItemPaletteSelect(connectedToyPaletteSelect, spec.palette ?? "", false);
+
+    connectedToyXInput.value = String(spec.offsetX);
+    connectedToyXValue.textContent = `${spec.offsetX} px`;
+    connectedToyYInput.value = String(spec.offsetY);
+    connectedToyYValue.textContent = `${spec.offsetY} px`;
+    connectedToyScaleInput.value = String(spec.scalePercent);
+    connectedToyScaleValue.textContent = `${spec.scalePercent}%`;
+    connectedToyAngleInput.value = String(spec.angleDeg);
+    connectedToyAngleValue.textContent = `${spec.angleDeg}°`;
+    connectedToyFlipCheck.checked = Boolean(spec.flipX);
+
+    connectedToyResetBtn.disabled =
+      spec.offsetX === 0 &&
+      spec.offsetY === 0 &&
+      spec.scalePercent === 100 &&
+      spec.angleDeg === 0 &&
+      !spec.flipX;
+    applyToyAllStepsBtn.hidden = (entry.chain?.length ?? 1) <= 1;
+  } else {
+    connectedToyOptions.hidden = true;
+    if (hint) {
+      connectedToyScope.textContent = `${hint.hintLabel} — pick item`;
+      connectedToyPanel.classList.add("has-hint");
+    } else {
+      connectedToyScope.textContent = "None";
+      connectedToyPanel.classList.remove("has-hint");
+    }
+  }
+}
+
+function applyConnectedToyToAllSteps() {
+  const entry = activePet();
+  if (!entry || (entry.chain?.length ?? 1) <= 1) return;
+  const game = entry.sessionInfo?.game ?? "petz";
+  const src = activeChainStep(entry)?.anim?.connectedToy
+    ? normalizeConnectedToySpec(activeChainStep(entry).anim.connectedToy, game)
+    : null;
+  for (const step of entry.chain) {
+    step.anim.connectedToy = src ? { ...src } : null;
+  }
+  requestPetRender(entry, 0);
 }
 
 function syncCutFramesUi(entry) {
@@ -3763,11 +4961,16 @@ function enforcePairFrameCountLock(firstEntry, secondEntry) {
   const shared = Math.max(1, Math.min(lenA, lenB));
   for (const pet of [firstEntry, secondEntry]) {
     if (pet.render.shots.length > shared) {
-      pet.render = { ...pet.render, shots: pet.render.shots.slice(0, shared) };
+      pet.render = {
+        ...pet.render,
+        shots: pet.render.shots.slice(0, shared),
+        frameCount: shared,
+        ...(Array.isArray(pet.render.chainFrames) ? { chainFrames: pet.render.chainFrames.slice(0, shared) } : {}),
+        ...(Array.isArray(pet.render.frameMap) ? { frameMap: pet.render.frameMap.slice(0, shared) } : {}),
+        ...(Array.isArray(pet.render.framePlacements) ? { framePlacements: pet.render.framePlacements.slice(0, shared) } : {}),
+      };
       if (Array.isArray(pet.keptFrameIndices)) {
         pet.keptFrameIndices = pet.keptFrameIndices.slice(0, shared);
-      } else if (pet.fullRender?.shots?.length) {
-        pet.keptFrameIndices = Array.from({ length: shared }, (_, idx) => idx);
       }
       pet.anim.frameOffset = (((Math.trunc(pet.anim.frameOffset) || 0) % shared) + shared) % shared;
     }
@@ -3926,6 +5129,28 @@ function applyPairInteraction(firstEntry, secondEntry, interactionId, {
   }
   if (secondEntry.pairLink && secondEntry.pairLink.partnerId !== firstEntry.id) {
     unlinkPetPair(secondEntry, { switchMode: null, partnerSwitchMode: "all" });
+  }
+
+  for (const pet of [firstEntry, secondEntry]) {
+    if ((pet.chain?.length ?? 0) > 1) {
+      const keep = activeChainStep(pet) ?? pet.chain[0];
+      keep.useStepPlacement = false;
+      keep.glidePlacement = false;
+      pet.chain = [keep];
+      pet.activeStepIndex = 0;
+      pet.needsStepCachePrune = true;
+    }
+    const st = pet.chain[0];
+    st.order = "forward";
+    st.repeat = 1;
+    st.speed = 1;
+    st.holdStart = 0;
+    st.holdEnd = 0;
+    st.useStepPlacement = false;
+    st.glidePlacement = false;
+    pet.chainEndMode = "loop";
+    pet.chainStartDelay = 0;
+    syncEntryActiveStepBinding(pet);
   }
 
   const spacing = clampPairSpacing(spacingOffset);
@@ -4243,6 +5468,9 @@ function triggerDownload(blob, filename) {
 function exportStem() {
   const loaded = readyPets();
   if (loaded.length === 1) {
+    if ((loaded[0].chain?.length ?? 1) > 1 && selectedFormat() === "gif") {
+      return `${sanitizeStem(loaded[0].file?.name ?? loaded[0].name)}-chain-${loaded[0].chain.length}steps`;
+    }
     const clipCfg = activeClipConfig(loaded[0]);
     return `${sanitizeStem(loaded[0].file?.name ?? loaded[0].name)}-${clipCfg?.label ?? "image"}`;
   }
@@ -4317,14 +5545,16 @@ canvas.addEventListener("pointerdown", event => {
     const entry = activePet();
     if (!entry?.render) return;
     event.preventDefault();
+    focusPreviewOnEditableStepFrame(entry);
+    const targetPl = editablePlacementFor(entry) ?? entry.placement;
     const bounds = entry.render.bounds;
     const bw = Math.max(1, bounds.right - bounds.left);
     const bh = Math.max(1, bounds.bottom - bounds.top);
-    const startScaleX = entry.placement.scaleX ?? entry.placement.scale ?? 1;
-    const startScaleY = entry.placement.scaleY ?? entry.placement.scale ?? 1;
-    const startRotation = normalizeRotation(entry.placement.rotation ?? 0);
-    const centerX = entry.placement.x;
-    const centerY = entry.placement.y - (bh * startScaleY) / 2;
+    const startScaleX = targetPl.scaleX ?? targetPl.scale ?? 1;
+    const startScaleY = targetPl.scaleY ?? targetPl.scale ?? 1;
+    const startRotation = normalizeRotation(targetPl.rotation ?? 0);
+    const centerX = targetPl.x;
+    const centerY = targetPl.y - (bh * startScaleY) / 2;
     const startPointerAngle = (Math.atan2(startPointerSceneY - centerY, startPointerSceneX - centerX) * 180) / Math.PI;
     dragState = {
       mode: handle.id === "rotate" ? "rotate" : "resize",
@@ -4338,8 +5568,8 @@ canvas.addEventListener("pointerdown", event => {
       clientToSceneY,
       startPointerSceneX,
       startPointerSceneY,
-      startX: entry.placement.x,
-      startY: entry.placement.y,
+      startX: targetPl.x,
+      startY: targetPl.y,
       startScaleX,
       startScaleY,
       startRotation,
@@ -4363,6 +5593,8 @@ canvas.addEventListener("pointerdown", event => {
   if (!canMovePets()) return;
   const entry = activePet();
   if (!entry) return;
+  focusPreviewOnEditableStepFrame(entry);
+  const targetPl = editablePlacementFor(entry) ?? entry.placement;
   const partner = linkedPartnerOf(entry);
   dragState = {
     mode: "move",
@@ -4372,8 +5604,8 @@ canvas.addEventListener("pointerdown", event => {
     startClientY: event.clientY,
     clientToSceneX,
     clientToSceneY,
-    startX: entry.placement.x,
-    startY: entry.placement.y,
+    startX: targetPl.x,
+    startY: targetPl.y,
     partnerId: partner?.id ?? null,
     partnerStartX: partner?.placement.x ?? 0,
     partnerStartY: partner?.placement.y ?? 0,
@@ -4391,6 +5623,7 @@ canvas.addEventListener("pointermove", event => {
   if (event.pointerId !== dragState.pointerId) return;
   const entry = pets.find(item => item.id === dragState.petId);
   if (!entry?.render) return;
+  const targetPl = editablePlacementFor(entry) ?? entry.placement;
 
   const sceneDx = (event.clientX - dragState.startClientX) * dragState.clientToSceneX;
   const sceneDy = (event.clientY - dragState.startClientY) * dragState.clientToSceneY;
@@ -4424,12 +5657,12 @@ canvas.addEventListener("pointermove", event => {
       let nx = Math.round(dragState.startX + sceneDx);
       let ny = Math.round(dragState.startY + sceneDy);
       if (backdrop) {
-        const sy = entry.placement.scaleY ?? entry.placement.scale ?? 1;
+        const sy = targetPl.scaleY ?? targetPl.scale ?? 1;
         nx = Math.max(0, Math.min(backdrop.width, nx));
         ny = Math.max(0, Math.min(backdrop.height + Math.round((entry.render.height * sy) / 2), ny));
       }
-      entry.placement.x = nx;
-      entry.placement.y = ny;
+      targetPl.x = nx;
+      targetPl.y = ny;
     }
   } else if (dragState.mode === "resize") {
     const pointerSceneX = dragState.startPointerSceneX + sceneDx;
@@ -4449,12 +5682,12 @@ canvas.addEventListener("pointermove", event => {
       pointerSceneY,
       { freeAspect: event.shiftKey, fromCenter: event.altKey },
     );
-    entry.placement.scaleX = next.scaleX;
-    entry.placement.scaleY = next.scaleY;
-    entry.placement.scale = next.scale;
+    targetPl.scaleX = next.scaleX;
+    targetPl.scaleY = next.scaleY;
+    targetPl.scale = next.scale;
     if (canMovePets()) {
-      entry.placement.x = next.x;
-      entry.placement.y = next.y;
+      targetPl.x = next.x;
+      targetPl.y = next.y;
     }
     if (linkedPartnerOf(entry)) alignPairPositions(entry);
   } else if (dragState.mode === "rotate") {
@@ -4467,9 +5700,10 @@ canvas.addEventListener("pointermove", event => {
       { snap: event.shiftKey },
     );
     dragState.currentRotation = nextAngle;
-    entry.placement.rotation = nextAngle;
+    targetPl.rotation = nextAngle;
   }
 
+  commitEditablePlacementUpdate(entry);
   syncPlacementControls();
   drawSceneFrame(frameIndex);
   updateDimensionsAndScale();
@@ -4830,8 +6064,10 @@ for (const radio of document.querySelectorAll('input[name="clipMode"]')) {
     if (nextMode === "paired") {
       const existing = linkedPartnerOf(entry);
       if (!existing && isPetzPairEligible(entry)) {
-        // Prefer an unlinked eligible partner so switching modes never steals a pet from another active pair.
-        const freePartner = compatiblePairPartnersFor(entry).find(other => !linkedPartnerOf(other)) ?? null;
+        // Inside a multi-step GIF chain, keep 2-pet clips in solo mode so adding a solo interaction step never clears the chain.
+        const freePartner = (entry.chain?.length ?? 1) === 1
+          ? (compatiblePairPartnersFor(entry).find(other => !linkedPartnerOf(other)) ?? null)
+          : null;
         if (freePartner) {
           const avail = pairedInteractionsForSpecies(entry.sessionInfo.species, freePartner.sessionInfo.species);
           if (avail.length) {
@@ -4974,10 +6210,197 @@ pairedDuplicateBtn.onclick = () => {
   duplicateActivePet();
 };
 
+chainAddStepBtn.onclick = () => addChainStep({ duplicateCurrent: false });
+chainDupStepBtn.onclick = () => addChainStep({ duplicateCurrent: true });
+chainMovePrevBtn.onclick = () => moveActiveChainStep(-1);
+chainMoveNextBtn.onclick = () => moveActiveChainStep(1);
+chainRemoveStepBtn.onclick = () => {
+  const entry = activePet();
+  if (entry) removeChainStepAt(entry, entry.activeStepIndex ?? 0);
+};
+chainClearBtn.onclick = resetToSingleChainStep;
+
+function commitActiveChainTiming() {
+  const entry = activePet();
+  const step = activeChainStep(entry);
+  if (!entry || !step) return;
+  const orderVal = stepOrderSelect.value;
+  step.order = STEP_ORDER_MODES.includes(orderVal) ? orderVal : "forward";
+  step.repeat = Math.max(1, Math.min(IMAGE_LIMITS.maxStepRepeat, Math.trunc(Number(stepRepeatInput.value) || 1)));
+  const spdNum = Number(stepSpeedSelect.value);
+  step.speed = STEP_SPEED_VALUES.includes(spdNum) ? spdNum : 1;
+  step.holdStart = Math.max(0, Math.min(IMAGE_LIMITS.maxStepHold, Math.trunc(Number(stepHoldStartInput.value) || 0)));
+  step.holdEnd = Math.max(0, Math.min(IMAGE_LIMITS.maxStepHold, Math.trunc(Number(stepHoldEndInput.value) || 0)));
+  const endModeVal = chainEndModeSelect.value;
+  entry.chainEndMode = CHAIN_END_MODES.includes(endModeVal) ? endModeVal : "loop";
+  entry.chainStartDelay = Math.max(
+    0,
+    Math.min(IMAGE_LIMITS.maxChainStartDelay, Math.trunc(Number(chainStartDelayInput.value) || 0)),
+  );
+  rebuildEntryChainTimeline(entry);
+  mirrorTimingToLinkedPartner(entry);
+  syncChainControls(entry);
+  refreshScene();
+}
+
+stepOrderSelect.onchange = commitActiveChainTiming;
+stepRepeatInput.onchange = commitActiveChainTiming;
+stepSpeedSelect.onchange = commitActiveChainTiming;
+stepHoldStartInput.onchange = commitActiveChainTiming;
+stepHoldEndInput.onchange = commitActiveChainTiming;
+chainEndModeSelect.onchange = commitActiveChainTiming;
+chainStartDelayInput.onchange = commitActiveChainTiming;
+
+applyCameraAllStepsBtn.onclick = applyCameraToAllSteps;
+
+connectedToyPanel.addEventListener("toggle", () => {
+  if (!connectedToyPanel.open) return;
+  const entry = activePet();
+  const game = entry?.sessionInfo?.game ?? "petz";
+  if (!catalogCache.has(game)) ensureCatalogLoaded(game);
+  syncConnectedToyControls(entry);
+});
+
+connectedToyQuickBtn.onclick = () => {
+  const entry = activePet();
+  const toyId = connectedToyQuickBtn.dataset.toyId || "";
+  if (!entry?.sessionInfo || !toyId) return;
+  const game = entry.sessionInfo.game ?? "petz";
+  if (!catalogCache.has(game)) ensureCatalogLoaded(game);
+  connectedToyPanel.open = true;
+  setEntryConnectedToy(entry, { toyId, socket: "auto", clip: null });
+};
+
+connectedToyUploadInput.onchange = event => {
+  const files = [...(event.target.files ?? [])].filter(Boolean);
+  event.target.value = "";
+  if (!files.length) return;
+  const valid = files.filter(file => /\.toy$/i.test(file.name));
+  if (!valid.length) {
+    connectedToyUploadStatus.textContent = "Choose a Petz .toy file.";
+    connectedToyUploadStatus.classList.add("error");
+    return;
+  }
+  connectedToyUploadStatus.textContent = valid.length > 1
+    ? `Loading ${valid.length} .toy files…`
+    : `Loading ${valid[0].name}…`;
+  connectedToyUploadStatus.classList.remove("error");
+  const id = ++requestSeq;
+  pendingConnectedToyPayloads.set(id, { files: valid });
+  ensureWorker().postMessage({ type: "addCustomConnectedToy", id });
+};
+
+connectedToySearchInput.oninput = () => {
+  syncConnectedToyControls(activePet());
+};
+
+connectedToySelect.onchange = () => {
+  const entry = activePet();
+  if (!entry?.sessionInfo) return;
+  const val = connectedToySelect.value;
+  if (!val) {
+    setEntryConnectedToy(entry, null);
+    return;
+  }
+  const prev = entry.anim.connectedToy;
+  setEntryConnectedToy(entry, {
+    ...(prev ?? {}),
+    toyId: val,
+    socket: prev?.toyId === val ? prev.socket : "auto",
+    clip: prev?.toyId === val ? prev.clip : null,
+  });
+};
+
+connectedToySocketSelect.onchange = () => {
+  const entry = activePet();
+  if (!entry?.anim?.connectedToy) return;
+  setEntryConnectedToy(entry, {
+    ...entry.anim.connectedToy,
+    socket: connectedToySocketSelect.value || "auto",
+  });
+};
+
+connectedToyClipSelect.onchange = () => {
+  const entry = activePet();
+  if (!entry?.anim?.connectedToy) return;
+  const raw = connectedToyClipSelect.value;
+  setEntryConnectedToy(entry, {
+    ...entry.anim.connectedToy,
+    clip: raw === "" ? null : Number(raw),
+  });
+};
+
+connectedToyPaletteSelect.onchange = () => {
+  const entry = activePet();
+  if (!entry?.anim?.connectedToy) return;
+  setEntryConnectedToy(entry, {
+    ...entry.anim.connectedToy,
+    palette: connectedToyPaletteSelect.value || "",
+  });
+};
+
+for (const [input, output, key, fmt] of [
+  [connectedToyXInput, connectedToyXValue, "offsetX", v => `${v} px`],
+  [connectedToyYInput, connectedToyYValue, "offsetY", v => `${v} px`],
+  [connectedToyScaleInput, connectedToyScaleValue, "scalePercent", v => `${v}%`],
+  [connectedToyAngleInput, connectedToyAngleValue, "angleDeg", v => `${v}°`],
+]) {
+  const commitField = debounceMs => {
+    const entry = activePet();
+    if (!entry?.anim?.connectedToy) return;
+    const val = Math.round(Number(input.value) || 0);
+    output.textContent = fmt(val);
+    setEntryConnectedToy(entry, {
+      ...entry.anim.connectedToy,
+      [key]: val,
+    }, { debounceMs });
+  };
+  input.oninput = () => commitField(100);
+  input.onchange = () => commitField(0);
+}
+
+connectedToyFlipCheck.onchange = () => {
+  const entry = activePet();
+  if (!entry?.anim?.connectedToy) return;
+  setEntryConnectedToy(entry, {
+    ...entry.anim.connectedToy,
+    flipX: connectedToyFlipCheck.checked,
+  });
+};
+
+connectedToyResetBtn.onclick = () => {
+  const entry = activePet();
+  if (!entry?.anim?.connectedToy) return;
+  setEntryConnectedToy(entry, {
+    ...entry.anim.connectedToy,
+    offsetX: 0,
+    offsetY: 0,
+    scalePercent: 100,
+    angleDeg: 0,
+    flipX: false,
+  });
+};
+
+connectedToyClearBtn.onclick = () => {
+  const entry = activePet();
+  if (!entry) return;
+  setEntryConnectedToy(entry, null);
+};
+
+applyToyAllStepsBtn.onclick = applyConnectedToyToAllSteps;
+
 function cutActiveCurrentFrame() {
   const entry = playbackTargetPet();
-  if (!entry?.fullRender || !entry.render || entry.render.shots.length <= 1) return;
-  const orig1 = currentOriginalFrame1(entry);
+  if (!entry?.render || entry.render.shots.length <= 1) return;
+  const shotIdx = petCurrentFrame(entry);
+  const fmap = entry.render.frameMap?.[shotIdx];
+  if (fmap && fmap.stepIndex !== (entry.activeStepIndex ?? 0)) {
+    entry.activeStepIndex = fmap.stepIndex;
+    syncEntryActiveStepBinding(entry);
+    if (entry.id === activePetId) syncControlsFromActivePet();
+  }
+  if (!entry.fullRender) return;
+  const orig1 = fmap ? fmap.rawFrame1 : currentOriginalFrame1(entry);
   const next = new Set(entry.anim.cutFrames ?? []);
   next.add(orig1);
   commitEntryCutFrames(entry, [...next], { focusOriginalFrame1: orig1 + 1 });
@@ -5037,6 +6460,8 @@ presetSelect.onchange = () => {
     entry.anim.inPlace = Boolean(preset.inPlace);
     inPlace.checked = entry.anim.inPlace;
   }
+  syncChainControls(entry);
+  syncConnectedToyControls(entry);
   requestPetRender(entry, 0);
 };
 clipSearch.oninput = () => {
@@ -5076,6 +6501,8 @@ clipList.onchange = () => {
   entry.anim.trimEnd = null;
   entry.anim.frameOffset = 0;
   syncClipTrimControls(entry);
+  syncChainControls(entry);
+  syncConnectedToyControls(entry);
   requestPetRender(entry, 0);
 };
 
@@ -5264,12 +6691,86 @@ function setPoseJsonStatus(text, isError = false) {
   poseJsonStatus.hidden = !text;
 }
 
+function serializeChainStepPreset(entry, step) {
+  const anim = step.anim;
+  const clipCfg = activeClipConfig(entry, anim);
+  const clipId = clipCfg?.clip ?? 0;
+  const clipRow = (entry.sessionInfo?.clips ?? []).find(c => c.clip === clipId) ?? null;
+  const exportMode = anim.clipMode === "paired" ? "all" : anim.clipMode;
+  const totalClipFrames = Math.max(1, clipRow?.frames ?? 1);
+  const exportTrimStart = exportMode === "preset" ? ((clipCfg?.start ?? 0) + 1) : anim.trimStart;
+  const exportTrimEnd = exportMode === "preset"
+    ? (clipCfg?.end !== undefined && clipCfg.end < totalClipFrames ? clipCfg.end : null)
+    : anim.trimEnd;
+  const lids = anim.expression === "custom" && anim.eyelids
+    ? anim.eyelids
+    : resolvePresetEyelids({ ...entry, anim }, anim.expression);
+  return {
+    clipMode: exportMode,
+    presetId: exportMode === "preset" ? anim.presetId : null,
+    clip: clipId,
+    trimStart: exportTrimStart,
+    trimEnd: exportTrimEnd,
+    cutFrames: [...(anim.cutFrames ?? [])],
+    inPlace: Boolean(anim.inPlace),
+    view: anim.view,
+    motion: anim.motion,
+    customAngles: Boolean(anim.customAngles),
+    customTilt: Boolean(anim.customTilt),
+    customHead: Boolean(anim.customHead),
+    actorRotation: {
+      yaw: clampTurn256(anim.yawTurn),
+      pitch: clampTurn256(anim.pitchTurn),
+      roll: clampTurn256(anim.rollTurn),
+      tilt: clampTurn256(anim.tiltTurn),
+    },
+    headRotation: [
+      clampTurn256(anim.headYawTurn),
+      clampTurn256(anim.headPitchTurn),
+      clampTurn256(anim.headRollTurn),
+    ],
+    expression: anim.expression,
+    eyelids: {
+      leftClosure: Math.round(lids.leftClosure ?? 20),
+      rightClosure: Math.round(lids.rightClosure ?? 20),
+      leftSlant: Math.round(lids.leftSlant ?? 10),
+      rightSlant: Math.round(lids.rightSlant ?? 10),
+    },
+    gazeMode: anim.gazeMode,
+    gazeX: Math.round(anim.gazeX || 0),
+    gazeY: Math.round(anim.gazeY || 0),
+    blink: Boolean(anim.blink),
+    order: step.order,
+    repeat: step.repeat,
+    speed: step.speed,
+    holdStart: step.holdStart,
+    holdEnd: step.holdEnd,
+    useStepPlacement: Boolean(step.useStepPlacement),
+    glidePlacement: Boolean(step.glidePlacement),
+    ...(step.stepPlacement ? { stepPlacement: clonePlacementBox(step.stepPlacement) } : {}),
+    ...(exportableConnectedToySpec(anim.connectedToy, entry.sessionInfo?.game ?? "petz")
+      ? { connectedToy: exportableConnectedToySpec(anim.connectedToy, entry.sessionInfo?.game ?? "petz") }
+      : {}),
+  };
+}
+
+function exportableConnectedToySpec(rawSpec, game = "petz") {
+  const spec = normalizeConnectedToySpec(rawSpec, game);
+  if (!spec) return null;
+  if (spec.toyId.startsWith("custom-toy:") || spec.toyId.startsWith("tab-toy:")) return null;
+  return spec;
+}
+
 function serializeEntryPoseJson(entry) {
+  syncEntryActiveStepBinding(entry);
   const clipCfg = activeClipConfig(entry);
   const clipId = clipCfg?.clip ?? 0;
   const clipRow = (entry.sessionInfo?.clips ?? []).find(c => c.clip === clipId) ?? null;
   const shotIndex = entry.render ? petCurrentFrame(entry) : 0;
-  const rawShotIndex = entry.keptFrameIndices ? (entry.keptFrameIndices[shotIndex] ?? shotIndex) : shotIndex;
+  const fmap = entry.render?.frameMap?.[shotIndex];
+  const rawShotIndex = fmap
+    ? fmap.rawShotIndex
+    : (entry.keptFrameIndices ? (entry.keptFrameIndices[shotIndex] ?? shotIndex) : shotIndex);
   const localFrame = (clipCfg?.start ?? 0) + (clipRow ? (rawShotIndex % Math.max(1, clipRow.frames)) : rawShotIndex);
   const globalFrame = (clipRow?.first ?? 0) + localFrame;
   const lids = entry.anim.expression === "custom" && entry.anim.eyelids
@@ -5350,6 +6851,15 @@ function serializeEntryPoseJson(entry) {
       blink: Boolean(entry.anim.blink),
       paused: Boolean(entry.anim.paused),
       frameOffset: shotIndex,
+      ...(exportableConnectedToySpec(entry.anim.connectedToy, entry.sessionInfo?.game ?? "petz")
+        ? { connectedToy: exportableConnectedToySpec(entry.anim.connectedToy, entry.sessionInfo?.game ?? "petz") }
+        : {}),
+    },
+    chain: {
+      endMode: entry.chainEndMode || "loop",
+      startDelay: entry.chainStartDelay || 0,
+      activeStep: entry.activeStepIndex ?? 0,
+      steps: entry.chain.map(step => serializeChainStepPreset(entry, step)),
     },
     ...(entry.sessionInfo?.supportsBody && entry.body ? { body: { ...entry.body } } : {}),
     ...(hasPaintGroups || hasPaintAreas ? { bodyPaint: structuredClone(entry.bodyPaint) } : {}),
@@ -5393,6 +6903,12 @@ function applyPoseJsonObject(entry, parsed) {
   if (entry.pairLink) {
     unlinkPetPair(entry, { switchMode: "all" });
   }
+  entry.chainEndMode = "loop";
+  entry.chainStartDelay = 0;
+  entry.chain = [createChainStep({ anim: structuredClone(entry.anim) })];
+  entry.activeStepIndex = 0;
+  entry.needsStepCachePrune = true;
+  syncEntryActiveStepBinding(entry);
 
   const ap = parsed.animationPreset && typeof parsed.animationPreset === "object" ? parsed.animationPreset : null;
   const clips = entry.sessionInfo?.clips ?? [];
@@ -5465,6 +6981,13 @@ function applyPoseJsonObject(entry, parsed) {
     }
     if (typeof ap.paused === "boolean") entry.anim.paused = ap.paused;
     if (Number.isInteger(ap.frameOffset) && ap.frameOffset >= 0) entry.anim.frameOffset = ap.frameOffset;
+    entry.anim.connectedToy = ap.connectedToy && entry.sessionInfo?.kind !== "toy"
+      ? normalizeConnectedToySpec(ap.connectedToy, entry.sessionInfo?.game ?? "petz")
+      : null;
+  } else if (parsed.connectedToy && entry.sessionInfo?.kind !== "toy") {
+    entry.anim.connectedToy = normalizeConnectedToySpec(parsed.connectedToy, entry.sessionInfo?.game ?? "petz");
+  } else {
+    entry.anim.connectedToy = null;
   }
 
   const pose = parsed.pose && typeof parsed.pose === "object" ? parsed.pose : parsed;
@@ -5630,6 +7153,136 @@ function applyPoseJsonObject(entry, parsed) {
     needsBabyzClothes = true;
   }
 
+  if (parsed.chain && typeof parsed.chain === "object" && Array.isArray(parsed.chain.steps) && parsed.chain.steps.length > 0) {
+    entry.chainEndMode = CHAIN_END_MODES.includes(parsed.chain.endMode) ? parsed.chain.endMode : "loop";
+    entry.chainStartDelay = Math.max(
+      0,
+      Math.min(IMAGE_LIMITS.maxChainStartDelay, Math.trunc(Number(parsed.chain.startDelay) || 0)),
+    );
+    const savedPaused = Boolean(entry.anim.paused);
+    const savedOffset = Math.trunc(entry.anim.frameOffset) || 0;
+    const baseAnimTemplate = structuredClone(entry.anim);
+    const builtSteps = [];
+    for (const rawStep of parsed.chain.steps.slice(0, IMAGE_LIMITS.maxChainSteps)) {
+      if (!rawStep || typeof rawStep !== "object") continue;
+      const st = createChainStep({
+        anim: structuredClone(baseAnimTemplate),
+        order: rawStep.order,
+        repeat: rawStep.repeat,
+        speed: rawStep.speed,
+        holdStart: rawStep.holdStart,
+        holdEnd: rawStep.holdEnd,
+        useStepPlacement: Boolean(rawStep.useStepPlacement),
+        glidePlacement: Boolean(rawStep.glidePlacement),
+        stepPlacement: rawStep.stepPlacement && typeof rawStep.stepPlacement === "object"
+          ? rawStep.stepPlacement
+          : null,
+      });
+      const sa = st.anim;
+      if (rawStep.clipMode === "preset" && rawStep.presetId && presets.some(p => p.id === rawStep.presetId)) {
+        sa.clipMode = "preset";
+        sa.presetId = rawStep.presetId;
+        const mp = presets.find(p => p.id === rawStep.presetId);
+        sa.clip = mp.clip;
+        sa.trimStart = 1;
+        sa.trimEnd = null;
+      } else if (Number.isInteger(rawStep.clip)) {
+        const fc = clips.find(c => c.clip === rawStep.clip);
+        if (fc || !clips.length) {
+          sa.clipMode = "all";
+          sa.clipSearch = "";
+          sa.standingOnly = false;
+          sa.clip = rawStep.clip;
+          const mf = Math.max(1, fc?.frames ?? 1);
+          const ts = Number.isInteger(rawStep.trimStart) ? Math.max(1, Math.min(mf, rawStep.trimStart)) : 1;
+          const te = Number.isInteger(rawStep.trimEnd) ? Math.max(ts, Math.min(mf, rawStep.trimEnd)) : null;
+          sa.trimStart = ts;
+          sa.trimEnd = te !== null && te < mf ? te : null;
+        }
+      }
+      if (typeof rawStep.inPlace === "boolean") sa.inPlace = rawStep.inPlace;
+      if (typeof rawStep.view === "string" && ["portrait", "front", "three-quarter", "left", "right", "back"].includes(rawStep.view)) {
+        sa.view = rawStep.view;
+        const tmpEntry = { ...entry, anim: sa, id: -1 };
+        if (!rawStep.customAngles && !rawStep.customTilt && !rawStep.customHead) {
+          applyViewPresetAngles(tmpEntry);
+        }
+      }
+      if (typeof rawStep.motion === "string" && ["still", "sway", "spin"].includes(rawStep.motion)) {
+        sa.motion = rawStep.motion;
+      }
+      if (Array.isArray(rawStep.cutFrames)) {
+        sa.cutFrames = rawStep.cutFrames.map(n => Math.trunc(Number(n))).filter(n => n >= 1);
+        sa.cutHistory = [];
+        sa.preserveCutFramesOnce = sa.cutFrames.length > 0;
+      } else {
+        sa.cutFrames = [];
+        sa.cutHistory = [];
+        sa.preserveCutFramesOnce = false;
+      }
+      if (rawStep.actorRotation && typeof rawStep.actorRotation === "object") {
+        if (rawStep.customAngles) {
+          if (rawStep.actorRotation.yaw !== undefined) sa.yawTurn = toTurn(rawStep.actorRotation.yaw);
+          if (rawStep.actorRotation.pitch !== undefined) sa.pitchTurn = toTurn(rawStep.actorRotation.pitch);
+          if (rawStep.actorRotation.roll !== undefined) sa.rollTurn = toTurn(rawStep.actorRotation.roll);
+          sa.yaw = Math.max(-180, Math.min(180, turnToDegrees(sa.yawTurn)));
+          sa.pitch = Math.max(-180, Math.min(180, turnToDegrees(sa.pitchTurn)));
+          sa.roll = Math.max(-180, Math.min(180, turnToDegrees(sa.rollTurn)));
+          sa.angleSourceUnit = useDegrees ? "deg" : "turn256";
+          sa.customAngles = true;
+        }
+        if (rawStep.customTilt && rawStep.actorRotation.tilt !== undefined) {
+          sa.tiltTurn = toTurn(rawStep.actorRotation.tilt);
+          sa.tilt = Math.max(-180, Math.min(180, turnToDegrees(sa.tiltTurn)));
+          sa.customTilt = true;
+        }
+      }
+      if (rawStep.customHead && Array.isArray(rawStep.headRotation) && rawStep.headRotation.length >= 3) {
+        sa.headYawTurn = toTurn(rawStep.headRotation[0]);
+        sa.headPitchTurn = toTurn(rawStep.headRotation[1]);
+        sa.headRollTurn = toTurn(rawStep.headRotation[2]);
+        sa.headYaw = Math.max(-180, Math.min(180, turnToDegrees(sa.headYawTurn)));
+        sa.headPitch = Math.max(-180, Math.min(180, turnToDegrees(sa.headPitchTurn)));
+        sa.headRoll = Math.max(-180, Math.min(180, turnToDegrees(sa.headRollTurn)));
+        sa.customHead = true;
+      }
+      if (typeof rawStep.gazeMode === "string" && ["default", "0", "1", "2"].includes(rawStep.gazeMode)) {
+        sa.gazeMode = rawStep.gazeMode;
+        sa.gazeX = Math.max(-32, Math.min(32, Math.round(Number(rawStep.gazeX) || 0)));
+        sa.gazeY = Math.max(-32, Math.min(32, Math.round(Number(rawStep.gazeY) || 0)));
+      }
+      if (typeof rawStep.expression === "string" && rawStep.expression !== "custom") {
+        sa.expression = rawStep.expression;
+        sa.eyelids = resolvePresetEyelids({ ...entry, anim: sa }, rawStep.expression);
+      } else if (rawStep.eyelids && typeof rawStep.eyelids === "object") {
+        sa.eyelids = {
+          leftClosure: Math.max(0, Math.min(100, Math.round(Number(rawStep.eyelids.leftClosure ?? 20)))),
+          rightClosure: Math.max(0, Math.min(100, Math.round(Number(rawStep.eyelids.rightClosure ?? 20)))),
+          leftSlant: clampTurn256(rawStep.eyelids.leftSlant ?? 10),
+          rightSlant: clampTurn256(rawStep.eyelids.rightSlant ?? 10),
+        };
+        sa.expression = "custom";
+      }
+      if (typeof rawStep.blink === "boolean") sa.blink = rawStep.blink;
+      sa.connectedToy = rawStep.connectedToy && entry.sessionInfo?.kind !== "toy"
+        ? normalizeConnectedToySpec(rawStep.connectedToy, entry.sessionInfo?.game ?? "petz")
+        : null;
+      builtSteps.push(st);
+    }
+    if (builtSteps.length > 0) {
+      entry.chain = builtSteps;
+      entry.activeStepIndex = Math.max(
+        0,
+        Math.min(builtSteps.length - 1, Math.trunc(Number(parsed.chain.activeStep) || 0)),
+      );
+      entry.anim = entry.chain[entry.activeStepIndex].anim;
+      entry.anim.paused = savedPaused;
+      entry.anim.frameOffset = savedOffset;
+      syncEntryActiveStepBinding(entry);
+    }
+  }
+  invalidateEntryStepRenders(entry);
+
   return { needsRebuild, needsBabyzClothes, clipSkippedNote };
 }
 
@@ -5737,18 +7390,49 @@ removeBgImage.onclick = () => {
   refreshScene();
 };
 
+stepCustomPlacementCheck.onchange = () => {
+  const entry = activePet();
+  const step = activeChainStep(entry);
+  if (!entry || !step || (entry.chain?.length ?? 0) <= 1) return;
+  step.useStepPlacement = stepCustomPlacementCheck.checked;
+  if (step.useStepPlacement && !step.stepPlacement) {
+    step.stepPlacement = effectiveStepBasePlacement(entry, entry.activeStepIndex ?? 0);
+  }
+  if (!step.useStepPlacement) {
+    step.glidePlacement = false;
+  }
+  rebuildEntryChainTimeline(entry);
+  if (step.useStepPlacement) focusPreviewOnEditableStepFrame(entry);
+  syncPlacementControls();
+  refreshScene();
+};
+
+stepGlidePlacementCheck.onchange = () => {
+  const entry = activePet();
+  const step = activeChainStep(entry);
+  if (!entry || !step || !step.useStepPlacement) return;
+  step.glidePlacement = stepGlidePlacementCheck.checked;
+  rebuildEntryChainTimeline(entry);
+  syncPlacementControls();
+  refreshScene();
+};
+
 petScaleInput.oninput = () => {
   const entry = activePet();
   if (!entry) return;
-  setUniformPetScale(entry.placement, Number(petScaleInput.value) || 1);
+  const targetPl = editablePlacementFor(entry) ?? entry.placement;
+  setUniformPetScale(targetPl, Number(petScaleInput.value) || 1);
   if (linkedPartnerOf(entry)) alignPairPositions(entry);
+  commitEditablePlacementUpdate(entry);
   syncPlacementControls();
   refreshScene();
 };
 petRotationInput.oninput = () => {
   const entry = activePet();
   if (!entry) return;
-  entry.placement.rotation = normalizeRotation(Number(petRotationInput.value) || 0);
+  const targetPl = editablePlacementFor(entry) ?? entry.placement;
+  targetPl.rotation = normalizeRotation(Number(petRotationInput.value) || 0);
+  commitEditablePlacementUpdate(entry);
   syncPlacementControls();
   drawSceneFrame(frameIndex);
   updateDimensionsAndScale();
@@ -5756,7 +7440,9 @@ petRotationInput.oninput = () => {
 petFlipXCheck.onchange = () => {
   const entry = activePet();
   if (!entry) return;
-  entry.placement.flipX = petFlipXCheck.checked;
+  const targetPl = editablePlacementFor(entry) ?? entry.placement;
+  targetPl.flipX = petFlipXCheck.checked;
+  commitEditablePlacementUpdate(entry);
   syncPlacementControls();
   refreshScene();
 };
@@ -5779,7 +7465,9 @@ petXInput.oninput = () => {
     entry.placement.x = Math.round(entry.placement.x + dx);
     partner.placement.x = Math.round(partner.placement.x + dx);
   } else {
-    entry.placement.x = nextX;
+    const targetPl = editablePlacementFor(entry) ?? entry.placement;
+    targetPl.x = nextX;
+    commitEditablePlacementUpdate(entry);
   }
   syncPlacementControls();
   drawSceneFrame(frameIndex);
@@ -5795,7 +7483,9 @@ petYInput.oninput = () => {
     entry.placement.y = Math.round(entry.placement.y + dy);
     partner.placement.y = Math.round(partner.placement.y + dy);
   } else {
-    entry.placement.y = nextY;
+    const targetPl = editablePlacementFor(entry) ?? entry.placement;
+    targetPl.y = nextY;
+    commitEditablePlacementUpdate(entry);
   }
   syncPlacementControls();
   drawSceneFrame(frameIndex);
@@ -5817,8 +7507,10 @@ centerPetButton.onclick = () => {
     partner.placement.y = Math.round(partner.placement.y + dy);
     alignPairPositions(entry);
   } else {
-    entry.placement.x = targetX;
-    entry.placement.y = targetY;
+    const targetPl = editablePlacementFor(entry) ?? entry.placement;
+    targetPl.x = targetX;
+    targetPl.y = targetY;
+    commitEditablePlacementUpdate(entry);
   }
   syncPlacementControls();
   refreshScene();
@@ -5826,17 +7518,19 @@ centerPetButton.onclick = () => {
 resetBoxButton.onclick = () => {
   const entry = activePet();
   if (!entry) return;
+  const targetPl = editablePlacementFor(entry) ?? entry.placement;
   const bh = entry.render ? Math.max(1, entry.render.bounds.bottom - entry.render.bounds.top) : 0;
-  const oldSy = entry.placement.scaleY ?? entry.placement.scale ?? 1;
-  const centerY = entry.placement.y - (bh * oldSy) / 2;
+  const oldSy = targetPl.scaleY ?? targetPl.scale ?? 1;
+  const centerY = targetPl.y - (bh * oldSy) / 2;
   const defScale = defaultPetScaleForBackdrop(entry);
-  setUniformPetScale(entry.placement, defScale);
-  entry.placement.rotation = 0;
-  entry.placement.flipX = false;
+  setUniformPetScale(targetPl, defScale);
+  targetPl.rotation = 0;
+  targetPl.flipX = false;
   if (canMovePets() && bh > 0) {
-    entry.placement.y = Math.round(centerY + (bh * defScale) / 2);
+    targetPl.y = Math.round(centerY + (bh * defScale) / 2);
   }
   if (linkedPartnerOf(entry)) alignPairPositions(entry);
+  commitEditablePlacementUpdate(entry);
   syncPlacementControls();
   refreshScene();
 };
@@ -5904,15 +7598,30 @@ togglePlay.onclick = () => {
   const target = playbackTargetPet();
   if (!target) return;
   const count = target.render.shots.length;
-  if (count <= 1) return;
+  if (count <= 1 && !(target.chainStartDelay > 0)) return;
   const partner = linkedPartnerOf(target);
   if (target.anim.paused) {
     const resumeCur = petCurrentFrame(target);
-    target.anim.frameOffset = (((resumeCur - frameIndex) % count) + count) % count;
+    const delay = Math.max(0, Math.trunc(Number(target.chainStartDelay) || 0));
+    const endMode = target.chainEndMode || "loop";
+    const otherPlaying = readyPets().some(
+      other => other.id !== target.id && other.id !== partner?.id && !other.anim.paused,
+    );
+    if ((endMode === "hold" || endMode === "hide" || delay > 0) && !otherPlaying) {
+      frameIndex = delay + resumeCur;
+      target.anim.frameOffset = 0;
+    } else if (endMode === "pingpong" && count > 1) {
+      const period = count * 2 - 2;
+      const rel = frameIndex - delay;
+      target.anim.frameOffset = (((resumeCur - rel) % period) + period) % period;
+    } else {
+      const rel = frameIndex - delay;
+      target.anim.frameOffset = count > 0 ? (((resumeCur - rel) % count) + count) % count : 0;
+    }
     target.anim.paused = false;
     if (partner?.render?.shots?.length > 1) {
       const pCount = partner.render.shots.length;
-      partner.anim.frameOffset = ((((resumeCur % pCount) - frameIndex) % pCount) + pCount) % pCount;
+      partner.anim.frameOffset = target.anim.frameOffset % pCount;
       partner.anim.paused = false;
     }
   } else {
@@ -5938,13 +7647,14 @@ togglePlayAll.onclick = () => {
   for (const entry of ready) {
     if (handled.has(entry.id)) continue;
     const count = entry.render.shots.length;
-    if (count <= 1) continue;
+    if (count <= 1 && !(entry.chainStartDelay > 0)) continue;
     const partner = linkedPartnerOf(entry);
     if (partner?.render?.shots?.length > 1) {
       const leader = entry.pairLink.role === "A" ? entry : partner;
       const follower = leader === entry ? partner : entry;
       enforcePairFrameCountLock(leader, follower);
       const shared = Math.max(1, leader.render.shots.length);
+      const delay = Math.max(0, Math.trunc(Number(leader.chainStartDelay) || 0));
       handled.add(leader.id);
       handled.add(follower.id);
       if (pauseAll) {
@@ -5955,7 +7665,8 @@ togglePlayAll.onclick = () => {
         follower.anim.paused = true;
       } else {
         const cur = petCurrentFrame(leader) % shared;
-        const off = (((cur - frameIndex) % shared) + shared) % shared;
+        const rel = frameIndex - delay;
+        const off = (((cur - rel) % shared) + shared) % shared;
         leader.anim.frameOffset = off;
         follower.anim.frameOffset = off;
         leader.anim.paused = false;
@@ -5967,7 +7678,14 @@ togglePlayAll.onclick = () => {
       entry.anim.frameOffset = petCurrentFrame(entry);
       entry.anim.paused = true;
     } else if (entry.anim.paused) {
-      entry.anim.frameOffset = (((entry.anim.frameOffset - frameIndex) % count) + count) % count;
+      const delay = Math.max(0, Math.trunc(Number(entry.chainStartDelay) || 0));
+      const rel = frameIndex - delay;
+      if ((entry.chainEndMode || "loop") === "pingpong" && count > 1) {
+        const period = count * 2 - 2;
+        entry.anim.frameOffset = (((entry.anim.frameOffset - rel) % period) + period) % period;
+      } else {
+        entry.anim.frameOffset = count > 0 ? (((entry.anim.frameOffset - rel) % count) + count) % count : 0;
+      }
       entry.anim.paused = false;
     }
   }
@@ -6102,8 +7820,12 @@ download.onclick = async () => {
         scaleY: entry.placement.scaleY ?? entry.placement.scale,
         rotation: entry.placement.rotation ?? 0,
         flipX: Boolean(entry.placement.flipX),
+        framePlacements: entry.render.framePlacements ?? null,
         frameOffset: entry.anim.paused ? petCurrentFrame(entry) : entry.anim.frameOffset,
         paused: entry.anim.paused,
+        endMode: entry.chainEndMode || "loop",
+        startDelay: entry.chainStartDelay || 0,
+        ...(entry.render.chainFrames ? { chainFrames: entry.render.chainFrames } : {}),
         ...(entry.keptFrameIndices ? { keptFrameIndices: entry.keptFrameIndices } : {}),
       })),
       frameCount: sceneMetrics.frameCount,

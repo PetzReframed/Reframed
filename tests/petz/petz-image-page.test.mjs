@@ -51,18 +51,27 @@ test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clo
     "body-head", "body-ears", "body-paws", "body-length", "body-face", "body-legs", "body-zscale", "body-fuzz", "reset-body",
     "body-paint", "coat-palette-block", "coat-palette-upload", "coat-palette-select",
     "paint-all-select", "paint-all-custom", "paint-parts-list", "paint-shift", "reset-paint",
-    "animation", "preset",
+    "animation", "chain-bar", "chain-summary", "chain-add-step", "chain-step-list", "chain-step-toolbar",
+    "chain-active-label", "chain-dup-step", "chain-move-prev", "chain-move-next", "chain-remove-step", "chain-clear",
+    "chain-settings", "chain-timing-scope", "step-order", "step-repeat", "step-speed", "step-hold-start", "step-hold-end",
+    "chain-end-mode", "chain-start-delay", "preset",
     "paired-picker", "paired-partner", "paired-action", "paired-spacing-row", "paired-spacing", "paired-swap", "paired-sync", "paired-unlink", "paired-duplicate",
     "clip-search", "standing-only", "clip-list",
     "clip-trim-row", "clip-start", "clip-end", "reset-clip-trim",
     "cut-frames-panel", "cut-frames-scope", "trim-before-frame", "trim-after-frame", "cut-current-frame", "reset-cut-frames", "cut-frames-input", "cut-frames-grid",
+    "connected-toy-panel", "connected-toy-scope", "connected-toy-recommend-bar", "connected-toy-hint", "connected-toy-quick",
+    "connected-toy-upload-row", "connected-toy-upload", "connected-toy-upload-status", "connected-toy-search", "connected-toy-select",
+    "connected-toy-options", "connected-toy-socket", "connected-toy-clip", "connected-toy-palette",
+    "connected-toy-x", "connected-toy-y", "connected-toy-scale", "connected-toy-angle", "connected-toy-flip",
+    "connected-toy-reset", "connected-toy-clear", "apply-toy-all-steps",
     "in-place",
     "camera", "camera-3d", "view", "motion",
     "angle-units", "yaw", "pitch", "roll", "tilt", "head-yaw", "head-pitch", "head-roll", "reset-angles",
     "expression", "gaze-mode", "gaze-x", "gaze-y",
-    "fine-eyelids", "lid-left-closure", "lid-right-closure", "lid-left-slant", "lid-right-slant", "blink",
+    "fine-eyelids", "lid-left-closure", "lid-right-closure", "lid-left-slant", "lid-right-slant", "blink", "apply-camera-all-steps",
     "pose-preset-bar", "export-pose-json", "import-pose-json", "pose-json-status",
-    "placement", "pet-scale", "pet-rotation", "pet-flip-x", "position-sliders", "pet-x", "pet-y", "center-pet", "reset-box",
+    "placement", "step-placement-controls", "step-custom-placement", "step-glide-row", "step-glide-placement",
+    "pet-scale", "pet-rotation", "pet-flip-x", "position-sliders", "pet-x", "pet-y", "center-pet", "reset-box",
     "background", "bg-color", "wallpaper", "playscene", "playscene-variant", "playscene-fixture", "bg-image", "remove-bg-image",
     "scale", "speed-preset", "delay", "shadow",
     "stage", "canvas", "playback-pet", "toggle-play", "prev-frame", "next-frame",
@@ -145,6 +154,14 @@ test("Image Maker wires cross-game worker routing and gates Oddballz and Babyz U
   assert.match(imageApp, /handleLinkedPairRendered/);
   assert.match(imageApp, /enforcePairFrameCountLock/);
   assert.match(imageApp, /clampPairMoveDelta/);
+  assert.match(imageApp, /assembleChainTimeline/);
+  assert.match(imageApp, /petChainRendered/);
+  assert.match(imageApp, /toy-attachments\.js/);
+  assert.match(imageApp, /syncConnectedToyControls/);
+  assert.match(imageWorker, /petChainStepCaches/);
+  assert.match(imageWorker, /maxGifTotalPixels/);
+  assert.match(imageWorker, /addCustomConnectedToy/);
+  assert.match(imageWorker, /inspectConnectedToy/);
   const spacingSlider = tags(html).find(e => e.tag === "input" && e.attributes.id === "paired-spacing");
   assert.equal(spacingSlider?.attributes.min, "-200");
   assert.equal(spacingSlider?.attributes.max, "200");

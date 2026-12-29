@@ -35,6 +35,13 @@ import {
   opaqueBounds,
 } from "./render.js";
 import { animationClipLabel } from "./clip-names.js";
+import {
+  babyz2dHoldPoint,
+  blitRgbaOver,
+  normalizeConnectedToySpec,
+  resolveAutoToySocket,
+  transformConnectedToySprite,
+} from "./toy-attachments.js";
 
 const SAVE_HEADER_SIZE = 0x435;
 const SAVE_MAGIC = 0x0acb0002;
@@ -324,6 +331,7 @@ function loadBabyzModules() {
       parseLnzSections: rawPosesMod.parseLnzSections,
       afterTilt: drawingMod.afterTilt,
       drawModelSurfaces: drawingMod.drawModelSurfaces,
+      projectBallModel: drawingMod.projectBallModel,
       createWardrobe: clothingMod.createWardrobe,
       dressedForm: clothingMod.dressedForm,
       readBabySaveParts: saveCopyMod.readBabySaveParts,
@@ -1621,6 +1629,7 @@ function groupFilmstripsIntoClips(loadedStrips) {
         frames: seq.frames.length,
         label,
         rawName: seq.rawName,
+        shortStem,
         isAway: /_AWAY$/i.test(stem),
         stripFrames: seq.frames,
       });
@@ -1671,6 +1680,20 @@ export function createBabyzAdapter({
 } = {}) {
   let fallbackKeeper = null;
   let statePromise = null;
+  const connectedToyCache = new Map();
+
+  async function getConnectedToySession(toyId) {
+    const key = String(toyId ?? "").trim();
+    if (!key) return null;
+    if (!connectedToyCache.has(key)) {
+      const pending = addToy(`__babyz_connected__:${key}`, { toyId: key });
+      connectedToyCache.set(key, pending);
+      pending.catch(() => {
+        if (connectedToyCache.get(key) === pending) connectedToyCache.delete(key);
+      });
+    }
+    return connectedToyCache.get(key);
+  }
 
   async function workerSafeUnpack(packed, options = {}) {
     let info = null;
@@ -2352,8 +2375,47 @@ export function createBabyzAdapter({
           }
         }
 
+        const connSpec = options.connectedToy
+          ? normalizeConnectedToySpec(options.connectedToy, "babyz")
+          : null;
+        const connToySession = connSpec ? await getConnectedToySession(connSpec.toyId) : null;
+        const resolvedSocket = connSpec && connToySession
+          ? (connSpec.socket === "auto"
+            ? resolveAutoToySocket({
+              game: "babyz",
+              species: "babyz",
+              clipId: clip,
+              toyId: connSpec.toyId,
+              toyLabel: connToySession.name,
+            })
+            : connSpec.socket)
+          : null;
+
+        let anchorBall = 119;
+        let overBall = null;
+        let splitInPlace = false;
+        let drawBehindWhole = false;
+        if (resolvedSocket === "hand") {
+          anchorBall = 119;
+          overBall = 119;
+          splitInPlace = true;
+        } else if (resolvedSocket === "belly") {
+          anchorBall = 122;
+          overBall = 122;
+          splitInPlace = true;
+        } else if (resolvedSocket === "mouth") {
+          anchorBall = 123;
+        } else if (resolvedSocket === "head-top") {
+          anchorBall = 35;
+        } else if (resolvedSocket === "floor-behind") {
+          anchorBall = connToySession?.toySlug === "high-chair" ? 4 : 70;
+          drawBehindWhole = true;
+        }
+
         let depthOrder = babyDepthOrder(activeForm);
-        const shots = schedule.steps.map((step, index) => {
+        const shots = [];
+        for (let index = 0; index < schedule.steps.length; index++) {
+          const step = schedule.steps[index];
           const globalFrame = group.first + step.frame;
           const lids = lidFrames ? lidFrames[index] : baseLids;
           const frameModel = buildBabyFrameModel(activeForm, globalFrame, {
@@ -2367,14 +2429,69 @@ export function createBabyzAdapter({
           });
           const rendered = mods.drawModelSurfaces(frameModel, {
             depthOrder,
+            ...(overBall !== null ? { overBall, inPlace: splitInPlace } : {}),
             lids,
             lidColors: activeForm.lidColors ?? null,
             lookAtUser,
             gaze: gazeFn,
           });
           depthOrder = rendered.picture.depthOrder ?? depthOrder;
-          return shotFromSurface(rendered.whole, maxSide, pixelBudget);
-        });
+
+          if (!connToySession || !connSpec) {
+            shots.push(shotFromSurface(rendered.whole, maxSide, pixelBudget));
+            continue;
+          }
+
+          const rawToy = await connToySession.renderConnectedFrame({
+            stepIndex: index,
+            clip: connSpec.clip,
+            socket: resolvedSocket,
+            babyFrameModel: frameModel,
+            babyYaw: step.yaw,
+            babyPitch: step.pitch,
+            babyRoll: step.roll,
+            itemPaletteHex: options.connectedToyPaletteHex ?? null,
+            itemPaletteRgb: options.connectedToyPaletteRgb ?? null,
+          });
+          const toyLayer = transformConnectedToySprite(rawToy, connSpec);
+          if (!toyLayer) {
+            shots.push(shotFromSurface(rendered.whole, maxSide, pixelBudget));
+            continue;
+          }
+
+          const projected = mods.projectBallModel(frameModel);
+          const safeAnchor = Math.min(Math.max(0, anchorBall), projected.points.length - 1);
+          const anchorPt = projected.points[safeAnchor] ?? [0, 0];
+          const toyX = Math.round(anchorPt[0] - toyLayer.grabX + connSpec.offsetX);
+          const toyY = Math.round(anchorPt[1] - toyLayer.grabY + connSpec.offsetY);
+
+          const whole = rendered.whole;
+          const uLeft = Math.min(whole.x, toyX);
+          const uTop = Math.min(whole.y, toyY);
+          const uRight = Math.max(whole.x + whole.width, toyX + toyLayer.width);
+          const uBottom = Math.max(whole.y + whole.height, toyY + toyLayer.height);
+          const uW = Math.max(1, uRight - uLeft);
+          const uH = Math.max(1, uBottom - uTop);
+          if (uW * uH > pixelBudget) {
+            throw Object.assign(RangeError("This Babyz frame exceeds the pixel budget."), { code: "limits" });
+          }
+
+          const unionData = new Uint8ClampedArray(uW * uH * 4);
+          if (drawBehindWhole) {
+            blitRgbaOver(unionData, uW, uH, toyLayer.data, toyLayer.width, toyLayer.height, toyX - uLeft, toyY - uTop);
+            blitRgbaOver(unionData, uW, uH, whole.data, whole.width, whole.height, whole.x - uLeft, whole.y - uTop);
+          } else if (rendered.parts?.over?.length) {
+            const base = rendered.parts.base;
+            const over = rendered.parts.over[0];
+            blitRgbaOver(unionData, uW, uH, base.data, base.width, base.height, base.x - uLeft, base.y - uTop);
+            blitRgbaOver(unionData, uW, uH, toyLayer.data, toyLayer.width, toyLayer.height, toyX - uLeft, toyY - uTop);
+            blitRgbaOver(unionData, uW, uH, over.data, over.width, over.height, over.x - uLeft, over.y - uTop);
+          } else {
+            blitRgbaOver(unionData, uW, uH, whole.data, whole.width, whole.height, whole.x - uLeft, whole.y - uTop);
+            blitRgbaOver(unionData, uW, uH, toyLayer.data, toyLayer.width, toyLayer.height, toyX - uLeft, toyY - uTop);
+          }
+          shots.push(shotFromSurface({ x: uLeft, y: uTop, width: uW, height: uH, data: unionData }, maxSide, pixelBudget));
+        }
 
         const { rawResult, output } = finalizeRenderResult(shots, schedule, notices, options);
         session.lastRender = rawResult;
@@ -2539,6 +2656,7 @@ export function createBabyzAdapter({
         petId,
         game: "babyz",
         kind: "toy",
+        toySlug: entry.slug,
         is3d: true,
         supportsHex: toyTextureNames.length > 0,
         ...(toyTextureNames.length > 0 ? { hexCapabilities: BABYZ_TOY_HEX_CAPABILITIES } : {}),
@@ -2667,6 +2785,120 @@ export function createBabyzAdapter({
           session.lastRender = rawResult;
           return output;
         },
+        async renderConnectedFrame({
+          stepIndex = 0,
+          clip = null,
+          socket = "hand",
+          babyFrameModel = null,
+          babyYaw = 0,
+          babyPitch = 0,
+          babyRoll = 0,
+          itemPaletteHex = null,
+        } = {}) {
+          let chosenClip = Number.isInteger(clip) && clip >= 0 && clip < anim.directory.groupCount &&
+            anim.directory.groups[clip]?.count > 0
+            ? clip
+            : -1;
+          if (chosenClip < 0) {
+            if (spec3d.skeleton === "DOLL" && (socket === "hand" || socket === "mouth") && anim.directory.groups[16]?.count > 0) {
+              chosenClip = 16;
+            } else {
+              chosenClip = presets[0].clip;
+            }
+          }
+          const bdtBytes = await anim.ensureClip(chosenClip);
+          const group = anim.directory.groups[chosenClip];
+          const localFrame = ((Math.trunc(stepIndex) % group.count) + group.count) % group.count;
+          const activePalette = Array.isArray(itemPaletteHex) && itemPaletteHex.length >= 256
+            ? itemPaletteHex
+            : palette;
+          const activeTextures = resolveToyTextures(activePalette);
+          const activeGroups = spec3d.skeleton === "SPOON"
+            ? (socket === "hand" ? [0, 1] : [0])
+            : spec3d.activeGroups;
+          const baseModel = mods.buildToyLiveModelFromRaw({
+            directory: anim.directory,
+            bdtBytes,
+            groupIndex: chosenClip,
+            frameIndex: localFrame,
+            lnzText,
+            palette: activePalette,
+            textures: activeTextures,
+            outlined: spec3d.outlined,
+            roll: spec3d.roll,
+            activeGroups,
+            name: entry.name,
+          });
+
+          let yaw = wrapTurn(babyYaw);
+          let roll = wrapTurn(spec3d.roll + babyRoll);
+          let rotationYZ = wrapTurn(babyPitch);
+          let balls = baseModel.balls;
+          let pointTransform;
+          let grabBall = 0;
+
+          if (spec3d.skeleton === "RATTLE") {
+            const wrist = babyFrameModel?.frame?.[91];
+            if (Array.isArray(wrist) && wrist.length >= 6) {
+              yaw = wrapTurn(babyYaw + (wrist[3] ?? 0));
+              rotationYZ = wrapTurn(babyPitch + (wrist[4] ?? 0));
+              roll = wrapTurn(spec3d.roll + babyRoll + (wrist[5] ?? 0));
+            }
+          } else if (spec3d.skeleton === "DOLL") {
+            grabBall = balls.length > 18 ? 18 : 0;
+          } else if (spec3d.skeleton === "MILK") {
+            if (socket === "mouth") {
+              balls = balls.map((b, idx) => (idx === 3 ? { ...b, shown: false } : b));
+              grabBall = balls.length > 3 ? 3 : 0;
+              pointTransform = { auxiliaryRotation: { yaw: 0, pitch: 52, roll: 12, tilt: 0 } };
+              roll = wrapTurn((babyYaw >= 0 ? 48 : -48) + babyRoll);
+            } else {
+              grabBall = 0;
+            }
+          } else if (spec3d.skeleton === "DROPPER") {
+            if (socket === "mouth") {
+              grabBall = 0;
+              roll = wrapTurn((babyYaw >= 0 ? 40 : -40) + babyRoll);
+            } else {
+              grabBall = balls.length > 4 ? 4 : 0;
+            }
+          } else if (spec3d.skeleton === "SPOON") {
+            if (socket === "mouth") {
+              balls = balls.map((b, idx) => (idx >= 5 && idx <= 22 ? { ...b, shown: false } : b));
+              grabBall = balls.length > 4 ? 4 : 0;
+              roll = wrapTurn((babyYaw >= 0 ? 36 : -36) + babyRoll);
+            } else {
+              grabBall = balls.length > 2 ? 2 : 0;
+              const wrist = babyFrameModel?.frame?.[91];
+              if (Array.isArray(wrist) && wrist.length >= 4) {
+                yaw = wrapTurn(babyYaw + Math.round((wrist[3] ?? 0) * 0.5));
+              }
+            }
+          }
+
+          const positioned = {
+            ...baseModel,
+            balls,
+            yaw,
+            roll,
+            rotationYZ,
+            ...(pointTransform ? { pointTransform } : {}),
+          };
+          const projected = mods.projectBallModel(positioned);
+          const rendered = mods.drawModelSurfaces(positioned);
+          const whole = rendered.whole;
+          const box = opaqueBounds(whole.data, whole.width, whole.height);
+          if (!box) return null;
+          const safeGrab = Math.min(Math.max(0, grabBall), projected.points.length - 1);
+          const [gxModel, gyModel] = projected.points[safeGrab] ?? [0, 0];
+          return {
+            width: box.right - box.left,
+            height: box.bottom - box.top,
+            rgba: cropRgba(whole.data, whole.width, box),
+            grabX: Math.round(gxModel - whole.x - box.left),
+            grabY: Math.round(gyModel - whole.y - box.top),
+          };
+        },
         dispose() {
           session.lastRender = null;
         },
@@ -2700,6 +2932,7 @@ export function createBabyzAdapter({
       petId,
       game: "babyz",
       kind: "toy",
+      toySlug: entry.slug,
       is3d: false,
       supportsHex: false,
       supportsClothes: false,
@@ -2737,8 +2970,8 @@ export function createBabyzAdapter({
           maxFrames,
         });
 
-        const activePaletteRgb = Array.isArray(options.itemPaletteRgbTable) && options.itemPaletteRgbTable.length >= 256
-          ? options.itemPaletteRgbTable
+        const activePaletteRgb = options.itemPaletteRgb instanceof Uint8Array && options.itemPaletteRgb.length >= 768
+          ? options.itemPaletteRgb
           : paletteRgb;
         const paletteKey = typeof options.itemPaletteId === "string" && options.itemPaletteId
           ? options.itemPaletteId
@@ -2757,6 +2990,70 @@ export function createBabyzAdapter({
         const { rawResult, output } = finalizeRenderResult(shots, schedule, notices, options);
         session.lastRender = rawResult;
         return output;
+      },
+      async renderConnectedFrame({
+        stepIndex = 0,
+        clip = null,
+        socket = "hand",
+        itemPaletteRgb = null,
+      } = {}) {
+        let clipIdx = Number.isInteger(clip) && clip >= 0 && clip < clipEntries.length ? clip : -1;
+        if (clipIdx < 0) {
+          const slugLower = String(entry.slug ?? "").toLowerCase();
+          const patterns = slugLower === "drum"
+            ? [/^beats$/i, /^(?:used|play|anim)/i]
+            : slugLower === "floor-piano"
+              ? [/^key[1-7]$/i, /^(?:play|rest|normal)/i]
+              : slugLower === "cookie-jar" && (socket === "hand" || socket === "mouth")
+                ? [/cookie_x1|^cookie/i, /^(?:grabbed|used|open)/i]
+                : slugLower === "cracker-box" && (socket === "hand" || socket === "mouth")
+                  ? [/cracker_x1|^cracker/i, /^(?:grabbed|used|open)/i]
+                  : socket === "mouth"
+                    ? [/^(?:chew|eat|bite|used|grabbed)/i]
+                    : socket === "floor-behind" || socket === "belly"
+                      ? [/^(?:resting|frontrest|onresting|normal|open|idle)/i]
+                      : [/^(?:used|scrubbing|animating|grabbed|held|play|open)/i, /^(?:resting|frontrest|onresting|idle)/i];
+          for (const pat of patterns) {
+            const hit = clipEntries.findIndex(c => !c.isAway && pat.test(`${c.rawName} ${c.shortStem ?? ""} ${c.label}`));
+            if (hit >= 0) {
+              clipIdx = hit;
+              break;
+            }
+          }
+          if (clipIdx < 0) clipIdx = presets[0]?.clip ?? 0;
+        }
+        const chosen = clipEntries[clipIdx] ?? clipEntries[0];
+        const count = chosen.stripFrames.length;
+        const frame = chosen.stripFrames[((Math.trunc(stepIndex) % count) + count) % count];
+        if (!frame?.width || !frame?.height) return null;
+
+        const palRgb = itemPaletteRgb instanceof Uint8Array && itemPaletteRgb.length >= 768
+          ? itemPaletteRgb
+          : paletteRgb;
+        const rgba = new Uint8ClampedArray(frame.width * frame.height * 4);
+        for (let y = 0; y < frame.height; y++) {
+          const srcRow = (frame.height - 1 - y) * frame.stride;
+          let dst = y * frame.width * 4;
+          for (let x = 0; x < frame.width; x++, dst += 4) {
+            const idx = frame.pixels[srcRow + x];
+            if (idx === FILMSTRIP_TRANSPARENT) continue;
+            const p = idx * 3;
+            rgba[dst] = palRgb[p];
+            rgba[dst + 1] = palRgb[p + 1];
+            rgba[dst + 2] = palRgb[p + 2];
+            rgba[dst + 3] = 255;
+          }
+        }
+        const box = opaqueBounds(rgba, frame.width, frame.height);
+        if (!box) return null;
+        const hold = babyz2dHoldPoint(entry.slug, { ...frame, stemName: chosen.shortStem ?? "" }, socket);
+        return {
+          width: box.right - box.left,
+          height: box.bottom - box.top,
+          rgba: cropRgba(rgba, frame.width, box),
+          grabX: Math.round(hold.grabX - box.left),
+          grabY: Math.round(hold.grabY - box.top),
+        };
       },
       dispose() {
         decodedShotCache.clear();
@@ -2842,9 +3139,24 @@ export function createBabyzAdapter({
   }
 
   function dispose() {
+    for (const pending of connectedToyCache.values()) {
+      Promise.resolve(pending).then(s => s?.dispose?.()).catch(() => {});
+    }
+    connectedToyCache.clear();
     fallbackKeeper?.close?.();
     fallbackKeeper = null;
     statePromise = null;
+  }
+
+  async function inspectToy(toyId) {
+    const toy = await getConnectedToySession(toyId);
+    if (!toy) throw Error(`Unknown Babyz toy: ${toyId}.`);
+    return {
+      toyId: String(toyId),
+      label: toy.name,
+      is3d: Boolean(toy.is3d),
+      clips: [...(toy.clips ?? [])],
+    };
   }
 
   return {
@@ -2852,6 +3164,7 @@ export function createBabyzAdapter({
     addStockBaby,
     addUploadedBaby,
     addToy,
+    inspectToy,
     loadPlayscene,
     dispose,
   };

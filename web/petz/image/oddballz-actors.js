@@ -10,6 +10,7 @@ import {
 import {
   blendOddballzFrames,
   createOddballzBallz,
+  oddballzAngleOf,
   paintOddballzBall,
   paintableBalls,
   poseOddballzFrame,
@@ -53,6 +54,12 @@ import {
 } from "./render.js";
 import { inspectOddballzPaintConfig } from "./paint-palettes.js";
 import { animationClipLabel } from "./clip-names.js";
+import {
+  blitRgbaOver,
+  normalizeConnectedToySpec,
+  resolveAutoToySocket,
+  transformConnectedToySprite,
+} from "./toy-attachments.js";
 
 const ODDBALLZ_STAGE_WIDTH = 640;
 const ODDBALLZ_STAGE_HEIGHT = 480;
@@ -897,6 +904,8 @@ function createBallzActorSession({
   excludedStems = null,
   resolveCustomTexture = () => null,
   getCustomTextureVersion = () => 0,
+  toyId = "",
+  getConnectedToySession = null,
 }) {
   const perActorTextures = customTextures instanceof Map ? customTextures : new Map();
   const excludedSet = excludedStems instanceof Set ? excludedStems : new Set();
@@ -1098,6 +1107,7 @@ function createBallzActorSession({
     petId,
     game: "oddballz",
     kind,
+    ...(toyId ? { toyId } : {}),
     is3d: true,
     supportsHex,
     ...(hexCapabilities ? { hexCapabilities } : {}),
@@ -1289,7 +1299,23 @@ function createBallzActorSession({
         }
       }
 
-      const shots = schedule.steps.map((step, stepIndex) => {
+      const connSpec = kind === "creature" && options.connectedToy && typeof getConnectedToySession === "function"
+        ? normalizeConnectedToySpec(options.connectedToy, "oddballz")
+        : null;
+      const connToySession = connSpec ? await getConnectedToySession(connSpec.toyId) : null;
+      const baseAutoSocket = connSpec && connToySession && connSpec.socket === "auto"
+        ? resolveAutoToySocket({
+          game: "oddballz",
+          species: "oddballz",
+          clipId,
+          toyId: connSpec.toyId,
+          toyLabel: connToySession.name,
+        })
+        : (connSpec?.socket ?? null);
+
+      const shots = [];
+      for (let stepIndex = 0; stepIndex < schedule.steps.length; stepIndex++) {
+        const step = schedule.steps[stepIndex];
         let sourceFrame = inPlace ? (shiftedFrames.get(step.frame) ?? frames[step.frame]) : frames[step.frame];
         if (overlayFrames) {
           const ovIndex = overlayStart + (stepIndex % overlaySpan);
@@ -1303,13 +1329,16 @@ function createBallzActorSession({
             );
           }
         }
+        const activePan = clampAngle(wrapTurn(step.yaw));
+        const activeTilt = clampAngle(step.pitch);
+        const activeRoll = clampAngle(step.roll);
         const pose = poseOddballzFrame(sourceFrame, ballz, model, {
           scale: model.scale,
           axes: { x: 0, y: 0, z: activeZScale },
           ballScale: model.ballScale,
-          pan: clampAngle(wrapTurn(step.yaw)),
-          tilt: clampAngle(step.pitch),
-          roll: clampAngle(step.roll),
+          pan: activePan,
+          tilt: activeTilt,
+          roll: activeRoll,
           head: headAngles,
           shape: null,
           margin: 0,
@@ -1323,6 +1352,81 @@ function createBallzActorSession({
           throw Error("This Oddballz frame has no visible balls.");
         }
         if (poseW > maxSide || poseH > maxSide) {
+          throw Object.assign(
+            RangeError(`The Oddballz actor exceeds the ${maxSide} × ${maxSide} pixel drawing limit.`),
+            { code: "limits" },
+          );
+        }
+
+        // Resolve per-frame Oddballz connected toy socket, including Clip 6 ("Eat Food From Paws")
+        // paws (frames 0..10) -> mouth (frames 11..17) -> swallowed (frames 18+) transition in Auto mode.
+        let frameSocket = baseAutoSocket;
+        if (connSpec?.socket === "auto" && clipId === 6) {
+          frameSocket = step.frame < 11 ? "paws" : (step.frame < 18 ? "mouth" : "hidden");
+        }
+        let connFrame = null;
+        if (connToySession && connSpec && frameSocket && frameSocket !== "hidden") {
+          const rawToy = await connToySession.renderConnectedFrame({
+            stepIndex,
+            clip: connSpec.clip,
+            socket: frameSocket,
+            creaturePose: pose,
+            creaturePan: activePan,
+            creatureTilt: activeTilt,
+            creatureRoll: activeRoll,
+            itemPaletteRgb: options.connectedToyPaletteRgb ?? null,
+          });
+          const toyLayer = transformConnectedToySprite(rawToy, connSpec);
+          if (toyLayer) {
+            let attachedBall = 66;
+            let anchorBall = 66;
+            let preDraw = false;
+            if (frameSocket === "mouth") {
+              attachedBall = 7;
+              anchorBall = 7;
+            } else if (frameSocket === "suckle") {
+              attachedBall = 65;
+              anchorBall = model.keyBalls.tongue1 >= 0 ? model.keyBalls.tongue1 : 65;
+            } else if (frameSocket === "hand-right") {
+              attachedBall = 23;
+              anchorBall = 23;
+            } else if (frameSocket === "hand-left") {
+              attachedBall = 22;
+              anchorBall = 22;
+            } else if (frameSocket === "ride") {
+              attachedBall = -1;
+              anchorBall = 66;
+              preDraw = true;
+            } else if (frameSocket === "floor-behind") {
+              attachedBall = -1;
+              anchorBall = model.keyBalls.chest >= 0 ? model.keyBalls.chest : 6;
+              preDraw = true;
+            }
+            const safeAnchor = Math.min(Math.max(0, anchorBall), Math.floor(pose.positions.length / 3) - 1);
+            const toyPoseLeft = Math.round(pose.positions[3 * safeAnchor] - toyLayer.grabX + connSpec.offsetX);
+            const toyPoseTop = Math.round(pose.positions[3 * safeAnchor + 1] - toyLayer.grabY + connSpec.offsetY);
+            connFrame = {
+              layer: toyLayer,
+              socket: frameSocket,
+              attachedBall,
+              preDraw,
+              toyPoseLeft,
+              toyPoseTop,
+            };
+          }
+        }
+
+        const drawBounds = connFrame
+          ? {
+            left: Math.min(pose.bounds.left, connFrame.toyPoseLeft),
+            top: Math.min(pose.bounds.top, connFrame.toyPoseTop),
+            right: Math.max(pose.bounds.right, connFrame.toyPoseLeft + connFrame.layer.width),
+            bottom: Math.max(pose.bounds.bottom, connFrame.toyPoseTop + connFrame.layer.height),
+          }
+          : pose.bounds;
+        const drawW = drawBounds.right - drawBounds.left;
+        const drawH = drawBounds.bottom - drawBounds.top;
+        if (drawW > maxSide || drawH > maxSide) {
           throw Object.assign(
             RangeError(`The Oddballz actor exceeds the ${maxSide} × ${maxSide} pixel drawing limit.`),
             { code: "limits" },
@@ -1353,8 +1457,8 @@ function createBallzActorSession({
         const snapshotEyelidAngle = drawState.eyelidMemory.angle;
 
         const drawOnce = margin => {
-          const surfaceW = poseW + margin * 2;
-          const surfaceH = poseH + margin * 2;
+          const surfaceW = drawW + margin * 2;
+          const surfaceH = drawH + margin * 2;
           if (surfaceW * surfaceH > pixelBudget) {
             throw Object.assign(RangeError("This Oddballz frame exceeds the pixel budget."), { code: "limits" });
           }
@@ -1363,31 +1467,96 @@ function createBallzActorSession({
             height: surfaceH,
             pixels: new Uint16Array(surfaceW * surfaceH).fill(TRANSPARENT_SENTINEL),
           };
-          drawOddballzBallzFrame(
-            surface,
-            scene,
-            {
-              pose,
-              ballz,
-              model,
-              drawState,
-              point: { x: margin, y: margin },
-              state: drawWords,
-            },
-            true,
-          );
-
           const rgba = new Uint8ClampedArray(surfaceW * surfaceH * 4);
-          const indexed = surface.pixels;
-          for (let i = 0; i < indexed.length; i++) {
-            const paletteIndex = indexed[i];
-            if (paletteIndex >= TRANSPARENT_SENTINEL) continue;
-            const c = paletteIndex * 3;
-            const d = i * 4;
-            rgba[d] = rgb[c];
-            rgba[d + 1] = rgb[c + 1];
-            rgba[d + 2] = rgb[c + 2];
-            rgba[d + 3] = 255;
+          const flushSurfaceToRgba = () => {
+            const indexed = surface.pixels;
+            for (let i = 0; i < indexed.length; i++) {
+              const paletteIndex = indexed[i];
+              if (paletteIndex >= TRANSPARENT_SENTINEL) continue;
+              const c = paletteIndex * 3;
+              const d = i * 4;
+              rgba[d] = rgb[c];
+              rgba[d + 1] = rgb[c + 1];
+              rgba[d + 2] = rgb[c + 2];
+              rgba[d + 3] = 255;
+              indexed[i] = TRANSPARENT_SENTINEL;
+            }
+          };
+
+          const dstX = connFrame ? margin + (connFrame.toyPoseLeft - drawBounds.left) : 0;
+          const dstY = connFrame ? margin + (connFrame.toyPoseTop - drawBounds.top) : 0;
+          if (connFrame?.preDraw) {
+            blitRgbaOver(
+              rgba,
+              surfaceW,
+              surfaceH,
+              connFrame.layer.data,
+              connFrame.layer.width,
+              connFrame.layer.height,
+              dstX,
+              dstY,
+            );
+          }
+
+          let attachmentDrawn = Boolean(connFrame?.preDraw);
+          const prevTongue = ballz.field14ea;
+          if (connFrame?.socket === "suckle") {
+            ballz.field14ea = 0;
+          }
+          try {
+            drawOddballzBallzFrame(
+              surface,
+              scene,
+              {
+                pose,
+                ballz,
+                model,
+                drawState,
+                point: {
+                  x: margin + (pose.bounds.left - drawBounds.left),
+                  y: margin + (pose.bounds.top - drawBounds.top),
+                },
+                state: drawWords,
+                ...(connFrame && !connFrame.preDraw
+                  ? {
+                    attachedBall: connFrame.attachedBall,
+                    drawAttachment: () => {
+                      flushSurfaceToRgba();
+                      blitRgbaOver(
+                        rgba,
+                        surfaceW,
+                        surfaceH,
+                        connFrame.layer.data,
+                        connFrame.layer.width,
+                        connFrame.layer.height,
+                        dstX,
+                        dstY,
+                      );
+                      attachmentDrawn = true;
+                    },
+                  }
+                  : {}),
+              },
+              true,
+            );
+          } finally {
+            if (connFrame?.socket === "suckle") {
+              ballz.field14ea = prevTongue;
+            }
+          }
+
+          flushSurfaceToRgba();
+          if (connFrame && !attachmentDrawn) {
+            blitRgbaOver(
+              rgba,
+              surfaceW,
+              surfaceH,
+              connFrame.layer.data,
+              connFrame.layer.width,
+              connFrame.layer.height,
+              dstX,
+              dstY,
+            );
           }
 
           const box = opaqueBounds(rgba, surfaceW, surfaceH);
@@ -1409,8 +1578,8 @@ function createBallzActorSession({
             height: box.bottom - box.top,
             rgba: cropRgba(rgba, surfaceW, box),
             origin: {
-              x: Math.round(pose.bounds.left - margin + box.left),
-              y: Math.round(pose.bounds.top - margin + box.top),
+              x: Math.round(drawBounds.left - margin + box.left),
+              y: Math.round(drawBounds.top - margin + box.top),
             },
             shadow: {
               cx: (pose.bounds.left + pose.bounds.right) / 2,
@@ -1421,10 +1590,130 @@ function createBallzActorSession({
           };
         };
 
-        return drawOnce(64);
-      });
+        shots.push(drawOnce(64));
+      }
 
       return finalizeSessionRender(session, shots, schedule, notices, options);
+    },
+    renderConnectedFrame({
+      stepIndex = 0,
+      clip = null,
+      socket = "paws",
+      creaturePose = null,
+      creaturePan = 0,
+      creatureTilt = 0,
+      creatureRoll = 0,
+      itemPaletteRgb = null,
+    } = {}) {
+      const actor = defaultState;
+      const { model, ballz, scene } = actor;
+      const chosenClip = Number.isInteger(clip) && header.animations[clip]?.count > 0
+        ? clip
+        : (presets[0]?.clip ?? clips[0]?.clip ?? 0);
+      const frames = actor.ensureShapedClip(chosenClip);
+      const localIdx = ((Math.trunc(stepIndex) % frames.length) + frames.length) % frames.length;
+      const sourceFrame = frames[localIdx];
+
+      const isLollipop = skeletonKey === "lollipop" || String(toyId).toUpperCase() === "LOLP";
+      const isSuckle = isLollipop && socket === "suckle";
+      let pan = clampAngle(creaturePan);
+      let tiltAngle = clampAngle(creatureTilt);
+      let rollAngle = clampAngle(creatureRoll);
+      let grabBall = isLollipop ? 1 : 0;
+
+      if (isSuckle) {
+        grabBall = ballz.balls > 7 ? 7 : 0;
+        if (creaturePose?.positions?.length >= 3 * 67) {
+          const dx = s16(creaturePose.positions[3 * 55] - creaturePose.positions[3 * 66]);
+          const dy = s16(creaturePose.positions[3 * 55 + 1] - creaturePose.positions[3 * 66 + 1]);
+          if (Math.abs(dx) + Math.abs(dy) > 2) {
+            rollAngle = clampAngle(s16(oddballzAngleOf(dx, dy) + 64));
+          } else {
+            rollAngle = clampAngle(creaturePan >= 0 ? 44 : -44);
+          }
+        } else {
+          rollAngle = clampAngle(creaturePan >= 0 ? 44 : -44);
+        }
+        pan = 0;
+      }
+
+      const pose = poseOddballzFrame(sourceFrame, ballz, model, {
+        scale: model.scale,
+        axes: { x: 0, y: 0, z: 0 },
+        ballScale: model.ballScale,
+        pan,
+        tilt: tiltAngle,
+        roll: rollAngle,
+        head: [0, 0, 0],
+        shape: null,
+        margin: 0,
+        eyeGrowth: [0, 0],
+        areaGrowth: null,
+      });
+      const poseW = pose.bounds.right - pose.bounds.left;
+      const poseH = pose.bounds.bottom - pose.bounds.top;
+      if (poseW <= 0 || poseH <= 0) return null;
+
+      const margin = 48;
+      const surfaceW = poseW + margin * 2;
+      const surfaceH = poseH + margin * 2;
+      const surface = {
+        width: surfaceW,
+        height: surfaceH,
+        pixels: new Uint16Array(surfaceW * surfaceH).fill(TRANSPARENT_SENTINEL),
+      };
+      const drawState = createOddballzDrawState(createOddballzRandom(seed));
+      const savedOmitted = isSuckle ? model.drawOmitted.slice() : null;
+      if (isSuckle) {
+        for (let b = 2; b < Math.min(9, model.drawOmitted.length); b++) {
+          model.drawOmitted[b] = 1;
+        }
+      }
+      try {
+        drawOddballzBallzFrame(
+          surface,
+          scene,
+          {
+            pose,
+            ballz,
+            model,
+            drawState,
+            point: { x: margin, y: margin },
+            state: { margin: 0, eyeWiden: 0, eyelids: [0, 0], eyelidTilts: [0, 0], lookMode: 0, look: [0, 0] },
+          },
+          true,
+        );
+      } finally {
+        if (savedOmitted) model.drawOmitted.set(savedOmitted);
+      }
+
+      const activeRgb = itemPaletteRgb instanceof Uint8Array && itemPaletteRgb.length >= 768
+        ? itemPaletteRgb
+        : defaultDisplayRgb;
+      const rgba = new Uint8ClampedArray(surfaceW * surfaceH * 4);
+      const indexed = surface.pixels;
+      for (let i = 0; i < indexed.length; i++) {
+        const idx = indexed[i];
+        if (idx >= TRANSPARENT_SENTINEL) continue;
+        const c = idx * 3;
+        const d = i * 4;
+        rgba[d] = activeRgb[c];
+        rgba[d + 1] = activeRgb[c + 1];
+        rgba[d + 2] = activeRgb[c + 2];
+        rgba[d + 3] = 255;
+      }
+      const box = opaqueBounds(rgba, surfaceW, surfaceH);
+      if (!box) return null;
+      const safeGrab = Math.min(Math.max(0, grabBall), Math.floor(pose.positions.length / 3) - 1);
+      const gxSurface = margin - pose.bounds.left + pose.positions[3 * safeGrab];
+      const gySurface = margin - pose.bounds.top + pose.positions[3 * safeGrab + 1];
+      return {
+        width: box.right - box.left,
+        height: box.bottom - box.top,
+        rgba: cropRgba(rgba, surfaceW, box),
+        grabX: Math.round(gxSurface - box.left),
+        grabY: Math.round(gySurface - box.top),
+      };
     },
     dispose() {
       defaultState.shapedClips.clear();
@@ -1537,7 +1826,7 @@ function renderFilmstripFrameToShot(frame, rgb, clearIndex) {
   };
 }
 
-function createFilmstripToySession({ petId, label, strip, art, notices = [] }) {
+function createFilmstripToySession({ petId, toyId = "", label, strip, art, notices = [] }) {
   const sequences = buildFilmstripSequences(strip);
   const preferredIndex = pickPreferredSequenceIndex(sequences);
   const ordered = preferredIndex === 0
@@ -1565,6 +1854,7 @@ function createFilmstripToySession({ petId, label, strip, art, notices = [] }) {
     petId,
     game: "oddballz",
     kind: "toy",
+    ...(toyId ? { toyId } : {}),
     is3d: false,
     supportsHex: false,
     supportsClothes: false,
@@ -1608,6 +1898,45 @@ function createFilmstripToySession({ petId, label, strip, art, notices = [] }) {
       });
 
       return finalizeSessionRender(session, shots, schedule, notices, options);
+    },
+    renderConnectedFrame({
+      stepIndex = 0,
+      clip = null,
+      socket = "paws",
+      itemPaletteRgb = null,
+    } = {}) {
+      let clipIdx = Number.isInteger(clip) && clip >= 0 && clip < ordered.length ? clip : -1;
+      if (clipIdx < 0) {
+        const patterns = socket === "ride" || socket === "floor-behind"
+          ? [/^(?:playloop|eat|full|wobbles|active|base|idle)/i]
+          : [/^(?:grabloop|grabbed|held|carried)/i, /^(?:playloop|wobbles|idle|base)/i];
+        for (const pat of patterns) {
+          const hit = ordered.findIndex(seq => pat.test(seq.name ?? ""));
+          if (hit >= 0) {
+            clipIdx = hit;
+            break;
+          }
+        }
+        if (clipIdx < 0) clipIdx = 0;
+      }
+      const seq = ordered[clipIdx] ?? ordered[0];
+      const localFrame = ((Math.trunc(stepIndex) % seq.count) + seq.count) % seq.count;
+      const frame = strip.frames[seq.start + localFrame];
+      const activeRgb = itemPaletteRgb instanceof Uint8Array && itemPaletteRgb.length >= 768
+        ? itemPaletteRgb
+        : art.rgb;
+      const shot = renderFilmstripFrameToShot(frame, activeRgb, clearIndex);
+      let grabY = Math.trunc(shot.height / 2);
+      if (socket === "ride") grabY = Math.trunc(shot.height * 0.55);
+      else if (socket === "floor-behind") grabY = Math.trunc(shot.height * 0.45);
+      else if (socket === "mouth") grabY = Math.min(Math.max(0, shot.height - 1), Math.trunc(shot.height * 0.35));
+      return {
+        width: shot.width,
+        height: shot.height,
+        rgba: shot.rgba,
+        grabX: Math.trunc(shot.width / 2),
+        grabY,
+      };
     },
     dispose() {
       session.lastRender = null;
@@ -1837,6 +2166,21 @@ export function createOddballzAdapter({
   const shelfModelCache = new Map();
   const filmstripCache = new Map();
   const playsceneCache = new Map();
+  const connectedToyCache = new Map();
+
+  async function getConnectedToySession(toyId) {
+    const key = String(toyId ?? "").trim();
+    if (!key) return null;
+    const cacheKey = key.toUpperCase();
+    if (!connectedToyCache.has(cacheKey)) {
+      const pending = addToy(`__oddballz_connected__:${cacheKey}`, { toyId: key });
+      connectedToyCache.set(cacheKey, pending);
+      pending.catch(() => {
+        if (connectedToyCache.get(cacheKey) === pending) connectedToyCache.delete(cacheKey);
+      });
+    }
+    return connectedToyCache.get(cacheKey);
+  }
 
   function ensureBundle() {
     if (!bundlePromise) {
@@ -2302,6 +2646,7 @@ export function createOddballzAdapter({
       excludedStems: hexOptions?.excludedStems ?? null,
       resolveCustomTexture,
       getCustomTextureVersion,
+      getConnectedToySession,
     });
   }
 
@@ -2474,6 +2819,7 @@ export function createOddballzAdapter({
         excludedStems: hexOptions?.excludedStems ?? null,
         resolveCustomTexture,
         getCustomTextureVersion,
+        toyId: spec.id,
       });
     }
 
@@ -2520,12 +2866,14 @@ export function createOddballzAdapter({
         excludedStems: hexOptions?.excludedStems ?? null,
         resolveCustomTexture,
         getCustomTextureVersion,
+        toyId: spec.id,
       });
     }
 
     const { art, strip } = await ensureFilmstrip(spec.stripKey);
     return createFilmstripToySession({
       petId,
+      toyId: spec.id,
       label: spec.label,
       strip,
       art,
@@ -2571,11 +2919,23 @@ export function createOddballzAdapter({
     return rendered;
   }
 
+  async function inspectToy(toyId) {
+    const toy = await getConnectedToySession(toyId);
+    if (!toy) throw Error(`Unknown Oddballz toy: ${toyId}.`);
+    return {
+      toyId: String(toyId),
+      label: toy.name,
+      is3d: Boolean(toy.is3d),
+      clips: [...(toy.clips ?? [])],
+    };
+  }
+
   return {
     listCatalog,
     addStockCreature,
     addUploadedCreature,
     addToy,
+    inspectToy,
     loadPlayscene,
   };
 }

@@ -60,7 +60,15 @@ import {
   buildFrameSchedule,
   parseHeadShot,
   standingLoopClips,
+  wrapTurn,
 } from "./presets.js";
+import {
+  normalizeConnectedToySpec,
+  petz3dToyGrabSpec,
+  petzAnchorBallForSocket,
+  resolveAutoToySocket,
+  transformConnectedToySprite,
+} from "./toy-attachments.js";
 
 const SHADOW_RGB = [0x24, 0x33, 0x1f];
 const SHADOW_ALPHA = 0x30;
@@ -384,6 +392,7 @@ export function renderPreparedClip({
   furSeed = 1,
   texturedIrises = false,
   enableTransparency = false,
+  connectedToyProvider = null,
   options = {},
 }) {
   const {
@@ -525,10 +534,30 @@ export function renderPreparedClip({
     body.frames = prepareNativeLiveCoordinateTransform(body, { pointScale: scaleForTurn, actorRotations });
     body.actorRotationFrames = actorRotations;
 
-    const bounds = poseBounds(body);
-    if (!Number.isFinite(bounds.left + bounds.right + bounds.top + bounds.bottom)) {
+    const petBounds = poseBounds(body);
+    if (!Number.isFinite(petBounds.left + petBounds.right + petBounds.top + petBounds.bottom)) {
       throw Error("This animation frame has no visible balls.");
     }
+
+    const conn = typeof connectedToyProvider === "function"
+      ? connectedToyProvider({
+        step,
+        stepIndex: index,
+        body,
+        petBounds,
+        headRotation,
+        baseTilt,
+      })
+      : null;
+
+    const bounds = conn
+      ? {
+        left: Math.min(petBounds.left, conn.drawX),
+        right: Math.max(petBounds.right, conn.drawX + conn.layer.width),
+        top: Math.min(petBounds.top, conn.drawY),
+        bottom: Math.max(petBounds.bottom, conn.drawY + conn.layer.height),
+      }
+      : petBounds;
     if (bounds.right - bounds.left > maxSide || bounds.bottom - bounds.top > maxSide) {
       throw Object.assign(RangeError(`The pet exceeds the ${maxSide} × ${maxSide} pixel drawing limit.`), { code: "limits" });
     }
@@ -555,6 +584,7 @@ export function renderPreparedClip({
     }
 
     const eyelids = eyelidFrames ? eyelidFrames[index] : baseEyes;
+    const shadowBounds = conn && (conn.socket === "ride" || conn.socket === "floor-front") ? bounds : petBounds;
     const drawOnce = margin => {
       const canvasW = Math.ceil(bounds.right - bounds.left) + margin * 2;
       const canvasH = Math.ceil(bounds.bottom - bounds.top) + margin * 2;
@@ -590,8 +620,22 @@ export function renderPreparedClip({
           shadow: false,
           clear: false,
           surface: layer => layer,
-          x: tx + (bounds.originLeft + bounds.originRight) / 2,
-          y: ty + bounds.originBottom,
+          x: tx + (petBounds.originLeft + petBounds.originRight) / 2,
+          y: ty + petBounds.originBottom,
+          ...(conn
+            ? (conn.beforeBalls
+              ? {
+                beforeBalls: ctx => {
+                  ctx.drawImage(conn.layer, conn.drawX, conn.drawY, conn.layer.width, conn.layer.height);
+                },
+              }
+              : {
+                attachedBalls: new Set([conn.anchorBall]),
+                onAttachment: ctx => {
+                  ctx.drawImage(conn.layer, conn.drawX, conn.drawY, conn.layer.width, conn.layer.height);
+                },
+              })
+            : {}),
         });
       } finally {
         renderer.dispose();
@@ -606,9 +650,9 @@ export function renderPreparedClip({
         rgba: cropRgba(buffer.data, canvasW, box),
         origin: { x: Math.round(box.left - tx), y: Math.round(box.top - ty) },
         shadow: {
-          cx: (bounds.left + bounds.right) / 2,
-          cy: bounds.bottom - 2,
-          rx: Math.max(24, (bounds.right - bounds.left) * 0.42),
+          cx: (shadowBounds.left + shadowBounds.right) / 2,
+          cy: shadowBounds.bottom - 2,
+          rx: Math.max(24, (shadowBounds.right - shadowBounds.left) * 0.42),
           ry: 9,
         },
       };
@@ -674,6 +718,9 @@ export function createImageWorkspace({ fetch } = {}) {
   const uploadedTexturesByStem = new Map();
   const localTexturesByStem = new Map();
   let customTextureVersion = 0;
+  const connectedPetzToys = new Map();
+  const customConnectedToys = new Map();
+  let nextCustomConnectedToyId = 1;
   let petzCatalog = null;
   let oddballz = null;
   let babyz = null;
@@ -1077,6 +1124,17 @@ export function createImageWorkspace({ fetch } = {}) {
           ...next,
           coatPaletteHex: coatRecord.hex,
           coatPaletteRgb: isOddballz ? coatRecord.oddballzRgb : coatRecord.rgb768,
+        };
+      }
+    }
+    if (options?.connectedToy && typeof options.connectedToy === "object" && options.connectedToy.palette) {
+      const connPal = resolvePaletteRecord(options.connectedToy.palette);
+      if (connPal) {
+        next = {
+          ...next,
+          connectedToyPaletteId: connPal.id,
+          connectedToyPaletteHex: connPal.hex,
+          connectedToyPaletteRgb: isOddballz ? connPal.oddballzRgb : connPal.rgb768,
         };
       }
     }
@@ -1658,6 +1716,93 @@ export function createImageWorkspace({ fetch } = {}) {
           options?.clothPalettes ?? null,
           options?.coatPalette ?? "",
         );
+        let connectedToyProvider = null;
+        const connSpec = options?.connectedToy
+          ? normalizeConnectedToySpec(options.connectedToy, "petz")
+          : null;
+        if (connSpec) {
+          const toySession = await resolvePetzConnectedToySession(connSpec.toyId);
+          if (toySession && typeof toySession.renderConnectedFrame === "function") {
+            const resolvedSocket = connSpec.socket === "auto"
+              ? resolveAutoToySocket({
+                game: "petz",
+                species,
+                clipId: clip,
+                toyId: connSpec.toyId,
+                toyLabel: toySession.name,
+              })
+              : connSpec.socket;
+            const anchorBall = petzAnchorBallForSocket(species, resolvedSocket);
+            const connPal = connSpec.palette ? resolvePaletteRecord(connSpec.palette) : null;
+            const grabSpec = toySession.is3d
+              ? petz3dToyGrabSpec(toySession.modelStem, resolvedSocket, clip)
+              : { grabBall: 0, auxYaw: 0, hideBalls: null };
+
+            connectedToyProvider = ({ step, stepIndex, body, petBounds, headRotation, baseTilt }) => {
+              let toyYaw = wrapTurn(step.yaw + grabSpec.auxYaw);
+              let toyPitch = wrapTurn(step.pitch);
+              let toyRoll = wrapTurn(step.roll);
+              let toyTilt = baseTilt;
+              if (toySession.is3d) {
+                if (resolvedSocket === "mouth") {
+                  toyYaw = wrapTurn(step.yaw + (headRotation?.[0] ?? 0) + grabSpec.auxYaw);
+                  toyPitch = wrapTurn(step.pitch + (headRotation?.[1] ?? 0));
+                  toyRoll = wrapTurn(step.roll + (headRotation?.[2] ?? 0));
+                } else if (resolvedSocket === "suckle") {
+                  toyYaw = wrapTurn(step.yaw + (headRotation?.[0] ?? 0));
+                  toyPitch = wrapTurn(step.pitch + 48);
+                  toyRoll = wrapTurn(step.roll + (step.yaw >= 0 ? 20 : -20));
+                }
+              }
+              const rawToy = toySession.renderConnectedFrame({
+                stepIndex,
+                clip: connSpec.clip,
+                socket: resolvedSocket,
+                yaw: toyYaw,
+                pitch: toyPitch,
+                roll: toyRoll,
+                tilt: toyTilt,
+                grabBall: grabSpec.grabBall,
+                hideBalls: grabSpec.hideBalls,
+                itemPaletteHex: connPal?.hex ?? null,
+                itemPaletteId: connPal?.id ?? "",
+              });
+              const layer = transformConnectedToySprite(rawToy, connSpec);
+              if (!layer) return null;
+
+              const safeAnchor = Math.min(Math.max(0, anchorBall), body.frames[0].length - 1);
+              const pt = body.frames[0][safeAnchor] ?? [0, 0];
+              if (resolvedSocket === "ride") {
+                return {
+                  layer,
+                  socket: resolvedSocket,
+                  anchorBall: safeAnchor,
+                  beforeBalls: true,
+                  drawX: Math.round((petBounds.left + petBounds.right) / 2 - layer.grabX + connSpec.offsetX),
+                  drawY: Math.round(petBounds.bottom - layer.grabY + connSpec.offsetY),
+                };
+              }
+              if (resolvedSocket === "floor-front") {
+                return {
+                  layer,
+                  socket: resolvedSocket,
+                  anchorBall: safeAnchor,
+                  beforeBalls: false,
+                  drawX: Math.round(pt[0] - layer.grabX + connSpec.offsetX),
+                  drawY: Math.round(petBounds.bottom - layer.height + 2 + connSpec.offsetY),
+                };
+              }
+              return {
+                layer,
+                socket: resolvedSocket,
+                anchorBall: safeAnchor,
+                beforeBalls: false,
+                drawX: Math.round(pt[0] - layer.grabX + connSpec.offsetX),
+                drawY: Math.round(pt[1] - layer.grabY + connSpec.offsetY),
+              };
+            };
+          }
+        }
         const rendered = renderPreparedClip({
           preparedClip,
           textureSources,
@@ -1667,6 +1812,7 @@ export function createImageWorkspace({ fetch } = {}) {
           furSeed: appearance.furSeed,
           texturedIrises,
           enableTransparency,
+          connectedToyProvider,
           options: options ?? {},
         });
         if (options?.raw) session.lastRender = rendered;
@@ -1741,8 +1887,78 @@ export function createImageWorkspace({ fetch } = {}) {
     petSessions.delete(petId);
   }
 
+  async function resolvePetzConnectedToySession(toyId) {
+    const key = String(toyId ?? "").trim();
+    if (!key) return null;
+    if (customConnectedToys.has(key)) {
+      return customConnectedToys.get(key).session;
+    }
+    const tabMatch = /^tab-toy:(\d+)$/.exec(key);
+    if (tabMatch) {
+      const tabSession = petSessions.get(Number(tabMatch[1])) ?? null;
+      if (tabSession?.game === "petz" && tabSession?.kind === "toy") return tabSession;
+    }
+    const lower = key.toLowerCase();
+    if (!connectedPetzToys.has(lower)) {
+      const pending = ensurePetzCatalog().addBundledToy(`__petz_connected__:${lower}`, { toyId: key });
+      connectedPetzToys.set(lower, pending);
+      pending.catch(() => {
+        if (connectedPetzToys.get(lower) === pending) connectedPetzToys.delete(lower);
+      });
+    }
+    return connectedPetzToys.get(lower);
+  }
+
+  async function addCustomConnectedToy(bytes, fileName = "") {
+    const id = `custom-toy:${nextCustomConnectedToyId++}`;
+    const session = await ensurePetzCatalog().addUploadedToy(id, { bytes, fileName });
+    const entry = {
+      id,
+      label: session.name,
+      is3d: Boolean(session.is3d),
+      custom: true,
+      session,
+    };
+    customConnectedToys.set(id, entry);
+    return {
+      id: entry.id,
+      label: entry.label,
+      is3d: entry.is3d,
+      custom: true,
+      clips: [...(session.clips ?? [])],
+    };
+  }
+
+  function listCustomConnectedToys() {
+    return [...customConnectedToys.values()].map(item => ({
+      id: item.id,
+      label: item.label,
+      is3d: item.is3d,
+      custom: true,
+    }));
+  }
+
+  async function inspectConnectedToy(game, toyId) {
+    if (game === "babyz") return ensureBabyz().inspectToy(toyId);
+    if (game === "oddballz") return ensureOddballz().inspectToy(toyId);
+    const session = await resolvePetzConnectedToySession(toyId);
+    if (!session) throw Error(`Unknown Petz toy: ${toyId}.`);
+    return {
+      toyId: String(toyId),
+      label: session.name,
+      is3d: Boolean(session.is3d),
+      clips: [...(session.clips ?? [])],
+    };
+  }
+
   async function listCatalog(game) {
-    if (game === "petz") return ensurePetzCatalog().listCatalog();
+    if (game === "petz") {
+      const base = await ensurePetzCatalog().listCatalog();
+      return {
+        ...base,
+        customToys: listCustomConnectedToys(),
+      };
+    }
     if (game === "oddballz") return ensureOddballz().listCatalog();
     if (game === "babyz") return ensureBabyz().listCatalog();
     throw Error("Unknown catalog game.");
@@ -2036,6 +2252,9 @@ export function createImageWorkspace({ fetch } = {}) {
     getPlayscene: key => playsceneCache.get(key) ?? null,
     loadClothesCatalog,
     addCustomCloth,
+    addCustomConnectedToy,
+    listCustomConnectedToys,
+    inspectConnectedToy,
     addCustomPalette,
     listPalettes,
     addCustomTexture,
@@ -2045,6 +2264,12 @@ export function createImageWorkspace({ fetch } = {}) {
     dispose() {
       for (const session of petSessions.values()) session.dispose?.();
       petSessions.clear();
+      for (const pending of connectedPetzToys.values()) {
+        Promise.resolve(pending).then(s => s?.dispose?.()).catch(() => {});
+      }
+      connectedPetzToys.clear();
+      for (const entry of customConnectedToys.values()) entry.session?.dispose?.();
+      customConnectedToys.clear();
       speciesLibraries.clear();
       wallpaperByName.clear();
       wallpaperList = null;

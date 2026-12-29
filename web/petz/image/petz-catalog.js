@@ -65,6 +65,15 @@ const SHARED_3D_TOY_MODELS = Object.freeze({
   "toyz/auto-rolling ball.toy": "BALL_A1",
 });
 
+// Shared 3D prop models stored in Petz 5 Rez.dll without standalone .toy containers.
+const SHARED_REZ_3D_PROP_TOYS = Object.freeze([
+  Object.freeze({ id: "rez3d:MOUSE", stem: "MOUSE", label: "Mouse", category: "adoption" }),
+  Object.freeze({ id: "rez3d:CLOTHES", stem: "CLOTHES", label: "Folded Clothes", category: "family" }),
+  Object.freeze({ id: "rez3d:DIRT", stem: "DIRT", label: "Dirt Mound", category: "family" }),
+  Object.freeze({ id: "rez3d:GRASS", stem: "GRASS", label: "Grass Mound", category: "family" }),
+  Object.freeze({ id: "rez3d:SAND", stem: "SAND", label: "Sand Mound", category: "family" }),
+]);
+
 const DEFAULT_TOY_HEAD_SHOT = Object.freeze({
   source: "toy",
   frame: 0,
@@ -1025,6 +1034,8 @@ function create2dToySession({
       return {
         id: slugifyId(label, index),
         label,
+        rawName: seq.rawName ?? "",
+        isAway: /_away$/i.test(seq.spriteName ?? ""),
         shots: seq.shots,
       };
     });
@@ -1144,6 +1155,72 @@ function create2dToySession({
         };
       }
       return rawResult;
+    },
+    renderConnectedFrame({
+      stepIndex = 0,
+      clip = null,
+      socket = "mouth",
+      itemPaletteHex = null,
+      itemPaletteId = "",
+    } = {}) {
+      let activeList = disambiguated;
+      if (decodeWithPalette && Array.isArray(itemPaletteHex) && itemPaletteHex.length >= 256) {
+        const cacheKey = typeof itemPaletteId === "string" && itemPaletteId
+          ? itemPaletteId
+          : itemPaletteHex.slice(10, 26).join("");
+        if (!paletteSequenceCache.has(cacheKey)) {
+          const decoded = decodeWithPalette(itemPaletteHex);
+          if (decoded.length) {
+            paletteSequenceCache.set(cacheKey, disambiguateSequences(decoded));
+          }
+        }
+        activeList = paletteSequenceCache.get(cacheKey) ?? disambiguated;
+      }
+
+      let clipIndex = Number.isInteger(clip) && clip >= 0 && clip < activeList.length ? clip : -1;
+      if (clipIndex < 0) {
+        const patterns = socket === "floor-front"
+          ? [/^(?:full|eat|drink|used)/i, /^(?:rest|idle|normal|sit)/i]
+          : socket === "ride"
+            ? [/^(?:rest|occupied|used|idle|normal)/i]
+            : socket === "prop"
+              ? [/^(?:used|play|roll|spin|bounce|anim)/i, /^(?:grabbed|held|rest|idle)/i]
+              : [/^(?:grabbed|chew|carried|held|tug)/i, /^(?:used|play|active|anim)/i, /^(?:rest|idle|normal|full)/i];
+        for (const pattern of patterns) {
+          const found = activeList.findIndex(seq => !seq.isAway && pattern.test(`${seq.rawName} ${seq.label}`));
+          if (found >= 0) {
+            clipIndex = found;
+            break;
+          }
+        }
+        if (clipIndex < 0) {
+          const firstNonAway = activeList.findIndex(seq => !seq.isAway);
+          clipIndex = firstNonAway >= 0 ? firstNonAway : 0;
+        }
+      }
+
+      const sequence = activeList[clipIndex] ?? activeList[0];
+      const count = sequence.shots.length;
+      const frameIdx = ((Math.trunc(stepIndex) % count) + count) % count;
+      const shot = sequence.shots[frameIdx];
+      let grabX = Math.trunc(shot.width / 2);
+      let grabY = Math.trunc(shot.height / 2);
+      if (socket === "mouth") {
+        grabY = Math.min(Math.max(0, shot.height - 1), 10);
+      } else if (socket === "suckle") {
+        grabY = Math.min(Math.max(0, shot.height - 1), 6);
+      } else if (socket === "floor-front") {
+        grabY = Math.trunc(shot.height * 0.42);
+      } else if (socket === "ride") {
+        grabY = Math.trunc(shot.height * 0.58);
+      }
+      return {
+        width: shot.width,
+        height: shot.height,
+        rgba: shot.rgba,
+        grabX,
+        grabY,
+      };
     },
     dispose() {
       paletteSequenceCache.clear();
@@ -2064,17 +2141,22 @@ function create3dToySession({
       preparedClip: finalClip,
       textureSources: built.textureSources,
       partPalettes,
+      remappedPixels: new Map(),
     };
     return cachedPrepared;
   }
 
   ensurePreparedClip(clips[0].clip);
 
+  const upperModelStem = String(modelStem ?? "").toUpperCase();
+  const connectedSurfaces = new NativeSurfaceLookups(() => 0).forPort(true);
+
   const session = {
     petId,
     game: "petz",
     kind: "toy",
     is3d: true,
+    modelStem: upperModelStem,
     supportsHex: false,
     supportsClothes: false,
     supportsItemPalette: true,
@@ -2117,6 +2199,147 @@ function create3dToySession({
       const enrichedRaw = { ...rawResult, notices: [...notices] };
       session.lastRender = enrichedRaw;
       return options?.raw === false ? { ...output, notices: [...notices] } : enrichedRaw;
+    },
+    renderConnectedFrame({
+      stepIndex = 0,
+      clip = null,
+      socket = "mouth",
+      yaw = 0,
+      pitch = 0,
+      roll = 0,
+      tilt = 0,
+      grabBall = 0,
+      hideBalls = null,
+      itemPaletteHex = null,
+      addballzPaletteHex = undefined,
+      itemPaletteId = "",
+      addballzPaletteKey = ":same",
+      maxSide = GIF_LIMITS.maxSide,
+      pixelBudget = GIF_LIMITS.pixelBudget,
+    } = {}) {
+      let clipIndex = Number.isInteger(clip) && bdtByClip.has(clip) ? clip : -1;
+      let dangleTail = false;
+      if (clipIndex < 0) {
+        if (upperModelStem === "MOUSE" && socket === "mouth" && bdtByClip.has(1)) {
+          clipIndex = 1;
+          dangleTail = true;
+        } else {
+          clipIndex = clips[0].clip;
+        }
+      }
+      const palKey = `${itemPaletteId ?? ""}:${addballzPaletteKey ?? ":same"}`;
+      const { preparedClip, textureSources, partPalettes, remappedPixels } = ensurePreparedClip(
+        clipIndex,
+        itemPaletteHex,
+        addballzPaletteHex,
+        palKey,
+      );
+      const frameCount = preparedClip.unscaledFrames.length;
+      const frameIdx = ((Math.trunc(stepIndex) % frameCount) + frameCount) % frameCount;
+      const clampTurn = v => Math.max(-128, Math.min(128, Math.round(Number(v) || 0)));
+      const actorRotations = [{
+        yaw: clampTurn(yaw),
+        pitch: clampTurn(pitch),
+        roll: clampTurn(roll),
+        tilt: clampTurn(tilt),
+      }];
+      const balls = hideBalls instanceof Set && hideBalls.size > 0
+        ? preparedClip.balls.map((b, idx) => (hideBalls.has(idx) ? { ...b, visible: false } : b))
+        : preparedClip.balls;
+      const body = {
+        ...preparedClip,
+        balls,
+        frames: [preparedClip.unscaledFrames[frameIdx]],
+        frameRotations: [preparedClip.frameRotations[frameIdx]],
+        frameRadii: [preparedClip.frameRadii[frameIdx]],
+      };
+      const pointScale = preparedClip.scaleStats?.points ?? 256;
+      body.frames = prepareNativeLiveCoordinateTransform(body, { pointScale, actorRotations });
+      body.actorRotationFrames = actorRotations;
+
+      const bounds = poseBounds(body);
+      if (!Number.isFinite(bounds.left + bounds.right + bounds.top + bounds.bottom)) {
+        return null;
+      }
+      if (bounds.right - bounds.left > maxSide || bounds.bottom - bounds.top > maxSide) {
+        throw Object.assign(RangeError(`The connected toy exceeds the ${maxSide} × ${maxSide} pixel drawing limit.`), { code: "limits" });
+      }
+
+      const rawShaded = prepareNativeShading(body, preparedClip.shading?.contrast ?? 0);
+      const prepared = partPalettes ? applyPartPalettesToShadedModel(rawShaded, partPalettes) : rawShaded;
+      const requests = bodyTextureRequests(prepared, {
+        lineCoats: true,
+        paintballs: true,
+        eyePass: false,
+        texturedIrises: false,
+      });
+      for (const [id, request] of requests) {
+        if (!remappedPixels.has(id)) {
+          const texPal = partPalettes?.textures?.get(request.index) ?? preparedClip.palette;
+          remappedPixels.set(id, remapToyTextureTile(textureSources.get(request.index), request.color, texPal));
+        }
+      }
+
+      const random = new NativeRandom(1);
+      const surfaces = new NativeSurfaceLookups(() => random.next()).forPort(true) ?? connectedSurfaces;
+      const drawOnce = margin => {
+        const canvasW = Math.ceil(bounds.right - bounds.left) + margin * 2;
+        const canvasH = Math.ceil(bounds.bottom - bounds.top) + margin * 2;
+        if (canvasW * canvasH > pixelBudget) {
+          throw Object.assign(RangeError("This connected toy draws too many pixels in one frame."), { code: "limits" });
+        }
+        const tx = margin - bounds.left;
+        const ty = margin - bounds.top;
+        const buffer = new ToyPixels(canvasW, canvasH, pixelBudget);
+        const renderer = new BaseTexturePreview(prepared, remappedPixels, {
+          ...surfaces,
+          paintballs: true,
+          nativeWhiskers: true,
+          textureHistory: { balls: [], paint: [] },
+          eyelids: null,
+          gaze: null,
+        });
+        try {
+          renderer.draw(buffer, 0, true, {
+            angle: 0,
+            viewScale: 1,
+            shadow: false,
+            clear: false,
+            surface: layer => layer,
+            x: tx + (bounds.originLeft + bounds.originRight) / 2,
+            y: ty + bounds.originBottom,
+          });
+        } finally {
+          renderer.dispose();
+        }
+        const box = opaqueBounds(buffer.data, canvasW, canvasH);
+        if (!box) return null;
+        const clipped = box.left === 0 || box.top === 0 || box.right === canvasW || box.bottom === canvasH;
+        if (clipped && margin < 512) return drawOnce(margin < 256 ? 256 : 512);
+        const outW = box.right - box.left;
+        const outH = box.bottom - box.top;
+        if (dangleTail) {
+          return {
+            width: outW,
+            height: outH,
+            rgba: cropRgba(buffer.data, canvasW, box),
+            grabX: Math.round(outW / 2),
+            grabY: Math.min(Math.max(0, outH - 1), 3),
+          };
+        }
+        const safeGrab = Number.isInteger(grabBall) && grabBall >= 0 && grabBall < body.frames[0].length
+          ? grabBall
+          : 0;
+        const [gxModel, gyModel] = body.frames[0][safeGrab] ?? [0, 0];
+        return {
+          width: outW,
+          height: outH,
+          rgba: cropRgba(buffer.data, canvasW, box),
+          grabX: Math.round(tx + gxModel - box.left),
+          grabY: Math.round(ty + gyModel - box.top),
+        };
+      };
+      return drawOnce(64);
     },
     dispose() {
       cachedClipKey = null;
@@ -2188,7 +2411,13 @@ export function createPetzCatalogAdapter({
       }
     }
 
-    // Include shared BMP textures from breed, Rez, bunnyLooks, garment, and Downloaded_Textures packets when needed by 3D toys.
+    // Include shared Rez.dll 3D models (LNZ/BHD/BDT) and BMP textures from breed, Rez, bunnyLooks, garment, and Downloaded_Textures packets.
+    for (const row of payload?.clothes?.[0]?.modules?.[1]?.resources ?? []) {
+      const type = String(row?.type ?? "").toUpperCase();
+      if (type !== "BMP" && type !== "LNZ" && type !== "BHD" && type !== "BDT") continue;
+      const rKey = `${type}:${String(row.name).toUpperCase()}`;
+      if (!sharedRows.has(rKey)) sharedRows.set(rKey, row);
+    }
     const indexSharedBmpResources = resources => {
       for (const row of resources ?? []) {
         if (String(row?.type).toUpperCase() !== "BMP") continue;
@@ -2196,7 +2425,6 @@ export function createPetzCatalogAdapter({
         if (!sharedRows.has(rKey)) sharedRows.set(rKey, row);
       }
     };
-    indexSharedBmpResources(payload?.clothes?.[0]?.modules?.[1]?.resources);
     indexSharedBmpResources(payload?.bunnyLooks?.resources);
     for (const packet of payload?.breeds ?? []) {
       for (const module of packet?.modules ?? []) {
@@ -2265,6 +2493,32 @@ export function createPetzCatalogAdapter({
       entry.modelStem = info.modelStem;
       entry.usesSharedModel = info.usesSharedModel;
       toys.push(entry);
+    }
+
+    // Expose shared Petz 5 Rez.dll 3D prop models (Mouse, Dirt/Grass/Sand mounds, Folded Clothes) when present.
+    const existingLabels = new Set(toys.map(t => t.label.toLowerCase()));
+    const sharedKeys = [...sharedRows.keys()];
+    for (const prop of SHARED_REZ_3D_PROP_TOYS) {
+      if (existingLabels.has(prop.label.toLowerCase())) continue;
+      if (
+        sharedRows.has(`LNZ:${prop.stem}`) &&
+        sharedRows.has(`BHD:${prop.stem}`) &&
+        sharedKeys.some(key => key.startsWith(`BDT:${prop.stem}`))
+      ) {
+        const entry = {
+          id: prop.id,
+          container: prop.id,
+          normKey: prop.id.toLowerCase(),
+          label: prop.label,
+          category: prop.category,
+          rowsByKey: new Map(),
+          is3d: true,
+          modelStem: prop.stem,
+          usesSharedModel: true,
+        };
+        entriesByKey.set(entry.normKey, entry);
+        toys.push(entry);
+      }
     }
 
     toys.sort((a, b) => a.label.localeCompare(b.label, "en") || a.id.localeCompare(b.id, "en"));

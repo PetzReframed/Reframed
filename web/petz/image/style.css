@@ -66,9 +66,37 @@ fieldset input[type=checkbox], fieldset input[type=radio], .export input[type=ra
 .bg-image-row button { min-width: 28px; min-height: 28px; padding: 2px; font-size: 16px; }
 .placement { display: grid; gap: 7px; font-size: 13px; background: #f6f5ec; border: 1px solid #d0ccb9; border-radius: 4px; padding: 7px 8px; }
 .placement-hint { color: #39382f; }
+.step-placement-controls { display: grid; gap: 5px; padding: 5px 7px; background: #eef5fe; border: 1px solid #b7d2f8; border-radius: 3px; }
 .position-sliders { display: grid; gap: 7px; }
 .placement .row { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; }
 .placement .row button { flex: 1 1 120px; min-width: 0; min-height: 28px; padding: 4px 10px; font-size: 12px; white-space: nowrap; }
+#apply-camera-all-steps { justify-self: start; }
+.chain-bar { display: grid; gap: 6px; padding: 6px 8px; background: #f6f5ec; border: 1px solid #d0ccb9; border-radius: 4px; font-size: 13px; }
+.chain-bar-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; }
+.chain-summary { font-size: 12px; color: #39382f; font-variant-numeric: tabular-nums; }
+#chain-add-step { min-width: 0; min-height: 26px; padding: 3px 10px; font-size: 12px; white-space: nowrap; }
+.chain-steps { list-style: none; margin: 0; padding: 2px; display: flex; flex-wrap: wrap; gap: 4px; max-height: 112px; overflow-y: auto; }
+.chain-steps li { display: inline-flex; align-items: stretch; max-width: 100%; border: 1px solid #8a8675; border-radius: 4px; background: #fff; overflow: hidden; box-shadow: inset 0 1px #fff; }
+.chain-steps li.playing { border-color: #29960c; box-shadow: 0 0 0 1px #29960c; }
+.chain-steps li.selected { border-color: #003c91; background: linear-gradient(#3f92ff, #0a5de0); box-shadow: inset 0 1px #9ecbff; }
+.chain-steps li.selected.playing { box-shadow: inset 0 1px #9ecbff, 0 0 0 1.5px #29960c; }
+.chain-steps .chain-step-select { justify-content: flex-start; gap: 5px; min-width: 0; min-height: 25px; max-width: 165px; padding: 2px 7px; border: 0; border-radius: 0; box-shadow: none; background: transparent; font-size: 12px; color: #111; text-align: left; }
+.chain-steps .chain-step-select:hover:enabled { box-shadow: none; background: #e8f1fd; }
+.chain-steps li.selected .chain-step-select { color: #fff; font-weight: bold; text-shadow: 0 1px #00358f; }
+.chain-steps li.selected .chain-step-select:hover:enabled { background: transparent; }
+.chain-step-num { display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 3px; border-radius: 99px; background: #dcd8c6; color: #222; font-size: 10px; font-weight: bold; flex-shrink: 0; }
+.chain-steps li.playing .chain-step-num { background: #dcf5d3; color: #196408; }
+.chain-steps li.selected .chain-step-num { background: #fff; color: #003c91; text-shadow: none; }
+.chain-step-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chain-steps .chain-step-x { min-width: 22px; min-height: 25px; padding: 0 4px; border: 0; border-left: 1px solid #cbc7b5; border-radius: 0; box-shadow: none; background: transparent; font-size: 13px; line-height: 1; color: #49483c; }
+.chain-steps .chain-step-x:hover:enabled { box-shadow: none; background: #f7d9d4; color: #91250e; }
+.chain-steps li.selected .chain-step-x { border-left-color: #4f96ff; color: #e8f3ff; }
+.chain-steps li.selected .chain-step-x:hover:enabled { background: #ce3214; color: #fff; }
+.chain-step-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px 8px; padding-top: 4px; border-top: 1px solid #dedad0; }
+.chain-active-label { font-size: 12px; font-weight: bold; color: #003c91; min-width: 0; flex: 1 1 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chain-step-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.chain-step-actions button:not(.link-button) { min-width: 26px; min-height: 24px; padding: 2px 6px; font-size: 12px; }
+#chain-dup-step { padding: 2px 8px; }
 .clip-browser, .playscene-controls, .paired-picker, .paired-controls { display: grid; gap: 7px; }
 .paired-picker { font-size: 13px; background: #f6f5ec; border: 1px solid #d0ccb9; border-radius: 4px; padding: 7px 8px; }
 .paired-hint { font-size: 12px; color: #39382f; }
@@ -81,9 +109,23 @@ fieldset input[type=checkbox], fieldset input[type=radio], .export input[type=ra
 .slider-grid.body-grid { grid-template-columns: 74px minmax(0,1fr) 44px; margin-top: 2px; }
 .slider-row { display: grid; grid-template-columns: 78px minmax(0,1fr) auto; gap: 6px 8px; align-items: center; }
 .slider-grid output, .slider-row output { font-size: 12px; color: #39382f; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-#angles, #body-proportions, #fine-eyelids, #cut-frames-panel { font-size: 13px; background: #f6f5ec; border: 1px solid #d0ccb9; border-radius: 4px; padding: 5px 8px; }
-#angles summary, #body-proportions summary, #fine-eyelids summary, #cut-frames-panel summary { font-weight: bold; }
-#cut-frames-panel summary span { font-weight: normal; margin-left: 6px; color: #39382f; font-size: 12px; }
+#angles, #body-proportions, #fine-eyelids, #cut-frames-panel, #connected-toy-panel, #chain-settings { font-size: 13px; background: #f6f5ec; border: 1px solid #d0ccb9; border-radius: 4px; padding: 5px 8px; }
+#connected-toy-panel.has-hint:not([open]) { background: #eef5fe; border-color: #8eaed8; }
+#angles summary, #body-proportions summary, #fine-eyelids summary, #cut-frames-panel summary, #connected-toy-panel summary, #chain-settings summary { font-weight: bold; }
+#cut-frames-panel summary span, #connected-toy-panel summary span, #chain-settings summary span { font-weight: normal; margin-left: 6px; color: #39382f; font-size: 12px; }
+#connected-toy-panel.has-hint summary span { color: #003c91; font-weight: bold; }
+.connected-toy-body, .connected-toy-options { display: grid; gap: 7px; }
+.connected-toy-body { margin-top: 7px; }
+.connected-toy-options { padding-top: 5px; border-top: 1px solid #dedad0; }
+.connected-toy-upload-row { margin-bottom: 0; }
+.connected-toy-recommend { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; padding: 5px 7px; background: #eef5fe; border: 1px solid #b7d2f8; border-radius: 3px; font-size: 12px; color: #00358f; }
+.connected-toy-recommend button { min-width: 0; min-height: 26px; padding: 3px 9px; font-size: 12px; }
+.chain-settings-body { display: grid; gap: 7px; margin-top: 7px; }
+.chain-pair-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+label.chain-inline-field { display: grid !important; gap: 3px; font-size: 12px; color: #39382f; align-items: stretch; }
+.chain-inline-field input[type=number] { width: 100%; min-width: 0; padding: 4px; background: white; border: 1px solid #7f9db9; font: inherit; color: #111; box-sizing: border-box; }
+.chain-flow-group { display: grid; gap: 6px; padding-top: 4px; border-top: 1px solid #dedad0; }
+.chain-flow-group .angle-group-title { margin-top: 2px; }
 .cut-frames-body { display: grid; gap: 6px; margin-top: 7px; }
 .cut-actions-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .cut-actions-row button:not(.link-button) { min-width: 0; min-height: 26px; padding: 3px 8px; font-size: 12px; }
@@ -113,7 +155,7 @@ fieldset input[type=range] { width: 100%; margin: 0; accent-color: #0758dc; }
 .drawer-body { display: grid; gap: 8px; }
 .check-row { display: inline-flex; align-items: center; gap: 6px; }
 #hex .file { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; margin-bottom: 6px; }
-#hex .file span, #notice, #status, #bg-image-status, #bg-status, #catalog-status, #cloth-status, #toy-palette-status, #clothes-catalog-status { overflow-wrap: anywhere; }
+#hex .file span, #notice, #status, #bg-image-status, #bg-status, #catalog-status, #cloth-status, #connected-toy-upload-status, #toy-palette-status, #clothes-catalog-status { overflow-wrap: anywhere; }
 #hex .file span { max-height: 5.8em; overflow: auto; }
 #hex .file .button { min-width: 84px; min-height: 28px; padding: 4px 10px; font-size: 12px; white-space: nowrap; }
 #hex .file button { min-width: 28px; min-height: 28px; padding: 2px; font-size: 16px; }
@@ -165,7 +207,7 @@ fieldset input[type=range] { width: 100%; margin: 0; accent-color: #0758dc; }
   .paint-part-row { grid-template-columns: 72px 26px minmax(0, 1fr) auto; gap: 4px; }
 }
 @container (max-width: 285px) {
-  .pose-json-actions, .worn-item-palettes { grid-template-columns: minmax(0, 1fr); }
+  .pose-json-actions, .worn-item-palettes, .chain-pair-grid { grid-template-columns: minmax(0, 1fr); }
 }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .workspace h2 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; }
@@ -213,18 +255,19 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 
   .placement .row button, #paired-duplicate, #reset-angles { min-height: 36px; padding: 6px 10px; font-size: 13px; }
   .cloth-upload-row .button, #hex .file .button, .bg-image-row .button { min-height: 34px; padding: 6px 12px; font-size: 13px; }
   #hex .file button, .bg-image-row button { min-width: 34px; min-height: 34px; }
-  .pet-bar-actions button:not(.link-button) { min-width: 32px; min-height: 32px; padding: 4px 8px; }
-  .cut-actions-row button:not(.link-button) { min-height: 34px; padding: 5px 10px; font-size: 12px; }
+  .pet-bar-actions button:not(.link-button), .chain-step-actions button:not(.link-button) { min-width: 32px; min-height: 32px; padding: 4px 8px; }
+  .cut-actions-row button:not(.link-button), .connected-toy-recommend button, #chain-add-step { min-height: 34px; padding: 5px 10px; font-size: 12px; }
   .playback-main button:not(.link-button) { min-height: 36px; padding: 6px 12px; }
-  #pet-list .pet-select { min-height: 32px; padding: 4px 8px; }
-  #pet-list .pet-remove { min-width: 30px; min-height: 32px; }
+  #pet-list .pet-select, .chain-steps .chain-step-select { min-height: 32px; padding: 4px 8px; }
+  #pet-list .pet-remove, .chain-steps .chain-step-x { min-width: 30px; min-height: 32px; }
   .frame-pill { min-width: 32px; min-height: 30px; padding: 4px 6px; font-size: 12px; }
   .cloth-item { min-height: 34px; padding: 5px 8px; font-size: 13px; }
   .texture-chip button, .worn-chip button, .worn-item-head button { min-width: 24px; min-height: 24px; }
   .link-button { min-height: 30px; padding: 4px 6px; }
   #download { min-height: 38px; }
   fieldset label:not(.button), .export label:not(.button), .drawer .check-row, #hex > label { min-height: 32px; }
-  fieldset select, fieldset input[type=search], fieldset input[type=text], .trim-row input[type=number],
+  label.chain-inline-field { min-height: 0; }
+  fieldset select, fieldset input[type=search], fieldset input[type=text], .trim-row input[type=number], .chain-inline-field input[type=number],
   .drawer select, .drawer input[type=number], .cloth-filters select, .cloth-filters input[type=search] { min-height: 34px; padding: 5px 8px; font-size: 16px; }
   .trim-row input[type=number] { width: 68px; }
   .worn-item-palettes select { min-height: 32px; padding: 4px 6px; font-size: 16px; }

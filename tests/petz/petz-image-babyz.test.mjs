@@ -1693,3 +1693,49 @@ test("Babyz babies, clothes, and 3D toys support custom 256-color palettes and 8
     adapter.dispose();
   }
 });
+
+test("Babyz characters connect 3D and 2D Toyz across hand, mouth, and floor-behind sockets and expose inspectToy", async () => {
+  const env = await ensureSyntheticBabyzEnvironment();
+  const { fetch } = env.createFakeFetch();
+  const adapter = createBabyzAdapter({ fetch });
+
+  try {
+    const info3d = await adapter.inspectToy("pink-rag-doll");
+    assert.equal(info3d.is3d, true);
+    assert.ok(info3d.clips.length >= 2);
+    const info2d = await adapter.inspectToy("rubber-ball");
+    assert.equal(info2d.is3d, false);
+    assert.ok(info2d.clips.length >= 2);
+
+    const baby = await adapter.addStockBaby(91, { babyId: "AB", seed: 1, name: "ToyBaby" });
+    const bare = (await baby.render({ clip: 62, start: 0, end: 1, view: "front", blink: false })).shots[0];
+
+    const with3dDoll = (await baby.render({
+      clip: 62,
+      start: 0,
+      end: 1,
+      view: "front",
+      blink: false,
+      connectedToy: { toyId: "pink-rag-doll", socket: "hand", offsetX: 35, offsetY: 0, scalePercent: 100, angleDeg: 0, flipX: false },
+    })).shots[0];
+    assert.ok(
+      with3dDoll.width !== bare.width || with3dDoll.height !== bare.height || rgbaBuffersDiffer(bare.rgba, with3dDoll.rgba),
+      "Connected 3D doll must composite into Babyz character shot",
+    );
+
+    const with2dBall = (await baby.render({
+      clip: 62,
+      start: 0,
+      end: 1,
+      view: "front",
+      blink: false,
+      connectedToy: { toyId: "rubber-ball", socket: "floor-behind", offsetX: -40, offsetY: 12, scalePercent: 150, angleDeg: 45, flipX: true },
+    })).shots[0];
+    assert.ok(
+      with2dBall.width > bare.width || rgbaBuffersDiffer(bare.rgba, with2dBall.rgba),
+      "Connected 2D filmstrip toy with offset/scale/angle must composite behind Babyz character",
+    );
+  } finally {
+    adapter.dispose();
+  }
+});

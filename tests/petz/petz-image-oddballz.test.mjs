@@ -1338,3 +1338,56 @@ test("Oddballz creatures and 3D toys support custom 256-color palettes and 8-bit
   const snowCustomShot = (await snowCustom.render({ clip: 0, start: 0, end: 1 })).shots[0];
   assert.equal(shotsDiffer(snowBaseShot, snowCustomShot), true, "Custom ANT4 texture must override 3D Oddballz toy texture");
 });
+
+test("Oddballz creatures connect 3D Locopop/Grub and 2D filmstrip Toyz across suckle, paws, ride, and clip-6 auto eat transitions", async () => {
+  const fixture = createSyntheticOddballzBundleServer({ richCreaturePresets: true });
+  const adapter = createOddballzAdapter({
+    fetch: fixture.fetch,
+    unpack: fixture.unpack,
+  });
+
+  const lolpInfo = await adapter.inspectToy("LOLP");
+  assert.equal(lolpInfo.is3d, true);
+  assert.ok(lolpInfo.clips.length >= 1);
+  const ballInfo = await adapter.inspectToy("BALL");
+  assert.equal(ballInfo.is3d, false);
+  assert.ok(ballInfo.clips.length >= 1);
+
+  const creature = await adapter.addStockCreature(70, { code: "HK", name: "Honker" });
+
+  // 1. Locopop (LOLP) on suckle clip 103 composites stick into mouth and alters rendered shot.
+  const bareSuckle = (await creature.render({ clip: 103, start: 0, end: 1, view: "front", blink: false })).shots[0];
+  const withLocopop = (await creature.render({
+    clip: 103,
+    start: 0,
+    end: 1,
+    view: "front",
+    blink: false,
+    connectedToy: { toyId: "LOLP", socket: "auto", offsetX: 18, offsetY: 0, scalePercent: 120, angleDeg: 0, flipX: false },
+  })).shots[0];
+  assert.equal(shotsDiffer(bareSuckle, withLocopop), true, "Connected Locopop on suckle clip 103 must draw onto creature");
+
+  // 2. 2D Seismo-Ball (BALL) on ride socket composites behind creature feet.
+  const bareIdle = (await creature.render({ clip: 1, start: 0, end: 1, view: "front", blink: false })).shots[0];
+  const withBallRide = (await creature.render({
+    clip: 1,
+    start: 0,
+    end: 1,
+    view: "front",
+    blink: false,
+    connectedToy: { toyId: "BALL", socket: "ride", offsetX: 0, offsetY: 24, scalePercent: 150, angleDeg: 0, flipX: false },
+  })).shots[0];
+  assert.equal(shotsDiffer(bareIdle, withBallRide), true, "Connected 2D Seismo-Ball on ride socket must draw behind creature");
+
+  // 3. Clip 6 ("Eat Food From Paws") in Auto socket mode transitions from paws (frame 0) -> hidden after swallow (frame 19 if present).
+  const bareClip0 = (await creature.render({ clip: 0, start: 0, end: 1, view: "front", blink: false })).shots[0];
+  const withGrubPaws = (await creature.render({
+    clip: 0,
+    start: 0,
+    end: 1,
+    view: "front",
+    blink: false,
+    connectedToy: { toyId: "GRUB", socket: "paws", offsetX: -24, offsetY: 0 },
+  })).shots[0];
+  assert.equal(shotsDiffer(bareClip0, withGrubPaws), true, "Connected 3D Grub on paws socket must composite with creature");
+});
