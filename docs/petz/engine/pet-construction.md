@@ -768,7 +768,8 @@ both original tables through these defaults and explicit XMemory release.
 
 [native-lnz-added-balls.js](../../../web/petz/native-lnz-added-balls.js) supplies `0x472880`
 and its texture fixup `0x46e5e0` as the lower loader's default. It copies the
-original scalar/texture/category fields, checks allocated texture slots, clears
+original scalar/texture/category fields, clears missing or out-of-range texture
+indices against the loaded texture list, clears
 unused paint counts and recomputes morph counts. Overlapping backing, signed
 endpoint arithmetic and native read/write order are retained. Its texture
 fixup is also shared by the base-ball and color-override consumers.
@@ -1097,5 +1098,6 @@ invalid bounds or invent a centered point when native division would fail.
 
 - [Markings and whiskers could change in a pet preview](bugs/port/preview-markings-and-whiskers.md) (port)
 - [XMemory line reading peeks past an unterminated final line](bugs/original/xmemory-line-reading-peeks-past-the-end.md) (original game): Reading an unterminated last line looks one byte past the allocation.
+- [LnZ texture fixup reads past the loaded texture list](bugs/original/texture-fixup-reads-past-the-texture-list.md) (original game): `0x46e5e0` indexes `+0x8cc` without checking null or the loaded texture count, and the port clears out-of-range ball and paint texture indices to `-1`.
 - [Taking patterned clothing from the closet could stop the game](bugs/port/partial-texture-tiles.md) (port)
 - [A byte from 128 in a pet's LnZ text stopped the port's parser](bugs/port/lnz-byte-from-128-stopped-the-parser.md) (port): The parser stopped at a byte from 128 in a pet's LnZ text.

@@ -2910,7 +2910,7 @@ function syncControlsFromActivePet() {
   document.querySelector('input[name="clipMode"][value="preset"]').disabled = !hasPresets;
   const pairedRadio = document.querySelector('input[name="clipMode"][value="paired"]');
   pairedRadio.disabled = !canPair;
-  pairedRadio.title = canPair ? "" : "2-pet linked animations are available for Petz dogs and cats.";
+  pairedRadio.title = canPair ? "" : "Linked animations are available for Petz dogs and cats.";
   if (pairedModeLabel) pairedModeLabel.hidden = !canPair;
   document.querySelector(`input[name="clipMode"][value="${mode}"]`).checked = true;
   presetPicker.hidden = mode !== "preset";
@@ -3473,11 +3473,16 @@ function ensureWorker() {
           existingPartner.pairLink.alignPending = true;
           existingPartner.pairLink.syncPending = true;
           existingPartner.pairLink.minRenderId = minRenderId;
-          existingPartner.pairLink.renderReady = isEntryRenderSettled(existingPartner);
-          entry.anim.pairedActionId = resolved.interaction.id;
-          entry.anim.pairedRole = resolved.firstRole;
-          configureEntryForPairRole(entry, resolved.first);
-          entry.anim.paused = true;
+          existingPartner.pairLink.renderReady = false;
+          configureEntryStepsForPairRole(entry, resolved.firstSteps, {
+            pairedActionId: resolved.interaction.id,
+            pairedRole: resolved.firstRole,
+          });
+          configureEntryStepsForPairRole(existingPartner, resolved.secondSteps, {
+            pairedActionId: resolved.interaction.id,
+            pairedRole: resolved.secondRole,
+          });
+          requestPetRender(existingPartner, 0);
         } else {
           unlinkPetPair(entry, { switchMode: "all" });
         }
@@ -4275,7 +4280,11 @@ function formatChainStepBaseName(entry, step) {
     if (found?.label) return found.label;
   } else if (anim.clipMode === "paired") {
     const found = PAIRED_PETZ_INTERACTIONS.find(item => item.id === anim.pairedActionId);
-    if (found?.label) return found.label;
+    if (found?.label) {
+      return (entry.chain?.length ?? 0) > 1 && anim.pairedTurnPhase === "listen"
+        ? `${found.label} (receive)`
+        : found.label;
+    }
   }
   const clipNum = Number(anim.clip);
   if (Number.isInteger(clipNum)) {
@@ -4450,15 +4459,24 @@ function selectChainStep(entry, index, { jumpPreview = true } = {}) {
     const targetShot = step?.useStepPlacement && step.glidePlacement
       ? Math.max(range.startFrame, range.endFrame - 1)
       : range.startFrame;
+    const partner = linkedPartnerOf(entry);
+    const soloOnly = readyPets().every(p => p.id === entry.id || p.id === partner?.id);
     if (entry.anim.paused) {
       entry.anim.frameOffset = targetShot;
-    } else if (readyPets().length === 1) {
+    } else if (soloOnly) {
       entry.anim.frameOffset = 0;
       frameIndex = (entry.chainStartDelay || 0) + targetShot;
     } else if ((entry.chainEndMode || "loop") === "loop") {
       const total = Math.max(1, entry.render.shots.length);
       const rel = frameIndex - (entry.chainStartDelay || 0);
       entry.anim.frameOffset = (((targetShot - rel) % total) + total) % total;
+    }
+    if (partner?.render?.shots?.length > 1) {
+      partner.anim.frameOffset = entry.anim.frameOffset % partner.render.shots.length;
+      if (partner.chain.length === entry.chain.length && partner.activeStepIndex !== clamped) {
+        partner.activeStepIndex = clamped;
+        syncEntryActiveStepBinding(partner);
+      }
     }
   }
   syncControlsFromActivePet();
@@ -4518,18 +4536,26 @@ function moveActiveChainStep(delta) {
   const idx = entry.activeStepIndex ?? 0;
   const target = idx + delta;
   if (target < 0 || target >= entry.chain.length) return;
+  if (entry.pairLink) {
+    unlinkPetPair(entry, { switchMode: "all", partnerSwitchMode: "all" });
+    syncEntryActiveStepBinding(entry);
+  }
   const [moved] = entry.chain.splice(idx, 1);
   entry.chain.splice(target, 0, moved);
   entry.activeStepIndex = target;
   syncEntryActiveStepBinding(entry);
   rebuildEntryChainTimeline(entry);
-  syncChainControls(entry);
+  syncControlsFromActivePet();
   refreshScene();
 }
 
 function removeChainStepAt(entry, index) {
   if (!entry || entry.chain.length <= 1) return;
   if (index < 0 || index >= entry.chain.length) return;
+  if (entry.pairLink) {
+    unlinkPetPair(entry, { switchMode: "all", partnerSwitchMode: "all" });
+    syncEntryActiveStepBinding(entry);
+  }
   entry.chain.splice(index, 1);
   if (index < entry.activeStepIndex) {
     entry.activeStepIndex--;
@@ -4551,6 +4577,10 @@ function removeChainStepAt(entry, index) {
 function resetToSingleChainStep() {
   const entry = activePet();
   if (!entry || entry.chain.length <= 1) return;
+  if (entry.pairLink) {
+    unlinkPetPair(entry, { switchMode: "all", partnerSwitchMode: "all" });
+    syncEntryActiveStepBinding(entry);
+  }
   const keep = activeChainStep(entry) ?? entry.chain[0];
   keep.useStepPlacement = false;
   keep.glidePlacement = false;
@@ -4588,17 +4618,23 @@ function applyCameraToAllSteps() {
 
 function mirrorTimingToLinkedPartner(entry) {
   const partner = linkedPartnerOf(entry);
-  if (!partner || !entry.chain?.[0] || !partner.chain?.[0]) return;
-  const src = entry.chain[0];
-  const dst = partner.chain[0];
-  dst.order = src.order;
-  dst.repeat = src.repeat;
-  dst.speed = src.speed;
-  dst.holdStart = src.holdStart;
-  dst.holdEnd = src.holdEnd;
+  if (!partner || !entry.chain?.length || !partner.chain?.length) return;
+  const stepCount = Math.min(entry.chain.length, partner.chain.length);
+  for (let i = 0; i < stepCount; i++) {
+    const src = entry.chain[i];
+    const dst = partner.chain[i];
+    dst.order = src.order;
+    dst.repeat = src.repeat;
+    dst.speed = src.speed;
+    dst.holdStart = src.holdStart;
+    const srcBaseHold = Math.max(0, Math.trunc(Number(src.pairBaseHoldEnd) || 0));
+    const dstBaseHold = Math.max(0, Math.trunc(Number(dst.pairBaseHoldEnd) || 0));
+    const extraHold = Math.max(0, src.holdEnd - srcBaseHold);
+    dst.holdEnd = Math.min(IMAGE_LIMITS.maxStepHold, dstBaseHold + extraHold);
+  }
   partner.chainEndMode = entry.chainEndMode;
   partner.chainStartDelay = entry.chainStartDelay;
-  if (partner.chain[0].fullRender) {
+  if (partner.chain.every(st => Boolean(st.fullRender))) {
     rebuildEntryChainTimeline(partner);
     const leader = entry.pairLink.role === "A" ? entry : partner;
     const follower = leader === entry ? partner : entry;
@@ -4680,17 +4716,18 @@ function commitEntryCutFrames(entry, nextCutFrames, { pushHistory = true, focusO
   entry.anim.paused = true;
 
   const partner = linkedPartnerOf(entry);
-  if (partner?.fullRender && partner.fullRender.shots.length > 1) {
-    const pTotal = partner.fullRender.shots.length;
-    const partnerPrev = [...(partner.anim.cutFrames ?? [])];
+  const partnerStep = partner?.chain?.[activeIdx] ?? null;
+  if (partnerStep?.fullRender && partnerStep.fullRender.shots.length > 1) {
+    const pTotal = partnerStep.fullRender.shots.length;
+    const partnerPrev = [...(partnerStep.anim.cutFrames ?? [])];
     const mirrored = filtered.cutFrames.filter(f => f >= 1 && f <= pTotal);
-    const partnerFiltered = filterShotsByCutFrames(partner.fullRender, mirrored);
+    const partnerFiltered = filterShotsByCutFrames(partnerStep.fullRender, mirrored);
     if (pushHistory) {
-      partner.anim.cutHistory ??= [];
-      partner.anim.cutHistory.push(partnerPrev);
-      if (partner.anim.cutHistory.length > 40) partner.anim.cutHistory.shift();
+      partnerStep.anim.cutHistory ??= [];
+      partnerStep.anim.cutHistory.push(partnerPrev);
+      if (partnerStep.anim.cutHistory.length > 40) partnerStep.anim.cutHistory.shift();
     }
-    partner.anim.cutFrames = partnerFiltered.cutFrames;
+    partnerStep.anim.cutFrames = partnerFiltered.cutFrames;
     rebuildEntryChainTimeline(partner);
     enforcePairFrameCountLock(entry, partner);
     const sharedCount = Math.max(1, entry.render.shots.length);
@@ -5093,8 +5130,12 @@ function unlinkPetPair(entry, { switchMode = "all", partnerSwitchMode = "all", r
   entry.pendingAutoLinkPartner = false;
   if (entryWasWaiting) entry.anim.paused = false;
   if (entry.fullRender) applyFrameCutsToEntry(entry);
-  if (switchMode && entry.anim.clipMode === "paired") {
-    entry.anim.clipMode = switchMode;
+  if (switchMode) {
+    for (const st of entry.chain ?? []) {
+      st.pairBaseHoldEnd = 0;
+      if (st.anim.clipMode === "paired") st.anim.clipMode = switchMode;
+    }
+    if (entry.anim.clipMode === "paired") entry.anim.clipMode = switchMode;
     if (switchMode === "all") prepareClipForAllClipsMode(entry);
   }
   if (partner && partner.pairLink?.partnerId === entry.id) {
@@ -5103,8 +5144,12 @@ function unlinkPetPair(entry, { switchMode = "all", partnerSwitchMode = "all", r
     partner.pendingAutoLinkPartner = false;
     if (partnerWasWaiting) partner.anim.paused = false;
     if (partner.fullRender) applyFrameCutsToEntry(partner);
-    if (partnerSwitchMode && partner.anim.clipMode === "paired") {
-      partner.anim.clipMode = partnerSwitchMode;
+    if (partnerSwitchMode) {
+      for (const st of partner.chain ?? []) {
+        st.pairBaseHoldEnd = 0;
+        if (st.anim.clipMode === "paired") st.anim.clipMode = partnerSwitchMode;
+      }
+      if (partner.anim.clipMode === "paired") partner.anim.clipMode = partnerSwitchMode;
       if (partnerSwitchMode === "all") prepareClipForAllClipsMode(partner);
     }
     if (rerender) requestPetRender(partner, 0);
@@ -5112,34 +5157,75 @@ function unlinkPetPair(entry, { switchMode = "all", partnerSwitchMode = "all", r
   if (hadLink) renderPetList();
 }
 
-function configureEntryForPairRole(entry, roleSpec) {
+function configureAnimForPairRole(anim, entry, roleSpec) {
   const total = Math.max(1, clipRowFor(entry, roleSpec.clip)?.frames ?? roleSpec.end ?? 1);
-  entry.anim.clipMode = "paired";
-  entry.anim.clip = roleSpec.clip;
-  entry.anim.trimStart = (roleSpec.start ?? 0) + 1;
-  entry.anim.trimEnd = roleSpec.end !== undefined && roleSpec.end < total ? roleSpec.end : null;
-  entry.anim.inPlace = Boolean(roleSpec.inPlace);
-  entry.anim.motion = "still";
-  entry.anim.view = "front";
-  entry.anim.customAngles = true;
-  entry.anim.customTilt = false;
-  entry.anim.customHead = false;
-  entry.anim.yawTurn = clampTurn256(roleSpec.yaw);
-  entry.anim.pitchTurn = 0;
-  entry.anim.rollTurn = 0;
-  entry.anim.tiltTurn = 0;
-  entry.anim.yaw = Math.max(-180, Math.min(180, turnToDegrees(entry.anim.yawTurn)));
-  entry.anim.pitch = 0;
-  entry.anim.roll = 0;
-  entry.anim.tilt = 0;
-  entry.anim.angleSourceUnit = "turn256";
-  entry.anim.cutFrames = [];
-  entry.anim.cutHistory = [];
-  entry.anim.lastClickedCutFrame = null;
-  entry.anim.frameOffset = 0;
-  entry.anim.paused = false;
+  anim.clipMode = "paired";
+  anim.clip = roleSpec.clip;
+  anim.trimStart = (roleSpec.start ?? 0) + 1;
+  anim.trimEnd = roleSpec.end !== undefined && roleSpec.end < total ? roleSpec.end : null;
+  anim.inPlace = Boolean(roleSpec.inPlace);
+  anim.motion = "still";
+  anim.view = "front";
+  anim.customAngles = true;
+  anim.customTilt = false;
+  anim.customHead = false;
+  anim.yawTurn = clampTurn256(roleSpec.yaw);
+  anim.pitchTurn = 0;
+  anim.rollTurn = 0;
+  anim.tiltTurn = 0;
+  anim.yaw = Math.max(-180, Math.min(180, turnToDegrees(anim.yawTurn)));
+  anim.pitch = 0;
+  anim.roll = 0;
+  anim.tilt = 0;
+  anim.angleSourceUnit = "turn256";
+  anim.cutFrames = [];
+  anim.cutHistory = [];
+  anim.lastClickedCutFrame = null;
+  anim.frameOffset = 0;
+  anim.paused = false;
+  anim.pairedTurnPhase = roleSpec.turnPhase ?? null;
+}
+
+function configureEntryForPairRole(entry, roleSpec) {
+  configureAnimForPairRole(entry.anim, entry, roleSpec);
   entry.placement.rotation = 0;
   entry.placement.flipX = false;
+}
+
+function configureEntryStepsForPairRole(entry, stepSpecs, { pairedActionId, pairedRole }) {
+  const specs = Array.isArray(stepSpecs) && stepSpecs.length ? stepSpecs : [];
+  if (!specs.length) return;
+  const templateAnim = structuredClone((activeChainStep(entry) ?? entry.chain[0])?.anim ?? entry.anim);
+  const nextChain = specs.map((spec, idx) => {
+    const existing = entry.chain?.[idx] ?? null;
+    const stepAnim = structuredClone(templateAnim);
+    stepAnim.pairedActionId = pairedActionId;
+    stepAnim.pairedRole = pairedRole;
+    configureAnimForPairRole(stepAnim, entry, spec);
+    const baseHoldEnd = Math.max(0, Math.trunc(Number(spec.holdEnd) || 0));
+    const st = existing ?? createChainStep({ anim: stepAnim });
+    st.anim = stepAnim;
+    st.order = "forward";
+    st.repeat = 1;
+    st.speed = 1;
+    st.holdStart = 0;
+    st.holdEnd = baseHoldEnd;
+    st.pairBaseHoldEnd = baseHoldEnd;
+    st.useStepPlacement = false;
+    st.glidePlacement = false;
+    st.renderKey = "";
+    return st;
+  });
+  entry.chain = nextChain;
+  entry.activeStepIndex = 0;
+  entry.chainEndMode = "loop";
+  entry.chainStartDelay = 0;
+  entry.needsStepCachePrune = true;
+  entry.placement.rotation = 0;
+  entry.placement.flipX = false;
+  entry.anim = nextChain[0].anim;
+  syncEntryActiveStepBinding(entry);
+  entry.anim.paused = true;
 }
 
 function isEntryRenderSettled(entry) {
@@ -5195,6 +5281,11 @@ function alignPairPositions(entry, { resetSpacing = false, resetTransform = fals
     followerWidth: follower.render.width,
     leaderScaleX: leader.placement.scaleX ?? leader.placement.scale ?? 1,
     followerScaleX: follower.placement.scaleX ?? follower.placement.scale ?? 1,
+    leaderScaleY: leader.placement.scaleY ?? leader.placement.scale ?? 1,
+    followerScaleY: follower.placement.scaleY ?? follower.placement.scale ?? 1,
+    leaderBounds: leader.render.bounds ?? null,
+    followerBounds: follower.render.bounds ?? null,
+    sharedOrigin: Boolean(interaction?.sharedOrigin),
     overlapFactor: interaction?.overlapFactor ?? 0,
     spacingOffset: leader.pairLink.spacingOffset ?? 0,
     backdropWidth: backdrop?.width ?? null,
@@ -5285,8 +5376,20 @@ function handleLinkedPairRendered(entry, renderId) {
 
 function applySoloPairInteraction(entry, interactionId, { preferredRole = "A" } = {}) {
   if (!isPetzPairEligible(entry)) return false;
-  if (entry.pairLink) {
+  const hadLink = Boolean(entry.pairLink);
+  if (hadLink) {
     unlinkPetPair(entry, { switchMode: null, partnerSwitchMode: "all" });
+    if ((entry.chain?.length ?? 0) > 1) {
+      const keep = entry.chain[0];
+      keep.useStepPlacement = false;
+      keep.glidePlacement = false;
+      keep.holdEnd = 0;
+      keep.pairBaseHoldEnd = 0;
+      entry.chain = [keep];
+      entry.activeStepIndex = 0;
+      entry.needsStepCachePrune = true;
+      syncEntryActiveStepBinding(entry);
+    }
   }
   const available = pairedInteractionsForSoloSpecies(entry.sessionInfo.species);
   if (!available.length) return false;
@@ -5324,28 +5427,6 @@ function applyPairInteraction(firstEntry, secondEntry, interactionId, {
     unlinkPetPair(secondEntry, { switchMode: null, partnerSwitchMode: "all" });
   }
 
-  for (const pet of [firstEntry, secondEntry]) {
-    if ((pet.chain?.length ?? 0) > 1) {
-      const keep = activeChainStep(pet) ?? pet.chain[0];
-      keep.useStepPlacement = false;
-      keep.glidePlacement = false;
-      pet.chain = [keep];
-      pet.activeStepIndex = 0;
-      pet.needsStepCachePrune = true;
-    }
-    const st = pet.chain[0];
-    st.order = "forward";
-    st.repeat = 1;
-    st.speed = 1;
-    st.holdStart = 0;
-    st.holdEnd = 0;
-    st.useStepPlacement = false;
-    st.glidePlacement = false;
-    pet.chainEndMode = "loop";
-    pet.chainStartDelay = 0;
-    syncEntryActiveStepBinding(pet);
-  }
-
   const spacing = clampPairSpacing(spacingOffset);
   const minRenderId = requestSeq;
   firstEntry.pairLink = {
@@ -5369,16 +5450,15 @@ function applyPairInteraction(firstEntry, secondEntry, interactionId, {
     renderReady: false,
   };
 
-  firstEntry.anim.pairedActionId = resolved.interaction.id;
-  firstEntry.anim.pairedRole = resolved.firstRole;
-  secondEntry.anim.pairedActionId = resolved.interaction.id;
-  secondEntry.anim.pairedRole = resolved.secondRole;
-
-  configureEntryForPairRole(firstEntry, resolved.first);
-  configureEntryForPairRole(secondEntry, resolved.second);
-  // Hold both pets at frame 0 until both fresh renders arrive so neither gets a head start.
-  firstEntry.anim.paused = true;
-  secondEntry.anim.paused = true;
+  // Configure all synchronized turns and hold both pets at frame 0 until fresh renders settle.
+  configureEntryStepsForPairRole(firstEntry, resolved.firstSteps, {
+    pairedActionId: resolved.interaction.id,
+    pairedRole: resolved.firstRole,
+  });
+  configureEntryStepsForPairRole(secondEntry, resolved.secondSteps, {
+    pairedActionId: resolved.interaction.id,
+    pairedRole: resolved.secondRole,
+  });
 
   renderPetList();
   requestPetRender(firstEntry, 0);
@@ -6798,6 +6878,8 @@ inPlace.onchange = () => {
   const partner = linkedPartnerOf(entry);
   if (partner) {
     const minRenderId = requestSeq;
+    for (const st of entry.chain ?? []) st.anim.inPlace = inPlace.checked;
+    for (const st of partner.chain ?? []) st.anim.inPlace = inPlace.checked;
     partner.anim.inPlace = inPlace.checked;
     entry.pairLink.syncPending = true;
     entry.pairLink.alignPending = true;
@@ -6835,6 +6917,8 @@ motionSelect.onchange = () => {
   const partner = linkedPartnerOf(entry);
   if (partner) {
     const minRenderId = requestSeq;
+    for (const st of entry.chain ?? []) st.anim.motion = motionSelect.value;
+    for (const st of partner.chain ?? []) st.anim.motion = motionSelect.value;
     partner.anim.motion = motionSelect.value;
     entry.pairLink.syncPending = true;
     entry.pairLink.minRenderId = minRenderId;
