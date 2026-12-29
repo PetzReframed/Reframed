@@ -40,6 +40,7 @@ import {
   parseLoadInfo1003,
 } from "./clothes.js";
 import {
+  PALETTE_FILE_LIMITS,
   applyPartPalettesToShadedModel,
   applyPetzPaintToAppearance,
   inspectPetzPaintConfig,
@@ -832,9 +833,11 @@ export function createImageWorkspace({ fetch } = {}) {
       bgra: parsed.bgra,
       hex: parsed.hex,
       rgb768: parsed.rgb768,
+      oddballzRgb: parsed.oddballzRgb,
       rgbTable: paletteHexToRgbTable(parsed.hex),
       previewStops: parsed.previewStops,
       petzBands: parsed.petzBands,
+      oddballzRamps: parsed.oddballzRamps,
     };
     palettesById.set(id, entry);
     return {
@@ -843,6 +846,7 @@ export function createImageWorkspace({ fetch } = {}) {
       source: entry.source,
       previewStops: [...entry.previewStops],
       petzBands: entry.petzBands,
+      oddballzRamps: entry.oddballzRamps,
     };
   }
 
@@ -853,6 +857,7 @@ export function createImageWorkspace({ fetch } = {}) {
       source: entry.source,
       previewStops: [...entry.previewStops],
       petzBands: entry.petzBands,
+      oddballzRamps: entry.oddballzRamps,
     }));
   }
 
@@ -947,40 +952,142 @@ export function createImageWorkspace({ fetch } = {}) {
     return out;
   }
 
-  async function enrichToyRenderOptions(options = {}) {
-    const itemPal = options?.itemPalette;
-    if (!itemPal || typeof itemPal !== "object") return options;
-    const baseRecord = resolvePaletteRecord(itemPal.palette);
-    const addKey = itemPal.addballz === undefined ? ":same" : String(itemPal.addballz);
-    let addballzPaletteHex;
-    if (addKey !== ":same") {
-      if (addKey === "") {
-        addballzPaletteHex = baseRecord ? await ensurePalette() : undefined;
-      } else {
-        const addRecord = resolvePaletteRecord(addKey);
-        if (addRecord) addballzPaletteHex = addRecord.hex;
+  async function resolveNonPetzHexOptions(rawHexOptions = null) {
+    if (!rawHexOptions || typeof rawHexOptions !== "object") return null;
+    let paletteHex = Array.isArray(rawHexOptions.paletteHex) && rawHexOptions.paletteHex.length >= 256
+      ? rawHexOptions.paletteHex
+      : null;
+    let paletteRgb = rawHexOptions.paletteRgb instanceof Uint8Array && rawHexOptions.paletteRgb.length >= 768
+      ? rawHexOptions.paletteRgb
+      : null;
+
+    if (!paletteHex && !paletteRgb && rawHexOptions.palette) {
+      const pal = rawHexOptions.palette;
+      let bytes;
+      let palName = "palette.bmp";
+      if (pal instanceof Uint8Array) {
+        bytes = pal;
+      } else if (pal && typeof pal.arrayBuffer === "function") {
+        palName = pal.name || palName;
+        if (!pal.size || pal.size > PALETTE_FILE_LIMITS.fileBytes) {
+          throw new HexFileError("Choose an 8-bit 256-color BMP palette no larger than 8 MB.");
+        }
+        bytes = new Uint8Array(await pal.arrayBuffer());
+      }
+      if (bytes) {
+        try {
+          const parsed = parsePaletteBmpFile(bytes, palName);
+          paletteHex = parsed.hex;
+          paletteRgb = parsed.oddballzRgb;
+        } catch (error) {
+          throw new HexFileError(error?.message || "Couldn’t open this palette file. Use a 256-color .bmp palette.");
+        }
       }
     }
-    if (!baseRecord && addballzPaletteHex === undefined) return options;
-    return {
-      ...options,
-      ...(baseRecord
-        ? {
-          itemPaletteId: baseRecord.id,
-          itemPaletteHex: baseRecord.hex,
-          itemPaletteRgb: baseRecord.rgb768,
-          itemPaletteRgbTable: baseRecord.rgbTable,
+
+    const textures = new Map();
+    const rawTextures = rawHexOptions.textures;
+    if (rawTextures instanceof Map) {
+      for (const [key, bytes] of rawTextures) {
+        const stem = normalizeTextureStem(key);
+        if (stem && bytes instanceof Uint8Array) textures.set(stem, bytes);
+      }
+    } else if (Array.isArray(rawTextures)) {
+      for (const item of rawTextures) {
+        if (!item) continue;
+        let bytes = null;
+        let name = "";
+        if (item.bytes instanceof Uint8Array) {
+          bytes = item.bytes;
+          name = item.name || item.fileName || "";
+        } else if (typeof item.arrayBuffer === "function") {
+          name = item.name || "";
+          if (!/\.bmp$/i.test(name)) {
+            throw new HexFileError("Choose .bmp files for textures.");
+          }
+          if (!item.size || item.size > MAX_TEXTURE_BYTES) {
+            throw new HexFileError(
+              `Couldn’t read ${name}. Use an uncompressed 8-bit or 24-bit Windows BMP up to 1024 × 1024 pixels.`,
+            );
+          }
+          bytes = new Uint8Array(await item.arrayBuffer());
         }
-        : {}),
-      addballzPaletteKey: addKey,
-      ...(addballzPaletteHex !== undefined ? { addballzPaletteHex } : {}),
+        if (!bytes) continue;
+        try {
+          validateTextureBitmap(bytes);
+        } catch {
+          throw new HexFileError(
+            `Couldn’t read ${name || "texture.bmp"}. Use an uncompressed 8-bit or 24-bit Windows BMP up to 1024 × 1024 pixels.`,
+          );
+        }
+        const stem = normalizeTextureStem(name);
+        if (stem) textures.set(stem, bytes);
+      }
+    }
+
+    const excludedStems = new Set(
+      (rawHexOptions.excludedTextures ?? rawHexOptions.excludedStems ?? [])
+        .map(normalizeTextureStem)
+        .filter(Boolean),
+    );
+    return {
+      ...(paletteHex ? { paletteHex } : {}),
+      ...(paletteRgb ? { paletteRgb } : {}),
+      textures,
+      excludedStems,
     };
   }
 
-  function wrapToyPaletteSession(session) {
-    if (!session || session.kind !== "toy" || session._paletteWrapped) return session;
+  async function enrichSessionRenderOptions(session, options = {}) {
+    let next = options;
+    const isOddballz = session?.game === "oddballz";
+    const itemPal = options?.itemPalette;
+    if (itemPal && typeof itemPal === "object") {
+      const baseRecord = resolvePaletteRecord(itemPal.palette);
+      const addKey = itemPal.addballz === undefined ? ":same" : String(itemPal.addballz);
+      let addballzPaletteHex;
+      if (addKey !== ":same") {
+        if (addKey === "") {
+          addballzPaletteHex = baseRecord ? await ensurePalette() : undefined;
+        } else {
+          const addRecord = resolvePaletteRecord(addKey);
+          if (addRecord) addballzPaletteHex = addRecord.hex;
+        }
+      }
+      if (baseRecord || addballzPaletteHex !== undefined) {
+        next = {
+          ...next,
+          ...(baseRecord
+            ? {
+              itemPaletteId: baseRecord.id,
+              itemPaletteHex: baseRecord.hex,
+              itemPaletteRgb: isOddballz ? baseRecord.oddballzRgb : baseRecord.rgb768,
+              itemPaletteRgbTable: baseRecord.rgbTable,
+            }
+            : {}),
+          addballzPaletteKey: addKey,
+          ...(addballzPaletteHex !== undefined ? { addballzPaletteHex } : {}),
+        };
+      }
+    }
+    if (typeof options?.coatPalette === "string" && options.coatPalette) {
+      const coatRecord = resolvePaletteRecord(options.coatPalette);
+      if (coatRecord) {
+        next = {
+          ...next,
+          coatPaletteHex: coatRecord.hex,
+          coatPaletteRgb: isOddballz ? coatRecord.oddballzRgb : coatRecord.rgb768,
+        };
+      }
+    }
+    return next;
+  }
+
+  function wrapSessionPalettes(session) {
+    if (!session || session._paletteWrapped) return session;
+    if (!session.supportsItemPalette && session.game !== "oddballz" && session.game !== "babyz") return session;
     const rawRender = session.render.bind(session);
-    session.render = async (options = {}) => rawRender(await enrichToyRenderOptions(options));
+    session.render = async (options = {}) => rawRender(await enrichSessionRenderOptions(session, options));
     session._paletteWrapped = true;
     return session;
   }
@@ -1524,6 +1631,9 @@ export function createImageWorkspace({ fetch } = {}) {
       get notices() {
         return [...notices];
       },
+      get textureNames() {
+        return [...names].sort();
+      },
       get missingTextures() {
         return [...lastMissingTextures];
       },
@@ -1581,7 +1691,7 @@ export function createImageWorkspace({ fetch } = {}) {
   }
 
   function storeSession(petId, session) {
-    wrapToyPaletteSession(session);
+    wrapSessionPalettes(session);
     const prior = petSessions.get(petId);
     if (prior && prior !== session) prior.dispose?.();
     petSessions.set(petId, session);
@@ -1607,6 +1717,8 @@ export function createImageWorkspace({ fetch } = {}) {
       oddballz = createOddballzAdapter({
         ...(fetch ? { fetch } : {}),
         unpack: (packed, opts) => ensureKeeper().unpack(packed, opts),
+        resolveCustomTexture,
+        getCustomTextureVersion: () => customTextureVersion,
       });
     }
     return oddballz;
@@ -1617,6 +1729,8 @@ export function createImageWorkspace({ fetch } = {}) {
       babyz = createBabyzAdapter({
         ...(fetch ? { fetch } : {}),
         unpack: (packed, opts) => ensureKeeper().unpack(packed, opts),
+        resolveCustomTexture,
+        getCustomTextureVersion: () => customTextureVersion,
       });
     }
     return babyz;
@@ -1665,10 +1779,11 @@ export function createImageWorkspace({ fetch } = {}) {
       return session;
     }
     if (game === "oddballz") {
+      const resolvedHex = await resolveNonPetzHexOptions(hexOptions);
       if (isToy) {
         const session = await ensureOddballz().addToy(
           petId,
-          { toyId: spec.toyId ?? spec.itemId },
+          { toyId: spec.toyId ?? spec.itemId, hexOptions: resolvedHex },
           onLoading,
         );
         return storeSession(petId, session);
@@ -1680,16 +1795,18 @@ export function createImageWorkspace({ fetch } = {}) {
           littleOne: Boolean(spec.littleOne),
           ...(spec.seed !== undefined ? { seed: spec.seed } : {}),
           name: spec.name,
+          hexOptions: resolvedHex,
         },
         onLoading,
       );
       return storeSession(petId, session);
     }
     if (game === "babyz") {
+      const resolvedHex = await resolveNonPetzHexOptions(hexOptions);
       if (isToy) {
         const session = await ensureBabyz().addToy(
           petId,
-          { toyId: spec.toyId ?? spec.itemId },
+          { toyId: spec.toyId ?? spec.itemId, hexOptions: resolvedHex },
           onLoading,
         );
         return storeSession(petId, session);
@@ -1701,6 +1818,7 @@ export function createImageWorkspace({ fetch } = {}) {
           ...(spec.seed !== undefined ? { seed: spec.seed } : {}),
           clothesSlug: spec.clothesSlug ?? "",
           name: spec.name,
+          hexOptions: resolvedHex,
         },
         onLoading,
       );
@@ -1714,13 +1832,15 @@ export function createImageWorkspace({ fetch } = {}) {
     return storeSession(petId, session);
   }
 
-  async function addUploadedCreature(petId, { bytes, fileName }, onLoading = () => {}) {
-    const session = await ensureOddballz().addUploadedCreature(petId, { bytes, fileName }, onLoading);
+  async function addUploadedCreature(petId, { bytes, fileName, hexOptions = null }, onLoading = () => {}) {
+    const resolvedHex = await resolveNonPetzHexOptions(hexOptions);
+    const session = await ensureOddballz().addUploadedCreature(petId, { bytes, fileName, hexOptions: resolvedHex }, onLoading);
     return storeSession(petId, session);
   }
 
-  async function addUploadedBaby(petId, { bytes, fileName, clothesSlug = "" }, onLoading = () => {}) {
-    const session = await ensureBabyz().addUploadedBaby(petId, { bytes, fileName, clothesSlug }, onLoading);
+  async function addUploadedBaby(petId, { bytes, fileName, clothesSlug = "", hexOptions = null }, onLoading = () => {}) {
+    const resolvedHex = await resolveNonPetzHexOptions(hexOptions);
+    const session = await ensureBabyz().addUploadedBaby(petId, { bytes, fileName, clothesSlug, hexOptions: resolvedHex }, onLoading);
     return storeSession(petId, session);
   }
 

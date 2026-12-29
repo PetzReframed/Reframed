@@ -9,6 +9,7 @@ export const LAZY_LAYERS = Symbol.for("babyz.lazyLayers");
 
 const AFTER_TILT_BASE = -7;
 const TILE = 256;
+const MAX_TILE = 1024;
 const TRANSPARENT = 253;
 const TEAR_LEVEL = 10;
 const TOY_LANDING_BALL = 122;
@@ -430,7 +431,15 @@ function lookupRawTexture(textures, name) {
 }
 
 function normalizeTextureBitmap(raw, mode, tile, palette) {
-  if (!raw || tile[0] !== TILE || tile[1] !== TILE) return null;
+  if (!raw || !Array.isArray(tile) || tile.length < 2) return null;
+  const surfaceWidth = tile[0];
+  const surfaceHeight = tile[1];
+  if (
+    !Number.isInteger(surfaceWidth) || !Number.isInteger(surfaceHeight) ||
+    surfaceWidth < 1 || surfaceWidth > MAX_TILE || surfaceHeight < 1 || surfaceHeight > MAX_TILE
+  ) {
+    return null;
+  }
   if (raw instanceof Uint8Array) raw = decodeIndexedDib(raw);
   if (Array.isArray(raw.colors) && raw.colors.length === 256 && typeof raw.pixels === "string") {
     return {preconverted: raw};
@@ -439,7 +448,7 @@ function normalizeTextureBitmap(raw, mode, tile, palette) {
   if (pixels.length !== raw.width * raw.height) {
     throw new Error("Texture pixel count does not match width and height.");
   }
-  if (raw.width > tile[0] || raw.height > tile[1]) {
+  if (raw.width > surfaceWidth || raw.height > surfaceHeight) {
     throw new Error("Texture is larger than its tile.");
   }
   if (Array.isArray(raw.palette) && raw.palette.length && palette.length) {
@@ -456,6 +465,8 @@ function normalizeTextureBitmap(raw, mode, tile, palette) {
   return {
     width: raw.width,
     height: raw.height,
+    ...(surfaceWidth !== TILE ? {surfaceWidth} : {}),
+    ...(surfaceHeight !== TILE ? {surfaceHeight} : {}),
     pixels,
     pixelsBase64: typeof raw.pixels === "string" && !raw.palette ? raw.pixels : bytesToBase64(pixels),
     remap: mode > 0,
@@ -516,6 +527,8 @@ function createTextureResolver(sections, textures, palette) {
       const entry = bitmap.preconverted ?? {
         width: bitmap.width,
         height: bitmap.height,
+        ...(bitmap.surfaceWidth !== undefined ? {surfaceWidth: bitmap.surfaceWidth} : {}),
+        ...(bitmap.surfaceHeight !== undefined ? {surfaceHeight: bitmap.surfaceHeight} : {}),
         pixels: bitmap.pixelsBase64,
         colors: Array.from({length: 256}, (_, value) => mapTextureColor(bitmap, value, ballColor)),
       };

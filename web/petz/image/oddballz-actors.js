@@ -37,7 +37,7 @@ import {
   createOddballzSpanTables,
 } from "../../oddballz/raster.js";
 import { shapeOddballzFrames } from "../../oddballz/shape.js";
-import { readOddballzTexture } from "../../oddballz/texture.js";
+import { ODDBALLZ_TEXTURE, readOddballzTexture } from "../../oddballz/texture.js";
 import {
   IMAGE_LIMITS,
   NEUTRAL_EYES,
@@ -48,6 +48,7 @@ import {
 import {
   compositeGifFrames,
   cropRgba,
+  decodeBmpRgba,
   opaqueBounds,
 } from "./render.js";
 import { inspectOddballzPaintConfig } from "./paint-palettes.js";
@@ -57,6 +58,99 @@ const ODDBALLZ_STAGE_WIDTH = 640;
 const ODDBALLZ_STAGE_HEIGHT = 480;
 const ODDBALLZ_INI_MAX_BYTES = 65536;
 const TRANSPARENT_SENTINEL = 256;
+const MAX_CUSTOM_TEXTURE_SIDE = 1024;
+const ODDBALLZ_HEX_CAPABILITIES = Object.freeze({
+  breed: false,
+  palette: true,
+  textures: true,
+  irises: false,
+  transparency: false,
+});
+const ODDBALLZ_TOY_HEX_CAPABILITIES = Object.freeze({
+  breed: false,
+  palette: false,
+  textures: true,
+  irises: false,
+  transparency: false,
+});
+
+const rampLutByArt = new WeakMap();
+
+function oddballzRampIndexLut(art) {
+  let lut = rampLutByArt.get(art);
+  if (lut) return lut;
+  const rgb = art.rgb;
+  const { first, textureLast } = ODDBALLZ_RAMPS;
+  lut = new Uint8Array(4096);
+  for (let key = 0; key < 4096; key++) {
+    const r = ((key >> 8) & 15) * 17;
+    const g = ((key >> 4) & 15) * 17;
+    const b = (key & 15) * 17;
+    let best = first;
+    let bestDist = Infinity;
+    for (let i = first; i <= textureLast; i++) {
+      const dr = rgb[i * 3] - r;
+      const dg = rgb[i * 3 + 1] - g;
+      const db = rgb[i * 3 + 2] - b;
+      const dist = dr * dr + dg * dg + db * db;
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = i;
+        if (dist === 0) break;
+      }
+    }
+    lut[key] = best;
+  }
+  rampLutByArt.set(art, lut);
+  return lut;
+}
+
+function decodeCustomOddballzTexture(bmpBytes, art) {
+  if (!(bmpBytes instanceof Uint8Array) || !bmpBytes.length) return null;
+  const { first, textureLast } = ODDBALLZ_RAMPS;
+  try {
+    const native = readOddballzTexture(bmpBytes, art.rgb, art.colours);
+    let inRampRange = true;
+    for (let i = 0; i < native.length; i++) {
+      if (native[i] < first || native[i] > textureLast) {
+        inRampRange = false;
+        break;
+      }
+    }
+    if (inRampRange) return native;
+  } catch {
+    // Fall through to general 8-bit/24-bit BMP decoding and tiling onto Oddballz's 128 x 64 ramp surface.
+  }
+  let decoded;
+  try {
+    decoded = decodeBmpRgba(bmpBytes);
+  } catch {
+    return null;
+  }
+  if (
+    decoded.width < 1 || decoded.height < 1 ||
+    decoded.width > MAX_CUSTOM_TEXTURE_SIDE || decoded.height > MAX_CUSTOM_TEXTURE_SIDE
+  ) {
+    return null;
+  }
+  const { width, height } = ODDBALLZ_TEXTURE;
+  const lut = oddballzRampIndexLut(art);
+  const pixels = new Uint8Array(width * height);
+  const rgba = decoded.rgba;
+  const srcW = decoded.width;
+  const srcH = decoded.height;
+  for (let y = 0; y < height; y++) {
+    const sy = y % srcH;
+    const rowOff = y * width;
+    for (let x = 0; x < width; x++) {
+      const sx = x % srcW;
+      const at = (sy * srcW + sx) * 4;
+      const key = ((rgba[at] >> 4) << 8) | ((rgba[at + 1] >> 4) << 4) | (rgba[at + 2] >> 4);
+      pixels[rowOff + x] = lut[key];
+    }
+  }
+  return pixels;
+}
 
 const BINARY_EXTENSIONS = /\.(?:pet|dog|cat|baby|toy|clz|bmp|png|jxl|gif|wav|flh|flm|bhd|bdt)$/i;
 
@@ -798,7 +892,67 @@ function createBallzActorSession({
   paintOverride = null,
   seed = ODDBALLZ_FUZZ_SEED,
   notices = [],
+  customPaletteRgb = null,
+  customTextures = null,
+  excludedStems = null,
+  resolveCustomTexture = () => null,
+  getCustomTextureVersion = () => 0,
 }) {
+  const perActorTextures = customTextures instanceof Map ? customTextures : new Map();
+  const excludedSet = excludedStems instanceof Set ? excludedStems : new Set();
+  const modelTextureStems = (baseModel.textureList ?? [])
+    .map(entry => (entry?.name ? stemOfPath(entry.name) : ""))
+    .filter(Boolean);
+  const textureNames = Object.freeze([...new Set(modelTextureStems)].sort());
+
+  let cachedTextureVersion = getCustomTextureVersion();
+  const decodedOverrideCache = new Map();
+
+  function resolveCustomPixelsForStem(stem) {
+    if (!stem) return null;
+    const upper = stem.toUpperCase();
+    const rawBytes = perActorTextures.get(upper) ?? resolveCustomTexture(upper, excludedSet)?.bytes ?? null;
+    if (!rawBytes) return null;
+    const cached = decodedOverrideCache.get(upper);
+    if (cached && cached.bytes === rawBytes) return cached.pixels;
+    const pixels = decodeCustomOddballzTexture(rawBytes, art);
+    decodedOverrideCache.set(upper, { bytes: rawBytes, pixels });
+    return pixels;
+  }
+
+  function resolveTextureForSlot(index) {
+    const name = baseModel.textureList?.[index]?.name;
+    const stem = name ? stemOfPath(name) : "";
+    if (stem) {
+      const override = resolveCustomPixelsForStem(stem);
+      if (override) return override;
+    }
+    return typeof textures === "function" ? textures(index) : null;
+  }
+
+  function buildActivePaintPatterns() {
+    const basePatterns = art.paintPatterns ?? [];
+    const stems = art.patternStems ?? [];
+    if (!basePatterns.length) return [];
+    return basePatterns.map((entry, idx) => {
+      const stem = stems[idx];
+      const override = stem ? resolveCustomPixelsForStem(stem) : null;
+      return override ? { ...entry, pixels: override } : entry;
+    });
+  }
+
+  function currentMissingTextures() {
+    const missing = [];
+    for (let i = 0; i < (baseModel.textureList?.length ?? 0); i++) {
+      const name = baseModel.textureList[i]?.name;
+      if (!name) continue;
+      if (!resolveTextureForSlot(i)) {
+        const stem = stemOfPath(name);
+        if (stem && !missing.includes(stem)) missing.push(stem);
+      }
+    }
+    return missing.sort();
+  }
   function applyInitialPaintOverride(model, ballz, scene) {
     if (paintOverride === null) return;
     if (paintOverride.mode === "ramp") {
@@ -867,8 +1021,8 @@ function createBallzActorSession({
     const scene = {
       tables: art.tables,
       index: art.colours.index,
-      textures,
-      paintPatterns: art.paintPatterns ?? [],
+      textures: resolveTextureForSlot,
+      paintPatterns: buildActivePaintPatterns(),
     };
     realizeOddballzMaterials(ballz, model, scene);
     applyInitialPaintOverride(model, ballz, scene);
@@ -896,6 +1050,7 @@ function createBallzActorSession({
       ensureShapedClip,
       zScaleOffset: activeZScale,
       appliedPaintKey: "",
+      appliedTextureVersion: cachedTextureVersion,
     };
   }
 
@@ -927,16 +1082,25 @@ function createBallzActorSession({
 
   let standingSet = null;
 
+  const defaultDisplayRgb = customPaletteRgb instanceof Uint8Array && customPaletteRgb.length >= 768
+    ? customPaletteRgb
+    : art.rgb;
   const paintConfig = kind === "creature"
-    ? inspectOddballzPaintConfig(defaultState.model, header.balls, art.rgb, art.patternStems ?? [])
+    ? inspectOddballzPaintConfig(defaultState.model, header.balls, defaultDisplayRgb, art.patternStems ?? [])
     : null;
+
+  const supportsHex = kind === "creature" || textureNames.length > 0;
+  const hexCapabilities = kind === "creature"
+    ? ODDBALLZ_HEX_CAPABILITIES
+    : (textureNames.length > 0 ? ODDBALLZ_TOY_HEX_CAPABILITIES : null);
 
   const session = {
     petId,
     game: "oddballz",
     kind,
     is3d: true,
-    supportsHex: false,
+    supportsHex,
+    ...(hexCapabilities ? { hexCapabilities } : {}),
     supportsClothes: false,
     supportsBody,
     bodyFeatures,
@@ -955,6 +1119,12 @@ function createBallzActorSession({
     get notices() {
       return [...notices];
     },
+    get textureNames() {
+      return [...textureNames];
+    },
+    get missingTextures() {
+      return currentMissingTextures();
+    },
     standingLoops() {
       if (kind !== "creature") return new Set();
       if (!standingSet) {
@@ -963,7 +1133,18 @@ function createBallzActorSession({
       return standingSet;
     },
     async render(options = {}) {
+      const nextTextureVersion = getCustomTextureVersion();
+      if (nextTextureVersion !== cachedTextureVersion) {
+        cachedTextureVersion = nextTextureVersion;
+        decodedOverrideCache.clear();
+      }
       const actor = activeActorState(options.body ?? null);
+      if (actor.appliedTextureVersion !== cachedTextureVersion) {
+        actor.scene.paintPatterns = buildActivePaintPatterns();
+        realizeOddballzMaterials(actor.ballz, actor.model, actor.scene);
+        actor.appliedPaintKey = "";
+        actor.appliedTextureVersion = cachedTextureVersion;
+      }
       if (kind === "creature") {
         applyActorBodyPaint(actor, options.bodyPaint ?? null);
       }
@@ -1092,7 +1273,9 @@ function createBallzActorSession({
       const eyelidsSupported = canOrientEyelids();
       const rgb = kind === "toy" && options.itemPaletteRgb instanceof Uint8Array && options.itemPaletteRgb.length >= 768
         ? options.itemPaletteRgb
-        : art.rgb;
+        : kind === "creature" && options.coatPaletteRgb instanceof Uint8Array && options.coatPaletteRgb.length >= 768
+          ? options.coatPaletteRgb
+          : defaultDisplayRgb;
       const drawRandom = createOddballzRandom(seed);
       const drawState = createOddballzDrawState(drawRandom);
       drawState.eyelidMemory = { angle: 0 };
@@ -1638,7 +1821,12 @@ function resolveUploadedCreature(creatures, manifest, entries, fileName) {
   return creatures[0] ?? null;
 }
 
-export function createOddballzAdapter({ fetch = globalThis.fetch, unpack } = {}) {
+export function createOddballzAdapter({
+  fetch = globalThis.fetch,
+  unpack,
+  resolveCustomTexture = () => null,
+  getCustomTextureVersion = () => 0,
+} = {}) {
   let bundlePromise = null;
   let artPromise = null;
   let creatureCorePromise = null;
@@ -1927,6 +2115,7 @@ export function createOddballzAdapter({ fetch = globalThis.fetch, unpack } = {})
     pupilColour = null,
     paintOverride = null,
     notices = [],
+    hexOptions = null,
   }, onLoading) {
     onLoading?.();
     const [{ reconstructOddballzAgeModel }, assets] = await Promise.all([
@@ -2108,10 +2297,15 @@ export function createOddballzAdapter({ fetch = globalThis.fetch, unpack } = {})
       paintOverride,
       seed: safeSeed,
       notices,
+      customPaletteRgb: hexOptions?.paletteRgb ?? null,
+      customTextures: hexOptions?.textures ?? null,
+      excludedStems: hexOptions?.excludedStems ?? null,
+      resolveCustomTexture,
+      getCustomTextureVersion,
     });
   }
 
-  async function addStockCreature(petId, { code, id, littleOne = false, seed = 1, name } = {}, onLoading = () => {}) {
+  async function addStockCreature(petId, { code, id, littleOne = false, seed = 1, name, hexOptions = null } = {}, onLoading = () => {}) {
     const bundle = await ensureBundle();
     const creatures = catalogCreaturesFromManifest(bundle.manifest);
     const creatureInfo = matchCreatureRecord(creatures, code ?? id);
@@ -2128,10 +2322,11 @@ export function createOddballzAdapter({ fetch = globalThis.fetch, unpack } = {})
       seed,
       name: name?.trim() || creatureInfo.label,
       notices,
+      hexOptions,
     }, onLoading);
   }
 
-  async function addUploadedCreature(petId, { bytes, fileName = "" } = {}, onLoading = () => {}) {
+  async function addUploadedCreature(petId, { bytes, fileName = "", hexOptions = null } = {}, onLoading = () => {}) {
     const parsed = parseOddballzIniEntries(bytes, fileName);
     if (!parsed) {
       throw Error("This file is not a valid Oddballz .ini creature save.");
@@ -2200,10 +2395,11 @@ export function createOddballzAdapter({ fetch = globalThis.fetch, unpack } = {})
       eyelidColour,
       pupilColour,
       paintOverride,
+      hexOptions,
     }, onLoading);
   }
 
-  async function addToy(petId, { toyId } = {}, onLoading = () => {}) {
+  async function addToy(petId, { toyId, hexOptions = null } = {}, onLoading = () => {}) {
     if (!toyId || typeof toyId !== "string") {
       throw Error("Choose an Oddballz toy.");
     }
@@ -2274,6 +2470,10 @@ export function createOddballzAdapter({ fetch = globalThis.fetch, unpack } = {})
         presets,
         defaultClip: presets[0]?.clip ?? 0,
         ballzTilt: 0,
+        customTextures: hexOptions?.textures ?? null,
+        excludedStems: hexOptions?.excludedStems ?? null,
+        resolveCustomTexture,
+        getCustomTextureVersion,
       });
     }
 
@@ -2316,6 +2516,10 @@ export function createOddballzAdapter({ fetch = globalThis.fetch, unpack } = {})
         presets,
         defaultClip: presets[0]?.clip ?? 0,
         ballzTilt: -7,
+        customTextures: hexOptions?.textures ?? null,
+        excludedStems: hexOptions?.excludedStems ?? null,
+        resolveCustomTexture,
+        getCustomTextureVersion,
       });
     }
 

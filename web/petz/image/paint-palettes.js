@@ -24,6 +24,7 @@ import { inspectLnzFields, overrideColorIndex } from "../editor/lnz-fields.js";
 import { looseColorTableIndex } from "../editor/preview-model.js";
 import { previewDefinitions } from "../editor/saved-appearance.js";
 import { ODDBALLZ_RAMPS } from "../../oddballz/raster.js";
+import { oddballzShownPalette } from "../../oddballz/art.js";
 
 export {
   NATIVE_TOY_COLOR_COUNT,
@@ -151,18 +152,40 @@ export function palettePreviewStops(hexPalette) {
   return sampleIndices.map(idx => hexPalette?.[idx] ?? "#808080");
 }
 
+export function buildOddballzPaintSwatches(rgb768) {
+  const { first, length, count } = ODDBALLZ_RAMPS;
+  return Object.freeze(
+    Array.from({ length: count }, (_, selector) => {
+      const stops = Array.from({ length }, (__, shade) => {
+        const idx = first + selector * length + shade;
+        const at = idx * 3;
+        return rgbToHex(rgb768[at], rgb768[at + 1], rgb768[at + 2]);
+      });
+      return Object.freeze({
+        selector,
+        label: ODDBALLZ_RAMP_NAMES[selector] ?? `Color ${selector + 1}`,
+        hex: stops[2],
+        stops: Object.freeze(stops),
+      });
+    }),
+  );
+}
+
 export function parsePaletteBmpFile(bytes, fileName) {
   const name = paletteFileName(fileName);
   const bgra = readPaletteFile(bytes);
   const hex = paletteBgraToHex(bgra);
   const rgb768 = paletteBgraToRgb768(bgra);
+  const oddballzRgb = oddballzShownPalette(bgra);
   return {
     name,
     bgra,
     hex,
     rgb768,
+    oddballzRgb,
     previewStops: palettePreviewStops(hex),
     petzBands: buildPetzPaintSwatches(hex),
+    oddballzRamps: buildOddballzPaintSwatches(oddballzRgb),
   };
 }
 
@@ -284,20 +307,8 @@ function summarizeOddballzAreaLabel(areaId, ballIndices, model, baseCount) {
 }
 
 export function inspectOddballzPaintConfig(model, baseBallCount, rgb768, patternStems = []) {
-  const { first, length, count } = ODDBALLZ_RAMPS;
-  const ramps = Array.from({ length: count }, (_, selector) => {
-    const stops = Array.from({ length }, (__, shade) => {
-      const idx = first + selector * length + shade;
-      const at = idx * 3;
-      return rgbToHex(rgb768[at], rgb768[at + 1], rgb768[at + 2]);
-    });
-    return Object.freeze({
-      selector,
-      label: ODDBALLZ_RAMP_NAMES[selector] ?? `Color ${selector + 1}`,
-      hex: stops[2],
-      stops: Object.freeze(stops),
-    });
-  });
+  const { count } = ODDBALLZ_RAMPS;
+  const ramps = buildOddballzPaintSwatches(rgb768);
 
   const patterns = patternStems.map((stem, index) => Object.freeze({
     selector: count + index,

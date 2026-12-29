@@ -207,7 +207,7 @@
         </details>
 
         <details id="item-palette" class="drawer" hidden>
-          <summary>Item palette <span id="item-palette-scope">Default</span></summary>
+          <summary><span id="item-palette-title">Item palette</span> <span id="item-palette-scope">Default</span></summary>
           <div class="drawer-body">
             <div class="cloth-upload-row">
               <label class="button">Add palette…<input id="toy-palette-upload" type="file" accept=".bmp" multiple></label>
@@ -231,26 +231,27 @@
 
         <details id="hex" class="drawer">
           <summary>Hex options <span id="hex-scope">Breed, palette &amp; textures</span></summary>
-          <div class="file">
+          <div id="hex-breed-row" class="file">
             <label class="button">Breed…<input id="breed" type="file" accept=".cat,.dog,.bunny,.pig"></label>
             <span>.cat, .dog, .bunny or .pig</span>
             <button type="button" aria-label="Remove breed" hidden>×</button>
           </div>
-          <div class="file">
+          <div id="hex-palette-row" class="file">
             <label class="button">Palette…<input id="palette" type="file" accept=".bmp"></label>
             <span>256-color BMP</span>
             <button type="button" aria-label="Remove palette" hidden>×</button>
           </div>
-          <div class="file">
+          <div id="hex-textures-row" class="file">
             <label class="button">Textures…<input id="textures" type="file" accept=".bmp" multiple></label>
             <span>One or more BMP files</span>
             <button type="button" aria-label="Remove textures" hidden>×</button>
           </div>
           <div id="texture-chips" class="texture-chips" hidden></div>
           <p id="session-textures-note" class="hex-subnote" hidden></p>
+          <p id="hex-texture-names" class="hex-subnote" hidden></p>
           <p>To replace a texture, choose BMP files matching the names in [Texture List].</p>
-          <label><input type="checkbox" id="irises"> Use iris textures</label>
-          <label><input type="checkbox" id="transparent"> Make color 253 transparent</label>
+          <label id="hex-irises-row"><input type="checkbox" id="irises"> Use iris textures</label>
+          <label id="hex-transparent-row"><input type="checkbox" id="transparent"> Make color 253 transparent</label>
           <button type="button" id="reset-hex" disabled>Reset hex options</button>
         </details>
 

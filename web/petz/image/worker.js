@@ -65,6 +65,7 @@ function serializePetReady(id, petId, session) {
     kind: session.kind ?? "pet",
     is3d: session.is3d !== false,
     supportsHex: Boolean(session.supportsHex),
+    hexCapabilities: session.hexCapabilities ?? null,
     supportsClothes: Boolean(session.supportsClothes),
     supportsBody: Boolean(session.supportsBody),
     bodyFeatures: session.bodyFeatures ?? null,
@@ -81,6 +82,7 @@ function serializePetReady(id, petId, session) {
     presets: [...(session.presets ?? [])],
     clips: [...(session.clips ?? [])],
     notices: [...(session.notices ?? [])],
+    textureNames: [...(session.textureNames ?? [])],
     missingTextures: [...(session.missingTextures ?? [])],
   };
 }
@@ -147,13 +149,13 @@ async function handleLoadPet(id, petId, { file, options }) {
     if (isBaby) {
       session = await workspace.addUploadedBaby(
         petId,
-        { bytes, fileName, clothesSlug: options?.clothesSlug ?? "" },
+        { bytes, fileName, clothesSlug: options?.clothesSlug ?? "", hexOptions: options ?? {} },
         () => onPreparing("Preparing baby…"),
       );
     } else if (isOddball) {
       session = await workspace.addUploadedCreature(
         petId,
-        { bytes, fileName },
+        { bytes, fileName, hexOptions: options ?? {} },
         () => onPreparing("Preparing Oddballz creature…"),
       );
     } else if (isToy) {
@@ -478,6 +480,7 @@ self.onmessage = async ({ data }) => {
         cycles: rendered.cycles ?? 1,
         truncated: Boolean(rendered.truncated),
         notices: rendered.notices ?? pet.notices ?? [],
+        textureNames: [...(pet.textureNames ?? [])],
         missingTextures: [...(pet.missingTextures ?? [])],
         shots,
       }, transfers);

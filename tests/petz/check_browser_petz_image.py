@@ -545,7 +545,9 @@ def run_check(out_dir: Path | None = None) -> None:
                             arg=expected_tabs,
                             timeout=30000,
                         )
-                        assert page.locator('#hex').is_hidden()
+                        assert page.locator('#hex').is_visible()
+                        assert page.locator('#hex-breed-row').is_hidden()
+                        assert page.locator('#hex-textures-row').is_visible()
 
                         page.locator('#catalog-kind').select_option('toy')
                         page.wait_for_function(
@@ -582,6 +584,9 @@ def run_check(out_dir: Path | None = None) -> None:
                             timeout=45000,
                         )
                         assert page.locator('#babyz-clothes').is_visible()
+                        assert page.locator('#hex').is_visible()
+                        assert page.locator('#hex-breed-row').is_hidden()
+                        assert page.locator('#hex-textures-row').is_visible()
                         page.wait_for_function(
                             "() => !document.getElementById('babyz-clothing').disabled && document.getElementById('babyz-clothing').options.length >= 120",
                             timeout=30000,
