@@ -52,7 +52,7 @@ test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clo
     "body-paint", "coat-palette-block", "coat-palette-upload", "coat-palette-select",
     "paint-all-select", "paint-all-custom", "paint-parts-list", "paint-shift", "reset-paint",
     "animation", "preset",
-    "paired-picker", "paired-partner", "paired-action", "paired-spacing", "paired-swap", "paired-sync", "paired-unlink", "paired-duplicate",
+    "paired-picker", "paired-partner", "paired-action", "paired-spacing-row", "paired-spacing", "paired-swap", "paired-sync", "paired-unlink", "paired-duplicate",
     "clip-search", "standing-only", "clip-list",
     "clip-trim-row", "clip-start", "clip-end", "reset-clip-trim",
     "cut-frames-panel", "cut-frames-scope", "trim-before-frame", "trim-after-frame", "cut-current-frame", "reset-cut-frames", "cut-frames-input", "cut-frames-grid",
@@ -140,6 +140,14 @@ test("Image Maker wires cross-game worker routing and gates Oddballz and Babyz U
   assert.match(imageApp, /openOddballzLocalFilesStore/);
   assert.match(imageApp, /entryHexCapabilities/);
   assert.match(imageApp, /oddballzRamps/);
+  assert.match(imageApp, /Alone \(no partner\)/);
+  assert.match(imageApp, /applySoloPairInteraction/);
+  assert.match(imageApp, /handleLinkedPairRendered/);
+  assert.match(imageApp, /enforcePairFrameCountLock/);
+  assert.match(imageApp, /clampPairMoveDelta/);
+  const spacingSlider = tags(html).find(e => e.tag === "input" && e.attributes.id === "paired-spacing");
+  assert.equal(spacingSlider?.attributes.min, "-200");
+  assert.equal(spacingSlider?.attributes.max, "200");
   assert.match(imageWorker, /isBabyzSaveBytes/);
   assert.match(imageWorker, /isOddballzSaveBytes/);
   assert.match(imageWorker, /isPetzToyBytes/);

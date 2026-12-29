@@ -38,15 +38,20 @@ import {
   degreesToTurn,
   filterShotsByCutFrames,
   formatCutFrameList,
+  pairedInteractionsForSoloSpecies,
   pairedInteractionsForSpecies,
   parseCutFrameList,
   resolvePairedInteractionRoles,
+  resolveSoloPairedInteraction,
   turnToDegrees,
 } from "./presets.js";
 import {
+  clampPairMoveDelta,
+  clampPairSpacing,
   clampPetScale,
   compositeSceneFrame,
   computeAutoSceneBounds,
+  computePairedAlignment,
   computeResizedPlacement,
   computeRotatedAngle,
   computeSceneFrameCount,
@@ -140,6 +145,7 @@ const pairedHint = byId("paired-hint");
 const pairedControls = byId("paired-controls");
 const pairedPartnerSelect = byId("paired-partner");
 const pairedActionSelect = byId("paired-action");
+const pairedSpacingRow = byId("paired-spacing-row");
 const pairedSpacingInput = byId("paired-spacing");
 const pairedSpacingValue = byId("paired-spacing-value");
 const pairedSwapBtn = byId("paired-swap");
@@ -2163,15 +2169,15 @@ function populateClipList(entry, keepClip = null) {
   }));
   if (!filtered.length) {
     clipList.add(new Option("No matching clips", ""));
-    entry.anim.clip = null;
+    if (entry.anim.clipMode === "all") entry.anim.clip = null;
     return;
   }
   if (previous !== null && filtered.some(row => row.clip === previous)) {
     clipList.value = String(previous);
-    entry.anim.clip = previous;
+    if (entry.anim.clipMode === "all") entry.anim.clip = previous;
   } else {
     clipList.selectedIndex = 0;
-    entry.anim.clip = filtered[0].clip;
+    if (entry.anim.clipMode === "all") entry.anim.clip = filtered[0].clip;
   }
 }
 
@@ -2868,6 +2874,11 @@ function arrangePetsForBackground(targetMode = backgroundSelect.value) {
       entry.placement.placed = true;
     });
   }
+  for (const entry of ready) {
+    if (entry.pairLink?.role === "A") {
+      alignPairPositions(entry);
+    }
+  }
 }
 
 function ensureWorker() {
@@ -3005,6 +3016,37 @@ function ensureWorker() {
         applyViewPresetAngles(entry);
         entry.animInitialized = true;
       }
+      let linkedDuringLoad = false;
+      if (entry.pairLink) {
+        const existingPartner = linkedPartnerOf(entry);
+        const resolved = existingPartner && isPetzPairEligible(entry) && isPetzPairEligible(existingPartner)
+          ? resolvePairedInteractionRoles(
+            entry.pairLink.interactionId,
+            entry.sessionInfo.species,
+            existingPartner.sessionInfo.species,
+            entry.pairLink.role,
+          )
+          : null;
+        if (resolved) {
+          const minRenderId = requestSeq;
+          entry.pairLink.role = resolved.firstRole;
+          entry.pairLink.alignPending = true;
+          entry.pairLink.syncPending = true;
+          entry.pairLink.minRenderId = minRenderId;
+          entry.pairLink.renderReady = false;
+          existingPartner.pairLink.role = resolved.secondRole;
+          existingPartner.pairLink.alignPending = true;
+          existingPartner.pairLink.syncPending = true;
+          existingPartner.pairLink.minRenderId = minRenderId;
+          existingPartner.pairLink.renderReady = isEntryRenderSettled(existingPartner);
+          entry.anim.pairedActionId = resolved.interaction.id;
+          entry.anim.pairedRole = resolved.firstRole;
+          configureEntryForPairRole(entry, resolved.first);
+          entry.anim.paused = true;
+        } else {
+          unlinkPetPair(entry, { switchMode: "all" });
+        }
+      }
       const waitingInitiator = pets.find(
         other => other.id !== entry.id && other.pendingAutoLinkPartner && isPetzPairEligible(other) && isPetzPairEligible(entry),
       );
@@ -3012,14 +3054,21 @@ function ensureWorker() {
         waitingInitiator.pendingAutoLinkPartner = false;
         const avail = pairedInteractionsForSpecies(waitingInitiator.sessionInfo.species, entry.sessionInfo.species);
         if (avail.length) {
-          applyPairInteraction(waitingInitiator, entry, avail[0].id, { preferredFirstRole: "A", spacingOffset: 0, alignPositions: true });
+          const wantedId = avail.some(a => a.id === waitingInitiator.anim.pairedActionId)
+            ? waitingInitiator.anim.pairedActionId
+            : avail[0].id;
+          linkedDuringLoad = applyPairInteraction(waitingInitiator, entry, wantedId, {
+            preferredFirstRole: waitingInitiator.anim.pairedRole ?? "A",
+            spacingOffset: 0,
+            alignPositions: true,
+          });
           activePetId = waitingInitiator.id;
         }
       }
       renderPetList();
       if (entry.id === activePetId || waitingInitiator) syncControlsFromActivePet();
       else if (activePet()?.anim.clipMode === "paired") syncPairedPickerUi(activePet());
-      requestPetRender(entry, 0);
+      if (!linkedDuringLoad) requestPetRender(entry, 0);
       return;
     }
     if (data.type === "standingLoops") {
@@ -3063,13 +3112,18 @@ function ensureWorker() {
         entry.anim.cutSourceKey = nextCutKey;
         applyFrameCutsToEntry(entry);
         if (!entry.placement.placed) placePetInitially(entry);
-        alignLinkedPairPositionsIfReady(entry);
+        handleLinkedPairRendered(entry, data.id);
         renderPetList();
+        const active = activePet();
         if (entry.id === activePetId) {
           syncHexControls(entry);
           syncBabyzClothesControls(entry);
           syncCutFramesUi(entry);
           syncPairedPickerUi(entry);
+          syncPlacementControls();
+        } else if (active && linkedPartnerOf(entry)?.id === active.id) {
+          syncCutFramesUi(active);
+          syncPairedPickerUi(active);
           syncPlacementControls();
         }
         if (readyPets().length === 1 && !entry.anim.paused) frameIndex = 0;
@@ -3266,12 +3320,15 @@ function ensureWorker() {
       }
       const entry = pets.find(item => item.id === data.petId);
       if (entry && (entry.renderId === data.id || entry.clothesId === data.id)) {
+        if (entry.pairLink?.syncPending || entry.pairLink?.alignPending) {
+          unlinkPetPair(entry, { switchMode: "all", partnerSwitchMode: "all" });
+        }
         entry.loading = false;
         entry.renderPending = entry.renderDirty;
         entry.render = null;
         entry.error = data.message;
         renderPetList();
-        if (entry.id === activePetId) syncBabyzClothesControls(entry);
+        if (entry.id === activePetId) syncControlsFromActivePet();
         refreshScene();
       }
       pumpRenderQueue();
@@ -3391,6 +3448,8 @@ function createSceneEntry({ file = null, catalogSpec = null, sourceName = "", na
     anim: {
       clipMode: "preset",
       presetId: null,
+      pairedActionId: null,
+      pairedRole: "A",
       clip: null,
       trimStart: 1,
       trimEnd: null,
@@ -3505,6 +3564,28 @@ function commitEntryCutFrames(entry, nextCutFrames, { pushHistory = true, focusO
   entry.anim.frameOffset = nextShotIdx;
   entry.anim.paused = true;
 
+  const partner = linkedPartnerOf(entry);
+  if (partner?.fullRender && partner.fullRender.shots.length > 1) {
+    const pTotal = partner.fullRender.shots.length;
+    const partnerPrev = [...(partner.anim.cutFrames ?? [])];
+    const mirrored = filtered.cutFrames.filter(f => f >= 1 && f <= pTotal);
+    const partnerFiltered = filterShotsByCutFrames(partner.fullRender, mirrored);
+    if (pushHistory) {
+      partner.anim.cutHistory ??= [];
+      partner.anim.cutHistory.push(partnerPrev);
+      if (partner.anim.cutHistory.length > 40) partner.anim.cutHistory.shift();
+    }
+    partner.anim.cutFrames = partnerFiltered.cutFrames;
+    partner.keptFrameIndices = partnerFiltered.keptFrameIndices;
+    partner.render = partnerFiltered.render;
+    enforcePairFrameCountLock(entry, partner);
+    const sharedCount = Math.max(1, entry.render.shots.length);
+    const clampedIdx = Math.min(sharedCount - 1, nextShotIdx);
+    entry.anim.frameOffset = clampedIdx;
+    partner.anim.frameOffset = clampedIdx;
+    partner.anim.paused = true;
+  }
+
   syncCutFramesUi(entry);
   refreshScene();
 }
@@ -3593,19 +3674,44 @@ function compatiblePairPartnersFor(entry) {
   return pets.filter(other => other.id !== entry.id && isPetzPairEligible(other));
 }
 
-function unlinkPetPair(entry, { switchMode = null, rerender = false } = {}) {
+function prepareClipForAllClipsMode(entry) {
+  if (!entry?.sessionInfo) return;
+  const clipId = entry.anim.clip;
+  if (!Number.isInteger(clipId)) return;
+  const row = clipRowFor(entry, clipId);
+  if (!row) return;
+  const query = entry.anim.clipSearch.trim().toLowerCase();
+  if (query) {
+    const searchable = row.label ? `${row.clip} ${row.label}`.toLowerCase() : String(row.clip);
+    if (!searchable.includes(query)) entry.anim.clipSearch = "";
+  }
+  if (entry.anim.standingOnly && entry.standingSet !== null && !entry.standingSet.has(clipId)) {
+    entry.anim.standingOnly = false;
+  }
+}
+
+function unlinkPetPair(entry, { switchMode = "all", partnerSwitchMode = "all", rerender = false } = {}) {
   if (!entry) return;
   const partner = entry.pairLink ? pets.find(item => item.id === entry.pairLink.partnerId) : null;
   const hadLink = Boolean(entry.pairLink);
+  const entryWasWaiting = Boolean(entry.pairLink?.syncPending);
   entry.pairLink = null;
   entry.pendingAutoLinkPartner = false;
+  if (entryWasWaiting) entry.anim.paused = false;
+  if (entry.fullRender) applyFrameCutsToEntry(entry);
   if (switchMode && entry.anim.clipMode === "paired") {
     entry.anim.clipMode = switchMode;
+    if (switchMode === "all") prepareClipForAllClipsMode(entry);
   }
   if (partner && partner.pairLink?.partnerId === entry.id) {
+    const partnerWasWaiting = Boolean(partner.pairLink?.syncPending);
     partner.pairLink = null;
-    if (partner.anim.clipMode === "paired") {
-      partner.anim.clipMode = "all";
+    partner.pendingAutoLinkPartner = false;
+    if (partnerWasWaiting) partner.anim.paused = false;
+    if (partner.fullRender) applyFrameCutsToEntry(partner);
+    if (partnerSwitchMode && partner.anim.clipMode === "paired") {
+      partner.anim.clipMode = partnerSwitchMode;
+      if (partnerSwitchMode === "all") prepareClipForAllClipsMode(partner);
     }
     if (rerender) requestPetRender(partner, 0);
   }
@@ -3642,36 +3748,158 @@ function configureEntryForPairRole(entry, roleSpec) {
   entry.placement.flipX = false;
 }
 
-function alignLinkedPairPositionsIfReady(entry, { force = false } = {}) {
+function isEntryRenderSettled(entry) {
+  return Boolean(entry?.render && !entry.loading && !entry.renderDirty && !entry.renderPending);
+}
+
+function enforcePairFrameCountLock(firstEntry, secondEntry) {
+  if (!firstEntry?.render?.shots?.length || !secondEntry?.render?.shots?.length) return;
+  const lenA = firstEntry.render.shots.length;
+  const lenB = secondEntry.render.shots.length;
+  if (lenA === lenB) return;
+  const shared = Math.max(1, Math.min(lenA, lenB));
+  for (const pet of [firstEntry, secondEntry]) {
+    if (pet.render.shots.length > shared) {
+      pet.render = { ...pet.render, shots: pet.render.shots.slice(0, shared) };
+      if (Array.isArray(pet.keptFrameIndices)) {
+        pet.keptFrameIndices = pet.keptFrameIndices.slice(0, shared);
+      } else if (pet.fullRender?.shots?.length) {
+        pet.keptFrameIndices = Array.from({ length: shared }, (_, idx) => idx);
+      }
+      pet.anim.frameOffset = (((Math.trunc(pet.anim.frameOffset) || 0) % shared) + shared) % shared;
+    }
+  }
+}
+
+function alignPairPositions(entry, { resetSpacing = false, resetTransform = false } = {}) {
   const partner = linkedPartnerOf(entry);
-  if (!partner || !entry.render || !partner.render) return;
-  if (!force && !entry.pairLink.alignPending && !partner.pairLink.alignPending) return;
+  if (!partner || !entry.render || !partner.render) return false;
   const leader = entry.pairLink.role === "A" ? entry : partner;
   const follower = leader === entry ? partner : entry;
   if (!leader.placement.placed) placePetInitially(leader);
-  const interaction = PAIRED_PETZ_INTERACTIONS.find(item => item.id === leader.pairLink.interactionId);
-  const sxA = leader.placement.scaleX ?? leader.placement.scale ?? 1;
-  const sxB = follower.placement.scaleX ?? follower.placement.scale ?? 1;
-  const baseDx = Math.round(((leader.render.width * sxA + follower.render.width * sxB) / 2) * (interaction?.overlapFactor ?? 0));
-  const spacing = Math.round(leader.pairLink.spacingOffset || 0);
-  const dx = baseDx + spacing;
-
-  const backdrop = activeBackdrop();
-  if (backdrop && leader.placement.x + dx > backdrop.width - 24) {
-    leader.placement.x = Math.max(24, Math.round(backdrop.width - 24 - dx));
+  if (resetSpacing) {
+    leader.pairLink.spacingOffset = 0;
+    follower.pairLink.spacingOffset = 0;
   }
-  follower.placement.x = Math.round(leader.placement.x + dx);
-  follower.placement.y = Math.round(leader.placement.y);
+  if (resetTransform) {
+    leader.placement.rotation = 0;
+    follower.placement.rotation = 0;
+    leader.placement.flipX = false;
+    follower.placement.flipX = false;
+  }
+  const interaction = PAIRED_PETZ_INTERACTIONS.find(item => item.id === leader.pairLink.interactionId);
+  const backdrop = activeBackdrop();
+  const aligned = computePairedAlignment({
+    leaderX: leader.placement.x,
+    leaderY: leader.placement.y,
+    leaderWidth: leader.render.width,
+    followerWidth: follower.render.width,
+    leaderScaleX: leader.placement.scaleX ?? leader.placement.scale ?? 1,
+    followerScaleX: follower.placement.scaleX ?? follower.placement.scale ?? 1,
+    overlapFactor: interaction?.overlapFactor ?? 0,
+    spacingOffset: leader.pairLink.spacingOffset ?? 0,
+    backdropWidth: backdrop?.width ?? null,
+  });
+  leader.placement.x = aligned.leaderX;
+  leader.placement.y = aligned.leaderY;
+  follower.placement.x = aligned.followerX;
+  follower.placement.y = aligned.followerY;
   follower.placement.mode = leader.placement.mode;
   follower.placement.placed = true;
+  leader.pairLink.spacingOffset = aligned.spacingOffset;
+  follower.pairLink.spacingOffset = aligned.spacingOffset;
+  return true;
+}
 
-  leader.pairLink.alignPending = false;
-  follower.pairLink.alignPending = false;
-  frameIndex = 0;
-  leader.anim.frameOffset = 0;
-  follower.anim.frameOffset = 0;
-  leader.anim.paused = false;
-  follower.anim.paused = false;
+function syncPairPlayback(entry, { restartFromZero = false, reference = null } = {}) {
+  const partner = linkedPartnerOf(entry);
+  if (!partner || !entry.render || !partner.render) return;
+  const leader = entry.pairLink.role === "A" ? entry : partner;
+  const follower = leader === entry ? partner : entry;
+  enforcePairFrameCountLock(leader, follower);
+  const count = Math.max(1, leader.render.shots.length);
+  if (restartFromZero) {
+    const otherPlaying = readyPets().some(
+      item => item.id !== leader.id && item.id !== follower.id && !item.anim.paused && item.render.shots.length > 1,
+    );
+    if (!otherPlaying) {
+      frameIndex = 0;
+      leader.anim.frameOffset = 0;
+      follower.anim.frameOffset = 0;
+    } else {
+      const startOffset = (((-frameIndex) % count) + count) % count;
+      leader.anim.frameOffset = startOffset;
+      follower.anim.frameOffset = startOffset;
+    }
+    leader.anim.paused = false;
+    follower.anim.paused = false;
+    return;
+  }
+  const ref = reference === leader || reference === follower ? reference : partner;
+  const other = ref === leader ? follower : leader;
+  if (ref.anim.paused) {
+    const cur = petCurrentFrame(ref) % count;
+    ref.anim.frameOffset = cur;
+    other.anim.frameOffset = cur;
+    other.anim.paused = true;
+  } else {
+    const off = (((Math.trunc(ref.anim.frameOffset) || 0) % count) + count) % count;
+    ref.anim.frameOffset = off;
+    other.anim.frameOffset = off;
+    other.anim.paused = false;
+  }
+}
+
+function handleLinkedPairRendered(entry, renderId) {
+  const partner = linkedPartnerOf(entry);
+  if (!partner) return;
+  if (renderId > (entry.pairLink.minRenderId ?? 0) && !entry.renderDirty && !entry.renderPending) {
+    entry.pairLink.renderReady = true;
+  }
+  const waitingForPair =
+    entry.pairLink.alignPending ||
+    partner.pairLink.alignPending ||
+    entry.pairLink.syncPending ||
+    partner.pairLink.syncPending;
+  if (waitingForPair) {
+    if (
+      !isEntryRenderSettled(entry) ||
+      !isEntryRenderSettled(partner) ||
+      !entry.pairLink.renderReady ||
+      !partner.pairLink.renderReady
+    ) {
+      return;
+    }
+    const shouldAlign = Boolean(entry.pairLink.alignPending || partner.pairLink.alignPending);
+    if (shouldAlign) alignPairPositions(entry);
+    entry.pairLink.alignPending = false;
+    partner.pairLink.alignPending = false;
+    entry.pairLink.syncPending = false;
+    partner.pairLink.syncPending = false;
+    syncPairPlayback(entry, { restartFromZero: true });
+    return;
+  }
+  if (isEntryRenderSettled(entry) && isEntryRenderSettled(partner)) {
+    syncPairPlayback(entry, { restartFromZero: false, reference: partner });
+  }
+}
+
+function applySoloPairInteraction(entry, interactionId, { preferredRole = "A" } = {}) {
+  if (!isPetzPairEligible(entry)) return false;
+  if (entry.pairLink) {
+    unlinkPetPair(entry, { switchMode: null, partnerSwitchMode: "all" });
+  }
+  const available = pairedInteractionsForSoloSpecies(entry.sessionInfo.species);
+  if (!available.length) return false;
+  const targetId = available.some(a => a.id === interactionId) ? interactionId : available[0].id;
+  const resolved = resolveSoloPairedInteraction(targetId, entry.sessionInfo.species, preferredRole);
+  if (!resolved) return false;
+  entry.anim.pairedActionId = resolved.interaction.id;
+  entry.anim.pairedRole = resolved.role;
+  configureEntryForPairRole(entry, resolved.spec);
+  renderPetList();
+  requestPetRender(entry, 0);
+  return true;
 }
 
 function applyPairInteraction(firstEntry, secondEntry, interactionId, {
@@ -3691,19 +3919,23 @@ function applyPairInteraction(firstEntry, secondEntry, interactionId, {
   if (!resolved) return false;
 
   if (firstEntry.pairLink && firstEntry.pairLink.partnerId !== secondEntry.id) {
-    unlinkPetPair(firstEntry);
+    unlinkPetPair(firstEntry, { switchMode: null, partnerSwitchMode: "all" });
   }
   if (secondEntry.pairLink && secondEntry.pairLink.partnerId !== firstEntry.id) {
-    unlinkPetPair(secondEntry);
+    unlinkPetPair(secondEntry, { switchMode: null, partnerSwitchMode: "all" });
   }
 
-  const spacing = Math.max(-80, Math.min(80, Math.round(Number(spacingOffset) || 0)));
+  const spacing = clampPairSpacing(spacingOffset);
+  const minRenderId = requestSeq;
   firstEntry.pairLink = {
     partnerId: secondEntry.id,
     interactionId: resolved.interaction.id,
     role: resolved.firstRole,
     spacingOffset: spacing,
     alignPending: alignPositions,
+    syncPending: true,
+    minRenderId,
+    renderReady: false,
   };
   secondEntry.pairLink = {
     partnerId: firstEntry.id,
@@ -3711,10 +3943,21 @@ function applyPairInteraction(firstEntry, secondEntry, interactionId, {
     role: resolved.secondRole,
     spacingOffset: spacing,
     alignPending: alignPositions,
+    syncPending: true,
+    minRenderId,
+    renderReady: false,
   };
+
+  firstEntry.anim.pairedActionId = resolved.interaction.id;
+  firstEntry.anim.pairedRole = resolved.firstRole;
+  secondEntry.anim.pairedActionId = resolved.interaction.id;
+  secondEntry.anim.pairedRole = resolved.secondRole;
 
   configureEntryForPairRole(firstEntry, resolved.first);
   configureEntryForPairRole(secondEntry, resolved.second);
+  // Hold both pets at frame 0 until both fresh renders arrive so neither gets a head start.
+  firstEntry.anim.paused = true;
+  secondEntry.anim.paused = true;
 
   renderPetList();
   requestPetRender(firstEntry, 0);
@@ -3728,44 +3971,63 @@ function syncPairedPickerUi(entry) {
     return;
   }
   pairedPicker.hidden = false;
-  const candidates = compatiblePairPartnersFor(entry);
-  if (!candidates.length) {
-    pairedControls.hidden = true;
-    pairedHint.hidden = false;
-    pairedHint.textContent = "Add a second Petz dog or cat (or duplicate this pet) to link a 2-pet interaction.";
-    pairedDuplicateBtn.hidden = pets.length >= IMAGE_LIMITS.maxPets || (!entry.file && !entry.catalogSpec);
-    return;
-  }
-  pairedDuplicateBtn.hidden = true;
   pairedControls.hidden = false;
 
+  const candidates = compatiblePairPartnersFor(entry);
   const existingPartner = linkedPartnerOf(entry);
-  const partnerOptions = candidates.map(other => {
-    const idx = pets.findIndex(p => p.id === other.id) + 1;
-    return new Option(`${idx} · ${other.name} (${other.sessionInfo.species})`, String(other.id));
-  });
+  const partnerOptions = [
+    new Option("Alone (no partner)", ""),
+    ...candidates.map(other => {
+      const idx = pets.findIndex(p => p.id === other.id) + 1;
+      const otherLinked = linkedPartnerOf(other);
+      const tag = otherLinked && otherLinked.id !== entry.id ? " · linked" : "";
+      return new Option(`${idx} · ${other.name} (${other.sessionInfo.species}${tag})`, String(other.id));
+    }),
+  ];
   pairedPartnerSelect.replaceChildren(...partnerOptions);
-  const chosenPartner = existingPartner && candidates.some(c => c.id === existingPartner.id)
-    ? existingPartner
-    : candidates[0];
-  pairedPartnerSelect.value = String(chosenPartner.id);
+  pairedPartnerSelect.value = existingPartner && candidates.some(c => c.id === existingPartner.id)
+    ? String(existingPartner.id)
+    : "";
 
-  const actions = pairedInteractionsForSpecies(entry.sessionInfo.species, chosenPartner.sessionInfo.species);
+  const actions = existingPartner
+    ? pairedInteractionsForSpecies(entry.sessionInfo.species, existingPartner.sessionInfo.species)
+    : pairedInteractionsForSoloSpecies(entry.sessionInfo.species);
   pairedActionSelect.replaceChildren(...actions.map(item => new Option(item.label, item.id)));
-  const activeInteractionId = existingPartner?.id === chosenPartner.id && actions.some(a => a.id === entry.pairLink?.interactionId)
-    ? entry.pairLink.interactionId
+  const wantedActionId = existingPartner
+    ? entry.pairLink?.interactionId
+    : entry.anim.pairedActionId;
+  const activeInteractionId = actions.some(a => a.id === wantedActionId)
+    ? wantedActionId
     : (actions[0]?.id ?? "");
   if (activeInteractionId) pairedActionSelect.value = activeInteractionId;
 
-  const spacing = existingPartner?.id === chosenPartner.id ? (entry.pairLink?.spacingOffset ?? 0) : 0;
+  const isLinked = Boolean(existingPartner);
+  pairedSpacingRow.hidden = !isLinked;
+  pairedSpacingInput.disabled = !isLinked;
+  const spacing = isLinked ? clampPairSpacing(entry.pairLink?.spacingOffset ?? 0) : 0;
   pairedSpacingInput.value = String(spacing);
   pairedSpacingValue.textContent = spacing > 0 ? `+${spacing} px` : `${spacing} px`;
 
-  const roleText = existingPartner
-    ? `Role: ${entry.pairLink.role === "A" ? "Initiator" : "Responder"} with ${existingPartner.name}`
-    : "";
-  pairedHint.hidden = !roleText;
-  pairedHint.textContent = roleText;
+  const canSwap = isLinked
+    ? Boolean(resolvePairedInteractionRoles(activeInteractionId, entry.sessionInfo.species, existingPartner.sessionInfo.species, entry.pairLink.role)?.canSwap)
+    : Boolean(resolveSoloPairedInteraction(activeInteractionId, entry.sessionInfo.species, entry.anim.pairedRole ?? "A")?.canSwap);
+  pairedSwapBtn.disabled = !canSwap;
+  pairedSyncBtn.hidden = !isLinked;
+  pairedUnlinkBtn.hidden = !isLinked;
+
+  pairedDuplicateBtn.hidden = isLinked || candidates.length > 0 || pets.length >= IMAGE_LIMITS.maxPets || (!entry.file && !entry.catalogSpec);
+
+  const roleLabel = (isLinked ? entry.pairLink.role : (entry.anim.pairedRole ?? "A")) === "A"
+    ? "Initiator"
+    : "Responder";
+  pairedHint.hidden = false;
+  if (isLinked) {
+    pairedHint.textContent = `Role: ${roleLabel} with ${existingPartner.name}`;
+  } else if (candidates.length > 0) {
+    pairedHint.textContent = `Playing solo (Role: ${roleLabel}) — pick a Partner above to link.`;
+  } else {
+    pairedHint.textContent = `Playing solo (Role: ${roleLabel}) — add another Petz dog or cat, or duplicate this pet to link.`;
+  }
 }
 
 function addPets(fileList) {
@@ -4112,8 +4374,6 @@ canvas.addEventListener("pointerdown", event => {
     partnerId: partner?.id ?? null,
     partnerStartX: partner?.placement.x ?? 0,
     partnerStartY: partner?.placement.y ?? 0,
-    isPairLeader: entry.pairLink?.role === "A",
-    startPairSpacing: entry.pairLink?.spacingOffset ?? 0,
   };
   canvas.style.cursor = "grabbing";
   canvas.classList.add("dragging");
@@ -4133,32 +4393,40 @@ canvas.addEventListener("pointermove", event => {
   const sceneDy = (event.clientY - dragState.startClientY) * dragState.clientToSceneY;
 
   if (dragState.mode === "move") {
-    let nx = Math.round(dragState.startX + sceneDx);
-    let ny = Math.round(dragState.startY + sceneDy);
     const backdrop = activeBackdrop();
-    if (backdrop) {
-      const sy = entry.placement.scaleY ?? entry.placement.scale ?? 1;
-      nx = Math.max(0, Math.min(backdrop.width, nx));
-      ny = Math.max(0, Math.min(backdrop.height + Math.round((entry.render.height * sy) / 2), ny));
-    }
-    entry.placement.x = nx;
-    entry.placement.y = ny;
-    if (dragState.partnerId !== null) {
-      const partner = linkedPartnerOf(entry);
-      if (partner && partner.id === dragState.partnerId) {
-        if (dragState.isPairLeader) {
-          partner.placement.x = Math.round(dragState.partnerStartX + (nx - dragState.startX));
-          partner.placement.y = Math.round(dragState.partnerStartY + (ny - dragState.startY));
-        } else if (entry.pairLink && partner.pairLink) {
-          const nextSpacing = Math.max(-80, Math.min(80, Math.round(dragState.startPairSpacing + (nx - dragState.startX))));
-          entry.pairLink.spacingOffset = nextSpacing;
-          partner.pairLink.spacingOffset = nextSpacing;
-          if (entry.id === activePetId && !pairedPicker.hidden) {
-            pairedSpacingInput.value = String(nextSpacing);
-            pairedSpacingValue.textContent = nextSpacing > 0 ? `+${nextSpacing} px` : `${nextSpacing} px`;
-          }
-        }
+    const partner = dragState.partnerId !== null ? linkedPartnerOf(entry) : null;
+    if (partner && partner.id === dragState.partnerId) {
+      const syA = entry.placement.scaleY ?? entry.placement.scale ?? 1;
+      const syB = partner.placement.scaleY ?? partner.placement.scale ?? 1;
+      const maxOverflow = Math.max(
+        Math.round((entry.render.height * syA) / 2),
+        partner.render ? Math.round((partner.render.height * syB) / 2) : 0,
+      );
+      const { dx, dy } = clampPairMoveDelta({
+        startLeaderX: dragState.startX,
+        startLeaderY: dragState.startY,
+        startFollowerX: dragState.partnerStartX,
+        startFollowerY: dragState.partnerStartY,
+        dx: sceneDx,
+        dy: sceneDy,
+        backdropWidth: backdrop?.width ?? null,
+        backdropHeight: backdrop?.height ?? null,
+        maxBottomOverflow: maxOverflow,
+      });
+      entry.placement.x = Math.round(dragState.startX + dx);
+      entry.placement.y = Math.round(dragState.startY + dy);
+      partner.placement.x = Math.round(dragState.partnerStartX + dx);
+      partner.placement.y = Math.round(dragState.partnerStartY + dy);
+    } else {
+      let nx = Math.round(dragState.startX + sceneDx);
+      let ny = Math.round(dragState.startY + sceneDy);
+      if (backdrop) {
+        const sy = entry.placement.scaleY ?? entry.placement.scale ?? 1;
+        nx = Math.max(0, Math.min(backdrop.width, nx));
+        ny = Math.max(0, Math.min(backdrop.height + Math.round((entry.render.height * sy) / 2), ny));
       }
+      entry.placement.x = nx;
+      entry.placement.y = ny;
     }
   } else if (dragState.mode === "resize") {
     const pointerSceneX = dragState.startPointerSceneX + sceneDx;
@@ -4185,6 +4453,7 @@ canvas.addEventListener("pointermove", event => {
       entry.placement.x = next.x;
       entry.placement.y = next.y;
     }
+    if (linkedPartnerOf(entry)) alignPairPositions(entry);
   } else if (dragState.mode === "rotate") {
     const pointerSceneX = dragState.startPointerSceneX + sceneDx;
     const pointerSceneY = dragState.startPointerSceneY + sceneDy;
@@ -4545,9 +4814,11 @@ for (const radio of document.querySelectorAll('input[name="clipMode"]')) {
   radio.onchange = () => {
     const entry = activePet();
     if (!entry) return;
+    const prevMode = entry.anim.clipMode;
     const nextMode = radio.value;
-    if (nextMode !== "paired" && entry.pairLink) {
-      unlinkPetPair(entry, { switchMode: nextMode });
+    const hadPair = Boolean(entry.pairLink);
+    if (nextMode !== "paired" && hadPair) {
+      unlinkPetPair(entry, { switchMode: nextMode, partnerSwitchMode: "all" });
     }
     entry.anim.clipMode = nextMode;
     presetPicker.hidden = nextMode !== "preset";
@@ -4555,20 +4826,38 @@ for (const radio of document.querySelectorAll('input[name="clipMode"]')) {
     allClipsPicker.hidden = nextMode !== "all";
     if (nextMode === "paired") {
       const existing = linkedPartnerOf(entry);
-      if (!existing) {
-        const candidates = compatiblePairPartnersFor(entry);
-        if (candidates.length) {
-          const partner = candidates[0];
-          const avail = pairedInteractionsForSpecies(entry.sessionInfo.species, partner.sessionInfo.species);
+      if (!existing && isPetzPairEligible(entry)) {
+        // Prefer an unlinked eligible partner so switching modes never steals a pet from another active pair.
+        const freePartner = compatiblePairPartnersFor(entry).find(other => !linkedPartnerOf(other)) ?? null;
+        if (freePartner) {
+          const avail = pairedInteractionsForSpecies(entry.sessionInfo.species, freePartner.sessionInfo.species);
           if (avail.length) {
-            applyPairInteraction(entry, partner, avail[0].id, { preferredFirstRole: "A", spacingOffset: 0, alignPositions: true });
+            const wantedId = avail.some(a => a.id === entry.anim.pairedActionId) ? entry.anim.pairedActionId : avail[0].id;
+            applyPairInteraction(entry, freePartner, wantedId, {
+              preferredFirstRole: entry.anim.pairedRole ?? "A",
+              spacingOffset: 0,
+              alignPositions: true,
+            });
+          } else {
+            applySoloPairInteraction(entry, entry.anim.pairedActionId, { preferredRole: entry.anim.pairedRole ?? "A" });
           }
+        } else {
+          applySoloPairInteraction(entry, entry.anim.pairedActionId, { preferredRole: entry.anim.pairedRole ?? "A" });
         }
       }
       syncControlsFromActivePet();
       return;
     }
-    if (nextMode === "all") syncClipTrimControls(entry);
+    if (nextMode === "all") {
+      if (prevMode === "paired") prepareClipForAllClipsMode(entry);
+      syncControlsFromActivePet();
+      if (prevMode === "paired" && entry.render) {
+        refreshScene();
+        return;
+      }
+    } else {
+      syncControlsFromActivePet();
+    }
     requestPetRender(entry, 0);
   };
 }
@@ -4576,14 +4865,26 @@ for (const radio of document.querySelectorAll('input[name="clipMode"]')) {
 pairedPartnerSelect.onchange = () => {
   const entry = activePet();
   if (!entry || !isPetzPairEligible(entry)) return;
-  const partner = pets.find(item => item.id === Number(pairedPartnerSelect.value));
+  const rawPartner = pairedPartnerSelect.value;
+  if (!rawPartner) {
+    const soloActions = pairedInteractionsForSoloSpecies(entry.sessionInfo.species);
+    const wantedId = soloActions.some(a => a.id === pairedActionSelect.value)
+      ? pairedActionSelect.value
+      : (entry.pairLink?.interactionId ?? entry.anim.pairedActionId ?? soloActions[0]?.id);
+    applySoloPairInteraction(entry, wantedId, {
+      preferredRole: entry.pairLink?.role ?? entry.anim.pairedRole ?? "A",
+    });
+    syncControlsFromActivePet();
+    return;
+  }
+  const partner = pets.find(item => item.id === Number(rawPartner));
   if (!partner || !isPetzPairEligible(partner)) return;
   const avail = pairedInteractionsForSpecies(entry.sessionInfo.species, partner.sessionInfo.species);
   if (!avail.length) return;
   const wantedId = avail.some(a => a.id === pairedActionSelect.value) ? pairedActionSelect.value : avail[0].id;
   applyPairInteraction(entry, partner, wantedId, {
-    preferredFirstRole: entry.pairLink?.role ?? "A",
-    spacingOffset: Number(pairedSpacingInput.value) || 0,
+    preferredFirstRole: entry.pairLink?.role ?? entry.anim.pairedRole ?? "A",
+    spacingOffset: 0,
     alignPositions: true,
   });
   syncControlsFromActivePet();
@@ -4592,11 +4893,18 @@ pairedPartnerSelect.onchange = () => {
 pairedActionSelect.onchange = () => {
   const entry = activePet();
   if (!entry || !isPetzPairEligible(entry)) return;
-  const partner = pets.find(item => item.id === Number(pairedPartnerSelect.value)) ?? linkedPartnerOf(entry);
-  if (!partner || !isPetzPairEligible(partner)) return;
+  const rawPartner = pairedPartnerSelect.value;
+  const partner = rawPartner ? pets.find(item => item.id === Number(rawPartner)) : null;
+  if (!partner || !isPetzPairEligible(partner)) {
+    applySoloPairInteraction(entry, pairedActionSelect.value, {
+      preferredRole: entry.anim.pairedRole ?? "A",
+    });
+    syncControlsFromActivePet();
+    return;
+  }
   applyPairInteraction(entry, partner, pairedActionSelect.value, {
-    preferredFirstRole: entry.pairLink?.role ?? "A",
-    spacingOffset: Number(pairedSpacingInput.value) || 0,
+    preferredFirstRole: entry.pairLink?.role ?? entry.anim.pairedRole ?? "A",
+    spacingOffset: 0,
     alignPositions: true,
   });
   syncControlsFromActivePet();
@@ -4605,12 +4913,12 @@ pairedActionSelect.onchange = () => {
 pairedSpacingInput.oninput = () => {
   const entry = activePet();
   const partner = linkedPartnerOf(entry);
-  const val = Math.max(-80, Math.min(80, Math.round(Number(pairedSpacingInput.value) || 0)));
+  const val = clampPairSpacing(pairedSpacingInput.value);
   pairedSpacingValue.textContent = val > 0 ? `+${val} px` : `${val} px`;
   if (!entry || !partner) return;
   entry.pairLink.spacingOffset = val;
   partner.pairLink.spacingOffset = val;
-  alignLinkedPairPositionsIfReady(entry, { force: true });
+  alignPairPositions(entry);
   syncPlacementControls();
   drawSceneFrame(frameIndex);
   updateDimensionsAndScale();
@@ -4618,12 +4926,20 @@ pairedSpacingInput.oninput = () => {
 
 pairedSwapBtn.onclick = () => {
   const entry = activePet();
+  if (!entry || !isPetzPairEligible(entry)) return;
   const partner = linkedPartnerOf(entry);
-  if (!entry || !partner) return;
+  if (!partner) {
+    const nextRole = (entry.anim.pairedRole ?? "A") === "A" ? "B" : "A";
+    applySoloPairInteraction(entry, pairedActionSelect.value || entry.anim.pairedActionId, {
+      preferredRole: nextRole,
+    });
+    syncControlsFromActivePet();
+    return;
+  }
   const nextRole = entry.pairLink.role === "A" ? "B" : "A";
   applyPairInteraction(entry, partner, entry.pairLink.interactionId, {
     preferredFirstRole: nextRole,
-    spacingOffset: entry.pairLink.spacingOffset ?? 0,
+    spacingOffset: 0,
     alignPositions: true,
   });
   syncControlsFromActivePet();
@@ -4633,7 +4949,9 @@ pairedSyncBtn.onclick = () => {
   const entry = activePet();
   const partner = linkedPartnerOf(entry);
   if (!entry || !partner) return;
-  alignLinkedPairPositionsIfReady(entry, { force: true });
+  alignPairPositions(entry, { resetSpacing: true, resetTransform: true });
+  syncPairPlayback(entry, { restartFromZero: true });
+  syncPairedPickerUi(entry);
   syncPlacementControls();
   refreshScene();
 };
@@ -4641,10 +4959,9 @@ pairedSyncBtn.onclick = () => {
 pairedUnlinkBtn.onclick = () => {
   const entry = activePet();
   if (!entry) return;
-  const hasPresets = (entry.sessionInfo?.presets?.length ?? 0) > 0;
-  unlinkPetPair(entry, { switchMode: hasPresets ? "preset" : "all" });
+  unlinkPetPair(entry, { switchMode: "all", partnerSwitchMode: "all" });
   syncControlsFromActivePet();
-  requestPetRender(entry, 0);
+  refreshScene();
 };
 
 pairedDuplicateBtn.onclick = () => {
@@ -4793,6 +5110,24 @@ inPlace.onchange = () => {
   const entry = activePet();
   if (!entry) return;
   entry.anim.inPlace = inPlace.checked;
+  const partner = linkedPartnerOf(entry);
+  if (partner) {
+    const minRenderId = requestSeq;
+    partner.anim.inPlace = inPlace.checked;
+    entry.pairLink.syncPending = true;
+    entry.pairLink.alignPending = true;
+    entry.pairLink.minRenderId = minRenderId;
+    entry.pairLink.renderReady = false;
+    partner.pairLink.syncPending = true;
+    partner.pairLink.alignPending = true;
+    partner.pairLink.minRenderId = minRenderId;
+    partner.pairLink.renderReady = false;
+    entry.anim.paused = true;
+    partner.anim.paused = true;
+    requestPetRender(entry, 0);
+    requestPetRender(partner, 0);
+    return;
+  }
   requestPetRender(entry, 0);
 };
 
@@ -4812,6 +5147,22 @@ motionSelect.onchange = () => {
   const entry = activePet();
   if (!entry) return;
   entry.anim.motion = motionSelect.value;
+  const partner = linkedPartnerOf(entry);
+  if (partner) {
+    const minRenderId = requestSeq;
+    partner.anim.motion = motionSelect.value;
+    entry.pairLink.syncPending = true;
+    entry.pairLink.minRenderId = minRenderId;
+    entry.pairLink.renderReady = false;
+    partner.pairLink.syncPending = true;
+    partner.pairLink.minRenderId = minRenderId;
+    partner.pairLink.renderReady = false;
+    entry.anim.paused = true;
+    partner.anim.paused = true;
+    requestPetRender(entry, 0);
+    requestPetRender(partner, 0);
+    return;
+  }
   requestPetRender(entry, 0);
 };
 for (const [slider, , turnKey, degKey] of ANGLE_SLIDER_DEFS) {
@@ -5387,6 +5738,7 @@ petScaleInput.oninput = () => {
   const entry = activePet();
   if (!entry) return;
   setUniformPetScale(entry.placement, Number(petScaleInput.value) || 1);
+  if (linkedPartnerOf(entry)) alignPairPositions(entry);
   syncPlacementControls();
   refreshScene();
 };
@@ -5408,7 +5760,24 @@ petFlipXCheck.onchange = () => {
 petXInput.oninput = () => {
   const entry = activePet();
   if (!entry) return;
-  entry.placement.x = Number(petXInput.value) || 0;
+  const nextX = Number(petXInput.value) || 0;
+  const partner = linkedPartnerOf(entry);
+  if (partner) {
+    const backdrop = activeBackdrop();
+    const { dx } = clampPairMoveDelta({
+      startLeaderX: entry.placement.x,
+      startLeaderY: entry.placement.y,
+      startFollowerX: partner.placement.x,
+      startFollowerY: partner.placement.y,
+      dx: nextX - entry.placement.x,
+      dy: 0,
+      backdropWidth: backdrop?.width ?? null,
+    });
+    entry.placement.x = Math.round(entry.placement.x + dx);
+    partner.placement.x = Math.round(partner.placement.x + dx);
+  } else {
+    entry.placement.x = nextX;
+  }
   syncPlacementControls();
   drawSceneFrame(frameIndex);
   updateDimensionsAndScale();
@@ -5416,7 +5785,15 @@ petXInput.oninput = () => {
 petYInput.oninput = () => {
   const entry = activePet();
   if (!entry) return;
-  entry.placement.y = Number(petYInput.value) || 0;
+  const nextY = Number(petYInput.value) || 0;
+  const partner = linkedPartnerOf(entry);
+  if (partner) {
+    const dy = Math.round(nextY - entry.placement.y);
+    entry.placement.y = Math.round(entry.placement.y + dy);
+    partner.placement.y = Math.round(partner.placement.y + dy);
+  } else {
+    entry.placement.y = nextY;
+  }
   syncPlacementControls();
   drawSceneFrame(frameIndex);
   updateDimensionsAndScale();
@@ -5425,12 +5802,20 @@ centerPetButton.onclick = () => {
   const entry = activePet();
   if (!entry) return;
   const backdrop = activeBackdrop();
-  if (backdrop) {
-    entry.placement.x = Math.round(backdrop.width / 2);
-    entry.placement.y = Math.round(backdrop.height * 0.82);
+  const targetX = backdrop ? Math.round(backdrop.width / 2) : 0;
+  const targetY = backdrop ? Math.round(backdrop.height * 0.82) : 0;
+  const partner = linkedPartnerOf(entry);
+  if (partner) {
+    const dx = targetX - entry.placement.x;
+    const dy = targetY - entry.placement.y;
+    entry.placement.x = targetX;
+    entry.placement.y = targetY;
+    partner.placement.x = Math.round(partner.placement.x + dx);
+    partner.placement.y = Math.round(partner.placement.y + dy);
+    alignPairPositions(entry);
   } else {
-    entry.placement.x = 0;
-    entry.placement.y = 0;
+    entry.placement.x = targetX;
+    entry.placement.y = targetY;
   }
   syncPlacementControls();
   refreshScene();
@@ -5448,6 +5833,7 @@ resetBoxButton.onclick = () => {
   if (canMovePets() && bh > 0) {
     entry.placement.y = Math.round(centerY + (bh * defScale) / 2);
   }
+  if (linkedPartnerOf(entry)) alignPairPositions(entry);
   syncPlacementControls();
   refreshScene();
 };
@@ -5545,9 +5931,35 @@ togglePlayAll.onclick = () => {
   const ready = readyPets();
   if (!ready.length) return;
   const pauseAll = anyPetPlaying();
+  const handled = new Set();
   for (const entry of ready) {
+    if (handled.has(entry.id)) continue;
     const count = entry.render.shots.length;
     if (count <= 1) continue;
+    const partner = linkedPartnerOf(entry);
+    if (partner?.render?.shots?.length > 1) {
+      const leader = entry.pairLink.role === "A" ? entry : partner;
+      const follower = leader === entry ? partner : entry;
+      enforcePairFrameCountLock(leader, follower);
+      const shared = Math.max(1, leader.render.shots.length);
+      handled.add(leader.id);
+      handled.add(follower.id);
+      if (pauseAll) {
+        const cur = petCurrentFrame(leader) % shared;
+        leader.anim.frameOffset = cur;
+        follower.anim.frameOffset = cur;
+        leader.anim.paused = true;
+        follower.anim.paused = true;
+      } else {
+        const cur = petCurrentFrame(leader) % shared;
+        const off = (((cur - frameIndex) % shared) + shared) % shared;
+        leader.anim.frameOffset = off;
+        follower.anim.frameOffset = off;
+        leader.anim.paused = false;
+        follower.anim.paused = false;
+      }
+      continue;
+    }
     if (pauseAll) {
       entry.anim.frameOffset = petCurrentFrame(entry);
       entry.anim.paused = true;

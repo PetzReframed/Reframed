@@ -16,10 +16,12 @@ import {
   degreesToTurn,
   filterShotsByCutFrames,
   formatCutFrameList,
+  pairedInteractionsForSoloSpecies,
   pairedInteractionsForSpecies,
   parseCutFrameList,
   parseHeadShot,
   resolvePairedInteractionRoles,
+  resolveSoloPairedInteraction,
   turnToDegrees,
   wrapTurn,
 } from "../../web/petz/image/presets.js";
@@ -49,9 +51,13 @@ import {
 } from "../../web/petz/image/room-props.js";
 import { GifPixels, compositeGifFrames, createImageWorkspace, decodeBmpRgba, opaqueBounds, parseHexColor } from "../../web/petz/image/render.js";
 import {
+  PAIR_SPACING_LIMIT,
+  clampPairMoveDelta,
+  clampPairSpacing,
   clampPetScale,
   compositeSceneFrame,
   computeAutoSceneBounds,
+  computePairedAlignment,
   computeResizedPlacement,
   computeRotatedAngle,
   computeSceneFrameCount,
@@ -1326,6 +1332,111 @@ test("2-pet paired interaction catalog resolves species compatibility and role s
   assert.equal(mixedWrestle.second.clip, 351);
   assert.equal(mixedWrestle.first.end - mixedWrestle.first.start, 39);
   assert.equal(mixedWrestle.second.end - mixedWrestle.second.start, 39);
+
+  // Every valid species combination resolves to identical slice lengths so pairs never drift on loop wrap.
+  for (const speciesA of ["cat", "dog"]) {
+    for (const speciesB of ["cat", "dog"]) {
+      for (const item of pairedInteractionsForSpecies(speciesA, speciesB)) {
+        for (const pref of ["A", "B"]) {
+          const resolved = resolvePairedInteractionRoles(item.id, speciesA, speciesB, pref);
+          assert.ok(resolved, `${item.id} ${speciesA}+${speciesB} (${pref})`);
+          assert.equal(
+            resolved.first.end - resolved.first.start,
+            resolved.second.end - resolved.second.start,
+            `Equal slice length required for ${item.id} (${speciesA}+${speciesB}, role ${pref})`,
+          );
+        }
+      }
+    }
+  }
+  const mixedGroom = resolvePairedInteractionRoles("groom", "cat", "dog", "A");
+  assert.equal(mixedGroom.first.end - mixedGroom.first.start, 21);
+  assert.equal(mixedGroom.second.end - mixedGroom.second.start, 21);
+  const mixedSniff = resolvePairedInteractionRoles("sniff-greet", "cat", "dog", "A");
+  assert.equal(mixedSniff.first.end - mixedSniff.first.start, 17);
+  assert.equal(mixedSniff.second.end - mixedSniff.second.start, 17);
+
+  // Solo 2-pet interaction mode resolves Role A and Role B without requiring a second pet.
+  const soloCat = pairedInteractionsForSoloSpecies("cat").map(i => i.id);
+  const soloDog = pairedInteractionsForSoloSpecies("dog").map(i => i.id);
+  assert.ok(soloCat.includes("cat-fight") && !soloCat.includes("dog-nip"));
+  assert.ok(soloDog.includes("dog-nip") && !soloDog.includes("cat-fight"));
+  const soloFightA = resolveSoloPairedInteraction("cat-fight", "cat", "A");
+  const soloFightB = resolveSoloPairedInteraction("cat-fight", "cat", "B");
+  assert.equal(soloFightA.role, "A");
+  assert.equal(soloFightA.spec.clip, 143);
+  assert.equal(soloFightA.canSwap, true);
+  assert.equal(soloFightB.role, "B");
+  assert.equal(soloFightB.spec.clip, 250);
+  assert.equal(resolveSoloPairedInteraction("cat-fight", "dog", "A"), null);
+});
+
+test("2-pet alignment clamps both backdrop edges, honors spacing resets, and drags both pets by a shared delta", () => {
+  assert.equal(clampPairSpacing(999), PAIR_SPACING_LIMIT);
+  assert.equal(clampPairSpacing(-999), -PAIR_SPACING_LIMIT);
+  assert.equal(clampPairSpacing(0), 0);
+
+  // Zero-overlap fight places both pets at the exact same X and Y when spacing resets to 0.
+  const fight = computePairedAlignment({
+    leaderX: 300,
+    leaderY: 500,
+    leaderWidth: 120,
+    followerWidth: 140,
+    overlapFactor: 0,
+    spacingOffset: 0,
+    backdropWidth: 1024,
+  });
+  assert.equal(fight.leaderX, 300);
+  assert.equal(fight.followerX, 300);
+  assert.equal(fight.followerY, 500);
+  assert.equal(fight.dx, 0);
+
+  // Right-edge clamping shifts both leader and follower inward together.
+  const groomRight = computePairedAlignment({
+    leaderX: 990,
+    leaderY: 600,
+    leaderWidth: 100,
+    followerWidth: 100,
+    overlapFactor: 0.63,
+    spacingOffset: 20,
+    backdropWidth: 1024,
+    margin: 24,
+  });
+  assert.equal(groomRight.dx, 83);
+  assert.equal(groomRight.followerX, 1000);
+  assert.equal(groomRight.leaderX, 917);
+
+  // Negative spacing near left edge keeps follower inside the left margin too.
+  const negLeft = computePairedAlignment({
+    leaderX: 40,
+    leaderY: 600,
+    leaderWidth: 100,
+    followerWidth: 100,
+    overlapFactor: 0,
+    spacingOffset: -100,
+    backdropWidth: 1024,
+    margin: 24,
+  });
+  assert.equal(negLeft.dx, -100);
+  assert.equal(negLeft.followerX, 24);
+  assert.equal(negLeft.leaderX, 124);
+
+  // Dragging either linked pet moves both by the same clamped delta so spacing never drifts.
+  const moved = clampPairMoveDelta({
+    startLeaderX: 900,
+    startLeaderY: 600,
+    startFollowerX: 980,
+    startFollowerY: 600,
+    dx: 100,
+    dy: 50,
+    backdropWidth: 1024,
+    backdropHeight: 768,
+    maxBottomOverflow: 60,
+  });
+  assert.equal(moved.dx, 44);
+  assert.equal(900 + moved.dx, 944);
+  assert.equal(980 + moved.dx, 1024);
+  assert.equal(moved.dy, 50);
 });
 
 test("workspace custom texture pool registers multiple BMPs case-insensitively and separates uploads from Local Files", () => {
