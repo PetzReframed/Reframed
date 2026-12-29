@@ -44,21 +44,30 @@ function lnz(r,data,label,state){
  r.position=start+end+1;r.marker(LNZ_END,label+' LnZ end');
  return[start,end];
 }
+const BASE64_CHARS=new Set([...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=']);
+function validBase64(text){
+ if(!text.length||text.length%4!==0)return false;
+ const pad=text.indexOf('=');
+ if(pad>=0&&(pad<text.length-2||[...text.slice(pad)].some(c=>c!=='=')))return false;
+ for(const c of text)if(!BASE64_CHARS.has(c))return false;
+ return true;
+}
 function checkUnbornSireComment(bytes,state){
  const text=latin(bytes);
- if(!text.includes('; reframed-sire-begin'))return;
- const lines=text.split(/\r?\n/);let inside=false,found=false,closed=false,chunks='';
- for(const line of lines){
-  const trimmed=line.trim();
-  if(!inside&&trimmed==='; reframed-sire-begin'){if(found)fail('Duplicate unborn sire block');inside=true;found=true;continue;}
-  if(inside){
-   if(trimmed==='; reframed-sire-end'){inside=false;closed=true;continue;}
-   if(!trimmed.startsWith('; reframed-sire '))fail('Malformed unborn sire line');
-   chunks+=trimmed.slice(16).trim();
+ if(!text.includes('reframed-sire'))return;
+ const lines=text.split('\n');let inside=false,found=false,closed=false,chunks='';
+ for(const rawLine of lines){
+  const trimmed=(rawLine.endsWith('\r')?rawLine.slice(0,-1):rawLine).trim();
+  if(!inside){
+   if(trimmed==='; reframed-sire-begin'){if(found)fail('Duplicate unborn sire block');inside=true;found=true;continue;}
+   if(trimmed.includes('reframed-sire'))fail('Malformed unborn sire block');
+   continue;
   }
+  if(trimmed==='; reframed-sire-end'){inside=false;closed=true;continue;}
+  if(!trimmed.startsWith('; reframed-sire '))fail('Malformed unborn sire line');
+  chunks+=trimmed.slice(16).trim();
  }
- if(!found)return;
- if(inside||!closed||!chunks.length||chunks.length%4!==0||!/^[A-Za-z0-9+/]*={0,2}$/.test(chunks))fail('Malformed unborn sire encoding');
+ if(!found||inside||!closed||!validBase64(chunks))fail('Malformed unborn sire encoding');
  let raw;try{raw=atob(chunks);}catch{fail('Malformed unborn sire encoding');}
  const sireData=Uint8Array.from(raw,c=>c.charCodeAt(0)),sr=reader(sireData,0);
  genome(sr);

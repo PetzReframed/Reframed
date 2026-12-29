@@ -971,11 +971,15 @@ class HttpTests(unittest.TestCase):
             self.assertIn(b'Unknown', sire_bytes)
         self.assertIn('Unknown', shared_texts(cleaned, parsed))
         self.assertEqual(read_pet(clean_pet, BREEDS)['unbornSires'], [])
-        # Truncated or trailing garbage inside a `; reframed-sire` block is rejected.
-        bad_lnz = b'[Species]\r\n0\r\n' + _format_unborn_sire_block(sire_payload + b'\x00') + b'\r\n'
-        bad_pet = build_pet(breed=b'Calico', sex=1, unborn=1, litter=1, lnz=bad_lnz)
-        with self.assertRaises(PetFileError):
-            read_pet(bad_pet, BREEDS)
+        # Truncated, unclosed, or repeated `; reframed-sire` markers are rejected in linear time.
+        for bad_lnz in (
+            b'[Species]\r\n0\r\n' + _format_unborn_sire_block(sire_payload + b'\x00') + b'\r\n',
+            b'[Species]\r\n0\r\n' + (b'; reframed-sire-begin\r\na\r\n' * 1500),
+            b'[Species]\r\n0\r\n; reframed-sire-end\r\n',
+        ):
+            bad_pet = build_pet(breed=b'Calico', sex=1, unborn=1, litter=1, lnz=bad_lnz)
+            with self.assertRaises(PetFileError):
+                read_pet(bad_pet, BREEDS)
 
 
 if __name__ == '__main__':

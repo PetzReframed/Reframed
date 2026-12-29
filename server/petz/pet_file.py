@@ -42,7 +42,6 @@ adopted), and bit 3 of the header's flags (0x314), for which the profile shows n
 from __future__ import annotations
 
 import base64
-import re
 import struct
 
 from server.petz.species import ENGINE_TYPES, SPECIES
@@ -164,7 +163,9 @@ def _lnz(reader, label):
     return start, end
 
 
-_SIRE_BLOCK_RE = re.compile(rb';[ \t]*reframed-sire-begin[ \t]*\r?\n(.*?)\r?\n[ \t]*;[ \t]*reframed-sire-end[ \t]*(?=\r?\n|$)', re.DOTALL)
+_SIRE_BEGIN = b'; reframed-sire-begin'
+_SIRE_PREFIX = b'; reframed-sire '
+_SIRE_END = b'; reframed-sire-end'
 
 
 def _format_unborn_sire_block(sire_bytes):
@@ -178,18 +179,35 @@ def _format_unborn_sire_block(sire_bytes):
 
 def _check_unborn_sire(reader, start, end, state):
     segment = reader.data[start:end]
-    if b'; reframed-sire-begin' not in segment:
+    if b'reframed-sire' not in segment:
         return
-    matches = list(_SIRE_BLOCK_RE.finditer(segment))
-    if len(matches) != 1 or segment.count(b'; reframed-sire-begin') != 1 or segment.count(b'; reframed-sire-end') != 1:
-        raise PetFileError('Malformed unborn sire block')
-    match = matches[0]
+    offset = 0
+    block_start = None
+    block_end = None
+    inside = False
     chunks = []
-    for raw_line in match.group(1).splitlines():
-        line = raw_line.strip()
-        if not line.startswith(b'; reframed-sire '):
-            raise PetFileError('Malformed unborn sire line')
-        chunks.append(line[len(b'; reframed-sire '):].strip())
+    for raw_line in segment.splitlines(keepends=True):
+        body = raw_line.rstrip(b'\r\n')
+        stripped = body.strip(b' \t')
+        if not inside:
+            if stripped == _SIRE_BEGIN:
+                if block_start is not None:
+                    raise PetFileError('Duplicate unborn sire block')
+                block_start = offset
+                inside = True
+            elif b'reframed-sire' in stripped:
+                raise PetFileError('Malformed unborn sire block')
+        else:
+            if stripped == _SIRE_END:
+                block_end = offset + len(body)
+                inside = False
+            elif stripped.startswith(_SIRE_PREFIX):
+                chunks.append(stripped[len(_SIRE_PREFIX):].strip(b' \t'))
+            else:
+                raise PetFileError('Malformed unborn sire line')
+        offset += len(raw_line)
+    if block_start is None or inside or block_end is None:
+        raise PetFileError('Malformed unborn sire block')
     joined = b''.join(chunks)
     if not joined or len(joined) % 4 != 0:
         raise PetFileError('Malformed unborn sire encoding')
@@ -204,7 +222,7 @@ def _check_unborn_sire(reader, start, end, state):
     state['nodes'] = sire_state['nodes']
     if sire_reader.position != len(sire_bytes):
         raise PetFileError('Unexpected unborn sire bytes')
-    state['unborn_sires'].append((start + match.start(), start + match.end(), sire_bytes, sire_state))
+    state['unborn_sires'].append((start + block_start, start + block_end, sire_bytes, sire_state))
 
 
 def _aggregate(reader, state=None, *, unborn_slot=False):

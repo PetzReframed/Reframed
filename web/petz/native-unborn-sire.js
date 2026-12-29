@@ -25,8 +25,12 @@ const liveSireBytes=new WeakMap(),liveMotherSires=new WeakMap();
 const nil=x=>x===null||x===0||x===undefined;
 const backingOf=value=>{const h=nativeRuntimeMemoryFor(value);return h?h.bytes(value):value;};
 const toBase64=bytes=>{let text='';for(let i=0;i<bytes.length;i+=0x4000)text+=String.fromCharCode(...bytes.subarray(i,i+0x4000));return btoa(text);};
+const BASE64_CHARS=new Set([...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=']);
 function fromBase64(text){
- if(!/^[A-Za-z0-9+/]*={0,2}$/.test(text)||text.length%4!==0)return null;
+ if(!text.length||text.length%4!==0)return null;
+ const pad=text.indexOf('=');
+ if(pad>=0&&(pad<text.length-2||[...text.slice(pad)].some(c=>c!=='=')))return null;
+ for(const c of text)if(!BASE64_CHARS.has(c))return null;
  try{const raw=atob(text),out=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);return out;}
  catch{return null;}
 }
@@ -77,19 +81,20 @@ export function formatNativeUnbornSireComment(bytes){
 // Returns {cleanBytes, sireBytes} when a block is present (sireBytes is null if malformed), or null when absent.
 export function extractNativeUnbornSireFromLnzBytes(textBytes){
  const text=String.fromCharCode(...textBytes);
- if(!text.includes(BEGIN))return null;
- const lines=text.split(/\r?\n/),kept=[];let inside=false,found=false,closed=false,chunks='';
- for(const line of lines){
-  const trimmed=line.trim();
-  if(!inside&&trimmed===BEGIN){if(found)return{cleanBytes:null,sireBytes:null};inside=true;found=true;continue;}
-  if(inside){
-   if(trimmed===END){inside=false;closed=true;continue;}
-   if(!trimmed.startsWith(PREFIX))return{cleanBytes:null,sireBytes:null};
-   chunks+=trimmed.slice(PREFIX.length).trim();continue;
+ if(!text.includes('reframed-sire'))return null;
+ const rawLines=text.split('\n'),kept=[];let inside=false,found=false,closed=false,chunks='';
+ for(const raw of rawLines){
+  const line=raw.endsWith('\r')?raw.slice(0,-1):raw,trimmed=line.trim();
+  if(!inside){
+   if(trimmed===BEGIN){if(found)return{cleanBytes:null,sireBytes:null};inside=true;found=true;continue;}
+   if(trimmed.includes('reframed-sire'))return{cleanBytes:null,sireBytes:null};
+   kept.push(line);continue;
   }
-  kept.push(line);
+  if(trimmed===END){inside=false;closed=true;continue;}
+  if(!trimmed.startsWith(PREFIX))return{cleanBytes:null,sireBytes:null};
+  chunks+=trimmed.slice(PREFIX.length).trim();
  }
- if(!found)return null;
+ if(!found)return{cleanBytes:null,sireBytes:null};
  if(inside||!closed||!chunks.length)return{cleanBytes:null,sireBytes:null};
  while(kept.length>1&&kept.at(-1)===''&&kept.at(-2)==='')kept.pop();
  const cleanText=kept.join('\r\n'),cleanBytes=Uint8Array.from(cleanText,c=>c.charCodeAt(0));
