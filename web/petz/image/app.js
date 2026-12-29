@@ -24,6 +24,7 @@ import {
   packToyPaint,
   parseHexRgbTuple,
   rgbToHex,
+  toggleBabyzWornGarment,
 } from "./paint-palettes.js";
 import { toyPaintRamp } from "../toy-paint-color.js";
 import {
@@ -79,6 +80,7 @@ import {
 suppressBrowserContextMenu(window);
 
 const byId = id => document.getElementById(id);
+const sceneItemsTitle = byId("scene-items-title");
 const drop = byId("drop");
 const petInput = byId("pet");
 const filenameLabel = byId("filename");
@@ -163,6 +165,7 @@ const chainMoveNextBtn = byId("chain-move-next");
 const chainRemoveStepBtn = byId("chain-remove-step");
 const chainClearBtn = byId("chain-clear");
 const chainTimingScope = byId("chain-timing-scope");
+const chainTimelineTitle = byId("chain-timeline-title");
 const stepOrderSelect = byId("step-order");
 const stepRepeatInput = byId("step-repeat");
 const stepSpeedSelect = byId("step-speed");
@@ -171,6 +174,7 @@ const stepHoldEndInput = byId("step-hold-end");
 const chainEndModeSelect = byId("chain-end-mode");
 const chainStartDelayInput = byId("chain-start-delay");
 const presetPicker = byId("preset-picker");
+const pairedModeLabel = byId("paired-mode-label");
 const pairedPicker = byId("paired-picker");
 const pairedHint = byId("paired-hint");
 const pairedControls = byId("paired-controls");
@@ -296,6 +300,7 @@ const stepPlacementControls = byId("step-placement-controls");
 const stepCustomPlacementCheck = byId("step-custom-placement");
 const stepGlideRow = byId("step-glide-row");
 const stepGlidePlacementCheck = byId("step-glide-placement");
+const petScaleLabel = byId("pet-scale-label");
 const petScaleInput = byId("pet-scale");
 const petScaleValue = byId("pet-scale-value");
 const petRotationInput = byId("pet-rotation");
@@ -319,6 +324,8 @@ const hex = byId("hex");
 const hexScope = byId("hex-scope");
 const hexBreedRow = byId("hex-breed-row");
 const hexPaletteRow = byId("hex-palette-row");
+const hexPaletteSelectRow = byId("hex-palette-select-row");
+const hexPaletteSelect = byId("hex-palette-select");
 const hexTexturesRow = byId("hex-textures-row");
 const hexTexturesHelp = byId("hex-textures-help");
 const hexIrisesRow = byId("hex-irises-row");
@@ -345,10 +352,6 @@ const catalogSeedInput = byId("catalog-seed");
 const addCatalogBtn = byId("add-catalog");
 const catalogStatus = byId("catalog-status");
 
-const babyzClothesDetails = byId("babyz-clothes");
-const babyzClothesScope = byId("babyz-clothes-scope");
-const babyzClothingSelect = byId("babyz-clothing");
-
 const clothesPanel = byId("clothes");
 const clothesScope = byId("clothes-scope");
 const wornClothesBar = byId("worn-clothes-bar");
@@ -358,6 +361,7 @@ const clothUploadInput = byId("cloth-upload");
 const clothPaletteUploadInput = byId("cloth-palette-upload");
 const clothStatus = byId("cloth-status");
 const clothCategorySelect = byId("cloth-category");
+const clothCatOnesiesOption = byId("cloth-cat-onesies");
 const clothSearchInput = byId("cloth-search");
 const clothesCatalogStatus = byId("clothes-catalog-status");
 const clothListEl = byId("cloth-list");
@@ -404,6 +408,7 @@ const pendingPortPayloads = new Map();
 const pendingClothPayloads = new Map();
 const pendingConnectedToyPayloads = new Map();
 const pendingPalettePayloads = new Map();
+const pendingHexPalettePetById = new Map();
 const pendingTexturePayloads = new Map();
 let customConnectedToys = [];
 const connectedToyInfoCache = new Map();
@@ -412,10 +417,10 @@ const connectedToyInfoPending = new Set();
 let workerRenderBusy = false;
 let inFlightRenderId = 0;
 
-let stockClothes = null;
-let loadingClothesCatalog = false;
-const customClothes = [];
-const clothesById = new Map();
+const clothesCatalogByGame = {
+  petz: { stock: null, loading: false, custom: [], byId: new Map(), error: "" },
+  babyz: { stock: null, loading: false, custom: [], byId: new Map(), error: "" },
+};
 let sessionPalettes = [];
 let sessionTextures = [];
 let localPalettesLoaded = false;
@@ -1003,8 +1008,8 @@ function refreshScene() {
     playback.hidden = true;
     const current = activePet();
     if (current?.error) showMessage(current.error, true);
-    else if (current?.loading) showMessage(current.statusText || "Loading your pet…");
-    else showMessage("No pet selected");
+    else if (current?.loading) showMessage(current.statusText || (gameChooserEnabled ? "Loading item…" : "Loading your pet…"));
+    else showMessage(gameChooserEnabled ? "No item selected" : "No pet selected");
     updateDimensionsAndScale();
     return;
   }
@@ -1028,6 +1033,9 @@ function syncCatalogAddButton() {
 }
 
 function updateDropText() {
+  if (sceneItemsTitle) {
+    sceneItemsTitle.textContent = gameChooserEnabled ? "Scene items" : "Your pets";
+  }
   const count = pets.length;
   const idleBadge = gameChooserEnabled ? "Petz, Oddballz or Babyz" : "Petz 4, Petz 5 or Reframed";
   const fileFormats = gameChooserEnabled ? ".pet, .baby, .ini or .toy" : ".pet or .toy";
@@ -1122,6 +1130,7 @@ function duplicateActivePet() {
     expectedSupportsHex: source.expectedSupportsHex,
   });
   clone.clothes = [...source.clothes];
+  clone.clothesInitialized = source.clothesInitialized;
   clone.clothPalettes = structuredClone(source.clothPalettes ?? {});
   clone.itemPalette = structuredClone(source.itemPalette ?? { palette: "", addballz: ":same" });
   clone.coatPalette = source.coatPalette ?? "";
@@ -1248,35 +1257,126 @@ function clearAllPets() {
   refreshScene();
 }
 
-function allClothesItems() {
-  return [...customClothes, ...(stockClothes ?? [])];
+function inferredEntryGame(entry) {
+  if (entry?.sessionInfo?.game) return entry.sessionInfo.game;
+  if (entry?.catalogSpec?.game) return entry.catalogSpec.game;
+  const fname = entry?.file?.name ?? "";
+  if (/\.baby$/i.test(fname)) return "babyz";
+  if (/\.ini$/i.test(fname)) return "oddballz";
+  return "petz";
 }
 
-function ensureClothesCatalog() {
-  if (stockClothes || loadingClothesCatalog) return;
-  loadingClothesCatalog = true;
-  clothesCatalogStatus.textContent = "Loading clothes…";
-  clothesCatalogStatus.classList.remove("error");
-  clothesCatalogStatus.hidden = false;
-  ensureWorker().postMessage({ type: "loadClothesCatalog", id: ++requestSeq });
+function entryItemNoun(entry) {
+  if (!entry) return gameChooserEnabled ? "item" : "pet";
+  const isToy =
+    entry.sessionInfo?.kind === "toy" ||
+    entry.catalogSpec?.kind === "toy" ||
+    /\.toy$/i.test(entry.file?.name ?? "");
+  if (isToy) return "item";
+  const game = inferredEntryGame(entry);
+  if (game === "babyz") return "baby";
+  if (game === "oddballz") return "creature";
+  return "pet";
+}
+
+function entrySupportsClothes(entry) {
+  if (!entry) return true;
+  if (entry.sessionInfo) {
+    if (entry.sessionInfo.kind === "toy") return false;
+    const game = entry.sessionInfo.game ?? "petz";
+    if (game === "petz") return entry.sessionInfo.supportsHex !== false;
+    if (game === "babyz") return Boolean(entry.sessionInfo.supportsClothes);
+    return false;
+  }
+  if (entry.expectedSupportsHex === false) return false;
+  if (entry.catalogSpec?.kind === "toy" || /\.toy$/i.test(entry.file?.name ?? "")) return false;
+  const game = inferredEntryGame(entry);
+  return game === "petz" || game === "babyz";
+}
+
+function activeClothesGame(entry = activePet()) {
+  if (entry) {
+    const game = inferredEntryGame(entry);
+    return game === "babyz" ? "babyz" : "petz";
+  }
+  if (gameChooserEnabled && catalogGameSelect?.value === "babyz") return "babyz";
+  return "petz";
+}
+
+function clothesBucket(game = activeClothesGame()) {
+  return clothesCatalogByGame[game === "babyz" ? "babyz" : "petz"];
+}
+
+function allClothesItems(game = activeClothesGame()) {
+  const bucket = clothesBucket(game);
+  return [...bucket.custom, ...(bucket.stock ?? [])];
+}
+
+function ensureClothesCatalog(game = activeClothesGame()) {
+  const g = game === "babyz" ? "babyz" : "petz";
+  const bucket = clothesCatalogByGame[g];
+  if (bucket.stock || bucket.loading) return;
+  bucket.loading = true;
+  bucket.error = "";
+  if (g === activeClothesGame()) {
+    clothesCatalogStatus.textContent = "Loading clothes…";
+    clothesCatalogStatus.classList.remove("error");
+    clothesCatalogStatus.hidden = false;
+  }
+  ensureWorker().postMessage({ type: "loadClothesCatalog", id: ++requestSeq, game: g });
 }
 
 function togglePetCloth(entry, itemId) {
   if (!entry?.sessionInfo) return;
-  entry.clothes = toggleWornGarment(entry.clothes, itemId, id => clothesById.get(id)?.slots ?? []);
+  const game = entry.sessionInfo.game ?? "petz";
+  const bucket = clothesBucket(game);
+  if (game === "babyz") {
+    entry.clothes = toggleBabyzWornGarment(
+      entry.clothes,
+      itemId,
+      id => bucket.byId.get(id)?.kind ?? 0,
+    );
+    entry.clothesSlug = entry.clothes[0] ?? "";
+  } else {
+    entry.clothes = toggleWornGarment(
+      entry.clothes,
+      itemId,
+      id => bucket.byId.get(id)?.slots ?? [],
+    );
+  }
+  entry.clothesInitialized = true;
   syncClothesUi();
   requestPetRender(entry, 0);
 }
 
 function syncClothesUi() {
   const entry = activePet();
-  const showPetzClothes = !entry || (entry.sessionInfo
-    ? (entry.sessionInfo.game ?? "petz") === "petz" &&
-      entry.sessionInfo.kind !== "toy" &&
-      entry.sessionInfo.supportsHex !== false
-    : entry.expectedSupportsHex !== false);
-  clothesPanel.hidden = !showPetzClothes;
-  if (!showPetzClothes) return;
+  const showClothes = entrySupportsClothes(entry);
+  clothesPanel.hidden = !showClothes;
+  if (!showClothes) return;
+  const game = activeClothesGame(entry);
+  const bucket = clothesBucket(game);
+  if (clothCatOnesiesOption) {
+    clothCatOnesiesOption.hidden = game !== "babyz";
+    if (game !== "babyz" && clothCategorySelect.value === "onesies") {
+      clothCategorySelect.value = "all";
+    }
+  }
+  if (clothesPanel.open && !bucket.stock && !bucket.loading && !bucket.error) {
+    ensureClothesCatalog(game);
+  }
+  if (bucket.loading) {
+    clothesCatalogStatus.textContent = "Loading clothes…";
+    clothesCatalogStatus.classList.remove("error");
+    clothesCatalogStatus.hidden = false;
+  } else if (bucket.error) {
+    clothesCatalogStatus.textContent = bucket.error;
+    clothesCatalogStatus.classList.add("error");
+    clothesCatalogStatus.hidden = false;
+  } else {
+    clothesCatalogStatus.hidden = true;
+  }
+
   const worn = entry?.clothes ?? [];
   if (!entry) {
     clothesScope.textContent = "None worn";
@@ -1290,7 +1390,7 @@ function syncClothesUi() {
   if (entry && worn.length) {
     ensureLocalStorePalettes();
     wornClothesEl.replaceChildren(...worn.map(id => {
-      const item = clothesById.get(id);
+      const item = bucket.byId.get(id);
       const card = document.createElement("div");
       card.className = "worn-chip worn-item-card";
       card.dataset.wornClothId = id;
@@ -1346,7 +1446,7 @@ function syncClothesUi() {
 
   const category = clothCategorySelect.value;
   const query = clothSearchInput.value.trim().toLowerCase();
-  const items = allClothesItems().filter(item => {
+  const items = allClothesItems(game).filter(item => {
     if (category === "uploaded") {
       if (!item.custom) return false;
     } else if (category !== "all" && item.category !== category) {
@@ -1356,7 +1456,7 @@ function syncClothesUi() {
     return true;
   });
 
-  if (!stockClothes && loadingClothesCatalog && !customClothes.length) {
+  if (!bucket.stock && bucket.loading && !bucket.custom.length) {
     clothListEl.replaceChildren();
     return;
   }
@@ -1365,7 +1465,7 @@ function syncClothesUi() {
     empty.className = "cloth-empty";
     empty.textContent = category === "uploaded"
       ? "No uploaded .clo files yet."
-      : stockClothes ? "No matching clothes." : "Open to load game clothes.";
+      : bucket.stock ? "No matching clothes." : "Open to load game clothes.";
     clothListEl.replaceChildren(empty);
     return;
   }
@@ -1411,6 +1511,10 @@ function populateItemPaletteSelect(selectEl, selectedValue, isAddballz = false) 
 }
 
 function setPaletteUploadStatus(text, isError = false, target = activePaletteStatusTarget) {
+  if (target === "hex") {
+    if (isError) showMessage(text);
+    return;
+  }
   const el = target === "toy"
     ? toyPaletteStatus
     : target === "coat"
@@ -1621,11 +1725,20 @@ function updateHexScopeText(entry) {
   const palSummary = formatItemPaletteSummary(entry);
   if (palSummary) {
     hexScope.textContent = palSummary;
-  } else if (!showFileHex && entry.sessionInfo?.supportsItemPalette) {
-    hexScope.textContent = "Default";
-  } else {
-    hexScope.textContent = `For ${entry.name}`;
+    return;
   }
+  if (!showFileHex && entry.sessionInfo?.supportsItemPalette) {
+    hexScope.textContent = "Default";
+    return;
+  }
+  const caps = entryHexCapabilities(entry);
+  const activeHexPalName = caps.palette && !entry.sessionInfo?.supportsItemPalette
+    ? (sessionPalettes.find(p => p.id === entry.coatPalette)?.name ??
+        (entry.hex?.palette?.name ? entry.hex.palette.name.replace(/\.bmp$/i, "") : ""))
+    : "";
+  hexScope.textContent = activeHexPalName
+    ? `For ${entry.name} · ${activeHexPalName}`
+    : `For ${entry.name}`;
 }
 
 function syncItemPaletteControls(entry) {
@@ -1756,7 +1869,7 @@ function effectivePaintConfig(entry) {
   if (!config) return null;
   if (entry?.coatPalette) {
     const pal = sessionPalettes.find(p => p.id === entry.coatPalette);
-    if (config.mode === "petz" && pal?.petzBands?.length) {
+    if ((config.mode === "petz" || config.mode === "babyz") && pal?.petzBands?.length) {
       return { ...config, bands: pal.petzBands };
     }
     if (config.mode === "oddballz" && pal?.oddballzRamps?.length) {
@@ -1772,7 +1885,7 @@ function syncBodyPaintSummaryAndMeta(entry) {
   const map = activePaintMap(entry);
   const activeValues = Object.values(map).filter(v => v !== "" && v !== null && v !== undefined);
   const count = activeValues.length;
-  const supportsCoatPal = config.mode === "petz" || config.mode === "oddballz";
+  const supportsCoatPal = config.mode === "petz" || config.mode === "oddballz" || config.mode === "babyz";
   const coatPalName = supportsCoatPal && entry?.coatPalette
     ? (sessionPalettes.find(p => p.id === entry.coatPalette)?.name ?? "")
     : "";
@@ -1789,7 +1902,7 @@ function syncBodyPaintSummaryAndMeta(entry) {
   } else if (partsSummary) {
     bodyPaintScope.textContent = partsSummary;
   } else {
-    bodyPaintScope.textContent = "Default coat";
+    bodyPaintScope.textContent = config.mode === "babyz" ? "Default colors" : "Default coat";
   }
   resetPaintButton.disabled = count === 0 && !entry.bodyPaint?.shift && !entry.coatPalette;
 
@@ -1808,7 +1921,7 @@ function syncBodyPaintControls(entry) {
   bodyPaintDetails.hidden = !showPaint;
   if (!showPaint) return;
 
-  const supportsCoatPal = config.mode === "petz" || config.mode === "oddballz";
+  const supportsCoatPal = config.mode === "petz" || config.mode === "oddballz" || config.mode === "babyz";
   coatPaletteBlock.hidden = !supportsCoatPal;
   if (supportsCoatPal) {
     ensureLocalStorePalettes();
@@ -1925,6 +2038,7 @@ function syncBodyPaintControls(entry) {
 function uploadClothFiles(fileList) {
   const files = [...(fileList ?? [])].filter(Boolean);
   if (!files.length) return;
+  const preferredGame = activeClothesGame();
   for (const file of files) {
     if (!/\.clo$/i.test(file.name)) {
       clothStatus.textContent = "Choose a file ending in .clo.";
@@ -1934,7 +2048,7 @@ function uploadClothFiles(fileList) {
     clothStatus.textContent = `Loading ${file.name}…`;
     clothStatus.classList.remove("error");
     const id = ++requestSeq;
-    pendingClothPayloads.set(id, { file });
+    pendingClothPayloads.set(id, { file, game: preferredGame });
     ensureWorker().postMessage({ type: "addCustomCloth", id });
   }
 }
@@ -2403,8 +2517,14 @@ function entryHexCapabilities(entry) {
       transparency: Boolean(caps.transparency),
     };
   }
-  const game = entry?.sessionInfo?.game ?? "petz";
-  const isPetz = game === "petz";
+  const inferredGame = entry?.sessionInfo?.game ??
+    entry?.catalogSpec?.game ??
+    (/\.baby$/i.test(entry?.file?.name ?? "")
+      ? "babyz"
+      : /\.ini$/i.test(entry?.file?.name ?? "")
+        ? "oddballz"
+        : "petz");
+  const isPetz = inferredGame === "petz";
   return {
     breed: isPetz,
     palette: true,
@@ -2412,6 +2532,11 @@ function entryHexCapabilities(entry) {
     irises: isPetz,
     transparency: isPetz,
   };
+}
+
+function supportsCharacterPalette(entry) {
+  if (!entry?.sessionInfo || entry.sessionInfo.kind === "toy") return false;
+  return Boolean(entryHexCapabilities(entry).palette);
 }
 
 function syncHexResetState(entry) {
@@ -2435,7 +2560,7 @@ function syncHexResetState(entry) {
   const hasAny = Boolean(
     hasItemPal ||
     (caps.breed && state.breed) ||
-    (caps.palette && !entry?.sessionInfo?.supportsItemPalette && state.palette) ||
+    (caps.palette && !entry?.sessionInfo?.supportsItemPalette && (state.palette || entry?.coatPalette)) ||
     (caps.textures && (textureList.length || excluded.size)) ||
     (caps.irises && state.texturedIrises) ||
     (caps.transparency && state.enableTransparency),
@@ -2451,6 +2576,17 @@ function syncHexControls(entry) {
   const caps = entryHexCapabilities(entry);
   if (hexBreedRow) hexBreedRow.hidden = !caps.breed;
   if (hexPaletteRow) hexPaletteRow.hidden = !caps.palette || showItemPalette;
+  const showPaletteSelect = Boolean(
+    caps.palette && !showItemPalette && (!entry || !entry.sessionInfo || entry.sessionInfo.kind !== "toy"),
+  );
+  if (hexPaletteSelectRow) {
+    hexPaletteSelectRow.hidden = !showPaletteSelect;
+    if (showPaletteSelect) {
+      ensureLocalStorePalettes();
+      populateItemPaletteSelect(hexPaletteSelect, entry?.coatPalette ?? "", false);
+      hexPaletteSelect.disabled = !entry || Boolean(entry.loading);
+    }
+  }
   if (hexTexturesRow) hexTexturesRow.hidden = !caps.textures;
   if (hexTexturesHelp) hexTexturesHelp.hidden = !caps.textures;
   if (hexIrisesRow) hexIrisesRow.hidden = !caps.irises;
@@ -2653,32 +2789,6 @@ function syncCatalogControls() {
   syncCatalogItemModifiers();
 }
 
-function populateBabyzClothesOptions(selectedSlug = "") {
-  const clothes = catalogCache.get("babyz")?.clothes ?? [];
-  const options = [new Option("Default / Diaper", "")];
-  let hasSelected = selectedSlug === "";
-  for (const item of clothes) {
-    options.push(new Option(item.label, item.slug));
-    if (item.slug === selectedSlug) hasSelected = true;
-  }
-  if (!hasSelected && selectedSlug) {
-    options.push(new Option(selectedSlug, selectedSlug));
-  }
-  babyzClothingSelect.replaceChildren(...options);
-  babyzClothingSelect.value = selectedSlug;
-}
-
-function syncBabyzClothesControls(entry) {
-  const showClothes = Boolean(entry?.sessionInfo?.supportsClothes);
-  babyzClothesDetails.hidden = !showClothes;
-  if (!showClothes) return;
-  if (!catalogCache.has("babyz")) ensureCatalogLoaded("babyz");
-  babyzClothesScope.textContent = `For ${entry.name}`;
-  const slug = entry.clothesSlug ?? entry.sessionInfo.equippedClothes ?? "";
-  populateBabyzClothesOptions(slug);
-  babyzClothingSelect.disabled = Boolean(entry.loading);
-}
-
 const DEFAULT_BODY_STATE = Object.freeze({
   age: 100,
   fatness: 50,
@@ -2751,10 +2861,14 @@ function syncBodyControls(entry) {
 function syncControlsFromActivePet() {
   const entry = activePet();
   if (entry) syncEntryActiveStepBinding(entry);
+  const noun = entryItemNoun(entry);
+  const capNoun = noun.charAt(0).toUpperCase() + noun.slice(1);
+  if (petScaleLabel) petScaleLabel.textContent = `${capNoun} size`;
+  if (centerPetButton) centerPetButton.textContent = `Center ${noun}`;
+  if (chainTimelineTitle) chainTimelineTitle.textContent = `${capNoun} timeline`;
   syncHexControls(entry);
   syncClothesUi();
   syncItemPaletteControls(entry);
-  syncBabyzClothesControls(entry);
   syncBodyControls(entry);
   syncBodyPaintControls(entry);
   if (!entry || !entry.sessionInfo) {
@@ -2767,6 +2881,7 @@ function syncControlsFromActivePet() {
     inPlace.disabled = false;
     document.querySelector('input[name="clipMode"][value="preset"]').disabled = false;
     document.querySelector('input[name="clipMode"][value="paired"]').disabled = true;
+    if (pairedModeLabel) pairedModeLabel.hidden = false;
     pairedPicker.hidden = true;
     syncChainControls(null);
     syncCutFramesUi(null);
@@ -2796,6 +2911,7 @@ function syncControlsFromActivePet() {
   const pairedRadio = document.querySelector('input[name="clipMode"][value="paired"]');
   pairedRadio.disabled = !canPair;
   pairedRadio.title = canPair ? "" : "Linked animations are available for Petz dogs and cats.";
+  if (pairedModeLabel) pairedModeLabel.hidden = !canPair;
   document.querySelector(`input[name="clipMode"][value="${mode}"]`).checked = true;
   presetPicker.hidden = mode !== "preset";
   pairedPicker.hidden = mode !== "paired";
@@ -2969,7 +3085,7 @@ function renderOptionsFor(entry, anim = entry?.anim) {
     ...(hasClothPalettes ? { clothPalettes: structuredClone(entry.clothPalettes) } : {}),
     ...(supportsBody && entry.body ? { body: { ...entry.body } } : {}),
     ...(bodyPaint ? { bodyPaint } : {}),
-    ...((paintMode === "petz" || paintMode === "oddballz") && entry.coatPalette ? { coatPalette: entry.coatPalette } : {}),
+    ...(supportsCharacterPalette(entry) && entry.coatPalette ? { coatPalette: entry.coatPalette } : {}),
     ...(hasItemPalette ? { itemPalette: { ...entry.itemPalette } } : {}),
     ...(connectedToy ? { connectedToy } : {}),
   };
@@ -3195,6 +3311,7 @@ function ensureWorker() {
     pendingClothPayloads.clear();
     pendingConnectedToyPayloads.clear();
     pendingPalettePayloads.clear();
+    pendingHexPalettePetById.clear();
     pendingTexturePayloads.clear();
     connectedToyInfoPending.clear();
     catalogLoadingGames.clear();
@@ -3202,7 +3319,8 @@ function ensureWorker() {
     inFlightRenderId = 0;
     loadingWallpapers = false;
     loadingPlaysceneKey = null;
-    loadingClothesCatalog = false;
+    clothesCatalogByGame.petz.loading = false;
+    clothesCatalogByGame.babyz.loading = false;
     encoding = false;
     for (const entry of pets) {
       entry.loading = false;
@@ -3287,7 +3405,6 @@ function ensureWorker() {
         customConnectedToys = data.catalog.customToys;
       }
       syncCatalogControls();
-      if (data.game === "babyz") syncBabyzClothesControls(activePet());
       syncConnectedToyControls(activePet());
       return;
     }
@@ -3298,15 +3415,6 @@ function ensureWorker() {
       syncConnectedToyControls(activePet());
       return;
     }
-    if (data.type === "petClothesUpdated") {
-      const entry = pets.find(item => item.id === data.petId);
-      if (!entry || entry.clothesId !== data.id) return;
-      entry.clothesSlug = data.equippedClothes ?? "";
-      if (entry.sessionInfo) entry.sessionInfo.equippedClothes = entry.clothesSlug;
-      invalidateEntryStepRenders(entry);
-      requestPetRender(entry, 0);
-      return;
-    }
     if (data.type === "petReady") {
       const entry = pets.find(item => item.id === data.petId);
       if (!entry || entry.loadId !== data.id) return;
@@ -3314,7 +3422,16 @@ function ensureWorker() {
       entry.standingSet = null;
       entry.error = null;
       if (data.supportsClothes) {
-        entry.clothesSlug = data.equippedClothes ?? entry.clothesSlug ?? "";
+        if (!entry.clothesInitialized) {
+          if (Array.isArray(data.defaultClothes)) {
+            entry.clothes = [...data.defaultClothes];
+          } else if (data.equippedClothes) {
+            entry.clothes = [data.equippedClothes];
+          }
+          entry.clothesInitialized = true;
+        }
+        entry.clothesSlug = entry.clothes[0] ?? "";
+        if (entry.clothes.length) ensureClothesCatalog(data.game ?? "babyz");
       }
       if (data.supportsBody && !entry.bodyInitialized) {
         entry.body = { ...DEFAULT_BODY_STATE, ...(data.bodyDefaults ?? {}) };
@@ -3456,7 +3573,7 @@ function ensureWorker() {
         const active = activePet();
         if (entry.id === activePetId) {
           syncHexControls(entry);
-          syncBabyzClothesControls(entry);
+          syncClothesUi();
           syncChainControls(entry);
           syncCutFramesUi(entry);
           syncPairedPickerUi(entry);
@@ -3505,7 +3622,7 @@ function ensureWorker() {
         const active = activePet();
         if (entry.id === activePetId) {
           syncHexControls(entry);
-          syncBabyzClothesControls(entry);
+          syncClothesUi();
           syncChainControls(entry);
           syncCutFramesUi(entry);
           syncPairedPickerUi(entry);
@@ -3523,28 +3640,37 @@ function ensureWorker() {
       return;
     }
     if (data.type === "clothesCatalog") {
-      loadingClothesCatalog = false;
-      stockClothes = data.items;
-      for (const item of data.items) clothesById.set(item.id, item);
-      clothesCatalogStatus.hidden = true;
+      const g = data.game === "babyz" ? "babyz" : "petz";
+      const bucket = clothesCatalogByGame[g];
+      bucket.loading = false;
+      bucket.error = "";
+      bucket.stock = data.items;
+      for (const item of data.items) bucket.byId.set(item.id, item);
       syncClothesUi();
       return;
     }
     if (data.type === "clothesCatalogError") {
-      loadingClothesCatalog = false;
-      clothesCatalogStatus.textContent = data.message;
-      clothesCatalogStatus.classList.add("error");
-      clothesCatalogStatus.hidden = false;
+      const g = data.game === "babyz" ? "babyz" : "petz";
+      const bucket = clothesCatalogByGame[g];
+      bucket.loading = false;
+      bucket.error = data.message;
+      syncClothesUi();
       return;
     }
     if (data.type === "customClothAdded") {
       const item = data.item;
-      customClothes.unshift(item);
-      clothesById.set(item.id, item);
+      const itemGame = data.game === "babyz" ? "babyz" : "petz";
+      const bucket = clothesCatalogByGame[itemGame];
+      bucket.custom.unshift(item);
+      bucket.byId.set(item.id, item);
       clothStatus.textContent = `Added ${item.name}`;
       clothStatus.classList.remove("error");
       const entry = activePet();
-      if (entry?.sessionInfo && (entry.sessionInfo.game ?? "petz") === "petz" && entry.sessionInfo.kind !== "toy" && entry.sessionInfo.supportsHex !== false) {
+      if (
+        entry?.sessionInfo &&
+        (entry.sessionInfo.game ?? "petz") === itemGame &&
+        entrySupportsClothes(entry)
+      ) {
         togglePetCloth(entry, item.id);
       } else {
         syncClothesUi();
@@ -3604,11 +3730,22 @@ function ensureWorker() {
     if (data.type === "customPaletteAdded") {
       sessionPalettes = Array.isArray(data.palettes) ? data.palettes : sessionPalettes;
       for (const p of pets) invalidateEntryStepRenders(p);
+      const hexTargetPetId = pendingHexPalettePetById.get(data.id) ?? null;
+      pendingHexPalettePetById.delete(data.id);
       const cur = activePet();
       if (!data.silent && data.item) {
         setPaletteUploadStatus(`Added palette ${data.item.name}`, false);
         const curPaintMode = cur?.sessionInfo?.paintConfig?.mode;
-        if (activePaletteStatusTarget === "coat" && (curPaintMode === "petz" || curPaintMode === "oddballz") && !cur.coatPalette) {
+        if (hexTargetPetId !== null) {
+          const hexPet = pets.find(item => item.id === hexTargetPetId);
+          if (hexPet && !hexPet.coatPalette) {
+            hexPet.coatPalette = data.item.id;
+          }
+        } else if (
+          activePaletteStatusTarget === "coat" &&
+          (curPaintMode === "petz" || curPaintMode === "oddballz" || curPaintMode === "babyz") &&
+          !cur.coatPalette
+        ) {
           cur.coatPalette = data.item.id;
           requestPetRender(cur, 0);
         } else if (activePaletteStatusTarget === "toy" && cur?.sessionInfo?.supportsItemPalette && !cur.itemPalette?.palette) {
@@ -3619,10 +3756,12 @@ function ensureWorker() {
       syncClothesUi();
       syncItemPaletteControls(cur);
       syncBodyPaintControls(cur);
+      syncHexControls(cur);
       syncConnectedToyControls(cur);
       return;
     }
     if (data.type === "customPaletteError") {
+      pendingHexPalettePetById.delete(data.id);
       setPaletteUploadStatus(data.message, true);
       return;
     }
@@ -4012,6 +4151,7 @@ function createSceneEntry({ file = null, catalogSpec = null, sourceName = "", na
     sourceName,
     expectedSupportsHex,
     clothes: [],
+    clothesInitialized: false,
     clothPalettes: {},
     itemPalette: { palette: "", addballz: ":same" },
     coatPalette: "",
@@ -5878,12 +6018,14 @@ moveFrontBtn.onclick = () => { if (activePetId !== null) movePetLayer(activePetI
 clearPetsBtn.onclick = clearAllPets;
 
 clothesPanel.addEventListener("toggle", () => {
-  if (clothesPanel.open) ensureClothesCatalog();
+  if (clothesPanel.open) ensureClothesCatalog(activeClothesGame());
 });
 clearClothesBtn.onclick = () => {
   const entry = activePet();
   if (!entry || !entry.clothes.length) return;
   entry.clothes = [];
+  entry.clothesInitialized = true;
+  entry.clothesSlug = "";
   syncClothesUi();
   requestPetRender(entry, 0);
 };
@@ -5902,11 +6044,40 @@ coatPaletteUploadInput.onchange = event => {
 coatPaletteSelect.onchange = () => {
   const entry = activePet();
   const mode = entry?.sessionInfo?.paintConfig?.mode;
-  if (!entry || (mode !== "petz" && mode !== "oddballz")) return;
+  if (!entry || (mode !== "petz" && mode !== "oddballz" && mode !== "babyz")) return;
   entry.coatPalette = coatPaletteSelect.value;
+  const hadHexFile = Boolean(entry.hex.palette);
+  if (hadHexFile) {
+    entry.hex.palette = null;
+    paletteInput.value = "";
+  }
   syncBodyPaintControls(entry);
-  requestPetRender(entry, 0);
+  syncHexControls(entry);
+  if (hadHexFile) {
+    rebuildPet(entry);
+  } else {
+    requestPetRender(entry, 0);
+  }
 };
+if (hexPaletteSelect) {
+  hexPaletteSelect.onchange = () => {
+    const entry = activePet();
+    if (!supportsCharacterPalette(entry)) return;
+    entry.coatPalette = hexPaletteSelect.value;
+    const hadHexFile = Boolean(entry.hex.palette);
+    if (hadHexFile) {
+      entry.hex.palette = null;
+      paletteInput.value = "";
+    }
+    syncHexControls(entry);
+    syncBodyPaintControls(entry);
+    if (hadHexFile) {
+      rebuildPet(entry);
+    } else {
+      requestPetRender(entry, 0);
+    }
+  };
+}
 toyPaletteUploadInput.onchange = event => {
   uploadPaletteFiles(event.target.files, "toy");
   event.target.value = "";
@@ -5982,10 +6153,20 @@ paintShiftInput.onchange = () => {
 resetPaintButton.onclick = () => {
   const entry = activePet();
   if (!entry?.sessionInfo?.supportsPaint) return;
+  const hadHexPalette = Boolean(entry.hex?.palette);
   entry.coatPalette = "";
+  if (hadHexPalette) {
+    entry.hex.palette = null;
+    paletteInput.value = "";
+  }
   entry.bodyPaint = { groups: {}, areas: {}, shift: false };
   syncBodyPaintControls(entry);
-  requestPetRender(entry, 0);
+  syncHexControls(entry);
+  if (hadHexPalette) {
+    rebuildPet(entry);
+  } else {
+    requestPetRender(entry, 0);
+  }
 };
 clothCategorySelect.onchange = () => syncClothesUi();
 clothSearchInput.oninput = () => syncClothesUi();
@@ -5998,6 +6179,7 @@ catalogGameSelect.onchange = () => {
   renderedCatalogSelectKey = "";
   ensureCatalogLoaded(catalogGameSelect.value || "petz");
   syncCatalogControls();
+  if (!activePet()) syncClothesUi();
 };
 catalogKindSelect.onchange = () => {
   seedWarningActive = false;
@@ -6018,21 +6200,6 @@ catalogSeedInput.oninput = () => {
 };
 addCatalogBtn.onclick = addCatalogActorFromUi;
 
-babyzClothingSelect.onchange = () => {
-  const entry = activePet();
-  if (!entry || !entry.sessionInfo?.supportsClothes) return;
-  const slug = babyzClothingSelect.value;
-  entry.clothesSlug = slug;
-  const id = ++requestSeq;
-  entry.clothesId = id;
-  entry.loading = true;
-  entry.statusText = `Dressing ${entry.name}…`;
-  download.disabled = true;
-  babyzClothingSelect.disabled = true;
-  renderPetList();
-  ensureWorker().postMessage({ type: "setPetClothes", id, petId: entry.id, clothesSlug: slug });
-};
-
 hexRows[0].remove.onclick = () => {
   const entry = activePet();
   if (!entry) return;
@@ -6045,8 +6212,10 @@ hexRows[1].remove.onclick = () => {
   const entry = activePet();
   if (!entry) return;
   entry.hex.palette = null;
+  entry.coatPalette = "";
   paletteInput.value = "";
   syncHexControls(entry);
+  syncBodyPaintControls(entry);
   rebuildPet(entry);
 };
 hexRows[2].remove.onclick = () => {
@@ -6070,17 +6239,26 @@ breedInput.onchange = () => {
 };
 paletteInput.onchange = () => {
   const entry = activePet();
-  if (!entry) return;
-  const chosenFile = paletteInput.files[0] ?? null;
-  entry.hex.palette = chosenFile;
+  const chosenFiles = [...(paletteInput.files ?? [])].filter(Boolean);
   paletteInput.value = "";
-  if (chosenFile && /\.bmp$/i.test(chosenFile.name)) {
+  if (!chosenFiles.length) return;
+  if (!entry) {
+    uploadPaletteFiles(chosenFiles, "hex");
+    return;
+  }
+  const primaryFile = chosenFiles[0];
+  entry.hex.palette = primaryFile;
+  entry.coatPalette = "";
+  for (const file of chosenFiles) {
+    if (!/\.bmp$/i.test(file.name)) continue;
     activePaletteStatusTarget = "hex";
     const id = ++requestSeq;
-    pendingPalettePayloads.set(id, { file: chosenFile });
+    pendingPalettePayloads.set(id, { file });
+    if (file === primaryFile) pendingHexPalettePetById.set(id, entry.id);
     ensureWorker().postMessage({ type: "addCustomPalette", id });
   }
   syncHexControls(entry);
+  syncBodyPaintControls(entry);
   rebuildPet(entry);
 };
 texturesInput.onchange = () => {
@@ -6117,7 +6295,7 @@ hex.ondrop = event => {
     changed = true;
   }
   if (bmps.length && caps.textures) {
-    attachTexturesToPet(entry, bmps);
+    attachTexturesToPet(entry, bmps, { alsoRegisterPalettes: Boolean(caps.palette) });
     changed = true;
   }
   if (changed) {
@@ -6143,6 +6321,14 @@ resetHex.onclick = () => {
   const entry = activePet();
   if (!entry) return;
   const previous = [...entry.hex.textures];
+  const hadHexBuildFields = Boolean(
+    entry.hex.breed ||
+    entry.hex.palette ||
+    previous.length ||
+    (entry.hex.excludedStems?.size ?? 0) > 0 ||
+    entry.hex.texturedIrises ||
+    entry.hex.enableTransparency,
+  );
   entry.hex = {
     breed: null,
     palette: null,
@@ -6151,6 +6337,11 @@ resetHex.onclick = () => {
     texturedIrises: false,
     enableTransparency: false,
   };
+  entry.coatPalette = "";
+  const hadItemPal = Boolean(
+    entry.itemPalette?.palette ||
+    (entry.itemPalette?.addballz && entry.itemPalette.addballz !== ":same"),
+  );
   entry.itemPalette = { palette: "", addballz: ":same" };
   if (toyPaletteStatus) {
     toyPaletteStatus.textContent = "256-color BMP";
@@ -6160,7 +6351,12 @@ resetHex.onclick = () => {
   releaseRemovedPetTextures(entry, previous);
   syncHexControls(entry);
   syncItemPaletteControls(entry);
-  rebuildPet(entry);
+  syncBodyPaintControls(entry);
+  if (hadHexBuildFields || hadItemPal) {
+    rebuildPet(entry);
+  } else {
+    requestPetRender(entry, 0);
+  }
 };
 
 for (const [input, output, key, fmt] of BODY_SLIDER_BINDINGS) {
@@ -6929,7 +7125,9 @@ function serializeEntryPoseJson(entry) {
     const hg = entry.sessionInfo.headShot.gaze;
     gazeObj = hg.mode === 1 ? { mode: 1, x: hg.x ?? 0, y: hg.y ?? 0 } : { mode: hg.mode ?? 0 };
   }
-  const stockClothesOnly = (entry.clothes ?? []).filter(id => !String(id).startsWith("custom:"));
+  const stockClothesOnly = (entry.clothes ?? []).filter(
+    id => !String(id).startsWith("custom:") && !String(id).startsWith("custom-babyz:"),
+  );
   const stockClothPalettes = {};
   for (const cid of stockClothesOnly) {
     if (entry.clothPalettes?.[cid]) {
@@ -7009,7 +7207,6 @@ function serializeEntryPoseJson(entry) {
     ...(entry.coatPalette ? { coatPalette: entry.coatPalette } : {}),
     ...(stockClothesOnly.length ? { clothes: stockClothesOnly } : {}),
     ...(Object.keys(stockClothPalettes).length ? { clothPalettes: stockClothPalettes } : {}),
-    ...(entry.sessionInfo?.supportsClothes ? { clothesSlug: entry.clothesSlug ?? "" } : {}),
     ...(entry.sessionInfo?.supportsItemPalette && entry.itemPalette ? { itemPalette: { ...entry.itemPalette } } : {}),
     ...(entry.sessionInfo?.supportsHex !== false ? {
       hexFlags: {
@@ -7228,7 +7425,7 @@ function applyPoseJsonObject(entry, parsed) {
         if (!validParts.size || validParts.has(String(k))) areas[k] = v;
       }
       entry.bodyPaint = { groups: {}, areas, shift: Boolean(parsed.bodyPaint.shift) };
-    } else if (mode === "petz") {
+    } else if (mode === "petz" || mode === "babyz") {
       const groups = {};
       for (const [k, v] of Object.entries(parsed.bodyPaint.groups ?? {})) {
         if (!validParts.size || validParts.has(String(k))) groups[k] = v;
@@ -7236,17 +7433,33 @@ function applyPoseJsonObject(entry, parsed) {
       entry.bodyPaint = { groups, areas: {}, shift: false };
     }
   }
-  const paintMode = entry.sessionInfo?.paintConfig?.mode;
-  if ((paintMode === "petz" || paintMode === "oddballz") && typeof parsed.coatPalette === "string") {
-    entry.coatPalette = parsed.coatPalette;
+  if (supportsCharacterPalette(entry)) {
+    if (typeof parsed.coatPalette === "string") {
+      entry.coatPalette = parsed.coatPalette;
+    } else if (typeof parsed.itemPalette?.palette === "string") {
+      entry.coatPalette = parsed.itemPalette.palette;
+    }
   }
 
-  if ((entry.sessionInfo?.game ?? "petz") === "petz" && entry.sessionInfo?.kind !== "toy" && entry.sessionInfo?.supportsHex !== false && Array.isArray(parsed.clothes)) {
-    const stockIds = parsed.clothes.filter(id => typeof id === "string" && !id.startsWith("custom:"));
-    if (stockIds.length) ensureClothesCatalog();
-    entry.clothes = stockIds;
-    if (parsed.clothPalettes && typeof parsed.clothPalettes === "object") {
-      entry.clothPalettes = structuredClone(parsed.clothPalettes);
+  const entryGame = entry.sessionInfo?.game ?? "petz";
+  if (entrySupportsClothes(entry)) {
+    if (Array.isArray(parsed.clothes)) {
+      const stockIds = parsed.clothes.filter(
+        id => typeof id === "string" && !id.startsWith("custom:") && !id.startsWith("custom-babyz:"),
+      );
+      if (stockIds.length) ensureClothesCatalog(entryGame);
+      entry.clothes = stockIds;
+      entry.clothesInitialized = true;
+      entry.clothesSlug = stockIds[0] ?? "";
+      if (parsed.clothPalettes && typeof parsed.clothPalettes === "object") {
+        entry.clothPalettes = structuredClone(parsed.clothPalettes);
+      }
+    } else if (entryGame === "babyz" && typeof parsed.clothesSlug === "string") {
+      const slug = parsed.clothesSlug.trim();
+      entry.clothes = slug ? [slug] : [];
+      entry.clothesInitialized = true;
+      entry.clothesSlug = slug;
+      if (slug) ensureClothesCatalog("babyz");
     }
   }
 
@@ -7288,12 +7501,6 @@ function applyPoseJsonObject(entry, parsed) {
       entry.hex.enableTransparency = nextTransp;
       needsRebuild = true;
     }
-  }
-
-  let needsBabyzClothes = false;
-  if (entry.sessionInfo?.supportsClothes && typeof parsed.clothesSlug === "string" && parsed.clothesSlug !== entry.clothesSlug) {
-    entry.clothesSlug = parsed.clothesSlug;
-    needsBabyzClothes = true;
   }
 
   if (parsed.chain && typeof parsed.chain === "object" && Array.isArray(parsed.chain.steps) && parsed.chain.steps.length > 0) {
@@ -7426,7 +7633,7 @@ function applyPoseJsonObject(entry, parsed) {
   }
   invalidateEntryStepRenders(entry);
 
-  return { needsRebuild, needsBabyzClothes, clipSkippedNote };
+  return { needsRebuild, clipSkippedNote };
 }
 
 exportPoseJsonBtn.onclick = () => {
@@ -7454,20 +7661,11 @@ async function importPoseJsonFile(file) {
     } catch {
       throw Error("Invalid JSON file. Export a pose JSON from Image Maker first.");
     }
-    const { needsRebuild, needsBabyzClothes, clipSkippedNote } = applyPoseJsonObject(entry, parsed);
+    const { needsRebuild, clipSkippedNote } = applyPoseJsonObject(entry, parsed);
     syncControlsFromActivePet();
     setPoseJsonStatus(`Loaded ${file.name}${clipSkippedNote}`, false);
     if (needsRebuild) {
       rebuildPet(entry);
-    } else if (needsBabyzClothes) {
-      const id = ++requestSeq;
-      entry.clothesId = id;
-      entry.loading = true;
-      entry.statusText = `Dressing ${entry.name}…`;
-      download.disabled = true;
-      babyzClothingSelect.disabled = true;
-      renderPetList();
-      ensureWorker().postMessage({ type: "setPetClothes", id, petId: entry.id, clothesSlug: entry.clothesSlug });
     } else {
       requestPetRender(entry, 0);
     }
@@ -7998,7 +8196,11 @@ function syncGameChooserUi(enabled) {
     syncPlaysceneVariants();
   }
   updateDropText();
+  if (!status.hidden && !pets.length && !usingFixedBackdrop() && !status.classList.contains("error")) {
+    status.textContent = gameChooserEnabled ? "No item selected" : "No pet selected";
+  }
   syncCatalogControls();
+  if (!activePet()) syncClothesUi();
   if (gameChooserEnabled) ensureLocalStorePalettes();
 }
 
