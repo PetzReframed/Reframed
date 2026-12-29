@@ -689,8 +689,11 @@ def run_check(out_dir: Path | None = None) -> None:
                             arg=expected_tabs,
                             timeout=30000,
                         )
+                        assert page.locator('#item-palette').is_hidden()
                         assert page.locator('#hex').is_visible()
                         assert page.locator('#hex-breed-row').is_hidden()
+                        assert page.locator('#hex-palette-row').is_visible()
+                        assert page.locator('#hex-palette-select-row').is_visible()
                         assert page.locator('#hex-textures-row').is_visible()
 
                         page.locator('#catalog-kind').select_option('toy')
@@ -705,6 +708,7 @@ def run_check(out_dir: Path | None = None) -> None:
                             arg=expected_tabs,
                             timeout=30000,
                         )
+                        assert page.locator('#item-palette').is_visible()
 
                         page.locator('#background').select_option('playscene')
                         page.locator('#playscene').select_option('oddballz:PLAIN')
@@ -728,8 +732,11 @@ def run_check(out_dir: Path | None = None) -> None:
                             timeout=45000,
                         )
                         assert page.locator('#babyz-clothes').is_visible()
+                        assert page.locator('#item-palette').is_hidden()
                         assert page.locator('#hex').is_visible()
                         assert page.locator('#hex-breed-row').is_hidden()
+                        assert page.locator('#hex-palette-row').is_visible()
+                        assert page.locator('#hex-palette-select-row').is_visible()
                         assert page.locator('#hex-textures-row').is_visible()
                         page.wait_for_function(
                             "() => !document.getElementById('babyz-clothing').disabled && document.getElementById('babyz-clothing').options.length >= 120",

@@ -42,7 +42,8 @@ test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clo
   for (const required of [
     "pet", "pet-count", "pet-bar", "pet-list", "active-pet-label", "duplicate-pet", "move-back", "move-front", "clear-pets",
     "catalog", "catalog-game", "catalog-kind", "catalog-item", "catalog-little-one", "catalog-seed", "add-catalog", "catalog-status",
-    "hex", "hex-breed-row", "hex-palette-row", "hex-textures-row", "hex-texture-names", "hex-irises-row", "hex-transparent-row",
+    "hex", "hex-breed-row", "hex-palette-row", "hex-palette-select-row", "hex-palette-select",
+    "hex-textures-row", "hex-texture-names", "hex-irises-row", "hex-transparent-row",
     "breed", "palette", "textures", "texture-chips", "session-textures-note", "irises", "transparent", "reset-hex",
     "babyz-clothes", "babyz-clothing",
     "clothes", "worn-clothes", "clear-clothes", "cloth-upload", "cloth-palette-upload", "cloth-category", "cloth-search", "cloth-list",
@@ -148,6 +149,7 @@ test("Image Maker wires cross-game worker routing and gates Oddballz and Babyz U
   assert.match(imageApp, /addCatalogActor/);
   assert.match(imageApp, /openOddballzLocalFilesStore/);
   assert.match(imageApp, /entryHexCapabilities/);
+  assert.match(imageApp, /supportsCharacterPalette/);
   assert.match(imageApp, /oddballzRamps/);
   assert.match(imageApp, /Alone \(no partner\)/);
   assert.match(imageApp, /applySoloPairInteraction/);

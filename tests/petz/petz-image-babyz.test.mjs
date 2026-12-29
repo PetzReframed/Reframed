@@ -1595,7 +1595,7 @@ test("Babyz babies, clothes, and 3D toys support custom 256-color palettes and 8
   try {
     const baby = await adapter.addStockBaby(81, { babyId: "AB", seed: 1, name: "PaletteBaby" });
     assert.equal(baby.supportsHex, true);
-    assert.equal(baby.supportsItemPalette, true);
+    assert.equal(baby.supportsItemPalette, false);
     assert.deepEqual(baby.hexCapabilities, {
       breed: false,
       palette: true,
@@ -1607,7 +1607,7 @@ test("Babyz babies, clothes, and 3D toys support custom 256-color palettes and 8
 
     const defaultShot = (await baby.render({ clip: 0, start: 0, end: 1, view: "front", blink: false })).shots[0];
 
-    // Custom 256-color hex palette overrides both skin and clothing colors.
+    // Custom 256-color hex palette overrides both skin and clothing colors via Hex options (coatPaletteHex).
     const customHex = Array.from({ length: 256 }, (_, i) => {
       const r = 255 - env.palette768[i * 3];
       const g = 255 - env.palette768[i * 3 + 1];
@@ -1620,8 +1620,8 @@ test("Babyz babies, clothes, and 3D toys support custom 256-color palettes and 8
       end: 1,
       view: "front",
       blink: false,
-      itemPaletteId: "pal:inv",
-      itemPaletteHex: customHex,
+      coatPalette: "pal:inv",
+      coatPaletteHex: customHex,
     })).shots[0];
     assert.equal(rgbaBuffersDiffer(defaultShot.rgba, palShot.rgba), true, "Custom Babyz palette must recolor rendered baby");
 
@@ -1652,6 +1652,7 @@ test("Babyz babies, clothes, and 3D toys support custom 256-color palettes and 8
     // Textured 3D Babyz toys expose texture-only hex capabilities and support custom surface dimensions (320x320).
     const doll = await adapter.addToy(84, { toyId: "pink-rag-doll" });
     assert.equal(doll.supportsHex, true);
+    assert.equal(doll.supportsItemPalette, true);
     assert.deepEqual(doll.hexCapabilities, {
       breed: false,
       palette: false,
@@ -1681,7 +1682,7 @@ test("Babyz babies, clothes, and 3D toys support custom 256-color palettes and 8
       },
     });
     assert.equal(uploadedCustom.supportsHex, true);
-    assert.equal(uploadedCustom.supportsItemPalette, true);
+    assert.equal(uploadedCustom.supportsItemPalette, false);
     const uploadedDefault = await adapter.addUploadedBaby(83, {
       bytes: env.uploadedSaveBytes,
       fileName: "Default.baby",

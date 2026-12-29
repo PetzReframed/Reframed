@@ -2216,7 +2216,7 @@ export function createBabyzAdapter({
       hexCapabilities: BABYZ_HEX_CAPABILITIES,
       supportsClothes: true,
       supportsBody: true,
-      supportsItemPalette: true,
+      supportsItemPalette: false,
       bodyFeatures,
       bodyDefaults,
       equippedClothes: activeSlug,

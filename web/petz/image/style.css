@@ -155,6 +155,7 @@ fieldset input[type=range] { width: 100%; margin: 0; accent-color: #0758dc; }
 .drawer-body { display: grid; gap: 8px; }
 .check-row { display: inline-flex; align-items: center; gap: 6px; }
 #hex .file { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; margin-bottom: 6px; }
+#hex .field-row { margin-bottom: 6px; }
 #hex .file span, #notice, #status, #bg-image-status, #bg-status, #catalog-status, #cloth-status, #connected-toy-upload-status, #toy-palette-status, #clothes-catalog-status { overflow-wrap: anywhere; }
 #hex .file span { max-height: 5.8em; overflow: auto; }
 #hex .file .button { min-width: 84px; min-height: 28px; padding: 4px 10px; font-size: 12px; white-space: nowrap; }

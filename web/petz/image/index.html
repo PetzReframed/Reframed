@@ -237,9 +237,15 @@
             <button type="button" aria-label="Remove breed" hidden>×</button>
           </div>
           <div id="hex-palette-row" class="file">
-            <label class="button">Palette…<input id="palette" type="file" accept=".bmp"></label>
+            <label class="button">Palette…<input id="palette" type="file" accept=".bmp" multiple></label>
             <span>256-color BMP</span>
             <button type="button" aria-label="Remove palette" hidden>×</button>
+          </div>
+          <div id="hex-palette-select-row" class="field-row">
+            <label for="hex-palette-select">Palette</label>
+            <select id="hex-palette-select" disabled>
+              <option value="" selected>Default</option>
+            </select>
           </div>
           <div id="hex-textures-row" class="file">
             <label class="button">Textures…<input id="textures" type="file" accept=".bmp" multiple></label>
