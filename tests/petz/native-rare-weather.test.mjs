@@ -4,8 +4,8 @@ import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.
 import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 import {createNativePetUpdate} from '../../web/petz/native-pet-update.js';
 import {createNativeRareWeather} from '../../web/petz/native-rare-weather.js';
-import {rareWeatherShader} from '../../web/petz/native-rare-weather-drawing.js';
-import {registerNativeScenePropTables} from '../../web/petz/native-kitchen-prop-tables.js';
+import {rareWeatherShader,shadeWeatherRgba} from '../../web/petz/native-rare-weather-drawing.js';
+import {createBrowserFrameMotionCapture,composeBrowserFrameMotion,composeBrowserFramePoses} from '../../web/petz/browser-frame-motion.js';
 import {registerNativeSceneAreaTables} from '../../web/petz/native-scene-area-tables.js';
 
 function fixture(key='backYard',draws=[]){
@@ -166,18 +166,108 @@ function bitmap(width,height,topDown=true,x=0){
   describeBitmap:()=>({bitsPerPixel:24,width,height,topDown,stride})};
 }
 
-test('a Snow Scene treetop blends into the fog without tinting its transparent pixels twice',()=>{
- const tree={},rect={field0:0,field4:0,field8:4,fieldc:2},scene=bitmap(4,2);
- registerNativeScenePropTables('snowtree',tree,{});
- const shade=rareWeatherShader(scene,{},'fog',false,0);
- shade(rect);
- const tinted=scene.pixels.slice();
- assert.equal(shade.beforeFixture({},rect),null);
- const finish=shade.beforeFixture(tree,rect);
- scene.pixels.fill(20,3,9);
- scene.pixels.fill(20,21,24);
- finish();
- assert.deepEqual(scene.pixels,tinted);
+test('front-layer fog covers room fixtures, toys and pets once without compounding overlapping dirty regions',()=>{
+ const rect={field0:0,field4:0,field8:4,fieldc:2},single=bitmap(4,2),split=bitmap(4,2);
+ // Paint distinct room-prop, toy and pet pixels before the front fog pass.
+ for(const target of [single,split]){
+  target.pixels.set([40,90,30],3);   // room fixture pixel (e.g. Back Yard leaf or Beach wave)
+  target.pixels.set([15,60,220],6);  // toy pixel
+  target.pixels.set([180,140,95],15); // pet pixel
+ }
+ const expectedBackdrop=bitmap(4,2);
+ rareWeatherShader(expectedBackdrop,{},'fog',false,0)(rect);
+ rareWeatherShader(single,{},'fog',false,0)(rect);
+ // Unpainted backdrop holes get tinted once; fixture, toy and pet pixels all sit behind the front fog layer.
+ assert.deepEqual(single.pixels.subarray(0,3),expectedBackdrop.pixels.subarray(0,3));
+ assert.ok(single.pixels[3]>40&&single.pixels[4]>90&&single.pixels[5]>30);
+ assert.ok(single.pixels[6]>15&&single.pixels[7]>60);
+ assert.ok(single.pixels[15]>180&&single.pixels[16]>140&&single.pixels[17]>95);
+ // Overlapping dirty rectangles decompose into disjoint bands so fog never compounds twice.
+ const shadeSplit=rareWeatherShader(split,{},'fog',false,0);
+ shadeSplit.shadeRects([
+  {field0:0,field4:0,field8:3,fieldc:2},
+  {field0:1,field4:0,field8:4,fieldc:2},
+  {field0:1,field4:1,field8:3,fieldc:2},
+ ]);
+ assert.deepEqual(split.pixels,single.pixels);
+});
+
+test('smooth presentation composes moving toys and interpolated pet poses beneath the front fog and storm glow',()=>{
+ const width=8,height=4,scene=bitmap(width,height,true,0);
+ const bounds={field0:0,field4:0,field8:width,fieldc:height};
+ const canvas={},destination={};
+ const capture=createBrowserFrameMotionCapture({surface:scene,wasm:null});
+ capture.display(canvas,{source:1,x:0,y:0,sourceX:0,sourceY:0});
+ // Backdrop fill.
+ for(let i=0;i<scene.pixels.length;i+=3){scene.pixels[i]=25;scene.pixels[i+1]=55;scene.pixels[i+2]=35;}
+ const toy={},toyPrev={field0:1,field4:1,field8:3,fieldc:3},toyNext={field0:3,field4:1,field8:5,fieldc:3};
+ // Establish initial anchor on frame 1.
+ capture.before(toy,destination,toyPrev,null);
+ for(let y=1;y<3;y++)for(let x=1;x<3;x++){
+  const at=(y*width+x)*3;scene.pixels[at]=10;scene.pixels[at+1]=40;scene.pixels[at+2]=200;
+ }
+ capture.after(toy,destination,toyPrev,toyPrev);
+ capture.take(canvas);
+
+ // Frame 2: move toy to toyNext and paint a pet at x=5..7, y=1..3 while unshaded.
+ for(let i=0;i<scene.pixels.length;i+=3){scene.pixels[i]=25;scene.pixels[i+1]=55;scene.pixels[i+2]=35;}
+ const petUnder=new Uint8Array(2*2*3);
+ for(let i=0;i<petUnder.length;i+=3){petUnder[i]=25;petUnder[i+1]=55;petUnder[i+2]=35;}
+ capture.before(toy,destination,{field0:1,field4:1,field8:5,fieldc:3},null);
+ for(let y=1;y<3;y++)for(let x=3;x<5;x++){
+  const at=(y*width+x)*3;scene.pixels[at]=10;scene.pixels[at+1]=40;scene.pixels[at+2]=200;
+ }
+ capture.after(toy,destination,{field0:1,field4:1,field8:5,fieldc:3},toyNext);
+ const petNative=new Uint8Array(2*2*3);
+ for(let y=1;y<3;y++)for(let x=5;x<7;x++){
+  const at=(y*width+x)*3,p=((y-1)*2+(x-5))*3;
+  scene.pixels[at]=petNative[p]=90;scene.pixels[at+1]=petNative[p+1]=120;scene.pixels[at+2]=petNative[p+2]=160;
+ }
+ const cache={};
+ const shade=rareWeatherShader(scene,destination,'fog',false,0,25,bounds,cache,true);
+ shade.captureUnshaded([bounds],capture);
+ shade.shadeRects([bounds]);
+
+ const front=capture.weatherFor(canvas);
+ assert.ok(front);
+ const patch=capture.take(canvas);
+ assert.ok(patch);
+ patch.weather=front.spec;
+ const unshadedMotionBase=front.readRgba(patch.x,patch.y,patch.width,patch.height);
+ // Intermediate phase 0.5 slides toy halfway (x=2..4) and shades it with the exact front fog.
+ const midMotion=composeBrowserFrameMotion(patch,unshadedMotionBase,0.5);
+ const expectedMidToy=new Uint8ClampedArray([200,40,10,255]);
+ shadeWeatherRgba(expectedMidToy,2,1,1,1,front.spec);
+ const midToyIdx=((1-patch.y)*patch.width+(2-patch.x))*4;
+ assert.deepEqual([...midMotion.subarray(midToyIdx,midToyIdx+4)],[...expectedMidToy]);
+ // Endpoint phase 1 matches the 24-bit shaded composition surface byte-for-byte.
+ const endMotion=composeBrowserFrameMotion(patch,unshadedMotionBase,1);
+ for(let py=0;py<patch.height;py++)for(let px=0;px<patch.width;px++){
+  const bgr=((patch.y+py)*width+(patch.x+px))*3,rgba=(py*patch.width+px)*4;
+  assert.deepEqual([endMotion[rgba],endMotion[rgba+1],endMotion[rgba+2],endMotion[rgba+3]],
+   [scene.pixels[bgr+2],scene.pixels[bgr+1],scene.pixels[bgr],255]);
+ }
+
+ // Pet pose at phase 0.5 erases frame-N pet cleanly (no ghost at x=6) and shades intermediate pose at x=4..6.
+ const posePixels=new Uint8Array(2*2*3);
+ for(let i=0;i<posePixels.length;i+=3){posePixels[i]=90;posePixels[i+1]=120;posePixels[i+2]=160;}
+ const poseData={
+  frame:2,x:4,y:1,width:3,height:2,
+  base:front.readRgba(4,1,3,2),
+  weather:front.spec,
+  pets:[{
+   erase:{x:5,y:1,width:2,height:2,under:petUnder,native:petNative},
+   poses:[{t:0.5,x:4,y:1,width:2,height:2,pixels:posePixels,mask:new Uint8Array(4).fill(1)}],
+  }],
+ };
+ const midPose=composeBrowserFramePoses(poseData,0.5);
+ const expectedShadedBackdrop=new Uint8ClampedArray([35,55,25,255]);
+ shadeWeatherRgba(expectedShadedBackdrop,6,1,1,1,front.spec);
+ // At x=6, y=1 (index 2 in row 0 of poseData), frame-N pet was erased back to fogged backdrop!
+ assert.deepEqual([...midPose.subarray(8,12)],[...expectedShadedBackdrop]);
+ const expectedShadedPet=new Uint8ClampedArray([160,120,90,255]);
+ shadeWeatherRgba(expectedShadedPet,4,1,1,1,front.spec);
+ assert.deepEqual([...midPose.subarray(0,4)],[...expectedShadedPet]);
 });
 
 test('fog follows room coordinates across both wings, respects clipping and leaves the near floor clearer',()=>{

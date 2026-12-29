@@ -42,26 +42,37 @@ test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clo
   for (const required of [
     "pet", "pet-count", "pet-bar", "pet-list", "active-pet-label", "duplicate-pet", "move-back", "move-front", "clear-pets",
     "catalog", "catalog-game", "catalog-kind", "catalog-item", "catalog-little-one", "catalog-seed", "add-catalog", "catalog-status",
-    "hex", "breed", "palette", "textures", "texture-chips", "session-textures-note", "irises", "transparent", "reset-hex",
+    "hex", "hex-breed-row", "hex-palette-row", "hex-textures-row", "hex-texture-names", "hex-irises-row", "hex-transparent-row",
+    "breed", "palette", "textures", "texture-chips", "session-textures-note", "irises", "transparent", "reset-hex",
     "babyz-clothes", "babyz-clothing",
     "clothes", "worn-clothes", "clear-clothes", "cloth-upload", "cloth-palette-upload", "cloth-category", "cloth-search", "cloth-list",
     "item-palette", "toy-palette-upload", "toy-palette-select", "toy-addballz-select",
+    "hex-textures-help", "hex-reset-row",
     "body-look", "body-age", "body-fatness", "body-scale", "ball-scale", "body-proportions",
     "body-head", "body-ears", "body-paws", "body-length", "body-face", "body-legs", "body-zscale", "body-fuzz", "reset-body",
     "body-paint", "coat-palette-block", "coat-palette-upload", "coat-palette-select",
     "paint-all-select", "paint-all-custom", "paint-parts-list", "paint-shift", "reset-paint",
-    "animation", "preset",
-    "paired-picker", "paired-partner", "paired-action", "paired-spacing", "paired-swap", "paired-sync", "paired-unlink", "paired-duplicate",
+    "animation", "chain-bar", "chain-summary", "chain-add-step", "chain-step-list", "chain-step-toolbar",
+    "chain-active-label", "chain-dup-step", "chain-move-prev", "chain-move-next", "chain-remove-step", "chain-clear",
+    "chain-settings", "chain-timing-scope", "step-order", "step-repeat", "step-speed", "step-hold-start", "step-hold-end",
+    "chain-end-mode", "chain-start-delay", "preset",
+    "paired-picker", "paired-partner", "paired-action", "paired-spacing-row", "paired-spacing", "paired-swap", "paired-sync", "paired-unlink", "paired-duplicate",
     "clip-search", "standing-only", "clip-list",
     "clip-trim-row", "clip-start", "clip-end", "reset-clip-trim",
     "cut-frames-panel", "cut-frames-scope", "trim-before-frame", "trim-after-frame", "cut-current-frame", "reset-cut-frames", "cut-frames-input", "cut-frames-grid",
+    "connected-toy-panel", "connected-toy-scope", "connected-toy-recommend-bar", "connected-toy-hint", "connected-toy-quick",
+    "connected-toy-upload-row", "connected-toy-upload", "connected-toy-upload-status", "connected-toy-search", "connected-toy-select",
+    "connected-toy-options", "connected-toy-socket", "connected-toy-clip", "connected-toy-palette",
+    "connected-toy-x", "connected-toy-y", "connected-toy-scale", "connected-toy-angle", "connected-toy-flip",
+    "connected-toy-reset", "connected-toy-clear", "apply-toy-all-steps",
     "in-place",
     "camera", "camera-3d", "view", "motion",
     "angle-units", "yaw", "pitch", "roll", "tilt", "head-yaw", "head-pitch", "head-roll", "reset-angles",
     "expression", "gaze-mode", "gaze-x", "gaze-y",
-    "fine-eyelids", "lid-left-closure", "lid-right-closure", "lid-left-slant", "lid-right-slant", "blink",
+    "fine-eyelids", "lid-left-closure", "lid-right-closure", "lid-left-slant", "lid-right-slant", "blink", "apply-camera-all-steps",
     "pose-preset-bar", "export-pose-json", "import-pose-json", "pose-json-status",
-    "placement", "pet-scale", "pet-rotation", "pet-flip-x", "position-sliders", "pet-x", "pet-y", "center-pet", "reset-box",
+    "placement", "step-placement-controls", "step-custom-placement", "step-glide-row", "step-glide-placement",
+    "pet-scale", "pet-rotation", "pet-flip-x", "position-sliders", "pet-x", "pet-y", "center-pet", "reset-box",
     "background", "bg-color", "wallpaper", "playscene", "playscene-variant", "playscene-fixture", "bg-image", "remove-bg-image",
     "scale", "speed-preset", "delay", "shadow",
     "stage", "canvas", "playback-pet", "toggle-play", "prev-frame", "next-frame",
@@ -136,6 +147,25 @@ test("Image Maker wires cross-game worker routing and gates Oddballz and Babyz U
   assert.match(imageApp, /BABYZ_PLAYSCENES/);
   assert.match(imageApp, /setPetClothes/);
   assert.match(imageApp, /addCatalogActor/);
+  assert.match(imageApp, /openOddballzLocalFilesStore/);
+  assert.match(imageApp, /entryHexCapabilities/);
+  assert.match(imageApp, /oddballzRamps/);
+  assert.match(imageApp, /Alone \(no partner\)/);
+  assert.match(imageApp, /applySoloPairInteraction/);
+  assert.match(imageApp, /handleLinkedPairRendered/);
+  assert.match(imageApp, /enforcePairFrameCountLock/);
+  assert.match(imageApp, /clampPairMoveDelta/);
+  assert.match(imageApp, /assembleChainTimeline/);
+  assert.match(imageApp, /petChainRendered/);
+  assert.match(imageApp, /toy-attachments\.js/);
+  assert.match(imageApp, /syncConnectedToyControls/);
+  assert.match(imageWorker, /petChainStepCaches/);
+  assert.match(imageWorker, /maxGifTotalPixels/);
+  assert.match(imageWorker, /addCustomConnectedToy/);
+  assert.match(imageWorker, /inspectConnectedToy/);
+  const spacingSlider = tags(html).find(e => e.tag === "input" && e.attributes.id === "paired-spacing");
+  assert.equal(spacingSlider?.attributes.min, "-200");
+  assert.equal(spacingSlider?.attributes.max, "200");
   assert.match(imageWorker, /isBabyzSaveBytes/);
   assert.match(imageWorker, /isOddballzSaveBytes/);
   assert.match(imageWorker, /isPetzToyBytes/);
@@ -156,6 +186,49 @@ test("Image Maker and Petz Player dock controls to the left edge of the browser 
   assert.doesNotMatch(playerApp, /--window-width/);
   assert.doesNotMatch(imageApp, /canvas\.style\.height\s*=/);
   assert.match(css, /#canvas\s*\{[^}]*max-width:\s*100%;[^}]*height:\s*auto;/);
+});
+
+test("Image Maker and Petz Player unify button and file-label box sizing across desktop and phone viewports", () => {
+  const xpCss = read("shared/xp-window.css");
+  const playerCss = read("petz/player/style.css");
+  assert.match(xpCss, /text-size-adjust:\s*100%/);
+  for (const sheet of [css, playerCss]) {
+    assert.match(sheet, /button,\s*\.button,\s*#filename\s*\{[^}]*display:\s*inline-flex;[^}]*align-items:\s*center;[^}]*justify-content:\s*center;/);
+    assert.match(sheet, /fieldset\s+label:not\(\.button\)/);
+    assert.doesNotMatch(sheet, /fieldset\s+label\s*[,{]/);
+    assert.match(sheet, /@media\s*\(max-width:\s*680px\)[\s\S]*font-size:\s*16px/);
+  }
+  assert.match(css, /\.pose-json-actions\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+});
+
+test("Image Maker and Petz Player drawer summaries never wrap primary titles in spans or duplicate Hex options drawers", () => {
+  for (const file of ["petz/image/index.html", "petz/player/index.html"]) {
+    const source = read(file);
+    const summaries = [...source.matchAll(/<summary\b[^>]*>([\s\S]*?)<\/summary>/gi)];
+    assert.ok(summaries.length > 0, `Expected <summary> elements in ${file}`);
+    for (const [full, inner] of summaries) {
+      const trimmed = inner.trim();
+      assert.doesNotMatch(
+        trimmed,
+        /^<span\b/i,
+        `Summary title in ${file} must be direct bold text, not wrapped in a <span>: ${full}`,
+      );
+      const spanMatches = [...trimmed.matchAll(/<span\b/gi)];
+      assert.ok(
+        spanMatches.length <= 1,
+        `Summary in ${file} may contain at most one secondary scope <span>, got ${spanMatches.length}: ${full}`,
+      );
+    }
+  }
+  // #item-palette lives inside the single #hex ("Hex options") drawer so toys and characters never show two separate hex/palette drawers.
+  const hexOpen = html.indexOf('<details id="hex"');
+  const hexClose = html.indexOf("</details>", hexOpen);
+  const itemPalPos = html.indexOf('id="item-palette"');
+  assert.ok(
+    hexOpen >= 0 && itemPalPos > hexOpen && itemPalPos < hexClose,
+    "Expected #item-palette controls inside the single #hex ('Hex options') drawer",
+  );
+  assert.match(css, /\.drawer-body\s+\.cloth-upload-row[^{]*\{[^}]*margin-bottom:\s*0/);
 });
 
 test("Image Maker and Petz Player carry full Open Graph and Twitter Card link-preview metadata", () => {

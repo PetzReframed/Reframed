@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Outdoor fog and thunderstorm lighting now draw as a front layer over room scenery, Toyz, and Petz instead of clipping underneath room fixtures or sitting behind your pets and toys."
+    }
+  ]
+}

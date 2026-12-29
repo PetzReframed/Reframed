@@ -5,7 +5,7 @@ import { decodeRawFrameDirectory } from "../../web/petz/raw-frame-directory.js";
 import { NATIVE_RAW_FRAME_SIGNATURE } from "../../web/petz/native-raw-frame-cache.js";
 import { prepareBodyModel } from "../../web/petz/texture-body.js";
 import { CURATED_CLIPS } from "../../web/petz/image/presets.js";
-import { renderPreparedClip } from "../../web/petz/image/render.js";
+import { createImageWorkspace, renderPreparedClip } from "../../web/petz/image/render.js";
 import { createPetzCatalogAdapter, isPetzToyBytes } from "../../web/petz/image/petz-catalog.js";
 
 globalThis.ImageData ??= class ImageData {
@@ -1264,7 +1264,9 @@ test("3D ballz toys render bundled v15 and uploaded PE32 v14 models across clips
   assert.equal(bundled3d.is3d, true);
   assert.equal(bundled3d.kind, "toy");
   assert.equal(bundled3d.game, "petz");
-  assert.equal(bundled3d.supportsHex, false);
+  assert.equal(bundled3d.supportsHex, true);
+  assert.equal(bundled3d.hexCapabilities?.textures, true);
+  assert.deepEqual(bundled3d.textureNames, ["PURP"]);
   assert.equal(bundled3d.supportsClothes, false);
   assert.deepEqual(bundled3d.clips.map(c => ({ clip: c.clip, frames: c.frames })), [
     { clip: 0, frames: 1 },
@@ -1635,4 +1637,254 @@ test("Petz toy loaders render large 2D SPR/FLH-FLM frames beyond 1024 px and lar
   const toy3dSession = await adapter.addUploadedToy(3, { bytes: big3dToy, fileName: "Giant3d.toy" });
   const toy3dRendered = await toy3dSession.render({ clip: 0, view: "front", raw: true });
   assert.ok(toy3dRendered.shots[0].width > 800, `Expected > 800px wide 3D toy shot, got ${toy3dRendered.shots[0].width}`);
+});
+
+test("Petz catalog exposes shared Rez.dll 3D props and renders connected 2D and 3D toy frames with grab-ball anchors", async () => {
+  const palette = makeTestPalette();
+  const { bhd: mouseBhd, bdtByClip: mouseBdts } = buildBallzBhdAndBdts({
+    version: 15,
+    ballCount: 2,
+    sizes: [22, 16],
+    groups: [
+      [{ points: [[0, 0, 0], [0, 14, 0]] }],
+      [{ points: [[0, -16, 0], [0, 18, 0]] }], // Clip 1: Dangling by tail
+    ],
+  });
+  const mouseLnz = asciiBytes("[Ballz Info]\r\n35 244 0 0 2 0 -1 -1\r\n45 244 0 0 2 0 -1 -1\r\n");
+
+  const spr = buildSprResource([
+    {
+      name: "RestingA",
+      frames: [{ x: 0, y: 0, width: 12, height: 20, encoding: 1, runs: Uint8Array.of(12, ...new Array(12).fill(15)) }],
+    },
+    {
+      name: "GrabbedA",
+      frames: [{ x: 0, y: 0, width: 10, height: 24, encoding: 1, runs: Uint8Array.of(10, ...new Array(10).fill(25)) }],
+    },
+  ]);
+
+  const payload = {
+    breeds: [],
+    clothes: [{
+      modules: [
+        { container: "Clothes.dll", resources: [] },
+        {
+          container: "Petz 5 Rez.dll",
+          resources: [
+            { type: "LNZ", name: "MOUSE", encoded: mouseLnz },
+            { type: "BHD", name: "MOUSE", encoded: mouseBhd },
+            { type: "BDT", name: "MOUSE0", encoded: mouseBdts.get(0) },
+            { type: "BDT", name: "MOUSE1", encoded: mouseBdts.get(1) },
+          ],
+        },
+      ],
+    }],
+    adoptionToys: {
+      modules: [{
+        container: "Toyz/Plush.toy",
+        resources: [{ type: "SPR", name: "PLSH", encoded: spr }],
+      }],
+    },
+  };
+
+  const adapter = createPetzCatalogAdapter({
+    ensureBundle: async () => ({ bundle: {}, payload }),
+    attachRows: async () => {},
+    ensurePalette: async () => palette,
+    ensureSpeciesLibrary: async () => ({}),
+    addPetSession: async () => ({}),
+  });
+
+  const catalog = await adapter.listCatalog();
+  assert.ok(
+    catalog.toys.some(t => t.id === "rez3d:MOUSE" && t.label === "Mouse" && t.is3d === true),
+    `Expected shared Rez.dll Mouse prop in catalog: ${JSON.stringify(catalog.toys)}`,
+  );
+
+  const mouseSession = await adapter.addBundledToy(10, { toyId: "rez3d:MOUSE" });
+  assert.equal(mouseSession.modelStem, "MOUSE");
+  const mouthMouse = mouseSession.renderConnectedFrame({ stepIndex: 0, clip: null, socket: "mouth", yaw: 0 });
+  assert.ok(mouthMouse && mouthMouse.width > 0 && mouthMouse.height > 0);
+  // Clip 1 ("Dangling by tail") anchors near top tail tip (grabY <= 3).
+  assert.ok(mouthMouse.grabY <= 3, `Expected dangling Mouse tail anchor near top, got grabY=${mouthMouse.grabY}`);
+  const propMouse = mouseSession.renderConnectedFrame({ stepIndex: 0, clip: null, socket: "prop", grabBall: 0 });
+  assert.ok(propMouse.grabY > mouthMouse.grabY, "Prop socket uses ball 0 center rather than tail tip");
+
+  const sprSession = await adapter.addBundledToy(11, { toyId: "Toyz/Plush.toy" });
+  const mouthSpr = sprSession.renderConnectedFrame({ stepIndex: 0, clip: null, socket: "mouth" });
+  // Auto clip on "mouth" selects GrabbedA (width 10) instead of RestingA (width 12).
+  assert.equal(mouthSpr.width, 10);
+  assert.equal(mouthSpr.grabX, 5);
+  const rideSpr = sprSession.renderConnectedFrame({ stepIndex: 0, clip: null, socket: "ride" });
+  // Auto clip on "ride" selects RestingA (width 12).
+  assert.equal(rideSpr.width, 12);
+});
+
+test("2D and 3D Petz toy sessions expose worker-safe texture getters and handle zero-radius mound frames", async () => {
+  const palette = makeTestPalette();
+  const spr = buildSprResource([{
+    name: "RestingA",
+    frames: [{ x: 0, y: 0, width: 8, height: 8, encoding: 1, runs: Uint8Array.of(8, ...new Array(8).fill(15)) }],
+  }]);
+  const uploaded2dBytes = buildSyntheticPe32([
+    { type: "SPR", name: "ITEM_A1", bytes: spr },
+    { type: "10", name: "1003", bytes: buildItemRecord1003(10123) },
+  ]);
+
+  // Digging-mound clip: frame 0 and frame 3 zero out all ball radii, while frames 1..2 draw the mound.
+  const { bhd: dirtBhd, bdtByClip: dirtBdts } = buildBallzBhdAndBdts({
+    version: 15,
+    ballCount: 2,
+    sizes: [24, 20],
+    groups: [[
+      { points: [[0, 0, 0], [10, -8, 0]], changes: [[0, -24], [1, -20]] },
+      { points: [[0, 0, 0], [10, -8, 0]], changes: [[0, -8], [1, -6]] },
+      { points: [[0, 0, 0], [10, -8, 0]], changes: [] },
+      { points: [[0, 0, 0], [10, -8, 0]], changes: [[0, -24], [1, -20]] },
+    ]],
+  });
+  const dirtLnz = asciiBytes("[Ballz Info]\r\n35 244 -1 2 -1 0 8 -1\r\n45 244 -1 2 -1 0 8 -1\r\n");
+
+  const { bhd: emptyBhd, bdtByClip: emptyBdts } = buildBallzBhdAndBdts({
+    version: 15,
+    ballCount: 1,
+    sizes: [20],
+    groups: [[
+      { points: [[0, 0, 0]], changes: [[0, -20]] },
+    ]],
+  });
+
+  const texA = buildBmp8(16, 16, palette, () => 20);
+  const texB = buildBmp8(16, 16, palette, () => 35);
+  const { bhd: texBhd, bdtByClip: texBdts } = buildBallzBhdAndBdts({
+    version: 15,
+    ballCount: 1,
+    sizes: [32],
+    groups: [[{ points: [[0, 0, 0]] }]],
+  });
+  const textured3dBytes = buildSyntheticPe32([
+    {
+      type: "LNZ",
+      name: "BALL_T1",
+      bytes: asciiBytes("[Texture List]\r\n\\Resource\\Toyz\\COAT_A.bmp 1\r\n[Ballz Info]\r\n20 244 0 0 2 0 -1 0\r\n"),
+    },
+    { type: "BHD", name: "BALL_T1", bytes: texBhd },
+    { type: "BDT", name: "BALL_T10", bytes: texBdts.get(0) },
+    { type: "BMP", name: "COAT_A", bytes: texA },
+  ]);
+
+  const payload = {
+    breeds: [],
+    palette: {
+      resources: [{ name: "PALETTE", encoded: buildBmp8(1, 1, palette) }],
+    },
+    clothes: [{
+      modules: [
+        { container: "Clothes.dll", resources: [] },
+        {
+          container: "Petz 5 Rez.dll",
+          resources: [
+            { type: "LNZ", name: "DIRT", encoded: dirtLnz },
+            { type: "BHD", name: "DIRT", encoded: dirtBhd },
+            { type: "BDT", name: "DIRT0", encoded: dirtBdts.get(0) },
+          ],
+        },
+      ],
+    }],
+    familyToys: {
+      modules: [{
+        container: "Toyz/Arrowhead.toy",
+        resources: [{ type: "SPR", name: "ARRW", encoded: spr }],
+      }],
+    },
+  };
+
+  const adapter = createPetzCatalogAdapter({
+    ensureBundle: async () => ({ bundle: {}, payload }),
+    attachRows: async () => {},
+    ensurePalette: async () => palette,
+    ensureSpeciesLibrary: async () => ({}),
+    addPetSession: async () => ({}),
+  });
+
+  // 1. Both bundled and uploaded 2D toys expose worker-safe textureNames and missingTextures getters.
+  const bundled2d = await adapter.addBundledToy(20, { toyId: "Toyz/Arrowhead.toy" });
+  assert.deepEqual(bundled2d.textureNames, []);
+  assert.deepEqual(bundled2d.missingTextures, []);
+  const uploaded2d = await adapter.addUploadedToy(21, { bytes: uploaded2dBytes, fileName: "Custom2d.toy" });
+  assert.deepEqual(uploaded2d.textureNames, []);
+  assert.deepEqual(uploaded2d.missingTextures, []);
+
+  // 2. 3D mound prop trims leading/trailing zero-radius frames in Preset mode and renders all raw frames in All clips.
+  const dirt = await adapter.addBundledToy(22, { toyId: "rez3d:DIRT" });
+  assert.equal(dirt.supportsHex, false);
+  assert.deepEqual(dirt.textureNames, []);
+  assert.deepEqual(dirt.missingTextures, []);
+  assert.equal(dirt.presets[0].start, 1);
+  assert.equal(dirt.presets[0].end, 3);
+
+  const presetRender = await dirt.render({
+    clip: dirt.presets[0].clip,
+    start: dirt.presets[0].start,
+    end: dirt.presets[0].end,
+    raw: true,
+  });
+  assert.equal(presetRender.shots.length, 2);
+  assert.ok(presetRender.shots[0].rgba.some((v, idx) => idx % 4 === 3 && v > 0), "Preset frame 0 must draw opaque pixels");
+
+  const fullRawRender = await dirt.render({ clip: 0, raw: true });
+  assert.equal(fullRawRender.shots.length, 4);
+  assert.equal(fullRawRender.shots[0].rgba.some((v, idx) => idx % 4 === 3 && v > 0), false, "Raw frame 0 stays transparent");
+  assert.ok(fullRawRender.shots[1].rgba.some((v, idx) => idx % 4 === 3 && v > 0), "Raw frame 1 draws mound");
+  assert.ok(fullRawRender.shots[2].rgba.some((v, idx) => idx % 4 === 3 && v > 0), "Raw frame 2 draws mound");
+  assert.equal(fullRawRender.shots[3].rgba.some((v, idx) => idx % 4 === 3 && v > 0), false, "Raw frame 3 stays transparent");
+
+  const thumbRender = await dirt.render({ clip: 0, maxFrames: 1, raw: true });
+  assert.equal(thumbRender.shots.length, 1);
+  assert.ok(thumbRender.shots[0].rgba.some((v, idx) => idx % 4 === 3 && v > 0), "Single-frame sample falls back to visible mound frame");
+
+  // Single-step connected render falls back to visible mound; multi-step preserves blank frame 0 sync.
+  const connSingle = dirt.renderConnectedFrame({ stepIndex: 0, totalSteps: 1, socket: "floor-front" });
+  assert.ok(connSingle && connSingle.width > 1 && connSingle.height > 1);
+  const connMulti0 = dirt.renderConnectedFrame({ stepIndex: 0, totalSteps: 4, socket: "floor-front" });
+  assert.equal(connMulti0, null);
+  const connMulti2 = dirt.renderConnectedFrame({ stepIndex: 2, totalSteps: 4, socket: "floor-front" });
+  assert.ok(connMulti2 && connMulti2.width > 1 && connMulti2.height > 1);
+
+  // 3. Completely empty 3D clip still fails explicitly.
+  const emptyBytes = buildSyntheticPe32([
+    { type: "LNZ", name: "VOID_A1", bytes: asciiBytes("[Ballz Info]\r\n35 244 0 0 2 0 -1 -1\r\n") },
+    { type: "BHD", name: "VOID_A1", bytes: emptyBhd },
+    { type: "BDT", name: "VOID_A10", bytes: emptyBdts.get(0) },
+  ]);
+  const emptySession = await adapter.addUploadedToy(23, { bytes: emptyBytes, fileName: "Void.toy" });
+  await assert.rejects(() => emptySession.render({ clip: 0, raw: true }), /no visible balls/i);
+
+  // 4. Textured 3D toy exposes Hex texture metadata and honors per-toy texture overrides via createImageWorkspace.
+  const ws = createImageWorkspace({
+    fetch: async () => ({ ok: false, status: 404, headers: { get: () => null } }),
+  });
+  try {
+    const texToyDefault = await ws.addUploadedPetzToy(30, { bytes: textured3dBytes, fileName: "TexturedBall.toy" });
+    assert.equal(texToyDefault.supportsHex, true);
+    assert.equal(texToyDefault.hexCapabilities?.textures, true);
+    assert.equal(texToyDefault.hexCapabilities?.breed, false);
+    assert.deepEqual(texToyDefault.textureNames, ["COAT_A"]);
+    assert.deepEqual(texToyDefault.missingTextures, []);
+    const defaultShot = (await texToyDefault.render({ clip: 0, view: "front", raw: true })).shots[0];
+
+    const texToyOverridden = await ws.addUploadedPetzToy(31, {
+      bytes: textured3dBytes,
+      fileName: "TexturedBall.toy",
+      hexOptions: { textures: [{ name: "COAT_A.bmp", bytes: texB }] },
+    });
+    const overriddenShot = (await texToyOverridden.render({ clip: 0, view: "front", raw: true })).shots[0];
+    let differs = defaultShot.rgba.length !== overriddenShot.rgba.length;
+    for (let i = 0; !differs && i < defaultShot.rgba.length; i++) {
+      if (defaultShot.rgba[i] !== overriddenShot.rgba[i]) differs = true;
+    }
+    assert.equal(differs, true, "Per-toy Hex options texture override must replace embedded 3D toy BMP");
+  } finally {
+    ws.dispose();
+  }
 });

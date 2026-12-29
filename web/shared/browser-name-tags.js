@@ -15,6 +15,14 @@ export function browserNameTagMetrics(scale=1){
 }
 // The room a tag needs above the top of a head, in game pixels (a photo is made that much taller: see each camera).
 export const BROWSER_NAME_TAG_ROOM=BROWSER_NAME_TAG_LOOK.size+2*BROWSER_NAME_TAG_LOOK.outline+BROWSER_NAME_TAG_LOOK.gap;
+// CSS declarations for floating on-screen room tips inside a DOM scene frame (Babyz house banner),
+// sharing Petz 5's roomTip white lettering and dark BROWSER_NAME_TAG_LOOK outline.
+export function browserRoomTipTextCss(){
+ const {family,fill,edge,outline}=BROWSER_NAME_TAG_LOOK,r=outline*0.75;
+ return `font:700 clamp(12px,1.45vw,15px)/1.3 ${family};color:${fill};-webkit-text-stroke:${outline}px ${edge};paint-order:stroke fill;`+
+  `text-shadow:-${r}px -${r}px 0 ${edge},0 -${r}px 0 ${edge},${r}px -${r}px 0 ${edge},-${r}px 0 0 ${edge},${r}px 0 0 ${edge},`+
+  `-${r}px ${r}px 0 ${edge},0 ${r}px 0 ${edge},${r}px ${r}px 0 ${edge},0 2px 3px rgba(0,0,0,.45)`;
+}
 function hasVisibleName(tag){return tag&&tag.visible!==false&&typeof tag.name==='string'&&tag.name!=='';}
 // Where each tag goes on a drawing of width by height pixels: centred over its head point with its foot `gap` above
 // it, then kept inside the drawing (a tag wider than the drawing starts at its left edge), then stacked: the tags are

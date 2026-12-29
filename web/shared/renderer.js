@@ -303,11 +303,22 @@ export function validateWhiskers(model) {
   return rows;
 }
 
-export function modelDrawSequence(model, projected, { frame = 0, ballOrder = null, irises = new Set() } = {}) {
+export function modelDrawSequence(model, projected, {
+  frame = 0,
+  ballOrder = null,
+  irises = new Set(),
+  attachedBalls = null,
+} = {}) {
   const isVisible = index => ballVisibleAtFrame(model, index, frame);
-  const orderedBalls = (ballOrder === null ? projected.filter(point => isVisible(point.index)).sort((a, b) => b.depth - a.depth) :
-    ballOrder.map(index => projected[index])).filter(point => isVisible(point.index) &&
-      model.balls[point.index].radius > 0 && !model.balls[point.index].whiskerTip && !irises.has(point.index));
+  const hasAttachments = Boolean(attachedBalls?.size);
+  const fullOrder = ballOrder === null
+    ? [...projected].sort((a, b) => b.depth - a.depth)
+    : ballOrder.map(index => projected[index]);
+  const isDrawnBall = point => isVisible(point.index) &&
+    model.balls[point.index].radius > 0 &&
+    !model.balls[point.index].whiskerTip &&
+    !irises.has(point.index);
+  const orderedBalls = hasAttachments ? fullOrder : fullOrder.filter(isDrawnBall);
   const connections = model.balls.map(() => []);
   model.lines.forEach((line, index) => {
     if (line.drawAfter !== undefined && typeof line.drawAfter !== "boolean") {
@@ -331,16 +342,29 @@ export function modelDrawSequence(model, projected, { frame = 0, ballOrder = nul
     }
   };
   for (const point of orderedBalls) {
+    if (hasAttachments && !isDrawnBall(point)) {
+      if (attachedBalls.has(point.index) && ballActiveAtFrame(model, point.index, frame)) {
+        shapes.push({ kind: "attachment", ball: point.index, point });
+      }
+      continue;
+    }
     // Native connectors are endpoint-owned, not independent average-depth shapes.
     queueLines(point.index, false);
     shapes.push({ kind: "ball", point });
     drawnBalls.add(point.index);
+    if (hasAttachments && attachedBalls.has(point.index)) {
+      shapes.push({ kind: "attachment", ball: point.index, point });
+    }
     queueLines(point.index, true);
   }
   return shapes;
 }
 
-export function drawModel(ctx, model, { time, angle, scale, x, y, centered = false, shadow = true, ballImages = null, eyeImages = null, ballSurfaces = null, lineSurfaces = null, whiskerSurfaces = null, frame = null, ballOrder = null }) {
+export function drawModel(ctx, model, {
+  time, angle, scale, x, y, centered = false, shadow = true,
+  ballImages = null, eyeImages = null, ballSurfaces = null, lineSurfaces = null, whiskerSurfaces = null,
+  frame = null, ballOrder = null, attachedBalls = null, onAttachment = null, beforeBalls = null,
+}) {
   validateAddedActivityFrames(model);
   if (model.frameAddedActivity !== undefined && (frame === null ? model.frames.length !== 1 :
       !Number.isInteger(frame) || frame < 0 || frame >= model.frames.length)) {
@@ -375,7 +399,7 @@ export function drawModel(ctx, model, { time, angle, scale, x, y, centered = fal
   if (centered) x -= (originLeft + originRight) / 2;
   const bounds = { x: x + (left + right) / 2, y: y + bottom - originBottom, width: right - left, height: bottom - top };
   const irises = new Set(eyeImages ? [...eyeImages.values()].map(eye => eye.iris) : []);
-  const shapes = modelDrawSequence(model, projected, { frame: frame ?? 0, ballOrder, irises });
+  const shapes = modelDrawSequence(model, projected, { frame: frame ?? 0, ballOrder, irises, attachedBalls });
   if (lineSurfaces !== null) {
     for (const { kind, index } of shapes) {
       if (kind === "line" && (!lineSurfaces.has(index) ||
@@ -392,7 +416,12 @@ export function drawModel(ctx, model, { time, angle, scale, x, y, centered = fal
     ctx.fill();
   }
   ctx.translate(x, y - originBottom);
+  if (typeof beforeBalls === "function") beforeBalls(ctx, projected);
   for (const shape of shapes) {
+    if (shape.kind === "attachment") {
+      if (typeof onAttachment === "function") onAttachment(ctx, shape.ball, shape.point, projected);
+      continue;
+    }
     if (shape.kind === "line") {
       const line = shape.line;
       const a = projected[line.start], b = projected[line.end];

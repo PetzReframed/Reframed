@@ -275,7 +275,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
    !Object.hasOwn(base,'length')&&!Object.hasOwn(base,'buffer')&&base.buffer instanceof ArrayBuffer&&
    !base.buffer.resizable&&base.length<=phaseImageLimit;
   const scratch=reuse&&previous?.data.length===base.length?previous.data:undefined;
-  const pixels=phase>=1&&base instanceof Uint8ClampedArray&&base.buffer instanceof ArrayBuffer?base:composeBrowserFrameMotion(patch,base,phase,scratch,desktop);
+  const pixels=phase>=1&&!patch.weather&&base instanceof Uint8ClampedArray&&base.buffer instanceof ArrayBuffer?base:composeBrowserFrameMotion(patch,base,phase,scratch,desktop);
   const width=patch.width,height=patch.height;
   const image=scratch&&previous.width===width&&previous.height===height?previous:new Image(pixels,width,height);
   Reflect.apply(put,context,[image,patch.x,patch.y]);
@@ -340,9 +340,9 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
     const inactiveGpu=gpu&&!gpu.ready?gpu:null;
     const desktop=!!visible.closest?.('[data-petz-desktop-layer] [data-petz-main-window]');
     if(phaseScratchCounts&&drawMotion&&phase<1)phaseScratchCounts.intermediate++;
-    // Animated background phases use the CPU compositor for this publication,
-    // including pose underlays. The GPU path handles ordinary frames unchanged.
-    const animatedBackground=Boolean(m.motion?.patch.background);
+    // Animated background and front-weather phases use the CPU compositor for this
+    // publication, including pose underlays. The GPU path handles ordinary frames unchanged.
+    const animatedBackground=Boolean(m.motion?.patch.background||m.motion?.patch.weather||m.poses?.weather);
     if(drawMotion&&(animatedBackground||!gpu?.motion(context,m.motion,phase,desktop)))putMotionPhase(context,m,phase,desktop);
     const header=m.poses;
     if(header){
@@ -368,7 +368,7 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
      }else if(m.poses){
       const p=m.poses;
       // The GPU attempt can deliver a pose. Recheck an unmatched header before borrowing its pixels.
-      const unchanged=phase>=1||(!animatedBackground&&p===header&&!hasPose&&(cpuOnly||!hasPoseAt(p,phase)));
+      const unchanged=!p.weather&&(phase>=1||(!animatedBackground&&p===header&&!hasPose&&(cpuOnly||!hasPoseAt(p,phase))));
       const base=unchanged?p.base:null;
       const borrowed=base instanceof Uint8ClampedArray&&base.buffer instanceof ArrayBuffer;
       // A resident base needs restoring only where this phase's toy blit

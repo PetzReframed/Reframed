@@ -6,9 +6,9 @@ import {classicFlowDialog} from "../shared/browser-classic-dialog-layout.js";
 import {installClassicDialogStyle} from "../shared/browser-classic-dialog-style.js";
 import {createBrowserGameStatus} from "../shared/browser-game-page.js";
 import {bindClassicMenubar, GUIDE_URL, openExternal} from "./classic-menubar.mjs";
-import {bindBabyzWelcome} from "./welcome-page.mjs";
+import {babyzHouseArea, bindBabyzWelcome} from "./welcome-page.mjs";
 
-const ROUTINE_KEPT = / is kept in this browser, in the /;
+const ROUTINE_KEPT = / is kept in this browser, in the |^All Babyz are visiting Grandma's House\.$/;
 const ALERT_TEXT = /cannot|could not|not available|another tab|failed|choose a|choose an|check the|already keeps|changed|unsaved|unreadable|blocked|full|make room|must stay|no babyz/i;
 
 const CLASSIC_DIALOGS = [
@@ -165,6 +165,7 @@ function dressHouseDialogs(doc, view) {
       combos,
       edits,
       width: spec.width,
+      area: () => babyzHouseArea(doc),
       resizable: spec.resizable === true,
     });
     if (spec.primary) dialog.querySelector(spec.primary)?.classList.add("nd-default");

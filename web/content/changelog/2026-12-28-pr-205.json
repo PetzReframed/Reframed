@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "Image Maker now supports custom 256-color .bmp palettes and custom 8-bit or 24-bit .bmp textures (per item, from the shared Textures pool, or from Local Files) for Babyz babies, Babyz clothes, Oddballz creatures, Oddballz Flavorizer patterns, and textured 3D Babyz and Oddballz toys, including custom [Texture List] surface dimensions up to 1024 x 1024 in Babyz and Oddballz Local Files palettes."
+    }
+  ]
+}

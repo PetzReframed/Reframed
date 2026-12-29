@@ -228,13 +228,22 @@ test("Grandma's House rejects missing, active or malformed visitors before repla
   const first = ["babyz:adoption:" + id, JSON.stringify({version: 1, name, room: "Kitchen", care})];
   const visit = [GRANDMA_PREFIX + id, "1"];
   const storage = memoryStorage([first]);
-  for (const entries of [[visit], [first, visit], [visit, [HOUSE_BABY_KEY, id]], [[visit[0], "true"]]]) {
+  for (const entries of [[visit], [first, visit], [visit, [HOUSE_BABY_KEY, id]], [[visit[0], "true"]],
+      [[HOUSE_BABY_KEY, ""]], [first, visit, [HOUSE_BABY_KEY, ""], [HOUSE_PLAYMATES_KEY, JSON.stringify({active: id, ids: [id]})]]]) {
     const bytes = encoder.encode(JSON.stringify({format: "babyz-browser-settings", version: 1, entries}));
     const file = archive({format: BABYZ_BACKUP_FORMAT, version: 2,
       settings: {id: await sha256(bytes), size: bytes.length, keys: entries.length}}, {[SETTINGS]: bytes});
-    await assert.rejects(restoreBabyzBackup({file, storage}), /Grandma/);
+    await assert.rejects(restoreBabyzBackup({file, storage}), /Grandma|selected house baby|Play Together/);
     assert.deepEqual(babyzEntries(storage), [first]);
   }
+  const emptyEntries = [first, visit, [HOUSE_BABY_KEY, ""]];
+  const emptyBytes = encoder.encode(JSON.stringify({format: "babyz-browser-settings", version: 1, entries: emptyEntries}));
+  const emptyFile = archive({format: BABYZ_BACKUP_FORMAT, version: 2,
+    settings: {id: await sha256(emptyBytes), size: emptyBytes.length, keys: emptyEntries.length}}, {[SETTINGS]: emptyBytes});
+  const emptyTarget = memoryStorage([first]);
+  await restoreBabyzBackup({file: emptyFile, storage: emptyTarget, houseFirst: id});
+  assert.equal(emptyTarget.getItem(HOUSE_BABY_KEY), "");
+  assert.equal(emptyTarget.getItem(GRANDMA_PREFIX + id), "1");
 });
 
 test("a Play Together archive can only select distinct babies at home in the same ZIP", async () => {

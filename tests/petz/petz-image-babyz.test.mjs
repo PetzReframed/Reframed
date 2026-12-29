@@ -388,14 +388,14 @@ function buildAppearanceLnzText(code, baseSkinColor = 43) {
     `${baseSkinColor}, 18, -1, -1, -1, 0, 8, -1`,
     "15, 244, -1, -1, -1, 2, 8, -1",
     "15, 244, -1, -1, -1, 2, 8, -1",
-    `${baseSkinColor}, 18, -1, -1, 1, 0, 8, -1`,
+    `${baseSkinColor}, 18, -1, -1, 1, 0, 8, 0`,
     "244, 16, -1, -1, 3, 2, 8, -1",
     "244, 16, -1, -1, 3, 2, 8, -1",
     `${baseSkinColor}, 18, -1, -1, -1, 0, 8, -1`,
     `${baseSkinColor}, 18, -1, -1, -1, 0, 8, -1`,
     "15, 244, -1, -1, -1, 0, 8, -1",
     `${baseSkinColor}, 18, -1, -1, -1, 0, 8, -1`,
-    `${baseSkinColor}, 18, -1, -1, 1, 0, 8, -1`,
+    `${baseSkinColor}, 18, -1, -1, 1, 0, 8, 0`,
     "",
     "[Linez]",
     "0, 1, -1, -1, -1, -1, 90, 90, -2, 0",
@@ -442,7 +442,7 @@ function buildBeeJumperClz() {
     "Jumper",
     "\\art\\autobuild\\hair3.bmp 0",
     "end",
-    "4, 30, 244, 0, 1, 6, 0, -1",
+    "4, 30, 244, 0, 1, 6, 0, 0",
     "7, 30, 244, 0, 1, 4, 0, -1",
     "9, 30, 244, 0, 1, 6, 0, -1",
     "10, 30, 244, 0, 1, 4, 0, -1",
@@ -475,9 +475,12 @@ function buildDollyLnz() {
     "100",
     "120",
     "",
+    "[Texture List]",
+    "\\art\\autobuild\\hair3.bmp 0 320 320",
+    "",
     "[Ballz Info]",
     "43, 244, -1, 0, 1, 0, 0, -1",
-    "20, 244, -1, 0, 1, 0, 0, -1",
+    "20, 244, -1, 0, 1, 0, 0, 0",
     "43, 244, -1, 0, 1, 0, 0, -1",
     "43, 244, -1, 0, 1, 0, 0, -1",
     "",
@@ -1169,7 +1172,7 @@ test("addStockBaby exposes all 422 clips, fetches PZAN clips lazily, and honors 
     assert.equal(session.game, "babyz");
     assert.equal(session.kind, "baby");
     assert.equal(session.is3d, true);
-    assert.equal(session.supportsHex, false);
+    assert.equal(session.supportsHex, true);
     assert.equal(session.supportsClothes, true);
     assert.equal(session.equippedClothes, "");
     assert.equal(session.species, "babyz");
@@ -1546,7 +1549,192 @@ test("Babyz rooms composite extra scene filmstrip props onto backdrop and separa
     assert.equal(nursery.foregroundRgba[backIdx + 3], 0);
     // Pixel (5, 5) has NURSERY_CRIB Front (palette index 60) on foregroundRgba!
     const frontIdx = (5 * nursery.width + 5) * 4;
+    assert.deepEqual([...nursery.rgba.slice(frontIdx, frontIdx + 4)], rgbaOf(40));
     assert.deepEqual([...nursery.foregroundRgba.slice(frontIdx, frontIdx + 4)], rgbaOf(60));
+  } finally {
+    adapter.dispose();
+  }
+});
+
+test("Babyz babies, clothes, and 3D toys support custom 256-color palettes and 8-bit/24-bit texture overrides", async () => {
+  function build24BitBmp(width, height, rgbAt) {
+    const stride = (width * 3 + 3) & ~3;
+    const pixelOffset = 54;
+    const out = new Uint8Array(pixelOffset + stride * height);
+    const view = new DataView(out.buffer);
+    out[0] = 0x42; out[1] = 0x4d;
+    view.setUint32(2, out.length, true);
+    view.setUint32(10, pixelOffset, true);
+    view.setUint32(14, 40, true);
+    view.setInt32(18, width, true);
+    view.setInt32(22, height, true);
+    view.setUint16(26, 1, true);
+    view.setUint16(28, 24, true);
+    for (let y = 0; y < height; y++) {
+      const row = pixelOffset + (height - 1 - y) * stride;
+      for (let x = 0; x < width; x++) {
+        const [r, g, b] = rgbAt(x, y);
+        out[row + x * 3] = b;
+        out[row + x * 3 + 1] = g;
+        out[row + x * 3 + 2] = r;
+      }
+    }
+    return out;
+  }
+
+  const env = await ensureSyntheticBabyzEnvironment();
+  const { fetch } = env.createFakeFetch();
+  const sharedTextures = new Map();
+  let texVersion = 0;
+  const adapter = createBabyzAdapter({
+    fetch,
+    resolveCustomTexture: stem => sharedTextures.get(stem) ?? null,
+    getCustomTextureVersion: () => texVersion,
+  });
+
+  try {
+    const baby = await adapter.addStockBaby(81, { babyId: "AB", seed: 1, name: "PaletteBaby" });
+    assert.equal(baby.supportsHex, true);
+    assert.equal(baby.supportsItemPalette, true);
+    assert.deepEqual(baby.hexCapabilities, {
+      breed: false,
+      palette: true,
+      textures: true,
+      irises: false,
+      transparency: false,
+    });
+    assert.ok(baby.textureNames.includes("HAIR3"), `Expected HAIR3 in textureNames: ${baby.textureNames}`);
+
+    const defaultShot = (await baby.render({ clip: 0, start: 0, end: 1, view: "front", blink: false })).shots[0];
+
+    // Custom 256-color hex palette overrides both skin and clothing colors.
+    const customHex = Array.from({ length: 256 }, (_, i) => {
+      const r = 255 - env.palette768[i * 3];
+      const g = 255 - env.palette768[i * 3 + 1];
+      const b = 255 - env.palette768[i * 3 + 2];
+      return `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${b.toString(16).padStart(2, "0")}`;
+    });
+    const palShot = (await baby.render({
+      clip: 0,
+      start: 0,
+      end: 1,
+      view: "front",
+      blink: false,
+      itemPaletteId: "pal:inv",
+      itemPaletteHex: customHex,
+    })).shots[0];
+    assert.equal(rgbaBuffersDiffer(defaultShot.rgba, palShot.rgba), true, "Custom Babyz palette must recolor rendered baby");
+
+    // 24-bit shared custom texture BMP matching HAIR3 overrides stock HAIR3 live when texture version increments.
+    const redHair24 = build24BitBmp(16, 16, () => [230, 50, 50]);
+    sharedTextures.set("HAIR3", { stem: "HAIR3", name: "HAIR3.bmp", source: "upload", bytes: redHair24 });
+    texVersion++;
+    const texShot = (await baby.render({ clip: 0, start: 0, end: 1, view: "front", blink: false })).shots[0];
+    assert.equal(rgbaBuffersDiffer(defaultShot.rgba, texShot.rgba), true, "Shared 24-bit HAIR3 texture must override stock HAIR3");
+
+    // Removing the shared texture restores the default render cleanly.
+    sharedTextures.clear();
+    texVersion++;
+    const restoredShot = (await baby.render({ clip: 0, start: 0, end: 1, view: "front", blink: false })).shots[0];
+    assert.equal(rgbaBuffersDiffer(defaultShot.rgba, restoredShot.rgba), false, "Clearing custom texture must restore stock HAIR3");
+
+    // Worn Babyz clothing textures respond live to shared custom texture overrides.
+    await baby.setClothes("bee-jumper");
+    const dressedDefault = (await baby.render({ clip: 0, start: 0, end: 1, view: "front", blink: false })).shots[0];
+    const greenCloth24 = build24BitBmp(16, 16, () => [40, 175, 90]);
+    sharedTextures.set("HAIR3", { stem: "HAIR3", name: "HAIR3.bmp", source: "upload", bytes: greenCloth24 });
+    texVersion++;
+    const dressedCustom = (await baby.render({ clip: 0, start: 0, end: 1, view: "front", blink: false })).shots[0];
+    assert.equal(rgbaBuffersDiffer(dressedDefault.rgba, dressedCustom.rgba), true, "Custom texture must override worn Babyz cloth texture");
+    sharedTextures.clear();
+    texVersion++;
+
+    // Textured 3D Babyz toys expose texture-only hex capabilities and support custom surface dimensions (320x320).
+    const doll = await adapter.addToy(84, { toyId: "pink-rag-doll" });
+    assert.equal(doll.supportsHex, true);
+    assert.deepEqual(doll.hexCapabilities, {
+      breed: false,
+      palette: false,
+      textures: true,
+      irises: false,
+      transparency: false,
+    });
+    assert.ok(doll.textureNames.includes("HAIR3"), `Expected HAIR3 in 3D toy textureNames: ${doll.textureNames}`);
+    const dollDefault = (await doll.render({ clip: 0, start: 0, end: 1, view: "front" })).shots[0];
+    const blueToy24 = build24BitBmp(300, 300, () => [45, 95, 235]);
+    sharedTextures.set("HAIR3", { stem: "HAIR3", name: "HAIR3.bmp", source: "upload", bytes: blueToy24 });
+    texVersion++;
+    const dollCustom = (await doll.render({ clip: 0, start: 0, end: 1, view: "front" })).shots[0];
+    assert.equal(rgbaBuffersDiffer(dollDefault.rgba, dollCustom.rgba), true, "Shared 24-bit 300x300 texture must override 3D Babyz toy texture");
+    sharedTextures.clear();
+    texVersion++;
+    const dollRestored = (await doll.render({ clip: 0, start: 0, end: 1, view: "front" })).shots[0];
+    assert.equal(rgbaBuffersDiffer(dollDefault.rgba, dollRestored.rgba), false, "Clearing custom texture must restore 3D Babyz toy texture");
+
+    // Uploaded .baby accepts per-tab hexOptions.paletteHex and hexOptions.textures directly.
+    const uploadedCustom = await adapter.addUploadedBaby(82, {
+      bytes: env.uploadedSaveBytes,
+      fileName: "Custom.baby",
+      hexOptions: {
+        paletteHex: customHex,
+        textures: new Map([["HAIR3", build8BitBmp(16, 16, env.palette768, () => 20)]]),
+      },
+    });
+    assert.equal(uploadedCustom.supportsHex, true);
+    assert.equal(uploadedCustom.supportsItemPalette, true);
+    const uploadedDefault = await adapter.addUploadedBaby(83, {
+      bytes: env.uploadedSaveBytes,
+      fileName: "Default.baby",
+    });
+    const upCustomShot = (await uploadedCustom.render({ clip: 0, start: 0, end: 1, view: "front", blink: false })).shots[0];
+    const upDefaultShot = (await uploadedDefault.render({ clip: 0, start: 0, end: 1, view: "front", blink: false })).shots[0];
+    assert.equal(rgbaBuffersDiffer(upCustomShot.rgba, upDefaultShot.rgba), true);
+  } finally {
+    adapter.dispose();
+  }
+});
+
+test("Babyz characters connect 3D and 2D Toyz across hand, mouth, and floor-behind sockets and expose inspectToy", async () => {
+  const env = await ensureSyntheticBabyzEnvironment();
+  const { fetch } = env.createFakeFetch();
+  const adapter = createBabyzAdapter({ fetch });
+
+  try {
+    const info3d = await adapter.inspectToy("pink-rag-doll");
+    assert.equal(info3d.is3d, true);
+    assert.ok(info3d.clips.length >= 2);
+    const info2d = await adapter.inspectToy("rubber-ball");
+    assert.equal(info2d.is3d, false);
+    assert.ok(info2d.clips.length >= 2);
+
+    const baby = await adapter.addStockBaby(91, { babyId: "AB", seed: 1, name: "ToyBaby" });
+    const bare = (await baby.render({ clip: 62, start: 0, end: 1, view: "front", blink: false })).shots[0];
+
+    const with3dDoll = (await baby.render({
+      clip: 62,
+      start: 0,
+      end: 1,
+      view: "front",
+      blink: false,
+      connectedToy: { toyId: "pink-rag-doll", socket: "hand", offsetX: 35, offsetY: 0, scalePercent: 100, angleDeg: 0, flipX: false },
+    })).shots[0];
+    assert.ok(
+      with3dDoll.width !== bare.width || with3dDoll.height !== bare.height || rgbaBuffersDiffer(bare.rgba, with3dDoll.rgba),
+      "Connected 3D doll must composite into Babyz character shot",
+    );
+
+    const with2dBall = (await baby.render({
+      clip: 62,
+      start: 0,
+      end: 1,
+      view: "front",
+      blink: false,
+      connectedToy: { toyId: "rubber-ball", socket: "floor-behind", offsetX: -40, offsetY: 12, scalePercent: 150, angleDeg: 45, flipX: true },
+    })).shots[0];
+    assert.ok(
+      with2dBall.width > bare.width || rgbaBuffersDiffer(bare.rgba, with2dBall.rgba),
+      "Connected 2D filmstrip toy with offset/scale/angle must composite behind Babyz character",
+    );
   } finally {
     adapter.dispose();
   }

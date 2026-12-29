@@ -411,6 +411,13 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
   const lendPixels=capturing&&pixelLength<=1024*1024&&privateRollback(m,outer);
   const pixelsSaved=read(m,outer,lendPixels&&pixelSpare?.length===pixelLength?pixelSpare:undefined);
   try{
+   const unshaded=world.nativeFrameMotion?.unshadedPixelsFor?.(m.handle);
+   if(unshaded&&unshaded.length>=m.pixels.length){
+    for(let y=0;y<outer.height;y++){
+     const at=m.row(outer.left,outer.top+y);
+     m.pixels.set(unshaded.subarray(at,at+outer.width*3),at);
+    }
+   }
    write(m,b.area,b.under);
    // The restored rectangle already has a packed copy in draw order.
    const sameArea=area.left===b.area.left&&area.top===b.area.top&&area.width===b.area.width&&area.height===b.area.height;

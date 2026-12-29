@@ -247,20 +247,26 @@ export function createBrowserFrameProducer({canvasFor,readRgba=null,snapshot,sen
    const on=phases.length>0&&roomFor(busy,was,spent)>=(was?STAY:ENTER);poses.setCapturing(on);counts[on?'captureOn':'captureOff']++;
   }
   function sendPoseReadback(backing,state,visible,binding,frame,framePhases,x,y,width,height,pets,ownedPlanes){
-   const shadow=readRgba?.(backing,x,y,width,height);
+   const frontWeather=phases.length?capture?.weatherFor?.(backing)??null:null;
    let base,owned;
-   if(shadow){
-    base=shadow;owned=true;
+   if(frontWeather){
+    const fallbackRead=(rx,ry,rw,rh)=>readRgba?.(backing,rx,ry,rw,rh)??state.getContext('2d').getImageData(rx,ry,rw,rh).data;
+    base=frontWeather.readRgba(x,y,width,height,fallbackRead);owned=true;
    }else{
-    const context=state.getContext('2d'),read=context.getImageData;
-    base=read.call(context,x,y,width,height).data;
-    // Native OffscreenCanvas readback creates fresh ImageData. Adapters can
-    // return retained storage, so they continue to publish without a transfer.
-    const Offscreen2D=globalThis.OffscreenCanvasRenderingContext2D;
-    owned=typeof Offscreen2D==='function'&&context instanceof Offscreen2D&&read===Offscreen2D.prototype.getImageData;
+    const shadow=readRgba?.(backing,x,y,width,height);
+    if(shadow){
+     base=shadow;owned=true;
+    }else{
+     const context=state.getContext('2d'),read=context.getImageData;
+     base=read.call(context,x,y,width,height).data;
+     // Native OffscreenCanvas readback creates fresh ImageData. Adapters can
+     // return retained storage, so they continue to publish without a transfer.
+     const Offscreen2D=globalThis.OffscreenCanvasRenderingContext2D;
+     owned=typeof Offscreen2D==='function'&&context instanceof Offscreen2D&&read===Offscreen2D.prototype.getImageData;
+    }
    }
    if(phases!==framePhases||!binding()||binding.poseFrame!==frame)return;
-   sendPoses(visible,{frame,x,y,width,height,base,pets},owned?base.buffer:undefined,ownedPlanes);
+   sendPoses(visible,{frame,x,y,width,height,base,pets,...(frontWeather?{weather:frontWeather.spec}:{})},owned?base.buffer:undefined,ownedPlanes);
   }
   function visiblePoseBounds(canvas){
    return {width:canvas.width,height:canvas.height,x0:Infinity,y0:Infinity,x1:-Infinity,y1:-Infinity};
@@ -399,6 +405,7 @@ export function createBrowserFrameProducer({canvasFor,readRgba=null,snapshot,sen
       }
      }
      const taken=capture?.take(backing,planned)??null,patch=phases.length?taken:null;
+     const frontWeather=patch?capture?.weatherFor?.(backing)??null:null;
      let motion=null;
      if(patch){
       const canvas=canvasFor(backing);
@@ -406,7 +413,12 @@ export function createBrowserFrameProducer({canvasFor,readRgba=null,snapshot,sen
       // An entirely hidden sweep still supplies the overlay controls' displacement.
       const hidden=clipMotionToBitmap&&patch.x===(patch.x|0)&&patch.y===(patch.y|0)&&canvas.width>0&&canvas.height>0&&
        (patch.x+patch.width<=0||patch.y+patch.height<=0||patch.x>=canvas.width||patch.y>=canvas.height);
-      if(!hidden)motion={patch,base:readRgba?.(backing,patch.x,patch.y,patch.width,patch.height)??canvas.getContext('2d').getImageData(patch.x,patch.y,patch.width,patch.height).data};
+      if(!hidden){
+       if(frontWeather)patch.weather=frontWeather.spec;
+       const fallbackRead=(rx,ry,rw,rh)=>readRgba?.(backing,rx,ry,rw,rh)??canvas.getContext('2d').getImageData(rx,ry,rw,rh).data;
+       const base=frontWeather?frontWeather.readRgba(patch.x,patch.y,patch.width,patch.height,fallbackRead):fallbackRead(patch.x,patch.y,patch.width,patch.height);
+       motion={patch,base};
+      }
      }
      // Readback can replace the window. Its successor owns any newly queued overlays.
      if(!binding())continue;
