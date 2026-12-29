@@ -357,6 +357,7 @@ class HousePageTests(unittest.TestCase):
                 self.assertEqual(len(page.having("id", f"babyz-grandma-{control}")), 1)
             self.assertIn('svg[width="0"][height="0"] { position:absolute; width:0; height:0; overflow:hidden; pointer-events:none }',
                           html)
+            self.assertIn('.scene { position:relative; overflow:clip;', html)
             self.assertIn(':is(.nd-push, .nd-push:hover:not(:disabled)) { margin:0 }', html)
             for control in ("appearance", "list", "switch", "add", "import"):
                 self.assertEqual(len(page.having("id", f"babyz-stock-{control}")), 1)

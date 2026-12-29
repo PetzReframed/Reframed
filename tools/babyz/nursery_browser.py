@@ -1896,7 +1896,7 @@ p {{ margin:.4em 0 1em }}
 .sound-options summary {{ width:fit-content; cursor:pointer }}
 .sound-options label {{ display:inline-block; padding:.35em 1em .25em 0; cursor:pointer }}
 svg[width="0"][height="0"] {{ position:absolute; width:0; height:0; overflow:hidden; pointer-events:none }}
-.scene {{ position:relative; overflow:hidden; isolation:isolate; user-select:none; -webkit-user-select:none }}
+.scene {{ position:relative; overflow:clip; isolation:isolate; user-select:none; -webkit-user-select:none }}
 .scene img {{ display:block; position:absolute; pointer-events:none; image-rendering:pixelated }}
 .scene .backdrop {{ position:static; width:100%; height:auto }}
 .scene input[type=checkbox], .scene button {{ position:absolute; appearance:none; cursor:pointer; background:transparent; padding:0; border:0; margin:0 }}
