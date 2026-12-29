@@ -56,7 +56,7 @@ def child(args):
    try:
     soak.ADOPTED=PET.parent;save('startup');s=soak.Session(browser,f'http://127.0.0.1:{server.server_port}',args.runtime,[PET.name],print);e['observedRuntime']=s.runtime;assert s.runtime==args.runtime
     current=native(s.page,AREA)
-    if current!='Beach':travel(s.page,s.poll,s.tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Beach')
+    if current!='Beach':travel(s.page,s.poll,s.tick,'global66ab54', 0x3ca4,'Beach')
     e['admission']=ready(s,NAME);s.rest();s.wait(20);e['initial']=ready_group(s,FAMILY);assert e['initial']['scene']=='Beach'
     selected_pet=[x for x in e['initial']['logical']['pets']if x['name']==NAME];assert len(selected_pet)==1;pet_id=selected_pet[0]['id'];e['fixtureContract']={'petFile':str(PET),'petName':NAME,'familyMembers':FAMILY,'petId':pet_id}
     debug(s,'Pause');e['selected']=native(s.page,"async(R,C,G,id)=>(await import('/tests/petz/native-beach-held-exit-fixture.mjs')).selectOnce(R,id)",pet_id);save('selected-paused')

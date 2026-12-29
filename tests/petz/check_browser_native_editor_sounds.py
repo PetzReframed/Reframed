@@ -113,7 +113,7 @@ def run(browser, origin, runtime, upload):
 
         start(page, poll, runtime, origin)
         native(page, SOUNDS)
-        travel(page, poll, tick, 'global66aacc', 0x3c90, 'Editor'); d = dialog(252)
+        travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Editor'); d = dialog(252)
         menu(d, 'Goto', 'Define Interactions'); d = dialog(267); wait(3)
         d.locator('[data-native-control-id="1267"]').click(); wait(4)
         o = state()['objects'][0]; (l, t), (r, _), (_, b) = o['points'][0], o['points'][1], o['points'][2]
@@ -183,7 +183,7 @@ def run(browser, origin, runtime, upload):
         native(page, SOUNDS)
         out['keptUpload'] = native(page, KEPT, 'C:\\Petz\\Resource\\Playscene Editor\\' + UPLOAD)
         assert out['keptUpload'] == len(Path(upload).read_bytes()), out
-        press(page, poll, tick, 'global66aacc', 0x3c90); poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
+        press(page, poll, tick, 'global66ab54', 0x3ca4); poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
         page.locator('[data-native-track-popup="true"] [data-native-submenu="Custom Scenes"]').click()
         poll("()=>document.querySelector('[data-native-submenu-panel=true]')!==null")
         page.locator(f'[data-native-submenu-panel] [role=menuitem]:text-is("{NAME}")').click()

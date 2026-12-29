@@ -69,7 +69,7 @@ def run(browser,origin,runtime):
   unlock_supported_toys(panel)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
-  current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Back Yard');wait(25)
+  current=native(page,AREA);travel(page,poll,tick,'global66ab54', 0x3ca4,'Back Yard');wait(25)
   assert state()['roster']==0 and state()['can'] and state()['can']['inArea'],state()
   clear_case()
   def case_row(name):
@@ -120,7 +120,7 @@ def run(browser,origin,runtime):
   # Empty-roster startup returns to the Adoption Center. Revisit through
   # the actual Go To command; the already restored room owners stay intact.
   current=native(page,AREA)
-  if current!='Back Yard':travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Back Yard')
+  if current!='Back Yard':travel(page,poll,tick,'global66ab54', 0x3ca4,'Back Yard')
   clear_case();wait(5);fresh=state();assert fresh['roster']==0
   for old in grown:
    restored=[s for s in fresh['seeds']if s['module']==old['module']and s['id']==old['id']and s['inArea']]

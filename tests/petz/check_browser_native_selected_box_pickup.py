@@ -63,7 +63,7 @@ def child(args):
     # Room, which puts the family away (the Nursery's HidePetz, 10002550), and takes the sow out there.
     e['start']=native(s.page,OBS);s.poll("()=>entryModule.applicationSession.snapshot().application.tick>=40")
     e['settled']=native(s.page,OBS);current=native(s.page,AREA);e['startArea']=current
-    if current!='Family Room':travel(s.page,s.poll,s.tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room')
+    if current!='Family Room':travel(s.page,s.poll,s.tick,'global66ab54', 0x3ca4,'Family Room')
     e['motherAdmission']=ready(s,NAME);s.rest();s.wait(20);e['initial']=ready_group(s,FAMILY);assert e['initial']['scene']=='Nursery'
     selected_pet=[p for p in e['initial']['logical']['pets'] if p['name']==NAME];assert len(selected_pet)==1
     pet_id=selected_pet[0]['id'];e['fixtureContract']={'petFile':str(PET),'petName':NAME,'familyMembers':FAMILY,'petId':pet_id}

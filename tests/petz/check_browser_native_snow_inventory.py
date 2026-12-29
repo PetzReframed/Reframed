@@ -122,7 +122,7 @@ def run(browser, origin, runtime, ground_drag=False, host_outfit=False):
         assert ('worker' if application_worker(page) else 'main') == runtime
         visits=[];observed_host=False
         for visit in range(2):
-            travel(page,poll,tick,'global66aacc' if visit==0 else 'global66ab54',0x3c90 if visit==0 else 0x3ca4,'Snow Scene')
+            travel(page,poll,tick,'global66ab54', 0x3ca4,'Snow Scene')
             state=native(page,STATE,True)
             print(json.dumps({'stage':'snow-entry','visit':visit,'state':state}),flush=True)
             validate(state)

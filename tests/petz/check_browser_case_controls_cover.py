@@ -49,7 +49,7 @@ def run(browser, origin, runtime, fps):
             page.mouse.move(t['left'] + x * t['sx'], t['top'] + y * t['sy'], steps=steps)
             wait(2)
 
-        travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+        travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
         wait(20)
         assert native(page, AREA) == 'Family Room'
         panel = open_toy_case(page)

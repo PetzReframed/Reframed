@@ -39,7 +39,7 @@ def run(browser,origin,runtime,out):
    page.screenshot(path=str(out/(value['cheats']['room']['id']+'-'+kind+'-'+mode+'.png')))
   def go(label):
    current=native(page,AREA)
-   if current!=label:travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,label)
+   if current!=label:travel(page,poll,tick,'global66ab54', 0x3ca4,label)
   def record(label,value):
    result['checks'].append({'label':label,**value});page.screenshot(path=str(out/(label+'.png')));save();print(runtime,label,flush=True)
   go('Back Yard');set_mode('time','day');wait_for(lambda v:v['night']==0 and v['backdrop']%2==0)

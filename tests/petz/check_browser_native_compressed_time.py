@@ -48,7 +48,7 @@ def run(browser,origin,runtime,out,clock):
                     return
                 page.wait_for_timeout(50)
             raise AssertionError('Area notice did not release its native modal/frame')
-        travel(page,poll,tick,'global66aacc',0x3c90,'AsianTemple')
+        travel(page,poll,tick,'global66ab54', 0x3ca4,'AsianTemple')
         acknowledge_area_notice()
         tokens=None;backdrops=None
         def settled(label,night,mode,deadline=None):

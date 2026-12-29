@@ -92,7 +92,7 @@ def run(browser,origin,runtime):
   unlock_supported_toys(panel)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
-  current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)
+  current=native(page,AREA);travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room');wait(25)
   assert state()['roster']==0
   before={}
   for index,name in enumerate(NAMES):
@@ -119,7 +119,7 @@ def run(browser,origin,runtime):
   page.screenshot(path=str(ROOT/f'local/propeller-plane-{runtime}-use.png'))
   page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=600);wait(20)
   if native(page,AREA)!='Family Room':
-   current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)
+   current=native(page,AREA);travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room');wait(25)
   restored={}
   for index,name in enumerate(NAMES):
    filename=name+'.toy';r=toy(filename);previous=before[name];restored[name]=r

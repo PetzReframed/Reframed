@@ -17,7 +17,7 @@ def run(browser, origin, runtime):
   page,errors,poll=session(context)
   start(page,poll,runtime,origin)
   tick=lambda:page.evaluate(SNAPSHOT)['tick']
-  travel(page,poll,tick,'global66aacc',0x3c90,'Editor')
+  travel(page,poll,tick,'global66ab54', 0x3ca4,'Editor')
   def dialog(n):
    locator=page.locator(f'[data-native-dialog-id="{n}"]');locator.wait_for(state='visible',timeout=120000);return locator
   def menu(d,top,row):

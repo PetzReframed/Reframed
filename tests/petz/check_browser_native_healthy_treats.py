@@ -110,7 +110,7 @@ def run(browser,origin,runtime):
    poll("()=>entryModule.applicationSession.snapshot().phase==='playing'")
   start_game()
   assert ('worker'if application_worker(page)else'main')==runtime
-  if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
+  if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
   admit();print(json.dumps({'stage':'ready','runtime':runtime,'tick':tick()}),flush=True)
   panel=open_toy_case(page)
   busy="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
@@ -207,7 +207,7 @@ def run(browser,origin,runtime):
   page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
   start_game()
   print(json.dumps({'stage':'restarted','runtime':runtime}),flush=True)
-  if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
+  if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
   admit();restored=native(page,TABLE);assert restored==learned,{'learned':learned,'restored':restored}
   assert not errors,errors
   assert hashlib.sha256(source.read_bytes()).hexdigest()==digest

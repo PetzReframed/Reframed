@@ -49,7 +49,7 @@ def run(browser,origin,runtime,out,fixture):
         assert ('worker' if application_worker(page) else 'main')==runtime
         def open_list(kind):
             before=native(page,CATALOG);current=before['current']
-            press(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4)
+            press(page,poll,tick,'global66ab54', 0x3ca4)
             poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
             assert before['height']==600 and before['physical']==[1024,768] and before['desktop']==[1024,768],before
             popup=page.evaluate(ROWS);command=str(0x2cea if kind=='home' else 0x2ede)

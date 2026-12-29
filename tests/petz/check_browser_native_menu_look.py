@@ -204,7 +204,7 @@ def run(browser, origin, runtime, prefix, capture_only=False):
             arrive(page, poll, tick, destination)
 
         pngs = {}
-        if native(page, AREA) != 'Family Room': go_to('global66aacc', 0x3c90, 'Family Room')
+        if native(page, AREA) != 'Family Room': go_to('global66ab54', 0x3ca4, 'Family Room')
         # 1. The Case's Pick A Pet popup.
         slot = native(page, CASE_SLOT); assert slot >= 0
         press(page, poll, tick, 'global66ab54', 0x3c74 + slot * 16)

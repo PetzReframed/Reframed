@@ -97,7 +97,7 @@ def run(browser, origin, runtime, out, gem='Ruby'):
         for name in ('DoubloonA', 'DoubloonB', 'DoubloonC'):
             native(page, '(R,C,G,name)=>R.owners.world.forceNativeSouthSeasThemedToy=name', name)
             if name == 'DoubloonA':
-                travel(page, poll, tick, 'global66aacc', 0x3c90, 'South Seas')
+                travel(page, poll, tick, 'global66ab54', 0x3ca4, 'South Seas')
             else:
                 travel(page, poll, tick, 'global66ab54', 0x3ca4, 'South Seas')
             first = tick()

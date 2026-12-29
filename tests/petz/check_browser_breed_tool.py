@@ -57,7 +57,7 @@ def run(a):
   s=soak.Session(browser,f'http://127.0.0.1:{server.server_port}',a.runtime,[p.name for p in files],print);page=s.page
   assert bool(application_worker(page))==(a.runtime=='worker')
   current=native(page,AREA)
-  if current!='Family Room':travel(page,s.poll,s.tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room')
+  if current!='Family Room':travel(page,s.poll,s.tick,'global66ab54', 0x3ca4,'Family Room')
   # One parent comes out; the other stays in the Case for the whole check.
   s.admit_all(1);s.rest();s.wait(20)
   cheats=lambda:native(page,'R=>R.cheatOptions.snapshot()')

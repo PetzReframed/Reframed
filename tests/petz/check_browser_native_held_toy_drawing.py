@@ -145,7 +145,7 @@ def run(browser, origin, runtime, natural, carry):
         for scene, toys in SCENES.items():
             current = native(page, AREA)
             if current != scene:
-                travel(page, poll, tick, 'global66aacc' if current == 'Adoption Center' else 'global66ab54', 0x3c90 if current == 'Adoption Center' else 0x3ca4, scene); ticks(25)
+                travel(page, poll, tick, 'global66ab54', 0x3ca4, scene); ticks(25)
             cat_here(); rows = result['scenes'][scene] = {}
             for name in (ROUND_TRIP if scene == 'Family Room' else []):
                 token = acquire(name); view = state(name); cl, ct, cr, cb = view['case']

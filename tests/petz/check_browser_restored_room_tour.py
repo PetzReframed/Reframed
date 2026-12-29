@@ -395,7 +395,7 @@ def check_restored_room_tour(page, pet_name, pet_id, errors, poll, tick, worker=
             initial = check()
             current = native(page, AREA)
             print('Restored tour',current,'->',destination,'(worker)' if worker else '(main)',flush=True)
-            button = ('global66aacc', 0x3c90) if current == 'Adoption Center' else ('global66ab54', 0x3ca4)
+            button = ('global66ab54', 0x3ca4)
             popup = page.locator('[data-native-track-popup=true]')
             for attempt in range(8):
                 rect, camera = native(page, """(R,C,G,[actor,offset])=>{

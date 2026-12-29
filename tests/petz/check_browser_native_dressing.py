@@ -182,7 +182,7 @@ def run(browser, origin, runtime, screenshot=None, flat_name=None, more_name=Non
                 page.wait_for_timeout(100)
             poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
             if native(page, AREA) != 'Family Room':
-                travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+                travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
             admissions, until = 0, time.monotonic() + 300
             while True:
                 pets = native(page, PET if pet == CAT_FILE else pet_reader('(a.execution.field3694&65535)>=3000&&(a.execution.field3694&65535)<4000'))

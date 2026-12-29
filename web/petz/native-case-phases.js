@@ -40,6 +40,7 @@ import {createNativeFamilyRoomToyPhases} from './native-family-room-toy-phases.j
 import {createNativeOberonInitialization} from './native-oberon-initialization.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {createNativeWarningMessage} from './native-warning-message.js';
+import {isNativeAdoptionAreaTable} from './native-download-area-construction.js';
 // Case Host history4e4e80..4e4fc2 and run4e2020..4e2083.
 // Input4e17a0 includes native inventory/button interaction. Reached platform
 // dialogs, download casts and manager command consumers remain explicit.
@@ -162,10 +163,14 @@ export function createNativeCasePhases(world,updateScenePhase){
     if(slots)slots.input(actor,0,0,false,false,true,redraw);
     heap.releaseStackStorage(raw);return;
    }
-   const mouse=shell(),x=mouse.field2f8,y=mouse.field2fc;
-   if(slots&&slots.input(actor,x,y,shell().flag2da&&!shell().flag2db,!shell().flag2da&&shell().flag2db,false,redraw)){s.flag43a8=1;sound(actor,s.field0,0x7c);}
+   const mouse=shell(),x=mouse.field2f8,y=mouse.field2fc,inAdoption=isNativeAdoptionAreaTable(world.global66a820?.field0);
+   if(slots){
+    if(inAdoption)slots.input(actor,0,0,false,false,true,redraw);
+    else if(slots.input(actor,x,y,shell().flag2da&&!shell().flag2db,!shell().flag2da&&shell().flag2db,false,redraw)){s.flag43a8=1;sound(actor,s.field0,0x7c);}
+   }
    if(shell().flag2da&&!shell().flag2db){
     for(let i=0;i<10;i++){
+     if(inAdoption&&(i===0||i===1))continue;
      if(byte(0x3e30+i)&&inside(x,y,rect(0x3c74+i*16))){shell().field514=10;write(0x3d14+i*4,(read(0x3d14+i*4)+1)|0);write(0x3d3c+i*4,(read(0x3d3c+i*4)+1)|0);dirty(i);}
      else if(read(0x3d14+i*4)===1){write(0x3d14+i*4,0);if(byte(0x3d64+i))put(0x3d64+i,0);else{write(0x3d3c+i*4,(read(0x3d3c+i*4)-1)|0);dirty(i);}}
     }
@@ -178,6 +183,7 @@ export function createNativeCasePhases(world,updateScenePhase){
     write(0x3d14+i*4,0);
     if(i===0||i===1){
      const scene=world.global66a820;
+     if(isNativeAdoptionAreaTable(scene?.field0))continue;
      // Port addition: the Nursery's Case buttons open Pick A Pet as in every room, and the list there holds the
      // pets that keep a litter (native-case-pet-popup.js). The original answers with string 0x20b9 instead, "Only one
      // mother and her babies allowed in the Nursery at a time" (4e17a0 cases 0 and 1: _stricmp with "Nursery").

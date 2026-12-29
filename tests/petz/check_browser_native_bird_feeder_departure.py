@@ -43,7 +43,7 @@ def child(a):
     page,errors,poll,tick=activated_start(context,f'http://127.0.0.1:{server.server_port}',a.runtime)
     e['actualRuntime']='worker'if application_worker(page)else'main';assert e['actualRuntime']==a.runtime
     room=native(page,AREA)
-    if room!='Family Room':travel(page,poll,tick,'global66aacc'if room=='Adoption Center'else'global66ab54',0x3c90 if room=='Adoption Center'else 0x3ca4,'Family Room')
+    if room!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
     call=lambda method:native(page,CALL,{'method':method})
     wait=lambda n:poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+n)
     def move(x,y,steps=8):

@@ -271,7 +271,7 @@ def run(browser,origin,out):
   def tap(locator):locator.wait_for(state='visible');locator.scroll_into_view_if_needed();page.wait_for_timeout(80);r=locator.bounding_box();page.touchscreen.tap(r['x']+r['width']/2,r['y']+r['height']/2)
   def menu(top,item):tap(page.get_by_role('menubar').get_by_role('menuitem',name=top,exact=True));tap(page.get_by_role('menuitem',name=item,exact=True))
   result['startArea']=native(page,AREA);result['initial']=page.evaluate('entryModule.applicationSession.snapshot().application');page.screenshot(path=str(out/'boot.png'))
-  a=result['startArea'];point=native(page,BUTTON,['global66aacc' if a=='Adoption Center' else 'global66ab54',0x3c90 if a=='Adoption Center' else 0x3ca4,None]);page.touchscreen.tap(point['x'],point['y']);popup=page.locator('[data-native-track-popup=true]');popup.wait_for(state='visible',timeout=15000);tap(popup.get_by_role('menuitem',name='Family Room',exact=True));until=time.monotonic()+120
+  a=result['startArea'];point=native(page,BUTTON,['global66ab54', 0x3ca4,None]);page.touchscreen.tap(point['x'],point['y']);popup=page.locator('[data-native-track-popup=true]');popup.wait_for(state='visible',timeout=15000);tap(popup.get_by_role('menuitem',name='Family Room',exact=True));until=time.monotonic()+120
   while native(page,AREA)!='Family Room':
    assert time.monotonic()<until;page.wait_for_timeout(100)
   poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+20);result['area']=native(page,AREA);page.screenshot(path=str(out/'family-room.png'))

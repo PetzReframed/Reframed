@@ -80,7 +80,7 @@ def run(browser, origin, runtime):
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         assert ('worker' if application_worker(page) else 'main') == runtime
         current = native(page, AREA)
-        travel(page, poll, tick, 'global66aacc' if current == 'Adoption Center' else 'global66ab54', 0x3c90 if current == 'Adoption Center' else 0x3ca4, 'Haunted Mansion')
+        travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Haunted Mansion')
         ticks(25)
         before = box(); placed = [b for b in before['boxes'] if b['inArea']]
         assert len(placed) == 1, before

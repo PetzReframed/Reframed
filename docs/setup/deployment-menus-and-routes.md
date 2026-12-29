@@ -285,6 +285,7 @@ for inspecting a runtime-generated option.
 | Options > General Options: Language | `menu.options.general_options.language` | — |
 | Options > Keybind Options... | `menu.options.keybind_options` | `command.61206` |
 | Petz Photo dialog: Toyz, Transparent, Gallery | `photo.toys`, `photo.transparent`, `photo.gallery` | — |
+| Adoption Pledge dialog: Go to destination room drop-down | `adoption.destination` | Also respects `goto` and per-room `goto.*` keys. |
 | Options > General Options: FPS / TPS overlay switch | `menu.options.general_options.fps_overlay` | — |
 | Options > General Options > Gameplay > Widescreen playrooms | `menu.options.general_options.widescreen_playrooms` | — |
 | General Options > Backup reminders | `menu.options.general_options.backup_reminders` | Hiding this control also suppresses the reminder popup. |

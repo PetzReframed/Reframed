@@ -131,7 +131,7 @@ def run(browser,origin,runtime,out,served):
         assert panel.locator('[role=alert]').inner_text()==''
         panel.get_by_role('button',name='Close window',exact=True).click()
         current=native(page,AREA)
-        travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,'Back Yard')
+        travel(page,poll,tick,'global66ab54', 0x3ca4,'Back Yard')
         admit_native_case_pet_out(page,poll);wait(20);assert state()['roster']==1
         # Measure the populated room before acquisition can leave delayed shake history.
         baseline=phase('baseline',200,60)

@@ -100,7 +100,7 @@ def run(browser, origin, runtime, label):
         def move(x, y, steps=8):
             t = state()['transform']; page.mouse.move(t['left'] + x * t['sx'], t['top'] + y * t['sy'], steps=steps); wait(2)
 
-        if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room'); wait(25)
+        if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room'); wait(25)
         assert native(page, MAKE, [[n, *DROPS[n]] for n in BALLOONS]) == 3; wait(20)
         move(900, 120); wait(40)
         captured = native(page, CAPTURE, ['Toyz/' + n for n in BALLOONS])

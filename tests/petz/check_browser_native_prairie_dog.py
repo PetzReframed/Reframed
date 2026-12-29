@@ -118,7 +118,7 @@ def run(browser,origin,args):
     if tick()-begin>max_ticks:break
     page.wait_for_timeout(50)
    raise AssertionError({'waiting':label,'last':state})
-  if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
+  if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
   _,admission,_=admit_native_case_pet_out(page,poll)
   travel(page,poll,tick,'global66ab54',0x3ca4,'Wild West')
   pets=native(page,PET);assert len(pets)==1 and pets[0]['inCurrentArea'],pets
@@ -226,7 +226,7 @@ def run(browser,origin,args):
    fresh_saved=native(page,READ_GAME_SAVED);assert fresh_saved['statistics']==expected,(fresh_saved,expected)
    # The saved current room is Wild West, so relaunch resumes there rather than in the Adoption Center.
    relaunched=native(page,AREA);fresh_start=relaunched
-   if relaunched!='Family Room':travel(page,poll,tick,'global66aacc' if relaunched=='Adoption Center' else 'global66ab54',0x3c90 if relaunched=='Adoption Center' else 0x3ca4,'Family Room')
+   if relaunched!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
    _,fresh_admission,_=admit_native_case_pet_out(page,poll)
    travel(page,poll,tick,'global66ab54',0x3ca4,'Wild West')
    fresh=native(page,OUTCOME_STATE,module);fresh_rows=reward_rows(page,reward['path'],reward['selector']);fresh_case=native(page,CASE)

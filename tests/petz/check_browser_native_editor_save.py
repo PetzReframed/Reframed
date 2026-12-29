@@ -78,7 +78,7 @@ def start(page,poll,runtime,origin):
 def find_again(page,poll,saved):
  """Go To > Custom Scenes lists the playscene; in the Editor the startup catalog holds it and its bytes are exact."""
  tick=lambda:page.evaluate(SNAPSHOT)['tick']
- press(page,poll,tick,'global66aacc',0x3c90);poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
+ press(page,poll,tick,'global66ab54', 0x3ca4);poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
  page.locator('[data-native-track-popup="true"] [data-native-submenu="Custom Scenes"]').click()
  poll("()=>document.querySelector('[data-native-submenu-panel=true]')!==null")
  custom=page.evaluate("()=>[...document.querySelectorAll('[data-native-submenu-panel] [role=menuitem]')].map(e=>({text:e.textContent,disabled:e.disabled}))")
@@ -103,7 +103,7 @@ def run(browser,origin,runtime):
    d.get_by_role('menuitem',name=top,exact=True).click();d.locator('[role=menu] button',has_text=row).first.click()
   start(page,poll,runtime,origin)
   out['storedBefore']=page.evaluate(STORE,['list',None]);assert out['storedBefore']==[],out
-  out['entry']=travel(page,poll,tick,'global66aacc',0x3c90,'Editor');out['customScenesBefore']=[r for r in out['entry']['rows'] if r['text']=='Custom Scenes']
+  out['entry']=travel(page,poll,tick,'global66ab54', 0x3ca4,'Editor');out['customScenesBefore']=[r for r in out['entry']['rows'] if r['text']=='Custom Scenes']
   d=dialog(252);out['initial']=native(page,EDITOR);assert out['initial']['page']==0 and out['initial']['name']=='',out
   menu(d,'Advanced','Advanced Options On');poll("()=>document.querySelector('[data-native-dialog-id=\"252\"] [role=menu]')===null")
   out['advanced']=native(page,EDITOR)['advanced'];assert out['advanced']==1,out

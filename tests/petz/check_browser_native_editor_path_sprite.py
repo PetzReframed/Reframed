@@ -95,7 +95,7 @@ def run(browser, origin, runtime, files):
             explorer_choose(page, poll, paths); wait(6)
 
         start(page, poll, runtime, origin)
-        travel(page, poll, tick, 'global66aacc', 0x3c90, 'Editor'); d = dialog(252)
+        travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Editor'); d = dialog(252)
         menu(d, 'Goto', 'Define Paths'); d = dialog(266); wait(3)
         d.locator('[data-native-control-id="1260"]').click(); wait(4)
         popup('Load Bitmap...'); choose([files['a'], files['b']])
@@ -110,7 +110,7 @@ def run(browser, origin, runtime, files):
         alert = page.get_by_role('alertdialog'); alert.wait_for(state='visible', timeout=120000)
         alert.get_by_role('button', name='OK').click(); alert.wait_for(state='detached', timeout=60000)
         page.close(); page, errors, poll = session(context); start(page, poll, runtime, origin); offset.clear()
-        press(page, poll, tick, 'global66aacc', 0x3c90); poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
+        press(page, poll, tick, 'global66ab54', 0x3ca4); poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
         page.locator('[data-native-track-popup="true"] [data-native-submenu="Custom Scenes"]').click()
         poll("()=>document.querySelector('[data-native-submenu-panel=true]')!==null")
         page.locator(f'[data-native-submenu-panel] [role=menuitem]:text-is("{NAME}")').click()

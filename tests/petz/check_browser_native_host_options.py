@@ -77,7 +77,7 @@ def run(browser, origin, runtime, out):
         save('preferences',policy=native(page,POLICY))
         for room,has_about in [('Wild West',True),('Fantasy Castle',False),('AsianTemple',False),('Haunted Mansion',False)]:
             current=native(page,AREA)
-            travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,room)
+            travel(page,poll,tick,'global66ab54', 0x3ca4,room)
             notice=page.get_by_role('alertdialog')
             if notice.count():
                 text=notice.inner_text();assert 'to play the mini-game.' in text,text

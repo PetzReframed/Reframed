@@ -55,7 +55,7 @@ def run(browser, origin, runtime, out, measure, names):
         current = native(page, AREA); result['startArea'] = current
         if current != 'Family Room':
             adoption = current == 'Adoption Center'
-            travel(page, poll, tick, 'global66aacc' if adoption else 'global66ab54', 0x3c90 if adoption else 0x3ca4, 'Family Room'); wait(25)
+            travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room'); wait(25)
         panel = open_toy_case(page)
         busy = "()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
         poll(busy); unlock_supported_toys(panel); poll(busy)
