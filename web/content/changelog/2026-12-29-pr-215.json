@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Fixed Petz 2D Toyz (from the built-in catalog and uploaded .toy files) and 3D digging-mound props failing to load or draw in Image Maker, and added custom .bmp texture override support under Hex options for textured 3D Petz Toyz."
+    }
+  ]
+}
