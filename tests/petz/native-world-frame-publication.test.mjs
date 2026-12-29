@@ -119,7 +119,7 @@ test('animated room backgrounds redraw and publish without dirty actors and upda
  assert.equal(f.memory.stackDiagnostics().frames,0);
 });
 
-test('weather changes restore the room once and shade restored pixels before foreground drawing',()=>{
+test('weather changes restore the room once and shade composed pixels after foreground drawing and Case controls',()=>{
  const f=fixture();
  f.renderer.record.field8=f.buffer;
  let changed=true;
@@ -129,9 +129,10 @@ test('weather changes restore the room once and shade restored pixels before for
   return ()=>f.log.push(['weather']);
  }};
  f.world.nativeBackyardAnts={dirty(){},beginDraw(){f.log.push(['ants']);}};
+ f.world.nativeCaseControls={composing(){f.log.push(['composing']);},composed(){f.log.push(['composed']);}};
  f.api.publish(f.renderer.raw,f.vector);
- const order=f.log.map(row=>row[0]).filter(name=>['copy','weather','ants','blit'].includes(name));
- assert.deepEqual(order,['copy','weather','ants','blit']);
+ const order=f.log.map(row=>row[0]).filter(name=>['copy','composing','ants','composed','weather','blit'].includes(name));
+ assert.deepEqual(order,['copy','composing','ants','composed','weather','blit']);
  f.log.length=0;changed=false;
  f.api.publish(f.renderer.raw,f.vector);
  assert.deepEqual(f.log.map(row=>row[0]),['screen']);

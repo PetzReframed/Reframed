@@ -279,7 +279,6 @@ export function createNativeWorldFramePublication(world) {
     }
     return false;
   }
-  let backdropGeneration = 0, lastBackdrop = null;
   const cachedActors = [], cachedSpans = [];
   function publish(renderer, vector) {
     const memory = nativeRuntimeMemoryFor(renderer); if (!memory) fail('renderer storage');
@@ -460,9 +459,8 @@ export function createNativeWorldFramePublication(world) {
       }
       const shadeWeather=world.nativeRareWeather?.beginDraw(state.fieldc,()=>{state.flag11=1;},rectangle(shell(),0x2ac));
       world.updateWideRoomAnimation?.(rect=>{add(current,rect);add(background,rect);},
-        (state.fieldb8>>>0)===0x3f800000?state.fieldc:null,shadeWeather);
+        (state.fieldb8>>>0)===0x3f800000?state.fieldc:null);
       if (count(current) !== 0 && !nil(state.field8)) {
-        backdropGeneration++;
         for (let i = 0; i < count(background); i++) {
           const rect = at(background, i);
           if (!nil(state.field4) && state.flagb4 === 0)
@@ -478,7 +476,6 @@ export function createNativeWorldFramePublication(world) {
           }
         }
       }
-      if (state.field8 !== lastBackdrop) { lastBackdrop = state.field8; backdropGeneration++; }
       if (state.flag11 !== 0) {
         state.flag11 = 0;
         clear(pending); add(pending, rectangle(shell(), 0x2ac));
@@ -517,17 +514,13 @@ export function createNativeWorldFramePublication(world) {
       world.nativeBackyardAnts?.dirty(rect=>{add(pending,rect);add(background,rect);});
       world.nativeSandstorm?.dirty(rect=>{add(pending,rect);add(background,rect);});
       if (count(pending) !== 0) {
-        const hasCopyBackdrop = world.copyNativeFramePublicationBuffer === undefined && typeof shadeWeather?.copyBackdrop === 'function';
         for (let i = 0; i < count(background); i++) {
           const rect = at(background, i);
-          if (!nil(state.field8) && state.flagb4 === 0) {
-            if (hasCopyBackdrop && shadeWeather.copyBackdrop(state.field8, state.fieldc, rect, backdropGeneration)) continue;
+          if (!nil(state.field8) && state.flagb4 === 0)
             call('copyNativeFramePublicationBuffer', renderer, state.fieldc, rect); //48e230
-          }
           else if (!nil(state.field4) && state.flagb4 === 0)
             call('drawNativeFramePublicationBackground', renderer, state.fieldc, rect);
           else virtual(state.fieldc, 0x18, rect, state.fieldb0);
-          shadeWeather?.(rect);
         }
         // Port addition: the part of each of the Case's port controls that this frame shows (browser-case-controls.js).
         const caseControls = world.nativeCaseControls;
@@ -548,7 +541,7 @@ export function createNativeWorldFramePublication(world) {
           const actor = readVectorEntry(i), span = spanFor(i, actor);
           if (span ? span.bytes[0x136] === 0 : getActorRecord(actor).flag136 === 0) {
             ants?.beforeActor(actor); tumbleweeds?.beforeActor(actor);
-            call('drawNativeFramePublicationActor', renderer, actor, state.fieldc, pending, shadeWeather);
+            call('drawNativeFramePublicationActor', renderer, actor, state.fieldc, pending);
             loadVector();
           }
         }
@@ -556,6 +549,19 @@ export function createNativeWorldFramePublication(world) {
         // Port addition (Fast weather): the AfterDraw each parked weather particle missed here.
         world.nativeWeatherDormancy?.afterDraw();
         caseControls?.composed(state.fieldc);
+        if (shadeWeather) {
+          const nPending = count(pending), weatherRects = new Array(nPending);
+          for (let i = 0; i < nPending; i++) {
+            const r = at(pending, i);
+            weatherRects[i] = { field0: r.field0, field4: r.field4, field8: r.field8, fieldc: r.fieldc };
+          }
+          if (typeof shadeWeather.captureUnshaded === 'function')
+            shadeWeather.captureUnshaded(weatherRects, (state.fieldb8 >>> 0) === 0x3f800000 ? world.nativeFrameMotion : null);
+          else if ((state.fieldb8 >>> 0) !== 0x3f800000)
+            world.nativeFrameMotion?.weather?.(state.fieldc, null);
+          if (typeof shadeWeather.shadeRects === 'function') shadeWeather.shadeRects(weatherRects);
+          else for (let i = 0; i < nPending; i++) shadeWeather(weatherRects[i]);
+        }
         if ((state.fieldb8 >>> 0) !== 0x3f800000 || !equalOrUnordered(float(state.fieldb8), float(world.global6443bc))) {
           if (nil(shell()) || shell().flag2b === 0) {
             world.global6443bc = state.fieldb8;
