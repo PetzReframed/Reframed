@@ -102,7 +102,7 @@ fieldset input[type=checkbox], fieldset input[type=radio], .export input[type=ra
 .paired-hint { font-size: 12px; color: #39382f; }
 #paired-duplicate { justify-self: start; min-width: 0; min-height: 28px; padding: 4px 10px; font-size: 12px; }
 .trim-row { display: flex; align-items: center; gap: 5px; min-width: 0; flex-wrap: wrap; }
-.trim-row input[type=number] { width: 58px; padding: 3px 4px; background: white; border: 1px solid #7f9db9; font: inherit; color: inherit; box-sizing: border-box; }
+.trim-row input[type=number] { width: 58px; height: 28px; padding: 3px 4px; background: white; border: 1px solid #7f9db9; font: inherit; font-size: 13px; color: inherit; box-sizing: border-box; }
 .trim-row span { font-size: 12px; color: #39382f; }
 #bg-status:empty { display: none; }
 .slider-grid { display: grid; grid-template-columns: 52px minmax(0,1fr) 44px; gap: 6px 8px; align-items: center; margin-top: 6px; }
@@ -123,7 +123,7 @@ fieldset input[type=checkbox], fieldset input[type=radio], .export input[type=ra
 .chain-settings-body { display: grid; gap: 7px; margin-top: 7px; }
 .chain-pair-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 label.chain-inline-field { display: grid !important; gap: 3px; font-size: 12px; color: #39382f; align-items: stretch; }
-.chain-inline-field input[type=number] { width: 100%; min-width: 0; padding: 4px; background: white; border: 1px solid #7f9db9; font: inherit; color: #111; box-sizing: border-box; }
+.chain-inline-field input[type=number], .chain-inline-field select { width: 100%; min-width: 0; height: 28px; padding: 3px 4px; background: white; border: 1px solid #7f9db9; font: inherit; font-size: 13px; color: #111; box-sizing: border-box; }
 .chain-flow-group { display: grid; gap: 6px; padding-top: 4px; border-top: 1px solid #dedad0; }
 .chain-flow-group .angle-group-title { margin-top: 2px; }
 .cut-frames-body { display: grid; gap: 6px; margin-top: 7px; }
@@ -144,7 +144,7 @@ label.chain-inline-field { display: grid !important; gap: 3px; font-size: 12px; 
 #pose-json-status { font-size: 12px; color: #39382f; overflow-wrap: anywhere; }
 #reset-angles { margin-top: 8px; min-height: 28px; padding: 4px 10px; font-size: 12px; }
 #reset-body { justify-self: start; }
-fieldset select, fieldset input[type=search], fieldset input[type=text], .drawer select, .drawer input[type=number], .cloth-filters select, .cloth-filters input[type=search] { width: 100%; min-width: 0; padding: 4px; background: white; border: 1px solid #7f9db9; font: inherit; color: inherit; box-sizing: border-box; }
+fieldset select, fieldset input[type=search], fieldset input[type=text], .drawer select, .drawer input[type=number], .cloth-filters select, .cloth-filters input[type=search] { width: 100%; min-width: 0; height: 28px; padding: 3px 4px; background: white; border: 1px solid #7f9db9; font: inherit; font-size: 13px; color: inherit; box-sizing: border-box; }
 fieldset input[type=color], .drawer input[type=color] { width: 34px; height: 26px; padding: 1px; cursor: pointer; flex-shrink: 0; border: 1px solid #7f9db9; background: #fff; }
 fieldset input[type=range] { width: 100%; margin: 0; accent-color: #0758dc; }
 .drawer { font-size: 13px; background: #f6f5ec; border: 1px solid #b8b4a3; border-radius: 4px; box-shadow: 0 1px white; margin-top: 10px; }
@@ -153,22 +153,24 @@ fieldset input[type=range] { width: 100%; margin: 0; accent-color: #0758dc; }
 .drawer[open] summary { margin: 0 -10px 10px; border-bottom: 1px solid #b8b4a3; }
 .drawer summary span { font-weight: normal; margin-left: 6px; color: #39382f; }
 .drawer-body { display: grid; gap: 8px; }
+.drawer-body .cloth-upload-row, .coat-palette-block .cloth-upload-row { margin-bottom: 0; }
 .check-row { display: inline-flex; align-items: center; gap: 6px; }
-#hex .file { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; margin-bottom: 6px; }
-#hex .file span, #notice, #status, #bg-image-status, #bg-status, #catalog-status, #cloth-status, #connected-toy-upload-status, #toy-palette-status, #clothes-catalog-status { overflow-wrap: anywhere; }
-#hex .file span { max-height: 5.8em; overflow: auto; }
-#hex .file .button { min-width: 84px; min-height: 28px; padding: 4px 10px; font-size: 12px; white-space: nowrap; }
+.hex-item-palette { display: grid; gap: 8px; }
+.hex-upload-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center; }
+#hex .file { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+#hex .file span, .hex-upload-row span, #notice, #status, #bg-image-status, #bg-status, #catalog-status, #cloth-status, #connected-toy-upload-status, #toy-palette-status, #clothes-catalog-status { overflow-wrap: anywhere; }
+#hex .file span, .hex-upload-row span { max-height: 5.8em; overflow: auto; color: #49483c; font-size: 12px; }
+#hex .file .button, .hex-upload-row .button { min-width: 96px; min-height: 28px; padding: 4px 10px; font-size: 12px; white-space: nowrap; }
 #hex .file button { min-width: 28px; min-height: 28px; padding: 2px; font-size: 16px; }
-.texture-chips { display: flex; flex-wrap: wrap; gap: 4px; max-height: 84px; overflow-y: auto; margin: 2px 0 6px; }
+.texture-chips { display: flex; flex-wrap: wrap; gap: 4px; max-height: 84px; overflow-y: auto; }
 .texture-chip { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; padding: 1px 5px; border: 1px solid #6b91c9; border-radius: 3px; background: #e8f1fd; color: #00358f; font-size: 11px; }
 .texture-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 170px; }
 .texture-chip button { min-width: 18px; min-height: 18px; padding: 0 2px; border: 0; box-shadow: none; background: transparent; color: #00358f; font-size: 13px; line-height: 1; }
 .texture-chip button:hover:enabled { box-shadow: none; color: #91250e; }
-.hex-subnote { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; font-size: 11px; color: #39382f; margin: 4px 0 !important; }
-#hex > label { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.hex-subnote { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; font-size: 11px; color: #39382f; margin: 0 !important; }
 .drawer input[type=checkbox] { margin: 0; accent-color: #29960c; }
-#hex p { color: #49483c; margin: 8px 0; }
-#reset-hex { margin-top: 10px; }
+#hex p { color: #49483c; font-size: 12px; }
+#reset-hex { justify-self: start; }
 .worn-clothes-bar { display: grid; gap: 6px; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid #d9d5c5; }
 .worn-clothes-bar > .link-button { justify-self: end; }
 .worn-chips { display: grid; gap: 5px; }
@@ -253,7 +255,7 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 
   #drop.compact #filename { min-height: 34px; padding: 5px 12px; }
   .pose-json-actions button, .pose-json-actions .button,
   .placement .row button, #paired-duplicate, #reset-angles { min-height: 36px; padding: 6px 10px; font-size: 13px; }
-  .cloth-upload-row .button, #hex .file .button, .bg-image-row .button { min-height: 34px; padding: 6px 12px; font-size: 13px; }
+  .cloth-upload-row .button, #hex .file .button, .hex-upload-row .button, .bg-image-row .button { min-height: 34px; padding: 6px 12px; font-size: 13px; }
   #hex .file button, .bg-image-row button { min-width: 34px; min-height: 34px; }
   .pet-bar-actions button:not(.link-button), .chain-step-actions button:not(.link-button) { min-width: 32px; min-height: 32px; padding: 4px 8px; }
   .cut-actions-row button:not(.link-button), .connected-toy-recommend button, #chain-add-step { min-height: 34px; padding: 5px 10px; font-size: 12px; }
@@ -267,10 +269,10 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 
   #download { min-height: 38px; }
   fieldset label:not(.button), .export label:not(.button), .drawer .check-row, #hex > label { min-height: 32px; }
   label.chain-inline-field { min-height: 0; }
-  fieldset select, fieldset input[type=search], fieldset input[type=text], .trim-row input[type=number], .chain-inline-field input[type=number],
-  .drawer select, .drawer input[type=number], .cloth-filters select, .cloth-filters input[type=search] { min-height: 34px; padding: 5px 8px; font-size: 16px; }
+  fieldset select, fieldset input[type=search], fieldset input[type=text], .trim-row input[type=number], .chain-inline-field input[type=number], .chain-inline-field select,
+  .drawer select, .drawer input[type=number], .cloth-filters select, .cloth-filters input[type=search] { height: 34px; min-height: 34px; padding: 5px 8px; font-size: 16px; }
   .trim-row input[type=number] { width: 68px; }
-  .worn-item-palettes select { min-height: 32px; padding: 4px 6px; font-size: 16px; }
+  .worn-item-palettes select { height: 32px; min-height: 32px; padding: 4px 6px; font-size: 16px; }
   fieldset input[type=color], .drawer input[type=color] { width: 38px; height: 34px; }
   fieldset input[type=range], #frame-scrubber { min-height: 28px; }
 }

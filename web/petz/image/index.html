@@ -206,53 +206,53 @@
           </div>
         </details>
 
-        <details id="item-palette" class="drawer" hidden>
-          <summary><span id="item-palette-title">Item palette</span> <span id="item-palette-scope">Default</span></summary>
-          <div class="drawer-body">
-            <div class="cloth-upload-row">
-              <label class="button">Add palette…<input id="toy-palette-upload" type="file" accept=".bmp" multiple></label>
-              <span id="toy-palette-status">256-color BMP</span>
-            </div>
-            <div class="field-row">
-              <label for="toy-palette-select">Palette</label>
-              <select id="toy-palette-select">
-                <option value="" selected>Default</option>
-              </select>
-            </div>
-            <div id="toy-addballz-row" class="field-row" hidden>
-              <label for="toy-addballz-select">Addballz</label>
-              <select id="toy-addballz-select">
-                <option value=":same" selected>Same as Ballz</option>
-                <option value="">Default</option>
-              </select>
-            </div>
-          </div>
-        </details>
-
         <details id="hex" class="drawer">
           <summary>Hex options <span id="hex-scope">Breed, palette &amp; textures</span></summary>
-          <div id="hex-breed-row" class="file">
-            <label class="button">Breed…<input id="breed" type="file" accept=".cat,.dog,.bunny,.pig"></label>
-            <span>.cat, .dog, .bunny or .pig</span>
-            <button type="button" aria-label="Remove breed" hidden>×</button>
+          <div class="drawer-body">
+            <div id="hex-breed-row" class="file">
+              <label class="button">Breed…<input id="breed" type="file" accept=".cat,.dog,.bunny,.pig"></label>
+              <span>.cat, .dog, .bunny or .pig</span>
+              <button type="button" aria-label="Remove breed" hidden>×</button>
+            </div>
+            <div id="hex-palette-row" class="file">
+              <label class="button">Palette…<input id="palette" type="file" accept=".bmp"></label>
+              <span>256-color BMP</span>
+              <button type="button" aria-label="Remove palette" hidden>×</button>
+            </div>
+            <div id="item-palette" class="hex-item-palette" hidden>
+              <div class="hex-upload-row">
+                <label class="button">Add palette…<input id="toy-palette-upload" type="file" accept=".bmp" multiple></label>
+                <span id="toy-palette-status">256-color BMP</span>
+              </div>
+              <div class="field-row">
+                <label for="toy-palette-select">Palette</label>
+                <select id="toy-palette-select">
+                  <option value="" selected>Default</option>
+                </select>
+              </div>
+              <div id="toy-addballz-row" class="field-row" hidden>
+                <label for="toy-addballz-select">Addballz</label>
+                <select id="toy-addballz-select">
+                  <option value=":same" selected>Same as Ballz</option>
+                  <option value="">Default</option>
+                </select>
+              </div>
+            </div>
+            <div id="hex-textures-row" class="file">
+              <label class="button">Textures…<input id="textures" type="file" accept=".bmp" multiple></label>
+              <span>One or more BMP files</span>
+              <button type="button" aria-label="Remove textures" hidden>×</button>
+            </div>
+            <div id="texture-chips" class="texture-chips" hidden></div>
+            <p id="session-textures-note" class="hex-subnote" hidden></p>
+            <p id="hex-texture-names" class="hex-subnote" hidden></p>
+            <p id="hex-textures-help">To replace a texture, choose BMP files matching the names in [Texture List].</p>
+            <label id="hex-irises-row" class="check-row"><input type="checkbox" id="irises"> Use iris textures</label>
+            <label id="hex-transparent-row" class="check-row"><input type="checkbox" id="transparent"> Make color 253 transparent</label>
+            <div id="hex-reset-row" class="row">
+              <button type="button" id="reset-hex" disabled>Reset hex options</button>
+            </div>
           </div>
-          <div id="hex-palette-row" class="file">
-            <label class="button">Palette…<input id="palette" type="file" accept=".bmp"></label>
-            <span>256-color BMP</span>
-            <button type="button" aria-label="Remove palette" hidden>×</button>
-          </div>
-          <div id="hex-textures-row" class="file">
-            <label class="button">Textures…<input id="textures" type="file" accept=".bmp" multiple></label>
-            <span>One or more BMP files</span>
-            <button type="button" aria-label="Remove textures" hidden>×</button>
-          </div>
-          <div id="texture-chips" class="texture-chips" hidden></div>
-          <p id="session-textures-note" class="hex-subnote" hidden></p>
-          <p id="hex-texture-names" class="hex-subnote" hidden></p>
-          <p>To replace a texture, choose BMP files matching the names in [Texture List].</p>
-          <label id="hex-irises-row"><input type="checkbox" id="irises"> Use iris textures</label>
-          <label id="hex-transparent-row"><input type="checkbox" id="transparent"> Make color 253 transparent</label>
-          <button type="button" id="reset-hex" disabled>Reset hex options</button>
         </details>
 
         <fieldset id="animation" disabled>
