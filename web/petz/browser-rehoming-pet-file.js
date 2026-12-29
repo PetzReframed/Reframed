@@ -42,8 +42,31 @@ function lnz(r,data,label,state){
  const start=r.position,end=data.subarray(start,start+MAX_LNZ+1).indexOf(0);if(end<0)fail(`${label} LnZ is unterminated or too long`);
  if(!state.ownPet)for(let i=start;i<start+end;i++){const c=data[i];if(!(c>=0x20&&c<0x7f||c===9||c===10||c===13))fail(`${label} LnZ has characters the game does not write`);}
  r.position=start+end+1;r.marker(LNZ_END,label+' LnZ end');
+ return[start,end];
 }
-function aggregate(r,data,state){lnz(r,data,'adult',state);lnz(r,data,'juvenile',state);r.take(4+0xdc8,'appearance fields');for(let i=r.count('appearance record',MAX_RECORDS);i>0;i--){r.take(2,'appearance record id');r.text('appearance record',1024);}}
+function checkUnbornSireComment(bytes,state){
+ const text=latin(bytes);
+ if(!text.includes('; reframed-sire-begin'))return;
+ const lines=text.split(/\r?\n/);let inside=false,found=false,closed=false,chunks='';
+ for(const line of lines){
+  const trimmed=line.trim();
+  if(!inside&&trimmed==='; reframed-sire-begin'){if(found)fail('Duplicate unborn sire block');inside=true;found=true;continue;}
+  if(inside){
+   if(trimmed==='; reframed-sire-end'){inside=false;closed=true;continue;}
+   if(!trimmed.startsWith('; reframed-sire '))fail('Malformed unborn sire line');
+   chunks+=trimmed.slice(16).trim();
+  }
+ }
+ if(!found)return;
+ if(inside||!closed||!chunks.length||chunks.length%4!==0||!/^[A-Za-z0-9+/]*={0,2}$/.test(chunks))fail('Malformed unborn sire encoding');
+ let raw;try{raw=atob(chunks);}catch{fail('Malformed unborn sire encoding');}
+ const sireData=Uint8Array.from(raw,c=>c.charCodeAt(0)),sr=reader(sireData,0);
+ genome(sr);
+ const sireBreed=ancestry(sr,{get nodes(){return state.nodes;},set nodes(v){state.nodes=v;},adopters:[]},0);
+ if(sr.position!==sireData.length)fail('Unexpected unborn sire bytes');
+ if(state.breedPaths)recordFamilyBreed(sireData,sireBreed,state);
+}
+function aggregate(r,data,state,unbornSlot=false){const [adultStart,adultLen]=lnz(r,data,'adult',state);if(unbornSlot)checkUnbornSireComment(data.subarray(adultStart,adultStart+adultLen),state);lnz(r,data,'juvenile',state);r.take(4+0xdc8,'appearance fields');for(let i=r.count('appearance record',MAX_RECORDS);i>0;i--){r.take(2,'appearance record id');r.text('appearance record',1024);}}
 function genome(r){for(let half=0;half<2;half++)for(const n of [41,22,25]){r.count('chromosome',n,{exact:n});r.take(n*15,'alleles');}}
 function ancestry(r,state,depth){
  if(depth>MAX_DEPTH)fail('Family tree is too deep');if(++state.nodes>MAX_ANCESTRY)fail('Family tree is too large');
@@ -62,7 +85,7 @@ function petzInfo(r,data,state,depth=0){
  const unborn=r.byte('pregnancy flag',[0,1]);
  for(let i=r.count('history',MAX_ROWS);i>0;i--){r.take(8,'history row');for(let k=0;k<2;k++)r.take(4*r.count('history value',MAX_ROWS),'history values');}
  r.take(40*r.count('history event',MAX_ROWS),'history events');genome(r);
- const litter=r.count('litter',4);if(unborn){genome(r);for(let i=0;i<litter;i++)aggregate(r,data,state);const sire=ancestry(r,state,0);if(state.breedPaths)recordFamilyBreed(data,sire,state);r.take(5,'pregnancy fields');}
+ const litter=r.count('litter',4);if(unborn){genome(r);for(let i=0;i<litter;i++)aggregate(r,data,state,true);const sire=ancestry(r,state,0);if(state.breedPaths)recordFamilyBreed(data,sire,state);r.take(5,'pregnancy fields');}
  r.marker(STATE,'attitude');for(const n of [41,22]){r.count('attitude',n,{exact:n});r.take(n*23,'attitudes');}
  for(let i=r.count('sprite association',MAX_ROWS);i>0;i--){r.take(4*r.count('relationship index',MAX_ROWS),'relationship indexes');r.take(18,'sprite association');}
  for(let i=r.count('goal association',MAX_ROWS);i>0;i--){r.take(4*r.count('relationship index',MAX_ROWS),'relationship indexes');r.take(2,'goal association');}

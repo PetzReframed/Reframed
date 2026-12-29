@@ -917,8 +917,8 @@ the row's tooltip.
   goals and the two optional feeding rules), Pigz 87 and Bunnyz 75. The
   goal boxes, 84, 83, 87 and 75, are what `tests/petz/native-behavior-options.test.mjs`
   and `tests/petz/browser-behavior-panel.test.mjs` assert. Affinity Goals is
-  counted apart: 21 boxes on every tab (the tab's goal for two buddies and its
-  20 rules) under four headings. So is Extra Options, once below the tabs, with
+  counted apart: 22 boxes on every tab (the tab's goal for two buddies and its
+  21 rules) under four headings. So is Extra Options, once below the tabs, with
   three boxes. The Goals list is
   in three parts. First the goals a pet chooses (Dogz 67,
   Catz 67 and the two optional feeding rules, Pigz 70, Bunnyz 59): a goal is on a tab when its selection routine
@@ -1041,7 +1041,7 @@ Both apply at once like the goal boxes, and each line has its "?" with what the 
 
 **Affinity Goals** (port addition) is a group on every tab, right after Goals, in a scrolling list of its own. Its
 first line is the tab's goal for two buddies: **Play Chase With Buddy** on the Dogz tab, **Groom Buddy** on Catz,
-**Root Together** on Pigz and **Nap With Buddy** on Bunnyz, all ticked to begin with. Then come 20 rules under four
+**Root Together** on Pigz and **Nap With Buddy** on Bunnyz, all ticked to begin with. Then come 21 rules under four
 headings (Same-sex pairs, Different kinds, Parents, Relationships over time), all off to begin with. Every line is
 marked "(Reframed)". A rule
 between two kinds is one setting shown on both kinds' tabs. Different kinds lists the tab's three pairs of two kinds,

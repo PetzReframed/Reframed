@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {BROWSER_BREED_LIMITS,BROWSER_BREED_SEXES,browserBreedLitters,browserBreedSexes,browserBreedMother,createBrowserBreedOptions} from '../../web/petz/browser-breed-options.js';
+import {BROWSER_BREED_LIMITS,BROWSER_BREED_SEXES,browserBreedLitters,browserBreedFatherShares,browserBreedSexes,browserBreedMother,createBrowserBreedOptions} from '../../web/petz/browser-breed-options.js';
 import {createBrowserBreedTool,trimNativeAncestry} from '../../web/petz/browser-breed-tool.js';
 import {createNativePetIdentityInfo} from '../../web/petz/native-pet-identity-info.js';
 import {createNativeAncestryParentAdoption} from '../../web/petz/native-ancestry-parent-adoption.js';
@@ -14,7 +14,7 @@ import {authoredChildBinding} from './admitted-breed-fixture.mjs';
 import {TEST_PETS} from './test-pets.js';
 // The pets are named by role (tests/petz/test-pets.js): the breeding pair, a young male cat, a female dog and a second
 // female cat (a young one here); for two kinds also the male dog, the pig pair and the bunny pair.
-const {maleCat:{name:MALE},femaleCat:{name:FEMALE},youngMaleCat:{name:YOUNG},femaleDog:{name:DOG},secondFemaleCat:{name:YOUNG_FEMALE},maleDog:{name:MALE_DOG},sow:{name:SOW},boar:{name:BOAR},doe:{name:DOE},buck:{name:BUCK},newPig:{name:NEW_PIG}}=TEST_PETS;
+const {maleCat:{name:MALE},femaleCat:{name:FEMALE},youngMaleCat:{name:YOUNG},olderMaleCat:{name:OLDER_MALE},femaleDog:{name:DOG},secondFemaleCat:{name:YOUNG_FEMALE},maleDog:{name:MALE_DOG},sow:{name:SOW},boar:{name:BOAR},doe:{name:DOE},buck:{name:BUCK},newPig:{name:NEW_PIG}}=TEST_PETS;
 // CatSprite and DogSprite (stand-ins of the base classes), and admitted children of the Pig and Bunny modules.
 const CAT=0x5b88c0,DOG_TABLE=0x5b92d8,admitted=async name=>(await authoredChildBinding(NATIVE_BREED_STARTUP_EVIDENCE.find(row=>row.name===name))).vtable;
 const PIG=await admitted('Pig.dog'),BUNNY=await admitted('Bunny.cat');
@@ -25,6 +25,9 @@ const PIG=await admitted('Pig.dog'),BUNNY=await admitted('Bunny.cat');
 
 test('one press is litters of four and a rest; a sex choice is all one sex or an even split with the odd kid left to the game',()=>{
  assert.deepEqual([1,4,5,8,10].map(browserBreedLitters),[[1],[4],[4,1],[4,4],[4,4,2]]);
+ assert.deepEqual(browserBreedFatherShares(2,['f1','f2']),[{fatherId:'f1',count:1},{fatherId:'f2',count:1}]);
+ assert.deepEqual(browserBreedFatherShares(5,['f1','f2']),[{fatherId:'f1',count:3},{fatherId:'f2',count:2}]);
+ assert.deepEqual(browserBreedFatherShares(7,['f1','f2','f3']),[{fatherId:'f1',count:3},{fatherId:'f2',count:2},{fatherId:'f3',count:2}]);
  assert.deepEqual(browserBreedSexes(3,null),[null,null,null]);assert.deepEqual(browserBreedSexes(3,'male'),[0,0,0]);assert.deepEqual(browserBreedSexes(2,'female'),[1,1]);
  assert.deepEqual(browserBreedSexes(4,'half'),[1,0,1,0]);assert.deepEqual(browserBreedSexes(5,'half'),[1,0,1,0,null]);assert.deepEqual(browserBreedSexes(1,'half'),[null]);
  assert.deepEqual(BROWSER_BREED_LIMITS,{count:[1,10],age:[12,100],generations:[0,20]});assert.deepEqual(BROWSER_BREED_SEXES,['male','female','half']);
@@ -47,6 +50,8 @@ test('the service gives the pets out and the room, runs a request at the boundar
  assert.deepEqual(f.calls,[{firstId:'a',secondId:'b',count:5,age:30,sex:'half',tree:2,destination:'room'}],'a copy of the request as it was sent');assert.equal(state.ready,true);assert.equal(state.result.mother,'M');assert.equal(state.pets.length,1);
  await f.api.apply(pair);assert.deepEqual(f.calls[1],{firstId:'a',secondId:'b',count:1,age:null,sex:null,tree:null,destination:'case'},'unticked options are null and the kids are put away');
  await f.api.apply({...pair,tree:'none'});assert.equal(f.calls[2].tree,'none');
+ const fathers=['b','c'],multiReq={firstId:'a',fatherIds:fathers,count:3,destination:'room'},multiPending=f.api.apply(multiReq);fathers.push('d');await multiPending;
+ assert.deepEqual(f.calls[3],{firstId:'a',fatherIds:['b','c'],count:3,age:null,sex:null,tree:null,destination:'room'},'fatherIds is copied as sent');
 });
 test('a refusal travels as a code with its values; another error is thrown; a game that is busy or not running is said so',async()=>{
  const refused=service({breed:async()=>{throw Object.assign(Error('Breed: pregnant'),{breedCode:'pregnant',breedArgs:{name:FEMALE}});}});
@@ -61,7 +66,7 @@ test('a refusal travels as a code with its values; another error is thrown; a ga
 });
 test('a malformed request never reaches the tool',()=>{
  const f=service();
- for(const request of [null,[],{},{firstId:'a',count:1},{...pair,firstId:''},{...pair,secondId:7},{...pair,count:0},{...pair,count:11},{...pair,count:2.5},{...pair,count:'3'},{...pair,age:11},{...pair,age:101},{...pair,age:'20'},{...pair,sex:'both'},{...pair,sex:1},{...pair,tree:-1},{...pair,tree:21},{...pair,tree:'all'},{...pair,destination:'yard'},{...pair,litterSize:2}])assert.throws(()=>f.api.apply(request),TypeError,JSON.stringify(request));
+ for(const request of [null,[],{},{firstId:'a',count:1},{...pair,firstId:''},{...pair,secondId:7},{...pair,fatherIds:['b','c']},{firstId:'a',fatherIds:'b',count:2},{firstId:'a',fatherIds:['b'],count:2},{firstId:'a',fatherIds:Array(11).fill('b'),count:10},{firstId:'a',fatherIds:['b',''],count:2},{firstId:'a',fatherIds:['b','c','d'],count:2},{...pair,count:0},{...pair,count:11},{...pair,count:2.5},{...pair,count:'3'},{...pair,age:11},{...pair,age:101},{...pair,age:'20'},{...pair,sex:'both'},{...pair,sex:1},{...pair,tree:-1},{...pair,tree:21},{...pair,tree:'all'},{...pair,destination:'yard'},{...pair,litterSize:2}])assert.throws(()=>f.api.apply(request),TypeError,JSON.stringify(request));
  assert.deepEqual(f.calls,[]);
  for(const options of [{},{run:()=>{}},{runtimeSnapshot:()=>({}),run:()=>{},tool:{snapshot(){}}}])assert.throws(()=>createBrowserBreedOptions(options),TypeError);
 });
@@ -233,4 +238,19 @@ test('two kinds: every pair is parents only under its pair\'s litter rule with t
  f.world.nativePigsBunnies={pig:true,bunny:false};await never(buck,female);await never(buck,sow);await reachesMate(f,maleDog,sow);
  f.world.nativePigsBunnies=false;await never(boar,doe);await reachesMate(f,femaleDog,male);
  assert.equal(f.drives,0);
+});
+test('multiple male parents with one female: validates female mother, distinct male fathers and cross-kind rules, and reaches Mate',async()=>{
+ const f=fixture(),male=addPet(f,{id:3000,name:MALE,female:false}),young=addPet(f,{id:3001,name:YOUNG,female:false,age:12}),older=addPet(f,{id:3002,name:OLDER_MALE,female:false}),female=addPet(f,{id:3003,name:FEMALE,female:true}),secondFemale=addPet(f,{id:3004,name:YOUNG_FEMALE,female:true}),maleDog=addPet(f,{id:3005,name:MALE_DOG,female:false,table:DOG_TABLE});
+ const ask=(firstId,fatherIds,count=fatherIds.length)=>f.tool.breed({firstId,fatherIds,count});
+ await assert.rejects(ask(male.id(),[young.id(),older.id()]),code('multiMother'));
+ await assert.rejects(ask(female.id(),[male.id(),secondFemale.id()]),error=>{assert.deepEqual([error.breedCode,error.breedArgs],['multiFather',{name:YOUNG_FEMALE}]);return true;});
+ await assert.rejects(ask(female.id(),[male.id(),male.id()]),code('same'));
+ await assert.rejects(ask(female.id(),[male.id(),'stale']),code('gone'));
+ await assert.rejects(ask(female.id(),[male.id(),maleDog.id()]),error=>{assert.deepEqual([error.breedCode,error.breedArgs],['needs',courtChain('dogzCatz')]);return true;});
+ female.info.field5bb90=f.alloc(4);
+ await assert.rejects(ask(female.id(),[male.id(),young.id()]),error=>{assert.deepEqual([error.breedCode,error.breedArgs],['pregnant',{name:FEMALE}]);return true;});
+ female.info.field5bb90=0;
+ await assert.rejects(ask(female.id(),[male.id(),young.id(),older.id()],5),error=>{assert.equal(error.breedCode,undefined);assert.match(error.message,/Native pet mating requires/);return true;});
+ f.world.nativeAffinityRules=nativeAffinityRules({pairs:['dogzCatzCourtship','dogzCatzMateScene','dogzCatzLitter']});
+ await assert.rejects(ask(female.id(),[male.id(),maleDog.id()],2),error=>{assert.equal(error.breedCode,undefined);assert.match(error.message,/Native pet mating requires/);return true;});
 });

@@ -947,6 +947,36 @@ class HttpTests(unittest.TestCase):
             self.assertEqual(request(server, 'GET', '/api/rehoming/pets?x=1')[0], 400)
             self.assertEqual(request(server, 'POST', '/api/rehoming/pets/../../x/claim', {})[0], 404)
 
+    def test_pregnant_unborn_sire_comment_validation_and_sanitization(self):
+        from server.petz.pet_file import _format_unborn_sire_block, shared_texts
+        sire_tree = ancestry(b'Kitten', b'Private Adopter', [
+            ancestry(b'MotherCat', b'Private Mother Owner'),
+            ancestry(b'BlockedSire', b'Private Father Owner'),
+        ])
+        sire_payload = genome() + sire_tree
+        lnz_with_sire = b'[Species]\r\n0\r\n' + _format_unborn_sire_block(sire_payload) + b'\r\n'
+        pregnant = build_pet(breed=b'Calico', sex=1, unborn=1, litter=2, lnz=lnz_with_sire)
+        # Put the comment only on unborn slots by building slot 0 clean and slot 1 with sire comment.
+        clean_pet = build_pet(breed=b'Calico', sex=1, unborn=1, litter=1, lnz=b'[Species]\r\n0\r\n')
+        assert read_pet(pregnant, BREEDS)['facts']['pregnant'] is True
+        cleaned = sanitize(pregnant, BREEDS, blocked=lambda word: word == 'BlockedSire')
+        self.assertNotIn(b'Private Adopter', cleaned)
+        self.assertNotIn(b'Private Father Owner', cleaned)
+        parsed = read_pet(cleaned, BREEDS)
+        self.assertEqual(len(parsed['unbornSires']), 2)  # 2 unborn aggregates in synthetic build_pet(litter=2)
+        for _, _, sire_bytes, sire_state in parsed['unbornSires']:
+            self.assertNotIn(b'Private', sire_bytes)
+            self.assertIn(b'unknown', sire_bytes)
+            self.assertNotIn(b'BlockedSire', sire_bytes)
+            self.assertIn(b'Unknown', sire_bytes)
+        self.assertIn('Unknown', shared_texts(cleaned, parsed))
+        self.assertEqual(read_pet(clean_pet, BREEDS)['unbornSires'], [])
+        # Truncated or trailing garbage inside a `; reframed-sire` block is rejected.
+        bad_lnz = b'[Species]\r\n0\r\n' + _format_unborn_sire_block(sire_payload + b'\x00') + b'\r\n'
+        bad_pet = build_pet(breed=b'Calico', sex=1, unborn=1, litter=1, lnz=bad_lnz)
+        with self.assertRaises(PetFileError):
+            read_pet(bad_pet, BREEDS)
+
 
 if __name__ == '__main__':
     unittest.main()
