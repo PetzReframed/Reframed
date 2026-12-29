@@ -15,7 +15,7 @@ To adopt a baby, open **Babyz > Manage Babyz...**, enter a name, choose a look a
 | File | Open **File Manager...**, **Picture Gallery...** or **Baby Book...**. Back up the whole family, rooms and books, or [restore one adoption](storage.md#restore) or the whole house from a ZIP. [Bring in toys and food](storage.md#bring-toys-from-an-original-room) from the original game’s room and cabinet files. [Download one adoption](storage.md#download-an-adoption) as a Reframed `.babyz.json` file or save a copy of an imported `.baby` with its current care. In the desktop app, choose **Exit** to save and close. |
 | Options | Open **General Options...** to set tips, sound, bubbles, photo saving and the toy chest, switch **Original Room Size**, or run **Clean Up Toyz...** to return loose toys in this room. In the desktop app, choose **Online Options…** or **Check for Updates** to manage updates. |
 | Go To | Pick any of the seven rooms by name. Put down a baby or toy before leaving. |
-| Babyz | Open **Manage Babyz...**, **Adoption Center...**, **Play Together...**, **Grandma's House...**, [Adopt with a Code...](storage.md#enter-a-code-in-the-stock-house) or [Import Baby...](storage.md#import-a-baby-into-the-house). Reopening the house or restoring a ZIP brings the group back together. |
+| Babyz | Open **Manage Babyz...**, **Adoption Center...**, **Play Together...**, **Grandma's House...** (including **Send All to Grandma's** for an empty house), [Adopt with a Code...](storage.md#enter-a-code-in-the-stock-house) or [Import Baby...](storage.md#import-a-baby-into-the-house). Reopening the house or restoring a ZIP brings the group back together. |
 | Voice Rec | Open **Speak to Baby...** to name a picture, teach with a toy, practice pronunciation or choose who to talk to without a microphone, or open **Voice Commands...** when the voice engine is available. |
 | Web | Open Reframed, GitHub, Discord or **Choose Another Game**. |
 | Help | Open **Babyz Help...** for room tips and baby progress, or read the **Babyz Guide**. |
@@ -112,6 +112,10 @@ Planned work and open investigations live on the [Reframed roadmap](https://gith
 
 | Bug | Summary |
 | --- | --- |
+| [The Welcome window extended below the Babyz room](bugs/port/welcome-window-below-room.md) | Fit and center Welcome and classic house dialogs inside the visible room viewport on tall screens. |
+| [House dialog buttons shifted on hover](bugs/port/dialog-buttons-shifted-on-hover.md) | Keep push button margins at zero on hover in house dialog action rows. |
+| [Hidden pose SVG definitions left an empty bar below the room](bugs/port/empty-strip-below-room.md) | Take zero-size SVG definition blocks out of normal flow so the house ends flush with the room. |
+| [The corner button bar stayed in its starting corner on hosted pages](bugs/port/hosted-corner-bar-drag.md) | Move the corner bar through CSSOM styles so the hosted content security policy allows all four corners. |
 | [Changing playmates stopped a crying baby](bugs/port/group-crying-and-hiccups.md) | Continuing babies keep an active cry, tears, soothing, recent touches and hiccups when the group changes. |
 | [Changing playmates moved babies off the couch, changing table, bath and pillows](bugs/port/group-seats-bath-and-bubble-suit.md) | Continuing babies keep an occupied couch cushion, changing table, bath or awake pillow sit, along with the bath's bubble suit in the Clothes Closet. |
 | [Room restore could duplicate a moved Milk Bottle or a held utensil](bugs/port/moved-bottles-and-held-copies-on-restore.md) | Restore checks moved bottles and held or falling copies before importing room placements. |
