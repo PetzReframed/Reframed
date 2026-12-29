@@ -11,6 +11,7 @@ from tools.babyz.kitchen_preview import draw_layers
 from tools.babyz.nursery_browser import filmstrip_group, image_source, sound_bank, toy_banner, toy_class_setting
 from tools.babyz.nursery_preview import draw_frame, named_frame
 from tools.babyz.page_modules import inline_source
+from tools.babyz.restored_toys import thumbnail_frame
 
 WEB = Path(__file__).resolve().parents[2] / "web/babyz"
 DOOR, CABINET = "KITCHEN_FRIDGE", "KITCHEN_FRIDGE_CABINET"
@@ -257,7 +258,8 @@ def microwave_view(frames: list[dict], colors: list[str]) -> str:
 
 
 def fridge_view(game_dir: Path, room: PeFile, colors: list[str], width: int, height: int, language: str,
-                cabinet: dict, freezer: dict, *, walls=(), caseable=(), microwave=(), visitors=()) -> dict:
+                cabinet: dict, freezer: dict, *, walls=(), caseable=(), microwave=(), visitors=(),
+                restored_bottles=(), restored_spoons=()) -> dict:
     """The doors, their shelf places, the stored and movable foods, and the recordings of the doors and foods."""
     frames = frames_of(room, CABINET)
     area = frames[named_frame(frames, CABINET, "EntireArea")]
@@ -307,7 +309,13 @@ def fridge_view(game_dir: Path, room: PeFile, colors: list[str], width: int, hei
     steam = steam_view(library, colors) if microwave and library else ""
     oven = microwave_view(microwave, colors) if microwave else ""
     models = "".join(cabinet_model(game_dir, toy, colors, all_slots) for toy in caseable)
-    local = {slug(toy) for toy in caseable}
+    models += "".join(shelf_picture([thumbnail_frame(game_dir, colors, name)], colors, all_slots,
+                                    f'data-caseable="{kind}"')
+                      for name, kind in restored_spoons)
+    models += "".join(shelf_picture([thumbnail_frame(game_dir, colors, name)], colors, all_slots,
+                                    f'data-bottle-shelf="{kind}"')
+                      for name, kind in restored_bottles)
+    local = {slug(toy) for toy in caseable} | {kind for _, kind in restored_spoons} | {kind for _, kind in restored_bottles}
     models += "".join(shelf_picture(away, colors, all_slots, f'data-shelf-kind="{kind}"')
                       for kind, away, _ in visitors if kind not in local)
     stored, foods = stored_toys(game_dir, colors, all_slots)

@@ -786,7 +786,9 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
         if (!geometry) continue;
         const painted = paint.texture === null ? null : sources[paint.texture];
         const surface = withoutClear(rasterNativeClippedCircle({parent, geometry, lookup: fur,
-          material: {color: palette[paint.fill], outlineColor: null, fuzz: paint.fuzz, outline: -1},
+          material: {color: palette[paint.fill],
+                     outlineColor: paint.outlineColor >= 0 ? palette[paint.outlineColor] : null,
+                     fuzz: paint.fuzz, outline: paint.outline ?? -1},
           source: painted, horizontal: turnH, vertical: turnV}), painted, clear);
         if (surface) put(surface, x, y);
       }

@@ -10,6 +10,8 @@ from tools.babyz.kitchen_fridge import FOODS, bounds, frames_of, slug
 from tools.babyz.nursery_browser import SEEDS, filmstrip_group, frame_source, image_source, sound_bank
 from tools.babyz.nursery_preview import PICTURE_BOOKS, named_frame
 from tools.babyz.page_modules import WEB, inline_module
+from tools.babyz.restored_toys import (KITCHEN_RESTORED, PLAYROOM_RESTORED, RESTORED_SIPPY_CUPS, RESTORED_SPOONS,
+                                       SURPRISE_TOYS, available_restored, surprise_away_frames, thumbnail_frame)
 from tools.babyz.room_inventory import catalogue
 from tools.petz.assets.kinds._graphics import png
 from tools.petz.assets.pictures import colours
@@ -54,8 +56,9 @@ CHEST_TOYS = (
 )
 
 
-def storage_strips(game_dir: Path, *, cabinet=False):
-    """The stock toys with chest permission and their Away frames, shared with the Kitchen shelves."""
+def storage_strips(game_dir: Path, *, cabinet=False, restored: bool = False, colors: list[str] | None = None):
+    """The stock toys with chest permission and their Away frames, shared with the Kitchen shelves.
+    With `restored` and `colors`, also includes restored Playroom and Kitchen toys."""
     # The Family Room already supplies the chest pictures for records. A cabinet also needs the
     # player's higher shelf frames and uses the disc's own colour strip (Sprite_Record_X1, 0x63b018).
     for name in (*CHEST_TOYS, "Record", "Record Player") if cabinet else CHEST_TOYS:
@@ -96,12 +99,32 @@ def storage_strips(game_dir: Path, *, cabinet=False):
                 yield kind, [], None
         else:
             yield kind, frames, first
+    if restored and colors is not None:
+        entries = PLAYROOM_RESTORED if cabinet else (*PLAYROOM_RESTORED, *KITCHEN_RESTORED)
+        for name, kind in available_restored(game_dir, entries):
+            if cabinet and (name in RESTORED_SIPPY_CUPS or name in RESTORED_SPOONS):
+                continue
+            try:
+                if name in SURPRISE_TOYS:
+                    frames, first = surprise_away_frames(game_dir, colors, name)
+                    # For a Kitchen cabinet, away_place looks up "AwayA", so rebase the away group at index 0.
+                    if cabinet and first:
+                        group = filmstrip_group(frames, first)
+                        frames = [{**group[0], "name": "AwayA"}, *group[1:]]
+                        first = 0
+                else:
+                    frames, first = [thumbnail_frame(game_dir, colors, name)], 0
+            except (AssetError, KeyError):
+                if not cabinet:
+                    yield kind, [], None
+            else:
+                yield kind, frames, first
 
 
-def chest_pictures(game_dir: Path, colors: list[str]) -> str:
+def chest_pictures(game_dir: Path, colors: list[str], *, restored: bool = False) -> str:
     """One storage picture per kind for the whole house, including copies made later by the closets."""
     entries = []
-    for kind, frames, first in storage_strips(game_dir):
+    for kind, frames, first in storage_strips(game_dir, restored=restored, colors=colors):
         picture = ""
         if first is not None:
             frame = frames[first]
@@ -187,7 +210,7 @@ def chest_view(game_dir: Path, colors: list[str], width: int, height: int, langu
     selected = "Frog" if "Frog" in modules else next(iter(modules))
     choice = chest_choice(modules, selected) if len(modules) > 1 else ""
     parts = [choice, f'<svg id="babyz-chest" viewBox="0 0 {width} {height}" display="none">']
-    parts.append(chest_pictures(game_dir, colors))
+    parts.append(chest_pictures(game_dir, colors, restored=True))
     banks = {}
     for name, module in modules.items():
         parts.append(chest_group(module, name, colors, width, height, selected))

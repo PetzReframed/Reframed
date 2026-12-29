@@ -571,6 +571,15 @@ A baby can pick up a loose cracker or cookie. A room glance on update 42 or afte
 
 The baby approaches and picks it up with plan 23, then eats it with plan 9. State 16 plays action 376, checks the grip and bites on cue 3 at frame 4307. Taking the treat before that cue cancels the bite. Afterwards the snack is gone and the baby can finish the meal even if lifted. The [original feeding checks](../../tests/babyz/test_installed_feeding.py) compare both bite scripts and their eye movements. The [goal tests](../../tests/babyz/goal-manager.test.mjs) cover the thresholds and [floor tests](../../tests/babyz/idle-goal.test.mjs) follow the snack from first glance to swallowing.
 
+### Restored sippy cups and spoons
+
+Port addition: [`restored_toys.py`](../../tools/babyz/restored_toys.py), [`kitchen_closet.py`](../../tools/babyz/kitchen_closet.py), [`kitchen_feeding.py`](../../tools/babyz/kitchen_feeding.py) and [`kitchen_fridge.py`](../../tools/babyz/kitchen_fridge.py) append six unused appearances from `BabyzRez.dll` after the stock 12 entries of the Kitchen food closet:
+
+- **Blue Sippy Cup, Green Sippy Cup and Purple Sippy Cup.** Built from `SIPCUPBLUE`, `SIPCUPGREEN` and `SIPCUPPURP` on the shared `MILK` skeleton (with `SIPCUPBLUE`'s truncated `[Paint Ballz]` texture column normalized). [`milk-bottle.mjs`](../../web/babyz/milk-bottle.mjs) and [`kitchen-fridge.mjs`](../../web/babyz/kitchen-fridge.mjs) support feeding, live 3D aiming, refrigerator, freezer and microwave storage, Toy Chest travel and reload persistence for each cup alongside the stock Milk Bottle.
+- **Green Spoon, White Spoon and Wooden Spoon.** Built from `SPOONGREEN`, `SPOONWHITE` and `SPOONWOODEN` on the shared `SPOON` skeleton, with the four group-1 food scoop balls from `SPOON` added to each appearance so they carry food portions like the stock Spoon. [`spoon.mjs`](../../web/babyz/spoon.mjs) and [`kitchen-fridge.mjs`](../../web/babyz/kitchen-fridge.mjs) support dipping, feeding, live 3D aiming, wall cabinet and refrigerator shelves, Toy Chest travel and reload persistence for each spoon.
+
+[`restored-feeding.test.mjs`](../../tests/babyz/restored-feeding.test.mjs), [`test_restored_toys.py`](../../tests/babyz/test_restored_toys.py) and [`test_installed_restored_toys.py`](../../tests/babyz/test_installed_restored_toys.py) cover the restored sippy cups and spoons.
+
 ## Not established
 
 - How crying for food starts and stops outside the states above.
