@@ -35,6 +35,7 @@ with its own source evidence and regression limits.
 | [Circle drawing loses row padding on some surface widths](../engine/bugs/original/circle-drawing-loses-row-padding.md) | Circle drawing drops row padding when converting a byte stride to whole pixels. |
 | [Scaled bitmap rows disagree with their allocated stride](../engine/bugs/original/scaled-bitmap-rows-use-a-wrong-stride.md) | The scaler and the allocator disagree on the row stride of a scaled bitmap. |
 | [XMemory line reading peeks past an unterminated final line](../engine/bugs/original/xmemory-line-reading-peeks-past-the-end.md) | Reading an unterminated last line looks one byte past the allocation. |
+| [LnZ texture fixup reads past the loaded texture list](../engine/bugs/original/texture-fixup-reads-past-the-texture-list.md) | `LnZ::FixTextures` indexes the texture array without checking null or the loaded `[Texture List]` count. |
 | [Close confirmation can decrement the modal counter twice](../engine/bugs/original/close-confirmation-decrements-the-modal-counter-twice.md) | A confirmed close of another window can leave the modal counter at -1 and input blocked. |
 | [Daily history evicts snapshots without freeing their storage](../engine/bugs/original/daily-history-leaks-evicted-snapshots.md) | The daily history drops its oldest snapshot without freeing it. |
 | [The clock fails after 2038-01-19](../engine/bugs/original/the-clock-fails-after-2038.md) | 32-bit time makes every launch and clock repaint fault after 2038-01-19. |
