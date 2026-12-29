@@ -1271,7 +1271,9 @@ function togglePetCloth(entry, itemId) {
 function syncClothesUi() {
   const entry = activePet();
   const showPetzClothes = !entry || (entry.sessionInfo
-    ? (entry.sessionInfo.game ?? "petz") === "petz" && entry.sessionInfo.supportsHex !== false
+    ? (entry.sessionInfo.game ?? "petz") === "petz" &&
+      entry.sessionInfo.kind !== "toy" &&
+      entry.sessionInfo.supportsHex !== false
     : entry.expectedSupportsHex !== false);
   clothesPanel.hidden = !showPetzClothes;
   if (!showPetzClothes) return;
@@ -3488,7 +3490,7 @@ function ensureWorker() {
       clothStatus.textContent = `Added ${item.name}`;
       clothStatus.classList.remove("error");
       const entry = activePet();
-      if (entry?.sessionInfo && (entry.sessionInfo.game ?? "petz") === "petz" && entry.sessionInfo.supportsHex !== false) {
+      if (entry?.sessionInfo && (entry.sessionInfo.game ?? "petz") === "petz" && entry.sessionInfo.kind !== "toy" && entry.sessionInfo.supportsHex !== false) {
         togglePetCloth(entry, item.id);
       } else {
         syncClothesUi();
@@ -3587,7 +3589,9 @@ function ensureWorker() {
             ...((other.sessionInfo.paintConfig?.patterns ?? []).map(p => String(p.stem ?? "").toUpperCase())),
           ].filter(s => s && !excluded.has(s)));
           if (game === "petz") {
-            const needsBaseRebuild = baseMissing.some(stem => addedStems.has(stem));
+            const isPetzToy = other.sessionInfo.kind === "toy";
+            const needsBaseRebuild = baseMissing.some(stem => addedStems.has(stem)) ||
+              (isPetzToy && [...addedStems].some(stem => knownNames.has(stem)));
             const needsClothRefresh = !needsBaseRebuild && renderMissing.some(stem => addedStems.has(stem));
             if (needsBaseRebuild) {
               rebuildPet(other);
@@ -7098,7 +7102,7 @@ function applyPoseJsonObject(entry, parsed) {
     entry.coatPalette = parsed.coatPalette;
   }
 
-  if ((entry.sessionInfo?.game ?? "petz") === "petz" && entry.sessionInfo?.supportsHex !== false && Array.isArray(parsed.clothes)) {
+  if ((entry.sessionInfo?.game ?? "petz") === "petz" && entry.sessionInfo?.kind !== "toy" && entry.sessionInfo?.supportsHex !== false && Array.isArray(parsed.clothes)) {
     const stockIds = parsed.clothes.filter(id => typeof id === "string" && !id.startsWith("custom:"));
     if (stockIds.length) ensureClothesCatalog();
     entry.clothes = stockIds;

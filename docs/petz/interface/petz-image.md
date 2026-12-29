@@ -90,3 +90,4 @@ The [scene compositor](../../../web/petz/image/scene.js) combines all loaded Pet
 ## Bugs
 
 - [Custom texture surface dimensions shifted motifs off balls in previews](../engine/bugs/port/custom-texture-surface-dimensions.md)
+- [Petz Toyz failed to load or draw in Image Maker](bugs/port/image-maker-petz-toyz-loading.md)
