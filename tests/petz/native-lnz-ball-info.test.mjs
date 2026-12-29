@@ -66,13 +66,13 @@ test("initialization writes per slot in native order and retains prefix on a sho
   assert.deepEqual([...f.lnz.fieldefd4.slice(0, 2)], [2, 93]);
   assert.deepEqual(f.events, []);
 });
-test("Ballz Info optional texture writes use the actual record and cleanup rejects missing slots", () => {
+test("Ballz Info optional texture writes use the actual record and cleanup clears missing or out-of-range slots", () => {
   const f = fixture(["1,2,0,3,4,5,6,0"]);
   f.api.loadBallInfo(f.lnz, f.section);
   assert.equal(f.lnz.field8dc[0].field0, -1);
   const g = fixture(["1,2,0,3,4,5,6,9"]);
-  assert.throws(() => g.api.loadBallInfo(g.lnz, g.section), /texture pointers/);
-  assert.equal(g.lnz.field8dc[0].field0, 9);
+  g.api.loadBallInfo(g.lnz, g.section);
+  assert.equal(g.lnz.field8dc[0].field0, -1);
   assert.equal(g.lnz.fieldd7d4[0], 1);
 });
 test("Color Override routes base and added targets with exact member offsets and fill conversion only", () => {
@@ -177,6 +177,8 @@ test("installed cat and dog Ballz Info plus Color Override rows retain their nat
     const f = fixture(packet.rows, packet.rows.length);
     f.lnz.field15110 = new Int32Array(14 * 512).fill(-77);
     f.lnz.field8cc.field0 = Array.from({ length: 256 }, () => ({}));
+    f.lnz.field8cc.field4 = 256;
+    f.lnz.field8cc.field8 = 256;
     f.api.loadBallInfo(f.lnz, f.section);
     packet.rows.forEach((row, i) => {
       const values = row.trim().split(/[,\s]+/).slice(0, 8).map(Number);
