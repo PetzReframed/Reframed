@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Image Maker 2-pet animation linking now keeps linked pets aligned and frame-synced across relinking, mixed-species pairs, dragging, cut frames, and motion or keep-in-place changes, resets spacing cleanly when switching actions or re-aligning, lets a single pet play 2-pet interaction clips alone via Alone (no partner), and keeps each pet's clip intact in All clips when unlinked."
+    }
+  ]
+}

@@ -428,7 +428,8 @@ def run_check(out_dir: Path | None = None) -> None:
                     page.locator('#restore-cuts').click()
                     assert '(1 cut)' not in page.locator('#frame-counter').inner_text()
 
-                    # Verify 2-pet linked interaction mode links the loaded cat and dog into a synchronized Wrestle interaction.
+                    # Verify 2-pet linked interaction mode links the loaded cat and dog, resets spacing across actions,
+                    # supports solo playback of 2-pet clips, keeps clips when unlinked into All clips, and relinks cleanly.
                     page.locator('input[name="clipMode"][value="paired"]').check()
                     page.wait_for_function(
                         "() => !document.getElementById('paired-picker').hidden && !document.getElementById('download').disabled && !document.getElementById('dimensions').textContent.includes('Updating')",
@@ -436,9 +437,43 @@ def run_check(out_dir: Path | None = None) -> None:
                     )
                     assert page.locator('#paired-action').input_value() == 'wrestle-tumble'
                     assert 'Initiator' in page.locator('#paired-hint').inner_text()
+                    partner_val = page.locator('#paired-partner').input_value()
+                    assert partner_val, 'Expected linked partner id'
                     page.locator('#paired-swap').click()
                     page.wait_for_function(
-                        "() => document.getElementById('paired-hint').textContent.includes('Responder') && !document.getElementById('download').disabled",
+                        "() => document.getElementById('paired-hint').textContent.includes('Responder') && !document.getElementById('download').disabled && !document.getElementById('dimensions').textContent.includes('Updating')",
+                        timeout=30000,
+                    )
+                    page.locator('#paired-spacing').fill('40')
+                    page.locator('#paired-spacing').dispatch_event('input')
+                    assert page.locator('#paired-spacing-value').inner_text() == '+40 px'
+                    page.locator('#paired-action').select_option('groom')
+                    page.wait_for_function(
+                        "() => document.getElementById('paired-action').value === 'groom' && !document.getElementById('download').disabled && !document.getElementById('dimensions').textContent.includes('Updating')",
+                        timeout=30000,
+                    )
+                    assert page.locator('#paired-spacing').input_value() == '0'
+                    assert page.locator('#paired-spacing-value').inner_text() == '0 px'
+                    # Switch partner to Alone (no partner) to play the 2-pet clip solo, then relink to the partner.
+                    page.locator('#paired-partner').select_option('')
+                    page.wait_for_function(
+                        "() => document.getElementById('paired-hint').textContent.includes('Playing solo') && document.getElementById('paired-spacing-row').hidden && !document.getElementById('download').disabled",
+                        timeout=30000,
+                    )
+                    page.locator('#paired-partner').select_option(partner_val)
+                    page.wait_for_function(
+                        "() => document.getElementById('paired-hint').textContent.includes('with ') && !document.getElementById('paired-spacing-row').hidden && !document.getElementById('download').disabled && !document.getElementById('dimensions').textContent.includes('Updating')",
+                        timeout=30000,
+                    )
+                    # Unlink keeps the clip in All clips so it stays playable alone, and switching back relinks cleanly.
+                    page.locator('#paired-unlink').click()
+                    page.wait_for_function(
+                        "() => document.getElementById('paired-picker').hidden && document.querySelector('input[name=\"clipMode\"][value=\"all\"]').checked && !document.getElementById('download').disabled",
+                        timeout=20000,
+                    )
+                    page.locator('input[name="clipMode"][value="paired"]').check()
+                    page.wait_for_function(
+                        "() => document.getElementById('paired-hint').textContent.includes('with ') && !document.getElementById('download').disabled && !document.getElementById('dimensions').textContent.includes('Updating')",
                         timeout=30000,
                     )
                     page.locator('#paired-unlink').click()

@@ -176,6 +176,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [Saved Desktop scene stopped startup](bugs/port/saved-desktop-scene-stopped-startup.md) | Restoring Desktop as the last scene could stop initialization before the first frame. |
 | [A pet playing with a plush toy stops the game](bugs/port/plush-pet-action-routing.md) | Missing cat and dog action routes in plush behavior stopped the runtime. |
 | [Wild West weather selector rejected sandstorms](bugs/port/wild-west-weather-selector.md) | The Wild West weather selector rejected port sandstorms even though the room supports them. |
+| [Fog clipped under room fixtures and drew behind pets and toys](bugs/port/fog-clipped-under-room-assets.md) | Outdoor fog shaded background rectangles before actors and clipped beneath unlisted room fixtures, toys and pets. |
 | [Wild West sandstorms were too faint to notice](bugs/port/wild-west-sandstorm-too-faint.md) | Active Wild West sandstorms altered too few pixels and blended into the daytime street. |
 | [Hidden lair anchors fell inside widescreen rooms](bugs/port/widescreen-hidden-lairs.md) | Invisible lair anchors placed beyond the Classic playfield fell inside wider rooms. |
 | [Activity regions stayed inside the original room](bugs/port/extended-room-activity-regions-stayed-small.md) | Activities using native room regions stayed confined to the original room in widescreen. |

@@ -13,7 +13,7 @@ With Natural Weather selected, the [outdoor weather controller](../../../web/pet
 - Thunderstorms use the original rain maker. The sky darkens and briefly brightens, followed by a [low rumble](../../../web/petz/browser-weather-thunder.js) through the Ambience volume control. A change of room or weather stops the sound. At the first light, [available pets](../../../web/petz/native-pet-discipline.js) with [Confidence](../pets/behavior-traits.md) below 50 startle. More confident pets use their camera flash reaction. The reaction works with the sound off and leaves sleeping, held or busy pets alone.
 - Fog suspends precipitation. Mist drifts across the distance, with a cooler tint at night and a clearer floor near the player.
 
-The [lighting pass](../../../web/petz/native-rare-weather-drawing.js) shades restored background rectangles before pets, toys and controls. It covers the opaque parts of scenery sprites such as Snow Scene treetops and the two water frames used for interpolation in widescreen South Seas. The original room pictures stay unchanged. [Timing and rendering checks](../../../tests/petz/native-rare-weather.test.mjs) cover the draw interval, duration, thunder delay, clipping and water colors.
+The [lighting pass](../../../web/petz/native-rare-weather-drawing.js) shades composed dirty rectangles as a front layer after room fixtures, ants, toys, pets and Case control hit-testing, splitting any overlapping regions so mist and storm glow never compound. An unshaded mirror of the composition surface lets [in-between motion and Ballz pose frames](../../../web/petz/browser-frame-motion.js) compose over clean pixels before applying the same front weather shader. The original room pictures stay unchanged. [Timing and rendering checks](../../../tests/petz/native-rare-weather.test.mjs) cover the draw interval, duration, thunder delay, front-layer coverage, smooth presentation phases, clipping and water colors.
 
 ## Weather in the Petz 4 room set
 
@@ -209,6 +209,8 @@ snow (both runtimes, no pets; 4.2–7.0 before). That is still below 20.
 - [Repeated rain and snow in the Petz 4 Family Room window](bugs/port/family-window-weather.md)
 
 - [Wild West weather selector rejected sandstorms](bugs/port/wild-west-weather-selector.md)
+
+- [Fog clipped under room fixtures and drew behind pets and toys](bugs/port/fog-clipped-under-room-assets.md)
 
 - [Wild West sandstorms were too faint to notice](bugs/port/wild-west-sandstorm-too-faint.md)
 
