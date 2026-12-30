@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Fixed thrown balls and toys in Babyz Reframed sliding along the top or side edges of the screen, freezing their spin after a bounce, snapping onto nearby shelves on fast throws, or dropping fast flicks across update boundaries, and tuned light-toy throw speed for the Beach Ball and clothes to match Petz Reframed."
+    }
+  ]
+}
