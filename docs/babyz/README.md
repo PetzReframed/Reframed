@@ -112,6 +112,8 @@ Planned work and open investigations live on the [Reframed roadmap](https://gith
 
 | Bug | Summary |
 | --- | --- |
+| [The room showed the system arrow instead of the Babyz hand](bugs/port/room-mouse-hand-cursor.md) | Keep the open Babyz hand cursor active across the room scene at rest and drive grip, petting and support hand frames through constructed stylesheets under hosted CSP. |
+| [Rooms stopped advancing when all babies visited Grandma](bugs/port/empty-house-room-clock.md) | Keep the shared 30 ms room clock running when no baby is present so outdoor Back Yard visitors still arrive in an empty house. |
 | [Camera and house alert notices never disappeared](bugs/port/persistent-house-alert-notice.md) | Auto-dismiss house alert banners such as the no-baby camera message and clear them when a baby enters, the room changes or Escape is pressed. |
 | [The Welcome window extended below the Babyz room](bugs/port/welcome-window-below-room.md) | Fit and center Welcome and classic house dialogs inside the visible room viewport on tall screens. |
 | [House dialog buttons shifted on hover](bugs/port/dialog-buttons-shifted-on-hover.md) | Keep push button margins at zero on hover in house dialog action rows. |

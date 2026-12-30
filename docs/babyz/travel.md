@@ -210,6 +210,8 @@ This is a display choice for the current visit. Movement, room boundaries and ca
 
 | Bug | Summary |
 | --- | --- |
+| [The room showed the system arrow instead of the Babyz hand](bugs/port/room-mouse-hand-cursor.md) | Keep the open Babyz hand cursor active across the room scene at rest and drive grip, petting and support hand frames through constructed stylesheets under hosted CSP. |
+| [Rooms stopped advancing when all babies visited Grandma](bugs/port/empty-house-room-clock.md) | Keep the shared 30 ms room clock running when no baby is present so outdoor Back Yard visitors still arrive in an empty house. |
 | [The Welcome window extended below the Babyz room](bugs/port/welcome-window-below-room.md) | Fit and center Welcome and classic house dialogs inside the visible room viewport on tall screens. |
 | [House dialog buttons shifted on hover](bugs/port/dialog-buttons-shifted-on-hover.md) | Keep push button margins at zero on hover in house dialog action rows. |
 | [Hidden pose SVG definitions left an empty bar below the room](bugs/port/empty-strip-below-room.md) | Take zero-size SVG definition blocks out of normal flow so the house ends flush with the room. |

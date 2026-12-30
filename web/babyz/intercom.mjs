@@ -2996,7 +2996,9 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     growSoon();
   }
   growSoon();
+  let rabbitHolds = false;
   function pick(id, sequence = null, sound = "pickup") {
+    rabbitHolds = false;
     // A press that plays the Floor Piano's keys keeps the hand busy, so the keyboard cannot take the piano until the
     // press ends (babyz/bugs/port/a-keyboard-lift-left-the-floor-pianos-keys-playing.md). `sequence` are the frames the
     // hand shows, the grabbed ones but for a toy a closet gives, and `sound` the foley the toy plays.
@@ -3962,7 +3964,33 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (use) used(true, speed);
   }
   if (ball) {
+    toy.addEventListener("babyz-rabbit-ball-carry", ({detail}) => {
+      if (away || pointer !== null || babyHolds() || supported() || floating ||
+          svg.getAttribute("display") === "none") {
+        rabbitHolds = false;
+        return;
+      }
+      if (detail?.holding && Number.isFinite(detail.x) && Number.isFinite(detail.y)) {
+        const motion = pending.get("motion");
+        if (motion) {
+          timers.clearTimeout(motion.id);
+          pending.delete("motion");
+        }
+        delete toy.dataset?.moving;
+        delete toy.dataset?.fall;
+        rabbitHolds = true;
+        place(carry([detail.x, detail.y]));
+        lastFreePosition = translation();
+        positionDirty = true;
+      } else if (rabbitHolds) {
+        rabbitHolds = false;
+        lastFreePosition = translation();
+        positionDirty = true;
+        if (!pending.has("motion")) startToyMotion(lastFreePosition, 0, 0);
+      }
+    });
     toy.addEventListener("babyz-ball-impulse", ({detail}) => {
+      rabbitHolds = false;
       if (away || pointer !== null || babyHolds() || supported() || floating ||
           svg.getAttribute("display") === "none") return;
       pushed(Number(detail?.vx) || 0, Number(detail?.vy) || 0, {use: false});

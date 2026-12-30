@@ -1,6 +1,6 @@
 import {openNativeApplicationBundle} from './native-application-loader.js';
 
-export const BABYZ_RABBIT_BREED_CONTAINER='Catz/Bunny.cat';
+export const BABYZ_RABBIT_BREED_CONTAINERS=Object.freeze(['Catz/Bunny.cat','Bunnyz/Bunny.bunny']);
 
 // Optional scene, mini-game and garment packets omitted by the embedded Babyz rabbit world.
 export const OMITTED_RABBIT_PACKETS=Object.freeze([
@@ -37,7 +37,7 @@ function shouldKeepMountedFile(path,toyPaths){
  if(normalized.startsWith('c:/petz/skinz/'))return true;
  if(normalized==='c:/petz/resource/translationkit.txt'||normalized==='c:/petz/resource/translationkitunicode.txt')return true;
  if(normalized==='c:/petz/resource/wallpaper/logo.bmp')return true;
- if(normalized==='c:/petz/resource/catz/bunny.cat')return true;
+ if(normalized==='c:/petz/resource/catz/bunny.cat'||normalized==='c:/petz/resource/bunnyz/bunny.bunny')return true;
  if(CORE_ROOMS.has(normalized))return true;
  if(toyPaths.has(normalized))return true;
  if(normalized.startsWith('c:/petz/resource/art/sprites/toyz/ebox'))return true;
@@ -59,8 +59,8 @@ function walkNativeByteReferences(value,onReference){
  for(const key of Object.keys(value))walkNativeByteReferences(value[key],onReference);
 }
 
-// Trim a partial Petz startup payload down to the single Bunny.cat breed, cat/common sounds,
-// bunny looks and core startup containers, returning the exact v2 byte files still needed.
+// Trim a partial Petz startup payload down to the single Bunny breed (mounted at runtime as Bunnyz/Bunny.bunny),
+// cat/common sounds, bunny looks and core startup containers, returning the exact v2 byte files still needed.
 export function trimBabyzRabbitPayload(payload,{discard=null}={}){
  if(!payload||typeof payload!=='object')throw TypeError('Rabbit payload trim requires a startup payload object.');
  const drop=branch=>{if(discard&&branch)discard(branch);};
@@ -77,11 +77,31 @@ export function trimBabyzRabbitPayload(payload,{discard=null}={}){
  }
  if(Array.isArray(payload.breeds)){
   const kept=[];
+  let hair6Resource=null;
   for(const breed of payload.breeds){
-   if(breed?.modules?.[0]?.container===BABYZ_RABBIT_BREED_CONTAINER)kept.push(breed);
-   else drop(breed);
+   if(BABYZ_RABBIT_BREED_CONTAINERS.includes(breed?.modules?.[0]?.container)){
+    kept.push(breed);
+    continue;
+   }
+   if(!hair6Resource&&Array.isArray(breed?.modules)){
+    const rez=breed.modules.find(mod=>mod?.container==='Petz 5 Rez.dll'&&Array.isArray(mod.resources));
+    const idx=rez?rez.resources.findIndex(r=>r?.type==='BMP'&&String(r.name).toUpperCase()==='HAIR6'):-1;
+    if(idx>=0)hair6Resource=rez.resources.splice(idx,1)[0];
+   }
+   drop(breed);
   }
-  if(!kept.length)throw Error('Petz bundle does not contain Catz/Bunny.cat.');
+  if(!kept.length){
+   if(hair6Resource)drop(hair6Resource);
+   throw Error('Petz bundle does not contain Bunnyz/Bunny.bunny (Catz/Bunny.cat).');
+  }
+  const bunny=kept[0];
+  const bunnyRez=Array.isArray(bunny?.modules)?bunny.modules.find(mod=>mod?.container==='Petz 5 Rez.dll'&&Array.isArray(mod.resources)):null;
+  if(hair6Resource&&bunnyRez&&Array.isArray(bunny.textures)&&!bunnyRez.resources.some(r=>r?.type==='BMP'&&String(r.name).toUpperCase()==='HAIR6')){
+   bunny.textures.push({index:bunny.textures.length,name:'HAIR6',type:'BMP',mode:1});
+   bunnyRez.resources.push(hair6Resource);
+  }else if(hair6Resource){
+   drop(hair6Resource);
+  }
   payload.breeds=kept;
  }
  if(payload.sounds&&typeof payload.sounds==='object'&&payload.sounds.dog!==undefined){

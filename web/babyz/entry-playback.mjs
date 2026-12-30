@@ -8691,14 +8691,21 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return overStandingBaby(left + x, top + y);
   }
   let support = null, supportFrames;
+  const handSheetReady = () => {
+    const page = doc.mainDocument ?? doc;
+    return Boolean(page?.getElementById?.("babyz-house")?.hasAttribute?.("data-house-hand") &&
+      Array.isArray(page.adoptedStyleSheets));
+  };
   function startSupporting(pointer) {
-    support ??= {pointer, cursor: scene.style?.cursor, frame: 0};
+    const sheet = handSheetReady();
+    support ??= {pointer, cursor: sheet ? "" : scene.style?.cursor, sheet, frame: 0};
   }
   function stopSupporting() {
     if (!support) return;
-    const {pointer, cursor} = support;
+    const {pointer, cursor, sheet} = support;
     support = null;
-    if (scene.style) scene.style.cursor = cursor;
+    if (sheet) delete scene.dataset?.supportHand;
+    else if (scene.style) scene.style.cursor = cursor;
     if (hand?.pointer === pointer) hand = null;
     if (scene.hasPointerCapture?.(pointer)) scene.releasePointerCapture(pointer);
   }
@@ -8715,11 +8722,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     if (helped) {
       startSupporting(hand.pointer);
-      if (!supportFrames) {
-        const data = (doc.mainDocument ?? doc).getElementById("babyz-support-hand");
-        supportFrames = JSON.parse(data?.textContent ?? "[]").map(({src, x, y}) => `url("${src}") ${x} ${y}, grabbing`);
+      if (support.sheet && scene.dataset) {
+        scene.dataset.supportHand = String(support.frame);
+      } else {
+        if (!supportFrames) {
+          const data = (doc.mainDocument ?? doc).getElementById("babyz-support-hand");
+          supportFrames = JSON.parse(data?.textContent ?? "[]").map(({src, x, y}) => `url("${src}") ${x} ${y}, grabbing`);
+        }
+        if (scene.style) scene.style.cursor = supportFrames[support.frame] ?? "grabbing";
       }
-      if (scene.style) scene.style.cursor = supportFrames[support.frame] ?? "grabbing";
       support.frame = Math.min(3, support.frame + 1);
       // Universal balls 6 and 7 map to 90 and 91, the first two paws (0x59de13-0x59de5d).
       const paw = doc.getElementById(shownId()).dataset.paws?.split(" ")[turn <= -32 ? 1 : 0];
@@ -11071,13 +11082,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   let petting = null, petFrames;
   function stopPetting() {
     if (!petting) return;
-    if (scene.style.cursor === petting.painted) scene.style.cursor = petting.cursor;
+    if (petting.sheet) delete scene.dataset?.petHand;
+    else if (scene.style.cursor === petting.painted) scene.style.cursor = petting.cursor;
     pettingScenes.delete(scene);
     petting = null;
   }
   function updateTicklingCursor(contact) {
     if (!petting?.queue.length) baby.touchedAt = activeTicks();
-    if (!handDown() || hand.toy || !scene.style || support) return;
+    const useSheet = handSheetReady();
+    if (!handDown() || hand.toy || (!useSheet && !scene.style) || support) return;
     const page = doc.mainDocument ?? doc;
     if (!petting) {
       if (!contact || pettingScenes.has(scene)) return;
@@ -11085,7 +11098,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (!data) return;
       petFrames ??= JSON.parse(data.textContent);
       pettingScenes.add(scene);
-      petting = {cursor: scene.style.cursor, queue: [], armed: false, turned: false};
+      petting = {cursor: useSheet ? "" : scene.style.cursor, sheet: useSheet, queue: [], armed: false, turned: false};
     }
     const {queue} = petting;
     petting.at = baby.ticks;
@@ -11108,9 +11121,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       }
       petting.turned = contact;
     }
-    const {src, x, y} = petFrames[queue.shift()];
-    scene.style.cursor = `url("${src}") ${x} ${y}, auto`;
-    petting.painted = scene.style.cursor;
+    const frameId = queue.shift();
+    if (petting.sheet && scene.dataset) {
+      scene.dataset.petHand = String(frameId);
+    } else {
+      const {src, x, y} = petFrames[frameId];
+      scene.style.cursor = `url("${src}") ${x} ${y}, auto`;
+      petting.painted = scene.style.cursor;
+    }
   }
   function tickling() {
     // HandleTickling (slot +0x69c, VA 0x55b5e3), in each update while goal processing is on. The page runs it on the
@@ -12242,7 +12260,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     else if (support && support.frame && !seat.play.practice.helped) {
       // Both states clear help on exit (0x59bfb9, 0x59d275). On an immediate retry or a drag away,
       // keep tracking the pressed pointer so it can offer help again.
-      if (scene.style) scene.style.cursor = support.cursor;
+      if (support.sheet) delete scene.dataset?.supportHand;
+      else if (scene.style) scene.style.cursor = support.cursor;
       support.frame = 0;
       support.at = null;
     }
@@ -13528,6 +13547,32 @@ export function bindEntryPlayback(doc, clock = globalThis) {
       shownBaby()?.enter();
       playback.settle();
     }
+  } else if (roomPose) {
+    // Keep the shared room clock running while all Babyz are at Grandma's House so Back Yard visitors,
+    // outdoor sounds, butterflies, and the Family Room Record Player stay alive in an empty house.
+    const visit = doc.getElementById("babyz-storage");
+    let emptyTimer = null;
+    function tickEmptyHouse() {
+      if (currentPose()) {
+        emptyTimer = null;
+        return;
+      }
+      state.awayTicks++;
+      if (!doc.mainDocument && visit?.shellFrame) {
+        const frame = visit.shellFrame();
+        visit.updateButterflies?.(frame);
+        visit.updateBackYard?.(frame);
+        if (frame % 98 === 0) visit.dispatchEvent?.(new Event("babyz-record-beat"));
+      }
+      emptyTimer = clock.setTimeout(tickEmptyHouse, 30);
+    }
+    emptyTimer = clock.setTimeout(tickEmptyHouse, 30);
+    clock.addEventListener?.("pagehide", ({persisted} = {}) => {
+      if (!persisted && emptyTimer !== null) {
+        clock.clearTimeout(emptyTimer);
+        emptyTimer = null;
+      }
+    });
   }
 }
 

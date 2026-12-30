@@ -96,7 +96,7 @@ export function runNativeAlpoInputPhase(actor,world,updateScenePhase,invokeVirtu
    links.assign(s.field3c3c,s.field3c58);
    if(!nil(s.field3c58)){const ref=s.field3c4c;if(ref.field4!==ref)links.detach(ref);ref.fieldc=null;}
   }
-  if(byte(s.flag3667)!==0){
+  if(byte(s.flag3667)!==0&&actor?.babyzHiddenProxy!==true){
    if(nil(dispatchVirtual(world,invokeVirtual,actor,s.field0,0x21c))&&nil(globalValue(world,'global66a088').fieldc)&&nil(globalValue(world,'global66a098').fieldc)){
     let mouse=callWorld(world,'getShlGlobals'),rect=dispatchVirtual(world,invokeVirtual,actor,s.field0,0x28);
     if(inside(mouse,rect)){

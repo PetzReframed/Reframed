@@ -1,4 +1,5 @@
 import {nativeByteDataView,nativeRuntimeMemoryFor,nativeRuntimeOptionalOwner} from '../shared/native-runtime-memory.js';
+import {BROWSER_HEX_OPTIONS_KEY} from './browser-hex-options.js';
 import {createBrowserNativeApplication} from './browser-native-application.js';
 import {drainTrialScene,removeTrialToy} from './browser-asset-trial-cleanup.js';
 import {spawnTrialToy} from './browser-asset-trial-scene.js';
@@ -11,20 +12,25 @@ import {openBabyzYardScene} from './native-babyz-yard-area.js';
 import {copyNativeLoadInfoBytes,createNativeBreedLoadInfo,nativeLoadInfoRows,nativeLoadInfoStorage} from './native-breed-load-info.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {createNativeDownloadLoading} from './native-download-loading.js';
+import {nativeBallScreenPoint} from './eyelids.js';
+import {createNativeFudgerControls} from './native-fudger-controls.js';
 import {createNativeGoalInsertion} from './native-goal-insertion.js';
 import {createNativePetBiorhythmUpdate} from './native-pet-biorhythm-update.js';
+import {createNativePetEndFloorPlay} from './native-pet-end-floor-play.js';
 import {createNativePetEventInsertion} from './native-pet-event-insertion.js';
 import {createNativePetGoalNotification} from './native-pet-goal-notification.js';
+import {createNativePetLnzGeometry} from './native-pet-lnz-geometry.js';
+import {createNativePetRestoredAdmission} from './native-pet-restored-admission.js';
 import {createNativePetState} from './native-pet-state.js';
 import {createNativePettingContact} from './native-petting-contact.js';
 import {createNativeGoalTokens} from './native-petting-cleanup.js';
 import {nativePetzInfoTraits} from './native-petz-info-storage.js';
 import {constructNativeSpriteReference,createNativeReferenceLink} from './native-reference-link.js';
+import {createNativeScriptSpriteAttachment} from './native-script-sprite-attachment.js';
 import {setNativeAlpoHolder} from './native-toy-update-virtuals.js';
 import {createNativeSavedGuid} from './native-saved-guid.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
 import {runNativeTask} from './native-runtime-continuation.js';
-import {createNativeWorldAdmissionRealization} from './native-world-admission-realization.js';
 import {createNativeWorldSceneChanges} from './native-world-scene-changes.js';
 
 const BALL_TOY_NAMES=Object.freeze({
@@ -122,6 +128,7 @@ export function createIsolatedRabbitContainer(realDoc,width=1024,height=768){
  });
 
  const container=realDoc.createElement('div');
+ container.setAttribute?.('data-petz-desktop-layer','');
  isolatedBody.append(container);
  Object.defineProperty(container,'ownerDocument',{configurable:true,get:()=>isolatedDoc});
  Object.defineProperty(container,'clientWidth',{configurable:true,get:()=>boxWidth});
@@ -176,6 +183,10 @@ export async function createBabyzRabbitWorld({
  document:realDoc=globalThis.document,
  audioContext,
  delegatePresenter=null,
+ frameRate=null,
+ gpuDrawing=null,
+ frameInterpolation='pose',
+ hexOptions=null,
  geometry={},
  muted=false,
  onFrame=null,
@@ -189,16 +200,19 @@ export async function createBabyzRabbitWorld({
  const isolated=suppliedContainer?null:createIsolatedRabbitContainer(realDoc,width,height);
  const container=suppliedContainer??isolated.container;
  const optionStorage=createMemoryOptionStorage();
+ if(typeof hexOptions==='string'&&hexOptions.length>0)optionStorage.setItem(BROWSER_HEX_OPTIONS_KEY,hexOptions);
  const petStorage=createEphemeralPetStorage();
  const viewport=()=>({left:0,top:0,right:width,bottom:height});
 
  let yard=null,rabbit=null,closed=false,closingPromise=null,lastMealStamp=0,lastPourTick=-100,lastBabyDodgeTick=-100;
+ let pendingSecondaryGrab=false,deferredSecondaryMove=null;
  const ballProxies=new Map(),foodProxies=new Map(),babyProxies=new Map();
 
  let runtime=null;
  const framePresenter={
   bind(backing,visible){delegatePresenter?.bind?.(backing,visible);},
   unbind(backing){delegatePresenter?.unbind?.(backing);},
+  retire(visible){delegatePresenter?.retire?.(visible);},
   invalidate(sourceCanvas,blit){
    delegatePresenter?.invalidate?.(sourceCanvas,blit);
    if(closed||!runtime)return;
@@ -208,6 +222,8 @@ export async function createBabyzRabbitWorld({
    if(delegatePresenter?.afterRoomFrame)delegatePresenter.afterRoomFrame(backing,complete);
    else complete?.();
   },
+  motion(surfaceArg){return delegatePresenter?.motion?.(surfaceArg);},
+  poses(ownersArg){return delegatePresenter?.poses?.(ownersArg);},
   overlay(backing,record){delegatePresenter?.overlay?.(backing,record);},
   markIdle(){delegatePresenter?.markIdle?.();},
   setPaused(value){delegatePresenter?.setPaused?.(value);},
@@ -218,6 +234,7 @@ export async function createBabyzRabbitWorld({
    if(delegatePresenter?.afterPresent)delegatePresenter.afterPresent(cb);
    else cb?.();
   },
+  frameSource:visible=>delegatePresenter?.frameSource?.(visible)??visible,
   unshown:()=>delegatePresenter?.unshown?.()??false,
   dispose(){delegatePresenter?.dispose?.();},
  };
@@ -231,6 +248,8 @@ export async function createBabyzRabbitWorld({
   petStorage,
   audioContext,
   framePresenter,
+  frameRate,
+  gpuDrawing,
   viewport,
   storageNamespace:'babyz-yard-rabbit.v1',
   pigsBunnies:{enabled:{pig:false,bunny:true},subscribe:()=>()=>{}},
@@ -238,7 +257,7 @@ export async function createBabyzRabbitWorld({
   widescreenPlayrooms:{enabled:false,subscribe:()=>()=>{}},
   neglectOffline:{enabled:true,subscribe:()=>()=>{}},
   neglectPutAway:{enabled:true,subscribe:()=>()=>{}},
-  uiConfiguration:{skipPregame:true,frameInterpolation:'none'},
+  uiConfiguration:{skipPregame:true,frameInterpolation},
   onFailure:error=>{if(!closed)onFailure?.(error);},
  });
 
@@ -276,7 +295,7 @@ export async function createBabyzRabbitWorld({
 
  function computeState(){
   const pet=liveRabbit();
-  if(!pet)return {present:false,visible:false,held:false,petting:false,cursor:'default',rect:null,fall:0,tick:world.getShlGlobals()?.field368??0};
+  if(!pet)return {present:false,visible:false,held:false,petting:false,cursor:'default',rect:null,fall:0,carriedBall:null,tick:world.getShlGlobals()?.field368??0};
   const rect=actorBounds(pet);
   const held=world.global66a088?.fieldc===pet;
   const stateId=pet.stateMachine?.field4??-1;
@@ -289,14 +308,39 @@ export async function createBabyzRabbitWorld({
    const floorY=surfaceMapHorizonAt(yard.surfaceMap,cx);
    if(Number.isFinite(floorY)&&rect[3]<floorY)fall=Math.max(0,floorY-rect[3]);
   }
+  let carriedBall=null;
+  const mouthTarget=pet.execution.field32fc;
+  if(mouthTarget){
+   for(const entry of ballProxies.values()){
+    if(!entry.heldByBabyz&&entry.actor===mouthTarget&&nativeRuntimeOptionalOwner(heap,entry.actor)&&!entry.actor.execution.flag1c8){
+     const center=actorCenter(entry.actor);
+     if(center)carriedBall={id:entry.id,x:center[0],y:center[1]};
+     break;
+    }
+   }
+  }
   const visible=Boolean(rect&&rect[2]>0&&rect[0]<width&&rect[3]>0&&rect[1]<height);
-  return {present:true,visible,held,petting,stateId,cursor,rect,fall,tick:world.getShlGlobals()?.field368??0};
+  return {present:true,visible,held,petting,stateId,cursor,rect,fall,carriedBall,tick:world.getShlGlobals()?.field368??0};
+ }
+
+ function flushDeferredSecondaryMove(){
+  if(!pendingSecondaryGrab)return;
+  pendingSecondaryGrab=false;
+  const move=deferredSecondaryMove;
+  deferredSecondaryMove=null;
+  const hwnd=mainHwnd();
+  if(move&&hwnd){
+   input.observePointer({clientX:move.x,clientY:move.y,pointerType:move.pointerType});
+   const lp=((move.y&65535)<<16)|(move.x&65535);
+   messages.hostServices.postMessageA(hwnd,0x200,move.mask,lp);
+  }
  }
 
  function publishFrame(sourceCanvas=displayCanvas()){
   if(closed)return;
   const mainCanvas=displayCanvas();
   if(sourceCanvas&&mainCanvas&&sourceCanvas!==mainCanvas)return;
+  flushDeferredSecondaryMove();
   checkProxyInteractions();
   const state=computeState();
   onState?.(state);
@@ -310,7 +354,7 @@ export async function createBabyzRabbitWorld({
   for(let i=0;i<count;i++){
    const row=table[i];
    const path=ansiText(row.field202).toLowerCase();
-   if(path.endsWith('\\bunny.cat')||path.endsWith('/bunny.cat')||((row.field0<<16)>>16)===0x3fd)return i;
+   if(path.endsWith('\\bunny.bunny')||path.endsWith('/bunny.bunny')||path.endsWith('\\bunny.cat')||path.endsWith('/bunny.cat')||((row.field0<<16)>>16)===0x3fd)return i;
   }
   return -1;
  }
@@ -320,7 +364,7 @@ export async function createBabyzRabbitWorld({
   const existing=liveRabbit();
   if(existing)return computeState();
   const index=findBunnyCatalogIndex();
-  if(index<0)throw Error('Bunny.cat breed row is missing from the embedded Petz catalog.');
+  if(index<0)throw Error('Bunnyz/Bunny.bunny breed row is missing from the embedded Petz catalog.');
   const rows=world.global66a598;
   const raw=heap.registerStackStorage(new Uint8Array(0x430));
   const descriptor=nativeLoadInfoStorage(heap.bytes(raw,0,0x430));
@@ -333,18 +377,33 @@ export async function createBabyzRabbitWorld({
    const loaded=createNativeDownloadLoading(world,heap).load(0,descriptor.field202,descriptor.field308);
    pet=loaded&&(isNativeBreedVtable(loaded.execution?.field0)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(loaded.execution?.field0?.address))
     ?loaded:world.castNativeAdoptionInsertionPet?.(loaded)??null;
-   if(!pet)throw Error('Could not construct native Bunny.cat PetSprite.');
+   if(!pet)throw Error('Could not construct native Bunnyz/Bunny.bunny PetSprite.');
+   const s=pet.execution;
+   const preInfo=s.field4b64;
+   if(preInfo?.field9b0?.field0){
+    const ageTrait=nativePetzInfoTraits(preInfo.field9b0.field0)?.[8];
+    if(ageTrait)createNativePetBiorhythmUpdate(world).traitVirtual(ageTrait,ageTrait.field0,0x10,100);
+   }
+   s.field3e10=0;
+   s.flag3e14=1;
    const init=()=>world.initializeNativeBreedNormal(pet,descriptor,1);
    if(world.nativeBunnyLooks?.withAdoption)world.nativeBunnyLooks.withAdoption(init);
    else init();
-   pet.execution.field39a8|=0x200;
-   pet.execution.flag3e14=1;
+   if(s.field3d50)createNativePetEndFloorPlay(world).enable(s.field3d50,0,pet);
+   s.flag3e0c=0;
+   s.flag32a0=0;
+   s.field39a8|=0x200;
+   s.flag490f=1;
+   const fudgers=createNativeFudgerControls(pet,world);
+   s.flage4c=1;fudgers.setFudgerNow(0xe18,0);
+   s.flagf04=1;fudgers.setFudgerNow(0xed0,0);
   }finally{
    heap.releaseStackStorage(raw);
   }
 
-  // Tune biorhythms so the visiting rabbit starts lively, friendly and receptive to treats.
-  const info=pet.execution.field4b64;
+  // Tune biorhythms and rebuild adult LnZ geometry so the visiting rabbit renders
+  // at full adult Petz Reframed proportions and coat fur from its first frame.
+  const s=pet.execution,info=s.field4b64;
   if(info?.field9b0?.field0){
    const traits=nativePetzInfoTraits(info.field9b0.field0);
    const bio=createNativePetBiorhythmUpdate(world);
@@ -354,23 +413,35 @@ export async function createBabyzRabbitWorld({
    setTrait(2,45); // fatness/water balance
    setTrait(7,65); // affection / playfulness
    setTrait(8,100); // adult scale/maturity
+   s.field3e44=100;
+   createNativePetLnzGeometry(pet,world).reload();
    lastMealStamp=info.field38|0;
   }
 
   createNativeSceneMembership(world).addToCurrent(manager,pet,-1);
-  createNativeWorldAdmissionRealization(world).restore(pet);
-  pet.execution.field4928=0;
-
-  // Allow arriving from either the left or right edge of the Back Yard along the grass horizon.
-  const enterRight=side==='right'||(side===null&&((world.nextRandom()>>2)%2)===1);
-  const entryX=enterRight?width-72:72;
-  const targetX=enterRight?Math.trunc(width*0.66):Math.trunc(width*0.34);
-  const horizon=yard.surfaceMap?surfaceMapHorizonAt(yard.surfaceMap,targetX):Math.trunc(height*0.62);
-  const entryY=Math.min(height-36,Math.max(horizon+28,Math.trunc((horizon+height)*0.52)));
-  pet.execution.field4904=targetX;
-  pet.execution.field4908=entryY;
-  createNativeAlpoDrawPoint(pet,world).setDrawPoint({},entryX,entryY);
+  createNativePetRestoredAdmission(world).invoke(pet,s.field0,0x91c);
+  if(s.field3d50)s.field3d50.flag20=1;
+  s.field4928=0;
   try{createNativePetState(pet,world).newState(1);}catch{}
+
+  // Spawn outside the left or right edge of the Back Yard and run/hop onto the grass lawn,
+  // matching Babyz's offscreen visitor arrival while using Petz 5's native fullscreen entry goal (31).
+  const enterRight=side==='right'||(side===null&&((world.nextRandom()>>2)%2)===1);
+  const entryX=enterRight?width+120:-120;
+  const jitter=((world.nextRandom()>>2)%101)-50;
+  const targetX=enterRight
+   ?Math.max(Math.trunc(width*0.44),Math.min(width-140,Math.trunc(width*0.58)+jitter))
+   :Math.max(140,Math.min(Math.trunc(width*0.56),Math.trunc(width*0.42)+jitter));
+  const horizon=yard.surfaceMap?surfaceMapHorizonAt(yard.surfaceMap,targetX):Math.trunc(height*0.52);
+  const baseY=Math.max(470,Math.min(height-72,height-200));
+  const entryY=Math.min(height-56,Math.max(horizon+36,baseY));
+  const targetY=Math.min(height-48,entryY+((world.nextRandom()>>2)%21));
+  s.field4904=targetX;
+  s.field4908=targetY;
+  s.flag3d70=1;
+  createNativeAlpoDrawPoint(pet,world).setDrawPoint({},entryX,entryY);
+  const empty=world.getNativeNullSprite();
+  pushGoal(pet,31,empty,empty,100,targetX,targetY,0);
 
   rabbit=pet;
   yard.repaintBackdrop();
@@ -416,25 +487,72 @@ export async function createBabyzRabbitWorld({
   return false;
  }
 
+ function rabbitPickupPoint(pet){
+  const bounds=actorBounds(pet),resources=pet?.execution?.field3080;
+  if(!bounds||!resources)return null;
+  try{
+   const contact=createNativePettingContact(pet,world);
+   const ball=contact.getModelBall(2);
+   const frame=world.getPettingCartesianPose?.(resources,0x31b8);
+   const point=frame?.field544?.points?.[ball];
+   if(point){
+    const screen=nativeBallScreenPoint(
+     {x:point[0]|0,y:point[1]|0},
+     {x:frame.field0|0,y:frame.field2|0},
+     {x:bounds[0]|0,y:bounds[1]|0},
+    );
+    return [
+     Math.max(0,Math.min(width-1,screen.x)),
+     Math.max(0,Math.min(height-1,screen.y)),
+    ];
+   }
+  }catch{}
+  return actorCenter(pet);
+ }
+
  function pointer({type,x,y,button=0,buttons=0,altKey=false,pointerType='mouse'}={}){
   if(closed)return false;
   const hwnd=mainHwnd();
   if(!hwnd)return false;
   const px=Math.max(0,Math.min(width-1,Math.trunc(Number(x)||0)));
   const py=Math.max(0,Math.min(height-1,Math.trunc(Number(y)||0)));
-  input.observePointer({clientX:px,clientY:py,pointerType});
   // Alt + Left acts as secondary press (right-drag pickup) for single-button mice/trackpads.
   const effectiveButton=altKey&&button===0?2:button;
   const effectiveButtons=altKey&&(buttons&1)?(buttons&~1)|2:buttons;
-  const lp=((py&65535)<<16)|(px&65535);
   const mask=(effectiveButtons&1?1:0)|(effectiveButtons&2?2:0)|(effectiveButtons&4?16:0);
   if(type==='move'){
+   if(pendingSecondaryGrab&&(effectiveButtons&2)){
+    deferredSecondaryMove={x:px,y:py,mask,pointerType};
+    return true;
+   }
+   pendingSecondaryGrab=false;
+   deferredSecondaryMove=null;
+   input.observePointer({clientX:px,clientY:py,pointerType});
+   const lp=((py&65535)<<16)|(px&65535);
    messages.hostServices.postMessageA(hwnd,0x200,mask,lp);
    return true;
   }
   const base={0:0x201,1:0x207,2:0x204}[effectiveButton];
   if(base===undefined)return false;
   const down=type==='down';
+  let targetX=px,targetY=py;
+  if(down&&effectiveButton===2){
+   const pet=liveRabbit();
+   if(pet&&!world.global66a088?.fieldc){
+    const grab=rabbitPickupPoint(pet);
+    if(grab){
+     targetX=grab[0];
+     targetY=grab[1];
+     pendingSecondaryGrab=true;
+     deferredSecondaryMove={x:px,y:py,mask,pointerType};
+    }
+   }
+  }else if(!down&&effectiveButton===2){
+   pendingSecondaryGrab=false;
+   deferredSecondaryMove=null;
+  }
+  const lp=((targetY&65535)<<16)|(targetX&65535);
+  input.observePointer({clientX:targetX,clientY:targetY,pointerType});
   input.observeButton(effectiveButton,down);
   messages.hostServices.postMessageA(hwnd,down?base:base+1,mask,lp);
   return true;
@@ -442,6 +560,8 @@ export async function createBabyzRabbitWorld({
 
  function releasePointerCapture(){
   if(closed)return;
+  pendingSecondaryGrab=false;
+  deferredSecondaryMove=null;
   const hwnd=mainHwnd();
   input.observeButton(0,false);
   input.observeButton(2,false);
@@ -510,7 +630,21 @@ export async function createBabyzRabbitWorld({
   if(!entry){
    const actor=spawnTrialToy(world,toyName,{field0:x|0,field4:y|0});
    actor.babyzHiddenProxy=true;
-   entry={id,toyName,actor,lastX:x|0,lastY:y|0,syncedX:x|0,syncedY:y|0,heldByBabyz:false};
+   entry={
+    id,
+    toyName,
+    actor,
+    lastX:x|0,
+    lastY:y|0,
+    syncedX:x|0,
+    syncedY:y|0,
+    heldByBabyz:false,
+    movingInBabyz:false,
+    wasCarried:false,
+    carryVx:0,
+    carryVy:0,
+    lastImpulseTick:-100,
+   };
    map.set(id,entry);
   }
   return entry;
@@ -553,12 +687,38 @@ export async function createBabyzRabbitWorld({
    const cx=Math.trunc((ball.rect[0]+ball.rect[2])/2);
    const cy=Math.trunc((ball.rect[1]+ball.rect[3])/2);
    const entry=ensureProxyToy(ballProxies,ball.id,toyName,cx,cy);
-   entry.heldByBabyz=Boolean(ball.held);
-   // When Babyz moved or holds the ball, sync its authoritative position into Petz.
-   const movedInBabyz=ball.held||Math.hypot(cx-entry.lastX,cy-entry.lastY)>1.5;
+   const held=Boolean(ball.held);
+   const moving=Boolean(ball.moving);
+   entry.heldByBabyz=held;
+   entry.movingInBabyz=moving;
+   if(held){
+    if(pet&&pet.execution.field32fc===entry.actor){
+     try{createNativeScriptSpriteAttachment(world).drop(pet,-1,666);}catch{}
+    }
+    entry.actor.execution.flag3667=0;
+    entry.wasCarried=false;
+    entry.carryVx=0;
+    entry.carryVy=0;
+    createNativeAlpoDrawPoint(entry.actor,world).setDrawPoint({},cx,cy);
+    setActorVelocityZero(entry.actor);
+    entry.syncedX=cx;entry.syncedY=cy;
+    entry.lastX=cx;entry.lastY=cy;
+    continue;
+   }
+   entry.actor.execution.flag3667=1;
+   if(pet&&pet.execution.field32fc===entry.actor){
+    const center=actorCenter(entry.actor);
+    if(center){
+     entry.syncedX=entry.lastX=center[0];
+     entry.syncedY=entry.lastY=center[1];
+    }
+    continue;
+   }
+   // When Babyz moved or is rolling/dropping the ball, sync its authoritative position into Petz.
+   const movedInBabyz=moving||Math.hypot(cx-entry.lastX,cy-entry.lastY)>1.5;
    if(movedInBabyz){
     createNativeAlpoDrawPoint(entry.actor,world).setDrawPoint({},cx,cy);
-    if(ball.held)setActorVelocityZero(entry.actor);
+    setActorVelocityZero(entry.actor);
     entry.syncedX=cx;entry.syncedY=cy;
     if(pet&&ball.fromHand){
      try{
@@ -569,8 +729,9 @@ export async function createBabyzRabbitWorld({
    }else{
     // Keep resting proxy aligned with Babyz floor spot unless Petz just batted it.
     const center=actorCenter(entry.actor);
-    if(center&&Math.hypot(center[0]-cx,center[1]-cy)>64){
+    if(center&&Math.hypot(center[0]-cx,center[1]-cy)>48){
      createNativeAlpoDrawPoint(entry.actor,world).setDrawPoint({},cx,cy);
+     setActorVelocityZero(entry.actor);
      entry.syncedX=cx;entry.syncedY=cy;
     }
    }
@@ -583,15 +744,21 @@ export async function createBabyzRabbitWorld({
   for(const item of foods){
    if(!item?.id||!Array.isArray(item.rect))continue;
    seenFoods.add(item.id);
-   const toyName=DRINK_KINDS.has(item.kind)?'Milk Bottle':'Cheese';
+   const isDrink=DRINK_KINDS.has(item.kind);
+   const toyName=isDrink?'Milk Bottle':'Cheese';
    const cx=Math.trunc((item.rect[0]+item.rect[2])/2);
    const cy=Math.trunc((item.rect[1]+item.rect[3])/2);
    const entry=ensureProxyToy(foodProxies,item.id,toyName,cx,cy);
-   if(Math.hypot(cx-entry.lastX,cy-entry.lastY)>1){
-    createNativeAlpoDrawPoint(entry.actor,world).setDrawPoint({},cx,cy);
-    entry.lastX=cx;entry.lastY=cy;
+   const held=Boolean(item.held);
+   entry.heldByBabyz=held;
+   if((held||isDrink)&&pet&&pet.execution.field32fc===entry.actor){
+    try{createNativeScriptSpriteAttachment(world).drop(pet,-1,666);}catch{}
    }
-   if(pet&&item.held){
+   entry.actor.execution.flag3667=held||isDrink?0:1;
+   createNativeAlpoDrawPoint(entry.actor,world).setDrawPoint({},cx,cy);
+   setActorVelocityZero(entry.actor);
+   entry.lastX=cx;entry.lastY=cy;
+   if(pet&&held){
     const pRect=actorBounds(pet);
     if(pRect&&Math.hypot(cx-(pRect[0]+pRect[2])/2,cy-(pRect[1]+pRect[3])/2)<180){
      try{
@@ -603,39 +770,41 @@ export async function createBabyzRabbitWorld({
   }
   retireMissingProxies(foodProxies,seenFoods,pendingRemovals);
 
-  // 3. Sync babies as friendly plush/character proxies and handle playful dodge when a baby rushes close.
+  // 3. Track baby positions for playful dodge when a baby rushes close (no grabbable plush proxy).
   const seenBabies=new Set();
   for(const baby of babies){
    if(!baby?.id||!Array.isArray(baby.rect))continue;
    seenBabies.add(baby.id);
    const cx=Math.trunc((baby.rect[0]+baby.rect[2])/2);
    const cy=Math.trunc((baby.rect[1]+baby.rect[3])/2);
-   const entry=ensureProxyToy(babyProxies,baby.id,'Catz Plush',cx,cy);
-   const speed=Math.hypot(cx-entry.lastX,cy-entry.lastY);
-   if(speed>1){
-    createNativeAlpoDrawPoint(entry.actor,world).setDrawPoint({},cx,cy);
-    setActorVelocityZero(entry.actor);
+   let entry=babyProxies.get(baby.id);
+   if(!entry){
+    entry={id:baby.id,lastX:cx,lastY:cy};
+    babyProxies.set(baby.id,entry);
    }
-   if(pet&&world.global66a088?.fieldc!==pet&&tick-lastBabyDodgeTick>18){
+   const speed=Math.hypot(cx-entry.lastX,cy-entry.lastY);
+   if(pet&&world.global66a088?.fieldc!==pet&&tick-lastBabyDodgeTick>24){
     const pCenter=actorCenter(pet);
     if(pCenter){
      const dist=Math.hypot(cx-pCenter[0],cy-pCenter[1]);
      if(dist<95&&speed>4){
       lastBabyDodgeTick=tick;
-      const awayX=Math.max(48,Math.min(width-48,pCenter[0]+(pCenter[0]>=cx?130:-130)));
+      const awayX=Math.max(56,Math.min(width-56,pCenter[0]+(pCenter[0]>=cx?140:-140)));
       const horizon=yard.surfaceMap?surfaceMapHorizonAt(yard.surfaceMap,awayX):pCenter[1];
-      pet.execution.field4904=awayX;
-      pet.execution.field4908=Math.max(horizon+16,Math.min(height-24,pCenter[1]));
-      try{createNativePetState(pet,world).newState(1);}catch{}
+      const awayY=Math.max(horizon+20,Math.min(height-32,pCenter[1]));
+      const empty=world.getNativeNullSprite();
+      pushGoal(pet,31,empty,empty,99,awayX,awayY,0);
      }
     }
    }
    entry.lastX=cx;entry.lastY=cy;
   }
-  retireMissingProxies(babyProxies,seenBabies,pendingRemovals);
+  for(const id of [...babyProxies.keys()]){
+   if(!seenBabies.has(id))babyProxies.delete(id);
+  }
 
-  // 4. Watering Can spray reaction (playful shake/hop aside instead of deleting).
-  if(pet&&wateringCan?.pouring&&Array.isArray(wateringCan.rect)&&world.global66a088?.fieldc!==pet&&tick-lastPourTick>16){
+  // 4. Watering Can spray reaction (playful hop aside instead of deleting).
+  if(pet&&wateringCan?.pouring&&Array.isArray(wateringCan.rect)&&world.global66a088?.fieldc!==pet&&tick-lastPourTick>20){
    const pRect=actorBounds(pet);
    if(pRect){
     const pourX=Math.trunc((wateringCan.rect[0]+wateringCan.rect[2])/2);
@@ -643,11 +812,11 @@ export async function createBabyzRabbitWorld({
     if(pourX>=pRect[0]-45&&pourX<=pRect[2]+45&&pourY>=pRect[1]-90&&pourY<=pRect[3]+45){
      lastPourTick=tick;
      const pCenter=actorCenter(pet)??[Math.trunc(width/2),Math.trunc(height*0.65)];
-     const hopX=Math.max(50,Math.min(width-50,pCenter[0]+(pCenter[0]>=pourX?145:-145)));
+     const hopX=Math.max(56,Math.min(width-56,pCenter[0]+(pCenter[0]>=pourX?150:-150)));
      const horizon=yard.surfaceMap?surfaceMapHorizonAt(yard.surfaceMap,hopX):pCenter[1];
-     pet.execution.field4904=hopX;
-     pet.execution.field4908=Math.max(horizon+16,Math.min(height-24,pCenter[1]));
-     try{createNativePetState(pet,world).newState(1);}catch{}
+     const hopY=Math.max(horizon+20,Math.min(height-32,pCenter[1]));
+     const empty=world.getNativeNullSprite();
+     pushGoal(pet,31,empty,empty,99,hopX,hopY,0);
     }
    }
   }
@@ -660,20 +829,50 @@ export async function createBabyzRabbitWorld({
  function checkProxyInteractions(){
   const pet=liveRabbit();
   if(!pet)return;
-  // Detect native ball kicks/bats by the rabbit and forward velocity impulses to Babyz.
+  const tick=world.getShlGlobals()?.field368??0;
+  // Detect native ball carries, drops/tosses, and kicks/bats by the rabbit without fighting Babyz physics.
   for(const entry of ballProxies.values()){
    if(entry.heldByBabyz||!nativeRuntimeOptionalOwner(heap,entry.actor)||entry.actor.execution.flag1c8)continue;
    const center=actorCenter(entry.actor);
    if(!center)continue;
+   if(pet.execution.field32fc===entry.actor){
+    entry.carryVx=center[0]-entry.syncedX;
+    entry.carryVy=center[1]-entry.syncedY;
+    entry.syncedX=entry.lastX=center[0];
+    entry.syncedY=entry.lastY=center[1];
+    entry.wasCarried=true;
+    continue;
+   }
+   if(entry.wasCarried){
+    entry.wasCarried=false;
+    entry.lastImpulseTick=tick;
+    const {speed,angle}=readActorVelocity(entry.actor);
+    const rad=angle*(Math.PI/128);
+    const rawVx=Math.abs(speed)>=1?-Math.sin(rad)*speed*0.35:entry.carryVx;
+    const rawVy=Math.abs(speed)>=1?Math.cos(rad)*speed*0.35:entry.carryVy;
+    entry.carryVx=0;entry.carryVy=0;
+    entry.syncedX=entry.lastX=center[0];
+    entry.syncedY=entry.lastY=center[1];
+    setActorVelocityZero(entry.actor);
+    onBallImpulse?.({
+     id:entry.id,
+     vx:Math.max(-16,Math.min(16,Math.round(rawVx))),
+     vy:Math.max(-12,Math.min(12,Math.round(rawVy))),
+    });
+    continue;
+   }
+   if(entry.movingInBabyz||tick-entry.lastImpulseTick<10)continue;
    const dx=center[0]-entry.syncedX,dy=center[1]-entry.syncedY;
    const {speed}=readActorVelocity(entry.actor);
-   if((Math.hypot(dx,dy)>=3||Math.abs(speed)>=2)&&world.global66a088?.fieldc!==entry.actor){
+   if((Math.hypot(dx,dy)>=4||Math.abs(speed)>=2.5)&&world.global66a088?.fieldc!==entry.actor){
     const pCenter=actorCenter(pet);
-    if(pCenter&&Math.hypot(pCenter[0]-center[0],pCenter[1]-center[1])<150){
+    if(pCenter&&Math.hypot(pCenter[0]-center[0],pCenter[1]-center[1])<110){
+     entry.lastImpulseTick=tick;
      entry.syncedX=center[0];
      entry.syncedY=center[1];
-     const vx=Math.max(-18,Math.min(18,dx||Math.sign(center[0]-pCenter[0])*6));
-     const vy=Math.max(-14,Math.min(14,dy));
+     setActorVelocityZero(entry.actor);
+     const vx=Math.max(-16,Math.min(16,dx||Math.sign(center[0]-pCenter[0])*6));
+     const vy=Math.max(-12,Math.min(12,dy));
      onBallImpulse?.({id:entry.id,vx,vy});
     }
    }
@@ -711,10 +910,11 @@ export async function createBabyzRabbitWorld({
     runtime.stop();
     releasePointerCapture();
     const pending=[];
-    for(const map of [ballProxies,foodProxies,babyProxies]){
+    for(const map of [ballProxies,foodProxies]){
      for(const entry of map.values())pending.push(...removeTrialToy({world,heap},entry.actor));
      map.clear();
     }
+    babyProxies.clear();
     await despawnRabbit().catch(()=>{});
     if(pending.length&&yard)await drainTrialScene({world,heap,drive},yard.area,pending).catch(()=>{});
     await yard?.close();

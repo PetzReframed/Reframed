@@ -565,6 +565,49 @@ test("sound options, voice words, watering can, ball impulses, and food consumpt
   mock.emitBallImpulse({id: ball.id, vx: 9, vy: -3});
   assert.deepEqual(impulses, [{vx: 9, vy: -3}]);
 
+  // Rabbit carrying a loose ball dispatches babyz-rabbit-ball-carry and yields immediately if the player grabs it.
+  const carries = [];
+  ball.addEventListener("babyz-rabbit-ball-carry", e => carries.push(e.detail));
+  mock.emitState({carriedBall: {id: ball.id, x: 350, y: 530}});
+  assert.deepEqual(carries, [{holding: true, x: 350, y: 530}]);
+  yard.scene.dataset.heldToy = ball.id;
+  mock.emitState({carriedBall: {id: ball.id, x: 360, y: 532}});
+  assert.deepEqual(carries.at(-1), {holding: false});
+  delete yard.scene.dataset.heldToy;
+
+  // Left-stroke petting animates #babyz-petting-hand frames and restores scene.style.cursor on release.
+  const petFrames = Object.fromEntries(
+    [1000, 1002, 1120, 1121, 1122, 1123, 1140, 1141, 1142, 1143, 1144, 1145, 1146].map(n => [
+      n,
+      {src: `./assets/hand-${n}.png`, x: 5, y: 6},
+    ]),
+  );
+  yard.byId.set("babyz-petting-hand", {textContent: JSON.stringify(petFrames)});
+  const petDown = Object.assign(new Event("pointerdown", {bubbles: true, cancelable: true}), {
+    isPrimary: true,
+    pointerId: 12,
+    button: 0,
+    buttons: 1,
+    clientX: 180,
+    clientY: 260,
+    pointerType: "mouse",
+  });
+  yard.scene.dispatchEvent(petDown);
+  assert.match(yard.scene.style.cursor, /hand-1120\.png/);
+  binding.update(61);
+  assert.match(yard.scene.style.cursor, /hand-1121\.png/);
+  const petUp = Object.assign(new Event("pointerup", {bubbles: true, cancelable: true}), {
+    isPrimary: true,
+    pointerId: 12,
+    button: 0,
+    buttons: 0,
+    clientX: 180,
+    clientY: 260,
+    pointerType: "mouse",
+  });
+  yard.scene.dispatchEvent(petUp);
+  assert.equal(yard.scene.style.cursor, "");
+
   // Rabbit eating the cracker fires babyz-treat-eaten on document.
   const eaten = [];
   yard.doc.addEventListener("babyz-treat-eaten", e => eaten.push(e.detail));
@@ -578,4 +621,61 @@ test("sound options, voice words, watering can, ball impulses, and food consumpt
   yard.view.dispatchEvent(Object.assign(new Event("pagehide"), {persisted: false}));
   await new Promise(r => setImmediate(r));
   assert.equal(mock.calls.closeCount, 1);
+});
+
+test("bindBunny uses adoptedStyleSheets and data-pet-hand without inline style writes when CSSStyleSheet is available", async () => {
+  const yard = makeYardFixture();
+  const mock = makeMockEngineFactory();
+  const petFrames = Object.fromEntries(
+    [1000, 1002, 1120, 1121, 1122, 1123, 1140].map(n => [n, {src: `./assets/hand-${n}.png`, x: 4, y: 3}]),
+  );
+  yard.byId.set("babyz-petting-hand", {textContent: JSON.stringify(petFrames)});
+  yard.doc.baseURI = "https://example.invalid/babyz/";
+  yard.doc.adoptedStyleSheets = [];
+  yard.view.CSSStyleSheet = class { replaceSync(text) { this.text = text; } };
+  yard.canvas.style = new Proxy({}, {
+    set() { throw new Error("CSP style-src 'self' forbids inline canvas.style writes"); },
+  });
+  yard.scene.style = new Proxy({}, {
+    set() { throw new Error("CSP style-src 'self' forbids inline scene.style writes"); },
+  });
+
+  const binding = bindBunny(yard.scene, () => 0, {
+    timers: yard.timers,
+    loadEngine: opts => mock.loadEngine(opts),
+  });
+  binding.update(1);
+  await new Promise(r => setImmediate(r));
+  for (let frame = 2; frame <= 10; frame++) binding.update(frame);
+  await new Promise(r => setImmediate(r));
+
+  assert.equal(yard.doc.adoptedStyleSheets.length, 1);
+  assert.match(yard.doc.adoptedStyleSheets[0].text, /canvas#yard-rabbit/);
+
+  const petDown = Object.assign(new Event("pointerdown", {bubbles: true, cancelable: true}), {
+    isPrimary: true,
+    pointerId: 33,
+    button: 0,
+    buttons: 1,
+    clientX: 180,
+    clientY: 260,
+    pointerType: "mouse",
+  });
+  yard.scene.dispatchEvent(petDown);
+  assert.equal(yard.doc.adoptedStyleSheets.length, 2);
+  assert.match(yard.doc.adoptedStyleSheets[1].text, /\[data-pet-hand="1120"\]/);
+  assert.equal(yard.scene.dataset.petHand, "1120");
+  binding.update(11);
+  assert.equal(yard.scene.dataset.petHand, "1121");
+  const petUp = Object.assign(new Event("pointerup", {bubbles: true, cancelable: true}), {
+    isPrimary: true,
+    pointerId: 33,
+    button: 0,
+    buttons: 0,
+    clientX: 180,
+    clientY: 260,
+    pointerType: "mouse",
+  });
+  yard.scene.dispatchEvent(petUp);
+  assert.equal(yard.scene.dataset.petHand, undefined);
 });

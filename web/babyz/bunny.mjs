@@ -1,4 +1,4 @@
-// The Back Yard's visiting rabbit (port addition, babyz/toys.md#the-bunny): an interactive Petz 5 native Bunny.cat
+// The Back Yard's visiting rabbit (port addition, babyz/toys.md#the-bunny): an interactive Petz 5 native Bunnyz/Bunny.bunny
 // simulation running inside a transparent Playpen-compatible yard host. Players can stroke the rabbit to pet it,
 // right-drag (Alt+drag, or touch and hold) to pick it up, roll balls for it to chase, offer snacks or milk bottles,
 // spray near it with the Watering Can, photograph it, and summon it by voice.
@@ -10,6 +10,45 @@ const TOUCH_HOLD_MS = 450;
 const TOUCH_SLOP_PX = 12;
 const ENTRY_DELAY_FRAMES = 8;
 const REVISIT_DELAY_FRAMES = 12;
+const VALID_HAND_SRC = /^(?:data:image\/png;base64,[A-Za-z0-9+/]+={0,2}|\.\/assets\/[A-Za-z0-9._-]+)$/;
+const adoptedRabbitCanvasDocs = new WeakSet();
+const adoptedRabbitPetHandDocs = new WeakSet();
+
+function ensureRabbitCanvasStyleSheet(doc) {
+  const StyleSheet = doc?.defaultView?.CSSStyleSheet ?? globalThis.CSSStyleSheet;
+  if (typeof StyleSheet !== "function" || !Array.isArray(doc?.adoptedStyleSheets)) return false;
+  if (doc.getElementById?.("babyz-house")?.hasAttribute?.("data-house-hand")) return true;
+  if (adoptedRabbitCanvasDocs.has(doc)) return true;
+  const sheet = new StyleSheet();
+  sheet.replaceSync("canvas#yard-rabbit, canvas[data-yard-rabbit] { image-rendering:auto }");
+  doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];
+  adoptedRabbitCanvasDocs.add(doc);
+  return true;
+}
+
+function ensureRabbitPetHandStyleSheet(doc, frames) {
+  const StyleSheet = doc?.defaultView?.CSSStyleSheet ?? globalThis.CSSStyleSheet;
+  if (typeof StyleSheet !== "function" || !Array.isArray(doc?.adoptedStyleSheets)) return false;
+  if (doc.getElementById?.("babyz-house")?.hasAttribute?.("data-house-hand")) return true;
+  if (adoptedRabbitPetHandDocs.has(doc)) return true;
+  if (!frames || typeof frames !== "object") return false;
+  const rules = [];
+  for (const [frameId, frame] of Object.entries(frames)) {
+    if (!/^\d+$/.test(frameId) || !frame || !Number.isInteger(frame.x) || !Number.isInteger(frame.y)) continue;
+    if (typeof frame.src !== "string" || !VALID_HAND_SRC.test(frame.src)) continue;
+    const url = frame.src.startsWith("data:") || !doc.baseURI ? frame.src : new URL(frame.src, doc.baseURI).href;
+    rules.push(
+      `.scene:not([data-toy-hand-frame])[data-pet-hand="${frameId}"], ` +
+      `.scene:not([data-toy-hand-frame])[data-pet-hand="${frameId}"] * { cursor:url("${url}") ${frame.x} ${frame.y}, auto !important }`,
+    );
+  }
+  if (!rules.length) return false;
+  const sheet = new StyleSheet();
+  sheet.replaceSync(rules.join("\n"));
+  doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];
+  adoptedRabbitPetHandDocs.add(doc);
+  return true;
+}
 
 // Retained for tests/babyz/check_original_turns.py, which compares Babyz.exe's half-turn rotation clamp.
 export function bunnyTurn(aimFudger, rotation, turn) {
@@ -146,8 +185,9 @@ export function bindBunny(scene, _rand15, options = {}) {
   let engine = null, booting = null, unavailable = false, closed = false;
   let inYard = !scene.closest?.("[hidden]");
   let currentFrame = 0, spawnAtFrame = ENTRY_DELAY_FRAMES, spawning = false, pendingVoiceCall = null;
-  let state = {present: false, visible: false, held: false, petting: false, cursor: "default", rect: null, fall: 0};
-  let hand = null, activePointer = null, suppressContextMenu = false, hoverCursorOwned = false;
+  let state = {present: false, visible: false, held: false, petting: false, cursor: "default", rect: null, fall: 0, carriedBall: null};
+  let hand = null, activePointer = null, suppressContextMenu = false;
+  let carriedBallId = null, petHandFrames = null, petHandQueue = [], petHandTurned = false, petHandPainted = "";
   let activePour = null;
   const handHeldBalls = new Set();
 
@@ -174,19 +214,74 @@ export function bindBunny(scene, _rand15, options = {}) {
     }, {capture: true, passive: true});
   }
 
-  function setSceneCursor(cursor) {
-    if (!scene.style) return;
-    if (cursor && cursor !== "default") {
-      scene.style.cursor = cursor;
-      hoverCursorOwned = true;
-    } else if (hoverCursorOwned) {
+  function readPetHandFrames() {
+    if (petHandFrames !== null) return petHandFrames;
+    const raw = doc?.getElementById?.("babyz-petting-hand")?.textContent;
+    if (!raw) return false;
+    try {
+      petHandFrames = JSON.parse(raw);
+    } catch {
+      petHandFrames = false;
+    }
+    return petHandFrames;
+  }
+
+  function clearPettingCursor() {
+    petHandQueue.length = 0;
+    petHandTurned = false;
+    if (scene.dataset?.petHand !== undefined) delete scene.dataset.petHand;
+    if (petHandPainted && scene.style && scene.style.cursor === petHandPainted) {
       scene.style.cursor = "";
-      hoverCursorOwned = false;
+    }
+    petHandPainted = "";
+  }
+
+  function stepPettingCursor(contact) {
+    if (activePointer?.button !== 0) {
+      clearPettingCursor();
+      return;
+    }
+    const frames = readPetHandFrames();
+    if (!frames) return;
+    const useSheet = ensureRabbitPetHandStyleSheet(doc, frames);
+    if (!useSheet && !scene.style) return;
+    if (!petHandQueue.length) {
+      if (contact) {
+        if (!petHandTurned) petHandQueue.push(1120, 1121, 1122, 1123, 1002);
+        petHandQueue.push(1140, 1141, 1142, 1143, 1144, 1145, 1146, 1145, 1144, 1143, 1142, 1141, 1140, 1002);
+        petHandTurned = true;
+      } else if (petHandTurned) {
+        petHandQueue.push(1123, 1122, 1121, 1120, 1000);
+        petHandTurned = false;
+      } else {
+        clearPettingCursor();
+        return;
+      }
+    }
+    const frameId = petHandQueue.shift();
+    const next = frames[frameId];
+    if (!next) return;
+    if (useSheet && scene.dataset) {
+      scene.dataset.petHand = String(frameId);
+      petHandPainted = "";
+      return;
+    }
+    const url = doc?.baseURI ? new URL(next.src, doc.baseURI).href : next.src;
+    scene.style.cursor = `url("${url}") ${next.x} ${next.y}, auto`;
+    petHandPainted = scene.style.cursor;
+  }
+
+  function releaseCarriedBall() {
+    if (!carriedBallId) return;
+    const prev = doc?.getElementById?.(carriedBallId);
+    carriedBallId = null;
+    if (prev && prev.closest?.(".scene") === scene) {
+      prev.dispatchEvent?.(new CustomEvent("babyz-rabbit-ball-carry", {detail: {holding: false}}));
     }
   }
 
   function applyState(next) {
-    state = next ?? {present: false, visible: false, held: false, petting: false, cursor: "default", rect: null, fall: 0};
+    state = next ?? {present: false, visible: false, held: false, petting: false, cursor: "default", rect: null, fall: 0, carriedBall: null};
     const shown = Boolean(inYard && state.visible && Array.isArray(state.rect));
     canvas.hidden = !shown;
     if (shown) {
@@ -205,10 +300,24 @@ export function bindBunny(scene, _rand15, options = {}) {
       }
     } else {
       delete canvas.dataset.held;
-      if (scene.dataset?.heldToy === canvas.id) delete scene.dataset.heldToy;
+      if (scene.dataset?.heldToy === canvas.id && activePointer?.button !== 2) delete scene.dataset.heldToy;
     }
-    if (activePointer) {
-      setSceneCursor(state.held ? "grabbing" : state.petting ? "grab" : "pointer");
+    const carried = inYard && state.carriedBall?.id ? state.carriedBall : null;
+    if (carried) {
+      if (carriedBallId && carriedBallId !== carried.id) releaseCarriedBall();
+      const toy = doc?.getElementById?.(carried.id);
+      const freeInYard = toy && toy.closest?.(".scene") === scene &&
+        scene.dataset?.heldToy !== toy.id && !toy.dataset?.held && !toy.dataset?.babyHolder;
+      if (freeInYard) {
+        carriedBallId = carried.id;
+        toy.dispatchEvent?.(new CustomEvent("babyz-rabbit-ball-carry", {
+          detail: {holding: true, x: carried.x, y: carried.y},
+        }));
+      } else {
+        releaseCarriedBall();
+      }
+    } else {
+      releaseCarriedBall();
     }
   }
 
@@ -230,7 +339,9 @@ export function bindBunny(scene, _rand15, options = {}) {
 
   async function resolveEngineFactory() {
     if (typeof options.loadEngine === "function") {
-      return {createEngine: options.loadEngine, assetBase: options.assetBase ?? "/api/native-application/"};
+      ensureRabbitCanvasStyleSheet(doc);
+
+  return {createEngine: options.loadEngine, assetBase: options.assetBase ?? "/api/native-application/"};
     }
     if (view?.location?.protocol === "file:") return null;
     const fetchFn = options.fetchImpl ?? view?.fetch?.bind(view) ?? globalThis.fetch?.bind(globalThis);
@@ -242,7 +353,9 @@ export function bindBunny(scene, _rand15, options = {}) {
     if (typeof runtimeUrl !== "string" || !runtimeUrl) return null;
     const mod = await import(runtimeUrl);
     if (typeof mod?.createBabyzRabbitEngine !== "function") return null;
-    return {
+    ensureRabbitCanvasStyleSheet(doc);
+
+  return {
       createEngine: mod.createBabyzRabbitEngine,
       assetBase: typeof config.assets === "string" && config.assets ? config.assets : "/api/native-application/",
     };
@@ -379,7 +492,7 @@ export function bindBunny(scene, _rand15, options = {}) {
       engine.releasePointerCapture?.();
     }
     if (scene.dataset?.heldToy === canvas.id) delete scene.dataset.heldToy;
-    setSceneCursor(null);
+    clearPettingCursor();
   }
 
   doc?.addEventListener?.("babyz-sound-state", ({detail}) => {
@@ -467,7 +580,7 @@ export function bindBunny(scene, _rand15, options = {}) {
     } catch {
       // Synthetic test events may omit native pointer capture registration.
     }
-    setSceneCursor(isSecondary ? "grabbing" : "grab");
+    if (!isSecondary) stepPettingCursor(true);
     engine.pointer?.({
       type: "down",
       x,
@@ -487,8 +600,8 @@ export function bindBunny(scene, _rand15, options = {}) {
         activePointer.button = 2;
         activePointer.buttons = 2;
         suppressContextMenu = true;
+        clearPettingCursor();
         scene.dataset.heldToy = canvas.id;
-        setSceneCursor("grabbing");
         engine.pointer?.({type: "down", x: hx, y: hy, button: 2, buttons: 2, pointerType});
       }, TOUCH_HOLD_MS);
     }
@@ -519,11 +632,6 @@ export function bindBunny(scene, _rand15, options = {}) {
     }
     if (!inYard || !engine) return;
     engine.pointer?.({type: "move", x, y, button: 0, buttons: 0, pointerType: event.pointerType || "mouse"});
-    if (!scene.dataset?.heldToy && !scene.querySelector?.('[data-held="true"]')) {
-      setSceneCursor(engine.hitTest?.(x, y) ? "pointer" : null);
-    } else if (hoverCursorOwned) {
-      setSceneCursor(null);
-    }
   }, true);
 
   for (const endType of ["pointerup", "pointercancel", "lostpointercapture"]) {
@@ -542,7 +650,7 @@ export function bindBunny(scene, _rand15, options = {}) {
   scene.addEventListener?.("pointerleave", () => {
     if (!activePointer) {
       hand = null;
-      setSceneCursor(null);
+      clearPettingCursor();
     }
   });
 
@@ -573,7 +681,8 @@ export function bindBunny(scene, _rand15, options = {}) {
         const fromHand = handHeldBalls.has(toy.id) && !byHand;
         if (byHand) handHeldBalls.add(toy.id);
         else handHeldBalls.delete(toy.id);
-        balls.push({id: toy.id, kind, rect, held, fromHand});
+        const moving = !held && carriedBallId !== toy.id && toy.dataset?.moving !== undefined;
+        balls.push({id: toy.id, kind, rect, held, moving, fromHand});
       } else {
         foods.push({id: toy.id, kind: isBottle ? "milk-bottle" : (kind || "cracker"), rect, held});
       }
@@ -595,7 +704,8 @@ export function bindBunny(scene, _rand15, options = {}) {
     hand = null;
     handHeldBalls.clear();
     releaseActivePointer(true);
-    applyState({present: false, visible: false, held: false, petting: false, cursor: "default", rect: null, fall: 0});
+    releaseCarriedBall();
+    applyState({present: false, visible: false, held: false, petting: false, cursor: "default", rect: null, fall: 0, carriedBall: null});
     if (engine) {
       engine.setMuted?.(true);
       void Promise.resolve(engine.despawnRabbit?.()).catch(() => {});
@@ -615,7 +725,14 @@ export function bindBunny(scene, _rand15, options = {}) {
   }
 
   doc?.addEventListener?.("babyz-baby-leave", leave);
+  for (const travelEvent of ["babyz-room-enter", "babyz-house-visit"]) {
+    doc?.addEventListener?.(travelEvent, () => {
+      if (inYard && scene.closest?.("[hidden]")) leave();
+    });
+  }
   view?.addEventListener?.("pagehide", shutdown);
+
+  ensureRabbitCanvasStyleSheet(doc);
 
   return {
     leave,
@@ -639,6 +756,9 @@ export function bindBunny(scene, _rand15, options = {}) {
           bubbles: true,
           detail: {event: 19, sprite},
         }));
+      }
+      if (activePointer?.button === 0) {
+        stepPettingCursor(Boolean(state.petting || (hand && engine.hitTest?.(hand[0], hand[1]))));
       }
       if (!(now % 2)) syncYardProxies();
     },

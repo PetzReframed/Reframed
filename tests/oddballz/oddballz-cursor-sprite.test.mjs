@@ -103,3 +103,58 @@ test('world creature centering publishes native stored point without posing, inc
  w.centreCat(20000,-20000);assert.deepEqual(c.rect,{left:20000,top:-20000,right:20000,bottom:-20000});assert.deepEqual(c.middle,{x:-12768,y:12768});
  w.centreCat(21000,-21000);assert.deepEqual(c.rect,{left:-11768,top:11768,right:-11768,bottom:11768});assert.deepEqual(c.middle,{x:-11768,y:11768});
 });
+
+test('encodeOddballzCursorPng decodes 32x32 1-bpp .cur resources and cursor state recovers after off-stage release or blur',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const {zlibSync,inflateSync}=await import('node:zlib');
+ void zlibSync;
+ const {encodeOddballzCursorPng}=await import('../../web/oddballz/app.js');
+ const {createOddballzCursor,setOddballzCursor,goOddballzCursor,tickOddballzCursor}=await import('../../web/oddballz/cursor.js');
+ const cur=new Uint8Array(readFileSync(new URL('../../resources/oddballz/program/cursors/1000.cur',import.meta.url)));
+ const png=encodeOddballzCursorPng(cur);
+ assert.ok(png instanceof Uint8Array&&png.length>100);
+ assert.deepEqual([...png.subarray(0,8)],[137,80,78,71,13,10,26,10]);
+ const view=new DataView(png.buffer,png.byteOffset,png.byteLength);
+ assert.equal(view.getUint32(16),32);
+ assert.equal(view.getUint32(20),32);
+ const idatLen=view.getUint32(33);
+ const raw=inflateSync(png.subarray(41,41+idatLen));
+ assert.equal(raw.length,32*129);
+ let transparent=0,black=0,white=0;
+ for(let y=0;y<32;y++){
+  for(let x=0;x<32;x++){
+   const off=y*129+1+x*4;
+   if(raw[off+3]===0)transparent++;
+   else if(raw[off]===0)black++;
+   else if(raw[off]===255)white++;
+  }
+ }
+ assert.ok(transparent>0&&black>0&&white>0);
+ assert.equal(transparent+black+white,1024);
+
+ // 1. Grabbing and releasing while the pointer slipped outside the stage still returns classCursor to 0 (open hand 1000).
+ const hand=createOddballzCursor();hand.delay=1;
+ const shell={active:true,width:640,height:480,x:[100],y:[100]};
+ setOddballzCursor(hand,0,shell);
+ assert.equal(hand.classCursor,0);
+ shell.y[0]=-5; // pointer moved onto menu bar / outside stage
+ goOddballzCursor(hand,4,shell);
+ for(let i=0;i<8;i++)tickOddballzCursor(hand,shell);
+ assert.equal(hand.classCursor,4);
+ goOddballzCursor(hand,0,shell);
+ for(let i=0;i<8;i++)tickOddballzCursor(hand,shell);
+ assert.equal(hand.classCursor,0);
+
+ // 2. Releasing during a blur (!shell.active) updates classCursor to 0 as soon as focus returns.
+ shell.y[0]=120;
+ goOddballzCursor(hand,4,shell);
+ for(let i=0;i<8;i++)tickOddballzCursor(hand,shell);
+ assert.equal(hand.classCursor,4);
+ shell.active=false;
+ goOddballzCursor(hand,0,shell);
+ for(let i=0;i<8;i++)tickOddballzCursor(hand,shell);
+ assert.equal(hand.shown,0);
+ shell.active=true;
+ tickOddballzCursor(hand,shell);
+ assert.equal(hand.classCursor,0);
+});

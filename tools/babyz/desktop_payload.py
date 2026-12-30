@@ -127,7 +127,8 @@ def _should_keep_mounted_file(path: object, toy_paths: set[str]) -> bool:
     if normalized.startswith('c:/petz/skinz/'):
         return True
     if normalized in ('c:/petz/resource/translationkit.txt', 'c:/petz/resource/translationkitunicode.txt',
-                      'c:/petz/resource/wallpaper/logo.bmp', 'c:/petz/resource/catz/bunny.cat'):
+                      'c:/petz/resource/wallpaper/logo.bmp', 'c:/petz/resource/catz/bunny.cat',
+                      'c:/petz/resource/bunnyz/bunny.bunny'):
         return True
     if normalized in _CORE_ROOMS or normalized in toy_paths:
         return True
@@ -155,7 +156,7 @@ def write_babyz_rabbit_payload(root: Path, releases, runtime) -> None:
     folder = root / 'releases' / release.identifier
     folder.mkdir(parents=True, exist_ok=True)
     names = {entry_name}
-    for extra in ('babyz-rabbit-worker.js', 'browser-picture-keep-worker.js',
+    for extra in ('babyz-rabbit-worker.js', 'browser-ballz-pose-worker.js', 'browser-picture-keep-worker.js',
                   'native-wasm-kernels.wasm', 'native-wasm-kernels-scalar.wasm'):
         if extra in release.files:
             names.add(extra)
@@ -179,7 +180,17 @@ def write_babyz_rabbit_payload(root: Path, releases, runtime) -> None:
     if manifest.get('format') == 'petz-native-application-v2' and isinstance(manifest.get('bytes', {}).get('files'), list):
         dst_bundle.mkdir(parents=True, exist_ok=True)
         strings_desc = manifest['strings']
-        shutil.copyfile(src_bundle / strings_desc['file'], dst_bundle / strings_desc['file'])
+        strings_path = src_bundle / strings_desc['file']
+        strings_table = json.loads(strings_path.read_text(encoding='utf-8'))
+        shutil.copyfile(strings_path, dst_bundle / strings_desc['file'])
+
+        def resolve_str(val: object) -> str:
+            if isinstance(val, str):
+                return val
+            if isinstance(val, dict) and isinstance(val.get('$nativeString'), str):
+                resolved = strings_table.get(val['$nativeString'])
+                return resolved if isinstance(resolved, str) else ''
+            return ''
 
         raw_packets = {}
         for entry in manifest['entries']:
@@ -192,8 +203,8 @@ def write_babyz_rabbit_payload(root: Path, releases, runtime) -> None:
         for key in ('case', 'familyToys', 'adoptionToys', 'nursery', 'enchantedBox'):
             packet = raw_packets.get(key, (None, None))[1]
             for mod in (packet.get('modules', []) if isinstance(packet, dict) else []):
-                container = mod.get('container') if isinstance(mod, dict) else None
-                if isinstance(container, str) and container.lower().endswith('.toy'):
+                container = resolve_str(mod.get('container')) if isinstance(mod, dict) else ''
+                if container.lower().endswith('.toy'):
                     toy_paths.add(('c:/petz/resource/' + container).lower())
 
         new_entries = []
@@ -210,16 +221,56 @@ def write_babyz_rabbit_payload(root: Path, releases, runtime) -> None:
             elif key == 'breeds' and isinstance(packet, list):
                 kept = [b for b in packet if isinstance(b, dict)
                         and isinstance(b.get('modules'), list) and b['modules']
-                        and b['modules'][0].get('container') == 'Catz/Bunny.cat']
+                        and resolve_str(b['modules'][0].get('container')) in ('Catz/Bunny.cat', 'Bunnyz/Bunny.bunny')]
                 if not kept:
-                    raise ValueError('Prepared Petz bundle is missing Catz/Bunny.cat for Babyz rabbit')
+                    raise ValueError('Prepared Petz bundle is missing Bunnyz/Bunny.bunny (Catz/Bunny.cat) for Babyz rabbit')
+                bunny = kept[0]
+                bunny_rez = next(
+                    (m for m in bunny.get('modules', [])
+                     if isinstance(m, dict) and resolve_str(m.get('container')) == 'Petz 5 Rez.dll'
+                     and isinstance(m.get('resources'), list)),
+                    None,
+                )
+                if bunny_rez is not None and isinstance(bunny.get('textures'), list):
+                    has_hair6 = any(
+                        isinstance(r, dict) and resolve_str(r.get('type')) == 'BMP'
+                        and resolve_str(r.get('name')).upper() == 'HAIR6'
+                        for r in bunny_rez['resources']
+                    )
+                    if not has_hair6:
+                        hair6_res = None
+                        hair6_tex = None
+                        for other in packet:
+                            if not isinstance(other, dict) or other is bunny:
+                                continue
+                            for mod in (other.get('modules') or []):
+                                if not isinstance(mod, dict) or resolve_str(mod.get('container')) != 'Petz 5 Rez.dll':
+                                    continue
+                                for res in (mod.get('resources') or []):
+                                    if (isinstance(res, dict) and resolve_str(res.get('type')) == 'BMP'
+                                            and resolve_str(res.get('name')).upper() == 'HAIR6'):
+                                        hair6_res = res
+                                        break
+                                if hair6_res is not None:
+                                    break
+                            if hair6_res is not None:
+                                for tex in (other.get('textures') or []):
+                                    if isinstance(tex, dict) and resolve_str(tex.get('name')).upper() == 'HAIR6':
+                                        hair6_tex = dict(tex)
+                                        break
+                                break
+                        if hair6_res is not None:
+                            tex_entry = hair6_tex or {'name': 'HAIR6', 'type': 'BMP', 'mode': 1}
+                            tex_entry['index'] = len(bunny['textures'])
+                            bunny['textures'].append(tex_entry)
+                            bunny_rez['resources'].append(hair6_res)
                 packet = kept
                 rewritten = True
             elif key == 'sounds' and isinstance(packet, dict) and 'dog' in packet:
                 packet = {k: v for k, v in packet.items() if k != 'dog'}
                 rewritten = True
             elif key == 'files' and isinstance(packet, list):
-                packet = [f for f in packet if isinstance(f, dict) and _should_keep_mounted_file(f.get('path'), toy_paths)]
+                packet = [f for f in packet if isinstance(f, dict) and _should_keep_mounted_file(resolve_str(f.get('path')), toy_paths)]
                 rewritten = True
 
             refs: set[str] = set()

@@ -94,10 +94,15 @@ function populateYardRegions(world,area,{width=1024,height=768,cell=8,horizons=[
    }
   }
   if(!rects.length)rects.push([0,Math.trunc(height*0.42),width,height]);
-  // Populate diggable (0), grass (2), walkable floor (4) and play/rollable (8) regions.
+  // Populate diggable (0), grass (2), walkable floor (4) and play/rollable (8) regions,
+  // inset slightly from the 1024x768 edges so autonomous wandering stays inside the visible yard
+  // while Area::GetWorldBoundary (-200..width+200) still admits offscreen arrivals.
+  const minX=Math.min(36,Math.trunc(width*0.1)),maxX=Math.max(minX+16,width-minX);
   for(const row of [0,2,4,8]){
    for(const [l,t,r,b] of rects){
-    rect.field0=l|0;rect.field4=t|0;rect.field8=r|0;rect.fieldc=b|0;
+    const cl=Math.max(minX,l|0),cr=Math.min(maxX,r|0),ct=t|0,cb=Math.min(height-16,b|0);
+    if(cr<=cl||cb<=ct)continue;
+    rect.field0=cl;rect.field4=ct;rect.field8=cr;rect.fieldc=cb;
     add(regionAt(row),rect);
    }
   }
@@ -126,7 +131,7 @@ export function openBabyzYardScene(context,geometry={}){
  const height=Math.max(240,Math.trunc(Number(geometry.height)||768));
  const home=manager.field4.fieldc,pending=manager.field14.fieldc;
  const shell=world.getShlGlobals(),tip=heap.bytes(shell,0x3f1,1)[0];
- const admission=shell.field370,mode=shell.field274,retiring=world.retiringDormantRoom;
+ const admission=shell.field370,mode=shell.field274,retiring=world.retiringDormantRoom,prevResize=world.nativePlaypenResize;
  const renderer=world.global668e30,backdrop=renderer.field4,brightness=renderer.fieldb8;
  const membership=createNativeSceneMembership(world),cursor=world.global66a338;
  const raw=world.allocateNativePetConstruction(0xaf4);
@@ -147,6 +152,7 @@ export function openBabyzYardScene(context,geometry={}){
 
  function restore(){
   const hwnd=shell.field540;
+  world.nativePlaypenResize=prevResize;
   surface?.setDesktopTransparency?.(false,hwnd);
   if(hwnd&&world.isWindow?.(hwnd))windows?.setDesktopBounds?.(hwnd,null);
   restoreStage?.();
@@ -201,8 +207,8 @@ export function openBabyzYardScene(context,geometry={}){
    windows.setDesktopBounds(hwnd,{left:0,top:0,right:width,bottom:height});
   }
   if(shell.field2ac)Object.assign(shell.field2ac,{left:0,top:0,right:width,bottom:height});
-  // Keep Playpen bounds clipped to the 1024x768 Back Yard client rather than the 200px outer margin.
-  world.nativePlaypenResize=true;
+  // Keep Area::GetWorldBoundary's 200px outer margin active so rabbits enter from outside the yard.
+  world.nativePlaypenResize=false;
   surface?.setDesktopTransparency?.(true,hwnd);
   membership.collectOrdinals(manager);
   return {

@@ -120,7 +120,7 @@ body { padding:0; margin:0; background:#f7f5ef; color:#000; font:12px Tahoma,"Mi
 #babyz-house[data-original] .room-viewport { overflow:auto; overscroll-behavior:contain;
   max-height:calc(100svh - 2 * var(--bar-height) - var(--car-height, 0px) - 4px) }
 #babyz-house[data-original] .scene { width:var(--native-width) }
-#babyz-house .scene[data-toy-hand], #babyz-house .scene[data-toy-hand] * { cursor:var(--toy-hand) !important }
+#babyz-house .scene canvas#yard-rabbit, #babyz-house .scene canvas[data-yard-rabbit] { image-rendering:auto }
 #babyz-house[data-panning] .room-viewport { cursor:grab; touch-action:none }
 #babyz-house[data-panning] .room-viewport:active { cursor:grabbing }
 #babyz-house > p:has(#babyz-chest-choice) { display:none }

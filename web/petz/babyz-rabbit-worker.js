@@ -1,30 +1,62 @@
 import {connectBrowserWorkerPage} from './browser-worker-bridge.js';
+import {createBrowserBallzPoseLink} from './browser-ballz-pose-link.js';
+import {createBrowserFrameRateSetting} from './browser-frame-rate-setting.js';
+import {createBrowserGpuDrawingSetting} from './browser-general-options-extension.js';
 import {limitBrowserPictureCodecSlots} from '../shared/browser-picture-codec-slots.js';
 import {loadBabyzRabbitAssets} from './babyz-rabbit-assets.js';
 import {createBabyzRabbitWorld} from './native-babyz-rabbit-world.js';
 
 let bridge=null,worldInstance=null;
 const post=(message,transfer=[])=>self.postMessage(message,transfer);
+const poseLink=createBrowserBallzPoseLink({request:()=>post({k:'poseWorker'})});
 const serializeError=error=>({
  m:String(error?.message??error),
  n:error?.name??'Error',
  s:String(error?.stack??''),
 });
 
-async function create({buffer,roots,pictureSlots,assetBase='/api/native-application/',geometry,muted=false}){
+async function create({
+ buffer,
+ roots,
+ pictureSlots,
+ assetBase='/api/native-application/',
+ geometry,
+ muted=false,
+ frameRate:fps=60,
+ gpuDrawing:gpu=null,
+ frameInterpolation='pose',
+ hexOptions=null,
+}){
  if(pictureSlots!==undefined)limitBrowserPictureCodecSlots(pictureSlots);
  bridge=connectBrowserWorkerPage({buffer,roots,post,packFrameTransfers:true});
+ const frameRate=createBrowserFrameRateSetting({defaultFps:fps});
+ const gpuDrawing=createBrowserGpuDrawingSetting({
+  detect:()=>gpu?.available===true,
+  storage:{
+   getItem:()=>typeof gpu?.chosen==='boolean'?String(gpu.chosen):null,
+   setItem(){},
+   removeItem(){},
+  },
+ });
  const {payload}=await loadBabyzRabbitAssets({
   base:assetBase,
   onProgress:progress=>post({k:'progress',v:progress}),
  });
- const presenter=bridge.presenter({interpolation:'none'});
+ const presenter=bridge.presenter({
+  interpolation:frameInterpolation,
+  poseWorker:poseLink,
+  gpuDrawing,
+ });
  worldInstance=await createBabyzRabbitWorld({
   payload,
   payloadOwned:true,
   container:bridge.container,
   audioContext:bridge.audioContext,
   delegatePresenter:presenter,
+  frameRate,
+  gpuDrawing,
+  frameInterpolation,
+  hexOptions,
   geometry,
   muted,
   onState:state=>post({k:'state',v:state}),
@@ -60,6 +92,10 @@ async function runCommand(name,args){
 
 self.onmessage=event=>{
  const data=event.data;
+ if(data?.k==='posePort'){
+  poseLink.attach(data.port);
+  return;
+ }
  if(data?.k!=='command')return;
  const {i,name,args}=data;
  runCommand(name,args).then(

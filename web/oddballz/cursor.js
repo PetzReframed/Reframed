@@ -25,10 +25,10 @@ function pushWord(c,word){c.words[c.top++]=word;c.words.length=c.top;}
 // window class's cursor (SetClassWord GCW_HCURSOR), and set at once (SetCursor) only while the pointer's place of this
 // update is inside the stage (shell +0x2ba..+0x2c0, edges included).
 export function showOddballzCursor(c,n,shell){
- if(c.disabled!==0||!shell.active||c.set===n)return;
+ if(c.disabled!==0||!shell.active||(c.set===n&&c.classCursor===n))return;
  c.classCursor=n;
  const x=shell.x[0],y=shell.y[0];
- if(!(x<0||shell.width<x||y<0||shell.height<y)){c.set=n;if(c.trace)c.trace.push(['set',n]);}
+ if(!(x<0||shell.width<x||y<0||shell.height<y)&&c.set!==n){c.set=n;if(c.trace)c.trace.push(['set',n]);}
 }
 // 1038:0ca8: keep 0 empties the stack and forgets the loop, the hold and the aim; keep 1 only drops the hold.
 export function resetOddballzCursor(c,keep){if(keep===0){c.pos=c.top=0;c.words.length=0;c.loop=-1;c.hold=0;c.aim=-1;}else c.hold=0;}
@@ -60,7 +60,11 @@ export const oddballzCursorIdle=c=>c.top===c.pos;
 // while some is left and there is a loop, the run is read again; otherwise one number every +0xb0 updates is shown (a
 // rand2 word would be drawn there, 1088:04b4; no run has one).
 export function tickOddballzCursor(c,shell){
- if(c.top===c.pos){c.hold--;if(c.hold>0&&c.loop>=0)c.pos=c.loop;}
+ if(c.top===c.pos){
+  c.hold--;
+  if(c.hold>0&&c.loop>=0)c.pos=c.loop;
+  else if(c.shown>=0&&c.classCursor!==c.shown)showOddballzCursor(c,c.shown,shell);
+ }
  else if(++c.tick>=c.delay){
   const word=c.words[c.pos];if(word===30028)fail('A rand2 in the cursor stack is not ported.');
   c.pos++;c.shown=word;showOddballzCursor(c,word,shell);c.tick=0;

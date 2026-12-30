@@ -148,6 +148,13 @@ test('trimBabyzRabbitPayload keeps only Bunny.cat, cat/common sounds, core start
  assert.ok(files.includes('Sounds/Cat.dll'));
  assert.ok(files.includes('Toyz/Beach Ball.toy'));
  assert.ok(discarded.length>=6);
+
+ const bunnyMounted={
+  breeds:[{breedId:'cat-bunny',modules:[{container:'Bunnyz/Bunny.bunny'}],data:ref('Bunnyz/Bunny.bunny')}],
+  files:[{path:'C:/Petz/Resource/Bunnyz/Bunny.bunny',encoded:ref('Bunnyz/Bunny.bunny')}],
+ };
+ assert.deepEqual(trimBabyzRabbitPayload(bunnyMounted),['Bunnyz/Bunny.bunny']);
+ assert.equal(bunnyMounted.files.length,1);
 });
 
 test('createIsolatedRabbitContainer isolates global event listeners and adoptedStyleSheets from the host document',()=>{
@@ -155,7 +162,9 @@ test('createIsolatedRabbitContainer isolates global event listeners and adoptedS
  const hostWinListeners=[];
  const makeNode=tag=>({
   tagName:tag,
+  attributes:{},
   children:[],
+  setAttribute(k,v){this.attributes[k]=v;},
   append(...nodes){this.children.push(...nodes);},
   replaceChildren(...nodes){this.children=nodes;},
  });
@@ -186,6 +195,7 @@ test('createIsolatedRabbitContainer isolates global event listeners and adoptedS
   },
  };
  const isolated=createIsolatedRabbitContainer(fakeDoc,1024,768);
+ assert.equal(isolated.container.attributes['data-petz-desktop-layer'],'');
  let keyFired=0;
  const isolatedDoc=isolated.container.ownerDocument;
  isolatedDoc.addEventListener('keydown',()=>{keyFired++;});
@@ -203,4 +213,60 @@ test('createIsolatedRabbitContainer isolates global event listeners and adoptedS
  isolated.dispose();
  assert.equal(hostDocListeners.length,0);
  assert.equal(hostWinListeners.length,0);
+});
+
+test('trimBabyzRabbitPayload transfers HAIR6 fur texture onto Bunny Petz 5 Rez.dll without discarding its byte ref',()=>{
+ const discardedRefs=[];
+ function collectDiscarded(node){
+  if(!node||typeof node!=='object')return;
+  if(Array.isArray(node)){for(const item of node)collectDiscarded(item);return;}
+  if(Array.isArray(node.$nativeBytes)){discardedRefs.push(node);return;}
+  for(const k of Object.keys(node))collectDiscarded(node[k]);
+ }
+ const hair6RefA={$nativeBytes:['Petz 5 Rez.dll#core',17462,17462,1]};
+ const hair6RefB={$nativeBytes:['Petz 5 Rez.dll#core',17462,17462,1]};
+ const cottonRef={$nativeBytes:['Petz 5 Rez.dll#core',100,2100,1]};
+ const payload={
+  breeds:[
+   {
+    breedId:'cat-alley',
+    textures:[{index:0,name:'HAIR6',type:'BMP',mode:1}],
+    modules:[
+     {container:'Catz/Alley Cat.cat',resources:[]},
+     {container:'Catz 5 Rez.dll',resources:[]},
+     {container:'Petz 5 Rez.dll',resources:[{type:'BMP',name:'HAIR6',encoded:hair6RefA}]},
+    ],
+   },
+   {
+    breedId:'cat-bunny',
+    textures:[{index:0,name:'COTTONWHITE',type:'BMP',mode:0}],
+    modules:[
+     {container:'Catz/Bunny.cat',resources:[]},
+     {container:'Catz 5 Rez.dll',resources:[]},
+     {container:'Petz 5 Rez.dll',resources:[{type:'BMP',name:'COTTONWHITE',encoded:cottonRef}]},
+    ],
+   },
+   {
+    breedId:'cat-lynx',
+    textures:[{index:0,name:'HAIR6',type:'BMP',mode:1}],
+    modules:[
+     {container:'Catz/Desert Lynx.cat',resources:[]},
+     {container:'Catz 5 Rez.dll',resources:[]},
+     {container:'Petz 5 Rez.dll',resources:[{type:'BMP',name:'HAIR6',encoded:hair6RefB}]},
+    ],
+   },
+  ],
+ };
+ const files=trimBabyzRabbitPayload(payload,{discard:collectDiscarded});
+ assert.deepEqual(files,['Petz 5 Rez.dll#core']);
+ const bunny=payload.breeds[0];
+ assert.deepEqual(bunny.textures,[
+  {index:0,name:'COTTONWHITE',type:'BMP',mode:0},
+  {index:1,name:'HAIR6',type:'BMP',mode:1},
+ ]);
+ assert.equal(bunny.modules[2].resources.length,2);
+ assert.equal(bunny.modules[2].resources[1].name,'HAIR6');
+ assert.equal(bunny.modules[2].resources[1].encoded,hair6RefA);
+ assert.ok(!discardedRefs.includes(hair6RefA));
+ assert.ok(discardedRefs.includes(hair6RefB));
 });
