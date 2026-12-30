@@ -607,7 +607,8 @@ function refusesToy(sprite, traitFive, percent) {
 // Soft, adjective 23, is 90 to 100 for the pillows and five smaller dolls, 80 to 90 for the
 // three washing toys (babyz/sleep.md#sleeping-on-the-floor). Big Teddy Bear does not set it.
 const SOFT_TOYS = new Set(["white-pillow", "blue-pillow", "teddy-bear", "panda-bear", "clown-doll",
-                           "pink-rag-doll", "brown-rag-doll", "rag", "sponge", "towel"]);
+                           "pink-rag-doll", "brown-rag-doll", "piggy", "santa-doll", "witch-doll",
+                           "rag", "sponge", "towel"]);
 function softToy(toy) {
   const soft = toyRating(toy, 23);
   return soft === undefined ? SOFT_TOYS.has(toy.dataset?.toyKind) : soft >= 75;
@@ -2877,7 +2878,9 @@ const BOTTLE_CONCEPT = 108;
 // The word concepts of movable toys, field +0x3e08. Sprite_Ball (0x691c6f) and the picture book base
 // (0x6a43c5) supply a shared concept. The other toys set theirs in the modules (babyz/autonomous-play.md).
 const TOY_CONCEPT = {"star-ball": 88, "duo-ball": 88, "beach-ball": 88, "teddy-bear": 89, rattle: 90,
-                     "panda-bear": 91, "clown-doll": 92, "pink-rag-doll": 93, "brown-rag-doll": 94, ducky: 95, block: 96,
+                     "amoeba-rattle": 90, "polka-dot-rattle": 90,
+                     "panda-bear": 91, "clown-doll": 92, "pink-rag-doll": 93, "brown-rag-doll": 94,
+                     piggy: 89, "santa-doll": 93, "witch-doll": 93, ducky: 95, block: 96,
                      "floor-piano": 97, drum: 98, firetruck: 99, "record-player": 104, "toy-car": 105, "dogz-plush": 106, "catz-plush": 107};
 // The small toys whose modules set +0x3da8 for the second grip, in addition to the dolls.
 const SECOND_GRIP = new Set(["star-ball", "duo-ball", "block", "ducky", "stuffed-man"]);
@@ -9730,7 +9733,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       }
       const frame = carried.dataset.drawRect ? null : Array.from(carried.querySelectorAll?.("[data-toy-frame]") ?? [])
         .find(image => image.getAttribute("display") !== "none");
-      const rattleGrip = carried.dataset.toyKind === "rattle" ? frame?.dataset.hold : null;
+      const rattleGrip = (carried.dataset.rattleModel !== undefined || carried.dataset.toyKind === "rattle") ? frame?.dataset.hold : null;
       if (rattleGrip || (frame && frame.dataset.hold === undefined && carried.dataset.toyKind !== "drum")) {
         const [hx, hy] = (rattleGrip ?? carried.dataset.toyHold)?.split(",").map(Number) ?? [128, 90];
         carried.setAttribute("transform", `translate(${point[0] - hx} ${point[1] - hy})`);

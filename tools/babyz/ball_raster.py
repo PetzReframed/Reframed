@@ -166,7 +166,10 @@ def load_texture(module: PeFile, name: str, mode: int, tile: tuple[int, int], pa
     try:
         data = module.get("BMP", name)
     except AssetError:
-        return None
+        from tools.babyz.restored_toys import supplemental_texture_bmp
+        data = supplemental_texture_bmp(name)
+        if data is None:
+            return None
     width, height, pixels, source = indexed_bitmap(data)
     if width > tile[0] or height > tile[1]:
         raise AssetError(f"Texture {name} is larger than its tile")
@@ -192,7 +195,8 @@ def paint_list(rows: list[str], count: int, label: str) -> list[dict]:
             raise AssetError(f"{label} paint ball needs an existing ball and a direction")
         result.append({"ball": int(values[0]), "diameterPercent": int(values[1]),
                        "direction": [value / length for value in (ux, uy, uz)], "fill": int(values[5]),
-                       "fuzz": int(values[7]), "outline": int(values[8]), "texture": int(values[10]),
+                       "outlineColor": int(values[6]), "fuzz": int(values[7]), "outline": int(values[8]),
+                       "texture": int(values[10]),
                        "project": bool(values[11]) if len(values) == 12 else True})
     return result
 
@@ -364,9 +368,7 @@ def ball_pixels(x: int, y: int, half: int, fill: str, material: Material, colors
 
 def paint_pixels(parent: Block, rect, fill: str, material: Material, colors: list[str]) -> dict:
     """A paint ball drawn inside its parent's circle (PaintBallInfo::DrawIt, XDrawPort::XDrawClipCircle)."""
-    if material.outline != -1:
-        raise AssetError("Only paint balls without an outline are supported")
-    block = rect_block(*rect, material.fuzz)
+    block = rect_block(*rect, material.fuzz, material.outline)
     if block is None:
         return {}
     # The clip leaves the parent's outline ring (thickness outline - 1) uncovered (VA 0x4a4b5d-0x4a4cd6).
@@ -378,6 +380,11 @@ def paint_pixels(parent: Block, rect, fill: str, material: Material, colors: lis
         return {}
     textured = material.textured()
     window = _texture_window(material, block.size + block.fuzz) if textured else None
+    outline = material.outline
+    edge = material.edge
+    outlined = not textured and edge is not None and outline >= -2 and outline != -1
+    thickness = outline - 1
+    inner_rows = circle_rows(block.size - 2 * thickness, block.fuzz) if outlined and outline >= 2 and 2 * thickness < block.size else None
     pixels = {}
     first_y = max(block.top, parent.top + inset)
     last_y = min(block.top + block.size - 1, parent.top + parent.size - 1 - inset)
@@ -385,9 +392,29 @@ def paint_pixels(parent: Block, rect, fill: str, material: Material, colors: lis
         row = block.top + block.size - 1 - y
         start, end = block.rows[row]
         parent_start, parent_end = parent.rows[parent.top + parent.size - 1 - y]
-        for px in range(max(block.left + start, parent.left + parent_start + inset),
-                        min(block.left + end, parent.left + parent_end - inset)):
-            color = _texture_pixel(material, window, row, px - block.left, colors) if textured else fill
+        row_first, row_last = block.left + start, block.left + end
+        clip_first = max(row_first, parent.left + parent_start + inset)
+        clip_last = min(row_last, parent.left + parent_end - inset)
+        for px in range(clip_first, clip_last):
+            if textured:
+                color = _texture_pixel(material, window, row, px - block.left, colors)
+            elif not outlined:
+                color = fill
+            elif outline in (0, -2):
+                color = edge if px == (row_first if outline == 0 else row_last - 1) else fill
+            elif outline >= 2 and 2 * thickness >= block.size:
+                color = edge
+            elif outline == 1 or thickness < 1:
+                color = edge if px in (row_first, row_last - 1) else fill
+            elif thickness < row + 1 <= block.size - thickness:
+                in_start, in_end = inner_rows[row - thickness]
+                in_width, width = in_end - in_start, end - start
+                candidate = in_start - start + thickness
+                left_edge = 1 if candidate < 1 else min(candidate, width - in_width)
+                right_edge = width - in_width - left_edge
+                color = edge if px < row_first + left_edge or px >= row_last - right_edge else fill
+            else:
+                color = edge
             if color is not None:
                 pixels[px, y] = color
     return pixels

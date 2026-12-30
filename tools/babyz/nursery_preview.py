@@ -14,6 +14,8 @@ from tools.babyz.milk_materials import doll_materials, toy_materials
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.pose_lines import PoseLine, room_shapes
 from tools.babyz.program import script_source
+from tools.babyz.restored_toys import (RESTORED_3D_TOYS, RESTORED_DOLLS, RESTORED_RATTLES, RESTORED_SPOONS,
+                                       restored_skeleton, restored_source_module)
 
 
 CRIB_FRONT = ("NURSERY_CRIB", "Front")
@@ -56,14 +58,16 @@ RESTING_3D_TOYS = {"Milk Bottle": ("MILK", "milk-bottle", 64), "Rattle": ("RATTL
                    "Food Blob": ("FOODBLOB", "food-blob", 0),
                    # The Medicine Dropper's GetRestingX, Y and Z are that shared code too, and its InitToyExtraCode
                    # loads the model Dropper (module RVA 0x1123-0x1131, babyz/toys.md#the-medicine-dropper).
-                   "Medicine Dropper": ("DROPPER", "medicine-dropper", 0)}
+                   "Medicine Dropper": ("DROPPER", "medicine-dropper", 0),
+                   **RESTORED_3D_TOYS}
 # These share the Sprite_Doll class with its DOLL skeleton and script.
 DOLLS = {"Panda Bear", "Pink Rag Doll", "Brown Rag Doll", "Clown Doll", "Teddy Bear", "Big Teddy Bear"}
+ALL_DOLLS = DOLLS | set(RESTORED_DOLLS)
 # The toys whose ball state asks for the outline around the model: the dolls through Sprite_Doll::InitToyExtraCode
 # (Babyz.exe VA 0x69c6d5 and 0x69c6df), and the Rattle, the Spoon and the Medicine Dropper through their modules' own
 # (module VA 0x10001278 and 0x1000127e, 0x1000113d and 0x10001143, 0x10001139 and 0x1000113f). The Milk Bottle's
 # module sets neither byte (babyz/live-drawing.md#the-outline-around-the-baby).
-OUTLINED_TOYS = DOLLS | {"Rattle", "Spoon", "Medicine Dropper"}
+OUTLINED_TOYS = ALL_DOLLS | {"Rattle", "Spoon", "Medicine Dropper", *RESTORED_RATTLES, *RESTORED_SPOONS}
 
 
 def first_fill_points(width: int, height: int) -> list[tuple[str, tuple[int, int]]]:
@@ -121,14 +125,15 @@ def posed_3d_toys(game_dir: Path, colors: list[str], toy: str, rolls, hidden: tu
     relative to the model origin, and its `shapes` drawn around that origin."""
     model = RESTING_3D_TOYS[toy][0]
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
-    commands = script_source(game_dir) if toy in DOLLS else None
+    commands = script_source(game_dir) if toy in ALL_DOLLS else None
+    skeleton = restored_skeleton(toy)
     loaded = {}
     poses = []
     for roll in rolls:
-        if toy in DOLLS:
+        if toy in ALL_DOLLS:
             report = doll_materials(module, commands, colors, model, toy, roll)
         else:
-            report = toy_materials(module, colors, model, toy, roll, groups=groups, frame=skeleton_frame)
+            report = toy_materials(module, colors, model, toy, roll, skeleton=skeleton, groups=groups, frame=skeleton_frame)
         frame = report["restingFrame"]
         textures = []
         for texture in report["textures"]:
@@ -164,7 +169,7 @@ def posed_3d_toys(game_dir: Path, colors: list[str], toy: str, rolls, hidden: tu
             # DrawPaintBallz moves a paint texture with its textured parent's angles (VA 0x48bb79-0x48bbd4).
             turn = parent.turn if parent and parent.textured() else (0, 0)
             paints.setdefault(paint["parent"], []).append(
-                (paint["rect"], paint["fill"]["rgb"], material({**spec, "outlineColor": None}, turn)))
+                (paint["rect"], paint["fill"]["rgb"], material(spec, turn)))
         lines = [PoseLine(line["start"], line["end"], line["fillIndex"], line["startWidthPercent"],
                           line["endWidthPercent"], fuzz=line["fuzz"], outline=line["fullOutline"],
                           left=line["leftColor"]["index"] if line["leftColor"] else -1,
@@ -185,8 +190,14 @@ def resting_3d_toy(game_dir: Path, colors: list[str], toy: str, center: tuple[in
     with the added balls of `groups` and the palette index `fills` gives a ball instead of its own.
     `points` holds every ball's resting position relative to `origin`."""
     # Host::InitFillToyz creates no toy when the module cannot be loaded (VA 0x5e3709).
-    if not (game_dir / "Resource/Toyz" / f"{toy}.toy").is_file():
+    source_mod = restored_source_module(toy) or toy
+    if not (game_dir / "Resource/Toyz" / f"{source_mod}.toy").is_file():
         return None
+    if toy in RESTORED_3D_TOYS:
+        rez_path = game_dir / "Resource/BabyzRez.dll"
+        if not rez_path.is_file() or not any((r.kind, r.name.upper()) == ("LNZ", RESTORED_3D_TOYS[toy][0])
+                                             for r in PeFile(rez_path).resources):
+            return None
     _, element, roll = RESTING_3D_TOYS[toy]
     pose, = posed_3d_toys(game_dir, colors, toy, (roll,), hidden, groups, fills)
     left, top, right, bottom = pose["bounds"]

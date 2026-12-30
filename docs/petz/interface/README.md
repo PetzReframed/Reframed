@@ -118,6 +118,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [Pet Manager showed an adult stage for pets in the Case](bugs/port/pet-manager-case-controls.md) | Pet Manager offered an adult growth control for pets stored in the Case. |
 | [Direct pet changes ignored Pet Manager restrictions](bugs/port/pet-manager-policy.md) | Hiding or disabling Pet Manager still allowed direct pet edits through individual action controls. |
 | [Phone layout refresh blocked page startup](bugs/port/phone-layout-refresh-blocked-startup.md) | The first phone-layout refresh updated the file toolbar before backup state was initialized. |
+| [Babyz characters showed a separate Palette drawer above Hex options in Image Maker](bugs/port/image-maker-babyz-duplicate-palette-drawer.md) | Enabling `supportsItemPalette` on Babyz characters showed a duplicate **Palette** drawer directly above **Hex options**. |
 | [A rehomed pet could arrive with a different sex](bugs/port/rehomed-pet-sex-changed.md) | Rehome listings and Discord posts read the offered pet's sex differently from the adopted result. |
 | [A waiting pet can stay on its saved portrait](bugs/port/rehoming-animation-retry.md) | The picture service skipped retrying folders whenever `set.json` already existed. |
 | [Rehome briefly opened a short window](bugs/port/rehoming-opening.md) | The Adoption Center's house button briefly opened a short loading window before resizing. |

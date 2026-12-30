@@ -30,7 +30,7 @@ from tools.babyz.nursery_browser import (BOOK_INSTRUCTIONS, CARRIED_MODULES, FRA
                                          movable_dolls, picture_tools, play_foley, room_page, room_toys, saved_baby_identity,
                                          saved_baby_portrait, saved_body_and_portraits,
                                          saved_center, saved_stains, saved_toy_placements, script_sounds, storage_panel, window_audio)
-from tools.babyz.nursery_preview import DOLLS, PICTURE_BOOKS
+from tools.babyz.nursery_preview import ALL_DOLLS, DOLLS, PICTURE_BOOKS
 from tools.babyz.page_modules import BUNNY_MODULE, BUTTERFLY_MODULE, ROOM_MODULES, inline_module
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view, holds_frames
 from tools.babyz.record_player import records_view, take_player
@@ -57,7 +57,11 @@ CLOSET_ONLY = {"Dogz Plush": "the Dogz plush", "Catz Plush": "the Catz plush",
                "Flowers": "the bowl of flowers", "Panda Bear": "the panda bear",
                "Clown Doll": "the clown doll", "Pink Rag Doll": "the pink rag doll",
                "Yellow Flowers Plant": "the yellow flowers plant", "Sponge": "the sponge",
-               "Cracker Box": "the cracker box", "Cookie Jar": "the cookie jar"}
+               "Cracker Box": "the cracker box", "Cookie Jar": "the cookie jar",
+               "Piggy": "the piggy doll", "Santa Doll": "the Santa doll", "Witch Doll": "the witch doll",
+               "Amoeba Rattle": "the amoeba rattle", "Polka Dot Rattle": "the polka dot rattle",
+               "Surprise": "the surprise box", "Empty Surprise Box": "the empty surprise box",
+               "Surprise Lid": "the surprise lid"}
 TOY_LABELS = CARRIED | CLOSET_ONLY
 # The Red Toy Car drives by itself, and the arrow keys drive it (babyz/toys.md#the-red-toy-car).
 CAR_INSTRUCTIONS = (" The red toy car drives around by itself. Hold the up or down arrow key to drive it forward or "
@@ -221,7 +225,7 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     # rooms' toys, including restored copies, and even if only the camera can supply a frame.
     if (house is None and pictures) or (house is not None and room == "Attic"):
         toy_layer = picture_tools(colors) + toy_layer
-    dolls = tuple(sorted({*dict(carried), *models, *larger_only} & DOLLS))
+    dolls = tuple(sorted({*dict(carried), *models, *larger_only} & ALL_DOLLS))
     if house is None:
         toy_data += movable_dolls(game_dir, colors, dolls)
     # With the songs the records' layer draws the movable player, the record on it and the needle above both.

@@ -609,8 +609,11 @@ class NurseryPropTests(unittest.TestCase):
         self.assertEqual(sorted(paint_pixels(parent, (-2, -2, 4, 4), "paint", Material(), COLORS)), [
             (-2, -1), (-2, 0), (-1, -2), (-1, -1), (-1, 0), (0, -2), (0, -1), (0, 0)])
         self.assertEqual(paint_pixels(parent, (3, 3, 6, 6), "paint", Material(), COLORS), {})
-        with self.assertRaisesRegex(AssetError, "without an outline"):
-            paint_pixels(parent, (-2, -2, 4, 4), "paint", Material(1, "edge"), COLORS)
+        outlined = paint_pixels(parent, (-2, -2, 4, 4), "paint", Material(1, "edge"), COLORS)
+        self.assertEqual(sorted(outlined), [
+            (-2, -1), (-2, 0), (-1, -2), (-1, -1), (-1, 0), (0, -2), (0, -1), (0, 0)])
+        self.assertEqual(outlined[-2, -1], "edge")
+        self.assertEqual(outlined[-1, -1], "paint")
 
     def test_full_doll_script_gives_the_nursery_two_movable_models_and_centres_a_saved_copy(self):
         self.write_resting_2d_toys()

@@ -14,6 +14,7 @@ from tools.babyz.nursery_browser import filmstrip_group, frame_source, script_so
 from tools.babyz.nursery_preview import named_frame, resting_3d_toy
 from tools.babyz.page_modules import inline_module
 from tools.babyz.pose_preview import holds_frames
+from tools.babyz.restored_toys import RESTORED_SIPPY_CUPS, RESTORED_SPOONS, available_restored
 
 WEB = Path(__file__).resolve().parents[2] / "web/babyz"
 # Sprite_HighChair_X1::GetSitAlignPoint puts the seat 50 pixels above the chair's draw point (VA 0x62c3a0-0x62c3db).
@@ -62,9 +63,10 @@ def draw_point(rect: tuple[int, int, int, int]) -> tuple[int, int]:
     return int((left + right) / 2), int((top + bottom) / 2)
 
 
-def live_toy(name: str, model: dict) -> str:
+def live_toy(name: str, model: dict, *, attr: str | None = None) -> str:
     data = json.dumps(model, separators=(",", ":")).replace("'", "\\u0027").replace("<", "\\u003c")
-    return f'<g id="{name}-live" data-model=\'{data}\' display="none"></g>'
+    ident = f'{attr}=""' if attr else f'id="{name}-live"'
+    return f'<g {ident} data-model=\'{data}\' display="none"></g>'
 
 
 def bottle_view(game_dir: Path, colors: list[str], width: int, height: int, point: tuple[int, int] | None,
@@ -72,6 +74,42 @@ def bottle_view(game_dir: Path, colors: list[str], width: int, height: int, poin
     """The Kitchen's first Milk Bottle, also the model for a new one from the food closet or refrigerator."""
     whole = resting_3d_toy(game_dir, colors, "Milk Bottle", point, width, height) if point else None
     return carried_bottle(game_dir, colors, width, height, whole, live=live) if whole else ""
+
+
+def sippy_cup_views(game_dir: Path, colors: list[str], width: int, height: int, *, live: bool = False) -> str:
+    """Hidden models of the three restored sippy cups from BabyzRez.dll for the Kitchen food closet."""
+    entries = available_restored(game_dir, tuple((name, kind) for name, (_, kind, _) in RESTORED_SIPPY_CUPS.items()))
+    if not entries:
+        return ""
+    bottle = game_dir / "Resource/Toyz/Milk Bottle.toy"
+    class_setting = toy_class_setting(PeFile(bottle)) if bottle.is_file() else ""
+    module = PeFile(game_dir / "Resource/BabyzRez.dll") if live else None
+    views = []
+    center = (width // 2, height // 2)
+    for name, kind in entries:
+        whole = resting_3d_toy(game_dir, colors, name, center, width, height)
+        if not whole or len(whole["points"]) <= BOTTLE_NIPPLE_BALL:
+            continue
+        suckled = resting_3d_toy(game_dir, colors, name, draw_point(whole["rect"]), width, height,
+                                 hidden=(BOTTLE_NIPPLE_BALL,))
+        left, top, right, bottom = whole["rect"]
+        ox, oy = whole["origin"]
+        hold, nipple = whole["points"][BOTTLE_HOLD_BALL], whole["points"][BOTTLE_NIPPLE_BALL]
+        drawing = ""
+        if live and module is not None:
+            lnz_name, _, roll = RESTORED_SIPPY_CUPS[name]
+            report = toy_materials(module, colors, lnz_name, name, roll, skeleton="MILK")
+            drawing = live_toy(f"bottle-{kind}", toy_model(module, colors, name, report), attr="data-bottle-live")
+        views.append(
+            f'<svg class="movable-toy" viewBox="0 0 {width} {height}"><g id="{kind}" data-bottle-kind="{kind}" '
+            f'data-bottle-model="" role="img"{class_setting} aria-label="{name}" display="none" '
+            f'data-hold-ball="{hold[0]},{hold[1]}" data-nipple-ball="{nipple[0]},{nipple[1]}" '
+            f'data-suckle="" data-flavor="{BOTTLE_FLAVOR}" data-medicine="{BOTTLE_MEDICINE}" '
+            f'transform="translate({ox} {oy})">'
+            f'<rect x="{left - ox}" y="{top - oy}" width="{right - left}" height="{bottom - top}" fill="none" '
+            f'pointer-events="all" cursor="grab"/><g data-bottle-pose="whole">{whole["shapes"]}</g>'
+            f'<g data-bottle-pose="suckled" display="none">{suckled["shapes"]}</g>{drawing}</g></svg>')
+    return "".join(views)
 
 
 def carried_bottle(game_dir: Path, colors: list[str], width: int, height: int, whole: dict, *,
@@ -102,18 +140,17 @@ def carried_bottle(game_dir: Path, colors: list[str], width: int, height: int, w
             f'<g data-bottle-pose="suckled" display="none">{suckled["shapes"]}</g>{drawing}</g></svg>')
 
 
-def spoon_view(game_dir: Path, colors: list[str], width: int, height: int, point: tuple[int, int],
-               foods: dict[str, int], *, live: bool = False) -> str:
-    """The Spoon the hand takes from the food closet: hidden until then, with its empty and bitten poses and one full
-    pose for each food slug in `foods`, colored with that food's palette index."""
-    empty = resting_3d_toy(game_dir, colors, "Spoon", point, width, height)
+def _single_spoon_view(game_dir: Path, colors: list[str], width: int, height: int, point: tuple[int, int],
+                       foods: dict[str, int], *, name: str = "Spoon", kind: str = "spoon",
+                       lnz_name: str = "SPOON", skeleton: str | None = None, live: bool = False) -> str:
+    empty = resting_3d_toy(game_dir, colors, name, point, width, height)
     if empty is None:
         return ""
     if len(empty["points"]) <= SPOON_DIP_BALL:
-        raise AssetError("The Spoon model has no ball 18")
-    poses = [("empty", empty), ("bitten", resting_3d_toy(game_dir, colors, "Spoon", point, width, height,
+        raise AssetError(f"The {name} model has no ball 18")
+    poses = [("empty", empty), ("bitten", resting_3d_toy(game_dir, colors, name, point, width, height,
                                                           hidden=SPOON_BITTEN_BALLS))]
-    poses += [(f"full-{food}", resting_3d_toy(game_dir, colors, "Spoon", point, width, height, groups=(0, 1),
+    poses += [(f"full-{food}", resting_3d_toy(game_dir, colors, name, point, width, height, groups=(0, 1),
                                               fills=dict.fromkeys(SPOON_FOOD_BALLS, color)))
               for food, color in [*foods.items(), ("treat", TREAT_COLOR)]]
     left, top, right, bottom = empty["rect"]
@@ -121,21 +158,22 @@ def spoon_view(game_dir: Path, colors: list[str], width: int, height: int, point
     balls = {key: empty["points"][ball] for key, ball in (("hold", SPOON_HOLD_BALL), ("mouth", SPOON_MOUTH_BALL),
                                                            ("dip", SPOON_DIP_BALL))}
     hidden = ' display="none"'
-    shapes = "".join(f'<g data-spoon-pose="{name}"{"" if name == "empty" else hidden}>{pose["shapes"]}</g>'
-                     for name, pose in poses)
+    shapes = "".join(f'<g data-spoon-pose="{pose_name}"{"" if pose_name == "empty" else hidden}>{pose["shapes"]}</g>'
+                     for pose_name, pose in poses)
     if live:
         # Group 1 gives all four food balls their positions. The drawing hides them until a dip fills the Spoon.
         module = PeFile(game_dir / "Resource/BabyzRez.dll")
-        report = toy_materials(module, colors, "SPOON", "Spoon", 0, groups=(0, 1))
-        model = {**toy_model(module, colors, "Spoon", report), "foods": {**foods, "cookie": TREAT_COLOR, "cracker": TREAT_COLOR}}
-        shapes += live_toy("spoon", model)
+        report = toy_materials(module, colors, lnz_name, name, 0, groups=(0, 1), skeleton=skeleton)
+        model = {**toy_model(module, colors, name, report), "foods": {**foods, "cookie": TREAT_COLOR, "cracker": TREAT_COLOR}}
+        shapes += live_toy("spoon", model) if kind == "spoon" else live_toy(f"spoon-{kind}", model, attr="data-spoon-live")
     spoon = game_dir / "Resource/Toyz/Spoon.toy"
     settings = ""
     if spoon.is_file():
         resource = PeFile(spoon)
         settings = toy_class_setting(resource) + toy_banner(resource)
-    return (f'<svg class="movable-toy" viewBox="0 0 {width} {height}"><g id="spoon" role="img"{settings} aria-label="Spoon" '
-            f'display="none" data-hold-ball="{balls["hold"][0]},{balls["hold"][1]}" '
+    kind_attr = "" if kind == "spoon" else f' data-spoon-kind="{kind}"'
+    return (f'<svg class="movable-toy" viewBox="0 0 {width} {height}"><g id="{kind}"{kind_attr} role="img"{settings} '
+            f'aria-label="{name}" display="none" data-hold-ball="{balls["hold"][0]},{balls["hold"][1]}" '
             f'data-mouth-ball="{balls["mouth"][0]},{balls["mouth"][1]}" '
             f'data-dip-ball="{balls["dip"][0]},{balls["dip"][1]}" '
             f'data-draw-rect="{left - ox},{top - oy},{right - ox},{bottom - oy}" data-food="" '
@@ -143,6 +181,24 @@ def spoon_view(game_dir: Path, colors: list[str], width: int, height: int, point
             # AlpoSprite::RunClicks takes a grab inside the draw rectangle (VA 0x64029f).
             f'<rect x="{left - ox}" y="{top - oy}" width="{right - left}" height="{bottom - top}" fill="none" '
             f'pointer-events="all" cursor="grab"/>{shapes}</g></svg>')
+
+
+def spoon_view(game_dir: Path, colors: list[str], width: int, height: int, point: tuple[int, int],
+               foods: dict[str, int], *, live: bool = False) -> str:
+    """The Spoon the hand takes from the food closet: hidden until then, with its empty and bitten poses and one full
+    pose for each food slug in `foods`, colored with that food's palette index."""
+    return _single_spoon_view(game_dir, colors, width, height, point, foods, live=live)
+
+
+def extra_spoon_views(game_dir: Path, colors: list[str], width: int, height: int, point: tuple[int, int],
+                      foods: dict[str, int], *, live: bool = False) -> str:
+    """Hidden models of the three restored spoons from BabyzRez.dll for the Kitchen food closet."""
+    entries = available_restored(game_dir, tuple((name, kind) for name, (_, kind, _) in RESTORED_SPOONS.items()))
+    return "".join(
+        _single_spoon_view(game_dir, colors, width, height, point, foods, name=name, kind=kind,
+                           lnz_name=RESTORED_SPOONS[name][0], skeleton="SPOON", live=live)
+        for name, kind in entries
+    )
 
 
 def stain_view(module: PeFile, colors: list[str], width: int, height: int, foods: dict[str, int]) -> str:

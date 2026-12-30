@@ -17,7 +17,8 @@ from tools.babyz.clothing import WHITE_DIAPER, saved_clothes
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.kitchen_closet import CARRIED, CLOSET, closet_script, closet_view
 from tools.babyz.kitchen_feeding import (INSTRUCTIONS, SPOON_INSTRUCTIONS, bottle_view, care_output,
-                                         draw_point, feeding_scripts, portion_views, scene_attribute, script_sounds, spoon_view)
+                                         draw_point, extra_spoon_views, feeding_scripts, portion_views, scene_attribute,
+                                         script_sounds, sippy_cup_views, spoon_view)
 from tools.babyz.kitchen_fridge import (CABINET, FIRST_CONTENTS, FOODS, FREEZER, FREEZER_SLOT_EDGES, SLOT_EDGES,
                                         WALL_CABINETS, food_colors, food_models, frame_image, fridge_scripts,
                                         fridge_view, rect_list, slug)
@@ -34,6 +35,7 @@ from tools.babyz.nursery_browser import (BOOK_INSTRUCTIONS, CARRIED_MODULES, FRA
 from tools.babyz.nursery_preview import DOLLS, PICTURE_BOOKS, named_frame
 from tools.babyz.page_modules import BUTTERFLY_MODULE, ROOM_MODULES, inline_module
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view
+from tools.babyz.restored_toys import RESTORED_SIPPY_CUPS, RESTORED_SPOONS, available_restored
 from tools.babyz.room_inventory import ALPO_INFO_SIZE
 
 SINK_INSTRUCTIONS = " Press either faucet to run the water. Turn both off to stop it."
@@ -275,10 +277,19 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
             if toy not in carried and (game_dir / "Resource/Toyz" / f"{toy}.toy").is_file():
                 carried.append(toy)
     caseable = carried + (["Spoon"] if closet else [])
+    restored_bottles = (available_restored(game_dir, tuple((n, k) for n, (_, k, _) in RESTORED_SIPPY_CUPS.items()))
+                        if closet else ())
+    restored_spoons = (available_restored(game_dir, tuple((n, k) for n, (_, k, _) in RESTORED_SPOONS.items()))
+                       if closet else ())
+    sippy_cups = sippy_cup_views(game_dir, colors, width, height, live=live) if closet else ""
+    extra_spoons = (extra_spoon_views(game_dir, colors, width, height, draw_point(closet_layer["rect"]), foods,
+                                      live=live)
+                    if closet and spoon else "")
     microwave = next((layer["microwave"] for layer in layers if "microwave" in layer), ())
     fridge = fridge_view(game_dir, room, colors, width, height, language, layers[index], freezer,
                          walls=walls, caseable=caseable if walls else (), microwave=microwave,
-                         visitors=storage_strips(game_dir, cabinet=True) if house is not None else ())
+                         visitors=storage_strips(game_dir, cabinet=True, restored=True, colors=colors) if house is not None else (),
+                         restored_bottles=restored_bottles, restored_spoons=restored_spoons if walls else ())
     # The foods the closet gives that the refrigerator does not hold come as models (babyz/kitchen.md#the-food-closet).
     models = (food_models(game_dir, fridge["slots"], colors, width, height, language)
               if closet else {"foods": "", "sounds": {}})
@@ -376,7 +387,7 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
         magnets,
         f'<img style="inset:0;width:100%;height:100%" src="{toy_image}" alt="">', tray,
         entry_center_overlay(room, width, height, 0, 1, room_pose=True, play_nursery=True, room_name="Kitchen"),
-        bottle, fridge["foods"], models["foods"], toy_layer, spoon if closet else ""])
+        bottle, sippy_cups, fridge["foods"], models["foods"], toy_layer, spoon if closet else "", extra_spoons])
     held_sounds = held_audio(game_dir, room, language, load_type, sound_list="SOUNDS_AREA_KITCHEN",
                              script_sounds=script_sounds(pose_view),
                              other_voices={tag: script_sounds(pose_view, tag) for tag in ("SH", "CR")}
