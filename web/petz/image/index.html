@@ -672,11 +672,19 @@
               <label><input type="radio" name="scale" value="4"> 4×</label>
             </div>
           </div>
+          <div id="engine-speed-row" class="field-row">
+            <span class="field-label" id="engine-speed-label">Engine</span>
+            <div class="radios" id="engine-speed" role="radiogroup" aria-labelledby="engine-speed-label">
+              <label><input type="radio" name="engineSpeed" value="4"> Petz 4</label>
+              <label><input type="radio" name="engineSpeed" value="5" checked> Petz 5</label>
+            </div>
+          </div>
           <div class="field-row">
             <label for="speed-preset">Speed</label>
             <select id="speed-preset">
               <option value="4">25 fps (fast)</option>
-              <option value="5" selected>20 fps (game speed)</option>
+              <option value="5" selected>20 fps (Petz 5)</option>
+              <option value="petz4">18.2 fps (Petz 4)</option>
               <option value="7">14 fps</option>
               <option value="10">10 fps</option>
               <option value="14">7 fps (slow)</option>
