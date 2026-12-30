@@ -1254,7 +1254,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     for (const type of ["pointercancel", "lostpointercapture"]) {
       toy.addEventListener(type, pointerEvent => release(pointerEvent, true));
     }
-    return {take(pointerEvent, point, slot) {
+    return {travel, take(pointerEvent, point, slot) {
       contents[slot] = null;
       shown(stored, false);
       previous = null;
@@ -1796,7 +1796,10 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     if (!template) return;
     const kinds = Array.from(scene.querySelectorAll(`[data-food-kind="${event.detail.toy}"]`));
     const toy = kinds.find(node => node.dataset.putAway !== undefined) ?? copy(template);
-    foods.get(toy.id).fromCloset(event.detail.pointer, event.detail.point);
+    const food = foods.get(toy.id);
+    if (event.detail.scene) food.travel(event.detail.scene);
+    food.fromCloset(event.detail.pointer, event.detail.point);
+    event.detail.taken = true;
   });
   scene.addEventListener("pointerdown", event => {
     // The baby's own listener, bound before this one, takes a press on the baby first, as the baby stands in front.

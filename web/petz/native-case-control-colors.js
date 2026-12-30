@@ -1,89 +1,26 @@
-// RGB for Case UI controls. Each override is independent of the skin and the other colors.
-export function caseControlColors(world,defaults){
- const fill=world.nativeCaseBackgroundRgb??defaults.fill,glyph=world.nativeCaseTextRgb??defaults.glyph;
- if(!world.nativeCaseBackgroundRgb&&!world.nativeCaseTextRgb)return world.nativeCaseDividerRgb?{...defaults,edge:world.nativeCaseDividerRgb}:defaults;
- const mix=(a,b,t)=>a.map((c,i)=>Math.round(c+(b[i]-c)*t));
- return {fill,glyph,edge:world.nativeCaseDividerRgb??(world.nativeCaseBackgroundRgb?mix(fill,[255,255,255],0.4):defaults.edge),
-  shadow:world.nativeCaseBackgroundRgb?mix(fill,[0,0,0],0.5):defaults.shadow,disabled:mix(fill,glyph,0.5)};
-}
+import {
+  CASE_BUTTON_HEIGHT,
+  CASE_BUTTON_WIDTH,
+  caseBadgeFrames,
+  caseCameraFrames,
+  caseCameraPreview,
+  caseContentStart,
+  caseControlColors,
+  caseToolbarGlyph,
+  caseToolbarOpenings,
+} from '../shared/browser-case-colors.js';
 
-// The upright camera and the standalone Case controls share one cell size.
-export const CASE_BUTTON_WIDTH=22,CASE_BUTTON_HEIGHT=24;
-
-// Pixel-aligned control glyphs also fit the narrow buttons on an 85-pixel skin toolbar.
-// Three levels of ink, sampled from the sharpened normal Default.bmp camera for the picker preview.
-export const caseCameraPreview=[
- '0000000000000000000',
- '0310013310332001220',
- '0333100000000013320',
- '0012310023100321000',
- '0000101321310000000',
- '0000003310231010000',
- '0013333111112233100',
- '0132000001100002300',
- '0320000122221000330',
- '0310003321123200130',
- '0310023212212300130',
- '0310023121000300130',
- '0310023111000310130',
- '0300023300003300130',
- '0320002320023100330',
- '0132002333333102310',
- '0023333333333333000',
- '0000000000000000000',
-];
-const DOWN=['#########','.#######.','..#####..','...###...','....#....'];
-const LEFT=['....#','...##','..###','.####','#####','.####','..###','...##','....#'];
-const UP=[...DOWN].reverse(),RIGHT=LEFT.map(row=>[...row].reverse().join(''));
-export function caseToolbarGlyph(index,offset){
- if(index===5)return offset&2?LEFT:RIGHT;
- return offset&2?DOWN:UP;
-}
-// The two upright templates share an opening. Some skins include an extra
-// pixel of button face or rim at its edges. Include that fringe in the panel.
-export function caseToolbarOpenings(bytes,bottomUp){
- const pixel=(x,y)=>54+((bottomUp?599-y:y)*800+x)*3;
- // An edge may contain a shaded face or a blend with the surrounding skin.
- // Compare it to both neighbours so that a decorative border stays outside.
- const covered=(x,y,dx,dy)=>{
-  const edge=pixel(x,y),inside=pixel(x+dx,y+dy),outside=pixel(x-dx,y-dy);
-  let distance=0,projection=0;
-  for(let k=0;k<3;k++){
-   const contrast=bytes[inside+k]-bytes[outside+k];
-   distance+=contrast*contrast;projection+=(bytes[edge+k]-bytes[outside+k])*contrast;
-  }
-  return distance>256&&projection>distance*0.25;
- };
- // Use the outermost face edges from both bodies so changing size never
- // shifts a divider or exposes the original button color.
- const either=(x,y,dx,dy)=>covered(26+x,324+y,dx,dy)||covered(275+x,64+y,dx,dy);
- const upright={
-  left:either(20,55,1,0)?20:21,right:either(106,80,-1,0)?107:106,
-  top:either(36,44,0,1)?44:45,bottom:either(60,113,0,-1)?114:113,
- };
- return [upright,upright,{left:38,top:15,right:128,bottom:38}];
-}
-// Copy the icon interiors from the two camera buttons on the skin template. A one-pixel
-// sharpening filter retains the original flash, shutter and round lens at native resolution.
-export function caseCameraFrames(bytes,bottomUp){
- const at=(x,y)=>54+((bottomUp?599-y:y)*800+x)*3;
- return [[690,343],[514,515]].map(([left,top])=>{
-  const rgb=new Uint8Array(19*18*3);
-  for(let y=0;y<18;y++)for(let x=0;x<19;x++){
-   const p=at(left+x,top+y);
-   for(let k=0;k<3;k++){
-    const i=p+2-k,neighbors=bytes[i-3]+bytes[i+3]+bytes[i-2400]+bytes[i+2400];
-    rgb[(y*19+x)*3+k]=Math.max(0,Math.min(255,Math.round(2*bytes[i]-neighbors/4)));
-   }
-  }
-  return rgb;
- });
-}
-// The next cell supplies the far divider. Only the outside edge uses a
-// pixel at both ends of the cell. Keep any half-pixel remainder on one side.
-export function caseContentStart(start,end,size,outer=false){
- return start+1+Math.floor((end-start-1-Number(outer)-size)/2);
-}
+export {
+  CASE_BUTTON_HEIGHT,
+  CASE_BUTTON_WIDTH,
+  caseBadgeFrames,
+  caseCameraFrames,
+  caseCameraPreview,
+  caseContentStart,
+  caseControlColors,
+  caseToolbarGlyph,
+  caseToolbarOpenings,
+};
 export function paintCaseCamera(textures,destination,clip,cell,source,base,colors,folded=false){
  if(textures.bitDepth(destination)!==24)return;
  const origin=textures.origin(destination,{}),bounds=textures.rectangle(destination,{}),stride=textures.stride(destination);
@@ -102,45 +39,7 @@ export function paintCaseCamera(textures,destination,clip,cell,source,base,color
   }
  }finally{textures.unlock(destination);}
 }
-// ButtIconA and ButtIconB each contain normal and pressed frames for
-// female cat, female dog, male cat and male dog, in that order. Identify
-// each stock interior once at skin load so custom badges keep their art.
-const STOCK_BADGES=[0x3dbb74e2,0x2919dc0d,0x81db7cc1,0xeeec140f,0x0db68591,0x03ff6e95,0xda7911e9,0xe2db52a9];
-export function caseBadgeFrames(bytes,bottomUp,crops){
- const badges=[];
- for(const row of ['ButtIconA','ButtIconB']){
-  const first=crops.findIndex(([name])=>name===row);
-  for(let i=0;i<8;i++){
-   const [,left,top]=crops[first+i];
-   let hash=0;
-   for(let y=top+1;y<=top+20;y++){
-    let at=54+((bottomUp?599-y:y)*800+left+1)*3;
-    for(let x=0;x<19;x++,at+=3){
-     const rgb=bytes[at]|bytes[at+1]<<8|bytes[at+2]<<16;
-     hash=(Math.imul(hash,31)+rgb)>>>0;
-    }
-   }
-   if(hash!==STOCK_BADGES[i])continue;
-   if(i&1){
-    const normal=badges[first+i-1];
-    if(normal)badges[first+i]={...normal,pressed:true};
-    continue;
-   }
-   // Red separates both original pet colors from the blue face and its
-   // dark shadow. A 40% coverage cutoff retains the narrow ears and tail.
-   const red=(x,y)=>bytes[54+((bottomUp?599-top-y:top+y)*800+left+x)*3+2];
-   const base=red(3,3),ink=i&4?[173,201,244]:[234,153,216];
-   const cutoff=base+0.4*(ink[0]-base),glyph=[];
-   for(let y=2;y<=18;y++){
-    let line='';
-    for(let x=3;x<=18;x++)line+=red(x,y)>=cutoff?'#':'.';
-    glyph.push(line);
-   }
-   badges[first+i]={glyph,ink,pressed:false};
-  }
- }
- return badges;
-}
+// ButtIconA and ButtIconB stock detection lives in ../shared/browser-case-colors.js.
 // Pressed badges shade the button face down to about 60% of its normal
 // brightness. Match that range along the skin's own RGB ramp.
 function badgeBackground(data,at,fill,palette){

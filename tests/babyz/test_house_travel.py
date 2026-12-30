@@ -773,6 +773,10 @@ class HousePageTests(unittest.TestCase):
         page = Page(html)
         self.assertEqual(len(page.having("id", "babyz-chest")), 1)
         self.assertEqual(len(page.having("id", "babyz-chest-choice")), 1)
+        self.assertEqual(len(page.having("id", "babyz-petz-case")), 1)
+        self.assertEqual(len(page.having("id", "babyz-petz-case-options")), 1)
+        self.assertEqual(len(page.having("id", "house-toy-case")), 1)
+        self.assertEqual(len(page.having("popovertarget", "house-tools-menu")), 1)
         options = [(attrs["value"], "selected" in attrs) for tag, attrs in page.tags
                    if tag == "option" and attrs.get("value") in ("Frog", "Hippo", "Chest")]
         self.assertEqual(options, [("Chest", False), ("Frog", True), ("Hippo", False)])

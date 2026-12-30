@@ -118,7 +118,8 @@ def sound_options(house: bool) -> str:
 <p>Babyz Sounds On controls all sound. Play Area Sounds controls background noises in the rooms.
 The front window option quiets effects while you use another window. Music keeps playing.</p>
 <p>Auto Save Photos puts each picture in the Picture Gallery without asking.</p>
-<p>If a smaller ToyChest is full, extra toys stay in the room.</p>
+<p>If a smaller ToyChest is full, extra toys stay in the room. Turn on Use Petz Reframed Carrying Case
+to use the Petz Carrying Case with its searchable toy shelves, skins, button colors and Petz door.</p>
 <p>Turn off bubbles stops new bubbles from the Bubble Machine, bathtub and bubble suit.
 Bubbles already in the room can still pop.</p></div></form></dialog>"""
 

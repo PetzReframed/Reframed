@@ -3,6 +3,7 @@ import {openBrowserFileLibrary} from './browser-file-library.js';
 import {inspectPetAppearance} from './pet-save.js';
 import {LEGACY_PET_STORAGE_FILENAME_MAX,NATIVE_ADOPTED_PET_FILENAME_MAX} from './native-pet-save-path.js';
 import {BrowserRefusal} from '../shared/browser-refusal.js';
+import {notifyPetzCaseBridgeChanged} from '../shared/browser-petz-case-bridge.js';
 // Immutable, SHA-verified native PET bytes live in the existing file library.
 // Native-owned blob storage is separate from the prototype library, whose
 // explicit Delete action must not invalidate active native filename heads.
@@ -231,7 +232,7 @@ export async function openBrowserNativePetStorage({library,name='petz-native.pet
   const run=async()=>{
    if(closed)throw Error('Native pet storage is closed.');
    let completed=false;
-   try{const result=await action(...args);completed=true;return result;}
+   try{const result=await action(...args);completed=true;if(mode==='exclusive')notifyPetzCaseBridgeChanged('pets-changed');return result;}
    finally{if(!closed&&(completed?collectAfterSuccess:collectAfterFailure))await collect();}
   };
   return coordinated?locks.request(browserNativePetStorageLockName(name),{mode},run):run();
