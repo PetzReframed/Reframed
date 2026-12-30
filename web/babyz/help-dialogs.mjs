@@ -75,7 +75,7 @@ export function bindBabyzHelpDialogs(doc, {
     const overlay = doc.createElement("div");
     overlay.dataset[datasetKey] = "true";
     Object.assign(overlay.style, {
-      position: "absolute",
+      position: "fixed",
       inset: "22px 0 0",
       zIndex: "10000",
       display: "flex",
@@ -95,7 +95,6 @@ export function bindBabyzHelpDialogs(doc, {
       maxHeight: "100%",
       ...(height ? {height: `${height}px`} : {}),
     });
-    Object.assign(body.style, {display: "flex", flexDirection: "column", minHeight: "0"});
 
     const focusables = [];
     for (const type of ["pointerdown", "pointerup", "pointermove", "click", "dblclick", "wheel", "keyup"]) {
@@ -190,6 +189,7 @@ export function bindBabyzHelpDialogs(doc, {
 
   async function openLicence() {
     const {overlay, body, focusables} = mountModalPanel("Licence", {width: 438, height: 429, datasetKey: "licence"});
+    Object.assign(body.style, {display: "flex", flexDirection: "column", minHeight: "0"});
     const list = makeSunkenScrollList(doc, null);
     list.dataset.portAboutList = "licence";
     Object.assign(list.style, {flex: "1 1 0", minHeight: "120px"});

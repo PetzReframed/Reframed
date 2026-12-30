@@ -8,7 +8,9 @@ export const BABYZ_SPEED_STEPS = BROWSER_GAME_SPEED_STEPS;
 
 function boundTo(target, name, cache) {
   const value = Reflect.get(target, name, target);
-  if (typeof value !== "function") return value;
+  if (typeof value !== "function" || /^[A-Z]/.test(String(name)) || /(?:Context|Observer)$/.test(String(name))) {
+    return value;
+  }
   let entry = cache.get(name);
   if (entry?.[0] !== value) cache.set(name, entry = [value, value.bind(target)]);
   return entry[1];

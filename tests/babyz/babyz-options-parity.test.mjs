@@ -93,6 +93,33 @@ test("simulation clock scales virtual time across speed steps, pauses cleanly an
   control.resume();
   assert.equal(control.paused, false);
   assert.equal(control.rate, 2);
+
+  // Constructors and static namespaces stay unbound while lowercase host methods bind to base.
+  class FakeObserver {
+    constructor(cb) { this.cb = cb; }
+  }
+  const hostBase = {
+    ...base,
+    Date,
+    MutationObserver: FakeObserver,
+    Audio: class { constructor(src) { this.src = src; } },
+    AudioContext: class {},
+    webkitAudioContext: class {},
+    token: "window-host",
+    matchMedia(query) {
+      assert.equal(this, hostBase);
+      return {media: query, matches: false};
+    },
+  };
+  const {clock: hostClock} = createBabyzSimulationClock(hostBase);
+  assert.equal(hostClock.Date, Date);
+  assert.equal(typeof hostClock.Date.now(), "number");
+  assert.ok(new hostClock.MutationObserver(() => {}) instanceof FakeObserver);
+  assert.equal(new hostClock.Audio("clip.wav").src, "clip.wav");
+  assert.ok(new hostClock.AudioContext());
+  assert.ok(new hostClock.webkitAudioContext());
+  const detachedMatchMedia = hostClock.matchMedia;
+  assert.equal(detachedMatchMedia("(prefers-reduced-motion: reduce)").media, "(prefers-reduced-motion: reduce)");
 });
 
 test("5-category Sound Options routes clips, adjusts MIDI record gain and migrates legacy babyz:sound", () => {
