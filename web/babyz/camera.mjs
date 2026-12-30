@@ -185,7 +185,7 @@ function photoShot(doc, scene, size, {background, kind, last}) {
   for (const node of scene.querySelectorAll("svg[data-record-layer]")) {
     if (visible(node) && drawn(node.firstElementChild)) sprites.push({node, rect: node.babyzRecordRect()});
   }
-  const rabbit = scene.querySelector("canvas[data-yard-rabbit]");
+  const rabbit = scene.querySelector("[data-yard-rabbit]");
   if (rabbit && !rabbit.hidden && visible(rabbit) && rabbit.dataset.hitRect) {
     const [l, t, r, b] = rabbit.dataset.hitRect.split(",").map(Number);
     const clamped = [Math.max(0, l), Math.max(0, t), Math.min(size[0], r), Math.min(size[1], b)];

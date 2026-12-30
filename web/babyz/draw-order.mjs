@@ -92,8 +92,9 @@ export function bindDrawOrder(doc, clock = globalThis) {
     // A single-baby page can still give just that baby's rectangle, offset and held toy.
     const detail = {};
     scene.dispatchEvent(new CustomEvent("babyz-draw-order", {detail}));
-    const sprites = new Map(), floating = [], inCrib = [];
-    const views = Array.from(scene.querySelectorAll(":scope > svg, :scope > canvas[data-yard-rabbit]"));
+    const sprites = new Map(), floating = [], inCrib = [], views = Array.from(scene.querySelectorAll(":scope > svg"));
+    const rabbit = scene.querySelector?.("[data-yard-rabbit]");
+    if (rabbit) views.push(rabbit);
     const babies = detail.babies ?? new Map();
     if (!detail.babies && detail.rect) babies.set(views.find(view => view.matches(".entry-centers")), detail);
     const held = new Set(Array.from(babies.values(), baby => baby.holds));
@@ -142,8 +143,8 @@ export function bindDrawOrder(doc, clock = globalThis) {
         const fall = offset ? 0 : Number(view.dataset.fall ?? 0);
         sprite = {view, rect, key: rect[3] + offset + fall, now: offset === HELD && offsets.get(view) !== HELD};
         offsets.set(view, offset);
-      } else if (view.matches("canvas[data-yard-rabbit]")) {
-        if (!view.hidden && view.dataset.hitRect) {
+      } else if (view === rabbit) {
+        if (!view.hidden && view.dataset?.hitRect) {
           const rect = view.dataset.hitRect.split(",").map(Number);
           const heldRabbit = scene.dataset.heldToy === view.id || Boolean(view.dataset.held);
           const offset = heldRabbit ? HELD : 0;

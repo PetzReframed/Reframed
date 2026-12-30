@@ -396,7 +396,8 @@ test("draw-order and camera integrate canvas#yard-rabbit with babies, toys, and 
     dataset: {},
     hidden: false,
     closest: () => null,
-    querySelectorAll: () => [babySvg, rabbit],
+    querySelector: sel => sel === "[data-yard-rabbit]" ? rabbit : null,
+    querySelectorAll: sel => sel === ":scope > svg" ? [babySvg] : [],
     dispatchEvent(ev) {
       if (ev.type === "babyz-draw-order") Object.assign(ev.detail, {rect: [100, 180, 160, 260], offset: 0});
     },
@@ -474,7 +475,7 @@ test("draw-order and camera integrate canvas#yard-rabbit with babies, toys, and 
   const camScene = {
     children: [svgLayer, rabbit],
     getBoundingClientRect: () => ({left: 0, top: 0, right: 1024, bottom: 768, width: 1024, height: 768}),
-    querySelector: sel => sel === "canvas[data-yard-rabbit]" ? rabbit : null,
+    querySelector: sel => sel === "[data-yard-rabbit]" ? rabbit : null,
     querySelectorAll: sel => sel === "use[data-house-baby]" ? [poseNode] : [],
   };
 
