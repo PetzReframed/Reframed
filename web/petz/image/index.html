@@ -675,26 +675,27 @@
           <div id="engine-speed-row" class="field-row">
             <span class="field-label" id="engine-speed-label">Engine</span>
             <div class="radios" id="engine-speed" role="radiogroup" aria-labelledby="engine-speed-label">
-              <label><input type="radio" name="engineSpeed" value="4"> Petz 4</label>
-              <label><input type="radio" name="engineSpeed" value="5" checked> Petz 5</label>
+              <label><input type="radio" name="engineSpeed" value="4" checked> Petz 4</label>
+              <label><input type="radio" name="engineSpeed" value="5"> Petz 5</label>
             </div>
           </div>
           <div class="field-row">
             <label for="speed-preset">Speed</label>
             <select id="speed-preset">
               <option value="4">25 fps (fast)</option>
-              <option value="5" selected>20 fps (Petz 5)</option>
-              <option value="petz4">18.2 fps (Petz 4)</option>
+              <option value="5">20 fps (Petz 5)</option>
+              <option value="petz4" selected>18.2 fps (Petz 4)</option>
               <option value="7">14 fps</option>
               <option value="10">10 fps</option>
               <option value="14">7 fps (slow)</option>
               <option value="20">5 fps</option>
+              <option value="custom" hidden>Custom</option>
             </select>
           </div>
           <div class="slider-row">
             <label for="delay">Frame delay</label>
             <input id="delay" type="range" min="2" max="40" step="1" value="5">
-            <output id="delay-value">20 fps (50 ms)</output>
+            <output id="delay-value">18.2 fps (54.9 ms)</output>
           </div>
           <label><input type="checkbox" id="shadow"> Ground shadow</label>
         </fieldset>

@@ -32,7 +32,7 @@ The page is also available directly at `/tools/image-maker/` for Petz saves, sto
    - **My picture** (a local PNG, JPEG, WebP, BMP or JPEG XL picture up to 64 MB, fitted within 8192 × 8192 pixels)
    In **Circus** (both Petz 5 and Petz 4), choose **Props** to switch between **One-Man Band & Cannon**, **Balloon Machine & Cannon**, **One-Man Band only**, **Balloon Machine only**, **Cannon only** or **None**.
    On transparent, solid or wallpaper backgrounds, choose an output pixel scale from **1×** (default) to **4×**.
-   Switch **Engine** between **Petz 4** (18.2 fps, 54.9 ms, the Windows 95 and 98 timer tick rate) and **Petz 5** (20 fps, 50 ms, default), pick a **Speed** preset or **Frame delay**, and toggle **Ground shadow**.
+   Switch **Engine** between **Petz 4** (18.2 fps, 54.9 ms, the Windows 95 and 98 timer tick rate, default) and **Petz 5** (20 fps, 50 ms), pick a **Speed** preset or **Frame delay** (your last selection is remembered in this browser), and toggle **Ground shadow**.
 8. Use **Pause**, **Previous frame**, **Next frame** and the frame scrubber to step through the selected item's frames, press **Cut frame** (with **Undo cut** and **Restore all**) to cut unwanted frames directly from the preview, or use **Pause all** / **Play all** when several items are loaded.
 9. Under **Download**, choose **GIF (animated)**, **PNG (still)** or **JPEG XL (still)** and press **Download**.
 
