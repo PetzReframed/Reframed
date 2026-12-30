@@ -146,6 +146,13 @@ body { padding:0; margin:0; background:#f7f5ef; color:#000; font:12px Tahoma,"Mi
   #house-toolbar #house-right-tap[aria-pressed=true] { background:#0a246a; color:#fff;
     box-shadow:inset 1px 1px #404040, inset -1px -1px #fff }
 }
+@media (max-width: 560px) {
+  #house-toolbar { font-size:11px !important }
+  #house-toolbar nav button { padding:2px 4px !important }
+  #house-toolbar > button[data-port-command] { width:20px !important; min-width:20px !important }
+  #house-toolbar > button[data-port-command]:not([hidden]) ~ button[data-port-command] { margin-left:2px !important }
+  #house-toolbar #house-right-tap { margin-left:2px; padding:0 4px }
+}
 .house-room > p:first-child { display:none }
 .house-menu { box-sizing:border-box; position:fixed; margin:0; padding:2px; min-width:180px;
   max-width:calc(100vw - 8px); max-height:calc(100dvh - var(--bar-height) - 8px); overflow:auto; flex-direction:column;

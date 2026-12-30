@@ -665,9 +665,12 @@ class RebuiltTravelTests(unittest.TestCase):
         self.assertEqual(len(intercom.pop("clips")), 63)
         self.assertEqual(intercom, {"awake": list(range(14)), "asleep": list(range(14, 26)),
                                     "crying": list(range(26, 63))})
-        # Each selectable chest has its own bank, unlike the controls below.
+        # Each selectable chest has its own bank, unlike the controls below, and the Petz Carrying Case keeps
+        # its Case and Door banks together.
         self.assertEqual({name: len(bank["clips"]) for name, bank in sounds.pop("chest").items()},
                          {"Chest": 13, "Hippo": 26, "Frog": 21})
+        self.assertEqual({name: len(bank["clips"]) for name, bank in sounds.pop("petzCase").items()},
+                         {"case": 12, "door": 26})
         # Button presses, camera shutter and the four cursor recordings for petting.
         self.assertEqual({key: ({action: slots for action, slots in bank.items() if action != "clips"},
                                 len(bank["clips"])) for key, bank in sounds.items()},
