@@ -7,9 +7,10 @@ import test from "node:test";
 import {keepBook, loadBook, pagePhoto} from "../../web/babyz/book-plan.mjs";
 import {exportBabyzBackup, restoreBabyzBackup} from "../../web/babyz/backup.mjs";
 import {BABYZ_PHOTO_LIMIT, babyzPhotoStore, bindBabyzPhotoLibrary, createBabyzPhotoGallery} from "../../web/babyz/photos.mjs";
+import {babyzTextureStore} from "../../web/babyz/textures.mjs";
 import {bindBabyzStorage} from "../../web/babyz/storage-page.mjs";
 import {selectPlaymates} from "../../web/babyz/house-playmates.mjs";
-import {BABYZ_GALLERY_DATABASE, HOUSE_BABY_KEY, HOUSE_PLAYMATES_KEY, IMPORT_PREFIX, babyzEntries, houseBabies,
+import {BABYZ_GALLERY_DATABASE, BABYZ_LOCAL_FILES_DATABASE, HOUSE_BABY_KEY, HOUSE_PLAYMATES_KEY, IMPORT_PREFIX, babyzEntries, houseBabies,
   keepBaby, resetBabyzStorage} from "../../web/babyz/storage.mjs";
 import {ODDBALLZ_GALLERY_DATABASE} from "../../web/oddballz/storage.js";
 import {createBackupArchiveWriter} from "../../web/shared/browser-file-backup.js";
@@ -68,6 +69,7 @@ function browserDatabases() {
 
 // The shared modules as the page loads them from /shared/, with the codec of this test.
 const MODULES = {
+  "browser-picture-keep.js": {browserPictureKeeper: () => keeper},
   "browser-native-photo-storage.js": {...nativePhotos,
     openBrowserNativePhotoStorage: options => nativePhotos.openBrowserNativePhotoStorage({...options, keeper})},
   "browser-game-photo-gallery.js": {createGamePhotoGallery: options =>
@@ -480,4 +482,76 @@ test("a served page backs up its photos, and a page opened from disk keeps none"
     assert.equal(downloads.length, 1, page.nodes["babyz-storage-status"].textContent);
     assert.deepEqual(Object.keys(await unzip(downloads[0])).filter(member => member.startsWith("Babyz/Photos/")), photos);
   }
+});
+
+function build16BitBmp(width, height, seed = 1) {
+  const stride = Math.ceil(width * 2 / 4) * 4;
+  const out = new Uint8Array(54 + stride * height);
+  const view = new DataView(out.buffer);
+  out[0] = 0x42;
+  out[1] = 0x4d;
+  view.setUint32(2, out.length, true);
+  view.setUint32(10, 54, true);
+  view.setUint32(14, 40, true);
+  view.setInt32(18, width, true);
+  view.setInt32(22, height, true);
+  view.setUint16(26, 1, true);
+  view.setUint16(28, 16, true);
+  view.setUint32(34, stride * height, true);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      view.setUint16(54 + y * stride + x * 2, x === 0 && y === 0 ? 0x7c1f : ((x + y * seed) * 0x0421) & 0x7fff, true);
+    }
+  }
+  return out;
+}
+
+test("Back Up, Restore and Reset carry custom textures in Babyz's local-files database byte for byte", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const source = await browser();
+  const sourceTextures = babyzTextureStore({indexedDB: source.indexedDB, keeper, load});
+  // When empty, no local-files database or textures manifest entry is created.
+  const empty = await exportBabyzBackup({storage: source.storage, photos: source.photos, textures: sourceTextures});
+  assert.equal(empty.textures, undefined);
+  assert.equal(JSON.parse(new TextDecoder().decode((await unzip(empty.file))["backup.json"])).textures, undefined);
+  assert.deepEqual(source.names(), []);
+
+  const eightBit = browserPictureGalleryBmp(4, 4, new Uint8Array(4 * 4 * 4).fill(180));
+  const sixteenBit = build16BitBmp(6, 6, 3);
+  await sourceTextures.putFiles([
+    {name: "braid_tile.bmp", bytes: eightBit},
+    {name: "curl_tile.bmp", bytes: sixteenBit},
+  ], {time: 1_700_000_000});
+  assert.ok(source.names().includes(BABYZ_LOCAL_FILES_DATABASE));
+
+  const backed = await exportBabyzBackup({storage: source.storage, photos: source.photos, textures: sourceTextures});
+  assert.equal(backed.textures, 2);
+  const members = await unzip(backed.file);
+  assert.deepEqual(members["Babyz/Textures/braid_tile.bmp"], eightBit);
+  assert.deepEqual(members["Babyz/Textures/curl_tile.bmp"], sixteenBit);
+
+  const target = await browser();
+  const targetTextures = babyzTextureStore({indexedDB: target.indexedDB, keeper, load});
+  const counts = await restoreBabyzBackup({
+    file: backed.file,
+    storage: target.storage,
+    photos: target.photos,
+    textures: targetTextures,
+  });
+  assert.equal(counts.textures, 2);
+  const loaded = await targetTextures.loadMap();
+  assert.deepEqual(loaded.get("BRAID_TILE"), eightBit);
+  assert.deepEqual(loaded.get("CURL_TILE"), sixteenBit);
+
+  // Reset deletes both Babyz databases while leaving another game's database intact.
+  await (await target.gallery()).save(RED);
+  (await nativePhotos.openBrowserNativePhotoStorage({name: ODDBALLZ_GALLERY_DATABASE, indexedDB: target.indexedDB, keeper})).close();
+  assert.deepEqual(target.names().sort(), [
+    BABYZ_GALLERY_DATABASE,
+    BABYZ_LOCAL_FILES_DATABASE,
+    ODDBALLZ_GALLERY_DATABASE,
+  ].sort());
+  await resetBabyzStorage(target.storage, {indexedDB: target.indexedDB});
+  assert.deepEqual(target.names(), [ODDBALLZ_GALLERY_DATABASE]);
+  assert.equal((await targetTextures.loadMap()).size, 0);
 });

@@ -83,7 +83,7 @@ def child(args):
     e['startCertificates']=answer_certificates(page,2000)
     shell=SimpleNamespace(page=page);e['autosaveDisabled']=public_autosave(shell,False)
     if native(page,AREA)!='Adoption Center':travel(page,poll,tick,'global66ab54',0x3ca4,'Adoption Center')
-    travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
+    travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
     open_general(page);door=page.locator(DIALOG+' [data-native-control-id="1028"]')
     if door.get_attribute('aria-checked')!='true':door.click()
     page.locator(DIALOG).get_by_label('Close window',exact=True).click();page.locator(DIALOG).wait_for(state='detached')

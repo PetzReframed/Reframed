@@ -112,7 +112,7 @@ def run(browser, origin, runtime, species=None):
     try:
         page, errors, poll, tick = start(context, origin, runtime)
         assert ('worker' if application_worker(page) else 'main') == runtime
-        travel(page, poll, tick, 'global66aacc', 0x3c90, 'Snow Scene')
+        travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Snow Scene')
         poll('t=>entryModule.applicationSession.snapshot().application.tick>=t', tick()+3)
         before = observe(page, mode=mode)
         evidence['before'] = before
@@ -122,7 +122,7 @@ def run(browser, origin, runtime, species=None):
         page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         if native(page, AREA) != 'Snow Scene':
-            travel(page, poll, tick, 'global66aacc', 0x3c90, 'Snow Scene')
+            travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Snow Scene')
         poll('t=>entryModule.applicationSession.snapshot().application.tick>=t', tick()+3)
         after = observe(page, True, mode)
         evidence['after'] = after

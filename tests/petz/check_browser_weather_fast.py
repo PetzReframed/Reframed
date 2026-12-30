@@ -43,7 +43,7 @@ def settled(page, expect_parked, timeout=180):
 def go(page, tick, dest):
     cur = native(page, AREA)
     if cur == dest: return
-    g, o = ('global66ab54', 0x3ca4) if cur != 'Adoption Center' else ('global66aacc', 0x3c90)
+    g, o = ('global66ab54', 0x3ca4)
     for attempt in range(4):
         pt = native(page, BUTTON, [g, o]); page.mouse.move(pt['x'], pt['y']); page.mouse.down(); t = tick(); u = time.monotonic() + 120
         while tick() < t + 2:

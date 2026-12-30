@@ -48,7 +48,7 @@ def run(browser,origin,a):
    p=native(page,POINT,[x,y]);page.mouse.move(p['x'],p['y'],steps=8);wait(3)
   def go(name):
    here=native(page,AREA)
-   if here!=name:travel(page,poll,tick,'global66aacc'if here=='Adoption Center'else'global66ab54',0x3c90 if here=='Adoption Center'else 0x3ca4,name)
+   if here!=name:travel(page,poll,tick,'global66ab54', 0x3ca4,name)
    wait(20)
   def state():return native(page,OBS,a.name)
   def held():return [x for x in state()['actors']if x['held']]

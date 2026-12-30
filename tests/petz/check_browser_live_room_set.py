@@ -210,7 +210,7 @@ def check_live_room_set(page, cat_name, errors, poll, worker, tour):
 
     def go(destination):
         current = native(page, AREA)
-        button = ('global66aacc', 0x3c90) if current == 'Adoption Center' else ('global66ab54', 0x3ca4)
+        button = ('global66ab54', 0x3ca4)
         if current != destination:
             travel(page,poll,tick,*button,destination)
 

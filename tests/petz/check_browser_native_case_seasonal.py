@@ -52,7 +52,7 @@ def run(browser,origin,runtime):
    rows=[r for r in easter()['toys']if r['kind']=='easterbasket'and r['inArea']];assert len(rows)==1,easter();return rows[0]
   def family():
    wait(25);current=native(page,AREA)
-   if current!='Family Room':travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room')
+   if current!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
    wait(25);assert native(page,AREA)=='Family Room'
   def open_case():
    if native(page,CASE)['size']!=1: #Case button 5 opens the inventory

@@ -60,7 +60,7 @@ def run(browser,origin,runtime):
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
   current=native(page,AREA)
-  if current!='Family Room':travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,'Family Room');wait(25)
+  if current!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room');wait(25)
   acquire('Wicker Basket');assert one('Wicker Basket')['held'];move(650,500);wait(6);page.mouse.up();wait(30)
   basket=one('Wicker Basket');assert basket['inArea']and not basket['held'],basket
   acquire('Tennis Ball');l,t,r,b=one('Wicker Basket')['band'];move((l+r)//2,(t+b)//2);wait(6);page.mouse.up();wait(12)

@@ -87,7 +87,7 @@ def run(browser, origin, runtime, out):
         assert settings == {'Most Hosts At Once': 1, 'Hosts Visit Even With Many Pets Out': 1}, settings
         close_panel()
 
-        travel(page, poll, tick, 'global66aacc', 0x3c90, 'Arabia')
+        travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Arabia')
         # Arabia's first-visit help ("Click on the vase to play the mini-game.", Area RunUpdate 'Arabia Help') is answered.
         until = time.monotonic() + 15
         while time.monotonic() < until:

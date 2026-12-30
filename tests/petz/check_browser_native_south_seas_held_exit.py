@@ -68,7 +68,7 @@ def child(args):
     # the setting the room's host policy reads (native-room-host-policy.js); the check chooses it before entering.
     e['southSeasHosts']=native(s.page,"R=>{const o=R.owners.world.nativeHostOptions;o.set('southSeas','none');return o.get('southSeas');}");assert e['southSeasHosts']=='none',e['southSeasHosts']
     e['themeRequest']=native(s.page,"async(R)=>(await import('/__south-seas-held-fixture.mjs')).installTheme(R)")
-    if current!='South Seas':travel(s.page,s.poll,s.tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'South Seas')
+    if current!='South Seas':travel(s.page,s.poll,s.tick,'global66ab54', 0x3ca4,'South Seas')
     e['themeEntry']=native(s.page,"async(R)=>(await import('/__south-seas-held-fixture.mjs')).themeState(R)");assert e['themeEntry']['first']['completed'] and e['themeEntry']['first']['actual']=='Toyz/Coconut.toy' and not e['themeEntry']['hookPresent'],e['themeEntry']
     e['admission']=ready(s,NAME);s.rest();s.wait(20);e['initial']=ready_group(s,FAMILY);assert e['initial']['scene']=='South Seas'
     selected_pet=[x for x in e['initial']['logical']['pets']if x['name']==NAME];assert len(selected_pet)==1;pet_id=selected_pet[0]['id'];e['fixtureContract']={'petFile':str(PET),'petName':NAME,'familyMembers':FAMILY,'petId':pet_id}

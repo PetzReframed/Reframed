@@ -88,7 +88,17 @@ export function parseHexColor(hex) {
   return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
 }
 
-// Decode an uncompressed 8-bit indexed or 24-bit BGR Windows BMP/DIB to RGBA.
+function bmpBitfieldChannel(mask) {
+  mask >>>= 0;
+  if (!mask) return () => 0;
+  let shift = 0;
+  while (((mask >>> shift) & 1) === 0) shift++;
+  const max = (mask >>> shift) >>> 0;
+  if (max !== 0xffffffff && ((max + 1) & max) !== 0) return null;
+  return pixel => Math.round(((((pixel >>> 0) & mask) >>> shift) * 255) / max);
+}
+
+// Decode an uncompressed or BI_BITFIELDS 1/4/8/16/24/32-bit Windows BMP/DIB to RGBA.
 export function decodeBmpRgba(bytes) {
   if (!(bytes instanceof Uint8Array) || bytes.length < 40) {
     throw Error("Bitmap header is truncated.");
@@ -105,22 +115,41 @@ export function decodeBmpRgba(bytes) {
   const bits = view.getUint16(base + 14, true);
   const compression = view.getUint32(base + 16, true);
   const used = view.getUint32(base + 32, true);
-  if (headerSize < 40 || planes !== 1 || compression !== 0 || (bits !== 8 && bits !== 24) ||
+  const indexed = (bits === 1 || bits === 4 || bits === 8) && compression === 0;
+  const direct = ((bits === 16 || bits === 24 || bits === 32) && compression === 0) ||
+    ((bits === 16 || bits === 32) && compression === 3);
+  if (headerSize < 40 || bytes.length < base + headerSize || planes !== 1 || (!indexed && !direct) ||
       width < 1 || width > GIF_LIMITS.maxSide || height < 1 || height > GIF_LIMITS.maxSide ||
       width * height > GIF_LIMITS.maxOutputPixels) {
     throw Error("Unsupported bitmap format.");
   }
-  const paletteCount = bits === 8 ? (used || 256) : 0;
-  if (paletteCount > 256) throw Error("Unsupported bitmap palette.");
+  let rChannel = null, gChannel = null, bChannel = null;
+  if (direct && (bits === 16 || compression === 3)) {
+    if (compression === 3 && bytes.length < base + 52) throw Error("Bitmap header is truncated.");
+    const rMask = compression === 3 ? view.getUint32(base + 40, true) : 0x7c00;
+    const gMask = compression === 3 ? view.getUint32(base + 44, true) : 0x03e0;
+    const bMask = compression === 3 ? view.getUint32(base + 48, true) : 0x001f;
+    rChannel = bmpBitfieldChannel(rMask);
+    gChannel = bmpBitfieldChannel(gMask);
+    bChannel = bmpBitfieldChannel(bMask);
+    if (!rChannel || !gChannel || !bChannel || (!rMask && !gMask && !bMask)) {
+      throw Error("Unsupported bitmap format.");
+    }
+  }
+  const paletteCount = indexed ? (used || (1 << bits)) : 0;
+  if (indexed && (paletteCount < 1 || paletteCount > 256)) throw Error("Unsupported bitmap palette.");
   const paletteOffset = base + headerSize;
-  const minDataOffset = paletteOffset + paletteCount * 4;
+  const minDataOffset = compression === 3
+    ? base + Math.max(headerSize, 52)
+    : paletteOffset + paletteCount * 4;
   const dataOffset = hasFileHeader ? view.getUint32(10, true) : minDataOffset;
   const stride = ((width * bits + 31) >>> 5) * 4;
-  if (dataOffset < minDataOffset || dataOffset + stride * height > bytes.length) {
+  if (paletteOffset + paletteCount * 4 > bytes.length ||
+      dataOffset < minDataOffset || dataOffset + stride * height > bytes.length) {
     throw Error("Bitmap pixel data is truncated.");
   }
   const rgba = new Uint8ClampedArray(width * height * 4);
-  if (bits === 8) {
+  if (indexed) {
     const palR = new Uint8Array(paletteCount);
     const palG = new Uint8Array(paletteCount);
     const palB = new Uint8Array(paletteCount);
@@ -135,7 +164,11 @@ export function decodeBmpRgba(bytes) {
       const srcRow = dataOffset + srcY * stride;
       let dst = y * width * 4;
       for (let x = 0; x < width; x++, dst += 4) {
-        const idx = bytes[srcRow + x];
+        const idx = bits === 8
+          ? bytes[srcRow + x]
+          : bits === 4
+            ? ((x & 1) === 0 ? (bytes[srcRow + (x >>> 1)] >>> 4) & 0x0f : bytes[srcRow + (x >>> 1)] & 0x0f)
+            : (bytes[srcRow + (x >>> 3)] >>> (7 - (x & 7))) & 1;
         if (idx >= paletteCount) throw Error("Bitmap pixel exceeds palette.");
         rgba[dst] = palR[idx];
         rgba[dst + 1] = palG[idx];
@@ -143,7 +176,7 @@ export function decodeBmpRgba(bytes) {
         rgba[dst + 3] = 255;
       }
     }
-  } else {
+  } else if (bits === 24) {
     for (let y = 0; y < height; y++) {
       const srcY = rawHeight > 0 ? height - 1 - y : y;
       let src = dataOffset + srcY * stride;
@@ -152,6 +185,44 @@ export function decodeBmpRgba(bytes) {
         rgba[dst] = bytes[src + 2];
         rgba[dst + 1] = bytes[src + 1];
         rgba[dst + 2] = bytes[src];
+        rgba[dst + 3] = 255;
+      }
+    }
+  } else if (bits === 32 && compression === 0) {
+    for (let y = 0; y < height; y++) {
+      const srcY = rawHeight > 0 ? height - 1 - y : y;
+      let src = dataOffset + srcY * stride;
+      let dst = y * width * 4;
+      for (let x = 0; x < width; x++, src += 4, dst += 4) {
+        rgba[dst] = bytes[src + 2];
+        rgba[dst + 1] = bytes[src + 1];
+        rgba[dst + 2] = bytes[src];
+        rgba[dst + 3] = 255;
+      }
+    }
+  } else if (bits === 16) {
+    for (let y = 0; y < height; y++) {
+      const srcY = rawHeight > 0 ? height - 1 - y : y;
+      let src = dataOffset + srcY * stride;
+      let dst = y * width * 4;
+      for (let x = 0; x < width; x++, src += 2, dst += 4) {
+        const word = view.getUint16(src, true);
+        rgba[dst] = rChannel(word);
+        rgba[dst + 1] = gChannel(word);
+        rgba[dst + 2] = bChannel(word);
+        rgba[dst + 3] = 255;
+      }
+    }
+  } else {
+    for (let y = 0; y < height; y++) {
+      const srcY = rawHeight > 0 ? height - 1 - y : y;
+      let src = dataOffset + srcY * stride;
+      let dst = y * width * 4;
+      for (let x = 0; x < width; x++, src += 4, dst += 4) {
+        const dword = view.getUint32(src, true);
+        rgba[dst] = rChannel(dword);
+        rgba[dst + 1] = gChannel(dword);
+        rgba[dst + 2] = bChannel(dword);
         rgba[dst + 3] = 255;
       }
     }
@@ -935,14 +1006,14 @@ export function createImageWorkspace({ fetch } = {}) {
     }
     if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > MAX_TEXTURE_BYTES) {
       throw new HexFileError(
-        `Couldn’t read ${leaf}. Use an uncompressed 8-bit or 24-bit Windows BMP up to 1024 × 1024 pixels.`,
+        `Couldn’t read ${leaf}. Use an uncompressed Windows BMP up to 1024 × 1024 pixels.`,
       );
     }
     try {
       validateTextureBitmap(bytes);
     } catch {
       throw new HexFileError(
-        `Couldn’t read ${leaf}. Use an uncompressed 8-bit or 24-bit Windows BMP up to 1024 × 1024 pixels.`,
+        `Couldn’t read ${leaf}. Use an uncompressed Windows BMP up to 1024 × 1024 pixels.`,
       );
     }
     const stem = normalizeTextureStem(leaf);
@@ -1055,7 +1126,7 @@ export function createImageWorkspace({ fetch } = {}) {
           }
           if (!item.size || item.size > MAX_TEXTURE_BYTES) {
             throw new HexFileError(
-              `Couldn’t read ${name}. Use an uncompressed 8-bit or 24-bit Windows BMP up to 1024 × 1024 pixels.`,
+              `Couldn’t read ${name}. Use an uncompressed Windows BMP up to 1024 × 1024 pixels.`,
             );
           }
           bytes = new Uint8Array(await item.arrayBuffer());
@@ -1065,7 +1136,7 @@ export function createImageWorkspace({ fetch } = {}) {
           validateTextureBitmap(bytes);
         } catch {
           throw new HexFileError(
-            `Couldn’t read ${name || "texture.bmp"}. Use an uncompressed 8-bit or 24-bit Windows BMP up to 1024 × 1024 pixels.`,
+            `Couldn’t read ${name || "texture.bmp"}. Use an uncompressed Windows BMP up to 1024 × 1024 pixels.`,
           );
         }
         const stem = normalizeTextureStem(name);

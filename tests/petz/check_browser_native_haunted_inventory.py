@@ -237,8 +237,7 @@ def run(browser, origin, runtime, order_box_after_snacks=False, upgrade_from=Non
         def go(destination):
             current = native(page, AREA)
             print(json.dumps({'stage': 'haunted-travel', 'runtime': runtime, 'from': current, 'to': destination, 'tick': tick()}), flush=True)
-            travel(page, poll, tick, 'global66aacc' if current == 'Adoption Center' else 'global66ab54',
-                   0x3c90 if current == 'Adoption Center' else 0x3ca4, destination)
+            travel(page, poll, tick, 'global66ab54', 0x3ca4, destination)
             wait(25)
 
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")

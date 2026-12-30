@@ -92,7 +92,7 @@ def run(browser, origin, runtime):
         def line(name):
             idle_files(); return files.locator(f'[data-local-files-results] [data-name="{name}"]').get_attribute('data-code')
 
-        if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+        if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
 
         def dialog(template):
             box = page.locator(f'[data-native-dialog-id="{template}"]'); box.wait_for(state='visible', timeout=60000); return box

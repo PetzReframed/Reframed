@@ -214,7 +214,7 @@ def gift(page, panel, item, record, result):
 def visit(page, poll, tick, panel, room, out, result):
     key, expected, items = ROOMS[room]; rows = result['rooms'][room] = {'brought': []}; record = rows['brought']
     current = native(page, AREA); panel.close()
-    rows['travel'] = travel(page, poll, tick, 'global66aacc' if current == 'Adoption Center' else 'global66ab54', 0x3c90 if current == 'Adoption Center' else 0x3ca4, room)['tick']
+    rows['travel'] = travel(page, poll, tick, 'global66ab54', 0x3ca4, room)['tick']
     dismiss(page, rows, 4); panel.open()
     listed = panel.options(); game = native(page, SNAPSHOT); rows['list'] = listed; rows['state'] = panel.state()
     assert game['room'] == key and [o[0] for o in listed] == [i['id'] for i in game['items']], (listed, game)
@@ -295,7 +295,7 @@ def run_phone(browser, origin, runtime, out):
     try:
         page, errors, poll, tick = start(context, origin, runtime); panel = Panel(page, poll, tick)
         page.touchscreen.tap(3, 841); page.wait_for_timeout(500)  # a touch shows the touch bar: the phone layout the sizes are read in
-        try: travel(page, poll, tick, 'global66aacc', 0x3c90, 'Wild West'); dismiss(page, result)
+        try: travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Wild West'); dismiss(page, result)
         except Exception as error: result['travel'] = repr(error)[:300]
         result['room'] = native(page, AREA)
         for width, height in ((390, 844), (844, 390)):

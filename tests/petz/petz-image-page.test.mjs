@@ -76,7 +76,7 @@ test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clo
     "placement", "step-placement-controls", "step-custom-placement", "step-glide-row", "step-glide-placement",
     "pet-scale-label", "pet-scale", "pet-rotation", "pet-flip-x", "position-sliders", "pet-x", "pet-y", "center-pet", "reset-box",
     "background", "bg-color", "wallpaper", "playscene", "playscene-variant", "playscene-fixture", "bg-image", "remove-bg-image",
-    "scale", "speed-preset", "delay", "shadow",
+    "scale", "engine-speed-row", "engine-speed-label", "engine-speed", "speed-preset", "delay", "shadow",
     "stage", "canvas", "playback-pet", "toggle-play", "prev-frame", "next-frame",
     "cut-frame", "undo-cut", "restore-cuts", "frame-scrubber",
     "toggle-play-all", "format", "download",
@@ -132,6 +132,16 @@ test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clo
     .filter(([tag]) => /\bchecked\b/.test(tag))
     .map(([tag]) => tag.match(/\bvalue="([^"]*)"/)?.[1]);
   assert.deepEqual(checkedScales, ["1"], "Scale should start at 1× by default");
+  const engineInputs = elements.filter(e => e.tag === "input" && e.attributes.name === "engineSpeed");
+  assert.deepEqual(engineInputs.map(e => e.attributes.value), ["4", "5"]);
+  const checkedEngines = [...html.matchAll(/<input\b[^>]*\bname="engineSpeed"[^>]*>/g)]
+    .filter(([tag]) => /\bchecked\b/.test(tag))
+    .map(([tag]) => tag.match(/\bvalue="([^"]*)"/)?.[1]);
+  assert.deepEqual(checkedEngines, ["4"], "Engine speed toggle should start at Petz 4 by default");
+  assert.match(html, /<option value="5">20 fps \(Petz 5\)<\/option>/);
+  assert.match(html, /<option value="petz4" selected>18\.2 fps \(Petz 4\)<\/option>/);
+  assert.match(html, /<option value="custom" hidden>Custom<\/option>/);
+  assert.match(html, /<output id="delay-value">18\.2 fps \(54\.9 ms\)<\/output>/);
   const formatValues = elements
     .filter(e => e.tag === "input" && e.attributes.name === "format")
     .map(e => e.attributes.value);
@@ -169,6 +179,11 @@ test("Image Maker wires cross-game worker routing and gates Oddballz and Babyz U
   assert.match(imageApp, /petChainRendered/);
   assert.match(imageApp, /toy-attachments\.js/);
   assert.match(imageApp, /syncConnectedToyControls/);
+  assert.match(imageApp, /PETZ4_ENGINE_DELAY_CS/);
+  assert.match(imageApp, /setEngineSpeed/);
+  assert.match(imageApp, /readStoredTiming/);
+  assert.match(imageApp, /writeStoredTiming/);
+  assert.match(imageApp, /restoreStoredTiming/);
   assert.match(imageWorker, /petChainStepCaches/);
   assert.match(imageWorker, /maxGifTotalPixels/);
   assert.match(imageWorker, /addCustomConnectedToy/);

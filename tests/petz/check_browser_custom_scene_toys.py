@@ -124,11 +124,11 @@ class Player:
  def go(self,destination):
   current=native(self.page,AREA)
   if current==destination:return None
-  return travel(self.page,self.poll,self.tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,destination)
+  return travel(self.page,self.poll,self.tick,'global66ab54', 0x3ca4,destination)
  def go_custom(self,name):
   page,poll=self.page,self.poll;current=native(page,AREA)
   if current==name:return
-  press(page,poll,self.tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4)
+  press(page,poll,self.tick,'global66ab54', 0x3ca4)
   poll("()=>document.querySelector('[data-native-track-popup=true]')!==null");page.locator('[data-native-track-popup="true"] [data-native-submenu="Custom Scenes"]').click()
   poll("()=>document.querySelector('[data-native-submenu-panel=true]')!==null");page.locator(f'[data-native-submenu-panel] [role=menuitem]:text-is("{name}")').click()
   poll("()=>document.querySelector('[data-native-track-popup=true]')===null");arrive(page,poll,self.tick,name);self.wait(25)

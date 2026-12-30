@@ -179,7 +179,7 @@ def run(browser, origin, runtime):
         assert ('worker' if application_worker(page) else 'main') == runtime
         navy = tuple(native(page, PALETTE4)); assert navy == (0x80, 0, 0), navy
         entry243 = native(page, PALETTE243)
-        if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+        if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
         admit(male); admit(female); debug('Pause')
         ids = {r['name']: r['id'] for r in native(page, 'R=>R.cheatOptions.snapshot()')['pets']}
         rows = {r['name']: r['id'] for r in nat('(R,C)=>C.inspectCheats(R)')['rows']}  # Pick A Pet command ids
@@ -256,7 +256,7 @@ def run(browser, origin, runtime):
         # A fresh page reads the same saved picture into the Case popup.
         page, errors, poll, tick = start(context, origin, runtime)
         assert native(page, STORED, female + '.pet')['picture'] == stored['picture'], 'closing keeps the saved picture'
-        if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+        if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
         result['casePopupReloaded'] = case_popup('case-popup-mother-reloaded')
         assert not errors, errors
         close_game()

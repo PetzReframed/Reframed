@@ -106,7 +106,7 @@ def run(browser,origin,args):
    if native(page,CASE)['size']!=1: #Case button 5 opens the inventory
     point=native(page,BUTTON,['global66ab54',0x3cc4]);page.mouse.move(point['x'],point['y']);page.mouse.down();ticks(2);page.mouse.up();ticks(10)
    assert native(page,CASE)['size']==1,native(page,CASE)
-  if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
+  if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
   _,admission,_=admit_native_case_pet(page,poll)
   progress('legacy-prizes-admitted',admission=admission,pet=native(page,PET))
   # Let the cat finish coming out of the Case into the Family Room before Go To.
@@ -192,7 +192,7 @@ def run(browser,origin,args):
   poll('()=>entryModule.applicationSession.snapshot().phase==="playing"');ticks(20)
   relaunched=native(page,AREA)
   if relaunched!='Arabia':
-   if relaunched!='Family Room':travel(page,poll,tick,'global66aacc' if relaunched=='Adoption Center' else 'global66ab54',0x3c90 if relaunched=='Adoption Center' else 0x3ca4,'Family Room')
+   if relaunched!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
    travel(page,poll,tick,'global66ab54',0x3ca4,'Arabia')
   ticks(20);restored=[r for r in toys() if r['inArea']];result['restored']=restored
   for c in held:

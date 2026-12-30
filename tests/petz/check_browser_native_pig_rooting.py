@@ -53,7 +53,7 @@ def child(a):
   assert bool(application_worker(s.page))==(a.runtime=='worker')
   e['autosave']=disable_autosave_public(s.page)
   current=native(s.page,AREA)
-  if current!='Family Room':travel(s.page,s.poll,s.tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room')
+  if current!='Family Room':travel(s.page,s.poll,s.tick,'global66ab54', 0x3ca4,'Family Room')
   e['admission']=ready(s,NAME);s.rest();s.wait(20)
   e['postAdmission']=s.page.evaluate(HEADS);assert len(e['postAdmission'])==1 and e['postAdmission'][0]['name']==PET.name and sha(base64.b64decode(e['postAdmission'][0]['encoded']))==e['postAdmission'][0]['id']
   e['begin']=native(s.page,BEGIN,NAME);started=time.monotonic();save('natural-window-started')

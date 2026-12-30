@@ -77,7 +77,7 @@ def run(browser,origin,runtime,lamp=False):
         ready="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
         poll(ready);unlock_supported_toys(panel);poll(ready)
         assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
-        current=native(page,AREA);travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,'Family Room')
+        current=native(page,AREA);travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
         wait(25);assert state()['roster']==0
         points=[(550,470),(820,590)]
         for name,point in zip(NAMES,points):
@@ -88,7 +88,7 @@ def run(browser,origin,runtime,lamp=False):
         page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=600);wait(20)
         if native(page,AREA)!='Family Room':
-            current=native(page,AREA);travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,'Family Room');wait(25)
+            current=native(page,AREA);travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room');wait(25)
         result['restored']=state()
         for name,expected in [('Blue Carpet',1),('Green Carpet',5)]:
             before=next(r for r in result['beforeRefresh']['toys'] if r['module']=='Toyz/'+name+'.toy');after=toy(name)

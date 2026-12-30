@@ -121,7 +121,7 @@ def run(browser, origin, runtime, species):
             page.get_by_role('status').filter(has_text='Pet imported. Reload this page').wait_for(timeout=30000)
         close_game(); page.close(); page, errors, poll, tick = start(context, origin, runtime)
         assert ('worker' if application_worker(page) else 'main') == runtime
-        if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+        if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
         admit(male); admit(female); debug('Pause')
         ids = {r['name']: r['id'] for r in native(page, 'R=>R.cheatOptions.snapshot()')['pets']}
         # Refresh the selected pet after the game changes her pregnancy outside the Breed window.

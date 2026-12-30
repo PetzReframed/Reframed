@@ -132,7 +132,7 @@ def save_playscene(page,poll):
   poll(f"()=>document.querySelector('[data-native-dialog-id=\"{n}\"]')!==null");return page.locator(f'[data-native-dialog-id="{n}"]')
  def menu(d,top,row):
   d.get_by_role('menuitem',name=top,exact=True).click();d.locator('[role=menu] button',has_text=row).first.click()
- travel(page,poll,tick,'global66aacc',0x3c90,'Editor')
+ travel(page,poll,tick,'global66ab54', 0x3ca4,'Editor')
  d=dialog(252);menu(d,'Advanced','Advanced Options On');poll("()=>document.querySelector('[data-native-dialog-id=\"252\"] [role=menu]')===null")
  menu(d,'Goto','Roll');d=dialog(261);d.locator('[data-native-control-id="1234"]').click()
  menu(d,'Goto','Grow');d=dialog(262);d.locator('[data-native-control-id="1254"]').click()

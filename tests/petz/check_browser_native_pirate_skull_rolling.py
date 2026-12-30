@@ -31,7 +31,7 @@ def main():
    browser=p.chromium.launch(channel='msedge',headless=True);context=browser.new_context(viewport={'width':1200,'height':900});page=None;closed=False
    try:
     print(json.dumps({'stage':'starting','runtime':a.runtime}),flush=True);page,errors,poll,tick=start(context,f'http://127.0.0.1:{server.server_port}',a.runtime)
-    print(json.dumps({'stage':'session-ready'}),flush=True);travel(page,poll,tick,'global66aacc',0x3c90,'Family Room');print(json.dumps({'stage':'scene-ready'}),flush=True);result['spawn']=native(page,SPAWN);print(json.dumps({'stage':'spawned'}),flush=True);poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+25);native(page,'R=>R.debugOptions.pause()');result['initial']=native(page,STATE);assert result['initial']['mode'] in [1,2],result['initial']
+    print(json.dumps({'stage':'session-ready'}),flush=True);travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room');print(json.dumps({'stage':'scene-ready'}),flush=True);result['spawn']=native(page,SPAWN);print(json.dumps({'stage':'spawned'}),flush=True);poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+25);native(page,'R=>R.debugOptions.pause()');result['initial']=native(page,STATE);assert result['initial']['mode'] in [1,2],result['initial']
     wait=lambda n:poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+n);step=lambda:native(page,'R=>R.debugOptions.step()')
     fits=lambda r:[r['rect'][2]-r['rect'][0],r['rect'][3]-r['rect'][1]]==r['frameSize'];centre=lambda r:((r['rect'][0]+r['rect'][2])//2,(r['rect'][1]+r['rect'][3])/2)
     def point(r):t=r['transform'];return(t['left']+(r['rect'][0]+r['rect'][2])/2*t['sx'],t['top']+(r['rect'][1]+r['rect'][3])/2*t['sy'])
@@ -73,7 +73,7 @@ def main():
      assert time.monotonic()<until,('no committed checkpoint held the lying Skull',saved());page.wait_for_timeout(500)
     result['saved']=saved();assert not errors,errors;native(page,'R=>{delete R.owners.world.skullRollingProbe;}')
     page.reload();page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
-    if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
+    if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
     wait(20);row=native(page,STATE);result['reloaded']=row;page.screenshot(path=str(a.out/'reloaded.png'))
     assert row['group']=='RestingA' and fits(row) and row['rect'][3]==lying['rect'][3] and centre(row)[0]==centre(lying)[0],[lying,row];assert not errors,errors
     native(page,'R=>{delete R.owners.world.skullRollingProbe;}');close_observed(page,poll,lambda value:result.update(close=value));closed=True;result['passed']=True

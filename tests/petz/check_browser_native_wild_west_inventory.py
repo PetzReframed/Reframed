@@ -66,7 +66,7 @@ def enter(page,poll,tick):
     current=native(page,AREA)
     if current!='Wild West':
         adoption=current=='Adoption Center'
-        travel(page,poll,tick,'global66aacc' if adoption else 'global66ab54',0x3c90 if adoption else 0x3ca4,'Wild West')
+        travel(page,poll,tick,'global66ab54', 0x3ca4,'Wild West')
     poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+25)
     state=native(page,STATE,True)
     print(json.dumps({'stage':'wild-west-entry','state':state}),flush=True)

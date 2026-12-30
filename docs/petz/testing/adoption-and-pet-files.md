@@ -10,7 +10,7 @@ protection and the Lost and Found board. The behaviour is described in [Adoption
 Browser checks run the published page in headless Edge with their own storage and real input, end with the game's
 Close and need a new folder for `--out`.
 
-The source checks exercise Adoption Center icon selection for both sexes across all 32 breed families using authored child modules. They check the identity of the borrowed icon, including the separate icon slots owned by Bunny and Pig. With `PETZ_GAME_DIR` set, the same assertions also run against the original breed modules. [Adoption icon checks](../../../tests/petz/native-adoption-pet-icons.test.mjs).
+The source checks exercise Adoption Center icon selection for both sexes across all 32 breed families using authored child modules. They check the identity of the borrowed icon, including the separate icon slots owned by Bunny and Pig. With `PETZ_GAME_DIR` set, the same assertions also run against the original breed modules. [Adoption icon checks](../../../tests/petz/native-adoption-pet-icons.test.mjs). Component tests also cover Toy Case isolation in the Adoption Center ([`native-adoption-case-isolation.test.mjs`](../../../tests/petz/native-adoption-case-isolation.test.mjs)), the split **Adopt** / **Rehome** button row ([`browser-rehoming.test.mjs`](../../../tests/petz/browser-rehoming.test.mjs)) and the remembered **Go to:** destination room drop-down on the Adoption Pledge certificate ([`browser-adoption-destination.test.mjs`](../../../tests/petz/browser-adoption-destination.test.mjs)).
 
 ## Saved roster startup reads
 
@@ -724,11 +724,12 @@ gate: the listing and a listed pet's preview reach the store, and no other GET u
 listing does.
 
 `tests/petz/browser-rehoming.test.mjs` runs the browser reader on the same kinds of files (its
-own builder), decodes the picture bottom-up, and checks the button: the Go To rectangle
-narrowed by 30 pixels, a press and release inside opening the list or return dialog, a
-release outside or a blocked update cancelling, Go To's part not pressing it, the button
-present for either use (with returning hidden and rehoming on it still opens the page, for
-adopting), absent with both hidden and inert with neither allowed, the free adoption slot a
+own builder), decodes the picture bottom-up, and checks the split Rehome row on `ButtD`:
+two equal halves for **Adopt** (`452..506`) and **Rehome** (`506..560`), independent press,
+pointer leave/re-enter and release opening the shared adoption list or return dialog, a
+release outside or a blocked update cancelling, single-side full-width layout when deployment
+policy hides the other side, absent row when both sides are hidden, independent disabled
+states when sharing is off or a key is disabled, the free adoption slot a
 visitor would take, Adopt Now asking nothing for an ordinary adoption pet, and the check
 box's remembered choice (unticked by default, true and false kept, a hidden or disabled box
 unticked without touching the stored choice, failing storage tolerated). The page tests use a stand-in document to check direct

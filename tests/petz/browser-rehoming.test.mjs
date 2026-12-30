@@ -122,35 +122,58 @@ test('the picture is the bottom-up 24-bit DIB after the marker',()=>{
 function sprite(){
  const s={field3c90:452,field3c94:286,field3c98:560,field3c9c:317,field0:{address:1}};return{execution:s};
 }
-test('the button takes the left end of the Go To row and asks the page on a full press',()=>{
+test('the split Rehome row divides ButtD into Adopt and Rehome halves with independent press and release',()=>{
  const opened=[],shell={field514:0},world={getShlGlobals:()=>shell};
  const rehome=createNativeAdoptionRehome(world,{policy:createUiAvailability({}),shared:true,open:kind=>opened.push(kind)}),actor=sprite(),s=actor.execution,dirty=[];
  rehome.layout(s);
- assert.equal(s.field3c90,482);assert.deepEqual(rehome.bounds(s),{field0:452,field4:286,field8:482,fieldc:317});
- assert.equal(rehome.input(actor,460,300,true,false,false,r=>dirty.push(r)),false);assert.equal(rehome.pressed(s),true);assert.equal(shell.field514,10);
- assert.equal(rehome.input(actor,470,300,false,true,false,r=>dirty.push(r)),true);assert.deepEqual(opened,['choose'],'the button opens the page');assert.equal(dirty.length,2);
- rehome.input(actor,460,300,true,false,false,()=>{});rehome.input(actor,600,300,false,true,false,()=>{});assert.deepEqual(opened,['choose'],'released outside');
- rehome.input(actor,460,300,true,false,false,()=>{});rehome.input(actor,0,0,false,false,true,()=>{});assert.equal(rehome.pressed(s),false,'a held toy or another sprite cancels the press');
- assert.equal(rehome.input(actor,490,300,true,false,false,()=>{}),false);assert.equal(rehome.pressed(s),false,'Go To keeps its own part');
- assert.equal(rehome.looking,undefined,'no row in Pick A Pet\'s menu any more');assert.equal(rehome.choose,undefined);
- // A visitor comes out into the first free adoption slot; room() says whether there is one.
+ assert.equal(s.field3c90,452);
+ assert.deepEqual(rehome.bounds(s),{field0:452,field4:286,field8:560,fieldc:317});
+ assert.deepEqual(rehome.bounds(s,'adopt'),{field0:452,field4:286,field8:501,fieldc:317});
+ assert.deepEqual(rehome.bounds(s,'rehome'),{field0:502,field4:286,field8:560,fieldc:317});
+ assert.equal(rehome.input(actor,460,300,true,false,false,r=>dirty.push(r)),false);
+ assert.equal(rehome.pressed(s,'adopt'),true);assert.equal(rehome.pressed(s,'rehome'),false);assert.equal(shell.field514,10);
+ // Dragging outside un-depresses; dragging back inside re-depresses.
+ assert.equal(rehome.input(actor,530,300,false,false,false,r=>dirty.push(r)),false);assert.equal(rehome.pressed(s,'adopt'),false);
+ assert.equal(rehome.input(actor,470,300,false,false,false,r=>dirty.push(r)),false);assert.equal(rehome.pressed(s,'adopt'),true);
+ assert.equal(rehome.input(actor,470,300,false,true,false,r=>dirty.push(r)),true);assert.deepEqual(opened,['adopt']);
+ // Right half opens Return a Pet to the Adoption Center directly.
+ assert.equal(rehome.input(actor,530,300,true,false,false,()=>{}),false);
+ assert.equal(rehome.pressed(s,'rehome'),true);assert.equal(rehome.pressed(s,'adopt'),false);
+ assert.equal(rehome.input(actor,530,300,false,true,false,()=>{}),true);assert.deepEqual(opened,['adopt','rehome']);
+ // Releasing outside or blocking input cancels without opening.
+ rehome.input(actor,460,300,true,false,false,()=>{});rehome.input(actor,530,300,false,true,false,()=>{});assert.deepEqual(opened,['adopt','rehome']);
+ rehome.input(actor,530,300,true,false,false,()=>{});rehome.input(actor,0,0,false,false,true,()=>{});assert.equal(rehome.pressed(s),false);
+ assert.equal(rehome.looking,undefined);assert.equal(rehome.choose,undefined);
  const slots=[{fieldc:null},{fieldc:{}}];world.global66aacc={execution:{field3ce4:slots[0],field3cf4:slots[1]}};assert.equal(rehome.room(),true);slots[0].fieldc={};assert.equal(rehome.room(),false);world.global66aacc=null;assert.equal(rehome.room(),false);
 });
-test('the button is there for either use: with returning hidden it still opens the page for adopting; a slot pet that is not a visitor is adopted as before',()=>{
+test('with one side hidden by deployment policy the remaining side spans the full ButtD button',()=>{
  const opened=[],world={getShlGlobals:()=>({field550:0,field514:0})},rehome=createNativeAdoptionRehome(world,{policy:createUiAvailability({hidden:['adoption.rehome']}),shared:true,open:k=>opened.push(k)}),actor=sprite();
- rehome.layout(actor.execution);assert.equal(actor.execution.field3c90,482,'Go To is narrowed for the button');assert.notEqual(rehome.bounds(actor.execution),null);
- rehome.input(actor,460,300,true,false,false,()=>{});rehome.input(actor,460,300,false,true,false,()=>{});assert.deepEqual(opened,['choose']);
+ rehome.layout(actor.execution);
+ assert.deepEqual(rehome.bounds(actor.execution,'adopt'),{field0:452,field4:286,field8:560,fieldc:317});
+ assert.equal(rehome.bounds(actor.execution,'rehome'),null);
+ rehome.input(actor,540,300,true,false,false,()=>{});rehome.input(actor,540,300,false,true,false,()=>{});assert.deepEqual(opened,['adopt']);
  assert.equal(rehome.visitFor({execution:{}}),null,'no question for an ordinary adoption pet');
  assert.equal(rehome.status(),null);assert.equal(rehome.isVisitor({}),false);
 });
-test('deployment keys: no button when both uses are hidden, an inert one when neither can be used',()=>{
- const world={getShlGlobals:()=>({field514:0})},press=(config,shared)=>{const opened=[],r=createNativeAdoptionRehome(world,{policy:createUiAvailability(config),shared,open:k=>opened.push(k)});if(!r)return null;const actor=sprite();r.layout(actor.execution);r.input(actor,460,300,true,false,false,()=>{});r.input(actor,460,300,false,true,false,()=>{});return opened;};
- assert.equal(press({hidden:['adoption.rehome']},false),null,'returning hidden and no sharing: Go To whole');assert.equal(press({hidden:['adoption']},true),null);
+test('deployment keys and sharing state enable or disable each half of the split Rehome row independently',()=>{
+ const world={getShlGlobals:()=>({field514:0})};
+ const press=(config,shared)=>{
+  const opened=[],r=createNativeAdoptionRehome(world,{policy:createUiAvailability(config),shared,open:k=>opened.push(k)});
+  if(!r)return null;
+  const actor=sprite();r.layout(actor.execution);
+  for(const x of [460,530]){r.input(actor,x,300,true,false,false,()=>{});r.input(actor,x,300,false,true,false,()=>{});}
+  return opened;
+ };
+ assert.equal(press({hidden:['adoption']},true),null);
  assert.equal(press({hidden:['adoption.rehome','adoption.looking_for_home']},true),null);
- assert.deepEqual(press({},false),['choose'],'returning alone');assert.deepEqual(press({hidden:['adoption.looking_for_home']},true),['choose']);
- assert.deepEqual(press({disabled:['adoption.rehome']},false),[],'returning disabled and nothing else: greyed and inert, as before');
- assert.deepEqual(press({disabled:['adoption.rehome']},true),['choose'],'adopting can still be used: the page shows returning disabled');
- assert.deepEqual(press({disabled:['adoption.rehome','adoption.looking_for_home']},true),[],'neither can be used');
+ assert.deepEqual(press({},true),['adopt','rehome']);
+ assert.deepEqual(press({},false),['rehome'],'without sharing, Adopt is disabled and Rehome opens returning');
+ assert.deepEqual(press({hidden:['adoption.rehome']},false),[],'returning hidden and no sharing: Adopt shown disabled');
+ assert.deepEqual(press({hidden:['adoption.looking_for_home']},true),['rehome','rehome'],'only Rehome shown across both halves');
+ assert.deepEqual(press({disabled:['adoption.rehome']},false),[],'neither side allowed');
+ assert.deepEqual(press({disabled:['adoption.rehome']},true),['adopt'],'only Adopt allowed');
+ assert.deepEqual(press({disabled:['adoption.looking_for_home']},true),['rehome'],'only Rehome allowed');
+ assert.deepEqual(press({disabled:['adoption.rehome','adoption.looking_for_home']},true),[]);
  assert.deepEqual(press({disabled:['adoption.looking_for_home'],hidden:['adoption.rehome']},true),[]);
 });
 // The page's chooser over a stand-in document (elements keep their style, attributes, children and listeners).
@@ -498,14 +521,17 @@ test('disabling Rehome closes its panel and prevents opening or contacting any s
  assert.deepEqual(f.fetched,['/api/rehoming/pets']);
 });
 
-test('the Adoption Center button reads the player setting on every press',()=>{
- let on=false,opens=0;
+test('both Adoption Center Rehome halves read player and server settings live on every press',()=>{
+ let on=false,sharedOn=false;const opened=[];
  const actor=sprite(),api=createNativeAdoptionRehome({getShlGlobals:()=>({})},{
-  policy:createUiAvailability({}),playerEnabled:()=>on,open:()=>opens++
+  policy:createUiAvailability({}),playerEnabled:()=>on,shared:()=>sharedOn,open:k=>opened.push(k)
  });
  api.layout(actor.execution);
- const click=()=>{api.input(actor,460,300,true,false,false,()=>{});api.input(actor,460,300,false,true,false,()=>{});};
- click();assert.equal(opens,0);on=true;click();assert.equal(opens,1);on=false;click();assert.equal(opens,1);
+ const click=x=>{api.input(actor,x,300,true,false,false,()=>{});api.input(actor,x,300,false,true,false,()=>{});};
+ click(460);click(530);assert.deepEqual(opened,[]);
+ on=true;click(460);click(530);assert.deepEqual(opened,['rehome']);
+ sharedOn=true;click(460);click(530);assert.deepEqual(opened,['rehome','adopt','rehome']);
+ on=false;click(460);click(530);assert.deepEqual(opened,['rehome','adopt','rehome']);
 });
 
 test('a custom Rehome pool can be selected on a site without a local pool and reset during play',async()=>{

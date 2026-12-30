@@ -2,6 +2,13 @@ import { lnzSections } from "../custom-breed-file.js";
 import { NATIVE_BASE_BODY_AREAS } from "../native-lnz-ball-groups.js";
 import { decodeRawBallFrame } from "../raw-frame-data.js";
 
+// Windows 95/98 16-bit USER timer tick (1193182 Hz / 65536 ≈ 54.9254 ms, 18.2 fps)
+// delivered for Petz 4's 50 ms SetTimer, versus Petz 5's 50 ms (20 fps) engine rate.
+export const PETZ4_ENGINE_DELAY_CS = 65536e2 / 1193182;
+export const PETZ5_ENGINE_DELAY_CS = 5;
+export const DEFAULT_ENGINE_VERSION = "4";
+export const TIMING_STORAGE_KEY = "reframed.image-maker.timing";
+
 export const IMAGE_LIMITS = Object.freeze({
   maxSide: 8192,
   maxScaledSide: 16384,
@@ -27,10 +34,87 @@ export const IMAGE_LIMITS = Object.freeze({
   maxFrames: 180,
   minDelay: 2,
   maxDelay: 100,
-  defaultDelay: 5,
+  defaultDelay: PETZ4_ENGINE_DELAY_CS,
 });
 
 export const GIF_LIMITS = IMAGE_LIMITS;
+
+export function engineDelayCsForVersion(engine) {
+  const v = String(engine ?? "").trim().toLowerCase();
+  if (v === "4" || v === "petz4") return PETZ4_ENGINE_DELAY_CS;
+  if (v === "5" || v === "petz5") return PETZ5_ENGINE_DELAY_CS;
+  return null;
+}
+
+export function detectEngineVersionFromDelayCs(delayCs) {
+  const cs = Number(delayCs);
+  if (!Number.isFinite(cs)) return null;
+  if (Math.abs(cs - PETZ5_ENGINE_DELAY_CS) < 1e-4) return "5";
+  if (Math.abs(cs - PETZ4_ENGINE_DELAY_CS) < 0.05) return "4";
+  return null;
+}
+
+export function formatDelaySummary(delayCs) {
+  const cs = Number(delayCs);
+  const fps = Math.round((100 / cs) * 10) / 10;
+  const ms = Number.isInteger(cs) ? cs * 10 : Math.round(cs * 100) / 10;
+  return `${fps} fps (${ms} ms)`;
+}
+
+export function readStoredTiming(storage) {
+  const fallback = { engine: DEFAULT_ENGINE_VERSION, delayCs: PETZ4_ENGINE_DELAY_CS };
+  if (!storage || typeof storage.getItem !== "function") return fallback;
+  let raw;
+  try {
+    raw = storage.getItem(TIMING_STORAGE_KEY);
+  } catch {
+    return fallback;
+  }
+  if (!raw) return fallback;
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return fallback;
+  const byEngine = engineDelayCsForVersion(parsed.engine);
+  if (byEngine !== null) {
+    return { engine: byEngine === PETZ4_ENGINE_DELAY_CS ? "4" : "5", delayCs: byEngine };
+  }
+  const num = typeof parsed.delayCs === "number" ? parsed.delayCs : NaN;
+  if (!Number.isFinite(num) || num < IMAGE_LIMITS.minDelay || num > IMAGE_LIMITS.maxDelay) {
+    return fallback;
+  }
+  const detected = detectEngineVersionFromDelayCs(num);
+  if (detected === "4") return { engine: "4", delayCs: PETZ4_ENGINE_DELAY_CS };
+  if (detected === "5") return { engine: "5", delayCs: PETZ5_ENGINE_DELAY_CS };
+  return { engine: null, delayCs: Math.round(num) };
+}
+
+export function writeStoredTiming(storage, selection) {
+  if (!storage || typeof storage.setItem !== "function" || !selection || typeof selection !== "object") {
+    return false;
+  }
+  const byEngine = engineDelayCsForVersion(selection.engine);
+  let payload;
+  if (byEngine !== null) {
+    payload = { engine: byEngine === PETZ4_ENGINE_DELAY_CS ? "4" : "5" };
+  } else {
+    const num = typeof selection.delayCs === "number" ? selection.delayCs : Number(selection.delayCs);
+    if (!Number.isFinite(num) || num < IMAGE_LIMITS.minDelay || num > IMAGE_LIMITS.maxDelay) {
+      return false;
+    }
+    const detected = detectEngineVersionFromDelayCs(num);
+    payload = detected ? { engine: detected } : { engine: null, delayCs: Math.round(num) };
+  }
+  try {
+    storage.setItem(TIMING_STORAGE_KEY, JSON.stringify(payload));
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 // Classic (1024 × 768) Petz 5 playscenes from the native application bundle.
 export const PETZ5_PLAYSCENES = Object.freeze([

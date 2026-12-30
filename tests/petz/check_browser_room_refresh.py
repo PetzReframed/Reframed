@@ -28,7 +28,7 @@ def run(browser,origin,runtime,place_toy):
     context=browser.new_context(viewport={'width':1200,'height':900})
     try:
         page,errors,poll,tick=start(context,origin,runtime)
-        travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
+        travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
         wait=lambda n:poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+n)
         initial=native(page,STATE)
         assert Counter(t['module'] for t in initial['toys'])==Counter('Toyz/'+n+'.toy' for n in STOCK),initial
@@ -69,7 +69,7 @@ def run(browser,origin,runtime,place_toy):
             page.reload();page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
             poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
             startup=native(page,STATE)
-            if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
+            if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
             after={'state':native(page,STATE),'case':native(page,CASE),'storage':page.evaluate(STORAGE),'startup':startup}
             print(json.dumps({'stage':'after-abrupt-refresh','refresh':index+1,'runtime':runtime,'placed':placed,'before':before,'after':after}),flush=True)
             verify(after);refreshes.append(after)
@@ -78,7 +78,7 @@ def run(browser,origin,runtime,place_toy):
         profile=context.storage_state();context.close()
         context=browser.new_context(viewport={'width':1200,'height':900},storage_state=profile)
         page,errors,poll,tick=start(context,origin,runtime)
-        if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
+        if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
         fresh={'state':native(page,STATE),'case':native(page,CASE),'storage':page.evaluate(STORAGE)}
         print(json.dumps({'stage':'fresh-context-profile','runtime':runtime,**fresh}),flush=True);verify(fresh)
         if placed:
@@ -105,7 +105,7 @@ def run(browser,origin,runtime,place_toy):
         print(json.dumps({'stage':'new-case-admission','runtime':runtime,**admitted}),flush=True)
         page.reload();page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
-        if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
+        if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
         after_admission={'state':native(page,STATE),'case':native(page,CASE),'storage':page.evaluate(STORAGE)}
         assert Counter(after_admission['case']['rows'])==Counter(admitted['case']['rows']),after_admission
         assert Counter(t['module'] for t in after_admission['state']['toys'])==Counter(t['module'] for t in admitted['state']['toys']),after_admission

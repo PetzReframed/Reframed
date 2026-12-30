@@ -491,7 +491,7 @@ def run(browser, origin, runtime, out, fixtures, host, served, restore_skin_only
 
         # 1. No packs.
         if native(page, AREA) == 'Adoption Center':
-            travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+            travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
         wait(20)
         baseline = {'skin': skin(), 'songs': native(page, SONGS), 'skins': native(page, SKINS)}
         mods_modules = sorted({p.split('?')[0] for p in served if re.search(r'/browser-mods?-', p)})
@@ -615,7 +615,7 @@ def run(browser, origin, runtime, out, fixtures, host, served, restore_skin_only
         page.keyboard.press('Escape')
         # The Music Box: taken from the Case with the mouse, lid opened, its button pressed.
         if native(page, AREA) == 'Adoption Center':
-            travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+            travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
 
         def take_box():
             row = native(page, CASE_ROW, 'Music Box.toy')

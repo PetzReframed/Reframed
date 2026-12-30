@@ -139,7 +139,7 @@ def run(browser, origin, runtime):
         records = lambda: native(page, RECORD)  # installs the recorder once; answers the count of records
         records()
         out = {}
-        if native(page, AREA) == 'Adoption Center': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+        if native(page, AREA) == 'Adoption Center': travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
         assert native(page, AREA) == 'Family Room', native(page, AREA)
         page.evaluate("()=>window.scrollTo(0,0)"); box = page.evaluate(WINDOW)['clientBox']; point = (box[0] + 300, box[1] + 200)
 

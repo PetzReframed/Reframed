@@ -45,6 +45,8 @@ export function createNativePetState9(world){
  const half=n=>((n-(n>>31))|0)>>1;
  function nearDoor(a){
   const door=world.selectNativeDoor4b79f0===undefined?createNativeDoorSelection(world).select():call('selectNativeDoor4b79f0');if(nil(door))return 0;
+  const caseDoor=world.global66ab54?.execution?.field3dc4;
+  if(!nil(caseDoor)&&door===caseDoor&&(((a.execution.field39a8&0x200)!==0)||world.nativeAdoptionRehome?.isVisitor?.(a)||world.getShell?.()?.field274===0||world.getShlGlobals?.()?.field274===0))return 0;
   const p=v(a,0x318,{},a),d=door.execution,cx=half((d.field3c68+d.field3c70)|0),cy=half((d.field3c6c+d.field3c74)|0);
   return Number(nativeRoundedPointDistance({x:p.field0,y:p.field4},{x:cx,y:cy})<75);
  }

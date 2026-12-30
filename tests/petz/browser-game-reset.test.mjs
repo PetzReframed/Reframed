@@ -6,8 +6,8 @@ function fixture(){
  return {values,storage:{get length(){return values.size;},key:i=>[...values.keys()][i],removeItem:key=>values.delete(key)}};
 }
 test('room/settings reset removes the autosave preference and the Jukebox Loop choice after successful Close',async()=>{
- const f=fixture();f.values.set('petz-port.pet-autosave','{"enabled":false,"intervalSeconds":300}');f.values.set('petz-port.jukebox-loop','false');f.values.set('petz-port.rehome-share','true');
- assert.equal(await resetBrowserGame({...f,close:async()=>true,reload(){}}),true);assert.equal(f.values.has('petz-port.pet-autosave'),false);assert.equal(f.values.has('petz-port.jukebox-loop'),false);assert.equal(f.values.has('petz-port.rehome-share'),false);assert.equal(f.values.get('unrelated'),'keep');
+ const f=fixture();f.values.set('petz-port.pet-autosave','{"enabled":false,"intervalSeconds":300}');f.values.set('petz-port.jukebox-loop','false');f.values.set('petz-port.rehome-share','true');f.values.set('petz-port.adoption-room','Back Yard');
+ assert.equal(await resetBrowserGame({...f,close:async()=>true,reload(){}}),true);assert.equal(f.values.has('petz-port.pet-autosave'),false);assert.equal(f.values.has('petz-port.jukebox-loop'),false);assert.equal(f.values.has('petz-port.rehome-share'),false);assert.equal(f.values.has('petz-port.adoption-room'),false);assert.equal(f.values.get('unrelated'),'keep');
 });
 // Online Options' report switch and server go with Rehome's: sending is on again, to the default server.
 test('room/settings reset removes the report switch and server with the Rehome choices',async()=>{

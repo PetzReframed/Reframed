@@ -49,7 +49,7 @@ def rates(text):
 
 
 def goto_rows(page, poll, tick):
-    press(page, poll, tick, 'global66aacc', 0x3c90)
+    press(page, poll, tick, 'global66ab54', 0x3ca4)
     poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
     rows = page.evaluate(POPUP)
     page.mouse.move(2, 2); page.wait_for_timeout(200); page.keyboard.press('Escape')

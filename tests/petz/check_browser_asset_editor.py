@@ -207,7 +207,7 @@ async def check_imported_items(page, manager, workers, errors, out):
             return
         point = await worker.evaluate("""adoption => {
             const {world, heap} = self.nativeApplicationRuntime.owners, shell = world.getShlGlobals();
-            const b = adoption ? heap.bytes(world.global66aacc, 0x3c90, 16) : heap.bytes(world.global66ab54, 0x3ca4, 16);
+            const b = heap.bytes(world.global66ab54, 0x3ca4, 16);
             const d = new DataView(b.buffer, b.byteOffset, 16);
             const [l, t, r, btm] = [0, 4, 8, 12].map(i => d.getInt32(i, true));
             return [(l + r) / 2 + shell.field2bc, (t + btm) / 2 + shell.field2c0];

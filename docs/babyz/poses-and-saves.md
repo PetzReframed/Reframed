@@ -205,7 +205,7 @@ The installed save shows what this adds. One hair texture lies on its ten eyebro
 - **Chicken pox.** The prepared pictures leave the paint balls of a negative size off. The page shows those that the chicken pox switches on in a frame that it draws live ([the illness on the pages](illness.md#on-the-pages)), so the two pictures of a frame differ only while spots show. The garments of a save are drawn ([clothes in the browser](clothing.md#in-the-browser)).
 - **`[Head Shot]`.** `BabySprite::CreateHeadShot` (VA `0x588b3c`) takes from it the pose of the save's portrait: a frame, the turn of the body and of the head, the lids and where the eyes look ([compared with the saved portrait](live-drawing.md#compared-with-the-saved-portrait)). It changes nothing in a room.
 - **Texture angles.** A saved [`[No Texture Rotate]` list](bugs/port/fixed-textures.md) holds the texture still on each named ball. On other balls the page computes each frame's angles from the unturned basis. The original adds each frame’s change ([textures](nursery.md#textures)).
-- **What neither drawing can show.** A texture whose tile is not 256 by 256 pixels is not drawn, and the balls that name it are plain. The [saved color remains visible](bugs/port/missing-bitmap-fill.md) on added balls when a listed bitmap is missing or the fill falls outside 10 through 229. A paint ball with an outline or a size above 100 percent is left out. The installed save holds none of these cases.
+- **What neither drawing can show.** In the standalone Python pose preparer, a texture whose tile is not 256 by 256 pixels is not drawn, and the balls that name it are plain. In the browser's live raw-pose renderer and [Image Maker](../petz/interface/petz-image.md), `[Texture List]` tile sizes from 1 through 1,024 pixels and custom 1, 4, 8, 16, 24 and 32-bit uncompressed `.bmp` textures (with `#ff00ff` and index `253` transparency) are drawn ([hexed saves](bugs/port/hexed-baby-saves-and-custom-textures.md)). The [saved color remains visible](bugs/port/missing-bitmap-fill.md) on added balls when a listed bitmap is missing or the fill falls outside 10 through 229. A paint ball with an outline or a size above 100 percent is left out. The installed save holds none of these cases.
 
 A saved appearance that the converter cannot draw keeps its prepared frames, which then hold no crawl ([a saved appearance](live-drawing.md#a-saved-appearance)).
 
@@ -282,6 +282,7 @@ The Babyz Codes spreadsheet pairs codes with gender, skin tone, hair style and c
 
 ### Port
 
+- [Hexed Babyz saves dropped edited appearances and lacked custom texture loading](bugs/port/hexed-baby-saves-and-custom-textures.md)
 - [Babies could land on loose records and food containers](bugs/port/landing-on-music-and-food.md)
 - [A baby could miss a soft landing or a nearby bottle](bugs/port/landing-near-toys.md)
 - [Lifting a baby during play could skip the correct pose](bugs/port/lifting-during-toy-play.md)

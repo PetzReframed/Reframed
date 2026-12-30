@@ -20,10 +20,13 @@ import {babyBookArchive, babyBookName, BabyzFileError, checkBitmap, gameBitmap, 
   PHOTO_NAME_LIMIT, photoName, readBabyBook} from "./local-files-plan.mjs";
 import {BABYZ_PHOTO_LIMIT, createBabyzPhotoGallery, galleryBitmapName, loadShared} from "./photos.mjs";
 import {addRecord, readRecordLibrary, RECORDS_KEY, removeRecord} from "./record-library.mjs";
+import {BABYZ_TEXTURES_FOLDER, babySaveTextureStems, babyzTextureStore, checkTextureBitmap, textureStem}
+  from "./textures.mjs";
 
 const IDS = Object.freeze({open: "babyz-local-files-open", layer: "babyz-local-files", palette: "babyz-photo-palette",
   book: "babyz-book-open", photos: "babyz-photos-open"});
 const PHOTOS = "photos", BOOKS = "books", BABIES = "babies", GRANDMA = "grandma", RECORDS = "records";
+const TEXTURES = BABYZ_TEXTURES_FOLDER;
 const KIND = "The Picture Gallery takes Windows bitmaps (.bmp), and the Baby Book its .babybook files.";
 const NO_BOOK = "This page has no Baby Book.";
 const FULL = `The Picture Gallery already keeps ${BABYZ_PHOTO_LIMIT} photos, all it can. Delete one there first.`;
@@ -77,7 +80,7 @@ function babyPixFolders(rows) {
 // (photos.mjs); download(file), the page's download; say(text), the page's status line; books, whether the page has
 // the Baby Book. Answers null where the page has no place for the window.
 export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared, download, say, books = true, house,
-  opener: existingOpener = null, layerZIndex = "3",
+  textures = Boolean(house), onTexturesChanged = null, opener: existingOpener = null, layerZIndex = "3",
   confirm = message => doc.defaultView.confirm(message)}) {
   const carried = doc.getElementById(IDS.palette);
   const beside = existingOpener ?? doc.getElementById(IDS.book) ?? doc.getElementById(IDS.photos);
@@ -90,6 +93,19 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
   }
   const records = Boolean(doc.getElementById("family-room-records"));
   const recordsChanged = () => doc.dispatchEvent(new Event("babyz-records-changed"));
+  const hasTextures = Boolean(textures && indexedDB);
+  const textureStore = hasTextures ? babyzTextureStore({indexedDB, load}) : null;
+  async function notifyTexturesChanged() {
+    if (!textureStore) return;
+    try {
+      const customTextures = await textureStore.loadMap();
+      onTexturesChanged?.(customTextures);
+      const CustomEventCtor = doc.defaultView?.CustomEvent ?? CustomEvent;
+      doc.dispatchEvent?.(new CustomEventCtor("babyz-textures-changed", {detail: {customTextures}}));
+    } catch {
+      // Ignore notification failure if storage closed.
+    }
+  }
   const opener = existingOpener ?? doc.createElement("button");
   if (!existingOpener) {
     opener.type = "button";
@@ -128,14 +144,24 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
     p.records = [];
     p.photos = [];
     p.books = [];
+    p.textures = [];
     let group, folders;
-    // In a folder upload a book and its bitmaps may arrive before the baby's
-    // directory. Keep their local bitmap names together until all babies are known.
+    // In a folder upload a book and its bitmaps, or custom textures and a .baby save, may arrive in separate
+    // directories. Keep their local bitmap names together until all babies are known.
     function upload(names, pix, rows) {
       // A numbered photo must leave every explicit filename free, including those in later folders.
-      const given = {reserved: new Set(names.map(lower)), left: names.length};
-      if (!books || !names.some(name => /\.babybook$/i.test(name))) return given;
-      if (rows) {
+      const hasBooks = Boolean(books && names.some(name => /\.babybook$/i.test(name)));
+      const hasBabies = Boolean(house && names.some(name => BABY_FILE.test(name)));
+      const hasBmps = names.some(name => /\.bmp$/i.test(name));
+      const given = {
+        reserved: new Set(names.map(lower)),
+        left: names.length,
+        hasBooks,
+        hasBabies,
+        textureStems: new Set(),
+      };
+      if (!hasBooks && !(hasTextures && hasBabies && hasBmps)) return given;
+      if (rows && hasBooks) {
         const bookRows = rows.filter(row => /\.babybook$/i.test(row.file.name));
         given.separateBooks = new Set(bookRows.map(row => JSON.stringify(row.path))).size > 1;
       }
@@ -152,7 +178,9 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
         return [{file, input, archive: given.archives?.get(input),
           name: /\.json$/i.test(file) ? stem.replace(/^Babyz-/i, "") : stem}];
       });
-      if (babies.length || pix) given.batch = {babies, books: [], pix};
+      if (babies.length || pix) {
+        given.batch = {babies, books: [], pix, textureStems: new Set(), pendingGroups: []};
+      }
       return given;
     }
     function matchBook(book, batch) {
@@ -193,8 +221,24 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
           return {name, pages: null};
         }
       });
+      if (textureStore) {
+        let store = null;
+        try {
+          store = await textureStore.open({create: false});
+          p.textures = store ? (await store.list()).filter(row => row.folder === TEXTURES) : [];
+        } catch (error) {
+          p.textures = [];
+          message("Cannot open Textures. " + error.message);
+        } finally {
+          store?.close();
+        }
+      }
     }
     function entries(folder) {
+      if (folder === TEXTURES) {
+        return p.textures.map(item => ({id: "texture:" + item.key, key: item.key, name: item.name, size: item.size,
+          texture: item, waiting: false, current: false}));
+      }
       if (folder === RECORDS) {
         return p.records.map(({file, bytes}) => ({id: "record:" + file, key: file, name: file, size: bytes.length,
           record: bytes, waiting: false, current: false}));
@@ -214,7 +258,8 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       return p.photos.map(item => ({id: "photo:" + item.key, key: item.key, name: item.name, size: item.size ?? 0, item,
         status: shown.has(item.key + " " + item.id) ? "book" : "gallery", waiting: false, current: false}));
     }
-    const texts = entry => entry.record ? [entry.name, "MIDI", size(entry.size), "Family Room"] : entry.member ?
+    const texts = entry => entry.texture ? [entry.name, t("localFiles.type.textures"), size(entry.size), "Babyz"] :
+      entry.record ? [entry.name, "MIDI", size(entry.size), "Family Room"] : entry.member ?
       [entry.name, entry.member.native ? ".baby" : "Adoption", "",
         entry.current ? "Playing" : entry.member.away ? "Grandma's House" : "At home"] : entry.book ?
       [entry.name, "Baby Book", "", entry.book.pages ? pages(entry.book.pages.length) : "Cannot be read"] :
@@ -296,7 +341,7 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       p.chosen = "book:" + (existing ?? book.name);
     }
 
-    async function addFile(file, bytes, conflicts) {
+    async function addFile(file, bytes, conflicts, targetFolder = p.folder) {
       if (records && /\.midi?$/i.test(file.name)) {
         addRecord(storage, file.name, bytes);
         recordsChanged();
@@ -309,9 +354,17 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       // The window groups equal parent paths. Separate their contents when
       // independent archives both carry a folder with that path.
       const {batch, sources} = group, archive = group.archives?.get(file);
-      if (!sources.has(archive)) sources.set(archive, {bitmaps: new Map(), books: [], conflicts});
+      if (!sources.has(archive)) {
+        sources.set(archive, {bitmaps: new Map(), textures: new Map(), books: [], conflicts});
+      }
       const given = sources.get(archive);
       if (house && BABY_FILE.test(file.name)) {
+        if (hasTextures && /\.baby$/i.test(file.name)) {
+          for (const stem of babySaveTextureStems(bytes)) {
+            group.textureStems.add(stem);
+            batch?.textureStems?.add(stem);
+          }
+        }
         // Prefer the baby's original name over a renamed download. Leave a
         // failed read or cancellation in the batch to protect a resident's book.
         const source = batch?.babies.find(item => item.input ? item.input === file : !item.seen && item.file === file.name);
@@ -344,11 +397,35 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       }
       if (!/\.bmp$/i.test(file.name)) throw new BabyzFileError("kind",
         (house ? "Choose a .baby or .babyz.json file. " : "") + KIND +
+        (hasTextures ? " Textures takes .bmp files." : "") +
         (records ? " Records takes MIDI files (.mid or .midi)." : ""));
       photoName(file.name);
-      checkBitmap(bytes);
+      if (hasTextures && targetFolder === TEXTURES && !group.hasBooks) {
+        checkTextureBitmap(bytes);
+        const key = lower(file.name);
+        if (given.textures.has(key)) {
+          const previous = given.textures.get(key);
+          if (previous && same(previous.bytes, bytes)) return;
+          given.textures.set(key, null);
+          throw new BabyzFileError("duplicate", "Two different textures have this name. Upload them separately.");
+        }
+        given.textures.set(key, {name: file.name, bytes});
+        return;
+      }
+      let photoError = null;
+      try {
+        checkBitmap(bytes);
+      } catch (error) {
+        if (hasTextures && (group.hasBabies || batch?.babies.length)) {
+          checkTextureBitmap(bytes);
+          photoError = error;
+        } else {
+          throw error;
+        }
+      }
       const external = batch?.pix?.pictures.get(file);
       if (external?.used) {
+        if (photoError) throw photoError;
         if (external.duplicate) throw new BabyzFileError("duplicate", "More than one BabyPix photo has this name.");
         external.bytes = bytes;
         return;
@@ -360,7 +437,66 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
         given.bitmaps.set(key, null);
         throw new BabyzFileError("duplicate", "Two different pictures have this name. Upload them separately.");
       }
-      given.bitmaps.set(key, {name: file.name, bytes});
+      given.bitmaps.set(key, {name: file.name, bytes, photoError});
+    }
+    async function addTextures(texturesMap, conflicts, selectFolder = true) {
+      if (!textureStore || !texturesMap?.size) return;
+      let store = await textureStore.open({create: false});
+      let changed = false;
+      try {
+        const existingByKey = new Map(
+          (store ? await store.list() : [])
+            .filter(row => row.folder === TEXTURES)
+            .map(row => [row.key, row]),
+        );
+        for (const [key, bitmap] of texturesMap) {
+          if (!bitmap) continue;
+          try {
+            checkTextureBitmap(bitmap.bytes);
+            const storeKey = TEXTURES + "\\" + key;
+            const existing = existingByKey.get(storeKey);
+            if (existing && store) {
+              const current = await store.read(existing.key);
+              if (current && same(current.bytes, bitmap.bytes)) {
+                result("kept", bitmap.name, `${bitmap.name}: Textures already keeps this bitmap.`,
+                  {folder: TEXTURES});
+                continue;
+              }
+              conflicts.push({
+                found: {kind: "texture", name: bitmap.name, bytes: bitmap.bytes, item: existing},
+                key: existing.key,
+                mine: true,
+                game: false,
+              });
+              continue;
+            }
+            if (!store) store = await textureStore.open({create: true});
+            const now = Math.trunc(Date.now() / 1000);
+            const kept = await store.put({
+              folder: TEXTURES,
+              name: bitmap.name,
+              bytes: bitmap.bytes,
+              stat: {mtime: now, ctime: now},
+            });
+            existingByKey.set(kept.key, kept);
+            changed = true;
+            result("added", kept.name, t("localFiles.result.added", {
+              name: kept.name,
+              folder: t("localFiles.folder." + TEXTURES),
+              note: "",
+            }), {folder: TEXTURES, ready: true});
+            if (selectFolder) {
+              p.folder = TEXTURES;
+              p.chosen = "texture:" + kept.key;
+            }
+          } catch (error) {
+            refusedLine(bitmap.name, error);
+          }
+        }
+      } finally {
+        store?.close();
+      }
+      if (changed) await notifyTexturesChanged();
     }
     const protectedPhoto = item => item.favorite || item.label || snapshotInUse(storage, item);
     // The bitmaps that no book of the upload names are photos of their own; then the books.
@@ -370,6 +506,7 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       for (const [file, bitmap] of bitmaps) {
         if (!bitmap || named.has(file)) continue;
         try {
+          if (bitmap.photoError) throw bitmap.photoError;
           if (!shelf) {
             shelf = await getGallery();
             photos = new Map((await shelf.items()).filter(item => item.kind === "photo").map(item => [item.key, item]));
@@ -409,13 +546,37 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       }
     }
     async function addEnd() {
-      const {batch, sources, reserved, left} = group;
+      const {batch, sources, reserved, left, textureStems: groupTextureStems, hasBabies} = group;
       group = null;
+      for (const {textures: directTextures, conflicts} of sources.values()) {
+        if (directTextures?.size) await addTextures(directTextures, conflicts, !hasBabies);
+      }
+      const deferForBabies = Boolean(hasTextures && batch?.babies.length);
+      if (deferForBabies) {
+        for (const sourceGroup of sources.values()) batch.pendingGroups.push(sourceGroup);
+        if (left) return;
+      }
+      const groupsToCommit = deferForBabies ? batch.pendingGroups : [...sources.values()];
+      const activeTextureStems = batch?.textureStems ?? groupTextureStems;
       let pending = [];
-      for (const {books, bitmaps, conflicts} of sources.values()) {
+      for (const {books, bitmaps, conflicts} of groupsToCommit) {
         const named = new Set(books.flatMap(book => book.pages.filter(page => page.external === undefined)
           .map(page => lower(page.file))));
-        await addPhotos(bitmaps, named, conflicts, reserved);
+        if (hasTextures && activeTextureStems?.size && bitmaps.size) {
+          const companionTextures = new Map();
+          const remainingPhotos = new Map();
+          for (const [key, bitmap] of bitmaps) {
+            if (bitmap && !named.has(key) && activeTextureStems.has(textureStem(bitmap.name))) {
+              companionTextures.set(key, bitmap);
+            } else {
+              remainingPhotos.set(key, bitmap);
+            }
+          }
+          if (companionTextures.size) await addTextures(companionTextures, conflicts, false);
+          await addPhotos(remainingPhotos, named, conflicts, reserved);
+        } else {
+          await addPhotos(bitmaps, named, conflicts, reserved);
+        }
         for (const book of books) pending.push({book, bitmaps, named, conflicts});
       }
       if (batch) {
@@ -444,9 +605,36 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
         }
       }
     }
-    // Replace was answered: a photo takes the place of the gallery's of its name, a book that of the kept book.
+    // Replace was answered: a photo takes the place of the gallery's of its name, a book that of the kept book,
+    // and a texture that of the stored texture bitmap.
     async function keep(found) {
       if (found.kind === "book") return keepUploadedBook(found);
+      if (found.kind === "texture") {
+        const store = await textureStore.open({create: true});
+        let kept;
+        try {
+          const current = await store.read(found.item.key);
+          if (!current || current.id !== found.item.id) {
+            throw new BabyzFileError("changed", "The texture changed in another tab. Upload the file again.");
+          }
+          const now = Math.trunc(Date.now() / 1000);
+          kept = await store.put({
+            folder: TEXTURES,
+            name: found.item.name,
+            bytes: found.bytes,
+            stat: {mtime: now, ctime: current.stat.ctime},
+            replace: true,
+          });
+        } finally {
+          store.close();
+        }
+        await notifyTexturesChanged();
+        result("replaced", found.name, t("localFiles.result.replaced", {name: found.name,
+          folder: t("localFiles.folder." + TEXTURES), note: ""}), {folder: TEXTURES, ready: true});
+        p.folder = TEXTURES;
+        p.chosen = "texture:" + kept.key;
+        return;
+      }
       const shelf = await getGallery();
       // A new link or a gallery edit leaves the photo's content ID unchanged.
       const current = (await shelf.items()).find(item => item.key === found.item.key);
@@ -462,11 +650,24 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
     function replaceQuestion({conflicts}) {
       const photos = conflicts.filter(({found}) => found.kind === "photo").map(({found}) => found.name);
       const kept = conflicts.filter(({found}) => found.kind === "book").map(({found}) => found.existing);
-      return [photos.length ? `The Picture Gallery already keeps another photo named ${i18n.list(photos)}. Replace ` +
-        "it with the file?" : "", kept.length ? `There is already a Baby Book for ${i18n.list(kept)}. Replace its ` +
-        "pages with the file's?" : ""].filter(Boolean).join("\n");
+      const texNames = conflicts.filter(({found}) => found.kind === "texture").map(({found}) => found.name);
+      return [
+        photos.length ? `The Picture Gallery already keeps another photo named ${i18n.list(photos)}. Replace it with the file?` : "",
+        kept.length ? `There is already a Baby Book for ${i18n.list(kept)}. Replace its pages with the file's?` : "",
+        texNames.length ? `Textures already keeps another bitmap named ${i18n.list(texNames)}. Replace it with the file?` : "",
+      ].filter(Boolean).join("\n");
     }
     async function read(entry) {
+      if (entry.texture) {
+        const store = await textureStore.open({create: false});
+        try {
+          const file = store && await store.read(entry.texture.key);
+          if (!file) throw new BabyzFileError("missing", "That texture is no longer kept in this browser.");
+          return {name: file.name, bytes: file.bytes};
+        } finally {
+          store?.close();
+        }
+      }
       if (entry.record) return {name: entry.name, bytes: entry.record};
       if (entry.member) {
         const {file, done} = house.read(entry.member);
@@ -502,19 +703,37 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
         if (!given.left) folders = undefined;
         group = {sources: new Map(), ...given};
       },
-      count: folder => folder.id === PHOTOS ? p.photos.length : folder.id === BOOKS ? p.books.length : entries(folder.id).length,
+      count: folder => folder.id === PHOTOS ? p.photos.length : folder.id === BOOKS ? p.books.length :
+        folder.id === TEXTURES ? p.textures.length : entries(folder.id).length,
       check: () => null,
       statusColumn: folder => folder === BOOKS ? "babyz.localFiles.column.pages" : "localFiles.column.where",
       renames: () => false,
-      deletes: folder => folder === RECORDS,
-      deleteQuestion: ({entry}) => "Delete " + entry.name + " and remove its records from the house?",
-      remove({entry}) {
+      deletes: folder => folder === RECORDS || (hasTextures && folder === TEXTURES),
+      deleteQuestion: ({entry}) => entry.texture
+        ? "Delete " + entry.name + " from Textures? Babies that use this texture will draw without it."
+        : "Delete " + entry.name + " and remove its records from the house?",
+      async remove({entry}) {
+        if (entry.texture) {
+          const store = await textureStore.open({create: false});
+          try {
+            if (!store) throw new BabyzFileError("missing", "That texture was already removed.");
+            await store.remove(entry.texture.key, entry.texture.id);
+          } finally {
+            store?.close();
+          }
+          await notifyTexturesChanged();
+          return entry.name + " was removed from Textures.";
+        }
         removeRecord(storage, entry.name, entry.record);
         recordsChanged();
         return entry.name + " was removed from the house.";
       },
       keyRefused(entry, key) {
-        if (key === "Enter" || entry.record && key === "Delete") return false;
+        if (key === "Enter" || (entry.record || entry.texture) && key === "Delete") return false;
+        if (entry.texture) {
+          message("To rename a texture, download it, change the filename and upload it again.");
+          return true;
+        }
         if (entry.record) {
           message("To rename a record, download it, change the filename and upload it again.");
           return true;
@@ -567,14 +786,25 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
     if (loading) return;
     loading = Promise.all([load("browser-local-files-window.js"), load("browser-i18n.js"), load("browser-file-manager-folders.js")]).then(
       ([{createLocalFilesWindow}, {createBrowserI18n}, {createFileManagerFolders}]) => {
+        const baseI18n = createBrowserI18n();
+        const i18n = {
+          ...baseI18n,
+          t: (key, params) => baseI18n.t(
+            key === "localFiles.note.textures" ? "babyz.localFiles.note.textures"
+              : key === "localFiles.works.textures" ? "babyz.localFiles.works.textures"
+              : key,
+            params,
+          ),
+        };
         panel = createLocalFilesWindow({container: layer, tree: createFileManagerFolders({storage, game: "babyz"}),
           folders: [...house ? [{id: BABIES, accepts: true}, {id: GRANDMA, accepts: true, uploads: false}] : [],
             {id: PHOTOS, accepts: true}, ...books ? [{id: BOOKS, accepts: true}] : [],
-            ...records ? [{id: RECORDS, accepts: true}] : []],
+            ...records ? [{id: RECORDS, accepts: true}] : [],
+            ...hasTextures ? [{id: TEXTURES, accepts: true}] : []],
           folderActions,
           bounds: {fileBytes: PHOTO_BYTES, nameLength: PHOTO_NAME_LIMIT}, openStore: async () => ({close() {}}),
           download: ({name, bytes}) => download(new File([bytes], name)), reload: false, refusal, session,
-          introKey: house ? "babyz.localFiles.houseIntro" : "babyz.localFiles.intro", i18n: createBrowserI18n()});
+          introKey: house ? "babyz.localFiles.houseIntro" : "babyz.localFiles.intro", i18n});
         if (wantOpen) void panel.open();
       },
       error => {

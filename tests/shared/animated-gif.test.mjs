@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { encodeAnimatedGif, GIF_OPAQUE_MAX_COLORS, GIF_TRANSPARENT_MAX_COLORS } from "../../web/shared/animated-gif.js";
+import { encodeAnimatedGif, GIF_OPAQUE_MAX_COLORS, GIF_TRANSPARENT_MAX_COLORS, gifFrameDelayCs } from "../../web/shared/animated-gif.js";
 
 function decodeGif(bytes) {
   assert.equal(String.fromCharCode(...bytes.subarray(0, 6)), "GIF89a");
@@ -216,6 +216,8 @@ test("handles completely transparent frames and validates arguments", () => {
   assert.throws(() => encodeAnimatedGif({ width: 4, height: 4, frames: [] }), TypeError);
   assert.throws(() => encodeAnimatedGif({ width: 4, height: 4, frames: [new Uint8ClampedArray(4)] }), TypeError);
   assert.throws(() => encodeAnimatedGif({ width: 4, height: 4, frames: [blank], delay: -1 }), RangeError);
+  assert.throws(() => encodeAnimatedGif({ width: 4, height: 4, frames: [blank], delay: Number.NaN }), RangeError);
+  assert.throws(() => encodeAnimatedGif({ width: 4, height: 4, frames: [blank], delay: "5" }), RangeError);
   assert.throws(() => encodeAnimatedGif({ width: 4, height: 4, frames: [blank], transparent: "yes" }), TypeError);
   assert.throws(() => encodeAnimatedGif({ width: 4, height: 4, frameCount: 0, renderFrame: () => {} }), TypeError);
 });
@@ -279,4 +281,29 @@ test("streaming frameCount + renderFrame matches frames array and crops opaque d
       }
     }
   }
+});
+
+test("fractional centisecond delays pace per-frame GIF89a GCE delays without cumulative drift", () => {
+  const petz4DelayCs = 65536e2 / 1193182; // ~5.49254 cs (54.9254 ms, 18.2 fps)
+  const frame = new Uint8ClampedArray([255, 120, 40, 255]);
+  const frameCount = 20;
+  const encoded = encodeAnimatedGif({
+    width: 1,
+    height: 1,
+    frameCount,
+    renderFrame: (_idx, out) => { out.set(frame); },
+    delay: petz4DelayCs,
+    transparent: true,
+  });
+  const decoded = decodeGif(encoded.bytes);
+  assert.equal(decoded.frames.length, frameCount);
+  const delays = decoded.frames.map(f => f.gce.delay);
+  assert.deepEqual(
+    delays,
+    Array.from({ length: frameCount }, (_, i) => gifFrameDelayCs(petz4DelayCs, i)),
+  );
+  assert.ok(delays.every(d => d === 5 || d === 6), `Expected 5 or 6 cs delays, got ${delays.join(",")}`);
+  assert.ok(delays.includes(5) && delays.includes(6), "Expected alternating 5 and 6 cs delays");
+  const totalCs = delays.reduce((sum, d) => sum + d, 0);
+  assert.equal(totalCs, Math.round(frameCount * petz4DelayCs));
 });

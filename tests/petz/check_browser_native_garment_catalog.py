@@ -86,7 +86,7 @@ def run(browser, origin, runtime):
                         if button.count() and button.is_enabled(): button.click(); break
             page.wait_for_timeout(100)
         assert ('worker' if application_worker(page) else 'main') == runtime
-        if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+        if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
         travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Salon'); ticks(40)
         closet = native(page, CLOSET)
         listed = [module_of(p) for p in closet['paths']]

@@ -44,7 +44,7 @@ def run(browser, origin, runtime):
 
         tick = lambda: page.evaluate(SNAPSHOT)['tick']
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
-        travel(page, poll, tick, 'global66aacc', 0x3c90, 'Kitchen')
+        travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Kitchen')
         poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 20)
 
         state_js="""R=>{const{world,heap}=R.owners,a=world.global66ab54,s=a.execution,raw=heap.bytes(a,0x3bb0,16),d=new DataView(raw.buffer,raw.byteOffset,16);return{handle:[0,4,8,12].map(i=>d.getInt32(i,true)),rect:[s.field140,s.field144,s.field148,s.field14c],size:s.field3c60,held:s.field3c38===world.global66a338,holder:s.field3c38!==null,tick:world.getShlGlobals().field368};}"""

@@ -82,7 +82,7 @@ def run(browser, origin, runtime):
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         worker = any(w.url.split('?')[0].endswith('/petz/browser-native-application-worker.js') for w in page.workers)
         out = {'runtime': 'worker' if worker else 'main'}
-        out['toFamilyRoom'] = travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room'); out['toFamilyRoom'].pop('rows')
+        out['toFamilyRoom'] = travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room'); out['toFamilyRoom'].pop('rows')
         case = native(page, CASE)
         if case['size'] != 1:
             # Case button 5 (0x3c74 + 5*16) opens the inventory (SetSize 1).
