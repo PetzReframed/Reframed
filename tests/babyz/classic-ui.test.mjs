@@ -406,16 +406,48 @@ test("Babyz and Voice Rec menu commands open classic dialogs and respect availab
 
 test("floating status notices suppress routine storage messages and surface real feedback and errors", () => {
   const page = makeHousePage();
+  const observers = [];
+  page.view.MutationObserver = class {
+    constructor(cb) { this.cb = cb; }
+    observe(target) { observers.push({target, cb: this.cb}); }
+  };
   const {notices} = bindBabyzClassicUi(page.doc, {view: page.view});
   const toast = page.house.children.find(node => node.id === "house-status-toast");
+  const notifyStorage = text => {
+    page.storageStatus.textContent = text;
+    for (const obs of observers) if (obs.target === page.storageStatus) obs.cb();
+  };
   assert.ok(toast);
   // Initial routine "is kept in this browser" line stays quiet.
   assert.equal(toast.hidden, true);
-  // Picture error events surface immediately as alerts.
+  // Picture error events surface immediately as alerts and auto-hide after 7 seconds.
   page.doc.dispatchEvent({type: "babyz-picture-error", detail: "Choose an indexed 8-bit BMP for this frame."});
   assert.equal(toast.hidden, false);
   assert.equal(toast.getAttribute("role"), "alert");
   assert.equal(toast.textContent, "Choose an indexed 8-bit BMP for this frame.");
+  assert.equal(page.timers.at(-1).delay, 7000);
+  page.timers.at(-1).fn();
+  assert.equal(toast.hidden, true);
+
+  // Camera NO_BABY alert auto-hides on its timer, and also clears immediately when a baby is brought out,
+  // a room change occurs, a photo is taken, or Escape is pressed.
+  notifyStorage("There are no Babyz out to photograph. Please bring one out before you start taking pictures.");
+  assert.equal(toast.hidden, false);
+  assert.equal(toast.getAttribute("role"), "alert");
+  assert.equal(page.timers.at(-1).delay, 7000);
+  notifyStorage("Pat is kept in this browser, in the Playroom.");
+  assert.equal(toast.hidden, true);
+
+  notifyStorage("There are no Babyz out to photograph. Please bring one out before you start taking pictures.");
+  assert.equal(toast.hidden, false);
+  page.doc.dispatchEvent({type: "babyz-room-enter"});
+  assert.equal(toast.hidden, true);
+
+  notifyStorage("There are no Babyz out to photograph. Please bring one out before you start taking pictures.");
+  assert.equal(toast.hidden, false);
+  page.doc.dispatchEvent({type: "keydown", key: "Escape"});
+  assert.equal(toast.hidden, true);
+
   // Routine confirmation notices auto-hide on timer.
   notices.show("Put away 2 toys.", "status", {duration: 6000});
   assert.equal(toast.hidden, false);

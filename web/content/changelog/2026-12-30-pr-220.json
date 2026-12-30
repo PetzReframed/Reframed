@@ -3,6 +3,10 @@
     {
       "type": "add",
       "message": "Babyz Reframed's Back Yard now hosts a real interactive rabbit powered by Petz Reframed instead of the silent untouchable toy bunny: stroke it to pet it, right-drag or touch and hold to pick it up, roll balls for it to chase, offer it snacks or a milk bottle, photograph it, call it by voice, and meet different coat colors and patterns across visits."
+    },
+    {
+      "type": "fix",
+      "message": "Fixed Babyz Reframed room alert banners (such as \"There are no Babyz out to photograph\") staying stuck on screen permanently instead of clearing automatically or when you bring a baby out, change rooms, or press Escape."
     }
   ]
 }

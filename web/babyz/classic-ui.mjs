@@ -191,42 +191,62 @@ function bindHouseNotices(doc, view) {
   const notices = createBrowserGameStatus({status: toast, viewport: house});
   notices.hide();
 
-  let explicitSaveName = null;
+  let explicitSaveName = null, activeSource = null;
   doc.getElementById("babyz-stock-form")?.addEventListener("submit", () => {
     explicitSaveName = doc.getElementById("babyz-stock-name")?.value?.trim() || null;
   }, true);
 
-  function announce(raw, {allowRoutine = false} = {}) {
+  function clearNotice() {
+    activeSource = null;
+    notices.hide();
+  }
+
+  function announce(raw, {allowRoutine = false, source = null} = {}) {
     const text = (raw ?? "").trim();
-    if (!text) return;
+    if (!text) {
+      if (source && activeSource === source) clearNotice();
+      return;
+    }
     if (!allowRoutine && ROUTINE_KEPT.test(text)) {
       if (explicitSaveName) {
         const saved = explicitSaveName;
         explicitSaveName = null;
+        activeSource = source;
         notices.show(`Saved changes for ${saved}.`, "status", {duration: 5000});
+      } else if (source && activeSource === source) {
+        clearNotice();
       }
       return;
     }
     explicitSaveName = null;
+    activeSource = source;
     const isAlert = ALERT_TEXT.test(text);
-    notices.show(text, isAlert ? "alert" : "status", {duration: isAlert ? 0 : 6000});
+    notices.show(text, isAlert ? "alert" : "status", {duration: isAlert ? 7000 : 6000});
   }
 
   const storageStatus = doc.getElementById("babyz-storage-status");
   const cleanupStatus = doc.getElementById("house-cleanup-status");
-  if (storageStatus) announce(storageStatus.textContent);
+  if (storageStatus) announce(storageStatus.textContent, {source: storageStatus});
 
   if (typeof view?.MutationObserver === "function") {
     const watch = (node, allowRoutine = false) => {
       if (!node) return;
-      new view.MutationObserver(() => announce(node.textContent, {allowRoutine}))
+      new view.MutationObserver(() => announce(node.textContent, {allowRoutine, source: node}))
         .observe(node, {childList: true, characterData: true, subtree: true});
     };
     watch(storageStatus, false);
     watch(cleanupStatus, true);
     for (const node of doc.querySelectorAll('[id^="picture-status"]')) watch(node, true);
   }
-  doc.addEventListener("babyz-picture-error", ({detail}) => announce(detail, {allowRoutine: true}));
+  doc.addEventListener("babyz-picture-error", ({detail}) => announce(detail, {allowRoutine: true, source: "picture"}));
+  for (const eventName of ["babyz-camera-shutter", "babyz-room-enter", "babyz-house-visit"]) {
+    doc.addEventListener(eventName, clearNotice);
+  }
+  doc.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !toast.hidden && !event.defaultPrevented && !doc.querySelector?.("dialog:modal")) {
+      clearNotice();
+    }
+  });
   return notices;
 }
 

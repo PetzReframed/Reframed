@@ -38,7 +38,7 @@ Babyz Reframed desktop builds are available for Windows x64, universal macOS and
 - **Kitchen**: Open the refrigerator, freezer, microwave and cabinets, run the sink faucets, arrange the letter magnets, seat babies in the high chairs, feed them with a Milk Bottle or Spoon, and warm snacks in the microwave.
 - **Clothes Closet**: Dress babies from the clothes, socks, bottom and Misc closets, wash them in the bathtub, change dirty diapers at the changing table and diaper pail, and take the Thermometer, Medicine Bottle, Brush, Rag, Towel or Rubber Ducky from the medicine cabinet.
 - **Family Room**: Play the fifteen built-in records (or [your own MIDI songs](songs.md#adding-your-own-records)) on the Record Player, seat babies on the couch, light the fireplace and hang the Cuckoo Clock.
-- **Back Yard**: Ride the dinosaur slide, pour from the Watering Can, plant Tulip, Daisy and Rose seeds to grow flowers, watch for visiting butterflies, and pet, carry, feed and play ball with the visiting Petz [rabbit](toys.md#the-bunny).
+- **Back Yard**: Ride the dinosaur slide, pour from the Watering Can, plant Tulip, Daisy and Rose seeds to grow flowers, and watch for visiting butterflies and the bunny.
 - **Attic**: Sit or nap on the White and Blue Pillows, find extra frames, seeds and the bowl of flowers in the storage closet, and pack toys into the [travelling toy chest](rooms.md#the-travelling-toy-chest) (Frog, Hippo or red Chest) to carry them between rooms.
 - **Care and illness**: Babies grow hungry and tired during play, need clean diapers, can catch colds or chicken pox, and take doses from the Medicine Dropper when sick ([illness and medicine](illness.md)).
 
@@ -112,6 +112,7 @@ Planned work and open investigations live on the [Reframed roadmap](https://gith
 
 | Bug | Summary |
 | --- | --- |
+| [Camera and house alert notices never disappeared](bugs/port/persistent-house-alert-notice.md) | Auto-dismiss house alert banners such as the no-baby camera message and clear them when a baby enters, the room changes or Escape is pressed. |
 | [The Welcome window extended below the Babyz room](bugs/port/welcome-window-below-room.md) | Fit and center Welcome and classic house dialogs inside the visible room viewport on tall screens. |
 | [House dialog buttons shifted on hover](bugs/port/dialog-buttons-shifted-on-hover.md) | Keep push button margins at zero on hover in house dialog action rows. |
 | [Hidden pose SVG definitions left an empty bar below the room](bugs/port/empty-strip-below-room.md) | Take zero-size SVG definition blocks out of normal flow so the house ends flush with the room. |
