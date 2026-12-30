@@ -7,6 +7,7 @@ import {
   BABYZ_PLAYSCENES,
   CHAIN_END_MODES,
   CURATED_CLIPS,
+  DEFAULT_ENGINE_VERSION,
   IMAGE_LIMITS,
   ODDBALLZ_PLAYSCENES,
   PAIRED_PETZ_INTERACTIONS,
@@ -16,6 +17,7 @@ import {
   PETZ5_PLAYSCENES,
   STEP_ORDER_MODES,
   STEP_SPEED_VALUES,
+  TIMING_STORAGE_KEY,
   VIEW_PRESETS,
   assembleChainTimeline,
   buildFrameSchedule,
@@ -31,10 +33,12 @@ import {
   pairedInteractionsForSpecies,
   parseCutFrameList,
   parseHeadShot,
+  readStoredTiming,
   resolvePairedInteractionRoles,
   resolveSoloPairedInteraction,
   turnToDegrees,
   wrapTurn,
+  writeStoredTiming,
 } from "../../web/petz/image/presets.js";
 import {
   applyClothingToBody,
@@ -2084,6 +2088,8 @@ test("toy-attachments classifies item-needing clips, resolves cross-game sockets
 });
 
 test("Petz 4 and Petz 5 engine speed helpers match Windows 95/98 and native 50 ms frame timing", () => {
+  assert.equal(DEFAULT_ENGINE_VERSION, "4");
+  assert.equal(IMAGE_LIMITS.defaultDelay, PETZ4_ENGINE_DELAY_CS);
   assert.equal(PETZ5_ENGINE_DELAY_CS, 5);
   assert.ok(Math.abs(PETZ4_ENGINE_DELAY_CS * 10 - 65536e3 / 1193182) < 1e-12);
   assert.equal(engineDelayCsForVersion("4"), PETZ4_ENGINE_DELAY_CS);
@@ -2098,4 +2104,69 @@ test("Petz 4 and Petz 5 engine speed helpers match Windows 95/98 and native 50 m
   assert.equal(formatDelaySummary(PETZ5_ENGINE_DELAY_CS), "20 fps (50 ms)");
   assert.equal(formatDelaySummary(PETZ4_ENGINE_DELAY_CS), "18.2 fps (54.9 ms)");
   assert.equal(formatDelaySummary(7), "14.3 fps (70 ms)");
+});
+
+test("Image Maker timing storage defaults to Petz 4 and persists last used engine or custom speed", () => {
+  const makeStorage = (initial = {}) => {
+    const map = new Map(Object.entries(initial));
+    return {
+      getItem: key => (map.has(key) ? map.get(key) : null),
+      setItem: (key, value) => map.set(key, String(value)),
+      raw: () => map.get(TIMING_STORAGE_KEY),
+    };
+  };
+
+  assert.deepEqual(readStoredTiming(null), { engine: "4", delayCs: PETZ4_ENGINE_DELAY_CS });
+  assert.deepEqual(readStoredTiming(makeStorage()), { engine: "4", delayCs: PETZ4_ENGINE_DELAY_CS });
+
+  const throwingStorage = {
+    getItem() { throw Error("blocked"); },
+    setItem() { throw Error("quota"); },
+  };
+  assert.deepEqual(readStoredTiming(throwingStorage), { engine: "4", delayCs: PETZ4_ENGINE_DELAY_CS });
+  assert.equal(writeStoredTiming(throwingStorage, { engine: "5" }), false);
+
+  for (const bad of ["not json", "[]", "null", "{}", '{"engine":"unknown"}', '{"delayCs":0}', '{"delayCs":500}', '{"delayCs":"bad"}']) {
+    assert.deepEqual(readStoredTiming(makeStorage({ [TIMING_STORAGE_KEY]: bad })), {
+      engine: "4",
+      delayCs: PETZ4_ENGINE_DELAY_CS,
+    });
+  }
+
+  const store = makeStorage();
+  assert.equal(writeStoredTiming(store, { engine: "5" }), true);
+  assert.deepEqual(readStoredTiming(store), { engine: "5", delayCs: PETZ5_ENGINE_DELAY_CS });
+
+  assert.equal(writeStoredTiming(store, { engine: "4" }), true);
+  assert.deepEqual(readStoredTiming(store), { engine: "4", delayCs: PETZ4_ENGINE_DELAY_CS });
+
+  assert.equal(writeStoredTiming(store, { engine: null, delayCs: 10 }), true);
+  assert.deepEqual(readStoredTiming(store), { engine: null, delayCs: 10 });
+
+  assert.equal(writeStoredTiming(store, { engine: null, delayCs: 8 }), true);
+  assert.deepEqual(readStoredTiming(store), { engine: null, delayCs: 8 });
+
+  // Custom delay matching Petz 5 or Petz 4 normalizes back to the corresponding engine selection.
+  assert.equal(writeStoredTiming(store, { engine: null, delayCs: 5 }), true);
+  assert.deepEqual(readStoredTiming(store), { engine: "5", delayCs: PETZ5_ENGINE_DELAY_CS });
+  assert.equal(writeStoredTiming(store, { engine: null, delayCs: PETZ4_ENGINE_DELAY_CS }), true);
+  assert.deepEqual(readStoredTiming(store), { engine: "4", delayCs: PETZ4_ENGINE_DELAY_CS });
+
+  // Delay-only stored records also resolve cleanly.
+  assert.deepEqual(readStoredTiming(makeStorage({ [TIMING_STORAGE_KEY]: '{"delayCs":5.49}' })), {
+    engine: "4",
+    delayCs: PETZ4_ENGINE_DELAY_CS,
+  });
+  assert.deepEqual(readStoredTiming(makeStorage({ [TIMING_STORAGE_KEY]: '{"delayCs":5}' })), {
+    engine: "5",
+    delayCs: PETZ5_ENGINE_DELAY_CS,
+  });
+  assert.deepEqual(readStoredTiming(makeStorage({ [TIMING_STORAGE_KEY]: '{"delayCs":14}' })), {
+    engine: null,
+    delayCs: 14,
+  });
+
+  assert.equal(writeStoredTiming(store, { engine: null, delayCs: 1 }), false);
+  assert.equal(writeStoredTiming(store, { engine: null, delayCs: 101 }), false);
+  assert.equal(writeStoredTiming(store, { engine: null, delayCs: Number.NaN }), false);
 });
