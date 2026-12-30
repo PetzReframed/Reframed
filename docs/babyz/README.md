@@ -112,6 +112,7 @@ Planned work and open investigations live on the [Reframed roadmap](https://gith
 
 | Bug | Summary |
 | --- | --- |
+| [Thrown balls slid along the top of the room and froze their spin after bouncing](bugs/port/thrown-balls-slid-along-the-room-edges.md) | Moving toys travel within the room's world boundary, clear their bounce flag each update, scale light-toy throw speed and sample throws over a rolling 30 ms window. |
 | [The Welcome window extended below the Babyz room](bugs/port/welcome-window-below-room.md) | Fit and center Welcome and classic house dialogs inside the visible room viewport on tall screens. |
 | [House dialog buttons shifted on hover](bugs/port/dialog-buttons-shifted-on-hover.md) | Keep push button margins at zero on hover in house dialog action rows. |
 | [Hidden pose SVG definitions left an empty bar below the room](bugs/port/empty-strip-below-room.md) | Take zero-size SVG definition blocks out of normal flow so the house ends flush with the room. |

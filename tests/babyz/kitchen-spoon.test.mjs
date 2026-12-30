@@ -5108,8 +5108,8 @@ test("the bottle and the Spoon bounce on the floor, and each contact plays the s
   assert.deepEqual(sounds, ["pickup"]);
   k.settle();
   assert.deepEqual(sounds, ["pickup", "drop", "drop", "drop", "drop"]);
-  // It flies on to the left, turns back 100 pixels beyond that wall and comes to rest at the right one.
-  assert.deepEqual(placeOf(k.spoon), [595, 280]);
+  // It flies left, turns back 100 pixels beyond the left and right edges, and comes to rest inside the room.
+  assert.deepEqual(placeOf(k.spoon), [532, 280]);
 });
 
 test("a 3D toy's roll spins by its toss and its turns aim at its resting ones, or at 0 when it is slow", () => {

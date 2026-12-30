@@ -145,9 +145,12 @@ test("a 3D toy slides with friction 40, or 3 while it moves faster than 30 from 
   // A toy that the fall speeds up past 30 keeps its friction of 40 until it has bounced. This one lands before that:
   // its slide starts with 18 and goes on with 12.
   assert.deepEqual(columns([100, 180], 28, 5), [128, 146, 158, 164, 168, 171, 172, 173]);
-  // From ten pixels higher it bounces on the third update. Its slide starts with 21 twice, then goes on with 13.
-  assert.deepEqual(columns([100, 170], 28, 5), [128, 154, 179, 207, 235, 260, 281, 302, 315, 323, 327, 330, 332, 333,
-                                                333]);
+  // From ten pixels higher it bounces on the third update, but its rebound speed (29.25) is not above 30, and
+  // clearing GetBounced after that update prevents a later soft landing from tossing it.
+  assert.deepEqual(columns([100, 170], 28, 5), [128, 154, 179, 207, 235, 260, 281, 294, 302, 307, 310, 311, 313, 313]);
+  // Dropped from higher up, its rebound exceeds 30 on the bounce update itself, lowering friction to 3 until <= 30.
+  const highBounce = columns([100, 100], 28, 5);
+  assert.ok(highBounce.at(-1) > 650, highBounce.join(", "));
 });
 
 const GROUPS = {

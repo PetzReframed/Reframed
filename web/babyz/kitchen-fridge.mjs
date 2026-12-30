@@ -1,4 +1,4 @@
-import {showGrabTip} from "./closet.mjs";
+import {createHandSampler, showGrabTip} from "./closet.mjs";
 import {cribPlace, dropInCrib, feedingPhysics, finishCribLift, liftFromCrib, restoreFeedingPhysics,
         restoreFeedingToy} from "./crib-toys.mjs";
 
@@ -974,7 +974,8 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     // modules RVA 0x119d-0x11b2, 0x1210-0x1225, the bowls' 0x119c-0x11b1, 0x120f-0x1224).
     const friction = 28 + draw(5), elasticity = 15 + draw(11);
     let pointer = null, frame = null, timer = null, from = null, previous = null, motion = null;
-    let handTick = -1, hand = null, previousHand = null;
+    const handSampler = createHandSampler();
+    let hand = null;
     function translation() {
       return /^translate\((\S+) (\S+)\)$/.exec(toy.getAttribute("transform")).slice(1).map(Number);
     }
@@ -1014,12 +1015,8 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       step();
     }
     function sample(event, point) {
-      // The hand's position at the previous update: the last pointer position of an earlier 30 ms tick.
-      const tick = Math.floor(event.timeStamp / 30);
-      if (tick !== handTick) previousHand = hand ?? point;
-      handTick = tick;
       hand = point;
-      return previousHand;
+      return handSampler.sample(event, point);
     }
     function event(type) {
       toy.dispatchEvent(new CustomEvent(type, {bubbles: true, detail: {food: toy.dataset.foodKind}}));
@@ -1030,8 +1027,8 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       liftFromCrib(toy, previous);
       pointer = pointerEvent.pointerId;
       from = slot;
-      handTick = -1;
-      hand = previousHand = null;
+      handSampler.reset();
+      hand = null;
       sample(pointerEvent, point);
       room.dataset.heldToy = toy.id;
       showGrabTip(doc, toy);

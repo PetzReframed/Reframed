@@ -8,7 +8,7 @@
 // the player plays the song again once it has ended (Sprite_Record_Player_X1::RunClicks, VA 0x639b72). The preparer
 // gives the geometry, the frames and the songs (tools/babyz/record_player.py). The cabinet counts its slots and scrolls
 // with its buttons as every category closet does (closet.mjs).
-import {TAKEN_UPDATES, UPDATE, bindCloset, inside, showGrabTip} from "./closet.mjs";
+import {TAKEN_UPDATES, UPDATE, bindCloset, createHandSampler, inside, showGrabTip} from "./closet.mjs";
 import {createRecordAudio} from "./record-audio.mjs";
 import {RECORDS_KEY, readRecordLibrary, sameSong} from "./record-library.mjs";
 import {readRecordScore} from "./record-score.mjs";
@@ -185,7 +185,8 @@ export function bindRecords(doc, clock = globalThis) {
   const midpoint = ([l, t, r, b]) => [Math.trunc((l + r) / 2), Math.trunc((t + b) / 2)];
   const initialPoint = midpoint(player);
   let audio = null, onTurntable = null, nextTurn = null;
-  let held = null, pointer = null, from = null, previous = null, handTick = -1, hand = null, previousHand = null;
+  let held = null, pointer = null, from = null, previous = null, hand = null;
+  const handSampler = createHandSampler();
 
   // Only direct room sprites enter Host::FixZOrder. Share the cabinet's images and give each loose
   // disc its own drawing. Sprite_Record_Player_X1::Draw draws the body, disc and needle together (0x63a510).
@@ -216,12 +217,8 @@ export function bindRecords(doc, clock = globalThis) {
     return [Math.floor(local.x), Math.floor(local.y)];
   }
   function sample(event, point) {
-    // The hand's position at the previous update: the last pointer position of an earlier 30 ms tick.
-    const tick = Math.floor(event.timeStamp / UPDATE);
-    if (tick !== handTick) previousHand = hand ?? point;
-    handTick = tick;
     hand = point;
-    return previousHand;
+    return handSampler.sample(event, point);
   }
   function dispatch(type, node = svg) {
     node.dispatchEvent(new CustomEvent(type, {bubbles: true}));
@@ -753,8 +750,8 @@ export function bindRecords(doc, clock = globalThis) {
       delete record.node.dataset.chairSlot;
       record.node.style.translate = "";
     }
-    handTick = -1;
-    hand = previousHand = null;
+    handSampler.reset();
+    hand = null;
     sample(event, point);
     record.where = "hand";
     const scene = roomOf(record), timers = timersOf(record);

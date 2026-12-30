@@ -988,7 +988,7 @@ test("a gentle release over an empty slot of the open refrigerator puts the food
   // A gentle release with the hand over the filled slot 0 lets it fall too, with the drop sound.
   k.pressJar([30, 180], 4000);
   k.move([35, 40], 4100);
-  k.release([35, 41], 4110);
+  k.release([35, 41], 4130);
   assert.equal(k.jar.getAttribute("display"), null);
   assert.equal(k.events.filter(([type]) => type === "food-drop").length, 2);
   k.tick();

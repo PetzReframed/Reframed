@@ -310,15 +310,64 @@ function floorUnder(body, left, right) {
     Number(body.toy.dataset?.floorOffset ?? 0));
 }
 
-// After two unchanged draws, a loose toy can fall again (0x648742–0x6489aa). A ledge holds by its
-// bottom alone, even after a slide past its end. Below the horizon, check the rectangles already
+// AlpoSprite::ClipToPlaypen (VA 0x64268f) holds the travelling chest inside the room's visible
+// rectangle and every other sprite inside Area::GetWorldBoundary (VA 0x68722e, Back Yard RVA 0x1d20).
+function worldBoundsFor(toy, scene, width, height) {
+  if (toy?.id === "babyz-chest") return [0, 0, width, height];
+  const top = (scene?.dataset?.room ?? toy?.dataset?.room) === "Back Yard" ? -1300 : -300;
+  return [-200, top, width + 200, height + 200];
+}
+
+function clipToBounds([x, y], {left, top, right, bottom}, [bLeft, bTop, bRight, bBottom]) {
+  return [Math.max(bLeft - left, Math.min(bRight - right, x)),
+          Math.max(bTop - top, Math.min(bBottom - bottom, y))];
+}
+
+function createHandSampler(windowMs = 30) {
+  let pointerId = null, samples = [];
+  return {
+    reset() {
+      pointerId = null;
+      samples = [];
+    },
+    sample(event, point) {
+      if (!Number.isFinite(event.timeStamp)) {
+        const baseline = pointerId === event.pointerId && samples.length ? samples.at(-1).point : point;
+        pointerId = event.pointerId;
+        samples = [{time: NaN, point}];
+        return baseline;
+      }
+      const time = event.timeStamp;
+      if (pointerId !== event.pointerId ||
+          (samples.length && (!Number.isFinite(samples.at(-1).time) || time < samples.at(-1).time))) {
+        samples = [];
+      }
+      pointerId = event.pointerId;
+      const cutoff = time - windowMs;
+      let baseline = point;
+      if (samples.length) {
+        baseline = samples[0].point;
+        for (const entry of samples) {
+          if (entry.time <= cutoff) baseline = entry.point;
+          else break;
+        }
+      }
+      samples.push({time, point});
+      while (samples.length >= 2 && samples[1].time <= cutoff) samples.shift();
+      return baseline;
+    },
+  };
+}
+
+// After two unchanged draws, a loose toy can fall again (0x648742–0x6489aa). A ledge holds only
+// while the toy still overlaps its span horizontally. Below the horizon, check the rectangles already
 // measured this frame before asking startMotion to scan the eligible sprites behind the toy.
 function needsFall(body, rect, behind) {
   if (!body.materials || !body.horizons?.length || !(body.cell > 0)) return false;
   const [left, top, right, bottom] = rect, floor = floorUnder(body, left, right);
   if (bottom < floor) {
     return body.landsOnLedges === false ||
-      !body.ledges.some(([, y, , low]) => bottom === low || bottom === Math.max(low, y + 4));
+      !body.ledges.some(([l, y, r, low]) => right > l && left < r && (bottom === low || bottom === Math.max(low, y + 4)));
   }
   return bottom > floor && 2 * bottom - top <= body.height && behind.some(other => overCase(other, rect, body.height));
 }
@@ -349,7 +398,10 @@ export function startMotion(body, origin, dx, dy, fromRest = false) {
   }
   if (!horizons?.length || !(cell > 0)) return;
   const rebound = Math.max(0, body.elasticity) / 100;
-  const gravity = 6.5 * Number(toy.dataset?.gravity ?? 50) / 50;
+  const mass = Number(toy.dataset?.gravity ?? 50);
+  const gravity = 6.5 * mass / 50;
+  const roomBounds = [0, 0, width, height];
+  const worldBounds = worldBoundsFor(toy, scene, width, height);
   // Both ledge checks require byte 0x3dd5 (VA 0x645741, 0x64642f). The pillow and car constructors clear it
   // (Sprite_Pill VA 0x6a584e, Red Toy Car RVA 0x121b).
   const ledges = body.landsOnLedges === false ? [] : body.ledges ?? [];
@@ -365,10 +417,14 @@ export function startMotion(body, origin, dx, dy, fromRest = false) {
     scene.dispatchEvent(new CustomEvent("babyz-block-bump", {detail: {toy, rect: body.drawRect(), vx, vy, rolling}}));
   }
   let [x, y] = origin;
-  // The bathtub, high chair and Big Teddy Bear cap speed at 40 before the base update
-  // (BathTub RVA 0x1cb0, VA 0x62c3f7 and Big Teddy Bear RVA 0x12d0).
+  // The travelling chest caps speed at 15; the bathtub, high chair and Big Teddy Bear cap speed at 40
+  // before the base update (BathTub RVA 0x1cb0, VA 0x62c3f7 and Big Teddy Bear RVA 0x12d0). Light toys
+  // with mass (adjective 21) below 50 scale release speed by mass * 0.02, matching Petz Reframed.
   const heavy = toy.id === "bathtub" || body.highChair;
-  const scale = Math.min(1, (heavy || toy.dataset?.toyKind === "big-teddy-bear" ? 40 : 200) / Math.hypot(dx, dy));
+  const limit = toy.id === "babyz-chest" ? 15 : heavy || toy.dataset?.toyKind === "big-teddy-bear" ? 40 : 200;
+  const rawSpeed = Math.hypot(dx, dy);
+  const massScale = !fromRest && mass > 0 && mass < 50 ? mass * 0.02 : 1;
+  const scale = rawSpeed > 0 ? Math.min(1, limit / rawSpeed) * massScale : 0;
   let vx = dx * scale;
   let vy = dy * scale;
   let remainderX = 0, remainderY = 0;
@@ -439,6 +495,48 @@ export function startMotion(body, origin, dx, dy, fromRest = false) {
     streak = contactSound;
     contactSound = false;
   }
+  function clampRestingToRoom(rect) {
+    const [restX, restY] = clipToBounds([x, y], rect, roomBounds);
+    if (restX !== x || restY !== y) {
+      [x, y] = [restX, restY];
+      body.place([x, y]);
+    }
+  }
+  // A loose toy that stops completely outside the visible room snaps to the near border and rolls
+  // back toward an interior floor target at (1 - drag) * 70 + 2, matching AlpoSprite::DoDefaultPhysics.
+  function recoverOffscreen(rect, drag) {
+    const {left, top, right, bottom} = rect;
+    if (toy?.id === "babyz-chest" || Math.abs(drag) >= 1) return false;
+    if (x + right > 0 && x + left < width && y + top < height && y + bottom > 0) return false;
+    onLedge = null;
+    let minX = 150, maxX = width - 150, minY = horizon(x, rect) + 150, maxY = height - 150;
+    if (maxX <= minX) {
+      const expand = Math.trunc((minX - maxX + 2) / 2);
+      minX -= expand;
+      maxX += expand;
+    }
+    if (maxY <= minY) {
+      const expand = Math.trunc((minY - maxY + 2) / 2);
+      minY -= expand;
+      maxY += expand;
+    }
+    const targetX = minX + body.draw(maxX - minX);
+    const targetY = minY + body.draw(maxY - minY);
+    const [cx, cy] = screenCenter(x, y, rect);
+    const angle = Math.atan2(targetY - cy, targetX - cx);
+    const speed = Math.max(0, (1 - drag) * 70 + 2);
+    if (!(speed >= 1)) return false;
+    if (x + right < 0) x = -right;
+    if (x + left > width) x = width - left;
+    if (y + top > height) y = height - top;
+    if (y + bottom < 0) y = -bottom;
+    [x, y] = clipToBounds([x, y], rect, worldBounds);
+    body.place([x, y]);
+    remainderX = remainderY = 0;
+    vx = Math.cos(angle) * speed;
+    vy = Math.sin(angle) * speed;
+    return true;
+  }
   function startRoll(immediate) {
     remainderX = remainderY = 0;
     function roll() {
@@ -447,6 +545,10 @@ export function startMotion(body, origin, dx, dy, fromRest = false) {
       const {left, top, right, bottom} = rect;
       const kept = body.position();
       if (kept) [x, y] = kept;
+      if (y + bottom > height + 100 && vy >= 0) vy = -vy;
+      if (x + right > width + 100 && vx > 0) vx = -vx;
+      if (y + top < -100 && vy <= 0) vy = -vy;
+      if (x + left < -100 && vx < 0) vx = -vx;
       const floorDistance = y + top - horizon(x, rect);
       if (floorDistance < 0 && vy < 0) vy = -vy;
       if (floorDistance > 0 && vy < 0) {
@@ -465,10 +567,16 @@ export function startMotion(body, origin, dx, dy, fromRest = false) {
       remainderX -= carryX;
       remainderY -= carryY;
       const nextX = x + Math.trunc(vx) + carryX, nextY = y + Math.trunc(vy) + carryY;
-      x = Math.max(-left, Math.min(width - right, nextX));
-      y = Math.max(-top, Math.min(height - bottom, nextY));
+      [x, y] = clipToBounds([nextX, nextY], rect, worldBounds);
       body.place([x, y]);
       if (Math.hypot(vx, vy) < 1) {
+        if (recoverOffscreen(rect, drag)) {
+          body.moved?.(Math.hypot(vx, vy));
+          body.roll?.(vx, vy);
+          next(roll);
+          return;
+        }
+        clampRestingToRoom(rect);
         body.roll?.(0, 0);
         // A toy that stops on the floor in front of the case is let go again where it lies and falls in front of it
         // in the same update (VA 0x648983-0x6489aa, 0x6453d9-0x6455af).
@@ -500,16 +608,34 @@ export function startMotion(body, origin, dx, dy, fromRest = false) {
     else next(roll);
   }
   // State 2 moves a toy along the ledge it lies on by its speed across, keeps its bottom on the ledge's bottom and
-  // slows it by half the friction factor in each update (VA 0x646121-0x646231). Nothing ends the ledge at its sides.
+  // slows it by half the friction factor in each update (VA 0x646121-0x646231). Once its whole rectangle clears
+  // either end of the ledge it drops back into airborne flight.
   function slide() {
     contactPlays();
     const rect = body.bounds();
     const kept = body.position();
     if (kept) [x, y] = kept;
-    x = Math.max(-rect.left, Math.min(width - rect.right, x + Math.trunc(vx)));
-    y = Math.max(-rect.top, Math.min(height - rect.bottom, onLedge[3] - rect.bottom));
+    [x, y] = clipToBounds([x + Math.trunc(vx), onLedge[3] - rect.bottom], rect, worldBounds);
     body.place([x, y]);
+    if (x + rect.right <= onLedge[0] || x + rect.left >= onLedge[2]) {
+      onLedge = null;
+      [screenX, screenY] = [x, y];
+      vy = 0;
+      bump(false);
+      body.moved?.(Math.hypot(vx, vy));
+      body.roll?.(vx, vy);
+      next(step);
+      return;
+    }
     if (Math.hypot(vx, vy) < 1) {
+      const floorDrag = ((100 - body.friction()) | 0) / 100;
+      if (recoverOffscreen(rect, floorDrag)) {
+        body.moved?.(Math.hypot(vx, vy));
+        body.roll?.(vx, vy);
+        next(roll);
+        return;
+      }
+      clampRestingToRoom(rect);
       body.roll?.(0, 0);
       stacker()?.landed();
       rest();
@@ -551,9 +677,6 @@ export function startMotion(body, origin, dx, dy, fromRest = false) {
     let under;
     const inFront = () => (under ??= caseInFront(screenX, screenY, rect) ?? false);
     contactSound = materials && y + bottom >= floor && vy >= 0;
-    // AlpoSprite::DoDefaultPhysics marks a toy that bounces, and nothing clears the mark (VA 0x647140, 0x647bf8).
-    // The page marks it when the toy meets the floor.
-    if (contactSound) body.bounced?.();
     if (contactSound && vy < 15) {
       // A toy that meets the floor softly in front of the case falls in front of it from its drawn place, in the same
       // update (VA 0x6467a9-0x646b23).
@@ -576,8 +699,10 @@ export function startMotion(body, origin, dx, dy, fromRest = false) {
       return;
     }
     // A hard contact bounces the toy unless it falls in front of the case (VA 0x6470d5-0x647140).
+    // AlpoSprite::RunAlways clears GetBounced before each update, so only actual bounces mark it.
     const bounced = contactSound && !inFront();
     if (bounced) {
+      body.bounced?.();
       // AlpoSprite::DoDefaultPhysics lets a block set its own velocity at a bounce (FixBounce, slot +0x2ac,
       // VA 0x644b0c, 0x619efe).
       if (stacker()) [vx, vy] = stacker().bounce();
@@ -589,7 +714,6 @@ export function startMotion(body, origin, dx, dy, fromRest = false) {
       vy = vy * 0.97 + gravity;
     }
     if ((x + right > width + 100 && vx > 0) || (x + left < -100 && vx < 0)) vx = -vx;
-    body.moved?.(Math.hypot(vx, vy));
     const nextX = x + Math.trunc(vx), nextY = y + Math.trunc(vy);
     x = nextX;
     // The floor holds the toy unless it falls in front of the case (VA 0x6475a7-0x647653).
@@ -615,9 +739,9 @@ export function startMotion(body, origin, dx, dy, fromRest = false) {
         [x, y] = [projectedX, projectedY];
       }
     }
-    screenX = Math.max(-left, Math.min(width - right, projectedX));
-    screenY = Math.max(-top, Math.min(height - bottom, projectedY));
+    [screenX, screenY] = clipToBounds([projectedX, projectedY], rect, worldBounds);
     body.place([screenX, screenY]);
+    body.moved?.(Math.hypot(vx, vy));
     // The room orders a toy in the air by the ground below it and one on a ledge by its own bottom
     // (AlpoSprite::GetAddH, VA 0x644962, web/babyz/draw-order.mjs).
     if (toy.dataset && onLedge) delete toy.dataset.fall;
@@ -637,6 +761,8 @@ export function startMotion(body, origin, dx, dy, fromRest = false) {
       next(step);
     } else {
       if (toy.dataset) delete toy.dataset.fall;
+      [screenX, screenY] = clipToBounds([screenX, screenY], rect, roomBounds);
+      body.place([screenX, screenY]);
       body.roll?.(0, 0);
       stacker()?.landed();
       rest();
@@ -669,9 +795,9 @@ export function startMotion(body, origin, dx, dy, fromRest = false) {
   } else if (Math.hypot(vx, vy) < 15 && caseInFront(x, y, initialRect)) {
     // A toy let go slowly in the air in front of the case falls in front of it (VA 0x6456f3-0x64571a).
     levitating = true;
-  } else if (Math.hypot(vx, vy) < 100) {
-    // A toy let go in the air slower than 100 lies on the first ledge that its bottom is near, 27 above the ledge's
-    // top to 15 below its bottom, past either end by a quarter of its width at most (VA 0x645741-0x64593d).
+  } else if (Math.hypot(vx, vy) < 15) {
+    // A toy let go gently in the air slower than 15 lies on the first ledge that its bottom is near, 27 above the
+    // ledge's top to 15 below its bottom, past either end by a quarter of its width at most, matching Petz Reframed.
     const quarter = Math.trunc((right - left) / 4);
     onLedge = ledges.find(([l, t, r, b]) => x + left > l - quarter && x + right < r + quarter &&
       y + bottom < b + 15 && y + bottom > t - 27) ?? null;
@@ -862,13 +988,15 @@ export function bindToyMotion(doc, clock = globalThis) {
       if (turns.still()) detail.rest();
       else next(settle);
     }
+    bouncedToys.delete(toy);
     const tossed = {
       friction: () => friction,
       bounced: () => bouncedToys.add(toy),
       moved(speed) {
+        const didBounce = bouncedToys.delete(toy);
         if (speed <= 30) {
           if (friction === 3) rest(false);
-        } else if (bouncedToys.has(toy)) toss();
+        } else if (didBounce) toss();
         turn(speed, true);
       },
     };
@@ -1508,7 +1636,11 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     }, delay);
     pending.set(kind, {id, callback, addVelocity});
   }
-  let handId = null, handTick = -1, hand = null, previousHand = null;
+  const handSampler = createHandSampler(updateMs);
+  let approached = false;
+  const activeBounds = () => pending.has("motion")
+    ? worldBoundsFor(toy, scene, width, height)
+    : [0, 0, width, height];
   let lastFreePosition = null;
   let positionDirty = false;
   // A toy put back in a closet keeps no place.
@@ -1516,7 +1648,8 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   const babyHolds = () => Boolean(toy.dataset?.babyHolder);
   const tug = bindTug(toy, toy, handPoint, drawRect, () => scene.closest?.("[hidden]") || away, press => {
     if (!pick(press.pointerId)) return false;
-    handId = null;
+    handSampler.reset();
+    approached = false;
     move(press);
     return true;
   });
@@ -1646,9 +1779,11 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   // shows its next frame.
   function rollFrame(vx, vy) {
     const pace = Math.hypot(vx, vy);
+    const didBounce = bounced;
+    bounced = false;
     if (beach) beachUpdate(vx, vy, pace);
     else {
-      if (pace > 3 && bounced) queue = [];
+      if (pace > 3 && didBounce) queue = [];
       if (!queue.length && pace > 0) queue = [...rolls[rollingGroup(vx, vy)]];
       else if (!pace) queue = [];
     }
@@ -1884,18 +2019,11 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     // A clock that hangs is not physical and keeps its place, as the room's props do, whose flag it shares
     // (AlpoSprite's field 0x3ddf).
     if (floating || supported() || ((wallToy || magnet) && !physical)) return;
+    bounced = false;
     startMotion(motionBody, origin, dx, dy);
   }
   function sampleHand(event, at) {
-    // PrepareDrawFrame shifts the room's cursor history before polling its next position.
-    // Keep the last event before this tick, including movement before a mouse grab.
-    const tick = Math.floor(event.timeStamp / updateMs);
-    if (handId !== event.pointerId) previousHand = at;
-    else if (tick !== handTick) previousHand = hand;
-    handId = event.pointerId;
-    handTick = tick;
-    hand = at;
-    return previousHand;
+    return handSampler.sample(event, at);
   }
   // CursorSprite::HandleCursorWiggling (0x5dd5f5) reads the preceding twenty directions
   // once per update. A run of five or more samples doesn't count towards ten changes.
@@ -1936,7 +2064,10 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   toy.ownerDocument.addEventListener("pointermove", event => {
     if (pointer !== null || !event.isPrimary || event.pointerType !== "mouse") return;
     const at = handPoint(event);
-    if (at) sampleHand(event, at);
+    if (at) {
+      approached = true;
+      sampleHand(event, at);
+    }
   }, {capture: true, passive: true});
   function move(event) {
     if (tug.move(event)) return;
@@ -1983,10 +2114,10 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     // ScriptSprite::PopScriptOnHoldPoint keeps the midpoint of the drawn rectangle when the frame changes
     // (VA 0x4d5ed1). The page keeps the bottom of a toy at rest instead, so that it stays on what it lay on
     // (babyz/toys.md#the-rattle).
-    const {left, top, right, bottom} = frameBounds(frame);
+    const frameBoundsNow = frameBounds(frame);
     let [x, y] = lastFreePosition ?? translation();
-    if (!pending.has("motion")) y += before.bottom - bottom;
-    place([Math.max(-left, Math.min(width - right, x)), Math.max(-top, Math.min(height - bottom, y))]);
+    if (!pending.has("motion")) y += before.bottom - frameBoundsNow.bottom;
+    place(clipToBounds([x, y], frameBoundsNow, activeBounds()));
   }
   function restTurn() {
     // ToySprite3D::Rest sets friction 40 and aims the roll at GetRestingZ, which the Rattle and the garments draw from
@@ -2080,10 +2211,10 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     else if (babyHolds() && dollAt) alignDoll();
     else if (supported()) lastFreePosition = translation();
     else if (!babyHolds()) {
-      const {left, top, right, bottom} = frameBounds(frame);
+      const frameBoundsNow = frameBounds(frame);
       let [x, y] = translation();
-      if (!pending.has("motion")) y += before.bottom - bottom;
-      place([Math.max(-left, Math.min(width - right, x)), Math.max(-top, Math.min(height - bottom, y))]);
+      if (!pending.has("motion")) y += before.bottom - frameBoundsNow.bottom;
+      place(clipToBounds([x, y], frameBoundsNow, activeBounds()));
     }
     if (more || shownRoll !== (babyHolds() ? fudger.target : 0) || fudger.mode === "drift" || fudger.velocity) nextDollFrame();
     else savePosition();
@@ -2103,6 +2234,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       if (pace <= 30) {
         if (friction === 3) restTurn();
       } else if (bounced) tossTurn();
+      bounced = false;
     }
     const roll = updateRoll(fudger, shownRoll);
     if (depthSwing) {
@@ -3255,9 +3387,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       show(dropped[index] ?? (turning || block || bowl ? current : rest));
       if (lastFreePosition && !floating && !supported()) {
         const [x, y] = lastFreePosition;
-        const {left, top, right, bottom} = frameBounds(current);
-        const clippedX = Math.max(-left, Math.min(width - right, x));
-        const clippedY = Math.max(-top, Math.min(height - bottom, y));
+        const [clippedX, clippedY] = clipToBounds([x, y], frameBounds(current), activeBounds());
         if (x !== clippedX || y !== clippedY) place([clippedX, clippedY]);
       }
       // A ball shows the rest of the dropped group and the resting frame in the updates of its motion, by its own
@@ -3487,7 +3617,8 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     }
     if (beating) beat();
     toy.setPointerCapture(event.pointerId);
-    if (event.pointerType !== "mouse") handId = null;
+    if (event.pointerType !== "mouse" || !approached) handSampler.reset();
+    approached = false;
     move(event);
   });
   toy.addEventListener("pointermove", move);
@@ -3495,17 +3626,17 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     tug.end(event);
     releaseKeys(event.pointerId);
     if (pointer !== event.pointerId) return;
+    approached = false;
     // Measure and clip the loose Rattle in the same frame its release will show.
     releaseRattlePose();
     const at = handPoint(event), origin = at && carry(at);
     let placed;
     if (origin) {
       // RunClicks tests the held frame before RunClicksDropped opens a book or changes the toy's pose
-      // (VA 0x6409e6–0x640c83). Keep the resting position inside the room for a free landing or a reload.
+      // (VA 0x6409e6–0x640c83). Keep the release position inside the room while letting subsequent
+      // motion updates travel within Area::GetWorldBoundary.
       place(origin);
-      const {left, top, right, bottom} = frameBounds(magnet || wallFrame ? current : rest);
-      placed = [Math.max(-left, Math.min(width - right, origin[0])),
-                Math.max(-top, Math.min(height - bottom, origin[1]))];
+      placed = clipToBounds(origin, frameBounds(magnet || wallFrame ? current : rest), [0, 0, width, height]);
       lastFreePosition = placed;
       positionDirty = true;
     }
@@ -3724,7 +3855,8 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     stacker?.moveTo(target);
     surprise?.moveTo(target);
     scene.append(svg);
-    handId = null;
+    handSampler.reset();
+    approached = false;
     ({horizons, materials, cell, ledges} = roomFloor(scene));
     Object.assign(motionBody, {scene, horizons, materials, cell, ledges});
     findSupports();
@@ -3875,7 +4007,8 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       growSoon();
     }
     toy.setPointerCapture(press.pointerId);
-    if (press.pointerType !== "mouse") handId = null;
+    if (press.pointerType !== "mouse" || !approached) handSampler.reset();
+    approached = false;
     move(press);
   });
   // A baby that fumbles the toy attaches it and lets it go again with DetachSprites(-1, 666), which leaves it where the
