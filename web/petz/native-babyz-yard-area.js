@@ -121,7 +121,7 @@ export function paintDesktopKeyBackdrop(heap,tile){
 // Open a private, Case-free, chroma-keyed Back Yard Area inside an initialized
 // Petz 5 runtime, backed by Babyz Back Yard's floor SurfaceMap and bounds.
 export function openBabyzYardScene(context,geometry={}){
- const {world,heap,manager,surface,stage,drive}=context;
+ const {world,heap,manager,windows,surface,stage,drive}=context;
  const width=Math.max(320,Math.trunc(Number(geometry.width)||1024));
  const height=Math.max(240,Math.trunc(Number(geometry.height)||768));
  const home=manager.field4.fieldc,pending=manager.field14.fieldc;
@@ -146,7 +146,9 @@ export function openBabyzYardScene(context,geometry={}){
  area.field9cc=0x3f800000;
 
  function restore(){
-  surface?.setDesktopTransparency?.(false,shell.field540);
+  const hwnd=shell.field540;
+  surface?.setDesktopTransparency?.(false,hwnd);
+  if(hwnd&&world.isWindow?.(hwnd))windows?.setDesktopBounds?.(hwnd,null);
   restoreStage?.();
   world.assignWorldSceneReference(manager.field4,home);
   world.assignWorldSceneReference(manager.field14,pending);
@@ -194,8 +196,14 @@ export function openBabyzYardScene(context,geometry={}){
   renderer.fieldb8=0x3f800000;
   renderer.flag10=1;
   if(stage?.openTrial)restoreStage=stage.openTrial();
-  world.nativePlaypenResize=false;
-  surface?.setDesktopTransparency?.(true,shell.field540);
+  const hwnd=shell.field540;
+  if(hwnd&&world.isWindow?.(hwnd)&&windows?.setDesktopBounds){
+   windows.setDesktopBounds(hwnd,{left:0,top:0,right:width,bottom:height});
+  }
+  if(shell.field2ac)Object.assign(shell.field2ac,{left:0,top:0,right:width,bottom:height});
+  // Keep Playpen bounds clipped to the 1024x768 Back Yard client rather than the 200px outer margin.
+  world.nativePlaypenResize=true;
+  surface?.setDesktopTransparency?.(true,hwnd);
   membership.collectOrdinals(manager);
   return {
    area,

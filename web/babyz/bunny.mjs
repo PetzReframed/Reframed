@@ -8,8 +8,8 @@ const RUNTIME_CONFIG_URL = "/api/babyz/rabbit-runtime.json";
 const BALL_KINDS = new Set(["beach-ball", "duo-ball", "star-ball"]);
 const TOUCH_HOLD_MS = 450;
 const TOUCH_SLOP_PX = 12;
-const ENTRY_DELAY_FRAMES = 30;
-const REVISIT_DELAY_FRAMES = 24;
+const ENTRY_DELAY_FRAMES = 8;
+const REVISIT_DELAY_FRAMES = 12;
 
 // Retained for tests/babyz/check_original_turns.py, which compares Babyz.exe's half-turn rotation clamp.
 export function bunnyTurn(aimFudger, rotation, turn) {
@@ -268,6 +268,9 @@ export function bindBunny(scene, _rand15, options = {}) {
           onState: applyState,
           onBallImpulse: handleBallImpulse,
           onFoodConsumed: handleFoodConsumed,
+          onFailure: error => {
+            console.warn("Back Yard rabbit runtime error:", error);
+          },
         });
         if (closed) {
           await created?.close?.();
@@ -282,7 +285,8 @@ export function bindBunny(scene, _rand15, options = {}) {
           await requestCall(callAt);
         }
         return engine;
-      } catch {
+      } catch (error) {
+        console.warn("Back Yard rabbit runtime could not start:", error);
         unavailable = true;
         return null;
       } finally {

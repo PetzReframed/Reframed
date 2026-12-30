@@ -160,15 +160,23 @@ test('createIsolatedRabbitContainer isolates global event listeners and adoptedS
   replaceChildren(...nodes){this.children=nodes;},
  });
  const fakeWin={
+  CSSStyleSheet:class FakeSheet{replaceSync(css){this.css=css;}},
   addEventListener:(type,fn)=>hostWinListeners.push([type,fn]),
   removeEventListener:(type,fn)=>{
    const idx=hostWinListeners.findIndex(([t,f])=>t===type&&f===fn);
    if(idx>=0)hostWinListeners.splice(idx,1);
   },
  };
+ const hostSheets=['babyz-sheet'];
  const fakeDoc={
   defaultView:fakeWin,
-  adoptedStyleSheets:['babyz-sheet'],
+  get adoptedStyleSheets(){
+   if(this!==fakeDoc)throw TypeError('Illegal invocation');
+   return hostSheets;
+  },
+  set adoptedStyleSheets(_val){
+   throw TypeError('Illegal invocation');
+  },
   createElement:makeNode,
   hasFocus:()=>true,
   addEventListener:(type,fn)=>hostDocListeners.push([type,fn]),
@@ -179,13 +187,17 @@ test('createIsolatedRabbitContainer isolates global event listeners and adoptedS
  };
  const isolated=createIsolatedRabbitContainer(fakeDoc,1024,768);
  let keyFired=0;
- isolated.container.ownerDocument.addEventListener('keydown',()=>{keyFired++;});
- isolated.container.ownerDocument.adoptedStyleSheets.push('petz-sheet');
+ const isolatedDoc=isolated.container.ownerDocument;
+ isolatedDoc.addEventListener('keydown',()=>{keyFired++;});
+ const sheet=new isolatedDoc.defaultView.CSSStyleSheet();
+ sheet.replaceSync('.menu{}');
+ isolatedDoc.adoptedStyleSheets=[...isolatedDoc.adoptedStyleSheets,sheet];
 
- // Only visibilitychange was subscribed on fakeDoc; keydown stayed private.
+ // Only visibilitychange was subscribed on fakeDoc. Keydown and adoptedStyleSheets stayed private.
  assert.deepEqual(hostDocListeners.map(([type])=>type),['visibilitychange']);
  assert.deepEqual(fakeDoc.adoptedStyleSheets,['babyz-sheet']);
- isolated.container.ownerDocument.dispatchEvent(new Event('keydown'));
+ assert.deepEqual(isolatedDoc.adoptedStyleSheets,[sheet]);
+ isolatedDoc.dispatchEvent(new Event('keydown'));
  assert.equal(keyFired,1);
 
  isolated.dispose();

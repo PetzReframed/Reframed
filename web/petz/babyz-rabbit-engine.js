@@ -3,9 +3,14 @@ import {browserNativeApplicationWorkerAvailable,connectBrowserPageWorker} from '
 import {loadBabyzRabbitAssets} from './babyz-rabbit-assets.js';
 import {createBabyzRabbitWorld,createIsolatedRabbitContainer} from './native-babyz-rabbit-world.js';
 
+function getTargetContext(canvas){
+ if(!canvas?.getContext)return null;
+ return canvas.getContext('2d',{willReadFrequently:true})??canvas.getContext('2d');
+}
+
 function drawOntoTargetCanvas(targetCanvas,source){
  if(!targetCanvas||!source)return;
- const ctx=targetCanvas.getContext('2d');
+ const ctx=getTargetContext(targetCanvas);
  if(!ctx)return;
  ctx.clearRect(0,0,targetCanvas.width,targetCanvas.height);
  ctx.drawImage(source,0,0,targetCanvas.width,targetCanvas.height);
@@ -44,7 +49,7 @@ export async function createBabyzRabbitEngine({
   if(!targetCanvas)return false;
   const px=Math.trunc(x),py=Math.trunc(y);
   if(px<0||py<0||px>=width||py>=height)return false;
-  const ctx=targetCanvas.getContext('2d');
+  const ctx=getTargetContext(targetCanvas);
   if(!ctx)return false;
   return ctx.getImageData(px,py,1,1).data[3]>8;
  }
@@ -82,9 +87,18 @@ export async function createBabyzRabbitEngine({
    }
   }
 
+  const findVisibleCanvas=()=>
+   isolated.container.querySelector('[data-petz-main-window="true"] canvas')
+   ??isolated.container.querySelector('[data-desktop-client] canvas');
+
   const syncTargetCanvas=()=>{
-   const source=isolated.container.querySelector('canvas');
-   if(source&&targetCanvas){
+   if(!targetCanvas)return;
+   if(!latestState.present){
+    getTargetContext(targetCanvas)?.clearRect(0,0,width,height);
+    return;
+   }
+   const source=findVisibleCanvas();
+   if(source){
     const frame=bridge?.presenter?.frameSource?.(source)??source;
     if(frame)drawOntoTargetCanvas(targetCanvas,frame);
    }
@@ -126,6 +140,11 @@ export async function createBabyzRabbitEngine({
      }
     },
    });
+   worker.addEventListener('message',({data})=>{
+    if(terminated||data?.k!=='frame')return;
+    syncTargetCanvas();
+    bridge?.presenter?.afterPresent?.(()=>{if(!terminated)syncTargetCanvas();});
+   });
    worker.onerror=event=>{
     event.preventDefault?.();
     onFailure(event.error??Error(event.message||'Rabbit worker failed.'));
@@ -161,7 +180,7 @@ export async function createBabyzRabbitEngine({
      try{await postCommand('close');}catch{}
      finally{
       cleanupWorker();
-      if(targetCanvas)targetCanvas.getContext('2d')?.clearRect(0,0,width,height);
+      if(targetCanvas)getTargetContext(targetCanvas)?.clearRect(0,0,width,height);
      }
     },
    });
@@ -211,7 +230,7 @@ export async function createBabyzRabbitEngine({
   getState:()=>world.getState()??latestState,
   close:async()=>{
    await world.close();
-   if(targetCanvas)targetCanvas.getContext('2d')?.clearRect(0,0,width,height);
+   if(targetCanvas)getTargetContext(targetCanvas)?.clearRect(0,0,width,height);
   },
  });
 }

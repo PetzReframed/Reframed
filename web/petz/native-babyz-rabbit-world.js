@@ -73,8 +73,15 @@ export function createIsolatedRabbitContainer(realDoc,width=1024,height=768){
 
  const isolatedHead=realDoc.createElement('div');
  const isolatedBody=realDoc.createElement('div');
- const adoptedSheets=[];
+ let adoptedSheets=[];
  let isolatedDoc=null;
+
+ const bindMember=(target,value)=>{
+  if(typeof value!=='function')return value;
+  const proto=Object.getOwnPropertyDescriptor(value,'prototype');
+  if(proto&&proto.value!==undefined)return value;
+  return value.bind(target);
+ };
 
  const isolatedWin=new Proxy(realWin,{
   get(target,prop){
@@ -84,8 +91,10 @@ export function createIsolatedRabbitContainer(realDoc,width=1024,height=768){
    if(prop==='dispatchEvent')return winEvents.dispatchEvent.bind(winEvents);
    if(prop==='innerWidth')return boxWidth;
    if(prop==='innerHeight')return boxHeight;
-   const value=Reflect.get(target,prop,target);
-   return typeof value==='function'?value.bind(target):value;
+   return bindMember(target,Reflect.get(target,prop,target));
+  },
+  set(target,prop,value){
+   return Reflect.set(target,prop,value,target);
   },
  });
 
@@ -101,8 +110,14 @@ export function createIsolatedRabbitContainer(realDoc,width=1024,height=768){
    if(prop==='dispatchEvent')return docEvents.dispatchEvent.bind(docEvents);
    if(prop==='hasFocus')return ()=>typeof target.hasFocus==='function'?target.hasFocus():true;
    if(prop==='elementFromPoint')return ()=>container;
-   const value=Reflect.get(target,prop,target);
-   return typeof value==='function'?value.bind(target):value;
+   return bindMember(target,Reflect.get(target,prop,target));
+  },
+  set(target,prop,value){
+   if(prop==='adoptedStyleSheets'){
+    adoptedSheets=Array.isArray(value)?[...value]:[];
+    return true;
+   }
+   return Reflect.set(target,prop,value,target);
   },
  });
 
@@ -160,6 +175,7 @@ export async function createBabyzRabbitWorld({
  container:suppliedContainer=null,
  document:realDoc=globalThis.document,
  audioContext,
+ delegatePresenter=null,
  geometry={},
  muted=false,
  onFrame=null,
@@ -181,18 +197,29 @@ export async function createBabyzRabbitWorld({
 
  let runtime=null;
  const framePresenter={
-  invalidate(sourceCanvas){
+  bind(backing,visible){delegatePresenter?.bind?.(backing,visible);},
+  unbind(backing){delegatePresenter?.unbind?.(backing);},
+  invalidate(sourceCanvas,blit){
+   delegatePresenter?.invalidate?.(sourceCanvas,blit);
    if(closed||!runtime)return;
    publishFrame(sourceCanvas);
   },
-  overlay(){},
-  markIdle(){},
-  setFrameRate(){},
-  setPageHidden(){},
-  setGameSpeed(){},
-  afterPresent(cb){cb?.();},
-  unshown:()=>false,
-  dispose(){},
+  afterRoomFrame(backing,complete){
+   if(delegatePresenter?.afterRoomFrame)delegatePresenter.afterRoomFrame(backing,complete);
+   else complete?.();
+  },
+  overlay(backing,record){delegatePresenter?.overlay?.(backing,record);},
+  markIdle(){delegatePresenter?.markIdle?.();},
+  setPaused(value){delegatePresenter?.setPaused?.(value);},
+  setFrameRate(value){delegatePresenter?.setFrameRate?.(value);},
+  setPageHidden(value){delegatePresenter?.setPageHidden?.(value);},
+  setGameSpeed(value){delegatePresenter?.setGameSpeed?.(value);},
+  afterPresent(cb){
+   if(delegatePresenter?.afterPresent)delegatePresenter.afterPresent(cb);
+   else cb?.();
+  },
+  unshown:()=>delegatePresenter?.unshown?.()??false,
+  dispose(){delegatePresenter?.dispose?.();},
  };
 
  runtime=await createBrowserNativeApplication({
@@ -268,10 +295,12 @@ export async function createBabyzRabbitWorld({
 
  function publishFrame(sourceCanvas=displayCanvas()){
   if(closed)return;
+  const mainCanvas=displayCanvas();
+  if(sourceCanvas&&mainCanvas&&sourceCanvas!==mainCanvas)return;
   checkProxyInteractions();
   const state=computeState();
   onState?.(state);
-  if(sourceCanvas&&typeof onFrame==='function')onFrame(sourceCanvas,state);
+  if(mainCanvas&&typeof onFrame==='function')onFrame(mainCanvas,state);
  }
 
  function findBunnyCatalogIndex(){
@@ -334,13 +363,14 @@ export async function createBabyzRabbitWorld({
 
   // Allow arriving from either the left or right edge of the Back Yard along the grass horizon.
   const enterRight=side==='right'||(side===null&&((world.nextRandom()>>2)%2)===1);
-  const entryX=enterRight?width+140:-140;
-  const targetX=enterRight?Math.trunc(width*0.72):Math.trunc(width*0.28);
+  const entryX=enterRight?width-72:72;
+  const targetX=enterRight?Math.trunc(width*0.66):Math.trunc(width*0.34);
   const horizon=yard.surfaceMap?surfaceMapHorizonAt(yard.surfaceMap,targetX):Math.trunc(height*0.62);
-  const entryY=Math.min(height-24,Math.max(horizon+24,Math.trunc((horizon+height)*0.5)));
+  const entryY=Math.min(height-36,Math.max(horizon+28,Math.trunc((horizon+height)*0.52)));
   pet.execution.field4904=targetX;
   pet.execution.field4908=entryY;
   createNativeAlpoDrawPoint(pet,world).setDrawPoint({},entryX,entryY);
+  try{createNativePetState(pet,world).newState(1);}catch{}
 
   rabbit=pet;
   yard.repaintBackdrop();
@@ -421,7 +451,7 @@ export async function createBabyzRabbitWorld({
   }
  }
 
- function pushGoal(pet,goalId,firstTarget=null,secondTarget=null,priority=100){
+ function pushGoal(pet,goalId,firstTarget=null,secondTarget=null,priority=100,a28=0,a2c=0,a30=0){
   const m=pet.execution.field3d50;
   if(!m||m.field0?.address!==0x5bf1ec)return false;
   const notifications=createNativePetGoalNotification(world);
@@ -437,7 +467,7 @@ export async function createBabyzRabbitWorld({
   try{
    links.assign(second,secondTarget??empty);
    links.assign(first,firstTarget??empty);
-   createNativeGoalTokens(pet,world).constructParameterizedGoal(token,goalId,priority,first,second,0,0,0);
+   createNativeGoalTokens(pet,world).constructParameterizedGoal(token,goalId,priority,first,second,a28,a2c,a30);
    argsLive=false;built=true;
    runNativeTask(createNativeGoalInsertion(pet,world).addGoalTask(m,token));
    return true;
@@ -461,9 +491,12 @@ export async function createBabyzRabbitWorld({
   const py=Math.max(horizon+12,Math.min(height-20,Math.trunc(y)));
   input.observePointer({clientX:px,clientY:py,pointerType:'mouse'});
   const cursor=world.global66a338;
-  if(cursor)createNativeAlpoDrawPoint(cursor,world).setDrawPoint({},px,py);
-  // Queue native AffectionToCursor (plan 2) so the rabbit perks up and hops toward the called spot.
-  try{pushGoal(pet,2,null,cursor,100);}catch{}
+  if(cursor){
+   createNativeAlpoDrawPoint(cursor,world).setDrawPoint({},px,py);
+   // Queue native reactToSound (goal 75) with plan affectionToCursor (2), matching ReactToVoiceInterpretation case 7.
+   const halfScale=Math.trunc((pet.execution.field3e04|0)/2);
+   try{pushGoal(pet,75,cursor,cursor,100,2,halfScale,1);}catch{}
+  }
   return computeState();
  }
 
