@@ -16,8 +16,9 @@ from tools.babyz.ball_raster import TILE, Texture, load_texture
 from tools.babyz.base_pose import animation_layout, decode_animation_group
 from tools.babyz.milk_materials import doll_materials, frame_angles
 from tools.babyz.pose_preview import moved_pose_balls
-from tools.babyz.nursery_preview import DOLLS, OUTLINED_TOYS, RESTING_3D_TOYS
+from tools.babyz.nursery_preview import ALL_DOLLS, OUTLINED_TOYS, RESTING_3D_TOYS
 from tools.babyz.program import script_source
+from tools.babyz.restored_toys import normalized_lnz
 
 
 def _index(color: dict | None) -> int:
@@ -53,7 +54,7 @@ def texture_entry(bitmap: Texture, color: int) -> dict:
 
 def doll_model(game_dir: Path, colors: list[str], toy: str) -> dict:
     """The converted form of one doll at its resting action, in the palette `colors`."""
-    if toy not in DOLLS:
+    if toy not in ALL_DOLLS:
         raise AssetError(f"{toy} is not a doll")
     model, _, roll = RESTING_3D_TOYS[toy]
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
@@ -100,13 +101,13 @@ def playable_dolls(game_dir: Path, colors: list[str], names) -> dict:
 
     models = {}
     for toy in sorted(set(names)):
-        if toy not in DOLLS:
+        if toy not in ALL_DOLLS:
             raise AssetError(f"{toy} is not a doll")
         name, _, roll = RESTING_3D_TOYS[toy]
         report = doll_materials(module, commands, colors, name, toy, roll)
         model = toy_model(module, colors, toy, report)
         del model["palette"], model["frame"]
-        sections = lnz_sections(module.get("LNZ", name))
+        sections = lnz_sections(normalized_lnz(module, name))
         moves = move_specs(sections, len(report["balls"]))
         projects = project_ball_specs(sections, len(model["balls"]))
         frames = {number: pack_frame([[*ball["position"], *frame_angles(ball["words"])]
@@ -157,16 +158,20 @@ def toy_model(module: PeFile, colors: list[str], toy: str, report: dict) -> dict
              if entry is not None]
     paints = []
     for paint in report["paintBalls"]:
-        if paint["outline"] != -1 or paint["diameterPercent"] > 100:
-            raise AssetError(f"{toy} paint ball needs no outline and a size up to 100 percent")
+        if paint["diameterPercent"] > 100:
+            raise AssetError(f"{toy} paint ball needs a size up to 100 percent")
         if paint["diameterPercent"] < 0:
             continue
-        paints.append({"ball": paint["ball"], "size": paint["diameterPercent"], "direction": paint["direction"],
-                       "project": paint["project"], "fill": paint["fill"]["index"], "fuzz": paint["fuzz"],
-                       "texture": texture(paint["texture"], paint["fill"]["index"])})
+        entry = {"ball": paint["ball"], "size": paint["diameterPercent"], "direction": paint["direction"],
+                 "project": paint["project"], "fill": paint["fill"]["index"], "fuzz": paint["fuzz"],
+                 "texture": texture(paint["texture"], paint["fill"]["index"])}
+        if paint["outline"] != -1:
+            entry["outline"] = paint["outline"]
+            entry["outlineColor"] = _index(paint["outlineColor"])
+        paints.append(entry)
     # A doll's ball state asks for the outline, and so do the Rattle's and the Spoon's (OUTLINED_TOYS).
     return {"name": toy, "palette": list(colors), "roll": roll, "actorTilt": report["actorTilt"],
-            "scales": report["scales"], "drawSmallBalls": draw_small_balls(lnz_sections(module.get("LNZ", model))),
+            "scales": report["scales"], "drawSmallBalls": draw_small_balls(lnz_sections(normalized_lnz(module, model))),
             "drawLinesBeforeBalls": report["drawLinesBeforeBalls"], "restingAction": report.get("restingAction"),
             "frame": frame, "balls": balls, "lines": lines, "paintBalls": paints, "textures": textures,
             "outline": toy in OUTLINED_TOYS}

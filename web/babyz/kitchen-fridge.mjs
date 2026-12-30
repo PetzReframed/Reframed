@@ -1326,6 +1326,10 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     .filter(toy => toy.dataset.foodModel === undefined).map(toy => [toy.id, bindFood(toy)]));
   const shelves = fridge.querySelector('[data-fridge-shown="open"]');
   const bottle = contents.find(item => item?.dataset.stored === "milk-bottle" && item.dataset.places);
+  const bottleModels = new Map(bottle ? [["milk-bottle", bottle]] : []);
+  for (const item of fridge.querySelectorAll("[data-bottle-shelf]")) {
+    bottleModels.set(item.dataset.bottleShelf, item);
+  }
   // Intercom and Spoon already supply the room models and the hand. The cabinet keeps a separate Away drawing.
   const caseable = new Map(Array.from(fridge.querySelectorAll("[data-caseable]"), item => [item.dataset.caseable, item]));
   const visitors = new Map(Array.from(fridge.querySelectorAll("[data-shelf-kind]"), item => [item.dataset.shelfKind, item]));
@@ -1350,7 +1354,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     if (roomToy && !accessible(slot)) return false;
     const stored = model.cloneNode(true);
     stored.dataset.stored = kind;
-    if (kind === "spoon") stored.babyzPhysics = feedingPhysics(physics, height);
+    if (kind === "spoon" || kind.endsWith("-spoon")) stored.babyzPhysics = feedingPhysics(physics, height);
     if (roomToy) {
       // MoveAlpoInside keeps the same sprite in Limbo (0x65ccdf). Its own room record saves the
       // shelf, even when the local closet also supplies this kind of toy.
@@ -1372,23 +1376,27 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   scene.addEventListener("babyz-cabinet-cancel", ({detail}) => {
     if (storeToy(detail.kind, detail.slot, null, detail.physics)) saveFoods();
   });
-  function storeBottle(slot, toy, physics = toy?.babyzPhysics) {
-    const stored = bottle.cloneNode(true);
+  function storeBottle(slot, toy, physics = toy?.babyzPhysics, kind = toy?.dataset?.bottleKind ?? "milk-bottle") {
+    const template = bottleModels.get(kind);
+    if (!template) return false;
+    const stored = template.cloneNode(true);
+    delete stored.dataset.bottleShelf;
+    stored.dataset.stored = kind;
     stored.babyzPhysics = feedingPhysics(physics, height);
     putOnShelf(stored, slot, toy);
+    return true;
   }
-  if (bottle) scene.addEventListener("babyz-fridge-bottle-drop", event => {
+  if (bottleModels.size) scene.addEventListener("babyz-fridge-bottle-drop", event => {
     // As for a jar, test the draw point against the cabinet but use the hand to choose a free slot.
-    const {from, cancel, hand, point} = event.detail;
+    const {from, cancel, hand, point, kind = "milk-bottle"} = event.detail;
     const slot = cancel ? from : hand ? foodSlot(hand, point) : -1;
-    if (slot >= 0 && !contents[slot]) {
-      storeBottle(slot, event.detail.toy);
+    if (slot >= 0 && !contents[slot] && storeBottle(slot, event.detail.toy, event.detail.toy?.babyzPhysics, kind)) {
       if (slot === ovenSlot) event.detail.microwave = true;
       event.preventDefault();
     }
   });
   // Wait until a stored bottle has left the room's drawing to count the bottles still outside.
-  if (bottle) scene.addEventListener("babyz-milk-bottle-placed", ({detail}) => {
+  if (bottleModels.size) scene.addEventListener("babyz-milk-bottle-placed", ({detail}) => {
     // ToySprite::on_add_to_toy_chest removes the steam immediately (0x679580).
     if (detail?.dataset.chestSlot !== undefined) steam?.remove(detail);
     saveFoods();
@@ -1532,8 +1540,10 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     for (const room of rooms) {
       for (const toy of room.querySelectorAll(selector)) {
         // Nursery bottles keep their original placement key until they join a Kitchen shelf or tray.
-        if (toy.dataset.nurseryBottle !== undefined) continue;
-        if (toy.dataset.chestSlot !== undefined) places.push({chest: Number(toy.dataset.chestSlot), ...toy.babyzPhysics});
+        if (toy.dataset.nurseryBottle !== undefined || toy.dataset.bottleModel !== undefined) continue;
+        const kind = toy.dataset.bottleKind && toy.dataset.bottleKind !== "milk-bottle" ? {kind: toy.dataset.bottleKind}
+          : toy.dataset.spoonKind && toy.dataset.spoonKind !== "spoon" ? {kind: toy.dataset.spoonKind} : {};
+        if (toy.dataset.chestSlot !== undefined) places.push({chest: Number(toy.dataset.chestSlot), ...kind, ...toy.babyzPhysics});
         else if (toy.getAttribute("display") !== "none") {
           const place = roomPlace(toy);
           // A spinning Spoon can fit closer to an edge than the upright frame restored on reload.
@@ -1541,7 +1551,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
             place.at = toy.babyzClipToRest(place.at);
           }
           if (room !== scene) place.area = room.dataset.room;
-          places.push({...place, ...toy.babyzPhysics});
+          places.push({...place, ...kind, ...toy.babyzPhysics});
         }
       }
     }
@@ -1561,6 +1571,20 @@ export function bindKitchenFridge(doc, clock = globalThis) {
         if (motion && Object.keys(motion).length) (milk.shelfPhysics ??= {})[slot] = motion;
       }
       entries.push(milk);
+    }
+    for (const kind of bottleModels.keys()) {
+      if (kind === "milk-bottle") continue;
+      const slots = contents.flatMap((item, slot) =>
+        slot !== ovenSlot && item?.dataset.stored === kind ? [slot] : []);
+      const microwave = contents[ovenSlot]?.dataset.stored === kind;
+      if (!slots.length && !microwave) continue;
+      const extra = {id: kind, slots};
+      if (microwave) extra.microwave = true;
+      for (const slot of microwave ? [...slots, ovenSlot] : slots) {
+        const motion = contents[slot].babyzPhysics;
+        if (motion && Object.keys(motion).length) (extra.shelfPhysics ??= {})[slot] = motion;
+      }
+      entries.push(extra);
     }
     const spoons = utensilPlaces("[data-mouth-ball]");
     if (spoons.length) entries.push({id: "spoon", room: spoons});
@@ -1718,9 +1742,24 @@ export function bindKitchenFridge(doc, clock = globalThis) {
         milk.slots.every(slot => Number.isSafeInteger(slot) && slot >= 0 && slot < slots.length)) {
       contents[contents.indexOf(bottle)] = null;
       bottle.remove();
-      for (const slot of new Set(milk.slots)) storeBottle(slot, null, milk.shelfPhysics?.[slot]);
-      if (oven && milk.microwave === true) storeBottle(ovenSlot, null, milk.shelfPhysics?.[ovenSlot]);
+      for (const slot of new Set(milk.slots)) storeBottle(slot, null, milk.shelfPhysics?.[slot], "milk-bottle");
+      if (oven && milk.microwave === true) storeBottle(ovenSlot, null, milk.shelfPhysics?.[ovenSlot], "milk-bottle");
       if (Array.isArray(milk.room)) scene.dispatchEvent(new CustomEvent("babyz-bottles-restore", {detail: milk.room}));
+    }
+    for (const kind of bottleModels.keys()) {
+      if (kind === "milk-bottle") continue;
+      const extra = entries.get(kind);
+      if (!extra) continue;
+      if (Array.isArray(extra.slots)) {
+        for (const slot of new Set(extra.slots)) {
+          if (Number.isSafeInteger(slot) && slot >= 0 && slot < slots.length && !contents[slot]) {
+            storeBottle(slot, null, extra.shelfPhysics?.[slot], kind);
+          }
+        }
+      }
+      if (oven && extra.microwave === true && !contents[ovenSlot]) {
+        storeBottle(ovenSlot, null, extra.shelfPhysics?.[ovenSlot], kind);
+      }
     }
     for (const [id, entry] of entries) foods.get(id)?.restore(entry);
     const spoons = entries.get("spoon")?.room;
@@ -1788,8 +1827,8 @@ export function bindKitchenFridge(doc, clock = globalThis) {
           contents[slot] = null;
           stored.remove();
         }
-      } else if (bottle && stored.dataset.stored === "milk-bottle") {
-        const detail = {pointer: event, slot, physics: stored.babyzPhysics};
+      } else if (bottleModels.has(stored.dataset.stored)) {
+        const detail = {pointer: event, slot, kind: stored.dataset.stored, physics: stored.babyzPhysics};
         const take = new CustomEvent("babyz-fridge-bottle-take", {cancelable: true, detail});
         scene.dispatchEvent(take);
         if (take.defaultPrevented) {

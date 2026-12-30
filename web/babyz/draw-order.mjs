@@ -152,11 +152,12 @@ export function bindDrawOrder(doc, clock = globalThis) {
           offsets.set(view, offset);
           sprite = {view, rect, now, key: rect[3] + offset + (heldRabbit ? 0 : Number(view.dataset.fall ?? 0))};
         }
-      } else if (view.matches(".movable-toy, .nursery-prop") && toy?.id && !held.has(toy) &&
+      } else if (view.matches(".movable-toy, .nursery-prop") && view.dataset?.surpriseFront === undefined &&
+               toy?.id && !held.has(toy) &&
                [view, toy].every(node => node.getAttribute("display") !== "none")) {
         // FixZOrder uses GetLevitateRect for overlap and depth (0x5e6181, 0x5e621c). A block host draws
         // its members in its own place in the room's sort (Sprite_Block_X1::Draw, 0x61a843).
-        if (toy.dataset.blockStructure === "member") continue;
+        if (toy.dataset?.blockStructure === "member" || toy.dataset?.surpriseHost !== undefined) continue;
         if (toy.dataset.cribX !== undefined) inCrib.push(view);
         else if (toy.dataset.tubSlot !== undefined) floating.push(view);
         else {
@@ -228,7 +229,10 @@ export function bindDrawOrder(doc, clock = globalThis) {
       const chair = sprites.get(view).layers;
       if (chair) return chair;
       const toy = babies.get(view)?.holds;
-      return toy ? [view, toy.ownerSVGElement] : detail.blocks?.get(view.firstElementChild)?.layers ?? [view];
+      if (toy) return [view, toy.ownerSVGElement];
+      const surprise = detail.surprise?.get(view.firstElementChild);
+      if (surprise) return surprise;
+      return detail.blocks?.get(view.firstElementChild)?.layers ?? [view];
     });
     // State 44 sets Z fix 1 against the Dino on descent (0x56507a–0x5650c3).
     // Host::FixZFixes puts this baby immediately before the prop, after sorting (0x5e6bc0).
