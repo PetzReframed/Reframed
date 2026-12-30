@@ -998,9 +998,9 @@ function bitmapLayout(bytes) {
     compression: view.getUint32(base + 16, true), used: view.getUint32(base + 32, true) };
 }
 
-function bitmapColors(layout) {
-  const count = layout.used || 256, start = layout.base + 40;
-  if (count > 256) fail("model.paletteCount");
+function bitmapColors(layout, maxColors = 256) {
+  const count = layout.used || maxColors, start = layout.base + layout.header;
+  if (count < 1 || count > 256) fail("model.paletteCount");
   if (start + count * 4 > layout.view.byteLength) fail("model.paletteTruncated");
   const hex = at => layout.view.getUint8(at).toString(16).padStart(2, "0");
   return Array.from({ length: count }, (_, index) => {
@@ -1009,13 +1009,23 @@ function bitmapColors(layout) {
   });
 }
 
+function bitfieldChannel(mask) {
+  mask >>>= 0;
+  if (!mask) return () => 0;
+  let shift = 0;
+  while (((mask >>> shift) & 1) === 0) shift++;
+  const max = (mask >>> shift) >>> 0;
+  if (max !== 0xffffffff && ((max + 1) & max) !== 0) return null;
+  return pixel => Math.round(((((pixel >>> 0) & mask) >>> shift) * 255) / max);
+}
+
 // textures.py indexed_bitmap: an uncompressed 8-bit bitmap's palette indices, top row first.
 export function indexedBitmap(bytes) {
   return readBitmap(bytes);
 }
 
-// Validate a loose .bmp texture file using the same uncompressed 8-bit/24-bit rules as previewTextureSources
-// (accepting top-down rows, short 8-bit palettes, and trailing bytes beyond pixel data).
+// Validate a loose .bmp texture file using the same uncompressed/bitfield 1..32-bit rules as previewTextureSources
+// (accepting top-down rows, short indexed palettes, and trailing bytes beyond pixel data).
 export function validateTextureBitmap(bytes) {
   if (!(bytes instanceof Uint8Array) || bytes.length < 54 || bytes[0] !== 0x42 || bytes[1] !== 0x4d) {
     fail("model.bitmap");
@@ -1025,15 +1035,37 @@ export function validateTextureBitmap(bytes) {
 }
 
 function readBitmap(bytes, texture = null) {
-  const layout = bitmapLayout(bytes), { view, width: columns } = layout, rows = Math.abs(layout.height);
-  const rgb = texture && layout.bits === 24;
+  const layout = bitmapLayout(bytes), { view, width: columns, bits, compression } = layout;
+  const rows = Math.abs(layout.height);
   if (texture && (columns > 1024 || rows > 1024)) fail("model.textureSize");
-  if (layout.planes !== 1 || (!rgb && layout.bits !== 8) || layout.compression !== 0 || columns <= 0 || !rows ||
-      columns * rows > 1024 * 1024 || layout.header !== 40) {
+  const validHeader = texture
+    ? [40, 52, 56, 108, 124].includes(layout.header) && bytes.length >= layout.base + layout.header
+    : layout.header === 40;
+  const indexed = (texture ? (bits === 1 || bits === 4 || bits === 8) : bits === 8) && compression === 0;
+  const direct = Boolean(texture) && (
+    ((bits === 16 || bits === 24 || bits === 32) && compression === 0) ||
+    ((bits === 16 || bits === 32) && compression === 3)
+  );
+  if (layout.planes !== 1 || (!indexed && !direct) || columns <= 0 || !rows ||
+      columns * rows > 1024 * 1024 || !validHeader) {
     fail("model.bitmap");
   }
-  const colors = rgb ? null : bitmapColors(layout), stride = (columns * (rgb ? 3 : 1) + 3) & ~3;
-  const header = layout.base + 40 + (colors?.length ?? 0) * 4;
+  let rChannel = null, gChannel = null, bChannel = null;
+  if (direct && (bits === 16 || compression === 3)) {
+    if (compression === 3 && bytes.length < layout.base + 52) fail("model.bitmap");
+    const rMask = compression === 3 ? view.getUint32(layout.base + 40, true) : 0x7c00;
+    const gMask = compression === 3 ? view.getUint32(layout.base + 44, true) : 0x03e0;
+    const bMask = compression === 3 ? view.getUint32(layout.base + 48, true) : 0x001f;
+    rChannel = bitfieldChannel(rMask);
+    gChannel = bitfieldChannel(gMask);
+    bChannel = bitfieldChannel(bMask);
+    if (!rChannel || !gChannel || !bChannel || (!rMask && !gMask && !bMask)) fail("model.bitmap");
+  }
+  const colors = indexed ? bitmapColors(layout, 1 << bits) : null;
+  const stride = ((columns * bits + 31) >>> 5) * 4;
+  const header = compression === 3
+    ? layout.base + Math.max(layout.header, 52)
+    : layout.base + layout.header + (colors?.length ?? 0) * 4;
   const start = layout.file ? view.getUint32(10, true) : header;
   if (start < header || start + stride * rows > bytes.length) fail("model.pixels");
   // Native texture drawing clips a bottom-up DIB to the declared texture surface,
@@ -1043,11 +1075,37 @@ function readBitmap(bytes, texture = null) {
   const indices = new Uint8Array(width * height);
   for (let y = 0; y < height; y++) {
     const at = start + (layout.height > 0 ? height - 1 - y : rows - height + y) * stride;
-    if (rgb) {
-      for (let x = 0, p = at; x < width; x++, p += 3) {
-        indices[y * width + x] = texture.nearest(bytes[p], bytes[p + 1], bytes[p + 2]);
+    const rowStart = y * width;
+    if (bits === 8) {
+      indices.set(bytes.subarray(at, at + width), rowStart);
+    } else if (bits === 4) {
+      for (let x = 0; x < width; x++) {
+        const byte = bytes[at + (x >>> 1)];
+        indices[rowStart + x] = (x & 1) === 0 ? (byte >>> 4) & 0x0f : byte & 0x0f;
       }
-    } else indices.set(bytes.subarray(at, at + width), y * width);
+    } else if (bits === 1) {
+      for (let x = 0; x < width; x++) {
+        indices[rowStart + x] = (bytes[at + (x >>> 3)] >>> (7 - (x & 7))) & 1;
+      }
+    } else if (bits === 24) {
+      for (let x = 0, p = at; x < width; x++, p += 3) {
+        indices[rowStart + x] = texture.nearest(bytes[p], bytes[p + 1], bytes[p + 2]);
+      }
+    } else if (bits === 32 && compression === 0) {
+      for (let x = 0, p = at; x < width; x++, p += 4) {
+        indices[rowStart + x] = texture.nearest(bytes[p], bytes[p + 1], bytes[p + 2]);
+      }
+    } else if (bits === 16) {
+      for (let x = 0, p = at; x < width; x++, p += 2) {
+        const word = view.getUint16(p, true);
+        indices[rowStart + x] = texture.nearest(bChannel(word), gChannel(word), rChannel(word));
+      }
+    } else {
+      for (let x = 0, p = at; x < width; x++, p += 4) {
+        const dword = view.getUint32(p, true);
+        indices[rowStart + x] = texture.nearest(bChannel(dword), gChannel(dword), rChannel(dword));
+      }
+    }
   }
   if (colors && indices.some(value => value >= colors.length)) fail("model.pixelIndex");
   return { width, height, indices, colors };

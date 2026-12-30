@@ -65,7 +65,7 @@ function savedHeadShot(rows) {
 // Keep original slot numbers, even for textures the house cannot draw. Only a
 // resource name is used to match a converted stock tile. Never open a saved path.
 function savedLinez(cache, formOnly = false) {
-  const balls = [], lids = [], names = [], modes = [], paint = [], added = [];
+  const balls = [], lids = [], names = [], modes = [], tiles = [], paint = [], added = [];
   const forms = [], lines = [], lashes = [], thinFat = [];
   const display = new Map();
   let rows, formSections = 0, lineSections = 0, lashSections = 0, sizeSections = 0;
@@ -100,12 +100,15 @@ function savedLinez(cache, formOnly = false) {
       if (names.length >= 256) continue;
       const [file, mode, width = "256", height = "256"] = line.split(/[,\s]+/, 5);
       const stem = file.split(/[\\/]/).pop().replace(/\.bmp$/i, "");
+      const tileW = /^\d+$/.test(width) ? Number(width) : 0;
+      const tileH = /^\d+$/.test(height) ? Number(height) : 0;
       const valid = /^\d+$/.test(mode) && Number(mode) <= 0x7fffffff &&
-        width === "256" && height === "256" && /^[\w-]{1,64}$/.test(stem);
+        tileW >= 1 && tileW <= 1024 && tileH >= 1 && tileH <= 1024 && /^[\w-]{1,64}$/.test(stem);
       names.push(valid ? stem.toUpperCase() : null);
       modes.push(valid ? Number(mode) : 0);
+      tiles.push(valid ? [tileW, tileH] : [256, 256]);
     } else if (line && rows === paint) {
-      if (paint.length > 64) continue;
+      if (paint.length > 645) continue;
       const fields = line.split(/[,\s]+/, 13);
       paint.push(fields.every((text, i) => i >= 2 && i <= 4 ?
         /^[+-]?(?:\d{1,8}(?:\.\d{0,12})?|\.\d{1,12})(?:e[+-]?\d{1,2})?$/i.test(text) :
@@ -117,10 +120,12 @@ function savedLinez(cache, formOnly = false) {
     } else if (line && rows) {
       // Keep one excess row and field so an oversized section fails as a whole.
       const polygons = rows === display.get("[polygons]");
-      const limit = rows === balls ? 120 : rows === added || polygons ? 64 : rows === lines || rows === thinFat ||
+      const limit = rows === balls || rows === display.get("[move]") ? 120 : rows === added ? 525 :
+        polygons || rows === lines || rows === thinFat ||
         rows === display.get("[omissions]") || rows === display.get("[no texture rotate]") ? 645 :
-        rows === display.get("[key balls]") ? 13 : rows === lashes ? 6 : rows === display.get("[move]") ? 5 :
-        rows === display.get("[default scales]") || rows === display.get("[project ball]") || rows === display.get("[eyes]") ||
+        rows === display.get("[project ball]") ? 64 :
+        rows === display.get("[key balls]") ? 13 : rows === lashes ? 6 :
+        rows === display.get("[default scales]") || rows === display.get("[eyes]") ||
         rows === display.get("[head enlargement]") || rows === display.get("[feet enlargement]") ? 2 : 1;
       if (rows.length > limit) continue;
       // The original lists can name a key ball or eye after its numeric fields.
@@ -180,13 +185,13 @@ function savedLinez(cache, formOnly = false) {
   // MoveBallz defaults the rotation reference to the target (0x4bd44f).
   // The house checks both indices against the points packed for each pose.
   const moves = display.get("[move]");
-  if (moves?.length && moves.length <= 5 && moves.every(row =>
+  if (moves?.length && moves.length <= 120 && moves.every(row =>
       (row.length === 4 || (row.length === 5 && row[4] >= 0)) &&
-      row[0] >= 0 && row.slice(1, 4).every(value => Math.abs(value) <= 96))) {
+      row[0] >= 0 && row.slice(1, 4).every(value => value >= -32768 && value <= 32767))) {
     result.moves = moves.map(row => row[4] === row[0] ? row.slice(0, 4) : row);
   }
   const project = display.get("[project ball]");
-  if (project?.length && project.length <= 2 && project.every(row => row.length === 3)) result.project = project;
+  if (project?.length && project.length <= 64 && project.every(row => row.length === 3)) result.project = project;
   const fixed = display.get("[no texture rotate]");
   if (fixed?.length && fixed.length <= 645 && fixed.every(row =>
       row.length === 1 && ((row[0] >= 0 && row[0] < 645) || (row[0] === -1 && fixed.length === 1)))) {
@@ -209,31 +214,51 @@ function savedLinez(cache, formOnly = false) {
         Math.abs(row[1]) <= 32 && Math.abs(row[2]) <= 32) &&
       new Set(thinFat.map(row => row[0])).size === thinFat.length) result.thinFat = thinFat;
   // PaintBallInfo::Parse (0x4c32da) also accepts a final projection flag.
-  // Keep all seventeen dormant marks together so illness indices cannot shift.
-  if (paint.length <= 64 && paint.filter(row => row[1] < 0).length === 17 &&
+  // Keep all seventeen dormant marks together so illness indices cannot shift,
+  // or allow hexed saves that stripped all negative marks.
+  const spotCount = paint.filter(row => row[1] < 0).length;
+  if (paint.length && paint.length <= 645 && (spotCount === 17 || spotCount === 0) &&
       paint.every(row => (row.length === 11 || row.length === 12) && row[0] >= 0 &&
-        row[1] !== 0 && Math.abs(row[1]) <= 100 && Math.hypot(row[2], row[3], row[4]) > 0 &&
+        row[1] !== 0 && Math.abs(row[1]) <= 100 && Number.isFinite(Math.hypot(row[2], row[3], row[4])) &&
         row[5] >= 0 && row[5] <= 255 && row[7] >= 0 && row[7] <= 8 && row[8] === -1 &&
         row[10] >= -1 && row[10] < 256)) result.paint = paint;
-  if (added.length && added.length <= 64 && added.every(row => row.length >= 13 && row.length <= 15)) {
+  if (added.length && added.length <= 525 && added.every(row => row.length >= 13 && row.length <= 15)) {
     result.added = added;
-  }
-  if ((result.balls || result.paint || result.added) && names.length) {
-    result.textureNames = names;
-    if (modes.some(Boolean)) result.textureModes = modes;
   }
   // Linez translates four reserved indices on input. The binary overrides below
   // already contain palette indices and do not go through that translation.
   const aliases = {0: 244, 255: 245, 8: 248, 9: 7};
   const color = value => aliases[value] ?? value;
-  // A -1 edge inherits the fill (0x4bddb1). Keep the original mouth if any
-  // row needs a material the solid face renderer cannot draw.
+  // A -1 edge inherits the fill (0x4bddb1); outline -2 resolves from the edges.
   const polygons = display.get("[polygons]");
-  if (polygons?.length && polygons.length <= 64 && polygons.every(row =>
+  if (polygons?.length && polygons.length <= 645 && polygons.every(row =>
     (row.length === 9 || row.length === 10) && row.slice(0, 4).every(vertex => vertex >= 0) &&
-    row[4] >= 0 && row[4] <= 255 && (row[5] === -1 || row[5] === row[4]) && (row[6] === -1 || row[6] === row[4]) &&
-    row[7] === 0 && row[8] === -1 && (row.length === 9 || row[9] === -1))) {
-    result.polygons = polygons.map(row => ({vertices: row.slice(0, 4), fill: color(row[4])}));
+    row[4] >= 0 && row[4] <= 255 && row[5] >= -1 && row[5] <= 255 && row[6] >= -1 && row[6] <= 255 &&
+    row[7] >= -1 && row[7] <= 8 && row[8] >= -1 && row[8] < 256 &&
+    (row.length === 9 || (row[9] >= -2 && row[9] <= 1)))) {
+    result.polygons = polygons.map(row => {
+      const fill = color(row[4]);
+      const rawLeft = row[5], rawRight = row[6];
+      const left = rawLeft === -1 ? -1 : color(rawLeft);
+      const right = rawRight === -1 ? -1 : color(rawRight);
+      const fuzz = Math.max(0, row[7]);
+      const texture = row[8];
+      const rawOutline = row.length === 10 ? row[9] : -1;
+      const outline = rawOutline === -2 ? (rawLeft === -1 && rawRight === -1 ? -1 : 0) : rawOutline;
+      const entry = {vertices: row.slice(0, 4), fill};
+      if (left >= 0 && left !== fill) entry.left = left;
+      if (right >= 0 && right !== fill) entry.right = right;
+      if (fuzz > 0) entry.fuzz = fuzz;
+      if (texture >= 0) entry.texture = texture;
+      if (outline !== -1) entry.outline = outline;
+      return entry;
+    });
+  }
+  const hasTexturedPolygon = result.polygons?.some(poly => poly.texture !== undefined);
+  if ((result.balls || result.paint || result.added || hasTexturedPolygon) && names.length) {
+    result.textureNames = names;
+    if (modes.some(Boolean)) result.textureModes = modes;
+    if (tiles.some(([w, h]) => w !== 256 || h !== 256)) result.textureTiles = tiles;
   }
   // ParseALineSpec (0x4c1374) resolves the outline from the two edge colors.
   if (lineSections === 1 && lines.length && lines.length <= 645 && lines.every(row =>
@@ -257,10 +282,14 @@ function savedLinez(cache, formOnly = false) {
 }
 
 function savedMaterials({cache, differing}, colors, view) {
-  const result = cache ? savedLinez(cache) : {};
+  // UpdateLinezFileStuff weights the second cache by 100 - age (0x58be95–0x58beb4).
+  // At full age (100), weight is zero and the first cache supplies the complete form.
+  const age = view.getInt32(0xe08, true);
+  const activeCache = cache ?? (differing && age === 100 ? differing[0] : null);
+  const result = activeCache ? savedLinez(activeCache) : {};
   // GetOneStrVal (0x4b9b68) stores the Little one name separately. Agreement
   // on that name identifies a stock model, never a common set of drawing rows.
-  if (differing) {
+  if (differing && !activeCache) {
     const {form} = savedLinez(differing[0], true);
     if (form && savedLinez(differing[1], true).form === form) result.form = form;
   }

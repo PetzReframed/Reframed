@@ -28,18 +28,18 @@ export function ballVisibleAtFrame(model, ball, frame) {
   return model.balls[ball].visible && ballActiveAtFrame(model, ball, frame);
 }
 
-export function createNativeDepthOrder(count) {
-  if (!Number.isInteger(count) || count < 1 || count > 512) {
-    throw new Error("Native depth order requires 1 through 512 ball slots.");
+export function createNativeDepthOrder(count, maxBalls = 512) {
+  if (!Number.isInteger(count) || count < 1 || count > maxBalls) {
+    throw new Error(`Native depth order requires 1 through ${maxBalls} ball slots.`);
   }
   return Array.from({ length: count }, (_, index) => index);
 }
 
-export function validateNativeDepthOrder(order, count) {
-  if (!Array.isArray(order) || count < 1 || count > 512 || order.length !== count ||
+export function validateNativeDepthOrder(order, count, maxBalls = 512) {
+  if (!Array.isArray(order) || count < 1 || count > maxBalls || order.length !== count ||
       !Array.from(order).every(value => Number.isInteger(value) && value >= 0 && value < count) ||
       new Set(order).size !== count) {
-    throw new Error("Native depth order requires a complete permutation of 1 through 512 ball slots.");
+    throw new Error(`Native depth order requires a complete permutation of 1 through ${maxBalls} ball slots.`);
   }
 }
 
@@ -52,16 +52,16 @@ function repairDepthOrderPrefix(order, activeCount) {
   }
 }
 
-export function createNativeDepthOrderState(baseBallCount, totalCount) {
+export function createNativeDepthOrderState(baseBallCount, totalCount, maxBalls = 512) {
   if (!Number.isInteger(baseBallCount) || baseBallCount < 1 || baseBallCount > 256 || baseBallCount > totalCount) {
     throw new Error("Native depth-order state requires 1 through 256 base slots inside its storage.");
   }
-  return { baseBallCount, order: createNativeDepthOrder(totalCount), activeCount: baseBallCount,
+  return { baseBallCount, order: createNativeDepthOrder(totalCount, maxBalls), activeCount: baseBallCount,
     groupActivity: Array(16).fill(0), groupMasks: [-1, -1], pendingReset: true };
 }
 
-export function validateNativeDepthOrderState(state) {
-  validateNativeDepthOrder(state?.order, state?.order?.length);
+export function validateNativeDepthOrderState(state, maxBalls = 512) {
+  validateNativeDepthOrder(state?.order, state?.order?.length, maxBalls);
   if (!Number.isInteger(state.baseBallCount) || state.baseBallCount < 1 || state.baseBallCount > 256 ||
       !Number.isInteger(state.activeCount) || state.activeCount < state.baseBallCount ||
       state.activeCount > state.order.length ||
@@ -88,8 +88,8 @@ function validateDepthGroupObservation(state, groups) {
   return { groupActivity, addedGroups, headBalls };
 }
 
-export function updateNativeDepthOrderGroups(state, groups) {
-  validateNativeDepthOrderState(state);
+export function updateNativeDepthOrderGroups(state, groups, maxBalls = 512) {
+  validateNativeDepthOrderState(state, maxBalls);
   const { groupActivity, addedGroups, headBalls } = validateDepthGroupObservation(state, groups);
   const groupCount = addedGroups.length ? Math.max(...addedGroups) + 1 : 0;
   let mask = 0, activeCount = state.baseBallCount;
@@ -106,12 +106,12 @@ export function updateNativeDepthOrderGroups(state, groups) {
   if (changed) repairDepthOrderPrefix(order, activeCount);
   const next = { ...state, order, activeCount, groupActivity: groupActivity.slice(),
     groupMasks: [mask, 0], pendingReset: state.pendingReset || changed };
-  validateNativeDepthOrderState(next);
+  validateNativeDepthOrderState(next, maxBalls);
   return next;
 }
 
-export function setNativeDepthOrderGroup(state, command) {
-  validateNativeDepthOrderState(state);
+export function setNativeDepthOrderGroup(state, command, maxBalls = 512) {
+  validateNativeDepthOrderState(state, maxBalls);
   const group = command?.group, value = command?.value, force = command?.force;
   if (!Number.isInteger(group) || group < 0 || group >= 16 ||
       !Number.isInteger(value) || value < -0x80000000 || value > 0x7fffffff || typeof force !== "boolean") {
@@ -127,21 +127,21 @@ export function setNativeDepthOrderGroup(state, command) {
   }
   const groupActivity = state.groupActivity.slice();
   groupActivity[group] = value;
-  return { updated: true, state: updateNativeDepthOrderGroups(state, { ...observation, groupActivity }) };
+  return { updated: true, state: updateNativeDepthOrderGroups(state, { ...observation, groupActivity }, maxBalls) };
 }
 
-export function stepNativeDepthOrderState(state, frame) {
-  validateNativeDepthOrderState(state);
+export function stepNativeDepthOrderState(state, frame, maxBalls = 512) {
+  validateNativeDepthOrderState(state, maxBalls);
   if (typeof frame?.forceReset !== "boolean") throw new Error("Native order draws require an explicit forced-reset flag.");
   const order = stepNativeDepthOrder(state.order, {
     ...frame, activeCount: state.activeCount, threshold: state.pendingReset || frame.forceReset ? 0 : 4,
-  });
+  }, maxBalls);
   return { ...state, order, groupActivity: state.groupActivity.slice(), groupMasks: state.groupMasks.slice(), pendingReset: false };
 }
 
-export function stepNativeDepthOrder(previous, frame) {
+export function stepNativeDepthOrder(previous, frame, maxBalls = 512) {
   const count = previous?.length;
-  validateNativeDepthOrder(previous, count);
+  validateNativeDepthOrder(previous, count, maxBalls);
   const activeCount = frame?.activeCount === undefined ? count : frame.activeCount;
   const array = (values, length, valid) => Array.isArray(values) &&
     values.length === length && Array.from(values).every(valid);

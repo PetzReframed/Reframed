@@ -642,8 +642,9 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
   const depths = new Array(points.length);
   for (let i = 0; i < points.length; i++) depths[i] = points[i][2];
   const keys = {depths, headBall: -1, eyeBalls: [-1, -1], mouthBalls: [-1, -1, -1, -1]};
-  const next = depthOrder === null ? null : stepNativeDepthOrderState(depthOrder, {...keys, forceReset: true});
-  const order = next?.order ?? stepNativeDepthOrder(createNativeDepthOrder(balls.length), {...keys, threshold: 0});
+  const maxBalls = Math.max(645, balls.length);
+  const next = depthOrder === null ? null : stepNativeDepthOrderState(depthOrder, {...keys, forceReset: true}, maxBalls);
+  const order = next?.order ?? stepNativeDepthOrder(createNativeDepthOrder(balls.length, maxBalls), {...keys, threshold: 0}, maxBalls);
   // A line's draw mode puts it before the first of its balls (0), after the last (1), right after its first ball (2)
   // or right after its second (3), and -1 takes the model's [Draw Linez Before Ballz]: XBallz::DrawAllLines walks a
   // ball's lines from the last row, before the ball for mode 0 and after it for the others (VA 0x48bbe4). A line to
@@ -681,7 +682,7 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
     const surface = withoutClear(rasterNativeLine({
       color: linePal[inherited === null ? line.fill : balls[inherited].fill],
       leftColor: line.left < 0 ? null : edgePal[line.left], rightColor: line.right < 0 ? null : edgePal[line.right],
-      outline: line.outline, lookup: lineFur, source,
+      outline: line.outline, lookup: lineFur, source, skipOversizedTexture: true,
       a: {x: ax, y: ay}, b: {x: bx, y: by}, startRadius: halves[line.start], endRadius: halves[line.end],
       startWidth: line.startWidth / 100, endWidth: line.endWidth / 100, fuzz: line.fuzz}), source, clear);
     if (surface) put(surface, ax, ay);
@@ -792,8 +793,8 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
       const parentExtent = nativeBallSize(half, ball.fuzz, ball.outline).extent;
       for (const paint of ballPaints) {
         const geometry = nativePaintballGeometry({parentExtent, sizePercent: paint.size, direction: paint.direction,
-          project: paint.project, rotation: frame[index].slice(3), headRotation: turnOf(index), torsoRotation: torso,
-          actorRotation: actor});
+          project: paint.project, allowZeroDirection: true, rotation: frame[index].slice(3), headRotation: turnOf(index),
+          torsoRotation: torso, actorRotation: actor});
         if (!geometry) continue;
         const paintPal = paint.palette ?? ballPal;
         const paintOutlinePal = paint.outlinePalette ?? paintPal;
@@ -831,9 +832,21 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
         if (visits[face] !== faceCorners[face]) continue;
         // DoDrawPolygon fills the face through XDrawLine with its corners moved one pixel up and left
         // (VA 0x490391-0x4903e7).
-        const polyPal = polygons[face].palette ?? palette;
-        const surface = rasterNativeQuad({vertices: polygons[face].vertices.map(vertex => ({x: points[vertex][0] - 1,
-          y: points[vertex][1] - 1})), color: polyPal[polygons[face].fill], outline: -1, lookup: lineFur});
+        const poly = polygons[face];
+        const polyPal = poly.palette ?? palette;
+        const edgePal = poly.edgePalette ?? polyPal;
+        const polySource = poly.texture == null ? null : sources[poly.texture] ?? null;
+        const surface = withoutClear(rasterNativeQuad({
+          vertices: poly.vertices.map(vertex => ({x: points[vertex][0] - 1, y: points[vertex][1] - 1})),
+          color: polyPal[poly.fill],
+          leftColor: poly.left !== undefined && poly.left >= 0 ? edgePal[poly.left] : null,
+          rightColor: poly.right !== undefined && poly.right >= 0 ? edgePal[poly.right] : null,
+          outline: poly.outline ?? -1,
+          fuzz: poly.fuzz ?? 0,
+          source: polySource,
+          skipOversizedTexture: true,
+          lookup: lineFur,
+        }), polySource, clear);
         if (surface) put(surface, 0, 0);
       }
     }
