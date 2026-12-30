@@ -303,6 +303,32 @@ export async function mountBabyzOptionsParity(doc, {
   const behavior = doc.babyzBehaviorSettings ?? createBabyzBehaviorSettings({storage, doc});
   const menuBarSwitch = bindBabyzMenuBarShortcut(doc, {storage, keybinds, closeMenus});
 
+  // Original Room Size persistence & synchronization across Options menu, Fit Room, and General Options.
+  const originalBtn = doc.getElementById("house-original");
+  const fitBtn = doc.getElementById("house-fit");
+  const isOriginalSize = () => house.hasAttribute("data-original");
+  const persistOriginalSize = () => {
+    try {
+      storage?.setItem?.(BABYZ_ORIGINAL_SIZE_KEY, String(isOriginalSize()));
+    } catch {
+      // Ignore storage write failure.
+    }
+  };
+  try {
+    if (storage?.getItem?.(BABYZ_ORIGINAL_SIZE_KEY) === "true" && !isOriginalSize()) {
+      originalBtn?.click();
+    }
+  } catch {
+    // Keep default scaling when storage is inaccessible.
+  }
+  originalBtn?.addEventListener("click", persistOriginalSize);
+  fitBtn?.addEventListener("click", persistOriginalSize);
+  let originalSizeObserver = null;
+  if (typeof view?.MutationObserver === "function") {
+    originalSizeObserver = new view.MutationObserver(persistOriginalSize);
+    originalSizeObserver.observe(house, {attributes: true, attributeFilter: ["data-original"]});
+  }
+
   // Bind the Scene menu synchronously so per-room datasets and menu items exist before first tick.
   let translate = key => key;
   const sceneMenu = bindBabyzSceneMenu(doc, {
@@ -485,24 +511,6 @@ export async function mountBabyzOptionsParity(doc, {
     });
   }
 
-  // Original Room Size persistence & synchronization between Options menu and General Options.
-  const originalBtn = doc.getElementById("house-original");
-  const isOriginalSize = () => house.hasAttribute("data-original");
-  try {
-    if (storage?.getItem?.(BABYZ_ORIGINAL_SIZE_KEY) === "true" && !isOriginalSize()) {
-      originalBtn?.click();
-    }
-  } catch {
-    // Keep default scaling when storage is inaccessible.
-  }
-  originalBtn?.addEventListener("click", () => {
-    try {
-      storage?.setItem?.(BABYZ_ORIGINAL_SIZE_KEY, String(isOriginalSize()));
-    } catch {
-      // Ignore storage write failure.
-    }
-  });
-
   // Structured General Options wiring (Gameplay, Help, Camera, Display, Intro, Backups, Choose A ToyChest).
   const form = doc.getElementById("house-options-form");
   if (form) {
@@ -613,6 +621,7 @@ export async function mountBabyzOptionsParity(doc, {
     debugController,
     menuBarSwitch,
     dispose() {
+      originalSizeObserver?.disconnect();
       if (reminderTimer) view?.clearInterval?.(reminderTimer);
       syncRateOverlay(false);
       nameTags.dispose();
