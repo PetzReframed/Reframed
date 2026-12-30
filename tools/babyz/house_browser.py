@@ -183,6 +183,15 @@ body { padding:0; margin:0; background:#f7f5ef; color:#000; font:12px Tahoma,"Mi
 .nd-window .house-button-row { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px }
 dialog.nd-window :is(.house-dialog-footer, .house-button-row, .house-inline-action, #babyz-stock-rename, #babyz-say) :is(.nd-push, .nd-push:hover:not(:disabled)) { margin:0 }
 .nd-window fieldset + fieldset { margin-top:8px }
+.house-options-columns { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; align-items:start }
+.house-options-column > fieldset[hidden] { display:none }
+.house-options-column > fieldset:not([hidden]) + fieldset:not([hidden]) { margin-top:8px }
+.house-speed-row { display:grid; grid-template-columns:auto minmax(90px, 1fr) auto; gap:6px; align-items:center; margin:4px 0 }
+.house-speed-row > input[type=range] { width:100%; margin:0 }
+.house-speed-row > span:last-child { min-width:72px; text-align:right; font-variant-numeric:tabular-nums }
+@media (max-width:620px) {
+  .house-options-columns { grid-template-columns:minmax(0, 1fr) }
+}
 .nd-window .house-help-note { margin-top:8px; padding:6px 8px; background:#fff; color:#000;
   box-shadow:inset 1px 1px #808080, inset -1px -1px #fff, inset 2px 2px #404040, inset -2px -2px #d4d0c8 }
 .nd-window .house-help-note p:last-child { margin-bottom:0 }
@@ -755,6 +764,7 @@ You can get toys back from the supply closets.</p></div>
     speech_menu = ("""<div popover id="house-speech-menu" class="house-menu" role="menu" aria-label="Voice Rec">
 <button type="button" id="house-speech-open" role="menuitem" aria-haspopup="dialog" aria-controls="house-speech">Speak to Baby...</button>
 <button type="button" id="house-voice-commands-open" role="menuitem" hidden>Voice Commands...</button>
+<button type="button" id="house-voice-practice-open" role="menuitem" hidden>Voice Recognition Practice...</button>
 </div>""" if voice else "")
     speech = (f'<dialog id="house-speech" class="house-panel" aria-labelledby="house-speech-title">'
               f'<h2 id="house-speech-title">Speak to Baby</h2>{VOICE_LINE}'
@@ -768,7 +778,8 @@ You can get toys back from the supply closets.</p></div>
 <button type="button" popovertarget="house-files">File</button>
 <button type="button" popovertarget="house-settings">Options</button>
 <button type="button" popovertarget="house-goto">Go To</button>
-{babies}{speak}<button type="button" popovertarget="house-web-menu">Web</button>
+{babies}<button type="button" popovertarget="house-scene-menu">Scene</button>
+{speak}<button type="button" popovertarget="house-web-menu">Web</button>
 <button type="button" popovertarget="house-help-menu">Help</button>
 </nav><h1 id="house-room" class="house-sr-only">{FIRST_ROOM}</h1>
 <button type="button" id="house-right-tap" aria-pressed="false" title="Lift a baby, change a picture or replay a record on the next tap">Right tap</button>
@@ -777,16 +788,29 @@ You can get toys back from the supply closets.</p></div>
 <button type="button" id="house-pan">Move View</button><button type="button" id="house-fit">Fit Room</button></div>
 <div popover id="house-settings" class="house-menu" role="menu" aria-label="Options">
 <button type="button" id="house-options-button" role="menuitem" aria-haspopup="dialog" aria-controls="house-options">General Options...</button>
+<button type="button" id="babyz-sound-options" role="menuitem">Sound Options...</button>
+<button type="button" id="babyz-options-voice-commands" role="menuitem" hidden>Voice Commands...</button>
+<button type="button" id="babyz-behavior-options" role="menuitem">Behavior Options...</button>
+<button type="button" id="babyz-keybind-options" role="menuitem">Keybind Options...</button>
+<button type="button" id="babyz-online-options" role="menuitem" hidden>Online Options...</button>
+<hr class="house-menu-sep">
 <button type="button" id="house-original" role="menuitemcheckbox" aria-checked="false">Original Room Size</button>
+<hr class="house-menu-sep">
+<button type="button" id="babyz-debug-options" role="menuitem">Debug Options...</button>
 <hr class="house-menu-sep">
 <button type="button" id="house-cleanup-button" role="menuitem" aria-haspopup="dialog" aria-controls="house-cleanup">Clean Up Toyz...</button>
 </div>
 <nav popover id="house-goto" class="house-menu" role="menu" aria-label="Go To">{destinations}</nav>
-{babies_menu}{speech_menu}<div popover id="house-web-menu" class="house-menu" role="menu" aria-label="Web"></div>
+{babies_menu}<div popover id="house-scene-menu" class="house-menu" role="menu" aria-label="Scene"></div>
+{speech_menu}<div popover id="house-web-menu" class="house-menu" role="menu" aria-label="Web"></div>
 <div popover id="house-help-menu" class="house-menu" role="menu" aria-label="Help">
 <button type="button" id="house-help-open" role="menuitem" aria-haspopup="dialog" aria-controls="house-help">Babyz Help...</button>
+<button type="button" id="house-report-bug" role="menuitem" hidden>Report a Bug...</button>
+<hr class="house-menu-sep">
 <button type="button" id="house-welcome-open" role="menuitem" aria-haspopup="dialog" aria-controls="babyz-welcome-dialog" hidden>Welcome...</button>
 <hr class="house-menu-sep">
+<button type="button" id="house-about-open" role="menuitem">About...</button>
+<button type="button" id="house-licence-open" role="menuitem" hidden>Licence...</button>
 <button type="button" id="house-help-guide" role="menuitem">Babyz Guide</button>
 </div>
 {speech}{module_script(HOUSE_MODULE)}{module_script(STORAGE_MODULE)}
@@ -815,16 +839,16 @@ You can get toys back from the supply closets.</p></div>
 <script>
 {play_foley("Babyz")}
 const heldSounds = JSON.parse(document.getElementById("held-audio").textContent);
-document.addEventListener("babyz-held-cue-24", event => playFoley(heldSounds, event.detail.group, event.detail.slot));
-document.addEventListener("babyz-held-scuffle", event => playFoley(heldSounds.scuffle ?? {{}}, event.detail));
+document.addEventListener("babyz-held-cue-24", event => playFoley(heldSounds, event.detail.group, event.detail.slot, "pets"));
+document.addEventListener("babyz-held-scuffle", event => playFoley(heldSounds.scuffle ?? {{}}, event.detail, undefined, "pets"));
 const houseSounds = JSON.parse(document.getElementById("house-audio").textContent);
-document.addEventListener("babyz-house-bar-press", () => playFoley(houseSounds.bar, "press", 0));
-document.addEventListener("babyz-house-room-press", () => playFoley(houseSounds.house, "press", 0));
-document.addEventListener("babyz-camera-shutter", () => playFoley(houseSounds.camera, "shutter", 0));
+document.addEventListener("babyz-house-bar-press", () => playFoley(houseSounds.bar, "press", 0, "interface"));
+document.addEventListener("babyz-house-room-press", () => playFoley(houseSounds.house, "press", 0, "interface"));
+document.addEventListener("babyz-camera-shutter", () => playFoley(houseSounds.camera, "shutter", 0, "interface"));
 document.addEventListener("babyz-chest-sound", event =>
   playFoley(houseSounds.chest?.[event.detail.name] ?? {{}}, event.detail.sound, event.detail.index));
 document.addEventListener("babyz-crib-intercom", event =>
-  playFoley(houseSounds.intercom, event.detail.sound, event.detail.index));
+  playFoley(houseSounds.intercom, event.detail.sound, event.detail.index, "pets"));
 document.addEventListener("babyz-petting-sound", event =>
   playFoley(houseSounds.petting, "stroke", event.detail.index));
 {lines}

@@ -38,6 +38,9 @@ REPORT_TITLES = {
 ODDBALLZ_REPORT_TITLES = {'RF': ('Oddballz Reframed error report',), 'BUG': ('Oddballz Reframed bug report',),
                           'ERR': ('Oddballz Reframed recovered error report',)}
 ODDBALLZ_REPORT_LINE = 'Game: Oddballz'
+BABYZ_REPORT_TITLES = {'RF': ('Babyz Reframed error report',), 'BUG': ('Babyz Reframed bug report',),
+                       'ERR': ('Babyz Reframed recovered error report',)}
+BABYZ_REPORT_LINE = 'Game: Babyz'
 KEYS = ('PETZ_CRASH_REPORTS_ENABLED', 'PETZ_CRASH_REPORTS_DIR',
         'PETZ_CRASH_REPORT_MAX_BYTES', 'PETZ_CRASH_REPORT_MAX_FILES',
         'PETZ_CRASH_REPORT_MAX_TOTAL_BYTES', 'PETZ_CRASH_REPORTS_PER_IP_10_MIN',
@@ -429,7 +432,8 @@ class CrashReportStore:
         report = payload['report'].replace('\r\n', '\n')
         prefix = payload['code'].split('-')[0]
         heads = ([f"{title}\nCode: {payload['code']}\n" for title in REPORT_TITLES[prefix]]
-                 + [f"{title}\nCode: {payload['code']}\n{ODDBALLZ_REPORT_LINE}\n" for title in ODDBALLZ_REPORT_TITLES[prefix]])
+                 + [f"{title}\nCode: {payload['code']}\n{ODDBALLZ_REPORT_LINE}\n" for title in ODDBALLZ_REPORT_TITLES[prefix]]
+                 + [f"{title}\nCode: {payload['code']}\n{BABYZ_REPORT_LINE}\n" for title in BABYZ_REPORT_TITLES[prefix]])
         if (not any(report.startswith(head) for head in heads)
                 or any(ord(c) < 32 and c not in '\n\t' or ord(c) == 127 for c in report)):
             raise ReportRejected(400, 'Invalid game error report text')

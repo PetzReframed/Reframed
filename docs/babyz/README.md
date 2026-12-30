@@ -13,12 +13,13 @@ To adopt a baby, open **Babyz > Manage Babyz...**, enter a name, choose a look a
 | Menu | What you can do |
 | --- | --- |
 | File | Open **File Manager...**, **Picture Gallery...** or **Baby Book...**. Back up the whole family, rooms and books, or [restore one adoption](storage.md#restore) or the whole house from a ZIP. [Bring in toys and food](storage.md#bring-toys-from-an-original-room) from the original game’s room and cabinet files. [Download one adoption](storage.md#download-an-adoption) as a Reframed `.babyz.json` file or save a copy of an imported `.baby` with its current care. In the desktop app, choose **Exit** to save and close. |
-| Options | Open **General Options...** to set tips, sound, bubbles, photo saving and the toy chest, switch **Original Room Size**, or run **Clean Up Toyz...** to return loose toys in this room. In the desktop app, choose **Online Options…** or **Check for Updates** to manage updates. |
+| Options | Open [General Options...](options-and-menus.md#general-options), [Sound Options...](options-and-menus.md#sound-options), **Voice Commands...** (when the voice engine is available), [Behavior Options...](options-and-menus.md#behavior-options), [Keybind Options...](options-and-menus.md#keybind-options) or [Online Options...](options-and-menus.md#online-options-help-dialogs-and-debug-options). Switch **Original Room Size**, open [Debug Options...](options-and-menus.md#online-options-help-dialogs-and-debug-options), or run **Clean Up Toyz...** to return loose toys in this room. |
 | Go To | Pick any of the seven rooms by name. Put down a baby or toy before leaving. |
 | Babyz | Open **Manage Babyz...**, **Adoption Center...**, **Play Together...**, **Grandma's House...** (including **Send All to Grandma's** for an empty house), [Adopt with a Code...](storage.md#enter-a-code-in-the-stock-house) or [Import Baby...](storage.md#import-a-baby-into-the-house). Reopening the house or restoring a ZIP brings the group back together. |
-| Voice Rec | Open **Speak to Baby...** to name a picture, teach with a toy, practice pronunciation or choose who to talk to without a microphone, or open **Voice Commands...** when the voice engine is available. |
+| Scene | Toggle [room-specific visitors and ambient sounds](options-and-menus.md#scene-menu) (**Disable Butterflies**, **Disable Bunny**, **Disable Outdoor Noises**, **Disable Leaking Faucet**, **Disable Refrigerator Hum**) or **Turn Off Bubbles**. |
+| Voice Rec | Open **Speak to Baby...** to name a picture, teach with a toy, practice pronunciation or choose who to talk to without a microphone, or open **Voice Commands...** and **Voice Recognition Practice...** when the voice engine is available. |
 | Web | Open Reframed, GitHub, Discord or **Choose Another Game**. |
-| Help | Open **Babyz Help...** for room tips and baby progress, or read the **Babyz Guide**. |
+| Help | Open **Babyz Help...** for room tips and baby progress, **Report a Bug...**, **Welcome...**, **About...**, **Licence...**, **Babyz Guide**, or **Check for Updates** in the desktop app. |
 
 Close a menu with Escape or click in the room. Open the [Baby Book](photos-and-baby-book.md) from the menu or with Ctrl+Z to view photos, edit captions, or import a bitmap or portrait from a `.baby` file.
 
@@ -28,7 +29,7 @@ Babyz Reframed desktop builds are available for Windows x64, universal macOS and
 
 - The desktop app serves the verified stock house on loopback (`127.0.0.1`) inside its own WebView profile and keeps saves, settings, Baby Books and photos in that profile.
 - Use **File → Back Up** and **File → Restore** to move a household between a web browser and the desktop app ([storage and backups](storage.md)).
-- The app adds **File → Exit** (which saves before closing), **Options → Online Options…**, **Options → Check for Updates**, and a **Restart** button on the bar when a downloaded update is ready.
+- The app adds **File → Exit** (which saves before closing), **Options → Online Options...**, **Help → Check for Updates**, and a **Restart** button on the bar when a downloaded update is ready.
 - In **Babyz on the Web**, external links open in your default browser and the **Choose another game** link is hidden.
 
 ## Around the house
@@ -52,6 +53,7 @@ Babyz Reframed desktop builds are available for Windows x64, universal macOS and
 | [Babyz rooms: contents, closets and interaction points](rooms.md) | Attic, Back Yard, Clothes Closet, Family Room and Playroom inventories, closets, travelling toy chests and saved room records. |
 | [Kitchen furniture, food storage and high chairs](kitchen.md) | Kitchen doors, cabinets, food closet, microwave, sink, magnets, high chairs and food stains. |
 | [Travel between the Babyz rooms](travel.md) | The corner button bar, House Navigation map, Go To, General Options, small-screen view, leaving and arriving, and Play Together across rooms. |
+| [Menus, General Options and options windows](options-and-menus.md) | Menu bar shortcuts and groups, two-column General Options, 5-category Sound Options, Behavior Options, Keybind Options, per-room Scene toggles, Online Options, Debug Options, About and Licence. |
 | [Baby poses, actions and saves](poses-and-saves.md) | Pickup, landing, saved appearance sections, toy preferences, goal attitudes and adoption codes. |
 | [Inside a Babyz save](save-layout.md) | Binary layout of `.baby` files from header and care fields to appearance caches, word memory, development, illness and portraits. |
 | [Baby action scheduling and autonomous play](autonomous-play.md) | Update timing, script queue, goal selection, vocalizations, poop, crying, tickling, bubbles, music and playmate interactions. |

@@ -4642,7 +4642,7 @@ function flushWaitingSurprise(doc, toys = null, final = true) {
   else waitingForSurprise.delete(doc);
 }
 
-export function bindMovableToys(doc, clock = globalThis) {
+export function bindMovableToys(doc, clock = doc?.babyzSimClock ?? globalThis) {
   // The house page holds this module once in each room that has movable toys, so each copy binds only the toys no
   // copy has bound yet, and only the first copy restores the rooms' closet toys, takes toys from the closets and moves
   // the toys that other modules bind.

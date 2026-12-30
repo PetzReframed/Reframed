@@ -389,4 +389,4 @@ export function bindToyChest(doc, clock = globalThis) {
   for (const toy of doc.querySelectorAll("[data-chest-slot]")) toy.dispatchEvent(new Event("babyz-chest-sync"));
 }
 
-if (typeof document !== "undefined") bindToyChest(document);
+if (typeof document !== "undefined") bindToyChest(document, document.babyzSimClock ?? globalThis);

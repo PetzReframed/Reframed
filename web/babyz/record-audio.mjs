@@ -37,7 +37,7 @@ function playNote(context, output, note, origin, now, voices) {
 
 // The needle and the sound options share the same playback events as the stock recordings.
 export function createRecordAudio({duration, notes, voices = 1}, clock = globalThis) {
-  let active, muted = false, position = 0;
+  let active, muted = false, volume = 1, position = 0;
   const audio = Object.assign(new EventTarget(), {play, pause, paused: true, ended: false});
   // A play request clears paused immediately. The baby's music reaction waits for the audio clock.
   Object.defineProperty(audio, "playing", {get: () => active?.origin !== undefined});
@@ -45,7 +45,18 @@ export function createRecordAudio({duration, notes, voices = 1}, clock = globalT
     get: () => muted,
     set(value) {
       muted = Boolean(value);
-      if (active?.output) active.output.gain.value = muted ? 0 : 1;
+      if (active?.output) active.output.gain.value = muted ? 0 : volume;
+    },
+  });
+  Object.defineProperty(audio, "volume", {
+    get: () => volume,
+    set(value) {
+      const numeric = Number(value);
+      if (!Number.isFinite(numeric) || numeric < 0 || numeric > 1) {
+        throw new RangeError("Record volume must be between 0 and 1.");
+      }
+      volume = numeric;
+      if (active?.output) active.output.gain.value = muted ? 0 : volume;
     },
   });
 
@@ -93,7 +104,7 @@ export function createRecordAudio({duration, notes, voices = 1}, clock = globalT
     try {
       const context = run.context = new clock.AudioContext();
       run.output = context.createGain();
-      run.output.gain.value = muted ? 0 : 1;
+      run.output.gain.value = muted ? 0 : volume;
       run.output.connect(context.destination);
       // Some browsers leave resume pending until another gesture. Let the player retry or lift the disc.
       await Promise.race([context.resume(), new Promise((resolve, reject) => {

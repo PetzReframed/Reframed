@@ -206,7 +206,7 @@ function makeHousePage({pathname = "/babyz/", desktop = false, fullscreenEnabled
   const nav = reg("nav");
   const headings = {};
   for (const [label, target] of [["File", "house-files"], ["Options", "house-settings"], ["Go To", "house-goto"],
-      ["Babyz", "house-babies-menu"], ["Voice Rec", "house-speech-menu"], ["Web", "house-web-menu"], ["Help", "house-help-menu"]]) {
+      ["Babyz", "house-babies-menu"], ["Scene", "house-scene-menu"], ["Voice Rec", "house-speech-menu"], ["Web", "house-web-menu"], ["Help", "house-help-menu"]]) {
     const btn = reg("button", {textContent: label, attrs: {popovertarget: target}});
     nav.append(btn);
     headings[target] = btn;
@@ -250,6 +250,7 @@ function makeHousePage({pathname = "/babyz/", desktop = false, fullscreenEnabled
   const voiceCmdOpen = reg("button", {id: "house-voice-commands-open", textContent: "Voice Commands...", hidden: true});
   speechMenu.append(speechOpen, voiceCmdOpen);
 
+  makePopover("house-scene-menu");
   const webMenu = makePopover("house-web-menu");
   const helpMenu = makePopover("house-help-menu");
   const helpOpen = reg("button", {id: "house-help-open", textContent: "Babyz Help..."});

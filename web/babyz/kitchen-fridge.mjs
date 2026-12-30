@@ -115,7 +115,22 @@ export function bindCompressor(doc, sounds, clock = globalThis) {
     return audio;
   }
 
+  const humDisabled = () => doc?.documentElement?.dataset?.babyzDisableFridgeHum === "true";
+  function stopHum() {
+    running = false;
+    due = -1;
+    hum?.pause();
+    hum = null;
+  }
+  doc.addEventListener?.("babyz-scene-options-change", () => {
+    if (humDisabled()) stopHum();
+  });
+
   function update(now) {
+    if (humDisabled()) {
+      stopHum();
+      return;
+    }
     const draw = (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % 100;
     if (!running) {
       const open = fridge.dataset.open === "true" || fridge.dataset.freezerOpen === "true";
@@ -504,7 +519,7 @@ function roomStains(doc, scene, layer, pictures, fridge, doors, draw, clock) {
   };
 }
 
-export function bindKitchenFridge(doc, clock = globalThis) {
+export function bindKitchenFridge(doc, clock = doc?.babyzSimClock ?? globalThis) {
   const fridge = doc.getElementById("kitchen-fridge");
   if (!fridge) return;
   const scene = fridge.closest(".scene");

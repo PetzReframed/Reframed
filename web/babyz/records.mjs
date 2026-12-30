@@ -1113,4 +1113,4 @@ export function bindRecords(doc, clock = globalThis) {
   refreshCabinet();
 }
 
-if (typeof document !== "undefined") bindRecords(document);
+if (typeof document !== "undefined") bindRecords(document, document.babyzSimClock ?? globalThis);

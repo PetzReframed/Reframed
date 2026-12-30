@@ -3,6 +3,7 @@
 // Modules that import browser-i18n.js load dynamically from /shared/ so prepared and desktop WebViews never depend on
 // static JSON import attributes inside bundled Babyz modules.
 import {classicDialogUnits, layoutClassicDialog} from "../shared/browser-classic-dialog-layout.js";
+import {BABYZ_SKIP_INTRO_KEY} from "./storage.mjs";
 
 export const BABYZ_CHANGELOG_ADDRESS = "/content/changelog.json";
 export const BABYZ_WELCOME_CONTROLS = Object.freeze({
@@ -148,6 +149,7 @@ function hasOverlayAboveWelcome(doc) {
 
 export function bindBabyzWelcome(doc, {
   view = doc?.defaultView ?? null,
+  storage = null,
   fetch: fetchImpl = view?.fetch ? (...args) => view.fetch(...args) : globalThis.fetch,
   warn = (...args) => (view?.console ?? globalThis.console)?.warn?.(...args),
   load = null,
@@ -267,6 +269,19 @@ export function bindBabyzWelcome(doc, {
     if (!manual && doc?.documentElement?.dataset?.babyzContinuing === "true") {
       mark("skipped");
       return false;
+    }
+    if (!manual) {
+      let skipStored = null;
+      try {
+        const store = storage ?? view?.localStorage;
+        skipStored = store?.getItem?.(BABYZ_SKIP_INTRO_KEY) ?? null;
+      } catch {
+        skipStored = null;
+      }
+      if (skipStored === "true" || (skipStored === null && view?.__REFRAMED_DESKTOP__ === true)) {
+        mark("skipped");
+        return false;
+      }
     }
     try {
       const state = await prepare();

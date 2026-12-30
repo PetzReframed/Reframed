@@ -6,7 +6,7 @@ import {openBabyzBundle} from "./bundle.mjs";
 import {bindClassicMenubar, hideMenu} from "./classic-menubar.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary, loadShared as defaultLoadShared} from "./photos.mjs";
 import {hydrateBabyLiveFormFromBundle} from "./raw-poses.mjs";
-import {babyzEntries} from "./storage.mjs";
+import {babyzEntries, babyzPreferenceStorage} from "./storage.mjs";
 import {babyzTextureStore} from "./textures.mjs";
 
 export const AUTO_START_KEY = "babyz:auto-start";
@@ -20,16 +20,6 @@ const IDLE_FILE_IDS = new Set([
   "babyz-restore-file",
 ]);
 const IDLE_SETTINGS_IDS = new Set(["babyz-online-options"]);
-
-function babyzPreferenceStorage(storage) {
-  if (!storage) return null;
-  const keyOf = key => "babyz." + key;
-  return {
-    getItem: key => storage.getItem(keyOf(key)),
-    setItem: (key, value) => storage.setItem(keyOf(key), value),
-    removeItem: key => storage.removeItem(keyOf(key)),
-  };
-}
 
 function startText(key) {
   return key === "action.run" ? "Run" : key;
@@ -661,7 +651,11 @@ export function mountBabyzStartPage(doc, {
       const houseFiles = doc.getElementById("house-files");
       for (const button of desktopFiles) houseFiles?.append(button);
       const houseSettings = doc.getElementById("house-settings");
-      for (const button of desktopSettings) houseSettings?.append(button);
+      const houseHelp = doc.getElementById("house-help-menu");
+      for (const button of desktopSettings) {
+        if (button.id === "babyz-desktop-updates" && houseHelp) houseHelp.append(button);
+        else houseSettings?.append(button);
+      }
       if (desktopRestart) {
         const toolbar = doc.getElementById("house-toolbar");
         const roomHeading = doc.getElementById("house-room");

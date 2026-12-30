@@ -2221,7 +2221,7 @@ export function createGoalManager(page) {
     if (!held || id === 6 || id === 37 || priority >= 100) return;
     // Instrument goals carry a description around the same toy the baby can hold.
     if ((id === 21 || id === 22 || id === 23) && (sprite?.toy ?? sprite) === held) return;
-    if (percent(page) < 25) addGoal({id: 6, priority: 99});
+    if (page.goalAllowed?.(37) === false || percent(page) < 25) addGoal({id: 6, priority: 99});
     else addGoal({id: 37, priority: 99, sprite: held});
   }
   function deleteAll(index) {
@@ -2561,7 +2561,7 @@ export function createGoalManager(page) {
     // The cursor or an offer within twice the baby's reach usually avoids the wait.
     const held = page.handToy();
     if ((next.peer === "hand" || (held && page.toyDistance(held) < 260)) && percent(page) < 90) return;
-    if (percent(page) < 20) addGoal({id: 17, priority: 75});
+    if (page.goalAllowed?.(17) !== false && percent(page) < 20) addGoal({id: 17, priority: 75});
     else addGoal({id: 19, priority: 99});
   }
   function update() {
@@ -3945,7 +3945,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       enterFloor();
       // State 31's entry clears byte 0x7568 (playScript).
       turnedBack = false;
-      if (request ?? comingHomeRequest()) {
+      if ((request ?? comingHomeRequest()) && doc?.babyzBehaviorAllowed?.(39) !== false) {
         goals.addGoal({id: 39, priority: 99});
         goals.update();
       } else if (followUp) {
@@ -3975,6 +3975,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // Plan and step ages both use the house frame, including time held or in another room (0x5adeff).
     frames: shellFrame,
     asleep: areWeAsleep,
+    goalAllowed: id => doc?.babyzBehaviorAllowed?.(id) !== false,
     objectWord(concept) {
       if (baby?.voice?.words?.objectWord?.(concept)) doc.dispatchEvent(new Event("babyz-new-word"));
     },
@@ -5611,6 +5612,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         && right - (box.x + box.width) <= 20 && bottom - (box.y + box.height) <= 20;
     }
     function startReaction(reaction) {
+      if (doc?.babyzBehaviorAllowed?.(reaction.id) === false) return;
       goals.addGoal({...reaction, priority: Math.max(98, goal.priority)});
       interruptPillow();
     }
@@ -11437,6 +11439,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (Number(sprite.kind ?? values?.[0] ?? 6) !== 6 || type === 30 ||
         Number(data.edible ?? values?.[12]) === 100 || !canInvestigate(toy)) return;
     // One investigation at a time, except for event 20 (0x532798–0x532808).
+    if (doc?.babyzBehaviorAllowed?.(16) === false) return;
     if (event !== 20 && goals.slots.some(slot => slot.id === 16 && slot.priority >= 75)) return;
     goals.addGoal({id: 16, priority: 75, sprite: toy});
   }
@@ -11507,11 +11510,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return !percentChance(urgency < 100 ? 100 - urgency : 25);
   }
   const careGoal = ({name}) => name === "cry" || name === "poop" || name === "sleep";
+  const goalAllowed = id => doc?.babyzBehaviorAllowed?.(id) !== false;
   function searchAndAdd(todo, wave = null) {
     // The goal a search draws goes in at its filter's priority: the one the music's filter or the play's gives, 99 for
     // the cry, the poop, the reaction to music and the suckle, and 75 for the others, with the toy its filter found.
     // A flying visitor has a live rectangle but no hand or closet ID.
-    const goal = drawGoal(todo, random);
+    const allowedTodo = doc?.babyzBehaviorAllowed ? todo.filter(item => goalAllowed(GOAL_IDS[item.name])) : todo;
+    const goal = drawGoal(allowedTodo, random);
     if (!goal) return;
     const grip = goal.grip ?? wave;
     if (goal.name === "playWithSprite") {
@@ -11648,7 +11653,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         if (!percentChance(80)) {
           // BringSpriteToSprite starts with an empty toy slot (0x5316c9-0x53176e).
           // A giver sitting on a pillow waits to choose the toy until the sit ends.
-          if (holdsLive && canReply) goals.addGoal({id: 2, peer: pose, priority: 98});
+          if (holdsLive && canReply && goalAllowed(2)) goals.addGoal({id: 2, peer: pose, priority: 98});
           return;
         }
         reply = 25;
@@ -11672,7 +11677,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       priority = Math.max(priority, active);
       event = 25;
     }
-    if (!canReply) return;
+    if (!canReply || !goalAllowed(10)) return;
     // Each partner chooses its own gesture (0x5317ef and 0x531927).
     const action = (event === 25 ? 667 : 664) + (baby.relations.get(other.baby).value > 0 ? 0 : 1);
     goals.addGoal({id: 10, priority, sprite: pose, action});
@@ -11697,7 +11702,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     goals.deleteAll(-1);
     const concept = wantConcept(toy);
     // Event 26 tests the concept (0x531b4f). AddGoal can teach the first pronunciation before plan 39 asks for it.
-    if (concept > 30 && voice?.tones) {
+    if (concept > 30 && voice?.tones && goalAllowed(35)) {
       goals.addGoal({id: 35, priority: 99, sprite: toy, concept});
     }
     goals.addGoal({id: 23, priority: 98, sprite: toy, action: 1});
@@ -12617,7 +12622,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (kind === 1) changeDiaper(0);
     // EventClothed (slot +0x8b4, VA 0x532320) adds goal 25 at priority 99 at a chance of drama variable 6's urgency
     // (babyz/clothing.md#the-reaction-on-the-pages).
-    if (scripts?.actions["479"] && voice &&
+    if (scripts?.actions["479"] && voice && goalAllowed(25) &&
         percentChance(urgencyOfOccurring(voice.dramaSix, shellFrame(), DRAMA_SIX.period, DRAMA_SIX.low, DRAMA_SIX.high,
                                          random))) goals.addGoal({id: 25, priority: 99});
     return true;
@@ -13405,7 +13410,7 @@ function bindPlaymate({doc, pose, index, count}, clock, primary) {
   };
 }
 
-export function bindEntryPlayback(doc, clock = globalThis) {
+export function bindEntryPlayback(doc, clock = doc?.babyzSimClock ?? globalThis) {
   // The Back Yard runs the bunny's own queue on these same routines. Share only the functions, once, before the
   // yard binds. Importing a second copy of this inline module would also bind a second baby to the room.
   if (doc.getElementById?.("yard-bunny-model")) doc.addEventListener("babyz-script-player", event => {

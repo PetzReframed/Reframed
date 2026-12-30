@@ -32,6 +32,22 @@ export const BABYZ_BAR_KEY = BABYZ_STORAGE_PREFIX + "bar-corner";
 export const BABYZ_GALLERY_DATABASE = BABYZ_STORAGE_PREFIX + "gallery.v1";
 export const BABYZ_LOCAL_FILES_DATABASE = BABYZ_STORAGE_PREFIX + "local-files.v1";
 export const BABYZ_SOUND_KEY = BABYZ_STORAGE_PREFIX + "sound";
+export const BABYZ_SOUND_OUTPUT_KEY = BABYZ_STORAGE_PREFIX + "sound-output";
+export const BABYZ_NAME_TAGS_KEY = BABYZ_STORAGE_PREFIX + "name-tags";
+export const BABYZ_VOICE_FEEDBACK_KEY = BABYZ_STORAGE_PREFIX + "voice-feedback";
+export const BABYZ_SKIP_INTRO_KEY = BABYZ_STORAGE_PREFIX + "skip-intro";
+export const BABYZ_ORIGINAL_SIZE_KEY = BABYZ_STORAGE_PREFIX + "original-size";
+export const BABYZ_BACKUP_REMINDERS_KEY = BABYZ_STORAGE_PREFIX + "backup-reminders";
+export const BABYZ_BACKUP_REMINDER_SESSION_KEY = "babyz-backup-reminder:started";
+export const BABYZ_BEHAVIOR_KEY = BABYZ_STORAGE_PREFIX + "behavior-options";
+export const BABYZ_PREVENT_OFFLINE_ILLNESS_KEY = BABYZ_STORAGE_PREFIX + "prevent-offline-illness";
+export const BABYZ_PREVENT_OFFLINE_DRIFT_KEY = BABYZ_STORAGE_PREFIX + "prevent-offline-drift";
+export const BABYZ_KEYBINDS_KEY = BABYZ_STORAGE_PREFIX + "keybinds";
+export const BABYZ_SCENE_BUTTERFLIES_KEY = BABYZ_STORAGE_PREFIX + "scene:disable-butterflies";
+export const BABYZ_SCENE_BUNNY_KEY = BABYZ_STORAGE_PREFIX + "scene:disable-bunny";
+export const BABYZ_SCENE_YARD_NOISES_KEY = BABYZ_STORAGE_PREFIX + "scene:disable-yard-noises";
+export const BABYZ_SCENE_FAUCET_DRIP_KEY = BABYZ_STORAGE_PREFIX + "scene:disable-faucet-drip";
+export const BABYZ_SCENE_FRIDGE_HUM_KEY = BABYZ_STORAGE_PREFIX + "scene:disable-fridge-hum";
 // Whether voice commands are on and with which speech engine, in the form browser-voice-capture.js keeps (voice.mjs).
 export const BABYZ_VOICE_KEY = BABYZ_STORAGE_PREFIX + "voice";
 // Whether the diaper of the baby kept under an id is dirty, "1", or clean, "0", as the original saves its dirty flag
@@ -400,6 +416,24 @@ export function bookOwners(storage) {
 export const babyzPreferences = storage => ({get: key => storage.getItem(BABYZ_STORAGE_PREFIX + key),
   set: (key, value) => storage.setItem(BABYZ_STORAGE_PREFIX + key, value)});
 
+// Shared port option adapter (Online Options, FPS/TPS overlay, background mute, menu bar switch) stored under
+// "babyz:<key>" so backups and resets include them, falling back to earlier "babyz.<key>" entries.
+export function babyzPreferenceStorage(storage) {
+  if (!storage) return null;
+  const legacyKey = key => "babyz." + key;
+  return {
+    getItem: key => storage.getItem(BABYZ_STORAGE_PREFIX + key) ?? storage.getItem(legacyKey(key)),
+    setItem(key, value) {
+      storage.setItem(BABYZ_STORAGE_PREFIX + key, value);
+      storage.removeItem?.(legacyKey(key));
+    },
+    removeItem(key) {
+      storage.removeItem?.(BABYZ_STORAGE_PREFIX + key);
+      storage.removeItem?.(legacyKey(key));
+    },
+  };
+}
+
 // Whether this browser has a named Babyz IndexedDB database, found without making it: the upgrade that would make a
 // missing one is aborted.
 function babyzDatabaseExists(indexedDB, name) {
@@ -426,9 +460,81 @@ export function babyzLocalFilesExists(indexedDB) {
   return babyzDatabaseExists(indexedDB, BABYZ_LOCAL_FILES_DATABASE);
 }
 
+const KEPT_BABY_PREFIXES = Object.freeze([
+  BABY,
+  ADOPTION_PREFIX,
+  IMPORT_PREFIX,
+  GRANDMA_PREFIX,
+  BABYZ_STORAGE_PREFIX + "clothes:",
+  BABYZ_STORAGE_PREFIX + "diaper:",
+  BABYZ_STORAGE_PREFIX + "illness:",
+  BABYZ_STORAGE_PREFIX + "favorite-food:",
+  BABYZ_STORAGE_PREFIX + "favorite-toy:",
+  BABYZ_STORAGE_PREFIX + "development:",
+  BABYZ_STORAGE_PREFIX + "words:",
+  BABYZ_STORAGE_PREFIX + "relations:",
+  BABYZ_STORAGE_PREFIX + "familiar:",
+  BABYZ_STORAGE_PREFIX + "book:",
+]);
+const KEPT_BABY_EXACT = new Set([HOUSE_BABY_KEY, HOUSE_PLAYMATES_KEY, BABYZ_STORAGE_PREFIX + "record-library"]);
+
+function clearBabyzSession(session) {
+  if (!session) return;
+  for (const key of [BABYZ_BACKUP_REMINDER_SESSION_KEY, "babyz:house-minute", "babyz:grandma-return"]) {
+    try {
+      session.removeItem?.(key);
+    } catch {
+      // Session storage can be inaccessible in private windows.
+    }
+  }
+}
+
+const LEGACY_DESKTOP_ONLINE_KEY = "babyz.petz-port.online-options";
+
+// Resets room state and game settings while keeping adopted/imported babies, their care, wardrobes, Baby Books,
+// Picture Gallery photos and Local Files textures. Kept babies return to the Playroom on reload.
+export function resetBabyzRoomsAndSettings(storage, {session = globalThis.sessionStorage, defaultRoom = "Playroom"} = {}) {
+  clearBabyzSession(session);
+  if (!storage) return 0;
+  const remove = [];
+  const resetRooms = [];
+  for (let index = 0; index < storage.length; index++) {
+    const key = storage.key(index);
+    if (typeof key !== "string") continue;
+    if (key === LEGACY_DESKTOP_ONLINE_KEY) {
+      remove.push(key);
+      continue;
+    }
+    if (!babyzStorageKey(key)) continue;
+    if (KEPT_BABY_EXACT.has(key) || KEPT_BABY_PREFIXES.some(prefix => key.startsWith(prefix))) {
+      if (key.startsWith(BABY) || key.startsWith(ADOPTION_PREFIX)) resetRooms.push(key);
+      continue;
+    }
+    remove.push(key);
+  }
+  for (const key of remove) storage.removeItem(key);
+  if (BABYZ_ROOMS.includes(defaultRoom)) {
+    for (const key of resetRooms) {
+      try {
+        const raw = storage.getItem(key);
+        if (!raw) continue;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && parsed.room !== defaultRoom) {
+          parsed.room = defaultRoom;
+          storage.setItem(key, JSON.stringify(parsed));
+        }
+      } catch {
+        // Leave damaged records untouched rather than overwriting them.
+      }
+    }
+  }
+  return remove.length;
+}
+
 // Removes Babyz's photo and Local Files databases and every Babyz name; another game's databases and names stay.
 // A browser without IndexedDB has no database to remove. Answers how many names were removed.
-export async function resetBabyzStorage(storage, {indexedDB = globalThis.indexedDB} = {}) {
+export async function resetBabyzStorage(storage, {indexedDB = globalThis.indexedDB, session = globalThis.sessionStorage} = {}) {
+  clearBabyzSession(session);
   if (indexedDB) {
     await new Promise((resolve, reject) => {
       const request = indexedDB.deleteDatabase(BABYZ_GALLERY_DATABASE);
@@ -446,6 +552,11 @@ export async function resetBabyzStorage(storage, {indexedDB = globalThis.indexed
     }
   }
   const entries = babyzEntries(storage);
+  const legacy = storage?.getItem?.(LEGACY_DESKTOP_ONLINE_KEY) !== null &&
+    storage?.getItem?.(LEGACY_DESKTOP_ONLINE_KEY) !== undefined
+    ? [LEGACY_DESKTOP_ONLINE_KEY]
+    : [];
   for (const [key] of entries) storage.removeItem(key);
-  return entries.length;
+  for (const key of legacy) storage.removeItem(key);
+  return entries.length + legacy.length;
 }

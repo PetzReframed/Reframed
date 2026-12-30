@@ -70,10 +70,20 @@ if (window === window.top && ['/petz/', '/oddballz/', '/babyz/'].includes(locati
         await waitFor(
           () => {
             const online = document.getElementById('babyz-desktop-online');
-            const updates = document.getElementById('babyz-desktop-updates');
-            return online && updates && online.getClientRects().length && updates.getClientRects().length;
+            return online && online.getClientRects().length;
           },
-          'Babyz desktop Options controls unavailable',
+          'Babyz desktop Online Options control unavailable',
+        );
+        (await waitFor(
+          () => document.querySelector('#house-toolbar button[popovertarget="house-help-menu"]'),
+          'Babyz Help menu button unavailable',
+        )).click();
+        await waitFor(
+          () => {
+            const updates = document.getElementById('babyz-desktop-updates');
+            return updates && updates.getClientRects().length;
+          },
+          'Babyz desktop Check for Updates control unavailable',
         );
         const games = document.getElementById('house-web-games');
         if (games && !games.hidden) throw Error('Desktop Babyz must hide Choose another game');

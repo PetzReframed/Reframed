@@ -347,7 +347,7 @@ export function bindDoorCloset(doc, svg, clock = globalThis) {
   return closet;
 }
 
-export function bindRoomClosets(doc, clock = globalThis) {
+export function bindRoomClosets(doc, clock = doc?.babyzSimClock ?? globalThis) {
   for (const svg of doc.querySelectorAll(".closet-contents[data-room-closet]")) bindRoomCloset(doc, svg, clock);
   for (const svg of doc.querySelectorAll(".closet-contents[data-door-closet]")) bindDoorCloset(doc, svg, clock);
 }

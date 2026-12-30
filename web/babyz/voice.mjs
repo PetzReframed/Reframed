@@ -333,7 +333,19 @@ export async function bindBabyzVoice(doc, {view = globalThis, load = loadShared}
   }
   let practice;
   const microphone = {...application.voiceOptions, words(message) {
-    if (!practice?.dialog.open) return application.voiceOptions.words(message);
+    if (!practice?.dialog.open) {
+      if (Array.isArray(message?.ids) && message.ids.length) {
+        const nameId = message.ids.findLast(id => id >= 1000 && id < 10000);
+        const listener = nameId !== undefined ? voiceListeners(doc).find(row => row.id === nameId) : null;
+        const word = heardWord(words, message.ids);
+        const matched = listener && nameId === message.ids.at(-1)
+          ? `${listener.text} (name)`
+          : word?.text ?? null;
+        const text = matched ? `Heard: \u201c${matched}\u201d` : null;
+        if (text) doc.dispatchEvent(new CustomEvent("babyz-voice-feedback", {detail: {text}}));
+      }
+      return application.voiceOptions.words(message);
+    }
     practice.hear(message.ids);
     return true;
   }};
@@ -435,6 +447,16 @@ export async function bindBabyzVoice(doc, {view = globalThis, load = loadShared}
   line.hidden = false;
   const menuCommand = doc.getElementById("house-voice-commands-open");
   if (menuCommand) menuCommand.hidden = false;
+  const optionsCommand = doc.getElementById("babyz-options-voice-commands");
+  if (optionsCommand) optionsCommand.hidden = false;
+  const practiceCommand = doc.getElementById("house-voice-practice-open");
+  if (practiceCommand) {
+    practiceCommand.hidden = false;
+    practiceCommand.addEventListener("click", () => {
+      closePanel(doc.getElementById("house-speech"));
+      panelVoice.practice();
+    });
+  }
   render();
   return voice;
 }

@@ -222,6 +222,7 @@ Commands in these guides run from the root of the repository.
 - [Kitchen furniture, food storage and high chairs](babyz/kitchen.md)
 - [The baby drawn live](babyz/live-drawing.md)
 - [Locomotion, sitting, climbing and door travel](babyz/locomotion.md)
+- [Menus, General Options and options windows](babyz/options-and-menus.md)
 - [Nursery furnishings and interactions](babyz/nursery.md)
 - [Photos and the Baby Book](babyz/photos-and-baby-book.md)
 - [Poses and saves](babyz/poses-and-saves.md)

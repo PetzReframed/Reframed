@@ -373,12 +373,21 @@ export function bindToyCars(doc) {
   doc.addEventListener("focusin", event => {
     if (typing(event.target)) reset();
   });
+  const carDirection = event => doc.babyzKeybinds
+    ? doc.babyzKeybinds.carDirectionForEvent(event)
+    : (ARROW_GOALS.some(([key]) => key === event.key) ? event.key : null);
+  doc.babyzKeybinds?.subscribe?.(reset);
   doc.addEventListener("keydown", event => {
-    if (!ARROW_GOALS.some(([key]) => key === event.key) || typing(event.target) || !shown()) return;
-    keyboard.add(event.key);
+    const direction = carDirection(event);
+    if (!direction || typing(event.target) || !shown()) return;
+    keyboard.add(direction);
     event.preventDefault();
   });
-  doc.addEventListener("keyup", event => keyboard.delete(event.key));
+  doc.addEventListener("keyup", event => {
+    const direction = carDirection(event);
+    if (direction) keyboard.delete(direction);
+    keyboard.delete(event.key);
+  });
   doc.addEventListener("babyz-toy-car-bind", event => {
     const body = event.detail;
     if (body.driven) return;

@@ -318,7 +318,7 @@ class HousePageTests(unittest.TestCase):
             self.assertEqual(restore["data-house-first"], panel["data-adoption-id"])
             self.assertTrue(panel["data-adoption-name"])
             for target in ("house-files", "house-settings", "house-goto", "house-babies-menu",
-                           "house-web-menu", "house-help-menu"):
+                           "house-scene-menu", "house-web-menu", "house-help-menu"):
                 (button, _), = page.having("popovertarget", target)
                 self.assertEqual(button, "button")
                 (_, menu), = page.having("id", target)
@@ -461,9 +461,15 @@ class HousePageTests(unittest.TestCase):
         self.assertIn('<link rel="apple-touch-icon" href="data:image/png;base64,', html)
         self.assertIn('<p id="house-web-games" hidden><a href="/games/">Choose another game</a></p>', html)
         self.assertIn('href="https://discord.com/invite/6YS8SAqZsV"', html)
-        for name, checked in (("sounds", True), ("area-sounds", True), ("front-sounds", False)):
-            (tag, control), = page.having("id", "babyz-" + name)
+        for name, checked in (("house-tips", True), ("house-name-tags", False), ("house-bubbles-off", False),
+                              ("house-options-original-size", False), ("house-fps-overlay", False),
+                              ("house-skip-intro", False), ("house-backup-reminders", True)):
+            (tag, control), = page.having("id", name)
             self.assertEqual((tag, control["type"], "checked" in control), ("input", "checkbox", checked))
+        for item_id in ("babyz-sound-options", "babyz-behavior-options", "babyz-keybind-options",
+                        "babyz-online-options", "babyz-debug-options", "house-report-bug",
+                        "house-about-open", "house-licence-open"):
+            self.assertEqual(len(page.having("id", item_id)), 1, item_id)
         self.assertIn('new CustomEvent("babyz-audio", {detail: {audio, group}})', html)
         self.assertIn('<h1 id="house-room" class="house-sr-only">Playroom</h1>', html)
         # The rooms in the order of the house's buttons, the Playroom shown first.
@@ -549,7 +555,7 @@ class HousePageTests(unittest.TestCase):
         self.assertIn("""const nurseryToys = document.querySelector('.scene[data-room="Nursery"]');""", html)
         self.assertIn("""const toyScene = document.querySelector('.scene[data-room="Playroom"]');""", html)
         self.assertNotIn('document.addEventListener("babyz-star-ball', html)
-        self.assertIn('document.addEventListener("babyz-house-room-press", () => playFoley(houseSounds.house, "press", 0));',
+        self.assertIn('document.addEventListener("babyz-house-room-press", () => playFoley(houseSounds.house, "press", 0, "interface"));',
                       html)
         self.assertIn('if (bank.areaSound) document.dispatchEvent(new CustomEvent("babyz-area-sound",', html)
         # The baby's voice plays from the pose view's own listener (tools/babyz/pose_preview.py), which this test's
@@ -914,13 +920,13 @@ class HousePageTests(unittest.TestCase):
         for index, (sound, count) in enumerate((("awake", 14), ("asleep", 12), ("crying", 37))):
             self.assertEqual(intercom[sound], [index] + [None] * (count - 2) + [index])
         self.assertIn('document.addEventListener("babyz-crib-intercom", event =>', html)
-        self.assertIn("playFoley(houseSounds.intercom, event.detail.sound, event.detail.index)", html)
+        self.assertIn('playFoley(houseSounds.intercom, event.detail.sound, event.detail.index, "pets")', html)
         self.assertEqual({key: (bank.get("press", bank.get("shutter")), len(bank["clips"]))
                           for key, bank in sounds.items()},
                          {"bar": ([0], 1), "house": ([0], 1), "camera": ([0], 1)})
         # The shutter plays the global list's sound 62.
         self.assertIn('document.addEventListener("babyz-camera-shutter", () => '
-                      'playFoley(houseSounds.camera, "shutter", 0));', html)
+                      'playFoley(houseSounds.camera, "shutter", 0, "interface"));', html)
 
     def test_hosted_page_names_its_files(self):
         site = self.root / "house"

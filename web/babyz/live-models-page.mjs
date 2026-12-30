@@ -2,4 +2,4 @@
 // Bind the page once, after storage publishes its appearance and clothing.
 import {bindLiveModels} from "./live-models.mjs";
 
-bindLiveModels(document);
+bindLiveModels(document, document.babyzSimClock ?? globalThis);

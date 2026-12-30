@@ -5,14 +5,16 @@
 import {classicFlowDialog} from "../shared/browser-classic-dialog-layout.js";
 import {installClassicDialogStyle} from "../shared/browser-classic-dialog-style.js";
 import {createBrowserGameStatus} from "../shared/browser-game-page.js";
-import {bindClassicMenubar, GUIDE_URL, openExternal} from "./classic-menubar.mjs";
+import {bindClassicMenubar, GUIDE_URL, hideMenu, openExternal, syncHelpMenu, syncOptionsMenu} from "./classic-menubar.mjs";
+import {bindBabyzHelpDialogs} from "./help-dialogs.mjs";
+import {mountBabyzOptionsParity} from "./options-panels.mjs";
 import {babyzHouseArea, bindBabyzWelcome} from "./welcome-page.mjs";
 
 const ROUTINE_KEPT = / is kept in this browser, in the |^All Babyz are visiting Grandma's House\.$/;
 const ALERT_TEXT = /cannot|could not|not available|another tab|failed|choose a|choose an|check the|already keeps|changed|unsaved|unreadable|blocked|full|make room|must stay|no babyz/i;
 
 const CLASSIC_DIALOGS = [
-  {id: "house-options", heading: "#house-options-title", width: 420, primary: "#house-options-form button[type=submit]"},
+  {id: "house-options", heading: "#house-options-title", width: 560, primary: "#house-options-form button[type=submit]"},
   {id: "house-adopt", heading: "#house-adopt-title", width: 340, primary: "#house-adopt button[type=submit]"},
   {id: "babyz-certificate", title: "Adoption Certificate", width: 648, primary: "#adoption-confirm"},
   {id: "house-babies", heading: "#house-babies-title", width: 380, primary: "#babyz-stock-form button[type=submit]"},
@@ -109,15 +111,20 @@ function bindDialogOpeners(doc, view) {
   }
 
   const voiceCommandsOpen = doc.getElementById("house-voice-commands-open");
+  const optionsVoiceOpen = doc.getElementById("babyz-options-voice-commands");
   const voiceOptionsSource = doc.getElementById("babyz-voice-options");
   const voiceLine = doc.getElementById("babyz-voice");
-  if (voiceCommandsOpen && voiceOptionsSource && voiceLine) {
-    const syncVoice = () => { voiceCommandsOpen.hidden = voiceLine.hidden; };
+  if ((voiceCommandsOpen || optionsVoiceOpen) && voiceOptionsSource && voiceLine) {
+    const syncVoice = () => {
+      if (voiceCommandsOpen) voiceCommandsOpen.hidden = voiceLine.hidden;
+      if (optionsVoiceOpen) optionsVoiceOpen.hidden = voiceLine.hidden;
+    };
     syncVoice();
     if (typeof view?.MutationObserver === "function") {
       new view.MutationObserver(syncVoice).observe(voiceLine, {attributes: true, attributeFilter: ["hidden"]});
     }
-    voiceCommandsOpen.addEventListener("click", () => voiceOptionsSource.click());
+    voiceCommandsOpen?.addEventListener("click", () => voiceOptionsSource.click());
+    optionsVoiceOpen?.addEventListener("click", () => voiceOptionsSource.click());
   }
 
   doc.getElementById("house-help-guide")?.addEventListener("click", () => openExternal(view, GUIDE_URL));
@@ -230,13 +237,60 @@ function bindHouseNotices(doc, view) {
   return notices;
 }
 
-export function bindBabyzClassicUi(doc, {view = doc?.defaultView ?? globalThis, welcome: welcomeOptions = null} = {}) {
+export function bindBabyzClassicUi(doc, {
+  view = doc?.defaultView ?? globalThis,
+  welcome: welcomeOptions = null,
+  options: optionsOverrides = null,
+} = {}) {
   const menubar = bindClassicMenubar(doc, {view});
   if (!menubar) return null;
   bindDialogOpeners(doc, view);
   dressHouseDialogs(doc, view);
   const notices = bindHouseNotices(doc, view);
-  const welcome = bindBabyzWelcome(doc, {view, ...welcomeOptions});
+
+  let storage = null;
+  let session = null;
+  try {
+    storage = view?.localStorage ?? null;
+    void storage?.length;
+  } catch {
+    storage = null;
+  }
+  try {
+    session = view?.sessionStorage ?? null;
+  } catch {
+    session = null;
+  }
+
+  const helpDialogs = bindBabyzHelpDialogs(doc, {
+    view,
+    ...(optionsOverrides?.load ? {load: optionsOverrides.load} : {}),
+    ...(optionsOverrides?.fetch ? {fetch: optionsOverrides.fetch} : {}),
+    openExternal: url => openExternal(view, url),
+  });
+
+  const protocol = doc.location?.protocol ?? "";
+  const canLoadShared = Boolean(
+    optionsOverrides?.load || view?.__REFRAMED_DESKTOP__ === true || protocol === "http:" || protocol === "https:",
+  );
+  const optionsReady = canLoadShared
+    ? mountBabyzOptionsParity(doc, {
+        view,
+        storage,
+        session,
+        closeMenus: () => {
+          for (const entry of menubar.entries) hideMenu(entry.menu);
+        },
+        syncMenubar: () => {
+          syncOptionsMenu(doc, doc.getElementById("house-settings"));
+          syncHelpMenu(doc, doc.getElementById("house-help-menu"));
+        },
+        notice: notices ? (text, role) => notices.show(text, role) : null,
+        ...optionsOverrides,
+      }).catch(() => null)
+    : Promise.resolve(null);
+
+  const welcome = bindBabyzWelcome(doc, {view, storage, ...welcomeOptions});
   if (welcome) {
     const startHost = doc.getElementById("babyz-start-host");
     if (startHost && doc.documentElement?.dataset?.babyzHouseReady !== "true") {
@@ -245,7 +299,7 @@ export function bindBabyzClassicUi(doc, {view = doc?.defaultView ?? globalThis, 
       void welcome.open();
     }
   }
-  return {entries: menubar.entries, notices, welcome};
+  return {entries: menubar.entries, notices, welcome, helpDialogs, optionsReady};
 }
 
 if (typeof document !== "undefined" && document.getElementById("babyz-house")) bindBabyzClassicUi(document);

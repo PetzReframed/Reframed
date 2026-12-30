@@ -50,7 +50,7 @@ import {adoptionDraws} from "./adoption-traits.mjs";
 import {initialWordStrength, knowsWord, topicWord} from "./speech.mjs";
 import {bindSoundOptions} from "./sound-options.mjs";
 import {watchServerUpdate, showFloatingUpdateNotice} from "../shared/browser-server-update.js";
-import {ADOPTION_PREFIX, GRANDMA_PREFIX, HOUSE_BABY_KEY, HOUSE_PLAYMATES_KEY, HOUSE_SAVE_BYTES, IMPORT_PREFIX, bookOwners, houseBabies, houseBaby, babyRecord, babyzBabyKey, babyzBabySettingsKeys, babyzClothesKey, babyzDevelopmentKey, babyzDiaperKey,
+import {ADOPTION_PREFIX, BABYZ_PREVENT_OFFLINE_DRIFT_KEY, BABYZ_PREVENT_OFFLINE_ILLNESS_KEY, GRANDMA_PREFIX, HOUSE_BABY_KEY, HOUSE_PLAYMATES_KEY, HOUSE_SAVE_BYTES, IMPORT_PREFIX, bookOwners, houseBabies, houseBaby, babyRecord, babyzBabyKey, babyzBabySettingsKeys, babyzClothesKey, babyzDevelopmentKey, babyzDiaperKey,
   babyzEntries, babyzToyKey, babyzFamiliarKey, validFamiliarToys, babyzFavoriteFoodKey, babyzFavoriteToyKey, babyzIllnessKey, babyzRelations, babyzRelationsKey, babyzWordsKey, decodeBabySave, housePlaymates, keepBaby, newBabyTraits, playmateIds, readAdoption, readBabyRecord, readHouseRecord, readKeptBaby, readMeetings, uniqueImportIdentity}
   from "./storage.mjs";
 
@@ -639,6 +639,14 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   function afterAbsence(fields, savedTime) {
     if (!fields || !longAbsence(savedTime, fields.savedTime)) return null;
     rested = true;
+    let preventIllness = false;
+    let preventDrift = false;
+    try {
+      preventIllness = storage?.getItem?.(BABYZ_PREVENT_OFFLINE_ILLNESS_KEY) === "true";
+      preventDrift = storage?.getItem?.(BABYZ_PREVENT_OFFLINE_DRIFT_KEY) === "true";
+    } catch {
+      // Fall back to original offline rules when storage is inaccessible.
+    }
     // LoadBabyBiorhythms draws the countdown before the illness checks (0x58c5dc–0x58c657).
     // A dirty diaper replaces it afterwards through SetDiaperStatus (0x58cbd5, 0x590bdc).
     if (adoptionId || imported || savedCare?.diaperClock) {
@@ -648,9 +656,21 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     const before = illness ?? {sick: false, spots: null};
     const result = restedIllness(fields, before, diaper === 1, random);
     if (restedClock && diaper === 1) restedClock = {countdown: (30 + (random() >> 2) % 61) * 840, time: savedTime};
+    if (preventIllness) {
+      if (fields.brains[5] === 0) {
+        delete result.changes.illness;
+        result.illness.sick = before.sick;
+      }
+      delete result.changes.chickenPox;
+    }
     illness = result.illness;
     if (kept && illness.sick !== before.sick) keepIllness(illness);
-    return {...result.changes, energy: 100};
+    const changes = {...result.changes, energy: 100};
+    if (preventDrift) {
+      delete changes.energy;
+      delete changes.fullness;
+    }
+    return changes;
   }
   const babyLabel = () => adoptionName ?? readBabySaveParts(baby.save).name;
   const keptLine = () => babyLabel() + " is kept in this browser, in the " + (cribRoom ?? room) + "." +
@@ -2296,6 +2316,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       const notice = flushForDownload();
       const result = await exportBabyzBackup({storage, photos, textures, liveVisits, houseFirst: chooser.dataset?.houseFirst});
       download(result.file);
+      const EventCtor = doc?.defaultView?.Event ?? Event;
+      doc?.dispatchEvent?.(new EventCtor("babyz-backup-downloaded"));
       const left = result.leftOut === 1 ? " 1 kept baby cannot be read and was left out." :
         result.leftOut ? ` ${result.leftOut} kept babies cannot be read and were left out.` : "";
       show("The download has started. " + (adoptionId && !naming ? "Keep the prepared house with the backup." :

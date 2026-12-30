@@ -102,25 +102,49 @@ def sound_options(house: bool) -> str:
 <label class="house-check"><input id="babyz-front-sounds" type="checkbox"> Play Sound Effects Only if Front Window</label>"""
     if not house:
         return f'<details class="sound-options"><summary>Sound Options</summary>{sounds}</details>'
-    return f"""<dialog id="house-options" class="house-panel" aria-labelledby="house-options-title">
+    return """<dialog id="house-options" class="house-panel" aria-labelledby="house-options-title">
 <h2 id="house-options-title">General Options</h2>
 <form method="dialog" id="house-options-form">
-<label class="house-check"><input id="house-tips" type="checkbox" checked> Show On-screen Tips</label>
-<fieldset><legend>Sounds</legend>{sounds}</fieldset>
+<div class="house-options-columns">
+<div class="house-options-column">
+<fieldset id="house-options-gameplay"><legend>Gameplay</legend>
+<div id="house-options-speed"></div>
+<label class="house-check"><input id="house-name-tags" type="checkbox"> Draw Name Tags On Babyz</label>
+<label class="house-check"><input id="house-bubbles-off" type="checkbox"> Turn Off Bubbles</label>
+</fieldset>
+<fieldset id="house-options-help-group"><legend>Help</legend>
+<label class="house-check"><input id="house-tips" type="checkbox" checked> Show On-Screen Tips</label>
+<label class="house-check" id="house-voice-feedback-row"><input id="house-voice-feedback" type="checkbox"> Show Voice Command Feedback</label>
+</fieldset>
+<fieldset id="house-options-camera-group"><legend>Camera</legend>
 <div id="house-options-camera"></div>
+</fieldset>
+</div>
+<div class="house-options-column">
+<fieldset id="house-options-display"><legend>Display</legend>
+<label class="house-check"><input id="house-options-original-size" type="checkbox"> Original Room Size</label>
+<label class="house-check"><input id="house-fps-overlay" type="checkbox"> Show FPS / TPS Overlay</label>
+</fieldset>
+<fieldset id="house-options-intro"><legend>Intro</legend>
+<label class="house-check"><input id="house-skip-intro" type="checkbox"> Skip The Intro</label>
+</fieldset>
+<fieldset id="house-options-backups"><legend>Backups</legend>
+<label class="house-check"><input id="house-backup-reminders" type="checkbox" checked> Backup Reminders</label>
+</fieldset>
+<fieldset id="house-options-chest-group"><legend>Choose A ToyChest</legend>
 <div id="house-options-chest"></div>
-<label class="house-check"><input id="house-bubbles-off" type="checkbox"> Turn off bubbles</label>
+</fieldset>
+</div>
+</div>
 <footer class="house-dialog-footer"><button type="submit">OK</button>
 <button type="button" id="house-options-cancel">Cancel</button>
 <button type="button" id="house-options-help-toggle" aria-expanded="false" aria-controls="house-options-help-note">Help</button></footer>
 <div id="house-options-help-note" class="house-help-note" hidden>
-<p>Turn off tips to hide the rotating messages. Point at a button to see its name.</p>
-<p>Babyz Sounds On controls all sound. Play Area Sounds controls background noises in the rooms.
-The front window option quiets effects while you use another window. Music keeps playing.</p>
+<p>Game Speed slows, speeds up or pauses the house for this session. Draw Name Tags On Babyz shows each baby's name above its head. Turn Off Bubbles stops new bubbles from the Bubble Machine, bathtub and bubble suit.</p>
+<p>Turn off tips to hide the rotating messages. Show Voice Command Feedback displays the words the speech engine heard at the top of the room. Sound levels live in Options &gt; Sound Options.</p>
 <p>Auto Save Photos puts each picture in the Picture Gallery without asking.</p>
-<p>If a smaller ToyChest is full, extra toys stay in the room.</p>
-<p>Turn off bubbles stops new bubbles from the Bubble Machine, bathtub and bubble suit.
-Bubbles already in the room can still pop.</p></div></form></dialog>"""
+<p>Original Room Size shows each room at its native pixels. Show FPS / TPS Overlay adds a live frame and update rate readout to the menu bar.</p>
+<p>Skip The Intro opens straight into the house on launch; you can still open Welcome from the Help menu. Backup Reminders periodically offers a one-click household ZIP download. If a smaller ToyChest is full, extra toys stay in the room.</p></div></form></dialog>"""
 
 
 def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...] = (),
@@ -2544,8 +2568,8 @@ nurseryToys.addEventListener("babyz-rattle-shake", () => {
 <script>
 {play_foley("Nursery")}
 const heldSounds = JSON.parse(document.getElementById("held-audio").textContent);
-document.addEventListener("babyz-held-cue-24", event => playFoley(heldSounds, event.detail.group, event.detail.slot));
-document.addEventListener("babyz-held-scuffle", event => playFoley(heldSounds.scuffle ?? {{}}, event.detail));
+document.addEventListener("babyz-held-cue-24", event => playFoley(heldSounds, event.detail.group, event.detail.slot, "pets"));
+document.addEventListener("babyz-held-scuffle", event => playFoley(heldSounds.scuffle ?? {{}}, event.detail, undefined, "pets"));
 {lines}
 </script>{scripts}"""
     modules = ROOM_MODULES if play_nursery else (SPEECH_MODULE,) if pose_view else ()

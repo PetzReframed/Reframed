@@ -12,6 +12,8 @@ export function bindKitchenSink(doc, clock = globalThis) {
   const frames = name => Array.from(svg.querySelectorAll(`[data-water-frame="${name}"]`));
   const start = frames("Water_Start"), flow = frames("Water_State1");
   const stop = [...frames("Water_Stop"), ...frames("Water_Dripping"), ...frames("Water_Fix")];
+  const stopWithoutDrip = [...frames("Water_Stop"), ...frames("Water_Fix")];
+  const dripDisabled = () => doc?.documentElement?.dataset?.babyzDisableFaucetDrip === "true";
   const queue = [];
   let shown = null, running = false, now = 0, flowAt = -1, dripAt = -1, timer = null, loop = null;
 
@@ -48,12 +50,13 @@ export function bindKitchenSink(doc, clock = globalThis) {
         flowAt = now + 2;
         dripAt = -1;
       } else {
-        queue.push(...stop);
+        const noDrip = dripDisabled();
+        queue.push(...(noDrip ? stopWithoutDrip : stop));
         clock.playFoley(sounds, "off", undefined, "area");
         loop?.pause();
         loop = null;
         flowAt = -1;
-        dripAt = now + 13;
+        dripAt = noDrip ? -1 : now + 13;
       }
     }
     // The loop starts once the chosen update has passed. The drop sounds on its chosen update (0x4794-0x4921).
@@ -61,6 +64,7 @@ export function bindKitchenSink(doc, clock = globalThis) {
       startFlow();
       flowAt = -1;
     }
+    if (dripAt !== -1 && dripDisabled()) dripAt = -1;
     if (now === dripAt) {
       clock.playFoley(sounds, "drip", undefined, "area");
       dripAt = -1;
@@ -129,4 +133,4 @@ export function bindKitchenSink(doc, clock = globalThis) {
   }
 }
 
-if (typeof document !== "undefined") bindKitchenSink(document);
+if (typeof document !== "undefined") bindKitchenSink(document, document.babyzSimClock ?? globalThis);
