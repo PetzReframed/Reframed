@@ -35,32 +35,36 @@ async function create({buffer,roots,pictureSlots,assetBase='/api/native-applicat
  return worldInstance.getState();
 }
 
-const commands={
- create,
- spawnRabbit:options=>worldInstance.spawnRabbit(options),
- despawnRabbit:()=>worldInstance.despawnRabbit(),
- callRabbit:point=>worldInstance.callRabbit(point),
- pointer:event=>worldInstance.pointer(event),
- releasePointerCapture:()=>worldInstance.releasePointerCapture(),
- syncProxies:snapshot=>worldInstance.syncProxies(snapshot),
- setMuted:value=>worldInstance.setMuted(value),
- close:async()=>{
-  if(!worldInstance)return true;
-  const target=worldInstance;
-  worldInstance=null;
-  await target.close();
-  return true;
- },
-};
+async function runCommand(name,args){
+ const a=Array.isArray(args)?args:[];
+ switch(name){
+  case 'create':return create(a[0]??{});
+  case 'spawnRabbit':return worldInstance.spawnRabbit(a[0]);
+  case 'despawnRabbit':return worldInstance.despawnRabbit();
+  case 'callRabbit':return worldInstance.callRabbit(a[0]);
+  case 'pointer':return worldInstance.pointer(a[0]);
+  case 'releasePointerCapture':return worldInstance.releasePointerCapture();
+  case 'syncProxies':return worldInstance.syncProxies(a[0]);
+  case 'setMuted':return worldInstance.setMuted(a[0]);
+  case 'close':{
+   if(!worldInstance)return true;
+   const target=worldInstance;
+   worldInstance=null;
+   await target.close();
+   return true;
+  }
+  default:
+   throw Error(`Unknown Babyz rabbit worker command: ${String(name)}`);
+ }
+}
 
 self.onmessage=event=>{
  const data=event.data;
  if(data?.k!=='command')return;
- const {i,name,args=[]}=data;
- Promise.resolve()
-  .then(()=>commands[name](...args))
-  .then(
-   value=>post({k:'result',i,v:value}),
-   error=>post({k:'result',i,e:serializeError(error)}),
-  );
+ const {i,name,args}=data;
+ runCommand(name,args).then(
+  value=>post({k:'result',i,v:value}),
+  error=>post({k:'result',i,e:serializeError(error)}),
+ );
 };
+
