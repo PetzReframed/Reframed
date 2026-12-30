@@ -112,6 +112,12 @@ function makeTopDownSkinBmpBuffer(rgba) {
 
 export {makeBottomUpSkinBmpBuffer};
 
+let sharedFallbackSkin = null;
+function getSharedFallbackSkin() {
+  sharedFallbackSkin ??= parseCaseSkinRgba(makeFallbackSkinRgba(), "Default.bmp");
+  return sharedFallbackSkin;
+}
+
 function makeFallbackSkinRgba() {
   const rgba = new Uint8ClampedArray(800 * 600 * 4);
   for (let i = 3; i < rgba.length; i += 4) rgba[i] = 255;
@@ -340,23 +346,35 @@ export function bindPetzCase(doc, {
     cat: scaleMenuImageBlackOnWhite(speciesMask16ToImage(BUNNY16), 13, 13),
   };
   let runawayBitmap = null;
-  for (const [key, src] of Object.entries(bundle.menuIcons ?? {})) {
-    loadImage(src, img => {
-      if (key === "runaway") {
-        runawayBitmap = extractImagePixels(img, 115, 100);
-      } else {
-        const raw = extractImagePixels(img, 16, 16);
-        if (raw) speciesIcons[key] = scaleMenuImageBlackOnWhite(raw, 13, 13);
-      }
-    });
-  }
 
-  // Skin state & cache.
-  const fallbackSkin = parseCaseSkinRgba(makeFallbackSkinRgba(), "Default.bmp");
+  // Skin state & cache (populated lazily when the Carrying Case is enabled so default Babyz chest startup stays instant).
   const parsedSkins = new Map();
   let currentSkinId = readSelectedCaseSkin(activeStorage);
-  let activeSkin = fallbackSkin;
+  let activeSkin = null;
   let skinRequestSeq = 0;
+  let caseAssetsRequested = false;
+
+  function ensureActiveSkin() {
+    activeSkin ??= getSharedFallbackSkin();
+    return activeSkin;
+  }
+
+  function ensureCaseAssetsLoaded() {
+    ensureActiveSkin();
+    if (caseAssetsRequested) return;
+    caseAssetsRequested = true;
+    for (const [key, src] of Object.entries(bundle.menuIcons ?? {})) {
+      loadImage(src, img => {
+        if (key === "runaway") {
+          runawayBitmap = extractImagePixels(img, 115, 100);
+        } else {
+          const raw = extractImagePixels(img, 16, 16);
+          if (raw) speciesIcons[key] = scaleMenuImageBlackOnWhite(raw, 13, 13);
+        }
+      });
+    }
+    void applySelectedSkin(currentSkinId);
+  }
 
   async function applySelectedSkin(nextId) {
     const normalized = normalizeSelectedCaseSkin(nextId);
@@ -386,7 +404,7 @@ export function bindPetzCase(doc, {
     }
     const bundled = (bundle.skins ?? []).find(s => s.id.toLowerCase() === normalized.toLowerCase()) ?? bundle.skins?.[0];
     if (!bundled?.src) {
-      activeSkin = fallbackSkin;
+      activeSkin = getSharedFallbackSkin();
       scheduleDraw();
       return;
     }
@@ -629,8 +647,9 @@ export function bindPetzCase(doc, {
   }
 
   function bodyFrame(targetSize = size) {
-    return activeSkin.sequences.get(bodySequenceName(targetSize))?.[0] ??
-      fallbackSkin.sequences.get(bodySequenceName(targetSize))[0];
+    const skin = ensureActiveSkin();
+    return skin.sequences.get(bodySequenceName(targetSize))?.[0] ??
+      getSharedFallbackSkin().sequences.get(bodySequenceName(targetSize))[0];
   }
 
   function clampPosition(nx, ny, targetSize = size) {
@@ -705,6 +724,7 @@ export function bindPetzCase(doc, {
   }
 
   function computeLayout() {
+    ensureActiveSkin();
     const body = bodyFrame(size);
     const bounds = {left: x, top: y, right: x + body.width, bottom: y + body.height, width: body.width, height: body.height};
     const opening = activeSkin.toolbarOpenings[size];
@@ -927,9 +947,13 @@ export function bindPetzCase(doc, {
   }
 
   function paintCase() {
+    if (!enabled) {
+      syncScenePlacement(null);
+      return;
+    }
+    ensureCaseAssetsLoaded();
     const layout = computeLayout();
     syncScenePlacement(layout);
-    if (!enabled) return;
 
     const {surface, bounds, body, buttons, arrowUp, arrowDown, gridRect, cells, entries, sliderRect, searchBtnRect, menuBtnRect} = layout;
     const W = surface.width, H = surface.height;
@@ -2012,6 +2036,7 @@ export function bindPetzCase(doc, {
 
   // Enable / disable transitions between Babyz ToyChests (Chest/Frog/Hippo) and Petz Carrying Case.
   function activatePetzCase(initialSync = false) {
+    ensureCaseAssetsLoaded();
     const bridge = chestSvg.babyzToyChest;
     const suspended = bridge ? bridge.suspend() : {center: null, items: []};
     enabled = true;
@@ -2055,7 +2080,7 @@ export function bindPetzCase(doc, {
       activeStorage?.setItem(BABYZ_PETZ_CASE_ENABLED_KEY, "false");
     } catch {}
     if (isToolbarHidden()) toggleMenuBar(true);
-    syncScenePlacement(computeLayout());
+    syncScenePlacement(null);
     chestSvg.babyzToyChest?.resume(items, center, chosenChestName);
   }
 
@@ -2127,7 +2152,10 @@ export function bindPetzCase(doc, {
       const wantDoorLocked = Boolean(doorLockedCheckbox?.checked);
 
       if (wantSkin !== currentSkinId) {
-        void applySelectedSkin(wantSkin);
+        currentSkinId = wantSkin;
+        if (wantEnabled || caseAssetsRequested) {
+          void applySelectedSkin(wantSkin);
+        }
       }
       if (wantEnabled && !enabled) {
         activatePetzCase(false);
@@ -2142,8 +2170,13 @@ export function bindPetzCase(doc, {
   doc.addEventListener("babyz-case-skin-changed", () => {
     const next = readSelectedCaseSkin(activeStorage);
     parsedSkins.delete(next);
-    void applySelectedSkin(next);
-    void refreshSkinSelectOptions(next);
+    currentSkinId = next;
+    if (enabled || caseAssetsRequested) {
+      void applySelectedSkin(next);
+    }
+    if (optionsForm?.closest?.("dialog")?.open) {
+      void refreshSkinSelectOptions(next);
+    }
   });
   doc.addEventListener("babyz-case-colors-changed", () => {
     const reloaded = createBabyzCaseButtonColors(activeStorage);
@@ -2258,19 +2291,25 @@ export function bindPetzCase(doc, {
     });
     refreshBtn?.addEventListener("click", () => syncToyCaseDialog(true));
     toyCaseDialog.addEventListener("babyz-dialog-open", () => syncToyCaseDialog(true));
-    syncToyCaseDialog(true);
+    syncToyCaseDialog(false);
   }
 
-  // Initial startup activation.
-  void applySelectedSkin(currentSkinId);
-  void refreshSkinSelectOptions(currentSkinId);
+  // Initial startup activation: keep disabled-mode startup zero-cost (no 800x600 skin parse or IDB open).
+  if (enabledCheckbox) enabledCheckbox.checked = enabled;
+  if (doorLockedCheckbox) doorLockedCheckbox.checked = doorLocked;
+  if (skinSelect) {
+    const match = Array.from(skinSelect.options ?? []).find(
+      opt => opt.value.toLowerCase() === currentSkinId.toLowerCase(),
+    );
+    if (match) skinSelect.value = match.value;
+  }
+  syncGeneralOptionsDraftUi();
   if (enabled) {
     activatePetzCase(true);
     for (const toy of doc.querySelectorAll("[data-chest-slot]")) {
       toy.dispatchEvent(new Event("babyz-chest-sync"));
     }
   }
-  syncGeneralOptionsControls();
 
   return {
     get enabled() {

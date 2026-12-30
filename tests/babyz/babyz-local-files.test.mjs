@@ -1378,11 +1378,18 @@ test("Skinz keeps 800x600 24-bit bitmaps and converts PNGs, ticks the active ski
     const skinBmpB = bitmapFile({width: 800, height: 600, bits: 24, colours: 0, seed: 7});
     const skinPngB = encodePhotoPng(skinBmpB.subarray(14));
     const defaultPng = encodePhotoPng(skinBmpA.subarray(14));
+    doc.baseURI = "https://reframed.example/babyz/";
+    doc.defaultView.fetch = async url => {
+      if (url === "https://reframed.example/babyz/assets/travel-skin.png") {
+        return {ok: true, arrayBuffer: async () => skinPngB.buffer.slice(skinPngB.byteOffset, skinPngB.byteOffset + skinPngB.byteLength)};
+      }
+      return {ok: false, status: 404};
+    };
     add("babyz-petz-case", "script").textContent = JSON.stringify({
       skins: [
         {id: "Default", name: "Default.bmp", label: "Default", src: "data:image/png;base64," + Buffer.from(defaultPng).toString("base64")},
         {id: "Mythos Case", name: "Mythos Case.bmp", label: "Mythos Case", src: "data:image/png;base64," + Buffer.from(defaultPng).toString("base64")},
-        {id: "Travel", name: "Travel.bmp", label: "Travel", src: "data:image/png;base64," + Buffer.from(defaultPng).toString("base64")},
+        {id: "Travel", name: "Travel.bmp", label: "Travel", src: "./assets/travel-skin.png"},
       ],
     });
     const storage = memoryStorage(), indexedDB = browserDatabases(), downloads = [];
@@ -1415,6 +1422,12 @@ test("Skinz keeps 800x600 24-bit bitmaps and converts PNGs, ticks the active ski
     view.button("Download").click();
     await localFilesIdle(view);
     assert.equal(downloads.at(-1).name, "Default.bmp");
+    assert.equal((await downloads.at(-1).arrayBuffer()).byteLength, 54 + 800 * 600 * 3);
+
+    view.row("Travel.bmp").click();
+    view.button("Download").click();
+    await localFilesIdle(view);
+    assert.equal(downloads.at(-1).name, "Travel.bmp");
     assert.equal((await downloads.at(-1).arrayBuffer()).byteLength, 54 + 800 * 600 * 3);
 
     // Go back up to Skinz root and upload a 24-bit 800x600 BMP, an 800x600 PNG, and an invalid small BMP.

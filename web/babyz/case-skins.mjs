@@ -79,7 +79,10 @@ export function makeBottomUpSkinBmpBuffer(rgba) {
   return bytes;
 }
 
-export async function readBundledCaseSkinBmp(doc, skinId, {load = loadShared} = {}) {
+export async function readBundledCaseSkinBmp(doc, skinId, {
+  load = loadShared,
+  fetch = doc?.defaultView?.fetch ?? globalThis.fetch,
+} = {}) {
   const bundleEl = doc?.getElementById?.("babyz-petz-case");
   if (!bundleEl?.textContent) {
     throw new BabyzFileError("bundled-skin", "Start the house to download a built-in Case skin.");
@@ -96,13 +99,31 @@ export async function readBundledCaseSkinBmp(doc, skinId, {load = loadShared} = 
   } catch {
     src = null;
   }
-  const prefix = "data:image/png;base64,";
-  if (typeof src !== "string" || !src.startsWith(prefix)) {
+  if (typeof src !== "string" || !src) {
     throw new BabyzFileError("bundled-skin", "That built-in Case skin is not available on this page.");
   }
-  const binary = atob(src.slice(prefix.length));
-  const pngBytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) pngBytes[i] = binary.charCodeAt(i);
+  const prefix = "data:image/png;base64,";
+  let pngBytes;
+  if (src.startsWith(prefix)) {
+    const binary = atob(src.slice(prefix.length));
+    pngBytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) pngBytes[i] = binary.charCodeAt(i);
+  } else {
+    if (typeof fetch !== "function") {
+      throw new BabyzFileError("bundled-skin", "That built-in Case skin is not available on this page.");
+    }
+    const base = doc?.baseURI || doc?.location?.href || doc?.defaultView?.location?.href || "http://localhost/";
+    let response;
+    try {
+      response = await fetch(new URL(src, base).href);
+    } catch {
+      response = null;
+    }
+    if (!response?.ok) {
+      throw new BabyzFileError("bundled-skin", "That built-in Case skin could not be loaded.");
+    }
+    pngBytes = new Uint8Array(await response.arrayBuffer());
+  }
   const {browserPngToBmp} = await load("browser-picture-png.js");
   const bmpBytes = browserPngToBmp(pngBytes);
   checkSkinBitmap(bmpBytes);
