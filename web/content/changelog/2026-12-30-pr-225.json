@@ -1,0 +1,12 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "Babyz Reframed now organizes its menu bar, grouped General Options, and classic options windows to match Petz Reframed, adding Game Speed (Pause and 0.5x to 3x), Name Tags, FPS / TPS readout, Voice Command Feedback, Skip The Intro, Backup Reminders, a remappable M shortcut to hide or show the menu bar, and Help > Report a Bug..., Welcome..., About..., and Licence... dialogs."
+    },
+    {
+      "type": "add",
+      "message": "Babyz Reframed now includes 5-category Sound Options (Master, Babyz, Toys And Effects, Ambience, Music, and Interface volume sliders plus background mute), Behavior Options (per-goal toggles, game-started reaction switches, and offline illness and hunger/tiredness drift protection), Keybind Options (camera, menu bar, and Toy Car controls), a per-room Scene menu (butterflies, Back Yard bunny and outdoor noises, Kitchen leaking faucet and refrigerator hum, and bubbles), Online Options, and Debug Options."
+    }
+  ]
+}
