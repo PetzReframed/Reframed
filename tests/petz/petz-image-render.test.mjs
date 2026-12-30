@@ -10,7 +10,9 @@ import {
   IMAGE_LIMITS,
   ODDBALLZ_PLAYSCENES,
   PAIRED_PETZ_INTERACTIONS,
+  PETZ4_ENGINE_DELAY_CS,
   PETZ4_PLAYSCENES,
+  PETZ5_ENGINE_DELAY_CS,
   PETZ5_PLAYSCENES,
   STEP_ORDER_MODES,
   STEP_SPEED_VALUES,
@@ -18,10 +20,13 @@ import {
   assembleChainTimeline,
   buildFrameSchedule,
   degreesToTurn,
+  detectEngineVersionFromDelayCs,
   effectiveMaxGifFrames,
+  engineDelayCsForVersion,
   expandStepFrameIndices,
   filterShotsByCutFrames,
   formatCutFrameList,
+  formatDelaySummary,
   pairedInteractionsForSoloSpecies,
   pairedInteractionsForSpecies,
   parseCutFrameList,
@@ -2076,4 +2081,21 @@ test("toy-attachments classifies item-needing clips, resolves cross-game sockets
   assert.deepEqual(pixelAtModel(-8, 0), [0x11, 0xcc, 0x44, 255]);
   // At (0, -8): inside red chin ball 51 above the 6px-tall green bar, red chin ball 51 remains visible!
   assert.deepEqual(pixelAtModel(0, -8), [0xdd, 0x22, 0x22, 255]);
+});
+
+test("Petz 4 and Petz 5 engine speed helpers match Windows 95/98 and native 50 ms frame timing", () => {
+  assert.equal(PETZ5_ENGINE_DELAY_CS, 5);
+  assert.ok(Math.abs(PETZ4_ENGINE_DELAY_CS * 10 - 65536e3 / 1193182) < 1e-12);
+  assert.equal(engineDelayCsForVersion("4"), PETZ4_ENGINE_DELAY_CS);
+  assert.equal(engineDelayCsForVersion("petz4"), PETZ4_ENGINE_DELAY_CS);
+  assert.equal(engineDelayCsForVersion("5"), PETZ5_ENGINE_DELAY_CS);
+  assert.equal(engineDelayCsForVersion("petz5"), PETZ5_ENGINE_DELAY_CS);
+  assert.equal(engineDelayCsForVersion("custom"), null);
+  assert.equal(detectEngineVersionFromDelayCs(PETZ4_ENGINE_DELAY_CS), "4");
+  assert.equal(detectEngineVersionFromDelayCs(5.49), "4");
+  assert.equal(detectEngineVersionFromDelayCs(5), "5");
+  assert.equal(detectEngineVersionFromDelayCs(7), null);
+  assert.equal(formatDelaySummary(PETZ5_ENGINE_DELAY_CS), "20 fps (50 ms)");
+  assert.equal(formatDelaySummary(PETZ4_ENGINE_DELAY_CS), "18.2 fps (54.9 ms)");
+  assert.equal(formatDelaySummary(7), "14.3 fps (70 ms)");
 });

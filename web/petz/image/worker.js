@@ -688,7 +688,11 @@ self.onmessage = async ({ data }) => {
       const options = data.options ?? {};
       const { width, height, delay, scale, transparent } = options;
       const safeScale = Math.max(1, Math.min(4, Math.trunc(scale ?? 1)));
-      const safeDelay = Math.max(IMAGE_LIMITS.minDelay, Math.min(IMAGE_LIMITS.maxDelay, Math.trunc(delay ?? IMAGE_LIMITS.defaultDelay)));
+      const numDelay = Number(delay);
+      const safeDelay = Math.max(
+        IMAGE_LIMITS.minDelay,
+        Math.min(IMAGE_LIMITS.maxDelay, Number.isFinite(numDelay) ? numDelay : IMAGE_LIMITS.defaultDelay),
+      );
       const outW = width * safeScale;
       const outH = height * safeScale;
       if (outW > IMAGE_LIMITS.maxScaledSide || outH > IMAGE_LIMITS.maxScaledSide) {

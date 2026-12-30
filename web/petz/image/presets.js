@@ -32,6 +32,33 @@ export const IMAGE_LIMITS = Object.freeze({
 
 export const GIF_LIMITS = IMAGE_LIMITS;
 
+// Windows 95/98 16-bit USER timer tick (1193182 Hz / 65536 ≈ 54.9254 ms, 18.2 fps)
+// delivered for Petz 4's 50 ms SetTimer, versus Petz 5's 50 ms (20 fps) engine rate.
+export const PETZ4_ENGINE_DELAY_CS = 65536e2 / 1193182;
+export const PETZ5_ENGINE_DELAY_CS = 5;
+
+export function engineDelayCsForVersion(engine) {
+  const v = String(engine ?? "").trim().toLowerCase();
+  if (v === "4" || v === "petz4") return PETZ4_ENGINE_DELAY_CS;
+  if (v === "5" || v === "petz5") return PETZ5_ENGINE_DELAY_CS;
+  return null;
+}
+
+export function detectEngineVersionFromDelayCs(delayCs) {
+  const cs = Number(delayCs);
+  if (!Number.isFinite(cs)) return null;
+  if (Math.abs(cs - PETZ5_ENGINE_DELAY_CS) < 1e-4) return "5";
+  if (Math.abs(cs - PETZ4_ENGINE_DELAY_CS) < 0.05) return "4";
+  return null;
+}
+
+export function formatDelaySummary(delayCs) {
+  const cs = Number(delayCs);
+  const fps = Math.round((100 / cs) * 10) / 10;
+  const ms = Number.isInteger(cs) ? cs * 10 : Math.round(cs * 100) / 10;
+  return `${fps} fps (${ms} ms)`;
+}
+
 // Classic (1024 × 768) Petz 5 playscenes from the native application bundle.
 export const PETZ5_PLAYSCENES = Object.freeze([
   Object.freeze({ id: "family", label: "Family Room", variants: Object.freeze({ day: "FAMILYROOM", night: "FAMILYROOMN", rain: "FAMILYROOMR" }) }),
