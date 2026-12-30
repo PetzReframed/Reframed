@@ -714,7 +714,28 @@ export function houseAppearance(source, name, saved, seed) {
       form = {...form, balls};
     }
     const rawSource = appearances[RAW_POSE_SOURCE];
-    if (rawSource && (saved.moves || saved.project)) {
+    const geometry = projection?.geometry;
+    const fitsSavedFace = Boolean(
+      geometry &&
+      (!saved.moves || (
+        saved.moves.length <= 5 &&
+        saved.moves.every(row => geometry.indices.indexOf(row[0]) > 0 &&
+          row.slice(1, 4).every(value => Math.abs(value) <= 96) &&
+          (row.length === 4 || geometry.indices.includes(row[4])))
+      )) &&
+      (!saved.project || (
+        saved.project.length <= 2 &&
+        saved.project.every(([a, b]) => a >= 0 && a < form.balls.length && b >= 0 && b < form.balls.length) &&
+        (() => {
+          const baseRows = saved.project.filter(([, ball]) => ball < form.baseBallCount);
+          return baseRows.length === 1 &&
+            baseRows[0][0] === geometry.indices[0] &&
+            baseRows[0][1] === projection.ball &&
+            baseRows[0][2] >= 50 && baseRows[0][2] <= 150;
+        })()
+      )),
+    );
+    if (rawSource && (saved.moves || saved.project) && !fitsSavedFace) {
       const baseCount = form.baseBallCount, totalCount = form.balls.length;
       const validMoves = saved.moves?.every(([target, x, y, z, ref = target]) =>
         target >= 0 && target < baseCount && ref >= 0 && ref < baseCount &&
