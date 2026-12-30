@@ -1,0 +1,220 @@
+import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativeAreaHeadDeletion} from './native-area-head-deletion.js';
+import {createNativeAreaSurfaceMap,NATIVE_AREA_SURFACE_MAP_TABLE} from './native-area-surface-map.js';
+import {createNativePlaypenArea} from './native-playpen-area.js';
+import {createNativeRegionAdd} from './native-region-add.js';
+import {createNativeSceneMembership} from './native-scene-membership.js';
+import {createNativeSurfaceDestruction} from './native-surface-destruction.js';
+import {createNativeWorldRendererSurfaces} from './native-world-renderer-surfaces.js';
+import {drainTrialScene} from './browser-asset-trial-cleanup.js';
+
+// Build a native 32-byte SurfaceMap (4eaff0 layout) directly from Babyz Back Yard's
+// authored floor horizon and hex material rows so PetSprite uses 3D yard floor physics.
+export function createBabyzNativeSurfaceMap(world,{width=1024,height=768,cell=8,horizons=[],materials=[]}={}){
+ const cellSize=Math.max(1,Math.trunc(Number(cell)||8));
+ const columns=Math.max(1,horizons.length||Math.ceil(width/cellSize));
+ const rows=Math.max(1,materials.length||Math.ceil(height/cellSize));
+ const allocate=bytes=>{
+  const ptr=world.allocateNativePetConstruction(Math.max(1,bytes>>>0));
+  if(!ptr)throw Error('Could not allocate Babyz Back Yard SurfaceMap.');
+  nativeRuntimeMemoryFor(ptr).bytes(ptr).fill(0);
+  return ptr;
+ };
+ const raw=allocate(32),heap=nativeRuntimeMemoryFor(raw);
+ let pixels=null,horizonWords=null,lowestWords=null;
+ try{
+  pixels=allocate(columns*rows);
+  horizonWords=allocate(columns*4);
+  lowestWords=allocate(columns*4);
+  const pixelBytes=heap.bytes(pixels);
+  for(let r=0;r<rows;r++){
+   const line=typeof materials[r]==='string'?materials[r]:'';
+   const rowOffset=r*columns;
+   for(let c=0;c<columns;c++){
+    const parsed=c<line.length?Number.parseInt(line[c],16):0;
+    pixelBytes[rowOffset+c]=Number.isInteger(parsed)&&parsed>=0&&parsed<=15?parsed:0;
+   }
+  }
+  const fallbackHorizon=Math.trunc(height*0.42);
+  const hBytes=heap.bytes(horizonWords),lBytes=heap.bytes(lowestWords);
+  const hView=new DataView(hBytes.buffer,hBytes.byteOffset,hBytes.byteLength);
+  const lView=new DataView(lBytes.buffer,lBytes.byteOffset,lBytes.byteLength);
+  for(let c=0;c<columns;c++){
+   const value=Number.isFinite(horizons[c])?Math.max(0,Math.min(height-8,Math.trunc(horizons[c]))):fallbackHorizon;
+   hView.setInt32(c*4,value,true);
+   lView.setInt32(c*4,height,true);
+  }
+  const views=createNativeHeapRecordViews(heap,raw);
+  for(const offset of [0,8,24,28])views.pointers.add(offset);
+  const map=views.record(0,32);
+  map.field0=NATIVE_AREA_SURFACE_MAP_TABLE;
+  map.field4=-1;
+  map.field8=pixels;
+  map.fieldc=rows;
+  map.field10=columns;
+  map.field14=cellSize;
+  map.field18=horizonWords;
+  map.field1c=lowestWords;
+  return map;
+ }catch(error){
+  for(const ptr of [lowestWords,horizonWords,pixels,raw])if(ptr)world.freeNativePetConstruction(ptr);
+  throw error;
+ }
+}
+
+function populateYardRegions(world,area,{width=1024,height=768,cell=8,horizons=[],floorRects=null}={}){
+ const heap=nativeRuntimeMemoryFor(area);
+ if(!heap||!area.field668)return;
+ const add=createNativeRegionAdd(world).add;
+ const scratch=heap.registerStackStorage(new Uint8Array(16));
+ try{
+  const rect=createNativeHeapRecordViews(heap,scratch).record(0,16);
+  const regionAt=row=>{
+   const owner=heap.owner(area.field668);
+   const start=heap.bytes(area.field668).byteOffset-heap.bytes(owner).byteOffset+row*52;
+   const views=createNativeHeapRecordViews(heap,owner);
+   for(const p of [0,12,44])views.pointers.add(start+p);
+   return views.record(start,52);
+  };
+  const rects=[];
+  if(Array.isArray(floorRects)&&floorRects.length){
+   for(const box of floorRects)rects.push(box);
+  }else if(horizons.length){
+   const step=Math.max(1,Math.trunc(Number(cell)||8));
+   let startX=0,currentY=Math.max(0,Math.min(height-16,Math.trunc(horizons[0])));
+   for(let i=1;i<=horizons.length;i++){
+    const nextY=i<horizons.length?Math.max(0,Math.min(height-16,Math.trunc(horizons[i]))):-1;
+    if(i===horizons.length||Math.abs(nextY-currentY)>16){
+     const endX=Math.min(width,i*step);
+     if(endX>startX&&height>currentY+8)rects.push([startX,currentY,endX,height]);
+     startX=endX;
+     currentY=nextY;
+    }
+   }
+  }
+  if(!rects.length)rects.push([0,Math.trunc(height*0.42),width,height]);
+  // Populate diggable (0), grass (2), walkable floor (4) and play/rollable (8) regions.
+  for(const row of [0,2,4,8]){
+   for(const [l,t,r,b] of rects){
+    rect.field0=l|0;rect.field4=t|0;rect.field8=r|0;rect.fieldc=b|0;
+    add(regionAt(row),rect);
+   }
+  }
+ }finally{
+  heap.releaseStackStorage(scratch);
+ }
+}
+
+// Fill the private 24-bit stage backdrop with the Desktop transparency chroma key
+// RGB(1, 254, 3) -> BGR(3, 254, 1), cleared to alpha 0 by clearDesktopPixels.
+export function paintDesktopKeyBackdrop(heap,tile){
+ const pixels=heap.bytes(tile.field94);
+ const width=tile.field14|0,height=tile.field18|0,stride=tile.field1c|0;
+ for(let y=0;y<height;y++){
+  for(let i=y*stride,end=i+width*3;i<end;i+=3){
+   pixels[i]=3;pixels[i+1]=254;pixels[i+2]=1;
+  }
+ }
+}
+
+// Open a private, Case-free, chroma-keyed Back Yard Area inside an initialized
+// Petz 5 runtime, backed by Babyz Back Yard's floor SurfaceMap and bounds.
+export function openBabyzYardScene(context,geometry={}){
+ const {world,heap,manager,surface,stage,drive}=context;
+ const width=Math.max(320,Math.trunc(Number(geometry.width)||1024));
+ const height=Math.max(240,Math.trunc(Number(geometry.height)||768));
+ const home=manager.field4.fieldc,pending=manager.field14.fieldc;
+ const shell=world.getShlGlobals(),tip=heap.bytes(shell,0x3f1,1)[0];
+ const admission=shell.field370,mode=shell.field274,retiring=world.retiringDormantRoom;
+ const renderer=world.global668e30,backdrop=renderer.field4,brightness=renderer.fieldb8;
+ const membership=createNativeSceneMembership(world),cursor=world.global66a338;
+ const raw=world.allocateNativePetConstruction(0xaf4);
+ if(!raw)throw Error('Could not allocate Babyz Back Yard Area.');
+ heap.bytes(raw).fill(0);
+ let area=null,tile=null,surfaceMap=null,restoreStage=null,moved=false,closed=false;
+ try{area=createNativePlaypenArea(world).construct(raw);}
+ catch(error){world.freeNativePetConstruction(raw);throw error;}
+ const name=Uint8Array.from('Babyz Back Yard\0',c=>c.charCodeAt(0));
+ area.field32a.set(name);
+ area.field9.set(name);
+ area.flag8=1;
+ area.field10c=3;
+ area.field6a4=0;
+ area.field9c4=0;
+ area.flag9c9=0;
+ area.field9cc=0x3f800000;
+
+ function restore(){
+  surface?.setDesktopTransparency?.(false,shell.field540);
+  restoreStage?.();
+  world.assignWorldSceneReference(manager.field4,home);
+  world.assignWorldSceneReference(manager.field14,pending);
+  renderer.fieldb8=brightness;
+  shell.field370=admission;
+  shell.field274=mode;
+  heap.bytes(shell,0x3f1,1)[0]=tip;
+  renderer.field4=backdrop;
+  renderer.flag10=1;
+  if(tile)createNativeSurfaceDestruction(world).invoke(tile,tile.field0,0,1);
+  if(surfaceMap){
+   area.babyzSurfaceMap=null;
+   createNativeAreaSurfaceMap(world).destroy(surfaceMap,1);
+   surfaceMap=null;
+  }
+  const head=area.fieldae8;
+  try{createNativeAreaHeadDeletion(world).invoke(area,head,head.field0,8,1);}
+  finally{world.retiringDormantRoom=retiring;}
+  membership.collectOrdinals(manager);
+ }
+
+ try{
+  surfaceMap=createBabyzNativeSurfaceMap(world,{...geometry,width,height});
+  area.babyzSurfaceMap=surfaceMap;
+  populateYardRegions(world,area,{...geometry,width,height});
+  const tileRaw=world.allocateNativePetConstruction(0xac);
+  if(!tileRaw)throw Error('Could not allocate Babyz Back Yard backdrop.');
+  heap.bytes(tileRaw).fill(0);
+  const surfaces=createNativeWorldRendererSurfaces(world);
+  tile=surfaces.constructSurface(tileRaw);
+  surfaces.initializeSurface(tile,{field0:0,field4:0,field8:width,fieldc:height},24,0,1,0);
+  paintDesktopKeyBackdrop(heap,tile);
+  world.retiringDormantRoom=true;
+  world.nativeCaseSearch?.close();
+  world.nativeCaseMenuToggle?.close();
+  world.nativeCameraOptions?.endUpdate();
+  heap.bytes(shell,0x3f1,1)[0]=0;
+  shell.field370=0x7fffffff;
+  shell.field274=2;
+  world.assignWorldSceneReference(manager.field14,null);
+  world.assignWorldSceneReference(manager.field4,area);
+  membership.rebindEquivalentArea(cursor,area);
+  moved=true;
+  renderer.field4=tile;
+  renderer.fieldb8=0x3f800000;
+  renderer.flag10=1;
+  if(stage?.openTrial)restoreStage=stage.openTrial();
+  world.nativePlaypenResize=false;
+  surface?.setDesktopTransparency?.(true,shell.field540);
+  membership.collectOrdinals(manager);
+  return {
+   area,
+   surfaceMap,
+   repaintBackdrop(){
+    paintDesktopKeyBackdrop(heap,tile);
+    renderer.flag10=1;
+   },
+   async close(){
+    if(closed)return;
+    closed=true;
+    membership.rebindEquivalentArea(cursor,home);
+    try{await drainTrialScene({world,heap,drive},area);}
+    finally{restore();}
+   },
+  };
+ }catch(error){
+  if(moved)membership.rebindEquivalentArea(cursor,home);
+  restore();
+  throw error;
+ }
+}

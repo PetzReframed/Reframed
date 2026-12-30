@@ -13,7 +13,6 @@ from server.petz.textures import indexed_bitmap, png_image
 from server.petz.ui_assets import sprite_png
 from tools.babyz.back_yard import back_yard_scripts
 from tools.babyz.bathtub import bathtub_view
-from tools.babyz.bunny import bunny_view
 from tools.babyz.butterflies import butterfly_view
 from tools.babyz.changing_table import table_attribute
 from tools.babyz.closet import closet_scripts, closet_toys, door_closets, door_sounds, room_closets
@@ -68,8 +67,8 @@ BUBBLE_INSTRUCTIONS = " The bubble machine blows bubbles. Move the pointer over 
 # Once in a while a butterfly comes to the room's window (babyz/toys.md#the-flowers-and-the-butterflies).
 BUTTERFLY_INSTRUCTIONS = (" Once in a while a butterfly comes to the window and flutters outside it."
                           " Open the window to let it land on the sill. It may even fly inside.")
-BUNNY_INSTRUCTIONS = (" A bunny may hop into the yard. Move the pointer close to it or bring the baby or the watering "
-                      "can near it and it runs away.")
+BUNNY_INSTRUCTIONS = (" A rabbit visits the yard. Stroke it to pet it, right-drag or touch and hold to pick it up, "
+                      "roll a ball for it to chase, or offer it a snack or milk bottle.")
 YARD_BUTTERFLY_INSTRUCTIONS = " Once in a while a butterfly flies into the yard. It can land on a toy."
 # The Back Yard plays birds and its other outdoor recordings now and then (babyz/rooms.md#the-outdoor-recordings).
 YARD_INSTRUCTIONS = (" Now and then you hear birds and other sounds around the yard, such as a dog barking far "
@@ -276,11 +275,12 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     if any(layer["name"] == FIRE for layer in layers):
         fire_layer, fire_scripts = fireplace_view(module, colors, width, height, language)
         record_scripts += fire_scripts
-    # The Back Yard plays its outdoor recordings (babyz/rooms.md#the-outdoor-recordings).
+    # The Back Yard plays its outdoor recordings (babyz/rooms.md#the-outdoor-recordings) and hosts the visiting rabbit.
     bunny_layer = yard_scripts = ""
     if room == "Back Yard":
-        bunny_layer, bunny_data = bunny_view(game_dir, colors, width, height)
-        toy_data += bunny_data
+        if (game_dir / "Resource/Toyz/Bunny.toy").is_file():
+            bunny_layer = (f'<canvas id="yard-rabbit" class="nursery-prop" data-yard-rabbit '
+                           f'width="{width}" height="{height}" hidden></canvas>')
         yard_scripts = back_yard_scripts(module, language, bunny=bool(bunny_layer))
         record_scripts += yard_scripts
     # The other props and toys do not move, so they share one image above the backdrop.

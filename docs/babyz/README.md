@@ -38,7 +38,7 @@ Babyz Reframed desktop builds are available for Windows x64, universal macOS and
 - **Kitchen**: Open the refrigerator, freezer, microwave and cabinets, run the sink faucets, arrange the letter magnets, seat babies in the high chairs, feed them with a Milk Bottle or Spoon, and warm snacks in the microwave.
 - **Clothes Closet**: Dress babies from the clothes, socks, bottom and Misc closets, wash them in the bathtub, change dirty diapers at the changing table and diaper pail, and take the Thermometer, Medicine Bottle, Brush, Rag, Towel or Rubber Ducky from the medicine cabinet.
 - **Family Room**: Play the fifteen built-in records (or [your own MIDI songs](songs.md#adding-your-own-records)) on the Record Player, seat babies on the couch, light the fireplace and hang the Cuckoo Clock.
-- **Back Yard**: Ride the dinosaur slide, pour from the Watering Can, plant Tulip, Daisy and Rose seeds to grow flowers, and watch for visiting butterflies and the bunny.
+- **Back Yard**: Ride the dinosaur slide, pour from the Watering Can, plant Tulip, Daisy and Rose seeds to grow flowers, watch for visiting butterflies, and pet, carry, feed and play ball with the visiting Petz [rabbit](toys.md#the-bunny).
 - **Attic**: Sit or nap on the White and Blue Pillows, find extra frames, seeds and the bowl of flowers in the storage closet, and pack toys into the [travelling toy chest](rooms.md#the-travelling-toy-chest) (Frog, Hippo or red Chest) to carry them between rooms.
 - **Care and illness**: Babies grow hungry and tired during play, need clean diapers, can catch colds or chicken pox, and take doses from the Medicine Dropper when sick ([illness and medicine](illness.md)).
 

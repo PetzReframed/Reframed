@@ -1,16 +1,13 @@
-"""The Back Yard bunny's model, motion and scripts for web/babyz/bunny.mjs (babyz/toys.md#the-bunny)."""
+"""Inspect the original Back Yard bunny's model, motion and scripts for installation comparison tests (babyz/toys.md#the-bunny)."""
 
 from bisect import bisect_right
-import json
-from pathlib import Path
 
 from server.petz.assets import AssetError, PeFile, _key_ball_references, default_glue_ball, lnz_sections, numbers
-from server.petz.scp import ScpFile, command_table
+from server.petz.scp import ScpFile
 from tools.babyz.baby_model import live_frames, packed_form
 from tools.babyz.base_pose import animation_layout, decode_animation_group
 from tools.babyz.entry_animation import held_motion_prefix, metascripts
 from tools.babyz.pose_preview import appearance_eyes
-from tools.babyz.program import script_source
 
 # StateBunnyLocomote and StateBunnyWatching push 2, 42, 66, 67 and 69. The four metascripts, including 43 which
 # 66 plays, name the remaining actions. State 40 joins the other script states to the run in 189.
@@ -70,16 +67,3 @@ def bunny_form(module: PeFile, colors: list[str], actions: dict) -> dict:
         _, form["lidColors"] = appearance_eyes(sections, materials, colors)
     belly, = _key_ball_references({}, sections, len(sizes), (9,), "belly")
     return {**form, "name": "Bunny", "belly": belly, "glue": default_glue_ball(sections, {}, len(sizes)), **actions}
-
-
-def bunny_view(game_dir: Path, colors: list[str], width: int, height: int) -> tuple[str, str]:
-    """The scene's non-grabbable sprite and the converted data. An installation without the toy has no visits."""
-    if not (game_dir / "Resource/Toyz/Bunny.toy").is_file():
-        return "", ""
-    module = PeFile(game_dir / "Resource/BabyzRez.dll")
-    script = ScpFile(module.get("SCP", "BUNNY"), command_table(script_source(game_dir)))
-    form = bunny_form(module, colors, bunny_actions(script))
-    data = json.dumps(form, separators=(",", ":")).replace("<", "\\u003c")
-    view = (f'<svg class="nursery-prop" viewBox="0 0 {width} {height}" aria-hidden="true">'
-            '<g id="yard-bunny" display="none" data-moving=""></g></svg>')
-    return view, f'<script type="application/json" id="yard-bunny-model">{data}</script>'

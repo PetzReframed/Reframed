@@ -3818,6 +3818,13 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     }
     if (use) used(true, speed);
   }
+  if (ball) {
+    toy.addEventListener("babyz-ball-impulse", ({detail}) => {
+      if (away || pointer !== null || babyHolds() || supported() || floating ||
+          svg.getAttribute("display") === "none") return;
+      pushed(Number(detail?.vx) || 0, Number(detail?.vy) || 0, {use: false});
+    });
+  }
   // The baby's own pick-up, let-go and swat reach the toy as document events that name its id
   // (web/babyz/entry-playback.mjs, babyz/toys.md#playing-with-the-toy). A toy the baby holds follows the baby's hand
   // ball there, so its own motion stops until the baby lets go, which leaves it where it was held with no speed

@@ -907,6 +907,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                     return
             oddballz_file, oddballz_help = ODDBALLZ_BUNDLE.fullmatch(parsed.path), ODDBALLZ_HELP_PAGE.fullmatch(parsed.path)
             babyz_bundle_file = BABYZ_BUNDLE.fullmatch(parsed.path)
+            babyz_rabbit_api = parsed.path == '/api/babyz/rabbit-runtime.json'
             if (parsed.path == '/' or parsed.path in PETZ_REDIRECTS or parsed.path + '/' in (PETZ_PLAYER_PAGE, IMAGE_MAKER_PAGE)
                     or (chooser and parsed.path + '/' in (GAMES_PAGE, ODDBALLZ_PAGE))):
                 # A page's address typed without its last slash: its files are named relative to the folder, so go there.
@@ -917,7 +918,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                               GAMES_PAGE[:-1]: GAMES_PAGE, ODDBALLZ_PAGE[:-1]: ODDBALLZ_PAGE}.get(parsed.path, PETZ_PAGE)
                     self.send_page_redirect(308, target)
                 return
-            if babyz_bundle_file and not (chooser and babyz_on):
+            if (babyz_bundle_file or babyz_rabbit_api) and not (chooser and babyz_on):
                 self.send_json(404, {"error": "Not found"})
                 return
             if (parsed.path in CHOOSER_STATIC or oddballz_file or oddballz_help or parsed.path == ODDBALLZ_CHANGELOG) and not chooser:
@@ -935,7 +936,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                     r'|/api/rehoming/pets/[0-9a-f]{24}/preview', parsed.path)
                 static = STATIC.get(parsed.path)
                 filename = str(static[0]).replace('\\', '/') if static else ''
-                if (parsed.path.startswith('/api/') and not (public_api or oddballz_file or babyz_bundle_file) or parsed.path.startswith('/tests/')
+                if (parsed.path.startswith('/api/') and not (public_api or oddballz_file or babyz_bundle_file or babyz_rabbit_api) or parsed.path.startswith('/tests/')
                         or filename.startswith('../') or filename.endswith('.html') and parsed.path not in PUBLIC_PAGES):
                     self.send_json(404, {'error': 'Not found'})
                     return
@@ -950,6 +951,16 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                             self.send_file(target, kind)
                             return
                     self.send_json(404, {"error": "Not found"})
+                elif babyz_rabbit_api:
+                    if parsed.query:
+                        raise RequestError("Babyz rabbit runtime configuration does not accept query parameters")
+                    if (not babyz_routes
+                            or application_bundle_root is None
+                            or not (application_bundle_root / "manifest.json").is_file()
+                            or not (web_root / "petz" / "babyz-rabbit-engine.js").is_file()):
+                        self.send_json(404, {"error": "Not found"})
+                        return
+                    self.send_json(200, {"module": "/petz/babyz-rabbit-engine.js", "assets": "/api/native-application/"})
                 elif parsed.path == "/api/runtime-config":
                     self.send_json(200, runtime_config)
                 elif parsed.path == '/api/petz/backyard-ants/model.json':

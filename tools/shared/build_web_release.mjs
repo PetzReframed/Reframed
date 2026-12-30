@@ -21,6 +21,8 @@ const SHARED=new Set(['browser-file-archive-worker.js','browser-picture-keep-wor
 // leaves those out with the game chooser off); its page is written beside index.html as oddballz.html.
 const ODDBALLZ={oddballzApp:'oddballz-app.js',oddballzStyle:'oddballz-style.css'};
 const ODDBALLZ_SOURCES=['app.js','background-ticker-worker.js'];
+const BABYZ_RABBIT={babyzRabbit:'babyz-rabbit-engine.js'};
+const BABYZ_RABBIT_WORKERS=['babyz-rabbit-worker.js'];
 async function folders(webRoot){let split=true;try{await fs.access(path.join(webRoot,'petz'));}catch{split=false;}return Object.assign(name=>split?(SHARED.has(name)?'shared/':'petz/')+name:name,{fromPetz:name=>split&&SHARED.has(name)?['..','shared',name].join('/'):'./'+name});}
 // The JPEG XL codec (browser-picture-jxl.js looks for it in vendor/ beside itself): a release is one flat folder, so the
 // two WebAssembly files and the notices are copied beside the chunks and the module's paths are rewritten to match.
@@ -109,7 +111,9 @@ export async function buildWebRelease({webRoot=path.join(ROOT,'web'),outRoot=pat
  const virtualOut=path.join(webRoot,'__release_output__');
  // Preserving inferred function names injects property writes into per-tick factories.
  const compile=(entryPoints,prefix)=>esbuild.build({absWorkingDir:webRoot,entryPoints,outdir:virtualOut,write:false,bundle:true,splitting:true,format:'esm',platform:'browser',target:'es2022',entryNames:prefix+'[name]',chunkNames:prefix+'chunk-[hash]',metafile:true,sourcemap:'linked',sourcesContent:true,minifySyntax:true,minifyWhitespace:false,minifyIdentifiers:false,treeShaking:true,keepNames:false,external:['node:fs/promises'],plugins:[plugin],logLevel:'silent'});
- const result=await compile([...Object.values(ENTRIES).filter(n=>n.endsWith('.js')),...WORKERS].map(name=>'./'+sourceOf(name)),'');
+ const hasBabyzRabbit=posix(sourceOf(BABYZ_RABBIT.babyzRabbit)) in pins;
+ const petzEntries=[...Object.values(ENTRIES).filter(n=>n.endsWith('.js')),...WORKERS,...(hasBabyzRabbit?[BABYZ_RABBIT.babyzRabbit,...BABYZ_RABBIT_WORKERS]:[])];
+ const result=await compile(petzEntries.map(name=>'./'+sourceOf(name)),'');
  const oddballz='oddballz/app.js' in pins?await compile(ODDBALLZ_SOURCES.map(name=>'./oddballz/'+name),'oddballz-'):null;
  const outputs=new Map();
  for(const output of [...result.outputFiles,...(oddballz?.outputFiles??[])]){
@@ -134,7 +138,8 @@ export async function buildWebRelease({webRoot=path.join(ROOT,'web'),outRoot=pat
   const contentType=mime(name);if(!contentType||!/^[A-Za-z0-9_.-]+$/.test(name))throw Error('Invalid emitted asset: '+name);
   return{path:name,size:bytes.length,sha256:sha(bytes),contentType};
  });
- const manifest={format:'petz-web-release-v1',entries:oddballz?{...ENTRIES,...ODDBALLZ}:ENTRIES,files,source},manifestBytes=Buffer.from(json(manifest)),release=sha(manifestBytes);
+ const manifestEntries={...ENTRIES,...(hasBabyzRabbit?BABYZ_RABBIT:{}),...(oddballz?ODDBALLZ:{})};
+ const manifest={format:'petz-web-release-v1',entries:manifestEntries,files,source},manifestBytes=Buffer.from(json(manifest)),release=sha(manifestBytes);
  const destination=path.join(outRoot,'releases',release);await fs.mkdir(path.dirname(destination),{recursive:true});
  let existing=false;try{await fs.access(destination);existing=true;}catch(error){if(error.code!=='ENOENT')throw error;}
  if(existing){

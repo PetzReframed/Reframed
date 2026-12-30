@@ -59,6 +59,16 @@ export function createNativeAlpoEventSound(world,invokeVirtual){
  const scalar=(value,offset)=>{const heap=nativeRuntimeMemoryFor(value);if(heap){const b=heap.bytes(value);return new DataView(b.buffer,b.byteOffset,b.byteLength).getInt32(offset,true);}return value['field'+offset.toString(16)];};
  function areaVirtual(area,table,slot,point){
   if(world.invokeNativeAlpoEventSoundAreaVirtual!==undefined)return call('invokeNativeAlpoEventSoundAreaVirtual',area,table,slot,point);
+  if(isNativePlaypenAreaTable(table)&&area?.babyzSurfaceMap&&(slot===0xb4||slot===0xb8)){
+   const map=area.babyzSurfaceMap,first=call('getShlGlobals'),left=scalar(first,0x2ac),top=scalar(first,0x2b0),right=scalar(first,0x2b4),bottom=scalar(first,0x2b8);
+   let x=Math.min(Math.max(point.field0,left),right),y=Math.min(Math.max(point.field4,top),bottom);
+   if(x===right&&right>left)x=(x-1)|0;if(y===bottom&&bottom>top)y=(y-1)|0;
+   const size=scalar(map,0x14);if(size===0)throw Error('Native Alpo event sound division by zero.');
+   const heap=nativeRuntimeMemoryFor(map),material=surfaceMapMaterial(heap.bytes(heap.readPointer(map,8)),scalar(map,0x10),size,x,y);
+   if(slot===0xb4)return material;
+   const ground=[0,1,2,0,0,0,5,0,0,0,0,1,3,0,0,0][material]??0;
+   return ground===3?0:[1,2,4].includes(ground)?1:ground===5?2:3;
+  }
   if(slot===0xb8&&(table===NATIVE_AREA_TABLES.root||table===NATIVE_AREA_TABLES.crib||
      table===NATIVE_SPECIAL_AREA_TABLES.screenSaver||table===NATIVE_SPECIAL_AREA_TABLES.fullscreen||
      table===NATIVE_SPECIAL_AREA_TABLES.transitory||isNativePlaypenAreaTable(table)))return 3;

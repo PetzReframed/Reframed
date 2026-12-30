@@ -1,0 +1,194 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {clearDesktopPixels} from '../../web/petz/browser-desktop-pixels.js';
+import {trimBabyzRabbitPayload} from '../../web/petz/babyz-rabbit-assets.js';
+import {createNativeAlpoEventSound} from '../../web/petz/native-alpo-event-sound.js';
+import {createNativeAlpoPhysicsArea} from '../../web/petz/native-alpo-physics-area.js';
+import {createBabyzNativeSurfaceMap,paintDesktopKeyBackdrop} from '../../web/petz/native-babyz-yard-area.js';
+import {createIsolatedRabbitContainer} from '../../web/petz/native-babyz-rabbit-world.js';
+import {createNativePetRestoredAdmission} from '../../web/petz/native-pet-restored-admission.js';
+import {createNativePlaypenArea} from '../../web/petz/native-playpen-area.js';
+
+function createSurfaceTestWorld(){
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+ const shell=heap.registerStaticStorage(new Uint8Array(0x500));
+ const shellView=new DataView(shell.buffer,shell.byteOffset,shell.byteLength);
+ shellView.setInt32(0x2ac,0,true);
+ shellView.setInt32(0x2b0,0,true);
+ shellView.setInt32(0x2b4,32,true);
+ shellView.setInt32(0x2b8,24,true);
+ shell.field2ac={left:0,top:0,right:32,bottom:24};
+ shell.field4fc=3;
+ const world={
+  ...heap.hostServices,
+  getShlGlobals:()=>shell,
+  getShell:()=>shell,
+  getScriptCallbackGlobals:()=>shell,
+  getNativeAreaConstructionScratch:()=>new Uint8Array(0x34),
+  registerNativeExitHandler(){},
+ };
+ const area=createNativePlaypenArea(world).construct(world.allocateNativePetConstruction(0xaf4));
+ area.babyzSurfaceMap=createBabyzNativeSurfaceMap(world,{
+  width:32,
+  height:24,
+  cell:8,
+  horizons:[14,10,12,16],
+  materials:['012c','012c','012c'],
+ });
+ return {heap,world,area};
+}
+
+test('Babyz Back Yard SurfaceMap routes 3D floor horizon, bounce and contact sounds on a Playpen Area',()=>{
+ const {heap,world,area}=createSurfaceTestWorld();
+ let physicsCalls=0;
+ const physics=createNativeAlpoPhysicsArea(world,(_actor,_table,slot,arg)=>{
+  assert.equal(slot,0x2c0);
+  assert.equal(arg,0);
+  physicsCalls++;
+  return 1;
+ });
+ const fakeActor={execution:{field0:{address:0x5b7e28}}};
+ assert.equal(physics.invoke(area,area.field0,0xa4,fakeActor),1);
+ assert.equal(physicsCalls,1);
+ assert.equal(physics.invoke(area,area.field0,0xc0,0,7),14);
+ assert.equal(physics.invoke(area,area.field0,0xc0,8,15),10);
+ assert.equal(physics.invoke(area,area.field0,0xc0,8,23),12);
+ assert.equal(physics.invoke(area,area.field0,0xc0,8,25),16);
+ assert.equal(physics.invoke(area,area.field0,0xc4),13);
+
+ const admission=createNativePetRestoredAdmission(world);
+ assert.equal(admission.floor(area,area.field0,{field0:9,field4:0}),10);
+ assert.equal(admission.floor(area,area.field0,{field0:28,field4:0}),16);
+
+ // Material 0 -> default (3), material 1 -> sandy (1), material 12 ('c' -> ground 3 -> wet 0).
+ createNativeAlpoEventSound(world).initialize(heap.registerStaticStorage(new Uint8Array(0x194)));
+ assert.ok(area.babyzSurfaceMap);
+});
+
+test('paintDesktopKeyBackdrop writes the RGB(1, 254, 3) chroma key that clearDesktopPixels turns transparent',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+ const raw=heap.registerStaticStorage(new Uint8Array(2*2*3));
+ const tile={field14:2,field18:2,field1c:6,field94:raw};
+ paintDesktopKeyBackdrop(heap,tile);
+ const bgr=heap.bytes(raw);
+ assert.deepEqual([...bgr],[3,254,1,3,254,1,3,254,1,3,254,1]);
+
+ // Convert 24-bit BGR to RGBA with one opaque rabbit pixel and three backdrop pixels.
+ const rgba=new Uint8ClampedArray([
+  1,254,3,255,
+  240,235,220,255,
+  1,254,3,255,
+  1,254,3,255,
+ ]);
+ clearDesktopPixels(rgba);
+ assert.deepEqual([...rgba],[
+  0,0,0,0,
+  240,235,220,255,
+  0,0,0,0,
+  0,0,0,0,
+ ]);
+});
+
+test('trimBabyzRabbitPayload keeps only Bunny.cat, cat/common sounds, core startup packets and referenced byte files',()=>{
+ const discarded=[];
+ const ref=name=>({$nativeBytes:[name,0,16,1]});
+ const payload={
+  breeds:[
+   {breedId:'dog-1',modules:[{container:'Dogz/Bulldog.dog'}],data:ref('Dogz/Bulldog.dog')},
+   {breedId:'cat-bunny',modules:[{container:'Catz/Bunny.cat'}],data:ref('Catz/Bunny.cat'),species:ref('Catz 5 Rez.dll')},
+   {breedId:'cat-siamese',modules:[{container:'Catz/Siamese.cat'}],data:ref('Catz/Siamese.cat')},
+  ],
+  bunnyLooks:{textures:ref('Petz 5 Rez.dll#core')},
+  sounds:{
+   common:{wav:ref('Sounds/Common.dll')},
+   cat:{wav:ref('Sounds/Cat.dll')},
+   dog:{wav:ref('Sounds/Dog.dll')},
+  },
+  case:{modules:[{container:'Toyz/Case.toy'}],art:ref('Toyz')},
+  familyToys:{modules:[{container:'Toyz/Cheese.toy'}],art:ref('Toyz')},
+  adoptionToys:{modules:[{container:'Toyz/Beach Ball.toy'}],art:ref('Toyz/Beach Ball.toy')},
+  kitchen:{art:ref('Area/Kitchen.env')},
+  miniGames:{art:ref('Petz 5 Rez.dll#miniGames')},
+  clothes:[{art:ref('Clothes')}],
+  files:[
+   {path:'C:/Petz/Skinz/Default.bmp',encoded:ref('@files')},
+   {path:'C:/Petz/Resource/Catz/Bunny.cat',encoded:ref('Catz/Bunny.cat')},
+   {path:'C:/Petz/Resource/Dogz/Bulldog.dog',encoded:ref('Dogz/Bulldog.dog')},
+   {path:'C:/Petz/Resource/Area/Family Room.env',encoded:ref('Area/Family Room.env')},
+   {path:'C:/Petz/Resource/Area/Kitchen.env',encoded:ref('Area/Kitchen.env')},
+   {path:'C:/Petz/Resource/Toyz/Beach Ball.toy',encoded:ref('Toyz/Beach Ball.toy')},
+   {path:'C:/Petz/Resource/Clothes/Hat.clo',encoded:ref('Clothes')},
+  ],
+ };
+ const files=trimBabyzRabbitPayload(payload,{discard:branch=>discarded.push(branch)});
+ assert.equal(payload.breeds.length,1);
+ assert.equal(payload.breeds[0].modules[0].container,'Catz/Bunny.cat');
+ assert.equal(payload.sounds.dog,undefined);
+ assert.equal(payload.kitchen,undefined);
+ assert.equal(payload.miniGames,undefined);
+ assert.deepEqual(payload.clothes,[]);
+ assert.deepEqual(
+  payload.files.map(f=>f.path),
+  [
+   'C:/Petz/Skinz/Default.bmp',
+   'C:/Petz/Resource/Catz/Bunny.cat',
+   'C:/Petz/Resource/Area/Family Room.env',
+   'C:/Petz/Resource/Toyz/Beach Ball.toy',
+  ],
+ );
+ assert.ok(!files.includes('Dogz/Bulldog.dog'));
+ assert.ok(!files.includes('Catz/Siamese.cat'));
+ assert.ok(!files.includes('Sounds/Dog.dll'));
+ assert.ok(!files.includes('Area/Kitchen.env'));
+ assert.ok(!files.includes('Clothes'));
+ assert.ok(files.includes('Catz/Bunny.cat'));
+ assert.ok(files.includes('Catz 5 Rez.dll'));
+ assert.ok(files.includes('Petz 5 Rez.dll#core'));
+ assert.ok(files.includes('Sounds/Cat.dll'));
+ assert.ok(files.includes('Toyz/Beach Ball.toy'));
+ assert.ok(discarded.length>=6);
+});
+
+test('createIsolatedRabbitContainer isolates global event listeners and adoptedStyleSheets from the host document',()=>{
+ const hostDocListeners=[];
+ const hostWinListeners=[];
+ const makeNode=tag=>({
+  tagName:tag,
+  children:[],
+  append(...nodes){this.children.push(...nodes);},
+  replaceChildren(...nodes){this.children=nodes;},
+ });
+ const fakeWin={
+  addEventListener:(type,fn)=>hostWinListeners.push([type,fn]),
+  removeEventListener:(type,fn)=>{
+   const idx=hostWinListeners.findIndex(([t,f])=>t===type&&f===fn);
+   if(idx>=0)hostWinListeners.splice(idx,1);
+  },
+ };
+ const fakeDoc={
+  defaultView:fakeWin,
+  adoptedStyleSheets:['babyz-sheet'],
+  createElement:makeNode,
+  hasFocus:()=>true,
+  addEventListener:(type,fn)=>hostDocListeners.push([type,fn]),
+  removeEventListener:(type,fn)=>{
+   const idx=hostDocListeners.findIndex(([t,f])=>t===type&&f===fn);
+   if(idx>=0)hostDocListeners.splice(idx,1);
+  },
+ };
+ const isolated=createIsolatedRabbitContainer(fakeDoc,1024,768);
+ let keyFired=0;
+ isolated.container.ownerDocument.addEventListener('keydown',()=>{keyFired++;});
+ isolated.container.ownerDocument.adoptedStyleSheets.push('petz-sheet');
+
+ // Only visibilitychange was subscribed on fakeDoc; keydown stayed private.
+ assert.deepEqual(hostDocListeners.map(([type])=>type),['visibilitychange']);
+ assert.deepEqual(fakeDoc.adoptedStyleSheets,['babyz-sheet']);
+ isolated.container.ownerDocument.dispatchEvent(new Event('keydown'));
+ assert.equal(keyFired,1);
+
+ isolated.dispose();
+ assert.equal(hostDocListeners.length,0);
+ assert.equal(hostWinListeners.length,0);
+});

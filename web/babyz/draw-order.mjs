@@ -92,7 +92,8 @@ export function bindDrawOrder(doc, clock = globalThis) {
     // A single-baby page can still give just that baby's rectangle, offset and held toy.
     const detail = {};
     scene.dispatchEvent(new CustomEvent("babyz-draw-order", {detail}));
-    const sprites = new Map(), floating = [], inCrib = [], views = Array.from(scene.querySelectorAll(":scope > svg"));
+    const sprites = new Map(), floating = [], inCrib = [];
+    const views = Array.from(scene.querySelectorAll(":scope > svg, :scope > canvas[data-yard-rabbit]"));
     const babies = detail.babies ?? new Map();
     if (!detail.babies && detail.rect) babies.set(views.find(view => view.matches(".entry-centers")), detail);
     const held = new Set(Array.from(babies.values(), baby => baby.holds));
@@ -141,6 +142,15 @@ export function bindDrawOrder(doc, clock = globalThis) {
         const fall = offset ? 0 : Number(view.dataset.fall ?? 0);
         sprite = {view, rect, key: rect[3] + offset + fall, now: offset === HELD && offsets.get(view) !== HELD};
         offsets.set(view, offset);
+      } else if (view.matches("canvas[data-yard-rabbit]")) {
+        if (!view.hidden && view.dataset.hitRect) {
+          const rect = view.dataset.hitRect.split(",").map(Number);
+          const heldRabbit = scene.dataset.heldToy === view.id || Boolean(view.dataset.held);
+          const offset = heldRabbit ? HELD : 0;
+          const now = heldRabbit && offsets.get(view) !== HELD;
+          offsets.set(view, offset);
+          sprite = {view, rect, now, key: rect[3] + offset + (heldRabbit ? 0 : Number(view.dataset.fall ?? 0))};
+        }
       } else if (view.matches(".movable-toy, .nursery-prop") && toy?.id && !held.has(toy) &&
                [view, toy].every(node => node.getAttribute("display") !== "none")) {
         // FixZOrder uses GetLevitateRect for overlap and depth (0x5e6181, 0x5e621c). A block host draws

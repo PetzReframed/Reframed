@@ -1902,7 +1902,7 @@ svg[width="0"][height="0"] {{ position:absolute; width:0; height:0; overflow:hid
 .scene input[type=checkbox], .scene button {{ position:absolute; appearance:none; cursor:pointer; background:transparent; padding:0; border:0; margin:0 }}
 .scene :focus-visible {{ outline:3px solid #235adb; outline-offset:-3px; z-index:1 }}
 .scene :focus:not(:focus-visible) {{ outline:none }}
-.scene img[hidden] {{ display:none }}
+.scene img[hidden], .scene canvas[hidden] {{ display:none }}
 .scene canvas {{ position:absolute; pointer-events:none; image-rendering:pixelated }}
 .scene #babyz-chest, .scene .movable-toy {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
 .movable-toy image, .movable-toy [data-toy-frame] rect {{ pointer-events:all; cursor:grab }}

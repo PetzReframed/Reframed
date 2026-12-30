@@ -137,7 +137,7 @@ export function createNativeWorldFrameOutput(world) {
         if (capacity > vector.field8) reserve(vector, capacity);
         for (let i = 0; i < temporary.field4; i++) {
           const actor = at(temporary.field0, i);
-          if (hiddenWallDecoration(actor)) continue;
+          if (hiddenWallDecoration(actor) || actor?.babyzHiddenProxy === true) continue;
           const needed = (vector.field4 + 1) | 0;
           if (needed > vector.field8) reserve(vector, Math.max(needed, 1, (vector.field8 * 2) | 0));
           const index = vector.field4, destination = vector.field0;

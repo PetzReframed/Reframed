@@ -208,3 +208,54 @@ class PrepareDesktopTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'no Babyz house'):
                 prepare_desktop('all', root / 'web', root / 'missing-babyz', assets=root / 'assets-no-babyz')
             self.assertFalse((root / 'missing-babyz').exists())
+
+    def test_babyz_desktop_exports_trimmed_petz_rabbit_runtime_and_bundle(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+
+            def add_rabbit(manifest):
+                engine = b'import "./babyz-chunk.js"; new URL("./babyz-rabbit-worker.js", import.meta.url);'
+                chunk = b'export const ok = 1;'
+                worker = b'self.onmessage = () => {};'
+                for name, body in (('babyz-rabbit-engine.js', engine),
+                                   ('babyz-chunk.js', chunk),
+                                   ('babyz-rabbit-worker.js', worker)):
+                    manifest['files'].append({
+                        'path': name,
+                        'size': len(body),
+                        'sha256': hashlib.sha256(body).hexdigest(),
+                    })
+                manifest['entries']['babyzRabbit'] = 'babyz-rabbit-engine.js'
+
+            build, rel_dir, _ = make_image(root / 'web', oddballz=True, mutate=add_rabbit)
+            for name, body in (
+                ('babyz-rabbit-engine.js', b'import "./babyz-chunk.js"; new URL("./babyz-rabbit-worker.js", import.meta.url);'),
+                ('babyz-chunk.js', b'export const ok = 1;'),
+                ('babyz-rabbit-worker.js', b'self.onmessage = () => {};'),
+            ):
+                (rel_dir / name).write_bytes(body)
+
+            fixtures = test_runtime_assets.RuntimeAssetsTests()
+            fixtures.fixture(root / 'source')
+            fixtures.oddballz_fixture(root / 'oddballz')
+            house = root / 'babyz-build' / 'house'
+            make_stock_house(house, requires_bundle=True)
+            bundle = root / 'babyz-build' / 'bundle'
+            make_babyz_bundle(bundle)
+            export_runtime_assets(root / 'source', root / 'assets', root / 'oddballz',
+                                  babyz_house=house, babyz_bundle=bundle)
+
+            out = root / 'babyz-with-rabbit'
+            prepare_desktop('babyz', root / 'web', out, assets=root / 'assets')
+            self.assertTrue((out / 'releases' / build / 'babyz-rabbit-engine.js').is_file())
+            self.assertTrue((out / 'releases' / build / 'babyz-chunk.js').is_file())
+            self.assertTrue((out / 'releases' / build / 'babyz-rabbit-worker.js').is_file())
+            self.assertFalse((out / 'releases' / build / 'app.js').exists())
+            self.assertFalse((out / 'releases' / build / 'oddballz-app.js').exists())
+            self.assertTrue((out / 'api/native-application/manifest.json').is_file())
+            self.assertTrue((out / 'api/native-application/sizes.json').is_file())
+            rabbit_cfg = json.loads((out / 'api/babyz/rabbit-runtime.json').read_bytes())
+            self.assertEqual(rabbit_cfg, {
+                'module': f'/releases/{build}/babyz-rabbit-engine.js',
+                'assets': '/api/native-application/',
+            })

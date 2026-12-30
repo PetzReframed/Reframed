@@ -43,8 +43,14 @@ export function bindSoundOptions(doc, storage) {
     audio.addEventListener("ended", forget);
     audio.addEventListener("error", forget);
   });
+  const rabbitMuted = () => !on || (frontOnly && (!focused || Boolean(doc.hidden)));
+  const soundDetail = () => ({on, area: ambient, front: frontOnly, focused, hidden: Boolean(doc.hidden), muted: rabbitMuted()});
+  doc.addEventListener("babyz-sound-query", event => {
+    if (event.detail) Object.assign(event.detail, soundDetail());
+  });
   function refresh() {
     for (const [audio, group] of active) apply(audio, group);
+    doc.dispatchEvent(new CustomEvent("babyz-sound-state", {detail: soundDetail()}));
   }
   function save() {
     on = master.checked;
