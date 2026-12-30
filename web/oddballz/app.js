@@ -44,7 +44,7 @@ import {createBrowserNameTagLayer} from '../shared/browser-name-tags.js';
 import {oddballzEggLeftHit,oddballzOnCrate} from './egg.js';
 import {oddballzUnitEgg,oddballzUnits,oddballzUnitsOut,tellOddballzCreatures,ODDBALLZ_UNITS_DEFAULT,ODDBALLZ_UNITS_LIMIT} from './units.js';
 import {oddballzToysOutText} from './toy-copies.js';
-import {ODDBALLZ_CURSOR_RESOURCE} from './cursor.js';
+import {ODDBALLZ_CURSOR_RESOURCE,oddballzCursorIdle} from './cursor.js';
 import {loadOddballzShelfWaves,bindOddballzShelfWaves,createOddballzPlaypenWaveOutput,ODDBALLZ_SOUND_CHANNELS} from './shelf-sound.js';
 import {bindOddballzCameraNotice,bindOddballzPhotoPreview,oddballzPhotoOptions,oddballzPhotoPictures} from './photo-page.js';
 import {bindOddballzPopBoxJukebox} from './pop-box-jukebox.js';
@@ -790,6 +790,14 @@ export function encodeOddballzCursorPng(bytes){
  return out;
 }
 // A cursor resource as the page's cursor: decoded to RGBA PNG at the hotspot it records.
+export function oddballzDisplayedCursorId(playpen){
+ const hand=playpen?.world?.hand;
+ if(playpen?.world?.shell?.active&&hand&&hand.classCursor!==null&&hand.classCursor!==-99&&
+    oddballzCursorIdle(hand)&&hand.aim>=0&&hand.shown===hand.aim){
+  return ODDBALLZ_CURSOR_RESOURCE+hand.shown;
+ }
+ return playpen.cursor;
+}
 function createStageCursor(bytes,URL){
  const hx=bytes[10]|bytes[11]<<8,hy=bytes[12]|bytes[13]<<8;
  const png=encodeOddballzCursorPng(bytes);
@@ -1975,7 +1983,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
    publishStageValue('toys',oddballzToysOutText(w));
    publishStageValue('toySlots',w.shelf.contents?.offer?Array.from(w.shelf.contents.offer).join(''):'');
    publishStageValue('popBox',popBoxPanel?.box()?String(popBoxPanel.box().copy??0):'');
-   const id=playpen.cursor,displaced=mouseDisplaced?.()&&cursors.has(id);
+   const id=oddballzDisplayedCursorId(playpen),displaced=mouseDisplaced?.()&&cursors.has(id);
    if(id!==null&&canvas.dataset.cursor!==String(id))displayCursor(id);
    if(displaced&&styles.has(id))hand.draw(image,cursors.get(id),playpen.pointer,styles.get(id).style);
    if(nameTags.enabled)showNameTags();
