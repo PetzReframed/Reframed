@@ -1,0 +1,12 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "Babyz Reframed and Image Maker now load hexed .baby saves with custom hairstyles, wings and polygons, extended ball and face-move counts, centered blush and body markings, custom tile sizes, and 1/4/8/16/24/32-bit Windows .bmp textures with magenta transparency."
+    },
+    {
+      "type": "add",
+      "message": "Babyz Reframed File Manager now includes a Textures folder for custom .bmp textures (included in Back Up and Restore and shared automatically with Image Maker), and Babyz > Import Baby... lets you select a .baby save and its .bmp textures together to load and show them right away."
+    }
+  ]
+}
