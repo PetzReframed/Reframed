@@ -28,7 +28,8 @@ from tools.babyz.nursery_browser import (DRUM_SOUNDS, GROUND_SOUNDS, PIANO_SOUND
                                          RATTLE_SOUNDS, STAR_BALL_PICKUP, filmstrip_group, room_grounds,
                                          saved_toy_placements)
 from tools.babyz.nursery_inventory import NURSERY_MODULE
-from tools.babyz.nursery_preview import centering_offset, named_frame
+from tools.babyz.nursery_preview import ALL_DOLLS, DOLLS, centering_offset, named_frame
+from tools.babyz.restored_toys import RESTORED_DOLLS
 from tools.babyz.program import script_source
 from tools.babyz.room_browser import write_room_page
 from tools.babyz.room_inventory import coff_symbols, host_table, sound_paths
@@ -1622,8 +1623,8 @@ class RebuiltToyTests(unittest.TestCase):
                     html = page.read_text(encoding="utf-8")
                     tags = Tags(html).tags
                     models = json.loads(re.search(r'id="movable-dolls">(.*?)</script>', html)[1])["models"]
-                    shelf = {"Teddy Bear", "Panda Bear", "Brown Rag Doll", "Pink Rag Doll", "Clown Doll"}
-                    self.assertEqual(set(models), shelf if smaller else set(DOLLS))
+                    shelf = {"Teddy Bear", "Panda Bear", "Brown Rag Doll", "Pink Rag Doll", "Clown Doll"} | set(RESTORED_DOLLS)
+                    self.assertEqual(set(models), shelf if smaller else set(ALL_DOLLS))
                     dolls = {attrs["data-doll"]: attrs for _, attrs in tags if "data-doll" in attrs}
                     self.assertEqual(dolls.keys(), models.keys())
                     for name in shelf:
@@ -1707,7 +1708,9 @@ class RebuiltToyTests(unittest.TestCase):
                     left, top, right, bottom = PLAYROOM_RATTLE[smaller]
                     middle = (left + right) // 2, (top + bottom) // 2
                     self.assertEqual(group["transform"], f"translate({middle[0]} {middle[1]})")
-                    turns = [attrs for tag, attrs in tags if attrs.get("data-toy-frame") == "Turn"]
+                    rattle_start = html.index('id="playroom-rattle"')
+                    rattle_tags = Tags(html[rattle_start:html.index("</svg>", rattle_start)]).tags
+                    turns = [attrs for tag, attrs in rattle_tags if attrs.get("data-toy-frame") == "Turn"]
                     self.assertEqual(len(turns), 256)
                     shown, = [attrs for attrs in turns if "display" not in attrs]
                     x, y = middle[0] + int(shown["x"]), middle[1] + int(shown["y"])

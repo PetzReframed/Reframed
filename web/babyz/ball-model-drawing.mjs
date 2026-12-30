@@ -796,9 +796,12 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
           actorRotation: actor});
         if (!geometry) continue;
         const paintPal = paint.palette ?? ballPal;
+        const paintOutlinePal = paint.outlinePalette ?? paintPal;
         const painted = paint.texture === null ? null : sources[paint.texture];
         const surface = withoutClear(rasterNativeClippedCircle({parent, geometry, lookup: fur,
-          material: {color: paintPal[paint.fill], outlineColor: null, fuzz: paint.fuzz, outline: -1},
+          material: {color: paintPal[paint.fill],
+                     outlineColor: paint.outlineColor >= 0 ? paintOutlinePal[paint.outlineColor] : null,
+                     fuzz: paint.fuzz, outline: paint.outline ?? -1},
           source: painted, horizontal: turnH, vertical: turnV}), painted, clear);
         if (surface) put(surface, x, y);
       }

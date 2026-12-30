@@ -45,6 +45,7 @@ tests.babyz.test_installed_picture_books
 tests.babyz.test_installed_picture_frames
 tests.babyz.test_installed_pillows
 tests.babyz.test_installed_play_music
+tests.babyz.test_installed_restored_toys
 tests.babyz.test_installed_room_scenes
 tests.babyz.test_installed_rooms
 tests.babyz.test_installed_save_layout
