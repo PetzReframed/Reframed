@@ -7,6 +7,7 @@ import {bindClassicMenubar, hideMenu} from "./classic-menubar.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary, loadShared as defaultLoadShared} from "./photos.mjs";
 import {hydrateBabyLiveFormFromBundle} from "./raw-poses.mjs";
 import {babyzEntries} from "./storage.mjs";
+import {babyzTextureStore} from "./textures.mjs";
 
 export const AUTO_START_KEY = "babyz:auto-start";
 const NOTICE_KEY = "babyz:restore-notice";
@@ -99,6 +100,7 @@ function backupSummary(result) {
   if (result.babies) parts.push(result.babies === 1 ? "1 baby" : `${result.babies} babies`);
   if (result.settings) parts.push("rooms");
   if (result.photos) parts.push(result.photos === 1 ? "1 photo" : `${result.photos} photos`);
+  if (result.textures) parts.push(result.textures === 1 ? "1 texture" : `${result.textures} textures`);
   return parts.length ? `Backed up ${parts.join(", ")}.` : "Backed up Babyz.";
 }
 
@@ -107,6 +109,7 @@ function restoreSummary(counts) {
   if (counts.babies) parts.push(counts.babies === 1 ? "1 baby" : `${counts.babies} babies`);
   if (counts.settings) parts.push("rooms");
   if (counts.photos) parts.push(counts.photos === 1 ? "1 photo" : `${counts.photos} photos`);
+  if (counts.textures) parts.push(counts.textures === 1 ? "1 texture" : `${counts.textures} textures`);
   return parts.length ? `Restored ${parts.join(", ")}.` : "Restored Babyz backup.";
 }
 
@@ -390,6 +393,7 @@ export function mountBabyzStartPage(doc, {
             download,
             say: text => gameStatus.show(text, "alert"),
             books: true,
+            textures: true,
             opener: idle.localFilesBtn,
             layerZIndex: "10000",
             confirm,
@@ -472,7 +476,8 @@ export function mountBabyzStartPage(doc, {
     try {
       const {exportBabyzBackup} = await loadBackup();
       const photos = canKeepPhotos ? babyzPhotoStore({indexedDB, ...(loadShared ? {load: loadShared} : {})}) : null;
-      const result = await exportBabyzBackup({storage, photos, houseFirst});
+      const textures = canKeepPhotos ? babyzTextureStore({indexedDB, ...(loadShared ? {load: loadShared} : {})}) : null;
+      const result = await exportBabyzBackup({storage, photos, textures, houseFirst});
       download(result.file);
       gameStatus.show(backupSummary(result), "status", {duration: 6000});
     } catch (error) {
@@ -499,7 +504,8 @@ export function mountBabyzStartPage(doc, {
       const atStart = new Map(babyzEntries(storage));
       const {restoreBabyzBackup} = await loadBackup();
       const photos = canKeepPhotos ? babyzPhotoStore({indexedDB, ...(loadShared ? {load: loadShared} : {})}) : null;
-      const counts = await restoreBabyzBackup({file, storage, photos, atStart, confirm, houseFirst});
+      const textures = canKeepPhotos ? babyzTextureStore({indexedDB, ...(loadShared ? {load: loadShared} : {})}) : null;
+      const counts = await restoreBabyzBackup({file, storage, photos, textures, atStart, confirm, houseFirst});
       const summary = restoreSummary(counts);
       try {
         session?.setItem(NOTICE_KEY, summary);
@@ -642,7 +648,12 @@ export function mountBabyzStartPage(doc, {
           if (opened.error) {
             if (!opened.error.missing || baseMeta?.groups?.length) throw opened.error;
           } else {
-            liveNode.liveForm = await hydrateBabyLiveFormFromBundle(opened.bundle, baseMeta);
+            const customTextures = canKeepPhotos
+              ? await babyzTextureStore({indexedDB, ...(loadShared ? {load: loadShared} : {})})
+                  .loadMap()
+                  .catch(() => new Map())
+              : new Map();
+            liveNode.liveForm = await hydrateBabyLiveFormFromBundle(opened.bundle, baseMeta, {customTextures});
           }
         }
       }
