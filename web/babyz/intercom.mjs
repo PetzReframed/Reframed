@@ -279,6 +279,7 @@ function caseUnder(toy, scene, [left, top, right, bottom]) {
     const {dataset} = other;
     if (dataset.moving !== undefined || dataset.held || scene.dataset?.heldToy === other.id ||
         dataset.chairSlot !== undefined || dataset.cribX !== undefined ||
+        dataset.tubSlot !== undefined || dataset.surpriseHost !== undefined ||
         /-pillow$|^toy-car$/.test(dataset.toyKind ?? "") || rooted(other)) continue;
     // GetLevitateRect (+0x2c4 at 0x644ff2 and 0x6450a1) includes the whole tower once, on its host.
     if (dataset.blockStructure === "member") continue;
@@ -1692,7 +1693,12 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   if (turning) drawn = translation();
   // A kept seed counts its updates where it lies, so its record follows it from there.
   if (sown && validRect) lastFreePosition = translation();
+  function saveTubGuests() {
+    for (const guest of scene.querySelectorAll?.("[data-tub-slot]") ?? []) guest.babyzSaveTubPlace?.();
+  }
   function savePosition() {
+    if (bathtub) saveTubGuests();
+    if (surprise) surprise.rested();
     // The Medicine Dropper's constructor makes it not saveable, byte 0x3de0 (VA 0x6243ce), so the room keeps no record
     // of it.
     if (away || !positionDirty || !lastFreePosition || toy.dataset?.unsaved !== undefined ||
@@ -1869,11 +1875,11 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     const [holdX, holdY] = holdPoint(current);
     return [x - holdX, y - holdY];
   }
-  function place([x, y]) {
+  function place([x, y], inMotion = false) {
     const before = surprise ? translation() : null;
     toy.setAttribute("transform", `translate(${x} ${y})`);
     if (bathtub) moveTub();
-    if (surprise) surprise.moved(x - before[0], y - before[1], [x, y]);
+    if (surprise) surprise.moved(x - before[0], y - before[1], [x, y], inMotion || pointer !== null || pending.has("motion"));
     if (pointer === null) {
       lastFreePosition = [x, y];
       positionDirty = true;
@@ -1969,7 +1975,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     toy, scene, horizons, materials, cell, ledges, landsOnLedges: !pillow && !car, width, height, elasticity, drawRect,
     place(at) {
       const before = lastFreePosition;
-      place(at);
+      place(at, true);
       if (stacker && before && (before[0] !== at[0] || before[1] !== at[1])) stacker.moved();
     },
     draw, friction: () => friction, stacker: () => stacker, bounds: () => frameBounds(current),
@@ -2302,7 +2308,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     const [l, t, r] = tubRect();
     return [(slot ? r - 65 : l + 65) - Math.floor((left + right) / 2), t + 30 - Math.floor((top + bottom) / 2)];
   }
-  function floatGuest(guest, slot, bounds) {
+  function floatGuest(guest, slot, bounds, saveGuest) {
     // MoveAlpoInside refuses a busy place even if the other one is free (RVA 0x2474–0x259d).
     if (slot === undefined || scene.querySelector(`[data-tub-slot="${slot}"]`)) return null;
     const state = {slot, offset: 0, up: draw(100) < 50};
@@ -2315,6 +2321,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
                   Math.max(-frame.top, Math.min(height - frame.bottom, y))];
       guest.setAttribute("transform", `translate(${x} ${y - Math.trunc(state.offset)})`);
     };
+    guest.babyzSaveTubPlace = saveGuest;
     guest.babyzPositionInTub();
     state.tick = () => {
       if (scene.closest?.("[hidden]")) return;
@@ -2350,7 +2357,15 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     positionInCrib();
   }
   function floatAt(slot) {
-    floating = floatGuest(toy, slot, () => frameBounds(current));
+    floating = floatGuest(toy, slot, () => frameBounds(current), () => {
+      if (!floating) return;
+      const restBounds = frameBounds(rest);
+      const [x, y] = tubOrigin(floating.slot, restBounds);
+      lastFreePosition = [Math.max(-restBounds.left, Math.min(width - restBounds.right, x)),
+                          Math.max(-restBounds.top, Math.min(height - restBounds.bottom, y))];
+      positionDirty = true;
+      savePosition();
+    });
     if (!floating) return;
     // Keep the resting frame at the waterline, independent of the drop animation and the current bob.
     lastFreePosition = tubOrigin(slot, frameBounds(rest));
@@ -2366,8 +2381,8 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   }
   if (bathtub) {
     // The Milk Bottle has its own grip and resting drawing. It shares the Ducky's two places.
-    scene.babyzFloatBottle = (bottle, [left, top, right, bottom], point, slot) =>
-      floatGuest(bottle, slot ?? tubSlotAt(point), () => ({left, top, right, bottom}));
+    scene.babyzFloatBottle = (bottle, [left, top, right, bottom], point, slot, saveGuest) =>
+      floatGuest(bottle, slot ?? tubSlotAt(point), () => ({left, top, right, bottom}), saveGuest);
     scene.dispatchEvent(new Event("babyz-tub-ready"));
   }
   // Bind new blocks to the bucket's room before the stacker records a position or looks for neighbours.
@@ -2500,9 +2515,12 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       lastFreePosition = at;
       positionDirty = true;
     },
-    shift(dx, dy) {
+    shift(dx, dy, hostBusy = false) {
       const [x, y] = translation();
       place([x + dx, y + dy]);
+      if (pointer === null && !pending.has("motion") && !hostBusy) savePosition();
+    },
+    save() {
       if (pointer === null && !pending.has("motion")) savePosition();
     },
     setHost(hostBox) {
@@ -3499,7 +3517,8 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (detail.scene !== scene || away || svg.getAttribute("display") === "none" ||
         pointer !== null || keysPointer !== null || babyHolds() || toy.dataset.chestSlot !== undefined ||
         supported() || toy.dataset.tubSlot !== undefined || toy.dataset.cabinetSlot !== undefined ||
-        plant || bathtub || magnet || kind === "big-teddy-bear" || phase === "live" || (wallToy && !physical)) return;
+        inSurpriseBox || plant || bathtub || magnet || kind === "big-teddy-bear" || phase === "live" ||
+        (wallToy && !physical)) return;
     away = true;
     putAway(true);
     detail.count++;
@@ -4057,7 +4076,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
       const {toy: other, rect: [l, t, r, b], under} = event.detail;
       // GetHostList(0) visits only the room's own sprites. A seated toy belongs to its host.
       if (other === toy || away || supported() || babyHolds() || toy.dataset.tubSlot !== undefined ||
-          toy.dataset.cabinetSlot !== undefined || svg.getAttribute("display") === "none") return;
+          toy.dataset.cabinetSlot !== undefined || inSurpriseBox || svg.getAttribute("display") === "none") return;
       const [left, top, right, bottom] = drawRect();
       if (left < r && top < b && l < right && t < bottom) under.push(toy);
     });
@@ -4066,9 +4085,9 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   // A baby swat supplies its own velocity and may ask for a separate use.
   function pushed(dx, dy, swat) {
     // BumpLove skips only AddVelocity for a rooted seed (RVA 0x30a2–0x30e4). A tray,
-    // crib or tub runs no room physics on its contents, but SetUsed still reaches them.
+    // crib, tub or Surprise Box runs no room physics on its contents, but SetUsed still reaches them.
     if (!swat && phase === "live") return used(true);
-    if (!swat && (supported() || floating)) return used();
+    if (!swat && (supported() || floating || inSurpriseBox)) return used();
     // Sprite_Block_X1::SetUsed takes a block out of its structure as a grab does (VA 0x61952b).
     stacker?.leave();
     const motion = pending.get("motion");
@@ -4105,7 +4124,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   toy.ownerDocument?.addEventListener?.("babyz-toy-baby-hold", event => {
     if (!named(event)) return;
     const {detail} = event;
-    const accepted = !heldByAnother(event) && (pointer !== null) === Boolean(detail.offered) &&
+    const accepted = !heldByAnother(event) && (pointer !== null) === Boolean(detail.offered) && !inSurpriseBox &&
       toy.dataset.chestSlot === undefined && toy.dataset.cribX === undefined && svg.getAttribute?.("display") !== "none";
     if (detail.actor) detail.accepted = accepted;
     if (!accepted || babyHolds()) return;
@@ -4190,7 +4209,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     stillBall();
   });
   toy.ownerDocument?.addEventListener?.("babyz-toy-swat", event => {
-    if (!named(event) || babyHolds()) return;
+    if (!named(event) || babyHolds() || inSurpriseBox) return;
     const {dx, dy, offered, use} = event.detail;
     if (pointer !== null) {
       if (!offered || !use) return;
@@ -4211,7 +4230,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   // AlpoSprite::SetVelocity sets its speed and heading (VA 0x643285), which the page starts as a throw from where the
   // toy lies, in place of any motion it had. The use that may follow is an event of its own.
   toy.ownerDocument?.addEventListener?.("babyz-toy-nudge", event => {
-    if (!named(event) || pointer !== null || babyHolds()) return;
+    if (!named(event) || pointer !== null || babyHolds() || inSurpriseBox) return;
     const motion = pending.get("motion");
     if (motion) {
       timers.clearTimeout(motion.id);
@@ -4372,6 +4391,8 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
         positionDirty = true;
       },
       held: () => pointer !== null, away: () => away,
+      falling: () => toy.dataset?.fall !== undefined,
+      boundsLimit: activeBounds,
       physics() {
         const motion = pending.get("motion");
         pending.delete("motion");
@@ -4636,6 +4657,7 @@ function copyToy(model, id, clock, above = model.ownerSVGElement, {bucket, resto
   delete toy.dataset.chairSlot;
   delete toy.dataset.cribX;
   delete toy.dataset.tubSlot;
+  delete toy.dataset.surpriseHost;
   delete toy.dataset.chestSlot;
   delete toy.dataset.shelfSlot;
   delete toy.dataset.largerOnly;
@@ -4743,6 +4765,7 @@ export function restoreMembership(doc, clock = globalThis) {
       delete toy.dataset.chairSlot;
       delete toy.dataset.cribX;
       delete toy.dataset.tubSlot;
+      delete toy.dataset.surpriseHost;
       toy.ownerSVGElement.setAttribute("display", "none");
     }
     for (const entry of copies) {

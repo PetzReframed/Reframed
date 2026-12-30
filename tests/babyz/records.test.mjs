@@ -2130,3 +2130,23 @@ test("the records leave a press alone while a toy is held, on a carried toy and 
   assert.deepEqual([room.events, room.pending(), room.scene.dataset.heldToy], [[], 0, undefined]);
   assert.deepEqual(room.slots.map(room.shown), [true, true, true, false]);
 });
+
+test("a thrown Record Player rises into the upper world boundary during its drop frames and lands inside the room", () => {
+  const room = familyRoom();
+  room.scene.children[0].dataset.roomMaterials = "0000,0000,0000";
+  const player = room.doc.getElementById("record-player");
+  room.press([80, 180], 29);
+  room.move([80, 40], 31);
+  room.release([80, 40], 32);
+  let minTop = Infinity;
+  for (let tick = 0; tick < 4; tick++) {
+    room.update();
+    const [, top] = player.dataset.drawRect.split(",").map(Number);
+    minTop = Math.min(minTop, top);
+  }
+  assert.ok(minTop < 0, `expected Record Player to rise above y = 0 during drop frames, got ${minTop}`);
+  room.update(80);
+  const [left, top, right, bottom] = player.dataset.drawRect.split(",").map(Number);
+  assert.equal(player.dataset.fall, undefined);
+  assert.ok(left >= 0 && top >= 0 && right <= 400 && bottom <= 300);
+});

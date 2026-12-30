@@ -4806,6 +4806,20 @@ test("an empty high chair uses the pickup and drop groups, clips, falls and can 
   assert.deepEqual(sounds, ["pickup", "pickup", "drop-sound", "pickup"]);
 });
 
+test("throwing an empty high chair across a 30 ms boundary carries it into the upper world boundary before landing", () => {
+  const k = kitchen(undefined, "moving");
+  const hit = k.doc.getElementById("chair-body").querySelector("[data-chair-grab]");
+  trayPointer(hit, "pointerdown", [210, 160], 29);
+  trayPointer(hit, "pointermove", [210, 10], 31);
+  trayPointer(hit, "pointerup", [210, 10], 32);
+  k.tick();
+  const [, airborneTop] = k.scene.dataset.chairRect.split(",").map(Number);
+  assert.ok(airborneTop < 0, `expected thrown high chair to rise above y = 0, got ${airborneTop}`);
+  k.settle();
+  const [left, top, right, bottom] = k.scene.dataset.chairRect.split(",").map(Number);
+  assert.ok(left >= 0 && top >= 0 && right <= 400 && bottom >= 250 && bottom <= 300);
+});
+
 test("a tray toy keeps the hand and losing capture while regrabbing a chair resumes its fall", () => {
   const k = kitchen(undefined, "moving");
   const hit = k.doc.getElementById("chair-body").querySelector("[data-chair-grab]");
@@ -6014,11 +6028,43 @@ test("without a bite state 23 ends after more than 140 updates, and lifting the 
   assert.equal(baby.of("spoon-restore").length, 0);
   baby.tick();
   assert.equal(baby.of("spoon-restore").length, 1);
-  // Back in state 25, the full spoon ends it again after the third update, and lifting the baby out of state 23
-  // restores the spoon.
+  // Without a bite state 23 ends after more than 140 updates, and lifting the baby restores the spoon.
   for (let update = 0; update < 4; update++) baby.tick();
   baby.hold(null);
   baby.press(150, 95);
   assert.equal(baby.room.href, "#chair-lift-0");
   assert.equal(baby.of("spoon-restore").length, 2);
+});
+
+test("moving the bathtub updates the saved fallback positions of its floating bottle and ducky", () => {
+  const records = openFrog(), bottleId = "nursery-milk-bottle", bottleKey = "babyz:Nursery:toy:" + bottleId;
+  const k = bathHouse(records, {}), bottle = k.doc.getElementById(bottleId);
+  k.nursery.append(k.chest);
+  moveBottle(bottle, [300, 100]);
+  k.bath.append(k.chest);
+  k.take();
+  moveBottle(bottle, [219, 125]);
+  const duck = new FakeNode("g", {id: "ducky", dataset: {toyKind: "ducky", toySize: "45", room: "Clothes Closet"},
+    attributes: {transform: "translate(-250 -270)"}, children: ["RestingA", "GrabbedA", "DroppedA"].map((name, i) =>
+      image({toyFrame: name}, [290, 284, 20, 32], i ? "none" : null))});
+  bindTrayToy({...k, scene: k.bath}, duck, true);
+  const duckKey = "babyz:Clothes Closet:toy:" + duck.id;
+  trayPointer(duck, "pointerdown", [50, 30], 10);
+  trayPointer(duck, "pointermove", [165, 130], 40);
+  trayPointer(duck, "pointerup", [165, 130], 70);
+  assert.equal(duck.dataset.tubSlot, "0");
+  const bottleBefore = JSON.parse(records.get(bottleKey)).rect;
+  const duckBefore = JSON.parse(records.get(duckKey)).rect;
+
+  trayPointer(k.tub, "pointerdown", [219, 155], 100);
+  trayPointer(k.tub, "pointermove", [269, 155], 130);
+  trayPointer(k.tub, "pointerup", [269, 155], 160);
+  for (let step = 0; step < 5; step++) k.tick();
+
+  const bottleAfter = JSON.parse(records.get(bottleKey));
+  const duckAfter = JSON.parse(records.get(duckKey));
+  assert.equal(bottleAfter.tub, 1);
+  assert.equal(duckAfter.tub, 0);
+  assert.equal(bottleAfter.rect[0] - bottleBefore[0], 50);
+  assert.equal(duckAfter.rect[0] - duckBefore[0], 50);
 });

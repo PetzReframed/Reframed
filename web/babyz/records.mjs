@@ -311,7 +311,7 @@ export function bindRecords(doc, clock = globalThis) {
       if (!Object.hasOwn(data.body.rects, index)) return;
       body.frame = index;
       body.use.href.baseVal = `#record-player-${index}`;
-      if (held !== body) place(body, clip(translationOf(body), data.body.rects[index]));
+      if (held !== body) place(body, clipRecord(body, translationOf(body), data.body.rects[index]));
       movePlayer();
     } else {
       if (!Object.hasOwn(rects, index)) return;
@@ -325,6 +325,9 @@ export function bindRecords(doc, clock = globalThis) {
       const [x, y, w, h] = rects[index];
       record.node.dataset.drawRect = [x, y, x + w, y + h].join(",");
       if (record.where === "fixture") positionDisc(record, index);
+      else if (held !== record && record.where === "floor") {
+        place(record, clipRecord(record, translationOf(record), rects[index]));
+      }
     }
   }
   function frameRect(record) {
@@ -586,13 +589,14 @@ export function bindRecords(doc, clock = globalThis) {
     // CleanUpPlaypen exempts the player only in the Family Room (0x683765).
     // Its Host takes the mounted record with it (0x5e31c0). Reuse the empty
     // player at the place InitTempAlpo gives its replacement (Family Room RVA 0x2533).
-    if (scene !== home && roomOf(body) === scene && body.where === "floor") {
+      if (scene !== home && roomOf(body) === scene && body.where === "floor") {
       stopPlaying();
       if (onTurntable) {
         putAway(onTurntable);
         onTurntable = nextTurn = null;
       }
       body.motion?.stop();
+      body.moving = false;
       timersOf(body).clearTimeout(body.timer);
       body.at = body.motion = body.timer = null;
       delete playerNode.dataset.fall;
@@ -605,6 +609,7 @@ export function bindRecords(doc, clock = globalThis) {
     for (const record of byNode.values()) {
       if (record.where !== "floor" || roomOf(record) !== scene) continue;
       record.motion?.stop();
+      record.moving = false;
       putAway(record);
       changed = true;
       detail.count++;
@@ -614,6 +619,12 @@ export function bindRecords(doc, clock = globalThis) {
   function clip([x, y], [left, top, w, h] = rects[groups.resting[0]]) {
     // ClipToPlaypen keeps the rectangle inside the room (VA 0x6428a6-0x642996).
     return [Math.max(-left, Math.min(width - left - w, x)), Math.max(-top, Math.min(height - top - h, y))];
+  }
+  function clipRecord(record, [x, y], [left, top, w, h] = rects[groups.resting[0]]) {
+    if (!record.moving) return clip([x, y], [left, top, w, h]);
+    const topLimit = roomOf(record)?.dataset?.room === "Back Yard" ? -1300 : -300;
+    return [Math.max(-200 - left, Math.min(width + 200 - left - w, x)),
+            Math.max(topLimit - top, Math.min(height + 200 - top - h, y))];
   }
   function setDown(record, translation) {
     record.where = record.fixture ? "fixture" : "floor";
@@ -697,11 +708,19 @@ export function bindRecords(doc, clock = globalThis) {
       contact: () => dispatch("babyz-record-drop", record.node),
       rest() {
         record.motion = null;
+        record.moving = false;
+        if (record === body) {
+          place(body, clip(translationOf(body), data.body.rects[body.frame]));
+          movePlayer();
+        } else if (record.where === "floor") {
+          place(record, clip(translationOf(record), rects[record.frame]));
+        }
         saveDrop();
       },
     };
     doc.dispatchEvent(new CustomEvent("babyz-toy-motion", {detail: request}));
     record.motion = request.stop ? request : null;
+    record.moving = Boolean(record.motion);
     // A gentle release already on the floor needs no motion timer to settle.
     if (!record.motion) request.rest();
     // Room timers pause on exit. Back Up must already see the destination while a travelling toy is in the air.
@@ -722,6 +741,7 @@ export function bindRecords(doc, clock = globalThis) {
       if (scene.hasPointerCapture?.(id)) scene.releasePointerCapture(id);
     }
     body.motion?.stop();
+    body.moving = false;
     fall(body, detail.dx, detail.dy, unpacked);
   }
   doc.addEventListener("babyz-toy-swat", pushPlayer);
@@ -731,6 +751,7 @@ export function bindRecords(doc, clock = globalThis) {
     const disc = byNode.get(doc.getElementById(detail.toy));
     if (disc?.where !== "floor") return;
     disc.motion?.stop();
+    disc.moving = false;
     fall(disc, detail.dx, detail.dy);
   });
   function hold(record, point) {
@@ -741,6 +762,7 @@ export function bindRecords(doc, clock = globalThis) {
   function grab(record, event, point, origin) {
     // The hand stops a record that moves.
     record.motion?.stop();
+    record.moving = false;
     held = record;
     pointer = event.pointerId;
     from = origin;
@@ -797,6 +819,7 @@ export function bindRecords(doc, clock = globalThis) {
     if (item === body) quietPlayer();
     item.where = key;
     item.motion = null;
+    item.moving = false;
     if (key === "chest") item.at = null;
     item.node.dataset[key + "Slot"] = String(slot);
     displayItem(item, false);
@@ -881,7 +904,10 @@ export function bindRecords(doc, clock = globalThis) {
         place(body, previous);
         show(body, data.body.groups.resting[0]);
         if (!playing()) show(arm, needle.resting[0]);
-        body.motion?.resume();
+        if (body.motion) {
+          body.moving = true;
+          body.motion.resume();
+        }
       } else if (from === "fixture") {
         const saved = record.fixture;
         record.fixture = null;
@@ -894,7 +920,10 @@ export function bindRecords(doc, clock = globalThis) {
       else if (from === "player" && !onTurntable) putOnPlayer(record, wasPlaying);
       else {
         setDown(record, previous);
-        record.motion?.resume();
+        if (record.motion) {
+          record.moving = true;
+          record.motion.resume();
+        }
       }
       return;
     }

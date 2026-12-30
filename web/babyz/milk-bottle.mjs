@@ -133,7 +133,7 @@ export function bindMilkBottle(doc, clock = globalThis) {
   // The tub positions the resting bottle and its other toy together, even while the tub moves.
   function floatBottle(bottle, point, slot) {
     const {scene} = bodies.get(bottle), {rect} = variantOf(bottle);
-    const floating = scene.babyzFloatBottle?.(bottle, rect, point, slot);
+    const floating = scene.babyzFloatBottle?.(bottle, rect, point, slot, () => placed(bottle));
     if (!floating) return false;
     const timers = scene.babyzTimers ?? clock;
     function tick() {
@@ -304,6 +304,7 @@ export function bindMilkBottle(doc, clock = globalThis) {
       }
       delete toy.babyzTub;
       delete toy.babyzPositionInTub;
+      delete toy.babyzSaveTubPlace;
     }
     if (!event) return; // The baby takes the grip directly, without a drop.
     if (cancel && toy.dataset.chestSlot !== undefined) {
