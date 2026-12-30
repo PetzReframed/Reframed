@@ -425,6 +425,7 @@ let sessionPalettes = [];
 let sessionTextures = [];
 let localPalettesLoaded = false;
 let oddballzLocalPalettesLoaded = false;
+let babyzLocalTexturesLoaded = false;
 let activePaletteStatusTarget = "cloth";
 
 let bgImage = null;
@@ -1695,6 +1696,43 @@ function ensureLocalStorePalettes() {
         }
       } catch {
         // Ignore absent Oddballz Local Files store or unavailable IndexedDB.
+      } finally {
+        try { store?.close?.(); } catch {}
+      }
+    })();
+  }
+
+  if (gameChooserEnabled && !babyzLocalTexturesLoaded) {
+    babyzLocalTexturesLoaded = true;
+    void (async () => {
+      let store = null;
+      try {
+        if (!globalThis.indexedDB) return;
+        const { babyzTextureStore } = await import("../../babyz/textures.mjs");
+        store = await babyzTextureStore({ indexedDB: globalThis.indexedDB }).open({ create: false });
+        if (!store) return;
+        const { files } = await store.loadFiles({ folders: ["textures"] });
+        const textureEntries = [];
+        const textureTransfers = [];
+        for (const row of files ?? []) {
+          if (!(row?.bytes instanceof Uint8Array)) continue;
+          const copy = row.bytes.slice();
+          textureEntries.push({ fileName: row.name, bytes: copy });
+          textureTransfers.push(copy.buffer);
+        }
+        if (textureEntries.length) {
+          ensureWorker().postMessage(
+            {
+              type: "addCustomTextures",
+              id: ++requestSeq,
+              source: "localFiles",
+              entries: textureEntries,
+            },
+            textureTransfers,
+          );
+        }
+      } catch {
+        // Ignore absent Babyz Local Files store or unavailable IndexedDB.
       } finally {
         try { store?.close?.(); } catch {}
       }

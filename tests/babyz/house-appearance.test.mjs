@@ -4,6 +4,7 @@ import test from "node:test";
 import {projectBallModel} from "../../web/babyz/ball-model-drawing.mjs";
 import {createWardrobe, dressedForm, garmentModel} from "../../web/babyz/clothing.mjs";
 import {adoptionPortrait, babyHeadshot, drawBabyFrame, houseAppearance, liveFrameAttributes} from "../../web/babyz/live-models.mjs";
+import {RAW_POSE_SOURCE, decodeBabyzTextureBitmap} from "../../web/babyz/raw-poses.mjs";
 
 import {createLook} from "../../web/babyz/look.mjs";
 import {savedBabyLayout} from "../../web/babyz/save-layout.mjs";
@@ -627,9 +628,9 @@ test("a bad mouth list keeps the whole stock mouth and leaves other saved detail
   const source = house(), {form} = source.appearances.forms.AB;
   form.polygons = [{vertices: [0, 0, 1, 1], fill: 49}];
   const row = "0 1 1 0 47 -1 -1 0 -1";
-  for (const bad of ["bad", row + " -1 0", row + " 1", row.replace("47", "256"), row.replace("47 -1", "47 34"),
-    row.replace("0 -1", "1 -1"), row.slice(0, -2) + "0", "2" + row.slice(1), "-1" + row.slice(1),
-    "[Polygons]\n" + row, (row + "\n").repeat(64)]) {
+  for (const bad of ["bad", row + " -1 0", row + " 2", row.replace("47", "256"), row.replace("47 -1", "47 256"),
+    row.replace("0 -1", "9 -1"), row.slice(0, -2) + "0", "2" + row.slice(1), "-1" + row.slice(1),
+    "[Polygons]\n" + row, (row + "\n").repeat(645)]) {
     const cacheText = ["[Little one]", "AB.lnz", "[Polygons]", row, bad, "[256 Eyelid Color]", "31", ""].join("\n");
     const saved = houseAppearance(source, "AB", savedBabyLayout(fullBaby({cacheText})).materials);
     assert.deepEqual(saved.polygons, form.polygons);
@@ -862,7 +863,7 @@ test("extra saved curls move with the head and their lines stay on the selected 
   }
   assert.equal(read([tear, curl, extra], "WG").balls.length, 4);
   assert.equal(read([tear, curl.replace(/^1 /, "0 "), extra]).balls.length, 4);
-  assert.equal(read([tear, curl, ...Array(63).fill(extra)]).balls.length, 4);
+  assert.equal(read([tear, curl, ...Array(524).fill(extra)]).balls.length, 4);
   assert.deepEqual(source, before);
 });
 
@@ -966,11 +967,14 @@ test("paired saves keep painted details and the order of dormant chicken pox spo
   assert.equal(selected.spots.length, 17);
   assert.deepEqual(selected.spots[16], {at: 1, ball: 1, size: 8, direction: [0, 0, 1],
     fill: 226, texture: null, fuzz: 0, project: true});
+  const centered = read([positive.replace("-0.75 1", "0 0"), ...marks]);
+  assert.deepEqual(centered.paintBalls, [{ball: 0, size: 60, direction: [0, 0, 0], fill: 10,
+    texture: 0, fuzz: 4, project: false}]);
   assert.deepEqual(read([positive, ...marks], false).paintBalls, form.paintBalls);
   for (const rows of [[positive, spot], [positive, ...marks, spot], [positive.replace("60", "NaN"), ...marks],
-    [positive.replace("0 60", "9 60"), ...marks], [positive.replace("-0.75 1", "0 0"), ...marks],
+    [positive.replace("0 60", "9 60"), ...marks],
     [positive.replace("4 -1", "99 -1"), ...marks], [positive.replace(/0 0$/, "1 0"), ...marks],
-    [...Array(100).fill(positive), ...marks]]) {
+    [...Array(630).fill(positive), ...marks]]) {
     const other = read(rows);
     assert.deepEqual(other.paintBalls, form.paintBalls);
     assert.deepEqual(other.spots, form.spots);
@@ -1146,4 +1150,206 @@ test("the two independent toy targets can inherit either value, the mean or an i
   assert.deepEqual(inherit([0, 50, 99, 49, 49]), [100, 23]);
   assert.deepEqual(inherit([50, 25, 99, 99, 25]), [50, 14]);
   assert.deepEqual(inherit([50, 24, 67, 99, 99, 0, 17]), [67, 23]);
+});
+
+function build16BitXrgb1555Bmp(width, height, wordAt) {
+  const stride = Math.ceil(width * 2 / 4) * 4;
+  const offset = 54;
+  const out = new Uint8Array(offset + stride * height);
+  const view = new DataView(out.buffer);
+  out[0] = 0x42;
+  out[1] = 0x4d;
+  view.setUint32(2, out.length, true);
+  view.setUint32(10, offset, true);
+  view.setUint32(14, 40, true);
+  view.setInt32(18, width, true);
+  view.setInt32(22, height, true);
+  view.setUint16(26, 1, true);
+  view.setUint16(28, 16, true);
+  view.setUint32(34, stride * height, true);
+  for (let y = 0; y < height; y++) {
+    const rowAt = offset + (height - 1 - y) * stride;
+    for (let x = 0; x < width; x++) {
+      view.setUint16(rowAt + x * 2, wordAt(x, y), true);
+    }
+  }
+  return out;
+}
+
+test("full-age saves read the first appearance cache when the two caches diverge", () => {
+  const source = house();
+  const edited = [
+    "[Little one]",
+    "AB.lnz",
+    "[256 Eyelid Color]",
+    "213",
+    "[Add Ball]",
+    "1 4 -18 0 41 244 0 0 0 -1 12 8 0 -1 -1",
+    "[Paint Ballz]",
+    "0 55 0 0 0 47 -1 1 -1 -1 -1 0",
+    ...Array(17).fill("1 -8 0 0 1 226 -1 0 -1 -1 -1"),
+    "",
+  ].join("\n");
+  const unedited = [
+    "[Little one]",
+    "AB.lnz",
+    "[256 Eyelid Color]",
+    "31",
+    "",
+  ].join("\n").padEnd(edited.length, " ");
+  const encoder = new TextEncoder();
+  const firstNeedle = encoder.encode("[Texture List]\n" + edited);
+  const secondNeedle = encoder.encode("[Texture List]\r\n" + edited);
+  const secondReplacement = encoder.encode("[Texture List]\r\n" + unedited);
+  assert.equal(secondReplacement.length, secondNeedle.length);
+  function replaceSecondCache(body) {
+    for (let at = 0; at + secondNeedle.length <= body.length; at++) {
+      let match = true;
+      for (let i = 0; i < secondNeedle.length; i++) {
+        if (body[at + i] !== secondNeedle[i]) {
+          match = false;
+          break;
+        }
+      }
+      if (match) {
+        const copy = body.slice();
+        copy.set(secondReplacement, at);
+        return copy;
+      }
+    }
+    assert.fail("Expected second appearance cache in synthetic save body");
+  }
+  assert.notEqual(firstNeedle.length, secondNeedle.length);
+
+  const fullAge = fullBaby({
+    brains: [99, 47, 50, 3, 4, 5, 6, 7, 100],
+    cacheText: edited,
+    matchingCaches: false,
+    editBody: replaceSecondCache,
+  });
+  const growing = fullBaby({
+    brains: [99, 47, 50, 3, 4, 5, 6, 7, 12],
+    cacheText: edited,
+    matchingCaches: false,
+    editBody: replaceSecondCache,
+  });
+
+  const shown = houseAppearance(source, "AB", savedBabyLayout(fullAge).materials);
+  assert.equal(shown.lidColors.upper, source.palette[213]);
+  assert.equal(shown.balls.length, 3);
+  assert.deepEqual(shown.attached[2], [1, 4, -18, 0]);
+  assert.deepEqual(shown.paintBalls, [{
+    ball: 0, size: 55, direction: [0, 0, 0], fill: 47, texture: null, fuzz: 1, project: false,
+  }]);
+  // Centered unprojected paintballs draw at the parent ball without throwing or culling.
+  const drawn = drawBabyFrame(shown, 1);
+  assert.notDeepEqual(drawn.data, drawBabyFrame({...shown, paintBalls: []}, 1).data);
+
+  const fallback = houseAppearance(source, "AB", savedBabyLayout(growing).materials);
+  assert.deepEqual(fallback, houseAppearance(source, "AB"));
+});
+
+test("hexed appearances replace seeded hair, decode 16-bit transparent tiles, draw added polygons and project raw poses", () => {
+  const source = house(), choice = source.appearances.forms.AB;
+  source.palette[20] = "#f80000";
+  source.palette[40] = "#00f800";
+  source.palette[253] = "#ff00ff";
+  const seededHair = {
+    balls: [ball(9, 71), ball(9, 72)],
+    attached: {3: [1, 0, -20, 0], 4: [1, 8, -20, 0]},
+    groups: [0, 0],
+    head: [3, 4],
+    lines: [{start: 3, end: 4, fill: 71, left: -1, right: -1, startWidth: 90, endWidth: 90, outline: -1, fuzz: 0}],
+  };
+  // Master slot 2 is a hidden group-1 landing anchor. LNZ editors often write group 0 on that row.
+  choice.form.balls.push({...ball(2, 82), shown: false});
+  choice.form.addedGroups = [1];
+  choice.form.attached = {2: [0, 0, 4, 0]};
+  choice.form.head = {neck: 0, balls: [1]};
+  choice.form.textures = [];
+  choice.form.paintBalls = [];
+  choice.form.lines = [{start: 0, end: 1, fill: 80, left: -1, right: -1, startWidth: 100, endWidth: 100, outline: -1, fuzz: 0}];
+  choice.details = {
+    start: 3,
+    lineAt: 1,
+    lineCount: 0,
+    fills: [],
+    hair: [0, [seededHair]],
+    paints: [],
+    textures: [],
+  };
+  // Attach raw pose metadata so more than 5 [Move] rows and custom [Project Ball] rows modify frames directly.
+  const rawFrame = {
+    positions: Int16Array.from([0, 0, 0, 6, 0, 10]),
+    rotations: Int8Array.from([0, 0, 0, 0, 0, 0]),
+  };
+  source.appearances[RAW_POSE_SOURCE] = {
+    directory: {frameCount: 4},
+    defaultMoves: [],
+    defaultProjections: [],
+    branchProjections: [null],
+    readRawFrame: () => rawFrame,
+    cuPositions: () => Int16Array.from([0, 0, 0, 0, 0, 0]),
+  };
+
+  // 16-bit XRGB1555 curl tile: 0x7c1f (#ff00ff) maps to transparent index 253, 0x7c00 (#f80000) maps to index 20.
+  const curlBmp = build16BitXrgb1555Bmp(4, 4, (x, y) => (x === 0 || y === 0 ? 0x7c1f : 0x7c00));
+  const decodedCurl = decodeBabyzTextureBitmap(curlBmp, source.palette);
+  assert.equal(decodedCurl.pixels[0], 253);
+  assert.ok([...decodedCurl.pixels].includes(20));
+  source.customTextures = new Map([["CURL_TILE", curlBmp]]);
+
+  const addedRows = [
+    "0 0 4 0 82 244 0 0 0 -1 2 0 0 -1 -1",
+    ...Array.from({length: 66}, (_, i) => `1 ${-300 + i * 8} -18 0 40 244 0 1 0 -1 12 8 0 0 -1`),
+    "1 -18 -24 0 40 244 0 0 0 -1 10 8 0 -1 -1",
+    "1 18 -24 0 40 244 0 0 0 -1 10 8 0 -1 -1",
+    "1 18 12 0 40 244 0 0 0 -1 10 8 0 -1 -1",
+    "1 -18 12 0 40 244 0 0 0 -1 10 8 0 -1 -1",
+  ];
+  const moveRows = Array.from({length: 7}, () => "1 2 0 0");
+  const cacheText = [
+    "\\Resource\\Babyz\\curl_tile.bmp 0 16 16",
+    "[Little one]",
+    "AB.lnz",
+    "[Omissions]",
+    "2",
+    "[Add Ball]",
+    ...addedRows,
+    "[Polygons]",
+    "69 70 71 72 40 20 20 0 0 0",
+    "[Move]",
+    ...moveRows,
+    "[Project Ball]",
+    "0 1 100",
+    "0 1 100",
+    "0 1 100",
+    "",
+  ].join("\n");
+  const save = fullBaby({
+    brains: [99, 47, 50, 3, 4, 5, 6, 7, 100],
+    cacheText,
+    matchingCaches: false,
+  });
+  const styled = houseAppearance(source, "AB", savedBabyLayout(save).materials, 20);
+  // Seeded hairstyle lines were stripped and replaced by the 71 saved attachments while hidden anchor 2 stayed hidden.
+  assert.equal(styled.balls.length, 2 + addedRows.length);
+  assert.equal(styled.balls[2].shown, false);
+  assert.equal(styled.addedGroups[0], 1);
+  assert.deepEqual(styled.lines, choice.form.lines);
+  assert.equal(styled.textures.length, 1);
+  assert.equal(styled.textures[0].surfaceWidth, 16);
+  assert.equal(styled.textures[0].surfaceHeight, 16);
+  assert.equal(styled.textures[0].colors[253], -1);
+  assert.deepEqual(styled.polygons, [{
+    vertices: [69, 70, 71, 72],
+    fill: 40,
+    left: 20,
+    right: 20,
+    texture: 0,
+    outline: 0,
+  }]);
+  // Seven [Move] rows (+14 on X) modified ball 1's raw position from 6 to 20.
+  drawBabyFrame(styled, 1, null, 0, null, "2:3");
+  assert.deepEqual(styled.frames[1].frame[1].slice(0, 3), [20, 0, 10]);
 });

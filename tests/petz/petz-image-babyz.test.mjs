@@ -1948,3 +1948,196 @@ test("Babyz characters support Body paint across classic 10-shade bands and Cust
     adapter.dispose();
   }
 });
+
+function build16BitXrgb1555Bmp(width, height, wordAt) {
+  const stride = Math.ceil(width * 2 / 4) * 4;
+  const offset = 54;
+  const out = new Uint8Array(offset + stride * height);
+  const view = new DataView(out.buffer);
+  out[0] = 0x42;
+  out[1] = 0x4d;
+  view.setUint32(2, out.length, true);
+  view.setUint32(10, offset, true);
+  view.setUint32(14, 40, true);
+  view.setInt32(18, width, true);
+  view.setInt32(22, height, true);
+  view.setUint16(26, 1, true);
+  view.setUint16(28, 16, true);
+  view.setUint32(34, stride * height, true);
+  for (let y = 0; y < height; y++) {
+    const dstRow = offset + (height - 1 - y) * stride;
+    for (let x = 0; x < width; x++) {
+      view.setUint16(dstRow + x * 2, wordAt(x, y), true);
+    }
+  }
+  return out;
+}
+
+function buildHexedFullAgeBabySaveBytes(palette768) {
+  const headerSize = 0x435;
+  const bodyMarker = new TextEncoder().encode("pfmagic1\0");
+  const cacheEnd = Uint8Array.of(0x00, 0xaa, 0xcc, 0xbb, 0x03);
+
+  // Build >256 total balls (12 base + 260 added = 272 balls) to exercise enlarged depth ordering,
+  // added-ball polygons with edge colors and outline = 0, centered (0, 0, 0) unprojected blush paint,
+  // and custom 16-bit + 8-bit [Texture List] tile dimensions.
+  const addedRows = [];
+  for (let i = 0; i < 256; i++) {
+    const dx = -24 + (i % 16) * 3;
+    const dy = -48 - Math.floor(i / 16) * 2;
+    addedRows.push(`0, ${dx}, ${dy}, 12, 41, 244, 0, 1, 0, -1, 18, 8, 0, 1`);
+  }
+  // Six wing balls behind the torso (indices 268..273) forming two adjacent polygons with an inner seam
+  addedRows.push("4, -95, -55, 28, 60, 244, 0, 0, 0, -1, 12, 0, 0, -1");
+  addedRows.push("4, 95, -55, 28, 60, 244, 0, 0, 0, -1, 12, 0, 0, -1");
+  addedRows.push("4, 95, 55, 28, 60, 244, 0, 0, 0, -1, 12, 0, 0, -1");
+  addedRows.push("4, -95, 55, 28, 60, 244, 0, 0, 0, -1, 12, 0, 0, -1");
+  addedRows.push("4, 0, -55, 28, 60, 244, 0, 0, 0, -1, 4, 0, 0, -1");
+  addedRows.push("4, 0, 55, 28, 60, 244, 0, 0, 0, -1, 4, 0, 0, -1");
+
+  const activeCacheText = [
+    "[Texture List]",
+    "\\art\\autobuild\\hair3.bmp 1",
+    "\\Resource\\Babyz\\curl_16bit.bmp 0 40 40",
+    "\\Resource\\Babyz\\wing_8bit.bmp 0 128 128",
+    "\\Resource\\Babyz\\brow_8bit.bmp 0 16 16",
+    "[Little one]",
+    `${UPLOADED_BABY_ROLE.appearance}.lnz`,
+    "[256 Eyelid Color]",
+    "20",
+    "[Add Ball]",
+    ...addedRows,
+    "0, 0, -24, -48, 30, 244, 0, 0, 0, -1, 10, 8, 0, 3",
+    "[Polygons]",
+    "268, 272, 273, 271, 60, 30, 30, 0, 2, 0",
+    "272, 269, 270, 273, 60, 30, 30, 0, 2, 0",
+    "[Paint Ballz]",
+    "8, 85, 0, 0, 0, 20, -1, 0, -1, -1, -1, 0",
+  ].join("\n");
+  const uneditedSecondCache = [
+    "[Texture List]",
+    "\\art\\autobuild\\hair3.bmp 1",
+    "[Little one]",
+    `${UPLOADED_BABY_ROLE.appearance}.lnz`,
+  ].join("\n");
+
+  const c0Bytes = new TextEncoder().encode(activeCacheText);
+  const c1Bytes = new TextEncoder().encode(uneditedSecondCache);
+  const firstCacheBodyOffset = 6916 - headerSize;
+  const slotsBodyOffset = firstCacheBodyOffset + c0Bytes.length + cacheEnd.length + c1Bytes.length + cacheEnd.length + 4;
+  const body = new Uint8Array(slotsBodyOffset + 21 * 196 + 8);
+  const bodyView = new DataView(body.buffer);
+
+  body.set(bodyMarker, 0);
+  bodyView.setUint32(0x484 - headerSize, UPLOADED_BABY_ROLE.seed, true);
+  bodyView.setInt32(0xde8 - headerSize + 8, UPLOADED_BABY_ROLE.savedFatness, true);
+  // Full-age baby (age = 100 at save offset 0xe08) selects active cache c0 when c0 and c1 diverge
+  bodyView.setInt32(0xe08 - headerSize, 100, true);
+
+  const colorsAt = 3600 - headerSize;
+  body[colorsAt] = 1;
+  body[colorsAt + 1] = 0;
+  bodyView.setInt32(colorsAt + 2, 18, true);
+  const maskLenAt = colorsAt + 6;
+  bodyView.setUint32(maskLenAt, 645, true);
+  const groupsLenAt = maskLenAt + 4 + 645;
+  bodyView.setUint32(groupsLenAt, 15, true);
+  const ballsLenAt = groupsLenAt + 4 + 60;
+  bodyView.setUint32(ballsLenAt, 645, true);
+
+  body.set(bodyMarker, 6907 - headerSize);
+  let cursor = firstCacheBodyOffset;
+  body.set(c0Bytes, cursor);
+  cursor += c0Bytes.length;
+  body.set(cacheEnd, cursor);
+  cursor += cacheEnd.length;
+  body.set(c1Bytes, cursor);
+  cursor += c1Bytes.length;
+  body.set(cacheEnd, cursor);
+  cursor += cacheEnd.length;
+  bodyView.setUint32(cursor, UPLOADED_BABY_ROLE.seed, true);
+
+  const portrait = new Uint8Array(40 + 1024 + 200 * 150);
+  const pView = new DataView(portrait.buffer);
+  pView.setUint32(0, 40, true);
+  pView.setInt32(4, 200, true);
+  pView.setInt32(8, 150, true);
+  pView.setUint16(12, 1, true);
+  pView.setUint16(14, 8, true);
+  pView.setUint32(20, 200 * 150, true);
+  for (let i = 0; i < 256; i++) {
+    const p = 40 + i * 4;
+    portrait[p] = palette768[i * 3 + 2];
+    portrait[p + 1] = palette768[i * 3 + 1];
+    portrait[p + 2] = palette768[i * 3];
+  }
+  portrait.fill(43, 1064);
+
+  return frameBabySave({
+    id: UPLOADED_BABY_ROLE.houseId,
+    baby: {
+      name: UPLOADED_BABY_ROLE.name,
+      appearance: UPLOADED_BABY_ROLE.appearance,
+      seed: UPLOADED_BABY_ROLE.seed,
+      initialFatness: UPLOADED_BABY_ROLE.initialFatness,
+      loadType: UPLOADED_BABY_ROLE.loadType,
+    },
+    sessionId: UPLOADED_BABY_ROLE.sessionId,
+    body,
+    portrait,
+  });
+}
+
+test("Image Maker renders hexed full-age Babyz saves with diverging caches, 16-bit chroma-transparent tiles, >256 balls, added polygons, and centered paintballs", async () => {
+  const env = await ensureSyntheticBabyzEnvironment();
+  const { fetch } = env.createFakeFetch();
+  const sharedTextures = new Map();
+  let texVersion = 1;
+  const adapter = createBabyzAdapter({
+    fetch,
+    resolveCustomTexture: stem => sharedTextures.get(stem) ?? null,
+    getCustomTextureVersion: () => texVersion,
+  });
+
+  try {
+    // 16-bit XRGB1555 curl tile (40x40) with 0x7c1f (#ff00ff) transparent border and blue (50, 90, 210 -> index 17) interior
+    const blueWord = ((50 >> 3) << 10) | ((90 >> 3) << 5) | (210 >> 3);
+    const curl16Bmp = build16BitXrgb1555Bmp(40, 40, (x, y) => (x < 4 || y < 4 ? 0x7c1f : blueWord));
+    // 8-bit wing texture (16x16) filled with green palette index 60 (RGB 40, 175, 90)
+    const wing8Bmp = build8BitBmp(16, 16, env.palette768, () => 60);
+
+    sharedTextures.set("CURL_16BIT", { stem: "CURL_16BIT", name: "curl_16bit.bmp", source: "localFiles", bytes: curl16Bmp });
+    sharedTextures.set("WING_8BIT", { stem: "WING_8BIT", name: "wing_8bit.bmp", source: "localFiles", bytes: wing8Bmp });
+    sharedTextures.set("BROW_8BIT", { stem: "BROW_8BIT", name: "brow_8bit.bmp", source: "localFiles", bytes: wing8Bmp });
+
+    const saveBytes = buildHexedFullAgeBabySaveBytes(env.palette768);
+    const session = await adapter.addUploadedBaby(205, {
+      bytes: saveBytes,
+      fileName: `${UPLOADED_BABY_ROLE.fileStem}.baby`,
+    });
+    assert.deepEqual(session.missingTextures, []);
+
+    const frontShot = (await session.render({
+      clip: 0,
+      view: "front",
+      blink: false,
+    })).shots[0];
+    const backShot = (await session.render({
+      clip: 0,
+      view: "back",
+      blink: false,
+    })).shots[0];
+
+    // Wing polygon (palette index 60 = RGB 40, 175, 90) and its edge color (index 30 = RGB 245, 205, 45) render cleanly
+    assert.equal(hasOpaqueRgb(backShot.rgba, 40, 175, 90), true, "Expected textured wing polygon on added balls > 256");
+    assert.equal(hasOpaqueRgb(backShot.rgba, 245, 205, 45), true, "Expected wing polygon edge color");
+    // Centered (0, 0, 0) unprojected blush paintball on cheek ball 8 (palette index 20 = RGB 230, 50, 50) renders on front view
+    assert.equal(hasOpaqueRgb(frontShot.rgba, 230, 50, 50), true, "Expected centered (0, 0, 0) unprojected paintball");
+    // 16-bit XRGB1555 curl texture maps opaque pixels to palette index 17 (50, 90, 210) with zero #ff00ff magenta fringe
+    assert.equal(hasOpaqueRgb(backShot.rgba, 50, 90, 210), true, "Expected 16-bit curl texture opaque pixels");
+    assert.equal(hasOpaqueRgb(frontShot.rgba, 255, 0, 255), false, "16-bit 0x7c1f chroma key must stay transparent");
+    assert.equal(hasOpaqueRgb(backShot.rgba, 255, 0, 255), false, "16-bit 0x7c1f chroma key must stay transparent on back view");
+  } finally {
+    adapter.dispose();
+  }
+});

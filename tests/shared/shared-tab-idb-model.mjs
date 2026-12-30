@@ -1,6 +1,6 @@
 export function sharedIndexedDB(){
  const stores=new Map(),holds=[];let made=false,turn=Promise.resolve(),deleteError=null;
- const order=(a,b)=>typeof a==='number'&&typeof b==='number'?a-b:String(a)<String(b)?-1:String(a)>String(b)?1:0,clone=v=>structuredClone(v);
+ const order=(a,b)=>typeof a==='number'&&typeof b==='number'?a-b:String(a)<String(b)?-1:String(a)>String(b)?1:0,clone=v=>v instanceof Blob?v:structuredClone(v);
  function transaction(tab,mode){
   const queue=[];let draft=null,done=false,started=false,release;const mine=new Promise(resolve=>{release=resolve;});
   const step=()=>{if(done)return;const next=queue.shift();if(next){next();queueMicrotask(step);return;}done=true;if(mode==='readwrite')for(const [name,s]of draft)stores.set(name,s);release();tx.oncomplete?.();};
@@ -12,7 +12,7 @@ export function sharedIndexedDB(){
     return{getAll:()=>ask(()=>keys().map(k=>clone(s().rows.get(k)))),getAllKeys:()=>ask(keys),get:k=>ask(()=>clone(s().rows.get(k))),getKey:k=>ask(()=>s().rows.has(k)?k:undefined),delete:k=>{if(deleteError){const error=deleteError;deleteError=null;throw error;}return ask(()=>{s().rows.delete(k);});},
      // Auto-increment insertion into an unoccupied destination. Unique-index collisions are exercised in Chromium.
      add:value=>ask(()=>{const row=clone(value),store=s(),key=store.next++;row[store.keyPath]=key;store.rows.set(key,row);return key;}),
-     put:value=>ask(()=>{const row=clone(value);let k=row[s().keyPath];if(k===undefined&&s().autoIncrement){k=s().next++;row[s().keyPath]=k;}s().rows.set(k,row);return k;}),
+     put:(value,key)=>ask(()=>{const row=clone(value);let k=s().keyPath!==null?row[s().keyPath]:key;if(k===undefined&&s().autoIncrement){k=s().next++;if(s().keyPath!==null)row[s().keyPath]=k;}s().rows.set(k,row);return k;}),
      index:field=>({get:k=>ask(()=>clone([...s().rows.values()].find(row=>row[field]===k))),
       getKey:k=>ask(()=>[...s().rows].find(([,row])=>row[field]===k)?.[0])}),
      openCursor(){const request={};let list=null,at=0;const emit=()=>{queue.push(()=>{list??=keys();request.result=at<list.length?{value:clone(s().rows.get(list[at])),continue(){at++;emit();}}:null;request.onsuccess?.();});};emit();return request;}};}};

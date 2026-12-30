@@ -42,7 +42,7 @@ Open **Hex options** on any Petz, Babyz or Oddballz character or textured 3D toy
 
 - **Breed** (Petz only) reads embedded bitmaps, stock parent and palette name from a compatible Petz 4 or 5 breed (`.cat`, `.dog`, `.bunny` or `.pig`, up to 4 MB) without installing or running breed code.
 - **Palette** (characters) uploads one or more 8-bit Windows BMPs with 256 colors, up to 8 MB each, registers them in the shared session palette list, and lets any Petz, Babyz or Oddballz character switch directly between **Default**, uploaded session palettes and palettes installed in Petz and Oddballz Local Files.
-- **Textures** takes one or more uncompressed 8-bit indexed or 24-bit Windows BMPs up to 1024 × 1024, matched by filename against `[Texture List]` (showing the active item's texture names directly in the drawer). Picking additional BMP files adds to the selected list with individual removable chips, and loaded textures are shared across Petz, Babyz and Oddballz tabs, clothes, Oddballz Flavorizer patterns and 3D toys alongside textures installed in Local Files (`Resource\Textures`).
+- **Textures** takes one or more uncompressed 1, 4, 8, 16, 24 or 32-bit Windows BMPs (including `BI_BITFIELDS` color masks and `#ff00ff` / `0x7c1f` chroma transparency on Babyz tiles) up to 1024 × 1024, matched by filename against `[Texture List]` (showing the active item's texture names directly in the drawer). Picking additional BMP files adds to the selected list with individual removable chips, and loaded textures are shared across Petz, Babyz and Oddballz tabs, clothes, Oddballz Flavorizer patterns and 3D toys alongside textures installed in Petz, Oddballz and Babyz Local Files (`Resource\Textures` and Babyz **Textures**).
 - **Use iris textures** and **Make color 253 transparent** (Petz only) match [Petz Player](petz-player.md#hexed-pets) through the shared [hex reader](../../../web/petz/player/hex.js).
 
 The combined limit is 64 companion files and 32 MB per pet.
@@ -90,6 +90,7 @@ The [scene compositor](../../../web/petz/image/scene.js) combines all loaded Pet
 
 ## Bugs
 
+- [Hexed Babyz saves dropped edited appearances and lacked custom texture loading](../../babyz/bugs/port/hexed-baby-saves-and-custom-textures.md)
 - [Custom texture surface dimensions shifted motifs off balls in previews](../engine/bugs/port/custom-texture-surface-dimensions.md)
 - [Petz Toyz failed to load or draw in Image Maker](bugs/port/image-maker-petz-toyz-loading.md)
 - [Linked two-pet animations in Image Maker played dialog turns simultaneously and misaligned attached bouts](bugs/port/image-maker-paired-animations.md)

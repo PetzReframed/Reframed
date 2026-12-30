@@ -218,14 +218,22 @@ export function rasterNativeLine({ color, leftColor = null, rightColor = null, o
 // A filled quadrilateral given by its four corners, with a line's colors, outline modes and fuzz, placed in the
 // coordinates of its corners. Babyz fills the faces of [Polygons] so (DoDrawPolygon). Petz 5 has no faces.
 export function rasterNativeQuad({ vertices, color, leftColor = null, rightColor = null, outline = -2, lookup,
-  fuzz = 0 }) {
+  fuzz = 0, source = null, skipOversizedTexture = false }) {
   const material = lineMaterial({ color, leftColor, rightColor, outline, lookup });
   if (!Array.isArray(vertices) || vertices.length !== 4) throw new Error("A native quadrilateral requires four corners.");
   validateEndpoints(vertices[0], vertices[1]);
   validateEndpoints(vertices[2], vertices[3]);
   const geometry = quadGeometry(vertices.map(({ x, y }) => ({ x, y })), fuzzLevel(fuzz));
   if (!geometry) return null;
-  return { ...fillQuad(geometry, material, null), offsetX: geometry.left, offsetY: geometry.top };
+  if (source !== null) {
+    validateTextureSource(source);
+    const surfaceWidth = source.surfaceWidth ?? TILE_SIZE, surfaceHeight = source.surfaceHeight ?? TILE_SIZE;
+    if (geometry.width > surfaceWidth || geometry.height > surfaceHeight) {
+      if (skipOversizedTexture) return null;
+      throw new Error("Native line texture window cannot fit inside the native tile.");
+    }
+  }
+  return { ...fillQuad(geometry, material, source), offsetX: geometry.left, offsetY: geometry.top };
 }
 
 // Fills each row between the quadrilateral's edges, walked from its last corner back to its first.

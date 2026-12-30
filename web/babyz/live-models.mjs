@@ -19,6 +19,8 @@ import {createWardrobe, dressedForm, garmentModel} from "./clothing.mjs";
 import {createEyes, drawnEyes} from "./eyes.mjs";
 import {gamePalette, writeGameDib} from "./game-dib.mjs";
 import {createLook} from "./look.mjs";
+import {RAW_POSE_SOURCE, createLazyFrameLookup, createLazyLayersProxy, modifyRawPosePositions, preconvertBabyzTexture}
+  from "./raw-poses.mjs";
 
 const SVG = "http://www.w3.org/2000/svg", XHTML = "http://www.w3.org/1999/xhtml";
 const LAZY_FRAMES = Symbol.for("babyz.lazyFrames"), LAZY_LAYERS = Symbol.for("babyz.lazyLayers");
@@ -290,9 +292,10 @@ export function pictureMarkup(picture, {dx = 0, dy = 0, clipId = "live-eye", loo
 // the levels their groups get while they are up change nothing here: every sort of the baby is exact (drawBallModel).
 export function babyDepthOrder(form) {
   const groups = form.addedGroups;
+  const maxBalls = Math.max(645, form.balls.length);
   const groupActivity = Array.from({length: 16}, (_, group) => group === 0 ? 100 : groups.includes(group) ? 0 : -1);
-  return updateNativeDepthOrderGroups(createNativeDepthOrderState(form.baseBallCount, form.balls.length),
-                                      {groupActivity, addedGroups: groups, headBalls: form.tears});
+  return updateNativeDepthOrderGroups(createNativeDepthOrderState(form.baseBallCount, form.balls.length, maxBalls),
+                                      {groupActivity, addedGroups: groups, headBalls: form.tears}, maxBalls);
 }
 
 // The records of a frame's `count` base balls from the packed form the pages carry (tools/babyz/baby_model.py
@@ -380,10 +383,12 @@ function savedFace(projection, branch, saved, form) {
   const {indices, percentages} = geometry;
   const initial = percentages[branch];
   // The fixed projection anchor supplies angles but cannot itself move.
-  const moves = saved.moves?.every(row => indices.indexOf(row[0]) > 0 &&
+  const moves = saved.moves?.length <= 5 && saved.moves.every(row => indices.indexOf(row[0]) > 0 &&
+    row.slice(1, 4).every(value => Math.abs(value) <= 96) &&
     (row.length === 4 || indices.includes(row[4]))) ? saved.moves : geometry.moves;
   // A projection onto an added ball has no effect on the base skeleton.
-  const valid = saved.project?.every(([a, b]) => a >= 0 && a < form.balls.length && b >= 0 && b < form.balls.length);
+  const valid = saved.project?.length <= 2 &&
+    saved.project.every(([a, b]) => a >= 0 && a < form.balls.length && b >= 0 && b < form.balls.length);
   const rows = valid && saved.project.filter(([, ball]) => ball < form.baseBallCount);
   const [anchor, target, percent] = rows?.length === 1 ? rows[0] : [];
   const scale = anchor === indices[0] && target === projection.ball && percent >= 50 && percent <= 150 ?
@@ -511,20 +516,55 @@ export function houseAppearance(source, name, saved, seed) {
   let placement;
   let {form, lids, garmentSizes} = choice;
   if (choice.details && draw) form = adoptionDetails(form, choice.details, appearances.textures, draw);
-  // Match only converted stock tiles. CleanupTextureInfo (0x4b879e) clears
-  // a missing bitmap on balls and paint alike. Keep unsupported rows separate.
+  // Match custom player textures first, then converted stock tiles. CleanupTextureInfo (0x4b879e)
+  // clears a missing bitmap on balls, polygons and paint alike. Keep unsupported rows separate.
   const remapped = new Map();
   function savedTexture(textures, slot, fill) {
     if (slot < 0 || fill < 10 || fill > 229) return null;
     const name = saved.textureNames?.[slot];
     if (!name) return -1;
+    const mode = saved.textureModes?.[slot] ?? 0;
+    const tileSize = saved.textureTiles?.[slot] ?? [256, 256];
+    const customRaw = stock.customTextures instanceof Map ? (stock.customTextures.get(name) ?? null) : null;
+    if (customRaw) {
+      const customKey = `custom:${name}:${mode}:${tileSize[0]}x${tileSize[1]}:${fill}`;
+      if (!remapped.has(customKey)) {
+        let converted = null;
+        try {
+          converted = preconvertBabyzTexture(customRaw, mode, tileSize, fill, stock.palette);
+        } catch {
+          converted = null;
+        }
+        remapped.set(customKey, converted);
+      }
+      const customEntry = remapped.get(customKey);
+      if (customEntry) {
+        const index = textures.indexOf(customEntry);
+        return index < 0 ? textures.push(customEntry) - 1 : index;
+      }
+    }
     const tile = appearances.textureNames?.indexOf(name) ?? -1;
     if (tile < 0) return null;
     let entry = appearances.textures[tile];
-    const mode = saved.textureModes?.[slot];
-    if (mode) {
-      const key = tile + ":" + mode + ":" + fill;
-      if (!remapped.has(key)) remapped.set(key, remappedTexture(entry, mode, fill));
+    const customTile = tileSize[0] !== 256 || tileSize[1] !== 256;
+    if (customTile) {
+      if (!entry || typeof entry !== "object" || entry.width > tileSize[0] || entry.height > tileSize[1]) {
+        return -1;
+      }
+    }
+    if (mode || customTile) {
+      const key = `${tile}:${mode}:${tileSize[0]}x${tileSize[1]}:${fill}`;
+      if (!remapped.has(key)) {
+        let next = mode ? remappedTexture(entry, mode, fill) : {...entry};
+        if (customTile) {
+          next = {...next};
+          if (tileSize[0] !== 256) next.surfaceWidth = tileSize[0];
+          else delete next.surfaceWidth;
+          if (tileSize[1] !== 256) next.surfaceHeight = tileSize[1];
+          else delete next.surfaceHeight;
+        }
+        remapped.set(key, next);
+      }
       entry = remapped.get(key);
     }
     const index = textures.indexOf(entry);
@@ -566,7 +606,7 @@ export function houseAppearance(source, name, saved, seed) {
   // Use the seeded form's attachment order. Its hidden landing, mouth and
   // tear anchors control play and must never move with a cosmetic edit.
   const sameForm = saved && (!saved.form || saved.form === name) && (!saved.balls || materials);
-  const fixed = form.balls.length - form.baseBallCount;
+  let fixed = form.balls.length - form.baseBallCount;
   // The same number can name a different attachment on another hairstyle.
   function sameBall(index, count = form.balls.length) {
     if (index < form.baseBallCount) return true;
@@ -584,8 +624,37 @@ export function houseAppearance(source, name, saved, seed) {
       return group === rows[i][12] && (!attachment || rows[i][0] === attachment[0]);
     });
   }
+  function extendsMaster(rows) {
+    if (!sameForm || !choice.details) return false;
+    const masterFixed = choice.details.start - choice.form.baseBallCount;
+    if (rows.length < masterFixed) return false;
+    for (let i = 0; i < masterFixed; i++) {
+      const attachment = choice.form.attached[choice.form.baseBallCount + i];
+      if (attachment && rows[i][0] !== attachment[0]) return false;
+    }
+    return true;
+  }
+  const useMasterAttachments = Boolean(
+    saved?.added && !(saved.added.length === fixed || extendsStyle(saved.added)) && extendsMaster(saved.added),
+  );
+  if (useMasterAttachments) {
+    const {start, lineAt, lineCount} = choice.details;
+    const masterFixed = start - choice.form.baseBallCount;
+    const seededHairLines = form.lines.length - choice.form.lines.length + lineCount;
+    const lines = form.lines.slice();
+    lines.splice(lineAt, Math.max(0, seededHairLines));
+    form = {
+      ...form,
+      lines,
+      balls: form.balls.slice(0, start),
+      attached: Object.fromEntries(Object.entries(form.attached).filter(([ball]) => Number(ball) < start)),
+      addedGroups: form.addedGroups.slice(0, masterFixed),
+      head: form.head && {...form.head, balls: form.head.balls.filter(ball => ball < start)},
+    };
+    fixed = masterFixed;
+  }
   let attachmentAreas;
-  if (saved?.added && (saved.added.length === fixed || extendsStyle(saved.added))) {
+  if (saved?.added && (useMasterAttachments || saved.added.length === fixed || extendsStyle(saved.added))) {
     // InitBabySprite sets group 1 to 100 (0x5837d0). It includes the hidden landing
     // point and the first tooth. All stock forms omit both ends of that line.
     const omissions = sameForm && validOmissions(form.baseBallCount + saved.added.length);
@@ -603,7 +672,7 @@ export function houseAppearance(source, name, saved, seed) {
       } else if (parent < 0 || parent >= form.baseBallCount) break;
       const relative = reference >= 0 && reference < form.baseBallCount && group === 0 && !saved.fixedAttachmentSizes;
       if ((!relative && reference !== -1) || diameter < (relative ? -100 : 1) || diameter > 100 || area < 0 || area > 20 ||
-          Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) > 256 || fill < 0 || fill > 255 ||
+          Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) > 2048 || fill < 0 || fill > 255 ||
           outlineColor < -1 || outlineColor > 255 || fuzz < -1 || fuzz > 8 || outline < -2 || outline > 3 ||
           slot < -1 || slot >= 256) continue;
       const texture = savedTexture(textures, slot, fill);
@@ -624,6 +693,7 @@ export function houseAppearance(source, name, saved, seed) {
       if (form.head && areas.size) attachmentAreas = areas;
     }
   }
+  let customPositions = null, customLayers = null;
   const originalScales = form.scales ?? stock.scales;
   // Resolve endpoints on this hairstyle before clothing adds any new balls.
   if (sameForm) {
@@ -643,7 +713,51 @@ export function houseAppearance(source, name, saved, seed) {
       }
       form = {...form, balls};
     }
-    placement = savedFace(projection, branch, saved, form);
+    const rawSource = appearances[RAW_POSE_SOURCE];
+    if (rawSource && (saved.moves || saved.project)) {
+      const baseCount = form.baseBallCount, totalCount = form.balls.length;
+      const validMoves = saved.moves?.every(([target, x, y, z, ref = target]) =>
+        target >= 0 && target < baseCount && ref >= 0 && ref < baseCount &&
+        x >= -32768 && x <= 32767 && y >= -32768 && y <= 32767 && z >= -32768 && z <= 32767);
+      const validProject = saved.project?.every(([anchor, target, percent]) =>
+        anchor >= 0 && anchor < totalCount && target >= 0 && target < totalCount &&
+        Math.abs(percent) <= 1000);
+      const activeMoves = validMoves
+        ? saved.moves.map(([target, x, y, z, reference = target]) => ({target, reference, offset: [x, y, z]}))
+        : rawSource.defaultMoves;
+      const activeProjections = validProject
+        ? saved.project.map(([anchor, target, percent]) => ({anchor, target, percent}))
+        : (branch >= 0 && rawSource.branchProjections?.[branch]) ?? rawSource.defaultProjections;
+      if (validMoves || validProject) {
+        const modCache = new Map();
+        const getCustomPositions = frameNumber => {
+          if (!modCache.has(frameNumber)) {
+            const rawFrame = rawSource.readRawFrame(frameNumber);
+            modCache.set(
+              frameNumber,
+              modifyRawPosePositions(rawFrame.positions, rawFrame.rotations, baseCount, activeMoves, activeProjections),
+            );
+          }
+          return modCache.get(frameNumber);
+        };
+        customPositions = createLazyFrameLookup(rawSource.directory.frameCount, frameNumber => {
+          const cuPos = rawSource.cuPositions(frameNumber);
+          const pos = getCustomPositions(frameNumber);
+          let changed;
+          for (let ball = 0; ball < baseCount; ball++) {
+            const base = 3 * ball;
+            if (pos[base] !== cuPos[base] || pos[base + 1] !== cuPos[base + 1] || pos[base + 2] !== cuPos[base + 2]) {
+              changed ??= {};
+              changed[ball] = [pos[base], pos[base + 1], pos[base + 2]];
+            }
+          }
+          return changed;
+        });
+        customLayers = createLazyLayersProxy(rawSource.directory.frameCount, getCustomPositions);
+      }
+    } else {
+      placement = savedFace(projection, branch, saved, form);
+    }
     if (saved.scales && (saved.scales.points !== originalScales.points || saved.scales.balls !== originalScales.balls)) {
       form = {...form, scales: saved.scales};
     }
@@ -666,8 +780,24 @@ export function houseAppearance(source, name, saved, seed) {
     }
     if (saved.lines && (!saved.added || saved.added.length === count - form.baseBallCount) &&
         saved.lines.every(({start, end}) => start < count && end < count)) form = {...form, lines: saved.lines};
-    if (saved.polygons?.every(({vertices}) => vertices.every(i => i < form.baseBallCount))) {
-      form = {...form, polygons: saved.polygons};
+    if (saved.polygons && (!saved.added || saved.added.length === count - form.baseBallCount) &&
+        saved.polygons.every(({vertices}) => vertices.every(i => i < count))) {
+      const textures = [...(form.textures ?? [])], polygons = [];
+      for (const poly of saved.polygons) {
+        if (poly.texture !== undefined) {
+          const resolved = savedTexture(textures, poly.texture, poly.fill);
+          if (resolved === -1) break;
+          const next = {...poly};
+          if (resolved === null) delete next.texture;
+          else next.texture = resolved;
+          polygons.push(next);
+        } else {
+          polygons.push(poly);
+        }
+      }
+      if (polygons.length === saved.polygons.length) {
+        form = {...form, polygons, ...(textures.length ? {textures} : {})};
+      }
     }
     if (saved.eyes?.every(({eye, iris}) => eye < form.baseBallCount && iris < form.baseBallCount)) {
       form = {...form, eyes: saved.eyes};
@@ -696,7 +826,7 @@ export function houseAppearance(source, name, saved, seed) {
       const texture = savedTexture(textures, slot, fill);
       if (texture === -1 || ball >= form.balls.length) break;
       const length = Math.hypot(x, y, z);
-      const paint = {ball, size: Math.abs(size), direction: [x / length, y / length, z / length],
+      const paint = {ball, size: Math.abs(size), direction: length ? [x / length, y / length, z / length] : [0, 0, 0],
         fill, fuzz, texture, project: !!project};
       if (size < 0) spots.push({...paint, at: paintBalls.length});
       else paintBalls.push(paint);
@@ -715,9 +845,13 @@ export function houseAppearance(source, name, saved, seed) {
   if (saved?.lid !== undefined) lids = {...lids, upper: stock.palette[saved.lid]};
   const mapAppearanceFrame = (number, entry) => {
     const frame = {frame: entry.frame};
-    const point = patch?.positions[number];
-    if (point) frame.positions = {...appearances.positions[number], [projection.ball]: point};
-    else if (appearances.positions[number]) frame.positions = appearances.positions[number];
+    if (customPositions) {
+      if (customPositions[number]) frame.positions = customPositions[number];
+    } else {
+      const point = patch?.positions[number];
+      if (point) frame.positions = {...appearances.positions[number], [projection.ball]: point};
+      else if (appearances.positions[number]) frame.positions = appearances.positions[number];
+    }
     // Added balls have the selected form's own sizes, including when CU had more of them.
     if (entry.diameters) frame.diameters = entry.diameters.slice(0, form.baseBallCount).map((size, ball) =>
       size - stock.balls[ball].diameter + form.balls[ball].diameter);
@@ -740,11 +874,11 @@ export function houseAppearance(source, name, saved, seed) {
                        balls * originalScales.balls / form.scales.balls, base];
     }
   }
-  const layers = typeof patch?.layers?.[LAZY_LAYERS] === "function"
+  const layers = customLayers ?? (typeof patch?.layers?.[LAZY_LAYERS] === "function"
     ? patch.layers[LAZY_LAYERS]()
     : typeof appearances.layers?.[LAZY_LAYERS] === "function"
       ? appearances.layers[LAZY_LAYERS](patch?.layers)
-      : {...appearances.layers, ...patch?.layers};
+      : {...appearances.layers, ...patch?.layers});
   if (placement) {
     adjustFaceLayers(layers, placement);
     form = {...form, placement};
@@ -849,9 +983,10 @@ export function drawGazingFrame(form, number, depthOrder, yaw, head, lids, gaze)
 // of their average basis, each component truncated as DrawEyeball truncates it (Babyz.exe VA 0x48e3ba).
 function frameAttributesFromProjected(model, projected, [cx, cy], ballPoints, drawnOrder) {
   const {actor, points, halves} = projected;
-  const order = drawnOrder ?? stepNativeDepthOrder(createNativeDepthOrder(model.balls.length), {
+  const maxBalls = Math.max(645, model.balls.length);
+  const order = drawnOrder ?? stepNativeDepthOrder(createNativeDepthOrder(model.balls.length, maxBalls), {
     depths: points.map(point => point[2]), headBall: -1, eyeBalls: [-1, -1], mouthBalls: [-1, -1, -1, -1], threshold: 0
-  });
+  }, maxBalls);
   let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
   const hitBalls = [];
   for (let i = 0; i < order.length; i++) {
@@ -1396,6 +1531,17 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
     const place = currentPlace();
     if (place) show(place);
   }
+  (doc.mainDocument ?? doc).addEventListener?.("babyz-textures-changed", event => {
+    const customTextures = event?.detail?.customTextures;
+    if (base?.model && customTextures instanceof Map) base.model.customTextures = customTextures;
+    if (!form || !data?.savedMaterials?.textureNames) return;
+    const nextForm = houseAppearance(base.model, data.dataset?.appearance, data.savedMaterials,
+                                     Number(data.dataset?.seed));
+    if (!nextForm) return;
+    form = {...form, balls: nextForm.balls, textures: nextForm.textures, paintBalls: nextForm.paintBalls,
+      spots: nextForm.spots, polygons: nextForm.polygons};
+    redraw();
+  });
   const layersOf = place => place.getAttribute("data-layers") ?? "";
   // A frame of the high chair's names the ball the chair's tray is drawn after (data-tray-ball,
   // tools/babyz/pose_preview.py TRAY_BALL). Its drawing ends with what follows that ball in a group named after the

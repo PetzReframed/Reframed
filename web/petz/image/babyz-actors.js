@@ -336,6 +336,7 @@ function loadBabyzModules() {
       BABYZ_ROOMS: bundleMod.BABYZ_ROOMS,
       buildBabyLiveFormFromRaw: rawPosesMod.buildBabyLiveFormFromRaw,
       buildToyLiveModelFromRaw: rawPosesMod.buildToyLiveModelFromRaw,
+      decodeBabyzTextureBitmap: rawPosesMod.decodeBabyzTextureBitmap,
       parseLnzNumbers: rawPosesMod.parseLnzNumbers,
       parseLnzSections: rawPosesMod.parseLnzSections,
       afterTilt: drawingMod.afterTilt,
@@ -509,14 +510,16 @@ function paletteNearestIndexLut(palette) {
   let cached = nearestPaletteLutCache.get(palette);
   if (cached) return cached;
   const rgb = parsePaletteRgbTable(palette);
-  const lut = new Uint8Array(4096);
-  for (let key = 0; key < 4096; key++) {
-    const r = ((key >> 8) & 15) * 17;
-    const g = ((key >> 4) & 15) * 17;
-    const b = (key & 15) * 17;
-    let best = 0;
+  const limit = Math.min(255, palette.length);
+  const lut = new Uint8Array(32768);
+  for (let key = 0; key < 32768; key++) {
+    const r = Math.round(((key >> 10) & 31) * 255 / 31);
+    const g = Math.round(((key >> 5) & 31) * 255 / 31);
+    const b = Math.round((key & 31) * 255 / 31);
+    let best = 1;
     let bestDist = Infinity;
-    for (let i = 0; i < palette.length; i++) {
+    for (let i = 1; i < limit; i++) {
+      if (i === FILMSTRIP_TRANSPARENT) continue;
       const dr = rgb[i * 3] - r;
       const dg = rgb[i * 3 + 1] - g;
       const db = rgb[i * 3 + 2] - b;
@@ -533,9 +536,12 @@ function paletteNearestIndexLut(palette) {
   return lut;
 }
 
-function decodeBabyzTextureInput(rawBytes, palette) {
+function decodeBabyzTextureInput(rawBytes, palette, decodeBabyzTextureBitmap = null) {
   if (!rawBytes) return null;
   if (!(rawBytes instanceof Uint8Array)) return rawBytes;
+  if (typeof decodeBabyzTextureBitmap === "function") {
+    return decodeBabyzTextureBitmap(rawBytes, palette);
+  }
   const offset = rawBytes[0] === 0x42 && rawBytes[1] === 0x4d ? 14 : 0;
   if (offset + 40 <= rawBytes.length) {
     const view = new DataView(rawBytes.buffer, rawBytes.byteOffset, rawBytes.byteLength);
@@ -543,7 +549,6 @@ function decodeBabyzTextureInput(rawBytes, palette) {
       return decodeIndexedTextureDib(rawBytes);
     }
   }
-  // Support 24-bit uncompressed Windows BMPs by mapping RGB pixels onto the active Babyz palette.
   const decoded = decodeBmpRgba(rawBytes);
   if (decoded.width > MAX_TILE_SIDE || decoded.height > MAX_TILE_SIDE) {
     throw Error("Texture bitmap exceeds 1024 × 1024 pixels.");
@@ -554,8 +559,15 @@ function decodeBabyzTextureInput(rawBytes, palette) {
   const rgba = decoded.rgba;
   for (let i = 0; i < total; i++) {
     const at = i * 4;
-    const key = ((rgba[at] >> 4) << 8) | ((rgba[at + 1] >> 4) << 4) | (rgba[at + 2] >> 4);
-    pixels[i] = lut[key];
+    const r = rgba[at], g = rgba[at + 1], b = rgba[at + 2];
+    if (r === 255 && g === 0 && b === 255) {
+      pixels[i] = FILMSTRIP_TRANSPARENT;
+    } else {
+      const r5 = Math.round(r * 31 / 255);
+      const g5 = Math.round(g * 31 / 255);
+      const b5 = Math.round(b * 31 / 255);
+      pixels[i] = lut[(r5 << 10) | (g5 << 5) | b5];
+    }
   }
   return { width: decoded.width, height: decoded.height, pixels, palette: null };
 }
@@ -576,8 +588,21 @@ function prepareNormalizedTextureBitmap(rawBytes, mode, tile, palette) {
   } catch {
     return null;
   }
-  if (!decoded || decoded.width > surfaceWidth || decoded.height > surfaceHeight) return null;
-  let pixels = decoded.pixels;
+  if (!decoded) return null;
+  let { width, height, pixels } = decoded;
+  if (width > surfaceWidth || height > surfaceHeight) {
+    const clipW = Math.min(width, surfaceWidth);
+    const clipH = Math.min(height, surfaceHeight);
+    const clipped = new Uint8Array(clipW * clipH);
+    const topOffset = height - clipH;
+    for (let y = 0; y < clipH; y++) {
+      const from = (topOffset + y) * width;
+      clipped.set(pixels.subarray(from, from + clipW), y * clipW);
+    }
+    pixels = clipped;
+    width = clipW;
+    height = clipH;
+  }
   if (Array.isArray(decoded.palette) && decoded.palette.length && palette.length) {
     const map = roomMapping(decoded.palette, palette);
     pixels = Uint8Array.from(pixels, idx => map[idx]);
@@ -590,8 +615,8 @@ function prepareNormalizedTextureBitmap(rawBytes, mode, tile, palette) {
     }
   }
   return {
-    width: decoded.width,
-    height: decoded.height,
+    width,
+    height,
     ...(surfaceWidth !== TILE_SIDE ? { surfaceWidth } : {}),
     ...(surfaceHeight !== TILE_SIDE ? { surfaceHeight } : {}),
     pixelsBase64: bytesToBase64(pixels),
@@ -912,11 +937,11 @@ function parseClzGarment(text, garmentName, parseLnzNumbers) {
     if (values.length !== 11 && values.length !== 12) continue;
     const [ux, uy, uz] = values.slice(2, 5);
     const length = Math.hypot(ux, uy, uz);
-    if (!length || values[8] !== -1 || values[1] < 0 || values[1] > 100) continue;
+    if (!Number.isFinite(length) || values[8] !== -1 || values[1] < 0 || values[1] > 100) continue;
     flatPaints.push({
       ball: Math.trunc(values[0]),
       size: Math.trunc(values[1]),
-      direction: [ux / length, uy / length, uz / length],
+      direction: length ? [ux / length, uy / length, uz / length] : [0, 0, 0],
       fill: aliasLnzColor(Math.trunc(values[5])),
       fuzz: Math.trunc(values[7]),
       texture: Math.trunc(values[10]),
@@ -1300,12 +1325,14 @@ function extractSavedBabyData(bytes, mods) {
 
 function babyDepthOrder(form) {
   const groups = form.addedGroups;
+  const maxBalls = Math.max(645, form.balls.length);
   const groupActivity = Array.from({ length: 16 }, (_, group) =>
     group === 0 ? 100 : groups.includes(group) ? 0 : -1,
   );
   return updateNativeDepthOrderGroups(
-    createNativeDepthOrderState(form.baseBallCount, form.balls.length),
+    createNativeDepthOrderState(form.baseBallCount, form.balls.length, maxBalls),
     { groupActivity, addedGroups: groups, headBalls: form.tears },
+    maxBalls,
   );
 }
 
@@ -2389,14 +2416,14 @@ export function createBabyzAdapter({
           continue;
         }
         try {
-          const decoded = decodeBabyzTextureInput(raw, activePalette);
+          const decoded = decodeBabyzTextureInput(raw, activePalette, mods.decodeBabyzTextureBitmap);
           if (decoded) resolvedBabyTextures.set(spec.name, decoded);
         } catch {
           // Ignore malformed override bitmap and fall back to stock texture if present.
           const fallback = stockTextures.get(spec.name);
           if (fallback) {
             try {
-              const decodedFallback = decodeBabyzTextureInput(fallback, activePalette);
+              const decodedFallback = decodeBabyzTextureInput(fallback, activePalette, mods.decodeBabyzTextureBitmap);
               if (decodedFallback) resolvedBabyTextures.set(spec.name, decodedFallback);
             } catch {}
           }
@@ -3009,13 +3036,13 @@ export function createBabyzAdapter({
             continue;
           }
           try {
-            const decoded = decodeBabyzTextureInput(raw, activePalette);
+            const decoded = decodeBabyzTextureInput(raw, activePalette, mods.decodeBabyzTextureBitmap);
             if (decoded) resolved.set(spec.name, decoded);
           } catch {
             const fallback = stockTextures.get(spec.name);
             if (fallback) {
               try {
-                const decodedFallback = decodeBabyzTextureInput(fallback, activePalette);
+                const decodedFallback = decodeBabyzTextureInput(fallback, activePalette, mods.decodeBabyzTextureBitmap);
                 if (decodedFallback) resolved.set(spec.name, decodedFallback);
               } catch {}
             }
