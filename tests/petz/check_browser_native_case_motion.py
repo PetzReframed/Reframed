@@ -47,7 +47,7 @@ def child(a):
        setup('started')
        scene=native(s.page,AREA)
        if scene=='Adoption Center':
-        setup('before-adoption-goto');travel(s.page,s.poll,s.tick,'global66aacc',0x3c90,'Family Room')
+        setup('before-adoption-goto');travel(s.page,s.poll,s.tick,'global66ab54', 0x3ca4,'Family Room')
        elif scene!='Family Room':
         setup('before-case-goto');s.go('Family Room')
        setup('arrived');assert native(s.page,AREA)=='Family Room';s.wait(5)

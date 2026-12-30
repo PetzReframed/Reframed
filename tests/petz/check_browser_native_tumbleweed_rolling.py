@@ -56,7 +56,7 @@ def child(a):
       page.wait_for_timeout(50)
      raise AssertionError('Timed out: '+expr)
     native(page,INSTALL)
-    current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Wild West')
+    current=native(page,AREA);travel(page,poll,tick,'global66ab54', 0x3ca4,'Wild West')
     deadline=time.monotonic()+150; initial=tick()
     trace=None
     while time.monotonic()<deadline and tick()-initial<=3000:

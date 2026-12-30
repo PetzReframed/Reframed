@@ -9,8 +9,7 @@ class PublicTravel(unittest.TestCase):
         source=(Path(__file__).resolve().parents[2]/'tests/petz/check_browser_native_goto.py').read_text()
         self.assertIn('Sprite_Adpt 0x3c60+i*16',source)
         self.assertIn('Sprite_Case 0x3c74+i*16',source)
-        self.assertEqual(subject.route('Adoption Center'),('global66aacc',0x3c60+3*16))
-        for room in ['Back Yard','Family Room']:
+        for room in ['Adoption Center','Back Yard','Family Room']:
             self.assertEqual(subject.route(room),('global66ab54',0x3c74+3*16))
     def test_real_helper_selects_case_and_bounds_waits(self):
         page=Mock();poll=Mock();tick=lambda:100

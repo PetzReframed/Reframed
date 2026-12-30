@@ -240,7 +240,7 @@ def run(browser,origin,runtime,relaunch=False):
         page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         assert ('worker' if application_worker(page) else 'main')==runtime
-        entry=travel(page,poll,tick,'global66aacc',0x3c90,'Kitchen')
+        entry=travel(page,poll,tick,'global66ab54', 0x3ca4,'Kitchen')
         first=native(page,STATE);print(json.dumps({'stage':'kitchen-first-entry','state':first}),flush=True)
         assert_inventory(first,expected)
         assert all(c['state']==0 for c in first['cabinets']),first
@@ -329,7 +329,7 @@ def run(browser,origin,runtime,relaunch=False):
             assert native(page,"(R,C,G)=>typeof R.owners.world.invokeNativeHostLoadParentVirtual==='undefined'&&G.kitchenTemporary===undefined"),'Fresh Application must have no prior observer/state'
             current=native(page,"R=>{const b=R.owners.world.global66a820.field32a;return String.fromCharCode(...b.subarray(0,b.indexOf(0)));}")
             if current!='Kitchen':
-                source=('global66aacc',0x3c90) if current=='Adoption Center' else ('global66ab54',0x3ca4)
+                source=('global66ab54', 0x3ca4)
                 travel(page,poll,tick,*source,'Kitchen')
             restored=native(page,STATE);assert_inventory(restored,expected,restored=True)
             assert restored['previousTemporaryStillRegistered'] is None and restored['restores']==[],restored

@@ -12,25 +12,34 @@ The original `.pet` stores a 24-bit portrait with a navy background. Rehoming pr
 
 Larger pictures of a waiting pet, a still of it standing as in its portrait and up to nine animations, are drawn from its file outside the game by [the pet picture renderer](pet-picture-renderer.md), which reads this store's folder and writes them into a folder of its own for the bot. A pet the renderer gives up on is marked with a reason code, so that the bot can post the pet's own picture instead.
 
-The Adoption Center has a small rehoming button at the left end of the Go
-To row of its right-hand button panel (a port addition; Petz 5 has none). It shows
-a white house with a pink heart. Go To is narrower by the button's 30 pixels and
-keeps its own press, sound, label and popup; both buttons are composed from the
-original Go To art, so each keeps the panel's bevelled edges, and the new button
-has the same pressed look and Go To's sound. It is drawn by the Adoption Center
-itself, as part of the game picture, so windows and menus cover it; being part of
-the picture it has no tooltip and no accessible name of its own, and the dialog it
-opens says what it is for.
+The Toy Case travels into the Adoption Center with the player, providing room
+travel through its **Go To** button as in other rooms. Removing **Go To** from
+the Adoption Center's right-hand button panel frees the bottom-right button row
+(`ButtD`, `+3c90`) to become the split Rehome menu, divided into two equal
+bevelled buttons for the two sides of the rehoming system:
 
-Press the house button to open **Petz Looking for a Home**. Select a pet
-and choose **Meet This Pet**, or use **Rehome one of my Petz...** at the
-left of the button row to see your own pets. The **Petz Looking for a Home**
-button in the same spot takes you back to the adoption list. You can open your roster
-while the list loads, if the server is unavailable, or when the list is
-empty. Opening your roster does not reserve a pet from the list.
+- **Adopt** (left half) opens **Petz Looking for a Home** to meet and adopt a
+  pet shared by another player.
+- **Rehome** (right half) opens **Return a Pet to the Adoption Center** to
+  return one of your own pets, either privately or offered to other players.
 
-When shared adoptions are off, the button opens the return dialog directly.
-Cancel, Escape and the close button take you back to the game.
+Both halves are composed from the panel's button artwork (`ButtD` in Petz 5, or
+`ButtA` in the restored Adoption Center) so each keeps the panel's bevelled
+edges, independent pressed look and click sound. They are drawn by the Adoption
+Center itself as part of the game picture, so windows and menus cover them.
+
+Each dialog's footer still keeps a switch button on the left (**Rehome one of my
+Petz...** in **Petz Looking for a Home**, and **Petz Looking for a Home** in
+**Return a Pet to the Adoption Center**) so you can move between the two lists
+without closing the window. You can open your roster while the shared list
+loads, if the server is unavailable, or when the list is empty. Switching to
+your roster does not reserve a pet from the shared list.
+
+When shared adoptions are off (no Rehome server is enabled), the **Adopt** half
+is drawn with muted text and ignores clicks, while the **Rehome** half remains
+active and opens the return dialog directly. If deployment policy hides one
+side, the remaining visible side spans the full button width. Cancel, Escape and
+the close button take you back to the game.
 
 **Rehome one of my Petz...** opens **Return a Pet to the Adoption Center**, a classic
 dialog over the game listing every adopted pet as "Name the Breed", with the pet of

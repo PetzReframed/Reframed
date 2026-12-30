@@ -10,3 +10,19 @@ test('application shortcut consumes live application byte then reports genuinely
 test('Adpt update reloads Door after base and captures its Host before child mutation',()=>{const f=setup(),door={execution:{field3430:{field0:{door:true}}}},table=door.execution.field3430.field0;f.world.runNativeAdoptionBaseUpdate=()=>{f.s.field3d1c=door;f.s.field0={};};f.world.dispatchWorldSpriteUpdate=(a,h,slot,t)=>{assert.equal(a,door);assert.equal(t,table);assert.equal(slot,8);f.events.push('door');f.s.field0={after:true};};f.api.invoke(f.actor,T.update,8);assert.equal(f.events[0],'door');assert.equal(f.events[1][0],0x1ac);assert.equal(f.events[1][1],0);assert.throws(()=>f.api.invoke(f.actor,{...T.update},8),/canonical/);});
 test('Adpt native propagation releases only automatic scratch; host errors preserve prefix',()=>{for(const native of [true,false]){const f=setup(),error=Error('base');if(native)error.nativeCode=1;f.world.runNativeAdoptionBaseInput=()=>{throw error;};assert.throws(()=>f.api.runInput(f.actor),e=>e===error);assert.equal(f.heap.stackDiagnostics().frames,native?0:1);}});
 test('constructed Adpt input runs actual disabled base phase and leaves all button counters untouched',()=>{const f=setup();delete f.world.runNativeAdoptionBaseInput;const api=createNativeAdoptionSpriteUpdate(f.world,(host,slot)=>{assert.equal(host,f.s.field3430);assert.equal(slot,0);f.events.push('actual base');});api.invoke(f.actor,T.update,0);assert.deepEqual(f.events,['actual base']);assert.equal(f.s.field3ca0,0);assert.equal(f.s.field3cb0,0);assert.equal(f.heap.stackDiagnostics().frames,0);});
+test('ButtD rect no longer dispatches native Go To and instead drives the split Rehome row',async()=>{
+ const {createNativeAdoptionRehome}=await import('../../web/petz/native-adoption-rehome.js');
+ const {createUiAvailability}=await import('../../web/shared/ui-availability.js');
+ const f=setup(),opened=[];
+ f.world.switchNativeAdoptionScene4cec20=()=>assert.fail('Sprite_Adpt Go To must not run');
+ f.world.nativeAdoptionRehome=createNativeAdoptionRehome(f.world,{policy:createUiAvailability({}),shared:true,open:k=>opened.push(k)});
+ f.world.nativeAdoptionRehome.layout(f.s);
+ f.shell.field2f8=62;f.shell.field2fc=5;f.shell.flag2da=1;f.shell.flag2db=0;f.api.runInput(f.actor);
+ assert.equal(f.s.field3cac,0);assert.equal(f.s.field3cbc,0);
+ f.shell.flag2da=0;f.shell.flag2db=1;f.api.runInput(f.actor);
+ assert.deepEqual(opened,['adopt']);
+ f.shell.field2f8=68;f.shell.flag2da=1;f.shell.flag2db=0;f.api.runInput(f.actor);
+ f.shell.flag2da=0;f.shell.flag2db=1;f.api.runInput(f.actor);
+ assert.deepEqual(opened,['adopt','rehome']);
+ assert.equal(f.events.filter(e=>e[0]===0x2a4).length,2);
+});

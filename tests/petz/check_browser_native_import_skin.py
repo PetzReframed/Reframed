@@ -96,7 +96,7 @@ def run(browser,origin,runtime,out,fallback=False):
     try:
         page,errors,poll,tick=start(context,origin,runtime)
         assert ('worker' if application_worker(page) else 'main')==runtime
-        if native(page,AREA)=='Adoption Center':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
+        if native(page,AREA)=='Adoption Center':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
         wait=lambda n:poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+n,timeout=90)
         state=lambda:native(page,STATE)
         wait(20);baseline=state();save('baseline',state=baseline)
@@ -191,7 +191,7 @@ def run(browser,origin,runtime,out,fallback=False):
         assert path is not None and path.split(b'\0',1)[0].decode('latin1')==selected['path']
         page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
-        if native(page,AREA)=='Adoption Center':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
+        if native(page,AREA)=='Adoption Center':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
         wait(5);restored=state();save('restored-after-close',state=restored)
         assert restored['path']==selected['path'] and restored['sample']==COLOR and restored['frames']==selected['frames']
         assert restored['size']==changed['size'] and restored['center']==changed['center']

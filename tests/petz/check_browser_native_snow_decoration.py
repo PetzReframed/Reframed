@@ -147,7 +147,7 @@ def run(browser, origin, runtime, out, served, mode=2):
             assert (actual_runtime,actual_mode)==(runtime,mode),(actual_runtime,actual_mode)
         def enter():
             area=native(page,AREA)
-            if area!='Snow Scene':travel(page,poll,tick,'global66aacc' if area=='Adoption Center' else 'global66ab54',0x3c90 if area=='Adoption Center' else 0x3ca4,'Snow Scene')
+            if area!='Snow Scene':travel(page,poll,tick,'global66ab54', 0x3ca4,'Snow Scene')
             wait(25);native(page,INSTALL)
         def state():return native(page,STATE)
         def room_carrot(snapshot):

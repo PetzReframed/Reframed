@@ -158,7 +158,7 @@ def run(browser, origin, runtime, initial):
                 page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
                 poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
             if native(page, AREA) != 'Family Room':
-                travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
+                travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
             poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+25)
             state = native(page,STATE)
             evidence = {'stage':'family-mode-observed','initial':initial,'visit':visit,'runtime':runtime,'state':state,'previousSaved':saved,'installation':installation.diagnostics()}

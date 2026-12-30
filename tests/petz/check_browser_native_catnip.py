@@ -59,7 +59,7 @@ def run(browser,origin,runtime):
   unlock_supported_toys(panel)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
-  current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)
+  current=native(page,AREA);travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room');wait(25)
   assert state()['roster']==0
   acquire('Catnip Plant.toy',650,430)
   before=toy();assert [before['portions'],before['amount'],before['growthFrame'],before['selfRefill'],before['bite']]==[5,100,0,1,10],before
@@ -68,7 +68,7 @@ def run(browser,origin,runtime):
   page.screenshot(path=str(ROOT/f'local/catnip-plant-{runtime}-use.png'))
   page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=600);wait(20)
   if native(page,AREA)!='Family Room':
-   current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)
+   current=native(page,AREA);travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room');wait(25)
   restored=toy();assert restored['id']==before['id']and restored['module']==before['module']and not restored['held'],restored
   assert [restored['portions'],restored['selfRefill'],restored['bite']]==[5,1,10],restored
   assert all(abs(a-b)<5 for a,b in zip(restored['rect'],before['rect'])),{'before':before,'restored':restored}

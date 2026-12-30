@@ -55,7 +55,7 @@ def run(browser, origin, runtime):
             wait(settle)
             return state()
 
-        travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+        travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
         wait(20)
         assert native(page, AREA) == 'Family Room'
         panel = open_toy_case(page)

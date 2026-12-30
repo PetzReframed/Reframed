@@ -178,7 +178,7 @@ def run(browser,origin,runtime,phase):
    wait_native(page,"R=>R.owners.world.nativeHostOptions.get('backYard')==='none'")
   def back_yard():
    if native(page,AREA)!='Back Yard':
-    current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Back Yard');wait(25)
+    current=native(page,AREA);travel(page,poll,tick,'global66ab54', 0x3ca4,'Back Yard');wait(25)
    # A Mouse that runs into the Vase pushes it away. Scene > Mouse Holes Closed (the original's own option, Shell +3ef)
    # keeps the mice in. The Scene menu has the row in a room with mouse holes, and the choice is saved with the profile.
    holes="R=>R.owners.heap.bytes(R.owners.world.getShlGlobals(),0x3ef,1)[0]===1"

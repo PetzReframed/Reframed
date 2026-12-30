@@ -51,7 +51,7 @@ def run(a):
    try:
     record('starting');page,errors,poll,tick=start(context,f'http://127.0.0.1:{server.server_port}',a.runtime)
     assert('worker'if application_worker(page)else'main')==a.runtime
-    e['travel']=travel(page,poll,tick,'global66aacc',0x3c90,'Family Room');e['travel'].pop('rows',None)
+    e['travel']=travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room');e['travel'].pop('rows',None)
     native(page,"async(R,C,G)=>{const{installGeneralHandleObserver}=await import('"+PROBE+"');G.generalLabelProbe=installGeneralHandleObserver(R.owners.world);return true;}");installed=True
     opening=native(page,BYTE);e['openingByte']=opening
     def opened():

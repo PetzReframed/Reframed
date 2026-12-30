@@ -147,12 +147,12 @@ def run(browser, origin, runtime, out, pack_room=False):
         def go(destination):
             current = native(page, AREA)
             if current != destination:
-                travel(page, poll, tick, 'global66aacc' if current == 'Adoption Center' else 'global66ab54', 0x3c90 if current == 'Adoption Center' else 0x3ca4, destination)
+                travel(page, poll, tick, 'global66ab54', 0x3ca4, destination)
                 wait(20)
 
         def custom_menu():
             current = native(page, AREA)
-            press(page, poll, tick, 'global66aacc' if current == 'Adoption Center' else 'global66ab54', 0x3c90 if current == 'Adoption Center' else 0x3ca4)
+            press(page, poll, tick, 'global66ab54', 0x3ca4)
             poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
             page.locator('[data-native-track-popup="true"] [data-native-submenu="Custom Scenes"]').click()
             poll("()=>document.querySelector('[data-native-submenu-panel=true]')!==null")

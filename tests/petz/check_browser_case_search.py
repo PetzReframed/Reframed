@@ -118,7 +118,7 @@ def run(browser, origin, runtime, config):
                 assert all(abs(a - b) <= 0.5 for a, b in zip(u['field']['rect'], want_field)), (u['field']['rect'], want_field)
                 assert f[3] <= r[1] or f[1] >= r[3], (f, r)
 
-        travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+        travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
         wait(20)
         assert native(page, AREA) == 'Family Room'
         if config != 'default':
@@ -310,7 +310,7 @@ def run(browser, origin, runtime, config):
         assert native(page, AREA) == 'Adoption Center' and u['hidden'] and not u['field']['shown'] and u['field']['value'] == '', u
         assert page.evaluate("()=>[...document.querySelectorAll('[data-case-search=true] button,[data-case-search=true] input')].every(e=>!e.checkVisibility())"), 'nothing of the search is visible'
         page.screenshot(path=f'{OUT}/adoption-center-{runtime}.png')
-        travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room'); wait(20)
+        travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room'); wait(20)
         back = state(); u = ui()
         assert back['search'] == {'text': '', 'view': None} and not u['field']['shown'] and u['field']['value'] == '', (back['search'], u)
         assert u['hidden'] == (back['open'] != 1), (back['open'], u)

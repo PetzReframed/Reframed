@@ -93,7 +93,7 @@ def run(browser, origin, runtime):
         poll(busy); unlock_supported_toys(panel); poll(busy)
         assert panel.locator('[role=alert]').inner_text() == ''; panel.get_by_role('button', name='Close window', exact=True).click()
         current = native(page, AREA)
-        travel(page, poll, tick, 'global66aacc' if current == 'Adoption Center' else 'global66ab54', 0x3c90 if current == 'Adoption Center' else 0x3ca4, 'Circus'); ticks(25)
+        travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Circus'); ticks(25)
         view = state(); wagon = view['wagon']; assert wagon, view
         result = {'runtime': runtime, 'wagon': {k: wagon[k] for k in ('rect', 'columns', 'rows', 'slots')}}
 

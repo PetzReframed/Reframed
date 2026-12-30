@@ -48,7 +48,7 @@ def run(browser, origin, runtime, out):
         def move(x, y, steps=8):
             v = native(page, VIEW); page.mouse.move(v['left'] + x * v['sx'], v['top'] + y * v['sy'], steps=steps); wait(2)
         room = native(page, AREA)
-        if room != 'Family Room': travel(page, poll, tick, 'global66aacc' if room == 'Adoption Center' else 'global66ab54', 0x3c90 if room == 'Adoption Center' else 0x3ca4, 'Family Room')
+        if room != 'Family Room': travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
         panel = open_toy_case(page)
         idle = "()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
         poll(idle); unlock_supported_toys(panel); poll(idle)

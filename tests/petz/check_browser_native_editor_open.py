@@ -57,7 +57,7 @@ def menu(d,top,row):
 def scenes(d):return d.locator('[data-native-control-id="1379"] option').evaluate_all('(rows)=>rows.map(r=>({text:r.textContent,selected:r.selected}))')
 
 def enter(page,poll,tick):
- entry=travel(page,poll,tick,'global66aacc',0x3c90,'Editor');d=dialog(page,poll,252)
+ entry=travel(page,poll,tick,'global66ab54', 0x3ca4,'Editor');d=dialog(page,poll,252)
  return d,{'gotoEditor':[r for r in entry['rows'] if r['text']=='Editor'],'state':native(page,EDITOR),'list':scenes(d)}
 
 def expect_scene(state,author='Tester'):
@@ -83,7 +83,7 @@ def open_from_list(page,poll,tick,d):
 def custom_scene(page,poll,tick,errors,saved,state,screenshot):
  """Go To > Custom Scenes > the saved playscene, ordinary updates, then leave through the Case's Go To."""
  out={}
- press(page,poll,tick,'global66aacc',0x3c90);poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
+ press(page,poll,tick,'global66ab54', 0x3ca4);poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
  page.locator('[data-native-track-popup="true"] [data-native-submenu="Custom Scenes"]').click()
  poll("()=>document.querySelector('[data-native-submenu-panel=true]')!==null")
  out['customScenes']=page.evaluate("()=>[...document.querySelectorAll('[data-native-submenu-panel] [role=menuitem]')].map(e=>({text:e.textContent,disabled:e.disabled,id:e.dataset.commandId??null}))")

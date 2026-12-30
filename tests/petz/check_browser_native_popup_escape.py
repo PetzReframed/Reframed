@@ -128,10 +128,10 @@ def run(browser, origin, runtime):
         track, custom = '[data-native-track-popup="true"]', '[data-native-popup="true"]'
         if native(page, AREA) != 'Adoption Center': go_to('global66ab54', 0x3ca4, 'Adoption Center')
         for fast in (True, False):
-            escape_once('adoption-go-to', lambda: press(page, poll, tick, 'global66aacc', 0x3c90), track, fast)
+            escape_once('adoption-go-to', lambda: press(page, poll, tick, 'global66ab54', 0x3ca4), track, fast)
             slot = native(page, ADOPTION_SLOT); assert slot >= 0
             escape_once('adoption-pick-a-pet', lambda: press(page, poll, tick, 'global66aacc', 0x3c60 + slot * 16), custom, fast)
-        go_to('global66aacc', 0x3c90, 'Family Room')
+        go_to('global66ab54', 0x3ca4, 'Family Room')
         for fast in (True, False):
             slot = native(page, CASE_SLOT); assert slot >= 0
             escape_once('case-pick-a-pet', lambda: press(page, poll, tick, 'global66ab54', 0x3c74 + slot * 16), custom, fast)

@@ -263,8 +263,7 @@ def run(browser, origin, runtime, species=None, upgrade_out=None):
         def go(destination):
             current = native(page, AREA)
             print(json.dumps({'stage': 'yard-travel', 'runtime': runtime, 'from': current, 'to': destination}), flush=True)
-            travel(page, poll, tick, 'global66aacc' if current == 'Adoption Center' else 'global66ab54',
-                   0x3c90 if current == 'Adoption Center' else 0x3ca4, destination)
+            travel(page, poll, tick, 'global66ab54', 0x3ca4, destination)
             wait(25)
 
         if upgrade_out is not None:

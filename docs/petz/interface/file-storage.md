@@ -53,6 +53,9 @@ store, so pets saved on `localhost` do not appear on another address.
   player's last confirmed return, stored under `petz-port.rehome-share`
   (`true` or `false`, unticked when absent; written only when a return is
   confirmed with the box shown and enabled). Reset removes it.
+  The Adoption Pledge certificate's **Go to:** destination room drop-down
+  remembers the player's last confirmed optional room under
+  `petz-port.adoption-room` (Family Room when absent). Reset removes it.
   All of these keys are in the player backup ZIP: every key under
   `petz-native.application.v1:` and `petz-native.application.v1-files:` (the
   native options, the room checkpoint with the Case's toys, neglect timing, the

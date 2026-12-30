@@ -3,10 +3,10 @@ export const restoredRoomInventory = Object.freeze({
   "Adoption Center": {
     module: ["Area/Adoption Center.env", 10492434, "45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6"],
     day: "ADOPTIONCENTER",
-    surface: [13324, "c4d7c0778a4bd87a1789dabb3511925543387b51f3134d768b38e43adbc82fa4"],
-    bitmap: [787510, "146389c03479285505ea176e8d9c2e4a60c05e242ecf38f0e5d6b4f7d4f5321f"],
-    image: [288089, "3fe420e7098af80d2e00c886c38df6d56463d9864dcc7f432a4814495c682657"],
-    recipe: [2353, "dd4e0bf78e22f2c76f7dd9b3342e12c72aa0df883079ba5e29edd62caa0bce0e"],
+    surface: [13324, "803ddc60d3ab996b07ce0f45db8b81b7330e88a730e8febb20823157a2119e5a"],
+    bitmap: [787510, "d3414635e7b5a6b5e337bf3a22305c037230e5132317891da0f8223cbcb73634"],
+    image: [310497, "8b5ed05c227d810be3d4078ff57f56cc7934eb46ce1c236d79d8e3de289896cd"],
+    recipe: [2353, "b012792de7a2c71a5b577d767bf3b2c14c803ceb4c44af2e167c44c5f54d77e0"],
     props: {
       "FLH:ADPT": [572, "b7025c70e7ac8fae2b80bc5f6d5c503e84b61f6673f9c75cdf0a3ce40678e8f8"],
       "SPR:ADPT": [408457, "da3fde7ad49f9521dea11b5e6fde48d2764c43a2560f181a14dc847effba1591"],

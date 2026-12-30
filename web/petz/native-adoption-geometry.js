@@ -61,7 +61,7 @@ export function createNativeAdoptionGeometry(world) {
       const index = ((first + offset) << 16) >> 16;
       store(s, 0x3c60 + i * 16, frames.rectangle(s.field3c24, {}, index));
     }
-    world.nativeAdoptionRehome?.layout(s); // port addition: Rehome a Pet narrows Go To (native-adoption-rehome.js)
+    world.nativeAdoptionRehome?.layout(s); // port addition: split Rehome row on ButtD (native-adoption-rehome.js)
     for (const [i, name] of ['IconA', 'IconB'].entries()) {
       const offset = 0x3cc4 + i * 16;
       store(s, offset, iconBounds(s.field3d08));

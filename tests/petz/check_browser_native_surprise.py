@@ -57,7 +57,7 @@ def run(browser,origin,runtime):
    move(row['x'],row['y']);page.mouse.down();wait(3);assert one('surprise')['held'];drop(x,y);wait(25)
   def family():
    current=native(page,AREA)
-   if current!='Family Room':travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)
+   if current!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room');wait(25)
   panel=open_toy_case(page)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   unlock_supported_toys(panel)

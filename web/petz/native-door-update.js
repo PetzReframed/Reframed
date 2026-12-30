@@ -15,6 +15,7 @@ import {nativeStackStorage} from './native-stack-storage.js';
 import {createNativeReferenceLink} from './native-reference-link.js';
 import {castNativeStartupArea} from './native-pet-startup-world-references.js';
 import {createNativePettingCursor} from './native-petting-cursor.js';
+import {isNativeAdoptionAreaTable} from './native-download-area-construction.js';
 
 const nil=value=>value===null||value===0;
 // Door Host input4e7510..4e76f1 and update4e7700..4e79d2.
@@ -42,6 +43,8 @@ export function createNativeDoorUpdate(world,updateScenePhase){
   const s=actor.execution;if(!s.flag3c94)return;
   createNativeAlpoUpdatePhases(actor,world,updateScenePhase,virtual).runInputPhase();
   if(!nil(live(actor,0x21c))||!nil(global('global66a088').fieldc)||!nil(global('global66a098').fieldc))return;
+  // Port addition: the Toy Case's pet Door is inert in the Adoption Center, leaving door clicks and locking to the shelter's Door.
+  if(actor===world.global66ab54?.execution?.field3dc4&&isNativeAdoptionAreaTable(world.global66a820?.field0))return;
   const mouse=shell(),bounds=live(actor,0x28);if(!inside(mouse,bounds))return;
   const attachment=s.field3b64;if(!nil(attachment)&&!nil(castNativeStartupArea(attachment,world)))createNativeReferenceLink(world).assign(global('global66a098'),actor);
   if(!shell().flag2da||shell().flag2db)return;

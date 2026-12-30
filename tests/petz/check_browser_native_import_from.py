@@ -86,7 +86,7 @@ def run(browser, origin, runtime, out_dir, bunny):
         def line(name):
             idle_files(); return files.locator(f'[data-local-files-results] [data-name="{name}"]').get_attribute('data-code')
 
-        if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+        if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
 
         def dialog(template):
             box = page.locator(f'[data-native-dialog-id="{template}"]'); box.wait_for(state='visible', timeout=60000); return box
@@ -143,7 +143,7 @@ def run(browser, origin, runtime, out_dir, bunny):
         out['savePets'] = page.evaluate("()=>[...document.querySelectorAll('[role=status]')].map(e=>e.textContent).find(t=>/^(Saved|No pets)/.test(t))")
         assert not errors, errors
         page.close(); page, errors, poll, tick = start(context, origin, runtime)  # abrupt reload
-        if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+        if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
         out['reloadedRoster'] = sorted(native(page, ROSTER)); assert out['reloadedRoster'] == both, out
         assert not errors and not page.evaluate("()=>entryModule.applicationSession.snapshot().error"), errors
         print(json.dumps(out), flush=True)

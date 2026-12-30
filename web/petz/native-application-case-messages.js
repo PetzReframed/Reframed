@@ -58,7 +58,7 @@ export function createNativeApplicationCaseMessages(world){
    }
    if(message===273&&command>=3000&&command<=3999){
     const adoption=createNativeAreaLookup(world).find(manager,'Adoption Center');
-    if(manager.field4.fieldc===adoption)call('insertNativeAdoptionPet4ddfe0',world.global66aacc,command,1,1);
+    if(manager.field4.fieldc===adoption){if((world.global66aacc?.execution?.field3d04??0)>=0)call('insertNativeAdoptionPet4ddfe0',world.global66aacc,command,1,1);}
     else{const allowed=yield* resolveNativeTaskResultTask(world.nativeApplicationCaseCommand415900Task!==undefined?call('nativeApplicationCaseCommand415900Task',command):world.nativeApplicationCaseCommand415900===undefined?allowCommandTask(command):call('nativeApplicationCaseCommand415900',command));if(allowed){const ref=createNativePetStartupWorldReferences(world).caseReference(reference);held=true;yield* resolveNativeTaskResultTask(virtual(ref.fieldc,0x2dc,command,1,1,1));reference.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;if(reference.field4!==reference)links.detach(reference);held=false;}}return 1;
    }
    for(let i=0;i<manager.field38;i++){const row=nativeOberonSceneReferences(manager.field34)[i],scene=row.fieldc;if(!nil(scene)&&virtual(scene,0x88,hwnd,message,wParam,lParam,output))return 1;}return 0;

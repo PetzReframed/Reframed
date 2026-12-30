@@ -62,7 +62,7 @@ def run(browser,origin,runtime,out):
    t=native(page,VIEW)['transform'];page.mouse.move(t['left']+x*t['sx'],t['top']+y*t['sy'],steps=8);wait(2)
   def family():
    current=native(page,AREA)
-   if current!='Family Room':travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,'Family Room')
+   if current!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
    wait(25);assert state()['area']=='Family Room' and state()['roster']==0
    assert ('worker' if application_worker(page) else 'main')==runtime
   def light(name,s=None):

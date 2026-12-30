@@ -130,9 +130,9 @@ def desktop(browser,origin,runtime,out,config):
   def go(destination):
    current=native(page,AREA)
    if current==destination:return None
-   return travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,destination)
+   return travel(page,poll,tick,'global66ab54', 0x3ca4,destination)
   def go_custom(name):
-   current=native(page,AREA);press(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4)
+   current=native(page,AREA);press(page,poll,tick,'global66ab54', 0x3ca4)
    poll("()=>document.querySelector('[data-native-track-popup=true]')!==null");page.locator('[data-native-track-popup="true"] [data-native-submenu="Custom Scenes"]').click()
    poll("()=>document.querySelector('[data-native-submenu-panel=true]')!==null");page.locator(f'[data-native-submenu-panel] [role=menuitem]:text-is("{name}")').click()
    poll("()=>document.querySelector('[data-native-track-popup=true]')===null");arrive(page,poll,tick,name)
@@ -249,7 +249,7 @@ def phone(browser,origin,runtime,out,profile):
   def tap(locator):
    locator.wait_for(state='visible');locator.scroll_into_view_if_needed();page.wait_for_timeout(80);r=locator.bounding_box();assert r;tap_point(r['x']+r['width']/2,r['y']+r['height']/2)
   def go(name):
-   area=native(page,AREA);point=native(page,BUTTON,['global66aacc'if area=='Adoption Center'else'global66ab54',0x3c90 if area=='Adoption Center'else 0x3ca4,None]);tap_point(point['x'],point['y']);p=page.locator('[data-native-track-popup=true]');p.wait_for(state='visible');tap(p.get_by_role('menuitem',name=name,exact=True));until=time.monotonic()+120
+   area=native(page,AREA);point=native(page,BUTTON,['global66ab54', 0x3ca4,None]);tap_point(point['x'],point['y']);p=page.locator('[data-native-track-popup=true]');p.wait_for(state='visible');tap(p.get_by_role('menuitem',name=name,exact=True));until=time.monotonic()+120
    while native(page,AREA)!=name:
     assert time.monotonic()<until;page.wait_for_timeout(100)
    wait(25)

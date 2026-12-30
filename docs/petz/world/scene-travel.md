@@ -49,10 +49,11 @@ this picker requires the new template in both the standalone UI bundle and
 prepared startup packet (see [asset import](../../setup/assets-and-running.md)).
 
 The production page travels between the Family Room and the Adoption Center
-with real input, in both runtimes. Go To is a button in two places: the
-Adoption Center's fourth Sprite_Adpt button and the Case's buttons 3 and 4
-(`4e17a0` calls PickArea for both, each at its own corner; the check presses
-button 3).
+with real input, in both runtimes. Because the Toy Case moves into the Adoption
+Center as a port addition, **Go To** is opened from the Toy Case's buttons 3
+and 4 in every room, including the Adoption Center (`4e17a0` calls PickArea for
+both, each at its own corner). `Sprite_Adpt`'s fourth button row is instead used
+for the split Rehome menu ([Rehoming and sharing between players](../interface/rehoming-and-sharing.md#rehoming-a-pet)).
 
 1. **Pick Area (`4cec20..4ceca9`, `native-oberon-pick-area.js`).** The button's
    top-right corner (Sprite_Adpt `+3c98`/`+3c94`, Case `+3cac`/`+3ca8`) is the

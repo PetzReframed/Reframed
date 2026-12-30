@@ -147,7 +147,7 @@ def run(browser, origin, runtime):
             if playing:
                 playing()
             if native(page, AREA) != 'Family Room':
-                travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+                travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
             admissions, until = 0, time.monotonic() + 300
             while True:
                 poll('()=>true')

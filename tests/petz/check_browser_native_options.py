@@ -204,7 +204,7 @@ def run(browser, origin, runtime):
         wait_ticks = lambda n: poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + n)
         worker = any(w.url.split('?')[0].endswith('/petz/browser-native-application-worker.js') for w in page.workers)
         out = {'runtime': 'worker' if worker else 'main'}
-        out['toFamilyRoom'] = travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room'); out['toFamilyRoom'].pop('rows')
+        out['toFamilyRoom'] = travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room'); out['toFamilyRoom'].pop('rows')
         before = native(page, OPTIONS); out['before'] = before
 
         # General Options: the dialog mirrors the options and the world holds still.

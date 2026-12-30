@@ -69,7 +69,7 @@ def run(browser, origin, runtime, evidence):
         def enter():
             area=native(page,AREA)
             if area!='Salon':
-                travel(page,poll,tick,'global66aacc' if area=='Adoption Center' else 'global66ab54',0x3c90 if area=='Adoption Center' else 0x3ca4,'Salon')
+                travel(page,poll,tick,'global66ab54', 0x3ca4,'Salon')
         page.goto(origin+('/petz/?runtime=main' if runtime=='main' else '/petz/'))
         ready()
         assert ('worker' if application_worker(page) else 'main')==runtime

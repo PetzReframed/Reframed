@@ -46,7 +46,7 @@ try:
      page.wait_for_timeout(50)
     raise AssertionError(expression)
    def wait(n):poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+n)
-   save('startup',runtimeSnapshot=page.evaluate(SNAPSHOT),configuration={'fps':60,'frameInterpolation':'pose','skipPregame':True,'roster':'fresh empty profile'});current=native(page,AREA);travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,'Wild West');wait(5)
+   save('startup',runtimeSnapshot=page.evaluate(SNAPSHOT),configuration={'fps':60,'frameInterpolation':'pose','skipPregame':True,'roster':'fresh empty profile'});current=native(page,AREA);travel(page,poll,tick,'global66ab54', 0x3ca4,'Wild West');wait(5)
    case_js="R=>{const{world:w,heap:h}=R.owners,a=w.global66ab54,s=a.execution,b=h.bytes(a,0x3bb0,16),d=new DataView(b.buffer,b.byteOffset,16);return{handle:[0,4,8,12].map(i=>d.getInt32(i,true)),rect:[s.field140,s.field144,s.field148,s.field14c],held:s.field3c38===w.global66a338};}"
    case=native(page,case_js);handle=case['handle'];pt=native(page,POINT,[(handle[0]+handle[2])/2,(handle[1]+handle[3])/2]);page.mouse.move(pt['x'],pt['y']);page.mouse.down();wait(3);assert native(page,case_js)['held'];page.mouse.move(pt['x']+580,pt['y']-40,steps=20);wait(4);page.mouse.up();wait(5);assert native(page,case_js)['rect'][0]>400
    save('spawn',spawn=native(page,SPAWN,'Rubber Star Ball' if args.toy=='ball' else 'White Pillow'));

@@ -43,7 +43,7 @@ def run(browser,origin,runtime):
   poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
   assert ('worker' if application_worker(page) else 'main')==runtime
   assert native(page,AREA)=='Adoption Center'
-  tick=lambda:page.evaluate(SNAPSHOT)['tick'];out['entry']=travel(page,poll,tick,'global66aacc',0x3c90,'Editor')
+  tick=lambda:page.evaluate(SNAPSHOT)['tick'];out['entry']=travel(page,poll,tick,'global66ab54', 0x3ca4,'Editor')
   poll("()=>document.querySelector('[data-native-dialog-id=\"252\"]')!==null")
   dialog=page.locator('[data-native-dialog-id="252"]');assert dialog.get_attribute('aria-modal')=='false'
   out['initial']=native(page,EDITOR);out['dialogText']=dialog.inner_text();out['controls']=dialog.locator('[data-native-control-id]').evaluate_all('(nodes)=>nodes.map(n=>({id:n.dataset.nativeControlId,tag:n.tagName,hidden:getComputedStyle(n).display===\"none\",value:n.value??null}))')

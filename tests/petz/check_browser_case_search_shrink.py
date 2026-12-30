@@ -39,7 +39,7 @@ def main():
     state=lambda:native(page,STATE);wait=lambda n:poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+n,timeout=600)
     def press_size(s,after):
      size=s['sizeButton'];t=s['transform'];page.mouse.move(t['left']+(size[0]+size[2])//2*t['sx'],t['top']+(size[1]+size[3])//2*t['sy'],steps=4);wait(2);page.mouse.down();wait(3);page.mouse.up();wait(after)
-    travel(page,poll,tick,'global66aacc',0x3c90,'Family Room');wait(20);assert native(page,AREA)=='Family Room'
+    travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room');wait(20);assert native(page,AREA)=='Family Room'
     for _ in range(3):
      s=state()
      if s['open']!=1:press_size(s,10);s=state()

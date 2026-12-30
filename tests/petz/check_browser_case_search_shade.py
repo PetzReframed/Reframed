@@ -79,7 +79,7 @@ def run(browser, origin, runtime):
             png = decode_png(page.screenshot())
             return {(x, y): png[y][x] for y in range(int(rect[1]) + 1, int(rect[3]) - 1) for x in range(int(rect[0]) + 1, int(rect[2]) - 1)}
 
-        if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+        if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
         take_out((names()['maleCat'])); take_out((names()['femaleCat']))
         page.mouse.move(5, 5); poll("()=>{const r=document.querySelector('[data-case-search=true]');return r&&!r.hidden;}")
         level = nat(LEVEL); assert level['game'] == 8 and level['search'] == 8, level

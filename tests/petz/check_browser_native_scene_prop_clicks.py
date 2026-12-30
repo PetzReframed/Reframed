@@ -110,7 +110,7 @@ def run(browser, origin, runtime, scenes, with_pet=False):
                 page.wait_for_timeout(100)
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         if with_pet:
-            if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+            if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
             admissions, until = 0, time.monotonic() + 300
             while True:
                 pets = native(page, PET)
@@ -122,7 +122,7 @@ def run(browser, origin, runtime, scenes, with_pet=False):
         on_screen = lambda r: r[2] > r[0] and r[3] > r[1] and 0 <= (r[0] + r[2]) // 2 < 1020 and 0 <= (r[1] + r[3]) // 2 < 683
         for scene in scenes:
             current = native(page, AREA)
-            if current == 'Adoption Center' and scene != current: travel(page, poll, tick, 'global66aacc', 0x3c90, scene)
+            if current == 'Adoption Center' and scene != current: travel(page, poll, tick, 'global66ab54', 0x3ca4, scene)
             elif scene != current: travel(page, poll, tick, 'global66ab54', 0x3ca4, scene)
             ticks(30)
             state = native(page, STATE)

@@ -74,7 +74,7 @@ def run(browser,origin,runtime,out,trace_small=False):
         result['stages'].append({'stage':stage,**data});(out/'result.json').write_text(json.dumps(result,indent=2));print(stage,flush=True)
     def go(name):
         area=native(s.page,AREA)
-        if area!=name:travel(s.page,s.poll,s.tick,'global66aacc' if area=='Adoption Center' else 'global66ab54',0x3c90 if area=='Adoption Center' else 0x3ca4,name)
+        if area!=name:travel(s.page,s.poll,s.tick,'global66ab54', 0x3ca4,name)
         s.wait(25)
     def move(point):
         p=native(s.page,POINT,point);s.page.mouse.move(p['x'],p['y']);s.wait(2)

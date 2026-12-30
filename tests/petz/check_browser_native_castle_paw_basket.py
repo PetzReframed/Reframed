@@ -89,7 +89,7 @@ def run(browser,origin,runtime,out,species=0):
             evidence['phase']='travel:'+scene
             ack('before-travel:'+scene)
             current=native(page,AREA)
-            if current!=scene:travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,scene)
+            if current!=scene:travel(page,poll,tick,'global66ab54', 0x3ca4,scene)
             wait(25)
             ack('after-travel:'+scene)
         go('Fantasy Castle');first=state(True);save('unforced-theme',first=first)

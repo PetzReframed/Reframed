@@ -56,7 +56,7 @@ def run(browser,origin,runtime,visits,arrivals,updates):
                 if page.evaluate(expression,arg):return
                 page.wait_for_timeout(50)
             raise AssertionError('Timed out waiting for '+expression)
-        if base.native(page,base.AREA)!='Family Room':base.travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
+        if base.native(page,base.AREA)!='Family Room':base.travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
         _,admission,_=base.admit_native_case_pet(page,poll)
         assert base.native(page,INSTALL_OBSERVER)
         for visit in range(1,visits+1):

@@ -138,7 +138,7 @@ def run(browser,origin,updates,out):
     try:
         s=SnowSession(browser,origin,lambda message:log('session',message=message),list(files))
         assert s.runtime=='worker'
-        if native(s.page,AREA)!='Family Room':travel(s.page,s.poll,s.tick,'global66aacc',0x3c90,'Family Room')
+        if native(s.page,AREA)!='Family Room':travel(s.page,s.poll,s.tick,'global66ab54', 0x3ca4,'Family Room')
         native(s.page,SETUP)
         for name in (names['maleCat'],names['maleDog']):s.admit_named(name)
         s.open_case()

@@ -110,6 +110,7 @@ export function createNativeCaseHostAdd(world){
  function addLoadInfo(caseActor,info){return appendLoadInfo(caseActor,()=>info.backing.slice(0,0x430),()=>info.field202);}
  //4e25b2..4e26a4: the part after the gate (also the basket helper's continuation).
  function admit(host,toyActor,second){
+  if(pet(toyActor?.execution?.field0)||((toyActor?.execution?.field39a8??0)&0x200)!==0||world.nativeAdoptionRehome?.isVisitor?.(toyActor))return 0;
   const caseActor=caseOf(host),s=caseActor.execution,heap=nativeRuntimeMemoryFor(caseActor),av=createNativeHeapRecordViews(heap,heap.owner(caseActor));av.pointers.add(0x439c);
   const ids=av.record(0x439c,12),id=toyActor.execution.field3694&0xffff,words=()=>nil(ids.field0)?null:heap.bytes(ids.field0);
   let found=false;{const w=words();for(let i=0;i<(ids.field4>>>0);i++)if((w[i*2]|(w[i*2+1]<<8))===id){found=true;break;}}
@@ -137,7 +138,7 @@ export function createNativeCaseHostAdd(world){
   return(k==='surpriselid'||k==='bubblemaker')&&nativeFamilyRoomToyHostKind(s.field3b64?.field0)!=='surprise';
  };
  function add(host,toyActor,second){
-  if(nativeCaseRefusesToy(toyActor.execution))return 0;
+  if(pet(toyActor?.execution?.field0)||((toyActor?.execution?.field39a8??0)&0x200)!==0||world.nativeAdoptionRehome?.isVisitor?.(toyActor)||nativeCaseRefusesToy(toyActor.execution))return 0;
   if(!(toyActor.execution.field39a8&2)&&!stray(toyActor.execution)||!low(child(toyActor,0x20)))return 0;
   return admit(host,toyActor,second);
  }
