@@ -11,6 +11,10 @@
     {
       "type": "add",
       "message": "Added a Go to room drop-down on the Adoption Pledge certificate so you can head straight to any eligible optional room instead of the Family Room after adopting, with your confirmed room choice remembered for next time."
+    },
+    {
+      "type": "add",
+      "message": "Added the Lost and Found cork board to the Petz 4 Adoption Center in classic view and in daytime, nighttime, and overcast widescreen views."
     }
   ]
 }
