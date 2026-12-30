@@ -303,6 +303,20 @@ export async function mountBabyzOptionsParity(doc, {
   const behavior = doc.babyzBehaviorSettings ?? createBabyzBehaviorSettings({storage, doc});
   const menuBarSwitch = bindBabyzMenuBarShortcut(doc, {storage, keybinds, closeMenus});
 
+  // Bind the Scene menu synchronously so per-room datasets and menu items exist before first tick.
+  let translate = key => key;
+  const sceneMenu = bindBabyzSceneMenu(doc, {
+    storage,
+    t: key => translate(key),
+    hideMenu,
+    onChange(id, enabled) {
+      if (id === "bubblesOff") {
+        const box = doc.getElementById("house-bubbles-off");
+        if (box && !doc.getElementById("house-options")?.open) box.checked = enabled;
+      }
+    },
+  });
+
   const [
     {createBrowserI18n},
     {createBrowserOptionsPanels, browserLatestWrites},
@@ -317,20 +331,9 @@ export async function mountBabyzOptionsParity(doc, {
 
   const i18n = createBrowserI18n();
   const {t} = i18n;
+  translate = t;
+  sceneMenu.retranslate();
   const prefStorage = babyzPreferenceStorage(storage);
-
-  // Scene menu (per-room toggles + Turn Off Bubbles synced with General Options).
-  const sceneMenu = bindBabyzSceneMenu(doc, {
-    storage,
-    t,
-    hideMenu,
-    onChange(id, enabled) {
-      if (id === "bubblesOff") {
-        const box = doc.getElementById("house-bubbles-off");
-        if (box && !doc.getElementById("house-options")?.open) box.checked = enabled;
-      }
-    },
-  });
 
   // FPS / TPS rate overlay in #house-toolbar.
   const rateSetting = createBrowserRateOverlaySetting({storage: prefStorage});

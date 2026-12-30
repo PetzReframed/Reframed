@@ -34,7 +34,7 @@ def check_menu_bar(page):
     bar = page.locator("#house-toolbar")
     room = page.locator('.scene[data-room="Playroom"]')
     expect(room).to_be_visible()
-    expect(bar.locator("nav button")).to_have_text(["File", "Options", "Go To", "Babyz", "Voice Rec", "Web", "Help"])
+    expect(bar.locator("nav button")).to_have_text(["File", "Options", "Go To", "Babyz", "Scene", "Voice Rec", "Web", "Help"])
     expect(bar.locator("#house-backup-now")).to_be_visible()
     right_tap = bar.locator("#house-right-tap")
     if page.evaluate("matchMedia('(any-pointer:coarse)').matches"):
@@ -47,7 +47,7 @@ def check_menu_bar(page):
     assert before["y"] + before["height"] <= page.viewport_size["height"] + 1
     assert house_box["y"] + house_box["height"] <= before["y"] + before["height"] + 3
     assert bar.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
-    for menu in ("files", "settings", "goto", "babies-menu", "speech-menu", "web-menu", "help-menu"):
+    for menu in ("files", "settings", "goto", "babies-menu", "scene-menu", "speech-menu", "web-menu", "help-menu"):
         open_menu(page, menu)
         assert room.bounding_box() == before
     open_menu(page, "web-menu")
