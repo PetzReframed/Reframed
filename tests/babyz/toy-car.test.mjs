@@ -741,6 +741,30 @@ test("throwing the car along the floor moves it before its own drive starts", ()
   assert.equal(car.getAttribute("transform"), "translate(367 200)");
 });
 
+test("a thrown car stays airborne above the floor horizon even when driving begins before landing", () => {
+  const {car, doc, update, events} = loadedCar(Array(16).fill(320));
+  doc.dispatchEvent(Object.assign(new Event("keydown", {cancelable: true}), {key: "ArrowUp"}));
+  car.dispatchEvent({type: "pointerdown", pointerId: 1, isPrimary: true, pointerType: "touch", button: 0,
+                     timeStamp: 29, clientX: 428, clientY: 230});
+  car.dispatchEvent({type: "pointermove", pointerId: 1, isPrimary: true, pointerType: "touch", button: 0,
+                     timeStamp: 31, clientX: 428, clientY: 110});
+  car.dispatchEvent({type: "pointerup", pointerId: 1, isPrimary: true, pointerType: "touch", button: 0,
+                     timeStamp: 32, clientX: 428, clientY: 110});
+  let minY = Infinity;
+  for (let tick = 0; tick < 6; tick++) {
+    update();
+    const [, y] = /^translate\((\S+) (\S+)\)$/.exec(car.getAttribute("transform")).slice(1).map(Number);
+    minY = Math.min(minY, y);
+    assert.notEqual(car.dataset.fall, undefined);
+  }
+  assert.ok(minY < 0, `expected airborne car to rise above y = 0, got minY = ${minY}`);
+  assert.equal(events.includes("babyz-toy-car-crash"), false);
+  for (let tick = 0; tick < 40 && car.dataset.fall !== undefined; tick++) update();
+  assert.equal(car.dataset.fall, undefined);
+  const [, landedY] = /^translate\((\S+) (\S+)\)$/.exec(car.getAttribute("transform")).slice(1).map(Number);
+  assert.ok(landedY + 78 >= 320);
+});
+
 test("a reload keeps the car's heading, beep, size and physics and a push alone cannot start a fall", () => {
   const {car, scene, update, shown, events, pagehide, records} = loadedCar();
   // Two updates: list 0, [1, 4, 1, 4, 1, 4], shows its Driving group, and the speed of 0.5 moves nothing yet.

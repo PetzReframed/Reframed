@@ -220,21 +220,23 @@ export function driveCar(body, keys, {visibilityChanged, grabbed} = {}) {
       engineOn = true;
     }
   }
-  // The move of an update (0x10002318-0x10002821). The drawn rectangle may not rise above the floor's horizon at its
-  // new draw point less half its height (DownloadArea::GetHorizonAt, VA 0x416420). The original also keeps it in the
-  // room's world boundary, 200 pixels beyond the window's sides and bottom (Area::GetWorldBoundary, VA 0x68722e). The
-  // page keeps it in the room's picture, where the hand can reach it. A car that drives by itself and meets an edge
-  // backs off and crashes. Under the player's control it stays against the edge.
+  // The move of an update (0x10002318-0x10002821). Unless the car is falling (GetFalling, slot +0x2b0), the drawn
+  // rectangle may not rise above the floor's horizon at its new draw point less half its height
+  // (DownloadArea::GetHorizonAt, VA 0x416420). While a throw or push still moves the car, Area::GetWorldBoundary
+  // (VA 0x68722e) bounds it. Once on the floor, the page keeps it in the room's picture, where the hand can reach it.
+  // A car that drives by itself and meets an edge backs off and crashes. Under the player's control it stays against
+  // the edge.
   function drive() {
     const d = Math.trunc(car.speed), [sx, sy] = STEPS[body.heading()];
     const [x, y] = body.translation(), {left, top, right, bottom} = body.bounds(body.current());
-    const [width, height] = body.room;
+    const [minX, minY, maxX, maxY] = body.boundsLimit?.() ?? [0, 0, ...body.room];
     let [l, t, r, b] = [x + left + d * sx, y + top + d * sy, x + right + d * sx, y + bottom + d * sy];
-    const ceiling = body.horizonAt(Math.trunc((2 * x + left + right) / 2) + d * sx) - Math.trunc((bottom - top) / 2);
+    const ceiling = body.falling?.() ? minY
+      : body.horizonAt(Math.trunc((2 * x + left + right) / 2) + d * sx) - Math.trunc((bottom - top) / 2);
     let bumped = false;
-    if (r > width) [l, r, bumped] = [l + width - r, width, true];
-    if (b > height) [t, b, bumped] = [t + height - b, height, true];
-    if (l < 0) [l, r, bumped] = [0, r - l, true];
+    if (r > maxX) [l, r, bumped] = [l + maxX - r, maxX, true];
+    if (b > maxY) [t, b, bumped] = [t + maxY - b, maxY, true];
+    if (l < minX) [l, r, bumped] = [minX, r - l + minX, true];
     if (t < ceiling) [t, b, bumped] = [ceiling, b + ceiling - t, true];
     body.place([l - left, t - top]);
     if (!bumped || car.user) return;

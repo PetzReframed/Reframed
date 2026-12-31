@@ -8834,6 +8834,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (records) selector += ", [data-record-layer] > [data-record]:not([display]):not([data-chair-slot])";
     return Array.from(scene.querySelectorAll?.(selector) ?? [])
       .filter(toy => toy.dataset?.tubSlot === undefined && toy.dataset?.cribX === undefined &&
+                     toy.dataset?.surpriseHost === undefined &&
                      (trays || toy.dataset?.chairSlot === undefined || inHand(toy)) &&
                      (!toy.dataset?.babyHolder || toy.dataset.babyHolder === actor));
   }

@@ -364,7 +364,7 @@ function layerRoom(layer, clock) {
         data.held || data.babyHolder || scene.dataset.heldToy === toy.id || data.moving !== undefined ||
         Number(data.fall) || data.toyKind === "toy-car" || data.blockStructure === "member" ||
         data.cribX !== undefined || data.chairSlot !== undefined || data.tubSlot !== undefined ||
-        data.chestSlot !== undefined || data.shelfSlot !== undefined) return null;
+        data.surpriseHost !== undefined || data.chestSlot !== undefined || data.shelfSlot !== undefined) return null;
     if (data.record !== undefined || data.recordPlayer !== undefined) {
       // A disc put back on the player or in its cabinet no longer has a drawing of its own.
       const view = toy.ownerSVGElement;

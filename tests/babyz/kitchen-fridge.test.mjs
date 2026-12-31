@@ -228,6 +228,36 @@ test("a spoon can fling food while the baby holds a different serving", () => {
   assert.equal(doc.getElementById(hand.portion.id), null);
 });
 
+test("a food portion flung in a wider room uses that room's dimensions for flight", () => {
+  const {scene, jar, doc, timers, tick} = kitchen();
+  scene.append(portionTemplate(scene, jar.dataset.foodKind));
+  const yardView = new FakeNode("svg", {attributes: {class: "food-stains", viewBox: "0 0 1024 768"}});
+  yardView.viewBox = {baseVal: {width: 1024, height: 768}};
+  const yard = new FakeNode("div", {
+    attributes: {class: "scene"},
+    dataset: {room: "Back Yard"},
+    children: [
+      new FakeNode("use", {dataset: {roomFloors: Array(16).fill(650).join(","), floorCell: "64",
+                                     roomMaterials: Array(12).fill("1".repeat(16)).join(",")}}),
+      yardView,
+    ],
+  });
+  doc.append(yard);
+  let flight;
+  doc.addEventListener("babyz-toy-motion", ({detail}) => { flight = detail; });
+  const fling = new CustomEvent("babyz-food-fling", {
+    cancelable: true,
+    detail: {scene: yard, food: jar.dataset.foodKind, flavor: 0, point: [480, 300], dx: 90, dy: -20},
+  });
+  doc.dispatchEvent(fling);
+  assert.equal(fling.defaultPrevented, true);
+  assert.equal(flight.width, 1024);
+  assert.equal(flight.height, 768);
+  for (let step = 0; step < 3 && timers.length; step++) tick();
+  const x = Number(/translate\((\S+) /.exec(flight.toy.getAttribute("transform"))[1]);
+  assert.ok(x > 600, `expected flung portion in 1024-wide room to pass Kitchen's 400+200 limit, got x = ${x}`);
+});
+
 test("a bite taken back or spat out after travel stays in the room where the Spoon is used", () => {
   const {scene, doc, tick, timers} = kitchen();
   scene.append(portionTemplate(scene, "treat"));
@@ -988,7 +1018,7 @@ test("a gentle release over an empty slot of the open refrigerator puts the food
   // A gentle release with the hand over the filled slot 0 lets it fall too, with the drop sound.
   k.pressJar([30, 180], 4000);
   k.move([35, 40], 4100);
-  k.release([35, 41], 4110);
+  k.release([35, 41], 4130);
   assert.equal(k.jar.getAttribute("display"), null);
   assert.equal(k.events.filter(([type]) => type === "food-drop").length, 2);
   k.tick();

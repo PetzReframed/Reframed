@@ -1,4 +1,4 @@
-import {showGrabTip} from "./closet.mjs";
+import {createHandSampler, showGrabTip} from "./closet.mjs";
 import {cribPlace, dropInCrib, feedingPhysics, finishCribLift, liftFromCrib, restoreFeedingPhysics,
         restoreFeedingToy} from "./crib-toys.mjs";
 
@@ -646,7 +646,8 @@ export function bindKitchenFridge(doc, clock = doc?.babyzSimClock ?? globalThis)
     const [left, top] = scene.dataset[rectKey].split(",").map(Number);
     const translation = item => /^translate\((\S+) (\S+)\)$/.exec(item.getAttribute("transform")).slice(1).map(Number);
     const friction = 70 + draw(5), elasticity = 5 + draw(11); // InitToyExtraCode, 0x62bad5
-    let frame = rest, timer = null, grip = null, motion = null;
+    const handSampler = createHandSampler();
+    let frame = rest, timer = null, grip = null, motion = null, moving = false;
     function bounds() {
       const [x, y, w, h] = ["x", "y", "width", "height"].map(key => Number(frame.getAttribute(key)));
       return {left: x, top: y, right: x + w, bottom: y + h};
@@ -664,8 +665,9 @@ export function bindKitchenFridge(doc, clock = doc?.babyzSimClock ?? globalThis)
     const empty = () => !contents().length && !seat(scene.dataset[sitKey].split(",").map(Number));
     function place([x, y]) {
       const rect = bounds();
-      x = Math.max(-rect.left, Math.min(width - rect.right, x));
-      y = Math.max(-rect.top, Math.min(height - rect.bottom, y));
+      const [minX, minY, maxX, maxY] = moving ? [-200, -300, width + 200, height + 200] : [0, 0, width, height];
+      x = Math.max(minX - rect.left, Math.min(maxX - rect.right, x));
+      y = Math.max(minY - rect.top, Math.min(maxY - rect.bottom, y));
       toy.setAttribute("transform", `translate(${x} ${y})`);
       const l = x + rect.left, t = y + rect.top, r = x + rect.right, b = y + rect.bottom;
       const point = [Math.trunc((l + r) / 2), Math.trunc((t + b) / 2) - 50];
@@ -700,9 +702,7 @@ export function bindKitchenFridge(doc, clock = doc?.babyzSimClock ?? globalThis)
     function move(event, point = roomPoint(event)) {
       if (!grip || grip.id !== event.pointerId) return;
       if (!point) return;
-      const tick = Math.floor(event.timeStamp / 30);
-      if (tick !== grip.tick) grip.previous = grip.at ?? point;
-      grip.tick = tick;
+      grip.previous = handSampler.sample(event, point);
       grip.at = point;
       // GetHoldMagic is (300, 300) for both filmstrips (slot +0x2e8, 0x598b90).
       place([point[0] - 300, point[1] - 300]);
@@ -714,8 +714,10 @@ export function bindKitchenFridge(doc, clock = doc?.babyzSimClock ?? globalThis)
       const point = roomPoint(event);
       if (!point) return;
       motion?.stop();
+      moving = false;
       timers.clearTimeout(timer);
-      grip = {id: event.pointerId, origin: translation(toy)};
+      handSampler.reset();
+      grip = {id: event.pointerId, origin: translation(toy), at: point, previous: point};
       scene.dataset.heldToy = group.id;
       showGrabTip(doc, group);
       toy.dataset.held = "true";
@@ -737,7 +739,10 @@ export function bindKitchenFridge(doc, clock = doc?.babyzSimClock ?? globalThis)
       if (cancel) {
         showPose(rest);
         place(origin);
-        motion?.resume();
+        if (motion) {
+          moving = true;
+          motion.resume();
+        }
         return;
       }
       if (empty()) {
@@ -750,10 +755,21 @@ export function bindKitchenFridge(doc, clock = doc?.babyzSimClock ?? globalThis)
         step();
       }
       if (gentle(at, previous)) doc.dispatchEvent(new Event("babyz-chair-drop-sound"));
-      motion = {toy, scene, width, height, highChair: true, bounds, place, friction: () => friction, elasticity,
-        dx: at[0] - previous[0], dy: at[1] - previous[1], contact() {}, rest() { motion = null; }};
+      moving = true;
+      motion = {
+        toy, scene, width, height, highChair: true, bounds, place, friction: () => friction, elasticity,
+        dx: at[0] - previous[0], dy: at[1] - previous[1], contact() {},
+        rest() {
+          motion = null;
+          moving = false;
+          place(translation(toy));
+        },
+      };
       doc.dispatchEvent(new CustomEvent("babyz-toy-motion", {detail: motion}));
-      if (!motion?.stop) motion = null;
+      if (!motion?.stop) {
+        motion = null;
+        moving = false;
+      }
     }
     for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) hit.addEventListener(type, release);
   }
@@ -898,6 +914,11 @@ export function bindKitchenFridge(doc, clock = doc?.babyzSimClock ?? globalThis)
     delete toy.dataset.toyKind;
     // The Kitchen supplies the drawing even when a Spoon has travelled to another room.
     const room = toy.closest(".scene");
+    const roomBox = room === scene ? null : room?.querySelector(".food-stains, svg:not(.movable-toy)")?.viewBox?.baseVal;
+    const roomWidth = roomBox?.width || width, roomHeight = roomBox?.height || height;
+    if (roomBox && toy.ownerSVGElement?.setAttribute) {
+      toy.ownerSVGElement.setAttribute("viewBox", `0 0 ${roomWidth} ${roomHeight}`);
+    }
     const servingTimers = room === scene ? timers : room.babyzTimers ?? clock;
     const stain = stains.get(room);
     const [left, top, right, bottom] = toy.dataset.drawRect.split(",").map(Number);
@@ -943,13 +964,15 @@ export function bindKitchenFridge(doc, clock = doc?.babyzSimClock ?? globalThis)
         toy.ownerSVGElement.remove();
         return;
       } else {
-        doc.dispatchEvent(new CustomEvent("babyz-food-frame", {detail: {portion: toy, step, width, height}}));
+        doc.dispatchEvent(new CustomEvent("babyz-food-frame", {
+          detail: {portion: toy, step, width: roomWidth, height: roomHeight},
+        }));
       }
       step++;
       timer = servingTimers.setTimeout(settle, 30);
     }
     const motion = {
-      toy, scene: room, width, height, dx: detail.dx ?? 0, dy: detail.dy ?? 0, elasticity: 0,
+      toy, scene: room, width: roomWidth, height: roomHeight, dx: detail.dx ?? 0, dy: detail.dy ?? 0, elasticity: 0,
       bounds: () => ({left, top, right, bottom}),
       collide: stain ? collide : undefined,
       contact() {},
@@ -989,7 +1012,8 @@ export function bindKitchenFridge(doc, clock = doc?.babyzSimClock ?? globalThis)
     // modules RVA 0x119d-0x11b2, 0x1210-0x1225, the bowls' 0x119c-0x11b1, 0x120f-0x1224).
     const friction = 28 + draw(5), elasticity = 15 + draw(11);
     let pointer = null, frame = null, timer = null, from = null, previous = null, motion = null;
-    let handTick = -1, hand = null, previousHand = null;
+    const handSampler = createHandSampler();
+    let hand = null;
     function translation() {
       return /^translate\((\S+) (\S+)\)$/.exec(toy.getAttribute("transform")).slice(1).map(Number);
     }
@@ -1010,6 +1034,9 @@ export function bindKitchenFridge(doc, clock = doc?.babyzSimClock ?? globalThis)
           toy.dataset.cribX = String(center);
           place(at);
         }
+      } else if (!toy.dataset.held && !motion && toy.getAttribute("display") !== "none") {
+        const [x, y] = translation(), [cx, cy] = clip([x, y]);
+        if (cx !== x || cy !== y) place([cx, cy]);
       }
     }
     function play(frames, then) {
@@ -1029,12 +1056,8 @@ export function bindKitchenFridge(doc, clock = doc?.babyzSimClock ?? globalThis)
       step();
     }
     function sample(event, point) {
-      // The hand's position at the previous update: the last pointer position of an earlier 30 ms tick.
-      const tick = Math.floor(event.timeStamp / 30);
-      if (tick !== handTick) previousHand = hand ?? point;
-      handTick = tick;
       hand = point;
-      return previousHand;
+      return handSampler.sample(event, point);
     }
     function event(type) {
       toy.dispatchEvent(new CustomEvent(type, {bubbles: true, detail: {food: toy.dataset.foodKind}}));
@@ -1045,8 +1068,8 @@ export function bindKitchenFridge(doc, clock = doc?.babyzSimClock ?? globalThis)
       liftFromCrib(toy, previous);
       pointer = pointerEvent.pointerId;
       from = slot;
-      handTick = -1;
-      hand = previousHand = null;
+      handSampler.reset();
+      hand = null;
       sample(pointerEvent, point);
       room.dataset.heldToy = toy.id;
       showGrabTip(doc, toy);
@@ -1095,6 +1118,8 @@ export function bindKitchenFridge(doc, clock = doc?.babyzSimClock ?? globalThis)
         },
         rest() {
           motion = null;
+          const [x, y] = translation(), [cx, cy] = clip([x, y]);
+          if (cx !== x || cy !== y) place([cx, cy]);
           saveFoods();
         },
       };

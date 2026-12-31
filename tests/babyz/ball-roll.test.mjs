@@ -132,19 +132,27 @@ test("a ball on the floor thrown upward leaves the floor and rolls", () => {
   assert.ok(shown.some(frame => frame.startsWith("Used")), shown.join());
 });
 
-test("a ball that has bounced starts its rolling group over in each update while it moves faster than 3", () => {
-  const {toy, shown, sounds, updates} = ball("playroom-star-ball", {toyKind: "star-ball", room: "Playroom"}, DRAWS);
-  // A throw down from above the floor, which bounces and lands, and AlpoSprite::DoDefaultPhysics marks the ball.
-  toy.pointerdown({...HAND, clientX: 238});
+test("a ball that has bounced resets its rolling group on the bounce update and rolls smoothly thereafter", () => {
+  const {toy, shown, sounds, advance, updates} = ball("playroom-star-ball", {toyKind: "star-ball", room: "Playroom"},
+                                                      DRAWS);
+  // A throw down and right from above the floor hits hard on update 3, dropping the downward UsedD queue on the
+  // bounce update alone to start upward-right UsedF, then advancing to UsedF 1 on update 4 instead of freezing on 0.
+  toy.pointerdown({...HAND, clientX: 226, clientY: 80});
   toy.pointerup({...HAND, clientX: 238, clientY: 110});
+  const airborne = [];
+  for (let i = 0; i < 4; i++) {
+    const before = shown.length;
+    advance();
+    airborne.push(shown.slice(before));
+  }
+  assert.deepEqual(airborne, [["RestingA 0"], ["UsedD 0"], ["UsedF 0"], ["UsedF 1"]]);
   updates();
   assert.ok(sounds.includes("babyz-star-ball-contact"));
-  // The same roll as a fresh ball's at 12 drops the resting frame and UsedF's second frame: at 8.04, 5.39 and 3.61 the
-  // ball takes a group anew, and at 2.42 it plays on.
+  // A later floor roll advances through every frame of UsedF and UsedE just as a fresh ball does.
   shown.length = 0;
   roll(toy, 12);
-  assert.deepEqual(updates(), [["UsedF 0"], ["UsedF 0"], ["UsedE 0"], ["UsedE 1"], ["UsedE 2"], ["UsedE 0"], ["UsedE 1"],
-                               []]);
+  assert.deepEqual(updates(), [["RestingA 0"], ["UsedF 0"], ["UsedF 1"], ["UsedE 0"], ["UsedE 1"], ["UsedE 2"],
+                               ["UsedE 0"], []]);
 });
 
 test("a ball let go without a roll keeps its dropped frame, and a reload shows the resting frame", () => {
@@ -347,13 +355,13 @@ test("a swat right after the baby lets a ball go throws the ball with the swat's
   assert.equal(at(dropped.toy)[0], 100);
   assert.ok(at(dropped.toy)[1] > 20);
   // The throw of action 602 lets go and swats in the same update: the ball leaves with the swat's velocity, 35 to the
-  // right and 93 up, less the first update's air drag and gravity. The room's top stops its drawn rectangle.
+  // right and 93 up, less the first update's air drag and gravity, rising above the room's top within the world bounds.
   thrown.tell("babyz-toy-baby-drop");
   thrown.tell("babyz-toy-swat", {dx: 35, dy: -93});
   assert.ok(thrown.sounds.includes("babyz-star-ball-drop"));
   thrown.advance();
   assert.equal(at(thrown.toy)[0], 135);
-  assert.ok(at(thrown.toy)[1] < 20);
+  assert.ok(at(thrown.toy)[1] < 0);
   // One motion runs, the swat's: the ball shows one frame in the update.
   assert.deepEqual(thrown.shown, ["UsedA 0"]);
 });
@@ -460,6 +468,21 @@ test("a Beach Ball thrown up and to the left through the air shows UsedH first a
   const groups = shown.slice(2).map(frame => frame.split(" ")[0]);
   assert.ok(groups.every(group => ["RestingA", "UsedG", "UsedH"].includes(group)), groups.join());
   assert.equal(groups.find(group => group.startsWith("Used")), "UsedH", groups.join());
+});
+
+test("a Beach Ball with mass 30 scales its initial throw speed by 0.6 and arcs above the upper edge", () => {
+  const {toy, advance, updates} = ball("back-yard-beach-ball",
+    {toyKind: "beach-ball", room: "Back Yard", gravity: "30"}, DRAWS);
+  toy.pointerdown({...HAND, clientX: 228, clientY: 210});
+  toy.pointerup({...HAND, clientX: 228, clientY: 110});
+  // Released at y=20 with dy=-100 and mass 30: initial speed scales to -60, then -60 * 0.97 + 3.9 = -54.3 -> y=-34,
+  // projected by depth 1 (+2) to screenY=-32 instead of rocketing unscaled or clamping at y=0.
+  advance();
+  assert.deepEqual(at(toy), [100, -32]);
+  for (let update = 0; update < 300; update++) advance();
+  assert.deepEqual(updates(), []);
+  const [finalX, finalY] = at(toy);
+  assert.ok(finalX >= 0 && finalX <= 220 && finalY >= 0 && finalY <= 204, toy.transform);
 });
 
 test("a Beach Ball keeps its bounce and its friction of 10 over a reload", () => {

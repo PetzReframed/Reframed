@@ -18,6 +18,45 @@ export const TAKEN_UPDATES = 14;
 export const REPEAT_UPDATES = 8;
 export const UPDATE = 30;
 
+// PrepareDrawFrame advances the room's cursor baseline every 30 ms. Measure release velocity
+// against the newest pointer sample at least windowMs old, or the start of a shorter drag, so a
+// flick that crosses a multiple of 30 ms does not collapse to a single post-boundary sample.
+export function createHandSampler(windowMs = UPDATE) {
+  let pointerId = null, samples = [];
+  return {
+    reset() {
+      pointerId = null;
+      samples = [];
+    },
+    sample(event, point) {
+      if (!Number.isFinite(event.timeStamp)) {
+        const baseline = pointerId === event.pointerId && samples.length ? samples.at(-1).point : point;
+        pointerId = event.pointerId;
+        samples = [{time: NaN, point}];
+        return baseline;
+      }
+      const time = event.timeStamp;
+      if (pointerId !== event.pointerId ||
+          (samples.length && (!Number.isFinite(samples.at(-1).time) || time < samples.at(-1).time))) {
+        samples = [];
+      }
+      pointerId = event.pointerId;
+      const cutoff = time - windowMs;
+      let baseline = point;
+      if (samples.length) {
+        baseline = samples[0].point;
+        for (const entry of samples) {
+          if (entry.time <= cutoff) baseline = entry.point;
+          else break;
+        }
+      }
+      samples.push({time, point});
+      while (samples.length >= 2 && samples[1].time <= cutoff) samples.shift();
+      return baseline;
+    },
+  };
+}
+
 // A jar, bottle or disc can be lifted from several different containers. Post
 // the sprite's first tip only once the player has actually taken the object.
 export function showGrabTip(doc, toy, caption) {

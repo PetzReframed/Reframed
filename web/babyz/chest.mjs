@@ -16,6 +16,42 @@ const inside = ([x, y], [left, top, right, bottom]) => left <= x && x < right &&
 const numbers = value => value.split(",").map(Number);
 const KEY = "babyz:toy-chest";
 
+function createHandSampler(windowMs = 30) {
+  let pointerId = null, samples = [];
+  return {
+    reset() {
+      pointerId = null;
+      samples = [];
+    },
+    sample(event, point) {
+      if (!Number.isFinite(event.timeStamp)) {
+        const baseline = pointerId === event.pointerId && samples.length ? samples.at(-1).point : point;
+        pointerId = event.pointerId;
+        samples = [{time: NaN, point}];
+        return baseline;
+      }
+      const time = event.timeStamp;
+      if (pointerId !== event.pointerId ||
+          (samples.length && (!Number.isFinite(samples.at(-1).time) || time < samples.at(-1).time))) {
+        samples = [];
+      }
+      pointerId = event.pointerId;
+      const cutoff = time - windowMs;
+      let baseline = point;
+      if (samples.length) {
+        baseline = samples[0].point;
+        for (const entry of samples) {
+          if (entry.time <= cutoff) baseline = entry.point;
+          else break;
+        }
+      }
+      samples.push({time, point});
+      while (samples.length >= 2 && samples[1].time <= cutoff) samples.shift();
+      return baseline;
+    },
+  };
+}
+
 export function bindToyChest(doc, clock = globalThis) {
   const view = doc.getElementById("babyz-chest");
   if (!view) return;
@@ -221,8 +257,10 @@ export function bindToyChest(doc, clock = globalThis) {
       timer = null;
       draw();
     }
+    const sampler = createHandSampler();
+    sampler.sample(event, [a, b]);
     drag = {id: event.pointerId, scene: view.closest(".scene"), x, y, ...control, moved: false,
-      tick: Math.floor(event.timeStamp / 30), at: [a, b], previous: [a, b]};
+      sampler, at: [a, b], previous: [a, b]};
     chest.setPointerCapture(event.pointerId);
     if (grip) {
       drag.scene.dataset.heldToy = view.id;
@@ -233,9 +271,7 @@ export function bindToyChest(doc, clock = globalThis) {
     if (!drag) return hover(event);
     if (event.pointerId !== drag.id) return;
     const [a, b] = point(event), dx = a - drag.a, dy = b - drag.b;
-    const tick = Math.floor(event.timeStamp / 30);
-    if (tick !== drag.tick) drag.previous = drag.at;
-    drag.tick = tick;
+    drag.previous = drag.sampler.sample(event, [a, b]);
     drag.at = [a, b];
     if (!drag.moved) {
       if (Math.hypot(dx, dy) < drag.threshold) return;

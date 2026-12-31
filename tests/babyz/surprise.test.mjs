@@ -464,3 +464,75 @@ for (const surpriseFirst of [false, true]) {
     assert.equal(reloaded.scene.querySelector(`[data-surprise-front="${rOpen.id}"]`).getAttribute("display"), "none");
   });
 }
+
+test("throwing an open Surprise Box carries its contained toy above the room without midair saves and isolates it from floor pushes", () => {
+  const records = new Map();
+  const env = playroom(records);
+  const box = env.doc.getElementById("playroom-surprise-box");
+  const ball = env.doc.getElementById("playroom-star-ball");
+  const frontSvg = env.scene.querySelector('[data-surprise-front="playroom-surprise-box"]');
+
+  // Open the Surprise Box and park the lid aside.
+  const [, bx, by] = /^translate\((\S+) (\S+)\)$/.exec(box.getAttribute("transform")).map(Number);
+  env.press(box, bx + 128, by + 64, 1, 10);
+  const lid = env.doc.getElementById("playroom-surprise-lid-closet-1");
+  env.move(lid, 60, 260, 1, 40);
+  env.up(lid, 60, 260, 1, 70);
+  env.advance();
+
+  // Drop the room's Star Ball into the open box.
+  env.press(ball, 98, 322, 2, 100);
+  env.move(ball, bx + 128, by + 95, 2, 130);
+  env.up(ball, bx + 128, by + 95, 2, 160);
+  assert.equal(ball.dataset.surpriseHost, box.id);
+
+  // Cloning a fresh Star Ball from the closet must not inherit data-surprise-host from the model in the box.
+  const fakePress = {pointerId: 3, isPrimary: true, pointerType: "mouse", button: 0, clientX: 500, clientY: 280,
+                     timeStamp: 190, target: {closest: () => env.scene}};
+  assert.equal(takeFromCloset(env.doc, {toy: "star-ball", pointer: fakePress}, env.clock, env.scene), true);
+  const extraBall = env.doc.getElementById("playroom-star-ball-closet-1");
+  assert.equal(extraBall.dataset.surpriseHost, undefined);
+  env.up(extraBall, 500, 280, 3, 220);
+  env.advance();
+  env.drawUpdate();
+  assert.notEqual(extraBall.ownerSVGElement.style.zIndex, "");
+
+  // Hosted toys inside the open box ignore loose floor pickups, swats and nudges.
+  const beforeBallTransform = ball.getAttribute("transform");
+  const holdAttempt = {toy: ball.id, actor: "main"};
+  env.doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail: holdAttempt}));
+  assert.equal(holdAttempt.accepted, false);
+  env.doc.dispatchEvent(new CustomEvent("babyz-toy-nudge", {detail: {toy: ball.id, dx: 40, dy: -20}}));
+  env.doc.dispatchEvent(new CustomEvent("babyz-toy-swat", {detail: {toy: ball.id, dx: 60, dy: -40, use: true}}));
+  assert.equal(ball.dataset.surpriseHost, box.id);
+  assert.equal(ball.getAttribute("transform"), beforeBallTransform);
+
+  // Throw the open Surprise Box upward across a 30 ms boundary and track intermediate storage writes.
+  let ballWrites = 0;
+  const ballKey = "babyz:Playroom:toy:playroom-star-ball";
+  const origSet = env.clock.localStorage.setItem.bind(env.clock.localStorage);
+  env.clock.localStorage.setItem = (key, value) => {
+    if (key === ballKey) ballWrites++;
+    origSet(key, value);
+  };
+  env.press(box, 325, 320, 4, 299);
+  env.move(box, 325, 140, 4, 301);
+  env.up(box, 325, 140, 4, 302);
+  const writesOnRelease = ballWrites;
+
+  env.advance();
+  env.advance();
+  assert.equal(ballWrites, writesOnRelease, "contained guest should not write localStorage on airborne ticks");
+  const [, , airBoxY] = /^translate\((\S+) (\S+)\)$/.exec(box.getAttribute("transform")).map(Number);
+  const [, , airBallY] = /^translate\((\S+) (\S+)\)$/.exec(ball.getAttribute("transform")).map(Number);
+  assert.ok(airBoxY + 68 < 0, `expected thrown open Surprise Box to rise above y = 0, got ${airBoxY + 68}`);
+  assert.ok(airBallY + 72 < 0, `expected contained ball to travel above y = 0 with the box, got ${airBallY + 72}`);
+  assert.equal(frontSvg.firstElementChild.getAttribute("transform"), box.getAttribute("transform"));
+
+  while (env.pending()) env.advance();
+  assert.ok(ballWrites > writesOnRelease, "contained guest should save its resting position once the box lands");
+  const savedBall = JSON.parse(records.get(ballKey));
+  const [, restBallX, restBallY] = /^translate\((\S+) (\S+)\)$/.exec(ball.getAttribute("transform")).map(Number);
+  assert.deepEqual(savedBall.rect, [restBallX + 110, restBallY + 72, restBallX + 146, restBallY + 108]);
+  assert.deepEqual(savedBall.surpriseBox, ["Playroom", "playroom-surprise-box"]);
+});
