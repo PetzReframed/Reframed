@@ -60,8 +60,7 @@ CLOSET_ONLY = {"Dogz Plush": "the Dogz plush", "Catz Plush": "the Catz plush",
                "Cracker Box": "the cracker box", "Cookie Jar": "the cookie jar",
                "Piggy": "the piggy doll", "Santa Doll": "the Santa doll", "Witch Doll": "the witch doll",
                "Amoeba Rattle": "the amoeba rattle", "Polka Dot Rattle": "the polka dot rattle",
-               "Surprise": "the surprise box", "Empty Surprise Box": "the empty surprise box",
-               "Surprise Lid": "the surprise lid"}
+               "Surprise": "the surprise box"}
 TOY_LABELS = CARRIED | CLOSET_ONLY
 # The Red Toy Car drives by itself, and the arrow keys drive it (babyz/toys.md#the-red-toy-car).
 CAR_INSTRUCTIONS = (" The red toy car drives around by itself. Hold the up or down arrow key to drive it forward or "
@@ -209,7 +208,7 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     models = [toy for toy in held if placements is not None or toy not in dict(carried)]
     larger_only = (larger_layout_toys(game_dir, ROOMS[room].larger, ROOMS[room].smaller)
                    if house is not None and not larger and placements is None else [])
-    seeds, blocks, droppers, treats = container_models(game_dir, {*dict(carried), *models})
+    seeds, blocks, droppers, treats, lids = container_models(game_dir, {*dict(carried), *models})
     # The Clothes Closet's closets and the baby give the hand garments, and the diaper genie takes a dirty diaper
     # (babyz/clothing.md#in-the-browser, babyz/clothing.md#the-diaper-genie-on-the-pages). The bubble suit's garments
     # never come into the hand (babyz/clothing.md#the-bath-on-the-pages).
@@ -218,7 +217,7 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     toy_layer = toy_data = toy_lines = ""
     if carried or models or garments or larger_only:
         toy_layer, toy_data, toy_lines = room_toys(game_dir, room, carried, width, height, colors, language,
-                                                   models + seeds + blocks + droppers + treats, garments,
+                                                   models + seeds + blocks + droppers + treats + lids, garments,
                                                    placements=placements, larger_only=larger_only)
     pictures = set(FRAME_PICTURES) & {*dict(carried), *models}
     # The Attic is the first section in the house. Install one chooser before intercom.mjs binds the
@@ -235,7 +234,7 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
             game_dir, module, songs, colors, width, height, language, take_player(layers, room))
     # The closets show their catalogues above the room's image, and their slots give the hand the toys the page
     # carries (babyz/rooms.md#the-closets).
-    closets = room_closets(game_dir, room, module, colors, width, height, [*dict(carried), *models, *droppers],
+    closets = room_closets(game_dir, room, module, colors, width, height, [*dict(carried), *models, *droppers, *lids],
                            garments)
     # A closet behind doors shows its shut and its open frame itself, so it leaves the room's image.
     doors = door_closets(room, module) if closets else []

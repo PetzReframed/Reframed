@@ -2,12 +2,14 @@
 shows it, the away frame of each entry in every slot its scroll positions bring it to, and its Up and Down buttons. The
 page's closet module (web/babyz/closet.mjs) shows the entries of the current position and scrolls."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
+from html import escape
 import json
 from pathlib import Path
 from typing import NamedTuple
 
 from server.petz.assets import AssetError, PeFile
+from tools.babyz.clothing import KINDS, AddedGarment, Garment
 from tools.babyz.kitchen_fridge import bounds, frame_image, frames_of, rect_list, slug
 from tools.babyz.nursery_browser import SEEDS, filmstrip_group, sound_bank
 from tools.babyz.nursery_inventory import WINDOW_FOLEY_SLOTS
@@ -103,8 +105,9 @@ ROOM_CLOSETS = {"Nursery": ("nursery-bookshelf",), "Attic": ("attic-closet",), "
                 "Clothes Closet": ("clothes-closet", "bottom-clothes-closet", "socks-closet", "medicine-cabinet",
                                    "diaper-closet", "misc-closet")}
 # The toys the pages carry, by module, and the kind of the room's toy that a closet copies for the hand
-# (web/babyz/intercom.mjs). No closet lists the Medicine Dropper, which the Medicine Bottle gives the hand, and the
-# medicine cabinet takes it back (babyz/toys.md#the-medicine-dropper).
+# (web/babyz/intercom.mjs). No closet lists the Medicine Dropper or the Surprise Lid, which the Medicine Bottle and
+# Surprise Box give the hand, and the medicine cabinet and Playroom toy closet take them back
+# (babyz/toys.md#the-medicine-dropper, babyz/toys.md#restored-playroom-toys).
 TOY_KINDS = {"Rubber Star Ball": "star-ball", "Firetruck": "firetruck", "Rattle": "rattle",
              "Floor Piano": "floor-piano", "Drum": "drum", "Train": "train", "Plane": "plane",
              "Rubber Duo Ball": "duo-ball", "Beach Ball": "beach-ball",
@@ -117,6 +120,7 @@ TOY_KINDS = {"Rubber Star Ball": "star-ball", "Firetruck": "firetruck", "Rattle"
              "Blue Picture Frame": "blue-picture-frame", "Red Toy Car": "toy-car", "Rubber Ducky": "ducky",
              "Towel": "towel", "Blue Brush": "blue-brush", "Thermometer": "thermometer", "Intercom": "intercom",
              "Milk Bottle": "milk-bottle", "Medicine Bottle": "medicine-bottle", "Medicine Dropper": "medicine-dropper",
+             "Surprise Lid": "surprise-lid",
              "Watering Can": "watering-can", "Tulip Seeds": "tulip-seeds",
              "Daisy Seeds": "daisy-seeds", "Rose Seeds": "rose-seeds", "Bubble Machine": "bubble-machine",
              "Block Bucket": "block-bucket", "Cuckoo Clock": "cuckoo-clock", "Flowers": "flowers",
@@ -128,6 +132,117 @@ FOLDERS = (("Resource/Toyz", "*.toy"), ("Resource/Clothes", "*.clo"))
 # the position moves (VA 0x65f962, 0x65fa73), and RunAlways plays slot 1, CaseOpen01.wav, when a taken slot's count
 # is 1 (VA 0x660e24).
 CASE_SOUNDS = {"scroll": range(0, 1), "refill": range(1, 2)}
+
+# Port addition: Petz-style closet search strips and clothing categories (web/babyz/closet.mjs).
+HEAD_BALL = 63
+CLOTHES_CATEGORIES = (
+    ("shirts", "Shirts"),
+    ("onesies", "Onesies"),
+    ("pants", "Pants"),
+    ("jumpers", "Jumpers"),
+    ("coveralls", "Coveralls"),
+    ("socks", "Socks"),
+    ("diapers", "Diapers"),
+    ("hats", "Hats"),
+    ("glasses", "Glasses"),
+    ("accessories", "Accessories"),
+    ("other", "Other"),
+)
+_FLAT_CATEGORY = {
+    "Diaper": "diapers",
+    "Coveralls": "coveralls",
+    "Jumper": "jumpers",
+    "Onesie": "onesies",
+    "Pants": "pants",
+    "Shirt": "shirts",
+    "Socks": "socks",
+}
+
+
+def garment_category(garment: Garment | AddedGarment) -> str:
+    """The search-dropdown category of a garment from its ClothingInfo kind and attachment ball."""
+    if not 1 <= garment.kind <= len(KINDS):
+        return "other"
+    slot = KINDS[garment.kind - 1]
+    if slot in _FLAT_CATEGORY:
+        return _FLAT_CATEGORY[slot]
+    if slot == "Glasses":
+        return "glasses"
+    if slot in ("Hat", "Hat2"):
+        return "accessories" if isinstance(garment, AddedGarment) and garment.parent != HEAD_BALL else "hats"
+    if slot in ("Tail", "NoseThing", "NoseThing2", "EarringL", "EarringR", "EarringL2", "EarringR2"):
+        return "accessories"
+    return "other"
+
+
+class SearchBar(NamedTuple):
+    id: str
+    targets: tuple[str, ...]
+    theme: str
+    # (left, top, width, height) and empty-status center (cx, cy) in the 1024x768 room coordinates.
+    bar: tuple[int, int, int, int]
+    empty_center: tuple[int, int]
+    label: str
+    empty: str
+    door: str = ""
+
+
+CLOSET_SEARCH = {
+    "Playroom": SearchBar(
+        "playroom-closet-search", ("playroom-closet",), "playroom",
+        (522, 350, 172, 23), (542, 176), "Find a toy in the closet", "No toys match"),
+    "Clothes Closet": SearchBar(
+        "clothes-closet-search",
+        ("clothes-closet", "bottom-clothes-closet", "socks-closet", "misc-closet", "diaper-closet"), "clothes",
+        (264, 263, 310, 24), (418, 145), "Find clothes in the closet", "No clothes match"),
+    "Kitchen": SearchBar(
+        "kitchen-closet-search", ("kitchen-closet",), "kitchen",
+        (681, 186, 188, 23), (775, 272), "Find food in the closet", "No food matches", door="kitchen-closet"),
+    "Attic": SearchBar(
+        "attic-closet-search", ("attic-closet",), "attic",
+        (158, 393, 170, 23), (244, 269), "Find an item in the closet", "No items match"),
+    "Family Room": SearchBar(
+        "family-room-records-search", ("family-room-records",), "records",
+        (232, 181, 164, 22), (305, 96), "Find a song in the cabinet", "No songs match"),
+}
+SEARCHABLE_CLOSETS = frozenset(target for spec in CLOSET_SEARCH.values() for target in spec.targets)
+
+
+def closet_catalog_script(key: str, standing: bool, catalog: list[dict]) -> str:
+    """The JSON catalog block a searchable closet reads when filtering entries."""
+    payload = json.dumps({"standing": standing, "entries": catalog}, separators=(",", ":")).replace("<", "\\u003c")
+    return f'<script type="application/json" data-closet-catalog="{key}">{payload}</script>'
+
+
+def closet_search_bar(room_name: str, categories: Iterable[str] = ()) -> str:
+    """The Petz-style recessed search strip and empty-match status badge for a browsable closet room."""
+    spec = CLOSET_SEARCH.get(room_name)
+    if spec is None:
+        return ""
+    x, y, w, h = spec.bar
+    cx, cy = spec.empty_center
+    bar_style = (f"left:{100 * x / 1024:.4f}%;top:{100 * y / 768:.4f}%;"
+                 f"width:{100 * w / 1024:.4f}%;height:{100 * h / 768:.4f}%")
+    empty_style = f"left:{100 * cx / 1024:.4f}%;top:{100 * cy / 768:.4f}%"
+    door_attr = f' data-closet-door="{spec.door}" hidden' if spec.door else ""
+    present = set(categories)
+    kind_html = ""
+    if room_name == "Clothes Closet" and present:
+        options = ['<option value="">All clothes</option>', *(
+            f'<option value="{value}">{label}</option>' for value, label in CLOTHES_CATEGORIES if value in present)]
+        kind_html = (f'<span class="closet-search-kind">'
+                     f'<select aria-label="Kind of clothes">{"".join(options)}</select>'
+                     f'<span class="closet-search-arrow" aria-hidden="true"></span></span>')
+    return (f'<search class="closet-search" id="{spec.id}" data-closet-search="{",".join(spec.targets)}" '
+            f'data-closet-theme="{spec.theme}"{door_attr} style="{bar_style}">'
+            f'<span class="closet-search-bar"><span class="closet-search-field">'
+            f'<input type="text" spellcheck="false" autocomplete="off" aria-label="{escape(spec.label)}">'
+            f'<span class="closet-search-icon" aria-hidden="true"></span>'
+            f'<button type="button" class="closet-search-clear" data-closet-search-clear="" '
+            f'aria-label="Clear the search"><span class="closet-search-clear-icon" aria-hidden="true"></span></button>'
+            f'</span>{kind_html}</span></search>'
+            f'<output class="closet-search-empty" data-closet-search-empty="{spec.id}" '
+            f'data-closet-theme="{spec.theme}" style="{empty_style}" hidden>{escape(spec.empty)}</output>')
 
 
 class Entry(NamedTuple):
@@ -207,10 +322,13 @@ def placed(frame: dict, slot: tuple[int, int, int, int], standing: bool) -> tupl
 
 
 def closet_items(game_dir: Path, colors: list[str], key: str, slots: list[tuple[int, int, int, int]],
-                 takes: dict[str, str], *, extra: Iterable[tuple[str, str]] = ()) -> tuple[str, str, int]:
+                 takes: dict[str, str], *, extra: Iterable[tuple[str, str]] = (),
+                 catalog: list[dict] | None = None,
+                 categories: Mapping[str, str] | None = None) -> tuple[str, str, int]:
     """The away frames the closet draws, and its entry in every slot that a position brings it to, shown at position
     0. `takes` maps a module's name to what the hand takes from its slot. `extra` appends restored entries after the
-    stock catalogue. With the limit."""
+    stock catalogue. When `catalog` is passed, every row away frame is defined and each entry's metadata is appended.
+    With the limit."""
     closet = CLOSETS[key]
     entries = closet_entries(game_dir, closet)
     extra_entries = list(extra)
@@ -246,6 +364,21 @@ def closet_items(game_dir: Path, colors: list[str], key: str, slots: list[tuple[
             shown = "" if position == 0 else ' display="none"'
             items.append(f'<use data-closet-item="{item}" data-slot="{slot}" data-entry="{number}"'
                          f'{taken} href="#{key}-{number}-{index}" transform="translate({dx} {dy})"{shown}/>')
+        if catalog is not None:
+            row_frames = [min(start + offset, len(away) - 1) for offset in closet.away]
+            for index in dict.fromkeys(row_frames):
+                if index not in drawn:
+                    drawn.add(index)
+                    defs.append(f'<g id="{key}-{number}-{index}">{frame_image(away[index], colors, "")}</g>')
+            row = {"entry": number, "name": entry.path.stem, "item": item,
+                   "frames": [row_frames[0]] if len(set(row_frames)) == 1 else row_frames}
+            if kind:
+                row["takes"] = kind
+            if kind and entry.flags & 0x20:
+                row["unique"] = True
+            if categories and entry.path.stem in categories:
+                row["category"] = categories[entry.path.stem]
+            catalog.append(row)
     for offset, (name, kind) in enumerate(extra_entries):
         number = len(entries) + offset
         try:
@@ -271,6 +404,17 @@ def closet_items(game_dir: Path, colors: list[str], key: str, slots: list[tuple[
             shown = "" if position == 0 else ' display="none"'
             items.append(f'<use data-closet-item="{item}" data-slot="{slot}" data-entry="{number}"'
                          f'{taken} href="#{key}-{number}-{index}" transform="translate({dx} {dy})"{shown}/>')
+        if catalog is not None:
+            row_frames = [min(start + off, last) for off in closet.away]
+            for index in dict.fromkeys(row_frames):
+                if index not in drawn:
+                    drawn.add(index)
+                    defs.append(f'<g id="{key}-{number}-{index}">{frame_image(away[index], colors, "")}</g>')
+            row = {"entry": number, "name": name, "item": item,
+                   "frames": [row_frames[0]] if len(set(row_frames)) == 1 else row_frames}
+            if name in takes:
+                row["takes"] = kind
+            catalog.append(row)
     return "".join(defs), "".join(items), limit
 
 
@@ -336,7 +480,8 @@ DOOR_SHUT, DOOR_OPEN = 'data-door-shown="shut"', 'data-door-shown="open" display
 
 
 def closet_view(game_dir: Path, room: PeFile, colors: list[str], width: int, height: int, key: str,
-                takes: dict[str, str]) -> str:
+                takes: dict[str, str], *, categories: Mapping[str, str] | None = None,
+                seen_categories: set[str] | None = None) -> str:
     """A closet drawn above the room's image: the entries of its first position, clipped to its EntireArea frame, and
     its buttons. A closet without a door that has neither gives nothing. A closet behind doors starts shut."""
     closet = CLOSETS[key]
@@ -346,13 +491,20 @@ def closet_view(game_dir: Path, room: PeFile, colors: list[str], width: int, hei
     extra = ([(name, kind) for name, kind in available_restored(game_dir, PLAYROOM_RESTORED) if name in takes]
              if key == "playroom-closet" else [])
     extra_kinds = [kind for _, kind in extra]
-    defs, items, limit = closet_items(game_dir, colors, key, slots, takes, extra=extra)
+    if key == "playroom-closet" and "Surprise Lid" in takes:
+        extra_kinds.append(takes["Surprise Lid"])
+    catalog = [] if key in SEARCHABLE_CLOSETS else None
+    defs, items, limit = closet_items(game_dir, colors, key, slots, takes, extra=extra,
+                                      catalog=catalog, categories=categories)
     buttons = closet_buttons(room, colors, closet)
     if not items and not buttons and not closet.door:
         return ""
+    if seen_categories is not None and catalog:
+        seen_categories.update(row["category"] for row in catalog if "category" in row)
     left, top, right, bottom = bounds(area)
     linked = f' data-linked="{",".join(closet.linked)}"' if closet.linked else ""
     keeps = closet_keeps(game_dir, closet, area, takes, extra_kinds=extra_kinds)
+    catalog_script = closet_catalog_script(key, closet.standing, catalog) if catalog is not None else ""
     if closet.door:
         # Shut, the closet draws its shut frame at the EntireArea corner. Open, it draws EntireArea, then its entries
         # clipped to it (SpriteCloset::Draw, VA 0x66262f). The doors draw nothing of their own.
@@ -365,12 +517,13 @@ def closet_view(game_dir: Path, room: PeFile, colors: list[str], width: int, hei
                 f'<defs>{defs}<clipPath id="{key}-clip"><rect x="{left}" y="{top}" width="{right - left}" '
                 f'height="{bottom - top}"/></clipPath></defs>{frame_image(shut, colors, DOOR_SHUT)}'
                 f'{frame_image(area, colors, DOOR_OPEN)}<g {DOOR_OPEN} clip-path="url(#{key}-clip)">{items}</g>'
-                f'{buttons}</svg>')
+                f'{buttons}</svg>{catalog_script}')
     return (f'<svg class="closet-contents" id="{key}" data-room-closet="" viewBox="0 0 {width} {height}" '
             f'data-slots="{rect_list(slots)}" data-columns="{closet.columns}" data-limit="{limit}"{linked}'
             f'{keeps}>'
             f'<defs>{defs}<clipPath id="{key}-clip"><rect x="{left}" y="{top}" width="{right - left}" '
-            f'height="{bottom - top}"/></clipPath></defs><g clip-path="url(#{key}-clip)">{items}</g>{buttons}</svg>')
+            f'height="{bottom - top}"/></clipPath></defs><g clip-path="url(#{key}-clip)">{items}</g>{buttons}</svg>'
+            f'{catalog_script}')
 
 
 def shown_closets(room_name: str, room: PeFile) -> list[str]:
@@ -401,8 +554,23 @@ def room_closets(game_dir: Path, room_name: str, room: PeFile, colors: list[str]
     """The room's closets, whose slots give the hand the `carried` toys that the room's page carries and the
     `garments`, by their modules' names."""
     takes = {toy: TOY_KINDS[toy] for toy in carried if toy in TOY_KINDS} | {name: slug(name) for name in garments}
-    return "".join(closet_view(game_dir, room, colors, width, height, key, takes)
-                   for key in shown_closets(room_name, room))
+    categories = ({name: garment_category(garment) for name, garment in garments.items()
+                   if isinstance(garment, (Garment, AddedGarment))}
+                  if isinstance(garments, Mapping) else {})
+    seen_categories: set[str] = set()
+    rendered = []
+    search_targets = set(CLOSET_SEARCH[room_name].targets) if room_name in CLOSET_SEARCH else set()
+    has_search_target = False
+    for key in shown_closets(room_name, room):
+        markup = closet_view(game_dir, room, colors, width, height, key, takes,
+                             categories=categories or None, seen_categories=seen_categories)
+        if markup:
+            rendered.append(markup)
+            if key in search_targets:
+                has_search_target = True
+    if has_search_target:
+        rendered.append(closet_search_bar(room_name, seen_categories))
+    return "".join(rendered)
 
 
 def closet_sounds(game_dir: Path, language: str) -> str:

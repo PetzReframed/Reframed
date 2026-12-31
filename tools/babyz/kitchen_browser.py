@@ -307,8 +307,8 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
         loose = [(toy, saved_center(placements[toy][0].rect, toy)) for toy in restored]
         hidden = list(carried)
         carried.extend(toy for toy in restored if toy not in carried)
-    seeds, blocks, droppers, treats = container_models(game_dir, set(carried))
-    hidden += treats + droppers + seeds + blocks
+    seeds, blocks, droppers, treats, lids = container_models(game_dir, set(carried))
+    hidden += treats + droppers + seeds + blocks + lids
     # The preview puts the Yellow Flowers Plant on the counter. Draw each carried toy only once.
     plant = next((layer for layer in toys if layer["name"] == "Yellow Flowers Plant"), None)
     if placements is None:

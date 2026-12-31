@@ -1089,7 +1089,7 @@ const toyRolls = {
   "star-ball": [[9, 40], ...rubberBall], "duo-ball": [[9, 35], ...rubberBall],
   "beach-ball": [[9, 15], [10, 10, 1], [19, 45], [23, 45], [25, 90], [26, 90], [27, 90], [36, 90]],
   rattle: rattleToy, "amoeba-rattle": rattleToy, "polka-dot-rattle": rattleToy,
-  "surprise-box": surpriseToy, "surprise-box-open": surpriseToy, "surprise-lid": surpriseToy,
+  "surprise-box": surpriseToy, "surprise-lid": surpriseToy,
   "toy-car": [[9, 35], [10, 30, 5], [26, 25], [33, 75]],
   "blue-brush": [[9, 55], [10, 29, 5], [19, 15], [23, 15], [24, 15], [26, 15], [30, 90], [32, 90]],
   block: [[9, 35], [10, 28, 5], [19, 90], [23, 15], [24, 35], [26, 35]],
@@ -1553,7 +1553,8 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     const stored = validRect ? saved : {};
     if (traits) {
       // A hidden model is a source of new copies, never a toy in play.
-      const model = !validRect && !isClosetCopy(toy) && (dropper || block || treat || toy.dataset?.closetModel !== undefined);
+      const model = !validRect && !isClosetCopy(toy) && (dropper || block || treat || surpriseLid ||
+        toy.dataset?.closetModel !== undefined);
       return rollToyTraits(traits, stored, model ? () => 0 : draw);
     }
     // A garment's initializer sets friction 40 and draws elasticity 20 to 30 (White Diaper RVA 0x119b-0x11a1,

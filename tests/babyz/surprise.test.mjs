@@ -1,4 +1,4 @@
-// Surprise Box, Empty Surprise Box and Surprise Lid interactions (web/babyz/surprise.mjs, web/babyz/intercom.mjs,
+// Surprise Box and spawned Surprise Lid interactions (web/babyz/surprise.mjs, web/babyz/intercom.mjs,
 // web/babyz/draw-order.mjs, babyz/toys.md).
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -253,7 +253,7 @@ function ballSvg(id, {at = [0, 232], hidden = false} = {}) {
   return makeSvg([g], hidden);
 }
 
-function playroom(records, {surpriseFirst = false, visibleClosed = true, visibleOpen = false} = {}) {
+function playroom(records, {surpriseFirst = false, visibleClosed = true} = {}) {
   const doc = new Node("document");
   doc.ownerDocument = doc;
   doc.documentElement = new Node("html");
@@ -266,7 +266,6 @@ function playroom(records, {surpriseFirst = false, visibleClosed = true, visible
     children: [
       floor,
       surpriseBoxSvg("playroom-surprise-box", {kind: "surprise-box", open: false, at: [200, 196], hidden: !visibleClosed}),
-      surpriseBoxSvg("playroom-surprise-box-open", {kind: "surprise-box-open", open: true, at: [20, 196], hidden: !visibleOpen}),
       surpriseLidSvg("playroom-surprise-lid", {hidden: true}),
       ballSvg("playroom-star-ball", {at: [-30, 232], hidden: false}),
     ],
@@ -276,7 +275,6 @@ function playroom(records, {surpriseFirst = false, visibleClosed = true, visible
   for (const type of [
     "babyz-surprise-box-pickup", "babyz-surprise-box-drop", "babyz-surprise-box-lid-off",
     "babyz-surprise-box-lid-on", "babyz-surprise-box-insert",
-    "babyz-surprise-box-open-lid-off", "babyz-surprise-box-open-lid-on", "babyz-surprise-box-open-insert",
     "babyz-surprise-lid-pickup", "babyz-surprise-lid-drop",
   ]) {
     scene.addEventListener(type, () => sounds.push(type));
@@ -408,60 +406,65 @@ test("pulling a closed Surprise Box's lid opens it, spawns a quiet lid, hides a 
 });
 
 for (const surpriseFirst of [false, true]) {
-  test(`reloading preserves an opened Surprise Box, a closed Empty Surprise Box and contained toys (surpriseFirst=${surpriseFirst})`, () => {
+  test(`reloading preserves an opened Surprise Box, a re-closed Surprise Box and contained toys (surpriseFirst=${surpriseFirst})`, () => {
     const records = new Map();
-    const first = playroom(records, {surpriseFirst, visibleClosed: false, visibleOpen: false});
+    const first = playroom(records, {surpriseFirst, visibleClosed: false});
     const fakeEvent = (x, y, id) => ({
       pointerId: id, isPrimary: true, pointerType: "mouse", button: 0, clientX: x, clientY: y, timeStamp: 10,
       target: {closest: () => first.scene},
     });
 
-    // Take both Surprise (closed) and Empty Surprise Box (open) from the Playroom closet.
+    // Take two Surprise boxes from the Playroom closet.
     assert.equal(takeFromCloset(first.doc, {toy: "surprise-box", pointer: fakeEvent(320, 290, 1)}, first.clock, first.scene), true);
-    const closedCopy = first.doc.getElementById("playroom-surprise-box-closet-1");
-    first.up(closedCopy, 320, 290, 1, 40);
+    const firstCopy = first.doc.getElementById("playroom-surprise-box-closet-1");
+    first.up(firstCopy, 320, 290, 1, 40);
     first.advance();
 
-    assert.equal(takeFromCloset(first.doc, {toy: "surprise-box-open", pointer: fakeEvent(120, 290, 2)}, first.clock, first.scene), true);
-    const openCopy = first.doc.getElementById("playroom-surprise-box-open-closet-1");
-    first.up(openCopy, 120, 290, 2, 80);
+    assert.equal(takeFromCloset(first.doc, {toy: "surprise-box", pointer: fakeEvent(120, 290, 2)}, first.clock, first.scene), true);
+    const secondCopy = first.doc.getElementById("playroom-surprise-box-closet-2");
+    first.up(secondCopy, 120, 290, 2, 80);
     first.advance();
-    assert.equal(first.scene.querySelector(`[data-surprise-front="${openCopy.id}"]`).getAttribute("display"), null);
 
-    // Pop the lid off the closed copy and hide the Star Ball inside it.
-    const [, cx, cy] = /^translate\((\S+) (\S+)\)$/.exec(closedCopy.getAttribute("transform")).map(Number);
-    first.press(closedCopy, cx + 128, cy + 70, 3, 100);
-    const lid = first.doc.getElementById("playroom-surprise-lid-closet-1");
-    // Drop the lid onto the Empty Surprise Box to close it!
-    const [, ox, oy] = /^translate\((\S+) (\S+)\)$/.exec(openCopy.getAttribute("transform")).map(Number);
-    first.move(lid, ox + 128, oy + 76, 3, 130);
-    first.up(lid, ox + 128, oy + 76, 3, 160);
+    // Open the second box, park its lid aside, then open the first box and drop its lid onto the second box to close it again.
+    const [, sx, sy] = /^translate\((\S+) (\S+)\)$/.exec(secondCopy.getAttribute("transform")).map(Number);
+    first.press(secondCopy, sx + 128, sy + 70, 3, 100);
+    const secondLid = first.doc.getElementById("playroom-surprise-lid-closet-1");
+    first.move(secondLid, 480, 260, 3, 120);
+    first.up(secondLid, 480, 260, 3, 140);
+    first.advance();
+    assert.equal(first.scene.querySelector(`[data-surprise-front="${secondCopy.id}"]`).getAttribute("display"), null);
+
+    const [, cx, cy] = /^translate\((\S+) (\S+)\)$/.exec(firstCopy.getAttribute("transform")).map(Number);
+    first.press(firstCopy, cx + 128, cy + 70, 4, 160);
+    const firstLid = first.doc.getElementById("playroom-surprise-lid-closet-2");
+    first.move(firstLid, sx + 128, sy + 76, 4, 190);
+    first.up(firstLid, sx + 128, sy + 76, 4, 230);
     first.advance();
 
     const ball = first.doc.getElementById("playroom-star-ball");
-    first.press(ball, 98, 322, 4, 200);
-    first.move(ball, cx + 128, cy + 95, 4, 230);
-    first.up(ball, cx + 128, cy + 95, 4, 260);
-    assert.equal(ball.dataset.surpriseHost, closedCopy.id);
+    first.press(ball, 98, 322, 5, 220);
+    first.move(ball, cx + 128, cy + 95, 5, 250);
+    first.up(ball, cx + 128, cy + 95, 5, 280);
+    assert.equal(ball.dataset.surpriseHost, firstCopy.id);
     first.pagehide();
 
     // Reload in the requested script order.
-    const reloaded = playroom(records, {surpriseFirst, visibleClosed: false, visibleOpen: false});
-    const rClosed = reloaded.doc.getElementById("playroom-surprise-box-closet-1");
-    const rOpen = reloaded.doc.getElementById("playroom-surprise-box-open-closet-1");
+    const reloaded = playroom(records, {surpriseFirst, visibleClosed: false});
+    const rFirst = reloaded.doc.getElementById("playroom-surprise-box-closet-1");
+    const rSecond = reloaded.doc.getElementById("playroom-surprise-box-closet-2");
     const rBall = reloaded.doc.getElementById("playroom-star-ball");
-    assert.ok(rClosed && rOpen && rBall);
-    // The originally closed Surprise copy stayed open: RestingB visible, RestingA hidden, C rim visible, ball attached.
-    assert.equal(rClosed.querySelector('[data-toy-frame="RestingB"]').getAttribute("display"), null);
-    assert.equal(rClosed.querySelector('[data-toy-frame="RestingA"]').getAttribute("display"), "none");
-    assert.equal(reloaded.scene.querySelector(`[data-surprise-front="${rClosed.id}"]`).getAttribute("display"), null);
-    assert.equal(rBall.dataset.surpriseHost, rClosed.id);
+    assert.ok(rFirst && rSecond && rBall);
+    // The opened Surprise copy stayed open: RestingB visible, RestingA hidden, C rim visible, ball attached.
+    assert.equal(rFirst.querySelector('[data-toy-frame="RestingB"]').getAttribute("display"), null);
+    assert.equal(rFirst.querySelector('[data-toy-frame="RestingA"]').getAttribute("display"), "none");
+    assert.equal(reloaded.scene.querySelector(`[data-surprise-front="${rFirst.id}"]`).getAttribute("display"), null);
+    assert.equal(rBall.dataset.surpriseHost, rFirst.id);
     assert.equal(rBall.ownerSVGElement.getAttribute("display"), null);
 
-    // The originally open Empty Surprise Box stayed closed: RestingA visible, RestingB hidden, C rim hidden.
-    assert.equal(rOpen.querySelector('[data-toy-frame="RestingA"]').getAttribute("display"), null);
-    assert.equal(rOpen.querySelector('[data-toy-frame="RestingB"]').getAttribute("display"), "none");
-    assert.equal(reloaded.scene.querySelector(`[data-surprise-front="${rOpen.id}"]`).getAttribute("display"), "none");
+    // The re-closed Surprise copy stayed closed: RestingA visible, RestingB hidden, C rim hidden.
+    assert.equal(rSecond.querySelector('[data-toy-frame="RestingA"]').getAttribute("display"), null);
+    assert.equal(rSecond.querySelector('[data-toy-frame="RestingB"]').getAttribute("display"), "none");
+    assert.equal(reloaded.scene.querySelector(`[data-surprise-front="${rSecond.id}"]`).getAttribute("display"), "none");
   });
 }
 
