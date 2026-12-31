@@ -121,7 +121,7 @@ function cabinetFixture(svg, occupied) {
 // (40, 150)-(120, 210) and a floor at y 250. A record's frames lie around its hold magic (300, 300): grabbed (0),
 // dropped (1, 2), resting (3), and on the player resting (4) and Play (5, 6), with the offset that puts each there.
 function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11, firstSpin = 5, grip = 1,
-                     AudioContext, waitForAudio = false, buttons = false,
+                     AudioContext, waitForAudio = false, buttons = false, search = false,
                      house = false, kitchen = false, lateFridge = false, occupiedShelf = false, narrow = false,
                      memory = new Map(), travel = false, occupied = [], lateChest = false, furnished = false} = {}) {
   const files = ["One.mid", "Two.mid", "Three.mid"];
@@ -158,7 +158,19 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
                           new FakeNode("g", {dataset: {closetButton: "down", hit: "340,50,370,90"}}));
   const floors = new FakeNode("use", {dataset: {roomFloors: "250,250,250,250", floorCell: "100"}});
   const carried = new FakeNode("svg", {attributes: {class: "movable-toy"}});
-  const scene = new FakeNode("div", {attributes: {class: "scene"}, children: [floors, svg, carried]});
+  let searchControls = null;
+  const searchNodes = [];
+  if (search) {
+    const input = Object.assign(new FakeNode("input"), {value: "", blur() { this.blurred = true; }});
+    const clearBtn = new FakeNode("button", {dataset: {closetSearchClear: ""}});
+    const bar = new FakeNode("search", {id: "family-room-records-search",
+                                        dataset: {closetSearch: "family-room-records"}, children: [input, clearBtn]});
+    const empty = Object.assign(new FakeNode("output", {dataset: {closetSearchEmpty: "family-room-records-search"}}),
+                                {hidden: true});
+    searchControls = {bar, input, clearBtn, empty};
+    searchNodes.push(bar, empty);
+  }
+  const scene = new FakeNode("div", {attributes: {class: "scene"}, children: [floors, svg, ...searchNodes, carried]});
   const source = Object.assign(new FakeNode("script", {id: "family-room-record-data"}),
                                {textContent: JSON.stringify(data)});
   const observers = [];
@@ -286,7 +298,7 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
   };
   return {
     doc, files, songs, slots, records, player, needle, scene, carried, audios, memory, saves, events, pushes, sprites,
-    handEvents, other,
+    handEvents, other, searchControls,
     dropClock(point) {
       const frames = [["HangingA", 41, 63, 71], ["GrabbedA", 41, 63, 101], ["MountedA", 41, 63, 101],
                       ["DroppedA", 59, 69, 80], ["RestingA", 59, 69, 80]].map(([name, y, width, height], i) =>
@@ -2149,4 +2161,39 @@ test("a thrown Record Player rises into the upper world boundary during its drop
   const [left, top, right, bottom] = player.dataset.drawRect.split(",").map(Number);
   assert.equal(player.dataset.fall, undefined);
   assert.ok(left >= 0 && top >= 0 && right <= 400 && bottom <= 300);
+});
+
+test("the record cabinet supports mouse-wheel scrolling, song search and custom song refresh", () => {
+  const memory = new Map();
+  const storage = memoryStorage(memory);
+  addRecord(storage, "Alpha.mid", song());
+  addRecord(storage, "Beta.mid", song());
+  const room = familyRoom({storage, memory, search: true});
+  const {input, clearBtn, empty} = room.searchControls;
+  // Five songs across a 2x2 cabinet give limit 2, starting at scroll position 1 (shows rows 1 and 2).
+  // Wheel up over the cabinet moves silently to position 0.
+  let prevented = false;
+  room.scene.dispatchEvent({type: "wheel", target: room.scene, clientX: 240, clientY: 20, deltaY: -100, deltaMode: 0,
+                            timeStamp: 100, preventDefault() { prevented = true; }});
+  assert.equal(prevented, true);
+  assert.equal(room.slots[0].querySelector("title").textContent, 'Song: "One"');
+  // Searching for "beta" filters the cabinet to Beta.mid in slot 0 and lets the hand take it.
+  input.value = "beta";
+  input.dispatchEvent({type: "input", bubbles: true});
+  assert.equal(empty.hidden, true);
+  assert.deepEqual(room.slots.map(room.shown), [true, false, false, false]);
+  assert.equal(room.slots[0].querySelector("title").textContent, 'Song: "Beta"');
+  // Taking the filtered song from slot 0 puts Beta in the hand.
+  room.press([220, 20], 1000);
+  room.cancel(1010);
+  assert.equal(room.events.at(-1), "pickup");
+  // Removing Beta.mid while the search is active refreshes the cabinet and shows the empty status badge.
+  removeRecord(storage, "Beta.mid");
+  room.doc.dispatchEvent({type: "babyz-records-changed", bubbles: true});
+  assert.deepEqual(room.slots.map(room.shown), [false, false, false, false]);
+  assert.equal(empty.hidden, false);
+  // Clearing restores the remaining songs.
+  clearBtn.dispatchEvent({type: "click", bubbles: true});
+  assert.deepEqual([input.value, empty.hidden], ["", true]);
+  assert.deepEqual(room.slots.map(room.shown), [true, true, true, true]);
 });

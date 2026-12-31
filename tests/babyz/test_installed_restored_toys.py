@@ -81,11 +81,8 @@ class RebuiltRestoredToysTests(unittest.TestCase):
         self.assertGreater(len(lid_frames), 0)
         self.assertTrue(any(pixel != TRANSPARENT for pixel in lid_frames[0]["pixels"]))
         closed_frames, closed_idx = surprise_away_frames(self.game, self.colors, "Surprise")
-        open_frames, open_idx = surprise_away_frames(self.game, self.colors, "Empty Surprise Box")
         lid_away, lid_idx = surprise_away_frames(self.game, self.colors, "Surprise Lid")
-        self.assertNotEqual(closed_idx, open_idx)
         self.assertEqual(closed_frames[closed_idx]["name"], "AwayA")
-        self.assertEqual(open_frames[open_idx]["name"], "AwayB")
         self.assertEqual(lid_away[lid_idx]["name"], "AwayA")
 
     def test_playroom_kitchen_closets_and_chest_keep_stock_helpers_and_include_restored_items(self):
@@ -94,9 +91,12 @@ class RebuiltRestoredToysTests(unittest.TestCase):
         held = closet_toys(self.game, "Playroom", playroom)
         for name, _ in PLAYROOM_RESTORED:
             self.assertIn(name, held)
-        playroom_html = room_closets(self.game, "Playroom", playroom, self.colors, 1024, 768, held)
+        playroom_html = room_closets(self.game, "Playroom", playroom, self.colors, 1024, 768, [*held, "Surprise Lid"])
         for name, kind in PLAYROOM_RESTORED:
             self.assertIn(f'data-takes="{kind}"', playroom_html, name)
+        self.assertNotIn('data-takes="surprise-box-open"', playroom_html)
+        self.assertNotIn('data-takes="surprise-lid"', playroom_html)
+        self.assertIn("surprise-lid", playroom_html.split('data-keeps="', 1)[1].split('"', 1)[0].split(","))
 
         self.assertEqual(len(catalogue_order(self.game)), 12)
         kitchen = PeFile(self.game / KITCHEN_MODULE)
@@ -108,19 +108,16 @@ class RebuiltRestoredToysTests(unittest.TestCase):
         stock_chest = chest_pictures(self.game, self.colors)
         self.assertEqual(stock_chest.count('id="chest-picture-'), len(CHEST_TOYS))
         full_chest = chest_pictures(self.game, self.colors, restored=True)
-        for _, kind in PLAYROOM_RESTORED + KITCHEN_RESTORED:
+        for _, kind in (*PLAYROOM_RESTORED, ("Surprise Lid", "surprise-lid"), *KITCHEN_RESTORED):
             self.assertIn(f'id="chest-picture-{kind}"', full_chest)
 
     def test_playroom_and_kitchen_views_wire_surprise_sippy_cups_and_restored_spoons(self):
         surprise_closed = movable_toy_view(self.game, 1024, 768, self.colors, "Surprise", center=(300, 300),
                                            room="Playroom", hidden=True)
-        surprise_open = movable_toy_view(self.game, 1024, 768, self.colors, "Empty Surprise Box", center=(300, 300),
-                                         room="Playroom", hidden=True)
         surprise_lid = movable_toy_view(self.game, 1024, 768, self.colors, "Surprise Lid", center=(300, 300),
                                         room="Playroom", hidden=True)
         self.assertIn('data-surprise-box=""', surprise_closed)
         self.assertNotIn('data-surprise-open="true"', surprise_closed)
-        self.assertIn('data-surprise-box="" data-surprise-open="true"', surprise_open)
         self.assertIn('data-surprise-lid=""', surprise_lid)
         self.assertIn('data-toy-frame="RestingC"', surprise_closed)
         self.assertIn("Hide toys in the Surprise Box!", surprise_closed)
@@ -131,7 +128,7 @@ class RebuiltRestoredToysTests(unittest.TestCase):
         self.assertIn('"surpriseBox"', sounds)
         self.assertIn('"surpriseLid"', sounds)
         self.assertIn("babyz-surprise-box-lid-off", calls)
-        self.assertIn("babyz-surprise-box-open-insert", calls)
+        self.assertIn("babyz-surprise-box-insert", calls)
         self.assertIn("babyz-surprise-lid-pickup", calls)
 
         cups_html = sippy_cup_views(self.game, self.colors, 1024, 768, live=True)

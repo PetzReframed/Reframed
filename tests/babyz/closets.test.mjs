@@ -1,40 +1,95 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {createHouseTimers} from "../../web/babyz/house-travel.mjs";
-import {REPEAT_UPDATES, TAKEN_UPDATES, bindClosetDrops, bindRoomCloset, buttonUpdate, closetTaking}
+import {REPEAT_UPDATES, TAKEN_UPDATES, WHEEL_NOTCH, bindClosetDrops, bindDoorCloset, bindRoomCloset,
+        buttonUpdate, closetTaking, placedOffset, wheelNotches}
   from "../../web/babyz/closet.mjs";
 
 class FakeNode {
-  constructor(tag, {id = "", dataset = {}, attributes = {}, children = []} = {}) {
+  constructor(tag, {id = "", dataset = {}, attributes = {}, children = [], textContent = "", value = "",
+                    hidden = false} = {}) {
     Object.assign(this, {tagName: tag.toUpperCase(), id, dataset: {...dataset}, attributes: {...attributes}, children,
-                         parent: null, listeners: {}});
+                         parent: null, listeners: {}, textContent, value, hidden, blurred: false});
     for (const child of children) child.parent = this;
   }
-  getAttribute(name) { return name in this.attributes ? this.attributes[name] : null; }
-  setAttribute(name, value) { this.attributes[name] = String(value); }
-  removeAttribute(name) { delete this.attributes[name]; }
+  get parentNode() { return this.parent; }
+  get firstChild() { return this.children[0] ?? null; }
+  get firstElementChild() { return this.children[0] ?? null; }
+  append(...nodes) {
+    for (const node of nodes) {
+      node.remove?.();
+      node.parent = this;
+      this.children.push(node);
+    }
+  }
+  remove() {
+    if (this.parent) this.parent.children = this.parent.children.filter(child => child !== this);
+    this.parent = null;
+  }
+  blur() { this.blurred = true; }
+  getAttribute(name) {
+    if (name.startsWith("data-")) {
+      const key = name.slice(5).replace(/-(\w)/g, (_, letter) => letter.toUpperCase());
+      if (key in this.dataset) return this.dataset[key];
+    }
+    return name in this.attributes ? this.attributes[name] : null;
+  }
+  setAttribute(name, value) {
+    const text = String(value);
+    if (name.startsWith("data-")) {
+      const key = name.slice(5).replace(/-(\w)/g, (_, letter) => letter.toUpperCase());
+      this.dataset[key] = text;
+    } else {
+      this.attributes[name] = text;
+    }
+  }
+  removeAttribute(name) {
+    if (name.startsWith("data-")) {
+      const key = name.slice(5).replace(/-(\w)/g, (_, letter) => letter.toUpperCase());
+      delete this.dataset[key];
+    } else {
+      delete this.attributes[name];
+    }
+  }
   addEventListener(type, listener) { (this.listeners[type] ??= []).push(listener); }
   dispatchEvent(event) {
     for (let node = this; node; node = event.bubbles ? node.parent : null) {
       for (const listener of node.listeners[event.type] ?? []) listener(event);
+      if (event.stopped) break;
     }
     return true;
   }
   descendants() { return this.children.flatMap(child => [child, ...child.descendants()]); }
   matches(selector) {
     if (selector.includes(",")) return selector.split(",").some(part => this.matches(part));
-    const compound = /^(\.[\w-]+)(\[.+\])$/.exec(selector.trim());
-    if (compound) return this.matches(compound[1]) && this.matches(compound[2]);
-    const data = /^\[data-([\w-]+)(?:="([^"]*)")?\]$/.exec(selector.trim());
-    if (data) {
-      const key = data[1].replace(/-(\w)/g, (_, letter) => letter.toUpperCase());
-      return key in this.dataset && (data[2] === undefined || this.dataset[key] === data[2]);
+    const trimmed = selector.trim();
+    if (trimmed.includes(" ")) {
+      const [ancestor, child] = trimmed.split(/\s+/, 2);
+      return this.matches(child) && Boolean(this.parent?.closest(ancestor));
     }
-    if (selector.startsWith(".")) return (this.attributes.class ?? "").split(" ").includes(selector.slice(1));
-    return this.tagName === selector.toUpperCase();
+    const tokens = trimmed.match(/(?:\[[^\]]+\]|\.[^.[\s]+|#[^.[\s]+|[a-zA-Z][\w-]*)/g);
+    if (!tokens || tokens.join("") !== trimmed) return false;
+    return tokens.every(token => {
+      if (token.startsWith(".")) return (this.attributes.class ?? "").split(" ").includes(token.slice(1));
+      if (token.startsWith("#")) return this.id === token.slice(1);
+      if (token.startsWith("[")) {
+        if (token === "[hidden]") return Boolean(this.hidden);
+        const idMatch = /^\[id="([^"]*)"\]$/.exec(token);
+        if (idMatch) return this.id === idMatch[1];
+        const data = /^\[data-([\w-]+)(?:="([^"]*)")?\]$/.exec(token);
+        if (data) {
+          const key = data[1].replace(/-(\w)/g, (_, letter) => letter.toUpperCase());
+          return key in this.dataset && (data[2] === undefined || this.dataset[key] === data[2]);
+        }
+        return false;
+      }
+      return this.tagName === token.toUpperCase();
+    });
   }
   querySelectorAll(selector) { return this.descendants().filter(node => node.matches(selector)); }
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
+  getElementById(id) { return this.descendants().find(node => node.id === id) ?? null; }
+  createElementNS(_, tag) { return new FakeNode(tag); }
   closest(selector) {
     for (let node = this; node; node = node.parent) if (node.matches(selector)) return node;
     return null;
@@ -412,4 +467,238 @@ test("a closet takes back a toy of a kind it keeps whose draw point lies in its 
     return kept;
   };
   assert.deepEqual([ask("star-ball", [5, 25]), ask("star-ball", [50, 25]), ask("drum", [5, 25])], [true, false, false]);
+});
+
+test("wheelNotches normalizes mouse wheels and accumulates trackpad deltas until a full notch", () => {
+  assert.equal(WHEEL_NOTCH, 120);
+  assert.equal(wheelNotches({deltaY: 100, deltaMode: 0}), 1);
+  assert.equal(wheelNotches({deltaY: -120, deltaMode: 0}), -1);
+  assert.equal(wheelNotches({deltaY: 3, deltaMode: 1}), 1);
+  assert.equal(wheelNotches({deltaY: -1, deltaMode: 2}), -1);
+  assert.equal(wheelNotches({deltaY: 100, wheelDeltaY: -240, deltaMode: 0}), 2);
+  // Fractional trackpad deltas accumulate across rapid events and reset on direction change or idle gap.
+  const state = {remainder: 0, time: 0};
+  assert.equal(wheelNotches({deltaY: 50, deltaMode: 0, timeStamp: 100}, state), 0);
+  assert.equal(wheelNotches({deltaY: 50, deltaMode: 0, timeStamp: 150}, state), 1);
+  assert.equal(wheelNotches({deltaY: 50, deltaMode: 0, timeStamp: 200}, state), 0);
+  assert.equal(wheelNotches({deltaY: -50, deltaMode: 0, timeStamp: 220}, state), 0);
+  assert.equal(wheelNotches({deltaY: -50, deltaMode: 0, timeStamp: 260}, state), -1);
+  assert.equal(wheelNotches({deltaY: 60, deltaMode: 0, timeStamp: 300}, state), 0);
+  // Over 250 ms later the stale remainder clears.
+  assert.equal(wheelNotches({deltaY: 60, deltaMode: 0, timeStamp: 700}, state), 0);
+  assert.equal(wheelNotches({deltaY: 50, deltaMode: 0, timeStamp: 750}, state), 1);
+  // placedOffset matches tools/babyz/closet.py placed().
+  assert.deepEqual(placedOffset([-3, 1, 4, 6], [112, 54, 158, 131], true), [135, 125]);
+  assert.deepEqual(placedOffset([-3, 1, 4, 6], [112, 54, 158, 131], false), [135, 53]);
+});
+
+test("mouse wheel scrolls linked shelves independently, shared buttons together, silently, and even with a held toy", () => {
+  const r = room();
+  const chest = new FakeNode("svg", {id: "babyz-chest"});
+  const search = new FakeNode("search", {dataset: {closetSearch: "first-closet"}});
+  r.scene.append(chest, search);
+  const wheel = ([clientX, clientY], deltaY, extra = {}) => {
+    let prevented = false;
+    const event = {
+      type: "wheel", clientX, clientY, deltaY, deltaMode: 0, target: extra.target ?? r.scene,
+      ctrlKey: Boolean(extra.ctrlKey), timeStamp: extra.timeStamp ?? 100, bubbles: true,
+      preventDefault() { prevented = true; },
+    };
+    r.scene.dispatchEvent(event);
+    return prevented;
+  };
+  // Wheeling over first closet's shelf scrolls ONLY first closet (silently).
+  assert.equal(wheel([10, 10], 100, {timeStamp: 100}), true);
+  assert.deepEqual([r.closets[0].position, r.closets[1].position, r.events], [1, 0, []]);
+  // Wheeling over second closet's shelf scrolls ONLY second closet.
+  assert.equal(wheel([50, 10], 100, {timeStamp: 200}), true);
+  assert.deepEqual([r.closets[0].position, r.closets[1].position, r.events], [1, 1, []]);
+  // Wheeling over the shared scroll buttons scrolls BOTH linked closets together.
+  assert.equal(wheel([105, 5], -100, {timeStamp: 300}), true);
+  assert.deepEqual([r.closets[0].position, r.closets[1].position, r.events], [0, 0, []]);
+  // Works while holding a toy.
+  r.scene.dataset.heldToy = "star-ball";
+  assert.equal(wheel([10, 10], 100, {timeStamp: 400}), true);
+  assert.equal(r.closets[0].position, 1);
+  delete r.scene.dataset.heldToy;
+  // Ignores ctrl+wheel (browser zoom), wheeling over chest, search strip, or outside any closet.
+  assert.equal(wheel([10, 10], 100, {ctrlKey: true, timeStamp: 500}), false);
+  assert.equal(wheel([10, 10], 100, {target: chest, timeStamp: 600}), false);
+  assert.equal(wheel([10, 10], 100, {target: search, timeStamp: 700}), false);
+  assert.equal(wheel([30, 10], 100, {timeStamp: 800}), false);
+  assert.equal(r.closets[0].position, 1);
+  // A non-scrollable closet (limit <= 1) does not intercept wheel events.
+  r.closets[1].limit = 1;
+  assert.equal(wheel([50, 10], 100, {timeStamp: 900}), false);
+  assert.equal(r.closets[1].position, 0);
+});
+
+test("unified closet search and category filter update shelves dynamically, preserve scroll state and clear on Escape or travel", () => {
+  const makeCloset = (id, standing, slots, catalog) => {
+    const defs = new FakeNode("defs", {children: [
+      new FakeNode("clipPath", {id: `${id}-clip`, children: [
+        new FakeNode("rect", {attributes: {x: String(slots[0][0]), y: String(slots[0][1]),
+          width: String(slots.at(-1)[2] - slots[0][0]), height: String(slots.at(-1)[3] - slots[0][1])}})]}),
+      ...catalog.flatMap(entry => [...new Set(entry.frames)].map(frame =>
+        new FakeNode("g", {id: `${id}-${entry.entry}-${frame}`, children: [
+          new FakeNode("image", {attributes: {x: "0", y: "0", width: "10", height: "12"}})]}))),
+    ]});
+    const container = new FakeNode("g", {children: catalog.slice(0, slots.length).map((entry, slot) =>
+      new FakeNode("use", {dataset: {closetItem: entry.item, slot: String(slot), entry: String(entry.entry),
+                                     takes: entry.takes}}))});
+    const svg = new FakeNode("svg", {id, attributes: {class: "closet-contents"}, dataset: {
+      roomCloset: "", slots: slots.map(r => r.join(",")).join(";"), columns: "1",
+      limit: String(catalog.length - (slots.length - 1))}, children: [defs, container]});
+    svg.getScreenCTM = () => ({inverse: () => ({})});
+    svg.createSVGPoint = () => ({matrixTransform() { return {x: this.x, y: this.y}; }});
+    const script = new FakeNode("script", {dataset: {closetCatalog: id},
+                                           textContent: JSON.stringify({standing, entries: catalog})});
+    return {svg, script};
+  };
+  const tops = makeCloset("tops-closet", false, [[0, 0, 20, 20], [0, 20, 20, 40]], [
+    {entry: 0, name: "Blue Shirt", item: "blue-shirt", takes: "blue-shirt", category: "shirts", frames: [0]},
+    {entry: 1, name: "Red Shirt", item: "red-shirt", takes: "red-shirt", category: "shirts", frames: [0]},
+    {entry: 2, name: "Red Onesie", item: "red-onesie", takes: "red-onesie", category: "onesies", frames: [0]},
+    {entry: 3, name: "Green Shirt", item: "green-shirt", takes: "green-shirt", category: "shirts", frames: [0]},
+  ]);
+  const hats = makeCloset("hats-closet", true, [[40, 0, 60, 20], [40, 20, 60, 40]], [
+    {entry: 0, name: "Blue Hat", item: "blue-hat", takes: "blue-hat", category: "hats", frames: [1, 2]},
+    {entry: 1, name: "Red Hat", item: "red-hat", takes: "red-hat", category: "hats", frames: [1, 2]},
+    {entry: 2, name: "Bow Tie", item: "bow-tie", takes: "bow-tie", category: "accessories", frames: [1, 2]},
+  ]);
+  const input = new FakeNode("input", {value: ""});
+  const clearBtn = new FakeNode("button", {dataset: {closetSearchClear: ""}});
+  const select = new FakeNode("select", {value: ""});
+  const bar = new FakeNode("search", {id: "wardrobe-search",
+                                      dataset: {closetSearch: "tops-closet,hats-closet"},
+                                      children: [input, clearBtn, select]});
+  const empty = new FakeNode("output", {dataset: {closetSearchEmpty: "wardrobe-search"}, hidden: true});
+  const scene = new FakeNode("div", {attributes: {class: "scene"},
+                                     children: [tops.svg, tops.script, hats.svg, hats.script, bar, empty]});
+  const doc = new FakeNode("document", {children: [scene]});
+  const timers = [], events = [];
+  const clock = {
+    setTimeout(fn) { timers.push(fn); return fn; },
+    clearTimeout(fn) { if (timers.includes(fn)) timers.splice(timers.indexOf(fn), 1); },
+  };
+  for (const type of ["babyz-closet-take", "babyz-closet-refill"]) {
+    doc.addEventListener(type, event => events.push([type, event.detail?.toy]));
+  }
+  const cTops = bindRoomCloset(doc, tops.svg, clock);
+  const cHats = bindRoomCloset(doc, hats.svg, clock);
+  // Advance unfiltered scroll position so we can verify search does not mutate it.
+  cTops.scroll(2, {silent: true});
+  assert.equal(cTops.position, 2);
+
+  // Filter by text "red" across both closets.
+  input.value = "RED";
+  input.dispatchEvent({type: "input", bubbles: true});
+  assert.equal(empty.hidden, true);
+  assert.deepEqual(tops.svg.querySelector("[data-closet-filtered]").children.map(u => u.dataset.closetItem),
+                   ["red-shirt", "red-onesie"]);
+  const filteredHats = hats.svg.querySelector("[data-closet-filtered]").children;
+  assert.deepEqual(filteredHats.map(u => u.dataset.closetItem), ["red-hat"]);
+  // Entry 1 ("Red Hat") moved to row 0 uses row 0's frame index (1) and standing placement in slot [40,0,60,20].
+  assert.equal(filteredHats[0].getAttribute("href"), "#hats-closet-1-1");
+  assert.equal(filteredHats[0].getAttribute("transform"), "translate(45 8)");
+
+  // Taking a filtered item starts the 14-update cooldown and refills in place.
+  scene.dispatchEvent({type: "pointerdown", target: scene, isPrimary: true, button: 0, clientX: 50, clientY: 10});
+  assert.deepEqual(events, [["babyz-closet-take", "red-hat"]]);
+  assert.equal(hats.svg.querySelector("[data-closet-filtered]").children.length, 0);
+  for (let i = 0; i < TAKEN_UPDATES; i++) for (const fn of timers.splice(0)) fn();
+  assert.equal(events.at(-1)[0], "babyz-closet-refill");
+  assert.equal(hats.svg.querySelector("[data-closet-filtered]").children.length, 1);
+
+  // Category filter "shirts" with empty text leaves hats empty while tops holds 3 shirts (scrollable by wheel).
+  clearBtn.dispatchEvent({type: "click", bubbles: true});
+  assert.equal(input.value, "");
+  select.value = "shirts";
+  select.dispatchEvent({type: "change", bubbles: true});
+  assert.equal(empty.hidden, true);
+  assert.deepEqual(tops.svg.querySelector("[data-closet-filtered]").children.map(u => u.dataset.closetItem),
+                   ["blue-shirt", "red-shirt"]);
+  assert.equal(hats.svg.querySelector("[data-closet-filtered]").children.length, 0);
+  // Wheel scrolls filtered shirts without changing unfiltered cTops.position (still 2).
+  scene.dispatchEvent({type: "wheel", target: scene, clientX: 10, clientY: 10, deltaY: 100, deltaMode: 0,
+                       timeStamp: 100, preventDefault() {}});
+  assert.deepEqual(tops.svg.querySelector("[data-closet-filtered]").children.map(u => u.dataset.closetItem),
+                   ["red-shirt", "green-shirt"]);
+  assert.equal(cTops.position, 2);
+
+  // Query with zero matches across both closets shows the empty status badge.
+  input.value = "zzzz";
+  input.dispatchEvent({type: "input", bubbles: true});
+  assert.equal(empty.hidden, false);
+
+  // Escape clears text and category, hides the empty badge, blurs input, and restores unfiltered position.
+  doc.activeElement = input;
+  let stopped = false, prevented = false;
+  bar.dispatchEvent({type: "keydown", key: "Escape", stopPropagation() { stopped = true; },
+                     preventDefault() { prevented = true; }});
+  assert.deepEqual([stopped, prevented, input.value, select.value, empty.hidden, input.blurred],
+                   [true, true, "", "", true, true]);
+  assert.equal(tops.svg.querySelector("[data-closet-filtered]"), null);
+  assert.equal(cTops.position, 2);
+  // Travel reset clears active search.
+  input.value = "blue";
+  input.dispatchEvent({type: "input", bubbles: true});
+  assert.ok(tops.svg.querySelector("[data-closet-filtered]"));
+  cTops.reset();
+  assert.deepEqual([input.value, tops.svg.querySelector("[data-closet-filtered]")], ["", null]);
+});
+
+test("door-gated closet search bar follows door state and ignores wheel while doors are shut", () => {
+  const catalog = [
+    {entry: 0, name: "Spoon", item: "spoon", takes: "spoon", frames: [2]},
+    {entry: 1, name: "Milk Bottle", item: "milk-bottle", takes: "milk-bottle", frames: [2]},
+    {entry: 2, name: "Banana Food Jar", item: "banana-food-jar", takes: "banana-food-jar", frames: [2]},
+  ];
+  const defs = new FakeNode("defs", {children: [
+    new FakeNode("clipPath", {id: "closet-clip", children: [
+      new FakeNode("rect", {attributes: {x: "0", y: "0", width: "40", height: "40"}})]}),
+    ...catalog.map(entry => new FakeNode("g", {id: `kitchen-closet-${entry.entry}-2`, children: [
+      new FakeNode("image", {attributes: {x: "0", y: "0", width: "10", height: "10"}})]})),
+  ]});
+  const items = new FakeNode("g", {dataset: {closetShown: "open"}, attributes: {display: "none"}, children: [
+    new FakeNode("use", {dataset: {closetItem: "spoon", slot: "0", entry: "0", takes: "spoon"}}),
+    new FakeNode("use", {dataset: {closetItem: "milk-bottle", slot: "1", entry: "1", takes: "milk-bottle"}}),
+    new FakeNode("use", {dataset: {closetItem: "milk-bottle", slot: "0", entry: "1", takes: "milk-bottle"},
+                         attributes: {display: "none"}}),
+    new FakeNode("use", {dataset: {closetItem: "banana-food-jar", slot: "1", entry: "2", takes: "banana-food-jar"},
+                         attributes: {display: "none"}}),
+  ]});
+  const svg = new FakeNode("svg", {id: "kitchen-closet", attributes: {class: "closet-contents"}, dataset: {
+    open: "false", opening: "0,0,40,40", closing: "0,0,6,40;34,0,40,40",
+    slots: "8,0,30,20;8,20,30,40", columns: "1", limit: "2"}, children: [defs, items]});
+  svg.getScreenCTM = () => ({inverse: () => ({})});
+  svg.createSVGPoint = () => ({matrixTransform() { return {x: this.x, y: this.y}; }});
+  const script = new FakeNode("script", {dataset: {closetCatalog: "kitchen-closet"},
+                                         textContent: JSON.stringify({standing: true, entries: catalog})});
+  const input = new FakeNode("input", {value: ""});
+  const bar = new FakeNode("search", {id: "kitchen-closet-search", hidden: true,
+                                      dataset: {closetSearch: "kitchen-closet", closetDoor: "kitchen-closet"},
+                                      children: [input]});
+  const empty = new FakeNode("output", {dataset: {closetSearchEmpty: "kitchen-closet-search"}, hidden: true});
+  const scene = new FakeNode("div", {attributes: {class: "scene"}, children: [svg, script, bar, empty]});
+  const doc = new FakeNode("document", {children: [scene]});
+  const closet = bindDoorCloset(doc, svg, {setTimeout() {}, clearTimeout() {}});
+  // Shut: search bar stays hidden and wheel does nothing.
+  assert.equal(bar.hidden, true);
+  let prevented = false;
+  scene.dispatchEvent({type: "wheel", target: scene, clientX: 15, clientY: 15, deltaY: 100, deltaMode: 0,
+                       timeStamp: 100, preventDefault() { prevented = true; }});
+  assert.deepEqual([prevented, closet.position], [false, 0]);
+  // Opening the door reveals the search bar and allows wheel scrolling and searching.
+  scene.dispatchEvent({type: "pointerdown", target: scene, isPrimary: true, button: 0, clientX: 15, clientY: 15});
+  assert.equal(bar.hidden, false);
+  scene.dispatchEvent({type: "wheel", target: scene, clientX: 15, clientY: 15, deltaY: 100, deltaMode: 0,
+                       timeStamp: 200, preventDefault() { prevented = true; }});
+  assert.deepEqual([prevented, closet.position], [true, 1]);
+  input.value = "nope";
+  input.dispatchEvent({type: "input", bubbles: true});
+  assert.equal(empty.hidden, false);
+  // Closing the door hides the search bar, clears the input and hides the empty status badge.
+  scene.dispatchEvent({type: "pointerdown", target: scene, isPrimary: true, button: 0, clientX: 2, clientY: 15});
+  assert.deepEqual([bar.hidden, input.value, empty.hidden], [true, "", true]);
 });
