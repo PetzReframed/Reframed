@@ -915,7 +915,8 @@ def movable_filmstrips() -> dict:
 
 
 # Host records identify a module. A box's second class is not another module.
-CARRIED_MODULES = tuple(sorted((movable_filmstrips().keys() - TREATS.keys() - SEEDS.keys() - BLOCKS.keys())
+CARRIED_MODULES = tuple(sorted((movable_filmstrips().keys() - TREATS.keys() - SEEDS.keys() - BLOCKS.keys()
+                                - {"Surprise Lid"})
                                | TURNING_TOYS.keys() | ALL_DOLLS | PICTURE_BOOKS.keys()))
 
 

@@ -1553,7 +1553,8 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     const stored = validRect ? saved : {};
     if (traits) {
       // A hidden model is a source of new copies, never a toy in play.
-      const model = !validRect && !isClosetCopy(toy) && (dropper || block || treat || toy.dataset?.closetModel !== undefined);
+      const model = !validRect && !isClosetCopy(toy) && (dropper || block || treat || surpriseLid ||
+        toy.dataset?.closetModel !== undefined);
       return rollToyTraits(traits, stored, model ? () => 0 : draw);
     }
     // A garment's initializer sets friction 40 and draws elasticity 20 to 30 (White Diaper RVA 0x119b-0x11a1,
