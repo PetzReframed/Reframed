@@ -16,6 +16,9 @@ const boundDocuments = new WeakSet();
 export function bindBabyzDesktop(doc, {win = doc?.defaultView ?? null, load = loadShared} = {}) {
   suppressBrowserContextMenu(win ?? doc);
   if (!doc || win?.__REFRAMED_DESKTOP__ !== true) return null;
+  if (doc.documentElement?.dataset) {
+    doc.documentElement.dataset.reframedDesktop = 'true';
+  }
   if (boundDocuments.has(doc)) return null;
   boundDocuments.add(doc);
 

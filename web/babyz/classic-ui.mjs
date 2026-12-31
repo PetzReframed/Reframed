@@ -10,6 +10,7 @@ import {babyzHouseArea, bindBabyzWelcome} from "./welcome-page.mjs";
 
 const ROUTINE_KEPT = / is kept in this browser, in the |^All Babyz are visiting Grandma's House\.$/;
 const ALERT_TEXT = /cannot|could not|not available|another tab|failed|choose a|choose an|check the|already keeps|changed|unsaved|unreadable|blocked|full|make room|must stay|no babyz/i;
+const ALERT_DURATION_MS = 8000;
 
 const CLASSIC_DIALOGS = [
   {id: "house-options", heading: "#house-options-title", width: 420, primary: "#house-options-form button[type=submit]"},
@@ -198,41 +199,77 @@ function bindHouseNotices(doc, view) {
   notices.hide();
 
   let explicitSaveName = null;
+  let alertTimer = null;
+  let activeSource = null;
   doc.getElementById("babyz-stock-form")?.addEventListener("submit", () => {
     explicitSaveName = doc.getElementById("babyz-stock-name")?.value?.trim() || null;
   }, true);
 
-  function announce(raw, {allowRoutine = false} = {}) {
+  function clearAlertTimer() {
+    if (alertTimer !== null) {
+      view?.clearTimeout?.(alertTimer);
+      alertTimer = null;
+    }
+  }
+
+  function dismissNotice() {
+    clearAlertTimer();
+    activeSource = null;
+    notices.hide();
+  }
+
+  function announce(raw, {allowRoutine = false, source = "other"} = {}) {
     const text = (raw ?? "").trim();
-    if (!text) return;
+    if (!text) {
+      if (source === activeSource) dismissNotice();
+      return;
+    }
     if (!allowRoutine && ROUTINE_KEPT.test(text)) {
       if (explicitSaveName) {
         const saved = explicitSaveName;
         explicitSaveName = null;
+        clearAlertTimer();
+        activeSource = source;
         notices.show(`Saved changes for ${saved}.`, "status", {duration: 5000});
+      } else if (source === activeSource) {
+        dismissNotice();
       }
       return;
     }
     explicitSaveName = null;
+    clearAlertTimer();
     const isAlert = ALERT_TEXT.test(text);
+    activeSource = source;
     notices.show(text, isAlert ? "alert" : "status", {duration: isAlert ? 0 : 6000});
+    if (isAlert && typeof view?.setTimeout === "function") {
+      alertTimer = view.setTimeout(() => {
+        alertTimer = null;
+        activeSource = null;
+        notices.hide();
+      }, ALERT_DURATION_MS);
+    }
   }
 
   const storageStatus = doc.getElementById("babyz-storage-status");
   const cleanupStatus = doc.getElementById("house-cleanup-status");
-  if (storageStatus) announce(storageStatus.textContent);
+  if (storageStatus) announce(storageStatus.textContent, {source: "storage"});
 
   if (typeof view?.MutationObserver === "function") {
-    const watch = (node, allowRoutine = false) => {
+    const watch = (node, allowRoutine = false, source = "other") => {
       if (!node) return;
-      new view.MutationObserver(() => announce(node.textContent, {allowRoutine}))
+      new view.MutationObserver(() => announce(node.textContent, {allowRoutine, source}))
         .observe(node, {childList: true, characterData: true, subtree: true});
     };
-    watch(storageStatus, false);
-    watch(cleanupStatus, true);
-    for (const node of doc.querySelectorAll('[id^="picture-status"]')) watch(node, true);
+    watch(storageStatus, false, "storage");
+    watch(cleanupStatus, true, "cleanup");
+    for (const node of doc.querySelectorAll('[id^="picture-status"]')) watch(node, true, "picture");
   }
-  doc.addEventListener("babyz-picture-error", ({detail}) => announce(detail, {allowRoutine: true}));
+  doc.addEventListener("babyz-picture-error", ({detail}) => announce(detail, {allowRoutine: true, source: "picture"}));
+  doc.addEventListener("babyz-room-enter", dismissNotice);
+  doc.addEventListener("babyz-house-visit", dismissNotice);
+  doc.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !toast.hidden) dismissNotice();
+  });
   return notices;
 }
 

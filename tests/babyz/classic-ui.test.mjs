@@ -122,12 +122,26 @@ function makeElement(tagName, props = {}) {
 function makeHousePage({pathname = "/babyz/", desktop = false, fullscreenEnabled = true} = {}) {
   const byId = new Map();
   const listeners = new Map();
-  const openedUrls = [], assignedUrls = [], timers = [];
+  const openedUrls = [], assignedUrls = [], timers = [], observers = [];
   let fullscreenElement = null;
+  class FakeMutationObserver {
+    constructor(callback) {
+      this.callback = callback;
+      this.targets = new Set();
+      observers.push(this);
+    }
+    observe(target) {
+      this.targets.add(target);
+    }
+    disconnect() {
+      this.targets.clear();
+    }
+  }
   const view = {
     innerWidth: 1024,
     innerHeight: 768,
     __REFRAMED_DESKTOP__: desktop,
+    MutationObserver: FakeMutationObserver,
     location: {assign(url) { assignedUrls.push(url); }},
     open(url) { openedUrls.push(url); },
     addEventListener() {},
@@ -139,6 +153,12 @@ function makeHousePage({pathname = "/babyz/", desktop = false, fullscreenEnabled
     clearTimeout(id) {
       if (timers[id]) timers[id].cleared = true;
     },
+  };
+  const setObservedText = (node, value) => {
+    node.textContent = value;
+    for (const observer of observers) {
+      if (observer.targets.has(node)) observer.callback([{target: node}]);
+    }
   };
   const doc = {
     defaultView: view,
@@ -276,7 +296,7 @@ function makeHousePage({pathname = "/babyz/", desktop = false, fullscreenEnabled
     doc, view, house, toolbar, headings, fileMenu, settingsMenu, gotoMenu, babiesMenu, speechMenu, webMenu, helpMenu,
     backUp, downloadBaby, babiesDialog, playmatesDialog, playmatesList, grandmaDialog, codeDialog, speechDialog,
     stockForm, stockName, stockImport, voiceLine, voiceOptions, storageStatus, cleanupStatus,
-    openedUrls, assignedUrls, timers,
+    openedUrls, assignedUrls, timers, setObservedText,
   };
 }
 
@@ -421,6 +441,46 @@ test("floating status notices suppress routine storage messages and surface real
   assert.equal(toast.hidden, false);
   assert.equal(toast.getAttribute("role"), "status");
   page.timers.at(-1).fn();
+  assert.equal(toast.hidden, true);
+});
+
+test("camera and storage alert notices auto-expire and clear on household updates, room travel or Escape", () => {
+  const page = makeHousePage();
+  const initialRoutine = page.storageStatus.textContent;
+  bindBabyzClassicUi(page.doc, {view: page.view});
+  const toast = page.house.children.find(node => node.id === "house-status-toast");
+  assert.ok(toast);
+  assert.equal(toast.hidden, true);
+
+  // Camera pressed with no baby out shows an alert and schedules an 8-second auto-hide timer.
+  const noBaby = "There are no Babyz out to photograph. Please bring one out before you start taking pictures.";
+  page.setObservedText(page.storageStatus, noBaby);
+  assert.equal(toast.hidden, false);
+  assert.equal(toast.getAttribute("role"), "alert");
+  assert.equal(toast.textContent, noBaby);
+  const autoHideTimer = page.timers.at(-1);
+  assert.equal(autoHideTimer.delay, 8000);
+  assert.equal(autoHideTimer.cleared, false);
+  autoHideTimer.fn();
+  assert.equal(toast.hidden, true);
+
+  // Bringing a baby out updates #babyz-storage-status to routine kept text and hides the alert immediately.
+  page.setObservedText(page.storageStatus, noBaby);
+  assert.equal(toast.hidden, false);
+  const secondTimer = page.timers.at(-1);
+  page.setObservedText(page.storageStatus, initialRoutine);
+  assert.equal(toast.hidden, true);
+  assert.equal(secondTimer.cleared, true);
+
+  // Room travel and Escape also dismiss an active alert immediately.
+  page.setObservedText(page.storageStatus, noBaby);
+  assert.equal(toast.hidden, false);
+  page.doc.dispatchEvent({type: "babyz-room-enter", detail: {room: "Nursery"}});
+  assert.equal(toast.hidden, true);
+
+  page.doc.dispatchEvent({type: "babyz-picture-error", detail: "Choose an indexed 8-bit BMP for this frame."});
+  assert.equal(toast.hidden, false);
+  page.doc.dispatchEvent({type: "keydown", key: "Escape"});
   assert.equal(toast.hidden, true);
 });
 

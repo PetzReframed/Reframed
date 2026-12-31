@@ -112,6 +112,8 @@ Planned work and open investigations live on the [Reframed roadmap](https://gith
 
 | Bug | Summary |
 | --- | --- |
+| [Camera and storage alert notices stayed on screen](bugs/port/camera-alert-banner-remained-on-screen.md) | Expire house alert banners after eight seconds and dismiss them when household status clears, when changing rooms or on Escape. |
+| [The desktop app framed the house with web-page margins](bugs/port/desktop-window-web-margins.md) | Open the Babyz desktop window at `1024 × 790` and fit the menu bar and `4:3` room on `#202020` without web padding or card borders. |
 | [Thrown balls slid along the top of the room and froze their spin after bouncing](bugs/port/thrown-balls-slid-along-the-room-edges.md) | Moving toys, High Chairs and Record Players travel within the room's world boundary, clear their bounce flag each update, scale light-toy throw speed, sample throws over a rolling 30 ms window, skip the floor ceiling while the Red Toy Car is airborne and isolate Surprise Box and Bathtub guests. |
 | [Hexed Babyz saves dropped edited appearances and lacked custom texture loading](bugs/port/hexed-baby-saves-and-custom-textures.md) | Load full-age edited appearance caches, extended ball, polygon and paint sections, 16-bit and custom-tile BMP textures, and a Babyz Textures folder shared with Back Up and Image Maker. |
 | [The Welcome window extended below the Babyz room](bugs/port/welcome-window-below-room.md) | Fit and center Welcome and classic house dialogs inside the visible room viewport on tall screens. |

@@ -280,6 +280,9 @@ export function mountBabyzStartPage(doc, {
     else delete doc.documentElement.dataset.babyzContinuing;
   }
   const desktop = view.__REFRAMED_DESKTOP__ === true;
+  if (desktop && doc.documentElement?.dataset) {
+    doc.documentElement.dataset.reframedDesktop = "true";
+  }
   const autoStart = desktop || continuing;
 
   const protocol = doc.location?.protocol ?? "";
@@ -291,7 +294,11 @@ export function mountBabyzStartPage(doc, {
 
   const host = doc.createElement("div");
   host.id = "babyz-start-host";
-  if (roomW > 0 && roomH > 0) host.style.setProperty("--room-aspect", `${roomW} / ${roomH}`);
+  if (roomW > 0 && roomH > 0) {
+    host.style.setProperty("--room-aspect", `${roomW} / ${roomH}`);
+    host.style.setProperty("--room-w", String(roomW));
+    host.style.setProperty("--room-h", String(roomH));
+  }
 
   let paletteNode = null;
   if (canManageFiles) {

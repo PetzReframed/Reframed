@@ -247,8 +247,19 @@ dialog.nd-window :is(.house-dialog-footer, .house-button-row, .house-inline-acti
 .babyz-classic-menu button:disabled { color:#808080 !important; text-shadow:1px 1px #fff }
 .babyz-classic-menu hr { border:0; height:2px; margin:3px 2px; border-top:1px solid #808080; border-bottom:1px solid #fff }
 @media (max-width:1055px) {
-  .house-menu > button { min-height:44px }
+  html:not([data-reframed-desktop=true]) .house-menu > button { min-height:44px }
 }
+html[data-reframed-desktop=true], html[data-reframed-desktop=true] body {
+  min-height:100dvh; background:#202020 }
+html[data-reframed-desktop=true] body {
+  display:flex; flex-direction:column; justify-content:center; overflow:hidden }
+html[data-reframed-desktop=true] #babyz-house {
+  --room-width:min(100vw, calc((100dvh - var(--bar-height) - var(--car-height, 0px)) * var(--room-w, 1024) / var(--room-h, 768))) !important;
+  width:min(var(--room-width), 100vw); border:0 }
+html[data-reframed-desktop=true] #babyz-house[data-original] {
+  width:min(var(--native-width), 100vw) }
+html[data-reframed-desktop=true] #babyz-house[data-original] .room-viewport {
+  max-height:calc(100dvh - 2 * var(--bar-height) - var(--car-height, 0px)) }
 @media (max-width:540px) {
   #house-toolbar nav button { padding:2px 3px !important; font-size:11px !important; letter-spacing:-.02em }
   #house-toolbar > button[data-port-command] { width:20px; min-width:20px }
@@ -782,7 +793,7 @@ You can get toys back from the supply closets.</p></div>
     if hosted and stock_house:
         pose_view = hosted_stock_pose_view(pose_view)
     destinations = "".join(f'<button type="button" role="menuitem" data-go-to="{part.room}">{part.room}</button>' for part in order)
-    main = f"""<main id="babyz-house" style="--native-width:{width}px; --room-width:min({width}px, calc((100svh - var(--bar-height) - var(--car-height, 0px) - 4px) * {width} / {height}))">
+    main = f"""<main id="babyz-house" style="--native-width:{width}px; --room-w:{width}; --room-h:{height}; --room-width:min({width}px, calc((100svh - var(--bar-height) - var(--car-height, 0px) - 4px) * {width} / {height}))">
 <header id="house-toolbar"><nav aria-label="Game">
 <button type="button" popovertarget="house-files">File</button>
 <button type="button" popovertarget="house-settings">Options</button>
