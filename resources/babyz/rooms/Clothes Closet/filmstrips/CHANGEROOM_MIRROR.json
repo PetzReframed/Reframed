@@ -1,0 +1,8 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [70, 305, 0],
+  "frames": [
+    {"name": "EntireArea", "bounds": [936, 66, 1006, 371], "origin": [0, 0, 1024, 768], "flags": 7, "offset": 0}
+  ]
+}

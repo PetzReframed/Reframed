@@ -1,0 +1,9 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [19, 18, 0],
+  "frames": [
+    {"name": "NormA", "bounds": [135, 122, 154, 140], "origin": [0, 0, 1024, 768], "flags": 6, "offset": 0},
+    {"name": "PushA", "bounds": [135, 122, 154, 140], "origin": [0, 0, 1024, 768], "flags": 7, "offset": 360}
+  ]
+}

@@ -20,6 +20,15 @@
 import {NATIVE_BREED_CODE_EVIDENCE,NATIVE_PETZ4_BREED_CODE_EVIDENCE} from './native-breed-code-evidence.js';
 import {PETZ_HOSTED_SPECIES} from './species.js';
 import {nativeLnzInventory,validateNativeResourceBitmap} from './native-resource-inspection.js';
+import {
+ compileReframedBreedToPe,
+ decompilePeBreedToReframed,
+ inspectReframedBreed,
+ isReframedBreedBytes,
+ prepareReframedBreed,
+ prepareReframedBreedAsync,
+} from './reframed-breed-format.js';
+export {compileReframedBreedToPe,decompilePeBreedToReframed,isReframedBreedBytes} from './reframed-breed-format.js';
 
 export const CUSTOM_BREED_LIMITS=Object.freeze({fileBytes:4*1024*1024,resourceBytes:4*1024*1024,packetBytes:16*1024*1024,resources:768,sections:16,entries:4096,name:96});
 // code: why the file is refused (a window shows the sentence of ui-en.json customBreeds.refused.<code>); detail: the name or number the sentence carries.
@@ -180,6 +189,27 @@ export function identityStrings(block){
  return out;
 }
 
+// Encode RT_STRING block 63 (string IDs 992..1007) as 16 UTF-16LE length-prefixed entries.
+export function encodeIdentityStringsBlock(stringsMap){
+ let total=32;
+ for(let i=0;i<16;i++){
+  const text=stringsMap.get(992+i)??'';
+  total+=text.length*2;
+ }
+ const out=new Uint8Array(total),view=new DataView(out.buffer);
+ let at=0;
+ for(let i=0;i<16;i++){
+  const text=stringsMap.get(992+i)??'';
+  view.setUint16(at,text.length,true);
+  at+=2;
+  for(let j=0;j<text.length;j++){
+   view.setUint16(at,text.charCodeAt(j),true);
+   at+=2;
+  }
+ }
+ return out;
+}
+
 // Everything the file is, without any policy: sections, resources by identity, parent, identity strings and record.
 function analyse(fileName,bytes){
  const named=typeof fileName==='string'?/^([\x20-\x7e]+)\.(cat|dog|pig|bunny)$/i.exec(fileName):null;
@@ -205,6 +235,7 @@ const subtleDigest=typeof globalThis.crypto?.subtle?.digest==='function'
 
 // What a player's breed file is, or a CustomBreedError saying why it cannot be used. Changes nothing.
 export function inspectCustomBreedFile(fileName,bytes,verifiedSha256=null){
+ if(isReframedBreedBytes(bytes))return inspectReframedBreed(fileName,bytes,verifiedSha256);
  const found=analyse(fileName,bytes),description=describeBreed(bytes,found,validDigest(verifiedSha256)?verifiedSha256:null);
  if(validDigest(verifiedSha256))verifiedStoredBreeds.set(bytes,{fileName,length:bytes.length,found,description});
  return description;
@@ -283,11 +314,13 @@ export function createBreedStockIndex(stockPackets){
 // The startup packet for a breed file. stockPackets: the shipped breeds' packets (the game's payload.breeds).
 // No policy here: the shipped files themselves build their own packets through it (the test of this builder).
 export function buildBreedStartupPacket({fileName,bytes,stockPackets}){
+ if(isReframedBreedBytes(bytes))return prepareReframedBreed({fileName,bytes,stockPackets}).packet;
  return startupPacket(bytes,stockPackets,analyse(fileName,bytes));
 }
 
 // Analyse this input on each admission. The checked resource offsets and digest stay within this synchronous call.
 export function prepareCustomBreedFile({fileName,bytes,stockPackets},others=[]){
+ if(isReframedBreedBytes(bytes))return prepareReframedBreed({fileName,bytes,stockPackets},others);
  const found=analyse(fileName,bytes),description=describeBreed(bytes,found);
  const clash=customBreedClash(description,others);
  if(clash)refuse(clash.code,clash.detail);
@@ -297,6 +330,7 @@ export function prepareCustomBreedFile({fileName,bytes,stockPackets},others=[]){
 // Startup batch preparation: reuses verified store inspection when bytes came directly from verified Local Files
 // storage, pre-indexes stockPackets once, and hashes resource slices concurrently through WebCrypto.
 export async function prepareCustomBreedFileAsync({fileName,bytes,stockPackets,stockIndex=null},others=[]){
+ if(isReframedBreedBytes(bytes))return prepareReframedBreedAsync({fileName,bytes,stockPackets,stockIndex},others);
  const cached=verifiedStoredBreeds.get(bytes);
  const reuse=cached&&cached.fileName===fileName&&cached.length===bytes.length;
  const found=reuse?cached.found:analyse(fileName,bytes);

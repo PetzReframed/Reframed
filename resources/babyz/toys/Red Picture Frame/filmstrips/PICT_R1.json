@@ -1,0 +1,25 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [131, 99, 0],
+  "frames": [
+    {"name": "GrabbedA", "bounds": [63, 76, 194, 175], "origin": [0, 0, 256, 256], "flags": 6, "offset": 0},
+    {"name": "DroppedA", "bounds": [63, 76, 194, 175], "origin": [0, 0, 256, 256], "flags": 6, "offset": 0},
+    {"name": "RestingA", "bounds": [63, 76, 194, 175], "origin": [0, 0, 256, 256], "flags": 6, "offset": 0},
+    {"name": "MountedA", "bounds": [63, 76, 194, 175], "origin": [0, 0, 256, 256], "flags": 2, "offset": 0},
+    {"name": "", "bounds": [63, 79, 194, 178], "origin": [0, 0, 256, 256], "flags": 0, "offset": 13068},
+    {"name": "", "bounds": [63, 82, 194, 181], "origin": [0, 0, 256, 256], "flags": 0, "offset": 26136},
+    {"name": "", "bounds": [63, 83, 194, 182], "origin": [0, 0, 256, 256], "flags": 0, "offset": 39204},
+    {"name": "", "bounds": [63, 82, 194, 181], "origin": [0, 0, 256, 256], "flags": 4, "offset": 52272},
+    {"name": "HangingA", "bounds": [63, 82, 194, 181], "origin": [0, 0, 256, 256], "flags": 6, "offset": 52272},
+    {"name": "GrabbedB", "bounds": [79, 91, 179, 161], "origin": [0, 0, 256, 256], "flags": 6, "offset": 65340},
+    {"name": "DroppedB", "bounds": [79, 91, 179, 161], "origin": [0, 0, 256, 256], "flags": 6, "offset": 65340},
+    {"name": "RestingB", "bounds": [79, 91, 179, 161], "origin": [0, 0, 256, 256], "flags": 6, "offset": 65340},
+    {"name": "MountedB", "bounds": [79, 91, 179, 161], "origin": [0, 0, 256, 256], "flags": 2, "offset": 65340},
+    {"name": "", "bounds": [79, 94, 179, 164], "origin": [0, 0, 256, 256], "flags": 0, "offset": 72340},
+    {"name": "", "bounds": [79, 97, 179, 167], "origin": [0, 0, 256, 256], "flags": 0, "offset": 79340},
+    {"name": "", "bounds": [79, 98, 179, 168], "origin": [0, 0, 256, 256], "flags": 0, "offset": 86340},
+    {"name": "", "bounds": [79, 97, 179, 167], "origin": [0, 0, 256, 256], "flags": 4, "offset": 93340},
+    {"name": "HangingB", "bounds": [79, 97, 179, 167], "origin": [0, 0, 256, 256], "flags": 7, "offset": 93340}
+  ]
+}

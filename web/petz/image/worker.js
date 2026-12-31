@@ -5,6 +5,9 @@
 // three games, renders raw transparent per-frame shots, and encodes animated GIFs off-thread.
 
 import { PET_INSPECTION_MAX_BYTES } from "../pet-save.js";
+import { compileReframedPetToBinary, isReframedPetSaveBytes } from "../reframed-pet-save.js";
+import { compileReframedBabyToBinary, isReframedBabySaveBytes } from "../../babyz/reframed-baby-save.mjs";
+import { isReframedOddballzEggBytes, readReframedOddballzEggProfile, writeOddballzEggProfile } from "../../oddballz/egg-profile-import.js";
 import { HexFileError } from "../player/hex.js";
 import { encodeAnimatedGif } from "../../shared/animated-gif.js";
 import { isBabyzSaveBytes } from "./babyz-actors.js";
@@ -128,12 +131,25 @@ function serializePetReady(id, petId, session) {
 
 async function handleLoadPet(id, petId, { file, options }) {
   let bytes;
-  const fileName = file instanceof File ? file.name : "";
-  const isToyName = /\.toy$/i.test(fileName);
+  let fileName = file instanceof File ? file.name : "";
+  const isToyName = /\.toy(?:\.json|\.zip)?$/i.test(fileName);
   const maxFileBytes = isToyName ? IMAGE_LIMITS.maxToyBytes : PET_INSPECTION_MAX_BYTES;
   try {
     if (!(file instanceof File) || !file.size || file.size > maxFileBytes) throw new TypeError();
     bytes = new Uint8Array(await file.arrayBuffer());
+    if (isReframedPetSaveBytes(bytes)) {
+      bytes = compileReframedPetToBinary(bytes, { target: "petz5" });
+      fileName = fileName.replace(/\.pet\.json$/i, ".pet");
+    } else if (isReframedBabySaveBytes(bytes)) {
+      bytes = compileReframedBabyToBinary(bytes);
+      fileName = fileName.replace(/\.baby\.json$/i, ".baby");
+    } else if (isReframedOddballzEggBytes(bytes)) {
+      const parsedEgg = readReframedOddballzEggProfile(bytes);
+      bytes = writeOddballzEggProfile(parsedEgg);
+      fileName = parsedEgg.creature
+        ? parsedEgg.creature + ".ini"
+        : fileName.replace(/\.egg\.json$/i, ".ini");
+    }
   } catch {
     postMessage({
       type: "petError",

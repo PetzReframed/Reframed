@@ -7,6 +7,14 @@ import {NATIVE_ITEM_CODE_EVIDENCE} from './native-item-code-evidence.js';
 import {filmstripSprite,validateToySprite} from './browser-item-sprites.js';
 import {isNativeResourceName,validateNativeResourceBitmap} from './native-resource-inspection.js';
 import {localFileNameWith} from '../shared/browser-local-files-core.js';
+import {
+ compileReframedItemToPe,
+ inspectReframedItem,
+ isReframedItemBytes,
+ prepareReframedItemResources,
+ serializeReframedItem,
+} from './reframed-item-format.js';
+export {compileReframedItemToPe,isReframedItemBytes,serializeReframedItem} from './reframed-item-format.js';
 
 // Only data fields set by item initializers can be overridden. Keep the
 // sprite class, toy category, identity and state under game control.
@@ -207,6 +215,7 @@ function identify(filename,bytes,stored=false){
 }
 
 export function inspectItemFile(name,bytes,stored=false){
+ if(isReframedItemBytes(bytes))return inspectReframedItem(name,bytes,stored).info;
  return identify(name,bytes,stored).info;
 }
 
@@ -464,6 +473,10 @@ function prepareDefinition(original,candidate,type,custom){
  }
 }
 
+export function prepareItemDefinition(original,candidate,type,custom){
+ return prepareDefinition(original,candidate,type,custom);
+}
+
 // Petz 4 only had Pant. Keep the longer garment's Petz 5 slot so saved
 // outfits and the closet agree, then check every other row as usual.
 function upgradePants(original,bytes){
@@ -481,7 +494,7 @@ function upgradePants(original,bytes){
 // Resource lookup uses the filename stem, but the texture cache compares
 // the path without checking which garment supplied it. Give each embedded
 // pattern a private path while keeping its resource name and mode intact.
-function clothingPictures(definition,file,pictures,edits){
+export function clothingPictures(definition,file,pictures,edits){
  const parts=[];
  let start=0;
  for(const {table,text,offset} of definitionRows(definition,'CLZ')){
@@ -518,7 +531,7 @@ function joinClothingParts(parts){
 
 // The texture codec reads a bottom-up BMP file with a full color table.
 // Resource editors can also store a packed DIB or a shorter palette.
-function clothingBitmap(bytes){
+export function clothingBitmap(bytes){
  const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
  const base=bytes[0]===66&&bytes[1]===77?14:0;
  const width=d.getInt32(base+4,true),height=d.getInt32(base+8,true),colors=d.getUint32(base+32,true)||256;
@@ -625,12 +638,31 @@ function extractItemResources(candidate,info,bytes,originalModuleBytes,onFallbac
 }
 
 export function itemResources(info,bytes,originalModuleBytes,onFallback){
+ if(isReframedItemBytes(bytes)){
+  return prepareReframedItemResources(info.name,bytes,()=>originalModuleBytes,{stored:true}).resources;
+ }
  return extractItemResources(identify(info.name,bytes,true),info,bytes,originalModuleBytes,onFallback);
 }
 
 // Single-pass item verification and resource delta extraction for startup and live sync.
 export function prepareItemResources(name,bytes,resolveTemplate,{stored=true}={}){
+ if(isReframedItemBytes(bytes))return prepareReframedItemResources(name,bytes,resolveTemplate,{stored});
  const candidate=identify(name,bytes,stored),fallback=[];
  const resources=extractItemResources(candidate,candidate.info,bytes,resolveTemplate(candidate.info.templateId),row=>fallback.push(row.name));
  return {info:candidate.info,resources,fallback};
+}
+
+// Convert a verified PE32 .toy / .clo file into modern reframed-item-v1 JSON or flat ZIP bytes.
+export function decompilePeItemToReframed(filename,peBytes,originalModuleBytes,{zip=null,adjectives,palettes}={}){
+ const candidate=identify(filename,peBytes,false);
+ const resources=extractItemResources(candidate,candidate.info,peBytes,originalModuleBytes);
+ return serializeReframedItem({
+  info:candidate.info,
+  resources,
+  sourceKey:candidate.sourceKey,
+  childKey:candidate.childKey,
+  adjectives,
+  palettes,
+  zip,
+ });
 }

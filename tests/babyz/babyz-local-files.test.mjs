@@ -1305,7 +1305,7 @@ test("Textures keeps 8-bit and 16-bit bitmaps, routes a baby's listed textures o
     const {view} = page;
     await page.open();
     assert.deepEqual(view.all("[data-local-files-folder]").map(node => node.dataset.localFilesFolder),
-      ["babies", "grandma", "photos", "books", "textures"]);
+      ["babies", "grandma", "photos", "books", "textures", "palettes"]);
 
     // Direct upload into Textures accepts both 8-bit indexed and 16-bit XRGB1555 bitmaps, and refuses non-bitmaps.
     const braidBmp = bitmapFile({width: 8, height: 8, bits: 8, seed: 3});
@@ -1363,4 +1363,23 @@ test("Textures keeps 8-bit and 16-bit bitmaps, routes a baby's listed textures o
     assert.deepEqual(textureUpdates.at(-1).get("WING_FILL"), wingBmp);
     const galleryItems = await (await page.gallery()).items();
     assert.deepEqual(galleryItems.map(item => item.name), ["Garden.bmp"]);
+
+    // Palettes accepts modern .palette.json and converts 768-byte .act palettes to .palette.json without JXL re-packing.
+    const actBytes = new Uint8Array(768);
+    for (let i = 0; i < 256; i++) {
+      actBytes[i * 3] = i;
+      actBytes[i * 3 + 1] = 255 - i;
+      actBytes[i * 3 + 2] = (i * 5) & 255;
+    }
+    view.folder("palettes").click();
+    view.upload([upload("neon.act", actBytes)]);
+    await localFilesIdle(view);
+    assert.deepEqual(view.results().map(line => [line.kind, line.name]), [["added", "neon.palette.json"]]);
+    view.row("neon.palette.json").click();
+    view.button("Download").click();
+    await localFilesIdle(view);
+    const downloadedPalette = JSON.parse(new TextDecoder().decode(await downloaded(page)));
+    assert.equal(downloadedPalette.format, "reframed-palette-v1");
+    assert.equal(downloadedPalette.colors[0], "#00ff00");
+    assert.equal(downloadedPalette.colors[255], "#ff00fb");
   });

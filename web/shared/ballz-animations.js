@@ -68,6 +68,15 @@ export const BALLZ_HEADER_LAYOUTS = Object.freeze([
   }),
 ]);
 
+const ownedPositionViews = new WeakSet();
+export function markOwnedBallzPositions(view) {
+  ownedPositionViews.add(view);
+  return view;
+}
+export function isOwnedBallzPositions(view) {
+  return ownedPositionViews.has(view);
+}
+
 function requireUint8Array(bytes, label) {
   if (!(bytes instanceof Uint8Array)) {
     throw new TypeError(`${label} requires Uint8Array bytes.`);
@@ -171,7 +180,7 @@ export function readBallzDirectory(bytes) {
   };
 }
 
-export function readBallzAnimationFrames(bytes, directory, groupIndex) {
+export function readBallzAnimationFrames(bytes, directory, groupIndex, { arena = false } = {}) {
   const view = requireUint8Array(bytes, 'Ballz animation frames');
   if (!directory || typeof directory !== 'object' || !Array.isArray(directory.groups)) {
     throw new TypeError('Ballz animation frames require a decoded directory.');
@@ -211,9 +220,40 @@ export function readBallzAnimationFrames(bytes, directory, groupIndex) {
   }
 
   const offsets = range.offsets;
-  const frames = new Array(offsets.length);
+  const frameCount = offsets.length;
+  const frames = new Array(frameCount);
+
+  const boundsStride16 = 6;
+  const posStride16 = 3 * ballCount;
+  const wordsStride16 = stride === 10 ? 2 * ballCount : 0;
+  const rotStride8 = stride === 10 ? 3 * ballCount : 0;
+  const trailStride8 = stride === 10 ? ballCount : 0;
+
+  let arenaI16 = null;
+  let arenaU16 = null;
+  let arenaRot = null;
+  let arenaTrail = null;
+  let totalBounds16 = 0;
+
+  if (arena && frameCount > 0) {
+    totalBounds16 = frameCount * boundsStride16;
+    const totalPos16 = frameCount * posStride16;
+    const totalWords16 = frameCount * wordsStride16;
+    const byteOffsetRot = (totalBounds16 + totalPos16 + totalWords16) * 2;
+    const totalRot8 = frameCount * rotStride8;
+    const byteOffsetTrail = byteOffsetRot + totalRot8;
+    const totalArenaBytes = byteOffsetTrail + frameCount * trailStride8;
+    const arenaBuffer = new ArrayBuffer(totalArenaBytes);
+    arenaI16 = new Int16Array(arenaBuffer, 0, totalBounds16 + totalPos16);
+    if (stride === 10) {
+      arenaU16 = new Uint16Array(arenaBuffer, (totalBounds16 + totalPos16) * 2, totalWords16);
+      arenaRot = new Int8Array(arenaBuffer, byteOffsetRot, totalRot8);
+      arenaTrail = new Uint8Array(arenaBuffer, byteOffsetTrail, frameCount * trailStride8);
+    }
+  }
+
   let at = nulIndex + 1;
-  for (let n = 0; n < offsets.length; n++) {
+  for (let n = 0; n < frameCount; n++) {
     if (offsets[n] !== at) {
       throw new RangeError('The BDT frames do not follow one another.');
     }
@@ -222,48 +262,80 @@ export function readBallzAnimationFrames(bytes, directory, groupIndex) {
     if (trailerOffset + 2 > bytes.length) {
       throw new RangeError('A BDT frame runs past the end.');
     }
-    const changeCount = view.getInt16(trailerOffset, true);
+    const changeCount = ((bytes[trailerOffset] | (bytes[trailerOffset + 1] << 8)) << 16) >> 16;
     const end = trailerOffset + 2 + changeCount * 4;
     if (changeCount < 0 || changeCount > ballCount || end > bytes.length) {
       throw new RangeError('A BDT frame has an invalid size-change count.');
     }
 
-    const bounds = new Int16Array(6);
-    for (let i = 0; i < 6; i++) {
-      bounds[i] = view.getInt16(at + i * 2, true);
+    let bounds;
+    let positions;
+    if (arenaI16) {
+      const boundsBase = n * boundsStride16;
+      bounds = arenaI16.subarray(boundsBase, boundsBase + 6);
+      const posOffset = totalBounds16 + n * posStride16;
+      positions = markOwnedBallzPositions(arenaI16.subarray(posOffset, posOffset + posStride16));
+    } else {
+      bounds = new Int16Array(6);
+      positions = new Int16Array(posStride16);
     }
-    const flags = view.getUint16(at + 12, true);
-    const positions = new Int16Array(3 * ballCount);
+
+    for (let i = 0; i < 6; i++) {
+      const p = at + i * 2;
+      bounds[i] = bytes[p] | (bytes[p + 1] << 8);
+    }
+    const flags = bytes[at + 12] | (bytes[at + 13] << 8);
+
     let rotations = null;
     let trailingBytes = null;
     let rawWords = null;
 
     if (stride === 6) {
-      for (let i = 0; i < positions.length; i++) {
-        positions[i] = view.getInt16(valuesOffset + i * 2, true);
+      for (let i = 0; i < posStride16; i++) {
+        const p = valuesOffset + i * 2;
+        positions[i] = bytes[p] | (bytes[p + 1] << 8);
       }
     } else {
-      rotations = new Int8Array(3 * ballCount);
-      trailingBytes = new Uint8Array(ballCount);
-      rawWords = new Uint16Array(2 * ballCount);
+      if (arenaI16) {
+        const rotOffset = n * rotStride8;
+        const trailOffset = n * trailStride8;
+        const wordsOffset = n * wordsStride16;
+        rotations = arenaRot.subarray(rotOffset, rotOffset + rotStride8);
+        trailingBytes = arenaTrail.subarray(trailOffset, trailOffset + trailStride8);
+        rawWords = arenaU16.subarray(wordsOffset, wordsOffset + wordsStride16);
+      } else {
+        rotations = new Int8Array(rotStride8);
+        trailingBytes = new Uint8Array(trailStride8);
+        rawWords = new Uint16Array(wordsStride16);
+      }
       for (let i = 0; i < ballCount; i++) {
         const base = valuesOffset + i * 10;
-        positions[3 * i] = view.getInt16(base, true);
-        positions[3 * i + 1] = view.getInt16(base + 2, true);
-        positions[3 * i + 2] = view.getInt16(base + 4, true);
-        rotations[3 * i] = view.getInt8(base + 6);
-        rotations[3 * i + 1] = view.getInt8(base + 7);
-        rotations[3 * i + 2] = view.getInt8(base + 8);
-        trailingBytes[i] = view.getUint8(base + 9);
-        rawWords[2 * i] = view.getUint16(base + 6, true);
-        rawWords[2 * i + 1] = view.getUint16(base + 8, true);
+        const pIdx = 3 * i;
+        positions[pIdx] = bytes[base] | (bytes[base + 1] << 8);
+        positions[pIdx + 1] = bytes[base + 2] | (bytes[base + 3] << 8);
+        positions[pIdx + 2] = bytes[base + 4] | (bytes[base + 5] << 8);
+
+        const b6 = bytes[base + 6];
+        const b7 = bytes[base + 7];
+        const b8 = bytes[base + 8];
+        const b9 = bytes[base + 9];
+
+        rotations[pIdx] = b6;
+        rotations[pIdx + 1] = b7;
+        rotations[pIdx + 2] = b8;
+        trailingBytes[i] = b9;
+
+        const wIdx = 2 * i;
+        rawWords[wIdx] = b6 | (b7 << 8);
+        rawWords[wIdx + 1] = b8 | (b9 << 8);
       }
     }
 
     const sizeChanges = new Array(changeCount);
     for (let row = 0; row < changeCount; row++) {
-      const ball = view.getInt16(trailerOffset + 2 + row * 4, true);
-      const delta = view.getInt16(trailerOffset + 4 + row * 4, true);
+      const p = trailerOffset + 2 + row * 4;
+      const ball = ((bytes[p] | (bytes[p + 1] << 8)) << 16) >> 16;
+      const delta = ((bytes[p + 2] | (bytes[p + 3] << 8)) << 16) >> 16;
       if (ball < 0 || ball >= ballCount) {
         throw new RangeError('A BDT size change names no ball.');
       }

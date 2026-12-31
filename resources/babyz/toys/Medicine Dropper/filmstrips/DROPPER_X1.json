@@ -1,0 +1,11 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [17, 39, 0],
+  "frames": [
+    {"name": "InShelfA", "bounds": [120, 75, 137, 112], "origin": [0, 0, 192, 300], "flags": 6, "offset": 0},
+    {"name": "InShelfB", "bounds": [120, 129, 137, 168], "origin": [0, 0, 192, 300], "flags": 6, "offset": 740},
+    {"name": "InShelfC", "bounds": [120, 181, 137, 219], "origin": [0, 0, 192, 300], "flags": 6, "offset": 1520},
+    {"name": "InShelfD", "bounds": [120, 234, 136, 273], "origin": [0, 0, 192, 300], "flags": 7, "offset": 2280}
+  ]
+}

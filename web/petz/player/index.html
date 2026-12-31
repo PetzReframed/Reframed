@@ -36,20 +36,20 @@
       <section class="options">
         <h2>Your pet <span>Petz&nbsp;4, Petz&nbsp;5 or Reframed</span></h2>
         <label id="drop">
-          <input id="pet" type="file" accept=".pet">
+          <input id="pet" type="file" accept=".pet,.json">
           <strong id="filename">Choose a .pet file…</strong>
           <span id="drop-hint">or drag one here</span>
         </label>
         <details id="hex">
           <summary>Hex options <span>Breed, palette &amp; textures</span></summary>
           <div class="file">
-            <label class="button">Breed…<input id="breed" type="file" accept=".cat,.dog,.bunny,.pig"></label>
+            <label class="button">Breed…<input id="breed" type="file" accept=".cat,.dog,.bunny,.pig,.json,.zip"></label>
             <span>.cat, .dog, .bunny or .pig</span>
             <button type="button" aria-label="Remove breed" hidden>×</button>
           </div>
           <div class="file">
-            <label class="button">Palette…<input id="palette" type="file" accept=".bmp"></label>
-            <span>256-color BMP</span>
+            <label class="button">Palette…<input id="palette" type="file" accept=".bmp,.json,.act"></label>
+            <span>.palette.json, .bmp or .act</span>
             <button type="button" aria-label="Remove palette" hidden>×</button>
           </div>
           <div class="file">

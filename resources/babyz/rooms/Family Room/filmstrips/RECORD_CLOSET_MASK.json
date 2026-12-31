@@ -1,0 +1,8 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [23, 183, 0],
+  "frames": [
+    {"name": "Mask", "bounds": [378, 0, 401, 183], "origin": [0, 0, 1024, 768], "flags": 7, "offset": 0}
+  ]
+}
