@@ -2,11 +2,15 @@
   "changes": [
     {
       "type": "add",
-      "message": "Babyz Reframed's Back Yard now welcomes an interactive rabbit powered by Petz Reframed instead of the silent untouchable toy bunny. It hops into the yard from outside with full fur textures and coat patterns (even when all Babyz are visiting Grandma's House), and you can stroke it to pet it, right-drag or touch and hold to pick it up, roll balls for it to chase, offer snacks or a milk bottle, photograph it, and call it by voice."
+      "message": "Babyz Reframed's Back Yard now welcomes an interactive rabbit powered by Petz Reframed instead of the silent untouchable toy bunny. It hops into the yard from outside with full fur textures and coat patterns (even when all Babyz are visiting Grandma's House), carries balls and toys in its mouth with Petz Reframed's mouth-interleaved rendering, respects the yard wall, Dinosaur Slide, tree and room furniture, and can hop onto or be placed on the stone wall and tree limbs while you pet it, pick it up, roll balls, offer snacks or a milk bottle, photograph it, and call it by voice."
+    },
+    {
+      "type": "add",
+      "message": "Added Petz-style ledges across all seven Babyz Reframed rooms (including the Back Yard stone wall and tree limbs, Nursery windowsill and bookcase top, Playroom windowsills, Kitchen stove top, windowsills and counters, Family Room sofa arm, and Attic boxes and TV top) so non-baby items and the visiting rabbit can land and rest on visible ledges."
     },
     {
       "type": "fix",
-      "message": "Restored the always-visible hand mouse cursor across Babyz Reframed rooms (including closing grip and petting hand animations on hosted pages) and fixed Oddballz Reframed's hardware hand cursor so it renders reliably across browsers and recovers after releasing outside the playpen."
+      "message": "Restored the always-visible hand mouse cursor across Babyz Reframed rooms (including Petz scruff-pickup grip animations when lifting the rabbit, plus toy grip and petting hand animations on hosted pages) and fixed Oddballz Reframed's hardware hand cursor so it renders reliably across browsers and recovers after releasing outside the playpen."
     },
     {
       "type": "fix",

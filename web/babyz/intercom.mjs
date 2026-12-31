@@ -4115,7 +4115,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     }
     if (use) used(true, speed);
   }
-  if (ball) {
+  if (!wallToy && !magnet && !car) {
     toy.addEventListener("babyz-rabbit-ball-carry", ({detail}) => {
       if (away || pointer !== null || babyHolds() || supported() || floating ||
           svg.getAttribute("display") === "none") {

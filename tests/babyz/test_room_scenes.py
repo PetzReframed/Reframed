@@ -18,7 +18,7 @@ from tests.shared.scp_fixture import END, START, descriptors, fixture as script_
 from tools.babyz.changing_table import table_attribute
 from tools.babyz.kitchen_preview import draw_layers
 from tools.babyz.nursery_preview import RESTING_3D_TOYS, resting_3d_toy
-from tools.babyz.pose_preview import SHORT_LEDGES
+from tools.babyz.pose_preview import ROOM_LEDGES, SHORT_LEDGES
 from tools.babyz.room_browser import write_room_page
 from tools.babyz.room_preview import ROOMS, first_fill_points, room_layers, toy_layer
 from tools.petz.assets.kinds.surface_maps import encode as surface_map
@@ -82,10 +82,14 @@ class RoomSceneTests(unittest.TestCase):
         self.assertEqual(first_fill_points("Family Room", True)[-1], ("Record Player", (629, 490)))
 
     def test_pages_carry_the_short_ledges_each_room_appends(self):
-        # The installed comparison checks LEDGES against each room's RealInitArea. The rooms without a short ledge,
-        # the Back Yard among them, carry none.
+        # The installed comparison checks LEDGES against each room's RealInitArea. ROOM_LEDGES keeps those exact
+        # original entries first and extends the playable house with Petz-style room ledges.
         ledges = {room: tuple(row[1] for row in rows if row[0] == LEDGE_LIST) for room, rows in LEDGES.items()}
         self.assertEqual(SHORT_LEDGES, {room: rows for room, rows in ledges.items() if rows})
+        for room, rows in SHORT_LEDGES.items():
+            self.assertEqual(ROOM_LEDGES[room][:len(rows)], rows)
+        self.assertEqual(set(ROOM_LEDGES),
+                         {"Attic", "Back Yard", "Clothes Closet", "Family Room", "Kitchen", "Nursery", "Playroom"})
 
     def test_family_room_props_draw_at_rest_by_bottom_then_creation(self):
         room = self.room("Family Room", FAMILY_ROOM)
@@ -245,8 +249,9 @@ class RoomSceneTests(unittest.TestCase):
         self.assertEqual(re.search(r'data-first-x="([^"]+)"', html)[1], "-17")
         self.assertEqual(re.search(r'data-entry-floors="([^"]+)"', html)[1], ",".join(["6"] * 25 + ["2"] * 26))
         self.assertEqual(re.search(r'data-room-floors="([^"]+)"', html)[1], "6,2")
-        # The Back Yard has no short ledge for a falling toy to land on.
-        self.assertNotIn("data-room-ledges", html)
+        # The Back Yard carries its mapped stone-wall and tree-limb Petz ledges.
+        self.assertEqual(re.search(r'data-room-ledges="([^"]+)"', html)[1],
+                         ";".join(",".join(map(str, row)) for row in ROOM_LEDGES["Back Yard"]))
         self.assertIn('<script type="application/json" id="held-audio" data-diaper-status="0">{}</script>', html)
         self.assertIn('console.warn("Back Yard audio:", error)', html)
         hosted = (site / "index.html").read_text(encoding="utf-8")
@@ -322,9 +327,9 @@ class RoomSceneTests(unittest.TestCase):
         sentence = "Once in a while a butterfly comes to the window and flutters outside it."
         # Without Flowers.toy no butterfly comes.
         bare = page("Attic", "attic-bare.html")
-        # The room's floor names the Attic's three short ledges, on which a falling toy lands.
+        # The room's floor names the Attic's original short ledges followed by its mapped box and TV ledges.
         self.assertEqual(re.search(r'data-room-ledges="([^"]+)"', bare)[1],
-                         "158,90,313,110;433,161,580,181;818,225,867,245")
+                         ";".join(",".join(map(str, row)) for row in ROOM_LEDGES["Attic"]))
         for text in ('class="butterflies"', "babyz/butterflies.mjs", sentence):
             self.assertNotIn(text, bare)
         # Each kind's two resting groups, FlyA's two frames and FlyB's one, each frame in its own color.

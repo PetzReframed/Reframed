@@ -1,19 +1,50 @@
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeAreaHeadDeletion} from './native-area-head-deletion.js';
+import {createNativeAreaLedgeRegistration} from './native-area-ledge-registration.js';
 import {createNativeAreaSurfaceMap,NATIVE_AREA_SURFACE_MAP_TABLE} from './native-area-surface-map.js';
 import {createNativePlaypenArea} from './native-playpen-area.js';
 import {createNativeRegionAdd} from './native-region-add.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
+import {createNativeSpriteBoundary} from './native-sprite-boundary.js';
 import {createNativeSurfaceDestruction} from './native-surface-destruction.js';
 import {createNativeWorldRendererSurfaces} from './native-world-renderer-surfaces.js';
 import {drainTrialScene} from './browser-asset-trial-cleanup.js';
 
-// Build a native 32-byte SurfaceMap (4eaff0 layout) directly from Babyz Back Yard's
-// authored floor horizon and hex material rows so PetSprite uses 3D yard floor physics.
-export function createBabyzNativeSurfaceMap(world,{width=1024,height=768,cell=8,horizons=[],materials=[]}={}){
+// Exact 8px-column bottom contour (+4px grass clearance) of the Back Yard's Dinosaur Slide
+// (BACKYARD_DINO, x=120..344, columns 15..42) and tree root flare (columns 102..112) in 1024x768,
+// keeping the rabbit's feet on the lawn around fixed room props rather than clipping over them.
+const DINO_SLIDE_MIN_HORIZONS=Object.freeze([
+ 378,392,400,406,410,414,417,420,422,425,427,430,434,440,
+ 444,448,452,455,458,460,463,464,465,465,465,463,458,450,
+]);
+
+export function effectiveYardHorizons({width=1024,height=768,cell=8,horizons=[],hasSlide=false}={}){
  const cellSize=Math.max(1,Math.trunc(Number(cell)||8));
  const columns=Math.max(1,horizons.length||Math.ceil(width/cellSize));
+ const fallbackHorizon=Math.trunc(height*0.42);
+ const out=new Array(columns);
+ const applyYardProps=hasSlide&&width===1024&&height===768&&cellSize===8&&columns>=128;
+ for(let c=0;c<columns;c++){
+  let value=Number.isFinite(horizons[c])?Math.max(0,Math.min(height-8,Math.trunc(horizons[c]))):fallbackHorizon;
+  if(applyYardProps){
+   if(c>=15&&c<15+DINO_SLIDE_MIN_HORIZONS.length){
+    value=Math.max(value,DINO_SLIDE_MIN_HORIZONS[c-15]);
+   }else if(c>=102&&c<=112){
+    value=Math.max(value,388);
+   }
+  }
+  out[c]=value;
+ }
+ return out;
+}
+
+// Build a native 32-byte SurfaceMap (4eaff0 layout) directly from Babyz Back Yard's
+// authored floor horizon and hex material rows so PetSprite uses 3D yard floor physics.
+export function createBabyzNativeSurfaceMap(world,{width=1024,height=768,cell=8,horizons=[],materials=[],hasSlide=false}={}){
+ const cellSize=Math.max(1,Math.trunc(Number(cell)||8));
+ const clampedHorizons=effectiveYardHorizons({width,height,cell:cellSize,horizons,hasSlide});
+ const columns=clampedHorizons.length;
  const rows=Math.max(1,materials.length||Math.ceil(height/cellSize));
  const allocate=bytes=>{
   const ptr=world.allocateNativePetConstruction(Math.max(1,bytes>>>0));
@@ -36,13 +67,11 @@ export function createBabyzNativeSurfaceMap(world,{width=1024,height=768,cell=8,
     pixelBytes[rowOffset+c]=Number.isInteger(parsed)&&parsed>=0&&parsed<=15?parsed:0;
    }
   }
-  const fallbackHorizon=Math.trunc(height*0.42);
   const hBytes=heap.bytes(horizonWords),lBytes=heap.bytes(lowestWords);
   const hView=new DataView(hBytes.buffer,hBytes.byteOffset,hBytes.byteLength);
   const lView=new DataView(lBytes.buffer,lBytes.byteOffset,lBytes.byteLength);
   for(let c=0;c<columns;c++){
-   const value=Number.isFinite(horizons[c])?Math.max(0,Math.min(height-8,Math.trunc(horizons[c]))):fallbackHorizon;
-   hView.setInt32(c*4,value,true);
+   hView.setInt32(c*4,clampedHorizons[c],true);
    lView.setInt32(c*4,height,true);
   }
   const views=createNativeHeapRecordViews(heap,raw);
@@ -61,6 +90,38 @@ export function createBabyzNativeSurfaceMap(world,{width=1024,height=768,cell=8,
   for(const ptr of [lowestWords,horizonWords,pixels,raw])if(ptr)world.freeNativePetConstruction(ptr);
   throw error;
  }
+}
+
+export function registerYardLedges(world,area,{width=1024,height=768,ledges=[]}={}){
+ if(!Array.isArray(ledges)||!ledges.length)return [];
+ const boundaries=createNativeSpriteBoundary(world);
+ const registration=createNativeAreaLedgeRegistration(world);
+ const created=[];
+ for(const box of ledges){
+  if(!Array.isArray(box)||box.length<4)continue;
+  const l=Math.max(0,Math.min(width,Math.trunc(box[0])));
+  const t=Math.max(0,Math.min(height,Math.trunc(box[1])));
+  const r=Math.max(0,Math.min(width,Math.trunc(box[2])));
+  const b=Math.max(0,Math.min(height,Math.trunc(box[3])));
+  if(r<=l||b<=t)continue;
+  const raw=world.allocateNativePetConstruction(48);
+  if(!raw)throw Error('Could not allocate Babyz Back Yard Ledge.');
+  nativeRuntimeMemoryFor(raw).bytes(raw).fill(0);
+  // Stone-wall ledges allow front-paw lean (flag28 = 1); high tree branches jump without wall lean (flag28 = 0),
+  // matching Petz 5 Back Yard's fence vs tree-limb ledge flags. All yard ledges admit pets (flag29 = 1).
+  const isHighTreeBranch=l>=800&&t<135;
+  let ledge=null;
+  try{
+   ledge=boundaries.construct(raw,{field0:l,field4:t,field8:r,fieldc:b},isHighTreeBranch?0:1,1);
+   registration.add(area,ledge);
+   created.push(ledge);
+  }catch(error){
+   if(!ledge)world.freeNativePetConstruction(raw);
+   else boundaries.destroy(ledge,1);
+   throw error;
+  }
+ }
+ return created;
 }
 
 function populateYardRegions(world,area,{width=1024,height=768,cell=8,horizons=[],floorRects=null}={}){
@@ -137,7 +198,7 @@ export function openBabyzYardScene(context,geometry={}){
  const raw=world.allocateNativePetConstruction(0xaf4);
  if(!raw)throw Error('Could not allocate Babyz Back Yard Area.');
  heap.bytes(raw).fill(0);
- let area=null,tile=null,surfaceMap=null,restoreStage=null,moved=false,closed=false;
+ let area=null,tile=null,surfaceMap=null,yardLedges=[],restoreStage=null,moved=false,closed=false;
  try{area=createNativePlaypenArea(world).construct(raw);}
  catch(error){world.freeNativePetConstruction(raw);throw error;}
  const name=Uint8Array.from('Babyz Back Yard\0',c=>c.charCodeAt(0));
@@ -165,6 +226,12 @@ export function openBabyzYardScene(context,geometry={}){
   renderer.field4=backdrop;
   renderer.flag10=1;
   if(tile)createNativeSurfaceDestruction(world).invoke(tile,tile.field0,0,1);
+  if(yardLedges.length){
+   const boundaries=createNativeSpriteBoundary(world);
+   for(const ledge of yardLedges)boundaries.destroy(ledge,1);
+   yardLedges=[];
+   area.field65c=0;
+  }
   if(surfaceMap){
    area.babyzSurfaceMap=null;
    createNativeAreaSurfaceMap(world).destroy(surfaceMap,1);
@@ -180,6 +247,7 @@ export function openBabyzYardScene(context,geometry={}){
   surfaceMap=createBabyzNativeSurfaceMap(world,{...geometry,width,height});
   area.babyzSurfaceMap=surfaceMap;
   populateYardRegions(world,area,{...geometry,width,height});
+  yardLedges=registerYardLedges(world,area,{...geometry,width,height});
   const tileRaw=world.allocateNativePetConstruction(0xac);
   if(!tileRaw)throw Error('Could not allocate Babyz Back Yard backdrop.');
   heap.bytes(tileRaw).fill(0);

@@ -110,7 +110,7 @@ function bindToyHands(doc, clock, scenes) {
   }
   if (useHandSheet) {
     const rules = [
-      "#babyz-house .scene canvas#yard-rabbit, #babyz-house .scene canvas[data-yard-rabbit] { image-rendering:auto }",
+      "#babyz-house .scene canvas#yard-rabbit, #babyz-house .scene canvas[data-yard-rabbit] { image-rendering:auto; pointer-events:none }",
     ];
     if (houseRoot && baseCss) {
       rules.push(
@@ -149,12 +149,12 @@ function bindToyHands(doc, clock, scenes) {
     sheet.replaceSync(rules.join("\n"));
     doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];
   }
-  let mouse = null, area = null, release = null, timer = null;
+  let mouse = null, area = null, heldId = null, release = null, timer = null;
   const queue = [];
   function clear() {
     if (!area) return;
     clock.clearTimeout(timer);
-    timer = release = null;
+    timer = release = heldId = null;
     queue.length = 0;
     if (!useHandSheet) area.style?.removeProperty?.("--toy-hand");
     delete area.dataset.toyHandFrame;
@@ -199,16 +199,20 @@ function bindToyHands(doc, clock, scenes) {
     for (const {target} of records) {
       const id = target.dataset.heldToy;
       if (mouse !== null && id) {
+        if (area === target && heldId === id) continue;
         clear();
         const toy = doc.getElementById(id);
-        const special = toy?.babyzSpecialHand || toy?.dataset.mouthBall || toy?.dataset.nippleBall || toy?.dataset.foodKind;
+        const pet = Boolean(hands.pet && (toy?.dataset?.yardRabbit !== undefined || toy?.dataset?.petGrip !== undefined));
+        const special = !pet && Boolean(toy?.babyzSpecialHand || toy?.dataset.mouthBall || toy?.dataset.nippleBall || toy?.dataset.foodKind);
         area = target;
-        area.dataset.toyHand = special ? "5" : "4";
+        heldId = id;
+        area.dataset.toyHand = pet ? "1" : special ? "5" : "4";
         // RunClicks starts at the open hand. XCursor::Push appends even a quick release.
-        release = special ? hands.specialRelease : hands.normalRelease;
-        queue.push(1000, ...(special ? hands.special : hands.normal));
+        release = pet ? (hands.petRelease ?? hands.normalRelease) : special ? hands.specialRelease : hands.normalRelease;
+        queue.push(1000, ...(pet ? hands.pet : special ? hands.special : hands.normal));
         step();
       } else if (area === target && !id && release) {
+        heldId = null;
         queue.push(...release);
         release = null;
         if (timer === null) timer = clock.setTimeout(step, 30);

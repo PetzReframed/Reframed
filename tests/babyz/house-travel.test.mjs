@@ -144,6 +144,30 @@ test("adopted stylesheets install the always-on room hand and animate grips with
   assert.equal(area.dataset.toyHand, undefined);
   assert.equal(area.dataset.toyHandFrame, undefined);
   assert.deepEqual(area.frames, []);
+
+  // Lifting the Back Yard rabbit plays the Petz scruff-pickup hand (1001) and ignores repeated data-held-toy writes.
+  page.doc.fire("pointerdown", rightPress);
+  area.hold("yard-rabbit");
+  assert.equal(area.dataset.toyHand, "1");
+  assert.equal(area.dataset.toyHandFrame, "1000");
+  page.tick();
+  assert.equal(area.dataset.toyHandFrame, "1160");
+  area.hold("yard-rabbit");
+  assert.equal(area.dataset.toyHandFrame, "1160");
+  page.tick();
+  assert.equal(area.dataset.toyHandFrame, "1161");
+  page.tick();
+  assert.equal(area.dataset.toyHandFrame, "1001");
+  area.hold("yard-rabbit");
+  assert.equal(area.dataset.toyHandFrame, "1001");
+  page.doc.fire("pointerup", rightPress);
+  area.hold();
+  page.tick();
+  assert.equal(area.dataset.toyHandFrame, "1180");
+  page.tick();
+  assert.equal(area.dataset.toyHandFrame, "1000");
+  page.tick();
+  assert.equal(area.dataset.toyHand, undefined);
 });
 
 function element({dataset = {}, hidden = false} = {}) {
@@ -328,13 +352,15 @@ function housePage(entries = [], {camera = false, movable = false, first, shortc
     },
   };
   if (hands) {
-    const frames = Object.fromEntries([1000, 1080, 1004, 1040, 1041, 1005, 1060].map(n =>
+    const frames = Object.fromEntries([1000, 1001, 1080, 1004, 1040, 1041, 1005, 1060, 1160, 1161, 1180].map(n =>
       [n, {src: "./assets/frame-" + n, x: 2, y: 7}]));
     ids["babyz-toy-hands"] = {textContent: JSON.stringify({frames, normal: [1080, 1004],
-      normalRelease: [1080, 1000], special: [1040, 1041, 1005], specialRelease: [1060, 1000]})};
+      normalRelease: [1080, 1000], special: [1040, 1041, 1005], specialRelease: [1060, 1000],
+      pet: [1160, 1161, 1001], petRelease: [1180, 1000]})};
     ids.ball = {...element(), babyzSpecialHand: true};
     ids.book = element();
     ids.spoon = element({dataset: {mouthBall: "1,2"}});
+    ids["yard-rabbit"] = element({dataset: {yardRabbit: ""}});
     doc.baseURI = "https://example.invalid/house/";
     clock.MutationObserver = class {
       constructor(update) { this.update = update; }
@@ -1561,6 +1587,8 @@ test("bindHouseTravel keeps the open Babyz hand cursor active across the house s
   }});
   assert.equal(houseNode.dataset.houseHand, "");
   assert.equal(houseProps.size, 0);
+  assert.ok(adoptedRules.some(css =>
+    css.includes("#babyz-house .scene canvas#yard-rabbit") && css.includes("pointer-events:none")));
   assert.ok(adoptedRules.some(css =>
     css.includes('#babyz-house[data-house-hand]:not([data-panning]) .scene { cursor:url("https://example.invalid/house/assets/frame-1000") 2 7, auto }')));
 });

@@ -57,7 +57,6 @@ export function createNativeBallzDrawing(world,beforeStacked,isNativeFrameActorT
  };
  const invoke=(actor,p,slot,...args)=>{
   if(slot!==0x70)return invokeOwn(actor,p,slot,...args);
-  if(p?.babyzHiddenProxy===true||nativeRuntimeMemoryFor(p)?.owner(p)?.babyzHiddenProxy===true)return;
   beforeStacked?.(ptr(p,0));
   if(nativeTransparencyActive())return withNativeTransparentPalette(null,()=>stacked(actor,p,args));
   return stacked(actor,p,args);

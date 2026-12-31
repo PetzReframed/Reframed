@@ -46,6 +46,10 @@ export function createNativeFrameConstraints(world, points = createNativeFramePo
  const scene=()=>{if(world.global66a820===undefined||world.global66a820===null)fail('live current scene');return world.global66a820;};
  const midpoint=(a,b)=>Math.trunc(((a+b)|0)/2)|0;
  function sceneVirtual(receiver,table,slot,...args){
+  if(isNativePlaypenAreaTable(table)&&receiver?.babyzSurfaceMap){
+   if(slot===0xbc)return (petRestoredAdmission??=createNativePetRestoredAdmission(world)).floor(receiver,table,new PointView(args[0]));
+   if(slot===0x10c)return;
+  }
   if(table===NATIVE_AREA_TABLES.root||table===NATIVE_AREA_TABLES.crib||
      table===NATIVE_SPECIAL_AREA_TABLES.screenSaver||table===NATIVE_SPECIAL_AREA_TABLES.fullscreen||
      table===NATIVE_SPECIAL_AREA_TABLES.transitory||isNativePlaypenAreaTable(table)){if(slot===0xbc)return 0;if(slot===0x10c)return;}

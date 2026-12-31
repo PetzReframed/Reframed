@@ -5,10 +5,12 @@ import {clearDesktopPixels} from '../../web/petz/browser-desktop-pixels.js';
 import {trimBabyzRabbitPayload} from '../../web/petz/babyz-rabbit-assets.js';
 import {createNativeAlpoEventSound} from '../../web/petz/native-alpo-event-sound.js';
 import {createNativeAlpoPhysicsArea} from '../../web/petz/native-alpo-physics-area.js';
-import {createBabyzNativeSurfaceMap,paintDesktopKeyBackdrop} from '../../web/petz/native-babyz-yard-area.js';
+import {createBabyzNativeSurfaceMap,effectiveYardHorizons,paintDesktopKeyBackdrop,registerYardLedges} from '../../web/petz/native-babyz-yard-area.js';
 import {createIsolatedRabbitContainer} from '../../web/petz/native-babyz-rabbit-world.js';
+import {createNativeFrameConstraints} from '../../web/petz/native-frame-constraints.js';
 import {createNativePetRestoredAdmission} from '../../web/petz/native-pet-restored-admission.js';
 import {createNativePlaypenArea} from '../../web/petz/native-playpen-area.js';
+import {createNativeSpriteBoundary} from '../../web/petz/native-sprite-boundary.js';
 
 function createSurfaceTestWorld(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
@@ -269,4 +271,79 @@ test('trimBabyzRabbitPayload transfers HAIR6 fur texture onto Bunny Petz 5 Rez.d
  assert.equal(bunny.modules[2].resources[1].encoded,hair6RefA);
  assert.ok(!discardedRefs.includes(hair6RefA));
  assert.ok(discardedRefs.includes(hair6RefB));
+});
+
+test('Playpen Area with babyzSurfaceMap enforces floor horizon in ScriptSprite::ConstrainRect and clamps Back Yard Dinosaur Slide contour',()=>{
+ const {world,area}=createSurfaceTestWorld();
+ world.getShlGlobals().flag2b=0;
+ world.global66a820=area;
+ world.getAdjValue=()=>0;
+ const constraints=createNativeFrameConstraints(world,{invoke:()=>({left:2,top:2,right:28,bottom:12})});
+ // Cat species (adj 1 === 0) maps universal feet 6..9 to model balls 5, 22, 11, 20.
+ const footMap={5:{x:4,y:8},22:{x:10,y:8},11:{x:18,y:9},20:{x:26,y:12}};
+ const actor={
+  execution:{
+   field0:{address:0x5b88c0},
+   field3b64:area,
+   field3d04:1,
+   flag3e0c:0,
+   field31b8:0,
+   field3080:{},
+   field3ac8:0,
+   field32dc:0,
+  },
+ };
+ world.acquireRawFrame=()=>({fieldc:0});
+ world.releaseRawFrame=()=>{};
+ world.getGazeBallOffset=(_a,_b,_o,_r,ball)=>footMap[ball]??{x:4,y:8};
+ const context={drawRect:{left:2,top:2,right:28,bottom:12}};
+ constraints.constrainFrameUpdateRect(actor,context);
+ // Max (ground - foot.y) across columns [14-8=6, 10-8=2, 12-9=3, 16-12=4] is 6 -> top/bottom shift down by 6.
+ assert.deepEqual(context.drawRect,{left:2,top:8,right:28,bottom:18});
+
+ // On-ledge states (43..49) remain excluded from floor horizon clamping so the rabbit can walk on stone wall & tree ledges.
+ actor.execution.field3d04=48;
+ const ledgeContext={drawRect:{left:4,top:2,right:20,bottom:10}};
+ constraints.constrainFrameUpdateRect(actor,ledgeContext);
+ assert.deepEqual(ledgeContext.drawRect,{left:4,top:2,right:20,bottom:10});
+
+ // Dinosaur Slide (columns 15..42) and tree root flare (columns 102..112) raise 1024x768 Back Yard horizons below fixed props.
+ const baseHorizons=new Array(128).fill(304);
+ baseHorizons[15]=336;
+ baseHorizons[37]=448;
+ baseHorizons[105]=376;
+ const clamped=effectiveYardHorizons({width:1024,height:768,cell:8,horizons:baseHorizons,hasSlide:true});
+ assert.equal(clamped[10],304);
+ assert.equal(clamped[15],378);
+ assert.equal(clamped[37],465);
+ assert.equal(clamped[105],388);
+});
+
+test('registerYardLedges builds native Petz Ledge objects for Back Yard stone walls and tree limbs and cleans them up cleanly',()=>{
+ const {heap,world,area}=createSurfaceTestWorld();
+ world.getNativeAreaLedgeStackBytes=()=>new Uint8Array(12);
+ world.getNativeAlpoPhysicsAreaStackBytes=(_a,n)=>new Uint8Array(n);
+ const created=registerYardLedges(world,area,{
+  width:1024,
+  height:768,
+  ledges:[[12,86,120,106],[505,152,785,172],[925,76,985,96]],
+ });
+ assert.equal(created.length,3);
+ assert.equal(area.field65c,3);
+ const physics=createNativeAlpoPhysicsArea(world,()=>1);
+ const vector={field0:null,field4:0,field8:0};
+ physics.ledges(area,vector,0,0);
+ assert.equal(vector.field4,3);
+ const wallLedge=heap.pointerWords(area.field658)[0];
+ const branchLedge=heap.pointerWords(area.field658)[2];
+ assert.deepEqual([wallLedge.fieldc,wallLedge.field10,wallLedge.field14,wallLedge.field18],[12,86,120,106]);
+ assert.equal(wallLedge.flag28,1);
+ assert.equal(wallLedge.flag29,1);
+ assert.deepEqual([branchLedge.fieldc,branchLedge.field10,branchLedge.field14,branchLedge.field18],[925,76,985,96]);
+ assert.equal(branchLedge.flag28,0);
+ assert.equal(branchLedge.flag29,1);
+
+ const boundaries=createNativeSpriteBoundary(world);
+ for(const ledge of created)boundaries.destroy(ledge,1);
+ area.field65c=0;
 });

@@ -802,9 +802,11 @@ class RebuiltKitchenTests(KitchenInputs):
                              ["Stuck", "RestingA", "GrabbedA"] + ["DroppedA"] * 8)
         magnet_bank = json.loads(re.search(r'id="magnet-audio">(.*?)</script>', html)[1])
         self.assertEqual([len(magnet_bank[action]) for action in ("pickup", "drop")], [3, 3])
-        # The room's floor names the short ledges that Area_Kitchen::RealInitArea appends (test_installed_rooms).
-        self.assertEqual(re.search(r'data-room-ledges="([^"]+)"', html)[1],
-                         "712,54,832,74;641,164,704,184;295,170,437,190")
+        # The room's floor names the short ledges that Area_Kitchen::RealInitArea appends followed by the mapped Kitchen ledges.
+        self.assertEqual(
+            re.search(r'data-room-ledges="([^"]+)"', html)[1],
+            "712,54,832,74;641,164,704,184;295,170,437,190;0,192,56,212;340,124,668,144;826,164,888,184;928,136,1024,156",
+        )
         self.assertEqual(html.count("<image data-chair-frame="), 12)
         self.assertEqual(html.count("<template data-food-portion="), 7)
         self.assertIn('data-food-portion="treat"', html)

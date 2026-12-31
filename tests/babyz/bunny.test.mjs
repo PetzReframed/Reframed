@@ -80,6 +80,7 @@ function makeYardFixture({hidden = false, protocol = "http:", legacyMarkup = fal
       floorCell: "8",
       roomFloors: "460,462,464,468",
       roomMaterials: "2222,2222",
+      roomLedges: "12,86,120,106;505,152,785,172",
     },
   };
 
@@ -134,7 +135,13 @@ function makeYardFixture({hidden = false, protocol = "http:", legacyMarkup = fal
   });
 
   function addToy({id, kind, rect = [200, 500, 240, 540], edible, suckle, medicine, held = false, babyHolder = ""}) {
-    const svg = {style: {zIndex: "1"}, getAttribute: () => null};
+    const svgAttrs = new Map();
+    const svg = {
+      style: {zIndex: "1"},
+      getAttribute: k => svgAttrs.get(k) ?? null,
+      setAttribute: (k, v) => { svgAttrs.set(k, String(v)); },
+      removeAttribute: k => { svgAttrs.delete(k); },
+    };
     const toy = Object.assign(new EventTarget(), {
       id,
       ownerSVGElement: svg,
@@ -272,6 +279,8 @@ test("bindBunny upgrades legacy markup, boots lazily with Back Yard geometry, an
     horizons: [460, 462, 464, 468],
     materials: ["2222", "2222"],
     floorRects: [[0, 464, 1023, 767], [423, 326, 790, 463]],
+    ledges: [[12, 86, 120, 106], [505, 152, 785, 172]],
+    hasSlide: false,
   });
   assert.equal(mock.calls.spawnCount, 0);
 
@@ -678,4 +687,63 @@ test("bindBunny uses adoptedStyleSheets and data-pet-hand without inline style w
   });
   yard.scene.dispatchEvent(petUp);
   assert.equal(yard.scene.dataset.petHand, undefined);
+});
+
+test("held rabbit avoids redundant data-held-toy writes and carried items hide duplicate Babyz SVG for Petz DrawStacked", async () => {
+  const yard = makeYardFixture();
+  yard.scene.dataset.slide = "150,100,325,225,250,220,-26";
+  const plush = yard.addToy({id: "yard-catz-plush", kind: "catz-plush", rect: [420, 520, 470, 575]});
+  const drum = yard.addToy({id: "yard-drum", kind: "drum", rect: [600, 560, 680, 630]});
+  const mock = makeMockEngineFactory();
+  const binding = bindBunny(yard.scene, () => 0, {loadEngine: mock.loadEngine, timers: yard.timers});
+  binding.update(1);
+  await new Promise(r => setImmediate(r));
+  assert.equal(mock.calls.createArgs.geometry.hasSlide, true);
+  binding.update(30);
+  await new Promise(r => setImmediate(r));
+
+  // Track writes to scene.dataset.heldToy across repeated held state updates.
+  let heldToyWrites = 0;
+  let heldToyVal = undefined;
+  Object.defineProperty(yard.scene.dataset, "heldToy", {
+    configurable: true,
+    enumerable: true,
+    get: () => heldToyVal,
+    set: val => {
+      heldToyWrites++;
+      heldToyVal = val;
+    },
+  });
+
+  mock.emitState({held: true, visible: true, present: true, rect: [300, 320, 410, 430]});
+  mock.emitState({held: true, visible: true, present: true, rect: [305, 315, 415, 425]});
+  mock.emitState({held: true, visible: true, present: true, rect: [310, 310, 420, 420]});
+  assert.equal(heldToyWrites, 1);
+  assert.equal(yard.scene.dataset.heldToy, "yard-rabbit");
+
+  // While Petz renders a carried toy through DrawStacked, Babyz hides the duplicate SVG and restores it on release/impulse.
+  const carryEvents = [];
+  plush.addEventListener("babyz-rabbit-ball-carry", e => carryEvents.push(e.detail));
+  mock.emitState({
+    held: false,
+    visible: true,
+    present: true,
+    rect: [400, 470, 510, 575],
+    carriedItem: {id: plush.id, group: "item", x: 455, y: 518},
+  });
+  assert.equal(plush.dataset.rabbitCarried, "true");
+  assert.equal(plush.ownerSVGElement.getAttribute("opacity"), "0");
+  assert.deepEqual(carryEvents.at(-1), {holding: true, x: 455, y: 518});
+
+  binding.update(32);
+  const lastSync = mock.calls.proxies.at(-1);
+  assert.equal(lastSync.items.length, 1);
+  assert.equal(lastSync.items[0].id, plush.id);
+  assert.equal(lastSync.obstacles.length, 1);
+  assert.deepEqual(lastSync.obstacles[0], [600, 560, 680, 630]);
+  void drum;
+
+  mock.emitBallImpulse({id: plush.id, vx: 6, vy: -4});
+  assert.equal(plush.dataset.rabbitCarried, undefined);
+  assert.equal(plush.ownerSVGElement.getAttribute("opacity"), null);
 });

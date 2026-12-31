@@ -6,6 +6,14 @@ import {BABYZ_SOUND_KEY} from "./storage.mjs";
 
 const RUNTIME_CONFIG_URL = "/api/babyz/rabbit-runtime.json";
 const BALL_KINDS = new Set(["beach-ball", "duo-ball", "star-ball"]);
+const SHARED_TOY_KINDS = new Set([
+  "catz-plush", "dogz-plush", "blue-brush", "rattle",
+  "sponge", "rag", "towel", "flowers", "yellow-flowers-plant",
+]);
+const SOLID_OBSTACLE_KINDS = new Set([
+  "record-player", "bathtub", "big-teddy-bear", "block-bucket",
+  "bubble-machine", "drum", "floor-piano", "tall-green-plant",
+]);
 const TOUCH_HOLD_MS = 450;
 const TOUCH_SLOP_PX = 12;
 const ENTRY_DELAY_FRAMES = 8;
@@ -20,7 +28,7 @@ function ensureRabbitCanvasStyleSheet(doc) {
   if (doc.getElementById?.("babyz-house")?.hasAttribute?.("data-house-hand")) return true;
   if (adoptedRabbitCanvasDocs.has(doc)) return true;
   const sheet = new StyleSheet();
-  sheet.replaceSync("canvas#yard-rabbit, canvas[data-yard-rabbit] { image-rendering:auto }");
+  sheet.replaceSync("canvas#yard-rabbit, canvas[data-yard-rabbit] { image-rendering:auto; pointer-events:none }");
   doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];
   adoptedRabbitCanvasDocs.add(doc);
   return true;
@@ -83,7 +91,9 @@ function readYardGeometry(scene, width, height) {
   const horizons = floorData.roomFloors ? floorData.roomFloors.split(",").map(Number) : [];
   const materials = floorData.roomMaterials ? floorData.roomMaterials.split(",") : [];
   const floorRects = parseRectangles(scene.dataset?.seedGround);
-  return {width, height, cell, horizons, materials, floorRects};
+  const ledges = parseRectangles(floorData.roomLedges);
+  const hasSlide = Boolean(scene.dataset?.slide);
+  return {width, height, cell, horizons, materials, floorRects, ledges, hasSlide};
 }
 
 function readInitialMuted(doc) {
@@ -271,17 +281,32 @@ export function bindBunny(scene, _rand15, options = {}) {
     petHandPainted = scene.style.cursor;
   }
 
+  function setCarriedSvgHidden(toy, hidden) {
+    if (!toy) return;
+    const svg = toy.ownerSVGElement;
+    if (hidden) {
+      if (toy.dataset) toy.dataset.rabbitCarried = "true";
+      svg?.setAttribute?.("opacity", "0");
+    } else {
+      if (toy.dataset?.rabbitCarried !== undefined) delete toy.dataset.rabbitCarried;
+      svg?.removeAttribute?.("opacity");
+    }
+  }
+
   function releaseCarriedBall() {
     if (!carriedBallId) return;
     const prev = doc?.getElementById?.(carriedBallId);
     carriedBallId = null;
-    if (prev && prev.closest?.(".scene") === scene) {
-      prev.dispatchEvent?.(new CustomEvent("babyz-rabbit-ball-carry", {detail: {holding: false}}));
+    if (prev) {
+      setCarriedSvgHidden(prev, false);
+      if (prev.closest?.(".scene") === scene) {
+        prev.dispatchEvent?.(new CustomEvent("babyz-rabbit-ball-carry", {detail: {holding: false}}));
+      }
     }
   }
 
   function applyState(next) {
-    state = next ?? {present: false, visible: false, held: false, petting: false, cursor: "default", rect: null, fall: 0, carriedBall: null};
+    state = next ?? {present: false, visible: false, held: false, petting: false, cursor: "default", rect: null, fall: 0, carriedBall: null, carriedItem: null};
     const shown = Boolean(inYard && state.visible && Array.isArray(state.rect));
     canvas.hidden = !shown;
     if (shown) {
@@ -294,15 +319,15 @@ export function bindBunny(scene, _rand15, options = {}) {
     if (shown && state.fall > 0) canvas.dataset.fall = String(Math.round(state.fall));
     else delete canvas.dataset.fall;
     if (shown && state.held) {
-      canvas.dataset.held = "true";
-      if (!scene.dataset.heldToy || scene.dataset.heldToy === canvas.id) {
-        scene.dataset.heldToy = canvas.id;
-      }
+      clearPettingCursor();
+      if (canvas.dataset.held !== "true") canvas.dataset.held = "true";
+      if (!scene.dataset.heldToy) scene.dataset.heldToy = canvas.id;
     } else {
-      delete canvas.dataset.held;
+      if (canvas.dataset.held !== undefined) delete canvas.dataset.held;
       if (scene.dataset?.heldToy === canvas.id && activePointer?.button !== 2) delete scene.dataset.heldToy;
     }
-    const carried = inYard && state.carriedBall?.id ? state.carriedBall : null;
+    const carriedTarget = state.carriedItem?.id ? state.carriedItem : state.carriedBall?.id ? state.carriedBall : null;
+    const carried = inYard && carriedTarget ? carriedTarget : null;
     if (carried) {
       if (carriedBallId && carriedBallId !== carried.id) releaseCarriedBall();
       const toy = doc?.getElementById?.(carried.id);
@@ -310,6 +335,10 @@ export function bindBunny(scene, _rand15, options = {}) {
         scene.dataset?.heldToy !== toy.id && !toy.dataset?.held && !toy.dataset?.babyHolder;
       if (freeInYard) {
         carriedBallId = carried.id;
+        // Petz's DisplayBallzFrame -> DrawStacked (slot 0x70) renders the held item inside the
+        // rabbit's mouth Z-order; keep Babyz's SVG copy transparent at the same coordinates so
+        // only the mouth-interleaved Petz sprite shows while remaining grabbable by the player.
+        setCarriedSvgHidden(toy, true);
         toy.dispatchEvent?.(new CustomEvent("babyz-rabbit-ball-carry", {
           detail: {holding: true, x: carried.x, y: carried.y},
         }));
@@ -325,6 +354,8 @@ export function bindBunny(scene, _rand15, options = {}) {
     if (!id || !inYard) return;
     const toy = doc?.getElementById?.(id);
     if (!toy || toy.closest?.(".scene") !== scene) return;
+    if (carriedBallId === id) carriedBallId = null;
+    setCarriedSvgHidden(toy, false);
     toy.dispatchEvent?.(new CustomEvent("babyz-ball-impulse", {detail: {vx, vy}}));
   }
 
@@ -332,6 +363,8 @@ export function bindBunny(scene, _rand15, options = {}) {
     if (!id || !inYard) return;
     const toy = doc?.getElementById?.(id);
     if (!toy) return;
+    if (carriedBallId === id) carriedBallId = null;
+    setCarriedSvgHidden(toy, false);
     if (toy.dataset?.edible !== undefined) {
       doc?.dispatchEvent?.(new CustomEvent("babyz-treat-eaten", {detail: {toy: id}}));
     }
@@ -562,7 +595,10 @@ export function bindBunny(scene, _rand15, options = {}) {
     const effectiveButton = isSecondary ? 2 : 0;
     const effectiveButtons = isSecondary ? 2 : 1;
     if (event.button === 2) suppressContextMenu = true;
-    if (isSecondary) scene.dataset.heldToy = canvas.id;
+    if (isSecondary) {
+      clearPettingCursor();
+      if (!scene.dataset.heldToy) scene.dataset.heldToy = canvas.id;
+    }
 
     activePointer = {
       pointerId: event.pointerId,
@@ -657,44 +693,59 @@ export function bindBunny(scene, _rand15, options = {}) {
   function syncYardProxies() {
     if (!engine || !inYard) return;
     const babies = readRoomBabies().map(({id, rect}) => ({id, rect}));
-    const balls = [], foods = [];
+    const balls = [], items = [], foods = [], obstacles = [];
     const heldId = scene.dataset?.heldToy || "";
+    const chest = scene.querySelector?.("#babyz-chest");
+    if (chest && chest.getAttribute?.("display") !== "none" && chest.dataset?.drawRect && heldId !== chest.id) {
+      const chestRect = chest.dataset.drawRect.split(",").map(Number);
+      if (chestRect.length === 4 && chestRect.every(Number.isFinite)) obstacles.push(chestRect);
+    }
     const toys = scene.querySelectorAll?.(".movable-toy > g[id]") ?? [];
-    const seenBallIds = new Set();
+    const seenTrackedIds = new Set();
     for (const toy of toys) {
       const svg = toy.ownerSVGElement;
       if (svg?.getAttribute?.("display") === "none" || toy.getAttribute?.("display") === "none") continue;
       if (toy.dataset?.chestSlot !== undefined || toy.dataset?.shelfSlot !== undefined ||
-          toy.dataset?.cabinetSlot !== undefined) continue;
+          toy.dataset?.cabinetSlot !== undefined || toy.dataset?.tubSlot !== undefined ||
+          toy.dataset?.cribX !== undefined) continue;
       const kind = toy.dataset?.toyKind ?? "";
       const isBall = BALL_KINDS.has(kind);
+      const isSharedToy = SHARED_TOY_KINDS.has(kind);
       const isEdible = toy.dataset?.edible !== undefined;
       const isBottle = toy.dataset?.suckle !== undefined && Number(toy.dataset?.medicine ?? -1) < 0;
-      if (!isBall && !isEdible && !isBottle) continue;
+      const isObstacle = SOLID_OBSTACLE_KINDS.has(kind);
+      if (!isBall && !isSharedToy && !isEdible && !isBottle && !isObstacle) continue;
       const rect = toyRoomRect(toy, scene, width, height);
       if (!rect) continue;
       const byHand = heldId === toy.id || Boolean(toy.dataset?.held);
       const byBaby = Boolean(toy.dataset?.babyHolder);
       const held = byHand || byBaby;
-      if (isBall) {
-        seenBallIds.add(toy.id);
+      if (isObstacle) {
+        if (!held && !Number(toy.dataset?.fall)) obstacles.push(rect);
+        continue;
+      }
+      if (isBall || isSharedToy) {
+        seenTrackedIds.add(toy.id);
         const fromHand = handHeldBalls.has(toy.id) && !byHand;
         if (byHand) handHeldBalls.add(toy.id);
         else handHeldBalls.delete(toy.id);
         const moving = !held && carriedBallId !== toy.id && toy.dataset?.moving !== undefined;
-        balls.push({id: toy.id, kind, rect, held, moving, fromHand});
+        const payload = {id: toy.id, kind, rect, held, moving, fromHand};
+        if (isBall) balls.push(payload);
+        else items.push(payload);
       } else {
-        foods.push({id: toy.id, kind: isBottle ? "milk-bottle" : (kind || "cracker"), rect, held});
+        const moving = !held && carriedBallId !== toy.id && toy.dataset?.moving !== undefined;
+        foods.push({id: toy.id, kind: isBottle ? "milk-bottle" : (kind || "cracker"), rect, held, moving});
       }
     }
     for (const id of [...handHeldBalls]) {
-      if (!seenBallIds.has(id)) handHeldBalls.delete(id);
+      if (!seenTrackedIds.has(id)) handHeldBalls.delete(id);
     }
     const wateringCan = activePour && activePour.expiresFrame >= currentFrame
       ? {pouring: true, rect: activePour.rect}
       : null;
     if (!wateringCan) activePour = null;
-    engine.syncProxies?.({babies, balls, foods, wateringCan});
+    engine.syncProxies?.({babies, balls, items, foods, obstacles, wateringCan});
   }
 
   function leave() {
