@@ -16,6 +16,9 @@ const boundDocuments = new WeakSet();
 export function bindBabyzDesktop(doc, {win = doc?.defaultView ?? null, load = loadShared} = {}) {
   suppressBrowserContextMenu(win ?? doc);
   if (!doc || win?.__REFRAMED_DESKTOP__ !== true) return null;
+  if (doc.documentElement?.dataset) {
+    doc.documentElement.dataset.reframedDesktop = 'true';
+  }
   if (boundDocuments.has(doc)) return null;
   boundDocuments.add(doc);
 
@@ -104,6 +107,9 @@ export function bindBabyzDesktop(doc, {win = doc?.defaultView ?? null, load = lo
 
     const settingsMenu = doc.getElementById('house-settings');
     if (settingsMenu) {
+      for (const heading of doc.querySelectorAll?.('button[popovertarget="house-settings"]') ?? []) {
+        heading.hidden = false;
+      }
       if (!doc.getElementById('babyz-desktop-online')) {
         const online = doc.createElement('button');
         online.type = 'button';

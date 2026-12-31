@@ -160,19 +160,19 @@ export function createBabyzCasePopups(doc, {getContainer, getRunawayBitmap}) {
     return mountPanel(panel, container, onClose);
   }
 
-  function openGoTo({x, y, rooms, currentRoom, onSelectRoom, onClose = null}) {
+  function openGoTo({x, y, rooms, currentRoom, roomIcons = null, onSelectRoom, onClose = null}) {
     const container = getContainer();
     if (!container) return null;
     const panel = look.panel("track", container, Math.round(x), Math.round(y));
     panel.dataset.petzCasePopup = "go-to";
 
-    rooms.forEach(({room, label}) => {
+    rooms.forEach(({room, label}, index) => {
       const isCurrent = room === currentRoom;
       const source = {
-        id: 1,
-        type: 0,
-        state: (isCurrent ? 8 : 0) | (isCurrent ? 3 : 0),
-        plain: true,
+        id: 11000 + index,
+        type: 0x100,
+        state: isCurrent ? 3 : 0,
+        checkedBitmap: roomIcons?.[room] ?? null,
         text: label,
       };
       const button = look.row(source, label);

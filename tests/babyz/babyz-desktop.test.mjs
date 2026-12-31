@@ -136,12 +136,16 @@ function makeHouseFixture({desktop = true, updateReady = false} = {}) {
     fetch: async () => ({ok: true, json: async () => ({autoUpdate: true, server: 'https://example.invalid'})}),
   });
   Object.assign(doc, {
+    documentElement: {dataset: {}},
     body,
     defaultView: win,
     adoptedStyleSheets: [],
     location: win.location,
     createElement: tag => new Element(tag),
     getElementById: id => findById(body, id),
+    querySelectorAll: selector => selector === 'button[popovertarget="house-settings"]'
+      ? nav.children.filter(node => node.getAttribute('popovertarget') === 'house-settings')
+      : [],
   });
   void byId;
   return {doc, win, body, toolbar, nav, roomHeading, files, backUp, status, settings, web, games, externalNote, guideLink, navigations};
@@ -151,10 +155,17 @@ test('bindBabyzDesktop ignores non-desktop windows and is idempotent', () => {
   const browser = makeHouseFixture({desktop: false});
   assert.equal(bindBabyzDesktop(browser.doc, {win: browser.win}), null);
   assert.equal(browser.doc.getElementById('babyz-desktop-exit'), null);
+  assert.equal(browser.doc.documentElement.dataset.reframedDesktop, undefined);
   assert.equal(browser.games.hidden, false);
 
   const desktop = makeHouseFixture({desktop: true});
+  const optionsHeading = new Element('button');
+  optionsHeading.setAttribute('popovertarget', 'house-settings');
+  optionsHeading.hidden = true;
+  desktop.nav.append(optionsHeading);
   assert.ok(bindBabyzDesktop(desktop.doc, {win: desktop.win}));
+  assert.equal(desktop.doc.documentElement.dataset.reframedDesktop, 'true');
+  assert.equal(optionsHeading.hidden, false);
   assert.equal(bindBabyzDesktop(desktop.doc, {win: desktop.win}), null);
   assert.equal(desktop.files.children.filter(node => node.id === 'babyz-desktop-exit').length, 1);
 });

@@ -416,6 +416,9 @@ test("auto-starts on desktop builds and preserves desktop-injected toolbar and m
   const session = mountBabyzStartPage(h.doc, {fetch: delayedFetch, importModule: h.importModule});
 
   assert.equal(session.snapshot().phase, "loading");
+  const desktopHeadings = h.doc.getElementById("house-toolbar").querySelectorAll("button")
+    .filter(b => b.getAttribute("popovertarget") && !b.hidden).map(b => b.textContent);
+  assert.deepEqual(desktopHeadings, ["File", "Options", "Web"]);
   const status = h.doc.getElementById("babyz-start-host").querySelectorAll("p")
     .find(p => p.getAttribute("role") === "status" && !p.dataset.gameStatus);
   assert.ok(status);
@@ -543,4 +546,17 @@ test("closes the start-page picture keeper when the house mounts and skips cold 
   assert.equal(session2.snapshot().phase, "playing");
   assert.equal(h2.doc.documentElement.dataset.babyzContinuing, "true");
   assert.equal(reloadKeeperCalls, 0);
+});
+
+test("marks the document for desktop framing and exposes numeric room dimensions on the start host", () => {
+  const web = createHarness({desktop: false});
+  mountBabyzStartPage(web.doc, {fetch: web.fetchImpl, importModule: web.importModule});
+  assert.equal(web.doc.documentElement.dataset.reframedDesktop, undefined);
+  const webHost = web.doc.getElementById("babyz-start-host");
+  assert.equal(webHost.style["--room-w"], "1024");
+  assert.equal(webHost.style["--room-h"], "768");
+
+  const desktop = createHarness({desktop: true});
+  mountBabyzStartPage(desktop.doc, {fetch: desktop.fetchImpl, importModule: desktop.importModule});
+  assert.equal(desktop.doc.documentElement.dataset.reframedDesktop, "true");
 });
