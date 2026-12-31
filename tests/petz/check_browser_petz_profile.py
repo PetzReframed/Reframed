@@ -79,7 +79,7 @@ def run(browser, origin, runtime):
         assert ('worker' if application_worker(page) else 'main') == runtime
 
         def open_profile(label):
-            if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+            if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
             slot, route, _ = admit_native_case_pet(page, poll)
             # A Case pet menu left open by admission is closed outside the game first.
             if page.locator('[data-native-popup="true"]').count():

@@ -161,7 +161,7 @@ def run(browser, origin, breed, natural, reuse=False, litter=3):
         page.evaluate('()=>entryModule.applicationSession.stop()'); poll('()=>entryModule.applicationSession.snapshot().application.loop.running===false'); page.close()
         page, errors, poll, tick = start(context, origin, RUNTIME[0])
         nat = lambda expression, arg=None: native(page, expression, arg, fixtures=FIXTURE)
-        if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+        if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
         def take_out(name):
             if any(p['name'] == name for p in nat('(R,C)=>C.inspectCheats(R)')['pets']): return
             rows = nat('(R,C)=>C.inspectCheats(R)')['rows']; pet = next(r for r in rows if r['name'] == name)
@@ -292,7 +292,7 @@ def run(browser, origin, breed, natural, reuse=False, litter=3):
         page, errors, poll, tick = start(context, origin, RUNTIME[0])
         # A mother who was out returns with the restart, and her litter takes the game to the Nursery.
         if not any(p['name'] == mother for p in nat('(R,C)=>C.inspectCheats(R)')['pets']):
-            if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+            if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
             take_out(mother)
         until = time.monotonic() + 240
         while time.monotonic() < until:

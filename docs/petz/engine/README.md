@@ -43,6 +43,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [Circle drawing loses row padding on some surface widths](bugs/original/circle-drawing-loses-row-padding.md) | Circle drawing drops row padding when converting a byte stride to whole pixels. |
 | [Scaled bitmap rows disagree with their allocated stride](bugs/original/scaled-bitmap-rows-use-a-wrong-stride.md) | The scaler and the allocator disagree on the row stride of a scaled bitmap. |
 | [XMemory line reading peeks past an unterminated final line](bugs/original/xmemory-line-reading-peeks-past-the-end.md) | Reading an unterminated last line looks one byte past the allocation. |
+| [LnZ texture fixup reads past the loaded texture list](bugs/original/texture-fixup-reads-past-the-texture-list.md) | `LnZ::FixTextures` indexes the texture array without checking null or the loaded `[Texture List]` count. |
 | [Close confirmation can decrement the modal counter twice](bugs/original/close-confirmation-decrements-the-modal-counter-twice.md) | A confirmed close of another window can leave the modal counter at -1 and input blocked. |
 | [Daily history evicts snapshots without freeing their storage](bugs/original/daily-history-leaks-evicted-snapshots.md) | The daily history drops its oldest snapshot without freeing it. |
 | [The clock fails after 2038-01-19](bugs/original/the-clock-fails-after-2038.md) | 32-bit time makes every launch and clock repaint fault after 2038-01-19. |
@@ -73,3 +74,4 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 | [A colour outside the colour table stopped the game](bugs/port/a-colour-outside-the-colour-table-stopped-the-game.md) | A colour outside 0 to 255 threw where the original reads the bytes beside its colour table. |
 | [A pet that failed to load could stop startup](bugs/port/failed-breed-admission.md) | Roster admission tried to delete a partially constructed actor when a saved pet failed to initialise. |
 | [Markings and whiskers could change in a pet preview](bugs/port/preview-markings-and-whiskers.md) | A pet preview could lose markings, recolour whiskers or fail to load on coats with saved changes. |
+| [Custom texture surface dimensions shifted motifs off balls in previews](bugs/port/custom-texture-surface-dimensions.md) | Previews and tools hardcoded 256 by 256 texture tiles and shifted motifs on smaller declared surfaces. |

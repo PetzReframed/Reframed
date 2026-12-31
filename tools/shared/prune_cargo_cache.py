@@ -10,6 +10,7 @@ import subprocess
 
 VENDOR_EPOCH = 946684800  # 2000-01-01T00:00:00Z keeps unchanged path crates older than cached outputs.
 TRANSIENT_DIRS = frozenset({'bundle', 'nsis', 'incremental', 'examples', 'tmp', 'doc'})
+PROFILE_DIRS = frozenset({'debug', 'release'})
 LEAF_PREFIXES = (
     'reframed-desktop', 'reframed_desktop',
     'petz-reframed', 'petz_reframed',
@@ -63,6 +64,17 @@ def _is_leaf_artifact(name: str) -> bool:
     return False
 
 
+def _is_staged_payload(target: Path, parent: Path, name: str) -> bool:
+    if name != 'payload':
+        return False
+    # tauri-build copies bundle.resources beside the compiled binary under
+    # <target>/<profile>/payload or <target>/<triple>/<profile>/payload.
+    parts = parent.relative_to(target).parts
+    if len(parts) == 1:
+        return parts[0] in PROFILE_DIRS
+    return len(parts) == 2 and parts[1] in PROFILE_DIRS and '-' in parts[0]
+
+
 def prune_target(target: Path) -> None:
     target = Path(target)
     if not target.exists():
@@ -74,7 +86,12 @@ def prune_target(target: Path) -> None:
         keep_dirs = []
         for name in dirnames:
             subdir = root / name
-            if name in TRANSIENT_DIRS or _is_leaf_artifact(name) or name.lower().endswith('.dsym'):
+            if (
+                name in TRANSIENT_DIRS
+                or _is_staged_payload(target, root, name)
+                or _is_leaf_artifact(name)
+                or name.lower().endswith('.dsym')
+            ):
                 if subdir.is_symlink():
                     subdir.unlink()
                 else:

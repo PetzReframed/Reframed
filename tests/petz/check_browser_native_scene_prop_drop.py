@@ -77,7 +77,7 @@ def run(browser, origin, runtime, scenes):
         on_screen = lambda r: r[2] > r[0] and r[3] > r[1] and 0 <= (r[0] + r[2]) // 2 < 1020 and 0 <= (r[1] + r[3]) // 2 < 683
         for n, scene in enumerate(scenes):
             current = native(page, AREA)
-            if current == 'Adoption Center' and scene != current: travel(page, poll, tick, 'global66aacc', 0x3c90, scene)
+            if current == 'Adoption Center' and scene != current: travel(page, poll, tick, 'global66ab54', 0x3ca4, scene)
             elif scene != current: travel(page, poll, tick, 'global66ab54', 0x3ca4, scene)
             ticks(30)
             state = native(page, STATE)

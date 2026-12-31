@@ -47,7 +47,7 @@ def child(a):
     room=native(page,AREA)
     assert room!='South Seas',room
     native(page,CALL,{'method':'installTheme'})
-    try:travel(page,poll,tick,'global66aacc'if room=='Adoption Center'else'global66ab54',0x3c90 if room=='Adoption Center'else 0x3ca4,'South Seas')
+    try:travel(page,poll,tick,'global66ab54', 0x3ca4,'South Seas')
     finally:native(page,CALL,{'method':'clearTheme'})
     wait=lambda n:poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+n)
     def move(x,y,steps=8):

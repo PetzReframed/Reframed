@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "Image Maker now includes a Petz 4 / Petz 5 engine speed toggle under Background & timing so you can preview and download animated GIFs at Petz 4's classic 18.2 fps pace or Petz 5's 20 fps rate."
+    }
+  ]
+}

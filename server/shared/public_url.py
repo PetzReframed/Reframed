@@ -14,7 +14,7 @@ KEYS = ('PETZ_PUBLIC_URL',)
 # scheme://host[:port]: an ASCII host name (an international one in its xn-- form) or an IPv4 address.
 LABEL = r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
 ADDRESS = re.compile(rf'https?://((?:{LABEL}\.)*{LABEL})(?::([0-9]{{1,5}}))?')
-# The link-preview pictures of web/petz/index.html that are site-relative paths, and where og:url goes (before og:image).
+# Site-relative link-preview pictures of a public page, and where og:url goes (before og:image).
 IMAGE = re.compile(rb'(<meta (?:property|name)="(?:og|twitter):image" content=")(/(?!/)[^"]*")')
 IMAGE_TAG = re.compile(rb'(\s*)(<meta property="og:image" )')
 

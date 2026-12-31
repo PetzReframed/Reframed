@@ -108,7 +108,7 @@ def run(browser,origin,args):
    raise AssertionError({'waiting':label,'last':state})
   def click(point):
    p=native(page,POINT,point);page.mouse.move(p['x'],p['y']);page.mouse.down();ticks(2);page.mouse.up()
-  if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
+  if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
   _,admission,_=admit_native_case_pet_out(page,poll)
   travel(page,poll,tick,'global66ab54',0x3ca4,'Fantasy Castle')
   pets=native(page,PET);assert len(pets)==1 and pets[0]['inCurrentArea'],pets
@@ -203,7 +203,7 @@ def run(browser,origin,args):
    fresh_saved=native(page,SAVED);assert fresh_saved['statistics']==expected,(fresh_saved,expected)
    relaunched=native(page,AREA)
    if relaunched!='Fantasy Castle':
-    if relaunched!='Family Room':travel(page,poll,tick,'global66aacc' if relaunched=='Adoption Center' else 'global66ab54',0x3c90 if relaunched=='Adoption Center' else 0x3ca4,'Family Room')
+    if relaunched!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
     travel(page,poll,tick,'global66ab54',0x3ca4,'Fantasy Castle')
    if won and not missing:
     fresh=native(page,PRIZE,module);assert len(fresh['prizes'])==1 and fresh['prizes'][0]['film'] and fresh['prizes'][0]['id']==persistence['before']['prizes'][0]['id'],(fresh,persistence)

@@ -63,6 +63,10 @@ class PruneCargoCacheTests(unittest.TestCase):
             target / "release" / "deps" / "reframed_desktop-aaaaaaaa.exe",
             target / "release" / ".fingerprint" / "reframed-desktop-aaaaaaaa" / "bin-reframed-desktop",
             target / "release" / "build" / "reframed-desktop-bbbbbbbb" / "output",
+            target / "release" / "build" / "reframed-desktop" / "9909391ceb03a5a7" / "out" / "reframed_desktop-9909391ceb03a5a7",
+            target / "release" / "payload" / "petz" / "index.html",
+            target / "release" / "payload" / "petz" / "screensaver" / "503.jxl",
+            target / "debug" / "payload" / "petz" / "index.html",
             target / "release" / "incremental" / "reframed_desktop-cccc" / "s-1" / "dep-graph.bin",
             target / "release" / "nsis" / "x64" / "installer.nsi",
             target / "release" / "bundle" / "nsis" / "Petz Reframed_0.1.1_x64-setup.exe",
@@ -71,6 +75,8 @@ class PruneCargoCacheTests(unittest.TestCase):
             target / "universal-apple-darwin" / "release" / "bundle" / "dmg" / "Babyz Reframed.dmg",
             target / "universal-apple-darwin" / "release" / "bundle" / "macos" / "Babyz Reframed.app" / "Contents" / "Resources" / "payload" / "babyz" / "index.html",
             target / "aarch64-apple-darwin" / "release" / "oddballz-reframed",
+            target / "aarch64-apple-darwin" / "release" / "payload" / "oddballz" / "index.html",
+            target / "x86_64-apple-darwin" / "release" / "payload" / "oddballz" / "index.html",
         ]
         for path in (*kept, *removed):
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -88,6 +94,14 @@ class PruneCargoCacheTests(unittest.TestCase):
         stray = target / "release" / "custom" / "stray.dmg"
         stray.parent.mkdir(parents=True)
         stray.write_bytes(b"dmg")
+        with self.assertRaisesRegex(ValueError, "Refusing to cache packaged game output"):
+            tool.prune_target(target)
+
+    def test_prune_target_refuses_unexpected_nested_payload_directory(self):
+        target = self.root / "target"
+        stray = target / "release" / "custom" / "payload" / "index.html"
+        stray.parent.mkdir(parents=True)
+        stray.write_bytes(b"html")
         with self.assertRaisesRegex(ValueError, "Refusing to cache packaged game output"):
             tool.prune_target(target)
 

@@ -159,7 +159,7 @@ def run(browser,origin,runtime):
         fresh_details=native(page,CASE_DETAILS)
         assert sorted(fresh_details['rows'],key=lambda row:(row['path'],row['selector']))==sorted(unlocked_details['rows'],key=lambda row:(row['path'],row['selector'])),fresh_details
         assert fresh_details['rows']==fresh_details['catalog'],'Fresh Case must restore in native catalog order'
-        if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
+        if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
         _,route,_=admit_native_case_pet(page,poll);pause();manager=open_pet_manager(page);state=native(page,CHEATS)
         assert len(state['pets'])==1 and state['pets'][0]['name']==(names()['maleCat']),state
         pet=state['pets'][0];assert not pet['pregnant'] and pet['canSetAge'] and not pet['canFinishPregnancy'],pet
@@ -183,7 +183,7 @@ def run(browser,origin,runtime):
         result['pet']={'admission':route,'before':before,'needs':needs,'healed':healed,'changed':changed,'saved':saved,'screenshot':str(screenshot),'pregnancy':'nonpregnant eligibility gate only'}
         result['petClosed']=close_game();page.close();page,errors,poll,tick=start(context,origin,runtime);console_watch()
         assert Counter(native(page,CASE)['rows'])==Counter(after_case['rows'])
-        if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
+        if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
         _,route,_=admit_native_case_pet(page,poll);pause();fresh=native(page,CHEATS)
         assert len(fresh['pets'])==1 and fresh['pets'][0]['age']==growth,fresh
         reread=native(page,READ_SAVED);assert reread['traits'][8]==growth,reread
@@ -279,7 +279,7 @@ def run_pair(browser,origin,runtime,grow=False,reproductive=False,evidence_tag=N
             page.mouse.move(slot['x'],slot['y']);page.mouse.down();pressed=tick();poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',pressed+2);page.mouse.up()
             poll("()=>document.querySelector('[data-native-popup=true]')!==null");page.locator(f'[data-native-popup=true] [data-command-id="{pet["id"]}"]').click()
         def enter():
-            if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
+            if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
             admit((names()['maleCat']));admit((names()['femaleCat']));debug('Pause')
             state=native(page,CHEATS);assert {r['name'] for r in state['pets']}=={(names()['maleCat']),(names()['femaleCat'])},state
             return {r['name']:r['id'] for r in state['pets']}

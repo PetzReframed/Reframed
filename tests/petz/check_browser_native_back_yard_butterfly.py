@@ -86,7 +86,7 @@ def run(browser,origin,out,proof):
     page=None;closed=False
     try:
         page,errors,poll,tick=start(context,origin,'worker');assert application_worker(page)
-        travel(page,poll,tick,'global66aacc',0x3c90,'Back Yard')
+        travel(page,poll,tick,'global66ab54', 0x3ca4,'Back Yard')
         first=native(page,STATE,False);save('entry',initial=first);validate(first)
         assert not any(r['module']=='Toyz/Flowers.toy' and r['selector']==0 for r in first['toys']),first
         choose(page,'3x');speed=selected_rate(page);save('public-speed',speed=speed)

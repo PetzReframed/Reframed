@@ -101,12 +101,17 @@ test("missing texture backing is checked only for a nonnegative texture and pres
   assert.equal(g.lnz.field8dc[0].field0, 0);
   assert.equal(g.lnz.field1510c, 77);
 });
-test("texture lookup uses allocated pointer slots rather than vector logical count", () => {
-  const { lnz, api } = fixture(0, 1);
-  lnz.field15110[12] = 3;
-  lnz.field8cc.field4 = 0;
+test("texture lookup clears indices at or above logical count or with null vector backing", () => {
+  const { lnz, api } = fixture(0, 2);
+  lnz.field8cc = { field0: [{}, {}, {}, undefined], field4: 3, field8: 4 };
+  lnz.field15110[12] = 2;
+  lnz.field15110[14 + 12] = 3;
+  api.copy(lnz, 0, 2);
+  assert.deepEqual([lnz.field8dc[0].field0, lnz.field8dc[1].field0], [2, -1]);
+  lnz.field8cc = { field0: null, field4: 0, field8: 0 };
+  lnz.field15110[12] = 4;
   api.copy(lnz, 0, 1);
-  assert.equal(lnz.field8dc[0].field0, 3);
+  assert.equal(lnz.field8dc[0].field0, -1);
 });
 test("base count is reloaded per source row but destination index is captured for all stores in a row", () => {
   const { lnz, api } = fixture(0, 2);
@@ -171,5 +176,10 @@ test('texture lookup reads a shared-heap pointer vector through its DWORD slots'
  lnz.field15110[12]=1;lnz.field8dc[0].field0=0;lnz.field8dc[1].field0=1;
  api.copy(lnz,0,1);
  assert.deepEqual(lnz.field8dc.slice(0,3).map(row=>row.field0),[-1,1,1]);
- lnz.field8dc[0].field0=4;assert.throws(()=>api.fixTextures(lnz),/texture pointers\[4\] backing/);
+ lnz.field8dc[0].field0=4;
+ const paints=heap.hostServices.allocateNativePetConstruction(0x90),paintView=new DataView(heap.bytes(paints).buffer);
+ paintView.setInt32(0x34,4,true);lnz.field8dc[1].field8={field0:paints,field4:1,field8:1};
+ api.fixTextures(lnz);
+ assert.equal(lnz.field8dc[0].field0,-1);
+ assert.equal(paintView.getInt32(0x34,true),-1);
 });

@@ -67,7 +67,7 @@ def run(browser, origin, runtime):
 
         tick = lambda: page.evaluate(SNAPSHOT)['tick']
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
-        travel(page, poll, tick, 'global66aacc', 0x3c90, 'Kitchen')
+        travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Kitchen')
         poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 20)
 
         def click(point):

@@ -154,12 +154,12 @@ const tools=()=>breedTools??reject('breed-tools');
 const passed=(error,owner)=>{if(error instanceof owner.BreedError||error instanceof owner.PaletteError)reject('breed:'+error.code,error.detail);throw error;};
 // A breed module. exact: the name must already be the breed's own (a stored file, a rename); otherwise a file whose
 // only fault is its name is taken under the breed's own name.
-function breed(name,ending,bytes,exact){
+function breed(name,ending,bytes,exact,verifiedId=null){
  const owner=tools(),kind=PETZ_SPECIES.find(s=>s.extension===ending).animal;let fileName=localFileName(name,kind),description,renamed=false;
- try{description=owner.inspect(fileName,bytes);}
+ try{description=owner.inspect(fileName,bytes,verifiedId);}
  catch(error){
   if(exact||!(error instanceof owner.BreedError)||error.code!=='name-mismatch')passed(error,owner);
-  try{fileName=localFileName(error.detail+ending,kind);description=owner.inspect(fileName,bytes);renamed=true;}catch(again){passed(again,owner);}
+  try{fileName=localFileName(error.detail+ending,kind);description=owner.inspect(fileName,bytes,verifiedId);renamed=true;}catch(again){passed(again,owner);}
  }
  return{kind:description.animal,name:description.fileName,bytes,info:description,renamed:renamed||description.fileName!==fileName};
 }
@@ -205,28 +205,31 @@ export function preparePetFolders(rows){
  const roots=new Set(),sets=new Set(),lists=new Map();
  for(const row of rows){
   const {file,path}=row;
-  if(/\.bmp$/i.test(file.name)&&/^(?:resource\/)?textures$/i.test(path.join('/')))row.folder??='textures';
+  if(/\.bmp$/i.test(file.name)&&/^(?:resource\/)?textures(?:\/|$)/i.test(path.join('/')))row.folder??='textures';
   if(/snd\.txt$/i.test(file.name))lists.set(key(row),path);
   if(/(?:\.wav|snd\.txt)$/i.test(file.name)&&/^(?:ptzfiles\/(?:cat|dog)|resource\/(?:cat|dog)z)$/i.test(path.slice(-3,-1).join('/'))){
    sets.add(key(row));
    roots.add(key(row,path.slice(0,-3)));
   }
  }
- if(!sets.size&&!lists.size)return;
- const pets=new Set(rows.filter(row=>/\.pet$/i.test(row.file.name)).map(row=>key(row)));
- for(const row of rows){
-  // Some lists use a Sounds subdirectory for extra recordings. Group it
-  // with the containing list, leaving independent voice folders alone.
-  if(/\.wav$/i.test(row.file.name)&&/^sounds$/i.test(row.path.at(-1))&&!lists.has(key(row))){
-   const parent=lists.get(key(row,row.path.slice(0,-1)));
-   if(parent)row.path=parent;
+ if(sets.size||lists.size){
+  const pets=new Set(rows.filter(row=>/\.pet$/i.test(row.file.name)).map(row=>key(row)));
+  for(const row of rows){
+   // Some lists use a Sounds subdirectory for extra recordings. Group it
+   // with the containing list, leaving independent voice folders alone.
+   if(/\.wav$/i.test(row.file.name)&&/^sounds$/i.test(row.path.at(-1))&&!lists.has(key(row))){
+    const parent=lists.get(key(row,row.path.slice(0,-1)));
+    if(parent)row.path=parent;
+   }
+   const here=key(row);
+   if(sets.has(here)&&/(?:\.wav|snd\.txt)$/i.test(row.file.name))row.soundSet=row.path.at(-1);
+   if(/\.bmp$/i.test(row.file.name)&&(sets.has(here)||roots.has(here)&&pets.has(here)))row.folder??='textures';
   }
-  const here=key(row);
-  if(sets.has(here)&&/(?:\.wav|snd\.txt)$/i.test(row.file.name))row.soundSet=row.path.at(-1);
-  if(/\.bmp$/i.test(row.file.name)&&(sets.has(here)||roots.has(here)&&pets.has(here)))row.folder??='textures';
  }
  // Load dependencies before the running game's legacy pet import.
- rows.sort((a,b)=>Number(/\.pet$/i.test(a.file.name))-Number(/\.pet$/i.test(b.file.name)));
+ if(rows.some(row=>/\.pet$/i.test(row.file.name))){
+  rows.sort((a,b)=>Number(/\.pet$/i.test(a.file.name))-Number(/\.pet$/i.test(b.file.name)));
+ }
 }
 
 // Indexed BMPs can store only the colors they use. The native texture reader
@@ -246,7 +249,7 @@ function expandTextureTable(bytes){
 }
 // What the bytes are. Answers {kind, folder, name, bytes, info, converted}: bytes are what is stored (the file as
 // given, or the BMP made from a PNG, or the rewritten WAVE file) and converted says whether they differ from it.
-export function identifyLocalFile(name,bytes,{exact=false,folder=null}={}){
+export function identifyLocalFile(name,bytes,{exact=false,folder=null,verifiedId=null}={}){
  checkLocalFileBytes(bytes);
  const ending=(String(name).match(/\.[^.\\/]+$/)?.[0]??'').toLowerCase(),d=view(bytes);
  let kind,result;
@@ -258,7 +261,7 @@ export function identifyLocalFile(name,bytes,{exact=false,folder=null}={}){
  else if(ascii(bytes,0,'\x89PNG\r\n\x1a\n')){kind='skin';result=png(bytes);}
  else if(localWaveFile(bytes)){kind='music';result=wave(bytes);}
  else if(ascii(bytes,0,'MZ')){
-  if(PETZ_SPECIES.some(s=>s.extension===ending))result=breed(name,ending,bytes,exact);
+  if(PETZ_SPECIES.some(s=>s.extension===ending))result=breed(name,ending,bytes,exact,verifiedId);
   else if(!exact&&ending==='.toyz')result=item(name.slice(0,-1),bytes,false);
   else if(ending==='.toy'||ending==='.clo')result=item(name,bytes,exact);
   else if(ending==='.env')reject('playscene-unsupported','area');
@@ -275,9 +278,9 @@ export function identifyLocalFile(name,bytes,{exact=false,folder=null}={}){
 // A stored file (the store, the start-up mount, a backup): the folder must take its kind and the bytes must already
 // be exactly what identifyLocalFile stores under exactly that name. Anything else is refused, as is a folder whose
 // files are kept elsewhere (external).
-export function checkLocalFile(folder,name,bytes){
+export function checkLocalFile(folder,name,bytes,verifiedId=null){
  const place=localFileFolder(folder);if(!place?.accepts||place.external)reject('folder',String(folder));
- const found=identifyLocalFile(name,bytes,{exact:true,folder});
+ const found=identifyLocalFile(name,bytes,{exact:true,folder,verifiedId});
  if(found.kind!==place.accepts||found.name!==name)reject('stored',found.kind!==place.accepts?'kind':'name');
  if(found.converted)reject('stored','bytes');
  return found;
@@ -297,8 +300,8 @@ export function checkLocalFileHead(folder,name,head,size){
 }
 // A stored file's bytes checked as checkLocalFile checks them, but a skin or a song by its header and size (the same
 // verdict, without rewriting the file into a copy); one that fails is checked whole, so that its refusal names why.
-export function checkStoredLocalFile(folder,name,bytes){
+export function checkStoredLocalFile(folder,name,bytes,verifiedId=null){
  const place=localFileFolder(folder);
  if((place?.accepts==='skin'||place?.accepts==='music')&&!place.external&&bytes instanceof Uint8Array)try{checkLocalFileHead(folder,name,bytes.subarray(0,LOCAL_FILE_HEAD_BYTES),bytes.length);return;}catch{}
- return checkLocalFile(folder,name,bytes);
+ return checkLocalFile(folder,name,bytes,verifiedId);
 }

@@ -10,6 +10,12 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 import {createNativePetMating} from '../../web/petz/native-pet-mating.js';
+import {createNativePetChildFactory} from '../../web/petz/native-pet-child-factory.js';
+import {createNativeLnzObjectConstruction} from '../../web/petz/native-lnz-object-construction.js';
+import {createNativeLnzSaveStreamPlatform} from '../../web/petz/native-lnz-save-stream-platform.js';
+import {createNativePetRegistry} from '../../web/petz/native-pet-registry.js';
+import {nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
+import {extractNativeUnbornSireFromLnzBytes} from '../../web/petz/native-unborn-sire.js';
 import {createNativeGenomeStartup,nativeGenomeValues} from '../../web/petz/native-genome-startup.js';
 import {createNativePetIdentityInfo} from '../../web/petz/native-pet-identity-info.js';
 import {createNativeGoalCandidateFilters} from '../../web/petz/native-goal-candidate-filters.js';
@@ -332,4 +338,135 @@ test('the Hart after a litter of two males names the carrier, the pet whose Mate
  g.world.saveNativeMatingPet=function*(){yield {kind:'durable-save'};return 1;};
  const other=g.op();other.next();assert.equal(other.next().done,true);assert.ok(g.father.execution.field4b64.field5bb90);
  assert.deepEqual(g.events.find(x=>x[0]==='hart').slice(3),['Father','Mother','kitten'],'the female (the fixture\'s second pet) first');
+});
+
+test('Multi-Father Litters: GoalMate::Filter and PetSprite::Mate add unborn young from different males up to four, preserve each father\'s genome and ancestry through LnZ stream comments and child delivery, and roll back only added slots on save failure',()=>{
+ // 1. GoalMate::Filter 543020 in both directions when the female is already pregnant.
+ const asked=(label,{result,slots,frames},chosen)=>{assert.equal(result,chosen?60:0,label);assert.equal(slots.includes(0x810),chosen,label);assert.equal(frames,0,label);};
+ const expecting=(count=2)=>{const f=pet(CAT,true);f.execution.field4b64.field5bb90={};f.execution.field4b64.field5bb8c=count;f.execution.field4bd0=0;return f;};
+ const MULTI={catz:['pregnantCourtship','multiFatherLitter']};
+ asked('pregnant female, rules off',mateFilter(expecting(2),pet(CAT,false)),false);
+ asked('pregnant female, courtship only',mateFilter(expecting(2),pet(CAT,false),{catz:['pregnantCourtship']}),false);
+ asked('pregnant female, multiFatherLitter without pregnantCourtship',mateFilter(expecting(2),pet(CAT,false),{catz:['multiFatherLitter']}),false);
+ asked('pregnant female with room left, rule on',mateFilter(expecting(2),pet(CAT,false),MULTI),true);
+ asked('male toward pregnant female, courtship only',mateFilter(pet(CAT,false),expecting(2),{catz:['pregnantCourtship']}),false);
+ asked('male toward pregnant female with room left, rule on',mateFilter(pet(CAT,false),expecting(2),MULTI),true);
+ asked('pregnant female at full litter of four',mateFilter(expecting(4),pet(CAT,false),MULTI),false);
+ asked('male toward pregnant female at full litter of four',mateFilter(pet(CAT,false),expecting(4),MULTI),false);
+
+ // 2. PetSprite::Mate 57f1b0 + LnZ stream `; reframed-sire` encoding + child factory 57eb70 delivery.
+ const f=crossMating(),streams=createNativeLnzSaveStreamPlatform(f.world);
+ Object.assign(f.world,streams.hostServices);
+ const mother=f.pet(CAT,true,30000),father1=f.pet(CAT,false,10000),father2=f.pet(CAT,false,20000),father3=f.pet(CAT,false,40000);
+ const identity=createNativePetIdentityInfo(f.world);
+ identity.setAncestryName(mother.execution.field4b64.field5bbb4,'Mother');
+ identity.setAncestryName(father1.execution.field4b64.field5bbb4,'FirstSire');
+ identity.setAncestryName(father2.execution.field4b64.field5bbb4,'SecondSire');
+ identity.setAncestryName(father3.execution.field4b64.field5bbb4,'ThirdSire');
+ f.h.bytes(mother.execution.field4b64.field5bbb4,0x1c,16).fill(0x11);
+ f.h.bytes(father1.execution.field4b64.field5bbb4,0x1c,16).fill(0x22);
+ f.h.bytes(father2.execution.field4b64.field5bbb4,0x1c,16).fill(0x33);
+ f.h.bytes(father3.execution.field4b64.field5bbb4,0x1c,16).fill(0x44);
+
+ // Materialize minimal adult/juvenile LnZ streams when appearance runs so attachNativeUnbornSire writes `; reframed-sire` lines.
+ f.world.createNativePregnancyOffspringAppearance=(aggregate,m,sire,type,name)=>{
+  f.parents.push([m,sire]);type.field0=1;
+  const breedText=sire===father1?'Persian':'Siamese',old=name.field0,next=f.world.allocateNativePetConstruction(breedText.length+1);
+  next.set([...breedText].map(c=>c.charCodeAt(0)).concat(0));name.field0=next;f.world.freeNativePetConstruction(old);
+  for(const part of [aggregate.field1e274,aggregate.field3c4e8]){
+   const raw=f.world.allocateNativePetConstruction(0x58);streams.construct(raw,1);
+   const body=Uint8Array.from('[Species]\r\n0\r\n',c=>c.charCodeAt(0));
+   streams.write(raw,body,body.length);streams.hostServices.putNativeLnzOutputStream(raw,0);
+   part.field8b4=raw;part.flag4=1;
+  }
+  aggregate.field5a75c=sire===father1?101:202;
+ };
+
+ // First conception with father1: draw 2 kittens (rand>>2 = 1 -> 1%4+1 = 2) at t=10000.
+ let nextDraw=1<<2,saveResult=1;
+ f.world.nextRandom=()=>nextDraw;
+ f.world.saveNativeMatingPet=function*(carrier){f.parents.push(['saved',carrier]);yield {kind:'durable-save'};return saveResult;};
+ f.world.nativeAffinityRules=nativeAffinityRules(MULTI);
+ assert.equal(f.run(father1,mother),1,'first father conceives 2 unborn');
+ const mInfo=mother.execution.field4b64;
+ assert.equal(mInfo.field5bb8c,2);assert.equal(mInfo.field5bb98,10000);
+
+ // Same father1 trying to mate again during the same pregnancy is refused by both Filter and Mate.
+ assert.equal(f.run(father1,mother),0,'same father cannot add again');
+ assert.equal(mInfo.field5bb8c,2);
+
+ // Failed save on second father rolls back only the added slots and keeps father1's pregnancy intact.
+ f.world.nextUnixTime=()=>15000;nextDraw=1<<2;saveResult=0;
+ const firstGenomeBefore=mInfo.field5bb90,slot0Before=mInfo.field5bba0,slot1Before=mInfo.field5bba4;
+ assert.equal(f.run(father2,mother),0,'save failure refuses second conception');
+ assert.equal(mInfo.field5bb8c,2);assert.equal(mInfo.field5bb90,firstGenomeBefore);
+ assert.equal(mInfo.field5bba0,slot0Before);assert.equal(mInfo.field5bba4,slot1Before);
+ assert.equal(mInfo.field5bba8,null);assert.equal(mInfo.field5bbac,null);
+
+ // Successful conception with father2 adds 2 kittens (slots 2 and 3, total 4), keeping original conception time 10000.
+ saveResult=1;nextDraw=1<<2; // remaining=2 -> (1%2)+1 = 2
+ assert.equal(f.run(father2,mother),1,'second father fills remaining 2 slots');
+ assert.equal(mInfo.field5bb8c,4);assert.equal(mInfo.field5bb98,10000,'conception timestamp stays first conception\'s');
+
+ // Third father is now refused because all 4 litter slots are full.
+ assert.equal(f.run(father3,mother),0,'litter of four accepts no more');
+
+ // Slots 2 and 3 carry `; reframed-sire-begin ... ; reframed-sire-end` in their adult LnZ text stream, while slots 0 and 1 do not.
+ const slotAdultText=i=>{const raw=streams.text(mInfo['field'+(0x5bba0+i*4).toString(16)].field1e274.field8b4);return String.fromCharCode(...raw.subarray(0,raw.indexOf(0)));};
+ assert.equal(slotAdultText(0).includes('; reframed-sire-begin'),false);
+ assert.equal(slotAdultText(1).includes('; reframed-sire-begin'),false);
+ assert.equal(slotAdultText(2).includes('; reframed-sire-begin'),true);
+ assert.equal(slotAdultText(3).includes('; reframed-sire-begin'),true);
+ assert.ok(extractNativeUnbornSireFromLnzBytes(Uint8Array.from(slotAdultText(2),c=>c.charCodeAt(0)))?.sireBytes);
+
+ // Child factory 57eb70 delivers 4 kittens: 0..1 get father1's breed, genome & ancestry; 2..3 get father2's and clean LnZ.
+ const breedRows=['Persian','Siamese'].map((name,idx)=>{
+  const raw=f.world.allocateNativePetConstruction(0x430),row=nativeLoadInfoStorage(raw);
+  row.field0=3100+idx;
+  row.field2.set([...name].map(c=>c.charCodeAt(0)).concat(0));
+  row.field102.set([...name].map(c=>c.charCodeAt(0)).concat(0));
+  row.field202.set([...`\\Resource\\Catz\\${name}.cat`].map(c=>c.charCodeAt(0)).concat(0));
+  return row;
+ });
+ const registry=createNativePetRegistry(f.world,f.world.allocateNativePetConstruction(0x1c));
+ registry.constructDescriptors(0);registry.constructInfos(0);registry.bind();
+ f.world.getNativePetChildFactoryStackBytes=(_m,n)=>new Uint8Array(n);
+ f.world.findNativeChildBreed4bb790=(_kind,name)=>{const s=String.fromCharCode(...name.subarray(0,name.indexOf(0)));return breedRows.find(r=>String.fromCharCode(...r.field102.subarray(0,r.field102.indexOf(0)))===s)??null;};
+ f.world.loadNativeChildDownload463600=()=>{
+  const child=f.make(true);
+  child.execution.field4b64.field1414=createNativeLnzObjectConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x5a764));
+  child.execution.field4b64.field5bbb8=identity.constructText(f.world.allocateNativePetConstruction(12));
+  const head=f.world.allocateNativePetConstruction(16),hv=createNativeHeapRecordViews(f.h,head);
+  for(const o of [0,4,8,12])hv.pointers.add(o);
+  const hrec=hv.record(0,16);hrec.field4=hrec;hrec.field8=hrec;
+  child.execution.field4b64.field1408=hrec;
+  return child;
+ };
+ for(let i=0;i<4;i++){
+  const slot=f.world.allocateNativePetConstruction(16),sv=createNativeHeapRecordViews(f.h,slot);
+  for(const o of [0,4,8,12])sv.pointers.add(o);
+  const srec=sv.record(0,16);srec.field0={address:0x5a79ec};srec.field4=srec;srec.field8=srec;srec.fieldc=null;
+  mInfo['field'+(0x5bc04+i*16).toString(16)]=srec;
+ }
+ f.world.allocateNativeChildId4ac930=base=>base+registry.descriptors.field4;
+ f.world.fopen=()=>0;f.world.stricmp=(a,b)=>{const sa=String.fromCharCode(...a.subarray(0,a.indexOf(0))).toLowerCase(),sb=String.fromCharCode(...b.subarray(0,b.indexOf(0))).toLowerCase();return sa<sb?-1:sa>sb?1:0;};
+ f.world.invokeNativePetChildFactoryVirtual=()=>0;
+ f.world.getNativeChildMotherSeed46dea0=()=>77;
+ f.world.prepareNativePetsForSave4d9f00=()=>{};
+ mother.execution.field39a4=0;
+ f.world.getShlGlobals=()=>({field20:4,field240:Uint8Array.from('Adopter\0',c=>c.charCodeAt(0))});
+ mother.execution.field4b64.field5bbb8=f.world.allocateNativePetConstruction(16);
+
+ const factory=createNativePetChildFactory(f.world);
+ const delivered=[0,1,2,3].map(i=>factory.create(mother,i));
+ const paternalTag=child=>{const g=child.execution.field4b64.field5bb88,c=f.h.readPointer(f.h.readPointer(g,12),0);return Math.floor(nativeGenomeValues(c.field4)[0].field4/10000);};
+ const sireGuidByte=child=>{const sire=f.h.readPointer(child.execution.field4b64.field5bbb4,4);return f.h.bytes(sire,0x1c,16)[0];};
+ const childBreed=child=>{const b=f.h.bytes(child.execution.field4b64.field5bbb4.fieldc);return String.fromCharCode(...b.subarray(0,b.indexOf(0)));};
+ const childAdultText=child=>{const raw=streams.text(child.execution.field4b64.field1414.field1e274.field8b4);return String.fromCharCode(...raw.subarray(0,raw.indexOf(0)));};
+
+ assert.deepEqual(delivered.map(paternalTag),[1,1,2,2],'slots 0..1 inherit father1 genome, slots 2..3 inherit father2 genome');
+ assert.deepEqual(delivered.map(sireGuidByte),[0x22,0x22,0x33,0x33],'each newborn\'s family tree records its own father');
+ assert.deepEqual(delivered.map(childBreed),['Persian','Persian','Siamese','Siamese'],'each newborn loads its own cross\'s breed');
+ assert.ok(delivered.every(child=>!childAdultText(child).includes('; reframed-sire')),'comment lines are stripped from every born child\'s LnZ');
+ assert.equal(f.h.stackDiagnostics().frames,0);
 });

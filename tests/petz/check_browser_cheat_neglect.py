@@ -138,7 +138,7 @@ def run(browser, origin, runtime):
             poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + n)
 
         def take_out(pet):
-            if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+            if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
             admit_native_case_pet(page, poll, pet['id']); ticks(40)
             assert pet['id'] in native(page, WHERE)['scene'], 'it came out of the Case and stayed'
 

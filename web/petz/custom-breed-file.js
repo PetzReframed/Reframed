@@ -197,12 +197,20 @@ function analyse(fileName,bytes){
  return{stem,species,animal,module,parent,petz4,own,strings,id:view.getInt32(68,true),flags:view.getInt32(72,true)};
 }
 
+const verifiedStoredBreeds=new WeakMap();
+const validDigest=value=>typeof value==='string'&&/^[0-9a-f]{64}$/.test(value);
+const subtleDigest=typeof globalThis.crypto?.subtle?.digest==='function'
+ ?async bytes=>Array.from(new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('')
+ :async bytes=>customBreedSha256(bytes);
+
 // What a player's breed file is, or a CustomBreedError saying why it cannot be used. Changes nothing.
-export function inspectCustomBreedFile(fileName,bytes){
- return describeBreed(bytes,analyse(fileName,bytes));
+export function inspectCustomBreedFile(fileName,bytes,verifiedSha256=null){
+ const found=analyse(fileName,bytes),description=describeBreed(bytes,found,validDigest(verifiedSha256)?verifiedSha256:null);
+ if(validDigest(verifiedSha256))verifiedStoredBreeds.set(bytes,{fileName,length:bytes.length,found,description});
+ return description;
 }
-function describeBreed(bytes,found){
- const {stem,species,animal,parent,own,strings}=found,sha256=customBreedSha256(bytes);
+function describeBreed(bytes,found,knownSha256=null){
+ const {stem,species,animal,parent,own,strings}=found,sha256=knownSha256??customBreedSha256(bytes);
  const fileName=stem+'.'+animal,moduleName=stem+'.'+species;
  if(sha256===parent.sha256)refuse('unchanged',parent.name);
  const breedName=strings.get(1001)??'',petName=strings.get(1000)??'',listedName=strings.get(1004)??breedName;
@@ -251,6 +259,27 @@ export function additiveBreedClash(description,others){
  return same?{code:'name-clash',detail:same.fileName}:customBreedClash(description,others);
 }
 
+// Pre-indexed shared Rez module resources across all 32 stock breed packets, reusable across a batch of custom breeds.
+export function createBreedStockIndex(stockPackets){
+ if(!Array.isArray(stockPackets))refuse('game','packets');
+ const bySha256=new Map(),sharedByContainer=new Map(),headsByContainer=new Map(),lnzInventories=new WeakMap();
+ for(const packet of stockPackets){
+  const primary=packet?.modules?.[0];
+  if(primary?.sha256&&!bySha256.has(primary.sha256))bySha256.set(primary.sha256,packet);
+  for(const index of [1,2]){
+   const row=packet?.modules?.[index];
+   if(!row?.container||!Array.isArray(row.resources))continue;
+   const head=headsByContainer.get(row.container);
+   if(head&&(head.size!==row.size||head.sha256!==row.sha256))refuse('game','shared module');
+   if(!head)headsByContainer.set(row.container,{container:row.container,size:row.size,sha256:row.sha256});
+   let map=sharedByContainer.get(row.container);
+   if(!map){map=new Map();sharedByContainer.set(row.container,map);}
+   for(const resource of row.resources){const key=keyOf(resource);if(!map.has(key))map.set(key,resource);}
+  }
+ }
+ return {bySha256,sharedByContainer,headsByContainer,lnzInventories};
+}
+
 // The startup packet for a breed file. stockPackets: the shipped breeds' packets (the game's payload.breeds).
 // No policy here: the shipped files themselves build their own packets through it (the test of this builder).
 export function buildBreedStartupPacket({fileName,bytes,stockPackets}){
@@ -265,21 +294,37 @@ export function prepareCustomBreedFile({fileName,bytes,stockPackets},others=[]){
  return {description,packet:startupPacket(bytes,stockPackets,found,description.sha256)};
 }
 
-function startupPacket(bytes,stockPackets,{stem,species,module,parent,own},sha256){
+// Startup batch preparation: reuses verified store inspection when bytes came directly from verified Local Files
+// storage, pre-indexes stockPackets once, and hashes resource slices concurrently through WebCrypto.
+export async function prepareCustomBreedFileAsync({fileName,bytes,stockPackets,stockIndex=null},others=[]){
+ const cached=verifiedStoredBreeds.get(bytes);
+ const reuse=cached&&cached.fileName===fileName&&cached.length===bytes.length;
+ const found=reuse?cached.found:analyse(fileName,bytes);
+ const description=reuse?cached.description:describeBreed(bytes,found,await subtleDigest(bytes));
+ const clash=customBreedClash(description,others);
+ if(clash)refuse(clash.code,clash.detail);
+ const index=stockIndex??createBreedStockIndex(stockPackets);
+ const resourcesToHash=[];
+ for(const resource of found.own.values())if(resource.type==='BMP'||resource.type==='LNZ')resourcesToHash.push(resource);
+ for(const resource of found.module.resources)if(carried(resource)&&resource.type!=='LNZ')resourcesToHash.push(resource);
+ const uniqueResources=[...new Set(resourcesToHash)];
+ const prehashed=new Map(await Promise.all(uniqueResources.map(async resource=>{
+  const data=bytes.slice(resource.offset,resource.offset+resource.size);
+  return [resource,{type:resource.type,name:resource.name,language:resource.language,offset:resource.offset,size:resource.size,sha256:await subtleDigest(data),encoded:data}];
+ })));
+ return {description,packet:startupPacket(bytes,stockPackets,found,description.sha256,index,prehashed)};
+}
+
+function startupPacket(bytes,stockPackets,{stem,species,module,parent,own},sha256,stockIndex=null,prehashed=null){
  const fileName=stem+'.'+species;
  const folder=species==='cat'?'Catz':'Dogz',containers=[`${folder}/${fileName}`,`${folder} 5 Rez.dll`,'Petz 5 Rez.dll'];
  if(!Array.isArray(stockPackets))refuse('game','packets');
- const parentPacket=stockPackets.find(packet=>packet?.modules?.[0]?.sha256===parent.sha256);if(!parentPacket)refuse('game',parent.name);
- // The shared modules' rows the game holds, by identity, from every shipped breed's packet.
- const shared=[null,new Map(),new Map()],heads=[null,null,null];
- for(const packet of stockPackets)for(const index of [1,2]){
-  const row=packet?.modules?.[index];if(row?.container!==containers[index]||!Array.isArray(row.resources))continue;
-  if(heads[index]&&(heads[index].size!==row.size||heads[index].sha256!==row.sha256))refuse('game','shared module');
-  heads[index]??={container:row.container,size:row.size,sha256:row.sha256};
-  for(const resource of row.resources){const key=keyOf(resource);if(!shared[index].has(key))shared[index].set(key,resource);}
- }
- if(!heads[1]||!heads[2]||parentPacket.modules[1].container!==containers[1])refuse('game','shared module');
- const encoded=new Map(),rowOf=resource=>{let row=encoded.get(resource);if(!row){const data=bytes.slice(resource.offset,resource.offset+resource.size);encoded.set(resource,row={type:resource.type,name:resource.name,language:resource.language,offset:resource.offset,size:resource.size,sha256:customBreedSha256(data),encoded:data});}return row;};
+ const index=stockIndex??createBreedStockIndex(stockPackets);
+ const parentPacket=index.bySha256.get(parent.sha256);if(!parentPacket)refuse('game',parent.name);
+ const shared=[null,index.sharedByContainer.get(containers[1]),index.sharedByContainer.get(containers[2])];
+ const heads=[null,index.headsByContainer.get(containers[1]),index.headsByContainer.get(containers[2])];
+ if(!heads[1]||!heads[2]||!shared[1]||!shared[2]||parentPacket.modules[1].container!==containers[1])refuse('game','shared module');
+ const encoded=prehashed?new Map(prehashed):new Map(),rowOf=resource=>{let row=encoded.get(resource);if(!row){const data=bytes.slice(resource.offset,resource.offset+resource.size);encoded.set(resource,row={type:resource.type,name:resource.name,language:resource.language,offset:resource.offset,size:resource.size,sha256:customBreedSha256(data),encoded:data});}return row;};
  const lnz=[...own.values()].filter(resource=>resource.type==='LNZ'),inventories=new Map(lnz.map(resource=>[resource,lnzInventory(resource,bytes)]));
  // The texture list of the first definition with [Ballz Info] (AssetStore.breed_definition).
  const main=lnz.map(resource=>lnzSections(bytes.subarray(resource.offset,resource.offset+resource.size))).find(sections=>sections.has('ballz info'));
@@ -289,15 +334,20 @@ function startupPacket(bytes,stockPackets,{stem,species,module,parent,own},sha25
  const add=(index,row)=>{const key=keyOf(row);if(present[index].has(key))return;present[index].add(key);rows[index].push(row);};
  // 1. The textures the list names, where each module has them (directory order; the shared modules' directories are sorted by name).
  for(const resource of own.values())if(resource.type==='BMP'&&names.has(resource.name.toUpperCase()))add(0,rowOf(resource));
- for(const index of [1,2])for(const key of [...shared[index].keys()].filter(key=>key.startsWith('BMP:')&&names.has(key.slice(4))).sort())add(index,shared[index].get(key));
+ for(const slot of [1,2])for(const key of [...shared[slot].keys()].filter(key=>key.startsWith('BMP:')&&names.has(key.slice(4))).sort())add(slot,shared[slot].get(key));
  // 2. Every definition of the file and what each names as its default or its young, breadth first.
  const pending=lnz.map(resource=>[0,resource.name.toUpperCase()]),adults=[],visited=new Set(),defaults=new Map();
- const lnzAt=(index,name)=>index===0?own.get('LNZ:'+name):shared[index].get('LNZ:'+name);
+ const lnzAt=(slot,name)=>slot===0?own.get('LNZ:'+name):shared[slot].get('LNZ:'+name);
  while(pending.length){
-  const [index,name]=pending.shift(),identity=index+':'+name;if(visited.has(identity))continue;visited.add(identity);
+  const [slot,name]=pending.shift(),identity=slot+':'+name;if(visited.has(identity))continue;visited.add(identity);
   let inventory;
-  if(index===0){const resource=own.get('LNZ:'+name);inventory=inventories.get(resource);if(inventory.adult)adults.push(resource.name);add(0,rowOf(resource));}
-  else{const row=shared[index].get('LNZ:'+name);try{const bytes=row.encoded;inventory=nativeLnzInventory(bytes instanceof Uint8Array?bytes:Uint8Array.from(atob(bytes),c=>c.charCodeAt(0)));}catch{refuse('game','shared definition');}add(index,row);}
+  if(slot===0){const resource=own.get('LNZ:'+name);inventory=inventories.get(resource);if(inventory.adult)adults.push(resource.name);add(0,rowOf(resource));}
+  else{
+   const row=shared[slot].get('LNZ:'+name);
+   inventory=index.lnzInventories.get(row);
+   if(!inventory){try{const data=row.encoded;inventory=nativeLnzInventory(data instanceof Uint8Array?data:Uint8Array.from(atob(data),c=>c.charCodeAt(0)));index.lnzInventories.set(row,inventory);}catch{refuse('game','shared definition');}}
+   add(slot,row);
+  }
   for(const [section,target]of inventory.references){
    const owner=[0,1,2].find(candidate=>lnzAt(candidate,target));if(owner===undefined)refuse('lnz-missing',target);
    pending.push([owner,target]);if(section==='[Default Linez File]')defaults.set(identity,owner+':'+target);

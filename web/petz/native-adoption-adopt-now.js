@@ -133,7 +133,8 @@ export function createNativeAdoptionAdoptNow(world){
      const ref=slot(j);if(!nil(ref.fieldc)&&kept[j])use('releaseNativeAdoptionSlotPet',pet=>releaseSlotPet(pet),ref.fieldc);
      if(!nil(ref.fieldc)){if(ref.field4!==ref)links.detach(ref);ref.fieldc=null;}
     }
-    use('setNativeAdoptionArea4ceb10',(manager,area)=>createNativeOberonInitialization(world).request(manager,area),global('global66a810'),Uint8Array.from([...'Family Room'].map(c=>c.charCodeAt(0)).concat(0)));
+    const destination=typeof world.getNativeAdoptionDestinationArea==='function'?world.getNativeAdoptionDestinationArea():'Family Room';
+    use('setNativeAdoptionArea4ceb10',(manager,area)=>createNativeOberonInitialization(world).request(manager,area),global('global66a810'),Uint8Array.from([...destination].map(c=>c.charCodeAt(0)).concat(0)));
     use('countNativeAdoptedPets47a460',receiver=>createNativeApplicationStartupOptions(world).countAdopted(receiver),call('getNativeShellGlobalStorage').global668a84);
    }
    heap.releaseStackStorage(raw);

@@ -56,7 +56,7 @@ export function petAppearance(bytes) {
  const inspection = inspectPetAppearance(bytes, { needs: 'report', allowPetz4: true, savedColors: true });
  const need = name => inspection.biorhythms.find(item => item.name === name).value;
  return { breedName: inspection.breedName, species: inspection.species, ageBand: inspection.ageBand,
-  ...previewDefinitions(inspection), furSeed: inspection.lnzVariationSeed, age: need('Age'), fatness: need('Fatness'),
+  ...previewDefinitions(inspection, { looseTextures: true }), furSeed: inspection.lnzVariationSeed, age: need('Age'), fatness: need('Fatness'),
   bodyFatness: savedBodyFatness(bytes, inspection) };
 }
 

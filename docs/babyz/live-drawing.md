@@ -72,7 +72,7 @@ A frame drawn alone is sorted at threshold 0 from ball order, as the first drawi
 
 ### The order's slots
 
-`XBallz` keeps the order in 645 slots at offset `0xbac4`, as many as its ball sizes ([compared with Petz 5](doll-models.md#compared-with-petz-5)), and the constructor and `XBallz::InitAddedBallz` (VA `0x4840b9`) set it to ball order. `ZOrder` sorts the base balls and the added balls up to the last active one, whose count `MorphAddedBallz` keeps at offset `0x12d4`. The shared ordering in [`renderer.js`](../../web/shared/renderer.js) takes at most 512 balls, Petz 5's count. The baby's 120 base and 18 added balls fit.
+`XBallz` keeps the order in 645 slots at offset `0xbac4`, as many as its ball sizes ([compared with Petz 5](doll-models.md#compared-with-petz-5)), and the constructor and `XBallz::InitAddedBallz` (VA `0x4840b9`) set it to ball order. `ZOrder` sorts the base balls and the added balls up to the last active one, whose count `MorphAddedBallz` keeps at offset `0x12d4`. The shared ordering in [`renderer.js`](../../web/shared/renderer.js) defaults to 512 balls for Petz 5 and accepts an explicit `maxBalls` capacity up to 645 (or the model's ball count) for Babyz models with large added hairstyles or wings.
 
 ### Added balls
 
@@ -678,7 +678,7 @@ their irises in that order. Live play and new portraits use these pairs
 when all four numbers identify distinct base balls. The second eye takes
 the left lid and lashes.
 
-When the two native appearance records agree and the player selects the saved look, [the house importer](../../web/babyz/save-layout.mjs) reads the [positions of the head and eyes](bugs/port/imported-face-placement.md), [visibility list](bugs/port/imported-omissions.md), [head movement limits](bugs/port/imported-head-movement.md), [scales and drawing switches](bugs/port/imported-body-scale.md), `[Linez]`, `[Eyelash Info]` and the [body size changes](#body-size) in `[Thin/Fat]`. [The renderer](../../web/babyz/live-models.mjs) checks ball numbers against the selected hairstyle before dressing the baby. If a section is unreadable, its stock counterpart stays in use. Switching appearances leaves the file intact.
+When the two native appearance records agree (or the saved age is `100`, where only the first record is active) and the player selects the saved look, [the house importer](../../web/babyz/save-layout.mjs) reads the [positions of the head and eyes](bugs/port/imported-face-placement.md), [visibility list](bugs/port/imported-omissions.md), [head movement limits](bugs/port/imported-head-movement.md), [scales and drawing switches](bugs/port/imported-body-scale.md), `[Add Ball]` up to 525 attachments (645 balls in all, replacing seeded hair after the 18 fixed `BABYMASTER` slots when edited), `[Polygons]` across base and added balls with edge colors, outline modes and textures, `[Paint Ballz]` including centered `(0, 0, 0)` unprojected markings, `[Linez]`, `[Eyelash Info]` and the [body size changes](#body-size) in `[Thin/Fat]`. When raw binary pose metadata is present on the house bundle, `[Move]` and `[Project Ball]` modify raw base-ball coordinates and expression layers directly without the five-row static preview limit ([hexed saves](bugs/port/hexed-baby-saves-and-custom-textures.md)). [The renderer](../../web/babyz/live-models.mjs) checks ball numbers against the selected hairstyle before dressing the baby. If a section is unreadable, its stock counterpart stays in use. Switching appearances leaves the file intact.
 
 `Linez::StreamOut` (`0x4ba42b`) writes two endpoints, fuzz, three colors, two widths, outline and draw order. `ParseALineSpec` (`0x4c1374`) translates the reserved palette indices and resolves outline −2 from the edge colors. Separate binary color changes apply afterward. The house accepts up to 645 lines with widths up to 200 percent. The [lash lists](#the-lashes) end at −1 or the end of their row. Lash color is a direct palette index. The house accepts up to 30 lashes, lengths up to 100 pixels and spacing from 0 through 100 percent.
 
@@ -871,6 +871,7 @@ Ordinary [game updates](autonomous-play.md#update-timing) request a 30 ms interv
 
 | Bug | Summary |
 | --- | --- |
+| [Hexed Babyz saves dropped edited appearances and lacked custom texture loading](bugs/port/hexed-baby-saves-and-custom-textures.md) | Load full-age edited appearance caches, up to 645 balls, textured and outlined added-ball polygons, centered paintballs and 16-bit or custom-tile BMP textures. |
 | [A hidden eye could stop play when a baby cried](bugs/port/hidden-eye-tears.md) | Tears, the Blue Brush and the Thermometer follow each eye’s position even if its ball cannot be clicked. |
 | [The baby missed a distant Red Toy Car](bugs/port/red-car-glance.md) | A quiet car can catch the baby's eye from twice as far away as a ball. |
 | [Imported babies lost their custom mouth](bugs/port/imported-mouth-polygons.md) | Solid saved faces follow the mouth in live play and portraits. |

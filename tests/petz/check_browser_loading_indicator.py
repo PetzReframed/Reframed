@@ -214,7 +214,7 @@ def phases(browser, origin, runtime):
                 page.wait_for_timeout(50)
             raise AssertionError('Timed out waiting for ' + expression)
         tick = lambda: page.evaluate(SNAPSHOT)['tick']
-        moved = travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room', browser.headed); wait_loading_cleared(page)
+        moved = travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room', browser.headed); wait_loading_cleared(page)
         draws = trace.stop() if trace else None
         blocked = draws_in_long_tasks(page, draws, traced_from - 1000) if trace else None
         building = [b for b in draws_in_long_tasks(page, draws, traced_from - 1000, 250) if b['text'] == 'Building Family Room…'] if trace else None

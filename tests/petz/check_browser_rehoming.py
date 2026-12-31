@@ -60,7 +60,7 @@ OUT = Path('local/rehoming')
 # null when the bootstrap failed (the status line is then an alert, reported as the error).
 SNAPSHOT = "()=>{const session=entryModule.applicationSession;if(!session){const status=document.getElementById('bootstrap-status');return{phase:null,tick:null,error:status?.getAttribute('role')==='alert'?'The page did not start: '+status.textContent:null};}const s=session.snapshot();return{phase:s.phase,tick:s.application?.tick??null,error:s.error?(s.error.stack??String(s.error)):null};}"
 ROSTER = "R=>{const w=R.owners.world,h=R.owners.heap;return Array.from({length:w.global66aa04},(_,i)=>{const b=h.bytes(w.global66aa00,i*0x430+2,256);return String.fromCharCode(...b.subarray(0,b.indexOf(0)));});}"
-REHOME = "R=>{const {world,windows}=R.owners,a=world.global66aacc,s=world.getShlGlobals(),r=world.nativeAdoptionRehome?.bounds(a.execution),c=windows.clientElement(s.field540),b=c.getBoundingClientRect();return r?{x:b.left+(r.field0+r.field8)/2*b.width/c.clientWidth,y:b.top+(r.field4+r.fieldc)/2*b.height/c.clientHeight,rect:[r.field0,r.field4,r.field8,r.fieldc],goTo:[a.execution.field3c90,a.execution.field3c94,a.execution.field3c98,a.execution.field3c9c],scale:b.width/c.clientWidth,left:b.left,top:b.top}:null;}"
+REHOME = "(R,C,G,kind)=>{const {world,windows}=R.owners,a=world.global66aacc,s=world.getShlGlobals(),rehome=world.nativeAdoptionRehome,r=rehome?.bounds(a.execution,kind),adopt=rehome?.bounds(a.execution,'adopt'),ret=rehome?.bounds(a.execution,'rehome'),c=windows.clientElement(s.field540),b=c.getBoundingClientRect();return r?{x:b.left+(r.field0+r.field8)/2*b.width/c.clientWidth,y:b.top+(r.field4+r.fieldc)/2*b.height/c.clientHeight,rect:[r.field0,r.field4,r.field8,r.fieldc],adopt:adopt&&[adopt.field0,adopt.field4,adopt.field8,adopt.fieldc],rehome:ret&&[ret.field0,ret.field4,ret.field8,ret.fieldc],row:[a.execution.field3c90,a.execution.field3c94,a.execution.field3c98,a.execution.field3c9c],scale:b.width/c.clientWidth,left:b.left,top:b.top}:null;}"
 FILES = "async()=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),s=await openBrowserNativePetStorage();try{return(await s.loadFiles()).map(f=>{let t='';for(const b of f.bytes)t+=String.fromCharCode(b);return{path:f.path,name:f.name,data:btoa(t)};});}finally{s.close();}}"
 VISITOR = "R=>{const w=R.owners.world,s=w.global66aacc?.execution;if(!s)return null;for(const i of[0,1]){const p=s['field'+(0x3ce4+i*16).toString(16)].fieldc;if(!p)continue;const e=p.execution,v=w.nativeAdoptionRehome?.isVisitor(p);if(v)return{slot:i,name:String.fromCharCode(...e.field3696.slice(0,e.field3696.indexOf(0))),preview:(e.field39a8&0x200)!==0,status:w.nativeAdoptionRehome.status()};}return{none:true,status:w.nativeAdoptionRehome?.status()??null};}"
 # The visitor, and the Adoption Center's Door (Sprite_Door, the Adoption sprite's +3d1c), in page coordinates.
@@ -221,27 +221,27 @@ def server_pets(origin):
         return json.load(response)['pets']
 
 
-# The pets whose bounds cover the middle of the rehoming button (native-adoption-rehome.js bounds), by name.
-OVER_REHOME = """async R=>{const {isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js');const {world,manager}=R.owners,r=world.nativeAdoptionRehome?.bounds(world.global66aacc.execution);if(!r)return[];const x=(r.field0+r.field8)>>1,y=(r.field4+r.fieldc)>>1;
+# The pets whose bounds cover the middle of one side of the split Rehome row (native-adoption-rehome.js bounds), by name.
+OVER_REHOME = """async(R,C,G,kind)=>{const {isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js');const {world,manager}=R.owners,r=world.nativeAdoptionRehome?.bounds(world.global66aacc.execution,kind);if(!r)return[];const x=(r.field0+r.field8)>>1,y=(r.field4+r.fieldc)>>1;
  return manager.actors.slice(0,manager.actorCount).filter(a=>{try{const e=a.execution;return isNativeBreedVtable(e.field0)&&e.field3b64===world.global66a820&&x>=e.field140&&x<e.field148&&y>=e.field144&&y<e.field14c;}catch{return false;}}).map(a=>{const t=a.execution.field3696;return String.fromCharCode(...t.slice(0,t.indexOf(0)))||'unnamed';});}"""
 
 
-def press_rehome(page, poll, tick, phone=False):
-    """Press the Adoption Center's rehoming button and return its point and the first panel's kind.
+def press_rehome(page, poll, tick, phone=False, kind='adopt'):
+    """Press one half ('adopt' or 'rehome') of the Adoption Center's split Rehome row and return its point and panel kind.
     A pet in front of the button (a stray, a visitor) takes the press, as it would a player's: only while a pet's
     bounds cover the button, before or right after the press, is the press repeated (eight times at most). A press
     that no pet could have taken must open the panel."""
     for attempt in range(8):
-        point = native(page, REHOME)
+        point = native(page, REHOME, kind)
         assert point, 'no rehoming button'
-        over = native(page, OVER_REHOME)
+        over = native(page, OVER_REHOME, kind)
         hold(page, poll, tick, point, phone)
-        over += [name for name in native(page, OVER_REHOME) if name not in over]
+        over += [name for name in native(page, OVER_REHOME, kind) if name not in over]
         try:
             page.locator('[data-rehoming] [role=dialog]').first.wait_for(timeout=5000 if over else 30000); break
         except PlaywrightTimeout:
-            over += [name for name in native(page, OVER_REHOME) if name not in over]
-            if attempt == 7 or not over: raise AssertionError({'rehoming': 'the press opened no panel', 'attempt': attempt, 'petsOverTheButton': over})
+            over += [name for name in native(page, OVER_REHOME, kind) if name not in over]
+            if attempt == 7 or not over: raise AssertionError({'rehoming': 'the press opened no panel', 'kind': kind, 'attempt': attempt, 'petsOverTheButton': over})
     return point, page.locator('[data-rehoming]').first.get_attribute('data-rehoming')
 
 
@@ -254,9 +254,8 @@ def return_button(page):
 
 
 def open_rehome(page, poll, tick, phone=False):
-    point, kind = press_rehome(page, poll, tick, phone)
-    if kind == 'looking': tap(page, return_button(page), phone)
-    else: assert kind == 'rehome', kind
+    point, kind = press_rehome(page, poll, tick, phone, 'rehome')
+    assert kind == 'rehome', kind
     page.locator('[data-rehoming=rehome] [role=dialog]').wait_for(timeout=30000)
     return point
 
@@ -544,7 +543,7 @@ def run(browser, runtime):
         a, a_errors, a_poll, a_tick = start(a_context, origin, runtime)
         a.screenshot(path=str(OUT / f'desktop-{runtime}-button.png'))
         geometry = native(a, REHOME); result['button'] = geometry
-        assert geometry['rect'][2] == geometry['goTo'][0] and geometry['rect'][0] + 30 == geometry['goTo'][0], geometry
+        assert geometry['adopt'][0] == geometry['row'][0] and geometry['adopt'][2] + 1 == geometry['rehome'][0] and geometry['rehome'][2] == geometry['row'][2], geometry
         # A pet out in a room cannot be returned (the Petz Profile's Return rule); Adopt Now puts
         # the pets that were out away, so the first pet is put away when the second is adopted.
         adopt(a, a_poll, a_tick, 'Calico', first, 'Owner Alpha')
@@ -780,7 +779,7 @@ def run(browser, runtime):
         assert 0xef02 not in [m[0] for m in menu] and menu[0][:2] == [0xef01, 'Random'], menu[:3]
         page.mouse.click(5, 5)
         poll("()=>document.querySelector('[data-native-popup=true]')===null")
-        _, kind = press_rehome(page, poll, tick); assert kind == 'rehome', ('only returning is offered', kind)
+        _, kind = press_rehome(page, poll, tick, kind='rehome'); assert kind == 'rehome', ('only returning is offered', kind)
         page.locator(f'[data-rehoming=rehome] [role=option]:has-text("{first}")').wait_for()
         assert page.locator('[data-rehoming-share]').count() == 0
         page.screenshot(path=str(OUT / f'desktop-{runtime}-off-dialog.png'))

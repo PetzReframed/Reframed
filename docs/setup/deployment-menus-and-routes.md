@@ -285,6 +285,7 @@ for inspecting a runtime-generated option.
 | Options > General Options: Language | `menu.options.general_options.language` | — |
 | Options > Keybind Options... | `menu.options.keybind_options` | `command.61206` |
 | Petz Photo dialog: Toyz, Transparent, Gallery | `photo.toys`, `photo.transparent`, `photo.gallery` | — |
+| Adoption Pledge dialog: Go to destination room drop-down | `adoption.destination` | Also respects `goto` and per-room `goto.*` keys. |
 | Options > General Options: FPS / TPS overlay switch | `menu.options.general_options.fps_overlay` | — |
 | Options > General Options > Gameplay > Widescreen playrooms | `menu.options.general_options.widescreen_playrooms` | — |
 | General Options > Backup reminders | `menu.options.general_options.backup_reminders` | Hiding this control also suppresses the reminder popup. |
@@ -604,7 +605,7 @@ address from a request: behind a proxy or CDN it is reached under an internal
 name and scheme, and a `Host` header is the caller's to choose. No request
 header is used for it.
 
-| `PETZ_PUBLIC_URL` | Entry pages (`/petz/`, `/games/`, `/oddballz/`) |
+| `PETZ_PUBLIC_URL` | Public pages (`/petz/`, `/games/`, `/oddballz/`, `/babyz/`, `/tools/petz-player/`, `/tools/image-maker/`, `/petz/diagnostics.html`) |
 | --- | --- |
 | unset or empty (default) | The page HTML as built, byte for byte: `og:image` is site-relative and there is no `og:url`. |
 | `https://petz.example.com` | `<meta property="og:url" content="https://petz.example.com<route>">` is added before `og:image`, and site-relative `og:image` and `twitter:image` values become full addresses under `https://petz.example.com`. |

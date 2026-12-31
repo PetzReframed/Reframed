@@ -51,7 +51,7 @@ def run(browser,origin,runtime,out):
    page.wait_for_timeout(100)
   return seen
  def editor():
-  current=native(page,AREA);press(page,g.poll,g.tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4)
+  current=native(page,AREA);press(page,g.poll,g.tick,'global66ab54', 0x3ca4)
   g.poll("()=>document.querySelector('[data-native-track-popup=true]')!==null");page.locator('[data-native-track-popup="true"] [role=menuitem]:text-is("Editor")').click()
   g.poll("()=>document.querySelector('[data-native-track-popup=true]')===null");arrive(page,g.poll,g.tick,'Editor')
   g.poll("()=>document.querySelector('[data-native-dialog-id=\"252\"]')!==null");return page.locator('[data-native-dialog-id="252"]')

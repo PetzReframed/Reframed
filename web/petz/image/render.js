@@ -8,7 +8,7 @@ import { browserPictureJxlUnpackTurns, loadBrowserPictureJxl } from "../../share
 import { nativeBunnyLooksPacket } from "../native-bunny-looks.js";
 import { restoredRoomInventory } from "../native-restored-room-inventory.js";
 import { verifyRestoredRoomBytes } from "../native-restored-room-set.js";
-import { createPreviewModels, looseLnzSections } from "../editor/preview-model.js";
+import { createPreviewModels, looseLnzSections, validateTextureBitmap } from "../editor/preview-model.js";
 import { previewDefinitions } from "../editor/saved-appearance.js";
 import { encodeLnzText } from "../editor/lnz-text.js";
 import { decodeRawFrameDirectory } from "../raw-frame-directory.js";
@@ -25,9 +25,10 @@ import { remapIndividualTexture } from "../individual-surface.js";
 import { NativeSurfaceLookups } from "../../shared/line-surface.js";
 import { NativeRandom } from "../../shared/native-random.js";
 import { blinkTrace, eyelidExpressionTargets, irisGazeOffset } from "../eyelids.js";
-import { playerHex } from "../player/hex.js";
+import { HexFileError, playerHex } from "../player/hex.js";
 import { pupilOffset } from "../player/look.js";
 import { createBabyzAdapter } from "./babyz-actors.js";
+import { animationClipLabel } from "./clip-names.js";
 import { createOddballzAdapter } from "./oddballz-actors.js";
 import { createPetzCatalogAdapter } from "./petz-catalog.js";
 import {
@@ -39,6 +40,7 @@ import {
   parseLoadInfo1003,
 } from "./clothes.js";
 import {
+  PALETTE_FILE_LIMITS,
   applyPartPalettesToShadedModel,
   applyPetzPaintToAppearance,
   inspectPetzPaintConfig,
@@ -58,11 +60,25 @@ import {
   buildFrameSchedule,
   parseHeadShot,
   standingLoopClips,
+  wrapTurn,
 } from "./presets.js";
+import {
+  normalizeConnectedToySpec,
+  petz3dToyGrabSpec,
+  petzAnchorBallForSocket,
+  resolveAutoToySocket,
+  transformConnectedToySprite,
+} from "./toy-attachments.js";
 
 const SHADOW_RGB = [0x24, 0x33, 0x1f];
 const SHADOW_ALPHA = 0x30;
 const FRAME_PADDING = 4;
+const MAX_TEXTURE_BYTES = 4 * 1024 * 1024;
+
+function normalizeTextureStem(fileName) {
+  const leaf = String(fileName ?? "").trim().split(/[\\/]/).pop() ?? "";
+  return leaf.replace(/\.bmp$/i, "").trim().toUpperCase();
+}
 
 export function parseHexColor(hex) {
   if (typeof hex !== "string" || !/^#[0-9a-f]{6}$/i.test(hex)) {
@@ -72,7 +88,17 @@ export function parseHexColor(hex) {
   return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
 }
 
-// Decode an uncompressed 8-bit indexed or 24-bit BGR Windows BMP/DIB to RGBA.
+function bmpBitfieldChannel(mask) {
+  mask >>>= 0;
+  if (!mask) return () => 0;
+  let shift = 0;
+  while (((mask >>> shift) & 1) === 0) shift++;
+  const max = (mask >>> shift) >>> 0;
+  if (max !== 0xffffffff && ((max + 1) & max) !== 0) return null;
+  return pixel => Math.round(((((pixel >>> 0) & mask) >>> shift) * 255) / max);
+}
+
+// Decode an uncompressed or BI_BITFIELDS 1/4/8/16/24/32-bit Windows BMP/DIB to RGBA.
 export function decodeBmpRgba(bytes) {
   if (!(bytes instanceof Uint8Array) || bytes.length < 40) {
     throw Error("Bitmap header is truncated.");
@@ -89,21 +115,41 @@ export function decodeBmpRgba(bytes) {
   const bits = view.getUint16(base + 14, true);
   const compression = view.getUint32(base + 16, true);
   const used = view.getUint32(base + 32, true);
-  if (headerSize < 40 || planes !== 1 || compression !== 0 || (bits !== 8 && bits !== 24) ||
-      width < 1 || width > 2048 || height < 1 || height > 2048) {
+  const indexed = (bits === 1 || bits === 4 || bits === 8) && compression === 0;
+  const direct = ((bits === 16 || bits === 24 || bits === 32) && compression === 0) ||
+    ((bits === 16 || bits === 32) && compression === 3);
+  if (headerSize < 40 || bytes.length < base + headerSize || planes !== 1 || (!indexed && !direct) ||
+      width < 1 || width > GIF_LIMITS.maxSide || height < 1 || height > GIF_LIMITS.maxSide ||
+      width * height > GIF_LIMITS.maxOutputPixels) {
     throw Error("Unsupported bitmap format.");
   }
-  const paletteCount = bits === 8 ? (used || 256) : 0;
-  if (paletteCount > 256) throw Error("Unsupported bitmap palette.");
+  let rChannel = null, gChannel = null, bChannel = null;
+  if (direct && (bits === 16 || compression === 3)) {
+    if (compression === 3 && bytes.length < base + 52) throw Error("Bitmap header is truncated.");
+    const rMask = compression === 3 ? view.getUint32(base + 40, true) : 0x7c00;
+    const gMask = compression === 3 ? view.getUint32(base + 44, true) : 0x03e0;
+    const bMask = compression === 3 ? view.getUint32(base + 48, true) : 0x001f;
+    rChannel = bmpBitfieldChannel(rMask);
+    gChannel = bmpBitfieldChannel(gMask);
+    bChannel = bmpBitfieldChannel(bMask);
+    if (!rChannel || !gChannel || !bChannel || (!rMask && !gMask && !bMask)) {
+      throw Error("Unsupported bitmap format.");
+    }
+  }
+  const paletteCount = indexed ? (used || (1 << bits)) : 0;
+  if (indexed && (paletteCount < 1 || paletteCount > 256)) throw Error("Unsupported bitmap palette.");
   const paletteOffset = base + headerSize;
-  const minDataOffset = paletteOffset + paletteCount * 4;
+  const minDataOffset = compression === 3
+    ? base + Math.max(headerSize, 52)
+    : paletteOffset + paletteCount * 4;
   const dataOffset = hasFileHeader ? view.getUint32(10, true) : minDataOffset;
   const stride = ((width * bits + 31) >>> 5) * 4;
-  if (dataOffset < minDataOffset || dataOffset + stride * height > bytes.length) {
+  if (paletteOffset + paletteCount * 4 > bytes.length ||
+      dataOffset < minDataOffset || dataOffset + stride * height > bytes.length) {
     throw Error("Bitmap pixel data is truncated.");
   }
   const rgba = new Uint8ClampedArray(width * height * 4);
-  if (bits === 8) {
+  if (indexed) {
     const palR = new Uint8Array(paletteCount);
     const palG = new Uint8Array(paletteCount);
     const palB = new Uint8Array(paletteCount);
@@ -118,7 +164,11 @@ export function decodeBmpRgba(bytes) {
       const srcRow = dataOffset + srcY * stride;
       let dst = y * width * 4;
       for (let x = 0; x < width; x++, dst += 4) {
-        const idx = bytes[srcRow + x];
+        const idx = bits === 8
+          ? bytes[srcRow + x]
+          : bits === 4
+            ? ((x & 1) === 0 ? (bytes[srcRow + (x >>> 1)] >>> 4) & 0x0f : bytes[srcRow + (x >>> 1)] & 0x0f)
+            : (bytes[srcRow + (x >>> 3)] >>> (7 - (x & 7))) & 1;
         if (idx >= paletteCount) throw Error("Bitmap pixel exceeds palette.");
         rgba[dst] = palR[idx];
         rgba[dst + 1] = palG[idx];
@@ -126,7 +176,7 @@ export function decodeBmpRgba(bytes) {
         rgba[dst + 3] = 255;
       }
     }
-  } else {
+  } else if (bits === 24) {
     for (let y = 0; y < height; y++) {
       const srcY = rawHeight > 0 ? height - 1 - y : y;
       let src = dataOffset + srcY * stride;
@@ -135,6 +185,44 @@ export function decodeBmpRgba(bytes) {
         rgba[dst] = bytes[src + 2];
         rgba[dst + 1] = bytes[src + 1];
         rgba[dst + 2] = bytes[src];
+        rgba[dst + 3] = 255;
+      }
+    }
+  } else if (bits === 32 && compression === 0) {
+    for (let y = 0; y < height; y++) {
+      const srcY = rawHeight > 0 ? height - 1 - y : y;
+      let src = dataOffset + srcY * stride;
+      let dst = y * width * 4;
+      for (let x = 0; x < width; x++, src += 4, dst += 4) {
+        rgba[dst] = bytes[src + 2];
+        rgba[dst + 1] = bytes[src + 1];
+        rgba[dst + 2] = bytes[src];
+        rgba[dst + 3] = 255;
+      }
+    }
+  } else if (bits === 16) {
+    for (let y = 0; y < height; y++) {
+      const srcY = rawHeight > 0 ? height - 1 - y : y;
+      let src = dataOffset + srcY * stride;
+      let dst = y * width * 4;
+      for (let x = 0; x < width; x++, src += 2, dst += 4) {
+        const word = view.getUint16(src, true);
+        rgba[dst] = rChannel(word);
+        rgba[dst + 1] = gChannel(word);
+        rgba[dst + 2] = bChannel(word);
+        rgba[dst + 3] = 255;
+      }
+    }
+  } else {
+    for (let y = 0; y < height; y++) {
+      const srcY = rawHeight > 0 ? height - 1 - y : y;
+      let src = dataOffset + srcY * stride;
+      let dst = y * width * 4;
+      for (let x = 0; x < width; x++, src += 4, dst += 4) {
+        const dword = view.getUint32(src, true);
+        rgba[dst] = rChannel(dword);
+        rgba[dst + 1] = gChannel(dword);
+        rgba[dst + 2] = bChannel(dword);
         rgba[dst + 3] = 255;
       }
     }
@@ -375,6 +463,7 @@ export function renderPreparedClip({
   furSeed = 1,
   texturedIrises = false,
   enableTransparency = false,
+  connectedToyProvider = null,
   options = {},
 }) {
   const {
@@ -516,10 +605,31 @@ export function renderPreparedClip({
     body.frames = prepareNativeLiveCoordinateTransform(body, { pointScale: scaleForTurn, actorRotations });
     body.actorRotationFrames = actorRotations;
 
-    const bounds = poseBounds(body);
-    if (!Number.isFinite(bounds.left + bounds.right + bounds.top + bounds.bottom)) {
+    const petBounds = poseBounds(body);
+    if (!Number.isFinite(petBounds.left + petBounds.right + petBounds.top + petBounds.bottom)) {
       throw Error("This animation frame has no visible balls.");
     }
+
+    const conn = typeof connectedToyProvider === "function"
+      ? connectedToyProvider({
+        step,
+        stepIndex: index,
+        totalSteps: schedule.steps.length,
+        body,
+        petBounds,
+        headRotation,
+        baseTilt,
+      })
+      : null;
+
+    const bounds = conn
+      ? {
+        left: Math.min(petBounds.left, conn.drawX),
+        right: Math.max(petBounds.right, conn.drawX + conn.layer.width),
+        top: Math.min(petBounds.top, conn.drawY),
+        bottom: Math.max(petBounds.bottom, conn.drawY + conn.layer.height),
+      }
+      : petBounds;
     if (bounds.right - bounds.left > maxSide || bounds.bottom - bounds.top > maxSide) {
       throw Object.assign(RangeError(`The pet exceeds the ${maxSide} × ${maxSide} pixel drawing limit.`), { code: "limits" });
     }
@@ -546,9 +656,13 @@ export function renderPreparedClip({
     }
 
     const eyelids = eyelidFrames ? eyelidFrames[index] : baseEyes;
+    const shadowBounds = conn && (conn.socket === "ride" || conn.socket === "floor-front") ? bounds : petBounds;
     const drawOnce = margin => {
       const canvasW = Math.ceil(bounds.right - bounds.left) + margin * 2;
       const canvasH = Math.ceil(bounds.bottom - bounds.top) + margin * 2;
+      if (canvasW * canvasH > pixelBudget) {
+        throw Object.assign(RangeError("This pet draws too many pixels in one frame."), { code: "limits" });
+      }
       const tx = margin - bounds.left;
       const ty = margin - bounds.top;
       const buffer = new GifPixels(canvasW, canvasH, pixelBudget);
@@ -578,8 +692,22 @@ export function renderPreparedClip({
           shadow: false,
           clear: false,
           surface: layer => layer,
-          x: tx + (bounds.originLeft + bounds.originRight) / 2,
-          y: ty + bounds.originBottom,
+          x: tx + (petBounds.originLeft + petBounds.originRight) / 2,
+          y: ty + petBounds.originBottom,
+          ...(conn
+            ? (conn.beforeBalls
+              ? {
+                beforeBalls: ctx => {
+                  ctx.drawImage(conn.layer, conn.drawX, conn.drawY, conn.layer.width, conn.layer.height);
+                },
+              }
+              : {
+                attachedBalls: new Set([conn.anchorBall]),
+                onAttachment: ctx => {
+                  ctx.drawImage(conn.layer, conn.drawX, conn.drawY, conn.layer.width, conn.layer.height);
+                },
+              })
+            : {}),
         });
       } finally {
         renderer.dispose();
@@ -587,16 +715,16 @@ export function renderPreparedClip({
       const box = opaqueBounds(buffer.data, canvasW, canvasH);
       if (!box) throw Error("This animation frame drew no pixels.");
       const clipped = box.left === 0 || box.top === 0 || box.right === canvasW || box.bottom === canvasH;
-      if (clipped && margin < 256) return drawOnce(256);
+      if (clipped && margin < 512) return drawOnce(margin < 256 ? 256 : 512);
       return {
         width: box.right - box.left,
         height: box.bottom - box.top,
         rgba: cropRgba(buffer.data, canvasW, box),
         origin: { x: Math.round(box.left - tx), y: Math.round(box.top - ty) },
         shadow: {
-          cx: (bounds.left + bounds.right) / 2,
-          cy: bounds.bottom - 2,
-          rx: Math.max(24, (bounds.right - bounds.left) * 0.42),
+          cx: (shadowBounds.left + shadowBounds.right) / 2,
+          cy: shadowBounds.bottom - 2,
+          rx: Math.max(24, (shadowBounds.right - shadowBounds.left) * 0.42),
           ry: 9,
         },
       };
@@ -659,6 +787,12 @@ export function createImageWorkspace({ fetch } = {}) {
   const palettesById = new Map();
   const paletteIdByLowerName = new Map();
   let nextCustomPaletteId = 1;
+  const uploadedTexturesByStem = new Map();
+  const localTexturesByStem = new Map();
+  let customTextureVersion = 0;
+  const connectedPetzToys = new Map();
+  const customConnectedToys = new Map();
+  let nextCustomConnectedToyId = 1;
   let petzCatalog = null;
   let oddballz = null;
   let babyz = null;
@@ -818,9 +952,11 @@ export function createImageWorkspace({ fetch } = {}) {
       bgra: parsed.bgra,
       hex: parsed.hex,
       rgb768: parsed.rgb768,
+      oddballzRgb: parsed.oddballzRgb,
       rgbTable: paletteHexToRgbTable(parsed.hex),
       previewStops: parsed.previewStops,
       petzBands: parsed.petzBands,
+      oddballzRamps: parsed.oddballzRamps,
     };
     palettesById.set(id, entry);
     return {
@@ -829,6 +965,7 @@ export function createImageWorkspace({ fetch } = {}) {
       source: entry.source,
       previewStops: [...entry.previewStops],
       petzBands: entry.petzBands,
+      oddballzRamps: entry.oddballzRamps,
     };
   }
 
@@ -839,6 +976,7 @@ export function createImageWorkspace({ fetch } = {}) {
       source: entry.source,
       previewStops: [...entry.previewStops],
       petzBands: entry.petzBands,
+      oddballzRamps: entry.oddballzRamps,
     }));
   }
 
@@ -849,45 +987,272 @@ export function createImageWorkspace({ fetch } = {}) {
     return byName ? (palettesById.get(byName) ?? null) : null;
   }
 
-  async function enrichToyRenderOptions(options = {}) {
-    const itemPal = options?.itemPalette;
-    if (!itemPal || typeof itemPal !== "object") return options;
-    const baseRecord = resolvePaletteRecord(itemPal.palette);
-    const addKey = itemPal.addballz === undefined ? ":same" : String(itemPal.addballz);
-    let addballzPaletteHex;
-    if (addKey !== ":same") {
-      if (addKey === "") {
-        addballzPaletteHex = baseRecord ? await ensurePalette() : undefined;
-      } else {
-        const addRecord = resolvePaletteRecord(addKey);
-        if (addRecord) addballzPaletteHex = addRecord.hex;
+  function resolveCustomTexture(stemOrName, excludedStems = null) {
+    const stem = normalizeTextureStem(stemOrName);
+    if (!stem) return null;
+    if (!excludedStems?.has(stem) && uploadedTexturesByStem.has(stem)) {
+      return uploadedTexturesByStem.get(stem);
+    }
+    if (localTexturesByStem.has(stem)) {
+      return localTexturesByStem.get(stem);
+    }
+    return null;
+  }
+
+  function addCustomTexture(bytes, fileName, { source = "upload" } = {}) {
+    const leaf = (String(fileName ?? "").trim().split(/[\\/]/).pop() ?? "").trim();
+    if (!/\.bmp$/i.test(leaf)) {
+      throw new HexFileError("Choose .bmp files for textures.");
+    }
+    if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > MAX_TEXTURE_BYTES) {
+      throw new HexFileError(
+        `Couldn’t read ${leaf}. Use an uncompressed Windows BMP up to 1024 × 1024 pixels.`,
+      );
+    }
+    try {
+      validateTextureBitmap(bytes);
+    } catch {
+      throw new HexFileError(
+        `Couldn’t read ${leaf}. Use an uncompressed Windows BMP up to 1024 × 1024 pixels.`,
+      );
+    }
+    const stem = normalizeTextureStem(leaf);
+    if (!stem) throw new HexFileError("Choose a named .bmp file for textures.");
+    const target = source === "localFiles" ? localTexturesByStem : uploadedTexturesByStem;
+    const entry = { stem, name: leaf, source, bytes };
+    target.set(stem, entry);
+    customTextureVersion++;
+    return { stem, name: entry.name, source: entry.source };
+  }
+
+  function removeCustomTexture(stemOrName, { source = "upload" } = {}) {
+    const stem = normalizeTextureStem(stemOrName);
+    if (!stem) return false;
+    let removed = false;
+    if (!source || source === "upload") {
+      removed = uploadedTexturesByStem.delete(stem) || removed;
+    }
+    if (!source || source === "localFiles") {
+      removed = localTexturesByStem.delete(stem) || removed;
+    }
+    if (removed) customTextureVersion++;
+    return removed;
+  }
+
+  function clearCustomTextures({ source = "upload" } = {}) {
+    let changed = false;
+    if (!source || source === "upload") {
+      if (uploadedTexturesByStem.size) {
+        uploadedTexturesByStem.clear();
+        changed = true;
       }
     }
-    if (!baseRecord && addballzPaletteHex === undefined) return options;
-    return {
-      ...options,
-      ...(baseRecord
-        ? {
-          itemPaletteId: baseRecord.id,
-          itemPaletteHex: baseRecord.hex,
-          itemPaletteRgb: baseRecord.rgb768,
-          itemPaletteRgbTable: baseRecord.rgbTable,
+    if (!source || source === "localFiles") {
+      if (localTexturesByStem.size) {
+        localTexturesByStem.clear();
+        changed = true;
+      }
+    }
+    if (changed) customTextureVersion++;
+    return changed;
+  }
+
+  function listCustomTextures() {
+    const out = [];
+    for (const entry of uploadedTexturesByStem.values()) {
+      out.push({ stem: entry.stem, name: entry.name, source: entry.source });
+    }
+    for (const entry of localTexturesByStem.values()) {
+      if (!uploadedTexturesByStem.has(entry.stem)) {
+        out.push({ stem: entry.stem, name: entry.name, source: entry.source });
+      }
+    }
+    out.sort((a, b) => a.name.localeCompare(b.name, "en"));
+    return out;
+  }
+
+  async function resolveNonPetzHexOptions(rawHexOptions = null) {
+    if (!rawHexOptions || typeof rawHexOptions !== "object") return null;
+    let paletteHex = Array.isArray(rawHexOptions.paletteHex) && rawHexOptions.paletteHex.length >= 256
+      ? rawHexOptions.paletteHex
+      : null;
+    let paletteRgb = rawHexOptions.paletteRgb instanceof Uint8Array && rawHexOptions.paletteRgb.length >= 768
+      ? rawHexOptions.paletteRgb
+      : null;
+
+    if (!paletteHex && !paletteRgb && rawHexOptions.palette) {
+      const pal = rawHexOptions.palette;
+      let bytes;
+      let palName = "palette.bmp";
+      if (pal instanceof Uint8Array) {
+        bytes = pal;
+      } else if (pal && typeof pal.arrayBuffer === "function") {
+        palName = pal.name || palName;
+        if (!pal.size || pal.size > PALETTE_FILE_LIMITS.fileBytes) {
+          throw new HexFileError("Choose an 8-bit 256-color BMP palette no larger than 8 MB.");
         }
-        : {}),
-      addballzPaletteKey: addKey,
-      ...(addballzPaletteHex !== undefined ? { addballzPaletteHex } : {}),
+        bytes = new Uint8Array(await pal.arrayBuffer());
+      }
+      if (bytes) {
+        try {
+          const parsed = parsePaletteBmpFile(bytes, palName);
+          paletteHex = parsed.hex;
+          paletteRgb = parsed.oddballzRgb;
+        } catch (error) {
+          throw new HexFileError(error?.message || "Couldn’t open this palette file. Use a 256-color .bmp palette.");
+        }
+      }
+    }
+
+    const textures = new Map();
+    const rawTextures = rawHexOptions.textures;
+    if (rawTextures instanceof Map) {
+      for (const [key, bytes] of rawTextures) {
+        const stem = normalizeTextureStem(key);
+        if (stem && bytes instanceof Uint8Array) textures.set(stem, bytes);
+      }
+    } else if (Array.isArray(rawTextures)) {
+      for (const item of rawTextures) {
+        if (!item) continue;
+        let bytes = null;
+        let name = "";
+        if (item.bytes instanceof Uint8Array) {
+          bytes = item.bytes;
+          name = item.name || item.fileName || "";
+        } else if (typeof item.arrayBuffer === "function") {
+          name = item.name || "";
+          if (!/\.bmp$/i.test(name)) {
+            throw new HexFileError("Choose .bmp files for textures.");
+          }
+          if (!item.size || item.size > MAX_TEXTURE_BYTES) {
+            throw new HexFileError(
+              `Couldn’t read ${name}. Use an uncompressed Windows BMP up to 1024 × 1024 pixels.`,
+            );
+          }
+          bytes = new Uint8Array(await item.arrayBuffer());
+        }
+        if (!bytes) continue;
+        try {
+          validateTextureBitmap(bytes);
+        } catch {
+          throw new HexFileError(
+            `Couldn’t read ${name || "texture.bmp"}. Use an uncompressed Windows BMP up to 1024 × 1024 pixels.`,
+          );
+        }
+        const stem = normalizeTextureStem(name);
+        if (stem) textures.set(stem, bytes);
+      }
+    }
+
+    const excludedStems = new Set(
+      (rawHexOptions.excludedTextures ?? rawHexOptions.excludedStems ?? [])
+        .map(normalizeTextureStem)
+        .filter(Boolean),
+    );
+    return {
+      ...(paletteHex ? { paletteHex } : {}),
+      ...(paletteRgb ? { paletteRgb } : {}),
+      textures,
+      excludedStems,
     };
   }
 
-  function wrapToyPaletteSession(session) {
-    if (!session || session.kind !== "toy" || session._paletteWrapped) return session;
+  async function enrichSessionRenderOptions(session, options = {}) {
+    let next = options;
+    const isOddballz = session?.game === "oddballz";
+    const itemPal = options?.itemPalette;
+    if (itemPal && typeof itemPal === "object") {
+      const baseRecord = resolvePaletteRecord(itemPal.palette);
+      const addKey = itemPal.addballz === undefined ? ":same" : String(itemPal.addballz);
+      let addballzPaletteHex;
+      if (addKey !== ":same") {
+        if (addKey === "") {
+          addballzPaletteHex = baseRecord ? await ensurePalette() : undefined;
+        } else {
+          const addRecord = resolvePaletteRecord(addKey);
+          if (addRecord) addballzPaletteHex = addRecord.hex;
+        }
+      }
+      if (baseRecord || addballzPaletteHex !== undefined) {
+        next = {
+          ...next,
+          ...(baseRecord
+            ? {
+              itemPaletteId: baseRecord.id,
+              itemPaletteHex: baseRecord.hex,
+              itemPaletteRgb: isOddballz ? baseRecord.oddballzRgb : baseRecord.rgb768,
+              itemPaletteRgbTable: baseRecord.rgbTable,
+            }
+            : {}),
+          addballzPaletteKey: addKey,
+          ...(addballzPaletteHex !== undefined ? { addballzPaletteHex } : {}),
+        };
+      }
+    }
+    if (typeof options?.coatPalette === "string" && options.coatPalette) {
+      const coatRecord = resolvePaletteRecord(options.coatPalette);
+      if (coatRecord) {
+        next = {
+          ...next,
+          coatPaletteHex: coatRecord.hex,
+          coatPaletteRgb: isOddballz ? coatRecord.oddballzRgb : coatRecord.rgb768,
+        };
+      }
+    }
+    if (session?.game === "babyz" && options?.clothPalettes && typeof options.clothPalettes === "object") {
+      const resolvedClothPalettes = Object.create(null);
+      let hasAnyClothPal = false;
+      for (const [cid, row] of Object.entries(options.clothPalettes)) {
+        if (!row || typeof row !== "object") continue;
+        const baseRec = resolvePaletteRecord(row.palette);
+        const addKey = row.addballz === undefined ? ":same" : String(row.addballz);
+        let addballzHex;
+        if (addKey !== ":same") {
+          if (addKey === "") {
+            addballzHex = baseRec ? null : undefined;
+          } else {
+            const addRec = resolvePaletteRecord(addKey);
+            if (addRec) addballzHex = addRec.hex;
+          }
+        }
+        if (baseRec || addballzHex !== undefined) {
+          resolvedClothPalettes[cid] = {
+            paletteId: baseRec?.id ?? "",
+            paletteHex: baseRec?.hex ?? null,
+            addballzKey: addKey,
+            addballzHex,
+          };
+          hasAnyClothPal = true;
+        }
+      }
+      if (hasAnyClothPal) {
+        next = { ...next, resolvedClothPalettes };
+      }
+    }
+    if (options?.connectedToy && typeof options.connectedToy === "object" && options.connectedToy.palette) {
+      const connPal = resolvePaletteRecord(options.connectedToy.palette);
+      if (connPal) {
+        next = {
+          ...next,
+          connectedToyPaletteId: connPal.id,
+          connectedToyPaletteHex: connPal.hex,
+          connectedToyPaletteRgb: isOddballz ? connPal.oddballzRgb : connPal.rgb768,
+        };
+      }
+    }
+    return next;
+  }
+
+  function wrapSessionPalettes(session) {
+    if (!session || session._paletteWrapped) return session;
+    if (!session.supportsItemPalette && session.game !== "oddballz" && session.game !== "babyz") return session;
     const rawRender = session.render.bind(session);
-    session.render = async (options = {}) => rawRender(await enrichToyRenderOptions(options));
+    session.render = async (options = {}) => rawRender(await enrichSessionRenderOptions(session, options));
     session._paletteWrapped = true;
     return session;
   }
 
-  function addCustomCloth(bytes, filename) {
+  function addCustomPetzCloth(bytes, filename) {
     const inspected = inspectUploadedCloth(bytes, filename);
     const id = `custom:${nextCustomClothId++}`;
     customGarments.set(id, {
@@ -906,6 +1271,33 @@ export function createImageWorkspace({ fetch } = {}) {
       hostOnly: false,
       custom: true,
     };
+  }
+
+  function addCustomCloth(bytes, filename, preferredGame = "petz") {
+    if (preferredGame === "babyz") {
+      try {
+        const item = ensureBabyz().addCustomCloth(bytes, filename);
+        return { ...item, game: "babyz" };
+      } catch (babyzError) {
+        try {
+          const item = addCustomPetzCloth(bytes, filename);
+          return { ...item, game: "petz" };
+        } catch {
+          throw babyzError;
+        }
+      }
+    }
+    const item = addCustomPetzCloth(bytes, filename);
+    if (item.slots.length === 1 && item.slots[0] === 18) {
+      try {
+        const babyzItem = ensureBabyz().addCustomCloth(bytes, filename);
+        customGarments.delete(item.id);
+        return { ...babyzItem, game: "babyz" };
+      } catch {
+        // Keep Petz custom cloth entry if not a Babyz garment.
+      }
+    }
+    return { ...item, game: "petz" };
   }
 
   async function ensureCommonClothBitmaps() {
@@ -959,8 +1351,12 @@ export function createImageWorkspace({ fetch } = {}) {
     return resolved;
   }
 
-  const resolveGarmentBitmap = (garment, upperName) =>
-    garment.bitmaps?.get(upperName) ?? commonClothBitmaps?.get(upperName) ?? null;
+  const resolveGarmentBitmap = (garment, upperName, petPictures = null, excludedStems = null) =>
+    garment.bitmaps?.get(upperName) ??
+    petPictures?.get(upperName) ??
+    resolveCustomTexture(upperName, excludedStems)?.bytes ??
+    commonClothBitmaps?.get(upperName) ??
+    null;
 
   async function ensureSpeciesLibrary(species, packet) {
     if (speciesLibraries.has(species)) return speciesLibraries.get(species);
@@ -976,11 +1372,15 @@ export function createImageWorkspace({ fetch } = {}) {
     const libraryMap = new Map(library.map(row => [row.type.toUpperCase() + ":" + row.name.toUpperCase(), row.encoded]));
     const directory = decodeRawFrameDirectory(libraryMap.get("BHD:" + kind));
     const clips = directory.groups
-      .map((offsets, clip) => ({
-        clip,
-        frames: offsets.length,
-        first: clip === 0 ? 0 : (directory.groupEnds?.[clip - 1] ?? 0),
-      }))
+      .map((offsets, clip) => {
+        const label = animationClipLabel("petz", kind, clip);
+        return {
+          clip,
+          frames: offsets.length,
+          first: clip === 0 ? 0 : (directory.groupEnds?.[clip - 1] ?? 0),
+          ...(label ? { label } : {}),
+        };
+      })
       .filter(row => row.frames > 0 && libraryMap.has("BDT:" + kind + row.clip));
     const entry = { kind, libraryMap, directory, clips, standingCache: null };
     speciesLibraries.set(species, entry);
@@ -989,8 +1389,17 @@ export function createImageWorkspace({ fetch } = {}) {
 
   async function addPet(petId, appearance, hexOptions, onLoading = () => {}) {
     const { species, age, fatness } = appearance;
+    const excludedStems = new Set(
+      (hexOptions?.excludedTextures ?? []).map(normalizeTextureStem).filter(Boolean),
+    );
     const hex = await playerHex(appearance, hexOptions ?? {});
     const { names, pictures, custom, notices, paletteOverride, texturedIrises, enableTransparency } = hex;
+    for (const name of names) {
+      if (!pictures.has(name)) {
+        const shared = resolveCustomTexture(name, excludedStems);
+        if (shared) pictures.set(name, shared.bytes);
+      }
+    }
     const { payload: data } = await ensureBundle();
     const breeds = data.breeds.filter(packet => packet.species === species);
     const matches = name => name && breeds.find(packet =>
@@ -1007,6 +1416,12 @@ export function createImageWorkspace({ fetch } = {}) {
         if (names.has(name) && !pictures.has(name) && !stock.has(name)) stock.set(name, row);
       }
     };
+    const needsMoreStock = () => {
+      for (const name of names) {
+        if (!pictures.has(name) && !stock.has(name)) return true;
+      }
+      return false;
+    };
     for (const [index, module] of packet.modules.entries()) {
       if (!index && custom) continue;
       const sources = index ? [module, ...data.breeds.map(other => other.modules[index])
@@ -1014,13 +1429,21 @@ export function createImageWorkspace({ fetch } = {}) {
       for (const source of sources) collectStock(source);
     }
     collectStock(data.clothes?.[0]?.modules[1]);
-    if (stock.size < names.size) {
+    if (needsMoreStock()) {
       collectStock(data.bunnyLooks);
       for (const other of data.breeds) {
         for (const module of other.modules) collectStock(module);
         if (other.restored) collectStock({ resources: other.restored });
         if (other.port) collectStock({ resources: other.port });
       }
+    }
+    if (needsMoreStock()) {
+      for (const fileRow of data.files ?? []) {
+        if (!/\/(?:Downloaded_Textures|Textures)\/[^/]+\.bmp$/i.test(fileRow.path ?? "")) continue;
+        const stem = fileRow.path.split("/").pop().slice(0, -4).toUpperCase();
+        if (names.has(stem) && !pictures.has(stem) && !stock.has(stem)) stock.set(stem, fileRow);
+      }
+      for (const mod of data.garments?.modules ?? []) collectStock(mod);
     }
 
     const palette = await ensurePalette();
@@ -1211,6 +1634,7 @@ export function createImageWorkspace({ fetch } = {}) {
     let cachedLoadedModel = null;
     let cachedCustomPaint = null;
     let missingTextureReported = false;
+    let lastMissingTextures = [];
 
     function serializeClothPalettesKey(clothesIds, rawClothPalettes) {
       if (!clothesIds.length || !rawClothPalettes || typeof rawClothPalettes !== "object") return "";
@@ -1267,7 +1691,8 @@ export function createImageWorkspace({ fetch } = {}) {
       const effectivePetPalette = coatPalRec?.hex ?? activePetPalette;
       const paintKey = serializePetzBodyPaintKey(rawBodyPaint);
       const clothPalKey = serializeClothPalettesKey(clothesIds, rawClothPalettes);
-      const key = `${clip}|${coatPalKey}|${clothesIds.join(",")}|${clothPalKey}|${bodyKey}|${paintKey}`;
+      const texVer = clothesIds.length ? customTextureVersion : 0;
+      const key = `${clip}|${coatPalKey}|${clothesIds.join(",")}|${clothPalKey}|${texVer}|${bodyKey}|${paintKey}`;
       if (cachedClipKey === key && cachedClipData) return cachedClipData;
       if (
         cachedLoadedClip !== clip ||
@@ -1290,6 +1715,7 @@ export function createImageWorkspace({ fetch } = {}) {
         missingTextureReported = true;
         notices.push("Add " + loaded.missingTextures.map(name => name + ".bmp").join(", ") + " under Hex options to show the missing textures.");
       }
+      const missingGarmentTextures = new Set();
       const textureSources = new Map();
       for (const [index, tile] of loaded.textureSources) {
         textureSources.set(index, {
@@ -1298,6 +1724,8 @@ export function createImageWorkspace({ fetch } = {}) {
           indices: tile.indices,
           remaps: tile.remaps,
           transparentIndex: enableTransparency ? 253 : null,
+          ...(tile.surfaceWidth !== undefined ? { surfaceWidth: tile.surfaceWidth } : {}),
+          ...(tile.surfaceHeight !== undefined ? { surfaceHeight: tile.surfaceHeight } : {}),
         });
       }
       const garments = await resolveGarments(clothesIds);
@@ -1338,7 +1766,11 @@ export function createImageWorkspace({ fetch } = {}) {
                 clothingTexturePalettes,
                 adjustments,
                 textureSources,
-                resolveBitmap: resolveGarmentBitmap,
+                resolveBitmap: (garment, upperName) => {
+                  const found = resolveGarmentBitmap(garment, upperName, pictures, excludedStems);
+                  if (!found && upperName) missingGarmentTextures.add(upperName);
+                  return found;
+                },
                 originalPalette: palette,
                 enableTransparency,
               });
@@ -1347,6 +1779,7 @@ export function createImageWorkspace({ fetch } = {}) {
           }
           : null,
       });
+      lastMissingTextures = [...new Set([...loaded.missingTextures, ...missingGarmentTextures])];
       const clothingRouting = garments.length && garmentPalettes
         ? extractClothingPaletteRouting(rawPrepared, clothingTexturePalettes)
         : null;
@@ -1385,6 +1818,12 @@ export function createImageWorkspace({ fetch } = {}) {
       get notices() {
         return [...notices];
       },
+      get textureNames() {
+        return [...names].sort();
+      },
+      get missingTextures() {
+        return [...lastMissingTextures];
+      },
       standingLoops() {
         if (!speciesLib.standingCache) {
           speciesLib.standingCache = standingLoopClips(
@@ -1406,6 +1845,94 @@ export function createImageWorkspace({ fetch } = {}) {
           options?.clothPalettes ?? null,
           options?.coatPalette ?? "",
         );
+        let connectedToyProvider = null;
+        const connSpec = options?.connectedToy
+          ? normalizeConnectedToySpec(options.connectedToy, "petz")
+          : null;
+        if (connSpec) {
+          const toySession = await resolvePetzConnectedToySession(connSpec.toyId);
+          if (toySession && typeof toySession.renderConnectedFrame === "function") {
+            const resolvedSocket = connSpec.socket === "auto"
+              ? resolveAutoToySocket({
+                game: "petz",
+                species,
+                clipId: clip,
+                toyId: connSpec.toyId,
+                toyLabel: toySession.name,
+              })
+              : connSpec.socket;
+            const anchorBall = petzAnchorBallForSocket(species, resolvedSocket);
+            const connPal = connSpec.palette ? resolvePaletteRecord(connSpec.palette) : null;
+            const grabSpec = toySession.is3d
+              ? petz3dToyGrabSpec(toySession.modelStem, resolvedSocket, clip)
+              : { grabBall: 0, auxYaw: 0, hideBalls: null };
+
+            connectedToyProvider = ({ step, stepIndex, totalSteps, body, petBounds, headRotation, baseTilt }) => {
+              let toyYaw = wrapTurn(step.yaw + grabSpec.auxYaw);
+              let toyPitch = wrapTurn(step.pitch);
+              let toyRoll = wrapTurn(step.roll);
+              let toyTilt = baseTilt;
+              if (toySession.is3d) {
+                if (resolvedSocket === "mouth") {
+                  toyYaw = wrapTurn(step.yaw + (headRotation?.[0] ?? 0) + grabSpec.auxYaw);
+                  toyPitch = wrapTurn(step.pitch + (headRotation?.[1] ?? 0));
+                  toyRoll = wrapTurn(step.roll + (headRotation?.[2] ?? 0));
+                } else if (resolvedSocket === "suckle") {
+                  toyYaw = wrapTurn(step.yaw + (headRotation?.[0] ?? 0));
+                  toyPitch = wrapTurn(step.pitch + 48);
+                  toyRoll = wrapTurn(step.roll + (step.yaw >= 0 ? 20 : -20));
+                }
+              }
+              const rawToy = toySession.renderConnectedFrame({
+                stepIndex,
+                totalSteps,
+                clip: connSpec.clip,
+                socket: resolvedSocket,
+                yaw: toyYaw,
+                pitch: toyPitch,
+                roll: toyRoll,
+                tilt: toyTilt,
+                grabBall: grabSpec.grabBall,
+                hideBalls: grabSpec.hideBalls,
+                itemPaletteHex: connPal?.hex ?? null,
+                itemPaletteId: connPal?.id ?? "",
+              });
+              const layer = transformConnectedToySprite(rawToy, connSpec);
+              if (!layer) return null;
+
+              const safeAnchor = Math.min(Math.max(0, anchorBall), body.frames[0].length - 1);
+              const pt = body.frames[0][safeAnchor] ?? [0, 0];
+              if (resolvedSocket === "ride") {
+                return {
+                  layer,
+                  socket: resolvedSocket,
+                  anchorBall: safeAnchor,
+                  beforeBalls: true,
+                  drawX: Math.round((petBounds.left + petBounds.right) / 2 - layer.grabX + connSpec.offsetX),
+                  drawY: Math.round(petBounds.bottom - layer.grabY + connSpec.offsetY),
+                };
+              }
+              if (resolvedSocket === "floor-front") {
+                return {
+                  layer,
+                  socket: resolvedSocket,
+                  anchorBall: safeAnchor,
+                  beforeBalls: false,
+                  drawX: Math.round(pt[0] - layer.grabX + connSpec.offsetX),
+                  drawY: Math.round(petBounds.bottom - layer.height + 2 + connSpec.offsetY),
+                };
+              }
+              return {
+                layer,
+                socket: resolvedSocket,
+                anchorBall: safeAnchor,
+                beforeBalls: false,
+                drawX: Math.round(pt[0] - layer.grabX + connSpec.offsetX),
+                drawY: Math.round(pt[1] - layer.grabY + connSpec.offsetY),
+              };
+            };
+          }
+        }
         const rendered = renderPreparedClip({
           preparedClip,
           textureSources,
@@ -1415,6 +1942,7 @@ export function createImageWorkspace({ fetch } = {}) {
           furSeed: appearance.furSeed,
           texturedIrises,
           enableTransparency,
+          connectedToyProvider,
           options: options ?? {},
         });
         if (options?.raw) session.lastRender = rendered;
@@ -1439,7 +1967,7 @@ export function createImageWorkspace({ fetch } = {}) {
   }
 
   function storeSession(petId, session) {
-    wrapToyPaletteSession(session);
+    wrapSessionPalettes(session);
     const prior = petSessions.get(petId);
     if (prior && prior !== session) prior.dispose?.();
     petSessions.set(petId, session);
@@ -1454,6 +1982,7 @@ export function createImageWorkspace({ fetch } = {}) {
         ensurePalette,
         ensureSpeciesLibrary,
         addPetSession: addPet,
+        getCustomTexture: stem => resolveCustomTexture(stem)?.bytes ?? null,
       });
     }
     return petzCatalog;
@@ -1464,6 +1993,8 @@ export function createImageWorkspace({ fetch } = {}) {
       oddballz = createOddballzAdapter({
         ...(fetch ? { fetch } : {}),
         unpack: (packed, opts) => ensureKeeper().unpack(packed, opts),
+        resolveCustomTexture,
+        getCustomTextureVersion: () => customTextureVersion,
       });
     }
     return oddballz;
@@ -1474,6 +2005,8 @@ export function createImageWorkspace({ fetch } = {}) {
       babyz = createBabyzAdapter({
         ...(fetch ? { fetch } : {}),
         unpack: (packed, opts) => ensureKeeper().unpack(packed, opts),
+        resolveCustomTexture,
+        getCustomTextureVersion: () => customTextureVersion,
       });
     }
     return babyz;
@@ -1484,8 +2017,78 @@ export function createImageWorkspace({ fetch } = {}) {
     petSessions.delete(petId);
   }
 
+  async function resolvePetzConnectedToySession(toyId) {
+    const key = String(toyId ?? "").trim();
+    if (!key) return null;
+    if (customConnectedToys.has(key)) {
+      return customConnectedToys.get(key).session;
+    }
+    const tabMatch = /^tab-toy:(\d+)$/.exec(key);
+    if (tabMatch) {
+      const tabSession = petSessions.get(Number(tabMatch[1])) ?? null;
+      if (tabSession?.game === "petz" && tabSession?.kind === "toy") return tabSession;
+    }
+    const lower = key.toLowerCase();
+    if (!connectedPetzToys.has(lower)) {
+      const pending = ensurePetzCatalog().addBundledToy(`__petz_connected__:${lower}`, { toyId: key });
+      connectedPetzToys.set(lower, pending);
+      pending.catch(() => {
+        if (connectedPetzToys.get(lower) === pending) connectedPetzToys.delete(lower);
+      });
+    }
+    return connectedPetzToys.get(lower);
+  }
+
+  async function addCustomConnectedToy(bytes, fileName = "") {
+    const id = `custom-toy:${nextCustomConnectedToyId++}`;
+    const session = await ensurePetzCatalog().addUploadedToy(id, { bytes, fileName });
+    const entry = {
+      id,
+      label: session.name,
+      is3d: Boolean(session.is3d),
+      custom: true,
+      session,
+    };
+    customConnectedToys.set(id, entry);
+    return {
+      id: entry.id,
+      label: entry.label,
+      is3d: entry.is3d,
+      custom: true,
+      clips: [...(session.clips ?? [])],
+    };
+  }
+
+  function listCustomConnectedToys() {
+    return [...customConnectedToys.values()].map(item => ({
+      id: item.id,
+      label: item.label,
+      is3d: item.is3d,
+      custom: true,
+    }));
+  }
+
+  async function inspectConnectedToy(game, toyId) {
+    if (game === "babyz") return ensureBabyz().inspectToy(toyId);
+    if (game === "oddballz") return ensureOddballz().inspectToy(toyId);
+    const session = await resolvePetzConnectedToySession(toyId);
+    if (!session) throw Error(`Unknown Petz toy: ${toyId}.`);
+    return {
+      toyId: String(toyId),
+      label: session.name,
+      is3d: Boolean(session.is3d),
+      clips: [...(session.clips ?? [])],
+    };
+  }
+
   async function listCatalog(game) {
-    if (game === "petz") return ensurePetzCatalog().listCatalog();
+    if (game === "petz") {
+      const base = await ensurePetzCatalog().listCatalog();
+      return {
+        ...base,
+        customToys: listCustomConnectedToys(),
+      };
+    }
     if (game === "oddballz") return ensureOddballz().listCatalog();
     if (game === "babyz") return ensureBabyz().listCatalog();
     throw Error("Unknown catalog game.");
@@ -1496,9 +2099,10 @@ export function createImageWorkspace({ fetch } = {}) {
     const isToy = spec?.kind === "toy";
     if (game === "petz") {
       if (isToy) {
+        const resolvedHex = await resolveNonPetzHexOptions(hexOptions);
         const session = await ensurePetzCatalog().addBundledToy(
           petId,
-          { toyId: spec.toyId ?? spec.itemId },
+          { toyId: spec.toyId ?? spec.itemId, hexOptions: resolvedHex },
           onLoading,
         );
         return storeSession(petId, session);
@@ -1522,10 +2126,11 @@ export function createImageWorkspace({ fetch } = {}) {
       return session;
     }
     if (game === "oddballz") {
+      const resolvedHex = await resolveNonPetzHexOptions(hexOptions);
       if (isToy) {
         const session = await ensureOddballz().addToy(
           petId,
-          { toyId: spec.toyId ?? spec.itemId },
+          { toyId: spec.toyId ?? spec.itemId, hexOptions: resolvedHex },
           onLoading,
         );
         return storeSession(petId, session);
@@ -1537,16 +2142,18 @@ export function createImageWorkspace({ fetch } = {}) {
           littleOne: Boolean(spec.littleOne),
           ...(spec.seed !== undefined ? { seed: spec.seed } : {}),
           name: spec.name,
+          hexOptions: resolvedHex,
         },
         onLoading,
       );
       return storeSession(petId, session);
     }
     if (game === "babyz") {
+      const resolvedHex = await resolveNonPetzHexOptions(hexOptions);
       if (isToy) {
         const session = await ensureBabyz().addToy(
           petId,
-          { toyId: spec.toyId ?? spec.itemId },
+          { toyId: spec.toyId ?? spec.itemId, hexOptions: resolvedHex },
           onLoading,
         );
         return storeSession(petId, session);
@@ -1558,6 +2165,7 @@ export function createImageWorkspace({ fetch } = {}) {
           ...(spec.seed !== undefined ? { seed: spec.seed } : {}),
           clothesSlug: spec.clothesSlug ?? "",
           name: spec.name,
+          hexOptions: resolvedHex,
         },
         onLoading,
       );
@@ -1566,18 +2174,21 @@ export function createImageWorkspace({ fetch } = {}) {
     throw Error("Unknown catalog game.");
   }
 
-  async function addUploadedPetzToy(petId, { bytes, fileName }, onLoading = () => {}) {
-    const session = await ensurePetzCatalog().addUploadedToy(petId, { bytes, fileName }, onLoading);
+  async function addUploadedPetzToy(petId, { bytes, fileName, hexOptions = null }, onLoading = () => {}) {
+    const resolvedHex = await resolveNonPetzHexOptions(hexOptions);
+    const session = await ensurePetzCatalog().addUploadedToy(petId, { bytes, fileName, hexOptions: resolvedHex }, onLoading);
     return storeSession(petId, session);
   }
 
-  async function addUploadedCreature(petId, { bytes, fileName }, onLoading = () => {}) {
-    const session = await ensureOddballz().addUploadedCreature(petId, { bytes, fileName }, onLoading);
+  async function addUploadedCreature(petId, { bytes, fileName, hexOptions = null }, onLoading = () => {}) {
+    const resolvedHex = await resolveNonPetzHexOptions(hexOptions);
+    const session = await ensureOddballz().addUploadedCreature(petId, { bytes, fileName, hexOptions: resolvedHex }, onLoading);
     return storeSession(petId, session);
   }
 
-  async function addUploadedBaby(petId, { bytes, fileName, clothesSlug = "" }, onLoading = () => {}) {
-    const session = await ensureBabyz().addUploadedBaby(petId, { bytes, fileName, clothesSlug }, onLoading);
+  async function addUploadedBaby(petId, { bytes, fileName, clothesSlug = "", hexOptions = null }, onLoading = () => {}) {
+    const resolvedHex = await resolveNonPetzHexOptions(hexOptions);
+    const session = await ensureBabyz().addUploadedBaby(petId, { bytes, fileName, clothesSlug, hexOptions: resolvedHex }, onLoading);
     return storeSession(petId, session);
   }
 
@@ -1617,6 +2228,26 @@ export function createImageWorkspace({ fetch } = {}) {
     return decoded;
   }
 
+  function findSharedToySpriteRow(data, upperName) {
+    for (const packet of [
+      data?.familyToys,
+      data?.adoptionToys,
+      data?.toys,
+      data?.case,
+      data?.caseToys,
+      data?.enchantedBox,
+    ]) {
+      for (const mod of packet?.modules ?? []) {
+        for (const r of mod?.resources ?? []) {
+          if (r.type?.toUpperCase() === "SPR" && r.name?.toUpperCase() === upperName) {
+            return r;
+          }
+        }
+      }
+    }
+    return null;
+  }
+
   async function loadPlayscene(set, id, variant = "day", fixture = "band") {
     const hasFixtures = (set === "petz5" && id === "circus") || (set === "petz4" && id === "Gypsy Circus");
     const activeFixture = hasFixtures ? (fixture || "band") : "";
@@ -1637,7 +2268,8 @@ export function createImageWorkspace({ fetch } = {}) {
       if (!row) throw Error("Playscene art is not available in this bundle.");
       const sprRows = new Map();
       for (const name of neededSprs) {
-        const found = allResources.find(r => r.type.toUpperCase() === "SPR" && r.name.toUpperCase() === name);
+        const found = allResources.find(r => r.type.toUpperCase() === "SPR" && r.name.toUpperCase() === name)
+          ?? findSharedToySpriteRow(data, name);
         if (found) sprRows.set(name, found);
       }
       await attachRows([row, ...sprRows.values()]);
@@ -1678,6 +2310,7 @@ export function createImageWorkspace({ fetch } = {}) {
         return bytes;
       };
       const sprEntries = neededSprs.filter(name => inv.props?.["SPR:" + name]);
+      const sharedSprNames = neededSprs.filter(name => !inv.props?.["SPR:" + name]);
       const [image, recipeBytes, ...sprBuffers] = await Promise.all([
         fetchFile(inv.day + ".jxl", inv.image),
         fetchFile(inv.day + ".json", inv.recipe),
@@ -1689,6 +2322,20 @@ export function createImageWorkspace({ fetch } = {}) {
       await verifyRestoredRoomBytes(bmpBytes, inv.bitmap, entry.id + "/" + inv.day);
       const decoded = decodeBmpRgba(bmpBytes);
       const sprMap = new Map(sprEntries.map((name, idx) => [name, sprBuffers[idx]]));
+      if (sharedSprNames.length) {
+        const { payload: data } = await ensureBundle();
+        const extraRows = [];
+        for (const name of sharedSprNames) {
+          const found = findSharedToySpriteRow(data, name);
+          if (found) extraRows.push([name, found]);
+        }
+        if (extraRows.length) {
+          await attachRows(extraRows.map(([, r]) => r));
+          for (const [name, r] of extraRows) {
+            if (r.encoded instanceof Uint8Array) sprMap.set(name, r.encoded);
+          }
+        }
+      }
       const composed = composeRoomProps({
         set,
         id,
@@ -1735,13 +2382,26 @@ export function createImageWorkspace({ fetch } = {}) {
     getWallpaper: name => wallpaperByName.get(name) ?? null,
     loadPlayscene,
     getPlayscene: key => playsceneCache.get(key) ?? null,
-    loadClothesCatalog,
+    loadClothesCatalog: (game = "petz") => (game === "babyz" ? ensureBabyz().loadClothesCatalog() : loadClothesCatalog()),
     addCustomCloth,
+    addCustomConnectedToy,
+    listCustomConnectedToys,
+    inspectConnectedToy,
     addCustomPalette,
     listPalettes,
+    addCustomTexture,
+    removeCustomTexture,
+    clearCustomTextures,
+    listCustomTextures,
     dispose() {
       for (const session of petSessions.values()) session.dispose?.();
       petSessions.clear();
+      for (const pending of connectedPetzToys.values()) {
+        Promise.resolve(pending).then(s => s?.dispose?.()).catch(() => {});
+      }
+      connectedPetzToys.clear();
+      for (const entry of customConnectedToys.values()) entry.session?.dispose?.();
+      customConnectedToys.clear();
       speciesLibraries.clear();
       wallpaperByName.clear();
       wallpaperList = null;
@@ -1751,6 +2411,8 @@ export function createImageWorkspace({ fetch } = {}) {
       customGarments.clear();
       palettesById.clear();
       paletteIdByLowerName.clear();
+      uploadedTexturesByStem.clear();
+      localTexturesByStem.clear();
       commonClothBitmaps = null;
       petzCatalog = null;
       oddballz = null;

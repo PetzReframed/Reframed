@@ -49,7 +49,7 @@ def run(browser,origin,runtime,out,sources):
             t=native(page,VIEW)['transform'];page.mouse.move(t['left']+x*t['sx'],t['top']+y*t['sy'],steps=steps);wait(2)
         def go(scene):
             current=native(page,AREA)
-            if current!=scene:travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,scene)
+            if current!=scene:travel(page,poll,tick,'global66ab54', 0x3ca4,scene)
             wait(25)
         go('Salon');first=state(True);save('initial',state=first)
         assert first['canonical'] and first['roster']==0

@@ -113,7 +113,7 @@ def run(browser, origin, args, out):
         page, errors, poll, tick = start(context, origin, args.runtime)
         assert ('worker' if application_worker(page) else 'main') == args.runtime
         assert native(page, AREA) == 'Adoption Center'
-        travel(page, poll, tick, 'global66aacc', 0x3c90, 'Back Yard')
+        travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Back Yard')
         if args.room == 'extended':
             open_general(page)
             page.locator(DIALOG).get_by_role('checkbox', name='Widescreen Playrooms', exact=True).set_checked(True)

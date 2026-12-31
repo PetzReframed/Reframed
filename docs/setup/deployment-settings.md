@@ -499,16 +499,19 @@ fixtures pass no setting, so both run the exact original.
 
 ## Rehoming between players
 
-The Adoption Center's rehoming button (a port addition, see
-[Game interface](../petz/interface/rehoming-and-sharing.md#rehoming-a-pet)) always lets a player return a pet
-for good. With `PETZ_REHOMING_ENABLED=true` the button opens **Petz Looking
-for a Home**. Its **Rehome one of my Petz...** button opens the return dialog
-with **Let another player adopt this pet**. Choosing a listed pet brings it out
-of the Adoption Center's door for a visit and is adopted with Adopt Now or goes back
-in. Off (the default), the button opens the return dialog at once, the check
-box and the list do not exist, `/api/rehoming/pets` and its actions answer 404 and
-the runtime configuration has no `rehoming` block. Restart the server and reload
-open game pages after changing these settings.
+The Adoption Center's split Rehome row (a port addition, see
+[Game interface](../petz/interface/rehoming-and-sharing.md#rehoming-a-pet))
+divides the bottom-right panel slot into **Adopt** (left) and **Rehome**
+(right). **Rehome** always lets a player return a pet for good. With
+`PETZ_REHOMING_ENABLED=true`, **Adopt** opens **Petz Looking for a Home**, and
+**Rehome** opens the return dialog with **Let another player adopt this pet**.
+Choosing a listed pet brings it out of the Adoption Center's door for a visit,
+where it can be adopted with Adopt Now or sent back in. Off (the default),
+**Adopt** is disabled unless the player selects a custom Rehome server in Online
+Options, **Rehome** opens the private return dialog directly without the sharing
+check box, `/api/rehoming/pets` and its actions answer 404 and the runtime
+configuration has no `rehoming` block. Restart the server and reload open game
+pages after changing these settings.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |

@@ -367,20 +367,19 @@ lets pets stand from y 288 there, where the earlier picture has no board.
 
 ### The profile the Adoption Center needs
 
-As decided, the restored Adoption Center keeps Petz 5's logic and texts (rehoming and the Lost and Found board) and
-shows the earlier picture with the earlier surface map.
+The restored Adoption Center keeps Petz 5's logic and texts (rehoming and the Lost and Found board) over the earlier
+room's scene, with a painted Lost and Found cork board added right of the building so `SmallPost`'s four runaway flyers
+(`x` 714 to 823, `y` 234 to 314) sit inside a visible wooden frame in both room sizes.
 
 - **Reuse as it is:** Petz 5's module apart from the variants below, with its tick counts, texts and boards.
-- **The earlier data:** OLDADOPTIONCENTER as the only backdrop, so the constructor and GetSprite without `+694` and
-  `+6a9` ([a room without a night picture](#a-room-without-a-night-picture)); the earlier
-  surface map. The earlier regions belong to the earlier picture as the surface map does; a SetAdjRegion variant with
-  them is recommended (Petz 5's describe Petz 5's picture).
-- **Blocker:** without `+694` the room has no day and night controller, and Petz 5's RunUpdate reads the controller's
-  phase for the board unconditionally (`10002e02`: Area `+690`, then its `+14` at `10002e0e`). The restored room
-  needs a RunUpdate variant (or a board) that keeps the day board without a controller.
-- **Open for stage 4:** the small board stands over open floor on the earlier picture, where the earlier map lets
-  pets stand from y 288; keeping the earlier map draws pets in front of the board's lower edge, Petz 5's 196 changed
-  bytes would keep them below it.
+- **Backdrop, surface map and regions:** the shipped 8-bit classic backdrop adds the standing cork board in the
+  earlier room's palette while keeping the constructor and GetSprite without `+694` and `+6a9`
+  ([a room without a night picture](#a-room-without-a-night-picture)). Its surface map includes Petz 5's 196-byte
+  board footprint (`columns` 85 to 103, horizon 368), and its `SetAdjRegion` override carves `x` 680 to 824 above
+  `y` 368 out of regions 0, 2 and 8 so pets stay below the board post.
+- **Board lighting:** without `+694` the room has no native day and night controller (`10002e02` reads Area `+690` and
+  its `+14` at `10002e0e`). `RunUpdate` keeps `CorkboardDay` in classic, daytime and overcast views and switches
+  `LargePost` to `CorkboardNight` when widescreen nighttime lighting is active.
 
 ## The Gypsy Circus
 

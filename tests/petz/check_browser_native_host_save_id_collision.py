@@ -19,7 +19,7 @@ STATE=Path(__file__).with_name('native-host-save-id-collision-reload-state.js').
 def canon(rows):return sorted(rows,key=lambda x:(x['module'],x['selector'],x['id']))
 def family(page,poll,tick):
     area=native(page,AREA)
-    if area!='Family Room':travel(page,poll,tick,'global66aacc' if area=='Adoption Center' else 'global66ab54',0x3c90 if area=='Adoption Center' else 0x3ca4,'Family Room')
+    if area!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
     poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+20)
     assert native(page,AREA)=='Family Room'
 def color_matches(raw,color):return raw is not None and len(raw)==4 and raw==struct.pack('<i',color)

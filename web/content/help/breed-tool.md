@@ -16,7 +16,7 @@ Use **File > Save Petz** to keep your changes.
 
 On the **Breed** tab, the kids get their looks and personality from both parents, just like a litter born in the game. There is no waiting and the mother stays as she is.
 
-1. Choose the first parent and the second parent.
+1. Choose the first parent and the second parent, or tick **Multiple male parents** to choose one female parent and two or more male parents.
 2. Choose how many kids to make and where they go.
 3. Click **Breed**.
 
@@ -37,6 +37,8 @@ Other pairs follow the boxes of Affinity Goals in Options > Behavior Options:
 The second list shows all your other Petz, those of the first parent's kind first. A Petz that can't be the second parent yet is greyed, and the line under the lists tells you which box to tick.
 
 The mother is the female when only one of the two is female. Otherwise she is the first parent you chose.
+
+With **Multiple male parents** ticked, choose the female parent in **First parent** and tick at least two male parents in **Male parents**. The amount of kids must be at least the number of ticked fathers, and the kids are split evenly across the chosen fathers in order. The status line names each kid with its father.
 
 ## Choosing the Kids
 

@@ -99,7 +99,8 @@ export function preparePaintballRendering(model, pixels, parentTextures, cameraA
       if (!pixels.has(key)) throw new Error(`Missing required paintball texture ${key}`);
       const source = pixels.get(key);
       validateTextureSource(source);
-      if (original && (source.width !== original.width || source.height !== original.height)) {
+      if (original && (source.width !== original.width || source.height !== original.height ||
+          source.surfaceWidth !== original.surfaceWidth || source.surfaceHeight !== original.surfaceHeight)) {
         throw new Error("Per-frame paint remaps must retain the original texture dimensions.");
       }
       original = source;
@@ -127,9 +128,12 @@ export function preparePaintballRendering(model, pixels, parentTextures, cameraA
     if (!clip) return null;
     const horizontal = state.horizontal, vertical = state.vertical;
     if (!source) return { geometry: candidate, horizontal, vertical, placement: null };
-    const sample = traceTexturePlacement(source.width, source.height, clip.size + clip.fuzz, horizontal, vertical, history !== null);
-    state.horizontal = sample.placement.horizontal;
-    state.vertical = sample.placement.vertical;
+    const sample = traceTexturePlacement(source.width, source.height, clip.size + clip.fuzz, horizontal, vertical,
+      history !== null, source.surfaceWidth, source.surfaceHeight, true);
+    if (sample.placement) {
+      state.horizontal = sample.placement.horizontal;
+      state.vertical = sample.placement.vertical;
+    }
     return { geometry: candidate, ...sample };
   }));
   return { rows, rowFrames, sources: sourceFrames[0], sourceFrames, byBall, frames };

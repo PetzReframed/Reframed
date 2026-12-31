@@ -3,8 +3,8 @@ import time
 from tests.petz.check_browser_native_goto import AREA,ROWS,GROUPS,press
 from tests.petz.native_application_context import native
 
-def route(area):
-    return ('global66aacc',0x3c90) if area=='Adoption Center' else ('global66ab54',0x3ca4)
+def route(_area):
+    return ('global66ab54',0x3ca4)
 
 def travel_room(page,poll,tick,destination):
     deadline=time.monotonic()+20

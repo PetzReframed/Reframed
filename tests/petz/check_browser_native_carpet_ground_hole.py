@@ -53,7 +53,7 @@ def child(a):
    try:
     s=soak.Session(browser,f'http://127.0.0.1:{server.server_port}',a.runtime,[],print);assert s.runtime==a.runtime
     current=native(s.page,AREA)
-    if current!='Back Yard':travel(s.page,s.poll,s.tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Back Yard')
+    if current!='Back Yard':travel(s.page,s.poll,s.tick,'global66ab54', 0x3ca4,'Back Yard')
     s.wait(15);s.rest();debug(s,'Pause')
     call=lambda method,*args:native(s.page,CALL,{'method':method,'args':list(args)})
     e['setup']=call('prepare');save('controlled-original-factory');debug(s,'Resume')

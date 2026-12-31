@@ -93,7 +93,7 @@ def run(browser,origin,runtime):
   page.get_by_role('status').filter(has_text='Pet imported. Reload this page').wait_for(timeout=30000);result['emptyClosed']=close_game();page.close()
   page,errors,poll,tick=start(context,origin,runtime)
   current=native(page,AREA)
-  if current!='Family Room':travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room')
+  if current!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
   panel=open_toy_case(page)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   unlock_supported_toys(panel)
@@ -142,7 +142,7 @@ def run(browser,origin,runtime):
   print(json.dumps({'stage':'paint-player-use','runtime':runtime,'result':result,'state':before_refresh}),flush=True);page.screenshot(path=str(ROOT/f'local/paint-{runtime}-use.png'))
   page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=600);wait(20)
   if native(page,AREA)!='Family Room':
-   current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)
+   current=native(page,AREA);travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room');wait(25)
   restored=state()
   for row in before_refresh['toys']:
    # A toy the pet was carrying (its parent is the pet's Host, +3430) is saved at its room rectangle and restores loose in the room.

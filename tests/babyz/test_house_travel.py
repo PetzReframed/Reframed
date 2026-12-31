@@ -308,7 +308,8 @@ class HousePageTests(unittest.TestCase):
         for small in (False, True):
             output = self.root / f"house-{small}.html"
             self.write(output, smaller_layout=small)
-            page = Page(output.read_text(encoding="utf-8"))
+            html = output.read_text(encoding="utf-8")
+            page = Page(html)
             (_, panel), = page.having("id", "babyz-storage")
             self.assertRegex(panel["data-adoption-id"], "^[0-9a-f]{64}$")
             identities.add(panel["data-adoption-id"])
@@ -352,8 +353,12 @@ class HousePageTests(unittest.TestCase):
             for panel_id in ("babyz-code-form", "babyz-code-name", "babyz-code-twin", "babyz-outfits",
                              "babyz-playmates", "babyz-playmates-list"):
                 self.assertEqual(len(page.having("id", panel_id)), 1)
-            for control in ("home", "send", "list", "bring"):
+            for control in ("home", "send", "send-all", "list", "bring"):
                 self.assertEqual(len(page.having("id", f"babyz-grandma-{control}")), 1)
+            self.assertIn('svg[width="0"][height="0"] { position:absolute; width:0; height:0; overflow:hidden; pointer-events:none }',
+                          html)
+            self.assertIn('.scene { position:relative; overflow:clip;', html)
+            self.assertIn(':is(.nd-push, .nd-push:hover:not(:disabled)) { margin:0 }', html)
             for control in ("appearance", "list", "switch", "add", "import"):
                 self.assertEqual(len(page.having("id", f"babyz-stock-{control}")), 1)
             self.assertFalse(page.having("id", "babyz-saved-baby"))
@@ -451,6 +456,7 @@ class HousePageTests(unittest.TestCase):
         self.assertIn("<title>Babyz Reframed</title>", html)
         self.assertIn('<meta property="og:title" content="Babyz Reframed">', html)
         self.assertIn('<meta property="og:image" content="/babyz/icons/icon-512.png">', html)
+        self.assertIn('<meta name="theme-color" content="#ffd5ba">', html)
         self.assertIn('<link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,', html)
         self.assertIn('<link rel="apple-touch-icon" href="data:image/png;base64,', html)
         self.assertIn('<p id="house-web-games" hidden><a href="/games/">Choose another game</a></p>', html)
@@ -822,9 +828,11 @@ class HousePageTests(unittest.TestCase):
         self.assertEqual(tips[2]["needs"], "house-adopt-button")
         self.assertNotIn("Tip 40", [tip["text"] for tip in tips])
         self.assertIn("hidden", banner)
-        self.assertIn(f"top:{100 * 44 / 48}%;width:100.0%;height:{100 * 4 / 48}%", banner["style"])
-        self.assertIn('x="5" y="1" width="53" height="3"', html)
-        self.assertIn('id="house-banner-label"', html)
+        self.assertNotIn("style", banner)
+        self.assertIn('<span id="house-banner-label"></span>', html)
+        self.assertIn("#house-controls[data-corner=LL] #house-banner", html)
+        self.assertIn("#house-controls[data-corner=LR] #house-banner", html)
+        self.assertIn("color:#fff; -webkit-text-stroke:2px #1c1c1c", html)
         options = page.having("id", "house-options-button")[0][1]
         self.assertEqual(options["aria-haspopup"], "dialog")
         self.assertEqual(page.having("id", options["aria-controls"])[0][0], "dialog")

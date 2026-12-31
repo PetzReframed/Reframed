@@ -6,7 +6,7 @@ import { validateAddedActivityFrames, ballVisibleAtFrame } from "./renderer.js";
 const round = value => Math.sign(value) * Math.floor(Math.abs(value) + .5);
 
 export function nativePaintballGeometry({ parentExtent, sizePercent, direction, project = true, cancelledDirection = false,
-  rotation = [0, 0, 0], headRotation = null, torsoRotation = null, actorYaw = 0, cameraAngle = 0, actorRotation = null }, history = null) {
+  allowZeroDirection = false, rotation = [0, 0, 0], headRotation = null, torsoRotation = null, actorYaw = 0, cameraAngle = 0, actorRotation = null }, history = null) {
   if (!Number.isInteger(parentExtent) || parentExtent < 0 || parentExtent > 128 ||
       !Number.isInteger(sizePercent) || sizePercent < -0x80000000 || sizePercent > 0x7fffffff || typeof project !== "boolean") {
     throw new Error("Paintball geometry requires parent extent 0..128, a signed 32-bit size percentage and a boolean projection flag.");
@@ -22,8 +22,11 @@ export function nativePaintballGeometry({ parentExtent, sizePercent, direction, 
     throw new Error("Paintball actor rotation cannot be combined with legacy actor yaw.");
   }
   const length = Math.hypot(...direction);
-  if (!length || !Number.isFinite(length)) throw new Error("Paintball direction must have a finite nonzero length.");
-  const normal = direction.map(value => value / length), normalLength = Math.hypot(...normal);
+  if (!Number.isFinite(length) || (!length && !allowZeroDirection)) {
+    throw new Error("Paintball direction must have a finite nonzero length.");
+  }
+  const normal = length ? direction.map(value => value / length) : [0, 0, 0];
+  const normalLength = length ? Math.hypot(...normal) : 1;
   const parentSize = parentExtent - 1, radius = Math.trunc(parentSize / 2);
   // PaintBall::Prepare stores the x87 indefinite signed integer on each
   // axis when averaging produced a zero normal. Rotate before projection.

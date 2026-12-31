@@ -99,8 +99,9 @@ Importing while browsing one returns to the category.
 Where a folder has a checkbox, clear it to turn off eligible files in the
 folder and its subfolders. Check it again to restore just the choices changed
 by that switch. Required files and files in use stay available. Single-choice
-controls such as the Case skin still work individually. Babyz currently
-lists personal photos and books, which have no on/off setting.
+controls such as the Case skin still work individually. Babyz lists household
+babies, visitors at Grandma's House, personal records, photos, Baby Books and
+custom `.bmp` textures, which have no on/off setting.
 
 **Navigation.** Single-click a row to select it. Double-click a folder or press
 Enter to open it. Use the address bar to go to an ancestor, or use Alt+Left,

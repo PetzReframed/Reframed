@@ -1,4 +1,4 @@
-import { texturePlacement, traceTexturePlacement } from "./texture-placement.js";
+import { TILE_SIZE, optionalTexturePlacement, texturePlacement, traceTexturePlacement } from "./texture-placement.js";
 import { normalizePetzAngle } from "./native-arithmetic.js";
 
 const identity = () => [[256, 0, 0], [0, 256, 0], [0, 0, 256]];
@@ -200,7 +200,8 @@ export function rotationBasis(rotation, headRotation = null, actorRotation = nul
 }
 
 export function rawOrientationTrace(rotations, width, height, diameter, headRotations = null, sampling = null,
-                                    actorRotations = null, torsoRotation = null, history = null) {
+                                    actorRotations = null, torsoRotation = null, history = null,
+                                    surfaceWidth = TILE_SIZE, surfaceHeight = TILE_SIZE) {
   if (!Array.isArray(rotations) || rotations.length < 1 || rotations.length > 4096) {
     throw new Error("Raw orientation trace requires 1 through 4096 frames");
   }
@@ -219,9 +220,9 @@ export function rawOrientationTrace(rotations, width, height, diameter, headRota
         diameters.some(value => !Number.isInteger(value) || value < 0 || value > 128)) {
       throw new Error("Per-frame sampling diameters must align with rotations and be integers from 0 through 128");
     }
-    texturePlacement(width, height, 1);
+    texturePlacement(width, height, 1, 0, 0, surfaceWidth, surfaceHeight);
   } else {
-    texturePlacement(width, height, diameter);
+    optionalTexturePlacement(width, height, diameter, 0, 0, surfaceWidth, surfaceHeight);
   }
   let previous = history?.basis ?? identity();
   let horizontal = history?.horizontal ?? 0, vertical = history?.vertical ?? 0;
@@ -249,7 +250,8 @@ export function rawOrientationTrace(rotations, width, height, diameter, headRota
       vertical |= 0;
     }
     const sample = sampling?.[index] === false ? { horizontal, vertical, placement: null }
-      : traceTexturePlacement(width, height, currentDiameter, horizontal, vertical, history !== null);
+      : traceTexturePlacement(width, height, currentDiameter, horizontal, vertical, history !== null,
+        surfaceWidth, surfaceHeight, true);
     if (sample.placement) {
       horizontal = sample.placement.horizontal;
       vertical = sample.placement.vertical;

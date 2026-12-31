@@ -24,6 +24,7 @@ import { inspectLnzFields, overrideColorIndex } from "../editor/lnz-fields.js";
 import { looseColorTableIndex } from "../editor/preview-model.js";
 import { previewDefinitions } from "../editor/saved-appearance.js";
 import { ODDBALLZ_RAMPS } from "../../oddballz/raster.js";
+import { oddballzShownPalette } from "../../oddballz/art.js";
 
 export {
   NATIVE_TOY_COLOR_COUNT,
@@ -151,18 +152,40 @@ export function palettePreviewStops(hexPalette) {
   return sampleIndices.map(idx => hexPalette?.[idx] ?? "#808080");
 }
 
+export function buildOddballzPaintSwatches(rgb768) {
+  const { first, length, count } = ODDBALLZ_RAMPS;
+  return Object.freeze(
+    Array.from({ length: count }, (_, selector) => {
+      const stops = Array.from({ length }, (__, shade) => {
+        const idx = first + selector * length + shade;
+        const at = idx * 3;
+        return rgbToHex(rgb768[at], rgb768[at + 1], rgb768[at + 2]);
+      });
+      return Object.freeze({
+        selector,
+        label: ODDBALLZ_RAMP_NAMES[selector] ?? `Color ${selector + 1}`,
+        hex: stops[2],
+        stops: Object.freeze(stops),
+      });
+    }),
+  );
+}
+
 export function parsePaletteBmpFile(bytes, fileName) {
   const name = paletteFileName(fileName);
   const bgra = readPaletteFile(bytes);
   const hex = paletteBgraToHex(bgra);
   const rgb768 = paletteBgraToRgb768(bgra);
+  const oddballzRgb = oddballzShownPalette(bgra);
   return {
     name,
     bgra,
     hex,
     rgb768,
+    oddballzRgb,
     previewStops: palettePreviewStops(hex),
     petzBands: buildPetzPaintSwatches(hex),
+    oddballzRamps: buildOddballzPaintSwatches(oddballzRgb),
   };
 }
 
@@ -284,20 +307,8 @@ function summarizeOddballzAreaLabel(areaId, ballIndices, model, baseCount) {
 }
 
 export function inspectOddballzPaintConfig(model, baseBallCount, rgb768, patternStems = []) {
-  const { first, length, count } = ODDBALLZ_RAMPS;
-  const ramps = Array.from({ length: count }, (_, selector) => {
-    const stops = Array.from({ length }, (__, shade) => {
-      const idx = first + selector * length + shade;
-      const at = idx * 3;
-      return rgbToHex(rgb768[at], rgb768[at + 1], rgb768[at + 2]);
-    });
-    return Object.freeze({
-      selector,
-      label: ODDBALLZ_RAMP_NAMES[selector] ?? `Color ${selector + 1}`,
-      hex: stops[2],
-      stops: Object.freeze(stops),
-    });
-  });
+  const { count } = ODDBALLZ_RAMPS;
+  const ramps = buildOddballzPaintSwatches(rgb768);
 
   const patterns = patternStems.map((stem, index) => Object.freeze({
     selector: count + index,
@@ -987,4 +998,443 @@ export function build3dToyAddballzRouting(preparedClip, textureSources, addedPal
       textures: new Map(),
     },
   });
+}
+
+const BABYZ_CHEEK_NOSE_BASE_BALLS = new Set([8, 9, 82, 83, 84, 85, 86]);
+const BABYZ_COMPACT_FOOT_BALLS = new Set([
+  47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 88, 89, 90, 91, 92, 93, 98, 99, 100, 101, 119,
+]);
+
+const BABYZ_CLOTH_CONFLICTS = Object.freeze({
+  1: [1, 2, 3, 4, 5, 18, 19, 20],
+  2: [1, 2, 3, 4, 5, 6, 18, 19, 20],
+  3: [1, 2, 3, 4, 5, 6, 7, 18, 19, 20],
+  4: [1, 2, 3, 4, 5, 6, 18, 19, 20],
+  5: [1, 2, 3, 4, 5, 18, 19, 20],
+  6: [2, 3, 4, 6],
+  7: [3, 7],
+  18: [1, 2, 3, 4, 5, 18],
+  19: [1, 2, 3, 4, 5, 19],
+  20: [1, 2, 3, 4, 5, 20],
+});
+
+export function babyzClothCategoryForKind(kind) {
+  switch (kind) {
+    case 1:
+    case 2:
+    case 3:
+    case 4:
+      return "onesies";
+    case 5:
+      return "pants";
+    case 6:
+      return "shirts";
+    case 7:
+      return "socks";
+    case 8:
+    case 9:
+      return "hats";
+    case 10:
+    case 11:
+    case 13:
+    case 14:
+    case 15:
+    case 16:
+      return "face";
+    case 12:
+      return "glasses";
+    case 17:
+    case 18:
+    case 19:
+    case 20:
+      return "accessories";
+    default:
+      return "other";
+  }
+}
+
+export function toggleBabyzWornGarment(wornIds, targetId, kindOf) {
+  if (wornIds.includes(targetId)) {
+    return wornIds.filter(id => id !== targetId);
+  }
+  const kind = kindOf(targetId);
+  if (!Number.isInteger(kind) || kind < 1) {
+    return [...wornIds, targetId];
+  }
+  const conflicts = new Set(BABYZ_CLOTH_CONFLICTS[kind] ?? [kind]);
+  const kept = wornIds.filter(id => !conflicts.has(kindOf(id)));
+  return [...kept, targetId];
+}
+
+export function extractBabyzPaintMembership(resolvedSections, parseLnzNumbers) {
+  const baseRows = resolvedSections?.["ballz info"] ?? [];
+  const addedRows = resolvedSections?.["add ball"] ?? [];
+  const baseCount = baseRows.length;
+  const omittedSet = new Set(
+    (resolvedSections?.omissions ?? []).map(r => Math.trunc(parseLnzNumbers(r)[0] ?? -1)),
+  );
+  const keyBalls = (resolvedSections?.["key balls"] ?? []).map(r => Math.trunc(parseLnzNumbers(r)[0] ?? -1));
+  const headKeyBall = keyBalls[0] >= 0 && keyBalls[0] < baseCount
+    ? keyBalls[0]
+    : (baseCount === 120 ? 63 : 0);
+
+  const eyeRows = resolvedSections?.eyes ?? [];
+  const eyeScleraSet = new Set();
+  const irisSet = new Set();
+  if (eyeRows.length >= 2) {
+    for (const v of parseLnzNumbers(eyeRows[0]).slice(0, 2)) eyeScleraSet.add(Math.trunc(v));
+    for (const v of parseLnzNumbers(eyeRows[1]).slice(0, 2)) irisSet.add(Math.trunc(v));
+  }
+
+  const clearTexSlots = new Set();
+  const texRows = resolvedSections?.["texture list"] ?? [];
+  texRows.forEach((row, idx) => {
+    const token = String(row ?? "").trim().split(/\s+/)[0] ?? "";
+    const stem = token.split(/[\\/]/).pop()?.replace(/\.[^.]+$/, "") ?? "";
+    if (/^clear$/i.test(stem)) clearTexSlots.add(idx);
+  });
+
+  const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  const ballPartByIndex = new Map();
+  const cheekNoseBalls = new Set();
+  const assignBalls = (partId, indices) => {
+    for (const idx of indices) {
+      if (idx >= 0 && idx < baseCount + addedRows.length && !eyeScleraSet.has(idx) && !irisSet.has(idx)) {
+        ballPartByIndex.set(idx, partId);
+      }
+    }
+  };
+
+  const hairBalls = [];
+  if (baseCount === 120) {
+    for (const b of BABYZ_CHEEK_NOSE_BASE_BALLS) cheekNoseBalls.add(b);
+    assignBalls("head", [
+      7, 8, 9, 12, 13, 14, 15, 63,
+      73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86,
+      96, 97, 108, 109, 110, 111, 112, 113, 114, 115,
+    ]);
+    assignBalls("ears", range(16, 29));
+    assignBalls("brows", range(37, 46));
+    assignBalls("body", [4, 10, 11, 66, 67, 70]);
+    assignBalls("arms", [30, 31, 94, 95, 116, 117]);
+    assignBalls("hands", [...range(47, 58), ...range(88, 93), ...range(98, 101)]);
+    assignBalls("legs", [71, 72]);
+    assignBalls("feet", [0, 1, 2, 3, 5, 6, 59, 60, 61, 62, 64, 65, ...range(102, 107)]);
+
+    for (let slot = 0; slot < addedRows.length; slot++) {
+      const idx = baseCount + slot;
+      if (omittedSet.has(idx)) continue;
+      const fields = parseLnzNumbers(addedRows[slot]).map(Math.trunc);
+      if (fields.length < 13) continue;
+      const parent = fields[0];
+      const addGroup = fields[12];
+      const texSlot = fields.length >= 14 ? fields[13] : -1;
+      if (addGroup !== 0 || clearTexSlots.has(texSlot)) continue;
+      if (parent >= 82 && parent <= 86) {
+        cheekNoseBalls.add(idx);
+        ballPartByIndex.set(idx, "head");
+      } else if (idx >= 132 || parent === headKeyBall || ballPartByIndex.get(parent) === "head") {
+        hairBalls.push(idx);
+        ballPartByIndex.set(idx, "hair");
+      }
+    }
+  } else {
+    const headSet = new Set(
+      (resolvedSections?.["head balls"] ?? []).map(r => Math.trunc(parseLnzNumbers(r)[0] ?? -1)),
+    );
+    if (baseCount === 12) cheekNoseBalls.add(8);
+    for (let i = 0; i < baseCount; i++) {
+      if (omittedSet.has(i) || eyeScleraSet.has(i) || irisSet.has(i)) continue;
+      if (headSet.has(i) || i === headKeyBall) {
+        ballPartByIndex.set(i, "head");
+      } else if (BABYZ_COMPACT_FOOT_BALLS.has(i) || (baseCount === 12 && i === 11)) {
+        ballPartByIndex.set(i, "hands");
+      } else {
+        ballPartByIndex.set(i, "body");
+      }
+    }
+    for (let slot = 0; slot < addedRows.length; slot++) {
+      const idx = baseCount + slot;
+      if (omittedSet.has(idx)) continue;
+      const fields = parseLnzNumbers(addedRows[slot]).map(Math.trunc);
+      if (fields.length < 13) continue;
+      const parent = fields[0];
+      const addGroup = fields[12];
+      const texSlot = fields.length >= 14 ? fields[13] : -1;
+      if (addGroup !== 0 || clearTexSlots.has(texSlot)) continue;
+      if (parent === headKeyBall || headSet.has(parent)) {
+        hairBalls.push(idx);
+        ballPartByIndex.set(idx, "hair");
+      } else if (ballPartByIndex.has(parent)) {
+        ballPartByIndex.set(idx, ballPartByIndex.get(parent));
+      }
+    }
+  }
+
+  let hasHairPaints = false;
+  let hasCheekPaints = false;
+  for (const rawPaint of resolvedSections?.["paint ballz"] ?? []) {
+    const vals = parseLnzNumbers(rawPaint);
+    if (vals.length < 9) continue;
+    const ball = Math.trunc(vals[0]);
+    const diameter = vals[1];
+    const outline = Math.trunc(vals[8]);
+    if (outline !== -1 || diameter <= 0 || diameter > 100) continue;
+    if (ball === headKeyBall || ballPartByIndex.get(ball) === "hair") hasHairPaints = true;
+    else if (cheekNoseBalls.has(ball)) hasCheekPaints = true;
+  }
+
+  const hasEyelids = Boolean(resolvedSections?.["256 eyelid color"]?.length);
+  const hasEyelashes = Boolean(resolvedSections?.["eyelash info"]?.length);
+  const hasPartBalls = id => {
+    for (const [idx, partId] of ballPartByIndex) {
+      if (partId === id && !omittedSet.has(idx)) return true;
+    }
+    return false;
+  };
+
+  const orderedDefs = [
+    ["head", "Head & face", hasPartBalls("head")],
+    ["ears", "Ears", hasPartBalls("ears")],
+    ["hair", "Hair", hairBalls.length > 0 || hasHairPaints],
+    ["brows", "Eyebrows & lashes", hasPartBalls("brows") || hasEyelashes],
+    ["eyelids", "Eyelids", hasEyelids],
+    ["irises", "Irises", irisSet.size > 0],
+    ["cheeks", "Cheeks & freckles", hasCheekPaints],
+    ["body", "Body", hasPartBalls("body")],
+    ["arms", "Arms", hasPartBalls("arms")],
+    ["hands", "Hands", hasPartBalls("hands")],
+    ["legs", "Legs", hasPartBalls("legs")],
+    ["feet", "Feet", hasPartBalls("feet")],
+  ];
+  const parts = orderedDefs
+    .filter(([, , present]) => present)
+    .map(([id, label]) => Object.freeze({ id, label }));
+
+  return {
+    baseCount,
+    headKeyBall,
+    eyeScleraSet,
+    irisSet,
+    cheekNoseBalls,
+    ballPartByIndex,
+    parts: Object.freeze(parts),
+  };
+}
+
+export function inspectBabyzPaintConfig(resolvedSections, parseLnzNumbers, hexPalette) {
+  const membership = extractBabyzPaintMembership(resolvedSections, parseLnzNumbers);
+  return Object.freeze({
+    mode: "babyz",
+    supportsCustomRgb: true,
+    parts: membership.parts,
+    bands: buildPetzPaintSwatches(hexPalette),
+  });
+}
+
+function normalizeBabyzPartChoice(rawChoice, baseHexPalette) {
+  if (rawChoice === null || rawChoice === undefined || rawChoice === "" || rawChoice === "default") {
+    return null;
+  }
+  if (typeof rawChoice === "string" && /^#[0-9a-f]{6}$/i.test(rawChoice)) {
+    const rgb = parseHexRgbTuple(rawChoice);
+    const packed = packToyPaint(rgb);
+    const start = 20;
+    return {
+      key: rawChoice.toLowerCase(),
+      start,
+      midColor: start + 3,
+      customHex: rawChoice.toLowerCase(),
+      customPalette: buildCustomRampPalette(baseHexPalette, start, packed),
+    };
+  }
+  const num = Number(rawChoice);
+  if (Number.isInteger(num) && isCustomToyColor(num)) {
+    const r = (num >> 16) & 255;
+    const g = (num >> 8) & 255;
+    const b = num & 255;
+    const hex = rgbToHex(r, g, b);
+    const start = 20;
+    return {
+      key: hex,
+      start,
+      midColor: start + 3,
+      customHex: hex,
+      customPalette: buildCustomRampPalette(baseHexPalette, start, num),
+    };
+  }
+  if (Number.isInteger(num) && num >= 0 && num < NATIVE_TOY_COLOR_COUNT) {
+    const start = 10 + 10 * num;
+    return {
+      key: String(num),
+      start,
+      midColor: start + 3,
+      customHex: null,
+      customPalette: null,
+    };
+  }
+  return null;
+}
+
+export function serializeBabyzBodyPaintKey(rawPaint) {
+  const groups = rawPaint?.groups;
+  if (!groups || typeof groups !== "object") return "";
+  const pairs = [];
+  for (const key of Object.keys(groups).sort()) {
+    const v = groups[key];
+    if (v === undefined || v === null || v === "" || v === "default") continue;
+    pairs.push(`${key}:${String(v).toLowerCase()}`);
+  }
+  return pairs.join(",");
+}
+
+function shadeOfPaletteColor(colorIndex, paletteHex) {
+  if (colorIndex >= 10 && colorIndex < 190) {
+    return (colorIndex - 10) % 10;
+  }
+  const rgb = parseHexRgbTuple(paletteHex?.[colorIndex]);
+  if (!rgb) return 3;
+  const lum = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2];
+  return Math.max(0, Math.min(9, Math.round((1 - lum / 255) * 9)));
+}
+
+export function applyBabyzBodyPaintToForm(baseForm, membership, rawPaint, activePaletteHex) {
+  const groupsInput = rawPaint?.groups;
+  if (!groupsInput || typeof groupsInput !== "object") return baseForm;
+
+  const chosenByPart = new Map();
+  for (const part of membership.parts) {
+    const choice = normalizeBabyzPartChoice(groupsInput[part.id], activePaletteHex);
+    if (choice) chosenByPart.set(part.id, choice);
+  }
+  if (!chosenByPart.size) return baseForm;
+
+  const textures = baseForm.textures.slice();
+  const isolatedTexCache = new Map();
+  const remapTextureForChoice = (texIdx, choice) => {
+    if (texIdx === null || texIdx === undefined || texIdx < 0 || texIdx >= textures.length) {
+      return texIdx;
+    }
+    const cacheKey = `${texIdx}|${choice.key}`;
+    if (isolatedTexCache.has(cacheKey)) return isolatedTexCache.get(cacheKey);
+    const orig = textures[texIdx];
+    const remappedColors = orig.colors.map(c =>
+      c < 0 ? -1 : choice.start + shadeOfPaletteColor(c, activePaletteHex),
+    );
+    const nextIdx = textures.length;
+    textures.push({
+      ...orig,
+      colors: remappedColors,
+      ...(choice.customPalette ? { palette: choice.customPalette } : {}),
+    });
+    isolatedTexCache.set(cacheKey, nextIdx);
+    return nextIdx;
+  };
+
+  const balls = baseForm.balls.map((ball, idx) => {
+    if (membership.irisSet.has(idx)) {
+      const irisChoice = chosenByPart.get("irises");
+      if (!irisChoice) return ball;
+      if (ball.outline >= 2 && ball.outlineColor >= 0) {
+        const shade = shadeOfPaletteColor(ball.outlineColor, activePaletteHex);
+        return {
+          ...ball,
+          outlineColor: irisChoice.start + shade,
+          ...(irisChoice.customPalette ? { outlinePalette: irisChoice.customPalette } : {}),
+        };
+      }
+      const shade = shadeOfPaletteColor(ball.fill, activePaletteHex);
+      return {
+        ...ball,
+        fill: irisChoice.start + shade,
+        ...(irisChoice.customPalette ? { palette: irisChoice.customPalette } : {}),
+      };
+    }
+
+    const partId = membership.ballPartByIndex.get(idx);
+    const choice = partId ? chosenByPart.get(partId) : null;
+    if (!choice) return ball;
+    const shade = shadeOfPaletteColor(ball.fill, activePaletteHex);
+    const nextFill = choice.start + shade;
+    const nextTex = ball.texture !== null ? remapTextureForChoice(ball.texture, choice) : null;
+    const sameRampOutline =
+      ball.outlineColor >= 10 &&
+      ball.outlineColor < 190 &&
+      ball.fill >= 10 &&
+      ball.fill < 190 &&
+      Math.floor((ball.outlineColor - 10) / 10) === Math.floor((ball.fill - 10) / 10);
+    const nextOutlineColor = sameRampOutline
+      ? choice.start + ((ball.outlineColor - 10) % 10)
+      : ball.outlineColor;
+    return {
+      ...ball,
+      fill: nextFill,
+      outlineColor: nextOutlineColor,
+      texture: nextTex,
+      ...(choice.customPalette
+        ? {
+          palette: choice.customPalette,
+          outlinePalette: sameRampOutline ? choice.customPalette : activePaletteHex,
+        }
+        : {}),
+    };
+  });
+
+  const paintBalls = baseForm.paintBalls.map(paint => {
+    let partId = null;
+    if (paint.ball === membership.headKeyBall || membership.ballPartByIndex.get(paint.ball) === "hair") {
+      partId = "hair";
+    } else if (membership.cheekNoseBalls.has(paint.ball)) {
+      partId = "cheeks";
+    } else {
+      partId = membership.ballPartByIndex.get(paint.ball) ?? null;
+    }
+    const choice = partId ? chosenByPart.get(partId) : null;
+    if (!choice) return paint;
+    const shade = shadeOfPaletteColor(paint.fill, activePaletteHex);
+    return {
+      ...paint,
+      fill: choice.start + shade,
+      texture: paint.texture !== null ? remapTextureForChoice(paint.texture, choice) : null,
+      ...(choice.customPalette ? { palette: choice.customPalette } : {}),
+    };
+  });
+
+  let lidColors = baseForm.lidColors ? { ...baseForm.lidColors } : null;
+  const headChoice = chosenByPart.get("head");
+  if (lidColors && headChoice && membership.headKeyBall >= 0 && membership.headKeyBall < balls.length) {
+    const skinBall = balls[membership.headKeyBall];
+    const skinPal = skinBall.palette ?? activePaletteHex;
+    lidColors.skin = skinPal[skinBall.fill] ?? lidColors.skin;
+  }
+  const lidChoice = chosenByPart.get("eyelids");
+  if (lidChoice) {
+    const lidPal = lidChoice.customPalette ?? activePaletteHex;
+    const skinFallback = membership.headKeyBall >= 0 && membership.headKeyBall < balls.length
+      ? (balls[membership.headKeyBall].palette ?? activePaletteHex)[balls[membership.headKeyBall].fill]
+      : activePaletteHex[43];
+    lidColors = {
+      ...(lidColors ?? { skin: skinFallback }),
+      upper: lidPal[lidChoice.midColor] ?? lidPal[0],
+    };
+  }
+
+  let eyelashes = baseForm.eyelashes;
+  const browChoice = chosenByPart.get("brows");
+  if (eyelashes && browChoice) {
+    eyelashes = {
+      ...eyelashes,
+      color: browChoice.start + 7,
+      ...(browChoice.customPalette ? { palette: browChoice.customPalette } : {}),
+    };
+  }
+
+  return {
+    ...baseForm,
+    balls,
+    paintBalls,
+    textures,
+    ...(lidColors ? { lidColors } : {}),
+    ...(eyelashes ? { eyelashes } : {}),
+  };
 }

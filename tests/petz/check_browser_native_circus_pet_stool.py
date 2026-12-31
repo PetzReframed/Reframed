@@ -43,7 +43,7 @@ def child(args):
    try:
     soak.ADOPTED=pet.parent;save('startup');s=soak.Session(browser,f'http://127.0.0.1:{server.server_port}',args.runtime,[pet.name],print);assert s.runtime==args.runtime
     current=native(s.page,AREA)
-    if current!='Circus':travel(s.page,s.poll,s.tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Circus')
+    if current!='Circus':travel(s.page,s.poll,s.tick,'global66ab54', 0x3ca4,'Circus')
     e['admission']=ready(s,name);pet_id=next(p['id']for p in e['admission']['pets']if p['name']==name)
     e['case']=close_case(s)
     native(s.page,"async(R,C,G,id)=>(await import('/__circus-pet-stool.mjs')).install(R,id)",pet_id)

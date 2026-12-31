@@ -46,7 +46,7 @@ def child(a):
     save('startup');s=Session(browser,f'http://127.0.0.1:{server.server_port}',a.runtime,[pet['file']]);e['imported']=s.imported;e['disabled']=public_autosave(s,False)
     current=native(s.page,AREA)
     if current!='Adoption Center':travel(s.page,s.poll,s.tick,'global66ab54',0x3ca4,'Adoption Center')
-    travel(s.page,s.poll,s.tick,'global66aacc',0x3c90,'Family Room')
+    travel(s.page,s.poll,s.tick,'global66ab54', 0x3ca4,'Family Room')
     open_general(s.page);door=s.page.locator(DIALOG+' [data-native-control-id="1028"]')
     if door.get_attribute('aria-checked')!='true':door.click()
     s.page.locator(DIALOG).get_by_label('Close window',exact=True).click();s.page.locator(DIALOG).wait_for(state='detached')
@@ -118,7 +118,7 @@ def child(a):
     tree=ast.parse((ROOT/'tests/petz/check_browser_native_active_pet_autosave.py').read_text(encoding='utf8'));editor=next(n.value.value for n in ast.walk(tree)if isinstance(n,ast.Assign)and any(isinstance(t,ast.Name)and t.id=='editor'for t in n.targets));decoded=subprocess.run(['node','--input-type=module','-e',editor],input=json.dumps({'original':e['imported'][0]['encoded'],'saved':e['committed'][0]['encoded'],'name':pet_name,'runtime':'main'}),capture_output=True,text=True,cwd=ROOT,timeout=20);e['decode']={'code':decoded.returncode,'stdout':decoded.stdout,'stderr':decoded.stderr};assert decoded.returncode==0,decoded.stderr;save('controlled-active-commit')
     s.page.reload();s.modules();e['reloadedFiles']=s.page.evaluate(HEADS);assert e['reloadedFiles']==e['committed'];s.start_game();assert ('worker'if application_worker(s.page)else'main')==a.runtime
     current=native(s.page,AREA)
-    if current!='Family Room':travel(s.page,s.poll,s.tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room')
+    if current!='Family Room':travel(s.page,s.poll,s.tick,'global66ab54', 0x3ca4,'Family Room')
     e['reloadAdmission']=admit_native_case_pet(s.page,s.poll,pid);e['reloadRoster']=native(s.page,ROSTER);assert [r['name']for r in e['reloadRoster']['rows']]==[pet_name];assert e['reloadRoster']['rows'][0]['live'];s.page.screenshot(path=str(out/'reloaded-pet.png'));e['status']='passed';save('reload-exact')
    except Incomplete as error:
     e['status']='incomplete';e['reason']=str(error)

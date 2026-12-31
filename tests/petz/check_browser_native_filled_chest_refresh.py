@@ -49,7 +49,7 @@ def child(a):
     room=native(page,AREA)
     assert room!='South Seas',room
     native(page,CALL,{'method':'installTheme'})
-    try:travel(page,poll,tick,'global66aacc'if room=='Adoption Center'else'global66ab54',0x3c90 if room=='Adoption Center'else 0x3ca4,'South Seas')
+    try:travel(page,poll,tick,'global66ab54', 0x3ca4,'South Seas')
     finally:native(page,CALL,{'method':'clearTheme'})
     wait=lambda n:poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+n)
     def move(x,y,steps=8):
@@ -142,7 +142,7 @@ def child(a):
     e['actualFreshRuntime']='worker'if application_worker(page)else'main';assert e['actualFreshRuntime']==a.runtime
     e['freshStartup']=native(page,"(R)=>({area:String.fromCharCode(...R.owners.world.global66a820.field32a).split('\\0')[0],registryCount:R.owners.world.global66aa04})")
     room=e['freshStartup']['area'];save('fresh-startup')
-    if room!='South Seas':travel(page,poll,tick,'global66aacc'if room=='Adoption Center'else'global66ab54',0x3c90 if room=='Adoption Center'else 0x3ca4,'South Seas')
+    if room!='South Seas':travel(page,poll,tick,'global66ab54', 0x3ca4,'South Seas')
     start=tick();began=time.monotonic()
     def read_fresh():
      row=call('fresh');e['fresh']=row

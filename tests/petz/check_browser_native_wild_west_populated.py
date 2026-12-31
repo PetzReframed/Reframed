@@ -82,7 +82,7 @@ def run(browser,origin,runtime,updates,require_host):
                 if page.evaluate(expression,arg):return
                 page.wait_for_timeout(50)
             raise AssertionError('Timed out waiting for '+expression)
-        if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
+        if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
         _,admission,_=admit_native_case_pet(page,poll)
         travel(page,poll,tick,'global66ab54',0x3ca4,'Wild West')
         state=native(page,STATE,False);entered=state['tick'] # Use the same native counter as the final snapshot.

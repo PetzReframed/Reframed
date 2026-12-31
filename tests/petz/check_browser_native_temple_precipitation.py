@@ -81,7 +81,7 @@ def run(browser,origin,runtime,out,clock):
             raise AssertionError('No fresh existing idle checkpoint after native modal cleanup')
         def go():
             area=native(page,AREA)
-            if area!='AsianTemple':travel(page,poll,tick,'global66aacc' if area=='Adoption Center' else 'global66ab54',0x3c90 if area=='Adoption Center' else 0x3ca4,'AsianTemple')
+            if area!='AsianTemple':travel(page,poll,tick,'global66ab54', 0x3ca4,'AsianTemple')
         go()
         acknowledge_area_notice()
         await_idle_checkpoint()

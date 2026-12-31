@@ -16,6 +16,7 @@ import {
   createBabyzAdapter,
   isBabyzSaveBytes,
 } from "../../web/petz/image/babyz-actors.js";
+import { toggleBabyzWornGarment } from "../../web/petz/image/paint-palettes.js";
 
 const UPLOADED_BABY_ROLE = Object.freeze({
   name: "Sprout",
@@ -388,14 +389,14 @@ function buildAppearanceLnzText(code, baseSkinColor = 43) {
     `${baseSkinColor}, 18, -1, -1, -1, 0, 8, -1`,
     "15, 244, -1, -1, -1, 2, 8, -1",
     "15, 244, -1, -1, -1, 2, 8, -1",
-    `${baseSkinColor}, 18, -1, -1, 1, 0, 8, -1`,
+    `${baseSkinColor}, 18, -1, -1, 1, 0, 8, 0`,
     "244, 16, -1, -1, 3, 2, 8, -1",
     "244, 16, -1, -1, 3, 2, 8, -1",
     `${baseSkinColor}, 18, -1, -1, -1, 0, 8, -1`,
     `${baseSkinColor}, 18, -1, -1, -1, 0, 8, -1`,
     "15, 244, -1, -1, -1, 0, 8, -1",
     `${baseSkinColor}, 18, -1, -1, -1, 0, 8, -1`,
-    `${baseSkinColor}, 18, -1, -1, 1, 0, 8, -1`,
+    `${baseSkinColor}, 18, -1, -1, 1, 0, 8, 0`,
     "",
     "[Linez]",
     "0, 1, -1, -1, -1, -1, 90, 90, -2, 0",
@@ -442,7 +443,7 @@ function buildBeeJumperClz() {
     "Jumper",
     "\\art\\autobuild\\hair3.bmp 0",
     "end",
-    "4, 30, 244, 0, 1, 6, 0, -1",
+    "4, 30, 244, 0, 1, 6, 0, 0",
     "7, 30, 244, 0, 1, 4, 0, -1",
     "9, 30, 244, 0, 1, 6, 0, -1",
     "10, 30, 244, 0, 1, 4, 0, -1",
@@ -475,9 +476,12 @@ function buildDollyLnz() {
     "100",
     "120",
     "",
+    "[Texture List]",
+    "\\art\\autobuild\\hair3.bmp 0 320 320",
+    "",
     "[Ballz Info]",
     "43, 244, -1, 0, 1, 0, 0, -1",
-    "20, 244, -1, 0, 1, 0, 0, -1",
+    "20, 244, -1, 0, 1, 0, 0, 0",
     "43, 244, -1, 0, 1, 0, 0, -1",
     "43, 244, -1, 0, 1, 0, 0, -1",
     "",
@@ -863,19 +867,86 @@ function ensureSyntheticBabyzEnvironment() {
       { frames: { size: chestStrip.flm.length, sha256: await sha256Hex(chestStrip.flm) } },
     );
 
-    // 7 Babyz room backdrops
+    // 7 Babyz room backdrops + room filmstrip overlays on playroom and nursery
+    const playroomWindowStrip = buildFilmstripAssets([
+      {
+        name: "Window_State0",
+        left: 2,
+        top: 2,
+        width: 4,
+        height: 4,
+        pixelAt: () => 20, // window pane
+      },
+      {
+        name: "Window_State1",
+        left: 2,
+        top: 2,
+        width: 4,
+        height: 4,
+        pixelAt: () => 20,
+      },
+    ], palette768);
+    await addRawFile("rooms/playroom/filmstrips/PLAYROOM_WIND.flh", playroomWindowStrip.flh);
+    await addPictureFile(
+      "rooms/playroom/filmstrips/PLAYROOM_WIND.flm",
+      playroomWindowStrip.sheetBmp,
+      playroomWindowStrip.packedSheet,
+      { frames: { size: playroomWindowStrip.flm.length, sha256: await sha256Hex(playroomWindowStrip.flm) } },
+    );
+
+    const nurseryMobileStrip = buildFilmstripAssets([
+      {
+        name: "Normal",
+        left: 4,
+        top: 4,
+        width: 4,
+        height: 4,
+        pixelAt: () => 40, // background mobile prop
+      },
+    ], palette768);
+    await addRawFile("rooms/nursery/filmstrips/NURSERY_SPACE_MOBILE.flh", nurseryMobileStrip.flh);
+    await addPictureFile(
+      "rooms/nursery/filmstrips/NURSERY_SPACE_MOBILE.flm",
+      nurseryMobileStrip.sheetBmp,
+      nurseryMobileStrip.packedSheet,
+      { frames: { size: nurseryMobileStrip.flm.length, sha256: await sha256Hex(nurseryMobileStrip.flm) } },
+    );
+
+    const nurseryCribStrip = buildFilmstripAssets([
+      {
+        name: "Front",
+        left: 5,
+        top: 5,
+        width: 2,
+        height: 2,
+        pixelAt: () => 60, // foreground crib bars
+      },
+    ], palette768);
+    await addRawFile("rooms/nursery/filmstrips/NURSERY_CRIB.flh", nurseryCribStrip.flh);
+    await addPictureFile(
+      "rooms/nursery/filmstrips/NURSERY_CRIB.flm",
+      nurseryCribStrip.sheetBmp,
+      nurseryCribStrip.packedSheet,
+      { frames: { size: nurseryCribStrip.flm.length, sha256: await sha256Hex(nurseryCribStrip.flm) } },
+    );
+
     const rooms = [];
     for (const def of ROOM_DEFS) {
       const bmp = build8BitBmp(16, 12, palette768, (x, y) => (y === 0 ? 15 : def.colorIndex));
       const key = `rooms/${def.slug}/bitmaps/${def.slug.replace(/-/g, "").toUpperCase()}.bmp`;
       await addPictureFile(key, bmp);
+      const filmstrips = def.slug === "playroom"
+        ? ["rooms/playroom/filmstrips/PLAYROOM_WIND"]
+        : def.slug === "nursery"
+          ? ["rooms/nursery/filmstrips/NURSERY_SPACE_MOBILE", "rooms/nursery/filmstrips/NURSERY_CRIB"]
+          : [];
       rooms.push({
         slug: def.slug,
         name: def.name,
         backdrop: key,
         icon: null,
         surfaceMaps: [],
-        filmstrips: [],
+        filmstrips,
       });
     }
 
@@ -1102,11 +1173,15 @@ test("addStockBaby exposes all 422 clips, fetches PZAN clips lazily, and honors 
     assert.equal(session.game, "babyz");
     assert.equal(session.kind, "baby");
     assert.equal(session.is3d, true);
-    assert.equal(session.supportsHex, false);
+    assert.equal(session.supportsHex, true);
     assert.equal(session.supportsClothes, true);
     assert.equal(session.equippedClothes, "");
     assert.equal(session.species, "babyz");
     assert.equal(session.clips.length, 422);
+    assert.equal(session.clips.every(row => typeof row.label === "string" && row.label.length > 0), true);
+    assert.equal(session.clips[325].label, "Sit & breathe");
+    assert.equal(session.clips[389].label, "Walk");
+    assert.equal(session.clips[400].label, "Sleep");
     assert.ok(session.presets.some(p => p.id === "sit" && p.clip === 325));
     assert.ok(session.presets.some(p => p.id === "walk" && p.clip === 389 && p.inPlace === true));
     assert.ok(session.standingLoops().has(325));
@@ -1241,7 +1316,10 @@ test("addToy renders 3D PZJF/PZAN v14 toys, 2D FLH/FLM filmstrip toys and chests
     assert.equal(doll.kind, "toy");
     assert.equal(doll.is3d, true);
     assert.equal(doll.clips.length, 5);
+    assert.equal(doll.clips[0].label, "Sitting reference pose");
+    assert.equal(doll.clips[4].label, "Dropped on back");
     assert.equal(doll.presets[0].clip, 4);
+    assert.equal(doll.presets[0].label, "Dropped on back");
     const dollRendered = await doll.render({ clip: 4, view: "three-quarter" });
     assert.equal(dollRendered.frameCount, 3);
     assert.ok(dollRendered.shots[0].width > 10 && dollRendered.shots[0].height > 10);
@@ -1446,6 +1524,619 @@ test("Babyz characters draw both left and right eyeballs and irises symmetricall
     }
     assert.ok(portraitLeftIris > 0 && portraitRightIris > 0,
       `Expected both irises visible in portrait view (got left=${portraitLeftIris}, right=${portraitRightIris})`);
+  } finally {
+    adapter.dispose();
+  }
+});
+
+test("Babyz rooms composite extra scene filmstrip props onto backdrop and separate nursery crib foreground bars", async () => {
+  const env = await ensureSyntheticBabyzEnvironment();
+  const pal = buildPalette768();
+  const rgbaOf = idx => [pal[idx * 3], pal[idx * 3 + 1], pal[idx * 3 + 2], 255];
+  const { fetch } = env.createFakeFetch();
+  const adapter = createBabyzAdapter({ fetch });
+  try {
+    const playroom = await adapter.loadPlayscene("playroom");
+    assert.equal(playroom.foregroundRgba, null);
+    // Pixel (3, 3) is inside PLAYROOM_WINDOWS (left: 2, top: 2, 4x4, palette index 20).
+    const winIdx = (3 * playroom.width + 3) * 4;
+    assert.deepEqual([...playroom.rgba.slice(winIdx, winIdx + 4)], rgbaOf(20));
+
+    const nursery = await adapter.loadPlayscene("nursery");
+    assert.ok(nursery.foregroundRgba instanceof Uint8ClampedArray);
+    // Pixel (4, 4) has NURSERY_CRIB Back (palette index 40) on rgba, and transparent on foregroundRgba.
+    const backIdx = (4 * nursery.width + 4) * 4;
+    assert.deepEqual([...nursery.rgba.slice(backIdx, backIdx + 4)], rgbaOf(40));
+    assert.equal(nursery.foregroundRgba[backIdx + 3], 0);
+    // Pixel (5, 5) has NURSERY_CRIB Front (palette index 60) on foregroundRgba!
+    const frontIdx = (5 * nursery.width + 5) * 4;
+    assert.deepEqual([...nursery.rgba.slice(frontIdx, frontIdx + 4)], rgbaOf(40));
+    assert.deepEqual([...nursery.foregroundRgba.slice(frontIdx, frontIdx + 4)], rgbaOf(60));
+  } finally {
+    adapter.dispose();
+  }
+});
+
+test("Babyz babies, clothes, and 3D toys support custom 256-color palettes and 8-bit/24-bit texture overrides", async () => {
+  function build24BitBmp(width, height, rgbAt) {
+    const stride = (width * 3 + 3) & ~3;
+    const pixelOffset = 54;
+    const out = new Uint8Array(pixelOffset + stride * height);
+    const view = new DataView(out.buffer);
+    out[0] = 0x42; out[1] = 0x4d;
+    view.setUint32(2, out.length, true);
+    view.setUint32(10, pixelOffset, true);
+    view.setUint32(14, 40, true);
+    view.setInt32(18, width, true);
+    view.setInt32(22, height, true);
+    view.setUint16(26, 1, true);
+    view.setUint16(28, 24, true);
+    for (let y = 0; y < height; y++) {
+      const row = pixelOffset + (height - 1 - y) * stride;
+      for (let x = 0; x < width; x++) {
+        const [r, g, b] = rgbAt(x, y);
+        out[row + x * 3] = b;
+        out[row + x * 3 + 1] = g;
+        out[row + x * 3 + 2] = r;
+      }
+    }
+    return out;
+  }
+
+  const env = await ensureSyntheticBabyzEnvironment();
+  const { fetch } = env.createFakeFetch();
+  const sharedTextures = new Map();
+  let texVersion = 0;
+  const adapter = createBabyzAdapter({
+    fetch,
+    resolveCustomTexture: stem => sharedTextures.get(stem) ?? null,
+    getCustomTextureVersion: () => texVersion,
+  });
+
+  try {
+    const baby = await adapter.addStockBaby(81, { babyId: "AB", seed: 1, name: "PaletteBaby" });
+    assert.equal(baby.supportsHex, true);
+    assert.equal(baby.supportsItemPalette, false);
+    assert.deepEqual(baby.hexCapabilities, {
+      breed: false,
+      palette: true,
+      textures: true,
+      irises: false,
+      transparency: false,
+    });
+    assert.ok(baby.textureNames.includes("HAIR3"), `Expected HAIR3 in textureNames: ${baby.textureNames}`);
+
+    const defaultShot = (await baby.render({ clip: 0, start: 0, end: 1, view: "front", blink: false })).shots[0];
+
+    // Custom 256-color hex palette overrides both skin and clothing colors via Hex options (coatPaletteHex).
+    const customHex = Array.from({ length: 256 }, (_, i) => {
+      const r = 255 - env.palette768[i * 3];
+      const g = 255 - env.palette768[i * 3 + 1];
+      const b = 255 - env.palette768[i * 3 + 2];
+      return `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${b.toString(16).padStart(2, "0")}`;
+    });
+    const palShot = (await baby.render({
+      clip: 0,
+      start: 0,
+      end: 1,
+      view: "front",
+      blink: false,
+      coatPalette: "pal:inv",
+      coatPaletteHex: customHex,
+    })).shots[0];
+    assert.equal(rgbaBuffersDiffer(defaultShot.rgba, palShot.rgba), true, "Custom Babyz palette must recolor rendered baby");
+
+    // 24-bit shared custom texture BMP matching HAIR3 overrides stock HAIR3 live when texture version increments.
+    const redHair24 = build24BitBmp(16, 16, () => [230, 50, 50]);
+    sharedTextures.set("HAIR3", { stem: "HAIR3", name: "HAIR3.bmp", source: "upload", bytes: redHair24 });
+    texVersion++;
+    const texShot = (await baby.render({ clip: 0, start: 0, end: 1, view: "front", blink: false })).shots[0];
+    assert.equal(rgbaBuffersDiffer(defaultShot.rgba, texShot.rgba), true, "Shared 24-bit HAIR3 texture must override stock HAIR3");
+
+    // Removing the shared texture restores the default render cleanly.
+    sharedTextures.clear();
+    texVersion++;
+    const restoredShot = (await baby.render({ clip: 0, start: 0, end: 1, view: "front", blink: false })).shots[0];
+    assert.equal(rgbaBuffersDiffer(defaultShot.rgba, restoredShot.rgba), false, "Clearing custom texture must restore stock HAIR3");
+
+    // Worn Babyz clothing textures respond live to shared custom texture overrides.
+    await baby.setClothes("bee-jumper");
+    const dressedDefault = (await baby.render({ clip: 0, start: 0, end: 1, view: "front", blink: false })).shots[0];
+    const greenCloth24 = build24BitBmp(16, 16, () => [40, 175, 90]);
+    sharedTextures.set("HAIR3", { stem: "HAIR3", name: "HAIR3.bmp", source: "upload", bytes: greenCloth24 });
+    texVersion++;
+    const dressedCustom = (await baby.render({ clip: 0, start: 0, end: 1, view: "front", blink: false })).shots[0];
+    assert.equal(rgbaBuffersDiffer(dressedDefault.rgba, dressedCustom.rgba), true, "Custom texture must override worn Babyz cloth texture");
+    sharedTextures.clear();
+    texVersion++;
+
+    // Textured 3D Babyz toys expose texture-only hex capabilities and support custom surface dimensions (320x320).
+    const doll = await adapter.addToy(84, { toyId: "pink-rag-doll" });
+    assert.equal(doll.supportsHex, true);
+    assert.equal(doll.supportsItemPalette, true);
+    assert.deepEqual(doll.hexCapabilities, {
+      breed: false,
+      palette: false,
+      textures: true,
+      irises: false,
+      transparency: false,
+    });
+    assert.ok(doll.textureNames.includes("HAIR3"), `Expected HAIR3 in 3D toy textureNames: ${doll.textureNames}`);
+    const dollDefault = (await doll.render({ clip: 0, start: 0, end: 1, view: "front" })).shots[0];
+    const blueToy24 = build24BitBmp(300, 300, () => [45, 95, 235]);
+    sharedTextures.set("HAIR3", { stem: "HAIR3", name: "HAIR3.bmp", source: "upload", bytes: blueToy24 });
+    texVersion++;
+    const dollCustom = (await doll.render({ clip: 0, start: 0, end: 1, view: "front" })).shots[0];
+    assert.equal(rgbaBuffersDiffer(dollDefault.rgba, dollCustom.rgba), true, "Shared 24-bit 300x300 texture must override 3D Babyz toy texture");
+    sharedTextures.clear();
+    texVersion++;
+    const dollRestored = (await doll.render({ clip: 0, start: 0, end: 1, view: "front" })).shots[0];
+    assert.equal(rgbaBuffersDiffer(dollDefault.rgba, dollRestored.rgba), false, "Clearing custom texture must restore 3D Babyz toy texture");
+
+    // Uploaded .baby accepts per-tab hexOptions.paletteHex and hexOptions.textures directly.
+    const uploadedCustom = await adapter.addUploadedBaby(82, {
+      bytes: env.uploadedSaveBytes,
+      fileName: "Custom.baby",
+      hexOptions: {
+        paletteHex: customHex,
+        textures: new Map([["HAIR3", build8BitBmp(16, 16, env.palette768, () => 20)]]),
+      },
+    });
+    assert.equal(uploadedCustom.supportsHex, true);
+    assert.equal(uploadedCustom.supportsItemPalette, false);
+    const uploadedDefault = await adapter.addUploadedBaby(83, {
+      bytes: env.uploadedSaveBytes,
+      fileName: "Default.baby",
+    });
+    const upCustomShot = (await uploadedCustom.render({ clip: 0, start: 0, end: 1, view: "front", blink: false })).shots[0];
+    const upDefaultShot = (await uploadedDefault.render({ clip: 0, start: 0, end: 1, view: "front", blink: false })).shots[0];
+    assert.equal(rgbaBuffersDiffer(upCustomShot.rgba, upDefaultShot.rgba), true);
+  } finally {
+    adapter.dispose();
+  }
+});
+
+test("Babyz characters connect 3D and 2D Toyz across hand, mouth, and floor-behind sockets and expose inspectToy", async () => {
+  const env = await ensureSyntheticBabyzEnvironment();
+  const { fetch } = env.createFakeFetch();
+  const adapter = createBabyzAdapter({ fetch });
+
+  try {
+    const info3d = await adapter.inspectToy("pink-rag-doll");
+    assert.equal(info3d.is3d, true);
+    assert.ok(info3d.clips.length >= 2);
+    const info2d = await adapter.inspectToy("rubber-ball");
+    assert.equal(info2d.is3d, false);
+    assert.ok(info2d.clips.length >= 2);
+
+    const baby = await adapter.addStockBaby(91, { babyId: "AB", seed: 1, name: "ToyBaby" });
+    const bare = (await baby.render({ clip: 62, start: 0, end: 1, view: "front", blink: false })).shots[0];
+
+    const with3dDoll = (await baby.render({
+      clip: 62,
+      start: 0,
+      end: 1,
+      view: "front",
+      blink: false,
+      connectedToy: { toyId: "pink-rag-doll", socket: "hand", offsetX: 35, offsetY: 0, scalePercent: 100, angleDeg: 0, flipX: false },
+    })).shots[0];
+    assert.ok(
+      with3dDoll.width !== bare.width || with3dDoll.height !== bare.height || rgbaBuffersDiffer(bare.rgba, with3dDoll.rgba),
+      "Connected 3D doll must composite into Babyz character shot",
+    );
+
+    const with2dBall = (await baby.render({
+      clip: 62,
+      start: 0,
+      end: 1,
+      view: "front",
+      blink: false,
+      connectedToy: { toyId: "rubber-ball", socket: "floor-behind", offsetX: -40, offsetY: 12, scalePercent: 150, angleDeg: 45, flipX: true },
+    })).shots[0];
+    assert.ok(
+      with2dBall.width > bare.width || rgbaBuffersDiffer(bare.rgba, with2dBall.rgba),
+      "Connected 2D filmstrip toy with offset/scale/angle must composite behind Babyz character",
+    );
+  } finally {
+    adapter.dispose();
+  }
+});
+
+function buildSyntheticBabyzCloPe(resourceName, clzText) {
+  const typeUtf16 = "CLZ";
+  const nameUpper = String(resourceName).toUpperCase();
+  const payload = new TextEncoder().encode(clzText);
+  const strTypeOffset = 88;
+  const strNameOffset = strTypeOffset + 2 + typeUtf16.length * 2;
+  const dirBlockSize = (strNameOffset + 2 + nameUpper.length * 2 + 3) & ~3;
+  const rsrcPayloadEnd = dirBlockSize + payload.length;
+  const rsrcRawSize = Math.max(512, (rsrcPayloadEnd + 511) & ~511);
+  const rsrcFileOffset = 0x200;
+  const rsrcRva = 0x1000;
+  const out = new Uint8Array(rsrcFileOffset + rsrcRawSize);
+  const view = new DataView(out.buffer);
+
+  // DOS + PE32 headers
+  view.setUint16(0, 0x5a4d, true);
+  view.setUint32(60, 0x40, true);
+  view.setUint32(0x40, 0x00004550, true);
+  view.setUint16(0x44, 0x014c, true);
+  view.setUint16(0x46, 1, true);
+  view.setUint16(0x54, 0x00e0, true);
+
+  // Optional header at 0x58
+  const opt = 0x58;
+  view.setUint16(opt, 0x010b, true);
+  view.setUint32(opt + 92, 16, true);
+  // Resource data directory [2]
+  view.setUint32(opt + 96 + 16, rsrcRva, true);
+  view.setUint32(opt + 100 + 16, dirBlockSize, true);
+
+  // Single .rsrc section header at 0x138
+  const sec = opt + 0xe0;
+  out.set(new TextEncoder().encode(".rsrc"), sec);
+  view.setUint32(sec + 8, rsrcPayloadEnd, true);
+  view.setUint32(sec + 12, rsrcRva, true);
+  view.setUint32(sec + 16, rsrcRawSize, true);
+  view.setUint32(sec + 20, rsrcFileOffset, true);
+
+  // 3-level resource directory tree inside .rsrc
+  const base = rsrcFileOffset;
+  view.setUint16(base + 12, 1, true);
+  view.setUint32(base + 16, (0x80000000 | strTypeOffset) >>> 0, true);
+  view.setUint32(base + 20, (0x80000000 | 24) >>> 0, true);
+
+  view.setUint16(base + 24 + 12, 1, true);
+  view.setUint32(base + 24 + 16, (0x80000000 | strNameOffset) >>> 0, true);
+  view.setUint32(base + 24 + 20, (0x80000000 | 48) >>> 0, true);
+
+  view.setUint16(base + 48 + 14, 1, true);
+  view.setUint32(base + 48 + 16, 1033, true);
+  view.setUint32(base + 48 + 20, 72, true);
+
+  // Leaf data entry at +72
+  view.setUint32(base + 72, rsrcRva + dirBlockSize, true);
+  view.setUint32(base + 76, payload.length, true);
+
+  // Length-prefixed UTF-16 resource strings
+  view.setUint16(base + strTypeOffset, typeUtf16.length, true);
+  for (let i = 0; i < typeUtf16.length; i++) {
+    view.setUint16(base + strTypeOffset + 2 + i * 2, typeUtf16.charCodeAt(i), true);
+  }
+  view.setUint16(base + strNameOffset, nameUpper.length, true);
+  for (let i = 0; i < nameUpper.length; i++) {
+    view.setUint16(base + strNameOffset + 2 + i * 2, nameUpper.charCodeAt(i), true);
+  }
+
+  out.set(payload, base + dirBlockSize);
+  return out;
+}
+
+test("Babyz clothes catalog, multi-slot wardrobe conflicts, per-garment palettes, and uploaded .clo PE modules work like Petz", async () => {
+  const env = await ensureSyntheticBabyzEnvironment();
+  const { fetch } = env.createFakeFetch();
+  const adapter = createBabyzAdapter({ fetch });
+
+  try {
+    const items = await adapter.loadClothesCatalog();
+    assert.deepEqual(
+      items.map(item => ({ id: item.id, name: item.name, category: item.category, kind: item.kind })),
+      [
+        { id: "baseball-hat", name: "Baseball Hat", category: "hats", kind: 8 },
+        { id: "bee-jumper", name: "Bee Jumper", category: "onesies", kind: 3 },
+        { id: "white-diaper", name: "White Diaper", category: "onesies", kind: 1 },
+      ],
+    );
+
+    const kindOf = new Map(items.map(item => [item.id, item.kind]));
+    // Non-conflicting jumper (kind 3) + hat (kind 8) stay worn together
+    let worn = toggleBabyzWornGarment([], "bee-jumper", id => kindOf.get(id) ?? 0);
+    worn = toggleBabyzWornGarment(worn, "baseball-hat", id => kindOf.get(id) ?? 0);
+    assert.deepEqual(worn, ["bee-jumper", "baseball-hat"]);
+    // Diaper (kind 1) conflicts with Jumper (kind 3) and replaces it while keeping Hat (kind 8)
+    worn = toggleBabyzWornGarment(worn, "white-diaper", id => kindOf.get(id) ?? 0);
+    assert.deepEqual(worn, ["baseball-hat", "white-diaper"]);
+
+    const baby = await adapter.addStockBaby(101, { babyId: "WG", seed: 5 });
+    // Wearing both Bee Jumper (RGB 245, 205, 45) and Baseball Hat (RGB 45, 95, 235) simultaneously
+    const bothShot = (await baby.render({
+      clip: 0,
+      view: "front",
+      blink: false,
+      clothes: ["bee-jumper", "baseball-hat"],
+    })).shots[0];
+    assert.equal(hasOpaqueRgb(bothShot.rgba, 245, 205, 45), true, "Expected Bee Jumper pixels");
+    assert.equal(hasOpaqueRgb(bothShot.rgba, 45, 95, 235), true, "Expected Baseball Hat pixels");
+
+    // Per-garment Addballz palette override recolors Baseball Hat (index 40 -> magenta #dc14be) without altering Bee Jumper
+    const hatPalHex = Array.from({ length: 256 }, (_, i) => {
+      if (i === 40) return "#dc14be";
+      const r = env.palette768[i * 3];
+      const g = env.palette768[i * 3 + 1];
+      const b = env.palette768[i * 3 + 2];
+      return `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${b.toString(16).padStart(2, "0")}`;
+    });
+    const recoloredHatShot = (await baby.render({
+      clip: 0,
+      view: "front",
+      blink: false,
+      clothes: ["bee-jumper", "baseball-hat"],
+      resolvedClothPalettes: {
+        "baseball-hat": { palette: null, addballz: hatPalHex },
+      },
+    })).shots[0];
+    assert.equal(hasOpaqueRgb(recoloredHatShot.rgba, 220, 20, 190), true, "Expected recolored Baseball Hat pixels");
+    assert.equal(hasOpaqueRgb(recoloredHatShot.rgba, 245, 205, 45), true, "Expected Bee Jumper to keep default palette");
+
+    // Uploaded Babyz .clo PE32 module (Glasses, kind 10, palette index 60 = RGB 40, 175, 90)
+    const glassesClz = [
+      "[Add Clothing]",
+      "Glasses",
+      "end",
+      "100, 120, 80",
+      "0, -28, 8, -72, 60, 244, 0, 0, 1, 56, -1",
+      "0, 28, 8, -72, 60, 244, 0, 0, 1, 56, -1",
+      "end",
+      "0, 1, 0, 60, 244, 244, 80, 80, 0, 0",
+      "end",
+    ].join("\n");
+    const cloBytes = buildSyntheticBabyzCloPe("PARTYGLASSES", glassesClz);
+    const customItem = await adapter.addCustomCloth(cloBytes, "Party Glasses.clo");
+    assert.equal(customItem.custom, true);
+    assert.equal(customItem.category, "glasses");
+    assert.equal(customItem.kind, 12);
+    assert.equal(customItem.name, "Party Glasses");
+
+    const tripleOutfitShot = (await baby.render({
+      clip: 0,
+      view: "front",
+      blink: false,
+      clothes: ["bee-jumper", "baseball-hat", customItem.id],
+    })).shots[0];
+    assert.equal(hasOpaqueRgb(tripleOutfitShot.rgba, 40, 175, 90), true, "Expected uploaded Party Glasses pixels");
+    assert.equal(hasOpaqueRgb(tripleOutfitShot.rgba, 245, 205, 45), true, "Expected Bee Jumper pixels alongside uploaded .clo");
+    assert.equal(hasOpaqueRgb(tripleOutfitShot.rgba, 45, 95, 235), true, "Expected Baseball Hat pixels alongside uploaded .clo");
+  } finally {
+    adapter.dispose();
+  }
+});
+
+test("Babyz characters support Body paint across classic 10-shade bands and Custom RGB ramps without tainting eye whites or worn clothes", async () => {
+  const env = await ensureSyntheticBabyzEnvironment();
+  const { fetch } = env.createFakeFetch();
+  const adapter = createBabyzAdapter({ fetch });
+
+  try {
+    const baby = await adapter.addStockBaby(102, { babyId: "AB", seed: 1 });
+    assert.equal(baby.supportsPaint, true);
+    assert.equal(baby.paintConfig?.mode, "babyz");
+    assert.equal(baby.paintConfig?.supportsCustomRgb, true);
+    assert.equal(baby.paintConfig?.bands?.length, 18);
+    const partIds = (baby.paintConfig?.parts ?? []).map(p => p.id);
+    for (const expectedPart of ["head", "hair", "eyelids", "irises", "body"]) {
+      assert.ok(partIds.includes(expectedPart), `Expected ${expectedPart} in Babyz paintConfig.parts (${partIds})`);
+    }
+
+    const baseShot = (await baby.render({
+      clip: 0,
+      view: "front",
+      expression: "wide",
+      blink: false,
+      clothes: ["bee-jumper"],
+    })).shots[0];
+
+    // Paint head and hair with Custom RGB ramps and irises with a classic 10-shade band
+    const paintedShot = (await baby.render({
+      clip: 0,
+      view: "front",
+      expression: "wide",
+      blink: false,
+      clothes: ["bee-jumper"],
+      bodyPaint: {
+        groups: {
+          head: "#22aacc",
+          hair: "#cc33aa",
+          irises: 14,
+        },
+      },
+    })).shots[0];
+    assert.equal(rgbaBuffersDiffer(baseShot.rgba, paintedShot.rgba), true, "Body paint must recolor Babyz head, hair, and irises");
+    // Eyeball sclera white (palette index 15 = 255, 255, 255) and Bee Jumper yellow (245, 205, 45) stay intact
+    assert.equal(hasOpaqueRgb(paintedShot.rgba, 255, 255, 255), true, "Eyeball whites must stay white under Custom RGB body paint");
+    assert.equal(hasOpaqueRgb(paintedShot.rgba, 245, 205, 45), true, "Worn Bee Jumper must keep its default colors when body is painted");
+  } finally {
+    adapter.dispose();
+  }
+});
+
+function build16BitXrgb1555Bmp(width, height, wordAt) {
+  const stride = Math.ceil(width * 2 / 4) * 4;
+  const offset = 54;
+  const out = new Uint8Array(offset + stride * height);
+  const view = new DataView(out.buffer);
+  out[0] = 0x42;
+  out[1] = 0x4d;
+  view.setUint32(2, out.length, true);
+  view.setUint32(10, offset, true);
+  view.setUint32(14, 40, true);
+  view.setInt32(18, width, true);
+  view.setInt32(22, height, true);
+  view.setUint16(26, 1, true);
+  view.setUint16(28, 16, true);
+  view.setUint32(34, stride * height, true);
+  for (let y = 0; y < height; y++) {
+    const dstRow = offset + (height - 1 - y) * stride;
+    for (let x = 0; x < width; x++) {
+      view.setUint16(dstRow + x * 2, wordAt(x, y), true);
+    }
+  }
+  return out;
+}
+
+function buildHexedFullAgeBabySaveBytes(palette768) {
+  const headerSize = 0x435;
+  const bodyMarker = new TextEncoder().encode("pfmagic1\0");
+  const cacheEnd = Uint8Array.of(0x00, 0xaa, 0xcc, 0xbb, 0x03);
+
+  // Build >256 total balls (12 base + 260 added = 272 balls) to exercise enlarged depth ordering,
+  // added-ball polygons with edge colors and outline = 0, centered (0, 0, 0) unprojected blush paint,
+  // and custom 16-bit + 8-bit [Texture List] tile dimensions.
+  const addedRows = [];
+  for (let i = 0; i < 256; i++) {
+    const dx = -24 + (i % 16) * 3;
+    const dy = -48 - Math.floor(i / 16) * 2;
+    addedRows.push(`0, ${dx}, ${dy}, 12, 41, 244, 0, 1, 0, -1, 18, 8, 0, 1`);
+  }
+  // Six wing balls behind the torso (indices 268..273) forming two adjacent polygons with an inner seam
+  addedRows.push("4, -95, -55, 28, 60, 244, 0, 0, 0, -1, 12, 0, 0, -1");
+  addedRows.push("4, 95, -55, 28, 60, 244, 0, 0, 0, -1, 12, 0, 0, -1");
+  addedRows.push("4, 95, 55, 28, 60, 244, 0, 0, 0, -1, 12, 0, 0, -1");
+  addedRows.push("4, -95, 55, 28, 60, 244, 0, 0, 0, -1, 12, 0, 0, -1");
+  addedRows.push("4, 0, -55, 28, 60, 244, 0, 0, 0, -1, 4, 0, 0, -1");
+  addedRows.push("4, 0, 55, 28, 60, 244, 0, 0, 0, -1, 4, 0, 0, -1");
+
+  const activeCacheText = [
+    "[Texture List]",
+    "\\art\\autobuild\\hair3.bmp 1",
+    "\\Resource\\Babyz\\curl_16bit.bmp 0 40 40",
+    "\\Resource\\Babyz\\wing_8bit.bmp 0 128 128",
+    "\\Resource\\Babyz\\brow_8bit.bmp 0 16 16",
+    "[Little one]",
+    `${UPLOADED_BABY_ROLE.appearance}.lnz`,
+    "[256 Eyelid Color]",
+    "20",
+    "[Add Ball]",
+    ...addedRows,
+    "0, 0, -24, -48, 30, 244, 0, 0, 0, -1, 10, 8, 0, 3",
+    "[Polygons]",
+    "268, 272, 273, 271, 60, 30, 30, 0, 2, 0",
+    "272, 269, 270, 273, 60, 30, 30, 0, 2, 0",
+    "[Paint Ballz]",
+    "8, 85, 0, 0, 0, 20, -1, 0, -1, -1, -1, 0",
+  ].join("\n");
+  const uneditedSecondCache = [
+    "[Texture List]",
+    "\\art\\autobuild\\hair3.bmp 1",
+    "[Little one]",
+    `${UPLOADED_BABY_ROLE.appearance}.lnz`,
+  ].join("\n");
+
+  const c0Bytes = new TextEncoder().encode(activeCacheText);
+  const c1Bytes = new TextEncoder().encode(uneditedSecondCache);
+  const firstCacheBodyOffset = 6916 - headerSize;
+  const slotsBodyOffset = firstCacheBodyOffset + c0Bytes.length + cacheEnd.length + c1Bytes.length + cacheEnd.length + 4;
+  const body = new Uint8Array(slotsBodyOffset + 21 * 196 + 8);
+  const bodyView = new DataView(body.buffer);
+
+  body.set(bodyMarker, 0);
+  bodyView.setUint32(0x484 - headerSize, UPLOADED_BABY_ROLE.seed, true);
+  bodyView.setInt32(0xde8 - headerSize + 8, UPLOADED_BABY_ROLE.savedFatness, true);
+  // Full-age baby (age = 100 at save offset 0xe08) selects active cache c0 when c0 and c1 diverge
+  bodyView.setInt32(0xe08 - headerSize, 100, true);
+
+  const colorsAt = 3600 - headerSize;
+  body[colorsAt] = 1;
+  body[colorsAt + 1] = 0;
+  bodyView.setInt32(colorsAt + 2, 18, true);
+  const maskLenAt = colorsAt + 6;
+  bodyView.setUint32(maskLenAt, 645, true);
+  const groupsLenAt = maskLenAt + 4 + 645;
+  bodyView.setUint32(groupsLenAt, 15, true);
+  const ballsLenAt = groupsLenAt + 4 + 60;
+  bodyView.setUint32(ballsLenAt, 645, true);
+
+  body.set(bodyMarker, 6907 - headerSize);
+  let cursor = firstCacheBodyOffset;
+  body.set(c0Bytes, cursor);
+  cursor += c0Bytes.length;
+  body.set(cacheEnd, cursor);
+  cursor += cacheEnd.length;
+  body.set(c1Bytes, cursor);
+  cursor += c1Bytes.length;
+  body.set(cacheEnd, cursor);
+  cursor += cacheEnd.length;
+  bodyView.setUint32(cursor, UPLOADED_BABY_ROLE.seed, true);
+
+  const portrait = new Uint8Array(40 + 1024 + 200 * 150);
+  const pView = new DataView(portrait.buffer);
+  pView.setUint32(0, 40, true);
+  pView.setInt32(4, 200, true);
+  pView.setInt32(8, 150, true);
+  pView.setUint16(12, 1, true);
+  pView.setUint16(14, 8, true);
+  pView.setUint32(20, 200 * 150, true);
+  for (let i = 0; i < 256; i++) {
+    const p = 40 + i * 4;
+    portrait[p] = palette768[i * 3 + 2];
+    portrait[p + 1] = palette768[i * 3 + 1];
+    portrait[p + 2] = palette768[i * 3];
+  }
+  portrait.fill(43, 1064);
+
+  return frameBabySave({
+    id: UPLOADED_BABY_ROLE.houseId,
+    baby: {
+      name: UPLOADED_BABY_ROLE.name,
+      appearance: UPLOADED_BABY_ROLE.appearance,
+      seed: UPLOADED_BABY_ROLE.seed,
+      initialFatness: UPLOADED_BABY_ROLE.initialFatness,
+      loadType: UPLOADED_BABY_ROLE.loadType,
+    },
+    sessionId: UPLOADED_BABY_ROLE.sessionId,
+    body,
+    portrait,
+  });
+}
+
+test("Image Maker renders hexed full-age Babyz saves with diverging caches, 16-bit chroma-transparent tiles, >256 balls, added polygons, and centered paintballs", async () => {
+  const env = await ensureSyntheticBabyzEnvironment();
+  const { fetch } = env.createFakeFetch();
+  const sharedTextures = new Map();
+  let texVersion = 1;
+  const adapter = createBabyzAdapter({
+    fetch,
+    resolveCustomTexture: stem => sharedTextures.get(stem) ?? null,
+    getCustomTextureVersion: () => texVersion,
+  });
+
+  try {
+    // 16-bit XRGB1555 curl tile (40x40) with 0x7c1f (#ff00ff) transparent border and blue (50, 90, 210 -> index 17) interior
+    const blueWord = ((50 >> 3) << 10) | ((90 >> 3) << 5) | (210 >> 3);
+    const curl16Bmp = build16BitXrgb1555Bmp(40, 40, (x, y) => (x < 4 || y < 4 ? 0x7c1f : blueWord));
+    // 8-bit wing texture (16x16) filled with green palette index 60 (RGB 40, 175, 90)
+    const wing8Bmp = build8BitBmp(16, 16, env.palette768, () => 60);
+
+    sharedTextures.set("CURL_16BIT", { stem: "CURL_16BIT", name: "curl_16bit.bmp", source: "localFiles", bytes: curl16Bmp });
+    sharedTextures.set("WING_8BIT", { stem: "WING_8BIT", name: "wing_8bit.bmp", source: "localFiles", bytes: wing8Bmp });
+    sharedTextures.set("BROW_8BIT", { stem: "BROW_8BIT", name: "brow_8bit.bmp", source: "localFiles", bytes: wing8Bmp });
+
+    const saveBytes = buildHexedFullAgeBabySaveBytes(env.palette768);
+    const session = await adapter.addUploadedBaby(205, {
+      bytes: saveBytes,
+      fileName: `${UPLOADED_BABY_ROLE.fileStem}.baby`,
+    });
+    assert.deepEqual(session.missingTextures, []);
+
+    const frontShot = (await session.render({
+      clip: 0,
+      view: "front",
+      blink: false,
+    })).shots[0];
+    const backShot = (await session.render({
+      clip: 0,
+      view: "back",
+      blink: false,
+    })).shots[0];
+
+    // Wing polygon (palette index 60 = RGB 40, 175, 90) and its edge color (index 30 = RGB 245, 205, 45) render cleanly
+    assert.equal(hasOpaqueRgb(backShot.rgba, 40, 175, 90), true, "Expected textured wing polygon on added balls > 256");
+    assert.equal(hasOpaqueRgb(backShot.rgba, 245, 205, 45), true, "Expected wing polygon edge color");
+    // Centered (0, 0, 0) unprojected blush paintball on cheek ball 8 (palette index 20 = RGB 230, 50, 50) renders on front view
+    assert.equal(hasOpaqueRgb(frontShot.rgba, 230, 50, 50), true, "Expected centered (0, 0, 0) unprojected paintball");
+    // 16-bit XRGB1555 curl texture maps opaque pixels to palette index 17 (50, 90, 210) with zero #ff00ff magenta fringe
+    assert.equal(hasOpaqueRgb(backShot.rgba, 50, 90, 210), true, "Expected 16-bit curl texture opaque pixels");
+    assert.equal(hasOpaqueRgb(frontShot.rgba, 255, 0, 255), false, "16-bit 0x7c1f chroma key must stay transparent");
+    assert.equal(hasOpaqueRgb(backShot.rgba, 255, 0, 255), false, "16-bit 0x7c1f chroma key must stay transparent on back view");
   } finally {
     adapter.dispose();
   }

@@ -73,7 +73,7 @@ def run(browser,origin,runtime):
   unlock_supported_toys(panel)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
-  current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)
+  current=native(page,AREA);travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room');wait(25)
   assert state()['roster']==0
   acquire(450,600);result['acquired']=car()
   result['drive']=drive();print(json.dumps({'stage':'red_toy_car-drive','runtime':runtime,'drive':result['drive']}),flush=True)
@@ -108,12 +108,12 @@ def run(browser,origin,runtime):
     except Exception:page.wait_for_timeout(20)
    poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=600)
    if native(page,AREA)!='Family Room':
-    current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room')
+    current=native(page,AREA);travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
     first=native(page,FIRST)
    # Let restored startup settle (the scene can still be published) before releasing the button.
    wait(25);page.mouse.up();wait(5)
    if native(page,AREA)!='Family Room':
-    current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)
+    current=native(page,AREA);travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room');wait(25)
    for _ in range(40):
     if any(r['inArea']for r in state()['toys']):break
     wait(2)

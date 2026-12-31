@@ -103,7 +103,7 @@ def basket_acceptance(page,poll,tick,toy,out,save):
         t=native(page,VIEW)['transform'];page.mouse.move(t['left']+x*t['sx'],t['top']+y*t['sy'],steps=steps);wait(2)
     def go(scene):
         current=native(page,AREA)
-        if current!=scene:travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,scene)
+        if current!=scene:travel(page,poll,tick,'global66ab54', 0x3ca4,scene)
         wait(25)
     first=state(True);theme=first['theme'];save('basket-candidate',first=first)
     if not theme or not all(theme[k] for k in ['registered','grabbable','baskable','saveable']):
@@ -264,7 +264,7 @@ def run(browser,origin,runtime,out,source,target_delivery=None):
         assert ('worker' if application_worker(page) else 'main')==runtime
         native(page,INSTALL,target_delivery)
         start=tick();deadline=time.monotonic()+360
-        travel(page,poll,tick,'global66aacc',0x3c90,'Beach')
+        travel(page,poll,tick,'global66ab54', 0x3ca4,'Beach')
         point=native(page,POINT,[800,100]);page.mouse.move(point['x'],point['y'])
         initial=native(page,STATE);save('entered',state=initial,startTick=start)
         last=-1;delivered=None

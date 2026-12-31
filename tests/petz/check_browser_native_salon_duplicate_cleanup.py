@@ -40,7 +40,7 @@ def run(browser,origin,runtime,out,legacy):
     def state():return native(s.page,STATE)
     def go(destination):
         current=native(s.page,AREA)
-        if current!=destination:travel(s.page,s.poll,s.tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,destination)
+        if current!=destination:travel(s.page,s.poll,s.tick,'global66ab54', 0x3ca4,destination)
     def strict_close():
         row=close_game(s.page,s.poll);assert row['input']['windows']==0 and not row['input']['captured'],row;return row
     def checkpoint(label):

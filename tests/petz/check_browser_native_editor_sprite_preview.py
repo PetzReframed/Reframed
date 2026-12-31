@@ -56,7 +56,7 @@ def run(browser, origin, runtime):
             return seen
 
         start(page, poll, runtime, origin)
-        travel(page, poll, tick, 'global66aacc', 0x3c90, 'Editor'); d = dialog(252)
+        travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Editor'); d = dialog(252)
         menu(d, 'Goto', 'Footprint Type'); d = dialog(257); wait(3)
         combo = d.locator('[data-native-control-id="1242"]')
         out['footRows'] = combo.locator('option').all_inner_texts()

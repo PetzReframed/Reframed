@@ -79,7 +79,7 @@ def run(browser,origin,runtime):
     try:
         page,errors,poll,tick=start(context,origin,runtime)
         install_ship_observer(page)
-        entered=travel(page,poll,tick,'global66aacc',0x3c90,'South Seas');entered.pop('rows')
+        entered=travel(page,poll,tick,'global66ab54', 0x3ca4,'South Seas');entered.pop('rows')
         result=observe_ship_cycle(page,tick,errors)
         # Stop observing before the exit can retire this exact owner.
         native(page,'(R,C,G)=>G.shipCycleObservation.restore()')

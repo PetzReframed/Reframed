@@ -1352,7 +1352,8 @@ publication and weather updates,
 [native-alpo-draw-point.js](../../../web/petz/native-alpo-draw-point.js) scan and retire canonical actor, dirty-region
 and empty `BallState` bytes directly, clip canonical `XDrawPort` sprite draws in one `DataView` pass, re-park settled
 widescreen weather particles with heap-backed `ShlGlobals`, defer stack-frame record projections until an actor
-actually draws, clip scenery `beforeFixture` snapshots to sprite bounds in
+actually draws, shade composed rare-weather dirty rectangles as a front layer while mirroring unshaded bases for
+intermediate presentation phases in
 [native-rare-weather-drawing.js](../../../web/petz/native-rare-weather-drawing.js), and keep falling raindrops and
 snowflakes on allocation-free scalar motion capture in
 [browser-frame-motion.js](../../../web/petz/browser-frame-motion.js)

@@ -65,7 +65,7 @@ def run(browser,origin,runtime,ticks):
   assert native(page,AREA)=='Adoption Center'
   native(page,OBSERVE)
   tick=lambda:page.evaluate(SNAPSHOT)['tick']
-  entry=travel(page,poll,tick,'global66aacc',0x3c90,'Family Room');start=tick()
+  entry=travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room');start=tick()
   assert native(page,'R=>R.owners.world.global66aa04')==0
   print(json.dumps({'stage':'family-room-sustained-start','runtime':runtime,'tick':start,'roster':0}),flush=True)
   for target in range(start+300,start+ticks+300,300):

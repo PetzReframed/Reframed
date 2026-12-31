@@ -117,14 +117,28 @@ async function resources({ species, breedName, definitionPath }, { names, pictur
   // Each clothing packet lists the complete common bitmap library. Only
   // fetch the saved coat's remaining textures after the breed libraries.
   collectStock(payload.clothes?.[0]?.modules[1]);
+  const needsMoreStock = () => {
+    for (const name of names) {
+      if (!pictures.has(name) && !stock.has(name)) return true;
+    }
+    return false;
+  };
   // Cross-breed hexes can also reference bitmaps shipped in other stock breeds, species Rez libraries, or restored looks.
-  if (stock.size < names.size) {
+  if (needsMoreStock()) {
     collectStock(payload.bunnyLooks);
     for (const other of payload.breeds) {
       for (const module of other.modules) collectStock(module);
       if (other.restored) collectStock({ resources: other.restored });
       if (other.port) collectStock({ resources: other.port });
     }
+  }
+  if (needsMoreStock()) {
+    for (const fileRow of payload.files ?? []) {
+      if (!/\/(?:Downloaded_Textures|Textures)\/[^/]+\.bmp$/i.test(fileRow.path ?? "")) continue;
+      const stem = fileRow.path.split("/").pop().slice(0, -4).toUpperCase();
+      if (names.has(stem) && !pictures.has(stem) && !stock.has(stem)) stock.set(stem, fileRow);
+    }
+    for (const mod of payload.garments?.modules ?? []) collectStock(mod);
   }
   const rows = [...sprites, ...milk, ...bone, palette, ...library, ...stock.values()];
   if (!custom) rows.push(packet.breedModule);
@@ -200,8 +214,10 @@ export async function renderPlayer(appearance, options, onDraw) {
         notices.push("Add " + loaded.missingTextures.map(name => name + ".bmp").join(", ") + " under Hex options to show the missing textures.");
       }
       model = visibleModel(body);
-      textures = [...loaded.textureSources].map(([index, { width, height, indices, remaps }]) =>
-        [index, width, height, Array.from(indices), Array.from(remaps)]);
+      textures = [...loaded.textureSources].map(([index, { width, height, indices, remaps, surfaceWidth, surfaceHeight }]) =>
+        surfaceWidth !== undefined && surfaceWidth !== 256 || surfaceHeight !== undefined && surfaceHeight !== 256
+          ? [index, width, height, Array.from(indices), Array.from(remaps), surfaceWidth ?? 256, surfaceHeight ?? 256]
+          : [index, width, height, Array.from(indices), Array.from(remaps)]);
     }
     const { frames, frameRotations, frameRadii } = body;
     if (frames.some(frame => frame.some(([x, y, z], i) => body.balls[i].visible &&

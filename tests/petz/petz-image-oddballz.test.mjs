@@ -914,12 +914,22 @@ test("addStockCreature renders 3D Oddballz poses with spin, inPlace, expression/
   assert.equal(walret.game, "oddballz");
   assert.equal(walret.kind, "creature");
   assert.equal(walret.is3d, true);
-  assert.equal(walret.supportsHex, false);
+  assert.equal(walret.supportsHex, true);
+  assert.deepEqual(walret.hexCapabilities, {
+    breed: false,
+    palette: true,
+    textures: true,
+    irises: false,
+    transparency: false,
+  });
+  assert.deepEqual(walret.textureNames, ["HAIR10"]);
   assert.equal(walret.supportsClothes, false);
   assert.equal(walret.name, "Wally");
   assert.equal(walret.species, "oddballz");
   assert.equal(walret.breedName, "Walret");
   assert.equal(walret.clips.length, 4);
+  assert.equal(walret.clips[0].label, "Stretch and greet");
+  assert.equal(walret.clips[2].label, "Hatch from egg");
   assert.ok(walret.presets.length >= 3);
 
   const loops = walret.standingLoops();
@@ -970,6 +980,7 @@ test("addStockCreature renders 3D Oddballz poses with spin, inPlace, expression/
   // Jester honors animationOverrides (clip 4) and scoped textureOverrides.
   const jester = await adapter.addStockCreature(3, { code: "JE" });
   assert.equal(jester.clips.length, 5);
+  assert.equal(jester.clips[4].label, "Howl and laugh");
   assert.ok(jester.presets.some(p => p.clip === 4));
   const jesterIdle = await jester.render({ clip: 1, start: 0, end: 1, view: "front" });
   assert.ok(shotsDiffer(jesterIdle.shots[0], idleRender.shots[0]), "Jester scoped texture override must change rendered coat pixels");
@@ -1246,4 +1257,137 @@ test("Oddballz creatures support per-body-area ramp and Flavorizer pattern paint
   const toy2dDefault = await toy2d.render({ clip: 0, start: 0, end: 1 });
   const toy2dSwapped = await toy2d.render({ clip: 0, start: 0, end: 1, itemPaletteRgb: invertedRgb });
   assert.equal(shotsDiffer(toy2dDefault.shots[0], toy2dSwapped.shots[0]), true);
+});
+
+test("Oddballz creatures and 3D toys support custom 256-color palettes and 8-bit/24-bit texture overrides", async () => {
+  function build24BitBmp(width, height, rgbAt) {
+    const stride = (width * 3 + 3) & ~3;
+    const pixelOffset = 54;
+    const out = new Uint8Array(pixelOffset + stride * height);
+    const view = new DataView(out.buffer);
+    out[0] = 0x42; out[1] = 0x4d;
+    view.setUint32(2, out.length, true);
+    view.setUint32(10, pixelOffset, true);
+    view.setUint32(14, 40, true);
+    view.setInt32(18, width, true);
+    view.setInt32(22, height, true);
+    view.setUint16(26, 1, true);
+    view.setUint16(28, 24, true);
+    for (let y = 0; y < height; y++) {
+      const row = pixelOffset + (height - 1 - y) * stride;
+      for (let x = 0; x < width; x++) {
+        const [r, g, b] = rgbAt(x, y);
+        out[row + x * 3] = b;
+        out[row + x * 3 + 1] = g;
+        out[row + x * 3 + 2] = r;
+      }
+    }
+    return out;
+  }
+
+  const fixture = createSyntheticOddballzBundleServer();
+  const sharedTextures = new Map();
+  let texVersion = 0;
+  const adapter = createOddballzAdapter({
+    fetch: fixture.fetch,
+    unpack: fixture.unpack,
+    resolveCustomTexture: stem => sharedTextures.get(stem) ?? null,
+    getCustomTextureVersion: () => texVersion,
+  });
+
+  const creature = await adapter.addStockCreature(60, { code: "WA", name: "Walret" });
+  assert.equal(creature.supportsHex, true);
+  assert.deepEqual(creature.textureNames, ["HAIR10"]);
+  const baseShot = (await creature.render({ clip: 0, start: 0, end: 1, view: "front", blink: false })).shots[0];
+
+  // Coat palette override recolors the creature using the custom 768-byte RGB table.
+  const invertedRgb = Uint8Array.from(fixture.rgb, v => 255 - v);
+  const palShot = (await creature.render({
+    clip: 0,
+    start: 0,
+    end: 1,
+    view: "front",
+    blink: false,
+    coatPaletteRgb: invertedRgb,
+  })).shots[0];
+  assert.equal(shotsDiffer(baseShot, palShot), true, "Custom coatPaletteRgb must recolor Oddballz creature");
+
+  // 24-bit 16x16 custom BMP tiles cleanly onto Oddballz's 128x64 ramp surface and overrides HAIR10 live.
+  const ramp12Rgb = [fixture.rgb[135 * 3], fixture.rgb[135 * 3 + 1], fixture.rgb[135 * 3 + 2]];
+  const customHair24 = build24BitBmp(16, 16, () => ramp12Rgb);
+  sharedTextures.set("HAIR10", { stem: "HAIR10", name: "HAIR10.bmp", source: "upload", bytes: customHair24 });
+  texVersion++;
+  const texShot = (await creature.render({ clip: 0, start: 0, end: 1, view: "front", blink: false })).shots[0];
+  assert.equal(shotsDiffer(baseShot, texShot), true, "Shared 24-bit HAIR10 texture must override stock HAIR10");
+
+  // Clearing shared textures restores the stock Oddballz texture on next render.
+  sharedTextures.clear();
+  texVersion++;
+  const restoredShot = (await creature.render({ clip: 0, start: 0, end: 1, view: "front", blink: false })).shots[0];
+  assert.equal(shotsDiffer(baseShot, restoredShot), false, "Clearing custom texture must restore stock HAIR10");
+
+  // Textured 3D Oddballz toy exposes supportsHex and applies per-toy texture overrides.
+  const snowDefault = await adapter.addToy(61, { toyId: "SNOW" });
+  assert.equal(snowDefault.supportsHex, true);
+  assert.deepEqual(snowDefault.textureNames, ["ANT4"]);
+  const snowBaseShot = (await snowDefault.render({ clip: 0, start: 0, end: 1 })).shots[0];
+  const snowCustom = await adapter.addToy(62, {
+    toyId: "SNOW",
+    hexOptions: { textures: new Map([["ANT4", customHair24]]) },
+  });
+  const snowCustomShot = (await snowCustom.render({ clip: 0, start: 0, end: 1 })).shots[0];
+  assert.equal(shotsDiffer(snowBaseShot, snowCustomShot), true, "Custom ANT4 texture must override 3D Oddballz toy texture");
+});
+
+test("Oddballz creatures connect 3D Locopop/Grub and 2D filmstrip Toyz across suckle, paws, ride, and clip-6 auto eat transitions", async () => {
+  const fixture = createSyntheticOddballzBundleServer({ richCreaturePresets: true });
+  const adapter = createOddballzAdapter({
+    fetch: fixture.fetch,
+    unpack: fixture.unpack,
+  });
+
+  const lolpInfo = await adapter.inspectToy("LOLP");
+  assert.equal(lolpInfo.is3d, true);
+  assert.ok(lolpInfo.clips.length >= 1);
+  const ballInfo = await adapter.inspectToy("BALL");
+  assert.equal(ballInfo.is3d, false);
+  assert.ok(ballInfo.clips.length >= 1);
+
+  const creature = await adapter.addStockCreature(70, { code: "HK", name: "Honker" });
+
+  // 1. Locopop (LOLP) on suckle clip 103 composites stick into mouth and alters rendered shot.
+  const bareSuckle = (await creature.render({ clip: 103, start: 0, end: 1, view: "front", blink: false })).shots[0];
+  const withLocopop = (await creature.render({
+    clip: 103,
+    start: 0,
+    end: 1,
+    view: "front",
+    blink: false,
+    connectedToy: { toyId: "LOLP", socket: "auto", offsetX: 18, offsetY: 0, scalePercent: 120, angleDeg: 0, flipX: false },
+  })).shots[0];
+  assert.equal(shotsDiffer(bareSuckle, withLocopop), true, "Connected Locopop on suckle clip 103 must draw onto creature");
+
+  // 2. 2D Seismo-Ball (BALL) on ride socket composites behind creature feet.
+  const bareIdle = (await creature.render({ clip: 1, start: 0, end: 1, view: "front", blink: false })).shots[0];
+  const withBallRide = (await creature.render({
+    clip: 1,
+    start: 0,
+    end: 1,
+    view: "front",
+    blink: false,
+    connectedToy: { toyId: "BALL", socket: "ride", offsetX: 0, offsetY: 24, scalePercent: 150, angleDeg: 0, flipX: false },
+  })).shots[0];
+  assert.equal(shotsDiffer(bareIdle, withBallRide), true, "Connected 2D Seismo-Ball on ride socket must draw behind creature");
+
+  // 3. Clip 6 ("Eat Food From Paws") in Auto socket mode transitions from paws (frame 0) -> hidden after swallow (frame 19 if present).
+  const bareClip0 = (await creature.render({ clip: 0, start: 0, end: 1, view: "front", blink: false })).shots[0];
+  const withGrubPaws = (await creature.render({
+    clip: 0,
+    start: 0,
+    end: 1,
+    view: "front",
+    blink: false,
+    connectedToy: { toyId: "GRUB", socket: "paws", offsetX: -24, offsetY: 0 },
+  })).shots[0];
+  assert.equal(shotsDiffer(bareClip0, withGrubPaws), true, "Connected 3D Grub on paws socket must composite with creature");
 });

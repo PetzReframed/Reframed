@@ -235,12 +235,15 @@ The Petz 5 Adoption Center paintings continue the brick wall, stone cap and lawn
 across the full view in daylight, at night and in overcast weather.
 
 The Petz 4 Adoption Center uses the complete painting in daylight, at night and
-in overcast weather. Its static facade and combined Dogz and Catz logo remain
-part of the painting in every resource mode. When the widescreen artwork is
-installed, the [Adoption Center draw routine](../../../web/petz/native-adoption-sprite-drawing.js)
+in overcast weather. Its static facade, combined Dogz and Catz logo and standing
+Lost and Found cork board remain part of the painting in every resource mode.
+When the widescreen artwork is installed, the
+[Adoption Center draw routine](../../../web/petz/native-adoption-sprite-drawing.js)
 skips the original facade overlay. Pet availability and adoption controls keep
-their native behavior, and door animations adapt to the backdrop's lighting.
-Classic retains its original artwork and drawing behavior.
+their native behavior, door animations adapt to the backdrop's lighting and
+opening the large Lost and Found board at night selects its nighttime corkboard.
+Classic retains the 8-bit Petz 4 backdrop with the added cork board and its
+native drawing behavior.
 
 The Petz 5 Kitchen's cream dishwasher has a silver handle panel and black timer panel.
 The yellow stove has four electric coils. Both appliances are part of the complete

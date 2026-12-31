@@ -192,7 +192,7 @@ def run(browser,origin,runtime,initial):
                 installation.set_mode(mode);page.reload(wait_until='domcontentloaded')
                 page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
                 poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
-            if native(page,AREA)!='Kitchen':travel(page,poll,tick,'global66aacc',0x3c90,'Kitchen')
+            if native(page,AREA)!='Kitchen':travel(page,poll,tick,'global66ab54', 0x3ca4,'Kitchen')
             poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+25)
             state=native(page,STATE)
             evidence={'runtime':runtime,'initial':initial,'visit':visit,'state':state,'previousSaved':saved,'installation':installation.diagnostics()}

@@ -78,7 +78,7 @@ def run(browser, origin, runtime):
         assert panel.locator('[role=alert]').inner_text()==''
         panel.get_by_role('button',name='Close window',exact=True).click()
         current=native(page,AREA)
-        travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,'Family Room')
+        travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
         wait(25);assert state()['roster']==0
         acquire('Wicker Basket');move(650,500);wait(6);page.mouse.up();wait(30)
         before=basket();assert before['inner'][2]>before['inner'][0] and before['inner'][3]>before['inner'][1],before
@@ -97,7 +97,7 @@ def run(browser, origin, runtime):
         poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=600);wait(20)
         if native(page,AREA)!='Family Room':
             current=native(page,AREA)
-            travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,'Family Room');wait(25)
+            travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room');wait(25)
         assert basket()['id']==result['basketId'] and child()['inBasket'],state()
         child_before=child()['rect'];pickup();move(630,480);wait(8)
         assert child()['inBasket'] and child()['rect']!=child_before,state()

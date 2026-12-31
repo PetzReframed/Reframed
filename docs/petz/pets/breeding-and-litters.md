@@ -553,7 +553,8 @@ controlled boundaries in the composed test; this does not establish an
 original-resource pregnancy or natural mating outcome.
 
 Behavior Options > Affinity Goals (port addition, off to begin with) can let two pets of one sex choose Mate and have a
-litter (the pet that started the scene carries it), and two pets of two kinds court, choose Mate and have a litter. A
+litter (the pet that started the scene carries it), two pets of two kinds court, choose Mate and have a litter, and a
+pregnant female with fewer than four unborn young mate with other males so one litter has young from different fathers. A
 male that carries a litter goes through the birth and the family as a female does in the port only: the original game
 never delivers his pregnancy ([Affinity Goals](affinity.md#the-rules)). Every pair of two kinds has a litter rule,
 which gives a litter of the carrier's kind: the carrier gives the LnZ genes (chromosome 2) of both sides and the genes

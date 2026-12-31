@@ -1,9 +1,9 @@
 import {createRehomeTransport} from '../shared/browser-rehome-transport.js';
 import {readPetPortraitCoverage,writePetPortraitCoverage} from './browser-pet-portrait-store.js';
 import {clearPetPortraitBackdrop,applyPetPortraitCoverage} from './browser-pet-portrait.js';
-// The Adoption Center's rehoming button opens Petz Looking for a Home.
-// Its footer lets the player return a pet even while the list is loading.
-// A game without shared adoptions opens the return dialog directly.
+// The Adoption Center's split Rehome row offers Adopt (Petz Looking for a Home)
+// on the left and Rehome (Return a Pet to the Adoption Center) on the right.
+// Each dialog's footer also lets the player switch between the two lists.
 // "Return a Pet to the Adoption Center": the player picks a pet, may tick "Let another player
 // adopt this pet" (only when the deployment allows it, PETZ_REHOMING_ENABLED),
 // and confirms in a second dialog that the pet goes back and cannot be got back.

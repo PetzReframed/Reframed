@@ -11,6 +11,7 @@ from tools.babyz.base_pose import animation_layout, decode_animation_group, deco
 from tools.babyz.pose_preview import moved_pose_balls
 from tools.babyz.pose_tears import (AFTER_TILT_BASE, after_tilt, attached_position, offset_position, rotate_pair,
                                     rotation_coefficients, turned_head)
+from tools.babyz.restored_toys import normalized_lnz
 
 # GetCartesianCoordinates parks an added ball of an inactive group at this point (VA 0x487a00-0x487a1f).
 PARKED_BALL = 0x5000
@@ -158,7 +159,7 @@ def toy_materials(module: PeFile, palette: list[str], model: str, label: str, ro
     """Pair one toy's LNZ rows with a skeleton pose at its resting roll.
 
     Without a frame the pose is the skeleton's single base pose. Added balls of the listed groups are active."""
-    sections = lnz_sections(module.get("LNZ", model))
+    sections = lnz_sections(normalized_lnz(module, model))
     pose = _resting_pose(module, skeleton or model, frame, label)
     rows = sections.get("ballz info", [])
     counts = sections.get("num ballz", [])
@@ -211,7 +212,8 @@ def toy_materials(module: PeFile, palette: list[str], model: str, label: str, ro
                       "inheritsFromBall": inherited, "leftColor": color(left) if left != -1 else None,
                       "rightColor": color(right) if right != -1 else None,
                       "startWidthPercent": start_width, "endWidthPercent": end_width, "fullOutline": full_outline})
-    paint = [{**spec, "fill": color(spec["fill"])}
+    paint = [{**spec, "fill": color(spec["fill"]),
+              "outlineColor": color(spec["outlineColor"]) if spec["outlineColor"] != -1 else None}
              for spec in paint_list(sections.get("paint ballz", []), count, label)]
     before = sections.get("draw linez before ballz", [])
     if len(before) > 1 or not sections.get("default scales"):

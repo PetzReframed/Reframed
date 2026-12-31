@@ -14,9 +14,14 @@ export function createNativeWorldAdmissionPrelude(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
  const global=n=>world[n]===undefined?fail(n):world[n];
  const social=createNativePetSocialObjects(world),frames=createNativeWorldFrameOutput(world),refs=createNativePetStartupWorldReferences(world),links=createNativeReferenceLink(world);
+ function caseDoorInAdoptionCenter(actor){
+  const door=world.global66ab54?.execution?.field3dc4;
+  return !nil(door)&&actor===door&&!nil(world.global66a820)&&nameEquals('Adoption Center');
+ }
  function predicate(filter,table,slot,actor){
   if(table!==NATIVE_ADMISSION_PRELUDE_PREDICATE)return call('invokeNativeWorldAdmissionPreludePredicate',filter,table,slot,actor,0);
-  if(slot===0x14)return Number(social.actorVirtual(actor,actor.execution.field0,0x18c,0)===2);
+  // Port addition: with the Toy Case in the Adoption Center, shelter and visiting pets use only the Adoption Center's own Door.
+  if(slot===0x14)return caseDoorInAdoptionCenter(actor)?0:Number(social.actorVirtual(actor,actor.execution.field0,0x18c,0)===2);
   if(slot!==0xc)return call('invokeNativeWorldAdmissionPreludePredicate',filter,table,slot,actor);
   if(nil(actor)||(Number(social.actorVirtual(actor,actor.execution.field0,0x68))&255))return null;
   const inverse=filter.fieldc===2,result=predicate(filter,filter.field0,0x14,actor);return ((Number(result)&255)!==0)===!inverse?actor:null;

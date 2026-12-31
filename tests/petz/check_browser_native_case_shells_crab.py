@@ -148,7 +148,7 @@ def run(browser, origin, runtime):
         # The Beach, with its crab draw accepted and a White Shell as its third toy.
         def go(destination):
             current = native(page, AREA)
-            travel(page, poll, tick, 'global66aacc' if current == 'Adoption Center' else 'global66ab54', 0x3c90 if current == 'Adoption Center' else 0x3ca4, destination)
+            travel(page, poll, tick, 'global66ab54', 0x3ca4, destination)
         covered = lambda a, b: b[0] <= centre(a)[0] < b[2] and b[1] <= centre(a)[1] < b[3]
         for visit in range(4):
             # Toys land at random points; a shell whose centre is under the open Case cannot be picked up, so visit again.

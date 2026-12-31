@@ -58,7 +58,7 @@ def child(a):
       page.wait_for_timeout(50)
      raise AssertionError('Timed out: '+expr)
     native(page,INSTALL)
-    current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Wild West')
+    current=native(page,AREA);travel(page,poll,tick,'global66ab54', 0x3ca4,'Wild West')
     deadline=time.monotonic()+20
     while not native(page,'(R,C,G)=>!!G.__westCheckpointObservation'):
      assert time.monotonic()<deadline,'No automatic committed checkpoint with live Tumbleweed';page.wait_for_timeout(50)
@@ -81,7 +81,7 @@ def child(a):
     result['freshStartupScene']=native(page,AREA)
     if result['freshStartupScene']!='Wild West':
      adoption=result['freshStartupScene']=='Adoption Center'
-     travel(page,poll,tick,'global66aacc'if adoption else'global66ab54',0x3c90 if adoption else 0x3ca4,'Wild West')
+     travel(page,poll,tick,'global66ab54', 0x3ca4,'Wild West')
     result['fresh']=native(page,OBS);fresh=result['fresh'];assert fresh['area']=='Wild West'and not fresh['actors'],fresh
     assert fresh['gate']['draws']and not any(r['selected']for r in fresh['gate']['draws']),fresh
     page.screenshot(path=str(out/'fresh-no-tumbleweed.png'));save('refresh-no-restored-owner')

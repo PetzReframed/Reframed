@@ -16,6 +16,50 @@ import { restoredRoomInventory } from './native-restored-room-inventory.js';
 // property, so wrappers of the initialized world (each breed module's
 // registerStartupProvider Proxy, Object.create adapters) reach the same cache.
 const processCache = Symbol('Filmstrip process cache662120');
+const lookupIndex = Symbol('Filmstrip process cache index');
+function terminatedAsciiKey(bytes) {
+  let out = '';
+  for (let i = 0; i < bytes.length && bytes[i] !== 0; i++) out += String.fromCharCode(bytes[i]);
+  return out;
+}
+function exactTerminatedMatch(name, previous) {
+  let at = 0;
+  while (at < name.length && at < previous.length && name[at] === previous[at]) {
+    if (name[at] === 0) break;
+    at++;
+  }
+  return at < name.length && at < previous.length && name[at] === 0 && previous[at] === 0;
+}
+function syncFilmstripIndex(cache) {
+  let state = cache[lookupIndex];
+  if (!state) {
+    state = { count: 0, first: null, byKey: new Map(), byItem: new WeakMap() };
+    Object.defineProperty(cache, lookupIndex, { value: state });
+  }
+  const total = cache.field4 | 0, first = total > 0 ? cache.field0?.[0] ?? null : null;
+  if (total < state.count || (state.count > 0 && first !== state.first)) {
+    state.count = 0; state.first = null; state.byKey.clear(); state.byItem = new WeakMap();
+  }
+  for (let i = state.count; i < total; i++) {
+    const entry = cache.field0?.[i];
+    if (!nil(entry) && entry.name instanceof Uint8Array) {
+      const key = terminatedAsciiKey(entry.name), owner = itemFilms.get(entry);
+      if (owner) {
+        let map = state.byItem.get(owner);
+        if (!map) { map = new Map(); state.byItem.set(owner, map); }
+        let list = map.get(key);
+        if (!list) { list = []; map.set(key, list); }
+        list.push(i);
+      } else {
+        let list = state.byKey.get(key);
+        if (!list) { list = []; state.byKey.set(key, list); }
+        list.push(i);
+      }
+    }
+  }
+  state.count = total; state.first = first;
+  return state;
+}
 // The two editions intentionally supply different bytes at the same native
 // room and Adoption Center paths. Both live owners retain their own sprites.
 const restoredRoomFilms = new WeakSet();
@@ -173,16 +217,13 @@ export function createNativeFilmstripLoading(world) {
       // Existing sprites can keep the previous artwork alive when a
       // personal appearance is installed or removed under the same path.
       const item = first?.importedItem || world.nativeAssetTrial && first?.container?.startsWith('Toyz/') ? first : world.localItemFilms?.get(first?.container);
-      let index = 0;
-      for (; index < cache.field4; index++) {
-        const entry = cache.field0[index];
-        if (restoredRoomFilms.has(entry) !== restoredFilm || itemFilms.get(entry) !== item) continue;
-        const previous = entry.name;
-        let at = 0;
-        while (at < name.length && at < previous.length && name[at] === previous[at]) {
-          if (name[at] === 0) break; at++;
-        }
-        if (at < name.length && at < previous.length && name[at] === 0 && previous[at] === 0) break;
+      const indexed = syncFilmstripIndex(cache), queryKey = terminatedAsciiKey(name);
+      const candidates = (item ? indexed.byItem.get(item)?.get(queryKey) : indexed.byKey.get(queryKey)) ?? [];
+      let index = cache.field4;
+      for (let c = 0; c < candidates.length; c++) {
+        const candidate = candidates[c], entry = cache.field0[candidate];
+        if (!entry || restoredRoomFilms.has(entry) !== restoredFilm || itemFilms.get(entry) !== item) continue;
+        if (exactTerminatedMatch(name, entry.name)) { index = candidate; break; }
       }
       if (index === cache.field4) {
         if (loading.load(temporary, path, 'rb', 0, true) !== 0) return finish(false);

@@ -8,6 +8,8 @@ from playwright.sync_api import expect
 
 
 DIALOG_OPENERS = {
+    "options": ("settings", "#house-options-button", "#house-options"),
+    "cleanup": ("settings", "#house-cleanup-button", "#house-cleanup"),
     "babies": ("babies-menu", "#house-manage-babies-open", "#house-babies"),
     "playmates": ("babies-menu", "#house-playmates-open", "#house-playmates-dialog"),
     "grandma": ("babies-menu", "#house-grandma-open", "#house-grandma-dialog"),
