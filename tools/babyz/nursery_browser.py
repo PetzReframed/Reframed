@@ -628,7 +628,7 @@ NEW_TOY_SIZES ={"Firetruck": 100, "Floor Piano": 100, "Drum": 100, "Train": 100,
                 "Daisy Seeds": 100, "Rose Seeds": 100, "Bubble Machine": 100, "Beach Ball": 100,
                 "Block Bucket": 100, "Cuckoo Clock": 100, "Flowers": 100, "Intercom": 100,
                 "Tall Green Plant": 100, "Yellow Flowers Plant": 100,
-                "Surprise": 100, "Empty Surprise Box": 100, "Surprise Lid": 75,
+                "Surprise": 100, "Surprise Lid": 75,
                 **{toy: 100 if toy == "Big Teddy Bear" else 75 for toy in ALL_DOLLS},
                 **dict.fromkeys(PICTURE_BOOKS, 100)}
 # Sprite_Cloc::FixRects takes the clock's face from the frame 14 places after the one it shows, or after HangingA for
@@ -909,16 +909,15 @@ def movable_filmstrips() -> dict:
                                   for group in ("Resting", "Grabbed", "Dropped", "Driving", "Beeping"))
                             + tuple(f"Turning{turn}" for turn in ("SESW", "SWNW", "NWNE", "NESE", "SENE", "NENW", "NWSW",
                                                                   "SWSE"))),
-            # Surprise.toy's gift box (closed, open/empty) and separate lid (babyz/toys.md).
+            # Surprise.toy's closed gift box and separate lid spawned on open (babyz/toys.md).
             "Surprise": ("surprise-box", "PRES_W1", None, SURPRISE_BOX_GROUPS),
-            "Empty Surprise Box": ("surprise-box-open", "PRES_W1", None,
-                                   ("RestingB", *(group for group in SURPRISE_BOX_GROUPS if group != "RestingB"))),
             "Surprise Lid": ("surprise-lid", "PRES_W2", None, SURPRISE_LID_GROUPS)}
     return toys
 
 
 # Host records identify a module. A box's second class is not another module.
-CARRIED_MODULES = tuple(sorted((movable_filmstrips().keys() - TREATS.keys() - SEEDS.keys() - BLOCKS.keys())
+CARRIED_MODULES = tuple(sorted((movable_filmstrips().keys() - TREATS.keys() - SEEDS.keys() - BLOCKS.keys()
+                                - {"Surprise Lid"})
                                | TURNING_TOYS.keys() | ALL_DOLLS | PICTURE_BOOKS.keys()))
 
 
@@ -1043,8 +1042,6 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
         settings += ' data-edible="100" data-flavor="-1"'
     if toy_name == "Surprise":
         settings += ' data-surprise-box=""'
-    elif toy_name == "Empty Surprise Box":
-        settings += ' data-surprise-box="" data-surprise-open="true"'
     elif toy_name == "Surprise Lid":
         settings += ' data-surprise-lid=""'
     toy = clothes if garment else PeFile(game_dir / "Resource/Toyz" / f"{module}.toy")
@@ -1246,7 +1243,7 @@ def picture_tools(colors: list[str]) -> str:
             f'<script type="module">{picker}</script>')
 
 
-def container_models(game_dir: Path, names: set[str]) -> tuple[list[str], list[str], list[str], list[str]]:
+def container_models(game_dir: Path, names: set[str]) -> tuple[list[str], list[str], list[str], list[str], list[str]]:
     # The Medicine Bottle gives the hand copies of the hidden model of its Medicine Dropper, which the medicine cabinet
     # takes back (babyz/toys.md#the-medicine-dropper).
     droppers = (["Medicine Dropper"] if "Medicine Bottle" in names
@@ -1258,7 +1255,10 @@ def container_models(game_dir: Path, names: set[str]) -> tuple[list[str], list[s
     blocks = (list(BLOCKS) if "Block Bucket" in names
               and (game_dir / "Resource/Toyz/Block.toy").is_file() else [])
     treats = [treat for treat, (box, _) in TREATS.items() if box in names]
-    return seeds, blocks, droppers, treats
+    # Opening a closed Surprise Box spawns a separate Surprise Lid from its hidden model (babyz/toys.md).
+    lids = (["Surprise Lid"] if "Surprise" in names
+            and (game_dir / "Resource/Toyz/Surprise.toy").is_file() else [])
+    return seeds, blocks, droppers, treats, lids
 
 
 def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]], width: int, height: int,
@@ -1614,14 +1614,13 @@ def room_toy_effects(game_dir: Path, room: str, names, width: int, height: int, 
         surprise = PeFile(resources / "Toyz/Surprise.toy")
         sounds["surpriseBox"] = sound_bank(surprise, surprise, language, "SOUNDS_PRES_W1", SURPRISE_BOX_SOUNDS)
         sounds["surpriseLid"] = sound_bank(surprise, surprise, language, "SOUNDS_PLID_W1", SURPRISE_LID_SOUNDS)
-        for kind in ("surprise-box", "surprise-box-open"):
-            calls += [(f"{kind}-pickup", 'playFoley(toySounds.surpriseBox, "pickup")'),
-                      (f"{kind}-drop", 'playFoley(toySounds.surpriseBox, "drop")'),
-                      (f"{kind}-contact", 'playFoley(toySounds.surpriseBox, "drop")'),
-                      (f"{kind}-lid-off", 'playFoley(toySounds.surpriseBox, "lidOff")'),
-                      (f"{kind}-lid-on", 'playFoley(toySounds.surpriseBox, "lidOn")'),
-                      (f"{kind}-insert", 'playFoley(toySounds.surpriseBox, "insert", 0)')]
-        calls += [("surprise-lid-pickup", 'playFoley(toySounds.surpriseLid, "pickup")'),
+        calls += [("surprise-box-pickup", 'playFoley(toySounds.surpriseBox, "pickup")'),
+                  ("surprise-box-drop", 'playFoley(toySounds.surpriseBox, "drop")'),
+                  ("surprise-box-contact", 'playFoley(toySounds.surpriseBox, "drop")'),
+                  ("surprise-box-lid-off", 'playFoley(toySounds.surpriseBox, "lidOff")'),
+                  ("surprise-box-lid-on", 'playFoley(toySounds.surpriseBox, "lidOn")'),
+                  ("surprise-box-insert", 'playFoley(toySounds.surpriseBox, "insert", 0)'),
+                  ("surprise-lid-pickup", 'playFoley(toySounds.surpriseLid, "pickup")'),
                   ("surprise-lid-drop", 'playFoley(toySounds.surpriseLid, "drop")'),
                   ("surprise-lid-contact", 'playFoley(toySounds.surpriseLid, "drop")')]
         surprise_module = Path(__file__).resolve().parents[2] / "web/babyz/surprise.mjs"
@@ -1931,6 +1930,71 @@ class HouseRoom(NamedTuple):
     held_sounds: dict
 
 
+# Pixel-art search glyphs matching Petz's closet search strip (web/petz/browser-clothes-closet-filter.js),
+# painted as CSS box-shadows on a 1px span so hosted pages need no data: URLs under style-src 'self'.
+_MAGNIFIER_GLYPH = ("..XXXX......", ".XXXXXX.....", "XXX..XXX....", "XX....XX....", "XX....XX....", "XXX..XXX....",
+                    ".XXXXXXX....", "..XXXXXXX...", ".......XXX..", "........XXX.", ".........XXX")
+_CLEAR_GLYPH = ("XX...XX", "XXX.XXX", ".XXXXX.", "..XXX..", ".XXXXX.", "XXX.XXX", "XX...XX")
+_DOWN_GLYPH = ("XXXXXXX", ".XXXXX.", "..XXX..", "...X...")
+
+
+def _pixel_glyph(rows: tuple[str, ...]) -> str:
+    lit, dark = [], []
+    for y, row in enumerate(rows):
+        for x, cell in enumerate(row):
+            if cell == "X":
+                lit.append(f"{x}px {y}px var(--closet-text)")
+                dark.append(f"{x + 1}px {y + 1}px var(--closet-shadow)")
+    return ",".join(lit + dark)
+
+
+_CLOSET_SEARCH_CSS = f"""
+.scene .closet-search {{ position:absolute; display:block; box-sizing:border-box; min-height:22px; pointer-events:none }}
+.scene .closet-search[hidden], .scene .closet-search-empty[hidden] {{ display:none }}
+.scene .closet-search[data-closet-theme="playroom"], .scene .closet-search-empty[data-closet-theme="playroom"] {{
+  --closet-frame:#d42a1e; --closet-rail:#9c100a; --closet-inset:#4e0907; --closet-line:#280403; --closet-text:#fde2df; --closet-shadow:#280403 }}
+.scene .closet-search[data-closet-theme="clothes"], .scene .closet-search-empty[data-closet-theme="clothes"] {{
+  --closet-frame:#c27858; --closet-rail:#8f4c36; --closet-inset:#482419; --closet-line:#2a140d; --closet-text:#f7e6de; --closet-shadow:#2a140d }}
+.scene .closet-search[data-closet-theme="kitchen"], .scene .closet-search-empty[data-closet-theme="kitchen"] {{
+  --closet-frame:#ffffff; --closet-rail:#c8c8c8; --closet-inset:#f4f4f4; --closet-line:#787878; --closet-text:#1e1e1e; --closet-shadow:#ffffff }}
+.scene .closet-search[data-closet-theme="attic"], .scene .closet-search-empty[data-closet-theme="attic"] {{
+  --closet-frame:#8284b8; --closet-rail:#555682; --closet-inset:#2b2c48; --closet-line:#161626; --closet-text:#ececf7; --closet-shadow:#161626 }}
+.scene .closet-search[data-closet-theme="records"], .scene .closet-search-empty[data-closet-theme="records"] {{
+  --closet-frame:#ffffff; --closet-rail:#dfd6be; --closet-inset:#fbf8ee; --closet-line:#888171; --closet-text:#2b2720; --closet-shadow:#ffffff }}
+.scene .closet-search-bar {{ position:absolute; inset:0; box-sizing:border-box; display:flex; gap:3px; padding:2px; border:1px solid;
+  background:var(--closet-rail); border-color:var(--closet-line) var(--closet-frame) var(--closet-frame) var(--closet-line); pointer-events:none }}
+.scene .closet-search-field {{ position:relative; display:block; flex:1 1 0; min-width:0; pointer-events:none }}
+.scene .closet-search-field input {{ position:absolute; inset:0; width:100%; height:100%; box-sizing:border-box; margin:0;
+  padding:0 16px 0 17px; border:1px solid; border-radius:0; outline:none;
+  font:700 12px/1 Tahoma,"Microsoft Sans Serif",Arial,sans-serif; background:var(--closet-inset); color:var(--closet-text);
+  caret-color:var(--closet-text); border-color:var(--closet-line) var(--closet-frame) var(--closet-frame) var(--closet-line);
+  pointer-events:auto; user-select:text; -webkit-user-select:text }}
+.scene .closet-search-icon {{ position:absolute; left:4px; top:50%; margin-top:-6px; width:1px; height:1px; z-index:2; pointer-events:none;
+  box-shadow:{_pixel_glyph(_MAGNIFIER_GLYPH)} }}
+.scene .closet-search-clear {{ right:0; top:0; width:16px; height:100%; z-index:2; outline:none; pointer-events:auto }}
+.scene .closet-search-clear-icon {{ position:absolute; left:4px; top:50%; margin-top:-4px; width:1px; height:1px; pointer-events:none;
+  box-shadow:{_pixel_glyph(_CLEAR_GLYPH)} }}
+.scene .closet-search-kind {{ position:relative; display:block; flex:0 0 auto; min-width:0; pointer-events:none }}
+.scene .closet-search-kind select {{ display:block; width:auto; height:100%; box-sizing:border-box; margin:0;
+  padding:0 16px 0 4px; border:1px solid; border-radius:0; outline:none; appearance:none; -webkit-appearance:none; cursor:pointer;
+  font:700 12px/1 Tahoma,"Microsoft Sans Serif",Arial,sans-serif; background:var(--closet-inset); color:var(--closet-text);
+  border-color:var(--closet-line) var(--closet-frame) var(--closet-frame) var(--closet-line); pointer-events:auto }}
+.scene .closet-search-kind option {{ background:var(--closet-inset); color:var(--closet-text) }}
+.scene .closet-search-arrow {{ position:absolute; right:12px; top:50%; margin-top:-2px; width:1px; height:1px; z-index:2; pointer-events:none;
+  box-shadow:{_pixel_glyph(_DOWN_GLYPH)} }}
+.scene .closet-search :focus-visible {{ outline:2px solid #235adb; outline-offset:-2px; z-index:auto }}
+.scene .closet-search input:focus-visible {{ outline:none }}
+.scene .closet-search-empty {{ position:absolute; display:block; transform:translate(-50%,-50%); box-sizing:border-box;
+  padding:4px 8px; white-space:nowrap; border:1px solid; font:700 12px Tahoma,"Microsoft Sans Serif",Arial,sans-serif;
+  background:var(--closet-rail); color:var(--closet-text);
+  border-color:var(--closet-line) var(--closet-frame) var(--closet-frame) var(--closet-line); pointer-events:none }}
+.scene[data-held-toy] .closet-search :is(input, select, button), .scene:has([data-held="true"]) .closet-search :is(input, select, button) {{ pointer-events:none }}
+@media (max-width:640px) {{
+  .scene .closet-search {{ min-height:24px }}
+  .scene .closet-search-field input, .scene .closet-search-kind select {{ font-size:11px }}
+}}""".strip()
+
+
 def room_page(title: str, width: int, main: str, tail: str, modules=(), *, extra_head: str = "", extra_style: str = "") -> str:
     """A prepared room's page: the import map of its modules that import others, the shared style, the room's main
     element, then its data blocks and scripts. The map comes first: a browser can refuse one added after a module."""
@@ -1964,6 +2028,7 @@ svg[width="0"][height="0"] {{ position:absolute; width:0; height:0; overflow:hid
 .scene .food-stains, .scene .toy-bubbles {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
 .scene .nursery-prop {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; shape-rendering:crispEdges }}
 .scene .fridge-contents, .scene .closet-contents, .scene .diaper-genie, .scene .mirror, .scene .butterflies, .scene .fireplace {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
+{_CLOSET_SEARCH_CSS}
 .scene .butterflies[data-butterfly-foreground] {{ z-index:998 }}
 .scene .entry-centers {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; shape-rendering:crispEdges }}
 .scene [data-chest] {{ cursor:grab; touch-action:none }}
@@ -2309,8 +2374,8 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
     bookshelf = room_closets(game_dir, "Nursery", room, colors, width, height, books) if play_nursery else ""
     if bookshelf:
         layers.insert(1, bookshelf)
-    seeds, blocks, droppers, treats = container_models(game_dir, set(carried))
-    models = seeds + blocks + droppers + treats
+    seeds, blocks, droppers, treats, lids = container_models(game_dir, set(carried))
+    models = seeds + blocks + droppers + treats + lids
     # The dolls are drawn live from their converted models (babyz/doll-models.md#on-the-nursery-page).
     live_names = set()
     has_bottle = False

@@ -101,7 +101,10 @@ def storage_strips(game_dir: Path, *, cabinet=False, restored: bool = False, col
             yield kind, frames, first
     if restored and colors is not None:
         entries = PLAYROOM_RESTORED if cabinet else (*PLAYROOM_RESTORED, *KITCHEN_RESTORED)
-        for name, kind in available_restored(game_dir, entries):
+        available = available_restored(game_dir, entries)
+        if any(name == "Surprise" for name, _ in available):
+            available.append(("Surprise Lid", "surprise-lid"))
+        for name, kind in available:
             if cabinet and (name in RESTORED_SIPPY_CUPS or name in RESTORED_SPOONS):
                 continue
             try:

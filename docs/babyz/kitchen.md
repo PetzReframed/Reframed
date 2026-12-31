@@ -258,6 +258,8 @@ Either way the routine marks the door and `g_kitchen_food_closet` dirty. The clo
 
 **Putting a toy back.** A gentle release over the open closet puts back a caseable toy whose flags hold the closet's bit `0x8000`, as [putting a toy back](rooms.md#closets) describes for every closet: `SpriteCloset::GetDropTest` (VA `0x6618b3`) tests the toy's draw point against the `EntireArea` rectangle, and `MoveAlpoInside` (VA `0x6615c1`) deletes the toy and plays its slow drop. The Spoon, the Milk Bottle and the foods carry that bit and are caseable.
 
+**Scroll wheel and search (port addition).** While the door is open, the food closet responds to the mouse wheel and displays a recessed search strip in the counter apron directly above it ([the closets](rooms.md#the-closets)). Closing the door hides and clears the search strip.
+
 ## Microwave
 
 Press the microwave to open it. Lower a jar, bowl, Milk Bottle, cracker or cookie into the opening and let go gently. Press beside the food to close the door and start heating. The light comes on, the microwave beeps and the motor hums. Press again to interrupt it or wait for the light to go out. With the door open, press the food itself to take it out.
