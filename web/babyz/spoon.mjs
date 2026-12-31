@@ -1,4 +1,4 @@
-import {showGrabTip} from "./closet.mjs";
+import {createHandSampler, showGrabTip} from "./closet.mjs";
 import {nativeAngleTrig} from "../shared/texture-orientation.js";
 import {alignToyDepth, drawBallModel, projectBallModel} from "./ball-model-drawing.mjs";
 import {dropInCrib, finishCribLift, liftFromCrib, restoreFeedingPhysics, restoreFeedingToy} from "./crib-toys.mjs";
@@ -114,16 +114,15 @@ function dropServing(scene, portion, point) {
 // A serving taken from a Spoon or from a baby has the same grip, mouth and drop targets.
 function holdServing(doc, {portion, hit, event, point, roomPoint, restore}) {
   const scene = portion.closest(".scene");
-  let hand = point, previousHand = point, handTick = -1;
+  const handSampler = createHandSampler();
+  let hand = point, previousHand = point;
   const [left, top, right, bottom] = portion.dataset.drawRect.split(",").map(Number);
   const center = [Math.trunc((left + right) / 2), Math.trunc((top + bottom) / 2)];
   const {pointerId} = event;
   function follow(e) {
     if (e.pointerId !== pointerId) return;
     const at = roomPoint(e) ?? hand;
-    const tick = Math.floor(e.timeStamp / 30);
-    if (tick !== handTick) previousHand = hand;
-    handTick = tick;
+    previousHand = handSampler.sample(e, at);
     hand = at;
     const [x, y] = holdTranslation(at, center);
     portion.setAttribute("transform", `translate(${x} ${y})`);
@@ -304,7 +303,8 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame, kind 
   const elasticity = spoon.babyzPhysics.elasticity ?? 75 + draw(11);
   let motion = null;
   let pointer = null, previous = null, timer = null, dipWait = 0, bitten = false;
-  let hand = null, handTick = -1, previousHand = null;
+  const handSampler = createHandSampler();
+  let hand = null;
   let updateHand = null, flavor = 13;
   let aim = null, drawn = null, mouth = null, pointTransform;
   const place = ([x, y]) => spoon.setAttribute("transform", `translate(${x} ${y})`);
@@ -425,12 +425,8 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame, kind 
     if (pointer !== null || dipWait) timer = timers.setTimeout(update, 30);
   }
   function sample(event, point) {
-    // The hand's position at the previous update: the last pointer position of an earlier 30 ms tick.
-    const tick = Math.floor(event.timeStamp / 30);
-    if (tick !== handTick) previousHand = hand ?? point;
-    handTick = tick;
     hand = point;
-    return previousHand;
+    return handSampler.sample(event, point);
   }
   function move(event) {
     if (event.pointerId !== pointer) return;
@@ -467,7 +463,7 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame, kind 
     hit.setPointerCapture(event.pointerId);
     spoon.dataset.hand = point.join(",");
     hand = null;
-    handTick = -1;
+    handSampler.reset();
     sample(event, point);
     updateHand = point;
     place(holdTranslation(point, pair("holdBall")));

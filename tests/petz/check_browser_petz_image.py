@@ -179,6 +179,9 @@ def run_check(out_dir: Path | None = None) -> None:
                         assert page.locator('#scene-items-title').inner_text() == 'Your pets'
                         assert page.locator('#status').inner_text() == 'No pet selected'
                     assert page.locator('input[name="scale"][value="1"]').is_checked()
+                    assert page.locator('input[name="engineSpeed"][value="4"]').is_checked()
+                    assert page.locator('#speed-preset').input_value() == 'petz4'
+                    assert page.locator('#delay-value').inner_text() == '18.2 fps (54.9 ms)'
 
                     # Load the first built test pet and wait for default preset preview.
                     page.locator('#pet').set_input_files(str(cat_path))
@@ -530,6 +533,9 @@ def run_check(out_dir: Path | None = None) -> None:
                     assert 'Step ' in page.locator('#frame-counter').inner_text()
 
                     # Verify Engine Petz 4 / Petz 5 toggle updates playback readout, Speed preset, and Pose JSON round-trip.
+                    page.locator('input[name="engineSpeed"][value="5"]').check()
+                    assert page.locator('#delay-value').inner_text() == '20 fps (50 ms)'
+                    assert page.locator('#speed-preset').input_value() == '5'
                     page.locator('input[name="engineSpeed"][value="4"]').check()
                     assert page.locator('#delay-value').inner_text() == '18.2 fps (54.9 ms)'
                     assert page.locator('#speed-preset').input_value() == 'petz4'
@@ -850,6 +856,36 @@ def run_check(out_dir: Path | None = None) -> None:
                     mixed_path = root / ('mixed-' + mixed_dl.suggested_filename)
                     mixed_dl.save_as(str(mixed_path))
                     assert read_png_dimensions(mixed_path.read_bytes()) == (mixed_w, mixed_h)
+
+                    # Verify last-used GIF speed selection persists across reloads, and falls back to Petz 4 when cleared.
+                    page.locator('input[name="engineSpeed"][value="5"]').check()
+                    page.reload(wait_until='networkidle')
+                    assert page.locator('input[name="engineSpeed"][value="5"]').is_checked()
+                    assert page.locator('#speed-preset').input_value() == '5'
+                    assert page.locator('#delay-value').inner_text() == '20 fps (50 ms)'
+
+                    page.locator('#delay').fill('8')
+                    page.locator('#delay').dispatch_event('input')
+                    assert page.locator('#speed-preset').input_value() == 'custom'
+                    assert page.locator('#delay-value').inner_text() == '12.5 fps (80 ms)'
+                    page.reload(wait_until='networkidle')
+                    assert not page.locator('input[name="engineSpeed"][value="4"]').is_checked()
+                    assert not page.locator('input[name="engineSpeed"][value="5"]').is_checked()
+                    assert page.locator('#delay').input_value() == '8'
+                    assert page.locator('#speed-preset').input_value() == 'custom'
+                    assert page.locator('#delay-value').inner_text() == '12.5 fps (80 ms)'
+
+                    page.locator('#speed-preset').select_option('petz4')
+                    page.reload(wait_until='networkidle')
+                    assert page.locator('input[name="engineSpeed"][value="4"]').is_checked()
+                    assert page.locator('#speed-preset').input_value() == 'petz4'
+                    assert page.locator('#delay-value').inner_text() == '18.2 fps (54.9 ms)'
+
+                    page.evaluate("() => localStorage.removeItem('reframed.image-maker.timing')")
+                    page.reload(wait_until='networkidle')
+                    assert page.locator('input[name="engineSpeed"][value="4"]').is_checked()
+                    assert page.locator('#speed-preset').input_value() == 'petz4'
+                    assert page.locator('#delay-value').inner_text() == '18.2 fps (54.9 ms)'
 
                     assert not errors, errors
                     print(

@@ -30,6 +30,7 @@ import { toyPaintRamp } from "../toy-paint-color.js";
 import {
   BABYZ_PLAYSCENES,
   CHAIN_END_MODES,
+  DEFAULT_ENGINE_VERSION,
   IMAGE_LIMITS,
   NEUTRAL_EYES,
   ODDBALLZ_PLAYSCENES,
@@ -52,9 +53,11 @@ import {
   pairedInteractionsForSoloSpecies,
   pairedInteractionsForSpecies,
   parseCutFrameList,
+  readStoredTiming,
   resolvePairedInteractionRoles,
   resolveSoloPairedInteraction,
   turnToDegrees,
+  writeStoredTiming,
 } from "./presets.js";
 import {
   clampPairMoveDelta,
@@ -452,7 +455,7 @@ let frameIndex = 0;
 let rafId = null;
 let lastFrameTime = 0;
 let dragState = null;
-let activeEngineVersion = "5";
+let activeEngineVersion = DEFAULT_ENGINE_VERSION;
 
 const selectedScale = () => Number(document.querySelector('input[name="scale"]:checked').value);
 const selectedFormat = () => document.querySelector('input[name="format"]:checked').value;
@@ -872,13 +875,59 @@ function startPlayback() {
   if (anyPetPlaying() && sceneMetrics && sceneMetrics.frameCount > 1) rafId = requestAnimationFrame(tick);
 }
 
-function setEngineSpeed(version, { refreshMetrics = true } = {}) {
+function persistTimingSelection() {
+  try {
+    writeStoredTiming(window.localStorage, {
+      engine: activeEngineVersion,
+      delayCs: delayCs(),
+    });
+  } catch {
+    // Ignore storage failures in restricted browsing modes.
+  }
+}
+
+function setEngineSpeed(version, { refreshMetrics = true, persist = true } = {}) {
   const next = version === "4" || version === "petz4" ? "4" : "5";
   activeEngineVersion = next;
   delayInput.value = String(PETZ5_ENGINE_DELAY_CS);
   lastFrameTime = 0;
   updateDelayLabel();
+  if (persist) persistTimingSelection();
   if (refreshMetrics) updateDimensionsAndScale();
+}
+
+function setCustomDelay(value, { refreshMetrics = true, persist = true } = {}) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) {
+    setEngineSpeed(DEFAULT_ENGINE_VERSION, { refreshMetrics, persist });
+    return;
+  }
+  const cs = Math.max(IMAGE_LIMITS.minDelay, Math.min(IMAGE_LIMITS.maxDelay, Math.round(num)));
+  if (cs === PETZ5_ENGINE_DELAY_CS) {
+    setEngineSpeed("5", { refreshMetrics, persist });
+    return;
+  }
+  activeEngineVersion = null;
+  delayInput.value = String(cs);
+  lastFrameTime = 0;
+  updateDelayLabel();
+  if (persist) persistTimingSelection();
+  if (refreshMetrics) updateDimensionsAndScale();
+}
+
+function restoreStoredTiming() {
+  let storage = null;
+  try {
+    storage = window.localStorage;
+  } catch {
+    storage = null;
+  }
+  const stored = readStoredTiming(storage);
+  if (stored.engine) {
+    setEngineSpeed(stored.engine, { refreshMetrics: false, persist: false });
+  } else {
+    setCustomDelay(stored.delayCs, { refreshMetrics: false, persist: false });
+  }
 }
 
 function updateDelayLabel() {
@@ -892,8 +941,8 @@ function updateDelayLabel() {
   } else if (activeEngineVersion === "5") {
     speedPreset.value = "5";
   } else {
-    const matching = [...speedPreset.options].some(opt => Number(opt.value) === cs);
-    if (matching) speedPreset.value = String(cs);
+    const matching = [...speedPreset.options].some(opt => opt.value !== "custom" && Number(opt.value) === cs);
+    speedPreset.value = matching ? String(cs) : "custom";
   }
 }
 
@@ -7558,13 +7607,9 @@ function applyPoseJsonObject(entry, parsed) {
       ? (byEngine === PETZ4_ENGINE_DELAY_CS ? "4" : "5")
       : detectEngineVersionFromDelayCs(parsed.timing.delayCs);
     if (detected) {
-      setEngineSpeed(detected, { refreshMetrics: false });
+      setEngineSpeed(detected, { refreshMetrics: false, persist: false });
     } else if (Number.isFinite(Number(parsed.timing.delayCs))) {
-      activeEngineVersion = null;
-      const cs = Math.max(IMAGE_LIMITS.minDelay, Math.min(IMAGE_LIMITS.maxDelay, Math.round(Number(parsed.timing.delayCs))));
-      delayInput.value = String(cs);
-      lastFrameTime = 0;
-      updateDelayLabel();
+      setCustomDelay(parsed.timing.delayCs, { refreshMetrics: false, persist: false });
     }
   }
 
@@ -7970,6 +8015,7 @@ for (const radio of engineSpeedRadios) {
   };
 }
 speedPreset.onchange = () => {
+  if (speedPreset.value === "custom") return;
   if (speedPreset.value === "petz4") {
     setEngineSpeed("4");
     return;
@@ -7978,19 +8024,13 @@ speedPreset.onchange = () => {
     setEngineSpeed("5");
     return;
   }
-  activeEngineVersion = null;
-  delayInput.value = speedPreset.value;
-  lastFrameTime = 0;
-  updateDelayLabel();
-  updateDimensionsAndScale();
+  setCustomDelay(Number(speedPreset.value));
 };
-delayInput.oninput = () => {
-  const sliderCs = Number(delayInput.value);
-  activeEngineVersion = sliderCs === PETZ5_ENGINE_DELAY_CS ? "5" : null;
-  lastFrameTime = 0;
-  updateDelayLabel();
-  updateDimensionsAndScale();
+const handleDelaySlider = () => {
+  setCustomDelay(Number(delayInput.value));
 };
+delayInput.oninput = handleDelaySlider;
+delayInput.onchange = handleDelaySlider;
 
 function stepActivePetFrame(delta) {
   const target = playbackTargetPet();
@@ -8316,7 +8356,7 @@ syncAngleOutputs();
 syncBackgroundControls();
 syncExpressionControls();
 syncClothesUi();
-updateDelayLabel();
+restoreStoredTiming();
 updateFormatUi();
 renderPetList();
 ensureLocalStorePalettes();

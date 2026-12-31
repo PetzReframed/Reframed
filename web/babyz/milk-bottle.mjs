@@ -1,4 +1,4 @@
-import {showGrabTip} from "./closet.mjs";
+import {createHandSampler, showGrabTip} from "./closet.mjs";
 import {alignToyDepth, drawBallModel, projectBallModel} from "./ball-model-drawing.mjs";
 import {dropInCrib, finishCribLift, liftFromCrib, restoreFeedingPhysics, restoreFeedingToy} from "./crib-toys.mjs";
 import {pictureMarkup, turnedPlace} from "./live-models.mjs";
@@ -76,7 +76,8 @@ export function bindMilkBottle(doc, clock = globalThis) {
   // The hand holds one bottle and only one baby can drink from it.
   let pointer = null, toy = null, inMouth = false;
   let previous = null, from = null;
-  let handTick, lastHand, prior;
+  const handSampler = createHandSampler();
+  let lastHand, prior;
   function translation(bottle = toy) {
     return /^translate\((\S+) (\S+)\)$/.exec(bottle.getAttribute("transform")).slice(1).map(Number);
   }
@@ -97,10 +98,8 @@ export function bindMilkBottle(doc, clock = globalThis) {
     if (event.pointerId !== pointer) return;
     const at = hand(event);
     if (!at) return;
-    // Like the Spoon, keep the last hand position of the previous 30 ms tick for RunClicks' drop test.
-    const tick = Math.floor(event.timeStamp / 30);
-    if (tick !== handTick) prior = lastHand ?? at;
-    handTick = tick;
+    // Like the Spoon, measure hand travel over the preceding 30 ms window for RunClicks' drop test.
+    prior = handSampler.sample(event, at);
     lastHand = at;
     toy.dataset.hand = at.join(",");
     // The hand's distance still ends state 46, even when ball 3 moves with the baby.
@@ -134,7 +133,7 @@ export function bindMilkBottle(doc, clock = globalThis) {
   // The tub positions the resting bottle and its other toy together, even while the tub moves.
   function floatBottle(bottle, point, slot) {
     const {scene} = bodies.get(bottle), {rect} = variantOf(bottle);
-    const floating = scene.babyzFloatBottle?.(bottle, rect, point, slot);
+    const floating = scene.babyzFloatBottle?.(bottle, rect, point, slot, () => placed(bottle));
     if (!floating) return false;
     const timers = scene.babyzTimers ?? clock;
     function tick() {
@@ -305,6 +304,7 @@ export function bindMilkBottle(doc, clock = globalThis) {
       }
       delete toy.babyzTub;
       delete toy.babyzPositionInTub;
+      delete toy.babyzSaveTubPlace;
     }
     if (!event) return; // The baby takes the grip directly, without a drop.
     if (cancel && toy.dataset.chestSlot !== undefined) {
@@ -406,7 +406,7 @@ export function bindMilkBottle(doc, clock = globalThis) {
       delete toy.dataset.tubSlot;
     }
     from = slot;
-    handTick = -1;
+    handSampler.reset();
     lastHand = prior = null;
     bodies.get(toy).scene.dataset.heldToy = toy.id;
     showGrabTip(doc, toy);

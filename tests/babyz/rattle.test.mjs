@@ -360,15 +360,18 @@ test("a throw starts with a spin and then aims the Rattle at negative 64 while i
     rolls.push(...shown(rattle));
   }
   assert.deepEqual(rolls, [-80, -73, -64, -64, -64]);
-  // It slides to the right wall. Slowed to 30, it rests with the friction 40 and stops, and it turns back to -64.
+  // It slides past the right edge, reflects at the 100-pixel outer margin, slows to 30 to take friction 40, and stops.
   for (let update = 0; update < 500 && pending(); update++) advance();
   assert.equal(pending(), 0);
   assert.deepEqual(shown(rattle), [-64]);
   // The record keeps the friction it rests with.
-  assert.deepEqual(JSON.parse(records.get(KEY)), {rect: [216, 139, 256, 161], friction: 40, elasticity: 45,
+  assert.deepEqual(JSON.parse(records.get(KEY)), {rect: [0, 139, 40, 161], friction: 40, elasticity: 45,
                                                   adjectives: [55, 70, 90, 75]});
-  // A throw plays no drop. The throw and the slide's first updates moved it more than 25 pixels each.
-  assert.deepEqual(sounds, ["babyz-rattle-pickup", "babyz-rattle-shake", "babyz-rattle-shake", "babyz-rattle-shake"]);
+  // A throw plays no drop. It shakes on the release move and each friction-3 slide update above 25 pixels per tick.
+  assert.equal(sounds[0], "babyz-rattle-pickup");
+  assert.ok(!sounds.includes("babyz-rattle-drop"));
+  assert.equal(sounds.slice(1).filter(sound => sound === "babyz-rattle-shake").length, 20);
+  assert.equal(sounds.length, 21);
 });
 
 test("a cancelled grab puts the Rattle back at its roll and place and keeps nothing", () => {
@@ -496,12 +499,13 @@ test("a hat hangs from its middle, swings against the Rattle's way and rests nea
   assert.deepEqual(shown(reopened), [0]);
 });
 
-test("a thrown hat spins and then rests near upright, and a cancelled grab turns it back", () => {
+test("a thrown hat scales its speed by mass, spins, and then rests near upright, and a cancelled grab turns it back", () => {
   const {clock, advance, pending} = clockWith(keptIn(new Map()), () => 0);
   const hat = garmentToy();
   bindNurseryToy(hat, clock);
+  // Mass 15 scales dx=120 to 36 (> 30), keeping Toss drift for the first three updates.
   hat.pointerdown({...HAND, clientX: 100, clientY: 150});
-  hat.pointerup({...HAND, clientX: 150, clientY: 150});
+  hat.pointerup({...HAND, clientX: 220, clientY: 150});
   const rolls = [];
   for (let update = 0; update < 3; update++) {
     advance();
@@ -520,4 +524,17 @@ test("a thrown hat spins and then rests near upright, and a cancelled grab turns
   hat.pointercancel({...HAND});
   assert.deepEqual([shown(hat), hat.transform], [[-8], place]);
   assert.equal(hat.frames.length, 2);
+
+  // A lighter throw (dx=50) scales to 15 (<= 30) on the first physics tick and immediately aims back toward rest.
+  const {clock: gentleClock, advance: stepGentle} = clockWith(keptIn(new Map()), () => 0);
+  const gentleHat = garmentToy();
+  bindNurseryToy(gentleHat, gentleClock);
+  gentleHat.pointerdown({...HAND, clientX: 100, clientY: 150});
+  gentleHat.pointerup({...HAND, clientX: 150, clientY: 150});
+  const gentleRolls = [];
+  for (let update = 0; update < 3; update++) {
+    stepGentle();
+    gentleRolls.push(...shown(gentleHat));
+  }
+  assert.deepEqual(gentleRolls, [-16, -13, -8]);
 });

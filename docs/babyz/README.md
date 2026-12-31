@@ -112,6 +112,7 @@ Planned work and open investigations live on the [Reframed roadmap](https://gith
 
 | Bug | Summary |
 | --- | --- |
+| [Thrown balls slid along the top of the room and froze their spin after bouncing](bugs/port/thrown-balls-slid-along-the-room-edges.md) | Moving toys, High Chairs and Record Players travel within the room's world boundary, clear their bounce flag each update, scale light-toy throw speed, sample throws over a rolling 30 ms window, skip the floor ceiling while the Red Toy Car is airborne and isolate Surprise Box and Bathtub guests. |
 | [Hexed Babyz saves dropped edited appearances and lacked custom texture loading](bugs/port/hexed-baby-saves-and-custom-textures.md) | Load full-age edited appearance caches, extended ball, polygon and paint sections, 16-bit and custom-tile BMP textures, and a Babyz Textures folder shared with Back Up and Image Maker. |
 | [The Welcome window extended below the Babyz room](bugs/port/welcome-window-below-room.md) | Fit and center Welcome and classic house dialogs inside the visible room viewport on tall screens. |
 | [House dialog buttons shifted on hover](bugs/port/dialog-buttons-shifted-on-hover.md) | Keep push button margins at zero on hover in house dialog action rows. |
