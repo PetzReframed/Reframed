@@ -15,6 +15,7 @@ import math
 from pathlib import Path
 import re
 import struct
+import subprocess
 from tempfile import TemporaryDirectory
 from threading import Thread
 import time
@@ -47,6 +48,28 @@ if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.
 
 # One red pixel, in a bottom-up 24-bit DIB with a padded scanline.
 PORTRAIT = struct.pack("<IiiHHIIiiII", 40, 1, 1, 1, 24, 0, 4, 0, 0, 0, 0) + b"\0\0\xff\0"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def decode_kept_baby_record(raw_json: str) -> tuple[str, bytes]:
+    record = json.loads(raw_json)
+    if record.get("version") == 1:
+        return record["room"], b64decode(record["save"])
+    out = subprocess.check_output(
+        [
+            "node",
+            "--input-type=module",
+            "-e",
+            "import {readFileSync} from 'node:fs';"
+            "import {readBabyRecord} from './web/babyz/storage.mjs';"
+            "const {room, save} = readBabyRecord(readFileSync(0, 'utf8'));"
+            "process.stdout.write(JSON.stringify({room, save: Buffer.from(save).toString('base64')}));",
+        ],
+        input=raw_json.encode("utf-8"),
+        cwd=REPO_ROOT,
+    )
+    decoded = json.loads(out)
+    return decoded["room"], b64decode(decoded["save"])
 
 
 def authored_save():
@@ -706,8 +729,8 @@ def check_kitchen(browser, url):
         expect(pose).to_have_attribute("href", "#landing-0")
         original = authored_kept_save()
         key = "babyz:baby:" + sha256(original).hexdigest()
-        record = json.loads(page.evaluate("key => localStorage.getItem(key)", key))
-        assert record["room"] == "Kitchen"
+        kept_room, kept_bytes = decode_kept_baby_record(page.evaluate("key => localStorage.getItem(key)", key))
+        assert kept_room == "Kitchen"
         page.reload()
         expect(care).to_have_text("Fullness: 53")
         expect(care).to_have_attribute("data-fatness", "51")
@@ -717,7 +740,7 @@ def check_kitchen(browser, url):
         download = pending.value
         assert download.suggested_filename == f"Babyz-{saved_baby_identity(original)[0]}.baby"
         played = download.path().read_bytes()
-        assert played == b64decode(record["save"])
+        assert played == kept_bytes
         assert saved_baby_identity(played) == saved_baby_identity(original)
         assert saved_body_parts(played)[1] == saved_body_parts(original)[1]
         fields = read_care_fields(played)
@@ -2442,8 +2465,7 @@ def check_storage(browser, url):
         left = page.get_by_role("checkbox", name="Left window")
 
         def kept():
-            record = json.loads(page.evaluate("key => localStorage.getItem(key)", key))
-            return record["room"], b64decode(record["save"])
+            return decode_kept_baby_record(page.evaluate("key => localStorage.getItem(key)", key))
 
         def feed(changes):
             page.evaluate("""changes => document.dispatchEvent(new CustomEvent('babyz-care-fields', {detail: changes}))""",
