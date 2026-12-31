@@ -237,7 +237,10 @@ export function bindClosetSearch(doc, bar) {
   const input = bar.querySelector("input");
   const clearButton = bar.querySelector("[data-closet-search-clear]");
   const select = bar.querySelector("select");
-  const emptyHint = bar.id ? scene?.querySelector(`[data-closet-search-empty="${bar.id}"]`) : null;
+  const emptyHint = bar.id
+    ? Array.from(scene?.querySelectorAll?.("[data-closet-search-empty]") ?? [])
+      .find(node => node.dataset.closetSearchEmpty === bar.id) ?? null
+    : null;
 
   function resolvedTargets() {
     return targetIds.map(id => closets.get(id)).filter(Boolean);
@@ -315,6 +318,28 @@ function clipRect(svg) {
   return [x, y, w, h].every(Number.isFinite) ? [x, y, x + w, y + h] : null;
 }
 
+function normalizeCatalog(raw) {
+  if (!Array.isArray(raw)) return null;
+  const entries = [];
+  for (const row of raw) {
+    const entry = Math.trunc(Number(row?.entry));
+    const frames = Array.isArray(row?.frames)
+      ? row.frames.map(value => Math.trunc(Number(value))).filter(value => Number.isInteger(value) && value >= 0)
+      : [];
+    if (!Number.isInteger(entry) || entry < 0 || !frames.length) continue;
+    entries.push({
+      entry,
+      name: String(row.name ?? ""),
+      item: String(row.item ?? ""),
+      takes: row.takes ? String(row.takes) : "",
+      unique: Boolean(row.unique),
+      category: row.category ? String(row.category) : "",
+      frames,
+    });
+  }
+  return entries;
+}
+
 // Binds a closet's counts, scroll position and buttons. `slots`, `columns`, `limit` and `position` default to the
 // element's data. `isOpen` tells whether the door is open, `refresh` draws the slots and `refill` plays a slot's
 // sound. The result keeps the counts and the position and takes a slot.
@@ -327,13 +352,18 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
   const start = options.position ?? Number(svg.dataset.position ?? 0);
   const linked = options.linked ?? (svg.dataset.linked ? svg.dataset.linked.split(",") : []);
   const isOpen = options.isOpen ?? (() => true);
-  const catalogNode = svg.id ? scene?.querySelector?.(`script[data-closet-catalog="${svg.id}"]`) : null;
+  const safeId = /^[A-Za-z0-9_-]+$/.test(svg.id ?? "") ? svg.id : "";
+  const catalogNode = svg.id
+    ? Array.from(scene?.querySelectorAll?.("script[data-closet-catalog]") ?? [])
+      .find(node => node.dataset.closetCatalog === svg.id) ?? null
+    : null;
   const catalogData = catalogNode ? JSON.parse(catalogNode.textContent) : null;
   const area = options.area ?? rects(svg.dataset.area)[0] ?? clipRect(svg) ?? rects(svg.dataset.drop)[0] ??
     slotsBounds(slots);
   const standing = options.standing ?? (catalogData?.standing !== undefined ? Boolean(catalogData.standing)
     : svg.dataset.standing !== "0");
-  const catalog = options.catalog ?? catalogData?.entries ?? (svg.dataset.catalog ? JSON.parse(svg.dataset.catalog) : null);
+  const catalog = normalizeCatalog(
+    options.catalog ?? catalogData?.entries ?? (svg.dataset.catalog ? JSON.parse(svg.dataset.catalog) : null));
   const items = Array.from(svg.querySelectorAll("[data-closet-item]"));
   const itemsParent = items[0]?.parentNode ?? svg;
   const buttons = Array.from(svg.querySelectorAll("[data-closet-button]"), node => ({
@@ -362,7 +392,8 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
   }
   function frameRectFor(id) {
     if (frameBoundsCache.has(id)) return frameBoundsCache.get(id);
-    const def = svg.querySelector?.(`[id="${id}"]`) ?? doc.getElementById?.(id);
+    const def = doc.getElementById?.(id) ??
+      Array.from(svg.querySelectorAll?.("defs g") ?? []).find(node => node.id === id) ?? null;
     const img = def?.querySelector?.("image") ?? def?.firstElementChild ?? def;
     if (!img) return null;
     const left = Number(img.getAttribute("x") ?? 0), top = Number(img.getAttribute("y") ?? 0);
@@ -378,23 +409,27 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
     }
     while (filteredGroup.firstChild) filteredGroup.firstChild.remove();
     filteredSlots = slots.map(() => null);
+    if (!safeId) return;
+    const prefix = encodeURIComponent(safeId);
     for (let slot = 0; slot < slots.length; slot++) {
       const entry = filtered[slot + filterPosition * columns];
       if (!entry || closet.counts[slot]) continue;
       const probe = {dataset: {takes: entry.takes || undefined, unique: entry.unique ? "" : undefined}};
       if (!available(probe)) continue;
       const row = Math.floor(slot / columns);
-      const frameIndex = entry.frames[Math.min(row, entry.frames.length - 1)];
-      const frameId = `${svg.id}-${entry.entry}-${frameIndex}`;
+      const entryIndex = Math.trunc(Number(entry.entry));
+      const frameIndex = Math.trunc(Number(entry.frames[Math.min(row, entry.frames.length - 1)]));
+      if (!Number.isInteger(entryIndex) || entryIndex < 0 || !Number.isInteger(frameIndex) || frameIndex < 0) continue;
+      const frameId = `${safeId}-${entryIndex}-${frameIndex}`;
       const rect = frameRectFor(frameId);
       const [dx, dy] = rect ? placedOffset(rect, slots[slot], standing) : [slots[slot][0], slots[slot][1]];
       const use = doc.createElementNS(SVG_NS, "use");
       use.setAttribute("data-closet-item", entry.item);
       use.setAttribute("data-slot", String(slot));
-      use.setAttribute("data-entry", String(entry.entry));
+      use.setAttribute("data-entry", String(entryIndex));
       if (entry.takes) use.setAttribute("data-takes", entry.takes);
       if (entry.unique) use.setAttribute("data-unique", "");
-      use.setAttribute("href", `#${frameId}`);
+      use.setAttribute("href", `#${prefix}-${entryIndex}-${frameIndex}`);
       use.setAttribute("transform", `translate(${dx} ${dy})`);
       filteredGroup.append(use);
       filteredSlots[slot] = use;
@@ -669,8 +704,11 @@ export function bindDoorCloset(doc, svg, clock = globalThis) {
     // A page without storage starts with the doors shut.
   }
   const closet = bindCloset(doc, svg, {isOpen: () => open}, clock);
-  const doorSearch = svg.id ? Array.from(scene.querySelectorAll?.(`[data-closet-door="${svg.id}"]`) ?? [])
-    .map(bar => bindClosetSearch(doc, bar)).filter(Boolean) : [];
+  const doorSearch = svg.id
+    ? Array.from(scene.querySelectorAll?.("[data-closet-door]") ?? [])
+      .filter(bar => bar.dataset.closetDoor === svg.id)
+      .map(bar => bindClosetSearch(doc, bar)).filter(Boolean)
+    : [];
   function drawDoor() {
     svg.dataset.open = String(open);
     for (const node of frames) {
