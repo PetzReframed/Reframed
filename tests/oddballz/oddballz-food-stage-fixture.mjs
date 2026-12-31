@@ -1,5 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {readOddballzBallzHeader} from '../../web/oddballz/ballz.js';
+import {encodeOddballzScripts} from '../../web/oddballz/script.js';
 import {readOddballzLnzModel} from '../../web/oddballz/lnz.js';
 import {registerOddballzFoodOwners,startOddballzFood} from '../../web/oddballz/food.js';
 import {createOddballzShelfLimbo,dirtyOddballzPhysicalOwner} from '../../web/oddballz/physical-owner.js';
@@ -11,7 +12,8 @@ export function readFoodResources(){
  const records=new Map(entries.map(row=>[row.type+'/'+row.name,row]));
  function named(type,name,padded=false){
   const row=records.get(type+'/'+name);
-  const bytes=file('common/base/'+row.file);
+  const raw=file('common/base/'+row.file);
+  const bytes=type==='SCP'&&row.file.endsWith('.json')?encodeOddballzScripts(JSON.parse(raw)):raw;
   if(bytes.length!==row.size)throw Error('Unexpected native resource length for '+name);
   if(!padded)return bytes;
   const packet=new Uint8Array(row.padded);packet.set(bytes);return packet;

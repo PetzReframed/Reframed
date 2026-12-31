@@ -147,7 +147,7 @@ test('all thirteen original action 719 Grub bites and swallows resolve their aut
   const dir=egg.split('/').at(-1);
   bundle.manifest.eggs.push({code,sourceModule:'EGGZ/'+dir+'/'+dir+'.ODD'});
   const table=read(egg+'/odd/text/'+code+'_SND.txt'),lines=table.toString('latin1').split(/\r?\n/);
-  const script=readOddballzScripts(read(egg+'/odd/scripts/'+code+'.scp'));
+  const script=readOddballzScripts(read(egg+'/odd/scripts/'+code+'.json'));
   const words=n=>decodeOddballzScript(script,oddballzScriptAt(script,719,n)).filter(op=>op.word===30048).map(op=>op.operands);
   const swallow=[131,132,133,275],bites=[[168,169,170,171],[27,28,29,30]];
   assert.equal(script.actions[719].count,2,code);
@@ -254,7 +254,7 @@ test('freezing plays the original Wave through both the Fire and Walret sound ta
 test('stock Grub jar action 21 resolves all nine original sounds through the food owner', {skip:!existsSync(new URL('index.json',tree))},async()=>{
  const stems=['EY_IDLE1','EY_IDLE2','EY_IDLE3','EY_IDLE4','EY_IDLE5','EY_IDLE6','GR_IDL10','GR_IDL11','GR_IDL12'];
  const {read,hashes,bundle}=stockSharedWaveBundle(stems.slice(3,6),[...stems.slice(0,3),...stems.slice(6)]);
- const lib=readOddballzScripts(read('common/base/scripts/GRUB.scp'));
+ const lib=readOddballzScripts(read('common/base/scripts/GRUB.json'));
  const resources=await loadOddballzShelfWaves(bundle),w=stage(),heard=[];
  let ticks=100;
  w.shelfSound=createOddballzShelfSound(resources,{running:true,playWave(bytes){
@@ -283,7 +283,7 @@ test('stock dangling eye action 21 plays its eight available Waves through its o
  const stems=['GR_IDLE1','GR_IDLE2','GR_IDLE3','GR_IDLE4','GR_IDLE5','GR_IDLE6','GR_FEAR2','EY_IDLE3','EY_FEAR2'];
  const {read,hashes,bundle}=stockSharedWaveBundle([...stems.slice(0,7),'EY_IDLE4','EY_IDLE5','EY_IDLE6'],
   ['EY_IDLE1','EY_IDLE2','EY_IDLE3','GR_IDL10','GR_IDL11','GR_IDL12']);
- const lib=readOddballzScripts(read('common/base/scripts/GRUB.scp')),resources=await loadOddballzShelfWaves(bundle);
+ const lib=readOddballzScripts(read('common/base/scripts/GRUB.json')),resources=await loadOddballzShelfWaves(bundle);
  const w=stage(),heard=[];let ticks=100;
  const shelf=createOddballzShelfSound(resources,{running:true,playWave(bytes){
   if(bytes)heard.push(createHash('sha256').update(bytes).digest('hex'));return 1;
@@ -425,7 +425,7 @@ test('six other retail first-hatch scripts share one authenticated Wave across I
  w.shelfSound.bindShell(w.shell);
  for(const [code,folder,stem,size] of [['QP','QUADRPUS','QP_EGOT1',47660],['AN','ZOTT','AN_EGOT2',43175],
   ['WA','WALRET','WA_EGOT1',35797],['DI','DYNAROO','DI_EGOT2',28195],['AE','MODVARK','AE_EGOT1',35014],['LP','LIPS','LP_EGOT2',28195]]){
-  const root='eggs/'+folder+'/odd/',wave=bytes(root+'sounds/'+stem+'.wav'),lib=readOddballzScripts(bytes(root+'scripts/'+code+'.scp'));
+  const root='eggs/'+folder+'/odd/',wave=bytes(root+'sounds/'+stem+'.wav'),lib=readOddballzScripts(bytes(root+'scripts/'+code+'.json'));
   for(let variant=0;variant<lib.actions[1020].count;variant++)
    assert.equal(decodeOddballzScript(lib,oddballzScriptAt(lib,1020,variant)).find(v=>v.name==='playAction2').operands[0],720,code);
   assert.deepEqual(decodeOddballzScript(lib,oddballzScriptAt(lib,720,0)).find(v=>v.name==='soundPlay2').operands,[180,181],code);

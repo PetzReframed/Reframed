@@ -78,8 +78,8 @@ class HonkerSourceTests(unittest.TestCase):
         index['creatures'].append(egg)
         index['modules'].append(next(row for row in stock['modules'] if row['tree'] == folder))
         contents[tree / folder / 'module.json'] = (TREE_ROOT / folder / 'module.json').read_bytes()
-        for path in ('filmstrips/GZ.flh', 'filmstrips/GZ.jxl', 'text/GZ.stb', 'text/GZ_SND.txt',
-                     'text/GZ.tag', 'text/GZ.inf', 'text/GZ.def', 'text/GZ.sdb', 'lnz/GZ.lnz', 'lnz/GZ_SMALL.lnz', 'scripts/GZ.scp',
+        for path in ('filmstrips/GZ.json', 'filmstrips/GZ.jxl', 'text/GZ.stb', 'text/GZ_SND.txt',
+                     'text/GZ.tag', 'text/GZ.inf', 'text/GZ.def', 'text/GZ.sdb', 'lnz/GZ.lnz', 'lnz/GZ_SMALL.lnz', 'scripts/GZ.json',
                      'lnz/FROG.lnz', 'lnz/PIG.lnz', 'lnz/KANGAROO.lnz',
                      'sounds/GZ_EGOT1.wav', 'sounds/GZ_EGOT2.wav', *(f'sounds/GZ_SING{n}.wav' for n in range(1, 8)),
                      'sounds/GZ_SWAL2.wav', *(f'sounds/GZ_EATG{n}.wav' for n in (1, 2, 3)),
@@ -152,13 +152,16 @@ class HonkerSourceTests(unittest.TestCase):
         self.assertEqual(files['creature/header'], legacy['files']['creature/header'])
         self.assertEqual(files['creature/animations'], legacy['files']['creature/animations'])
         self.assertEqual(len(files['creature/animations']['parts']),340)
+        from tools.petz.assets.kinds import scripts as script_kind
         for key, path in [('creatures/GZ/lnz','lnz/GZ.lnz'),('creatures/GZ/little_one','lnz/GZ_SMALL.lnz'),
-                          ('creatures/GZ/scripts','scripts/GZ.scp'),('cat-sounds/GZ','text/GZ_SND.txt'),('egg-info/entries/GZ/tag','text/GZ.tag'),
+                          ('creatures/GZ/scripts','scripts/GZ.json'),('cat-sounds/GZ','text/GZ_SND.txt'),('egg-info/entries/GZ/tag','text/GZ.tag'),
                           *((f'transforms/GZ/odd/{stem}',f'lnz/{stem}.lnz') for stem in ('FROG','PIG','KANGAROO')),
                           *((f'cat-waves/GZ/{stem}',f'sounds/{stem}.wav') for stem in
                             ('GZ_EGOT1','GZ_EGOT2','GZ_EATG1','GZ_EATG2','GZ_EATG3','GZ_SWAL2',
                              *(f'GZ_SING{n}' for n in range(1,8))))]:
             raw = (TREE_ROOT/'eggs/GRINNZ/odd'/path).read_bytes()
+            if path.endswith('.json'):
+                raw = script_kind.encode_scp(json.loads(raw))
             entry = files[key]
             self.assertEqual(entry['resource'], {'size':len(raw),'sha256':sha256(raw).hexdigest()})
             self.assertEqual(written[out/entry['file']][:len(raw)],raw)
@@ -215,12 +218,15 @@ class HonkerSourceTests(unittest.TestCase):
             ('NV', 'NORVIL', (9, 10, 11), ['EGOT1', 'EGOT2', 'IDL21', *(f'SING{n}' for n in range(1, 9))]),
             ('SM', 'SNOWBO', (10, 11, 12), ['EGOT2', 'SNG10', *(f'SING{n}' for n in (1, 2, 4, 5, 6, 7, 8, 9))]),
         ):
-            paths = {'lnz': f'lnz/{code}.lnz', 'little_one': f'lnz/{code}_SMALL.lnz', 'scripts': f'scripts/{code}.scp'}
+            from tools.petz.assets.kinds import scripts as script_kind
+            paths = {'lnz': f'lnz/{code}.lnz', 'little_one': f'lnz/{code}_SMALL.lnz', 'scripts': f'scripts/{code}.json'}
             checks = {f'creatures/{code}/{key}': path for key, path in paths.items()}
             checks.update({f'transforms/{code}/odd/FUTURE{n}': f'lnz/FUTURE{n}.lnz' for n in forms})
             checks.update({f'cat-waves/{code}/{code}_{stem}': f'sounds/{code}_{stem}.wav' for stem in voices})
             for key, path in checks.items():
                 raw = (TREE_ROOT / 'eggs' / folder / 'odd' / path).read_bytes()
+                if path.endswith('.json'):
+                    raw = script_kind.encode_scp(json.loads(raw))
                 self.assertEqual(files[key]['resource'], {'size': len(raw), 'sha256': sha256(raw).hexdigest()}, key)
         self.assertNotIn('cat-waves/SM/SM_EGOT1', files)
         self.assertNotIn('cat-waves/SM/SM_SING3', files)
@@ -245,7 +251,7 @@ class HonkerSourceTests(unittest.TestCase):
                 path = f'bitmaps/{stem}.jxl'
                 self.assertEqual(files[key]['source'], {'module':folder, 'type':'BMP', 'name':stem, 'path':path})
                 self.assertEqual(files[key]['picture'], {k:original[path][k] for k in ('size','sha256')})
-            for key, path in [(f'creatures/{code}/scripts',f'scripts/{code}.scp'),
+            for key, path in [(f'creatures/{code}/scripts',f'scripts/{code}.json'),
                               (f'creatures/{code}/lnz',f'lnz/{code}.lnz'),
                               (row['littleOne']['file'],f'lnz/{code}_SMALL.lnz'),
                               *((f'transforms/{code}/odd/FUTURE{n}',f'lnz/FUTURE{n}.lnz') for n in forms),
@@ -430,7 +436,7 @@ class HonkerSourceTests(unittest.TestCase):
         doc = (TREE_ROOT / folder / 'module.json').read_bytes()
         contents[tree / folder / 'module.json'] = doc
         entries = {r['file']: r for r in json.loads(doc)['entries'] if 'file' in r}
-        for path in ['filmstrips/HK.flh', 'filmstrips/HK.jxl', 'lnz/HK.lnz', 'lnz/HK_SMALL.lnz', 'scripts/HK.scp',
+        for path in ['filmstrips/HK.json', 'filmstrips/HK.jxl', 'lnz/HK.lnz', 'lnz/HK_SMALL.lnz', 'scripts/HK.json',
                      'text/HK.stb', 'text/HK.sdb', 'text/HK_SND.txt', 'sounds/COW.wav', 'sounds/HK_EGOT1.wav', 'sounds/HK_EGOT2.wav',
                      'sounds/HK_ROAR1.wav', 'sounds/HK_ROAR2.wav', 'sounds/HK_EGGG2.wav', 'sounds/HK_EGGG3.wav',
                      *(f'sounds/HK_LAFF{n}.wav' for n in range(1, 7)),
@@ -446,7 +452,7 @@ class HonkerSourceTests(unittest.TestCase):
         self.assertEqual(entry['textures'], ['PLUSH', 'HAIR10'])
         self.assertEqual(entry['littleOne'], {'name':'hk_small.lnz', 'file':'creatures/HK/little_one'})
         for key, path in [('creatures/HK/lnz','lnz/HK.lnz'), ('creatures/HK/little_one','lnz/HK_SMALL.lnz'),
-                          ('creatures/HK/scripts','scripts/HK.scp'), ('cat-sounds/HK','text/HK_SND.txt'),
+                          ('creatures/HK/scripts','scripts/HK.json'), ('cat-sounds/HK','text/HK_SND.txt'),
                           *((f'cat-waves/HK/{stem}', f'sounds/{stem}.wav') for stem in
                             ('COW', 'HK_EGOT1', 'HK_EGOT2', 'HK_EGGG2', 'HK_EGGG3', *(f'HK_LAFF{n}' for n in range(1, 7)),
                              *(f'HK_SING{n}' for n in range(1, 8))))]:
@@ -768,7 +774,7 @@ class BundleTests(unittest.TestCase):
             with self.subTest(stem=stem):
                 folder = 'common/retail' if stem in ('BALL', 'FOOD', 'MAGN', 'JACK', 'WIND', 'FIRE', 'DROP') else 'common/base'
                 entries = self.module(folder) if folder == 'common/retail' else base
-                table, sheet = entries[f'filmstrips/{stem}.flh'], entries[f'filmstrips/{stem}.jxl']
+                table, sheet = entries[f'filmstrips/{stem}.json'], entries[f'filmstrips/{stem}.jxl']
                 self.assertEqual((sheet['type'], table['type']), ('FLM', 'FLH'))
                 self.assertEqual(self.manifest['files'][f'filmstrips/{stem}.flh']['sha256'], table['sha256'])
                 row = self.manifest['files'][f'filmstrips/{stem}.flm']
@@ -805,11 +811,14 @@ class BundleTests(unittest.TestCase):
 
     def test_the_creature_walret_its_files_as_the_program_reads_them(self):
         self.assertEqual(self.manifest['creature'], {'code': 'WA', 'name': 'Walret', 'animation': 1, 'frame': 0, 'textures': ['HAIR10']})
+        from tools.petz.assets.kinds import scripts as script_kind
         for name, folder, file, padded in (('creature/lnz', 'eggs/WALRET/odd', 'lnz/WA.lnz', True), ('creature/master', 'common/base', 'lnz/MASTER.lnz', True),
-                                           ('creature/header', 'common/base', 'animations/ODD.bhd', False), ('creature/scripts', 'eggs/WALRET/odd', 'scripts/WA.scp', False)):
+                                           ('creature/header', 'common/base', 'animations/ODD.bhd', False), ('creature/scripts', 'eggs/WALRET/odd', 'scripts/WA.json', False)):
             with self.subTest(name=name):
                 entry, row = self.module(folder)[file], self.manifest['files'][name]
                 data, original = (self.out / row['file']).read_bytes(), (TREE_ROOT / folder / file).read_bytes()
+                if file.endswith('.json'):
+                    original = script_kind.encode_scp(json.loads(original))
                 # An LNZ at its padded length (the program reads the resource so; its padding is zeros), the rest as they are.
                 self.assertEqual(data, original + bytes(entry['padded'] - entry['size']) if padded else original)
                 self.assertEqual(row['resource'], {'size': entry['size'], 'sha256': entry['sha256']})
@@ -840,13 +849,16 @@ class BundleTests(unittest.TestCase):
                                                       {'code': 'AE', 'name': 'Modvark', 'textures': ['TERRY_CL', 'ELFANT10', 'LEOPARD']},
                                                       {'code': 'LP', 'name': 'Lips', 'textures': ['HAIR10', 'TERRY_CL', 'BLUPURP']}])
         eggs = {row['code']: row['egg'] for row in self.index['creatures']}
+        from tools.petz.assets.kinds import scripts as script_kind
         for creature in self.manifest['hatchable']:
             code = creature['code']
             self.assertEqual(creature['littleOne'], {'name': code.lower() + '_small.lnz', 'file': f'creatures/{code}/little_one'})
-            for name, file, padded in ((f'creatures/{code}/lnz', f'lnz/{code}.lnz', True), (f'creatures/{code}/scripts', f'scripts/{code}.scp', False), (f'creatures/{code}/little_one', f'lnz/{code}_SMALL.lnz', True)):
+            for name, file, padded in ((f'creatures/{code}/lnz', f'lnz/{code}.lnz', True), (f'creatures/{code}/scripts', f'scripts/{code}.json', False), (f'creatures/{code}/little_one', f'lnz/{code}_SMALL.lnz', True)):
                 with self.subTest(name=name):
                     entry, row = self.module(f'{eggs[code]}/odd')[file], self.manifest['files'][name]
                     data, original = (self.out / row['file']).read_bytes(), (TREE_ROOT / f'{eggs[code]}/odd' / file).read_bytes()
+                    if file.endswith('.json'):
+                        original = script_kind.encode_scp(json.loads(original))
                     self.assertEqual(data, original + bytes(entry['padded'] - entry['size']) if padded else original)
                     self.assertEqual(row['resource'], {'size': entry['size'], 'sha256': entry['sha256']})
             for stem in creature['textures']:

@@ -58,7 +58,31 @@ export function oddballzColourLookup(rgb){
 // A filmstrip's frame table (FLH, version 101, as server/petz/legacy_filmstrip.py reads it): 12 bytes, then 40 per frame:
 // its rectangle (four signed words, in the filmstrip's shared coordinates), 8 bytes not used here, a 16-byte name
 // (the first frame of a sequence has one), flags and the offset of its rows in the FLM.
+export function encodeOddballzFrameTable(doc){
+ if(!doc||doc.format!=='reframed-flh-v1'||doc.version!==101||!Array.isArray(doc.frames)||!doc.frames.length)refuse('Not a reframed-flh-v1 filmstrip frame table.');
+ const count=doc.frames.length,out=new Uint8Array(12+40*count),view=new DataView(out.buffer),hw=Array.isArray(doc.headerWords)?doc.headerWords:[0,0,0];
+ view.setUint32(0,101,true);view.setUint16(4,count,true);
+ view.setUint16(6,hw[0]??0,true);view.setUint16(8,hw[1]??0,true);view.setUint16(10,hw[2]??0,true);
+ doc.frames.forEach((f,i)=>{
+  const at=12+40*i,[left,top,right,bottom]=f.bounds;
+  if(right<left||bottom<top)refuse(`Filmstrip frame ${i} has a negative size.`);
+  view.setInt16(at,left,true);view.setInt16(at+2,top,true);view.setInt16(at+4,right,true);view.setInt16(at+6,bottom,true);
+  if(Array.isArray(f.origin))for(let k=0;k<4;k++)view.setInt16(at+8+2*k,f.origin[k]??0,true);
+  const name=String(f.name??'');for(let k=0;k<Math.min(16,name.length);k++)out[at+16+k]=name.charCodeAt(k)&255;
+  view.setUint32(at+32,f.flags??0,true);view.setUint32(at+36,f.offset,true);
+ });
+ return out;
+}
 export function readOddballzFrameTable(bytes){
+ if(bytes.length>0&&bytes[0]===0x7b){
+  let doc;try{doc=JSON.parse(new TextDecoder().decode(bytes));}catch{doc=null;}
+  if(!doc||doc.format!=='reframed-flh-v1'||doc.version!==101||!Array.isArray(doc.frames)||!doc.frames.length)refuse('Not a version 101 filmstrip frame table.');
+  return doc.frames.map((f,i)=>{
+   const [left,top,right,bottom]=Array.isArray(f.bounds)?f.bounds:[0,-1,0,0];
+   if(right<left||bottom<top)refuse(`Filmstrip frame ${i} has a negative size.`);
+   return{index:i,name:String(f.name??''),left,top,right,bottom,width:right-left,height:bottom-top,stride:right-left+3&~3,flags:(f.flags??0)>>>0,offset:f.offset>>>0};
+  });
+ }
  const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
  if(bytes.length<12||view.getUint32(0,true)!==101)refuse('Not a version 101 filmstrip frame table.');
  const count=view.getUint16(4,true);if(!count||bytes.length!==12+40*count)refuse('The filmstrip frame table has another length than its frame count.');

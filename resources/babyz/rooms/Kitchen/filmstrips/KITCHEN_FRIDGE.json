@@ -1,0 +1,8 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [298, 363, 0],
+  "frames": [
+    {"name": "Fridge_State1", "bounds": [0, 85, 298, 448], "origin": [0, 0, 1024, 768], "flags": 7, "offset": 0}
+  ]
+}

@@ -52,11 +52,11 @@ function eggScene(directory,code,seed){
  };
  // No stage drawing occurs in the sweep, so the coat texture is flat.
  const texture=new Uint8Array(128*64);
- const scene={shelf:strip(base+'filmstrips/SHLF.flh'),funnel:strip(base+'filmstrips/FUNL.flh'),
-  eggs:[{code,tray:Number(tray),slot:Number(slot),filmstrip:strip(egg+'filmstrips/'+code+'.flh')}],
+ const scene={shelf:strip(base+'filmstrips/SHLF.json'),funnel:strip(base+'filmstrips/FUNL.json'),
+  eggs:[{code,tray:Number(tray),slot:Number(slot),filmstrip:strip(egg+'filmstrips/'+code+'.json')}],
   header:readOddballzBallzHeader(read(base+'animations/ODD.bhd')),animations,drawing:{tables},
   creatures:new Map([[code,{name,model:adult,parents:{primary:adult,secondary:young},
-   scripts:read(egg+'scripts/'+code+'.scp'),textures:()=>texture}]])};
+   scripts:read(egg+'scripts/'+code+'.json'),textures:()=>texture}]])};
  if(code==='JE'){
   const library=scene.creatures.get(code);
   library.header=readOddballzBallzHeader(read(egg+'animations/ODD.bhd'));

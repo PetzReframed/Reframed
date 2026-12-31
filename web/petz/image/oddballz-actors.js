@@ -511,7 +511,7 @@ function cleanFileStem(fileName) {
   const base = String(fileName || "")
     .split(/[\\/]/)
     .pop()
-    .replace(/\.ini$/i, "")
+    .replace(/\.(?:ini|egg\.json)$/i, "")
     .trim();
   return base;
 }

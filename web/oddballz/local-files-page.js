@@ -70,7 +70,7 @@ import {keepOddballzPreference} from './storage.js';
 import {popBoxCapacity,popBoxImportBytes,popBoxSongPath} from './pop-box-tunes.js';
 import {oddballzPopBoxSongPlaying,oddballzPopBoxSongChanged} from './pop-box.js';
 import {oddballzCopiesOf} from './toy-copies.js';
-import {readOddballzEggProfile,OddballzEggVisitDateConflict,ODDBALLZ_EGG_PROFILE_MAX_BYTES} from './egg-profile-import.js';
+import {readAnyOddballzEggProfile,OddballzEggVisitDateConflict,ODDBALLZ_EGG_PROFILE_MAX_BYTES} from './egg-profile-import.js';
 import {oddballzEggProfileRows,oddballzEggProfileBlocked,oddballzEggProfileLike,describeOddballzEggProfile,importOddballzEggProfile,exportOddballzEggProfile,guardPendingEggWrite} from './egg-profile-page.js';
 import {copyOddballzEgg,deleteOddballzEggCopy} from './egg-copies.js';
 const MiB=1024*1024,SONGS='songs',PROFILES='profiles',PALETTES='colours',ENDING=ODDBALLZ_LOCAL_FILE_KINDS.music.extension,BMP=ODDBALLZ_LOCAL_FILE_KINDS.palette.extension;
@@ -283,7 +283,7 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
    }
    const blocked=world?oddballzEggProfileBlocked(world):'unavailable';if(blocked)throw new LocalFileError('profile-'+blocked);
    if(given.length>ODDBALLZ_EGG_PROFILE_MAX_BYTES)throw new LocalFileError('profile-large');
-   let profile;try{profile=readOddballzEggProfile(given);}catch(error){throw new LocalFileError('profile-invalid',String(error?.message??error));}
+   let profile;try{profile=readAnyOddballzEggProfile(given);}catch(error){throw new LocalFileError('profile-invalid',String(error?.message??error));}
    if(!target?.egg)throw new LocalFileError('profile-target');
    if(profiles++)throw new LocalFileError('profile-one');
    conflicts.push({found:{kind:'profile',folder:PROFILES,name:file.name,profile,egg:target.egg,label:target.name,row:target.id},key:target.key,mine:true,game:false});

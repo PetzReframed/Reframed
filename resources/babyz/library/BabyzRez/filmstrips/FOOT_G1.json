@@ -1,0 +1,12 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [21, 11, 0],
+  "frames": [
+    {"name": "FootA", "bounds": [30, 20, 51, 31], "origin": [0, 0, 80, 50], "flags": 2, "offset": 0},
+    {"name": "", "bounds": [30, 20, 51, 31], "origin": [0, 0, 80, 50], "flags": 0, "offset": 264},
+    {"name": "", "bounds": [33, 21, 51, 31], "origin": [0, 0, 80, 50], "flags": 0, "offset": 528},
+    {"name": "", "bounds": [33, 22, 48, 30], "origin": [0, 0, 80, 50], "flags": 0, "offset": 728},
+    {"name": "", "bounds": [30, 20, 51, 31], "origin": [0, 0, 80, 50], "flags": 5, "offset": 856}
+  ]
+}

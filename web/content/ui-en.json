@@ -176,6 +176,8 @@
   "babyz.localFiles.column.pages": "Pages",
   "babyz.localFiles.note.textures": "BMP textures for hexed Babyz. Keep the filenames the baby uses. You can also upload a baby's folder or choose .bmp textures with Import Baby.",
   "babyz.localFiles.works.textures": "Uncompressed Windows BMP files up to 1024 × 1024 pixels and 4 MB.",
+  "babyz.localFiles.note.palettes": "256-colour palettes (.palette.json, .bmp or .act) for hexed Babyz.",
+  "babyz.localFiles.works.palettes": "Reframed .palette.json files, 8-bit 256-colour Windows BMPs, or 256-colour .act files.",
   "petManager.title": "Pet Manager",
   "petManager.summary": "Pet changes apply immediately.",
   "cheats.title": "Toy Case",

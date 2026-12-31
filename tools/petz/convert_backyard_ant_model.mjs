@@ -21,7 +21,7 @@ const master=read(base+'lnz/MASTER.lnz'),ant=read('resources/oddballz/eggs/ZOTT/
 const model=readOddballzLnzModel(ant,readOddballzLnzModel(master));
 if(model.breedName!=='RedAnt'||model.locomoteTypes.join(',')!=='28,84')throw Error('The Zott ant form has changed.');
 const header=readOddballzBallzHeader(read(base+'animations/ODD.bhd')),ballz=createOddballzBallz(header,model);
-const library=readOddballzScripts(read('resources/oddballz/common/retail/scripts/ODD.scp'));
+const library=readOddballzScripts(read('resources/oddballz/common/retail/scripts/ODD.json'));
 // The shared locomotion table maps the ANT sliders 28 and 84 to actions 3 and 5.
 function gait(action){
  const words=decodeOddballzScript(library,oddballzScriptAt(library,action,0));

@@ -36,7 +36,7 @@
       <section class="options">
         <h2><span id="scene-items-title">Your pets</span> <span id="pet-count">Petz&nbsp;4, Petz&nbsp;5 or Reframed</span></h2>
         <label id="drop">
-          <input id="pet" type="file" accept=".pet,.baby,.ini,.toy" multiple>
+          <input id="pet" type="file" accept=".pet,.baby,.ini,.toy,.json,.zip" multiple>
           <strong id="filename">Choose .pet or .toy file(s)…</strong>
           <span id="drop-hint">or drag up to 200 files here</span>
         </label>
@@ -138,8 +138,8 @@
           <div class="drawer-body">
             <div id="coat-palette-block" class="coat-palette-block" hidden>
               <div class="cloth-upload-row">
-                <label class="button">Add palette…<input id="coat-palette-upload" type="file" accept=".bmp" multiple></label>
-                <span id="coat-palette-status">256-color BMP</span>
+                <label class="button">Add palette…<input id="coat-palette-upload" type="file" accept=".bmp,.json,.act" multiple></label>
+                <span id="coat-palette-status">.palette.json, .bmp or .act</span>
               </div>
               <div class="field-row">
                 <label for="coat-palette-select">Palette</label>
@@ -171,8 +171,8 @@
             <button type="button" id="clear-clothes" class="link-button">Take off all</button>
           </div>
           <div class="cloth-upload-row">
-            <label class="button">Add .clo…<input id="cloth-upload" type="file" accept=".clo" multiple></label>
-            <label class="button">Add palette…<input id="cloth-palette-upload" type="file" accept=".bmp" multiple></label>
+            <label class="button">Add .clo…<input id="cloth-upload" type="file" accept=".clo,.json,.zip" multiple></label>
+            <label class="button">Add palette…<input id="cloth-palette-upload" type="file" accept=".bmp,.json,.act" multiple></label>
             <span id="cloth-status">Session clothes &amp; palettes</span>
           </div>
           <div class="cloth-filters">
@@ -199,13 +199,13 @@
           <summary>Hex options <span id="hex-scope">Breed, palette &amp; textures</span></summary>
           <div class="drawer-body">
             <div id="hex-breed-row" class="file">
-              <label class="button">Breed…<input id="breed" type="file" accept=".cat,.dog,.bunny,.pig"></label>
+              <label class="button">Breed…<input id="breed" type="file" accept=".cat,.dog,.bunny,.pig,.json,.zip"></label>
               <span>.cat, .dog, .bunny or .pig</span>
               <button type="button" aria-label="Remove breed" hidden>×</button>
             </div>
             <div id="hex-palette-row" class="file">
-              <label class="button">Palette…<input id="palette" type="file" accept=".bmp" multiple></label>
-              <span>256-color BMP</span>
+              <label class="button">Palette…<input id="palette" type="file" accept=".bmp,.json,.act" multiple></label>
+              <span>.palette.json, .bmp or .act</span>
               <button type="button" aria-label="Remove palette" hidden>×</button>
             </div>
             <div id="hex-palette-select-row" class="field-row">
@@ -216,8 +216,8 @@
             </div>
             <div id="item-palette" class="hex-item-palette" hidden>
               <div class="hex-upload-row">
-                <label class="button">Add palette…<input id="toy-palette-upload" type="file" accept=".bmp" multiple></label>
-                <span id="toy-palette-status">256-color BMP</span>
+                <label class="button">Add palette…<input id="toy-palette-upload" type="file" accept=".bmp,.json,.act" multiple></label>
+                <span id="toy-palette-status">.palette.json, .bmp or .act</span>
               </div>
               <div class="field-row">
                 <label for="toy-palette-select">Palette</label>

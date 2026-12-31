@@ -1,0 +1,27 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [21, 49, 0],
+  "frames": [
+    {"name": "DB", "bounds": [118, 107, 139, 156], "origin": [0, 0, 256, 256], "flags": 6, "offset": 0},
+    {"name": "LB", "bounds": [118, 107, 139, 156], "origin": [0, 0, 256, 256], "flags": 6, "offset": 1176},
+    {"name": "MB", "bounds": [118, 107, 139, 156], "origin": [0, 0, 256, 256], "flags": 6, "offset": 2352},
+    {"name": "Gy", "bounds": [118, 107, 139, 156], "origin": [0, 0, 256, 256], "flags": 6, "offset": 3528},
+    {"name": "DG", "bounds": [118, 107, 139, 156], "origin": [0, 0, 256, 256], "flags": 6, "offset": 4704},
+    {"name": "LG", "bounds": [118, 107, 139, 156], "origin": [0, 0, 256, 256], "flags": 6, "offset": 5880},
+    {"name": "MG", "bounds": [118, 107, 139, 156], "origin": [0, 0, 256, 256], "flags": 6, "offset": 7056},
+    {"name": "DO", "bounds": [118, 107, 139, 156], "origin": [0, 0, 256, 256], "flags": 6, "offset": 8232},
+    {"name": "LO", "bounds": [118, 107, 139, 156], "origin": [0, 0, 256, 256], "flags": 6, "offset": 9408},
+    {"name": "MO", "bounds": [118, 107, 139, 156], "origin": [0, 0, 256, 256], "flags": 6, "offset": 10584},
+    {"name": "P", "bounds": [118, 107, 139, 156], "origin": [0, 0, 256, 256], "flags": 6, "offset": 11760},
+    {"name": "DP", "bounds": [118, 107, 139, 156], "origin": [0, 0, 256, 256], "flags": 6, "offset": 12936},
+    {"name": "LP", "bounds": [118, 107, 139, 156], "origin": [0, 0, 256, 256], "flags": 6, "offset": 14112},
+    {"name": "MP", "bounds": [118, 107, 139, 156], "origin": [0, 0, 256, 256], "flags": 6, "offset": 15288},
+    {"name": "DR", "bounds": [118, 107, 139, 156], "origin": [0, 0, 256, 256], "flags": 6, "offset": 16464},
+    {"name": "MR", "bounds": [118, 107, 139, 156], "origin": [0, 0, 256, 256], "flags": 6, "offset": 17640},
+    {"name": "W", "bounds": [118, 107, 139, 156], "origin": [0, 0, 256, 256], "flags": 6, "offset": 18816},
+    {"name": "DY", "bounds": [118, 107, 139, 156], "origin": [0, 0, 256, 256], "flags": 6, "offset": 19992},
+    {"name": "LY", "bounds": [118, 107, 139, 156], "origin": [0, 0, 256, 256], "flags": 6, "offset": 21168},
+    {"name": "MY", "bounds": [118, 107, 139, 156], "origin": [0, 0, 256, 256], "flags": 7, "offset": 22344}
+  ]
+}

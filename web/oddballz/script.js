@@ -44,23 +44,93 @@ export const ODDBALLZ_SCRIPT_LEVELS=6,ODDBALLZ_SCRIPT_LAYERS=5,ODDBALLZ_STACK_WO
 // start state, end state, glue ball (67, the ball count, means the default one: 1068:3c25), a word (0), the transition
 // flag, the 32-bit word offset of its first script in the pool; the pool's word count (32 bits) and the pool. Every
 // script must begin with startPos ("###WARNING corruption (action = %d script = %d)", then the program stops).
+function parseScpToken16(tok){
+ if(typeof tok==='number'&&Number.isInteger(tok))return s16(tok);
+ if(typeof tok==='string'&&tok.startsWith('op:')){
+  const ord=Number(tok.slice(3));
+  if(Number.isInteger(ord)&&ord>=0&&ord<2768)return s16(ODDBALLZ_VERB_BASE+ord);
+ }
+ fail(`Invalid SCP token: ${tok}`);
+}
+export function encodeOddballzScripts(doc){
+ if(!doc||doc.format!=='reframed-scp-v1'||doc.wordBits!==16||doc.signature!==ODDBALLZ_SCRIPT_TEXT||!Array.isArray(doc.actions)||!Array.isArray(doc.scripts))fail('Not an Oddballz reframed-scp-v1 script library.');
+ const states=doc.stateCount|0,start=doc.startState|0,any=(doc.reservedWord??0)|0,count=doc.actions.length;
+ if(states<1||count<1)fail('The script library has no states or no actions.');
+ const poolWords=[],scriptOffsets=new Array(doc.scripts.length);
+ for(let i=0;i<doc.scripts.length;i++){
+  const tokens=doc.scripts[i]?.tokens;
+  if(!Array.isArray(tokens)||tokens.length<2)fail(`Invalid script entry ${i}.`);
+  scriptOffsets[i]=poolWords.length;
+  poolWords.push(s16(tokens.length+1));
+  for(let j=0;j<tokens.length;j++)poolWords.push(parseScpToken16(tokens[j]));
+ }
+ const textLen=ODDBALLZ_SCRIPT_TEXT.length,out=new Uint8Array(textLen+1+8+count*16+4+poolWords.length*2),view=new DataView(out.buffer);
+ for(let i=0;i<textLen;i++)out[i]=ODDBALLZ_SCRIPT_TEXT.charCodeAt(i);
+ let at=textLen+1;
+ view.setInt16(at,states,true);view.setInt16(at+2,start,true);view.setInt16(at+4,any,true);view.setInt16(at+6,count,true);at+=8;
+ for(let n=0;n<count;n++){
+  const act=doc.actions[n],meta=Array.isArray(act.metadata)?act.metadata:[0,0,0];
+  if(!act.scriptCount||act.scriptCount<1)fail(`Action ${n} has no script.`);
+  const offset=act.firstScript!==undefined?scriptOffsets[act.firstScript]:(act.poolWordOffset??0);
+  view.setInt16(at,act.scriptCount,true);view.setInt16(at+2,act.startState,true);view.setInt16(at+4,act.endState,true);
+  view.setInt16(at+6,meta[0]??0,true);view.setInt16(at+8,meta[1]??0,true);view.setInt16(at+10,meta[2]??0,true);
+  view.setUint32(at+12,offset,true);at+=16;
+ }
+ view.setUint32(at,poolWords.length,true);at+=4;
+ for(let i=0;i<poolWords.length;i++)view.setInt16(at+2*i,poolWords[i],true);
+ return out;
+}
 export function readOddballzScripts(bytes){
+ if(bytes.length>0&&bytes[0]===0x7b){
+  let doc;try{doc=JSON.parse(new TextDecoder().decode(bytes));}catch{doc=null;}
+  if(!doc||doc.format!=='reframed-scp-v1'||doc.wordBits!==16||doc.signature!==ODDBALLZ_SCRIPT_TEXT||!Array.isArray(doc.actions)||!Array.isArray(doc.scripts))fail('Not an Oddballz script library.');
+  const states=doc.stateCount|0,start=doc.startState|0,any=(doc.reservedWord??0)|0,rawActions=doc.actions,rawScripts=doc.scripts;
+  if(states<1||rawActions.length<1)fail('The script library has no states or no actions.');
+  let totalWords=0;
+  for(let i=0;i<rawScripts.length;i++)totalWords+=(rawScripts[i]?.tokens?.length??0)+1;
+  const pool=new Int16Array(totalWords),scriptOffsets=new Int32Array(rawScripts.length);
+  let wp=0;
+  for(let i=0;i<rawScripts.length;i++){
+   const tokens=rawScripts[i]?.tokens;
+   if(!Array.isArray(tokens))fail(`Invalid script entry ${i}.`);
+   scriptOffsets[i]=wp;
+   pool[wp++]=tokens.length+1;
+   for(let j=0;j<tokens.length;j++)pool[wp++]=parseScpToken16(tokens[j]);
+  }
+  const actions=new Array(rawActions.length);
+  for(let n=0;n<rawActions.length;n++){
+   const act=rawActions[n],meta=Array.isArray(act.metadata)?act.metadata:[0,0,0],sc=act.scriptCount|0;
+   if(sc<1)fail(`Action ${n} has no script.`);
+   const offset=act.firstScript!==undefined?scriptOffsets[act.firstScript]:(act.poolWordOffset>>>0);
+   let o=offset;
+   for(let k=0;k<sc;k++){if(o+1>=totalWords||pool[o]<3||pool[o+1]!==30000)fail(`###WARNING corruption (action = ${n} script = ${k})`);o+=pool[o];}
+   actions[n]={count:sc,start:s16(act.startState),end:s16(act.endState),glue:s16(meta[0]??0),word8:s16(meta[1]??0),transition:s16(meta[2]??0),offset};
+  }
+  return{text:ODDBALLZ_SCRIPT_TEXT,states,start,any,actions,pool};
+ }
  const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),end=bytes.indexOf(0);
  if(end<0)fail('The script library\'s text is not closed.');
- const text=String.fromCharCode(...bytes.subarray(0,end));if(text!==ODDBALLZ_SCRIPT_TEXT)fail('Not an Oddballz script library.');
+ let text='';for(let i=0;i<end;i++)text+=String.fromCharCode(bytes[i]);
+ if(text!==ODDBALLZ_SCRIPT_TEXT)fail('Not an Oddballz script library.');
  let at=end+1;const word=()=>{if(at+2>bytes.length)fail('The script library is truncated.');const v=view.getInt16(at,true);at+=2;return v;};
  const states=word(),start=word(),any=word(),count=word();
  if(states<1||count<1)fail('The script library has no states or no actions.');
- const actions=Array.from({length:count},()=>{const row={count:word(),start:word(),end:word(),glue:word(),word8:word(),transition:word()};if(at+4>bytes.length)fail('The script library is truncated.');row.offset=view.getUint32(at,true);at+=4;return row;});
+ const actions=new Array(count);
+ for(let n=0;n<count;n++){
+  if(at+16>bytes.length)fail('The script library is truncated.');
+  actions[n]={count:view.getInt16(at,true),start:view.getInt16(at+2,true),end:view.getInt16(at+4,true),glue:view.getInt16(at+6,true),word8:view.getInt16(at+8,true),transition:view.getInt16(at+10,true),offset:view.getUint32(at+12,true)};
+  at+=16;
+ }
  if(at+4>bytes.length)fail('The script library is truncated.');
  const size=view.getUint32(at,true);at+=4;if(at+2*size>bytes.length)fail('The script pool runs past the end.');
  const pool=new Int16Array(size);
- for(let i=0;i<size;i++)pool[i]=view.getInt16(at+2*i,true);
- actions.forEach((row,n)=>{
+ for(let i=0,p=at;i<size;i++,p+=2)pool[i]=bytes[p]|(bytes[p+1]<<8);
+ for(let n=0;n<count;n++){
+  const row=actions[n];
   if(row.count<1)fail(`Action ${n} has no script.`);
   let o=row.offset;
   for(let k=0;k<row.count;k++){if(o+1>=size||pool[o]<3||pool[o+1]!==30000)fail(`###WARNING corruption (action = ${n} script = ${k})`);o+=pool[o];}
- });
+ }
  return{text,states,start,any,actions,pool};
 }
 // The script words of action a's script k (from startPos, endPos excluded and not read): the pool from the script's size

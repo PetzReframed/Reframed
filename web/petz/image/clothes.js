@@ -1,4 +1,5 @@
 import { readItemModule, identityStrings } from "../custom-breed-file.js";
+import { inspectReframedItem, isReframedItemBytes } from "../reframed-item-format.js";
 import { clothesClosetCategory, clothingRows, CLOTHES_CLOSET_CATEGORIES } from "../browser-clothes-closet-filter.js";
 import { NATIVE_CLOTHING_CATEGORIES } from "../native-clothing-categories.js";
 import { NATIVE_HEAD_FLAGS } from "../native-base-ball-sizes.js";
@@ -415,6 +416,28 @@ export function parseLoadInfo1003(bytes) {
 export function inspectUploadedCloth(bytes, filename = "cloth.clo") {
   if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > MAX_CLOTHING_BYTES) {
     throw RangeError("Choose a .clo file no larger than 8 MB.");
+  }
+  if (isReframedItemBytes(bytes)) {
+    const { info, rows: resRows } = inspectReframedItem(filename, bytes, false);
+    if (info.kind !== "clothes") throw Error("Choose a clothing (.clo, .clo.json or .clo.zip) file.");
+    const clzEntries = [...resRows.values()].filter(r => r.type === "CLZ");
+    if (!clzEntries.length) throw Error("This clothing file has no CLZ definition.");
+    const preferred = info.key?.toUpperCase();
+    const clzRow = (preferred && clzEntries.find(r => r.name.toUpperCase() === preferred)) || clzEntries[0];
+    const bitmaps = new Map();
+    for (const r of resRows.values()) {
+      if (r.type === "BMP" && !bitmaps.has(r.name.toUpperCase())) bitmaps.set(r.name.toUpperCase(), r.bytes.slice());
+    }
+    const rows = clothingRows(clzRow.bytes);
+    const slots = [...new Set(rows.map(r => slotIndexOf(r.slot)).filter(s => s >= 1 && s <= 18))];
+    return {
+      name: info.name.slice(0, -4),
+      category: clothesClosetCategory(rows),
+      slots,
+      clzName: clzRow.name.toUpperCase(),
+      clzBytes: clzRow.bytes.slice(),
+      bitmaps,
+    };
   }
   const mod = readItemModule(bytes);
   const stem = String(filename).replace(/\.clo$/i, "").trim() || "Custom item";

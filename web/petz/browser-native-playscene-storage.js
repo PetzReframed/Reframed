@@ -4,6 +4,7 @@ import {NATIVE_RUNTIME_AREA_SIGNATURE} from './native-runtime-area-file-filter.j
 import {browserPictureKeeper,restoreBrowserPictureFiles} from '../shared/browser-picture-keep.js';
 import {browserContainerKeptForm,browserContainerKeptCheck,unpackBrowserContainer,packBrowserPlaysceneFile,createBrowserContainerConversion} from './browser-container-form.js';
 import {BrowserRefusal} from '../shared/browser-refusal.js';
+import {EDITOR_PLAYSCENE_MOUNT_HEAD,compileReframedPlaysceneToEnv,isReframedPlaysceneBytes} from './reframed-playscene-format.js';
 // Browser-saved Editor playscenes (C:\Petz\Resource\Area\<name>.env), kept
 // apart from the native pet store. Each record holds one file's current bytes,
 // SHA-256 content ID and signed 32-bit file times; ordinals keep the order the
@@ -31,9 +32,31 @@ function timestamps(stat){if(!stat||!['mtime','ctime'].every(k=>Number.isInteger
 // begins with 0x05000000 and the Playscene Editor signature string.
 function playscene(bytes){const sig=NATIVE_RUNTIME_AREA_SIGNATURE;if(!(bytes instanceof Uint8Array)||bytes.length<8+sig.length||bytes.length>BROWSER_PLAYSCENE_MAX_BYTES)throw Error('Playscene storage requires a saved Editor playscene of at most 64 MiB.');const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);if(d.getUint32(0,true)!==0x05000000||d.getInt32(4,true)!==sig.length||[...sig].some((c,i)=>bytes[8+i]!==c.charCodeAt(0)))throw Error('Playscene storage requires a saved Editor playscene.');}
 function record(row){if(!row||!Number.isSafeInteger(row.ordinal)||row.ordinal<1||filename(row.name)!==row.key||!hash(row.id))throw Error('Invalid playscene storage record.');return{ordinal:row.ordinal,key:row.key,name:row.name,id:row.id,stat:timestamps(row.stat),path:BROWSER_PLAYSCENE_DIRECTORY+'\\'+nativeName(row.name)};}
-const waits=row=>row?.bytes instanceof Uint8Array&&row.plain!==true;
+const waits=row=>row?.bytes instanceof Uint8Array&&row.plain!==true&&row.reframed===undefined;
 async function verified(row,keeper,forMount=false){
  const entry=record(row);
+ if(row.reframed instanceof Uint8Array){
+  if(!Number.isSafeInteger(row.size)||row.size<EDITOR_PLAYSCENE_MOUNT_HEAD.length||row.size>BROWSER_PLAYSCENE_MAX_BYTES||
+     !hash(row.sum)||await digest(row.reframed)!==row.sum){
+   throw Error('Stored playscene checksum mismatch.');
+  }
+  const reframedCopy=new Uint8Array(row.reframed);
+  if(forMount){
+   return {
+    ...entry,
+    size:row.size,
+    head:EDITOR_PLAYSCENE_MOUNT_HEAD,
+    reframed:reframedCopy,
+    load:()=>{try{const {bytes}=compileReframedPlaysceneToEnv(reframedCopy);return bytes.length===row.size?bytes:null;}catch{return null;}},
+   };
+  }
+  let compiled;
+  try{compiled=compileReframedPlaysceneToEnv(reframedCopy).bytes;}
+  catch{throw Error('Stored playscene checksum mismatch.');}
+  playscene(compiled);
+  if(compiled.length!==row.size||await digest(compiled)!==entry.id)throw Error('Stored playscene checksum mismatch.');
+  return {...entry,bytes:compiled,reframed:reframedCopy};
+ }
  if(row.jxl!==undefined){
   if(!await browserContainerKeptCheck(row))throw Error('Stored playscene checksum mismatch.');
   let rebuilt;try{rebuilt=await unpackBrowserContainer(row.jxl,row.size,keeper,entry.id);}catch(error){if(!error?.reason)throw error;throw Error('Stored playscene checksum mismatch.');}
@@ -129,7 +152,7 @@ export async function openBrowserNativePlaysceneStorage({name=BROWSER_PLAYSCENE_
   });
  });}
  const rows=()=>transaction('readonly',(store,done,observe)=>observe(store.getAll(),done));
- async function loadFiles({budget=null}={}){if(budget){const records=await transaction('readonly',(store,done,observe)=>{const out=[];observe(store.openCursor(),function next(cursor){if(!cursor){done(out);return;}budget.count();budget.reserve(cursor.value.jxl===undefined?cursor.value.bytes?.byteLength:cursor.value.size);out.push(cursor.value);cursor.continue();});});const files=[];for(const row of records)files.push(await verified(row,keeper));return files;}return Promise.all((await rows()).map(row=>verified(row,keeper)));}
+ async function loadFiles({budget=null}={}){if(budget){const records=await transaction('readonly',(store,done,observe)=>{const out=[];observe(store.openCursor(),function next(cursor){if(!cursor){done(out);return;}budget.count();budget.reserve(cursor.value.jxl===undefined&&cursor.value.reframed===undefined?cursor.value.bytes?.byteLength:cursor.value.size);out.push(cursor.value);cursor.continue();});});const files=[];for(const row of records)files.push(await verified(row,keeper));return files;}return Promise.all((await rows()).map(row=>verified(row,keeper)));}
  // The stored files as a starting game mounts them, each form rebuilt; those still kept as their bytes and not tried
  // yet are packed afterwards.
  async function mountFiles(){const all=await rows(),legacy=all.filter(waits).map(row=>row.ordinal);if(legacy.length)keeper.later(()=>convert(legacy));return Promise.all(all.map(row=>verified(row,keeper,true)));}
@@ -144,7 +167,18 @@ export async function openBrowserNativePlaysceneStorage({name=BROWSER_PLAYSCENE_
   write:async(ordinal,value,form)=>{const made=await browserContainerKeptForm(form,value.bytes.length);return transaction('readwrite',(store,_done,observe)=>observe(store.get(ordinal),now=>{if(!waits(now)||now.id!==value.id)return;const {bytes:_bytes,plain:_plain,...rest}=now;store.put({...rest,...made});}));}});
  async function commit({name,bytes,stat,expectedId}){
   if(closed)throw Error('Playscene storage is closed.');
-  const key=filename(name),times=timestamps(stat);if(expectedId!==null&&!hash(expectedId))throw Error('Playscene commit requires its expected prior content ID.');playscene(bytes);
+  const key=filename(name),times=timestamps(stat);if(expectedId!==null&&!hash(expectedId))throw Error('Playscene commit requires its expected prior content ID.');
+  if(isReframedPlaysceneBytes(bytes)){
+   const {bytes:envBytes}=compileReframedPlaysceneToEnv(bytes);
+   playscene(envBytes);
+   const reframedOwned=bytes.slice(),sum=await digest(reframedOwned),id=await digest(envBytes),size=envBytes.length;
+   return transaction('readwrite',(store,done,observe)=>observe(store.index('key').get(key),previous=>{
+    const old=previous===undefined?null:record(previous);if((old?.id??null)!==expectedId)throw Error('Playscene save conflicts with a newer browser copy.');
+    const next={key,name,id,reframed:reframedOwned,sum,size,plain:true,stat:times};if(old)next.ordinal=old.ordinal;
+    observe(store.put(next),ordinal=>done({...record({...next,ordinal}),reframed:reframedOwned,size}));
+   }));
+  }
+  playscene(bytes);
   const owned=bytes.slice(),id=await digest(owned);
   const entry=await transaction('readwrite',(store,done,observe)=>observe(store.index('key').get(key),previous=>{
    const old=previous===undefined?null:record(previous);if((old?.id??null)!==expectedId)throw Error('Playscene save conflicts with a newer browser copy.');
@@ -206,14 +240,38 @@ export async function createBrowserNativePlayscenePersistence({store,filesystem,
  const list=()=>[...heads.values()].filter(head=>filesystem.fileExists(head.path)).map(shown);
  function find(name){try{const head=heads.get(filename(name));return head&&filesystem.fileExists(head.path)?shown(head):null;}catch{return null;}}
  function put(name,bytes,{replace=false}={}){
-  let key,content;try{key=filename(name);playscene(bytes);content=new Uint8Array(bytes);}catch(error){return Promise.reject(error);}
+  let key,content,reframedInput=false;
+  try{
+   key=filename(name);
+   if(isReframedPlaysceneBytes(bytes)){
+    reframedInput=true;
+    compileReframedPlaysceneToEnv(bytes);
+    content=new Uint8Array(bytes);
+   }else{
+    playscene(bytes);
+    content=new Uint8Array(bytes);
+   }
+  }catch(error){return Promise.reject(error);}
   const operation=queue.then(async()=>{
    if(failure)throw failure;
    const prior=heads.get(key)??null,path=BROWSER_PLAYSCENE_DIRECTORY+'\\'+nativeName(name);
    if(prior?!replace:filesystem.fileExists(path))throw Error('A playscene or a file of the game already has that name.');
    const seconds=nativeUnixTime(now()),head=await store.commit({name,bytes:content,stat:{ctime:prior?.stat.ctime??seconds,mtime:seconds},expectedId:prior?.id??null});
    if(prior&&prior.path!==head.path)filesystem.removeFile(prior.path);
-   filesystem.mountFile({path:head.path,bytes:content,stat:head.stat});heads.set(key,head);return shown(head);
+   if(reframedInput&&Number.isSafeInteger(head.size)){
+    const reframedCopy=new Uint8Array(content);
+    filesystem.mountFile({
+     path:head.path,
+     size:head.size,
+     head:EDITOR_PLAYSCENE_MOUNT_HEAD,
+     stat:head.stat,
+     load:()=>{try{const {bytes:compiled}=compileReframedPlaysceneToEnv(reframedCopy);return compiled.length===head.size?compiled:null;}catch{return null;}},
+    });
+   }else{
+    const envBytes=reframedInput?compileReframedPlaysceneToEnv(content).bytes:content;
+    filesystem.mountFile({path:head.path,bytes:envBytes,stat:head.stat});
+   }
+   heads.set(key,head);return shown(head);
   });
   queue=operation.catch(()=>{});
   return operation;

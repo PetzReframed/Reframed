@@ -73,7 +73,7 @@ test('authored Magnet frames move and resize on the stage and disappear when she
  assert.deepEqual(pixels(),Array(30).fill(7));
 });
 
-const magnetHeader=new URL('../../resources/oddballz/common/retail/filmstrips/MAGN.flh',import.meta.url);
+const magnetHeader=new URL('../../resources/oddballz/common/retail/filmstrips/MAGN.json',import.meta.url);
 test('the retail Magnet draws its owned MAGN frames at their changing physical bounds',{skip:!existsSync(magnetHeader)},async()=>{
  const flh=await readFile(magnetHeader);
  const frames=readOddballzFrameTable(flh);

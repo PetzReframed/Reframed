@@ -243,7 +243,7 @@ test('random libraries: the interpreter and its second writing agree update by u
 
 // ---- With the asset tree: every script library of the game and of the downloadable eggs. ----
 const hasTree=fs.existsSync(path.join(tree,'index.json'));
-const libraries=hasTree?fs.readdirSync(tree,{recursive:true}).map(String).filter(name=>name.endsWith('.scp')).map(name=>name.replaceAll('\\','/')).sort():[];
+const libraries=hasTree?fs.readdirSync(tree,{recursive:true}).map(name=>String(name).replaceAll('\\','/')).filter(name=>/(?:^|\/)scripts\/[^/]+\.json$/.test(name)).sort():[];
 const bhd=hasTree?readOddballzBallzHeader(fs.readFileSync(path.join(tree,'common/base/animations/ODD.bhd'))):null;
 const flagsOf=()=>{const flags=new Uint8Array(bhd.frames);bhd.animations.forEach(({first,count})=>{if(count){flags[first]|=1;flags[first+count-1]|=2;}});return flags;};
 
@@ -253,7 +253,7 @@ test('the tree: every script of every library decodes with the program\'s verbs'
  for(const name of libraries){
   const lib=readOddballzScripts(fs.readFileSync(path.join(tree,name)));let scripts=0;
   lib.actions.forEach((row,a)=>{for(let k=0;k<row.count;k++){decodeOddballzScript(lib,oddballzScriptAt(lib,a,k));scripts++;}});
-  totals[path.basename(name,'.scp')]=[lib.states,lib.start,lib.any,lib.actions.length,scripts];
+  totals[path.basename(name,'.json')]=[lib.states,lib.start,lib.any,lib.actions.length,scripts];
  }
  assert.deepEqual(totals.WA,[176,82,0,1043,1608]);assert.deepEqual(totals.JE.slice(0,4),[177,82,0,1046]);
  assert.deepEqual([totals.ODD.slice(0,4),totals.GRUB.slice(0,4),totals.LOLP.slice(0,4),totals.SNOW.slice(0,4)],[[176,82,0,1043],[11,5,0,42],[3,1,0,2],[5,4,0,4]]);
@@ -306,7 +306,7 @@ test('the tree: every script of every creature runs as the second writing runs i
 
 test('the tree: Walret\'s load, and the frames one of its actions shows are the BDT frames its script names',{skip:!hasTree&&'no resources/oddballz/ tree'},()=>{
  const flags=flagsOf(),trace=[],b=testBody(trace,f=>flags[f]),random=createOddballzRandom(1),copy=createOddballzRandom(1),sprite=createOddballzScriptSprite(random);sprite.trace=trace;
- const lib=readOddballzScripts(fs.readFileSync(path.join(tree,'eggs/WALRET/odd/scripts/WA.scp')));
+ const lib=readOddballzScripts(fs.readFileSync(path.join(tree,'eggs/WALRET/odd/scripts/WA.json')));
  loadOddballzScripts(sprite,lib,b);
  // 150 for the table, one for its index, 976 for the rand2 operands of the 210 actions of the "any" state.
  let calls=0;while(copy.state!==random.state&&calls<5000){copy.next();calls++;}
