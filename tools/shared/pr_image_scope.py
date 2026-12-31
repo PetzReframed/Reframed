@@ -47,6 +47,7 @@ RELEASE_ONLY_FOLDERS = ('desktop/', 'resources/petz/voice/')
 RELEASE_ONLY = (
     '.github/workflows/desktop-release.yml',
     'tools/shared/build_desktop_editor.mjs',
+    'tools/shared/build_online_desktop.ps1',
     'tools/shared/check_desktop_installer.py',
     'tools/shared/check_windows_forwarded_saver.py',
     'tools/shared/check_windows_overlay.py',
@@ -95,6 +96,7 @@ PETZ_CONTENT_FILES = frozenset({
 PETZ_CONTENT_FOLDERS = ('web/content/help/', 'web/content/images/', 'web/content/pet-names/')
 SHARED_ONLY_TOOLS = frozenset({
     'tools/shared/browser_test_scope.py', 'tools/shared/build_desktop_editor.mjs',
+    'tools/shared/build_online_desktop.ps1',
     'tools/shared/check_changelog.py', 'tools/shared/check_desktop_installer.py',
     'tools/shared/check_windows_forwarded_saver.py', 'tools/shared/check_windows_overlay.py',
     'tools/shared/check_windows_saver_activation.py', 'tools/shared/ci_cleanup_temp.py',
@@ -244,7 +246,7 @@ def source_sections(paths, *, has_test_inventory_change=False):
             return full
         elif path.startswith('.github/workflows/'):
             selected['shared'] = True
-        elif path in ('Dockerfile', '.dockerignore', 'compose.yaml', 'LICENSE'):
+        elif path in ('Dockerfile', '.dockerignore', 'compose.yaml', 'compose.online.yaml', 'LICENSE'):
             selected['shared'] = selected['package'] = True
             if path == 'Dockerfile':
                 selected['release'] = True
@@ -260,7 +262,7 @@ def source_sections(paths, *, has_test_inventory_change=False):
                 selected['oddballz'] = True
             else:
                 selected['petz'] = True
-        elif path.startswith('web/petz/'):
+        elif path.startswith(('web/petz/', 'web/online/')):
             selected['petz'] = selected['release'] = selected['package'] = True
         elif path.startswith('web/oddballz/content/changelog/'):
             selected['shared'] = selected['oddballz'] = selected['package'] = True
@@ -294,6 +296,8 @@ def source_sections(paths, *, has_test_inventory_change=False):
             selected.update(shared=True, petz=True, oddballz=True, babyz=True, package=True)
         elif path.startswith('server/oddballz/'):
             selected['oddballz'] = selected['package'] = True
+        elif path.startswith('server/online/'):
+            selected['petz'] = selected['package'] = True
         elif path.startswith('server/petz/'):
             selected['petz'] = selected['package'] = True
             if path in PETZ_SHARED_WITH_ODDBALLZ:
@@ -316,6 +320,8 @@ def source_sections(paths, *, has_test_inventory_change=False):
                 selected['oddballz'] = True
             if path in PETZ_SHARED_WITH_BABYZ:
                 selected['babyz'] = True
+            if path.startswith(('tools/petz/online/', 'tools/petz/pet_picture/')):
+                selected['package'] = True
             if path == 'tools/petz/validate_mod_package.mjs':
                 selected['shared'] = selected['package'] = True
         elif path == 'tools/oddballz/desktop_payload.py':
@@ -350,7 +356,7 @@ def source_sections(paths, *, has_test_inventory_change=False):
             selected['shared'] = selected['petz'] = selected['oddballz'] = selected['babyz'] = True
         elif path == 'tests/oddballz/authored-fixtures-ci.sh':
             selected['shared'] = selected['oddballz'] = True
-        elif path.startswith('tests/petz/'):
+        elif path.startswith(('tests/petz/', 'tests/online/')):
             selected['petz'] = True
             if has_test_inventory_change:
                 selected['shared'] = True
@@ -391,7 +397,7 @@ def image_sections(paths, needed_tests=None):
                 selected['pet_picture'] = True
             elif path == 'tests/shared/test_help_resources.py':
                 selected['petz'] = selected['oddballz'] = True
-            elif path.startswith('tests/petz/'):
+            elif path.startswith(('tests/petz/', 'tests/online/')):
                 selected['petz'] = True
             elif path.startswith('tests/oddballz/'):
                 selected['oddballz'] = True
@@ -405,15 +411,18 @@ def image_sections(paths, needed_tests=None):
         elif path.startswith(('web/petz/', 'resources/petz/')):
             selected['petz'] = selected['pet_picture'] = True
         elif (path.startswith(('web/content/changelog/', *PETZ_CONTENT_FOLDERS,
+                               'web/online/', 'server/online/',
                                'resources/restored-rooms/', 'resources/shared/backyard-ants/',
                                'resources/shared/widescreen/', 'wasm/'))
               or path in PETZ_CONTENT_FILES
-              or path == 'tools/petz/verify-native-wasm.cjs'):
+              or path in ('tools/petz/verify-native-wasm.cjs', 'compose.online.yaml')):
             selected['petz'] = True
         elif path == 'web/content/voice-aliases.json':
             selected['petz'] = selected['babyz'] = True
         elif path == 'server/petz/rehoming.py':
             selected['petz'] = selected['pet_picture'] = True
+        elif path.startswith('server/online/'):
+            selected['petz'] = selected['package'] = True
         elif path.startswith('server/petz/'):
             selected['petz'] = True
             if path in PETZ_SHARED_WITH_ODDBALLZ:
@@ -589,7 +598,9 @@ def main(argv=None):
         print('Deleted or renamed files detected without documentation changes: validating documentation links.')
     if os.environ.get('GITHUB_OUTPUT'):
         areas = [area for area in ('shared', 'petz', 'oddballz', 'babyz') if src_scope[area]]
-        test_areas = '' if len(areas) == 4 else ','.join(areas)
+        if src_scope['petz']:
+            areas.append('online')
+        test_areas = '' if len(areas) == 5 else ','.join(areas)
         with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
             output.write('image=' + ('true' if reason else 'false') + '\n')
             output.write('source_checks=' + ('true' if source_checks else 'false') + '\n')

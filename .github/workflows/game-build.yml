@@ -257,7 +257,9 @@ jobs:
           PY
       - name: Validate container configuration
         if: steps.scope.outputs.image == 'true'
-        run: docker compose config --quiet
+        run: |
+          docker compose config --quiet
+          docker compose -f compose.yaml -f compose.online.yaml config --quiet
       - name: Check out documentation when tracked files were removed or renamed
         if: steps.scope.outputs.wiki_links == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

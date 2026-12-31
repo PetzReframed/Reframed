@@ -359,8 +359,8 @@ class RouteTableTests(unittest.TestCase):
                     self.assertEqual(b'href="/babyz/"' in games, stock)
                     self.assertEqual(b'id="babyz-soon"' in games, not stock)
                     self.assertEqual(games.count(b'data-game="babyz"'), 1)
-                    self.assertEqual(games.count(b'data-i18n="chooser.play"'), 2 + int(stock))
-                    self.assertEqual(games.count(b'data-i18n="chooser.download"'), 2 + int(stock))
+                    self.assertEqual(games.count(b'data-i18n="chooser.play"'), 3 + int(stock))
+                    self.assertEqual(games.count(b'data-i18n="chooser.download"'), 3 + int(stock))
                     for platform, suffix in ((b'windows', b'windows-x64.exe'),
                                              (b'macos', b'macos-universal.dmg'),
                                              (b'linux', b'linux-x64.deb')):

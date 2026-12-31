@@ -23,7 +23,7 @@ def desktop_scope(paths):
     """Return {'editor': bool, 'rust': bool} for changed PR paths; fail closed when unknown."""
     if not paths:
         return {'editor': True, 'rust': True}
-    editor = rust = False
+    editor = rust = online = False
     for path in paths:
         if path in (
             '.github/workflows/desktop-tests.yml',
@@ -31,7 +31,9 @@ def desktop_scope(paths):
             'tools/shared/pr_image_scope.py',
         ):
             return {'editor': True, 'rust': True}
-        if (EDITOR_SRC.match(path)
+        if path.startswith('desktop/online/') or path == 'tools/shared/build_online_desktop.ps1':
+            online = True
+        elif (EDITOR_SRC.match(path)
                 or path.startswith('desktop/tests/')
                 or path in ('desktop/package.json', 'package.json', 'package-lock.json',
                             'tools/shared/build_desktop_editor.mjs')):
@@ -46,7 +48,7 @@ def desktop_scope(paths):
             return {'editor': True, 'rust': True}
         elif path.startswith(('web/', 'tests/')):
             editor = True
-    if not (editor or rust):
+    if not (editor or rust or online):
         return {'editor': True, 'rust': True}
     return {'editor': editor, 'rust': rust}
 

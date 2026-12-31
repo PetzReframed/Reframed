@@ -209,6 +209,8 @@ class ImageInputsTests(unittest.TestCase):
                          {'editor': False, 'rust': True})
         self.assertEqual(desktop_scope(['desktop/src/editor-assets.js', 'desktop/src/main.rs']),
                          {'editor': True, 'rust': True})
+        self.assertEqual(desktop_scope(['desktop/online/PetzOnline.cs', 'tools/shared/build_online_desktop.ps1']),
+                         {'editor': False, 'rust': False})
         self.assertEqual(desktop_scope(['.github/workflows/desktop-tests.yml']),
                          {'editor': True, 'rust': True})
         self.assertEqual(desktop_scope(None), {'editor': True, 'rust': True})
@@ -1339,15 +1341,19 @@ class ImageInputsTests(unittest.TestCase):
 
     def test_build_context_and_archive_include_every_explicit_local_copy(self):
         docker = (ROOT / 'Dockerfile').read_text()
-        ignores = (ROOT / '.dockerignore').read_text().splitlines()
-        for line in docker.splitlines():
+        rules = [rule.strip() for rule in (ROOT / '.dockerignore').read_text().splitlines()
+                 if rule.strip() and not rule.startswith('#')]
+        # COPY instructions can span lines. This context starts closed and
+        # admits either individual files or whole subtrees with !folder/**.
+        self.assertEqual(rules[0], '**')
+        for line in docker.replace('\\\n', ' ').splitlines():
             if not line.startswith('COPY ') or '--from=' in line: continue
             for source in line.split()[1:-1]:
                 if source.endswith('/'): continue
                 self.assertTrue((ROOT / source).is_file(), source)
                 self.assertTrue(allowed(source), source)
-                if source.startswith('tools/'):
-                    self.assertIn('!' + source, ignores)
+                last = next(rule for rule in reversed(rules) if fnmatchcase(source, rule.removeprefix('!')))
+                self.assertTrue(last.startswith('!'), f'{source} excluded by {last}')
         # Brotli: made and decoded back by Node in the web build and listed by the Python stage; Node decodes the
         # supplied bundle representations before the final image takes them; the help index is checked. No stage
         # reads voice files: the list of the ones a browser keeps comes with petz/ and Compose names their folder.

@@ -115,8 +115,8 @@ def games_opens(browser,origin,runtime,**options):
  with page.expect_navigation():
   if options.get('has_touch'):games.tap()
   else:games.click()
- page.wait_for_function("()=>document.querySelectorAll('a[data-game]').length===2");assert page.url==origin+'/games/' and len(context.pages)==1,(page.url,len(context.pages))
- tiles=[a.get_attribute('href') for a in page.locator('a[data-game]').all()];assert tiles==['/petz/','/oddballz/'],tiles
+ page.wait_for_function("()=>document.querySelectorAll('a[data-game]').length===3");assert page.url==origin+'/games/' and len(context.pages)==1,(page.url,len(context.pages))
+ tiles=[a.get_attribute('href') for a in page.locator('a[data-game]').all()];assert tiles==['/petz/','/oddballz/','/online/'],tiles
  assert not errors,errors;context.close();return page.url
 
 def files_flow(page,dialog,out,name,touch=False,seeded=False):

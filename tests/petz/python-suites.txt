@@ -1,3 +1,7 @@
+tests.online.test_auth
+tests.online.test_lobby
+tests.online.test_pets
+tests.online.test_room
 tests.petz.test_asset_checkout_bytes
 tests.petz.test_assets_pictures
 tests.petz.test_assets_pipeline

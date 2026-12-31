@@ -1,4 +1,4 @@
-main { padding-bottom: 18px; }
+main { max-width: 1080px; padding-bottom: 18px; }
 header { padding-left: 12px; }
 nav, .tools, .browser-notice { margin: 16px 18px 0; }
 .browser-notice { padding: 11px 14px; background: #fdeaea; border: 1px solid #c93b3b; border-left: 4px solid #b91c1c; box-shadow: 0 1px white; color: #3b0d0d; }
@@ -10,16 +10,19 @@ nav, .tools, .browser-notice { margin: 16px 18px 0; }
 h1, h2 { display: flex; align-items: center; gap: 9px; margin: 0 0 9px; font: bold 14px Tahoma, "Segoe UI", sans-serif; color: #003c91; }
 h1::after, h2::after { content: ""; flex: 1; border-top: 1px solid #aca899; border-bottom: 1px solid white; }
 
-ul { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; list-style: none; padding: 0; margin: 0; }
+ul { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; list-style: none; padding: 0; margin: 0; }
 li, .tool { min-width: 0; background: white; border: 1px solid #7f9db9; box-shadow: 0 1px white; }
+li { display: flex; flex-direction: column; }
 a { color: #003c91; }
 a[data-game], .tool { display: block; text-decoration: none; }
+a[data-game] { flex: 1; display: flex; flex-direction: column; }
 a:focus-visible { outline: 3px solid #0758dc; outline-offset: 1px; }
 .tile { display: grid; place-items: center; height: 134px; background-color: #b7d7fe; background-image: linear-gradient(transparent, white); box-shadow: inset 0 1px 1px #18396824; }
 [data-game="oddballz"] .tile { background-color: #d0c4f9; }
+[data-game="online"] .tile { background-color: #bde6d8; }
 [data-game="babyz"] .tile { background-color: #ffd5ba; }
 img { image-rendering: pixelated; }
-.card-heading { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 0 6px 16px; text-align: center; }
+.card-heading { flex: 1; display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 12px; padding: 0 6px 16px; text-align: center; }
 .name, .tool-name { font: bold 18px "Trebuchet MS", Tahoma, sans-serif; }
 .play, .soon-label { display: inline-flex; justify-content: center; align-items: center; min-height: 33px; min-width: 150px; padding: 4px 12px; border: 1px solid #003c74; border-radius: 4px; background: var(--button-face); box-shadow: inset 1px 1px white, inset -1px -1px #ccc5b2; color: #111; }
 .play [aria-hidden] { display: none; }
@@ -42,6 +45,10 @@ a:active .play { filter: brightness(.9); box-shadow: inset 1px 1px 3px #0006; }
 .tool .play { min-width: 106px; }
 .tool:is(:hover,:focus-visible) .play { box-shadow: inset 0 0 0 2px #ffc75f; }
 
+@media (max-width: 900px) {
+  main { max-width: 640px; }
+  ul { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
 @media (max-width: 760px) {
   nav, .tools, .browser-notice { margin-inline: 12px; }
   .name { font-size: 16px; }

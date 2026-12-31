@@ -15,7 +15,8 @@ SCOPE_KEYS = ('fixtures', 'fixtures_petz', 'fixtures_shared', 'fixtures_babyz', 
 
 DESKTOP_EDITOR_FILES = re.compile(r'^desktop/src/(?:asset-editor|editor-[^/]+)\.js$')
 NON_BROWSER_TOOLS = frozenset({
-    'tools/shared/build_game_artifact.py', 'tools/shared/build_release.py',
+    'tools/shared/build_game_artifact.py', 'tools/shared/build_online_desktop.ps1',
+    'tools/shared/build_release.py',
     'tools/shared/build_web_release.mjs', 'tools/shared/check_changelog.py',
     'tools/shared/check_desktop_installer.py', 'tools/shared/check_windows_forwarded_saver.py',
     'tools/shared/check_windows_overlay.py', 'tools/shared/check_windows_saver_activation.py',
@@ -128,13 +129,14 @@ def browser_scope(paths, *, root=ROOT):
     for path in paths:
         if path in pr_image_scope.NON_SOURCE_FILES or path.startswith(pr_image_scope.UNRELATED_FOLDERS):
             continue
-        if path in ('Dockerfile', '.dockerignore', 'compose.yaml', 'LICENSE'):
+        if path in ('Dockerfile', '.dockerignore', 'compose.yaml', 'compose.online.yaml', 'LICENSE'):
             continue
         if path.startswith('.github/workflows/') and path != BROWSER_WORKFLOW:
             continue
-        if path in NON_BROWSER_TOOLS or path.startswith('tools/petz/pet_picture/'):
+        if path in NON_BROWSER_TOOLS or path.startswith(('tools/petz/pet_picture/', 'tools/petz/online/')):
             continue
-        if path.startswith(('resources/babyz/', 'resources/petz/voice/', 'web/content/changelog/')):
+        if path.startswith(('resources/babyz/', 'resources/petz/voice/', 'web/content/changelog/',
+                            'web/online/', 'server/online/')):
             continue
         if path.startswith('desktop/'):
             if DESKTOP_EDITOR_FILES.match(path):
