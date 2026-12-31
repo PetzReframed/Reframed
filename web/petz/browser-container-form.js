@@ -77,6 +77,7 @@ export const browserContainerKeptCheck=async value=>browserContainerKept(value?.
 // A breed file's and a playscene's form, through their readers (fetched when first needed): null also for a file its
 // reader refuses.
 export async function packBrowserBreedFile(bytes,keeper,options){
+ if(!(bytes instanceof Uint8Array)||bytes.length<2||bytes[0]!==0x4d||bytes[1]!==0x5a)return null;
  const {readBreedModule}=await import('./custom-breed-file.js');let places;try{places=breedContainerPlaces(readBreedModule(bytes));}catch{return null;}
  return packBrowserContainer(bytes,places,keeper,options);
 }

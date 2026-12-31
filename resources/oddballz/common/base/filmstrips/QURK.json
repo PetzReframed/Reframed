@@ -1,0 +1,15 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [43, 60, 0],
+  "frames": [
+    {"name": "RQuarkA", "bounds": [43, 73, 59, 86], "origin": [0, 0, 112, 180], "flags": 2, "offset": 0},
+    {"name": "", "bounds": [61, 28, 86, 62], "origin": [0, 0, 112, 180], "flags": 0, "offset": 208},
+    {"name": "", "bounds": [61, 17, 104, 64], "origin": [0, 0, 112, 180], "flags": 0, "offset": 1160},
+    {"name": "", "bounds": [84, 4, 108, 64], "origin": [0, 0, 112, 180], "flags": 4, "offset": 3228},
+    {"name": "LQuarkA", "bounds": [53, 84, 69, 97], "origin": [0, 0, 112, 180], "flags": 2, "offset": 4668},
+    {"name": "", "bounds": [27, 39, 52, 73], "origin": [0, 0, 112, 180], "flags": 0, "offset": 4876},
+    {"name": "", "bounds": [9, 28, 52, 75], "origin": [0, 0, 112, 180], "flags": 0, "offset": 5828},
+    {"name": "", "bounds": [5, 15, 29, 75], "origin": [0, 0, 112, 180], "flags": 5, "offset": 7896}
+  ]
+}

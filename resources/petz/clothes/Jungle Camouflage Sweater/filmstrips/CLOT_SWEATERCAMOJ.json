@@ -1,0 +1,28 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [68, 64, 0],
+  "frames": [
+    {"name": "GrabbedA", "bounds": [93, 87, 159, 146], "origin": [0, 0, 256, 256], "flags": 2, "offset": 0},
+    {"name": "", "bounds": [93, 87, 160, 147], "origin": [0, 0, 256, 256], "flags": 0, "offset": 4012},
+    {"name": "", "bounds": [94, 87, 161, 147], "origin": [0, 0, 256, 256], "flags": 0, "offset": 8092},
+    {"name": "", "bounds": [96, 87, 162, 147], "origin": [0, 0, 256, 256], "flags": 0, "offset": 12172},
+    {"name": "", "bounds": [97, 87, 163, 147], "origin": [0, 0, 256, 256], "flags": 0, "offset": 16252},
+    {"name": "", "bounds": [98, 87, 164, 147], "origin": [0, 0, 256, 256], "flags": 4, "offset": 20332},
+    {"name": "DroppedA", "bounds": [98, 88, 153, 143], "origin": [0, 0, 256, 256], "flags": 2, "offset": 24412},
+    {"name": "", "bounds": [95, 87, 156, 150], "origin": [0, 0, 256, 256], "flags": 0, "offset": 27492},
+    {"name": "", "bounds": [98, 88, 166, 152], "origin": [0, 0, 256, 256], "flags": 0, "offset": 31524},
+    {"name": "", "bounds": [99, 92, 167, 144], "origin": [0, 0, 256, 256], "flags": 0, "offset": 35876},
+    {"name": "", "bounds": [101, 102, 164, 143], "origin": [0, 0, 256, 256], "flags": 0, "offset": 39412},
+    {"name": "", "bounds": [104, 110, 161, 147], "origin": [0, 0, 256, 256], "flags": 0, "offset": 42036},
+    {"name": "", "bounds": [102, 126, 162, 157], "origin": [0, 0, 256, 256], "flags": 0, "offset": 44256},
+    {"name": "", "bounds": [98, 128, 166, 155], "origin": [0, 0, 256, 256], "flags": 0, "offset": 46116},
+    {"name": "", "bounds": [99, 132, 166, 161], "origin": [0, 0, 256, 256], "flags": 0, "offset": 47952},
+    {"name": "", "bounds": [99, 131, 165, 159], "origin": [0, 0, 256, 256], "flags": 0, "offset": 49924},
+    {"name": "", "bounds": [99, 131, 165, 159], "origin": [0, 0, 256, 256], "flags": 4, "offset": 51828},
+    {"name": "RestingA", "bounds": [99, 131, 165, 159], "origin": [0, 0, 256, 256], "flags": 6, "offset": 51828},
+    {"name": "PickedUpA", "bounds": [101, 102, 164, 143], "origin": [0, 0, 256, 256], "flags": 2, "offset": 39412},
+    {"name": "", "bounds": [99, 92, 167, 144], "origin": [0, 0, 256, 256], "flags": 0, "offset": 35876},
+    {"name": "", "bounds": [96, 87, 162, 147], "origin": [0, 0, 256, 256], "flags": 5, "offset": 12172}
+  ]
+}

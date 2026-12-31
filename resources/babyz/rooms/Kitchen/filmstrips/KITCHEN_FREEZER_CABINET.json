@@ -1,0 +1,9 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [292, 86, 0],
+  "frames": [
+    {"name": "EntireArea", "bounds": [1, 0, 293, 86], "origin": [0, 0, 1024, 768], "flags": 6, "offset": 0},
+    {"name": "CabClosed", "bounds": [1, 0, 293, 86], "origin": [0, 0, 1024, 768], "flags": 7, "offset": 25112}
+  ]
+}

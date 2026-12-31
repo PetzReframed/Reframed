@@ -1,0 +1,28 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [60, 44, 0],
+  "frames": [
+    {"name": "GrabbedA", "bounds": [28, 111, 85, 153], "origin": [0, 0, 112, 180], "flags": 6, "offset": 0},
+    {"name": "GrabLoopA", "bounds": [28, 111, 85, 153], "origin": [0, 0, 112, 180], "flags": 2, "offset": 0},
+    {"name": "", "bounds": [28, 110, 86, 153], "origin": [0, 0, 112, 180], "flags": 0, "offset": 2520},
+    {"name": "", "bounds": [27, 109, 87, 153], "origin": [0, 0, 112, 180], "flags": 0, "offset": 5100},
+    {"name": "", "bounds": [27, 109, 87, 153], "origin": [0, 0, 112, 180], "flags": 4, "offset": 7740},
+    {"name": "DroppedA", "bounds": [28, 111, 85, 153], "origin": [0, 0, 112, 180], "flags": 6, "offset": 0},
+    {"name": "PlayLoopA", "bounds": [28, 110, 86, 153], "origin": [0, 0, 112, 180], "flags": 2, "offset": 2520},
+    {"name": "", "bounds": [27, 109, 87, 153], "origin": [0, 0, 112, 180], "flags": 0, "offset": 5100},
+    {"name": "", "bounds": [27, 109, 87, 153], "origin": [0, 0, 112, 180], "flags": 0, "offset": 7740},
+    {"name": "", "bounds": [27, 109, 86, 153], "origin": [0, 0, 112, 180], "flags": 0, "offset": 10380},
+    {"name": "", "bounds": [27, 110, 86, 153], "origin": [0, 0, 112, 180], "flags": 0, "offset": 13020},
+    {"name": "", "bounds": [28, 110, 86, 153], "origin": [0, 0, 112, 180], "flags": 0, "offset": 15600},
+    {"name": "", "bounds": [28, 110, 86, 153], "origin": [0, 0, 112, 180], "flags": 0, "offset": 18180},
+    {"name": "", "bounds": [28, 110, 86, 153], "origin": [0, 0, 112, 180], "flags": 0, "offset": 20760},
+    {"name": "", "bounds": [28, 110, 86, 153], "origin": [0, 0, 112, 180], "flags": 0, "offset": 23340},
+    {"name": "", "bounds": [28, 111, 86, 153], "origin": [0, 0, 112, 180], "flags": 0, "offset": 25920},
+    {"name": "", "bounds": [28, 111, 85, 153], "origin": [0, 0, 112, 180], "flags": 0, "offset": 28440},
+    {"name": "", "bounds": [28, 111, 85, 153], "origin": [0, 0, 112, 180], "flags": 4, "offset": 30960},
+    {"name": "PlayLoopB", "bounds": [28, 111, 85, 153], "origin": [0, 0, 112, 180], "flags": 2, "offset": 0},
+    {"name": "", "bounds": [28, 111, 85, 153], "origin": [0, 0, 112, 180], "flags": 0, "offset": 28440},
+    {"name": "", "bounds": [27, 109, 87, 153], "origin": [0, 0, 112, 180], "flags": 5, "offset": 7740}
+  ]
+}

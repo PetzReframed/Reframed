@@ -27,8 +27,8 @@ Counts are the disk's and, after a plus, the downloadable eggs'.
 | --- | ---: | --- | --- |
 | LNZ | 73 + 33 | `lnz/<NAME>.lnz` | Same text format; `server.petz.assets.lnz_sections` parses all 106. The Petz 5 kind is used as it is |
 | BHD, BDT | 4 + 1, 350 + 3 | `animations/<NAME>.bhd`, `.bdt` | Same design, version 11 (Petz 5: 15), another layout; stored by the Petz 5 kind, read by `server/oddballz/ballz.py` |
-| SCP | 11 + 6 | `scripts/<NAME>.scp` | Same design in 16-bit words; stored by the Petz 5 kind, read by `server/oddballz/scp.py` |
-| FLH, FLM | 22 + 6 pairs, 634 + 181 frames | `filmstrips/<NAME>.flh` + `<NAME>.jxl` | Same format (version 101); `server.petz.legacy_filmstrip` reads all 28. The sheet is made by the Petz 5 kind's functions with the Oddballz palette |
+| SCP | 11 + 6 | `scripts/<NAME>.json` | Same design in 16-bit words, stored as structured JSON (`reframed-scp-v1`) by [`tools/petz/assets/kinds/scripts.py`](../../tools/petz/assets/kinds/scripts.py) and rebuilt to binary `SCP` in the bundle, with dual JSON/binary decoding in [`web/oddballz/script.js`](../../web/oddballz/script.js) |
+| FLH, FLM | 22 + 6 pairs, 634 + 181 frames | `filmstrips/<NAME>.json` + `<NAME>.jxl` | Same format (version 101), with the FLH frame table stored as structured JSON (`reframed-flh-v1`, [`tools/oddballz/assets/kinds/filmstrips.py`](../../tools/oddballz/assets/kinds/filmstrips.py)) and the FLM sheet stored as 8-bit JPEG XL, rebuilt to binary `FLH` in the bundle and readable in either form by [`web/oddballz/art.js`](../../web/oddballz/art.js) |
 | WAV | 1,031 + 688 | `sounds/<NAME>.wav` | Plain 8-bit mono PCM, valid as shipped: stored byte for byte, without the header repairs Petz 5's sounds need. The disk's: 1,022 at 22,050 Hz, 9 at 11,025 Hz, 906 seconds; the downloads': 578 at 22,050 Hz, 1 at 11,025 Hz, 109 (Grinnz's) at 22,255 Hz, 485 seconds. 27 of Grinnz's have a `fact` chunk before their samples; every other sound is `fmt ` and `data` alone |
 | BMP, RT_BITMAP | 32 + 12, 9 | `bitmaps/<NAME>.jxl`, `<id>.jxl` | Same |
 | Cursors, icons | 70, 3 | `cursors/<id>.cur`, `icons/<id>.ico` | Same resource form in 16-bit modules; the Petz 5 kinds' code |
@@ -100,6 +100,11 @@ are small ones for the Grubz, the Locopop and the snowball.
 | OUT | `PAL`: the palette as resource-script text (`23329 PAL BEGIN`, quoted hex lines, `END;`) |
 
 31 of the program's 497 strings count their closing NUL in their length; `strings.json` keeps it.
+
+### Editable egg profiles and palettes
+
+- **Egg profiles** (`reframed-oddballz-egg-v1`, [`web/oddballz/egg-profile-import.js`](../../web/oddballz/egg-profile-import.js)). Alongside classic Windows-1252 `[ODDBALLZ]` `.INI` files, Oddballz File Manager, Egg Profile pages and Image Maker accept and export `.egg.json` documents with UTF-8 `name`, `creature`, named `sliders`, calendar `lastVisit` (`day`, `month`, four-digit `year`), boolean `firstTime` and `brandNewEgg` flags, and optional `extras`. Exporting for classic Oddballz compiles `.egg.json` back into the retail `[ODDBALLZ]` `.INI` layout.
+- **Palettes** (`reframed-palette-v1`, [`web/shared/browser-palette-file.js`](../../web/shared/browser-palette-file.js)). `Local Files > Palettes` accepts `.palette.json`, 256-colour 8-bit `.bmp` files, and 768-byte or 772-byte `.act` colour tables ([`web/oddballz/local-files-types.js`](../../web/oddballz/local-files-types.js)).
 
 ## The bundle
 

@@ -1,0 +1,11 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [157, 110, 0],
+  "frames": [
+    {"name": "MWave_Closed", "bounds": [729, 79, 823, 174], "origin": [0, 0, 1024, 768], "flags": 6, "offset": 0},
+    {"name": "MWave_Open", "bounds": [695, 79, 744, 177], "origin": [0, 0, 1024, 768], "flags": 6, "offset": 9120},
+    {"name": "MWave_On", "bounds": [729, 79, 821, 173], "origin": [0, 0, 1024, 768], "flags": 6, "offset": 14216},
+    {"name": "MWave_Entire", "bounds": [690, 71, 847, 181], "origin": [0, 0, 1024, 768], "flags": 7, "offset": 22864}
+  ]
+}

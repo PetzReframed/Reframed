@@ -1,19 +1,21 @@
 // Port addition: destination rooms offered on the Adoption Pledge certificate
-// (dialog 164, 40f4c0) so Adopt Now can enter any eligible room directly
-// instead of always returning to the Family Room.
-// Family Room stays first and is always the fallback. Other stock rooms follow
-// Go To's visibility rules (408db0) and presentation order (Fantasy Castle and
-// Haunted Mansion with the travel scenes), followed by the restored closets
-// when the Petz 4 room set is active, the Playpen, and custom playscenes.
-// Adoption Center, Editor, Nursery (which puts away pets without dependent
-// litters on entry), transition scenes and disabled rooms are excluded.
+// (dialog 164, 40f4c0) so Adopt Now can enter any eligible room directly or
+// remain in the Adoption Center instead of always returning to the Family Room.
+// Family Room stays first and is always the fallback. Adoption Center appears
+// next so a player can keep adopting without leaving the shelter (newly
+// adopted pets are saved to the roster and put away into the Carrying Case).
+// Other stock rooms follow Go To's visibility rules (408db0) and presentation
+// order (Fantasy Castle and Haunted Mansion with the travel scenes), followed
+// by the restored closets when the Petz 4 room set is active, the Playpen, and
+// custom playscenes.
+// Editor, Nursery (which puts away pets without dependent litters on entry),
+// transition scenes and disabled rooms are excluded.
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeAreaLookup} from './native-area-lookup.js';
 import {createNativeOberonMenuBitmap} from './native-oberon-menu-bitmap.js';
 import {createNativeOberonInitialization} from './native-oberon-initialization.js';
 import {translateNativeShellLabel} from './native-shell-labels.js';
 import {nativeLoadInfoRows} from './native-breed-load-info.js';
-import {isNativeAdoptionAreaTable} from './native-download-area-construction.js';
 import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {NATIVE_PLAYPEN_NAME} from './native-playpen-area-tables.js';
@@ -22,6 +24,7 @@ import {nativeVaseSendOrder} from './native-vase-send.js';
 import {menuControlKey} from '../shared/ui-availability.js';
 
 export const DEFAULT_ADOPTION_DESTINATION='Family Room';
+export const ADOPTION_CENTER_DESTINATION='Adoption Center';
 export const NATIVE_ADOPTION_DESTINATION_CONTROL='adoption.destination';
 const EXCLUDED_CANONICAL=new Set(['adoption center','editor','nursery','fullscreen','screen saver','crib']);
 
@@ -40,15 +43,16 @@ export function listNativeAdoptionDestinations(world,{policy=world?.nativeUiAvai
  const familyArea=findArea(DEFAULT_ADOPTION_DESTINATION);
  if(!nil(familyArea))seen.add(familyArea);
  const familyRow={name:DEFAULT_ADOPTION_DESTINATION,label:label(DEFAULT_ADOPTION_DESTINATION),group:'home'};
- const stockRows=[],playpenRows=[],customRows=[];
+ const adoptionRows=[],stockRows=[],playpenRows=[],customRows=[];
  const add=(target,name,group,area)=>{
   if(nil(area)||seen.has(area)||seenNames.has(name.toLowerCase()))return;
-  if(isNativeAdoptionAreaTable(area.field0)||isNativeEditorAreaTable(area.field0)||isNativeNurseryAreaTable(area.field0))return;
+  if(isNativeEditorAreaTable(area.field0)||isNativeNurseryAreaTable(area.field0))return;
   const shown=label(name),key=menuControlKey(group==='custom'?'goto.custom_scenes':'goto',shown);
   if(policy&&!policy.allowed(key))return;
   seen.add(area);seenNames.add(name.toLowerCase());
   target.push({name,label:shown,group,key});
  };
+ add(adoptionRows,ADOPTION_CENTER_DESTINATION,'adoption',findArea(ADOPTION_CENTER_DESTINATION));
  if(world?.restoredRoomSet){
   for(const closet of ['Clothes Closet','Toy Closet'])add(stockRows,closet,'home',findArea(closet));
  }
@@ -73,7 +77,7 @@ export function listNativeAdoptionDestinations(world,{policy=world?.nativeUiAvai
    add(customRows,name,'custom',findArea(name));
   }
  }
- return[familyRow,...nativeVaseSendOrder(stockRows).map(({name,label,group})=>({name,label,group})),...playpenRows.map(({name,label,group})=>({name,label,group})),...customRows.map(({name,label,group})=>({name,label,group}))];
+ return[familyRow,...adoptionRows.map(({name,label,group})=>({name,label,group})),...nativeVaseSendOrder(stockRows).map(({name,label,group})=>({name,label,group})),...playpenRows.map(({name,label,group})=>({name,label,group})),...customRows.map(({name,label,group})=>({name,label,group}))];
 }
 
 export function resolveNativeAdoptionDestination(world,preferred,options){

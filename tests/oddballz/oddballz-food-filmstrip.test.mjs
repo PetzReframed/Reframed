@@ -40,7 +40,7 @@ test('Slime Food patterns repeat over bottom-up rows and padding, and an out-of-
  assert.throws(()=>remapOddballzFlavorFrames(player,[1],17,colours),/pattern bitmap/);
 });
 
-const table=new URL('../../resources/oddballz/common/retail/filmstrips/FOOD.flh',import.meta.url);
+const table=new URL('../../resources/oddballz/common/retail/filmstrips/FOOD.json',import.meta.url);
 test('Incubator refuses an empty slot or a second egg with one sound on the press',()=>{
  const slots=Array.from({length:25},(_,i)=>({left:10*i,right:10*i+6,top:10,bottom:18}));
  const away={left:-100,right:-90,top:-100,bottom:-90};
@@ -88,7 +88,7 @@ test('starter Shelf presses explain unavailable toys without resolving them and 
  assert.deepEqual(tips,[]);assert.equal(shell.field4,0);
 });
 
-const shelfHeader=new URL('../../resources/oddballz/common/base/filmstrips/SHLF.flh',import.meta.url);
+const shelfHeader=new URL('../../resources/oddballz/common/base/filmstrips/SHLF.json',import.meta.url);
 // An authored version-101 FLH. The tab's up/pressed/closed/pressed cycle
 // is followed by the two single-frame Shelf poses used on release.
 function authoredCrateTabFrames(){

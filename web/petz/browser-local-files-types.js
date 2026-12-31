@@ -32,6 +32,8 @@ import {readBrowserPetSoundFolder} from './browser-pet-sounds.js';
 import {MOD_SKIN_BYTES} from './browser-mod-content-types.js';
 import {browserPngToBmp} from '../shared/browser-picture-png.js';
 import {readEditorPlayscene,editorPlaysceneFileName,EditorPlaysceneError} from './browser-playscene-file.js';
+import {compileReframedPlaysceneToEnv,isReframedPlaysceneBytes} from './reframed-playscene-format.js';
+import {isReframedVoiceBytes} from './reframed-voice-format.js';
 import {PETZ_SPECIES} from './species.js';
 // The part no game owns (the bounds, the refusal, the name rule, a song's rewriting, the off list's reading) is the
 // shared core's, which Oddballz's Local Files has too; this module adds Petz 5's folders and kinds and gives the
@@ -124,7 +126,10 @@ const wave=cleanLocalWave;
 // The whole file through the strict reader. The window has a sentence for the picture, icon and sound refusals; any
 // other reason is a damaged file. detail keeps the reader's reason and part.
 function playscene(bytes){
- let scene;try{scene=readEditorPlayscene(bytes);}catch(error){const reason=error instanceof EditorPlaysceneError?error.reason:'unreadable';reject(reason==='picture'||reason==='icon'?'playscene-picture':reason==='sound'||reason==='sound-missing'?'playscene-sound':'playscene-damaged',reason+(error?.detail?': '+error.detail:''));}
+ let scene;
+ try{
+  scene=isReframedPlaysceneBytes(bytes)?compileReframedPlaysceneToEnv(bytes).scene:readEditorPlayscene(bytes);
+ }catch(error){const reason=error instanceof EditorPlaysceneError?error.reason:'unreadable';reject(reason==='picture'||reason==='icon'?'playscene-picture':reason==='sound'||reason==='sound-missing'?'playscene-sound':'playscene-damaged',reason+(error?.detail?': '+error.detail:''));}
  return{bytes,info:{objects:scene.objects,pictures:scene.pictures,sounds:scene.sounds.length}};
 }
 export const LOCAL_FILE_KINDS=Object.freeze({
@@ -143,12 +148,20 @@ export const LOCAL_FILE_KINDS=Object.freeze({
 // loadLocalBreedTools() first (the window before it identifies such a file, the store before it checks one).
 let breedTools=null;
 export async function loadLocalBreedTools(){
- if(breedTools===null){const [breed,palette,items]=await Promise.all([import('./custom-breed-file.js'),import('../shared/browser-palette-file.js'),import('./browser-item-file.js')]);breedTools=Object.freeze({items,inspect:breed.inspectCustomBreedFile,clash:breed.customBreedClash,BreedError:breed.CustomBreedError,paletteName:palette.paletteFileName,readPalette:palette.readPaletteFile,PaletteError:palette.PaletteFileError});}
+ if(breedTools===null){const [breed,palette,items]=await Promise.all([import('./custom-breed-file.js'),import('../shared/browser-palette-file.js'),import('./browser-item-file.js')]);breedTools=Object.freeze({items,inspect:breed.inspectCustomBreedFile,clash:breed.customBreedClash,BreedError:breed.CustomBreedError,isReframedBreed:breed.isReframedBreedBytes,paletteName:palette.paletteFileName,readPalette:palette.readPaletteFile,isPaletteJson:palette.isReframedPaletteJsonBytes,readActPalette:palette.readActPalette,writePaletteJson:palette.writeReframedPaletteJson,PaletteError:palette.PaletteFileError});}
  return breedTools;
 }
 const paletteBitmap=bytes=>ascii(bytes,0,'BM')&&bytes.length>=30&&view(bytes).getUint32(14,true)===40&&view(bytes).getUint16(28,true)===8;
+const jsonTag=(bytes,tag)=>{if(bytes.length<24||bytes.length>4*MiB)return false;let at=bytes[0]===0xef&&bytes[1]===0xbb&&bytes[2]===0xbf?3:0;while(at<bytes.length&&(bytes[at]===0x20||bytes[at]===0x09||bytes[at]===0x0a||bytes[at]===0x0d))at++;if(bytes[at]!==0x7b)return false;for(let i=at;i<=Math.min(bytes.length,at+256)-tag.length;i++)if(bytes[i]===tag.charCodeAt(0)&&ascii(bytes,i,tag))return true;return false;};
+const zipFirstMember=(bytes,member)=>ascii(bytes,0,'PK\x03\x04')&&bytes.length>=30+member.length&&(bytes[26]|(bytes[27]<<8))===member.length&&ascii(bytes,30,member);
+const paletteJsonCandidate=(name,bytes)=>bytes.length<=256*1024&&jsonTag(bytes,'reframed-palette-v1');
+const paletteActCandidate=(name,bytes)=>/\.act$/i.test(String(name))&&(bytes.length===768||bytes.length===772);
+const reframedItemCandidate=bytes=>jsonTag(bytes,'reframed-item-v1')||zipFirstMember(bytes,'item.json');
+const reframedBreedCandidate=bytes=>jsonTag(bytes,'reframed-breed-v1')||zipFirstMember(bytes,'breed.json');
+const reframedVoiceCandidate=bytes=>isReframedVoiceBytes(bytes);
+const reframedPlaysceneCandidate=bytes=>isReframedPlaysceneBytes(bytes);
 // Whether a file given to the window, or a stored file of this folder, is one the breed tools decide about.
-export const localFileNeedsBreedTools=(name,bytes,folder)=>bytes instanceof Uint8Array&&(folder!=='textures'&&paletteBitmap(bytes)||ascii(bytes,0,'MZ')&&/\.(cat|dog|pig|bunny|toyz?|clo)$/i.test(String(name)));
+export const localFileNeedsBreedTools=(name,bytes,folder)=>bytes instanceof Uint8Array&&(folder!=='textures'&&(paletteBitmap(bytes)||paletteJsonCandidate(name,bytes)||paletteActCandidate(name,bytes))||reframedItemCandidate(bytes)||reframedBreedCandidate(bytes)||ascii(bytes,0,'MZ')&&/\.(cat|dog|pig|bunny|toyz?|clo)$/i.test(String(name)));
 export const localFolderNeedsBreedTools=folder=>localFileFolder(folder)?.prepared===true||localFileFolder(folder)?.item===true;
 const tools=()=>breedTools??reject('breed-tools');
 const passed=(error,owner)=>{if(error instanceof owner.BreedError||error instanceof owner.PaletteError)reject('breed:'+error.code,error.detail);throw error;};
@@ -163,25 +176,56 @@ function breed(name,ending,bytes,exact,verifiedId=null){
  }
  return{kind:description.animal,name:description.fileName,bytes,info:description,renamed:renamed||description.fileName!==fileName};
 }
+function breedModern(name,bytes,exact,verifiedId=null){
+ const owner=tools(),leaf=String(name).replace(/^.*[\\/]/,'');
+ let description,renamed=false;
+ try{description=owner.inspect(name,bytes,verifiedId);}
+ catch(error){
+  if(exact||!(error instanceof owner.BreedError)||error.code!=='name-mismatch')passed(error,owner);
+  try{
+   const extMatch=/\.(cat|dog|pig|bunny)(?:\.(?:json|zip))?$/i.exec(leaf);
+   const retryName=error.detail+(extMatch?'.'+extMatch[1]:'.breed.json');
+   description=owner.inspect(retryName,bytes,verifiedId);
+   renamed=true;
+  }catch(again){passed(again,owner);}
+ }
+ return{kind:description.animal,name:description.fileName,bytes,info:description,renamed:renamed||(!exact&&description.fileName!==leaf)};
+}
 function item(name,bytes,exact){
- const {inspectItemFile,ItemFileError}=tools().items;
+ const {inspectItemFile,ItemFileError}=tools().items,leaf=String(name).replace(/^.*[\\/]/,'');
  try{
   const info=inspectItemFile(name,bytes,exact);
-  return{kind:info.kind,name:info.name,bytes,info,renamed:info.name!==name};
+  return{kind:info.kind,name:info.name,bytes,info,renamed:!exact&&info.name!==leaf};
  }catch(error){
   if(error instanceof ItemFileError)reject('item',error.message);
   throw error;
  }
 }
-function palette(name,bytes){
- const owner=tools(),fileName=localFileName(name,'palette');
- try{const paletteName=owner.paletteName(fileName);owner.readPalette(bytes);return{kind:'palette',name:fileName,bytes,info:{palette:paletteName}};}catch(error){passed(error,owner);}
+function palette(name,bytes,exact=false){
+ const owner=tools();
+ if(!exact&&paletteActCandidate(name,bytes)){
+  try{
+   const base=String(name).replace(/^.*[\\/]/,'').replace(/\.act$/i,'');
+   const fileName=localFileName(base+'.palette.json','palette');
+   const paletteName=owner.paletteName(fileName);
+   const table=owner.readActPalette(bytes);
+   return{kind:'palette',name:fileName,bytes:owner.writePaletteJson(table,{name:paletteName}),info:{palette:paletteName}};
+  }catch(error){passed(error,owner);}
+ }
+ const isJson=owner.isPaletteJson(bytes);
+ const normalized=isJson&&!/\.palette\.json$/i.test(String(name))&&!exact
+  ?String(name).replace(/\.json$/i,'')+'.palette.json'
+  :name;
+ const fileName=localFileName(normalized,'palette');
+ if(isJson!==/\.palette\.json$/i.test(fileName))reject(exact?'stored':'breed:palette-format',exact?'kind':'');
+ try{const paletteName=owner.paletteName(fileName);owner.readPalette(bytes);return{kind:'palette',name:fileName,bytes,info:{palette:paletteName},renamed:fileName!==String(name).replace(/^.*[\\/]/,'')};}catch(error){passed(error,owner);}
 }
 // The name a file keeps in its folder: the given name without any path, with its kind's ending. It must be a name
 // the game's ANSI paths can hold unchanged (printable ASCII and Latin-1), short enough for the Music Box's 256-byte
 // rows, and not one the Mods runtime uses (mod_<digest>).
 export function localFileName(name,kind){
- const fileName=localFileNameWith(name,LOCAL_FILE_KINDS[kind]?.extension,{reserved:/^mod_/i});
+ const ext=kind==='palette'&&/\.palette\.json$/i.test(String(name))?'.palette.json':LOCAL_FILE_KINDS[kind]?.extension;
+ const fileName=localFileNameWith(name,ext,{reserved:/^mod_/i});
  // A playscene's file name is its name in the game, with rules of its own (browser-playscene-file.js).
  if(kind==='playscene')try{editorPlaysceneFileName(fileName);}catch(error){reject('name',error?.detail==='length'?'playscene-length':'playscene');}
  return fileName;
@@ -213,7 +257,7 @@ export function preparePetFolders(rows){
   }
  }
  if(sets.size||lists.size){
-  const pets=new Set(rows.filter(row=>/\.pet$/i.test(row.file.name)).map(row=>key(row)));
+  const pets=new Set(rows.filter(row=>/\.pet(?:\.json)?$/i.test(row.file.name)).map(row=>key(row)));
   for(const row of rows){
    // Some lists use a Sounds subdirectory for extra recordings. Group it
    // with the containing list, leaving independent voice folders alone.
@@ -227,8 +271,8 @@ export function preparePetFolders(rows){
   }
  }
  // Load dependencies before the running game's legacy pet import.
- if(rows.some(row=>/\.pet$/i.test(row.file.name))){
-  rows.sort((a,b)=>Number(/\.pet$/i.test(a.file.name))-Number(/\.pet$/i.test(b.file.name)));
+ if(rows.some(row=>/\.pet(?:\.json)?$/i.test(row.file.name))){
+  rows.sort((a,b)=>Number(/\.pet(?:\.json)?$/i.test(a.file.name))-Number(/\.pet(?:\.json)?$/i.test(b.file.name)));
  }
 }
 
@@ -255,8 +299,23 @@ export function identifyLocalFile(name,bytes,{exact=false,folder=null,verifiedId
  let kind,result;
  // An indexed texture is also a valid palette. Only an explicit destination distinguishes them.
  if(folder==='textures'&&(ending==='.bmp'||ascii(bytes,0,'BM'))){kind='texture';const data=exact?bytes:expandTextureTable(bytes);result={bytes:data,info:textureHeader(data,data.length)};}
- else if(ending==='.pzsound'){kind='sound';result={bytes,info:{clips:readBrowserPetSoundFolder(bytes).length}};}
- else if(paletteBitmap(bytes)){result=palette(name,bytes);kind=result.kind;}
+ else if(ending==='.pzsound'||reframedVoiceCandidate(bytes)){
+  kind='sound';
+  const leaf=String(name).replace(/^.*[\\/]/,'');
+  const voiceName=!exact&&/\.(?:voice\.)?(?:zip|json)$/i.test(leaf)?localFileName(leaf.replace(/\.(?:voice\.)?(?:zip|json)$/i,'')+'.pzsound','sound'):localFileName(name,'sound');
+  result={name:voiceName,bytes,info:{clips:readBrowserPetSoundFolder(bytes).length},renamed:!exact&&voiceName!==leaf};
+ }
+ else if(reframedPlaysceneCandidate(bytes)){
+  kind='playscene';
+  const leaf=String(name).replace(/^.*[\\/]/,'');
+  const sceneName=!exact&&/\.(?:playscene\.)?(?:zip|json)$/i.test(leaf)?localFileName(leaf.replace(/\.(?:playscene\.)?(?:zip|json)$/i,'')+'.env','playscene'):localFileName(name,'playscene');
+  const checked=playscene(bytes);
+  result={name:sceneName,bytes:checked.bytes,info:checked.info,renamed:!exact&&sceneName!==leaf};
+ }
+ else if(reframedItemCandidate(bytes)){result=item(name,bytes,exact);kind=result.kind;}
+ else if(reframedBreedCandidate(bytes)){result=breedModern(name,bytes,exact,verifiedId);kind=result.kind;}
+ else if(paletteJsonCandidate(name,bytes)||(!exact&&paletteActCandidate(name,bytes))){result=palette(name,bytes,exact);kind=result.kind;}
+ else if(paletteBitmap(bytes)){result=palette(name,bytes,exact);kind=result.kind;}
  else if(ascii(bytes,0,'BM')){kind='skin';result=skin(bytes);}
  else if(ascii(bytes,0,'\x89PNG\r\n\x1a\n')){kind='skin';result=png(bytes);}
  else if(localWaveFile(bytes)){kind='music';result=wave(bytes);}

@@ -58,7 +58,7 @@ from server.oddballz.win16 import dialog_bytes, strings_bytes
 from server.petz.assets import AssetError
 
 from tools.petz.assets.pictures import expand, palettes
-from tools.petz.assets.kinds import state_names
+from tools.petz.assets.kinds import filmstrips as filmstrip_kind, scripts as script_kind, state_names
 from tools.petz.bundle_jxl import FORMATS_BRIDGE, form, package
 from tools.oddballz.assets.tree import BUILD_ROOT, TREE_ROOT, TreeError
 from tools.oddballz.assets import module as ne_module
@@ -458,10 +458,21 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
 
     def filmstrip(name: str, folder: str, stem: str) -> None:
         entries = _module(tree, folder)
-        if f"filmstrips/{stem}.flh" not in entries or f"filmstrips/{stem}.jxl" not in entries:
+        flh_entry = entries.get(f"filmstrips/{stem}.json") or entries.get(f"filmstrips/{stem}.flh")
+        if flh_entry is None or f"filmstrips/{stem}.jxl" not in entries:
             raise TreeError(f"{folder} has no filmstrip {stem}")
-        frames, sheet = entries[f"filmstrips/{stem}.flh"], entries[f"filmstrips/{stem}.jxl"]
-        put(f"{name}.flh", (tree / folder / frames["file"]).read_bytes())
+        sheet = entries[f"filmstrips/{stem}.jxl"]
+        flh_raw = (tree / folder / flh_entry["file"]).read_bytes()
+        if flh_entry["file"].endswith(".json"):
+            try:
+                flh_data = filmstrip_kind.encode_flh(json.loads(flh_raw))
+            except (ValueError, KeyError, TypeError) as exc:
+                raise TreeError(f"{folder}/{flh_entry['file']} is not a valid FLH JSON table: {exc}") from exc
+        else:
+            flh_data = flh_raw
+        if len(flh_data) != flh_entry["size"] or sha256(flh_data).hexdigest() != flh_entry["sha256"]:
+            raise TreeError(f"{folder}/{flh_entry['file']} is not the file its record names")
+        put(f"{name}.flh", flh_data)
         picture(f"{name}.flm", tree / folder / sheet["file"], sheet["picture"], frames={"size": sheet["size"], "sha256": sheet["sha256"]})
 
     index = json.loads((tree / "index.json").read_text(encoding="utf-8"))
@@ -563,14 +574,29 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
         return modules[folder]
 
     def record(folder: str, file: str) -> tuple[dict, bytes] | None:
-        entry = module_entries(folder).get(file)
+        entries_map = module_entries(folder)
+        actual_file = file
+        entry = entries_map.get(actual_file)
+        if entry is None and file.endswith((".scp", ".flh")):
+            alt = file[:-4] + ".json"
+            entry = entries_map.get(alt)
+            if entry is not None:
+                actual_file = alt
         if entry is None:
             return None
         if "tail" in entry:
-            raise TreeError(f"{folder}/{file} has padding that is not zeros")
-        data = (tree / folder / file).read_bytes()
+            raise TreeError(f"{folder}/{actual_file} has padding that is not zeros")
+        data = (tree / folder / actual_file).read_bytes()
+        if actual_file.endswith(".json"):
+            try:
+                if entry.get("type") == "SCP":
+                    data = script_kind.encode_scp(json.loads(data))
+                elif entry.get("type") == "FLH":
+                    data = filmstrip_kind.encode_flh(json.loads(data))
+            except (ValueError, KeyError, TypeError) as exc:
+                raise TreeError(f"{folder}/{actual_file} failed to encode {entry.get('type')} JSON: {exc}") from exc
         if len(data) != entry["size"] or sha256(data).hexdigest() != entry["sha256"]:
-            raise TreeError(f"{folder}/{file} is not the file its record names")
+            raise TreeError(f"{folder}/{actual_file} is not the file its record names")
         return entry, data
 
     def resource(name: str, folder: str, file: str, padded: bool) -> bytes:
@@ -655,18 +681,25 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
                 entry.setdefault('textureOverrides', {})[stem] = texture_key
         hatchable.append(entry)
     def named_record(folder: str, path: str, kind: str, name: str | int):
-        entry = module_entries(folder).get(path)
+        entries_map = module_entries(folder)
+        actual_path = path
+        entry = entries_map.get(actual_path)
+        if entry is None and path.endswith((".scp", ".flh")):
+            alt = path[:-4] + ".json"
+            if alt in entries_map:
+                actual_path = alt
+                entry = entries_map[alt]
         if entry is None or entry.get("type") != kind or entry.get("name") != name:
             raise TreeError(f"{folder}/{path} is not resource {kind}/{name}")
         if kind == "STBL":
             if "tail" in entry:
-                raise TreeError(f"{folder}/{path} has padding that is not zeros")
-            data = state_names.encode(json.loads((tree / folder / path).read_text(encoding="utf-8")))
+                raise TreeError(f"{folder}/{actual_path} has padding that is not zeros")
+            data = state_names.encode(json.loads((tree / folder / actual_path).read_text(encoding="utf-8")))
             if len(data) != entry["size"] or sha256(data).hexdigest() != entry["sha256"]:
-                raise TreeError(f"{folder}/{path} is not the file its record names")
+                raise TreeError(f"{folder}/{actual_path} is not the file its record names")
         else:
-            _, data = record(folder, path)
-        return entry, data, {"module": folder, "type": kind, "name": name, "path": path}
+            _, data = record(folder, actual_path)
+        return entry, data, {"module": folder, "type": kind, "name": name, "path": actual_path}
 
     def named_resource(key: str, folder: str, path: str, kind: str, name: str | int, padded: bool = False):
         entry, data, source = named_record(folder, path, kind, name)
@@ -768,8 +801,10 @@ def bundle(tree: Path = TREE_ROOT, out: Path = BUNDLE_ROOT, *, include_food: boo
         named_resource('sounds/MUTATE18', 'sounds/base', 'sounds/MUTATE18.wav', 'WAV', 'MUTATE18')
     foods = []
     # Older compact trees can lack a launcher's companion strip.
+    base_entries = module_entries('common/base')
     for stem in ('RBUL', 'QURK'):
-        if include_food or all(f'filmstrips/{stem}.{ext}' in module_entries('common/base') for ext in ('flh', 'jxl')):
+        if include_food or (f'filmstrips/{stem}.jxl' in base_entries and (
+                f'filmstrips/{stem}.json' in base_entries or f'filmstrips/{stem}.flh' in base_entries)):
             filmstrip(f'filmstrips/{stem}', 'common/base', stem)
     # Earlier compact source trees may predate the loose installed songs.
     song_paths = [f"songs/JB_TUNE{number}.WAV" for number in range(1, 5)]

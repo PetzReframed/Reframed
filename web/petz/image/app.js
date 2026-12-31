@@ -4084,13 +4084,13 @@ function rebuildPet(entry) {
   entry.statusText = `Loading ${entry.name}…`;
   if (entry.catalogSpec) {
     entry.loadTimer = setTimeout(() => sendCatalogActorToWorker(entry), 10);
-  } else if (!/\.(?:pet|baby|ini|toy)$/i.test(entry.file?.name ?? "")) {
+  } else if (!/\.(?:pet|pet\.json|baby|baby\.json|ini|egg\.json|toy|toy\.json|toy\.zip)$/i.test(entry.file?.name ?? "")) {
     entry.loading = false;
-    entry.error = "Choose a file ending in .pet, .baby, .ini or .toy.";
+    entry.error = "Choose a file ending in .pet, .baby, .ini, .toy (or their Reframed .json / .zip forms).";
   } else if (!entry.file.size) {
     entry.loading = false;
     entry.error = "This file is empty. Choose another file.";
-  } else if (entry.file.size > (/\.toy$/i.test(entry.file.name) ? IMAGE_LIMITS.maxToyBytes : PET_INSPECTION_MAX_BYTES)) {
+  } else if (entry.file.size > (/\.toy(?:\.json|\.zip)?$/i.test(entry.file.name) ? IMAGE_LIMITS.maxToyBytes : PET_INSPECTION_MAX_BYTES)) {
     entry.loading = false;
     entry.error = /\.toy$/i.test(entry.file.name)
       ? "Choose a .toy file no larger than 64 MB."

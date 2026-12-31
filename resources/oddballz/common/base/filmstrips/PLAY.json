@@ -1,0 +1,9 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [146, 128, 0],
+  "frames": [
+    {"name": "default", "bounds": [0, 0, 128, 128], "origin": [0, 0, 128, 128], "flags": 2, "offset": 0},
+    {"name": "corner", "bounds": [0, 0, 146, 99], "origin": [0, 0, 146, 99], "flags": 5, "offset": 16384}
+  ]
+}
