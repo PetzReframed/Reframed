@@ -35,15 +35,15 @@ KIND_MODULES = (
     "state_names",  # D: STBL
     "text",  # D: TXT, LOG, OUT
     "lnz",  # D: LNZ, CLZ
-    "scripts",  # D: SCP
+    "scripts",  # D: SCP -> .json
     "animations",  # D: BHD, BDT
     "surface_maps",  # D: SRF
     "bitmaps",  # B: RT_BITMAP 2, BMP -> .bmp
     "icons",  # B: RT_GROUP_ICON 14 + RT_ICON 3 -> .ico
     "cursors",  # B: RT_GROUP_CURSOR 12 + RT_CURSOR 1 -> .cur
-    "palettes",  # B: ACT -> .act
+    "palettes",  # B: ACT -> .json
     "sprites",  # B: SPR -> .spr + .preview.png
-    "filmstrips",  # B: FLH + FLM -> .flh + .bmp sheet
+    "filmstrips",  # B: FLH + FLM -> .json + .bmp sheet
 )
 
 RT_NAMES = {1: "RT_CURSOR", 2: "RT_BITMAP", 3: "RT_ICON", 4: "RT_MENU", 5: "RT_DIALOG", 6: "RT_STRING", 7: "RT_FONTDIR",

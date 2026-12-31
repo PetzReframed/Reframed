@@ -239,7 +239,8 @@ export async function openOddballzBundle({fetch=globalThis.fetch,signal,onProgre
 }
 function checkResourceSource(record,type,name,path,module='common/base'){
  const s=record.source;
- if(!s||s.module!==module||s.type!==type||s.name!==name||s.path!==path)throw Error(`The resource source is not ${module}/${path} (${type}/${name}).`);
+ const pathOk=s?.path===path||(type==='SCP'&&typeof path==='string'&&path.endsWith('.scp')&&s?.path===path.slice(0,-4)+'.json');
+ if(!s||s.module!==module||s.type!==type||s.name!==name||!pathOk)throw Error(`The resource source is not ${module}/${path} (${type}/${name}).`);
 }
 export async function namedResource(bundle,key,type,name,path,module='common/base',padded=false){
  const item=bundle.manifest.files[key];

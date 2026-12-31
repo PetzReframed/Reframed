@@ -217,6 +217,10 @@ split Rehome row ("Adopt" and "Rehome").
   both slot references are cleared, the game goes to the destination room
   chosen on the Adoption Pledge certificate ("Family Room" by default, queued
   through `4ceb10`) and the adopted-pet count option is rewritten (`47a460`).
+  When **Adoption Center** is chosen, newly adopted slot pets also leave
+  through Pet `+6c(1)` (into the Carrying Case and saved roster), `Sprite_Adpt`
+  is dirtied so both slots redraw empty, and the game stays in the Adoption
+  Center without queuing a scene change.
 - **Naming coordinator (`40fef0..4103fa`).** Refuses to run inside another modal
   (Shell `+550`), builds the pledge font set (`40e6f0`) and, with more than two
   adopted pets, shows the Petz Care Alert (dialog 177, `40f1f0`) first. It then
@@ -244,12 +248,14 @@ split Rehome row ("Adopt" and "Rehome").
   ([`browser-adoption-destination.js`](../../../web/petz/browser-adoption-destination.js),
   [`native-adoption-destination.js`](../../../web/petz/native-adoption-destination.js),
   UI availability key `adoption.destination`) stands to the left of **Adopt**
-  and lists **Family Room** first followed by all other eligible home rooms,
-  travel rooms, the **Playpen**, the restored closets in the Petz 4 room set,
-  and enabled custom playscenes. Confirming **Adopt** remembers the selected
-  room under `petz-port.adoption-room` (Family Room keeps no key). If a
-  remembered room is later switched off or unavailable, the drop-down and
-  Adopt Now fall back to **Family Room**.
+  and lists **Family Room** first, **Adoption Center** second, then all other
+  eligible home rooms, travel rooms, the **Playpen**, the restored closets in
+  the Petz 4 room set, and enabled custom playscenes. Confirming **Adopt**
+  remembers the selected room under `petz-port.adoption-room` (Family Room
+  keeps no key). Choosing **Adoption Center** saves and puts newly adopted
+  pets away into the Carrying Case while keeping the player in the Adoption
+  Center. If a remembered room is later switched off or unavailable, the
+  drop-down and Adopt Now fall back to **Family Room**.
 
 DialogBoxParamA and the durable write are yielded task intents (`{kind:'dialog'}`
 and `{kind:'write'}`). Command processing hands them to the shell timer, which

@@ -1,0 +1,9 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [30, 28, 0],
+  "frames": [
+    {"name": "SplatFloor", "bounds": [113, 128, 143, 140], "origin": [0, 0, 256, 256], "flags": 6, "offset": 0},
+    {"name": "SplatWall", "bounds": [113, 114, 143, 142], "origin": [0, 0, 256, 256], "flags": 7, "offset": 384}
+  ]
+}

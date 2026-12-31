@@ -1,0 +1,17 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [79, 109, 0],
+  "frames": [
+    {"name": "DroppedA", "bounds": [273, 279, 346, 388], "origin": [0, 0, 600, 600], "flags": 2, "offset": 0},
+    {"name": "", "bounds": [275, 288, 344, 375], "origin": [0, 0, 600, 600], "flags": 0, "offset": 8284},
+    {"name": "", "bounds": [275, 307, 339, 374], "origin": [0, 0, 600, 600], "flags": 0, "offset": 14548},
+    {"name": "", "bounds": [277, 321, 344, 384], "origin": [0, 0, 600, 600], "flags": 0, "offset": 18836},
+    {"name": "", "bounds": [269, 350, 347, 405], "origin": [0, 0, 600, 600], "flags": 0, "offset": 23120},
+    {"name": "", "bounds": [271, 352, 346, 401], "origin": [0, 0, 600, 600], "flags": 0, "offset": 27520},
+    {"name": "", "bounds": [271, 359, 350, 410], "origin": [0, 0, 600, 600], "flags": 0, "offset": 31244},
+    {"name": "", "bounds": [272, 358, 350, 406], "origin": [0, 0, 600, 600], "flags": 4, "offset": 35324},
+    {"name": "GrabbedA", "bounds": [270, 278, 337, 379], "origin": [0, 0, 600, 600], "flags": 6, "offset": 39164},
+    {"name": "RestingA", "bounds": [272, 358, 350, 406], "origin": [0, 0, 600, 600], "flags": 7, "offset": 46032}
+  ]
+}

@@ -15,7 +15,7 @@ export const BROWSER_CUSTOM_BREEDS_DATABASE='petz-custom-breeds.v1',BROWSER_CUST
 export const BROWSER_CUSTOM_BREED_STORE_LIMITS=Object.freeze({files:64,palettes:255,totalBytes:64*1024*1024});
 // What a file is to this store: a breed's description, or a palette's {kind:'palette', fileName, name, size, sha256}.
 export function describeCustomBreedStoreFile(fileName,bytes){
- if(!/\.bmp$/i.test(String(fileName)))return inspectCustomBreedFile(fileName,bytes);
+ if(!/\.(?:bmp|palette\.json)$/i.test(String(fileName)))return inspectCustomBreedFile(fileName,bytes);
  try{const name=petPaletteName(fileName);readPetPaletteFile(bytes);return Object.freeze({kind:'palette',fileName,name,size:bytes.length,sha256:customBreedSha256(bytes)});}
  catch(error){if(error instanceof PetPaletteError)throw new CustomBreedError(error.code,error.detail);throw error;}
 }

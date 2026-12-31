@@ -1,0 +1,10 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [280, 157, 0],
+  "frames": [
+    {"name": "PillowBack", "bounds": [0, 266, 280, 423], "origin": [0, 0, 1024, 768], "flags": 6, "offset": 0},
+    {"name": "PillowFront", "bounds": [0, 266, 280, 423], "origin": [0, 0, 1024, 768], "flags": 6, "offset": 43960},
+    {"name": "PillowBoth", "bounds": [0, 266, 280, 423], "origin": [0, 0, 1024, 768], "flags": 7, "offset": 87920}
+  ]
+}

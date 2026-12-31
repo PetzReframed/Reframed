@@ -288,9 +288,9 @@ the installation (`PETZ_GAME_DIR`, skipped without it) and the legacy modules.
 | `bitmaps/` | RT_BITMAP (2), BMP | `<id>[ <caption>].jxl`, `<NAME>.jxl` | Each is a .bmp file stored as a JPEG XL picture (below). An RT_BITMAP resource is a packed DIB: its .bmp adds the 14-byte BITMAPFILEHEADER, which the build takes off again. A BMP resource already is a .bmp file. |
 | `icons/` | RT_GROUP_ICON (14) + RT_ICON (3) | `<id>[ <caption>].ico` | One .ico per group: the group's directory with file offsets instead of resource ids, then the RT_ICON images unchanged. The group's note keeps the image ids. |
 | `cursors/` | RT_GROUP_CURSOR (12) + RT_CURSOR (1) | `<id>.cur` | One .cur per group: each RT_CURSOR's hotspot moves into the directory entry, its bitmap follows unchanged; the group entry comes back from the bitmap header. |
-| `palettes/` | ACT | `<NAME>.act` | Adobe colour tables (256 RGB triples), byte for byte. |
+| `palettes/` | ACT | `<NAME>.json` | Adobe colour tables (`reframed-act-palette-v1`, [`palettes.py`](../../tools/petz/assets/kinds/palettes.py)): 256 `#rrggbb` strings in palette order, plus `colorCount` and `transparentIndex` for 772-byte tables. |
 | `sprites/` | SPR | `<NAME>.spr` (+ `<NAME>.preview.png`, not tracked) | The .spr is the source, byte for byte. The preview is a contact sheet (one row per sequence; all frames up to one megapixel, else the first frame of each sequence; 8-bit frames in the game palette) and is never read back. |
-| `filmstrips/` | FLH + FLM (legacy toys and clothes) | `<NAME>.flh` + `<NAME>.jxl` | The FLH frame table stays byte for byte. The FLM frames become an 8-bit sheet in the game palette, distinct frames stacked top to bottom with their padded rows, stored as a JPEG XL picture (below); the build cuts the sheet back into FLM with the frame table. Edit pixels, not the sheet's size or the .flh. |
+| `filmstrips/` | FLH + FLM (legacy toys and clothes) | `<NAME>.json` + `<NAME>.jxl` | The FLH frame table is stored as structured JSON (`reframed-flh-v1`, [`filmstrips.py`](../../tools/petz/assets/kinds/filmstrips.py)) with `headerWords` and per-frame `name`, `bounds`, `origin`, `flags` and `offset`. The FLM frames become an 8-bit sheet in the game palette, distinct frames stacked top to bottom with their padded rows, stored as a JPEG XL picture (below). The build reconstructs the binary FLH and cuts the sheet back into FLM. |
 
 - **Bitmaps are stored as JPEG XL.** Every Windows bitmap of the tree, 441 files (314 in `bitmaps/`, 60 filmstrip
   sheets, 61 wallpapers, the five legacy textures and the Case skin), is a `<stem>.jxl` file: a lossless picture
@@ -348,7 +348,7 @@ the installation (`PETZ_GAME_DIR`, skipped without it) and the legacy modules.
   the build puts the rebuilt bitmaps back and checks the whole file against its row's size and SHA-256.
   `python -m tools.petz.assets pictures` stores either kind the tree does not hold yet; extract stores the Petz 4 file this
   way. With them the tree holds 447 `.jxl` files.
-- Icons, cursors, palettes and sprites stay in their own formats (`.ico`, `.cur`, `.act`, `.spr`).
+- Icons, cursors and sprites stay in their own formats (`.ico`, `.cur`, `.spr`).
 
 ### Sounds
 
@@ -444,9 +444,9 @@ without its pad byte.
 | `load info.json` | RT_RCDATA (10) 1003 | JSON: the module's LoadInfo records |
 | `state names/<id>.json` | STBL | JSON: names in state order |
 | `surface maps/<NAME>.json` | SRF | JSON: material grid, horizons |
+| `scripts/<NAME>.json` | SCP | JSON: `reframed-scp-v1` action table and tokenized script pool ([`scripts.py`](../../tools/petz/assets/kinds/scripts.py)) |
 | `text/<NAME>.txt`, `.log`, `.out` | TXT, LOG, OUT | the resource bytes |
 | `lnz/<NAME>.lnz`, `.clz` | LNZ, CLZ | the resource bytes |
-| `scripts/<NAME>.scp` | SCP | the resource bytes |
 | `animations/<NAME>.bhd`, `.bdt` | BHD, BDT | the resource bytes |
 
 The game looks its own named resources up as files called `NAME.TYPE` (`XMemory::XFindNamedResource` splits off
@@ -455,9 +455,11 @@ the extension as the resource type), so the byte-for-byte kinds store each resou
 shipped TXT, LOG, OUT, LNZ and CLZ resource is plain ASCII text with CR LF line endings; the files keep every
 byte. TXT resources are the behaviour event tables (`BEVENT_*`), the sound lists (`SOUNDS_*` and the breeds'
 `*SND` lists), the rooms' "About" texts and a few other tables; LOG resources are assertion and exception logs
-left in three modules; OUT `PAL` is a text palette listing in `Petz 5.exe`. SCP (script libraries, read by
-`ScriptSprite` and `server/petz/scp.py`) and BHD/BDT (ballz animation headers and frames, read by `XBallzData` and
-`server/petz/assets.py`) are binary and stay as shipped.
+left in three modules; OUT `PAL` is a text palette listing in `Petz 5.exe`. BHD/BDT (ballz animation headers and
+frames, read by `XBallzData` and `server/petz/assets.py`) are binary and stay as shipped. SCP behaviour script
+libraries are stored as `scripts/<NAME>.json` (`reframed-scp-v1`) across Petz, Babyz (32-bit V2.001 words) and
+Oddballz (16-bit V1 words) and rebuild their original binary `SCP` bytes during asset and bundle builds, recalculating
+pool word offsets automatically when script token arrays are edited.
 
 The JSON kinds rebuild the exact resource bytes:
 - `strings.json` lists every non-empty string by id (block N holds ids (N-1)*16 to N*16-1). Every string in the

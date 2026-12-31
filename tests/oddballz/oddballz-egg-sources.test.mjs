@@ -438,7 +438,7 @@ test('102 and Skorch load both authored parents and their own module bitmap reco
   for(const [name,suffix] of [[code,'/lnz'],[little,'/little_one']]){
    const path='lnz/'+name+'.lnz';put(key+suffix,read(module+'/'+path),{padded:true,source:{module,type:'LNZ',name,path}});
   }
-  put(key+'/scripts',read(module+'/scripts/'+code+'.scp'));
+  put(key+'/scripts',read(module+'/scripts/'+code+'.json'));
   for(const stem of stems){
    const file=key+'/textures/'+stem,bmp=pictures.moduleBitmap(module,stem);
    put(file,bmp,{source:{module,type:'BMP',name:stem,path:'bitmaps/'+stem+'.jxl'}});

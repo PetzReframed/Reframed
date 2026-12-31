@@ -4,6 +4,21 @@ import {browserHexActorKey,browserHexPetState} from './browser-hex-pets.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeCorrectedSoundName} from './native-sound-names.js';
 import {nativePigBunnySoundRow} from './native-pig-bunny-sounds.js';
+import {
+ compileReframedVoiceToPzsound,
+ compileVoiceClipsToRetailEntries,
+ compileVoiceClipsToRetailZip,
+ isReframedVoiceBytes,
+ readReframedVoiceFolder,
+ serializeReframedVoice,
+} from './reframed-voice-format.js';
+export {
+ compileReframedVoiceToPzsound,
+ compileVoiceClipsToRetailEntries,
+ compileVoiceClipsToRetailZip,
+ isReframedVoiceBytes,
+ serializeReframedVoice,
+} from './reframed-voice-format.js';
 
 // The mixer retains up to 80 decoded buffers. Bound each recording as well as the
 // collection already in memory when the game's synchronous sound requests begin.
@@ -122,6 +137,7 @@ export async function prepareBrowserPetSoundFolder(name,files){
  return {folder:'sounds',kind:'sound',name,bytes,info:{clips:clips.length},converted:false};
 }
 export function readBrowserPetSoundFolder(bytes){
+ if(isReframedVoiceBytes(bytes))return readReframedVoiceFolder(bytes,{decodeAdpcm:decodeRecording});
  const invalid=()=>{throw new LocalFileError('wave-damaged');};
  if(!(bytes instanceof Uint8Array)||bytes.length<8||bytes.length>limits.packBytes)invalid();
  const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.length),count=view.getUint32(4,true);
@@ -146,6 +162,11 @@ export function readBrowserPetSoundFolder(bytes){
  }
  if(at!==bytes.length)invalid();
  return clips;
+}
+
+export function decompilePzsoundToReframed(pzsoundBytes,options={}){
+ const clips=readBrowserPetSoundFolder(pzsoundBytes);
+ return serializeReframedVoice({clips,list:clips.list,...options});
 }
 
 export const BROWSER_PET_SOUND_KEY='petz-port.pet-sounds';
@@ -213,14 +234,23 @@ export function createBrowserPetSounds({folders=[],stock=[],pets={},breeds={}}={
  for(const {id,clips} of folders){
   if(!id||banks.has(id))throw TypeError('Missing or duplicate pet sound folder.');
   const bank=new Map();
-  for(const {name,bytes,sha256} of clips){
-   if(!(bytes instanceof Uint8Array))throw TypeError('Missing pet sound bytes.');
-   total+=bytes.length;
-   if(bytes.length>limits.clipBytes||total>limits.totalBytes||bank.size>=limits.clips)throw RangeError('Pet sound folder exceeds the clip or collection limit.');
-   checkLocalWaveHead(bytes,bytes.length);
+  for(const clip of clips){
+   const {name,sha256}=clip;
+   const lazy=Boolean(clip.packedBytes)&&typeof clip.read==='function'&&Number.isSafeInteger(clip.size);
+   const clipSize=lazy?clip.size:clip.bytes?.length;
+   if(!lazy&&!(clip.bytes instanceof Uint8Array))throw TypeError('Missing pet sound bytes.');
+   total+=clipSize;
+   if(clipSize>limits.clipBytes||total>limits.totalBytes||bank.size>=limits.clips)throw RangeError('Pet sound folder exceeds the clip or collection limit.');
+   if(!lazy)checkLocalWaveHead(clip.bytes,clip.bytes.length);
    const key=localFileNameWith(name,'.wav').toLowerCase();
    if(key!==name.toLowerCase()||bank.has(key)||typeof sha256!=='string'||!/^[a-f0-9]{64}$/.test(sha256))throw TypeError('Invalid or duplicate pet sound.');
-   bank.set(key,{bytes:bytes.slice(),name:{value:'\\ptzfiles\\cat\\custom\\'+sha256+'.wav'}});
+   if(lazy){
+    let cached=null;
+    const read=()=>cached??=clip.read();
+    bank.set(key,{read,get bytes(){return read();},name:{value:'\\ptzfiles\\cat\\custom\\'+sha256+'.wav'}});
+   }else{
+    bank.set(key,{bytes:clip.bytes.slice(),name:{value:'\\ptzfiles\\cat\\custom\\'+sha256+'.wav'}});
+   }
   }
   if(clips.list){
    // Assigned pets can request the same action under a different breed's

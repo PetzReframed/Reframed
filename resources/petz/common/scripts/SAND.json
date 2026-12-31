@@ -1,0 +1,16 @@
+{
+  "format": "reframed-scp-v1",
+  "wordBits": 32,
+  "signature": "PFM_[V2.001] (c) 1997 PF. Magic, Inc. Lets not talk about me.",
+  "stateCount": 3,
+  "startState": 1,
+  "headerWords": [0, 0],
+  "actions": [
+    {"id": 0, "startState": 2, "endState": 2, "metadata": [0, 0, 0, 3, 65535, 0], "scriptCount": 1, "firstScript": 0},
+    {"id": 1, "startState": 2, "endState": 2, "metadata": [65535, 0, 0, 3, 65535, 0], "scriptCount": 1, "firstScript": 1}
+  ],
+  "scripts": [
+    {"index": 0, "tokens": ["op:0", "op:51", 0, 21, "op:99"]},
+    {"index": 1, "tokens": ["op:0", "op:51", 22, 34, "op:99"]}
+  ]
+}

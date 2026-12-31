@@ -7,12 +7,12 @@ import {createOddballzSoundSharedState} from '../../web/oddballz/sound-queue.js'
 
 const read=path=>readFileSync(new URL('../../resources/oddballz/'+path,import.meta.url));
 function geometry(module,stem){
- const frames=readOddballzFrameTable(read('common/'+module+'/filmstrips/'+stem+'.flh'));
+ const frames=readOddballzFrameTable(read('common/'+module+'/filmstrips/'+stem+'.json'));
  return {frames,named(name){const frame=frames.find(row=>row.name===name);
   if(!frame)throw Error('Unknown '+stem+' frame '+name);return frame;}};
 }
 function baseStrip(stem,flatSample){
- const flh=read('common/base/filmstrips/'+stem+'.flh');
+ const flh=read('common/base/filmstrips/'+stem+'.json');
  const raw=new URL('../../local/oddballz/named/ODDZREZ.DLL/FLM/'+stem+'.flm',import.meta.url);
  const length=Math.max(...readOddballzFrameTable(flh).map(frame=>frame.offset+frame.stride*frame.height));
  return readOddballzFilmstrip(flh,existsSync(raw)?readFileSync(raw):new Uint8Array(length).fill(flatSample));
@@ -32,7 +32,7 @@ export function readOddballzStageContentsFixture(){
   const modelBytes=read('common/retail/lnz/'+stem+'.lnz'),padded=new Uint8Array(Math.ceil(modelBytes.length/512)*512);
   padded.set(modelBytes);
   return {model:readOddballzLnzModel(padded),header:readOddballzBallzHeader(read('common/retail/animations/'+stem+'.bhd')),
-   scripts:read('common/retail/scripts/'+stem+'.scp'),animations:n=>read('common/retail/animations/'+stem+n+'.bdt')};
+   scripts:read('common/retail/scripts/'+stem+'.json'),animations:n=>read('common/retail/animations/'+stem+n+'.bdt')};
  }
  const lollipop=retailModel('LOLP'),snow=retailModel('SNOW');
  const snowHair=new Uint8Array(128*64).fill(15);

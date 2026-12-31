@@ -9,9 +9,12 @@ import {readBabySaveParts} from "./save-copy.mjs";
 import {BABYZ_LOCAL_FILES_DATABASE, babyzLocalFilesExists} from "./storage.mjs";
 
 export const BABYZ_TEXTURES_FOLDER = "textures";
+export const BABYZ_PALETTES_FOLDER = "palettes";
 export const BABYZ_TEXTURE_BYTES = 4 * 1024 * 1024;
 export const BABYZ_TEXTURE_LIMIT = 512;
 export const BABYZ_TEXTURE_TOTAL_BYTES = 64 * 1024 * 1024;
+export const BABYZ_PALETTE_LIMIT = 256;
+export const BABYZ_PALETTE_TOTAL_BYTES = 16 * 1024 * 1024;
 
 const SAVE_BODY_MARKER = Uint8Array.of(0x70, 0x66, 0x6d, 0x61, 0x67, 0x69, 0x63, 0x31, 0x00);
 const SAVE_CACHE_END = Uint8Array.of(0x00, 0xaa, 0xcc, 0xbb, 0x03);
@@ -120,8 +123,19 @@ export function babySaveTextureStems(bytes) {
   return stems;
 }
 
-function createTextureKinds(LocalFileError) {
+function createTextureKinds(LocalFileError, paletteMod = null) {
   const check = (folder, name, bytes) => {
+    if (folder === BABYZ_PALETTES_FOLDER && paletteMod) {
+      try {
+        const stem = paletteMod.paletteFileName(name);
+        const isJson = paletteMod.isReframedPaletteJsonBytes(bytes);
+        if (isJson !== /\.palette\.json$/i.test(name)) throw new Error("format");
+        const table = paletteMod.readPaletteFile(bytes);
+        return {folder, name, info: {palette: stem, table}};
+      } catch {
+        throw new LocalFileError("palette-format");
+      }
+    }
     if (folder !== BABYZ_TEXTURES_FOLDER) throw new LocalFileError("unknown");
     try {
       photoName(name);
@@ -132,6 +146,26 @@ function createTextureKinds(LocalFileError) {
     }
   };
   const checkHead = (folder, name, head, size) => {
+    if (folder === BABYZ_PALETTES_FOLDER && paletteMod) {
+      try {
+        paletteMod.paletteFileName(name);
+      } catch {
+        throw new LocalFileError("palette-format");
+      }
+      if (/\.palette\.json$/i.test(name)) {
+        let at = head?.length >= 3 && head[0] === 0xef && head[1] === 0xbb && head[2] === 0xbf ? 3 : 0;
+        while (head && at < head.length && (head[at] === 0x20 || head[at] === 0x09 || head[at] === 0x0a || head[at] === 0x0d)) at++;
+        if (!head || at >= head.length || head[at] !== 0x7b || !Number.isSafeInteger(size) || size < 2 || size > paletteMod.PALETTE_FILE_LIMITS.jsonBytes) {
+          throw new LocalFileError("palette-format");
+        }
+        return;
+      }
+      if (!Number.isSafeInteger(size) || size < 54 + 1024 || size > paletteMod.PALETTE_FILE_LIMITS.fileBytes ||
+          !(head instanceof Uint8Array) || head.length < 2 || head[0] !== 0x42 || head[1] !== 0x4d) {
+        throw new LocalFileError("palette-format");
+      }
+      return;
+    }
     if (folder !== BABYZ_TEXTURES_FOLDER) throw new LocalFileError("unknown");
     try {
       photoName(name);
@@ -144,16 +178,18 @@ function createTextureKinds(LocalFileError) {
     }
   };
   return Object.freeze({
-    kept: folder => folder === BABYZ_TEXTURES_FOLDER,
+    kept: folder => folder === BABYZ_TEXTURES_FOLDER || (Boolean(paletteMod) && folder === BABYZ_PALETTES_FOLDER),
     check,
     checkStored: check,
     checkHead,
-    pictured: folder => folder === BABYZ_TEXTURES_FOLDER,
+    pictured: (folder, name) => folder === BABYZ_TEXTURES_FOLDER || (folder === BABYZ_PALETTES_FOLDER && !/\.json$/i.test(String(name ?? ""))),
     sounded: () => false,
     whole: () => true,
     folderLimits: folder => folder === BABYZ_TEXTURES_FOLDER
       ? {files: BABYZ_TEXTURE_LIMIT, totalBytes: BABYZ_TEXTURE_TOTAL_BYTES}
-      : null,
+      : folder === BABYZ_PALETTES_FOLDER
+        ? {files: BABYZ_PALETTE_LIMIT, totalBytes: BABYZ_PALETTE_TOTAL_BYTES}
+        : null,
   });
 }
 
@@ -169,17 +205,18 @@ export async function openBabyzTextureStore({
     throw new LocalFileError("store", "unavailable");
   }
   if (!create && !await babyzLocalFilesExists(indexedDB)) return null;
-  const [storeCore, filesCore, keepMod] = await Promise.all([
+  const [storeCore, filesCore, keepMod, paletteMod] = await Promise.all([
     load("browser-local-files-store-core.js"),
     load("browser-local-files-core.js"),
     keeper ? Promise.resolve(null) : load("browser-picture-keep.js"),
+    load("browser-palette-file.js").catch(() => null),
   ]);
   const activeKeeper = keeper ?? keepMod.browserPictureKeeper();
-  const kinds = createTextureKinds(filesCore.LocalFileError);
+  const kinds = createTextureKinds(filesCore.LocalFileError, paletteMod);
   const limits = {
     fileBytes: BABYZ_TEXTURE_BYTES,
-    files: BABYZ_TEXTURE_LIMIT,
-    totalBytes: BABYZ_TEXTURE_TOTAL_BYTES,
+    files: BABYZ_TEXTURE_LIMIT + BABYZ_PALETTE_LIMIT,
+    totalBytes: BABYZ_TEXTURE_TOTAL_BYTES + BABYZ_PALETTE_TOTAL_BYTES,
     nameLength: PHOTO_NAME_LIMIT,
   };
   try {
@@ -211,6 +248,66 @@ export function babyzTextureStore({indexedDB, keeper = null, load = loadShared} 
           if (stem && row.bytes instanceof Uint8Array) out.set(stem, row.bytes);
         }
         return out;
+      } finally {
+        store.close();
+      }
+    },
+    async loadPalettesMap() {
+      const store = await openBabyzTextureStore({indexedDB, keeper, load, create: false});
+      if (!store) return new Map();
+      try {
+        const paletteMod = await load("browser-palette-file.js");
+        const {files} = await store.loadFiles({folders: [BABYZ_PALETTES_FOLDER]});
+        const out = new Map();
+        for (const row of files) {
+          const stem = paletteMod.paletteFileName(row.name);
+          const colors = paletteMod.paletteTableToColors(paletteMod.readPaletteFile(row.bytes));
+          out.set(stem.toUpperCase(), {name: row.name, stem, colors});
+        }
+        return out;
+      } finally {
+        store.close();
+      }
+    },
+    async putPalettes(items, {replace = true, time = Math.trunc(Date.now() / 1000)} = {}) {
+      if (!items?.length) return [];
+      const paletteMod = await load("browser-palette-file.js");
+      const prepared = items.map(({name, bytes}) => {
+        if (/\.act$/i.test(String(name)) && (bytes?.length === 768 || bytes?.length === 772)) {
+          const stem = String(name).replace(/^.*[\\/]/, "").replace(/\.act$/i, "");
+          const fileName = stem + ".palette.json";
+          paletteMod.paletteFileName(fileName);
+          const table = paletteMod.readActPalette(bytes);
+          return {name: fileName, bytes: paletteMod.writeReframedPaletteJson(table, {name: stem})};
+        }
+        if (paletteMod.isReframedPaletteJsonBytes(bytes)) {
+          const fileName = /\.palette\.json$/i.test(String(name))
+            ? String(name).replace(/^.*[\\/]/, "")
+            : String(name).replace(/^.*[\\/]/, "").replace(/\.json$/i, "") + ".palette.json";
+          paletteMod.paletteFileName(fileName);
+          paletteMod.readPaletteFile(bytes);
+          return {name: fileName, bytes};
+        }
+        const fileName = /\.bmp$/i.test(String(name))
+          ? String(name).replace(/^.*[\\/]/, "")
+          : String(name).replace(/^.*[\\/]/, "") + ".bmp";
+        paletteMod.paletteFileName(fileName);
+        paletteMod.readPaletteFile(bytes);
+        return {name: fileName, bytes};
+      });
+      const store = await openBabyzTextureStore({indexedDB, keeper, load, create: true});
+      try {
+        const saved = [];
+        for (const {name, bytes} of prepared) {
+          saved.push(await store.put({
+            folder: BABYZ_PALETTES_FOLDER,
+            name,
+            bytes,
+            stat: {mtime: time, ctime: time},
+            replace,
+          }));
+        }
+        return saved;
       } finally {
         store.close();
       }
@@ -265,6 +362,51 @@ export function babyzTextureStore({indexedDB, keeper = null, load = loadShared} 
         return {
           key,
           folder: BABYZ_TEXTURES_FOLDER,
+          name,
+          id: entry.id,
+          size: bytes.length,
+          stat,
+          bytes,
+        };
+      });
+    },
+    async paletteEntries(list, bytesOf) {
+      const [{localFileKey, localFileTimes}, paletteMod] = await Promise.all([
+        load("browser-local-files-store-core.js"),
+        load("browser-palette-file.js"),
+      ]);
+      const seen = new Set();
+      let totalBytes = 0;
+      return list.map(({entry, name, member}) => {
+        try {
+          paletteMod.paletteFileName(name);
+        } catch {
+          throw new Error("Palette backup has missing or malformed entries.");
+        }
+        const bytes = bytesOf.get(member);
+        if (!(bytes instanceof Uint8Array) || bytes.length !== entry.size) {
+          throw new Error("Palette backup has missing or malformed entries.");
+        }
+        if (paletteMod.isReframedPaletteJsonBytes(bytes) !== /\.palette\.json$/i.test(name)) {
+          throw new Error("Palette backup has missing or malformed entries.");
+        }
+        paletteMod.readPaletteFile(bytes);
+        const key = localFileKey(BABYZ_PALETTES_FOLDER, name);
+        if (seen.has(key)) throw new Error("Palette backup lists duplicate filenames.");
+        seen.add(key);
+        let stat;
+        try {
+          stat = localFileTimes({ctime: entry.ctime, mtime: entry.mtime});
+        } catch {
+          throw new Error("Palette backup has invalid file times.");
+        }
+        totalBytes += bytes.length;
+        if (totalBytes > BABYZ_PALETTE_TOTAL_BYTES) {
+          throw new Error("Palette backup exceeds the 16 MiB palette limit.");
+        }
+        return {
+          key,
+          folder: BABYZ_PALETTES_FOLDER,
           name,
           id: entry.id,
           size: bytes.length,

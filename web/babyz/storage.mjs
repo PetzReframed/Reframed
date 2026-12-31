@@ -16,6 +16,8 @@
 import {adoptionFields, readCareFields} from "./care-fields.mjs";
 import {savedPlaymates} from "./save-layout.mjs";
 import {adoptionUuid, hasDependentPortrait, readBabySaveParts} from "./save-copy.mjs";
+import {fastDecodeBase64, fastEncodeBase64} from "../shared/reframed-byte-rle.js";
+import {REFRAMED_BABY_SAVE_FORMAT, compileReframedBabyToBinary, decompileBabySaveToReframedObject} from "./reframed-baby-save.mjs";
 export {newBabyTraits} from "./adoption-traits.mjs";
 export {validFamiliarToys} from "./adoption-tail.mjs";
 
@@ -156,14 +158,15 @@ export function babyzBabyKey(id) {
 }
 
 export function encodeBabySave(bytes) {
-  let text = "";
-  for (let at = 0; at < bytes.length; at += 0x8000) text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
-  return btoa(text);
+  return fastEncodeBase64(bytes);
 }
 
 export function decodeBabySave(text) {
-  if (typeof text !== "string" || !BASE64.test(text)) throw new Error("The kept baby is not a saved file.");
-  return Uint8Array.from(atob(text), ch => ch.charCodeAt(0));
+  try {
+    return fastDecodeBase64(text);
+  } catch {
+    throw new Error("The kept baby is not a saved file.");
+  }
 }
 
 export const ADOPTION_PREFIX = BABYZ_STORAGE_PREFIX + "adoption:";
@@ -339,8 +342,7 @@ export function housePlaymates(storage, first) {
 // A kept baby's value; the save must be one the game reads.
 export function babyRecord({room, save}) {
   if (!BABYZ_ROOMS.includes(room)) throw new Error("A kept baby is in one of the rooms of the house.");
-  readBabySaveParts(save);
-  return JSON.stringify({version: 1, room, save: encodeBabySave(save)});
+  return JSON.stringify({version: 2, room, baby: decompileBabySaveToReframedObject(save)});
 }
 
 export function readBabyRecord(text) {
@@ -350,9 +352,19 @@ export function readBabyRecord(text) {
   } catch {
     throw new Error("The kept baby is not readable.");
   }
-  if (record === null || typeof record !== "object" || Array.isArray(record) ||
-      Object.keys(record).sort().join() !== "room,save,version" || record.version !== 1 ||
-      !BABYZ_ROOMS.includes(record.room)) throw new Error("The kept baby is not readable.");
+  if (record === null || typeof record !== "object" || Array.isArray(record) || !BABYZ_ROOMS.includes(record.room)) {
+    throw new Error("The kept baby is not readable.");
+  }
+  const keys = Object.keys(record).sort().join();
+  if (record.version === 2 && keys === "baby,room,version") {
+    if (!record.baby || typeof record.baby !== "object" || record.baby.format !== REFRAMED_BABY_SAVE_FORMAT) {
+      throw new Error("The kept baby is not readable.");
+    }
+    return {room: record.room, save: compileReframedBabyToBinary(record.baby)};
+  }
+  if (record.version !== 1 || keys !== "room,save,version") {
+    throw new Error("The kept baby is not readable.");
+  }
   const save = decodeBabySave(record.save);
   readBabySaveParts(save);
   return {room: record.room, save};

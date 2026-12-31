@@ -39,6 +39,7 @@ import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
 import {babyzTextureStore} from "./textures.mjs";
 import {adoptionUuid, babyDownloadName, parseAdoptionCode, readBabySaveParts, renameBabySave, replaceBabyPortrait,
         savedBabyAppearance, savedBabyCode, separateBabyRetake} from "./save-copy.mjs";
+import {compileReframedBabyToBinary, isReframedBabySaveBytes} from "./reframed-baby-save.mjs";
 import {savedBabyLayout, savedBabyRelations} from "./save-layout.mjs";
 import {adoptionSave} from "./adoption-save.mjs";
 import {adoptionLinez} from "./adoption-cache.mjs";
@@ -1934,7 +1935,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       }
     }
     if (importFile && textures) {
-      importFile.accept = ".baby,.babyz.json,.bmp";
+      importFile.accept = ".baby,.baby.json,.babyz.json,.bmp";
       importFile.multiple = true;
     }
     refreshRosterPreview = () => updateEditor();
@@ -2573,14 +2574,19 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
             if (!kept) throw new Error(stale);
           }
         }});
-      } else if (/\.baby$/i.test(file.name)) {
+      } else if (/\.(?:baby|baby\.json)$/i.test(file.name)) {
         if (naming && !imported) throw new Error("Use Import baby to add a saved copy to this house.");
         if (!original) throw new Error("Open the page prepared with this baby to restore a .baby file.");
-        const mayResize = file.size <= HOUSE_SAVE_BYTES && (canRetake ||
-          (file.size > original.length && (imported || canAddWords)));
-        if (file.size !== original.length && !mayResize) throw new Error("The file size does not match this page's baby.");
-        let copy = new Uint8Array(await file.arrayBuffer()), portrait, learned, familiar, spots, meetings, peers;
-        if (copy.length !== file.size) throw new Error("The whole .baby file could not be read.");
+        const isJsonBaby = /\.baby\.json$/i.test(file.name);
+        if (!file.size || file.size > HOUSE_SAVE_BYTES * (isJsonBaby ? 2 : 1)) {
+          throw new Error("The file size does not match this page's baby.");
+        }
+        let rawCopy = new Uint8Array(await file.arrayBuffer()), portrait, learned, familiar, spots, meetings, peers;
+        if (rawCopy.length !== file.size) throw new Error("The whole .baby file could not be read.");
+        let copy = (isJsonBaby || isReframedBabySaveBytes(rawCopy)) ? compileReframedBabyToBinary(rawCopy) : rawCopy;
+        const mayResize = copy.length <= HOUSE_SAVE_BYTES && (canRetake ||
+          (copy.length > original.length && (imported || canAddWords)));
+        if (copy.length !== original.length && !mayResize) throw new Error("The file size does not match this page's baby.");
         checkSelectedImport();
         const sourceName = readBabySaveParts(copy).name;
         const name = imported ? readBabySaveParts(baby.save).name : sourceName;

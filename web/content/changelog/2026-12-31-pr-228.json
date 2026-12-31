@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "Added Adoption Center to the Go to room drop-down on the Adoption Pledge certificate so you can put newly adopted petz straight into your Carrying Case and stay in the Adoption Center to adopt more."
+    }
+  ]
+}

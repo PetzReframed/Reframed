@@ -22,6 +22,7 @@ import {LOCAL_PROFILE_COMMENT_MAX,readLocalSavedPet,RehomingPetFileError} from '
 import {LocalFileError} from './browser-local-files-types.js';
 import {nativeAnsiDisplay,nativeAnsiText} from './native-ansi-text.js';
 import {PETZ_SPECIES,PETZ_HOSTED_SPECIES} from './species.js';
+import {compileReframedPetToBinary,isReframedPetSaveBytes} from './reframed-pet-save.js';
 // The games a pet can come from, newest first (File > Import From's rows, browser-application-menu-platform.js).
 export const LOCAL_PET_VERSIONS=Object.freeze(['petz5','petz4','petz3','petz2','catz1','dogz1']);
 // The animal a pet is, from its breed file's path (LoadInfo +202): the folder, or the pig and the bunny the game keeps
@@ -129,6 +130,13 @@ const section=(lines,name)=>lines.some(raw=>{const line=raw.trim(),end=line.inde
 // is refused (pet-unknown, its version mark as detail): its game is never guessed.
 export function identifyLocalPetFile(name,data){
  if(!(data instanceof Uint8Array)||!data.length)return null;
+ if(isReframedPetSaveBytes(data)){
+  let compiled;
+  try{compiled=compileReframedPetToBinary(data);}catch(error){damaged(String(error?.message??error));}
+  const petName=/\.pet\.json$/i.test(String(name))?String(name).slice(0,-5):/\.json$/i.test(String(name))?String(name).slice(0,-5)+'.pet':String(name);
+  const identified=identifyLocalPetFile(petName,compiled);
+  return identified?{...identified,compiledBytes:compiled}:null;
+ }
  const view=new DataView(data.buffer,data.byteOffset,data.byteLength),version=data.length>=0x31c?view.getUint32(0x318,true):null;
  if(version===0x0acb0003)return as('petz5',()=>{
   let pet;

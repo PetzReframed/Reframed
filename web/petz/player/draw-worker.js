@@ -1,6 +1,7 @@
 import { playerAppearance, renderPlayer } from "./render.js";
 import { HexFileError } from "./hex.js";
 import { PET_INSPECTION_MAX_BYTES } from "../pet-save.js";
+import { compileReframedPetToBinary, isReframedPetSaveBytes } from "../reframed-pet-save.js";
 
 // Each preview owns one worker. Accept its files once, only on the port
 // returned to the generator, before starting any asynchronous reads.
@@ -11,7 +12,9 @@ port1.addEventListener("message", async ({ data }) => {
   let appearance;
   try {
     if (!(file instanceof File) || !file.size || file.size > PET_INSPECTION_MAX_BYTES) throw new TypeError();
-    appearance = playerAppearance(new Uint8Array(await file.arrayBuffer()));
+    let bytes = new Uint8Array(await file.arrayBuffer());
+    if (isReframedPetSaveBytes(bytes)) bytes = compileReframedPetToBinary(bytes, { target: "petz5" });
+    appearance = playerAppearance(bytes);
   } catch {
     postMessage({ error: "Couldn’t open this pet. Try a .pet file from Petz 4, Petz 5 or Reframed." });
     return;

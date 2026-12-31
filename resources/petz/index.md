@@ -987,23 +987,23 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `common/lnz/SAND.lnz` | lnz | LNZ/SAND/1033 |  | 2079 |
 | `common/lnz/STIC.lnz` | lnz | LNZ/STIC/1033 |  | 1744 |
 | `common/lnz/TUGS.lnz` | lnz | LNZ/TUGS/1033 |  | 2807 |
-| `common/palettes/TEXTURE.act` | palettes | ACT/TEXTURE/1033 |  | 768 |
-| `common/palettes/TEXTURE2.act` | palettes | ACT/TEXTURE2/1033 |  | 768 |
+| `common/palettes/TEXTURE.json` | palettes | ACT/TEXTURE/1033 |  | 3004 |
+| `common/palettes/TEXTURE2.json` | palettes | ACT/TEXTURE2/1033 |  | 3004 |
 | `common/pe/.data.bin` | pe |  |  | 4096 |
 | `common/pe/.rdata.bin` | pe |  |  | 4096 |
 | `common/pe/.reloc.bin` | pe |  |  | 4096 |
 | `common/pe/.text.bin` | pe |  |  | 4096 |
 | `common/pe/debug.bin` | pe |  |  | 5753 |
 | `common/pe/headers.bin` | pe |  |  | 4096 |
-| `common/scripts/BONE.scp` | scripts | SCP/BONE/1033 |  | 204 |
-| `common/scripts/CLOTHES.scp` | scripts | SCP/CLOTHES/1033 |  | 192 |
-| `common/scripts/DIRT.scp` | scripts | SCP/DIRT/1033 |  | 260 |
-| `common/scripts/GRASS.scp` (same bytes as `common/scripts/DIRT.scp`) | scripts | SCP/GRASS/1033 |  | 260 |
-| `common/scripts/MILK.scp` (same bytes as `common/scripts/BONE.scp`) | scripts | SCP/MILK/1033 |  | 204 |
-| `common/scripts/MOUSE.scp` | scripts | SCP/MOUSE/1033 |  | 4508 |
-| `common/scripts/SAND.scp` (same bytes as `common/scripts/DIRT.scp`) | scripts | SCP/SAND/1033 |  | 260 |
-| `common/scripts/STIC.scp` (same bytes as `common/scripts/BONE.scp`) | scripts | SCP/STIC/1033 |  | 204 |
-| `common/scripts/TUGS.scp` (same bytes as `common/scripts/BONE.scp`) | scripts | SCP/TUGS/1033 |  | 204 |
+| `common/scripts/BONE.json` | scripts | SCP/BONE/1033 |  | 414 |
+| `common/scripts/CLOTHES.json` | scripts | SCP/CLOTHES/1033 |  | 399 |
+| `common/scripts/DIRT.json` | scripts | SCP/DIRT/1033 |  | 602 |
+| `common/scripts/GRASS.json` (same bytes as `common/scripts/DIRT.json`) | scripts | SCP/GRASS/1033 |  | 602 |
+| `common/scripts/MILK.json` (same bytes as `common/scripts/BONE.json`) | scripts | SCP/MILK/1033 |  | 414 |
+| `common/scripts/MOUSE.json` | scripts | SCP/MOUSE/1033 |  | 11587 |
+| `common/scripts/SAND.json` (same bytes as `common/scripts/DIRT.json`) | scripts | SCP/SAND/1033 |  | 602 |
+| `common/scripts/STIC.json` (same bytes as `common/scripts/BONE.json`) | scripts | SCP/STIC/1033 |  | 414 |
+| `common/scripts/TUGS.json` (same bytes as `common/scripts/BONE.json`) | scripts | SCP/TUGS/1033 |  | 414 |
 | `common/sounds.json` | sounds |  |  | 3194 |
 | `common/sounds/FO_COMEOUT01.wav` | sounds | WAV/FO_COMEOUT01/1033 | fo_comeout01 | 9120 |
 | `common/sounds/FO_COMEOUT02.wav` | sounds | WAV/FO_COMEOUT02/1033 | fo_comeout02 | 7540 |
@@ -1624,7 +1624,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `species/catz/pe/.text.bin` (stored once, at `common/pe/.text.bin`) | pe |  |  | 4096 |
 | `species/catz/pe/debug.bin` | pe |  |  | 10881 |
 | `species/catz/pe/headers.bin` | pe |  |  | 4096 |
-| `species/catz/scripts/CAT.scp` | scripts | SCP/CAT/1033 |  | 236088 |
+| `species/catz/scripts/CAT.json` | scripts | SCP/CAT/1033 |  | 591843 |
 | `species/catz/strings.json` (same bytes as `common/strings.json`) | strings | 6/1/1033 |  | 37 |
 | `species/catz/text/ASSERT.log` | text | LOG/ASSERT/1033 |  | 8661 |
 | `species/catz/text/BEVENT_CAT_MIXED.txt` | text | TXT/BEVENT_CAT_MIXED/1033 |  | 172 |
@@ -2089,7 +2089,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `species/dogz/pe/.text.bin` (stored once, at `common/pe/.text.bin`) | pe |  |  | 4096 |
 | `species/dogz/pe/debug.bin` | pe |  |  | 10017 |
 | `species/dogz/pe/headers.bin` | pe |  |  | 4096 |
-| `species/dogz/scripts/DOG.scp` | scripts | SCP/DOG/1033 |  | 237024 |
+| `species/dogz/scripts/DOG.json` | scripts | SCP/DOG/1033 |  | 578103 |
 | `species/dogz/strings.json` (same bytes as `common/strings.json`) | strings | 6/1/1033 |  | 37 |
 | `species/dogz/text/ASSERT.log` | text | LOG/ASSERT/1033 |  | 2707 |
 | `species/dogz/text/BEVENT_DOG_MIXED.txt` | text | TXT/BEVENT_DOG_MIXED/1033 |  | 172 |
@@ -4111,7 +4111,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Auto-Rolling Ball/pe/.text.bin` | pe |  |  | 12288 |
 | `toys/Auto-Rolling Ball/pe/debug.bin` | pe |  |  | 52196 |
 | `toys/Auto-Rolling Ball/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Auto-Rolling Ball/scripts/BALL_A1.scp` (same bytes as `common/scripts/BONE.scp`) | scripts | SCP/BALL_A1/1033 |  | 204 |
+| `toys/Auto-Rolling Ball/scripts/BALL_A1.json` (same bytes as `common/scripts/BONE.json`) | scripts | SCP/BALL_A1/1033 |  | 414 |
 | `toys/Auto-Rolling Ball/sounds.json` | sounds |  |  | 564 |
 | `toys/Auto-Rolling Ball/sounds/BALL_MOVE1.wav` | sounds | WAV/BALL_MOVE1/1033 | ball_move1 | 12850 |
 | `toys/Auto-Rolling Ball/sounds/BALL_MOVE2.wav` | sounds | WAV/BALL_MOVE2/1033 | ball_move2 | 11254 |
@@ -4560,8 +4560,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Catz Plush/pe/.text.bin` | pe |  |  | 16384 |
 | `toys/Catz Plush/pe/debug.bin` | pe |  |  | 54945 |
 | `toys/Catz Plush/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Catz Plush/scripts/_CAT_CHEW_C1.scp` | scripts | SCP/_CAT_CHEW_C1/1033 |  | 624 |
-| `toys/Catz Plush/scripts/_DOG_CHEW_C1.scp` | scripts | SCP/_DOG_CHEW_C1/1033 |  | 624 |
+| `toys/Catz Plush/scripts/_CAT_CHEW_C1.json` | scripts | SCP/_CAT_CHEW_C1/1033 |  | 1165 |
+| `toys/Catz Plush/scripts/_DOG_CHEW_C1.json` | scripts | SCP/_DOG_CHEW_C1/1033 |  | 1163 |
 | `toys/Catz Plush/sounds.json` | sounds |  |  | 1059 |
 | `toys/Catz Plush/sounds/CATBOWL1.wav` | sounds | WAV/CATBOWL1/1033 | CatBowl1 | 22760 |
 | `toys/Catz Plush/sounds/CATBOWL2.wav` | sounds | WAV/CATBOWL2/1033 | CatBowl2 | 21692 |
@@ -4793,9 +4793,9 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Diamond/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 100 |
 | `toys/Diamond/text/BEVENT_SHEL_J1.txt` | text | TXT/BEVENT_SHEL_J1/1033 |  | 84 |
 | `toys/Diamond/text/SOUNDS_SHEL_J1.txt` | text | TXT/SOUNDS_SHEL_J1/1033 |  | 98 |
-| `toys/Dogbed/filmstrips/DOGBED_X1.flh` | filmstrips | FLH/DOGBED_X1/1033 | Dogbed | 1492 |
+| `toys/Dogbed/filmstrips/DOGBED_X1.json` | filmstrips | FLH/DOGBED_X1/1033 | Dogbed | 4145 |
 | `toys/Dogbed/filmstrips/DOGBED_X1.jxl` | filmstrips | FLM/DOGBED_X1/1033 | Dogbed | 292403 |
-| `toys/Dogbed/filmstrips/DOGBED_X1_AWAY.flh` | filmstrips | FLH/DOGBED_X1_AWAY/1033 |  | 212 |
+| `toys/Dogbed/filmstrips/DOGBED_X1_AWAY.json` | filmstrips | FLH/DOGBED_X1_AWAY/1033 |  | 631 |
 | `toys/Dogbed/filmstrips/DOGBED_X1_AWAY.jxl` | filmstrips | FLM/DOGBED_X1_AWAY/1033 |  | 1893 |
 | `toys/Dogbed/load info.json` | load info | 10/1003/1033 |  | 110 |
 | `toys/Dogbed/pe/.data.bin` | pe |  |  | 4096 |
@@ -4819,8 +4819,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Dogz Plush/pe/.text.bin` | pe |  |  | 12288 |
 | `toys/Dogz Plush/pe/debug.bin` | pe |  |  | 52725 |
 | `toys/Dogz Plush/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Dogz Plush/scripts/_CAT_CHEW_D1.scp` (same bytes as `toys/Catz Plush/scripts/_CAT_CHEW_C1.scp`) | scripts | SCP/_CAT_CHEW_D1/1033 |  | 624 |
-| `toys/Dogz Plush/scripts/_DOG_CHEW_D1.scp` (same bytes as `toys/Catz Plush/scripts/_DOG_CHEW_C1.scp`) | scripts | SCP/_DOG_CHEW_D1/1033 |  | 624 |
+| `toys/Dogz Plush/scripts/_CAT_CHEW_D1.json` (same bytes as `toys/Catz Plush/scripts/_CAT_CHEW_C1.json`) | scripts | SCP/_CAT_CHEW_D1/1033 |  | 1165 |
+| `toys/Dogz Plush/scripts/_DOG_CHEW_D1.json` (same bytes as `toys/Catz Plush/scripts/_DOG_CHEW_C1.json`) | scripts | SCP/_DOG_CHEW_D1/1033 |  | 1163 |
 | `toys/Dogz Plush/sounds.json` | sounds |  |  | 1053 |
 | `toys/Dogz Plush/sounds/DOGBONE1.wav` | sounds | WAV/DOGBONE1/1033 | DogBone1 | 40436 |
 | `toys/Dogz Plush/sounds/DOGBONE2.wav` | sounds | WAV/DOGBONE2/1033 | DogBone2 | 10680 |
@@ -4885,7 +4885,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Driftwood/pe/.text.bin` | pe |  |  | 4096 |
 | `toys/Driftwood/pe/debug.bin` | pe |  |  | 40696 |
 | `toys/Driftwood/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Driftwood/scripts/STIC_D1.scp` (same bytes as `common/scripts/BONE.scp`) | scripts | SCP/STIC_D1/1033 |  | 204 |
+| `toys/Driftwood/scripts/STIC_D1.json` (same bytes as `common/scripts/BONE.json`) | scripts | SCP/STIC_D1/1033 |  | 414 |
 | `toys/Driftwood/sounds.json` | sounds |  |  | 1419 |
 | `toys/Driftwood/sounds/FOWOODDROP1.wav` | sounds | WAV/FOWOODDROP1/1033 | fowooddrop1 | 6716 |
 | `toys/Driftwood/sounds/FOWOODDROP2.wav` | sounds | WAV/FOWOODDROP2/1033 | fowooddrop2 | 6204 |
@@ -4900,9 +4900,9 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Driftwood/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 104 |
 | `toys/Driftwood/text/BEVENT_STIC_D1.txt` | text | TXT/BEVENT_STIC_D1/1033 |  | 42 |
 | `toys/Driftwood/text/SOUNDS_STIC_D1.txt` | text | TXT/SOUNDS_STIC_D1/1033 |  | 186 |
-| `toys/Easter Basket/filmstrips/EBASKET_X1.flh` | filmstrips | FLH/EBASKET_X1/1033 | Easter Basket | 1052 |
+| `toys/Easter Basket/filmstrips/EBASKET_X1.json` | filmstrips | FLH/EBASKET_X1/1033 | Easter Basket | 2925 |
 | `toys/Easter Basket/filmstrips/EBASKET_X1.jxl` | filmstrips | FLM/EBASKET_X1/1033 | Easter Basket | 208775 |
-| `toys/Easter Basket/filmstrips/EBASKET_X1_AWAY.flh` | filmstrips | FLH/EBASKET_X1_AWAY/1033 |  | 212 |
+| `toys/Easter Basket/filmstrips/EBASKET_X1_AWAY.json` | filmstrips | FLH/EBASKET_X1_AWAY/1033 |  | 632 |
 | `toys/Easter Basket/filmstrips/EBASKET_X1_AWAY.jxl` | filmstrips | FLM/EBASKET_X1_AWAY/1033 |  | 3787 |
 | `toys/Easter Basket/load info.json` | load info | 10/1003/1033 |  | 118 |
 | `toys/Easter Basket/pe/.data.bin` | pe |  |  | 4096 |
@@ -4913,25 +4913,25 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Easter Basket/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 115 |
 | `toys/Easter Basket/text/BEVENT_EBASKET_X1.txt` | text | TXT/BEVENT_EBASKET_X1/1033 |  | 100 |
 | `toys/Easter Basket/text/SOUNDS_EBASKET_X1.txt` | text | TXT/SOUNDS_EBASKET_X1/1033 |  | 59 |
-| `toys/Easter Egg/filmstrips/EEGG_X1.flh` | filmstrips | FLH/EEGG_X1/1033 |  | 1052 |
+| `toys/Easter Egg/filmstrips/EEGG_X1.json` | filmstrips | FLH/EEGG_X1/1033 |  | 2906 |
 | `toys/Easter Egg/filmstrips/EEGG_X1.jxl` | filmstrips | FLM/EEGG_X1/1033 |  | 23969 |
-| `toys/Easter Egg/filmstrips/EEGG_X10.flh` | filmstrips | FLH/EEGG_X10/1033 |  | 1052 |
+| `toys/Easter Egg/filmstrips/EEGG_X10.json` | filmstrips | FLH/EEGG_X10/1033 |  | 2906 |
 | `toys/Easter Egg/filmstrips/EEGG_X10.jxl` | filmstrips | FLM/EEGG_X10/1033 |  | 23106 |
-| `toys/Easter Egg/filmstrips/EEGG_X2.flh` | filmstrips | FLH/EEGG_X2/1033 |  | 1052 |
+| `toys/Easter Egg/filmstrips/EEGG_X2.json` | filmstrips | FLH/EEGG_X2/1033 |  | 2906 |
 | `toys/Easter Egg/filmstrips/EEGG_X2.jxl` | filmstrips | FLM/EEGG_X2/1033 |  | 23172 |
-| `toys/Easter Egg/filmstrips/EEGG_X3.flh` | filmstrips | FLH/EEGG_X3/1033 |  | 1052 |
+| `toys/Easter Egg/filmstrips/EEGG_X3.json` | filmstrips | FLH/EEGG_X3/1033 |  | 2905 |
 | `toys/Easter Egg/filmstrips/EEGG_X3.jxl` | filmstrips | FLM/EEGG_X3/1033 |  | 23572 |
-| `toys/Easter Egg/filmstrips/EEGG_X4.flh` | filmstrips | FLH/EEGG_X4/1033 |  | 1052 |
+| `toys/Easter Egg/filmstrips/EEGG_X4.json` | filmstrips | FLH/EEGG_X4/1033 |  | 2906 |
 | `toys/Easter Egg/filmstrips/EEGG_X4.jxl` | filmstrips | FLM/EEGG_X4/1033 |  | 20506 |
-| `toys/Easter Egg/filmstrips/EEGG_X5.flh` | filmstrips | FLH/EEGG_X5/1033 |  | 1052 |
+| `toys/Easter Egg/filmstrips/EEGG_X5.json` | filmstrips | FLH/EEGG_X5/1033 |  | 2905 |
 | `toys/Easter Egg/filmstrips/EEGG_X5.jxl` | filmstrips | FLM/EEGG_X5/1033 |  | 22648 |
-| `toys/Easter Egg/filmstrips/EEGG_X6.flh` | filmstrips | FLH/EEGG_X6/1033 |  | 1052 |
+| `toys/Easter Egg/filmstrips/EEGG_X6.json` | filmstrips | FLH/EEGG_X6/1033 |  | 2906 |
 | `toys/Easter Egg/filmstrips/EEGG_X6.jxl` | filmstrips | FLM/EEGG_X6/1033 |  | 21815 |
-| `toys/Easter Egg/filmstrips/EEGG_X7.flh` | filmstrips | FLH/EEGG_X7/1033 |  | 1052 |
+| `toys/Easter Egg/filmstrips/EEGG_X7.json` | filmstrips | FLH/EEGG_X7/1033 |  | 2906 |
 | `toys/Easter Egg/filmstrips/EEGG_X7.jxl` | filmstrips | FLM/EEGG_X7/1033 |  | 21411 |
-| `toys/Easter Egg/filmstrips/EEGG_X8.flh` | filmstrips | FLH/EEGG_X8/1033 |  | 1052 |
+| `toys/Easter Egg/filmstrips/EEGG_X8.json` | filmstrips | FLH/EEGG_X8/1033 |  | 2905 |
 | `toys/Easter Egg/filmstrips/EEGG_X8.jxl` | filmstrips | FLM/EEGG_X8/1033 |  | 23501 |
-| `toys/Easter Egg/filmstrips/EEGG_X9.flh` | filmstrips | FLH/EEGG_X9/1033 |  | 1052 |
+| `toys/Easter Egg/filmstrips/EEGG_X9.json` | filmstrips | FLH/EEGG_X9/1033 |  | 2905 |
 | `toys/Easter Egg/filmstrips/EEGG_X9.jxl` | filmstrips | FLM/EEGG_X9/1033 |  | 21124 |
 | `toys/Easter Egg/load info.json` | load info | 10/1003/1033 |  | 118 |
 | `toys/Easter Egg/pe/.data.bin` | pe |  |  | 4096 |
@@ -4982,13 +4982,13 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Enchanted Box/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 112 |
 | `toys/Enchanted Box/text/BEVENT_EBOX_A1.txt` | text | TXT/BEVENT_EBOX_A1/1033 |  | 42 |
 | `toys/Enchanted Box/text/SOUNDS_EBOX_A1.txt` | text | TXT/SOUNDS_EBOX_A1/1033 |  | 161 |
-| `toys/Exotic Seeds I/filmstrips/FLOWER_E1.flh` | filmstrips | FLH/FLOWER_E1/1033 | Exotic Flower I | 4492 |
+| `toys/Exotic Seeds I/filmstrips/FLOWER_E1.json` | filmstrips | FLH/FLOWER_E1/1033 | Exotic Flower I | 12086 |
 | `toys/Exotic Seeds I/filmstrips/FLOWER_E1.jxl` | filmstrips | FLM/FLOWER_E1/1033 | Exotic Flower I | 82429 |
-| `toys/Exotic Seeds I/filmstrips/FLOWER_E1_AWAY.flh` | filmstrips | FLH/FLOWER_E1_AWAY/1033 |  | 212 |
+| `toys/Exotic Seeds I/filmstrips/FLOWER_E1_AWAY.json` | filmstrips | FLH/FLOWER_E1_AWAY/1033 |  | 628 |
 | `toys/Exotic Seeds I/filmstrips/FLOWER_E1_AWAY.jxl` | filmstrips | FLM/FLOWER_E1_AWAY/1033 |  | 1490 |
-| `toys/Exotic Seeds I/filmstrips/FLOWERBOX_E1.flh` | filmstrips | FLH/FLOWERBOX_E1/1033 | Exotic Seeds I | 1092 |
+| `toys/Exotic Seeds I/filmstrips/FLOWERBOX_E1.json` | filmstrips | FLH/FLOWERBOX_E1/1033 | Exotic Seeds I | 2954 |
 | `toys/Exotic Seeds I/filmstrips/FLOWERBOX_E1.jxl` | filmstrips | FLM/FLOWERBOX_E1/1033 | Exotic Seeds I | 70304 |
-| `toys/Exotic Seeds I/filmstrips/FLOWERBOX_E1_AWAY.flh` | filmstrips | FLH/FLOWERBOX_E1_AWAY/1033 |  | 212 |
+| `toys/Exotic Seeds I/filmstrips/FLOWERBOX_E1_AWAY.json` | filmstrips | FLH/FLOWERBOX_E1_AWAY/1033 |  | 629 |
 | `toys/Exotic Seeds I/filmstrips/FLOWERBOX_E1_AWAY.jxl` | filmstrips | FLM/FLOWERBOX_E1_AWAY/1033 |  | 3441 |
 | `toys/Exotic Seeds I/load info.json` | load info | 10/1003/1033 |  | 220 |
 | `toys/Exotic Seeds I/pe/.data.bin` | pe |  |  | 4096 |
@@ -5007,13 +5007,13 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Exotic Seeds I/text/BEVENT_FLOWER_E1.txt` | text | TXT/BEVENT_FLOWER_E1/1033 |  | 72 |
 | `toys/Exotic Seeds I/text/BEVENT_FLOWERBOX_E1.txt` | text | TXT/BEVENT_FLOWERBOX_E1/1033 |  | 96 |
 | `toys/Exotic Seeds I/text/SOUNDS_FLOWERBOX_E1.txt` | text | TXT/SOUNDS_FLOWERBOX_E1/1033 |  | 163 |
-| `toys/Exotic Seeds II/filmstrips/FLOWER_E2.flh` | filmstrips | FLH/FLOWER_E2/1033 | Exotic Flower II | 4452 |
+| `toys/Exotic Seeds II/filmstrips/FLOWER_E2.json` | filmstrips | FLH/FLOWER_E2/1033 | Exotic Flower II | 11958 |
 | `toys/Exotic Seeds II/filmstrips/FLOWER_E2.jxl` | filmstrips | FLM/FLOWER_E2/1033 | Exotic Flower II | 85774 |
-| `toys/Exotic Seeds II/filmstrips/FLOWER_E2_AWAY.flh` | filmstrips | FLH/FLOWER_E2_AWAY/1033 |  | 212 |
+| `toys/Exotic Seeds II/filmstrips/FLOWER_E2_AWAY.json` | filmstrips | FLH/FLOWER_E2_AWAY/1033 |  | 624 |
 | `toys/Exotic Seeds II/filmstrips/FLOWER_E2_AWAY.jxl` | filmstrips | FLM/FLOWER_E2_AWAY/1033 |  | 1568 |
-| `toys/Exotic Seeds II/filmstrips/FLOWERBOX_E2.flh` | filmstrips | FLH/FLOWERBOX_E2/1033 | Exotic Seeds II | 1092 |
+| `toys/Exotic Seeds II/filmstrips/FLOWERBOX_E2.json` | filmstrips | FLH/FLOWERBOX_E2/1033 | Exotic Seeds II | 2953 |
 | `toys/Exotic Seeds II/filmstrips/FLOWERBOX_E2.jxl` | filmstrips | FLM/FLOWERBOX_E2/1033 | Exotic Seeds II | 66059 |
-| `toys/Exotic Seeds II/filmstrips/FLOWERBOX_E2_AWAY.flh` | filmstrips | FLH/FLOWERBOX_E2_AWAY/1033 |  | 212 |
+| `toys/Exotic Seeds II/filmstrips/FLOWERBOX_E2_AWAY.json` | filmstrips | FLH/FLOWERBOX_E2_AWAY/1033 |  | 629 |
 | `toys/Exotic Seeds II/filmstrips/FLOWERBOX_E2_AWAY.jxl` | filmstrips | FLM/FLOWERBOX_E2_AWAY/1033 |  | 4413 |
 | `toys/Exotic Seeds II/load info.json` | load info | 10/1003/1033 |  | 222 |
 | `toys/Exotic Seeds II/pe/.data.bin` | pe |  |  | 4096 |
@@ -5032,9 +5032,9 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Exotic Seeds II/text/BEVENT_FLOWER_E2.txt` | text | TXT/BEVENT_FLOWER_E2/1033 |  | 67 |
 | `toys/Exotic Seeds II/text/BEVENT_FLOWERBOX_E2.txt` (same bytes as `toys/Exotic Seeds I/text/BEVENT_FLOWERBOX_E1.txt`) | text | TXT/BEVENT_FLOWERBOX_E2/1033 |  | 96 |
 | `toys/Exotic Seeds II/text/SOUNDS_FLOWERBOX_E2.txt` | text | TXT/SOUNDS_FLOWERBOX_E2/1033 |  | 163 |
-| `toys/Feeder/filmstrips/FEEDER_X1.flh` | filmstrips | FLH/FEEDER_X1/1033 | Feeder | 3332 |
+| `toys/Feeder/filmstrips/FEEDER_X1.json` | filmstrips | FLH/FEEDER_X1/1033 | Feeder | 9169 |
 | `toys/Feeder/filmstrips/FEEDER_X1.jxl` | filmstrips | FLM/FEEDER_X1/1033 | Feeder | 472326 |
-| `toys/Feeder/filmstrips/FEEDER_X1_AWAY.flh` | filmstrips | FLH/FEEDER_X1_AWAY/1033 |  | 212 |
+| `toys/Feeder/filmstrips/FEEDER_X1_AWAY.json` | filmstrips | FLH/FEEDER_X1_AWAY/1033 |  | 632 |
 | `toys/Feeder/filmstrips/FEEDER_X1_AWAY.jxl` | filmstrips | FLM/FEEDER_X1_AWAY/1033 |  | 2986 |
 | `toys/Feeder/load info.json` | load info | 10/1003/1033 |  | 110 |
 | `toys/Feeder/pe/.data.bin` | pe |  |  | 4096 |
@@ -5061,7 +5061,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Fish Bone/pe/.text.bin` | pe |  |  | 4096 |
 | `toys/Fish Bone/pe/debug.bin` | pe |  |  | 40104 |
 | `toys/Fish Bone/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Fish Bone/scripts/BONE_F1.scp` (same bytes as `common/scripts/BONE.scp`) | scripts | SCP/BONE_F1/1033 |  | 204 |
+| `toys/Fish Bone/scripts/BONE_F1.json` (same bytes as `common/scripts/BONE.json`) | scripts | SCP/BONE_F1/1033 |  | 414 |
 | `toys/Fish Bone/sprites/BONE_F1_AWAY.spr` | sprites | SPR/BONE_F1_AWAY/1033 |  | 2737 |
 | `toys/Fish Bone/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 104 |
 | `toys/Fish Bone/text/BEVENT_BONE_F1.txt` | text | TXT/BEVENT_BONE_F1/1033 |  | 42 |
@@ -5562,9 +5562,9 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Medicine Bottle/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 116 |
 | `toys/Medicine Bottle/text/BEVENT_BOTL_M1.txt` | text | TXT/BEVENT_BOTL_M1/1033 |  | 42 |
 | `toys/Medicine Bottle/text/SOUNDS_BOTL_M1.txt` | text | TXT/SOUNDS_BOTL_M1/1033 |  | 80 |
-| `toys/Menorah/filmstrips/HNKA_M1.flh` | filmstrips | FLH/HNKA_M1/1033 | Menorah | 1052 |
+| `toys/Menorah/filmstrips/HNKA_M1.json` | filmstrips | FLH/HNKA_M1/1033 | Menorah | 2856 |
 | `toys/Menorah/filmstrips/HNKA_M1.jxl` | filmstrips | FLM/HNKA_M1/1033 | Menorah | 61789 |
-| `toys/Menorah/filmstrips/HNKA_M1_AWAY.flh` | filmstrips | FLH/HNKA_M1_AWAY/1033 |  | 212 |
+| `toys/Menorah/filmstrips/HNKA_M1_AWAY.json` | filmstrips | FLH/HNKA_M1_AWAY/1033 |  | 627 |
 | `toys/Menorah/filmstrips/HNKA_M1_AWAY.jxl` | filmstrips | FLM/HNKA_M1_AWAY/1033 |  | 4159 |
 | `toys/Menorah/load info.json` | load info | 10/1003/1033 |  | 109 |
 | `toys/Menorah/pe/.data.bin` | pe |  |  | 512 |
@@ -5623,8 +5623,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Music Box/pe/.text.bin` | pe |  |  | 20480 |
 | `toys/Music Box/pe/debug.bin` | pe |  |  | 58160 |
 | `toys/Music Box/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Music Box/scripts/_CAT_MBOX_H1.scp` | scripts | SCP/_CAT_MBOX_H1/1033 |  | 5860 |
-| `toys/Music Box/scripts/_DOG_MBOX_H1.scp` | scripts | SCP/_DOG_MBOX_H1/1033 |  | 6044 |
+| `toys/Music Box/scripts/_CAT_MBOX_H1.json` | scripts | SCP/_CAT_MBOX_H1/1033 |  | 12066 |
+| `toys/Music Box/scripts/_DOG_MBOX_H1.json` | scripts | SCP/_DOG_MBOX_H1/1033 |  | 13031 |
 | `toys/Music Box/sounds.json` | sounds |  |  | 315 |
 | `toys/Music Box/sounds/LID1.wav` | sounds | WAV/LID1/1033 | lid1 | 2800 |
 | `toys/Music Box/sounds/LID2.wav` | sounds | WAV/LID2/1033 | lid2 | 3236 |
@@ -5694,8 +5694,8 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Parrot Plush/pe/.text.bin` | pe |  |  | 12288 |
 | `toys/Parrot Plush/pe/debug.bin` | pe |  |  | 53103 |
 | `toys/Parrot Plush/pe/headers.bin` | pe |  |  | 4096 |
-| `toys/Parrot Plush/scripts/_CAT_CHEW_P1.scp` | scripts | SCP/_CAT_CHEW_P1/1033 |  | 668 |
-| `toys/Parrot Plush/scripts/_DOG_CHEW_P1.scp` | scripts | SCP/_DOG_CHEW_P1/1033 |  | 668 |
+| `toys/Parrot Plush/scripts/_CAT_CHEW_P1.json` | scripts | SCP/_CAT_CHEW_P1/1033 |  | 1338 |
+| `toys/Parrot Plush/scripts/_DOG_CHEW_P1.json` | scripts | SCP/_DOG_CHEW_P1/1033 |  | 1336 |
 | `toys/Parrot Plush/sounds.json` | sounds |  |  | 1041 |
 | `toys/Parrot Plush/sounds/PARROT01.flac` | sounds | WAV/PARROT01/1033 | parrot01 | 10350 |
 | `toys/Parrot Plush/sounds/PARROT02.flac` | sounds | WAV/PARROT02/1033 | parrot02 | 13671 |
@@ -6054,9 +6054,9 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Red Toy Car/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 108 |
 | `toys/Red Toy Car/text/BEVENT_AUTO_R1.txt` | text | TXT/BEVENT_AUTO_R1/1033 |  | 42 |
 | `toys/Red Toy Car/text/SOUNDS_AUTO_R1.txt` | text | TXT/SOUNDS_AUTO_R1/1033 |  | 576 |
-| `toys/Roach Motel/filmstrips/BUGS_X1.flh` | filmstrips | FLH/BUGS_X1/1033 | Roach Motel | 892 |
+| `toys/Roach Motel/filmstrips/BUGS_X1.json` | filmstrips | FLH/BUGS_X1/1033 | Roach Motel | 2448 |
 | `toys/Roach Motel/filmstrips/BUGS_X1.jxl` | filmstrips | FLM/BUGS_X1/1033 | Roach Motel | 12837 |
-| `toys/Roach Motel/filmstrips/BUGS_X1_AWAY.flh` | filmstrips | FLH/BUGS_X1_AWAY/1033 |  | 212 |
+| `toys/Roach Motel/filmstrips/BUGS_X1_AWAY.json` | filmstrips | FLH/BUGS_X1_AWAY/1033 |  | 623 |
 | `toys/Roach Motel/filmstrips/BUGS_X1_AWAY.jxl` | filmstrips | FLM/BUGS_X1_AWAY/1033 |  | 2126 |
 | `toys/Roach Motel/load info.json` | load info | 10/1003/1033 |  | 113 |
 | `toys/Roach Motel/pe/.data.bin` | pe |  |  | 1536 |
@@ -6247,9 +6247,9 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Silver Hoop/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 108 |
 | `toys/Silver Hoop/text/BEVENT_HOOP_S1.txt` | text | TXT/BEVENT_HOOP_S1/1033 |  | 42 |
 | `toys/Silver Hoop/text/SOUNDS_HOOP_S1.txt` | text | TXT/SOUNDS_HOOP_S1/1033 |  | 64 |
-| `toys/Skateboard/filmstrips/SKATEBOARD_X1.flh` | filmstrips | FLH/SKATEBOARD_X1/1033 | Skateboard | 2012 |
+| `toys/Skateboard/filmstrips/SKATEBOARD_X1.json` | filmstrips | FLH/SKATEBOARD_X1/1033 | Skateboard | 5470 |
 | `toys/Skateboard/filmstrips/SKATEBOARD_X1.jxl` | filmstrips | FLM/SKATEBOARD_X1/1033 | Skateboard | 270414 |
-| `toys/Skateboard/filmstrips/SKATEBOARD_X1_AWAY.flh` | filmstrips | FLH/SKATEBOARD_X1_AWAY/1033 |  | 212 |
+| `toys/Skateboard/filmstrips/SKATEBOARD_X1_AWAY.json` | filmstrips | FLH/SKATEBOARD_X1_AWAY/1033 |  | 630 |
 | `toys/Skateboard/filmstrips/SKATEBOARD_X1_AWAY.jxl` | filmstrips | FLM/SKATEBOARD_X1_AWAY/1033 |  | 3362 |
 | `toys/Skateboard/load info.json` | load info | 10/1003/1033 |  | 118 |
 | `toys/Skateboard/pe/.data.bin` | pe |  |  | 4096 |
@@ -6302,21 +6302,21 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Snake Basket/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 110 |
 | `toys/Snake Basket/text/BEVENT_SNKB_X1.txt` | text | TXT/BEVENT_SNKB_X1/1033 |  | 42 |
 | `toys/Snake Basket/text/SOUNDS_SNKB_X1.txt` | text | TXT/SOUNDS_SNKB_X1/1033 |  | 50 |
-| `toys/Snow Globe/filmstrips/SNOW_GLOBE_X1.flh` | filmstrips | FLH/SNOW_GLOBE_X1/1033 | Snow Globe | 5372 |
+| `toys/Snow Globe/filmstrips/SNOW_GLOBE_X1.json` | filmstrips | FLH/SNOW_GLOBE_X1/1033 | Snow Globe | 14593 |
 | `toys/Snow Globe/filmstrips/SNOW_GLOBE_X1.jxl` | filmstrips | FLM/SNOW_GLOBE_X1/1033 | Snow Globe | 296346 |
-| `toys/Snow Globe/filmstrips/SNOW_GLOBE_X1_AWAY.flh` | filmstrips | FLH/SNOW_GLOBE_X1_AWAY/1033 |  | 212 |
+| `toys/Snow Globe/filmstrips/SNOW_GLOBE_X1_AWAY.json` | filmstrips | FLH/SNOW_GLOBE_X1_AWAY/1033 |  | 631 |
 | `toys/Snow Globe/filmstrips/SNOW_GLOBE_X1_AWAY.jxl` | filmstrips | FLM/SNOW_GLOBE_X1_AWAY/1033 |  | 3022 |
-| `toys/Snow Globe/filmstrips/SNOWFLAKE_X1.flh` | filmstrips | FLH/SNOWFLAKE_X1/1033 |  | 2732 |
+| `toys/Snow Globe/filmstrips/SNOWFLAKE_X1.json` | filmstrips | FLH/SNOWFLAKE_X1/1033 |  | 7311 |
 | `toys/Snow Globe/filmstrips/SNOWFLAKE_X1.jxl` | filmstrips | FLM/SNOWFLAKE_X1/1033 |  | 2321 |
-| `toys/Snow Globe/filmstrips/SNOWFLAKE_X2.flh` | filmstrips | FLH/SNOWFLAKE_X2/1033 |  | 2692 |
+| `toys/Snow Globe/filmstrips/SNOWFLAKE_X2.json` | filmstrips | FLH/SNOWFLAKE_X2/1033 |  | 7201 |
 | `toys/Snow Globe/filmstrips/SNOWFLAKE_X2.jxl` | filmstrips | FLM/SNOWFLAKE_X2/1033 |  | 1598 |
-| `toys/Snow Globe/filmstrips/SNOWFLAKE_X3.flh` | filmstrips | FLH/SNOWFLAKE_X3/1033 |  | 2692 |
+| `toys/Snow Globe/filmstrips/SNOWFLAKE_X3.json` | filmstrips | FLH/SNOWFLAKE_X3/1033 |  | 7200 |
 | `toys/Snow Globe/filmstrips/SNOWFLAKE_X3.jxl` | filmstrips | FLM/SNOWFLAKE_X3/1033 |  | 2241 |
-| `toys/Snow Globe/filmstrips/SNOWFLAKE_X4.flh` | filmstrips | FLH/SNOWFLAKE_X4/1033 |  | 2692 |
+| `toys/Snow Globe/filmstrips/SNOWFLAKE_X4.json` | filmstrips | FLH/SNOWFLAKE_X4/1033 |  | 7199 |
 | `toys/Snow Globe/filmstrips/SNOWFLAKE_X4.jxl` | filmstrips | FLM/SNOWFLAKE_X4/1033 |  | 1570 |
-| `toys/Snow Globe/filmstrips/SNOWFLAKE_X5.flh` | filmstrips | FLH/SNOWFLAKE_X5/1033 |  | 2612 |
+| `toys/Snow Globe/filmstrips/SNOWFLAKE_X5.json` | filmstrips | FLH/SNOWFLAKE_X5/1033 |  | 6976 |
 | `toys/Snow Globe/filmstrips/SNOWFLAKE_X5.jxl` | filmstrips | FLM/SNOWFLAKE_X5/1033 |  | 964 |
-| `toys/Snow Globe/filmstrips/SNOWFLAKE_X6.flh` | filmstrips | FLH/SNOWFLAKE_X6/1033 |  | 2652 |
+| `toys/Snow Globe/filmstrips/SNOWFLAKE_X6.json` | filmstrips | FLH/SNOWFLAKE_X6/1033 |  | 7090 |
 | `toys/Snow Globe/filmstrips/SNOWFLAKE_X6.jxl` | filmstrips | FLM/SNOWFLAKE_X6/1033 |  | 1138 |
 | `toys/Snow Globe/load info.json` | load info | 10/1003/1033 |  | 118 |
 | `toys/Snow Globe/pe/.data.bin` | pe |  |  | 4096 |
@@ -6481,13 +6481,13 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Striped Mug/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 108 |
 | `toys/Striped Mug/text/BEVENT_HOTC_S2.txt` | text | TXT/BEVENT_HOTC_S2/1033 |  | 42 |
 | `toys/Striped Mug/text/SOUNDS_HOTC_S2.txt` | text | TXT/SOUNDS_HOTC_S2/1033 |  | 82 |
-| `toys/Sunflower Seeds/filmstrips/SBOX_S1.flh` | filmstrips | FLH/SBOX_S1/1033 | Sunflower Seeds | 492 |
+| `toys/Sunflower Seeds/filmstrips/SBOX_S1.json` | filmstrips | FLH/SBOX_S1/1033 | Sunflower Seeds | 1384 |
 | `toys/Sunflower Seeds/filmstrips/SBOX_S1.jxl` | filmstrips | FLM/SBOX_S1/1033 | Sunflower Seeds | 12986 |
-| `toys/Sunflower Seeds/filmstrips/SBOX_S1_AWAY.flh` | filmstrips | FLH/SBOX_S1_AWAY/1033 |  | 212 |
+| `toys/Sunflower Seeds/filmstrips/SBOX_S1_AWAY.json` | filmstrips | FLH/SBOX_S1_AWAY/1033 |  | 630 |
 | `toys/Sunflower Seeds/filmstrips/SBOX_S1_AWAY.jxl` | filmstrips | FLM/SBOX_S1_AWAY/1033 |  | 5358 |
-| `toys/Sunflower Seeds/filmstrips/SEED_S1.flh` | filmstrips | FLH/SEED_S1/1033 | Sunflower | 8812 |
+| `toys/Sunflower Seeds/filmstrips/SEED_S1.json` | filmstrips | FLH/SEED_S1/1033 | Sunflower | 23844 |
 | `toys/Sunflower Seeds/filmstrips/SEED_S1.jxl` | filmstrips | FLM/SEED_S1/1033 | Sunflower | 81554 |
-| `toys/Sunflower Seeds/filmstrips/SEED_S1_AWAY.flh` | filmstrips | FLH/SEED_S1_AWAY/1033 |  | 212 |
+| `toys/Sunflower Seeds/filmstrips/SEED_S1_AWAY.json` | filmstrips | FLH/SEED_S1_AWAY/1033 |  | 626 |
 | `toys/Sunflower Seeds/filmstrips/SEED_S1_AWAY.jxl` | filmstrips | FLM/SEED_S1_AWAY/1033 |  | 1519 |
 | `toys/Sunflower Seeds/load info.json` | load info | 10/1003/1033 |  | 208 |
 | `toys/Sunflower Seeds/pe/.data.bin` | pe |  |  | 1024 |
@@ -6685,9 +6685,9 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `toys/Unicorn/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 100 |
 | `toys/Unicorn/text/BEVENT_CHEW_U1.txt` | text | TXT/BEVENT_CHEW_U1/1033 |  | 42 |
 | `toys/Unicorn/text/SOUNDS_CHEW_U1.txt` | text | TXT/SOUNDS_CHEW_U1/1033 |  | 122 |
-| `toys/Vacuum/filmstrips/VACUUM_X1.flh` | filmstrips | FLH/VACUUM_X1/1033 | Vacuum | 1652 |
+| `toys/Vacuum/filmstrips/VACUUM_X1.json` | filmstrips | FLH/VACUUM_X1/1033 | Vacuum | 4545 |
 | `toys/Vacuum/filmstrips/VACUUM_X1.jxl` | filmstrips | FLM/VACUUM_X1/1033 | Vacuum | 110216 |
-| `toys/Vacuum/filmstrips/VACUUM_X1_AWAY.flh` | filmstrips | FLH/VACUUM_X1_AWAY/1033 |  | 212 |
+| `toys/Vacuum/filmstrips/VACUUM_X1_AWAY.json` | filmstrips | FLH/VACUUM_X1_AWAY/1033 |  | 631 |
 | `toys/Vacuum/filmstrips/VACUUM_X1_AWAY.jxl` | filmstrips | FLM/VACUUM_X1_AWAY/1033 |  | 1409 |
 | `toys/Vacuum/load info.json` | load info | 10/1003/1033 |  | 110 |
 | `toys/Vacuum/pe/.data.bin` | pe |  |  | 4096 |
@@ -7242,9 +7242,9 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Bunny Pants/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 116 |
 | `clothes/Bunny Pants/text/BEVENT_CLOT_PANTSBUNNY.txt` | text | TXT/BEVENT_CLOT_PANTSBUNNY/1033 |  | 42 |
 | `clothes/Bunny Pants/text/SOUNDS_CLOT_PANTSBUNNY.txt` | text | TXT/SOUNDS_CLOT_PANTSBUNNY/1033 |  | 69 |
-| `clothes/Bunny Sweater/filmstrips/CLOT_SWEATERBUNNY.flh` | filmstrips | FLH/CLOT_SWEATERBUNNY/1033 | Bunny Sweater | 852 |
+| `clothes/Bunny Sweater/filmstrips/CLOT_SWEATERBUNNY.json` | filmstrips | FLH/CLOT_SWEATERBUNNY/1033 | Bunny Sweater | 2343 |
 | `clothes/Bunny Sweater/filmstrips/CLOT_SWEATERBUNNY.jxl` | filmstrips | FLM/CLOT_SWEATERBUNNY/1033 | Bunny Sweater | 18262 |
-| `clothes/Bunny Sweater/filmstrips/CLOT_SWEATERBUNNY_AWAY.flh` | filmstrips | FLH/CLOT_SWEATERBUNNY_AWAY/1033 |  | 212 |
+| `clothes/Bunny Sweater/filmstrips/CLOT_SWEATERBUNNY_AWAY.json` | filmstrips | FLH/CLOT_SWEATERBUNNY_AWAY/1033 |  | 626 |
 | `clothes/Bunny Sweater/filmstrips/CLOT_SWEATERBUNNY_AWAY.jxl` | filmstrips | FLM/CLOT_SWEATERBUNNY_AWAY/1033 |  | 1930 |
 | `clothes/Bunny Sweater/lnz/CLOT_SWEATERBUNNY.clz` | lnz | CLZ/CLOT_SWEATERBUNNY/1033 |  | 2836 |
 | `clothes/Bunny Sweater/load info.json` | load info | 10/1003/1033 |  | 125 |
@@ -7629,9 +7629,9 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Desert Camouflage Sock/text/BEVENT_CLOT_SOXCAMOD.txt` | text | TXT/BEVENT_CLOT_SOXCAMOD/1033 |  | 42 |
 | `clothes/Desert Camouflage Sock/text/SOUNDS_CLOT_SOXCAMOD.txt` | text | TXT/SOUNDS_CLOT_SOXCAMOD/1033 |  | 67 |
 | `clothes/Desert Camouflage Sweater/bitmaps/CAMOD.jxl` (same bytes as `clothes/Desert Camouflage Cap/bitmaps/CAMOD.jxl`) | bitmaps | BMP/CAMOD/1033 |  | 211 |
-| `clothes/Desert Camouflage Sweater/filmstrips/CLOT_SWEATERCAMOD.flh` | filmstrips | FLH/CLOT_SWEATERCAMOD/1033 | Desert Camouflage Sweater | 852 |
+| `clothes/Desert Camouflage Sweater/filmstrips/CLOT_SWEATERCAMOD.json` | filmstrips | FLH/CLOT_SWEATERCAMOD/1033 | Desert Camouflage Sweater | 2345 |
 | `clothes/Desert Camouflage Sweater/filmstrips/CLOT_SWEATERCAMOD.jxl` | filmstrips | FLM/CLOT_SWEATERCAMOD/1033 | Desert Camouflage Sweater | 24051 |
-| `clothes/Desert Camouflage Sweater/filmstrips/CLOT_SWEATERCAMOD_AWAY.flh` | filmstrips | FLH/CLOT_SWEATERCAMOD_AWAY/1033 |  | 212 |
+| `clothes/Desert Camouflage Sweater/filmstrips/CLOT_SWEATERCAMOD_AWAY.json` | filmstrips | FLH/CLOT_SWEATERCAMOD_AWAY/1033 |  | 627 |
 | `clothes/Desert Camouflage Sweater/filmstrips/CLOT_SWEATERCAMOD_AWAY.jxl` | filmstrips | FLM/CLOT_SWEATERCAMOD_AWAY/1033 |  | 3536 |
 | `clothes/Desert Camouflage Sweater/lnz/CLOT_SWEATERCAMOD.clz` | lnz | CLZ/CLOT_SWEATERCAMOD/1033 |  | 1850 |
 | `clothes/Desert Camouflage Sweater/load info.json` | load info | 10/1003/1033 |  | 137 |
@@ -7790,7 +7790,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Elephant Sweater/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 131 |
 | `clothes/Elephant Sweater/text/BEVENT_CLOT_SWEATERELEPHANT.txt` | text | TXT/BEVENT_CLOT_SWEATERELEPHANT/1033 |  | 42 |
 | `clothes/Elephant Sweater/text/SOUNDS_CLOT_SWEATERELEPHANT.txt` | text | TXT/SOUNDS_CLOT_SWEATERELEPHANT/1033 |  | 69 |
-| `clothes/Elf Hat/filmstrips/CLOT_HAT_ELF_AWAY.flh` | filmstrips | FLH/CLOT_HAT_ELF_AWAY/1033 |  | 212 |
+| `clothes/Elf Hat/filmstrips/CLOT_HAT_ELF_AWAY.json` | filmstrips | FLH/CLOT_HAT_ELF_AWAY/1033 |  | 632 |
 | `clothes/Elf Hat/filmstrips/CLOT_HAT_ELF_AWAY.jxl` | filmstrips | FLM/CLOT_HAT_ELF_AWAY/1033 |  | 2051 |
 | `clothes/Elf Hat/lnz/CLOT_HAT_ELF.clz` | lnz | CLZ/CLOT_HAT_ELF/1033 |  | 4409 |
 | `clothes/Elf Hat/load info.json` | load info | 10/1003/1033 |  | 114 |
@@ -7802,9 +7802,9 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Elf Hat/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 105 |
 | `clothes/Elf Hat/text/BEVENT_CLOT_HAT_ELF.txt` | text | TXT/BEVENT_CLOT_HAT_ELF/1033 |  | 88 |
 | `clothes/Elf Hat/text/SOUNDS_CLOT_HAT_ELF.txt` | text | TXT/SOUNDS_CLOT_HAT_ELF/1033 |  | 61 |
-| `clothes/Elf Pants/filmstrips/CLOT_PANTS_ELF.flh` | filmstrips | FLH/CLOT_PANTS_ELF/1033 | Elf Pants | 732 |
+| `clothes/Elf Pants/filmstrips/CLOT_PANTS_ELF.json` | filmstrips | FLH/CLOT_PANTS_ELF/1033 | Elf Pants | 2044 |
 | `clothes/Elf Pants/filmstrips/CLOT_PANTS_ELF.jxl` | filmstrips | FLM/CLOT_PANTS_ELF/1033 | Elf Pants | 22982 |
-| `clothes/Elf Pants/filmstrips/CLOT_PANTS_ELF_AWAY.flh` | filmstrips | FLH/CLOT_PANTS_ELF_AWAY/1033 |  | 212 |
+| `clothes/Elf Pants/filmstrips/CLOT_PANTS_ELF_AWAY.json` | filmstrips | FLH/CLOT_PANTS_ELF_AWAY/1033 |  | 632 |
 | `clothes/Elf Pants/filmstrips/CLOT_PANTS_ELF_AWAY.jxl` | filmstrips | FLM/CLOT_PANTS_ELF_AWAY/1033 |  | 2657 |
 | `clothes/Elf Pants/lnz/CLOT_PANTS_ELF.clz` | lnz | CLZ/CLOT_PANTS_ELF/1033 |  | 2052 |
 | `clothes/Elf Pants/load info.json` | load info | 10/1003/1033 |  | 118 |
@@ -7816,9 +7816,9 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Elf Pants/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 111 |
 | `clothes/Elf Pants/text/BEVENT_CLOT_PANTS_ELF.txt` | text | TXT/BEVENT_CLOT_PANTS_ELF/1033 |  | 105 |
 | `clothes/Elf Pants/text/SOUNDS_CLOT_PANTS_ELF.txt` | text | TXT/SOUNDS_CLOT_PANTS_ELF/1033 |  | 63 |
-| `clothes/Elf Sweater/filmstrips/CLOT_SWEATER_ELF.flh` | filmstrips | FLH/CLOT_SWEATER_ELF/1033 | Elf Sweater | 652 |
+| `clothes/Elf Sweater/filmstrips/CLOT_SWEATER_ELF.json` | filmstrips | FLH/CLOT_SWEATER_ELF/1033 | Elf Sweater | 1830 |
 | `clothes/Elf Sweater/filmstrips/CLOT_SWEATER_ELF.jxl` | filmstrips | FLM/CLOT_SWEATER_ELF/1033 | Elf Sweater | 12724 |
-| `clothes/Elf Sweater/filmstrips/CLOT_SWEATER_ELF_AWAY.flh` | filmstrips | FLH/CLOT_SWEATER_ELF_AWAY/1033 |  | 212 |
+| `clothes/Elf Sweater/filmstrips/CLOT_SWEATER_ELF_AWAY.json` | filmstrips | FLH/CLOT_SWEATER_ELF_AWAY/1033 |  | 632 |
 | `clothes/Elf Sweater/filmstrips/CLOT_SWEATER_ELF_AWAY.jxl` | filmstrips | FLM/CLOT_SWEATER_ELF_AWAY/1033 |  | 1918 |
 | `clothes/Elf Sweater/lnz/CLOT_SWEATER_ELF.clz` | lnz | CLZ/CLOT_SWEATER_ELF/1033 |  | 2017 |
 | `clothes/Elf Sweater/load info.json` | load info | 10/1003/1033 |  | 122 |
@@ -8308,9 +8308,9 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Jungle Camouflage Sock/text/BEVENT_CLOT_SOXCAMOJ.txt` | text | TXT/BEVENT_CLOT_SOXCAMOJ/1033 |  | 42 |
 | `clothes/Jungle Camouflage Sock/text/SOUNDS_CLOT_SOXCAMOJ.txt` | text | TXT/SOUNDS_CLOT_SOXCAMOJ/1033 |  | 67 |
 | `clothes/Jungle Camouflage Sweater/bitmaps/CAMOJ.jxl` (same bytes as `clothes/Jungle Camouflage Cap/bitmaps/CAMOJ.jxl`) | bitmaps | BMP/CAMOJ/1033 |  | 231 |
-| `clothes/Jungle Camouflage Sweater/filmstrips/CLOT_SWEATERCAMOJ.flh` (same bytes as `clothes/Desert Camouflage Sweater/filmstrips/CLOT_SWEATERCAMOD.flh`) | filmstrips | FLH/CLOT_SWEATERCAMOJ/1033 | Jungle Camouflage Sweater | 852 |
+| `clothes/Jungle Camouflage Sweater/filmstrips/CLOT_SWEATERCAMOJ.json` (same bytes as `clothes/Desert Camouflage Sweater/filmstrips/CLOT_SWEATERCAMOD.json`) | filmstrips | FLH/CLOT_SWEATERCAMOJ/1033 | Jungle Camouflage Sweater | 2345 |
 | `clothes/Jungle Camouflage Sweater/filmstrips/CLOT_SWEATERCAMOJ.jxl` | filmstrips | FLM/CLOT_SWEATERCAMOJ/1033 | Jungle Camouflage Sweater | 25722 |
-| `clothes/Jungle Camouflage Sweater/filmstrips/CLOT_SWEATERCAMOJ_AWAY.flh` (same bytes as `clothes/Desert Camouflage Sweater/filmstrips/CLOT_SWEATERCAMOD_AWAY.flh`) | filmstrips | FLH/CLOT_SWEATERCAMOJ_AWAY/1033 |  | 212 |
+| `clothes/Jungle Camouflage Sweater/filmstrips/CLOT_SWEATERCAMOJ_AWAY.json` (same bytes as `clothes/Desert Camouflage Sweater/filmstrips/CLOT_SWEATERCAMOD_AWAY.json`) | filmstrips | FLH/CLOT_SWEATERCAMOJ_AWAY/1033 |  | 627 |
 | `clothes/Jungle Camouflage Sweater/filmstrips/CLOT_SWEATERCAMOJ_AWAY.jxl` | filmstrips | FLM/CLOT_SWEATERCAMOJ_AWAY/1033 |  | 3938 |
 | `clothes/Jungle Camouflage Sweater/lnz/CLOT_SWEATERCAMOJ.clz` | lnz | CLZ/CLOT_SWEATERCAMOJ/1033 |  | 1849 |
 | `clothes/Jungle Camouflage Sweater/load info.json` | load info | 10/1003/1033 |  | 137 |
@@ -9462,7 +9462,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/White Socks/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 114 |
 | `clothes/White Socks/text/BEVENT_CLOT_SOXWHITE.txt` | text | TXT/BEVENT_CLOT_SOXWHITE/1033 |  | 42 |
 | `clothes/White Socks/text/SOUNDS_CLOT_SOXWHITE.txt` | text | TXT/SOUNDS_CLOT_SOXWHITE/1033 |  | 62 |
-| `clothes/Winter Earmuffs/filmstrips/CLOT_EARMUFFS_WINTER_AWAY.flh` | filmstrips | FLH/CLOT_EARMUFFS_WINTER_AWAY/1033 |  | 212 |
+| `clothes/Winter Earmuffs/filmstrips/CLOT_EARMUFFS_WINTER_AWAY.json` | filmstrips | FLH/CLOT_EARMUFFS_WINTER_AWAY/1033 |  | 620 |
 | `clothes/Winter Earmuffs/filmstrips/CLOT_EARMUFFS_WINTER_AWAY.jxl` | filmstrips | FLM/CLOT_EARMUFFS_WINTER_AWAY/1033 |  | 418 |
 | `clothes/Winter Earmuffs/lnz/CLOT_EARMUFFS_WINTER.clz` | lnz | CLZ/CLOT_EARMUFFS_WINTER/1033 |  | 3095 |
 | `clothes/Winter Earmuffs/load info.json` | load info | 10/1003/1033 |  | 130 |
@@ -9474,9 +9474,9 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Winter Earmuffs/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 129 |
 | `clothes/Winter Earmuffs/text/BEVENT_CLOT_EARMUFFS_WINTER.txt` | text | TXT/BEVENT_CLOT_EARMUFFS_WINTER/1033 |  | 86 |
 | `clothes/Winter Earmuffs/text/SOUNDS_CLOT_EARMUFFS_WINTER.txt` | text | TXT/SOUNDS_CLOT_EARMUFFS_WINTER/1033 |  | 69 |
-| `clothes/Winter Pants/filmstrips/CLOT_PANTS_WINTER.flh` | filmstrips | FLH/CLOT_PANTS_WINTER/1033 | Winter Pants | 732 |
+| `clothes/Winter Pants/filmstrips/CLOT_PANTS_WINTER.json` | filmstrips | FLH/CLOT_PANTS_WINTER/1033 | Winter Pants | 2044 |
 | `clothes/Winter Pants/filmstrips/CLOT_PANTS_WINTER.jxl` | filmstrips | FLM/CLOT_PANTS_WINTER/1033 | Winter Pants | 18732 |
-| `clothes/Winter Pants/filmstrips/CLOT_PANTS_WINTER_AWAY.flh` | filmstrips | FLH/CLOT_PANTS_WINTER_AWAY/1033 |  | 212 |
+| `clothes/Winter Pants/filmstrips/CLOT_PANTS_WINTER_AWAY.json` | filmstrips | FLH/CLOT_PANTS_WINTER_AWAY/1033 |  | 632 |
 | `clothes/Winter Pants/filmstrips/CLOT_PANTS_WINTER_AWAY.jxl` | filmstrips | FLM/CLOT_PANTS_WINTER_AWAY/1033 |  | 2537 |
 | `clothes/Winter Pants/lnz/CLOT_PANTS_WINTER.clz` | lnz | CLZ/CLOT_PANTS_WINTER/1033 |  | 1855 |
 | `clothes/Winter Pants/load info.json` | load info | 10/1003/1033 |  | 124 |
@@ -9488,9 +9488,9 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `clothes/Winter Pants/strings.json` | strings | 6/1/1033, 6/63/1033 |  | 120 |
 | `clothes/Winter Pants/text/BEVENT_CLOT_PANTS_WINTER.txt` | text | TXT/BEVENT_CLOT_PANTS_WINTER/1033 |  | 96 |
 | `clothes/Winter Pants/text/SOUNDS_CLOT_PANTS_WINTER.txt` | text | TXT/SOUNDS_CLOT_PANTS_WINTER/1033 |  | 66 |
-| `clothes/Winter Sweater/filmstrips/CLOT_SWEATER_WINTER.flh` | filmstrips | FLH/CLOT_SWEATER_WINTER/1033 | Winter Sweater | 652 |
+| `clothes/Winter Sweater/filmstrips/CLOT_SWEATER_WINTER.json` | filmstrips | FLH/CLOT_SWEATER_WINTER/1033 | Winter Sweater | 1830 |
 | `clothes/Winter Sweater/filmstrips/CLOT_SWEATER_WINTER.jxl` | filmstrips | FLM/CLOT_SWEATER_WINTER/1033 | Winter Sweater | 22440 |
-| `clothes/Winter Sweater/filmstrips/CLOT_SWEATER_WINTER_AWAY.flh` | filmstrips | FLH/CLOT_SWEATER_WINTER_AWAY/1033 |  | 212 |
+| `clothes/Winter Sweater/filmstrips/CLOT_SWEATER_WINTER_AWAY.json` | filmstrips | FLH/CLOT_SWEATER_WINTER_AWAY/1033 |  | 632 |
 | `clothes/Winter Sweater/filmstrips/CLOT_SWEATER_WINTER_AWAY.jxl` | filmstrips | FLM/CLOT_SWEATER_WINTER_AWAY/1033 |  | 3706 |
 | `clothes/Winter Sweater/lnz/CLOT_SWEATER_WINTER.clz` | lnz | CLZ/CLOT_SWEATER_WINTER/1033 |  | 1973 |
 | `clothes/Winter Sweater/load info.json` | load info | 10/1003/1033 |  | 128 |
@@ -9642,7 +9642,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/bunnyz/Bunny/pe/.text.bin` | pe |  |  | 12288 |
 | `breeds/bunnyz/Bunny/pe/debug.bin` | pe |  |  | 118980 |
 | `breeds/bunnyz/Bunny/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/bunnyz/Bunny/scripts/BN.scp` | scripts | SCP/BN/1033 |  | 7156 |
+| `breeds/bunnyz/Bunny/scripts/BN.json` | scripts | SCP/BN/1033 |  | 22190 |
 | `breeds/bunnyz/Bunny/sprites/ADPTICON_BNF.spr` | sprites | SPR/ADPTICON_BNF/1033 |  | 552 |
 | `breeds/bunnyz/Bunny/sprites/ADPTICON_BNM.spr` | sprites | SPR/ADPTICON_BNM/1033 |  | 552 |
 | `breeds/bunnyz/Bunny/sprites/ADPTICON_NEWBREEDF.spr` | sprites | SPR/ADPTICON_NEWBREEDF/1033 |  | 826 |
@@ -9673,7 +9673,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Alley Cat/pe/.text.bin` | pe |  |  | 8192 |
 | `breeds/catz/Alley Cat/pe/debug.bin` | pe |  |  | 114140 |
 | `breeds/catz/Alley Cat/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/catz/Alley Cat/scripts/AC.scp` | scripts | SCP/AC/1033 |  | 18836 |
+| `breeds/catz/Alley Cat/scripts/AC.json` | scripts | SCP/AC/1033 |  | 38845 |
 | `breeds/catz/Alley Cat/sounds.json` | sounds |  |  | 18888 |
 | `breeds/catz/Alley Cat/sounds/AC_BREED00.wav` | sounds | WAV/AC_BREED00/1033 | ac_breed00 | 13538 |
 | `breeds/catz/Alley Cat/sounds/AC_BREED01.wav` | sounds | WAV/AC_BREED01/1033 | ac_breed01 | 10092 |
@@ -9798,7 +9798,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/B+W Shorthair/pe/.text.bin` | pe |  |  | 8192 |
 | `breeds/catz/B+W Shorthair/pe/debug.bin` | pe |  |  | 113132 |
 | `breeds/catz/B+W Shorthair/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/catz/B+W Shorthair/scripts/BW.scp` | scripts | SCP/BW/1033 |  | 10064 |
+| `breeds/catz/B+W Shorthair/scripts/BW.json` | scripts | SCP/BW/1033 |  | 21702 |
 | `breeds/catz/B+W Shorthair/sounds.json` | sounds |  |  | 8270 |
 | `breeds/catz/B+W Shorthair/sounds/BW_GRUNTS01.wav` | sounds | WAV/BW_GRUNTS01/1033 | bw_grunts01 | 3444 |
 | `breeds/catz/B+W Shorthair/sounds/BW_GRUNTS02.wav` | sounds | WAV/BW_GRUNTS02/1033 | bw_grunts02 | 5740 |
@@ -9861,7 +9861,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Calico/pe/.text.bin` | pe |  |  | 8192 |
 | `breeds/catz/Calico/pe/debug.bin` | pe |  |  | 113201 |
 | `breeds/catz/Calico/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/catz/Calico/scripts/CA.scp` | scripts | SCP/CA/1033 |  | 9820 |
+| `breeds/catz/Calico/scripts/CA.json` | scripts | SCP/CA/1033 |  | 21436 |
 | `breeds/catz/Calico/sounds.json` | sounds |  |  | 9168 |
 | `breeds/catz/Calico/sounds/CA_CURIOUS01.wav` | sounds | WAV/CA_CURIOUS01/1033 | ca_curious01 | 4600 |
 | `breeds/catz/Calico/sounds/CA_CURIOUS02.wav` | sounds | WAV/CA_CURIOUS02/1033 | ca_curious02 | 4466 |
@@ -9932,7 +9932,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Chinchilla Persian/pe/.text.bin` | pe |  |  | 8192 |
 | `breeds/catz/Chinchilla Persian/pe/debug.bin` | pe |  |  | 114113 |
 | `breeds/catz/Chinchilla Persian/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/catz/Chinchilla Persian/scripts/RD.scp` | scripts | SCP/RD/1033 |  | 15692 |
+| `breeds/catz/Chinchilla Persian/scripts/RD.json` | scripts | SCP/RD/1033 |  | 34422 |
 | `breeds/catz/Chinchilla Persian/sounds.json` | sounds |  |  | 19107 |
 | `breeds/catz/Chinchilla Persian/sounds/RD_BURP00.wav` | sounds | WAV/RD_BURP00/1033 | rd_burp00 | 3922 |
 | `breeds/catz/Chinchilla Persian/sounds/RD_BURP01.wav` | sounds | WAV/RD_BURP01/1033 | rd_burp01 | 4348 |
@@ -10052,7 +10052,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Desert Lynx/pe/.text.bin` | pe |  |  | 8192 |
 | `breeds/catz/Desert Lynx/pe/debug.bin` | pe |  |  | 112122 |
 | `breeds/catz/Desert Lynx/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/catz/Desert Lynx/scripts/DL.scp` | scripts | SCP/DL/1033 |  | 13872 |
+| `breeds/catz/Desert Lynx/scripts/DL.json` | scripts | SCP/DL/1033 |  | 28998 |
 | `breeds/catz/Desert Lynx/sounds.json` | sounds |  |  | 5012 |
 | `breeds/catz/Desert Lynx/sounds/DL_ANGRY01.wav` | sounds | WAV/DL_ANGRY01/1033 | Dl_angry01 | 20540 |
 | `breeds/catz/Desert Lynx/sounds/DL_ANGRY02.wav` | sounds | WAV/DL_ANGRY02/1033 | Dl_angry02 | 10300 |
@@ -10097,7 +10097,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Egyptian Mau/pe/.text.bin` | pe |  |  | 8192 |
 | `breeds/catz/Egyptian Mau/pe/debug.bin` | pe |  |  | 112963 |
 | `breeds/catz/Egyptian Mau/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/catz/Egyptian Mau/scripts/EM.scp` (same bytes as `breeds/catz/Desert Lynx/scripts/DL.scp`) | scripts | SCP/EM/1033 |  | 13872 |
+| `breeds/catz/Egyptian Mau/scripts/EM.json` (same bytes as `breeds/catz/Desert Lynx/scripts/DL.json`) | scripts | SCP/EM/1033 |  | 28998 |
 | `breeds/catz/Egyptian Mau/sounds.json` | sounds |  |  | 13200 |
 | `breeds/catz/Egyptian Mau/sounds/EM_ANGRY01.wav` | sounds | WAV/EM_ANGRY01/1033 | em_angry01 | 5210 |
 | `breeds/catz/Egyptian Mau/sounds/EM_ANGRY02.wav` | sounds | WAV/EM_ANGRY02/1033 | em_angry02 | 3674 |
@@ -10187,7 +10187,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Honey Bear/pe/.text.bin` | pe |  |  | 8192 |
 | `breeds/catz/Honey Bear/pe/debug.bin` | pe |  |  | 112645 |
 | `breeds/catz/Honey Bear/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/catz/Honey Bear/scripts/HB.scp` (same bytes as `breeds/catz/Desert Lynx/scripts/DL.scp`) | scripts | SCP/HB/1033 |  | 13872 |
+| `breeds/catz/Honey Bear/scripts/HB.json` (same bytes as `breeds/catz/Desert Lynx/scripts/DL.json`) | scripts | SCP/HB/1033 |  | 28998 |
 | `breeds/catz/Honey Bear/sounds.json` | sounds |  |  | 9928 |
 | `breeds/catz/Honey Bear/sounds/HB_TADISG1.wav` | sounds | WAV/HB_TADISG1/1033 | hb_tadisg1 | 7228 |
 | `breeds/catz/Honey Bear/sounds/HB_TADISG2.wav` | sounds | WAV/HB_TADISG2/1033 | hb_tadisg2 | 11836 |
@@ -10259,7 +10259,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Japanese Bobtail/pe/.text.bin` | pe |  |  | 8192 |
 | `breeds/catz/Japanese Bobtail/pe/debug.bin` | pe |  |  | 112351 |
 | `breeds/catz/Japanese Bobtail/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/catz/Japanese Bobtail/scripts/JB.scp` (same bytes as `breeds/catz/B+W Shorthair/scripts/BW.scp`) | scripts | SCP/JB/1033 |  | 10064 |
+| `breeds/catz/Japanese Bobtail/scripts/JB.json` (same bytes as `breeds/catz/B+W Shorthair/scripts/BW.json`) | scripts | SCP/JB/1033 |  | 21702 |
 | `breeds/catz/Japanese Bobtail/sounds.json` | sounds |  |  | 6877 |
 | `breeds/catz/Japanese Bobtail/sounds/JB_ANGRY2.wav` | sounds | WAV/JB_ANGRY2/1033 | jb_angry2 | 16956 |
 | `breeds/catz/Japanese Bobtail/sounds/JB_ANGRY4.wav` | sounds | WAV/JB_ANGRY4/1033 | jb_angry4 | 10300 |
@@ -10316,7 +10316,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Maine Coon/pe/.text.bin` | pe |  |  | 8192 |
 | `breeds/catz/Maine Coon/pe/debug.bin` | pe |  |  | 112565 |
 | `breeds/catz/Maine Coon/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/catz/Maine Coon/scripts/MC.scp` | scripts | SCP/MC/1033 |  | 9900 |
+| `breeds/catz/Maine Coon/scripts/MC.json` | scripts | SCP/MC/1033 |  | 21481 |
 | `breeds/catz/Maine Coon/sounds.json` | sounds |  |  | 9114 |
 | `breeds/catz/Maine Coon/sounds/MABREED0.wav` | sounds | WAV/MABREED0/1033 | mabreed0 | 8674 |
 | `breeds/catz/Maine Coon/sounds/MABREED1.wav` | sounds | WAV/MABREED1/1033 | mabreed1 | 8580 |
@@ -10385,7 +10385,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Orange Shorthair/pe/.text.bin` | pe |  |  | 8192 |
 | `breeds/catz/Orange Shorthair/pe/debug.bin` | pe |  |  | 113487 |
 | `breeds/catz/Orange Shorthair/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/catz/Orange Shorthair/scripts/OR.scp` | scripts | SCP/OR/1033 |  | 10600 |
+| `breeds/catz/Orange Shorthair/scripts/OR.json` | scripts | SCP/OR/1033 |  | 22849 |
 | `breeds/catz/Orange Shorthair/sounds.json` | sounds |  |  | 9614 |
 | `breeds/catz/Orange Shorthair/sounds/CA_GRUNTS07.wav` | sounds | WAV/CA_GRUNTS07/1033 | ca_grunts07 | 6474 |
 | `breeds/catz/Orange Shorthair/sounds/CA_GRUNTS08.wav` | sounds | WAV/CA_GRUNTS08/1033 | ca_grunts08 | 8906 |
@@ -10458,7 +10458,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Persian/pe/.text.bin` | pe |  |  | 8192 |
 | `breeds/catz/Persian/pe/debug.bin` | pe |  |  | 113466 |
 | `breeds/catz/Persian/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/catz/Persian/scripts/PR.scp` | scripts | SCP/PR/1033 |  | 10892 |
+| `breeds/catz/Persian/scripts/PR.json` | scripts | SCP/PR/1033 |  | 23869 |
 | `breeds/catz/Persian/sounds.json` | sounds |  |  | 9855 |
 | `breeds/catz/Persian/sounds/CA_GRUNTS05.wav` | sounds | WAV/CA_GRUNTS05/1033 | ca_grunts05 | 7688 |
 | `breeds/catz/Persian/sounds/LANGRY1.wav` | sounds | WAV/LANGRY1/1033 | Langry1 | 9598 |
@@ -10535,7 +10535,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Russian Blue/pe/.text.bin` | pe |  |  | 8192 |
 | `breeds/catz/Russian Blue/pe/debug.bin` | pe |  |  | 113003 |
 | `breeds/catz/Russian Blue/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/catz/Russian Blue/scripts/RB.scp` (same bytes as `breeds/catz/Desert Lynx/scripts/DL.scp`) | scripts | SCP/RB/1033 |  | 13872 |
+| `breeds/catz/Russian Blue/scripts/RB.json` (same bytes as `breeds/catz/Desert Lynx/scripts/DL.json`) | scripts | SCP/RB/1033 |  | 28998 |
 | `breeds/catz/Russian Blue/sounds.json` | sounds |  |  | 14692 |
 | `breeds/catz/Russian Blue/sounds/RB_ANGRY01.wav` | sounds | WAV/RB_ANGRY01/1033 | rb_angry01 | 4790 |
 | `breeds/catz/Russian Blue/sounds/RB_ANGRY02.wav` | sounds | WAV/RB_ANGRY02/1033 | rb_angry02 | 3162 |
@@ -10625,7 +10625,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Scottish Fold/pe/.text.bin` | pe |  |  | 8192 |
 | `breeds/catz/Scottish Fold/pe/debug.bin` | pe |  |  | 112440 |
 | `breeds/catz/Scottish Fold/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/catz/Scottish Fold/scripts/SF.scp` (same bytes as `breeds/catz/Maine Coon/scripts/MC.scp`) | scripts | SCP/SF/1033 |  | 9900 |
+| `breeds/catz/Scottish Fold/scripts/SF.json` (same bytes as `breeds/catz/Maine Coon/scripts/MC.json`) | scripts | SCP/SF/1033 |  | 21481 |
 | `breeds/catz/Scottish Fold/sounds.json` | sounds |  |  | 7878 |
 | `breeds/catz/Scottish Fold/sounds/SF_BREED0.wav` | sounds | WAV/SF_BREED0/1033 | sf_breed0 | 7740 |
 | `breeds/catz/Scottish Fold/sounds/SF_BREED1.wav` | sounds | WAV/SF_BREED1/1033 | sf_breed1 | 8764 |
@@ -10687,7 +10687,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Siamese/pe/.text.bin` | pe |  |  | 8192 |
 | `breeds/catz/Siamese/pe/debug.bin` | pe |  |  | 113214 |
 | `breeds/catz/Siamese/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/catz/Siamese/scripts/SI.scp` | scripts | SCP/SI/1033 |  | 10304 |
+| `breeds/catz/Siamese/scripts/SI.json` | scripts | SCP/SI/1033 |  | 22182 |
 | `breeds/catz/Siamese/sounds.json` | sounds |  |  | 8903 |
 | `breeds/catz/Siamese/sounds/CA_GRUNTS03.wav` | sounds | WAV/CA_GRUNTS03/1033 | ca_grunts03 | 7688 |
 | `breeds/catz/Siamese/sounds/CA_GRUNTS04.wav` | sounds | WAV/CA_GRUNTS04/1033 | ca_grunts04 | 14146 |
@@ -10757,7 +10757,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/catz/Tabby/pe/.text.bin` | pe |  |  | 8192 |
 | `breeds/catz/Tabby/pe/debug.bin` | pe |  |  | 112472 |
 | `breeds/catz/Tabby/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/catz/Tabby/scripts/TA.scp` | scripts | SCP/TA/1033 |  | 10700 |
+| `breeds/catz/Tabby/scripts/TA.json` | scripts | SCP/TA/1033 |  | 23092 |
 | `breeds/catz/Tabby/sounds.json` | sounds |  |  | 9403 |
 | `breeds/catz/Tabby/sounds/TADISG1.wav` (same bytes as `breeds/catz/Calico/sounds/HDISG1.wav`) | sounds | WAV/TADISG1/1033 | tadisg1 | 13592 |
 | `breeds/catz/Tabby/sounds/TADISG2.wav` (same bytes as `breeds/catz/Calico/sounds/HDISG2.wav`) | sounds | WAV/TADISG2/1033 | tadisg2 | 10936 |
@@ -10831,7 +10831,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/Bulldog/pe/.text.bin` | pe |  |  | 8192 |
 | `breeds/dogz/Bulldog/pe/debug.bin` | pe |  |  | 113310 |
 | `breeds/dogz/Bulldog/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/dogz/Bulldog/scripts/BD.scp` | scripts | SCP/BD/1033 |  | 29456 |
+| `breeds/dogz/Bulldog/scripts/BD.json` | scripts | SCP/BD/1033 |  | 72777 |
 | `breeds/dogz/Bulldog/sounds.json` | sounds |  |  | 11597 |
 | `breeds/dogz/Bulldog/sounds/BD_BARKANGRY01.wav` | sounds | WAV/BD_BARKANGRY01/1033 | bd_barkangry01 | 4390 |
 | `breeds/dogz/Bulldog/sounds/BD_BARKANGRY02.wav` | sounds | WAV/BD_BARKANGRY02/1033 | bd_barkangry02 | 6962 |
@@ -10915,7 +10915,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/Chihuahua/pe/.text.bin` | pe |  |  | 8192 |
 | `breeds/dogz/Chihuahua/pe/debug.bin` | pe |  |  | 113240 |
 | `breeds/dogz/Chihuahua/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/dogz/Chihuahua/scripts/CH.scp` | scripts | SCP/CH/1033 |  | 30848 |
+| `breeds/dogz/Chihuahua/scripts/CH.json` | scripts | SCP/CH/1033 |  | 76014 |
 | `breeds/dogz/Chihuahua/sounds.json` | sounds |  |  | 12717 |
 | `breeds/dogz/Chihuahua/sounds/CH_BARKANGRY01.wav` | sounds | WAV/CH_BARKANGRY01/1033 | ch_barkangry01 | 7518 |
 | `breeds/dogz/Chihuahua/sounds/CH_BARKANGRY02.wav` | sounds | WAV/CH_BARKANGRY02/1033 | ch_barkangry02 | 7730 |
@@ -10993,7 +10993,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/Dachshund/pe/.text.bin` | pe |  |  | 8192 |
 | `breeds/dogz/Dachshund/pe/debug.bin` | pe |  |  | 112864 |
 | `breeds/dogz/Dachshund/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/dogz/Dachshund/scripts/DH.scp` | scripts | SCP/DH/1033 |  | 36756 |
+| `breeds/dogz/Dachshund/scripts/DH.json` | scripts | SCP/DH/1033 |  | 87842 |
 | `breeds/dogz/Dachshund/sounds.json` | sounds |  |  | 12289 |
 | `breeds/dogz/Dachshund/sounds/DH_ANGRY01.wav` | sounds | WAV/DH_ANGRY01/1033 | dh_angry01 | 4154 |
 | `breeds/dogz/Dachshund/sounds/DH_ANGRY02.wav` | sounds | WAV/DH_ANGRY02/1033 | dh_angry02 | 4320 |
@@ -11075,7 +11075,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/Dalmatian/pe/.text.bin` | pe |  |  | 8192 |
 | `breeds/dogz/Dalmatian/pe/debug.bin` | pe |  |  | 112708 |
 | `breeds/dogz/Dalmatian/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/dogz/Dalmatian/scripts/DM.scp` | scripts | SCP/DM/1033 |  | 31148 |
+| `breeds/dogz/Dalmatian/scripts/DM.json` | scripts | SCP/DM/1033 |  | 75824 |
 | `breeds/dogz/Dalmatian/sounds.json` | sounds |  |  | 10501 |
 | `breeds/dogz/Dalmatian/sounds/DABARKA2.wav` | sounds | WAV/DABARKA2/1033 | daBARKA2 | 2630 |
 | `breeds/dogz/Dalmatian/sounds/DABARKA3.wav` | sounds | WAV/DABARKA3/1033 | daBARKA3 | 2740 |
@@ -11153,7 +11153,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/German Shepherd/pe/.text.bin` | pe |  |  | 8192 |
 | `breeds/dogz/German Shepherd/pe/debug.bin` | pe |  |  | 114054 |
 | `breeds/dogz/German Shepherd/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/dogz/German Shepherd/scripts/GS.scp` (same bytes as `breeds/dogz/Bulldog/scripts/BD.scp`) | scripts | SCP/GS/1033 |  | 29456 |
+| `breeds/dogz/German Shepherd/scripts/GS.json` (same bytes as `breeds/dogz/Bulldog/scripts/BD.json`) | scripts | SCP/GS/1033 |  | 72777 |
 | `breeds/dogz/German Shepherd/sounds.json` | sounds |  |  | 17416 |
 | `breeds/dogz/German Shepherd/sounds/GS_BARKANGRY00.wav` | sounds | WAV/GS_BARKANGRY00/1033 | gs_barkangry00 | 3132 |
 | `breeds/dogz/German Shepherd/sounds/GS_BARKANGRY01.wav` | sounds | WAV/GS_BARKANGRY01/1033 | gs_barkangry01 | 3132 |
@@ -11271,7 +11271,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/Golden Retriever/pe/.text.bin` | pe |  |  | 8192 |
 | `breeds/dogz/Golden Retriever/pe/debug.bin` | pe |  |  | 112675 |
 | `breeds/dogz/Golden Retriever/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/dogz/Golden Retriever/scripts/GR.scp` (same bytes as `breeds/dogz/Dalmatian/scripts/DM.scp`) | scripts | SCP/GR/1033 |  | 31148 |
+| `breeds/dogz/Golden Retriever/scripts/GR.json` (same bytes as `breeds/dogz/Dalmatian/scripts/DM.json`) | scripts | SCP/GR/1033 |  | 75824 |
 | `breeds/dogz/Golden Retriever/sounds.json` | sounds |  |  | 9033 |
 | `breeds/dogz/Golden Retriever/sounds/DMFLEEI1.wav` (same bytes as `breeds/dogz/Dalmatian/sounds/DMFLEEI1.wav`) | sounds | WAV/DMFLEEI1/1033 | dmfleei1 | 7228 |
 | `breeds/dogz/Golden Retriever/sounds/DMFLEEI2.wav` (same bytes as `breeds/dogz/Dalmatian/sounds/DMFLEEI2.wav`) | sounds | WAV/DMFLEEI2/1033 | dmfleei2 | 5692 |
@@ -11337,7 +11337,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/Great Dane/pe/.text.bin` | pe |  |  | 8192 |
 | `breeds/dogz/Great Dane/pe/debug.bin` | pe |  |  | 112989 |
 | `breeds/dogz/Great Dane/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/dogz/Great Dane/scripts/GD.scp` | scripts | SCP/GD/1033 |  | 31048 |
+| `breeds/dogz/Great Dane/scripts/GD.json` | scripts | SCP/GD/1033 |  | 76180 |
 | `breeds/dogz/Great Dane/sounds.json` | sounds |  |  | 13804 |
 | `breeds/dogz/Great Dane/sounds/GD_BARKANGRY01.wav` | sounds | WAV/GD_BARKANGRY01/1033 | gd_barkangry01 | 6398 |
 | `breeds/dogz/Great Dane/sounds/GD_BARKANGRY02.wav` | sounds | WAV/GD_BARKANGRY02/1033 | gd_barkangry02 | 4512 |
@@ -11430,7 +11430,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/Jack Russell/pe/.text.bin` | pe |  |  | 8192 |
 | `breeds/dogz/Jack Russell/pe/debug.bin` | pe |  |  | 112611 |
 | `breeds/dogz/Jack Russell/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/dogz/Jack Russell/scripts/JR.scp` (same bytes as `breeds/dogz/Dachshund/scripts/DH.scp`) | scripts | SCP/JR/1033 |  | 36756 |
+| `breeds/dogz/Jack Russell/scripts/JR.json` (same bytes as `breeds/dogz/Dachshund/scripts/DH.json`) | scripts | SCP/JR/1033 |  | 87842 |
 | `breeds/dogz/Jack Russell/sounds.json` | sounds |  |  | 9156 |
 | `breeds/dogz/Jack Russell/sounds/JR_BARKANGRY01.wav` | sounds | WAV/JR_BARKANGRY01/1033 | jr_barkangry01 | 4186 |
 | `breeds/dogz/Jack Russell/sounds/JR_BARKANGRY02.wav` | sounds | WAV/JR_BARKANGRY02/1033 | jr_barkangry02 | 4698 |
@@ -11496,7 +11496,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/Labrador/pe/.text.bin` | pe |  |  | 8192 |
 | `breeds/dogz/Labrador/pe/debug.bin` | pe |  |  | 113471 |
 | `breeds/dogz/Labrador/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/dogz/Labrador/scripts/LR.scp` | scripts | SCP/LR/1033 |  | 33216 |
+| `breeds/dogz/Labrador/scripts/LR.json` | scripts | SCP/LR/1033 |  | 79945 |
 | `breeds/dogz/Labrador/sounds.json` | sounds |  |  | 19098 |
 | `breeds/dogz/Labrador/sounds/LB_BARKANGRY00.wav` | sounds | WAV/LB_BARKANGRY00/1033 | lb_barkangry00 | 3514 |
 | `breeds/dogz/Labrador/sounds/LB_BARKANGRY01.wav` | sounds | WAV/LB_BARKANGRY01/1033 | lb_barkangry01 | 3192 |
@@ -11620,7 +11620,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/Mutt/pe/.text.bin` | pe |  |  | 8192 |
 | `breeds/dogz/Mutt/pe/debug.bin` | pe |  |  | 112543 |
 | `breeds/dogz/Mutt/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/dogz/Mutt/scripts/MT.scp` | scripts | SCP/MT/1033 |  | 30272 |
+| `breeds/dogz/Mutt/scripts/MT.json` | scripts | SCP/MT/1033 |  | 73991 |
 | `breeds/dogz/Mutt/sounds.json` | sounds |  |  | 10254 |
 | `breeds/dogz/Mutt/sounds/MT_BARKANGRY01.wav` | sounds | WAV/MT_BARKANGRY01/1033 | mt_barkangry01 | 2374 |
 | `breeds/dogz/Mutt/sounds/MT_BARKANGRY03.wav` | sounds | WAV/MT_BARKANGRY03/1033 | mt_barkangry03 | 2976 |
@@ -11695,7 +11695,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/Papillon/pe/.text.bin` | pe |  |  | 8192 |
 | `breeds/dogz/Papillon/pe/debug.bin` | pe |  |  | 113299 |
 | `breeds/dogz/Papillon/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/dogz/Papillon/scripts/PA.scp` (same bytes as `breeds/dogz/Chihuahua/scripts/CH.scp`) | scripts | SCP/PA/1033 |  | 30848 |
+| `breeds/dogz/Papillon/scripts/PA.json` (same bytes as `breeds/dogz/Chihuahua/scripts/CH.json`) | scripts | SCP/PA/1033 |  | 76014 |
 | `breeds/dogz/Papillon/sounds.json` | sounds |  |  | 11285 |
 | `breeds/dogz/Papillon/sounds/PA_ANGRY01.wav` | sounds | WAV/PA_ANGRY01/1033 | pa_angry01 | 4186 |
 | `breeds/dogz/Papillon/sounds/PA_ANGRY02.wav` (same bytes as `breeds/dogz/Jack Russell/sounds/JR_BARKANGRY02.wav`) | sounds | WAV/PA_ANGRY02/1033 | pa_angry02 | 4698 |
@@ -11777,7 +11777,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/Poodle/pe/.text.bin` | pe |  |  | 8192 |
 | `breeds/dogz/Poodle/pe/debug.bin` | pe |  |  | 113681 |
 | `breeds/dogz/Poodle/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/dogz/Poodle/scripts/PD.scp` | scripts | SCP/PD/1033 |  | 33824 |
+| `breeds/dogz/Poodle/scripts/PD.json` | scripts | SCP/PD/1033 |  | 80479 |
 | `breeds/dogz/Poodle/sounds.json` | sounds |  |  | 12914 |
 | `breeds/dogz/Poodle/sounds/PO_BARKANGRY02.wav` | sounds | WAV/PO_BARKANGRY02/1033 | po_barkangry02 | 3132 |
 | `breeds/dogz/Poodle/sounds/PO_BARKANGRY04.wav` | sounds | WAV/PO_BARKANGRY04/1033 | po_barkangry04 | 2620 |
@@ -11873,7 +11873,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/Pug/pe/.text.bin` | pe |  |  | 8192 |
 | `breeds/dogz/Pug/pe/debug.bin` | pe |  |  | 113162 |
 | `breeds/dogz/Pug/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/dogz/Pug/scripts/PU.scp` (same bytes as `breeds/dogz/Bulldog/scripts/BD.scp`) | scripts | SCP/PU/1033 |  | 29456 |
+| `breeds/dogz/Pug/scripts/PU.json` (same bytes as `breeds/dogz/Bulldog/scripts/BD.json`) | scripts | SCP/PU/1033 |  | 72777 |
 | `breeds/dogz/Pug/sounds.json` | sounds |  |  | 11139 |
 | `breeds/dogz/Pug/sounds/PU_BARKANGRY01.flac` | sounds | WAV/PU_BARKANGRY01/1033 | pu_barkangry01 | 8244 |
 | `breeds/dogz/Pug/sounds/PU_BARKANGRY02.wav` | sounds | WAV/PU_BARKANGRY02/1033 | pu_barkangry02 | 6204 |
@@ -11957,7 +11957,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/Scottie/pe/.text.bin` | pe |  |  | 8192 |
 | `breeds/dogz/Scottie/pe/debug.bin` | pe |  |  | 112442 |
 | `breeds/dogz/Scottie/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/dogz/Scottie/scripts/SC.scp` | scripts | SCP/SC/1033 |  | 29972 |
+| `breeds/dogz/Scottie/scripts/SC.json` | scripts | SCP/SC/1033 |  | 73425 |
 | `breeds/dogz/Scottie/sounds.json` | sounds |  |  | 9426 |
 | `breeds/dogz/Scottie/sounds/SC_BARKANGRY01.wav` | sounds | WAV/SC_BARKANGRY01/1033 | sc_barkangry01 | 4022 |
 | `breeds/dogz/Scottie/sounds/SC_BARKANGRY02.wav` | sounds | WAV/SC_BARKANGRY02/1033 | sc_barkangry02 | 6034 |
@@ -12028,7 +12028,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/dogz/Sheepdog/pe/.text.bin` | pe |  |  | 8192 |
 | `breeds/dogz/Sheepdog/pe/debug.bin` | pe |  |  | 113759 |
 | `breeds/dogz/Sheepdog/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/dogz/Sheepdog/scripts/SD.scp` | scripts | SCP/SD/1033 |  | 40428 |
+| `breeds/dogz/Sheepdog/scripts/SD.json` | scripts | SCP/SD/1033 |  | 93367 |
 | `breeds/dogz/Sheepdog/sounds.json` | sounds |  |  | 21885 |
 | `breeds/dogz/Sheepdog/sounds/SD_BARKANGRY00.wav` | sounds | WAV/SD_BARKANGRY00/1033 | sd_barkangry00 | 5904 |
 | `breeds/dogz/Sheepdog/sounds/SD_BARKANGRY01.wav` | sounds | WAV/SD_BARKANGRY01/1033 | sd_barkangry01 | 6258 |
@@ -12169,7 +12169,7 @@ Joined by the build into `native-fonts.json`, `native-splash-fonts.json`, `nativ
 | `breeds/pigz/Pig/pe/.text.bin` | pe |  |  | 28672 |
 | `breeds/pigz/Pig/pe/debug.bin` | pe |  |  | 134722 |
 | `breeds/pigz/Pig/pe/headers.bin` | pe |  |  | 4096 |
-| `breeds/pigz/Pig/scripts/PG.scp` | scripts | SCP/PG/1033 |  | 36068 |
+| `breeds/pigz/Pig/scripts/PG.json` | scripts | SCP/PG/1033 |  | 86214 |
 | `breeds/pigz/Pig/sounds.json` | sounds |  |  | 18966 |
 | `breeds/pigz/Pig/sounds/PG_ANGRY01.wav` | sounds | WAV/PG_ANGRY01/1033 | pg_angry01 | 10874 |
 | `breeds/pigz/Pig/sounds/PG_ANGRY02.wav` | sounds | WAV/PG_ANGRY02/1033 | pg_angry02 | 12530 |
