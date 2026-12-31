@@ -13520,8 +13520,8 @@ export function bindEntryPlayback(doc, clock = doc?.babyzSimClock ?? globalThis)
     // The house page holds the baby's place in each of its rooms. Every place is bound here, before the rooms' own
     // modules, so that the baby takes a press first in whichever room it is (babyz/travel.md).
     if (roomPose) babies.set(roomPose, bind(roomPose));
-    for (const pose of doc.querySelectorAll('use[data-house-baby=""], use[data-house-baby]:not([data-playmate])')) {
-      if (!babies.has(pose)) babies.set(pose, bind(pose));
+    for (const pose of doc.querySelectorAll("use[data-house-baby]")) {
+      if (!pose.dataset?.playmate && !babies.has(pose)) babies.set(pose, bind(pose));
     }
     listen(doc, "babyz-baby-leave", event => {
       playback.stop();

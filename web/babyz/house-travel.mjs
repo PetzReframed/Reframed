@@ -221,7 +221,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     // The bar and the house act only for a free hand (AlpoSprite::s_UserGrab and s_UserStop empty,
     // VA 0x66f988-0x66f9b5 and 0x6555f7-0x655624).
     const room = scene(current);
-    return !room.dataset.heldToy && !room.querySelector('[data-held="true"], [data-pickup-hand]');
+    return !room.dataset.heldToy && !room.querySelector('[data-held="true"]');
   }
   // Mark just this press before the room picks the front baby or tests the record player.
   // Keeping the real pointer lets the room capture the finger for the rest of the lift.
