@@ -1,0 +1,16 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "Added human- and script-editable JSON and flat ZIP formats across Petz Reframed, Oddballz Reframed and Babyz Reframed: palettes (.palette.json plus .act import), custom breeds (.breed.json, .breed.zip), toys and clothes (.toy.json, .clo.json, .toy.zip, .clo.zip), voice packs (.voice.zip, .voice.json), custom playscenes (.playscene.zip, .playscene.json), Petz saves (.pet.json), Babyz saves (.baby.json) and Oddballz egg profiles (.egg.json) in File Manager, Petz Player and Image Maker."
+    },
+    {
+      "type": "add",
+      "message": "Exporting with Make files for Petz 5 or Petz 4 (as well as Babyz .baby and Oddballz .INI downloads) compiles edited modern files back into original binary saves, PE32 breed/toy/clothing modules, .env playscenes, 8-bit .bmp palettes and retail voice folders."
+    },
+    {
+      "type": "tweak",
+      "message": "Improved loading speed and reduced browser storage size for Babyz saves, FLAC-backed custom voice packs, lazily mounted custom playscenes and skeletal animation unpacking."
+    }
+  ]
+}

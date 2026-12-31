@@ -176,6 +176,24 @@ export function checkBabyzManifest(manifest) {
 // Version-101 FLH frame table: 12-byte header, then 40 bytes per frame.
 export function readBabyzFrameTable(bytes) {
  if (!(bytes instanceof Uint8Array)) throw Error('Filmstrip frame table must be a Uint8Array.');
+ if (bytes.length > 0 && bytes[0] === 0x7b) {
+  let doc;
+  try { doc = JSON.parse(new TextDecoder().decode(bytes)); } catch { doc = null; }
+  if (!doc || doc.format !== 'reframed-flh-v1' || doc.version !== 101 || !Array.isArray(doc.frames) || !doc.frames.length) {
+   throw Error('Not a version 101 filmstrip frame table.');
+  }
+  return doc.frames.map((f, i) => {
+   const [left, top, right, bottom] = Array.isArray(f.bounds) ? f.bounds : [0, -1, 0, 0];
+   if (right < left || bottom < top) throw Error(`Filmstrip frame ${i} has a negative size.`);
+   const width = right - left, height = bottom - top;
+   return {
+    index: i, name: String(f.name ?? ''), left, top, right, bottom, width, height,
+    stride: width + 3 & ~3,
+    flags: (f.flags ?? 0) >>> 0,
+    offset: f.offset >>> 0,
+   };
+  });
+ }
  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
  if (bytes.length < 12 || view.getUint32(0, true) !== 101) throw Error('Not a version 101 filmstrip frame table.');
  const count = view.getUint16(4, true);

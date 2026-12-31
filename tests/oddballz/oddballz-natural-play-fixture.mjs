@@ -195,12 +195,12 @@ function creatureScene(subject,crate,seed){
  const texture=new Uint8Array(128*64).fill(15);
  // The subject first (world.js takes scene.eggs[0] nowhere, but the hand does).
  const eggs=[subject,...crate.filter(row=>row.code!==code)].map(row=>(
-  {code:row.code,name:row.name,tray:row.tray,slot:row.slot,filmstrip:strip(row.egg+'/odd/filmstrips/'+row.code+'.flh')}));
- const scene={shelf:strip(base+'filmstrips/SHLF.flh'),funnel:strip(base+'filmstrips/FUNL.flh'),eggs,
+  {code:row.code,name:row.name,tray:row.tray,slot:row.slot,filmstrip:strip(row.egg+'/odd/filmstrips/'+row.code+'.json')}));
+ const scene={shelf:strip(base+'filmstrips/SHLF.json'),funnel:strip(base+'filmstrips/FUNL.json'),eggs,
   // index: the photo's Ballz draw maps colours through it (bundle.js gives colours.index; here colours are indices).
   header:readOddballzBallzHeader(read(base+'animations/ODD.bhd')),animations,drawing:{tables,index:id=>id},
   creatures:new Map([[code,{name:subject.name,model:adult,parents:{primary:adult,secondary:young},
-   scripts:read(egg+'scripts/'+code+'.scp'),textures:()=>texture}]])};
+   scripts:read(egg+'scripts/'+code+'.json'),textures:()=>texture}]])};
  if(code==='JE'){
   const library=scene.creatures.get(code);
   library.header=readOddballzBallzHeader(read(egg+'animations/ODD.bhd'));

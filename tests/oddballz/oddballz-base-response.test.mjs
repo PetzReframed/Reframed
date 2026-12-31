@@ -129,7 +129,7 @@ test('retail Lips Atomic Ball burst selects the authored layer action without re
  const read=path=>readFileSync(new URL('../../resources/oddballz/'+path,import.meta.url));
  const bytes=read('program/native/brain-defaults.bin');
  const tables=readOddballzSpeciesBrain(readFileSync(lipsBank),{events:bytes.subarray(0,3960),responses:bytes.subarray(3960,4676),groups:bytes.subarray(4676)});
- const library=readOddballzScripts(read('eggs/LIPS/odd/scripts/LP.scp'));
+ const library=readOddballzScripts(read('eggs/LIPS/odd/scripts/LP.json'));
  const header=readOddballzBallzHeader(read('common/base/animations/ODD.bhd'));
  const flags=new Uint8Array(header.frames);
  for(const {first,count} of header.animations)if(count){flags[first]|=1;flags[first+count-1]|=2;}

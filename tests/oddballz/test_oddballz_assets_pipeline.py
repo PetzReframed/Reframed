@@ -374,7 +374,8 @@ class PipelineTests(unittest.TestCase):
         rows = {row["tree"]: row for row in index["files"]}
         self.assertIn("bitmap header", rows["textures/POLKA1.jxl"]["quirk"])
         self.assertEqual((rows["textures/POLKA1.jxl"]["size"], rows["textures/POLKA1.jxl"]["picture"]["size"]), (len(polka), len(polka)))
-        self.assertEqual((tree / "common/base/filmstrips/SHLF.flh").read_bytes(), flh)
+        from tools.oddballz.assets.kinds import filmstrips as filmstrip_kind
+        self.assertEqual(filmstrip_kind.encode_flh(json.loads((tree / "common/base/filmstrips/SHLF.json").read_text(encoding="utf-8"))), flh)
         report = verify(tree, disk)
         self.assertEqual(report["problems"], [])
         self.assertEqual(report["compared"]["pictures"], 5)

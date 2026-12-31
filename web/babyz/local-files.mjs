@@ -22,19 +22,20 @@ import {BABYZ_SKIN_BYTES, BABYZ_SKINZ_FOLDER, BUNDLED_CASE_SKINS, babyzCaseSkinS
   prepareSkinUpload, readBundledCaseSkinBmp, readSelectedCaseSkin, writeSelectedCaseSkin} from "./case-skins.mjs";
 import {BABYZ_PHOTO_LIMIT, createBabyzPhotoGallery, galleryBitmapName, loadShared} from "./photos.mjs";
 import {addRecord, readRecordLibrary, RECORDS_KEY, removeRecord} from "./record-library.mjs";
-import {BABYZ_TEXTURES_FOLDER, babySaveTextureStems, babyzTextureStore, checkTextureBitmap, textureStem}
-  from "./textures.mjs";
+import {BABYZ_PALETTES_FOLDER, BABYZ_TEXTURES_FOLDER, babySaveTextureStems, babyzTextureStore, checkTextureBitmap,
+  textureStem} from "./textures.mjs";
+import {compileReframedBabyToBinary, isReframedBabySaveBytes} from "./reframed-baby-save.mjs";
 
 const IDS = Object.freeze({open: "babyz-local-files-open", layer: "babyz-local-files", palette: "babyz-photo-palette",
   book: "babyz-book-open", photos: "babyz-photos-open"});
 const PHOTOS = "photos", BOOKS = "books", BABIES = "babies", GRANDMA = "grandma", RECORDS = "records";
-const TEXTURES = BABYZ_TEXTURES_FOLDER, SKINZ = BABYZ_SKINZ_FOLDER;
+const TEXTURES = BABYZ_TEXTURES_FOLDER, PALETTES = BABYZ_PALETTES_FOLDER, SKINZ = BABYZ_SKINZ_FOLDER;
 const KIND = "The Picture Gallery takes Windows bitmaps (.bmp), and the Baby Book its .babybook files.";
 const NO_BOOK = "This page has no Baby Book.";
 const FULL = `The Picture Gallery already keeps ${BABYZ_PHOTO_LIMIT} photos, all it can. Delete one there first.`;
 const PHOTO_ACTIONS = "Photos are renamed and deleted in the Picture Gallery.";
 const BOOK_ACTIONS = "A book's pages are changed and deleted in the Baby Book.";
-const BABY_FILE = /\.(?:baby|babyz\.json)$/i;
+const BABY_FILE = /\.(?:baby|baby\.json|babyz\.json)$/i;
 const pages = count => count === 1 ? "1 page" : `${count} pages`;
 const same = (a, b) => a.length === b.length && a.every((byte, index) => byte === b[index]);
 const lower = name => name.toLowerCase();
@@ -82,7 +83,7 @@ function babyPixFolders(rows) {
 // (photos.mjs); download(file), the page's download; say(text), the page's status line; books, whether the page has
 // the Baby Book. Answers null where the page has no place for the window.
 export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared, download, say, books = true, house,
-  textures = Boolean(house), onTexturesChanged = null,
+  textures = Boolean(house), onTexturesChanged = null, onPalettesChanged = null,
   skins = Boolean(house) || Boolean(doc.getElementById("babyz-petz-case")), onSkinsChanged = null,
   opener: existingOpener = null, layerZIndex = "3",
   confirm = message => doc.defaultView.confirm(message)}) {
@@ -115,6 +116,17 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       onTexturesChanged?.(customTextures);
       const CustomEventCtor = doc.defaultView?.CustomEvent ?? CustomEvent;
       doc.dispatchEvent?.(new CustomEventCtor("babyz-textures-changed", {detail: {customTextures}}));
+    } catch {
+      // Ignore notification failure if storage closed.
+    }
+  }
+  async function notifyPalettesChanged() {
+    if (!textureStore) return;
+    try {
+      const customPalettes = await textureStore.loadPalettesMap();
+      onPalettesChanged?.(customPalettes);
+      const CustomEventCtor = doc.defaultView?.CustomEvent ?? CustomEvent;
+      doc.dispatchEvent?.(new CustomEventCtor("babyz-palettes-changed", {detail: {customPalettes}}));
     } catch {
       // Ignore notification failure if storage closed.
     }
@@ -158,8 +170,13 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
     p.photos = [];
     p.books = [];
     p.textures = [];
+    p.palettes = [];
     p.skins = [];
-    let group, folders;
+    let group, folders, paletteModPromise = null;
+    const getPaletteMod = () => paletteModPromise ??= load("browser-palette-file.js").catch(error => {
+      paletteModPromise = null;
+      throw error;
+    });
     // In a folder upload a book and its bitmaps, or custom textures and a .baby save, may arrive in separate
     // directories. Keep their local bitmap names together until all babies are known.
     function upload(names, pix, rows) {
@@ -239,9 +256,12 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
         let store = null;
         try {
           store = await textureStore.open({create: false});
-          p.textures = store ? (await store.list()).filter(row => row.folder === TEXTURES) : [];
+          const rows = store ? await store.list() : [];
+          p.textures = rows.filter(row => row.folder === TEXTURES);
+          p.palettes = rows.filter(row => row.folder === PALETTES);
         } catch (error) {
           p.textures = [];
+          p.palettes = [];
           message("Cannot open Textures. " + error.message);
         } finally {
           store?.close();
@@ -285,6 +305,10 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
         }));
         return [...own, ...bundled];
       }
+      if (folder === PALETTES) {
+        return p.palettes.map(item => ({id: "palette:" + item.key, key: item.key, name: item.name, size: item.size,
+          palette: item, waiting: false, current: false}));
+      }
       if (folder === TEXTURES) {
         return p.textures.map(item => ({id: "texture:" + item.key, key: item.key, name: item.name, size: item.size,
           texture: item, waiting: false, current: false}));
@@ -311,6 +335,7 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
     const texts = entry => (entry.skin || entry.bundledSkin)
       ? [entry.name, t("localFiles.type.skinz"), size(entry.size),
         entry.bundledSkin ? t("localFiles.status.original") : t("localFiles.status.own")]
+      : entry.palette ? [entry.name, t("localFiles.type.palettes"), size(entry.size), "Babyz"]
       : entry.texture ? [entry.name, t("localFiles.type.textures"), size(entry.size), "Babyz"] :
       entry.record ? [entry.name, "MIDI", size(entry.size), "Family Room"] : entry.member ?
       [entry.name, entry.member.native ? ".baby" : "Adoption", "",
@@ -408,12 +433,22 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       // independent archives both carry a folder with that path.
       const {batch, sources} = group, archive = group.archives?.get(file);
       if (!sources.has(archive)) {
-        sources.set(archive, {bitmaps: new Map(), textures: new Map(), skins: new Map(), books: [], conflicts});
+        sources.set(archive, {
+          bitmaps: new Map(),
+          textures: new Map(),
+          palettes: new Map(),
+          skins: new Map(),
+          books: [],
+          conflicts,
+        });
       }
       const given = sources.get(archive);
       if (house && BABY_FILE.test(file.name)) {
-        if (hasTextures && /\.baby$/i.test(file.name)) {
-          for (const stem of babySaveTextureStems(bytes)) {
+        const compiled = (!/\.babyz\.json$/i.test(file.name) && (/\.baby\.json$/i.test(file.name) || isReframedBabySaveBytes(bytes)))
+          ? compileReframedBabyToBinary(bytes)
+          : bytes;
+        if (hasTextures && /\.(?:baby|baby\.json)$/i.test(file.name)) {
+          for (const stem of babySaveTextureStems(compiled)) {
             group.textureStems.add(stem);
             batch?.textureStems?.add(stem);
           }
@@ -460,9 +495,41 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
         given.skins.set(key, prepared);
         return;
       }
+      if (hasTextures && (/\.(?:palette\.json|act)$/i.test(file.name) ||
+          (targetFolder === PALETTES && !group.hasBooks && /\.(?:bmp|json)$/i.test(file.name)))) {
+        const paletteMod = await getPaletteMod();
+        let outName = file.name, outBytes = bytes;
+        try {
+          if (/\.act$/i.test(file.name) && (bytes.length === 768 || bytes.length === 772)) {
+            const stem = file.name.replace(/\.act$/i, "");
+            outName = stem + ".palette.json";
+            paletteMod.paletteFileName(outName);
+            outBytes = paletteMod.writeReframedPaletteJson(paletteMod.readActPalette(bytes), {name: stem});
+          } else if (paletteMod.isReframedPaletteJsonBytes(bytes)) {
+            outName = /\.palette\.json$/i.test(file.name) ? file.name : file.name.replace(/\.json$/i, "") + ".palette.json";
+            paletteMod.paletteFileName(outName);
+            paletteMod.readPaletteFile(bytes);
+          } else {
+            paletteMod.paletteFileName(file.name);
+            paletteMod.readPaletteFile(bytes);
+          }
+        } catch {
+          throw new BabyzFileError("palette",
+            "Use a Reframed .palette.json file, an 8-bit 256-colour Windows BMP, or a 256-colour .act palette.");
+        }
+        const key = lower(outName);
+        if (given.palettes.has(key)) {
+          const previous = given.palettes.get(key);
+          if (previous && same(previous.bytes, outBytes)) return;
+          given.palettes.set(key, null);
+          throw new BabyzFileError("duplicate", "Two different palettes have this name. Upload them separately.");
+        }
+        given.palettes.set(key, {name: outName, bytes: outBytes});
+        return;
+      }
       if (!/\.bmp$/i.test(file.name)) throw new BabyzFileError("kind",
         (house ? "Choose a .baby or .babyz.json file. " : "") + KIND +
-        (hasTextures ? " Textures takes .bmp files." : "") +
+        (hasTextures ? " Textures takes .bmp files, and Palettes takes .palette.json, .bmp or .act files." : "") +
         (hasSkins ? " Open Skinz to add an 800 × 600 .bmp or .png Case skin." : "") +
         (records ? " Records takes MIDI files (.mid or .midi)." : ""));
       photoName(file.name);
@@ -563,6 +630,64 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
         store?.close();
       }
       if (changed) await notifyTexturesChanged();
+    }
+    async function addPalettes(palettesMap, conflicts, selectFolder = true) {
+      if (!textureStore || !palettesMap?.size) return;
+      let store = await textureStore.open({create: false});
+      let changed = false;
+      try {
+        const existingByKey = new Map(
+          (store ? await store.list() : [])
+            .filter(row => row.folder === PALETTES)
+            .map(row => [row.key, row]),
+        );
+        for (const [key, item] of palettesMap) {
+          if (!item) continue;
+          try {
+            const storeKey = PALETTES + "\\" + key;
+            const existing = existingByKey.get(storeKey);
+            if (existing && store) {
+              const current = await store.read(existing.key);
+              if (current && same(current.bytes, item.bytes)) {
+                result("kept", item.name, `${item.name}: Palettes already keeps this palette.`,
+                  {folder: PALETTES});
+                continue;
+              }
+              conflicts.push({
+                found: {kind: "palette", name: item.name, bytes: item.bytes, item: existing},
+                key: existing.key,
+                mine: true,
+                game: false,
+              });
+              continue;
+            }
+            if (!store) store = await textureStore.open({create: true});
+            const now = Math.trunc(Date.now() / 1000);
+            const kept = await store.put({
+              folder: PALETTES,
+              name: item.name,
+              bytes: item.bytes,
+              stat: {mtime: now, ctime: now},
+            });
+            existingByKey.set(kept.key, kept);
+            changed = true;
+            result("added", kept.name, t("localFiles.result.added", {
+              name: kept.name,
+              folder: t("localFiles.folder." + PALETTES),
+              note: "",
+            }), {folder: PALETTES, ready: true});
+            if (selectFolder) {
+              p.folder = PALETTES;
+              p.chosen = "palette:" + kept.key;
+            }
+          } catch (error) {
+            refusedLine(item.name, error);
+          }
+        }
+      } finally {
+        store?.close();
+      }
+      if (changed) await notifyPalettesChanged();
     }
     async function addSkins(skinsMap, conflicts, selectFolder = true) {
       if (!skinStore || !skinsMap?.size) return;
@@ -672,8 +797,9 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
     async function addEnd() {
       const {batch, sources, reserved, left, textureStems: groupTextureStems, hasBabies} = group;
       group = null;
-      for (const {textures: directTextures, skins: directSkins, conflicts} of sources.values()) {
+      for (const {textures: directTextures, palettes: directPalettes, skins: directSkins, conflicts} of sources.values()) {
         if (directTextures?.size) await addTextures(directTextures, conflicts, !hasBabies);
+        if (directPalettes?.size) await addPalettes(directPalettes, conflicts, !hasBabies);
         if (directSkins?.size) await addSkins(directSkins, conflicts, !hasBabies);
       }
       const deferForBabies = Boolean(hasTextures && batch?.babies.length);
@@ -761,6 +887,32 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
         p.chosen = "skin:" + kept.key;
         return;
       }
+      if (found.kind === "palette") {
+        const store = await textureStore.open({create: true});
+        let kept;
+        try {
+          const current = await store.read(found.item.key);
+          if (!current || current.id !== found.item.id) {
+            throw new BabyzFileError("changed", "The palette changed in another tab. Upload the file again.");
+          }
+          const now = Math.trunc(Date.now() / 1000);
+          kept = await store.put({
+            folder: PALETTES,
+            name: found.item.name,
+            bytes: found.bytes,
+            stat: {mtime: now, ctime: current.stat.ctime},
+            replace: true,
+          });
+        } finally {
+          store.close();
+        }
+        await notifyPalettesChanged();
+        result("replaced", found.name, t("localFiles.result.replaced", {name: found.name,
+          folder: t("localFiles.folder." + PALETTES), note: ""}), {folder: PALETTES, ready: true});
+        p.folder = PALETTES;
+        p.chosen = "palette:" + kept.key;
+        return;
+      }
       if (found.kind === "texture") {
         const store = await textureStore.open({create: true});
         let kept;
@@ -803,11 +955,13 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       const photos = conflicts.filter(({found}) => found.kind === "photo").map(({found}) => found.name);
       const kept = conflicts.filter(({found}) => found.kind === "book").map(({found}) => found.existing);
       const texNames = conflicts.filter(({found}) => found.kind === "texture").map(({found}) => found.name);
+      const palNames = conflicts.filter(({found}) => found.kind === "palette").map(({found}) => found.name);
       const skinNames = conflicts.filter(({found}) => found.kind === "skin").map(({found}) => found.name);
       return [
         photos.length ? `The Picture Gallery already keeps another photo named ${i18n.list(photos)}. Replace it with the file?` : "",
         kept.length ? `There is already a Baby Book for ${i18n.list(kept)}. Replace its pages with the file's?` : "",
         texNames.length ? `Textures already keeps another bitmap named ${i18n.list(texNames)}. Replace it with the file?` : "",
+        palNames.length ? `Palettes already keeps another palette named ${i18n.list(palNames)}. Replace it with the file?` : "",
         skinNames.length ? `Skinz already keeps another Case skin named ${i18n.list(skinNames)}. Replace it with the file?` : "",
       ].filter(Boolean).join("\n");
     }
@@ -821,6 +975,16 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
         try {
           const file = store && await store.read(entry.skin.key);
           if (!file) throw new BabyzFileError("missing", "That Case skin is no longer kept in this browser.");
+          return {name: file.name, bytes: file.bytes};
+        } finally {
+          store?.close();
+        }
+      }
+      if (entry.palette) {
+        const store = await textureStore.open({create: false});
+        try {
+          const file = store && await store.read(entry.palette.key);
+          if (!file) throw new BabyzFileError("missing", "That palette is no longer kept in this browser.");
           return {name: file.name, bytes: file.bytes};
         } finally {
           store?.close();
@@ -880,7 +1044,8 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
         group = {sources: new Map(), ...given};
       },
       count: folder => folder.id === PHOTOS ? p.photos.length : folder.id === BOOKS ? p.books.length :
-        folder.id === TEXTURES ? p.textures.length : folder.id === SKINZ ? p.skins.length : entries(folder.id).length,
+        folder.id === TEXTURES ? p.textures.length : folder.id === PALETTES ? p.palettes.length :
+        folder.id === SKINZ ? p.skins.length : entries(folder.id).length,
       check: entry => p.folder === SKINZ && (entry.skin || entry.bundledSkin) ? entry.current === true : null,
       pressed: (entry, {boxed, twice}) => {
         if (p.folder === SKINZ && (boxed || twice)) {
@@ -892,13 +1057,16 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       statusColumn: folder => folder === BOOKS ? "babyz.localFiles.column.pages"
         : folder === SKINZ ? "localFiles.column.status" : "localFiles.column.where",
       renames: () => false,
-      deletes: folder => folder === RECORDS || (hasTextures && folder === TEXTURES) || (hasSkins && folder === SKINZ),
+      deletes: folder => folder === RECORDS || (hasTextures && (folder === TEXTURES || folder === PALETTES)) ||
+        (hasSkins && folder === SKINZ),
       deleteQuestion: ({entry}) => entry.skin
         ? "Delete " + entry.name + " from Skinz?" +
           (entry.current ? " The Carrying Case will return to Default.bmp." : "")
-        : entry.texture
-          ? "Delete " + entry.name + " from Textures? Babies that use this texture will draw without it."
-          : "Delete " + entry.name + " and remove its records from the house?",
+        : entry.palette
+          ? "Delete " + entry.name + " from Palettes?"
+          : entry.texture
+            ? "Delete " + entry.name + " from Textures? Babies that use this texture will draw without it."
+            : "Delete " + entry.name + " and remove its records from the house?",
       async remove({entry}) {
         if (entry.skin) {
           const store = await skinStore.open({create: false});
@@ -913,6 +1081,17 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
           }
           notifySkinsChanged();
           return entry.name + " was removed from Skinz.";
+        }
+        if (entry.palette) {
+          const store = await textureStore.open({create: false});
+          try {
+            if (!store) throw new BabyzFileError("missing", "That palette was already removed.");
+            await store.remove(entry.palette.key, entry.palette.id);
+          } finally {
+            store?.close();
+          }
+          await notifyPalettesChanged();
+          return entry.name + " was removed from Palettes.";
         }
         if (entry.texture) {
           const store = await textureStore.open({create: false});
@@ -931,7 +1110,7 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       },
       keyRefused(entry, key) {
         if (key === "Enter" && entry.key) return false;
-        if ((entry.record || entry.texture || entry.skin) && key === "Delete") return false;
+        if ((entry.record || entry.texture || entry.palette || entry.skin) && key === "Delete") return false;
         if (entry.bundledSkin) {
           message(key === "Enter"
             ? "Start the house to download a built-in Case skin."
@@ -940,6 +1119,10 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
         }
         if (entry.skin) {
           message("To rename a Case skin, download it, change the filename and upload it again.");
+          return true;
+        }
+        if (entry.palette) {
+          message("To rename a palette, download it, change the filename and upload it again.");
           return true;
         }
         if (entry.texture) {
@@ -1025,6 +1208,8 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
           t: (key, params) => baseI18n.t(
             key === "localFiles.note.textures" ? "babyz.localFiles.note.textures"
               : key === "localFiles.works.textures" ? "babyz.localFiles.works.textures"
+              : key === "localFiles.note.palettes" ? "babyz.localFiles.note.palettes"
+              : key === "localFiles.works.palettes" ? "babyz.localFiles.works.palettes"
               : key,
             params,
           ),
@@ -1034,7 +1219,7 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
           folders: [...house ? [{id: BABIES, accepts: true}, {id: GRANDMA, accepts: true, uploads: false}] : [],
             {id: PHOTOS, accepts: true}, ...books ? [{id: BOOKS, accepts: true}] : [],
             ...records ? [{id: RECORDS, accepts: true}] : [],
-            ...hasTextures ? [{id: TEXTURES, accepts: true}] : [],
+            ...hasTextures ? [{id: TEXTURES, accepts: true}, {id: PALETTES, accepts: true}] : [],
             ...hasSkins ? [{id: SKINZ, accepts: true}] : []],
           folderActions,
           bounds: {fileBytes: hasSkins ? Math.max(PHOTO_BYTES, BABYZ_SKIN_BYTES) : PHOTO_BYTES, nameLength: PHOTO_NAME_LIMIT},

@@ -1,0 +1,10 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [57, 40, 0],
+  "frames": [
+    {"name": "Left", "bounds": [172, 388, 227, 428], "origin": [0, 0, 600, 600], "flags": 6, "offset": 0},
+    {"name": "Right", "bounds": [371, 388, 428, 428], "origin": [0, 0, 600, 600], "flags": 6, "offset": 2240},
+    {"name": "Middle", "bounds": [278, 398, 310, 428], "origin": [0, 0, 600, 600], "flags": 7, "offset": 4640}
+  ]
+}

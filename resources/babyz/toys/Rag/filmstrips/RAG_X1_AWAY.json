@@ -1,0 +1,8 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [43, 17, 0],
+  "frames": [
+    {"name": "AwayA", "bounds": [278, 292, 321, 309], "origin": [0, 0, 600, 600], "flags": 7, "offset": 0}
+  ]
+}

@@ -1025,7 +1025,7 @@ function resolveDirectory(directory) {
 }
 
 function resolveDecodedGroup(rawGroup, directory, groupIndex) {
-  if (rawGroup instanceof Uint8Array) return readBallzAnimationFrames(rawGroup, directory, groupIndex).frames;
+  if (rawGroup instanceof Uint8Array) return readBallzAnimationFrames(rawGroup, directory, groupIndex, {arena: true}).frames;
   if (Array.isArray(rawGroup)) return rawGroup;
   if (rawGroup && Array.isArray(rawGroup.frames)) return rawGroup.frames;
   throw new TypeError(`getGroupFrames(${groupIndex}) must return BDT Uint8Array bytes or decoded frames.`);

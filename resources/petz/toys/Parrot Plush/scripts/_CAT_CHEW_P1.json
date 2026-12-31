@@ -1,0 +1,18 @@
+{
+  "format": "reframed-scp-v1",
+  "wordBits": 32,
+  "signature": "PFM_[V2.001] (c) 1997 PF. Magic, Inc. Lets not talk about me.",
+  "stateCount": 227,
+  "startState": 79,
+  "headerWords": [0, 0],
+  "actions": [
+    {"id": 100000, "startState": 79, "endState": 79, "metadata": [0, 0, 0, 3, 65535, 0], "scriptCount": 1, "firstScript": 0},
+    {"id": 100001, "startState": 0, "endState": 0, "metadata": [65535, 0, 0, 3, 65535, 0], "scriptCount": 1, "firstScript": 1},
+    {"id": 100002, "startState": 0, "endState": 0, "metadata": [65535, 0, 0, 3, 65535, 0], "scriptCount": 1, "firstScript": 2}
+  ],
+  "scripts": [
+    {"index": 0, "tokens": ["op:0", "op:99"]},
+    {"index": 1, "tokens": ["op:0", "op:85", "op:47", 1, 3, "op:39", 220, 1, "op:39", 1130, 1, "op:85", "op:47", 2, 4, "op:58", 5, "op:47", -20, 20, "op:39", 210, 1, "op:17", "op:58", 5, 0, "op:39", 215, 1, "op:29", "op:39", 210, "op:47", 1, 2, "op:9", 5, "op:39", 210, "op:47", 1, 2, "op:17", "op:9", 5, "op:39", 210, "op:47", 2, 4, "op:99"]},
+    {"index": 2, "tokens": ["op:0", "op:85", "op:47", 2, 4, "op:39", 1171, 1, "op:85", "op:47", 2, 4, "op:58", 5, "op:47", -20, 20, "op:39", 210, 1, "op:17", "op:58", 5, 0, "op:39", 215, 1, "op:29", "op:39", 210, "op:47", 1, 2, "op:9", 5, "op:39", 210, "op:47", 1, 2, "op:17", "op:9", 5, "op:39", 210, "op:47", 2, 4, "op:99"]}
+  ]
+}

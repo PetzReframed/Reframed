@@ -146,7 +146,7 @@ function rebuild() {
   task = null;
   rendered = null;
   resetPreview();
-  if (!/\.pet$/i.test(pet.name)) return message("Choose a file ending in .pet.", true);
+  if (!/\.(?:pet|pet\.json)$/i.test(pet.name)) return message("Choose a file ending in .pet or .pet.json.", true);
   if (!pet.size) return message("This file is empty. Choose another .pet file.", true);
   if (pet.size > PET_INSPECTION_MAX_BYTES) return message("Choose a .pet file no larger than 16 MB.", true);
   message("Loading your pet…");

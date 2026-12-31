@@ -908,17 +908,27 @@ test("household Back Up and Restore round-trip custom Case skins alongside textu
     const srcTextures = babyzTextureStore({indexedDB: srcDb, keeper, load});
     const srcSkins = babyzCaseSkinStore({indexedDB: srcDb, keeper, load});
     const texBytes = makeTextureBmp();
+    const actBytes = new Uint8Array(768);
+    for (let i = 0; i < 256; i++) {
+      actBytes[i * 3] = i;
+      actBytes[i * 3 + 1] = 255 - i;
+      actBytes[i * 3 + 2] = (i * 3) & 255;
+    }
     await srcTextures.putFiles([{name: "quilt_tile.bmp", bytes: texBytes}], {time: 100});
+    await srcTextures.putPalettes([{name: "sunny.act", bytes: actBytes}], {time: 110});
     await srcSkins.putSkin({name: "Meadow.bmp", bytes: validSkin, time: 120});
     storage.setItem("babyz:petz-case-enabled", "true");
     storage.setItem("babyz:petz-case-skin", "custom:meadow.bmp");
 
     const exported = await exportBabyzBackup({storage, textures: srcTextures, skins: srcSkins});
     assert.equal(exported.textures, 1);
+    assert.equal(exported.palettes, 1);
     assert.equal(exported.skins, 1);
     const unzipped = await unzip(exported.file);
     assert.deepEqual(unzipped["Babyz/Skinz/Meadow.bmp"], validSkin);
     assert.deepEqual(unzipped["Babyz/Textures/quilt_tile.bmp"], texBytes);
+    assert.equal(JSON.parse(new TextDecoder().decode(unzipped["Babyz/Palettes/sunny.palette.json"])).format,
+      "reframed-palette-v1");
 
     const dstStorage = memoryStorage(OTHERS);
     const dstDb = skinDatabases();
@@ -931,6 +941,7 @@ test("household Back Up and Restore round-trip custom Case skins alongside textu
       skins: dstSkins,
     });
     assert.equal(counts.textures, 1);
+    assert.equal(counts.palettes, 1);
     assert.equal(counts.skins, 1);
     assert.equal(dstStorage.getItem("babyz:petz-case-enabled"), "true");
     assert.equal(dstStorage.getItem("babyz:petz-case-skin"), "custom:meadow.bmp");
@@ -938,6 +949,8 @@ test("household Back Up and Restore round-trip custom Case skins alongside textu
     assert.deepEqual(restoredSkin.bytes, validSkin);
     const restoredTexMap = await dstTextures.loadMap();
     assert.deepEqual(restoredTexMap.get("QUILT_TILE"), texBytes);
+    const restoredPalMap = await dstTextures.loadPalettesMap();
+    assert.equal(restoredPalMap.get("SUNNY")?.name, "sunny.palette.json");
     for (const [key, value] of OTHERS) assert.equal(dstStorage.getItem(key), value);
     void save;
   });

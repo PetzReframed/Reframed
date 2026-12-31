@@ -257,7 +257,14 @@ test("a kept baby is its whole save and its room, under its page's name and amon
   assert.equal(kept.room, "Nursery");
   assert.deepEqual(kept.save, save);
   assert.deepEqual(decodeBabySave(encodeBabySave(save)), save);
-  assert.deepEqual(JSON.parse(storage.getItem(babyzBabyKey(id))), {version: 1, room: "Nursery", save: encodeBabySave(save)});
+  const storedRecord = JSON.parse(storage.getItem(babyzBabyKey(id)));
+  assert.equal(storedRecord.version, 2);
+  assert.equal(storedRecord.room, "Nursery");
+  assert.equal(storedRecord.baby.format, "reframed-baby-save-v1");
+  // Legacy version-1 Base64 records remain readable alongside version-2 structured records.
+  storage.setItem(babyzBabyKey(id), JSON.stringify({version: 1, room: "Nursery", save: encodeBabySave(save)}));
+  assert.deepEqual(readKeptBaby(storage, id), {room: "Nursery", save});
+  keepBaby(storage, id, {room: "Nursery", save});
   assert.throws(() => keepBaby(storage, id, {room: "Garage", save}), /rooms of the house/);
   keepBaby(storage, id, {room: "Family Room", save});
   assert.equal(readKeptBaby(storage, id).room, "Family Room");

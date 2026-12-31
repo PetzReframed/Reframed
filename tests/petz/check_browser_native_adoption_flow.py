@@ -168,9 +168,13 @@ def adopt(browser, origin, breed, stray, worker=False, after=None, random_name=F
             state = page.evaluate(snapshot)
             if state['error'] or errors:
                 raise RuntimeError(state['error'] or '\n'.join(errors))
-            if native(page, f"R=>{{const b={WORLD}.global66a820.field32a;return String.fromCharCode(...b.slice(0,b.indexOf(0)));}}") == destination:
-                break
+            area_now = native(page, f"R=>{{const b={WORLD}.global66a820.field32a;return String.fromCharCode(...b.slice(0,b.indexOf(0)));}}")
             dialog = page.locator('[role=dialog][data-native-dialog-id]')
+            if destination == 'Adoption Center':
+                if adopted is not None and not dialog.count() and native(page, f"R=>{WORLD}.global66aa04") == 1 and native(page, slots) == [None, None]:
+                    break
+            elif area_now == destination:
+                break
             if dialog.count():
                 identity = dialog.last.get_attribute('data-native-dialog-id')
                 heading = page.locator('[role=dialog] [data-native-control-id="1108"]').last.text_content() if identity == '163' else ''
@@ -197,7 +201,7 @@ def adopt(browser, origin, breed, stray, worker=False, after=None, random_name=F
                     page.locator('[role=dialog][data-native-dialog-id="164"]').wait_for(timeout=30000); check_dialog_geometry(page, 164)
                     room_select = page.locator('[role=dialog][data-native-dialog-id="164"] [data-adoption-destination-select]')
                     room_options = room_select.evaluate('s=>({value:s.value,options:[...s.options].map(o=>o.value)})')
-                    assert room_options['value'] == 'Family Room' and destination in room_options['options'] and 'Adoption Center' not in room_options['options'] and 'Nursery' not in room_options['options'], room_options
+                    assert room_options['value'] == 'Family Room' and destination in room_options['options'] and 'Adoption Center' in room_options['options'] and 'Nursery' not in room_options['options'], room_options
                     if destination != 'Family Room':
                         room_select.select_option(destination)
                     pledge = page.evaluate("()=>[...document.querySelectorAll('[role=dialog][data-native-dialog-id=\"164\"] [data-native-control-id]')].map(e=>e.textContent)")
@@ -210,9 +214,12 @@ def adopt(browser, origin, breed, stray, worker=False, after=None, random_name=F
             page.wait_for_timeout(100)
         assert adopted is not None, 'Original naming dialog was not shown for ' + breed
         poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 20)
-        result = native(page, f"""R=>{{const w={WORLD},b=w.global66a820.field32a,rows=w.global66aa04,c=w.global66ab54?.execution,name=p=>p?String.fromCharCode(...p.execution.field3696.slice(0,p.execution.field3696.indexOf(0))):null;
-            return{{area:String.fromCharCode(...b.slice(0,b.indexOf(0))),rows,caseSlots:c?[name(c.field3d98.fieldc),name(c.field3da8.fieldc)]:null}};}}""")
-        assert result['area'] == destination and result['rows'] == 1 and NAME in (result['caseSlots'] or []), result
+        result = native(page, f"""R=>{{const w={WORLD},b=w.global66a820.field32a,rows=w.global66aa04,c=w.global66ab54?.execution,a=w.global66aacc?.execution,name=p=>p?String.fromCharCode(...p.execution.field3696.slice(0,p.execution.field3696.indexOf(0))):null;
+            return{{area:String.fromCharCode(...b.slice(0,b.indexOf(0))),rows,caseSlots:c?[name(c.field3d98.fieldc),name(c.field3da8.fieldc)]:null,shelterSlots:a?[name(a.field3cf0),name(a.field3d00)]:null}};}}""")
+        if destination == 'Adoption Center':
+            assert result['area'] == 'Adoption Center' and result['rows'] == 1 and result['shelterSlots'] == [None, None], result
+        else:
+            assert result['area'] == destination and result['rows'] == 1 and NAME in (result['caseSlots'] or []), result
         assert page.evaluate("()=>localStorage.getItem('petz-port.adoption-room')") == (None if destination == 'Family Room' else destination)
         heads = page.evaluate("async()=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).map(f=>{let s='';for(const b of f.bytes)s+=String.fromCharCode(b);return{name:f.name,size:f.bytes.length,encoded:btoa(s)};});}finally{store.close();}}")
         assert [h['name'] for h in heads] == [NAME + '.pet'], [h['name'] for h in heads]

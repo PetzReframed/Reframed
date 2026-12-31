@@ -114,3 +114,144 @@ export function writeOddballzEggProfile({values=[],name}={}){
 }
 // The profile numbers of the fields a file holds (the name's, 45, among them).
 export const ODDBALLZ_EGG_PROFILE_FIELDS=Object.freeze(definitions.map(([,id])=>id));
+
+// Modern human- and machine-editable Oddballz egg profile (.egg.json,
+// reframed-oddballz-egg-v1) with bidirectional conversion to/from retail .INI.
+export const REFRAMED_ODDBALLZ_EGG_FORMAT='reframed-oddballz-egg-v1';
+const sliderDefinitions=definitions.filter(([,id])=>id>=6&&id<=20);
+const sliderIdsByLower=new Map(sliderDefinitions.map(([label,id])=>[label.toLowerCase(),[label,id]]));
+const utf8Decoder=new TextDecoder('utf-8',{fatal:true});
+const utf8Encoder=new TextEncoder();
+
+export function isReframedOddballzEggBytes(bytes){
+ if(!(bytes instanceof Uint8Array)||bytes.length<24||bytes.length>ODDBALLZ_EGG_PROFILE_MAX_BYTES)return false;
+ let at=0;
+ while(at<bytes.length&&(bytes[at]===0x20||bytes[at]===0x09||bytes[at]===0x0a||bytes[at]===0x0d))at++;
+ if(bytes[at]!==0x7b)return false;
+ const head=new TextDecoder('latin1').decode(bytes.subarray(at,Math.min(bytes.length,at+256)));
+ return head.includes('"'+REFRAMED_ODDBALLZ_EGG_FORMAT+'"');
+}
+
+export function readReframedOddballzEggProfile(bytes){
+ if(!(bytes instanceof Uint8Array)||bytes.length===0||bytes.length>ODDBALLZ_EGG_PROFILE_MAX_BYTES)
+  throw Error('Expected a bounded Oddballz egg profile JSON file.');
+ let doc;
+ try{doc=JSON.parse(utf8Decoder.decode(bytes));}
+ catch{throw Error('Invalid UTF-8 JSON in Oddballz egg profile.');}
+ if(!doc||typeof doc!=='object'||Array.isArray(doc)||doc.format!==REFRAMED_ODDBALLZ_EGG_FORMAT||doc.version!==1)
+  throw Error('Unsupported Oddballz egg profile JSON format.');
+ const allowedKeys=new Set(['format','version','creature','name','sliders','lastVisit','firstTime','brandNewEgg','extras']);
+ for(const key of Object.keys(doc))if(!allowedKeys.has(key))throw Error('Unexpected field in Oddballz egg profile: '+key+'.');
+
+ const values=[];
+ const seen=new Set();
+ let name;
+ if(doc.name!==undefined&&doc.name!==null){
+  if(typeof doc.name!=='string'||doc.name.length>128||/[\u0000-\u001f\u007f-\u009f]/.test(doc.name))
+   throw Error('Invalid Oddball Name.');
+  name=doc.name;
+  seen.add(45);
+ }
+ if(doc.sliders!==undefined){
+  if(!doc.sliders||typeof doc.sliders!=='object'||Array.isArray(doc.sliders))
+   throw Error('Expected an object of Oddballz slider values.');
+  for(const [rawKey,val] of Object.entries(doc.sliders)){
+   const match=sliderIdsByLower.get(rawKey.trim().toLowerCase());
+   if(!match)throw Error('Unknown Oddballz slider: '+rawKey+'.');
+   const [label,id]=match;
+   if(seen.has(id))throw Error('Duplicate egg profile field: '+label.toLowerCase()+'.');
+   if(!Number.isInteger(val)||val<0||val>100)throw Error('Invalid egg profile value for '+label.toLowerCase()+'.');
+   seen.add(id);
+   values.push([id,val]);
+  }
+ }
+ if(doc.lastVisit!==undefined&&doc.lastVisit!==null){
+  if(typeof doc.lastVisit!=='object'||Array.isArray(doc.lastVisit))throw Error('Invalid lastVisit in Oddballz egg profile.');
+  for(const key of Object.keys(doc.lastVisit))if(!['day','month','year','yearOffset'].includes(key))throw Error('Unexpected lastVisit field: '+key+'.');
+  if(doc.lastVisit.day!==undefined){
+   const d=doc.lastVisit.day;
+   if(!Number.isInteger(d)||d<1||d>31)throw Error('Invalid egg profile value for last day.');
+   seen.add(55);values.push([55,d]);
+  }
+  if(doc.lastVisit.month!==undefined){
+   const m=doc.lastVisit.month;
+   if(!Number.isInteger(m)||m<1||m>12)throw Error('Invalid egg profile value for last month.');
+   seen.add(56);values.push([56,m]);
+  }
+  if(doc.lastVisit.year!==undefined&&doc.lastVisit.yearOffset!==undefined)
+   throw Error('Specify either lastVisit.year or lastVisit.yearOffset, not both.');
+  if(doc.lastVisit.year!==undefined){
+   const y=doc.lastVisit.year;
+   if(!Number.isInteger(y)||y<1900||y>1900+32767)throw Error('Invalid egg profile value for last year.');
+   seen.add(57);values.push([57,y-1900]);
+  }else if(doc.lastVisit.yearOffset!==undefined){
+   const yo=doc.lastVisit.yearOffset;
+   if(!Number.isInteger(yo)||yo<0||yo>32767)throw Error('Invalid egg profile value for last year.');
+   seen.add(57);values.push([57,yo]);
+  }
+ }
+ if(doc.firstTime!==undefined){
+  if(typeof doc.firstTime!=='boolean'&&doc.firstTime!==0&&doc.firstTime!==1)throw Error('Invalid egg profile value for first time.');
+  seen.add(99);values.push([99,doc.firstTime?1:0]);
+ }
+ if(doc.brandNewEgg!==undefined){
+  if(typeof doc.brandNewEgg!=='boolean'&&doc.brandNewEgg!==0&&doc.brandNewEgg!==1)throw Error('Invalid egg profile value for brand new egg.');
+  seen.add(137);values.push([137,doc.brandNewEgg?1:0]);
+ }
+ if(!seen.size)throw Error('No supported fields in the ODDBALLZ section.');
+ if(seen.has(55)&&seen.has(56)&&!possibleOddballzVisitDate(new Map(values)))throw Error('Invalid egg profile visit date.');
+ values.sort((a,b)=>a[0]-b[0]);
+ const out=name===undefined?{values}:{values,name};
+ if(typeof doc.creature==='string'&&doc.creature.trim())out.creature=doc.creature.trim();
+ if(doc.extras&&typeof doc.extras==='object'&&!Array.isArray(doc.extras))out.extras=doc.extras;
+ return out;
+}
+
+export function readAnyOddballzEggProfile(bytes){
+ return isReframedOddballzEggBytes(bytes)?readReframedOddballzEggProfile(bytes):readOddballzEggProfile(bytes);
+}
+
+export function writeReframedOddballzEggProfile({values=[],name,creature,extras}={}, {pretty=true}={}){
+ const rows=new Map(values);
+ const sliders={};
+ for(const [label,id,min,max] of sliderDefinitions){
+  const val=rows.get(id);
+  if(val===undefined)continue;
+  if(!Number.isInteger(val)||val<min||val>max)throw Error('Invalid egg profile value for '+label.toLowerCase()+'.');
+  sliders[label]=val;
+ }
+ if(name!==undefined&&(typeof name!=='string'||name.length>128||/[\u0000-\u001f\u007f-\u009f]/.test(name)))
+  throw Error('Invalid Oddball Name.');
+
+ const day=rows.get(55),month=rows.get(56),yearOffset=rows.get(57);
+ if(day!==undefined&&(!Number.isInteger(day)||day<1||day>31))throw Error('Invalid egg profile value for last day.');
+ if(month!==undefined&&(!Number.isInteger(month)||month<1||month>12))throw Error('Invalid egg profile value for last month.');
+ if(yearOffset!==undefined&&(!Number.isInteger(yearOffset)||yearOffset<0||yearOffset>32767))throw Error('Invalid egg profile value for last year.');
+ if(day!==undefined&&month!==undefined&&!possibleOddballzVisitDate(rows))throw Error('Invalid egg profile visit date.');
+
+ const firstTime=rows.get(99),brandNewEgg=rows.get(137);
+ if(firstTime!==undefined&&(firstTime!==0&&firstTime!==1))throw Error('Invalid egg profile value for first time.');
+ if(brandNewEgg!==undefined&&(brandNewEgg!==0&&brandNewEgg!==1))throw Error('Invalid egg profile value for brand new egg.');
+
+ const hasSliders=Object.keys(sliders).length>0;
+ const hasVisit=day!==undefined||month!==undefined||yearOffset!==undefined;
+ if(!hasSliders&&!hasVisit&&name===undefined&&firstTime===undefined&&brandNewEgg===undefined)
+  throw Error('No supported fields in the ODDBALLZ section.');
+
+ const doc={
+  format:REFRAMED_ODDBALLZ_EGG_FORMAT,
+  version:1,
+  ...(typeof creature==='string'&&creature.trim()?{creature:creature.trim()}:{}),
+  ...(name!==undefined?{name}:{}),
+  ...(hasSliders?{sliders}:{}),
+  ...(hasVisit?{lastVisit:{
+   ...(day!==undefined?{day}:{}),
+   ...(month!==undefined?{month}:{}),
+   ...(yearOffset!==undefined?{year:1900+yearOffset}:{}),
+  }}:{}),
+  ...(firstTime!==undefined?{firstTime:Boolean(firstTime)}:{}),
+  ...(brandNewEgg!==undefined?{brandNewEgg:Boolean(brandNewEgg)}:{}),
+  ...(extras&&typeof extras==='object'&&!Array.isArray(extras)&&Object.keys(extras).length?{extras}:{}),
+ };
+ return utf8Encoder.encode(JSON.stringify(doc,null,pretty?2:0)+(pretty?'\n':''));
+}

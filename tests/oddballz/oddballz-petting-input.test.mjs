@@ -568,7 +568,7 @@ test('saved cursor distance uses signed WORD deltas, the padded rectangle is inc
  assert.equal(oddballzPettingDistance(w),5);
 });
 
-const tree=new URL('../../resources/oddballz/',import.meta.url),walretScript=new URL('eggs/WALRET/odd/scripts/WA.scp',tree);
+const tree=new URL('../../resources/oddballz/',import.meta.url),walretScript=new URL('eggs/WALRET/odd/scripts/WA.json',tree);
 test('Walret active petting advances the authored region 3 script through original BDT poses', {skip:!existsSync(walretScript)&&'Original Walret resources unavailable'},()=>{
  const f=activeFixture([100,100,100,0,100,0,100,100,0]),{w,cat,sprite}=f;
  sprite.library=readOddballzScripts(readFileSync(walretScript));

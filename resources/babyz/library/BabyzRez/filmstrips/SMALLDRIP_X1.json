@@ -1,0 +1,17 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [6, 13, 0],
+  "frames": [
+    {"name": "Drip", "bounds": [297, 260, 300, 261], "origin": [0, 0, 600, 600], "flags": 2, "offset": 0},
+    {"name": "", "bounds": [297, 260, 301, 262], "origin": [0, 0, 600, 600], "flags": 0, "offset": 4},
+    {"name": "", "bounds": [296, 260, 302, 263], "origin": [0, 0, 600, 600], "flags": 0, "offset": 12},
+    {"name": "", "bounds": [296, 260, 302, 266], "origin": [0, 0, 600, 600], "flags": 0, "offset": 36},
+    {"name": "", "bounds": [296, 260, 302, 267], "origin": [0, 0, 600, 600], "flags": 0, "offset": 84},
+    {"name": "", "bounds": [296, 260, 301, 270], "origin": [0, 0, 600, 600], "flags": 0, "offset": 140},
+    {"name": "", "bounds": [296, 260, 302, 273], "origin": [0, 0, 600, 600], "flags": 0, "offset": 220},
+    {"name": "", "bounds": [296, 283, 302, 296], "origin": [0, 0, 600, 600], "flags": 0, "offset": 324},
+    {"name": "", "bounds": [297, 309, 301, 321], "origin": [0, 0, 600, 600], "flags": 0, "offset": 428},
+    {"name": "", "bounds": [297, 337, 300, 343], "origin": [0, 0, 600, 600], "flags": 5, "offset": 476}
+  ]
+}

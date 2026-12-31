@@ -1,0 +1,33 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [80, 100, 0],
+  "frames": [
+    {"name": "DroppedA", "bounds": [267, 293, 343, 359], "origin": [0, 0, 600, 600], "flags": 2, "offset": 0},
+    {"name": "", "bounds": [267, 299, 342, 371], "origin": [0, 0, 600, 600], "flags": 0, "offset": 5016},
+    {"name": "", "bounds": [267, 309, 342, 378], "origin": [0, 0, 600, 600], "flags": 0, "offset": 10488},
+    {"name": "", "bounds": [267, 305, 342, 371], "origin": [0, 0, 600, 600], "flags": 0, "offset": 15732},
+    {"name": "", "bounds": [267, 299, 342, 370], "origin": [0, 0, 600, 600], "flags": 0, "offset": 20748},
+    {"name": "", "bounds": [267, 300, 343, 374], "origin": [0, 0, 600, 600], "flags": 0, "offset": 26144},
+    {"name": "", "bounds": [267, 307, 344, 376], "origin": [0, 0, 600, 600], "flags": 0, "offset": 31768},
+    {"name": "", "bounds": [267, 310, 342, 376], "origin": [0, 0, 600, 600], "flags": 0, "offset": 37288},
+    {"name": "", "bounds": [267, 310, 342, 377], "origin": [0, 0, 600, 600], "flags": 0, "offset": 42304},
+    {"name": "", "bounds": [267, 312, 342, 378], "origin": [0, 0, 600, 600], "flags": 4, "offset": 47396},
+    {"name": "GrabbedA", "bounds": [267, 293, 343, 359], "origin": [0, 0, 600, 600], "flags": 6, "offset": 52412},
+    {"name": "FloorLidOpen", "bounds": [266, 278, 342, 378], "origin": [0, 0, 600, 600], "flags": 6, "offset": 57428},
+    {"name": "RestingA", "bounds": [267, 312, 342, 378], "origin": [0, 0, 600, 600], "flags": 6, "offset": 65028},
+    {"name": "DroppedB", "bounds": [267, 292, 344, 354], "origin": [0, 0, 600, 600], "flags": 2, "offset": 70044},
+    {"name": "", "bounds": [267, 299, 344, 367], "origin": [0, 0, 600, 600], "flags": 0, "offset": 75004},
+    {"name": "", "bounds": [266, 309, 344, 375], "origin": [0, 0, 600, 600], "flags": 0, "offset": 80444},
+    {"name": "", "bounds": [267, 305, 344, 367], "origin": [0, 0, 600, 600], "flags": 0, "offset": 85724},
+    {"name": "", "bounds": [267, 299, 344, 365], "origin": [0, 0, 600, 600], "flags": 0, "offset": 90684},
+    {"name": "", "bounds": [267, 300, 344, 370], "origin": [0, 0, 600, 600], "flags": 0, "offset": 95964},
+    {"name": "", "bounds": [266, 308, 346, 373], "origin": [0, 0, 600, 600], "flags": 0, "offset": 101564},
+    {"name": "", "bounds": [266, 310, 344, 372], "origin": [0, 0, 600, 600], "flags": 0, "offset": 106764},
+    {"name": "", "bounds": [266, 309, 344, 373], "origin": [0, 0, 600, 600], "flags": 0, "offset": 111724},
+    {"name": "", "bounds": [266, 312, 344, 374], "origin": [0, 0, 600, 600], "flags": 4, "offset": 116844},
+    {"name": "GrabbedB", "bounds": [267, 292, 344, 354], "origin": [0, 0, 600, 600], "flags": 6, "offset": 121804},
+    {"name": "MWaveLidOpen", "bounds": [265, 281, 344, 374], "origin": [0, 0, 600, 600], "flags": 6, "offset": 126764},
+    {"name": "RestingB", "bounds": [266, 312, 344, 374], "origin": [0, 0, 600, 600], "flags": 7, "offset": 134204}
+  ]
+}
