@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 from server.petz.assets import AssetError, PeFile
-from tools.babyz.closet import Closet, closet_buttons, closet_sounds, scroll_limit
+from tools.babyz.closet import Closet, closet_buttons, closet_search_bar, closet_sounds, scroll_limit
 from tools.babyz.kitchen_fridge import bounds, frame_image, frames_of
 from tools.babyz.nursery_browser import PLASTIC_DROP, PLASTIC_PICKUP, filmstrip_group, sound_bank, toy_banner, toy_class_setting
 from tools.babyz.nursery_preview import named_frame
@@ -221,7 +221,7 @@ def records_view(game_dir: Path, room: PeFile, songs: Path, colors: list[str], w
              f'cursor="grab" transform="translate({body_x} {body_y})"><use href="#record-player-{resting_body}"/></g>'
              f'<g data-records="">{loose}</g>'
              f'<g data-needle="" transform="translate({dx} {dy})"><use href="#record-needle-{resting_needle}"/></g>'
-             f'{closet_buttons(room, colors, CABINET_CLOSET)}</svg>')
+             f'{closet_buttons(room, colors, CABINET_CLOSET)}</svg>{closet_search_bar("Family Room")}')
     resources = game_dir / "Resource"
     listing, waves = resources / "BabyzRez.dll", resources / "BabyzSnd.dll"
     shared = listing.is_file() and waves.is_file()
