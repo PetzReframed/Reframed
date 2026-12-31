@@ -139,7 +139,8 @@ function speechDictionary(doc) {
   return {dictionary, matches, complete, accepts, unpack, partial};
 }
 
-function bindWordStrengths(doc, section, {dictionary, matches, unpack, partial}, saved, prior, keep) {
+function bindWordStrengths(doc, section, {dictionary, matches, unpack, partial}, saved, prior, keep,
+                           listen = (target, type, fn) => target.addEventListener(type, fn)) {
   const native = saved.length ? partial(saved) : null;
   const words = native?.words ?? new Map(), extra = [];
   if (native) {
@@ -175,7 +176,7 @@ function bindWordStrengths(doc, section, {dictionary, matches, unpack, partial},
     return section.dataset.wordStrengthChanges;
   }
   if (saved.length || words.size) publish();
-  doc.addEventListener("babyz-word-strength", event => {
+  listen(doc, "babyz-word-strength", event => {
     const changes = event.detail?.changes;
     if (!Array.isArray(changes) || !changes.length || !changes.every(change => change &&
         matches(change.id, change.phonemes, change.strength) && (!saved.length || words.has(change.id)))) return;
@@ -412,7 +413,13 @@ function showDevelopment(panel, name, progress, section) {
       music >= 1 ? "Try taking turns playing notes on the Floor Piano." : "Tap a note on the Floor Piano for your baby to hear.";
   }
   update(progress);
-  return {update, wants, favorites, words};
+  return {update, wants, favorites, words, remove: () => card.remove?.()};
+}
+
+function resetDataset(node, snapshot) {
+  if (!node?.dataset) return;
+  for (const key of Object.keys(node.dataset)) delete node.dataset[key];
+  if (snapshot) Object.assign(node.dataset, snapshot);
 }
 
 // getIndexedDB answers the browser's IndexedDB; loadShared(name), a module of the game's server's /shared/ (photos.mjs).
@@ -423,14 +430,45 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   }, download = file => downloadFile(doc, file),
   confirm = message => doc.defaultView.confirm(message), bindPlaymates = bindHousePlaymates, bindFiles = bindBabyzLocalFiles,
   playmateId, houseFirst, trackWrite, liveVisits = new Map(), continuing, partnerIds,
-  now = () => Math.floor(Date.now() / 1000), random = () => crypto.getRandomValues(new Uint16Array(1))[0] & 0x7fff}) {
+  now = () => Math.floor(Date.now() / 1000), random = () => crypto.getRandomValues(new Uint16Array(1))[0] & 0x7fff,
+  _services = null, _sessionStart = undefined}) {
   const section = doc.getElementById("babyz-storage");
   const companion = playmateId !== undefined;
   if (!section) return null;
+  const bindingAbort = new AbortController();
+  const {signal} = bindingAbort;
+  const listen = (target, type, handler, opts) => {
+    if (!target?.addEventListener) return;
+    const guarded = (...args) => {
+      if (signal.aborted) return;
+      return handler(...args);
+    };
+    target.addEventListener(type, guarded, opts ? {...opts, signal} : {signal});
+  };
   let room = section.dataset.room, cribRoom;
   const status = doc.getElementById("babyz-storage-status");
   const chooser = !companion && doc.getElementById("babyz-restore-file");
   const block = !companion && doc.getElementById("babyz-saved-baby");
+  const services = !companion ? (_services ?? {
+    boundPageSingletons: false,
+    book: null,
+    delegates: {
+      babyName: () => null,
+      bookHouse: null,
+      houseFiles: null,
+      refreshRosterPreview: null,
+    },
+    initial: {
+      section: {...section.dataset},
+      live: doc.getElementById("baby-live")?.dataset ? {...doc.getElementById("baby-live").dataset} : null,
+      care: doc.getElementById("baby-care")?.dataset ? {...doc.getElementById("baby-care").dataset} : null,
+      careText: doc.getElementById("baby-care")?.textContent,
+      rest: doc.getElementById("baby-energy")?.dataset ? {...doc.getElementById("baby-energy").dataset} : null,
+      restText: doc.getElementById("baby-energy")?.textContent,
+      audio: doc.getElementById("held-audio")?.dataset ? {...doc.getElementById("held-audio").dataset} : null,
+      chooserAccept: chooser?.accept,
+    },
+  }) : null;
   const first = houseFirst ?? section.dataset.adoptionId;
   let adoptionId = companion ? playmateId : first, {adoptionName} = section.dataset;
   const naming = !companion && doc.getElementById("babyz-stock-form");
@@ -812,7 +850,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       }
       if (json) keepSetting(key, json, false);
       progressCard?.words();
-    });
+    }, listen);
   }
   // A house import can have readable basic care without a writable set of stages.
   // Keep practice with this baby without guessing offsets or changing unknown values.
@@ -825,7 +863,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   // switch, keeping separate house copies of the same imported baby distinct.
   const careKey = () => recordKey + ":" + (baby.nativeId ?? savedRelations?.uuid ?? "");
   if (naming) {
-    section.sessionStart = Math.floor(doc.defaultView?.performance?.timeOrigin / 1000) || enteredAt;
+    section.sessionStart = _sessionStart ?? (Math.floor(doc.defaultView?.performance?.timeOrigin / 1000) || enteredAt);
     try {
       const session = getSession(), pending = session.getItem(HOUSE_MINUTE);
       session.removeItem(HOUSE_MINUTE);
@@ -960,14 +998,14 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         // The last successful care or development save is still available.
       }
     };
-    doc.defaultView?.addEventListener("pagehide", saveOnHide);
-    doc.addEventListener("babyz-development", event => {
+    listen(doc.defaultView, "pagehide", saveOnHide);
+    listen(doc, "babyz-development", event => {
       if (!development || !validDevelopment(event.detail)) return;
       development = event.detail;
       progressCard?.update(development);
       keepProgress();
     });
-    doc.addEventListener("babyz-age", () => {
+    listen(doc, "babyz-age", () => {
       if (age == null || age === 100) return;
       age = Math.min(100, age + 6);
       section.dataset.age = String(age);
@@ -1020,7 +1058,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   // Movement sounds and the first update use the same status as the illness draw. Status 2
   // (no diaper) lasts for this visit only. SetDiaperStatus clears the dirty flag (0x590c33).
   if (audio && baby) audio.dataset.diaperStatus = String(diaper);
-  doc.addEventListener("babyz-diaper", event => {
+  listen(doc, "babyz-diaper", event => {
     if (!baby || ![0, 1, 2].includes(event.detail?.status)) return;
     diaper = Number(event.detail.status === 1);
     if (kept && (adoptionId || (browserClock && spotLists === undefined))) keepProgress();
@@ -1049,7 +1087,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     // Scan the house only on a native match. All babies in this visit share the
     // same identity check, including copies kept at Grandma's House.
     partnerIds ??= () => roster ??= housePlaymates(storage, first);
-    if (!companion) doc.defaultView?.addEventListener("storage", ({key}) => {
+    if (!companion) listen(doc.defaultView, "storage", ({key}) => {
       if (key === null || key.startsWith(IMPORT_PREFIX) || key.startsWith(ADOPTION_PREFIX)) roster = undefined;
     });
     section.relations = babyzRelations(baby.id, previous.get(key), value => keepSetting(key, value, false),
@@ -1071,8 +1109,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
                                favoriteFood ?? Number(section.dataset.favoriteFood));
   }
   showFavorites();
-  doc.addEventListener("babyz-request", ({detail}) => progressCard?.wants(detail.concept));
-  doc.addEventListener("babyz-favorite-food", event => {
+  listen(doc, "babyz-request", ({detail}) => progressCard?.wants(detail.concept));
+  listen(doc, "babyz-favorite-food", event => {
     const {concept, time} = event.detail ?? {};
     const choice = time === undefined ? concept : {concept, time};
     if (!baby || !Number.isInteger(concept) || !validFoodPreference(choice)) return;
@@ -1081,7 +1119,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     showFavorites();
     keepSetting(babyzFavoriteFoodKey(baby.id), JSON.stringify(choice), savedCare?.favoriteFood != null);
   });
-  doc.addEventListener("babyz-favorite-toy", event => {
+  listen(doc, "babyz-favorite-toy", event => {
     if (!baby || !validToyChoice(event.detail)) return;
     const {concept, time} = event.detail;
     favoriteToy = {concept, time};
@@ -1114,7 +1152,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
     if (imported && clothes) live.dataset.clothes = JSON.stringify(clothes);
   }
-  doc.addEventListener("babyz-clothes", event => {
+  listen(doc, "babyz-clothes", event => {
     if (!baby) return;
     clothes = event.detail;
     if (!kept) return;
@@ -1124,7 +1162,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       // A refused write keeps the clothes for this visit alone.
     }
   });
-  doc.addEventListener("babyz-illness", event => {
+  listen(doc, "babyz-illness", event => {
     const {sick, spots} = event.detail ?? {};
     if (baby && typeof sick === "boolean" && (spots === null || SPOTS.test(spots))) keepIllness({sick, spots});
   });
@@ -1133,7 +1171,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   // contacts in one second produce one write, even during a run of piano notes.
   if (savedCare || adoptionId) {
     let playedAt = baby.playedAt ?? -1;
-    doc.addEventListener("babyz-played", () => {
+    listen(doc, "babyz-played", () => {
       if (companion && !kept) return;
       const time = now();
       if (time <= playedAt || !Number.isInteger(time) || time > 0x7fffffff) return;
@@ -1149,7 +1187,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       }
     });
   }
-  doc.addEventListener("babyz-care-fields", event => {
+  listen(doc, "babyz-care-fields", event => {
     if (!baby || (companion && !kept)) return;
     try {
       saveBaby(event.detail ?? {});
@@ -1224,13 +1262,27 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       adoptionName = section.dataset.adoptionName = name;
       progressCard?.update(development);
     }
-    return {flushProgress, currentFile, visitRecord, renameRecord, stop() {
-      stoppedPlace ??= place();
-      kept = false;
-      doc.defaultView?.removeEventListener?.("pagehide", saveOnHide);
-    }};
+    return {
+      flushProgress,
+      currentFile,
+      visitRecord,
+      renameRecord,
+      stop() {
+        stoppedPlace ??= place();
+        kept = false;
+        doc.defaultView?.removeEventListener?.("pagehide", saveOnHide);
+      },
+      dispose() {
+        stoppedPlace ??= place();
+        kept = false;
+        doc.defaultView?.removeEventListener?.("pagehide", saveOnHide);
+        progressCard?.remove?.();
+        progressCard = undefined;
+        bindingAbort.abort();
+      },
+    };
   }
-  bindSoundOptions(doc, storage);
+  if (!services.boundPageSingletons) bindSoundOptions(doc, storage);
   let indexedDB = null;
   try {
     indexedDB = getIndexedDB();
@@ -1271,12 +1323,29 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   }
   // The house shares the shell minute. Each baby keeps its visit count and care deadline.
   const companions = new Map();
+  function captureVisitHandoff() {
+    let careHandoff = null, frameOffset = null;
+    if (baby) {
+      try {
+        const frame = section.shellFrame?.() % (7 * 840);
+        if (Number.isInteger(frame)) frameOffset = frame;
+        careHandoff = Object.fromEntries([
+          visitRecord(),
+          ...Array.from(companions.values(), guest => guest.visitRecord()),
+        ]);
+      } catch {
+        // The household is safe. Start fresh clocks if care cannot be read.
+      }
+    }
+    return {careHandoff, frameOffset, sessionStart: section.sessionStart};
+  }
   function continueHouse(id) {
     if (baby && id) {
       try {
-        const frame = section.shellFrame?.() % (7 * 840);
-        const care = Object.fromEntries([visitRecord(), ...Array.from(companions.values(), guest => guest.visitRecord())]);
-        getSession().setItem(HOUSE_MINUTE, JSON.stringify({id, day, frame, first, care, start: section.sessionStart}));
+        const {careHandoff, frameOffset, sessionStart} = captureVisitHandoff();
+        getSession().setItem(HOUSE_MINUTE, JSON.stringify({
+          id, day, frame: frameOffset, first, care: careHandoff, start: sessionStart,
+        }));
       } catch {
         // The household is safe. Start fresh clocks if the tab cannot pass them on.
       }
@@ -1285,6 +1354,61 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     kept = false;
     doc.defaultView?.removeEventListener?.("pagehide", saveOnHide);
     reload();
+  }
+  function switchHouseholdInPlace(id, handoff = null) {
+    playmates?.dispose ? playmates.dispose() : playmates?.stop?.();
+    playmates = undefined;
+    for (const handle of companions.values()) handle.dispose ? handle.dispose() : handle.stop?.();
+    companions.clear();
+    progressCard?.remove?.();
+    progressCard = undefined;
+    kept = false;
+    doc.defaultView?.removeEventListener?.("pagehide", saveOnHide);
+    bindingAbort.abort();
+    liveVisits.clear();
+
+    const {initial} = services;
+    resetDataset(section, initial.section);
+    for (const prop of [
+      "attitudes", "driftRows", "readDrifts", "sessionStart", "minuteOffset", "musicOffset",
+      "resumeCareAt", "resumeRhythms", "resumeCrib", "resumeChair", "resumeFloorSleep", "resumeSeat",
+      "familiarToys", "rememberToy", "relations", "shellFrame", "biorhythms", "nextCareAt",
+      "cribStay", "chairStay", "floorSleepStay", "seatStay", "liveSpeech", "learnObjectWord",
+    ]) {
+      delete section[prop];
+    }
+    if (handoff && Number.isInteger(handoff.frameOffset) && handoff.frameOffset > 0 && handoff.frameOffset < 7 * 840) {
+      section.minuteOffset = handoff.frameOffset % 840;
+      section.musicOffset = handoff.frameOffset - section.minuteOffset;
+    }
+    if (live) {
+      resetDataset(live, initial.live);
+      delete live.savedMaterials;
+    }
+    if (care) {
+      resetDataset(care, initial.care);
+      if (initial.careText !== undefined) care.textContent = initial.careText;
+    }
+    if (rest) {
+      resetDataset(rest, initial.rest);
+      if (initial.restText !== undefined) rest.textContent = initial.restText;
+    }
+    if (audio) resetDataset(audio, initial.audio);
+    if (chooser && initial.chooserAccept !== undefined) chooser.accept = initial.chooserAccept;
+
+    bindBabyzStorage(doc, {
+      getStorage, getSession, getIndexedDB, loadShared, loadBackup, reload, download, confirm,
+      bindPlaymates, bindFiles, houseFirst, trackWrite, liveVisits,
+      continuing: id ? handoff?.careHandoff : undefined,
+      now, random, _services: services, _sessionStart: handoff?.sessionStart,
+    });
+
+    const CustomEventCtor = doc.defaultView?.CustomEvent ?? CustomEvent;
+    const empty = !id;
+    doc.dispatchEvent?.(new CustomEventCtor("babyz-house-reselect", {detail: {empty, room: section.dataset.room}}));
+    doc.dispatchEvent?.(new CustomEventCtor("babyz-rebind-live-baby", {detail: {empty}}));
+    doc.dispatchEvent?.(new CustomEventCtor("babyz-rebind-entry", {detail: {empty}}));
+    if (!empty) doc.dispatchEvent?.(new CustomEventCtor("babyz-playmates-ready"));
   }
   const backUp = doc.getElementById("babyz-back-up"), restore = doc.getElementById("babyz-restore");
   const downloadBaby = doc.getElementById("babyz-download-baby");
@@ -1438,10 +1562,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       }
     }
     if (portrait && menu) {
-      menu.addEventListener("beforetoggle", event => { if (event.newState === "open") preview(); });
-      menu.addEventListener("babyz-dialog-open", preview);
+      listen(menu, "beforetoggle", event => { if (event.newState === "open") preview(); });
+      listen(menu, "babyz-dialog-open", preview);
     }
-    list.addEventListener("change", () => {
+    listen(list, "change", () => {
       updateEditor();
       if (portrait) preview();
     });
@@ -1593,7 +1717,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         throw new Error(stale);
       }
     }
-    renameForm?.addEventListener("submit", event => {
+    listen(renameForm, "submit", event => {
       event.preventDefault();
       if (!(kept || emptyHouse) || newName.disabled || list.value !== renameId || renameId === baby?.id) return;
       try {
@@ -1637,7 +1761,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       // There was no active visit to continue or to include in the new group.
       reload();
     }
-    function playWith(id, additions = [], {returning = false, departing = null, guests = []} = {}) {
+    function playWith(id, additions = [], {returning = false, departing = null, guests = [], liveSwitch = false} = {}) {
       if (returning) {
         // The return dialog counts the babies in the house, including any in a crib (0x517e14).
         guests = playing();
@@ -1647,17 +1771,24 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       }
       keepChanges(id, additions, returning, guests);
       if (returning) rememberReturn(id);
+      const handoff = liveSwitch ? captureVisitHandoff() : null;
       kept = false;
       emptyHouse = false;
-      const guest = playmates?.stop(departing);
+      const guest = liveSwitch && playmates?.prepareDeparture
+        ? playmates.prepareDeparture(departing)
+        : playmates?.stop(departing);
       busy(true);
+      const complete = () => {
+        if (liveSwitch) switchHouseholdInPlace(id, handoff);
+        else continueHouse(id);
+      };
       // Save first so a closed tab or an interrupted pickup cannot lose the visit.
       if (departing) {
         const actors = departing instanceof Set
           ? [...(baby && departing.has(baby.id) ? [doc] : []), ...(guest ?? [])]
           : [departing === baby?.id ? doc : guest];
         let remaining = 0;
-        const finish = () => { if (--remaining === 0) continueHouse(id); };
+        const finish = () => { if (--remaining === 0) complete(); };
         for (const actor of actors) {
           if (!actor?.dispatchEvent) continue;
           remaining++;
@@ -1670,9 +1801,9 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           return;
         }
       }
-      continueHouse(id);
+      complete();
     }
-    downloadAdoption?.addEventListener("click", () => {
+    listen(downloadAdoption, "click", () => {
       if (downloadAdoption.disabled || !adoptionId) return;
       try {
         currentBaby();
@@ -1685,7 +1816,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         show("Could not download this adoption. " + error.message);
       }
     });
-    retake?.addEventListener("click", () => {
+    listen(retake, "click", () => {
       if (!canRetake || retake.disabled) return;
       try {
         currentBaby();
@@ -1700,7 +1831,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         show(error.message);
       }
     });
-    exportBaby?.addEventListener("click", () => {
+    listen(exportBaby, "click", () => {
       if (!canExport || exportBaby.disabled) return;
       try {
         currentBaby();
@@ -1810,8 +1941,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     if (textures && !doc.getElementById("baby-live")?.liveForm?.customTextures) {
       void syncHouseTextures();
     }
-    importButton?.addEventListener("click", () => importFile.click());
-    importFile?.addEventListener("change", async () => {
+    listen(importButton, "click", () => importFile.click());
+    listen(importFile, "change", async () => {
       const files = Array.from(importFile.files ?? []);
       importFile.value = "";
       if (!files.length || !(kept || emptyHouse) || importButton.disabled) return;
@@ -1911,13 +2042,13 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       });
     }
     if (certificate) {
-      caretaker.addEventListener("input", printPledge);
-      certificate.addEventListener("close", () => {
+      listen(caretaker, "input", printPledge);
+      listen(certificate, "close", () => {
         application = null;
         caretaker.value = printed.textContent = pledge.textContent = problem.textContent = "";
         doc.getElementById("adoption-portraits").replaceChildren();
       });
-      doc.getElementById("adoption-confirm").addEventListener("click", () => {
+      listen(doc.getElementById("adoption-confirm"), "click", () => {
         if (!application || !certificate.open || !(kept || emptyHouse)) return;
         try {
           // A different tab could have taken a name while the certificate was open.
@@ -1971,20 +2102,20 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         drawRosterPortrait(doc, previewFace, {appearance: choice.value, seed: variation, fatness: defaultFatness});
         another.disabled = !choice.value || previewFace.hidden;
       }
-      doc.getElementById("house-adopt").addEventListener("beforetoggle", event => {
+      listen(doc.getElementById("house-adopt"), "beforetoggle", event => {
         if (event.newState === "open") showFace();
       });
-      choice.addEventListener("change", () => {
+      listen(choice, "change", () => {
         variation = undefined;
         showFace();
       });
-      another.addEventListener("click", () => {
+      listen(another, "click", () => {
         if (!choice.value || another.disabled) return;
         variation = Math.max(1, random());
         showFace();
       });
     }
-    center?.addEventListener("submit", event => {
+    listen(center, "submit", event => {
       event.preventDefault();
       if (editorBusy || !(kept || emptyHouse)) return;
       try {
@@ -2004,8 +2135,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         info.textContent = code ? (code.twins ? "Twins" : "One baby") + " (" + code.appearance + ")" : "";
         return code;
       }
-      field.addEventListener("input", preview);
-      codeForm.addEventListener("submit", event => {
+      listen(field, "input", preview);
+      listen(codeForm, "submit", event => {
         event.preventDefault();
         if (!(kept || emptyHouse) || codeControls.disabled) return;
         try {
@@ -2023,7 +2154,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         }
       });
     }
-    add.addEventListener("click", () => {
+    listen(add, "click", () => {
       if (add.disabled || !kept) return;
       try {
         adopt([uniqueName(true)]);
@@ -2031,26 +2162,65 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         show(error.message);
       }
     });
-    home.addEventListener("change", updateSend);
-    send.addEventListener("click", () => {
+    listen(home, "change", updateSend);
+    listen(send, "click", () => {
       if (send.disabled || !(kept || emptyHouse)) return;
       try {
         const id = home.value;
         const chosen = choiceOf(home);
-        if (!chosen || chosen.disabled || !confirm("Send " + chosen.textContent + " to Grandma's House?")) return;
+        const chosenName = chosen?.textContent ?? "";
+        if (!chosen || chosen.disabled || !confirm("Send " + chosenName + " to Grandma's House?")) return;
         // Other tabs can change the family while the confirmation is open.
         currentBaby();
         const blocked = new Set(), babies = houseBabies(storage, first, null, blocked);
         checkChoice(chosen, babies);
         if (!babies.size || blocked.has(id)) throw new Error(stale);
-        const [next, ...guests] = playing().filter(other => other !== id && babies.has(other));
+        const currentPlaying = playing();
+        const [next, ...guests] = currentPlaying.filter(other => other !== id && babies.has(other));
         const lead = next ?? [...babies.keys()].find(other => other !== id) ?? "";
-        playWith(lead, [[GRANDMA_PREFIX + id, "1"]], {departing: id, guests: lead ? guests : []});
+        // When the active primary baby stays home, keep it playing uninterrupted.
+        if (kept && baby && lead === baby.id) {
+          if (!currentPlaying.includes(id)) {
+            keepChanges(lead, [[GRANDMA_PREFIX + id, "1"]], false, guests);
+            previousGroup = storage.getItem(HOUSE_PLAYMATES_KEY);
+            playmates?.setPrevious?.(previousGroup);
+            playmates?.removeChoice?.(id);
+            refreshList();
+            busy(false);
+            show(chosenName + " is visiting Grandma's House.");
+            return;
+          }
+          if (typeof playmates?.departGuest === "function") {
+            keepChanges(lead, [[GRANDMA_PREFIX + id, "1"]], false, guests);
+            previousGroup = storage.getItem(HOUSE_PLAYMATES_KEY);
+            playmates.setPrevious?.(previousGroup);
+            const departingGuest = playmates.departGuest(id);
+            busy(true);
+            const finishGuest = () => {
+              departingGuest?.dispose?.();
+              companions.delete(id);
+              refreshList();
+              busy(false);
+              show(chosenName + " is visiting Grandma's House.");
+            };
+            if (departingGuest?.actor?.dispatchEvent) {
+              const event = new CustomEvent("babyz-grandma-depart", {cancelable: true, detail: {done: finishGuest}});
+              if (departingGuest.actor.dispatchEvent(event) === false) {
+                closePanel(menu);
+                closePanel(doc.getElementById("house-grandma-dialog"));
+                return;
+              }
+            }
+            finishGuest();
+            return;
+          }
+        }
+        playWith(lead, [[GRANDMA_PREFIX + id, "1"]], {departing: id, guests: lead ? guests : [], liveSwitch: true});
       } catch (error) {
         show(error.message);
       }
     });
-    sendAll?.addEventListener("click", () => {
+    listen(sendAll, "click", () => {
       if (sendAll.disabled || !(kept || emptyHouse)) return;
       try {
         const options = Array.from(home.options);
@@ -2064,12 +2234,12 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         if (babies.size !== options.length || blocked.size) throw new Error(stale);
         for (const option of options) checkChoice(option, babies);
         const ids = options.map(option => option.value);
-        playWith("", ids.map(id => [GRANDMA_PREFIX + id, "1"]), {departing: new Set(ids), guests: []});
+        playWith("", ids.map(id => [GRANDMA_PREFIX + id, "1"]), {departing: new Set(ids), guests: [], liveSwitch: true});
       } catch (error) {
         show(error.message);
       }
     });
-    bring.addEventListener("click", () => {
+    listen(bring, "click", () => {
       if (bring.disabled) return;
       try {
         if (recovery) return recoverSelection(away, true);
@@ -2082,7 +2252,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         show(error.message);
       }
     });
-    switchBaby.addEventListener("click", () => {
+    listen(switchBaby, "click", () => {
       if (switchBaby.disabled) return;
       try {
         if (recovery) return recoverSelection(list, false);
@@ -2098,7 +2268,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         show(error.message);
       }
     });
-    naming.addEventListener("submit", event => {
+    listen(naming, "submit", event => {
       event.preventDefault();
       if (!kept || nameInput.disabled || list.value !== baby.id) return;
       // The Baby Book also uses this name when it creates a book.
@@ -2255,7 +2425,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     if (replaced) result.done += " This copy omits playmate memories of the first baby because their identity changed.";
     return result;
   }
-  downloadBaby?.addEventListener("click", () => {
+  listen(downloadBaby, "click", () => {
     try {
       const {file, done} = currentFile();
       download(file);
@@ -2264,31 +2434,63 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       show(error.message);
     }
   });
-  if (photos) {
-    bindBabyzPhotoLibrary(doc, {storage, indexedDB, say: show, load: loadShared});
-    // The Baby Book of the page's baby is kept under the baby's name.
-    const babyName = () => {
-      try {
-        return baby && !recovery ? babyLabel() : null;
-      } catch {
-        return null;
-      }
-    };
-    // A first Save here can give the active starter a native identity. A visiting
-    // starter keeps the identity that joined this group, even after a ZIP restore elsewhere.
-    const house = naming && kept ? {active: baby.id, first,
-      starterId: () => baby.id === first ? baby.nativeId : originalStarter} : null;
-    book = bindBabyzBook(doc, {storage, indexedDB, say: show, load: loadShared, download, babyName, house});
+  services.delegates.babyName = () => {
+    try {
+      return baby && !recovery ? babyLabel() : null;
+    } catch {
+      return null;
+    }
+  };
+  services.delegates.bookHouse = naming && kept ? {
+    active: baby.id,
+    first,
+    starterId: () => baby.id === first ? baby.nativeId : originalStarter,
+  } : null;
+  services.delegates.houseFiles = houseFiles ?? null;
+  services.delegates.refreshRosterPreview = refreshRosterPreview;
+  if (!services.boundPageSingletons) {
+    services.boundPageSingletons = true;
+    if (photos) {
+      bindBabyzPhotoLibrary(doc, {storage, indexedDB, say: show, load: loadShared});
+      services.book = bindBabyzBook(doc, {
+        storage,
+        indexedDB,
+        say: show,
+        load: loadShared,
+        download,
+        babyName: () => services.delegates.babyName(),
+        house: naming ? () => services.delegates.bookHouse : null,
+      });
+    }
+    // The hosted camera can still download the current bitmap when browser storage is blocked.
+    if (hosted) bindBabyzCamera(doc, {storage, indexedDB, say: show, load: loadShared, book: services.book, download});
+    if (photos) {
+      const houseProxy = houseFiles ? {
+        list: (...args) => services.delegates.houseFiles?.list(...args) ?? [],
+        add: (...args) => services.delegates.houseFiles.add(...args),
+        play: (...args) => services.delegates.houseFiles.play(...args),
+        read: (...args) => services.delegates.houseFiles.read(...args),
+      } : undefined;
+      bindFiles(doc, {
+        storage,
+        indexedDB,
+        say: show,
+        load: loadShared,
+        download,
+        confirm,
+        books: services.book !== null,
+        house: houseProxy,
+        onTexturesChanged: () => services.delegates.refreshRosterPreview?.(),
+      });
+    }
   }
-  // The hosted camera can still download the current bitmap when browser storage is blocked.
-  if (hosted) bindBabyzCamera(doc, {storage, indexedDB, say: show, load: loadShared, book, download});
-  if (photos) bindFiles(doc, {storage, indexedDB, say: show, load: loadShared, download, confirm,
-    books: book !== null, house: houseFiles, onTexturesChanged: () => refreshRosterPreview?.()});
+  book = services.book;
   // The stock house starts in the selected baby's saved room. InitOberon uses the
   // player's area there (0x5f2140), with a fresh crib list (0x5dcb10). A visit
   // without the baby changes the next entry room without advancing its care clock.
   function rememberRoom({detail}) {
     room = detail.room;
+    if (!companion) section.dataset.room = room;
     cribRoom = detail.babyRoom === room ? undefined : detail.babyRoom;
     if (!kept) return;
     try {
@@ -2300,15 +2502,15 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       show("This browser could not keep the baby: " + error.message);
     }
   }
-  doc.addEventListener("babyz-room-enter", rememberRoom);
+  listen(doc, "babyz-room-enter", rememberRoom);
   if (naming) {
-    doc.addEventListener("babyz-house-visit", rememberRoom);
-    doc.addEventListener("babyz-crib-resumed", () => {
+    listen(doc, "babyz-house-visit", rememberRoom);
+    listen(doc, "babyz-crib-resumed", () => {
       cribRoom = "Nursery";
       if (kept) show(keptLine());
     });
   }
-  backUp.addEventListener("click", async () => {
+  listen(backUp, "click", async () => {
     busy(true);
     show("Preparing the backup…");
     try {
@@ -2336,10 +2538,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
   }
   if (naming) chooser.multiple = true;
-  restore.addEventListener("click", () => chooser.click());
-  chooser.addEventListener("change", () => loadRestore(chooser));
-  recover?.addEventListener("click", () => single.click());
-  single?.addEventListener("change", () => loadRestore(single));
+  listen(restore, "click", () => chooser.click());
+  listen(chooser, "change", () => loadRestore(chooser));
+  listen(recover, "click", () => single.click());
+  listen(single, "change", () => loadRestore(single));
   async function loadRestore(input) {
     const files = Array.from(input.files), [file] = files;
     input.value = "";
@@ -2583,7 +2785,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       savesDuringRestore = undefined;
     }
   }
-  doc.addEventListener("babyz-desktop-flush", event => {
+  listen(doc, "babyz-desktop-flush", event => {
     const detail = event.detail;
     if (!detail || typeof detail !== "object") return;
     detail.handled = true;

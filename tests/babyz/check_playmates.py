@@ -338,7 +338,8 @@ def check_playmates(browser, house, *, visit, name_baby, seat_in_kitchen):
         }""")
 
         # Send the baby on screen. Freeze the clock to see the hands and the
-        # moving seat anchor before the house reloads with the next baby.
+        # moving seat anchor before the house switches to the next baby in place.
+        page.evaluate("window.__grandmaStayLoaded = true")
         now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
         page.clock.pause_at(now + timedelta(seconds=1))
         open_menu(page, "grandma")
@@ -358,11 +359,11 @@ def check_playmates(browser, house, *, visit, name_baby, seat_in_kitchen):
         expect(scene.locator("[data-pickup-hand]")).to_have_count(2)
         left, up = pose.evaluate(anchor)
         assert left < x and up < y, (x, y, left, up)
-        with page.expect_navigation(timeout=60000):
-            page.clock.resume()
-        wait_house_ready(page)
+        page.clock.resume()
+        expect(page.locator("#babyz-stock-list option")).to_have_count(2, timeout=15000)
+        expect(scene.locator("[data-pickup-hand]")).to_have_count(0, timeout=15000)
         expect(page.locator("#babyz-grandma-list option:checked")).to_have_text(active)
-        expect(page.locator("#babyz-stock-list option")).to_have_count(2)
+        assert page.evaluate("window.__grandmaStayLoaded === true")
         assert not errors, errors[:5]
     finally:
         page.close()

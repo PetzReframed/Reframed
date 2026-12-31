@@ -54,7 +54,7 @@ function selected(getSession, previous, active, eligible) {
 
 // Reuse the room, toys and immutable script data. Each actor has separate care values, mutable drawings,
 // playback and event listeners. The entry and live drawing modules are already running on the house page.
-export function playmateScope(mainDocument, pose, prefix, places = [pose]) {
+export function playmateScope(mainDocument, pose, prefix, places = [pose], signal = null) {
   const nodes = new Map([["room-entry-pose", pose], ["pose-gaze", null], ["babyz-lesson", null]]);
   for (const id of ["babyz-storage", "baby-live", "baby-eyes", "baby-scripts", "baby-care", "baby-energy", "held-audio"]) {
     nodes.set(id, mainDocument.createElement("output"));
@@ -81,12 +81,13 @@ export function playmateScope(mainDocument, pose, prefix, places = [pose]) {
   });
   for (const type of ["babyz-event-to-all", "babyz-voice-word", "babyz-voice-sound"]) {
     mainDocument.addEventListener(type, event => {
+      if (signal?.aborted) return;
       // The microphone sends only changes in volume. A baby away in a crib or entering
       // a room needs the current level on return, even if the microphone was turned off.
       if (type === "babyz-voice-sound" || doc.visible()) {
         doc.dispatchEvent(new CustomEvent(type, {detail: event.detail}));
       }
-    });
+    }, signal ? {signal} : undefined);
   }
   return doc;
 }
@@ -107,13 +108,17 @@ function placeIn(original, id, prefix) {
 function join(doc, rooms, current, bind, id, index, count) {
   // The live renderer watches every room once. The actor and frame cache follow the player.
   const prefix = "playmate" + index + "-";
+  const scopeAbort = new AbortController();
   const places = new Map();
   for (const [room, original] of rooms) places.set(room, placeIn(original, id, prefix));
   let {pose} = places.get(current);
-  const actor = playmateScope(doc, pose, prefix, Array.from(places.values(), place => place.pose));
+  const actor = playmateScope(doc, pose, prefix, Array.from(places.values(), place => place.pose), scopeAbort.signal);
   actor.selectRoom(pose, current);
   const storage = bind(actor, id);
-  if (!storage) return null;
+  if (!storage) {
+    scopeAbort.abort();
+    return null;
+  }
   if (actor.getElementById("babyz-storage").resumeCrib && places.has("Nursery")) {
     pose = places.get("Nursery").pose;
     actor.selectRoom(pose, "Nursery");
@@ -127,14 +132,28 @@ function join(doc, rooms, current, bind, id, index, count) {
   doc.dispatchEvent(new CustomEvent("babyz-bind-playmate", {detail}));
   const {binding} = detail;
   if (!binding) {
+    scopeAbort.abort();
+    actor.dispatchEvent(new Event("babyz-dispose-playmate"));
     for (const {layer} of places.values()) layer.remove();
     storage.stop();
+    storage.dispose?.();
     return null;
   }
   let staying = binding.restoredCrib ? "Nursery" : null;
+  let disposed = false;
   if (staying && staying !== current) binding.staysBehind();
   return {
     id, actor, storage, stop: binding.stop, present: () => !staying,
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      scopeAbort.abort();
+      storage.stop();
+      storage.dispose?.();
+      binding.dispose ? binding.dispose() : binding.stop();
+      actor.dispatchEvent(new Event("babyz-dispose-playmate"));
+      for (const {layer} of places.values()) layer.remove();
+    },
     rename(name) {
       for (const {layer} of places.values()) layer.setAttribute("aria-label", name);
     },
@@ -159,6 +178,16 @@ function join(doc, rooms, current, bind, id, index, count) {
 export function bindHousePlaymates(doc, {storage, getSession, first, active, reload, show, flushProgress, bind}) {
   const form = doc.getElementById("babyz-playmates");
   if (!form || !active) return;
+  const bindingAbort = new AbortController();
+  const {signal} = bindingAbort;
+  const listen = (target, type, handler, opts) => {
+    if (!target?.addEventListener) return;
+    const guarded = (...args) => {
+      if (signal.aborted) return;
+      return handler(...args);
+    };
+    target.addEventListener(type, guarded, opts ? {...opts, signal} : {signal});
+  };
   const options = doc.getElementById("babyz-playmates-list");
   const eligible = new Map();
   let previous;
@@ -173,9 +202,19 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
   }
   const ids = selected(getSession, previous, active.id, eligible);
   const choices = [];
+  function syncChoicesVisibility() {
+    const hasChoices = choices.length > 0;
+    const details = form.closest?.("details");
+    if (details) details.hidden = !hasChoices;
+    const opener = doc.getElementById?.("house-playmates-open");
+    if (opener) opener.disabled = !hasChoices;
+    const chair = doc.getElementById("second-chair");
+    if (hasChoices) chair?.removeAttribute?.("display");
+    else chair?.setAttribute?.("display", "none");
+  }
   function addChoice(id, name) {
     // The large Kitchen counts adoptions at home, including playmates left unchecked.
-    if (!choices.length) doc.getElementById("second-chair")?.removeAttribute("display");
+    if (!choices.length) doc.getElementById("second-chair")?.removeAttribute?.("display");
     const label = doc.createElement("label"), box = doc.createElement("input");
     box.type = "checkbox";
     box.value = id;
@@ -189,14 +228,25 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
     if (opener) opener.disabled = false;
     refresh();
   }
+  function removeChoice(id) {
+    eligible.delete(id);
+    const index = choices.findIndex(box => box.value === id);
+    if (index >= 0) {
+      const [box] = choices.splice(index, 1);
+      box.parentElement?.remove?.();
+    }
+    syncChoicesVisibility();
+    refresh();
+  }
   const checked = () => choices.filter(box => box.checked).map(box => box.value);
   function refresh() {
     const full = checked().length >= 2;
     for (const box of choices) box.disabled = full && !box.checked;
   }
   for (const [id, name] of eligible) addChoice(id, name);
-  form.addEventListener("change", refresh);
-  form.addEventListener("submit", event => {
+  if (!choices.length) syncChoicesVisibility();
+  listen(form, "change", refresh);
+  listen(form, "submit", event => {
     event.preventDefault();
     const picked = checked();
     if (picked.length > 2) return;
@@ -216,6 +266,18 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
     const lesson = doc.getElementById("babyz-lesson");
     if (lesson) lesson.textContent = "";
   }
+  function resetAudience() {
+    for (const opt of listeners.splice(0)) opt.remove?.();
+    if (audience) {
+      audience.value = "";
+      audience.disabled = false;
+      if (audience.dataset) delete audience.dataset.lead;
+      audience.hidden = true;
+    }
+    const sayOne = doc.getElementById("babyz-say-one");
+    if (sayOne) sayOne.hidden = false;
+    clearLesson();
+  }
   function prepareListeners() {
     if (!audience || !guests.length) return;
     for (const {id} of [active, ...guests]) {
@@ -227,7 +289,7 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
     }
     doc.getElementById("babyz-say-one").hidden = true;
     audience.hidden = false;
-    audience.addEventListener("change", clearLesson);
+    listen(audience, "change", clearLesson);
   }
   function updateListeners(here) {
     if (!listeners.length) return;
@@ -241,7 +303,7 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
   }
   function visit(event) {
     if (stopped) return;
-    const room = event.detail?.room ?? doc.getElementById("room-entry-pose")?.closest(".scene").dataset.room;
+    const room = event?.detail?.room ?? doc.getElementById("room-entry-pose")?.closest(".scene")?.dataset.room;
     if (!room || current === room) return;
     if (current) for (const guest of guests) guest.leave(current);
     current = room;
@@ -254,18 +316,22 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
       prepareListeners();
       if (guests.length < ids.length) show("A playmate could not join. Check the saved babies and choose again.");
     }
-    for (const guest of guests) guest.start(room, event.type !== "DOMContentLoaded");
-    updateListeners(event.type === "babyz-house-visit" ? event.detail.babyRoom === room :
+    const travel = event?.type !== "DOMContentLoaded" && event?.type !== "babyz-playmates-ready";
+    for (const guest of guests) guest.start(room, travel);
+    updateListeners(event?.type === "babyz-house-visit" ? event.detail.babyRoom === room :
       doc.getElementById("room-entry-pose")?.dataset.babyAbsent !== "true");
   }
   // Wait for the primary actor to finish binding all seven rooms before adding places to the scene.
   if (ids.length) {
-    doc.addEventListener("DOMContentLoaded", visit, {once: true});
-    doc.addEventListener("babyz-room-enter", visit);
-    doc.addEventListener("babyz-house-visit", visit);
+    listen(doc, "DOMContentLoaded", visit, {once: true});
+    listen(doc, "babyz-playmates-ready", visit, {once: true});
+    listen(doc, "babyz-room-enter", visit);
+    listen(doc, "babyz-house-visit", visit);
   }
   return {
     addChoice,
+    removeChoice,
+    setPrevious(value) { previous = value; },
     // Count babies in a crib too. Unapplied checkboxes and failed joins have no actor.
     guestIds() { return guests?.map(guest => guest.id) ?? []; },
     rename(name, id = active.id) {
@@ -279,6 +345,41 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
     },
     currentFile(id) { return guests?.find(guest => guest.id === id)?.storage.currentFile(); },
     flushProgress(endingVisit) { for (const guest of guests ?? []) guest.storage.flushProgress(endingVisit); },
+    departGuest(id) {
+      removeChoice(id);
+      const idIndex = ids.indexOf(id);
+      if (idIndex >= 0) ids.splice(idIndex, 1);
+      if (!guests) return null;
+      const index = guests.findIndex(guest => guest.id === id);
+      if (index < 0) return null;
+      const [guest] = guests.splice(index, 1);
+      guest.storage.stop();
+      const listenerIndex = listeners.findIndex(option => option.value === id);
+      if (listenerIndex >= 0) {
+        const [opt] = listeners.splice(listenerIndex, 1);
+        opt.remove?.();
+      }
+      if (!guests.length) resetAudience();
+      else updateListeners(doc.getElementById("room-entry-pose")?.dataset.babyAbsent !== "true");
+      return {
+        actor: guest.present() ? guest.actor : null,
+        dispose: () => guest.dispose(),
+      };
+    },
+    prepareDeparture(departing) {
+      if (stopped) return undefined;
+      stopped = true;
+      const targets = departing instanceof Set ? departing : departing ? new Set([departing]) : null;
+      const actors = [];
+      for (const guest of guests ?? []) {
+        guest.storage.stop();
+        if (targets?.has(guest.id)) {
+          if (guest.present()) actors.push(guest.actor);
+          else guest.stop();
+        }
+      }
+      return departing instanceof Set ? actors : actors[0];
+    },
     stop(departing) {
       if (stopped) return undefined;
       stopped = true;
@@ -291,6 +392,15 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
         else guest.stop();
       }
       return departing instanceof Set ? actors : actors[0];
+    },
+    dispose() {
+      stopped = true;
+      bindingAbort.abort();
+      for (const guest of guests ?? []) guest.dispose();
+      guests = [];
+      for (const box of choices.splice(0)) box.parentElement?.remove?.();
+      syncChoicesVisibility();
+      resetAudience();
     },
   };
 }

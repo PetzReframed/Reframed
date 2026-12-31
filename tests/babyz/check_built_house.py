@@ -595,9 +595,7 @@ def check_progress(page):
     assert len(messages) == 1 and new_name in messages[0]
     expect(roster.locator("option")).to_have_count(2)
     page.once("dialog", lambda dialog: dialog.accept())
-    with page.expect_navigation(timeout=60000):
-        page.locator("#babyz-grandma-send").click()
-    wait_house_ready(page)
+    page.locator("#babyz-grandma-send").click()
     expect(roster).to_have_value(other_id)
     expect(roster.locator("option")).to_have_count(1)
     open_menu(page, "grandma")
@@ -606,11 +604,9 @@ def check_progress(page):
     expect(page.locator("#babyz-grandma-list")).to_have_value(identity)
     expect(page.locator("#babyz-grandma-bring")).to_be_enabled()
     page.once("dialog", lambda dialog: dialog.accept())
-    with page.expect_navigation(timeout=60000):
-        page.locator("#babyz-grandma-send-all").click()
-    wait_house_ready(page)
-    expect(roster.locator("option")).to_have_count(0)
-    expect(page.locator("#room-entry-pose")).to_be_hidden()
+    page.locator("#babyz-grandma-send-all").click()
+    expect(roster.locator("option")).to_have_count(0, timeout=15000)
+    expect(page.locator("#room-entry-pose")).to_be_hidden(timeout=15000)
     open_menu(page, "grandma")
     expect(page.locator("#babyz-grandma-send")).to_be_disabled()
     expect(page.locator("#babyz-grandma-send-all")).to_be_disabled()

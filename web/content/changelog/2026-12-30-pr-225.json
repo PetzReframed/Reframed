@@ -7,6 +7,10 @@
     {
       "type": "add",
       "message": "Babyz Reframed now includes 5-category Sound Options (Master, Babyz, Toys And Effects, Ambience, Music, and Interface volume sliders plus background mute), Behavior Options (per-goal toggles, game-started reaction switches, and offline illness and hunger/tiredness drift protection), Keybind Options (camera, menu bar, and Toy Car controls), a per-room Scene menu (butterflies, Back Yard bunny and outdoor noises, Kitchen leaking faucet and refrigerator hum, and bubbles), Online Options, and Debug Options."
+    },
+    {
+      "type": "fix",
+      "message": "Sending Babyz to Grandma's House now updates the household in place without reloading the game."
     }
   ]
 }

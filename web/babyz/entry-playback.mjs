@@ -3140,7 +3140,20 @@ const freshAttention = () => ({
 const CARE_INTERVAL = 30 * 60; // XBrain units of 17 ms
 const SEAT_CRY_FRAMES = 30 * 14;
 
-export function createBabyState(doc, random, shown, milliseconds = 0) {
+function listenWithSignal(signal, target, type, handler, opts) {
+  if (!target?.addEventListener) return;
+  if (!signal) {
+    target.addEventListener(type, handler, opts);
+    return;
+  }
+  const guarded = (...args) => {
+    if (signal.aborted) return;
+    return handler(...args);
+  };
+  target.addEventListener(type, guarded, opts ? {...opts, signal} : {signal});
+}
+
+export function createBabyState(doc, random, shown, milliseconds = 0, signal = null) {
   // What belongs to the one baby rather than to a room: the shell's count of its updates (g_ShlGlobals + 0x67c), the
   // script each action played last with playActionStore2, which ScriptSprite keeps at 0x3b1c, and its voice. The house
   // page keeps one for the baby's place in every room (babyz/travel.md#one-baby-in-every-room).
@@ -3189,7 +3202,7 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
       voice.tones = JSON.parse(doc.getElementById("baby-voice").dataset.phonemes ?? "null");
     }
     voice.said = {actions: [babySound(random, development[1])]};
-    doc.addEventListener("babyz-voice-word", event => {
+    listenWithSignal(signal, doc, "babyz-voice-word", event => {
       // Use the household selector for the addressed baby. Both the on-screen
       // controls and the microphone send the same dictionary words.
       const house = doc.mainDocument ?? doc, audience = house.getElementById("babyz-say-to");
@@ -3213,15 +3226,15 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
         result === "page" ? "Try a word for a picture on the open page." :
         "Try again when the baby is playing on the floor.";
     });
-    doc.addEventListener("babyz-voice-sound", event => { voice.loud = Boolean(event.detail?.loud); });
+    listenWithSignal(signal, doc, "babyz-voice-sound", event => { voice.loud = Boolean(event.detail?.loud); });
   }
   // The module that draws the eyes asks about each blink (live-models.mjs), and the baby of the room the player is in
   // answers.
-  doc.addEventListener?.("babyz-baby-blink", event => shown()?.blink(event.detail));
+  listenWithSignal(signal, doc, "babyz-baby-blink", event => shown()?.blink(event.detail));
   // An event that a sprite of the room sends to every character (PushEventToAllChrz, VA 0x5f4c66), which the baby of
   // the room the player is in answers: detail {event, toy} for a movable toy, or {event, at} for a sprite that the page
   // does not show, `at` being its draw point. The Record Player also sends itself as `sprite` (web/babyz/records.mjs).
-  doc.addEventListener?.("babyz-event-to-all", event => shown()?.pushed(event.detail));
+  listenWithSignal(signal, doc, "babyz-event-to-all", event => shown()?.pushed(event.detail));
   // The tickle's fields (babyz/autonomous-play.md#tickling): `touchedAt` is the frame of the hand's last touch
   // (0x7454), which the page starts far back, and `tickleLock` byte 0x51e5, set by a grab, help to
   // stand and a bite (0x55ec98, 0x59df37, 0x5a04c7) until an update with the button up.
@@ -3496,9 +3509,10 @@ const roomHands = new WeakMap();
 const pettingScenes = new WeakSet();
 
 export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue, onScuffle, onResume, onFeeding,
-                                baby) {
+                                baby, signal = null) {
   const status = doc.getElementById("baby-touch");
   if (!status || !roomPose) return;
+  const onSignal = (target, type, handler, opts) => listenWithSignal(signal, target, type, handler, opts);
   const scene = roomPose.closest(".scene");
   const input = roomHands.get(scene) ?? {hands: new Map(), primary: null};
   const {hands} = input;
@@ -3812,7 +3826,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return frame.startsWith("entry-reference-") ? "held-reference-"
       : doc.getElementById(frame.startsWith("planner-") ? "landing-0" : frame)?.dataset.pickupSequence;
   }
-  doc.addEventListener?.("babyz-grandma-depart", event => {
+  onSignal(doc, "babyz-grandma-depart", event => {
     if (roomPose !== doc.getElementById("room-entry-pose") || roomPose.dataset.babyAbsent === "true" ||
         roomPose.getAttribute("display") === "none" || heldPointer !== null || reduced() || departing) return;
     const id = shownId(), pickup = pickupSequence(id);
@@ -4953,7 +4967,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   // FixRects moves every sprite the chair holds by the change in its centre
   // (0x62dc16). Keep the remaining steps of a glide into the seat in that same space.
-  if (chairPoints[0]) scene.addEventListener("babyz-chair-move", ({detail}) => {
+  if (chairPoints[0]) onSignal(scene, "babyz-chair-move", ({detail}) => {
     const {chair, point} = detail;
     const [x, y] = chairPoints[chair];
     chairPoints[chair] = point;
@@ -6789,14 +6803,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // The tub's slosh: the number of frames of its front's SloshSmall, SloshInMid and SloshBig groups, which the slosh
   // states 0, 1 and 2 play, and the update that started the slosh that plays, or null.
   const sloshFrames = (scene.dataset?.bathtubSlosh ?? "").split(",").filter(Boolean).map(Number);
-  if (bathActions && scene.dataset?.bathtub && !roomTubs.has(scene)) {
-    const water = {
-      seat: scene.dataset.bathtub.split(",").map(Number), rect: scene.dataset.bathtubRect?.split(",").map(Number),
-      driver: null, tick: 0, updates: 0, slosh: {started: null, state: 0}, sloshShown: "0-0", drip: null, dripShown: null,
-    };
-    roomTubs.set(scene, water);
+  if (bathActions && scene.dataset?.bathtub) {
+    if (!roomTubs.has(scene)) {
+      roomTubs.set(scene, {
+        seat: scene.dataset.bathtub.split(",").map(Number), rect: scene.dataset.bathtubRect?.split(",").map(Number),
+        driver: null, tick: 0, updates: 0, slosh: {started: null, state: 0}, sloshShown: "0-0", drip: null, dripShown: null,
+      });
+    }
+    const water = roomTubs.get(scene);
     // The hand and floor physics move the same tub for every baby. A drip already falling keeps its own point.
-    scene.addEventListener("babyz-tub-move", ({detail}) => {
+    onSignal(scene, "babyz-tub-move", ({detail}) => {
       water.seat = detail.seat;
       water.rect = detail.rect;
       if (seat?.state === "bath" && roomPose.getAttribute("display") !== "none") {
@@ -6804,12 +6820,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         roomPose.setAttribute("transform", `translate(${water.seat[0] - bx} ${water.seat[1] - by})`);
       }
     });
-    scene.addEventListener("babyz-tub-slosh", () => {
-      // RunClicksGrabbed and RunClicksDropped both try rand2(0, 2) while idle (BathTub RVA 0x1fb8, 0x200d).
-      startSlosh(0, 2);
-      drawWater();
-      emptyWater();
-    });
+    if (!doc.prefix) {
+      onSignal(scene, "babyz-tub-slosh", () => {
+        // RunClicksGrabbed and RunClicksDropped both try rand2(0, 2) while idle (BathTub RVA 0x1fb8, 0x200d).
+        startSlosh(0, 2);
+        drawWater();
+        emptyWater();
+      });
+    }
   }
   const tub = roomTubs.get(scene), slosh = tub?.slosh;
   function sloshCount() {
@@ -7721,7 +7739,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (roomPose.getAttribute("display") !== "none" && !scene.closest?.("[hidden]")) wearSuit(clothes());
   }
   if (scene.querySelector?.(".toy-bubbles [data-bubble-layer]")) {
-    (doc.mainDocument ?? doc).addEventListener?.("babyz-bubble-machine-ready", activeSuit);
+    onSignal(doc.mainDocument ?? doc, "babyz-bubble-machine-ready", activeSuit);
   }
   // Sprite_BathTub_X1::RunAlways and RunUpdate (BathTub RVA 0x1f40, 0x1cb0), which the page runs while the tub holds
   // the baby. Oberon::Run runs every sprite's RunAlways before any RunUpdate (VA 0x5f3287), so RunAlways draws before
@@ -11013,17 +11031,17 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // tells each update what lies under the water and when the pour starts and ends (babyz/toys.md#the-watering-can).
   let canPours = false, canOnBaby = false;
   if (ticklePlays) {
-    scene.addEventListener("babyz-toy-pour", ({detail: {under}}) => {
+    onSignal(scene, "babyz-toy-pour", ({detail: {under}}) => {
       // A shared room identifies the one wet baby by its own drawing. A single baby uses the original null marker.
       canOnBaby = canPours && (under.includes(roomPose.ownerSVGElement) || (!doc.prefix && under.includes(null)));
     });
     // A travelling Watering Can still plays the recording in its original room.
-    scene.addEventListener("babyz-water-flow", ({detail}) => {
+    onSignal(scene, "babyz-water-flow", ({detail}) => {
       canPours = detail;
       if (!detail) canOnBaby = false;
     });
-    scene.addEventListener("babyz-watering-can-pour", () => { canPours = true; });
-    scene.addEventListener("babyz-watering-can-pour-end", () => { canPours = canOnBaby = false; });
+    onSignal(scene, "babyz-watering-can-pour", () => { canPours = true; });
+    onSignal(scene, "babyz-watering-can-pour-end", () => { canPours = canOnBaby = false; });
   }
   // The tickling modes at field 0x529c, the last first (SetTicklingMode and GetTicklingModeHistory, slots +0x72c and
   // +0x730), which InitTicklingModes clears (slot +0x71c).
@@ -11833,7 +11851,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (dirty && baby.pendingBlock !== undefined && stored?.diaperCountdown !== undefined) baby.diaper.status = 1;
     else if (dirty) setDiaper(1);
     // All rooms share this baby. Read the current count at save time without writing every update.
-    doc.addEventListener?.("babyz-diaper-clock", event => {
+    onSignal(doc, "babyz-diaper-clock", event => {
       Object.assign(event.detail, {countdown: baby.diaper.countdown, time: baby.diaper.time});
     });
   }
@@ -12303,7 +12321,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const order = toyFirst ? ["toy", "tray"] : ["tray", "toy"];
     roomPose.after(...order.flatMap(name => partUses.get(name) ?? []));
   }
-  roomPose.addEventListener?.("babyz-tray-order", ({detail}) => {
+  onSignal(roomPose, "babyz-tray-order", ({detail}) => {
     if (toyFirst === detail.toyFirst) return;
     toyFirst = detail.toyFirst;
     if (partUses.size === 2) orderParts();
@@ -12557,7 +12575,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // The baby among the room's toys (web/babyz/draw-order.mjs). Its offset is 50, and 20,000 from the lift until it has
   // landed (BabyStateHeld and BabyStateDropped, VA 0x539c4c, 0x53bda0). The crib, the high chair and the tub draw the
   // baby they hold. Skip its separate drawing there, but let a toy test the seated baby's own rectangle.
-  scene.addEventListener("babyz-draw-order", ({detail}) => {
+  onSignal(scene, "babyz-draw-order", ({detail}) => {
     if (roomPose.getAttribute("display") === "none") return;
     if (inTub() && !detail.toyTargets) detail.tubBaby = roomPose.ownerSVGElement;
     if (inChair() && !detail.toyTargets && scene.babyzChairs?.[seat.chair]) {
@@ -12601,7 +12619,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!doc.prefix) Object.assign(detail, drawing);
     if (hands.size > 1) (detail.babies ??= new Map()).set(roomPose.ownerSVGElement, drawing);
   });
-  scene.addEventListener("babyz-toy-taken", ({detail}) => {
+  onSignal(scene, "babyz-toy-taken", ({detail}) => {
     if (detail.actor !== actor) return;
     if (detail.toy === carried) carry(null);
     if (detail.toy === flight?.toy) flight = null;
@@ -12632,23 +12650,26 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // Clot::DropOnChrz tries the area's characters in drawing order and stops at the first
   // successful put (0x69901b, 0x6994fe, 0x6996de, 0x699790). A chest at the point masks
   // only the babies behind it (0x6990bf). One listener handles the whole room.
-  if (!hands.size) scene.addEventListener("babyz-clothes-drop", event => {
-    if (scene.dataset?.room !== "Clothes Closet") return;
-    const chest = scene.querySelector?.("#babyz-chest");
-    let covered = -Infinity;
-    if (chest?.dataset.drawRect && chest.getAttribute("display") !== "none") {
-      const [x, y] = event.detail.point, [l, t, r, b] = chest.dataset.drawRect.split(",").map(Number);
-      if (l <= x && x < r && t <= y && y < b) covered = Number(chest.style.zIndex);
-    }
-    let refused = false;
-    for (const pose of [...hands.keys()].sort((a, b) => drawLevel(a) - drawLevel(b))) {
-      if (drawLevel(pose) < covered) continue;
-      const result = hands.get(pose).put(event.detail);
-      if (result) return event.preventDefault();
-      if (result === false) refused = true;
-    }
-    if (refused) (doc.mainDocument ?? doc).dispatchEvent(new Event("babyz-clothes-refused"));
-  });
+  if (!input.clothesDropBound) {
+    input.clothesDropBound = true;
+    scene.addEventListener("babyz-clothes-drop", event => {
+      if (scene.dataset?.room !== "Clothes Closet") return;
+      const chest = scene.querySelector?.("#babyz-chest");
+      let covered = -Infinity;
+      if (chest?.dataset.drawRect && chest.getAttribute("display") !== "none") {
+        const [x, y] = event.detail.point, [l, t, r, b] = chest.dataset.drawRect.split(",").map(Number);
+        if (l <= x && x < r && t <= y && y < b) covered = Number(chest.style.zIndex);
+      }
+      let refused = false;
+      for (const pose of [...hands.keys()].sort((a, b) => drawLevel(a) - drawLevel(b))) {
+        if (drawLevel(pose) < covered) continue;
+        const result = hands.get(pose).put(event.detail);
+        if (result) return event.preventDefault();
+        if (result === false) refused = true;
+      }
+      if (refused) (doc.mainDocument ?? doc).dispatchEvent(new Event("babyz-clothes-refused"));
+    });
+  }
   roomHands.set(scene, input);
   function clothesAt(frame, x, y) {
     if (inTub()) return -1; // RunClicks allows take-off only with the Area as host (0x586c8b).
@@ -12709,7 +12730,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   // Room controls such as the record player bind after the first baby, before guests arrive.
   // Route their presses through the same listener so a guest in front gets the first chance too.
-  if (hands.size === 1) {
+  if (!input.pressBound) {
+    input.pressBound = true;
     let rightPickup = false;
     scene.addEventListener("contextmenu", event => {
       if (rightPickup && event.button === 2) {
@@ -12982,7 +13004,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!reduced()) grip.start();
     return button === 2;
   }
-  scene.addEventListener("pointermove", moveHeld);
+  onSignal(scene, "pointermove", moveHeld);
   function endStroke(pointer) {
     if (support?.pointer === pointer) stopSupporting();
     // Keep the last point for the movement test while the tickle winds down.
@@ -13053,7 +13075,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     delete roomPose.dataset.held;
     status.textContent = "";
   }
-  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) scene.addEventListener(type, release);
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) onSignal(scene, type, release);
   function arrive(room, index = 0) {
     // The house page moves the baby into this room with the player (house-travel.mjs, babyz/travel.md). Leaving the
     // last room emptied the baby's queue, as BabySprite::ResetCharacter does (VA 0x58e338), and
@@ -13250,7 +13272,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (outfit.state && !outfit.diapered) setDiaper(2);
   }
   loadIllness();
-  const binding = {stop: leave, arrive, staysBehind, resume, restoreCrib, restoreChair, restoreFloorSleep, restoreSeat,
+  function dispose() {
+    leave();
+    for (const uses of partUses.values()) for (const use of uses) use.remove?.();
+    partUses.clear();
+    tubFront?.remove?.();
+    tubFront = null;
+    if (tub?.driver === roomPose) tub.driver = null;
+    hands.delete(roomPose);
+  }
+  const binding = {stop: leave, dispose, arrive, staysBehind, resume, restoreCrib, restoreChair, restoreFloorSleep, restoreSeat,
                    enter, entered, bringHome, startCompanion, restart,
                    update: updateEntry,
                    hear: hearWord, blink: blinked, pushed};
@@ -13348,7 +13379,7 @@ export function sendBabyEvent(doc, type, detail) {
   target.dispatchEvent(new CustomEvent("babyz-" + type, {detail}));
 }
 
-function bindActor(doc, pose, stop, clock, state) {
+function bindActor(doc, pose, stop, clock, state, signal = null) {
   const main = doc.mainDocument ?? doc;
   const announce = (type, detail, target = main) => target.dispatchEvent(new CustomEvent("babyz-" + type, {detail}));
   return bindBabyPicking(doc, pose, stop, clock,
@@ -13357,7 +13388,7 @@ function bindActor(doc, pose, stop, clock, state) {
       (group, slot) => announce("held-cue-24", {group, slot})),
     detail => announce("held-scuffle", detail),
     goal => announce("resume-after-held", {goal}, doc),
-    (type, detail) => sendBabyEvent(doc, type, detail), state);
+    (type, detail) => sendBabyEvent(doc, type, detail), state, signal);
 }
 
 export function playmatePoint(pose, offset, random) {
@@ -13374,11 +13405,16 @@ export function playmatePoint(pose, offset, random) {
 
 function bindPlaymate({doc, pose, index, count}, clock, primary) {
   const random = () => Math.floor(clock.Math.random() * 32768);
+  const actorAbort = new AbortController();
+  const {signal} = actorAbort;
   let binding;
-  const state = createBabyState(doc, random, () => doc.visible() ? binding : null, clock.performance.now());
+  const state = createBabyState(doc, random, () => doc.visible() ? binding : null, clock.performance.now(), signal);
   state.chooseScript = scriptChoices(random);
-  binding = bindActor(doc, pose, () => {}, clock, state);
-  if (!binding) return null;
+  binding = bindActor(doc, pose, () => {}, clock, state, signal);
+  if (!binding) {
+    actorAbort.abort();
+    return null;
+  }
   const bindings = new Map([[pose, binding]]);
   function place(target, offset) {
     const [x, y] = playmatePoint(target, offset, random);
@@ -13390,7 +13426,7 @@ function bindPlaymate({doc, pose, index, count}, clock, primary) {
     resume: () => binding.resume(),
     start(travel) {
       pose = doc.getElementById("room-entry-pose");
-      if (!bindings.has(pose)) bindings.set(pose, bindActor(doc, pose, () => {}, clock, state));
+      if (!bindings.has(pose)) bindings.set(pose, bindActor(doc, pose, () => {}, clock, state, signal));
       binding = bindings.get(pose);
       if (travel) {
         binding.arrive(pose.closest(".scene").dataset.room, index);
@@ -13408,6 +13444,14 @@ function bindPlaymate({doc, pose, index, count}, clock, primary) {
       binding.stop();
       pose.setAttribute("display", "none");
     },
+    dispose() {
+      for (const [target, actorBinding] of bindings) {
+        actorBinding.dispose ? actorBinding.dispose() : actorBinding.stop();
+        target.setAttribute("display", "none");
+      }
+      bindings.clear();
+      actorAbort.abort();
+    },
   };
 }
 
@@ -13421,125 +13465,166 @@ export function bindEntryPlayback(doc, clock = doc?.babyzSimClock ?? globalThis)
   if (!frames.length) return;
   const alternate = doc.querySelectorAll("#baby-pose g[data-alternate-frame]");
   const poses = [...frames, ...alternate];
-  let useAlternate = false;
   const slider = doc.getElementById("pose-frame");
-  const roomPose = doc.getElementById("room-entry-pose");
   const gaze = doc.getElementById("pose-gaze");
   if (gaze) bindGazeControl(gaze, doc.querySelectorAll("defs [data-eye-center]"));
-  if (roomPose?.dataset?.entryFloors) {
-    const floors = roomPose.dataset.entryFloors.split(",").map(Number);
-    const [x, y] = sampleEntryPoint(Number(roomPose.dataset.firstX), floors,
-                                    () => Math.floor(clock.Math.random() * 32768));
-    roomPose.setAttribute("transform", `translate(${x} ${y})`);
-  }
   const number = doc.getElementById("pose-number"), play = doc.getElementById("pose-play");
   // The house gives the current room's pose this id even while the baby stays behind in its crib.
   function currentPose() {
     const pose = doc.getElementById("room-entry-pose");
     return pose?.dataset?.babyAbsent === "true" ? null : pose;
   }
-  let shown = 0;
-  const playback = createEntryPlayback(frames.length, index => {
-    poses[shown].setAttribute("display", "none");
-    shown = useAlternate ? frames.length + index : index;
-    poses[shown].removeAttribute("display");
-    if (slider) slider.value = String(index);
-    if (useAlternate) {
-      if (number) number.value = alternate[index].dataset.alternateFrame;
-      currentPose()?.setAttribute("href", "#entry-alternate-" + index);
-      return;
-    }
-    if (number) number.value = frames[index].dataset.frame;
-    // The baby the player sees: on the house page this id goes with the player from room to room (house-travel.mjs).
-    currentPose()?.setAttribute("href", "#entry-reference-" + index);
-  }, clock);
-  // The baby of the room the player is in, and the one baby's update count, scripts and voice, which go with it from
-  // room to room (babyz/travel.md#one-baby-in-every-room).
-  const shownBaby = () => babies.get(currentPose());
-  const random = () => Math.floor((clock.Math ?? Math).random() * 32768);
-  const state = createBabyState(doc, random, shownBaby, clock.performance?.now());
-  state.chooseScript = scriptChoices(random);
-  const bind = pose => bindActor(doc, pose, playback.stop, clock, state);
-  let placed = false;
-  doc.addEventListener("babyz-bind-playmate", ({detail}) => {
-    detail.binding = bindPlaymate(detail, clock, placed ? null : roomPose);
-  });
-  // The house page holds the baby's place in each of its rooms. Every place is bound here, before the rooms' own
-  // modules, so that the baby takes a press first in whichever room it is (babyz/travel.md).
-  const babies = new Map([[roomPose, bind(roomPose)]]);
-  for (const pose of doc.querySelectorAll("use[data-house-baby]")) if (!babies.has(pose)) babies.set(pose, bind(pose));
-  doc.addEventListener("babyz-baby-leave", event => {
-    playback.stop();
-    const baby = babies.get(event.detail.baby);
-    // A baby in its crib stays behind and says so by cancelling the announcement (house-travel.mjs, babyz/sleep.md).
-    if (baby?.staysBehind()) {
-      event.preventDefault();
-      // The slider can still show a reference frame. A replay would start another baby update timer.
-      if (play) play.disabled = true;
-    } else baby?.stop();
-  });
-  doc.addEventListener("babyz-baby-arrive", event => babies.get(event.detail.baby)?.arrive(event.detail.room));
-  doc.addEventListener("babyz-baby-return", event => {
+
+  let tearDownCurrent = null;
+  function mountPrimaryActor() {
+    tearDownCurrent?.();
+    const entryAbort = new AbortController();
+    const {signal} = entryAbort;
+    const listen = (target, type, handler, opts) => listenWithSignal(signal, target, type, handler, opts);
+    let useAlternate = false;
+    let shown = 0;
     if (play) play.disabled = false;
-    babies.get(event.detail.baby)?.resume();
-  });
-  // A frame the slider chooses stays on the baby until Play entry or a pickup starts it again, and Play entry starts
-  // its goals over from the entry (babyz/autonomous-play.md#fresh-entry).
-  slider?.addEventListener("input", () => {
-    shownBaby()?.stop();
-    playback.seek(slider.valueAsNumber);
-  });
-  function replayEntry() {
-    shownBaby()?.restart();
-    playback.play();
-  }
-  if (roomPose) roomPose.babyzReplayEntry = replayEntry;
-  play?.addEventListener("click", () => {
-    if (play.disabled) return;
-    replayEntry();
-  });
-  // Choose once per play. A slider seek keeps the same script. The first three
-  // scripts share their frames and lift, and the fourth has its own poses.
-  playback.onStart = () => {
-    if (alternate.length === frames.length && doc.getElementById("entry-alternate-0")) {
-      const variant = state.chooseScript(4);
-      const variantNode = doc.getElementById("pose-variant");
-      if (variantNode) variantNode.textContent = String(variant);
-      const pose = currentPose();
-      if (pose?.dataset) pose.dataset.entryVariant = String(variant);
-      useAlternate = variant === 3;
+    const roomPose = doc.getElementById("room-entry-pose");
+    if (roomPose?.dataset?.entryFloors) {
+      const floors = roomPose.dataset.entryFloors.split(",").map(Number);
+      const [x, y] = sampleEntryPoint(Number(roomPose.dataset.firstX), floors,
+                                      () => Math.floor(clock.Math.random() * 32768));
+      roomPose.setAttribute("transform", `translate(${x} ${y})`);
     }
-    shownBaby()?.enter(useAlternate ? "entry-alternate-" : "entry-reference-");
-  };
-  // The update after the entry ends the entry's goal and draws the next one (babyz/autonomous-play.md#fresh-entry).
-  // With reduced motion the entry does not play, and the goals start an update after the page binds.
-  // The baby's expression and its blinks run in the entry's updates too.
-  if (babies.get(roomPose)) playback.onEnd = () => shownBaby()?.entered();
-  playback.onUpdate = first => shownBaby()?.update(first);
-  if (doc.getElementById("babyz-storage")?.resumeCrib) {
-    for (const [pose, binding] of babies) {
-      if (!binding?.restoreCrib()) continue;
-      placed = true;
-      if (pose !== roomPose) {
-        binding.staysBehind();
-        if (play) play.disabled = true;
-        doc.dispatchEvent(new CustomEvent("babyz-crib-resumed"));
+    const playback = createEntryPlayback(frames.length, index => {
+      poses[shown].setAttribute("display", "none");
+      shown = useAlternate ? frames.length + index : index;
+      poses[shown].removeAttribute("display");
+      if (slider) slider.value = String(index);
+      if (useAlternate) {
+        if (number) number.value = alternate[index].dataset.alternateFrame;
+        currentPose()?.setAttribute("href", "#entry-alternate-" + index);
+        return;
       }
+      if (number) number.value = frames[index].dataset.frame;
+      // The baby the player sees: on the house page this id goes with the player from room to room (house-travel.mjs).
+      currentPose()?.setAttribute("href", "#entry-reference-" + index);
+    }, clock);
+    // The baby of the room the player is in, and the one baby's update count, scripts and voice, which go with it from
+    // room to room (babyz/travel.md#one-baby-in-every-room).
+    const babies = new Map();
+    const shownBaby = () => babies.get(currentPose());
+    const random = () => Math.floor((clock.Math ?? Math).random() * 32768);
+    const state = createBabyState(doc, random, shownBaby, clock.performance?.now(), signal);
+    state.chooseScript = scriptChoices(random);
+    const bind = pose => bindActor(doc, pose, playback.stop, clock, state, signal);
+    let placed = false;
+    listen(doc, "babyz-bind-playmate", ({detail}) => {
+      detail.binding = bindPlaymate(detail, clock, placed ? null : roomPose);
+    });
+    // The house page holds the baby's place in each of its rooms. Every place is bound here, before the rooms' own
+    // modules, so that the baby takes a press first in whichever room it is (babyz/travel.md).
+    if (roomPose) babies.set(roomPose, bind(roomPose));
+    for (const pose of doc.querySelectorAll('use[data-house-baby=""], use[data-house-baby]:not([data-playmate])')) {
+      if (!babies.has(pose)) babies.set(pose, bind(pose));
+    }
+    listen(doc, "babyz-baby-leave", event => {
+      playback.stop();
+      const baby = babies.get(event.detail.baby);
+      // A baby in its crib stays behind and says so by cancelling the announcement (house-travel.mjs, babyz/sleep.md).
+      if (baby?.staysBehind()) {
+        event.preventDefault();
+        // The slider can still show a reference frame. A replay would start another baby update timer.
+        if (play) play.disabled = true;
+      } else baby?.stop();
+    });
+    listen(doc, "babyz-baby-arrive", event => babies.get(event.detail.baby)?.arrive(event.detail.room));
+    listen(doc, "babyz-baby-return", event => {
+      if (play) play.disabled = false;
+      babies.get(event.detail.baby)?.resume();
+    });
+    // A frame the slider chooses stays on the baby until Play entry or a pickup starts it again, and Play entry starts
+    // its goals over from the entry (babyz/autonomous-play.md#fresh-entry).
+    listen(slider, "input", () => {
+      shownBaby()?.stop();
+      playback.seek(slider.valueAsNumber);
+    });
+    function replayEntry() {
+      shownBaby()?.restart();
+      playback.play();
+    }
+    if (roomPose) roomPose.babyzReplayEntry = replayEntry;
+    listen(play, "click", () => {
+      if (play.disabled) return;
+      replayEntry();
+    });
+    // Choose once per play. A slider seek keeps the same script. The first three
+    // scripts share their frames and lift, and the fourth has its own poses.
+    playback.onStart = () => {
+      if (alternate.length === frames.length && doc.getElementById("entry-alternate-0")) {
+        const variant = state.chooseScript(4);
+        const variantNode = doc.getElementById("pose-variant");
+        if (variantNode) variantNode.textContent = String(variant);
+        const pose = currentPose();
+        if (pose?.dataset) pose.dataset.entryVariant = String(variant);
+        useAlternate = variant === 3;
+      }
+      shownBaby()?.enter(useAlternate ? "entry-alternate-" : "entry-reference-");
+    };
+    // The update after the entry ends the entry's goal and draws the next one (babyz/autonomous-play.md#fresh-entry).
+    // With reduced motion the entry does not play, and the goals start an update after the page binds.
+    // The baby's expression and its blinks run in the entry's updates too.
+    if (babies.get(roomPose)) playback.onEnd = () => shownBaby()?.entered();
+    playback.onUpdate = first => shownBaby()?.update(first);
+
+    tearDownCurrent = () => {
+      playback.stop();
+      for (const [pose, actorBinding] of babies) {
+        if (!pose) continue;
+        actorBinding?.dispose ? actorBinding.dispose() : actorBinding?.stop();
+        delete pose.babyzReplayEntry;
+        for (const field of ["turn", "roll", "held", "heldBall", "layers", "selectedBall", "container", "entryVariant"]) {
+          if (pose.dataset) delete pose.dataset[field];
+        }
+        pose.removeAttribute?.("data-turn");
+        pose.removeAttribute?.("data-roll");
+        pose.removeAttribute?.("data-held");
+        pose.removeAttribute?.("data-held-ball");
+        pose.removeAttribute?.("data-layers");
+        pose.removeAttribute?.("data-selected-ball");
+        pose.removeAttribute?.("data-container");
+        pose.setAttribute?.("href", "#entry-reference-0");
+        if (pose !== doc.getElementById("room-entry-pose") || pose.dataset?.babyAbsent === "true") {
+          pose.setAttribute?.("display", "none");
+        }
+      }
+      babies.clear();
+      entryAbort.abort();
+    };
+
+    if (doc.getElementById("babyz-storage")?.resumeCrib) {
+      for (const [pose, binding] of babies) {
+        if (!binding?.restoreCrib()) continue;
+        placed = true;
+        if (pose !== roomPose) {
+          binding.staysBehind();
+          if (play) play.disabled = true;
+          doc.dispatchEvent(new CustomEvent("babyz-crib-resumed"));
+        }
+        return;
+      }
+    }
+    if (shownBaby()?.restoreChair() || shownBaby()?.restoreFloorSleep() || shownBaby()?.restoreSeat()) {
+      placed = true;
       return;
     }
-  }
-  if (shownBaby()?.restoreChair() || shownBaby()?.restoreFloorSleep() || shownBaby()?.restoreSeat()) {
-    placed = true;
-    return;
-  }
-  if (state.fromGrandma && shownBaby()?.bringHome()) return;
-  if (roomPose && roomPose.dataset?.babyAbsent !== "true") {
-    if (!clock.matchMedia("(prefers-reduced-motion: reduce)").matches) playback.play();
-    else {
-      shownBaby()?.enter();
-      playback.settle();
+    if (state.fromGrandma && shownBaby()?.bringHome()) return;
+    if (roomPose && roomPose.dataset?.babyAbsent !== "true") {
+      if (!clock.matchMedia("(prefers-reduced-motion: reduce)").matches) playback.play();
+      else {
+        shownBaby()?.enter();
+        playback.settle();
+      }
     }
   }
+
+  doc.addEventListener?.("babyz-rebind-entry", () => mountPrimaryActor());
+  mountPrimaryActor();
 }
 
 if (typeof document !== "undefined") bindEntryPlayback(document);

@@ -221,7 +221,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     // The bar and the house act only for a free hand (AlpoSprite::s_UserGrab and s_UserStop empty,
     // VA 0x66f988-0x66f9b5 and 0x6555f7-0x655624).
     const room = scene(current);
-    return !room.dataset.heldToy && !room.querySelector('[data-held="true"]');
+    return !room.dataset.heldToy && !room.querySelector('[data-held="true"], [data-pickup-hand]');
   }
   // Mark just this press before the room picks the front baby or tests the record player.
   // Keeping the real pointer lets the room capture the finger for the rest of the lift.
@@ -662,6 +662,41 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     const place = baby(current);
     place.dataset.babyAbsent = "true";
     place.setAttribute("display", "none");
+  });
+  doc.addEventListener("babyz-house-reselect", ({detail}) => {
+    const empty = Boolean(detail?.empty);
+    const target = !empty && sections.has(detail?.room) ? detail.room : current;
+    if (!house.hidden) close();
+    pending = null;
+    clock.clearTimeout(timer);
+    timer = null;
+    if (target !== current) {
+      for (const audio of recordings) audio.pause();
+      recordings.clear();
+    }
+    for (const room of sections.keys()) {
+      const place = baby(room);
+      place.removeAttribute("id");
+      place.setAttribute("display", "none");
+      delete place.dataset.babyAbsent;
+    }
+    const keptStatus = status?.textContent;
+    const place = enter(target);
+    if (status && keptStatus !== undefined) status.textContent = keptStatus;
+    if (empty) {
+      babyRoom = null;
+      place.dataset.babyAbsent = "true";
+      place.setAttribute("display", "none");
+    } else {
+      babyRoom = target;
+      delete place.dataset.babyAbsent;
+      place.removeAttribute("display");
+      try {
+        storage?.setItem(BABYZ_AREA_KEY, target);
+      } catch {
+        // Keep the live room change when storage refuses the write.
+      }
+    }
   });
   controls.hidden = false;
   const grip = doc.getElementById("house-bar-grip");

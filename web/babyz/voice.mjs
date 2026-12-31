@@ -142,6 +142,7 @@ function bindCalls(doc, voiceOptions) {
   panel.addEventListener("toggle", show);
   doc.addEventListener("babyz-room-enter", show);
   doc.addEventListener("babyz-house-visit", show);
+  doc.addEventListener("babyz-house-reselect", show);
 }
 
 // The shared modules, from the game server.

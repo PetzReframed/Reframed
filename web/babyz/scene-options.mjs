@@ -161,7 +161,7 @@ export function bindBabyzSceneMenu(doc, {
   }
 
   syncMenu();
-  for (const eventName of ["babyz-room-enter", "babyz-house-visit"]) {
+  for (const eventName of ["babyz-room-enter", "babyz-house-visit", "babyz-house-reselect"]) {
     doc?.addEventListener?.(eventName, event => syncMenu(event?.detail?.room ?? activeBabyzRoom(doc)));
   }
 
