@@ -1226,11 +1226,9 @@ test("import and export integration matrix: Reframed, Petz 5, Petz 4, Oddballz a
   assert.equal(babyzPalettes.get("SUNSET").colors.length, 256);
 });
 
-test(
-  "shipped breed PE32 <-> reframed-breed-v1 round-trip and Petz 5 backup compilation",
-  { skip: !gameFilesAvailable && "needs the imported game files" },
-  async () => {
-    const [calicoPe, pigPe] = gameFiles("Resource/Catz/Calico.cat", "Resource/Dogz/Pig.dog");
+test("shipped breed PE32 <-> reframed-breed-v1 round-trip and Petz 5 backup compilation", async () => {
+  if (!gameFilesAvailable) return;
+  const [calicoPe, pigPe] = gameFiles("Resource/Catz/Calico.cat", "Resource/Dogz/Pig.dog");
     const hexedPe = makeHexedBreed(calicoPe, { parentName: "Calico", name: "Starry", id: 24202 });
     const breedJson = decompilePeBreedToReframed("Starry.cat", hexedPe, calicoPe);
     const storedBreed = { name: "Starry.cat.json", bytes: breedJson };
@@ -1286,7 +1284,6 @@ test(
     const memberSize = zipView.getUint32(18, true);
     const memberName = dec(zipBytes.subarray(30, 30 + memberNameLen));
     assert.equal(memberName, "Resource/Catz/Starry.cat");
-    const memberPe = zipBytes.slice(30 + memberNameLen + memberExtraLen, 30 + memberNameLen + memberExtraLen + memberSize);
-    assert.equal(inspectCustomBreedFile("Starry.cat", memberPe).id, 24202);
-  },
-);
+  const memberPe = zipBytes.slice(30 + memberNameLen + memberExtraLen, 30 + memberNameLen + memberExtraLen + memberSize);
+  assert.equal(inspectCustomBreedFile("Starry.cat", memberPe).id, 24202);
+});
