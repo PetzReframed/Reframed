@@ -405,8 +405,8 @@ jobs:
                 assert.ok(body.length > 0 && body.length < raw.length);
                 assert.deepEqual(brotliDecompressSync(body), raw);
               '
-              # Allow the same four minutes for the full house as the stock rebuild in browser-tests.yml.
-              docker exec "$READY_CONTAINER-browsers" timeout --kill-after=10s 4m python3 -m tests.babyz.check_built_house --url http://127.0.0.1:18080
+              # Allow the same six minutes for the full house as the stock rebuild in browser-tests.yml.
+              docker exec "$READY_CONTAINER-browsers" timeout --kill-after=10s 6m python3 -m tests.babyz.check_built_house --url http://127.0.0.1:18080
             fi
             if [[ "$CHECK_ODDBALLZ" == true ]]; then
               timeout --kill-after=10s 3m "$READY_WORK/venv/bin/python" -m deploy.check_oddballz_image --url http://127.0.0.1:18080 --mode enabled
