@@ -115,7 +115,7 @@ body { padding:0; margin:0; background:#f7f5ef; color:#000; font:12px Tahoma,"Mi
   width:min(calc(var(--room-width) + 4px), 100vw); max-width:none; margin:0 auto;
   background:ButtonFace; border:2px solid ButtonShadow; border-top:0 }
 #babyz-house[data-toolbar-hidden] { --bar-height:0px }
-#babyz-house[data-toolbar-hidden] #house-toolbar { display:none }
+#babyz-house[data-toolbar-hidden] #house-toolbar { display:none !important }
 #babyz-house:has(#house-car-controls:not([hidden])) { --car-height:2.5rem }
 #babyz-house:not([data-original]):has(#house-car-controls:not([hidden])) { min-width:min(18rem, 100vw) }
 #babyz-house:not([data-original]) .room-viewport { max-width:var(--room-width); margin-inline:auto }

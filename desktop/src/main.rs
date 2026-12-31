@@ -404,14 +404,16 @@ fn main() {
         } else if game == "babyz" {
             // Native 1024 x 768 room beneath the 22-pixel house menu bar.
             window = window.inner_size(1024.0, 790.0).initialization_script(
-                "if (window === window.top && location.pathname === '/babyz/') {\
+                "if (window === window.top && location.pathname.startsWith('/babyz/')) {\
                  if (document.documentElement) document.documentElement.dataset.reframedDesktop = 'true';\
-                 window.addEventListener('DOMContentLoaded', () => {\
+                 const bindDesktop = () => {\
                  document.documentElement.dataset.reframedDesktop = 'true';\
                  void import(location.origin + '/shared/browser-babyz-desktop.js')\
                  .then(({bindBabyzDesktop}) => bindBabyzDesktop(document, {win: window}))\
                  .catch(error => console.error('Babyz desktop controls could not be bound:', error));\
-                 }, {once: true});\
+                 };\
+                 if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', bindDesktop, {once: true});\
+                 else bindDesktop();\
                  }",
             );
         } else {

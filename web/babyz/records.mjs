@@ -78,7 +78,11 @@ export function bindRecords(doc, clock = globalThis) {
   const roomOf = item => item.node.closest(".scene");
   const timersOf = item => roomOf(item).babyzTimers ?? clock;
   const data = JSON.parse(source.textContent);
-  const {rects, groups, onPlayer, needle, cabinet, slots, columns, scroll, limit, player, holdMagic} = data;
+  const {rects, groups, onPlayer, needle, cabinet, mask, slots, columns, scroll, limit, player, holdMagic} = data;
+  const cabinetButtons = Array.from(svg.querySelectorAll("[data-closet-button]"),
+    node => (node.dataset.hit ?? "").split(",").map(Number)).filter(rect => rect.length === 4);
+  const coveredByCabinetMask = point =>
+    Boolean((mask && inside(mask, point)) || cabinetButtons.some(rect => inside(rect, point)));
   const files = data.songs.map(song => song.file);
   function readCustom() {
     try {
@@ -259,7 +263,7 @@ export function bindRecords(doc, clock = globalThis) {
       if (section.hidden || event.buttons || event.pointerType === "touch" || home.dataset.heldToy ||
           event.target.closest?.("input,button,.movable-toy,[data-record-layer]")) return leaveSlot();
       const point = roomPoint(event, home);
-      const slot = point && inside(cabinet, point) ? closet.claim(point) : -1;
+      const slot = point && inside(cabinet, point) && !coveredByCabinetMask(point) ? closet.claim(point) : -1;
       if (slot < 0 || home.querySelector('[data-held="true"]')) return leaveSlot();
       overSlot = slot;
       nameSong(available(slot) ? songAt(slot) : null);
@@ -1014,7 +1018,7 @@ export function bindRecords(doc, clock = globalThis) {
       grab(record, event, point, record.where);
       return;
     }
-    if (button !== 0 || scene !== home || !inside(cabinet, point)) return;
+    if (button !== 0 || scene !== home || !inside(cabinet, point) || coveredByCabinetMask(point)) return;
     const slot = slots.findIndex((rect, index) => inside(rect, point) && available(index));
     if (slot < 0) return;
     const record = takeDisc(songAt(slot).file, true);

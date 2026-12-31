@@ -416,6 +416,9 @@ test("auto-starts on desktop builds and preserves desktop-injected toolbar and m
   const session = mountBabyzStartPage(h.doc, {fetch: delayedFetch, importModule: h.importModule});
 
   assert.equal(session.snapshot().phase, "loading");
+  const desktopHeadings = h.doc.getElementById("house-toolbar").querySelectorAll("button")
+    .filter(b => b.getAttribute("popovertarget") && !b.hidden).map(b => b.textContent);
+  assert.deepEqual(desktopHeadings, ["File", "Options", "Web"]);
   const status = h.doc.getElementById("babyz-start-host").querySelectorAll("p")
     .find(p => p.getAttribute("role") === "status" && !p.dataset.gameStatus);
   assert.ok(status);

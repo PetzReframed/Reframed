@@ -112,6 +112,8 @@ Planned work and open investigations live on the [Reframed roadmap](https://gith
 
 | Bug | Summary |
 | --- | --- |
+| [Carrying Case item previews overflowed cells, Go To used plain text rows and the menu bar button did not hide the bar](bugs/port/petz-carrying-case-thumbnails-goto-and-menubar.md) | Fit oversized Babyz item thumbnails proportionally inside each `ToyzA` shelf cell, draw owner-drawn Go To rows with `25 × 25` room thumbnails, and hide `#house-toolbar` cleanly when toggling the menu bar button. |
+| [Record cabinet discs drew over the right frame and scroll arrows](bugs/port/record-cabinet-mask-layer.md) | Draw `RECORD_CLOSET_MASK` above the cabinet's stored discs and below the scroll button highlights, and ignore slot clicks through the mask and buttons. |
 | [Camera and storage alert notices stayed on screen](bugs/port/camera-alert-banner-remained-on-screen.md) | Expire house alert banners after eight seconds and dismiss them when household status clears, when changing rooms or on Escape. |
 | [The desktop app framed the house with web-page margins](bugs/port/desktop-window-web-margins.md) | Open the Babyz desktop window at `1024 × 790` and fit the menu bar and `4:3` room on `#202020` without web padding or card borders. |
 | [Thrown balls slid along the top of the room and froze their spin after bouncing](bugs/port/thrown-balls-slid-along-the-room-edges.md) | Moving toys, High Chairs and Record Players travel within the room's world boundary, clear their bounce flag each update, scale light-toy throw speed, sample throws over a rolling 30 ms window, skip the floor ceiling while the Red Toy Car is airborne and isolate Surprise Box and Bathtub guests. |

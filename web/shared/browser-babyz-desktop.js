@@ -107,6 +107,9 @@ export function bindBabyzDesktop(doc, {win = doc?.defaultView ?? null, load = lo
 
     const settingsMenu = doc.getElementById('house-settings');
     if (settingsMenu) {
+      for (const heading of doc.querySelectorAll?.('button[popovertarget="house-settings"]') ?? []) {
+        heading.hidden = false;
+      }
       if (!doc.getElementById('babyz-desktop-online')) {
         const online = doc.createElement('button');
         online.type = 'button';

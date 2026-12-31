@@ -162,8 +162,8 @@ class RecordPlayerTests(unittest.TestCase):
             "groups": {"resting": [0], "grabbed": [1], "dropped": [2, 3]}, "holdMagic": [300, 310]})
         self.assertEqual(data["needle"], {"resting": [[0, 493, 404]], "playing": [[1, 493, 404], [2, 492, 404]],
                                           "grabbed": [[3, 494, 403]], "dropped": [[4, 495, 402], [5, 493, 403]]})
-        self.assertEqual((data["cabinet"], data["slots"][0], data["slots"][19], data["columns"], data["scroll"]),
-                         ([226, 0, 402, 205], [276, 10, 287, 85], [375, 100, 386, 182], 10, 0))
+        self.assertEqual((data["cabinet"], data["mask"], data["slots"][0], data["slots"][19], data["columns"], data["scroll"]),
+                         ([226, 0, 402, 205], [10, 0, 12, 6], [276, 10, 287, 85], [375, 100, 386, 182], 10, 0))
         # Three songs fill one row of ten, less the second row shown: the cabinet's buttons cannot move it.
         self.assertEqual(data["limit"], 0)
         self.assertEqual((data["player"], data["holdMagic"], data["colors"]), (list(PLAYER_RECT), [300, 300], 20))
@@ -175,6 +175,9 @@ class RecordPlayerTests(unittest.TestCase):
                                         *(f"record-away-{color}" for color in range(20)),
                                         *(f"record-player-{index}" for index in range(4)),
                                         *(f"record-needle-{index}" for index in range(6))])
+        self.assertIn('data-record-closet-mask="" pointer-events="none"', layer)
+        self.assertLess(layer.index("data-cabinet-records="), layer.index("data-record-closet-mask="))
+        self.assertLess(layer.index("data-record-closet-mask="), layer.index("data-record-player="))
         self.assertIn('<g id="record-player" data-record-player="" data-toy-kind="record-player" '
                       'data-toy-size="100" data-toy-class="10062" ', layer)
         self.assertIn('data-draw-rect="405,409,485,469" pointer-events="all" '

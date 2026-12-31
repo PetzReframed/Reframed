@@ -14,7 +14,7 @@ import {
   BABYZ_PETZ_CASE_LOCKS_KEY,
   BABYZ_PETZ_DOOR_LOCKED_KEY,
 } from "../../web/babyz/case-skins.mjs";
-import {bindPetzCase} from "../../web/babyz/petz-case.mjs";
+import {bindPetzCase, fitCasePreviewBounds} from "../../web/babyz/petz-case.mjs";
 import {
   PETZ_BLOBS_DATABASE,
   PETZ_HEADS_DATABASE,
@@ -982,9 +982,12 @@ test("bindPetzCase hands off stowed toys with Babyz ToyChests, switches sizes, l
       controller.searchInput.dispatchEvent(Object.assign(new Event("keydown"), {key: "Escape"}));
       assert.equal(controller.searchOpen, false);
 
-      // Bottom-right Menu Bar button (bounds + (281..303, 200..224)) hides #house-toolbar, and right-click recovers it.
+      // Bottom-right Menu Bar button (bounds + (281..303, 200..224)) hides #house-toolbar even when inline display:flex is set, and right-click recovers it.
+      h.toolbar.style.display = "flex";
       h.pointerClick(cx + 290, cy + 210);
       assert.equal(h.house.getAttribute("data-toolbar-hidden"), "true");
+      assert.equal(h.toolbar.hidden, true);
+      assert.equal(h.toolbar.style.display, "none");
       controller.hitPath.dispatchEvent({
         type: "contextmenu",
         clientX: cx + 50,
@@ -998,6 +1001,8 @@ test("bindPetzCase hands off stowed toys with Babyz ToyChests, switches sizes, l
       ]);
       menuRows[0].click();
       assert.equal(h.house.hasAttribute("data-toolbar-hidden"), false);
+      assert.equal(h.toolbar.hidden, false);
+      assert.equal(h.toolbar.style.display, "flex");
 
       // Hide Search Button via right-click context menu.
       controller.hitPath.dispatchEvent({
@@ -1010,13 +1015,22 @@ test("bindPetzCase hands off stowed toys with Babyz ToyChests, switches sizes, l
       assert.equal(storage.getItem(BABYZ_PETZ_CASE_HIDE_SEARCH_KEY), "true");
       assert.equal(storage.getItem(BABYZ_PETZ_CASE_HIDE_MENU_KEY), null);
 
-      // Go To button opens classic Go To room menu and navigates on click.
+      // Go To button opens Petz owner-drawn Go To room menu with 29px rows, 25x25 room thumbnails, and disabled current room.
       h.pointerClick(cx + 35, cy + 55);
       const goToItems = h.house.querySelectorAll('[role^="menuitem"]');
       assert.equal(goToItems.length, 7);
-      assert.equal(goToItems.find(node => node.textContent.includes("Play Room")).getAttribute("aria-checked"), "true");
+      const playRoomRow = goToItems.find(node => node.textContent.includes("Play Room"));
+      assert.ok(playRoomRow);
+      assert.equal(playRoomRow.getAttribute("aria-disabled"), "true");
+      assert.equal(playRoomRow.disabled, true);
+      assert.equal(playRoomRow.style.height, "29px");
+      const iconCanvas = playRoomRow.children.find(child => child.dataset?.menuIcon === "true");
+      assert.ok(iconCanvas);
+      assert.equal(iconCanvas.width, 25);
+      assert.equal(iconCanvas.height, 25);
       const kitchenRow = goToItems.find(node => node.textContent.includes("Kitchen"));
       assert.ok(kitchenRow);
+      assert.equal(kitchenRow.style.height, "29px");
       kitchenRow.click();
       assert.deepEqual(h.travelledRooms, ["Kitchen"]);
 
@@ -1073,3 +1087,40 @@ test("bindPetzCase hands off stowed toys with Babyz ToyChests, switches sizes, l
       controller.framework.close();
     }
   });
+
+test("fitCasePreviewBounds scales oversized Babyz toys proportionally inside every ToyzA shelf cell while keeping small items native", () => {
+  const shelfCells = [
+    {left: 125, top: 50, right: 175, bottom: 105},
+    {left: 175, top: 106, right: 225, bottom: 164},
+    {left: 225, top: 165, right: 277, bottom: 214},
+  ];
+  const oversized = [
+    ["picture-book", 58, 70],
+    ["rag-doll", 59, 69],
+    ["clown-doll", 62, 68],
+    ["cracker-box", 67, 41],
+    ["cookie-jar", 56, 49],
+    ["teddy-bear", 51, 64],
+    ["block-bucket", 46, 54],
+    ["drum", 52, 36],
+    ["record", 21, 49],
+    ["stowed-pillow", 120, 75],
+  ];
+  for (const cell of shelfCells) {
+    for (const [label, w, h] of oversized) {
+      const fit = fitCasePreviewBounds(cell, 0, 0, w, h);
+      assert.ok(fit.scale < 1, `${label} should scale down`);
+      assert.ok(fit.drawW <= 44.001 && fit.drawH <= 44.001, `${label} exceeded 44x44 max preview`);
+      assert.ok(fit.originX >= cell.left + 2, `${label} left margin too tight`);
+      assert.ok(fit.originX + fit.drawW <= cell.right - 2, `${label} right margin too tight`);
+      assert.ok(fit.originY >= cell.top + 2, `${label} top margin too tight`);
+      assert.ok(fit.originY + fit.drawH <= cell.bottom - 2, `${label} bottom margin too tight`);
+    }
+    for (const [w, h] of [[34, 35], [28, 29], [25, 25]]) {
+      const fit = fitCasePreviewBounds(cell, 0, 0, w, h);
+      assert.equal(fit.scale, 1);
+      assert.equal(fit.drawW, w);
+      assert.equal(fit.drawH, h);
+    }
+  }
+});

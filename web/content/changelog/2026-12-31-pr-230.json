@@ -6,7 +6,11 @@
     },
     {
       "type": "fix",
-      "message": "The Babyz Reframed desktop app now opens at its native 1024x790 game size and frames the menu bar, loading screen, and rooms cleanly without web-page margins or card borders."
+      "message": "The Babyz Reframed desktop app now opens at its native 1024x790 game size, keeps the Options menu visible on the start and loading bar, and frames the menu bar, loading screen, and rooms cleanly without web-page margins or card borders."
+    },
+    {
+      "type": "fix",
+      "message": "In Babyz Reframed, oversized Toy Case item previews now scale proportionally to fit cleanly inside each Carrying Case shelf cell, the Carrying Case Go To button opens the classic room thumbnail menu like Petz Reframed, the Menu Bar button hides and restores the top menu bar, and records stored in the Family Room cabinet stay behind the cabinet frame and scroll arrows."
     }
   ]
 }
