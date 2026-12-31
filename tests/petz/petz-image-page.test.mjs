@@ -120,7 +120,7 @@ test("Image Maker exposes multi-pet tabs, cross-game catalog, Petz and Babyz clo
   assert.match(html, /JPEG XL \(still\)/);
   assert.doesNotMatch(html, /JPEG XL \(\.jxl/);
   const petInput = elements.find(e => e.tag === "input" && e.attributes.id === "pet");
-  assert.equal(petInput?.attributes.accept, ".pet,.baby,.ini,.toy");
+  assert.equal(petInput?.attributes.accept, ".pet,.baby,.ini,.toy,.json,.zip");
   const onesiesOption = elements.find(e => e.tag === "option" && e.attributes.id === "cloth-cat-onesies");
   assert.ok(onesiesOption, "Expected #cloth-cat-onesies option inside unified #cloth-category");
   assert.match(html, /<option id="cloth-cat-onesies"[^>]*\bhidden\b/);

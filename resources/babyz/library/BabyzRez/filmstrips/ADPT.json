@@ -1,0 +1,21 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [382, 329, 0],
+  "frames": [
+    {"name": "SizeA", "bounds": [174, 0, 556, 329], "origin": [0, 0, 1024, 768], "flags": 2, "offset": 0},
+    {"name": "", "bounds": [174, 0, 556, 329], "origin": [0, 0, 1024, 768], "flags": 0, "offset": 126336},
+    {"name": "", "bounds": [174, 0, 556, 329], "origin": [0, 0, 1024, 768], "flags": 4, "offset": 252672},
+    {"name": "ButtA", "bounds": [182, 228, 280, 249], "origin": [0, 0, 1024, 768], "flags": 2, "offset": 379008},
+    {"name": "", "bounds": [182, 228, 280, 249], "origin": [0, 0, 1024, 768], "flags": 4, "offset": 381108},
+    {"name": "ButtB", "bounds": [182, 250, 280, 271], "origin": [0, 0, 1024, 768], "flags": 2, "offset": 383208},
+    {"name": "", "bounds": [182, 250, 280, 271], "origin": [0, 0, 1024, 768], "flags": 4, "offset": 385308},
+    {"name": "ButtC", "bounds": [449, 228, 547, 249], "origin": [0, 0, 1024, 768], "flags": 2, "offset": 387408},
+    {"name": "", "bounds": [449, 228, 547, 249], "origin": [0, 0, 1024, 768], "flags": 4, "offset": 389508},
+    {"name": "ButtD", "bounds": [449, 250, 547, 271], "origin": [0, 0, 1024, 768], "flags": 2, "offset": 391608},
+    {"name": "", "bounds": [449, 250, 547, 271], "origin": [0, 0, 1024, 768], "flags": 4, "offset": 393708},
+    {"name": "IconA", "bounds": [186, 230, 205, 248], "origin": [0, 0, 1024, 768], "flags": 6, "offset": 395808},
+    {"name": "IconB", "bounds": [186, 252, 205, 270], "origin": [0, 0, 1024, 768], "flags": 6, "offset": 396168},
+    {"name": "DoorA", "bounds": [310, 207, 421, 316], "origin": [0, 0, 1024, 768], "flags": 7, "offset": 396528}
+  ]
+}

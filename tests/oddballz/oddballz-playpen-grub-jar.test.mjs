@@ -20,7 +20,7 @@ function sceneFixture(){
  const {strip,resources,platform}=readOddballzStageContentsFixture();
  const firePath='\\art\\flmstrps\\Fire.flm',rawFire=new URL('../../local/oddballz/named/ODDZREZX.DLL/FLM/FIRE.flm',import.meta.url);
  if(existsSync(rawFire)){
-  const flh=readFileSync(new URL('common/retail/filmstrips/FIRE.flh',tree));
+  const flh=readFileSync(new URL('common/retail/filmstrips/FIRE.json',tree));
   resources.shelf.filmstrips.set(firePath,readOddballzFilmstrip(flh,readFileSync(rawFire)));
  }else{
   for(const frame of resources.shelf.filmstrips.get(firePath).frames)frame.pixels=new Uint8Array(frame.height*frame.stride).fill(77);

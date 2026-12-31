@@ -73,8 +73,10 @@ def verify_manifest(manifest):
     if help_row.get('source') != {'disk': 'ODDZHELP.HLP'} or 'packet' in help_row or help_row.get('file') != f"{help_row.get('sha256')}.bin":
         raise ValueError('Missing the Help converted from ODDZHELP.HLP')
     script = manifest['files']['food/scripts']
-    if (script.get('source') != {'module': 'common/base', 'type': 'SCP', 'name': 'GRUB', 'path': 'scripts/GRUB.scp'}
-            or script.get('resource') != {'size': GRUB_SIZE, 'sha256': GRUB_SHA}):
+    if (script.get('source') not in (
+            {'module': 'common/base', 'type': 'SCP', 'name': 'GRUB', 'path': 'scripts/GRUB.json'},
+            {'module': 'common/base', 'type': 'SCP', 'name': 'GRUB', 'path': 'scripts/GRUB.scp'},
+        ) or script.get('resource') != {'size': GRUB_SIZE, 'sha256': GRUB_SHA}):
         raise ValueError('Incorrect original resource for GRUB.scp')
     # Each creature that hatches has the rest of its voice as one item (bundle.py); without it the creature is
     # silent for most of its everyday sounds.

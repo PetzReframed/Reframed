@@ -708,7 +708,7 @@ test('the tree\'s bundle: filmstrips rebuild to the FLM bytes the tree records, 
   ['filmstrips/BALL','common/retail','BALL',54],
   ['eggs/HK','eggs/HONKER/odd','HK',30]
  ]){
-  const strip=await bundle.filmstrip(name),tableRecord=record([folder,`filmstrips/${stem}.flh`]),flmRecord=record([folder,`filmstrips/${stem}.jxl`]);
+  const strip=await bundle.filmstrip(name),tableRecord=record([folder,`filmstrips/${stem}.json`]),flmRecord=record([folder,`filmstrips/${stem}.jxl`]);
   assert.equal(strip.frames.length,count);assert.equal(flmRecord.type,'FLM');
   assert.deepEqual(manifest.files[name+'.flm'].frames,{size:flmRecord.size,sha256:flmRecord.sha256});assert.equal(manifest.files[name+'.flh'].sha256,tableRecord.sha256);
   const flm=new Uint8Array(flmRecord.size);for(const frame of strip.frames)flm.set(frame.pixels,frame.offset);assert.equal(sha(flm),flmRecord.sha256,name+': every byte of the FLM belongs to a frame and is the original\'s');

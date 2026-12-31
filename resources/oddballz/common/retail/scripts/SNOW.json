@@ -1,0 +1,20 @@
+{
+  "format": "reframed-scp-v1",
+  "wordBits": 16,
+  "signature": "(c) 1996 PF. Magic, Inc.  Lets not talk about me.",
+  "stateCount": 5,
+  "startState": 4,
+  "reservedWord": 0,
+  "actions": [
+    {"id": 0, "startState": 4, "endState": 4, "metadata": [14, 0, 0], "scriptCount": 1, "firstScript": 0},
+    {"id": 1, "startState": 3, "endState": 1, "metadata": [14, 0, 1], "scriptCount": 1, "firstScript": 1},
+    {"id": 2, "startState": 1, "endState": 1, "metadata": [14, 0, 0], "scriptCount": 1, "firstScript": 2},
+    {"id": 3, "startState": 1, "endState": 2, "metadata": [14, 0, 1], "scriptCount": 1, "firstScript": 3}
+  ],
+  "scripts": [
+    {"index": 0, "tokens": ["op:0", "op:59", 999, "op:31", 0, 18, "op:14", "op:64"]},
+    {"index": 1, "tokens": ["op:0", "op:31", 0, 4, "op:64"]},
+    {"index": 2, "tokens": ["op:0", "op:31", 4, 6, "op:64"]},
+    {"index": 3, "tokens": ["op:0", "op:31", 6, 18, 0, "op:64"]}
+  ]
+}

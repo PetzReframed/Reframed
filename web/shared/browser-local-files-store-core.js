@@ -57,7 +57,7 @@ async function mapConcurrent(items,limit,fn){
 // is aborted): the open is then refused with 'store' and the detail 'absent', and nothing was stored.
 export async function openLocalFilesStoreCore({name,indexedDB,limits,keeper,kinds,create=true}){
  if(!indexedDB||typeof name!=='string'||!name)reject('store','unavailable');
- const {kept,pictured,sounded,container=null}=kinds,toolsFor=async folders=>{await kinds.prepare?.(folders);},shaped=folder=>container?.folder(folder)===true;
+ const {kept,pictured,sounded,container=null}=kinds,toolsFor=async folders=>{await kinds.prepare?.(folders);},shaped=(folder,name)=>container?.folder(folder,name)===true;
  function record(row){if(!row||typeof row.name!=='string'||!kept(row.folder)||localFileKey(row.folder,row.name)!==row.key||!hash(row.id)||!Number.isSafeInteger(row.size)||row.size<1)reject('stored','record');return{key:row.key,folder:row.folder,name:row.name,id:row.id,size:row.size,stat:timestamps(row.stat),...(row.packed===true?{packed:true}:{})};}
  const db=await new Promise((resolve,fail)=>{const request=indexedDB.open(name,1);let failed=false,absent=false;
   const stop=e=>{failed=true;fail(e);};request.onblocked=()=>stop(new LocalFileError('store','blocked'));request.onerror=event=>{if(absent)event?.preventDefault?.();stop(absent?new LocalFileError('store','absent'):request.error);};
@@ -178,7 +178,7 @@ export async function openLocalFilesStoreCore({name,indexedDB,limits,keeper,kind
  // Adds a file, or with replace takes the place of the stored file of that name (whatever its capitals). A picture, a
  // song or a container is packed first.
  async function put({folder,name,bytes,stat,replace=false}){
-  await toolsFor([folder]);kinds.check(folder,name,bytes);const times=timestamps(stat),owned=bytes.slice(),id=await digest(owned),key=localFileKey(folder,name),tried=sounded(folder)?await soundBlob(owned):shaped(folder)?await shapedBlob(owned):null,packed=pictured(folder)||Boolean(tried?.blob),next={key,folder,name,id,size:owned.length,stat:times,...(packed?{packed:true}:{}),...(tried?.plain?{plain:true}:{})};
+  await toolsFor([folder]);kinds.check(folder,name,bytes);const times=timestamps(stat),owned=bytes.slice(),id=await digest(owned),key=localFileKey(folder,name),tried=sounded(folder,name)?await soundBlob(owned):shaped(folder,name)?await shapedBlob(owned):null,packed=Boolean(pictured(folder,name))||Boolean(tried?.blob),next={key,folder,name,id,size:owned.length,stat:times,...(packed?{packed:true}:{}),...(tried?.plain?{plain:true}:{})};
   const value=tried?tried.blob??asBlob(owned):packed?await packedBlob(owned):asBlob(owned);
   return transaction('readwrite',(files,data,done,observe)=>observe(files.getAll(),rows=>{
    if(!replace&&rows.some(row=>row.key===key))reject('exists',name);bounded(rows,[next]);
@@ -221,7 +221,7 @@ export async function openLocalFilesStoreCore({name,indexedDB,limits,keeper,kind
     // in the transaction that publishes the files, including after packing.
     if(exclusive)for(const entry of entries)if(have.has(entry.key))reject('exists',entry.name);
     const adding=entries.filter(entry=>!have.has(entry.key));
-    for(const entry of adding)if((pictured(entry.folder)||sounded(entry.folder)||shaped(entry.folder))&&!packed.has(entry.key))missing.push(entry);
+    for(const entry of adding)if((pictured(entry.folder,entry.name)||sounded(entry.folder,entry.name)||shaped(entry.folder,entry.name))&&!packed.has(entry.key))missing.push(entry);
     // A codec operation yields to other tabs. Publish nothing until every
     // picture missing in this transaction has its package ready.
     if(missing.length)return;
@@ -237,7 +237,7 @@ export async function openLocalFilesStoreCore({name,indexedDB,limits,keeper,kind
     done({imported:adding.length,duplicates,kept,total:entries.length});
    }));
    if(!missing.length)return result;
-   for(const entry of missing){const bytes=await asBytes(entry.blob??entry.bytes);packed.set(entry.key,sounded(entry.folder)?await soundBlob(bytes):shaped(entry.folder)?await shapedBlob(bytes):{blob:await packedBlob(bytes)});}
+   for(const entry of missing){const bytes=await asBytes(entry.blob??entry.bytes);packed.set(entry.key,sounded(entry.folder,entry.name)?await soundBlob(bytes):shaped(entry.folder,entry.name)?await shapedBlob(bytes):{blob:await packedBlob(bytes)});}
   }
  }
  // convert() packs every picture a start finds still kept as its file, convert([key, ...]) those
@@ -250,9 +250,9 @@ export async function openLocalFilesStoreCore({name,indexedDB,limits,keeper,kind
   pending:()=>transaction('readonly',(files,_bytes,done,observe)=>observe(files.getAll(),rows=>done(rows.filter(waits).map(row=>row.key)))),
   read:async key=>{const pair=await transaction('readonly',(files,bytes,done,observe)=>observe(files.get(key),row=>{if(!waits(row)){done(null);return;}observe(bytes.get(key),data=>done([row,data]));}));if(!pair)return null;const bytes=await asBytes(pair[1]);return bytes instanceof Uint8Array?{id:pair[0].id,bytes}:null;},
   write:(key,value,form)=>transaction('readwrite',(files,data,done,observe)=>observe(files.get(key),now=>{if(!waits(now)||now.id!==value.id||!form.jxl)return;const {plain:_plain,...rest}=now;files.put({...rest,packed:true});data.put(new Blob([form.jxl]),key);}))});
- const convertPictures=createBrowserPictureConversion(converting(row=>(pictured(row?.folder)||sounded(row?.folder)&&row.plain!==true)&&row.packed!==true));
+ const convertPictures=createBrowserPictureConversion(converting(row=>(pictured(row?.folder,row?.name)||sounded(row?.folder,row?.name)&&row.plain!==true)&&row.packed!==true));
  let convertShaped=null;
- if(container){const waiting=converting(row=>shaped(row?.folder)&&row.plain!==true&&row.packed!==true);convertShaped=container.conversion({...waiting,pack:bytes=>container.pack(bytes,keeper,{background:true}),write:(key,value,form)=>waiting.write(key,value,{jxl:form})});}
+ if(container){const waiting=converting(row=>shaped(row?.folder,row?.name)&&row.plain!==true&&row.packed!==true);convertShaped=container.conversion({...waiting,pack:bytes=>container.pack(bytes,keeper,{background:true}),write:(key,value,form)=>waiting.write(key,value,{jxl:form})});}
  const convert=async keys=>{await convertPictures(keys);await convertShaped?.(keys);};
  return{list,records,read,loadFiles,readVerifiedBytes,inspect,handles,backupEntry,put,rename,remove,fits,restoreFiles,convert,close,limits};
 }

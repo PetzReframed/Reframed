@@ -1,0 +1,12 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [23, 31, 0],
+  "frames": [
+    {"name": "AwayA", "bounds": [118, 63, 141, 94], "origin": [0, 0, 600, 600], "flags": 2, "offset": 0},
+    {"name": "", "bounds": [118, 63, 141, 94], "origin": [0, 0, 600, 600], "flags": 0, "offset": 0},
+    {"name": "", "bounds": [118, 63, 141, 94], "origin": [0, 0, 600, 600], "flags": 0, "offset": 0},
+    {"name": "", "bounds": [118, 63, 141, 94], "origin": [0, 0, 600, 600], "flags": 0, "offset": 0},
+    {"name": "", "bounds": [118, 63, 141, 94], "origin": [0, 0, 600, 600], "flags": 5, "offset": 0}
+  ]
+}

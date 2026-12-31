@@ -669,3 +669,36 @@ export async function loadNativeApplicationScene(scene,{fetchImpl,cryptoImpl=glo
  transport.checkAbort();
  return createRestore(null,table)(packet);
 }
+
+const cachedStockModules=new Map();
+let cachedManifestPromise=null;
+// Load a single verified stock PE32 module (Catz/*.cat, Dogz/*.dog, Toyz/*.toy, Clothes/*.clo) on demand for Petz 5 PE export.
+export async function loadNativeStockModuleBytes(container,{manifestUrl='/api/native-application/manifest.json',fetchImpl,cryptoImpl=globalThis.crypto,signal,onProgress=()=>{},clock=globalThis,cacheStorage=browserPacketCacheStorage(),verifyStored=storedVerification(),pictureKeeper=null}={}){
+ const want=String(container??'').replaceAll('\\','/').toLowerCase();
+ if(!want)return null;
+ const useDefaultCache=manifestUrl==='/api/native-application/manifest.json'&&fetchImpl===undefined&&pictureKeeper===null&&!signal;
+ if(useDefaultCache&&cachedStockModules.has(want))return cachedStockModules.get(want);
+ const base=manifestUrl.slice(0,manifestUrl.lastIndexOf('/')+1);
+ const manifest=await (useDefaultCache
+  ?(cachedManifestPromise??=createTransport({base,fetchImpl,cryptoImpl,onProgress,files:[],clock}).request(manifestUrl,response=>response.json()).catch(err=>{cachedManifestPromise=null;throw err;}))
+  :createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files:[],clock}).request(manifestUrl,response=>response.json()));
+ if(manifest?.format!=='petz-native-application-v2'||!manifest.modules||typeof manifest.modules!=='object')return null;
+ const named=new Map(),parts=indexByteFiles(manifest.bytes,named);
+ if(!parts)return null;
+ const key=Object.keys(manifest.modules).find(k=>k.toLowerCase()===want||(!want.includes('/')&&k.toLowerCase().endsWith('/'+want)));
+ const row=key?manifest.modules[key]:null;
+ if(!Array.isArray(row)||row.length!==4)return null;
+ const [partName,offset,size,sha256]=row,part=typeof partName==='string'?named.get(partName)?.part:null;
+ if(!part||!Number.isSafeInteger(offset)||!Number.isSafeInteger(size)||offset<0||size<1||offset+size>part.size||typeof sha256!=='string'||!/^[a-f0-9]{64}$/.test(sha256))return null;
+ if(useDefaultCache&&cachedStockModules.has(key.toLowerCase()))return cachedStockModules.get(key.toLowerCase());
+ const transport=createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files:[part],clock,cacheStorage,verifyStored,pictureKeeper});
+ const buffer=await transport.fetchChecked(part,key);
+ const slice=offset===0&&size===buffer.byteLength?new Uint8Array(buffer):new Uint8Array(buffer.slice(offset,offset+size));
+ const digest=Array.from(new Uint8Array(await cryptoImpl.subtle.digest('SHA-256',slice)),b=>HEX_DIGITS[b>>>4]+HEX_DIGITS[b&15]).join('');
+ if(digest!==sha256)return null;
+ if(useDefaultCache){
+  cachedStockModules.set(key.toLowerCase(),slice);
+  cachedStockModules.set(want,slice);
+ }
+ return slice;
+}

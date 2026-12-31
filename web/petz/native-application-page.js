@@ -28,7 +28,7 @@ import {detectBrowserGpu} from './browser-gpu-detection.js';
 import {browserImportPetKeys,browserImportFromKeys,BROWSER_LOCAL_PET_DELETE_KEY,browserPlayerFileKeys,browserPlayerFileCaption,browserLocalFilesKeys,browserPictureGalleryKeys,browserSelectSkinzKeys,attachBrowserIdleFileMenu,browserBreedState,browserPetManagerState,browserToyCaseState,browserPetEditorState,browserSceneRowKeys} from '../shared/browser-application-menu-platform.js';
 import {createBrowserPetEditorSession} from './browser-pet-editor-session.js';
 import {createBrowserPlayerTransferPanel} from './browser-player-transfer-panel.js';
-import {readBrowserExportTarget,createBrowserExportTargetSelect,exportBrowserFilesForPetz4,exportBrowserFilesForPetz5,exportTargetLines} from './browser-export-target.js';
+import {readBrowserExportTarget,createBrowserExportTargetSelect,exportBrowserFilesForPetz4,exportBrowserFilesForPetz5,exportTargetLines,exportTargetNeededModule} from './browser-export-target.js';
 import {BROWSER_SAVE_NOW,BROWSER_BACK_UP_NOW,browserSaveNowState,browserBackUpNowState,applyBrowserFileIcon,browserBackupSize,startBrowserBackupDownload,installBrowserBackUpNowStyle} from '../shared/browser-back-up-now.js';
 import {createBrowserBackupReminder,createBackupReminderInterval} from '../shared/browser-backup-reminder.js';
 import {createBrowserMobileControls} from './browser-mobile-controls.js';
@@ -856,7 +856,18 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  async function importPet(file){
   if(importingPet)return new Promise(resolve=>queuedImports.push([file,resolve]));
   if(!browserImportPetKeys().every(availability.allowed)||importing||saving||!['idle','playing','stopped'].includes(phase))return;importing=true;importingPet=true;controls();
-  try{const owner=await storage(),seconds=nativeUnixTime(Date.now());await owner.commit({name:file.name,bytes:new Uint8Array(await file.arrayBuffer()),stat:{ctime:seconds,mtime:seconds},expectedId:null});gameStatus.show(phase==='idle'?t('import.idle'):t('import.reload'));return true;}
+  try{
+   const owner=await storage(),seconds=nativeUnixTime(Date.now());
+   let bytes=new Uint8Array(await file.arrayBuffer()),name=file.name;
+   if(bytes.length>0&&(bytes[0]===0x7b||bytes[0]===0xef||/\.json$/i.test(name))){
+    const {isReframedPetSaveBytes,compileReframedPetToBinary}=await import('./reframed-pet-save.js');
+    if(isReframedPetSaveBytes(bytes)){
+     bytes=compileReframedPetToBinary(bytes,{target:'petz5'});
+     name=name.replace(/\.pet\.json$/i,'.pet').replace(/\.json$/i,'.pet');
+    }
+   }
+   await owner.commit({name,bytes,stat:{ctime:seconds,mtime:seconds},expectedId:null});gameStatus.show(phase==='idle'?t('import.idle'):t('import.reload'));return true;
+  }
   catch(reason){gameStatus.show(reason.message.includes('conflicts')?t('import.conflict'):t('import.failed'),'alert');return false;}
   finally{importing=false;importingPet=false;controls();fileInput.value='';const next=queuedImports.shift();if(next)next[1](importPet(next[0]));}
  }
@@ -886,7 +897,29 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  async function filesForGame(target){
   if(!browserPlayerFileKeys('backup').every(availability.allowed)||importing||saving||!BACKUP_PHASES.includes(phase))return false;
   const petz4=target==='petz4',texts=petz4?'exportTarget.':'exportTarget.petz5.';
-  try{return await playerBackup(async(_backup,stores)=>{const result=await (petz4?exportBrowserFilesForPetz4:exportBrowserFilesForPetz5)({...stores,i18n,decodeGif:bytes=>decode(bytes,0,'image/gif'),loadModLock:modBoot.enabled?async()=>(await installedModService()).backupSelection():null}),notes=exportTargetLines(result,t);
+  try{return await playerBackup(async(_backup,stores)=>{
+   let resolveBreedParent=null;
+   if(!petz4&&stores.localFiles){
+    const parentMap=new Map();
+    for(const row of await stores.localFiles.list()){
+     if(row.folder!=='catz'&&row.folder!=='dogz')continue;
+     let entry;try{entry=await stores.localFiles.backupEntry(row.key);}catch{continue;}
+     if(!entry?.blob)continue;
+     const head=new Uint8Array(await entry.blob.slice(0,256).arrayBuffer());
+     if(head[0]!==0x7b&&head[0]!==0x50&&head[0]!==0xef)continue;
+     const raw=new Uint8Array(await entry.blob.arrayBuffer());
+     let needed=null;try{needed=exportTargetNeededModule('petz5',row.folder,({name:row.name,bytes:raw}));}catch{}
+     if(!needed||parentMap.has(needed.container))continue;
+     let modBytes=await application?.localFiles?.breedModule?.(needed.container)??null;
+     if(!(modBytes instanceof Uint8Array)){
+      const {loadNativeStockModuleBytes}=await import('./native-application-loader.js');
+      modBytes=await loadNativeStockModuleBytes(needed.container).catch(()=>null);
+     }
+     if(modBytes instanceof Uint8Array)parentMap.set(needed.container,modBytes);
+    }
+    if(parentMap.size)resolveBreedParent=parent=>parentMap.get(parent)??null;
+   }
+   const result=await (petz4?exportBrowserFilesForPetz4:exportBrowserFilesForPetz5)({...stores,i18n,decodeGif:bytes=>decode(bytes,0,'image/gif'),resolveBreedParent,loadModLock:modBoot.enabled?async()=>(await installedModService()).backupSelection():null}),notes=exportTargetLines(result,t);
    if(!result.file&&!notes.length){report(t('backup.none'));return false;}
    const said=result.file?items(petz4?[count(result.pets,'pet'),count(result.photos,'photo'),t('exportTarget.songs',{count:result.songs})]:[count(result.pets,'pet'),count(result.playscenes,'playscene'),count(result.photos,'photo'),t('exportTarget.petz5.files',{count:result.files})]):null;
    report(said?t(texts+'complete',{items:said}):t(texts+'none'),'status',{duration:6000});

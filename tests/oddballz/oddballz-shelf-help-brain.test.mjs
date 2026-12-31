@@ -23,7 +23,7 @@ test('retail Shelf Help selects authored shell-event responses across all thirte
   ['WALRET','WA',0,[[0,null]]],['SNOWBO','SM',0,[[0,null]]],
  ]){
   const root='eggs/'+folder+'/',tables=readOddballzSpeciesBrain(read(root+'odx/text/'+code+'.rdb'),defaults);
-  const scripts=cases.some(([,response])=>response>=282)?readOddballzScripts(read(root+'odd/scripts/'+code+'.scp')):null;
+  const scripts=cases.some(([,response])=>response>=282)?readOddballzScripts(read(root+'odd/scripts/'+code+'.json')):null;
   for(const [draw,response] of cases){
    const draws=[draw,0],brain=createOddballzBrain(tables,{next:()=>draws.shift()});
    const cat={events:[10]},packet=selectOddballzCatEvent(cat,brain);

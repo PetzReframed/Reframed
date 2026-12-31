@@ -434,21 +434,21 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `common/base/bitmaps/PURP.jxl` | bitmaps | BMP/PURP | 988 |
 | `common/base/bitmaps/SUEDE10.jxl` | bitmaps | BMP/SUEDE10 | 2571 |
 | `common/base/bitmaps/TERRY_CL.jxl` | bitmaps | BMP/TERRY_CL | 4568 |
-| `common/base/filmstrips/FUNL.flh` | filmstrips | FLH/FUNL | 52 |
+| `common/base/filmstrips/FUNL.json` | filmstrips | FLH/FUNL | 206 |
 | `common/base/filmstrips/FUNL.jxl` | filmstrips | FLM/FUNL | 607 |
-| `common/base/filmstrips/MOLE.flh` | filmstrips | FLH/MOLE | 1332 |
+| `common/base/filmstrips/MOLE.json` | filmstrips | FLH/MOLE | 3555 |
 | `common/base/filmstrips/MOLE.jxl` | filmstrips | FLM/MOLE | 15079 |
-| `common/base/filmstrips/PLAY.flh` | filmstrips | FLH/PLAY | 92 |
+| `common/base/filmstrips/PLAY.json` | filmstrips | FLH/PLAY | 315 |
 | `common/base/filmstrips/PLAY.jxl` | filmstrips | FLM/PLAY | 7629 |
-| `common/base/filmstrips/QURK.flh` | filmstrips | FLH/QURK | 332 |
+| `common/base/filmstrips/QURK.json` | filmstrips | FLH/QURK | 925 |
 | `common/base/filmstrips/QURK.jxl` | filmstrips | FLM/QURK | 464 |
-| `common/base/filmstrips/RBUL.flh` | filmstrips | FLH/RBUL | 452 |
+| `common/base/filmstrips/RBUL.json` | filmstrips | FLH/RBUL | 1241 |
 | `common/base/filmstrips/RBUL.jxl` | filmstrips | FLM/RBUL | 1165 |
-| `common/base/filmstrips/RGUN.flh` | filmstrips | FLH/RGUN | 692 |
+| `common/base/filmstrips/RGUN.json` | filmstrips | FLH/RGUN | 1877 |
 | `common/base/filmstrips/RGUN.jxl` | filmstrips | FLM/RGUN | 9835 |
-| `common/base/filmstrips/SHLF.flh` | filmstrips | FLH/SHLF | 3372 |
+| `common/base/filmstrips/SHLF.json` | filmstrips | FLH/SHLF | 9530 |
 | `common/base/filmstrips/SHLF.jxl` | filmstrips | FLM/SHLF | 101998 |
-| `common/base/filmstrips/VIEW.flh` | filmstrips | FLH/VIEW | 452 |
+| `common/base/filmstrips/VIEW.json` | filmstrips | FLH/VIEW | 1391 |
 | `common/base/filmstrips/VIEW.jxl` | filmstrips | FLM/VIEW | 1035 |
 | `common/base/lnz/AE.lnz` | lnz | LNZ/AE | 29940 |
 | `common/base/lnz/AN.lnz` | lnz | LNZ/AN | 27939 |
@@ -467,7 +467,7 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `common/base/ne/headers.bin` | ne |  | 3584 |
 | `common/base/ne/segment-1.bin` (same bytes as `startup/retail/ne/segment-1.bin`) | ne |  | 6144 |
 | `common/base/ne/segment-2.bin` | ne |  | 3584 |
-| `common/base/scripts/GRUB.scp` | scripts | SCP/GRUB | 1734 |
+| `common/base/scripts/GRUB.json` | scripts | SCP/GRUB | 9132 |
 | `common/base/strings.json` | strings | 6/63, 6/64 | 315 |
 | `common/base/text/AE.inf` | text | INF/AE | 546 |
 | `common/base/text/AE.tag` | text | TAG/AE | 14 |
@@ -746,19 +746,19 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `common/retail/bitmaps/FEATHERS.jxl` | bitmaps | BMP/FEATHERS | 2226 |
 | `common/retail/bitmaps/LEOPARD2.jxl` | bitmaps | BMP/LEOPARD2 | 3652 |
 | `common/retail/bitmaps/SNAKE1.jxl` | bitmaps | BMP/SNAKE1 | 4558 |
-| `common/retail/filmstrips/BALL.flh` | filmstrips | FLH/BALL | 2172 |
+| `common/retail/filmstrips/BALL.json` | filmstrips | FLH/BALL | 5770 |
 | `common/retail/filmstrips/BALL.jxl` | filmstrips | FLM/BALL | 36133 |
-| `common/retail/filmstrips/DROP.flh` | filmstrips | FLH/DROP | 92 |
+| `common/retail/filmstrips/DROP.json` | filmstrips | FLH/DROP | 316 |
 | `common/retail/filmstrips/DROP.jxl` | filmstrips | FLM/DROP | 159 |
-| `common/retail/filmstrips/FIRE.flh` | filmstrips | FLH/FIRE | 452 |
+| `common/retail/filmstrips/FIRE.json` | filmstrips | FLH/FIRE | 1259 |
 | `common/retail/filmstrips/FIRE.jxl` | filmstrips | FLM/FIRE | 8934 |
-| `common/retail/filmstrips/FOOD.flh` | filmstrips | FLH/FOOD | 1532 |
+| `common/retail/filmstrips/FOOD.json` | filmstrips | FLH/FOOD | 4093 |
 | `common/retail/filmstrips/FOOD.jxl` | filmstrips | FLM/FOOD | 7999 |
-| `common/retail/filmstrips/JACK.flh` | filmstrips | FLH/JACK | 1732 |
+| `common/retail/filmstrips/JACK.json` | filmstrips | FLH/JACK | 4646 |
 | `common/retail/filmstrips/JACK.jxl` | filmstrips | FLM/JACK | 38792 |
-| `common/retail/filmstrips/MAGN.flh` | filmstrips | FLH/MAGN | 852 |
+| `common/retail/filmstrips/MAGN.json` | filmstrips | FLH/MAGN | 2325 |
 | `common/retail/filmstrips/MAGN.jxl` | filmstrips | FLM/MAGN | 13572 |
-| `common/retail/filmstrips/WIND.flh` | filmstrips | FLH/WIND | 3652 |
+| `common/retail/filmstrips/WIND.json` | filmstrips | FLH/WIND | 9728 |
 | `common/retail/filmstrips/WIND.jxl` | filmstrips | FLM/WIND | 42165 |
 | `common/retail/lnz/CHICKEN.lnz` | lnz | LNZ/CHICKEN | 19840 |
 | `common/retail/lnz/LOLP.lnz` | lnz | LNZ/LOLP | 3308 |
@@ -768,9 +768,9 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `common/retail/ne/headers.bin` | ne |  | 4608 |
 | `common/retail/ne/segment-1.bin` (same bytes as `startup/retail/ne/segment-1.bin`) | ne |  | 6144 |
 | `common/retail/ne/segment-2.bin` (same bytes as `common/base/ne/segment-2.bin`) | ne |  | 3584 |
-| `common/retail/scripts/LOLP.scp` | scripts | SCP/LOLP | 112 |
-| `common/retail/scripts/ODD.scp` | scripts | SCP/ODD | 62798 |
-| `common/retail/scripts/SNOW.scp` | scripts | SCP/SNOW | 182 |
+| `common/retail/scripts/LOLP.json` | scripts | SCP/LOLP | 539 |
+| `common/retail/scripts/ODD.json` | scripts | SCP/ODD | 308741 |
+| `common/retail/scripts/SNOW.json` | scripts | SCP/SNOW | 921 |
 | `common/retail/sounds/CHICKEN2.wav` | sounds | WAV/CHICKEN2 | 13548 |
 | `common/retail/sounds/PIG1.wav` | sounds | WAV/PIG1 | 16584 |
 | `common/retail/strings.json` | strings | 6/63 | 173 |
@@ -937,7 +937,7 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `eggs/102/odd/bitmaps/DALMAT1.jxl` (same bytes as `common/retail/bitmaps/DALMAT1.jxl`) | bitmaps | BMP/DALMAT1 | 1175 |
 | `eggs/102/odd/bitmaps/DALMAT2.jxl` (same bytes as `common/retail/bitmaps/DALMAT2.jxl`) | bitmaps | BMP/DALMAT2 | 192 |
 | `eggs/102/odd/bitmaps/DALMAT4.jxl` | bitmaps | BMP/DALMAT4 | 677 |
-| `eggs/102/odd/filmstrips/DA.flh` | filmstrips | FLH/DA | 1172 |
+| `eggs/102/odd/filmstrips/DA.json` | filmstrips | FLH/DA | 3232 |
 | `eggs/102/odd/filmstrips/DA.jxl` | filmstrips | FLM/DA | 9024 |
 | `eggs/102/odd/lnz/DA.lnz` | lnz | LNZ/DA | 15560 |
 | `eggs/102/odd/lnz/DA_SMALL.lnz` | lnz | LNZ/DA_SMALL | 15021 |
@@ -950,7 +950,7 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `eggs/102/odd/ne/headers.bin` | ne |  | 2560 |
 | `eggs/102/odd/ne/segment-1.bin` | ne |  | 6144 |
 | `eggs/102/odd/ne/segment-2.bin` | ne |  | 3584 |
-| `eggs/102/odd/scripts/DA.scp` | scripts | SCP/DA | 59562 |
+| `eggs/102/odd/scripts/DA.json` | scripts | SCP/DA | 298026 |
 | `eggs/102/odd/sounds/DA_ANGR1.wav` | sounds | WAV/DA_ANGR1 | 6744 |
 | `eggs/102/odd/sounds/DA_ANGR2.wav` | sounds | WAV/DA_ANGR2 | 10536 |
 | `eggs/102/odd/sounds/DA_ANGR3.wav` | sounds | WAV/DA_ANGR3 | 15852 |
@@ -1057,7 +1057,7 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `eggs/DYNAROO/odd/bitmaps/DALMAT1.jxl` (same bytes as `common/retail/bitmaps/DALMAT1.jxl`) | bitmaps | BMP/DALMAT1 | 1175 |
 | `eggs/DYNAROO/odd/bitmaps/DALMAT2.jxl` (same bytes as `common/retail/bitmaps/DALMAT2.jxl`) | bitmaps | BMP/DALMAT2 | 192 |
 | `eggs/DYNAROO/odd/bitmaps/FEATHERS.jxl` (same bytes as `common/retail/bitmaps/FEATHERS.jxl`) | bitmaps | BMP/FEATHERS | 2226 |
-| `eggs/DYNAROO/odd/filmstrips/DI.flh` | filmstrips | FLH/DI | 1212 |
+| `eggs/DYNAROO/odd/filmstrips/DI.json` | filmstrips | FLH/DI | 3339 |
 | `eggs/DYNAROO/odd/filmstrips/DI.jxl` | filmstrips | FLM/DI | 14935 |
 | `eggs/DYNAROO/odd/lnz/BIRD.lnz` | lnz | LNZ/BIRD | 19198 |
 | `eggs/DYNAROO/odd/lnz/BIRD2.lnz` | lnz | LNZ/BIRD2 | 6378 |
@@ -1071,7 +1071,7 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `eggs/DYNAROO/odd/ne/headers.bin` | ne |  | 3072 |
 | `eggs/DYNAROO/odd/ne/segment-1.bin` (same bytes as `eggs/102/odd/ne/segment-1.bin`) | ne |  | 6144 |
 | `eggs/DYNAROO/odd/ne/segment-2.bin` (same bytes as `eggs/102/odd/ne/segment-2.bin`) | ne |  | 3584 |
-| `eggs/DYNAROO/odd/scripts/DI.scp` | scripts | SCP/DI | 65060 |
+| `eggs/DYNAROO/odd/scripts/DI.json` | scripts | SCP/DI | 315110 |
 | `eggs/DYNAROO/odd/sounds/BIRD2.wav` | sounds | WAV/BIRD2 | 3176 |
 | `eggs/DYNAROO/odd/sounds/CAMEL1.wav` | sounds | WAV/CAMEL1 | 11440 |
 | `eggs/DYNAROO/odd/sounds/DI_ANGR1.wav` | sounds | WAV/DI_ANGR1 | 30140 |
@@ -1220,7 +1220,7 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `eggs/DYNAROO/odx/strings.json` | strings | 6/4 | 17 |
 | `eggs/DYNAROO/odx/text/DI.rdb` (same bytes as `eggs/DYNAROO/odd/text/DI.sdb`) | text | RDB/DI | 7501 |
 | `eggs/DYNAROO/odx/version/1.json` | version | 16/1 | 638 |
-| `eggs/GRINNZ/odd/filmstrips/GZ.flh` | filmstrips | FLH/GZ | 1292 |
+| `eggs/GRINNZ/odd/filmstrips/GZ.json` | filmstrips | FLH/GZ | 3550 |
 | `eggs/GRINNZ/odd/filmstrips/GZ.jxl` | filmstrips | FLM/GZ | 10918 |
 | `eggs/GRINNZ/odd/lnz/FROG.lnz` | lnz | LNZ/FROG | 21088 |
 | `eggs/GRINNZ/odd/lnz/GZ.lnz` | lnz | LNZ/GZ | 31698 |
@@ -1231,7 +1231,7 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `eggs/GRINNZ/odd/ne/headers.bin` | ne |  | 3072 |
 | `eggs/GRINNZ/odd/ne/segment-1.bin` (same bytes as `eggs/102/odd/ne/segment-1.bin`) | ne |  | 6144 |
 | `eggs/GRINNZ/odd/ne/segment-2.bin` (same bytes as `eggs/102/odd/ne/segment-2.bin`) | ne |  | 3584 |
-| `eggs/GRINNZ/odd/scripts/GZ.scp` | scripts | SCP/GZ | 73104 |
+| `eggs/GRINNZ/odd/scripts/GZ.json` | scripts | SCP/GZ | 342847 |
 | `eggs/GRINNZ/odd/sounds/GZ_ANGR2.wav` | sounds | WAV/GZ_ANGR2 | 7532 |
 | `eggs/GRINNZ/odd/sounds/GZ_ANGR3.wav` | sounds | WAV/GZ_ANGR3 | 17222 |
 | `eggs/GRINNZ/odd/sounds/GZ_ANGR4.wav` | sounds | WAV/GZ_ANGR4 | 11716 |
@@ -1377,7 +1377,7 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `eggs/HONKER/odd/bitmaps/COW2.jxl` (same bytes as `common/retail/bitmaps/COW2.jxl`) | bitmaps | BMP/COW2 | 1405 |
 | `eggs/HONKER/odd/bitmaps/COW3.jxl` (same bytes as `common/retail/bitmaps/COW3.jxl`) | bitmaps | BMP/COW3 | 1474 |
 | `eggs/HONKER/odd/bitmaps/FEATHERS.jxl` (same bytes as `common/retail/bitmaps/FEATHERS.jxl`) | bitmaps | BMP/FEATHERS | 2226 |
-| `eggs/HONKER/odd/filmstrips/HK.flh` | filmstrips | FLH/HK | 1212 |
+| `eggs/HONKER/odd/filmstrips/HK.json` | filmstrips | FLH/HK | 3339 |
 | `eggs/HONKER/odd/filmstrips/HK.jxl` | filmstrips | FLM/HK | 12350 |
 | `eggs/HONKER/odd/lnz/BIRD.lnz` (same bytes as `eggs/DYNAROO/odd/lnz/BIRD.lnz`) | lnz | LNZ/BIRD | 19198 |
 | `eggs/HONKER/odd/lnz/COW.lnz` | lnz | LNZ/COW | 21328 |
@@ -1391,7 +1391,7 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `eggs/HONKER/odd/ne/headers.bin` | ne |  | 3072 |
 | `eggs/HONKER/odd/ne/segment-1.bin` (same bytes as `eggs/102/odd/ne/segment-1.bin`) | ne |  | 6144 |
 | `eggs/HONKER/odd/ne/segment-2.bin` (same bytes as `eggs/102/odd/ne/segment-2.bin`) | ne |  | 3584 |
-| `eggs/HONKER/odd/scripts/HK.scp` | scripts | SCP/HK | 62884 |
+| `eggs/HONKER/odd/scripts/HK.json` | scripts | SCP/HK | 308802 |
 | `eggs/HONKER/odd/sounds/BIRD2.wav` (same bytes as `eggs/DYNAROO/odd/sounds/BIRD2.wav`) | sounds | WAV/BIRD2 | 3176 |
 | `eggs/HONKER/odd/sounds/CAT1.wav` | sounds | WAV/CAT1 | 17839 |
 | `eggs/HONKER/odd/sounds/COW.wav` | sounds | WAV/COW | 24264 |
@@ -1538,7 +1538,7 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `eggs/JESTER/odd/bitmaps/EYE.jxl` | bitmaps | BMP/EYE | 275 |
 | `eggs/JESTER/odd/bitmaps/HAPPY.jxl` | bitmaps | BMP/HAPPY | 107 |
 | `eggs/JESTER/odd/bitmaps/SAD.jxl` | bitmaps | BMP/SAD | 123 |
-| `eggs/JESTER/odd/filmstrips/JE.flh` | filmstrips | FLH/JE | 1212 |
+| `eggs/JESTER/odd/filmstrips/JE.json` | filmstrips | FLH/JE | 3339 |
 | `eggs/JESTER/odd/filmstrips/JE.jxl` | filmstrips | FLM/JE | 13284 |
 | `eggs/JESTER/odd/lnz/FUTURE10.lnz` | lnz | LNZ/FUTURE10 | 26796 |
 | `eggs/JESTER/odd/lnz/FUTURE11.lnz` | lnz | LNZ/FUTURE11 | 26781 |
@@ -1551,7 +1551,7 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `eggs/JESTER/odd/ne/headers.bin` | ne |  | 3072 |
 | `eggs/JESTER/odd/ne/segment-1.bin` (same bytes as `eggs/102/odd/ne/segment-1.bin`) | ne |  | 6144 |
 | `eggs/JESTER/odd/ne/segment-2.bin` (same bytes as `eggs/102/odd/ne/segment-2.bin`) | ne |  | 3584 |
-| `eggs/JESTER/odd/scripts/JE.scp` | scripts | SCP/JE | 64622 |
+| `eggs/JESTER/odd/scripts/JE.json` | scripts | SCP/JE | 313679 |
 | `eggs/JESTER/odd/sounds/AE_SING2.wav` | sounds | WAV/AE_SING2 | 13892 |
 | `eggs/JESTER/odd/sounds/DI_GIGL4.wav` (same bytes as `eggs/DYNAROO/odd/sounds/DI_GIGL4.wav`) | sounds | WAV/DI_GIGL4 | 11347 |
 | `eggs/JESTER/odd/sounds/HK_IDLE1.wav` (same bytes as `eggs/HONKER/odd/sounds/HK_IDLE1.wav`) | sounds | WAV/HK_IDLE1 | 4717 |
@@ -1672,7 +1672,7 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `eggs/JESTER/odx/text/JE.rdb` (same bytes as `eggs/JESTER/odd/text/JE.sdb`) | text | RDB/JE | 7501 |
 | `eggs/JESTER/odx/version/1.json` | version | 16/1 | 636 |
 | `eggs/LIPS/odd/bitmaps/SNAKE1.jxl` (same bytes as `common/retail/bitmaps/SNAKE1.jxl`) | bitmaps | BMP/SNAKE1 | 4558 |
-| `eggs/LIPS/odd/filmstrips/LP.flh` | filmstrips | FLH/LP | 1212 |
+| `eggs/LIPS/odd/filmstrips/LP.json` | filmstrips | FLH/LP | 3339 |
 | `eggs/LIPS/odd/filmstrips/LP.jxl` | filmstrips | FLM/LP | 13834 |
 | `eggs/LIPS/odd/lnz/BULL.lnz` | lnz | LNZ/BULL | 20282 |
 | `eggs/LIPS/odd/lnz/LIPSRAT.lnz` | lnz | LNZ/LIPSRAT | 20448 |
@@ -1686,7 +1686,7 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `eggs/LIPS/odd/ne/headers.bin` | ne |  | 3072 |
 | `eggs/LIPS/odd/ne/segment-1.bin` (same bytes as `eggs/102/odd/ne/segment-1.bin`) | ne |  | 6144 |
 | `eggs/LIPS/odd/ne/segment-2.bin` (same bytes as `eggs/102/odd/ne/segment-2.bin`) | ne |  | 3584 |
-| `eggs/LIPS/odd/scripts/LP.scp` | scripts | SCP/LP | 63452 |
+| `eggs/LIPS/odd/scripts/LP.json` | scripts | SCP/LP | 310368 |
 | `eggs/LIPS/odd/sounds/BULL.wav` | sounds | WAV/BULL | 31578 |
 | `eggs/LIPS/odd/sounds/LP_ANGR1.wav` | sounds | WAV/LP_ANGR1 | 15442 |
 | `eggs/LIPS/odd/sounds/LP_ANGR2.wav` | sounds | WAV/LP_ANGR2 | 20794 |
@@ -1837,7 +1837,7 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `eggs/LIPS/odx/text/LP.rdb` (same bytes as `eggs/LIPS/odd/text/LP.sdb`) | text | RDB/LP | 7387 |
 | `eggs/LIPS/odx/version/1.json` (same bytes as `eggs/DYNAROO/odx/version/1.json`) | version | 16/1 | 638 |
 | `eggs/MODVARK/odd/bitmaps/FEATHERS.jxl` (same bytes as `common/retail/bitmaps/FEATHERS.jxl`) | bitmaps | BMP/FEATHERS | 2226 |
-| `eggs/MODVARK/odd/filmstrips/AE.flh` | filmstrips | FLH/AE | 1212 |
+| `eggs/MODVARK/odd/filmstrips/AE.json` | filmstrips | FLH/AE | 3339 |
 | `eggs/MODVARK/odd/filmstrips/AE.jxl` | filmstrips | FLM/AE | 18551 |
 | `eggs/MODVARK/odd/lnz/AE.lnz` (same bytes as `common/base/lnz/AE.lnz`) | lnz | LNZ/AE | 29940 |
 | `eggs/MODVARK/odd/lnz/AE_SMALL.lnz` | lnz | LNZ/AE_SMALL | 10873 |
@@ -1851,7 +1851,7 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `eggs/MODVARK/odd/ne/headers.bin` | ne |  | 3072 |
 | `eggs/MODVARK/odd/ne/segment-1.bin` (same bytes as `eggs/102/odd/ne/segment-1.bin`) | ne |  | 6144 |
 | `eggs/MODVARK/odd/ne/segment-2.bin` (same bytes as `eggs/102/odd/ne/segment-2.bin`) | ne |  | 3584 |
-| `eggs/MODVARK/odd/scripts/AE.scp` | scripts | SCP/AE | 64142 |
+| `eggs/MODVARK/odd/scripts/AE.json` | scripts | SCP/AE | 312602 |
 | `eggs/MODVARK/odd/sounds/AE_ANGR1.wav` | sounds | WAV/AE_ANGR1 | 17563 |
 | `eggs/MODVARK/odd/sounds/AE_ANGR2.wav` | sounds | WAV/AE_ANGR2 | 20388 |
 | `eggs/MODVARK/odd/sounds/AE_ANGR3.wav` | sounds | WAV/AE_ANGR3 | 24360 |
@@ -1984,7 +1984,7 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `eggs/MODVARK/odx/strings.json` | strings | 6/4 | 17 |
 | `eggs/MODVARK/odx/text/AE.rdb` (same bytes as `eggs/MODVARK/odd/text/AE.sdb`) | text | RDB/AE | 7216 |
 | `eggs/MODVARK/odx/version/1.json` (same bytes as `eggs/DYNAROO/odx/version/1.json`) | version | 16/1 | 638 |
-| `eggs/NORVIL/odd/filmstrips/NV.flh` | filmstrips | FLH/NV | 1212 |
+| `eggs/NORVIL/odd/filmstrips/NV.json` | filmstrips | FLH/NV | 3339 |
 | `eggs/NORVIL/odd/filmstrips/NV.jxl` | filmstrips | FLM/NV | 14238 |
 | `eggs/NORVIL/odd/lnz/FUTURE10.lnz` | lnz | LNZ/FUTURE10 | 19739 |
 | `eggs/NORVIL/odd/lnz/FUTURE11.lnz` | lnz | LNZ/FUTURE11 | 17902 |
@@ -1995,7 +1995,7 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `eggs/NORVIL/odd/ne/headers.bin` | ne |  | 3584 |
 | `eggs/NORVIL/odd/ne/segment-1.bin` | ne |  | 6144 |
 | `eggs/NORVIL/odd/ne/segment-2.bin` | ne |  | 2560 |
-| `eggs/NORVIL/odd/scripts/NV.scp` | scripts | SCP/NV | 70100 |
+| `eggs/NORVIL/odd/scripts/NV.json` | scripts | SCP/NV | 330470 |
 | `eggs/NORVIL/odd/sounds/MONKEY.wav` | sounds | WAV/MONKEY | 18360 |
 | `eggs/NORVIL/odd/sounds/NV_ANGR2.wav` | sounds | WAV/NV_ANGR2 | 8701 |
 | `eggs/NORVIL/odd/sounds/NV_ANGR3.wav` | sounds | WAV/NV_ANGR3 | 9242 |
@@ -2178,7 +2178,7 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `eggs/QUADRPUS/odd/bitmaps/FEATHERS.jxl` (same bytes as `common/retail/bitmaps/FEATHERS.jxl`) | bitmaps | BMP/FEATHERS | 2226 |
 | `eggs/QUADRPUS/odd/bitmaps/LEOPARD2.jxl` (same bytes as `common/retail/bitmaps/LEOPARD2.jxl`) | bitmaps | BMP/LEOPARD2 | 3652 |
 | `eggs/QUADRPUS/odd/bitmaps/SNAKE1.jxl` (same bytes as `common/retail/bitmaps/SNAKE1.jxl`) | bitmaps | BMP/SNAKE1 | 4558 |
-| `eggs/QUADRPUS/odd/filmstrips/QP.flh` | filmstrips | FLH/QP | 1212 |
+| `eggs/QUADRPUS/odd/filmstrips/QP.json` | filmstrips | FLH/QP | 3339 |
 | `eggs/QUADRPUS/odd/filmstrips/QP.jxl` | filmstrips | FLM/QP | 15237 |
 | `eggs/QUADRPUS/odd/lnz/ANT.lnz` | lnz | LNZ/ANT | 19083 |
 | `eggs/QUADRPUS/odd/lnz/ANT2.lnz` | lnz | LNZ/ANT2 | 6496 |
@@ -2191,7 +2191,7 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `eggs/QUADRPUS/odd/ne/headers.bin` | ne |  | 3072 |
 | `eggs/QUADRPUS/odd/ne/segment-1.bin` (same bytes as `eggs/102/odd/ne/segment-1.bin`) | ne |  | 6144 |
 | `eggs/QUADRPUS/odd/ne/segment-2.bin` (same bytes as `eggs/102/odd/ne/segment-2.bin`) | ne |  | 3584 |
-| `eggs/QUADRPUS/odd/scripts/QP.scp` | scripts | SCP/QP | 64572 |
+| `eggs/QUADRPUS/odd/scripts/QP.json` | scripts | SCP/QP | 313503 |
 | `eggs/QUADRPUS/odd/sounds/CAT2.wav` | sounds | WAV/CAT2 | 17160 |
 | `eggs/QUADRPUS/odd/sounds/CHICKEN2.wav` (same bytes as `common/retail/sounds/CHICKEN2.wav`) | sounds | WAV/CHICKEN2 | 13548 |
 | `eggs/QUADRPUS/odd/sounds/QP_ANGR1.wav` | sounds | WAV/QP_ANGR1 | 28716 |
@@ -2328,7 +2328,7 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `eggs/SKORCH/odd/bitmaps/HAIR10.jxl` (same bytes as `common/base/bitmaps/HAIR10.jxl`) | bitmaps | BMP/HAIR10 | 3989 |
 | `eggs/SKORCH/odd/bitmaps/LAVA.jxl` | bitmaps | BMP/LAVA | 3690 |
 | `eggs/SKORCH/odd/bitmaps/SNAKE1.jxl` (same bytes as `common/retail/bitmaps/SNAKE1.jxl`) | bitmaps | BMP/SNAKE1 | 4558 |
-| `eggs/SKORCH/odd/filmstrips/PF.flh` | filmstrips | FLH/PF | 1212 |
+| `eggs/SKORCH/odd/filmstrips/PF.json` | filmstrips | FLH/PF | 3338 |
 | `eggs/SKORCH/odd/filmstrips/PF.jxl` | filmstrips | FLM/PF | 18395 |
 | `eggs/SKORCH/odd/lnz/FUTURE10.lnz` | lnz | LNZ/FUTURE10 | 27398 |
 | `eggs/SKORCH/odd/lnz/FUTURE11.lnz` | lnz | LNZ/FUTURE11 | 27058 |
@@ -2338,7 +2338,7 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `eggs/SKORCH/odd/ne/headers.bin` | ne |  | 3072 |
 | `eggs/SKORCH/odd/ne/segment-1.bin` (same bytes as `eggs/NORVIL/odd/ne/segment-1.bin`) | ne |  | 6144 |
 | `eggs/SKORCH/odd/ne/segment-2.bin` (same bytes as `eggs/NORVIL/odd/ne/segment-2.bin`) | ne |  | 2560 |
-| `eggs/SKORCH/odd/scripts/PF.scp` | scripts | SCP/PF | 67242 |
+| `eggs/SKORCH/odd/scripts/PF.json` | scripts | SCP/PF | 321399 |
 | `eggs/SKORCH/odd/sounds/PF_ANGR1.wav` | sounds | WAV/PF_ANGR1 | 34250 |
 | `eggs/SKORCH/odd/sounds/PF_ANGR2.wav` | sounds | WAV/PF_ANGR2 | 22118 |
 | `eggs/SKORCH/odd/sounds/PF_ANGR3.wav` | sounds | WAV/PF_ANGR3 | 14113 |
@@ -2505,7 +2505,7 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `eggs/SKORCH/odx/strings.json` | strings | 6/4 | 17 |
 | `eggs/SKORCH/odx/text/PF.rdb` (same bytes as `eggs/SKORCH/odd/text/PF.sdb`) | text | RDB/PF | 6869 |
 | `eggs/SKORCH/odx/version/1.json` (same bytes as `eggs/SKORCH/odd/version/1.json`) | version | 16/1 | 634 |
-| `eggs/SNOWBO/odd/filmstrips/SM.flh` | filmstrips | FLH/SM | 1212 |
+| `eggs/SNOWBO/odd/filmstrips/SM.json` | filmstrips | FLH/SM | 3339 |
 | `eggs/SNOWBO/odd/filmstrips/SM.jxl` | filmstrips | FLM/SM | 11979 |
 | `eggs/SNOWBO/odd/lnz/FUTURE10.lnz` | lnz | LNZ/FUTURE10 | 24349 |
 | `eggs/SNOWBO/odd/lnz/FUTURE11.lnz` | lnz | LNZ/FUTURE11 | 25583 |
@@ -2516,7 +2516,7 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `eggs/SNOWBO/odd/ne/headers.bin` | ne |  | 2048 |
 | `eggs/SNOWBO/odd/ne/segment-1.bin` (same bytes as `eggs/102/odd/ne/segment-1.bin`) | ne |  | 6144 |
 | `eggs/SNOWBO/odd/ne/segment-2.bin` (same bytes as `eggs/102/odd/ne/segment-2.bin`) | ne |  | 3584 |
-| `eggs/SNOWBO/odd/scripts/SM.scp` | scripts | SCP/SM | 60000 |
+| `eggs/SNOWBO/odd/scripts/SM.json` | scripts | SCP/SM | 299076 |
 | `eggs/SNOWBO/odd/sounds/EXPLODE1.wav` | sounds | WAV/EXPLODE1 | 22572 |
 | `eggs/SNOWBO/odd/sounds/SM_BELL1.wav` | sounds | WAV/SM_BELL1 | 58156 |
 | `eggs/SNOWBO/odd/sounds/SM_CURI1.wav` | sounds | WAV/SM_CURI1 | 20140 |
@@ -2587,7 +2587,7 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `eggs/SNOWBO/odx/strings.json` (same bytes as `eggs/SNOWBO/odd/strings.json`) | strings | 6/4 | 17 |
 | `eggs/SNOWBO/odx/text/SM.rdb` (same bytes as `eggs/SNOWBO/odd/text/SM.sdb`) | text | RDB/SM | 4140 |
 | `eggs/SNOWBO/odx/version/1.json` (same bytes as `eggs/SNOWBO/odd/version/1.json`) | version | 16/1 | 634 |
-| `eggs/WALRET/odd/filmstrips/WA.flh` (same bytes as `eggs/102/odd/filmstrips/DA.flh`) | filmstrips | FLH/WA | 1172 |
+| `eggs/WALRET/odd/filmstrips/WA.json` (same bytes as `eggs/102/odd/filmstrips/DA.json`) | filmstrips | FLH/WA | 3232 |
 | `eggs/WALRET/odd/filmstrips/WA.jxl` | filmstrips | FLM/WA | 16174 |
 | `eggs/WALRET/odd/lnz/BEAR.lnz` | lnz | LNZ/BEAR | 6447 |
 | `eggs/WALRET/odd/lnz/COW.lnz` (same bytes as `eggs/HONKER/odd/lnz/COW.lnz`) | lnz | LNZ/COW | 21328 |
@@ -2602,7 +2602,7 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `eggs/WALRET/odd/ne/headers.bin` | ne |  | 2048 |
 | `eggs/WALRET/odd/ne/segment-1.bin` (same bytes as `eggs/102/odd/ne/segment-1.bin`) | ne |  | 6144 |
 | `eggs/WALRET/odd/ne/segment-2.bin` (same bytes as `eggs/102/odd/ne/segment-2.bin`) | ne |  | 3584 |
-| `eggs/WALRET/odd/scripts/WA.scp` | scripts | SCP/WA | 63364 |
+| `eggs/WALRET/odd/scripts/WA.json` | scripts | SCP/WA | 310836 |
 | `eggs/WALRET/odd/sounds/COW.wav` (same bytes as `eggs/HONKER/odd/sounds/COW.wav`) | sounds | WAV/COW | 24264 |
 | `eggs/WALRET/odd/sounds/DOG1.wav` (same bytes as `eggs/DYNAROO/odd/sounds/DOG1.wav`) | sounds | WAV/DOG1 | 6872 |
 | `eggs/WALRET/odd/sounds/PANDA2.wav` (same bytes as `eggs/MODVARK/odd/sounds/PANDA2.wav`) | sounds | WAV/PANDA2 | 25490 |
@@ -2751,7 +2751,7 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `eggs/WALRET/odx/text/WA_SND.txt` | text | TXT/WA_SND | 8957 |
 | `eggs/WALRET/odx/version/1.json` (same bytes as `eggs/DYNAROO/odx/version/1.json`) | version | 16/1 | 638 |
 | `eggs/ZOTT/odd/bitmaps/SNAKE1.jxl` (same bytes as `common/retail/bitmaps/SNAKE1.jxl`) | bitmaps | BMP/SNAKE1 | 4558 |
-| `eggs/ZOTT/odd/filmstrips/AN.flh` | filmstrips | FLH/AN | 1132 |
+| `eggs/ZOTT/odd/filmstrips/AN.json` | filmstrips | FLH/AN | 3125 |
 | `eggs/ZOTT/odd/filmstrips/AN.jxl` | filmstrips | FLM/AN | 13959 |
 | `eggs/ZOTT/odd/lnz/AN.lnz` (same bytes as `common/base/lnz/AN.lnz`) | lnz | LNZ/AN | 27939 |
 | `eggs/ZOTT/odd/lnz/AN_SMALL.lnz` | lnz | LNZ/AN_SMALL | 10441 |
@@ -2765,7 +2765,7 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `eggs/ZOTT/odd/ne/headers.bin` | ne |  | 3072 |
 | `eggs/ZOTT/odd/ne/segment-1.bin` (same bytes as `eggs/102/odd/ne/segment-1.bin`) | ne |  | 6144 |
 | `eggs/ZOTT/odd/ne/segment-2.bin` (same bytes as `eggs/102/odd/ne/segment-2.bin`) | ne |  | 3584 |
-| `eggs/ZOTT/odd/scripts/AN.scp` | scripts | SCP/AN | 64254 |
+| `eggs/ZOTT/odd/scripts/AN.json` | scripts | SCP/AN | 313238 |
 | `eggs/ZOTT/odd/sounds/AN_ANGR1.wav` | sounds | WAV/AN_ANGR1 | 29481 |
 | `eggs/ZOTT/odd/sounds/AN_ANGR2.wav` | sounds | WAV/AN_ANGR2 | 19814 |
 | `eggs/ZOTT/odd/sounds/AN_ANGR3.wav` | sounds | WAV/AN_ANGR3 | 31682 |

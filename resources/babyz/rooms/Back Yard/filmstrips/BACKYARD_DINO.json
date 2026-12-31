@@ -1,0 +1,8 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [219, 277, 0],
+  "frames": [
+    {"name": "Dino", "bounds": [123, 184, 342, 461], "origin": [0, 0, 1024, 768], "flags": 7, "offset": 0}
+  ]
+}

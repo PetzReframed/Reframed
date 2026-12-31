@@ -49,11 +49,11 @@ python -m tools.oddballz.assets extract --disk-dir "<disk folder>" --esp-dir "<f
 | `state names/<id>.json` | STBL tables listing the states of each state machine in order |
 | `text/<NAME>.tag`, `.inf`, `.def`, `.stb`, `.txt`, `.sdb`, `.rdb`, `.out` | Original text bytes for egg tags, information pages and forms, tips, sound lists, brain tables and the palette listing |
 | `lnz/<NAME>.lnz`, `.clz` | Original ballz and linez definition text for pets and hosts (LNZ) or garments (CLZ) |
-| `scripts/<NAME>.scp` | Original compiled behaviour script libraries. See the [SCP decoder](../../server/petz/scp.py). |
+| `scripts/<NAME>.json` | Structured behaviour script libraries (`reframed-scp-v1`), reconstructed byte for byte by the build. See the [Petz/Babyz SCP decoder](../../server/petz/scp.py) and [Oddballz SCP decoder](../../server/oddballz/scp.py). |
 | `animations/<NAME>.bhd`, `.bdt` | Original ballz animation headers (BHD) and frame data (BDT) |
 | `palettes/<id>.json` | PALT colours in original palette order, written as `#rrggbb` |
 | `bitmaps/<NAME>.jxl`, `bitmaps/<id>.jxl` | JPEG XL sources for Windows bitmaps. A BMP resource includes the 14-byte file header. An RT_BITMAP resource starts immediately after it. |
 | `icons/<id>.ico` | RT_GROUP_ICON groups containing their original RT_ICON images |
 | `cursors/<id>.cur` | RT_GROUP_CURSOR groups retaining the hotspot and bitmap of each RT_CURSOR image |
-| `filmstrips/<NAME>.flh`, `<NAME>.jxl` | Original FLH frame table and an 8-bit JPEG XL sheet of FLM frames stacked vertically. The build uses the table to split the sheet into frames. |
+| `filmstrips/<NAME>.json`, `<NAME>.jxl` | Structured FLH frame table (`reframed-flh-v1`) and an 8-bit JPEG XL sheet of FLM frames stacked vertically. The build reconstructs the binary FLH and FLM bytes. |
 | `data/<TYPE>/<name>.bin` | Original bytes for resource types without a converter |

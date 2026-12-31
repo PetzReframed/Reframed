@@ -75,13 +75,13 @@ test('singing cues select the first beat present and use the correct phrase for 
  }
 });
 
-const walret=new URL('../../resources/oddballz/eggs/WALRET/odd/',import.meta.url),scp=new URL('scripts/WA.scp',walret);
+const walret=new URL('../../resources/oddballz/eggs/WALRET/odd/',import.meta.url),scp=new URL('scripts/WA.json',walret);
 const jester=new URL('../../resources/oddballz/eggs/JESTER/odd/',import.meta.url);
 test('Jester singing handler plays its authored accessory frames through the end of local clip 10',
- {skip:!existsSync(new URL('scripts/JE.scp',jester))&&'Original Jester resources unavailable'},()=>{
+ {skip:!existsSync(new URL('scripts/JE.json',jester))&&'Original Jester resources unavailable'},()=>{
  const {w,cat,sprite,body}=singing();
  const read=path=>readFileSync(new URL(path,jester));
- sprite.library=readOddballzScripts(read('scripts/JE.scp'));
+ sprite.library=readOddballzScripts(read('scripts/JE.json'));
  cat.being.model=readOddballzLnzModel(read('lnz/JE.lnz'),readOddballzLnzModel(read('../../../common/base/lnz/MASTER.lnz')));
  assert.equal(cat.being.model.vocalType,2);
  const header=readOddballzBallzHeader(read('animations/ODD.bhd')),range=header.animations[10];

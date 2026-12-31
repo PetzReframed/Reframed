@@ -116,11 +116,11 @@ test('local 38 begs toward the hand (type 5) as it does toward a toy: it looks a
 const tree=new URL('../../resources/oddballz/',import.meta.url);
 const reason=!existsSync(new URL('index.json',tree))&&'Original Oddballz assets are unavailable';
 test('the tree: every creature\'s script library has the fail-safe action 373 with a variant to play',{skip:reason},()=>{
- const libraries=[new URL('common/retail/scripts/ODD.scp',tree)];
+ const libraries=[new URL('common/retail/scripts/ODD.json',tree)];
  for(const egg of readdirSync(new URL('eggs/',tree))){
   const scripts=new URL('eggs/'+egg+'/odd/scripts/',tree);
   if(!existsSync(scripts))continue;
-  for(const name of readdirSync(scripts))if(/\.scp$/i.test(name))libraries.push(new URL(name,scripts));
+  for(const name of readdirSync(scripts))if(/\.json$/i.test(name))libraries.push(new URL(name,scripts));
  }
  assert.ok(libraries.length>1,'no egg script library found');
  for(const url of libraries){

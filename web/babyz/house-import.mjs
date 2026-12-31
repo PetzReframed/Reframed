@@ -6,6 +6,7 @@ import {nativeWardrobe, readCareFields, validAge, validDevelopment, validDiaperC
   validVisits} from "./care-fields.mjs";
 import {BABY_STEM_LIMIT, hasStockPortraits, readBabySaveParts, renameBabySave, savedBabyAppearance, validBabyStem}
   from "./save-copy.mjs";
+import {compileReframedBabyToBinary, isReframedBabySaveBytes} from "./reframed-baby-save.mjs";
 import {savedBabyLayout} from "./save-layout.mjs";
 import {ADOPTION_PREFIX, babyzFamiliarKey, validFamiliarToys, babyzClothesKey, babyzDevelopmentKey, babyzDiaperKey, babyzFavoriteFoodKey,
   babyzFavoriteToyKey, babyzIllnessKey, babyzWordsKey, bookOwners, HOUSE_SAVE_BYTES, HOUSE_SAVE_COUNT,
@@ -164,10 +165,14 @@ export function checkImportLimit(storage) {
 }
 
 export async function importHouseBaby(file, storage, selected, confirm, catalog, identify) {
-  if (!/\.baby$/i.test(file.name)) throw new Error("Choose a .baby file.");
-  if (!file.size || file.size > HOUSE_SAVE_BYTES) throw new Error("Choose a .baby file up to 1 MiB.");
-  const save = new Uint8Array(await file.arrayBuffer());
-  if (save.length !== file.size) throw new Error("The whole .baby file could not be read.");
+  if (!/\.(?:baby|baby\.json)$/i.test(file.name)) throw new Error("Choose a .baby or .baby.json file.");
+  if (!file.size || file.size > HOUSE_SAVE_BYTES * 2) throw new Error("Choose a .baby file up to 1 MiB.");
+  const raw = new Uint8Array(await file.arrayBuffer());
+  if (raw.length !== file.size) throw new Error("The whole .baby file could not be read.");
+  const save = (/\.baby\.json$/i.test(file.name) || isReframedBabySaveBytes(raw))
+    ? compileReframedBabyToBinary(raw)
+    : raw;
+  if (!save.length || save.length > HOUSE_SAVE_BYTES) throw new Error("Choose a .baby file up to 1 MiB.");
   const {name} = readBabySaveParts(save);
   // File Manager must recognize the accompanying book even on a cancelled import.
   const base = typedBookName(name);

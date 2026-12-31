@@ -1,0 +1,9 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [150, 250, 0],
+  "frames": [
+    {"name": "Window_State1", "bounds": [874, 0, 1024, 250], "origin": [0, 0, 1024, 768], "flags": 6, "offset": 0},
+    {"name": "Window_State0", "bounds": [874, 0, 1024, 250], "origin": [0, 0, 1024, 768], "flags": 7, "offset": 38000}
+  ]
+}

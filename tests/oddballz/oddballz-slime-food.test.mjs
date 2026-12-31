@@ -10,7 +10,7 @@ import {readOddballzFrameTable} from '../../web/oddballz/art.js';
 import {createOddballzSoundSharedState} from '../../web/oddballz/sound-queue.js';
 
 const names=new URL('../../resources/oddballz/common/base/text/ODDSND.txt',import.meta.url);
-const food=new URL('../../resources/oddballz/common/retail/filmstrips/FOOD.flh',import.meta.url);
+const food=new URL('../../resources/oddballz/common/retail/filmstrips/FOOD.json',import.meta.url);
 const stock={skip:!existsSync(names)||!existsSync(food)};
 
 function fixture(){

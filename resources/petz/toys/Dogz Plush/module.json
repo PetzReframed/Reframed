@@ -59,8 +59,8 @@
     }
   },
   "entries": [
-    {"type": "SCP", "name": "_CAT_CHEW_D1", "language": 1033, "codepage": 0, "rva": 371792, "size": 624, "sha256": "947c945dba4cfab68f724668482df14cd2558f41a4803e561d01405026c46efa", "kind": "scripts", "file": "scripts/_CAT_CHEW_D1.scp"},
-    {"type": "SCP", "name": "_DOG_CHEW_D1", "language": 1033, "codepage": 0, "rva": 371168, "size": 624, "sha256": "38e85e53127aec12e6989bdaacdd883c682f8ab33a34d25503866128e9b2272d", "kind": "scripts", "file": "scripts/_DOG_CHEW_D1.scp"},
+    {"type": "SCP", "name": "_CAT_CHEW_D1", "language": 1033, "codepage": 0, "rva": 371792, "size": 624, "sha256": "947c945dba4cfab68f724668482df14cd2558f41a4803e561d01405026c46efa", "kind": "scripts", "file": "scripts/_CAT_CHEW_D1.json"},
+    {"type": "SCP", "name": "_DOG_CHEW_D1", "language": 1033, "codepage": 0, "rva": 371168, "size": 624, "sha256": "38e85e53127aec12e6989bdaacdd883c682f8ab33a34d25503866128e9b2272d", "kind": "scripts", "file": "scripts/_DOG_CHEW_D1.json"},
     {"type": "SPR", "name": "CHEW_D1", "language": 1033, "codepage": 0, "rva": 29936, "size": 182579, "sha256": "84a46c896ce6d41f86984965197fc2152135960ddcd0b8fad62adbc1c7bfbc55", "kind": "sprites", "file": "sprites/CHEW_D1.spr", "note": {"label": "Dogz Plush", "preview": "sprites/CHEW_D1.preview.png (all frames, game palette)"}},
     {"type": "SPR", "name": "CHEW_D1_AWAY", "language": 1033, "codepage": 0, "rva": 212520, "size": 14367, "sha256": "38ea7381c3e450c23920e30158c19b01e44018cbc0866759a1783b6138ea1fda", "kind": "sprites", "file": "sprites/CHEW_D1_AWAY.spr", "note": {"preview": "sprites/CHEW_D1_AWAY.preview.png (all frames, game palette)"}},
     {"type": "TXT", "name": "BEVENT_CHEW_D1", "language": 1033, "codepage": 0, "rva": 226888, "size": 42, "sha256": "1a35d73d75ed8bf7e4fb79626476b0e38c54686dd59061659f8ea5feb016a690", "kind": "text", "file": "text/BEVENT_CHEW_D1.txt"},

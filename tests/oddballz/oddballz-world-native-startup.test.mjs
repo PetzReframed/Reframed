@@ -472,10 +472,10 @@ function originalEggScene(directory='WALRET',code='WA',seed=1){
  // Skip pixel decoding: the public update and hit geometry use the original
  // FLH bounds, SCP and animation bytes. No stage drawing occurs in this test.
  const texture=new Uint8Array(128*64);
- const scene={shelf:strip(base+'filmstrips/SHLF.flh'),funnel:strip(base+'filmstrips/FUNL.flh'),
-  eggs:[{code,tray:Number(tray),slot:Number(slot),filmstrip:strip(egg+'filmstrips/'+code+'.flh')}],header:readOddballzBallzHeader(read(base+'animations/ODD.bhd')),
+ const scene={shelf:strip(base+'filmstrips/SHLF.json'),funnel:strip(base+'filmstrips/FUNL.json'),
+  eggs:[{code,tray:Number(tray),slot:Number(slot),filmstrip:strip(egg+'filmstrips/'+code+'.json')}],header:readOddballzBallzHeader(read(base+'animations/ODD.bhd')),
   animations,drawing:{tables},creatures:new Map([[code,{name,model:adult,parents:{primary:adult,secondary:young},
-   scripts:read(egg+'scripts/'+code+'.scp'),textures:()=>texture}]])};
+   scripts:read(egg+'scripts/'+code+'.json'),textures:()=>texture}]])};
  if(code==='JE'){
   const library=scene.creatures.get(code);
   library.header=readOddballzBallzHeader(read(egg+'animations/ODD.bhd'));
@@ -1006,7 +1006,7 @@ test('continuing Walret checkpoints preserve later learning and the transformed 
  assert.deepEqual([ballz.field0df8,ballz.field0dfa],[1,1]);
 });
 test('a stock event 40 drop keeps the filmstrip-only Honker egg playable when a legacy bundle lacks its model',originalWalret,()=>{
- const frames=readOddballzFrameTable(readFileSync(new URL('eggs/HONKER/odd/filmstrips/HK.flh',tree)));
+ const frames=readOddballzFrameTable(readFileSync(new URL('eggs/HONKER/odd/filmstrips/HK.json',tree)));
  const [name,tray,slot]=readFileSync(new URL('eggs/HONKER/odd/text/HK.tag',tree),'latin1').trim().split(/\s+/);
  const egg={name,code:'HK',tray:Number(tray),slot:Number(slot),filmstrip:{frames,named:n=>frames.find(f=>f.name===n)}};
  const {w,pointer,step}=modernEggWorld('WALRET','WA',1,true,()=>null,[egg]);
@@ -1118,7 +1118,7 @@ test('stock Zott refuses the offered Liqui-Food tube carrying its original poiso
  // partner keeps the missing-partner response from interrupting the meal.
  const records=JSON.parse(readFileSync(new URL('index.json',tree))).creatures;
  const jester=records.find(row=>row.code==='JE');
- const frames=readOddballzFrameTable(readFileSync(new URL(jester.egg+'/odd/filmstrips/JE.flh',tree)));
+ const frames=readOddballzFrameTable(readFileSync(new URL(jester.egg+'/odd/filmstrips/JE.json',tree)));
  const {w,pointer,step}=await hatchAtStageRate(t)('ZOTT','AN',1,scene=>{
   const bytes=readFileSync(new URL('eggs/ZOTT/odx/text/AN.rdb',tree));
   scene.eggBrainTables=new Map([['AN',{RDB:readOddballzSpeciesBrain(bytes,scene.brainDefaults)}]]);
@@ -10707,7 +10707,7 @@ test('downloaded Grinnz hatches from tray two with its original coat and egg-out
  for(const stem of ['GZ_EGOT1','GZ_EGOT2'])eggWaves.set(stem,read('eggs/GRINNZ/odd/sounds/'+stem+'.wav'));
  const others=JSON.parse(read('index.json')).creatures.filter(row=>row.origin==='retail').map(({code,egg})=>{
   const [name,tray,slot]=read(egg+'/odd/text/'+code+'.tag').toString('latin1').trim().split(/\s+/);
-  const frames=readOddballzFrameTable(read(egg+'/odd/filmstrips/'+code+'.flh'));
+  const frames=readOddballzFrameTable(read(egg+'/odd/filmstrips/'+code+'.json'));
   return {name,code,tray:Number(tray),slot:Number(slot),filmstrip:{frames,named:n=>frames.find(f=>f.name===n)}};
  });
  const {w,pointer,step}=modernEggWorld('GRINNZ','GZ',1,false,null,others,scene=>{
@@ -10779,7 +10779,7 @@ test('downloaded Grinnz hatches from tray two with its original coat and egg-out
 
 function otherRetailTrayEggs(records,code){
  return records.filter(row=>row.origin==='retail'&&row.code!==code).map(row=>{
-  const frames=readOddballzFrameTable(readFileSync(new URL(row.egg+'/odd/filmstrips/'+row.code+'.flh',tree)));
+  const frames=readOddballzFrameTable(readFileSync(new URL(row.egg+'/odd/filmstrips/'+row.code+'.json',tree)));
   return {...row,filmstrip:{frames,named:name=>frames.find(frame=>frame.name===name)}};
  });
 }
@@ -11753,7 +11753,7 @@ test('Grinnz and Honker can each be named and recalled from slot one on their ow
   try{
    const profiles=await store.readCreatureProfiles(),key=egg.tray+'/0';
    assert.deepEqual(profiles.eggNames??new Map(),names);
-   const sibling=eggs.find(row=>row!==egg),frames=readOddballzFrameTable(read(sibling.egg+'/odd/filmstrips/'+sibling.code+'.flh'));
+   const sibling=eggs.find(row=>row!==egg),frames=readOddballzFrameTable(read(sibling.egg+'/odd/filmstrips/'+sibling.code+'.json'));
    const transform=egg.code==='GZ'&&returnName?await loadStockOddballzTransformResolver({GZ:'GRINNZ'}):null;
    const {w,pointer,step}=modernEggWorld(egg.egg.split('/').at(-1),egg.code,1,Boolean(transform),transform,
     [{...sibling,filmstrip:{frames,named:name=>frames.find(frame=>frame.name===name)}}],scene=>{
@@ -11879,7 +11879,7 @@ for(const pair of [['JE','GZ'],['SM','NV'],['DA','PF']]){
      assert.equal(profiles.eggNames.get(key),names.get(code));
      assert.deepEqual(visitRows(),[18,11,126,0],'last completed visit before the new hatch');
     }
-    const other=eggs.find(row=>row.code!==code),frames=readOddballzFrameTable(read(other.egg+'/odd/filmstrips/'+other.code+'.flh'));
+    const other=eggs.find(row=>row.code!==code),frames=readOddballzFrameTable(read(other.egg+'/odd/filmstrips/'+other.code+'.json'));
     const {w,pointer,step}=modernEggWorld(egg.egg.split('/').at(-1),code,1,true,()=>assert.fail('Funnel revisit requested a transformation'),
      [{...other,filmstrip:{frames,named:name=>frames.find(frame=>frame.name===name)}}],scene=>{
       scene.creatureProfiles=profiles;scene.writeCreatureProfile=delta=>{writes.push(store.writeCreatureProfile(delta));};

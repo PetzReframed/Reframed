@@ -62,7 +62,7 @@ const getItemTools=()=>loadedItemTools??=Promise.all([
  import('./native-texture-resources.js'),
  import('./native-starter-toy-module-platform.js'),
 ]).then(([tools,textures,platform])=>({items:tools.items,textures,platform})).catch(error=>{loadedItemTools=null;throw error;});
-export function createBrowserLocalFilesRuntime({filesystem,registry,world={},editorOverrides,stockSounds=[],storage=null,open=()=>openBrowserLocalFilesStore(),openItemCache=()=>openBrowserPreparedItemsCache(),playscenes=null,off=null,breeds=()=>null,prepare=null,readSync=workerRead,keeper=browserPictureKeeper(),onProgress=null}={}){
+export function createBrowserLocalFilesRuntime({filesystem,registry,world={},editorOverrides,hexSettings=null,stockSounds=[],storage=null,open=()=>openBrowserLocalFilesStore(),openItemCache=()=>openBrowserPreparedItemsCache(),playscenes=null,off=null,breeds=()=>null,prepare=null,readSync=workerRead,keeper=browserPictureKeeper(),onProgress=null}={}){
  if(!filesystem||!['directoryExists','mountFile','removeFile'].every(k=>typeof filesystem[k]==='function')||typeof filesystem.hostServices?.findFirstFileA!=='function')throw TypeError('Local files require the game filesystem.');
  const mounted=new Map(),failed=[],hidden=[],unticked=localFilesOff(off),isOff=(folder,name)=>localFileFolder(folder)?.switch===true&&unticked.has(localFileOffKey(folder,name))&&localFileKept(folder,name)===null; /*a folder whose boxes switch off an offer keeps every file (native-content-switch.js)*/let originals=null,started=false;
  // A breed the player added is in its folder already (the breed loader put it there): it is not one of the game's own.
@@ -146,7 +146,7 @@ export function createBrowserLocalFilesRuntime({filesystem,registry,world={},edi
     const file=rawByKey?rawByKey.get(row.key):await store.read(row.key);
     if(!file||file.id!==row.id)throw new LocalFileError('missing');
     const clips=readBrowserPetSoundFolder(file.bytes);
-    await Promise.all(clips.map(async clip=>{clip.sha256=await localFileDigest(clip.bytes);}));
+    await Promise.all(clips.map(async clip=>{if(!clip.sha256)clip.sha256=await localFileDigest(clip.bytes);}));
     total+=file.bytes.length;
     folders.push({id:row.name,clips});
     loaded.push({key:row.key,folder:row.folder,name:row.name,id:row.id,size:row.size});
@@ -211,6 +211,17 @@ export function createBrowserLocalFilesRuntime({filesystem,registry,world={},edi
   if(next){
    itemsInUse.set(key,{info,unmount});
    mounted.set(key,{key,folder:file.folder,name:file.name,id:file.id,size:file.size,source:info.source,itemId:info.id,behavior:info.behavior,fallback:next.fallback});
+   if(info.adjectives&&!world.editorItemAdjectives&&tools.items.itemAdjectiveRows){
+    world.editorItemAdjectives=module=>tools.items.itemAdjectiveRows(module?.container,registry.itemAdjectives?.(module));
+   }
+   if(info.palettes&&hexSettings?.items){
+    const itemKey=info.folder+'/'+info.name.toLowerCase();
+    try{
+     if(info.palettes.ballz&&!hexSettings.items.has(itemKey))hexSettings.itemApply(info.folder,info.name,info.palettes.ballz,false);
+     if(info.palettes.addballz&&info.palettes.addballz!==':same'&&!hexSettings.items.has('addballz/'+itemKey))hexSettings.itemApply(info.folder,info.name,info.palettes.addballz,true);
+    }catch{}
+    world.bindPaintPalettes?.();
+   }
   }else{
    unmount?.();
    itemsInUse.delete(key);
@@ -253,7 +264,8 @@ export function createBrowserLocalFilesRuntime({filesystem,registry,world={},edi
   const tools=await getItemTools();
   let next=null;
   if(file){
-   const cacheKey=preparedItemCacheKey(file.id,file.name);
+   const reframed=tools.items.isReframedItemBytes?.(file.bytes)===true;
+   const cacheKey=!reframed?preparedItemCacheKey(file.id,file.name):null;
    if(cacheKey&&openItemCache){
     let cache=null;
     try{cache=await openItemCache();next=(await cache?.getMany([file]))?.get(cacheKey)??null;}catch{}
@@ -308,7 +320,7 @@ export function createBrowserLocalFilesRuntime({filesystem,registry,world={},edi
      if(!file||file.id!==row.id)throw new LocalFileError('missing');
      prepared=prepareItemWithTools(tools,file.name,file.bytes);
      applyPreparedItem(tools,row.key,file,prepared);
-     if(cacheKey)newlyPrepared.push({id:file.id,name:file.name,size:file.size,...prepared});
+     if(cacheKey&&tools.items.isReframedItemBytes?.(file.bytes)!==true)newlyPrepared.push({id:file.id,name:file.name,size:file.size,...prepared});
      if(!readSync&&performance.now()-lastYield>=25){await yieldTurn();lastYield=performance.now();}
     }
    }catch(error){
