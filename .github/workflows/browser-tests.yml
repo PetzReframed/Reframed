@@ -433,6 +433,9 @@ jobs:
           sparse-checkout: |
             deploy
             resources/babyz
+            resources/petz/common/sprites
+            resources/petz/program/bitmaps
+            resources/petz/skins
             server
             tests
             tools

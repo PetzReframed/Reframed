@@ -1305,7 +1305,7 @@ test("Textures keeps 8-bit and 16-bit bitmaps, routes a baby's listed textures o
     const {view} = page;
     await page.open();
     assert.deepEqual(view.all("[data-local-files-folder]").map(node => node.dataset.localFilesFolder),
-      ["babies", "grandma", "photos", "books", "textures", "palettes"]);
+      ["babies", "grandma", "photos", "books", "textures", "palettes", "skinz"]);
 
     // Direct upload into Textures accepts both 8-bit indexed and 16-bit XRGB1555 bitmaps, and refuses non-bitmaps.
     const braidBmp = bitmapFile({width: 8, height: 8, bits: 8, seed: 3});
@@ -1382,4 +1382,103 @@ test("Textures keeps 8-bit and 16-bit bitmaps, routes a baby's listed textures o
     assert.equal(downloadedPalette.format, "reframed-palette-v1");
     assert.equal(downloadedPalette.colors[0], "#00ff00");
     assert.equal(downloadedPalette.colors[255], "#ff00fb");
+  });
+
+test("Skinz keeps 800x600 24-bit bitmaps and converts PNGs, ticks the active skin, and reverts to Default on delete",
+  async () => {
+    await loadBrowserPictureJxl({encoder: true});
+    const skinChanges = [];
+    const members = [{id: "first", name: BABY, away: false, current: true}];
+    const {doc, add} = localFilesDocument();
+    const beside = add("babyz-book-open", "button");
+    beside.after = node => doc.body.append(node);
+    add("babyz-photo-palette").dataset.palette = COLORS.join(",");
+    const skinBmpA = bitmapFile({width: 800, height: 600, bits: 24, colours: 0, seed: 3});
+    const skinBmpB = bitmapFile({width: 800, height: 600, bits: 24, colours: 0, seed: 7});
+    const skinPngB = encodePhotoPng(skinBmpB.subarray(14));
+    const defaultPng = encodePhotoPng(skinBmpA.subarray(14));
+    doc.baseURI = "https://reframed.example/babyz/";
+    doc.defaultView.fetch = async url => {
+      if (url === "https://reframed.example/babyz/assets/travel-skin.png") {
+        return {ok: true, arrayBuffer: async () => skinPngB.buffer.slice(skinPngB.byteOffset, skinPngB.byteOffset + skinPngB.byteLength)};
+      }
+      return {ok: false, status: 404};
+    };
+    add("babyz-petz-case", "script").textContent = JSON.stringify({
+      skins: [
+        {id: "Default", name: "Default.bmp", label: "Default", src: "data:image/png;base64," + Buffer.from(defaultPng).toString("base64")},
+        {id: "Mythos Case", name: "Mythos Case.bmp", label: "Mythos Case", src: "data:image/png;base64," + Buffer.from(defaultPng).toString("base64")},
+        {id: "Travel", name: "Travel.bmp", label: "Travel", src: "./assets/travel-skin.png"},
+      ],
+    });
+    const storage = memoryStorage(), indexedDB = browserDatabases(), downloads = [];
+    const bound = bindBabyzLocalFiles(doc, {
+      storage,
+      indexedDB,
+      load,
+      books: true,
+      house: {list: () => members, add: async () => null, read: () => ({file: new File([], "a.baby")}), play() {}},
+      onSkinsChanged: selected => skinChanges.push(selected),
+      say() {},
+      download: file => downloads.push(file),
+    });
+    const layer = doc.body.children.find(node => node.id === "babyz-local-files");
+    const view = localFilesWindowView(layer);
+    bound.opener.click();
+    for (let turn = 0; turn < 200 && !view.dialog(); turn++) await new Promise(resolve => setTimeout(resolve, 1));
+    await localFilesIdle(view);
+
+    view.folder("skinz").click();
+    assert.ok(view.button("Button Colors..."));
+    assert.equal(view.button("Button Colors...").disabled, false);
+
+    // Built-in Case skins appear under Base Game with Default.bmp ticked and downloadable.
+    view.row("Base Game").click();
+    view.row("Base Game").click();
+    assert.equal(view.row("Default.bmp").querySelector("[data-local-files-check]").dataset.localFilesCheck, "true");
+    assert.equal(view.row("Travel.bmp").querySelector("[data-local-files-check]").dataset.localFilesCheck, "false");
+    view.row("Default.bmp").click();
+    view.button("Download").click();
+    await localFilesIdle(view);
+    assert.equal(downloads.at(-1).name, "Default.bmp");
+    assert.equal((await downloads.at(-1).arrayBuffer()).byteLength, 54 + 800 * 600 * 3);
+
+    view.row("Travel.bmp").click();
+    view.button("Download").click();
+    await localFilesIdle(view);
+    assert.equal(downloads.at(-1).name, "Travel.bmp");
+    assert.equal((await downloads.at(-1).arrayBuffer()).byteLength, 54 + 800 * 600 * 3);
+
+    // Go back up to Skinz root and upload a 24-bit 800x600 BMP, an 800x600 PNG, and an invalid small BMP.
+    view.one('[data-file-nav="up"]').click();
+    const wrongSizeBmp = bitmapFile({width: 64, height: 64, bits: 24, colours: 0});
+    view.upload([
+      upload("Sunny.bmp", skinBmpA),
+      upload("Ocean.png", skinPngB),
+      upload("Tiny.bmp", wrongSizeBmp),
+    ]);
+    await localFilesIdle(view);
+    assert.deepEqual(view.results().map(line => [line.kind, line.name]), [
+      ["refused", "Tiny.bmp"],
+      ["added", "Sunny.bmp"],
+      ["added", "Ocean.bmp"],
+    ]);
+
+    // Tick Ocean.bmp (converted from Ocean.png), download it, then delete it and verify fallback to Default.
+    view.row("Ocean.bmp").querySelector("[data-local-files-check]").click();
+    view.row("Ocean.bmp").click();
+    assert.equal(storage.getItem("babyz:petz-case-skin"), "custom:ocean.bmp");
+    assert.equal(skinChanges.at(-1), "custom:ocean.bmp");
+
+    view.button("Download").click();
+    await localFilesIdle(view);
+    assert.equal(downloads.at(-1).name, "Ocean.bmp");
+    assert.equal((await downloads.at(-1).arrayBuffer()).byteLength, 54 + 800 * 600 * 3);
+
+    view.button("Delete").click();
+    assert.match(view.question().text, /Default\.bmp/);
+    view.question().buttons[0].click();
+    await localFilesIdle(view);
+    assert.equal(view.row("Ocean.bmp"), null);
+    assert.equal(storage.getItem("babyz:petz-case-skin"), "Default");
   });

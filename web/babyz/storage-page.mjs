@@ -34,6 +34,7 @@ import {adoptionFields, checkBabyCopy, editCareFields, nativeWardrobe, nativeWor
   restoreFamiliarToys, restoreNewSpots, restorePlaymates, transferFamiliarToys, transferFirstWords, transferNewSpots, transferPlaymates,
   restoreTraitDrifts, transferTraitDrifts, validTraitDrifts,
   validAge, validDevelopment, validDiaperClock, validFoodPreference, validStrength, validToyChoice, validVisits} from "./care-fields.mjs";
+import {babyzCaseSkinStore} from "./case-skins.mjs";
 import {bindBabyzLocalFiles} from "./local-files.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
 import {babyzTextureStore} from "./textures.mjs";
@@ -199,7 +200,7 @@ function downloadFile(doc, file) {
   view.setTimeout(() => view.URL.revokeObjectURL(url), 60000);
 }
 
-function restored({babies, settings, photos, textures, adoptions = []}, adoptionId, house, visiting) {
+function restored({babies, settings, photos, textures, palettes, skins, adoptions = []}, adoptionId, house, visiting) {
   const parts = [];
   if (babies) parts.push(babies === 1 ? "1 baby" : babies + " babies");
   const count = adoptions.filter(id => house?.has(id) || visiting.has(id)).length;
@@ -209,6 +210,8 @@ function restored({babies, settings, photos, textures, adoptions = []}, adoption
   if (settings) parts.push(adoptions.length ? "settings" : "the rooms");
   if (photos) parts.push(photos === 1 ? "1 photo" : photos + " photos");
   if (textures) parts.push(textures === 1 ? "1 texture" : textures + " textures");
+  if (palettes) parts.push(palettes === 1 ? "1 palette" : palettes + " palettes");
+  if (skins) parts.push(skins === 1 ? "1 Case skin" : skins + " Case skins");
   if (!parts.length) return "Restored nothing new: this browser already keeps the backup's files.";
   const summary = parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts.at(-1) : parts[0];
   if (house && codes) return "Restored " + summary + ". Open each code adoption's prepared house to play with that baby.";
@@ -1297,6 +1300,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   const photos = indexedDB ? photoReader : null;
   const textureReader = storage && hosted ? babyzTextureStore({indexedDB, load: loadShared}) : null;
   const textures = indexedDB ? textureReader : null;
+  const skinReader = storage && hosted ? babyzCaseSkinStore({indexedDB, load: loadShared}) : null;
+  const skins = indexedDB ? skinReader : null;
   let refreshRosterPreview = null;
   async function syncHouseTextures() {
     if (!textures) return;
@@ -2517,7 +2522,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     try {
       const {exportBabyzBackup} = await loadBackup();
       const notice = flushForDownload();
-      const result = await exportBabyzBackup({storage, photos, textures, liveVisits, houseFirst: chooser.dataset?.houseFirst});
+      const result = await exportBabyzBackup({storage, photos, textures, skins, liveVisits, houseFirst: chooser.dataset?.houseFirst});
       download(result.file);
       const EventCtor = doc?.defaultView?.Event ?? Event;
       doc?.dispatchEvent?.(new EventCtor("babyz-backup-downloaded"));
@@ -2561,7 +2566,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         }
         const {restoreAdoptionFromBackup} = await loadBackup();
         result = await restoreAdoptionFromBackup({file, storage, photos: photoReader, textures: textureReader,
-          houseFirst: first, id: adoptionId, catalog, matches: speech?.matches, day: launchDay(now()), confirm,
+          skins: skinReader, houseFirst: first, id: adoptionId, catalog, matches: speech?.matches, day: launchDay(now()), confirm,
           currentBaby, liveVisits});
       } else if (roomFile) {
         if (!naming || !(kept || emptyHouse)) throw new Error("Open a baby in the stock house before restoring a room.");
@@ -2764,7 +2769,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         const atStart = new Map(babyzEntries(storage));
         savesDuringRestore = new Map();
         const {restoreBabyzBackup} = await loadBackup();
-        const counts = await restoreBabyzBackup({file, storage, photos, textures, atStart, confirm,
+        const counts = await restoreBabyzBackup({file, storage, photos, textures, skins, atStart, confirm,
           savedHere: savesDuringRestore, houseFirst: chooser.dataset?.houseFirst, liveVisits});
         // Pending toy motion belongs to the outgoing house, including the final steps on pagehide.
         if (counts.settings) section.dataset.roomsRestored = "true";

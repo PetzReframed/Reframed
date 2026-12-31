@@ -157,6 +157,7 @@ Open **Options > General Options...** above the room ([menus and options windows
 - **Intro**: **Skip The Intro** (`babyz:skip-intro`) opens straight into the house on launch while keeping **Help > Welcome...** available.
 - **Backups**: **Backup Reminders** (`babyz:backup-reminders`) enables periodic non-modal household backup reminders.
 - **Choose A ToyChest**: Previews the available chests and moves packed toys only when you press **OK**. A smaller chest leaves extra toys in the room.
+- **Use Petz Reframed Carrying Case**: Replaces the Babyz chest with the [Petz Reframed Carrying Case](rooms.md#petz-reframed-carrying-case), enabling **Case Skin** (`Default`, `Mythos Case`, `Travel` and any custom skins added in [File Manager](photos-and-baby-book.md#local-files)), **Button Colors...** and **Petz Door Locked**. Changes apply when you press **OK**.
 
 Sound levels live in **Options > Sound Options...** ([Sound Options](options-and-menus.md#sound-options)), with one-time migration from legacy `babyz:sound` flags. Standalone single-room previews retain their inline three-checkbox Sound Options block. The gallery switch requires photo storage and the chest selector needs two or more chest models.
 

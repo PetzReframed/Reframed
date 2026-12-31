@@ -60,7 +60,7 @@ export function bindToyChest(doc, clock = globalThis) {
   const occupied = new Map();
   const [, , width, height] = view.getAttribute("viewBox").split(" ").map(Number);
   let chest, items, frames, slots, sounds, opened, closed;
-  let x, y, open = false, drag = null, timer = null, motion = null, dropFrame = null;
+  let x, y, open = false, drag = null, timer = null, motion = null, dropFrame = null, suspended = false;
   view.dataset.floorOffset = "20"; // Sprite_Case::InitCase, adjective 22 (0x681386).
 
   function preview() {
@@ -185,6 +185,7 @@ export function bindToyChest(doc, clock = globalThis) {
     return chestSlot(slots, occupied, [a - x - left, b - y - top]);
   }
   doc.addEventListener("babyz-chest-drop", ({detail}) => {
+    if (suspended) return;
     if (!open && chest.dataset.acceptClosed !== "1") return;
     const rect = open ? opened : closed;
     if (drag || timer !== null || !inside([detail.point[0] - x, detail.point[1] - y], rect)) return;
@@ -203,12 +204,14 @@ export function bindToyChest(doc, clock = globalThis) {
     }
   });
   doc.addEventListener("babyz-chest-restore", ({detail}) => {
+    if (suspended) return;
     const {slot} = detail;
     if (!Number.isInteger(slot) || slot < 0 || slot >= slots.length || occupied.has(slot)) return;
     add(detail, slot);
     detail.accepted = true;
   });
   doc.addEventListener("babyz-chest-remove", ({detail: {toy}}) => {
+    if (suspended) return;
     const slot = Number(toy.dataset.chestSlot), item = occupied.get(slot);
     if (item?.toy !== toy) return;
     item.group.remove();
@@ -334,7 +337,7 @@ export function bindToyChest(doc, clock = globalThis) {
   }
 
   view.addEventListener("babyz-chest-bump", ({detail: {dx, dy}}) => {
-    if (drag) return;
+    if (suspended || drag) return;
     move(x + dx, y + dy);
     save();
   });
@@ -342,6 +345,7 @@ export function bindToyChest(doc, clock = globalThis) {
   // The house moves the same chest to the next room. Leave no motion queued
   // on the old room's clock that could move it again on a later visit.
   function arrive() {
+    if (suspended) return;
     const scene = view.closest(".scene");
     if (drag && drag.scene !== scene) release({type: "pointercancel", pointerId: drag.id});
     if (motion && motion.scene !== scene) fall(0, 0, true);
@@ -359,6 +363,10 @@ export function bindToyChest(doc, clock = globalThis) {
     selectionPoint = Number.isFinite(a) && Number.isFinite(b) ? [a, b] : null;
   }
   function switchChest() {
+    if (suspended) {
+      selectionPoint = null;
+      return;
+    }
     const hand = selectionPoint;
     selectionPoint = null;
     const next = chests.get(choice.value);
@@ -421,6 +429,59 @@ export function bindToyChest(doc, clock = globalThis) {
     move(stored.x, stored.y);
   }
   draw();
+  view.babyzToyChest = {
+    isSuspended: () => suspended,
+    isBusy: () => Boolean(busy()),
+    centerPoint: () => {
+      const [cx, cy] = centre();
+      return [x + cx, y + cy];
+    },
+    suspend() {
+      if (suspended) return {center: [x, y], items: []};
+      if (drag) release({type: "pointercancel", pointerId: drag.id});
+      motion?.stop();
+      motion = null;
+      if (timer !== null) {
+        clock.clearTimeout(timer);
+        timer = null;
+      }
+      const [cx, cy] = centre();
+      const contents = Array.from(occupied)
+        .sort(([a], [b]) => a - b)
+        .map(([, item]) => {
+          item.group.remove();
+          return {toy: item.toy, frame: item.frame};
+        });
+      occupied.clear();
+      suspended = true;
+      for (const node of chests.values()) node.setAttribute("display", "none");
+      return {center: [x + cx, y + cy], items: contents};
+    },
+    resume(incomingItems = [], targetCenter = null, chosenChestName = null) {
+      if (!suspended) return;
+      suspended = false;
+      view.removeAttribute?.("opacity");
+      view.removeAttribute?.("pointer-events");
+      const target = (chosenChestName && chests.get(chosenChestName)) ??
+        (choice && chests.get(choice.value)) ?? chest;
+      select(target);
+      if (Array.isArray(targetCenter) && targetCenter.length === 2) {
+        const [dx, dy] = centre();
+        move(targetCenter[0] - dx, targetCenter[1] - dy);
+      }
+      const scene = view.closest(".scene");
+      incomingItems.forEach((item, index) => {
+        const slot = index < slots.length ? index : null;
+        const detail = {scene, slot};
+        if (slot !== null) add(item, slot);
+        else if (Array.isArray(targetCenter)) detail.point = targetCenter;
+        item.toy.dispatchEvent(new CustomEvent("babyz-chest-transfer", {detail}));
+      });
+      draw();
+      fall(0, 0, true);
+      save();
+    },
+  };
   view.dataset.ready = "";
   for (const toy of doc.querySelectorAll("[data-chest-slot]")) toy.dispatchEvent(new Event("babyz-chest-sync"));
 }

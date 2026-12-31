@@ -24,6 +24,7 @@ const CLASSIC_DIALOGS = [
   {id: "house-speech", heading: "#house-speech-title", width: 420, nonModal: true},
   {id: "house-help", heading: "#house-help-title", width: 480, resizable: true, primary: "#house-help form[method=dialog] button"},
   {id: "house-cleanup", heading: "#house-cleanup-title", width: 360, primary: "#house-cleanup form[method=dialog] button:first-child"},
+  {id: "house-toy-case", heading: "#house-toy-case-title", width: 420, primary: "#house-toy-case form[method=dialog] button"},
   {id: "house-web", heading: "#house-web-title", width: 340, primary: "#house-web form[method=dialog] button"},
 ];
 
@@ -128,6 +129,11 @@ function bindDialogOpeners(doc, view) {
   }
 
   doc.getElementById("house-help-guide")?.addEventListener("click", () => openExternal(view, GUIDE_URL));
+
+  const toyCaseDialog = doc.getElementById("house-toy-case");
+  doc.getElementById("house-toy-case-open")?.addEventListener("click", () => {
+    openDialog(toyCaseDialog, {onOpen: () => toyCaseDialog?.dispatchEvent(new Event("babyz-dialog-open"))});
+  });
 
   // Cancel / Close push buttons on forms that do not use method="dialog".
   for (const button of doc.querySelectorAll("button[data-close-dialog]")) {
