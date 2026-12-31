@@ -5,8 +5,46 @@ import { createNativeActorStorage } from '../../web/petz/native-actor-storage.js
 import { nativeScriptActionRecords, nativeScriptActionWord } from '../../web/petz/native-script-action-storage.js';
 import { createNativeStackCommandStep } from '../../web/petz/native-stack-playback.js';
 import { nativeStackStorage, nativeStackWords } from '../../web/petz/native-stack-storage.js';
+import { createNativeLayeredActions } from '../../web/petz/native-layered-actions.js';
 import { createNativeStoredActions } from '../../web/petz/native-stored-actions.js';
 import { createNativeActionTransitions } from '../../web/petz/native-action-transitions.js';
+
+test('layered playback keeps the live source packed until a script callback asks for it', () => {
+  const heap = createNativeRuntimeMemory({allocateBytes: size => new Uint8Array(size)});
+  const allocate = heap.hostServices.allocateNativePetConstruction;
+  const actor = createNativeActorStorage(heap, allocate(0x4be4), 'pet'), s = actor.execution;
+  s.field33a0 = allocate(32); s.field33a4 = 1;
+  Object.assign(nativeScriptActionRecords(s.field33a0)[0], {field4: 2, field1a: 1, field1c: 0});
+  const source = allocate(257 * 4), raw = new DataView(source.buffer, source.byteOffset);
+  s.field33c4 = allocate(4); s.field3390 = source;
+  raw.setInt32(0, 254, true); raw.setInt32(255 * 4, 17, true); raw.setInt32(256 * 4, 0x40000063, true);
+  const stack = nativeStackStorage(allocate(0xa4));
+  stack.words = allocate(128); stack.field90 = 0; stack.field98 = 0; stack.field84 = -1; stack.field94 = 32;
+  actor.stackReset.secondaryStacks[0] = stack;
+  const world = {}, api = createNativeLayeredActions(actor, world);
+  const define = Object.defineProperty;
+  let cells = 0;
+  try {
+    Object.defineProperty = (value, index, descriptor) => {
+      if (Array.isArray(value) && value.length === 257 && typeof index === 'number') cells++;
+      return define(value, index, descriptor);
+    };
+    api.pushLayeredAction(0, 1, 1, 0, 8);
+  } finally { Object.defineProperty = define; }
+  assert.deepEqual(stack.words.slice(0, stack.field90), [0x4000003e, 8, 0, 17]);
+  assert.equal(cells, 0);
+  world.pushLayeredScript = (_, words, offset) => {
+    assert.equal(offset, 255);
+    assert.equal(words[offset], 17);
+    assert.equal(words, nativeStackWords(source));
+    words[offset] = -31;
+  };
+  api.pushLayeredAction(0, 1, 1, 0, 8);
+  assert.equal(raw.getInt32(255 * 4, true), -31);
+  delete world.pushLayeredScript;
+  api.pushLayeredAction(0, 1, 1, 0, 8);
+  assert.equal(stack.words[stack.field90 - 1], -31);
+});
 
 test('heap-backed actions and neutral graph queue the real transition before the requested body', () => {
   const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) }), allocate = heap.hostServices.allocateNativePetConstruction;

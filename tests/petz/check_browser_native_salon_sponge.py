@@ -14,7 +14,7 @@ from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_salon_towel import STATE as TOWEL_STATE
 from tests.petz.check_browser_native_room_inventory import STATE as ROOM_STATE
 from tests.petz.native_checkpoint_options import checkpoint_option
-from tests.petz.check_browser_native_options import start, menu, unlock_supported_toys
+from tests.petz.check_browser_native_options import start, open_toy_case, unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, travel
 from tests.petz.check_browser_native_garden import CASE_ROW, centre
 from tests.petz.check_browser_native_flower_seeds import NAV
@@ -108,7 +108,7 @@ def run(browser,origin,runtime,out,role='maleCat'):
    popup=page.locator('[data-native-track-popup]')
    try:popup.wait_for(state='visible',timeout=30000)
    finally:page.mouse.up(button='right')
-   assert popup.locator('[data-paint-color]').count()==14
+   assert popup.locator('[data-paint-color]').count()==18
    if color is None:page.mouse.click(15,15)
    else:popup.locator('[data-command-id="'+str(100+color)+'"]').click()
    popup.wait_for(state='detached');wait(5)
@@ -120,8 +120,8 @@ def run(browser,origin,runtime,out,role='maleCat'):
   page,errors,poll,tick=start(context,origin,runtime)
   descriptor=native(page,ROSTER,pet_name);pet_id=descriptor['id'];result['descriptor']=descriptor
   current=native(page,AREA)
-  if current!='Family Room':travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room')
-  menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
+  if current!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
+  panel=open_toy_case(page)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   unlock_supported_toys(panel)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
@@ -212,7 +212,7 @@ def run(browser,origin,runtime,out,role='maleCat'):
   page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
   poll("()=>entryModule.applicationSession.snapshot().phase==='playing'",timeout=180);wait(20)
   current=native(page,AREA)
-  if current!='Salon':travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,'Salon')
+  if current!='Salon':travel(page,poll,tick,'global66ab54', 0x3ca4,'Salon')
   wait(25);fresh=native(page,ROOM_STATE);inventory(fresh)
   assert not state()['trace'],'New runtime must not retain Sponge observer history'
   brush=lambda room:next(r for r in room['toys'] if r['module']=='Toyz/Wood Cat Brush.toy')

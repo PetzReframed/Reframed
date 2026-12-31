@@ -383,7 +383,7 @@ python -m tests.petz.check_browser_enchanted_box_jingle --runtime worker|main --
   owner 0, the call to `48c680` and the stop through `48c930`.
 - **Browser** (`check_browser_enchanted_box_jingle.py`, an empty profile, mouse
   holes closed, real mouse input). The Enchanted Box is not in a new Case, so
-  the check uses Cheat Options > Toys > Unlock supported toys, then takes two
+  the check uses **Cheat Options > Unlock Supported Toys**, then takes two
   boxes into the Family Room. "Silent" means no `TYenchbx_jingle` sound in the
   game's sound cache is playing on the page.
   1. A opened by a press: one jingle, from a row with A's mixer as owner and

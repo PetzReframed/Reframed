@@ -9,7 +9,7 @@ export function installCaseAppearance(world,files,initialColors){
  Object.assign(world,caseButtonOverrides(initialColors));
  function setCaseButtonColors(colors){
   Object.assign(world,caseButtonOverrides(colors));
-  world.nativeCaseSearch?.refreshColors();
+  world.nativeCaseSearch?.refreshColors?.();
   const actor=world.global66ab54;
   if(actor)createNativeAlpoDrawPoint(actor,world).dirty(1);
  }

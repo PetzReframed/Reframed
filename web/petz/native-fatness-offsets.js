@@ -1,3 +1,14 @@
+// The Fatness need drives [Thin/Fat] only outside the pet's metabolism-dependent
+// neutral range. Map the high threshold first, as the live trait reads can decay.
+export function nativeBodyFatness(value, mapTrait) {
+  const high = mapTrait(15, 70, 80), low = mapTrait(15, 10, 30);
+  // Port deviation (petz/engine/bugs/original/age-or-fatness-outside-0-to-100-shapes-the-pet.md):
+  // bound the signed need before scaling the body.
+  const within = Math.max(0, Math.min(200, value));
+  return within > high ? 50 - Math.trunc((within - high) / (100 - high) * -50)
+    : within < low ? 50 - Math.trunc((low - within) / low * 50) : 50;
+}
+
 // XBallz::SetFatness, original Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // Read-only PeFile + Capstone verified [456f30,456fef), including RET: 191 bytes,

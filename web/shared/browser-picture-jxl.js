@@ -88,14 +88,16 @@ const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
 // The packers and unpackers are generators that yield after each codec call: run() goes straight through (a
 // synchronous call), turns() lets the event loop turn at each yield.
 const run=steps=>{for(;;){const step=steps.next();if(step.done)return step.value;}};
-const turn=()=>new Promise(resolve=>setTimeout(resolve,0));
+const turn=typeof MessageChannel==='function'
+ ?()=>new Promise(resolve=>{const {port1,port2}=new MessageChannel();port1.onmessage=()=>{port1.close();resolve();};port2.postMessage(null);port2.close();})
+ :()=>new Promise(resolve=>setTimeout(resolve,0));
 async function turns(steps){for(;;){const step=steps.next();if(step.done)return step.value;await turn();}}
 const CODECS={decoder:{js:()=>import('../vendor/jxl_dec.js'),wasm:'../vendor/jxl_dec.wasm',call:'decode'},encoder:{js:()=>import('../vendor/jxl_enc.js'),wasm:'../vendor/jxl_enc.wasm',call:'encode'}};
 const loaded={},loading={};
 async function compile(file){
  const url=new URL(file,import.meta.url);
  if(url.protocol==='file:'){const {readFile}=await import('node:fs/promises');return WebAssembly.compile(await readFile(url));}
- const response=await fetch(url);if(!response.ok)throw Error(`${url} ${response.status}`);return WebAssembly.compile(await response.arrayBuffer());
+ const response=await fetch(url);if(!response.ok)throw Object.assign(Error(`${url} ${response.status}`),{status:response.status});return WebAssembly.compile(await response.arrayBuffer());
 }
 // Resolves when the decoder (and with encoder:true the encoder) can be used; each loads once, and a failed load is
 // tried again by the next call.
@@ -503,12 +505,13 @@ export function browserPictureJxlChosen(bytes){
 // PNG of more than BROWSER_PICTURE_JXL_BAND pixels is not encoded ('dimensions': a file is one codestream, and the
 // encoder's memory grows with it); a PNG the writer did not make gives the packer's reasons ('png', 'stream',
 // 'corrupt'); a file is refused as browserPictureJxlPixels refuses one (thrown, Error.reason).
-function* photoOf(bytes,thumb){
+function* photoOf(bytes,thumb,maxPixels=BROWSER_PICTURE_JXL_BAND){
  const use=instances();let width,height,rgba,jxl;
+ const limit=Number.isFinite(maxPixels)&&maxPixels>0?Math.min(BROWSER_PICTURE_JXL_LIMITS.pixels,Math.trunc(maxPixels)):BROWSER_PICTURE_JXL_BAND;
  if(browserPictureJxlFile(bytes)){({width,height,rgba}=browserPictureJxlPixels(bytes));jxl=bytes;}
  else{
   let layout,raw;try{layout=pngLayout(bytes);}catch(error){return{reason:error?.reason??'corrupt'};}
-  ({width,height}=layout);if(width*height>BROWSER_PICTURE_JXL_BAND)return{reason:'dimensions'};
+  ({width,height}=layout);if(width*height>limit)return{reason:'dimensions'};
   const {idat,channels}=layout,line=width*channels+1;try{raw=inflate(concat(idat.map(([at,n])=>bytes.subarray(at,at+n))),height*line);}catch{return{reason:'corrupt'};}
   for(let y=0;y<height;y++)if(raw[y*line])return{reason:'stream'};
   rgba=new Uint8Array(width*height*4);for(let y=0;y<height;y++)for(let x=0,s=y*line+1,d=y*width*4;x<width;x++,s+=channels,d+=4){rgba[d]=raw[s];rgba[d+1]=raw[s+1];rgba[d+2]=raw[s+2];rgba[d+3]=channels===4?raw[s+3]:255;}
@@ -519,7 +522,7 @@ function* photoOf(bytes,thumb){
  let alpha=false;for(let d=3;d<rgba.length;d+=4)if(rgba[d]!==255){alpha=true;break;}
  return{jxl,alpha,...(thumb?{thumb:yield* thumbOf(rgba,width,height,thumb,use)}:{})};
 }
-export const browserPictureJxlPhotoTurns=(bytes,{thumb=0}={})=>turns(photoOf(bytes,thumb));
+export const browserPictureJxlPhotoTurns=(bytes,{thumb=0,maxPixels=BROWSER_PICTURE_JXL_BAND}={})=>turns(photoOf(bytes,thumb,maxPixels));
 export function writeBrowserPictureJxlPackage({recipe,jxl}){
  const text=new TextEncoder().encode(JSON.stringify(recipe));if(text.length>BROWSER_PICTURE_JXL_LIMITS.recipe||jxl.length>BROWSER_PICTURE_JXL_LIMITS.bytes)refuse('size');
  const out=new Uint8Array(12+text.length+jxl.length);out.set(MAGIC);out[4]=VERSION;new DataView(out.buffer).setUint32(8,text.length,true);out.set(text,12);out.set(jxl,12+text.length);return out;

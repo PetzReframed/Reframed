@@ -12,11 +12,19 @@ resources/petz/** -whitespace
 resources/oddballz/** -text
 resources/oddballz/** -whitespace
 
+# Babyz modules rebuild from the same byte-exact asset formats.
+resources/babyz/** -text
+resources/babyz/** -whitespace
+
 # The vendored JPEG XL codec and its notices keep the exact bytes their recorded SHA-256 values describe.
 web/vendor/jxl* -text
 
 # The project's own pictures are JPEG XL files and keep their exact bytes.
 resources/shared/branding/** -text
+web/petz/loading.jxl -text
+web/oddballz/loading.jxl -text
+web/babyz/loading.jxl -text
+tools/babyz/textures/*.jxl -text
 
 # Petz 5 program pictures both games show, with their record: named asset files kept outside resources/petz/.
 resources/shared/photo/** -text

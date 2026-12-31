@@ -1,0 +1,8 @@
+{
+ "DOGBONE1": {"file": "sounds/DOGBONE1.wav", "label": "DogBone1", "format": "Microsoft ADPCM, 22050 Hz, mono, 3.617 s", "lists": {"Toyz/Dogz Plush.toy SOUNDS_CHEW_D1": [0]}},
+ "DOGBONE2": {"file": "sounds/DOGBONE2.wav", "label": "DogBone2", "format": "Microsoft ADPCM, 22050 Hz, mono, 0.949 s", "lists": {"Toyz/Dogz Plush.toy SOUNDS_CHEW_D1": [1]}},
+ "DOGBOWL1": {"file": "sounds/DOGBOWL1.wav", "label": "DogBowl1", "format": "Microsoft ADPCM, 22050 Hz, mono, 2.485 s", "lists": {"Toyz/Dogz Plush.toy SOUNDS_CHEW_D1": [2]}},
+ "DOGBOWL2": {"file": "sounds/DOGBOWL2.wav", "label": "DogBowl2", "format": "Microsoft ADPCM, 22050 Hz, mono, 2.415 s", "lists": {"Toyz/Dogz Plush.toy SOUNDS_CHEW_D1": [3]}},
+ "DOGBOWL3": {"file": "sounds/DOGBOWL3.wav", "label": "DogBowl3", "format": "Microsoft ADPCM, 22050 Hz, mono, 0.826 s", "lists": {"Toyz/Dogz Plush.toy SOUNDS_CHEW_D1": [4]}},
+ "DOGBRUS1": {"file": "sounds/DOGBRUS1.wav", "label": "DogBrus1", "format": "Microsoft ADPCM, 22050 Hz, mono, 2.528 s", "lists": {"Toyz/Dogz Plush.toy SOUNDS_CHEW_D1": [5]}}
+}

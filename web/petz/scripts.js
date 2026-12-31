@@ -1,4 +1,6 @@
 import { drawModel, prepareTraceModel } from "../shared/renderer.js";
+import { suppressBrowserContextMenu } from "../shared/browser-game-page.js";
+suppressBrowserContextMenu(window);
 import { traceAction } from "./script-trace.js";
 import { createTransitionModel } from "./transitions.js";
 import { SoundPreview, resumeSoundContext, resolveSound } from "./audio.js";

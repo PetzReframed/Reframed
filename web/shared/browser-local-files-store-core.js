@@ -45,6 +45,12 @@ export const localFileKeyFolder=key=>String(key).slice(0,Math.max(0,String(key).
 const folderOf=localFileKeyFolder;
 export function localFileTimes(stat){if(!stat||!['mtime','ctime'].every(k=>Number.isInteger(stat[k])&&stat[k]>=-0x80000000&&stat[k]<=0x7fffffff))reject('stored','times');return{mtime:stat.mtime,ctime:stat.ctime};}
 const timestamps=localFileTimes;
+async function mapConcurrent(items,limit,fn){
+ const out=new Array(items.length);let next=0;
+ async function worker(){while(next<items.length){const i=next++;out[i]=await fn(items[i],i);}}
+ await Promise.all(Array.from({length:Math.min(limit,items.length)},worker));
+ return out;
+}
 // limits: the store's bounds (browser-local-files-core.js localFileLimits). keeper: the codec service that packs and
 // unpacks (browser-picture-keep.js).
 // create: false opens the database only where the browser already has it and makes none (the upgrade of a missing one
@@ -75,13 +81,17 @@ export async function openLocalFilesStoreCore({name,indexedDB,limits,keeper,kind
  // A stored value (a Blob, or bytes stored before) as checked bytes, with the Blob a backup can take as it is.
  // A packed file's package must name this record's file and unpack to it. pick(found, entry): what to answer in
  // place of the file (found: the check's own answer), so that a caller that wants a fact keeps no bytes.
- async function verified(row,value,pick=null){const entry=record(row);let bytes=await asBytes(value);
+ async function unpackedBytes(entry,value){
+  let bytes=await asBytes(value);
   if(entry.packed){try{if(container?.kept(bytes))bytes=await container.unpack(bytes,entry.size,keeper);else{const info=browserPictureKeptInfo(bytes);if(info.sha256!==entry.id||info.size!==entry.size)throw Object.assign(Error('record'),{reason:'record'});bytes=await keeper.unpack(bytes);}}
    // A package that is not the file's has a reason (the readers' and unpackers' Error.reason). Any other failure is the
    // codec's (its deadline, a closed keeper, a decoder that did not load): the file may be whole, so it is not called damaged.
    catch(error){if(error?.reason)reject('stored','checksum');reject('store','codec');}} //a container's form: the check below admits the rebuilt file
   if(!(bytes instanceof Uint8Array)||bytes.length!==entry.size||await digest(bytes)!==entry.id)reject('stored','checksum');
-  const found=kinds.checkStored(entry.folder,entry.name,bytes);
+  return bytes;
+ }
+ async function verified(row,value,pick=null){const entry=record(row),bytes=await unpackedBytes(entry,value);
+  const found=kinds.checkStored(entry.folder,entry.name,bytes,entry.id);
   if(pick)return pick(found,entry);
   return{...entry,bytes,blob:!entry.packed&&value instanceof Blob?value:null};}
  // What a packed file's package says of its file, read from the start of its Blob without the picture or the samples.
@@ -91,13 +101,29 @@ export async function openLocalFilesStoreCore({name,indexedDB,limits,keeper,kind
  // Every record, no bytes, as a start takes them: one that is not a record of this store is named in damaged and left
  // out, and the others are listed.
  const records=()=>transaction('readonly',(files,_bytes,done,observe)=>observe(files.getAll(),rows=>{const out=[],damaged=[];for(const row of rows){try{out.push(record(row));}catch(error){damaged.push(damage(row,error));}}done({rows:out.sort(order),damaged});}));
- const stored=(folders,keys)=>transaction('readonly',(files,bytes,done,observe)=>observe(files.getAll(),all=>{const rows=all.filter(row=>(folders===null||folders.includes(row?.folder))&&(keys===null||keys.includes(row?.key))),out=[];let left=rows.length;if(!left)done(out);for(const row of rows)observe(bytes.get(row.key),data=>{out.push([row,data]);if(!--left)done(out);});}));
+ const stored=(folders,keys)=>{
+  if(Array.isArray(keys)&&!keys.length)return Promise.resolve([]);
+  const keySet=keys===null?null:new Set(keys),folderSet=folders===null?null:new Set(folders);
+  return transaction('readonly',(files,bytes,done,observe)=>observe(files.getAll(),all=>{const rows=all.filter(row=>(folderSet===null||folderSet.has(row?.folder))&&(keySet===null||keySet.has(row?.key))),out=[];let left=rows.length;if(!left)done(out);for(const row of rows)observe(bytes.get(row.key),data=>{out.push([row,data]);if(!--left)done(out);});}));
+ };
  const damage=(row,error)=>({folder:String(row?.folder??''),name:String(row?.name??''),code:error?.code??'stored'});
- // Every file with its bytes, read one after the other. A record that fails its checks is named in damaged and left
- // out; the rest load.
- async function loadFiles({folders=null}={}){
-  const pairs=await stored(folders,null),files=[],damaged=[];await toolsFor(pairs.map(([row])=>row?.folder));
-  for(const [row,data]of pairs){try{files.push(await verified(row,data));}catch(error){damaged.push(damage(row,error));}}
+ // Every file with its bytes. A record that fails its checks is named in damaged and left out; the rest load.
+ async function loadFiles({folders=null,keys=null}={}){
+  const pairs=(await stored(folders,keys)).sort(([a],[b])=>order(a,b)),files=[],damaged=[];
+  await toolsFor([...new Set(pairs.map(([row])=>row?.folder))]);
+  const outcomes=await mapConcurrent(pairs,8,async([row,data])=>{try{return{file:await verified(row,data)};}catch(error){return{damaged:damage(row,error)};}});
+  for(const outcome of outcomes){if(outcome.file)files.push(outcome.file);else damaged.push(outcome.damaged);}
+  return{files:files.sort(order),damaged};
+ }
+ // Batched content-ID verified byte reads without re-running kinds.checkStored when the caller's own loader
+ // immediately parses and validates the payload once (items, pet sound packs).
+ async function readVerifiedBytes(keys){
+  const pairs=(await stored(null,keys)).sort(([a],[b])=>order(a,b)),files=[],damaged=[];
+  const outcomes=await mapConcurrent(pairs,8,async([row,data])=>{
+   try{const entry=record(row),bytes=await unpackedBytes(entry,data);return{file:{...entry,bytes,blob:!entry.packed&&data instanceof Blob?data:null}};}
+   catch(error){return{damaged:damage(row,error)};}
+  });
+  for(const outcome of outcomes){if(outcome.file)files.push(outcome.file);else damaged.push(outcome.damaged);}
   return{files:files.sort(order),damaged};
  }
  // What pick(found, entry) answers of every file of these folders, each read, verified and checked as read() does,
@@ -171,7 +197,12 @@ export async function openLocalFilesStoreCore({name,indexedDB,limits,keeper,kind
      if(target!==key){files.delete(key);data.delete(key);}files.put(next);observe(data.put(value,target),()=>done(record(next)));});});
   }));
  }
- const remove=key=>transaction('readwrite',(files,data,done,observe)=>observe(files.get(key),row=>{if(row===undefined)reject('missing');files.delete(key);observe(data.delete(key),()=>done(true));}));
+ // A Recycle Bin copy may have taken time to store. Compare and delete in the same transaction.
+ const remove=(key,expectedId)=>transaction('readwrite',(files,data,done,observe)=>observe(files.get(key),row=>{
+  if(row===undefined)reject('missing');
+  if(expectedId!==undefined&&row.id!==expectedId)reject('file-changed');
+  files.delete(key);observe(data.delete(key),()=>done(true));
+ }));
  // Whether restoreFiles(entries) would fit; changes nothing.
  const fits=entries=>transaction('readonly',(files,_data,done,observe)=>observe(files.getAll(),rows=>{const have=new Set(rows.map(row=>row.key));bounded(rows,entries.filter(entry=>!have.has(entry.key)));done(true);}));
  // Player-backup restore of checked entries: every name not stored yet is added in one transaction; a stored name is
@@ -223,5 +254,5 @@ export async function openLocalFilesStoreCore({name,indexedDB,limits,keeper,kind
  let convertShaped=null;
  if(container){const waiting=converting(row=>shaped(row?.folder)&&row.plain!==true&&row.packed!==true);convertShaped=container.conversion({...waiting,pack:bytes=>container.pack(bytes,keeper,{background:true}),write:(key,value,form)=>waiting.write(key,value,{jxl:form})});}
  const convert=async keys=>{await convertPictures(keys);await convertShaped?.(keys);};
- return{list,records,read,loadFiles,inspect,handles,backupEntry,put,rename,remove,fits,restoreFiles,convert,close,limits};
+ return{list,records,read,loadFiles,readVerifiedBytes,inspect,handles,backupEntry,put,rename,remove,fits,restoreFiles,convert,close,limits};
 }

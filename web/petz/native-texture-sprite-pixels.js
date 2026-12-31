@@ -2,6 +2,7 @@ import { copyNativeTextureBytes } from "./native-texture-images.js";
 import { runNativeTextureSpriteKernel } from "./native-texture-sprite-pixels-kernel.js";
 import { nativeByteDataView } from "../shared/native-runtime-memory.js";
 import {cancelStackedPortrait} from './native-pet-portrait-coverage.js';
+import {nativeToySpriteTint} from './native-filmstrip-color-remap.js';
 
 // Borrow the whole fixed byte view; readers still use the live frame offset.
 // Delegated metadata and growable or shared storage keep the native window.
@@ -36,6 +37,10 @@ function tail(value, offset) {
   return bytes(value, offset, 0).subarray(offset);
 }
 
+let scratchInUse = false;
+const scratchOrigin = { field0: 0, field4: 0 };
+const scratchBounds = { field0: 0, field4: 0, field8: 0, fieldc: 0 };
+
 export function createNativeTextureSpritePixels(world, views) {
   return {blit:(sprite,frame,surface,area,sourcePoint)=>blitNativeTextureSpritePixels(views,sprite,frame,surface,area,sourcePoint,world?.desktopSpriteCoverage)};
 }
@@ -57,26 +62,49 @@ export function blitNativeTextureSpritePixels(views,sprite,frame,surface,area,so
     let crop=clipPixels&&(area.field8-area.field0<descriptor.getUint16(at+10,true)||
       area.fieldc-area.field4<descriptor.getUint16(at+8,true));
     let sourceOffset = descriptor.getUint32(at + 12, true);
-    const destination = views.lock(surface), stride = signed(views.stride(surface));
-    const origin = views.origin(surface, {});
-    let x = add(signed(origin.field0), signed(area.field0));
-    const bounds = views.rectangle(surface, {}), position = views.origin(surface, {});
-    let y = sub(sub(sub(sub(signed(bounds.fieldc), signed(bounds.field4)), signed(area.field4)), signed(position.field4)), 1);
-    if (!nil(pointer(sourcePoint))) {
-      x = sub(x, signed(sourcePoint.field0)); y = add(y, signed(sourcePoint.field4));
+    const destination = views.lock(surface);
+    const pd = typeof views.directPortData === "function" ? views.directPortData(surface) : null;
+    let stride, destinationOffset;
+    if (pd !== null) {
+      stride = pd.getInt32(28, true);
+      const ox = pd.getInt32(12, true), oy = pd.getInt32(16, true);
+      const sw = pd.getInt32(20, true), sh = pd.getInt32(24, true);
+      let x = add(ox, signed(area.field0));
+      let y = sub(sub(sub(sh, signed(area.field4)), oy), 1);
+      if (!nil(pointer(sourcePoint))) {
+        x = sub(x, signed(sourcePoint.field0)); y = add(y, signed(sourcePoint.field4));
+      }
+      const frameW = descriptor.getUint16(at + 10, true), frameH = descriptor.getUint16(at + 8, true);
+      if (clipPixels && !crop) crop = x < 0 || x + frameW >= sw || y >= sh || y - frameH < 0;
+      if (!crop && (x >= sw || y >= sh || x < 0 || y < 0 || add(x, frameW) >= sw || sub(y, frameH) < 0)) return false;
+      destinationOffset = add(Math.imul(y, stride), Math.trunc(Math.imul(pd.getInt32(8, true), x) / 8));
+    } else {
+      stride = signed(views.stride(surface));
+      const ownScratch = !scratchInUse;
+      if (ownScratch) scratchInUse = true;
+      try {
+        const originOut = ownScratch ? scratchOrigin : { field0: 0, field4: 0 };
+        const boundsOut = ownScratch ? scratchBounds : { field0: 0, field4: 0, field8: 0, fieldc: 0 };
+        const origin = views.origin(surface, originOut);
+        let x = add(signed(origin.field0), signed(area.field0));
+        const bounds = views.rectangle(surface, boundsOut), position = views.origin(surface, originOut);
+        let y = sub(sub(sub(sub(signed(bounds.fieldc), signed(bounds.field4)), signed(area.field4)), signed(position.field4)), 1);
+        if (!nil(pointer(sourcePoint))) {
+          x = sub(x, signed(sourcePoint.field0)); y = add(y, signed(sourcePoint.field4));
+        }
+        if(clipPixels&&!crop)crop=x<0||x+descriptor.getUint16(at+10,true)>=bounds.field8-bounds.field0||
+          y>=bounds.fieldc-bounds.field4||y-descriptor.getUint16(at+8,true)<0;
+        let checked = views.rectangle(surface, boundsOut);
+        if (!crop && x >= sub(signed(checked.field8), signed(checked.field0))) return false;
+        checked = views.rectangle(surface, boundsOut);
+        if (!crop && (y >= sub(signed(checked.fieldc), signed(checked.field4)) || x < 0 || y < 0)) return false;
+        checked = views.rectangle(surface, boundsOut);
+        // Right-edge equality is rejected; y-height must remain nonnegative.
+        if (!crop && (add(x, descriptor.getUint16(at + 10, true)) >= sub(signed(checked.field8), signed(checked.field0)) ||
+            sub(y, descriptor.getUint16(at + 8, true)) < 0)) return false;
+        destinationOffset = add(Math.imul(y, stride), Math.trunc(Math.imul(signed(views.bitDepth(surface)), x) / 8));
+      } finally { if (ownScratch) scratchInUse = false; }
     }
-    if(clipPixels&&!crop)crop=x<0||x+descriptor.getUint16(at+10,true)>=bounds.field8-bounds.field0||
-      y>=bounds.fieldc-bounds.field4||y-descriptor.getUint16(at+8,true)<0;
-    const boundsOut = {};
-    let checked = views.rectangle(surface, boundsOut);
-    if (!crop && x >= sub(signed(checked.field8), signed(checked.field0))) return false;
-    checked = views.rectangle(surface, boundsOut);
-    if (!crop && (y >= sub(signed(checked.fieldc), signed(checked.field4)) || x < 0 || y < 0)) return false;
-    checked = views.rectangle(surface, boundsOut);
-    // Right-edge equality is rejected; y-height must remain nonnegative.
-    if (!crop && (add(x, descriptor.getUint16(at + 10, true)) >= sub(signed(checked.field8), signed(checked.field0)) ||
-        sub(y, descriptor.getUint16(at + 8, true)) < 0)) return false;
-    let destinationOffset = add(Math.imul(y, stride), Math.trunc(Math.imul(signed(views.bitDepth(surface)), x) / 8));
     bytes(source, sourceOffset, 4);
     const stream = fixedSpriteDataView(source);
     const length = stream ? stream.getUint32(sourceOffset, true) : new DataView(source.buffer, source.byteOffset + sourceOffset, 4).getUint32(0, true);
@@ -90,15 +118,19 @@ export function blitNativeTextureSpritePixels(views,sprite,frame,surface,area,so
     // before blending each source colour, preserving the original opacity.
     const lookup = itemWorld && (mode === 2 || mode === 3) ? itemWorld.getNativeBitmapPaletteLookup() : null;
     const desktopBlend = mode === 3 && desktopSpriteCoverage === true;
-    if (mode >= 1 && mode <= 4 && (lookup || crop || desktopBlend || !runNativeTextureSpriteKernel(views, sprite, descriptors, descriptor, source, destination,
+    const tint = mode === 1 && nativeToySpriteTint(source);
+    if (mode >= 1 && mode <= 4 && (tint || lookup || crop || desktopBlend || !runNativeTextureSpriteKernel(views, sprite, descriptors, descriptor, source, destination,
         sourceOffset, destinationOffset, length, stride, mode, at))) {
       let column = 0, row = 0, palette = null, runs = 0;
       const read = () => bytes(source, sourceOffset)[sourceOffset++];
       const skip = count => { destinationOffset = add(destinationOffset, Math.imul(count, 3)); };
       function writeIndex(index) {
-        palette ??= views.palette();
+        // The literal was just read, including any source offsets skipped by clipping.
+        const shade = tint && tint.shades[sourceOffset - 1];
+        const colors = shade ? tint.ramp : (palette ??= views.palette());
+        const offset = (shade ? shade - 1 : index) * 4;
         for (let component = 0; component < 3; component++) {
-          const value = bytes(palette, index * 4 + component)[index * 4 + component];
+          const value = bytes(colors, offset + component)[offset + component];
           bytes(destination, destinationOffset)[destinationOffset] = value;
           destinationOffset = add(destinationOffset, 1);
         }

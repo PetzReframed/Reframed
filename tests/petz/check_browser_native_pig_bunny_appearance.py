@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from tests.petz.check_browser_native_adoption_menu import choose_adoption
 from tests.petz.native_manual_save import save_petz
 import argparse
 import hashlib
@@ -187,9 +188,7 @@ def main():
                 try:
                     press_adoption(page, poll, tick, slot)
                     poll("()=>document.querySelector('[data-native-popup=true]')!==null", timeout=30)
-                    rows = page.locator('[data-native-popup=true] [data-command-id]')
-                    command = next(row for row in rows.all() if row.text_content() == args.breed)
-                    command.click()
+                    choose_adoption(page, args.breed)
                     wait_native(page, "(R,C,G,i)=>R.owners.world.pigBunnyAppearanceSeed?.completed&&!!R.owners.world.global66aacc.execution['field'+(0x3cf0+i*16).toString(16)]?.execution.field4b64", slot, timeout=60)
                     sample = native(page, "async(R,C,G,slot)=>{const {snapshotSample}=await import('"+FIXTURE+"');return snapshotSample(R,{slot});}", slot)
                     record('generated', sample=sample)

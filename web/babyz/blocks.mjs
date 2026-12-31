@@ -15,9 +15,10 @@ const STACK_REACH = 21, SIDE_REACH = 15;
 // so that its middle is the block's draw point, the middle of its draw rectangle. Each half is cut toward zero.
 // `bounds` are the frame's own, and the block is drawn `x` and `y` away from them.
 export function physicsRect({left, top, right, bottom}, [x, y]) {
-  const dx = Math.trunc((left + right) / 2) - Math.trunc((left + 10 + right) / 2);
-  const dy = Math.trunc((top + bottom) / 2) - Math.trunc((top + 9 + bottom) / 2);
-  return [x + left + 10 + dx, y + top + 9 + dy, x + right + dx, y + bottom + dy];
+  // A held frame can cross zero before the drop is clipped to the room.
+  const dx = Math.trunc((2 * x + left + right) / 2) - Math.trunc((left + 10 + right) / 2);
+  const dy = Math.trunc((2 * y + top + bottom) / 2) - Math.trunc((top + 9 + bottom) / 2);
+  return [left + 10 + dx, top + 9 + dy, right + dx, bottom + dy];
 }
 
 const overlaps = (a, b) => a[0] < b[2] && a[1] < b[3] && b[0] < a[2] && b[1] < a[3];
@@ -116,9 +117,8 @@ export function topple(list, steady, floor) {
 
 // The blocks of each room, in the order the page made them.
 const rooms = new WeakMap();
-// The checks of a structure run while this is 0. ReHost, CheckJoinStructures and CheckStability lower the shell's
-// counter at field 0x578 while they move blocks between hosts, so that those moves start no check of their own. What
-// the counter starts at was not read: the page takes it that the checks run.
+// The shell starts field 0x578 at one (0x4cb289) and lowers it during moves
+// between hosts. Track the nesting depth here so only the outer move checks stability.
 let quiet = 0;
 // The speed and the heading that a moving toy gave the block it ran into, which the blocks that fall with it take a
 // part of (the shell's fields 0x580 and 0x588, Sprite_Block_X1::RunUpdate, VA 0x6168d0).
@@ -130,10 +130,12 @@ const roomOf = block => rooms.get(block.body.scene);
 const rect = block => physicsRect(block.body.bounds(block.body.current()), block.body.translation());
 // A structure's list: the blocks its host holds, in the order it took them, and then the host.
 const pieces = host => [...host.members, host];
+// The outermost floor block chosen for a landing can be a member of a wider tower.
+const hostOf = block => block?.host ?? block;
 // Sprite_Block_X1::IsStructure (VA 0x554f30): a block that holds blocks or that a block holds.
 const inStructure = block => block.host !== null || block.members.length > 0;
 // Sprite_Block_X1::GetFloorHeight (VA 0x61ae89): the bottom of the block's rectangle, or of its host's.
-const floorHeight = block => rect(block.host ?? block)[3];
+const floorHeight = block => rect(hostOf(block))[3];
 const usable = block => !block.body.away() && !block.body.hidden();
 const neutral = frame => frame.getAttribute("data-neutral") !== null;
 // A block that its next update moves: one marked to drop, and one in a structure that keeps a line to fall to.
@@ -144,25 +146,56 @@ function add(host, block) {
   host.members.push(block);
 }
 
+function markStructure(block) {
+  if (inStructure(block)) block.body.toy.setAttribute("data-block-structure", block.host ? "member" : "host");
+  else block.body.toy.removeAttribute("data-block-structure");
+}
+
+// Sprite_Block_X1::GetLevitateRect (0x619bce-0x619efd). Both Host::FixZOrder and a falling toy ask for the
+// host's whole drawing. The first 10 rows are added to the host before taking the union with its members.
+// Use the current frames, including any knock still playing, and leave the individual grab rectangles alone.
+function blockDrawings(scene, detail) {
+  for (const block of rooms.get(scene)) {
+    if (block.host || !usable(block)) continue;
+    let [left, top, right, bottom] = block.body.drawRect();
+    bottom += 10;
+    for (const member of block.members) {
+      const [l, t, r, b] = member.body.drawRect();
+      left = Math.min(left, l);
+      top = Math.min(top, t);
+      right = Math.max(right, r);
+      bottom = Math.max(bottom, b);
+    }
+    if (block.members.length) {
+      top -= 20;
+      bottom += 10;
+    }
+    (detail.blocks ??= new Map()).set(block.body.toy, {rect: [left, top, right, bottom], layers: block.layers});
+  }
+}
+
 // Sprite_Block_X1::Draw (VA 0x61a843). A structure's host draws all its blocks, sorted by their top and then their
 // left edge and taken from the end: the lowest row first, and in a row from the right. The page puts their layers in
-// that order. Each block of a structure carries data-block-structure.
+// that order. Only the host is a toy of the room for the baby's collisions (entry-playback.mjs).
 function tidy(scene) {
   const blocks = rooms.get(scene) ?? [];
+  scene.babyzHasBlockStructure = false;
   for (const block of blocks) {
-    if (inStructure(block)) block.body.toy.setAttribute("data-block-structure", "");
-    else block.body.toy.removeAttribute("data-block-structure");
+    markStructure(block);
     block.body.touch();
+    block.layers = null;
     if (!block.members.length) continue;
-    const drawn = pieces(block).map(piece => [rect(piece), piece])
-      .sort(([a], [b]) => a[1] - b[1] || a[0] - b[0]).reverse();
-    drawn.forEach(([, piece], index) => {
-      if (index) drawn[index - 1][1].body.toy.ownerSVGElement?.after?.(piece.body.toy.ownerSVGElement);
+    scene.babyzHasBlockStructure = true;
+    block.layers = pieces(block).map(piece => [rect(piece), piece.body.toy.ownerSVGElement])
+      .sort(([a], [b]) => a[1] - b[1] || a[0] - b[0]).reverse().map(([, view]) => view);
+    block.layers.forEach((view, index) => {
+      if (index) block.layers[index - 1]?.after?.(view);
     });
   }
   const waiting = blocks.find(leaving);
   if (waiting && !departures.has(scene)) {
-    departures.set(scene, waiting.body.clock.setTimeout(() => {
+    const timers = scene.babyzTimers ?? waiting.body.clock;
+    departures.set(scene, timers.setTimeout(() => {
       departures.delete(scene);
       depart(scene);
     }, 30));
@@ -260,6 +293,14 @@ function checkStability(host, floor) {
   quiet--;
   const left = pieces(standing).filter(block => block.fallFloor === -1).length;
   if (fell && left < before && left > 1) checkStability(standing, result.floor);
+  // CheckStability sends event 17 about its own block after the recursive check (0x61cf6e-0x61cf8c).
+  // ReHost can have changed that block's role before the baby's search sees it.
+  if (fell) {
+    markStructure(host);
+    const {toy} = host.body;
+    const sprite = {type: 6, kind: 6, concept: 96, toy};
+    toy.dispatchEvent(new CustomEvent("babyz-event-to-all", {bubbles: true, detail: {event: 17, toy, sprite}}));
+  }
 }
 
 // Sprite_Block_X1::RunUpdate's start (VA 0x6168d0): a block that keeps a line to fall to leaves the structure it is
@@ -303,11 +344,15 @@ function grab(block) {
 // The drop tests of a block let go gently (AlpoSprite::RunClicks, VA 0x64029f, Sprite_Block_X1::GetDropTest,
 // VA 0x6179d8). The blocks that lie in the room, each for the structure it holds, answer from the last to the first:
 // a block that can take the one let go on top or beside it takes it in ("stack"), and one whose draw rectangle it
-// only overlaps ends the asking ("stop"). The original asks every sprite of the room in its drawing order. The page
-// asks the blocks in the order it made them.
-function drop(block) {
+// only overlaps ends the asking ("stop"). A box or bucket answers before the blocks behind it.
+// BabyStateDropBlock instead asks just the base the baby has been building on (0x5beb62-0x5beb77).
+function drop(block, base, containerLevel = -1) {
   const mine = rect(block), drawn = block.body.drawRect();
-  const others = roomOf(block).filter(other => other !== block && !other.host && usable(other) && !other.body.held());
+  const host = base && hostOf(roomOf(block).find(other => other.body.toy.id === base));
+  const others = roomOf(block).filter(other => (!base || other === host) &&
+    other !== block && !other.host && usable(other) && !other.body.held() && other.body.level > containerLevel);
+  // Before the first draw, ties keep the order in which the sprites joined the room.
+  others.sort((a, b) => a.body.level - b.body.level);
   for (const other of others.reverse()) {
     const list = pieces(other).map(rect);
     if (canStackOnTop(list, mine) || canStackToTheSide(list, mine)) {
@@ -342,23 +387,82 @@ function moveInside(host, block) {
 // along the sprite's heading and leaves the structure, a block above the floor line falling to that line, and the
 // blocks the structure then lets fall take their part of that speed. `detail` names the moving toy, its draw
 // rectangle, its velocity and whether it rolls on the ground.
-export function bumpBlocks(scene, {toy, rect: hit, vx, vy, rolling}) {
-  const speed = Math.hypot(vx, vy);
+export function bumpBlocks(scene, {toy, rect: hit, vx, vy, rolling, bubbles}) {
+  // Sprite_Bubble::GetSpeed always answers exactly 1 (0x615640), even while the bubble drifts more slowly.
+  // Each base piece takes the direction of the first bubble touching it (Block.toy RVA 0x1956–0x1977).
+  const speed = bubbles ? 1 : Math.hypot(vx, vy);
   if (speed < 1) return;
+  let changed = false;
   for (const block of [...(rooms.get(scene) ?? [])]) {
     if (block.body.toy === toy || !inStructure(block) || !usable(block)) continue;
     const mine = rect(block), floor = floorHeight(block), base = mine[3] === floor;
-    if (!overlaps(hit, mine) || rolling !== base) continue;
+    if (rolling !== base) continue;
+    const bubble = bubbles?.find(item => overlaps(item.rect, mine));
+    if (bubbles ? !bubble : !overlaps(hit, mine)) continue;
     const pace = speed * (50 + block.body.draw(25)) * 0.01;
-    block.velocity = [vx / speed * pace, vy / speed * pace];
+    const heading = bubble?.heading ?? Math.atan2(vy, vx);
+    block.velocity = bubble ? [Math.cos(heading) * pace, Math.sin(heading) * pace] : [vx / speed * pace, vy / speed * pace];
     if (!base) block.fallFloor = floor;
-    push = {speed: pace, heading: Math.atan2(vy, vx)};
+    push = {speed: pace, heading};
     if (block.members.length) rehost(block, true);
     leave(block);
     push = null;
     fall(block);
+    changed = true;
   }
-  tidy(scene);
+  if (changed) tidy(scene);
+}
+
+// GetSideTowerBlockBaseNearby (0x58ccd6) stops at the first tower whose host is in range. A failed side
+// check ends the tower search too. The turn signs are exclusive, so the original tie draw cannot run.
+function landingBase(scene, {point: [x, y], turn, room: [left, , right]}) {
+  if (!turn) return null;
+  // GetHostList with flags zero visits the room in draw order (0x58cdfd–0x58ce13, 0x5e41ef).
+  const towers = roomBlocks(scene).filter(block => block.members.length && usable(block));
+  towers.sort((a, b) => a.body.level - b.body.level);
+  for (const host of towers) {
+    const [l, t, r, b] = host.body.drawRect();
+    const cx = Math.trunc((l + r) / 2), cy = Math.trunc((t + b) / 2);
+    if (x < cx - 200 || x >= cx + 200 || y < cy - 200 || y >= cy + 10) continue;
+    // GetSidemostBlockBase (0x61e25f) compares draw points along the physics floor. The host comes last on ties.
+    const floor = floorHeight(host);
+    let base = null, edge;
+    for (const piece of pieces(host)) {
+      if (rect(piece)[3] !== floor) continue;
+      const [a, , c] = piece.body.drawRect();
+      const px = Math.trunc((a + c) / 2);
+      if (!base || (turn < 0 ? px < edge : px > edge)) {
+        base = piece.body.toy;
+        edge = px;
+      }
+    }
+    const clearance = turn < 0 ? edge - left : right - edge;
+    return clearance > 200 && Math.abs(x - edge) < 100 ? base : null;
+  }
+  return null;
+}
+
+// GetClosestColumnTopBlock (0x5c0ab6) picks the top nearest the baby horizontally. A block covered
+// along any of its width by the next row is not a top (Sprite_Block_X1, 0x61e0f4-0x61e124).
+function closestTop(scene, {base, x}) {
+  const host = hostOf(roomBlocks(scene).find(block => block.body.toy === base));
+  if (!host) return null;
+  const column = pieces(host);
+  let top = null, distance = Infinity;
+  for (const piece of column) {
+    const [left, y, right] = rect(piece);
+    if (column.some(other => {
+      const [l, , r, bottom] = rect(other);
+      return bottom === y - 1 && r >= left && l <= right;
+    })) continue;
+    const [l, , r] = piece.body.drawRect();
+    const dx = Math.abs(x - Math.trunc((l + r) / 2));
+    if (dx < distance) {
+      top = piece.body.toy;
+      distance = dx;
+    }
+  }
+  return top;
 }
 
 // The blocks of a room, for the checks: each with its host, the blocks it holds and the line it falls to.
@@ -366,16 +470,33 @@ export function roomBlocks(scene) {
   return rooms.get(scene) ?? [];
 }
 
-export function bindBlock(body) {
-  const {scene, draw, frames} = body;
-  // The host that holds the block and the blocks it holds, the line it falls to (field 0x4538), whether its next
-  // update drops it (byte 0x453c), the group of the way it falls (field 0x4540) and the velocity a push gave it.
-  const block = {body, host: null, members: [], fallFloor: -1, dropped: false, knock: null, velocity: null};
+function blocksIn(scene) {
   if (!rooms.has(scene)) {
     rooms.set(scene, []);
     scene.addEventListener?.("babyz-block-bump", event => bumpBlocks(scene, event.detail));
+    // Sprite_Block_X1::GetDropTest (0x6179d8) checks the type only for stacking. A loose block or a tower's
+    // host also stops a different toy on overlap. For a dropped block, drop() checks both answers together.
+    scene.addEventListener?.("babyz-drop-test", ({detail}) => {
+      if (detail.kind === "block") return;
+      for (const block of roomBlocks(scene)) {
+        if (!block.host && usable(block) && !block.body.held() && overlaps(block.body.drawRect(), detail.rect)) {
+          detail.offer(block.body.toy);
+        }
+      }
+    });
+    scene.addEventListener?.("babyz-block-side", ({detail}) => { detail.base = landingBase(scene, detail); });
+    scene.addEventListener?.("babyz-block-top", ({detail}) => { detail.top = closestTop(scene, detail); });
+    scene.addEventListener?.("babyz-draw-order", ({detail}) => blockDrawings(scene, detail));
   }
-  const blocks = rooms.get(scene);
+  return rooms.get(scene);
+}
+
+export function bindBlock(body) {
+  const {draw, frames} = body;
+  // The host that holds the block and the blocks it holds, the line it falls to (field 0x4538), whether its next
+  // update drops it (byte 0x453c), the group of the way it falls (field 0x4540) and the velocity a push gave it.
+  const block = {body, host: null, members: [], fallFloor: -1, dropped: false, knock: null, velocity: null};
+  let blocks = blocksIn(body.scene);
   blocks.push(block);
   // The faces a block shows at rest: the four frames of each ShortRoll group that IsNeutralFrame names, in the order
   // PickNeutralFrame draws the groups, B, F, L and R (VA 0x61e86f, 0x61ea3e).
@@ -404,7 +525,26 @@ export function bindBlock(body) {
     leave() {
       grab(block);
     },
-    drop: () => drop(block),
+    // A nudge can move the host without a SetUsed. FixRects then sends its members back to the room
+    // with joining and stability checks suppressed (0x6197ce-0x619912). Only the ones above the room floor fall.
+    moved() {
+      if (!block.members.length) return;
+      for (const member of block.members.splice(0)) {
+        member.host = null;
+        fall(member);
+      }
+      tidy(body.scene);
+    },
+    // A block enters the chest only after leaving its structure. A new room may have no blocks yet.
+    moveTo(scene) {
+      blocks.splice(blocks.indexOf(block), 1);
+      body.scene = scene;
+      block.stack = null;
+      block.fallFloor = -1;
+      blocks = blocksIn(scene);
+      blocks.push(block);
+    },
+    drop: (base, containerLevel) => drop(block, base, containerLevel),
     // Sprite_Block_X1::FixBounce (VA 0x619efe), which the default physics call at a bounce: the block takes a speed of
     // 11.25 to 18.6 along a heading of 0 to 3.14, plays its foley type 7, one of the nine recordings blocksfall1 to
     // blocksfall9, and rolls through ShortRollR29 for a heading below a quarter of pi and through ShortRollL29 for
@@ -436,14 +576,17 @@ export function bindBlock(body) {
       ...(block.host ? {stack: block.host.body.toy.id} : {}),
     }),
     // A block that goes back in the bucket or in a closet leaves its structure as one that the hand takes.
-    remove() {
+    remove(cleaning) {
+      // Clean Up Toyz removes the entire tower. Don't topple it or send event 17 between pieces.
+      if (cleaning) quiet++;
       grab(block);
+      if (cleaning) quiet--;
       blocks.splice(blocks.indexOf(block), 1);
-      tidy(scene);
+      tidy(body.scene);
     },
   });
   // The records of the blocks follow the structures the page gave back.
-  tidy(scene);
+  tidy(body.scene);
 }
 
 // Each block asks for its rules when the movable toy module binds it, and this module asks once for the blocks bound

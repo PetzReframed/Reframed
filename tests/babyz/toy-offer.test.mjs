@@ -57,8 +57,9 @@ const sitting = count => Array(count).fill(["crib-sit-0"]);
 // A room 1024 by 768 with its floor at y 600. Every frame has ball 81 at its origin with the hold and grab centers,
 // ball 70 five pixels below it, ball 63 ten pixels above it and ball 91 twenty below it. Let go at (500, 590) the baby
 // lands where it is. The ball the hand holds is 36 pixels square, at `toyAt`. `reach` false leaves the reach out of
-// the pose view.
-function floorBaby({words = [], size = "41", reach = true, toyAt = "translate(482 592)"} = {}) {
+// the pose view. By default the two landing updates end at shell frame 7, so
+// the first full seven-update interval starts with the floor's first update.
+function floorBaby({words = [], size = "41", reach = true, arm = false, toyAt = "translate(482 592)", minuteOffset = 5} = {}) {
   const handlers = {};
   const scene = {
     dataset: {}, addEventListener: (type, handler) => { handlers[type] = handler; },
@@ -87,8 +88,8 @@ function floorBaby({words = [], size = "41", reach = true, toyAt = "translate(48
   };
   const frame = extra => ({dataset: {hitBalls: "[[81,0,0,12]]", grabCenter: "0,0", holdCenter: "0,0",
                                      landingBall: "0,5", frameHeight: "24", headBall: "0,-10", handBall: "0,20",
-                                     pickupSequence: "held-reference-", ...extra}});
-  const nodes = {"baby-touch": {}};
+                                     pickupSequence: "held-reference-", ...(arm && {rightShoulder: "-10,-8"}), ...extra}});
+  const nodes = {"baby-touch": {}, "babyz-storage": {minuteOffset}};
   for (const id of ["entry-reference-0", "held-reference-0", "held-still-0", "held-moving-0"]) nodes[id] = frame({});
   for (const [prefix, [count, states]] of Object.entries(GROUPS)) {
     if (!reach && prefix.startsWith("reach-")) continue;
@@ -108,13 +109,17 @@ function floorBaby({words = [], size = "41", reach = true, toyAt = "translate(48
     Math: {random: () => draws(words)() / 32768},
   };
   const events = [], {hear: hearLook, looks} = lookList();
-  const doc = {getElementById: id => nodes[id] ?? null, dispatchEvent: hearLook};
-  bindBabyPicking(doc, room, () => {}, clock, () => events.push(["cue"]), detail => events.push(["scuffle", detail]),
-                  goal => events.push(["resume", goal]), (type, detail) => events.push([type, detail]));
+  const doc = {getElementById: id => nodes[id] ?? null, dispatchEvent(event) {
+    hearLook(event);
+    if (event.type === "babyz-baby-frame" && !event.detail.read) events.push(["frame", event.detail]);
+  }};
+  const binding = bindBabyPicking(doc, room, () => {}, clock, () => events.push(["cue"]),
+                                  detail => events.push(["scuffle", detail]), goal => events.push(["resume", goal]),
+                                  (type, detail) => events.push([type, detail]));
   const event = (type, clientX, clientY) => ({type, clientX, clientY, pointerId: 1, isPrimary: true, button: 0,
                                               target: {closest: () => null}});
   const baby = {
-    toy, words, timers, looks,
+    toy, words, timers, looks, nodes, room, binding,
     href: () => attributes.get("href").slice(1),
     press: (x, y) => handlers.pointerdown(event("pointerdown", x, y)),
     // Carried from (500, 300) and let go at (500, 590): the landing's last frame, then the update that draws the goal.
@@ -174,6 +179,99 @@ test("a ball offered in front of the face is reached for, and a fresh baby fumbl
   assert.deepEqual(baby.words, []);
 });
 
+test("a staggered landing keeps the offer check on the same seventh shell frame", () => {
+  // Landing ends on frame 2 or 5. An offer just before frame 7 can start
+  // a reach on frame 21. Missing that sample moves both checks ahead by seven.
+  for (const [minuteOffset, offerAfter, reach] of [[0, 6, 21], [3, 6, 21], [3, 7, 28]]) {
+    const landed = minuteOffset + 2;
+    const baby = floorBaby({minuteOffset, words: [0, 0, ...talk(reach - landed - 1), 300]});
+    const frame = baby.nodes["babyz-storage"].shellFrame;
+    assert.deepEqual(baby.land(), [["landing-1"], ["planner-0"]]);
+    assert.equal(frame(), landed);
+    assert.deepEqual(baby.updates(offerAfter - landed), [["planner-1"], ...sitting(offerAfter - landed - 1)]);
+    assert.equal(frame(), offerAfter);
+    baby.hold();
+    assert.deepEqual(baby.updates(reach - offerAfter - 1), sitting(reach - offerAfter - 1));
+    assert.deepEqual(baby.update(), ["reach-24-3-0"]);
+    assert.equal(frame(), reach);
+    assert.deepEqual(baby.words, []);
+  }
+});
+
+test("the reach arm aims at the moving toy while the torso tracks the cursor, then releases both", () => {
+  const baby = floorBaby({arm: true, words: [0, 0, ...talk(20), 300]});
+  const last = () => baby.kinds("frame").at(-1);
+  baby.land();
+  baby.hold();
+  baby.updates(23);
+  assert.equal(last().armTarget, undefined);
+  // Each 5 percent draw resets an offset, here to +5 and -5. Set roll to 0.
+  baby.words.push(0, 40, 0, 0, 0, 20);
+  baby.update();
+  assert.deepEqual(last().armTarget, {at: [500, 610], yaw: 5, pitch: -5, roll: 0});
+  assert.deepEqual(last().torsoTarget, [500, 590]);
+  baby.toy.transform = "translate(492 592)";
+  // Only yaw makes its 20 percent draw, adding 2 to the previous offset.
+  baby.words.push(20, 16, 16, 20, 80, 80);
+  baby.update();
+  assert.deepEqual(last().armTarget, {at: [510, 610], yaw: 7, pitch: -5, roll: 0});
+  assert.deepEqual(last().torsoTarget, [500, 590]);
+  baby.letGo();
+  baby.words.push(0, 0);
+  baby.update();
+  assert.equal(last().armTarget, undefined);
+  assert.equal(last().torsoTarget, undefined);
+  assert.deepEqual(baby.words, []);
+});
+
+test("a reach flexes the right hand on its own layer while a voice plays", () => {
+  const baby = floorBaby({arm: true, words: [0, 0, ...talk(20), 300]});
+  // Start a voice as the baby changes to state 30. The hand's first frame is its reference.
+  baby.nodes["events-reach-3-30-"] = {children: [{dataset: {at: "0", layeredAction: "109", count: "1"}}]};
+  baby.nodes["layered-109"] = {dataset: {frames: "5", poses: "30:31,32,33,34,35", voice: ""}, children: []};
+  baby.nodes["layered-277"] = {dataset: {frames: "4", poses: "10:10,11,12,13"}, children: []};
+  baby.land();
+  baby.hold();
+  baby.updates(23);
+  assert.equal(baby.room.dataset.layers, "30:32");
+  // Keep all arm angles. A draw of 25 misses, 24 starts the flex. No more draws while it plays.
+  const steady = [80, 80, 80, 80, 80];
+  baby.words.push(...steady, 100, ...steady, 96, ...steady);
+  baby.update();
+  assert.equal(baby.room.dataset.layers, "30:33");
+  baby.update();
+  assert.equal(baby.room.dataset.layers, "30:34");
+  baby.update();
+  assert.equal(baby.room.dataset.layers, "30:35 10:11");
+  assert.deepEqual(baby.words, []);
+  // Returning to Babble ends the reach and the voice has finished. The hand still plays to its end.
+  baby.letGo();
+  baby.words.push(0, 0, ...talk(2));
+  baby.update();
+  assert.equal(baby.room.dataset.layers, "10:12");
+  baby.update();
+  assert.equal(baby.room.dataset.layers, "10:13");
+  baby.update();
+  assert.equal(baby.room.dataset.layers, "");
+  assert.deepEqual(baby.words, []);
+});
+
+test("a pickup keeps the hand flex but a room change clears it", () => {
+  const steady = Array(5).fill(80);
+  const baby = floorBaby({arm: true, words: [0, 0, ...talk(20), 300, ...steady, 0, ...steady]});
+  baby.nodes["layered-277"] = {dataset: {frames: "4", poses: "10:10,11,12,13"}, children: []};
+  baby.land();
+  baby.hold();
+  baby.updates(25);
+  assert.equal(baby.room.dataset.layers, "10:11");
+  baby.letGo();
+  baby.press(500, 590);
+  assert.equal(baby.room.dataset.held, "true");
+  assert.equal(baby.room.dataset.layers, "10:11");
+  baby.binding.stop();
+  assert.equal(baby.room.dataset.layers, "");
+});
+
 test("an offer the test leaves as it is is tested again 7 updates later", () => {
   // Word 296 draws 74, below 75, so update 21 leaves the offer, and Babble's draw follows. Word 300 then starts the
   // reach before Babble draws in update 28.
@@ -209,8 +307,8 @@ test("a treat in the hand is not offered to a baby on the floor", () => {
   assert.deepEqual([baby.words, baby.kinds("toy-fumble")], [[], []]);
 });
 
-test("a toy of size 100 passes the test but starts no reach", () => {
-  // Update 21 clears the offer for goal 23, which the page does not play. Update 28 takes the toy as the offered sprite
+test("a toy of size 100 clears the offer without a reach on a page without swat poses", () => {
+  // Update 21 clears the offer for goal 23. This page lacks the swat. Update 28 takes the toy as the offered sprite
   // again, and update 42 tests it, before Babble's vocalization and, in the third second, its look.
   const baby = floorBaby({words: [0, 0, ...talk(20), 300, ...talk(21), 300, TALK, TALK], size: "100"});
   baby.land();
@@ -277,7 +375,8 @@ test("a reach that never touches the ball ends after more than 10 seconds of 14 
   baby.updates(20);
   assert.deepEqual(baby.update(), ["reach-24-3-0"]);
   // The 112th update after the one the plan started in is in its eighth second. Plan 29 then draws once for a cry, and
-  // for a toy without a word concept it draws percentChance(50), word 0, and rand2(2, 4), word 0, for an emotion.
+  // the Star Ball's comfort draw fails and the next word 0 passes the 20 percent test for concept 88.
+  // This fixture has no voice to start the cry.
   baby.updates(111);
   assert.equal(baby.words.length, 8);
   baby.update();
@@ -288,6 +387,25 @@ test("a reach that never touches the ball ends after more than 10 seconds of 14 
   // Update 175 is the 154th, 11 seconds.
   assert.deepEqual(baby.updates(5), [["reach-2"], ["reach-30-3-0"], ["planner-0"], ["planner-1"], ["crib-sit-0"]]);
   assert.deepEqual(baby.words, []);
+});
+
+test("the wait for an offered ball uses that copy's comfort rating", () => {
+  for (const comfort of [0, 100]) {
+    const baby = floorBaby({words: [0, 0, ...talk(20), 300, 396, 100, 0, 0], toyAt: "translate(482 622)"});
+    const values = Array(39).fill(-1);
+    values[0] = 6;
+    values[2] = 2;
+    values[29] = comfort;
+    baby.toy.dataset.toyAdjectives = values.join();
+    baby.land();
+    baby.hold();
+    baby.updates(21 + 111);
+    assert.equal(baby.words.length, 4);
+    // In the eighth second 99 passes only at Comforting 100. The cry draw of 25 then passes
+    // at 50 percent. At 20 percent it fails and the baby draws the duration of its upset instead.
+    baby.update();
+    assert.equal(baby.words.length, comfort ? 2 : 0);
+  }
 });
 
 test("an idle baby reaches from state 3, and the idle goal after the fumble sits it back in state 3", () => {
@@ -349,8 +467,31 @@ function heldBall() {
   };
   // The page's babyz-toy-fumble event, which bindBabyPicking's fumble dispatches on the document.
   const fumble = id => listeners["babyz-toy-fumble"]({detail: {toy: id}});
-  return {ball, scene, sounds, advance, fumble};
+  const hold = (id, offered) => listeners["babyz-toy-baby-hold"]({detail: {toy: id, offered}});
+  const drop = id => listeners["babyz-toy-baby-drop"]({detail: {toy: id}});
+  return {ball, scene, sounds, advance, fumble, hold, drop};
 }
+
+test("a successful offer releases the pointer and the ball falls only after the baby lets go", () => {
+  const {ball, scene, sounds, advance, hold, drop} = heldBall();
+  const hand = {pointerId: 1, isPrimary: true, pointerType: "touch", button: 0, timeStamp: 1,
+                clientX: 178, clientY: 110};
+  ball.pointerdown(hand);
+  hold("intercom", true);
+  hold(ball.id, false);
+  assert.equal(scene.dataset.heldToy, ball.id);
+  hold(ball.id, true);
+  assert.equal(scene.dataset.heldToy, undefined);
+  assert.equal(ball["aria-pressed"], "false");
+  ball.pointermove({...hand, clientY: 200});
+  ball.pointerup({...hand, clientY: 200});
+  advance();
+  assert.equal(ball.transform, "translate(50 20)");
+  assert.deepEqual(sounds, ["babyz-star-ball-pickup"]);
+  drop(ball.id);
+  advance();
+  assert.equal(ball.transform, "translate(50 28)");
+});
 
 test("a fumbled ball leaves the hand where the hand held it and falls from there", () => {
   const {ball, scene, sounds, advance, fumble} = heldBall();

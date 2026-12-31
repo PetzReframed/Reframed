@@ -1,0 +1,72 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Purple and Pink Tuque.clo",
+  "origin": "installation",
+  "size": 111107,
+  "sha256": "da8a2bf5542d0e3f7768604b5c49b10ff9c4f94803e3bad6bdda5f620c0b1f45",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 20480,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 53248,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 57344,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 19752
+    },
+    "sha256": {
+      "pe/headers.bin": "fbbbb714da64cce635e8a66ca966389e53429309dc54ebfad925cba8c2800941",
+      "pe/.text.bin": "9dccaa73c9cbbe673d942442dad1f91ab92543c6ef0c878721eade6c1d2123c7",
+      "pe/.rdata.bin": "70facf6a71d51d98e2a1ac581c84c675c941abf3182101b8abe90df30274b454",
+      "pe/.data.bin": "ca4f2d46721f020568a14ff68b3c98b63d03dff91de85d48e19122d53a2b15e4",
+      "pe/.reloc.bin": "a8c572d2bc463af8e3a42fd1ad77f2ac1f75ff4914605c860b1750f204da3e42",
+      "pe/debug.bin": "bdbd96ed1c8e459d55b571751c95b49da735bc386388cc3616be661352317876"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Black Sunglasses/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Angel Headband/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATKNIT_PURPPINK", "language": 1033, "codepage": 0, "rva": 33648, "size": 10534, "sha256": "7fe9e184362f42a28eaae3928d69d7eee14e6ffd4b9678087477b67266aa0479", "kind": "lnz", "file": "lnz/CLOT_HATKNIT_PURPPINK.clz"},
+    {"type": "FLH", "name": "CLOT_HATKNIT_PURPPINK_AWAY", "language": 1033, "codepage": 0, "rva": 44184, "size": 212, "sha256": "f6827cbf3992bc56cfdfe64591b86bc9448634aec9d8ee09c9413ef2ba49d662", "kind": "filmstrips", "file": "filmstrips/CLOT_HATKNIT_PURPPINK_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_HATKNIT_PURPPINK_AWAY", "language": 1033, "codepage": 0, "rva": 44400, "size": 7744, "sha256": "fd1de971e5e51e9bc942c9cbc0228f5a67e96beacb9a2b4a4d9c9facdd261009", "kind": "filmstrips", "file": "filmstrips/CLOT_HATKNIT_PURPPINK_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_HATKNIT_PURPPINK_AWAY.flh", "palette": "game"}, "picture": {"sha256": "e7d8650d73c9e43a8dcd2ce1b0f66f244eab8f56e6ecf399cdbf041bc23a7fb9", "size": 8822, "width": 44, "height": 176, "bits": 8, "head": "424d762200000000000036040000280000002c000000b00000000100080000000000401e000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATKNIT_PURPPINK", "language": 1033, "codepage": 0, "rva": 52144, "size": 63, "sha256": "eea103b58c45f5c6055cd75b02fbf023398d8176f03ba5b03d02a3a4e2a79957", "kind": "text", "file": "text/BEVENT_CLOT_HATKNIT_PURPPINK.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATKNIT_PURPPINK", "language": 1033, "codepage": 0, "rva": 52208, "size": 70, "sha256": "7b9393e1f1ac3c856cc27bad6bed001e5e988a74c283a45ad4fa8b35b4362777", "kind": "text", "file": "text/SOUNDS_CLOT_HATKNIT_PURPPINK.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 52280, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 52360, "size": 158, "sha256": "ce55aca9f680d435c1e01627e2889d42c798474424f18a4a9ac5c29e58b97dfd", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33568, "size": 76, "sha256": "32c20cfe2bce6fe8d8d10b84956df3afce568967bb41f9f5b83a703cadec2506", "kind": "load info", "file": "load info.json"}
+  ]
+}

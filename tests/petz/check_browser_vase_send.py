@@ -1,7 +1,7 @@
 """Send a Marble Vase with flowers to another room (port addition), with real input.
 
 Production page, empty roster, isolated browser storage; nothing saved is used.
-The check makes what it needs itself: Cheat Options "Unlock supported toys"
+The check makes what it needs itself: Toy Case "Unlock supported toys"
 supplies the Case rows, the Editor saves a custom playscene, and in the Family
 Room a Marble Vase and the Flowers toy's potted flower come out of the Case and
 the flower is released over the Vase mouth.
@@ -44,7 +44,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.native_application_context import native,application_worker
-from tests.petz.check_browser_native_options import start,menu
+from tests.petz.check_browser_native_options import start,open_toy_case,unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA,SNAPSHOT,BUTTON,travel,press,arrive
 from tests.petz.check_browser_native_marble_vase_flowers import STATE,CASE_STATE,CASE_ROW,NAV,centre
 from tests.petz.native_manual_close import request_close
@@ -130,9 +130,9 @@ def desktop(browser,origin,runtime,out,config):
   def go(destination):
    current=native(page,AREA)
    if current==destination:return None
-   return travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,destination)
+   return travel(page,poll,tick,'global66ab54', 0x3ca4,destination)
   def go_custom(name):
-   current=native(page,AREA);press(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4)
+   current=native(page,AREA);press(page,poll,tick,'global66ab54', 0x3ca4)
    poll("()=>document.querySelector('[data-native-track-popup=true]')!==null");page.locator('[data-native-track-popup="true"] [data-native-submenu="Custom Scenes"]').click()
    poll("()=>document.querySelector('[data-native-submenu-panel=true]')!==null");page.locator(f'[data-native-submenu-panel] [role=menuitem]:text-is("{name}")').click()
    poll("()=>document.querySelector('[data-native-track-popup=true]')===null");arrive(page,poll,tick,name)
@@ -168,9 +168,9 @@ def desktop(browser,origin,runtime,out,config):
    return down
 
   # What the check needs: Case rows and a custom playscene.
-  menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
+  panel=open_toy_case(page)
   busy="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
-  poll(busy);panel.get_by_role('tab',name='Toys',exact=True).click();panel.get_by_role('button',name='Unlock Supported Toys',exact=True).click();poll(busy)
+  poll(busy);unlock_supported_toys(panel);poll(busy)
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
   if config=='default':
    def dialog(n):
@@ -249,7 +249,7 @@ def phone(browser,origin,runtime,out,profile):
   def tap(locator):
    locator.wait_for(state='visible');locator.scroll_into_view_if_needed();page.wait_for_timeout(80);r=locator.bounding_box();assert r;tap_point(r['x']+r['width']/2,r['y']+r['height']/2)
   def go(name):
-   area=native(page,AREA);point=native(page,BUTTON,['global66aacc'if area=='Adoption Center'else'global66ab54',0x3c90 if area=='Adoption Center'else 0x3ca4,None]);tap_point(point['x'],point['y']);p=page.locator('[data-native-track-popup=true]');p.wait_for(state='visible');tap(p.get_by_role('menuitem',name=name,exact=True));until=time.monotonic()+120
+   area=native(page,AREA);point=native(page,BUTTON,['global66ab54', 0x3ca4,None]);tap_point(point['x'],point['y']);p=page.locator('[data-native-track-popup=true]');p.wait_for(state='visible');tap(p.get_by_role('menuitem',name=name,exact=True));until=time.monotonic()+120
    while native(page,AREA)!=name:
     assert time.monotonic()<until;page.wait_for_timeout(100)
    wait(25)

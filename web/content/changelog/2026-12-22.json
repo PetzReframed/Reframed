@@ -1,0 +1,112 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "The Adoption Center’s house button now opens Petz Looking for a Home directly. Choose Rehome one of my Petz... in the same window to return a pet from your own household."
+    },
+    {
+      "type": "fix",
+      "message": "File Manager now loads more custom Petz 4 toyz, including toys with high IDs and shorter animations. Custom bags, treat boxes and sprays can keep their own pictures for the items they produce. If you import a Despawn Phaser or Pet Despawn Phaser, you can send Petz back to the Case. An imported Sleep Ray can put them to sleep."
+    },
+    {
+      "type": "fix",
+      "message": "File Manager now accepts custom Petz 4 bows that previously failed with “Invalid item geometry row.”"
+    },
+    {
+      "type": "fix",
+      "message": "Long or back-to-back animations on imported toyz no longer stop the game at 256 frames. More Petz 4 and 5 treat boxes and sprays can be imported with their own IDs."
+    },
+    {
+      "type": "add",
+      "message": "Open Petz Player under Tools to let visitors play with your pet on your website. Choose a cat or dog from Reframed, Petz 4 or Petz 5, then copy the HTML or download the player for offline play."
+    },
+    {
+      "type": "add",
+      "message": "Petz Player now has Hex options. Choose a breed file, BMP palette and coat textures, turn on textured irises or make color 253 transparent. The preview lists missing files."
+    },
+    {
+      "type": "tweak",
+      "message": "Petz Player pets follow your hand and take breaks after playing. Rub your pet to stroke it. Hold still for half a second or right-drag to pick it up, then let go to set it down."
+    },
+    {
+      "type": "tweak",
+      "message": "Petz Player now draws your pet live with Reframed. Pets step into turns, walk at any angle and swing from the hand at their scruff. Generate a fresh block or file to update your player. Visitors can copy the visual data, but the HTML leaves out your original files and family history."
+    },
+    {
+      "type": "fix",
+      "message": "Petz Player draws the preview and exported pet more smoothly in Edge. The X in the title bar is now centered."
+    },
+    {
+      "type": "tweak",
+      "message": "In Petz Player, pets follow your hand more smoothly, blink gradually and sometimes glance around with just their eyes."
+    },
+    {
+      "type": "add",
+      "message": "Choose which Toyz appear in your Petz Player pen. Toss a ball, watch your pet chase it or hold the milk bottle by its mouth. Dogs can fetch the star ball and cats can finish a drink on their own."
+    },
+    {
+      "type": "fix",
+      "message": "Toyz in Petz Player use the game's rolling animations, yarn strand and milk bottle. The preview and new exports are silent. Throws settle sooner, the star ball bounces and yarn slows to a stop. Generate a new block or file to update an existing player."
+    },
+    {
+      "type": "tweak",
+      "message": "Petz Player uses the game’s animated hand when you call, stroke, scratch, pick up or release a pet and when you grab and release a toy. Petting no longer shows a floating heart."
+    },
+    {
+      "type": "add",
+      "message": "In Petz Player, choose whether visitors can stroke your pet or pick it up. Both options are on by default."
+    },
+    {
+      "type": "add",
+      "message": "Petz Player now offers 200 px and 300 px sizes for smaller spaces. The live preview shrinks to show the size you choose."
+    },
+    {
+      "type": "add",
+      "message": "Choose from nine Toyz in Petz Player. Add a bone, tennis ball, soccer ball, flying disk, red feather or wool chew doll. Toys keep their momentum in the air and slow down on landing. Flick the disk past the edge and catch it as it flies back."
+    },
+    {
+      "type": "tweak",
+      "message": "Look for the star ball in the Petz Player title bar. When you choose a pet, tips for the controls and Toyz you’ve selected appear below the preview."
+    },
+    {
+      "type": "tweak",
+      "message": "The game chooser now has the same Windows XP look as Petz Player. Use the green Play in browser buttons to start a game or choose a download below."
+    },
+    {
+      "type": "add",
+      "message": "Give Petz Player a caption, a thin border or a frame from Windows 3.1, 95, 98, XP, Vista or 7. Pick a Playpen wallpaper or have it change each day. You can also choose a solid color or let your website show through."
+    },
+    {
+      "type": "add",
+      "message": "Add a name and credit to your pet’s pen in Petz Player. Pick a size and color for each line, then choose the font, outline and position under Text options."
+    },
+    {
+      "type": "tweak",
+      "message": "Moving the pointer over the pen in Petz Player no longer brings up a tooltip with the controls."
+    },
+    {
+      "type": "fix",
+      "message": "The 2 px and 3 px outlines on names and credits in Petz Player no longer form spikes on pointed letters."
+    },
+    {
+      "type": "add",
+      "message": "The website button opens Petz Player so visitors can make their own player. Under Appearance, you can link to the Reframed homepage or your own site instead. You can also hide the website button, Pause or both."
+    },
+    {
+      "type": "fix",
+      "message": "New Petz Player exports keep the pet’s build, painted markings and shading. Turning the head no longer shifts the face or resets the coat pattern."
+    },
+    {
+      "type": "fix",
+      "message": "Fixed a Clothes Closet crash and missing garment parts caused by extra blank lines in custom clothing. Embedded patterns also work when the file spells out the default texture size."
+    },
+    {
+      "type": "fix",
+      "message": "A visiting pet can no longer be sent home by a late server reply while you adopt it. The adoption sound waits for the first save. If saving fails, keep the pet reference and contact the server operator. Server operators can set how long private recovery copies are kept."
+    },
+    {
+      "type": "fix",
+      "message": "Coat patterns no longer appear upside down on Petz in the room. Petz keep their build when they grow or change clothes. Editor previews and new Rehome pictures now show the pet’s build, paint, shading and changing coat as it grows. Markings stay in place when a pet holds a pose. Previewing a turn offscreen no longer makes coat patterns jump. Custom parts keep their positions and connecting lines draw in the right order. An oversized textured line no longer stops the whole picture from loading."
+    }
+  ]
+}

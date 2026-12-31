@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {allocateNativeAutomaticBytes, createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {drainTrialScene, removeTrialToy} from '../../web/petz/browser-asset-trial-cleanup.js';
 import {createBrowserOptionPlatform} from '../../web/petz/browser-option-platform.js';
 import {createNativeAdoptionStarterToyInitialization} from '../../web/petz/native-adoption-starter-toy-initialization.js';
 import {createNativeAlpoDrawPoint} from '../../web/petz/native-alpo-draw-point.js';
@@ -130,6 +131,7 @@ function garden({withSeedBox = false, restored = false} = {}) {
   };
   world.castNativeHost = createNativeSharedWorldRouting(world, heap).hostServices.castNativeHost;
   const allocate = world.allocateNativePetConstruction, libraries = createNativeResourceLibrary(world);
+  world.deleteRawMemoryLibrary = libraries.deleteLibrary;
   const scalar = createNativeApplicationScalarOptions(world);
   createNativeOberonConstruction(world).construct(manager);
   bindNativeOberonGlobals(world, manager);
@@ -194,7 +196,7 @@ function garden({withSeedBox = false, restored = false} = {}) {
     for (const slot of [0, 4, 8]) updateChildren(area, slot);
     if (world.global66a098.fieldc !== null) links.assign(world.global66a098, null);
   }
-  return {heap, world, area, cursor, can, seed, box, contents, step, registry,
+  return {heap, world, area, crib, cursor, can, seed, box, contents, step, registry,
     assertGroup(actor, name) {
       const film = actor.execution.field3c24, index = frames.find(film, name);
       assert.notEqual(index & 0xffff, 0xffff, name);
@@ -237,6 +239,36 @@ test('authored Back Yard Daisy Seeds box refills when its seed is dragged onto t
   assert.equal(box.execution.field3b64, area);
   assert.deepEqual(bounds(box), [276, 214, 324, 246]);
   assert.deepEqual(heap.stackDiagnostics(), {frames: 0, bytes: 0});
+});
+
+test('ending a toy-only Test Pen trial releases the packet and its seed before returning', async () => {
+  for (const plant of [false, true]) {
+    const {world, heap, area, crib, can, box, cursor, contents, step} = garden({withSeedBox: true});
+    const queue = {field0: null, field4: 0, field8: 0};
+    Object.assign(world, {
+      retiringDormantRoom: true,
+      removeNativeSceneActorGraphics() {},
+      saveNativeAlpoHost4c18d0() {},
+      getNativeResourceLibraryModuleQueue: () => queue,
+      freeLibrary() {},
+    });
+    // Leave a normal toy outside the pen. The trial must not collect it.
+    const manager = world.global66a810;
+    createNativeSceneMembership(world).moveToArea(manager, can, crib, -1);
+    const context = {world, heap, drive(task) { assert.ok(task.next().done); }};
+    if (plant) {
+      step([300, 224], false);
+      step([300, 224], true);
+      step(lawn, true);
+      step(lawn, false);
+    }
+    const pending = removeTrialToy(context, box);
+    await drainTrialScene(context, area, pending);
+    assert.deepEqual(contents(area), [cursor]);
+    assert.equal(manager.actorCount, 1);
+    assert.equal(manager.actors[0], can);
+    assert.deepEqual(contents(crib), [can]);
+  }
 });
 
 test('native seed planting follows each Back Yard’s authored region 2',()=>{

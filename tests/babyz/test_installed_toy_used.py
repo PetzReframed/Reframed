@@ -15,6 +15,7 @@ from server.petz.assets import PeFile
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from tools.babyz.nursery_browser import USED_GROUPS, filmstrip_group
 from tools.babyz.nursery_preview import named_frame
+from tools.babyz.room_inventory import catalogue, sound_paths
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 EXE_HASH = "0635926f62be3d7acb9294ff681b71c6f7e9a1d3a5a0b3c288845b564a8e8690"
@@ -29,8 +30,8 @@ EXE_ROUTINES = (
     # type 1 at a speed of 30.0 or more.
     (0x642f7b, 0x6431db, "f08f72d25a406503753ea44fb5178af217b5f9920d9241933484924a29ad74da"),
 )
-# Sprite_Chew::SetUsed, the Rubber Ducky's: with no frame to come it pushes UsedA when the filmstrip names it, at
-# 0x7b1ea4, and plays foley type 5 (slot +0x384).
+# Sprite_Chew::SetUsed is shared by the Rubber Ducky and Stuffed Man. When no frame is left it pushes UsedA
+# (0x7b1ea4) if the strip names it, then plays foley type 5 (slot +0x384) either way.
 CHEW_SET_USED = (0x69749c, "558bec83ec0c894df48b45f48b88b44400008b51188955fc8b45fc8b4dfc8b909000000033c03b91980000000f"
                            "9ec025ff00000085c0744a8b4df48b91b44400008955f868a41e7b008b4df8e8863be1ff0fbfc085c07c186a00"
                            "68a41e7b008b4df8e8703be1ff508b4df8e88b3de1ff6aff6a058b4df48b118b4df4ff92840300008be55dc204"
@@ -54,6 +55,7 @@ RAG_BYTES = "8b016aff6a01ff9084030000c20400"
 # The groups a use shows that the hand does not, with the filmstrip of each toy and the count of their frames.
 FILMS = {"firetruck": ("Firetruck", "TRUK_F1", {"UsedA": 41}), "train": ("Train", "TRAIN_X1", {"UsedA": 10}),
          "plane": ("Plane", "PLANE_X1", {"UsedA": 28}), "beach-ball": ("Beach Ball", "BALL_B2", {"UsedA": 48}),
+         "stuffed-man": ("Stuffed Man", "CHEW_W1", {"UsedA": 16}),
          "dogz-plush": ("Dogz Plush", "CHEW_D1", {"ChewA": 9, "ChewB": 9, "ChewC": 10}),
          "catz-plush": ("Catz Plush", "CHEW_C1", {"ChewA": 9, "ChewB": 9, "ChewC": 10})}
 # The toys of the pages that keep AlpoSprite::SetUsed and whose filmstrip names no UsedA, so a use shows DroppedA.
@@ -77,10 +79,49 @@ class InstalledToyUsedTests(unittest.TestCase):
         self.assertEqual(base, 0x400000)
         for start, end, digest in EXE_ROUTINES:
             self.assertEqual(hashlib.sha256(exe.get_data(start - base, end - start)).hexdigest(), digest, hex(start))
-        for address, expected in (CHEW_SET_USED, BRUS_SET_USED):
+        # Sprite_Chew makes its toys eligible for a basket, the travelling chest and the bathtub.
+        for address, expected in ((0x697446, "c682cc3d000001"), (0x697450, "c680cd3d000001"),
+                                  (0x69746e, "c680d33d000001"), CHEW_SET_USED, BRUS_SET_USED):
             self.assertEqual(exe.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
         for address, text in EXE_STRINGS.items():
             self.assertEqual(exe.get_data(address - base, len(text)), text, hex(address))
+
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltToyUsedTests(unittest.TestCase):
+    def test_stuffed_man_uses_sprite_chew_and_squeaks_only_on_pickup_and_use(self):
+        path = Path(GAME_DIR) / "Resource/Toyz/Stuffed Man.toy"
+        toy = PeFile(path)
+        self.assertEqual(catalogue(toy), [{"name": "Sprite_Chew_W1", "id": 10014, "flags": 3}])
+        listing = next(r for r in toy.resources if (r.kind, r.name) == ("TXT", "SOUNDS_CHEW_W1"))
+        self.assertEqual(sound_paths(toy, listing)[1], ["TSqueeze1.wav", "TSqueeze2.wav"])
+        module = pefile.PE(str(path))
+        imports = {item.address: item.name.decode() for entry in module.DIRECTORY_ENTRY_IMPORT
+                   for item in entry.imports if item.name}
+        self.assertEqual(imports[0x10002240], "??0Sprite_Chew@@QAE@XZ")
+        self.assertEqual(imports[0x10002108], "?SetUsed@Sprite_Chew@@UAEXPAVAlpoSprite@@@Z")
+        self.assertEqual(imports[0x1000206c], "?RunUpdate@ToySprite@@UAEXXZ")
+        self.assertEqual(imports[0x10002028], "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z")
+        self.assertEqual(imports[0x10002480], "rand")
+        # RVAs in Stuffed Man.toy. Keep the base SetUsed and update, with no plush quiet counter.
+        for rva, expected in (
+                (0x1383, "ff1540220010"), (0x138f, "c706a0250010c786503b000068250010"),
+                (0x25a0 + 0x354, "5c180010"), (0x185c, "ff2508210010"),
+                (0x2568 + 8, "72170010"), (0x1772, "ff256c200010"),
+                (0x25a0 + 0x3e8, "20110010"), (0x25a0 + 0x384, "80120010"),
+                # Type 14, flavor 10, size 35–45, friction 28–32, bounce 15–25, Comforting 50.
+                (0x1129, "0f8435010000"), (0x1133, "6a0e6a02ff903c020000"),
+                (0x114d, "6a0a6a078bceff903c020000"), (0x1159, "8b3d80240010"),
+                (0x1161, "ffd7c1f80299b90b000000f7f98bce83c223526a08ff933c020000"),
+                (0x119b, "ffd7c1f80299b905000000f7f98bce83c21c526a0aff933c020000"),
+                (0x122b, "ffd7c1f80299b90b000000f7f98bce83c20f526a1aff933c020000"),
+                (0x1248, "6a326a1d8bceff923c020000"), (0x1255, "c786a83d000001000000"),
+                (0x1264, "c786a83d000001000000"),
+                # Types 0 and 5 select (rand() >> 2) % 2 through PlaySoundIndex at +0x380.
+                # All others pass through to AlpoSprite::PlayFoleySound.
+                (0x1287, "85c0568bf1741a83f80574158b4c242051508bceff1528200010"),
+                (0x12b3, "ff1580240010c1f802250100008079054883c8fe408d54241850528bceff9780030000")):
+            self.assertEqual(module.get_data(rva, len(expected) // 2).hex(), expected, hex(rva))
 
     def test_plush_rag_and_towel_modules(self):
         game = Path(GAME_DIR)

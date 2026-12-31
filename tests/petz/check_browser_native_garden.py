@@ -26,6 +26,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets, ASSET_ROOT
 from server.shared.server import handler_for, PetzHTTPServer
+from tests.petz.check_browser_native_adoption_menu import choose_adoption
 from tests.petz.native_application_context import native
 from tests.petz.check_browser_rehoming import start, pick_a_pet, hold
 from tests.petz.check_browser_native_goto import AREA, BUTTON, SNAPSHOT, travel
@@ -60,7 +61,7 @@ def adopt_cat(page, poll, tick, breed, name, owner):
     adopt the stray. Only the pet picked here is named; every other naming dialog is cancelled."""
     slot, menu = pick_a_pet(page, poll, tick)
     command = next(c for c, label, _ in menu if label == breed)
-    page.locator(f'[data-native-popup="true"] [data-command-id="{command}"]').click()
+    choose_adoption(page, command)
     until = time.monotonic() + 60
     while not (native(page, SLOTS)[slot] or {}).get('out'):
         assert time.monotonic() < until, 'no adoption pet'

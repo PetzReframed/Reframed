@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/White Shirt.clo",
+  "origin": "installation",
+  "size": 169093,
+  "sha256": "bbf3e763a69bdb940ee8f64e028df7f55ad517c5b46d349c9b86af6dc0647041",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 81920,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 114688,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 118784,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 79312
+    },
+    "sha256": {
+      "pe/headers.bin": "fdee5ce7988060afcbc387dc3038814d7a38f688205d44e86031ac69bdb2c5a7",
+      "pe/.text.bin": "e0d61acefb7d29c63983ee80ead92911209cb8d27b0b5d9bc5199c15989c9248",
+      "pe/.rdata.bin": "e1d96bec232659582bc404d1e1de8fb3b416a24e61a58ee4526e0613fd4350e2",
+      "pe/.data.bin": "4a4ed90579b129a1ac95a6904ac6b75d1ee208e68b7c88e4fb138b48a6d58d5b",
+      "pe/.reloc.bin": "8372278bdc59223a106f1ba9e4028a0b0a8f2577e750b764d876299bab73a6ba",
+      "pe/debug.bin": "2f4019306c70b9dde2562dddc1d077d070b830852e2046117d1f9bcea45e9d7a"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Amoeba Onesie/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Amoeba Onesie/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_SHIRTWHITE", "language": 1033, "codepage": 0, "rva": 33696, "size": 874, "sha256": "c6704eaa88609d30fb370dc95a03b1ba46e7ac990862fe5c6be97b0dd3b62a76", "kind": "lnz", "file": "lnz/CLOT_SHIRTWHITE.clz"},
+    {"type": "FLH", "name": "CLOT_SHIRTWHITE", "language": 1033, "codepage": 0, "rva": 34576, "size": 452, "sha256": "ac13c8163b244ff5ede3d83d454e7c8800af272b4756f3f85d0fdb4141baff1e", "kind": "filmstrips", "file": "filmstrips/CLOT_SHIRTWHITE.flh", "note": {"label": "White Shirt"}},
+    {"type": "FLH", "name": "CLOT_SHIRTWHITE_AWAY", "language": 1033, "codepage": 0, "rva": 35032, "size": 52, "sha256": "a2f4eb94d00ab9df4672a5f0fa2370897356f0521c1ae54c806986492f9e80b5", "kind": "filmstrips", "file": "filmstrips/CLOT_SHIRTWHITE_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_SHIRTWHITE", "language": 1033, "codepage": 0, "rva": 35088, "size": 69224, "sha256": "718d5f2d51ac77cea4eeaead3bf4f4c39e14dfbb6c3d1d2b523b47ed7ece3ea3", "kind": "filmstrips", "file": "filmstrips/CLOT_SHIRTWHITE.jxl", "note": {"frames": "filmstrips/CLOT_SHIRTWHITE.flh", "palette": "game", "label": "White Shirt"}, "picture": {"sha256": "3c7b723c3981c17bb163e7cf09b4e6a6b50c3743d8dfad44b2c1b9d03bdefed7", "size": 72942, "width": 104, "height": 691, "bits": 8, "head": "424dee1c010000000000360400002800000068000000b30200000100080000000000b818010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "FLM", "name": "CLOT_SHIRTWHITE_AWAY", "language": 1033, "codepage": 0, "rva": 104312, "size": 7448, "sha256": "ed8dc65cbe86a9c3dd87739fc1ab92b2b0c0a8395a8ec627e4ff3d6e5050ec69", "kind": "filmstrips", "file": "filmstrips/CLOT_SHIRTWHITE_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_SHIRTWHITE_AWAY.flh", "palette": "game"}, "picture": {"sha256": "069c7e2da363714ecc25fc1a1f9779713656d80d5f35b7406d4fc48ae1ed479b", "size": 8526, "width": 76, "height": 98, "bits": 8, "head": "424d4e2100000000000036040000280000004c000000620000000100080000000000181d000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SHIRTWHITE", "language": 1033, "codepage": 0, "rva": 111760, "size": 50, "sha256": "4bdbed831cf79434a57d09d325408d99186ef78900548ac2393f29e5ff9a273a", "kind": "text", "file": "text/BEVENT_CLOT_SHIRTWHITE.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SHIRTWHITE", "language": 1033, "codepage": 0, "rva": 111816, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_SHIRTWHITE.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 111888, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 111968, "size": 106, "sha256": "5eaf4f59038b5791b9e901a5ef85a6493dccb35d99a11332ab543c357cbc560d", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33616, "size": 76, "sha256": "47c90003cd344c7ddb602916bebf47f49d70b419fd47ea5503d467749e6085d3", "kind": "load info", "file": "load info.json"}
+  ]
+}

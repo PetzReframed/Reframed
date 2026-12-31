@@ -10,7 +10,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.native_application_context import native,application_worker
-from tests.petz.check_browser_native_options import start,menu,open_general,close_general,control,DIALOG,unlock_supported_toys
+from tests.petz.check_browser_native_options import start,open_toy_case,open_general,close_general,control,DIALOG,unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA,BUTTON,travel,SNAPSHOT
 from tests.petz.check_browser_native_cleanup import CASE
 from tests.petz.check_browser_native_held_toy_position import STATE as VIEW
@@ -62,7 +62,7 @@ def run(browser,origin,runtime,out):
    t=native(page,VIEW)['transform'];page.mouse.move(t['left']+x*t['sx'],t['top']+y*t['sy'],steps=8);wait(2)
   def family():
    current=native(page,AREA)
-   if current!='Family Room':travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,'Family Room')
+   if current!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
    wait(25);assert state()['area']=='Family Room' and state()['roster']==0
    assert ('worker' if application_worker(page) else 'main')==runtime
   def light(name,s=None):
@@ -107,7 +107,7 @@ def run(browser,origin,runtime,out):
    page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}");family()
    s=state();assert canonical_rows([{k:r[k] for k in FIELDS} for r in s['toys']])==canonical_rows(expected),(label,s,expected);save('reloaded',label=label,state=s);return s
   family();day(False)
-  menu(page,'^Cheat Options');panel=page.locator('[data-browser-options=cheat]');panel.wait_for(state='visible');poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");unlock_supported_toys(panel);poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");assert not panel.locator('[role=alert]').inner_text();panel.get_by_role('button',name='Close window',exact=True).click()
+  panel=open_toy_case(page);poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");unlock_supported_toys(panel);poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");assert not panel.locator('[role=alert]').inner_text();panel.get_by_role('button',name='Close window',exact=True).click()
   for name,point in [('Cat Night Light',(450,500)),('Paw Night Light',(650,500))]:
    prefix='cat' if name.startswith('Cat') else 'paw';acquire(name);off(name,point);checkpoint(prefix+'-initial-off')
    def protected():

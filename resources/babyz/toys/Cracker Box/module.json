@@ -1,0 +1,88 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Cracker Box.toy",
+  "origin": "installation",
+  "size": 288825,
+  "sha256": "f22d9414b3b4a80569ba10c1bf02c8b6f022456960400ad2b467c91b42adedc4",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 12288,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 16384,
+        "size": 24576,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 40960,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 45056,
+        "size": 176128,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 221184,
+        "size": 8192,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 229376,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 45056,
+      "size": 173048
+    },
+    "sha256": {
+      "pe/headers.bin": "496236044f26e800be13c18c9a91bf383e30d7a7a31620f20d9d76a2e32afbf4",
+      "pe/.text.bin": "5e4b6a63af21e8a8a18897c06014904a564626fec160a20df15dd4dd70c79cce",
+      "pe/.rdata.bin": "eeec8c3f7074722bd1346be996bafe57b527b27ca1c4b93e6ceac0016b31d51d",
+      "pe/.data.bin": "a9f4e413db7f349ac055661f385e16b42a6f4063c52db86d7560c935dde16eb0",
+      "pe/.reloc.bin": "3a53b9dcf4fcf8241ab83a9daefdcffa633b5773dbeb85f54e0315cbecc1d60e",
+      "pe/debug.bin": "da22c8a3107b8d32c4a039c27694b3f395ee98011fef77bc291f2fd878503944"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "CRACKER_BOX_X1", "language": 1033, "codepage": 0, "rva": 47568, "size": 692, "sha256": "65f2b0a0a0e15b1472115feb6f3b21b9c6c3c77b663e1b2f3e3ab5b68ee6e022", "kind": "filmstrips", "file": "filmstrips/CRACKER_BOX_X1.flh", "note": {"label": "Cracker Box"}},
+    {"type": "FLH", "name": "CRACKER_BOX_X1_AWAY", "language": 1033, "codepage": 0, "rva": 48264, "size": 92, "sha256": "0675e7ade3e3af1e33c28f2072d97948ed48354609b6872dd99621bd4b2a8283", "kind": "filmstrips", "file": "filmstrips/CRACKER_BOX_X1_AWAY.flh"},
+    {"type": "FLH", "name": "CRACKER_X1", "language": 1033, "codepage": 0, "rva": 48360, "size": 532, "sha256": "4a87e53ee9c0e588cbc3eba5b404b88720cd05d7e275b7b69598c811049c912b", "kind": "filmstrips", "file": "filmstrips/CRACKER_X1.flh", "note": {"label": "Elephant Cracker"}},
+    {"type": "FLH", "name": "CRACKER_X2", "language": 1033, "codepage": 0, "rva": 48896, "size": 532, "sha256": "190ae2769ffb83d2d2a26f051cd26a387ba6abde3804de4bbb8c2d3e931eb4c2", "kind": "filmstrips", "file": "filmstrips/CRACKER_X2.flh", "note": {"label": "Rhino Cracker"}},
+    {"type": "FLH", "name": "CRACKER_X3", "language": 1033, "codepage": 0, "rva": 49432, "size": 532, "sha256": "5bcc5697c373bc4196fb7a8c081942380d76c1a79b24f8128461da9f3e78480b", "kind": "filmstrips", "file": "filmstrips/CRACKER_X3.flh", "note": {"label": "Tiger Cracker"}},
+    {"type": "FLH", "name": "CRACKER_X4", "language": 1033, "codepage": 0, "rva": 49968, "size": 532, "sha256": "e8a3b4690260d3f5a97bbb85f44e52a0915bb5f22cf1ebcd5cf0cf8109378c29", "kind": "filmstrips", "file": "filmstrips/CRACKER_X4.flh", "note": {"label": "Zebra Cracker"}},
+    {"type": "FLM", "name": "CRACKER_BOX_X1", "language": 1033, "codepage": 0, "rva": 50504, "size": 99596, "sha256": "9882011654915abce3ce8e9c01f4e2237c87a99862f52c5635a3a4fbac2303ee", "kind": "filmstrips", "file": "filmstrips/CRACKER_BOX_X1.jxl", "note": {"frames": "filmstrips/CRACKER_BOX_X1.flh", "palette": "game", "label": "Cracker Box"}, "picture": {"sha256": "0cc55668519ea5c774cd5925179a9091ec659e9de63756b5695c2f37dc1ec4d9", "size": 110134, "width": 96, "height": 1136, "bits": 8, "head": "424d36ae01000000000036040000280000006000000070040000010008000000000000aa010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "FLM", "name": "CRACKER_BOX_X1_AWAY", "language": 1033, "codepage": 0, "rva": 150104, "size": 5644, "sha256": "f33c05de353a7258a2216c522570a14560b9a95ea291d14fa3a2c280d655fb20", "kind": "filmstrips", "file": "filmstrips/CRACKER_BOX_X1_AWAY.jxl", "note": {"frames": "filmstrips/CRACKER_BOX_X1_AWAY.flh", "palette": "game"}, "picture": {"sha256": "c3c87dbf796622af66d751ae6e456beb97871fbf22d2998c13fef37134985fc7", "size": 6722, "width": 68, "height": 83, "bits": 8, "head": "424d421a0000000000003604000028000000440000005300000001000800000000000c16000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "CRACKER_X1", "language": 1033, "codepage": 0, "rva": 155752, "size": 7372, "sha256": "06cc9ed954261fbd5644c9eb83f09819c1d616d3c5a450e35607dff2f98dd98e", "kind": "filmstrips", "file": "filmstrips/CRACKER_X1.jxl", "note": {"frames": "filmstrips/CRACKER_X1.flh", "palette": "game", "label": "Elephant Cracker"}, "picture": {"sha256": "075ad833da11758453b8f61f0d03f620a53a8bafe767919b5ab130bfc7e4893b", "size": 9238, "width": 32, "height": 255, "bits": 8, "head": "424d1624000000000000360400002800000020000000ff0000000100080000000000e01f000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "CRACKER_X2", "language": 1033, "codepage": 0, "rva": 163128, "size": 6396, "sha256": "6d1f871e8c80a8c9ff045879ab1cd0423b5e9aef6efc704132d74c2adfe71dec", "kind": "filmstrips", "file": "filmstrips/CRACKER_X2.jxl", "note": {"frames": "filmstrips/CRACKER_X2.flh", "palette": "game", "label": "Rhino Cracker"}, "picture": {"sha256": "81d0924195439164c8263bbca816a9c55ecbf265923e960b01058931042b37f9", "size": 7994, "width": 28, "height": 247, "bits": 8, "head": "424d3a1f00000000000036040000280000001c000000f70000000100080000000000041b000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "CRACKER_X3", "language": 1033, "codepage": 0, "rva": 169528, "size": 8564, "sha256": "e62ee0c4c1363c5e767f9df4451af3c3dff9b37b2ee50c7c41b2b98f9aab9840", "kind": "filmstrips", "file": "filmstrips/CRACKER_X3.jxl", "note": {"frames": "filmstrips/CRACKER_X3.flh", "palette": "game", "label": "Tiger Cracker"}, "picture": {"sha256": "3c480eb6a0e9b6ea73b9ee8a8b48de83d14bc9962fa1a48243663f3f774b5465", "size": 10618, "width": 36, "height": 265, "bits": 8, "head": "424d7a290000000000003604000028000000240000000901000001000800000000004425000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "CRACKER_X4", "language": 1033, "codepage": 0, "rva": 178096, "size": 8592, "sha256": "cb95754e95c05c4de79cfe03a9f460819caab6707367b5e0eea036dc46685df2", "kind": "filmstrips", "file": "filmstrips/CRACKER_X4.jxl", "note": {"frames": "filmstrips/CRACKER_X4.flh", "palette": "game", "label": "Zebra Cracker"}, "picture": {"sha256": "64c08e8a91f6678639b1c1c04c12514daf7739b1f00ed64f160fe443e38b0581", "size": 11062, "width": 32, "height": 312, "bits": 8, "head": "424d362b0000000000003604000028000000200000003801000001000800000000000027000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "TXT", "name": "BEVENT_CRACKER_BOX_X1", "language": 1033, "codepage": 0, "rva": 186688, "size": 91, "sha256": "c598909c9b4e795adc2094d7c827e76b13064201d4530eeef08c666ccba8a846", "kind": "text", "file": "text/BEVENT_CRACKER_BOX_X1.txt"},
+    {"type": "TXT", "name": "BEVENT_CRACKER_X1", "language": 1033, "codepage": 0, "rva": 186784, "size": 84, "sha256": "037f8e064bbfc2012d683a68036baf27c4088f29b5341ed3d02dbf3184b88e5e", "kind": "text", "file": "text/BEVENT_CRACKER_X1.txt"},
+    {"type": "TXT", "name": "BEVENT_CRACKER_X2", "language": 1033, "codepage": 0, "rva": 186872, "size": 81, "sha256": "945bca38633b49a7f9424ace7079fc796ce96b23169d2448912fda43eabb6f90", "kind": "text", "file": "text/BEVENT_CRACKER_X2.txt"},
+    {"type": "TXT", "name": "BEVENT_CRACKER_X3", "language": 1033, "codepage": 0, "rva": 186960, "size": 81, "sha256": "c459e9e731539625c61b505b3c62e2fcff170d6296220d9fac8434dbef63fe29", "kind": "text", "file": "text/BEVENT_CRACKER_X3.txt"},
+    {"type": "TXT", "name": "BEVENT_CRACKER_X4", "language": 1033, "codepage": 0, "rva": 187048, "size": 81, "sha256": "e481a32a5fe99523e706cd742317a86c1b4e983f37f82f0288fd3978c90bc536", "kind": "text", "file": "text/BEVENT_CRACKER_X4.txt"},
+    {"type": "TXT", "name": "SOUNDS_CRACKER_BOX_X1", "language": 1033, "codepage": 0, "rva": 187136, "size": 165, "sha256": "c6474035773acfebd2d2cefb6b33bdc6fc36bba54be139b0f7a7441816c74d88", "kind": "text", "file": "text/SOUNDS_CRACKER_BOX_X1.txt"},
+    {"type": "TXT", "name": "VOICEREC_CRACKER_BOX_X1", "language": 1033, "codepage": 0, "rva": 187304, "size": 984, "sha256": "75f74c8c94aa92a9d2a9b86af501b9170bc00ee560a0330497cd2db0634e3b10", "kind": "text", "file": "text/VOICEREC_CRACKER_BOX_X1.txt"},
+    {"type": "WAV", "name": "TY_DROPBOX01", "language": 1033, "codepage": 0, "rva": 188288, "size": 5904, "sha256": "ab271ab6b80a91f8f1442a419ea1ba74a41ebfeb87d385566e9bd61e038dc102", "kind": "sounds", "file": "sounds/TY_DROPBOX01.wav", "note": {"label": "ty_dropbox01", "shipped": {"riffSize": 5904, "dataSize": 5802}, "wavSha256": "ddad7371d532a8a962eec2ae08701795d99cc734dabd0d88dd40107c614e67cc"}},
+    {"type": "WAV", "name": "TY_DROPBOX02", "language": 1033, "codepage": 0, "rva": 194192, "size": 4050, "sha256": "799464b778c82f7c68e16de6735ceb7132e8a8e991fb0c72bd7f5030c2c90689", "kind": "sounds", "file": "sounds/TY_DROPBOX02.wav", "note": {"label": "ty_dropbox02", "shipped": {"riffSize": 4049, "dataSize": 3961}, "wavSha256": "31da40ffcede17c9c8f85103e11f760a60ad34fe4d96ffa62d26282080cac7e2"}},
+    {"type": "WAV", "name": "TY_DROPBOX03", "language": 1033, "codepage": 0, "rva": 198248, "size": 4124, "sha256": "c4d59d1e9aed6c431c7dcaf27c436a4ac24a3594d6e6e029448224d86edaf05e", "kind": "sounds", "file": "sounds/TY_DROPBOX03.wav", "note": {"label": "ty_dropbox03", "shipped": {"riffSize": 4123, "dataSize": 4035}, "wavSha256": "f6c086f0c291a68dff742df95a099346e7f77985af7a85d511406dd32cfb6876"}},
+    {"type": "WAV", "name": "TY_DROPBOX04", "language": 1033, "codepage": 0, "rva": 202376, "size": 3676, "sha256": "3bb2c3bce7ff49f843bd6e4d43bef864da66038485ffa1443a3905479d84f3a5", "kind": "sounds", "file": "sounds/TY_DROPBOX04.wav", "note": {"label": "ty_dropbox04", "shipped": {"riffSize": 3675, "dataSize": 3587}, "wavSha256": "51c9f7ade8d3565a1d73957e3450012a9313934198145d87c02e8ded83ea034b"}},
+    {"type": "WAV", "name": "TY_PICKBOX01", "language": 1033, "codepage": 0, "rva": 206056, "size": 5300, "sha256": "ca683a8bb73e5ef9168d01b41ff1aef19498553cc6f35a59849e9a68cbc1c979", "kind": "sounds", "file": "sounds/TY_PICKBOX01.wav", "note": {"label": "ty_pickbox01", "shipped": {"riffSize": 5299, "dataSize": 5200}, "wavSha256": "d0374b42d8380cd532067168dfe304ff9588cd5db1ef6b1740007ce593eeac62"}},
+    {"type": "WAV", "name": "TY_PICKBOX02", "language": 1033, "codepage": 0, "rva": 211360, "size": 6558, "sha256": "70fd44cc6111706131a55c37ec7cfe81bcfba07c1610eb5af0c76cbc4685de42", "kind": "sounds", "file": "sounds/TY_PICKBOX02.wav", "note": {"label": "ty_pickbox02", "shipped": {"riffSize": 6558, "dataSize": 6452}, "wavSha256": "550226e43d1f2d3cd87b4be92ab9070f0a87d954ed391baca55dca7a6ed97fad"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 217920, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 218000, "size": 104, "sha256": "790024d07132aa44163945f910acfb407e2337e585cac99e2c1968330ce7b559", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 47200, "size": 364, "sha256": "02e24eef7ff5bf63d8d781331979755d8e7dec153f20e507a630a583dd3e88b5", "kind": "load info", "file": "load info.json"}
+  ]
+}

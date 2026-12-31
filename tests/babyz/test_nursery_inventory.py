@@ -14,6 +14,7 @@ import zlib
 
 from server.petz.assets import AssetError, PeFile
 from server.petz.scp import Action, Instruction, Script
+from tests.babyz.baby_fixture import baby_name
 from tools.babyz.entry_animation import SPOON_GROUPS, chair_frames, held_motion_prefix, layered_actions
 from tests.petz.fixtures.resource_pe import resource_pe
 from tests.shared.scp_fixture import DONE, END, SEQUENCE, START, TO_END, TO_START, descriptors, fixture as script_fixture
@@ -22,7 +23,8 @@ from tools.babyz.milk_materials import resting_milk_points
 from tools.babyz.nursery_inventory import bookshelf_inventory, nursery_inventory
 from tools.babyz.nursery_picture import draw_framed_picture, frame_photo
 from tools.babyz.nursery_browser import (global_prop_audio, held_audio, movable_toy_view, matching_saved_appearance, saved_baby_identity,
-                                        saved_baby_portrait, saved_body_and_portraits, saved_body_parts, saved_toy_placements, window_audio, write_browser_preview)
+                                        saved_baby_portrait, saved_body_and_portraits, saved_body_parts, saved_development,
+                                        saved_toy_placements, storage_panel, window_audio, write_browser_preview)
 from tools.babyz.nursery_preview import centering_offset, draw_red_picture_frame, draw_resting_toys, write_preview
 from tools.babyz.rename_save import rename_saved_baby
 from tools.babyz.pose_preview import (SCRIPT_SOUND_LISTENER, added_ball, entry_center_overlay, entry_point, entry_pose_view,
@@ -125,16 +127,18 @@ class NurseryInventoryTests(unittest.TestCase):
         self.module.parent.mkdir(parents=True)
 
     def test_saved_baby_header_selects_name_and_child_without_reading_the_body(self):
-        path = self.root / "sample.baby"
+        stem = baby_name("header")
+        path = self.root / f"{stem}.baby"
+        name = stem + "é<&"
         header = bytearray(0x435)
-        header[2:7] = b"Ev\xe9<&"
+        struct.pack_into("<256s", header, 2, name.encode("cp1252"))
         struct.pack_into("<I", header, 0x318, 0x0acb0002)
         header[0x31e:0x320] = b"\xff\xfe"
         struct.pack_into("<i", header, 0x431, 3)
         struct.pack_into("<H", header, 0x31c, sum(header) & 0xffff)
         original = header + b"preserved unknown body"
         path.write_bytes(original)
-        self.assertEqual(saved_baby_identity(path), ("Evé<&", 3))
+        self.assertEqual(saved_baby_identity(path), (name, 3))
         self.assertEqual(path.read_bytes(), original)
         header[0x431] = 2
         path.write_bytes(header)
@@ -146,17 +150,20 @@ class NurseryInventoryTests(unittest.TestCase):
 
     def test_renamed_save_preserves_body_portraits_and_unknown_header_bytes(self):
         header = bytearray([0xa7] * 0x435)
-        header[2:7] = b"Baby\0"
-        body = b"pfmagic1\0Baby\0unknown pfmagic2\0 inside a body field"
+        encoded = baby_name("source").encode("cp1252") + b"\0"
+        header[2:2 + len(encoded)] = encoded
+        body = b"pfmagic1\0" + encoded + b"unknown pfmagic2\0 inside a body field"
         struct.pack_into("<IHH", header, 0x318, 0x0acb0002, 0, sum(body) & 0xffff)
         struct.pack_into("<i", header, 0x431, 3)
         struct.pack_into("<H", header, 0x31c, sum(header) & 0xffff)
         dib = backdrop()[14:]
         portrait = struct.pack("<I", len(dib)) + dib
         original = bytes(header) + body + b"pfmagic2\0" + portrait * 2
-        source, output = self.root / "Baby.baby", self.root / "export.baby"
+        source = self.root / f"{saved_baby_identity(original)[0]}.baby"
+        output = source.with_name("export-" + source.name)
         source.write_bytes(original)
-        for name in ("Al", "Renée", "a" * 255):
+        retry = baby_name("retry")
+        for name in (baby_name("short")[-2:], baby_name("copy") + "é", baby_name("long").ljust(255, "a")):
             rename_saved_baby(source, output, name)
             changed = output.read_bytes()
             self.assertEqual(saved_baby_identity(output), (name, 3))
@@ -165,7 +172,7 @@ class NurseryInventoryTests(unittest.TestCase):
             self.assertEqual(changed[3 + len(name):0x31c], original[3 + len(name):0x31c])
             self.assertEqual(changed[0x31e:], original[0x31e:])
             with self.assertRaises(FileExistsError):
-                rename_saved_baby(source, output, "New")
+                rename_saved_baby(source, output, retry)
             self.assertEqual(output.read_bytes(), changed)
             output.unlink()
         for invalid in ("", "a\0b", "b" * 256, "猫"):
@@ -178,7 +185,7 @@ class NurseryInventoryTests(unittest.TestCase):
             corrupt[offset] ^= 1
             source.write_bytes(corrupt)
             with self.assertRaises(AssetError):
-                rename_saved_baby(source, output, "New")
+                rename_saved_baby(source, output, retry)
             self.assertFalse(output.exists())
 
     def test_saved_baby_portrait_verifies_body_sum_and_sized_dib_trailer(self):
@@ -277,6 +284,7 @@ class NurseryInventoryTests(unittest.TestCase):
             ("WAV", "A"): opened, ("WAV", "B"): closed,
         })[0])
         bank = window_audio(PeFile(self.module))
+        self.assertIs(bank["areaSound"], True)
         self.assertEqual(bank["open"], [0, 1, None, 0])
         self.assertEqual(bank["close"], [1, 0, 1])
         self.assertEqual([b64decode(uri.removeprefix("data:audio/wav;base64,")) for uri in bank["clips"]],
@@ -317,6 +325,7 @@ class NurseryInventoryTests(unittest.TestCase):
             ("WAV", "DIAPER"): clip, ("WAV", "SQUISH"): squish})[0])
         room = PeFile(self.module)
         bank = held_audio(self.root, room, room.resources[0].language)
+        self.assertNotIn("areaSound", bank)
         self.assertEqual(bank["diaper"], [0] * 14 + [None])
         self.assertEqual(bank["squish"], [1, None, 1, 0])
         self.assertEqual(b64decode(bank["clips"][1].split(",", 1)[1]), squish)
@@ -447,6 +456,7 @@ class NurseryInventoryTests(unittest.TestCase):
         self.assertEqual([tag for tag, _ in nodes], ["img", "input", "img", "img", "input", "img", "img",
                                                     "img", "img", "img", "img", "button"])
         self.assertEqual([attrs["aria-label"] for tag, attrs in nodes if tag == "input"], ["Left window", "Right window"])
+        self.assertEqual([attrs["data-stain-area"] for tag, attrs in nodes if tag == "input"], ["1,0,3,1", "0,0,2,1"])
         for control, closed, opened in (nodes[1:4], nodes[4:7]):
             self.assertNotEqual(closed[1]["style"], opened[1]["style"])
             self.assertEqual(control[1]["style"], opened[1]["style"])
@@ -682,6 +692,36 @@ class NurseryInventoryTests(unittest.TestCase):
         self.assertNotIn("Select the red frame", html)
         self.assertNotIn('id="star-ball"', html)
 
+    def test_saved_nursery_keeps_toys_carried_in_from_other_rooms(self):
+        from tests.babyz.test_kitchen_scene import filmstrip
+        from tests.babyz.test_room_inventory import saved
+        from tests.babyz.test_nursery_props import bitmap
+
+        self.module.write_bytes(resource_pe({("BMP", "NURSERY"): bitmap(80, 60, [bytes(80)] * 60)})[0])
+        toys = self.root / "Resource/Toyz"
+        toys.mkdir()
+        for name, strip in (("Train", "TRAIN_X1"), ("Plane", "PLANE_X1")):
+            frames = [(group, (0, 0, 10, 6), n) for n, group in enumerate(("RestingA", "GrabbedA", "DroppedA"), 1)]
+            (toys / f"{name}.toy").write_bytes(resource_pe(filmstrip(strip, frames))[0])
+
+        def record(name, x, y):
+            return saved(f"\\Resource\\Toyz\\{name}.toy", name, 12, (x, y, x + 10, y + 6))
+
+        host = self.root / "room.lkv"
+        host.write_bytes(record("Train", 24, 20) + record("Plane", 34, 12) + record("Train", 44, 12)
+                         + record("Firetruck", 18, 18))
+        with (patch("tools.babyz.nursery_browser.STARTUP_PROPS", ()),
+              patch("tools.babyz.nursery_browser.entry_center_overlay", return_value="")):
+            rooms = []
+            write_browser_preview(self.root, None, toy_placements=host, pose_view="", house=rooms)
+        room, = rooms
+        self.assertEqual(re.findall(r'<g id="([^"]+)" data-toy-kind=', room.parts.scene),
+                         ["plane-12", "train-12-2", "train-12"])
+        self.assertIn('data-placement="44,12,54,18,0,0,0"', room.parts.scene)
+        self.assertIn('transform="translate(44 12)"', room.parts.scene)
+        self.assertEqual(room.parts.data.count('id="nursery-toy-audio"'), 1)
+        self.assertEqual(room.parts.lines.count('"babyz-train-pickup"'), 1)
+
     def test_saved_room_draws_its_first_fill_toys_by_the_bottoms_of_their_rectangles(self):
         # A saved Nursery's records place the resting Milk Bottle and dolls about their rectangles' midpoints and the
         # carried Rattle and Intercom, and the page draws them by their rectangles' bottoms, the records' order deciding
@@ -780,6 +820,57 @@ class NurseryInventoryTests(unittest.TestCase):
         html = (self.root / "photos.html").read_text(encoding="utf-8")
         self.assertIn('data-storage-key="babyz:Nursery:picture:red-0"', html)
         self.assertIn(f'data-storage-key="babyz:Nursery:picture:red-19:import:{sha256(backdrop()).hexdigest()}"', html)
+
+    def test_movable_red_frame_keeps_the_imported_picture_and_each_poses_own_inset(self):
+        from tests.babyz.test_kitchen_scene import filmstrip
+
+        self.module.write_bytes(resource_pe({("BMP", "NURSERY"): backdrop()})[0])
+        toy = self.root / "Resource/Toyz/Red Picture Frame.toy"
+        toy.parent.mkdir()
+        frames = []
+        for side in ("A", "B"):
+            for group, y, flags in (("Grabbed", 0, 4), ("Dropped", 0, 4), ("Resting", 0, 4),
+                                    ("Mounted", 0, 0), ("", 1, 0), ("", 2, 0), ("", 3, 0), ("", 2, 4),
+                                    ("Hanging", 2, 4)):
+                rect = (0, y, 16, 16 + y) if side == "A" else (1, y + 2, 14, y + 14)
+                frames.append((group + side if group else "", rect, 1, flags))
+        toy.write_bytes(resource_pe(filmstrip("PICT_R1", frames))[0])
+        (self.root / "Resource/BabyzRez.dll").write_bytes(resource_pe({("BMP", "PICTURE2"): b"unused stock"})[0])
+        room = ["#000000"] * 256
+        room[1], room[247] = "#445566", "#1e2e3e"
+        record = bytearray(736)
+        name = rb"\Resource\Toyz\Red Picture Frame.toy"
+        record[:len(name)] = name
+        struct.pack_into("<h", record, 0x20c, 19)
+        struct.pack_into("<4i", record, 0x210, 4, 3, 20, 19)
+        host = self.root / "frames.lkv"
+        host.write_bytes(record)
+        bmp = self.root / "photo.bmp"
+        bmp.write_bytes(backdrop())
+        page = self.root / "nursery.html"
+        with (patch("tools.babyz.nursery_browser.STARTUP_PROPS", ()),
+              patch("tools.babyz.nursery_browser.entry_center_overlay", return_value=""),
+              patch("tools.babyz.nursery_browser.entry_pose_view", return_value=""),
+              patch("tools.babyz.nursery_browser.indexed_bitmap", return_value=(24, 24, bytes(576), room)),
+              patch("tools.babyz.nursery_browser.sprite_png", return_value=b"png") as encode):
+            write_browser_preview(self.root, page, toy_placements=host, frame_pictures={19: bmp})
+        html = page.read_text(encoding="utf-8")
+        self.assertIn('data-wall="548,0,992,138"', html)
+        self.assertIn('id="red-picture-frame-19"', html)
+        self.assertIn('data-wall-frame="" transform="translate(4 1)"', html)
+        self.assertIn('id="choose-picture-19"', html)
+        self.assertIn('data-storage-key="babyz:Nursery:picture:red-19:import:' + sha256(backdrop()).hexdigest(), html)
+        self.assertEqual(re.findall(r'data-inset="([0-9,]+)"', html), [f"1,{y},13,12" for y in (4, 2, 2, 2, 2, 3, 4, 5, 4)])
+        self.assertEqual(len(encode.call_args_list), 9)
+        for call in encode.call_args_list:
+            self.assertEqual(call.args[0]["indices"][7 * 16 + 6:7 * 16 + 9], [247, 1, 247])
+        # The same filmstrip in the Attic starts on its floor pose. A future closet copy needs the inset
+        # of every pose, but has no separate Nursery picture element or storage key.
+        (self.root / "Resource/BabyzRez.dll").write_bytes(resource_pe({("BMP", "PICTURE2"): backdrop()})[0])
+        model = movable_toy_view(self.root, 24, 24, room, "Red Picture Frame", room="Attic", center=(12, 12), hidden=True)
+        self.assertEqual(re.findall(r'data-inset="([0-9,]+)"', model), [f"1,{y},13,12" for y in (2, 2, 2, 2, 3, 4, 5, 4, 4)])
+        self.assertNotIn("data-picture-inset", model)
+        self.assertNotIn("data-storage-key", model)
 
     def test_a_picture_frames_picture_fills_the_inset_of_the_frame_nine_on_and_is_cut_to_the_frame(self):
         # The Attic's picture frames (babyz/toys.md#the-yellow-red-and-blue-picture-frame): the inset, 9 by 4 at (3, -1)
@@ -880,7 +971,7 @@ class NurseryInventoryTests(unittest.TestCase):
                 if chair:
                     # Actions 435, 433, 466, 62, 651, 467 and 442 take rows 9 to 15. TO_END is the fixture's
                     # one-slot soundPlay1 here.
-                    scripts.extend([[START, 1, END], [START, 2, END], [START, TO_START, 24, 0, END],
+                    scripts.extend([[START, SEQUENCE, 0, 2, END], [START, 2, END], [START, TO_START, 24, 0, END],
                                     [START, 1, TO_END, 2395, 2, END], [START, 0, END], [START, 1, END],
                                     [START, SEQUENCE, 2, 1, END]])
         master = script_fixture(scripts)
@@ -979,8 +1070,8 @@ class NurseryInventoryTests(unittest.TestCase):
         self.assertTrue(all(g.get("data-pickup-sequence") == "held-repickup-" for g in loops))
         self.assertEqual([g.get("id") for g in defs[-4:]], [f"held-repickup-{i}" for i in range(4)])
         self.assertTrue(all(g.get("data-pickup-sequence") == "held-repickup-" for g in defs[-4:]))
-        self.assertTrue(all(g.get("data-pickup-sequence") is None for g in defs
-                            if g.get("id").startswith("held-reference-")))
+        self.assertEqual([g.get("data-pickup-sequence") for g in defs if g.get("id").startswith("held-reference-")],
+                         ["held-reference-"] + ["held-repickup-"] * 3)
         default = entry_pose_view(self.root, colors, 0, 0, 0, room_pose=True, interactive=True)
         self.assertIn('data-pickup-sequence="held-reference-"', default)
         self.assertNotIn('id="held-repickup-', default)
@@ -1004,13 +1095,14 @@ class NurseryInventoryTests(unittest.TestCase):
         chair = [g for g in defs if g.get("id").startswith(("chair-", "suckle-"))]
         # A frame in script state 42 is lifted with action 442, one in state 16 or 6 with action 17.
         self.assertEqual([(g.get("id"), g.get("data-states"), g.get("data-pickup-sequence")) for g in chair], [
-            ("chair-drop-0", "6,42", "chair-lift-"), ("chair-sit-0", "42,42", "chair-lift-"),
+            ("chair-drop-0", "6,42", "held-reference-"), ("chair-drop-1", None, "chair-lift-"),
+            ("chair-drop-2", None, "chair-lift-"), ("chair-sit-0", "42,42", "chair-lift-"),
             ("suckle-start-0", "42,16", "held-reference-"), ("suckle-a-0", "16,16", "held-reference-"),
             ("suckle-a-1", None, "held-reference-"), ("suckle-b-0", "16,16", "held-reference-"),
             ("suckle-end-0", "16,42", "chair-lift-"), ("chair-lift-0", "42,6", "held-reference-"),
             ("chair-lift-1", None, "held-reference-")])
-        self.assertEqual([g.get("data-cue-mask") for g in chair], [None, None, str(1 << 24)] + [None] * 6)
-        self.assertEqual([g.get("data-sound") for g in chair], [None] * 4 + ["2395"] + [None] * 4)
+        self.assertEqual([g.get("data-cue-mask") for g in chair], [None] * 4 + [str(1 << 24)] + [None] * 6)
+        self.assertEqual([g.get("data-sound") for g in chair], [None] * 6 + ["2395"] + [None] * 4)
         # The two-ball appearance has no added ball 123 to mark.
         self.assertTrue(all(g.get("data-suckle-ball") is None for g in chair))
         self.assertNotIn('id="chair-', entry_pose_view(self.root, colors, 0, 0, 0, room_pose=True, interactive=True))
@@ -1123,6 +1215,96 @@ class NurseryInventoryTests(unittest.TestCase):
             self.assertEqual(ball.attrib, {"data-ball": "0", "cx": x, "cy": "4", "r": radius, "fill": "#445566"})
         with self.assertRaisesRegex(AssetError, "no variant"):
             entry_pose_view(self.root, ["#112233", "#445566"], 1, 2, 1)
+
+    def test_saved_development_follows_the_clothing_strings_and_word_memory(self):
+        cache = b"[Texture List]\n[Ballz Info]\n" + bytes.fromhex("00 aa cc bb 03")
+        prefix = b"pfmagic1\0POD data pfmagic1\0" + cache * 2 + bytes(4 + 21 * 196)
+        names = struct.pack("<IHI3sHI", 2, 7, 3, b"hat", 9, 0)
+        words = struct.pack("<9I", 2, 5, 3, 2, 12, 24, 4, 7, 0)
+        stages = struct.pack("<4i", 1, 7, 0, 4)
+        body = prefix + names + words + stages + struct.pack("<i", 850)
+        self.assertEqual(saved_development(body).stages, (1, 7, 0, 4))
+        self.assertEqual(saved_development(prefix + bytes(8) + stages).stages, (1, 7, 0, 4))
+        header = bytearray(0x435)
+        struct.pack_into("<H", header, 0x31e, sum(body) & 0xffff)
+        save = bytes(header) + body + b"pfmagic2\0" + struct.pack("<I", 1) + b"x"
+        self.assertIn('data-development="1,7,0,4"', storage_panel("Nursery", save))
+        self.assertNotIn("data-initial-fatness", storage_panel("Nursery", save))
+        self.assertNotIn("data-development", storage_panel("Nursery", save[:-1]))
+        self.assertNotIn("data-development", storage_panel("Nursery", None))
+        for data in (body[40:], prefix + names[:-1], prefix + names + words[:-1],
+                     prefix + names + words + stages[:-1], prefix + names + words + struct.pack("<4i", 1, 7, 0, 10),
+                     prefix + names + struct.pack("<4I", 1, 0, 0, 0xffffffff) + stages):
+            self.assertIsNone(saved_development(data))
+
+    def test_saved_illness_and_spots_follow_the_two_counted_vectors(self):
+        cache = b"[Texture List]\n[Ballz Info]\n" + bytes.fromhex("00 aa cc bb 03")
+        prefix = b"pfmagic1\0POD data pfmagic1\0" + cache * 2 + bytes(4 + 21 * 196 + 8)
+        prefix += struct.pack("<4iiBi", 1, 7, 0, 4, 850, 1, 96)
+
+        def body(sizes=(12,) + (-6,) * 15 + (7,), numbers=range(5, 22), sick=1):
+            lists = b"".join(struct.pack(f"<I{len(values)}i", len(values), *values) for values in (sizes, numbers))
+            return prefix + lists + struct.pack("<iBi", 12, sick, 17)
+
+        data = body()
+        header = bytearray(0x435)
+        struct.pack_into("<H", header, 0x31e, sum(data) & 0xffff)
+        save = bytes(header) + data + b"pfmagic2\0" + struct.pack("<I", 1) + b"x"
+        panel = storage_panel("Kitchen", save)
+        self.assertIn('data-initial-sick="1"', panel)
+        self.assertIn('data-initial-spots="10000000000000001"', panel)
+        hidden = saved_development(body((-7,) * 17, range(18), sick=0))
+        self.assertEqual((hidden.sick, hidden.spots, hidden.initial_fatness), (False, "0" * 17, 17))
+        for malformed in (body((), ()), body((-6,) * 16), body((0,) * 17), body(numbers=range(16)),
+                          body(numbers=range(17, 0, -1))):
+            info = saved_development(malformed)
+            self.assertEqual((info.sick, info.spots, info.initial_fatness), (True, None, 17))
+        for malformed in (body(sick=2), data[:-1], prefix + struct.pack("<I", 0xffffffff)):
+            info = saved_development(malformed)
+            self.assertIsNone(info.sick)
+            self.assertEqual(info.stages, (1, 7, 0, 4))
+
+    def test_saved_food_preferences_keep_current_favorite_separate_from_lists(self):
+        cache = b"[Texture List]\n[Ballz Info]\n" + bytes.fromhex("00 aa cc bb 03")
+        prefix = b"pfmagic1\0POD data pfmagic1\0" + cache * 2 + bytes(4 + 21 * 196 + 8)
+        prefix += struct.pack("<4iiBi", 1, 7, 0, 4, 850, 1, 96) + struct.pack("<5I", 1, 3, 2, 4, 5)
+        # Two favorite toys, three favorite foods and a disliked toy precede the food dislikes.
+        lists = struct.pack("<9I", 2, 107, 97, 3, 111, 108, 111, 1, 88)
+        dislikes = struct.pack("<3I", 2, 112, 109)
+
+        def panel(favorite=-1, tail=lists + dislikes, initial=7, toy=90):
+            fields = struct.pack("<iB7i", 12, 0, initial, toy, 100, favorite, 8, 3, 4)
+            body = prefix + fields + tail
+            header = bytearray(0x435)
+            struct.pack_into("<H", header, 0x31e, sum(body) & 0xffff)
+            save = bytes(header) + body + b"pfmagic2\0" + struct.pack("<I", 1) + b"x"
+            return storage_panel("Kitchen", save)
+
+        for initial in (0, 7, 100):
+            self.assertIn(f'data-initial-fatness="{initial}"', panel(initial=initial))
+        for initial in (-1, 101):
+            self.assertNotIn("data-initial-fatness", panel(initial=initial))
+            self.assertIn('data-disliked-foods="109,112"', panel(initial=initial))
+        for current in (-1, 111, 112):
+            self.assertIn(f'data-favorite-food="{current}"', panel(current))
+            self.assertIn('data-favorite-foods="111,108,111"', panel(current))
+            self.assertIn('data-disliked-foods="109,112"', panel(current))
+        self.assertIn('data-favorite-toys="107,97"', panel())
+        self.assertIn('data-favorite-toy="90" data-favorite-toy-time="100"', panel())
+        self.assertIn('data-disliked-toys="88"', panel())
+        self.assertIn('data-favorite-toy="-1"', panel(toy=-1))
+        self.assertIn('data-favorite-toy="88"', panel(tail=bytes(16), toy=88))
+        self.assertIn('data-favorite-toy="-1"', panel(toy=108))
+        self.assertNotIn("data-favorite-toys", panel(tail=bytes(16), toy=108))
+        self.assertNotIn("data-disliked-foods", panel(tail=lists + bytes(4)))
+        self.assertNotIn("data-favorite-foods", panel(tail=bytes(16)))
+        for data in (panel(0), panel(111, lists + dislikes[:-1]), panel(tail=lists[:20]),
+                     panel(111, lists + struct.pack("<I", 0xffffffff)), panel(111, lists[:-1])):
+            self.assertNotIn("data-favorite-food", data)
+            self.assertNotIn("data-favorite-toy", data)
+            self.assertNotIn("data-disliked-toys", data)
+            self.assertNotIn("data-disliked-foods", data)
+            self.assertIn('data-development="1,7,0,4"', data)
 
     def test_saved_linez_pair_supplies_base_ball_colors_and_size_to_entry_pose(self):
         self.write_entry_animation_fixture()
@@ -1337,18 +1519,23 @@ class NurseryInventoryTests(unittest.TestCase):
 
     def test_default_attachment_group_draws_and_picks_only_active_unomitted_balls(self):
         self.write_entry_animation_fixture(held=True)
-        rows = [f"0 20 4 0 2 0 0 0 0 -1 16 8 {group} {texture} -1"
-                for group, texture in ((1, -1), (0, -1), (0, 1), (0, -1))]
-        # With two base balls, slot 1 becomes ball 3. Slot 3 (ball 5) is omitted.
-        cache = ("[Add Ball]\n" + "\n".join(rows) + "\n[Omissions]\n1\n5\n").encode()
-        colors = ["#112233", "#445566", "#abcdef"]
+        # Ball 2 belongs to group 1 and ball 5 is omitted. Ball 4 names a missing
+        # bitmap. CleanupTextureInfo clears its texture and keeps its fill (0x4b8811).
+        rows = [f"0 {x} 4 0 {color} 0 0 0 0 -1 16 8 {group} {texture} -1"
+                for x, color, group, texture in ((0, 2, 1, -1), (20, 2, 0, -1), (60, 10, 0, 0), (100, 2, 0, -1))]
+        cache = ("[Texture List]\n\\art\\missing.bmp 0\n[Add Ball]\n"
+                 + "\n".join(rows) + "\n[Omissions]\n1\n5\n").encode()
+        colors = [f"#{i:02x}0000" for i in range(11)]
         html = entry_pose_view(self.root, colors, 1, 2, 0, room_pose=True, interactive=True, saved_appearance=cache)
         defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + 7])
         self.assertTrue(any(frame.get("id").startswith("held-") for frame in defs))
         for frame in defs:
-            self.assertEqual(sorted(row[0] for row in json.loads(frame.get("data-hit-balls"))), [0, 3])
-            dot, = [node for node in frame.findall("*[@data-ball]") if set(raster(node).values()) == {colors[2]}]
-            self.assertEqual((dot.get("data-ball"), ball_circle(dot)[2]), ("3", 8))
+            self.assertEqual(sorted(row[0] for row in json.loads(frame.get("data-hit-balls"))), [0, 3, 4])
+            balls = {int(node.get("data-ball")): node for node in frame.findall("*[@data-ball]")}
+            self.assertEqual(set(balls), {0, 3, 4})
+            for index, color in ((3, 2), (4, 10)):
+                self.assertEqual(ball_circle(balls[index])[2], 8)
+                self.assertEqual(set(raster(balls[index]).values()), {colors[color]})
 
     def test_attachment_size_reference_uses_current_hidden_ball_before_clamping(self):
         self.write_entry_animation_fixture()

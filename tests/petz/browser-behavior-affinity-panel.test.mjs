@@ -63,27 +63,21 @@ test('Affinity Goals is a group on every tab right after Goals, in a scrolling l
  const fieldsets=f.every().filter(e=>e.tag==='fieldset').map(e=>e.children[0].textContent);assert.deepEqual([...new Set(fieldsets)],['Goals','Affinity Goals','Extra Options']);assert.equal(fieldsets.at(-1),'Extra Options');
  assert.equal(f.every().filter(e=>e.dataset.behaviorAll).length,8,'the four Goals pairs only');
  assert.equal(f.every().filter(e=>e.tag==='input'&&e.dataset.behaviorGoal).length,84+83+87+75,'the Goals lists are as they were');
- assert.equal(f.every().filter(e=>e.tag==='input'&&e.dataset.behaviorAffinityRule).length,4*20);assert.equal(f.every().filter(e=>e.tag==='input'&&e.dataset.behaviorAffinityGoal).length,4,'one goal line a tab');
+ assert.equal(f.every().filter(e=>e.tag==='input'&&e.dataset.behaviorAffinityRule).length,4*21);assert.equal(f.every().filter(e=>e.tag==='input'&&e.dataset.behaviorAffinityGoal).length,4,'one goal line a tab');
  f.api.dispose();
 });
 test('every Affinity Goals line, the four goals and every rule, is marked (Reframed) just before its "?", as the port\'s own',async()=>{
  const f=fixture();await f.api.open('behavior');
  for(const species of NATIVE_BEHAVIOR_SPECIES){
-  const lines=f.list(species).children.filter(e=>e.tag==='label');assert.equal(lines.length,1+20,species);
+  const lines=f.list(species).children.filter(e=>e.tag==='label');assert.equal(lines.length,1+21,species);
   for(const row of lines){const mark=row.children.find(e=>e.dataset.reframed==='true'),box=row.children[0];assert.ok(mark,box.getAttribute('aria-label'));assert.deepEqual([mark.textContent,row.children.at(-2),row.children.at(-1).textContent,box.getAttribute('aria-describedby')],['(Reframed)',mark,'?',mark.id],box.getAttribute('aria-label'));}
  }
  assert.ok(NATIVE_AFFINITY_GOALS.every(goal=>goal.port===true)&&NATIVE_AFFINITY_RULES.every(rule=>rule.port===true),'the rows say so');f.api.dispose();
 });
 
-// The window opens 690 pixels tall at the classic 13-pixel line on every tab: the 1024 by 768 game view leaves 718 below
-// the menu row and the overlay's margin, and the panel's maxHeight of 100% caps it at a smaller room. Its text is a
-// column in which only the two lists stretch: the Affinity list up to six lines, the Goals list the rest (and the room
-// a taller window adds); both give up height, down to four lines each, before the text scrolls. The heights are counted
-// in the window's own lines (the lh unit), so they grow with a phone's taller lines; a browser without the unit keeps
-// the pixel value written first.
-test('the window opens 690 pixels tall and never past its room, on every tab; only the two lists stretch, each scrolling inside itself and at least four lines tall, the Affinity list at most six; the other parts keep their height and the Cancel and Help row stays at the bottom',async()=>{
+test('Goals and Affinity Goals share the available height on every tab and scroll independently',async()=>{
  const f=fixture();await f.api.open('behavior');
- const dialog=f.dialog(),body=dialog.children[1],flex=e=>[e.style.display,e.style.flexDirection,e.style.flex];
+ const dialog=f.dialog(),body=dialog.children[1],layout=e=>[e.style.display,e.style.gridAutoRows,e.style.flex];
  assert.deepEqual([dialog.style.height,dialog.style.maxHeight],['calc(690lh / 13)','min(100%, var(--nd-options-height, 100%))']);assert.deepEqual([body.style.display,body.style.flexDirection],['flex','column']);
  // The parts that keep their height: the note, the tab row (the note's margin is the gap above it), the place below
  // the tabs with Extra Options, the error line and the Cancel and Help row (11 pixels below Extra Options, as before).
@@ -92,18 +86,21 @@ test('the window opens 690 pixels tall and never past its room, on every tab; on
  assert.deepEqual(body.children.slice(-3),[below,error,row]);assert.equal(row.dataset.windowFooter,'true');
  assert.deepEqual([row.style.flex,row.style.marginTop,row.style.position,row.style.bottom,row.style.background,row.style.zIndex],['none','3px','sticky','-10px','#d4d0c8','1'],'sticky at the bottom of the window\'s text, as on a phone');
  for(const species of NATIVE_BEHAVIOR_SPECIES){
-  // The shown tab is a column again after each choice of tab (classicTabs shows a tab as a block).
-  f.tab(species).fire('click');assert.deepEqual(flex(f.panel(species)),['flex','column','1 1 0'],species);
+  // The active tab returns to equal rows after classicTabs shows it as a block.
+  f.tab(species).fire('click');assert.deepEqual(layout(f.panel(species)),['grid','1fr','1 1 0'],species);
   assert.ok(NATIVE_BEHAVIOR_SPECIES.filter(key=>key!==species).every(key=>f.panel(key).style.display==='none'),species);
   // Both groups stretch with their lists; each list scrolls inside itself, with its "?" boxes in it.
   const goals=f.goals(species),affinity=f.list(species);
-  for(const list of [goals,affinity]){assert.deepEqual(flex(list.parentElement),['flex','column','1 1 0'],species);assert.deepEqual([list.style.flex,list.style.overflowY,list.style.minHeight,list.style.height],['1 1 0','auto','calc(76lh / 13)',undefined],species);}
-  assert.equal(goals.style.maxHeight,undefined,species+': the Goals list takes the rest');assert.equal(goals.dataset.windowGrow,'true',species+': and the room a taller window adds');
-  assert.deepEqual([affinity.style.maxHeight,affinity.parentElement.style.maxHeight,affinity.dataset.windowGrow],['calc(118lh / 13)','calc(131lh / 13 + 11px)',undefined],species+': the Affinity list, six lines at most');
+  for(const list of [goals,affinity]){
+   const group=list.parentElement.style;
+   assert.deepEqual([group.display,group.flexDirection,group.maxHeight],['flex','column',undefined],species);
+   assert.deepEqual([list.style.flex,list.style.overflowY,list.style.minHeight],['1 1 0','auto','calc(76lh / 13)'],species);
+   assert.deepEqual([list.style.height,list.style.maxHeight,list.dataset.windowGrow],[undefined,undefined,undefined],species);
+  }
   // The tab's two groups are its whole column: a tab's switch is a line of its Goals list.
   assert.deepEqual(f.panel(species).children.filter(e=>e.tag==='fieldset'),[goals.parentElement,affinity.parentElement],species);
  }
- f.tab('dogz').fire('keydown',{key:'End'});assert.deepEqual(flex(f.panel('bunnyz')),['flex','column','1 1 0'],'a tab chosen by the keyboard too');
+ f.tab('dogz').fire('keydown',{key:'End'});assert.deepEqual(layout(f.panel('bunnyz')),['grid','1fr','1 1 0'],'a tab chosen by the keyboard too');
  // A "?" box stands in its list, so it scrolls with the list and makes the window no taller.
  const button=f.friend('catz').parentElement.children.at(-1);button.fire('click');
  assert.equal(f.list('catz').children.find(e=>e.id===button.getAttribute('aria-controls')).hidden,false);
@@ -163,13 +160,13 @@ test('every tab lists its rules under their headings, off to begin with; a ticke
  // Greyed at first: the rules whose needed rule is off, the tab's pairs' among them (their mating or litter), and
  // Mixed looks, which needs a litter of two kinds.
  const SAME_SEX=['femaleMateScene','maleMateScene','femaleLitter','maleLitter'],GREYED={
-  dogz:[...SAME_SEX,'dogzCatzMateScene','dogzCatzLitter','dogzPigzLitter','dogzBunnyzMateScene','dogzBunnyzLitter','mixedLooks'],
-  catz:[...SAME_SEX,'dogzCatzMateScene','dogzCatzLitter','catzPigzMateScene','catzPigzLitter','catzBunnyzLitter','mixedLooks'],
-  pigz:[...SAME_SEX,'dogzPigzLitter','catzPigzMateScene','catzPigzLitter','pigzBunnyzMateScene','pigzBunnyzLitter','mixedLooks'],
-  bunnyz:[...SAME_SEX,'dogzBunnyzMateScene','dogzBunnyzLitter','catzBunnyzLitter','pigzBunnyzMateScene','pigzBunnyzLitter','mixedLooks']};
+  dogz:[...SAME_SEX,'dogzCatzMateScene','dogzCatzLitter','dogzPigzLitter','dogzBunnyzMateScene','dogzBunnyzLitter','mixedLooks','multiFatherLitter'],
+  catz:[...SAME_SEX,'dogzCatzMateScene','dogzCatzLitter','catzPigzMateScene','catzPigzLitter','catzBunnyzLitter','mixedLooks','multiFatherLitter'],
+  pigz:[...SAME_SEX,'dogzPigzLitter','catzPigzMateScene','catzPigzLitter','pigzBunnyzMateScene','pigzBunnyzLitter','mixedLooks','multiFatherLitter'],
+  bunnyz:[...SAME_SEX,'dogzBunnyzMateScene','dogzBunnyzLitter','catzBunnyzLitter','pigzBunnyzMateScene','pigzBunnyzLitter','mixedLooks','multiFatherLitter']};
  for(const species of NATIVE_BEHAVIOR_SPECIES){
   const list=f.list(species),rows=nativeAffinityRulesOf(species),boxes=f.boxes(species).filter(box=>box.dataset.behaviorAffinityRule);
-  assert.equal(rows.length,20,species);assert.deepEqual(boxes.map(box=>box.dataset.behaviorAffinityRule),rows.map(rule=>rule.name),species);
+  assert.equal(rows.length,21,species);assert.deepEqual(boxes.map(box=>box.dataset.behaviorAffinityRule),rows.map(rule=>rule.name),species);
   assert.deepEqual(boxes.map(box=>[box.parentElement.children[1].textContent,box.getAttribute('aria-label'),box.parentElement.title]),rows.map(rule=>[catalog['behavior.affinity.rule.'+rule.name],catalog['behavior.affinity.rule.'+rule.name],rule.name]),species);
   assert.ok(boxes.every(box=>box.type==='checkbox'&&box.checked===false),species+': off to begin with');
   assert.deepEqual(boxes.filter(box=>box.disabled).map(box=>box.dataset.behaviorAffinityRule),GREYED[species],species+': greyed while the rule each needs is off');
@@ -276,6 +273,7 @@ test('a rule\'s "?" says what it does in the words of its tab, then what it need
  assert.deepEqual(NATIVE_BEHAVIOR_SPECIES.map(species=>f.lines(f.rule(species,'mixedLooks'))),Array(4).fill([info('mixedLooks'),catalog['behavior.affinity.needsLitter'],catalog['behavior.affinity.sharedAll']]));
  assert.deepEqual(NATIVE_BEHAVIOR_SPECIES.map(species=>f.lines(f.rule(species,'friendsFallOut'))),NATIVE_BEHAVIOR_SPECIES.map(species=>[info('friendsFallOut',species),...(species==='catz'||species==='bunnyz'?[info('friendsFallOutLimit')]:[])]));
  assert.deepEqual(f.lines(f.rule('pigz','raisingYoung')),[info('raisingYoung','pigz')],'a rule of one kind has no switch line, on the Pigz tab too');
+ assert.deepEqual(f.lines(f.rule('catz','multiFatherLitter')),[info('multiFatherLitter','catz'),needs('pregnantCourtship')]);
  // Each tab names its own pets and their young.
  assert.deepEqual(f.lines(f.rule('dogz','maleCourtship'))[0],'When this is ticked, two male dogs can fall in love with each other, the same way a male and a female do. Both need to be adults that can breed, and they only mate if you also tick Male + male mating.');
  assert.deepEqual(NATIVE_BEHAVIOR_SPECIES.map(species=>f.lines(f.rule(species,'maleMateScene'))[0]),[['dogs','puppies'],['cats','kittens'],['pigs','piglets'],['bunnies','baby bunnies']].map(([pets,young])=>`When this is ticked, two male ${pets} who are deeply in love can mate. They won't have ${young} unless you also tick Male + male litter.`));

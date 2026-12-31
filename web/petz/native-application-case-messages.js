@@ -1,6 +1,6 @@
 import {dispatchNativeMusicBoxTrackMessage} from './native-music-box.js';
 import {adoptionVariants} from './native-adoption-variants.js';
-import {NATIVE_ADOPTION_RANDOM_COMMAND,nativeAdoptionEligibleBreedCount,adoptionVariantRow} from './native-adoption-pet-menu.js';
+import {NATIVE_ADOPTION_RANDOM_COMMAND,nativeAdoptionEligibleBreedCount,adoptionRandomSpecies,adoptionSpeciesRows,adoptionVariantRow} from './native-adoption-pet-menu.js';
 import {createNativeAreaInitialization} from './native-area-initialization.js';
 import {createNativeApplicationAreaMessages} from './native-application-area-messages.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
@@ -43,17 +43,22 @@ export function createNativeApplicationCaseMessages(world){
     }
     return 1;
    }
-   if(message===273&&command===NATIVE_ADOPTION_RANDOM_COMMAND){
+   const species=message===273&&adoptionRandomSpecies(command);
+   if(message===273&&(command===NATIVE_ADOPTION_RANDOM_COMMAND||species)){
     const adoption=createNativeAreaLookup(world).find(manager,'Adoption Center');
     if(!nil(adoption)&&manager.field4.fieldc===adoption){
-     const count=nativeAdoptionEligibleBreedCount(world);
-     if(count>0){const random=call('nextRandom');if(!Number.isInteger(random)||random<0||random>32767)throw Error('Native random adoption requires a CRT random value.');const pick=Math.floor(random*count/32768),row=world.nativeContentSwitch?world.nativeContentSwitch.breedOffered(pick,count):pick; /*port addition (Local Files' check boxes): never a breed the player switched off*/if(row>=0)call('insertNativeAdoptionPet4ddfe0',world.global66aacc,3000+row,1,1);}
+     const indices=species?adoptionSpeciesRows(world,species):null,count=indices?.length??nativeAdoptionEligibleBreedCount(world);
+     if(count>0){
+      const random=call('nextRandom');if(!Number.isInteger(random)||random<0||random>32767)throw Error('Native random adoption requires a CRT random value.');
+      const pick=Math.floor(random*count/32768),row=indices?indices[pick]:world.nativeContentSwitch?world.nativeContentSwitch.breedOffered(pick,count):pick;
+      if(row>=0)call('insertNativeAdoptionPet4ddfe0',world.global66aacc,3000+row,1,1);
+     }
     }
     return 1;
    }
    if(message===273&&command>=3000&&command<=3999){
     const adoption=createNativeAreaLookup(world).find(manager,'Adoption Center');
-    if(manager.field4.fieldc===adoption)call('insertNativeAdoptionPet4ddfe0',world.global66aacc,command,1,1);
+    if(manager.field4.fieldc===adoption){if((world.global66aacc?.execution?.field3d04??0)>=0)call('insertNativeAdoptionPet4ddfe0',world.global66aacc,command,1,1);}
     else{const allowed=yield* resolveNativeTaskResultTask(world.nativeApplicationCaseCommand415900Task!==undefined?call('nativeApplicationCaseCommand415900Task',command):world.nativeApplicationCaseCommand415900===undefined?allowCommandTask(command):call('nativeApplicationCaseCommand415900',command));if(allowed){const ref=createNativePetStartupWorldReferences(world).caseReference(reference);held=true;yield* resolveNativeTaskResultTask(virtual(ref.fieldc,0x2dc,command,1,1,1));reference.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;if(reference.field4!==reference)links.detach(reference);held=false;}}return 1;
    }
    for(let i=0;i<manager.field38;i++){const row=nativeOberonSceneReferences(manager.field34)[i],scene=row.fieldc;if(!nil(scene)&&virtual(scene,0x88,hwnd,message,wParam,lParam,output))return 1;}return 0;

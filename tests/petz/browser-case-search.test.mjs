@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeCaseSearch,createBrowserCaseSearch,createBrowserCaseMenuToggle} from '../../web/petz/browser-case-search.js';
+import {createBrowserCaseOptions,createNativeCaseSearch,createBrowserCaseSearch,createBrowserCaseMenuToggle} from '../../web/petz/browser-case-search.js';
 
 test('the menu button follows the large and medium Case, hides on the small Case and returns on expansion',()=>{
  const element=()=>({dataset:{},style:{},children:[],appendChild(child){this.children.push(child);}});
@@ -29,6 +29,54 @@ test('the menu button follows the large and medium Case, hides on the small Case
  gear.drawn(actor);gear.close();
  assert.equal(records.at(-1).hidden,true);
  assert.equal(host.children.length,1);
+});
+
+test('Case options hide and restore each button, clear the search and remember the choices',()=>{
+ const saved=new Map(),controls=[],alternate=new Map(),element=()=>({style:{},dataset:{},setAttribute(){},appendChild(){},addEventListener(){},focus(){}});
+ const host=element(),toggle=element(),world={nativeCaseControls:{add:control=>controls.push(control)}};
+ host.ownerDocument={createElement:element};
+ let rows,redraws=0;
+ const options={storage:{getItem:key=>saved.get(key),setItem:(key,value)=>saved.set(key,value)},i18n:{t:key=>key},show:items=>{rows=items;},alternatePress:(el,fn)=>alternate.set(el,fn)};
+ const setup=()=>world.nativeCaseOptions=createBrowserCaseOptions(world,options);
+ const ui={client:()=>host,button:()=>toggle,overlay(){},i18n:options.i18n};
+ setup();
+ const search=createBrowserCaseSearch(world,ui),menu=world.nativeCaseMenuToggle=createBrowserCaseMenuToggle(world,ui);
+ const actor={execution:{field3c24:{},field3c60:1,field3de8:100,field3dec:200,field3df0:300,field140:90,field144:150,field148:332,field14c:400}};
+ function frame(){
+  world.nativeCaseOptions.input(()=>redraws++);search.input(actor,()=>{});menu.input();search.drawn(actor);menu.drawn(actor);
+  return controls.map(c=>c.area(actor)!==null);
+ }
+ assert.deepEqual(frame(),[true,true]);
+ search.setText('ball');
+ alternate.get([...alternate.keys()].find(el=>el.dataset.caseSearchButton))();
+ assert.deepEqual(rows.map(r=>[r.key,r.checked]),[['search',false],['menu',false]]);
+ rows[0].toggle();
+ assert.deepEqual(frame(),[false,true]);
+ assert.equal(search.text(),'');
+ alternate.get(toggle)();
+ rows[1].toggle();
+ assert.deepEqual(frame(),[false,false]);
+ assert.equal(redraws,2);
+ setup().open();
+ assert.deepEqual(rows.map(r=>r.checked),[true,true]);
+ rows[0].toggle();
+ assert.deepEqual(frame(),[true,false]);
+ world.nativeCaseOptions.open();
+ rows[1].toggle();
+ assert.deepEqual(frame(),[true,true]);
+ assert.equal(redraws,4);
+});
+
+test('Case options cannot restore a deployment-disabled search and still work without storage',()=>{
+ let rows;
+ const world={};
+ world.nativeCaseSearch=createNativeCaseSearch(world);
+ const options=createBrowserCaseOptions(world,{uiConfiguration:{disabled:['case.search']},i18n:{t:key=>key},show:items=>{rows=items;}});
+ options.open();
+ assert.deepEqual(rows.map(r=>r.key),['menu']);
+ rows[0].toggle();
+ options.open();
+ assert.equal(rows[0].checked,true);
 });
 
 // case.search disabled behaves as hidden: no button, no field, no search view.

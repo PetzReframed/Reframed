@@ -1,0 +1,72 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Devil Headband.clo",
+  "origin": "installation",
+  "size": 98764,
+  "sha256": "ad3bc28778d11aa5d00c247b261df7c2b577c2f2c1fa95c755d662d04d0839f7",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 8192,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 40960,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 45056,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 7800
+    },
+    "sha256": {
+      "pe/headers.bin": "c93df504770800146640084db10f27b884ac14b2c32e635fa6a561106d1cba9c",
+      "pe/.text.bin": "9dccaa73c9cbbe673d942442dad1f91ab92543c6ef0c878721eade6c1d2123c7",
+      "pe/.rdata.bin": "c91ba435135211665146dedebfbb1a78f8920be8b9009d79d8262722f3dac5af",
+      "pe/.data.bin": "969afeb867451994b539100860cb7520ca978e9fec5aa962850ad8e4aa102fb8",
+      "pe/.reloc.bin": "cf1ee3b5a338ec6a62916fe310fb00c3daac346a815a529dc353b26e95e82151",
+      "pe/debug.bin": "cbcbb7aae5c1edade25a62e408166b54cb6cc45a68a985c5ca4d723e6b349131"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Angel Headband/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Angel Headband/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HEADBAND_DEVIL", "language": 1033, "codepage": 0, "rva": 33632, "size": 2766, "sha256": "e95c9532490b33920178512a7675616421a88a08fb21e23746e82774437e20e5", "kind": "lnz", "file": "lnz/CLOT_HEADBAND_DEVIL.clz"},
+    {"type": "FLH", "name": "CLOT_HEADBAND_DEVIL_AWAY", "language": 1033, "codepage": 0, "rva": 36400, "size": 132, "sha256": "455a623dd0dba85f8c802aa06f4d2ae47114f93decfa476448613d03ed965498", "kind": "filmstrips", "file": "filmstrips/CLOT_HEADBAND_DEVIL_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_HEADBAND_DEVIL_AWAY", "language": 1033, "codepage": 0, "rva": 36536, "size": 3652, "sha256": "8bd92a217162d4eda2dc5a7d56df1f17f96144e926391446b2d2e7fac9882b04", "kind": "filmstrips", "file": "filmstrips/CLOT_HEADBAND_DEVIL_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_HEADBAND_DEVIL_AWAY.flh", "palette": "game"}, "picture": {"sha256": "23b5514073b7e6c925762103c1f21c956c3d79cb813216b435b9d7230b049054", "size": 4730, "width": 44, "height": 83, "bits": 8, "head": "424d7a1200000000000036040000280000002c000000530000000100080000000000440e000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HEADBAND_DEVIL", "language": 1033, "codepage": 0, "rva": 40192, "size": 93, "sha256": "01713ca1f704df3ff806c4505bb835a713c31efd4e9252e960ef98e196213c7c", "kind": "text", "file": "text/BEVENT_CLOT_HEADBAND_DEVIL.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HEADBAND_DEVIL", "language": 1033, "codepage": 0, "rva": 40288, "size": 68, "sha256": "61987c668f6fccbfc8654367d4b9cadf074db1f7a544532b4b94f0e39ea39b9d", "kind": "text", "file": "text/SOUNDS_CLOT_HEADBAND_DEVIL.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 40360, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 40440, "size": 126, "sha256": "e5a8c214198e5782354280fc2b6afa248296226aa554b6f353be932ff553da15", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33552, "size": 76, "sha256": "0561369ef1db9fd56947ffebb587b0c9db82c19c0ec1e58b4b8583b5987add48", "kind": "load info", "file": "load info.json"}
+  ]
+}

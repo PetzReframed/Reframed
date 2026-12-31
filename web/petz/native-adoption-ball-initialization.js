@@ -55,6 +55,12 @@ const moduleRows={
  'Toyz/Red Boomerang.toy':[[2,34,0],[6,2,0],[7,12,0],[8,40,11],[9,75,11],[10,18,5],[19,55,11],[25,20,11],[26,35,11],[34,90,11]],
  'Toyz/Beach Ball.toy':[[2,1,0],[6,0,0],[7,8,0],[8,100,0],[9,15,11],[10,10,0],[19,45,11],[23,45,11],[25,90,11],[26,90,11],[27,90,11],[35,90,11],[21,30,0]]
 };
+export function ballAdjectiveRows(container){
+ const ball=ballProperties[container];
+ if(!ball)return moduleRows[container]?.map(row=>row.slice());
+ const [six,seven,rows,chanceTail]=ball;
+ return [[2,1,0],[6,six,0],[7,seven,0],...rows.map(row=>row.slice()),...(chanceTail?[[10,[1,2,33,99],0]]:[])];
+}
 export function createNativeAdoptionBallInitialization(world){
  const fail=n=>{throw new Error(`Native adoption ball initialization requires ${n}.`);};
  const call=(name,...args)=>{if(typeof world[name]!=='function')fail(name);const value=world[name].call(world,...args);if(value?.then)fail(`synchronous ${name}`);return value;};

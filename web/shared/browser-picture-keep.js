@@ -22,11 +22,12 @@ import {BROWSER_PICTURE_PNG_FORMAT,loadBrowserPictureJxl,browserPictureJxlPack,b
 //   nobody holds it. Where a worker cannot be started, every job runs on the calling thread, the event loop turning
 //   between codestreams.
 // - A worker that cannot be used is never waited for. A worker says {ready: true} once its modules have
-//   run; one that cannot be made, fails to load, says nothing at all within BROWSER_PICTURE_KEEP_START_MS (and a short
-//   grace, for a thread that was busy), or reports that its codec did not start ({error: {start: true}}) ends the use
-//   of workers for the visit: that job and every later one run on the calling thread, and one console warning names
-//   the reason. A worker that had worked and then dies has its job run once more on the calling thread; workers stay
-//   in use. A worker that started and is only slow keeps the job's own deadline (timeout), as before.
+//   run. Before any worker has started on the visit, one that cannot be made, fails to load or says nothing at all
+//   within BROWSER_PICTURE_KEEP_START_MS (plus a short grace for a busy thread) ends the use of workers for the visit,
+//   as does a codec start failure ({error: {start: true}}), running that job and every later one on the calling thread
+//   (yielding via MessageChannel) with one console warning. Once a worker has started, a later worker that stalls or
+//   dies has its job run once more on the calling thread while workers stay in use. A worker that started and is only
+//   slow keeps the job's own deadline (timeout), as before.
 // - Web Locks that the browser refuses (a SecurityError where site data is blocked) are replaced, for the visit, by
 //   locks of this realm alone: the codec count is then no longer shared with other tabs, which costs memory at worst.
 // - unpackNow is the synchronous unpack for a file the game opens before it was unpacked ahead (ready() first); it
@@ -58,7 +59,9 @@ export function unpackExactApplicationPicture(keeper,packed,options){
  return Promise.resolve(unpack.call(keeper,packed,options)).then(bytes=>({bytes,owned:false}));
 }
 const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
-const turn=()=>new Promise(resolve=>setTimeout(resolve,0));
+const turn=typeof MessageChannel==='function'
+ ?()=>new Promise(resolve=>{const {port1,port2}=new MessageChannel();port1.onmessage=()=>{port1.close();resolve();};port2.postMessage(null);port2.close();})
+ :()=>new Promise(resolve=>setTimeout(resolve,0));
 const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
 const unavailable=cause=>Object.assign(Error('The picture codec is unavailable.'+(cause?' '+String(cause?.message??cause):'')),{unavailable:true});
 const marks=(bytes,at,text)=>bytes instanceof Uint8Array&&bytes.length>=at+text.length&&[...text].every((c,i)=>bytes[at+i]===c.charCodeAt(0));
@@ -127,7 +130,7 @@ function localLocks(){
 // timeout: foreground lock + codec deadline in milliseconds. unpack(bytes, {signal}) also accepts caller cancellation.
 // start: how long a new worker may stay silent before it is given up (BROWSER_PICTURE_KEEP_START_MS).
 export function createBrowserPictureKeeper({Worker=globalThis.Worker,locks=globalThis.navigator?.locks??null,slots=browserPictureKeepSlots(globalThis.navigator),url=null,quiet=BROWSER_PICTURE_KEEP_QUIET_MS,clock=globalThis,timeout=120000,start=BROWSER_PICTURE_KEEP_START_MS}={}){
- const names=Array.from({length:Math.max(1,slots|0)},(_,i)=>BROWSER_PICTURE_KEEP_LOCK+'.'+(i+1)),local=localLocks(),idle=[],active=new Set(),pending=new Set();let workerless=typeof Worker!=='function',closed=false,granted=typeof locks?.request==='function'?locks:null;
+ const names=Array.from({length:Math.max(1,slots|0)},(_,i)=>BROWSER_PICTURE_KEEP_LOCK+'.'+(i+1)),local=localLocks(),idle=[],active=new Set(),pending=new Set();let workerless=typeof Worker!=='function',proven=false,closed=false,granted=typeof locks?.request==='function'?locks:null;
  // The browser's locks while it grants them. A request it refuses before the work began (site data blocked: Firefox
  // rejects with SecurityError) is asked of this realm's own locks, and so is every later one: only this tab's codecs
  // are then counted, since the browser gave no lock to share with the others.
@@ -144,7 +147,7 @@ export function createBrowserPictureKeeper({Worker=globalThis.Worker,locks=globa
  // No worker is started again on this visit; said once, with the reason.
  const giveUp=reason=>{if(workerless)return;workerless=true;globalThis.console?.warn('The picture codec worker is not used on this visit ('+reason+'); pictures are decoded on the calling thread.');};
  const answer=(op,data)=>op==='pixels'||op==='chosen'?(data?.bytes?{width:data.width,height:data.height,rgba:data.bytes}:null):op==='pack'?(data?.bytes?{packed:data.bytes,thumb:data.thumb??null}:{reason:data?.reason??'corrupt'}):op==='photo'?(data?.bytes?{file:data.bytes,thumb:data.thumb??null,alpha:data.alpha===true}:{reason:data?.reason??'corrupt'}):data?.bytes??null;
- function run(op,bytes,side,signal){return new Promise((resolve,reject)=>{
+ function run(op,bytes,side,signal,maxPixels=0){return new Promise((resolve,reject)=>{
   if(signal.aborted){reject(pictureAbort(signal));return;}
   let unit;try{unit=idle.pop()??{worker:new Worker(url??new URL('./browser-picture-keep-worker.js',import.meta.url),{type:'module'}),used:false,started:false,timer:null};}catch(error){giveUp('it could not be created: '+String(error?.message??error));reject(unavailable(error));return;}
   // Root active workers in the keeper, not only in their own event-handler closure cycle.
@@ -155,37 +158,42 @@ export function createBrowserPictureKeeper({Worker=globalThis.Worker,locks=globa
   // A new worker that says nothing (not even that it started) is not waited for until the job's deadline. The grace
   // lets a message that was already waiting behind a busy thread arrive before the worker is given up.
   if(!unit.started){
-   const silent=()=>{giveUp('it did not start within '+start/1000+' seconds');done(reject,unavailable('Its worker did not start.'),false);};
+   const silent=()=>{
+    if(!proven)giveUp('it did not start within '+start/1000+' seconds');
+    else globalThis.console?.warn('A picture codec worker did not start within '+start/1000+' seconds; its job runs again on the calling thread.');
+    done(reject,unavailable('Its worker did not start.'),false);
+   };
    waking=clock.setTimeout(()=>{waking=clock.setTimeout(silent,START_GRACE_MS);waking?.unref?.();},start);waking?.unref?.();
   }
   unit.worker.onmessage=({data})=>{
    if(!unit.started){unit.started=true;clock.clearTimeout(waking);waking=null;}
-   if(data?.ready===true)return;
    if(data?.error?.start===true){giveUp('its codec did not start: '+String(data.error.message));done(reject,unavailable(data.error.message),false);return;}
+   proven=true;
+   if(data?.ready===true)return;
    if(data?.error)done(reject,Object.assign(Error(String(data.error.message)),data.error.reason?{reason:data.error.reason}:{}),true);
    else done(resolve,op===exactUnpack?{bytes:data?.bytes,owned:true}:answer(op,data),true);
   };
-  // A worker that fails before its first answer could not be started here (its script, module workers): none is tried
-  // again. One that had answered and then fails has this job run again on the calling thread (job).
+  // A worker that fails before any worker has started here could not be started (its script, module workers): none is
+  // tried again. Once workers have proven usable, a stalled or failed worker has its job run once on the calling thread.
   unit.worker.onerror=unit.worker.onmessageerror=event=>{
    if(settled)return;event?.preventDefault?.();
    const said=String(event?.message??'no message from the browser');
-   if(!unit.used)giveUp('it failed to load or run: '+said);
+   if(!unit.used&&!proven)giveUp('it failed to load or run: '+said);
    else globalThis.console?.warn('A picture codec worker stopped ('+said+'); its job runs again on the calling thread.');
    done(reject,unavailable(event?.message),false);
   };
   signal.addEventListener('abort',stop,{once:true});
-  try{const copy=bytes.slice();unit.worker.postMessage({op:op===exactUnpack?'unpack':op,bytes:copy,side},[copy.buffer]);}catch(error){done(reject,error,false);}
+  try{const copy=bytes.slice();unit.worker.postMessage({op:op===exactUnpack?'unpack':op,bytes:copy,side,...(maxPixels?{maxPixels}:{})},[copy.buffer]);}catch(error){done(reject,error,false);}
  });}
- async function job(op,bytes,side=0,signal){
+ async function job(op,bytes,side=0,signal,maxPixels=0){
   if(signal.aborted)throw pictureAbort(signal);
-  if(!workerless)try{return await run(op,bytes,side,signal);}catch(error){if(!error.unavailable)throw error;}
+  if(!workerless)try{return await run(op,bytes,side,signal,maxPixels);}catch(error){if(!error.unavailable)throw error;}
   if(signal.aborted)throw pictureAbort(signal);
   if(!browserSoundFile(bytes)&&!browserSoundKept(bytes))await loadBrowserPictureJxl({encoder:op==='pack'||op==='thumb'||op==='photo'});await turn();
   if(signal.aborted)throw pictureAbort(signal);
   try{
    if(op==='pack'){const made=await packBrowserPictureTurns(bytes,{thumb:side});return answer(op,made.packed?{bytes:made.packed,thumb:made.thumb}:made);}
-   if(op==='photo'){const made=await browserPictureJxlPhotoTurns(bytes,{thumb:side}).catch(error=>{if(error?.reason)return{reason:error.reason};throw error;});return answer(op,made.jxl?{bytes:made.jxl,thumb:made.thumb,alpha:made.alpha}:made);}
+   if(op==='photo'){const made=await browserPictureJxlPhotoTurns(bytes,{thumb:side,...(maxPixels?{maxPixels}:{})}).catch(error=>{if(error?.reason)return{reason:error.reason};throw error;});return answer(op,made.jxl?{bytes:made.jxl,thumb:made.thumb,alpha:made.alpha}:made);}
    if(op===exactUnpack)return {bytes:await unpackBrowserPictureTurns(bytes),owned:false};
    return op==='pixels'?browserPictureJxlPixels(bytes):op==='chosen'?browserPictureJxlChosen(bytes):op==='thumb'?await thumbBrowserPictureTurns(bytes,side):await unpackBrowserPictureTurns(bytes);
   }finally{await turn();}
@@ -199,12 +207,12 @@ export function createBrowserPictureKeeper({Worker=globalThis.Worker,locks=globa
  }
  // Bound the complete foreground wait, including an occupied origin lock. Cancellation ends a worker rather than
  // retrying a timed-out codec on the game thread; inline codecs can stop only between their asynchronous turns.
- async function perform(op,bytes,side=0,background=false,signal){
+ async function perform(op,bytes,side=0,background=false,signal,maxPixels=0){
   if(closed)throw new DOMException('The picture keeper is closed.','AbortError');
   const controller=new AbortController(),stop=()=>controller.abort(pictureAbort(signal));let timer;
   pending.add(controller);if(signal?.aborted)stop();else signal?.addEventListener('abort',stop,{once:true});
   if(!background)timer=clock.setTimeout(()=>controller.abort(new DOMException('Picture work timed out after '+timeout/1000+' seconds.','TimeoutError')),timeout);
-  try{return await pictureWait(()=>slot(background,()=>job(op,bytes,side,controller.signal),controller.signal),controller.signal);}
+  try{return await pictureWait(()=>slot(background,()=>job(op,bytes,side,controller.signal,maxPixels),controller.signal),controller.signal);}
   finally{clock.clearTimeout(timer);signal?.removeEventListener('abort',stop);pending.delete(controller);}
  }
  // A file's package, {packed, thumb} (thumb: a thumbnail of at most that side, else null); {reason} for a file the
@@ -220,9 +228,9 @@ export function createBrowserPictureKeeper({Worker=globalThis.Worker,locks=globa
  }
  // A JPEG XL photo's file made from the photo writer's PNG, or a .jxl photo file looked at: {file, thumb, alpha}, {reason}
  // for one it cannot make or read, undefined when the codec cannot run now (browserPictureJxlPhotoTurns).
- async function photo(bytes,{background=false,thumb=0}={}){
+ async function photo(bytes,{background=false,thumb=0,maxPixels=0}={}){
   if(closed)return undefined;
-  try{return await perform('photo',bytes,thumb,background);}catch{return undefined;}
+  try{return await perform('photo',bytes,thumb,background,undefined,maxPixels);}catch{return undefined;}
  }
  const unpack=(packed,{signal}={})=>perform('unpack',packed,0,false,signal),pixels=bytes=>perform('pixels',bytes),chosen=bytes=>perform('chosen',bytes);
  const later=work=>{const timer=setTimeout(()=>{if(!closed)work();},quiet);timer?.unref?.();};
@@ -257,7 +265,9 @@ export const browserPictureKeeper=()=>shared??=createBrowserPictureKeeper();
 // Pack missing backup files outside IndexedDB. Recheck every unprepared name
 // inside the same transaction that will publish the files. Another tab can
 // remove or replace a previously stored picture while the codec is running.
-export async function restoreBrowserPictureFiles(entries,transaction,record,prepare){
+// beforeCommit runs synchronously inside the final write transaction so a refused settings write
+// can abort the picture changes too. It never runs on a preparation pass.
+export async function restoreBrowserPictureFiles(entries,transaction,record,prepare,beforeCommit){
  const prepared=new Map();
  for(;;){
   const missing=[];
@@ -278,7 +288,9 @@ export async function restoreBrowserPictureFiles(entries,transaction,record,prep
    }
    function merge(){
     if(write===entries.length){
-     done({imported,duplicates,kept,total:entries.length,...(skipped.length?{skipped}:{})});
+     const result={imported,duplicates,kept,total:entries.length,...(skipped.length?{skipped}:{})};
+     beforeCommit?.(result);
+     done(result);
      return;
     }
     const entry=entries[write++];

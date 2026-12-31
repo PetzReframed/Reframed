@@ -29,11 +29,11 @@ import { createNativePetStartupInfo } from "./native-pet-startup-info.js";
 import { createNativeScriptQueue } from "./native-script-queue.js";
 import { createNativeFudgerSetup } from "./native-fudger-setup.js";
 import { createNativePetting } from "./native-petting.js";
-import { createNativeStoredActions } from "./native-stored-actions.js";
+import { createNativeStoredActions, registerNativeActionReader } from "./native-stored-actions.js";
 import { createNativeActionTransitions } from "./native-action-transitions.js";
 import { createNativePetGoalDispatch } from "./native-pet-goal-dispatch.js";
 import { createNativePetStateVirtuals } from "./native-pet-state-virtuals.js";
-import { nativeStackWords } from "./native-stack-storage.js";
+import { nativeStackWords, nativePlaybackWords } from "./native-stack-storage.js";
 import { createNativeStackReset } from "./native-stack-reset.js";
 import { createNativeStackOperands } from "./native-stack-operands.js";
 import { createNativeStackRand } from "./native-stack-rand.js";
@@ -154,7 +154,8 @@ export async function createNativeBreedStartupDispatch(moduleOwner, moduleBytes,
     // Primary action calls +ac (480860) on shared ScriptSprites, including Mouse.
     pushStoredAction: sharedBody((actor, ...args) => createNativeStoredActions(actor, world).pushStoredAction(...args)),
     virtualPushStoredAction: sharedBody((actor, ...args) => createNativeStoredActions(actor, world).pushStoredAction(...args)),
-    getPrimaryActionWords: sharedBody((_actor, source) => nativeStackWords(source)),
+    getPrimaryActionWords: registerNativeActionReader(sharedBody((_actor, source, mode) =>
+      mode === nativePlaybackWords ? nativePlaybackWords(source) : nativeStackWords(source))),
     pushTransitionToNeutralPos: sharedBody((actor, target) => createNativeActionTransitions(actor, world).pushTransitionToNeutralPos(target)),
     dispatchPettingGoal: body((actor, id, token) => goals().dispatchPettingGoal(actor, id, token)),
     dispatchPettingGoalTask: body((actor, id, token) => goals().dispatchPettingGoalTask(actor, id, token)),

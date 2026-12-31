@@ -17,15 +17,18 @@ chooser's Adoption Center. While the visit lasts, the page renews the claim; a
 claim not renewed for CLAIM_SECONDS, or older than the visit limit plus
 CLAIM_MARGIN however often renewed, returns the pet to the list. When the player
 adopts it, the game asks the server to accept the adoption before completing
-it: only a claim that is still held is accepted, and accepting deletes the
-file. So at most one game completes an adoption, and a pet whose visit ends any
-other way (or whose page is gone) is listed again. Waiting pets have no expiry.
+it. Only a claim still held can be accepted. Acceptance moves the pet out of
+circulation, keeping a private copy for the configured period in case the game
+cannot finish saving it. A visit that ends without acceptance returns the pet
+to the list. Waiting pets have no expiry.
 
 Layout under the private directory (never under a served root):
   available/<id>.<withdraw hash>.<last claim hash>.pet
   claimed/<id>.<withdraw hash>.<claim hash>.<expiry>.<hard cap>.pet
+  adopted/<id>.<acceptance time in Unix seconds>.pet
   files/<id>/manifest.json and 0.bin, 1.bin, ... for pets with companion files
-Only the pet moves. Its rename publishes the complete set and its removal retires it.
+  portraits/<id>.mask for pets with a portrait mask
+Only the pet moves. Its location determines whether the complete set is available.
 """
 from collections import deque
 from contextlib import contextmanager
@@ -51,6 +54,7 @@ from server.shared.runtime_config import ENV_PATH, exact_origins, load_environme
 ROOT = ENV_PATH.parent
 KEYS = ('PETZ_REHOMING_ENABLED', 'PETZ_REHOMING_DIR', 'PETZ_REHOMING_MAX_PETS', 'PETZ_REHOMING_MAX_TOTAL_BYTES',
         'PETZ_REHOMING_MAX_PET_BYTES', 'PETZ_REHOMING_UPLOADS_PER_IP_DAY', 'PETZ_REHOMING_ADOPTIONS_PER_IP_DAY',
+        'PETZ_REHOMING_ADOPTED_RETENTION_HOURS',
         'PETZ_REHOMING_VISIT_SECONDS', 'PETZ_REHOMING_VISITS_PER_IP_DAY', 'PETZ_REHOMING_NAME_FILTER',
         'PETZ_REHOMING_BLOCKED_WORDS_FILE', 'PETZ_REHOMING_ALLOWED_WORDS_FILE', 'PETZ_REHOMING_ALLOWED_ORIGINS')
 LOG = logging.getLogger('server.petz.rehoming')
@@ -76,6 +80,7 @@ NO_CLAIM = '0' * 32
 ID = re.compile(r'[0-9a-f]{24}')
 AVAILABLE = re.compile(r'([0-9a-f]{24})\.([0-9a-f]{32})\.([0-9a-f]{32})\.pet')
 CLAIMED = re.compile(r'([0-9a-f]{24})\.([0-9a-f]{32})\.([0-9a-f]{32})\.([0-9]{1,12})(?:\.([0-9]{1,12}))?\.pet')
+ADOPTED = re.compile(r'([0-9a-f]{24})\.([0-9]{1,12})\.pet')
 TOKEN = re.compile(r'[0-9a-f]{32}')
 
 
@@ -95,6 +100,7 @@ class RehomingConfig:
     blocked_words: Path | None = None
     allowed_words: Path | None = None
     allowed_origins: tuple[str, ...] = ()
+    adopted_retention_hours: int = 72
 
     @property
     def max_plain_request_bytes(self):
@@ -120,10 +126,11 @@ def load_rehoming_config(path=ENV_PATH, environ=None):
     def words(key):
         value = values.get(key, '')
         return (ROOT / value).resolve() if value else None
-    def integer(key, default, low, high):
+    def integer(key, default, low, high=None):
         value = values.get(key, str(default))
-        if not re.fullmatch(r'[0-9]{1,10}', value) or not low <= int(value) <= high:
-            raise ValueError(f'{key} must be an integer from {low} to {high}')
+        if not re.fullmatch(r'[0-9]{1,10}', value) or int(value) < low or (high is not None and int(value) > high):
+            bounds = f'from {low} to {high}' if high is not None else f'of at least {low}'
+            raise ValueError(f'{key} must be an integer {bounds}')
         return int(value)
     directory = Path(values.get('PETZ_REHOMING_DIR', 'local/rehoming'))
     if not directory.is_absolute():
@@ -137,7 +144,8 @@ def load_rehoming_config(path=ENV_PATH, environ=None):
         integer('PETZ_REHOMING_ADOPTIONS_PER_IP_DAY', 5, 1, 100),
         integer('PETZ_REHOMING_VISIT_SECONDS', 60, 30, 1800),
         integer('PETZ_REHOMING_VISITS_PER_IP_DAY', 20, 1, 500), name_filter == 'true',
-        words('PETZ_REHOMING_BLOCKED_WORDS_FILE'), words('PETZ_REHOMING_ALLOWED_WORDS_FILE'), origins)
+        words('PETZ_REHOMING_BLOCKED_WORDS_FILE'), words('PETZ_REHOMING_ALLOWED_WORDS_FILE'), origins,
+        integer('PETZ_REHOMING_ADOPTED_RETENTION_HOURS', RehomingConfig.adopted_retention_hours, 1))
 
 
 def load_breeds(web_root):
@@ -288,27 +296,25 @@ class RehomingStore:
         self._verdicts = {}
         self._checked_files = {}
 
-    # Per-client daily allowances: in memory, per process, like crash reports.
-    def _allowance(self, kind, address, take):
+    # Daily allowances are in memory per process. Hold self._lock from checking
+    # through recording a successful rename so another request cannot take the last place.
+    def _allowance(self, kind, address):
         limit = {'upload': self.config.uploads_per_ip, 'visit': self.config.visits_per_ip, 'adoption': self.config.adoptions_per_ip}[kind]
         now, clients = self.clock(), self._clients[kind]
-        with self._lock:
-            for key in list(clients):
-                rows = clients[key]
-                while rows and rows[0] <= now - DAY:
-                    rows.popleft()
-                if not rows:
-                    del clients[key]
-            rows = clients.get(address)
-            if rows is None:
-                if len(clients) >= self.MAX_CLIENTS:
-                    raise RehomingRejected(503, 'The Adoption Center is busy; try later')
-                rows = deque()
-            if len(rows) >= limit:
-                raise RehomingRejected(429, kind + '-limit')
-            if take:
-                rows.append(now)
-                clients[address] = rows
+        for key in list(clients):
+            rows = clients[key]
+            while rows and rows[0] <= now - DAY:
+                rows.popleft()
+            if not rows:
+                del clients[key]
+        rows = clients.get(address)
+        if rows is None:
+            if len(clients) >= self.MAX_CLIENTS:
+                raise RehomingRejected(503, 'The Adoption Center is busy; try later')
+            rows = clients[address] = deque()
+        if len(rows) >= limit:
+            raise RehomingRejected(429, kind + '-limit')
+        return rows
 
     @contextmanager
     def admission(self, kind, address):
@@ -318,7 +324,10 @@ class RehomingStore:
             raise RehomingRejected(503, 'The Adoption Center is busy; try later')
         try:
             # Every upload attempt uses an allowance; a visit once the claim succeeds.
-            self._allowance(kind, address, kind == 'upload')
+            with self._lock:
+                rows = self._allowance(kind, address)
+                if kind == 'upload':
+                    rows.append(self.clock())
             yield
         finally:
             self._in_flight.release()
@@ -326,8 +335,14 @@ class RehomingStore:
     @contextmanager
     def _locked(self):
         # Cross-process lock, so several server processes may share the directory.
-        for name in ('available', 'claimed'):
-            (self.directory / name).mkdir(parents=True, exist_ok=True, mode=0o700)
+        for name in ('available', 'claimed', 'adopted', 'files', 'portraits'):
+            folder = self.directory / name
+            if name not in ('files', 'portraits'):
+                folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+            # Expiry can remove companion files on any request. Do not follow
+            # a redirected directory outside this store during cleanup.
+            if folder.is_symlink() or folder.resolve() != folder:
+                raise RehomingRejected(503, 'Rehomed pet storage is unavailable')
         with self._lock, (self.directory / '.rehoming.lock').open('a+b') as lock:
             if lock.tell() == 0:
                 lock.write(b'\0')
@@ -340,7 +355,7 @@ class RehomingStore:
                 except OSError as error:
                     raise RehomingRejected(503, 'The Adoption Center is busy; try later') from error
                 try:
-                    yield
+                    yield self._purge_adoptions()
                 finally:
                     lock.seek(0)
                     msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
@@ -351,7 +366,7 @@ class RehomingStore:
                 except BlockingIOError as error:
                     raise RehomingRejected(503, 'The Adoption Center is busy; try later') from error
                 try:
-                    yield
+                    yield self._purge_adoptions()
                 finally:
                     fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
 
@@ -365,6 +380,22 @@ class RehomingStore:
                 elif not entry.name.startswith('.pending-'):
                     raise RehomingRejected(503, 'Rehomed pet storage is unavailable')
         return rows
+
+    def _purge_adoptions(self):
+        """Remove expired recoveries under the store lock. Count any failed deletions against storage."""
+        cutoff = int(self.clock()) - self.config.adopted_retention_hours * 3600
+        kept = []
+        for match, entry in self._scan('adopted', ADOPTED):
+            if int(match[2]) <= cutoff:
+                try:
+                    os.unlink(entry.path)
+                except OSError:
+                    LOG.warning('Rehoming: could not remove expired adoption')
+                else:
+                    self._remove_extras(match[1])
+                    continue
+            kept.append((match, entry))
+        return kept
 
     def _expire(self):
         now = int(self.clock())
@@ -494,7 +525,7 @@ class RehomingStore:
         try:
             self._portrait_path(pet_id).unlink(missing_ok=True)
             folder = self.directory / 'files' / pet_id
-            if folder.is_dir() and not folder.is_symlink():
+            if folder.is_dir() and not folder.is_symlink() and folder.resolve() == folder:
                 for path in folder.iterdir():
                     if path.name == 'manifest.json' or re.fullmatch(r'[0-9]{1,2}\.bin', path.name):
                         path.unlink()
@@ -586,22 +617,25 @@ class RehomingStore:
         manifest = json.dumps(rows, separators=(',', ':')).encode('ascii') if files else b''
         added = len(clean) + len(mask) + len(manifest) + sum(len(raw) for _, raw in files)
         withdraw, pet_id = secrets.token_hex(16), secrets.token_hex(12)
-        with self._locked():
+        with self._locked() as adopted:
             self._expire()
             stored = self._scan('available', AVAILABLE) + self._scan('claimed', CLAIMED)
             pending = []
             for name in ('available', 'claimed'):
                 with os.scandir(self.directory / name) as entries:
                     pending += [entry.stat(follow_symlinks=False).st_size for entry in entries if entry.name.startswith('.pending-')]
-            total = sum(entry.stat(follow_symlinks=False).st_size for _, entry in stored) + sum(pending)
-            # Companion files remain under the same id during claims, expiry and release.
-            listed_ids = {match[1] for match, _ in stored}
+            # Recovery occupies storage but no active place in the Adoption Center.
+            retained = stored + adopted
+            total = sum(entry.stat(follow_symlinks=False).st_size for _, entry in retained) + sum(pending)
+            retained_ids = {match[1] for match, _ in retained}
+            if pet_id in retained_ids:
+                raise RehomingRejected(503, 'Rehomed pet storage is unavailable')
             packages = self.directory / 'files'
             if packages.exists():
                 for folder in packages.iterdir():
-                    if not ID.fullmatch(folder.name) or folder.is_symlink() or not folder.is_dir():
+                    if not ID.fullmatch(folder.name) or folder.is_symlink() or not folder.is_dir() or folder.resolve() != folder:
                         raise RehomingRejected(503, 'Rehomed pet storage is unavailable')
-                    if folder.name not in listed_ids:
+                    if folder.name not in retained_ids:
                         self._remove_extras(folder.name)
                     if folder.exists():
                         total += sum(path.lstat().st_size for path in folder.iterdir())
@@ -612,7 +646,7 @@ class RehomingStore:
                     for entry in entries:
                         match = re.fullmatch(r'([0-9a-f]{24})\.mask', entry.name)
                         if match and entry.is_file(follow_symlinks=False):
-                            if match[1] in listed_ids:
+                            if match[1] in retained_ids:
                                 total += entry.stat(follow_symlinks=False).st_size
                             else:
                                 os.unlink(entry.path)
@@ -651,10 +685,11 @@ class RehomingStore:
         """Start a visit: the pet leaves the list for this claim."""
         if not ID.fullmatch(pet_id):
             raise RehomingRejected(404, 'adopted')
-        # A player who cannot adopt today does not take a pet out for a visit either.
-        self._allowance('adoption', address, False)
-        token, now = secrets.token_hex(16), int(self.clock())
+        token = secrets.token_hex(16)
         with self._locked():
+            # A player who cannot adopt today does not take a pet out for a visit either.
+            self._allowance('adoption', address)
+            visits = self._allowance('visit', address)
             self._expire()
             match, entry = self._find('available', AVAILABLE, pet_id)
             if match is None or self._hidden(pet_id, entry.path):
@@ -666,10 +701,12 @@ class RehomingStore:
                 raise RehomingRejected(409, 'files-changed')
             package = self._files(pet_id, data, claim=True)
             portrait = self._portrait_field(pet_id)
+            now = int(self.clock())
             cap = now + self.config.visit_seconds + CLAIM_MARGIN
             target = self.directory / 'claimed' / f'{pet_id}.{match[2]}.{_hash(token)}.{min(now + CLAIM_SECONDS, cap)}.{cap}.pet'
             # One rename takes the pet; a second claim no longer finds it.
             os.rename(entry.path, target)
+            visits.append(now)
         # Claim bytes were checked under the lock. Encoding a large package can
         # run while other players browse or claim a different pet.
         for item in package:
@@ -681,7 +718,6 @@ class RehomingStore:
             data = sanitize(data, None, self._name_check() if self.names is not None else None)
         except PetFileError:
             pass
-        self._allowance('visit', address, True)
         return {**portrait, **({'files': package} if package else {}), 'claim': token, 'renew': RENEW_SECONDS, 'visitSeconds': self.config.visit_seconds,
                 'pet': base64.b64encode(data).decode('ascii')}
 
@@ -710,12 +746,12 @@ class RehomingStore:
     def adopted(self, pet_id, payload, address):
         """The adopting game asks before it completes the adoption: accepted only for a claim still held."""
         claim = self._token(payload, 'claim')
-        self._allowance('adoption', address, False)
         with self._locked():
+            adoptions = self._allowance('adoption', address)
             match, entry = self._held(pet_id, claim)
-            os.unlink(entry.path)
-            self._remove_extras(pet_id)
-        self._allowance('adoption', address, True)
+            now = int(self.clock())
+            os.rename(entry.path, self.directory / 'adopted' / f'{match[1]}.{now}.pet')
+            adoptions.append(now)
         return {'adopted': True}
 
     def release(self, pet_id, payload):

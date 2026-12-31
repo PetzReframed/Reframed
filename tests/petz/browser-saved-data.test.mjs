@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import '../../web/petz/browser-capabilities.js';
 import {createBrowserSavedData,requestBrowserStoragePersistence,readBrowserStorageState,keepBrowserStoragePersistence,browserSavedDataRisk,browserStoragePersistenceRecord,BROWSER_SAVED_DATA_CONTROL} from '../../web/petz/browser-saved-data.js';
 import {createBrowserErrorReport} from '../../web/shared/browser-error-report.js';
+import {createRecycleBin} from '../../web/petz/browser-recycle-bin.js';
 import {createBrowserLocalFilesPanel} from '../../web/petz/browser-local-files-panel.js';
 import {LocalFileError} from '../../web/petz/browser-local-files-types.js';
 import {openBrowserLocalFilesStore} from '../../web/petz/browser-local-files-store.js';
@@ -145,7 +146,7 @@ async function summaryWindow({storageManager=manager(),rows=[],snapshot=null,val
  const {view,add}=localFilesDocument(),container=add('area'),requests=[];
  view.navigator.storage=storageManager;view.fetch=(...args)=>{requests.push(args);throw Error('Nothing is sent anywhere.');};
  const storage={getItem:key=>values.has(key)?values.get(key):null,setItem:(key,value)=>values.set(key,String(value)),removeItem:key=>values.delete(key)},game=snapshot&&{snapshot:async()=>snapshot};
- const panel=createBrowserLocalFilesPanel({container,storage,capabilities,game:()=>game,running:()=>Boolean(game),openStore:openStore??(async()=>({list:async()=>rows.map(row=>({...row})),close(){}})),...(i18n?{i18n}:{})});
+ const panel=createBrowserLocalFilesPanel({container,bin:createRecycleBin('files',memoryIndexedDB()),storage,capabilities,game:()=>game,running:()=>Boolean(game),openStore:openStore??(async()=>({list:async()=>rows.map(row=>({...row})),close(){}})),...(i18n?{i18n}:{})});
  const v=localFilesWindowView(container);await panel.open();await localFilesIdle(v);await settle();
  const place=()=>v.one('[data-local-files-storage]'),ask=()=>v.one('[data-local-files-storage-ask]');
  return{panel,v,values,requests,storageManager,place,ask,text:()=>shownText(place().children[0]),offered:()=>ask().style.visibility==='visible'&&ask().disabled===false,press:async()=>{ask().click();await settle();}};
@@ -169,11 +170,11 @@ test('File Manager says what the game measured of the player\'s files, by folder
 });
 test('after a change in the window the summary measures again and asks the browser for its estimate again',async()=>{
  const rows=[stored('skinz','Sunset.bmp',800*600*3+54),stored('songz','Rain Song.wav',12*MIB)],figures={usage:40*MIB};
- const store={list:async()=>rows.map(row=>({...row})),remove:async key=>{rows.splice(rows.findIndex(row=>row.key===key),1);return true;},close(){}};
+ const store={list:async()=>rows.map(row=>({...row})),read:async key=>({bytes:Uint8Array.of(1),...rows.find(row=>row.key===key)}),remove:async key=>{rows.splice(rows.findIndex(row=>row.key===key),1);return true;},close(){}};
  const browser={async persisted(){return true;},async persist(){return true;},async estimate(){return{usage:figures.usage,quota:64*GIB};}};
  const w=await summaryWindow({storageManager:browser,openStore:async()=>store});
  assert.match(w.text(),/^Measured by the game: Skinz 1\.4 MB and Songz 12\.0 MB\. .*: 40\.0 MB used of 64\.0 GB allowed\./);
- // The song is deleted with the window's own question; the browser then counts less.
+ // Moving the song into the Recycle Bin reduces the active total and refreshes the site estimate.
  w.v.folder('songz').click();w.v.row('Rain Song.wav').click();w.v.button('Delete').click();figures.usage=28*MIB;
  w.v.question().buttons[0].click();await localFilesIdle(w.v);await settle();
  assert.match(w.text(),/^Measured by the game: Skinz 1\.4 MB\. .*: 28\.0 MB used of 64\.0 GB allowed\./);w.panel.close();

@@ -1,0 +1,91 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/ToyChestz/Frog.chest",
+  "origin": "installation",
+  "size": 1654186,
+  "sha256": "ffe344c0fe0c579e68bf1f775a7b1ee609feb6c314f8853c938dd9d449fe939a",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 1560576,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 1593344,
+        "size": 8192,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 1601536,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 1557000
+    },
+    "sha256": {
+      "pe/headers.bin": "958a0b4d30759bac2ce25774a6bfc73256dd2ddf9478b335ae61f6c10579b12f",
+      "pe/.text.bin": "3838298eb487df4cd106a21cc6a3e7423897ad1b7a8d01ee1e05fbee3fe5cfc3",
+      "pe/.rdata.bin": "57b1cf5df8099f986ecbb0ea8b6c4c441162cc406e15d43a800a4bd8152fa0fb",
+      "pe/.data.bin": "93157c9caeb25555f9ba8bd2145bf1d66e95793ee828c25594fe932e59748427",
+      "pe/.reloc.bin": "3b713a039101c6a4d2628acfeac55ee599ddc4f2764415825cfd59cd7ce59d9b",
+      "pe/debug.bin": "055ff49420db2db937cf3c3747af93c084172c0ded1f8f2d6e3617e17be0dc4b"
+    }
+  },
+  "entries": [
+    {"type": "BMP", "name": "THUMBNAIL", "language": 1033, "codepage": 0, "rva": 67448, "size": 32310, "sha256": "77afc3b65f55340f323dbd976a3aeb7c65392f5b670d38f28d58a7f9355500ff", "kind": "bitmaps", "file": "bitmaps/THUMBNAIL.jxl", "picture": {"sha256": "77afc3b65f55340f323dbd976a3aeb7c65392f5b670d38f28d58a7f9355500ff", "size": 32310, "width": 112, "height": 96, "bits": 24, "head": "424d367e000000000000360000002800000070000000600000000100180000000000007e0000120b0000120b00000000000000000000"}},
+    {"type": "FLH", "name": "CHEST_H2", "language": 1033, "codepage": 0, "rva": 99760, "size": 1772, "sha256": "4161817f565a98b74cfd45a46344c9e0a560c57b833a0ae8a781ccb71ba8a529", "kind": "filmstrips", "file": "filmstrips/CHEST_H2.flh"},
+    {"type": "FLM", "name": "CHEST_H2", "language": 1033, "codepage": 0, "rva": 101536, "size": 1358136, "sha256": "4e741cc5864d5c7924774a319fb291ba2160f1c11ed36d3c3f1db4921b90d438", "kind": "filmstrips", "file": "filmstrips/CHEST_H2.jxl", "note": {"frames": "filmstrips/CHEST_H2.flh", "palette": "game"}, "picture": {"sha256": "7ed3b69fbfb62875bf7bd20737cc0e4e7e3bd08ce02314fd4c8488853e8af851", "size": 1362086, "width": 176, "height": 7733, "bits": 8, "head": "424da6c81400000000003604000028000000b0000000351e0000010008000000000070c4140000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_FROG", "language": 1033, "codepage": 0, "rva": 1459672, "size": 124, "sha256": "68b3a27fc3a70fd8c94e900917fa05db68cfd5fd9bee60e70609d2bcd52b71b0", "kind": "text", "file": "text/BEVENT_FROG.txt"},
+    {"type": "TXT", "name": "SOUNDS_FROG", "language": 1033, "codepage": 0, "rva": 1459800, "size": 383, "sha256": "87fa45c61a509437a1f0a9737a04b8e12c7a42de7877283469d9d7b41c376f28", "kind": "text", "file": "text/SOUNDS_FROG.txt"},
+    {"type": "WAV", "name": "FROGCHOMP1", "language": 1033, "codepage": 0, "rva": 1460184, "size": 10892, "sha256": "790c7f936aaa1a9945583d44bff1f96ff130ffd75d93fde8f27ac1ab09296c52", "kind": "sounds", "file": "sounds/FROGCHOMP1.wav", "note": {"label": "frogchomp1"}},
+    {"type": "WAV", "name": "FROGCHOMP2", "language": 1033, "codepage": 0, "rva": 1471080, "size": 14312, "sha256": "d82eeadcdcc2dcae5914c6ed5933e89a44f03971fe7efbfa453876b9919cc090", "kind": "sounds", "file": "sounds/FROGCHOMP2.wav", "note": {"label": "frogchomp2"}},
+    {"type": "WAV", "name": "FROGCHOMP3", "language": 1033, "codepage": 0, "rva": 1485392, "size": 9448, "sha256": "275b9a4718778dc068a004859d6491d62ff3cde14c92d3b6b3110ca4dd2ef64e", "kind": "sounds", "file": "sounds/FROGCHOMP3.wav", "note": {"label": "frogchomp3"}},
+    {"type": "WAV", "name": "FROGCHOMP4", "language": 1033, "codepage": 0, "rva": 1494840, "size": 7308, "sha256": "bb8325ca4bb8668c940760db9d2d81d0ee5ad526b0359d93b3dc556dadc14890", "kind": "sounds", "file": "sounds/FROGCHOMP4.wav", "note": {"label": "frogchomp4"}},
+    {"type": "WAV", "name": "FROGCHOMP5", "language": 1033, "codepage": 0, "rva": 1502152, "size": 12852, "sha256": "d8dea8765a4e202a4e2604a7b5c796398fb15c9d2d6f335a4baed3bf22df8096", "kind": "sounds", "file": "sounds/FROGCHOMP5.wav", "note": {"label": "frogchomp5"}},
+    {"type": "WAV", "name": "FROGCLOSE1", "language": 1033, "codepage": 0, "rva": 1515008, "size": 3960, "sha256": "aad6a4a8dea46260eb876c6074270bdfd152a52fe63bf7034be688b64c3c986c", "kind": "sounds", "file": "sounds/FROGCLOSE1.wav", "note": {"label": "frogclose1"}},
+    {"type": "WAV", "name": "FROGCLOSE2", "language": 1033, "codepage": 0, "rva": 1518968, "size": 3148, "sha256": "f921dadecb9287921ad9d49adf64b5804c39d73881b7ff333c5c9359931cf5c1", "kind": "sounds", "file": "sounds/FROGCLOSE2.wav", "note": {"label": "frogclose2"}},
+    {"type": "WAV", "name": "FROGCLOSE3", "language": 1033, "codepage": 0, "rva": 1522120, "size": 4624, "sha256": "8a1eb366f5e73ed5901d6518276505ff07fee3bd9749af18cdf7ed6c460bc3bd", "kind": "sounds", "file": "sounds/FROGCLOSE3.wav", "note": {"label": "frogclose3"}},
+    {"type": "WAV", "name": "FROGCLOSE4", "language": 1033, "codepage": 0, "rva": 1526744, "size": 3784, "sha256": "f70180b446d95854250ab19fc606d755b71dd0406165f672d4add653bdcdb5e3", "kind": "sounds", "file": "sounds/FROGCLOSE4.wav", "note": {"label": "frogclose4"}},
+    {"type": "WAV", "name": "FROGCLOSE5", "language": 1033, "codepage": 0, "rva": 1530528, "size": 4520, "sha256": "9034f28ad7a860d6a59672cbcc99467ace915b10e8f52ff65eab75e9bf30154c", "kind": "sounds", "file": "sounds/FROGCLOSE5.wav", "note": {"label": "frogclose5"}},
+    {"type": "WAV", "name": "FROGNOISE1", "language": 1033, "codepage": 0, "rva": 1535048, "size": 5896, "sha256": "ddc11672ff547845741d91d890098df2ad33121cbb9d48c8376a3aba0a04d09d", "kind": "sounds", "file": "sounds/FROGNOISE1.wav", "note": {"label": "frognoise1"}},
+    {"type": "WAV", "name": "FROGNOISE2", "language": 1033, "codepage": 0, "rva": 1540944, "size": 5896, "sha256": "70649b9e8b14f756ae33f06de246932144a6694331778ec7997db81fa312949f", "kind": "sounds", "file": "sounds/FROGNOISE2.wav", "note": {"label": "frognoise2"}},
+    {"type": "WAV", "name": "FROGNOISE3", "language": 1033, "codepage": 0, "rva": 1546840, "size": 5072, "sha256": "dfb0b1091fa885b16980f1618d764dc1910305a0e6d901482793f2ed1423f1a8", "kind": "sounds", "file": "sounds/FROGNOISE3.wav", "note": {"label": "frognoise3"}},
+    {"type": "WAV", "name": "FROGNOISE4", "language": 1033, "codepage": 0, "rva": 1551912, "size": 2964, "sha256": "e34483c7b6f15152841953b7f52cdf429e33872e07953f51ae97e31a07d25324", "kind": "sounds", "file": "sounds/FROGNOISE4.wav", "note": {"label": "frognoise4"}},
+    {"type": "WAV", "name": "FROGNOISE5", "language": 1033, "codepage": 0, "rva": 1554880, "size": 5020, "sha256": "7b91ff4f8c89e0faaf14d2573340f8c1854930c23b17fd0db38f1747b33f0a22", "kind": "sounds", "file": "sounds/FROGNOISE5.wav", "note": {"label": "frognoise5"}},
+    {"type": "WAV", "name": "FROGNOISE6", "language": 1033, "codepage": 0, "rva": 1559904, "size": 3904, "sha256": "dfc5d76e86dc4ba9ac401f77cd7927b8da281d563e5eeba90da13d63fc3dd3e3", "kind": "sounds", "file": "sounds/FROGNOISE6.wav", "note": {"label": "frognoise6"}},
+    {"type": "WAV", "name": "FROGNOISE7", "language": 1033, "codepage": 0, "rva": 1563808, "size": 3904, "sha256": "129c9a1e99bfdd53455518ccac276aad519bb10cadffaebb281933796da9af7d", "kind": "sounds", "file": "sounds/FROGNOISE7.wav", "note": {"label": "FROGNOISE7"}},
+    {"type": "WAV", "name": "FROGOPEN1", "language": 1033, "codepage": 0, "rva": 1567712, "size": 5396, "sha256": "82818e867e77087d93794602dec5de9814602b6d51b708366c7cc9b2d16c0cf2", "kind": "sounds", "file": "sounds/FROGOPEN1.wav", "note": {"label": "frogopen1"}},
+    {"type": "WAV", "name": "FROGOPEN2", "language": 1033, "codepage": 0, "rva": 1573112, "size": 6336, "sha256": "ce7de4764dc304ac12ac1b64f2008ce99e459cf506ca953b77c5270de0c76c38", "kind": "sounds", "file": "sounds/FROGOPEN2.wav", "note": {"label": "frogopen2"}},
+    {"type": "WAV", "name": "FROGOPEN3", "language": 1033, "codepage": 0, "rva": 1579448, "size": 3692, "sha256": "7f9e715b57786a4591e6058e89d09e76143e982b6443cec2989cd206d0e6dfe5", "kind": "sounds", "file": "sounds/FROGOPEN3.wav", "note": {"label": "frogopen3"}},
+    {"type": "WAV", "name": "FROGOPEN4", "language": 1033, "codepage": 0, "rva": 1583144, "size": 2984, "sha256": "e0308a2bd0470e650c4561ad545ce1e42f1702ff247fef42b36616909be40604", "kind": "sounds", "file": "sounds/FROGOPEN4.wav", "note": {"label": "frogopen4"}},
+    {"type": "WAV", "name": "FROGOPEN5", "language": 1033, "codepage": 0, "rva": 1586128, "size": 3504, "sha256": "6b9b0b2424c04d3aaf379d7ae93d2b2a9c3d3cd6e4f471aff13d8976b88a2b4f", "kind": "sounds", "file": "sounds/FROGOPEN5.wav", "note": {"label": "frogopen5"}},
+    {"type": 2, "name": "THUMBNAIL", "language": 1033, "codepage": 0, "rva": 35072, "size": 32296, "sha256": "d09b39eefc743427243eba72de0c630822f30537c6bcc4249be95e5502d2bcaa", "kind": "bitmaps", "file": "bitmaps/THUMBNAIL.jxl", "picture": {"sha256": "77afc3b65f55340f323dbd976a3aeb7c65392f5b670d38f28d58a7f9355500ff", "size": 32310, "width": 112, "height": 96, "bits": 24, "head": "424d367e000000000000360000002800000070000000600000000100180000000000007e0000120b0000120b00000000000000000000"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 1589632, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 1589712, "size": 56, "sha256": "75147821e26b4472b875ff97c6cb0423d22a94648501bcb93839364c980b677c", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 67368, "size": 76, "sha256": "2726c1d3c0a99ad1ae6b0df55e09d7bc1382edfea97b41a7714ac73964cfa310", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -26,6 +26,8 @@ resources/petz/**/*.preview.*
 resources/petz/**/.audio-*
 resources/petz/**/*.part
 resources/oddballz/**/*.part
+resources/babyz/**/*.preview.*
+resources/babyz/**/*.part
 
 .env
 .env.*

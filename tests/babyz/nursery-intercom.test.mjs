@@ -43,16 +43,27 @@ function starBallScene(material, random = () => 0, localStorage, dataset = {}, i
   return {toy, hand, advance, timers, sounds, pagehide: () => clock.pagehide()};
 }
 
+function starBallDraws(draws) {
+  return () => {
+    assert.ok(draws.length, "unexpected Star Ball draw");
+    return draws.shift() * 4 / 32768;
+  };
+}
+
 test("Nursery reload restores the free toy rectangle and its physics without replaying a grab", () => {
   const records = new Map(), key = "babyz:Nursery:toy:star-ball";
   const storage = {getItem: k => records.get(k), setItem: (k, v) => records.set(k, v)};
-  const {toy, hand, advance, pagehide} = starBallScene("5", () => 8 / 32768, storage);
+  // Slots 9, 11, 19, 23, 25, 26 (bounce), 27 and 36, then friction out of 100.
+  const draws = [0, 1, 3, 4, 5, 2, 6, 7, 2];
+  const {toy, hand, advance, pagehide} = starBallScene("5", starBallDraws(draws), storage);
+  assert.deepEqual(draws, []);
   toy.pointerdown({...hand, clientX: 216, clientY: 244});
   toy.pointerup({...hand, clientX: 208, clientY: 250});
   advance();
   // The page is left while the ball still rolls, so the roll runs to its end first and the record keeps its rest.
   pagehide();
-  assert.deepEqual(JSON.parse(records.get(key)), {rect: [58, 177, 94, 213], elasticity: 92, friction: 33});
+  assert.deepEqual(JSON.parse(records.get(key)), {rect: [58, 177, 94, 213], elasticity: 92, friction: 33,
+                                                  adjectives: [40, 46, 58, 19, 95, 21, 57]});
   const reopened = starBallScene("5", () => assert.fail("restored toy rerolled its physics"), storage);
   assert.equal(reopened.toy.transform, "translate(58 177)");
   assert.deepEqual(reopened.sounds, []);
@@ -65,6 +76,22 @@ test("Nursery reload restores the free toy rectangle and its physics without rep
     records.set(key, corrupt);
     assert.equal(starBallScene("5", () => 0, storage).toy.transform, undefined);
   }
+});
+
+test("a motion-only Star Ball save draws just the missing traits and keeps them after its next drop", () => {
+  const key = "babyz:Nursery:toy:star-ball", old = {rect: [72, 160, 108, 196], elasticity: 92, friction: 33};
+  const records = new Map([[key, JSON.stringify(old)]]);
+  const storage = {getItem: k => records.get(k), setItem: (k, v) => records.set(k, v)};
+  const draws = [1, 2, 3, 4, 5, 6, 7];
+  const {toy, hand, pagehide} = starBallScene("5", starBallDraws(draws), storage);
+  assert.deepEqual(draws, []);
+  assert.equal(toy.transform, "translate(72 160)");
+  const atRest = {...hand, clientX: 200, clientY: 250};
+  toy.pointerdown(atRest);
+  toy.pointerup(atRest);
+  pagehide();
+  assert.deepEqual(JSON.parse(records.get(key)), {...old, adjectives: [41, 47, 58, 19, 95, 21, 57]});
+  starBallScene("5", () => assert.fail("migrated Star Ball drew again"), storage);
 });
 
 test("an imported Nursery ball keeps its native friction and a separate browser placement", () => {
@@ -132,8 +159,10 @@ test("separate saved Star Ball instances share their ball sounds and retain inde
 });
 
 function assertStarBallRebound(material, afterImpact, afterSound) {
-  const draws = [0, 16 / 32768];
-  const {toy, hand, advance, timers, sounds} = starBallScene(material, () => draws.shift());
+  // Bounce 90 on the sixth draw and friction 99 on the ninth.
+  const draws = [1, 2, 3, 4, 5, 0, 6, 7, 4];
+  const {toy, hand, advance, timers, sounds} = starBallScene(material, starBallDraws(draws));
+  assert.deepEqual(draws, []);
   toy.pointerdown({...hand, clientX: 238});
   toy.pointerup({...hand, clientX: 238, clientY: 110});
   assert.equal(toy.transform, "translate(110 20)");
@@ -221,6 +250,51 @@ test("canceling a second Nursery grab resumes the interrupted throw and its cont
     assert.equal(timers.size, 0);
     assert.ok(reference.sounds.includes("babyz-star-ball-contact"));
     assert.deepEqual(sounds.slice(2), reference.sounds.slice(1));
+  }
+});
+
+test("a restored ball keeps its gravity and signed floor offset after a drop and reload", () => {
+  const key = "babyz:Nursery:toy:star-ball", rect = [0, 0, 36, 36];
+  const records = new Map([[key, JSON.stringify({rect, gravity: 25, floorOffset: -2})]]);
+  const storage = {getItem: k => records.get(k), setItem: (k, v) => records.set(k, v)};
+  const open = () => starBallScene("5", undefined, storage);
+  const drop = ({toy, hand}, clientY) => {
+    toy.pointerdown({...hand, clientY});
+    toy.pointerup({...hand, clientY});
+  };
+  const first = open();
+  drop(first, 110);
+  first.advance();
+  first.advance();
+  assert.equal(first.toy.transform, "translate(50 34)");
+  first.pagehide();
+  const saved = JSON.parse(records.get(key));
+  assert.deepEqual([saved.gravity, saved.floorOffset], [25, -2]);
+  assert.notDeepEqual(saved.rect, rect);
+  const next = open();
+  // Its bottom is at 129, below the adjusted horizon of 128.
+  drop(next, 183);
+  next.advance();
+  assert.equal(next.toy.transform, "translate(50 93)");
+
+  records.set(key, JSON.stringify({rect, gravity: 0, floorOffset: 0}));
+  const floating = open();
+  drop(floating, 110);
+  floating.advance();
+  assert.equal(floating.toy.transform, "translate(50 22)");
+  // A zero-gravity flight cannot be drained to the floor on page exit.
+  floating.toy.setAttribute = () => assert.fail("advanced a zero-gravity flight on page exit");
+  floating.pagehide();
+  assert.deepEqual(JSON.parse(records.get(key)).rect, [50, 22, 86, 58]);
+  assert.equal(open().toy.dataset.gravity, "0");
+});
+
+test("invalid saved motion or a mismatched rectangle leaves the model's physics alone", () => {
+  const rect = [0, 0, 36, 36];
+  for (const record of [{rect, gravity: 101, floorOffset: -241}, {rect, gravity: -5, floorOffset: "1"},
+    {rect, gravity: "36", floorOffset: 0.5}, {rect: [0, 0, 35, 35], gravity: 25, floorOffset: -2}]) {
+    const {toy} = starBallScene("5", undefined, {getItem: () => JSON.stringify(record)}, {gravity: "30"});
+    assert.deepEqual([toy.dataset.gravity, toy.dataset.floorOffset], ["30", undefined]);
   }
 });
 
@@ -322,8 +396,8 @@ test("the Nursery Intercom contacts the floor and rolls from its displayed frame
   }
 });
 
-test("an airborne Nursery Intercom samples the floor beneath its clipped frame at the room edge", () => {
-  const frames = [[36, 36], [150, 37]].map(([width, height]) => ({
+test("an airborne Nursery Intercom samples the floor beneath its clipped frame at the world boundary", () => {
+  const frames = [[36, 36], [350, 37]].map(([width, height]) => ({
     getAttribute: key => ({x: 0, y: 0, width, height})[key], setAttribute() {}, removeAttribute() {},
   }));
   const {toy, hand, advance, sounds} = starBallScene("5", () => 0, undefined, {}, "intercom", 240, frames);
@@ -332,7 +406,7 @@ test("an airborne Nursery Intercom samples the floor beneath its clipped frame a
   toy.pointerup(event);
   assert.equal(toy.transform, "translate(220 53)");
   advance();
-  // The new frame spans x=106..256, reaching the 130-pixel horizon in column one.
+  // ClipToPlaypen bounds airborne sprites at width + 200 (456), so the 350-wide frame spans x=106..456 into column one.
   assert.equal(toy.transform, "translate(106 61)");
   assert.deepEqual(sounds, ["babyz-intercom-pickup", "babyz-intercom-drop"]);
 });
@@ -391,31 +465,47 @@ test("an upward floor throw projects the Rubber Star Ball out of its release dep
   assert.equal(toy.transform, "translate(82 110)");
 });
 
-test("a high Nursery toss stays visible at the upper edge and falls back into reach", () => {
+test("a high Nursery toss flies above the upper edge within the world boundary and falls back into reach", () => {
   const {toy, hand, advance, timers, sounds} = starBallScene("5");
   toy.pointerdown({...hand, clientX: 238, clientY: 160});
   toy.pointerup({...hand, clientX: 238, clientY: 110});
+  const ys = [];
   for (let tick = 0; tick < 8; tick++) {
     advance();
-    assert.equal(toy.transform, "translate(110 0)");
+    ys.push(Number(/^translate\(110 (-?\d+)\)$/.exec(toy.transform)[1]));
     assert.ok(timers.size > 0);
   }
-  let y = 0;
-  for (let tick = 0; tick < 8 && !y; tick++) {
+  assert.equal(ys[0], -20);
+  assert.ok(Math.min(...ys) < -80 && Math.min(...ys) >= -300, ys.join(", "));
+  let y = -1;
+  for (let tick = 0; tick < 8 && y <= 0; tick++) {
     advance();
-    y = Number(toy.transform.match(/ (\d+)\)/)[1]);
+    y = Number(/^translate\(110 (-?\d+)\)$/.exec(toy.transform)[1]);
   }
   assert.ok(y > 0 && y < 95);
   assert.deepEqual(sounds, ["babyz-star-ball-pickup"]);
   toy.pointerdown({...hand, clientX: 238, clientY: y + 90});
   advance();
   assert.equal(toy.transform, `translate(110 ${y})`);
+
+  // Area::GetWorldBoundary caps drawn ascent at -300 indoors and -1300 in the Back Yard.
+  for (const [room, cap] of [["Nursery", -300], ["Back Yard", -1300]]) {
+    const fast = starBallScene("5", () => 0, undefined, {room});
+    fast.toy.pointerdown({...fast.hand, clientX: 238, clientY: 310});
+    fast.toy.pointerup({...fast.hand, clientX: 238, clientY: 110});
+    let highest = 0;
+    for (let tick = 0; tick < 12; tick++) {
+      fast.advance();
+      highest = Math.min(highest, Number(/^translate\(110 (-?\d+)\)$/.exec(fast.toy.transform)[1]));
+    }
+    assert.equal(highest, cap, room);
+  }
 });
 
-test("a diagonal Nursery floor roll carries on along a clipped side or bottom edge", () => {
-  for (const [x, y, first, second] of [
-    [2, 160, "0 166", "0 170"],
-    [80, 202, "72 204", "67 204"],
+test("a diagonal Nursery floor roll travels past the visible edge and recovers or clamps at rest", () => {
+  for (const [x, y, first, second, resting] of [
+    [2, 160, "-6 166", "-11 170", "0 177"],
+    [80, 202, "72 208", "67 212", "58 204"],
   ]) {
     const {toy, hand, advance, timers, sounds} = starBallScene("5", () => 8 / 32768);
     toy.pointerdown({...hand, clientX: 128 + x + 8, clientY: 90 + y - 6});
@@ -426,35 +516,46 @@ test("a diagonal Nursery floor roll carries on along a clipped side or bottom ed
     assert.equal(toy.transform, `translate(${second})`);
     for (let i = 0; timers.size && i < 20; i++) advance();
     assert.equal(timers.size, 0);
+    assert.equal(toy.transform, `translate(${resting})`);
     assert.deepEqual(sounds, ["babyz-star-ball-pickup", "babyz-star-ball-drop"]);
   }
+  // A roll that stops completely outside the visible room snaps to the border and rolls back inside.
+  const offscreen = starBallScene("5", () => 0, undefined, {friction: "50", elasticity: "50"});
+  offscreen.toy.pointerdown({...offscreen.hand, clientX: 178, clientY: 250});
+  offscreen.toy.pointerup({...offscreen.hand, clientX: 130, clientY: 250});
+  for (let i = 0; offscreen.timers.size && i < 30; i++) offscreen.advance();
+  assert.equal(offscreen.timers.size, 0);
+  const [finalX, finalY] = offscreen.toy.transform.match(/-?\d+/g).map(Number);
+  assert.ok(finalX > 0 && finalX <= 220 && finalY >= 0 && finalY <= 204, offscreen.toy.transform);
 });
 
-test("a floor impact clipped by the Nursery lower edge still rebounds into view", () => {
+test("a floor impact below the Nursery lower edge projects within the world boundary and rebounds into view", () => {
   // Bind with the smaller room so the projected impact extends below its visible floor.
   const {toy: ball, hand: input, advance: tick, sounds: heard} = starBallScene("5", () => 0, undefined, {}, "star-ball", 134);
   ball.pointerdown({...input, clientX: 238});
   ball.pointerup({...input, clientX: 238, clientY: 110});
   tick();
   tick();
-  assert.equal(ball.transform, "translate(110 98)");
+  assert.equal(ball.transform, "translate(110 100)");
   tick();
   assert.equal(ball.transform, "translate(110 89)");
   tick();
   assert.deepEqual(heard, ["babyz-star-ball-pickup", "babyz-star-ball-contact"]);
 });
 
-test("an airborne Nursery ball returns from either side after crossing the logical margin", () => {
-  for (const [x, dx, edge] of [[10, -60, 0], [210, 60, 220]]) {
+test("an airborne Nursery ball travels past either side edge and returns after crossing the logical margin", () => {
+  for (const [x, dx, checkOffscreen] of [[10, -60, pos => pos < 0 && pos >= -200],
+                                         [210, 60, pos => pos > 220 && pos <= 420]]) {
     const {toy, hand, advance} = starBallScene("5");
     toy.pointerdown({...hand, clientX: x + 128 - dx, clientY: 120});
     toy.pointerup({...hand, clientX: x + 128, clientY: 110});
     for (let tick = 0; tick < 3; tick++) {
       advance();
-      assert.ok(toy.transform.startsWith(`translate(${edge} `));
+      const currentX = Number(/^translate\((-?\d+) /.exec(toy.transform)[1]);
+      assert.ok(checkOffscreen(currentX), toy.transform);
     }
     advance();
-    assert.ok(toy.transform.startsWith(`translate(${x} `));
+    assert.ok(toy.transform.startsWith(`translate(${x} `), toy.transform);
   }
 });
 
@@ -492,7 +593,8 @@ test("the powered Intercom follows its hand anchor, plays the drop group, and re
   const sounds = [];
   const page = {addEventListener(type, listener) { this[type] = listener; }};
   const toy = Object.assign(frame(), {
-    id: "intercom", ownerSVGElement: svg, ownerDocument: page, closest: () => scene, setPointerCapture(id) { this.pointer = id; },
+    id: "intercom", dataset: {}, ownerSVGElement: svg, ownerDocument: page,
+    closest: () => scene, setPointerCapture(id) { this.pointer = id; },
     querySelectorAll: selector => groups[selector.split('"')[1]],
     addEventListener(type, listener) { this[type] = listener; },
     dispatchEvent(event) { assert.equal(event.bubbles, true); sounds.push(event.type); },
@@ -547,11 +649,16 @@ test("the powered Intercom follows its hand anchor, plays the drop group, and re
   toy.pointerdown({...mouse, timeStamp: 125});
   toy.pointerup({...mouse, timeStamp: 138});
   assert.deepEqual(sounds, ["babyz-intercom-pickup"]);
-  // Movement just before a room tick becomes the baseline even when the grab is younger than 30 ms.
+  // A flick straddling a 30 ms boundary keeps its 30 ms rolling baseline, while pausing >= 30 ms drops gently.
   sounds.length = 0;
   toy.pointerdown({...mouse, timeStamp: 190});
   toy.pointermove({...mouse, timeStamp: 209, clientX: 920});
   toy.pointerup({...mouse, timeStamp: 211, clientX: 922});
+  assert.deepEqual(sounds, ["babyz-intercom-pickup"]);
+  sounds.length = 0;
+  toy.pointerdown({...mouse, timeStamp: 250});
+  toy.pointermove({...mouse, timeStamp: 269, clientX: 920});
+  toy.pointerup({...mouse, timeStamp: 299, clientX: 922});
   assert.deepEqual(sounds, ["babyz-intercom-pickup", "babyz-intercom-drop"]);
   const star = Object.assign(frame(), {
     ...toy, attrs: {}, id: "star-ball", querySelectorAll: selector =>

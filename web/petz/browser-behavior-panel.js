@@ -3,8 +3,8 @@ import {NATIVE_BEHAVIOR_SPECIES,nativeBehaviorGoals,nativeAffinityGoal} from './
 import {nativeAffinityRulesOf} from './native-affinity-rules.js';
 import {BROWSER_CATS_EAT_MICE_CONTROL,BROWSER_CATS_EAT_FISH_CONTROL,BROWSER_NEGLECT_PUT_AWAY_CONTROL,BROWSER_NEGLECT_OFFLINE_CONTROL,BROWSER_GROW_WHILE_AWAY_CONTROL} from './browser-general-options-extension.js';
 // Options > Behavior Options (port addition): the controls of the classic port panel made by
-// browser-options-panels.js (its helpers are passed in). One tab for each kind of pet, with the tab row Cheat
-// Options has (classicTabs). A tab lists the Goals a search can choose for that kind (native-behavior-options.js):
+// browser-options-panels.js (its helpers are passed in). One tab for each kind of pet, using the same tab control
+// as Breed (classicTabs). A tab lists the Goals a search can choose for that kind (native-behavior-options.js):
 // a cleared box means that kind of pet no longer starts the goal by itself; a locked goal is ticked and greyed.
 // Below them in the same list, each under a heading: Toyz and Rooms (the goals toys and rooms bring, listed whether
 // or not they are loaded) and Started by the game (reactions the game starts; a cleared one is refused).
@@ -31,16 +31,10 @@ import {BROWSER_CATS_EAT_MICE_CONTROL,BROWSER_CATS_EAT_FISH_CONTROL,BROWSER_NEGL
 // a rule of every pair, is one setting shown on all four); a rule that needs another (Mixed looks: any pair's litter
 // rule) is greyed, keeping its tick, while that one is not in effect. The group has no Enable all and no
 // Disable all, and is drawn only when the game's value has affinity ({dogz:[names],...,pairs:[names]}).
-// The window opens 690 pixels tall at the classic 13-pixel line: the 1024 by 768 game view leaves 718 below the menu row
-// and the overlay's margin, and this keeps a little of it free. A smaller room caps it at that room's height (the
-// panel's maxHeight 100%, classicPortPanel), so the window never goes past the game view. Its text is a column in
-// which only the two lists stretch: the Affinity Goals list up to six lines, the Goals list whatever is left (and the
-// room a taller window adds, browser-window-resize.js). When the window is short of height (a phone, or a "?" box of
-// Extra Options opened), both lists give up height, down to four lines each, before the text
-// scrolls, and the Cancel and Help row then stays at the bottom. A list's "?" boxes are in the list, so they scroll with
-// it. The heights count the window's own lines: 13 pixels in the classic window, 22 on a phone
-// (browser-mobile-layout.js), whose lines and rows are taller; a browser without the line unit keeps the pixel heights.
-const WINDOW_HEIGHT=690,LIST_LEAST=76,AFFINITY_MOST=118;
+// The two fieldsets share the height left above Extra Options. Even in a short window, each has room
+// for four lines and the Goals buttons. The body scrolls below that size, with its footer in view.
+// Heights follow the dialog's line height, including the larger type on phones.
+const WINDOW_HEIGHT=690,LIST_LEAST=76;
 const inLines=(style,property,pixels)=>{style[property]=pixels+'px';style[property]=`calc(${pixels}lh / 13)`;};
 // The switches: [name, its deployment key, its label, the tab whose Goals list has it (null: Extra Options), whether
 // only the port has it]. Every switch is the port's own.
@@ -94,15 +88,13 @@ export async function buildBrowserBehaviorPanel(p,{node,behavior,isActive,i18n,c
  const gate=key=>behavior.control?.(key)??{hidden:false,allowed:true};
  const note=p.body.appendChild(node('p',t('behavior.note')));
  const {tabs,panels,buttons,select}=classicTabs(node,p.body,{name:'behavior',label:t('behavior.kinds'),keys:NATIVE_BEHAVIOR_SPECIES,text:key=>t('behavior.tab.'+key)});
- // The column (above): the window's height, its text a column of parts that keep their height, and the shown tab a
- // column whose groups give the room to the two lists. classicTabs shows a tab as a block, so the shown one is made a
- // column again after each choice. The tab row's top margin goes: the note's margin below it is the gap, as before.
+ // classicTabs sets the active panel to block, so restore its equal rows after each tab change.
  inLines(p.dialog.style,'height',WINDOW_HEIGHT);Object.assign(p.body.style,{display:'flex',flexDirection:'column'});
  note.style.flex='none';Object.assign(tabs.style,{flex:'none',marginTop:'0'});Object.assign(p.error.style,{flex:'none',margin:'0'});
- const column=()=>{for(const key of NATIVE_BEHAVIOR_SPECIES)if(!panels[key].hidden)panels[key].style.display='flex';};
- for(const key of NATIVE_BEHAVIOR_SPECIES){Object.assign(panels[key].style,{flexDirection:'column',flex:'1 1 0'});for(const type of ['click','keydown'])buttons[key].addEventListener(type,column);}
+ const equalRows=()=>{for(const key of NATIVE_BEHAVIOR_SPECIES)if(!panels[key].hidden)panels[key].style.display='grid';};
+ for(const key of NATIVE_BEHAVIOR_SPECIES){Object.assign(panels[key].style,{gridAutoRows:'1fr',flex:'1 1 0'});for(const type of ['click','keydown'])buttons[key].addEventListener(type,equalRows);}
  // A list that stretches, down to four lines (its "?" boxes in it).
- const stretch=(group,list)=>{Object.assign(group.style,{display:'flex',flexDirection:'column',flex:'1 1 0'});Object.assign(list.style,{flex:'1 1 0',overflowY:'auto'});inLines(list.style,'minHeight',LIST_LEAST);};
+ const stretch=(group,list)=>{Object.assign(group.style,{display:'flex',flexDirection:'column'});Object.assign(list.style,{flex:'1 1 0',overflowY:'auto'});inLines(list.style,'minHeight',LIST_LEAST);};
  // A switch's line (SWITCHES) where it is drawn: its box, mark and "?"; tabSwitches, the lines in a tab's Goals list,
  // which wait for the game's value (show) to be ticked, or taken out when the game has no such switch.
  const rows=[],tabSwitches=[];
@@ -110,7 +102,7 @@ export async function buildBrowserBehaviorPanel(p,{node,behavior,isActive,i18n,c
   const {row,box}=check(parent,t(label),port),about=info(row,parent,t(label),[t('behavior.info.'+name)]);box.dataset.behaviorSwitch=name;switches[name]=box;rows.push([box,allowed]);p.controls.push({element:box,allowed:()=>initial!==null&&allowed});return{name,row,box,about};
  }
  for(const species of NATIVE_BEHAVIOR_SPECIES){
-  const group=section(panels[species],t('behavior.goals')),list=node('div');pair(group,()=>[...goals[species].values()].filter(box=>!locked.has(box)));list.className='nd-scroll';list.dataset.behaviorList=species;list.dataset.windowGrow='true';stretch(group,list);group.appendChild(list);goals[species]=new Map(); //a taller window gives the list its room (browser-window-resize.js)
+  const group=section(panels[species],t('behavior.goals')),list=node('div');pair(group,()=>[...goals[species].values()].filter(box=>!locked.has(box)));list.className='nd-scroll';list.dataset.behaviorList=species;stretch(group,list);group.appendChild(list);goals[species]=new Map();
   // The list has three parts (native-behavior-options.js): the goals a pet chooses, then under a heading of their
   // own the goals of toys and rooms, and the reactions the game starts itself (what unticking one does is in the
   // window's Help page, behavior-options.md, which its Help button opens). The tab's switches join the first part,
@@ -154,8 +146,6 @@ export async function buildBrowserBehaviorPanel(p,{node,behavior,isActive,i18n,c
   ...(!all&&rule.kinds&&rule.kinds.some(kind=>kind==='pigz'||kind==='bunnyz')?[t('behavior.affinity.info.pigsBunniesSwitch')]:[])];};
  function showAffinity(species,value,affinity){
   const group=section(panels[species],t('behavior.affinityGoals')),list=node('div');group.dataset.behaviorAffinity=species;list.className='nd-scroll';list.dataset.behaviorAffinityList=species;stretch(group,list);group.appendChild(list);
-  // Six lines at most: the list's own limit, and the group's (its legend line, 11 pixels of frame and the list).
-  inLines(list.style,'maxHeight',AFFINITY_MOST);group.style.maxHeight=AFFINITY_MOST+24+'px';group.style.maxHeight=`calc(${AFFINITY_MOST+13}lh / 13 + 11px)`;
   const goal=nativeAffinityGoal(species);
   if(goal){const label=t('behavior.affinity.goal.'+goal.name),{row,box}=check(list,label,goal.port);box.dataset.behaviorAffinityGoal=String(goal.id);box.checked=!value.off[species].includes(goal.id);row.title=goal.name;
    info(row,list,label,[kinds([species]),...goal.about.map(fact=>t('behavior.affinity.info.'+fact,kind(species)))]);
@@ -170,7 +160,7 @@ export async function buildBrowserBehaviorPanel(p,{node,behavior,isActive,i18n,c
  }
  const enable=on=>{for(const boxes of Object.values(goals))for(const box of boxes.values())box.disabled=!on||locked.has(box);for(const [box,allowed] of rows)box.disabled=!on||!allowed;for(const b of bulk)b.disabled=!on;
   for(const {box} of Object.values(friends))box.disabled=!on;for(const list of rules.values())for(const entry of list)entry.box.disabled=!on||!needed(entry);};
- select(NATIVE_BEHAVIOR_SPECIES[0]);column();
+ select(NATIVE_BEHAVIOR_SPECIES[0]);equalRows();
  // The same queue carries previews and the rollback, including changes still crossing the worker boundary.
  p.dismiss=()=>{if(!isActive()||p.closing)return;cancel=true;return close();};
  p.beforeClose=()=>{

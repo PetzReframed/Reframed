@@ -321,6 +321,48 @@ function countBallTables(run) {
   return tables;
 }
 
+test("packed Cartesian poses defer the rotation and trailing tables until their first use", () => {
+  const heap = createNativeRuntimeMemory({allocateBytes: size => new Uint8Array(size)});
+  const bytes = heap.hostServices.allocateNativePetConstruction(670);
+  const freeze = Object.freeze;
+  let tables = 0;
+  try {
+    Object.freeze = value => {
+      if (Array.isArray(value) && value.length === 67) tables++;
+      return freeze(value);
+    };
+    const frame = nativeBallzCartesianStorage(bytes);
+    const data = nativeCartesianRecordData(frame.points);
+    data.setInt16(660, -42, true);
+    data.setUint8(667, 255);
+    data.setUint8(669, 253);
+    assert.equal(frame.points[66][0], -42);
+    assert.equal(tables, 1);
+    const rotation = frame.rotations[66];
+    assert.equal(rotation[1], -1);
+    assert.equal(frame.rotations[66], rotation);
+    rotation[2] = 254;
+    assert.equal(data.getInt8(668), -2);
+    assert.equal(tables, 2);
+    assert.equal(frame.trailingBytes[66], 253);
+    frame.trailingBytes[66] = 258;
+    assert.equal(data.getUint8(669), 2);
+    assert.equal(tables, 3);
+    assert.ok(Object.isFrozen(frame.rotations) && Object.isFrozen(rotation));
+    assert.throws(() => { frame.rotations[66] = [1, 2, 3]; }, TypeError);
+  } finally { Object.freeze = freeze; }
+});
+
+test("a replacement Cartesian table survives a write before the first read", () => {
+  const heap = createNativeRuntimeMemory({allocateBytes: size => new Uint8Array(size)});
+  const frame = nativeBallzCartesianStorage(heap.hostServices.allocateNativePetConstruction(10));
+  const replacement = [[1, 2, 3]];
+  frame.rotations = replacement;
+  frame.trailingBytes = null;
+  assert.equal(frame.rotations, replacement);
+  assert.equal(frame.trailingBytes, null);
+});
+
 test("automatic tilt reads live signed rotations without building the cached frame's ball tables", () => {
   const f = fixture(5, {base: 67, added: 0, state: {field50: 0, field40: 0}});
   f.lnz.field74.fill(0);

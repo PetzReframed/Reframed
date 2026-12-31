@@ -1,0 +1,72 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Giraffe Headband.clo",
+  "origin": "installation",
+  "size": 102910,
+  "sha256": "a21fb4c8c8e12bd38fc811348212f5465b067c892698d2ce660be110a47106fe",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 45056,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 49152,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 9472
+    },
+    "sha256": {
+      "pe/headers.bin": "fb50de561ddcecdaf3e5b6e2684e4602fd4118f1a6f9f85205a8a4c37af5f0c4",
+      "pe/.text.bin": "9dccaa73c9cbbe673d942442dad1f91ab92543c6ef0c878721eade6c1d2123c7",
+      "pe/.rdata.bin": "167e403cef59aa37e1130948b617ae855cc0da2cfaf062a194bc3bbef6c791ba",
+      "pe/.data.bin": "8303c4ab2ac997000ce8c73060cd276163855136ff2e9e9c7d8819ab8a6bb415",
+      "pe/.reloc.bin": "a8c572d2bc463af8e3a42fd1ad77f2ac1f75ff4914605c860b1750f204da3e42",
+      "pe/debug.bin": "66b9e36206097b7c34449236bd0fe8fa86538fae8f5a66269b32c06bd13db15f"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Black Sunglasses/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Angel Headband/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HEADBAND_GIRAFFE", "language": 1033, "codepage": 0, "rva": 33648, "size": 3137, "sha256": "bf91b638d13442d88a0d544f27f4a952840949d3358228db66266682a6ceaf54", "kind": "lnz", "file": "lnz/CLOT_HEADBAND_GIRAFFE.clz"},
+    {"type": "FLH", "name": "CLOT_HEADBAND_GIRAFFE_AWAY", "language": 1033, "codepage": 0, "rva": 36792, "size": 132, "sha256": "ace42a2b642b6c231f16bb9256f23bb21024ac754cfede99f2dcb0fac1c1976d", "kind": "filmstrips", "file": "filmstrips/CLOT_HEADBAND_GIRAFFE_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_HEADBAND_GIRAFFE_AWAY", "language": 1033, "codepage": 0, "rva": 36928, "size": 4944, "sha256": "2519bf61f2b71f79f29181610cec340e140c706e092b972ad861d5adc090edf3", "kind": "filmstrips", "file": "filmstrips/CLOT_HEADBAND_GIRAFFE_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_HEADBAND_GIRAFFE_AWAY.flh", "palette": "game"}, "picture": {"sha256": "8321a4ee80e0d313f7983f055a49de8ec35482a9261da3391c2f209977f15027", "size": 6022, "width": 48, "height": 103, "bits": 8, "head": "424d86170000000000003604000028000000300000006700000001000800000000005013000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HEADBAND_GIRAFFE", "language": 1033, "codepage": 0, "rva": 41872, "size": 72, "sha256": "dc8d35efd805bcf1014755e4900f41d19b3e773cfebab0cc7b78960ae6ff3baf", "kind": "text", "file": "text/BEVENT_CLOT_HEADBAND_GIRAFFE.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HEADBAND_GIRAFFE", "language": 1033, "codepage": 0, "rva": 41944, "size": 70, "sha256": "9d911eb3aec92c9e2074c8aa566471f0690eb7e7328259e3d5dd1258dad0dbaf", "kind": "text", "file": "text/SOUNDS_CLOT_HEADBAND_GIRAFFE.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 42016, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 42096, "size": 138, "sha256": "63c3b991903d82f4611eba69a3f37d6be87fe80b1b3350f948e62ea0a89259f0", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33568, "size": 76, "sha256": "477128e7cfa0cc6fe3da92ac12b6905d23d637ca76592311a56be7dfcd93cc8f", "kind": "load info", "file": "load info.json"}
+  ]
+}

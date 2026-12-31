@@ -113,7 +113,7 @@ that body and its `KillHostCharacter` (`100028e0`) are referenced by nothing:
 the castle's root table ends at `+134` (its `+138` word is the next table's
 locator). So the Fantasy Castle never makes a host. The Back Yard does, with the
 castle's arguments (see [The Back Yard](back-yard-and-asian-temple.md#the-back-yard) and
-[quirks](../original-game/quirks.md#the-back-yard-asks-for-the-fantasy-castle-hosts)). The Beach,
+[quirks](../original-game/quirks-world-and-interface.md#the-back-yard-asks-for-the-fantasy-castle-hosts)). The Beach,
 Haunted Mansion and Salon tables also end at `+134`: no hosts there.
 
 **The Back Yard's castle host.** `CreateHostCharacter` picks the Pig
@@ -167,8 +167,8 @@ about the visitor. It comes grown (age 100, as every host), and
 its sex and personality come from the same start-up code as a new pet's in the
 center (`InitNewPetSprite` `57e7d0` and the genome). It arrives and leaves like
 every host, does not mate (GoalMate `543020` and PlanMate `55f9f0` refuse a
-host), and Hosts Options, Local Files' Hosts boxes and Cheat Options' Call and
-Send back treat it like any host. Only the Back Yard's pair (`0x3fc`/`0x3fd`)
+host). Call and Send Back in Hosts Options and the Hosts checkboxes in File Manager
+treat it like any host. Only the Back Yard's pair (`0x3fc`/`0x3fd`)
 enters the scope; every other room's host is made outside it. With the bunny's
 switch off there is no looks service, and a visiting bunny is the original
 white bunny. The
@@ -217,7 +217,7 @@ Bunny are direct. Which of Mitzy and Bear is the Persian and which the Sheepdog,
 that Peg is the pirate Tabby, Wyatt the sheriff Alley Cat and Pepe the
 Chihuahua follow from the names and clothes, not from code. The Circus dog has
 no name: hint 138 names "Misha the Jack Russell Terrier", but the host is a
-Dachshund (class 1018; Jack Russell is 1025). Cheat Options shows these names
+Dachshund (class 1018; Jack Russell is 1025). Hosts Options shows these names
 with the breed ("Pharoah (Siamese)", "Clown (Dachshund)"), keeping the game's
 spelling of Pharoah.
 
@@ -243,7 +243,7 @@ Arabia's is 5% in the port, see the Arabia gift fix in
 [bug fixes](bugs/original/arabia-host-almost-never-brings-a-gift.md)).
 Without a gift such a host is gone about three seconds after it enters: this
 is the host that leaves soon after arriving
-([quirks](../original-game/quirks.md#some-hosts-only-walk-through)). A host given no such goal
+([quirks](../original-game/quirks-world-and-interface.md#some-hosts-only-walk-through)). A host given no such goal
 stays until the room is left or it is dropped by the Door (a host starts with
 no neglect: its biorhythm 7 stayed 0 for 900 updates in every room, against a
 runaway limit `+1c` of 30 to 68). A walk out can stop short: in the host
@@ -306,15 +306,16 @@ host in it. Above 1:
   roster row, then the hosts; the original takes the first host and stops, so a
   second host would read the uninitialized slot. Every host follows here.
 
-**Cheat Options (port addition).** Rooms > **Hosts** calls a chosen host
-through the room's own `MakeHostCharacter` (the visit flag cleared first, put
-back if none comes; `world.nativeHostCharacterCall` makes `CreateHostCharacter`
-accept its two draws, still made, and make the called species) and sends a
-visiting host away with the leaving steps above
-(`web/petz/browser-cheat-hosts.js`; [Cheat Options](../interface/menus.md#native-page-menus-go-to-and-options)).
+**Hosts Options (port addition).** **Call** brings a chosen host
+through the room's own `MakeHostCharacter`. The visit flag clears first and returns
+to its previous value if no host comes. `world.nativeHostCharacterCall` makes
+`CreateHostCharacter` accept its two draws and make the called species.
+**Send Back** sends a visiting host away with the leaving steps above
+(see `web/petz/browser-cheat-hosts.js` and [Hosts Options](../interface/menus.md#native-page-menus-go-to-and-options)).
 Above 1 Call is allowed while fewer hosts than the limit are here (the pointer
 first lets its host go, as in RunUpdate) and Send back takes the host chosen.
-Rooms > **Room items** brings one of the toys a room itself brings in
+
+[Scene > Room Items...](../interface/scene-menu.md#room-items) requests one of the current room's own toys
 (`web/petz/browser-cheat-room-items.js`). Each room module offers its own steps for
 one chosen toy: the South Seas' themed-toy steps (`makeThemedToy`), the Wild
 West's and the Beach's entry branches (`makeToy`), the Snow Scene's Carrot

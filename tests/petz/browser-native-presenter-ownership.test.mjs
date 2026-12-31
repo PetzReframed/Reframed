@@ -6,7 +6,8 @@ import {createBrowserBallzPoseFrames} from '../../web/petz/browser-ballz-pose-fr
 import {createBrowserFrameMotionCapture} from '../../web/petz/browser-frame-motion.js';
 const read=name=>readFileSync(new URL('../../web/petz/'+name,import.meta.url),'utf8');
 const applicationSource=read('browser-native-application.js'),hostSource=read('browser-native-application-host.js');
-const closeBody=applicationSource.slice(applicationSource.indexOf('function closeReady('),applicationSource.indexOf('// The requested (else current) scene name'));
+const closeBody=applicationSource.match(/^function closeReady\([^]*?^\}/m)?.[0];
+assert.ok(closeBody,'Expected the application close routine');
 
 // The production close body runs against inert native/platform boundaries. This
 // tests confirmed-close ownership, not native initialization or native cleanup.
@@ -15,7 +16,7 @@ function closeFixture(ownsPresenter,{cleanupError=null,poseCapture=false,motionC
  const dependencies={
   ownsPresenter,wideRoom:owner('wide-room'),debugGeometry:owner('geometry'),presenter:{dispose(){disposed++;events.push('presenter');}},unsubscribeFrameRate:()=>{unsubscribed++;events.push('unsubscribe');},
   messages:{pendingCloseContinuation:()=>null,dispose:()=>events.push('messages')},persistence:{save:async()=>events.push('saved')},
-  saveBoundary:{run:body=>body()},runBrowserNativeCloseConfirmation:async()=>confirmed,world:{nativeSandstorm:owner('sandstorm'),nativeBackyardAnts:owner('ants'),nativeNeglectProtection:{close:()=>events.push('neglect')}},app:{},errorDialog:{},
+  saveBoundary:{run:body=>body()},runBrowserNativeCloseConfirmation:async()=>confirmed,world:{nativeRareWeather:{reset:()=>events.push('weather')},nativeSandstorm:owner('sandstorm'),nativeBackyardAnts:owner('ants'),nativeNeglectProtection:{close:()=>events.push('neglect')}},app:{},errorDialog:{},
   petAutosaveController:null,neglectSubscriptions:[],optionCheckpoint:{transactionAsync:body=>body(),commit:()=>events.push('committed')},
   watchPlatform:owner('watch'),worldCheckpoint:{duringConfirmedClose:body=>body()},createNativeApplicationCleanup:()=>({cleanup(){events.push('native');if(cleanupError)throw cleanupError;return{};}}),
   exits:[],pictures:null,photos:null,uploadsKept:null,hostAbout:owner('about'),clientInput:owner('client'),input:owner('input'),loop:owner('loop'),soundOutput:owner('sound'),jukebox:owner('jukebox'),icons:owner('icons'),cursorUrls:[],URL:{revokeObjectURL(){assert.fail('no URLs in fixture');}},
@@ -50,10 +51,42 @@ test('normal Close waits for final portrait storage before worker teardown',asyn
  assert.ok(f.events.includes('committed'));assert.equal(f.disposed,0);
  finish();assert.equal(await closing,true);assert.equal(f.disposed,1);
 });
+test('skipConfirmation resolves direct close confirmation with Yes without opening the quit dialog',async()=>{
+ const resolvers=[],messageBoxes=[];
+ const dependencies={
+  ownsPresenter:true,wideRoom:{dispose(){}},debugGeometry:{dispose(){}},presenter:{dispose(){}},unsubscribeFrameRate:null,
+  messages:{pendingCloseContinuation:()=>null,claimCloseContinuation(){},retireCloseContinuation(){},runCloseContinuation:(_r,cb)=>cb(),dispose(){}},
+  persistence:{save:async()=>{}},saveBoundary:{run:body=>body()},
+  runBrowserNativeCloseConfirmation:async({resolveMessageBox})=>{resolvers.push(resolveMessageBox);return await resolveMessageBox({kind:'message-box',flags:0x24})===6;},
+  world:{nativeRareWeather:{reset(){}},nativeSandstorm:{dispose(){}},nativeBackyardAnts:{dispose(){}},nativeNeglectProtection:{close(){}}},app:{},
+  errorDialog:{messageBox:async()=>{messageBoxes.push('dialog');return 7;},resolveRetry:async()=>2},
+  petAutosaveController:null,neglectSubscriptions:[],optionCheckpoint:{transactionAsync:body=>body(),commit(){}},
+  watchPlatform:{dispose(){}},worldCheckpoint:{duringConfirmedClose:body=>body()},createNativeApplicationCleanup:()=>({cleanup:()=>({})}),
+  exits:[],pictures:null,photos:null,uploadsKept:null,hostAbout:{dispose(){}},clientInput:{dispose(){}},input:{dispose(){}},loop:{dispose(){}},soundOutput:{dispose(){}},jukebox:{dispose(){}},icons:{dispose(){}},cursorUrls:[],URL:{revokeObjectURL(){}},
+  surface:{unbindWindow(){}},hwnd:{},container:{replaceChildren(){}},assets:{dispose(){}},diagnostics:[]
+ };
+ const make=()=>new Function(...Object.keys(dependencies),"let state='initialized',closingOperation=null,closingRequest=null;"+closeBody+';return{closeReady,state:()=>state};')(...Object.values(dependencies));
+
+ const ordinary=make();
+ assert.equal(await ordinary.closeReady(),false);
+ assert.equal(messageBoxes.length,1);
+ assert.equal(resolvers.at(-1),dependencies.errorDialog.messageBox);
+
+ const direct=make();
+ assert.equal(await direct.closeReady(null,{skipConfirmation:true}),true);
+ assert.equal(direct.state(),'closed');
+ assert.equal(messageBoxes.length,1,'direct update close never opens the quit dialog');
+
+ const nativeExit=make();
+ assert.equal(await nativeExit.closeReady({id:1},{skipConfirmation:true}),false);
+ assert.equal(messageBoxes.length,2,'an active native exit continuation still shows its dialog');
+});
 for(const owned of[true,false])test(`confirmed native Close releases frame-rate subscription and ${owned?'owned':'borrowed'} presenter correctly`,async()=>{
  const f=closeFixture(owned);
  assert.equal(await f.closeReady(),false);assert.equal(f.state(),'initialized');assert.equal(f.unsubscribed,0);assert.equal(f.disposed,0);assert.deepEqual(f.events,[]);
  f.setConfirmed(true);assert.equal(await f.closeReady(),true);assert.equal(f.state(),'closed');assert.equal(f.unsubscribed,1);assert.equal(f.disposed,Number(owned));
+ assert.equal(f.events.filter(event=>event==='weather').length,1,'confirmed Close stops thunder exactly once');
+ assert.ok(f.events.indexOf('weather')<f.events.indexOf('sound'));
  assert.equal(f.events.filter(event=>event==='sandstorm').length,1,'confirmed Close releases the storm pool exactly once');
  assert.ok(f.events.indexOf('sandstorm')<f.events.indexOf('native'),'weather stops before native scene storage is destroyed');
  assert.ok(f.events.indexOf('native')<f.events.indexOf('unbind'));

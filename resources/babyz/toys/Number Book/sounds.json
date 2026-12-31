@@ -1,0 +1,18 @@
+{
+ "PBX3_BOOKOPEN1": {"file": "sounds/PBX3_BOOKOPEN1.wav", "label": "pbx3_bookopen1", "format": "IMA ADPCM, 22050 Hz, mono, 1.574 s", "lists": {"Toyz/Number Book.toy SOUNDS_PICBOOK_X3": [0]}},
+ "PBX3_BOOKOPEN2": {"file": "sounds/PBX3_BOOKOPEN2.wav", "label": "pbx3_bookopen2", "format": "IMA ADPCM, 22050 Hz, mono, 1.182 s", "lists": {"Toyz/Number Book.toy SOUNDS_PICBOOK_X3": [1]}},
+ "PBX3_BOOKOPEN3": {"file": "sounds/PBX3_BOOKOPEN3.wav", "label": "pbx3_bookopen3", "format": "IMA ADPCM, 22050 Hz, mono, 1.526 s", "lists": {"Toyz/Number Book.toy SOUNDS_PICBOOK_X3": [2]}},
+ "PBX3_BOOKOPEN4": {"file": "sounds/PBX3_BOOKOPEN4.wav", "label": "pbx3_bookopen4", "format": "IMA ADPCM, 22050 Hz, mono, 2.024 s", "lists": {"Toyz/Number Book.toy SOUNDS_PICBOOK_X3": [3]}},
+ "PBX3_BOOKOPEN5": {"file": "sounds/PBX3_BOOKOPEN5.wav", "label": "pbx3_bookopen5", "format": "IMA ADPCM, 22050 Hz, mono, 1.519 s", "lists": {"Toyz/Number Book.toy SOUNDS_PICBOOK_X3": [4]}},
+ "PBX3_BOOKOPEN6": {"file": "sounds/PBX3_BOOKOPEN6.wav", "label": "pbx3_bookopen6", "format": "IMA ADPCM, 22050 Hz, mono, 1.379 s", "lists": {"Toyz/Number Book.toy SOUNDS_PICBOOK_X3": [5]}},
+ "PBX3_BOOKOPEN7": {"file": "sounds/PBX3_BOOKOPEN7.wav", "label": "pbx3_bookopen7", "format": "IMA ADPCM, 22050 Hz, mono, 1.686 s", "lists": {"Toyz/Number Book.toy SOUNDS_PICBOOK_X3": [6]}},
+ "PBX3_BOOKOPEN8": {"file": "sounds/PBX3_BOOKOPEN8.wav", "label": "pbx3_bookopen8", "format": "IMA ADPCM, 22050 Hz, mono, 2.117 s", "lists": {"Toyz/Number Book.toy SOUNDS_PICBOOK_X3": [7]}},
+ "PBX3_BOOKOPEN9": {"file": "sounds/PBX3_BOOKOPEN9.wav", "label": "pbx3_bookopen9", "format": "IMA ADPCM, 22050 Hz, mono, 1.443 s", "lists": {"Toyz/Number Book.toy SOUNDS_PICBOOK_X3": [8]}},
+ "PBX3_PAGETURN1": {"file": "sounds/PBX3_PAGETURN1.wav", "label": "pbx3_pageturn1", "format": "IMA ADPCM, 22050 Hz, mono, 0.483 s", "lists": {"Toyz/Number Book.toy SOUNDS_PICBOOK_X3": [9]}},
+ "PBX3_PAGETURN2": {"file": "sounds/PBX3_PAGETURN2.wav", "label": "pbx3_pageturn2", "format": "IMA ADPCM, 22050 Hz, mono, 0.558 s", "lists": {"Toyz/Number Book.toy SOUNDS_PICBOOK_X3": [10]}},
+ "PBX3_PAGETURN3": {"file": "sounds/PBX3_PAGETURN3.wav", "label": "pbx3_pageturn3", "format": "IMA ADPCM, 22050 Hz, mono, 1.199 s", "lists": {"Toyz/Number Book.toy SOUNDS_PICBOOK_X3": [11]}},
+ "PBX3_PAGETURN4": {"file": "sounds/PBX3_PAGETURN4.wav", "label": "pbx3_pageturn4", "format": "IMA ADPCM, 22050 Hz, mono, 0.917 s", "lists": {"Toyz/Number Book.toy SOUNDS_PICBOOK_X3": [12]}},
+ "PBX3_PAGETURN5": {"file": "sounds/PBX3_PAGETURN5.wav", "label": "pbx3_pageturn5", "format": "IMA ADPCM, 22050 Hz, mono, 0.778 s", "lists": {"Toyz/Number Book.toy SOUNDS_PICBOOK_X3": [13]}},
+ "PBX3_PAGETURN6": {"file": "sounds/PBX3_PAGETURN6.wav", "label": "pbx3_pageturn6", "format": "IMA ADPCM, 22050 Hz, mono, 1.238 s", "lists": {"Toyz/Number Book.toy SOUNDS_PICBOOK_X3": [14]}},
+ "PBX3_PAGETURN7": {"file": "sounds/PBX3_PAGETURN7.wav", "label": "pbx3_pageturn7", "format": "IMA ADPCM, 22050 Hz, mono, 1.119 s", "lists": {"Toyz/Number Book.toy SOUNDS_PICBOOK_X3": [15]}}
+}

@@ -71,7 +71,7 @@ def child(args):
    try:
     soak.ADOPTED=pet.parent;save('startup');s=soak.Session(browser,f'http://127.0.0.1:{server.server_port}',args.runtime,[pet.name],print);assert s.runtime==args.runtime
     current=native(s.page,AREA)
-    if current!='Snow Scene':travel(s.page,s.poll,s.tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Snow Scene')
+    if current!='Snow Scene':travel(s.page,s.poll,s.tick,'global66ab54', 0x3ca4,'Snow Scene')
     e['admission']=ready(s,name);p=next(p for p in e['admission']['pets']if p['name']==name);pet_id=p['id']
     read=lambda:native(s.page,"async(R,C,G,id)=>(await import('/__sled-ride-fixture.mjs')).setup(R,id)",pet_id)
     e['case']=close_case(s);before=read();case=before['case']

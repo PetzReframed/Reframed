@@ -130,6 +130,20 @@ function hairFixture({state=12,existing=0,trait=0,rolls=[0]}={}){
  const api=createNativePetStateAction(world);
  return{heap,world,actor,s,events,toy,cursor,goal,run:()=>state===12?api.execute12(actor,0,0):api.execute(actor,0,0)};
 }
+test('a queued hairball action in the Test Pen takes the no-toy path in either state',()=>{
+ for(const state of [1,12]){
+  const f=hairFixture({state,trait:5});
+  f.world.nativeAssetTrial=true;
+  f.run();
+  assert.equal(f.events.some(e=>e[0]==='load'),false);
+  assert.equal(f.goal.field40.field8.fieldc,f.cursor);
+  assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+ const fish=hairFixture({state:1,trait:100});
+ fish.world.nativeAssetTrial=true;
+ fish.run();
+ assert.equal(fish.goal.field40.field8.fieldc,fish.toy);
+});
 test('State12 Hair Ball event3 spawns a Hair Ball at the mouth, tosses it and retargets the goal without an area add',()=>{
  const f=hairFixture({existing:2,trait:5,rolls:[0]});f.run();
  // 490880: angle0x40 moves x by -sin*10/256 (-10) and y by cos*10/256 (0).

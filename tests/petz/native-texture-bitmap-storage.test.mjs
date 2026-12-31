@@ -3,6 +3,31 @@ import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeTextureBitmapStorage} from '../../web/petz/native-texture-bitmap-storage.js';
 
+test('bitmap and DIB scalar access share one view while the heap range stays fixed', () => {
+  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+  const bitmap=createNativeTextureBitmapStorage(heap.hostServices.allocateNativePetConstruction(0x150));
+  const View=globalThis.DataView;
+  let views=0;
+  try {
+    globalThis.DataView=new Proxy(View,{construct(target,args){
+      if(args[0]===bitmap.buffer)views++;
+      return Reflect.construct(target,args);
+    }});
+    bitmap.fieldc=2;
+    bitmap.field11c.field4=17;
+    bitmap.field110=3;
+    bitmap.field112=0x1234;
+    bitmap.field118=1;
+    bitmap[0x112]=0x56;
+    assert.equal(bitmap.field112,0x1256);
+    assert.equal(bitmap.field11c.field4,17);
+    assert.equal(bitmap.fieldc,2);
+    assert.equal(bitmap.field110,3);
+    assert.equal(bitmap.field118,1);
+  } finally { globalThis.DataView=View; }
+  assert.equal(views,1);
+});
+
 test('bitmap and embedded DIB scalars use the current heap buffer, offset and length', () => {
   const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
   const bitmap=createNativeTextureBitmapStorage(heap.hostServices.allocateNativePetConstruction(0x150));

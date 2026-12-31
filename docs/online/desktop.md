@@ -30,5 +30,5 @@ It does not open a browser. To verify sign-in, launch the executable, approve Di
 same window returns to the signed-in lobby. Close and reopen it to check session persistence.
 
 The [desktop release workflow](../../.github/workflows/desktop-release.yml) includes the portable executable
-alongside the six game installers. The [release publisher](../../tools/shared/publish_desktop_release.py)
+alongside the nine game installers. The [release publisher](../../tools/shared/publish_desktop_release.py)
 checks its digest. The launcher uses the hosted lobby directly and has no offline assets or game update feed.

@@ -1,4 +1,4 @@
-import { texturePlacement } from "./texture-placement.js";
+import { TILE_SIZE, optionalTexturePlacement, texturePlacement, traceTexturePlacement } from "./texture-placement.js";
 import { normalizePetzAngle } from "./native-arithmetic.js";
 
 const identity = () => [[256, 0, 0], [0, 256, 0], [0, 0, 256]];
@@ -190,15 +190,18 @@ export function rotateNativeActorPointInPlace(xyz, yaw, pitch, roll, tilt) {
   xyz[0] = x; xyz[1] = y; xyz[2] = z;
 }
 
-export function rotationBasis(rotation, headRotation = null, actorRotation = null) {
+export function rotationBasis(rotation, headRotation = null, actorRotation = null, torsoRotation = null) {
   return identity().map(point => {
     const raw = rotateRawPoint(point, rotation);
-    const head = headRotation === null ? raw : rotateHeadPoint(raw, headRotation);
-    return actorRotation === null ? head : rotateNativeActorPoint(head, actorRotation);
+    let turned = headRotation === null ? raw : rotateHeadPoint(raw, headRotation);
+    if (torsoRotation !== null) turned = rotateHeadPoint(turned, torsoRotation);
+    return actorRotation === null ? turned : rotateNativeActorPoint(turned, actorRotation);
   });
 }
 
-export function rawOrientationTrace(rotations, width, height, diameter, headRotations = null, sampling = null, actorRotations = null) {
+export function rawOrientationTrace(rotations, width, height, diameter, headRotations = null, sampling = null,
+                                    actorRotations = null, torsoRotation = null, history = null,
+                                    surfaceWidth = TILE_SIZE, surfaceHeight = TILE_SIZE) {
   if (!Array.isArray(rotations) || rotations.length < 1 || rotations.length > 4096) {
     throw new Error("Raw orientation trace requires 1 through 4096 frames");
   }
@@ -217,16 +220,16 @@ export function rawOrientationTrace(rotations, width, height, diameter, headRota
         diameters.some(value => !Number.isInteger(value) || value < 0 || value > 128)) {
       throw new Error("Per-frame sampling diameters must align with rotations and be integers from 0 through 128");
     }
-    texturePlacement(width, height, 1);
+    texturePlacement(width, height, 1, 0, 0, surfaceWidth, surfaceHeight);
   } else {
-    texturePlacement(width, height, diameter);
+    optionalTexturePlacement(width, height, diameter, 0, 0, surfaceWidth, surfaceHeight);
   }
-  let previous = identity();
-  let horizontal = 0, vertical = 0;
-  return rotations.map((rotation, index) => {
+  let previous = history?.basis ?? identity();
+  let horizontal = history?.horizontal ?? 0, vertical = history?.vertical ?? 0;
+  const trace = rotations.map((rotation, index) => {
     const headRotation = headRotations?.[index] ?? null;
     const actorRotation = actorRotations?.[index] ?? null;
-    const basis = rotationBasis(rotation, headRotation, actorRotation);
+    const basis = rotationBasis(rotation, headRotation, actorRotation, torsoRotation);
     const head = headRotation === null ? {} : { headRotation: [...headRotation] };
     const actor = actorRotation === null ? {} : { actorRotation: { ...actorRotation } };
     const currentDiameter = diameters ? diameters[index] : diameter;
@@ -239,17 +242,23 @@ export function rawOrientationTrace(rotations, width, height, diameter, headRota
       Math.trunc(previous.reduce((sum, row, i) => sum + row[2] * basis[i][column], 0) / 256) || 0);
     const [x, y, z] = relativeZ;
     const deltaX = x === 0 && z === 0 ? 0 : rounded(Math.atan2(x, z) * 256 / (2 * Math.PI));
-    // The native vertical guard also reads the current first basis vector's Y.
-    const deltaY = y === 0 && basis[0][1] === 0 ? 0 : rounded(Math.atan2(y, z) * 256 / (2 * Math.PI));
+    const deltaY = y === 0 && z === 0 ? 0 : rounded(Math.atan2(y, z) * 256 / (2 * Math.PI));
     horizontal += deltaX;
     vertical += deltaY;
-    const placement = sampling?.[index] === false ? null : texturePlacement(width, height, currentDiameter, horizontal, vertical);
-    const frame = { rotation: [...rotation], ...head, ...actor, deltaX, deltaY, horizontal, vertical, placement };
-    if (placement) {
-      horizontal = placement.horizontal;
-      vertical = placement.vertical;
+    if (history) {
+      horizontal |= 0;
+      vertical |= 0;
+    }
+    const sample = sampling?.[index] === false ? { horizontal, vertical, placement: null }
+      : traceTexturePlacement(width, height, currentDiameter, horizontal, vertical, history !== null,
+        surfaceWidth, surfaceHeight, true);
+    if (sample.placement) {
+      horizontal = sample.placement.horizontal;
+      vertical = sample.placement.vertical;
     }
     previous = basis;
-    return frame;
+    return { rotation: [...rotation], ...head, ...actor, deltaX, deltaY, ...sample };
   });
+  if (history) Object.assign(history, { basis: previous, horizontal, vertical });
+  return trace;
 }

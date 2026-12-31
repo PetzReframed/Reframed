@@ -61,7 +61,7 @@ def run(browser, origin, runtime):
             page.mouse.move(m['left'] + (x - offset['dx']) * m['sx'], m['top'] + (y - offset['dy']) * m['sy'], steps=steps); wait(3)
 
         start(page, poll, runtime, origin)
-        travel(page, poll, tick, 'global66aacc', 0x3c90, 'Editor'); d = dialog(252)
+        travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Editor'); d = dialog(252)
         menu(d, 'Goto', 'Define Paths'); d = dialog(266); wait(3)
         d.locator('[data-native-control-id="1260"]').click(); wait(4)
         to(800, 75); page.mouse.down(button='right'); wait(3); page.mouse.up(button='right')

@@ -58,7 +58,7 @@ const HEAD=Object.freeze({flat:0x3c68,more:0x3ca8});
 // InitToyExtraCode 10001110 (when its first argument is set): SetAdjValue rows [index, base,
 // divisor] in order, a divisor drawing (rand>>2)%divisor+base with the table read before rand.
 // The modules differ only in adjectives 6 and 7 (the descriptor's six and seven).
-const extraRows=(six,seven)=>[[2,9,0],[6,six,0],[7,seven,0],[8,35,11],[9,35,11],[10,40,0],[11,45,11],[19,55,11],[23,90,11],[25,60,11],[26,20,11],[27,15,11],[35,15,11]];
+export const garmentAdjectiveRows=(six,seven)=>[[2,9,0],[6,six,0],[7,seven,0],[8,35,11],[9,35,11],[10,40,0],[11,45,11],[19,55,11],[23,90,11],[25,60,11],[26,20,11],[27,15,11],[35,15,11]];
 const tables=new WeakMap(),garments=new WeakMap(),builders=new WeakMap(),clothesNames=new WeakMap(); //builders: the world that built each garment
 export const isNativeGarmentTable=table=>garments.has(table);
 export const NATIVE_GARMENT_SLOTS=Object.freeze({flat:Object.freeze([0,0x24,0x19c,0x204,0x2a8,0x2d8,0x2e4]),more:Object.freeze([0,0x24,0x19c,0x2a8,0x2b0,0x2d8,0x2e4])});
@@ -162,7 +162,7 @@ export function createNativeGarmentSprite(world){
  }
  function extra(actor,table,first){
   const g=garments.get(table);if(!(Number(first)&255))return;
-  for(const [index,base,divisor] of extraRows(g.six,g.seven)){if(!divisor){adjective(actor,index,base);continue;}
+  for(const [index,base,divisor] of garmentAdjectiveRows(g.six,g.seven)){if(!divisor){adjective(actor,index,base);continue;}
    const captured=actor.execution.field0,value=call('nextRandom');if(!Number.isInteger(value)||value<0||value>32767)fail('MSVCRT rand');adjective(actor,index,((value>>2)%divisor)+base,captured);}
  }
  // Clot::DropOnPet 496960(x, y): only while the current Area is the Salon. The first pet of the

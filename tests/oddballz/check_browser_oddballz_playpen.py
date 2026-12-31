@@ -1859,8 +1859,9 @@ def sound_options(page):
     assert page.locator('#odd-general-sound, #odd-general-sound-row').count() == 0  # Play Sound Effects is no box of the port
     assert controls == [['range', 'Master Volume'], ['range', 'Oddballz Volume'], ['range', 'Toys And Effects Volume'], ['range', 'Music Volume'],
                         ['checkbox', 'Mute'], ['checkbox', 'Mute When The Game Is In The Background'],
-                        ['checkbox', 'Mute Oddballz In Their Eggs']], (controls, page_state(page))
-    # Oddballz's own box (off by default): it is not ticked here, so every sound of the checks below is as before.
+                        ['checkbox', 'Mute Intro'], ['checkbox', 'Mute Oddballz In Their Eggs']], (controls, page_state(page))
+    # Oddballz's own boxes: Mute Intro is on by default, and Mute Oddballz in their eggs is off by default.
+    assert panel.get_by_label('Mute Intro').is_checked(), page_state(page)
     assert not panel.get_by_label('Mute Oddballz In Their Eggs').is_checked(), page_state(page)
     kept = "()=>JSON.parse(localStorage.getItem('oddballz.sound-output'))"
     for value in ('40', '100'):
@@ -2522,6 +2523,66 @@ def verify_walret_grub_reward(before, after, again=False):
     return dict(event=event, response=response, before=weight, after=new[2])
 
 
+def walret_ready_for_grub(data):
+    # After chasing a favorite (14), Walret can keep targeting it during
+    # navigation (7). The food poll ignores another Grub until that clears.
+    # A loose eye (27) or an existing trick (41) also owns the response.
+    state, local = data['states'].split(',')
+    return bool(data['creature']) and state not in ('7', '14', '27', '28', '41') and local != '92'
+
+
+def approach_walret_jar(move, jar, until):
+    # A returning Walret can still be following the hand (14,25) or greeting a
+    # favorite Grub (14,53). Wait over the hatch spot and recheck readiness
+    # after moving to the Jar, before pressing it.
+    entered = walking_since = None
+
+    def ready(data):
+        nonlocal entered, walking_since
+        tick = int(data['updates'])
+        # BeginLocomotion (24), Locomotion (25) and the arrival actions (26,
+        # 52, 53) belong to the same global-14 approach. A skid or navigation
+        # search interrupts it. Wait out BeginLocomotion before right-pickup.
+        walking = (data['creature']
+                   and data['states'] in ('14,24', '14,25', '14,26', '14,52', '14,53')
+                   and data.get('cursor') == '1000')
+        if not walret_ready_for_grub(data):
+            if entered is not None:
+                move(500, 360)
+                entered = None
+            # A fresh hatch can keep walking or greeting in global 14 even with
+            # the hand on the floor. Leave time to return it through the funnel.
+            if not walking:
+                walking_since = None
+                return False
+            if walking_since is None:
+                walking_since = tick
+            return data['states'] != '14,24' and tick - walking_since >= 160
+        if entered is None:
+            move(*jar)
+            entered = tick
+        return tick >= entered + 2
+
+    state = until(ready, 'Walret ready for a new Grub offer')
+    return state if entered is not None else None
+
+
+def walret_return_interrupted(until):
+    # A favorite Grub can start a new approach (14) even during the descent
+    # (37). Only that interruption warrants another pickup with the free hand.
+    descending = False
+
+    def finished(data):
+        nonlocal descending
+        state = data['states']
+        if descending and state in ('14,24', '14,25'):
+            return data['egg'] == 'WA' and data['creature'] and data['cursor'] == '1000'
+        descending = state.endswith(',37')
+        return state == '28,84' and not data['creature'] and not data['egg']
+
+    return until(finished, 'funnel return')['states'] != '28,84'
+
+
 def walret_offer_point(data, after_update, width, height):
     """Find a point near the visible Cat while the hand holds an object."""
     if int(data['updates']) <= after_update or data['cursor'] != '1004' or not data.get('frame'):
@@ -2688,14 +2749,11 @@ def durable_walret(browser, origin, out, *, jar_middle, info_middle):
                 # What the creature did from the hand's release of the Grub to its own return, as the waits and the
                 # pickup attempts saw it (verify_walret_grub_reward: a second reward of the trick).
                 seen_from, pickup_states = len(history), []
+                before_jar = None
                 if day == 19:
-                    move(sx + jar_middle[0], sy + jar_middle[1]); page.clock.run_for(80)
-                    # A returning creature can still be finishing an earlier food response.
-                    # Observe it settle before attributing a new response to the Jar.
-                    before_jar = until(lambda d: d['states'].split(',')[0] not in ('14', '41'),
-                                       'Walret ready for a new Grub offer')
-                    assert before_jar['cursor'] != '1004' and before_jar['states'].split(',')[0] not in ('14', '41'), (
-                        'a Grub response or holding hand was already active before pressing the Jar', before_jar)
+                    before_jar = approach_walret_jar(move, (sx + jar_middle[0], sy + jar_middle[1]), until)
+                if before_jar is not None:
+                    assert before_jar['cursor'] != '1004', ('already holding something before pressing the Jar', before_jar)
                     pressed_at = int(before_jar['updates'])
                     page.mouse.down()
                     held = until(lambda d: walret_offer_point(d, pressed_at, width, height),
@@ -2743,7 +2801,8 @@ def durable_walret(browser, origin, out, *, jar_middle, info_middle):
                     hint.dispose()
                     verify_funnel_hint(before_hint, held_hint)
                 move(sx + 40, sy - 80); page.clock.run_for(80); page.mouse.up(button='right')
-                until(lambda d: d['states'] == '28,84' and not d['creature'] and not d['egg'], 'funnel return')
+                if walret_return_interrupted(until):
+                    return_visible_creature(page, move, lambda: page.clock.run_for(80), (sx + 40, sy - 80), 'WA')
                 naming = page.locator('#egg-name-dialog')
                 if day == 18:
                     naming.wait_for(state='visible', timeout=10000)
@@ -2771,9 +2830,23 @@ def durable_walret(browser, origin, out, *, jar_middle, info_middle):
                         raise AssertionError((*error.args, dict(statesAfterRelease=after_release[-40:]))) from error
                     break
                 if day == 18: break
-                assert saved['tricks'] == previous['tricks'], ('favorite Grub changed trick weights', saved)
+                assert saved['tricks'] == previous['tricks'], ('trick weights changed without a training reward', saved)
+                if visit < 5:
+                    # A favorite Grub returned through the funnel keeps low fear and can
+                    # re-emerge between visits, keeping Walret in global 14. Reloading on
+                    # the same day keeps the saved profile and starts with hidden Grubs.
+                    page.clock.resume()
+                    page.reload()
+                    enter(page)
+                    page.wait_for_function(DRAWN, timeout=120000)
+                    paused(page)
+                    reopened = page.evaluate(LOOK)
+                    assert shown(reopened, 'Walret profile before retry') == (width, height)
+                    assert reopened['states'] == '28,84' and not reopened['creature'] and reopened['shelf'] == first['shelf'], reopened
+                    page.evaluate("""()=>{const c=document.querySelector('#oddballz-playpen');
+                      window.profileBackground=c.getContext('2d').getImageData(0,0,c.width,c.height).data;}""")
             else:
-                raise AssertionError('The Jar supplied only favorite Grubs in six Walret visits')
+                raise AssertionError('No Grub training reward in six Walret visits')
             assert not problems, problems
             if day == 18:
                 first_book = open_walret_info(expected_name, 'Just Hatched')
@@ -3078,11 +3151,11 @@ def local_files_backup(browser, origin, out):
     page.on('pageerror', lambda error: errors.append(str(error)))
     try:
         page.goto(origin + '/oddballz/'); page.wait_for_function(ready)
-        # Before the start: Back Up... and Restore... end the File menu; Local Files... is the playpen's.
+        # Before the start: File Manager..., Picture Gallery..., Backup... and Restore... match Petz and Babyz.
         menu_heading(page, 'file').click(timeout=5000)
         rows = page.evaluate("()=>[...document.querySelectorAll('#oddballz-menubar [role=menu] [data-ui-command]')].map(row=>[row.dataset.uiCommand,row.textContent])")
         english = json.loads((ROOT / 'web' / 'content' / 'ui-en.json').read_text(encoding='utf-8'))
-        assert rows[-2:] == [['61604', english['oddballz.file.backUp']], ['61605', 'Restore...']] and english['oddballz.file.backUp'] == 'Backup...' and '61601' not in [row[0] for row in rows], rows
+        assert rows == [['61601', 'File Manager...'], ['61600', 'Picture Gallery...'], ['61604', english['oddballz.file.backUp']], ['61605', 'Restore...']] and english['oddballz.file.backUp'] == 'Backup...', rows
         page.keyboard.press('Escape'); assert not menu_open(page)
         enter(page); page.wait_for_function(DRAWN, timeout=120000)
         assert page.evaluate(ODDBALLZ_DATABASES) == ['oddballz.game.v1'], 'a start makes the game database alone'

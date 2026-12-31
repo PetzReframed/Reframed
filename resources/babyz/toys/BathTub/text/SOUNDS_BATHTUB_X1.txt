@@ -1,0 +1,10 @@
+Sounds root path=Art\Sprites\Toyz\BathTub_X1\Sounds
+handsplash01.wav
+handsplash02.wav
+splash01.wav
+splash02.wav
+watermove01.wav
+watermove02.wav
+watermove03.wav
+watermove04.wav
+watermove05.wav

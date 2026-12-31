@@ -1,0 +1,73 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Checker Coveralls.clo",
+  "origin": "installation",
+  "size": 148763,
+  "sha256": "db4ba8b3c420bb6d4f2b621667184081cda066dec0bd9f046e1f56b8c51a2bed",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 61440,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 94208,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 98304,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 59080
+    },
+    "sha256": {
+      "pe/headers.bin": "aa85970377fc3d3702222e80f7db5fec5ac29ecaf8cd81a2e272c1386227269e",
+      "pe/.text.bin": "6668e260b086979a495cd30731d7ffcc9a6a76fa948544f4d5c57d73cb0cf00b",
+      "pe/.rdata.bin": "768552c14b8bdeb30e99d3ea3b5e2e24a2d082f6f738e9a0e6f106b39c3ad3a7",
+      "pe/.data.bin": "4b6849a9f55f407917558d107ea3c57b06eaed12ca83052b656632129d12b287",
+      "pe/.reloc.bin": "b1353187e7bc04b3a822adc9636790e9a9b21e27dee9ea07076df144adb589c3",
+      "pe/debug.bin": "928371321818167c05e666a9c08a2819be33e24e32ab74af0001e8c8ee497dbc"
+    }
+  },
+  "shared": {
+    "pe/.text.bin": "clothes/Blue Polka Onesie/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_COVERALLSCHECKER", "language": 1033, "codepage": 0, "rva": 33744, "size": 1104, "sha256": "f9df720af6edddcedee2583802160ce8e26b7c724b276a1c588dc97a453930dd", "kind": "lnz", "file": "lnz/CLOT_COVERALLSCHECKER.clz"},
+    {"type": "FLH", "name": "CLOT_COVERALLSCHECKER", "language": 1033, "codepage": 0, "rva": 34848, "size": 412, "sha256": "aac353d9e615cb6fdd7cafa88063ccf2e044ece0f3257a6c24fa368539a95e6b", "kind": "filmstrips", "file": "filmstrips/CLOT_COVERALLSCHECKER.flh", "note": {"label": "Checker Coveralls"}},
+    {"type": "FLH", "name": "CLOT_COVERALLSCHECKER_AWAY", "language": 1033, "codepage": 0, "rva": 35264, "size": 52, "sha256": "19d922e2ee611a557da2b61326b50b28d833ba6f85e20ac6439d5bf92a1f79ba", "kind": "filmstrips", "file": "filmstrips/CLOT_COVERALLSCHECKER_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_COVERALLSCHECKER", "language": 1033, "codepage": 0, "rva": 35320, "size": 49872, "sha256": "c913af456d72a1f2533c351ad7b2b758a892b4c4f02f6d0eb6ef7a39654ee8a7", "kind": "filmstrips", "file": "filmstrips/CLOT_COVERALLSCHECKER.jxl", "note": {"frames": "filmstrips/CLOT_COVERALLSCHECKER.flh", "palette": "game", "label": "Checker Coveralls"}, "picture": {"sha256": "faf6a31c27bcf9e097d3f747e3f4b233bda1d19b3c520c538cbaba782fef0afb", "size": 55318, "width": 80, "height": 678, "bits": 8, "head": "424d16d8000000000000360400002800000050000000a60200000100080000000000e0d3000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "CLOT_COVERALLSCHECKER_AWAY", "language": 1033, "codepage": 0, "rva": 85192, "size": 6300, "sha256": "b9426f303d7ac2ccb0ac5814234725afc17eae82131baca58aaf37909e26ffe0", "kind": "filmstrips", "file": "filmstrips/CLOT_COVERALLSCHECKER_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_COVERALLSCHECKER_AWAY.flh", "palette": "game"}, "picture": {"sha256": "8e81f71e1bd3521ec2d0c7fd94108bf9e917f60c2dc02b29a4e4507808058e96", "size": 7378, "width": 60, "height": 105, "bits": 8, "head": "424dd21c00000000000036040000280000003c0000006900000001000800000000009c18000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_COVERALLSCHECKER", "language": 1033, "codepage": 0, "rva": 91496, "size": 56, "sha256": "4e7452b54b992063e7f2c98e259108cb23d5c2a000a6df7daed4c45c96ab5aaa", "kind": "text", "file": "text/BEVENT_CLOT_COVERALLSCHECKER.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_COVERALLSCHECKER", "language": 1033, "codepage": 0, "rva": 91552, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_COVERALLSCHECKER.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 91624, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 91704, "size": 142, "sha256": "043e8237275bb235fb5f6ea55f2a63f0c7de4818b848959bf9083ef08d061140", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33664, "size": 76, "sha256": "1a642f2598f2d7dc10e7cc8ea56b392411eab8f95df8aff49b3d607b2c839837", "kind": "load info", "file": "load info.json"}
+  ]
+}

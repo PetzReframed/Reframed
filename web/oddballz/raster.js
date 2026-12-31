@@ -120,24 +120,25 @@ function circle(surface,tables,b,kind,colour,edge,texture){
  if(kind!==-1){if(D<0)return;if(D<b.diameter)b.diameter=D;}
  const base=Math.trunc(s16(Math.imul(D-1,D))/2),starts=tables.starts[b.fuzz];
  const rows=b.diameter-1;
- let tex=null;
- if(texture){
-  const H=texture.bottom-texture.top,skip=Math.max(0,64-H);
-  tex={H,row:skip,left:H-skip,column:Math.trunc(s16(texture.right-texture.left-(b.right-b.left))/2)};
- }
- for(let k=0;k<rows;k++){
-  const w=tables.widths[base+k],x=b.left+starts[base+k],y=b.top+k;
-  if(!tex){
+ if(!texture){
+  for(let k=0;k<rows;k++){
+   const w=tables.widths[base+k],x=b.left+starts[base+k],y=b.top+k;
    if(kind===-1){fillRow(surface,x,y,w,colour);continue;}
    putPixel(surface,x-1,y,edge);fillRow(surface,x,y,w-1,colour);
    if(kind>0)putPixel(surface,x+w-1,y,edge);
-   continue;
   }
-  if(tex.left--===0){tex.left=tex.H;tex.row-=tex.H;}
-  const from=tex.row*texture.stride+tex.column+starts[base+k];
+  return;
+ }
+ const texH=texture.bottom-texture.top,skip=Math.max(0,64-texH);
+ let texRow=skip,texLeft=texH-skip;
+ const texColumn=Math.trunc(s16(texture.right-texture.left-(b.right-b.left))/2);
+ for(let k=0;k<rows;k++){
+  const w=tables.widths[base+k],start=starts[base+k],x=b.left+start,y=b.top+k;
+  if(texLeft--===0){texLeft=texH;texRow-=texH;}
+  const from=texRow*texture.stride+texColumn+start;
   if(kind===-1)copyAddingRow(surface,x,y,texture.pixels,from,w,texture.add);
   else{putPixel(surface,x,y,edge);copyAddingRow(surface,x+1,y,texture.pixels,from,w-1,texture.add);if(kind>0)putPixel(surface,x+w,y,edge);}
-  tex.row++;
+  texRow++;
  }
 }
 // The nose's colours (DS:124a): after a black disc, seven smaller discs each a step lighter.
@@ -167,15 +168,20 @@ export function drawOddballzBallPen(surface,tables,b,index){
  if(b.fuzz>7)b.fuzz=7;
  const type=b.outlineType;
  if(type===-3){
-  const disc={...b,colour:0xf4,edge:0xf4,outlineType:-1,texture:null};
-  drawOddballzBall(surface,tables,disc,index);
-  let w=disc.right-disc.left,move=-Math.trunc(w/10),grow=-Math.trunc(w/5);
-  Object.assign(disc,{left:disc.left+move-grow,top:disc.top+move-grow,right:disc.right+move+grow,bottom:disc.bottom+move+grow});
+  let dLeft=b.left,dTop=b.top,dRight=b.right,dBottom=b.bottom;
+  const sub={left:dLeft,top:dTop,right:dRight,bottom:dBottom,colour:0xf4,edge:0xf4,outlineType:-1,diameter:b.diameter,fuzz:b.fuzz,texture:null,mode:b.mode};
+  drawOddballzBallPen(surface,tables,sub,index);
+  let w=dRight-dLeft,move=-Math.trunc(w/10),grow=-Math.trunc(w/5);
+  dLeft+=move-grow;dTop+=move-grow;dRight+=move+grow;dBottom+=move+grow;
   for(const colour of ODDBALLZ_NOSE_COLOURS){
-   w=disc.right-disc.left;move=-Math.trunc(w/12);grow=-Math.trunc(w/6);
-   Object.assign(disc,{left:disc.left+move-grow,top:disc.top+move-grow,right:disc.right+move+grow,bottom:disc.bottom+move+grow});
-   disc.diameter=disc.bottom-disc.top;disc.colour=disc.edge=colour;
-   if(disc.diameter>1)drawOddballzBall(surface,tables,disc,index);
+   w=dRight-dLeft;move=-Math.trunc(w/12);grow=-Math.trunc(w/6);
+   dLeft+=move-grow;dTop+=move-grow;dRight+=move+grow;dBottom+=move+grow;
+   const diameter=dBottom-dTop;
+   if(diameter>1){
+    sub.left=dLeft;sub.top=dTop;sub.right=dRight;sub.bottom=dBottom;
+    sub.colour=sub.edge=colour;sub.outlineType=-1;sub.diameter=diameter;sub.fuzz=b.fuzz;sub.texture=null;sub.mode=b.mode;
+    drawOddballzBallPen(surface,tables,sub,index);
+   }
   }
   return;
  }
@@ -216,54 +222,72 @@ function eyelid(surface,tables,b,colour){
 // the left x, the colour (or the texture's pixels plus its add, from texture column x - the leftmost corner's x) over
 // the w = right - left - 1 pixels after it, and the right edge colour after those, when w > 0. A textured line reads
 // the texture's rows from its first, back to the first every height - 1 rows.
+const lineX=new Int32Array(4),lineY=new Int32Array(4),lineIdx=new Uint8Array(4);
+function lineSlope(to,from){
+ const run=s16(lineX[to]-lineX[from]),rise=s16(lineY[to]-lineY[from]);
+ return rise===0?run*1024:Math.trunc(run*1024/rise);
+}
+
 export function drawOddballzLine(surface,line,index){
  if(line.mode!==0)fail(`Line render mode ${line.mode} is not ported.`);
  const r1=Math.max(2,line.r1),r2=Math.max(2,line.r2),{x1,y1,x2,y2}=line;
  const dy=s16(-(y1-y2)),dx=s16(x1-x2),len=Math.sqrt(dy*dy+dx*dx);
  if(len===0)return;
+ const tex=line.texture,colour=index(line.colour)&255;
+ let leftColour=index(line.left<0?line.colour:line.left)&255,rightColour=index(line.right<0?line.colour:line.right)&255;
  // Only the truncated quotient is used. With signed WORD numerator n and
  // 1 <= D = dx^2 + dy^2 <= 2^31, an exact integer n/sqrt(D) is representable.
  // Otherwise, for the nearest integer k in magnitude, |n^2 - D*k^2| >= 1.
  // Hence ||n|/sqrt(D) - k| >= 1/(2*32768*sqrt(D) + D) > 1e-10,
  // while double rounding of the root and quotient changes it by < 2e-11.
- const along=(r,d)=>s16(Math.trunc(s16(r*d)/len));
- const a1=along(r1,dy),b1=along(r1,dx),a2=along(r2,dy),b2=along(r2,dx);
- const P=[[s16(x1+a1),s16(y1+b1)],[s16(x1-a1),s16(y1-b1)],[s16(x2-a2),s16(y2-b2)],[s16(x2+a2),s16(y2+b2)]],X=i=>P[i][0],Y=i=>P[i][1];
- const idx=[0,1,2,3];
- for(let pass=0;pass<4;pass++)for(let k=0;k<3;k++)if(Y(idx[k+1])<Y(idx[k])){const t=idx[k];idx[k]=idx[k+1];idx[k+1]=t;}
+ const a1=s16(Math.trunc(s16(r1*dy)/len)),b1=s16(Math.trunc(s16(r1*dx)/len));
+ const a2=s16(Math.trunc(s16(r2*dy)/len)),b2=s16(Math.trunc(s16(r2*dx)/len));
+ lineX[0]=s16(x1+a1);lineY[0]=s16(y1+b1);
+ lineX[1]=s16(x1-a1);lineY[1]=s16(y1-b1);
+ lineX[2]=s16(x2-a2);lineY[2]=s16(y2-b2);
+ lineX[3]=s16(x2+a2);lineY[3]=s16(y2+b2);
+ lineIdx[0]=0;lineIdx[1]=1;lineIdx[2]=2;lineIdx[3]=3;
+ for(let pass=0;pass<4;pass++)for(let k=0;k<3;k++){
+  if(lineY[lineIdx[k+1]]<lineY[lineIdx[k]]){const t=lineIdx[k];lineIdx[k]=lineIdx[k+1];lineIdx[k+1]=t;}
+ }
  let last=3;
- for(let i=0;i<2;i++)if(X(idx[i])===X(idx[i+1])&&Y(idx[i])===Y(idx[i+1])){last=2;for(let k=i+1;k<3;k++)idx[k]=idx[k+1];break;}
- const minX=Math.min(X(0),X(1),X(2),X(3));
- const tex=line.texture,colour=index(line.colour)&255;
- let leftColour=index(line.left<0?line.colour:line.left)&255,rightColour=index(line.right<0?line.colour:line.right)&255;
- let texRow=0,texLeft=0;
- if(tex){texLeft=tex.bottom-tex.top;if(line.left===-1)leftColour=0;if(line.right===-1)rightColour=0;}
- const row=(y,xl,xr)=>{
-  if(!tex){const w=s16(xr-xl-1);if(w>0){putPixel(surface,xl,y,leftColour);fillRow(surface,xl+1,y,w,colour);putPixel(surface,xl+1+w,y,rightColour);}return;}
-  if(--texLeft===0){texRow=0;texLeft=tex.bottom-tex.top;}
-  const from=texRow*tex.stride+xl-minX;texRow++;
-  const w=s16(xr-xl-1);
-  if(w>0){
-   if(leftColour!==0)putPixel(surface,xl,y,leftColour);
-   copyAddingRow(surface,xl+1,y,tex.pixels,from,w,tex.add);
-   if(rightColour!==0)putPixel(surface,xl+1+w,y,rightColour);
+ for(let i=0;i<2;i++){
+  const c0=lineIdx[i],c1=lineIdx[i+1];
+  if(lineX[c0]===lineX[c1]&&lineY[c0]===lineY[c1]){
+   last=2;for(let k=i+1;k<3;k++)lineIdx[k]=lineIdx[k+1];break;
   }
- };
- const slope=(to,from)=>{const run=s16(X(to)-X(from)),rise=s16(Y(to)-Y(from));return rise===0?run*1024:Math.trunc(run*1024/rise);};
- let rows=s16(Y(idx[1])-Y(idx[0])),a=idx[0]-1,b=idx[0]+1;
+ }
+ const minX=Math.min(lineX[0],lineX[1],lineX[2],lineX[3]);
+ let texRow=0,texLeft=0,texH=0;
+ if(tex){texH=texLeft=tex.bottom-tex.top;if(line.left===-1)leftColour=0;if(line.right===-1)rightColour=0;}
+ let rows=s16(lineY[lineIdx[1]]-lineY[lineIdx[0]]),a=lineIdx[0]-1,b=lineIdx[0]+1;
  if(a<0)a=last;if(b>last)b=0;
- let slopeA=slope(a,idx[0]),slopeB=slope(b,idx[0]),sumA=0,sumB=0,xl,xr;
- if(rows===0){xr=X(idx[1])<X(idx[0])?X(idx[0]):X(idx[1]);xl=X(idx[0])<X(idx[1])?X(idx[0]):X(idx[1]);}else xl=xr=X(idx[0]);
- let y=Y(idx[0]);
+ let slopeA=lineSlope(a,lineIdx[0]),slopeB=lineSlope(b,lineIdx[0]),sumA=0,sumB=0,xl,xr;
+ const x0=lineX[lineIdx[0]],x1Top=lineX[lineIdx[1]];
+ if(rows===0){xr=x1Top<x0?x0:x1Top;xl=x0<x1Top?x0:x1Top;}else xl=xr=x0;
+ let y=lineY[lineIdx[0]];
  for(let seg=0;seg<last;seg++){
   for(let n=rows;n!==0;n--){
    sumB+=slopeB;while(sumB>1024){xl++;sumB-=1024;}while(sumB<-1024){xl--;sumB+=1024;}
    sumA+=slopeA;while(sumA>1024){xr++;sumA-=1024;}while(sumA<-1024){xr--;sumA+=1024;}
-   row(y,xl,xr);y++;
+   const w=s16(xr-xl-1);
+   if(!tex){
+    if(w>0){putPixel(surface,xl,y,leftColour);fillRow(surface,xl+1,y,w,colour);putPixel(surface,xl+1+w,y,rightColour);}
+   }else{
+    if(--texLeft===0){texRow=0;texLeft=texH;}
+    const from=texRow*tex.stride+xl-minX;texRow++;
+    if(w>0){
+     if(leftColour!==0)putPixel(surface,xl,y,leftColour);
+     copyAddingRow(surface,xl+1,y,tex.pixels,from,w,tex.add);
+     if(rightColour!==0)putPixel(surface,xl+1+w,y,rightColour);
+    }
+   }
+   y++;
   }
   if(seg===last-1)break;
-  rows=s16(Y(idx[seg+2])-Y(idx[seg+1]));
-  if(idx[seg+1]===a){a--;if(a===-1)a=last;slopeA=slope(a,idx[seg+1]);}
-  if(idx[seg+1]===b){b++;if(b===last+1)b=0;slopeB=slope(b,idx[seg+1]);}
+  const nextCorner=lineIdx[seg+1];
+  rows=s16(lineY[lineIdx[seg+2]]-lineY[nextCorner]);
+  if(nextCorner===a){a--;if(a===-1)a=last;slopeA=lineSlope(a,nextCorner);}
+  if(nextCorner===b){b++;if(b===last+1)b=0;slopeB=lineSlope(b,nextCorner);}
  }
 }

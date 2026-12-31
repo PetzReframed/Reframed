@@ -1,0 +1,20 @@
+{
+  "template": "DIALOGEX",
+  "caption": "Choose Baby Book",
+  "x": 0,
+  "y": 0,
+  "width": 187,
+  "height": 116,
+  "style": "0x90C808C0",
+  "exStyle": "0x00000280",
+  "helpId": 0,
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "weight": 0, "italic": 0, "charset": 1, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1245, "class": "Button", "text": "OK", "x": 120, "y": 45, "width": 50, "height": 14, "style": "0x50010001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1246, "class": "Button", "text": "Cancel", "x": 119, "y": 69, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1243, "class": "ListBox", "text": "", "x": 25, "y": 35, "width": 87, "height": 74, "style": "0x50A10103", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1244, "class": "Static", "text": "Please select the baby book you would like to open, from the list below.", "x": 17, "y": 7, "width": 152, "height": 20, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0}
+  ]
+}

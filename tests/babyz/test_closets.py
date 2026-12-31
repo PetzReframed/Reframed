@@ -58,6 +58,37 @@ class ClosetTests(unittest.TestCase):
                          ["Toy 8", "Toy 7", "Rubber Star Ball", *(f"Toy {number}" for number in range(5, -1, -1)),
                           "Toy 6"])
 
+    def test_each_visible_class_uses_its_own_away_strip_and_hand_model(self):
+        # On a modified catalogue the seed too can have the Attic's bit. Its higher ID puts it before its box.
+        path = self.root / "Resource/Toyz/Daisy Seeds.toy"
+        box = filmstrip("SBOX_D1_AWAY", (("AwayA", (0, 0, 30, 30), 10),))
+        seed = filmstrip("SEED_D1_AWAY", (("", (0, 0, 3, 3), 11), ("AwayA", (1, 2, 7, 12), 12)))
+        records = catalogue(("Sprite_SBox_D1", 10064, 0x40003), ("Sprite_Seed_D1", 10065, 0x40001))
+        path.write_bytes(resource_pe({(10, 1003): records, (6, 63): string_block("SBox_D1"), **box, **seed})[0])
+        room = self.room(CLOSET)
+        view = room_closets(self.root, "Attic", room, COLORS, 400, 300, ["Daisy Seeds"])
+        self.assertIn('data-keeps="daisy-seed,daisy-seeds"', view)
+        self.assertIn('data-closet-item="daisy-seeds-1" data-slot="0" data-entry="0" data-takes="daisy-seed" '
+                      'href="#attic-closet-0-1" transform="translate(131 119)"', view)
+        self.assertIn('data-closet-item="daisy-seeds" data-slot="1" data-entry="1" data-takes="daisy-seeds" '
+                      'href="#attic-closet-1-0" transform="translate(166 101)"', view)
+        # An unloaded second strip still occupies its catalogue place. It cannot borrow the box's picture.
+        path.write_bytes(resource_pe({(10, 1003): records, (6, 63): string_block("SBox_D1"), **box})[0])
+        view = room_closets(self.root, "Attic", room, COLORS, 400, 300, ["Daisy Seeds"])
+        self.assertNotIn('data-closet-item="daisy-seeds-1"', view)
+        self.assertIn('data-closet-item="daisy-seeds" data-slot="1" data-entry="1"', view)
+
+    def test_filtering_the_primary_class_does_not_renumber_or_give_it_for_an_extra_entry(self):
+        path = self.root / "Resource/Toyz/Flowers.toy"
+        path.write_bytes(resource_pe({
+            (10, 1003): catalogue(("Sprite_Bowl_F1", 10050, 1), ("Sprite_BFly_X1", 10051, 0x40001)),
+            (6, 63): string_block("Bowl_F1"),
+            **filmstrip("BFLY_X1_AWAY", (("AwayA", (1, 2, 7, 12), 12),))})[0])
+        view = room_closets(self.root, "Attic", self.room(CLOSET), COLORS, 400, 300, ["Flowers"])
+        self.assertIn('data-closet-item="flowers-1" data-slot="0" data-entry="0" href="#attic-closet-0-0"', view)
+        self.assertNotIn('data-takes="flowers"', view)
+        self.assertNotIn('data-keeps="flowers"', view)
+
     def test_the_limit_and_where_a_frame_stands(self):
         attic = CLOSETS["attic-closet"]
         # Rows of three, three shown: ten entries need four rows, so two positions.

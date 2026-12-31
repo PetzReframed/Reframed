@@ -1,6 +1,6 @@
 import {nativeScriptActionRecords} from './native-script-action-storage.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
-import { resolveNativeStack, nativeStackWords } from "./native-stack-storage.js";
+import { resolveNativeStack, nativeStackWords, nativePlaybackWords, readPlaybackWord, exposePlaybackWords } from "./native-stack-storage.js";
 
 import { createNativeScriptQueue } from "./native-script-queue.js";
 
@@ -79,7 +79,7 @@ export function createNativeLayeredActions(actor, world) {
       ? value : integer(value, name);
   };
   const call = (name, ...args) => {
-    if(world?.[name]===undefined&&name==="getLayeredActionWords"&&nativeRuntimeMemoryFor(args[0]))return nativeStackWords(args[0]);
+    if(world?.[name]===undefined&&name==="getLayeredActionWords"&&nativeRuntimeMemoryFor(args[0]))return nativePlaybackWords(args[0]);
     if (typeof world?.[name] !== "function") fail(name);
     const result = world[name](actor, ...args);
     if (result && typeof result.then === "function") fail(`synchronous ${name}`);
@@ -137,7 +137,7 @@ export function createNativeLayeredActions(actor, world) {
     for (let i = 0; i < variant; i++) {
       if (i >= 4096) fail("bounded variant walk (4096)");
       integer(offset, "variant prefix index", 0, words.length - 1);
-      offset = ((offset + integer(words[offset], "variant prefix")) >>> 0) % 0x40000000;
+      offset = ((offset + integer(readPlaybackWord(words, offset), "variant prefix")) >>> 0) % 0x40000000;
     }
     const primary = data().activeStack, depth = read("field2d64");
     const selected = secondaryId(slot);
@@ -151,7 +151,7 @@ export function createNativeLayeredActions(actor, world) {
       data().activeStack = primary;
       state.field2d64 = depth;
       const stack = secondary(slot);
-      if (world?.pushLayeredScript !== undefined) call("pushLayeredScript", words, offset, 0, stack);
+      if (world?.pushLayeredScript !== undefined) call("pushLayeredScript", exposePlaybackWords(words), offset, 0, stack);
       else queue.pushScript(words, 0, stack, offset);
     };
     // Bug fix: PushScript 481020 has no capacity check, so a layer pushed every

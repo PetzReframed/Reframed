@@ -24,11 +24,11 @@ export function validateBrowserHelpPages(value){
 }
 // [{name, source}]: each page of the game's folder, its text or the error that kept it from loading. A list that
 // cannot be read is one page, named contents, whose topic says why.
-export async function loadBrowserHelpPages(fetchImpl,folder){
+export async function loadBrowserHelpPages(fetchImpl,folder,include=()=>true){
  let names;
  try{names=validateBrowserHelpPages(JSON.parse(await readHelpText(`${folder}/contents.json`,fetchImpl)));}
  catch(error){return [{name:'contents',source:error}];}
- return Promise.all(names.map(async name=>({name,source:await readHelpText(`${folder}/${name}.md`,fetchImpl).catch(error=>error)})));
+ return Promise.all(names.filter(include).map(async name=>({name,source:await readHelpText(`${folder}/${name}.md`,fetchImpl).catch(error=>error)})));
 }
 
 // Deliberately small Markdown subset: headings, paragraphs, flat lists, fenced

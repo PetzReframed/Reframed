@@ -49,7 +49,7 @@ def run(browser,origin,runtime,pet,out):
    page.wait_for_timeout(100)
   poll("()=>entryModule.applicationSession.snapshot().phase==='playing'")
   if native(page,AREA)!='Family Room':
-   a=native(page,AREA);p=native(page,BUTTON,['global66aacc' if a=='Adoption Center' else 'global66ab54',0x3c90 if a=='Adoption Center' else 0x3ca4,None]);tap_point(p['x'],p['y']);tap(page.locator('[data-native-track-popup=true]').get_by_role('menuitem',name='Family Room',exact=True));wait(30)
+   a=native(page,AREA);p=native(page,BUTTON,['global66ab54', 0x3ca4,None]);tap_point(p['x'],p['y']);tap(page.locator('[data-native-track-popup=true]').get_by_role('menuitem',name='Family Room',exact=True));wait(30)
   assert native(page,AREA)=='Family Room'
   # Search is a real DOM input; keyboard text must not become game key presses.
   tap(page.locator('[data-case-search-button=true]'));field=page.locator('[data-case-search-field=true] input');field.wait_for(state='visible');tap(field);page.keyboard.type('ball',delay=80);wait(5);search=native(page,SEARCH);assert search['search']['text']=='ball' and search['search']['view']['count']>0,search;assert field.evaluate('e=>e===document.activeElement');result['search']=search;page.screenshot(path=str(out/'case-search-keyboard.png'));tap(page.locator('[data-case-search-clear=true]'));wait(4);assert native(page,SEARCH)['search']['text']==''

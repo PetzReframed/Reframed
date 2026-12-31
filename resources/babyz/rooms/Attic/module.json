@@ -1,0 +1,90 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Area/Attic.env",
+  "origin": "installation",
+  "size": 1522991,
+  "sha256": "2db1d4d1af0d482cc6e5fdffe873e5828ba84a6b8e23e4d2922ad166ef3a0bc5",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 24576,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 36864,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 40960,
+        "size": 1404928,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 1445888,
+        "size": 8192,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 1454080,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 40960,
+      "size": 1402048
+    },
+    "sha256": {
+      "pe/headers.bin": "3ff91d477e264bce1d24200e7c579219e0b5b850cfd343b6cf39ac105ebde45b",
+      "pe/.text.bin": "c1b6190a6092cafbf09938f3a872b5b76acc6402442d0ada02dbbdbc3f81a9fa",
+      "pe/.rdata.bin": "c28df012bf89704397cede02216fbea1190dcbdaa84356799c292a7b5a641943",
+      "pe/.data.bin": "db8e78d3e206f526e8fb1587c1009d1f0564973ccdd2fad29924ffe8175fade3",
+      "pe/.reloc.bin": "b66de8c428a8429774ebadf4a744e0abe8099e5cfaa89f569b9f9af371181a2c",
+      "pe/debug.bin": "0f3bceae4b78ddcd64837e9840bc00c04b779e04ec7e31729c63dd21e10c86a9"
+    }
+  },
+  "entries": [
+    {"type": "BMP", "name": "ATTIC", "language": 1033, "codepage": 0, "rva": 43600, "size": 787510, "sha256": "ba0e0ae8a444f794e0ec648b0ab8b17d7296e24a4062e43612b3eeaff3f8a2f7", "kind": "bitmaps", "file": "bitmaps/ATTIC.jxl", "picture": {"sha256": "ba0e0ae8a444f794e0ec648b0ab8b17d7296e24a4062e43612b3eeaff3f8a2f7", "size": 787510, "width": 1024, "height": 768, "bits": 8, "head": "424d36040c000000000036040000280000000004000000030000010008000000000000000c00120b0000120b00000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "BMP", "name": "ICON_ATTIC", "language": 1033, "codepage": 0, "rva": 831112, "size": 1776, "sha256": "a2d1a4322ace971ec9704cbd922f3d77b94b3bfe004d25773ba1524e29700270", "kind": "bitmaps", "file": "bitmaps/ICON_ATTIC.jxl", "picture": {"sha256": "a2d1a4322ace971ec9704cbd922f3d77b94b3bfe004d25773ba1524e29700270", "size": 1776, "width": 25, "height": 25, "bits": 8, "head": "424df00600000000000032040000280000001900000019000000010008000000000000000000120b0000120b0000ff000000ff000000", "palette": "72747ae474b7", "tail": "0000"}},
+    {"type": "FLH", "name": "ATTIC_CLOSET", "language": 1033, "codepage": 0, "rva": 832888, "size": 92, "sha256": "2e084627a57b21bf15b9e5660c45768b920edba47badd01d75219f4ccba24b99", "kind": "filmstrips", "file": "filmstrips/ATTIC_CLOSET.flh"},
+    {"type": "FLH", "name": "ATTIC_CLOSET_BUTTONS", "language": 1033, "codepage": 0, "rva": 832984, "size": 172, "sha256": "58149870e41ff2ac297e5a67522661d01143bbefe5ab4910cb221e154218cfad", "kind": "filmstrips", "file": "filmstrips/ATTIC_CLOSET_BUTTONS.flh"},
+    {"type": "FLH", "name": "ATTIC_WINDOW", "language": 1033, "codepage": 0, "rva": 833160, "size": 92, "sha256": "7ed0f20e4e00e4d1fa6bee90142993dedba456f4fbdd66be51ccdd7f0d1b4dd5", "kind": "filmstrips", "file": "filmstrips/ATTIC_WINDOW.flh"},
+    {"type": "FLM", "name": "ATTIC_CLOSET", "language": 1033, "codepage": 0, "rva": 833256, "size": 38712, "sha256": "56a5e1337e4b96f7fc3507b81304e6219fc08ff926739d367a9383a4df17869d", "kind": "filmstrips", "file": "filmstrips/ATTIC_CLOSET.jxl", "note": {"frames": "filmstrips/ATTIC_CLOSET.flh", "palette": "game"}, "picture": {"sha256": "efdaaaa96e8359ea6de9e0824ff8ba61837ba325e14f5ad1a60937d5978ba22d", "size": 41950, "width": 156, "height": 262, "bits": 8, "head": "424ddea300000000000036040000280000009c000000060100000100080000000000a89f000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "FLM", "name": "ATTIC_CLOSET_BUTTONS", "language": 1033, "codepage": 0, "rva": 871968, "size": 2808, "sha256": "f451be074a9f16b59a1257e8f96d664d9c81c36132aca4de8cd6a30d2ca06b79", "kind": "filmstrips", "file": "filmstrips/ATTIC_CLOSET_BUTTONS.jxl", "note": {"frames": "filmstrips/ATTIC_CLOSET_BUTTONS.flh", "palette": "game"}, "picture": {"sha256": "fc5e1e5da9367465a9dd14f3dfbd6253de535b50ec169ef644d2bfd4248ca158", "size": 4102, "width": 28, "height": 108, "bits": 8, "head": "424d061000000000000036040000280000001c0000006c0000000100080000000000d00b000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "ATTIC_WINDOW", "language": 1033, "codepage": 0, "rva": 874776, "size": 135752, "sha256": "8745f7b2cd7d6de38cfdf2347d9856c0bf8d18bcade8bdcce98645815336492b", "kind": "filmstrips", "file": "filmstrips/ATTIC_WINDOW.jxl", "note": {"frames": "filmstrips/ATTIC_WINDOW.flh", "palette": "game"}, "picture": {"sha256": "5c069d86a12744e2ea37faa0096569d04ffd9702b6b3f695052023e08588e884", "size": 136830, "width": 284, "height": 478, "bits": 8, "head": "424d7e1602000000000036040000280000001c010000de01000001000800000000004812020000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "SRF", "name": "ATTIC", "language": 1033, "codepage": 0, "rva": 1010528, "size": 13324, "sha256": "858515c9d9585f35dd9053096b5ba58b83d8723c103c922f7e5a97224eb2c70f", "kind": "surface maps", "file": "surface maps/ATTIC.json"},
+    {"type": "TXT", "name": "BEVENT_ATTIC", "language": 1033, "codepage": 0, "rva": 1023856, "size": 210, "sha256": "f9f1f41644d27672e5743f806dad2cbf76328318a9f2c09c8ecf77ba71ff75cd", "kind": "text", "file": "text/BEVENT_ATTIC.txt"},
+    {"type": "TXT", "name": "SOUNDS_AREA_ATTIC", "language": 1033, "codepage": 0, "rva": 1024072, "size": 11265, "sha256": "a0680fd348886621693734c628ee09a54339efc5991d67aee905ef39dd6a21fa", "kind": "text", "file": "text/SOUNDS_AREA_ATTIC.txt"},
+    {"type": "TXT", "name": "SOUNDS_AREA_ATTIC_WINDOW", "language": 1033, "codepage": 0, "rva": 1035344, "size": 1139, "sha256": "860362c661920560dd60cd37fabcc64c4005c733a7315671df929ee6c197e5ff", "kind": "text", "file": "text/SOUNDS_AREA_ATTIC_WINDOW.txt"},
+    {"type": "WAV", "name": "ATTIC_BIRDSCHIRP03", "language": 1033, "codepage": 0, "rva": 1036488, "size": 13996, "sha256": "56bd37d2a7f955d5e67f9ba740e280bfafea50b4506224ef4c4de43f58154c14", "kind": "sounds", "file": "sounds/ATTIC_BIRDSCHIRP03.flac", "note": {"label": "attic_birdschirp03"}, "sound": {"sha256": "56bd37d2a7f955d5e67f9ba740e280bfafea50b4506224ef4c4de43f58154c14", "size": 13996, "head": "52494646a436000057415645666d742010000000010001002256000044ac0000020010006461746180360000"}},
+    {"type": "WAV", "name": "ATTIC_BIRDSCHIRP18", "language": 1033, "codepage": 0, "rva": 1050488, "size": 21804, "sha256": "ea4b26023739f20cbe75323c3f9856ee9816bbb5a3ef277f999de6534abc00e5", "kind": "sounds", "file": "sounds/ATTIC_BIRDSCHIRP18.flac", "note": {"label": "attic_birdschirp18"}, "sound": {"sha256": "ea4b26023739f20cbe75323c3f9856ee9816bbb5a3ef277f999de6534abc00e5", "size": 21804, "head": "524946462455000057415645666d742010000000010001002256000044ac0000020010006461746100550000"}},
+    {"type": "WAV", "name": "ATTIC_BIRDSCHIRP19", "language": 1033, "codepage": 0, "rva": 1072296, "size": 5420, "sha256": "72a5993fd40818846e9b4ed33d02a6b6da94cfc4d06d564ab2151217ab73272e", "kind": "sounds", "file": "sounds/ATTIC_BIRDSCHIRP19.flac", "note": {"label": "attic_birdschirp19"}, "sound": {"sha256": "72a5993fd40818846e9b4ed33d02a6b6da94cfc4d06d564ab2151217ab73272e", "size": 5420, "head": "524946462415000057415645666d742010000000010001002256000044ac0000020010006461746100150000"}},
+    {"type": "WAV", "name": "ATTIC_BIRDSCHIRPING23", "language": 1033, "codepage": 0, "rva": 1077720, "size": 14124, "sha256": "27d7638555584117ad60da1a67f00a23f2e98ab85ccf208729aa5e08c2bbe250", "kind": "sounds", "file": "sounds/ATTIC_BIRDSCHIRPING23.flac", "note": {"label": "attic_birdschirping23"}, "sound": {"sha256": "27d7638555584117ad60da1a67f00a23f2e98ab85ccf208729aa5e08c2bbe250", "size": 14124, "head": "524946462437000057415645666d742010000000010001002256000044ac0000020010006461746100370000"}},
+    {"type": "WAV", "name": "ATTIC_BIRDSCHIRPING24", "language": 1033, "codepage": 0, "rva": 1091848, "size": 41516, "sha256": "1605e40a7512c74ffde559f1b73a22ddfe36a6d08e64d4b9fe87a23371b5bb81", "kind": "sounds", "file": "sounds/ATTIC_BIRDSCHIRPING24.flac", "note": {"label": "attic_birdschirping24"}, "sound": {"sha256": "1605e40a7512c74ffde559f1b73a22ddfe36a6d08e64d4b9fe87a23371b5bb81", "size": 41516, "head": "5249464624a2000057415645666d742010000000010001002256000044ac0000020010006461746100a20000"}},
+    {"type": "WAV", "name": "ATTIC_BIRDSCHIRPING25", "language": 1033, "codepage": 0, "rva": 1133368, "size": 51116, "sha256": "d9fbd94adf18681bffff6e5daab7f7f4c0cca2c60c7a21a2f17814b57cc74e48", "kind": "sounds", "file": "sounds/ATTIC_BIRDSCHIRPING25.flac", "note": {"label": "attic_birdschirping25"}, "sound": {"sha256": "d9fbd94adf18681bffff6e5daab7f7f4c0cca2c60c7a21a2f17814b57cc74e48", "size": 51116, "head": "52494646a4c7000057415645666d742010000000010001002256000044ac0000020010006461746180c70000"}},
+    {"type": "WAV", "name": "ATTIC_BIRDSCHIRPING26", "language": 1033, "codepage": 0, "rva": 1184488, "size": 35372, "sha256": "8c52ef370d52cdbf68f5c29a49de9b555ee4a4871fc7892e48982aa5c5f65cc9", "kind": "sounds", "file": "sounds/ATTIC_BIRDSCHIRPING26.flac", "note": {"label": "attic_birdschirping26"}, "sound": {"sha256": "8c52ef370d52cdbf68f5c29a49de9b555ee4a4871fc7892e48982aa5c5f65cc9", "size": 35372, "head": "52494646248a000057415645666d742010000000010001002256000044ac00000200100064617461008a0000"}},
+    {"type": "WAV", "name": "ATTIC_BIRDSCHIRPING27", "language": 1033, "codepage": 0, "rva": 1219864, "size": 40108, "sha256": "3038bd5e32a2dc70c204f3d6a28b82eabfad12eeabb47e5cfc5734f14c3bd11f", "kind": "sounds", "file": "sounds/ATTIC_BIRDSCHIRPING27.flac", "note": {"label": "attic_birdschirping27"}, "sound": {"sha256": "3038bd5e32a2dc70c204f3d6a28b82eabfad12eeabb47e5cfc5734f14c3bd11f", "size": 40108, "head": "52494646a49c000057415645666d742010000000010001002256000044ac00000200100064617461809c0000"}},
+    {"type": "WAV", "name": "ATTIC_BIRDSCHIRPING28", "language": 1033, "codepage": 0, "rva": 1259976, "size": 20034, "sha256": "50166bf569c13ea296194fc76e773d8bca41a796aab6671be09691ebb7a52330", "kind": "sounds", "file": "sounds/ATTIC_BIRDSCHIRPING28.flac", "note": {"label": "attic_birdschirping28"}, "sound": {"sha256": "50166bf569c13ea296194fc76e773d8bca41a796aab6671be09691ebb7a52330", "size": 20034, "head": "524946463a4e000057415645666d742010000000010001002256000044ac00000200100064617461164e0000"}},
+    {"type": "WAV", "name": "ATTIC_BIRDSCHIRPING29", "language": 1033, "codepage": 0, "rva": 1280016, "size": 23084, "sha256": "de4b02b0c2f66d62eae349359315e52459140a26a09c21b7f2a0a9aee120b665", "kind": "sounds", "file": "sounds/ATTIC_BIRDSCHIRPING29.flac", "note": {"label": "attic_birdschirping29"}, "sound": {"sha256": "de4b02b0c2f66d62eae349359315e52459140a26a09c21b7f2a0a9aee120b665", "size": 23084, "head": "52494646245a000057415645666d742010000000010001002256000044ac00000200100064617461005a0000"}},
+    {"type": "WAV", "name": "ATTIC_BIRDSCHIRPING30", "language": 1033, "codepage": 0, "rva": 1303104, "size": 26480, "sha256": "367c2c21dcce2aa053faa9c401ccada5ea80934d50862ce91d6b5791bfd5972f", "kind": "sounds", "file": "sounds/ATTIC_BIRDSCHIRPING30.flac", "note": {"label": "attic_birdschirping30"}, "sound": {"sha256": "367c2c21dcce2aa053faa9c401ccada5ea80934d50862ce91d6b5791bfd5972f", "size": 26480, "head": "524946466867000057415645666d742010000000010001002256000044ac0000020010006461746144670000"}},
+    {"type": "WAV", "name": "ATTIC_BIRDSCHIRPING31", "language": 1033, "codepage": 0, "rva": 1329584, "size": 28972, "sha256": "e4781a99e907bb187350825d70bd761b01d291eb59b979eb59f04b37e9746b72", "kind": "sounds", "file": "sounds/ATTIC_BIRDSCHIRPING31.flac", "note": {"label": "attic_birdschirping31"}, "sound": {"sha256": "e4781a99e907bb187350825d70bd761b01d291eb59b979eb59f04b37e9746b72", "size": 28972, "head": "524946462471000057415645666d742010000000010001002256000044ac0000020010006461746100710000"}},
+    {"type": "WAV", "name": "ATTIC_BIRDSCHIRPING32", "language": 1033, "codepage": 0, "rva": 1358560, "size": 48372, "sha256": "46f384be071eb39e0c69515d1085e81a2ac352b78cdc5145da103facd3575579", "kind": "sounds", "file": "sounds/ATTIC_BIRDSCHIRPING32.flac", "note": {"label": "attic_birdschirping32"}, "sound": {"sha256": "46f384be071eb39e0c69515d1085e81a2ac352b78cdc5145da103facd3575579", "size": 48372, "head": "52494646ecbc000057415645666d742010000000010001002256000044ac00000200100064617461c8bc0000"}},
+    {"type": "WAV", "name": "ATTIC_WINDOWCLOSE", "language": 1033, "codepage": 0, "rva": 1406936, "size": 20026, "sha256": "f33fbf8c6fe6b1981e6feff1248e1ce997f39716abbaccdfdb0bf315e7ccce5f", "kind": "sounds", "file": "sounds/ATTIC_WINDOWCLOSE.flac", "note": {"label": "attic_windowclose"}, "sound": {"sha256": "f33fbf8c6fe6b1981e6feff1248e1ce997f39716abbaccdfdb0bf315e7ccce5f", "size": 20026, "head": "52494646324e000057415645666d742010000000010001002256000044ac000002001000646174610e4e0000"}},
+    {"type": "WAV", "name": "ATTIC_WINDOWOPEN", "language": 1033, "codepage": 0, "rva": 1426968, "size": 15892, "sha256": "06a91dd83a546d0efea692ebaa905579f681e6d780bbe4dc73182a072e711a93", "kind": "sounds", "file": "sounds/ATTIC_WINDOWOPEN.flac", "note": {"label": "attic_windowopen"}, "sound": {"sha256": "06a91dd83a546d0efea692ebaa905579f681e6d780bbe4dc73182a072e711a93", "size": 15892, "head": "524946460c3e000057415645666d742010000000010001002256000044ac00000200100064617461e83d0000"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 1442864, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 1442944, "size": 62, "sha256": "da54d2ae92c05dac8524a2debc5c0c3901b86484a290080579e2c7af19af17d4", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 43520, "size": 76, "sha256": "495dac619acdaef294bd9b6de531ce9ca21053fd61a009b278fd61d6ff266335", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Intercom.toy",
+  "origin": "installation",
+  "size": 453170,
+  "sha256": "1f97525c4155ecff46bfc87a4d24385d2d83291e4cadb61abaedbc7080b33b8d",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 36864,
+        "size": 360448,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 397312,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 401408,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 36864,
+      "size": 357152
+    },
+    "sha256": {
+      "pe/headers.bin": "ad7f87a7f44ca5ee9896e66b28301b8293c971074766011ff48e74cdedc6c441",
+      "pe/.text.bin": "3ffa9264dbdb862a321ce7401ffa18f719e4c6c13b502dd406fd15feed8296b5",
+      "pe/.rdata.bin": "856b0af918616ef6209d23436a0f8854659ea2a24765757f4d7206a26383fd20",
+      "pe/.data.bin": "6193052954295924ef80a473c70926ba1cacd75f3a41bdae6ba5da05d1a2cca7",
+      "pe/.reloc.bin": "cac70a794cd2d9b26ac5fb5d813d0e9b45770a7ac7102dd52ef9c778824b3ac6",
+      "pe/debug.bin": "4912ec9b5232bec1d56852c2e00139a8e22e5159894028510d99fb48a96ff057"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "INTERCOM_X1", "language": 1033, "codepage": 0, "rva": 37776, "size": 1932, "sha256": "2906c7a90d52701a7409f9a1859af51110601bab8605d82f45e7f3b70a7fbcc4", "kind": "filmstrips", "file": "filmstrips/INTERCOM_X1.flh", "note": {"label": "Intercom"}},
+    {"type": "FLH", "name": "INTERCOM_X1_AWAY", "language": 1033, "codepage": 0, "rva": 39712, "size": 172, "sha256": "a2cae035e5c301d0e782f37e45fb6969195d86964b7777dcd01380e5d9787adb", "kind": "filmstrips", "file": "filmstrips/INTERCOM_X1_AWAY.flh"},
+    {"type": "FLM", "name": "INTERCOM_X1", "language": 1033, "codepage": 0, "rva": 39888, "size": 341036, "sha256": "7e77e322222bb4f70f620dff74a872e1f055926f28be41881ddd8f58acfc7257", "kind": "filmstrips", "file": "filmstrips/INTERCOM_X1.jxl", "note": {"frames": "filmstrips/INTERCOM_X1.flh", "palette": "game", "label": "Intercom"}, "picture": {"sha256": "56b4f8b36b91697e5e642e937d8797a070354ce0e48584a59853e545a8f16c23", "size": 361294, "width": 72, "height": 5003, "bits": 8, "head": "424d4e830500000000003604000028000000480000008b1300000100080000000000187f050000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "FLM", "name": "INTERCOM_X1_AWAY", "language": 1033, "codepage": 0, "rva": 380928, "size": 6112, "sha256": "655d52d5cab3bb461a4adc2e8dbfaff0870408a8bdc9e06fab08af9a963e4a3b", "kind": "filmstrips", "file": "filmstrips/INTERCOM_X1_AWAY.jxl", "note": {"frames": "filmstrips/INTERCOM_X1_AWAY.flh", "palette": "game"}, "picture": {"sha256": "23f248d0ec8c21ef55d9d36c8b44f84cdc11171d473ad3a19bb79dbe70b1d89b", "size": 7190, "width": 32, "height": 191, "bits": 8, "head": "424d161c000000000000360400002800000020000000bf0000000100080000000000e017000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "TXT", "name": "BEVENT_INTERCOM_X1", "language": 1033, "codepage": 0, "rva": 387040, "size": 107, "sha256": "664f03a7dd7e673849df5914890cc23e612f9d1ea02fbf5599fc7e4b727b9cba", "kind": "text", "file": "text/BEVENT_INTERCOM_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_INTERCOM_X1", "language": 1033, "codepage": 0, "rva": 387152, "size": 64, "sha256": "e9f405e48f8424692bc34478a217dd4a0edce44cc8e80ffba8e8dcca101d2640", "kind": "text", "file": "text/SOUNDS_INTERCOM_X1.txt"},
+    {"type": "WAV", "name": "INTERCOMBEEP", "language": 1033, "codepage": 0, "rva": 387216, "size": 6626, "sha256": "bb1e828af5aff2d866a53c6e561fec949918c621db7e7162a3c32acda09488ce", "kind": "sounds", "file": "sounds/INTERCOMBEEP.flac", "note": {"label": "INTERCOMBEEP"}, "sound": {"sha256": "bb1e828af5aff2d866a53c6e561fec949918c621db7e7162a3c32acda09488ce", "size": 6626, "head": "52494646da19000057415645666d742010000000010001002256000044ac00000200100064617461b6190000"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 393848, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 393928, "size": 86, "sha256": "3fd8a524d4076e08845f0b33823e697fd499fd102126d0f4a5bb136ec7dfa73c", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 37696, "size": 76, "sha256": "2ab71fbf9f19ebafc6056e617102909571addc71caefa46bee5f64a8f98ea86c", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -10,16 +10,16 @@ import os
 from pathlib import Path
 import re
 import struct
-from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import pefile
 
 from server.petz.assets import PeFile
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
+from tests.babyz.room_fixture import attic_names, playroom_toy_pages
 from tools.babyz.nursery_browser import filmstrip_group
 from tools.babyz.nursery_preview import named_frame
-from tools.babyz.room_browser import write_room_page
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 MODULE = "Resource/Toyz/Block.toy"
@@ -61,9 +61,10 @@ PLAY_FOLEY = (0x61681f, "558bec83ec30894dd48b45088945d0837dd0057408837dd0077430e
                         "02008be55dc20800")
 # The slots of the block's main vtable that hold routines of its own, and the Drum's hold anchor at +0x2e8.
 VTABLE = 0x6d2734
-SLOTS = {0x84: 0x61a843, 0x224: 0x554e10, 0x250: 0x61947e, 0x260: 0x6179d8, 0x268: 0x619715, 0x290: 0x619613,
+SLOTS = {0x84: 0x61a843, 0x1ac: 0x40e570, 0x1b0: 0x40e570, 0x204: 0x40e7a0,
+         0x224: 0x554e10, 0x250: 0x61947e, 0x260: 0x6179d8, 0x268: 0x619715, 0x290: 0x619613,
          0x2a0: 0x554d80, 0x2ac: 0x619efe, 0x2c4: 0x619bce, 0x2dc: 0x61934d, 0x2e8: 0x598b90, 0x354: 0x61952b,
-         0x384: 0x61681f, 0x3c4: 0x61a1d4}
+         0x384: 0x61681f, 0x3c4: 0x61a1d4, 0x3c8: 0x6790e7, 0x3e4: 0x616621}
 # The doubles the routines read: a hundredth, the speed below which a rolling block stops, 3, 1000, the factor of a
 # bounce's speed, and pi.
 EXE_DOUBLES = {0x6d2b38: 0.01, 0x6d2b40: 7.5, 0x6d2b48: 3.0, 0x6d2b50: 1000.0, 0x6d2b58: 15.0,
@@ -113,8 +114,91 @@ class InstalledBlockTests(unittest.TestCase):
             self.assertEqual(struct.unpack("<I", exe.get_data(VTABLE + slot - base, 4))[0], routine, hex(slot))
         for address, value in EXE_DOUBLES.items():
             self.assertEqual(struct.unpack("<d", exe.get_data(address - base, 8))[0], value, hex(address))
+        # Both per-sprite save calls return immediately. InitToy calls InitToyResources
+        # again on load, which draws another of the twelve designs from Block.toy.
+        self.assertEqual(exe.get_data(0xe570, 13).hex(), "558bec51894dfc8be55dc20400")
+        self.assertEqual(exe.get_data(0x279142, 6).hex(), "ff92e4030000")
         address, names = EXE_NAMES
         self.assertEqual(exe.get_data(address - base, len(names)), names)
+
+    def test_crawling_into_a_block_structure(self):
+        exe = PeFile(Path(GAME_DIR) / "Babyz.exe")
+
+        def same(address, code):
+            size = len(code) // 2
+            p = exe.rva_offset(address - 0x400000, size)
+            self.assertEqual(exe.data[p:p + size].hex(), code, hex(address))
+
+        # HandleCollisions skips type 6 for goal 21 or state 8. Otherwise the sprite's host must be an Area.
+        same(0x559696, "83780415741b8b8560feffff83b8b445000008740c")
+        same(0x559b4e, "743c")
+        same(0x559b7f, "ff923802000083f8067502eb84")
+        same(0x559cec, "68d0b87700")
+        same(0x559d19, "83bd00feffff000f8455040000")
+        # Both bump flags start set. GetBumpable also requires GetHostSize(0) > 0. A failure skips the
+        # velocity but leaves the separate GetBumpuseable and percentChance(80) test of SetUsed.
+        same(0x63f143, "c680d73d0000018b8d24ffffffc681d83d000001")
+        same(0x554e1e, "8a88d73d000085c9742a")
+        same(0x554e2d, "81c1503b0000e82868ebff33d285c00f9fc2")
+        same(0x559fc9, "ff922402000025ff00000085c00f840a010000")
+        same(0x55a0e0, "ff9274030000")
+        same(0x55a113, "ff9228020000")
+        same(0x55a122, "6a50")
+        same(0x55a175, "ff9054030000")
+        # SetUsed calls ReHost(1). Otherwise, once the host's draw point changes, FixRects returns its
+        # members to the room with MoveAlpoToHere(-1). It lowers the counter that guards both checks.
+        # The shell starts the counter at one. SetRects is empty, so moving the base
+        # does not shift a member's rectangle with it.
+        same(0x4cb289, "c7817805000001000000")
+        same(0x4cddf7, "891558487c00")
+        same(VTABLE + 0x3f0, "c19b6100")
+        same(0x619bc1, "558bec51894dfc8be55dc20800")
+        same(0x619555, "6a018b4dece8caddffff")
+        same(0x6197ce, "ff920c03000025ff00000085c00f8431010000")
+        same(0x619833, "ff50408945888b4d888b51042b55d089558c8b45888b082b4dcc")
+        same(0x619874, "837ddc007512837de000750c")
+        same(0x6198d1, "83e9018b1558487c00898a780500006aff")
+        same(0x6198f1, "e87da1fdffa158487c008b887805000083c1018b1558487c00898a78050000")
+        same(0x61b37b, "83b878050000017d05e96b1d0000")
+        same(0x61d12d, "83b878050000017d05e9b8080000")
+
+    def test_bubbles_against_block_structures(self):
+        game = Path(GAME_DIR)
+
+        def same(module, address, code):
+            data = module.get_data(address - module.OPTIONAL_HEADER.ImageBase, len(code) // 2)
+            self.assertEqual(data.hex(), code, hex(address))
+
+        # The installed Block.toy checks the room's sprites for speed >= 1, no grabber and mode other than 3.
+        block = pefile.PE(str(game / MODULE), fast_load=True)
+        same(block, 0x100017f3, "ff15c0800010")
+        same(block, 0x10001877, "ff9058030000dc1df8850010dfe0f6c4010f85bb020000")
+        same(block, 0x100085f8, struct.pack("<d", 1.0).hex())
+        same(block, 0x10001897, "ff928c02000085c00f85a4020000")
+        same(block, 0x100018ae, "ff921c02000083f8030f848c020000")
+        # Mode 1 must match the floor row. The push takes speed and angle separately.
+        same(block, 0x1000190d, "ff921c0200008a4c241383f8010f94c03ac10f8524020000")
+        same(block, 0x10001956, "ff92580300008b44243c8b4c2414dc4c2424")
+        same(block, 0x10001971, "ff9260030000dd5c2424")
+
+        exe = pefile.PE(str(game / "Babyz.exe"), fast_load=True)
+        # Sprite_Bubble overrides GetSpeed. GetPhysicsMode and GetAngle are still AlpoSprite's.
+        for slot, address in ((0x1fc, 0x40e760), (0x21c, 0x40f070), (0x28c, 0x40fe20), (0x358, 0x615640),
+                              (0x360, 0x4111e0), (0x36c, 0x643467), (0x374, 0x643285)):
+            same(exe, 0x6dc134 + slot, struct.pack("<I", address).hex())
+        same(exe, 0x615640, "558bec51894dfcdd05e8ae6c008be55dc3")
+        same(exe, 0x6caee8, struct.pack("<d", 1.0).hex())
+        same(exe, 0x63f839, "c781a044000001000000")  # Mode 1 at construction.
+        same(exe, 0x659e20, "c680df3d000000")  # The bubble switches physics off.
+        same(exe, 0x40f070, "558bec51894dfc8b45fc8b80a04400008be55dc3")
+        same(exe, 0x4111e0, "558bec51894dfc8b45fcdd80684400008be55dc3")
+
+        # SetVelocity then MoveAlpoToHere for the suit, machine and tub.
+        same(exe, 0x65b4d7, "ff92740300006aff8b45f050b910747c00e88685f9ff")
+        pump = pefile.PE(str(game / "Resource/Toyz/Bubble Machine.toy"), fast_load=True)
+        same(pump, 0x100015e4, "ff956c0300008b0ddc3400106aff56ff15d8340010")
+        tub = pefile.PE(str(game / "Resource/Toyz/BathTub.toy"), fast_load=True)
+        same(tub, 0x10002c84, "ff92740300008b0d745400106aff56ff15ec540010")
 
     def test_block_module_carries_its_own_copy_of_the_class(self):
         module = pefile.PE(str(Path(GAME_DIR) / MODULE))
@@ -133,34 +217,14 @@ class InstalledBlockTests(unittest.TestCase):
         for address, value in MODULE_DOUBLES.items():
             self.assertEqual(struct.unpack("<d", module.get_data(address, 8))[0], value, hex(address))
 
-    def test_block_filmstrips_hold_the_groups_the_class_names(self):
-        toy = PeFile(Path(GAME_DIR) / MODULE)
-        counts = []
-        for letter in LETTERS:
-            name = f"BLOCK_{letter}"
-            frames = decode_legacy_filmstrip(toy.get("FLH", name), toy.get("FLM", name))["frames"]
-            counts.append(len(frames))
-            self.assertEqual({group: len(filmstrip_group(frames, named_frame(frames, name, group)))
-                              for group in GROUPS}, GROUPS, name)
-            self.assertEqual(named_frame(frames, name, "StackNeutral"), 0, name)
-            if len(frames) == 61:
-                # The groups in the filmstrip's order, and the frame a new block shows.
-                self.assertEqual([frame["name"] for frame in frames if frame["name"]], list(GROUPS), name)
-                first = frames[0]
-                self.assertEqual((first["left"], first["top"], first["right"], first["bottom"]), NEW_BLOCK, name)
-        # Eleven filmstrips hold only those groups, 61 frames. One holds 141, with groups the class does not name.
-        self.assertEqual(sorted(counts), [61] * 11 + [141])
 
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+@patch("tools.babyz.closet.closet_names", attic_names)
+class RebuiltBlockTests(unittest.TestCase):
     def test_playroom_pages_hold_a_hidden_model_of_each_block(self):
         game = Path(GAME_DIR)
         rules = (Path(__file__).resolve().parents[2] / "web/babyz/blocks.mjs").read_text(encoding="utf-8")
-        pages = {}
-        with TemporaryDirectory() as temp:
-            for layout in ("larger", "smaller"):
-                page = Path(temp) / f"playroom-{layout}.html"
-                write_room_page(game, "Playroom", page, smaller_layout=layout == "smaller")
-                pages[layout] = page.read_text(encoding="utf-8")
-        for layout, html in pages.items():
+        for layout, html in playroom_toy_pages(game):
             with self.subTest(layout=layout):
                 for letter in LETTERS:
                     start = html.index(f'id="playroom-block-{letter.lower()}"')
@@ -181,6 +245,22 @@ class InstalledBlockTests(unittest.TestCase):
                     self.assertIn(f'toyScene.addEventListener("babyz-block-{event}", () => playFoley({call}));', html)
                 self.assertIn(" Press the top of the block bucket to take a block out,", html)
                 self.assertEqual(html.count(f'<script type="module">{rules}</script>'), 1)
+
+    def test_block_filmstrips_hold_the_groups_the_class_names(self):
+        toy = PeFile(Path(GAME_DIR) / MODULE)
+        for letter in LETTERS:
+            name = f"BLOCK_{letter}"
+            frames = decode_legacy_filmstrip(toy.get("FLH", name), toy.get("FLM", name))["frames"]
+            self.assertEqual(len(frames), 141 if letter == "1" else 61, name)
+            self.assertEqual({group: len(filmstrip_group(frames, named_frame(frames, name, group)))
+                              for group in GROUPS}, GROUPS, name)
+            self.assertEqual(named_frame(frames, name, "StackNeutral"), 0, name)
+            first = frames[0]
+            bounds = tuple(first[field] for field in ("left", "top", "right", "bottom"))
+            self.assertEqual(bounds, (281, 288, 313, 320) if letter == "1" else NEW_BLOCK, name)
+            if letter != "1":
+                # The groups in the filmstrip's order, and the frame a new block shows.
+                self.assertEqual([frame["name"] for frame in frames if frame["name"]], list(GROUPS), name)
 
 
 if __name__ == "__main__":

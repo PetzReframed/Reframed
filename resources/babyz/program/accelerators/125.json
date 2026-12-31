@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {"key": "Z", "id": 20060, "flags": ["VIRTKEY", "NOINVERT", "CONTROL"]},
+    {"key": "^A", "id": 21000, "flags": ["NOINVERT"]},
+    {"key": "^B", "id": 21490, "flags": ["NOINVERT"]},
+    {"key": "^C", "id": 21001, "flags": ["NOINVERT"]},
+    {"key": "^F", "id": 21493, "flags": ["NOINVERT"]},
+    {"key": "^K", "id": 21492, "flags": ["NOINVERT"]},
+    {"key": "^N", "id": 20035, "flags": ["NOINVERT"]},
+    {"key": "^P", "id": 21494, "flags": ["NOINVERT"]},
+    {"key": "^T", "id": 21002, "flags": ["NOINVERT"]},
+    {"key": "^Y", "id": 21491, "flags": ["NOINVERT"]}
+  ]
+}

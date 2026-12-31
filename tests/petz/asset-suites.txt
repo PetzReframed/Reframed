@@ -1,5 +1,8 @@
+tests/petz/browser-asset-trial.test.mjs
+tests/petz/browser-item-file.test.mjs
 tests/petz/browser-picture-jxl-assets.test.mjs
 tests/petz/custom-breed-file.test.mjs
+tests/petz/desktop-asset-templates.test.mjs
 tests/petz/native-adoption-pet-icons.test.mjs
 tests/petz/native-alpo-id-allocation.test.mjs
 tests/petz/native-ballz-draw-order.test.mjs

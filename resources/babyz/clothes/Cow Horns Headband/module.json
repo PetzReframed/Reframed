@@ -1,0 +1,72 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Cow Horns Headband.clo",
+  "origin": "installation",
+  "size": 102912,
+  "sha256": "6940ec3b48db56cbef050c5c4401336bbaaaff1af7200b72f1304709f504b2f8",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 45056,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 49152,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 8440
+    },
+    "sha256": {
+      "pe/headers.bin": "abf832362b34b97d4cd1ce067f5c3844b269b79257cc87ab891de1b3478f52c2",
+      "pe/.text.bin": "9dccaa73c9cbbe673d942442dad1f91ab92543c6ef0c878721eade6c1d2123c7",
+      "pe/.rdata.bin": "18aae83bb6bbbc8d03e185b823638b7edd704b8b4d380df017a0a299c90a77a6",
+      "pe/.data.bin": "ba62692aa304f5d616c40d26e71f25bd6411922ae441cd5d6f3e09ea14ab962a",
+      "pe/.reloc.bin": "a8c572d2bc463af8e3a42fd1ad77f2ac1f75ff4914605c860b1750f204da3e42",
+      "pe/debug.bin": "d8bbc164da9264772b911e2af01b7bd21e6e26f24e8aa50edcf655cc51e798db"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Black Sunglasses/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Angel Headband/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HEADBANDCOWHORNS", "language": 1033, "codepage": 0, "rva": 33648, "size": 2757, "sha256": "6267fe488d2a5552d88557df5ee8ecc4ba7921ed6be1fa23b27b02228cc3b1c7", "kind": "lnz", "file": "lnz/CLOT_HEADBANDCOWHORNS.clz"},
+    {"type": "FLH", "name": "CLOT_HEADBANDCOWHORNS_AWAY", "language": 1033, "codepage": 0, "rva": 36408, "size": 132, "sha256": "5fd4f3565b0cbf1684c787e465dad575d58ce53619dc0208af6cd66750725921", "kind": "filmstrips", "file": "filmstrips/CLOT_HEADBANDCOWHORNS_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_HEADBANDCOWHORNS_AWAY", "language": 1033, "codepage": 0, "rva": 36544, "size": 4268, "sha256": "8fd8d59f20473967fa4d440eb04f3eee2e15f543a1255b53b145d73a4de27b3e", "kind": "filmstrips", "file": "filmstrips/CLOT_HEADBANDCOWHORNS_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_HEADBANDCOWHORNS_AWAY.flh", "palette": "game"}, "picture": {"sha256": "3fdc50e2f8fa8b01b8427f4b0db0a1c5ed8b1e9ce8327f60d921ec24a68d4466", "size": 5346, "width": 44, "height": 97, "bits": 8, "head": "424de21400000000000036040000280000002c000000610000000100080000000000ac10000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HEADBANDCOWHORNS", "language": 1033, "codepage": 0, "rva": 40816, "size": 81, "sha256": "392881c2883b6451a6d8417e48a5da7f05bbb37ab69803555d9b0ba25dadcfbf", "kind": "text", "file": "text/BEVENT_CLOT_HEADBANDCOWHORNS.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HEADBANDCOWHORNS", "language": 1033, "codepage": 0, "rva": 40904, "size": 70, "sha256": "42143efc6ba2bb678ba0ed0228bde039f10af43fcbbba8422a03a129510ccba4", "kind": "text", "file": "text/SOUNDS_CLOT_HEADBANDCOWHORNS.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 40976, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 41056, "size": 146, "sha256": "07fb260094105e859f29e08a10c0131aac80d5d6f313701d2c9b950dd662f7d9", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33568, "size": 76, "sha256": "be6503b8498eb7ffb6deed65a3b0ff89980f382959f4152b4b93fa9ae891ec82", "kind": "load info", "file": "load info.json"}
+  ]
+}

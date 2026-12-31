@@ -283,16 +283,24 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   },
   forgetWideRoomLanding,
   sizingWideRoom:()=>sizing,
+  wideRoomNight:()=>Boolean(background&&key?.endsWith('n')),
   wideWeatherClassicSize(){
    if(!previous)return null;
    const {left,top,right,bottom}=previous.classicRect;
    const w=right-left,h=bottom-top;
    return {width:w>0?w:CLASSIC_ROOM_WIDTH,height:h>0?h:CLASSIC_ROOM_HEIGHT};
   },
-  holdWideRoomFrame:()=>loading||transition,
+  holdWideRoomFrame:()=>!world.nativeAssetTrial&&(loading||transition),
   updateWideSouthSeasWaveTiming(area){
    if(area===world.global66a820&&currentWater())return waterClock.update(world.getShlGlobals().field368,()=>world.nextRandom(),world.nativeSceneOptions?.wavesDisabled(area)===true);
    return false;
+  },
+  wideSouthSeasWaterAt(area,point){
+   if(area!==world.global66a820||room!=='p4-southseas'||!enabled())return;
+   // A lighting swap holds the picture, but paws still follow the wave clock.
+   // Before the first installation the wide shore starts dry.
+   if(!waterClock||!currentFixtures())return loading?false:undefined;
+   return southSeasWater.covers(waterClock.phase(world.getShlGlobals().field368),point.field0,point.field4);
   },
   wideSouthSeasWaveGeometry:()=>currentWater()?southSeasWater.geometry(waterClock.phase(world.getShlGlobals().field368)):null,
   wideSouthSeasWaveModule:()=>currentWater()?southSeasResource.module:null,
@@ -318,11 +326,12 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
    }
   },
   wideRoomFrameComposed(){
-   if(awaitingFrame){awaitingFrame=false;notify(key,revision,false,true);}
+   if(awaitingFrame&&!world.nativeAssetTrial){awaitingFrame=false;notify(key,revision,false,true);}
   },
   restoredWideRoomTimeAvailable:area=>Boolean(background&&area===previous.area&&room?.startsWith('p4-')&&wideRoomArtBase(room+'n')===room),
   updateRestoredWideRoomLighting(area){
-   if(area!==world.global66a820||!room?.startsWith('p4-'))return;
+   // The Test Pen temporarily replaces the current Area but has no home room fixtures.
+   if(world.nativeAssetTrial||area!==world.global66a820||!room?.startsWith('p4-'))return;
    const next=lighting(room,area);
    if(key!==next){key=next;loading=enabled();awaitingFrame=false;notify(key,++revision);}
   },
@@ -359,7 +368,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
    }
    if([name,name+'n',name+'r'].includes(resource))bitmaps.set(bitmap,{name,resource});
   },
-  selectRoomBitmap:select,wideRoomActive:()=>Boolean(background),wideFamilyWindowActive:()=>Boolean(familyWindow),wideFamilyWindowNight:()=>Boolean(familyWindow&&key==='p4-familyroomn'),refreshWideFamilyWindow:refreshWindow,
-  wideRoomBackground:()=>{refreshWindow();return background;}
+  selectRoomBitmap:select,wideRoomActive:()=>Boolean(background&&!world.nativeAssetTrial),wideFamilyWindowActive:()=>Boolean(familyWindow),wideFamilyWindowNight:()=>Boolean(familyWindow&&key==='p4-familyroomn'),refreshWideFamilyWindow:refreshWindow,
+  wideRoomBackground:()=>{if(world.nativeAssetTrial)return null;refreshWindow();return background;}
  }};
 }

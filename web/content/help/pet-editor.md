@@ -4,7 +4,7 @@ The Pet Editor lets you look inside one of your Petz, or a new Petz made from a 
 
 ## Opening a Petz in the Editor
 
-1. Click on the Tools menu and choose Editor...
+1. Choose **Tools > Basic Petz Editor...**
 2. Choose One of your petz and pick a Petz, or choose A new pet from a template and pick its kind, breed, sex and age.
 3. Click on Open in the editor.
 

@@ -4,6 +4,7 @@
 // (babyz/clothing.md#a-garment-in-the-hand), and the page draws each of its frames as it turns there.
 import assert from "node:assert/strict";
 import test from "node:test";
+import {bindLiveModels} from "../../web/babyz/live-models.mjs";
 import {aimRoll, bindNurseryToy, driftRoll, normalizeAngle, roundAway, swingRoll, updateRoll}
   from "../../web/babyz/intercom.mjs";
 
@@ -160,6 +161,120 @@ test("a move of more than 25 pixels between two updates shakes the Rattle", () =
   assert.deepEqual(sounds, ["babyz-rattle-pickup", "babyz-rattle-shake", "babyz-rattle-shake"]);
 });
 
+test("a baby can shake a Rattle picked up from rest or offered by the hand", () => {
+  for (const offered of [false, true]) {
+    const sounds = [], rattle = rattleToy({sounds});
+    rattle.ownerDocument = new EventTarget();
+    const {clock, advance, pending} = clockWith(keptIn(new Map()), () => 0);
+    bindNurseryToy(rattle, clock);
+    if (offered) {
+      rattle.pointerdown({...HAND, clientX: 89, clientY: 150});
+      for (let update = 0; update < 3; update++) advance();
+    }
+    const detail = {toy: rattle.id, actor: "main", offered};
+    rattle.ownerDocument.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail}));
+    assert.equal(detail.accepted, true);
+    // carryToy places it at the baby's hand. The cursor's old swing must not move it away.
+    rattle.setAttribute("transform", "translate(100 150)");
+    for (let update = 0; update < 30; update++) advance();
+    assert.equal(rattle.transform, "translate(100 150)");
+    const shakes = () => sounds.filter(sound => sound === "babyz-rattle-shake").length;
+    assert.equal(shakes(), 0);
+    rattle.setAttribute("transform", "translate(118 168)");
+    advance();
+    assert.equal(shakes(), 0); // 25.46 rounds to 25.
+    rattle.setAttribute("transform", "translate(136 187)");
+    advance();
+    assert.equal(shakes(), 1); // 26.17 rounds to 26.
+    advance();
+    assert.equal(shakes(), 1);
+    rattle.ownerDocument.dispatchEvent(new CustomEvent("babyz-toy-baby-drop", {detail}));
+    for (let update = 0; update < 100 && pending(); update++) advance();
+    assert.equal(pending(), 0);
+  }
+});
+
+function liveRattle() {
+  const toy = rattleToy(), doc = toy.ownerDocument = new EventTarget();
+  doc.getElementById = () => null;
+  doc.createElementNS = () => {
+    const attributes = {};
+    return {attributes, getAttribute: key => attributes[key] ?? null,
+            setAttribute: (key, value) => { attributes[key] = String(value); },
+            removeAttribute: key => { delete attributes[key]; }};
+  };
+  toy.append = frame => {
+    toy.frames.push(frame);
+    frame.remove = () => toy.frames.splice(toy.frames.indexOf(frame), 1);
+  };
+  // Two balls 20 pixels apart on the depth axis. Turn them to expose the separation on each axis.
+  const frame = [[0, 0, 0, 0, 0, 0], [0, 0, 20, 0, 0, 0]];
+  toy.dataset.rattleModel = JSON.stringify({
+    palette: Array(256).fill("#336699"), roll: -64, scales: {points: 256, balls: 256}, drawSmallBalls: false,
+    frame, balls: frame.map(() => ({diameter: 4, shown: true, fill: 40, outline: -1, outlineColor: -1,
+                                    fuzz: 0, texture: null})), lines: [], paintBalls: [], textures: [],
+  });
+  const {clock, advance} = clockWith(keptIn(new Map()), () => 0);
+  bindLiveModels(doc, clock);
+  bindNurseryToy(toy, clock);
+  return {toy, doc, advance};
+}
+
+test("vertical hand movement swings a held Rattle in depth and keeps the grip under the pointer", () => {
+  for (const cancel of [false, true]) {
+    const {toy, doc, advance} = liveRattle(), poses = [];
+    doc.addEventListener("babyz-rattle-frame", ({detail}) => poses.push(detail));
+    toy.pointerdown({...HAND, clientX: 89, clientY: 150});
+    const move = y => {
+      toy.pointermove({...HAND, clientX: 89, clientY: y});
+      advance();
+    };
+    advance();
+    // Both targets truncate to 25. Moving to 12 changes it to 2, tipping the pendulum by -6.
+    move(155);
+    assert.deepEqual(shown(toy), [-59]);
+    move(12);
+    assert.equal(poses.at(-1)?.rotationYZ, -6);
+    assert.deepEqual(shown(toy), [-53]);
+    const [hx, hy] = poses.at(-1).frame.getAttribute("data-hold").split(",").map(Number);
+    assert.equal(toy.transform, `translate(${89 - hx} ${12 - hy})`);
+    if (cancel) toy.pointercancel(HAND);
+    else toy.pointerup({...HAND, clientX: 89, clientY: 12});
+    assert.equal(toy.frames.length, 256);
+    assert.deepEqual(shown(toy), [cancel ? -64 : -53]);
+    if (cancel) assert.equal(toy.transform, "translate(100 150)");
+  }
+});
+
+test("the baby's wrist turns the Rattle in three dimensions until the hand takes or drops it", () => {
+  for (const take of [false, true]) {
+    const {toy, doc, advance} = liveRattle();
+    const detail = {toy: toy.id, actor: "main"};
+    doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail}));
+    const align = (point, yaw, roll, rotationYZ) => {
+      toy["babyz-rattle-align"]({detail: {point, yaw, roll, rotationYZ}});
+      advance();
+      const visible = toy.frames.filter(f => f.getAttribute("display") !== "none");
+      assert.equal(visible.length, 1);
+      assert.equal(toy.frames.length, 257);
+      const [hx, hy] = visible[0].getAttribute("data-hold").split(",").map(Number);
+      assert.equal(toy.transform, `translate(${point[0] - hx} ${point[1] - hy})`);
+      return visible[0];
+    };
+    const first = align([90, 150], 64, 0, 0);
+    assert.equal(Number(first.attributes.width) - Number(first.attributes.height), 20);
+    assert.equal(align([95, 150], 64, 0, 0), first);
+    const second = align([95, 150], 0, 0, 64);
+    assert.equal(Number(second.attributes.height) - Number(second.attributes.width), 20);
+    const last = align([95, 150], 64, -64, 0);
+    assert.equal(Number(last.attributes.height) - Number(last.attributes.width), 20);
+    if (take) toy.keydown({key: "Enter", preventDefault() {}});
+    else doc.dispatchEvent(new CustomEvent("babyz-toy-baby-drop", {detail}));
+    assert.equal(toy.frames.length, 256);
+    assert.deepEqual(shown(toy), [-64]);
+  }
+});
+
 test("a slow release rests the Rattle, which turns back to its resting roll on its bottom and comes back there", () => {
   const records = new Map(), sounds = [];
   const {clock, advance, pending} = clockWith(keptIn(records), () => 0);
@@ -178,19 +293,59 @@ test("a slow release rests the Rattle, which turns back to its resting roll on i
     advance();
     rolls.push(...shown(rattle));
   }
-  assert.deepEqual(rolls, [-56, -62, -64, -64]);
+  // The first frame uses the old rate. GetDropped doubles it before the next frame.
+  assert.deepEqual(rolls, [-56, -64, -64, -64]);
   assert.equal(pending(), 0);
   assert.equal(rattle.transform, "translate(100 155)");
-  assert.deepEqual(sounds, ["babyz-rattle-pickup", "babyz-rattle-drop"]);
+  assert.deepEqual(sounds, ["babyz-rattle-pickup", "babyz-rattle-drop", "babyz-rattle-plastic"]);
   // The Rattle's initializer sets the friction 40 and draws a bounce of 45 to 55.
-  assert.deepEqual(JSON.parse(records.get(KEY)), {rect: [80, 144, 120, 166], friction: 40, elasticity: 45});
+  assert.deepEqual(JSON.parse(records.get(KEY)), {rect: [80, 144, 120, 166], friction: 40, elasticity: 45,
+                                                  adjectives: [55, 70, 90, 75]});
   const reopened = rattleToy();
   bindNurseryToy(reopened, clockWith(keptIn(records), () => assert.fail("a kept Rattle drew its bounce again")).clock);
   assert.equal(reopened.transform, "translate(100 155)");
   assert.deepEqual(shown(reopened), [-64]);
 });
 
-test("a throw tosses the Rattle, which spins while it slides fast, then rests and turns back to -64", () => {
+test("a Rattle left in the Back Yard sounds the sand between its own drop and the plastic sound", () => {
+  const sounds = [], rattle = rattleToy({sounds}), home = rattle.closest(".scene");
+  const yard = rattleToy().closest(".scene");
+  yard.dataset.room = "Back Yard";
+  yard.querySelector("[data-room-floors]").dataset.roomMaterials = "dddd,dddd,d2dd,dddd";
+  yard.append = view => { view.parentElement = yard; };
+  yard.addEventListener = () => {};
+  // The chest moved the Rattle. Its own recordings still come from the Playroom.
+  home.dispatchEvent = event => sounds.push("home-" + event.type);
+  rattle.ownerSVGElement.getAttribute = () => null;
+  rattle.ownerDocument.getElementById = id => ["babyz-chest", "chest-picture-rattle"].includes(id) ? {} : null;
+  rattle.ownerDocument.querySelectorAll = () => [{dataset: yard.dataset, querySelector: () => yard}];
+  const saved = {rect: [80, 139, 120, 161], destination: "Back Yard", friction: 40, elasticity: 45};
+  bindNurseryToy(rattle, clockWith(keptIn(new Map([[KEY, JSON.stringify(saved)]])), () => 0).clock);
+  assert.equal(rattle.ownerSVGElement.parentElement, yard);
+  const press = {...HAND, clientX: 89, clientY: 150};
+  rattle.pointerdown(press);
+  rattle.pointerup(press);
+  assert.deepEqual(sounds, ["home-babyz-rattle-pickup", "babyz-chest-drop", "home-babyz-rattle-drop",
+                            "babyz-surface-sandy", "home-babyz-rattle-plastic"]);
+});
+
+test("a throw that turns the Rattle past upright aims it at positive 64 after the first frame", () => {
+  const {clock, advance} = clockWith(keptIn(new Map()), () => 60 / 32768);
+  const rattle = rattleToy();
+  bindNurseryToy(rattle, clock);
+  rattle.pointerdown({...HAND, clientX: 89, clientY: 150});
+  for (let update = 0; update < 6; update++) advance();
+  assert.deepEqual(shown(rattle), [-28]);
+  // The two toss draws give a positive drift of 31. The release update sees +3, so the next
+  // step moves toward +64 at 20 / 3 units per update.
+  rattle.pointerup({...HAND, clientX: 139, clientY: 150});
+  advance();
+  assert.deepEqual(shown(rattle), [3]);
+  advance();
+  assert.deepEqual(shown(rattle), [10]);
+});
+
+test("a throw starts with a spin and then aims the Rattle at negative 64 while it slides", () => {
   const records = new Map(), sounds = [];
   const {clock, advance, pending} = clockWith(keptIn(records), () => 0);
   const rattle = rattleToy({sounds});
@@ -204,15 +359,19 @@ test("a throw tosses the Rattle, which spins while it slides fast, then rests an
     advance();
     rolls.push(...shown(rattle));
   }
-  assert.deepEqual(rolls, [-80, -96, -112, -128, 112]);
-  // It slides to the right wall. Slowed to 30, it rests with the friction 40 and stops, and it turns back to -64.
+  assert.deepEqual(rolls, [-80, -73, -64, -64, -64]);
+  // It slides past the right edge, reflects at the 100-pixel outer margin, slows to 30 to take friction 40, and stops.
   for (let update = 0; update < 500 && pending(); update++) advance();
   assert.equal(pending(), 0);
   assert.deepEqual(shown(rattle), [-64]);
   // The record keeps the friction it rests with.
-  assert.deepEqual(JSON.parse(records.get(KEY)), {rect: [216, 139, 256, 161], friction: 40, elasticity: 45});
-  // A throw plays no drop. The throw and the slide's first updates moved it more than 25 pixels each.
-  assert.deepEqual(sounds, ["babyz-rattle-pickup", "babyz-rattle-shake", "babyz-rattle-shake", "babyz-rattle-shake"]);
+  assert.deepEqual(JSON.parse(records.get(KEY)), {rect: [0, 139, 40, 161], friction: 40, elasticity: 45,
+                                                  adjectives: [55, 70, 90, 75]});
+  // A throw plays no drop. It shakes on the release move and each friction-3 slide update above 25 pixels per tick.
+  assert.equal(sounds[0], "babyz-rattle-pickup");
+  assert.ok(!sounds.includes("babyz-rattle-drop"));
+  assert.equal(sounds.slice(1).filter(sound => sound === "babyz-rattle-shake").length, 20);
+  assert.equal(sounds.length, 21);
 });
 
 test("a cancelled grab puts the Rattle back at its roll and place and keeps nothing", () => {
@@ -241,19 +400,22 @@ test("a new Rattle draws its bounce, and a kept bounce outside 45 to 55 is drawn
   bindNurseryToy(rattle, clock);
   rattle.pointerdown({...HAND, clientX: 89, clientY: 150});
   rattle.pointerup({...HAND, clientX: 89, clientY: 150});
-  assert.deepEqual(JSON.parse(records.get(KEY)), {rect: [80, 139, 120, 161], friction: 40, elasticity: 55});
-  records.set(KEY, JSON.stringify({rect: [80, 139, 120, 161], friction: 40, elasticity: 60}));
+  const saved = JSON.parse(records.get(KEY));
+  assert.deepEqual(saved, {rect: [80, 139, 120, 161], friction: 40, elasticity: 55, adjectives: [65, 80, 100, 85]});
+  records.set(KEY, JSON.stringify({...saved, elasticity: 60}));
   const redrawn = rattleToy();
-  bindNurseryToy(redrawn, clockWith(keptIn(records), () => 0).clock);
+  let draws = 0;
+  bindNurseryToy(redrawn, clockWith(keptIn(records), () => { draws++; return 0; }).clock);
+  assert.equal(draws, 1);
   redrawn.pointerdown({...HAND, clientX: 89, clientY: 150});
   redrawn.pointerup({...HAND, clientX: 89, clientY: 150});
-  assert.deepEqual(JSON.parse(records.get(KEY)), {rect: [80, 139, 120, 161], friction: 40, elasticity: 45});
+  assert.deepEqual(JSON.parse(records.get(KEY)), {...saved, elasticity: 45});
 });
 
 // The copy of an added garment's model, like rattleToy but without a frame: the page's live drawing answers the
 // garment's question for each roll with a new frame, which the garment puts in itself and takes out again. `drawn`
 // keeps the rolls asked for.
-function garmentToy({sounds = [], drawn = []} = {}) {
+function garmentToy({sounds = [], drawn = [], tilts = []} = {}) {
   const toy = rattleToy({sounds, hold: () => [0, 0]}), made = toy.frames.splice(0);
   Object.assign(toy, {
     id: "playroom-hat", dataset: {toyKind: "hat", garment: "Hat", model: "", gravity: "15", room: "Playroom"},
@@ -265,6 +427,7 @@ function garmentToy({sounds = [], drawn = []} = {}) {
       if (event.type !== "babyz-garment-frame") return sounds.push(event.type);
       assert.equal(event.detail.garment, "Hat");
       drawn.push(event.detail.roll);
+      tilts.push(event.detail.rotationYZ);
       const [{attributes}] = made.filter(frame => frame.attributes["data-roll"] === String(event.detail.roll));
       const own = {...attributes, display: "none"};
       event.detail.frame = {attributes: own, getAttribute: key => own[key] ?? null,
@@ -275,6 +438,34 @@ function garmentToy({sounds = [], drawn = []} = {}) {
   });
   return toy;
 }
+
+test("vertical hand movement tips a hat in depth without changing its roll or center grip", () => {
+  // The target starts at -25. The upward move takes it to -2, the downward one to -34
+  // (signed division of -209 by 6 truncates toward zero).
+  for (const [y, tilt] of [[12, 6], [209, -2]]) {
+    for (const cancel of [false, true]) {
+      const {clock, advance} = clockWith(keptIn(new Map()), () => 0);
+      const sounds = [], tilts = [], hat = garmentToy({sounds, tilts});
+      bindNurseryToy(hat, clock);
+      const upright = hat.frames[0];
+      hat.pointerdown({...HAND, clientX: 100, clientY: 150});
+      advance();
+      hat.pointermove({...HAND, clientX: 100, clientY: y});
+      advance();
+      assert.deepEqual(tilts, [0, tilt]);
+      assert.deepEqual(shown(hat), [0]);
+      assert.equal(hat.transform, `translate(100 ${y})`);
+      assert.equal(hat.frames.length, 2);
+      assert.equal(upright.getAttribute("display"), "none");
+      assert.deepEqual(sounds, ["babyz-garment-pickup"]);
+      if (cancel) hat.pointercancel(HAND);
+      else hat.pointerup({...HAND, clientX: 100, clientY: y});
+      assert.deepEqual(shown(hat), [0]);
+      assert.deepEqual(hat.frames, [upright]);
+      if (cancel) assert.equal(hat.transform, "translate(100 150)");
+    }
+  }
+});
 
 test("a hat hangs from its middle, swings against the Rattle's way and rests near upright", () => {
   const records = new Map(), sounds = [], drawn = [];
@@ -308,12 +499,13 @@ test("a hat hangs from its middle, swings against the Rattle's way and rests nea
   assert.deepEqual(shown(reopened), [0]);
 });
 
-test("a thrown hat spins and then rests near upright, and a cancelled grab turns it back", () => {
+test("a thrown hat scales its speed by mass, spins, and then rests near upright, and a cancelled grab turns it back", () => {
   const {clock, advance, pending} = clockWith(keptIn(new Map()), () => 0);
   const hat = garmentToy();
   bindNurseryToy(hat, clock);
+  // Mass 15 scales dx=120 to 36 (> 30), keeping Toss drift for the first three updates.
   hat.pointerdown({...HAND, clientX: 100, clientY: 150});
-  hat.pointerup({...HAND, clientX: 150, clientY: 150});
+  hat.pointerup({...HAND, clientX: 220, clientY: 150});
   const rolls = [];
   for (let update = 0; update < 3; update++) {
     advance();
@@ -332,4 +524,17 @@ test("a thrown hat spins and then rests near upright, and a cancelled grab turns
   hat.pointercancel({...HAND});
   assert.deepEqual([shown(hat), hat.transform], [[-8], place]);
   assert.equal(hat.frames.length, 2);
+
+  // A lighter throw (dx=50) scales to 15 (<= 30) on the first physics tick and immediately aims back toward rest.
+  const {clock: gentleClock, advance: stepGentle} = clockWith(keptIn(new Map()), () => 0);
+  const gentleHat = garmentToy();
+  bindNurseryToy(gentleHat, gentleClock);
+  gentleHat.pointerdown({...HAND, clientX: 100, clientY: 150});
+  gentleHat.pointerup({...HAND, clientX: 150, clientY: 150});
+  const gentleRolls = [];
+  for (let update = 0; update < 3; update++) {
+    stepGentle();
+    gentleRolls.push(...shown(gentleHat));
+  }
+  assert.deepEqual(gentleRolls, [-16, -13, -8]);
 });

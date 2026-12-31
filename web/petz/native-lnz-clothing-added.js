@@ -3,6 +3,7 @@ import { createNativeLnzTextures } from "./native-lnz-textures.js";
 import { createNativeLnzLinesPaint } from "./native-lnz-lines-paint.js";
 import { nativeLnzClothingPointerView, nativeLnzClothingPointerOwner } from "./native-lnz-clothing-construction.js";
 import { nativeDefinitionColor } from "./color-state.js";
+import { NATIVE_CLOTHING_CATEGORIES } from "./native-clothing-categories.js";
 
 //427ef0..4285c7: virtual+c on the already constructed0x128 added record.
 // The selected [Add Clothing] cursor supplies category, texture list, dimensions,
@@ -18,8 +19,6 @@ import { nativeDefinitionColor } from "./color-state.js";
 // padding37..39. No zero-filled replacement for those uninitialized bytes.
 // This service is reached only for that case. All callbacks are synchronous.
 const fail = name => { throw new Error(`Native added clothing requires ${name}.`); };
-const names = ["Shirt", "Pant", "Sock_FrontL", "Sock_FrontR", "Sock_BackL", "Sock_BackR",
-  "Tail", "Hat", "Hat2", "NoseThing", "NoseThing2", "Glasses", "EarringL", "EarringR", "EarringL2", "EarringR2", "Pant_Long"];
 const bytes = value => {
   if (!(value instanceof Uint8Array) || value.indexOf(0) < 0) fail("NUL-terminated line bytes");
   return value;
@@ -55,7 +54,7 @@ export function createNativeLnzClothingAdded(world, { nextLine, clothing } = {})
   }
   function category(line) {
     const length = line.indexOf(0);
-    const index = names.findIndex(name => name.length === length && [...name].every((c, i) => c.charCodeAt(0) === line[i]));
+    const index = NATIVE_CLOTHING_CATEGORIES.findIndex(name => name.length === length && [...name].every((c, i) => c.charCodeAt(0) === line[i]));
     return index < 0 ? 18 : index + 1;
   }
   function stream(line) { locale(); return createNativeLnzInputStream(line); }

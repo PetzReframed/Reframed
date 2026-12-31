@@ -1,0 +1,45 @@
+[Flat Clothing] ; PolkaDot BlueGreen Jumper 
+; kind: Diaper,Coveralls,Jumper,Onesie,Pants,Shirt,Socks,Hat,Hat2,NoseThing,NoseThing2,Glasses
+Jumper
+; textures                           isremapable    width height (optional)
+\art\AutoBuild\polkabg.bmp            0
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+;diaper
+66      87     111     2      0       1         0       0
+67      87     111     2      0       1         0       0
+70      87     111     2      0       1         0       0
+;pants (include diapers above)
+71      87     111     2      0       1         0       0
+72	87     111     2      0       1         0       0
+0      	87     111     2      0       1         0       0
+1      	87     111     2      0       1         0       0
+;shirt short sleeve
+4      	87     111     2      0       1         0       0
+94      87     86     2     -1       1         0       0
+95      87     86     2     -1       1         0       0
+10      87     86     2     -1       1         0       0
+11      87     86     2     -1       1         0       0
+;sleeves
+30      87     86     3     -1       1         0       0
+31      87     86     3     -1       1         0       0
+116     127    86     1     -1       1         0       -1
+117     127    86     1     -1       1         0       -1
+;socks
+2       87     86     2     -1       1         0       0
+3       87     86     2     -1       1         0       0
+5       87     86     2     -1       5         0       0
+6       87     86     2     -1       5         0       0
+59      87     111     2      0       1         0       0
+60      87     111     2     -2       1         0       0
+61      87     86     2     -1       1         0       0
+62      87     86     2     -1       1         0       0
+64      87     86     2     -1       1         0       0
+65      87     86     2     -1       1         0       0
+102     87     86     2     -1       13        0       0
+103     87     86     2     -1       13        0       0
+104     87     86     2     -1       13        0       0
+105     87     86     2     -1       13        0       0
+106     87     111     2      0       13        0       0
+107     87     111     2     -2       13        0       0
+end ; ballinfo

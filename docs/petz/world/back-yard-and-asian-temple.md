@@ -78,7 +78,7 @@ GetWorldBoundary `100029c0` (top raised by 1000), `+f4` SetAdjRegion `10002730`,
   scene (`AdjMatch::Append(2,0,3)`, `Host::GetHostSize`), `Flowers.toy` is
   loaded with selector 1 (`100025d4`), which is a butterfly, just off one
   screen edge (see
-  [the quirk](../original-game/quirks.md#the-back-yards-flower-check-brings-butterflies)). Finally, every twentieth tick past 50 with
+  [the quirk](../original-game/quirks-world-and-interface.md#the-back-yards-flower-check-brings-butterflies)). Finally, every twentieth tick past 50 with
   no host, `+138`.
 - **Hosts:** see [Scene host characters](hosts.md#scene-host-characters-1). After a
   host, a 50% draw clears its goals (`+3d50 +34(-1,0)`).
@@ -159,7 +159,7 @@ toward them (`tests/petz/test_native_mouse_activity.py`).
 A pet ignores spray and watering for five seconds after it is built (see
 [the quirk](../original-game/quirks.md#a-freshly-loaded-pet-ignores-the-first-spray)).
 No pet ever eats a plant (see
-[the quirk](../original-game/quirks.md#no-pet-ever-eats-a-plant)).
+[the quirk](../original-game/quirks-world-and-interface.md#no-pet-ever-eats-a-plant)).
 
 Playing in the Back Yard with toys reached routing the scene had not needed
 before, now closed with the original bodies: rain and snow particles and the
@@ -182,7 +182,7 @@ rows, and native Close leaves zero tracked owners. A passive Host-load observer
 confirms that Stick's saved rectangle is applied before InitToy; its original
 unsaved 3D orientation then changes projected right/bottom while retaining
 left/top and all stored properties. Watering Can keeps its full rectangle.
-See the [original quirk](../original-game/quirks.md#a-saved-stick-gets-a-fresh-3d-orientation) and
+See the [original quirk](../original-game/quirks-world-and-interface.md#a-saved-stick-gets-a-fresh-3d-orientation) and
 [commands/evidence](../testing/rooms-back-yard-and-asian-temple.md#back-yard-inventory-and-refresh). Main naturally
 records an Area-owned pig host still offscreen; worker records none. This
 required no production change and does not establish a visible host, weather

@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Reframed</title>
-  <meta name="description" content="Play Petz Reframed, Oddballz Reframed or Petz Online in your browser, or choose a desktop download.">
+  <meta name="description" content="Play Petz Reframed, Oddballz Reframed, Babyz Reframed or Petz Online in your browser, or choose a desktop download.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Reframed">
   <meta property="og:title" content="Reframed">
-  <meta property="og:description" content="Play Petz Reframed, Oddballz Reframed or Petz Online in your browser, or choose a desktop download.">
+  <meta property="og:description" content="Play Petz Reframed, Oddballz Reframed, Babyz Reframed or Petz Online in your browser, or choose a desktop download.">
   <meta property="og:image" content="/icons/icon-512.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="512">
@@ -20,13 +20,16 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16.png">
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/shared/xp-window.css">
   <link rel="stylesheet" href="/games/chooser.css">
   <script type="module" src="/games/chooser.js"></script>
 </head>
 <body>
   <main>
-    <h1 hidden id="chooser-title" data-i18n="chooser.title">Choose a game</h1>
+    <header>Reframed</header>
+    <div id="browser-notice" class="browser-notice" role="note" hidden><span class="browser-notice-icon" aria-hidden="true">!</span><div class="browser-notice-copy"><strong id="browser-notice-title"></strong><p id="browser-notice-text"></p></div></div>
     <nav aria-labelledby="chooser-title">
+      <h1 id="chooser-title" data-i18n="chooser.title">Choose a game</h1>
       <ul>
         <li>
           <a href="/petz/" data-game="petz5"><span class="tile"><img src="/icons/icon-192.png" alt="" width="96" height="96"></span><span class="card-heading"><span class="name" id="petz5-name">Petz Reframed</span><span class="play"><span data-i18n="chooser.play">Play in browser</span><span aria-hidden="true">&#8599;</span></span></span></a>
@@ -59,16 +62,32 @@
             </div>
           </div>
         </li>
-        <!-- Babyz Reframed is greyed until the game is ready for public testing: no link and no downloads. To make it
-             playable, give it the form of the Oddballz card: the group becomes a link to /babyz/ that keeps data-game
-             (without role, aria-labelledby and aria-disabled), the Coming soon label becomes the chooser.play label
-             with its arrow, a downloads block follows with the Babyz-Reframed release files, and the card loses the
-             class soon. -->
+        <!-- babyz-card -->
         <li class="soon">
           <div data-game="babyz" role="group" aria-labelledby="babyz-name babyz-soon" aria-disabled="true"><span class="tile"><img src="/babyz/icons/icon-192.png" alt="" width="96" height="96"></span><span class="card-heading"><span class="name" id="babyz-name">Babyz Reframed</span><span class="soon-label" id="babyz-soon" data-i18n="chooser.soon">Coming soon</span></span></div>
         </li>
+        <!-- /babyz-card -->
       </ul>
     </nav>
+    <section class="tools" aria-labelledby="tools-title">
+      <h2 id="tools-title" data-i18n="chooser.tools">Tools</h2>
+      <a class="tool" href="/tools/petz-player/" aria-labelledby="player-name player-action" aria-describedby="player-description">
+        <img src="/petz/player/icon.png" alt="" width="52" height="52">
+        <span>
+          <span id="player-name" class="tool-name">Petz Player</span>
+          <span id="player-description" class="tool-description" data-i18n="chooser.playerDescription">Let visitors play with your pet on your website.</span>
+        </span>
+        <span class="play"><span id="player-action" data-i18n="chooser.openTool">Open tool</span><span aria-hidden="true">&#8599;</span></span>
+      </a>
+      <a class="tool" href="/tools/image-maker/" aria-labelledby="image-name image-action" aria-describedby="image-description">
+        <img src="/petz/image/icon.png" alt="" width="52" height="52">
+        <span>
+          <span id="image-name" class="tool-name">Image Maker</span>
+          <span id="image-description" class="tool-description" data-i18n="chooser.imageDescription">Make animated GIFs, PNGs or JPEG XL pictures from Petz, Oddballz and Babyz.</span>
+        </span>
+        <span class="play"><span id="image-action" data-i18n="chooser.openTool">Open tool</span><span aria-hidden="true">&#8599;</span></span>
+      </a>
+    </section>
   </main>
 </body>
 </html>

@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Bubble Machine.toy",
+  "origin": "installation",
+  "size": 179156,
+  "sha256": "93b77e2c4419ef0682dc8059da80fcaf7d286f84df19f85c2988b24f4261fc9d",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 36864,
+        "size": 81920,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 118784,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 122880,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 36864,
+      "size": 81912
+    },
+    "sha256": {
+      "pe/headers.bin": "30605c8672ad5992d305c7a0cb99c0c0b1b5bd5539f4cc42455c018170240d90",
+      "pe/.text.bin": "18e8e67c39f31c65af0a045c7158579844df62f4e0c61249f7822443f99b2759",
+      "pe/.rdata.bin": "ee1b4fcf28cf1d9476345b4de2a176c867219e8cda30ee814353409458247909",
+      "pe/.data.bin": "5aa78f1ae4e20b538d45037fb6e3b3bbf7800e39279164a1f14910681e3ffae1",
+      "pe/.reloc.bin": "9be7622b0d54a32be3c5f38df9afe5b449e0daf7a1808db4294ec730070b5ebe",
+      "pe/debug.bin": "e49837fbcb8e4762df73ceb931bc31f5014f0ce39cc4efc44ddb96dedbadb582"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "BMACHINE_X1", "language": 1033, "codepage": 0, "rva": 38208, "size": 572, "sha256": "204e14cc9ecd5856e3b926df67b4360d092f926e1ffc37b46ab6e4f3588727ec", "kind": "filmstrips", "file": "filmstrips/BMACHINE_X1.flh", "note": {"label": "Bubble Machine"}},
+    {"type": "FLH", "name": "BMACHINE_X1_AWAY", "language": 1033, "codepage": 0, "rva": 38784, "size": 212, "sha256": "96687369668bb453004c2fdf0e0951e4d407791f7d4d48dee3b564e6c3ea0b1d", "kind": "filmstrips", "file": "filmstrips/BMACHINE_X1_AWAY.flh"},
+    {"type": "FLH", "name": "BMACHINE_X1_BUBBLES", "language": 1033, "codepage": 0, "rva": 39000, "size": 972, "sha256": "a44fbeba8a26a6f14c49103137d6ac90d7009e1e59949e4751eefcc2fb30168e", "kind": "filmstrips", "file": "filmstrips/BMACHINE_X1_BUBBLES.flh"},
+    {"type": "FLM", "name": "BMACHINE_X1", "language": 1033, "codepage": 0, "rva": 39976, "size": 49240, "sha256": "30587040ef47cdb127eaac54e0f2e78dfa1eb308d80a964e87b34989db1901bb", "kind": "filmstrips", "file": "filmstrips/BMACHINE_X1.jxl", "note": {"frames": "filmstrips/BMACHINE_X1.flh", "palette": "game", "label": "Bubble Machine"}, "picture": {"sha256": "92b9155e61b6215a14d25080e1145178eb48867034aff29b0b6575d1f22a4d6f", "size": 50582, "width": 68, "height": 728, "bits": 8, "head": "424d96c5000000000000360400002800000044000000d8020000010008000000000060c1000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "FLM", "name": "BMACHINE_X1_AWAY", "language": 1033, "codepage": 0, "rva": 89216, "size": 8228, "sha256": "d14e83ffd364005025915b8fb80b5821eb03a3f4535bc9dc51d9ffb4097129dc", "kind": "filmstrips", "file": "filmstrips/BMACHINE_X1_AWAY.jxl", "note": {"frames": "filmstrips/BMACHINE_X1_AWAY.flh", "palette": "game"}, "picture": {"sha256": "30c8ea99a8b53718c0349ecd14bdaa08d8211c8579e7691bea86dec8c423ddd6", "size": 9306, "width": 44, "height": 187, "bits": 8, "head": "424d5a2400000000000036040000280000002c000000bb00000001000800000000002420000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "BMACHINE_X1_BUBBLES", "language": 1033, "codepage": 0, "rva": 97448, "size": 2968, "sha256": "f7b9dd144106b3afbc5f4ad05bba29be8c3f4d520f5849628be5dcea8df382ca", "kind": "filmstrips", "file": "filmstrips/BMACHINE_X1_BUBBLES.jxl", "note": {"frames": "filmstrips/BMACHINE_X1_BUBBLES.flh", "palette": "game"}, "picture": {"sha256": "bab4c74e8e14e08cde096f86f8a3f01d6e2414bbaef5296eba954d1a129f0f26", "size": 5614, "width": 24, "height": 189, "bits": 8, "head": "424dee15000000000000360400002800000018000000bd0000000100080000000000b811000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_BMACHINE_X1", "language": 1033, "codepage": 0, "rva": 100416, "size": 87, "sha256": "a298ef770e1d8b0e84363e4ac04cb980cf66ed11a9d298d1fbb0641ad9c0b531", "kind": "text", "file": "text/BEVENT_BMACHINE_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_BMACHINE_X1", "language": 1033, "codepage": 0, "rva": 100504, "size": 118, "sha256": "d161279eb7d50bae830393db37445ef9bff75b58b38b61be73e15c381a2886bd", "kind": "text", "file": "text/SOUNDS_BMACHINE_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_BUBBLE", "language": 1033, "codepage": 0, "rva": 100624, "size": 204, "sha256": "71fd153f5df0c8b2f55ce8a1a9121ad9cc9ee8614e016b96ff4b81e163c96e8b", "kind": "text", "file": "text/SOUNDS_BUBBLE.txt"},
+    {"type": "WAV", "name": "BUBL_DROP", "language": 1033, "codepage": 0, "rva": 100832, "size": 5755, "sha256": "8853c903239164940c9968968e438cc654432c010a005c1116bd74ecc73e92c8", "kind": "sounds", "file": "sounds/BUBL_DROP.wav", "note": {"label": "bubl_drop", "shipped": {"riffSize": 5747, "padAdded": true}, "wavSha256": "fbe1f14ad3d1a926ad7d7e22921da4e42927d2748a88343d6d89910e8c672bf2"}},
+    {"type": "WAV", "name": "BUBL_PICKUP", "language": 1033, "codepage": 0, "rva": 106592, "size": 5125, "sha256": "91475a718f902d53f6bff0467a39a00ab051c383edde4e1d8623adc1f6eaea3d", "kind": "sounds", "file": "sounds/BUBL_PICKUP.wav", "note": {"label": "bubl_pickup", "shipped": {"riffSize": 5117, "padAdded": true}, "wavSha256": "a7b60a502d32848acc2152033dfba923851d86b25182689689863222802ff895"}},
+    {"type": "WAV", "name": "BUBL_PUMP1", "language": 1033, "codepage": 0, "rva": 111720, "size": 3385, "sha256": "8b36d8b5abda14cedc69702f97594840e52d9a72f66c790cb5f7fa4cc402fb58", "kind": "sounds", "file": "sounds/BUBL_PUMP1.wav", "note": {"label": "bubl_pump1", "shipped": {"riffSize": 3377, "padAdded": true}, "wavSha256": "ed7f99885d1e4b09fa1074a8ef9315839559e2014bb3dfc77947a8f6c08e9f2e"}},
+    {"type": "WAV", "name": "BUBL_PUMP2", "language": 1033, "codepage": 0, "rva": 115112, "size": 3470, "sha256": "0291f9d55c36d3cd292f083960e004e4fd3e29353527d2a3c0599a309f84d52e", "kind": "sounds", "file": "sounds/BUBL_PUMP2.wav", "note": {"label": "bubl_pump2"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 118584, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 118664, "size": 110, "sha256": "25784ed96a73373205300107f40d15d9cc09ff74fcc353e0e7abfd9245fd8359", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 38128, "size": 76, "sha256": "2e6f1c798b5aafa9c858e869c7b0e2a41cc5d2f72e96ef3279feb82eceb6e70c", "kind": "load info", "file": "load info.json"}
+  ]
+}

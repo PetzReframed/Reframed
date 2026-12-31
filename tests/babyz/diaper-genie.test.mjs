@@ -6,6 +6,7 @@
 // as it is. A press on the genie opens and shuts it while the hand holds nothing, and the room keeps its state.
 import assert from "node:assert/strict";
 import test from "node:test";
+import {bindCloset, bindClosetDrops} from "../../web/babyz/closet.mjs";
 import {bindDiaperGenie} from "../../web/babyz/diaper-genie.mjs";
 import {bindNurseryToy} from "../../web/babyz/intercom.mjs";
 
@@ -68,6 +69,10 @@ function clothesCloset(kind) {
   const scene = {
     dataset: {}, held: null,
     addEventListener: (type, listener) => listen(sceneListeners, type, listener),
+    dispatchEvent(event) {
+      for (const listener of sceneListeners[event.type] ?? []) listener(event);
+      return !event.defaultPrevented;
+    },
     querySelector(selector) {
       if (selector === "[data-room-floors]") return surface;
       return selector === '[data-held="true"]' ? this.held : null;
@@ -91,8 +96,7 @@ function clothesCloset(kind) {
     addEventListener(type, listener) { this[type] = listener; },
     dispatchEvent(event) {
       events.push(event.type);
-      for (const listener of sceneListeners[event.type] ?? []) listener(event);
-      return !event.defaultPrevented;
+      return scene.dispatchEvent(event);
     },
   };
   const genieFrames = {Closed: frame("Closed", [6, 314, 48, 338], true),
@@ -119,6 +123,14 @@ function clothesCloset(kind) {
       const event = new CustomEvent("babyz-genie-drop",
                                     {cancelable: true, detail: {kind: "dirty-white-diaper", point}});
       for (const listener of sceneListeners["babyz-genie-drop"] ?? []) listener(event);
+      return event.defaultPrevented;
+    },
+    // The toy asks in the room where it was released, even when it came from another room in the toy chest.
+    closetDrop(kind, point) {
+      const event = new CustomEvent("babyz-closet-drop", {cancelable: true, bubbles: true, detail: {kind, point, scene}});
+      for (const listeners of [sceneListeners, docListeners]) {
+        for (const listener of listeners[event.type] ?? []) listener(event);
+      }
       return event.defaultPrevented;
     },
   };
@@ -193,9 +205,8 @@ test("a dirty diaper carried over the genie opens it, and let go gently there it
   room.move(42, 362, 31);
   assert.deepEqual(room.shown(), ["Genie_State1"]);
   assert.equal(room.genie.getAttribute("aria-pressed"), "true");
-  // Let go where the last update left it, the diaper rests no lower than its resting frame allows, at
-  // translate(-258 42), and its draw point (42, 366) lies in the open genie's Genie_State1, (0, 292)-(48, 338),
-  // widened. The genie plays its own sound, and the diaper none.
+  // The grabbed diaper at translate(-258 62) has its draw point (42, 386) in the open genie's widened
+  // Genie_State1 rectangle. The genie plays its own sound, and the diaper none.
   room.diaper.pointerup({...HAND, timeStamp: 61, clientX: 42, clientY: 362});
   advance();
   pagehide();
@@ -206,6 +217,62 @@ test("a dirty diaper carried over the genie opens it, and let go gently there it
   assert.equal(room.view.removed, true);
   assert.equal(room.scene.dataset.heldToy, undefined);
   assert.deepEqual([...records], [[GENIE_KEY, "0"]]);
+});
+
+test("picking up a dirty diaper at the pail opens it without waiting for a pointer move", () => {
+  const records = new Map(), room = clothesCloset("dirty-white-diaper");
+  bindNurseryToy(room.diaper, clockWith(records).clock);
+  bindDiaperGenie(room.genie, genieStorage(records));
+  // The hand is above the pail but GrabbedDirty's center is at (40, 314), just inside.
+  room.diaper.setAttribute("transform", "translate(-260 -110)");
+  room.diaper.pointerdown({...HAND, timeStamp: 1, clientX: 40, clientY: 290});
+  assert.deepEqual(room.events, ["babyz-garment-pickup", "babyz-diaper-genie-open"]);
+  room.diaper.pointercancel(HAND);
+  assert.equal(room.view.removed, undefined);
+  assert.deepEqual(room.shown(), ["Genie_State1"]);
+  assert.equal(records.get(GENIE_KEY), "1");
+});
+
+test("a keyboard lift and gentle release at the pail dispose of a dirty diaper only", () => {
+  for (const dirty of [true, false]) {
+    const room = clothesCloset(dirty ? "dirty-white-diaper" : "white-diaper");
+    const records = new Map([["babyz:Clothes Closet:toys", JSON.stringify({away: [], copies: [room.diaper.id]})]]);
+    const {clock, pagehide} = clockWith(records);
+    bindNurseryToy(room.diaper, clock);
+    bindDiaperGenie(room.genie, genieStorage(records));
+    // RestingDirty's center (63, 415) is outside but GrabbedDirty's (40, 324) is inside.
+    room.diaper.setAttribute("transform", "translate(-260 0)");
+    const press = key => room.diaper.keydown({key, preventDefault() {}});
+    press("Enter");
+    assert.deepEqual(room.shown(), [dirty ? "Genie_State1" : "Closed"]);
+    press(" ");
+    pagehide();
+    assert.equal(room.scene.dataset.heldToy, undefined);
+    assert.deepEqual(room.shown(), ["Closed"]);
+    assert.equal(Boolean(room.view.removed), dirty);
+    assert.equal(records.has("babyz:Clothes Closet:toys"), !dirty);
+    assert.deepEqual(room.events, dirty
+      ? ["babyz-garment-pickup", "babyz-diaper-genie-open", "babyz-genie-drop", "babyz-diaper-genie-close"]
+      : ["babyz-garment-pickup", "babyz-clothes-drop", "babyz-garment-drop"]);
+  }
+});
+
+test("the pail tests the held diaper's centre before a loose diaper moves back inside the room", () => {
+  for (const y of [403, 404]) {
+    const records = new Map(), room = clothesCloset("dirty-white-diaper");
+    bindNurseryToy(room.diaper, clockWith(records).clock);
+    bindDiaperGenie(room.genie, genieStorage(records));
+    room.diaper.pointerdown({...HAND, timeStamp: 1, clientX: 200, clientY: 100});
+    room.move(42, 360, 31);
+    room.move(42, y, 61);
+    room.diaper.pointerup({...HAND, timeStamp: 91, clientX: 42, clientY: y});
+    // GrabbedDirty ends at y + 51 and its centre at y + 24. RestingDirty would move either centre up to 366.
+    assert.deepEqual(room.shown(), [y === 403 ? "Closed" : "Genie_State1"]);
+    assert.equal(Boolean(room.view.removed), y === 403);
+    const saved = records.get(`babyz:Clothes Closet:toy:${room.diaper.id}`);
+    if (y === 403) assert.equal(saved, undefined);
+    else assert.equal(JSON.parse(saved).rect[3], 480);
+  }
 });
 
 test("a dirty diaper carried away again leaves the genie open, and a clean one leaves it shut", () => {
@@ -238,6 +305,32 @@ test("the genie takes a dirty diaper whose draw point lies in its frame widened 
   assert.deepEqual([[-6, 300], [20, 291], [-5, 292], [-5, 292]].map(room.drop), [false, false, true, false]);
   assert.deepEqual(room.events, ["babyz-diaper-genie-close", "babyz-diaper-genie-close", "babyz-diaper-genie-open",
                                  "babyz-diaper-genie-close"]);
+});
+
+test("the genie stops returns to the medicine cabinet behind it but leaves the diaper closet in front", () => {
+  const room = clothesCloset("white-diaper"), doc = room.genie.ownerDocument;
+  const shelves = [
+    {id: "medicine-cabinet", dataset: {keeps: "ducky,rag", drop: "37,249,290,327"}},
+    {id: "diaper-closet", dataset: {keeps: "white-diaper", drop: "50,320,255,383"}},
+  ].map(shelf => ({...shelf, closest: selector => selector === ".scene" ? room.scene : null, querySelectorAll: () => []}));
+  room.scene.querySelectorAll = selector => selector === ".closet-contents[data-keeps]" ? shelves : [];
+  for (const shelf of shelves) bindCloset(doc, shelf);
+  bindClosetDrops(doc);
+  bindDiaperGenie(room.genie, genieStorage());
+  // The medicine cabinet is open. The genie's right edge stays at 53 as its lid rises from 314 to 292.
+  const ducky = point => room.closetDrop("ducky", point);
+  assert.deepEqual([[37, 313], [37, 314], [52, 326], [53, 326]].map(ducky), [true, false, false, true]);
+  assert.equal(room.closetDrop("white-diaper", [50, 320]), true);
+  assert.deepEqual(room.events, []);
+  room.genie.pointerdown(PRESS);
+  assert.deepEqual([[37, 291], [37, 292], [52, 313], [53, 313]].map(ducky), [true, false, false, true]);
+  assert.equal(room.closetDrop("rag", [52, 320]), false);
+  assert.equal(room.closetDrop("white-diaper", [52, 320]), true);
+  assert.deepEqual(room.events, ["babyz-diaper-genie-open"]);
+  // The diaper closet refuses a dirty diaper, so the genie still takes it where all three overlap.
+  assert.equal(room.closetDrop("dirty-white-diaper", [52, 320]), false);
+  assert.equal(room.drop([52, 320]), true);
+  assert.deepEqual(room.events, ["babyz-diaper-genie-open", "babyz-diaper-genie-close"]);
 });
 
 test("a press on the genie opens and shuts it while the hand holds nothing", () => {

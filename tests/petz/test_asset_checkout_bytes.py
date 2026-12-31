@@ -20,6 +20,8 @@ class AssetCheckoutBytesTests(unittest.TestCase):
         assets = {
             'resources/petz/help/Petz5.cnt': resource,
             'resources/petz/rooms/Kitchen/module.json': metadata,
+            'resources/babyz/rooms/Nursery/module.json': metadata,
+            'resources/babyz/adoption/baby.txt': resource,
             'resources/shared/photo/index.json': metadata,  # module files kept outside the tree, with their record
         }
         code = b'export const fixture = true;\r\n'

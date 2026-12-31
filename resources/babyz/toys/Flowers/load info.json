@@ -1,0 +1,6 @@
+{
+  "items": [
+    {"sprite": "Sprite_Bowl_F1", "name": "Flowers", "id": 10008, "flags": "0x00040083"},
+    {"sprite": "Sprite_BFly_X1", "name": "Butterfly", "id": 10009, "flags": "0x00000001"}
+  ]
+}

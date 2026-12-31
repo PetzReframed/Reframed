@@ -193,6 +193,9 @@ export function createNativeAreaActivation(world){
  }
  function enter(area){
   const mode=invoke(area,0x54);shell().field274=mode;world.global66a138=1;invoke(area,0x9c);
+  // Entry starts a fresh fade-in. A previous fade-out would cancel each
+  // step, and any cloud transition belonged to the old room sprites.
+  area.field9c0=0;byte(area,0x9c8,0);
   if(byte(area,0x694)!==0&&nil(area.field690)){
    const owner=construct(0x24,p=>call('constructNativeAreaAnimation4ace60',p,area));area.field690=owner;call('updateNativeAreaAnimation',owner,area);
    if(byte(area.field690,0x14)){area.field6a4=1;byte(area,0x220,1);area.field9c4=2;}else{byte(area,0x220,0);area.field6a4=0;area.field9c4=1;}

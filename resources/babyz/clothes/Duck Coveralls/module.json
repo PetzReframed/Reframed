@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Duck Coveralls.clo",
+  "origin": "installation",
+  "size": 152784,
+  "sha256": "451cf55a7bb98164418a8f759a4281792b3cfbcace8149c5d6f1575d017f2b30",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 65536,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 98304,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 102400,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 62904
+    },
+    "sha256": {
+      "pe/headers.bin": "4b818f08c57ee94d826bc2e09a554ad99e65cda5baed99e7e9f05cee74dae75a",
+      "pe/.text.bin": "e0d61acefb7d29c63983ee80ead92911209cb8d27b0b5d9bc5199c15989c9248",
+      "pe/.rdata.bin": "cc26ba8fdb40421705eea92f08a9a3c544d4075d677ba62cb8eb2812b37352ab",
+      "pe/.data.bin": "dcd057b2694d2e0754c1e1972fcef297d7b8f2ba959951acc16b33e9f87c0f31",
+      "pe/.reloc.bin": "8372278bdc59223a106f1ba9e4028a0b0a8f2577e750b764d876299bab73a6ba",
+      "pe/debug.bin": "8837b487b03978df3d99d6b209492006427fd66deaf30f01256efbe15db0a45c"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Amoeba Onesie/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Amoeba Onesie/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_COVERALLSDUCK", "language": 1033, "codepage": 0, "rva": 33712, "size": 1092, "sha256": "bbac91bec86706ae1d49530070ce5f194f61367bd2d3faff9f902653d91db0f0", "kind": "lnz", "file": "lnz/CLOT_COVERALLSDUCK.clz"},
+    {"type": "FLH", "name": "CLOT_COVERALLSDUCK", "language": 1033, "codepage": 0, "rva": 34808, "size": 452, "sha256": "d61e04eab552da5c21a5d5dece22654cd57a1b30f7aa1be7540717d40876e09e", "kind": "filmstrips", "file": "filmstrips/CLOT_COVERALLSDUCK.flh", "note": {"label": "Duck Coveralls"}},
+    {"type": "FLH", "name": "CLOT_COVERALLSDUCK_AWAY", "language": 1033, "codepage": 0, "rva": 35264, "size": 52, "sha256": "656ad5a7fa0f0b6cbd2c4ecea9357bb0c551de513c50335e79f43f78d7ac2d10", "kind": "filmstrips", "file": "filmstrips/CLOT_COVERALLSDUCK_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_COVERALLSDUCK", "language": 1033, "codepage": 0, "rva": 35320, "size": 53712, "sha256": "6c99b562f1f8904daa60a148eca0c229c6cd24b438573f142256642890aee9ff", "kind": "filmstrips", "file": "filmstrips/CLOT_COVERALLSDUCK.jxl", "note": {"frames": "filmstrips/CLOT_COVERALLSDUCK.flh", "palette": "game", "label": "Duck Coveralls"}, "picture": {"sha256": "89e70228758f2f4adabf9b25308c191848c1f9bc6f0e0922f958339b330697b8", "size": 59158, "width": 80, "height": 726, "bits": 8, "head": "424d16e7000000000000360400002800000050000000d60200000100080000000000e0e2000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "FLM", "name": "CLOT_COVERALLSDUCK_AWAY", "language": 1033, "codepage": 0, "rva": 89032, "size": 6300, "sha256": "3203ccf12603e6ef129b4853b16ef9ee5ca72e7f460bbfe1c02c96ae2148b5cd", "kind": "filmstrips", "file": "filmstrips/CLOT_COVERALLSDUCK_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_COVERALLSDUCK_AWAY.flh", "palette": "game"}, "picture": {"sha256": "717cf984fde4967ab3f2a1c933c2899c066c55cf54e8b4d8c3e2951bb2edcf23", "size": 7378, "width": 60, "height": 105, "bits": 8, "head": "424dd21c00000000000036040000280000003c0000006900000001000800000000009c18000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_COVERALLSDUCK", "language": 1033, "codepage": 0, "rva": 95336, "size": 53, "sha256": "c9cf69c1cf6d07ea292fc889413acc90ea96b96466ffffe7a12e520e97ed457b", "kind": "text", "file": "text/BEVENT_CLOT_COVERALLSDUCK.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_COVERALLSDUCK", "language": 1033, "codepage": 0, "rva": 95392, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_COVERALLSDUCK.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 95464, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 95544, "size": 124, "sha256": "a248bca2cd7c1662151dac8bb89fb42ed6888262b149ab9ee39eb29699acd789", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33632, "size": 76, "sha256": "64259108d9830d648ae36ff5bfeeed14f07d1380d4312208e73351ba8a3e7c09", "kind": "load info", "file": "load info.json"}
+  ]
+}

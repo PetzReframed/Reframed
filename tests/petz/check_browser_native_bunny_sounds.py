@@ -16,6 +16,7 @@ import time
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
+from tests.petz.check_browser_native_adoption_menu import choose_adoption
 from tests.petz.check_browser_native_options import start
 from tests.petz.check_browser_native_goto import AREA
 from tests.petz.check_browser_native_pigs_bunnies import CATALOG, SLOTS, press_adoption
@@ -51,9 +52,7 @@ def bunny_in_slot(page, poll, tick):
     free = native(page, "R=>{const s=R.owners.world.global66aacc.execution;return[0,1].find(i=>s['field'+(0x3cf0+i*16).toString(16)]===null)??-1;}")
     assert free >= 0, 'No free Adoption Center slot'
     press_adoption(page, poll, tick, free); poll("()=>document.querySelector('[data-native-popup=true]')!==null")
-    rows = page.evaluate("()=>[...document.querySelectorAll('[data-native-popup] [data-command-id]')].map(e=>[Number(e.dataset.commandId),e.textContent])")
-    command = next(c for c, label in rows if label == 'Bunny')
-    page.locator(f'[data-native-popup="true"] [data-command-id="{command}"]').click()
+    choose_adoption(page, 'Bunny')
     until = time.monotonic() + 120
     while time.monotonic() < until and not native(page, SLOTS)[free]: page.wait_for_timeout(200)
     poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 30)

@@ -188,7 +188,8 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
             assert play.is_visible() and play.get_attribute('href') == tile['href'], tile
             hrefs.append(tile['href'])
             platforms = ('Windows',) if tile['game'] == 'online' else ('Windows', 'macOS', 'Linux')
-            for platform, file in zip(platforms, ASSETS[i * 3:i * 3 + 3], strict=True):
+            files = ASSETS[-1:] if tile['game'] == 'online' else ASSETS[i * 3:i * 3 + 3]
+            for platform, file in zip(platforms, files, strict=True):
                 link = card.get_by_role('link', name=f"Download {tile['name']} {platform}", exact=True)
                 assert link.is_visible() and link.get_attribute('href') == release + file, file
                 box = link.bounding_box()
@@ -196,6 +197,15 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
                 assert box['height'] >= 44 and 0 <= box['x'] and box['x'] + box['width'] <= width, box
                 hrefs.append(release + file)
         assert page.locator('nav a').count() == len(hrefs)
+        tools = page.get_by_role('region', name='Tools', exact=True)
+        player = tools.get_by_role('link', name='Petz Player Open tool', exact=True)
+        assert player.is_visible() and player.get_attribute('href') == '/tools/petz-player/'
+        box, nav = player.bounding_box(), page.locator('nav').bounding_box()
+        assert box['height'] >= 44 and box['y'] >= nav['y'] + nav['height'], box
+        image_tool = tools.get_by_role('link', name='Image Maker Open tool', exact=True)
+        assert image_tool.is_visible() and image_tool.get_attribute('href') == '/tools/image-maker/'
+        image_box = image_tool.bounding_box()
+        assert image_box['height'] >= 44 and image_box['y'] >= box['y'] + box['height'], (box, image_box)
         cards = [t['card'] for t in look['tiles']] + [soon['card']]
         for left, right in zip(cards, cards[1:]):
             assert abs(left[2] - right[2]) <= 1 and right[0] + right[2] <= width, (look, soon)
@@ -214,9 +224,11 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
                 assert focus == {'href': href, 'ring': 'solid 3px'}, focus
                 focused.append(focus)
             result['keyboard'] = focused
-            # Past the last installer the greyed card takes no focus.
+            # Tab skips the greyed card and reaches each tool in order.
             page.keyboard.press('Tab')
-            assert page.evaluate("()=>document.activeElement?.closest('li.soon')??null") is None
+            assert page.evaluate(FOCUS) == {'href': '/tools/petz-player/', 'ring': 'solid 3px'}
+            page.keyboard.press('Tab')
+            assert page.evaluate(FOCUS) == {'href': '/tools/image-maker/', 'ring': 'solid 3px'}
             page.locator('#oddballz-linux').focus()
             # Return from the Oddballz Linux installer to its tile and launch it with Enter.
             for _ in range(3):
@@ -229,7 +241,7 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
         linked, more = watched(context); linked.goto(origin + '/games/?runtime=main&assets=all')
         linked.wait_for_function("()=>document.querySelector('a[data-game=petz5]').getAttribute('href')==='/petz/?runtime=main&assets=all'")
         assert [a.get_attribute('href') for a in linked.locator('a[data-game]').all()] == ['/petz/?runtime=main&assets=all', '/oddballz/', '/online/']
-        assert linked.locator('nav a[href^=https]').evaluate_all('(links)=>links.map(a=>a.href)') == [release + file for file in ASSETS]
+        assert linked.locator('nav a[href^=https]').evaluate_all('(links)=>links.map(a=>a.href)') == [href for href in hrefs if href.startswith(release)]
         linked.close(); assert not more, more
         if chooser_only:
             page.go_back()

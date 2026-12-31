@@ -12,7 +12,7 @@ import {createNativePetzProfile} from './native-petz-profile.js';
 import {removeNativeRosterPetTask} from './native-pet-removal.js';
 import {BrowserCheatRefusal,browserCheatSaid} from './browser-cheat-options.js';
 
-// Cheat Options' neglect cheats (port addition), for a pet out in the game or
+// File Manager and Pet Manager neglect actions, for a pet out in the game or
 // put away in the Case. What the game does, which these drive:
 // - PetzInfo::GetIsRunaway (4db3b0): a pet runs away once neglect (biorhythm
 //   7) reaches its own limit (PetzInfo +28, 80..100 from InitNewPetSprite
@@ -74,10 +74,10 @@ export function createBrowserCheatNeglect(world,{live,drive}){
  function left(){
   const out=new Uint8Array(320),view=new DataView(out.buffer),rows=[],roster=Array.from({length:count()},(_,i)=>descriptor(i).field320);
   for(const [kind,folder]of Object.entries(FOLDERS)){const handle=call('findFirstFileA',`${root()}\\${folder}\\*.pet`,out);if(handle===-1)continue;
-   do{if(!(view.getUint32(0,true)&16)){const file=latin(out.subarray(44,304)),id=guid(`${root()}\\${folder}\\${file}`);if(!id||!roster.some(g=>id.every((b,k)=>b===g[k])))rows.push({id:`${kind}:${file}`,name:file.replace(/\.pet$/i,''),kind,folder,file});}}while(call('findNextFileA',handle,out));call('findClose',handle);}
+   do{if(!(view.getUint32(0,true)&16)){const file=latin(out.subarray(44,304)),id=guid(`${root()}\\${folder}\\${file}`);if(!id||!roster.some(g=>id.every((b,k)=>b===g[k])))rows.push({id:`${kind}:${file}`,name:file.replace(/\.pet$/i,''),folder,file});}}while(call('findNextFileA',handle,out));call('findClose',handle);}
   return rows;
  }
- const stored=()=>({awayPets:away().map(x=>x.row),leftPets:left().map(({id,name,kind})=>({id,name,kind}))});
+ const stored=()=>({awayPets:away().map(x=>x.row)});
  function target(petId){
   const x=live().find(x=>x.row.id===petId);if(x)return{actor:x.actor,info:x.info,name:x.row.name,id:x.actor.execution.field3694&65535};
   const y=away().find(y=>y.row.id===petId);return y?{actor:null,info:y.info,name:y.row.name,id:idAt(y.index)}:null;
@@ -131,7 +131,10 @@ export function createBrowserCheatNeglect(world,{live,drive}){
   return browserCheatSaid('message','cheats.result.ranAway',{name:t.name});
  }
  // The player's pets by roster id, out in the game or in the Case.
- const owned=()=>[...live().map(x=>({id:x.actor.execution.field3694&65535,out:true})),...away().map(y=>({id:idAt(y.index),out:false}))];
+ const owned=()=>[
+  ...live().map(({actor,row})=>({id:actor.execution.field3694&65535,out:true,petId:row.id,canNeglect:row.canNeglect})),
+  ...away().map(({index,row})=>({id:idAt(index),out:false,petId:row.id,canNeglect:row.canNeglect})),
+ ];
  // A pet removed for good. Refusals are codes: window (a game window is open), newborn, mother (the Profile's Return's
  // rules), missing (not the player's pet now), put-away, failed.
  async function remove(id){

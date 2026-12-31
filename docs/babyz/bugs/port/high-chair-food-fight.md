@@ -1,0 +1,12 @@
+# Babies in high chairs could not aim food at a playmate
+
+In the [Kitchen](../../kitchen.md#high-chairs), seat two babies and set a jar or bowl on a tray. A baby who can [scoop a serving](../../feeding.md#reaching-for-the-tray) can throw it at the other baby. A playmate on the floor can also be the target. The port used the ordinary toss for every throw from a chair, so the serving never got a chance to hit the other baby.
+
+On cue 3 of actions 452–454, `BabyStateHighchair` checks for toy type 28 and calls `FindABabyOrWallToThrowAt` with its last argument clear (`0x5c689d–0x5c695b`). That changes two rules of the [toy search](../../toys.md#throwing-the-toy).
+
+- Each eligible head or belly gets a further 50 percent draw. The last success in drawing order sets the destination to that ball's current position. The thrower follows the playmate with its eyes. The flight takes the rounded distance from the serving divided by 50, truncated, with a minimum of two updates (`0x5cbb18–0x5cc203`).
+- If no baby wins, a nonempty list of wall rectangles in Area row 10 gets a 50 percent chance. There are up to ten attempts, each picking a rectangle with replacement. Facing left, the baby can aim between its left edge and 150 pixels left of the baby. The right-side test accepts a right edge **below** the baby's x coordinate plus 150. Calling `rand2` with those reversed bounds gives the baby's x plus 150 without a draw. Each attempt draws a height even if neither side qualifies (`0x5cc286–0x5cc420`). The resulting point can miss the wall.
+
+[Playback](../../../../web/babyz/entry-playback.mjs) uses the ordinary flight arc for either destination and skips the chair's random velocity. A wall throw leaves the thrower link empty (`0x5cc744–0x5cc881`). The [Kitchen](../../../../web/babyz/kitchen-fridge.mjs) checks the serving against the babies actually there when it lands, then against surfaces. Only a serving with a thrower can prompt a [reply](../../feeding.md#the-food-splat). If neither search finds a point, the chair sets a five-update collision delay before the ordinary toss (`0x5c6913`).
+
+[Generated chair cases](../../../../tests/babyz/kitchen-feeding.test.mjs) follow both arcs between chairs, the last of two eligible playmates, the exact 100-pixel boundary, a wall throw and ten misses. [Kitchen cases](../../../../tests/babyz/kitchen-fridge.test.mjs) check the shared wall list and collisions. The [installation comparison](../../../../tests/babyz/test_installed_feeding.py) checks the original decisions and flight counters.

@@ -466,6 +466,31 @@ for(const kind of ['plain','form'])test(`large cold cache writes stream verified
  assert.deepEqual(bundle.payload().breeds.encoded,new Uint8Array(data));
  assert.deepEqual(f.requests,['/bundle/manifest.json']);
 });
+for(const outcome of ['quota','unsupported','incomplete'])test(`an abandoned cache reader closes cleanly during image rebuild after ${outcome}`,async t=>{
+ const {f,part,packet,data,file}=largeCacheWriteFixture('form'),c=packetCacheFixture(),put=c.cache.put;
+ t.mock.method(globalThis,'fetch',f.options.fetchImpl);delete f.options.fetchImpl;delete f.options.cryptoImpl;
+ f.options.cacheStorage=c.storage;
+ let reader,closed,attempts=0;
+ c.cache.put=async(url,response)=>{
+  if(!url.endsWith(file)||++attempts>1)return put(url,response);
+  reader=response.body.getReader();
+  closed=reader.closed.then(()=>true,reason=>String(reason));
+  await reader.read();
+  if(outcome==='quota')throw new DOMException('full','QuotaExceededError');
+  if(outcome==='unsupported')throw new TypeError('streaming unavailable');
+  // A cache that returns early did not consume the full verified packet.
+ };
+ const bundle=await openNativeApplicationBundle(f.options);
+ await bundle.loadModules([part.name]);
+ await turn();
+ assert.deepEqual(bundle.payload().breeds.encoded,new Uint8Array(data));
+ assert.equal(await closed,true);
+ assert.equal((await reader.read()).done,true);
+ assert.equal(attempts,outcome==='quota'?1:2);
+ const stored=[...c.rows].find(([url])=>url.endsWith(file));
+ if(outcome==='quota')assert.equal(stored,undefined);
+ else assert.deepEqual(new Uint8Array(stored[1]),new Uint8Array(packet));
+});
 test('large cold cache writes retry an incompatible stream backend with a verified snapshot',async t=>{
  const {f,part,packet,file}=largeCacheWriteFixture('plain'),c=packetCacheFixture(),put=c.cache.put;
  t.mock.method(globalThis,'fetch',f.options.fetchImpl);delete f.options.fetchImpl;delete f.options.cryptoImpl;
@@ -522,7 +547,7 @@ for(const interruption of ['timeout','abort'])test(`a late large cache write can
    controller.abort(reason);await failure;assert.equal(bundle.present(part.name),false);
   }
   assert.deepEqual(first,new Uint8Array(packet.subarray(0,64*1024)));
-  await assert.rejects(reader.read(),()=>true);
+  await assert.rejects(reader.read(),{name:'AbortError'});
   assert.equal([...c.rows.keys()].some(url=>url.endsWith(file)),false);
  }finally{release();}
 });

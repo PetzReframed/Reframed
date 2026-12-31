@@ -142,7 +142,7 @@ def run(browser, origin, runtime, out, pet, compare=False):
         assert ('worker' if application_worker(page) else 'main') == runtime
         print(runtime, 'started', flush=True)
         if native(page, AREA) != 'Family Room':
-            travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+            travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
         print(runtime, 'Family Room', flush=True)
 
         def wait_mode(enabled):

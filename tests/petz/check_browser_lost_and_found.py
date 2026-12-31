@@ -2,7 +2,7 @@
 
 Its own server on a free port with PETZ_SKIP_PREGAME (a fresh profile starts in the
 Adoption Center). The pets are made here through the public UI (the rehoming check's
-adoption helper): a first cat is adopted, Cheat Options' Set need raises its neglect to
+adoption helper): a first cat is adopted, Pet Manager's Set Need raises its neglect to
 its own runaway limit while it is out, then a second cat is adopted (Adopt Now puts the
 first away, saving it). Back at the Adoption Center the board's refresh runs the game's
 runaway test on every roster pet (GetIsRunaway 4db3b0), which records the runaway date.
@@ -30,14 +30,13 @@ from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.native_case_admission_browser import admit_native_case_pet
 from tests.petz.native_manual_save import save_petz
-from tests.petz.check_browser_native_options import menu, start as start_anywhere
+from tests.petz.check_browser_native_options import open_pet_manager, start as start_anywhere, tool_ready
 from tests.petz.check_browser_native_goto import AREA
 from tests.petz.check_browser_rehoming import start, adopt, hold, to_adoption_center, ROSTER
 from tests.petz.built_pets import names
 
 OUT = Path('local/lost-and-found')
-PANEL = '[data-browser-options="cheat"]'
-# What the Cheat Options panel holds: its summary and error lines, whether it is busy, and each control's value and state.
+# What the Pet Manager panel holds: its summary and error lines, whether it is busy, and each control's value and state.
 CONTROLS = "e=>({summary:[...e.querySelectorAll('p,[role=status]')].map(x=>x.textContent).filter(Boolean).slice(0,4),alert:e.querySelector('[role=alert]')?.textContent??null,busy:e.querySelector('[role=dialog]')?.getAttribute('aria-busy')??null,controls:[...e.querySelectorAll('select,input,button')].map(x=>({label:x.getAttribute('aria-label')??x.textContent.trim().slice(0,30),value:x.value??null,disabled:x.disabled}))})"
 PET = """async(R,C,G,name)=>{const [{nativeLoadInfoRows},{nativePetzInfoTraits}]=await Promise.all([import('/petz/native-breed-load-info.js'),import('/petz/native-petz-info-storage.js')]);const w=R.owners.world,h=R.owners.heap,rows=nativeLoadInfoRows(w.global66aa00);
  for(let i=0;i<w.global66aa04;i++){const b=rows[i].field2;if(String.fromCharCode(...b.subarray(0,b.indexOf(0)))!==name)continue;const info=h.readPointer(w.global66aa10,i*16+12),s=h.bytes(info,0x5bc6c,4);
@@ -83,9 +82,7 @@ def run(browser, origin, runtime):
         first_state = native(page, PET, first)
 
         # Set need: neglect (biorhythm 7) to the cat's own runaway limit while it is out.
-        panel = page.locator(PANEL)
-        settled = lambda: poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-        menu(page, '^Cheat Options'); panel.wait_for(state='visible', timeout=60000); settled()
+        panel = open_pet_manager(page)
         select = panel.get_by_label('Pet', exact=True)
         select.select_option(next(o['value'] for o in select.evaluate("e=>[...e.options].map(o=>({value:o.value,text:o.textContent}))") if o['text'] == first))
         panel.get_by_label('Need', exact=True).select_option('7'); panel.get_by_label('Need Value (0–100)', exact=True).fill(str(first_state['limit']))
@@ -94,8 +91,7 @@ def run(browser, origin, runtime):
         # enables it later, so a click that times out reports what the panel holds instead of waiting longer.
         try: panel.get_by_role('button', name='Set Need', exact=True).click()
         except Exception as error: raise AssertionError({'setNeed': panel.evaluate(CONTROLS), 'pet': first_state}) from error
-        settled()
-        assert panel.locator('[role=alert]').inner_text() == ''
+        tool_ready(panel)
         panel.get_by_role('button', name='Close window', exact=True).last.click(); panel.wait_for(state='detached')
         wait()
 

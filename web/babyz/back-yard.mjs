@@ -4,7 +4,10 @@
 // Area_BackYard::RunUpdate plays them and turns them on and off. The preparer gives the recordings, slots 259 to 294 of
 // the room's sound list, by kind (tools/babyz/back_yard.py). Addresses from 0x10000000 on are the Back Yard module's,
 // the others Babyz.exe's VAs.
-import {UPDATE} from "./closet.mjs";
+import {bindBunny} from "./bunny.mjs";
+
+// The shell requests a frame every 30 ms (VA 0x50a9a9, babyz/autonomous-play.md#update-timing).
+const UPDATE = 30;
 
 // RunUpdate looks on every 14th update of the game, the shell's count at g_ShlGlobals + 0x67c (0x1000142f-0x10001448).
 export const LOOK = 14;
@@ -57,8 +60,7 @@ export function backYard(draw) {
 // One update of RunUpdate at the game's update `now`. `play(action, index, pan)` plays recording `index` of the kind
 // that the preparer names `action`, and `push(event, at)` sends `event` about a sprite whose draw point is `at` to the
 // characters. The pan's draw follows the recording's, as JavaScript evaluates the arguments in order. RunUpdate sends
-// for the bunny first, on every 140th update (0x1000144e-0x10001482), which the pages leave out
-// (babyz/toys.md#the-bunny).
+// for the bunny first, on every 140th update (0x1000144e-0x10001482, bindBunny, babyz/toys.md#the-bunny).
 export function lookAround(yard, now, draw, play, push = () => {}) {
   if (now % LOOK) return;
   const rand2 = (low, high) => low + draw(high - low + 1);
@@ -113,12 +115,13 @@ export function lookAround(yard, now, draw, play, push = () => {}) {
 // (tools/babyz/back_yard.py): babyz-back-yard-sound, detail {action, index, gains, recording}, plays recording `index`
 // of `action` at the channels' gains and puts the playing recording in `recording`, and babyz-back-yard-quiet stops
 // every recording of the yard. The yard sends its events to the baby as babyz-event-to-all, detail {event, at, sprite},
-// which entry playback answers (PushEventToAllChrz, VA 0x5f4c66, web/babyz/entry-playback.mjs). Each update of the
-// page, one every 30 milliseconds, stands for one of the game's.
+// which entry playback answers (PushEventToAllChrz, VA 0x5f4c66, web/babyz/entry-playback.mjs).
 export function bindBackYard(scene, clock = globalThis) {
   if (!scene) return null;
   // (rand() >> 2) % range, the original's draws.
-  const draw = range => (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % range;
+  const rand15 = () => Math.floor((clock.Math ?? Math).random() * 32768);
+  const draw = range => (rand15() >> 2) % range;
+  const visits = bindBunny(scene, rand15);
   // The game loads the room's module, and with it runs RealInitArea, once as it starts (babyz/travel.md), and the room
   // keeps its draws for the rest of the game, so the page draws them as it opens.
   const yard = backYard(draw);
@@ -139,19 +142,55 @@ export function bindBackYard(scene, clock = globalThis) {
   // The game's count runs in every room, and only the room the player is in runs its update (Oberon::Run,
   // VA 0x5f3287). Leaving the yard stops its recordings at once (DownloadArea::RealExitArea, VA 0x689bb1,
   // CDxSound::StopAll, VA 0x457a71), and the yard keeps its birds, machines and dog as they are for the next entry.
-  let now = 0, away = false;
-  function step() {
-    clock.setTimeout(step, UPDATE);
-    now++;
+  function quiet() {
+    sounding.clear();
+    scene.dispatchEvent(new Event("babyz-back-yard-quiet", {bubbles: true}));
+  }
+  let away = Boolean(scene.closest("[hidden]"));
+  function travel() {
     const hidden = Boolean(scene.closest("[hidden]"));
     if (hidden && !away) {
-      sounding.clear();
-      scene.dispatchEvent(new Event("babyz-back-yard-quiet", {bubbles: true}));
+      visits?.leave();
+      quiet();
     }
     away = hidden;
-    if (!hidden) lookAround(yard, now, draw, play, push);
   }
-  clock.setTimeout(step, UPDATE);
+  function step(frame) {
+    if (away) return;
+    visits?.update(frame);
+    lookAround(yard, frame, draw, play, push);
+  }
+
+  // The house supplies its shell count, including the phase carried from a previous group. Its first baby
+  // can start after the yard binds. A standalone room has storage controls too, but runs its own timer.
+  const doc = scene.ownerDocument;
+  const storage = doc?.getElementById("babyz-house") && doc.getElementById("babyz-storage");
+  let timer;
+  if (storage) {
+    storage.updateBackYard = step;
+    doc.addEventListener("babyz-room-enter", travel);
+    doc.addEventListener("babyz-house-visit", travel);
+  } else {
+    let now = 0;
+    function tick() {
+      timer = clock.setTimeout(tick, UPDATE);
+      travel();
+      step(++now);
+    }
+    timer = clock.setTimeout(tick, UPDATE);
+  }
+  function hide({persisted}) {
+    if (sounding.size) quiet();
+    if (persisted) return;
+    visits?.leave();
+    if (storage) {
+      delete storage.updateBackYard;
+      doc.removeEventListener("babyz-room-enter", travel);
+      doc.removeEventListener("babyz-house-visit", travel);
+    } else clock.clearTimeout(timer);
+    clock.removeEventListener("pagehide", hide);
+  }
+  clock.addEventListener?.("pagehide", hide);
   return yard;
 }
 

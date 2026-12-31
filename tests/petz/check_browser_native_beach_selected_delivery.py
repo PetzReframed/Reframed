@@ -19,7 +19,7 @@ from tests.petz.check_browser_native_room_inventory import (
 )
 from tests.petz.check_browser_native_back_yard_inventory import saved_toys
 
-from tests.petz.check_browser_native_options import menu
+from tests.petz.check_browser_native_options import menu,open_toy_case,unlock_supported_toys
 from tests.petz.check_browser_native_goto import BUTTON
 from tests.petz.check_browser_native_cleanup import CASE
 from tests.petz.check_browser_native_held_toy_position import STATE as VIEW
@@ -103,15 +103,14 @@ def basket_acceptance(page,poll,tick,toy,out,save):
         t=native(page,VIEW)['transform'];page.mouse.move(t['left']+x*t['sx'],t['top']+y*t['sy'],steps=steps);wait(2)
     def go(scene):
         current=native(page,AREA)
-        if current!=scene:travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,scene)
+        if current!=scene:travel(page,poll,tick,'global66ab54', 0x3ca4,scene)
         wait(25)
     first=state(True);theme=first['theme'];save('basket-candidate',first=first)
     if not theme or not all(theme[k] for k in ['registered','grabbable','baskable','saveable']):
         save('incomplete-uncontainable-native-selection',theme=theme);return False
-    menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
+    panel=open_toy_case(page)
     poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-    panel.get_by_role('tab',name='Toys',exact=True).click()
-    panel.get_by_role('button',name='Unlock Supported Toys',exact=True).click()
+    unlock_supported_toys(panel)
     poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
     assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
     if native(page,CASE)['size']!=1:
@@ -265,7 +264,7 @@ def run(browser,origin,runtime,out,source,target_delivery=None):
         assert ('worker' if application_worker(page) else 'main')==runtime
         native(page,INSTALL,target_delivery)
         start=tick();deadline=time.monotonic()+360
-        travel(page,poll,tick,'global66aacc',0x3c90,'Beach')
+        travel(page,poll,tick,'global66ab54', 0x3ca4,'Beach')
         point=native(page,POINT,[800,100]);page.mouse.move(point['x'],point['y'])
         initial=native(page,STATE);save('entered',state=initial,startTick=start)
         last=-1;delivered=None

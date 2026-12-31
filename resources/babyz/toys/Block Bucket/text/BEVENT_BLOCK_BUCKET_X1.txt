@@ -1,0 +1,1 @@
+Try placing a Babyz next to the Bucket of Blocks.	X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	1	70	0

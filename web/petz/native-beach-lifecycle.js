@@ -73,7 +73,7 @@ export function createNativeBeachLifecycle(world){
   if(world.restoredRoomSet?.Beach)return;
   const again=fillBox(area,v),drawn=TOYS[(rand()>>>0)%3],forced=world.forceNativeBeachThemedToy;
   themedToy(area,h,v,again,forced===undefined?drawn:'\\Resource\\Toyz\\'+forced+'.toy');});}
- // InitTempAlpo's three toy branches: for its own draws, or for Cheat Options > Rooms > Room items
+ // InitTempAlpo's three toy branches: for its own draws, or for Scene > Room Items
  // (browser-cheat-room-items.js), which asks for one of them now (makeToy; null when it cannot be loaded).
  function crabToy(area,h,v,box){area.fieldca4=loadToy(h,CRAB);const crab=area.fieldca4;if(!nil(crab)){props.toyVirtual(crab,0x2d8,1,0);place(crab,box,v);}return crab;}
  function shellToy(h,v,box,name){const toy=loadToy(h,'\\Resource\\Toyz\\'+name+'.toy');if(!nil(toy)){props.toyVirtual(toy,0x2d8,1,0);place(toy,box,v);}return toy;}
@@ -96,7 +96,7 @@ export function createNativeBeachLifecycle(world){
     for(const sprite of list)if(props.adjective(sprite,2)===0x1a)props.toyVirtual(sprite,0x6c,1);}
    finally{call('freeNativePetConstruction',vector.field0);}});
   killThemedToy(area);}
- // KillTempAlpo's last step, the themed toy. Cheat Options > Rooms > Room items (browser-cheat-room-items.js) asks for
+ // KillTempAlpo's last step, the themed toy. Scene > Room Items (browser-cheat-room-items.js) asks for
  // it too, before it makes another themed toy: the earlier one goes as it goes on leaving.
  function killThemedToy(area){
   const link=area.fieldc6c,toy=link.fieldc;if(nil(toy))return;const host=toy.execution.field3b64;

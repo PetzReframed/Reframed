@@ -102,7 +102,7 @@ function walkEdge(a, b, visit) {
   }
 }
 
-export function rasterNativeWhisker({ a, b, color, viewport = null, twitch = null }) {
+export function rasterNativeWhisker({ a, b, color, viewport = null, twitch = null, transparent = false }) {
   validateEndpoints(a, b);
   const rgb = rgbColor(color);
   if (twitch !== null && (!twitch || !Number.isInteger(twitch.counter) ||
@@ -124,6 +124,8 @@ export function rasterNativeWhisker({ a, b, color, viewport = null, twitch = nul
   if (viewport !== null && !nativeViewportContains({
     left, top, right: left + width, bottom: top + height,
   }, viewport)) return null;
+  // The game consumes a twitch sample even when the tip ink is transparent.
+  if (transparent) return null;
   validateSurfaceSize(width, height);
   const data = new Uint8ClampedArray(width * height * 4);
   walkEdge(a, b, (x, y) => {
@@ -184,9 +186,11 @@ export class NativeSurfaceLookups {
   }
 }
 
-function lineMaterial({ color, leftColor, rightColor, outline, lookup }) {
-  const fill = rgbColor(color), left = leftColor === null ? fill : rgbColor(leftColor);
-  const right = rightColor === null ? fill : rgbColor(rightColor);
+function lineMaterial({ color, leftColor, rightColor, outline, lookup, transparentIndex = null,
+  colorIndex, leftColorIndex, rightColorIndex }) {
+  const ink = (value, index) => transparentIndex !== null && index === transparentIndex ? [0, 0, 0, 0] : rgbColor(value);
+  const fill = ink(color, colorIndex), left = leftColor === null ? fill : ink(leftColor, leftColorIndex);
+  const right = rightColor === null ? fill : ink(rightColor, rightColorIndex);
   if (outline === -2) outline = leftColor === null && rightColor === null ? -1 : 0;
   if (![-1, 0, 1].includes(outline)) throw new Error("Native line outline must be -2 (automatic), -1, 0 or 1.");
   if (!(lookup instanceof NativeLineFuzzLookup)) throw new Error("Native lines require an initialized line-fuzz lookup.");
@@ -194,10 +198,19 @@ function lineMaterial({ color, leftColor, rightColor, outline, lookup }) {
 }
 
 export function rasterNativeLine({ color, leftColor = null, rightColor = null, outline = -2, lookup,
-  source = null, ...options }) {
-  const material = lineMaterial({ color, leftColor, rightColor, outline, lookup });
+  transparentIndex = null, colorIndex, textureColorIndex, leftColorIndex, rightColorIndex, source = null, ...options }) {
+  const material = lineMaterial({ color, leftColor, rightColor, outline, lookup,
+    transparentIndex, colorIndex: textureColorIndex ?? colorIndex, leftColorIndex, rightColorIndex });
   const geometry = nativeLineGeometry(options);
   if (!geometry) return null;
+  if (source !== null) {
+    validateTextureSource(source);
+    const surfaceWidth = source.surfaceWidth ?? TILE_SIZE, surfaceHeight = source.surfaceHeight ?? TILE_SIZE;
+    if (geometry.width > surfaceWidth || geometry.height > surfaceHeight) {
+      if (options.skipOversizedTexture) return null;
+      throw new Error("Native line texture window cannot fit inside the native tile.");
+    }
+  }
   return { ...fillQuad(geometry, material, source),
     offsetX: geometry.left - options.a.x, offsetY: geometry.top - options.a.y };
 }
@@ -205,14 +218,22 @@ export function rasterNativeLine({ color, leftColor = null, rightColor = null, o
 // A filled quadrilateral given by its four corners, with a line's colors, outline modes and fuzz, placed in the
 // coordinates of its corners. Babyz fills the faces of [Polygons] so (DoDrawPolygon). Petz 5 has no faces.
 export function rasterNativeQuad({ vertices, color, leftColor = null, rightColor = null, outline = -2, lookup,
-  fuzz = 0 }) {
+  fuzz = 0, source = null, skipOversizedTexture = false }) {
   const material = lineMaterial({ color, leftColor, rightColor, outline, lookup });
   if (!Array.isArray(vertices) || vertices.length !== 4) throw new Error("A native quadrilateral requires four corners.");
   validateEndpoints(vertices[0], vertices[1]);
   validateEndpoints(vertices[2], vertices[3]);
   const geometry = quadGeometry(vertices.map(({ x, y }) => ({ x, y })), fuzzLevel(fuzz));
   if (!geometry) return null;
-  return { ...fillQuad(geometry, material, null), offsetX: geometry.left, offsetY: geometry.top };
+  if (source !== null) {
+    validateTextureSource(source);
+    const surfaceWidth = source.surfaceWidth ?? TILE_SIZE, surfaceHeight = source.surfaceHeight ?? TILE_SIZE;
+    if (geometry.width > surfaceWidth || geometry.height > surfaceHeight) {
+      if (skipOversizedTexture) return null;
+      throw new Error("Native line texture window cannot fit inside the native tile.");
+    }
+  }
+  return { ...fillQuad(geometry, material, source), offsetX: geometry.left, offsetY: geometry.top };
 }
 
 // Fills each row between the quadrilateral's edges, walked from its last corner back to its first.
@@ -220,11 +241,8 @@ function fillQuad(geometry, { fill, left, right, outline, lookup }, source) {
   const { width, height, fuzz } = geometry;
   let placement = null;
   if (source !== null) {
-    validateTextureSource(source);
-    if (width > TILE_SIZE || height > TILE_SIZE) {
-      throw new Error("Native line texture window cannot fit inside the 256-pixel tile.");
-    }
-    placement = { x: Math.trunc((TILE_SIZE - width) / 2), y: Math.trunc((TILE_SIZE - height) / 2),
+    const surfaceWidth = source.surfaceWidth ?? TILE_SIZE, surfaceHeight = source.surfaceHeight ?? TILE_SIZE;
+    placement = { x: Math.trunc((surfaceWidth - width) / 2), y: Math.trunc((surfaceHeight - height) / 2),
       width, height };
   }
   const vertices = geometry.vertices.map(point => ({ x: point.x - geometry.left, y: point.y - geometry.top }));
@@ -241,7 +259,7 @@ function fillQuad(geometry, { fill, left, right, outline, lookup }, source) {
     if (x < 0 || x >= width || y < 0 || y >= height) throw new Error("Native line pixel left its prepared surface.");
     const at = (y * width + x) * 4;
     data.set(color, at);
-    data[at + 3] = 255;
+    if (color.length === 3) data[at + 3] = 255;
   };
   for (let y = 0; y < height; y++) {
     const start = rows[y].start + offsets[y], end = rows[y].end + offsets[y];
@@ -252,7 +270,7 @@ function fillQuad(geometry, { fill, left, right, outline, lookup }, source) {
         // Native tiles and source rows are bottom-up; decoded swatches are top-down.
         const sy = source.height - 1 - ((placement.y + height - 1 - y) % source.height);
         const sx = (placement.x + x) % source.width, at = (sy * source.width + sx) * 4;
-        pixel(x, y, source.data.subarray(at, at + 3));
+        pixel(x, y, source.data.subarray(at, at + 4));
       } else {
         pixel(x, y, edge ?? fill);
       }
@@ -260,8 +278,8 @@ function fillQuad(geometry, { fill, left, right, outline, lookup }, source) {
   }
   if (outline === 1) {
     // This mode overlays straight, unfuzzed sides after the fuzzy fill.
-    walkEdge(vertices[0], vertices[3], (x, y) => pixel(x, y, left));
-    walkEdge(vertices[1], vertices[2], (x, y) => pixel(x, y, right));
+    if (left[3] !== 0) walkEdge(vertices[0], vertices[3], (x, y) => pixel(x, y, left));
+    if (right[3] !== 0) walkEdge(vertices[1], vertices[2], (x, y) => pixel(x, y, right));
   }
   return { width, height, data, placement };
 }

@@ -16,7 +16,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.native_application_context import native,application_worker
-from tests.petz.check_browser_native_options import start,menu,unlock_supported_toys
+from tests.petz.check_browser_native_options import start,open_toy_case,unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA,SNAPSHOT,travel
 from tests.petz.check_browser_native_garden import CASE_ROW,centre
 from tests.petz.prepare_native_legacy_sunflower_seeds_candidate import served
@@ -58,12 +58,12 @@ def run(browser,origin,runtime):
 
   def progress(label,**data):print(json.dumps({'stage':label,'runtime':runtime,**data}),flush=True)
   # The public menu adds only entries present in this candidate's verified catalog.
-  menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
+  panel=open_toy_case(page)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   unlock_supported_toys(panel)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
-  current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Back Yard');wait(25)
+  current=native(page,AREA);travel(page,poll,tick,'global66ab54', 0x3ca4,'Back Yard');wait(25)
   assert state()['roster']==0 and state()['can'] and state()['can']['inArea'],state()
   clear_case()
   def case_row(name):
@@ -114,7 +114,7 @@ def run(browser,origin,runtime):
   # Empty-roster startup returns to the Adoption Center. Revisit through
   # the actual Go To command; the already restored room owners stay intact.
   current=native(page,AREA)
-  if current!='Back Yard':travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Back Yard')
+  if current!='Back Yard':travel(page,poll,tick,'global66ab54', 0x3ca4,'Back Yard')
   clear_case();wait(5);fresh=state();assert fresh['roster']==0
   for old in grown:
    restored=[s for s in fresh['seeds']if s['module']==old['module']and s['id']==old['id']and s['inArea']]

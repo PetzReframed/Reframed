@@ -1,0 +1,72 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Pink Cap.clo",
+  "origin": "installation",
+  "size": 110950,
+  "sha256": "f01698f028f51bd5957660a47c92f85bf0c340a5b0988f60c6dc9a3740215548",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 20480,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 53248,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 57344,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 19560
+    },
+    "sha256": {
+      "pe/headers.bin": "182a728b9015c04f54f26e33b6f62f97593616c766ad03a70fcf95383c2d1e19",
+      "pe/.text.bin": "7b8f84871a78a1dbd85f57f6df49a0004533728533917f83188e530f3cd207c2",
+      "pe/.rdata.bin": "8958bedf968ea0444a3122aba1dc31ad9990399048f2824422ebb793b6280ae4",
+      "pe/.data.bin": "25e05267451d1f10cb8c69e362d4e8eb0b411111ef0249296dbc32532e4029b8",
+      "pe/.reloc.bin": "6369b7ae9f335ac95051dc4bd49e102172b5dde5489e9b5dde2934f2395c384d",
+      "pe/debug.bin": "f1d1b89cd76d882c8523cd508bc5e4c33ef4b1e53bc2dc6e327e6ef653efcca2"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Baseball Hat/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Baseball Hat/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATCAPPINK", "language": 1033, "codepage": 0, "rva": 33600, "size": 12138, "sha256": "256af2de77f4aa98ea0f5d1939c8db62e1cd11e343ab8ba3d212469967fc918e", "kind": "lnz", "file": "lnz/CLOT_HATCAPPINK.clz"},
+    {"type": "FLH", "name": "CLOT_HATCAPPINK_AWAY", "language": 1033, "codepage": 0, "rva": 45744, "size": 212, "sha256": "f4f3f1dc51d296a8c4664465983338a7fa7b8fa7e84c6758b983f5719f4d43ec", "kind": "filmstrips", "file": "filmstrips/CLOT_HATCAPPINK_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_HATCAPPINK_AWAY", "language": 1033, "codepage": 0, "rva": 45960, "size": 6072, "sha256": "cdf832223dc3b76295331126b4523f5a543b973b758c63542db37f530ac377ad", "kind": "filmstrips", "file": "filmstrips/CLOT_HATCAPPINK_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_HATCAPPINK_AWAY.flh", "palette": "game"}, "picture": {"sha256": "e34cd6bc203ec935593edaedba211ebb54dfcc9511c7f346b065be5a88a88fac", "size": 7150, "width": 44, "height": 138, "bits": 8, "head": "424dee1b00000000000036040000280000002c0000008a0000000100080000000000b817000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATCAPPINK", "language": 1033, "codepage": 0, "rva": 52032, "size": 56, "sha256": "0469ee4b0ee0c3aa7ad690fc43c08185e956ded53bfea35a808bd24bf8f4e88e", "kind": "text", "file": "text/BEVENT_CLOT_HATCAPPINK.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATCAPPINK", "language": 1033, "codepage": 0, "rva": 52088, "size": 64, "sha256": "d3fe15af30497e45db3f5bdc8b9443240c83fa8c377da1d1aaff2f01beff63a3", "kind": "text", "file": "text/SOUNDS_CLOT_HATCAPPINK.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 52152, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 52232, "size": 94, "sha256": "c097b305800516b879203470f16e274461e6103cb76983f71100d0770d7d8dc8", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33520, "size": 76, "sha256": "2c222029defd2b894a91ba590fb50c1398003326e4997fbd4c6a764c47fe8042", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -15,8 +15,12 @@ SELECTIONS = (
     "tests.babyz.test_nursery_inventory",
     "tests.babyz.test_nursery_props",
     "tests.babyz.test_room_inventory",
+    "tests.babyz.test_adoption",
+    "tests.babyz.test_adoption_transfer",
+    "tests.babyz.test_save_layout",
     "tests.babyz.test_care_fields",
     "tests.babyz.test_kitchen_scene",
+    "tests.babyz.test_kitchen_magnets",
     "tests.babyz.test_room_scenes",
     "tests.babyz.test_record_player",
     "tests.babyz.test_fireplace",
@@ -25,13 +29,19 @@ SELECTIONS = (
     "tests.babyz.test_closets",
     "tests.babyz.test_clothing",
     "tests.babyz.test_house_travel",
+    "tests.babyz.test_house_appearance",
+    "tests.babyz.test_food_reactions",
     "tests.babyz.test_nursery_crib",
+    "tests.babyz.test_restored_toys",
     "tests.babyz.test_room_toys",
+    "tests.babyz.test_picture_books",
     "tests.babyz.test_garden",
     "tests.babyz.test_page_modules",
     "tests.babyz.test_voice_words",
     "tests.babyz.test_baby_voice",
     "tests.babyz.test_baby_book",
+    "tests.babyz.test_asset_build",
+    "tests.babyz.test_rebuilt_program",
     "tests.babyz.test_sound_bank_format",
     "tests.babyz.test_doll_drawing",
     "tests.babyz.test_baby_drawing",
@@ -161,9 +171,24 @@ def original_asset_roots(root):
     return excluded
 
 
+def selected_fixtures(areas=None):
+    if not areas:
+        return SELECTIONS
+    wanted = {area.strip() for area in areas.split(",") if area.strip()}
+    if not wanted:
+        return SELECTIONS
+    return tuple(selection for selection in SELECTIONS
+                 if len(selection.split(".")) >= 2 and selection.split(".")[1] in wanted)
+
+
 def main():
     if not SELECTIONS:
         raise SystemExit("The required fixture inventory is empty")
+    areas = os.environ.get("PETZ_TEST_AREAS", "")
+    active = selected_fixtures(areas)
+    if not active:
+        print(f"No authored fixtures in selected areas ({areas}).")
+        return 0
     excluded = original_asset_roots(Path(__file__).resolve().parents[2])
     denied = set()
 
@@ -178,7 +203,7 @@ def main():
     sys.addaudithook(guard)
     loader = unittest.TestLoader()
     suites = []
-    for selection in SELECTIONS:
+    for selection in active:
         suite = loader.loadTestsFromName(selection)
         if not suite.countTestCases():
             raise SystemExit(f"Empty required fixture selection: {selection}")

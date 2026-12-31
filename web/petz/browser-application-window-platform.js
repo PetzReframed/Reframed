@@ -6,6 +6,7 @@ import {installClassicDialogStyle,classicPushButton,CLASSIC_MESSAGE_FONT} from '
 import {BROWSER_GAME_TOP} from '../shared/browser-game-area.js';
 import {createBrowserI18n} from '../shared/browser-i18n.js';
 import {createBrowserMenuBarSwitch} from '../shared/browser-menu-bar-gear.js';
+import {familyTreeViewport,paintBrowserFamilyTree} from './browser-family-tree.js';
 import {createCaseButtonZone} from './browser-case-search.js';
 // Copies original WNDCLASS before native scratch expires. Window handles own
 // actual contained DOM, placement and message records. Main-window chrome is
@@ -14,15 +15,13 @@ import {createCaseButtonZone} from './browser-case-search.js';
 // the presenter shows it on the client canvas at the next animation frame.
 // The Petz Profile's Family Tree window (class 4137b0, WS_OVERLAPPEDWINDOW |
 // WS_HSCROLL | WS_VSCROLL, WHITE_BRUSH) is a top-level window above the profile:
-// classic frame and caption (move by the caption, resize from the corner,
+// browser frame and caption (move by the caption, resize from the corner,
 // minimize/maximize/close as WM_SYSCOMMAND), window scroll bars that send
 // WM_HSCROLL/WM_VSCROLL (arrows, page clicks, thumb tracking, SB_ENDSCROLL) and
 // ScrollWindowEx(SW_INVALIDATE), whose exposed pixels are repainted without
 // WM_ERASEBKGND. BeginPaint sends WM_ERASEBKGND only while an erase is pending
 // (creation and every WM_SIZE, CS_HREDRAW | CS_VREDRAW); a 0 result sets fErase.
 // The whole client is repainted; GDI drawing is not clipped to the update region.
-// Port boundary: the frame and scroll-bar metrics (4-pixel frame, 19-pixel caption,
-// 16-pixel bars) and the thumb geometry are classic Windows values, not measured.
 // Resize and scrollbar gestures keep one pointer owner through cancel/lost
 // capture. Each window disposes these listeners and active repeat timers.
 export function browserWindowPointerGesture(node,begin){
@@ -98,7 +97,7 @@ export function createBrowserApplicationWindowPlatform(memory,{container,foregro
   if(exStyle!==0||(!main&&!tree&&(style>>>0)!==0x80000000)||!nil(parent)||(!main&&!nil(menu))||![x,y,width,height].every(Number.isInteger)||width<=0||height<=0)fail('original hidden popup or main window creation');if(main&&(!menuPlatform?.attachMenu||nil(menu)))fail('actual imported main menu owner');
   title=string(title);const element=container.ownerDocument.createElement('div');element.setAttribute('aria-hidden','true');element.dataset.nativeWindowClass=name;
   let hwnd;hwnd=messagePlatform.createWindow(event=>send(hwnd,event.message,event.wParam,event.lParam));
-  const w={registered,element,destroying:false,title,userData:0,main,tree,erase:tree,client:element,insets:main?{left:2,top:48,right:2,bottom:2}:tree?{left:4,top:23,right:20,bottom:20}:{left:0,top:0,right:0,bottom:0}};windows.set(hwnd,w);container.appendChild(element);
+  const w={registered,element,destroying:false,title,userData:0,main,tree,erase:tree,client:element,insets:main?{left:2,top:48,right:2,bottom:2}:tree?{left:5,top:24,right:5,bottom:36}:{left:0,top:0,right:0,bottom:0}};windows.set(hwnd,w);container.appendChild(element);
   if(tree)treeFrame(hwnd,w);
   // The main window's caption strip is empty: the page does not show it (browser-game-area.js), so it has no title and no
   // Minimize, Maximize or Close box. Its 24 pixels stay, so the menu bar and the client sit where the window's insets put them.
@@ -122,15 +121,41 @@ export function createBrowserApplicationWindowPlatform(memory,{container,foregro
    const clientWidth=(width-w.insets.left-w.insets.right)|0,clientHeight=(height-w.insets.top-w.insets.bottom)|0;send(hwnd,5,0,((clientHeight&65535)<<16)|(clientWidth&65535));if(!windows.has(hwnd))return complete(null);send(hwnd,3,0,(((y+w.insets.top)&65535)<<16)|((x+w.insets.left)&65535));return complete(windows.has(hwnd)?hwnd:null);
   }catch(error){if(Number.isInteger(error?.nativeCode))memory.releaseStackStorage(raw);throw error;}
  }
- // Family Tree window chrome (inside the 4-pixel frame): caption 0..18, client from 19 to 16 pixels before the
- // right and bottom edges, the vertical and horizontal window scroll bars and the size grip in that corner.
+ // The tree shares the profile's caption, sunken client edge, controls and size grip.
  function treeFrame(hwnd,w){
   const doc=container.ownerDocument,view=doc.defaultView,box=(parent,css,tag='div')=>{const n=doc.createElement(tag);Object.assign(n.style,{position:'absolute',boxSizing:'border-box',...css});parent.appendChild(n);return n;};
-  const raised={background:'ButtonFace',borderStyle:'solid',borderWidth:'1px',borderColor:'ButtonHighlight ButtonShadow ButtonShadow ButtonHighlight',padding:'0',font:'9px Tahoma, sans-serif',lineHeight:'12px'};
-  Object.assign(w.element.style,{boxSizing:'border-box',borderStyle:'solid',borderWidth:'4px',borderColor:'ButtonHighlight ButtonShadow ButtonShadow ButtonHighlight',background:'ButtonFace',overflow:'hidden',zIndex:'100'});w.element.setAttribute('role','group');w.element.setAttribute('aria-label',w.title);
-  const caption=box(w.element,{left:'0',top:'0',right:'0',height:'18px',display:'flex',alignItems:'center',background:'ActiveCaption',color:'CaptionText',font:'bold 11px Tahoma, sans-serif',paddingLeft:'3px',userSelect:'none',touchAction:'none'}),label=doc.createElement('span');label.textContent=w.title;label.style.flex='1';caption.appendChild(label);w.caption=label;
-  for(const [name,command,face]of[['Minimize',0xf020,'_'],['Maximize',0xf030,'[]'],['Close',0xf060,'x']]){const button=doc.createElement('button');button.type='button';button.tabIndex=-1;button.setAttribute('aria-label',name);button.textContent=face;Object.assign(button.style,{...raised,width:'16px',height:'14px',marginLeft:name==='Close'?'2px':'0',marginRight:name==='Close'?'2px':'0'});button.addEventListener('pointerdown',e=>e.stopPropagation());button.addEventListener('click',()=>{if(windows.has(hwnd))send(hwnd,0x112,command,0);});caption.appendChild(button);}
-  w.client=box(w.element,{left:'0',top:'19px',right:'16px',bottom:'16px',overflow:'hidden',background:'Window'});
+  installClassicDialogStyle(doc);
+  w.element.className='nd-window nd-frame3';Object.assign(w.element.style,{font:CLASSIC_MESSAGE_FONT,zIndex:'100'});
+  w.element.setAttribute('role','group');w.element.setAttribute('aria-label',w.title);
+  const caption=box(w.element,{left:'3px',top:'3px',right:'3px',paddingRight:'55px',userSelect:'none',touchAction:'none'});
+  caption.className='nd-caption';
+  const label=doc.createElement('span');label.textContent=w.title;caption.appendChild(label);w.caption=label;
+  const redraw=()=>{windowPlatform.invalidate(hwnd);windowPlatform.hostServices.updateWindow(hwnd);};
+  const close=()=>send(hwnd,0x112,0xf060,0);
+  function command(name,right,click){
+   const b=box(caption,{right:right+'px',top:'2px',width:'16px',height:'14px',padding:0},'button');
+   b.className=name==='Close'?'nd-close':'nd-push';b.type='button';b.tabIndex=-1;b.setAttribute('aria-label',name);b.title=name;
+   b.addEventListener('pointerdown',e=>e.stopPropagation());b.addEventListener('click',click);
+   return b;
+  }
+  const minimize=command('Minimize',36,()=>send(hwnd,0x112,0xf020,0));
+  box(minimize,{left:'4px',bottom:'4px',width:'6px',height:'2px',background:'#000'});
+  const maximize=command('Maximize',20,()=>{
+   const zoom=windowPlatform.hostServices.isZoomed(hwnd);
+   send(hwnd,0x112,zoom?0xf120:0xf030,0);redraw();
+   maximize.title=zoom?'Maximize':'Restore';maximize.setAttribute('aria-label',maximize.title);
+  });
+  box(maximize,{left:'3px',top:'3px',width:'9px',height:'8px',border:'1px solid #000',borderTopWidth:'2px'});
+  command('Close',2,close);
+  box(w.element,{left:'3px',right:'3px',top:'22px',bottom:'34px'}).className='nd-sunken';
+  w.client=box(w.element,{left:'5px',top:'24px',right:'5px',bottom:'36px',overflow:'hidden',background:'#fff',touchAction:'none'});
+  w.generationLabel=box(w.element,{left:'10px',bottom:'11px'});
+  function action(name,right,click){
+   const b=classicPushButton(doc,name);Object.assign(b.style,{position:'absolute',right:right+'px',bottom:'7px'});
+   b.addEventListener('click',click);w.element.appendChild(b);return b;
+  }
+  w.fitButton=action('Fit Tree',93,()=>{w.fit=!w.fit;redraw();});
+  action('Close',12,close);
   // Dragging the caption moves the window inside the game area (WM_MOVING, WM_MOVE: browser-caption-drag.js); dragging the grip resizes it (WM_SIZE, then an erased paint).
   const windowRect=()=>{const raw=memory.registerStackStorage(new Uint8Array(16));try{windowPlatform.hostServices.getWindowRect(hwnd,raw);const d=new DataView(raw.buffer,raw.byteOffset,16);return{left:d.getInt32(0,true),top:d.getInt32(4,true),right:d.getInt32(8,true),bottom:d.getInt32(12,true)};}finally{memory.releaseStackStorage(raw);}};
   const scale=()=>{const r=w.element.getBoundingClientRect(),n=windowRect();return r.width?(n.right-n.left)/r.width:1;};
@@ -139,15 +164,55 @@ export function createBrowserApplicationWindowPlatform(memory,{container,foregro
   function drag(handle,apply){gesture(handle,e=>{if(!windows.has(hwnd)||fixed())return;e.preventDefault();const s=scale(),start={x:e.clientX,y:e.clientY},r=windowRect();
    return{move:m=>{if(windows.has(hwnd)&&!fixed())apply(r,Math.round((m.clientX-start.x)*s),Math.round((m.clientY-start.y)*s));}};});}
   let from=null;browserCaptionDrag(caption,{area:()=>container,parts:()=>[w.element],allowed:()=>windows.has(hwnd)&&!fixed(),begin:()=>{from=windowRect();},move:(dx,dy)=>{if(windows.has(hwnd)&&!fixed())moveBrowserNativeWindow(memory,windowPlatform.hostServices,hwnd,(m,wp,lp)=>send(hwnd,m,wp,lp),{left:from.left+dx,top:from.top+dy,right:from.right+dx,bottom:from.bottom+dy});}});
-  const grip=box(w.element,{right:'0',bottom:'0',width:'16px',height:'16px',cursor:'nwse-resize',touchAction:'none'});
-  drag(grip,(r,dx,dy)=>{const width=Math.max(112,r.right-r.left+dx),height=Math.max(80,r.bottom-r.top+dy);windowPlatform.hostServices.setWindowPos(hwnd,0,0,0,width,height,0x16);
+  // Panning and the overview use the same scroll positions as the window controls.
+  const petAt=(x,y)=>w.treeLabels.find(node=>Math.abs(x-node.x)<=80&&Math.abs(y-node.y)<=Math.min(84*2**node.depth,84*w.treeView.scale/w.treeView.step));
+  w.client.addEventListener('pointermove',e=>{
+   if(!w.treeView||e.buttons)return;
+   const {left,top,scale,step}=w.treeView;
+   const x=(e.offsetX-left)/scale,y=(e.offsetY-top)/step;
+   const hit=petAt(x,y);
+   if(hit!==w.hover){w.hover=hit;w.client.title=hit?hit.fields.join('\n'):'';}
+  });
+  const panTo=(x,y)=>[x,y].forEach((value,bar)=>{
+   const state=w.bars[bar];
+   if(!state.disabled)send(hwnd,bar?0x115:0x114,Math.round(Math.min(state.max,Math.max(0,value)))<<16|4,0);
+  });
+  gesture(w.client,e=>{
+   const [horizontal,vertical]=w.bars;
+   if(!w.treeView||horizontal.disabled&&vertical.disabled)return;
+   e.preventDefault();
+   if(w.fit){
+    const rect=w.client.getBoundingClientRect(),{left,top,scale:zoom,step}=w.treeView,s=scale();
+    const x=((e.clientX-rect.left)*s-left)/zoom,y=((e.clientY-rect.top)*s-top)/step;
+    const hit=petAt(x,y);
+    w.fit=false;
+    panTo((hit?.x??x)-w.canvas.width/2,(hit?.y??y)-w.canvas.height/2);
+    redraw();return;
+   }
+   const x=horizontal.pos,y=vertical.pos,s=scale();
+   w.client.style.cursor='grabbing';
+   return{move:m=>panTo(x+(e.clientX-m.clientX)*s,y+(e.clientY-m.clientY)*s),end:()=>{w.client.style.cursor='grab';}};
+  });
+  w.client.addEventListener('wheel',e=>{
+   if(w.fit||e.ctrlKey)return;
+   const [x,y]=w.bars,unit=e.deltaMode===1?16:1;
+   if(x.disabled&&y.disabled)return;
+   e.preventDefault();
+   const across=e.shiftKey||y.disabled;
+   panTo(x.pos+(e.deltaX+(across?e.deltaY:0))*unit,y.pos+(across?0:e.deltaY)*unit);
+  },{passive:false});
+  const grip=box(w.element,{display:'block'});grip.className='nd-grip';
+  drag(grip,(r,dx,dy)=>{const width=Math.max(310,r.right-r.left+dx),height=Math.max(170,r.bottom-r.top+dy);windowPlatform.hostServices.setWindowPos(hwnd,0,0,0,width,height,0x16);
    send(hwnd,5,0,(((height-w.insets.top-w.insets.bottom)&65535)<<16)|((width-w.insets.left-w.insets.right)&65535));windowPlatform.invalidate(hwnd);windowPlatform.hostServices.updateWindow(hwnd);});
   w.bars=[0,1].map(bar=>{
-   const node=box(w.element,bar?{right:'0',top:'19px',width:'16px',bottom:'16px',background:'Scrollbar'}:{left:'0',bottom:'0',height:'16px',right:'16px',background:'Scrollbar'}),state={min:0,max:100,page:0,pos:0,offset:0,node};
-   node.setAttribute('role','scrollbar');node.setAttribute('aria-orientation',bar?'vertical':'horizontal');node.dataset.nativeScrollbar=bar?'vertical':'horizontal';
-   const arrow=(face,code,css)=>{const b=box(node,{...raised,...css,width:'16px',height:'16px',textAlign:'center'},'button');b.type='button';b.tabIndex=-1;b.textContent=face;b.dataset.nativeScrollCode=String(code);return b;};
-   state.less=arrow(bar?'ג–²':'ג—€',0,{left:'0',top:'0'});state.more=arrow(bar?'ג–¼':'ג–¶',1,bar?{left:'0',bottom:'0'}:{right:'0',top:'0'});
-   state.thumb=box(node,{...raised,[bar?'left':'top']:'0',[bar?'width':'height']:'16px'});state.thumb.dataset.nativeScrollThumb='true';
+   const node=box(w.element,bar?{right:'5px',top:'24px',width:'16px',bottom:'52px'}:{left:'5px',bottom:'36px',height:'16px',right:'21px'}),state={min:0,max:100,page:0,pos:0,offset:0,node};
+   node.className='nd-scrollbar';node.setAttribute('role','scrollbar');node.setAttribute('aria-orientation',bar?'vertical':'horizontal');node.dataset.nativeScrollbar=bar?'vertical':'horizontal';
+   const arrow=(face,code,css)=>{
+    const b=box(node,{...css,width:'16px',height:'16px',padding:0,border:0,borderRadius:0},'button');
+    b.type='button';b.tabIndex=-1;b.className='nd-sb-'+face;b.setAttribute('aria-label','Scroll '+face);b.dataset.nativeScrollCode=String(code);return b;
+   };
+   state.less=arrow(bar?'up':'left',0,{left:'0',top:'0'});state.more=arrow(bar?'down':'right',1,bar?{left:'0',bottom:'0'}:{right:'0',top:'0'});
+   state.thumb=box(node,{[bar?'left':'top']:'0',[bar?'width':'height']:'16px'});state.thumb.className='nd-sb-thumb';state.thumb.dataset.nativeScrollThumb='true';
    const message=bar?0x115:0x114,fire=(code,pos=0)=>{if(windows.has(hwnd)&&!w.destroying)send(hwnd,message,((pos&65535)<<16)|(code&65535),0);};
    // An arrow repeats while held (after 400 ms, every 50 ms); every action ends with SB_ENDSCROLL.
    for(const b of [state.less,state.more]){b.style.touchAction='none';const code=Number(b.dataset.nativeScrollCode);gesture(b,e=>{if(state.disabled)return;e.preventDefault();fire(code);let timer=view.setTimeout(function repeat(){fire(code);timer=view.setTimeout(repeat,50);},400);return{end:()=>{view.clearTimeout(timer);fire(8);}};});}
@@ -156,6 +221,27 @@ export function createBrowserApplicationWindowPlatform(memory,{container,foregro
     return{move:m=>{const g=geometry(state,bar,hwnd),at=Math.min(g.room,Math.max(0,from+Math.round(((bar?m.clientY:m.clientX)-start)*s)));pos=g.room?state.min+Math.round(at*(g.range-state.page)/g.room):state.min;fire(5,pos);},end:()=>{fire(4,pos);fire(8);}};});
    return state;
   });
+ }
+ function presentFamilyTree(hwnd,tree){
+  const w=windows.get(hwnd),[x,y]=w.bars,overflow=!x.disabled||!y.disabled;
+  if(w.fit===undefined||!overflow)w.fit=overflow;
+  w.treeView=familyTreeViewport(tree,w.canvas.width,w.canvas.height,x.pos,y.pos,w.fit);
+  paintBrowserFamilyTree(w.canvas,tree,w.treeView,handle=>surface.bitmapRgba(handle));
+  presenter?.invalidate(w.canvas);
+  if(w.generations!==tree.generations){
+   w.generations=tree.generations;
+   w.treeLabels=tree.cards.map(({x,y,fields,depth})=>({x,y,fields,depth}));
+   w.generationLabel.textContent=tree.generations+' Generations';
+   w.client.setAttribute('role','img');
+   w.client.setAttribute('aria-label',tree.cards.map(n=>n.fields.join(', ')).join('. '));
+  }
+  const mode=[overflow,w.fit,x.disabled,y.disabled].join();
+  if(w.treeMode===mode)return;
+  w.treeMode=mode;
+  w.fitButton.style.display=overflow?'':'none';
+  w.fitButton.textContent=w.fit?'Actual Size':'Fit Tree';
+  for(const bar of w.bars)bar.node.style.display=w.fit||bar.disabled?'none':'';
+  w.client.style.cursor=w.fit?'zoom-in':overflow?'grab':'default';
  }
  // Thumb length and travel: the track between the two 16-pixel arrows, the thumb at least 8 pixels long.
  function geometry(state,bar,hwnd){const c={};windowPlatform.hostServices.getClientRect(hwnd,c);const track=Math.max(0,(bar?c.bottom:c.right)-32),range=state.max-state.min+1,length=range>state.page&&state.page>0?Math.max(8,Math.trunc(track*state.page/range)):track,room=Math.max(0,track-length);return{track,range,length,room};}
@@ -180,7 +266,7 @@ export function createBrowserApplicationWindowPlatform(memory,{container,foregro
   const w=windows.get(hwnd);if(!w?.tree||!w.canvas||!nil(scroll)||!nil(region)||!nil(update)||flags!==2||!Number.isInteger(dx)||!Number.isInteger(dy))fail('Family Tree ScrollWindowEx with a clip rectangle and SW_INVALIDATE');
   const b=memory.bytes(clip,0,16),d=new DataView(b.buffer,b.byteOffset,16),left=Math.max(0,d.getInt32(0,true)),top=Math.max(0,d.getInt32(4,true)),right=Math.min(w.canvas.width,d.getInt32(8,true)),bottom=Math.min(w.canvas.height,d.getInt32(12,true));
   const width=right-left-Math.abs(dx),height=bottom-top-Math.abs(dy);
-  if(width>0&&height>0){
+  if(!w.treeView&&width>0&&height>0){
    const x=left+Math.max(0,-dx),y=top+Math.max(0,-dy),context=w.canvas.getContext('2d');
    const image=context.getImageData(x,y,width,height);
    context.putImageData(image,x+dx,y+dy);presenter?.invalidate(w.canvas);
@@ -244,5 +330,5 @@ export function createBrowserApplicationWindowPlatform(memory,{container,foregro
  return{setDesktopBounds,setWideRoom(hwnd,active){
   const {insets}=windows.get(hwnd);
   windowPlatform.setDesktopBounds(hwnd,active?{left:0,top:0,right:WIDE_ROOM_WIDTH+insets.left+insets.right,bottom:WIDE_ROOM_HEIGHT+insets.top+insets.bottom}:null);
- },caseMenuButton:hwnd=>windows.get(hwnd)?.caseMenuButton,hostServices:{beginPaint,endPaint,getSystemMetrics,registerClassA,unregisterClassA,createWindowExA,destroyWindow,defWindowProcA,setWindowLongA,setWindowTextA,systemParametersInfoA,setScrollInfo,setScrollPos,scrollWindowEx,setForegroundWindow,getForegroundWindow,isWindow:hwnd=>windows.has(hwnd)},sendMessage:send,windowElement:hwnd=>windows.get(hwnd)?.element??null,clientElement:hwnd=>windows.get(hwnd)?.client??null,canvas:hwnd=>windows.get(hwnd)?.canvas??null,diagnostics:()=>({classes:[...classes.values()].reduce((n,v)=>n+v.size,0),windows:windows.size})};
+ },caseMenuButton:hwnd=>windows.get(hwnd)?.caseMenuButton,hostServices:{presentFamilyTree,beginPaint,endPaint,getSystemMetrics,registerClassA,unregisterClassA,createWindowExA,destroyWindow,defWindowProcA,setWindowLongA,setWindowTextA,systemParametersInfoA,setScrollInfo,setScrollPos,scrollWindowEx,setForegroundWindow,getForegroundWindow,isWindow:hwnd=>windows.has(hwnd)},sendMessage:send,windowElement:hwnd=>windows.get(hwnd)?.element??null,clientElement:hwnd=>windows.get(hwnd)?.client??null,canvas:hwnd=>windows.get(hwnd)?.canvas??null,diagnostics:()=>({classes:[...classes.values()].reduce((n,v)=>n+v.size,0),windows:windows.size})};
 }

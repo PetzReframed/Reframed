@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "Image Maker now shows searchable human-readable animation clip names across Petz (all 493 Cat and 445 Dog clips), Oddballz (all 340 creature clips), Babyz (all 422 Baby clips), and bundled 3D Toyz across all three games."
+    }
+  ]
+}

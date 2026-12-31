@@ -9,6 +9,7 @@ import {createNativeLnzObjectConstruction} from './native-lnz-object-constructio
 import {createNativeLnzDestruction} from './native-lnz-destruction.js';
 import {createNativeGenomeStartup} from './native-genome-startup.js';
 import {createNativePetzInfoOwnedDestruction} from './native-petz-info-owned-destruction.js';
+import {clearNativePregnancySires,detachNativeUnbornSire} from './native-unborn-sire.js';
 import {nativeAreaAllowsYoungPets} from './native-young-pet-rooms.js';
 
 // PetSprite 4d1270..4d138d; 4d1390..4d1588; 57eb30..57eb69.
@@ -223,11 +224,13 @@ export function createNativePetLifecycle(actor, world) {
   // Shared PetzInfo retires those owners; trace records keep the native writes.
   function retirePregnancyOwners() {
     const info = data();
+    clearNativePregnancySires(info);
     if (!nativeRuntimeMemoryFor(info)) return;
     const free = value => { if (typeof world.freeNativePetConstruction !== "function") fail("freeNativePetConstruction"); world.freeNativePetConstruction(value); }, lnz = createNativeLnzObjectConstruction(world);
     for (let offset = 0x5bba0; offset < 0x5bbb0; offset += 4) {
       const key = `field${offset.toString(16)}`, value = info[key];
       if (value === null || value === 0) continue;
+      detachNativeUnbornSire(value);
       createNativeLnzDestruction(world).destroyAggregate(value instanceof Uint8Array ? lnz.view(value) : value);
       free(value); info[key] = null;
     }
@@ -266,13 +269,15 @@ export function createNativePetLifecycle(actor, world) {
       return;
     }
     if (childSlot(0) === null || integer(state().field4bd0, "lifecycle phase") === 2) return;
-    // Port addition: a parent taken out in an indoor home room stays there and its young come out beside it. Anywhere
-    // else the game goes to the Nursery, as 4d1334..4d1374 do for every room.
-    if (!nurseryIsCurrent() && !nativeAreaAllowsYoungPets(manager().field4.fieldc, world)) {
+    call("restorePetLifecycleChildren");
+    // Port addition: a parent taken out in an indoor home room stays there and its young come out beside it. When the
+    // young have grown up to leave the parent's file (4d1590 detached them and put the parent away), no family remains
+    // to move, so the player stays in the current room. Anywhere else a remaining family goes to the Nursery, as
+    // 4d1334..4d1374 do for every room.
+    if (childSlot(0) !== null && !(Number(state().flag1c8) & 255) && !nurseryIsCurrent() && !nativeAreaAllowsYoungPets(manager().field4.fieldc, world)) {
       shell().flag19 = 0;
       requestNursery();
     }
-    call("restorePetLifecycleChildren");
     state().field4bd0 = -1;
   }
 

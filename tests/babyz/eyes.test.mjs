@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {drawEye} from "../../web/babyz/ball-model-drawing.mjs";
-import {createEyes, drawnEyes} from "../../web/babyz/eyes.mjs";
+import {createEyelids, createEyes, drawnEyes} from "../../web/babyz/eyes.mjs";
 import {eyelidHeightRows} from "../../web/shared/eyelids.js";
 
 // Draws that keep a blink three updates long and the next one 129 updates away.
@@ -73,6 +73,26 @@ test("a script aims one lid at a time, and no other fudger moves them", () => {
   eyes.aim(4, 100);
   steps(eyes, 12);
   assert.deepEqual(eyes.lids, {leftClosure: 33, rightClosure: 60, leftSlant: -28, rightSlant: 5});
+});
+
+test("closing the eyes leaves both scripted slants moving independently, even for immediate closure", () => {
+  for (const now of [false, true]) {
+    const eyes = createEyelids(), moving = createEyelids();
+    for (const pair of [eyes, moving]) {
+      pair.aim(17, 5);
+      pair.aim(18, -28);
+      pair.step();
+    }
+    eyes.ask("closed", 0, now);
+    for (let i = 0; i < 16; i++) {
+      assert.equal(eyes.lids.leftSlant, moving.lids.leftSlant);
+      assert.equal(eyes.lids.rightSlant, moving.lids.rightSlant);
+      if (now) assert.equal(eyes.lids.leftClosure, 100);
+      eyes.step();
+      moving.step();
+    }
+    assert.deepEqual(eyes.lids, {leftClosure: 100, rightClosure: 100, leftSlant: -28, rightSlant: 5});
+  }
 });
 
 test("each blink is heard as it shuts and opens the lids, and keeps the count it is given back", () => {
@@ -188,6 +208,12 @@ test("an eye's pixels are the ones the original draws", () => {
   }
 });
 
+test("an iris saved without an outline draws with just the fill color", () => {
+  const {width, data} = drawEye(9, {x: 0, y: 0, radius: 4, color: "#123456"}, []);
+  const center = (9 * width + 9) * 4;
+  assert.deepEqual([...data.subarray(center, center + 4)], [18, 52, 86, 255]);
+});
+
 test("closed lids cover the whole eye, and an eye that faces the player has no lid at its side", () => {
   const eye = {half: 10, left: true, up: [0, 255, 0], across: [255, 0, 0], iris: [0, 0]};
   const circle = eyelidHeightRows(20, 20, 0).map(({start, end}, row) => [start - 10, row - 10, end - start]);
@@ -197,4 +223,15 @@ test("closed lids cover the whole eye, and an eye that faces the player has no l
   }
   assert.notDeepEqual(drawnEyes({...eye, turn: 60}, both(32, 15)).lids.side, []);
   assert.notDeepEqual(drawnEyes({...eye, left: false, turn: -60}, both(32, 15)).lids.side, []);
+});
+
+test("listening for a word can bring a blink forward without closing the lids between updates", () => {
+  const heard = [];
+  const eyes = createEyes(RARE, (blink, countdown) => { heard.push(blink); return countdown; });
+  steps(eyes, 6);
+  eyes.ask("wide");
+  eyes.blink();
+  assert.deepEqual(heard, ["closed", "opened"]);
+  eyes.step();
+  assert.deepEqual(heard, ["closed", "opened", "closed"]);
 });

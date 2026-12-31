@@ -54,7 +54,7 @@ Door, and repeats a fold the Case refused because one came to the Door.
 
 ## Door selection and opening
 
-`native-door-selection.js` implements `4b79f0..4b7bf7`: two live Case-reference checks, case-insensitive Adoption Center exclusion, recursive available-Door enumeration, shared-RNG selection and borrowed target return. Early and exception cleanup clear vector storage only after a successful free; final normal cleanup preserves the original stored word. Native predicate-destructor failures execute base-reference cleanup before vector cleanup. Seven focused tests and complete-body/exception-table evidence cover these rules. The original test male cat Plan26 fixture exercises the selector and utility-point movement without semantic overrides.
+`native-door-selection.js` implements `4b79f0..4b7bf7`: two live Case-reference checks, case-insensitive Adoption Center exclusion when the Case is folded, recursive available-Door enumeration, shared-RNG selection and borrowed target return. In the Adoption Center, where the Toy Case is also present as a port addition, `NATIVE_ADMISSION_PRELUDE_PREDICATE` (`native-world-admission-prelude.js`) excludes the Toy Case's child Door (`Sprite_Case.field3dc4`), and the Case's Door and pet-slot buttons ignore clicks (`native-door-update.js`, `native-case-phases.js`). Shelter preview pets, walk-in strays and Rehome visiting pets therefore use only the Adoption Center's building Door (`Sprite_Adpt.field3d1c`) and can never enter or be dropped into the Toy Case. Early and exception cleanup clear vector storage only after a successful free; final normal cleanup preserves the original stored word. Native predicate-destructor failures execute base-reference cleanup before vector cleanup. Seven focused tests and complete-body/exception-table evidence cover these rules. The original test male cat Plan26 fixture exercises the selector and utility-point movement without semantic overrides.
 
 Door opening (`4e7ce0..4e7e07`) preserves the film captured before state publication, reloads each later film after selecting its group name, captures the sound table before randomness, and reads each parent pointer once. Six focused tests include callback mutations and native failure cleanup. Full-body and original film-name pins pass; the combined opening, selection and existing entrance/exit-state suite passes40 tests.
 
@@ -133,7 +133,6 @@ Case interaction.
 - [Custom Case colors obscure pet icons](bugs/port/custom-case-colors-obscure-pet-icons.md)
 - [Pet paging arrows stay blue on a custom Case background](bugs/port/case-paging-arrow-colors.md)
 - [Case buttons overlap the custom skin frame](bugs/port/case-buttons-overlap-custom-skin-frame.md)
-
 - [The Case takes a Hermit Crab it cannot show, and the game crashes](bugs/original/case-takes-a-hermit-crab-and-crashes.md) (original game): The Case accepts a Hermit Crab it cannot show, and pressing its row crashes the game.
 - [Carrying Case destruction loses downloaded thumbnails](bugs/original/case-destruction-loses-its-thumbnails.md) (original game): The Case's destructor frees the thumbnail array but not the thumbnails.
 - [A pet in front of the suitcase stops the slider drag](bugs/original/pet-in-front-of-the-case-stops-the-slider-drag.md) (original game): A pet in front of the Case claims the click and ends a slider drag.

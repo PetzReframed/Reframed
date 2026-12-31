@@ -22,7 +22,7 @@ import {createNativeWildWestAreaConstruction,NATIVE_WILD_WEST_MODULE_SHA256} fro
 import {createNativeWildWestRoomContents,NATIVE_WILD_WEST_FOUND_TOYS,NATIVE_WILD_WEST_ENTRY_TOYS} from '../../web/petz/native-wild-west-room-contents.js';
 import {nativeCircusAreaTables,NATIVE_CIRCUS_MODULE_SHA256} from '../../web/petz/native-circus-area-construction.js';
 import {createNativeCircusHost,NATIVE_CIRCUS_HOST_ARGUMENTS,NATIVE_CIRCUS_HOST_GIFTS} from '../../web/petz/native-circus-host.js';
-// Cheat Options > Rooms > Room items (browser-cheat-room-items.js): each room's list comes from that room's own tables,
+// Scene > Room Items (browser-cheat-room-items.js): each room's list comes from that room's own tables,
 // a request is routed by the room it was made for and refused with a reason code, an item is brought through the
 // room's own steps, and a Bring first takes away the earlier toy of the same entry branch (the rooms' functions the
 // cheat calls are exercised here where a fixture is small; the real rooms are checked in the browser by

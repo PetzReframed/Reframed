@@ -48,7 +48,7 @@ matches no file, and LoadBackground's catch (`4a8a45`) loads bitmap 508 and stor
   (`0x1b5a`) in `+3f4`. Every Area table of Petz 5.exe answers `+fc` false (`4b2670`), and DownloadArea, the base of
   the room modules, has a LoadBackground of its own (`4ada30`), so no room of Petz 5 shows a wallpaper.
 - Dialog 128 keeps the group (group `0x52f`, scroll bar `0x3fc`, name `0x3fe`, preview `0x405`), but WM_INITDIALOG
-  searches for `logo.bmp` only and hides the group ([the quirk](../original-game/quirks.md#the-wallpaper-chooser-is-hidden-but-still-runs)).
+  searches for `logo.bmp` only and hides the group ([the quirk](../original-game/quirks-world-and-interface.md#the-wallpaper-chooser-is-hidden-but-still-runs)).
   OK (`40b9d0..40baf4`) still copies the row into Shell `+3f4`, checks a changed row other than "Logo" for an 8-bit,
   one-plane bitmap (message `0x1b`, string 5626, which puts the opening row back), runs SaveGlobals and then calls the
   current Area's `+fc` and `+9c`. The steps are on the [General Options page](../interface/options-windows.md#the-port-of-the-dialog).
@@ -125,6 +125,10 @@ room that can now be as large as the page. Logo stays the last row of the list, 
 and Logo stays the wallpaper shown for a missing or unreadable file (the catch below) and the row General Options
 chooses for a name it does not know.
 
+The [File Manager](../../interface/local-files.md) can hide wallpapers from both passes of the General Options list.
+Disabling the selected wallpaper temporarily shows Logo and preserves the saved name across restarts.
+The Playpen updates immediately. The editor's Test Pen keeps its own background.
+
 Two port choices make Petz 5's routine fit Petz 4's chooser:
 
 - **The stored name has no ".bmp" (port design).** Petz 5's format adds ".bmp" to `+3f4`, while Petz 5's OK step,
@@ -151,7 +155,7 @@ group as Petz 4 shows it:
 - **The scroll bar.** In place of hiding the group, the scroll bar gets Petz 4's `SetScrollInfo(SIF_RANGE | SIF_POS)`:
   the range 0 to 60 and the chosen row. Its WM_HSCROLL is Petz 5's own helper `409fd0` with a page of 4, so Page Up
   and Page Down move five rows, as in both originals
-  ([the quirk](../original-game/quirks.md#the-hidden-wallpaper-scroll-bar-pages-one-row-too-far)).
+  ([the quirk](../original-game/quirks-world-and-interface.md#the-hidden-wallpaper-scroll-bar-pages-one-row-too-far)).
 - **The preview** (`40a910`) draws the row's file at its own size, centred and cropped (stretch 0, Petz 4's
   `40c140`), where Petz 5 stretches bitmap 244. The name under it is the row's name without its ending, in lower case
   with a capital first letter, as both originals write it.
@@ -168,7 +172,8 @@ group as Petz 4 shows it:
 [browser-general-options-extension.js](../../../web/petz/browser-general-options-extension.js) uses Petz 4's dimensions for the
 wallpaper group (92 by 114 dialog units), its preview (76 by 60) and its scroll bar (76 by 17).
 The scroll bar is named by the group's title for assistive
-technology and tells the wallpaper's name as its value. On a phone the preview is not shown
+technology, tells the wallpaper's name as its value, and takes the mouse wheel anywhere inside the Playpen Wallpaper
+group (the group box, preview, scroll bar and name). On a phone the preview is not shown
 ([browser-mobile-layout.js](../../../web/shared/browser-mobile-layout.js)), because it is painted on the dialog's
 client canvas at its template place, which the phone layout does not show. The group keeps its scroll bar and the
 wallpaper's name there.
@@ -195,6 +200,11 @@ testing and timing were read there and have not been measured on Windows):
   `SB_ENDSCROLL` (8).
 - A bar with `WS_TABSTOP` takes the keyboard: the arrow keys send lines, Page Up and Page Down pages, Home `SB_TOP` (6)
   and End `SB_BOTTOM` (7).
+- Turning the mouse wheel over the bar (or over companion elements bound with `bindWheel`) sends one line per whole
+  120-unit notch (`SB_LINELEFT`/`SB_LINEUP` away from the user, `SB_LINERIGHT`/`SB_LINEDOWN` toward the user), with
+  partial deltas accumulated as for trackbars ([browser-trackbar-wheel.js](../../../web/shared/browser-trackbar-wheel.js)).
+  A horizontal bar accepts horizontal wheel deltas too, taking the larger axis. Ctrl+wheel, a disabled bar and an active
+  pointer drag ignore the wheel.
 - The dialog moves the thumb with `SetScrollInfo`, which accepts `SIF_RANGE`, `SIF_PAGE` and `SIF_POS` and keeps the
   position inside the range, as Windows does. `EnableWindow` greys the arrows and removes the thumb.
 
@@ -389,8 +399,10 @@ follows the menu bar as the switch left it. The page tells the app (`/__desktop/
 - `tests/petz/native-shell-startup.test.mjs` checks the Plain wallpaper of a game with nothing stored.
 - `tests/petz/browser-world-checkpoint.test.mjs` saves a registered Playpen with the world checkpoint.
 - `tests/shared/browser-classic-scroll-bar.test.mjs` checks the scroll bar's geometry, values and parts, the codes its
-  arrows, track, thumb and keys send, the repeat delays and the disabled bar, on a layout double.
+  arrows, track, thumb, keys and mouse wheel send (including partial-notch accumulation, horizontal deltas and bound
+  companion targets), the repeat delays and the disabled bar, on a layout double.
 - `tests/petz/native-general-options.test.mjs` covers the rows, the range, the preview, applying a scroll, Cancel, OK
-  and the 8-bit boundary. `tests/petz/browser-general-options-extension.test.mjs` covers the third column, and
+  and the 8-bit boundary. `tests/petz/browser-general-options-extension.test.mjs` covers the third column and the
+  Playpen Wallpaper group's mouse wheel targets, and
   `tests/petz/native-oberon-pick-area.test.mjs` the Go To row, its state and its command.
 - The production page is checked by [the Playpen checks](../testing/rooms-playpen.md).

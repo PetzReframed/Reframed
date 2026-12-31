@@ -1,0 +1,9 @@
+Sounds root path=Art\Sprites\Toyz\Pres_W1\Sounds
+bubl_smallpop1.wav
+bubl_smallpop2.wav
+bubl_smallpop3.wav
+bubl_smallpop4.wav
+bubl_bigpop1.wav
+bubl_bigpop2.wav
+bubl_float1.wav
+bubl_float2.wav

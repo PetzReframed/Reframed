@@ -1,0 +1,4 @@
+Sounds root path=Art\Sprites\Toyz\Record_Player_X1\Sounds
+scratchyrecord01.wav
+scratchyrecord02.wav
+

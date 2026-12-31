@@ -10,7 +10,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.native_application_context import native,application_worker
-from tests.petz.check_browser_native_options import start,menu,unlock_supported_toys
+from tests.petz.check_browser_native_options import start,open_toy_case,unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA,SNAPSHOT,travel
 from tests.petz.check_browser_native_garden import CASE_ROW,centre
 from tests.petz.prepare_native_catnip_candidate import served
@@ -54,12 +54,12 @@ def run(browser,origin,runtime):
     page.mouse.up();wait(5);row=native(page,CASE_ROW,filename)
    assert row,{'case':native(page,NAV,filename)}
    move(row['x'],row['y']);page.mouse.down();wait(3);assert toy(filename)['held'];drop(x,y);wait(25)
-  menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
+  panel=open_toy_case(page)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   unlock_supported_toys(panel)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
-  current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)
+  current=native(page,AREA);travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room');wait(25)
   assert state()['roster']==0
   acquire('Catnip Plant.toy',650,430)
   before=toy();assert [before['portions'],before['amount'],before['growthFrame'],before['selfRefill'],before['bite']]==[5,100,0,1,10],before
@@ -68,7 +68,7 @@ def run(browser,origin,runtime):
   page.screenshot(path=str(ROOT/f'local/catnip-plant-{runtime}-use.png'))
   page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=600);wait(20)
   if native(page,AREA)!='Family Room':
-   current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)
+   current=native(page,AREA);travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room');wait(25)
   restored=toy();assert restored['id']==before['id']and restored['module']==before['module']and not restored['held'],restored
   assert [restored['portions'],restored['selfRefill'],restored['bite']]==[5,1,10],restored
   assert all(abs(a-b)<5 for a,b in zip(restored['rect'],before['rect'])),{'before':before,'restored':restored}

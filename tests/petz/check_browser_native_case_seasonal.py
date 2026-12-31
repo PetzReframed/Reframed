@@ -21,7 +21,7 @@ from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.native_application_context import native,application_worker
 from tests.petz.check_browser_native_snow_decoration import close_observed
-from tests.petz.check_browser_native_options import start,menu,unlock_supported_toys
+from tests.petz.check_browser_native_options import start,open_toy_case,unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA,BUTTON,SNAPSHOT,travel
 from tests.petz.check_browser_native_cleanup import CASE
 from tests.petz.check_browser_native_garden import CASE_ROW,centre
@@ -52,7 +52,7 @@ def run(browser,origin,runtime):
    rows=[r for r in easter()['toys']if r['kind']=='easterbasket'and r['inArea']];assert len(rows)==1,easter();return rows[0]
   def family():
    wait(25);current=native(page,AREA)
-   if current!='Family Room':travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room')
+   if current!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
    wait(25);assert native(page,AREA)=='Family Room'
   def open_case():
    if native(page,CASE)['size']!=1: #Case button 5 opens the inventory
@@ -88,7 +88,7 @@ def run(browser,origin,runtime):
   def gone(stage,check):
    assert check(),{stage:xmas(),'easter':easter()};assert native(page,CASE)['rows']==rows,{stage:'Case row added','rows':native(page,CASE)['rows']}
    print(json.dumps({'stage':stage,'runtime':runtime}),flush=True)
-  menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
+  panel=open_toy_case(page)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   unlock_supported_toys(panel)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")

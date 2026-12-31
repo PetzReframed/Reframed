@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Blue Plaid Sweater.clo",
+  "origin": "installation",
+  "size": 173268,
+  "sha256": "3808d33dc6c5080b925ca1e2788e9da8c89908bb548b97f16774a1fcf6e4759b",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 86016,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 118784,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 122880,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 82056
+    },
+    "sha256": {
+      "pe/headers.bin": "cae3431e4bcaba41a2dbc05ff08ca9cfb10da2d57622bc76c1608ca6d578df21",
+      "pe/.text.bin": "e0d61acefb7d29c63983ee80ead92911209cb8d27b0b5d9bc5199c15989c9248",
+      "pe/.rdata.bin": "373c1b813f08635f74c3758d6a751747ed3adb2dd170811c5f7370b963fe9c08",
+      "pe/.data.bin": "f0a4a795d56d357687e1912ec518461f64f97045031e2310f2f9139acb41c850",
+      "pe/.reloc.bin": "8372278bdc59223a106f1ba9e4028a0b0a8f2577e750b764d876299bab73a6ba",
+      "pe/debug.bin": "39c38eb87662ee1b8e0ab506dcba5c38f1a42b7f6d043d26f713997892d73986"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Amoeba Onesie/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Amoeba Onesie/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_SWEATERPLAIDB", "language": 1033, "codepage": 0, "rva": 33712, "size": 1018, "sha256": "d4cd646f4b85281d3142960243ad4331bc673644b9249edd15d04ed74260c26d", "kind": "lnz", "file": "lnz/CLOT_SWEATERPLAIDB.clz"},
+    {"type": "FLH", "name": "CLOT_SWEATERPLAIDB", "language": 1033, "codepage": 0, "rva": 34736, "size": 452, "sha256": "4a1d96cb70dd45808395b2c79b7af8773f5f7ed184c4040f50c418b2173b37b6", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATERPLAIDB.flh", "note": {"label": "Blue Plaid Sweater"}},
+    {"type": "FLH", "name": "CLOT_SWEATERPLAIDB_AWAY", "language": 1033, "codepage": 0, "rva": 35192, "size": 52, "sha256": "dacd4aafee996305561aafebbcb56629b16ed2b77d17b5449a210c191842c3ea", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATERPLAIDB_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_SWEATERPLAIDB", "language": 1033, "codepage": 0, "rva": 35248, "size": 71768, "sha256": "92d977258b58c620457884474b22ebd227d05905c9f936fa8cc463b748a860bd", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATERPLAIDB.jxl", "note": {"frames": "filmstrips/CLOT_SWEATERPLAIDB.flh", "palette": "game", "label": "Blue Plaid Sweater"}, "picture": {"sha256": "e6829ab42cca6629378afafa65dc5a70e0ea0a7904c1bfff06738ebc65302747", "size": 75706, "width": 108, "height": 691, "bits": 8, "head": "424dba2701000000000036040000280000006c000000b302000001000800000000008423010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "FLM", "name": "CLOT_SWEATERPLAIDB_AWAY", "language": 1033, "codepage": 0, "rva": 107016, "size": 7448, "sha256": "8afaa6ede7d6b2a8f7811c43d9ba0dafcab271983544743bf8816f05f79abe6b", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATERPLAIDB_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_SWEATERPLAIDB_AWAY.flh", "palette": "game"}, "picture": {"sha256": "b17285cda75ee4a345eb523fefcef2a918a16f335a06db832bfdd40fd1b5ff38", "size": 8526, "width": 76, "height": 98, "bits": 8, "head": "424d4e2100000000000036040000280000004c000000620000000100080000000000181d000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERPLAIDB", "language": 1033, "codepage": 0, "rva": 114464, "size": 57, "sha256": "acfb098d03596e460c583ec4b4e7da116cbdb86ff16e470f0e5d7afe020c2249", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERPLAIDB.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERPLAIDB", "language": 1033, "codepage": 0, "rva": 114528, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERPLAIDB.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 114600, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 114680, "size": 140, "sha256": "4775b9c2bb00d3300b31b1891e6d6b874979d5a7b398b7708f2737047b62afb6", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33632, "size": 76, "sha256": "ca5c3780a5f64a24564b948b886da6174592f3a730ddc29fe7e8b910d931bedf", "kind": "load info", "file": "load info.json"}
+  ]
+}

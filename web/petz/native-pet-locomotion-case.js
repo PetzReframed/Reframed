@@ -13,7 +13,7 @@ import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js
 import {isNativeCaseTable} from './native-case-construction.js';
 import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
-import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
+import {nativeRuntimeMemoryFor,nativeRuntimePointerSlots} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativePetStartupWorldReferences,castNativeStartupArea} from './native-pet-startup-world-references.js';
 import {createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from './native-reference-link.js';
@@ -34,6 +34,13 @@ export function translateNativePoint490880(point,angle,distance,readOutside){
  const read=(values,address)=>index>=-128&&index<=128?values[index+128]:readOutside(address,index);
  const x=Math.trunc(Math.imul(read(sine,0x669070),distance)/256);point.field0=(point.field0-x)|0;
  const y=Math.trunc(Math.imul(read(cosine,0x669474),distance)/256);point.field4=(point.field4+y)|0;
+}
+const orderServicesByWorld=new WeakMap();
+function orderServicesFor(world){
+ if(!world||(typeof world!=='object'&&typeof world!=='function'))return{output:createNativeWorldFrameOutput(world),query:createNativeSceneCandidateQuery(world)};
+ let services=orderServicesByWorld.get(world);
+ if(services===undefined){services={output:createNativeWorldFrameOutput(world),query:createNativeSceneCandidateQuery(world)};orderServicesByWorld.set(world,services);}
+ return services;
 }
 export function createNativePetLocomotionCase(world){
  const fail=n=>{throw new Error(`Native pet locomotion case requires ${n}.`);};
@@ -67,7 +74,7 @@ export function createNativePetLocomotionCase(world){
   const heap=nativeRuntimeMemoryFor(actor);if(!heap)fail('shared actor for order query');
   const raw=heap.registerStackStorage(new Uint8Array(28)),views=createNativeHeapRecordViews(heap,raw);
   for(const o of[0,12,16,20])views.pointers.add(o);
-  const vector=views.record(0,12),predicate=views.record(12,16),output=createNativeWorldFrameOutput(world);
+  const vector=views.record(0,12),predicate=views.record(12,16),services=orderServicesFor(world),output=services.output;
   vector.field0=null;vector.field4=0;vector.field8=0;
   let stage=-1;
   const retire=()=>{if(!nil(vector.field0))call('freeNativePetConstruction',vector.field0);};
@@ -79,11 +86,15 @@ export function createNativePetLocomotionCase(world){
    if(!low(mode)){const first=state(actor).field3b94,table=state(target).field0,other=known(table)||isNativeCaseTable(table)?target:call('castNativeLocomotionOrderTarget',target,0,0x63bf78,0x63bfb0,1);accepted=first<state(other).field3b94;}
    else{
     output.constructPredicate(predicate);stage=1;
-    const adapter=new Proxy(world,{get(o,k){if(k==='invokeNativeSceneCandidatePredicate')return output.invokePredicate;const v=Reflect.get(o,k,o);return typeof v==='function'?v.bind(o):v;}});
-    createNativeSceneCandidateQuery(adapter).query(world.global66a820,vector,predicate,2);
+    services.query.query(world.global66a820,vector,predicate,2,null,false,output.invokePredicate);
     stage=0;output.destroyPredicate(predicate);
-    const count=vector.field4,pointers=heap.pointerWords(vector.field0);
-    for(let i=0;i<count;i++)if(pointers[i]===actor){for(++i;i<count;i++)if(pointers[i]===target){accepted=true;break;}if(accepted)break;}
+    const count=vector.field4,storage=vector.field0,slots=nativeRuntimePointerSlots(storage);
+    if(slots!==null&&count<=slots.count){
+     for(let i=0;i<count;i++)if(slots.read(i*4)===actor){for(++i;i<count;i++)if(slots.read(i*4)===target){accepted=true;break;}if(accepted)break;}
+    }else{
+     const pointers=heap.pointerWords(storage);
+     for(let i=0;i<count;i++)if(pointers[i]===actor){for(++i;i<count;i++)if(pointers[i]===target){accepted=true;break;}if(accepted)break;}
+    }
    }
    stage=-1;retire();heap.releaseStackStorage(raw);return Number(accepted);
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(stage===1)output.destroyPredicate(predicate);if(stage>=0)retire();heap.releaseStackStorage(raw);}throw error;}

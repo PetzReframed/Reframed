@@ -14,8 +14,9 @@ from server.petz.scp import Action, Instruction, Script
 from tests.babyz.test_care_fields import authored_save
 from tools.babyz import care_fields
 from tools.babyz.care_fields import fed_copy, read_care_fields
-from tools.babyz.entry_animation import CRIB_GROUPS, CRIB_LIFTS, SLEEP_CUES, chair_frames
-from tools.babyz.nursery_crib import crib_attribute, energy_output
+from tools.babyz.entry_animation import CRIB_GROUPS, CRIB_LIFTS, SLEEP_CUES, SNORE_ACTIONS, chair_frames, vocal_actions
+from tools.babyz.nursery_browser import saved_baby_identity
+from tools.babyz.nursery_crib import crib_attribute, crib_toy_attribute, energy_output
 
 LAYERED_CHANCE = (("startBlockChance1", (50,)), ("playLayeredAction3", (109, 1, 0)), ("endBlock0", ()),
                   ("startBlockElse0", ()), ("playLayeredAction3", (110, 1, 0)), ("endBlock0", ()))
@@ -55,6 +56,18 @@ class CribGroupTests(unittest.TestCase):
         sources, master = crib_sources(missing=(598,))
         self.assertEqual(chair_frames(sources, master, CRIB_GROUPS, cues=SLEEP_CUES, layered=True), [])
 
+    def test_the_two_breaths_keep_both_sound_scripts_without_adding_sleep_frames(self):
+        sources, master = crib_sources()
+        for i, slots in enumerate(((323, 324, 325), (326, 327, 328), (329, 330, 331), (332, 333, 334))):
+            master.scripts[100 + i] = script(100 + i, ("soundPlay3", slots))
+        master.actions[616] = Action(616, 0, 0, (), (100, 101))
+        self.assertEqual(vocal_actions(sources, SNORE_ACTIONS), {})
+        master.actions[617] = Action(617, 0, 0, (), (102, 103))
+        self.assertEqual(vocal_actions(sources, SNORE_ACTIONS), {
+            "616": [(0, ((0, (323, 324, 325)),)), (0, ((0, (326, 327, 328)),))],
+            "617": [(0, ((0, (329, 330, 331)),)), (0, ((0, (332, 333, 334)),))],
+        })
+
     def test_sleep_cue_9_marks_its_frame_and_a_layered_chance_plays_neither_layer(self):
         # Action 476 holds cue 9 after its first frame, and 571 a chance between two layered actions after cue 0.
         changed = {476: (("frame", (7139,)), ("cueCode1", (9,)), ("sequence2", (7140, 7141))),
@@ -85,6 +98,10 @@ class CribPageTests(unittest.TestCase):
         live = '<script type="application/json" id="baby-live">{"groups":[["crib-sit-0",5691,{}]]}</script>'
         self.assertEqual(crib_attribute(live), crib_attribute('<g id="crib-sit-0" data-states="24,24">'))
 
+    def test_toy_drop_area_follows_the_front_without_using_the_baby_ledges(self):
+        frame = {"left": 100, "top": 190, "width": 250, "height": 115}
+        self.assertEqual(crib_toy_attribute(frame), ' data-crib-drop="100,40,350,280"')
+
     def test_the_energy_line_starts_from_the_save_or_from_the_fresh_brain_value(self):
         self.assertEqual(energy_output(), '<output id="baby-energy" aria-live="polite" data-energy="50" '
                                           'data-brain3="0">Energy: 50</output>')
@@ -99,7 +116,8 @@ class CribPageTests(unittest.TestCase):
             with self.subTest(energy=energy), self.assertRaises(AssetError):
                 fed_copy(save, energy=energy)
         with TemporaryDirectory() as folder:
-            source, copy = Path(folder) / "source.baby", Path(folder) / "copy.baby"
+            source = Path(folder) / f"{saved_baby_identity(save)[0]}.baby"
+            copy = source.with_name("copy-" + source.name)
             source.write_bytes(save)
             with patch("sys.argv", ["care_fields", str(source), str(copy), "--energy", "20"]):
                 care_fields.main()

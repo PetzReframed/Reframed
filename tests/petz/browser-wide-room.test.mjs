@@ -684,7 +684,8 @@ for(const key of ['p4-beachn','p4-wildwestn'])test(`invalid ${key} lighting look
 
 for(const desktop of [false,true])test(`cropped room presentation reports the visible physical area in ${desktop?'desktop':'browser'} windows`,()=>{
  const menu={offsetHeight:22,style:{}},client={clientWidth:1020,clientHeight:718,parentElement:{querySelector:()=>menu},getBoundingClientRect:()=>({left:2,top:48})};
- const workspace={...roomWorkspace(),querySelector:()=>client,getBoundingClientRect:()=>({left:0,top:0})};
+ const files={style:{}};
+ const workspace={...roomWorkspace(),querySelector:selector=>selector.includes('local-files')?files:client,getBoundingClientRect:()=>({left:0,top:0})};
  let notices=0;
  const view={__REFRAMED_DESKTOP_PETZ__:desktop},page={ownerDocument:{defaultView:view},style:{}},viewport={style:{}};
  const owner=createBrowserWideRoom({page,viewport,workspace,setting:{enabled:false,subscribe(){}},refresh(){},onViewport:()=>notices++});
@@ -692,12 +693,17 @@ for(const desktop of [false,true])test(`cropped room presentation reports the vi
  arrange(800,522);
  assert.deepEqual(owner.viewport(),{left:110,top:0,right:910,bottom:500,wide:false});
  assert.equal(workspace.style.left,'-112px');assert.equal(workspace.style.top,'-26px');
+ assert.deepEqual(files.style,{left:'112px',top:'26px',right:'auto',bottom:'auto',width:'800px',height:'522px'});
  assert.equal(menu.style.marginLeft,'110px');assert.equal(menu.style.width,'800px');
  assert.equal(viewport.style.margin,desktop?'0':'0 0 0 0px','a full-height crop must not add page overflow');
  assert.equal(notices,1);arrange(800,522);assert.equal(notices,1);
  menu.offsetHeight=0;arrange(800,522);assert.equal(owner.viewport().bottom,522);assert.equal(notices,2);
  assert.equal(arrange(1400,900),null);assert.equal(owner.viewport(),null);assert.equal(notices,3);
- arrange(390,600);
+ const fit=arrange(390,600);
+ for(const [offset,size] of [['left','width'],['top','height']]){
+  assert.ok(Math.abs(parseFloat(files.style[offset])*fit.scale+parseFloat(workspace.style[offset]))<1e-6);
+  assert.ok(Math.abs(parseFloat(files.style[size])*fit.scale-fit[size])<1e-6);
+ }
  assert.notEqual(menu.style.transform,'none');
  assert.equal(menu.style.zIndex,'1','the scaled menu stacking context stays above the canvas so dropdowns receive taps');
 });
@@ -719,4 +725,127 @@ test('a wide room shown below one screen pixel per room pixel is smoothed instea
  assert.equal(reduced(0.9,1914,1014),'true','a page zoomed out to 90% would lose every tenth row and column');
  owner.frame({key:null,revision:2});assert.equal(owner.active(),false);
  assert.equal(workspace.dataset.wideRoomReduced,undefined,'leaving the wide room clears the flag');
+});
+
+test('transient server restart errors retry in-flight and load wide room without falling back to classic',async()=>{
+ const installs=[];let calls=0;
+ const view={fetch:async()=>{
+  calls++;
+  if(calls<=2)return{ok:false,status:503};
+  return{ok:true,blob:async()=>({})};
+ }};
+ const owner=createBrowserWideRoom({page:{ownerDocument:{defaultView:view}},workspace:roomWorkspace(),setting:{enabled:true,subscribe(){}},
+  refresh(){},decode:async()=>({width:1920,height:1080,rgba:[]}),install:(key,pixels,revision)=>{installs.push([key,Boolean(pixels),revision]);return Boolean(pixels);},
+  retryDelays:[0,0,0],recoveryDelays:[5000]});
+ owner.frame({key:'arabia',revision:1});
+ await new Promise(resolve=>setImmediate(resolve));
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(calls,3);
+ assert.equal(owner.active(),true);
+ assert.deepEqual(installs,[['arabia',true,1]]);
+});
+
+test('sustained server outage falls back to classic and automatically restores widescreen without toggling the option',async()=>{
+ const timers=new Map(),listeners=new Map(),installs=[],workspace=roomWorkspace();
+ let nextId=1,available=false,calls=0;
+ const view={
+  fetch:async()=>{
+   calls++;
+   if(!available)return{ok:false,status:502};
+   return{ok:true,blob:async()=>({})};
+  },
+  setTimeout(fn,delay){const id=nextId++;timers.set(id,{fn,delay});return id;},
+  clearTimeout(id){timers.delete(id);},
+  addEventListener(type,fn){if(!listeners.has(type))listeners.set(type,new Set());listeners.get(type).add(fn);},
+  removeEventListener(type,fn){listeners.get(type)?.delete(fn);},
+ };
+ const setting={enabled:true,subscribe(){}};
+ const owner=createBrowserWideRoom({page:{ownerDocument:{defaultView:view}},workspace,setting,
+  refresh(){},decode:async()=>({width:1920,height:1080,rgba:[]}),install:(key,pixels,revision)=>{installs.push([key,Boolean(pixels),revision]);return Boolean(pixels);},
+  retryDelays:[0],recoveryDelays:[5000,10000]});
+ const flush=async()=>{for(let i=0;i<5;i++)await new Promise(resolve=>setImmediate(resolve));};
+
+ owner.frame({key:'circus',revision:2});
+ await flush();
+ assert.equal(calls,2,'initial attempt plus one in-flight retry');
+ assert.equal(owner.active(),false,'falls back cleanly to classic during outage');
+ assert.equal(setting.enabled,true,'widescreen setting stays enabled');
+ assert.deepEqual(installs,[['circus',false,2]]);
+ assert.equal(timers.size,1,'background recovery timer is armed');
+ assert.equal(listeners.get('online')?.size,1,'online listener is armed');
+
+ // First scheduled recovery still hits 502: stays classic without flickering and backs off.
+ const [[firstId,firstTimer]]=timers.entries();
+ assert.equal(firstTimer.delay,5000);
+ timers.delete(firstId);
+ firstTimer.fn();
+ await flush();
+ assert.equal(calls,3);
+ assert.equal(owner.active(),false);
+ assert.deepEqual(installs,[['circus',false,2]],'classic room is not reinstalled on continued outage');
+ assert.equal(timers.size,1);
+ assert.equal(timers.values().next().value.delay,10000);
+
+ // Server comes back up and reachability probe calls retry(): widescreen restores automatically.
+ available=true;
+ owner.retry();
+ await flush();
+ assert.equal(calls,4);
+ assert.equal(owner.active(),true);
+ assert.deepEqual(installs,[['circus',false,2],['circus',true,2]]);
+ assert.equal(timers.size,0);
+ assert.equal(listeners.get('online')?.size,0,'online listener is removed once recovered');
+ owner.frame({key:'circus',revision:2,presented:true});
+ assert.equal(workspace.dataset.wideRoomLoading,undefined);
+ assert.equal(workspace.dataset.wideRoomPresentedKey,'circus');
+});
+
+test('leaving the room or disabling widescreen cancels pending background recovery',async()=>{
+ const timers=new Map(),listeners=new Map();
+ let nextId=1,enabled=true;const subscribers=[];
+ const view={
+  fetch:async()=>{throw new TypeError('network down');},
+  setTimeout(fn,delay){const id=nextId++;timers.set(id,{fn,delay});return id;},
+  clearTimeout(id){timers.delete(id);},
+  addEventListener(type,fn){if(!listeners.has(type))listeners.set(type,new Set());listeners.get(type).add(fn);},
+  removeEventListener(type,fn){listeners.get(type)?.delete(fn);},
+ };
+ const setting={get enabled(){return enabled;},subscribe(fn){subscribers.push(fn);}};
+ const owner=createBrowserWideRoom({page:{ownerDocument:{defaultView:view}},workspace:roomWorkspace(),setting,
+  refresh(){},install:()=>false,retryDelays:[],recoveryDelays:[5000]});
+ const flush=async()=>{for(let i=0;i<4;i++)await new Promise(resolve=>setImmediate(resolve));};
+
+ owner.frame({key:'arabia',revision:1});
+ await flush();
+ assert.equal(timers.size,1);
+ assert.equal(listeners.get('online')?.size,1);
+
+ // Disabling widescreen cancels pending recovery timer and online listener.
+ enabled=false;subscribers.forEach(fn=>fn());
+ assert.equal(timers.size,0);
+ assert.equal(listeners.get('online')?.size,0);
+
+ // Re-enabling arms again, and room transition cancels it too.
+ enabled=true;subscribers.forEach(fn=>fn());
+ await flush();
+ assert.equal(timers.size,1);
+ owner.frame({key:null,revision:2,transition:true});
+ assert.equal(timers.size,0);
+ assert.equal(listeners.get('online')?.size,0);
+});
+
+test('permanent 404 still falls back immediately with zero retries and no recovery timer',async()=>{
+ const timers=new Map();let nextId=1,calls=0;
+ const view={
+  fetch:async()=>{calls++;return{ok:false,status:404};},
+  setTimeout(fn,delay){const id=nextId++;timers.set(id,{fn,delay});return id;},
+  clearTimeout(id){timers.delete(id);},
+ };
+ const owner=createBrowserWideRoom({page:{ownerDocument:{defaultView:view}},workspace:roomWorkspace(),setting:{enabled:true,subscribe(){}},
+  refresh(){},install:()=>false,retryDelays:[0,0],recoveryDelays:[5000]});
+ owner.frame({key:'arabia',revision:1});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(calls,1);
+ assert.equal(owner.active(),false);
+ assert.equal(timers.size,0);
 });

@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Record Player.toy",
+  "origin": "installation",
+  "size": 389867,
+  "sha256": "5b61a80237918509b51e4770e54a7db504e01f115cee7c2ac4fbfca305baf79d",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 12288,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 16384,
+        "size": 24576,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 40960,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 45056,
+        "size": 278528,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 323584,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 327680,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 45056,
+      "size": 274440
+    },
+    "sha256": {
+      "pe/headers.bin": "9da2de138f01661935469e208ca149857a592ac8af0229482d33571c52660959",
+      "pe/.text.bin": "e9b3d270f70a1354b9ba0e21894fd53cd37acad0840e4a817e3c63ef7bc2fee8",
+      "pe/.rdata.bin": "58538e5ab34113cb523394ed3297908122a26fd2846abbd29d78f4e1e30344c8",
+      "pe/.data.bin": "b836b2acacea29af97c8d294020e00707b1ed3966e7477614b26479158fdde9b",
+      "pe/.reloc.bin": "d4f16a6fa4dac0c76b450e29305ab9c81c66845a639351a7d15ad9386b7ec1c9",
+      "pe/debug.bin": "bacc52039589d7c7f0b9544f2bbbbcef1d676246b0dceb348522739736a4b720"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "RECORD_PLAYER_NEEDLE_X1", "language": 1033, "codepage": 0, "rva": 46352, "size": 1092, "sha256": "bce464304d1110970343bc9a44da660257d7b10310a4079d37e42c03f7b4b083", "kind": "filmstrips", "file": "filmstrips/RECORD_PLAYER_NEEDLE_X1.flh"},
+    {"type": "FLH", "name": "RECORD_PLAYER_X1", "language": 1033, "codepage": 0, "rva": 47448, "size": 532, "sha256": "d0888d205d2072a7dd2b0aab7c2efb7252c0874ce1c9c29196dbd499fccb9092", "kind": "filmstrips", "file": "filmstrips/RECORD_PLAYER_X1.flh", "note": {"label": "Record Player"}},
+    {"type": "FLH", "name": "RECORD_PLAYER_X1_AWAY", "language": 1033, "codepage": 0, "rva": 47984, "size": 172, "sha256": "c9e3e6c7437bdd6a70f54776d7b4279d1b045a1c0555572b5a575d6dacbc6e16", "kind": "filmstrips", "file": "filmstrips/RECORD_PLAYER_X1_AWAY.flh"},
+    {"type": "FLM", "name": "RECORD_PLAYER_NEEDLE_X1", "language": 1033, "codepage": 0, "rva": 48160, "size": 42600, "sha256": "87076ea13b5425b8b69e3912a51f203e2391f79f52a7c878208c3e516aa4593b", "kind": "filmstrips", "file": "filmstrips/RECORD_PLAYER_NEEDLE_X1.jxl", "note": {"frames": "filmstrips/RECORD_PLAYER_NEEDLE_X1.flh", "palette": "game"}, "picture": {"sha256": "69a646da07d9dd8ba7ae41d3fdd8aab936e86554c04d2e2abbc24c7b49b74bc5", "size": 53830, "width": 84, "height": 628, "bits": 8, "head": "424d46d200000000000036040000280000005400000074020000010008000000000010ce000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "RECORD_PLAYER_X1", "language": 1033, "codepage": 0, "rva": 90760, "size": 173760, "sha256": "443e66beb1ce6eadee9a25e0f3ee9ff0ac920a2cfaa4120a06009ad53739cc06", "kind": "filmstrips", "file": "filmstrips/RECORD_PLAYER_X1.jxl", "note": {"frames": "filmstrips/RECORD_PLAYER_X1.flh", "palette": "game", "label": "Record Player"}, "picture": {"sha256": "548fe5e7b5bd4c0823a41027bb46af6bfaa69c92acdc040a7a4a7efb09bce0ae", "size": 174838, "width": 160, "height": 1086, "bits": 8, "head": "424df6aa0200000000003604000028000000a00000003e0400000100080000000000c0a6020000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "FLM", "name": "RECORD_PLAYER_X1_AWAY", "language": 1033, "codepage": 0, "rva": 264520, "size": 6424, "sha256": "f65c1b9131af6186753c37312fd996ccdffffffb754708caba74dfdf6d65159d", "kind": "filmstrips", "file": "filmstrips/RECORD_PLAYER_X1_AWAY.jxl", "note": {"frames": "filmstrips/RECORD_PLAYER_X1_AWAY.flh", "palette": "game"}, "picture": {"sha256": "67448b594f86bcf63c51005a6c1be38597bfd353d443307c8183745db45b6ed0", "size": 7630, "width": 56, "height": 117, "bits": 8, "head": "424dce1d0000000000003604000028000000380000007500000001000800000000009819000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "TXT", "name": "BEVENT_RECORD_PLAYER_X1", "language": 1033, "codepage": 0, "rva": 270944, "size": 100, "sha256": "532edfd31080561a138490a179cda75cc8858ab42f52738aeb4822ccdf5b07a3", "kind": "text", "file": "text/BEVENT_RECORD_PLAYER_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_RECORD_PLAYER_X1", "language": 1033, "codepage": 0, "rva": 271048, "size": 105, "sha256": "a8be6274d9e32c7b53863b65e013b24c4144a370e3e3a6a0fca5ae19c22a7fa7", "kind": "text", "file": "text/SOUNDS_RECORD_PLAYER_X1.txt"},
+    {"type": "TXT", "name": "VOICEREC_RECORD_PLAYER_X1", "language": 1033, "codepage": 0, "rva": 271160, "size": 1010, "sha256": "6c89e975f0a069e6ecb3a4f48fecf823bd230c6ea1f0628c8872180804e7bc34", "kind": "text", "file": "text/VOICEREC_RECORD_PLAYER_X1.txt"},
+    {"type": "WAV", "name": "SCRATCHYRECORD01", "language": 1033, "codepage": 0, "rva": 272176, "size": 24756, "sha256": "8dda803cc807324adb1aa475ea0aca1487934ed6b4508ca1d072133b8d59a11d", "kind": "sounds", "file": "sounds/SCRATCHYRECORD01.wav", "note": {"label": "scratchyrecord01"}},
+    {"type": "WAV", "name": "SCRATCHYRECORD02", "language": 1033, "codepage": 0, "rva": 296936, "size": 22360, "sha256": "f6059b8b10e89a601334f2f66d0b4db46dd5682e2fb73e1f2a14220a219031f9", "kind": "sounds", "file": "sounds/SCRATCHYRECORD02.wav", "note": {"label": "scratchyrecord02"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 319296, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 319376, "size": 116, "sha256": "ae617fad36c81c9cb6e1c356ed622821d9033abc73bfb1a138fcce3cb6f3f0ed", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 46272, "size": 76, "sha256": "287ba13e5cd7cb3ab34666e5eb5d8949afce93d108915a18a69628b7f2815ed9", "kind": "load info", "file": "load info.json"}
+  ]
+}

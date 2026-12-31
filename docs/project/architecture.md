@@ -5,7 +5,9 @@
 How the project's code is divided between the player's browser and the server, and the deployment boundaries; both
 hold for every game of the project. The module list and the original resource formats below are Petz 5's. Oddballz's
 readers, page and bundle are listed in [Oddballz: scope and assets](../oddballz/scope-and-assets.md#where-things-are),
-and its formats are in [Oddballz: formats and the bundle](../oddballz/formats-and-bundle.md).
+and its formats are in [Oddballz: formats and the bundle](../oddballz/formats-and-bundle.md). Babyz's asset pipeline,
+room preparers and browser modules are described in [Build the Babyz house](../babyz/assets.md) and
+[Babyz Reframed](../babyz/README.md).
 
 ## Implementation
 
@@ -52,8 +54,8 @@ before making capacity claims.
 
 The native-world browser regression verifies 200 simulation ticks, Canvas
 publication and original audio with networking disabled after initialization
-and no gameplay requests. This validates that bounded runtime composition;
-main-application integration and complete offline operation remain separate work.
+and no gameplay requests. The desktop apps serve the same browser code and
+verified assets over loopback so all three games also run offline.
 
 ## Format research and deployment
 
@@ -78,16 +80,19 @@ Useful prior work:
   leads. The decoder here is independent, uses no OpenPetz dependencies or copied
   source/assets, and verifies those leads against locally supplied game data.
 
-The private checkout contains imported runtime resources. Generated engine
-artifacts and Docker images exclude them and require a separate approved asset mount.
-Inspection stays local to the browser; explicit individual preview sends decoded
-LNZ definitions to your own application server for transient rendering.
-“Abandonware” does not itself grant redistribution rights; keep your game files
-private and use assets you are entitled to use.
+The repository tracks the converted named asset trees under `resources/`
+(`resources/petz/`, `resources/oddballz/` and `resources/babyz/`). The published
+production Docker image packages the exported runtime assets and offline HTTP
+compression sidecars with no host asset mount required, while the canonical
+engine artifact and intermediate `runtime` image used by source CI remain
+asset-free. Inspection stays local to the browser; explicit individual preview
+sends decoded LNZ definitions to your own application server for transient
+rendering. Original game executables, artwork, sounds and other game content
+belong to their respective rights holders.
 
 [Docker deployment](../setup/docker.md) provides an app-only game-file server image,
-a non-root container, read-only private assets and persistent report storage.
+a non-root container and persistent data and report volumes.
 Connect your own Nginx for HTTPS, certificates and deployment access control. Container execution and browser acceptance
 remain explicit CI/deployment gates. The development server stays loopback-only
-and must not be exposed directly. A private site still needs deployment access
-control; Docker does not add multiplayer or shared simulation.
+and must not be exposed directly. Docker serves game files and optional crash
+reports; it does not add multiplayer or shared simulation.

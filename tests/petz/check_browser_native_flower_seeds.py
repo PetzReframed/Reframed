@@ -15,7 +15,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.native_application_context import native,application_worker
-from tests.petz.check_browser_native_options import start,menu,unlock_supported_toys
+from tests.petz.check_browser_native_options import start,open_toy_case,unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA,SNAPSHOT,travel
 from tests.petz.check_browser_native_garden import CASE_ROW,centre
 from tests.petz.prepare_native_flower_seed_candidate import served
@@ -26,7 +26,8 @@ STATE=r"""async R=>{const {nativeFamilyRoomToyKind}=await import('/petz/native-f
 # The catalog index of the row whose module path ends with the whole file name `name` (as CASE_ROW), and the Case's scroll
 # track and knob for reaching its row.
 NAV=r"""async(R,C,G,name)=>{const {nativeLoadInfoRows}=await import('/petz/native-breed-load-info.js'),{createNativeFilmstripFrames}=await import('/petz/native-filmstrip-frames.js');const{world:w,heap:h}=R.owners,s=w.global66ab54.execution,rows=nativeLoadInfoRows(s.field3dc8),text=b=>String.fromCharCode(...b).split('\0')[0];let index=-1;for(let i=0;i<s.field3dcc;i++)if(('\\'+text(rows[i].field202)).endsWith(name[0]==='\\'?name:'\\'+name)){index=i;break;}const f=createNativeFilmstripFrames(w),named={},frame={};f.namedRectangle(s.field3c24,named,'ToyzA');f.rectangle(s.field3c24,frame,s.field3c24.field112);const delta=s.field140-frame.field0,b=h.bytes(w.global66ab54,0x3ce4,16),d=new DataView(b.buffer,b.byteOffset,16);return{index,columns:s.field3dfc,row:s.field3de4,max:s.field3e40,start:delta+named.field0+8,end:delta+named.field8-12,knob:[d.getInt32(0,true),d.getInt32(4,true),d.getInt32(8,true),d.getInt32(12,true)]};}"""
-# The scroll knob is Case button 7 (+3ce4): its state (+3d30), what the cursor has captured and what is under it.
+
+# The scroll knob is Case button 7 (+3ce4): its state (+3d30), what the cursor has captured and what is under it.
 KNOB="""R=>{const{world:w,heap:h}=R.owners,a=w.global66ab54,s=a.execution,sh=w.getShlGlobals(),b=h.bytes(a,0x3ce4,16),d=new DataView(b.buffer,b.byteOffset,16),v=h.bytes(a,0x3d30,4),who=o=>{if(!o)return null;if(o===a)return'Case';try{return o.execution.field0?.module?.container??'sprite';}catch(e){return'sprite';}};return{tick:sh.field368,pointer:[sh.field2f8,sh.field2fc],buttonDown:Number(sh.flag2da)&255,row:s.field3de4,knob:[0,4,8,12].map(i=>d.getInt32(i,true)),knobState:new DataView(v.buffer,v.byteOffset,4).getInt32(0,true),knobEnabled:h.bytes(a,0x3e37,1)[0],captured:who(w.global66a094),underPointer:who(w.global66a0a4)};}"""
 
 from tests.petz.native_manual_close import request_close
@@ -67,12 +68,12 @@ def run(browser,origin,runtime):
 
   def progress(label,**data):print(json.dumps({'stage':label,'runtime':runtime,**data}),flush=True)
   # The public menu adds only entries present in this candidate's verified catalog.
-  menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
+  panel=open_toy_case(page)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   unlock_supported_toys(panel)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
-  current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Back Yard');wait(25)
+  current=native(page,AREA);travel(page,poll,tick,'global66ab54', 0x3ca4,'Back Yard');wait(25)
   assert state()['roster']==0 and state()['can'] and state()['can']['inArea'],state()
   clear_case()
   def case_row(name):
@@ -136,7 +137,7 @@ def run(browser,origin,runtime):
   # Empty-roster startup returns to the Adoption Center. Revisit through
   # the actual Go To command; the already restored room owners stay intact.
   current=native(page,AREA)
-  if current!='Back Yard':travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Back Yard')
+  if current!='Back Yard':travel(page,poll,tick,'global66ab54', 0x3ca4,'Back Yard')
   clear_case();wait(5);fresh=state();assert fresh['roster']==0
   for old in grown:
    restored=[s for s in fresh['seeds']if s['module']==old['module']and s['id']==old['id']and s['inArea']]

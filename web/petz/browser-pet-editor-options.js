@@ -21,7 +21,7 @@ import {PET_INSPECTION_MAX_BYTES} from './pet-save.js';
 export const BROWSER_PET_EDITOR_AGES=BROWSER_BREED_LIMITS.age;
 export const BROWSER_PET_EDITOR_SEXES=Object.freeze(['male','female']);
 const PREVIEW_TYPES=Object.freeze(['BHD','BDT','LNZ','BMP']);
-export function createBrowserPetEditorOptions({runtimeSnapshot,isBusy=()=>false,allowed=()=>true,run,tool,pets,preview}={}){
+export function createBrowserPetEditorOptions({runtimeSnapshot,isBusy=()=>false,allowed=()=>true,run,tool,pets,preview,makeDraft}={}){
  for(const [name,value]of Object.entries({runtimeSnapshot,isBusy,allowed,run,pets}))if(typeof value!=='function')throw TypeError(`The Editor tool requires ${name}.`);
  if(['breeds','make','adopt','replace'].some(name=>typeof tool?.[name]!=='function'))throw TypeError('The Editor tool requires its template maker and its write-back.');
  if(typeof preview?.breeds!=='function'||typeof preview?.read!=='function')throw TypeError('The Editor tool requires its preview resources.');
@@ -37,12 +37,13 @@ export function createBrowserPetEditorOptions({runtimeSnapshot,isBusy=()=>false,
  function validate(request){
   if(!request||typeof request!=='object'||Array.isArray(request))throw TypeError('Choose a breed, a sex and an age.');
   const {breed,sex,age}=request,[low,high]=BROWSER_PET_EDITOR_AGES;
-  if(Object.keys(request).some(key=>!['breed','sex','age'].includes(key)))throw TypeError('Unsupported Editor argument.');
-  if(!Number.isInteger(breed)||breed<0)throw TypeError('Choose a breed.');
+  const draft=typeof makeDraft==='function'&&Object.hasOwn(request,'draftFiles');
+  if(Object.keys(request).some(key=>![draft?'draftFiles':'breed','sex','age'].includes(key)))throw TypeError('Unsupported Editor argument.');
+  if(!draft&&(!Number.isInteger(breed)||breed<0))throw TypeError('Choose a breed.');
   if(!BROWSER_PET_EDITOR_SEXES.includes(sex))throw TypeError('Choose male or female.');
   if(!Number.isInteger(age)||age<low||age>high)throw TypeError(`Choose an age from ${low} to ${high}.`);
   // Copied before queuing, so a change of the caller's form cannot change a waiting request.
-  return{breed,sex,age};
+  return draft?{draftFiles:request.draftFiles,age,sex}:{breed,sex,age};
  }
  const listed=rows=>(rows??[]).filter(row=>row.id!==null).map(({file,name,breed,kind,place})=>({file,name,breed,kind,place}));
  // Checked and copied as the template request is: a resource is a type the preview reads and a bare resource name.
@@ -84,7 +85,11 @@ export function createBrowserPetEditorOptions({runtimeSnapshot,isBusy=()=>false,
    if(state.busy||!state.ready)return{...state,breeds:[],pets:[]};
    return{...state,pets:listed(await pets())};
   },
-  template(request){const command=validate(request);return perform(()=>refusable('made',()=>tool.make(command)));},
+  template(request){
+   const command=validate(request),run=operation=>perform(()=>refusable('made',operation));
+   if(Object.hasOwn(command,'draftFiles'))return makeDraft(command,run,options=>tool.make(options));
+   return run(()=>tool.make(command));
+  },
   adopt(request){const command=putBackRequest(request,true);return perform(()=>refusable('adopted',()=>tool.adopt(command)));},
   replace(request){const command=putBackRequest(request,false);return perform(()=>refusable('replaced',()=>tool.replace(command)));},
  });

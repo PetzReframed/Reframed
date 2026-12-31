@@ -1,0 +1,1 @@
+Right-click inside the picture frame to change the image.	X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	1	70	0

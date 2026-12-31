@@ -1,0 +1,22 @@
+[Flat Clothing] ; Base Sweater		
+; kind: Diaper,Coveralls,Jumper,Onesie,Pants,Shirt,Socks,Hat,Hat2,NoseThing,NoseThing2,Glasses
+Shirt
+; textures                           isremapable    width height (optional)
+\art\AutoBuild\CottonBlue.bmp             0
+\art\AutoBuild\hair10.bmp		0
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+;(shirt short sleeve)
+4      	106     111     1      1       1         0       0
+10      106     86     1     -1       1         0       0
+11      106     86     1     -1       1         0       0
+94      106     86     1     -1       1         0       0
+95      106     86     1     -1       1         0       0
+;(sleeves)
+30      106    111     1     -1       1         0       0
+31      106     111     1     -1       1         0       0
+116     106     111     1     -1       1         0       0
+117     106     111     1     -1       1         0       0
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+end ; paintballs

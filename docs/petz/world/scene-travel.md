@@ -49,10 +49,11 @@ this picker requires the new template in both the standalone UI bundle and
 prepared startup packet (see [asset import](../../setup/assets-and-running.md)).
 
 The production page travels between the Family Room and the Adoption Center
-with real input, in both runtimes. Go To is a button in two places: the
-Adoption Center's fourth Sprite_Adpt button and the Case's buttons 3 and 4
-(`4e17a0` calls PickArea for both, each at its own corner; the check presses
-button 3).
+with real input, in both runtimes. Because the Toy Case moves into the Adoption
+Center as a port addition, **Go To** is opened from the Toy Case's buttons 3
+and 4 in every room, including the Adoption Center (`4e17a0` calls PickArea for
+both, each at its own corner). `Sprite_Adpt`'s fourth button row is instead used
+for the split Rehome menu ([Rehoming and sharing between players](../interface/rehoming-and-sharing.md#rehoming-a-pet)).
 
 1. **Pick Area (`4cec20..4ceca9`, `native-oberon-pick-area.js`).** The button's
    top-right corner (Sprite_Adpt `+3c98`/`+3c94`, Case `+3cac`/`+3ca8`) is the
@@ -222,8 +223,11 @@ are not. General Options > Gameplay > Parents And Babies In Every Room makes eve
   for young pets. Any other room puts a parent (a child slot, `+5bc10`) and its young (`+5bbb2`) back in the Case with
   Pet `+6c(1)` and admits the other pets.
 - A parent taken out of the Case in a room for young pets stays there, and its young come out beside it (`4d1590`).
-  In any other room the game goes to the Nursery as in step 3 (`native-pet-lifecycle.js`). A litter that falls due
-  still takes the game to the Nursery from every room.
+  In any other room the game goes to the Nursery as in step 3 while dependent young remain (`native-pet-lifecycle.js`).
+  When the young have grown up to leave the parent's file, both the parent and the grown young go back into the Case
+  and save without leaving the current room
+  ([original bug](../pets/bugs/original/grown-litter-called-in-another-room-goes-to-an-empty-nursery.md)). A litter
+  that falls due still takes the game to the Nursery from every room.
 - A parent released by the Case's Door goes into the Case in every room, the Nursery included, and its young out
   go with it (`native-pet-state10.js`). The original lets a mother through only while she carries her newborn, and
   not at all in the Nursery. Otherwise it shows banner row 19 and sends her to fetch the newborn (`509108`). A

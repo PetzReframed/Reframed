@@ -1,0 +1,15 @@
+{
+ "JAR3DROP1": {"file": "sounds/JAR3DROP1.flac", "label": "jar3drop1", "format": "PCM 16-bit, 22050 Hz, mono, 0.244 s", "lists": {"Toyz/Peas Food Jar.toy SOUNDS_JAR_X3": [0]}},
+ "JAR3DROP2": {"file": "sounds/JAR3DROP2.flac", "label": "jar3drop2", "format": "PCM 16-bit, 22050 Hz, mono, 0.179 s", "lists": {"Toyz/Peas Food Jar.toy SOUNDS_JAR_X3": [1]}},
+ "JAR3DROP3": {"file": "sounds/JAR3DROP3.flac", "label": "jar3drop3", "format": "PCM 16-bit, 22050 Hz, mono, 0.354 s", "lists": {"Toyz/Peas Food Jar.toy SOUNDS_JAR_X3": [2]}},
+ "JAR3DROP4": {"file": "sounds/JAR3DROP4.flac", "label": "jar3drop4", "format": "PCM 16-bit, 22050 Hz, mono, 0.127 s", "lists": {"Toyz/Peas Food Jar.toy SOUNDS_JAR_X3": [3]}},
+ "JAR3DROP5": {"file": "sounds/JAR3DROP5.flac", "label": "jar3drop5", "format": "PCM 16-bit, 22050 Hz, mono, 0.130 s", "lists": {"Toyz/Peas Food Jar.toy SOUNDS_JAR_X3": [4]}},
+ "JAR3DROP6": {"file": "sounds/JAR3DROP6.flac", "label": "jar3drop6", "format": "PCM 16-bit, 22050 Hz, mono, 0.244 s", "lists": {"Toyz/Peas Food Jar.toy SOUNDS_JAR_X3": [5]}},
+ "JAR3PICK1": {"file": "sounds/JAR3PICK1.flac", "label": "jar3pick1", "format": "PCM 16-bit, 22050 Hz, mono, 0.115 s", "lists": {"Toyz/Peas Food Jar.toy SOUNDS_JAR_X3": [6]}},
+ "JAR3PICK2": {"file": "sounds/JAR3PICK2.flac", "label": "jar3pick2", "format": "PCM 16-bit, 22050 Hz, mono, 0.209 s", "lists": {"Toyz/Peas Food Jar.toy SOUNDS_JAR_X3": [7]}},
+ "JAR3PICK3": {"file": "sounds/JAR3PICK3.flac", "label": "jar3pick3", "format": "PCM 16-bit, 22050 Hz, mono, 0.108 s", "lists": {"Toyz/Peas Food Jar.toy SOUNDS_JAR_X3": [8]}},
+ "JAR3PICK4": {"file": "sounds/JAR3PICK4.flac", "label": "jar3pick4", "format": "PCM 16-bit, 22050 Hz, mono, 0.107 s", "lists": {"Toyz/Peas Food Jar.toy SOUNDS_JAR_X3": [9]}},
+ "JX3_SQUISH1": {"file": "sounds/JX3_SQUISH1.flac", "label": "jx3_squish1", "format": "PCM 8-bit, 22050 Hz, mono, 0.546 s", "lists": {"Toyz/Peas Food Jar.toy SOUNDS_JAR_X3": [10]}},
+ "JX3_SQUISH2": {"file": "sounds/JX3_SQUISH2.flac", "label": "jx3_squish2", "format": "PCM 8-bit, 22050 Hz, mono, 0.362 s", "lists": {"Toyz/Peas Food Jar.toy SOUNDS_JAR_X3": [11]}},
+ "JX3_SQUISH3": {"file": "sounds/JX3_SQUISH3.flac", "label": "jx3_squish3", "format": "PCM 8-bit, 11025 Hz, mono, 0.403 s", "lists": {"Toyz/Peas Food Jar.toy SOUNDS_JAR_X3": [12]}}
+}

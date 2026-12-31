@@ -1,6 +1,6 @@
 """A Flowers toy left in a room grows and asks the room whether it is indoors, with real input.
 
-Production page, empty roster, isolated browser storage. Cheat Options "Unlock supported toys" gives the Case its
+Production page, empty roster, isolated browser storage. Toy Case "Unlock supported toys" gives the Case its
 Flowers row. In each room (--rooms, default the Kitchen and the Back Yard) the potted flower is taken from the
 Case and put on the floor, and is watched until it is full grown (frame 1 or 0) and its butterfly timer has run
 out: Flower RunUpdate (Flowers.toy 10002940) then asks the room's +cc and draws a new timer of 420 to 1,259

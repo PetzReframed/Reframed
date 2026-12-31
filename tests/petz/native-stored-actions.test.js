@@ -140,11 +140,13 @@ export default async function(test, equal, assert) {
     } });
     const original = f.world.getPrimaryActionWords;
     f.world.getPrimaryActionWords = function(...args) {
+      equal(args.length, 2);
       const words = original.apply(this, args);
       f.records.normalActions[0].field1c = 900;
       f.records.normalActions[0].field8 = 12;
       return words;
     };
+    f.world.getPrimaryActionWords.call = () => { throw Error('shadowed method'); };
     equal(f.api.pushStoredAction(0, 1), 1);
     same(f.events, [["source", 100], ["transition", 12]]);
     same(logical(f.main), [70, START, 0, 20, ALIGN, DONE]);

@@ -1,0 +1,12 @@
+Sounds root path=Art\Sprites\Toyz\Towel_X1\Sounds
+toweldrop1.wav
+toweldrop2.wav
+toweldrop3.wav
+toweldrop4.wav
+toweldrop5.wav
+towelwipe1.wav
+towelwipe2.wav
+towelwipe3.wav
+towelwipe4.wav
+towelwipe5.wav
+towelwipe6.wav

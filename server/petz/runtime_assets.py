@@ -11,6 +11,7 @@ import shutil
 import stat
 
 from server.petz.restored_room_files import restored_room_inventory
+from server.shared.babyz_house import ASSET_LIMIT as BABYZ_ASSET_LIMIT, HOUSE_MARKER, referenced_assets, stock_page_digest
 
 FORMAT = 'petz-prepared-runtime-v1'
 DESCRIPTOR = 'runtime-manifest.json'
@@ -24,6 +25,13 @@ ODDBALLZ_PREFIX = 'oddballz/bundle/'
 ODDBALLZ_MANIFEST = ODDBALLZ_PREFIX + 'manifest.json'
 ODDBALLZ_FILE_LIMIT = 2048
 ODDBALLZ_MANIFEST_LIMIT = 4 * 1024 * 1024
+BABYZ_BUNDLE_PREFIX = 'babyz/bundle/'
+BABYZ_BUNDLE_MANIFEST = BABYZ_BUNDLE_PREFIX + 'manifest.json'
+BABYZ_BUNDLE_FILE_LIMIT = 4096
+BABYZ_BUNDLE_MANIFEST_LIMIT = 8 * 1024 * 1024
+BABYZ_BUNDLE_ITEM_LIMIT = 64 * 1024 * 1024
+BABYZ_PACKET_NAME = re.compile(r'[A-Za-z0-9_]+(?:[/.-][A-Za-z0-9_]+)*')
+BABYZ_ITEM_NAME = re.compile(r'[A-Za-z0-9_]+(?:[ .-][A-Za-z0-9_]+)*(?:/[A-Za-z0-9_]+(?:[ .-][A-Za-z0-9_]+)*)*')
 BACKYARD_ANT_MODEL = 'backyard-ants/model.json'
 BACKYARD_ANT_SOURCE = Path(__file__).resolve().parents[2] / 'resources/shared' / BACKYARD_ANT_MODEL
 BACKYARD_ANT_LIMIT = 1024 * 1024
@@ -254,6 +262,64 @@ def oddballz_inventory(bundle, verified=None):
     return digests
 
 
+def babyz_bundle_file_records(bundle):
+    """Physical blob names, sizes and hashes of a Babyz bundle. Nested fields describe unpacked items."""
+    return babyz_bundle_manifest_records(read_json(checked_path(bundle, 'manifest.json'), BABYZ_BUNDLE_MANIFEST_LIMIT))
+
+
+def babyz_bundle_manifest_records(manifest):
+    if (not isinstance(manifest, dict) or manifest.get('format') != 'babyz-bundle-v1'
+            or not isinstance(manifest.get('rooms'), list) or not isinstance(manifest.get('clothes'), list)
+            or not isinstance(manifest.get('toys'), list) or not isinstance(manifest.get('chests'), list)
+            or not isinstance(manifest.get('animations'), dict)
+            or not isinstance(manifest.get('files'), dict) or not manifest['files']):
+        raise ValueError('Invalid Babyz bundle manifest')
+    packets = manifest.get('packets', {})
+    if not isinstance(packets, dict):
+        raise ValueError('Invalid Babyz bundle manifest')
+    blobs = {}
+    for key, row, is_packet in [*((key, row, True) for key, row in packets.items()),
+                                *((key, row, False) for key, row in manifest['files'].items())]:
+        pattern = BABYZ_PACKET_NAME if is_packet else BABYZ_ITEM_NAME
+        if not isinstance(key, str) or not pattern.fullmatch(key) or not isinstance(row, dict):
+            raise ValueError('Invalid Babyz bundle file row')
+        if is_packet and 'bytes' in row:
+            if type(row['bytes']) is not int or not 0 < row['bytes'] <= BABYZ_BUNDLE_ITEM_LIMIT:
+                raise ValueError('Invalid Babyz packet unpacked byte length')
+        if not is_packet and 'packet' in row:
+            if ('file' in row or 'sound' in row or 'animation' in row
+                    or not isinstance(row['packet'], str) or row['packet'] not in packets):
+                raise ValueError('Invalid Babyz packet item')
+            size, offset, digest, source = row.get('size'), row.get('offset'), row.get('sha256'), packets[row['packet']]
+            limit = source.get('bytes', source.get('size')) if isinstance(source, dict) else None
+            if (type(size) is not int or not 0 < size <= BABYZ_BUNDLE_ITEM_LIMIT or type(offset) is not int or offset < 0
+                    or type(limit) is not int or not 0 < limit <= BABYZ_BUNDLE_ITEM_LIMIT or offset + size > limit
+                    or not isinstance(digest, str) or not re.fullmatch(r'[0-9a-f]{64}', digest)):
+                raise ValueError('Invalid Babyz packet item')
+            continue
+        name, size, digest = row.get('file'), row.get('size'), row.get('sha256')
+        if (not isinstance(digest, str) or not re.fullmatch(r'[0-9a-f]{64}', digest)
+                or name != digest + '.bin' or type(size) is not int or not 0 < size <= BABYZ_BUNDLE_ITEM_LIMIT):
+            raise ValueError('Invalid Babyz payload descriptor')
+        if name in blobs and blobs[name] != (size, digest):
+            raise ValueError('Conflicting Babyz payload descriptor: ' + name)
+        blobs[name] = (size, digest)
+    if len(blobs) + 1 > BABYZ_BUNDLE_FILE_LIMIT:
+        raise ValueError('Invalid Babyz bundle file count')
+    return blobs
+
+
+def babyz_bundle_inventory(bundle, verified=None):
+    raw = read_json_bytes(checked_path(bundle, 'manifest.json'), BABYZ_BUNDLE_MANIFEST_LIMIT)
+    blobs = babyz_bundle_manifest_records(parse_json_bytes(raw))
+    digests = {'manifest.json': hashlib.sha256(raw).hexdigest()}
+    for name, (size, digest) in blobs.items():
+        if not verify_payload(bundle, name, size, digest, verified):
+            raise ValueError('Babyz bundle payload integrity mismatch: ' + name)
+        digests[name] = digest
+    return digests
+
+
 def native_notices(root):
     manifest = read_json(checked_path(root, 'native-application/manifest.json'))
     candidates = [manifest['strings'], *(entry for entry in manifest['entries'] if entry.get('key') == 'breeds')]
@@ -293,6 +359,18 @@ def validate_vocabulary(value):
     return value['resources']
 
 
+def babyz_inventory(directory):
+    index = checked_path(directory, 'index.html')
+    marker = checked_path(directory, HOUSE_MARKER)
+    if not marker.is_file() or marker.stat().st_size > 66 or index.stat().st_size > MAX_FILE:
+        raise ValueError('Invalid stock Babyz house')
+    page, signature = index.read_bytes(), marker.read_bytes()
+    files = {'index.html': stock_page_digest(page, signature), HOUSE_MARKER: hashlib.sha256(signature).hexdigest()}
+    for name in referenced_assets(page):
+        files['assets/' + name] = name[:64]
+    return files
+
+
 @dataclass(frozen=True)
 class RuntimeAssets:
     root: Path
@@ -300,6 +378,8 @@ class RuntimeAssets:
     voice_vocabulary: list
     oddballz_bundle_root: Path | None = None
     restored_rooms_root: Path | None = None
+    babyz_house_root: Path | None = None
+    babyz_bundle_root: Path | None = None
 
     @property
     def application_bundle_root(self): return self.root / 'native-application'
@@ -315,11 +395,11 @@ class RuntimeAssets:
 
 def load_runtime_assets(root):
     root = Path(root).absolute()
-    manifest = read_json(checked_path(root, DESCRIPTOR), 2 * 1024 * 1024)
+    manifest = read_json(checked_path(root, DESCRIPTOR), 10 * 1024 * 1024)
     if not isinstance(manifest, dict) or set(manifest) != {'format', 'files', 'voice'} or manifest['format'] != FORMAT:
         raise ValueError('Invalid prepared runtime descriptor')
     rows = manifest['files']
-    if not isinstance(rows, list) or not 1 <= len(rows) <= 2048 + ODDBALLZ_FILE_LIMIT:
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 2048 + ODDBALLZ_FILE_LIMIT + BABYZ_ASSET_LIMIT + BABYZ_BUNDLE_FILE_LIMIT + 2:
         raise ValueError('Invalid prepared runtime file list')
     verified, total = {}, 0
     for row in rows:
@@ -354,6 +434,20 @@ def load_runtime_assets(root):
     if 'restored-rooms/rooms.json' in names:
         restored_rooms = checked_path(root, 'restored-rooms')
         expected.update('restored-rooms/' + name for name in restored_room_inventory(restored_rooms))
+    babyz = None
+    if 'babyz/' + HOUSE_MARKER in names:
+        babyz = checked_path(root, 'babyz')
+        for filename, digest in babyz_inventory(babyz).items():
+            key = 'babyz/' + filename
+            if key not in verified or verified[key][1] != digest:
+                raise ValueError('Babyz resource integrity mismatch: ' + filename)
+            expected.add(key)
+    babyz_bundle = None
+    if BABYZ_BUNDLE_MANIFEST in names:
+        babyz_bundle = checked_path(root, BABYZ_BUNDLE_MANIFEST).parent
+        babyz_rows = {name[len(BABYZ_BUNDLE_PREFIX):]: metadata for name, metadata in verified.items()
+                      if name.startswith(BABYZ_BUNDLE_PREFIX)}
+        expected.update(BABYZ_BUNDLE_PREFIX + name for name in babyz_bundle_inventory(babyz_bundle, babyz_rows))
     if names != expected or manifest['voice'] != voice:
         raise ValueError('Runtime inventory is not the exact served inventory')
     actual = set()
@@ -363,10 +457,11 @@ def load_runtime_assets(root):
     if actual != names | {DESCRIPTOR}:
         raise ValueError('Runtime tree contains unlisted files')
     vocabulary = validate_vocabulary(read_json(checked_path(root, VOCABULARY), 3*1024*1024))
-    return RuntimeAssets(root, manifest, vocabulary, oddballz, restored_rooms)
+    return RuntimeAssets(root, manifest, vocabulary, oddballz, restored_rooms, babyz, babyz_bundle)
 
 
-def export_runtime_assets(imported_root, destination, oddballz_bundle=None, restored_rooms=None, widescreen_art=None, ant_model=None):
+def export_runtime_assets(imported_root, destination, oddballz_bundle=None, restored_rooms=None, widescreen_art=None, ant_model=None,
+                          babyz_house=None, babyz_bundle=None):
     """Copies exactly the files the runtime serves from an asset directory a build made (python -m tools.petz.assets
     build), which needs neither the asset tree nor the game's files: the bundle, the help, the voice vocabulary and the
     bunny sounds' notice, each as its build record (build.json) lists it (the approval/integrity boundary; offline
@@ -423,6 +518,21 @@ def export_runtime_assets(imported_root, destination, oddballz_bundle=None, rest
             key = 'restored-rooms/' + filename
             sources[key] = source
             approved_hashes[key] = digest_file(source)
+    if babyz_house is not None:
+        house = Path(babyz_house).absolute()
+        if destination.resolve().is_relative_to(house.resolve()):
+            raise ValueError('Export destination must be outside the Babyz house')
+        for filename, digest in babyz_inventory(house).items():
+            key = 'babyz/' + filename
+            sources[key] = checked_path(house, filename)
+            approved_hashes[key] = digest
+    if babyz_bundle is not None:
+        bundle = Path(babyz_bundle).absolute()
+        if destination.resolve().is_relative_to(bundle.resolve()):
+            raise ValueError('Export destination must be outside the Babyz bundle')
+        for filename, digest in babyz_bundle_inventory(bundle).items():
+            approved_hashes[BABYZ_BUNDLE_PREFIX + filename] = digest
+            sources[BABYZ_BUNDLE_PREFIX + filename] = checked_path(bundle, filename)
     destination.mkdir(parents=True, exist_ok=False)
     rows = []
     for name, source in sorted(sources.items()):
@@ -442,11 +552,13 @@ if __name__ == '__main__':
     parser.add_argument('--assets-dir', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--oddballz-bundle', type=Path, help='Also export this prepared Oddballz bundle')
+    parser.add_argument('--babyz-house', type=Path, help='Also export the stock Babyz house')
+    parser.add_argument('--babyz-bundle', type=Path, help='Also export this prepared Babyz bundle')
     parser.add_argument('--restored-rooms', type=Path, help='Also export this converted Petz 4 room set')
     parser.add_argument('--widescreen-art', type=Path, default=WIDESCREEN_SOURCE if WIDESCREEN_SOURCE.is_dir() else None,
                         help='Folder of widescreen room extensions (default: the project artwork when available)')
     parser.add_argument('--ant-model', type=Path, default=BACKYARD_ANT_SOURCE,
                         help='Converted Back Yard ant model packet (default: the project model)')
     args = parser.parse_args()
-    assets = export_runtime_assets(args.assets_dir, args.out, oddballz_bundle=args.oddballz_bundle, restored_rooms=args.restored_rooms, widescreen_art=args.widescreen_art, ant_model=args.ant_model)
+    assets = export_runtime_assets(args.assets_dir, args.out, oddballz_bundle=args.oddballz_bundle, restored_rooms=args.restored_rooms, widescreen_art=args.widescreen_art, ant_model=args.ant_model, babyz_house=args.babyz_house, babyz_bundle=args.babyz_bundle)
     print(json.dumps({'format': FORMAT, 'files': len(assets.manifest['files']), 'bytes': sum(r['size'] for r in assets.manifest['files']), 'voice': assets.manifest['voice']}))

@@ -207,6 +207,9 @@ def production_probe(page, root, engine):
             route = urlparse(self.path).path
             if route == '/':
                 kind, data = 'text/html', b'<title>Canvas upload</title>'
+            elif route == '/web/content/ui-en.json':
+                # The worker canvas imports the browser refusal messages through pet paint storage.
+                kind, data = 'application/json', (root / 'web/content/ui-en.json').read_bytes()
             elif route == '/probe-worker.js':
                 kind = 'text/javascript'
                 data = ('const run=' + PRODUCTION + ';self.onmessage=({data})=>run(data).then('

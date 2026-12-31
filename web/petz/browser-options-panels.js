@@ -7,7 +7,9 @@ import {createBrowserI18n} from '../shared/browser-i18n.js';
 import {createBrowserOptionsPanels as createOptionsPanels,browserLatestWrites} from '../shared/browser-options-panels.js';
 import {buildBrowserHostPanel} from './browser-host-options.js';
 import {BROWSER_SOUND_CHANNELS} from './browser-sound-options.js';
-import {buildBrowserCheatPanel} from './browser-cheat-panel.js';
+import {buildBrowserCheatPanel,buildBrowserPetManagerPanel} from './browser-cheat-panel.js';
+import {buildBrowserRoomItemsPanel} from './browser-cheat-room-items-panel.js';
+import {buildBrowserCheatHostSection} from './browser-cheat-hosts-panel.js';
 import {buildBrowserBehaviorPanel} from './browser-behavior-panel.js';
 import {buildBrowserMutationPanel} from './browser-mutation-panel.js';
 import {buildBrowserBreedPanel} from './browser-breed-panel.js';
@@ -70,13 +72,18 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,b
    for(const [value,text]of [['',t('debug.resetChoose')],['rooms',t('debug.resetRooms')],['all',t('debug.resetAll')]]){const option=node('option',text);option.value=value;scope.appendChild(option);}scope.value='';resetLabel.appendChild(scope);p.body.appendChild(resetLabel);p.controls.push({element:scope,allowed:()=>true});scope.addEventListener('change',()=>enabled(p));
    p.body.appendChild(button(p,t('debug.reset'),async()=>{await reset(scope.value);if(isActive())await refresh();},()=>['rooms','all'].includes(scope.value)));footer(p,{help:'debug-options'});await run(p,refresh);
   }},
-  cheat:{title:()=>(cheats?.i18n??i18n).t('cheats.title'),closeLabel:()=>(cheats?.i18n??i18n).t('dialog.closeWindow'),async build(p,{node,button,input,run,enabled,footer,isActive}){
-   await buildBrowserCheatPanel(p,{node,button,input,run,enabled,footer,isActive,cheats,i18n:cheats.i18n??i18n});
-  }},
+  'room-items':{title:()=>t('cheats.items.group'),build:(p,tools)=>buildBrowserRoomItemsPanel(p,{...tools,cheats,i18n:cheats.i18n??i18n})},
+  'pet-manager':{title:()=>(cheats?.i18n??i18n).t('petManager.title'),closeLabel:()=>(cheats?.i18n??i18n).t('dialog.closeWindow'),build:(p,tools)=>buildBrowserPetManagerPanel(p,{...tools,cheats,i18n:cheats.i18n??i18n})},
+  cheat:{title:()=>(cheats?.i18n??i18n).t('cheats.title'),closeLabel:()=>(cheats?.i18n??i18n).t('dialog.closeWindow'),build:(p,tools)=>buildBrowserCheatPanel(p,{...tools,cheats,i18n:cheats.i18n??i18n})},
   // Hosts Options (browser-host-options.js): no OK, and Close only closes. A reopened window reads after the writes.
-  hosts:{title:()=>i18n?.t('hosts.title')??'Hosts Options',async build(p,{node,footer,isActive}){
-   const service={rooms:hosts.rooms,control:hosts.control,flush:hostWrites.flush,snapshot:async()=>{await hostWrites.flush();return hosts.snapshot();},apply:hostWrites.write};
-   const loading=buildBrowserHostPanel(p,{node,hosts:service,isActive,i18n});footer(p,{help:'hosts-options',closeLabel:i18n?.t('hosts.close')??'Close'});await loading;
+  hosts:{title:()=>i18n?.t('hosts.title')??'Hosts Options',async build(p,{node,button,enabled,footer,isActive}){
+   const service={rooms:hosts.rooms,control:hosts.control,flush:hostWrites.flush,snapshot:async()=>{await hostWrites.flush();return hosts.snapshot();},
+    apply:async value=>{await hostWrites.write(value);await visitors?.refresh();}};
+   const loading=buildBrowserHostPanel(p,{node,hosts:service,isActive,i18n});
+   const visitors=buildBrowserCheatHostSection(p,{node,button,enabled,isActive,cheats,i18n,flush:hostWrites.flush});
+   footer(p,{help:'hosts-options',closeLabel:i18n?.t('hosts.close')??'Close'});
+   await loading;
+   if(isActive())await visitors?.start();
   }},
   // Behavior Options (browser-behavior-panel.js): written as Hosts Options' choices are.
   behavior:{title:()=>t('behavior.title'),async build(p,{node,footer,isActive,close}){
@@ -131,7 +138,7 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,b
   }},
   // Tools > Breed (browser-breed-panel.js): nothing to put back, so the window just closes.
   breed:{title:()=>t('breed.title'),async build(p,{node,button,input,run,enabled,footer,isActive}){
-   await buildBrowserBreedPanel(p,{node,button,input,run,enabled,footer,isActive,breed,i18n});
+   await buildBrowserBreedPanel(p,{node,button,input,run,enabled,footer,isActive,breed,cheats,i18n});
   }},
   // Tools > Editor (browser-pet-editor-panel.js): the chooser; the editor itself replaces the page (browser-pet-editor-session.js).
   editor:{title:()=>t('petEditor.choose.title'),async build(p,{node,button,run,enabled,footer,isActive}){

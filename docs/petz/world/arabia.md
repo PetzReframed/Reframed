@@ -115,7 +115,7 @@ banner file is `\Art\Sprites\Toyz\Pill_R2\BEvent_Pill_S1.txt` and adjective
 (`10001490`: a RustleA/RustleB group, no `AlpoSprite::SetUsed`) and Host
 RunUpdate (`100013e0`: after the strip plays out, a countdown at `+3c6c` leads
 to "PopOut" and `PushEventToAllPetz(9)`); see
-[quirks](../original-game/quirks.md#only-the-flute-makes-the-snake-basket-pop-out): only a
+[quirks](../original-game/quirks-world-and-interface.md#only-the-flute-makes-the-snake-basket-pop-out): only a
 held Flute arms that countdown. All five themed toys are built, so every entry to Arabia
 completes.
 

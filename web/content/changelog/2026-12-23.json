@@ -1,0 +1,24 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Petz Player now tells you when a missing or invalid Custom site address prevents copying or downloading your player."
+    },
+    {
+      "type": "add",
+      "message": "Use the lower-left button to switch between Petz Looking for a Home and your own petz without closing Rehome."
+    },
+    {
+      "type": "fix",
+      "message": "Fixed a crash when returning to My Files from Petz or Breeds in File Manager."
+    },
+    {
+      "type": "fix",
+      "message": "Rehome opens the full pet list and portrait panel right away. The buttons stay in place while the petz load."
+    },
+    {
+      "type": "fix",
+      "message": "Coat markings and whiskers in the editor, Petz Player and Rehome pictures now match the game more closely, including as a pet grows or changes colour."
+    }
+  ]
+}

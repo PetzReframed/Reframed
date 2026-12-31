@@ -258,7 +258,7 @@ const foodTargetRolls=[16,17,18,20,22,23,25,19,19,19,19,21,21,21,24,24,24,24];
 function chooseFoodTarget(owner,context,world){
  for(let attempt=0;attempt<10;attempt++){
   const type=foodTargetRolls[randomWord(context)%20]??8;
-  if(type===8){if(catOf(owner,world).sm.state!==0x54)return owner.type>11?1:8;}
+  if(type===8){if(catOf(owner,world).sm.state!==0x54)return type;}
   else if(isStageTarget(context,type)){
    const p=resolve(context,type).middle;
    if(p.x>=0&&p.x<=s16(context.stage.width)&&p.y>=0&&p.y<=s16(context.stage.height))return type;

@@ -1,5 +1,7 @@
 # Fitted phone views need space above the funnel
 
+[Documentation](../../../README.md) | [Oddballz](../../README.md) | [Bugs](../../README.md#bugs)
+
 Fitting the absolute minimum 375 by 300 playpen put the Shelf against the top
 edge. A held creature could not reliably enter the funnel after a two-finger
 release there.

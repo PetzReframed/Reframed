@@ -1,18 +1,18 @@
-// Port addition: rehoming at the Adoption Center. Petz 5 has
-// none. A small "Rehome or adopt a pet" button takes the left end of the Adoption
-// Center's Go To row (Sprite_Adpt button 3, rect +3c90): Go To is narrowed by
-// the button's width and keeps its own hit test, press and label; the new
-// button runs its own press beside the four originals. Both are drawn from the
-// Go To art (ButtD and its pressed frame ButtD+1): the new button takes the
-// art's left part and its right bevel, the narrowed Go To the art's left bevel
-// and the rest, so each keeps the original edges. A white house with a heart
-// is drawn on the new button. Pressing it asks the page (browser-rehoming.js)
-// what the player wants: return one of their own pets (deployment key
-// adoption.rehome) or, when the deployment allows other players to adopt
-// rehomed pets (PETZ_REHOMING_ENABLED), adopt a pet that is looking for a home
-// (key adoption.looking_for_home). The button is there while either use is
-// shown, and greyed and inert while neither can be used; with both hidden the
-// Go To row is unchanged.
+// Port addition: rehoming at the Adoption Center. Petz 5 has none. With the
+// Toy Case present in the Adoption Center for room travel, Sprite_Adpt's
+// bottom-right button row (button 3, ButtD, rect +3c90) becomes the Rehome
+// menu split into the two sides of the rehoming system:
+// - Left ("Adopt", adoption.looking_for_home): opens Petz Looking for a Home
+//   to meet and adopt a pet shared by another player.
+// - Right ("Rehome", adoption.rehome): opens Return a Pet to the Adoption
+//   Center to return one of the player's own pets, privately or shared.
+// Both halves are composed from the row's button art (ButtD and ButtD+1, or
+// ButtA in the restored Adoption Center) so each half keeps the panel's left
+// and right bevels and independent pressed state. If deployment policy hides
+// one side, the remaining visible side occupies the full ButtD rectangle. If
+// both sides are hidden, row 3 is omitted. A visible side whose action is not
+// currently allowed (for instance Adopt when no Rehome server is active) is
+// drawn with muted text and ignores clicks.
 // A pet chosen from the page's list comes out as a visitor into the first free
 // adoption slot: the slot's adoption pet, made as
 // 4ddfe0 makes one, except that its LoadInfo and PetzInfo are the pet file's,
@@ -53,7 +53,6 @@
 // listed pet's file, of which only the lines about the pet itself are given out.
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {removeNativeRosterPetTask} from './native-pet-removal.js';
-import {createNativeTextureDrawing} from './native-texture-drawing.js';
 import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
 import {createNativeCasePetPopup} from './native-case-pet-popup.js';
 import {createNativeAreaLookup} from './native-area-lookup.js';
@@ -79,10 +78,12 @@ import {nativePetzInfoTraits} from './native-petz-info-storage.js';
 import {createNativeCaseIconCache} from './native-case-icon-cache.js';
 
 export const NATIVE_ADOPTION_REHOME_CONTROL='adoption.rehome',NATIVE_ADOPTION_REHOME_SHARE_CONTROL='adoption.rehome.share',NATIVE_ADOPTION_LOOKING_CONTROL='adoption.looking_for_home';
-const WIDTH=30,LEFT_BEVEL=6,RIGHT_BEVEL=5;
-const COLORS=Object.freeze({glyph:[0xff,0xff,0xff],shadow:[0x0d,0x2f,0x3f],heart:[0xf0,0x3c,0x6e],disabled:[0x47,0x7e,0x9e]});
-// A house with a heart on its front, 16 x 16 pixels.
-const HOUSE=Object.freeze(['.......WW.......','......WWWW......','.....WWWWWW.....','....WWW..WWW....','...WWW....WWW...','..WWW......WWW..','.WWW........WWW.','WWWW........WWWW','.WW..........WW.','.WW.HHH..HHH.WW.','.WW.HHHHHHHH.WW.','.WW.HHHHHHHH.WW.','.WW..HHHHHH..WW.','.WW...HHHH...WW.','.WW....HH....WW.','.WWWWWWWWWWWWWW.']);
+const SPLIT_GAP=1,SPLIT_BIAS=8;
+export const NATIVE_ADOPTION_REHOME_DISABLED_RGB=Object.freeze([0x78,0xa4,0xd4]);
+const LABELS=Object.freeze({
+ adopt:Uint8Array.from([...'Adopt'].map(c=>c.charCodeAt(0)).concat(0)),
+ rehome:Uint8Array.from([...'Rehome'].map(c=>c.charCodeAt(0)).concat(0)),
+});
 const nil=x=>x===null||x===0||x===undefined;
 const latin=bytes=>{const end=bytes.indexOf(0);return String.fromCharCode(...(end<0?bytes:bytes.subarray(0,end)));};
 // Pet files cross the worker boundary as base64 text.
@@ -104,91 +105,137 @@ export const sendNativeVisitorHome=(world,pet)=>runNativeSynchronousTask(addGoal
 // Going home: Goal 25 in its ten goals (GoalManager +14), or already going in through the Door (State 13).
 export const nativeVisitorGoingHome=pet=>pet.stateMachine?.field4===13||pet.execution.field3d50.field14.some(token=>token.field4===25);
 
+// Keep the same visitor across the naming, pledge and confirmation dialogs.
+// The door can start closing before a dialog opens. The pet can still be in
+// its slot then, but can no longer be adopted.
+export function createNativeAdoptionVisit(world,slot,pet,name,visitSeconds){
+ const sprite=world.global66aacc;
+ let ticks=0,waited=0,leaving=false,committing=false,outcome=null;
+ const present=()=>world.global66aacc===sprite&&slot.fieldc===pet;
+ function live(){
+  if(!outcome&&!committing&&!present())outcome='home';
+  return !outcome;
+ }
+ function sendHome(){
+  if(committing||leaving||!live())return false;
+  leaving=true;waited=0;sendNativeVisitorHome(world,pet);return true;
+ }
+ function tick(){
+  if(committing||!live()||world.getShlGlobals().field550!==0)return;
+  if(!leaving){if(++ticks>=Math.max(1,visitSeconds)*20)sendHome();return;}
+  if(++waited<20)return;
+  waited=0;if(!nativeVisitorGoingHome(pet))sendNativeVisitorHome(world,pet);
+ }
+ const available=()=>present()&&!pet.execution.flag3e0c&&!nativeVisitorGoingHome(pet);
+ const canAdopt=()=>!committing&&!leaving&&live()&&available();
+ function* adoptTask(save){
+  if(!canAdopt())return false;
+  // A late claim renewal must not send the pet away while the server
+  // decides, or while the browser is saving an accepted adoption.
+  let accepted=false,saved=false;
+  committing=true;
+  try{
+   accepted=(yield Object.freeze({kind:'dialog',module:null,id:0,parent:null,procedure:NATIVE_REHOMING_CONFIRM,param:null}))===1;
+   if(!accepted||!available())return false;
+   saved=yield* save();
+   // A declined write leaves the pet on the in-memory roster for Save Petz.
+   return true;
+  }finally{
+   committing=false;
+   if(accepted)outcome=saved?'adopted':'save-failed';
+   else sendHome();
+  }
+ }
+ function status(){live();return{name,outcome,leaving,seconds:Math.floor(ticks/20)};}
+ return{pet,live,sendHome,tick,canAdopt,adoptTask,status};
+}
+
 export function createNativeAdoptionRehome(world,{policy,shared=false,playerEnabled=()=>true,visitSeconds=60,open=()=>{}}={}){
- const sharedEnabled=()=>typeof shared==='function'?shared():shared;
- const returns=!!policy&&!policy.hidden(NATIVE_ADOPTION_REHOME_CONTROL),adopts=!!policy&&shared&&!policy.hidden(NATIVE_ADOPTION_LOOKING_CONTROL);
+ const sharedEnabled=()=>typeof shared==='function'?Boolean(shared()):Boolean(shared);
+ const returns=!!policy&&!policy.hidden(NATIVE_ADOPTION_REHOME_CONTROL),adopts=!!policy&&!policy.hidden(NATIVE_ADOPTION_LOOKING_CONTROL);
  if(!returns&&!adopts)return null;
- const states=new WeakMap(),frames=createNativeFilmstripFrames(world);let textures=null,visitor=null,startingVisitor=null;
- const state=s=>{let st=states.get(s);if(!st){st={full:null,pressed:false};states.set(s,st);}return st;};
+ const states=new WeakMap(),frames=createNativeFilmstripFrames(world);let visitor=null,startingVisitor=null;
+ const state=s=>{let st=states.get(s);if(!st){st={full:null,pressed:null,outside:false};states.set(s,st);}return st;};
  const rect=(l,t,r,b)=>({field0:l,field4:t,field8:r,fieldc:b});
- // Geometry (4ddbb0), after the four button rectangles: the Go To row's art rectangle is kept, Go To is narrowed.
- function layout(s){const st=state(s);st.full=rect(s.field3c90,s.field3c94,s.field3c98,s.field3c9c);s.field3c90=(st.full.field0+WIDTH)|0;}
- function bounds(s){const f=state(s).full;return f&&rect(f.field0,f.field4,(f.field0+WIDTH)|0,f.fieldc);}
- const enabled=()=>playerEnabled()&&((returns&&policy.allowed(NATIVE_ADOPTION_REHOME_CONTROL))||(adopts&&sharedEnabled()&&policy.allowed(NATIVE_ADOPTION_LOOKING_CONTROL)));
- // Sprite_Adpt input (4dd770), beside its button loop: press, then release over the button.
+ // Geometry (4ddbb0): capture ButtD's rectangle (+3c90..+3c9c) for the split Rehome row.
+ function layout(s){state(s).full=rect(s.field3c90,s.field3c94,s.field3c98,s.field3c9c);}
+ const rowRect=s=>state(s).full??rect(s.field3c90,s.field3c94,s.field3c98,s.field3c9c);
+ function bounds(s,kind){
+  const f=rowRect(s);if(!f||f.field8<=f.field0||f.fieldc<=f.field4)return null;
+  if(kind===undefined)return rect(f.field0,f.field4,f.field8,f.fieldc);
+  if(!adopts||!returns){
+   if(kind==='adopt')return adopts?rect(f.field0,f.field4,f.field8,f.fieldc):null;
+   if(kind==='rehome')return returns?rect(f.field0,f.field4,f.field8,f.fieldc):null;
+   return null;
+  }
+  const w=(f.field8-f.field0)|0,gap=w>=24?SPLIT_GAP:0,bias=w>=24?SPLIT_BIAS:0,leftWidth=Math.max(1,((w-gap-bias)>>1)|0);
+  if(kind==='adopt')return rect(f.field0,f.field4,(f.field0+leftWidth)|0,f.fieldc);
+  if(kind==='rehome')return rect((f.field0+leftWidth+gap)|0,f.field4,f.field8,f.fieldc);
+  return null;
+ }
+ const sideEnabled=kind=>Boolean(playerEnabled()&&(kind==='adopt'?adopts&&sharedEnabled()&&policy.allowed(NATIVE_ADOPTION_LOOKING_CONTROL):kind==='rehome'?returns&&policy.allowed(NATIVE_ADOPTION_REHOME_CONTROL):false));
+ const enabled=kind=>kind===undefined?sideEnabled('adopt')||sideEnabled('rehome'):sideEnabled(kind);
+ const insideRect=(x,y,r)=>Boolean(r&&x>=r.field0&&x<r.field8&&y>=r.field4&&y<r.fieldc);
+ const hitSide=(s,x,y)=>{for(const kind of ['adopt','rehome'])if(insideRect(x,y,bounds(s,kind)))return kind;return null;};
+ function pressed(s,kind){const st=state(s);return kind?st.pressed===kind&&!st.outside:st.pressed!==null&&!st.outside;}
+ // Sprite_Adpt input (4dd770): independent press, pointer leave/re-enter and release for each visible half.
  function input(actor,x,y,down,up,blocked,dirty){
-  tick(actor);
-  const s=actor.execution,st=state(s),r=bounds(s);if(!r)return false;
-  const inside=x>=r.field0&&x<r.field8&&y>=r.field4&&y<r.fieldc;
-  if(blocked||!enabled()){if(st.pressed){st.pressed=false;dirty(r);}return false;}
-  if(down&&inside){st.pressed=true;world.getShlGlobals().field514=10;dirty(r);return false;}
-  if(up&&st.pressed){st.pressed=false;dirty(r);if(inside){open('choose');return true;}}
+  visitor?.tick();
+  const s=actor.execution,st=state(s);
+  if(blocked){
+   if(st.pressed!==null){const r=bounds(s,st.pressed);st.pressed=null;if(!st.outside&&r)dirty(r);st.outside=false;}
+   return false;
+  }
+  if(down){
+   const hit=hitSide(s,x,y);
+   if(st.pressed!==null&&st.pressed!==hit){const prev=bounds(s,st.pressed);if(!st.outside&&prev)dirty(prev);st.pressed=null;st.outside=false;}
+   if(hit&&sideEnabled(hit)){st.pressed=hit;st.outside=false;world.getShlGlobals().field514=10;dirty(bounds(s,hit));}
+   return false;
+  }
+  if(up&&st.pressed!==null){
+   const kind=st.pressed,r=bounds(s,kind),inside=insideRect(x,y,r),wasDown=!st.outside;
+   st.pressed=null;st.outside=false;
+   if(wasDown&&r)dirty(r);
+   if(inside&&sideEnabled(kind)){open(kind);return true;}
+   return false;
+  }
+  if(st.pressed!==null){
+   const r=bounds(s,st.pressed),inside=insideRect(x,y,r)&&sideEnabled(st.pressed);
+   if(inside&&st.outside){st.outside=false;if(r)dirty(r);}
+   else if(!inside&&!st.outside){st.outside=true;if(r)dirty(r);}
+  }
   return false;
  }
- // Pixel access to the drawing destination (the world's 24-bit bottom-up back buffer, BGR; or 8-bit).
- function pixels(destination,body){
-  const t=textures??=createNativeTextureDrawing(world),bits=t.bitDepth(destination);if(bits!==24&&bits!==8)return;
-  const area=t.rectangle(destination,{}),origin=t.origin(destination,{}),stride=t.stride(destination),data=t.lock(destination),size=bits>>3,height=(area.fieldc-area.field4)|0,width=(area.field8-area.field0)|0;
-  const at=(x,y)=>{const col=(origin.field0+x)|0,row=(height-origin.field4-y-1)|0;if(col<0||col>=width||row<0||row>=height)return -1;const i=(Math.imul(stride,row)+Math.imul(col,size))|0;return i<0||i+size>data.length?-1:i;};
-  try{body({bits,get:(x,y)=>{const i=at(x,y);return i<0?null:data.slice(i,i+size);},set:(x,y,v)=>{const i=at(x,y);if(i>=0&&v)data.set(v,i);},put:(x,y,c)=>{const i=at(x,y);if(i<0)return;if(size===1)data[i]=c;else{data[i]=c[2];data[i+1]=c[1];data[i+2]=c[0];}}});}finally{t.unlock(destination);}
+ function drawCell(drawing,strip,frame,destination,fullWidth,cell){
+  const cellWidth=(cell.field8-cell.field0)|0;
+  if(cellWidth>=fullWidth){drawing.draw(strip,frame,destination,cell,cell,253);return;}
+  const mid=(cell.field0+((cellWidth+1)>>1))|0;
+  drawing.draw(strip,frame,destination,rect(cell.field0,cell.field4,(cell.field0+fullWidth)|0,cell.fieldc),rect(cell.field0,cell.field4,mid,cell.fieldc),253,true);
+  drawing.draw(strip,frame,destination,rect((cell.field8-fullWidth)|0,cell.field4,cell.field8,cell.fieldc),rect(mid,cell.field4,cell.field8,cell.fieldc),253,true);
  }
- const copy=(px,x0,x1,y0,y1)=>{const cols=[];for(let x=x0;x<x1;x++){const col=[];for(let y=y0;y<y1;y++)col.push(px.get(x,y));cols.push(col);}return cols;};
- const paste=(px,cols,x0,y0)=>cols.forEach((col,i)=>col.forEach((v,j)=>px.set(x0+i,y0+j,v)));
- // Sprite_Adpt drawing (4deba0), for the Go To row. A filmstrip frame is drawn whole (the
- // original blit takes no clip), so both buttons are composed from drawn Go To art: the
- // new button from the art in its own state (left part and right bevel), then the art in
- // Go To's state with its left bevel copied to the narrowed left edge.
- function drawGoTo(drawing,strip,index,destination,s,baseFrame){
-  const st=state(s),f=st.full,whole=f??rect(s.field3c90,s.field3c94,s.field3c98,s.field3c9c);
-  if(!f)return drawing.draw(strip,index,destination,whole,whole,253);
-  const own=(((baseFrame??frames.find(strip,'ButtD'))+(st.pressed?1:0))<<16)>>16,left=f.field0,top=f.field4,bottom=f.fieldc;let button=null,bevel=null;
-  drawing.draw(strip,own,destination,f,f,253);
-  pixels(destination,px=>{button=copy(px,left,(left+WIDTH-RIGHT_BEVEL)|0,top,bottom).concat(copy(px,(f.field8-RIGHT_BEVEL)|0,f.field8,top,bottom));});
-  drawing.draw(strip,index,destination,f,f,253);
-  pixels(destination,px=>{bevel=copy(px,left,(left+LEFT_BEVEL)|0,top,bottom);if(button)paste(px,button,left,top);paste(px,bevel,(left+WIDTH)|0,top);});
- }
- // Nearest game-palette entries (662cd8, BGRA) for an 8-bit surface.
- function palette(){
-  const table=world.global662cd8;if(!(table instanceof Uint8Array)||table.length<1024)return null;const out={};
-  for(const [name,[r,g,b]]of Object.entries(COLORS)){let best=0,score=Infinity;for(let i=0;i<256;i++){const dr=table[i*4+2]-r,dg=table[i*4+1]-g,db=table[i*4]-b,d=dr*dr+dg*dg+db*db;if(d<score){score=d;best=i;}}out[name]=best;}
-  return out;
- }
- // After the four buttons: the house with a heart on the new button (white with a dark shadow, as the labels).
- function draw(drawing,strip,destination,s){
-  const st=state(s),r=bounds(s);if(!r)return;
-  pixels(destination,px=>{
-   const colors=px.bits===8?palette():COLORS;if(!colors)return;const put=(x,y,c)=>{if(x>=r.field0&&x<r.field8&&y>=r.field4&&y<r.fieldc)px.put(x,y,c);};
-   const on=enabled(),shift=st.pressed?1:0,gx=((r.field0+r.field8-HOUSE[0].length)>>1)+shift,gy=((r.field4+r.fieldc-HOUSE.length)>>1)+shift;
-   for(let pass=0;pass<3;pass++)for(let j=0;j<HOUSE.length;j++)for(let i=0;i<HOUSE[j].length;i++){const c=HOUSE[j][i];
-    if(pass===0&&c==='W'&&on)put(gx+i+1,gy+j+1,colors.shadow);
-    else if(pass===1&&c==='W')put(gx+i,gy+j,on?colors.glyph:colors.disabled);
-    else if(pass===2&&c==='H')put(gx+i,gy+j,on?colors.heart:colors.disabled);}
-  });
+ // Sprite_Adpt drawing (4deba0): compose the two bevelled buttons (or one full button when the other side is hidden) and draw their labels.
+ function draw(drawing,strip,destination,s,baseFrame,drawLabel){
+  const f=bounds(s);if(!f)return;
+  const base=baseFrame??frames.find(strip,'ButtD'),fullWidth=(f.field8-f.field0)|0;
+  const frameFor=kind=>(((base+(pressed(s,kind)?1:0))<<16)>>16);
+  for(const kind of ['adopt','rehome']){
+   const cell=bounds(s,kind);
+   if(cell)drawCell(drawing,strip,frameFor(kind),destination,fullWidth,cell);
+  }
+  if(typeof drawLabel==='function'){
+   for(const kind of ['adopt','rehome']){
+    const cell=bounds(s,kind);
+    if(cell)drawLabel(LABELS[kind],cell,sideEnabled(kind),pressed(s,kind));
+   }
+  }
  }
  const slotRef=(s,i)=>s['field'+(0x3ce4+i*16).toString(16)];
- // The visitor is out while it holds an Adoption Center slot of the current sprite.
- function live(){if(!visitor||visitor.outcome)return false;const s=world.global66aacc?.execution;if(nil(s)||![0,1].some(i=>slotRef(s,i).fieldc===visitor.pet)){visitor.outcome='home';return false;}return true;}
- // Each Adoption Center update: the visit's clock, counted while no modal dialog is open; once the
- // time is up, Goal 25 again each second while the visitor has lost it (header).
- function tick(){
-  if(!live()||world.getShlGlobals().field550!==0)return;
-  if(!visitor.leaving){if(++visitor.ticks>=Math.max(1,visitSeconds)*20)sendHome();return;}
-  if(++visitor.waited<20)return;
-  visitor.waited=0;if(!nativeVisitorGoingHome(visitor.pet))sendNativeVisitorHome(world,visitor.pet);
- }
- function sendHome(){if(!live()||visitor.leaving)return false;visitor.leaving=true;visitor.waited=0;sendNativeVisitorHome(world,visitor.pet);return true;}
- // Adopt Now (4de7a0), after the naming dialog and the pledge for a slot pet: a visitor's
- // adoption completes only when the page has had the server accept it.
- function* adoptTask(pet){
-  if(!visitor||visitor.pet!==pet||visitor.outcome)return true;
-  const accepted=(yield Object.freeze({kind:'dialog',module:null,id:0,parent:null,procedure:NATIVE_REHOMING_CONFIRM,param:null}))===1;
-  if(accepted)visitor.outcome='adopted';else{visitor.refused=true;sendHome();}
-  return accepted;
- }
+ const sendHome=()=>visitor?.sendHome()??false;
  const isVisitor=pet=>!!visitor&&visitor.pet===pet;
+ const visitFor=pet=>isVisitor(pet)?visitor:null;
  // The visitor comes out (operations below): the slot pet of 4ddfe0, made from the loaded LoadInfo and PetzInfo.
  function bringOut(descriptor,info,name){
-  const a=world.global66aacc,s=a?.execution,h=nativeRuntimeMemoryFor(a);if(nil(s)||!h||live())return false;
+  const a=world.global66aacc,s=a?.execution,h=nativeRuntimeMemoryFor(a);if(nil(s)||!h||visitor?.live())return false;
   const slot=[0,1].find(i=>nil(slotRef(s,i).fieldc));if(slot===undefined)return false;
   const call=(n,...args)=>{if(typeof world[n]!=='function')throw Error(`Rehoming requires ${n}.`);return world[n](...args);},links=createNativeReferenceLink(world);
   const known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address);
@@ -209,13 +256,13 @@ export function createNativeAdoptionRehome(world,{policy,shared=false,playerEnab
    call('initializeNativeBreedNormal',pet,descriptor,0);
   }finally{startingVisitor=null;}
   ps.field39a8|=0x200;createNativePetActionMapping(world).invoke(pet,ps.field0,0x8c8,0x265,1,2);
-  visitor={pet,name,ticks:0,leaving:false,waited:0,outcome:null};return true;
+  visitor=createNativeAdoptionVisit(world,reference,pet,name,visitSeconds);return true;
  }
  // A free adoption slot for a visitor to come out into.
  function room(){const s=world.global66aacc?.execution;return!nil(s)&&[0,1].some(i=>nil(slotRef(s,i).fieldc));}
- function status(){if(!visitor)return null;live();return{name:visitor.name,outcome:visitor.outcome,leaving:visitor.leaving,seconds:Math.floor(visitor.ticks/20)};}
+ const status=()=>visitor?.status()??null;
  const startupDescriptor=pet=>startingVisitor?.pet===pet?startingVisitor.descriptor:null;
- return{layout,bounds,input,drawGoTo,draw,room,pressed:s=>state(s).pressed,width:WIDTH,adoptTask,isVisitor,bringOut,startupDescriptor,sendHome,status,forget:()=>{if(visitor?.outcome)visitor=null;}};
+ return{layout,bounds,input,draw,room,pressed,enabled,visitFor,isVisitor,bringOut,startupDescriptor,sendHome,status,forget:()=>{if(!visitor?.live())visitor=null;}};
 }
 
 // A visitor arrives as the adoption pets of 4ddfe0 do, with no owner. Adopt Now's naming coordinator (40fef0) offers as
@@ -294,11 +341,11 @@ export function createNativeRehomingOperations(world,{manager,filesystem,run}){
    const type=f.born?1:0;let text=h.readPointer(world.global66a948,(species==='cat'?8:0)+type*4);
    if(index>=0){const flags=new DataView(row(index).buffer,row(index).byteOffset,0x430).getUint32(0x314,true);if((flags&8)||!(flags&1)||(flags&16)){const own=h.readPointer(createNativeCaseIconCache(world).get(world.global66a920,row(index)),8+type*4);if(bytes(own)[0]!==0)text=own;}}
    const words=latin(bytes(text)).split(/[\x09-\x0d ]+/).filter(Boolean),category=f.age>=0&&f.age<=5?0:f.age>=6&&f.age<=11?1:f.age>29?3:2;
-   const time=at(0,4);new DataView(time.buffer,time.byteOffset,4).setInt32(0,f.date,true);const tm=call('localtime',time),t=nil(tm)?null:bytes(tm),td=t&&new DataView(t.buffer,t.byteOffset,t.length),month=td?td.getInt32(16,true):-1;
-   const date=month>=0&&month<12?`${MONTHS[month]} ${td.getInt32(12,true)}, ${td.getInt32(20,true)+1900}`:'';
+   const time=at(0,4);new DataView(time.buffer,time.byteOffset,4).setInt32(0,f.date,true);const tm=f.date?call('localtime',time):null,t=nil(tm)?null:bytes(tm),td=t&&new DataView(t.buffer,t.byteOffset,t.length),month=td?td.getInt32(16,true):-1;
+   const date=month>=0&&month<12?ansi0(0x400,`${MONTHS[month]} ${td.getInt32(12,true)}, ${td.getInt32(20,true)+1900}`):load(0x1c02,0x400);
    const blank=ansi0(0x100,' '),pregnant=f.female&&!f.noPregnancyLine;
    const out=at(0x1400,0x1000);out.fill(0);
-   call('sprintf',out,load(0x1bdd,0xa00,0x200),blank,f.purebred?ansi0(0x200,breed):load(0x1be3,0x200),load(f.female?0x1be4:0x1be5,0x300),load(f.born?0x1be0:0x1bdf,0x340),ansi0(0x400,date),ansi0(0x500,words[category]??''),load(f.female?0x1be1:0x1be2,0x380),load(f.fixed?0x1be6:0x1be7,0x3c0),blank,pregnant?load(0x1be8,0x600):blank,pregnant?load(f.pregnant?0x1be6:0x1be7,0x640):blank,blank,0,0,0,0,0,0,0,0,0,0);
+   call('sprintf',out,load(0x1bdd,0xa00,0x200),blank,f.purebred?ansi0(0x200,breed):load(0x1be3,0x200),load(f.female?0x1be4:0x1be5,0x300),load(f.born?0x1be0:0x1bdf,0x340),date,ansi0(0x500,words[category]??''),load(f.female?0x1be1:0x1be2,0x380),load(f.fixed?0x1be6:0x1be7,0x3c0),blank,pregnant?load(0x1be8,0x600):blank,pregnant?load(f.pregnant?0x1be6:0x1be7,0x640):blank,blank,0,0,0,0,0,0,0,0,0,0);
    const lines=latin(out).split('\r\n'),rows=[];for(const n of [1,2,3,4,5,7]){const m=/^\s*(.*?)\s*\t+\s*(.*?)\s*$/.exec(lines[n]??'');if(m&&m[1]&&m[2])rows.push([m[1],m[2]]);}
    return{rows};
   }finally{h.releaseStackStorage(raw);}

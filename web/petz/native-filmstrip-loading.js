@@ -10,15 +10,62 @@ import { createNativeSpriteLoading } from './native-sprite-loading.js';
 import { restoredRoomInventory } from './native-restored-room-inventory.js';
 
 // Filmstrip434c40, shared SPR parse4346d0 and process registry4345d0/4d6840.
-// Cache keys are exact case-sensitive ANSI paths, independent of libraries.
+// Stock cache keys are exact case-sensitive ANSI paths, independent of libraries.
 // Successful entries own copied Sprite data; XMemory is unlocked and destroyed.
 // The registry is process global662120: it is published as a non-enumerable
 // property, so wrappers of the initialized world (each breed module's
 // registerStartupProvider Proxy, Object.create adapters) reach the same cache.
 const processCache = Symbol('Filmstrip process cache662120');
+const lookupIndex = Symbol('Filmstrip process cache index');
+function terminatedAsciiKey(bytes) {
+  let out = '';
+  for (let i = 0; i < bytes.length && bytes[i] !== 0; i++) out += String.fromCharCode(bytes[i]);
+  return out;
+}
+function exactTerminatedMatch(name, previous) {
+  let at = 0;
+  while (at < name.length && at < previous.length && name[at] === previous[at]) {
+    if (name[at] === 0) break;
+    at++;
+  }
+  return at < name.length && at < previous.length && name[at] === 0 && previous[at] === 0;
+}
+function syncFilmstripIndex(cache) {
+  let state = cache[lookupIndex];
+  if (!state) {
+    state = { count: 0, first: null, byKey: new Map(), byItem: new WeakMap() };
+    Object.defineProperty(cache, lookupIndex, { value: state });
+  }
+  const total = cache.field4 | 0, first = total > 0 ? cache.field0?.[0] ?? null : null;
+  if (total < state.count || (state.count > 0 && first !== state.first)) {
+    state.count = 0; state.first = null; state.byKey.clear(); state.byItem = new WeakMap();
+  }
+  for (let i = state.count; i < total; i++) {
+    const entry = cache.field0?.[i];
+    if (!nil(entry) && entry.name instanceof Uint8Array) {
+      const key = terminatedAsciiKey(entry.name), owner = itemFilms.get(entry);
+      if (owner) {
+        let map = state.byItem.get(owner);
+        if (!map) { map = new Map(); state.byItem.set(owner, map); }
+        let list = map.get(key);
+        if (!list) { list = []; map.set(key, list); }
+        list.push(i);
+      } else {
+        let list = state.byKey.get(key);
+        if (!list) { list = []; state.byKey.set(key, list); }
+        list.push(i);
+      }
+    }
+  }
+  state.count = total; state.first = first;
+  return state;
+}
 // The two editions intentionally supply different bytes at the same native
 // room and Adoption Center paths. Both live owners retain their own sprites.
 const restoredRoomFilms = new WeakSet();
+// A new toy or garment retains its template's SPR filenames. Its own frames
+// must stay separate even if the stock item is already on the same shelf.
+const itemFilms = new WeakMap();
 const roomSpriteFiles = new Set(Object.values(restoredRoomInventory).flatMap(room =>
   Object.keys(room.props).filter(key => key.startsWith('SPR:')).map(key => key.slice(4) + '.SPR')));
 const pathDecoder = new TextDecoder('windows-1252');
@@ -91,11 +138,15 @@ function ansi(value) {
   const end = value.indexOf(0); if (end < 0) fail('terminated ANSI path');
   return value.subarray(0, end + 1);
 }
+const filmstripLoadingCache = new WeakMap();
 export function createNativeFilmstripLoading(world) {
+  const cacheable = world && (typeof world === 'object' || typeof world === 'function');
+  if (cacheable) { const cached = filmstripLoadingCache.get(world); if (cached !== undefined) return cached; }
   const rawMemory = createNativeRawMemory(world), loading = createNativeMemoryLoading(world);
   const destruction = createNativeMemoryDestruction(world), sprites = createNativeSpriteLoading(world);
   const stacks = createNativeAlpoInitialization(null, { allocateNativePetConstruction: size => allocate(world, size) });
-  function construct(raw, library) { return createNativeTextureBitmap(world).construct(raw, library); }
+  let textureBitmap, stackDestruction;
+  function construct(raw, library) { return (textureBitmap ??= createNativeTextureBitmap(world)).construct(raw, library); }
   function usesRestoredRoomSprite(name, library) {
     if (!world.restoredRoomSet && !world.restoredFamilyRoom) return false;
     const path = pathDecoder.decode(name.subarray(0, -1));
@@ -162,16 +213,17 @@ export function createNativeFilmstripLoading(world) {
       if (nil(path)) return finish(false);
       const name = ansi(path), cache = getNativeFilmstripCache(world);
       const restoredFilm = usesRestoredRoomSprite(name, strip.field4);
-      let index = 0;
-      for (; index < cache.field4; index++) {
-        const entry = cache.field0[index];
-        if (restoredRoomFilms.has(entry) !== restoredFilm) continue;
-        const previous = entry.name;
-        let at = 0;
-        while (at < name.length && at < previous.length && name[at] === previous[at]) {
-          if (name[at] === 0) break; at++;
-        }
-        if (at < name.length && at < previous.length && name[at] === 0 && previous[at] === 0) break;
+      const first = nil(strip.field4) ? null : world.getRawMemoryLibraryHandles?.(strip.field4)?.[0];
+      // Existing sprites can keep the previous artwork alive when a
+      // personal appearance is installed or removed under the same path.
+      const item = first?.importedItem || world.nativeAssetTrial && first?.container?.startsWith('Toyz/') ? first : world.localItemFilms?.get(first?.container);
+      const indexed = syncFilmstripIndex(cache), queryKey = terminatedAsciiKey(name);
+      const candidates = (item ? indexed.byItem.get(item)?.get(queryKey) : indexed.byKey.get(queryKey)) ?? [];
+      let index = cache.field4;
+      for (let c = 0; c < candidates.length; c++) {
+        const candidate = candidates[c], entry = cache.field0[candidate];
+        if (!entry || restoredRoomFilms.has(entry) !== restoredFilm || itemFilms.get(entry) !== item) continue;
+        if (exactTerminatedMatch(name, entry.name)) { index = candidate; break; }
       }
       if (index === cache.field4) {
         if (loading.load(temporary, path, 'rb', 0, true) !== 0) return finish(false);
@@ -193,6 +245,7 @@ export function createNativeFilmstripLoading(world) {
         append(world, cache, strip.field148);
         const published = strip.field148; published.field0 = (published.field0 + 1) | 0;
         if (restoredFilm) restoredRoomFilms.add(published);
+        if (item) itemFilms.set(published, item);
       } else {
         if (cache.field0[index].field0 === 0) {
           if (loading.load(temporary, path, 'rb', 0, true) !== 0) return finish(false);
@@ -202,7 +255,7 @@ export function createNativeFilmstripLoading(world) {
         }
         const entry = cache.field0[index]; strip.field148 = entry; entry.field0 = (entry.field0 + 1) | 0;
       }
-      if (!nil(strip.field114)) { createNativeStackDestruction(world).deleteStack(strip.field114, 1); strip.field114 = null; }
+      if (!nil(strip.field114)) { (stackDestruction ??= createNativeStackDestruction(world)).deleteStack(strip.field114, 1); strip.field114 = null; }
       const allocated = allocate(world, 0xa4);
       let auxiliary = null;
       if (!nil(allocated)) {
@@ -220,5 +273,7 @@ export function createNativeFilmstripLoading(world) {
       throw error;
     }
   }
-  return { construct, load, parse, hostServices: { constructNativePetz5Filmstrip: construct, loadNativePetz5Filmstrip: load } };
+  const api = { construct, load, parse, hostServices: { constructNativePetz5Filmstrip: construct, loadNativePetz5Filmstrip: load } };
+  if (cacheable) filmstripLoadingCache.set(world, api);
+  return api;
 }

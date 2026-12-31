@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Kitchen Magnet.toy",
+  "origin": "installation",
+  "size": 130712,
+  "sha256": "b049211d2ee77b4ea9599a0e1856954a30768e17c624d2fa374a6dd376c2d47f",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 36864,
+        "size": 36864,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 73728,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 77824,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 36864,
+      "size": 35320
+    },
+    "sha256": {
+      "pe/headers.bin": "84d3035080cf5fa9c086d84a895a99d9750da7ec1bc79149c0acea482ffcb653",
+      "pe/.text.bin": "010450f73c969ed1b7396e000a537b85195be387686e94828508bebcb1efc13b",
+      "pe/.rdata.bin": "9e4f704bd201e51e741dbbd3647b687571d3a556a7c34782dd737a7aa59325cc",
+      "pe/.data.bin": "6d6421a00558687e6c7a1d8f0bdc9c82795f1ce5043162ec030e03ca874324f1",
+      "pe/.reloc.bin": "6c94dbb0cff5829cb40c5440424d62c3f99a1fcb5070b920781065321f4ffae0",
+      "pe/debug.bin": "d1c7bd21226536837aeb93bb050a0690b06ea7d8243ff044d683dab2d2ce8e83"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "KITCHEN_MAGNET_A", "language": 1033, "codepage": 0, "rva": 38096, "size": 452, "sha256": "dc0419266d86a8882be9039edd3d8bea873794d4840a9170d1e897fcc2febcf5", "kind": "filmstrips", "file": "filmstrips/KITCHEN_MAGNET_A.flh"},
+    {"type": "FLH", "name": "KITCHEN_MAGNET_B1", "language": 1033, "codepage": 0, "rva": 38552, "size": 452, "sha256": "7f1650fd60cb1c8d4c5c31f2adb11423526f5e61e41ccbc8ad5861b1eb10a81f", "kind": "filmstrips", "file": "filmstrips/KITCHEN_MAGNET_B1.flh"},
+    {"type": "FLH", "name": "KITCHEN_MAGNET_B2", "language": 1033, "codepage": 0, "rva": 39008, "size": 452, "sha256": "12a480d7b36ea232aaf2d779f8e052e390a352131905c78677240659548f139f", "kind": "filmstrips", "file": "filmstrips/KITCHEN_MAGNET_B2.flh"},
+    {"type": "FLH", "name": "KITCHEN_MAGNET_Y", "language": 1033, "codepage": 0, "rva": 39464, "size": 452, "sha256": "59b9245a221b0a7c0e89f882cfcb7ee21cbb1f4805611b74fd300cc75f02b4e6", "kind": "filmstrips", "file": "filmstrips/KITCHEN_MAGNET_Y.flh"},
+    {"type": "FLH", "name": "KITCHEN_MAGNET_Z", "language": 1033, "codepage": 0, "rva": 39920, "size": 452, "sha256": "dbb20ba7f60fb8675879e0b837c7d75d6ca1b1cbb4997c539db525f6c2d3ab27", "kind": "filmstrips", "file": "filmstrips/KITCHEN_MAGNET_Z.flh"},
+    {"type": "FLM", "name": "KITCHEN_MAGNET_A", "language": 1033, "codepage": 0, "rva": 40376, "size": 7336, "sha256": "4438c3b8e4841620b4465f6e00c154cc56eb2893442ce586d072221e1fd74a21", "kind": "filmstrips", "file": "filmstrips/KITCHEN_MAGNET_A.jxl", "note": {"frames": "filmstrips/KITCHEN_MAGNET_A.flh", "palette": "game"}, "picture": {"sha256": "ec52b34455e5f1c9ce2fad36c2068d2d5224bca332cfee5f0ca1eae9eba87481", "size": 9286, "width": 36, "height": 228, "bits": 8, "head": "424d4624000000000000360400002800000024000000e400000001000800000000001020000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "KITCHEN_MAGNET_B1", "language": 1033, "codepage": 0, "rva": 47712, "size": 6428, "sha256": "deb47573fee1b25cd1a17b2871e88d05fcbfbbabcdcb1a2f82bce68b77dd52f6", "kind": "filmstrips", "file": "filmstrips/KITCHEN_MAGNET_B1.jxl", "note": {"frames": "filmstrips/KITCHEN_MAGNET_B1.flh", "palette": "game"}, "picture": {"sha256": "8ed13c983f8a14d86d444f22a98d2a785969aa53c4ffb5c780d9c583c1ab4554", "size": 7630, "width": 28, "height": 234, "bits": 8, "head": "424dce1d00000000000036040000280000001c000000ea00000001000800000000009819000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "KITCHEN_MAGNET_B2", "language": 1033, "codepage": 0, "rva": 54144, "size": 5448, "sha256": "323b008545468af4e724c41d31784d4d699dcc1b1646658852a601769e983cac", "kind": "filmstrips", "file": "filmstrips/KITCHEN_MAGNET_B2.jxl", "note": {"frames": "filmstrips/KITCHEN_MAGNET_B2.flh", "palette": "game"}, "picture": {"sha256": "b289daced30a1e61d4a6534beb4fd0837fe7c41b192937c272842b1ec1bc93ba", "size": 6526, "width": 24, "height": 227, "bits": 8, "head": "424d7e19000000000000360400002800000018000000e300000001000800000000004815000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "KITCHEN_MAGNET_Y", "language": 1033, "codepage": 0, "rva": 59592, "size": 6596, "sha256": "cc6607a5ebe1ceced9d2013abfcbdf41fa3806164f5b53f0a90f848100be32ab", "kind": "filmstrips", "file": "filmstrips/KITCHEN_MAGNET_Y.jxl", "note": {"frames": "filmstrips/KITCHEN_MAGNET_Y.flh", "palette": "game"}, "picture": {"sha256": "124d6b5e12cf37fecd7a5b7495e9cc48bd15e0ed9511ad6c504383986ef17dae", "size": 7798, "width": 28, "height": 240, "bits": 8, "head": "424d761e00000000000036040000280000001c000000f00000000100080000000000401a000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "KITCHEN_MAGNET_Z", "language": 1033, "codepage": 0, "rva": 66192, "size": 5640, "sha256": "4c641d04ad21f449f01dd7efe5fc6975c32d04dbda69c8e7ae23f23699919ca6", "kind": "filmstrips", "file": "filmstrips/KITCHEN_MAGNET_Z.jxl", "note": {"frames": "filmstrips/KITCHEN_MAGNET_Z.flh", "palette": "game"}, "picture": {"sha256": "2aee485837cccf861db84f63ec36de05d22e22c28dedf7ada893f6fa2d5377ff", "size": 6718, "width": 24, "height": 235, "bits": 8, "head": "424d3e1a000000000000360400002800000018000000eb00000001000800000000000816000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "TXT", "name": "BEVENT_KITCHEN_MAGNET", "language": 1033, "codepage": 0, "rva": 71832, "size": 81, "sha256": "fabb566efd2296000f46de335eed41d070d3de4a30bc8f9f26ef9fdb449d6e30", "kind": "text", "file": "text/BEVENT_KITCHEN_MAGNET.txt"},
+    {"type": "TXT", "name": "SOUNDS_KITCHEN_MAGNET", "language": 1033, "codepage": 0, "rva": 71920, "size": 59, "sha256": "73c06d02546043eacbc61a5d41b6656d06216b6c792e920f78aaf92eef6e952b", "kind": "text", "file": "text/SOUNDS_KITCHEN_MAGNET.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 71984, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 72064, "size": 116, "sha256": "ae6eba335cb01794bf54700c8ee73b2aef14d493826078bd5d8e78458acda793", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 38016, "size": 76, "sha256": "17fa0350709b0b726c0d78cfa4533750be3d0fc4c4c27af653fd20a0c20ce96e", "kind": "load info", "file": "load info.json"}
+  ]
+}

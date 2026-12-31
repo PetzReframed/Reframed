@@ -18,6 +18,7 @@ import {createNativeLnzTextOutput} from './native-lnz-text-output.js';
 // a seed that is a coat code gets BN.lnz as that coat instead of the merged text.
 import {decodeNativeBase64} from './native-base64.js';
 import {NativeRandom} from './goal-selection.js';
+import {isNativeBreedChildDigest} from './native-breed-startup-values.js';
 import {isNativeBunnyCoatSeed,nativeBunnyAdoptionChoice,nativeBunnyCoatText} from './native-bunny-coats.js';
 
 const LOOK_SECTIONS = ['[256 Eyelid Color]', '[Texture List]', '[Ballz Info]', '[Paint Ballz]', '[Add Ball]'];
@@ -50,7 +51,10 @@ export function mergeNativeBunnyLooks(bn, albino, brown, pink) {
   for (let i = 0; i < text.length; i++) out[i] = text.charCodeAt(i);
   return out;
 }
-const isBunny = packet => packet?.modules?.[0]?.container === 'Catz/Bunny.cat';
+const isBunny = packet => packet?.modules?.[0]?.container === 'Catz/Bunny.cat' && !isNativeBreedChildDigest(packet.modules[0].sha256);
+// Custom breeds also use BN.lnz and BNKIT.lnz. Keep the file's own appearance,
+// including when the child replaces Bunny.cat under the original name.
+const custom = (world,libraries) => libraries && isNativeBreedChildDigest(world?.getRawMemoryLibraryHandles?.(libraries)?.[0]?.sha256);
 // The look textures join the Bunny packet as Petz 5 Rez rows and declared names.
 export function nativeBunnyLooksPacket(packet, looks) {
   if (!looks || !isBunny(packet)) return packet;
@@ -151,17 +155,17 @@ export function createNativeBunnyLooks(packets, looks, {palette: resolvePalette}
   let merged,adoptionDepth=0,savedProfiles=null,savedExpected=null;
   const coats=new Map();
   return { withAdoption(callback){adoptionDepth++;try{return callback();}finally{adoptionDepth--;}},
-    adoptionSeed(name,seed){return adoptionDepth&&isBnLnz(name)?nativeBunnyAdoptionSeed(seed):seed;},
-    repairSaved(name,bytes){
+    adoptionSeed(name,seed,world,libraries){return adoptionDepth&&isBnLnz(name)&&!custom(world,libraries)?nativeBunnyAdoptionSeed(seed):seed;},
+    repairSaved(name,bytes,world,libraries){
       const path=String.fromCharCode(...name.subarray(0,name.indexOf(0))).toLowerCase(),base=path.slice(path.lastIndexOf('\\')+1);
-      if(!['bn.lnz','bnkit.lnz'].includes(base)||!(bytes instanceof Uint8Array)||bytes.length>1024*1024)return bytes;
+      if(!['bn.lnz','bnkit.lnz'].includes(base)||custom(world,libraries)||!(bytes instanceof Uint8Array)||bytes.length>1024*1024)return bytes;
       const candidate=sections(bytes);if(!candidate||candidate.map.get('[Ballz Info]')?.length!==67||candidate.map.get('[Add Ball]')?.length!==27)return bytes;
       this.text(Uint8Array.of(98,110,46,108,110,122,0));
       if(!savedExpected){const resources=looks.resources.map(row=>({name:row.name,bytes:rowBytes(row)}));savedExpected=savedProfiles.map(profile=>materializedBunnyLook(profile,resources));}
       return repairMaterializedBunnyTail(bytes,savedExpected);
     },
-    text(name,seed) {
-    if (!isBnLnz(name)) return null;
+    text(name,seed,world,libraries) {
+    if (!isBnLnz(name)||custom(world,libraries)) return null;
     // A coat code (native-bunny-coats.js): BN.lnz as that coat. Every other seed, and a read without one, gets the merged looks.
     if (isNativeBunnyCoatSeed(seed)) {
       const code = seed >>> 0;

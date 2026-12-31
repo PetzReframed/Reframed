@@ -1,0 +1,6 @@
+Sounds root path=Art\Sprites\Toyz\Ducky_X1\Sounds
+ducky1.wav
+ducky2.wav
+ducky3.wav
+ducky4.wav
+ducky5.wav

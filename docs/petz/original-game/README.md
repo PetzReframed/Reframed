@@ -7,7 +7,8 @@ Which quirks of the original Petz 5 does Reframed preserve? The notes cover thos
 | Page | Contents |
 | --- | --- |
 | [PetzA feature review](petza-features.md) | A review of PetzA's features from static evidence, overlaps with the port and candidates. |
-| [Petz 5 quirks and hidden interactions](quirks.md) | Surprising behaviour of the original found by reading its code: hidden breeds, breeding rules, dead code and odd details. |
+| [Petz 5 quirks and hidden interactions](quirks.md) | Surprising behaviour of the original found by reading its code: hidden breeds, adoption, family, everyday behaviour, petting, spraying, carrying and trick training. |
+| [Petz 5 quirks: rooms, interface and mini-games](quirks-world-and-interface.md) | Surprising behaviour of the original across rooms, scene travel, the garden, General Options, Cleanup, the Help menu, the Salon, adopted files, photos, voice commands and mini-games. |
 
 ## Bugs of the original game
 
@@ -34,6 +35,7 @@ with its own source evidence and regression limits.
 | [Circle drawing loses row padding on some surface widths](../engine/bugs/original/circle-drawing-loses-row-padding.md) | Circle drawing drops row padding when converting a byte stride to whole pixels. |
 | [Scaled bitmap rows disagree with their allocated stride](../engine/bugs/original/scaled-bitmap-rows-use-a-wrong-stride.md) | The scaler and the allocator disagree on the row stride of a scaled bitmap. |
 | [XMemory line reading peeks past an unterminated final line](../engine/bugs/original/xmemory-line-reading-peeks-past-the-end.md) | Reading an unterminated last line looks one byte past the allocation. |
+| [LnZ texture fixup reads past the loaded texture list](../engine/bugs/original/texture-fixup-reads-past-the-texture-list.md) | `LnZ::FixTextures` indexes the texture array without checking null or the loaded `[Texture List]` count. |
 | [Close confirmation can decrement the modal counter twice](../engine/bugs/original/close-confirmation-decrements-the-modal-counter-twice.md) | A confirmed close of another window can leave the modal counter at -1 and input blocked. |
 | [Daily history evicts snapshots without freeing their storage](../engine/bugs/original/daily-history-leaks-evicted-snapshots.md) | The daily history drops its oldest snapshot without freeing it. |
 | [The clock fails after 2038-01-19](../engine/bugs/original/the-clock-fails-after-2038.md) | 32-bit time makes every launch and clock repaint fault after 2038-01-19. |
@@ -41,6 +43,7 @@ with its own source evidence and regression limits.
 | [An endless pickup retry writes past a layered script buffer](../engine/bugs/original/pickup-retry-overruns-a-layered-script-buffer.md) | An endless pickup retry fills a layered script stack and writes past it. |
 | [A saved age or fatness outside 0 to 100 shapes the pet without a limit](../engine/bugs/original/age-or-fatness-outside-0-to-100-shapes-the-pet.md) | An edited age or fatness outside 0 to 100 shapes the pet without a limit. |
 | [A history sample in the future blocks that tag](../engine/bugs/original/future-history-sample-blocks-its-tag.md) | A history sample moved past the clock blocks new samples of its tag. |
+| [Missing adult cat sounds](../engine/bugs/original/missing-cat-sounds.md) | Five breeds name missing or unreachable recordings. The port corrects the names, uses matching calls or looks up the named breed. |
 | [Two dog breeds' sound lists name sounds that cannot be found](../engine/bugs/original/sound-list-rows-name-sounds-that-cannot-be-found.md) | Seven rows of the Dachshund's and the Jack Russell's sound lists are silent in the original. Reframed corrects their names. |
 
 ### Interface
@@ -62,14 +65,14 @@ with its own source evidence and regression limits.
 
 ### Pets
 
-- [Stock cat coats use inconsistent texture and inheritance definitions](../pets/bugs/original/stock-cat-coat-definitions.md)
-
 | Bug | Summary |
 | --- | --- |
+| [Stock cat coats use inconsistent texture and inheritance definitions](../pets/bugs/original/stock-cat-coat-definitions.md) | Some original cat breeds have coat definitions that disagree with their visible markings or inheritance roles. |
 | [Releasing a pet shifts its body before choosing the landing](../pets/bugs/original/release-shifts-the-body-before-the-landing.md) | State9's release branch skips the scruff alignment, so a released pet can take a longer landing. |
 | [Grounded releases can select an airborne landing sequence](../pets/bugs/original/grounded-release-selects-an-airborne-landing.md) | State10 measures nearness to the ground from the screen bottom, not from the floor. |
 | [Manually edited odd eyes lose their pair during inheritance](../pets/bugs/original/odd-eyes-lose-their-pair-in-inheritance.md) | Inheritance copies one iris colour to both eyes, so edited odd eyes are not inherited as a pair. |
 | [A litter that becomes due in the room goes to an empty Nursery](../pets/bugs/original/litter-due-in-a-room-goes-to-an-empty-nursery.md) | A litter that falls due while the mother is out leads to an empty Nursery. |
+| [A grown litter called in another room goes to an empty Nursery](../pets/bugs/original/grown-litter-called-in-another-room-goes-to-an-empty-nursery.md) | Calling a parent out in another room when its young have grown up still switches to an empty Nursery. |
 | [Automatic nesting and put-to-bed searches use an empty candidate list](../pets/bugs/original/nesting-and-put-to-bed-search-an-empty-list.md) | The nesting and put-to-bed filters pass an empty candidate list, so automatic searches fail. |
 | [Forgetting a sprite corrupts association indexes](../pets/bugs/original/forgetting-a-sprite-corrupts-association-indexes.md) | Moving a departed peer's associations to the anonymous key corrupts the index list. |
 | [Child creation discards an allocated ancestry copy](../pets/bugs/original/child-creation-leaks-an-ancestry-copy.md) | Every new child leaks a discarded 52-byte ancestry copy. |
@@ -86,6 +89,7 @@ with its own source evidence and regression limits.
 | [Pick A Pet pauses the breed folders](../pets/bugs/original/pick-a-pet-leaves-the-breed-folders-paused.md) | Closing Pick A Pet without a choice leaves the breed folder watchers paused (inferred). |
 | [The distant dog script is missing](../pets/bugs/original/distant-dog-script-is-missing.md) | The distant-barking goal loads a script no shipped file contains. |
 | [A catch beside the Case can miss the toy](../pets/bugs/original/a-catch-beside-the-case-can-miss-the-toy.md) | Beside the Case, the attach routine's Case rule refuses many catches of the toss game. |
+| [Petting a newborn without its mother in the room crashes the game](../pets/bugs/original/petting-a-newborn-without-a-mother-crashes.md) | ILoveYouMom dereferences a null mother pointer when no room pet matches +4902. |
 
 ### World
 

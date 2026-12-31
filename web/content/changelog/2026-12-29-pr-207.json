@@ -1,0 +1,12 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "Added optional Multi-Father Litters support under Options > Behavior Options > Affinity Goals > Parents (requiring Courtship While Pregnant) so an expectant female with room left in Petz's four-young litter limit can mate with additional distinct males and deliver offspring inheriting each father's traits, breed, and family tree."
+    },
+    {
+      "type": "add",
+      "message": "Added an optional Multiple male parents checkbox in Tools > Breed... to select one female with two to ten male parents, distribute offspring evenly across the selected fathers, and list each kid's father in the result summary."
+    }
+  ]
+}

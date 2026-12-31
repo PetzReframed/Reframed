@@ -40,6 +40,8 @@ export function createNativeAreaWeather(world){
  // Explicit room cheats reuse the native maker switches and particle retirement.
  // They do not allocate weather resources or change the natural timing fields.
  function setWeather(owner,mode){const {bytes,record:r}=storage(owner);
+  if(mode==='thunderstorm')mode='rain';
+  if(mode==='fog')mode='clear';
   if(!['clear','rain','snow'].includes(mode))fail('supported explicit weather mode');
   if(mode==='rain'&&(!bytes[0xf]||nil(r.field4))||mode==='snow'&&(!bytes[0xe]||nil(r.field0)))fail('weather supported by this room');
   for(const [kind,offset,flag]of [['rain',4,0xc],['snow',0,0xd]]){
@@ -50,7 +52,12 @@ export function createNativeAreaWeather(world){
   r.field8=mode==='rain'?2:mode==='snow'?1:0;
  }
  function update(owner,area){const {bytes,d,record:r}=storage(owner);if(nil(r.field4)&&nil(r.field0))return;
-  const override=world.nativeRoomWeatherMode?.(owner)??(world.nativeSandstorm?.isActiveFor(owner)?'sandstorm':null);
+  let override=world.nativeRoomWeatherMode?.(owner)??(world.nativeSandstorm?.isActiveFor(owner)?'sandstorm':null);
+  const rare=world.nativeRareWeather;
+  if(rare&&area&&!world.nativeAssetTrial&&bytes[0xf]&&!bytes[0x10]&&!nil(r.field4)){
+   if(enabled(area))override=rare.update(owner,area,override,bytes[0xc]||bytes[0xd]);
+   else rare.reset();
+  }
   if(override!=null)setWeather(owner,override==='sandstorm'?'clear':override);
   else{
   if(bytes[0xc]||bytes[0xd]){

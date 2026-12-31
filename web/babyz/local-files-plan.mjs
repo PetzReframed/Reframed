@@ -9,6 +9,8 @@
 // - A book comes in and goes out as the original's Baby Book\<name>\<name>.babybook (readBabyBook, writeBabyBook): a
 //   text file the game reads and writes in the C runtime's text mode, in Windows-1252.
 import {BOOK_PAGES, CAPTION_LIMIT} from "./book-plan.mjs";
+import {writeGameDib} from "./game-dib.mjs";
+export {gamePalette} from "./game-dib.mjs";
 
 export class BabyzFileError extends Error {
   constructor(code, message) {
@@ -93,43 +95,20 @@ export function checkBitmap(bytes) {
   return {width, height: rows, bits};
 }
 
-// The game's palette as MakePictureFromBuffer copies it into a photo, 1,024 bytes from VA 0x7be940 (the palette that
-// XAbstractDraw::CreatePetzPalette reads, which every room's backdrop holds): blue, green, red and a zero for each of
-// the 256 colours. colors: the 256 colours, "#rrggbb" each, as the page carries them.
-export function gamePalette(colors) {
-  const list = String(colors).split(",");
-  if (list.length !== 256 || !list.every(color => /^#[0-9a-f]{6}$/i.test(color))) {
-    throw new Error("The page's palette is not 256 colours.");
-  }
-  const palette = new Uint8Array(1024);
-  list.forEach((color, index) => {
-    const value = Number.parseInt(color.slice(1), 16);
-    palette.set([value & 255, value >> 8 & 255, value >> 16], index * 4);
-  });
-  return palette;
+// A game bitmap and a saved portrait both put the pixels after the 40-byte
+// info header and the full 256-colour palette.
+function indexedBitmap(dibSize) {
+  const bytes = new Uint8Array(14 + dibSize), view = new DataView(bytes.buffer);
+  bytes.set([0x42, 0x4d]);
+  view.setUint32(2, bytes.length, true);
+  view.setUint32(10, 14 + 40 + 1024, true);
+  return bytes;
 }
 
-// XStage::DrawPicture fills a photo without its background with index 245 (camera-plan.mjs PHOTO_FILL).
-const FILL = 245;
-// The palette index of a colour: the fill for white, the first index of the colour where the palette has it (the
-// palette repeats white and black), otherwise the nearest colour, the first of equals.
-function paletteIndex(palette) {
-  const found = new Map();
-  return (red, green, blue) => {
-    const value = red << 16 | green << 8 | blue;
-    let best = found.get(value);
-    if (best !== undefined) return best;
-    let distance = Infinity;
-    for (let index = 0; index < 256 && distance; index++) {
-      const at = index * 4;
-      const d = (palette[at + 2] - red) ** 2 + (palette[at + 1] - green) ** 2 + (palette[at] - blue) ** 2;
-      if (d < distance) [best, distance] = [index, d];
-    }
-    if (distance === 0 && value === 0xffffff && palette[FILL * 4] === 255 && palette[FILL * 4 + 1] === 255 &&
-        palette[FILL * 4 + 2] === 255) best = FILL;
-    found.set(value, best);
-    return best;
-  };
+export function portraitBitmap(dib) {
+  const bytes = indexedBitmap(dib.length);
+  bytes.set(dib, 14);
+  return bytes;
 }
 
 // MakePictureFromBuffer's GlobalAlloc adds 0xfa0 bytes past the DIB (VA 0x47cabf), zeroed by GMEM_ZEROINIT, and
@@ -140,26 +119,9 @@ export const PHOTO_TAIL = 0xfa0;
 // palette, the rows from the bottom up, each padded to 4 bytes, and the tail. rgba: the photo's pixels from the top;
 // a clear pixel is the fill.
 export function gameBitmap(width, height, rgba, palette) {
-  const stride = width + 3 & ~3, image = stride * height, start = 14 + 40 + 1024;
-  const bytes = new Uint8Array(start + image + PHOTO_TAIL), view = new DataView(bytes.buffer);
-  bytes.set([0x42, 0x4d]);
-  view.setUint32(2, bytes.length, true);
-  view.setUint32(10, start, true);
-  view.setUint32(14, 40, true);
-  view.setInt32(18, width, true);
-  view.setInt32(22, height, true);
-  view.setUint16(26, 1, true);
-  view.setUint16(28, 8, true);
-  view.setUint32(34, image, true);
-  bytes.set(palette, 54);
-  const index = paletteIndex(palette);
-  for (let y = 0; y < height; y++) {
-    const row = start + (height - 1 - y) * stride;
-    for (let x = 0; x < width; x++) {
-      const at = (y * width + x) * 4;
-      bytes[row + x] = rgba[at + 3] ? index(rgba[at], rgba[at + 1], rgba[at + 2]) : FILL;
-    }
-  }
+  const stride = width + 3 & ~3, image = stride * height;
+  const bytes = indexedBitmap(40 + 1024 + image + PHOTO_TAIL);
+  writeGameDib(bytes.subarray(14), width, height, rgba, palette);
   return bytes;
 }
 
@@ -265,6 +227,46 @@ export function babyBookName(fileName) {
 // (VA 0x502d0c) names a book's own photo, numbered by the page.
 export const bookPhotoName = (name, page) => `${name} - ${page}.bmp`;
 
+// OpenDIB accepts a 12- or 40-byte header (0x476ea6). Its palette reader
+// skips masks and its row calculation assumes a positive height. Convert
+// only the copies going into a book. Photos keeps the original file.
+function bookBitmap(bytes) {
+  const {width, height, bits} = checkBitmap(bytes);
+  const source = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const header = source.getUint32(14, true), offset = source.getUint32(10, true);
+  const topDown = source.getInt32(22, true) < 0, masked = source.getUint32(30, true) === 3;
+  if (header === 40 && !topDown && !masked) return bytes;
+  const colours = bits <= 8 ? source.getUint32(46, true) || 2 ** bits : 0;
+  const start = 54 + colours * 4, depth = masked ? 24 : bits;
+  const stride = Math.ceil(width * bits / 32) * 4, row = Math.ceil(width * depth / 32) * 4;
+  const copy = new Uint8Array(start + row * height), target = new DataView(copy.buffer);
+  copy.set(bytes.subarray(0, 54));
+  target.setUint32(2, copy.length, true);
+  target.setUint32(10, start, true);
+  target.setUint32(14, 40, true);
+  target.setInt32(22, height, true);
+  target.setUint16(28, depth, true);
+  target.setUint32(30, 0, true);
+  target.setUint32(34, row * height, true);
+  if (colours) copy.set(bytes.subarray(14 + header, 14 + header + colours * 4), 54);
+  else copy.fill(0, 46, 54);
+  // The gallery accepts contiguous RGB masks. Write each pixel in BGR order.
+  const channels = masked && [62, 58, 54].map(at => {
+    const mask = source.getUint32(at, true), shift = 31 - Math.clz32(mask & -mask);
+    const max = mask >>> shift;
+    return pixel => Math.round(((pixel & mask) >>> shift) * 255 / max);
+  });
+  for (let y = 0; y < height; y++) {
+    const from = offset + (topDown ? height - 1 - y : y) * stride, to = start + y * row;
+    if (!masked) copy.set(bytes.subarray(from, from + stride), to);
+    else for (let x = 0; x < width; x++) {
+      const pixel = bits === 16 ? source.getUint16(from + x * 2, true) : source.getUint32(from + x * 4, true);
+      for (let i = 0; i < 3; i++) copy[to + x * 3 + i] = channels[i](pixel);
+    }
+  }
+  return copy;
+}
+
 // A book's export: a ZIP of the book's folder as the original keeps it, Baby Book/<name>/ with <name>.babybook and the
 // bitmap of each page whose photo the gallery keeps, every page naming its photo of the folder (§). photos: for each
 // page, its bitmap or null. writer: a ZIP writer of ../shared/browser-file-backup.js (createBackupArchiveWriter),
@@ -275,7 +277,7 @@ export function babyBookArchive(name, pages, photos, writer) {
   writer.add(folder + name + ".babybook", {bytes: writeBabyBook(pages.map((page, index) =>
     ({reference: OWN + bookPhotoName(name, index + 1), caption: page.caption})))});
   photos.forEach((bytes, index) => {
-    if (bytes) writer.add(folder + bookPhotoName(name, index + 1), {bytes});
+    if (bytes) writer.add(folder + bookPhotoName(name, index + 1), {bytes: bookBitmap(bytes)});
   });
   return new Blob(writer.finish(), {type: "application/zip"});
 }

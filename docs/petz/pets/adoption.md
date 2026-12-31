@@ -2,16 +2,42 @@
 
 [Documentation](../../README.md) | [Pets](README.md)
 
-The Adoption Center and the adoption workflow: preview pets, slot messages, clothed breeds, the breed list, name suggestions, the starter toy and the Happy Pet Certificate.
+The Adoption Center and the adoption workflow: the Toy Case and split Rehome row in the shelter, preview pets, slot messages, clothed breeds, the breed list, name suggestions, destination room selection, the starter toy and the Happy Pet Certificate.
+
+## Toy Case and Rehome row in the Adoption Center
+
+The Toy Case follows the player into the Adoption Center (`GetMoveCase` `+3c` in
+[`native-adoption-area-lifecycle.js`](../../../web/petz/native-adoption-area-lifecycle.js))
+so players can pull out toys for preview and visiting pets and travel to other
+rooms through the Case's **Go To** button. Home-room pets stay in their own room
+(`GetMovePetz` `+40` remains `0`) and are restored when the player travels back
+without adopting a new pet.
+
+Adoption Center preview pets, walk-in strays and Rehome visiting pets cannot enter
+or be placed inside the Toy Case. Door queries in the Adoption Center exclude the
+Case's pet Door ([`native-world-admission-prelude.js`](../../../web/petz/native-world-admission-prelude.js)),
+held and dropped Door checks and State 13 reject the Case's Door for shelter and
+Rehome pets, the Case's pet Door and pet-slot **Pick A Pet** buttons ignore
+clicks in the Adoption Center, and the Case's toy drop target and host admission
+reject pet and preview actors. Dropping a shelter or visiting pet on the
+Adoption Center's own building Door sends it back inside as usual.
+
+With **Go To** on the Toy Case, the Adoption Center panel's bottom-right button
+row (`ButtD`, `+3c90`) becomes the split Rehome menu (**Adopt** on the left and
+**Rehome** on the right), documented in
+[Rehoming and sharing between players](../interface/rehoming-and-sharing.md#rehoming-a-pet).
 
 ## Adoption breed list
 
-**Pick a Pet** lists the installed eligible breeds, with a plain **Random**
-row at the top. Random chooses a breed for the selected preview slot using
-the game's random source, then follows the normal breed-selection path. It
-uses the same Pig/Bunny setting and installation restrictions as the named
-breed rows; if no breed is eligible, Random is disabled. Opening or dismissing
-the menu consumes no random choice.
+**Pick a Pet** starts with **Random**, which chooses from all available breeds
+for the selected preview slot. Open **Dogz**, **Catz**, **Pigz** or **Bunnyz**
+to see that species' breeds. The first choice in each group is **Random**
+for that species alone. For example, **Catz > Random** always picks a cat.
+
+Only groups with an available breed appear. All choices respect the installation,
+the Pigz and Bunnyz settings and the breed switches in File Manager. If there
+are no eligible breeds, the main Random row is disabled. Opening or dismissing
+a menu consumes no random choice.
 
 Named breeds retain their original command IDs and 19-pixel rows. Hovering
 a breed shows its picture below its name, as in the original; Random has no
@@ -113,7 +139,7 @@ shown (original behaviour, kept). The browser dialog platform makes SS_*RECT
 and SS_*FRAME statics without SS_NOTIFY transparent to the pointer, as Windows
 returns HTTRANSPARENT for them, so frame 0x529 does not cover OK.
 
-**Don't show the Happy Pet Certificate (port addition, off by default).** General Options' Gameplay group has the box
+**Don't show the Happy Pet Certificate (port addition, on by default).** General Options' Gameplay group has the box
 ([Options windows](../interface/options-windows.md#options-general-options)). The branch above runs as it is, with the
 same reads and writes in the same order: +5bc80 is set, the adopted index is asked for and the notice is queued or
 posted, so the Petz Profile shows the certificate and the pet's next save keeps it. Ticked, `40a750` returns at once,
@@ -161,9 +187,10 @@ dialog `401430` remains an explicit service when both notification gates are set
 
 The production page completes an adoption end to end: Pick A Pet, breed menu,
 the pet's arrival through the Door, Adopt Now, the original naming and pledge
-dialogs, the durable `.pet` save and the move to the Family Room. The Sprite_Adpt
-buttons are, in order, the two slot buttons ("Pick A Pet", or the slot pet's
-icon and name), "Adopt Now" and "Go To".
+dialogs, the durable `.pet` save and the move to the chosen destination room
+(Family Room by default). The Sprite_Adpt buttons are, in order, the two slot
+buttons ("Pick A Pet", or the slot pet's icon and name), "Adopt Now" and the
+split Rehome row ("Adopt" and "Rehome").
 
 - **Pick A Pet (`4dddc0..4ddfda`, `native-adoption-pet-menu.js`).** Records the
   slot in `+3d04`, replaces Shell `+75c` with a new popup menu and pauses both
@@ -187,8 +214,9 @@ icon and name), "Adopt Now" and "Go To".
   reference are appended to the adopted registry and `4d9d20` saves it while the
   Adopted Petz watcher (`6597e4`) is paused; the watcher resumes with `+15` set.
   After any adoption, a slot pet that was declined leaves through Pet `+6c(1)`,
-  both slot references are cleared, the game goes to "Family Room" (`4ceb10`) and
-  the adopted-pet count option is rewritten (`47a460`).
+  both slot references are cleared, the game goes to the destination room
+  chosen on the Adoption Pledge certificate ("Family Room" by default, queued
+  through `4ceb10`) and the adopted-pet count option is rewritten (`47a460`).
 - **Naming coordinator (`40fef0..4103fa`).** Refuses to run inside another modal
   (Shell `+550`), builds the pledge font set (`40e6f0`) and, with more than two
   adopted pets, shows the Petz Care Alert (dialog 177, `40f1f0`) first. It then
@@ -212,7 +240,16 @@ icon and name), "Adopt Now" and "Go To".
   lines with a space prefix that centres them in control 1118, "%s the %s" and
   "Adopted this %d%s day of %s, %d." from GetLocalTime with the original month
   and ordinal tables, and loads background bitmap 511. Adopt returns 1 and
-  "Don't Adopt" or Close return 0.
+  "Don't Adopt" or Close return 0. Port addition: a **Go to:** drop-down
+  ([`browser-adoption-destination.js`](../../../web/petz/browser-adoption-destination.js),
+  [`native-adoption-destination.js`](../../../web/petz/native-adoption-destination.js),
+  UI availability key `adoption.destination`) stands to the left of **Adopt**
+  and lists **Family Room** first followed by all other eligible home rooms,
+  travel rooms, the **Playpen**, the restored closets in the Petz 4 room set,
+  and enabled custom playscenes. Confirming **Adopt** remembers the selected
+  room under `petz-port.adoption-room` (Family Room keeps no key). If a
+  remembered room is later switched off or unavailable, the drop-down and
+  Adopt Now fall back to **Family Room**.
 
 DialogBoxParamA and the durable write are yielded task intents (`{kind:'dialog'}`
 and `{kind:'write'}`). Command processing hands them to the shell timer, which
@@ -550,3 +587,4 @@ other module filmstrips.
 - [Earning the Happy Pet Certificate stopped the game](bugs/port/earning-the-certificate-stopped-the-game.md) (port): Before the dialog was ported, earning the certificate stopped the game.
 - [A press over the game was dropped during a save](../interface/bugs/port/a-press-during-a-save-was-dropped.md) (port): A press over the game during a durable write was dropped.
 - [A press on the name tag of a pet that was out stopped the game](../world/bugs/port/case-name-tag-press-stopped-the-game.md) (port): The Case input called two world services that were never written.
+- [A biorhythm event in the Adoption Center stopped the game](bugs/port/biorhythm-event-in-the-adoption-center-stopped-the-game.md) (port): The biorhythm router lacked +790.

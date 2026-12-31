@@ -1,0 +1,20 @@
+[Flat Clothing] ; Ziggy Pants
+; kind: Diaper,Coveralls,Jumper,Onesie,Pants,Shirt,Socks,Hat,Hat2,NoseThing,NoseThing2,Glasses
+Pants
+; textures                           isremapable    width height (optional)
+\art\AutoBuild\hair10.bmp             0
+\art\AutoBuild\herring2.bmp		0
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+;diaper
+66      62     53     1     -1       1         0       1
+67      62     53     1     -1       1         0       1
+70      62     53     1     -1       1         0       1
+;pants (include diapers above)
+71      62     53     1     -2       1         0       1
+72      62     53     1      0       1         0       1
+0      	62     86     1     -1       1         0       1
+1      	62     86     1     -1       1         0       1
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+end ; paintballs

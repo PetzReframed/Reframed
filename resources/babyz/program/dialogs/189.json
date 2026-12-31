@@ -1,0 +1,21 @@
+{
+  "template": "DIALOGEX",
+  "caption": "",
+  "x": 158,
+  "y": 175,
+  "width": 171,
+  "height": 111,
+  "style": "0x800008C0",
+  "exStyle": "0x00000200",
+  "helpId": 0,
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "weight": 0, "italic": 0, "charset": 1, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 4294967295, "class": "Static", "text": "Your Name:", "x": 29, "y": 60, "width": 39, "height": 9, "style": "0x50020002", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1211, "class": "Edit", "text": "", "x": 72, "y": 57, "width": 70, "height": 14, "style": "0x50810000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1, "class": "Button", "text": "OK", "x": 18, "y": 83, "width": 50, "height": 14, "style": "0x50030001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 2, "class": "Button", "text": "Cancel", "x": 102, "y": 83, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "You have never entered your user name. It would be a good idea if you did that now before you import your Petz.", "x": 20, "y": 13, "width": 132, "height": 35, "style": "0x50020001", "exStyle": "0x00000000", "helpId": 0}
+  ]
+}

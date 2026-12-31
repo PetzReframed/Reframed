@@ -312,9 +312,8 @@ def check_room_art_after_toggle(page, canvas):
 
 
 def unlock_desktop_test_toys(page, poll):
-    from tests.petz.check_browser_native_options import menu, unlock_supported_toys
-    menu(page, '^Cheat Options')
-    panel = page.locator('[data-browser-options="cheat"]')
+    from tests.petz.check_browser_native_options import open_toy_case, unlock_supported_toys
+    panel = open_toy_case(page)
     idle = "()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
     poll(idle)
     unlock_supported_toys(panel)
@@ -510,7 +509,7 @@ def run(browser, origin, runtime, with_pet=False, case_door_travel=False, pet=No
         if with_pet:
             out['startArea'] = native(page, AREA)
             if out['startArea'] != 'Family Room':
-                out['toStartFamilyRoom'] = travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+                out['toStartFamilyRoom'] = travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
             if desktop_admission:
                 assert out['runtime'] == runtime, out
                 out['desktopAdmission'] = check_desktop_admission(page, poll, tick, case_name_tag)
@@ -625,7 +624,7 @@ def run(browser, origin, runtime, with_pet=False, case_door_travel=False, pet=No
                 return out
             out['toAdoptionCenter'] = travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Adoption Center')
             out['petInAdoptionCenter'] = native(page, PET)
-            out['toFamilyRoom'] = travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+            out['toFamilyRoom'] = travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
             poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 40)
             out['petBackInFamilyRoom'] = native(page, PET)
             # HidePetz (Area +80) keeps the cat in the Family Room host while the
@@ -637,7 +636,7 @@ def run(browser, origin, runtime, with_pet=False, case_door_travel=False, pet=No
             return out
         assert native(page, AREA) == 'Adoption Center'
         out['slotPetsBefore'] = native(page, SLOTS)
-        out['toFamilyRoom'] = travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+        out['toFamilyRoom'] = travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
         out['slotPetsAfter'] = native(page, SLOTS)
         assert out['slotPetsAfter'] == [False, False], out   # KillPetz 4de2b0 on Adoption Center exit
         first = out['toFamilyRoom']['rows']
@@ -662,7 +661,7 @@ def run(browser, origin, runtime, with_pet=False, case_door_travel=False, pet=No
         assert [r['disabled'] for r in back if r['text'] == 'Family Room'] == [True] and not back[0]['disabled'], back
         assert [r['disabled'] for r in back if r['text'] == 'Desktop'] == [], back
         # With no adopted pets, a Case slot button goes to the Adoption Center (4e17a0 -> 4ceb10).
-        out['toFamilyRoomAgain'] = travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+        out['toFamilyRoomAgain'] = travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
         assert native(page, "R=>R.owners.world.global66aa04") == 0
         press(page, poll, tick, 'global66ab54', 0x3c74)
         arrive(page, poll, tick, 'Adoption Center')

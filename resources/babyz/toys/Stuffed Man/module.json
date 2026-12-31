@@ -1,0 +1,71 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Stuffed Man.toy",
+  "origin": "installation",
+  "size": 147605,
+  "sha256": "b098dae9416f0a57a4ff58f68a016fc7d5a5da99c5066af592d4066e20b734d8",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 61440,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 94208,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 98304,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 59336
+    },
+    "sha256": {
+      "pe/headers.bin": "af6e2cdeefa71919fae388a4dff7ed335544f448b33339f056443bb4a7e02c8c",
+      "pe/.text.bin": "020774652d19b91bbfae10760b1ef3ef9fdc2b4029551c1fc23c4fe5c148465f",
+      "pe/.rdata.bin": "4fa970125de5951db34fbc3f10503e604dd6fdf213fc126df72fe7b9981025c1",
+      "pe/.data.bin": "c4a8f3df9227c2e5991cacc518d0b9f0b6dd8ad0fb0c3d18f67931a8f7194ccc",
+      "pe/.reloc.bin": "718435107d1ce4c855818d56b18f63e1c98db7df28759d71477fe829196bb67e",
+      "pe/debug.bin": "05266492e85738e664f5f5382b962bb12931af8956ab8304b2a1205ae30818a1"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "CHEW_W1", "language": 1033, "codepage": 0, "rva": 33712, "size": 1092, "sha256": "b7f62af4ec3ef7a97b0a5e36a98d2f8b70cbc46b6d3a19df5c9bb35b9b2531e9", "kind": "filmstrips", "file": "filmstrips/CHEW_W1.flh", "note": {"label": "Stuffed Man"}},
+    {"type": "FLH", "name": "CHEW_W1_AWAY", "language": 1033, "codepage": 0, "rva": 34808, "size": 212, "sha256": "8c41bca56643b51b7444972c6f841786f31a93766b88f0bbff759669004d4e2e", "kind": "filmstrips", "file": "filmstrips/CHEW_W1_AWAY.flh"},
+    {"type": "FLM", "name": "CHEW_W1", "language": 1033, "codepage": 0, "rva": 35024, "size": 48876, "sha256": "45d76beb01316935734eb0ccff1e401d28694606facece4ee8cddbbbee342708", "kind": "filmstrips", "file": "filmstrips/CHEW_W1.jxl", "note": {"frames": "filmstrips/CHEW_W1.flh", "palette": "game", "label": "Stuffed Man"}, "picture": {"sha256": "34f48944596689817816446639f96ffeeb9cf2a38656ad7e2b878782fc3ea348", "size": 54310, "width": 48, "height": 1109, "bits": 8, "head": "424d26d4000000000000360400002800000030000000550400000100080000000000f0cf000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "FLM", "name": "CHEW_W1_AWAY", "language": 1033, "codepage": 0, "rva": 83904, "size": 5404, "sha256": "f9af86715b848d592b7ee1d03af25ca06522167a0bcec51a9e6fa0519f72734c", "kind": "filmstrips", "file": "filmstrips/CHEW_W1_AWAY.jxl", "note": {"frames": "filmstrips/CHEW_W1_AWAY.flh", "palette": "game"}, "picture": {"sha256": "f6b88c22cf310f106089ecc88b59d5afde7bf28f2d5d8678b7c95a013153a9a7", "size": 7018, "width": 36, "height": 165, "bits": 8, "head": "424d6a1b000000000000360400002800000024000000a500000001000800000000003417000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "TXT", "name": "BEVENT_CHEW_W1", "language": 1033, "codepage": 0, "rva": 89312, "size": 91, "sha256": "da239ae497f6b68093c0944f1ca081462f718ad6701ccf04aef2d8a5cfef8f65", "kind": "text", "file": "text/BEVENT_CHEW_W1.txt"},
+    {"type": "TXT", "name": "SOUNDS_CHEW_W1", "language": 1033, "codepage": 0, "rva": 89408, "size": 80, "sha256": "0177ea8d3963180a8650df2a122ac9933190efd80601a0d1f91edd99076642b0", "kind": "text", "file": "text/SOUNDS_CHEW_W1.txt"},
+    {"type": "WAV", "name": "TSQUEEZE1", "language": 1033, "codepage": 0, "rva": 89488, "size": 1100, "sha256": "756f9ed69e6c5b300c1e91b078941abc46b9efc38d6c2ff08a61e39b62f8d10b", "kind": "sounds", "file": "sounds/TSQUEEZE1.wav", "note": {"label": "TSqueeze1", "shipped": {"riffSize": 1100, "dataSize": 1029}, "wavSha256": "1b593ef1cb7d1c4f4be11e79aaf557fdd2afe092b0814dba4fae207f25f92fc6"}},
+    {"type": "WAV", "name": "TSQUEEZE2", "language": 1033, "codepage": 0, "rva": 90592, "size": 1336, "sha256": "dea1f0875da9e71b77c94a720562dff1a8e82da7891e07e3923f08c80eac9f5c", "kind": "sounds", "file": "sounds/TSQUEEZE2.wav", "note": {"label": "TSqueeze2", "shipped": {"riffSize": 1335, "dataSize": 1264}, "wavSha256": "6d7bcb389aa04b0d978d060da0e92b4c073fc13c7f88387a89ca74450784e73a"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 91928, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 92008, "size": 90, "sha256": "27ab53201f28cc286c148244faef171313f45c55b8602ad74309a8e418cd07e9", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33632, "size": 76, "sha256": "d4faec0c718355ac6fefda7020f955b39eb1353bbee385e2035859f119d50ec7", "kind": "load info", "file": "load info.json"}
+  ]
+}

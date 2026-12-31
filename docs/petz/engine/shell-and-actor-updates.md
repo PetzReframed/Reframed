@@ -354,8 +354,8 @@ exception recovery is not used to swallow missing host implementations.
 Frame publication composes original dirty-region merging, actor clipping,
 background tiling, surface bounds/origins and fill/blit coordination. Renderer
 construction, surface acquisition and screen lookup-table generation retain
-actual heap/global ownership. GDI calls remain explicit platform providers;
-the main browser game does not yet own this renderer. Screen-table generation
+actual heap/global ownership. GDI calls are supplied by the browser surface
+platform provider. Screen-table generation
 consumes 58,695 samples from the shared CRT stream. Its circle calculations,
 like the biorhythm transcendental calculations, use binary64 and have not
 been established as bit-identical to x87 extended precision.
@@ -787,7 +787,7 @@ tests and two original-source checks cover this boundary.
   ShowWindow SW_RESTORE, as a taskbar click: a window minimized from maximized
   comes back maximized, and WM_WINDOWPOSCHANGED and WM_SIZE are sent as for any
   restore. Deployment key `window.restore_minimized` (see
-  [deployment settings](../../setup/deployment-settings.md#toolbar-and-window-controls)).
+  [deployment settings](../../setup/deployment-menus-and-routes.md#toolbar-and-window-controls)).
   Without the stand-in a minimized game would stay hidden until the page was reloaded.
 
 Longer two-pet sessions are described in

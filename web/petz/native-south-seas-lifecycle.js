@@ -94,8 +94,8 @@ export function createNativeSouthSeasLifecycle(world){
   const path=forced===undefined?drawn:TOYZ+forced+'.toy';
   if(path!==MOSQUITO||world.nativeGameplay?.disableMosquito!==true)themedToy(area,h,v,box,path);});
   maybeMakeHole(area);}
- // InitTempAlpo's themed-toy steps for the drawn path, or for a chosen path of the table when Cheat Options > Rooms >
- // Room items (browser-cheat-room-items.js) asks for one now (makeThemedToy). Null when the toy cannot be loaded.
+ // InitTempAlpo's themed-toy steps for the drawn path, or for a chosen path of the table when Scene > Room Items
+ // (browser-cheat-room-items.js) asks for one now (makeThemedToy). Null when the toy cannot be loaded.
  function themedToy(area,h,v,box,path){assign(area.fieldc90,loadToy(h,path));const toy=area.fieldc90.fieldc;if(nil(toy))return null;
   toyVirtual(toy,0x2d8,1,0);
   if((toyVirtual(toy,0x18c,2)|0)===0x42){const r=rand()%100;toyVirtual(toy,0x38,v.record(8,8),(r+box[0])|0,(box[3]-box[1]-50)|0);}
@@ -136,7 +136,7 @@ export function createNativeSouthSeasLifecycle(world){
   createWideSouthSeasWaveContact(world).retire(area);
   if(!nil(area.fieldc8c)){ship(area.fieldc8c,0,1);area.fieldc8c=null;}
   killThemedToy(area);}
- // KillTempAlpo's themed-toy step. Cheat Options > Rooms > Room items (browser-cheat-room-items.js) asks for it too,
+ // KillTempAlpo's themed-toy step. Scene > Room Items (browser-cheat-room-items.js) asks for it too,
  // before it makes another themed toy: the earlier one goes as it goes on leaving.
  function killThemedToy(area){
   const link=area.fieldc90,toy=link.fieldc;if(nil(toy))return;const host=toy.execution.field3b64;
@@ -176,7 +176,7 @@ export function createNativeSouthSeasLifecycle(world){
  // and the cursor.
  function makeHost(area){if((area.flagc84&255)&&rand()%100<80)return;
   const pet=invoke(area,area.field0,0x134,...HOST);assign(area.fieldc6c,nil(pet)?null:pet);const host=area.fieldc6c.fieldc;if(nil(host))return;area.flagc84=1;
-  world.nativeHostGiftCall?.(GIFTS); //Cheat Options > Rooms > Room items (browser-cheat-room-items.js): a called host's three gift draws come next
+  world.nativeHostGiftCall?.(GIFTS); //Scene > Room Items (browser-cheat-room-items.js): a called host's three gift draws come next
   if(rand()%100>=50)return;let toy=null;
   if(rand()%100<10)toy=giveGift(host,GIFTS[(rand()>>>0)%7]);
   const s=host.execution,manager=s.field3d50;createNativePetAreaExit(world).invoke(host,manager,manager.field0,0x34,-1,0); //GoalManager +34 DeleteAllGoalsBeyondIndex

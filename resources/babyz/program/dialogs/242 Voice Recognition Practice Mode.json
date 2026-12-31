@@ -1,0 +1,23 @@
+{
+  "template": "DIALOG",
+  "caption": "Voice Recognition Practice Mode",
+  "x": 0,
+  "y": 0,
+  "width": 276,
+  "height": 130,
+  "style": "0x80C800C0",
+  "exStyle": "0x00000000",
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1, "class": "Button", "text": "Done", "x": 96, "y": 109, "width": 27, "height": 14, "style": "0x50010001", "exStyle": "0x00000000"},
+    {"id": 1266, "class": "Button", "text": "Try another word", "x": 15, "y": 109, "width": 63, "height": 14, "style": "0x50010000", "exStyle": "0x00000000"},
+    {"id": 1267, "class": "Static", "text": "XXXXXXXXXXXXXX", "x": 96, "y": 48, "width": 66, "height": 8, "style": "0x50020000", "exStyle": "0x00000000"},
+    {"id": 65535, "class": "Static", "text": "Try speaking the word:", "x": 15, "y": 48, "width": 73, "height": 8, "style": "0x50020000", "exStyle": "0x00000000"},
+    {"id": 1268, "class": "Static", "text": "Try #s  recognized the work blah blaah XXXXXXXXXXXXXXx", "x": 16, "y": 73, "width": 162, "height": 17, "style": "0x50020000", "exStyle": "0x00000000"},
+    {"id": 65535, "class": "Static", "text": "This dialog allows you to test your voice recognition accuracy.  If your words aren't being recognized, please refer to the Troubleshooting section of the Help File.", "x": 13, "y": 7, "width": 181, "height": 29, "style": "0x50020000", "exStyle": "0x00000000"},
+    {"id": 1271, "class": "Static", "text": "", "x": 190, "y": 7, "width": 85, "height": 116, "style": "0x40000007", "exStyle": "0x00000000"},
+    {"id": 65535, "class": "Static", "text": "This dialog allows you to test your voice recognition accuracy.  Speak any words, and the recognized text will appear!", "x": 15, "y": 7, "width": 173, "height": 29, "style": "0x50020000", "exStyle": "0x00000000"}
+  ]
+}

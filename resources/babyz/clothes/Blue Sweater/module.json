@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Blue Sweater.clo",
+  "origin": "installation",
+  "size": 173214,
+  "sha256": "9327188a34f1ff00911d94b8bd8c5caa259fea91532348417ebe0eaee0e309ad",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 86016,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 118784,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 122880,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 82032
+    },
+    "sha256": {
+      "pe/headers.bin": "657469e085e342e123490df4a71ec10db10d2991b16f188d73e023280fd87e66",
+      "pe/.text.bin": "e0d61acefb7d29c63983ee80ead92911209cb8d27b0b5d9bc5199c15989c9248",
+      "pe/.rdata.bin": "84a550733e8a7ad91f7deed521b0f1dcc6197e879c890a4d268f61abd8bbb16d",
+      "pe/.data.bin": "1fd11749f3e4d1d96f7e844b4b3df8b10f4761370fd4ff63fb63292aabdb5652",
+      "pe/.reloc.bin": "8372278bdc59223a106f1ba9e4028a0b0a8f2577e750b764d876299bab73a6ba",
+      "pe/debug.bin": "f038fea3f5c88e2776c101218da13e2f415dbf6ddd67ef386fa7553745cbcf12"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Amoeba Onesie/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Amoeba Onesie/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_SWEATERBLUE", "language": 1033, "codepage": 0, "rva": 33696, "size": 1056, "sha256": "c464277f962d0611add9a830883f1da0355a98db6e31317d1560317870785466", "kind": "lnz", "file": "lnz/CLOT_SWEATERBLUE.clz"},
+    {"type": "FLH", "name": "CLOT_SWEATERBLUE", "language": 1033, "codepage": 0, "rva": 34752, "size": 452, "sha256": "c4a7e14d9c589f80d6e197f798513af533f8b0aff12a204ec6b9e9d70c6abc45", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATERBLUE.flh", "note": {"label": "Blue Sweater"}},
+    {"type": "FLH", "name": "CLOT_SWEATERBLUE_AWAY", "language": 1033, "codepage": 0, "rva": 35208, "size": 52, "sha256": "dacd4aafee996305561aafebbcb56629b16ed2b77d17b5449a210c191842c3ea", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATERBLUE_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_SWEATERBLUE", "language": 1033, "codepage": 0, "rva": 35264, "size": 71768, "sha256": "5cf87b2c35dd9a38bb190cf21387bb5441be58f3f50e22aac3dfaad2013e1bcf", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATERBLUE.jxl", "note": {"frames": "filmstrips/CLOT_SWEATERBLUE.flh", "palette": "game", "label": "Blue Sweater"}, "picture": {"sha256": "03fd37fc55449ec2ff528d8adc65ecb83e877c8fa1eb1d4d4f2cca2c199a01d6", "size": 75706, "width": 108, "height": 691, "bits": 8, "head": "424dba2701000000000036040000280000006c000000b302000001000800000000008423010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "FLM", "name": "CLOT_SWEATERBLUE_AWAY", "language": 1033, "codepage": 0, "rva": 107032, "size": 7448, "sha256": "6afc5cb34f5016f14f4058e469e4ec2169d4e5f9185dff53eedf1657f0a7fdf3", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATERBLUE_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_SWEATERBLUE_AWAY.flh", "palette": "game"}, "picture": {"sha256": "6fe01c57551251e15fc95126516e8b3ab3a85935f3fd729e99af9a553ce21cf1", "size": 8526, "width": 76, "height": 98, "bits": 8, "head": "424d4e2100000000000036040000280000004c000000620000000100080000000000181d000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERBLUE", "language": 1033, "codepage": 0, "rva": 114480, "size": 51, "sha256": "68b6e8b7c88d84431cc315ce719eea8c064b079969d49ef30d677855ece2f136", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERBLUE.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERBLUE", "language": 1033, "codepage": 0, "rva": 114536, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERBLUE.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 114608, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 114688, "size": 112, "sha256": "2dbb0fdfda91fc1d3ac8dd4770d0cb0d9834d91f6d7e1d2089ebc2d70bd5a7e4", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33616, "size": 76, "sha256": "3af22a97095869b28019801945cdc06b6871cd52870acd9b1f187e07c0f9199b", "kind": "load info", "file": "load info.json"}
+  ]
+}

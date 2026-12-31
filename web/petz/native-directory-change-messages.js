@@ -7,6 +7,17 @@ import {createNativeGotoMenu} from './native-goto-menu.js';
 import {createNativeAreaDirectoryRefresh} from './native-area-directory-refresh.js';
 import {createNativeCatalogDirectoryRefresh} from './native-catalog-directory-refresh.js';
 
+// A replacement can change pictures without adding a directory entry.
+// Only loaded closets need refreshing. Others read the catalog on entry.
+export function dirtyNativeItemShelves(world,clothes){
+ const restored=world.restoredClosets?.get(clothes?'Clothes Closet':'Toy Closet');
+ if(restored)nativeRuntimeMemoryFor(restored).bytes(restored,0x3cc8,1)[0]=1;
+ if(clothes){
+  const actor=world.global66ab98;
+  if(actor)nativeRuntimeMemoryFor(actor).bytes(actor,0x3cc8,1)[0]=1;
+ }else if(world.global66ab54?.execution)world.global66ab54.execution.flag3de0=1;
+}
+
 // Complete41c010..41c18b. Acknowledgement follows successful refresh and uses
 // the current global owner, which a completed refresh can replace. Native acknowledgement stays suspended
 // while an adopted-pet save owns the continuation.
@@ -36,9 +47,7 @@ export function createNativeDirectoryChangeMessages(world){
    if(index===0)yield* resolveNativeTaskResultTask(invoke(0x41c510,owner,paths[index]));
    else if(index<=2){
     yield* resolveNativeTaskResultTask(invoke(0x41d490,owner,paths[index],index-1));
-    const restored=world.restoredClosets?.get(index===2?'Clothes Closet':'Toy Closet');
-    if(restored)nativeRuntimeMemoryFor(restored).bytes(restored,0x3cc8,1)[0]=1;
-    if(index===2){const actor=global('global66ab98'),heap=nativeRuntimeMemoryFor(actor);if(heap)heap.bytes(actor,0x3cc8,1)[0]=1;else if(!restored)fail('shared clothes dirty flag storage');}
+    dirtyNativeItemShelves(world,index===2);
    }else if(index<=4){
     yield* resolveNativeTaskResultTask(invoke(0x41d7a0,owner,paths[index],index===3?1:0));
     if(call('getShlGlobals').field274===0)yield* resolveNativeTaskResultTask(invoke(0x4de4b0,global('global66aacc')));

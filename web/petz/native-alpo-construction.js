@@ -63,13 +63,23 @@ const embedded = (owner, name) => {
   if (owner[name] === undefined) owner[name] = {};
   return record(owner[name], name);
 };
+// The scene attachment is also exposed at the flat +3b64 offset. An
+// installed alias reads its own link. A replacement may run arbitrary code.
+const attachmentReaders = new WeakMap();
+export function hasNativeAttachmentAlias(state) {
+  const alias = attachmentReaders.get(state);
+  return alias !== undefined && Object.getOwnPropertyDescriptor(state, "field3b64")?.get === alias.get &&
+    !Object.hasOwn(alias.target, "fieldc");
+}
 function alias(owner, name, target, property) {
   if (owner[name] !== undefined && target[property] === undefined) target[property] = owner[name];
   if (owner[name] !== undefined && owner[name] !== target[property]) fail(`one shared ${name}`);
+  const get = () => target[property];
   Object.defineProperty(owner, name, {
     configurable: true, enumerable: true,
-    get: () => target[property], set: value => { target[property] = value; },
+    get, set: value => { target[property] = value; },
   });
+  if (name === "field3b64") attachmentReaders.set(owner, { get, target });
 }
 
 export function createNativeAlpoConstruction(actor, world) {

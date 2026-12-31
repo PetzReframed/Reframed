@@ -1,0 +1,2 @@
+Plant flower seeds in the garden and then water them.  	X	0	0	0	0	-1	-1	-1	-1	-1	-1	1	1	100	0
+Petz love to walk along the Fence ledge or on the tree limb.	X	0	0	0	0	-1	-1	-1	-1	-1	-1	1	1	100	0

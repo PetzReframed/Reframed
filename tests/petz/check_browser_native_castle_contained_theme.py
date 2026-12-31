@@ -14,7 +14,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.native_application_context import native,application_worker
-from tests.petz.check_browser_native_options import start,menu,unlock_supported_toys
+from tests.petz.check_browser_native_options import start,open_toy_case,unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA,BUTTON,travel,SNAPSHOT
 from tests.petz.native_castle_notice import acknowledge
 from tests.petz.native_case_clear_subject import clear_case_subject
@@ -90,7 +90,7 @@ def run(browser,origin,runtime,out,species=1):
             evidence['phase']='travel:'+scene
             ack('before-travel:'+scene)
             current=native(page,AREA)
-            if current!=scene:travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,scene)
+            if current!=scene:travel(page,poll,tick,'global66ab54', 0x3ca4,scene)
             wait(25)
             ack('after-travel:'+scene)
         go('Fantasy Castle');first=state(True);save('unforced-theme',first=first)
@@ -101,7 +101,7 @@ def run(browser,origin,runtime,out,species=1):
         positive_rect(theme['grab'],'initial theme effective grab rectangle')
         if species==0:assert theme['light']['physical']==0 and theme['light']['layer']==-50000 and theme['light']['groups']==['catlightoff'],theme
         ack('before-basket-unlock')
-        menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
+        panel=open_toy_case(page)
         poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
         unlock_supported_toys(panel)
         poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")

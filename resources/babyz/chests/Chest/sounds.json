@@ -1,0 +1,15 @@
+{
+ "CHESTCLOSE1": {"file": "sounds/CHESTCLOSE1.wav", "label": "chestclose1", "format": "IMA ADPCM, 22050 Hz, mono, 0.289 s", "lists": {"ToyChestz/Chest.chest SOUNDS_RED": [0]}},
+ "CHESTCLOSE2": {"file": "sounds/CHESTCLOSE2.wav", "label": "chestclose2", "format": "IMA ADPCM, 22050 Hz, mono, 0.153 s", "lists": {"ToyChestz/Chest.chest SOUNDS_RED": [1]}},
+ "CHESTCLOSE3": {"file": "sounds/CHESTCLOSE3.wav", "label": "chestclose3", "format": "IMA ADPCM, 22050 Hz, mono, 0.637 s", "lists": {"ToyChestz/Chest.chest SOUNDS_RED": [2]}},
+ "CHESTCLOSE4": {"file": "sounds/CHESTCLOSE4.wav", "label": "chestclose4", "format": "IMA ADPCM, 22050 Hz, mono, 0.524 s", "lists": {"ToyChestz/Chest.chest SOUNDS_RED": [3]}},
+ "CHESTDROP1": {"file": "sounds/CHESTDROP1.wav", "label": "chestdrop1", "format": "IMA ADPCM, 22050 Hz, mono, 0.392 s", "lists": {"ToyChestz/Chest.chest SOUNDS_RED": [4]}},
+ "CHESTDROP2": {"file": "sounds/CHESTDROP2.wav", "label": "chestdrop2", "format": "IMA ADPCM, 22050 Hz, mono, 0.465 s", "lists": {"ToyChestz/Chest.chest SOUNDS_RED": [5]}},
+ "CHESTDROP3": {"file": "sounds/CHESTDROP3.wav", "label": "chestdrop3", "format": "IMA ADPCM, 22050 Hz, mono, 0.386 s", "lists": {"ToyChestz/Chest.chest SOUNDS_RED": [6]}},
+ "CHESTDROP4": {"file": "sounds/CHESTDROP4.wav", "label": "chestdrop4", "format": "IMA ADPCM, 22050 Hz, mono, 0.604 s", "lists": {"ToyChestz/Chest.chest SOUNDS_RED": [7]}},
+ "CHESTOPEN1": {"file": "sounds/CHESTOPEN1.wav", "label": "chestopen1", "format": "IMA ADPCM, 22050 Hz, mono, 0.524 s", "lists": {"ToyChestz/Chest.chest SOUNDS_RED": [8]}},
+ "CHESTOPEN2": {"file": "sounds/CHESTOPEN2.wav", "label": "chestopen2", "format": "IMA ADPCM, 22050 Hz, mono, 0.626 s", "lists": {"ToyChestz/Chest.chest SOUNDS_RED": [9]}},
+ "CHESTOPEN3": {"file": "sounds/CHESTOPEN3.wav", "label": "chestopen3", "format": "IMA ADPCM, 22050 Hz, mono, 0.607 s", "lists": {"ToyChestz/Chest.chest SOUNDS_RED": [10]}},
+ "CHESTPICKUP1": {"file": "sounds/CHESTPICKUP1.wav", "label": "chestpickup1", "format": "IMA ADPCM, 22050 Hz, mono, 0.325 s", "lists": {"ToyChestz/Chest.chest SOUNDS_RED": [11]}},
+ "CHESTPICKUP2": {"file": "sounds/CHESTPICKUP2.wav", "label": "chestpickup2", "format": "IMA ADPCM, 22050 Hz, mono, 0.591 s", "lists": {"ToyChestz/Chest.chest SOUNDS_RED": [12]}}
+}

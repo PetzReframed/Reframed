@@ -1,0 +1,82 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/ToyChestz/Chest.chest",
+  "origin": "installation",
+  "size": 453867,
+  "sha256": "9d218adea5453d15df2c346821d31462c28c57040f18ae3e7d42df1354b4ff49",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 364544,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 397312,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 401408,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 361272
+    },
+    "sha256": {
+      "pe/headers.bin": "47d74a750b5b3ea15afc5a298822e04c1fb139728b866e7cfdfebc50b049ba5b",
+      "pe/.text.bin": "1765d6cafddda1258f3fa84342a757dc0b03f78b5013c53ffd0024d2fff404a0",
+      "pe/.rdata.bin": "08034fab6a15ae763106931ef0f893a97f329ba975a09c90e58c16e98da5b0fd",
+      "pe/.data.bin": "fd3d145fc25435d7aa6d7387bb8d3e302edf8c025b43703242e2ab2c2da68148",
+      "pe/.reloc.bin": "4747fbda34c5e857cee41f8d68c74c3e2917cd2cab1af21d279e9e981b642113",
+      "pe/debug.bin": "495c9631041baa761d8295c2b8a923783308950d882dade9136f9e85aadc05ef"
+    }
+  },
+  "entries": [
+    {"type": "BMP", "name": "THUMBNAIL", "language": 1033, "codepage": 0, "rva": 46360, "size": 11830, "sha256": "f80682e4a0621491b21c3eea91ec579b6a53965e5ca945a728ad932dabc4ed20", "kind": "bitmaps", "file": "bitmaps/THUMBNAIL.jxl", "picture": {"sha256": "f80682e4a0621491b21c3eea91ec579b6a53965e5ca945a728ad932dabc4ed20", "size": 11830, "width": 112, "height": 96, "bits": 8, "head": "424d362e000000000000360400002800000070000000600000000100080000000000002a000000000000000000000001000000010000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLH", "name": "CHEST_H3", "language": 1033, "codepage": 0, "rva": 58192, "size": 612, "sha256": "a399799370f4b6564a8315b94ccfec424c4d284946d19727d89643fc5f6f6aa8", "kind": "filmstrips", "file": "filmstrips/CHEST_H3.flh"},
+    {"type": "FLM", "name": "CHEST_H3", "language": 1033, "codepage": 0, "rva": 58808, "size": 265828, "sha256": "25cbe89fb6867ac33aef87791885de6ae74a688b687150bbb0af95da10646204", "kind": "filmstrips", "file": "filmstrips/CHEST_H3.jxl", "note": {"frames": "filmstrips/CHEST_H3.flh", "palette": "game"}, "picture": {"sha256": "142944a3bc410307dffc9995972262e14c5db15e55f2786cc70b180dd6bbfb8e", "size": 293082, "width": 148, "height": 1973, "bits": 8, "head": "424dda78040000000000360400002800000094000000b50700000100080000000000a474040000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "TXT", "name": "BEVENT_RED", "language": 1033, "codepage": 0, "rva": 324640, "size": 141, "sha256": "a33969f218b89097ae58a05ca0c40cbdc7ef489f777278591f8b142876f78760", "kind": "text", "file": "text/BEVENT_RED.txt"},
+    {"type": "TXT", "name": "SOUNDS_RED", "language": 1033, "codepage": 0, "rva": 324784, "size": 267, "sha256": "f0126d60ccc46cfb79dce2c2ee4323474d8cc6ac71e46b46a8ed5aeb974c53ef", "kind": "text", "file": "text/SOUNDS_RED.txt"},
+    {"type": "WAV", "name": "CHESTCLOSE1", "language": 1033, "codepage": 0, "rva": 325056, "size": 3276, "sha256": "678e10de3d802ea38c4f83e7a1690ad3f38bd87fac656fc6407a9e80b302404e", "kind": "sounds", "file": "sounds/CHESTCLOSE1.wav", "note": {"label": "chestclose1"}},
+    {"type": "WAV", "name": "CHESTCLOSE2", "language": 1033, "codepage": 0, "rva": 328336, "size": 1764, "sha256": "be79f539b9df76baec7fb163b11794f39ed1c9960d644b9f0412332e599051d9", "kind": "sounds", "file": "sounds/CHESTCLOSE2.wav", "note": {"label": "chestclose2"}},
+    {"type": "WAV", "name": "CHESTCLOSE3", "language": 1033, "codepage": 0, "rva": 330104, "size": 7136, "sha256": "689ea09bfc8f4be62e55fd3ba8b3f8ecb9f822b3c1f9c14e830b596e70b48439", "kind": "sounds", "file": "sounds/CHESTCLOSE3.wav", "note": {"label": "chestclose3"}},
+    {"type": "WAV", "name": "CHESTCLOSE4", "language": 1033, "codepage": 0, "rva": 337240, "size": 5880, "sha256": "5a6f5ebd266c12a484a6fba3f9ab7c35f79fc355c3bb7db357dc0f3891ca5f36", "kind": "sounds", "file": "sounds/CHESTCLOSE4.wav", "note": {"label": "chestclose4"}},
+    {"type": "WAV", "name": "CHESTDROP1", "language": 1033, "codepage": 0, "rva": 343120, "size": 4420, "sha256": "0207b5e1112df6b491f91c88d088411b7c45be965cf858ec6abc995109a9ea1d", "kind": "sounds", "file": "sounds/CHESTDROP1.wav", "note": {"label": "chestdrop1"}},
+    {"type": "WAV", "name": "CHESTDROP2", "language": 1033, "codepage": 0, "rva": 347544, "size": 5232, "sha256": "32350b5cef5ee61076e9a126819a4538b5c8666ebe2be2b253d85e1cf4c92f90", "kind": "sounds", "file": "sounds/CHESTDROP2.wav", "note": {"label": "chestdrop2"}},
+    {"type": "WAV", "name": "CHESTDROP3", "language": 1033, "codepage": 0, "rva": 352776, "size": 4344, "sha256": "4a4886b185dadaea8d929e26830ae70655edd72ef9f6503b257ca31f573aaa28", "kind": "sounds", "file": "sounds/CHESTDROP3.wav", "note": {"label": "chestdrop3"}},
+    {"type": "WAV", "name": "CHESTDROP4", "language": 1033, "codepage": 0, "rva": 357120, "size": 6768, "sha256": "79b841ca8fa2c2795bde99b593d44ca3d01d25b20257ed0da0d215645f132adb", "kind": "sounds", "file": "sounds/CHESTDROP4.wav", "note": {"label": "chestdrop4"}},
+    {"type": "WAV", "name": "CHESTOPEN1", "language": 1033, "codepage": 0, "rva": 363888, "size": 5880, "sha256": "ea34c04565a71f6afb5987defbeb374fcc62ea0783f2fba86d273bc90c164ec6", "kind": "sounds", "file": "sounds/CHESTOPEN1.wav", "note": {"label": "chestopen1"}},
+    {"type": "WAV", "name": "CHESTOPEN2", "language": 1033, "codepage": 0, "rva": 369768, "size": 7012, "sha256": "3738e576af4216cb00b676713b35695010e0e9f4b94cd843882dac652a49a43c", "kind": "sounds", "file": "sounds/CHESTOPEN2.wav", "note": {"label": "chestopen2"}},
+    {"type": "WAV", "name": "CHESTOPEN3", "language": 1033, "codepage": 0, "rva": 376784, "size": 6804, "sha256": "081fc7f30d6ee21889331551daa69163226a985a0d54bc7f3834c066e1eaab20", "kind": "sounds", "file": "sounds/CHESTOPEN3.wav", "note": {"label": "chestopen3"}},
+    {"type": "WAV", "name": "CHESTPICKUP1", "language": 1033, "codepage": 0, "rva": 383592, "size": 3676, "sha256": "d51c77acf267b350d9e021aa7eae313845c3ac1a36bfd8a038fefc921cbb9bee", "kind": "sounds", "file": "sounds/CHESTPICKUP1.wav", "note": {"label": "chestpickup1"}},
+    {"type": "WAV", "name": "CHESTPICKUP2", "language": 1033, "codepage": 0, "rva": 387272, "size": 6624, "sha256": "ef985a25b3faf98e940e7b96105a09b50a32ce2c0ff39ac5135a70815238be21", "kind": "sounds", "file": "sounds/CHESTPICKUP2.wav", "note": {"label": "chestpickup2"}},
+    {"type": 2, "name": "THUMBNAIL", "language": 1033, "codepage": 0, "rva": 34464, "size": 11816, "sha256": "0c20992c2bcadc3a6fb812c47f43cf205d8eba82c75ea9ce803bd1a3a24171d9", "kind": "bitmaps", "file": "bitmaps/THUMBNAIL.jxl", "picture": {"sha256": "f80682e4a0621491b21c3eea91ec579b6a53965e5ca945a728ad932dabc4ed20", "size": 11830, "width": 112, "height": 96, "bits": 8, "head": "424d362e000000000000360400002800000070000000600000000100080000000000002a000000000000000000000001000000010000", "palette": "9a7a548ed3dd"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 393896, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 393976, "size": 58, "sha256": "f668ee28698824fe197ebec018fa05a02bcbfa28f7b4708c0af8b198fcd01817", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 46280, "size": 76, "sha256": "166c04e19897f58c5696ee31a724db1f26d11c5c79e8bb6d0c4bacc5435855c5", "kind": "load info", "file": "load info.json"}
+  ]
+}

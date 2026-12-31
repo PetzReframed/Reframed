@@ -12,9 +12,13 @@ import {nativeRuntimeSpan} from '../shared/native-runtime-memory.js';
 // Its DWORD fields are scalar except the pointer slots the caller names, and
 // a pointer slot reads as the record does: the heap's token lookup when the
 // word is aligned and the heap's readPointer is its own, else readPointer.
+const TYPED_ARRAY=Object.getPrototypeOf(Uint8Array.prototype);
+const typedOffset=Object.getOwnPropertyDescriptor(TYPED_ARRAY,'byteOffset').get;
+const typedLength=Object.getOwnPropertyDescriptor(TYPED_ARRAY,'length').get;
+
 export function nativeDrawRecordSpan(value,length){
  const span=nativeRuntimeSpan(value);
- return span&&span.offset+length<=span.bytes.length?span:null;
+ return span&&span.offset+length<=typedLength.call(span.bytes)?span:null;
 }
 // View spans mirror nativeByteDataView(bytes(value)): reads must end inside
 // value's own bytes, which the caller checks against span.length.
@@ -32,7 +36,7 @@ export function spanSetInt(span,offset,value){live(span);span.data.setInt32(span
 export function spanSetByte(span,offset,value){live(span);span.data.setUint8(span.offset+offset,value);}
 export function spanPointer(span,offset){
  live(span);const absolute=span.offset+offset,bytes=span.bytes;
- if(!(absolute&3)&&!(bytes.byteOffset&3)&&absolute+4<=bytes.length&&span.direct())return span.resolvePointer(span.data.getUint32(absolute,true));
+ if(!(absolute&3)&&!(typedOffset.call(bytes)&3)&&absolute+4<=typedLength.call(bytes)&&span.direct())return span.resolvePointer(span.data.getUint32(absolute,true));
  return span.memory.readPointer(bytes,absolute);
 }
 

@@ -56,6 +56,7 @@ function drawAlpoFrame(world,value,clip,bounds,destination,observeMotion){
   return textures.draw(view,view.field112,destination,bounds,clip,253);
 }
 export function createNativeToyDrawing(world){
+ let petDrawing;
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native toy drawing requires ${name}.`);const result=world[name](...args);if(result?.then)throw Error(`Native toy drawing requires synchronous ${name}.`);return result;};
  const drawAlpo=(value,clip,bounds,destination,_flags)=>drawNativeAlpoSprite(world,value,clip,bounds,destination);
  function invoke(value,table,slot,...args){
@@ -63,7 +64,7 @@ export function createNativeToyDrawing(world){
   const actor=owner(value);
   if(slot===0x74){
    if(isNativeEnchantedBoxTable(table))return createNativeEnchantedBoxDrawing(world).draw(actor,...args);
-   if(table===NATIVE_MOUSE_SPRITE_TABLES.root||nativeStarterToyKind(table))return createNativePetDrawing(world).drawScript(actor,...args);
+   if(table===NATIVE_MOUSE_SPRITE_TABLES.root||nativeStarterToyKind(table))return (petDrawing??=createNativePetDrawing(world)).drawScript(actor,...args);
    if(nativeKitchenPropKind(table)==='fcarmor')return; //Fantasy Castle Sprite_Armor 10001e10 draws nothing
    if(nativeKitchenPropKind(table)==='salonclosetcase')return createNativeKitchenProp(world,table).draw(actor,...args); //Sprite_CClo::Draw 4e6e00
    if(['vaselid','atmonkey','atweather','fcarm','fcknight','salonweather'].includes(nativeKitchenPropKind(table))){const s=actor.execution;if(s.field3c24===null||s.field3c24===0||!(s.flag3c60&255))return;return drawAlpo(actor,...args);} //Sprite_StaticVaseLid 58b570; AsianTemple monkey 10001530 and weather 10001780 draw only while +3c60
@@ -71,7 +72,7 @@ export function createNativeToyDrawing(world){
    if(nativeNurseryPropKind(table)||['window','yardleaf','yardprop','atcloudy','fcbook','salondoor','saloncloudy','salontub','salonhandle','salonbubbles','salonsuds','salonhead'].includes(nativeKitchenPropKind(table))||['star','chew','toss','beach','ragdoll','plush','boom','crab','bttl','fthr','fbug','hoop','flag','snwb'].includes(nativeAdoptionBallKind(table)))return drawAlpo(actor,...args); //only Yarn overrides Draw4ac7e0
    return typeof world.drawNativeYarnBall10001790==='function'?call('drawNativeYarnBall10001790',actor,...args):createNativeYarnDrawing(world).draw(actor,...args);
   }
-  if(slot===0x50){createNativePetDrawing(world).afterDrawRegions(actor);return invoke(actor,actor.execution.field0,0x120,1);}
+  if(slot===0x50){(petDrawing??=createNativePetDrawing(world)).afterDrawRegions(actor);return invoke(actor,actor.execution.field0,0x120,1);}
   if(slot===0x120)return createNativeFrameReference(actor,world).advanceToNextBallState((Number(args[0])&255)!==0);
   return call('invokeUnknownNativeToyDrawingVirtual',actor,table,slot,...args);
  }

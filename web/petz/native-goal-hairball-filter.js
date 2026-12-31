@@ -13,6 +13,7 @@ export function createNativeGoalHairballFilter(world){
  const known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address),child=createNativeGoalGravityFilter(world).child,v=(a,s,...args)=>child(a,a.execution.field0,s,...args),nullSprite=()=>('global66acf8'in world?world.global66acf8:call('getNativeNullSprite'));
  const empty=r=>{if(nil(r.fieldc))return true;const target=nullSprite();return r.fieldc===target;};
  function filter(descriptor,owner,mode,_priority,priorityOut,first,second,_value28,_value2c,_value30){
+  if(world.nativeAssetTrial)return 0;
   const actor=known(owner?.execution?.field0)?owner:call('castNativeGoalCandidateOwnerToPet',owner,0,0x649510,0x6477a0,1),allowChild=descriptor.flag1b,allowInfant=descriptor.flag1a,allowAttached=descriptor.flag19;
   if((actor.execution.field4900&65535)!==65535&&!low(allowAttached))return 0;
   if(low(v(actor,0x47c))&&!low(allowInfant)||low(v(actor,0x480))&&!low(allowChild))return 0;

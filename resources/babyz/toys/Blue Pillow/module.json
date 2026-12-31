@@ -1,0 +1,68 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Blue Pillow.toy",
+  "origin": "installation",
+  "size": 657865,
+  "sha256": "b7a0158031913cafb66a1c662c8350a4690b46e51dd626c413f4a60ad067dcab",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 569344,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 602112,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 606208,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 565872
+    },
+    "sha256": {
+      "pe/headers.bin": "fb79492ab463b673eb6af5f17fd2cfdba23e2c453d0f7eedc900b7b91b14bed3",
+      "pe/.text.bin": "4df7b4bf4cec108e79e86a5c721cfd8bea33fe96fcba9db2dbe8d3af03e1634d",
+      "pe/.rdata.bin": "1cbfd5130707e9c703412760e028a5b1e875d8dac4f5f246699f50392574ee27",
+      "pe/.data.bin": "c6fa7d4e73558ee600e60df5ce9641117b4858ebc28caa37d380755560696006",
+      "pe/.reloc.bin": "2d49d4e398beb73cc6a74f391e589f6005638e85b27c76a29b16bdb49ff146dd",
+      "pe/debug.bin": "938dc8ea5572e662b8bebf97056681bb2253277f5922641d02105b21d1a01f05"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "PILL_B1", "language": 1033, "codepage": 0, "rva": 33472, "size": 1932, "sha256": "0c8f043aa4eb45095b4cadc3508325cb0cf500fcfc8c05d5dd9f25aecb05a5f7", "kind": "filmstrips", "file": "filmstrips/PILL_B1.flh", "note": {"label": "Blue Pillow"}},
+    {"type": "FLH", "name": "PILL_B1_AWAY", "language": 1033, "codepage": 0, "rva": 35408, "size": 212, "sha256": "d739bd1ad7399ba0533dc8ea7fed2e4a2c2bdfb7ccef34a2e7f0296792b41cd3", "kind": "filmstrips", "file": "filmstrips/PILL_B1_AWAY.flh"},
+    {"type": "FLM", "name": "PILL_B1", "language": 1033, "codepage": 0, "rva": 35624, "size": 555840, "sha256": "094b818c5388e3421cecbd159546975ad34032e2ab2222b31d590139d9981e4c", "kind": "filmstrips", "file": "filmstrips/PILL_B1.jxl", "note": {"frames": "filmstrips/PILL_B1.flh", "palette": "game", "label": "Blue Pillow"}, "picture": {"sha256": "2ccc34c56af3b378f271dcc201865fc58d14067523c7ac50c24159d19c42082c", "size": 634906, "width": 156, "height": 4063, "bits": 8, "head": "424d1ab009000000000036040000280000009c000000df0f00000100080000000000e4ab090000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "FLM", "name": "PILL_B1_AWAY", "language": 1033, "codepage": 0, "rva": 591464, "size": 6908, "sha256": "7587b6199cc969953fede76dc281e109a2074575d63fc6720af96283c2f35fc7", "kind": "filmstrips", "file": "filmstrips/PILL_B1_AWAY.jxl", "note": {"frames": "filmstrips/PILL_B1_AWAY.flh", "palette": "game"}, "picture": {"sha256": "4e858f8b9ae7df9ce87e05fe4c5860cc2d252a0684ba731679d51776bd9f6811", "size": 7986, "width": 44, "height": 157, "bits": 8, "head": "424d321f00000000000036040000280000002c0000009d0000000100080000000000fc1a000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "TXT", "name": "BEVENT_PILL_B1", "language": 1033, "codepage": 0, "rva": 598376, "size": 82, "sha256": "366294b7932df21a5f7bb873dd62f144ccee503a7707970cc4e51b41fa97803f", "kind": "text", "file": "text/BEVENT_PILL_B1.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 598464, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 598544, "size": 90, "sha256": "8769cc8b5ba107c9c584fa3ebc8d389ef759d3e3aafd2a7bd23c5e7d1ddaadee", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33392, "size": 76, "sha256": "5ea6ef05053eabd5c7dbd55a93b1a6bbb3892c7f9e22b4a80f2895bfd25dbeaf", "kind": "load info", "file": "load info.json"}
+  ]
+}

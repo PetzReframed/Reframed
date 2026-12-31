@@ -6,7 +6,10 @@
 // (*-twelfth-reference.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRawFrameStorage } from '../../web/petz/native-raw-frame-storage.js';
+import { createCachedRawFrameStorage, createNativeRawFrameStorage, nativeRawFrameStorageData } from '../../web/petz/native-raw-frame-storage.js';
+import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { prepareNativeBallzStorage } from '../../web/petz/native-ballz-storage.js';
+import { createNativeLnzStorage } from '../../web/petz/native-lnz-storage.js';
 import * as NEW_EARS from '../../web/petz/native-raw-ears-feet.js';
 import * as OLD_EARS from './native-raw-ears-feet-twelfth-reference.js';
 import * as NEW_FACE from '../../web/petz/native-raw-face-head.js';
@@ -64,4 +67,83 @@ test('raw frame fast paths in ears/feet, face/head and alignment match the forme
     failed += before.filter(([kind]) => kind === 'error').length;
   }
   assert.ok(completed > 1500 && failed > 300, `coverage ${completed} completed, ${failed} failed`);
+});
+
+function packedHead(FACE, mode) {
+  const calls = [], bytes = [];
+  let resolved = false;
+  const unresolvedPointer = mode === 'ownerPointer' || mode === 'paramsPointer' ? word => {
+    if (word !== 0x1234) return word;
+    calls.push('resolve');
+    if (resolved) return null;
+    resolved = true;
+    return mode === 'ownerPointer' ? node : params;
+  } : undefined;
+  const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size), unresolvedPointer });
+  const allocate = heap.hostServices.allocateNativePetConstruction;
+  const node = prepareNativeBallzStorage(heap, allocate(0xb220));
+  const params = createNativeLnzStorage(heap, allocate(0x1e274));
+  node.fieldc = node; node.field184 = params; node.field150 = 66;
+  params.field118f0 = 10; params.field74.fill(8);
+  const world = {
+    getRawFrameNode: () => node,
+    getRawModificationHeader: () => ({ fieldae: [2], field496: ['group'], fieldc66: [0, 1] }),
+    lockRawFrameMemory: () => ({}),
+    getRawFramePointer(_actor, _group, index) {
+      calls.push(index);
+      const raw = index && mode === 'alias' ? node.subarray(0, 676) : Uint8Array.from({ length: 676 }, (_, i) => i * 37);
+      bytes.push(raw);
+      const frame = createCachedRawFrameStorage(raw, 66);
+      if (!index) return frame;
+      node.field150 = 2; params.field118f0 = 100;
+      const areas = params.field74 = Int32Array.of(11, 12, 8);
+      if (unresolvedPointer) new DataView(node.buffer, node.byteOffset).setUint32(mode === 'ownerPointer' ? 0xc : 0x184, 0x1234, true);
+      if (mode === 'replace') areas[0] = 0;
+      if (mode === 'count') Object.defineProperty(node, 'field150', { get() { calls.push('count'); return 1; } });
+      if (mode === 'params') Object.defineProperty(node, 'field184', { get() { calls.push('params'); return params; } });
+      if (mode === 'areas') Object.defineProperty(params, 'field74', { get() { calls.push('areas'); node.field150 = 1; return areas; } });
+      if (mode === 'point') {
+        const { data } = nativeRawFrameStorageData(frame);
+        data.setInt16 = (...args) => { node.field150 = 1; DataView.prototype.setInt16.apply(data, args); };
+      }
+      if (mode === 'alias') {
+        // Ball 32's Y and Z overlap the live count. Halving it skips ball 33.
+        node.field150 = 66; params.field74 = new Int32Array(66);
+        params.field74[32] = params.field74[33] = 8; raw[344] = 16;
+      }
+      if (mode === 'invalid') areas[1] = 21;
+      if (mode === 'short') params.field74 = areas.subarray(0, 1);
+      return frame;
+    },
+    unlockRawFrameMemory() { calls.push('unlock'); },
+  };
+  const write = DataView.prototype.setInt16;
+  if (mode === 'prototype') {
+    DataView.prototype.setInt16 = function(...args) {
+      if (this.buffer === bytes.at(-1)?.buffer) node.field150 = 1;
+      return write.apply(this, args);
+    };
+  }
+  try { FACE.createNativeRawFaceHead({}, world).enlargeHead('key', 0, mode === 'alias' ? 'cat' : 'dog', 60); }
+  catch (error) { calls.push(error.message); }
+  finally { if (mode === 'prototype') DataView.prototype.setInt16 = write; }
+  return { calls, bytes: bytes.map(raw => raw.slice()) };
+}
+
+test('packed head reads current count and areas per frame and preserves partial writes on failure', () => {
+  for (const mode of ['replace', 'count', 'params', 'areas', 'point', 'prototype', 'alias', 'invalid', 'short']) {
+    const expected = packedHead(OLD_FACE, mode);
+    assert.deepEqual(packedHead(NEW_FACE, mode), expected, mode);
+    if (mode === 'invalid' || mode === 'short') assert.match(expected.calls.at(-1), /requires (head flags|field74)/);
+    else assert.equal(expected.calls.at(-1), 'unlock', mode);
+  }
+});
+
+test('packed head resolves unknown owner and parameter pointers again for the second ball', () => {
+  for (const mode of ['ownerPointer', 'paramsPointer']) {
+    const expected = packedHead(OLD_FACE, mode);
+    assert.deepEqual(expected.calls.slice(0, -1), [0, 1, 'resolve', 'resolve']);
+    assert.match(expected.calls.at(-1), /requires (node\.fieldc|field184 params)/);
+    assert.deepEqual(packedHead(NEW_FACE, mode), expected, mode);
+  }
 });

@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Orange TShirt.clo",
+  "origin": "installation",
+  "size": 173239,
+  "sha256": "b698084c0670bfd04c1715181452a980a47268308424c52cedb3c675e7c261ff",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 86016,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 118784,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 122880,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 83360
+    },
+    "sha256": {
+      "pe/headers.bin": "b15b17b9f7ee291bba552672b2bc35daf10197f1f807219bb38d42e4e1383cb1",
+      "pe/.text.bin": "e0d61acefb7d29c63983ee80ead92911209cb8d27b0b5d9bc5199c15989c9248",
+      "pe/.rdata.bin": "1c64350026d2cbfc0c5941d8871961146f487b98680f27b20ae83ef9c2fa3614",
+      "pe/.data.bin": "fab18d7e6ca7ef30b08b5f55bcb2b9ce524f9458585e41d982cbbf959010829a",
+      "pe/.reloc.bin": "8372278bdc59223a106f1ba9e4028a0b0a8f2577e750b764d876299bab73a6ba",
+      "pe/debug.bin": "e685231603f98cc3bba5907258bf2ad5eb7f69fa01c5b6574317569936a766ee"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Amoeba Onesie/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Amoeba Onesie/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_TSHIRTORANGE", "language": 1033, "codepage": 0, "rva": 33712, "size": 770, "sha256": "5ea4c1289d77170fae0a02913ad21db2da0d750bff37191a4adb4d6a2958de8c", "kind": "lnz", "file": "lnz/CLOT_TSHIRTORANGE.clz"},
+    {"type": "FLH", "name": "CLOT_TSHIRTORANGE", "language": 1033, "codepage": 0, "rva": 34488, "size": 412, "sha256": "8eb0faa804e102b9e43696923dc2350c7150bf70161be4d8b646a2335a99c18f", "kind": "filmstrips", "file": "filmstrips/CLOT_TSHIRTORANGE.flh", "note": {"label": "Orange TShirt"}},
+    {"type": "FLH", "name": "CLOT_TSHIRTORANGE_AWAY", "language": 1033, "codepage": 0, "rva": 34904, "size": 52, "sha256": "330169889c3c38ab1ef010283c6bf9d81653cc4ca8aed0a68d64f04a5c35d8c3", "kind": "filmstrips", "file": "filmstrips/CLOT_TSHIRTORANGE_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_TSHIRTORANGE", "language": 1033, "codepage": 0, "rva": 34960, "size": 73464, "sha256": "24cd49a3a93bab4b5b1b3e36c3ae7ae2bb22ace3932e95aeafb24c6deea8695e", "kind": "filmstrips", "file": "filmstrips/CLOT_TSHIRTORANGE.jxl", "note": {"frames": "filmstrips/CLOT_TSHIRTORANGE.flh", "palette": "game", "label": "Orange TShirt"}, "picture": {"sha256": "b468b982969045938a8ac788746a8d71154375c9da599cab688c24529f00c7f6", "size": 80306, "width": 116, "height": 683, "bits": 8, "head": "424db239010000000000360400002800000074000000ab02000001000800000000007c35010000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "CLOT_TSHIRTORANGE_AWAY", "language": 1033, "codepage": 0, "rva": 108424, "size": 7372, "sha256": "7de3feb1c7ee2b8b5d73efbcd25b4c5cb9adf3ec3b93207475b39b5ef3d13b01", "kind": "filmstrips", "file": "filmstrips/CLOT_TSHIRTORANGE_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_TSHIRTORANGE_AWAY.flh", "palette": "game"}, "picture": {"sha256": "8c86501099a5a7a7e074225bd556eaa2883444e72b643f7f00f443130dd0bf47", "size": 8450, "width": 76, "height": 97, "bits": 8, "head": "424d022100000000000036040000280000004c000000610000000100080000000000cc1c000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_TSHIRTORANGE", "language": 1033, "codepage": 0, "rva": 115800, "size": 53, "sha256": "6c1ba003b239dc93a4318af639ded0b0eda716a73dae6cfe1ddba2045e578856", "kind": "text", "file": "text/BEVENT_CLOT_TSHIRTORANGE.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_TSHIRTORANGE", "language": 1033, "codepage": 0, "rva": 115856, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_TSHIRTORANGE.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 115928, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 116008, "size": 118, "sha256": "345254e7338e2ebfb703afe163a00f6b097baf648cb63f723dbdceb183855a24", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33632, "size": 76, "sha256": "144e175ab564d183e467e60b6c74a30c305082fdabd9fa759bcca600ef763d16", "kind": "load info", "file": "load info.json"}
+  ]
+}

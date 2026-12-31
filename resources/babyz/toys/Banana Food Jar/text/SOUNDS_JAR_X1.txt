@@ -1,0 +1,14 @@
+Sounds root path=Art\Sprites\Toyz\Jar_X1\Sounds
+jar1drop1.wav
+jar1drop2.wav
+jar1drop3.wav
+jar1drop4.wav
+jar1drop5.wav
+jar1drop6.wav
+jar1pick1.wav
+jar1pick2.wav
+jar1pick3.wav
+jar1pick4.wav
+jx1_squish1.wav
+jx1_squish2.wav
+jx1_squish3.wav

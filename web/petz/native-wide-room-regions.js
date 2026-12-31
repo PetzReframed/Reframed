@@ -13,6 +13,7 @@ import {createNativePettingCleanup} from './native-petting-cleanup.js';
 import {setWideRoomSurfaceHorizons,clearWideRoomSurfaceHorizons} from './native-wide-room-surface-map.js';
 
 const floorRegions=new Map([
+ ['nursery',[4]],
  ['p4-adoptioncenter',[0,2,8]],['p4-backyard',[2,4,8]],['p4-beach',[0,4,8]],
  ['p4-circus',[0,8,10]],['p4-snowscene',[4,8]],['p4-southseas',[0,4,8]],['p4-wildwest',[0,8]],
 ]);
@@ -26,6 +27,9 @@ const valid=r=>r[0]<r[2]&&r[1]<r[3];
 // Heights follow the exposed ground and the fixtures that cross the classic
 // joins. These same bands drive native floor queries and activity selection.
 function floorProfile(base,{horizonRight}){
+ // The open Nursery floor reaches the baseboard on both sides and between
+ // the crib and changing table. Keep the furniture feet and lamp base clear.
+ if(base==='nursery')return [[left,64,440],[464,632,440],[912,960,496],[960,right,440]];
  if(base==='p4-kitchen')return [[left,-176,280],[-176,128,352],
   [1024,1184,horizonRight],[1184,right,274]];
  if(base==='p4-wildwest')return [[left,-400,296],[-400,-336,292],[-336,-272,288],
@@ -97,6 +101,7 @@ export function wideRoomRegionAdditions(key,index,rows,{horizonLeft=0,horizonRig
  const base=wideRoomArtBase(key),floor=floorRegions.get(base)?.includes(index),sky=index===6&&skyRooms.has(base),soil=base==='p4-backyard'&&index===0;
  if(index===3&&wallRooms.has(base))return wallAdditions(base,rows,horizonLeft,horizonRight);
  if(!floor&&!sky&&!soil)return [];
+ if(base==='nursery')return [[left,512,right,WIDE_ROOM_HEIGHT]];
  if(base==='p4-wildwest'&&floor)return [...floorProfile(base,{horizonLeft,horizonRight})
   .map(([x0,x1,y])=>[x0,y,x1,WIDE_ROOM_HEIGHT]),[0,CLASSIC_ROOM_HEIGHT,CLASSIC_ROOM_WIDTH,WIDE_ROOM_HEIGHT]];
  const minimum=Math.min(...rows.map(r=>r[0])),maximum=Math.max(...rows.map(r=>r[2]));
@@ -237,6 +242,13 @@ export function createNativeWideRoomRegions(world){
   const heap=nativeRuntimeMemoryFor(installation.storage);
   for(const {record,rows,additions,rectangles,weights,capacity}of installation.records){
    const shown=additions.map(([x0,y0,x1,y1])=>[Math.max(x0,bounds[0]),Math.max(y0,bounds[1]),Math.min(x1,bounds[2]),Math.min(y1,bounds[3])]).filter(valid);
+   // Run Around uses the exact corners of one chosen rectangle. Leave
+   // the original stopping room at each edge of the visible floor.
+   if(installation.key==='nursery')for(const r of shown){
+    const quarter=Math.floor((r[2]-r[0])/4);
+    r[0]+=Math.min(75,quarter);r[2]-=Math.min(74,quarter);
+    r[3]-=Math.min(118,Math.floor((r[3]-r[1])/2));
+   }
    const all=[...rows,...shown],count=all.length,rowBytes=heap.bytes(rectangles),weightBytes=heap.bytes(weights);
    const rowData=new DataView(rowBytes.buffer,rowBytes.byteOffset,rowBytes.byteLength),weightData=new DataView(weightBytes.buffer,weightBytes.byteOffset,weightBytes.byteLength);
    for(let i=rows.length;i<count;i++){
@@ -244,7 +256,8 @@ export function createNativeWideRoomRegions(world){
     weightData.setInt32(i*4,Math.imul(r[2]-r[0],r[3]-r[1]),true);
    }
    Object.assign(record,{field0:rectangles,field4:count,field8:capacity,fieldc:weights,field10:count,field14:capacity,
-    field1c:Math.min(...all.map(r=>r[0])),field20:Math.min(...all.map(r=>r[1])),field24:Math.max(...all.map(r=>r[2])),field28:Math.max(...all.map(r=>r[3]))});
+    field1c:count?Math.min(...all.map(r=>r[0])):0,field20:count?Math.min(...all.map(r=>r[1])):0,
+    field24:count?Math.max(...all.map(r=>r[2])):0,field28:count?Math.max(...all.map(r=>r[3])):0});
   }
   installation.bounds=bounds;
   refreshWallDecorations(world,installation.area);
@@ -288,6 +301,9 @@ export function createNativeWideRoomRegions(world){
    for(const [index,record]of records.entries()){
     const rows=rowsOf(record),additions=wideRoomRegionAdditions(base,index,rows,edge,maskRows);
     if(!additions.length)continue;
+    // The Nursery needs a single run across the room. Keeping its old
+    // rectangle as a second choice would still send pets into the crib.
+    if(base==='nursery')rows.length=0;
     const saved=Object.fromEntries(savedFields.map(field=>[field,record[field]])),capacity=rows.length+additions.length;
     const rectangles=allocate(capacity*16),weights=allocate(capacity*4);
     heap.bytes(rectangles).set(heap.bytes(saved.field0,0,rows.length*16));heap.bytes(weights).set(heap.bytes(saved.fieldc,0,rows.length*4));

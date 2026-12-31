@@ -10,7 +10,7 @@ import {createNativeSceneAreaVirtuals} from './native-scene-area-virtuals.js';
 import {createNativeDownloadRegistry} from './native-download-registry.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
-// Cheat Options > Rooms > Room items (port addition): the toys the current room itself brings in, by chance on a visit
+// Scene > Room Items (port addition): the toys the current room itself brings in, by chance on a visit
 // or with a visiting host, and one of them now through the room's own steps. The list is each room module's own
 // tables; first-fill stock (RealFillOnce, in every game from the first visit), fixtures, mini-game prizes (MiniGame's
 // own lists) and the Haunted Mansion's hourly toys (ordinary Case toys) are not room items.

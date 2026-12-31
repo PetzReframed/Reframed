@@ -27,6 +27,8 @@ To bring your Petz back from a backup, choose Restore... in the File menu, choos
 
 In the Backup window, Make files for can also be set to Petz 5 or Petz 4. Download then makes a set of files for that game instead of a backup: your Petz, your photos and the other files that game can use, in the folders of its own folder, ready to copy there. The window lists what it left out and why. Restore cannot bring these files back, so keep a backup too.
 
+When you choose Petz 4 or Petz 5 in File Manager or Backup, your pigs and bunnies keep their .pet filenames. The exported copies use Pig.dog and Bunny.cat from the original game. You only need to copy the .pet files.
+
 Now and then a Backup reminder window offers to make a backup for you. You can choose when to be reminded again, or tick Don't show this again. Backup reminders, in General Options, turns the reminders on or off.
 
 Note: If you clear your browser's saved data, your Petz are gone unless you have a backup.

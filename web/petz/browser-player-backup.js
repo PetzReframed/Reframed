@@ -57,8 +57,8 @@ import {BrowserRefusal} from '../shared/browser-refusal.js';
 export const BROWSER_PLAYER_BACKUP_FORMAT='petz-player-backup',BROWSER_PLAYER_BACKUP_VERSION=1,BROWSER_PLAYER_BACKUP_LIST='backup.json';
 export const BROWSER_SETTINGS_BACKUP_MEMBER='Settings/storage.json',BROWSER_SETTINGS_BACKUP_FORMAT='petz-browser-settings';
 const MOD_LOCK_MEMBER='Mods/lock.json';
-// Oddballz makes backups of its own in the same container (../shared/browser-backup-core.js): Restore says whose it is
-// (restore.reason.otherGame).
+// Oddballz and Babyz make backups of their own in the same container (../shared/browser-backup-core.js): Restore says
+// whose it is (restore.reason.otherGame, restore.reason.babyzBackup).
 const MEMBER=/^(?:backup\.json|Pets\/(?:[^/\\\x00-\x1f]+\/)?[^/\\\x00-\x1f]+|Playscenes\/[^/\\\x00-\x1f]+|Photos\/[^/\\\x00-\x1f]+|Uploads\/[^/\\\x00-\x1f]+|Playscene Editor\/[^/\\\x00-\x1f]+|Local Files\/[A-Za-z]+\/[^/\\\x00-\x1f]+|Frame Pictures\/(?:Uploads\/)?[0-9a-f]{64}\.bmp|Settings\/storage\.json|Mods\/lock\.json)$/;
 const petMember=(directory,name)=>'Pets/'+(directory==='Adopted Petz'?'':directory+'/')+name,sceneMember=name=>'Playscenes/'+name,photoMember=name=>'Photos/'+name,uploadMember=(folder,name)=>folder+'/'+name,localMember=(folder,name)=>{const path=browserLocalFileBackupPath(folder,name).split('\\');return'Local Files/'+path.at(-2)+'/'+path.at(-1);};
 const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
@@ -158,7 +158,7 @@ export async function exportBrowserPlayerBackup({pets,playscenes,photos,uploads=
 // A frame pictures section is checked whole like the others (browserPictureBackupEntries); its pictures are added
 // before the settings that name them, and a picture this browser already stores is kept as it is.
 export async function restoreBrowserPlayerBackup({pets,playscenes,photos,uploads=null,settings=null,localFiles=null,framePictures=null,confirmSettings=async()=>true,hasPackSkin=async()=>false,confirmFilesOnly=async()=>false,prepareMods=null,writePortraitCoverage=writePetPortraitCoverage,activePackRooms=async()=>[],file,beforeRestore=async()=>true,i18n=createBrowserI18n()}){
- const {manifest,members}=await openGameBackupArchive(file,MEMBER,mark=>mark===GAME_BACKUP_FORMATS.oddballz?i18n.t('restore.reason.otherGame'):null);
+ const {manifest,members}=await openGameBackupArchive(file,MEMBER,mark=>mark===GAME_BACKUP_FORMATS.oddballz?i18n.t('restore.reason.otherGame'):mark===GAME_BACKUP_FORMATS.babyz?i18n.t('restore.reason.babyzBackup'):null);
  const withMasks=Object.hasOwn(manifest??{},'portraitMasks'),withMods=Object.hasOwn(manifest??{},'mods');
  const withUploads=Object.hasOwn(manifest??{},'uploads'),withSettings=Object.hasOwn(manifest??{},'settings'),withLocal=Object.hasOwn(manifest??{},'localFiles'),withFramed=Object.hasOwn(manifest??{},'framePictures');if(!exactKeys(manifest,['format','version','pets','playscenes','photos',...(withMasks?['portraitMasks']:[]),...(withMods?['mods']:[]),...(withUploads?['uploads']:[]),...(withLocal?['localFiles']:[]),...(withFramed?['framePictures']:[]),...(withSettings?['settings']:[])])||manifest.format!==BROWSER_PLAYER_BACKUP_FORMAT||manifest.version!==BROWSER_PLAYER_BACKUP_VERSION)throw new BrowserRefusal('restore.check.notBackup');
  // Every member but a local file or a frame picture is small and is read now, by its content ID. Those are read and

@@ -66,7 +66,7 @@ try:
     if stationary is not None:save(name+'-stable',**{name+'-stable':stationary_window(rows,token=original_token,rva=original_rva,mouse=stationary,samples=12)})
     page.screenshot(path=str(OUT/(name+'.png')))
     return rows[-1]
-   current=native(page,AREA);travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,'Wild West');wait(5);row=native(page,STATE)
+   current=native(page,AREA);travel(page,poll,tick,'global66ab54', 0x3ca4,'Wild West');wait(5);row=native(page,STATE)
    if not row['tortoise']:
     spawned=native(page,r"""async R=>{const{world:w,heap:h}=R.owners,a=w.global66a820,{createNativeHostToyInitialization}=await import('/petz/native-host-toy-initialization.js'),{createNativeHeapRecordViews}=await import('/petz/native-actor-storage.js'),raw=h.registerStackStorage(new Uint8Array(8)),p=createNativeHeapRecordViews(h,raw).record(0,8);try{p.field0=600;p.field4=500;const name=Uint8Array.from('Desert Tortoise\0',c=>c.charCodeAt(0));a.fieldc98=w.invokeNativeWildWestContentsAreaVirtual?w.invokeNativeWildWestContentsAreaVirtual(a,a.field0,0x20,name,0,p):createNativeHostToyInitialization(w).initialize(a,name,0,p);return{token:h.token(a.fieldc98),scope:'Exact original Host InitFillToyz and temporary room ownership; random branch selected diagnostically.'};}finally{h.releaseStackStorage(raw);}}""")
     save('controlled-original-spawn',spawn=spawned);wait(5)

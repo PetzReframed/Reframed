@@ -37,7 +37,7 @@ import {createNativeOberonInitialization} from './native-oberon-initialization.j
 import {createNativePetRestoredAdmission} from './native-pet-restored-admission.js';
 import {translateNativeShellLabel} from './native-shell-labels.js';
 import {nativeLoadInfoRows} from './native-breed-load-info.js';
-import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {nativePointerOverPet} from './native-alpo-update-phases.js';
 import {menuControlKey} from '../shared/ui-availability.js';
 import {omitRestoredMenuRow} from './native-restored-area-tables.js';
 
@@ -69,7 +69,6 @@ export function createNativeVaseSend(world,{policy=null,random=Math.random,reque
  const bytes=x=>nativeRuntimeMemoryFor(x)?.bytes(x)??x,text=x=>{const b=bytes(x);if(!(b instanceof Uint8Array)||b.indexOf(0)<0)fail('terminated ANSI text');return String.fromCharCode(...b.subarray(0,b.indexOf(0)));};
  const ansi=s=>{const b=new Uint8Array(256);if(s.length>=b.length||[...s].some(c=>c.charCodeAt(0)>255))fail('bounded ANSI name');for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);return b;};
  const kind=actor=>nativeFamilyRoomToyKind(actor.execution.field0),shell=()=>call('getShlGlobals');
- const pet=table=>isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address);
  const findArea=name=>use('findNativeArea4ced30',(m,input)=>createNativeAreaLookup(world).find(m,input),world.global66a810,name);
  const virtuals=createNativeToyUpdateVirtuals(world),v=(actor,slot,...args)=>virtuals(actor,actor.execution.field0,slot,...args);
  let pressed=null;
@@ -92,12 +91,6 @@ export function createNativeVaseSend(world,{policy=null,random=Math.random,reque
   const manager=world.global66a810,next=manager.field14.fieldc;if(!nil(next)&&next!==manager.field4.fieldc)return true;
   const held=world.global66a088===undefined?world.global66a094:world.global66a088.fieldc,cursor=world.global66a338?.execution;
   return !nil(held)||(cursor?.field3430.field114??0)>0||(shell().field550??0)!==0;
- }
- // A right press over a pet is the pet's (it lifts the pet), whatever stands behind it.
- function overPet(){
-  const manager=world.global66a810,actors=manager.actors,s=shell(),x=s.field2f8,y=s.field2fc;
-  for(let i=0;i<manager.actorCount;i++){const e=actors[i]?.execution;if(e&&pet(e.field0)&&e.field3b64===world.global66a820&&x>=e.field140&&x<e.field148&&y>=e.field144&&y<e.field14c)return true;}
-  return false;
  }
  function label(name){const b=ansi(name);use('translateNativeGotoShellLabel',(s,p)=>translateNativeShellLabel(s,p,world),shell(),b);return text(b);}
  function rooms(){
@@ -136,7 +129,7 @@ export function createNativeVaseSend(world,{policy=null,random=Math.random,reque
  // The hook: called where 4a7070 calls +194. Only names the Vase; the request is made after the update.
  // A Vase and a flower in it both get the press in one update (Shell +368): it is passed on once.
  function clicked(actor){
-  const tick=shell().field368;if(pressed===tick)return;const vase=vaseOf(actor);if(nil(vase)||!eligible(vase)||overPet())return;
+  const tick=shell().field368;if(pressed===tick)return;const vase=vaseOf(actor);if(nil(vase)||!eligible(vase)||nativePointerOverPet(world))return;
   pressed=tick;request(nativeRuntimeMemoryFor(vase).token(vase));
  }
  // After the update: what the page shows, or null when the press no longer means the Vase.

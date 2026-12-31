@@ -1,0 +1,4 @@
+Babyz love being tickled!	X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	1	100	0
+This Toy Chest is full; please take a toy out to make room.	X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	1	100	0
+To put on this clothing, first remove some other clothing this Baby is wearing.	X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	1	100	0
+You can dispose of dirty diapers in this Diaper Pail.	X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	1	100	0

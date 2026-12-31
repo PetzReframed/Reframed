@@ -9,7 +9,7 @@ from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.check_browser_native_salon_towel import activated_start,finish_page,close_context
 from tests.petz.native_application_context import native,application_worker
 from tests.petz.check_browser_native_goto import AREA,travel,press
-from tests.petz.check_browser_native_options import menu
+from tests.petz.check_browser_native_options import menu,open_toy_case,unlock_supported_toys
 from tests.petz.check_browser_case_search import STATE as CASE_SEARCH_STATE
 from tests.petz.check_browser_native_carpet_ground_hole import filtered_case_point
 from tests.petz.native_filled_chest_refresh_source import transformed,HERE
@@ -49,7 +49,7 @@ def child(a):
     room=native(page,AREA)
     assert room!='South Seas',room
     native(page,CALL,{'method':'installTheme'})
-    try:travel(page,poll,tick,'global66aacc'if room=='Adoption Center'else'global66ab54',0x3c90 if room=='Adoption Center'else 0x3ca4,'South Seas')
+    try:travel(page,poll,tick,'global66ab54', 0x3ca4,'South Seas')
     finally:native(page,CALL,{'method':'clearTheme'})
     wait=lambda n:poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+n)
     def move(x,y,steps=8):
@@ -59,8 +59,8 @@ def child(a):
      snap=page.evaluate('entryModule.applicationSession.snapshot()');assert not snap.get('error'),snap
      row=call('state');assert not row.get('error')and not row.get('overflow'),row;return row
     e['initial']=call('setup');assert e['initial']['scene']=='South Seas'and e['initial']['roster']==0
-    menu(page,'^Cheat Options');panel=page.locator('[data-browser-options=cheat]');idle="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
-    poll(idle);panel.get_by_role('tab',name='Toys',exact=True).click();panel.get_by_role('button',name='Unlock Supported Toys',exact=True).click();poll(idle)
+    panel=open_toy_case(page);idle="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
+    poll(idle);unlock_supported_toys(panel);poll(idle)
     assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click();wait(8)
     if call('setup')['case']['size']!=1:press(page,poll,tick,'global66ab54',0x3cc4);wait(8)
     centre=lambda r:((r[0]+r[2])/2,(r[1]+r[3])/2)
@@ -142,7 +142,7 @@ def child(a):
     e['actualFreshRuntime']='worker'if application_worker(page)else'main';assert e['actualFreshRuntime']==a.runtime
     e['freshStartup']=native(page,"(R)=>({area:String.fromCharCode(...R.owners.world.global66a820.field32a).split('\\0')[0],registryCount:R.owners.world.global66aa04})")
     room=e['freshStartup']['area'];save('fresh-startup')
-    if room!='South Seas':travel(page,poll,tick,'global66aacc'if room=='Adoption Center'else'global66ab54',0x3c90 if room=='Adoption Center'else 0x3ca4,'South Seas')
+    if room!='South Seas':travel(page,poll,tick,'global66ab54', 0x3ca4,'South Seas')
     start=tick();began=time.monotonic()
     def read_fresh():
      row=call('fresh');e['fresh']=row

@@ -1,0 +1,72 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Bubble Hat 3.clo",
+  "origin": "installation",
+  "size": 102762,
+  "sha256": "0ce7dfe6eef3deb123ddbca96fe4c322dd19b7b3dfae05a8c784e71db7dfb106",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 45056,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 49152,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 12208
+    },
+    "sha256": {
+      "pe/headers.bin": "35a452d0a89b0741b1cfbf4c4a34a1f6345451555797e4875b3c356c10a530df",
+      "pe/.text.bin": "7b8f84871a78a1dbd85f57f6df49a0004533728533917f83188e530f3cd207c2",
+      "pe/.rdata.bin": "0630efefb3c608e82298c03fd517796821e831356665909564fc989c113980cd",
+      "pe/.data.bin": "bf5ceac7643a0c457411865a3b7e84c0a0b39f15fb15ae95fa4352ed01a14ae7",
+      "pe/.reloc.bin": "6369b7ae9f335ac95051dc4bd49e102172b5dde5489e9b5dde2934f2395c384d",
+      "pe/debug.bin": "f3b00b288314d301a5f0625e528982b2d34bf0bdf42fa5a49ae46d451a71f774"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Baseball Hat/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Baseball Hat/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_BUBBLEHAT3", "language": 1033, "codepage": 0, "rva": 33600, "size": 1006, "sha256": "fee6bf4f88349a4327da01f3729c831b6d5f6a4c533b59fd8a9381bf0dbf6169", "kind": "lnz", "file": "lnz/CLOT_BUBBLEHAT3.clz"},
+    {"type": "FLH", "name": "CLOT_BUBBLEHAT3_AWAY", "language": 1033, "codepage": 0, "rva": 34608, "size": 52, "sha256": "1c4cfea16a93f5964142aa266e9aec4b024be10e2bfe0becee980e97fa91c099", "kind": "filmstrips", "file": "filmstrips/CLOT_BUBBLEHAT3_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_BUBBLEHAT3_AWAY", "language": 1033, "codepage": 0, "rva": 34664, "size": 10000, "sha256": "a36c7dbb51b6441d370eb4d2f21ea97529a678faa2f653183c3a6931f2f943bd", "kind": "filmstrips", "file": "filmstrips/CLOT_BUBBLEHAT3_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_BUBBLEHAT3_AWAY.flh", "palette": "game"}, "picture": {"sha256": "9b627ef3a2388e7e6cb808ad93b886e9a15cbccf442adff81196eb45ed20542e", "size": 11078, "width": 80, "height": 125, "bits": 8, "head": "424d462b0000000000003604000028000000500000007d00000001000800000000001027000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_BUBBLEHAT3", "language": 1033, "codepage": 0, "rva": 44664, "size": 55, "sha256": "b37db419385c9122559b41d072253c1ac201d9e05133599c2aa4ce78ad2cc702", "kind": "text", "file": "text/BEVENT_CLOT_BUBBLEHAT3.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_BUBBLEHAT3", "language": 1033, "codepage": 0, "rva": 44720, "size": 64, "sha256": "1fcf5532b61563bb534a041b76d9c71ad05e26b4f6a370281fbdbe74b4b2e4c1", "kind": "text", "file": "text/SOUNDS_CLOT_BUBBLEHAT3.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 44784, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 44864, "size": 110, "sha256": "1cd4426d7680b614dac0981246a661017c4cfe6dfa933e065ad0026ca7674dda", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33520, "size": 76, "sha256": "393df9ac775a1652405f7202c65d10fa29e412779ac27bc8fc5764aaf64b26cc", "kind": "load info", "file": "load info.json"}
+  ]
+}

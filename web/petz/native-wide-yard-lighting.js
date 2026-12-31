@@ -1,4 +1,4 @@
-import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
+import {nativeRuntimeMemoryFor,nativeRuntimePointerSlots} from '../shared/native-runtime-memory.js';
 import {CLASSIC_ROOM_HEIGHT, WIDE_ROOM_HEIGHT, WIDE_ROOM_WING} from './wide-room-geometry.js';
 
 const rgbKey=(bytes,at)=>bytes[at]|bytes[at+1]<<8|bytes[at+2]<<16;
@@ -8,7 +8,7 @@ const channel=(color,k)=>(color>>>(k*8))&255;
 // Match stationary pixels to the current backdrop and moving pixels to the same
 // material nearby. Keep the original run masks, frame coordinates and timing.
 export function createWideFixtureLighting(day,dayStride,lit,litStride,palette,exactBackground=false,twig=null){
- const groups=new WeakMap(),materials=new WeakMap();
+ const groups=new WeakMap(),materials=new WeakMap(),sharedFrames=new WeakMap();
  const sky=new Set();
  // This clear patch lies below every frame of the restored rightmost leaves.
  if(twig)for(let y=44;y<49;y++)for(let x=992;x<1024;x++)sky.add(rgbKey(day,(CLASSIC_ROOM_HEIGHT-1-y)*dayStride+x*3));
@@ -47,12 +47,26 @@ export function createWideFixtureLighting(day,dayStride,lit,litStride,palette,ex
  }
  return function shade(film,index){
   if(film.fieldc!==1)return film;
-  const shared=film.field148,vector=shared.field84,memory=nativeRuntimeMemoryFor(vector);
-  const entries=memory?memory.pointerWords(vector,0,shared.field88):vector;
-  let sprite;
-  for(let i=0;i<shared.field88;i++){
-   const entry=entries[i];
-   if(index>=entry.field14&&index<entry.field14+entry.field1c){sprite=entry;break;}
+  const shared=film.field148,vector=shared.field84,count=shared.field88;
+  let sharedEntry=sharedFrames.get(shared);
+  if(sharedEntry&&sharedEntry.vector===vector&&sharedEntry.count===count){
+   const hit=sharedEntry.frames.get(index);
+   if(hit!==undefined)return hit;
+  }
+  const slots=nativeRuntimePointerSlots(vector);
+  let entries=null,sprite;
+  if(slots!==null&&count<=slots.count){
+   for(let i=0;i<count;i++){
+    const entry=slots.read(i*4);
+    if(index>=entry.field14&&index<entry.field14+entry.field1c){sprite=entry;break;}
+   }
+  }else{
+   const memory=nativeRuntimeMemoryFor(vector);
+   entries=memory?memory.pointerWords(vector,0,count):vector;
+   for(let i=0;i<count;i++){
+    const entry=entries[i];
+    if(index>=entry.field14&&index<entry.field14+entry.field1c){sprite=entry;break;}
+   }
   }
   if(!sprite)return film;
   let group=groups.get(sprite);
@@ -60,7 +74,15 @@ export function createWideFixtureLighting(day,dayStride,lit,litStride,palette,ex
    group={frames:new Map(),regions:new Map()};
    groups.set(sprite,group);
   }
-  if(group.frames.has(index))return group.frames.get(index);
+  if(group.frames.has(index)){
+   const cached=group.frames.get(index);
+   if(!sharedEntry||sharedEntry.vector!==vector||sharedEntry.count!==count){
+    sharedEntry={vector,count,frames:new Map()};
+    sharedFrames.set(shared,sharedEntry);
+   }
+   sharedEntry.frames.set(index,cached);
+   return cached;
+  }
   const offset=(index-sprite.field14)*24,bytes=sprite.field18.slice(offset,offset+24);
   const d=new DataView(bytes.buffer,bytes.byteOffset,24);
   const x=d.getInt16(0,true),y=d.getInt16(2,true),h=d.getUint16(8,true),w=d.getUint16(10,true);
@@ -72,11 +94,14 @@ export function createWideFixtureLighting(day,dayStride,lit,litStride,palette,ex
    // Door and lock share materials. Sampling the tiny lock against the open
    // doorway alone would tint its wooden backing like the interior floor.
    let left=x,top=y,right=x+w,bottom=y+h;
-   for(let i=0;i<shared.field88;i++)for(let frame=0;frame<entries[i].field1c;frame++){
-    const bytes=entries[i].field18,view=new DataView(bytes.buffer,bytes.byteOffset+frame*24,24);
-    const fx=view.getInt16(0,true),fy=view.getInt16(2,true),fh=view.getUint16(8,true),fw=view.getUint16(10,true);
-    if(view.getUint32(20,true)!==1||!fw||!fh||fx<0||fy<0||(fx+fw)*3>dayStride||fy+fh>CLASSIC_ROOM_HEIGHT)continue;
-    left=Math.min(left,fx);top=Math.min(top,fy);right=Math.max(right,fx+fw);bottom=Math.max(bottom,fy+fh);
+   for(let i=0;i<count;i++){
+    const entry=entries?entries[i]:slots.read(i*4);
+    for(let frame=0;frame<entry.field1c;frame++){
+     const bytes=entry.field18,view=new DataView(bytes.buffer,bytes.byteOffset+frame*24,24);
+     const fx=view.getInt16(0,true),fy=view.getInt16(2,true),fh=view.getUint16(8,true),fw=view.getUint16(10,true);
+     if(view.getUint32(20,true)!==1||!fw||!fh||fx<0||fy<0||(fx+fw)*3>dayStride||fy+fh>CLASSIC_ROOM_HEIGHT)continue;
+     left=Math.min(left,fx);top=Math.min(top,fy);right=Math.max(right,fx+fw);bottom=Math.max(bottom,fy+fh);
+    }
    }
    materials.set(materialSource,region(left,top,right-left,bottom-top));
   }
@@ -117,6 +142,11 @@ export function createWideFixtureLighting(day,dayStride,lit,litStride,palette,ex
   const frame={field8:out.subarray(0,write),field14:index,field18:bytes,field1c:1};
   const shaded={fieldc:1,field112:index,field148:{field84:[frame],field88:1}};
   group.frames.set(index,shaded);
+  if(!sharedEntry||sharedEntry.vector!==vector||sharedEntry.count!==count){
+   sharedEntry={vector,count,frames:new Map()};
+   sharedFrames.set(shared,sharedEntry);
+  }
+  sharedEntry.frames.set(index,shaded);
   return shaded;
  };
 }

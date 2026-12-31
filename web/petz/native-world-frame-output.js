@@ -72,10 +72,11 @@ export function createNativeWorldFrameOutput(world) {
   function enumerate(scene, vector, predicate, flags = 0, parked = null) {
     if (!Number.isInteger(flags)) fail('enumeration flags DWORD');
     if (flags & 0x10) { flags ^= 0x10; vector.field4 = 0; }
-    if(flags===2)return createNativeSceneCandidateQuery(new Proxy(traversalWorld(),{get(o,k){if(k==='invokeNativeSceneCandidatePredicate')return invoke;return Reflect.get(o,k);}})).enumerate(scene,vector,predicate,flags);
+    if (flags === 2) return createNativeSceneCandidateQuery(traversalWorld()).enumerate(scene, vector, predicate, flags, null, invoke);
     if (flags !== 0) fail('recovered flags0/2 enumeration');
-    if (parked !== null) return membership().enumerateFlat(scene, vector, actor => parked(actor) ? null : invoke(predicate, predicate.field0, 0xc, actor));
-    return membership().enumerateFlat(scene, vector, actor => invoke(predicate, predicate.field0, 0xc, actor));
+    const nativeOutput = { predicate, table: NATIVE_WORLD_OUTPUT_PREDICATE, parked };
+    if (parked !== null) return membership().enumerateFlat(scene, vector, actor => parked(actor) ? null : invoke(predicate, predicate.field0, 0xc, actor), nativeOutput);
+    return membership().enumerateFlat(scene, vector, actor => invoke(predicate, predicate.field0, 0xc, actor), nativeOutput);
   }
   function reserve(vector, capacity) {
     const previous = vector.field0; vector.field8 = capacity;

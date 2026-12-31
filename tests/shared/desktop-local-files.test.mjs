@@ -37,7 +37,9 @@ test('desktop Local Files reads external edits, and uses ordinary file bytes for
  await save(name,Uint8Array.of(3,4,5));
  const edited=await store.backupEntry(row.key);
  assert.deepEqual(edited.bytes,Uint8Array.of(3,4,5));
- await store.remove(row.key);
+ await assert.rejects(store.remove(row.key,row.id),{code:'file-changed'});
+ assert.deepEqual(files.get(name).bytes,edited.bytes);
+ await store.remove(row.key,edited.id);
  assert.deepEqual(await store.list(),[]);
  assert.equal((await store.restoreFiles([edited])).imported,1);
  await assert.rejects(store.restoreFiles([edited],{exclusive:true}),{code:'exists'});

@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Yellow Jumper.clo",
+  "origin": "installation",
+  "size": 210103,
+  "sha256": "6c9a96d74eb1d896eb0d980002d1c7cde31bb4092cb42af8897859a34f21029b",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 122880,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 155648,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 159744,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 118944
+    },
+    "sha256": {
+      "pe/headers.bin": "fc5c06429cd06a5404dc55bdaaee5d686af3a57b511d98b13be3af704055f19c",
+      "pe/.text.bin": "e0d61acefb7d29c63983ee80ead92911209cb8d27b0b5d9bc5199c15989c9248",
+      "pe/.rdata.bin": "bc5aace65612d8f9aef3455a594dc25cfe69ba7aee81fc129750ce0b87af1af2",
+      "pe/.data.bin": "679f4bf128a011b80c6712b7bf65397971a2d10a2863cf46d78654be839bc1da",
+      "pe/.reloc.bin": "8372278bdc59223a106f1ba9e4028a0b0a8f2577e750b764d876299bab73a6ba",
+      "pe/debug.bin": "c8341e0f41f8a9fa016073c4a4d08296cac7b9a0c26b5d8e9c49b689a2b81127"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Amoeba Onesie/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Amoeba Onesie/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_JUMPERYELLOW", "language": 1033, "codepage": 0, "rva": 33712, "size": 2444, "sha256": "4434b2af2238bed8c671d06b49ae9ae3396ae97878443dd0ecce5e0e500bffec", "kind": "lnz", "file": "lnz/CLOT_JUMPERYELLOW.clz"},
+    {"type": "FLH", "name": "CLOT_JUMPERYELLOW", "language": 1033, "codepage": 0, "rva": 36160, "size": 412, "sha256": "f3775847f2be92052c8cf2e0bbdd799355015b6d75c0f41f8cb074e6e08e402c", "kind": "filmstrips", "file": "filmstrips/CLOT_JUMPERYELLOW.flh", "note": {"label": "Yellow Jumper"}},
+    {"type": "FLH", "name": "CLOT_JUMPERYELLOW_AWAY", "language": 1033, "codepage": 0, "rva": 36576, "size": 52, "sha256": "bd6e5237010f368213482b801ba9356cdee84115abd32ff122c72502a3d5dab5", "kind": "filmstrips", "file": "filmstrips/CLOT_JUMPERYELLOW_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_JUMPERYELLOW", "language": 1033, "codepage": 0, "rva": 36632, "size": 104672, "sha256": "eb01dd4e606f4b93b5257367287707a3fce0877043e1f40477d8739469b1a867", "kind": "filmstrips", "file": "filmstrips/CLOT_JUMPERYELLOW.jxl", "note": {"frames": "filmstrips/CLOT_JUMPERYELLOW.flh", "palette": "game", "label": "Yellow Jumper"}, "picture": {"sha256": "8f4a33df5f72922c9c96f3dd27054423f3d2c4ecd6522b7cd3f41585e7557d5b", "size": 113946, "width": 116, "height": 973, "bits": 8, "head": "424d1abd010000000000360400002800000074000000cd0300000100080000000000e4b8010000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "CLOT_JUMPERYELLOW_AWAY", "language": 1033, "codepage": 0, "rva": 141304, "size": 10080, "sha256": "18233cfb192dc168419071415f82c0e5df708fe36834754cc9a9c4660c33a9e7", "kind": "filmstrips", "file": "filmstrips/CLOT_JUMPERYELLOW_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_JUMPERYELLOW_AWAY.flh", "palette": "game"}, "picture": {"sha256": "636503ea2a4a68ca944991361b5f4540ef37c94f1bc478b6dfbd2967c5f123c7", "size": 11158, "width": 80, "height": 126, "bits": 8, "head": "424d962b0000000000003604000028000000500000007e00000001000800000000006027000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_JUMPERYELLOW", "language": 1033, "codepage": 0, "rva": 151384, "size": 52, "sha256": "7dca61aeb0d875a9a81b58e210826f308341418742acd782e94614f3a9c341b3", "kind": "text", "file": "text/BEVENT_CLOT_JUMPERYELLOW.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_JUMPERYELLOW", "language": 1033, "codepage": 0, "rva": 151440, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_JUMPERYELLOW.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 151512, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 151592, "size": 118, "sha256": "998453131ad6c5c4c7b05c120c899f236f1aa72f1e7a7cfe4cf534e191e2ad61", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33632, "size": 76, "sha256": "04296eb6d0cc288ba82f3ce7014d84fb5cbaabc2d50190b49bb5f40510e6cd48", "kind": "load info", "file": "load info.json"}
+  ]
+}

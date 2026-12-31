@@ -546,9 +546,9 @@ It then makes four calls on the mother:
 
 Petting a newborn therefore sends its mother towards it (goal 34,
 goToSprite, at 99) and turns her gaze to it. If no registry pet matches, the
-original reads `[0+3d50]` and faults. The port raises the same access
-violation. It has not been observed, because leaving the Nursery puts the
-mother and her newborns away together.
+original reads `[0+3d50]` and faults; the port returns instead so an edited
+newborn-aged pet without a mother in the room can be petted
+([original bug](bugs/original/petting-a-newborn-without-a-mother-crashes.md)).
 
 Evidence:
 
@@ -557,7 +557,8 @@ Evidence:
   generated litter, delivered in the original Nursery. Stroking a newborn
   kitten over all four region classes enters StatePetting, and the mother
   gets goal 34 at 99 toward (Empty, newborn).
-- `tests/petz/native-pet-i-love-you-mom.test.mjs`: the null-mother fault.
+- `tests/petz/native-pet-i-love-you-mom.test.mjs`: the missing-mother guard and
+  motherless newborn petting entry.
 - `tests/petz/check_browser_native_newborn_petting.py`: the production page in
   both runtimes. A litter from the Cheat Options panel is delivered in the
   Nursery, and a newborn kitten and a newborn puppy are each stroked over
@@ -705,4 +706,5 @@ constants, and the `+7a0`/`+7c4` slots of the Pet, Cat and Dog tables.
 - [Petting a pet in the Adoption Center stopped the game](bugs/port/petting-in-the-adoption-center-stopped-the-game.md) (port): The petting cast had no answer for the Adoption Center's Area.
 - [Petting a pet in a basket stopped the game](bugs/port/petting-a-pet-in-a-basket-stopped-the-game.md) (port): The petting cast had no route for a pet whose Host is a toy's.
 - [The first fearful spray stopped the game](bugs/port/first-fearful-spray-stopped-the-game.md) (port): The fear and shame emotions and Pet +370 had no port.
+- [Petting a newborn without its mother in the room crashes the game](bugs/original/petting-a-newborn-without-a-mother-crashes.md) (original game): ILoveYouMom dereferences a null mother pointer when no room pet matches +4902.
 - [Petting a newborn stopped the game](bugs/port/petting-a-newborn-stopped-the-game.md) (port): Pet +988 was taken for a sound; it is ILoveYouMom.

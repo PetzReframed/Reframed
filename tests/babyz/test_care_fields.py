@@ -9,6 +9,8 @@ import unittest
 from unittest.mock import patch
 
 from server.petz.assets import AssetError
+from tests.babyz.baby_fixture import authored_save
+from tests.babyz.check_original_meals import MEALS, browser_meals
 from tools.babyz import care_fields
 from tools.babyz.care_fields import fed_copy, read_care_fields
 from tools.babyz.nursery_browser import saved_baby_identity, saved_body_and_portraits
@@ -19,23 +21,10 @@ SAVED = 0x435 + 9 + 66
 BRAINS = 0x435 + 9 + 74 + 0x960
 
 
-def authored_save(brains=(99, 47, 50, 3, 4, 5, 6, 7, 12), last_meal=0, saved=1_000_000_000, portraits=1):
-    """A save whose header, body checksum and portrait framing follow PetzInfo::SaveAPet."""
-    header = bytearray([0xa7] * 0x435)
-    header[2:12] = b"fed baby\0\0"
-    scalars = bytearray(range(1, 75))
-    struct.pack_into("<i", scalars, 50, last_meal)
-    struct.pack_into("<i", scalars, 66, saved)
-    block = bytes(index * 7 & 0xff for index in range(0x960))
-    body = (b"pfmagic1\0" + scalars + block + struct.pack("<9i", *brains)
-            + b"pfmagic1\0Linez cache with pfmagic2\0 inside a field")
-    struct.pack_into("<IHH", header, 0x318, 0x0acb0002, 0, sum(body) & 0xffff)
-    struct.pack_into("<H", header, 0x31c, sum(header) & 0xffff)
-    portrait = struct.pack("<I", 3) + b"dib"
-    return bytes(header) + body + b"pfmagic2\0" + portrait * portraits
-
-
 class CareFieldTests(unittest.TestCase):
+    def test_house_meals_change_only_the_observed_fields_and_checksums(self):
+        self.assertEqual(sum(1 for _ in browser_meals()), len(MEALS))
+
     def test_reader_returns_the_brain_values_and_the_meal_and_save_times(self):
         for portraits in (1, 2):
             save = authored_save(last_meal=1_200_000_000, saved=1_300_000_000, portraits=portraits)
@@ -94,8 +83,10 @@ class CareFieldTests(unittest.TestCase):
 
     def test_command_line_prints_the_fields_and_writes_only_a_new_copy(self):
         with TemporaryDirectory() as folder:
-            source, copy = Path(folder) / "source.baby", Path(folder) / "copy.baby"
-            source.write_bytes(authored_save())
+            save = authored_save()
+            source = Path(folder) / f"{saved_baby_identity(save)[0]}.baby"
+            copy = source.with_name("copy-" + source.name)
+            source.write_bytes(save)
             output = io.StringIO()
             with patch("sys.argv", ["care_fields", str(source)]), redirect_stdout(output):
                 care_fields.main()

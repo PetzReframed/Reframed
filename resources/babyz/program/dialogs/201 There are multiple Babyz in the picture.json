@@ -1,0 +1,23 @@
+{
+  "template": "DIALOGEX",
+  "caption": "There are multiple Babyz in the picture...",
+  "x": 0,
+  "y": 0,
+  "width": 237,
+  "height": 242,
+  "style": "0x90C808C0",
+  "exStyle": "0x00000280",
+  "helpId": 0,
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "weight": 0, "italic": 0, "charset": 1, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1233, "class": "Button", "text": "Add Photo", "x": 167, "y": 29, "width": 50, "height": 14, "style": "0x50010001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1232, "class": "Button", "text": "Cancel", "x": 167, "y": 46, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1229, "class": "Static", "text": "Please highlight and choose which baby book(s) to add the photo to.", "x": 21, "y": 7, "width": 159, "height": 18, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1230, "class": "Edit", "text": "", "x": 27, "y": 142, "width": 178, "height": 83, "style": "0x50810004", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1231, "class": "Static", "text": "Please type in the text that will appear as a caption for the photo. This caption will appear with all copies of the photo.", "x": 55, "y": 106, "width": 132, "height": 28, "style": "0x50020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1240, "class": "ListBox", "text": "", "x": 20, "y": 29, "width": 134, "height": 70, "style": "0x50A10903", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1234, "class": "Button", "text": "Add to all baby books", "x": 167, "y": 76, "width": 50, "height": 21, "style": "0x50012000", "exStyle": "0x00000000", "helpId": 0}
+  ]
+}

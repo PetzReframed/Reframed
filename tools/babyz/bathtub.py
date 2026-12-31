@@ -35,7 +35,7 @@ def bathtub_view(game_dir: Path, colors: list[str], layers: list[dict], pose_vie
     """The scene's attributes that name the tub's sit point, the lengths of its slosh groups, its draw rectangle and
     the length of its drip's group, a layer that draws the tub's front, and the tub's sound bank and the listener that
     plays it, when the room's `layers` hold the tub and the pose view the bath's frames.
-    The front then leaves the tub's layer in `layers`, and the layer defines it as #bathtub-front: every frame of the
+    Both pictures leave the room image. The back moves under the hand. The front, #bathtub-front, holds each frame of the
     three slosh groups at its place in the room, as bathtub-slosh-<state>-<index>, all but the first SloshSmall frame
     hidden, and, where BabyzRez.dll holds the drip's filmstrip, the hidden group #bathtub-drip of the drip's frames.
     The page shows the frame of the slosh that plays and of the drip that falls (web/babyz/entry-playback.mjs
@@ -46,9 +46,11 @@ def bathtub_view(game_dir: Path, colors: list[str], layers: list[dict], pose_vie
     tub = next((layer for layer in layers if layer["name"] == TUB), None)
     if tub is None or not holds_frames(pose_view, "bath-499-0-"):
         return "", "", ""
-    # Only the tub's back remains in the room's image, so a frame of the slosh can uncover the room behind the front
-    # (tools/babyz/room_preview.py toy_layer draws the back, then the front).
-    tub["draws"] = tub["draws"][:1]
+    # toy_layer draws the back, then the front. Keep the original Back frame and its initial translation
+    # so the hand uses GetHoldMagic in filmstrip coordinates (BathTub RVA 0x16c0).
+    back, back_x, back_y = tub["draws"][0][1]
+    tub["draws"] = []
+    picture = frame_image(back, colors, 'data-toy-frame="Back"')
     left, top, right, bottom = tub["rect"]
     fronts = toy_filmstrip(game_dir, TUB, BATHTUB_FRONT)
     groups = [filmstrip_group(fronts, named_frame(fronts, BATHTUB_FRONT, name)) for name in SLOSH]
@@ -62,6 +64,8 @@ def bathtub_view(game_dir: Path, colors: list[str], layers: list[dict], pose_vie
                           f'transform="translate({corner_x - frame["right"]} {corner_y - frame["bottom"]})"')
             images.append(frame_image(frame, colors, attributes + ("" if state == index == 0 else ' display="none"')))
     slosh = ",".join(str(len(group)) for group in groups)
+    # Only the water moves with the tub. A drip that already started falls at its own draw point.
+    images = [f'<g id="bathtub-water">{"".join(images)}</g>']
     # The tub's update makes its bubbles and its drip in its draw rectangle. The drip's frames lie in a group that
     # puts the middle of the first frame at the origin, each at its own bounds: initialize gives the drip the first
     # frame's bounds and moves their middle to the drip's draw point (AlpoSprite::SetDrawPoint, VA 0x641f9e), and
@@ -83,13 +87,15 @@ def bathtub_view(game_dir: Path, colors: list[str], layers: list[dict], pose_vie
         tub_attributes += f' data-bathtub-drip="{len(drip)}"'
     module = PeFile(game_dir / "Resource/Toyz" / f"{TUB}.toy")
     sounds = sound_bank(module, module, language, SOUND_LIST, SOUNDS)
-    # The frames are defined once and drawn through <use>: here, above the room's image, and by the playback again over
-    # the baby while the tub holds it. The group carries its rendering to both places. Defined in <defs>, it is not one
-    # of the layer's own groups, which the camera photographs as sprites and the draw order sorts (web/babyz/camera.mjs,
-    # web/babyz/draw-order.mjs).
-    layer = (f'<svg class="nursery-prop" aria-hidden="true" viewBox="0 0 {width} {height}"><defs>'
+    # The back is the room sprite that sorts. The front follows its guests and the playback draws it
+    # over a seated baby too. Keep both pictures available to the camera through their visible groups.
+    layer = (f'<svg class="nursery-prop" viewBox="0 0 {width} {height}">'
+             f'<g id="bathtub" data-room="{ROOM}" data-unsaved="" data-toy-size="100" role="button" '
+             f'tabindex="0" aria-label="Bathtub" aria-pressed="false" transform="translate({back_x} {back_y})" '
+             f'style="image-rendering:pixelated;pointer-events:all;cursor:grab;touch-action:none">{picture}</g></svg>'
+             f'<svg class="nursery-prop" aria-hidden="true" viewBox="0 0 {width} {height}"><defs>'
              f'<g id="bathtub-front" style="image-rendering:pixelated">{"".join(images)}</g></defs>'
-             f'<use href="#bathtub-front"/></svg>')
+             f'<g id="bathtub-rim"><use href="#bathtub-front"/></g></svg>')
     scripts = f"""<script type="application/json" id="bathtub-audio">{json.dumps(sounds)}</script>
 <script>
 const bathSounds = JSON.parse(document.getElementById("bathtub-audio").textContent);

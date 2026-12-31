@@ -1,0 +1,21 @@
+Sounds root path=Art\Sprites\Toyz\block_X1\Sounds
+block1.wav
+block2.wav
+block3.wav
+block4.wav
+block5.wav
+block6.wav
+block7.wav
+block8.wav
+block9.wav
+block10.wav
+blocksfall1.wav
+blocksfall2.wav
+blocksfall3.wav
+blocksfall4.wav
+blocksfall5.wav
+blocksfall6.wav
+blocksfall7.wav
+blocksfall8.wav
+blocksfall9.wav
+

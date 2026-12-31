@@ -1,0 +1,7 @@
+Sounds root path=Art\Sprites\Toyz\Chew_C1\Sounds
+CatMouse1.wav
+CatMouse2.wav
+CatBowl1.wav
+CatBowl2.wav
+CatBowl3.wav
+CatBrus1.wav

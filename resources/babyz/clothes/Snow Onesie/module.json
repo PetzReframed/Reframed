@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Snow Onesie.clo",
+  "origin": "installation",
+  "size": 173189,
+  "sha256": "903f23b9ce05d3eef82230bf297db80b3e92c58eae5886baaa15a7c7c82c4122",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 86016,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 118784,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 122880,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 82416
+    },
+    "sha256": {
+      "pe/headers.bin": "d599f46f2abbd61e32d0459185a4da737745c482aa28b3dc26dd2c480c997be1",
+      "pe/.text.bin": "e0d61acefb7d29c63983ee80ead92911209cb8d27b0b5d9bc5199c15989c9248",
+      "pe/.rdata.bin": "727dfea29364ceca864ac83036f098ae6eb391b79aecd5581cc72559fc15679e",
+      "pe/.data.bin": "8a5197e48198c56c90616061a621a7c3242c7e50a5010ad97165ff82dfc13a3a",
+      "pe/.reloc.bin": "8372278bdc59223a106f1ba9e4028a0b0a8f2577e750b764d876299bab73a6ba",
+      "pe/debug.bin": "6358b7ce1214407eca763ec199cb8648c3811aaddcbd1e9d451cfc6ed057f3ea"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Amoeba Onesie/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Amoeba Onesie/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_ONESIESNOW", "language": 1033, "codepage": 0, "rva": 33696, "size": 1069, "sha256": "9d540fa39a0105470d99ff655dae8e4e4bcc240976ed998aed213ee5ff41d4ed", "kind": "lnz", "file": "lnz/CLOT_ONESIESNOW.clz"},
+    {"type": "FLH", "name": "CLOT_ONESIESNOW", "language": 1033, "codepage": 0, "rva": 34768, "size": 412, "sha256": "958c62c803ab8671fda93f58d1490097df9d4deaea9a31f9430c0725594fb806", "kind": "filmstrips", "file": "filmstrips/CLOT_ONESIESNOW.flh", "note": {"label": "Snow Onesie"}},
+    {"type": "FLH", "name": "CLOT_ONESIESNOW_AWAY", "language": 1033, "codepage": 0, "rva": 35184, "size": 52, "sha256": "1519bcdb862ec6460f68ab98b98147554c2086ceda58d9573782e8f2bc6d6837", "kind": "filmstrips", "file": "filmstrips/CLOT_ONESIESNOW_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_ONESIESNOW", "language": 1033, "codepage": 0, "rva": 35240, "size": 72688, "sha256": "a6d2f701aaaed60c36073145144f3848dd0fde5e26a2d96bcef9361004f4757f", "kind": "filmstrips", "file": "filmstrips/CLOT_ONESIESNOW.jxl", "note": {"frames": "filmstrips/CLOT_ONESIESNOW.flh", "palette": "game", "label": "Snow Onesie"}, "picture": {"sha256": "bf6cbeccc169f529fc78acf886df02ef852c3650a7a9e3e5d64163ba4b3c5eb2", "size": 79594, "width": 108, "height": 727, "bits": 8, "head": "424dea3601000000000036040000280000006c000000d70200000100080000000000b432010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "FLM", "name": "CLOT_ONESIESNOW_AWAY", "language": 1033, "codepage": 0, "rva": 107928, "size": 6936, "sha256": "d1ca11d92af3766b74306b8d4e8aca2211619b224332f917c7c8719223a6d451", "kind": "filmstrips", "file": "filmstrips/CLOT_ONESIESNOW_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_ONESIESNOW_AWAY.flh", "palette": "game"}, "picture": {"sha256": "ac5cf12adfc7494e6302715a42f80aff2f272b3fc48fd7514fdb4d445ae1880f", "size": 8014, "width": 68, "height": 102, "bits": 8, "head": "424d4e1f000000000000360400002800000044000000660000000100080000000000181b000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_ONESIESNOW", "language": 1033, "codepage": 0, "rva": 114864, "size": 55, "sha256": "61ccac56de78bd058886c2b2a491b2defe195531039ea0124adda769e086f394", "kind": "text", "file": "text/BEVENT_CLOT_ONESIESNOW.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_ONESIESNOW", "language": 1033, "codepage": 0, "rva": 114920, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_ONESIESNOW.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 114992, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 115072, "size": 106, "sha256": "696954c1cbfa8d64cef5b371f07ced5c53a34317c606f7d6c4b4e6711a601aa2", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33616, "size": 76, "sha256": "ff4f1b39975ebffa7faac3812934b6aad668e79d04137c207e22d905a7efb99f", "kind": "load info", "file": "load info.json"}
+  ]
+}

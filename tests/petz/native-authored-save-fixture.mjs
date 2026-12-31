@@ -91,12 +91,13 @@ export function setupAuthoredSave(bytes){
 }
 
 // A complete current-format save produced by the port's normal native writer.
-export function authoredCurrentSave(pet=TEST_PETS.femaleCat,{breed='Fixture Shorthair',age,history=[],id=3000,flags=0,owner='',comment='',
+export function authoredCurrentSave(pet=TEST_PETS.femaleCat,{breed='Fixture Shorthair',age,appearance,history=[],id=3000,flags=0,owner='',comment='',
  guid=Uint8Array.from({length:16},(_,i)=>i+1),thumbnail=authoredThumbnail(),definitionPath='\\Resource\\Catz\\'+breed+'.cat'}={}){
  const f=setupAuthoredSave(new Uint8Array()),{world,heap,info,header}=f;
  const allocate=world.allocateNativePetConstruction,sex=Number(pet.sex==='female');
  const identity=createNativePetIdentityInfo(world),newInfo=createNativePetNewInfo(null,world);
  info.field48=authoredSaveTime;
+ if(appearance)Object.assign(info.field9c0,appearance);
  if(age!==undefined)nativePetzInfoTraits(info.field9b0.field0)[8].field4=age;
  info.flag5bbb0=sex;
  info.field5bb78=newInfo.constructHistory();

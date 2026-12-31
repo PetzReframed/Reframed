@@ -1,4 +1,4 @@
-"""Write the seven rooms of a local Babyz installation as one page, whose button bar opens the house to go from room to
+"""Write the seven rooms from the named assets or a local installation. The button bar opens the house to go from room to
 room with the baby (babyz/travel.md)."""
 
 import argparse
@@ -8,19 +8,25 @@ import os
 from pathlib import Path
 
 from server.petz.assets import AssetError, PeFile
-from server.petz.textures import indexed_bitmap
+from server.petz.cursor import decode_cursor
+from server.petz.textures import indexed_bitmap, png_image
 from server.petz.ui_assets import sprite_png
+from tools.babyz.adoption import adoption_catalog, new_baby
 from tools.babyz.baby_book import book_artwork, photo_palette
+from tools.babyz.chest import chest_view
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.kitchen_browser import write_kitchen_page
+from tools.babyz.kitchen_feeding import FRESH_CARE
 from tools.babyz.kitchen_fridge import bounds, frames_of
 from tools.babyz.kitchen_preview import larger_layout
-from tools.babyz.nursery_browser import (image_source, play_foley, room_page, save_copy_panel, saved_baby_identity,
-                                         saved_baby_portrait, saved_body_and_portraits, sound_bank, storage_panel,
-                                         write_browser_preview)
+from tools.babyz.nursery_browser import (banner_row, image_source, movable_dolls, movable_toy_view, play_foley, room_page,
+                                         saved_baby_identity, sound_bank, storage_panel, write_browser_preview)
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.nursery_preview import draw_frame, named_frame
-from tools.babyz.page_modules import HOUSE_MODULE, HOUSE_MODULES, module_script
+from tools.babyz.page_modules import CLASSIC_UI_MODULE, HOUSE_MODULE, HOUSE_MODULES, STORAGE_MODULE, module_script
+from tools.babyz.pose_preview import holds_frames, hosted_stock_pose_view
+from tools.babyz.program import (BITMAPS, CERTIFICATE, EXECUTABLE, PETTING_HAND, PLEDGE, PLEDGE_FILE,
+                                 SUPPORT_HAND, TOY_GRIPS, TOY_HAND, block_string, hand_path, hand_resource)
 from tools.babyz.room_browser import write_room_page
 from tools.babyz.room_preview import ROOMS
 from tools.babyz.voice_words import voice_words
@@ -50,27 +56,220 @@ NAV_BUTTON = 35
 # The constructor's offsets from the bar's top-left of the camera button, the bar's third, for the upright bar and the
 # other (VA 0x6511eb, 0x6511f8, 0x650f2d, 0x650f3a), where draw_button_bar draws its Pic_<orientation>_L and _D frames
 # without a shift for the pressed one (the fields at 0x464c, VA 0x650cbd-0x650e9e).
-CAMERA_BUTTON = {"TL": (17, 12), "LL": (13, 43)}
+CAMERA_BUTTON = {"TL": (17, 12), "LL": (13, 43), "TR": (44, 12), "LR": (197, 45)}
+NAV_OFFSET = {"TL": (49, 36), "LL": (37, 11), "TR": (11, 36), "LR": (173, 11)}
+# The other buttons share the same 35-pixel square. The first two precede the camera in the original draw
+# order and the fifth follows navigation (Sprite_BBar_X1, VA 0x650ef9–0x65122c and 0x6565b7–0x656f19).
+SHORTCUTS = {
+    "adopt": ("Babyz Adoption Center", {"TL": (50, 77), "LL": (78, 12), "TR": (11, 77), "LR": (132, 12)}),
+    "web": ("Babyz on the Web", {"TL": (17, 57), "LL": (57, 45), "TR": (44, 57), "LR": (152, 45)}),
+    "help": ("Help", {"TL": (17, 103), "LL": (103, 45), "TR": (44, 102), "LR": (106, 45)}),
+}
 # The camera's shutter, foley sound 15 of the hand, which the global sound list plays as its sound 62, camera.wav
 # (AlpoSprite::PlayFoleySound, VA 0x643791).
 CAMERA_SOUND = 62
+# CursorSprite::RunUpdate plays a baby's status through the Intercom from the cursor's own list and recordings
+# (VA 0x5dd00c, 0x5dd164, 0x5dd2c6). The script chooses an index within the status before the next status draw.
+INTERCOM_SOUNDS = {"awake": range(18, 32), "asleep": range(32, 44), "crying": range(44, 81)}
 # The constructor's offsets from the bar's top-left of the microphone button, the bar's sixth, and of the level meter,
 # its seventh, for the upright bar and the other (VA 0x650ba7, the fields at 0x45bc and 0x45e0). FixRects gives the
 # button the bar's 35-pixel square there (VA 0x651bca).
-MIC_BUTTON = {"TL": (17, 187), "LL": (188, 45)}
-MIC_METER = {"TL": (23, 180), "LL": (179, 52)}
+MIC_BUTTON = {"TL": (17, 187), "LL": (188, 45), "TR": (44, 187), "LR": (22, 45)}
+MIC_METER = {"TL": (23, 180), "LL": (179, 52), "TR": (52, 180), "LR": (61, 52)}
 # draw_button_bar draws the meter's Vert frames on a bar of orientation 1 or 3, LL among them, and its Horz frames on
 # the others (VA 0x65729b and the eight cases of the table at VA 0x657fe1).
-METER_FRAMES = {"TL": "Horz", "LL": "Vert"}
+METER_FRAMES = {"TL": "Horz", "LL": "Vert", "TR": "Horz", "LR": "Vert"}
 VOICE_MODULE = Path(__file__).resolve().parents[2] / "web/babyz/voice.mjs"
-VOICE_LINE = ('<p id="babyz-voice" hidden>Press the microphone on the bar and talk to the baby. '
-              '<button type="button" id="babyz-voice-options">Voice Rec…</button> '
+SITE_ICONS = Path(__file__).resolve().parents[2] / "web/babyz/icons"
+BABYZ_DESCRIPTION = "Babyz, rebuilt to play in your browser. Adopt up to three babies, explore the seven-room house and watch them grow."
+
+
+def house_head(*, stock_house: bool) -> str:
+    icon32 = image_source((SITE_ICONS / "icon-32.png").read_bytes())
+    icon192 = image_source((SITE_ICONS / "icon-192.png").read_bytes())
+    icons = (f'\n<link rel="icon" type="image/png" sizes="32x32" href="{icon32}">'
+             f'\n<link rel="apple-touch-icon" href="{icon192}">')
+    if not stock_house:
+        return icons
+    return (f'\n<meta name="description" content="{BABYZ_DESCRIPTION}">'
+            f'\n<meta property="og:type" content="website">'
+            f'\n<meta property="og:site_name" content="Reframed">'
+            f'\n<meta property="og:title" content="Babyz Reframed">'
+            f'\n<meta property="og:description" content="{BABYZ_DESCRIPTION}">'
+            f'\n<meta property="og:image" content="/babyz/icons/icon-512.png">'
+            f'\n<meta property="og:image:type" content="image/png">'
+            f'\n<meta property="og:image:width" content="512">'
+            f'\n<meta property="og:image:height" content="512">'
+            f'\n<meta property="og:image:alt" content="The Babyz rattle in a yellow frame">'
+            f'\n<meta name="twitter:card" content="summary">'
+            f'\n<meta name="theme-color" content="#ffd5ba">'
+            f'{icons}')
+HOUSE_STYLE = """
+:root { color-scheme:light }
+body { padding:0; margin:0; background:#f7f5ef; color:#000; font:12px Tahoma,"Microsoft Sans Serif",Arial,sans-serif }
+:fullscreen body, body:fullscreen { background:#202020 }
+.house-sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%);
+  white-space:nowrap; border:0 }
+#babyz-house { --bar-height:22px; position:relative; box-sizing:border-box;
+  width:min(calc(var(--room-width) + 4px), 100vw); max-width:none; margin:0 auto;
+  background:ButtonFace; border:2px solid ButtonShadow; border-top:0 }
+#babyz-house:has(#house-car-controls:not([hidden])) { --car-height:2.5rem }
+#babyz-house:not([data-original]):has(#house-car-controls:not([hidden])) { min-width:min(18rem, 100vw) }
+#babyz-house:not([data-original]) .room-viewport { max-width:var(--room-width); margin-inline:auto }
+#babyz-house[data-original] { width:min(calc(var(--native-width) + 4px), 100vw) }
+#babyz-house[data-original] .room-viewport { overflow:auto; overscroll-behavior:contain;
+  max-height:calc(100svh - 2 * var(--bar-height) - var(--car-height, 0px) - 4px) }
+#babyz-house[data-original] .scene { width:var(--native-width) }
+#babyz-house .scene[data-toy-hand], #babyz-house .scene[data-toy-hand] * { cursor:var(--toy-hand) !important }
+#babyz-house[data-panning] .room-viewport { cursor:grab; touch-action:none }
+#babyz-house[data-panning] .room-viewport:active { cursor:grabbing }
+#babyz-house > p:has(#babyz-chest-choice) { display:none }
+:where([role=menubar]) button { cursor:pointer; border-radius:8px }
+:where([role=menubar]) button:disabled { opacity:.5; cursor:wait }
+:where([role=menubar]) button:focus-visible { outline:3px solid #c99257; outline-offset:3px }
+#house-toolbar { display:flex; align-items:stretch; position:sticky; top:0; z-index:4;
+  height:var(--bar-height); padding:0; box-sizing:border-box;
+  background:ButtonFace; color:ButtonText; border:0;
+  font:12px Tahoma,sans-serif; user-select:none }
+#house-toolbar nav { display:flex; align-items:stretch; flex:none; height:100% }
+#house-toolbar nav button { padding:2px 8px; margin:0; height:100%; background:ButtonFace; color:inherit;
+  border:0; border-radius:8px; font:inherit; text-align:left; white-space:nowrap; cursor:pointer }
+#house-right-tap { display:none }
+@media (any-pointer:coarse) {
+  #house-toolbar #house-right-tap { display:inline-flex; align-items:center; align-self:center; flex:none; margin-left:4px;
+    padding:0 6px; height:calc(var(--bar-height) - 4px); background:ButtonFace; color:ButtonText; border:0; border-radius:0;
+    font:inherit; white-space:nowrap; cursor:pointer;
+    box-shadow:inset -1px -1px #404040, inset 1px 1px #fff, inset -2px -2px #808080, inset 2px 2px ButtonFace }
+  #house-toolbar #house-right-tap[aria-pressed=true] { background:#0a246a; color:#fff;
+    box-shadow:inset 1px 1px #404040, inset -1px -1px #fff }
+}
+.house-room > p:first-child { display:none }
+.house-menu { box-sizing:border-box; position:fixed; margin:0; padding:2px; min-width:180px;
+  max-width:calc(100vw - 8px); max-height:calc(100dvh - var(--bar-height) - 8px); overflow:auto; flex-direction:column;
+  background:ButtonFace; color:ButtonText; border:1px solid ButtonShadow; border-radius:0;
+  font:12px Tahoma,sans-serif; box-shadow:2px 2px 3px #0005 }
+.house-menu:is(:popover-open, [data-menu-open=true]) { display:flex }
+.house-menu > button { margin:0; padding:2px 8px;
+  background:ButtonFace; color:inherit; border:0; border-radius:8px; font:inherit;
+  text-align:left; white-space:nowrap; cursor:pointer }
+#house-goto > button, .house-menu:has(> [role=menuitemcheckbox]) > button { position:relative; padding-left:22px }
+.house-menu > button[hidden], .house-menu > hr[hidden] { display:none }
+#house-toolbar nav > button:disabled, .house-menu > button:disabled { opacity:.5; cursor:wait }
+#house-toolbar nav > button:focus-visible, .house-menu > button:focus-visible { outline:3px solid #c99257; outline-offset:3px }
+.house-menu > button[aria-current=location]::before,
+.house-menu > button[aria-checked=true]::before { content:"\\2713"; position:absolute; left:7px; top:50%;
+  transform:translateY(-50%) }
+.house-menu > hr { align-self:stretch; width:auto; margin:3px 1px }
+#house-viewbar:not([hidden]), #house-car-controls:not([hidden]) { display:flex; align-items:stretch; gap:3px;
+  padding:2px 3px; box-sizing:border-box; background:#d4d0c8; border-bottom:1px solid #808080;
+  font:12px Tahoma,"Microsoft Sans Serif",Arial,sans-serif }
+#house-viewbar:not([hidden]) { height:var(--bar-height) }
+#house-car-controls:not([hidden]) { height:var(--car-height); border-bottom:0; border-top:1px solid #808080 }
+#house-car-controls span { align-self:center; padding:0 6px; font-weight:700 }
+#house-viewbar button, #house-car-controls button { flex:1; border:0; border-radius:0; padding:0 6px;
+  font:inherit; background:#d4d0c8; color:#000; cursor:pointer;
+  box-shadow:inset -1px -1px #404040, inset 1px 1px #fff, inset -2px -2px #808080, inset 2px 2px #d4d0c8 }
+#house-car-controls button { font-size:1.25rem; touch-action:none; user-select:none; -webkit-touch-callout:none }
+#babyz-house[data-panning] #house-pan, #house-car-controls [aria-pressed=true] { background:#0a246a; color:#fff;
+  box-shadow:inset 1px 1px #404040, inset -1px -1px #fff }
+.nd-window .house-check:not([hidden]) { display:flex; align-items:center; gap:5px; margin:4px 0 }
+.nd-window .house-field:not([hidden]) { display:grid; grid-template-columns:76px minmax(0,1fr); gap:6px; align-items:center; margin:5px 0 }
+.nd-window .house-field > span { white-space:nowrap }
+.nd-window .house-field > :is(input, select) { width:100%; min-width:0 }
+.nd-window .house-dialog-footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end;
+  gap:6px; margin-top:10px }
+.nd-window .house-dialog-footer form { display:contents }
+.nd-window .house-inline-action { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; margin:4px 0 2px }
+.nd-window .house-button-row { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px }
+dialog.nd-window :is(.house-dialog-footer, .house-button-row, .house-inline-action, #babyz-stock-rename, #babyz-say) :is(.nd-push, .nd-push:hover:not(:disabled)) { margin:0 }
+.nd-window fieldset + fieldset { margin-top:8px }
+.nd-window .house-help-note { margin-top:8px; padding:6px 8px; background:#fff; color:#000;
+  box-shadow:inset 1px 1px #808080, inset -1px -1px #fff, inset 2px 2px #404040, inset -2px -2px #d4d0c8 }
+.nd-window .house-help-note p:last-child { margin-bottom:0 }
+.nd-window .house-confirm-body { display:flex; align-items:flex-start; gap:12px; margin:4px 0 8px }
+.nd-window .house-confirm-body p { margin:0; align-self:center }
+.nd-window .house-portrait-box { display:flex; justify-content:center; margin:0 0 8px }
+#house-adopt-portrait:not([hidden]) { display:block; max-width:100%; height:auto; background:#fff;
+  box-shadow:inset 1px 1px #808080, inset -1px -1px #fff, inset 2px 2px #404040, inset -2px -2px #d4d0c8; padding:2px }
+#babyz-stock-choice { display:grid; grid-template-columns:auto minmax(0,1fr); gap:6px 8px; align-items:center }
+#babyz-stock-portrait { grid-row:1/3; width:min(96px, 28vw); height:auto; background:#fff; padding:2px;
+  box-shadow:inset 1px 1px #808080, inset -1px -1px #fff, inset 2px 2px #404040, inset -2px -2px #d4d0c8 }
+#babyz-stock-choice .house-field, #babyz-stock-switch { grid-column:2; margin:0 }
+#babyz-stock-choice .house-field { grid-template-columns:auto minmax(0,1fr) }
+#babyz-stock-switch { justify-self:end; margin:0 }
+#babyz-stock-rename:not([hidden]) { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; align-items:center; margin-top:6px }
+#babyz-stock-rename .house-field { grid-template-columns:auto minmax(0,1fr); margin:0 }
+#babyz-stock-editing:not(:empty), #babyz-code-info:not(:empty) { display:block; margin:0 0 6px; color:#404040 }
+#house-options-camera label:not([hidden]) { display:flex; align-items:center; gap:5px; margin:5px 0 }
+#house-options-chest p { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:6px 0 }
+#house-options-chest img { max-width:45%; height:auto; background:#fff; padding:2px;
+  box-shadow:inset 1px 1px #808080, inset -1px -1px #fff, inset 2px 2px #404040, inset -2px -2px #d4d0c8 }
+#babyz-playmates-list label { display:flex; align-items:center; gap:6px; margin:4px 0 }
+#house-speech p { margin:0 0 6px }
+#house-speech #babyz-say:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin:0 0 8px }
+#house-speech #babyz-say-word { flex:1 1 180px; min-width:0 }
+#babyz-say-calls:not([hidden]) { display:flex; flex-wrap:wrap; gap:5px; flex-basis:100% }
+#babyz-say-progress:not(:empty), #babyz-lesson:not(:empty), #babyz-voice-heard:not(:empty) {
+  display:block; flex-basis:100%; white-space:pre-line; overflow-wrap:anywhere }
+#babyz-progress details { margin:0 0 6px; padding:4px 6px; background:#fff;
+  box-shadow:inset 1px 1px #808080, inset -1px -1px #fff, inset 2px 2px #404040, inset -2px -2px #d4d0c8 }
+#babyz-progress summary { cursor:pointer; font-weight:700; padding:2px 0; overflow-wrap:anywhere }
+#babyz-progress ul { margin:4px 0; padding-left:18px }
+#babyz-progress li { margin:2px 0 }
+#house-web a { color:#0a246a }
+#babyz-certificate .adoption-paper { margin-bottom:8px;
+  box-shadow:inset 1px 1px #808080, inset -1px -1px #fff, inset 2px 2px #404040, inset -2px -2px #d4d0c8; padding:2px }
+#babyz-welcome-logo { image-rendering:pixelated }
+#house-banner { position:absolute; left:12px; right:12px; bottom:8px; z-index:998;
+  display:flex; justify-content:center; align-items:flex-end; pointer-events:none; text-align:center }
+#house-banner[hidden] { display:none }
+#house-controls[data-corner=LL] #house-banner { left:calc(24.2% + 10px) }
+#house-controls[data-corner=LR] #house-banner { right:calc(24.2% + 10px) }
+#house-banner-label { max-width:100%; font:700 clamp(12px,1.45vw,15px)/1.3 Tahoma,"Microsoft Sans Serif",Arial,sans-serif;
+  color:#fff; -webkit-text-stroke:2px #1c1c1c; paint-order:stroke fill;
+  text-shadow:-1.5px -1.5px 0 #1c1c1c,0 -1.5px 0 #1c1c1c,1.5px -1.5px 0 #1c1c1c,-1.5px 0 0 #1c1c1c,1.5px 0 0 #1c1c1c,
+    -1.5px 1.5px 0 #1c1c1c,0 1.5px 0 #1c1c1c,1.5px 1.5px 0 #1c1c1c,0 2px 3px rgba(0,0,0,.45);
+  overflow-wrap:break-word; text-wrap:balance }
+.babyz-classic-menu { background:#d4d0c8 !important; color:#000 !important; border:0 !important; padding:3px !important;
+  box-shadow:inset -1px -1px #404040, inset 1px 1px #d4d0c8, inset -2px -2px #808080, inset 2px 2px #fff, 2px 2px 3px #0005 !important }
+.babyz-classic-menu button { color:#000 !important; cursor:default !important }
+.babyz-classic-menu button:enabled:is(:hover, :focus-visible) { background:#0a246a !important; color:#fff !important; outline:none }
+.babyz-classic-menu button:disabled { color:#808080 !important; text-shadow:1px 1px #fff }
+.babyz-classic-menu hr { border:0; height:2px; margin:3px 2px; border-top:1px solid #808080; border-bottom:1px solid #fff }
+@media (max-width:1055px) {
+  .house-menu > button { min-height:44px }
+}
+@media (max-width:540px) {
+  #house-toolbar nav button { padding:2px 3px !important; font-size:11px !important; letter-spacing:-.02em }
+  #house-toolbar > button[data-port-command] { width:20px; min-width:20px }
+  #house-toolbar > button[data-port-command]:not([hidden]) ~ button[data-port-command] { margin-left:2px }
+  #house-toolbar #house-right-tap { margin-left:2px; padding:0 4px; font-size:11px }
+  .nd-window .house-field { grid-template-columns:minmax(0,1fr); gap:3px }
+}
+@media (max-width:440px) {
+  #house-toolbar { padding:0 1px !important }
+  #house-toolbar nav button { padding:2px 2px !important; font-size:10px !important; letter-spacing:-.03em }
+  #house-toolbar > button[data-port-command] { width:18px; min-width:18px }
+  #house-toolbar > button[data-port-command]:not([hidden]) ~ button[data-port-command] { margin-left:1px }
+  #house-toolbar #house-right-tap { margin-left:2px; padding:0 3px; font-size:10px }
+}
+"""
+VOICE_LINE = ('<div id="babyz-say" hidden><span>Say to <span id="babyz-say-one">the baby</span></span>'
+              '<select id="babyz-say-to" aria-label="Say to" hidden><option value="">All babies</option></select> '
+              '<button type="button" id="babyz-say-yes" hidden>Yes</button> '
+              '<button type="button" id="babyz-say-no" hidden>No</button> '
+              '<button type="button" id="babyz-say-shh" hidden>Shh</button> '
+              '<select id="babyz-say-word" aria-label="Word to say" aria-describedby="babyz-say-progress" hidden></select> '
+              '<button type="button" id="babyz-say-go" hidden>Say</button> '
+              '<button type="button" id="babyz-teach" hidden>Teach with toy</button> '
+              '<output id="babyz-say-progress" aria-live="polite"></output>'
+              '<output id="babyz-lesson" aria-live="polite"></output>'
+              '<span id="babyz-say-calls" role="group" aria-label="Call by name" hidden></span></div>'
+              '<p id="babyz-voice" hidden>Press the microphone on the bar and talk to the baby. '
+              '<button type="button" id="babyz-voice-options">Voice Commands...</button> '
               '<output id="babyz-voice-heard" aria-live="polite"></output></p>')
-INSTRUCTIONS = ("Press the House Navigation button on the bar in the corner to open the house, then press a room to go "
-                "there. The baby comes along.")
-# The pose view steps through the baby's frames one by one, a tool for checking its drawing. The house page keeps it
-# closed below the rooms, which draw the baby from its frames whether it is open or not.
-POSE_VIEW = "<details id=\"baby-pose-view\"><summary>Look at the baby's poses one by one</summary>{}</details>"
+INSTRUCTIONS = ("Choose a room from Go To or press House Navigation on the corner bar and pick a room in the house. "
+                "The baby comes along. Drag the bar by its end to move it to another corner.")
 
 
 def centred(rect: tuple[int, int, int, int], point: tuple[int, int]) -> tuple[int, int, int, int]:
@@ -81,24 +280,27 @@ def centred(rect: tuple[int, int, int, int], point: tuple[int, int]) -> tuple[in
     return left + dx, top + dy, right + dx, bottom + dy
 
 
-def house_layout(bar_frames: list[dict], house_frames: list[dict], width: int, height: int) -> dict:
+def house_layout(bar_frames: list[dict], house_frames: list[dict], width: int, height: int,
+                 orientation: str | None = None) -> dict:
     """Where the button bar, its Nav button, the house and the house's buttons lie in a room of the given size."""
     # Without a saved position InitBBar_X1 puts the bar at the top left for a shell 1000 pixels wide or less or 680
     # high or less, and at the lower left otherwise (VA 0x651994-0x6519e0), and takes the frame of that name.
-    top_left = not larger_layout(width, height)
-    orientation = "TL" if top_left else "LL"
+    if orientation is None:
+        orientation = "LL" if larger_layout(width, height) else "TL"
     bar = bar_frames[named_frame(bar_frames, BAR_FILMSTRIP, orientation)]
-    # set_draw_position puts the bar's middle 16 left of and 3 above half its size from the top-left corner, or 3 left
-    # of half its width and 16 below half its height above the bottom-left corner (VA 0x655bd9-0x655c17,
-    # 0x655dee-0x655e2d). The constructor puts the Nav button 49 right of and 36 below the top-left of the upright bar
-    # and 37 and 11 in the other, where draw_button_bar moves the upright bar's pressed frame one pixel right
-    # (VA 0x650eab-0x651212, 0x656414).
+    # set_draw_position (0x655ad7) offsets each upright bar out by 16 and up by 3. Lower bars move out by 3
+    # and down by 16. The odd widths matter on the right, where the half is subtracted before centring.
+    upright, right = orientation[0] == "T", orientation[1] == "R"
     w, h = bar["width"], bar["height"]
-    if top_left:
-        middle, (nx, ny), pressed = (w // 2 - 16, h // 2 - 3), (49, 36), (1, 0)
-    else:
-        middle, (nx, ny), pressed = (w // 2 - 3, height - h // 2 + 16), (37, 11), (0, 0)
-    bar_rect = centred(bounds(bar), middle)
+    x = w // 2 - (16 if upright else 3)
+    y = h // 2 - 3 if upright else height - h // 2 + 16
+    bar_rect = centred(bounds(bar), (width - x if right else x, y))
+    # FixRects (0x651c96, 0x651fed, 0x652343, 0x652699) divides before doubling each grip dimension.
+    gw, gh = (2 * (w // 3), 2 * (h // 15)) if upright else (2 * (w // 15), 2 * (h // 3))
+    gx = bar_rect[2] - gw if upright != right else bar_rect[0]
+    grip = (gx, bar_rect[1], gx + gw, bar_rect[1] + gh)
+    nx, ny = NAV_OFFSET[orientation]
+    pressed = (1, 0) if orientation == "TL" else (0, 0)
     nav = (bar_rect[0] + nx, bar_rect[1] + ny, bar_rect[0] + nx + NAV_BUTTON, bar_rect[1] + ny + NAV_BUTTON)
     # InitHouse_Nav measures the picture one pixel wider and taller than its frame and adds 10 for its margin
     # (calculate_house_background_area_data, VA 0x66cc22). Whole 32-pixel tiles cover that
@@ -109,18 +311,19 @@ def house_layout(bar_frames: list[dict], house_frames: list[dict], width: int, h
     columns, rows = -(-(pw + 10) // HOUSE_TILE), -(-(ph + 10) // HOUSE_TILE)
     size = (columns * HOUSE_TILE, rows * HOUSE_TILE)
     offset = ((size[0] - pw) // 2, (size[1] - ph) // 2)
-    # show_house_navigation_dialog puts the house's middle half the house right of and below a point 25 right of the
-    # upright bar and 25 below its top, or half the house right of a point 50 right of the other bar's left edge and
-    # half the house above a point 5 above its top (VA 0x651585-0x651622).
-    if top_left:
-        house_middle = (bar_rect[2] + size[0] // 2 + 25, bar_rect[1] + size[1] // 2 + 25)
+    # show_house_navigation_dialog (0x651585-0x651671) opens the house beside an upright bar or above
+    # a lower one. Its buttons always keep their offsets from the picture.
+    if upright:
+        x = bar_rect[0] - 25 - size[0] // 2 if right else bar_rect[2] + 25 + size[0] // 2
+        y = bar_rect[1] + size[1] // 2 + 25
     else:
-        house_middle = (bar_rect[0] + size[0] // 2 + 50, bar_rect[1] - size[1] // 2 - 5)
-    house = centred((0, 0, *size), house_middle)
+        x = bar_rect[2] - 50 - size[0] // 2 if right else bar_rect[0] + 50 + size[0] // 2
+        y = bar_rect[1] - size[1] // 2 - 5
+    house = centred((0, 0, *size), (x, y))
     left, top = house[0] + offset[0], house[1] + offset[1]
     buttons = [(room, (left + x, top + y, left + x + bw, top + y + bh))
                for room, (x, y), (bw, bh), *_ in HOUSE_BUTTONS]
-    return {"orientation": orientation, "bar": bar_rect, "nav": nav, "pressed": pressed, "house": house,
+    return {"orientation": orientation, "bar": bar_rect, "grip": grip, "nav": nav, "pressed": pressed, "house": house,
             "size": size, "columns": columns, "rows": rows, "picture": offset, "buttons": buttons}
 
 
@@ -163,14 +366,127 @@ def rect_text(rect: tuple[int, int, int, int]) -> str:
     return ",".join(map(str, rect))
 
 
+def banner_tips(library: PeFile) -> list[dict]:
+    """Read the global cycle, keeping advice that applies to the browser controls."""
+    if not any((r.kind, r.name) == ("TXT", "BCYCLE_GLOBAL") for r in library.resources):
+        return []
+    # One-based rows of the stock table. Leave out the Windows menus, retail downloads, screen
+    # saver and unsupported actions. The first two rows give the same right-drag tip.
+    supported = {1, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 21, 23, 26, 29, 30, 31, 32,
+                 34, 35, 36, 37, 38, 39, 41, 42, 43, 44, 46}
+    requires = {6: "house-adopt-button", 9: "babyz-mic-button", 11: "babyz-mic-button"}
+    for row in (12, 13, 14, 17, 18, 23, 26, 32, 42):
+        requires[row] = "babyz-say-word"
+    for row in (19, 21, 38, 41):
+        requires[row] = "house-camera-button"
+    tips = []
+    for row, line in enumerate(library.get("TXT", "BCYCLE_GLOBAL").decode("cp1252").splitlines(), 1):
+        if row not in supported:
+            continue
+        tip = banner_row(line, f"BCYCLE_GLOBAL row {row}")
+        tips.append({**tip, "needs": requires.get(row)})
+    return tips
+
+
+def adoption_certificate(game_dir: Path) -> str:
+    """Dialog 2012 uses the program's certificate and pledge (0x51cc7a, 0x51a055)."""
+    original = game_dir / EXECUTABLE
+    if original.is_file():
+        program = PeFile(original)
+        if not any(r.kind == "2" and r.name == str(CERTIFICATE) for r in program.resources):
+            return ""
+        dib = program.get("2", str(CERTIFICATE))
+        pledge = block_string(program.get("6", str(PLEDGE // 16 + 1)), PLEDGE)
+    else:
+        dib = (game_dir / BITMAPS / f"{CERTIFICATE}.dib").read_bytes()
+        pledge = (game_dir / PLEDGE_FILE).read_text(encoding="utf-8")
+    width, height, pixels, colors = indexed_bitmap(dib)
+    src = image_source(png_image(width, height, pixels, colors))
+    return f"""<dialog id="babyz-certificate" class="house-panel" aria-label="Adoption Certificate">
+<div class="adoption-paper">
+<img src="{src}" alt="Adoption Certificate" width="{width}" height="{height}">
+<strong id="adoption-names"></strong>
+<div id="adoption-portraits"></div>
+<p id="adoption-pledge" data-format="{escape(pledge)}"></p>
+<p id="adoption-date"></p>
+</div>
+<label class="house-field"><span>Your name</span>
+<input id="adoption-caretaker" maxlength="64" autocomplete="off" placeholder="Optional, for this certificate only"></label>
+<output id="adoption-error" role="alert"></output>
+<form method="dialog" class="house-dialog-footer"><button id="adoption-cancel" autofocus>Don't Adopt</button>
+<button type="button" id="adoption-confirm">Adopt</button></form>
+</dialog>"""
+
+
+def pickup_hands(library: PeFile, colors: list[str]) -> str:
+    """The two hands closing and opening around a baby, shared by all the rooms."""
+    if not any(r.kind == "FLH" and r.name == "HAND_X1" for r in library.resources):
+        return ""
+    frames = frames_of(library, "HAND_X1")
+    strips = {}
+    for name in ("RBLH", "RBRH", "RBLHBwd", "RBRHBwd"):
+        first = named_frame(frames, "HAND_X1", name)
+        group = frames[first:first + 14]
+        if len(group) != 14 or any(frame["name"] for frame in group[1:]):
+            raise AssetError("Incomplete Babyz pickup hand sequence")
+        strips[name] = [{"src": frame_source(frame, colors), "width": frame["width"], "height": frame["height"]}
+                        for frame in group]
+    return f'<script type="application/json" id="babyz-pickup-hands">{json.dumps(strips)}</script>'
+
+
+def support_hand(game_dir: Path) -> str:
+    """Keep each frame's hotspot while helping a baby stand, stroking a baby or carrying a toy."""
+    original = game_dir / EXECUTABLE
+    program = PeFile(original) if original.is_file() else None
+    if program:
+        if not any(r.kind == "12" and r.name == str(SUPPORT_HAND.start) for r in program.resources):
+            return ""
+    elif not (game_dir / hand_path(SUPPORT_HAND.start)).is_file():
+        return ""
+    def cursor(number):
+        if program:
+            member = hand_resource(program.get("12", str(number)))
+            raw = program.get("1", str(member))
+        else:
+            raw = (game_dir / hand_path(number)).read_bytes()
+        frame = decode_cursor(raw)
+        src = image_source(sprite_png(frame, ["000000", "ffffff"]))
+        return {"src": src, "x": frame["hotspotX"], "y": frame["hotspotY"]}
+
+    support = [cursor(n) for n in SUPPORT_HAND]
+    petting = {n: cursor(n) for n in PETTING_HAND}
+    grips = {"frames": {n: petting.get(n) or cursor(n) for n in TOY_HAND}, **TOY_GRIPS}
+    return (f'<script type="application/json" id="babyz-support-hand">{json.dumps(support)}</script>'
+            f'<script type="application/json" id="babyz-petting-hand">{json.dumps(petting)}</script>'
+            f'<script type="application/json" id="babyz-toy-hands">{json.dumps(grips)}</script>')
+
+
+def house_banner(library: PeFile, colors: list[str], width: int, height: int, *, voice: bool) -> str:
+    # Floating room tips inside the bottom of the room frame use the shared Reframed white
+    # lettering and dark outline (web/shared/browser-name-tags.js) instead of the opaque FONTBAR strip,
+    # staying clear of the corner button bar when it rests in LL or LR.
+    _ = (colors, width, height)
+    cycle = banner_tips(library)
+    if not voice:
+        cycle = [tip for tip in cycle if tip["needs"] not in {"babyz-say-word", "babyz-mic-button"}]
+    tips = escape(json.dumps(cycle, separators=(",", ":")))
+    events = []
+    if any((r.kind, r.name) == ("TXT", "BEVENT_GLOBAL") for r in library.resources):
+        lines = library.get("TXT", "BEVENT_GLOBAL").decode("cp1252").splitlines()
+        events = [banner_row(line, "BEVENT_GLOBAL") for line in lines[:4]]
+    messages = escape(json.dumps(events, separators=(",", ":")))
+    return (f'<div data-tips="{tips}" data-events="{messages}" id="house-banner" hidden aria-hidden="true">'
+            '<span id="house-banner-label"></span></div>')
+
+
 def house_controls(game_dir: Path, colors: list[str], width: int, height: int, language: str,
-                   voice: bool = False) -> tuple[str, dict]:
+                   voice: bool = False, *, smaller_layout: bool = False) -> tuple[str, dict]:
     """The button bar with its House Navigation button and the house it opens, and their sounds. With `voice` the bar
     also holds the microphone button and its level meter, hidden until voice.mjs finds that the engine can run."""
     library = PeFile(game_dir / "Resource/BabyzRez.dll")
     bar_frames, house_frames = frames_of(library, BAR_FILMSTRIP), frames_of(library, HOUSE_FILMSTRIP)
-    layout = house_layout(bar_frames, house_frames, width, height)
-    bar, nav, house = layout["bar"], layout["nav"], layout["house"]
+    layout = house_layout(bar_frames, house_frames, width, height, "TL" if smaller_layout else None)
+    house = layout["house"]
 
     def image(frame, x, y, box, attributes, limit=None):
         # DrawFilmstripImage draws the frame's top-left part at the corner of the rectangle it is given, no wider and
@@ -184,39 +500,78 @@ def house_controls(game_dir: Path, colors: list[str], width: int, height: int, l
     def bar_frame(name):
         return bar_frames[named_frame(bar_frames, BAR_FILMSTRIP, name)]
 
-    # draw_button_bar draws the bar's frame, then the Nav button's Nav_<orientation>_L frame in state 1 and its _D
-    # frame in state 2 at the button's top-left, in a rectangle of the bar's size (VA 0x656414).
-    orientation, (px, py) = layout["orientation"], layout["pressed"]
-    lit = image(bar_frame("Nav_" + orientation + "_L"), nav[0], nav[1], bar, ' data-bar-state="1" hidden')
-    held = image(bar_frame("Nav_" + orientation + "_D"), nav[0] + px, nav[1] + py, bar, ' data-bar-state="2" hidden')
-    # The camera button, the third in the bar's table, lights and shows pressed the same way, drawn before the Nav
-    # button, the fourth. It is hidden until camera.mjs finds that the page keeps photos.
-    cx, cy = CAMERA_BUTTON[orientation]
-    camera_rect = (bar[0] + cx, bar[1] + cy, bar[0] + cx + NAV_BUTTON, bar[1] + cy + NAV_BUTTON)
-    camera = "".join(image(bar_frame(f"Pic_{orientation}_{letter}"), camera_rect[0], camera_rect[1], bar,
-                           f' data-camera-state="{state}" hidden')
-                     for letter, state in (("L", 1), ("D", 2)))
-    camera += (f'<button type="button" id="house-camera-button" aria-label="Camera" aria-controls="babyz-camera" '
-               f'data-rect="{rect_text(camera_rect)}" style="{placed(camera_rect, bar)}" hidden></button>')
-    microphone = ""
+    # Keep the same button and image elements when the bar changes corner. The camera and microphone bind
+    # directly to these elements and can already be active when a drag begins.
+    def corner_data(face):
+        corner = face["orientation"]
+        box, button = face["bar"], face["nav"]
+        pictures = []
+
+        def overlay(name, x, y):
+            frame = bar_frame(name)
+            rect = (x, y, x + frame["width"], y + frame["height"])
+            pictures.append((placed(rect, box), frame_source(frame, colors)))
+
+        def square(offset):
+            x, y = box[0] + offset[0], box[1] + offset[1]
+            return x, y, x + NAV_BUTTON, y + NAV_BUTTON
+
+        camera = square(CAMERA_BUTTON[corner])
+        microphone = square(MIC_BUTTON[corner])
+        # draw_button_bar (0x656414) draws the camera before Nav. Only Nav_TL_D has a pressed offset.
+        overlay(corner, box[0], box[1])
+        shortcuts = {}
+        for name, (_, offsets) in SHORTCUTS.items():
+            rect = square(offsets[corner])
+            shortcuts[name] = [placed(rect, box), rect]
+            for state in "LD":
+                overlay(f"{name.title()}_{corner}_{state}", *rect[:2])
+        for state in "LD":
+            overlay(f"Pic_{corner}_{state}", *camera[:2])
+        overlay(f"Nav_{corner}_L", *button[:2])
+        px, py = face["pressed"]
+        overlay(f"Nav_{corner}_D", button[0] + px, button[1] + py)
+        if voice:
+            for state in "LD":
+                overlay(f"Mic_{corner}_{state}", *microphone[:2])
+            mx, my = MIC_METER[corner]
+            for step in range(1, 9):
+                overlay(f"{METER_FRAMES[corner]}_{step}", box[0] + mx, box[1] + my)
+        shell = (0, 0, width, height)
+        return {"bar": placed(box, shell), "house": placed(face["house"], shell), "pictures": pictures,
+                "grip": placed(face["grip"], box), "nav": [placed(button, box), button],
+                "camera": [placed(camera, box), camera], "mic": [placed(microphone, box), microphone],
+                "rooms": dict(face["buttons"]), **shortcuts}
+
+    corners = {key: corner_data(house_layout(bar_frames, house_frames, width, height, key)) for key in NAV_OFFSET}
+    first = corners[layout["orientation"]]
+    attributes = [""]
+    attributes += [f' data-shortcut="{name}" data-state="{state}" hidden' for name in SHORTCUTS for state in (1, 2)]
+    attributes += [' data-camera-state="1" hidden', ' data-camera-state="2" hidden',
+                   ' data-bar-state="1" hidden', ' data-bar-state="2" hidden']
     if voice:
-        # draw_button_bar draws Mic_<corner>_L for a lit button, or a microphone that is on, and Mic_<corner>_D for a
-        # pressed one, the latter without the Nav button's shift, then the meter's frame of the step (VA 0x656414).
-        mx, my = MIC_BUTTON[orientation]
-        mic = (bar[0] + mx, bar[1] + my, bar[0] + mx + NAV_BUTTON, bar[1] + my + NAV_BUTTON)
-        meter_x, meter_y = bar[0] + MIC_METER[orientation][0], bar[1] + MIC_METER[orientation][1]
-        microphone = "".join(image(bar_frame(f"Mic_{orientation}_{letter}"), mic[0], mic[1], bar,
-                                   f' data-mic-state="{state}" hidden')
-                             for letter, state in (("L", "lit"), ("D", "pressed")))
-        microphone += "".join(image(bar_frame(f"{METER_FRAMES[orientation]}_{step}"), meter_x, meter_y, bar,
-                                    f' data-mic-level="{step}" hidden') for step in range(1, 9))
-        microphone += (f'<button type="button" id="babyz-mic-button" aria-label="Microphone" aria-pressed="false" '
-                       f'data-rect="{rect_text(mic)}" style="{placed(mic, bar)}" hidden></button>')
-    bar_html = (f'<div class="house-bar" style="{placed(bar, (0, 0, width, height))}">'
-                f'<img style="inset:0;width:100%;height:100%" src="{frame_source(bar_frame(orientation), colors)}" '
-                f'alt="">{camera}{lit}{held}<button type="button" id="house-nav-button" aria-label="House Navigation" '
-                f'aria-expanded="false" aria-controls="house-nav" data-rect="{rect_text(nav)}" '
-                f'style="{placed(nav, bar)}"></button>{microphone}</div>')
+        attributes += [' data-mic-state="lit" hidden', ' data-mic-state="pressed" hidden']
+        attributes += [f' data-mic-level="{step}" hidden' for step in range(1, 9)]
+    images = "".join(f'<img{attr} style="{style}" src="{source}" alt="">'
+                     for attr, (style, source) in zip(attributes, first["pictures"], strict=True))
+
+    def position(key):
+        style, rect = first[key]
+        return f'data-rect="{rect_text(rect)}" style="{style}"'
+
+    microphone = (f'<button type="button" id="babyz-mic-button" aria-label="Microphone" aria-pressed="false" '
+                  f'{position("mic")} hidden></button>' if voice else "")
+    shortcuts = "".join(
+        f'<button type="button" id="house-{name}-button" aria-label="{label}" aria-haspopup="dialog" '
+        f'aria-controls="house-{name}" {position(name)}{" disabled" if name == "adopt" else ""}></button>'
+        for name, (label, _) in SHORTCUTS.items())
+    bar_html = (f'<div class="house-bar" style="{first["bar"]}">{images}'
+                f'<button type="button" id="house-bar-grip" aria-label="Move button bar" '
+                f'title="Drag to a corner or use the arrow keys" style="{first["grip"]}"></button>'
+                f'<button type="button" id="house-camera-button" aria-label="Camera" aria-controls="babyz-camera" '
+                f'{position("camera")} hidden></button>'
+                f'<button type="button" id="house-nav-button" aria-label="House Navigation" aria-expanded="false" '
+                f'aria-controls="house-nav" {position("nav")}></button>{shortcuts}{microphone}</div>')
     images, buttons = [], []
     for (room, rect), (_, _, size, lit_frame, pressed_frame, label) in zip(layout["buttons"], HOUSE_BUTTONS, strict=True):
         # The house's Draw gives each frame its button's rectangle (VA 0x6702b8), so of a larger frame, the Back Yard's
@@ -232,7 +587,10 @@ def house_controls(game_dir: Path, colors: list[str], width: int, height: int, l
                   f'src="{house_picture(house_frames, layout, colors)}" alt="">' + "".join(images) + "".join(buttons) +
                   '</div>')
     controls = (f'<div class="house-controls" id="house-controls" hidden data-size="{width},{height}" '
-                f'data-first-room="{FIRST_ROOM}">{bar_html}{house_html}</div>')
+                f'data-first-room="{FIRST_ROOM}" data-corner="{layout["orientation"]}">{bar_html}{house_html}'
+                f'{house_banner(library, colors, width, height, voice=voice)}'
+                f'{pickup_hands(library, colors)}'
+                f'<script type="application/json" id="house-bar-corners">{json.dumps(corners)}</script></div>')
     # The bar's and the house's handlers play slot 0 of their sound lists (AlpoSprite::PlaySoundIndex through slot
     # +0x380 at VA 0x652d8d and 0x66b665). The camera plays its shutter.
     waves = game_dir / "Resource/BabyzSnd.dll"
@@ -240,6 +598,8 @@ def house_controls(game_dir: Path, colors: list[str], width: int, height: int, l
               for key, name, actions in (("bar", "SOUNDS_BBAR_X1", {"press": [0]}),
                                          ("house", "SOUNDS_HOUSENAV", {"press": [0]}),
                                          ("camera", "SOUNDS_GLOBAL", {"shutter": [CAMERA_SOUND]}))}
+    sounds["intercom"] = sound_bank(library, library, language, "SOUNDS_CURSOR", INTERCOM_SOUNDS)
+    sounds["petting"] = sound_bank(library, library, language, "SOUNDS_CURSOR", {"stroke": range(10, 14)})
     return controls, sounds
 
 
@@ -252,18 +612,52 @@ def house_baby(scene: str) -> str:
 
 
 def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, saved_baby: Path | None = None,
-                     songs: Path | None = None, voice: bool = False) -> None:
-    """The seven rooms in the layout the backdrop's shell takes, each as its own page prepares it, with one baby,
+                     songs: Path | None = None, voice: bool = False, toy_placements_dir: Path | None = None,
+                     adoption_code: str | None = None, baby_name: str | None = None,
+                     smaller_layout: bool = False) -> None:
+    """The seven rooms in the layout selected for the house, each as its own page prepares it, with one baby,
     one pose view and one set of storage controls. With `songs` the Family Room plays its records. With `voice` the
-    page carries the game's voice words (voice_words.py)."""
+    page carries the game's voice words (voice_words.py). With `toy_placements_dir`, each room uses its own host
+    file if present and otherwise keeps its first fill. A supplied code and name prepare a new baby for the page."""
+    if adoption_code is not None and saved_baby is not None:
+        raise AssetError("Choose either --adoption-code or --saved-baby")
+    if (adoption_code is None) != (baby_name is None):
+        raise AssetError("Supply --adoption-code and --baby-name together")
+    adoption = new_baby(baby_name, adoption_code) if adoption_code is not None else None
+    load_type = adoption.load_type if adoption else 0
+    placements = {}
+    cabinets = {}
+    if toy_placements_dir is not None:
+        for room, *_ in HOUSE_BUTTONS:
+            path = toy_placements_dir / f"Host {room}'s AlpoInfo.lkv"
+            if path.is_file():
+                placements[room] = path
+        for name in ("Fridge", "Freezer", "L", "M"):
+            path = toy_placements_dir / f"C Kitchen_{name}_Cabinet.flm's Sprites.lkv"
+            if path.is_file():
+                cabinets[name] = path
+        if not placements and not cabinets:
+            raise AssetError("No room or Kitchen cabinet files found in --toy-placements-dir")
     rooms = []
     # The Kitchen comes first: its pose view also holds the high chair's frames, the Nursery's crib's and the Clothes
     # Closet's changing table's, and every room shows that one.
-    write_kitchen_page(game_dir, None, saved_baby=saved_baby, house=rooms, crib=True)
-    pose_view, held_sounds = rooms[0].pose_view, rooms[0].held_sounds
-    write_browser_preview(game_dir, None, play_nursery=True, saved_baby=saved_baby, house=rooms, pose_view=pose_view)
+    write_kitchen_page(game_dir, None, saved_baby=saved_baby, house=rooms, crib=True, smaller_layout=smaller_layout,
+                       toy_placements=placements.get("Kitchen"), fridge_placements=cabinets.get("Fridge"),
+                       freezer_placements=cabinets.get("Freezer"), left_cabinet_placements=cabinets.get("L"),
+                       middle_cabinet_placements=cabinets.get("M"), adoption=adoption, speech=voice)
+    kitchen, pose_view, held_sounds = rooms[0]
+    # A partial Kitchen can draw milk without the High Chair's feeding scripts. The Nursery also needs
+    # the shared live bottle and the actions for suckling on the floor (entry-playback.mjs sucklesHeld).
+    floor_bottle = ('id="bottle-audio"' in kitchen.scripts and 'id="bottle-live"' in kitchen.scene and
+                    all(holds_frames(pose_view, group) for group in
+                        ("suckle-a-", "suckle-b-", "music-3-16-", "music-16-3-", "walk-23-26-")) and
+                    any(holds_frames(pose_view, group) for group in ("reach-24-3-", "crib-24-3-")))
+    write_browser_preview(game_dir, None, play_nursery=True, saved_baby=saved_baby, house=rooms, pose_view=pose_view,
+                          toy_placements=placements.get("Nursery"), load_type=load_type, smaller_layout=smaller_layout,
+                          floor_bottle=floor_bottle)
     for room in ROOMS:
-        write_room_page(game_dir, room, None, saved_baby=saved_baby, house=rooms, pose_view=pose_view, songs=songs)
+        write_room_page(game_dir, room, None, saved_baby=saved_baby, house=rooms, pose_view=pose_view, songs=songs,
+                        toy_placements=placements.get(room), load_type=load_type, smaller_layout=smaller_layout)
     parts = {entry.parts.room: entry.parts for entry in rooms}
     sizes = {part.size for part in parts.values()}
     if len(sizes) != 1:
@@ -272,29 +666,144 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
     nursery = PeFile(game_dir / NURSERY_MODULE)
     colors = indexed_bitmap(nursery.get("BMP", "NURSERY"))[3]
     language = next(r.language for r in nursery.resources if (r.kind, r.name) == ("BMP", "NURSERY"))
-    controls, sounds = house_controls(game_dir, colors, width, height, language, voice)
-    save = baby_name = None
-    portraits = ()
+    controls, sounds = house_controls(game_dir, colors, width, height, language, voice, smaller_layout=smaller_layout)
+    chest, chest_sounds = chest_view(game_dir, colors, width, height, language)
+    if chest:
+        sounds["chest"] = chest_sounds
+    frame_model = ""
+    if hosted and (game_dir / "Resource/Toyz/Red Picture Frame.toy").is_file():
+        frame = movable_toy_view(game_dir, width, height, colors, "Red Picture Frame", instance="-camera",
+                                 center=(width // 2, height // 2))
+        frame_model = f'<template id="babyz-photo-frame">{frame}</template>'
+    save = None
     if saved_baby is not None:
         save = saved_baby.read_bytes()
         baby_name = saved_baby_identity(save)[0]
-        portraits = saved_body_and_portraits(save)[1]
-    portrait_image = "".join(f'<img src="{image_source(png)}" alt="Saved baby portrait {index}">'
-                             for index, dib in enumerate(portraits, start=1) if (png := saved_baby_portrait(dib)))
     order = [parts[room] for room, *_ in HOUSE_BUTTONS]
     sections = []
     for part in order:
         hidden = "" if part.room == FIRST_ROOM else " hidden"
+        below = f'<div class="house-room-helpers" hidden aria-hidden="true">{part.below}</div>' if part.below else ""
         sections.append(f'<section class="house-room" data-room="{part.room}"{hidden}><p>{part.instructions}</p>\n'
-                        f'{house_baby(part.scene)}{part.below}</section>')
-    named = f"<p>Baby: {escape(baby_name)}</p>" if baby_name else ""
-    # The travel's module comes before the storage's, so that the storage keeps the baby in the room the player starts
-    # in, and the pose view's module binds the baby in every room before the rooms' own modules.
+                        f'<div class="room-viewport">{house_baby(part.scene)}</div>{below}</section>')
+    named = f'<div class="house-sr-only"><p>Baby: {escape(baby_name)}</p></div>' if baby_name else ""
+    # Travel selects the starting room. Storage then binds the camera before any room restores
+    # its framed photos. Deferred modules can see the controls below the room sections.
     rooms_html = "\n".join(sections)
-    main = f"""<main><h1 id="house-room">{FIRST_ROOM}</h1>{portrait_image}{named}<p>{INSTRUCTIONS}</p>{VOICE_LINE if voice else ''}{module_script(HOUSE_MODULE)}{storage_panel(FIRST_ROOM, save)}{book_artwork(game_dir)}{photo_palette(colors)}
+    # A meal or a nap can happen outside the room with the bottle or the crib.
+    care = "&emsp;".join(part.care for part in order if part.care)
+    stock_house = save is None and adoption is None
+    data_file = game_dir / "baby.dat"
+    outfits = adoption_catalog(data_file.read_text(encoding="cp1252")) if stock_house and data_file.is_file() else None
+    storage = storage_panel(FIRST_ROOM, save, adoption.disliked_foods if adoption else (),
+                            adoption.code.fatness if adoption else FRESH_CARE[1], adoption=adoption,
+                            stock_house=stock_house, outfits=outfits, house=True)
+    if stock_house:
+        storage += adoption_certificate(game_dir)
+    room_import = ("<p>To bring toys from the original game, choose File → Restore... and select a room file like "
+                   "Host Attic's AlpoInfo.lkv in Resource/Keys. You can check the count before placing the toys.</p>"
+                   if stock_house else "")
+    welcome_icon = image_source((SITE_ICONS / "icon-192.png").read_bytes())
+    help_panels = f"""<dialog id="house-help" class="house-panel" aria-labelledby="house-help-title">
+<h2 id="house-help-title">Playing in the <span id="house-help-room"></span></h2>
+<p id="house-help-hints"></p>
+<div id="babyz-progress"></div>
+<p>Drag the baby to pick them up. To tickle, press an empty spot in the room and stroke the baby.
+Hold a toy near the baby to offer it.</p>
+<p>{INSTRUCTIONS} A baby resting in the crib stays in the Nursery.</p>
+<p>On a small screen, choose Options → Original Room Size to see more detail. Choose Move View and drag to look
+around. Choose Play to handle toys or Fit Room to see the whole room.</p>
+<p>On a touch screen, choose Right tap before touching a baby to lift it during standing practice or without
+taking off clothes. Use Right tap on a picture frame to choose a photo or on the Record Player to replay a finished song.
+To take a photo while holding a baby or toy, tap the camera with a second finger.</p>
+<p>Use File → Back Up... to keep a copy of your family and rooms. Choose File → Restore... to bring them back.</p>
+{room_import}
+<form method="dialog" class="house-dialog-footer"><button autofocus>Close</button></form></dialog>
+<dialog id="babyz-welcome-dialog" class="house-panel" aria-labelledby="babyz-welcome-title">
+<h2 id="babyz-welcome-title">Welcome to Babyz Reframed</h2>
+<img id="babyz-welcome-logo" src="{welcome_icon}" alt="">
+<button id="babyz-welcome-play" type="button">Play</button>
+</dialog>
+<dialog id="house-cleanup" class="house-panel" aria-labelledby="house-cleanup-title" aria-describedby="house-cleanup-prompt">
+<h2 id="house-cleanup-title">Clean Up Toyz</h2>
+<div class="house-confirm-body"><span class="nd-msg-icon nd-icon2" aria-hidden="true"></span>
+<p id="house-cleanup-prompt">Put away all the loose toys in the <strong id="house-cleanup-room"></strong>?
+You can get toys back from the supply closets.</p></div>
+<form method="dialog" class="house-dialog-footer"><button autofocus>Cancel</button> <button type="button" id="house-cleanup-confirm">Clean Up</button></form>
+</dialog>
+<dialog id="house-web" class="house-panel" aria-labelledby="house-web-title">
+<h2 id="house-web-title">Babyz on the Web</h2>
+<p id="house-web-games" hidden><a href="/games/">Choose another game</a></p>
+<p>External links open in a new tab.</p>
+<p><a href="https://github.com/PetzReframed/Reframed/tree/main/docs/babyz" target="_blank" rel="noreferrer">Babyz guide</a></p>
+<p><a href="https://github.com/PetzReframed/Reframed" target="_blank" rel="noreferrer">Reframed project</a></p>
+<p><a href="https://discord.com/invite/6YS8SAqZsV" target="_blank" rel="noreferrer">Discord</a></p>
+<form method="dialog" class="house-dialog-footer"><button autofocus>Close</button></form></dialog>"""
+    babies = '<button type="button" popovertarget="house-babies-menu">Babyz</button>' if stock_house else ""
+    code_item = ('<button type="button" id="house-code-open" role="menuitem" aria-haspopup="dialog" '
+                 'aria-controls="house-code-dialog">Adopt with a Code...</button>' if outfits else "")
+    babies_menu = (f"""<div popover id="house-babies-menu" class="house-menu" role="menu" aria-label="Babyz">
+<button type="button" id="house-manage-babies-open" role="menuitem" aria-haspopup="dialog" aria-controls="house-babies">Manage Babyz...</button>
+<button type="button" id="house-adopt-open" role="menuitem" aria-haspopup="dialog" aria-controls="house-adopt" disabled>Adoption Center...</button>
+<button type="button" id="house-playmates-open" role="menuitem" aria-haspopup="dialog" aria-controls="house-playmates-dialog" disabled>Play Together...</button>
+<button type="button" id="house-grandma-open" role="menuitem" aria-haspopup="dialog" aria-controls="house-grandma-dialog">Grandma's House...</button>
+{code_item}
+<hr class="house-menu-sep">
+<button type="button" id="house-import-baby-open" role="menuitem" disabled>Import Baby...</button>
+</div>""" if stock_house else "")
+    speak = '<button type="button" popovertarget="house-speech-menu">Voice Rec</button>' if voice else ""
+    speech_menu = ("""<div popover id="house-speech-menu" class="house-menu" role="menu" aria-label="Voice Rec">
+<button type="button" id="house-speech-open" role="menuitem" aria-haspopup="dialog" aria-controls="house-speech">Speak to Baby...</button>
+<button type="button" id="house-voice-commands-open" role="menuitem" hidden>Voice Commands...</button>
+</div>""" if voice else "")
+    speech = (f'<dialog id="house-speech" class="house-panel" aria-labelledby="house-speech-title">'
+              f'<h2 id="house-speech-title">Speak to Baby</h2>{VOICE_LINE}'
+              '<form method="dialog" class="house-dialog-footer"><button>Close</button></form></dialog>'
+              if voice else "")
+    if hosted and stock_house:
+        pose_view = hosted_stock_pose_view(pose_view)
+    destinations = "".join(f'<button type="button" role="menuitem" data-go-to="{part.room}">{part.room}</button>' for part in order)
+    main = f"""<main id="babyz-house" style="--native-width:{width}px; --room-width:min({width}px, calc((100svh - var(--bar-height) - var(--car-height, 0px) - 4px) * {width} / {height}))">
+<header id="house-toolbar"><nav aria-label="Game">
+<button type="button" popovertarget="house-files">File</button>
+<button type="button" popovertarget="house-settings">Options</button>
+<button type="button" popovertarget="house-goto">Go To</button>
+{babies}{speak}<button type="button" popovertarget="house-web-menu">Web</button>
+<button type="button" popovertarget="house-help-menu">Help</button>
+</nav><h1 id="house-room" class="house-sr-only">{FIRST_ROOM}</h1>
+<button type="button" id="house-right-tap" aria-pressed="false" title="Lift a baby, change a picture or replay a record on the next tap">Right tap</button>
+</header>
+<div id="house-viewbar" hidden>
+<button type="button" id="house-pan">Move View</button><button type="button" id="house-fit">Fit Room</button></div>
+<div popover id="house-settings" class="house-menu" role="menu" aria-label="Options">
+<button type="button" id="house-options-button" role="menuitem" aria-haspopup="dialog" aria-controls="house-options">General Options...</button>
+<button type="button" id="house-original" role="menuitemcheckbox" aria-checked="false">Original Room Size</button>
+<hr class="house-menu-sep">
+<button type="button" id="house-cleanup-button" role="menuitem" aria-haspopup="dialog" aria-controls="house-cleanup">Clean Up Toyz...</button>
+</div>
+<nav popover id="house-goto" class="house-menu" role="menu" aria-label="Go To">{destinations}</nav>
+{babies_menu}{speech_menu}<div popover id="house-web-menu" class="house-menu" role="menu" aria-label="Web"></div>
+<div popover id="house-help-menu" class="house-menu" role="menu" aria-label="Help">
+<button type="button" id="house-help-open" role="menuitem" aria-haspopup="dialog" aria-controls="house-help">Babyz Help...</button>
+<button type="button" id="house-welcome-open" role="menuitem" aria-haspopup="dialog" aria-controls="babyz-welcome-dialog" hidden>Welcome...</button>
+<hr class="house-menu-sep">
+<button type="button" id="house-help-guide" role="menuitem">Babyz Guide</button>
+</div>
+{speech}{module_script(HOUSE_MODULE)}{module_script(STORAGE_MODULE)}
 {rooms_html}
-{controls}<output id="baby-touch" aria-live="polite"></output>{POSE_VIEW.format(pose_view)}{save_copy_panel()}</main>"""
+<div id="house-car-controls" role="group" aria-label="Red Toy Car" hidden>
+<span>Toy Car</span>
+<button type="button" data-car-key="ArrowLeft" aria-label="Turn left" aria-pressed="false">←</button>
+<button type="button" data-car-key="ArrowUp" aria-label="Drive forward" aria-pressed="false">↑</button>
+<button type="button" data-car-key="ArrowDown" aria-label="Reverse" aria-pressed="false">↓</button>
+<button type="button" data-car-key="ArrowRight" aria-label="Turn right" aria-pressed="false">→</button>
+</div>
+{named}<output id="house-cleanup-status" class="house-sr-only" aria-live="polite"></output>
+{storage}{book_artwork(game_dir)}{photo_palette(colors)}
+{help_panels}<div id="house-internal-state" hidden aria-hidden="true">{care}<output id="baby-touch" aria-live="polite"></output></div>
+{frame_model}{chest}{controls}{pose_view}</main>"""
     data, scripts = "".join(part.data for part in order), "".join(part.scripts for part in order)
+    data += movable_dolls(game_dir, colors, {name for part in order for name in part.dolls})
     lines = "\n".join(part.lines for part in order if part.lines)
     voice_data = ""
     if voice:
@@ -302,7 +811,7 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
         words = json.dumps(voice_words(game_dir)).replace("<", "\\u003c")
         voice_data = f'<script type="application/json" id="babyz-voice-words">{words}</script>'
     tail = f"""{data}<script type="application/json" id="held-audio" data-diaper-status="0">{json.dumps(held_sounds)}</script>
-<script type="application/json" id="house-audio">{json.dumps(sounds)}</script>{voice_data}
+<script type="application/json" id="house-audio">{json.dumps(sounds)}</script>{voice_data}{support_hand(game_dir)}
 <script>
 {play_foley("Babyz")}
 const heldSounds = JSON.parse(document.getElementById("held-audio").textContent);
@@ -312,14 +821,22 @@ const houseSounds = JSON.parse(document.getElementById("house-audio").textConten
 document.addEventListener("babyz-house-bar-press", () => playFoley(houseSounds.bar, "press", 0));
 document.addEventListener("babyz-house-room-press", () => playFoley(houseSounds.house, "press", 0));
 document.addEventListener("babyz-camera-shutter", () => playFoley(houseSounds.camera, "shutter", 0));
+document.addEventListener("babyz-chest-sound", event =>
+  playFoley(houseSounds.chest?.[event.detail.name] ?? {{}}, event.detail.sound, event.detail.index));
+document.addEventListener("babyz-crib-intercom", event =>
+  playFoley(houseSounds.intercom, event.detail.sound, event.detail.index));
+document.addEventListener("babyz-petting-sound", event =>
+  playFoley(houseSounds.petting, "stroke", event.detail.index));
 {lines}
 </script>{scripts}"""
-    # The voice module comes last: it binds the bar that the travel has put into the room.
+    # The voice module binds the bar that travel placed into the room, then classic-ui dresses the menus and dialogs.
     if voice:
         tail += module_script(VOICE_MODULE)
-    page = room_page("Babyz House", width, main, tail, (*HOUSE_MODULES, VOICE_MODULE) if voice else HOUSE_MODULES)
+    tail += module_script(CLASSIC_UI_MODULE)
+    page = room_page("Babyz Reframed", width, main, tail, (*HOUSE_MODULES, VOICE_MODULE) if voice else HOUSE_MODULES,
+                     extra_head=house_head(stock_house=stock_house), extra_style=HOUSE_STYLE)
     if hosted:
-        write_hosted_nursery(page, output)
+        write_hosted_nursery(page, output, start_page=True)
     else:
         with output.open("x", encoding="utf-8") as file:
             file.write(page)
@@ -330,20 +847,32 @@ def main() -> None:
     parser.add_argument("output", type=Path)
     parser.add_argument("--hosted", action="store_true",
                         help="Prepare a static HTTP directory with separately cacheable resources")
-    parser.add_argument("--game-dir", type=Path, default=os.getenv("BABYZ_GAME_DIR"))
-    parser.add_argument("--saved-baby", type=Path, help="Open the house with the name, appearance and child script of a local .baby")
+    parser.add_argument("--game-dir", type=Path, default=os.getenv("BABYZ_GAME_DIR") or None,
+                        help="Use an installation instead of rebuilding resources/babyz (or set BABYZ_GAME_DIR)")
+    parser.add_argument("--smaller-layout", action="store_true",
+                        help="Use the smaller starting arrangements and upright button bar over the full backdrops")
+    identity = parser.add_mutually_exclusive_group()
+    identity.add_argument("--saved-baby", type=Path, help="Open the house with a local .baby")
+    identity.add_argument("--adoption-code",
+                          help="Prepare one baby from an original code. For twins, use the same code with "
+                               "distinct names and output files.")
+    parser.add_argument("--baby-name", help="Name to show with --adoption-code")
+    parser.add_argument("--toy-placements-dir", type=Path,
+                        help="Read saved rooms and all four Kitchen cabinets from this directory of original .lkv files")
     parser.add_argument("--songs", type=Path,
                         help="Play the Family Room's records with the songs tools/babyz/render_songs.mjs rendered here")
     parser.add_argument("--voice", action="store_true",
                         help="Carry the game's voice words, its global list and the toys' lists, in the page and put "
                              "the microphone on the bar")
     args = parser.parse_args()
-    if not args.game_dir:
-        parser.error("Set BABYZ_GAME_DIR or pass --game-dir to identify the Babyz installation")
     try:
+        if args.game_dir is None:
+            from tools.babyz.assets.build import source_directory
+            args.game_dir = source_directory()
         write_house_page(args.game_dir, args.output, hosted=args.hosted, saved_baby=args.saved_baby, songs=args.songs,
-                         voice=args.voice)
-    except (OSError, AssetError) as exc:
+                         voice=args.voice, toy_placements_dir=args.toy_placements_dir,
+                         adoption_code=args.adoption_code, baby_name=args.baby_name, smaller_layout=args.smaller_layout)
+    except (OSError, AssetError, ValueError) as exc:
         parser.exit(1, f"{exc}\n")
 
 

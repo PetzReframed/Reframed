@@ -12,6 +12,7 @@ import pefile
 from server.petz.assets import AssetError, PeFile
 from server.petz.textures import indexed_bitmap
 from tests.babyz.test_installed_rooms import FINGERPRINTS as ROOM_FINGERPRINTS
+from tools.babyz.assets.source import stock
 from tools.babyz.fireplace import FIRE, GROUPS, SOUND_LIST, SOUNDS, SWITCH, SWITCH_FRAME, fireplace_view
 from tools.babyz.kitchen_fridge import bounds, frame_image, frames_of
 from tools.babyz.nursery_browser import filmstrip_group
@@ -152,35 +153,27 @@ def text_at(pe: pefile.PE, address: int) -> str:
     return data[:data.index(b"\0")].decode("cp1252")
 
 
+class FireplaceInputs(unittest.TestCase):
+    def code(self, pe: pefile.PE, start: int, end: int) -> bytes:
+        return pe.get_data(start - pe.OPTIONAL_HEADER.ImageBase, end - start)
+
+    def check_module(self, name, pe):
+        self.assertEqual(sha256((GAME / name).read_bytes()).hexdigest(), ROOM_FINGERPRINTS[name], name)
+        for source, address, expected in CODE:
+            if source == name:
+                self.assertEqual(self.code(pe, address, address + len(expected) // 2).hex(), expected,
+                                 f"{name} {address:#x}")
+
+
 @unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to compare with a Babyz installation")
-class InstalledFireplaceTests(unittest.TestCase):
+class InstalledFireplaceTests(FireplaceInputs):
     @classmethod
     def setUpClass(cls):
         cls.exe = pefile.PE(str(GAME / EXE))
         cls.family = pefile.PE(str(GAME / FAMILY))
-        cls.room = PeFile(GAME / FAMILY)
-
-    def code(self, pe: pefile.PE, start: int, end: int) -> bytes:
-        return pe.get_data(start - pe.OPTIONAL_HEADER.ImageBase, end - start)
 
     def test_original_code_behind_the_fireplace(self):
-        for name in (EXE, FAMILY):
-            self.assertEqual(sha256((GAME / name).read_bytes()).hexdigest(), ROOM_FINGERPRINTS[name], name)
-        for name, address, expected in CODE:
-            pe = self.family if name == FAMILY else self.exe
-            self.assertEqual(self.code(pe, address, address + len(expected) // 2).hex(), expected,
-                             f"{name} {address:#x}")
-        self.assertEqual({address: text_at(self.family, address) for address in LITERALS}, LITERALS)
-        imports = {item.address: item.name.decode() for entry in self.family.DIRECTORY_ENTRY_IMPORT
-                   for item in entry.imports if item.name}
-        self.assertEqual({address: imports[address] for address in IMPORTS}, IMPORTS)
-        base = self.family.OPTIONAL_HEADER.ImageBase
-        for (table, offset), expected in VTABLES.items():
-            target, = struct.unpack("<I", self.code(self.family, table + offset, table + offset + 4))
-            thunk = self.family.get_data(target - base, 6)
-            # An import thunk is JMP [IAT entry].
-            found = imports[struct.unpack_from("<I", thunk, 2)[0]] if thunk[:2] == b"\xff\x25" else target
-            self.assertEqual(found, expected, f"{table:#x}+{offset:#x}")
+        self.check_module(EXE, self.exe)
         exports = {symbol.name.decode(): self.exe.OPTIONAL_HEADER.ImageBase + symbol.address
                    for symbol in self.exe.DIRECTORY_ENTRY_EXPORT.symbols if symbol.name}
         self.assertEqual({name: exports[name] for name in EXPORTS}, EXPORTS)
@@ -228,6 +221,47 @@ class InstalledFireplaceTests(unittest.TestCase):
                                                                             0x4f43f3)]
         self.assertIn("dword ptr [eax + 0x94], ecx", initialized)
 
+    def test_the_switch_has_no_sound_list_in_the_stock_files(self):
+        # Look for none.txt only among shipped resources. A save folder or mod can contain unrelated files.
+        held = []
+        for row in stock():
+            path = GAME / row["install"]
+            if path.name.lower() == "none.txt":
+                held.append(path)
+            elif path.suffix.lower() in (".env", ".toy", ".dll", ".exe"):
+                try:
+                    module = PeFile(path)
+                except AssetError:
+                    continue
+                held += [(path, r.kind) for r in module.resources if str(r.name).upper() == "NONE"]
+        self.assertEqual(held, [])
+
+
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltFireplaceTests(FireplaceInputs):
+    @classmethod
+    def setUpClass(cls):
+        cls.room = PeFile(GAME / FAMILY)
+
+    @classmethod
+    def tearDownClass(cls):
+        del cls.room
+
+    def test_family_room_fireplace_module(self):
+        family = pefile.PE(data=self.room.data)
+        self.check_module(FAMILY, family)
+        self.assertEqual({address: text_at(family, address) for address in LITERALS}, LITERALS)
+        imports = {item.address: item.name.decode() for entry in family.DIRECTORY_ENTRY_IMPORT
+                   for item in entry.imports if item.name}
+        self.assertEqual({address: imports[address] for address in IMPORTS}, IMPORTS)
+        base = family.OPTIONAL_HEADER.ImageBase
+        for (table, offset), expected in VTABLES.items():
+            target, = struct.unpack("<I", self.code(family, table + offset, table + offset + 4))
+            thunk = family.get_data(target - base, 6)
+            # An import thunk is JMP [IAT entry].
+            found = imports[struct.unpack_from("<I", thunk, 2)[0]] if thunk[:2] == b"\xff\x25" else target
+            self.assertEqual(found, expected, f"{table:#x}+{offset:#x}")
+
     def test_the_fire_switch_and_sound_list(self):
         frames = frames_of(self.room, FIRE)
         starts = {name: named_frame(frames, FIRE, name) for name in GROUPS}
@@ -248,18 +282,6 @@ class InstalledFireplaceTests(unittest.TestCase):
             "crackle": ["ENV_FIRECRACKLE1", "ENV_FIRECRACKLE2", "ENV_FIRECRACKLE3"], "fade": ["ENV_FIREHISSFADEOUT"],
             "switch": ["ENV_FIREPLACESWITCH02", "ENV_FIREPLACESWITCH04", "ENV_FIREPLACESWITCH05"]})
         self.assertTrue(set(rows) <= waves)
-        # Neither a file nor a module of the installation holds the switch's own list, none.txt.
-        held = []
-        for path in GAME.rglob("*"):
-            if path.name.lower() == "none.txt":
-                held.append(path)
-            elif path.suffix.lower() in (".env", ".toy", ".dll", ".exe"):
-                try:
-                    module = PeFile(path)
-                except AssetError:
-                    continue
-                held += [(path, r.kind) for r in module.resources if str(r.name).upper() == "NONE"]
-        self.assertEqual(held, [])
 
     def test_page_parts_from_the_installation(self):
         width, height, _, colors = indexed_bitmap(self.room.get("BMP", "FAMILYROOM"))

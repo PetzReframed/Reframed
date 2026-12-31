@@ -65,6 +65,17 @@ original-game defect or additional persistence coverage is claimed.
 Component coverage: `tests/petz/native-case-cleanup.test.mjs` and the byte evidence
 in `tests/petz/test_native_case_cleanup.py` (see
 [Options: Cleanup](../interface/options-windows.md#options-cleanup)).
+Focused Node tests in `tests/petz/browser-native-error-dialog-mobile.test.mjs`,
+`tests/petz/native-application-menu-command.test.mjs`,
+`tests/petz/native-case-cleanup.test.mjs` and
+`tests/petz/browser-game-reset.test.mjs` also verify the **Keep Items Hung On
+Walls** and **Keep Items On Ledges** confirmation checkboxes: default Cancel
+focus and dismissal paths, OK persistence and Reset clearing of
+`petz-port.cleanup-options`, wall decorations versus floor/held/tree/Playpen
+and outlet-less room items, room ledges versus floor stools and pet-carried
+toys, nested ledge containers and pets inside kept baskets, and both Petz 5
+and restored closet passes. Live browser gameplay with the boxes ticked is not
+recorded.
 
 ## Options: Cleanup with many toys
 
@@ -129,7 +140,7 @@ hands her posted notice to the 0x865 arm. Both runs set +5bc80, post the same no
 (pointer tokens masked) when it arrives, and `40a750` draws no random number. Unticked, dialog 235 opens for her index
 after `birthmusic.wav` is asked for. Ticked, no dialog opens, no sound name is looked up and no sound buffer is
 touched. `tests/petz/browser-gameplay-options.test.mjs` covers the box itself. No run of these tests is recorded yet,
-and the browser check above runs with the box unticked.
+and the browser check above sets `hideHappyPetCertificate` to `False` so the box is unticked.
 
 ## Modal loops and the world timer
 
@@ -616,12 +627,12 @@ in the Git trace and no change to the missing-object inventory. All 10 tests in
 copy, external network or browser workload is involved; hosted confirmation is
 still required.
 
-**Dated player changelog.** `web/content/changelog/YYYY-MM-DD.json`
-replaces the pending and versioned aggregate files. The live HTTP endpoint combines
-25 dates and 178 typed player-facing changes without writing files. Focused tests
-passed: 55 Python tests across `tests.shared.test_changelog`,
-`tests.shared.test_publish_changelog_discord`, `tests.shared.test_game_build_artifact` and
-`deploy.test_browser`; 17 Node tests in `tests/petz/browser-intro-pages.test.mjs`.
+**Dated player changelog.** `web/content/changelog/YYYY-MM-DD-pr-<number>.json`
+files (alongside existing `YYYY-MM-DD.json` history) replace the earlier pending
+and versioned aggregate files. The live HTTP endpoint combines dated entries
+without writing files. Focused tests passed across `tests.shared.test_changelog`,
+`tests.shared.test_publish_changelog_discord`, `tests.shared.test_game_build_artifact`,
+`deploy.test_browser` and `tests/petz/browser-intro-pages.test.mjs`.
 The checks cover invalid dates and JSON, duplicates, missing notes in push/PR diffs,
 live endpoint edits without a restart, fail-closed malformed history, required
 artifact inputs, same-day Discord additions, legacy announcement receipts, retries,
@@ -1139,7 +1150,7 @@ of step with the menu before this change (it has no Keybind Options row) and was
 
 General Options applies every option as it is changed in both games
 ([Petz 5](../interface/options-windows.md#options-general-options),
-[Oddballz](../../oddballz/page-and-storage.md#general-options)): Cancel puts back what the window opened with, and the
+[Oddballz](../../oddballz/page-and-dialogs.md#general-options)): Cancel puts back what the window opened with, and the
 OK button, caption X, Escape and Enter keep everything. In Petz 5 an original option's click makes the writes the original OK
 makes for that control, and the window is laid out on one grid. None of the following has been run yet.
 
@@ -1191,9 +1202,9 @@ applied while its window is open as a player sees it.
 
 What the group does is on [Affinity Goals](../pets/affinity.md). Node tests with stand-in pets, no original file:
 
-- `tests/petz/native-affinity-options.test.mjs`: the 28 rules' catalog and which tab lists which (20 a tab, each
+- `tests/petz/native-affinity-options.test.mjs`: the 29 rules' catalog and which tab lists which (21 a tab, each
   pair's courtship, mating and litter in that order, every pair of kinds with a litter, Mixed looks on all four tabs,
-  every rule the port's own), the
+  Multi-father litters under Parents needing Courtship while pregnant, every rule the port's own), the
   four goals'
   rows (Play Chase With Buddy on Dogz, Groom Buddy on Catz, Root Together on Pigz, Nap With Buddy on Bunnyz) cleared
   like any goal of their own tab, a
@@ -1208,7 +1219,7 @@ What the group does is on [Affinity Goals](../pets/affinity.md). Node tests with
   (right after Goals, in the order Goals, Affinity Goals, then Extra Options below the tabs) and its own scrolling list,
   no Enable all or Disable all of its own, every line of it marked "(Reframed)" just before its "?", the four goal
   lines and their "?", a goal unticked as that tab's cleared goal and the game's veto, the Goals pair leaving it and the
-  Catz switch line alone, the 20 rule lines under their headings, a rule between two kinds ticked on both tabs in one
+  Catz switch line alone, the 21 rule lines under their headings, a rule between two kinds ticked on both tabs in one
   write (a pair's mating or litter once the rules it needs are ticked in their order), Mixed looks ticked on all four
   tabs in one write and greyed with its tick kept until some pair's litter rule is in effect, a rule that needs another
   greyed with its tick kept (the tab's pairs' mating and litter lines among them), the "?" texts in the words of each
@@ -1216,12 +1227,9 @@ What the group does is on [Affinity Goals](../pets/affinity.md). Node tests with
   what it needs, the four mating lines of the pairs that court through a rule saying they only have babies with the
   pair's litter box, every pair's litter text, no text left with a name to fill, no word of the program in a "?"
   text, every catalog text used, no group without the game's value, and the wiring (the two routes, the world
-  property, the window's value, the registration step). The height styles are pinned too: the window's 690 pixels in
-  lines with its room as its largest height, its text a column, the shown tab a column again after a click or a key,
-  the two groups the tab's whole column, and their lists stretching (each list at least four lines and scrolling
-  inside itself, the Affinity Goals list and its group at most six lines, only the Goals list taking a taller window's
-  room), the note, the tab row, Extra Options' place, the error line and the OK, Cancel and Help row keeping their height,
-  and that row sticky at the bottom. An opened "?" box stays inside its list and the window keeps its height.
+  property, the window's value, the registration step). The window opens at 690 pixels or the available height, whichever is smaller.
+  Each tab lays out the two boxes in equal rows after a click or a key press. Both lists can scroll, each with a
+  minimum height of four lines. Opening a "?" box keeps it inside its list and the footer stays in view.
 - `tests/petz/browser-behavior-panel.test.mjs` (the Behavior Options window's own tests): a locked goal is one line,
   the next thing in its list being its own "?" box, whose last line says why it can't be turned off, and the lists hold
   only goal lines, headings and "?" boxes. The goals' "?" lines are pinned in their new words, the baby-care text with
@@ -1234,12 +1242,9 @@ What the group does is on [Affinity Goals](../pets/affinity.md). Node tests with
   "(Reframed)" mark, Extra Options is the only group of the port's rules, and a deployment that hides the switch leaves
   no switch line in that list.
 - `tests/petz/check_browser_classic_panels.py` (a browser check): its Behavior Options row asserts that the Help
-  button adds no height and that the window's text does not scroll at a 1200 by 900 page. In the column the two lists
-  take exactly the room left, so the text's height is the window's. What the check asserts is unchanged, and no run of
-  it with the group is recorded. `tests/petz/check_browser_window_resize.py` grows the window on the Dogz tab, where
-  the Affinity Goals list is already six lines tall, so the Goals list takes all the added height, as it asserts. It
-  takes the window's opening height as its least and the area's bottom as its most, so the 690-pixel opening needs no
-  change to it (about 26 pixels of growth are left at a 1024 by 768 view).
+  button adds no height and that the window's text does not scroll at a 1200 by 900 page.
+  `tests/petz/check_browser_window_resize.py` measures both frames on the Dogz tab at opening, after growing, after
+  shrinking and at the largest size. Each gets half the height the grip adds.
 - `tests/petz/native-affinity-goals.test.mjs`: the four descriptors (default library, class ids `0x7101` to `0x7104`,
   their bytes, equal to Groom Other's, Run Away Flirt's and Sleep Together's in the game's descriptor data, and each
   model's adult rule), found again rather than added, freed by the registry's teardown, entries 107 to 110 after the
@@ -1275,11 +1280,12 @@ nap of two buddies in play.
 
 ## The Scene menu
 
-The menu is described in [The Scene menu](../interface/scene-menu.md).
+See [The Scene menu](../interface/scene-menu.md) for its controls and
+[Room Items checks](cheats.md#room-items-cheat) for the item list and **Bring**.
 
-Component tests (Node), which pass:
+Component tests (Node) cover the following behavior.
 
-- `tests/petz/browser-scene-menu.test.mjs`: the five rows with their commands and keys, the menu's place after Tools
+- `tests/petz/browser-scene-menu.test.mjs`: the rows with their commands and keys, the menu's place after Tools
   and only where the game gives rows, the greyed-out menu in a room without settings and its change from room to
   room, a row's check box state and tick, a click that changes the setting and closes the menu, a row of a room the
   game has left, and the deployment keys that hide or disable the menu or one row.

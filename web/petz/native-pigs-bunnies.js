@@ -57,12 +57,22 @@ export function resolveSavedPigBunnyPath(world, bytes) {
   }
 }
 // How many rows at the end of the sorted breed catalog Pick A Pet, Random and rehoming leave out: the special breeds
-// that are off. The catalog holds the pig while dogs are played (mode, Shell +278, not 0) and the bunny while cats are
-// (not 1); with both off this is the original's (mode===2?1:0)+1, with both on none. Of the two, the one that is on
-// sorts first (native-runtime-initialization.js compareBreed), so the rows left out are the last ones.
+// that are off. The catalog sorts enabled animals first (native-runtime-initialization.js compareBreed).
+// Each disabled species can have additional custom breeds after its stock row.
 export function nativePigsBunniesSkip(world, mode) {
   const on = nativePigsBunniesOn(world);
-  return (mode !== 0 && !on.pig ? 1 : 0) + (mode !== 1 && !on.bunny ? 1 : 0);
+  const stock = (mode !== 0 && !on.pig ? 1 : 0) + (mode !== 1 && !on.bunny ? 1 : 0);
+  if (!stock) return 0;
+  const rows = world?.global66a598, count = world?.global66a59c | 0, heap = rows ? nativeRuntimeMemoryFor(rows) : null;
+  if (!heap) return stock;
+  let skip = stock;
+  while (skip < count) {
+    const bytes = heap.bytes(rows, (count - skip - 1) * 0x430, 0x430);
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
+    if (!(view.getUint32(0x314, true) & 8) || nativeSpecialBreedOn(world, view.getInt32(0x310, true))) break;
+    skip++;
+  }
+  return skip;
 }
 // Whether the player keeps a pig, and whether a bunny (the roster, 66aa00: a row's LoadInfo +314 bit 3 marks a special
 // breed, +310 is its species), so that the box of that animal stays ticked while one is kept.

@@ -1,0 +1,77 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Floor Piano.toy",
+  "origin": "installation",
+  "size": 449517,
+  "sha256": "c70d4676094f765c11c5d408ec440886fd84aebcce2885816693b5fb45be24f4",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 36864,
+        "size": 356352,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 393216,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 397312,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 36864,
+      "size": 354976
+    },
+    "sha256": {
+      "pe/headers.bin": "ada6277828c24cf1a99da88695bc19ab55cc368f421bd749bf5c8a69042dfdbe",
+      "pe/.text.bin": "9cd205e83e267762a0823bd408972370b04d85c49a7a77b5650ad5c03b3d5ac5",
+      "pe/.rdata.bin": "178b9fb7e2867af691db04a2561304571ae64ecf57dc3d868a8818cb6260b849",
+      "pe/.data.bin": "d03e1931e53083860feea635165d5342d2e452746f2bf2a055b12af4d2f907b4",
+      "pe/.reloc.bin": "491e8745c00f041766acbb81b6be278b0bb19f734bdec16940f74669200c4d83",
+      "pe/debug.bin": "c78fcd2ae6bf6afb946710001877fb2c42c8cf14f64a3216665116b82075fb08"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "PIANO_F1", "language": 1033, "codepage": 0, "rva": 38208, "size": 972, "sha256": "2ff3d3a8893abb045d9b64a0f3d03f033a22adbe7606c46ad7ec50f0dad63ec7", "kind": "filmstrips", "file": "filmstrips/PIANO_F1.flh", "note": {"label": "Floor Piano"}},
+    {"type": "FLH", "name": "PIANO_F1_AWAY", "language": 1033, "codepage": 0, "rva": 39184, "size": 172, "sha256": "fa5389b1b720948d7a25abd346d375c6f3a4da31630b30028f6fe9f8cf023aa2", "kind": "filmstrips", "file": "filmstrips/PIANO_F1_AWAY.flh"},
+    {"type": "FLM", "name": "PIANO_F1", "language": 1033, "codepage": 0, "rva": 39360, "size": 167116, "sha256": "af40e3c139149fb06cc850fbeab6a0e80f6ee52de1898e8fa1266656ed1dcae5", "kind": "filmstrips", "file": "filmstrips/PIANO_F1.jxl", "note": {"frames": "filmstrips/PIANO_F1.flh", "palette": "game", "label": "Floor Piano"}, "picture": {"sha256": "6291285cc5739cd047e5034291880b6dc46c4b08e18f210806fb4065d10b6a87", "size": 168194, "width": 164, "height": 1019, "bits": 8, "head": "424d02910200000000003604000028000000a4000000fb0300000100080000000000cc8c020000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "FLM", "name": "PIANO_F1_AWAY", "language": 1033, "codepage": 0, "rva": 206480, "size": 8128, "sha256": "c542bcb145ba7ed6d15c6848153e7a1a63d943e1152997b0704d7de8a5b6e6b8", "kind": "filmstrips", "file": "filmstrips/PIANO_F1_AWAY.jxl", "note": {"frames": "filmstrips/PIANO_F1_AWAY.flh", "palette": "game"}, "picture": {"sha256": "3e0cec5d1b1229743fbd331ddca5b690315284abcbbb86b3ffce49dbd5d7f9a4", "size": 9554, "width": 52, "height": 163, "bits": 8, "head": "424d5225000000000000360400002800000034000000a300000001000800000000001c21000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "TXT", "name": "BEVENT_PIANO_F1", "language": 1033, "codepage": 0, "rva": 214608, "size": 100, "sha256": "c10d6cc03ab37b225c62f7d0ad3f818efe7bcbb590fcc3d28237c55acab9066a", "kind": "text", "file": "text/BEVENT_PIANO_F1.txt"},
+    {"type": "TXT", "name": "SOUNDS_PIANO_F1", "language": 1033, "codepage": 0, "rva": 214712, "size": 135, "sha256": "ce2e51586f09803811912718ae2f45d4c60b89c9c06ae3ec561a55c33c318c0f", "kind": "text", "file": "text/SOUNDS_PIANO_F1.txt"},
+    {"type": "TXT", "name": "VOICEREC_PIANO_F1", "language": 1033, "codepage": 0, "rva": 214848, "size": 1045, "sha256": "d4bed00fe96f42ecd0878e21af31388fb5aec9d19824ce655b3ad9335db3cc04", "kind": "text", "file": "text/VOICEREC_PIANO_F1.txt"},
+    {"type": "WAV", "name": "PIANO1", "language": 1033, "codepage": 0, "rva": 215896, "size": 14318, "sha256": "9b823c66f31327a6cccb89f31f348df5f07db8c2500007747610665888e36e92", "kind": "sounds", "file": "sounds/PIANO1.flac", "note": {"label": "piano1"}, "sound": {"sha256": "9b823c66f31327a6cccb89f31f348df5f07db8c2500007747610665888e36e92", "size": 14318, "head": "52494646e637000057415645666d742010000000010001002256000044ac00000200100064617461c2370000"}},
+    {"type": "WAV", "name": "PIANO2", "language": 1033, "codepage": 0, "rva": 230216, "size": 28584, "sha256": "00cf6995d15fc3b272dcc62be99b273495f0e69cd6dbdf72c3d19feb457c84a8", "kind": "sounds", "file": "sounds/PIANO2.flac", "note": {"label": "piano2"}, "sound": {"sha256": "00cf6995d15fc3b272dcc62be99b273495f0e69cd6dbdf72c3d19feb457c84a8", "size": 28584, "head": "52494646a06f000057415645666d742010000000010001002256000044ac000002001000646174617c6f0000"}},
+    {"type": "WAV", "name": "PIANO3", "language": 1033, "codepage": 0, "rva": 258800, "size": 20548, "sha256": "abe6a6eb9a1ad29f71310b94abc4ce89434a90fee46ff2a0222bc0216e3d2e23", "kind": "sounds", "file": "sounds/PIANO3.flac", "note": {"label": "piano3"}, "sound": {"sha256": "abe6a6eb9a1ad29f71310b94abc4ce89434a90fee46ff2a0222bc0216e3d2e23", "size": 20548, "head": "524946463c50000057415645666d742010000000010001002256000044ac0000020010006461746118500000"}},
+    {"type": "WAV", "name": "PIANO4", "language": 1033, "codepage": 0, "rva": 279352, "size": 28584, "sha256": "08c8ebd21ac1703d6bd818f015b5c86f5c59deea2a005c9638bc25f17fd846b5", "kind": "sounds", "file": "sounds/PIANO4.flac", "note": {"label": "piano4"}, "sound": {"sha256": "08c8ebd21ac1703d6bd818f015b5c86f5c59deea2a005c9638bc25f17fd846b5", "size": 28584, "head": "52494646a06f000057415645666d742010000000010001002256000044ac000002001000646174617c6f0000"}},
+    {"type": "WAV", "name": "PIANO5", "language": 1033, "codepage": 0, "rva": 307936, "size": 28768, "sha256": "3e7281fe07e98f86f6a95db5f35da5833421281957c7da30e965b4f5a97f8be9", "kind": "sounds", "file": "sounds/PIANO5.flac", "note": {"label": "piano5"}, "sound": {"sha256": "3e7281fe07e98f86f6a95db5f35da5833421281957c7da30e965b4f5a97f8be9", "size": 28768, "head": "524946465870000057415645666d742010000000010001002256000044ac0000020010006461746134700000"}},
+    {"type": "WAV", "name": "PIANO6", "language": 1033, "codepage": 0, "rva": 336704, "size": 29878, "sha256": "02f42ed77c8fa3dee79cbf4d70f55501ff8f9f4753020f2f043641ec1343fd84", "kind": "sounds", "file": "sounds/PIANO6.flac", "note": {"label": "piano6"}, "sound": {"sha256": "02f42ed77c8fa3dee79cbf4d70f55501ff8f9f4753020f2f043641ec1343fd84", "size": 29878, "head": "52494646ae74000057415645666d742010000000010001002256000044ac000002001000646174618a740000"}},
+    {"type": "WAV", "name": "PIANO7", "language": 1033, "codepage": 0, "rva": 366584, "size": 25074, "sha256": "5ecf9bafe3d9e15627847a9416f45b83fc47c99d5977eaf952eeacc19e7a8224", "kind": "sounds", "file": "sounds/PIANO7.flac", "note": {"label": "piano7"}, "sound": {"sha256": "5ecf9bafe3d9e15627847a9416f45b83fc47c99d5977eaf952eeacc19e7a8224", "size": 25074, "head": "52494646ea61000057415645666d742010000000010001002256000044ac00000200100064617461c6610000"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 391664, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 391744, "size": 92, "sha256": "28f0b7f8499ad177896296ab98c7d4469146e01bf59b003fa9c65c265067bbf1", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 38128, "size": 76, "sha256": "5bfee62d7c443234f025a13b2c00cd42c522112ec4ae031c7ba29d8c9aeafada", "kind": "load info", "file": "load info.json"}
+  ]
+}

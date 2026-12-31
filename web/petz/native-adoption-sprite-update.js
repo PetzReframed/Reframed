@@ -45,39 +45,36 @@ export function createNativeAdoptionSpriteUpdate(world,updateScenePhase){
    if(world.runNativeAdoptionBaseInput===undefined)createNativeAlpoUpdatePhases(actor,world,updateScenePhase,virtual).runInputPhase();else call('runNativeAdoptionBaseInput',actor,updateScenePhase);
    const blocked=!nil(ref('global66a088'));const selected=blocked?null:ref('global66a098');
    if(blocked||(!nil(selected)&&selected!==actor)){
-    for(let i=0;i<4;i++)if(s[state(i)]===1){s[state(i)]=0;if(flag(i))setFlag(i,0);else s[frame(i)]=(s[frame(i)]-1)|0;dirty(i);}
+    for(let i=0;i<3;i++)if(s[state(i)]===1){s[state(i)]=0;if(flag(i))setFlag(i,0);else s[frame(i)]=(s[frame(i)]-1)|0;dirty(i);}
     world.nativeAdoptionRehome?.input(actor,0,0,false,false,true,r=>virtual(actor,s.field0,0x48,r,1));
    }else{
     const mouse=shell(),x=mouse.field2f8,y=mouse.field2fc;
     const inside=i=>{const r=rect(i);return x>=r.field0&&x<r.field8&&y>=r.field4&&y<r.fieldc;};
-    // Port addition: the Rehome a Pet button beside Go To (native-adoption-rehome.js), with Go To's sound.
+    // Port addition: row 3 (ButtD) is the split Rehome menu (native-adoption-rehome.js); Go To lives on the Toy Case.
     const rehome=world.nativeAdoptionRehome;if(rehome&&rehome.input(actor,x,y,byte(shell(),0x2da)&&!byte(shell(),0x2db),!byte(shell(),0x2da)&&byte(shell(),0x2db),false,r=>virtual(actor,s.field0,0x48,r,1)))virtual(actor,s.field0,0x2a4,stack.record(0x44,20),0,0,100,0,0);
     if(byte(shell(),0x2da)&&!byte(shell(),0x2db)){
-     for(let i=0;i<4;i++){
+     for(let i=0;i<3;i++){
       if(inside(i)){shell().field514=10;s[state(i)]=(s[state(i)]+1)|0;s[frame(i)]=(s[frame(i)]+1)|0;dirty(i);}
       else if(s[state(i)]===1){s[state(i)]=(s[state(i)]-1)|0;if(flag(i))setFlag(i,0);else{s[frame(i)]=(s[frame(i)]-1)|0;dirty(i);}}
      }
     }
     if(!byte(shell(),0x2da)&&byte(shell(),0x2db)){
-     for(let i=0;i<4;i++)if(s[state(i)]===1){s[state(i)]=(s[state(i)]+(inside(i)?1:-1))|0;if(flag(i))setFlag(i,0);else{s[frame(i)]=(s[frame(i)]-1)|0;dirty(i);}}
+     for(let i=0;i<3;i++)if(s[state(i)]===1){s[state(i)]=(s[state(i)]+(inside(i)?1:-1))|0;if(flag(i))setFlag(i,0);else{s[frame(i)]=(s[frame(i)]-1)|0;dirty(i);}}
     }
-    for(let i=0;i<4;i++)if(s[state(i)]===1){if(inside(i)){if(flag(i)){setFlag(i,0);s[frame(i)]=(s[frame(i)]+1)|0;dirty(i);}}else if(!flag(i)){setFlag(i,1);s[frame(i)]=(s[frame(i)]-1)|0;dirty(i);}}
+    for(let i=0;i<3;i++)if(s[state(i)]===1){if(inside(i)){if(flag(i)){setFlag(i,0);s[frame(i)]=(s[frame(i)]+1)|0;dirty(i);}}else if(!flag(i)){setFlag(i,1);s[frame(i)]=(s[frame(i)]-1)|0;dirty(i);}}
     if(byte(app(),0x60)){setByte(app(),0x60,0);s.field3ca8=2;}
-    // Native EDI is both button index and the case2 two-reference scan index.
-    for(let i=0;i<4;i++)if(s[state(i)]===2){
+    for(let i=0;i<3;i++)if(s[state(i)]===2){
      s[state(i)]=0;
      if(i<2){
       const target=(i?s.field3cf4:s.field3ce4).fieldc;
       if(!nil(target)){if(world.showNativeAdoptionOccupiedDialog401b40!==undefined)call('showNativeAdoptionOccupiedDialog401b40',0x13,0x1586,0x1589,app(),0x167,0,0,0,0);else deferred(createNativeWarningMessage(world).warning(0x13,0x1586,0x1589,heap.bytes(app(),0x167,1),0,0,0,0));}
       else if(world.requestNativeAdoptionPet4dddc0===undefined)createNativeAdoptionPetMenu(world).request(actor,i);else call('requestNativeAdoptionPet4dddc0',actor,i);
       virtual(actor,s.field0,0x2a4,stack.record(0x1c,20),0,0,100,0,0);
-     }else if(i===2){
-      for(i=0;i<2;i++){const target=(i?s.field3cf4:s.field3ce4).fieldc;if(!nil(target)&&!target.execution.flag3e0c)break;}
-      if(i===2){virtual(actor,s.field0,0x2a4,stack.record(0x30,20),0,0,100,0,0);if(world.showNativeAdoptionEmptyDialog401220!==undefined)call('showNativeAdoptionEmptyDialog401220',0x14,0x1587,0x1589,0x84a50000,1);else deferred(createNativeAdoptionDialogs(world).message(0x14,0x1587,0x1589,0x84a50000,1));}
-      else{const notice=stack.record(8,20);notice.field0=4;if(world.queueNativeAreaNotice===undefined)createNativeApplicationNotice(world).queue(world.global6587e0,heap.bytes(raw,8,20));else call('queueNativeAreaNotice',world.global6587e0,notice);}
      }else{
-      const second=s.field3c94,first=s.field3c98;call('switchNativeAdoptionScene4cec20',world.global66a810,first,second);
-      virtual(actor,s.field0,0x2a4,stack.record(0x44,20),0,0,100,0,0);
+      let slot=0;
+      for(;slot<2;slot++){const target=(slot?s.field3cf4:s.field3ce4).fieldc;if(!nil(target)&&!target.execution.flag3e0c)break;}
+      if(slot===2){virtual(actor,s.field0,0x2a4,stack.record(0x30,20),0,0,100,0,0);if(world.showNativeAdoptionEmptyDialog401220!==undefined)call('showNativeAdoptionEmptyDialog401220',0x14,0x1587,0x1589,0x84a50000,1);else deferred(createNativeAdoptionDialogs(world).message(0x14,0x1587,0x1589,0x84a50000,1));}
+      else{const notice=stack.record(8,20);notice.field0=4;if(world.queueNativeAreaNotice===undefined)createNativeApplicationNotice(world).queue(world.global6587e0,heap.bytes(raw,8,20));else call('queueNativeAreaNotice',world.global6587e0,notice);}
      }
     }
    }

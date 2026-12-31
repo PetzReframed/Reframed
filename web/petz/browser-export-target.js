@@ -5,8 +5,8 @@
 // is the one download Restore reads. The default is kept as no key, which is also how the default (this same backup)
 // was kept when the choice was Petz 5 or Petz 4: a browser with nothing stored has Reframed, a stored "petz4" Petz 4.
 // "Petz 5" makes, in File > Back Up..., the files the original Petz 5 keeps, in its forms and in the folders of a Petz 5
-// installation, and names what it leaves out (exportBrowserFilesForPetz5, below). A Local Files download is the file in
-// its original form already: there Petz 5 gives the file as Reframed does.
+// installation, and names what it leaves out (exportBrowserFilesForPetz5, below). Both original games use their own
+// hidden Pig.dog and Bunny.cat for saved pigs and bunnies, in downloads and in ZIPs.
 // "Petz 4" gives only what Petz 4 can hold, in the
 // form Petz 4 writes, and names everything else as left out with its reason: a Petz 4 download never holds a file
 // Petz 4 would read wrongly, unless the player ticks "Ignore errors" in Local Files (savedPetForPetz4, force). The study with the evidence is local/petz/export-choice/STUDY.md; the docs say the same
@@ -20,9 +20,10 @@
 //   writes the pet back and wants the 16-bit sum of that at +31e (LoadAPet 4d35f0): a Petz 5 file must never be given
 //   to it as it is. The pet's picture is read by the same routine in both programs (BitmapFromDibWithRemap) and stays.
 //   savedPetForPetz4 takes those three spans out, sets the version and both checksums, and copies every other byte.
+//   Breed paths are restored before checking whether Petz 4 has the breed.
 //   A pet Petz 4 could not hold as it is is refused with its reason (ExportTargetError): a breed file Petz 4 does not
 //   have, clothes Petz 4 could not put on (below), a litter of more than one, newborns kept in the mother's file. A
-//   file already in Petz 4's form is checked and answered as it is.
+//   file already in Petz 4's form needs only the breed path check.
 //   Not established: that Petz 4 itself accepts the result (it has not been tried in Petz 4).
 // - Its clothes. A clothing slot is a ClothingSpec of 196 bytes: the slot's own number (EClothType, 1 Shirt .. 16
 //   EarringR2, the same names in the same order in both programs' ClothingInfo::s_ClothType; Petz 5 added 17
@@ -60,11 +61,11 @@ export function createBrowserExportForceCheck(doc,{t}){
 // is kept.
 export const createBrowserExportTargetSelect=(doc,{t,storage,onChange=null})=>createBrowserExportChoiceSelect(doc,{t,storage,choice:CHOICE,onChange});
 // code: unreadable, breed (detail: the breed), dressed (detail: the garments Petz 4 could not put on, by file name),
-// litter, newborn for a pet; kind (detail: the folder) for a file of a kind Petz 4 has no form of.
-export class ExportTargetError extends Error{constructor(code,detail=''){super('Not a file for Petz 4: '+code+(detail?' ('+detail+')':''));this.name='ExportTargetError';this.code=code;this.detail=String(detail);}}
+// litter, newborn for a pet, kind for a file Petz 4 has no form of, hosted for a breed path Petz 5 cannot load.
+export class ExportTargetError extends Error{constructor(code,detail=''){super('Not a file for '+(code==='hosted'?'Petz 5':'Petz 4')+': '+code+(detail?' ('+detail+')':''));this.name='ExportTargetError';this.code=code;this.detail=String(detail);}}
 const refuse=(code,detail)=>{throw new ExportTargetError(code,detail);};
 // The breed files Petz 4 has (its Resource\Catz and Resource\Dogz, 11 each); Petz 5 has five more of each.
-const PETZ4_BREEDS=Object.freeze({catz:['alley cat','b+w shorthair','bunny','calico','chinchilla persian','maine coon','orange shorthair','persian','russian blue','siamese','tabby'],
+export const PETZ4_BREEDS=Object.freeze({catz:['alley cat','b+w shorthair','bunny','calico','chinchilla persian','maine coon','orange shorthair','persian','russian blue','siamese','tabby'],
  dogz:['bulldog','chihuahua','dachshund','dalmatian','great dane','labrador','mutt','pig','poodle','scottie','sheepdog']});
 // The garments of Petz 4 (its Resource\Clothes, 168 files): [file name without ".clo", the module's string 1002 (the
 // name of its CLZ resource), the slot numbers of that text's clothing rows]. Made from a Petz 4 installation read as
@@ -151,6 +152,23 @@ const HEADER=0x330,PETZ5=0x0acb0003,PETZ4=0x0acb0002,SLOTS5=0xdc8,SLOTS4=0xd04,S
 const bytesOf=text=>Uint8Array.from(text,c=>c.charCodeAt(0)),STATE=bytesOf('p.f.magicpetzIII\0'),FAMILY=bytesOf('PfMaGiCpEtZIII\0'),PICTURE=bytesOf('PFMAGICPETZIII\0'),LNZ_END=Uint8Array.of(0xaa,0xcc,0xbb,3);
 const sum16=bytes=>{let sum=0;for(const b of bytes)sum+=b;return sum&0xffff;},latin=bytes=>String.fromCharCode(...bytes);
 const cstring=(data,at,size)=>{const field=data.subarray(at,at+size),end=field.indexOf(0);return latin(end<0?field:field.subarray(0,end));};
+const headerSum=data=>(sum16(data.subarray(0,HEADER))-data[0x31c]-data[0x31d])&0xffff;
+const HOSTED_BREED=new RegExp('^\\\\Resource\\\\(?:'+PETZ_HOSTED_SPECIES.map(s=>s.folder).join('|')+')\\\\','i');
+// Both original games ship the hidden breeds in Catz and Dogz. Only the saved
+// LoadInfo path and checksum change. A null result means no safe stock mapping.
+export function originalBreedPet(data){
+ const path=cstring(data,0x202,260).replaceAll('/','\\');
+ if(!HOSTED_BREED.test(path))return data;
+ const key=('C:\\Petz'+path).toLowerCase(),breed=PETZ_HOSTED_SPECIES.find(s=>s.path.toLowerCase()===key);
+ if(!breed||data.length<HEADER)return null;
+ const header=new DataView(data.buffer,data.byteOffset,HEADER);
+ if(![PETZ4,PETZ5].includes(header.getUint32(0x318,true))||header.getUint16(0x31c,true)!==headerSum(data))return null;
+ const out=new Uint8Array(data);
+ out.fill(0,0x202,0x202+260);
+ out.set(bytesOf(breed.originalPath.slice(7)),0x202);
+ new DataView(out.buffer).setUint16(0x31c,headerSum(out),true);
+ return out;
+}
 // A saved pet's payload in the game's StreamIn order (the walk of browser-rehoming-pet-file.js and
 // browser-local-pet-files.js), in the layout of its version, every count bounded. Answers where the parts are that the
 // two versions differ in: slots (each appearance's clothing slots), litters ([place of Petz 5's count, count, unborn
@@ -163,7 +181,7 @@ export function readSavedPetSections(data){
  if(!(data instanceof Uint8Array)||data.length<HEADER)refuse('unreadable','header');
  const view=new DataView(data.buffer,data.byteOffset,data.byteLength),version=view.getUint32(0x318,true),old=version===PETZ4;
  if(!old&&version!==PETZ5)refuse('unreadable','version');
- if(((sum16(data.subarray(0,HEADER))-data[0x31c]-data[0x31d])&0xffff)!==view.getUint16(0x31c,true))refuse('unreadable','header checksum');
+ if(headerSum(data)!==view.getUint16(0x31c,true))refuse('unreadable','header checksum');
  let at=HEADER,nodes=0;const found={version,slots:[],litters:[],results:[],sires:[],extra:[],dependent:false,own:false,offspring:false,kids:null,picture:0};
  const take=n=>{if(!(n>=0)||at+n>data.length)refuse('unreadable','truncated');const from=at;at+=n;return from;},int=()=>view.getInt32(take(4),true),flag=()=>{const v=data[take(1)];if(v>1)refuse('unreadable','flag');return v;};
  const count=(high=MAX_ROWS,exact=null)=>{const v=int();if(v<0||v>high||exact!==null&&v!==exact)refuse('unreadable','count');return v;};
@@ -221,9 +239,13 @@ function garmentsNotInPetz4(data,slots){
 // A file that does not read as a pet, and a pet marked as carrying with a litter of none, are refused even so.
 // Not established: what Petz 4 does with a file made this way.
 export function savedPetForPetz4(data,{force=false}={}){
- const found=readSavedPetSections(data);
- if(found.version===PETZ4)return{bytes:data,lost:[],ignored:[]};
+ const found=readSavedPetSections(data),original=originalBreedPet(data);
  const ignored=[],fault=(code,detail='')=>{if(!force)refuse(code,detail);ignored.push({code,detail:String(detail)});};
+ if(found.version===PETZ4){
+  if(!original)fault('breed',cstring(data,0x102,256));
+  return{bytes:original??data,lost:[],ignored};
+ }
+ data=original??data;
  const path=/^\\Resource\\(Catz|Dogz)\\([^\\]+)\.(cat|dog)$/i.exec(cstring(data,0x202,260)),folder=path?.[1].toLowerCase();
  if(!path||(folder==='catz')!==(path[3].toLowerCase()==='cat')||!PETZ4_BREEDS[folder].includes(path[2].toLowerCase()))fault('breed',cstring(data,0x102,256));
  else for(const sire of found.sires)if(!PETZ4_BREEDS[folder].includes(sire.toLowerCase())){fault('breed',sire);break;}
@@ -242,14 +264,46 @@ export function savedPetForPetz4(data,{force=false}={}){
  const out=new Uint8Array(data.length-cuts.reduce((n,[from,to])=>n+to-from,0)),view=new DataView(out.buffer);let to=0,from=0;
  for(const [start,end] of [...cuts,[data.length,data.length]]){out.set(source.subarray(from,start),to);to+=start-from;from=end;}
  view.setUint32(0x318,PETZ4,true);view.setUint16(0x31e,sum16(out.subarray(HEADER,found.end-cuts.reduce((n,[from,to])=>from<found.end?n+to-from:n,0))),true);
- view.setUint16(0x31c,0,true);view.setUint16(0x31c,sum16(out.subarray(0,HEADER)),true);
+ view.setUint16(0x31c,headerSum(out),true);
  return{bytes:out,lost,ignored};
+}
+// For editing, restore the empty long-pants slot, litter count and results
+// block absent from a Petz 4 save. A single unborn pet has a litter of one.
+// Keep the original file and its picture intact.
+export function editablePetForPetz5(data){
+ const found=readSavedPetSections(data);
+ if(found.version===PETZ5)return data;
+ const additions=[...found.slots.map(at=>[at+SLOTS4,SLOTS5-SLOTS4]),
+  ...found.litters.map(([at,litter])=>[at,4,litter]),...found.results.map(at=>[at,RESULTS])].sort((a,b)=>a[0]-b[0]);
+ const extra=additions.reduce((n,[,length])=>n+length,0);
+ const out=new Uint8Array(data.length+extra),view=new DataView(out.buffer);
+ let from=0,to=0;
+ for(const [start,length,litter] of additions){
+  out.set(data.subarray(from,start),to);to+=start-from;
+  if(litter)view.setUint32(to,litter,true);
+  from=start;to+=length;
+ }
+ out.set(data.subarray(from),to);
+ view.setUint32(0x318,PETZ5,true);
+ view.setUint16(0x31e,sum16(out.subarray(HEADER,found.end+extra)),true);
+ view.setUint16(0x31c,0,true);view.setUint16(0x31c,sum16(out.subarray(0,HEADER)),true);
+ return out;
 }
 // File > Local Files...' Download for the chosen game. folder: the window's folder ('petz', 'songz', ...). force: the
 // window's "Ignore errors". A pet is then written although Petz 4 could not hold it as it is (savedPetForPetz4), and a
 // file of a kind Petz 4 has no form of is given as this game holds it; ignored on the answer lists what was passed over.
-// Reframed and Petz 5 give the file as this game holds it, which is the original's own form already.
+// Reframed keeps the stored file. Petz 5 uses the original breed path for a
+// saved pet and the engine's extension for a pig or bunny breed module.
 export function exportTargetFile(target,folder,file,{force=false}={}){
+ if(target==='petz5'&&folder==='petz'){
+  const bytes=originalBreedPet(file.bytes);
+  if(!bytes)refuse('hosted');
+  return bytes===file.bytes?file:{...file,bytes};
+ }
+ if(target==='petz5'&&file){
+  const hosted=PETZ_HOSTED_SPECIES.find(s=>s.key===folder);
+  if(hosted&&file.name.toLowerCase().endsWith(hosted.extension))return{...file,name:file.name.slice(0,-hosted.extension.length)+'.'+hosted.engine};
+ }
  if(target!=='petz4')return file;
  if(folder==='petz'){const made=savedPetForPetz4(file.bytes,{force});return made.ignored.length?{...file,bytes:made.bytes,ignored:made.ignored}:{...file,bytes:made.bytes};}
  if(folder==='songz')return file;
@@ -288,10 +342,8 @@ export async function exportBrowserFilesForPetz4({pets,playscenes,photos,uploads
 // there, of what the original keeps for a player, each file in the original's form. It has no backup.json: this game
 // does not restore it. The stores are the ones a backup reads (browser-player-backup.js), and each gives its files in
 // their original form (a package or a form rebuilt: browser-picture-keep.js, browser-container-form.js).
-// - Every pet as it is, in its folder (Adopted Petz, RunAway Petz, Returned Petz, Invalid Petz II Petz, Petz Missing
-//   Breedz): the game writes the original's own file. A pig or a bunny whose breed file is in a folder only this game
-//   has (\Resource\Pigz, \Resource\Bunnyz: native-pigs-bunnies.js; code hosted) is left out by name: the original
-//   keeps those two breeds hidden in Dogz and Catz, has no such file, and adopts neither.
+// - Every pet in its own folder, with the stock path for pigs and bunnies.
+//   An unrecognised breed in a Reframed-only folder has no original equivalent.
 // - Every photo and postcard as a BMP in PetzPix: a BMP photo as it is; a JPEG XL, PNG or GIF one as the BMP the
 //   Picture Gallery downloads (browser-picture-gallery.js bmp: the 24-bit picture the game writes for a photo, a
 //   Transparent photo on its fill), under its name with .bmp, or the gallery's next free name when a BMP has that one.
@@ -310,12 +362,13 @@ export async function exportBrowserFilesForPetz4({pets,playscenes,photos,uploads
 // Answers {file, target, pets, playscenes, photos, files (the songs, skins, breed files and Editor sounds), leftOut,
 // lost (always empty: a file given is the file as it is)}.
 const PETZ5_FOLDERS=Object.freeze({songz:'Resource/Songz/',skinz:'Skinz/',catz:'Resource/Catz/',dogz:'Resource/Dogz/'});
-const HOSTED_BREED=new RegExp('^\\\\Resource\\\\(?:'+PETZ_HOSTED_SPECIES.map(s=>s.folder).join('|')+')\\\\','i'),breedFolder=folder=>folder==='catz'||folder==='dogz';
+const breedFolder=folder=>folder==='catz'||folder==='dogz';
 export async function exportBrowserFilesForPetz5({pets,playscenes,photos,uploads=null,localFiles=null,framePictures=null,settings=null,loadModLock=null,keeper=null,decodeGif=null,i18n=createBrowserI18n()}){
  const files=await createBrowserGameFiles('Petz 5');let petCount=0,sceneCount=0,photoCount=0,fileCount=0;
  for(const f of await pets.loadFiles()){
-  if(HOSTED_BREED.test(cstring(f.bytes,0x202,260))){files.name('hosted',f.name.replace(/\.pet$/i,''));continue;}
-  files.add(f.directory+'/'+f.name,{bytes:f.bytes});petCount++;
+  const bytes=originalBreedPet(f.bytes);
+  if(!bytes){files.name('hosted',f.name.replace(/\.pet$/i,''));continue;}
+  files.add(f.directory+'/'+f.name,{bytes});petCount++;
  }
  for(const f of await playscenes.loadFiles()){files.add('Resource/Area/'+f.name,{bytes:f.bytes});sceneCount++;}
  const [{createBrowserPictureGallery,browserPictureGalleryName},{browserPictureKeeper}]=await Promise.all([import('../shared/browser-picture-gallery.js'),import('../shared/browser-picture-keep.js')]);

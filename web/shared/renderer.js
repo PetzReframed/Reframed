@@ -28,18 +28,18 @@ export function ballVisibleAtFrame(model, ball, frame) {
   return model.balls[ball].visible && ballActiveAtFrame(model, ball, frame);
 }
 
-export function createNativeDepthOrder(count) {
-  if (!Number.isInteger(count) || count < 1 || count > 512) {
-    throw new Error("Native depth order requires 1 through 512 ball slots.");
+export function createNativeDepthOrder(count, maxBalls = 512) {
+  if (!Number.isInteger(count) || count < 1 || count > maxBalls) {
+    throw new Error(`Native depth order requires 1 through ${maxBalls} ball slots.`);
   }
   return Array.from({ length: count }, (_, index) => index);
 }
 
-export function validateNativeDepthOrder(order, count) {
-  if (!Array.isArray(order) || count < 1 || count > 512 || order.length !== count ||
+export function validateNativeDepthOrder(order, count, maxBalls = 512) {
+  if (!Array.isArray(order) || count < 1 || count > maxBalls || order.length !== count ||
       !Array.from(order).every(value => Number.isInteger(value) && value >= 0 && value < count) ||
       new Set(order).size !== count) {
-    throw new Error("Native depth order requires a complete permutation of 1 through 512 ball slots.");
+    throw new Error(`Native depth order requires a complete permutation of 1 through ${maxBalls} ball slots.`);
   }
 }
 
@@ -52,16 +52,16 @@ function repairDepthOrderPrefix(order, activeCount) {
   }
 }
 
-export function createNativeDepthOrderState(baseBallCount, totalCount) {
+export function createNativeDepthOrderState(baseBallCount, totalCount, maxBalls = 512) {
   if (!Number.isInteger(baseBallCount) || baseBallCount < 1 || baseBallCount > 256 || baseBallCount > totalCount) {
     throw new Error("Native depth-order state requires 1 through 256 base slots inside its storage.");
   }
-  return { baseBallCount, order: createNativeDepthOrder(totalCount), activeCount: baseBallCount,
+  return { baseBallCount, order: createNativeDepthOrder(totalCount, maxBalls), activeCount: baseBallCount,
     groupActivity: Array(16).fill(0), groupMasks: [-1, -1], pendingReset: true };
 }
 
-export function validateNativeDepthOrderState(state) {
-  validateNativeDepthOrder(state?.order, state?.order?.length);
+export function validateNativeDepthOrderState(state, maxBalls = 512) {
+  validateNativeDepthOrder(state?.order, state?.order?.length, maxBalls);
   if (!Number.isInteger(state.baseBallCount) || state.baseBallCount < 1 || state.baseBallCount > 256 ||
       !Number.isInteger(state.activeCount) || state.activeCount < state.baseBallCount ||
       state.activeCount > state.order.length ||
@@ -88,8 +88,8 @@ function validateDepthGroupObservation(state, groups) {
   return { groupActivity, addedGroups, headBalls };
 }
 
-export function updateNativeDepthOrderGroups(state, groups) {
-  validateNativeDepthOrderState(state);
+export function updateNativeDepthOrderGroups(state, groups, maxBalls = 512) {
+  validateNativeDepthOrderState(state, maxBalls);
   const { groupActivity, addedGroups, headBalls } = validateDepthGroupObservation(state, groups);
   const groupCount = addedGroups.length ? Math.max(...addedGroups) + 1 : 0;
   let mask = 0, activeCount = state.baseBallCount;
@@ -106,12 +106,12 @@ export function updateNativeDepthOrderGroups(state, groups) {
   if (changed) repairDepthOrderPrefix(order, activeCount);
   const next = { ...state, order, activeCount, groupActivity: groupActivity.slice(),
     groupMasks: [mask, 0], pendingReset: state.pendingReset || changed };
-  validateNativeDepthOrderState(next);
+  validateNativeDepthOrderState(next, maxBalls);
   return next;
 }
 
-export function setNativeDepthOrderGroup(state, command) {
-  validateNativeDepthOrderState(state);
+export function setNativeDepthOrderGroup(state, command, maxBalls = 512) {
+  validateNativeDepthOrderState(state, maxBalls);
   const group = command?.group, value = command?.value, force = command?.force;
   if (!Number.isInteger(group) || group < 0 || group >= 16 ||
       !Number.isInteger(value) || value < -0x80000000 || value > 0x7fffffff || typeof force !== "boolean") {
@@ -127,21 +127,21 @@ export function setNativeDepthOrderGroup(state, command) {
   }
   const groupActivity = state.groupActivity.slice();
   groupActivity[group] = value;
-  return { updated: true, state: updateNativeDepthOrderGroups(state, { ...observation, groupActivity }) };
+  return { updated: true, state: updateNativeDepthOrderGroups(state, { ...observation, groupActivity }, maxBalls) };
 }
 
-export function stepNativeDepthOrderState(state, frame) {
-  validateNativeDepthOrderState(state);
+export function stepNativeDepthOrderState(state, frame, maxBalls = 512) {
+  validateNativeDepthOrderState(state, maxBalls);
   if (typeof frame?.forceReset !== "boolean") throw new Error("Native order draws require an explicit forced-reset flag.");
   const order = stepNativeDepthOrder(state.order, {
     ...frame, activeCount: state.activeCount, threshold: state.pendingReset || frame.forceReset ? 0 : 4,
-  });
+  }, maxBalls);
   return { ...state, order, groupActivity: state.groupActivity.slice(), groupMasks: state.groupMasks.slice(), pendingReset: false };
 }
 
-export function stepNativeDepthOrder(previous, frame) {
+export function stepNativeDepthOrder(previous, frame, maxBalls = 512) {
   const count = previous?.length;
-  validateNativeDepthOrder(previous, count);
+  validateNativeDepthOrder(previous, count, maxBalls);
   const activeCount = frame?.activeCount === undefined ? count : frame.activeCount;
   const array = (values, length, valid) => Array.isArray(values) &&
     values.length === length && Array.from(values).every(valid);
@@ -303,11 +303,22 @@ export function validateWhiskers(model) {
   return rows;
 }
 
-export function modelDrawSequence(model, projected, { frame = 0, ballOrder = null, irises = new Set() } = {}) {
+export function modelDrawSequence(model, projected, {
+  frame = 0,
+  ballOrder = null,
+  irises = new Set(),
+  attachedBalls = null,
+} = {}) {
   const isVisible = index => ballVisibleAtFrame(model, index, frame);
-  const orderedBalls = (ballOrder === null ? projected.filter(point => isVisible(point.index)).sort((a, b) => b.depth - a.depth) :
-    ballOrder.map(index => projected[index])).filter(point => isVisible(point.index) &&
-      model.balls[point.index].radius > 0 && !model.balls[point.index].whiskerTip && !irises.has(point.index));
+  const hasAttachments = Boolean(attachedBalls?.size);
+  const fullOrder = ballOrder === null
+    ? [...projected].sort((a, b) => b.depth - a.depth)
+    : ballOrder.map(index => projected[index]);
+  const isDrawnBall = point => isVisible(point.index) &&
+    model.balls[point.index].radius > 0 &&
+    !model.balls[point.index].whiskerTip &&
+    !irises.has(point.index);
+  const orderedBalls = hasAttachments ? fullOrder : fullOrder.filter(isDrawnBall);
   const connections = model.balls.map(() => []);
   model.lines.forEach((line, index) => {
     if (line.drawAfter !== undefined && typeof line.drawAfter !== "boolean") {
@@ -331,16 +342,29 @@ export function modelDrawSequence(model, projected, { frame = 0, ballOrder = nul
     }
   };
   for (const point of orderedBalls) {
+    if (hasAttachments && !isDrawnBall(point)) {
+      if (attachedBalls.has(point.index) && ballActiveAtFrame(model, point.index, frame)) {
+        shapes.push({ kind: "attachment", ball: point.index, point });
+      }
+      continue;
+    }
     // Native connectors are endpoint-owned, not independent average-depth shapes.
     queueLines(point.index, false);
     shapes.push({ kind: "ball", point });
     drawnBalls.add(point.index);
+    if (hasAttachments && attachedBalls.has(point.index)) {
+      shapes.push({ kind: "attachment", ball: point.index, point });
+    }
     queueLines(point.index, true);
   }
   return shapes;
 }
 
-export function drawModel(ctx, model, { time, angle, scale, x, y, centered = false, ballImages = null, eyeImages = null, ballSurfaces = null, lineSurfaces = null, whiskerSurfaces = null, frame = null, ballOrder = null }) {
+export function drawModel(ctx, model, {
+  time, angle, scale, x, y, centered = false, shadow = true,
+  ballImages = null, eyeImages = null, ballSurfaces = null, lineSurfaces = null, whiskerSurfaces = null,
+  frame = null, ballOrder = null, attachedBalls = null, onAttachment = null, beforeBalls = null,
+}) {
   validateAddedActivityFrames(model);
   if (model.frameAddedActivity !== undefined && (frame === null ? model.frames.length !== 1 :
       !Number.isInteger(frame) || frame < 0 || frame >= model.frames.length)) {
@@ -375,7 +399,7 @@ export function drawModel(ctx, model, { time, angle, scale, x, y, centered = fal
   if (centered) x -= (originLeft + originRight) / 2;
   const bounds = { x: x + (left + right) / 2, y: y + bottom - originBottom, width: right - left, height: bottom - top };
   const irises = new Set(eyeImages ? [...eyeImages.values()].map(eye => eye.iris) : []);
-  const shapes = modelDrawSequence(model, projected, { frame: frame ?? 0, ballOrder, irises });
+  const shapes = modelDrawSequence(model, projected, { frame: frame ?? 0, ballOrder, irises, attachedBalls });
   if (lineSurfaces !== null) {
     for (const { kind, index } of shapes) {
       if (kind === "line" && (!lineSurfaces.has(index) ||
@@ -385,12 +409,19 @@ export function drawModel(ctx, model, { time, angle, scale, x, y, centered = fal
     }
   }
   ctx.save();
-  ctx.fillStyle = "#24331f30";
-  ctx.beginPath();
-  ctx.ellipse(centered ? bounds.x : x, y + 3, Math.max(35, (right - left) * 0.45), 13, 0, 0, Math.PI * 2);
-  ctx.fill();
+  if (shadow) {
+    ctx.fillStyle = "#24331f30";
+    ctx.beginPath();
+    ctx.ellipse(centered ? bounds.x : x, y + 3, Math.max(35, (right - left) * 0.45), 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.translate(x, y - originBottom);
+  if (typeof beforeBalls === "function") beforeBalls(ctx, projected);
   for (const shape of shapes) {
+    if (shape.kind === "attachment") {
+      if (typeof onAttachment === "function") onAttachment(ctx, shape.ball, shape.point, projected);
+      continue;
+    }
     if (shape.kind === "line") {
       const line = shape.line;
       const a = projected[line.start], b = projected[line.end];
@@ -481,6 +512,7 @@ export function drawModel(ctx, model, { time, angle, scale, x, y, centered = fal
           ctx.restore();
           continue;
         }
+        if (tip.whiskerTransparent) continue;
         ctx.strokeStyle = tip.color;
         ctx.lineWidth = 1;
         ctx.lineCap = "butt";

@@ -13,6 +13,7 @@ from tools.babyz.closet import slot_rects as closet_slots
 from tools.babyz.kitchen_fridge import FOODS, bounds, frames_of, layers_image, rect_list, slug
 from tools.babyz.nursery_preview import draw_frame, named_frame
 from tools.babyz.page_modules import inline_module
+from tools.babyz.restored_toys import KITCHEN_RESTORED, available_restored
 
 WEB = Path(__file__).resolve().parents[2] / "web/babyz"
 KEY = "kitchen-closet"
@@ -74,12 +75,15 @@ def closet_view(game_dir: Path, room: PeFile, colors: list[str], width: int, hei
     shut = layers_image([closet], colors, width, height, ' data-closet-shown="shut"')
     opened = layers_image([{"rect": container, "draws": [(draw_frame, (area, 0, 0))]}], colors, width, height,
                           ' data-closet-shown="open" hidden')
-    takes = {TAKEN: "spoon", "Milk Bottle": "milk-bottle", **CARRIED, **{toy: slug(toy) for toy in FOODS}}
-    defs, items, limit = closet_items(game_dir, colors, KEY, slots, takes)
+    restored = available_restored(game_dir, KITCHEN_RESTORED)
+    takes = {TAKEN: TOY_KINDS[TAKEN], "Milk Bottle": "milk-bottle", **CARRIED,
+             **{toy: slug(toy) for toy in FOODS}, **dict(restored)}
+    defs, items, limit = closet_items(game_dir, colors, KEY, slots, takes, extra=restored)
+    keeps = closet_keeps(game_dir, CLOSETS[KEY], area, takes, extra_kinds=[kind for _, kind in restored])
     return (f'{shut}{opened}<svg class="closet-contents" id="kitchen-closet" viewBox="0 0 {width} {height}" '
             f'data-open="false" data-opening="{rect_list([opening])}" data-closing="{rect_list(closing)}" '
             f'data-slots="{rect_list(slots)}" data-columns="{COLUMNS}" data-limit="{limit}"'
-            f'{closet_keeps(game_dir, CLOSETS[KEY], area, takes)}><defs>{defs}'
+            f'{keeps}><defs>{defs}'
             f'<clipPath id="closet-clip"><rect x="{left}" y="{top}" width="{right - left}" height="{bottom - top}"/>'
             f'</clipPath></defs><g data-closet-shown="open" display="none" clip-path="url(#closet-clip)">{items}</g>'
             f'{closet_buttons(room, colors, CLOSETS[KEY])}</svg>')

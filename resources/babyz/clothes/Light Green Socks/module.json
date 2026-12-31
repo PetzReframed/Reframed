@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Light Green Socks.clo",
+  "origin": "installation",
+  "size": 103611,
+  "sha256": "33bf65edb57aa949d098ac247feec2a36342a5b421b9714621e31f1043ce06d5",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 16384,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 49152,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 53248,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 14888
+    },
+    "sha256": {
+      "pe/headers.bin": "390a7d626a33ba3e6349e7d4b86208c9ebd9947df8e3655f7993356efd6ddf2d",
+      "pe/.text.bin": "e0d61acefb7d29c63983ee80ead92911209cb8d27b0b5d9bc5199c15989c9248",
+      "pe/.rdata.bin": "fe43d6a9537e65b6ed7140d5c476867d96e0b20e90270cc7145ac8f9ed62d070",
+      "pe/.data.bin": "d76c7f05cfb7ef7c52560e257ba6004dbe992decd9d9a5277a0a9bbe57433a56",
+      "pe/.reloc.bin": "8372278bdc59223a106f1ba9e4028a0b0a8f2577e750b764d876299bab73a6ba",
+      "pe/debug.bin": "06b100262feb661c9ce96ec427b7e7038c9f3ed3159cd11afabaf100ba37be79"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Amoeba Onesie/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Amoeba Onesie/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_SOCKSGREENLT", "language": 1033, "codepage": 0, "rva": 33712, "size": 1596, "sha256": "592d8b370c893f18cb905382860ce523731d058fe300c280a4b723d950b670f0", "kind": "lnz", "file": "lnz/CLOT_SOCKSGREENLT.clz"},
+    {"type": "FLH", "name": "CLOT_SOCKSGREENLT", "language": 1033, "codepage": 0, "rva": 35312, "size": 412, "sha256": "6358f52b07ad69ca07b5ac7050b8ace29d54c622ed63a3bfdcf605267b0dcf9b", "kind": "filmstrips", "file": "filmstrips/CLOT_SOCKSGREENLT.flh", "note": {"label": "Light Green Socks"}},
+    {"type": "FLH", "name": "CLOT_SOCKSGREENLT_AWAY", "language": 1033, "codepage": 0, "rva": 35728, "size": 52, "sha256": "0652e2af94439141591e114d918bfe6067ef0a34de3bc62e9986a8b68b0a24c8", "kind": "filmstrips", "file": "filmstrips/CLOT_SOCKSGREENLT_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_SOCKSGREENLT", "language": 1033, "codepage": 0, "rva": 35784, "size": 10640, "sha256": "a6ba4889f3c38c6bf33e9991aee0942d0e2ab3284568dc51266c95a27a098011", "kind": "filmstrips", "file": "filmstrips/CLOT_SOCKSGREENLT.jxl", "note": {"frames": "filmstrips/CLOT_SOCKSGREENLT.flh", "palette": "game", "label": "Light Green Socks"}, "picture": {"sha256": "c5ba316c33f9e55c1b915bb3bb583b5f2eb51c7369b7ad903648fe53184cc751", "size": 12606, "width": 44, "height": 262, "bits": 8, "head": "424d3e3100000000000036040000280000002c000000060100000100080000000000082d000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "CLOT_SOCKSGREENLT_AWAY", "language": 1033, "codepage": 0, "rva": 46424, "size": 884, "sha256": "15328e10cb1e91edfb43f9d9bceaa223b22dc930e25a9c4f58ed23b406a5affc", "kind": "filmstrips", "file": "filmstrips/CLOT_SOCKSGREENLT_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_SOCKSGREENLT_AWAY.flh", "palette": "game"}, "picture": {"sha256": "06da4d60a10b2d2f7cc038541c039e6aa17d76f233fc7e70a97a81409930acae", "size": 1962, "width": 52, "height": 17, "bits": 8, "head": "424daa070000000000003604000028000000340000001100000001000800000000007403000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SOCKSGREENLT", "language": 1033, "codepage": 0, "rva": 47312, "size": 56, "sha256": "9345c32a7e7a7910dfb1dcfe0003a3e492148f22fe35f5aec55447b5adc0a7fe", "kind": "text", "file": "text/BEVENT_CLOT_SOCKSGREENLT.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SOCKSGREENLT", "language": 1033, "codepage": 0, "rva": 47368, "size": 66, "sha256": "a4463ceacbd0287faab99259def1938fbff151c2af4a732f7e77f837bfa5b36a", "kind": "text", "file": "text/SOUNDS_CLOT_SOCKSGREENLT.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 47440, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 47520, "size": 134, "sha256": "cad32d685888784d4c26f511279f6f461b109fe2085b2c3a1de36ff380eb8898", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33632, "size": 76, "sha256": "de2d45593921456de4ebb92a46d658c025937115a209e5b82b33a89bae950a52", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -467,8 +467,11 @@ generated litter in the original Nursery and strokes a newborn kitten over
 balls of all four region classes. It requires StatePetting and the mother's
 goal 34 at 99 toward (Empty, newborn), from `ILoveYouMom` (`581840`). Before
 the fix it failed with "Native petting requires mapAndPlayPetSound."
-`tests/petz/native-pet-i-love-you-mom.test.mjs` checks the original fault when no
-pet in `66a85c` is the mother, and that the pet registry count is required.
+`tests/petz/native-pet-i-love-you-mom.test.mjs` checks that `ILoveYouMom`
+returns when no pet in `66a85c` matches `+4902` so a motherless newborn enters
+StatePetting
+([the null-mother fix](../pets/bugs/original/petting-a-newborn-without-a-mother-crashes.md)),
+and that the pet registry count is required.
 `tests/petz/test_native_pet_i_love_you_mom.py` pins HandlePetting's `+988` call,
 the `581840` body and the shipped breed tables' import of it.
 
@@ -1040,10 +1043,3 @@ this is not an Application teardown check.
   OK button; the check closing it by its X has not been run. Unit coverage:
   `browser-general-options-extension.test.mjs` and the reset case in
   `browser-game-reset.test.mjs`.
-
-## Bugs
-
-- [A mother changing area with her newborn stopped the game](../pets/bugs/port/mother-changing-area-with-her-newborn-stopped-the-game.md) (port): CarryBaby's attachment slots and the carry goal were not routed.
-- [A cat catching the Mouse while pouncing stopped the game](../pets/bugs/port/cat-catching-the-mouse-while-pouncing-stopped-the-game.md) (port): The bounce-dock router lacked the Mouse table.
-- [Drawing a caught Mouse stopped the game](../pets/bugs/port/drawing-a-caught-mouse-stopped-the-game.md) (port): The +70 drawing router lacked the Mouse table.
-- [A pet carrying the Haunted Box stopped the game](../world/bugs/port/carrying-the-haunted-box-stopped-the-game.md) (port): Held-sprite drawing and tugging accepted only listed kinds.

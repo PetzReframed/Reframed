@@ -54,6 +54,7 @@ that is showing).
 **Gameplay** is the first group in General Options. Its first control, **Room set**,
 starts at **Petz 4** unless you have saved another choice. Choose **Petz 5**
 and close General Options to switch rooms. Gameplay also contains **Game Speed**,
+[**Maximum Pets Out**](../pets/more-pets-out.md#more-pets-out-port-addition) for the next game,
 **Draw name tags on petz**, **Don't show the Happy Pet Certificate**
 and **Skip travel intros**.
 The original's **Mouse Holes Closed** box is not in this window. It is a row of
@@ -238,7 +239,7 @@ The adoption catalog switch takes effect on the next game load.
   (`tests/petz/native-oberon-initialization.test.mjs` and
   `tests/petz/browser-gameplay-options.test.mjs`). Browser travel acceptance is
   not recorded.
-- **Don't show the Happy Pet Certificate** is a Gameplay option (off by default, from
+- **Don't show the Happy Pet Certificate** is a Gameplay option (on by default, from
   `PETZ_HIDE_HAPPY_PET_CERTIFICATE`). Ticked, a pet earns the certificate as
   before, but its window and its music do not come
   ([The Happy Pet Certificate](../pets/adoption.md#the-happy-pet-certificate)).
@@ -300,10 +301,11 @@ the dialog.
 - A box the port layout hides is not applied, as IDOK does not read it back.
   Mouse Holes Closed (`0x3fb`) is one of them: its row in
   [the Scene menu](scene-menu.md#mouse-holes-closed) instead saves a room-specific choice.
-- A scroll of the Playpen Wallpaper scroll bar that changes the row writes the
-  row's name into `+3f4`, then "Playpen Wallpaper", and reloads the Playpen's
-  background when the game is there, as IDOK's `+fc` and `+9c` do. Cancel puts
-  back the opening wallpaper the same way
+- A scroll of the Playpen Wallpaper scroll bar (arrows, track, thumb, keyboard
+  or mouse wheel anywhere inside the Playpen Wallpaper group) that changes the
+  row writes the row's name into `+3f4`, then "Playpen Wallpaper", and reloads
+  the Playpen's background when the game is there, as IDOK's `+fc` and `+9c`
+  do. Cancel puts back the opening wallpaper the same way
   ([The Playpen](../world/playpen.md#playpen-wallpaper-in-general-options)).
 The first click on an option remembers the value it replaces
 (`world.nativeGeneralOptionsOpening`, emptied at WM_INITDIALOG); the Cancel
@@ -684,7 +686,7 @@ Petz’s admission routines (`4f2a30`, `4f2be0`) allow up to two pets out. An em
 
 The standalone game uses the desktop host for wake input and window ownership. The original handshake for taking over the window of an already-running game, its password-control-panel callbacks, and restoration of that live game's pets and windows are separate original paths.
 
-Three component regressions passed for standalone scene entry and exit, startup polling of mouse clicks and movement, and two-dimensional edge reflection. An end-to-end packaged run with an adopted pet is still pending.
+Three component regressions passed for standalone scene entry and exit, startup polling of mouse clicks and movement, and two-dimensional edge reflection. An end-to-end packaged run with an adopted pet is not automated in CI.
 
 ## Options: Cleanup
 
@@ -698,10 +700,42 @@ extra unheld Sponge/Towel copies directly in the room, keeping the Salon's
 own pair and nested/carried tools. It is disabled in the Adoption Center.
 See [Salon duplicate-tool Cleanup](../testing/salon-and-clothing.md#salon-duplicate-tool-cleanup).
 
+Two optional checkboxes appear on the Cleanup confirmation dialog
+([`browser-native-error-dialog.js`](../../../web/petz/browser-native-error-dialog.js),
+[`native-application-menu-command.js`](../../../web/petz/native-application-menu-command.js)
+and [`native-case-cleanup.js`](../../../web/petz/native-case-cleanup.js)),
+both unchecked by default:
+
+- **Keep Items Hung On Walls** (`cleanup.keepWalls`) leaves mounted wall
+  decorations in the room, including custom `.toy` items built on wall
+  templates: clocks, picture frames, bird feeders, wall-hung Xmas lights
+  (non-physical `+3669 == 0`, directly in the Area, unheld, and not attached
+  to an Xmas Tree via `+3c6c`) and outlet-mounted night lights (when the Area
+  defines no region table or has a non-empty wall-outlet region 13). Items in
+  the Playpen, where physics has no walls, and items lying on the floor or
+  held by the cursor are still cleaned up.
+- **Keep Items On Ledges** (`cleanup.keepLedges`) leaves unheld items resting
+  on a room ledge (`+367c` set to a room `Ledge`, such as the Family Room
+  fireplace mantle) and anything nested inside a kept ledge container (such as
+  flowers in a vase, items in a basket, a goldfish in its bowl or a sleeping
+  pet that is not carrying a toy). A Short Stool or Tall Stool standing on the
+  floor registers its own movable ledges (`+3c68`, `+3c6c`), so a floor stool
+  and anything resting on it are cleaned up unless the stool itself sits on a
+  room ledge. Direct Area items are evaluated before `ResetPet` detaches
+  pet-carried toys so a carried toy with a stale ledge pointer is still put
+  away.
+- **Saved choices.** Checkbox states are saved under
+  `petz-port.cleanup-options` only when the player confirms with OK (or presses
+  Enter while a checkbox is focused). Cancel, Escape and the close button
+  leave the saved choices unchanged, and clearing both boxes removes the key.
+  The key is included in player backups and cleared by Reset rooms and
+  settings.
+
 Both room sets show one Cleanup entry and use the same confirmation. With
 restored rooms, it first returns clothing and eligible loose toys to their
-respective closets, then runs the normal room cleanup. Clothing reaches its
-closet before the room pass removes unsaveable sprites.
+respective closets, then runs the normal room cleanup, applying the active
+wall and ledge exclusions across both closet passes and the Case pass.
+Clothing reaches its closet before the room pass removes unsaveable sprites.
 
 Options > Cleanup (command `0x4e2e`) puts the room's toys back into the Case.
 `native-case-cleanup.js` ports the `4046b0` arm and the three bodies it runs;
@@ -743,7 +777,7 @@ Options > Cleanup (command `0x4e2e`) puts the room's toys back into the Case.
    saveable (`+366a` 0), so `CleanUpPlaypen`'s unsaveable pass has already
    marked it for deletion, and ClotMatch skips sprites marked for deletion
    (`+68`) (see
-   [quirks](../original-game/quirks.md#cleanup-throws-garments-away-before-the-closet-sees-them)).
+   [quirks](../original-game/quirks-world-and-interface.md#cleanup-throws-garments-away-before-the-closet-sees-them)).
    Without the Salon packet `g_CClo` stays null, and a garment would stop the
    port explicitly at the null receiver, where the original would fault.
 4. **DestroyAllToys (`4e31a0`).** The Case Host's own toys (`4c0c90` on Case
@@ -852,8 +886,8 @@ that fails says why on the window's error line until a later one succeeds; the b
 not have, and reopening the window shows what it has.
 
 The window has four tabs, **Dogz**, **Catz**, **Pigz** and **Bunnyz**, with the
-same tab row as Cheat Options (one shared control,
-`classicTabs` in `web/shared/browser-classic-dialog-style.js`). Each tab has
+same `classicTabs` control as the Breed window when Pregnancy is available
+(see [the shared dialog controls](../../../web/shared/browser-classic-dialog-style.js)). Each tab has
 one scrolling list, **Goals**. "Goal" is the original program's own word for
 what a pet decides to do (its levels are Goal, then Plan, then State); the
 names shown are the program's class names made readable, with the `Goal`
@@ -883,8 +917,8 @@ the row's tooltip.
   goals and the two optional feeding rules), Pigz 87 and Bunnyz 75. The
   goal boxes, 84, 83, 87 and 75, are what `tests/petz/native-behavior-options.test.mjs`
   and `tests/petz/browser-behavior-panel.test.mjs` assert. Affinity Goals is
-  counted apart: 21 boxes on every tab (the tab's goal for two buddies and its
-  20 rules) under four headings. So is Extra Options, once below the tabs, with
+  counted apart: 22 boxes on every tab (the tab's goal for two buddies and its
+  21 rules) under four headings. So is Extra Options, once below the tabs, with
   three boxes. The Goals list is
   in three parts. First the goals a pet chooses (Dogz 67,
   Catz 67 and the two optional feeding rules, Pigz 70, Bunnyz 59): a goal is on a tab when its selection routine
@@ -1007,7 +1041,7 @@ Both apply at once like the goal boxes, and each line has its "?" with what the 
 
 **Affinity Goals** (port addition) is a group on every tab, right after Goals, in a scrolling list of its own. Its
 first line is the tab's goal for two buddies: **Play Chase With Buddy** on the Dogz tab, **Groom Buddy** on Catz,
-**Root Together** on Pigz and **Nap With Buddy** on Bunnyz, all ticked to begin with. Then come 20 rules under four
+**Root Together** on Pigz and **Nap With Buddy** on Bunnyz, all ticked to begin with. Then come 21 rules under four
 headings (Same-sex pairs, Different kinds, Parents, Relationships over time), all off to begin with. Every line is
 marked "(Reframed)". A rule
 between two kinds is one setting shown on both kinds' tabs. Different kinds lists the tab's three pairs of two kinds,
@@ -1024,26 +1058,20 @@ never goes past the game view. Its text is a column (flex layout) in which only 
 tab row, Extra Options, the error line and the OK, Cancel and Help row keep their height, with the gaps they had. Each list scrolls inside itself, with the "?" boxes of its lines in it, so opening a box in a list never makes the
 window taller, and the window's text has no scroll bar of its own at that height.
 
-- The Affinity Goals list grows to six lines (118 pixels) at most, and the Goals list takes the rest. At 690 pixels the
-  Goals list is about 250 pixels (13 lines) on every tab: a tab has only its two groups, and height beyond what they
-  need goes to the Goals list. A locked goal is one line with no second line under it, so a Goals list holds only
-  goal lines (the Catz list also the line of its switch), its two headings and the "?" boxes.
-- When the window is short of height (a "?" box of Extra Options opened, or a smaller room on a phone), both lists
-  give up height, down to four lines (76 pixels) each, before the text scrolls. At 690 pixels that leaves about 215
-  pixels of opened "?" boxes before the text scrolls (counted from the heights above, not measured in a browser). The
-  text then scrolls and the OK, Cancel and Help row stays at the window's bottom.
-- The size grip gives the Goals list the height a taller window adds (`data-window-grow`), as before, up to the bottom
-  of the window's area (about 26 pixels more at 690). It cannot make the window shorter than it opened.
-- The heights are written in the window's own lines (`calc(76lh / 13)`, after a pixel value for a browser without the
-  `lh` unit), so they follow the line height. A tab chosen by click or keyboard is laid out as a column again, since
-  `classicTabs` shows a tab as a block.
+- Goals and Affinity Goals have equal-height frames. The active tab uses one grid row per frame, each with the same
+  share of the available height. The Enable All and Disable All buttons sit inside Goals, so its scrolling list is
+  shorter. When only Goals is available it takes the whole space.
+- Dragging the size grip gives each frame half of the added height. Changing tabs by mouse or keyboard restores the
+  grid after `classicTabs` shows the selected tab.
+- Both lists keep room for at least four lines (76 pixels at the classic line height). When space runs out, the
+  window body scrolls and the OK, Cancel and Help row stays at the bottom.
 
 On a phone (`web/shared/browser-mobile-layout.js`) the window is as tall as the room the phone gives it, its text
 keeps the column, and the OK, Cancel and Help row stays at its bottom. The phone layout needs nothing of its own for this
 window. It sets the window's width, its largest height, a 16-pixel font on 22-pixel lines and touch-sized rows and
 buttons (44 pixels), and it flattens only the Hosts Options list, so both of these lists keep their own scrolling
 there and their scroll position is kept across a new layout. On 22-pixel lines a list's least height is about 129
-pixels and the Affinity Goals list's largest about 200. A phone row is 52 pixels with its margins, so that is about
+pixels. A phone row is 52 pixels with its margins, so that is about
 two and a half rows at least.
 
 A deployment hides or disables each switch by its key
@@ -1281,7 +1309,7 @@ in a browser, `https://reframed.petzonline.party` in the installed game, whose o
 **Reset** restores it. Both apply at once, as Rehome's do; a refused server changes nothing. The choices are kept per
 browser (`petz-port.reports-enabled`, `petz-port.reports-server`), and Reset rooms
 and settings clears them with Rehome's. Oddballz's window has the same section, with choices of its own, kept in its
-preferences ([Oddballz: reports and Online Options](../../oddballz/page-and-storage.md#reports-and-online-options)).
+preferences ([Oddballz: reports and Online Options](../../oddballz/page-and-dialogs.md#reports-and-online-options)).
 
 **Disable online** (port addition) is a check box at the left end of the row of Close, in both games' Online
 Options. It is ticked while every online switch of the window is off: Enable Rehome, Allow sending reports and, in the
@@ -1310,7 +1338,7 @@ Rehome's so that a browser page keeps sending to its own server unless the playe
 game, which has no report server, sends to the public site. Checks:
 [sending to another report server](../../testing/crash-and-bug-reports.md#sending-to-another-report-server).
 
-Desktop Petz and Oddballz also show the update server and **Check for updates automatically**, initially checked. Reset restores the packaged release endpoint. The desktop updater checks on launch even with **Skip The Intro** selected. **Help > Check for Updates** is available only on desktop. It checks the saved server once without changing the automatic setting. Each change of either writes both to the installed game's own server (`desktop/src/update_settings.rs`, which checks the server), one write at a time: a change made while one is under way waits, the newest taking the place of any that waits, and a window opened meanwhile reads them after the writes. A write the installed game refuses shows on the error line. Oddballz's window has no Rehome section: Oddballz has no rehoming.
+Desktop Petz and Oddballz also show the update server and **Check for updates automatically**, initially checked. Reset restores the packaged release endpoint. The desktop updater checks on launch even with **Skip The Intro** selected. **Help > Check for Updates** is available only on desktop. It checks the saved server once without changing the automatic setting. After an update downloads, the desktop host prompts with **Restart** or **Later**. Choosing **Later** keeps playing with a **Restart** button on the menu bar, and choosing **Restart** saves directly without the quit confirmation before installing and restarting. Each change of either writes both to the installed game's own server (`desktop/src/update_settings.rs`, which checks the server), one write at a time: a change made while one is under way waits, the newest taking the place of any that waits, and a window opened meanwhile reads them after the writes. A write the installed game refuses shows on the error line. Oddballz's window has no Rehome section: Oddballz has no rehoming.
 
 Hosts can hide or disable the menu or command using `menu.options`, `menu.options.online_options`, or `command.61210`. Petz player backups include the browser's Rehome and report preferences when settings are included. Desktop update preferences are stored by the installed application.
 

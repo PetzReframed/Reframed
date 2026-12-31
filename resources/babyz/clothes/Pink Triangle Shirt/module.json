@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Pink Triangle Shirt.clo",
+  "origin": "installation",
+  "size": 169197,
+  "sha256": "f28c9e7a178976e6732d176072c0ac81c1ee02f03c1f74f1b0c3fdddcc8fb58b",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 81920,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 114688,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 118784,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 79440
+    },
+    "sha256": {
+      "pe/headers.bin": "0a4fa401508a0ed8564f4c6fcfdc21e5604edb87a5b98aae4919777bb4e41f60",
+      "pe/.text.bin": "e491e017f429038e8ec7f0c83f0b1ffaa1ff5fa1c3f7c39948e05f4d866be477",
+      "pe/.rdata.bin": "329bf962cd7bde958d83fa80ab4e8769c0605971124bf2b30c3af74e63e83a08",
+      "pe/.data.bin": "769c023327315b6d18426423250a9a9f885b0a30dea7b07a6d7a624e0ebab2f2",
+      "pe/.reloc.bin": "9a565c9d0fd9177fcd451f6553acbab3a896eab7dc1caea8809be165947073ed",
+      "pe/debug.bin": "9ecc21c92717c27a0b409cb30b42d2e159730b4cc9be58aa4f065ec8634a0d4f"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Blue Bubbles TShirt/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Blue Bubbles TShirt/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_SHIRTTRIANGLEP", "language": 1033, "codepage": 0, "rva": 33728, "size": 924, "sha256": "82cee6ab55e5cf455192cb3541b673668b0b9217dd280b50c9e94373d30be06c", "kind": "lnz", "file": "lnz/CLOT_SHIRTTRIANGLEP.clz"},
+    {"type": "FLH", "name": "CLOT_SHIRTTRIANGLEP", "language": 1033, "codepage": 0, "rva": 34656, "size": 452, "sha256": "f28eb4f860d1da855bec1c3707fcaba89f94164ff3f83fc5a1ee5e9cd22217a8", "kind": "filmstrips", "file": "filmstrips/CLOT_SHIRTTRIANGLEP.flh", "note": {"label": "Pink Triangle Shirt"}},
+    {"type": "FLH", "name": "CLOT_SHIRTTRIANGLEP_AWAY", "language": 1033, "codepage": 0, "rva": 35112, "size": 52, "sha256": "365dc66433943e3eeaee0a28eeb73e92d1d09a23dcf9c43f0800b44cde2e48d3", "kind": "filmstrips", "file": "filmstrips/CLOT_SHIRTTRIANGLEP_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_SHIRTTRIANGLEP", "language": 1033, "codepage": 0, "rva": 35168, "size": 69224, "sha256": "95b7e4e089a79c36ecf1b37a9a27ceef3027b40371d4319e1e8846502c3a5b35", "kind": "filmstrips", "file": "filmstrips/CLOT_SHIRTTRIANGLEP.jxl", "note": {"frames": "filmstrips/CLOT_SHIRTTRIANGLEP.flh", "palette": "game", "label": "Pink Triangle Shirt"}, "picture": {"sha256": "c271ad272fd23ebb9b573ed3b328266ca7aeb5aca682ae99e25c465a1720ed63", "size": 72942, "width": 104, "height": 691, "bits": 8, "head": "424dee1c010000000000360400002800000068000000b30200000100080000000000b818010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "FLM", "name": "CLOT_SHIRTTRIANGLEP_AWAY", "language": 1033, "codepage": 0, "rva": 104392, "size": 7448, "sha256": "e910ce383f223d894d0a1d1a3061a8294ca99788e09642ff4589852cea5c0960", "kind": "filmstrips", "file": "filmstrips/CLOT_SHIRTTRIANGLEP_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_SHIRTTRIANGLEP_AWAY.flh", "palette": "game"}, "picture": {"sha256": "490f1fcfdf1e656970bf092304204e5da7cd73f52059c96d0f727c8a337459b7", "size": 8526, "width": 76, "height": 98, "bits": 8, "head": "424d4e2100000000000036040000280000004c000000620000000100080000000000181d000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SHIRTTRIANGLEP", "language": 1033, "codepage": 0, "rva": 111840, "size": 59, "sha256": "3c2329cb3f33c610607b25d30af68519693a27fbadf17ac475a720ee837cd7f5", "kind": "text", "file": "text/BEVENT_CLOT_SHIRTTRIANGLEP.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SHIRTTRIANGLEP", "language": 1033, "codepage": 0, "rva": 111904, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_SHIRTTRIANGLEP.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 111976, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 112056, "size": 146, "sha256": "afc2579360ce5208240bb4b62469b8d1ec9fcbaddb2ef209d46295942c2a6019", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33648, "size": 76, "sha256": "fd967f55b0a4feaaf751cded9bfd526919c98904d5d47c64a9dc81e99574d0e4", "kind": "load info", "file": "load info.json"}
+  ]
+}

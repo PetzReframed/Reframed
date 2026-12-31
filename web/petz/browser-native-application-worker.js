@@ -16,7 +16,7 @@ import {createBrowserRateOverlaySetting} from '../shared/browser-rate-overlay.js
 import {createBrowserGpuDrawingSetting,createBrowserVoiceFeedbackSetting,createBrowserBackupReminderSetting,createBrowserPigsBunniesSetting,createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting,createBrowserCatsEatMiceSetting,createBrowserCatsEatFishSetting,createBrowserGrowWhileAwaySetting,createBrowserNameTagsSetting,createBrowserWidescreenPlayroomsSetting,createBrowserSkipIntroSetting} from './browser-general-options-extension.js';
 import {createBrowserGameplaySettings} from './browser-general-options-extension.js';
 
-let bridge=null,application=null,snapshotTimer=0,frameRate=null,backupReminders=null;
+let bridge=null,application=null,snapshotTimer=0,frameRate=null,backupReminders=null,sharedControl=null;
 const closeRequests=new Map();let nextCloseRequest=1;
 const pictureRequests=new Map();let nextPictureRequest=1;
 const post=(message,transfer=[])=>self.postMessage(message,transfer);
@@ -37,6 +37,12 @@ function recovered(error,where){post({k:'recovered',e:failure(error),w:String(wh
 function publishSnapshot(){
  if(!application)return;
  const value=application.snapshot();
+ if(typeof sharedControl!=='undefined'&&sharedControl){
+  const init=value.state==='initialized'&&typeof value.tick==='number';
+  Atomics.store(sharedControl,8,init?value.tick|0:0);
+  Atomics.store(sharedControl,9,init&&value.redToyCar===true?1:0);
+  Atomics.store(sharedControl,7,init?1:0);
+ }
  // Healthy runtime diagnostics contain plain data. postMessage copies them to the page.
  const healthy=value.state==='initialized'&&value.loop?.fault===null&&value.loop.faulted===false&&value.messages?.faulted===false;
  post({k:'snapshot',v:healthy?value:JSON.parse(JSON.stringify(value))});
@@ -62,7 +68,8 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  if(uiConfiguration?.desktopResources===true){globalThis.__REFRAMED_DESKTOP_RESOURCES__=true;globalThis.__REFRAMED_DESKTOP__=true;}
  if(pictureSlots!==undefined)limitBrowserPictureCodecSlots(pictureSlots);
  bridge=connectBrowserWorkerPage({buffer,roots,post,packFrameTransfers:true});
- const {container,optionStorage,audioContext,viewport}=bridge;
+ sharedControl=typeof SharedArrayBuffer==='function'&&buffer instanceof SharedArrayBuffer&&buffer.byteLength>=64?new Int32Array(buffer,0,16):null;
+ const {container,audioContext,viewport}=bridge,optionStorage=bridge.optionStorage;
  // General Options' Presentation FPS changes the frame rate here; the page persists it and presents with it.
  frameRate=createBrowserFrameRateSetting({defaultFps:fps});frameRate.subscribe(value=>post({k:'frameRate',v:value}));
  // General Options' FPS / TPS overlay switch (port setting): the page persists it and shows the overlay.
@@ -95,17 +102,25 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  const photoFormat=createBrowserPhotoFormatSettings({storage:{getItem:key=>photoStored?.[key]??photoPreference,setItem:(key,value)=>post({k:'photoFormat',v:value,key})}}); // the Toyz and Transparent boxes by their keys (photoStored), else the format
  const language=createBrowserLanguageSettings({storage:{getItem:()=>locale,setItem:(_key,value)=>post({k:'language',v:value})}});
  const petAutosave=createBrowserPetAutosaveSettings();if(autosavePreferences)petAutosave.update(autosavePreferences);petAutosave.subscribe(value=>post({k:'petAutosave',v:value}));
+ let tickStateLive=false,lastSnapshotAt=0;
  application=await withNativeApplicationAssets({delivery:uiConfiguration?.assetDelivery,onProgress:progress=>post({k:'progress',v:progress}),onStatus:status=>post({k:'assetStatus',v:{state:status.state,room:status.room,percent:status.percent}}),onRecoveredError:recovered},async loading=>{
- const [{createBrowserNativeApplication},{payload,assets},petStorage,playsceneStorage,photoStorage,uploadStorage]=await Promise.all([importNativeApplication(),loading,openBrowserNativePetStorage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()),import('../shared/browser-native-photo-storage.js').then(m=>m.openBrowserNativePhotoStorage()),import('./browser-native-upload-storage.js').then(m=>m.openBrowserNativeUploadStorage())]);
+ const [{createBrowserNativeApplication},{payload,assets},petStorage,playsceneStorage,photoStorage,uploadStorage]=await Promise.all([
+  importNativeApplication(),loading,openBrowserNativePetStorage(),
+   import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()),
+   import('../shared/browser-native-photo-storage.js').then(m=>m.openBrowserNativePhotoStorage()),
+   import('./browser-native-upload-storage.js').then(m=>m.openBrowserNativeUploadStorage())]);
  post({k:'progress',v:{stage:'prepare'}});
  const drawWorker=typeof Worker==='function'&&typeof SharedArrayBuffer==='function'&&globalThis.navigator?.hardwareConcurrency>=4
   ?spawnBallzDrawWorker:null;
- return createBrowserNativeApplication({drawWorker,saveData,language,photoFormat,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,payloadOwned:true,assets,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,gpuDrawing,voiceFeedback,backupReminders,pigsBunnies,neglectOffline,neglectPutAway,skipIntro,widescreenPlayrooms,gameplay,rehome,catsEatMice,catsEatFish,growWhileAway,nameTags,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation,poseWorker:poseLink}),
+ return createBrowserNativeApplication({drawWorker,saveData,language,photoFormat,petLimit:bridge.petLimit,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,payloadOwned:true,assets,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,gpuDrawing,voiceFeedback,backupReminders,pigsBunnies,neglectOffline,neglectPutAway,skipIntro,widescreenPlayrooms,gameplay,rehome,catsEatMice,catsEatFish,growWhileAway,nameTags,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation,poseWorker:poseLink,gpuDrawing}),
   foregroundWindowIndex:bridge.foregroundWindowIndex,
+  onTickState:(init,tick,car)=>{tickStateLive=true;if(sharedControl){Atomics.store(sharedControl,8,tick|0);Atomics.store(sharedControl,9,car|0);Atomics.store(sharedControl,7,init|0);}},
   viewport:mode=>mode===undefined?viewport():viewport(mode),
   onFailure:reportRuntimeFailure,
+  onProgress:progress=>post({k:'progress',v:progress}),
   onRecoveredError:recovered,
   onCloseRequest:request=>{const id=nextCloseRequest++;closeRequests.set(id,request);post({k:'closeRequest',i:id});},
+  onSceneLoad:load=>{publishSnapshot();post({k:'sceneLoad',v:load});},
   // File > Import From > Petz 5... (port): the page owns the file picker.
   onImportRequest:()=>post({k:'importPet'}),
   onPlayerFilesRequest:kind=>post({k:'playerFiles',v:kind}),
@@ -119,7 +134,6 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
   onRehomeRequest:kind=>post({k:'rehome',v:kind}),
   onVaseSendRequest:value=>post({k:'vaseSend',v:value}),
   onRehomeConfirm:()=>new Promise((resolve,reject)=>{const id=nextPictureRequest++;pictureRequests.set(id,{resolve,reject});post({k:'rehomeConfirm',i:id});}),
-  onSceneLoad:load=>post({k:'sceneLoad',v:load}),
   // WinHelpA (Help > Help...): the page owns the help viewer window.
   onHelpRequest:request=>post({k:'help',v:request})});
  });
@@ -127,7 +141,9 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  self.nativeApplicationRuntime=application;
  // General Options runs in the game worker. Send speed changes to the page presenter for its in-between frames.
  application.gameSpeed.subscribe(value=>post({k:'gameSpeed',v:value}));
- snapshotTimer=setInterval(publishSnapshot,50);
+ // Live tick and Red Toy Car state cross through atomic shared words when onTickState runs;
+ // full crash/diagnostic snapshots refresh once a second then, or every 50 ms otherwise.
+ snapshotTimer=setInterval(()=>{const now=Date.now();if(!tickStateLive||!sharedControl||now-lastSnapshotAt>=1000){lastSnapshotAt=now;publishSnapshot();}},50);
 }
 
 let workerRehomeSetting;
@@ -142,6 +158,13 @@ const commands={
  setBackupReminders:value=>backupReminders.set(value===true),
  initialize:()=>application.initialize(),
  start:()=>application.start(),
+ startupIntro:()=>application.startupIntro(),
+ assetTrialOpen:value=>application.assetTrial.open(value),
+ assetTrialClose:()=>application.assetTrial.close(),
+ assetTrialRun:value=>application.assetTrial.run(value),
+ assetTrialStop:()=>application.assetTrial.stop(),
+ assetTrialPaused:value=>application.assetTrial.setPaused(value),
+ assetTrialCapture:()=>application.assetTrial.capture(),
  stop:()=>application.stop(),
  savePets:()=>application.savePets(),
  saveOnLeave:hidden=>application.saveOnLeave(hidden),
@@ -213,17 +236,23 @@ const commands={
  voiceWords:value=>application.voiceOptions.words(value),
  voiceSnapshot:()=>application.voiceOptions.snapshot(),
  debug:(name,...args)=>{if(!['status','pause','resume','step','diagnosticsText','setGeometry'].includes(name))throw Error('Unknown debug operation.');return application.debugOptions[name](...args);},
- close:async id=>{const request=id===null?null:closeRequests.get(id);try{return await application.close(request);}finally{closeRequests.delete(id);}},
+ close:async(id,skipConfirmation=false)=>{const request=id===null?null:closeRequests.get(id);try{return await application.close(request,skipConfirmation===true?{skipConfirmation:true}:null);}finally{closeRequests.delete(id);}},
  failCloseRequest:(id,error)=>{const request=closeRequests.get(id);closeRequests.delete(id);const failure=Object.assign(Error(error.m),{name:error.n});if(request)request.commands.fail(failure);else application.fail(failure);},
 };
 
+// Only registered commands may enter the game. Map lookup also rejects keys
+// that would be coerced to a method name by a property lookup.
+const handlers=new Map(Object.entries(commands));
 self.onmessage=async({data})=>{
+ if(!data||typeof data!=='object')return;
  if(data.k==='posePort'){poseLink.attach(data.port);return;}
  if(data.k==='pictureResult'||data.k==='openFileResult'||data.k==='rehomeConfirmResult'){const pending=pictureRequests.get(data.i);if(!pending)return;pictureRequests.delete(data.i);if(data.e)pending.reject(Object.assign(Error(data.e.m),{name:data.e.n}));else pending.resolve(data.v);return;}
  if(data.w!==undefined){bridge.dispatch(data);return;}
  if(data.k!=='command')return;
  try{
-  const value=await commands[data.name](...data.args);bridge?.flush();publishSnapshot();
+  const run=handlers.get(data.name);
+  if(!run||!Array.isArray(data.args))throw Error('Invalid application command.');
+  const value=await run(...data.args);bridge?.flush();publishSnapshot();
   if((data.name==='localFilesPlayscene'||data.name==='localFilesPets')&&data.args[0]==='read'&&value?.ok===true&&value.bytes instanceof Uint8Array){
    // Both file readers return a private fileBytes() snapshot. If a provider
    // returns a window or shared storage, give the page only that byte range.
@@ -248,6 +277,10 @@ self.onmessage=async({data})=>{
     resources:value.resources.map(({type,name,bytes})=>({type,name,bytes:bytes.map(own)}))};
    for(const bytes of [answer.module,...answer.resources.flatMap(row=>row.bytes)])if(bytes)buffers.add(bytes.buffer);
    post({k:'result',i:data.i,v:answer},[...buffers]);
+  }else if(data.name==='assetTrialCapture'&&value?.rgba instanceof Uint8ClampedArray){
+   const {rgba,...rest}=value,buffer=rgba.buffer;
+   const pixels=buffer instanceof ArrayBuffer&&!buffer.resizable&&rgba.byteOffset===0&&rgba.byteLength===buffer.byteLength?rgba:new Uint8ClampedArray(rgba);
+   post({k:'result',i:data.i,v:{...JSON.parse(JSON.stringify(rest)),rgba:pixels}},[pixels.buffer]);
   }else post({k:'result',i:data.i,v:value===undefined?null:JSON.parse(JSON.stringify(value))});
  }
  catch(error){bridge?.flush();publishSnapshot();post({k:'result',i:data.i,e:failure(error)});}

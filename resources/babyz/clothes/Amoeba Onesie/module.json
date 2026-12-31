@@ -1,0 +1,70 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Amoeba Onesie.clo",
+  "origin": "installation",
+  "size": 177335,
+  "sha256": "94f42c5d33c56446ac9b5bbe95ae4ba9758e8e805439d05b3f3f576b4495a653",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 90112,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 122880,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 126976,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 87552
+    },
+    "sha256": {
+      "pe/headers.bin": "0dc7d5495881e1df0227622044ff72b14461f5d73285ccc2d4e34e89c55bad64",
+      "pe/.text.bin": "e0d61acefb7d29c63983ee80ead92911209cb8d27b0b5d9bc5199c15989c9248",
+      "pe/.rdata.bin": "6fab66444f1d43fd09d3724befd90c1b48105c9db58e9958ac38a9abb1b3dad0",
+      "pe/.data.bin": "4e8d31b6e3d4ebed510f77189ab00bcf80dcbbbfa5666f02d748ed7cabb81721",
+      "pe/.reloc.bin": "8372278bdc59223a106f1ba9e4028a0b0a8f2577e750b764d876299bab73a6ba",
+      "pe/debug.bin": "0c4c562ddd74135a684717ea7612308ba0dd87a5cb031276509857c04e4ab2d7"
+    }
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_ONESIEAMEOBA", "language": 1033, "codepage": 0, "rva": 33712, "size": 1060, "sha256": "f71dd8dc1a77f70e535bd5b7fde825183fff600ebbe5aa6a8a4278e31b00dded", "kind": "lnz", "file": "lnz/CLOT_ONESIEAMEOBA.clz"},
+    {"type": "FLH", "name": "CLOT_ONESIEAMEOBA", "language": 1033, "codepage": 0, "rva": 34776, "size": 452, "sha256": "388ae20434bcbeaab5a0eb67dcca1859032e2472a6ccffbc27f072cc89cf0a27", "kind": "filmstrips", "file": "filmstrips/CLOT_ONESIEAMEOBA.flh", "note": {"label": "Amoeba Onesie"}},
+    {"type": "FLH", "name": "CLOT_ONESIEAMEOBA_AWAY", "language": 1033, "codepage": 0, "rva": 35232, "size": 52, "sha256": "a3d7488eb4ddcfe6c9702a49697d5da1dc0c56b5911f9d2c48304b7257e31776", "kind": "filmstrips", "file": "filmstrips/CLOT_ONESIEAMEOBA_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_ONESIEAMEOBA", "language": 1033, "codepage": 0, "rva": 35288, "size": 77764, "sha256": "e713afebbe9acb3779b9aa94829ca2d4a6dba2f114da0a79e8c06aaf2039b06e", "kind": "filmstrips", "file": "filmstrips/CLOT_ONESIEAMEOBA.jxl", "note": {"frames": "filmstrips/CLOT_ONESIEAMEOBA.flh", "palette": "game", "label": "Amoeba Onesie"}, "picture": {"sha256": "45c813750c078c90f001cff163cb9322d79b391a5f434ea96bf7fe87bb34d5ca", "size": 84670, "width": 108, "height": 774, "bits": 8, "head": "424dbe4a01000000000036040000280000006c0000000603000001000800000000008846010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "FLM", "name": "CLOT_ONESIEAMEOBA_AWAY", "language": 1033, "codepage": 0, "rva": 113056, "size": 6936, "sha256": "672446b7a19acdc941f3f20496ebd3954852fce0f60f09dfb10105286d01d292", "kind": "filmstrips", "file": "filmstrips/CLOT_ONESIEAMEOBA_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_ONESIEAMEOBA_AWAY.flh", "palette": "game"}, "picture": {"sha256": "cb5cc51d5e61132990f5da6e6c4a0e3cc5294c9d87f95a573ed931bf8bb1bd5a", "size": 8014, "width": 68, "height": 102, "bits": 8, "head": "424d4e1f000000000000360400002800000044000000660000000100080000000000181b000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_ONESIEAMEOBA", "language": 1033, "codepage": 0, "rva": 119992, "size": 52, "sha256": "0c640aacb63609e93527d32ba700a6921eddf0e1fbedf1f6b7cd2ae18a0fa6c1", "kind": "text", "file": "text/BEVENT_CLOT_ONESIEAMEOBA.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_ONESIEAMEOBA", "language": 1033, "codepage": 0, "rva": 120048, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_ONESIEAMEOBA.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 120120, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 120200, "size": 118, "sha256": "5bd24f095471b67cd7e600cc944ed6d3db98e518379ceee09d4b7dc56301db1f", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33632, "size": 76, "sha256": "a506ecee5e3c85f22a71da2f9b46c4feca2cbad7303c1a17c00e03c19ecfc9cf", "kind": "load info", "file": "load info.json"}
+  ]
+}

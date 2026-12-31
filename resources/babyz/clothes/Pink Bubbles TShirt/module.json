@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Pink Bubbles TShirt.clo",
+  "origin": "installation",
+  "size": 136429,
+  "sha256": "64c9bdb40fb40eac354b116b95847d909231446c1fe40e7c3236e6b242e89924",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 49152,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 81920,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 86016,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 48208
+    },
+    "sha256": {
+      "pe/headers.bin": "9ec8fa2d1bb4736d4cadb6173c38922e84a1736d72d0bd8d37a69e1b377e8f84",
+      "pe/.text.bin": "e491e017f429038e8ec7f0c83f0b1ffaa1ff5fa1c3f7c39948e05f4d866be477",
+      "pe/.rdata.bin": "b873040c156b9417a90cccfa843d2da66447a3fa671a495bcbb7a08ccebb4514",
+      "pe/.data.bin": "6e89493327a58721c8e3fe8f6444b561528b44b21fa1d08fd790b8a27b1ccd20",
+      "pe/.reloc.bin": "9a565c9d0fd9177fcd451f6553acbab3a896eab7dc1caea8809be165947073ed",
+      "pe/debug.bin": "489ccf02a09ba3f2a9d4ed2785ddb68def34a1d9fcf4e81cd01cc6ad9adc1c42"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Blue Bubbles TShirt/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Blue Bubbles TShirt/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_TSHIRTBUBBLESP", "language": 1033, "codepage": 0, "rva": 33728, "size": 764, "sha256": "7c376a2095156c011821d357d7448f0425fafd50acb9714de57e63cdfd1c5371", "kind": "lnz", "file": "lnz/CLOT_TSHIRTBUBBLESP.clz"},
+    {"type": "FLH", "name": "CLOT_TSHIRTBUBBLESP", "language": 1033, "codepage": 0, "rva": 34496, "size": 452, "sha256": "e7ab6dc1c2dbf246b75c819d40b91b863aaf3ac762e260e3f18ee0cbac6af237", "kind": "filmstrips", "file": "filmstrips/CLOT_TSHIRTBUBBLESP.flh", "note": {"label": "Pink Bubbles TShirt"}},
+    {"type": "FLH", "name": "CLOT_TSHIRTBUBBLESP_AWAY", "language": 1033, "codepage": 0, "rva": 34952, "size": 52, "sha256": "1e13ab17c9fe9abab45dbe6e402ca382bcb9b6055a718f650c32ca51e6d8cd27", "kind": "filmstrips", "file": "filmstrips/CLOT_TSHIRTBUBBLESP_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_TSHIRTBUBBLESP", "language": 1033, "codepage": 0, "rva": 35008, "size": 38376, "sha256": "0767c170236d8dbfff9d8a7903841948049d6e43cc820c8ed84e97f2ed4ba0fd", "kind": "filmstrips", "file": "filmstrips/CLOT_TSHIRTBUBBLESP.jxl", "note": {"frames": "filmstrips/CLOT_TSHIRTBUBBLESP.flh", "palette": "game", "label": "Pink Bubbles TShirt"}, "picture": {"sha256": "c6378d5927552f92e68624218de46f13d80637d1c902067338b784427fefaf96", "size": 39454, "width": 104, "height": 369, "bits": 8, "head": "424d1e9a000000000000360400002800000068000000710100000100080000000000e895000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "FLM", "name": "CLOT_TSHIRTBUBBLESP_AWAY", "language": 1033, "codepage": 0, "rva": 73384, "size": 7220, "sha256": "43f5f6bdb304dac5ec2767abc7a4797c9347fba85c6a3be4ee8202a992924c6f", "kind": "filmstrips", "file": "filmstrips/CLOT_TSHIRTBUBBLESP_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_TSHIRTBUBBLESP_AWAY.flh", "palette": "game"}, "picture": {"sha256": "d0048b970deb7277988b313c65fd19bd17a1d290f11a10fdf7910e82d748e3e4", "size": 8298, "width": 76, "height": 95, "bits": 8, "head": "424d6a2000000000000036040000280000004c0000005f0000000100080000000000341c000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_TSHIRTBUBBLESP", "language": 1033, "codepage": 0, "rva": 80608, "size": 59, "sha256": "3fca375ffd27d852be07db552e44f4d5fe76a47b484932105273759052fdd880", "kind": "text", "file": "text/BEVENT_CLOT_TSHIRTBUBBLESP.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_TSHIRTBUBBLESP", "language": 1033, "codepage": 0, "rva": 80672, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_TSHIRTBUBBLESP.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 80744, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 80824, "size": 146, "sha256": "b5552cb4437bea975a9e4815b2a5b31a44a4da0fa340ddd886cb55d62ecdfe09", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33648, "size": 76, "sha256": "2ca32640d7ef5b0c6f96f9b76f68901571469f3aebfe43a9f453e93c726db931", "kind": "load info", "file": "load info.json"}
+  ]
+}

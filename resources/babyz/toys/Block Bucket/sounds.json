@@ -1,0 +1,8 @@
+{
+ "BLB_DROPBOX01": {"file": "sounds/BLB_DROPBOX01.wav", "label": "BLB_DROPBOX01", "format": "IMA ADPCM, 22050 Hz, mono, 0.526 s"},
+ "BLB_DROPBOX02": {"file": "sounds/BLB_DROPBOX02.wav", "label": "BLB_DROPBOX02", "format": "IMA ADPCM, 22050 Hz, mono, 0.359 s"},
+ "BLB_DROPBOX03": {"file": "sounds/BLB_DROPBOX03.wav", "label": "BLB_DROPBOX03", "format": "IMA ADPCM, 22050 Hz, mono, 0.366 s"},
+ "BLB_DROPBOX04": {"file": "sounds/BLB_DROPBOX04.wav", "label": "BLB_DROPBOX04", "format": "IMA ADPCM, 22050 Hz, mono, 0.325 s"},
+ "BLB_PICKBOX01": {"file": "sounds/BLB_PICKBOX01.wav", "label": "BLB_PICKBOX01", "format": "IMA ADPCM, 22050 Hz, mono, 0.472 s"},
+ "BLB_PICKBOX02": {"file": "sounds/BLB_PICKBOX02.wav", "label": "BLB_PICKBOX02", "format": "IMA ADPCM, 22050 Hz, mono, 0.585 s"}
+}

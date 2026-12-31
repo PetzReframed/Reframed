@@ -1,5 +1,7 @@
 # Desktop File Manager could reject custom textures
 
+[Documentation](../../../README.md) | [Interface](../../README.md) | [Bugs](../../README.md#bugs)
+
 [File Manager](../../local-files.md) accepts BMP files as both palettes
 and textures. The desktop game had a folder for palettes but no entry
 for textures. A restore that included a texture could fail even when

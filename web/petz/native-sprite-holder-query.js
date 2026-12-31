@@ -24,7 +24,7 @@ export function createNativeSpriteHolderQuery(world){
  const pet=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address),toy=t=>nativeStarterToyKind(t)||nativeAdoptionBallKind(t),known=t=>pet(t)||toy(t)||([0x5b5510,0x5b7648,0x5bbe20,0x5b64c8].includes(t?.address)||isNativeUtilitySpriteSubclass(t));
  function child(actor,table,slot,...args){if(world.invokeNativeGoalCandidateOwnerVirtual!==undefined)return call('invokeNativeGoalCandidateOwnerVirtual',actor,table,slot,...args);if(slot===0x21c&&(isNativeCaseTable(table)||isNativeLairTable(table)||table===NATIVE_MOUSE_SPRITE_TABLES.root||(nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table))||isNativeEnchantedBoxTable(table)))return actor.execution.field3c38;/*AlpoSprite::GetGrabbing 420960, exe export 4426*/if(slot===0x21c&&(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);if(known(table)){if(slot===0x26c||slot===0x270)return createNativeGoalTargetTypes(world).invoke(actor,table,slot,...args);if(slot===0x21c)return actor.execution.field3c38;if(slot===0x100)return actor.execution.field32fc;}if(world.invokeUnknownNativeSpriteHolderVirtual===undefined)throw Error(`Native holder query requires invokeUnknownNativeSpriteHolderVirtual (slot0x${slot.toString(16)}, ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)}).`);return call('invokeUnknownNativeSpriteHolderVirtual',actor,table,slot,...args);}
  const cursor=()=>('global66a338'in world?world.global66a338:call('getNativeCursorSprite4ba5a0'));
- function find(target){
+ function find(target,firstOnly=false){
   const heap=nativeRuntimeMemoryFor(target),bytes=call('getNativeSpriteHolderQueryStackBytes',28);if(!heap||!(bytes instanceof Uint8Array)||bytes.length!==28)throw Error('Native holder query requires shared target and28-byte scratch.');
   const raw=heap.registerStackStorage(bytes),views=createNativeHeapRecordViews(heap,raw);for(const n of[0,12,16,20])views.pointers.add(n);const vector=views.record(0,12),frames=createNativeWorldFrameOutput(world);let allocated=false,predicate=null;
   const finish=result=>{heap.releaseStackStorage(raw);return result;};
@@ -35,8 +35,9 @@ export function createNativeSpriteHolderQuery(world){
    vector.field0=storage;heap.bytes(storage).fill(0);allocated=true;
    let heldByCursor=target===cursor();if(!heldByCursor){const holder=child(target,target.execution.field0,0x21c);heldByCursor=holder===cursor();}
    if(heldByCursor){const result=cursor();freeVector();return finish(result);}
-   predicate=frames.constructPredicate(views.record(12,16),0);predicate.field0=NATIVE_PET_SCENE_PREDICATE;createNativeSceneCandidateQuery(world).query(world.global66a820,vector,predicate,0);
+   predicate=frames.constructPredicate(views.record(12,16),0);predicate.field0=NATIVE_PET_SCENE_PREDICATE;createNativeSceneCandidateQuery(world).query(world.global66a820,vector,predicate,0,null,firstOnly);
    const retired=predicate;predicate=null;frames.destroyPredicate(retired);
+   if(firstOnly){freeVector();return finish(null);}
    for(let index=0;index<vector.field4;index++){const actor=heap.readPointer(vector.field0,Math.imul(index,4));if(child(actor,actor.execution.field0,0x100)===target){const result=heap.readPointer(vector.field0,Math.imul(index,4));freeVector();return finish(result);}}
    freeVector();return finish(null);
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(predicate)frames.destroyPredicate(predicate);if(allocated)freeVector();heap.releaseStackStorage(raw);}throw error;}

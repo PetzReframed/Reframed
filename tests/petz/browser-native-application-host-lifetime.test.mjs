@@ -32,6 +32,22 @@ function fixture({createError=null,workerError=null,bridgeError=null,disposeErro
  return{factory,options,frameRate,messages,reported,get receive(){return receive;},get worker(){return worker;},get poseStops(){return poseStops;},get bridgeDisposals(){return bridgeDisposals;},get prevented(){return prevented;},get subscriptions(){return subscriptions;}};
 }
 
+test('the worker accepts only named commands with an argument list and still handles the next request',async()=>{
+ const source=readFileSync(new URL('../../web/petz/browser-native-application-worker.js',import.meta.url),'utf8');
+ const handler=source.slice(source.indexOf('const commands='),source.indexOf("self.addEventListener('error'"));
+ const replies=[],calls=[],application={saveOnLeave:hidden=>{calls.push(hidden);return true;}};
+ const receive=new Function('application','post','const create=()=>{},bridge=null,self={},publishSnapshot=()=>{},failure=e=>({m:e.message});'+handler+';return self.onmessage;')(application,reply=>replies.push(reply));
+ let i=0;
+ for(const [name,args] of [['constructor',[]],['toString',[]],['missing',[]],[['saveOnLeave'],[true]],['saveOnLeave','yes']]){
+  await receive({data:{k:'command',name,args,i:++i}});
+  assert.deepEqual(replies.pop(),{k:'result',i,e:{m:'Invalid application command.'}});
+ }
+ assert.deepEqual(calls,[]);
+ await receive({data:{k:'command',name:'saveOnLeave',args:[false],i:++i}});
+ assert.deepEqual(replies,[{k:'result',i,v:true}]);
+ assert.deepEqual(calls,[false]);
+});
+
 for(const [method,command] of [['pets','localFilesPets'],['playscene','localFilesPlayscene']])
 test('Local Files worker transfers only the downloaded '+method+' bytes and preserves the mounted file',async()=>{
  const f=fixture({heldCommand:command}),app=await f.factory(f.options);

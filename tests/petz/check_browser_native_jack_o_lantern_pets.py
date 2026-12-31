@@ -4,7 +4,7 @@ Reproduces a game stop: with pets in the room, the Jack's reaction +2ec
 reached through the toy router (a gentle drop's PlayFoleySound +2a8 event 1)
 failed on the first pet candidate's +10. This check imports the built test
 male cat and female dog (made for the run, fresh browser storage),
-admits both from the Case, unlocks the toys through Cheat Options, takes the
+admits both from the Case, unlocks the toys through Toy Case, takes the
 Jack O'Lantern out of the Case and drops it gently beside the pets again and
 again, with the page mouse only. Nothing native is injected. It passes when
 the Jack's own reaction cooldown stamp (+3c68) has advanced at least
@@ -20,7 +20,7 @@ from server.petz.import_assets import load_project_assets, ASSET_ROOT
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native
 from tests.petz.check_browser_native_scene_soak import Session, PAIRS, centre, build_session_pets, built_pets_folder
-from tests.petz.check_browser_native_options import menu,unlock_supported_toys
+from tests.petz.check_browser_native_options import open_toy_case,unlock_supported_toys
 from tests.petz.check_browser_native_garden import CASE_ROW
 from tests.petz.check_browser_native_flower_seeds import NAV
 
@@ -37,7 +37,7 @@ def run(browser, origin, runtime, reactions, minutes, log):
     try:
         assert session.runtime == runtime
         session.admit_all(2); session.rest(); session.wait(40)
-        menu(page, '^Cheat Options'); panel = page.locator('[data-browser-options="cheat"]'); panel.wait_for(state='visible')
+        panel = open_toy_case(page)
         busy = "()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
         session.poll(busy); unlock_supported_toys(panel); session.poll(busy)
         assert panel.locator('[role=alert]').inner_text() == ''; panel.get_by_role('button', name='Close window', exact=True).click()

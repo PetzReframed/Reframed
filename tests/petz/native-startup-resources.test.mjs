@@ -241,12 +241,17 @@ test('cat and dog packets preserve breed-specific entries, absent textures and c
         assert.equal(grey,null);
         if(!retail){
           const invalid={...payload,restored:[{name:'COTTONGREY',type:'BMP'}]};
-          await assert.rejects(create(invalid,{breedId:invalid.breedId}),/unpinned restored resources/);
+          // A Bunny descendant can inherit the restoration, but this row lacks the required digest and size.
+          await assert.rejects(create(invalid,{breedId:invalid.breedId}),/unpinned restored resource\.$/);
         }
       }
       for (const module of provider.modules.slice(1)) assert.equal(provider.hostServices.findResource(module,'COTTONGREY','BMP'),null);
     }
-    if (dispatch.evidence.name==='Alley Cat.cat') assert.equal(payload.restored,undefined);
+    if (dispatch.evidence.name==='Alley Cat.cat') {
+      assert.equal(payload.restored,undefined);
+      const invalid={...payload,restored:[{name:'COTTONGREY',type:'BMP'}]};
+      await assert.rejects(create(invalid,{breedId:invalid.breedId}),/unpinned restored resources\.$/);
+    }
     for (const type of ['BHD','SCP']) assert.ok(provider.hostServices.findResource(provider.modules[1],payload.species.toUpperCase(),type));
     const sound=payload.modules[0].resources.find(r=>r.type==='TXT'&&r.name.endsWith('SND'));
     assert.ok(sound);

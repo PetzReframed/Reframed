@@ -3,7 +3,7 @@
 [Documentation](../../README.md) | [Pets](README.md)
 
 Options > Behavior Options > Affinity Goals is a port addition about how two pets get on. It adds a goal for two buddies
-of each kind (dogs play chase, cats groom each other, pigs root side by side, bunnies nap together), and twenty-eight
+of each kind (dogs play chase, cats groom each other, pigs root side by side, bunnies nap together), and twenty-nine
 rules that lift what the original game always enforces about courtship,
 the Mate scene, litters and the relationship two pets draw when they first meet, one of which gives a litter of two
 kinds the looks of both parents. This page describes the original
@@ -80,7 +80,7 @@ The group is a fieldset, **Affinity Goals**, on every tab of
 [Behavior Options](../interface/options-windows.md#behavior-options): right after Goals, in a scrolling list of its
 own. The tab's goal comes first: Play Chase With Buddy on Dogz, Groom Buddy on Catz, Root Together on Pigz and Nap
 With Buddy on Bunnyz. Then come the rules under four headings: Same-sex pairs, Different kinds, Parents, and
-Relationships over time. Each tab has 20 rule lines. Different kinds lists the tab's three pairs of two kinds, each as
+Relationships over time. Each tab has 21 rule lines. Different kinds lists the tab's three pairs of two kinds, each as
 its courtship, mating and litter lines where it has them, and then Mixed looks, one line for every pair:
 
 | Tab | Different kinds |
@@ -104,8 +104,8 @@ its courtship, mating and litter lines where it has them, and then Mixed looks, 
   tick and is not in effect.
 - The group has no Enable all and Disable all of its own, and the Goals pair leaves it alone. It has no deployment
   keys.
-- Its list grows to six lines at most and the Goals list takes the rest of the window's room, so the window keeps its
-  height on every tab ([its height](../interface/options-windows.md#behavior-options)).
+- [Goals and Affinity Goals](../interface/options-windows.md#behavior-options) share the available height equally
+  and scroll independently on every tab.
 - Every line has its "?" ([web/content/ui-en.json](../../../web/content/ui-en.json), the `behavior.affinity.` texts):
   what the line does, in the words of its tab ("two male dogs", "puppies"), what it needs, the tab it shares and, for
   a line about pigs or bunnies, that those animals are in the game only while their Local Files box is ticked. Mixed
@@ -223,6 +223,7 @@ A rule about one pet (raising young, pregnant, the two relationship rules) is in
 | Dogz with Catz, Dogz with Pigz, Dogz with Bunnyz, Catz with Pigz, Catz with Bunnyz, Pigz with Bunnyz litter | the pair may conceive, a litter of the carrier's kind | PetSprite::Mate `57f1b0` |
 | Mixed looks | such a litter keeps the other parent's values and look, and a look kept in a genome shows | PetSprite::Mate `57f1b0`, DoLnzMate's finish in `4c7a30` |
 | Courtship while raising young, Courtship while pregnant | each pet's part of Pet+594 in the step | Pet+59c `52a630` |
+| Multi-father litters | a pregnant female with fewer than four unborn may mate with another male and add his young to her litter | GoalMate::Filter `543020`, PetSprite::Mate `57f1b0`, child factory `57eb70` |
 | Enemies can become friends, Friends can fall out | the base type after a goal with a partner | the goals' completions |
 | Courtship does not fade | the decay | Pet+59c `52a630` |
 
@@ -238,8 +239,9 @@ A male that carries a litter, or keeps one in a child slot, goes through the lif
 the Nursery, the restoring of his young and their independence. This holds whatever the litter rule says now, so
 unticking it never strands a litter. No male is in that state otherwise. He also gets a pregnant pet's start-up
 weight change ([native-pet-bootstrap.js](../../../web/petz/native-pet-bootstrap.js)), the Petz Profile shows his
-"Pregnant:" row ([native-petz-profile.js](../../../web/petz/native-petz-profile.js)) and the pregnancy cheats work for
-him ([browser-cheat-pets.js](../../../web/petz/browser-cheat-pets.js)). The slow walk, nursing, mothering, carrying the
+"Pregnant:" row ([native-petz-profile.js](../../../web/petz/native-petz-profile.js)) and the
+[Pregnancy tab](../interface/tools-menu.md#pregnancy) can manage his litter
+([browser-cheat-pets.js](../../../web/petz/browser-cheat-pets.js)). The slow walk, nursing, mothering, carrying the
 young, the Nursery's rules and the save format test the pregnancy or the child, not the sex. Whether his nursing and
 mothering look right was not checked. **The original game, given the file of such a male, never delivers his
 pregnancy and never brings out his litter**, because `4d1270` returns for him. The data stays in the file.
@@ -260,9 +262,21 @@ gates of courtship kept, lifting it would only matter for a pet of exactly 30, a
 group has no such rule.
 
 **Parents.** Pet+594 is rebuilt from its parts: each pet's pregnancy and each pet's dependent child. A part is
-dropped only when that pet's kind has the rule for it. The decay's stage 1 for such a family is unchanged. The Mate
-Filter's own refusals stay, and so does the descriptor's `+19` byte: a pet with young chooses only the flirting goals
-the original lets a mother choose. There is never a second litter.
+dropped only when that pet's kind has the rule for it. The decay's stage 1 for such a family is unchanged. A pet with
+young still chooses only the flirting goals the original lets a mother choose (the descriptor's `+19` byte) and never
+conceives while raising young. With Courtship while pregnant alone, GoalMate's Filter refuses a pairing with an
+expectant pet. With **Multi-father litters** (`multiFatherLitter`, which needs Courtship while pregnant on the
+mother's tab) in effect too, a pregnant female whose litter has 1 to 3 unborn young (`+5bb8c` below 4) and is not yet
+entering delivery may mate with a male who is not already a father of that pregnancy and carries no litter or young of
+his own. PetSprite::Mate `57f1b0` draws 1 to `4 - +5bb8c` additional young, keeps her original conception time
+(`+5bb98`) and slot 0's genome (`+5bb90`) and ancestry (`+5bb94`), generates each new slot's LnZ look from the new
+pair's genome, and records that slot's serialized genome and ancestry as `;` comment lines at the end of its adult LnZ
+stream ([native-unborn-sire.js](../../../web/petz/native-unborn-sire.js)). Original Petz 5 round-trips the LnZ text
+unchanged across `4d8150` checksum verification and skips `;` lines in `433450`. At delivery, the child factory
+`57eb70` ([native-pet-child-factory.js](../../../web/petz/native-pet-child-factory.js)) reconstructs each added slot's
+own genome, breed and ancestry and strips the comment lines from the newborn's copied LnZ. Loaded in the original
+Petz 5 before birth, every unborn young keeps its mixed look while using the first father's genome and ancestry. Once
+born, each dependent young has its own full `PetzInfo` in both games.
 
 **Relationships over time.** When a pet's goal with a partner has done what it is for, that pet's own base type for
 the partner (`+16` of its row) may move one step, on one draw of the game's random stream: up after a goal of friends,

@@ -1,0 +1,2 @@
+Sounds root path=Art\Sprites\Toyz\Train_X1\Sounds
+bang.wav

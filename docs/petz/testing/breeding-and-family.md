@@ -123,7 +123,7 @@ The litter rules of Behavior Options > Affinity Goals ([Affinity Goals](../pets/
   [Affinity rules between two pets](pets-together.md#affinity-rules-between-two-pets).
 
 Not established: any run of these; a birth, nursing or independence of a male's litter in play, and how they look;
-the Petz Profile's "Pregnant:" row and the pregnancy cheats for a carrying male, which no test covers; the original
+the Petz Profile's "Pregnant:" row and the Pregnancy tab for a carrying male, which no test covers; the original
 game's handling of such a file beyond reading `4d1270` (it returns for a male, so the litter is never delivered).
 
 ## Litters of two kinds
@@ -826,8 +826,8 @@ establishes. No run result is recorded for them yet; a result belongs here with 
 Component tests without the game's assets:
 
 - `tests/petz/browser-breed-options.test.mjs`. The litters of one press (1, 4, 5, 8 and 10 kids are 1; 4; 4 and 1;
-  4 and 4; 4, 4 and 2), each sex choice with the even split and its odd kid, and the mother rule. The window's
-  service: a request is copied and runs at the exclusive boundary, a refusal comes back as a code with its values,
+  4 and 4; 4, 4 and 2), even shares across multiple fathers (`browserBreedFatherShares`), each sex choice with the even split and its odd kid, and the mother rule. The window's
+  service: a request (for one pair or for one female with `fatherIds`) is copied and runs at the exclusive boundary, a refusal comes back as a code with its values,
   a busy game and a game that is not running are reported, and a malformed request never reaches the tool. Family
   trees built by the port's ancestry constructor and `AdoptMother` / `AdoptFather` are trimmed to the parents and
   one generation above them, to the parents only and to none: the dropped records are freed, the kept ones are not,
@@ -850,7 +850,10 @@ Component tests without the game's assets:
   carries, the litter's genome tagged allele by allele, and without the pair's rule or with the pig switched off Mate
   refuses.
 - `tests/petz/browser-breed-panel.test.mjs`. The window: the two lists, the second with every other pet (the first
-  one's kind first, then cats, dogs, pigs and bunnies) and the tool's refused pairs greyed but choosable, the line
+  one's kind first, then cats, dogs, pigs and bunnies) and the tool's refused pairs greyed but choosable, the
+  **Multiple male parents** checkbox switching to female-only first parent selection and a **Male parents** checkbox
+  list (auto-bumping kid count to the number of checked fathers, greying blocked fathers with their Behavior Options
+  guidance, remembering multi-father selections across reloads, and reporting each kid's father), the line
   under the lists for such a pair (the boxes to tick, by label and tab, in each of the three sentences, or that the
   two can't have kids together) with Breed off, a new snapshot ungreying them, a put-away pet marked in them and
   chosen as either parent, the mother line (for two kinds the kids' kind, hers, and with Mixed looks in effect looks from both parents), each option off until its box is ticked, the exact request for every combination, Breed disabled for a value outside its range, every
@@ -938,9 +941,10 @@ Seven browser checks used the Cheat Options window's Love and Make pregnant butt
 pregnancy (`check_browser_case_search_shade`, `check_browser_cheat_options`, `check_browser_native_hart`,
 `check_browser_native_newborn_petting`, `check_browser_native_pet_portrait`, `check_browser_native_pigs_bunnies`,
 `check_browser_native_selected_litter`). They now ask the cheat service for the same actions
-(`pair_cheat` in `tests/petz/native_application_context.py`), with the window open where it was open before, and
-press Refresh so the window shows the result. Where a check asserted that the window's Make pregnant button was
-disabled for a pregnant mother, it now asserts that the service refuses the action.
+(`pair_cheat` in `tests/petz/native_application_context.py`). The checks that manage an existing litter open
+[Tools > Breed... > Pregnancy](../interface/tools-menu.md#pregnancy) and select the expectant pet.
+Where a check asserted that Make pregnant was disabled for an expectant pet, it now checks that the service
+refuses the action.
 
 Not covered: a kid taken out of a Case with more than two slots by the player's own click (the check's kids come
 out through the tool, which sends the Case the same command), pigs and bunnies as parents, a put-away parent in a

@@ -49,7 +49,7 @@ def rates(text):
 
 
 def goto_rows(page, poll, tick):
-    press(page, poll, tick, 'global66aacc', 0x3c90)
+    press(page, poll, tick, 'global66ab54', 0x3ca4)
     poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
     rows = page.evaluate(POPUP)
     page.mouse.move(2, 2); page.wait_for_timeout(200); page.keyboard.press('Escape')
@@ -80,7 +80,7 @@ def run(browser, origin, hidden_origin, runtime):
         page.get_by_role('menubar').get_by_role('menuitem', name='Options', exact=True).click()
         page.locator('[role=menubar] [role=menu]').wait_for(state='visible')
         out['optionsRows'] = page.evaluate(OPTIONS_ROWS); page.keyboard.press('Escape')
-        assert out['optionsRows'] == ['General Options...', 'Hosts Options...', 'Sound Options...', 'Voice Commands Options...', 'Behavior Options...', 'Mutation Options...', 'Hex Options...', 'Keybind Options...', 'Online Options...', '-', 'Cheat Options...', 'Debug Options...', '-', 'Cleanup'], out['optionsRows']
+        assert out['optionsRows'] == ['General Options...', 'Hosts Options...', 'Sound Options...', 'Voice Commands Options...', 'Behavior Options...', 'Mutation Options...', 'Hex Options...', 'Keybind Options...', 'Online Options...', '-', 'Debug Options...', '-', 'Cleanup'], out['optionsRows']
         assert page.locator('[data-ui-control="menu.options.frame_rate"],[data-port-command="frame-rate"]').count() == 0
 
         # Debug Options no longer holds the FPS select.

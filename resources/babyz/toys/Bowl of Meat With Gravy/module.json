@@ -1,0 +1,85 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Bowl of Meat With Gravy.toy",
+  "origin": "installation",
+  "size": 588281,
+  "sha256": "33728c4a45abf7b8596216b8944b32e8f6dbac4f05ce547615f84cc5a191458c",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 36864,
+        "size": 495616,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 532480,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 536576,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 36864,
+      "size": 492064
+    },
+    "sha256": {
+      "pe/headers.bin": "ae3b3d60a16bb10c2524a04a97a43aae3ec8e54a2f12a302e897b0a134284b1d",
+      "pe/.text.bin": "3e2c9be849a4ef14506315a94aaf44c9db4666440024b6162cf675d2523fca18",
+      "pe/.rdata.bin": "8628875d78d0e6ca85c1ff677a4f9fe67d3e4274f2b175de8250f05d526ae19f",
+      "pe/.data.bin": "f25ec4ec976c4b4c08276338929f8ef754b111dcd40c9176593907b2e5365653",
+      "pe/.reloc.bin": "d04d963b1a94407f9c35e62d22e3461bc6559baf17994f38b60c18d6d7f85f4c",
+      "pe/debug.bin": "e7f3d20e0517f3d03535d405d31f84f3eeff8600e3b77b31ca9642d17ddc656a"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "FOODBOWL_X2", "language": 1033, "codepage": 0, "rva": 38960, "size": 5132, "sha256": "638ee82bf7e7b7007c71729be18eb353f285a19be147dcb94fcb5ecdb9359dd6", "kind": "filmstrips", "file": "filmstrips/FOODBOWL_X2.flh", "note": {"label": "Bowl of Meat With Gravy"}},
+    {"type": "FLH", "name": "FOODBOWL_X2_AWAY", "language": 1033, "codepage": 0, "rva": 44096, "size": 172, "sha256": "8f2b44fc7a9de785820cb0b352623ed9d8d7991206e4acb13251c537f4370c49", "kind": "filmstrips", "file": "filmstrips/FOODBOWL_X2_AWAY.flh"},
+    {"type": "FLM", "name": "FOODBOWL_X2", "language": 1033, "codepage": 0, "rva": 44272, "size": 346724, "sha256": "df091243a52a2246009c6e4f3dba16b7b17bec10c333ffefb1483c4dbfa3929d", "kind": "filmstrips", "file": "filmstrips/FOODBOWL_X2.jxl", "note": {"frames": "filmstrips/FOODBOWL_X2.flh", "palette": "game", "label": "Bowl of Meat With Gravy"}, "picture": {"sha256": "b61897eec529a7f1ce37c2396e51c85e98ce940f053362fb4e5600000460c639", "size": 349538, "width": 76, "height": 4585, "bits": 8, "head": "424d625505000000000036040000280000004c000000e911000001000800000000002c51050000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "FLM", "name": "FOODBOWL_X2_AWAY", "language": 1033, "codepage": 0, "rva": 391000, "size": 3388, "sha256": "b57301792a15807470bfa0c0a146d4c537d69a994d73ac6fa303dbf91a036d5d", "kind": "filmstrips", "file": "filmstrips/FOODBOWL_X2_AWAY.jxl", "note": {"frames": "filmstrips/FOODBOWL_X2_AWAY.flh", "palette": "game"}, "picture": {"sha256": "612e86e8aab1fef9e82c3c82793a2091dee5244409ebfdfa6232b04aa1cbb14b", "size": 4554, "width": 44, "height": 79, "bits": 8, "head": "424dca1100000000000036040000280000002c0000004f0000000100080000000000940d000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "TXT", "name": "BEVENT_FOODBOWL_X2", "language": 1033, "codepage": 0, "rva": 394392, "size": 113, "sha256": "2f3c24c764b1570643613fb3c677b09b977ec5d3d6ff1e73ff5c22310f687a4d", "kind": "text", "file": "text/BEVENT_FOODBOWL_X2.txt"},
+    {"type": "TXT", "name": "SOUNDS_FOODBOWL_X2", "language": 1033, "codepage": 0, "rva": 394512, "size": 348, "sha256": "b7cbcd3fa89e48b30a0590f594258c97ff55ad03fabe5e3bf55df73ce0ed9eb7", "kind": "text", "file": "text/SOUNDS_FOODBOWL_X2.txt"},
+    {"type": "TXT", "name": "VOICEREC_FOODBOWL_X2", "language": 1033, "codepage": 0, "rva": 394864, "size": 989, "sha256": "159fba8ca14728853a61b1124eba3afa99512c73db20bc650a35296638a4743e", "kind": "text", "file": "text/VOICEREC_FOODBOWL_X2.txt"},
+    {"type": "WAV", "name": "FBX2_SQUISH1", "language": 1033, "codepage": 0, "rva": 395856, "size": 12086, "sha256": "860a3278329433bfcbaa1c132dd9435172d2f78d0fd6e4f896a003e347db3922", "kind": "sounds", "file": "sounds/FBX2_SQUISH1.flac", "note": {"label": "fbx2_squish1", "shipped": {"riffSize": 12077}, "wavSha256": "bb0e60018187f4078539ca8478db0fd9c3f459f6c913807f555992794f4ae5fb"}, "sound": {"sha256": "bb0e60018187f4078539ca8478db0fd9c3f459f6c913807f555992794f4ae5fb", "size": 12086, "head": "524946462e2f000057415645666d7420100000000100010022560000225600000100080064617461092f0000", "tail": "00"}},
+    {"type": "WAV", "name": "FBX2_SQUISH2", "language": 1033, "codepage": 0, "rva": 407944, "size": 8032, "sha256": "7e6769f33e88aacde9dbe745d03e9dec5ab6151088994fc81c10e7944f2e9b6b", "kind": "sounds", "file": "sounds/FBX2_SQUISH2.flac", "note": {"label": "fbx2_squish2", "shipped": {"riffSize": 8023}, "wavSha256": "e4d2926da6423186f47c8c9c93289f4c5a272505bdcdfe4995a620e337d34a2d"}, "sound": {"sha256": "e4d2926da6423186f47c8c9c93289f4c5a272505bdcdfe4995a620e337d34a2d", "size": 8032, "head": "52494646581f000057415645666d7420100000000100010022560000225600000100080064617461331f0000", "tail": "00"}},
+    {"type": "WAV", "name": "FBX2_SQUISH3", "language": 1033, "codepage": 0, "rva": 415976, "size": 4492, "sha256": "754d9fb42fed3d71e22d5c15ed275be259ddf06cf1a69db750c90ec35e0e1aa3", "kind": "sounds", "file": "sounds/FBX2_SQUISH3.flac", "note": {"label": "fbx2_squish3"}, "sound": {"sha256": "754d9fb42fed3d71e22d5c15ed275be259ddf06cf1a69db750c90ec35e0e1aa3", "size": 4492, "head": "524946468411000057415645666d74201000000001000100112b0000112b0000010008006461746160110000"}},
+    {"type": "WAV", "name": "FOODBOWL2DROP1", "language": 1033, "codepage": 0, "rva": 420472, "size": 7896, "sha256": "cd5efad3a4dd7f5c847f8ba8db47498ea0cfe25bdfd5c0af7e56e2b5cdcf13d6", "kind": "sounds", "file": "sounds/FOODBOWL2DROP1.flac", "note": {"label": "foodbowl2drop1"}, "sound": {"sha256": "cd5efad3a4dd7f5c847f8ba8db47498ea0cfe25bdfd5c0af7e56e2b5cdcf13d6", "size": 7896, "head": "52494646d01e000057415645666d742010000000010001002256000044ac00000200100064617461ac1e0000"}},
+    {"type": "WAV", "name": "FOODBOWL2DROP2", "language": 1033, "codepage": 0, "rva": 428368, "size": 4764, "sha256": "97ac6e586f55fd8f3502f36f649c2484b84822c6f76846bfb34b4b7daeb85c1a", "kind": "sounds", "file": "sounds/FOODBOWL2DROP2.flac", "note": {"label": "foodbowl2drop2"}, "sound": {"sha256": "97ac6e586f55fd8f3502f36f649c2484b84822c6f76846bfb34b4b7daeb85c1a", "size": 4764, "head": "524946469412000057415645666d742010000000010001002256000044ac0000020010006461746170120000"}},
+    {"type": "WAV", "name": "FOODBOWL2DROP3", "language": 1033, "codepage": 0, "rva": 433136, "size": 14136, "sha256": "d7bbcf07f3154047668c89da69a475ba384d660a31758e55665e5f092e566774", "kind": "sounds", "file": "sounds/FOODBOWL2DROP3.flac", "note": {"label": "foodbowl2drop3"}, "sound": {"sha256": "d7bbcf07f3154047668c89da69a475ba384d660a31758e55665e5f092e566774", "size": 14136, "head": "524946463037000057415645666d742010000000010001002256000044ac000002001000646174610c370000"}},
+    {"type": "WAV", "name": "FOODBOWL2DROP4", "language": 1033, "codepage": 0, "rva": 447272, "size": 10356, "sha256": "ca2b738c0bdb4650dcf3d6a134b109ec030454f903bbeb4556be1188362e9e9a", "kind": "sounds", "file": "sounds/FOODBOWL2DROP4.flac", "note": {"label": "foodbowl2drop4"}, "sound": {"sha256": "ca2b738c0bdb4650dcf3d6a134b109ec030454f903bbeb4556be1188362e9e9a", "size": 10356, "head": "524946466c28000057415645666d742010000000010001002256000044ac0000020010006461746148280000"}},
+    {"type": "WAV", "name": "FOODBOWL2DROP5", "language": 1033, "codepage": 0, "rva": 457632, "size": 11916, "sha256": "df796de83328ba33ec265dcf36524afb4c89321bd1f31941bea5f39dfaef67b2", "kind": "sounds", "file": "sounds/FOODBOWL2DROP5.flac", "note": {"label": "foodbowl2drop5"}, "sound": {"sha256": "df796de83328ba33ec265dcf36524afb4c89321bd1f31941bea5f39dfaef67b2", "size": 11916, "head": "52494646842e000057415645666d742010000000010001002256000044ac00000200100064617461602e0000"}},
+    {"type": "WAV", "name": "FOODBOWL2DROP6", "language": 1033, "codepage": 0, "rva": 469552, "size": 12714, "sha256": "bd485d01ed7ea83dbd8f79e3f901aeca5f6d9f5f91f8d2720eee71478dd763d1", "kind": "sounds", "file": "sounds/FOODBOWL2DROP6.flac", "note": {"label": "foodbowl2drop6"}, "sound": {"sha256": "bd485d01ed7ea83dbd8f79e3f901aeca5f6d9f5f91f8d2720eee71478dd763d1", "size": 12714, "head": "52494646a231000057415645666d742010000000010001002256000044ac000002001000646174617e310000"}},
+    {"type": "WAV", "name": "FOODBOWL2DROP7", "language": 1033, "codepage": 0, "rva": 482272, "size": 4970, "sha256": "bbeb28c8f4c5c8474ffa5f558fdbb779f8b8283be8404d528edc6bcf62130ab1", "kind": "sounds", "file": "sounds/FOODBOWL2DROP7.flac", "note": {"label": "foodbowl2drop7"}, "sound": {"sha256": "bbeb28c8f4c5c8474ffa5f558fdbb779f8b8283be8404d528edc6bcf62130ab1", "size": 4970, "head": "524946466213000057415645666d742010000000010001002256000044ac000002001000646174613e130000"}},
+    {"type": "WAV", "name": "FOODBOWL2DROP8", "language": 1033, "codepage": 0, "rva": 487248, "size": 10804, "sha256": "595f20bbc34885d1c38198081a16017003ea6b0313d8fb4476134014dc257c07", "kind": "sounds", "file": "sounds/FOODBOWL2DROP8.flac", "note": {"label": "foodbowl2drop8"}, "sound": {"sha256": "595f20bbc34885d1c38198081a16017003ea6b0313d8fb4476134014dc257c07", "size": 10804, "head": "524946462c2a000057415645666d742010000000010001002256000044ac00000200100064617461082a0000"}},
+    {"type": "WAV", "name": "FOODBOWL2PICK1", "language": 1033, "codepage": 0, "rva": 498056, "size": 8602, "sha256": "756e40acbe8907f7ec427c8ad631b8011e9d46b3493c80ebb6ee0d997a3f8553", "kind": "sounds", "file": "sounds/FOODBOWL2PICK1.flac", "note": {"label": "foodbowl2pick1"}, "sound": {"sha256": "756e40acbe8907f7ec427c8ad631b8011e9d46b3493c80ebb6ee0d997a3f8553", "size": 8602, "head": "524946469221000057415645666d742010000000010001002256000044ac000002001000646174616e210000"}},
+    {"type": "WAV", "name": "FOODBOWL2PICK2", "language": 1033, "codepage": 0, "rva": 506664, "size": 7618, "sha256": "39053c42767d4150b5294e2652456f4bb2b57faeda7795071d3b47044b005308", "kind": "sounds", "file": "sounds/FOODBOWL2PICK2.flac", "note": {"label": "foodbowl2pick2"}, "sound": {"sha256": "39053c42767d4150b5294e2652456f4bb2b57faeda7795071d3b47044b005308", "size": 7618, "head": "52494646ba1d000057415645666d742010000000010001002256000044ac00000200100064617461961d0000"}},
+    {"type": "WAV", "name": "FOODBOWL2PICK3", "language": 1033, "codepage": 0, "rva": 514288, "size": 5130, "sha256": "b638cc7c27e3ef0d4a0943989e1cd3f3e74582b4c92e6c96f2b1c83a433ad9a3", "kind": "sounds", "file": "sounds/FOODBOWL2PICK3.flac", "note": {"label": "foodbowl2pick3"}, "sound": {"sha256": "b638cc7c27e3ef0d4a0943989e1cd3f3e74582b4c92e6c96f2b1c83a433ad9a3", "size": 5130, "head": "524946460214000057415645666d742010000000010001002256000044ac00000200100064617461de130000"}},
+    {"type": "WAV", "name": "FOODBOWL2PICK4", "language": 1033, "codepage": 0, "rva": 519424, "size": 9268, "sha256": "811de5ed5fd79962bb0591ae4fed1acdf0e3d932e50200e68e88465cff4ba324", "kind": "sounds", "file": "sounds/FOODBOWL2PICK4.flac", "note": {"label": "foodbowl2pick4"}, "sound": {"sha256": "811de5ed5fd79962bb0591ae4fed1acdf0e3d932e50200e68e88465cff4ba324", "size": 9268, "head": "524946462c24000057415645666d742010000000010001002256000044ac0000020010006461746108240000"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 528696, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 528776, "size": 146, "sha256": "24b302444a924b249e8b28ce7becfbbcd7d031887c47aa3521b8e89907c0fdaa", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 38880, "size": 76, "sha256": "bba668f2f85f0c8f6d999df274040369c4b7bc2bbcea8d5f8fe2c31945be2549", "kind": "load info", "file": "load info.json"}
+  ]
+}

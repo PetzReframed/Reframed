@@ -9,10 +9,10 @@ import {addPage, BOOK_PAGES, BOOK_WINDOW, bookKey, bookName, bookNames, bookText
   nextPage, pageLine, pagePhoto, pageState, photoPlace, previousPage, readBook, setCaption}
   from "../../web/babyz/book-plan.mjs";
 import {readBabySaveParts} from "../../web/babyz/save-copy.mjs";
-import {babyzEntries, keepBaby, resetBabyzStorage} from "../../web/babyz/storage.mjs";
+import {ADOPTION_PREFIX, babyzEntries, keepBaby, resetBabyzStorage} from "../../web/babyz/storage.mjs";
 import {createBackupArchiveWriter} from "../../web/shared/browser-file-backup.js";
 import {unzipSync} from "../../web/vendor/fflate.js";
-import {authoredBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
+import {authoredBaby, BABY_NAMES, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
 
 const encoder = new TextEncoder();
 // Gallery photos as the store lists them: a key and the SHA-256 of the file.
@@ -58,6 +58,31 @@ test("a book is kept under its baby's name and read back exactly, and a damaged 
   assert.throws(() => loadBook(storage, name), {message: "This Baby Book cannot be read."});
   assert.throws(() => bookKey(""), {message: "A Baby Book is named after a baby."});
 });
+
+test("a missing filename follows its page through a caption edit, move and house ZIP until a photo is chosen",
+  async () => {
+    const {storage, name} = await household();
+    const page = {caption: "Outside", photo: null, missing: "Garden.BMP"};
+    const edited = setCaption([page, ...pagesOf(1)], 0, "A summer day");
+    const moved = movePage(edited.pages, 0, 2);
+    keepBook(storage, name, moved.pages);
+    assert.equal(JSON.parse(storage.getItem(bookKey(name))).version, 2);
+    const {file} = await exportBabyzBackup({storage}), restored = memoryStorage();
+    await restoreBabyzBackup({file, storage: restored});
+    const pages = loadBook(restored, name);
+    assert.deepEqual(pages, [...pagesOf(1), {...page, caption: "A summer day"}]);
+    const photo = chosen(await galleryPhoto(4));
+    const fixed = changePhoto(pages, 1, photo);
+    assert.deepEqual(JSON.parse(bookText(fixed.pages)), {version: 1,
+      pages: [...pagesOf(1), {caption: "A summer day", photo}]});
+    assert.equal(JSON.parse(bookText(deletePage(pages, 1).pages)).version, 1);
+    for (const missing of [null, 4, "", ".bmp", "../Garden.bmp", "BabyPix\\Garden.bmp", "folder:Garden.bmp",
+      "a".repeat(252) + ".bmp", "bad\tfile.bmp", "a\u202eb.bmp", "Garden.baby"]) {
+      assert.throws(() => readBook(JSON.stringify({version: 2, pages: [{...page, missing}]})), /cannot be read/);
+    }
+    assert.throws(() => readBook(JSON.stringify({version: 1, pages: [page]})), /cannot be read/);
+    assert.throws(() => bookText([{...page, photo}]), /cannot be read/);
+  });
 
 test("Choose Baby Book lists the babies and the other kept books, once each, in alphabetical order", async () => {
   const {storage, name} = await household();
@@ -195,8 +220,8 @@ test("Back Up carries the books with the rooms as version 2, and Restore and the
     await restoreBabyzBackup({file: made.file, storage: target});
     assert.deepEqual(babyzEntries(target), babyzEntries(storage));
     assert.deepEqual(loadBook(target, name), [{photo, caption: "Naptime"}]);
-    // A version 1 backup of the rooms alone, made before the books, replaces the books with its rooms; one of the
-    // babies alone leaves them.
+    // A version 1 backup of the rooms alone keeps the native baby and its book. Other books go with the rooms.
+    keepBook(target, "a book of no baby", pagesOf(1));
     const writer = createBackupArchiveWriter();
     const rooms = encoder.encode(JSON.stringify({format: "babyz-browser-settings", version: 1,
       entries: [["babyz:Nursery:window:NURSERY_L_WIND", "0"]]}));
@@ -204,11 +229,54 @@ test("Back Up carries the books with the rooms as version 2, and Restore and the
       settings: {id: await sha256(rooms), size: rooms.length, keys: 1}}))});
     writer.add("Babyz/Settings/storage.json", {bytes: rooms});
     await restoreBabyzBackup({file: new File(writer.finish(), "old.zip"), storage: target});
-    assert.deepEqual(loadBook(target, name), []);
+    assert.deepEqual(loadBook(target, name), [{photo, caption: "Naptime"}]);
+    assert.equal(target.getItem(bookKey("a book of no baby")), null);
     // The reset removes the books with every other Babyz name.
     await resetBabyzStorage(storage);
     assert.equal(storage.getItem(bookKey(name)), null);
   });
+
+async function addAdoption(storage, role, name = BABY_NAMES[role]) {
+  const id = await sha256(authoredBaby({role}));
+  const care = {energy: 45, fullness: 68, fatness: 50, sickness: 0, medicine: 0, illness: 0, chickenPox: 0,
+                savedTime: 123, lastMealTime: 100};
+  storage.setItem(ADOPTION_PREFIX + id, JSON.stringify({version: 1, name, room: "Kitchen", care, house: true}));
+}
+
+test("an older ZIP replaces the included baby's book but keeps a later adoption's pages and photo references", async () => {
+  const storage = memoryStorage();
+  await addAdoption(storage, "kept");
+  keepBook(storage, BABY_NAMES.kept, pagesOf(1));
+  const {file} = await exportBabyzBackup({storage});
+  keepBook(storage, BABY_NAMES.kept, pagesOf(3));
+  await addAdoption(storage, "other");
+  const name = BABY_NAMES.other.toUpperCase(), pages = [{photo: own(await galleryPhoto(1)), caption: "A first step"}];
+  keepBook(storage, name, pages);
+  await restoreBabyzBackup({file, storage});
+  assert.deepEqual(loadBook(storage, BABY_NAMES.kept), pagesOf(1));
+  assert.equal(storage.getItem(bookKey(name)), bookText(pages));
+});
+
+test("a retained Baby Book refuses conflicting pages, duplicate spellings or ambiguous owners before any write", async () => {
+  const name = BABY_NAMES.other, upper = name.toUpperCase();
+  for (const conflict of ["pages", "incoming spelling", "local spelling", "incoming baby", "local baby"]) {
+    const source = memoryStorage([["babyz:Nursery:window:NURSERY_L_WIND", "0"]]), storage = memoryStorage();
+    await addAdoption(storage, "other");
+    keepBook(storage, name, pagesOf(1));
+    if (conflict === "pages") keepBook(source, name, pagesOf(2));
+    if (conflict === "incoming spelling") keepBook(source, upper, pagesOf(2));
+    if (conflict === "local spelling") storage.setItem(bookKey(upper), bookText(pagesOf(2)));
+    if (conflict === "incoming baby") await addAdoption(source, "kept", upper);
+    if (conflict === "local baby") {
+      const save = authoredBaby({role: "other"});
+      keepBaby(storage, await sha256(save), {room: "Nursery", save});
+    }
+    const before = babyzEntries(storage), {file} = await exportBabyzBackup({storage: source});
+    storage.setItem = storage.removeItem = () => assert.fail("A conflicting restore changed storage");
+    await assert.rejects(restoreBabyzBackup({file, storage}), /Baby Book/, conflict);
+    assert.deepEqual(babyzEntries(storage), before, conflict);
+  }
+});
 
 test("Back Up carries two full books of the longest captions, and refuses books larger than Restore takes", async () => {
   const {storage} = await household();

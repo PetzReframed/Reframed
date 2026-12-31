@@ -6,8 +6,8 @@ through Pick A Pet, Adopt Now, the naming dialog and the pledge (adopt() names o
 declines a walk-in stray in the other slot, so the breeds are the ones picked):
 - player A (desktop) adopts two pets (Adopt Now puts the first away); the Petz Profile of the first is
   opened once for its picture and its Petz Info lines. A presses the rehoming button (left end of the Go To
-  row; Go To narrowed beside it): the chooser "Rehome or Adopt a Pet" asks what to do, with two choices and
-  Cancel, the first choice focused; Escape cancels it and Enter on the first choice opens Rehome a Pet. The
+  row) to open Petz Looking for a Home directly. Escape closes it. Even if the list request fails,
+  Enter on Rehome one of my Petz opens the return dialog. The
   first pet is offered, the second greyed as out. The side panel starts with its hint; the first pet's row
   shows its name, the profile's own lines (breed, gender, adopted, age, spayed, pregnant) and the picture the
   profile showed (pixel for pixel); the row of the pet that is out shows that pet too, with the reason, a
@@ -20,15 +20,15 @@ declines a walk-in stray in the other slot, so the breeds are the ones picked):
   and focusing out of the game and clicking back in raises no folder-change warning (flags 0);
 - players B and C lock the Door (its lock picture) first, and it stays locked throughout;
 - player B (desktop): Pick A Pet's breed menu has no "Petz Looking for a Home" row any more. B opens the
-  list through the button and the chooser: the pet's row shows the same picture A saw, the same lines and
+  list through the button. The pet's row shows the same picture A saw, the same lines and
   how long it has been waiting, in a dialog that keeps its rectangle. B meets it: it comes out of the Door
   as an adoption pet with its own name (a live candidate in a slot) and leaves the server list (claimed);
-  while it visits, B's chooser shows the adopt choice disabled with the reason and focuses the other;
-  player C (phone, 390x844 touch) then sees the chooser inside the screen with 44-pixel choices, and an
-  empty list. B carries it by the scruff to the Door and
+  while it visits, B sees why another pet cannot visit and can still return a pet.
+  Player C (phone, 390x844 touch) sees an empty list with 44-pixel buttons and opens the
+  return dialog by touch. B carries the visitor by the scruff to the Door and
   lets go: it goes in and is listed again;
 - C opens the list at 390x844 and 844x390: the dialog is inside the screen and the list, the picture and
-  Meet This Pet can all be reached, with 44-pixel rows and buttons. With the server's preview of the pet
+  both Meet This Pet and Rehome one of my Petz can be reached, with 44-pixel rows and buttons. With the server's preview of the pet
   given a damaged picture, the panel shows the empty frame and still the pet's lines, and the pet can still
   be met (its stored file is what the validator accepted);
 - C chooses it: on Adopt Now its naming dialog shows its name and the visit clock waits while the
@@ -38,7 +38,7 @@ declines a walk-in stray in the other slot, so the breeds are the ones picked):
   B adopts it with Adopt Now and changes its suggested name. Its roster entry and stored file keep
   the chosen name after a reload, its sex matches the offered file, it is gone from the server, no
   folder-change warning follows a refocus, and C's list is empty;
-- with rehoming off (a second server), the button opens Rehome a Pet at once (no chooser), a player with a
+- with rehoming off (a second server), the button opens Rehome a Pet at once, a player with a
   pet sees no check box, Pick A Pet has no "Petz Looking for a Home" row, /api/rehoming/pets answers 404 and
   the runtime configuration has no rehoming block.
 Screenshots (desktop and phone) go to local/rehoming/. --runtime main|worker (default worker)."""
@@ -49,6 +49,7 @@ from server.petz.import_assets import load_project_assets
 from server.petz.pet_file import read_pet
 from server.petz.rehoming import RehomingConfig
 from server.shared.server import handler_for, PetzHTTPServer
+from tests.petz.check_browser_native_adoption_menu import adoption_rows, choose_adoption
 from tests.petz.native_application_context import native
 from tests.petz.built_pets import names
 from tests.petz.check_browser_native_goto import AREA, BUTTON, PETS_AT, travel, press as press_native
@@ -59,7 +60,7 @@ OUT = Path('local/rehoming')
 # null when the bootstrap failed (the status line is then an alert, reported as the error).
 SNAPSHOT = "()=>{const session=entryModule.applicationSession;if(!session){const status=document.getElementById('bootstrap-status');return{phase:null,tick:null,error:status?.getAttribute('role')==='alert'?'The page did not start: '+status.textContent:null};}const s=session.snapshot();return{phase:s.phase,tick:s.application?.tick??null,error:s.error?(s.error.stack??String(s.error)):null};}"
 ROSTER = "R=>{const w=R.owners.world,h=R.owners.heap;return Array.from({length:w.global66aa04},(_,i)=>{const b=h.bytes(w.global66aa00,i*0x430+2,256);return String.fromCharCode(...b.subarray(0,b.indexOf(0)));});}"
-REHOME = "R=>{const {world,windows}=R.owners,a=world.global66aacc,s=world.getShlGlobals(),r=world.nativeAdoptionRehome?.bounds(a.execution),c=windows.clientElement(s.field540),b=c.getBoundingClientRect();return r?{x:b.left+(r.field0+r.field8)/2*b.width/c.clientWidth,y:b.top+(r.field4+r.fieldc)/2*b.height/c.clientHeight,rect:[r.field0,r.field4,r.field8,r.fieldc],goTo:[a.execution.field3c90,a.execution.field3c94,a.execution.field3c98,a.execution.field3c9c],scale:b.width/c.clientWidth,left:b.left,top:b.top}:null;}"
+REHOME = "(R,C,G,kind)=>{const {world,windows}=R.owners,a=world.global66aacc,s=world.getShlGlobals(),rehome=world.nativeAdoptionRehome,r=rehome?.bounds(a.execution,kind),adopt=rehome?.bounds(a.execution,'adopt'),ret=rehome?.bounds(a.execution,'rehome'),c=windows.clientElement(s.field540),b=c.getBoundingClientRect();return r?{x:b.left+(r.field0+r.field8)/2*b.width/c.clientWidth,y:b.top+(r.field4+r.fieldc)/2*b.height/c.clientHeight,rect:[r.field0,r.field4,r.field8,r.fieldc],adopt:adopt&&[adopt.field0,adopt.field4,adopt.field8,adopt.fieldc],rehome:ret&&[ret.field0,ret.field4,ret.field8,ret.fieldc],row:[a.execution.field3c90,a.execution.field3c94,a.execution.field3c98,a.execution.field3c9c],scale:b.width/c.clientWidth,left:b.left,top:b.top}:null;}"
 FILES = "async()=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),s=await openBrowserNativePetStorage();try{return(await s.loadFiles()).map(f=>{let t='';for(const b of f.bytes)t+=String.fromCharCode(b);return{path:f.path,name:f.name,data:btoa(t)};});}finally{s.close();}}"
 VISITOR = "R=>{const w=R.owners.world,s=w.global66aacc?.execution;if(!s)return null;for(const i of[0,1]){const p=s['field'+(0x3ce4+i*16).toString(16)].fieldc;if(!p)continue;const e=p.execution,v=w.nativeAdoptionRehome?.isVisitor(p);if(v)return{slot:i,name:String.fromCharCode(...e.field3696.slice(0,e.field3696.indexOf(0))),preview:(e.field39a8&0x200)!==0,status:w.nativeAdoptionRehome.status()};}return{none:true,status:w.nativeAdoptionRehome?.status()??null};}"
 # The visitor, and the Adoption Center's Door (Sprite_Door, the Adoption sprite's +3d1c), in page coordinates.
@@ -139,7 +140,7 @@ def pick_a_pet(page, poll, tick, phone=False):
         except AssertionError:
             over += [name for name in native(page, OVER_SLOT, slot) if name not in over]
             if attempt == 7 or not over: raise AssertionError({'pickAPet': 'the menu did not open', 'slot': slot, 'attempt': attempt, 'petsOverTheButton': over})
-    return slot, page.evaluate("()=>[...document.querySelectorAll('[data-native-popup] [data-command-id]')].map(e=>[Number(e.dataset.commandId),e.textContent,e.disabled===true||e.getAttribute('aria-disabled')==='true'])")
+    return slot, adoption_rows(page, with_disabled=True)
 
 
 # The Adoption Center's two pet slots (Sprite_Adpt +3ce4, +3cf4): the pet there, whether it is out of its kennel
@@ -157,7 +158,7 @@ def adopt(page, poll, tick, breed, name, owner):
     Returns {'slot', 'species', 'breed'} of the adopted pet (species 0 is a cat; breed is its breed file)."""
     slot, menu = pick_a_pet(page, poll, tick)
     command = next(c for c, label, _ in menu if label == breed)
-    page.locator(f'[data-native-popup="true"] [data-command-id="{command}"]').click()
+    choose_adoption(page, command)
     until = time.monotonic() + 60
     while not (native(page, SLOT_PETS, -1)[slot] or {}).get('out'):
         assert time.monotonic() < until, 'no adoption pet'
@@ -220,40 +221,41 @@ def server_pets(origin):
         return json.load(response)['pets']
 
 
-# The pets whose bounds cover the middle of the rehoming button (native-adoption-rehome.js bounds), by name.
-OVER_REHOME = """async R=>{const {isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js');const {world,manager}=R.owners,r=world.nativeAdoptionRehome?.bounds(world.global66aacc.execution);if(!r)return[];const x=(r.field0+r.field8)>>1,y=(r.field4+r.fieldc)>>1;
+# The pets whose bounds cover the middle of one side of the split Rehome row (native-adoption-rehome.js bounds), by name.
+OVER_REHOME = """async(R,C,G,kind)=>{const {isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js');const {world,manager}=R.owners,r=world.nativeAdoptionRehome?.bounds(world.global66aacc.execution,kind);if(!r)return[];const x=(r.field0+r.field8)>>1,y=(r.field4+r.fieldc)>>1;
  return manager.actors.slice(0,manager.actorCount).filter(a=>{try{const e=a.execution;return isNativeBreedVtable(e.field0)&&e.field3b64===world.global66a820&&x>=e.field140&&x<e.field148&&y>=e.field144&&y<e.field14c;}catch{return false;}}).map(a=>{const t=a.execution.field3696;return String.fromCharCode(...t.slice(0,t.indexOf(0)))||'unnamed';});}"""
 
 
-def press_rehome(page, poll, tick, phone=False):
-    """Press the Adoption Center's rehoming button (left end of the Go To row) and wait for the page's first panel:
-    the chooser when both uses are offered, otherwise the one dialog. Returns the button's point and that panel's kind.
+def press_rehome(page, poll, tick, phone=False, kind='adopt'):
+    """Press one half ('adopt' or 'rehome') of the Adoption Center's split Rehome row and return its point and panel kind.
     A pet in front of the button (a stray, a visitor) takes the press, as it would a player's: only while a pet's
     bounds cover the button, before or right after the press, is the press repeated (eight times at most). A press
     that no pet could have taken must open the panel."""
     for attempt in range(8):
-        point = native(page, REHOME)
+        point = native(page, REHOME, kind)
         assert point, 'no rehoming button'
-        over = native(page, OVER_REHOME)
+        over = native(page, OVER_REHOME, kind)
         hold(page, poll, tick, point, phone)
-        over += [name for name in native(page, OVER_REHOME) if name not in over]
+        over += [name for name in native(page, OVER_REHOME, kind) if name not in over]
         try:
             page.locator('[data-rehoming] [role=dialog]').first.wait_for(timeout=5000 if over else 30000); break
         except PlaywrightTimeout:
-            over += [name for name in native(page, OVER_REHOME) if name not in over]
-            if attempt == 7 or not over: raise AssertionError({'rehoming': 'the press opened no panel', 'attempt': attempt, 'petsOverTheButton': over})
+            over += [name for name in native(page, OVER_REHOME, kind) if name not in over]
+            if attempt == 7 or not over: raise AssertionError({'rehoming': 'the press opened no panel', 'kind': kind, 'attempt': attempt, 'petsOverTheButton': over})
     return point, page.locator('[data-rehoming]').first.get_attribute('data-rehoming')
 
 
-def choose(page, kind, phone=False):
-    """A choice of the chooser ('rehome' or 'adopt'): its dialog opens in place of the chooser."""
-    tap(page, page.locator(f'[data-rehoming=choose] [data-rehoming-choice={kind}]'), phone)
-    page.locator('[data-rehoming=choose]').wait_for(state='detached', timeout=30000)
+def return_button(page):
+    """The list and its messages offer the same way into the player's own roster."""
+    button = page.locator('[data-rehoming=looking] [data-rehoming-choice=rehome]')
+    button.wait_for()
+    assert button.is_enabled() and button.text_content() == 'Rehome one of my Petz...'
+    return button
 
 
 def open_rehome(page, poll, tick, phone=False):
-    point, kind = press_rehome(page, poll, tick, phone)
-    if kind == 'choose': choose(page, 'rehome', phone)
+    point, kind = press_rehome(page, poll, tick, phone, 'rehome')
+    assert kind == 'rehome', kind
     page.locator('[data-rehoming=rehome] [role=dialog]').wait_for(timeout=30000)
     return point
 
@@ -318,10 +320,6 @@ def ticks(page, poll, tick, count):
     poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + count)
 
 
-# The chooser: its title and question, each button (text, choice, disabled, the reason it is described by, focused), and rectangles.
-CHOOSER = """()=>{const o=document.querySelector('[data-rehoming=choose]'),d=o.querySelector('[role=dialog]'),r=e=>{const b=e.getBoundingClientRect();return[b.left,b.top,b.right,b.bottom].map(v=>Math.round(v*100)/100);};
- return{title:d.getAttribute('aria-label'),question:d.querySelector('p').textContent,dialog:r(d),viewport:[innerWidth,innerHeight],
-  buttons:[...d.querySelectorAll('button.nd-push')].map(b=>({text:b.textContent,choice:b.dataset.rehomingChoice??null,disabled:b.disabled,why:b.getAttribute('aria-describedby')?document.getElementById(b.getAttribute('aria-describedby')).textContent:null,focused:b===document.activeElement,rect:r(b)}))};}"""
 # The side panel of a list dialog ('rehome' or 'looking'): rectangles, the picture (pet or none, its colours, a hash of its pixels),
 # the name under it, the Petz Info rows, the reason line, and the dialog's buttons.
 PANEL = """kind=>{const o=document.querySelector(`[data-rehoming=${kind}]`),d=o.querySelector('[role=dialog]'),r=e=>{const b=e.getBoundingClientRect();return[b.left,b.top,b.right,b.bottom].map(v=>Math.round(v*100)/100);},side=o.querySelector('[data-rehoming-side]'),c=side.querySelector('canvas'),p=c.getContext('2d').getImageData(0,0,108,80).data,seen=new Set();let hash=2166136261;
@@ -402,25 +400,27 @@ def show(page, kind, name, phone=False):
 
 def on_phone(page, kind, primary):
     """Phone layout of a list dialog: inside the screen, 44-pixel rows and buttons, and the list, the picture and the
-    primary button all reachable (each can be scrolled to and then lies inside the screen)."""
+    footer actions all reachable (each can be scrolled to and then lies inside the screen)."""
     state = page.evaluate(PANEL, kind); width, height = state['viewport']; d = state['dialog']
     assert d[0] >= 0 and d[1] >= 0 and d[2] <= width and d[3] <= height, ('dialog inside the screen', state['dialog'], state['viewport'])
     assert all(h >= 44 for h in state['optionHeights']) and all(v['rect'][3] - v['rect'][1] >= 43.5 for v in state['buttons'].values()), (state['optionHeights'], state['buttons'])
     reached = {}
-    for label, locator in (('list', page.locator(f'[data-rehoming={kind}] [role=option]').first), ('picture', page.locator(f'[data-rehoming={kind}] [data-rehoming-side] canvas')), ('button', page.get_by_role('button', name=primary, exact=True))):
+    panel = page.locator(f'[data-rehoming={kind}]')
+    for label, locator in (('list', panel.locator('[role=option]').first), ('picture', panel.locator('[data-rehoming-side] canvas')),
+                           ('button', panel.get_by_role('button', name=primary, exact=True)), ('rehome', return_button(page))):
         locator.scroll_into_view_if_needed(); box = locator.bounding_box(); reached[label] = box
         assert box['x'] >= 0 and box['y'] >= 0 and box['x'] + box['width'] <= width + 0.5 and box['y'] + box['height'] <= height + 0.5, (label, box, state['viewport'])
     return {'dialog': d, 'viewport': state['viewport'], 'reached': reached}
 
 
 def open_looking(page, poll, tick, phone=False):
-    """Petz Looking for a Home, through the button and the chooser (rehoming between players is on)."""
+    """Petz Looking for a Home opens first when rehoming between players is on."""
     _, kind = press_rehome(page, poll, tick, phone)
-    assert kind == 'choose', kind
-    choose(page, 'adopt', phone)
-    page.locator('[data-rehoming=looking] [role=dialog]').wait_for(timeout=30000)
-    page.locator('[data-rehoming=looking] [role=dialog] p').first.wait_for()
-    poll("()=>!document.querySelector('[data-rehoming=looking] [role=dialog]')?.textContent.includes('Loading')")
+    assert kind == 'looking', kind
+    # The return button is usable before the server has answered.
+    panel = page.locator('[data-rehoming=looking]')
+    panel.locator('[role=listbox][aria-busy=false]').or_(panel.get_by_role('button', name='OK', exact=True)).wait_for()
+    return return_button(page)
 
 
 def meet(page, poll, tick, name, phone=False, shot=None):
@@ -543,7 +543,7 @@ def run(browser, runtime):
         a, a_errors, a_poll, a_tick = start(a_context, origin, runtime)
         a.screenshot(path=str(OUT / f'desktop-{runtime}-button.png'))
         geometry = native(a, REHOME); result['button'] = geometry
-        assert geometry['rect'][2] == geometry['goTo'][0] and geometry['rect'][0] + 30 == geometry['goTo'][0], geometry
+        assert geometry['adopt'][0] == geometry['row'][0] and geometry['adopt'][2] + 1 == geometry['rehome'][0] and geometry['rehome'][2] == geometry['row'][2], geometry
         # A pet out in a room cannot be returned (the Petz Profile's Return rule); Adopt Now puts
         # the pets that were out away, so the first pet is put away when the second is adopted.
         adopt(a, a_poll, a_tick, 'Calico', first, 'Owner Alpha')
@@ -553,14 +553,26 @@ def run(browser, runtime):
         profile = profile_of(a, a_poll, a_tick, first, f'desktop-{runtime}')
         assert profile['title'] == f'{first} the Calico' and [r[0] for r in profile['rows'][:5]] == ['Breed:', 'Gender:', 'Adopted:', 'Age:', profile['rows'][4][0]] and profile['rows'][4][0] in ('Spayed:', 'Neutered:'), profile['rows']
         to_adoption_center(a, a_poll, a_tick)
-        # The one way in: the button asks what the player wants.
-        _, kind = press_rehome(a, a_poll, a_tick); assert kind == 'choose', kind
-        chooser = a.evaluate(CHOOSER); a.screenshot(path=str(OUT / f'desktop-{runtime}-chooser.png'))
-        assert (chooser['title'], chooser['question']) == ('Rehome or Adopt a Pet', 'What would you like to do?'), chooser
-        assert [(c['text'], c['choice'], c['disabled'], c['focused']) for c in chooser['buttons']] == [('Rehome one of my Petz...', 'rehome', False, True), ('Adopt a pet looking for a home...', 'adopt', False, False), ('Cancel', None, False, False)], chooser['buttons']
-        a.keyboard.press('Escape'); a.locator('[data-rehoming]').wait_for(state='detached'); ticks(a, a_poll, a_tick, 4)
-        _, kind = press_rehome(a, a_poll, a_tick); assert kind == 'choose', kind
-        a.keyboard.press('Enter'); a.locator('[data-rehoming=rehome] [role=dialog]').wait_for(timeout=30000)  # Enter activates the focused first choice
+        # The list opens directly, including when no pets have been shared yet.
+        rehome = open_looking(a, a_poll, a_tick)
+        a.locator('[data-rehoming=looking]').get_by_role('button', name='OK', exact=True).wait_for()
+        a.screenshot(path=str(OUT / f'desktop-{runtime}-looking-empty.png'))
+        # One pointer position reaches both switches, including the empty list.
+        bounds = rehome.bounding_box()
+        x, y = bounds['x'] + bounds['width'] / 2, bounds['y'] + bounds['height'] / 2
+        a.mouse.click(x, y)
+        back = a.locator('[data-rehoming=rehome] [data-rehoming-choice=adopt]')
+        back.wait_for()
+        assert back.text_content() == 'Petz Looking for a Home'
+        a.mouse.click(x, y)
+        rehome.wait_for()
+        rehome.press('Escape'); a.locator('[data-rehoming]').wait_for(state='detached'); ticks(a, a_poll, a_tick, 4)
+        # A failed list request must still let the player reach their own pets.
+        a.route('**/api/rehoming/pets', lambda route: route.fulfill(status=503, json={'error': 'busy'}), times=1)
+        with a.expect_response('**/api/rehoming/pets') as response:
+            rehome = open_looking(a, a_poll, a_tick)
+        assert response.value.status == 503
+        rehome.press('Enter'); a.locator('[data-rehoming=rehome] [role=dialog]').wait_for(timeout=30000)
         a.locator('[data-rehoming=rehome] [role=option]').nth(1).wait_for()
         rows = a.locator('[data-rehoming=rehome] [role=option]').all_text_contents()
         # adopt() names only the pet it picked (a walk-in stray in the other slot is declined), so the breeds are fixed.
@@ -582,7 +594,9 @@ def run(browser, runtime):
         assert [f for f in a.evaluate(FILES) if f['name'].lower().startswith(first.lower())] == [], 'no file left with player A'
         stored = list((directory / 'on' / 'available').glob('*.pet'))
         assert len(stored) == 1 and b'Owner Alpha' not in stored[0].read_bytes() and b'Adoption Center' not in stored[0].read_bytes()
-        offered_female = read_pet(stored[0].read_bytes())['facts']['female']
+        listing_id = listed[0]['id']
+        offered = stored[0].read_bytes()
+        offered_female = read_pet(offered)['facts']['female']
         # The box remembers the last confirmed choice: across openings and a page reload.
         assert share_box(a, a_poll, a_tick) is True
         reload_page(a, a_poll, a_tick)
@@ -619,21 +633,34 @@ def run(browser, runtime):
         visitor = meet(b, b_poll, b_tick, first, shot=f'desktop-{runtime}')
         assert server_pets(origin) == [] and len(list((directory / 'on' / 'claimed').glob('*.pet'))) == 1
         result['visit'] = visitor
-        # While it visits, B cannot meet another: the chooser shows that choice disabled, with the reason, and focuses the other.
-        _, kind = press_rehome(b, b_poll, b_tick); assert kind == 'choose', kind
-        blocked = b.evaluate(CHOOSER); b.screenshot(path=str(OUT / f'desktop-{runtime}-chooser-visitor.png'))
-        assert [(c['choice'], c['disabled'], c['focused']) for c in blocked['buttons']] == [('rehome', False, True), ('adopt', True, False), (None, False, False)] and 'already visiting' in blocked['buttons'][1]['why'], blocked['buttons']
-        b.get_by_role('button', name='Cancel').click(); b.locator('[data-rehoming]').wait_for(state='detached')
-        # The chooser on a phone: inside the screen, 44-pixel choices.
-        _, kind = press_rehome(c, c_poll, c_tick, True); assert kind == 'choose', kind
-        small = c.evaluate(CHOOSER); c.screenshot(path=str(OUT / f'phone-{runtime}-chooser.png'))
-        assert small['dialog'][0] >= 0 and small['dialog'][1] >= 0 and small['dialog'][2] <= small['viewport'][0] and small['dialog'][3] <= small['viewport'][1] and all(x['rect'][3] - x['rect'][1] >= 43.5 for x in small['buttons']), small
-        tap(c, c.get_by_role('button', name='Cancel'), True); c.locator('[data-rehoming]').wait_for(state='detached')
-        # While it visits, a third player does not see it.
-        open_looking(c, c_poll, c_tick, phone=True)
-        assert 'No petz are looking for a home right now.' in c.locator('[data-rehoming=looking]').text_content()
+        # The visitor message keeps the return action and replaces Meet This Pet with OK.
+        open_looking(b, b_poll, b_tick)
+        blocked = b.locator('[data-rehoming=looking]')
+        assert 'already visiting' in blocked.text_content() and not blocked.get_by_role('button', name='Meet This Pet').count()
+        b.screenshot(path=str(OUT / f'desktop-{runtime}-looking-visitor.png'))
+        blocked.get_by_role('button', name='OK', exact=True).click(); blocked.wait_for(state='detached')
+        # A third player sees an empty list and can open their own roster by touch.
+        rehome = open_looking(c, c_poll, c_tick, phone=True)
+        empty = c.locator('[data-rehoming=looking]')
+        assert 'No petz are looking for a home right now.' in empty.text_content()
+        empty.get_by_role('button', name='OK', exact=True).wait_for()
+        c.wait_for_function("()=>[...document.querySelectorAll('[data-rehoming=looking] button.nd-push')].every(b=>b.getBoundingClientRect().height>=43.5)")
+        assert empty.locator('[role=dialog]').evaluate('d=>{const r=d.getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight;}')
         c.screenshot(path=str(OUT / f'phone-{runtime}-looking-empty.png'))
-        tap(c, c.get_by_role('button', name='OK'), True)
+        # The phone layout applies its own scale and sticky buttons on the next frame.
+        # Keep tapping the same point as each empty roster finishes loading.
+        bounds = rehome.bounding_box()
+        x, y = bounds['x'] + bounds['width'] / 2, bounds['y'] + bounds['height'] / 2
+        for target in ('rehome', 'looking', 'rehome'):
+            c.touchscreen.tap(x, y)
+            panel = c.locator(f'[data-rehoming={target}]')
+            panel.get_by_role('button', name='OK', exact=True).wait_for()
+            switch = panel.locator('[data-rehoming-choice]')
+            switch.evaluate('async () => { await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame) }')
+            box = switch.bounding_box()
+            assert abs(box['x'] - bounds['x']) <= 1 and abs(box['y'] - bounds['y']) <= 1, (bounds, box)
+        tap(c, c.locator('[data-rehoming=rehome]').get_by_role('button', name='OK', exact=True), True)
+        c.locator('[data-rehoming]').wait_for(state='detached')
         # B sends it back through the Door: it goes in and is listed again.
         drop_at_door(b, b_poll, b_tick)
         result['door'] = wait_home(b)
@@ -710,7 +737,10 @@ def run(browser, runtime):
             b.wait_for_timeout(200)
         assert sorted(native(b, ROSTER)) == sorted([first, adopted_name]), native(b, ROSTER)
         b_files = [f for f in b.evaluate(FILES) if f['name'] == f'{adopted_name}.pet']
-        assert len(b_files) == 1 and server_pets(origin) == [] and list((directory / 'on').rglob('*.pet')) == [], server_pets(origin)
+        assert len(b_files) == 1 and server_pets(origin) == [], server_pets(origin)
+        backups = list((directory / 'on' / 'adopted').glob(f'{listing_id}.*.pet'))
+        assert len(backups) == 1 and backups[0].read_bytes() == offered
+        assert list((directory / 'on').rglob('*.pet')) == backups
         kept = base64.b64decode(b_files[0]['data'])
         assert b'Owner Alpha' not in kept and kept[2:3 + len(adopted_name)] == adopted_name.encode() + b'\0'
         assert read_pet(kept)['facts']['female'] == offered_female
@@ -749,7 +779,7 @@ def run(browser, runtime):
         assert 0xef02 not in [m[0] for m in menu] and menu[0][:2] == [0xef01, 'Random'], menu[:3]
         page.mouse.click(5, 5)
         poll("()=>document.querySelector('[data-native-popup=true]')===null")
-        _, kind = press_rehome(page, poll, tick); assert kind == 'rehome', ('no chooser when only returning is offered', kind)
+        _, kind = press_rehome(page, poll, tick, kind='rehome'); assert kind == 'rehome', ('only returning is offered', kind)
         page.locator(f'[data-rehoming=rehome] [role=option]:has-text("{first}")').wait_for()
         assert page.locator('[data-rehoming-share]').count() == 0
         page.screenshot(path=str(OUT / f'desktop-{runtime}-off-dialog.png'))

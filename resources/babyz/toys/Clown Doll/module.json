@@ -1,0 +1,86 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Clown Doll.toy",
+  "origin": "installation",
+  "size": 223060,
+  "sha256": "0ae4cff7deb39b2465dfaa51f206fd8a7f5cc5c00a638495f2dfddec004e947e",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 131072,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 163840,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 167936,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 128648
+    },
+    "sha256": {
+      "pe/headers.bin": "6ce217bf0a155cec619a08cc326623c53eb3949987149f4d060a6035f35180ae",
+      "pe/.text.bin": "f49214d5af92652534188cafb99ef9e4e92b3c2c37137a14abc1623b277cc2f6",
+      "pe/.rdata.bin": "9604ece9d13212ed6c0d7b36a61e96eae7194fc72357b9b82a41a7881868c517",
+      "pe/.data.bin": "c003529f20bd5bc3cad2a3cc28174646da7dfb8c5e8fbf3489e4151dd110fc71",
+      "pe/.reloc.bin": "79fdb4de490cead1a5443a9225ed5fd4853129fb47b24aef74e7d9e0ce0f6211",
+      "pe/debug.bin": "5e5cc070f477ac74280ff4cc9bbe596101fe5aebefc0cd492aa76502e245ff61"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "DOLL_T4", "language": 1033, "codepage": 0, "rva": 34752, "size": 172, "sha256": "749169c04ca941aa30bb8a92977b84f94238824afaf400dac9f03868e092bcdd", "kind": "filmstrips", "file": "filmstrips/DOLL_T4.flh", "note": {"label": "Clown Doll"}},
+    {"type": "FLH", "name": "DOLL_T4_AWAY", "language": 1033, "codepage": 0, "rva": 34928, "size": 172, "sha256": "a5a0b074c165e81eee21ae2d51483abdc90e98100961bac7907d96eebebbf7e2", "kind": "filmstrips", "file": "filmstrips/DOLL_T4_AWAY.flh"},
+    {"type": "FLM", "name": "DOLL_T4", "language": 1033, "codepage": 0, "rva": 35104, "size": 2904, "sha256": "e7a6e28753445f2563ddc98ae54c34e83c7606339210d7cdd06e20113ddd1263", "kind": "filmstrips", "file": "filmstrips/DOLL_T4.jxl", "note": {"frames": "filmstrips/DOLL_T4.flh", "palette": "game", "label": "Clown Doll"}, "picture": {"sha256": "80a805bf694bdae27724105ec8a371c70e1d3e3d8963567c6e37cbde9b6ffd5b", "size": 4138, "width": 20, "height": 153, "bits": 8, "head": "424d2a10000000000000360400002800000014000000990000000100080000000000f40b000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "DOLL_T4_AWAY", "language": 1033, "codepage": 0, "rva": 38008, "size": 17792, "sha256": "c05bba9a98a2eaaa03ff5630899b59ad6db2f22d2217ba8f5082e2a80fb67460", "kind": "filmstrips", "file": "filmstrips/DOLL_T4_AWAY.jxl", "note": {"frames": "filmstrips/DOLL_T4_AWAY.flh", "palette": "game"}, "picture": {"sha256": "5f8e2c33eacd72283340f335a3bf55d70a0199fc436f63ee8b18c1491cc8ab89", "size": 18870, "width": 64, "height": 278, "bits": 8, "head": "424db6490000000000003604000028000000400000001601000001000800000000008045000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "TXT", "name": "BEVENT_DOLL_T4", "language": 1033, "codepage": 0, "rva": 55800, "size": 83, "sha256": "333b71a7d0b6e3b5b3e0b737a5a9ef4cfc3c18fc8780377b7c58636e2f0493ba", "kind": "text", "file": "text/BEVENT_DOLL_T4.txt"},
+    {"type": "TXT", "name": "SOUNDS_DOLL_T4", "language": 1033, "codepage": 0, "rva": 55888, "size": 292, "sha256": "6f3bfa11d5aea0c50b0114fdb739f0a44e4145e10adc1005044daf3e0e52277e", "kind": "text", "file": "text/SOUNDS_DOLL_T4.txt"},
+    {"type": "TXT", "name": "VOICEREC_DOLL_T4", "language": 1033, "codepage": 0, "rva": 56184, "size": 986, "sha256": "6e34f0f7b0a84ba6c32d5ef2e0b7cd1aa63a21f8cdc955af25ebcdda092598d7", "kind": "text", "file": "text/VOICEREC_DOLL_T4.txt"},
+    {"type": "WAV", "name": "CLOWNDOLL1", "language": 1033, "codepage": 0, "rva": 57176, "size": 8400, "sha256": "fa6032a49831b47d4ed5f24812e0e3ecabdb45b8ef970410a34d176ca6005cfd", "kind": "sounds", "file": "sounds/CLOWNDOLL1.wav", "note": {"label": "clowndoll1"}},
+    {"type": "WAV", "name": "CLOWNDOLL2", "language": 1033, "codepage": 0, "rva": 65576, "size": 5596, "sha256": "7ad43db6af4f513212a45b16e9145eba7258ff00e1b8aa1f28804c5201f4e7c0", "kind": "sounds", "file": "sounds/CLOWNDOLL2.wav", "note": {"label": "clowndoll2"}},
+    {"type": "WAV", "name": "CLOWNDOLL3", "language": 1033, "codepage": 0, "rva": 71176, "size": 10452, "sha256": "5d5b28d02fde60d61da1cca345b6fb138bfad245aaead29eab704536591c94ba", "kind": "sounds", "file": "sounds/CLOWNDOLL3.wav", "note": {"label": "clowndoll3"}},
+    {"type": "WAV", "name": "CLOWNDOLL4", "language": 1033, "codepage": 0, "rva": 81632, "size": 4632, "sha256": "d03792d9ffd9c11399ebd5287e9f4fe851107c44a5013fdd51f45223df1f21d2", "kind": "sounds", "file": "sounds/CLOWNDOLL4.wav", "note": {"label": "clowndoll4"}},
+    {"type": "WAV", "name": "CLOWNDOLL5", "language": 1033, "codepage": 0, "rva": 86264, "size": 7628, "sha256": "2ddf1edcfff8e260e9e7498d136d16fa13c5da5dd95a586ab9af4e97a1c75bf3", "kind": "sounds", "file": "sounds/CLOWNDOLL5.wav", "note": {"label": "clowndoll5"}},
+    {"type": "WAV", "name": "CLOWNDOLL6", "language": 1033, "codepage": 0, "rva": 93896, "size": 19556, "sha256": "34dc5d3328da1574ed6ddec2a1e5815cb4c0de52ced973db5df1c6d218164925", "kind": "sounds", "file": "sounds/CLOWNDOLL6.wav", "note": {"label": "clowndoll6"}},
+    {"type": "WAV", "name": "CLOWNDOLL7", "language": 1033, "codepage": 0, "rva": 113456, "size": 13292, "sha256": "b6e272617e42294e0ffc524c47fc29d0dfc7e8565e3d01420836dd22f6754b70", "kind": "sounds", "file": "sounds/CLOWNDOLL7.wav", "note": {"label": "clowndoll7"}},
+    {"type": "WAV", "name": "CLOWNDOLL8", "language": 1033, "codepage": 0, "rva": 126752, "size": 2792, "sha256": "cf17a56c4caeb82e2f647d7bf11c47c16d7a500f2e95a359d289167925784dc0", "kind": "sounds", "file": "sounds/CLOWNDOLL8.wav", "note": {"label": "clowndoll8"}},
+    {"type": "WAV", "name": "CLOWNDOLL9", "language": 1033, "codepage": 0, "rva": 129544, "size": 1044, "sha256": "ad6f3620ebddedc01765d558d5ef71c26f7859b4743b032b0c4e67bc388a8a0d", "kind": "sounds", "file": "sounds/CLOWNDOLL9.wav", "note": {"label": "clowndoll9"}},
+    {"type": "WAV", "name": "DOLL4_01", "language": 1033, "codepage": 0, "rva": 130592, "size": 4156, "sha256": "244e0b3c75225b348dcf8819389e50f7f54345b8234ffb6c74b3ddbb5fe7d546", "kind": "sounds", "file": "sounds/DOLL4_01.wav", "note": {"label": "doll4_01"}},
+    {"type": "WAV", "name": "DOLL4_02", "language": 1033, "codepage": 0, "rva": 134752, "size": 4156, "sha256": "29931ff3a9ba5989e9b113949cf3e7bb3d569223f37ba74ff3fd395234531de1", "kind": "sounds", "file": "sounds/DOLL4_02.wav", "note": {"label": "doll4_02"}},
+    {"type": "WAV", "name": "DOLL4_03", "language": 1033, "codepage": 0, "rva": 138912, "size": 3644, "sha256": "ebfdf3d0761ea11551e73a05491b3b6e02c1213cca3a0ed9b60aaafe5cbf93d9", "kind": "sounds", "file": "sounds/DOLL4_03.wav", "note": {"label": "doll4_03"}},
+    {"type": "WAV", "name": "DOLL4_04", "language": 1033, "codepage": 0, "rva": 142560, "size": 5180, "sha256": "efebb623eea8d88b2f51dbac2d24aafa5f91b0941206e701ae7e3fefc0dc7b90", "kind": "sounds", "file": "sounds/DOLL4_04.wav", "note": {"label": "doll4_04"}},
+    {"type": "WAV", "name": "DOLL4_05", "language": 1033, "codepage": 0, "rva": 147744, "size": 4668, "sha256": "f7422271f5b2e8bfc05a709ca20c0d40f1a15a9b428133fce546559f6fe5d146", "kind": "sounds", "file": "sounds/DOLL4_05.wav", "note": {"label": "doll4_05"}},
+    {"type": "WAV", "name": "DOLL4_06", "language": 1033, "codepage": 0, "rva": 152416, "size": 4668, "sha256": "1db4513e25e9dc675bc7abbc9db06515445ecac12fc8ef167242a2c4319c565f", "kind": "sounds", "file": "sounds/DOLL4_06.wav", "note": {"label": "doll4_06"}},
+    {"type": "WAV", "name": "DOLL4_07", "language": 1033, "codepage": 0, "rva": 157088, "size": 4156, "sha256": "eaad11c574c21ba344252b8980df16ea507ef54c7dc72f2c03d5ef3c24e115fc", "kind": "sounds", "file": "sounds/DOLL4_07.wav", "note": {"label": "doll4_07"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 161248, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 161328, "size": 86, "sha256": "04ce8bc8c6e37ffb352da274ef4d7d354e6c77b376aaf7ab0c0d26a5355c1d16", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 34672, "size": 76, "sha256": "f09c0e112e44f36b9a5f99e54c794b5a3c658acf15f0814ce383dc68acc4d860", "kind": "load info", "file": "load info.json"}
+  ]
+}

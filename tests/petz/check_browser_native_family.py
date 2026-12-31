@@ -126,7 +126,7 @@ def run(browser,origin,runtime,clock,metadata,independence=False,export_family=F
   clock[0]+=86400000;out['birthPlatformUnixMilliseconds']=clock[0]
   reload();out['calendarStartup']=nat(STATE)
   print(json.dumps({'stage':'family-next-day','state':out['calendarStartup']}),flush=True)
-  if native(page,AREA) not in ('Family Room','Nursery'):travel(page,poll,lambda:page.evaluate(SNAPSHOT)['tick'],'global66aacc',0x3c90,'Family Room')
+  if native(page,AREA) not in ('Family Room','Nursery'):travel(page,poll,lambda:page.evaluate(SNAPSHOT)['tick'],'global66ab54', 0x3ca4,'Family Room')
   admit(mother)
   poll('(R,C,G,{n,name})=>{const s=C.inspectFamily(R),m=s.rows.find(r=>r.name===name);return m&&!m.pregnant&&m.children.length===n&&s.scene===\'Nursery\';}',{'n':metadata['offspringCount'],'name':mother},where='native',timeout=60,progress=True)
   out['birth']=nat(STATE);print(json.dumps({'stage':'family-birth','state':out['birth']}),flush=True)

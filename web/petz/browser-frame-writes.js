@@ -48,6 +48,8 @@ export function createBrowserFrameWriteRecord(canvas){
  const forget=()=>{known=false;writes=[];bytes=0;};
  const bound=()=>canvas.width*canvas.height*2;
  return Object.freeze({
+  isBusy(){return busy;},
+  wroteBytes(byteCount){if(busy)bytes+=byteCount;},
   wrote(image,x,y,sx,sy,sw,sh){
    if(busy){bytes+=copyBrowserFrameWrite(image,x,y,sx,sy,sw,sh,true)??0;return;}
    if(!known)return;

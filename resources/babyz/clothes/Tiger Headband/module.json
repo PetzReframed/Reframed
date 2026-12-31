@@ -1,0 +1,72 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Tiger Headband.clo",
+  "origin": "installation",
+  "size": 102860,
+  "sha256": "90e2942429d977e63720666315df147694666ef2b3ee3d1a90d9ed491a421e38",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 45056,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 49152,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 8680
+    },
+    "sha256": {
+      "pe/headers.bin": "5ee4e521658cc42694848dcf844a5de9fd32c67bab4be3bc6a953f63869d2f89",
+      "pe/.text.bin": "9dccaa73c9cbbe673d942442dad1f91ab92543c6ef0c878721eade6c1d2123c7",
+      "pe/.rdata.bin": "6570c4bea45d3fdc479469c0eb186473c511b6ae2d9e275455f38e3f553609ed",
+      "pe/.data.bin": "b60a4a25f3e8fdfd087244be59223d3888522e9664e06ea95b8ebb0aad5d4e86",
+      "pe/.reloc.bin": "cf1ee3b5a338ec6a62916fe310fb00c3daac346a815a529dc353b26e95e82151",
+      "pe/debug.bin": "eef56d40917824e3d483c8dd42ac8568f39c3cf2be88f1993fdbf93896b4c77a"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Angel Headband/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Angel Headband/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HEADBAND_TIGER", "language": 1033, "codepage": 0, "rva": 33632, "size": 2738, "sha256": "3a27606042f6e894d7a0cb6cd0aab9c38a5be9d75b717aa4d7c38eac4e89dba5", "kind": "lnz", "file": "lnz/CLOT_HEADBAND_TIGER.clz"},
+    {"type": "FLH", "name": "CLOT_HEADBAND_TIGER_AWAY", "language": 1033, "codepage": 0, "rva": 36376, "size": 132, "sha256": "44fbd70c6b0fb37d3bfe105b0892b2fa1f8883bb60991570e387535611c01514", "kind": "filmstrips", "file": "filmstrips/CLOT_HEADBAND_TIGER_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_HEADBAND_TIGER_AWAY", "language": 1033, "codepage": 0, "rva": 36512, "size": 4576, "sha256": "822a894f709f00993b3a24f75cd51e35d9575b44f23680da5d90649a7d995464", "kind": "filmstrips", "file": "filmstrips/CLOT_HEADBAND_TIGER_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_HEADBAND_TIGER_AWAY.flh", "palette": "game"}, "picture": {"sha256": "e7c4ceeabb45a0865fc69620c4bd51f0c158cbdb92b885db9188351c97d5b6f7", "size": 5654, "width": 52, "height": 88, "bits": 8, "head": "424d1616000000000000360400002800000034000000580000000100080000000000e011000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HEADBAND_TIGER", "language": 1033, "codepage": 0, "rva": 41088, "size": 78, "sha256": "a6b2576e5a8946ac3b459c1bc2eab4e0e018c8d8d2648b25901da8c2865eda70", "kind": "text", "file": "text/BEVENT_CLOT_HEADBAND_TIGER.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HEADBAND_TIGER", "language": 1033, "codepage": 0, "rva": 41168, "size": 68, "sha256": "71f417ff0f60cc4435b0a5fe5c84b42a4186b4e96c5001f593221f2af291a3b6", "kind": "text", "file": "text/SOUNDS_CLOT_HEADBAND_TIGER.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 41240, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 41320, "size": 126, "sha256": "4bf4fdc37e657c695055c0c4031138d9f4fe5f42188b89ed559a83a61a150f8a", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33552, "size": 76, "sha256": "cf3814b6b35924fddd5144383679bd97434d6e0852e6558b5e05436995ba3701", "kind": "load info", "file": "load info.json"}
+  ]
+}

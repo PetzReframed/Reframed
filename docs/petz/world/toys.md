@@ -891,14 +891,23 @@ fourteen choices keep their identities. The additional bands are light blue,
 yellow, icy blue-white and salmon. Selection dispatches the command to the live
 Can and propagates its colour to contained brushes.
 
+Right-click the Paint Can and choose **Custom Color...** to open the Toy Case
+colour picker. Use the wheel, a swatch, or the RGB, HSV or hex fields. **Selected**
+shows the chosen colour and **Classic** previews the closest Petz 4 and Petz 5
+paint shade. Both update as the selection changes. **Reset** returns to the
+starting colour and **Cancel** leaves the toy alone. Use **File > Save Petz**
+after painting a pet. A [Reframed backup](../interface/file-storage.md#make-files-for-the-game-a-download-is-made-for)
+keeps the exact colours.
+
 The extra bands retain their source shade variation. Like other native colours
 above palette index 149, they do not receive the original depth-shading and coat
 texture tint applied to the lower bands.
 
 ### Coal Bag colours
 
-Right-click the Coal Bag to choose from the same eighteen colours as the Paint
-Can. The choice changes the coal inside the bag and newly dispensed pieces.
+Right-click the Coal Bag for the same eighteen presets and **Custom Color...**
+as the Paint Can. The choice changes the coal inside the bag and newly dispensed
+pieces. Coal decorations do not change a pet's saved colours.
 Pieces already taken out keep their own colours. Coal starts black, and changing
 its colour preserves the original shape, edge pixels and size variants.
 

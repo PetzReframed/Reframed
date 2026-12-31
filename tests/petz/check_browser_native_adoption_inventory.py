@@ -121,7 +121,7 @@ def run(browser,origin,runtime,species=2):
         wait=lambda n:poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+n)
         def go(destination):
             current=native(page,AREA)
-            travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,destination)
+            travel(page,poll,tick,'global66ab54', 0x3ca4,destination)
         assert ('worker' if application_worker(page) else 'main')==runtime
         first=native(page,STATE,True);record('first',first);validate(first,species)
         print(json.dumps({'stage':'adoption-first','state':first}),flush=True)

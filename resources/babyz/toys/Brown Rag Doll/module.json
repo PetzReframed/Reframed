@@ -1,0 +1,77 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Brown Rag Doll.toy",
+  "origin": "installation",
+  "size": 149172,
+  "sha256": "f06cc8fbe383e56f04de36d7ad0210c0eff22c2c03633aef60e43fbe6e18536a",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 57344,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 90112,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 94208,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 53304
+    },
+    "sha256": {
+      "pe/headers.bin": "bf0040701d8cf1bcbe532a4d7f5126243b13baf2a50198c124054fb8d68208df",
+      "pe/.text.bin": "573f15b2c3344f7e56ddb2dff1a682a9a957c9c4a41e817fe882915fa330b98c",
+      "pe/.rdata.bin": "07400a793502eb3115765f37b3b52183851aa56b96006d49c79ded19a631eb1b",
+      "pe/.data.bin": "237a559a56a37523de60623db0b44271f1abc6a9b7c4c55882190340e590aae8",
+      "pe/.reloc.bin": "c32ae133540afdfba1a34a7714193b90f5cca0f6a264683981289452e41207bc",
+      "pe/debug.bin": "8bd81c1da43325b77e97e31add094a267791e0dceadeba6741047e295508f352"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "DOLL_T6", "language": 1033, "codepage": 0, "rva": 34128, "size": 172, "sha256": "749169c04ca941aa30bb8a92977b84f94238824afaf400dac9f03868e092bcdd", "kind": "filmstrips", "file": "filmstrips/DOLL_T6.flh", "note": {"label": "Brown Rag Doll"}},
+    {"type": "FLH", "name": "DOLL_T6_AWAY", "language": 1033, "codepage": 0, "rva": 34304, "size": 172, "sha256": "a6af4e97a341c16cd8e0009128ae8358767710dc9da88da2770e8dd61565f954", "kind": "filmstrips", "file": "filmstrips/DOLL_T6_AWAY.flh"},
+    {"type": "FLM", "name": "DOLL_T6", "language": 1033, "codepage": 0, "rva": 34480, "size": 2904, "sha256": "e7a6e28753445f2563ddc98ae54c34e83c7606339210d7cdd06e20113ddd1263", "kind": "filmstrips", "file": "filmstrips/DOLL_T6.jxl", "note": {"frames": "filmstrips/DOLL_T6.flh", "palette": "game", "label": "Brown Rag Doll"}, "picture": {"sha256": "80a805bf694bdae27724105ec8a371c70e1d3e3d8963567c6e37cbde9b6ffd5b", "size": 4138, "width": 20, "height": 153, "bits": 8, "head": "424d2a10000000000000360400002800000014000000990000000100080000000000f40b000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "DOLL_T6_AWAY", "language": 1033, "codepage": 0, "rva": 37384, "size": 16620, "sha256": "fc1d846bf0d9adf2bbbbd0258ab5f1483c53da83ba2191cca537545c4a3dcb8e", "kind": "filmstrips", "file": "filmstrips/DOLL_T6_AWAY.jxl", "note": {"frames": "filmstrips/DOLL_T6_AWAY.flh", "palette": "game"}, "picture": {"sha256": "9969a62112964945bf2e930f2a09c65bb0ed35bd80b6aa689d54d0212c1b680a", "size": 17698, "width": 60, "height": 277, "bits": 8, "head": "424d224500000000000036040000280000003c000000150100000100080000000000ec40000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "TXT", "name": "BEVENT_DOLL_T6", "language": 1033, "codepage": 0, "rva": 54008, "size": 82, "sha256": "1197fb205b83c7d3af858b2e17a28c9c30371768ca8b82558c97901a66e37e12", "kind": "text", "file": "text/BEVENT_DOLL_T6.txt"},
+    {"type": "TXT", "name": "SOUNDS_DOLL_T6", "language": 1033, "codepage": 0, "rva": 54096, "size": 148, "sha256": "e3be2c66627338b924aa68d56b5f3879e3f7673cec4be23682f6c2e1ed27ee18", "kind": "text", "file": "text/SOUNDS_DOLL_T6.txt"},
+    {"type": "TXT", "name": "VOICEREC_DOLL_T6", "language": 1033, "codepage": 0, "rva": 54248, "size": 977, "sha256": "94df374d728516a29499070e3be6d29a1b04afe633467b4ee91cea9f1535ed55", "kind": "text", "file": "text/VOICEREC_DOLL_T6.txt"},
+    {"type": "WAV", "name": "DOLL6_01", "language": 1033, "codepage": 0, "rva": 55232, "size": 4156, "sha256": "244e0b3c75225b348dcf8819389e50f7f54345b8234ffb6c74b3ddbb5fe7d546", "kind": "sounds", "file": "sounds/DOLL6_01.wav", "note": {"label": "doll6_01"}},
+    {"type": "WAV", "name": "DOLL6_02", "language": 1033, "codepage": 0, "rva": 59392, "size": 4156, "sha256": "29931ff3a9ba5989e9b113949cf3e7bb3d569223f37ba74ff3fd395234531de1", "kind": "sounds", "file": "sounds/DOLL6_02.wav", "note": {"label": "doll6_02"}},
+    {"type": "WAV", "name": "DOLL6_03", "language": 1033, "codepage": 0, "rva": 63552, "size": 3644, "sha256": "ebfdf3d0761ea11551e73a05491b3b6e02c1213cca3a0ed9b60aaafe5cbf93d9", "kind": "sounds", "file": "sounds/DOLL6_03.wav", "note": {"label": "doll6_03"}},
+    {"type": "WAV", "name": "DOLL6_04", "language": 1033, "codepage": 0, "rva": 67200, "size": 5180, "sha256": "efebb623eea8d88b2f51dbac2d24aafa5f91b0941206e701ae7e3fefc0dc7b90", "kind": "sounds", "file": "sounds/DOLL6_04.wav", "note": {"label": "doll6_04"}},
+    {"type": "WAV", "name": "DOLL6_05", "language": 1033, "codepage": 0, "rva": 72384, "size": 4668, "sha256": "f7422271f5b2e8bfc05a709ca20c0d40f1a15a9b428133fce546559f6fe5d146", "kind": "sounds", "file": "sounds/DOLL6_05.wav", "note": {"label": "doll6_05"}},
+    {"type": "WAV", "name": "DOLL6_06", "language": 1033, "codepage": 0, "rva": 77056, "size": 4668, "sha256": "1db4513e25e9dc675bc7abbc9db06515445ecac12fc8ef167242a2c4319c565f", "kind": "sounds", "file": "sounds/DOLL6_06.wav", "note": {"label": "doll6_06"}},
+    {"type": "WAV", "name": "DOLL6_07", "language": 1033, "codepage": 0, "rva": 81728, "size": 4156, "sha256": "eaad11c574c21ba344252b8980df16ea507ef54c7dc72f2c03d5ef3c24e115fc", "kind": "sounds", "file": "sounds/DOLL6_07.wav", "note": {"label": "doll6_07"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 85888, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 85968, "size": 102, "sha256": "c5219e5b8b8fa312c75db614f3913b6de5e95991fca5cba99383663f85af08d7", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 34048, "size": 76, "sha256": "34a67827e573be6f865303a46a650c9b955381f3ce1f6d6503b460a31049ded6", "kind": "load info", "file": "load info.json"}
+  ]
+}

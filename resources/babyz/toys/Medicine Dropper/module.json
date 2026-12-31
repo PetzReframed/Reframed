@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Medicine Dropper.toy",
+  "origin": "installation",
+  "size": 229410,
+  "sha256": "e2bde67bcfd0eebb8b3a7fcfdc04190bfd33fdd6b94356ba38e22d72b742021f",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 139264,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 172032,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 176128,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 137144
+    },
+    "sha256": {
+      "pe/headers.bin": "4d95b072381dec9622a63d05d5fe7cfcf37fbc3c45ba2eca2a33ff2da6737f79",
+      "pe/.text.bin": "dce8dc3ad4a24ce94281fab9eaf983deb9f7694a51cf23996e6b1744f24bb431",
+      "pe/.rdata.bin": "80c8bb3089850ecf2ec11cf6e40377a90e2a48dad8451ca2b97c59c2fc8ec965",
+      "pe/.data.bin": "d69455730d019411a6e64f926303095af5f5913e7f0206e969bb176613738be6",
+      "pe/.reloc.bin": "61a5893150cd1d385c67cf50ab7913cd16d78d2fd8e29da9dde305bf9d7e617f",
+      "pe/debug.bin": "a0dfa37d01941781c03d10cf9374e5c906260b2ddb7aaac9df13a01508b0425d"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "DROPPER_X1", "language": 1033, "codepage": 0, "rva": 34000, "size": 172, "sha256": "749169c04ca941aa30bb8a92977b84f94238824afaf400dac9f03868e092bcdd", "kind": "filmstrips", "file": "filmstrips/DROPPER_X1.flh", "note": {"label": "Medicine Dropper"}},
+    {"type": "FLM", "name": "DROPPER_X1", "language": 1033, "codepage": 0, "rva": 34176, "size": 2904, "sha256": "e7a6e28753445f2563ddc98ae54c34e83c7606339210d7cdd06e20113ddd1263", "kind": "filmstrips", "file": "filmstrips/DROPPER_X1.jxl", "note": {"frames": "filmstrips/DROPPER_X1.flh", "palette": "game", "label": "Medicine Dropper"}, "picture": {"sha256": "80a805bf694bdae27724105ec8a371c70e1d3e3d8963567c6e37cbde9b6ffd5b", "size": 4138, "width": 20, "height": 153, "bits": 8, "head": "424d2a10000000000000360400002800000014000000990000000100080000000000f40b000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "TXT", "name": "BEVENT_DROPPER_X1", "language": 1033, "codepage": 0, "rva": 37080, "size": 105, "sha256": "1476005db5a0c66ab89a4377732233f4596788693a955fd0ab7bc69196e8e537", "kind": "text", "file": "text/BEVENT_DROPPER_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_DROPPER_X1", "language": 1033, "codepage": 0, "rva": 37192, "size": 182, "sha256": "0785f2bc968aec54ca22db2b4dec1db3fb2c11ce71c492dd868d962e9d6e23e5", "kind": "text", "file": "text/SOUNDS_DROPPER_X1.txt"},
+    {"type": "WAV", "name": "DROPPERCONTACT1", "language": 1033, "codepage": 0, "rva": 37376, "size": 11350, "sha256": "f1e9436a60e840a8c4da60abfab162f767a43a6a8ada9f7e7180b51214ff8dd4", "kind": "sounds", "file": "sounds/DROPPERCONTACT1.flac", "note": {"label": "droppercontact1"}, "sound": {"sha256": "f1e9436a60e840a8c4da60abfab162f767a43a6a8ada9f7e7180b51214ff8dd4", "size": 11350, "head": "524946464e2c000057415645666d742010000000010001002256000044ac000002001000646174612a2c0000"}},
+    {"type": "WAV", "name": "DROPPERCONTACT2", "language": 1033, "codepage": 0, "rva": 48728, "size": 7654, "sha256": "bfff34100ceb320ddd6f68017c2caf077e9a42206915d50828d82ced953df509", "kind": "sounds", "file": "sounds/DROPPERCONTACT2.flac", "note": {"label": "droppercontact2"}, "sound": {"sha256": "bfff34100ceb320ddd6f68017c2caf077e9a42206915d50828d82ced953df509", "size": 7654, "head": "52494646de1d000057415645666d742010000000010001002256000044ac00000200100064617461ba1d0000"}},
+    {"type": "WAV", "name": "DROPPERCONTACT3", "language": 1033, "codepage": 0, "rva": 56384, "size": 37616, "sha256": "c2e06f186d584c061ed850a37e5b543fe567db898091505ec478f67bc28fd024", "kind": "sounds", "file": "sounds/DROPPERCONTACT3.flac", "note": {"label": "droppercontact3"}, "sound": {"sha256": "c2e06f186d584c061ed850a37e5b543fe567db898091505ec478f67bc28fd024", "size": 37616, "head": "52494646e892000057415645666d742010000000010001002256000044ac00000200100064617461c4920000"}},
+    {"type": "WAV", "name": "DROPPERIN1", "language": 1033, "codepage": 0, "rva": 94000, "size": 9820, "sha256": "e6f269d9648ec816c0fbf4c5a8c75bb3f5412109ec372d868d040a5e756da48d", "kind": "sounds", "file": "sounds/DROPPERIN1.flac", "note": {"label": "dropperin1"}, "sound": {"sha256": "e6f269d9648ec816c0fbf4c5a8c75bb3f5412109ec372d868d040a5e756da48d", "size": 9820, "head": "524946465426000057415645666d742010000000010001002256000044ac0000020010006461746130260000"}},
+    {"type": "WAV", "name": "DROPPERIN2", "language": 1033, "codepage": 0, "rva": 103824, "size": 19068, "sha256": "a86dbc511395631abf89508cdd28835339b97c9764f1cd60f19c40256df7509a", "kind": "sounds", "file": "sounds/DROPPERIN2.flac", "note": {"label": "dropperin2"}, "sound": {"sha256": "a86dbc511395631abf89508cdd28835339b97c9764f1cd60f19c40256df7509a", "size": 19068, "head": "52494646744a000057415645666d742010000000010001002256000044ac00000200100064617461504a0000"}},
+    {"type": "WAV", "name": "DROPPEROUT1", "language": 1033, "codepage": 0, "rva": 122896, "size": 30926, "sha256": "25c9650f2c8a69107018c2e8fbb30fa3f0ff1228ea09122a07f4b94cd2c3883b", "kind": "sounds", "file": "sounds/DROPPEROUT1.flac", "note": {"label": "dropperout1"}, "sound": {"sha256": "25c9650f2c8a69107018c2e8fbb30fa3f0ff1228ea09122a07f4b94cd2c3883b", "size": 30926, "head": "52494646c678000057415645666d742010000000010001002256000044ac00000200100064617461a2780000"}},
+    {"type": "WAV", "name": "DROPPEROUT2", "language": 1033, "codepage": 0, "rva": 153824, "size": 15884, "sha256": "ab770a24a98dfe540ac64e613481ac08992588774a94819b9826fdb352bf4c57", "kind": "sounds", "file": "sounds/DROPPEROUT2.flac", "note": {"label": "dropperout2"}, "sound": {"sha256": "ab770a24a98dfe540ac64e613481ac08992588774a94819b9826fdb352bf4c57", "size": 15884, "head": "52494646043e000057415645666d742010000000010001002256000044ac00000200100064617461e03d0000"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 169712, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 169792, "size": 116, "sha256": "a98df3d74376192bf71aa3dd14d5939d6e94d5f0e798abb02c4e9a369bc4f12f", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33920, "size": 76, "sha256": "05a4ab45d27e7014ab1880f5e3e291be0d1fd9da36a40b1a59b3f9d6753d15a0", "kind": "load info", "file": "load info.json"}
+  ]
+}

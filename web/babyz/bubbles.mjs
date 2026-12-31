@@ -4,12 +4,15 @@
 // bubble layer (web/babyz/intercom.mjs). The page writes both modules into itself as they are, so neither imports
 // anything. The bubble suit, Sprite_BubbleSuit of Babyz.exe, blows bubbles too, on a body that entry playback gives
 // (wearBubbleSuit, babyz/clothing.md#the-bath-and-the-bubble-suit), and so does the Clothes Closet's tub, whose update
-// entry playback runs (tubBubble, babyz/clothing.md#the-bath-on-the-pages). Addresses below 0x10000000 are Babyz.exe's
-// VAs, and the others the module's.
+// entry playback runs while occupied (tubBubble, babyz/clothing.md#the-bath-on-the-pages). Addresses below
+// 0x10000000 are Babyz.exe's VAs, and the others the module's.
 
-// Sprite_Bubble::AnyLeft allows a new bubble while fewer than 40 exist (VA 0x65ab55). It allows 10 when the shell's
-// field 0x68c is below 150, which is not traced, so the page allows 40.
+// Sprite_Bubble::AnyLeft (0x65ab55) checks General Options before the bubble count. The house keeps the upper
+// limit of 40 without the shell's update-rate test for lowering it to 10 (babyz/toys.md#the-bubble-machine).
 export const BUBBLE_LIMIT = 40;
+function anyLeft(body) {
+  return body.scene.ownerDocument?.documentElement?.dataset?.bubblesOff !== "true" && count < BUBBLE_LIMIT;
+}
 // The size class of a new bubble, 0 to 3, by a draw of ten (table at VA 0x6dc0b0, Sprite_Bubble::InitBubble,
 // VA 0x659f2d). The class names the bubble's groups, UsedA to UsedD and PopA to PopD (tables at VA 0x7a5990 and
 // 0x7a59a0).
@@ -63,19 +66,18 @@ export function smoothPolarOffset(bubble, speed, angle) {
   });
 }
 
-// The bubbles of one room. `body` is the body of the machine or the bubble suit that made the room's first bubble: its
-// clock, its draws, the hand's point and the room's bubble layer. The suit's body leaves the hand's point to the layer
-// (handPoint).
+// The bubbles of one room. The tub or the first bubble's maker supplies the clock, draws and bubble layer.
+// The room keeps tracking the hand even after the machine goes elsewhere.
+const BUBBLE_STEP = 30;
 function bubbleField(body) {
-  const {clock, draw} = body;
-  const make = body.bubbles ?? layerBubbles(body.layer);
-  const cursor = body.cursor ?? handPoint(body.layer);
+  const {draw} = body;
+  const clock = body.scene.babyzTimers ?? body.clock;
+  const make = body.bubbles ?? layerBubbles(body.layer, body.models);
+  const cursor = body.cursor ?? bubbleCursor(body.layer);
   const bubbles = [];
   // The updates of the room's bubbles, hidden or not, which the page counts in place of the shell's count of the
   // game's updates (g_ShlGlobals + 0x67c), whose value as a room's first bubble appears is not established.
   let timer = null, updates = 0;
-  // An event about a bubble, which goes to every character (PushEventToAllChrz, VA 0x5f4c66).
-  const send = event => make.event(event, BUBBLE_SPRITE);
   // Sprite_Bubble::RunUpdate (VA 0x65a31c). A bubble is no physical sprite (its constructor clears the byte that
   // GetPhysical answers, VA 0x659d48, 0x40e760), so nothing but this update moves it.
   function update(bubble, first, looks) {
@@ -83,7 +85,7 @@ function bubbleField(body) {
     // while its draw rectangle overlaps the shell's rectangle (0x65a330-0x65a40b), whatever the baby does.
     if (looks && draw(100) < 10) {
       const [left, top, right, bottom] = bubble.view.rect(bubble.at), shell = make.shell();
-      if (left < shell[2] && top < shell[3] && right > shell[0] && bottom > shell[1]) send(19);
+      if (left < shell[2] && top < shell[3] && right > shell[0] && bottom > shell[1]) make.event(19, bubble.sprite);
     }
     bubble.speed = Math.max(0, Math.min(TOP_SPEED, wander(bubble.speed, 0.2, draw)));
     bubble.angle = wrapAngle(wander(bubble.angle, 0.2, draw));
@@ -116,36 +118,61 @@ function bubbleField(body) {
     bubble.queue = [...bubble.view.pop];
     make.sound(bubble.size > 1 ? "pop" : "small-pop");
   }
+  function remove(bubble) {
+    bubble.view.remove();
+    bubble.view = null;
+    count--;
+  }
+  // RealExitArea marks the fifth and later bubbles for deletion (0x687f73–0x687fb9).
+  // FixZOrder uses the draw bottom for their shared depth offset. Both travel events
+  // run after the old room is hidden, including when the baby stayed in the crib.
+  function leave() {
+    if (bubbles.length <= 4 || !body.hidden()) return;
+    bubbles.sort((a, b) => a.sprite.rect[3] - b.sprite.rect[3]);
+    for (const bubble of bubbles.splice(4)) remove(bubble);
+  }
+  body.scene.ownerDocument?.addEventListener?.("babyz-room-enter", leave);
+  body.scene.ownerDocument?.addEventListener?.("babyz-house-visit", leave);
   function tick() {
-    timer = null;
     const looks = ++updates % 42 === 0;
-    // A room that the house page hides keeps its bubbles as they are.
     if (!body.hidden()) {
       for (const [index, bubble] of [...bubbles].entries()) {
         if (update(bubble, index === 0, looks)) continue;
-        bubble.view.remove();
+        remove(bubble);
         bubbles.splice(bubbles.indexOf(bubble), 1);
-        count--;
       }
+      // A bubble keeps physics mode 1 even in the air. Blocks check the bottom row against its drawn frame
+      // (Block.toy RVA 0x1877–0x1923). Share one list per update and only build it for a room with a tower.
+      if (bubbles.length && body.scene.babyzHasBlockStructure) {
+        const hits = bubbles.map(({sprite, heading}) => ({rect: sprite.rect, heading}));
+        body.scene.dispatchEvent(new CustomEvent("babyz-block-bump", {detail: {rolling: true, bubbles: hits}}));
+      }
+      body.emptyTub?.();
     }
-    if (bubbles.length) timer = clock.setTimeout(tick, 30);
+    timer = bubbles.length || body.emptyTub ? clock.setTimeout(tick, BUBBLE_STEP) : null;
   }
+  if (body.emptyTub) timer = clock.setTimeout(tick, BUBBLE_STEP);
   return {
-    // Sprite_Bubble's constructor draws the updates the bubble lasts, 100 to 399, and InitBubble its size class
-    // (VA 0x659d48, 0x659f2d). The speed that the machine then gives the bubble, 7 toward the left, is the sprite's
-    // own, which nothing reads for a sprite that is not physical (0x100015ae-0x100015e9). The bubble suit moves the
-    // bubble from `at` by the offset it draws after those draws (wearBubbleSuit).
-    add(at, offset = () => [0, 0]) {
-      const life = 100 + draw(300), size = bubbleClass(draw), [dx, dy] = offset();
-      const bubble = {at: [at[0] + dx, at[1] + dy], rest: [0, 0], speed: 0, angle: 0, life, size, popped: false,
+    // InitBubble draws the adjectives before the source chooses the position and launch angle.
+    // GetAngle reads that heading (+0x4468) even as the bubble drifts on its own angle (+0x4520).
+    add(at, launch) {
+      const life = 100 + draw(300), size = bubbleClass(draw);
+      for (const range of ADJECTIVE_DRAWS) draw(range);
+      const [dx, dy, heading] = launch();
+      const bubble = {at: [at[0] + dx, at[1] + dy], rest: [0, 0], speed: 0, angle: 0, heading, life, size, popped: false,
                       queue: [], view: make.bubble(size)};
+      // PushEventToAllChrz (VA 0x5f4c66) sends the same sprite each time. A chase keeps following this
+      // bubble until its last pop frame goes away (babyz/autonomous-play.md#chasing-a-flying-sprite).
+      bubble.sprite = {...BUBBLE_SPRITE, get rect() { return bubble.view?.rect(bubble.at) ?? null; }};
+      if (bubble.view.drawing) bubble.view.drawing.babyzBubble = bubble.sprite;
       bubble.view.place(bubble.at);
       bubble.view.show(bubble.view.used[0]);
       bubbles.push(bubble);
       count++;
-      if (timer === null) timer = clock.setTimeout(tick, 30);
+      if (timer === null) timer = clock.setTimeout(tick, BUBBLE_STEP);
+      return bubble.sprite;
     },
-    send,
+    send: make.event,
     bubbles,
   };
 }
@@ -153,22 +180,28 @@ function bubbleField(body) {
 // The bubbles of a room's bubble layer: a group that holds, hidden, one group of frames for each size class, each a
 // copy's model (tools/babyz/nursery_browser.py). A bubble's frames share one middle, which its draw point follows
 // (AlpoSprite::SetDrawPoint, VA 0x641f9e).
-function layerBubbles(layer) {
+function layerBubbles(layer, models = layer) {
   const number = (frame, key) => Number(frame.getAttribute(key));
   return {
     bubble(size) {
-      const node = layer.querySelector(`[data-bubble-class="${size}"]`).cloneNode(true);
+      const node = models.querySelector(`[data-bubble-class="${size}"]`).cloneNode(true);
       node.removeAttribute("data-bubble-class");
       node.removeAttribute("display");
       node.setAttribute("data-bubble", "");
-      layer.append(node);
+      // A bubble sorts independently of its neighbors. Keep the models and pointer events
+      // on the shared layer, and leave any mirror ID on the drawing it names.
+      const drawing = layer.ownerSVGElement.cloneNode(false);
+      drawing.removeAttribute("id");
+      drawing.setAttribute("aria-hidden", "true");
+      drawing.append(node);
+      layer.ownerSVGElement.parentNode.append(drawing);
       const frames = group => Array.from(node.querySelectorAll(`[data-bubble-frame="${group}"]`));
       const used = frames("Used"), [first] = used;
       const middle = [Math.trunc((2 * number(first, "x") + number(first, "width")) / 2),
                       Math.trunc((2 * number(first, "y") + number(first, "height")) / 2)];
       let current = first;
       return {
-        used, pop: frames("Pop"),
+        drawing, used, pop: frames("Pop"),
         place: ([x, y]) => node.setAttribute("transform", `translate(${x - middle[0]} ${y - middle[1]})`),
         rect([x, y]) {
           const left = x - middle[0] + number(current, "x"), top = y - middle[1] + number(current, "y");
@@ -179,10 +212,10 @@ function layerBubbles(layer) {
           frame.removeAttribute("display");
           current = frame;
         },
-        remove: () => node.remove(),
+        remove: () => drawing.remove(),
       };
     },
-    sound: name => layer.dispatchEvent(new Event("babyz-bubble-" + name, {bubbles: true})),
+    sound: name => models.dispatchEvent(new Event("babyz-bubble-" + name, {bubbles: true})),
     // The shell's rectangle at g_ShlGlobals + 0x5c0, the room's view box as entry playback takes it, and the events,
     // which go to the baby as babyz-event-to-all, detail {event, sprite} (web/babyz/entry-playback.mjs pushed).
     shell() {
@@ -194,9 +227,8 @@ function layerBubbles(layer) {
   };
 }
 
-// The point of the hand in the bubble layer, read as the movable toy module reads it for a machine
-// (web/babyz/intercom.mjs): the pointer's, whether a button is down or not, and none once a touch ends.
-function handPoint(layer) {
+// Read the hand in this bubble layer, whether a button is down or not. A touch that ends leaves no point.
+export function bubbleCursor(layer) {
   const view = layer.ownerSVGElement;
   let at = null;
   const layerPoint = event => {
@@ -227,26 +259,31 @@ function handPoint(layer) {
 // (ToySprite::RunClicksGrabbed and RunClicksDropped, VA 0x679cce, 0x679dc1), and the machine waits while their groups
 // show.
 export function blowBubbles(body) {
-  const {clock} = body;
-  let queue = [];
+  let queue = [], timer = null, clock;
+  function schedule() {
+    if (timer !== null || body.away() || body.stored?.()) return;
+    clock = body.scene.babyzTimers ?? body.clock;
+    timer = clock.setTimeout(tick, BUBBLE_STEP);
+  }
   function tick() {
-    // A machine that went back in a closet is gone.
-    if (body.away()) return;
-    clock.setTimeout(tick, 30);
-    // The hidden model of the closet's copies and a room that the house page hides blow nothing.
+    timer = null;
+    if (body.away() || body.stored?.()) return;
+    schedule();
     if (body.hidden() || body.busy()) return;
     if (!queue.length) {
       queue = [...body.frames("UsedA")];
       // A page prepared without the bubbles' filmstrip has no layer to draw them in. A machine that the baby holds
       // has a sprite as its host, and makes no bubble (0x100014fc).
-      if (count < BUBBLE_LIMIT && !body.held?.() && (body.bubbles || body.layer)) {
+      if (anyLeft(body) && !body.held?.() && (body.bubbles || body.layer)) {
         // XSprite::GetDrawPoint halves the sums of the drawn rectangle's edges toward zero (VA 0x42c6f7-0x42c718).
         const [left, top, right, bottom] = body.drawRect();
-        if (!fields.has(body.scene)) fields.set(body.scene, bubbleField(body));
+        if (!fields.has(body.scene)) fields.set(body.scene, bubbleField(body.field?.() ?? body));
         const field = fields.get(body.scene);
-        field.add([Math.trunc((left + right) / 2) + NOZZLE[0], Math.trunc((top + bottom) / 2) + NOZZLE[1]]);
+        // SetVelocity(7, pi + 0.1 * draw(3)), RVA 0x15ae–0x15e9.
+        const at = [Math.trunc((left + right) / 2) + NOZZLE[0], Math.trunc((top + bottom) / 2) + NOZZLE[1]];
+        const sprite = field.add(at, () => [0, 0, Math.PI + 0.1 * body.draw(3)]);
         // The machine then sends event 5 about the new bubble at a draw of 20 in 100 (0x100015fb-0x1000160f).
-        if (body.draw(100) < 20) field.send(5);
+        if (body.draw(100) < 20) field.send(5, sprite);
       }
       body.dispatch("pump");
     }
@@ -255,9 +292,14 @@ export function blowBubbles(body) {
   body.attach({
     reset() {
       queue = [];
+      schedule();
+    },
+    stop() {
+      if (timer !== null) clock.clearTimeout(timer);
+      timer = null;
     },
   });
-  clock.setTimeout(tick, 30);
+  schedule();
 }
 
 // Sprite_BubbleSuit's own update (babyz/clothing.md#the-bath-and-the-bubble-suit). The suit draws nothing (Draw,
@@ -271,10 +313,9 @@ export function wearBubbleSuit(body) {
   let worn = true;
   // CreateBubble (VA 0x65b3a3) makes a bubble while fewer than the limit exist and puts it rand2(-20, 20) pixels to
   // the right of the suit's draw point and rand2(-20, 20) below it, drawn after the bubble's own draws
-  // (0x65b456-0x65b4a0). The speed it then draws is the bubble's own, which nothing reads for a sprite that is not
-  // physical (0x65b4a3-0x65b4d7).
+  // (0x65b456-0x65b4a0).
   function blow() {
-    addBubble(body, body.point(), () => [rand2(-20, 20), rand2(-20, 20)]);
+    addBathBubble(body, body.point(), () => [rand2(-20, 20), rand2(-20, 20)]);
   }
   function tick() {
     if (!worn) return;
@@ -290,31 +331,60 @@ export function wearBubbleSuit(body) {
   clock.setTimeout(tick, 30);
 }
 
-// A bubble in the body's room, while fewer than the limit exist (Sprite_Bubble::AnyLeft, VA 0x65ab55), at `at` moved by
-// the offset that `offset` draws after the bubble's own draws.
-function addBubble(body, at, offset) {
-  if (count >= BUBBLE_LIMIT) return;
+// The suit (0x65b4a3–0x65b4d7) and tub (RVA 0x2c14–0x2c84) give each bubble a launch velocity after placing it.
+// SetVelocity stores the angle as a float (0x643285). The blocks read this angle for the direction of a push.
+function addBathBubble(body, at, offset) {
+  if (!anyLeft(body)) return;
   if (!fields.has(body.scene)) fields.set(body.scene, bubbleField(body));
-  fields.get(body.scene).add(at, offset);
+  fields.get(body.scene).add(at, () => {
+    const [dx, dy] = offset(), vx = body.draw(41) - 20, vy = -10 - body.draw(21);
+    return [dx, dy, Math.fround(Math.atan2(vy, vx))];
+  });
 }
 
 // Sprite_BathTub_X1::CreateBubble (BathTub RVA 0x2b70), which the tub's update asks for with `body.rect`, the tub's
 // draw rectangle (web/babyz/entry-playback.mjs tubUpdate). It makes a bubble while AnyLeft allows one (RVA 0x2b8c).
-// After the bubble's life and size class InitBubble draws eight of its adjectives, which nothing on the pages reads.
 // The tub then puts the bubble's draw point at rand2(left + 10, right - 10) across and rand2(10, 40) above its own
-// draw point, the middle of the rectangle halved toward zero (XSprite::GetDrawPoint, VA 0x42c6e0), and draws the
-// bubble's speed, rand2(-20, 20) across and rand2(10, 30) upward, which nothing reads for a bubble (RVA 0x2c14-0x2c84).
-// The tub's bubble then lives, wanders and pops as the machine's do.
+// draw point, the middle of the rectangle halved toward zero (XSprite::GetDrawPoint, VA 0x42c6e0).
 export function tubBubble(body) {
   const {draw, rect: [left, top, right, bottom]} = body;
   const rand2 = (low, high) => low + draw(high - low + 1);
-  addBubble(body, [0, Math.trunc((top + bottom) / 2)], () => {
-    for (const range of ADJECTIVE_DRAWS) draw(range);
-    const offset = [rand2(left + 10, right - 10), -rand2(10, 40)];
-    rand2(-20, 20);
-    rand2(10, 30);
-    return offset;
+  addBathBubble(body, [0, Math.trunc((top + bottom) / 2)], () => [rand2(left + 10, right - 10), -rand2(10, 40)]);
+}
+
+// Sprite_BathTub_X1::RunUpdate checks for a bubble before it tests for a sprite inside (RVA 0x1d88–0x1dd6).
+// While a baby is inside, entry playback makes the draw in order with the baby's own. Otherwise
+// the room's 30 ms timer makes it once per update, including while the hand holds the baby.
+function bindEmptyTub(doc) {
+  const scene = doc.querySelector?.(".scene[data-bathtub-rect]");
+  const layer = scene?.querySelector(".toy-bubbles [data-bubble-layer]");
+  // The Playroom and Clothes Closet both include this module. Only the first starts the room's timer.
+  if (!layer || layer.dataset.tubBound !== undefined) return;
+  layer.dataset.tubBound = "";
+  const clock = doc.defaultView;
+  const draw = range => (Math.floor(clock.Math.random() * 32768) >> 2) % range;
+  let afterLift = null;
+  scene.addEventListener("babyz-tub-lift", event => {
+    // Keep advancing the tub's front and the falling drip on this clock until the next bath or the last frame.
+    event.preventDefault();
+    afterLift = event.detail.step;
   });
+  const body = {
+    clock, scene, layer, draw,
+    get rect() { return scene.dataset.bathtubRect.split(",").map(Number); },
+    hidden: () => Boolean(scene.closest("[hidden]")),
+    emptyTub() {
+      if (scene.querySelector('[data-container="bathtub"]')) {
+        afterLift = null;
+        return;
+      }
+      const count = afterLift?.() ?? null;
+      if (count === null) afterLift = null;
+      const chance = count > 0 ? (count < 10 ? 50 : 20) : 3;
+      if (draw(100) < chance) doc.dispatchEvent(new CustomEvent("babyz-bubble-tub", {detail: {...body}}));
+    },
+  };
+  fields.set(scene, bubbleField(body));
 }
 
 // The bubbles of a room, for the checks.
@@ -344,6 +414,7 @@ export function bindBubbleMachines(doc) {
     body.blowing = true;
     tubBubble(body);
   });
+  bindEmptyTub(doc);
   doc.dispatchEvent(new Event("babyz-bubble-machine-ready"));
 }
 

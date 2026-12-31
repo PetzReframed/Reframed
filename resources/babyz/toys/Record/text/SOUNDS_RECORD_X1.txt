@@ -1,0 +1,8 @@
+Sounds root path=Art\Sprites\Toyz\Record_X1\Sounds
+b2.wav
+b3.wav
+b4.wav
+b5.wav
+b6.wav
+b6.wav
+b8.wav

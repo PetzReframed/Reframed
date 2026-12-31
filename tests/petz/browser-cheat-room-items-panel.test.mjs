@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserOptionsPanels} from '../../web/petz/browser-options-panels.js';
 import {BrowserCheatRefusal} from '../../web/petz/browser-cheat-options.js';
-// Cheat Options > Rooms > Room items (browser-cheat-room-items-panel.js): the drop-down of the room's items, Bring with
+// Scene > Room Items (browser-cheat-room-items-panel.js): the drop-down of the room's items, Bring with
 // the reason it is off, the request it sends, the worded refusals and the control key. The DOM double is the one of
 // browser-cheat-hosts-panel.test.mjs.
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
@@ -19,23 +19,22 @@ const item=(id,more={})=>({id,name:id,gift:false,allowed:true,reason:null,...mor
 const noHosts={choices:[],hosts:[],current:null,visits:{mostAtOnce:1,withManyPets:false},call:{allowed:false,reason:'noHosts'},send:{allowed:false,reason:'noHosts'}};
 const place=(id,name,items)=>({id,name,time:{supported:false,choices:[]},weather:{supported:false,choices:[]},hosts:noHosts,items:{items}});
 function fixture(room,{hidden=[],disabled=[]}={}){
- const f=dom(),calls=[];let state={ready:true,pets:[],inventory:{},room};
+ const f=dom(),calls=[],topics=[];let state={ready:true,pets:[],inventory:{},room};
  const cheats={snapshot:async()=>state,apply:async value=>{calls.push(value);return state;},control:key=>({hidden:hidden.includes(key),allowed:!hidden.includes(key)&&!disabled.includes(key)})};
- const api=createBrowserOptionsPanels({container:f.container,debug:{},sound:{},cheats,reset:async()=>{}});
+ const api=createBrowserOptionsPanels({container:f.container,debug:{},sound:{},cheats,help:name=>topics.push(name),reset:async()=>{}});
  const overlay=()=>f.container.children.find(e=>e.dataset.browserOptions),all=()=>overlay()?.children.find(e=>e.getAttribute('role')==='dialog').querySelectorAll('button,input,select,textarea,span,p,legend')??[];
  const button=name=>all().find(e=>e.tag==='button'&&e.textContent===name),field=name=>all().find(e=>e.getAttribute?.('aria-label')===name);
  const group=()=>all().find(e=>e.tag==='legend'&&e.textContent==='Room Items')?.parentElement??null,why=()=>group().querySelectorAll('span').find(e=>e.id==='cheat-room-item-reason').textContent;
- const rooms=()=>f.container.querySelectorAll('button').find(n=>n.dataset.cheatTab==='rooms').fire('click');
  const refresh=async value=>{state=value;await button('Refresh').fire('click');await settle();};
  const said=role=>f.container.querySelectorAll('p').find(e=>e.getAttribute('role')===role).textContent;
- return{...f,api,calls,cheats,button,field,group,why,rooms,refresh,said,choose:id=>{field('Item').value=id;field('Item').fire('change');}};
+ return{...f,api,calls,topics,cheats,button,field,group,why,refresh,said,choose:id=>{field('Item').value=id;field('Item').fire('change');}};
 }
 const KEY='menu.options.cheat_options.room_item';
 const west=()=>place('wildWest','Wild West',[item('Longhorn Skull'),item('Desert Tortoise'),item('Tumbleweedz')]);
 
-test('the Rooms tab lists the room\'s items and Bring sends the chosen one of the current room',async()=>{
- const f=fixture(west());await f.api.open('cheat');f.rooms();
- assert.equal(f.group().parentElement.dataset.cheatPanel,'rooms');
+test('Scene > Room Items lists the room\'s items and Bring sends the chosen one of the current room',async()=>{
+ const f=fixture(west());await f.api.open('room-items');
+ assert.equal(f.said('status'),'Current room: Wild West');
  assert.deepEqual(f.field('Item').children.map(o=>[o.value,o.textContent]),[['Longhorn Skull','Longhorn Skull'],['Desert Tortoise','Desert Tortoise'],['Tumbleweedz','Tumbleweedz']]);
  assert.equal(f.field('Item').value,'Longhorn Skull');assert.equal(f.field('Item').disabled,false);assert.equal(f.button('Bring').disabled,false);assert.equal(f.why(),'');assert.equal(f.button('Bring').getAttribute('aria-describedby'),'cheat-room-item-reason');
  f.choose('Tumbleweedz');await f.button('Bring').fire('click');await settle();
@@ -45,14 +44,14 @@ test('the Rooms tab lists the room\'s items and Bring sends the chosen one of th
  assert.deepEqual(f.calls.at(-1),{action:'bring-room-item',roomId:'wildWest',itemId:'Desert Tortoise'});assert.equal(f.why(),'The room has one Desert Tortoise at a time, and it is here.');assert.equal(f.said('alert'),'The room has one Desert Tortoise at a time, and it is here.');
  f.choose('Longhorn Skull');assert.equal(f.why(),'');f.choose('Desert Tortoise');assert.equal(f.why(),'','a new choice asks again');
  await f.button('Bring').fire('click');await settle();assert.equal(f.why(),'The room has one Desert Tortoise at a time, and it is here.');await f.refresh({ready:true,pets:[],inventory:{},room:west()});assert.equal(f.why(),'','a refreshed panel asks again');
- // What Bring does is in the Help page of Cheat Options (web/content/help/cheat-options.md), not in the window.
+ f.button('Help').fire('click');assert.deepEqual(f.topics,['room-items']);
  assert.ok(!f.group().querySelectorAll('p').some(e=>e.textContent.startsWith('Bring makes the chosen item come now')));
  f.api.dispose();
 });
 
 test('a gift says a host brings it; the game shows its own name for a toy; every reason has its sentence',async()=>{
  const arabia=reason=>place('arabia','Arabia',[item('Genie Lamp'),item('ScarabA',{gift:true,allowed:!reason,reason:reason??null})]);
- const f=fixture(arabia());await f.api.open('cheat');f.rooms();
+ const f=fixture(arabia());await f.api.open('room-items');
  assert.deepEqual(f.field('Item').children.map(o=>o.textContent),['Genie Lamp','ScarabA (A Host Brings It)']);
  f.choose('ScarabA');await f.button('Bring').fire('click');await settle();assert.deepEqual(f.calls,[{action:'bring-room-item',roomId:'arabia',itemId:'ScarabA'}]);assert.equal(f.said('status'),'A host is on the way with ScarabA.');
  for(const [reason,text]of [['host.policy','A host brings this item. Hosts Options is set to No hosts for this room.'],['host.allOff','A host brings this item. Disable all hosts is on in Hosts Options.'],
@@ -68,7 +67,7 @@ test('a gift says a host brings it; the game shows its own name for a toy; every
 });
 
 test('a room without items, the Editor and a game that is not running offer nothing and say so',async()=>{
- const f=fixture(place('kitchen','Kitchen',[]));await f.api.open('cheat');f.rooms();
+ const f=fixture(place('kitchen','Kitchen',[]));await f.api.open('room-items');
  assert.deepEqual(f.field('Item').children.map(o=>[o.value,o.textContent]),[['','This Room Brings No Items Of Its Own']]);assert.equal(f.field('Item').disabled,true);assert.equal(f.button('Bring').disabled,true);assert.equal(f.why(),'This room brings no items of its own.');
  await f.refresh({ready:true,pets:[],inventory:{},room:null});assert.equal(f.field('Item').disabled,true);assert.equal(f.button('Bring').disabled,true);assert.equal(f.why(),'The Editor and custom playscenes bring no items of their own.');
  await f.refresh({ready:false,reason:'Start the game before using cheats.',pets:[],inventory:null,room:null});assert.equal(f.button('Bring').disabled,true);assert.equal(f.why(),'');
@@ -78,7 +77,7 @@ test('a room without items, the Editor and a game that is not running offer noth
 });
 
 test('a refusal from the game is worded; other errors keep their words',async()=>{
- const f=fixture(west());await f.api.open('cheat');f.rooms();
+ const f=fixture(west());await f.api.open('room-items');
  for(const [code,text]of [['present','The room has one Longhorn Skull at a time, and it is here.'],['changing','The room is changing.'],['changed','The room’s items changed. Try again.'],['unavailable','The item could not be made.'],
    ['host.noArrival','A host brings this item. The host could not come.'],['host.present','A host brings this item. One host visits at a time (Most hosts at once is 1 in Hosts Options).'],['The game is busy. Try again when the current operation finishes.','The game is busy. Try again when the current operation finishes.']]){
   f.cheats.apply=async()=>{throw Error(code);};await f.button('Bring').fire('click');await settle();assert.equal(f.said('alert'),text,code);}
@@ -88,7 +87,7 @@ test('a refusal from the game is worded; other errors keep their words',async()=
 });
 
 test('room_item hides the group or keeps Bring off with its reason',async()=>{
- const hidden=fixture(west(),{hidden:[KEY]});await hidden.api.open('cheat');hidden.rooms();assert.equal(hidden.group(),null);assert.equal(hidden.field('Item'),undefined);assert.equal(hidden.button('Bring'),undefined);hidden.api.dispose();
- const disabled=fixture(west(),{disabled:[KEY]});await disabled.api.open('cheat');disabled.rooms();
+ const hidden=fixture(west(),{hidden:[KEY]});await hidden.api.open('room-items');assert.equal(hidden.group(),null);assert.equal(hidden.field('Item'),undefined);assert.equal(hidden.button('Bring'),undefined);hidden.api.dispose();
+ const disabled=fixture(west(),{disabled:[KEY]});await disabled.api.open('room-items');
  assert.equal(disabled.field('Item').disabled,true);assert.equal(disabled.button('Bring').disabled,true);assert.equal(disabled.why(),'Disabled for this game.');disabled.button('Bring').fire('click');await settle();assert.deepEqual(disabled.calls,[]);disabled.api.dispose();
 });

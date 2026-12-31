@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Red Shorts.clo",
+  "origin": "installation",
+  "size": 136300,
+  "sha256": "e9bdb8c53bf5ae7ad02b34614cf7012dc5b95680dcdc411d5e4857f7ff17481e",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 49152,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 81920,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 86016,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 46744
+    },
+    "sha256": {
+      "pe/headers.bin": "e68f5e48c7c1bacc34fa628dc1ab299a920eaa6fd4a358e6996313278d193cf5",
+      "pe/.text.bin": "e0d61acefb7d29c63983ee80ead92911209cb8d27b0b5d9bc5199c15989c9248",
+      "pe/.rdata.bin": "516839e9deaa4afd0c839eb84d4cc6ab3343d6ec95e64f842013fdcb28d60bd3",
+      "pe/.data.bin": "21d1b95df63f4ca1f3f3768b23572d640be8c7e76d4c6abd88af202ac89f561d",
+      "pe/.reloc.bin": "8372278bdc59223a106f1ba9e4028a0b0a8f2577e750b764d876299bab73a6ba",
+      "pe/debug.bin": "1738f6a26b9ace791cafa519a45f46379112b95d0d816cfd3dde9af13230c991"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Amoeba Onesie/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Amoeba Onesie/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_SHORTSRED", "language": 1033, "codepage": 0, "rva": 33680, "size": 785, "sha256": "b871b5e65483775f538466a2407745f1ebee33222031aeebf7635a57d12993dd", "kind": "lnz", "file": "lnz/CLOT_SHORTSRED.clz"},
+    {"type": "FLH", "name": "CLOT_SHORTSRED", "language": 1033, "codepage": 0, "rva": 34472, "size": 452, "sha256": "d78323dfdcd216c17b463f856b8a792a184ab6ecd9f0b494fa18366d2c3a8d25", "kind": "filmstrips", "file": "filmstrips/CLOT_SHORTSRED.flh", "note": {"label": "Red Shorts"}},
+    {"type": "FLH", "name": "CLOT_SHORTSRED_AWAY", "language": 1033, "codepage": 0, "rva": 34928, "size": 52, "sha256": "562e8d2354e254f5b3bdb11e86e89f0461afdff7d75215bf1c04c03ec0ef514e", "kind": "filmstrips", "file": "filmstrips/CLOT_SHORTSRED_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_SHORTSRED", "language": 1033, "codepage": 0, "rva": 34984, "size": 38752, "sha256": "80b42b23e5aadcb922c84f7d6a62349651673e5aab38ca62bd933e861c23ad0a", "kind": "filmstrips", "file": "filmstrips/CLOT_SHORTSRED.jxl", "note": {"frames": "filmstrips/CLOT_SHORTSRED.flh", "palette": "game", "label": "Red Shorts"}, "picture": {"sha256": "0108f5be34248d4c44d72dc95a993b14908d6943b4ed7218399e7fa4297c3bd1", "size": 41738, "width": 76, "height": 535, "bits": 8, "head": "424d0aa300000000000036040000280000004c000000170200000100080000000000d49e000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "FLM", "name": "CLOT_SHORTSRED_AWAY", "language": 1033, "codepage": 0, "rva": 73736, "size": 5460, "sha256": "4c57e298eef88d20204c4c1ab7241b37785774b33c46817875ae89a87524f2bc", "kind": "filmstrips", "file": "filmstrips/CLOT_SHORTSRED_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_SHORTSRED_AWAY.flh", "palette": "game"}, "picture": {"sha256": "2506519d8adf5b76b2f1e96b723e7f756a8b15d0ec702622c5c88b97dbb513b7", "size": 6538, "width": 60, "height": 91, "bits": 8, "head": "424d8a1900000000000036040000280000003c0000005b00000001000800000000005415000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SHORTSRED", "language": 1033, "codepage": 0, "rva": 79200, "size": 49, "sha256": "106ec5680bca690d57f6e0c08fa3fcd3099d2fea0912caeabbe164f4ce7b4a8d", "kind": "text", "file": "text/BEVENT_CLOT_SHORTSRED.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SHORTSRED", "language": 1033, "codepage": 0, "rva": 79256, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_SHORTSRED.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 79328, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 79408, "size": 100, "sha256": "20e611cada91ad94e5d334d2434b3be69bd873714a16c7b130e475d787d12031", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33600, "size": 76, "sha256": "575bc79ea69f8f38db0f89c930fae35fee5dbc2a18ec6d51287bc63f00a01fb3", "kind": "load info", "file": "load info.json"}
+  ]
+}

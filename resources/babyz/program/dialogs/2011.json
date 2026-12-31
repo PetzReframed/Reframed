@@ -1,0 +1,24 @@
+{
+  "template": "DIALOGEX",
+  "caption": "",
+  "x": 158,
+  "y": 175,
+  "width": 257,
+  "height": 107,
+  "style": "0x800008C0",
+  "exStyle": "0x00000200",
+  "helpId": 0,
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "weight": 0, "italic": 0, "charset": 1, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 4294967295, "class": "Static", "text": "Baby name:", "x": 26, "y": 41, "width": 48, "height": 9, "style": "0x50020002", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1262, "class": "Edit", "text": "", "x": 81, "y": 38, "width": 162, "height": 14, "style": "0x50810000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "Your Name:", "x": 27, "y": 66, "width": 47, "height": 9, "style": "0x50020002", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1263, "class": "Edit", "text": "", "x": 81, "y": 63, "width": 162, "height": 14, "style": "0x50810000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1, "class": "Button", "text": "OK", "x": 70, "y": 86, "width": 50, "height": 14, "style": "0x50030001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 2, "class": "Button", "text": "Cancel", "x": 136, "y": 86, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1261, "class": "Static", "text": "Please enter a name for your new baby!", "x": 9, "y": 10, "width": 240, "height": 10, "style": "0x50020001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1264, "class": "Static", "text": "If you like, you can always rename your baby later at any time.", "x": 9, "y": 22, "width": 240, "height": 10, "style": "0x50020001", "exStyle": "0x00000000", "helpId": 0}
+  ]
+}

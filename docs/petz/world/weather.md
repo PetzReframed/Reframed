@@ -2,7 +2,18 @@
 
 [Documentation](../../README.md) | [World](README.md)
 
-Weather Effects controls natural rain, snow and Wild West sandstorms. This page describes which restored rooms can receive precipitation and how the port handles weather without updating idle particles.
+Use **Scene → Weather Effects** to pick the current room's weather. **Natural Weather** lets the game choose. **Clear** keeps the sky clear. Each room remembers its selection and can follow the global Weather Effects setting or override it.
+
+## Rare weather
+
+In both room sets, the Adoption Center, Back Yard, Beach and South Seas Island can have thunderstorms or fog. The Snow Scene can have fog alongside its existing choices of rain and snow. These effects need an outdoor rain maker. They stay out of rooms that show precipitation through a window.
+
+With Natural Weather selected, the [outdoor weather controller](../../../web/petz/native-rare-weather.js) makes one draw after every two minutes of clear play. Each available effect has a 5% chance. A thunderstorm lasts 30–50 seconds and fog lasts 45–65 seconds. Rain, snow, a manual choice or leaving the room restarts the wait. A manual effect lasts until the selection changes or weather is disabled.
+
+- Thunderstorms use the original rain maker. The sky darkens and briefly brightens, followed by a [low rumble](../../../web/petz/browser-weather-thunder.js) through the Ambience volume control. A change of room or weather stops the sound. At the first light, [available pets](../../../web/petz/native-pet-discipline.js) with [Confidence](../pets/behavior-traits.md) below 50 startle. More confident pets use their camera flash reaction. The reaction works with the sound off and leaves sleeping, held or busy pets alone.
+- Fog suspends precipitation. Mist drifts across the distance, with a cooler tint at night and a clearer floor near the player.
+
+The [lighting pass](../../../web/petz/native-rare-weather-drawing.js) shades composed dirty rectangles as a front layer after room fixtures, ants, toys, pets and Case control hit-testing, splitting any overlapping regions so mist and storm glow never compound. An unshaded mirror of the composition surface lets [in-between motion and Ballz pose frames](../../../web/petz/browser-frame-motion.js) compose over clean pixels before applying the same front weather shader. The original room pictures stay unchanged. [Timing and rendering checks](../../../tests/petz/native-rare-weather.test.mjs) cover the draw interval, duration, thunder delay, front-layer coverage, smooth presentation phases, clipping and water colors.
 
 ## Weather in the Petz 4 room set
 
@@ -30,15 +41,20 @@ left or right. Leaving the room discards its transient storm, and disabling weat
 clears it on the next game update. A saved forced Sandstorm choice starts a new
 storm on returning to Wild West.
 
-The [sandstorm controller](../../../web/petz/native-sandstorm.js) uses 96 dust streaks, ten soft dust gusts
-and a local random stream seeded once at the start of a storm. Motion advances once
+The [sandstorm controller](../../../web/petz/native-sandstorm.js) uses a room-wide drifting airborne sand veil,
+16 broad wind-stretched dust gusts, a fixed pool of 640 interleaved sand grains, wind streaks and feathered sand
+ribbons, and a local random stream seeded once at the start of a storm. Motion advances once
 per original game tick. Rendering reads the current positions without advancing
 randomness or the simulation. The pool does not grow with window size or elapsed
-play time and creates no native actors, filmstrips or full-screen image buffers.
-The combined drawing work is bounded to fewer than 230,000 pixel visits per frame,
-even at maximum particle sizes. Translucent dust blends with the room, and its current and previous rectangles
-are repainted through the regular frame compositor. Resizing uses the live room
-bounds. Foreground sprites and controls are drawn after the dust.
+play time and creates no native actors, filmstrips or persistent full-screen image copies.
+The drifting veil and gusts evaluate on a 32-pixel horizontal grid and blend through the
+[WebAssembly fog-grid shader](../performance/wasm-kernels.md) (with a byte-identical JavaScript fallback),
+followed by viewport-scaled sunlit sand and dark desert-grit particles and a nighttime desert palette after dark.
+Storms spawn across the room width, fade in over one second (and fade out at the end of a natural storm), and
+shade composed dirty rectangles as a front layer ([native-sandstorm-drawing.js](../../../web/petz/native-sandstorm-drawing.js))
+after room fixtures, tumbleweeds, toys, pets and Case control hit-testing. When smooth presentation is active, an
+unshaded composition mirror supplies clean pixels to [motion and Ballz pose frames](../../../web/petz/browser-frame-motion.js)
+before applying the matching RGBA front sandstorm pass. Resizing uses the live room bounds.
 
 ### Tumbleweeds in a sandstorm
 
@@ -61,7 +77,9 @@ stream and create no native actors. Their ground contact is their motion anchor 
 changing crop of the rolling frames does not show as movement.
 
 [Focused sandstorm checks](../../../tests/petz/native-sandstorm.test.mjs) cover the
-fixed pool, both wind directions, update/draw separation, clipping, natural timing
+fixed pool, both wind directions, update/draw separation, room-wide veil and sand contrast across Classic and
+Widescreen daytime and nighttime palettes, WebAssembly SIMD/scalar/JavaScript byte parity, single-rectangle dirty
+restoration, clipping, natural timing
 and cleanup, and for tumbleweeds their entry and removal at the room's edges, the limit of three, their rows, their
 order among actors, palette drawing, the motion anchor, their cleanup and the reading of a sprite sequence.
 [Room-weather checks](../../../tests/petz/browser-cheat-room-weather.test.mjs)
@@ -188,8 +206,16 @@ snow (both runtimes, no pets; 4.2–7.0 before). That is still below 20.
 
 ## Bugs
 
+- [Travel during a weather change could freeze the backdrop on return](bugs/port/interrupted-weather-fade.md)
+
 - [Repeated rain and snow in the Petz 4 Family Room window](bugs/port/family-window-weather.md)
 
 - [Wild West weather selector rejected sandstorms](bugs/port/wild-west-weather-selector.md)
+
+- [Fog clipped under room fixtures and drew behind pets and toys](bugs/port/fog-clipped-under-room-assets.md)
+
+- [Wild West sandstorms were too faint to notice](bugs/port/wild-west-sandstorm-too-faint.md)
+
+- [Wild West sandstorms drew behind saloon doors, the pump, tumbleweeds and pets](bugs/port/sandstorm-behind-room-sprites.md)
 
 - [A toy in the air slowed the weather rooms nearly to a stop](../performance/bugs/port/things-in-the-air-slowed-the-weather-rooms.md) (port): Scene order took its slow path while a toy was in the air.

@@ -61,10 +61,14 @@ test('of the two special breeds the one that is on sorts first, so the rows left
  assert.deepEqual([false,true,PIG,BUNNY].map(on=>[0,1,2].map(mode=>nativePigsBunniesSkip({nativePigsBunnies:on},mode))),[[1,1,2],[0,0,0],[1,0,1],[0,1,1]]);
 });
 
-function menu(mode,names,on){
+function menu(mode,names,on,species=[]){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nativePigsBunnies:on,nextUnixTime:()=>123,nextRandom:()=>0,getNativeNullSprite:()=>null};
  const actor=constructNativeAdoptionSprite(heap,world.allocateNativePetConstruction(0x3d2c),world),s=actor.execution,labels=[];
  const rows=world.allocateNativePetConstruction(names.length*0x430);names.forEach((n,i)=>{const b=heap.bytes(rows,i*0x430+0x330,n.length+1);for(let j=0;j<n.length;j++)b[j]=n.charCodeAt(j);b[n.length]=0;});
+ species.forEach((engine,i)=>{
+  const b=heap.bytes(rows,(names.length-species.length+i)*0x430,0x430),view=new DataView(b.buffer,b.byteOffset,b.length);
+  view.setInt32(0x310,engine,true);view.setUint32(0x314,25,true);
+ });
  const thumbs=world.allocateNativePetConstruction(names.length*4);names.forEach((_n,i)=>heap.writePointer(thumbs,i*4,{bitmap:i}));s.field3d18=thumbs;
  const v=createNativeHeapRecordViews(heap,actor);for(let i=0;i<4;i++)Object.assign(v.record(0x3c60+i*16,16),{field0:10,field4:20,field8:130,fieldc:50});
  const shell={field75c:null,field278:mode,field540:{hwnd:1},field504:0,field508:0,flag50c:0};
@@ -73,6 +77,11 @@ function menu(mode,names,on){
   insertMenuItemA:(_m,index,byPosition,mii)=>{assert.equal(byPosition,1);labels.splice(index,0,String.fromCharCode(...(b=>b.subarray(0,b.indexOf(0)))(heap.readPointer(mii,36))));}});
  createNativeAdoptionPetMenu(world).request(actor,0);return labels;
 }
+test('Pick A Pet leaves out all custom breeds of each disabled animal',()=>{
+ assert.deepEqual(menu(2,['Tabby','Bunny','Hares','Hog','Pig'],false,[0,0,1,1]),['Random','Tabby']);
+ assert.deepEqual(menu(2,['Tabby','Hog','Pig','Bunny','Hares'],PIG,[1,1,0,0]),['Random','Tabby','Hog','Pig']);
+ assert.deepEqual(menu(2,['Tabby','Bunny','Hares','Hog','Pig'],BUNNY,[0,0,1,1]),['Random','Tabby','Bunny','Hares']);
+});
 test('Pick A Pet lists the trailing Pig and Bunny rows only with the switch on',()=>{
  assert.deepEqual(menu(2,['Alley Cat','Tabby','Bunny','Pig'],false),['Random','Alley Cat','Tabby']);
  assert.deepEqual(menu(2,['Alley Cat','Tabby','Bunny','Pig'],true),['Random','Alley Cat','Tabby','Bunny','Pig']);

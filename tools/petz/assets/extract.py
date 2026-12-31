@@ -162,7 +162,8 @@ class Placer:
             entry["sound"] = sound
         self.rows["files"].append({k: v for k, v in entry.items() if v is not None})
 
-    def module(self, tree: str, key: str, data: bytes, origin: str, row: dict | None, module, manifest: dict) -> dict:
+    def module(self, tree: str, key: str, data: bytes, origin: str, row: dict | None, module, manifest: dict,
+               *, program_data: dict | None = None) -> dict:
         """Convert a read module (entries with module, install, note and file set) into its folder; returns its doc."""
         files, owner, groups, held = convert(module, self.registered)
         records = pictures.store(files, held, self.palettes)
@@ -177,10 +178,12 @@ class Placer:
         doc = {"format": FORMAT, "install": key, "origin": origin, "size": len(data), "sha256": digest(data)}
         if row:
             doc["manifest"] = row
-        if key == PROGRAM:
+        if key == PROGRAM or program_data is not None:
             doc["pe"] = None
             doc["tables"] = []
-            for path, (text, original, where) in program_tables(data, manifest).items():
+            if program_data is None:
+                program_data = program_tables(data, manifest)
+            for path, (text, original, where) in program_data.items():
                 files[path] = text
                 groups[path] = "tables"
                 doc["tables"].append({"file": path, **where, "size": len(original), "sha256": digest(original)})
@@ -200,7 +203,7 @@ class Placer:
             if is_preview(path):  # derived: written for viewing, never shared, tracked or indexed
                 put(self.out / tree / path, payload, self.written)
                 continue
-            if f"{tree}/{path}" in OUTSIDE:  # kept once outside the tree: written there, never in the module folder
+            if key == PROGRAM and f"{tree}/{path}" in OUTSIDE:  # kept once outside the tree: written there, never in the module folder
                 same, shared = OUTSIDE[f"{tree}/{path}"], True
                 put(self.out / same, payload, self.written)
             else:
@@ -212,9 +215,10 @@ class Placer:
         if shared_map:
             doc["shared"] = shared_map
         put(self.out / tree / "module.json", module_json(doc), self.written)
-        for path, payload in outside_records(tree, doc, self.palettes).items():
-            put(self.out / path, payload, self.written)
-        self.rows["modules"].append({"tree": tree, "install": key, "target": target(key), "origin": origin,
+        if key == PROGRAM:
+            for path, payload in outside_records(tree, doc, self.palettes).items():
+                put(self.out / path, payload, self.written)
+        self.rows["modules"].append({"tree": tree, "install": key, "target": None if program_data is not None else target(key), "origin": origin,
                                      "size": len(data), "sha256": digest(data)})
         return doc
 

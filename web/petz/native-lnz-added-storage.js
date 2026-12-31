@@ -46,5 +46,12 @@ export function nativeLnzAddedSizeReference(storage, index) {
   if (word >= storage.length) fail(`field15110[${index}] DWORD13`);
   return storage[word];
 }
+// A packed Move or Project rule in the raw-frame loop. A rotation or
+// ball-count lookup can change the next word, so check each as it is read.
+export function nativeLnzRuleWord(storage, index, move, column) {
+  const at = index * (move ? 5 : 3) + column;
+  if (at >= storage.length) fail(`${move ? "field12908" : "field1b270"}[${index}] DWORD${column}`);
+  return storage[at];
+}
 export const nativeLnzProjectionDefinition = (storage, index) => row(projectionRows, storage, index, 3, "field1b270", false);
 export const nativeLnzMoveDefinition = (storage, index) => row(moveRows, storage, index, 5, "field12908", false);

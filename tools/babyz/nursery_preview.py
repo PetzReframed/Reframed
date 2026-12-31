@@ -13,6 +13,9 @@ from tools.babyz.ball_raster import Material, load_texture, run_pixels
 from tools.babyz.milk_materials import doll_materials, toy_materials
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.pose_lines import PoseLine, room_shapes
+from tools.babyz.program import script_source
+from tools.babyz.restored_toys import (RESTORED_3D_TOYS, RESTORED_DOLLS, RESTORED_RATTLES, RESTORED_SPOONS,
+                                       restored_skeleton, restored_source_module)
 
 
 CRIB_FRONT = ("NURSERY_CRIB", "Front")
@@ -22,26 +25,49 @@ STARTUP_PROPS = (
     CRIB_FRONT,
     ("NURSERY_SPACE_MOBILE", "Normal"),
 )
-RESTING_2D_TOYS = {"Rubber Star Ball": ("BALL_S1", "RestingA"), "Intercom": ("INTERCOM_X1", "OnResting")}
+# Each picture book has its own module and five spreads. The book's rest table (VA 0x7b4868) names the frame
+# under the two pictures of a spread (babyz/toys.md#the-picture-books).
+PICTURE_BOOKS = {f"{kind} Book": f"PICBOOK_X{number}" for number, kind in enumerate(
+    ("Alphabet", "Color", "Number", "Shape", "Toy"), 1)}
+BOOK_SPREADS = ("FrontRest", "MiddleRest", "MiddleRest", "MiddleRest", "BackRest")
+# GetCurrentPageConcepts (slot +0x3f4) lists the words a spread accepts. GetCurrentPagePictureBookReaction
+# (+0x3f8) chooses a separate reply. Shape Book's second spread accepts 12 but replies with 98. Number Book
+# writes the page number to the reaction's count at +0x1c instead (RVA 0x1340).
+BOOK_LESSONS = {
+    "Alphabet Book": [{"concepts": [letter, picture], "reaction": picture}
+                      for letter, picture in enumerate((9, 34, 107, 106, 10), 21)],
+    "Color Book": [{"concepts": [color], "reaction": color} for color in range(26, 31)],
+    "Number Book": [{"concepts": [15 + page], "count": page} for page in range(1, 6)],
+    "Shape Book": [{"concepts": [11, 88], "reaction": 88}, {"concepts": [12], "reaction": 98},
+                   {"concepts": [13, 96], "reaction": 96}, {"concepts": [14], "reaction": 14},
+                   {"concepts": [15], "reaction": 15}],
+    "Toy Book": [{"concepts": [toy], "reaction": toy} for toy in (88, 96, 98, 90, 89)],
+}
+# All five spreads have the same bounds for a saved book's place in the draw order.
+RESTING_2D_TOYS = {"Rubber Star Ball": ("BALL_S1", "RestingA"), "Intercom": ("INTERCOM_X1", "OnResting"),
+                   **{book: (name, BOOK_SPREADS[0]) for book, name in PICTURE_BOOKS.items()}}
 # Model resource, element ID and resting roll (engine units, 256 per turn). Each toy's InitToyExtraCode names
 # its model at toy module RVA 0x1120. babyz/nursery.md traces the rolls and the dolls' resting action.
 RESTING_3D_TOYS = {"Milk Bottle": ("MILK", "milk-bottle", 64), "Rattle": ("RATTLE", "rattle", -64),
                    "Panda Bear": ("PANDA", "panda-bear", 0), "Pink Rag Doll": ("DOLLY", "pink-rag-doll", 0),
                    "Brown Rag Doll": ("DOLLY2", "brown-rag-doll", 0), "Teddy Bear": ("BROWNTEDDY", "teddy-bear", 0),
-                   "Big Teddy Bear": ("BIGWHITETEDDY", "big-teddy-bear", 0),
+                   "Big Teddy Bear": ("BIGWHITETEDDY", "big-teddy-bear", 0), "Clown Doll": ("CLOWN", "clown-doll", 0),
                    # The Spoon draws each resting turn at random (the shared GetRestingX, Y and Z of Sprite_Spoon,
                    # VA 0x58b810 and 0x58b890), and the page draws it unturned.
                    "Spoon": ("SPOON", "spoon", 0),
+                   "Food Blob": ("FOODBLOB", "food-blob", 0),
                    # The Medicine Dropper's GetRestingX, Y and Z are that shared code too, and its InitToyExtraCode
                    # loads the model Dropper (module RVA 0x1123-0x1131, babyz/toys.md#the-medicine-dropper).
-                   "Medicine Dropper": ("DROPPER", "medicine-dropper", 0)}
+                   "Medicine Dropper": ("DROPPER", "medicine-dropper", 0),
+                   **RESTORED_3D_TOYS}
 # These share the Sprite_Doll class with its DOLL skeleton and script.
-DOLLS = {"Panda Bear", "Pink Rag Doll", "Brown Rag Doll", "Teddy Bear", "Big Teddy Bear"}
+DOLLS = {"Panda Bear", "Pink Rag Doll", "Brown Rag Doll", "Clown Doll", "Teddy Bear", "Big Teddy Bear"}
+ALL_DOLLS = DOLLS | set(RESTORED_DOLLS)
 # The toys whose ball state asks for the outline around the model: the dolls through Sprite_Doll::InitToyExtraCode
 # (Babyz.exe VA 0x69c6d5 and 0x69c6df), and the Rattle, the Spoon and the Medicine Dropper through their modules' own
 # (module VA 0x10001278 and 0x1000127e, 0x1000113d and 0x10001143, 0x10001139 and 0x1000113f). The Milk Bottle's
 # module sets neither byte (babyz/live-drawing.md#the-outline-around-the-baby).
-OUTLINED_TOYS = DOLLS | {"Rattle", "Spoon", "Medicine Dropper"}
+OUTLINED_TOYS = ALL_DOLLS | {"Rattle", "Spoon", "Medicine Dropper", *RESTORED_RATTLES, *RESTORED_SPOONS}
 
 
 def first_fill_points(width: int, height: int) -> list[tuple[str, tuple[int, int]]]:
@@ -99,14 +125,15 @@ def posed_3d_toys(game_dir: Path, colors: list[str], toy: str, rolls, hidden: tu
     relative to the model origin, and its `shapes` drawn around that origin."""
     model = RESTING_3D_TOYS[toy][0]
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
-    executable = (game_dir / "Babyz.exe").read_bytes() if toy in DOLLS else None
+    commands = script_source(game_dir) if toy in ALL_DOLLS else None
+    skeleton = restored_skeleton(toy)
     loaded = {}
     poses = []
     for roll in rolls:
-        if toy in DOLLS:
-            report = doll_materials(module, executable, colors, model, toy, roll)
+        if toy in ALL_DOLLS:
+            report = doll_materials(module, commands, colors, model, toy, roll)
         else:
-            report = toy_materials(module, colors, model, toy, roll, groups=groups, frame=skeleton_frame)
+            report = toy_materials(module, colors, model, toy, roll, skeleton=skeleton, groups=groups, frame=skeleton_frame)
         frame = report["restingFrame"]
         textures = []
         for texture in report["textures"]:
@@ -142,7 +169,7 @@ def posed_3d_toys(game_dir: Path, colors: list[str], toy: str, rolls, hidden: tu
             # DrawPaintBallz moves a paint texture with its textured parent's angles (VA 0x48bb79-0x48bbd4).
             turn = parent.turn if parent and parent.textured() else (0, 0)
             paints.setdefault(paint["parent"], []).append(
-                (paint["rect"], paint["fill"]["rgb"], material({**spec, "outlineColor": None}, turn)))
+                (paint["rect"], paint["fill"]["rgb"], material(spec, turn)))
         lines = [PoseLine(line["start"], line["end"], line["fillIndex"], line["startWidthPercent"],
                           line["endWidthPercent"], fuzz=line["fuzz"], outline=line["fullOutline"],
                           left=line["leftColor"]["index"] if line["leftColor"] else -1,
@@ -163,8 +190,14 @@ def resting_3d_toy(game_dir: Path, colors: list[str], toy: str, center: tuple[in
     with the added balls of `groups` and the palette index `fills` gives a ball instead of its own.
     `points` holds every ball's resting position relative to `origin`."""
     # Host::InitFillToyz creates no toy when the module cannot be loaded (VA 0x5e3709).
-    if not (game_dir / "Resource/Toyz" / f"{toy}.toy").is_file():
+    source_mod = restored_source_module(toy) or toy
+    if not (game_dir / "Resource/Toyz" / f"{source_mod}.toy").is_file():
         return None
+    if toy in RESTORED_3D_TOYS:
+        rez_path = game_dir / "Resource/BabyzRez.dll"
+        if not rez_path.is_file() or not any((r.kind, r.name.upper()) == ("LNZ", RESTORED_3D_TOYS[toy][0])
+                                             for r in PeFile(rez_path).resources):
+            return None
     _, element, roll = RESTING_3D_TOYS[toy]
     pose, = posed_3d_toys(game_dir, colors, toy, (roll,), hidden, groups, fills)
     left, top, right, bottom = pose["bounds"]

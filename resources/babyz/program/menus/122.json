@@ -1,0 +1,17 @@
+{
+  "template": "MENU",
+  "items": [
+    {"text": "Popup", "items": [
+      {"id": 21001, "text": "Clothes Closet"},
+      {"id": 0, "text": ""},
+      {"id": 0, "text": ""},
+      {"id": 21494, "text": "Playpen"},
+      {"id": 21495, "text": "Desktop"},
+      {"id": 0, "text": ""},
+      {"id": 21496, "text": "www.petz.com"},
+      {"id": 21498, "text": "Petz Publisher"},
+      {"id": 0, "text": ""},
+      {"id": 21497, "text": "Exit"}
+    ]}
+  ]
+}

@@ -29,7 +29,11 @@ test('a file that carries a Petz 4 breed program is the child of the Petz 5 bree
  assert.deepEqual([info.parent,info.petz4,info.replaces,info.id,info.palette,info.breedName],['Persian.cat',true,'Persian.cat',1003,'Festive','Persian']);
  const renamed=inspectCustomBreedFile('Pershex.cat',makeHexedBreed(persian,{parentName:'Persian',name:'Pershex',id:21010}));
  assert.deepEqual([renamed.parent,renamed.petz4,renamed.replaces,renamed.id],['Persian.cat',true,null,21010]);
- for(const name of ['Bunny.cat','Pig.dog'])refusal(()=>inspectCustomBreedFile(name,old(name)),'parent-special');
+ for(const name of ['Bunny.cat','Pig.dog']){
+  const description=inspectCustomBreedFile(name,old(name));
+  assert.equal(description.replaces,name);
+  assert.equal(description.petz4,true);
+ }
  const broken=hexed.slice();broken[0x1400]^=1;refusal(()=>inspectCustomBreedFile('Persian.cat',broken),'code');
  const packets=serverPackets(),packet=buildBreedStartupPacket({fileName:'Persian.cat',bytes:hexed,stockPackets:packets}),shipped=packets.find(p=>p.modules[0].container==='Catz/Persian.cat');
  assert.equal(packet.modules[0].container,'Catz/Persian.cat');assert.notEqual(packet.modules[0].sha256,shipped.modules[0].sha256);

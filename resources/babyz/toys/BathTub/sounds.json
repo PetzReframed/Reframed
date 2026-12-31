@@ -1,0 +1,11 @@
+{
+ "HANDSPLASH01": {"file": "sounds/HANDSPLASH01.wav", "label": "handsplash01", "format": "IMA ADPCM, 22050 Hz, mono, 0.377 s", "lists": {"Toyz/BathTub.toy SOUNDS_BATHTUB_X1": [0]}},
+ "HANDSPLASH02": {"file": "sounds/HANDSPLASH02.wav", "label": "handsplash02", "format": "IMA ADPCM, 22050 Hz, mono, 0.568 s", "lists": {"Toyz/BathTub.toy SOUNDS_BATHTUB_X1": [1]}},
+ "SPLASH01": {"file": "sounds/SPLASH01.wav", "label": "splash01", "format": "IMA ADPCM, 22050 Hz, mono, 1.153 s", "lists": {"Toyz/BathTub.toy SOUNDS_BATHTUB_X1": [2]}},
+ "SPLASH02": {"file": "sounds/SPLASH02.wav", "label": "splash02", "format": "IMA ADPCM, 22050 Hz, mono, 1.235 s", "lists": {"Toyz/BathTub.toy SOUNDS_BATHTUB_X1": [3]}},
+ "WATERMOVE01": {"file": "sounds/WATERMOVE01.wav", "label": "watermove01", "format": "IMA ADPCM, 22050 Hz, mono, 1.011 s", "lists": {"Toyz/BathTub.toy SOUNDS_BATHTUB_X1": [4]}},
+ "WATERMOVE02": {"file": "sounds/WATERMOVE02.wav", "label": "watermove02", "format": "IMA ADPCM, 22050 Hz, mono, 1.011 s", "lists": {"Toyz/BathTub.toy SOUNDS_BATHTUB_X1": [5]}},
+ "WATERMOVE03": {"file": "sounds/WATERMOVE03.wav", "label": "watermove03", "format": "IMA ADPCM, 22050 Hz, mono, 0.723 s", "lists": {"Toyz/BathTub.toy SOUNDS_BATHTUB_X1": [6]}},
+ "WATERMOVE04": {"file": "sounds/WATERMOVE04.wav", "label": "watermove04", "format": "IMA ADPCM, 22050 Hz, mono, 0.969 s", "lists": {"Toyz/BathTub.toy SOUNDS_BATHTUB_X1": [7]}},
+ "WATERMOVE05": {"file": "sounds/WATERMOVE05.wav", "label": "watermove05", "format": "IMA ADPCM, 22050 Hz, mono, 1.297 s", "lists": {"Toyz/BathTub.toy SOUNDS_BATHTUB_X1": [8]}}
+}

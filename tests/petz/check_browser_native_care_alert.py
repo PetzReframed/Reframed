@@ -14,6 +14,7 @@ import argparse, json, threading, time
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
+from tests.petz.check_browser_native_adoption_menu import choose_adoption
 from tests.petz.native_application_context import native
 from tests.petz.native_dialog_geometry import check_dialog_geometry
 from tests.petz.check_browser_native_goto import AREA, BUTTON
@@ -88,8 +89,7 @@ def run(browser, origin, runtime):
                 break
             press(free)
             poll("()=>document.querySelector('[data-native-popup=true]')!==null")
-            page.locator('[data-native-popup="true"] [data-command-id="3015"]').click()
-            page.locator('[data-native-submenu-panel] [data-command-id="3015"]').click()
+            choose_adoption(page, 3015)
             until = time.monotonic() + 120
             while native(page, "(R,C,G,i)=>R.owners.world.global66aacc.execution['field'+(0x3cf0+i*16).toString(16)]===null", free):
                 assert time.monotonic() < until, 'no pet arrived in slot ' + str(free)

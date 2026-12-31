@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {drawBallModel} from "../../web/babyz/ball-model-drawing.mjs";
 import {createWardrobe, dressedForm, garmentModel} from "../../web/babyz/clothing.mjs";
+import {hitClothesBall} from "../../web/babyz/entry-playback.mjs";
 import {bindLiveModels, drawBabyFrame, liveFrameAttributes, pictureMarkup} from "../../web/babyz/live-models.mjs";
 
 // A garment of `kind` that restyles the balls `balls` in palette color `fill`.
@@ -95,6 +96,9 @@ test("an added garment brings balls and lines of its own, fitted to the ball it 
   assert.deepEqual([grown.attached[4], grown.balls[4].diameter, grown.balls[1].diameter], [[1, 7, -9, 4], 25, 42]);
   form.clothing.garments.Shirt.balls[0][5] = 1;
   assert.deepEqual(form, before);
+  // The combined factor .7 * 1.25 gives 10.5 exactly. Scaling 12 by .7 first loses the half.
+  form.clothing.garments.Hat = {...hat, size: 14, scales: [.5, .7, 8]};
+  assert.equal(dressedForm(form, ["Hat"]).balls[4].diameter, 11);
 });
 
 test("a garment goes on only over the kinds it can be worn with", () => {
@@ -164,6 +168,25 @@ test("a jumper takes the socks off too and brings both back", () => {
   assert.deepEqual(clothes.state().worn, ["Socks", "Coveralls"]);
 });
 
+test("an imported jumper brings back the saved diaper and socks when the matching modules are available", () => {
+  const saved = {lastDiaper: "Other Diaper", lastSocks: "Other Socks"};
+  const outfit = {garments: GARMENTS, worn: ["Jumper"]};
+  const clothes = createWardrobe(outfit, 100, saved);
+  assert.equal(clothes.take(4, false), "Jumper");
+  assert.deepEqual(clothes.state().worn, ["Other Socks", "Other Diaper"]);
+  // A kept outfit supersedes the imported one, including its remembered pieces.
+  assert.ok(clothes.wear({worn: ["Jumper"], diaper: "White Diaper", socks: ""}));
+  clothes.take(4, false);
+  assert.deepEqual(clothes.state().worn, ["White Diaper"]);
+  for (const names of [{lastDiaper: "Missing", lastSocks: "Unknown"}, {lastDiaper: "Hat", lastSocks: "Shirt"}]) {
+    const fallback = createWardrobe(outfit, 100, names);
+    fallback.take(4, false);
+    assert.deepEqual(fallback.state().worn, ["White Diaper"]);
+  }
+  const visible = createWardrobe({...outfit, worn: ["White Diaper", "Socks"]}, 100, saved);
+  assert.deepEqual(visible.state(), {worn: ["White Diaper", "Socks"], diaper: "White Diaper", socks: "Socks"});
+});
+
 test("a kept state comes back, and one the baby cannot wear changes nothing", () => {
   const kept = {worn: ["Shirt", "Jumper"], diaper: "White Diaper", socks: ""};
   const clothes = wardrobe("White Diaper"), before = clothes.state();
@@ -213,7 +236,7 @@ test("the tub takes every garment off but the bubble suit, which only a diaper's
   assert.equal(wardrobe().suit(), false);
 });
 
-test("the page draws the baby shown in the clothes it wears as they change, and answers about them", () => {
+function clothingPage() {
   const ball = fields => ({diameter: 10, shown: true, fill: 40, outline: -1, outlineColor: -1, fuzz: 0, texture: null,
                            ...fields});
   const form = {
@@ -234,9 +257,10 @@ test("the page draws the baby shown in the clothes it wears as they change, and 
   const listeners = {}, changes = [], globalObserver = globalThis.MutationObserver;
   let elements;
   // Starts the page, with the clothes its storage kept.
-  const start = clothes => {
+  const start = (clothes, saved) => {
     elements = {"baby-live": {textContent: JSON.stringify(form), dataset: clothes ? {clothes: JSON.stringify(clothes)} :
       {}}, "entry-reference-0": group("10"), "entry-reference-1": group("11")};
+    if (saved) elements["babyz-storage"] = {dataset: saved};
     place.attributes.href = "#entry-reference-0";
     globalThis.MutationObserver = class { observe() {} };
     try {
@@ -248,13 +272,62 @@ test("the page draws the baby shown in the clothes it wears as they change, and 
       globalThis.MutationObserver = globalObserver;
     }
   };
+  const ask = detail => { listeners["babyz-baby-clothes"]({detail}); return detail; };
+  return {form, start, place, listeners, changes, ask, group: id => elements[id]};
+}
+
+test("a press where a hat and glasses overlap takes off the one drawn in front after they reach equal depth", () => {
+  const {form, start, place, listeners, ask, group} = clothingPage();
+  // The hat hangs from ball 0, the glasses from ball 1. The glasses start behind the hat.
+  form.clothing.garments.Hat = added(8, [[0, -8, 0, 8, 70, 53, 0, -1, -1]]);
+  form.clothing.garments.Glasses = added(12, [[0, -8, 0, 8, 80, 53, 0, -1, -1]], {parent: 1});
+  form.frames[11].frame[1] = [0, 0, 0, 0, 0, 0];
+  start();
+  assert.equal(ask({put: "Hat"}).done, true);
+  const {state: {worn}} = ask({put: "Glasses"});
+  const dressed = dressedForm(form, worn), first = drawBabyFrame(dressed, 10);
+  const next = drawBabyFrame(dressed, 11, first.depthOrder);
+  const id = "entry-reference-1";
+  // Reading a pose ahead of time must not fix its pick order before it is drawn.
+  listeners["babyz-baby-frame"]({detail: {place, read: id}});
+  place.attributes.href = "#" + id;
+  listeners["babyz-baby-frame"]({detail: {place}});
+  assert.equal(group(id).innerHTML, pictureMarkup(next, {clipId: "live-eye-" + id}));
+  assert.deepEqual(next.balls.filter(([ball]) => ball >= 2).map(([ball]) => ball), [3, 2]);
+  const press = () => hitClothesBall(JSON.parse(group(id).attributes["data-hit-balls"]), 0, -8, ask({}).balls, 10);
+  assert.equal(ask({take: press()}).taken, "Hat");
+  assert.deepEqual(ask({}).state.worn, ["Glasses"]);
+  assert.equal(ask({take: press()}).taken, "Glasses");
+});
+
+test("a hat drawn in the hand combines depth swing with roll around its center", () => {
+  const {form, start, listeners} = clothingPage();
+  // Two visible balls at different depths make the pitch visible even after centering the drawing.
+  form.clothing.garments.Hat.added.push([-8, 7, -15, 10, 80, 53, 0, -1, -1]);
+  start();
+  const pictures = [];
+  for (const rotationYZ of [0, 16]) {
+    const detail = {garment: "Hat", roll: -5, rotationYZ};
+    listeners["babyz-garment-frame"]({detail});
+    const picture = drawBallModel({...garmentModel(form, "Hat"), roll: -5, rotationYZ});
+    const [x, y] = [-(picture.width >> 1), -(picture.height >> 1)];
+    assert.equal(detail.frame.attributes["data-hold"], "0,0");
+    assert.equal(detail.frame.innerHTML,
+      `<rect x="${x}" y="${y}" width="${picture.width}" height="${picture.height}" fill="none"/>` +
+      pictureMarkup(picture, {dx: x - picture.bounds[0], dy: y - picture.bounds[1]}));
+    pictures.push(detail.frame.innerHTML);
+  }
+  assert.notEqual(pictures[0], pictures[1]);
+});
+
+test("the page draws the baby shown in the clothes it wears as they change, and answers about them", () => {
+  const {form, start, place, listeners, changes, ask, group} = clothingPage();
   start();
   // The movable toys hear that the page draws the garments that the hand takes.
   assert.deepEqual(changes.splice(0), [["babyz-garments-ready"]]);
-  const ask = detail => { listeners["babyz-baby-clothes"]({detail}); return detail; };
   // The shown frame is the picture of the dressed form, and its data that picture's.
   const check = (id, number, worn) => {
-    const dressed = dressedForm(form, worn), shown = elements[id];
+    const dressed = dressedForm(form, worn), shown = group(id);
     assert.equal(shown.innerHTML, pictureMarkup(drawBabyFrame(dressed, number), {clipId: `live-eye-${id}`}));
     for (const name of worn) {
       const {balls, added} = form.clothing.garments[name];
@@ -284,7 +357,7 @@ test("the page draws the baby shown in the clothes it wears as they change, and 
   // afresh with it.
   assert.deepEqual(ask({put: "Hat"}).balls, [2, 3]);
   check("entry-reference-1", 11, ["Hat"]);
-  assert.ok(elements["entry-reference-1"].attributes["data-hit-balls"].includes("[3,"));
+  assert.ok(group("entry-reference-1").attributes["data-hit-balls"].includes("[3,"));
   assert.equal(ask({take: 3, table: false}).taken, "Hat");
   check("entry-reference-1", 11, []);
   // The tub takes everything off and names each garment with its kind, and the lift out of the tub puts the bubble
@@ -315,6 +388,35 @@ test("the page draws the baby shown in the clothes it wears as they change, and 
                                 display: "none"});
   assert.equal(innerHTML, `<rect x="${x}" y="${y}" width="${picture.width}" height="${picture.height}" fill="none"/>` +
     pictureMarkup(picture, {dx: x - picture.bounds[0], dy: y - picture.bounds[1]}));
+
+  // The initial frame wears the jumper. Both saved garments return instead of the default White Diaper.
+  form.clothing.garments.Jumper = garment(3, [0, 1]);
+  form.clothing.garments["Other Diaper"] = garment(1, [1], 80);
+  form.clothing.worn = ["Jumper"];
+  start(null, {lastDiaper: "Other Diaper", lastSocks: "Socks"});
+  check("entry-reference-0", 10, ["Jumper"]);
+  assert.deepEqual(ask({take: 1, table: false}).state.worn, ["Socks", "Other Diaper"]);
+  check("entry-reference-0", 10, ["Socks", "Other Diaper"]);
+});
+
+test("a continuing visit in the Clothes Closet keeps a bubble suit or undressed bath state, while a new visit diapers", () => {
+  const {form, start, ask} = clothingPage();
+  form.clothing.garments["White Diaper"] = garment(1, [1]);
+  start({worn: ["Bubble Pants Center"], diaper: "White Diaper", socks: ""},
+        {continuingVisit: "true", room: "Clothes Closet"});
+  assert.deepEqual(ask({}).state.worn, ["Bubble Pants Center"]);
+  assert.equal(ask({}).suited, true);
+  start({worn: [], diaper: "White Diaper", socks: ""},
+        {continuingVisit: "true", room: "Clothes Closet"});
+  assert.deepEqual(ask({}).state.worn, []);
+  assert.equal(ask({}).diapered, false);
+  // Leaving for another room or starting a fresh visit still removes the suit and puts on a diaper.
+  start({worn: ["Bubble Pants Center"], diaper: "White Diaper", socks: ""},
+        {continuingVisit: "true", room: "Kitchen"});
+  assert.deepEqual(ask({}).state.worn, ["White Diaper"]);
+  start({worn: ["Bubble Pants Center"], diaper: "White Diaper", socks: ""},
+        {continuingVisit: "false", room: "Clothes Closet"});
+  assert.deepEqual(ask({}).state.worn, ["White Diaper"]);
 });
 
 test("a garment in the hand keeps its own size and place, and its balls take the third color of their ramps", () => {

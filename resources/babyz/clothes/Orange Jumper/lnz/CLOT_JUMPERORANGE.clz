@@ -1,0 +1,47 @@
+[Flat Clothing] ; Orange Jumper
+; kind: Diaper,Coveralls,Jumper,Onesie,Pants,Shirt,Socks,Hat,Hat2,NoseThing,NoseThing2,Glasses
+Jumper
+; textures                           isremapable    width height (optional)
+\art\AutoBuild\CottonOrange.bmp		0
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+;diaper
+66      191     202     2      0       1         0       0
+67      191     202     2      0       1         0       0
+70      191     202     2      0       1         0       0
+;pants (include diapers above)
+71      191     202     2      0       1         0       0
+72	191     202     2      0       1         0       0
+0      	191     202     2      0       1         0       0
+1      	191     202     2      0       1         0       0
+;shirt short sleeve
+4      	191     202     2      0       1         0       0
+94      191     53     2     -1       1         0       0
+95      191     53     2     -1       1         0       0
+10      191     53     2     -1       1         0       0
+11      191     53     2     -1       1         0       0
+;sleeves
+30      191     53     3     -1       1         0       0
+31      191     53     3     -1       1         0       0
+116     200     53     1     -1       1         0       -1
+117     200     53     1     -1       1         0       -1
+;socks
+2       191     53     2     -1       1         0       0
+3       191     53     2     -1       1         0       0
+5       191     53     2     -1       5         0       0
+6       191     53     2     -1       5         0       0
+59      191     202     2      0       1         0       0
+60      191     202     2     -2       1         0       0
+61      191     53     2     -1       1         0       0
+62      191     53     2     -1       1         0       0
+64      191     53     2     -1       1         0       0
+65      191     53     2     -1       1         0       0
+102     191     53     2     -1       13        0       0
+103     191     53     2     -1       13        0       0
+104     191     53     2     -1       13        0       0
+105     191     53     2     -1       13        0       0
+106     191     202     2      0       13        0       0
+107     191     202     2     -2       13        0       0
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+end ; paintballs

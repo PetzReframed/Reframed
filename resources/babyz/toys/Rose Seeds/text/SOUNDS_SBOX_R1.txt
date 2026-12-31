@@ -1,0 +1,7 @@
+Sounds root path=Art\Sprites\Toyz\SBox_R1\Sounds
+ty_dropbox01.wav
+ty_dropbox02.wav
+ty_dropbox03.wav
+ty_dropbox04.wav
+ty_pickbox01.wav
+ty_pickbox02.wav

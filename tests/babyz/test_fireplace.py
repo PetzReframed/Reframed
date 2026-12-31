@@ -91,6 +91,7 @@ class FireplaceTests(unittest.TestCase):
         # The lighting, the hiss, the crackles, the fading hiss and the switch's clicks, by slot of the list.
         sounds = json.loads(re.search(r'<script type="application/json" id="fireplace-audio">(.*?)</script>',
                                       scripts)[1])
+        self.assertIs(sounds.pop("areaSound"), True)
         self.assertEqual({key: value for key, value in sounds.items() if key != "clips"},
                          {"light": [0], "hiss": [1], "crackle": [2, 3, 4], "fade": [5], "switch": [6, 7, 8]})
         self.assertEqual(len(sounds["clips"]), len(RECORDINGS))
@@ -121,7 +122,8 @@ class FireplaceTests(unittest.TestCase):
         html = output.read_text(encoding="utf-8")
         # The fire leaves the room's image and draws above it with the switch, below the baby.
         self.assertNotIn(fireplace.FIRE, drawn)
-        self.assertIn("FAMILYROOM_WIND", drawn)
+        self.assertNotIn("FAMILYROOM_WIND", drawn)
+        self.assertIn('data-nursery-window="FAMILYROOM_WIND"', html)
         self.assertEqual(html.count('id="family-room-fire"'), 1)
         self.assertLess(html.index('<img style="inset:0;width:100%;height:100%"'), html.index('class="fireplace"'))
         self.assertLess(html.index('class="fireplace"'), html.index('aria-label="Baby in the Family Room"'))

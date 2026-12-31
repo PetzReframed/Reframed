@@ -16,8 +16,9 @@ from unittest import mock
 
 from deploy.compression import CompressionIndex
 from deploy.web_releases import WebReleases
-from tools.shared import pr_image_scope
-from tools.shared.browser_test_scope import affected_games
+from tools.shared import ci_unittest, pr_image_scope
+from tools.shared.browser_test_scope import affected_games, browser_scope
+from tools.shared.desktop_test_scope import desktop_scope
 from tools.shared.prepare_http_compression import prepare
 from tools.shared.build_game_artifact import allowed
 
@@ -34,6 +35,26 @@ def run_steps(workflow):
             yield step, '\n'.join(commands)
 
 
+def source_ci_unittest_selectors(source_text):
+    selectors = []
+    for line in source_text.splitlines():
+        if 'python -m tools.shared.ci_unittest ' not in line:
+            continue
+        tokens = line.split('python -m tools.shared.ci_unittest ', 1)[1].split()
+        index = 0
+        while index < len(tokens):
+            if tokens[index] == '--manifest' and index + 1 < len(tokens):
+                selectors.extend(ci_unittest.load_manifest(ROOT / tokens[index + 1]))
+                index += 2
+            elif tokens[index].startswith('--manifest='):
+                selectors.extend(ci_unittest.load_manifest(ROOT / tokens[index].split('=', 1)[1]))
+                index += 1
+            else:
+                selectors.append(tokens[index])
+                index += 1
+    return selectors
+
+
 class ImageInputsTests(unittest.TestCase):
     def step_running(self, workflow, *commands):
         matches = [step for step, script in run_steps(workflow) if all(text in script for text in commands)]
@@ -41,18 +62,23 @@ class ImageInputsTests(unittest.TestCase):
         return matches[0]
 
     def test_room_performance_only_checks_out_baselines_from_the_event_commit_history(self):
-        path = '.github/workflows/petz-room-performance.yml'
+        path = '.github/workflows/performance.yml'
         workflow = (ROOT / path).read_text(encoding='utf-8')
         checkouts = re.findall(r'uses: actions/checkout@[^\n]+\n        with:\n((?:          [^\n]+\n)+)', workflow)
-        self.assertEqual(len(checkouts), 2)
+        self.assertEqual(len(checkouts), 4)
         for options in checkouts:
             self.assertNotIn('ref:', options)
             self.assertIn('persist-credentials: false', options)
-        self.assertIn('path: baseline-game', checkouts[1])
-        self.assertIn('fetch-depth: 0', checkouts[1])
-        selection = workflow.split('working-directory: baseline-game', 1)[1].split('\n      - ', 1)[0]
-        self.assertIn('trusted=$(git rev-list "$GITHUB_SHA" | grep -Fxi -- "$BASELINE") || {', selection)
-        self.assertIn('git checkout --detach "$trusted"', selection)
+        baselines = [options for options in checkouts if 'path: baseline-game' in options]
+        self.assertEqual(len(baselines), 2)
+        for options in baselines:
+            self.assertIn('fetch-depth: 0', options)
+        selections = [step for step, script in run_steps(workflow)
+                      if 'working-directory: baseline-game' in step and 'git checkout --detach' in script]
+        self.assertEqual(len(selections), 2)
+        for selection in selections:
+            self.assertIn('trusted=$(git rev-list "$GITHUB_SHA" | grep -Fxi -- "$BASELINE") || {', selection)
+            self.assertIn('git checkout --detach "$trusted"', selection)
         self.assertIsNone(pr_image_scope.affects_image([path], set()))
 
     def test_browser_fixture_checkout_covers_probes_and_their_imports_without_game_assets(self):
@@ -86,13 +112,15 @@ class ImageInputsTests(unittest.TestCase):
 
     def test_playpen_downloads_browser_engines_after_the_nonbrowser_checks(self):
         workflow = BROWSER_WORKFLOW.read_text(encoding='utf-8')
-        playpen = workflow.split('\n  oddballz:\n', 1)[1].split('\n  pack-room:\n', 1)[0]
+        playpen = workflow.split('\n  oddballz:\n', 1)[1].split('\n  babyz-rebuilt-house:\n', 1)[0]
         install = 'python -m playwright install --with-deps --no-shell chromium webkit'
         self.assertEqual(playpen.count(install), 1)
         before, after = playpen.split(install)
         self.assertLess(before.index('pip install -r tests/shared/requirements.txt'),
                         before.index('python -m tools.oddballz.assets bundle --include-food'))
-        self.assertIn('tests.oddballz.test_browser_oddballz_dynaroo_oracle', before)
+        self.assertIn('--manifest tests/oddballz/python-asset-suites.txt', before)
+        self.assertIn('tests.oddballz.test_browser_oddballz_dynaroo_oracle',
+                      ci_unittest.load_manifest(ROOT / 'tests/oddballz/python-asset-suites.txt'))
         self.assertIn('tests/oddballz/asset-suites.txt', before)
         self.assertIn('python -u -m tests.oddballz.check_browser_oddballz_playpen', after)
 
@@ -102,21 +130,125 @@ class ImageInputsTests(unittest.TestCase):
         for path in ('web/petz/scene.js', 'tests/petz/check_browser_room_cheats.py',
                      'resources/restored-rooms/rooms.json', 'resources/petz/index.json'):
             self.assertEqual(affected_games([path]), (True, False), path)
+        self.assertEqual(affected_games(['desktop/src/asset-editor.js']), (True, False))
         self.assertEqual(affected_games(['tests/oddballz/check_browser_oddballz_playpen.py']), (False, True))
         self.assertEqual(affected_games(['web/babyz/index.html']), (False, False))
         self.assertEqual(affected_games(['web/petz/a.js', 'web/oddballz/b.js']), (True, True))
         self.assertEqual(affected_games(None), (True, True))
         for path in (BRIDGE.relative_to(ROOT).as_posix(), FORMATS_BRIDGE.relative_to(ROOT).as_posix(),
-                     'web/shared/engine.js', 'tests/shared/requirements.txt', 'resources/shared/widescreen',
+                     'web/shared/engine.js', 'tests/shared/requirements.txt', 'resources/shared/photo/1.jxl',
                      BROWSER_WORKFLOW.relative_to(ROOT).as_posix()):
             self.assertEqual(affected_games([path]), (True, True), path)
+        self.assertEqual(affected_games(['resources/shared/widescreen/family.jxl']), (True, False))
+
+    def test_browser_scope_selects_fixture_slices_and_asset_jobs_by_section(self):
+        # Single-game runtime edits run only that game's browser checks.
+        self.assertEqual(browser_scope(['web/petz/scene.js']), {
+            'fixtures': True, 'fixtures_petz': True, 'fixtures_shared': False,
+            'fixtures_babyz': False, 'fixtures_oddballz': False, 'petz': True, 'oddballz': False,
+        })
+        self.assertEqual(browser_scope(['web/oddballz/playpen.js']), {
+            'fixtures': True, 'fixtures_petz': False, 'fixtures_shared': False,
+            'fixtures_babyz': False, 'fixtures_oddballz': True, 'petz': False, 'oddballz': True,
+        })
+        self.assertEqual(browser_scope(['web/babyz/classic-ui.mjs', 'server/shared/babyz_house.py',
+                                        'web/shared/browser-babyz-desktop.js']), {
+            'fixtures': True, 'fixtures_petz': False, 'fixtures_shared': False,
+            'fixtures_babyz': True, 'fixtures_oddballz': False, 'petz': False, 'oddballz': False,
+        })
+        # Chooser edits run only the shared cross-game chooser probe.
+        self.assertEqual(browser_scope(['web/games/chooser.js']), {
+            'fixtures': True, 'fixtures_petz': False, 'fixtures_shared': True,
+            'fixtures_babyz': False, 'fixtures_oddballz': False, 'petz': False, 'oddballz': False,
+        })
+        # Resource-only and AI Asset Editor edits skip asset-free fixtures and run only the matching asset job.
+        self.assertEqual(browser_scope(['resources/petz/index.json']), {
+            'fixtures': False, 'fixtures_petz': False, 'fixtures_shared': False,
+            'fixtures_babyz': False, 'fixtures_oddballz': False, 'petz': True, 'oddballz': False,
+        })
+        self.assertEqual(browser_scope(['desktop/src/editor-assets.js', 'tools/shared/build_desktop_editor.mjs']), {
+            'fixtures': False, 'fixtures_petz': False, 'fixtures_shared': False,
+            'fixtures_babyz': False, 'fixtures_oddballz': False, 'petz': True, 'oddballz': False,
+        })
+        self.assertEqual(browser_scope(['resources/oddballz/index.json']), {
+            'fixtures': False, 'fixtures_petz': False, 'fixtures_shared': False,
+            'fixtures_babyz': False, 'fixtures_oddballz': False, 'petz': False, 'oddballz': True,
+        })
+        # Non-browser files (Rust desktop, Petz changelogs, CI scripts, unrelated unit tests/manifests) run nothing.
+        for path in ('desktop/src/main.rs', 'web/content/changelog/2026-12-25-pr-1.json',
+                     'resources/babyz/index.json', 'tools/shared/publish_changelog_discord.py',
+                     'tests/shared/required-component-suites.txt', 'tests/shared/test_production_image_inputs.py',
+                     'tests/babyz/test_installed_kitchen.py'):
+            with self.subTest(path=path):
+                self.assertFalse(any(browser_scope([path]).values()), path)
+        # Browser probes and their imported shared helpers select their exact slices.
+        self.assertEqual(browser_scope(['tests/petz/check_browser_file_backup.py']), {
+            'fixtures': True, 'fixtures_petz': True, 'fixtures_shared': False,
+            'fixtures_babyz': False, 'fixtures_oddballz': False, 'petz': False, 'oddballz': False,
+        })
+        self.assertEqual(browser_scope(['tests/petz/check_browser_room_cheats.py']), {
+            'fixtures': False, 'fixtures_petz': False, 'fixtures_shared': False,
+            'fixtures_babyz': False, 'fixtures_oddballz': False, 'petz': True, 'oddballz': False,
+        })
+        self.assertTrue(all(browser_scope(['tests/shared/browser_launch_guard.py']).values()))
+        self.assertTrue(all(browser_scope(['web/shared/browser-i18n.js']).values()))
+        self.assertTrue(all(browser_scope(None).values()))
+
+    def test_desktop_scope_splits_editor_js_and_linux_rust_checks(self):
+        workflow = (ROOT / '.github/workflows/desktop-tests.yml').read_text(encoding='utf-8')
+        triggers = workflow.split('\npermissions:\n', 1)[0]
+        for unused in ('web/shared/browser-babyz-desktop.js', 'web/babyz/icons/**', 'web/oddballz/icons/**'):
+            self.assertNotIn(unused, triggers)
+        self.assertEqual(desktop_scope(['desktop/src/editor-assets.js', 'desktop/tests/editor-assets.test.mjs']),
+                         {'editor': True, 'rust': False})
+        self.assertEqual(desktop_scope(['tools/shared/build_desktop_editor.mjs', 'web/petz/custom-breed-file.js']),
+                         {'editor': True, 'rust': False})
+        self.assertEqual(desktop_scope(['desktop/src/main.rs', 'desktop/Cargo.lock']),
+                         {'editor': False, 'rust': True})
+        self.assertEqual(desktop_scope(['web/petz/browser-desktop-scene.js', 'web/shared/browser-name-tags.js']),
+                         {'editor': False, 'rust': True})
+        self.assertEqual(desktop_scope(['desktop/src/editor-assets.js', 'desktop/src/main.rs']),
+                         {'editor': True, 'rust': True})
+        self.assertEqual(desktop_scope(['desktop/online/PetzOnline.cs', 'tools/shared/build_online_desktop.ps1']),
+                         {'editor': False, 'rust': False})
+        self.assertEqual(desktop_scope(['.github/workflows/desktop-tests.yml']),
+                         {'editor': True, 'rust': True})
+        self.assertEqual(desktop_scope(None), {'editor': True, 'rust': True})
+
+    def test_wiki_workflow_filters_pr_paths_and_source_checks_deletions(self):
+        wiki_wf = (ROOT / '.github/workflows/wiki.yml').read_text(encoding='utf-8')
+        triggers = wiki_wf.split('\npermissions:\n', 1)[0]
+        push_block, pr_block = triggers.split('\n  pull_request:\n', 1)
+        self.assertNotIn('paths:', push_block)
+        pr_paths = set(re.findall(r"^      - '([^']+)'$", pr_block, re.M))
+        self.assertEqual(pr_paths, {'docs/**', '.github/wiki/**', '.github/workflows/wiki.yml'})
+        build_wf = (ROOT / '.github/workflows/game-build.yml').read_text(encoding='utf-8')
+        self.assertIn("if: steps.scope.outputs.wiki_links == 'true'", build_wf)
+        self.assertIn("python3 -I -m unittest discover -s .ci-wiki-check/.github/wiki -p 'test_*.py'", build_wf)
+
+    def test_authored_fixtures_filters_by_petz_test_areas(self):
+        from tests.petz import authored_fixtures
+
+        all_items = authored_fixtures.selected_fixtures('')
+        self.assertEqual(all_items, authored_fixtures.SELECTIONS)
+        for area in ('petz', 'oddballz', 'babyz'):
+            subset = authored_fixtures.selected_fixtures(area)
+            self.assertTrue(subset, area)
+            self.assertTrue(all(item.startswith(f'tests.{area}.') for item in subset), area)
+        self.assertEqual(authored_fixtures.selected_fixtures('shared'), ())
+        combined = authored_fixtures.selected_fixtures('petz,babyz')
+        self.assertEqual(len(combined), len(authored_fixtures.selected_fixtures('petz'))
+                         + len(authored_fixtures.selected_fixtures('babyz')))
 
     def test_windows_checkout_and_triggers_cover_browser_imports(self):
         workflow_path = '.github/workflows/windows-tests.yml'
         workflow = (ROOT / workflow_path).read_text(encoding='utf-8')
         paths = set(re.findall(r"^      - '([^']+)'$", workflow.partition('permissions:')[0], re.M))
         checkout = set(re.findall(r'^            /(\S+)$', workflow, re.M))
-        self.assertEqual(paths, checkout | {workflow_path})
+        # web/content/ui-en.json is imported at runtime by browser-i18n.js, so checkout keeps it without triggering Windows on copy edits.
+        self.assertIn('web/content/ui-en.json', checkout)
+        self.assertNotIn('web/content/ui-en.json', paths)
+        self.assertEqual(paths, (checkout - {'web/content/ui-en.json'}) | {workflow_path})
         self.assertFalse(pr_image_scope.affects_image([workflow_path]))
         pending = [ROOT / path for path in re.findall(r'^            (tests/\S+\.test\.mjs)$', workflow, re.M)]
         self.assertEqual(set(pending), {ROOT / path for path in checkout if path.endswith('.test.mjs')})
@@ -160,7 +292,7 @@ class ImageInputsTests(unittest.TestCase):
 
     def test_browser_paths_cover_mod_panel_and_worker_imports(self):
         workflow = BROWSER_WORKFLOW.read_text(encoding='utf-8')
-        paths = re.findall(r"^      - '([^']+)'$", workflow.split('\n  push:', 1)[0], re.M)
+        paths = re.findall(r"^      - '([^']+)'$", workflow.split('\npermissions:', 1)[0], re.M)
         pending = [ROOT / name for name in (
             'tests/petz/mod-fixture-build.mjs', 'web/petz/browser-mods-panel.js',
             'web/petz/browser-mod-service.js', 'web/petz/browser-mod-boot.js',
@@ -198,6 +330,8 @@ class ImageInputsTests(unittest.TestCase):
         self.assertTrue({'ready', 'runtime_assets', 'web-build', 'web-compression', 'runtime', 'asset-brotli-check'} <= dependencies('default'))
         self.assertNotIn('runtime_assets', dependencies('runtime'))
         self.assertNotIn('web-build', dependencies('asset-brotli-check'))
+        self.assertIn('web-build', dependencies('record-tools'))
+        self.assertNotIn('record-tools', dependencies('default'))
         check = (ROOT / 'Dockerfile').read_text().split('AS asset-brotli-check', 1)[1].split('\nFROM ', 1)[0]
         self.assertIn('COPY tools/shared/http_brotli.mjs tools/shared/', check)
         self.assertNotIn('COPY --from=runtime_assets', check)
@@ -217,6 +351,7 @@ class ImageInputsTests(unittest.TestCase):
         self.assertNotIn('secrets:', publish.split('\n  desktop-release:', 1)[0])
         self.assertNotIn('docker push', workflow)
         self.assertFalse((ROOT / '.github/workflows/game-prepared-private.yml').exists())
+        self.assertFalse((ROOT / '.github/workflows/game-runtime-private.yml').exists())
 
     def test_manual_desktop_verification_reuses_an_image_and_keeps_publication_opt_in(self):
         workflow = (ROOT / '.github/workflows/desktop-release.yml').read_text(encoding='utf-8')
@@ -227,27 +362,38 @@ class ImageInputsTests(unittest.TestCase):
         self.assertRegex(reusable, r'publish_release:\n[^\n]*\n\s+type: boolean\n\s+default: false')
         self.assertIn('docker pull "$IMAGE"', workflow)
         prepare = workflow.split('  package:\n', 1)[0]
-        self.assertIn('--entrypoint python "$IMAGE" -m tools.shared.prepare_desktop --game both', prepare)
+        self.assertIn('--entrypoint python "$IMAGE" -m tools.shared.prepare_desktop --game all', prepare)
         self.assertIn('--web-release /app/web-release --assets /app/assets --out /out/game-payloads', prepare)
         self.assertIn('src=$GITHUB_WORKSPACE/tools,dst=/app/tools,readonly', prepare)
         self.assertIn('src=$RUNNER_TEMP/desktop-export,dst=/out', prepare)
-        for game in ('petz', 'oddballz'):
+        for game in ('petz', 'oddballz', 'babyz'):
             self.assertIn('name: desktop-game-data-' + game + '\n          path: ${{ runner.temp }}/desktop-export/game-payloads/' + game + '/', prepare)
         self.assertNotIn('tar -czf', prepare)
         self.assertIn('name: desktop-game-data-${{ matrix.game }}\n          path: desktop/payload', workflow)
         self.assertIn('test -s "payload/$GAME/index.html"', workflow)
         self.assertNotIn('docker cp ', prepare)
-        self.assertIn('game: [petz, oddballz]', workflow)
-        self.assertIn('os: [windows-2022, macos-15, ubuntu-24.04]', workflow)
+        self.assertIn('game: [petz, oddballz, babyz]', workflow)
+        self.assertIn('os: [windows-2022, macos-15-intel, ubuntu-24.04]', workflow)
         package, release = workflow.split('  package:\n', 1)[1].split('  release:\n', 1)
+        self.assertIn('- os: macos-15-intel\n            bundle: app,dmg\n            platform: macos-universal', package)
+        self.assertIn('rustup target add aarch64-apple-darwin x86_64-apple-darwin', package)
+        self.assertIn('target=(--target universal-apple-darwin)', package)
         cargo = re.search(r'uses: actions/cache@[0-9a-f]{40}[^\n]*\n        with:\n'
                          r'          path: \|\n((?:            [^\n]+\n)+)          key: ([^\n]+)', package)
         self.assertIsNotNone(cargo)
-        self.assertEqual(set(cargo[1].split()), {'~/.cargo/registry/cache', '~/.cargo/registry/index'})
-        self.assertEqual(cargo[2], "desktop-cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('desktop/Cargo.lock') }}")
+        self.assertEqual(set(cargo[1].split()), {
+            '~/.cargo/registry/cache', '~/.cargo/registry/index', '~/.cargo/registry/src', 'desktop/target',
+        })
+        self.assertEqual(
+            cargo[2],
+            "desktop-cargo-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust-toolchain.outputs.rustc }}-${{ hashFiles('desktop/Cargo.toml', 'desktop/Cargo.lock', 'desktop/vendor/**') }}",
+        )
+        self.assertLess(package.index('--prepare-vendor desktop/vendor --rustc-key'), package.index('uses: actions/cache@'))
         self.assertIn('-- --locked', package)
         self.assertLess(package.index('tauri build'), package.index('python tools/shared/check_desktop_installer.py'))
-        self.assertLess(package.index('python tools/shared/check_desktop_installer.py'), package.index('actions/upload-artifact@'))
+        self.assertLess(package.index('python tools/shared/check_desktop_installer.py'),
+                        package.index('--prune-target desktop/target'))
+        self.assertLess(package.index('--prune-target desktop/target'), package.index('actions/upload-artifact@'))
         self.assertIn('    needs: package\n    if: inputs.publish_release == true', release)
         for key in ('PRIVATE_KEY', 'KEY_PASSWORD'):
             self.assertIn('inputs.publish_release && secrets.DESKTOP_UPDATER_' + key, workflow)
@@ -261,8 +407,8 @@ class ImageInputsTests(unittest.TestCase):
         self.assertIn('sparse-checkout-cone-mode: false', package)
         patterns = re.search(r'sparse-checkout: \|\n((?:            [^\n]+\n)+)', package)[1].split()
         needed = {'desktop/Cargo.lock', 'desktop/src/main.rs', 'tools/shared/check_desktop_installer.py',
-                  'tools/shared/desktop_updates.py'}
-        for game in ('tauri', 'petz', 'oddballz'):
+                  'tools/shared/desktop_updates.py', 'tools/shared/prune_cargo_cache.py'}
+        for game in ('tauri', 'petz', 'oddballz', 'babyz'):
             config = ROOT / 'desktop' / f'{game}.conf.json'
             needed.add(config.relative_to(ROOT).as_posix())
             for icon in json.loads(config.read_text())['bundle']['icon']:
@@ -290,17 +436,53 @@ class ImageInputsTests(unittest.TestCase):
             self.assertNotRegex(text, r'\bpull_request_target\b|^\s*workflow_run:', name)
             if name != 'game-container.yml':
                 self.assertRegex(text, r'(?m)^permissions:\n  contents: read\n(?=\S)', name)
-        # One job in all the workflows may write packages: the trusted caller.
-        self.assertEqual([name for name, text in workflows.items() for _ in re.findall(r'packages:\s*write', text)], ['game-build.yml'])
+        # Only the trusted publish job and its Manual: Publish caller may write packages.
+        self.assertEqual([name for name, text in workflows.items() for _ in re.findall(r'packages:\s*write', text)],
+                         ['game-build.yml', 'publish.yml'])
         self.assertRegex(publish, r'packages:\s*write\b')
+        # Exactly one manual workflow can publish: Manual: Publish (publish.yml).
+        manual_publish_workflows = [
+            name for name, text in workflows.items()
+            if '\n  workflow_dispatch:' in text.split('\npermissions:\n', 1)[0]
+            and re.search(r'packages:\s*write', text)
+        ]
+        self.assertEqual(manual_publish_workflows, ['publish.yml'])
+        manual_publish = workflows['publish.yml']
+        self.assertIn("name: 'Manual: Publish'", manual_publish)
+        manual_triggers = manual_publish.split('\npermissions:\n', 1)[0]
+        self.assertIn('\n  workflow_dispatch:\n', manual_triggers)
+        for forbidden_trigger in ('pull_request:', 'push:', 'schedule:'):
+            self.assertNotIn(forbidden_trigger, manual_triggers)
+        validate_ref_job = re.search(r'^  validate-ref:\n((?:(?:    .*)?\n)+)', manual_publish, re.M)[1]
+        self.assertNotIn('write', validate_ref_job)
+        manual_publish_job = re.search(r'^  publish:\n((?:(?:    .*)?\n)+)', manual_publish, re.M)[1]
+        self.assertIn('needs: validate-ref', manual_publish_job)
+        self.assertIn("if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v')", manual_publish_job)
+        self.assertIn('uses: ./.github/workflows/game-build.yml', manual_publish_job)
+        for secret in ('DESKTOP_UPDATER_PRIVATE_KEY', 'DESKTOP_UPDATER_KEY_PASSWORD', 'CHANGELOG_DISCORD_WEBHOOK'):
+            self.assertIn(f'{secret}: ${{{{ secrets.{secret} }}}}', manual_publish_job)
         # The called workflow asks for no rights and reads no secret: it has the calling job's token, never more.
         for word in ('permissions:', 'packages:', 'secrets.', 'concurrency:', 'upload-artifact'):
             self.assertNotIn(word, container)
         self.assertRegex(container, r'workflow_call:\n    inputs:\n      publish:\n(?:        .*\n)*?        type: boolean\n        default: false\n')
+        # Main-branch publication runs on an eight-hour schedule or Manual: Publish (workflow_call), not immediately on PR merge.
+        triggers = build.split('\npermissions:\n', 1)[0]
+        self.assertRegex(triggers, r"(?m)^  push:\n    tags: \['v\*'\]$")
+        self.assertNotIn('branches:', triggers)
+        self.assertRegex(triggers, r"(?m)^  schedule:\n    - cron: '0 \*/8 \* \* \*'$")
+        self.assertNotIn('\n  workflow_dispatch:', triggers)
+        self.assertIn('\n  workflow_call:', triggers)
+        for secret in ('DESKTOP_UPDATER_PRIVATE_KEY', 'DESKTOP_UPDATER_KEY_PASSWORD', 'CHANGELOG_DISCORD_WEBHOOK'):
+            self.assertIn(f'      {secret}:\n        required: false', triggers)
+        self.assertEqual(source.count('fetch-tags: true'), 2)
         # It decides again by itself, and every step that reaches the registry or the package API waits for that.
+        publish_expr = ("inputs.publish && github.event_name != 'pull_request' && (github.event_name == 'schedule' || github.ref == "
+                        "format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v'))")
         decided = next(line.strip() for line in container.splitlines() if line.strip().startswith('PUBLISH:'))
-        self.assertEqual(decided, "PUBLISH: ${{ inputs.publish && github.event_name != 'pull_request' && (github.ref == "
-                         "format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v')) }}")
+        self.assertEqual(decided, f"PUBLISH: ${{{{ {publish_expr} }}}}")
+        for key in ('petz', 'oddballz', 'babyz', 'pet_picture'):
+            expected_check = f"CHECK_{key.upper()}: ${{{{ inputs.check_{key} || ({publish_expr}) }}}}"
+            self.assertIn(expected_check, container)
         guarded = []
         for step in container.split('\n      - ')[1:]:
             writes = any(word in step for word in ('docker login', 'docker push', 'docker tag', 'require_private_image', 'PRODUCTION_IMAGE=',
@@ -317,8 +499,7 @@ class ImageInputsTests(unittest.TestCase):
         self.assertIn('RUN npm ci --ignore-scripts', (ROOT / 'Dockerfile').read_text())
         self.assertNotIn('npm ci', container)
         self.assertNotIn('tools/shared/check_changelog.py', container)
-        source_tests = [word for line in source.splitlines() if 'python -m tools.shared.ci_unittest ' in line
-                        for word in line.split()]
+        source_tests = source_ci_unittest_selectors(source)
         for suite in ('deploy.test_cache', 'deploy.test_compression', 'deploy.test_web_releases',
                       'tests.petz.test_asset_checkout_bytes', 'tests.petz.test_runtime_assets',
                       'tests.petz.test_server_runtime_assets', 'deploy.test_container_readiness', 'deploy.test_check_oddballz_image'):
@@ -331,14 +512,23 @@ class ImageInputsTests(unittest.TestCase):
             self.assertNotIn(word, image)
         requires_image = "needs.source.outputs.image == 'true'"
         trusted_ref = ("github.event_name != 'pull_request' && "
-                       "(github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || "
+                       "(github.event_name == 'schedule' || "
+                       "github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || "
                        "startsWith(github.ref, 'refs/tags/v'))")
         self.assertEqual(condition(image), f'{requires_image} && !({trusted_ref})')
         self.assertEqual(condition(publish), f'{requires_image} && {trusted_ref}')
-        self.assertIn('    outputs:\n      image: ${{ steps.scope.outputs.image }}\n', source)
+        self.assertIn('    outputs:\n      image: ${{ steps.scope.outputs.image }}\n'
+                      '      image_petz: ${{ steps.scope.outputs.image_petz }}\n'
+                      '      image_oddballz: ${{ steps.scope.outputs.image_oddballz }}\n'
+                      '      image_babyz: ${{ steps.scope.outputs.image_babyz }}\n'
+                      '      image_pet_picture: ${{ steps.scope.outputs.image_pet_picture }}\n', source)
         self.assertIn('        id: scope\n        run: python3 tools/shared/pr_image_scope.py --event "$GITHUB_EVENT_PATH"\n', source)
-        # Prose-only pushes still supply the commit-specific engine artifact to Mods.
-        package_condition = "github.event_name != 'pull_request' || steps.scope.outputs.docs_only != 'true'"
+        # Manual runs and tag pushes still supply the commit-specific engine artifact to Mods;
+        # scheduled runs without unpublished image changes skip tests and artifact upload.
+        schedule_guard = "(github.event_name != 'schedule' || steps.scope.outputs.image == 'true')"
+        source_guard = f"steps.scope.outputs.source_checks == 'true' && {schedule_guard}"
+        unit_guard = "steps.test_dependencies.outcome == 'success' && !cancelled()"
+        package_condition = f"(github.event_name != 'pull_request' || (steps.scope.outputs.source_checks == 'true' && steps.scope.outputs.run_package == 'true')) && {schedule_guard}"
         package = self.step_running(source, 'python tools/shared/build_game_artifact.py')
         self.assertIn(f'\n        if: {package_condition}\n', package)
         before_scope, after_scope = source.split('        id: scope\n', 1)
@@ -346,12 +536,20 @@ class ImageInputsTests(unittest.TestCase):
         for step in after_scope.split('\n      - ')[1:]:
             condition_line = re.search(r'^        if: (.+)$', step, re.M)
             self.assertIsNotNone(condition_line, step.splitlines()[0])
-            self.assertIn(condition_line[1], (
-                "&game_checks steps.scope.outputs.docs_only != 'true'", '*game_checks',
-                "&unit_checks steps.test_dependencies.outcome == 'success' && !cancelled()", '*unit_checks',
-                "always() && !cancelled() && steps.scope.outputs.docs_only != 'true'",
-                "steps.scope.outputs.image == 'true'", "github.event_name != 'pull_request'", package_condition,
-            ))
+            cond = condition_line[1]
+            self.assertTrue(
+                cond in (
+                    f"&game_checks {source_guard}", '*game_checks',
+                    f"always() && !cancelled() && {source_guard}",
+                    "steps.scope.outputs.image == 'true'",
+                    "steps.scope.outputs.wiki_links == 'true'",
+                    f"github.event_name != 'pull_request' && {schedule_guard}",
+                    package_condition,
+                )
+                or cond.startswith(f"{source_guard} && ")
+                or cond.startswith(f"{unit_guard} && "),
+                cond,
+            )
         docker_steps = [step for step in source.split('\n      - ')[1:]
                         if re.search(r'\bdocker (?:compose|buildx?|run)\b', step)]
         self.assertEqual(len(docker_steps), 1)
@@ -393,6 +591,56 @@ class ImageInputsTests(unittest.TestCase):
         for word in ('continue-on-error', '|| true', 'shell:'):
             self.assertNotIn(word, gate)
 
+    @unittest.skipUnless(shutil.which('bash') and shutil.which('jq'), 'The PR gate runs in Bash with jq')
+    def test_pr_gate_waits_for_long_javascript_analysis(self):
+        build = (ROOT / '.github/workflows/game-build.yml').read_text(encoding='utf-8')
+        gate = build.split('  pr-gate:\n', 1)[1].split('\n  announce-changelog:', 1)[0]
+        script = self.step_running(gate, 'gh api --paginate').split('        run: |\n', 1)[1]
+        # Advance the gate clock past the usual limit, a long successful scan, then the final deadline.
+        commands = r"""
+        poll=0
+        gh() {
+          if (( poll < 2 )); then echo "$pending"; else echo "$final"; fi | jq -c "${!#}"
+        }
+        sleep() {
+          case "$poll" in
+            0) SECONDS=4201 ;;
+            1) SECONDS=20880 ;;
+            2) SECONDS=21301 ;;
+            *) exit 99 ;;
+          esac
+          poll=$((poll + 1))
+        }
+        """
+        def response(names, result=None, failed=False):
+            rows = [dict(name=name, status='completed' if result else 'in_progress', conclusion=result)
+                    for name in names]
+            if failed:
+                rows.append(dict(name='wiki', status='completed', conclusion='failure'))
+            return json.dumps({'check_runs': rows + [dict(name='pr-gate', status='in_progress')]})
+
+        analysis = 'Analyze (javascript-typescript)'
+        for pending, final, expected, message in [
+            (response([analysis]), response([analysis], 'success'), 0, f'success {analysis}'),
+            (response([analysis]), response([analysis], 'failure'), 1, f'Not passed: {analysis}'),
+            (response([analysis]), response([analysis], 'cancelled'), 1, f'Not passed: {analysis}'),
+            (response([analysis]), response([analysis]), 1, f'Still running: {analysis}'),
+            (response(['Petz']), response(['Petz'], 'success'), 1, 'Still running: Petz'),
+            (response(['Petz', analysis]), response([analysis], 'success'), 1, 'Still running: Petz'),
+            (response([analysis], failed=True), response([analysis], 'success'), 1, 'Not passed: wiki'),
+        ]:
+            with self.subTest(pending=pending, final=final):
+                result = subprocess.run(['bash', '--noprofile', '--norc', '-eo', 'pipefail', '-c', commands + script],
+                                        env={**os.environ, 'pending': pending, 'final': final},
+                                        text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=10)
+                self.assertEqual(result.returncode, expected, result.stdout)
+                self.assertIn(message, result.stdout)
+                if pending == response([analysis]):
+                    self.assertIn(f'70 of 355 minutes: {analysis}', result.stdout)
+                if pending == final:
+                    self.assertIn(f'348 of 355 minutes: {analysis}', result.stdout)
+        self.assertIn('timeout-minutes: 360', gate)
+
     def test_publication_pushes_only_the_two_checked_images_under_matching_tags(self):
         workflow = (ROOT / '.github/workflows/game-container.yml').read_text(encoding='utf-8')
         step = self.step_running(workflow, 'docker push')
@@ -401,13 +649,65 @@ class ImageInputsTests(unittest.TestCase):
         self.assertLess(step.index('docker login ghcr.io'), step.index('docker push'))
         self.assertLess(step.index('"$PICTURE_IMAGE_ID"'), step.index('docker tag'))
         # The exact pushes and tags, and no push anywhere else in the workflow.
-        self.assertEqual(re.findall(r'docker push "([^"]+)"', step), ['$PRODUCTION_IMAGE:$tag',
-                         '$PRODUCTION_IMAGE:$PRODUCTION_CHANNEL', '$PRODUCTION_PICTURE_IMAGE:$tag', '$PRODUCTION_PICTURE_IMAGE:$PRODUCTION_CHANNEL'])
+        self.assertEqual(re.findall(r'docker push "([^"]+)"', step), ['$ref'])
+        self.assertEqual(re.findall(r'push_checked_tag "([^"]+)"', step), [
+            '$PRODUCTION_IMAGE:$tag', '$PRODUCTION_PICTURE_IMAGE:$tag',
+            '$PRODUCTION_PICTURE_IMAGE:$PRODUCTION_CHANNEL', '$PRODUCTION_IMAGE:$PRODUCTION_CHANNEL'])
+        self.assertLess(step.index('[[ "${picture_digest%@*}"'), step.index('push_checked_tag "$PRODUCTION_PICTURE_IMAGE:$PRODUCTION_CHANNEL"'))
         self.assertEqual(workflow.count('docker push'), step.count('docker push'))
         self.assertEqual(re.findall(r'docker tag "([^"]+)" "([^"]+)"', step), [
             ('$READY_IMAGE', '$PRODUCTION_IMAGE:$tag'), ('$READY_IMAGE', '$PRODUCTION_IMAGE:$PRODUCTION_CHANNEL'),
             ('$PICTURE_IMAGE', '$PRODUCTION_PICTURE_IMAGE:$tag'), ('$PICTURE_IMAGE', '$PRODUCTION_PICTURE_IMAGE:$PRODUCTION_CHANNEL')])
         self.assertEqual(workflow.count('docker tag'), step.count('docker tag'))
+
+    @unittest.skipUnless(shutil.which('bash'), 'The publication step runs in Bash')
+    def test_publication_retries_only_missing_blobs_and_stops_before_advancing_channels(self):
+        workflow = (ROOT / '.github/workflows/game-container.yml').read_text(encoding='utf-8')
+        script = self.step_running(workflow, 'docker push').split('        run: |\n', 1)[1]
+        # Run the publishing step with no network, real credentials, or delays.
+        commands = r"""
+        export GHCR_TOKEN=unused GITHUB_ACTOR=ci GITHUB_SHA=source READY_ASSET_SHA=0123456789abcdef
+        export READY_IMAGE=game PICTURE_IMAGE=picture PICTURE_IMAGE_ID=checked
+        export PRODUCTION_IMAGE=registry/game PRODUCTION_PICTURE_IMAGE=registry/picture PRODUCTION_CHANNEL=main
+        export GITHUB_OUTPUT=output GITHUB_STEP_SUMMARY=summary
+        sleep() { echo "$1" >> waits; }
+        docker() {
+          case "$1" in
+            login) read -r token || test "$token" = unused ;;
+            tag) return 0 ;;
+            image)
+              if [[ "$5" == picture ]]; then echo checked
+              else printf '%s@sha256:%064d\n' "${5%:*}" 1; fi ;;
+            push)
+              echo "$2" >> pushes
+              if [[ "$failure" == late && "$2" == registry/game:sha-* ]]; then
+                if (( $(wc -l < pushes) < 5 )); then echo 'blob unknown' >&2; return 7; fi
+              elif [[ "$failure" != late && "$2" == registry/picture:sha-* ]]; then
+                if [[ "$failure" == once && -e retry ]]; then return 0; fi
+                : > retry
+                if [[ "$failure" == denied ]]; then echo 'denied' >&2
+                else echo 'unknown blob' >&2; fi
+                return 7
+              fi ;;
+            *) return 2 ;;
+          esac
+        }
+        """
+        tag = 'sha-source-assets-0123456789ab'
+        game, picture = 'registry/game:' + tag, 'registry/picture:' + tag
+        for failure, attempts in [('once', 2), ('late', 5), ('permanent', 5), ('denied', 1)]:
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as folder:
+                result = subprocess.run(['bash', '--noprofile', '--norc', '-eo', 'pipefail', '-c', commands + script],
+                                        env={**os.environ, 'failure': failure}, cwd=folder, text=True,
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=10)
+                success = failure in ('once', 'late')
+                self.assertEqual(result.returncode, 0 if success else 7, result.stdout)
+                channels = ['registry/picture:main', 'registry/game:main'] if success else []
+                tags = [game] * attempts + [picture] if failure == 'late' else [game] + [picture] * attempts
+                self.assertEqual((Path(folder) / 'pushes').read_text().splitlines(), tags + channels)
+                waits = Path(folder) / 'waits'
+                self.assertEqual(waits.read_text().splitlines() if waits.exists() else [], ['5', '15', '30', '60'][:attempts - 1])
+                self.assertEqual((Path(folder) / 'output').exists(), success)
 
     def test_the_pet_picture_renderer_is_checked_before_either_package_is_published(self):
         workflow = (ROOT / '.github/workflows/game-container.yml').read_text(encoding='utf-8')
@@ -417,9 +717,15 @@ class ImageInputsTests(unittest.TestCase):
         # Its own package, named as the game's is and labelled with this repository, so that it belongs to it.
         self.assertIn('picture="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/reframed-pet-picture"', workflow)
         self.assertIn('--target pet-picture', built)
+        renderer = (ROOT / 'Dockerfile').read_text(encoding='utf-8').split(' AS pet-picture\n', 1)[1].split('\nFROM ', 1)[0]
+        setup, files = renderer.split('WORKDIR /app\n')
+        self.assertIn('mkdir -p /app /pictures /cache', setup)
+        self.assertIn('chown petz:petz /pictures /cache', setup)
+        self.assertIn('COPY web/ web/', files)
+        self.assertIn('USER 10001:10001', files)
         self.assertIn('--label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY"', built)
         # Its hosted check runs as the browser checks do, against the production image, and gates publication.
-        self.assertIn("\n        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}\n", drawn)
+        self.assertIn("\n        if: ${{ !cancelled() && steps.ready.outcome == 'success' && env.CHECK_PET_PICTURE == 'true' }}\n", drawn)
         self.assertNotIn('continue-on-error', drawn)
         self.assertIn('BUNDLE_URL=http://127.0.0.1:18080/api/native-application/', drawn)
         self.assertLess(workflow.index(built), workflow.index(drawn))
@@ -428,7 +734,8 @@ class ImageInputsTests(unittest.TestCase):
     def test_pull_request_scope_skips_the_image_job_only_for_paths_that_cannot_reach_it(self):
         needed = pr_image_scope.image_tests()
         # What the image job runs, and what those files import (also the launch guard the tests package installs).
-        for path in ('tests/petz/check_native_cursor_browser.py', 'tests/petz/check_browser_mobile_webkit.py',
+        for path in ('tests/babyz/test_installed_picture_frames.py', 'tests/babyz/room_fixture.py',
+                     'tests/petz/check_native_cursor_browser.py', 'tests/petz/check_browser_mobile_webkit.py',
                      'tests/petz/browser_packet_cache_probe.py', 'tests/petz/native_manual_close.py',
                      'tests/shared/test_help_resources.py', 'tests/petz/browser-help-find.test.mjs',
                      'tests/petz/browser-local-files.test.mjs', 'tests/petz/browser-container-form.test.mjs',
@@ -446,23 +753,81 @@ class ImageInputsTests(unittest.TestCase):
         for path in ('web/petz/app.js', 'web/content/changelog/2026-11-22.json', 'server/shared/server.py', 'deploy/smoke.py', 'tools/petz/assets/tree.py',
                      'resources/oddballz/index.json', 'wasm/native-kernels.wat', 'Dockerfile', '.dockerignore', '.gitattributes', 'compose.yaml',
                      'package.json', 'package-lock.json', 'LICENSE', '.github/workflows/game-build.yml', '.github/workflows/game-container.yml',
-                     '.github/workflows/desktop-release.yml', 'desktop/src/main.rs',
                      '.github/workflows/a-new-workflow.yml', 'a-new-root-file.toml', 'tests/petz/check_browser_mobile_webkit.py',
                      'tests/shared/browser_launch_guard.py'):
             self.assertEqual(pr_image_scope.affects_image([path], needed), path)
             self.assertEqual(pr_image_scope.affects_image(['tests/shared/test_changelog.py', path, 'AGENTS.md'], needed), path)
+        # Release-only inputs skip the PR container job because game-container.yml never reads them,
+        # but still trigger scheduled publication so desktop releases and announcements ship.
+        for path in ('.github/workflows/desktop-release.yml', 'desktop/src/main.rs',
+                     'resources/petz/voice/notices/README.txt', 'tools/shared/publish_changelog_discord.py',
+                     'tools/shared/prepare_desktop.py'):
+            self.assertIsNone(pr_image_scope.affects_image([path], needed), path)
+            self.assertEqual(pr_image_scope.affects_image([path], needed, include_release_only=True), path, path)
         unrelated = ['tests/shared/test_changelog.py', 'tests/shared/test_production_image_inputs.py', 'tests/petz/a-new.test.mjs',
                      'tests/shared/build-web-release.test.mjs', 'tests/petz/test_asset_checkout_bytes.py',
                      'tests/petz/test_server_runtime_assets.py', 'tests/petz/test_runtime_config.py',
                      'tests/oddballz/check_browser_oddballz_playpen.py', 'docs/README.md', 'docs/petz/pets/README.md',
-                     '.github/wiki/build_wiki.py', *pr_image_scope.UNRELATED, *pr_image_scope.UNRELATED_WORKFLOWS]
+                     '.github/wiki/build_wiki.py', '.github/ISSUE_TEMPLATE/bug_report.yml',
+                     *pr_image_scope.UNRELATED, *pr_image_scope.UNRELATED_WORKFLOWS]
         self.assertIsNone(pr_image_scope.affects_image(unrelated, needed))
+        self.assertIsNone(pr_image_scope.affects_image(unrelated, needed, include_release_only=True))
         self.assertIn('.github/dependabot.yml', pr_image_scope.UNRELATED)
         # Every other workflow is named: a new one is not taken for unrelated.
-        # Desktop releases consume the exact published Docker image, so their workflow requires the build.
         self.assertEqual(sorted(['.github/workflows/game-build.yml', '.github/workflows/desktop-release.yml',
                                  pr_image_scope.IMAGE_WORKFLOW, *pr_image_scope.UNRELATED_WORKFLOWS]),
                          sorted('.github/workflows/' + path.name for path in (ROOT / '.github/workflows').iterdir()))
+
+    def test_pr_source_and_image_sections_scope_each_area_and_fail_closed(self):
+        # Single-game PRs run only their own unit test and container sections.
+        petz_src = pr_image_scope.source_sections(['web/petz/app.js'])
+        self.assertEqual(petz_src, {
+            'shared': False, 'petz': True, 'oddballz': False, 'babyz': False,
+            'wasm': False, 'fflate': False, 'release': True, 'package': True,
+        })
+        self.assertEqual(pr_image_scope.image_sections(['web/petz/app.js'], set()), {
+            'petz': True, 'oddballz': False, 'babyz': False, 'pet_picture': True,
+        })
+        oddballz_src = pr_image_scope.source_sections(['web/oddballz/app.js'])
+        self.assertEqual(oddballz_src, {
+            'shared': False, 'petz': False, 'oddballz': True, 'babyz': False,
+            'wasm': False, 'fflate': False, 'release': True, 'package': True,
+        })
+        self.assertEqual(pr_image_scope.image_sections(['web/oddballz/app.js'], set()), {
+            'petz': False, 'oddballz': True, 'babyz': False, 'pet_picture': False,
+        })
+        babyz_src = pr_image_scope.source_sections([
+            'web/babyz/classic-ui.mjs', 'server/shared/babyz_house.py',
+            'web/shared/browser-babyz-desktop.js', 'tests/babyz/classic-ui.test.mjs',
+            'tests/shared/required-component-suites.txt',
+        ])
+        self.assertEqual(babyz_src, {
+            'shared': True, 'petz': False, 'oddballz': False, 'babyz': True,
+            'wasm': False, 'fflate': False, 'release': True, 'package': True,
+        })
+        self.assertEqual(pr_image_scope.image_sections(['web/babyz/classic-ui.mjs', 'server/shared/babyz_house.py'], set()), {
+            'petz': False, 'oddballz': False, 'babyz': True, 'pet_picture': False,
+        })
+        # Pet-picture-only PRs skip browser runners and game rebuilds in the container check.
+        self.assertEqual(pr_image_scope.image_sections(['tools/petz/pet_picture/service.mjs'], set()), {
+            'petz': False, 'oddballz': False, 'babyz': False, 'pet_picture': True,
+        })
+        # Desktop Rust and editor files outside the source checkout skip source unit tests completely.
+        self.assertFalse(pr_image_scope.needs_source_checks(['desktop/src/main.rs', 'desktop/Cargo.toml']))
+        self.assertFalse(pr_image_scope.needs_source_checks(['desktop/src/editor-assets.js', 'desktop/tests/editor-assets.test.mjs']))
+        self.assertFalse(pr_image_scope.needs_source_checks(['resources/petz/index.json']))
+        self.assertTrue(pr_image_scope.needs_source_checks(['desktop/src/prepare-update.js']))
+        self.assertTrue(pr_image_scope.needs_source_checks(['desktop/tauri.conf.json']))
+        # WASM and fflate checks run only when their own inputs or package manifests change.
+        self.assertTrue(pr_image_scope.source_sections(['wasm/native-wasm-kernels.ts'])['wasm'])
+        self.assertFalse(pr_image_scope.source_sections(['wasm/native-wasm-kernels.ts'])['fflate'])
+        self.assertTrue(pr_image_scope.source_sections(['web/vendor/fflate.js'])['fflate'])
+        # Shared and unknown files fail closed across all sections.
+        self.assertTrue(all(pr_image_scope.source_sections(['package-lock.json']).values()))
+        self.assertTrue(all(pr_image_scope.source_sections(['a-new-root-file.toml']).values()))
+        self.assertTrue(all(pr_image_scope.image_sections(['Dockerfile'], set()).values()))
+        self.assertTrue(all(pr_image_scope.image_sections(['web/shared/browser-i18n.js'], set()).values()))
+        self.assertTrue(all(pr_image_scope.image_sections(None).values()))
 
     def test_image_scope_tracks_deleted_checks_and_imports_without_selecting_unrelated_deletions(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -470,6 +835,7 @@ class ImageInputsTests(unittest.TestCase):
             workflow = root / pr_image_scope.IMAGE_WORKFLOW
             workflow.parent.mkdir(parents=True)
             workflow.write_text('run: python -m unittest tests.entry tests.removed deploy.test_direct\n'
+                                'run: python -m tests.babyz.check_rebuilt\n'
                                 'run: python deploy/probe.py\n'
                                 'run: node --test tests/fixture.js\n', encoding='utf-8')
             tests = root / 'tests'
@@ -482,7 +848,7 @@ class ImageInputsTests(unittest.TestCase):
             (deploy / 'probe.py').write_text('from .helper import probe\n', encoding='utf-8')
             (deploy / 'helper.py').write_text('from deploy.test_support import sample\n', encoding='utf-8')
             removed = {'tests/removed.py', 'tests/removed_dependency.py', 'tests/removed-fixture.js',
-                       'deploy/test_direct.py', 'deploy/test_support.py'}
+                       'deploy/test_direct.py', 'deploy/test_support.py', 'tests/babyz/test_installed_removed.py'}
             changes = removed | {'tests/unrelated.py', 'deploy/test_unrelated.py'}
             needed = pr_image_scope.image_tests(root, changes)
             self.assertEqual(changes & needed, removed)
@@ -512,8 +878,7 @@ class ImageInputsTests(unittest.TestCase):
     def test_deployment_unit_suites_run_in_source_without_requesting_an_image(self):
         workflow = (ROOT / '.github/workflows/game-build.yml').read_text(encoding='utf-8')
         source_steps = workflow.split('  image:\n', 1)[0]
-        scheduled = {word for line in source_steps.splitlines() if 'python -m tools.shared.ci_unittest ' in line
-                     for word in line.split()}
+        scheduled = set(source_ci_unittest_selectors(source_steps))
         needed = pr_image_scope.image_tests()
         for suite in (ROOT / 'deploy').glob('test_*.py'):
             with self.subTest(suite=suite.name):
@@ -524,6 +889,14 @@ class ImageInputsTests(unittest.TestCase):
 
     def test_image_scope_reports_changed_paths_and_fails_closed_without_comparison(self):
         base, head = 'a' * 40, 'b' * 40
+
+        def status_listing(*entries):
+            chunks = []
+            for entry in entries:
+                status, path = entry if isinstance(entry, tuple) else ('M', entry)
+                chunks.extend((status, path))
+            return ('\0'.join(chunks) + '\0').encode('utf-8') if chunks else b''
+
         with tempfile.TemporaryDirectory() as temp:
             event, output = Path(temp) / 'event.json', Path(temp) / 'output'
             def answer(payload, listing=b'', error=None):
@@ -531,46 +904,68 @@ class ImageInputsTests(unittest.TestCase):
                 with mock.patch.dict(os.environ, {'GITHUB_OUTPUT': str(output)}), contextlib.redirect_stdout(io.StringIO()), \
                      mock.patch.object(pr_image_scope.subprocess, 'check_output', side_effect=error, return_value=listing) as git:
                     self.assertEqual(pr_image_scope.main(['--event', str(event)]), 0)
-                return output.read_text(encoding='utf-8'), git
+                parsed = dict(line.split('=', 1) for line in output.read_text(encoding='utf-8').splitlines() if '=' in line)
+                return parsed, git
             request = {'pull_request': {'base': {'sha': base}, 'head': {'sha': head}}}
-            self.assertEqual(answer(request, b'README.md\0docs/project/plan.md\0')[0],
-                             'image=false\ndocs_only=true\n')
-            for wiki in (b'.github/wiki/build_wiki.py', b'.github/wiki/test_build_wiki.py'):
-                self.assertEqual(answer(request, wiki + b'\0docs/setup/wiki.md\0')[0],
-                                 'image=false\ndocs_only=true\n')
-                self.assertEqual(answer(request, wiki + b'\0web/petz/app.js\0')[0], 'image=true\n')
-            for other in (b'tests/shared/test_changelog.py', b'docs/tools/check.py', b'.github/wiki/publish.sh'):
-                self.assertEqual(answer(request, b'docs/project.md\0' + other + b'\0')[0], 'image=false\n')
-            nursery = (b'tools/babyz/nursery_browser.py\0tools/babyz/pose_lines.py\0'
-                       b'tools/babyz/pose_tears.py\0tools/babyz/diaper_genie.py\0tests/babyz/test_nursery_inventory.py\0')
+            out, _ = answer(request, status_listing('README.md', 'docs/project/plan.md'))
+            self.assertEqual((out['image'], out['source_checks'], out.get('docs_only'), out['wiki_links']),
+                             ('false', 'false', 'true', 'false'))
+            for wiki in ('.github/wiki/build_wiki.py', '.github/wiki/test_build_wiki.py'):
+                out, _ = answer(request, status_listing(wiki, 'docs/setup/wiki.md'))
+                self.assertEqual((out['image'], out['source_checks'], out.get('docs_only')), ('false', 'false', 'true'))
+                out, _ = answer(request, status_listing(wiki, 'web/petz/app.js'))
+                self.assertEqual((out['image'], out['source_checks'], out['run_petz'], out['run_oddballz']),
+                                 ('true', 'true', 'true', 'false'))
+            for other in ('tests/shared/test_changelog.py', 'docs/tools/check.py', '.github/wiki/publish.sh'):
+                out, _ = answer(request, status_listing('docs/project.md', other))
+                self.assertEqual(out['image'], 'false')
+                self.assertNotIn('docs_only', out)
+            nursery = status_listing('tools/babyz/nursery_browser.py', 'tools/babyz/pose_lines.py',
+                                     'tools/babyz/pose_tears.py', 'tools/babyz/diaper_genie.py',
+                                     'tests/babyz/test_nursery_inventory.py')
             for tool in ('test_migration_inventory.py', 'ci_unittest.py', 'node-component-skips.mjs', 'required-node-test.mjs'):
-                change = ('tools/shared/' + tool).encode() + b'\0'
-                self.assertEqual(answer(request, change)[0], 'image=false\n')
-                self.assertEqual(answer(request, change + b'tools/shared/http_brotli.mjs\0')[0], 'image=true\n')
-            self.assertEqual(answer(request, nursery)[0], 'image=false\n')
-            for runtime in (b'tools/babyz/build_bundle.py', b'server/babyz/assets.py', b'web/babyz/app.js'):
-                self.assertEqual(answer(request, nursery + runtime + b'\0')[0], 'image=true\n')
-            text, git = answer(request, b'tests/shared/test_changelog.py\0.github/dependabot.yml\0')
-            self.assertEqual(text, 'image=false\n')
-            self.assertEqual(git.call_args.args[0], ['git', 'diff', '--name-only', '--no-renames', '-z', base + '...' + head, '--'])
-            self.assertEqual(answer(request, b'tests/shared/test_changelog.py\0web/petz/app.js\0')[0], 'image=true\n')
-            self.assertEqual(answer(request, b'')[0], 'image=false\n')
-            self.assertEqual(answer(request, error=subprocess.CalledProcessError(128, 'git'))[0], 'image=true\n')
-            text, git = answer({'pull_request': {'base': {'sha': 'main'}, 'head': {'sha': head}}})
-            self.assertEqual(text, 'image=true\n'); git.assert_not_called()
+                out, _ = answer(request, status_listing('tools/shared/' + tool))
+                self.assertEqual((out['image'], out['run_shared'], out['run_petz']), ('false', 'true', 'false'))
+                out, _ = answer(request, status_listing('tools/shared/' + tool, 'tools/shared/http_brotli.mjs'))
+                self.assertEqual(out['image'], 'true')
+            out, _ = answer(request, nursery)
+            self.assertEqual((out['image'], out['run_babyz'], out['run_petz'], out['image_babyz'], out['image_petz']),
+                             ('true', 'true', 'false', 'true', 'false'))
+            for runtime in ('tools/babyz/assets/build.py', 'resources/babyz/index.json', 'web/babyz/house-travel.mjs',
+                            'tests/babyz/check_built_house.py'):
+                out, _ = answer(request, status_listing(runtime))
+                self.assertEqual((out['image'], out['image_babyz'], out['image_petz']), ('true', 'true', 'false'))
+            # Deleting a tracked file without modifying docs triggers the source wiki link check.
+            out, _ = answer(request, status_listing(('D', 'web/petz/removed.js')))
+            self.assertEqual((out['wiki_links'], out['image'], out['run_petz']), ('true', 'true', 'true'))
+            out, _ = answer(request, status_listing(('D', 'web/petz/removed.js'), ('M', 'docs/README.md')))
+            self.assertEqual(out['wiki_links'], 'false')
+            # Adding a new test file triggers shared manifest/inventory checks alongside its game.
+            out, _ = answer(request, status_listing(('A', 'tests/petz/new-feature.test.mjs')))
+            self.assertEqual((out['run_shared'], out['run_petz'], out['run_oddballz']), ('true', 'true', 'false'))
+            out, _ = answer(request, status_listing(('M', 'tests/petz/existing.test.mjs')))
+            self.assertEqual((out['run_shared'], out['run_petz'], out['run_oddballz']), ('false', 'true', 'false'))
+            out, git = answer(request, status_listing('tests/shared/test_changelog.py', '.github/dependabot.yml'))
+            self.assertEqual((out['image'], out['run_shared'], out['run_petz'], out['wiki_links']), ('false', 'true', 'false', 'false'))
+            self.assertEqual(git.call_args.args[0], ['git', 'diff', '--name-status', '--no-renames', '-z', base + '...' + head, '--'])
+            self.assertEqual(answer(request, status_listing('tests/shared/test_changelog.py', 'web/petz/app.js'))[0]['image'], 'true')
+            self.assertEqual(answer(request, b'')[0]['image'], 'false')
+            self.assertEqual(answer(request, error=subprocess.CalledProcessError(128, 'git'))[0]['image'], 'true')
+            out, git = answer({'pull_request': {'base': {'sha': 'main'}, 'head': {'sha': head}}})
+            self.assertEqual(out['image'], 'true'); git.assert_not_called()
             push = {'ref': 'refs/heads/main', 'before': base, 'after': head}
             with mock.patch.object(pr_image_scope, 'image_tests', side_effect=AssertionError('Unexpected test scan')):
-                text, git = answer(push, b'docs/project.md\0')
-            self.assertEqual(text, 'image=false\ndocs_only=true\n')
-            self.assertEqual(git.call_args.args[0], ['git', 'diff', '--name-only', '--no-renames', '-z', base + '..' + head, '--'])
-            self.assertEqual(answer(push, b'docs/project.md\0web/petz/app.js\0')[0], 'image=true\n')
-            self.assertEqual(answer(push, b'')[0], 'image=false\n')
-            self.assertEqual(answer(push, error=subprocess.CalledProcessError(128, 'git'))[0], 'image=true\n')
+                out, git = answer(push, status_listing('docs/project.md'))
+            self.assertEqual((out['image'], out.get('docs_only')), ('false', 'true'))
+            self.assertEqual(git.call_args.args[0], ['git', 'diff', '--name-status', '--no-renames', '-z', base + '..' + head, '--'])
+            self.assertEqual(answer(push, status_listing('docs/project.md', 'web/petz/app.js'))[0]['image'], 'true')
+            self.assertEqual(answer(push, b'')[0]['image'], 'false')
+            self.assertEqual(answer(push, error=subprocess.CalledProcessError(128, 'git'))[0]['image'], 'true')
             for event_payload in ({'ref': 'main', 'inputs': {}}, dict(push, ref='refs/tags/v1.0.0'),
                                   dict(push, before='0' * 40), {'before': base, 'after': head}):
                 with self.subTest(event=event_payload):
-                    text, git = answer(event_payload)
-                    self.assertEqual(text, 'image=true\n')
+                    out, git = answer(event_payload)
+                    self.assertEqual(out['image'], 'true')
                     git.assert_not_called()
 
     def git_history(self):
@@ -601,7 +996,7 @@ class ImageInputsTests(unittest.TestCase):
         job = workflow.split('  source:\n', 1)[1].split('      - uses: actions/setup-node', 1)[0]
         patterns = re.findall(r'sparse-checkout: \|\n((?:            [^\n]+\n)+)', job)
         self.assertEqual(len(patterns), 2)
-        self.assertIn("if: github.event_name != 'pull_request' || steps.checkout_scope.outputs.docs_only != 'true'", job)
+        self.assertIn("if: (github.event_name != 'pull_request' && github.event_name != 'schedule') || steps.checkout_scope.outputs.skip_checkout != 'true'", job)
         selection = [
             'tools/shared/check_changelog.py', 'tools/shared/pr_image_scope.py',
             'server/__init__.py', 'server/shared/__init__.py', 'server/shared/changelog.py',
@@ -616,6 +1011,7 @@ class ImageInputsTests(unittest.TestCase):
         files[script] = (ROOT / script).read_text(encoding='utf-8')
         base = commit('Seed both checkouts', files)
         head = commit('Update guide', {'docs/guide.md': 'Guide'})
+        desktop_head = commit('Update desktop Rust', {'desktop/src/main.rs': 'fn main() {}'})
         for index, block in enumerate(patterns):
             git('sparse-checkout', 'set', '--no-cone', *block.split())
             for path in selection:
@@ -625,8 +1021,8 @@ class ImageInputsTests(unittest.TestCase):
             self.assertFalse((root / assets).exists())
             if index == 0:
                 event = root / 'event.json'
-                for previous, current, expected in [(base, head, 'true'), (base, base, 'false'),
-                                                     ('f' * 40, head, 'false')]:
+                for previous, current, expected in [(base, head, 'true'), (head, desktop_head, 'true'),
+                                                     (base, base, 'false'), ('f' * 40, head, 'false')]:
                     event.write_text(json.dumps({'pull_request': {
                         'base': {'sha': previous}, 'head': {'sha': current}}}), encoding='utf-8')
                     result = subprocess.run([sys.executable, '-B', script, '--event', str(event), '--checkout-only'],
@@ -673,6 +1069,115 @@ class ImageInputsTests(unittest.TestCase):
         self.assertEqual(pr_image_scope.affects_image(mixed_paths, set()), runtime)
         self.assertEqual(paths(tip, empty), [])
 
+    def test_schedule_scope_compares_against_the_newest_published_desktop_tag(self):
+        root, git, commit = self.git_history()
+        doc, runtime, unrelated_test = 'docs/project.md', 'web/petz/app.js', 'tests/shared/test_changelog.py'
+        first = commit('Initial commit', {doc: 'v1\n', runtime: 'r1\n', unrelated_test: 't1\n',
+                                          'tools/shared/pr_image_scope.py': (ROOT / 'tools/shared/pr_image_scope.py').read_text(encoding='utf-8')})
+        schedule = {'schedule': '0 */8 * * *'}
+        event = Path(self.enterContext(tempfile.TemporaryDirectory())) / 'schedule-event.json'
+        event.write_text(json.dumps(schedule), encoding='utf-8')
+
+        def checkout_only():
+            result = subprocess.run([sys.executable, '-B', 'tools/shared/pr_image_scope.py', '--event', str(event), '--checkout-only'],
+                                    cwd=root, capture_output=True, text=True, check=True, timeout=10)
+            return result.stdout.strip()
+
+        # Without any desktop-<sha> release tag, a scheduled run fails closed and publishes.
+        self.assertIsNone(pr_image_scope.changed_paths(schedule, root=root))
+        self.assertEqual(checkout_only(), 'false')
+        # A mismatched tag name does not count as a published release for this commit.
+        git('tag', 'desktop-' + '0' * 40, first)
+        self.assertIsNone(pr_image_scope.changed_paths(schedule, root=root))
+        git('tag', 'desktop-' + first, first)
+        self.assertEqual(pr_image_scope.changed_paths(schedule, root=root), [])
+        self.assertEqual(checkout_only(), 'true')
+        # Docs-only change after publication still skips checkout and image publication.
+        docs_commit = commit('Update docs', {doc: 'v2\n'})
+        self.assertEqual(pr_image_scope.changed_paths(schedule, root=root), [doc])
+        self.assertEqual(checkout_only(), 'true')
+        # Unrelated test file forces engine checkout so image_tests() can inspect it, then skips publication.
+        commit('Update unrelated test', {unrelated_test: 't2\n'})
+        self.assertCountEqual(pr_image_scope.changed_paths(schedule, root=root), [doc, unrelated_test])
+        self.assertEqual(checkout_only(), 'false')
+        # Image-affecting change after the last published release triggers a full build and publish.
+        code_commit = commit('Update runtime', {runtime: 'r2\n'})
+        self.assertCountEqual(pr_image_scope.changed_paths(schedule, root=root), [doc, unrelated_test, runtime])
+        self.assertEqual(pr_image_scope.affects_image(pr_image_scope.changed_paths(schedule, root=root), set()), runtime)
+        self.assertEqual(checkout_only(), 'false')
+        # Once published, the newer desktop-<sha> tag becomes the baseline (annotated tags also peel cleanly).
+        git('tag', '-a', '-m', 'release', 'desktop-' + code_commit, code_commit)
+        self.assertEqual(pr_image_scope.changed_paths(schedule, root=root), [])
+        self.assertEqual(checkout_only(), 'true')
+        # A subsequent docs-only commit compares only against code_commit, not the older first tag.
+        commit('Docs after second publish', {doc: 'v3\n'})
+        self.assertEqual(pr_image_scope.changed_paths(schedule, root=root), [doc])
+        self.assertEqual(checkout_only(), 'true')
+        # A release-only desktop change after publication still triggers the scheduled build and desktop release.
+        commit('Update desktop shell', {'desktop/src/main.rs': 'fn main() {}\n'})
+        self.assertEqual(checkout_only(), 'false')
+        self.assertEqual(
+            pr_image_scope.affects_image(pr_image_scope.changed_paths(schedule, root=root), set(), include_release_only=True),
+            'desktop/src/main.rs',
+        )
+        self.assertNotEqual(docs_commit, code_commit)
+
+    @unittest.skipUnless(shutil.which('bash'), 'The channel selection step runs in Bash')
+    def test_container_channel_selection_accepts_schedule_without_repository_default_branch(self):
+        workflow = (ROOT / '.github/workflows/game-container.yml').read_text(encoding='utf-8')
+        script = self.step_running(workflow, 'PRODUCTION_CHANNEL=').split('        run: |\n', 1)[1]
+        sha = 'a' * 40
+        cases = [
+            ({'GITHUB_EVENT_NAME': 'schedule', 'GITHUB_REF': 'refs/heads/main', 'DEFAULT_BRANCH': ''}, 0, 'main'),
+            ({'GITHUB_EVENT_NAME': 'workflow_dispatch', 'GITHUB_REF': 'refs/heads/main', 'DEFAULT_BRANCH': 'main'}, 0, 'main'),
+            ({'GITHUB_EVENT_NAME': 'push', 'GITHUB_REF': 'refs/tags/v1.2.3-rc.1', 'DEFAULT_BRANCH': 'main'}, 0, 'v1.2.3-rc.1'),
+            ({'GITHUB_EVENT_NAME': 'workflow_dispatch', 'GITHUB_REF': 'refs/heads/feature', 'DEFAULT_BRANCH': 'main'}, 1, None),
+            ({'GITHUB_EVENT_NAME': 'workflow_dispatch', 'GITHUB_REF': 'refs/heads/main', 'DEFAULT_BRANCH': ''}, 1, None),
+        ]
+        for extra, code, expected in cases:
+            with self.subTest(extra=extra), tempfile.TemporaryDirectory() as folder:
+                out = Path(folder) / 'github_env'
+                env = {**os.environ, 'GITHUB_REPOSITORY_OWNER': 'PetzReframed', 'GITHUB_SHA': sha,
+                       'GITHUB_ENV': str(out), **extra}
+                result = subprocess.run(['bash', '--noprofile', '--norc', '-c', script],
+                                        env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=10)
+                self.assertEqual(result.returncode, code, result.stdout)
+                if expected is not None:
+                    self.assertIn(f'PRODUCTION_CHANNEL={expected}\n', out.read_text(encoding='utf-8'))
+
+    @unittest.skipUnless(shutil.which('bash'), 'The Manual: Publish ref guard runs in Bash')
+    def test_manual_publish_ref_guard_allows_only_default_branch_or_release_tags(self):
+        workflow = (ROOT / '.github/workflows/publish.yml').read_text(encoding='utf-8')
+        script = self.step_running(workflow, 'Manual: Publish can only run').split('        run: |\n', 1)[1]
+        cases = [
+            ({'GITHUB_REF': 'refs/heads/main', 'DEFAULT_BRANCH': 'main'}, 0),
+            ({'GITHUB_REF': 'refs/tags/v1.2.3', 'DEFAULT_BRANCH': 'main'}, 0),
+            ({'GITHUB_REF': 'refs/tags/v1.2.3-rc.1', 'DEFAULT_BRANCH': 'main'}, 0),
+            ({'GITHUB_REF': 'refs/heads/feature', 'DEFAULT_BRANCH': 'main'}, 1),
+            ({'GITHUB_REF': 'refs/heads/main', 'DEFAULT_BRANCH': ''}, 1),
+            ({'GITHUB_REF': 'refs/tags/v1.2', 'DEFAULT_BRANCH': 'main'}, 1),
+            ({'GITHUB_REF': 'refs/tags/desktop-' + 'a' * 40, 'DEFAULT_BRANCH': 'main'}, 1),
+            ({'GITHUB_REF': 'refs/tags/v1.0.0-' + 'a' * 125, 'DEFAULT_BRANCH': 'main'}, 1),
+        ]
+        for extra, expected in cases:
+            with self.subTest(extra=extra):
+                result = subprocess.run(['bash', '--noprofile', '--norc', '-c', script],
+                                        env={**os.environ, **extra}, text=True,
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=10)
+                self.assertEqual(result.returncode, expected, result.stdout)
+
+    def test_workflows_pin_third_party_actions_with_version_comments(self):
+        for path in sorted((ROOT / '.github/workflows').glob('*.yml')):
+            text = path.read_text(encoding='utf-8')
+            for uses in re.findall(r'(?m)^\s*(?:- )?uses:\s*([^\n]+)$', text):
+                if uses.startswith('./'):
+                    continue
+                with self.subTest(workflow=path.name, uses=uses):
+                    self.assertRegex(uses, r'^[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$')
+            for lineno, line in enumerate(text.splitlines(), 1):
+                with self.subTest(workflow=path.name, line=lineno):
+                    self.assertNotRegex(line, r'^\s*if:\s+(?:&\w+\s+)?!', 'Unquoted YAML scalar starting with ! is parsed as a tag')
+
     def test_python_version_is_the_same_in_the_image_and_in_every_workflow(self):
         found = {'Dockerfile': re.findall(r'(?m)^FROM python:(\d+\.\d+)', (ROOT / 'Dockerfile').read_text(encoding='utf-8'))}
         for path in sorted((ROOT / '.github/workflows').glob('*.yml')):
@@ -684,10 +1189,39 @@ class ImageInputsTests(unittest.TestCase):
         self.assertEqual(len(versions), 1, 'The image and the workflows use different Python versions; change them together: '
                          + '; '.join(f'{name}: {", ".join(listed)}' for name, listed in found.items() if listed))
 
+    def test_container_plays_the_exported_house_without_a_source_mount(self):
+        workflow = (ROOT / '.github/workflows/game-container.yml').read_text()
+        manifest_check = workflow.index('checkBabyzManifest')
+        export = workflow.index('--babyz-house "$READY_WORK/babyz/house" --babyz-bundle "$READY_WORK/babyz/bundle"')
+        compress = workflow.index('--kind babyz-bundle --root "$READY_WORK/context/assets/babyz/bundle"')
+        build = workflow.index(self.step_running(workflow, 'docker buildx build', '--build-context'))
+        self.assertLess(manifest_check, export)
+        self.assertLess(export, compress)
+        self.assertLess(compress, build)
+        run = workflow[build:workflow.index('docker push')]
+        self.assertNotIn('BABYZ_HOUSE_DIR=', run)
+        self.assertNotIn('src=$READY_WORK/babyz/', run)
+        disabled = run.index('PETZ_GAME_CHOOSER=true -e BABYZ_ENABLED=false')
+        default_on = run.index('start_image -e PETZ_GAME_CHOOSER=true\n')
+        self.assertLess(disabled, default_on)
+        self.assertIn('/api/babyz/bundle/manifest.json', run[disabled:default_on])
+        self.assertIn('babyz-soon', run[disabled:default_on])
+        play = run.index('-m tests.babyz.check_built_house --url')
+        self.assertLess(default_on, play)
+        self.assertIn('http://127.0.0.1:18080/api/babyz/bundle/manifest.json', run[default_on:play])
+        self.assertIn('Accept-Encoding: br', run[default_on:play])
+        self.assertIn('brotliDecompressSync', run[default_on:play])
+        chooser_off = run.index('start_image -e PETZ_GAME_CHOOSER=false\n')
+        self.assertLess(play, chooser_off)
+        self.assertIn('/api/babyz/bundle/manifest.json', run[chooser_off:])
+
     def test_private_image_checks_the_retail_oddballz_bundle_in_both_chooser_modes(self):
         workflow = (ROOT / '.github/workflows/game-container.yml').read_text()
         checkout = re.search(r'sparse-checkout:\s*\|\n((?:[ ]{12}[^\n]*\n)+)', workflow)[1].split()
-        self.assertTrue({'resources/oddballz', 'server'} <= set(checkout))
+        self.assertTrue({'resources/oddballz', 'resources/shared', 'server'} <= set(checkout))
+        bundle_lines = [line for line in workflow.splitlines() if '-m tools.oddballz.assets bundle' in line]
+        self.assertEqual(len(bundle_lines), 1)
+        self.assertRegex(bundle_lines[0], r'-m tools\.oddballz\.assets bundle --include-food --out "\$\w+(?:/oddballz)?"$')
         package = workflow.index('-m tools.oddballz.assets bundle --include-food')
         export = workflow.index('--oddballz-bundle "$READY_WORK/oddballz"')
         image = workflow.index(self.step_running(workflow, 'docker buildx build', '--build-context'))
@@ -753,8 +1287,12 @@ class ImageInputsTests(unittest.TestCase):
         self.assertLess(compress, build)
         # Published images carry brotli beside gzip for the bundle and the help packet; Node makes it. The voice
         # files a browser keeps are not in the image: the server offers them from its own folder (PETZ_VOICE_ENGINE_DIR).
+        record_command = self.step_running(workflow, 'docker buildx build', '--target record-tools')
+        self.assertIn('--build-arg "PETZ_BUILD_COMMIT=$engine_commit"', record_command)
+        self.assertIn('path: ${{ runner.temp }}/http-compression-cache', workflow)
         lines = [line for line in workflow[compress:build].splitlines() if '-m tools.shared.prepare_http_compression' in line]
-        self.assertEqual([re.search(r'--kind (\S+)', line)[1] for line in lines], ['bundle', 'help', 'oddballz'])
+        self.assertEqual([re.search(r'--kind (\S+)', line)[1] for line in lines], ['bundle', 'help', 'oddballz', 'babyz', 'babyz-bundle'])
+        self.assertTrue(all(' --cache ' in line for line in lines), lines)
         self.assertNotIn('resources/petz/voice', workflow)
         self.assertTrue(all(line.rstrip().endswith('--brotli node') for line in lines), lines)
         self.assertLess(workflow.index('actions/setup-node'), compress)
@@ -792,34 +1330,6 @@ class ImageInputsTests(unittest.TestCase):
         self.assertNotIn('volumes:', [line for line in compose.splitlines() if not line.startswith(' ')])
         self.assertIn('127.0.0.1:', compose)
 
-    def test_manual_smoke_builds_the_same_image_with_exported_assets(self):
-        workflow = (ROOT / '.github/workflows/game-runtime-private.yml').read_text()
-        self.assertIn('workflow_dispatch:', workflow)
-        self.assertIn('environment: original-assets-validation', workflow)
-        self.assertIn('self-hosted', workflow)
-        # The Oddballz bundle takes its Photo window's pictures from the committed resources/shared/photo
-        # (tools/oddballz/assets/bundle.py PHOTO_PICTURES), so both jobs that build it check that folder out; it
-        # needs nothing of the Petz 5 tree.
-        checkout = re.search(r'sparse-checkout:\s*\|\n((?:[ ]{12}[^\n]*\n)+)', workflow)[1].split()
-        self.assertTrue({'resources/oddballz', 'resources/shared'} <= set(checkout), checkout)
-        self.assertFalse([name for name in checkout if name.startswith('resources/petz')], checkout)
-        # Both build it in the form that is refused without those pictures: the project's own tree, with its food owners.
-        for name in ('game-runtime-private.yml', 'game-container.yml'):
-            lines = [line for line in (ROOT / '.github/workflows' / name).read_text().splitlines() if '-m tools.oddballz.assets bundle' in line]
-            self.assertEqual(len(lines), 1, name)
-            self.assertRegex(lines[0], r'-m tools\.oddballz\.assets bundle --include-food --out "\$\w+(?:/oddballz)?"$', name)
-        export = workflow.index('-m server.petz.runtime_assets')
-        compress = workflow.index('-m tools.shared.prepare_http_compression')
-        build = workflow.index('docker compose up --build')
-        self.assertLess(export, compress)
-        self.assertLess(compress, build)
-        self.assertEqual(re.findall(r'-m tools.shared.prepare_http_compression --kind (\S+)', workflow), ['bundle', 'help', 'oddballz'])
-        self.assertNotIn('resources/petz/voice', workflow)
-        self.assertRegex(workflow, r'additional_contexts:\s*\n\s+runtime_assets:')
-        self.assertNotRegex(workflow, r'target:\s*runtime\b')
-        self.assertNotIn('/app/assets', workflow)
-        self.assertNotIn('docker push', workflow)
-
     def test_ui_edits_reuse_verified_wasm_layer(self):
         docker = (ROOT / 'Dockerfile').read_text()
         stage = docker.split('AS web-build\n', 1)[1].split('\nFROM ', 1)[0]
@@ -850,13 +1360,14 @@ class ImageInputsTests(unittest.TestCase):
         self.assertIn('RUN node tools/shared/http_brotli.mjs --root /build/web-release --out /build/web-brotli', docker)
         self.assertIn('--kind engine --root /build/web-release --out /build/web-compression --brotli /build/web-brotli', docker)
         check = docker.split('AS asset-brotli-check', 1)[1].split('\nFROM ', 1)[0]
-        for source, sidecars in (('native-application', ''), ('help', '/help'), ('oddballz/bundle', '/oddballz')):
+        for source, sidecars in (('native-application', ''), ('help', '/help'), ('oddballz/bundle', '/oddballz'), ('babyz', '/babyz'), ('babyz/bundle', '/babyz-bundle')):
             self.assertIn(f'--root /check/assets/{source} --out /check/http-compression{sidecars} --verify', check)
         self.assertNotIn('voice', docker)
         self.assertTrue((ROOT / 'server' / 'petz' / 'voice_engine_files.py').is_file() and allowed('server/petz/voice_engine_files.py'))
         self.assertIn('PETZ_VOICE_ENGINE_DIR: /data/voice', (ROOT / 'compose.yaml').read_text())
         self.assertIn('COPY --from=asset-brotli-check', docker.split('AS ready', 1)[1])
         self.assertIn("CompressionIndex(Path('/app/assets/help'), Path('/app/asset-compression/help'), 'help')", docker)
+        self.assertIn("CompressionIndex(bundle, Path('/app/asset-compression/babyz-bundle'), 'babyz-bundle')", docker)
         runtime_copy = next(line for line in docker.splitlines() if line.startswith('COPY deploy/'))
         for module in ('deploy/compression.py', 'deploy/web_releases.py'):
             self.assertIn(module, runtime_copy)

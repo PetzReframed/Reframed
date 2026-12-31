@@ -97,24 +97,132 @@ export function bindPictureFrame(document, decode = createImageBitmap, getStorag
   const canvas = document.getElementById("chosen-picture" + suffix);
   const status = document.getElementById("picture-status" + suffix);
   const key = canvas.dataset.storageKey;
-  let selection = 0;
-  choose.addEventListener("click", () => input.click());
-  input.addEventListener("change", async () => {
+  const frame = document.getElementById("red-picture-frame" + suffix);
+  const image = frame?.querySelector("[data-picture-inset]");
+  function display(restored) {
+    const url = image || (key && !restored) ? canvas.toDataURL("image/png") : null;
+    if (image) {
+      // The moving frame holds the picture in its own coordinates. The canvas still encodes the saved PNG.
+      image.setAttribute("href", url);
+      image.removeAttribute("display");
+    } else canvas.hidden = false;
+    if (key && !restored) {
+      try {
+        getStorage().setItem(key, url);
+      } catch {
+        // A storage quota or file-origin restriction preserves the current visit's picture.
+        return false;
+      }
+    }
+  }
+  const read = key && (() => getStorage().getItem(key));
+  return bindPicker({document, frame, choose, input, canvas, status, display, read}, decode, decodeInset);
+}
+
+// Each closet or camera copy has its own file selection and keeps the inset in its movable toy record.
+// The controls stay with the frame even if the travelling chest carries it to another room.
+export function bindPictureCopy(document, {frame, width, height, picture, show},
+                                decode = createImageBitmap, decodeInset = readInset) {
+  const tools = document.importNode(document.getElementById("picture-tools").content, true);
+  const input = tools.querySelector("input"), canvas = tools.querySelector("canvas");
+  const palette = canvas.dataset.palette.split(",");
+  canvas.width = width;
+  canvas.height = height;
+  canvas.dataset.mat = palette[40];
+  canvas.dataset.border = palette[96];
+  const read = picture && (() => picture);
+  const display = restored => show(canvas.toDataURL("image/png"), restored);
+  return bindPicker({document, frame, input, canvas, status: document.getElementById("baby-touch"), display, read},
+                    decode, decodeInset);
+}
+
+function bindPicker({document, frame, choose, input, canvas, status, display, read}, decode, decodeInset) {
+  let selection = 0, shown = false, fileScene;
+  // A copy's hidden input belongs in the document only while its file dialog is open.
+  const temporary = input.isConnected === false;
+  if (temporary) input.addEventListener("cancel", () => input.remove());
+  function available(scene) {
+    return frame?.isConnected !== false && frame?.closest(".scene") === scene &&
+      !scene?.closest?.("section.house-room")?.hidden && !scene?.dataset.heldToy &&
+      !scene?.querySelector('[data-held="true"]') && frame?.dataset?.chestSlot === undefined &&
+      frame?.ownerSVGElement?.getAttribute("display") !== "none";
+  }
+  function choosePicture() {
+    const scene = frame?.closest(".scene");
+    if (!available(scene)) return;
+    // Select a Picture starts in BabyPix (0x522319). The hosted house can
+    // offer the gallery here. Standalone rooms retain the direct file picker.
+    const detail = {available: () => available(scene)};
+    document.dispatchEvent?.(new CustomEvent("babyz-select-picture", {detail}));
+    if ("choice" in detail) return detail.choice && select(detail.choice, scene);
+    fileScene = scene;
+    if (temporary) input.ownerDocument.body.append(input);
+    input.click();
+  }
+  // Right tap is still a primary press to the movable toy. Catch it before a drag
+  // starts, then wait for release so cancellation never opens the file picker.
+  let rightTap;
+  frame?.addEventListener("pointerdown", event => {
+    if (!event.isPrimary) return;
+    rightTap = null;
+    if (!event.babyzRightTap) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const scene = frame.closest(".scene");
+    rightTap = {id: event.pointerId, scene: available(scene) ? scene : null};
+    if (rightTap.scene) frame.setPointerCapture(event.pointerId);
+  }, true);
+  function finishTap(event) {
+    if (!rightTap?.scene || event.pointerId !== rightTap.id) return;
+    const {scene} = rightTap;
+    rightTap.scene = null;
+    if (event.type === "pointerup" && frame.closest(".scene") === scene) return choosePicture();
+  }
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) frame?.addEventListener(type, finishTap);
+  // Sprite_Pict::RunClicksClicked opens the chooser on a right press (VA 0x64053f, 0x6a2de2).
+  frame?.addEventListener("contextmenu", event => {
+    event.preventDefault();
+    // A long touch can also send this event before or after its release.
+    if (!rightTap || event.pointerType === "mouse" || event.pointerId === -1) return choosePicture();
+  });
+  choose?.addEventListener("click", choosePicture);
+  input.addEventListener("change", () => {
     const file = input.files[0];
+    if (temporary) input.remove();
     if (!file) return;
-    const request = ++selection;
     input.value = "";
+    return select({file}, fileScene ?? frame?.closest(".scene"));
+  });
+  function report(text) {
+    if (status) status.textContent = text;
+    if (text && status?.closest?.("[hidden]")) {
+      document.dispatchEvent?.(new CustomEvent("babyz-picture-error", {detail: text}));
+    }
+  }
+  async function select(choice, scene) {
+    const request = ++selection;
     let bitmap;
     try {
-      const header = await file.slice(0, 54).arrayBuffer();
-      const reason = pictureHeaderError(header);
-      if (reason) {
-        if (request === selection) status.textContent = reason;
+      const picked = await choice;
+      if (!picked) return;
+      const {file} = picked;
+      if (file) {
+        const header = await file.slice(0, 54).arrayBuffer();
+        const reason = pictureHeaderError(header);
+        if (reason) {
+          if (request === selection) report(reason);
+          return;
+        }
+        const palette = canvas.dataset.palette;
+        bitmap = await decode(palette ? await pictureWithRoomPalette(file, header, palette.split(",")) : file);
+      } else {
+        bitmap = picked.bitmap;
+      }
+      if (request !== selection) return;
+      if (!available(scene)) {
+        report("The frame is no longer available here. Choose the picture again.");
         return;
       }
-      const palette = canvas.dataset.palette;
-      bitmap = await decode(palette ? await pictureWithRoomPalette(file, header, palette.split(",")) : file);
-      if (request !== selection) return;
       const [x, y, w, h] = pictureRect(canvas.width, canvas.height, bitmap.width, bitmap.height);
       const ctx = canvas.getContext("2d");
       ctx.fillStyle = canvas.dataset.mat;
@@ -123,31 +231,25 @@ export function bindPictureFrame(document, decode = createImageBitmap, getStorag
       ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
       ctx.imageSmoothingEnabled = false;
       if (w && h) ctx.drawImage(bitmap, x, y, w, h);
-      canvas.hidden = false;
-      status.textContent = "";
-      if (key) {
-        try {
-          getStorage().setItem(key, canvas.toDataURL("image/png"));
-        } catch {
-          // A storage quota or file-origin restriction preserves the current visit's picture.
-        }
-      }
+      const saved = display(false);
+      shown = true;
+      report(saved === false ? "The picture is showing, but could not be saved. Try again before leaving." : "");
     } catch {
-      if (request === selection) status.textContent = "The picture could not be read. Choose another BMP.";
+      if (request === selection) report("The picture could not be read. Choose another BMP.");
     } finally {
-      bitmap?.close();
+      bitmap?.close?.();
     }
-  });
-  if (key) return restore();
+  }
+  if (read) return restore();
 
   async function restore() {
     try {
-      const url = getStorage().getItem(key);
+      const url = read();
       if (!url?.startsWith("data:image/png;base64,")) return;
       const inset = await decodeInset(url);
-      if (!canvas.hidden || inset.width !== canvas.width || inset.height !== canvas.height) return;
+      if (shown || inset.width !== canvas.width || inset.height !== canvas.height) return;
       canvas.getContext("2d").drawImage(inset, 0, 0);
-      canvas.hidden = false;
+      display(true);
     } catch {
       // A missing or unreadable override leaves the original stock picture visible.
     }
@@ -155,6 +257,7 @@ export function bindPictureFrame(document, decode = createImageBitmap, getStorag
 }
 
 if (typeof document !== "undefined") {
+  document.addEventListener("babyz-picture-frame", event => bindPictureCopy(document, event.detail));
   for (const button of document.querySelectorAll("button[data-picture-frame], #choose-picture")) {
     bindPictureFrame(document, undefined, undefined, undefined, button.dataset.pictureFrame ?? "");
   }

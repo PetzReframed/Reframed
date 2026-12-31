@@ -150,11 +150,11 @@ export async function openBrowserNativePhotoStorage({name=BROWSER_PHOTO_DATABASE
  // Player-backup restore of checked entries: every name not stored yet is packed, then all are added in one
  // transaction; a stored name is kept, whatever its content. A photo the packer cannot describe exactly (one another
  // program wrote) is left out and named in skipped.
- function restoreFiles(entries){
+ function restoreFiles(entries,{beforeCommit}={}){
   return restoreBrowserPictureFiles(entries,transaction,record,async({key,name,id,stat,bytes})=>{
    try{return {key,name,id,stat,...await form(bytes,name)};}
    catch(error){if(error?.unavailable)throw error;console.warn(error?.message??error);return null;}
-  });
+  },beforeCommit);
  }
  // The Picture Gallery (browser-picture-gallery.js). catalog(): every photo without its package, one row read at a time:
  // {key, ordinal, name, id, time, size, width, height, alpha (a Transparent photo), room, label, favorite, thumb,

@@ -1,0 +1,80 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Towel.toy",
+  "origin": "installation",
+  "size": 515139,
+  "sha256": "0d825ee240fbfc24285a3e8d733bce9579a8aec6aa2e608f26cd03da7827492f",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 36864,
+        "size": 421888,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 458752,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 462848,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 36864,
+      "size": 419144
+    },
+    "sha256": {
+      "pe/headers.bin": "e9946529c0cf5868164a184b3db863384dd0b20717bf5ba4bd343adb4be09f43",
+      "pe/.text.bin": "b680576740e8374f4237dc10d5c2e702963f898d4ee730a3fd4555c41e986805",
+      "pe/.rdata.bin": "a965304c3074fb2ae940fd542268ba0eb7bc51a8340575220503793365c5a0f4",
+      "pe/.data.bin": "13174721eec2f1c952bcfb49c346713ac401dc47ac060efbc43859e28901fc12",
+      "pe/.reloc.bin": "b9415ac05dc85e45c62295cbc90919b01cce013aeb03887b79033bc8fc9c25f2",
+      "pe/debug.bin": "09d76c35dfee355116424a038498ab227fd8c61770b79412ee7f5fe7cebe4d17"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "TOWEL_X1", "language": 1033, "codepage": 0, "rva": 38448, "size": 972, "sha256": "ade654b01fe15362e78ff320ad600f45a8e7246a137124fe213e6f5d1bc58598", "kind": "filmstrips", "file": "filmstrips/TOWEL_X1.flh", "note": {"label": "Towel"}},
+    {"type": "FLH", "name": "TOWEL_X1_AWAY", "language": 1033, "codepage": 0, "rva": 39424, "size": 52, "sha256": "5e91915a82513ab488b992eb4d74181a52bf52e1368039bd4acd19b2cedd0174", "kind": "filmstrips", "file": "filmstrips/TOWEL_X1_AWAY.flh"},
+    {"type": "FLM", "name": "TOWEL_X1", "language": 1033, "codepage": 0, "rva": 39480, "size": 221532, "sha256": "2decfc8027f5e16a33baf0646ed44566963e97fa26a37d9f1707a0d7964b1e50", "kind": "filmstrips", "file": "filmstrips/TOWEL_X1.jxl", "note": {"frames": "filmstrips/TOWEL_X1.flh", "palette": "game", "label": "Towel"}, "picture": {"sha256": "6348fc9ff0060346c0101816033afd84335e1349ebfd870f6aec689b9e225c60", "size": 315574, "width": 128, "height": 2457, "bits": 8, "head": "424db6d004000000000036040000280000008000000099090000010008000000000080cc040000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "TOWEL_X1_AWAY", "language": 1033, "codepage": 0, "rva": 261016, "size": 952, "sha256": "5865da5f87f71d16b4d1abe17cd199ebcda4969c9797a379cc224b6eb13769c3", "kind": "filmstrips", "file": "filmstrips/TOWEL_X1_AWAY.jxl", "note": {"frames": "filmstrips/TOWEL_X1_AWAY.flh", "palette": "game"}, "picture": {"sha256": "1ad9a2ef98ff351f61b17311d1a694c095a723955136a5e513dae28323fe36f2", "size": 2030, "width": 56, "height": 17, "bits": 8, "head": "424dee07000000000000360400002800000038000000110000000100080000000000b803000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "TXT", "name": "BEVENT_TOWEL_X1", "language": 1033, "codepage": 0, "rva": 261968, "size": 87, "sha256": "049e905583476cb783281cdbc32b004f0deed4a6d4e27b52ed80113d44ef9d97", "kind": "text", "file": "text/BEVENT_TOWEL_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_TOWEL_X1", "language": 1033, "codepage": 0, "rva": 262056, "size": 227, "sha256": "f875688019eebfe1dfff6523c74053a2d992294fd6211e3ecae9c6e2268a15a3", "kind": "text", "file": "text/SOUNDS_TOWEL_X1.txt"},
+    {"type": "WAV", "name": "TOWELDROP1", "language": 1033, "codepage": 0, "rva": 262288, "size": 2972, "sha256": "8b3d810a0ee6488056f93a811d7d83a8938ee3a0e6998afe8675c2830348af4b", "kind": "sounds", "file": "sounds/TOWELDROP1.wav", "note": {"label": "toweldrop1", "shipped": {"riffSize": 2971, "dataSize": 2889}, "wavSha256": "130212d07203601ab76cc4f0b3b43ef2b41589808e59e37dce72dba0a401d7cc"}},
+    {"type": "WAV", "name": "TOWELDROP2", "language": 1033, "codepage": 0, "rva": 265264, "size": 2988, "sha256": "5fd1a65d7aedf0d03449d41f4356f204c74692e65ce3144238cf073c0c3f3d4c", "kind": "sounds", "file": "sounds/TOWELDROP2.wav", "note": {"label": "toweldrop2", "shipped": {"riffSize": 2987, "dataSize": 2905}, "wavSha256": "8786d5cc026f8e5372170b0cc1560108e95e74f5ec6b808c9a651719b1a6c887"}},
+    {"type": "WAV", "name": "TOWELDROP3", "language": 1033, "codepage": 0, "rva": 268256, "size": 3460, "sha256": "8a4724e92c1c294b92e42b1cd81c8233bfcfb4e988e59b28a0ff23e36c64639b", "kind": "sounds", "file": "sounds/TOWELDROP3.wav", "note": {"label": "toweldrop3", "shipped": {"riffSize": 3459, "dataSize": 3374}, "wavSha256": "a3c092ef80be1441274026ce58f752a4dcc6316b9b54f103cf990c4c1604469d"}},
+    {"type": "WAV", "name": "TOWELDROP4", "language": 1033, "codepage": 0, "rva": 271720, "size": 3244, "sha256": "28ff7a1c2b1665c1ae442fbbc80be1e78beb628ad5887dc59e92a1e0898c84c9", "kind": "sounds", "file": "sounds/TOWELDROP4.wav", "note": {"label": "toweldrop4", "shipped": {"riffSize": 3243, "dataSize": 3158}, "wavSha256": "b8a2de5aee11c9f03e697ebf119ecb675fa8677ccbe7c9edef5060fa91ac2365"}},
+    {"type": "WAV", "name": "TOWELDROP5", "language": 1033, "codepage": 0, "rva": 274968, "size": 2600, "sha256": "10c5ec72de0da49a9db12f9002ffa48000f2c71191de921fbc79d71a0de2cf2c", "kind": "sounds", "file": "sounds/TOWELDROP5.wav", "note": {"label": "toweldrop5", "shipped": {"riffSize": 2599, "dataSize": 2521}, "wavSha256": "ce7a72220e2ba29c0e47dce6cef9d5a6df1c918213efd22e7f10480ef293845c"}},
+    {"type": "WAV", "name": "TOWELWIPE1", "language": 1033, "codepage": 0, "rva": 277568, "size": 41610, "sha256": "468856e21a7aecb77e873f7a8e0bcf889199172fe5239296ba427bf993e448dc", "kind": "sounds", "file": "sounds/TOWELWIPE1.flac", "note": {"label": "towelwipe1"}, "sound": {"sha256": "468856e21a7aecb77e873f7a8e0bcf889199172fe5239296ba427bf993e448dc", "size": 41610, "head": "5249464682a2000057415645666d742010000000010001002256000044ac000002001000646174615ea20000"}},
+    {"type": "WAV", "name": "TOWELWIPE2", "language": 1033, "codepage": 0, "rva": 319184, "size": 20432, "sha256": "1efd529670b3e7261f0020db6ca2a26fdc5a5d57e45e34279a455e94e62ef48e", "kind": "sounds", "file": "sounds/TOWELWIPE2.flac", "note": {"label": "towelwipe2"}, "sound": {"sha256": "1efd529670b3e7261f0020db6ca2a26fdc5a5d57e45e34279a455e94e62ef48e", "size": 20432, "head": "52494646c84f000057415645666d742010000000010001002256000044ac00000200100064617461a44f0000"}},
+    {"type": "WAV", "name": "TOWELWIPE3", "language": 1033, "codepage": 0, "rva": 339616, "size": 38124, "sha256": "fe6a77319184229c94d297ea10036d315bba7db4d24882ee8b26af3cd06d09be", "kind": "sounds", "file": "sounds/TOWELWIPE3.flac", "note": {"label": "towelwipe3"}, "sound": {"sha256": "fe6a77319184229c94d297ea10036d315bba7db4d24882ee8b26af3cd06d09be", "size": 38124, "head": "52494646e494000057415645666d742010000000010001002256000044ac00000200100064617461c0940000"}},
+    {"type": "WAV", "name": "TOWELWIPE4", "language": 1033, "codepage": 0, "rva": 377744, "size": 16028, "sha256": "1390b5ea57c593189b061283bc8fcaf9382a43d96808168277ef695d05e84675", "kind": "sounds", "file": "sounds/TOWELWIPE4.flac", "note": {"label": "towelwipe4"}, "sound": {"sha256": "1390b5ea57c593189b061283bc8fcaf9382a43d96808168277ef695d05e84675", "size": 16028, "head": "52494646943e000057415645666d742010000000010001002256000044ac00000200100064617461703e0000"}},
+    {"type": "WAV", "name": "TOWELWIPE5", "language": 1033, "codepage": 0, "rva": 393776, "size": 44828, "sha256": "db2911aaa9c83d394e244f649fcae310254a4cdd9583a8fb28d1c00a0d8e344f", "kind": "sounds", "file": "sounds/TOWELWIPE5.flac", "note": {"label": "towelwipe5"}, "sound": {"sha256": "db2911aaa9c83d394e244f649fcae310254a4cdd9583a8fb28d1c00a0d8e344f", "size": 44828, "head": "5249464614af000057415645666d742010000000010001002256000044ac00000200100064617461f0ae0000"}},
+    {"type": "WAV", "name": "TOWELWIPE6", "language": 1033, "codepage": 0, "rva": 438608, "size": 17242, "sha256": "d47f37d62b82bdd627cc3e10875537f854a4045466f3779a171fe00656d4ee5b", "kind": "sounds", "file": "sounds/TOWELWIPE6.flac", "note": {"label": "towelwipe6"}, "sound": {"sha256": "d47f37d62b82bdd627cc3e10875537f854a4045466f3779a171fe00656d4ee5b", "size": 17242, "head": "524946465243000057415645666d742010000000010001002256000044ac000002001000646174612e430000"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 455856, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 455936, "size": 68, "sha256": "0293546143a0b37d69111600fc5a5cdb9b2dbceb460a65f458507756362c57a8", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 38368, "size": 76, "sha256": "8479e9177032c503336b801305c4105e4cafa2c2f84a2dced8b73deb9c925e81", "kind": "load info", "file": "load info.json"}
+  ]
+}

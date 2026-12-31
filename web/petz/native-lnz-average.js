@@ -1,5 +1,5 @@
 import { createNativeLnzCopy } from "./native-lnz-copy.js";
-import { normalizedDirection } from "./native-lnz-lines-paint.js";
+import { normalizedDirection } from "./paintball-direction.js";
 
 // Linez::Average473500..47390c and reached numeric helpers473910,473ba0,
 //473d90,473f50,42ad80. The adult copy473100 runs first, including its actual

@@ -42,9 +42,10 @@ export function createNativeAreaSavedPets(world){
   const vector={};for(const [field,global] of [['field0','global66a0e8'],['field4','global66a0ec'],['field8','global66a0f0']])Object.defineProperty(vector,field,{get:()=>world[global],set:v=>{world[global]=v;}});
   p=predicate(temporary);try{createNativeHostChildrenQuery(world).query(area,vector,p,16);}catch(e){if(Number.isInteger(e?.nativeCode))frames.destroyPredicate(p);throw e;}frames.destroyPredicate(p);
   const adoption=world.global66aacc;if(adoption===undefined)fail('global66aacc');
-  if(!nil(adoption)&&castNativeStartupArea(adoption.execution.field3b64,world)===area)virtual(world.global66aacc,0x2d8,call('getNativeAreaSavedObjectsVector'));
+  const inAdoption=!nil(adoption)&&castNativeStartupArea(adoption.execution.field3b64,world)===area;
+  if(inAdoption)virtual(world.global66aacc,0x2d8,call('getNativeAreaSavedObjectsVector'));
   const outer=refs.caseReference(temporary);let matches=false;
-  try{if(!nil(outer.fieldc)){const inner=refs.caseReference(views.record(0,16));matches=castNativeStartupArea(inner.fieldc.execution.field3b64,world)===area;retire(inner);}retire(outer);}catch(e){if(Number.isInteger(e?.nativeCode))links.destroy(outer,0);throw e;}
+  try{if(!nil(outer.fieldc)){const inner=refs.caseReference(views.record(0,16));matches=!inAdoption&&castNativeStartupArea(inner.fieldc.execution.field3b64,world)===area;retire(inner);}retire(outer);}catch(e){if(Number.isInteger(e?.nativeCode))links.destroy(outer,0);throw e;}
   if(matches){const last=refs.caseReference(views.record(32,16));try{virtual(last.fieldc,0x2e0,call('getNativeAreaSavedObjectsVector'));retire(last);}catch(e){if(Number.isInteger(e?.nativeCode))links.destroy(last,0);throw e;}}
  }
  return{save};

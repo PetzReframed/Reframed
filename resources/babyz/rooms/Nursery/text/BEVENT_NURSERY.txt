@@ -1,0 +1,2 @@
+Try taking out different Petz of the same breed to see the variation.	X	0	0	0	2	-1	-1	-1	-1	-1	-1	2	1	100	0
+Female Petz have pink icons while male Petz' icons are blue.		X	0	0	0	2	-1	-1	-1	-1	-1	-1	2	1	100	0

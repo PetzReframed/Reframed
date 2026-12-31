@@ -1,0 +1,24 @@
+{
+  "template": "DIALOG",
+  "caption": "",
+  "x": 0,
+  "y": 0,
+  "width": 380,
+  "height": 278,
+  "style": "0x800008C0",
+  "exStyle": "0x00000000",
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1197, "class": "Edit", "text": "", "x": 154, "y": 215, "width": 70, "height": 14, "style": "0x50810000", "exStyle": "0x00000000"},
+    {"id": 1198, "class": "Edit", "text": "", "x": 154, "y": 237, "width": 70, "height": 14, "style": "0x50810000", "exStyle": "0x00000000"},
+    {"id": 1, "class": "Button", "text": "OK", "x": 280, "y": 229, "width": 40, "height": 14, "style": "0x50010001", "exStyle": "0x00000000"},
+    {"id": 1199, "class": "Static", "text": "", "x": 152, "y": 142, "width": 75, "height": 53, "style": "0x40000007", "exStyle": "0x00000000"},
+    {"id": 1201, "class": "Static", "text": "", "x": 30, "y": 217, "width": 120, "height": 14, "style": "0x40000007", "exStyle": "0x00000000"},
+    {"id": 1202, "class": "Static", "text": "", "x": 30, "y": 239, "width": 120, "height": 14, "style": "0x40000007", "exStyle": "0x00000000"},
+    {"id": 1200, "class": "Static", "text": "", "x": 47, "y": 58, "width": 284, "height": 61, "style": "0x40000007", "exStyle": "0x00000000"},
+    {"id": 1210, "class": "Static", "text": "", "x": 47, "y": 118, "width": 284, "height": 18, "style": "0x40000007", "exStyle": "0x00000000"},
+    {"id": 1203, "class": "Static", "text": "", "x": 0, "y": 0, "width": 380, "height": 278, "style": "0x40000007", "exStyle": "0x00000000"}
+  ]
+}

@@ -1,0 +1,21 @@
+{
+ "BLOCK1": {"file": "sounds/BLOCK1.wav", "label": "block1", "format": "IMA ADPCM, 22050 Hz, mono, 0.095 s", "lists": {"Toyz/Block.toy SOUNDS_BLOCK_X1": [0]}},
+ "BLOCK10": {"file": "sounds/BLOCK10.wav", "label": "block10", "format": "IMA ADPCM, 22050 Hz, mono, 0.083 s", "lists": {"Toyz/Block.toy SOUNDS_BLOCK_X1": [9]}},
+ "BLOCK2": {"file": "sounds/BLOCK2.wav", "label": "block2", "format": "IMA ADPCM, 22050 Hz, mono, 0.099 s", "lists": {"Toyz/Block.toy SOUNDS_BLOCK_X1": [1]}},
+ "BLOCK3": {"file": "sounds/BLOCK3.wav", "label": "block3", "format": "IMA ADPCM, 22050 Hz, mono, 0.070 s", "lists": {"Toyz/Block.toy SOUNDS_BLOCK_X1": [2]}},
+ "BLOCK4": {"file": "sounds/BLOCK4.wav", "label": "block4", "format": "IMA ADPCM, 22050 Hz, mono, 0.104 s", "lists": {"Toyz/Block.toy SOUNDS_BLOCK_X1": [3]}},
+ "BLOCK5": {"file": "sounds/BLOCK5.wav", "label": "block5", "format": "IMA ADPCM, 22050 Hz, mono, 0.089 s", "lists": {"Toyz/Block.toy SOUNDS_BLOCK_X1": [4]}},
+ "BLOCK6": {"file": "sounds/BLOCK6.wav", "label": "block6", "format": "IMA ADPCM, 22050 Hz, mono, 0.100 s", "lists": {"Toyz/Block.toy SOUNDS_BLOCK_X1": [5]}},
+ "BLOCK7": {"file": "sounds/BLOCK7.wav", "label": "block7", "format": "IMA ADPCM, 22050 Hz, mono, 0.056 s", "lists": {"Toyz/Block.toy SOUNDS_BLOCK_X1": [6]}},
+ "BLOCK8": {"file": "sounds/BLOCK8.wav", "label": "block8", "format": "IMA ADPCM, 22050 Hz, mono, 0.049 s", "lists": {"Toyz/Block.toy SOUNDS_BLOCK_X1": [7]}},
+ "BLOCK9": {"file": "sounds/BLOCK9.wav", "label": "block9", "format": "IMA ADPCM, 22050 Hz, mono, 0.050 s", "lists": {"Toyz/Block.toy SOUNDS_BLOCK_X1": [8]}},
+ "BLOCKSFALL1": {"file": "sounds/BLOCKSFALL1.wav", "label": "blocksfall1", "format": "IMA ADPCM, 22050 Hz, mono, 0.328 s", "lists": {"Toyz/Block.toy SOUNDS_BLOCK_X1": [10]}},
+ "BLOCKSFALL2": {"file": "sounds/BLOCKSFALL2.wav", "label": "blocksfall2", "format": "IMA ADPCM, 22050 Hz, mono, 0.344 s", "lists": {"Toyz/Block.toy SOUNDS_BLOCK_X1": [11]}},
+ "BLOCKSFALL3": {"file": "sounds/BLOCKSFALL3.wav", "label": "blocksfall3", "format": "IMA ADPCM, 22050 Hz, mono, 0.540 s", "lists": {"Toyz/Block.toy SOUNDS_BLOCK_X1": [12]}},
+ "BLOCKSFALL4": {"file": "sounds/BLOCKSFALL4.wav", "label": "blocksfall4", "format": "IMA ADPCM, 22050 Hz, mono, 0.308 s", "lists": {"Toyz/Block.toy SOUNDS_BLOCK_X1": [13]}},
+ "BLOCKSFALL5": {"file": "sounds/BLOCKSFALL5.wav", "label": "blocksfall5", "format": "IMA ADPCM, 22050 Hz, mono, 0.281 s", "lists": {"Toyz/Block.toy SOUNDS_BLOCK_X1": [14]}},
+ "BLOCKSFALL6": {"file": "sounds/BLOCKSFALL6.wav", "label": "blocksfall6", "format": "IMA ADPCM, 22050 Hz, mono, 0.110 s", "lists": {"Toyz/Block.toy SOUNDS_BLOCK_X1": [15]}},
+ "BLOCKSFALL7": {"file": "sounds/BLOCKSFALL7.wav", "label": "blocksfall7", "format": "IMA ADPCM, 22050 Hz, mono, 0.130 s", "lists": {"Toyz/Block.toy SOUNDS_BLOCK_X1": [16]}},
+ "BLOCKSFALL8": {"file": "sounds/BLOCKSFALL8.wav", "label": "blocksfall8", "format": "IMA ADPCM, 22050 Hz, mono, 0.310 s", "lists": {"Toyz/Block.toy SOUNDS_BLOCK_X1": [17]}},
+ "BLOCKSFALL9": {"file": "sounds/BLOCKSFALL9.wav", "label": "blocksfall9", "format": "IMA ADPCM, 22050 Hz, mono, 0.363 s", "lists": {"Toyz/Block.toy SOUNDS_BLOCK_X1": [18]}}
+}

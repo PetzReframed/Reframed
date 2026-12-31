@@ -1,0 +1,15 @@
+{
+ "HIGHCHAIRDROP01": {"file": "sounds/HIGHCHAIRDROP01.wav", "label": "highchairdrop01", "format": "IMA ADPCM, 22050 Hz, mono, 0.432 s", "lists": {"Toyz/High Chair.toy SOUNDS_HIGHCHAIR_X1": [0]}},
+ "HIGHCHAIRDROP02": {"file": "sounds/HIGHCHAIRDROP02.wav", "label": "highchairdrop02", "format": "IMA ADPCM, 22050 Hz, mono, 0.245 s", "lists": {"Toyz/High Chair.toy SOUNDS_HIGHCHAIR_X1": [1]}},
+ "HIGHCHAIRDROP03": {"file": "sounds/HIGHCHAIRDROP03.wav", "label": "highchairdrop03", "format": "IMA ADPCM, 22050 Hz, mono, 0.741 s", "lists": {"Toyz/High Chair.toy SOUNDS_HIGHCHAIR_X1": [2]}},
+ "HIGHCHAIRPICKUP01": {"file": "sounds/HIGHCHAIRPICKUP01.wav", "label": "highchairpickup01", "format": "IMA ADPCM, 22050 Hz, mono, 0.244 s", "lists": {"Toyz/High Chair.toy SOUNDS_HIGHCHAIR_X1": [3]}},
+ "HIGHCHAIRPICKUP02": {"file": "sounds/HIGHCHAIRPICKUP02.wav", "label": "highchairpickup02", "format": "IMA ADPCM, 22050 Hz, mono, 0.180 s", "lists": {"Toyz/High Chair.toy SOUNDS_HIGHCHAIR_X1": [4]}},
+ "HIGHCHAIRPICKUP03": {"file": "sounds/HIGHCHAIRPICKUP03.wav", "label": "highchairpickup03", "format": "IMA ADPCM, 22050 Hz, mono, 0.360 s", "lists": {"Toyz/High Chair.toy SOUNDS_HIGHCHAIR_X1": [5]}},
+ "HIGHCHAIRPICKUP04": {"file": "sounds/HIGHCHAIRPICKUP04.wav", "label": "highchairpickup04", "format": "IMA ADPCM, 22050 Hz, mono, 0.454 s", "lists": {"Toyz/High Chair.toy SOUNDS_HIGHCHAIR_X1": [6]}},
+ "HIGHCHAIRTRAY01": {"file": "sounds/HIGHCHAIRTRAY01.wav", "label": "highchairtray01", "format": "IMA ADPCM, 22050 Hz, mono, 0.300 s", "lists": {"Toyz/High Chair.toy SOUNDS_HIGHCHAIR_X1": [7]}},
+ "HIGHCHAIRTRAY02": {"file": "sounds/HIGHCHAIRTRAY02.wav", "label": "highchairtray02", "format": "IMA ADPCM, 22050 Hz, mono, 0.241 s", "lists": {"Toyz/High Chair.toy SOUNDS_HIGHCHAIR_X1": [8]}},
+ "HIGHCHAIRTRAY03": {"file": "sounds/HIGHCHAIRTRAY03.wav", "label": "highchairtray03", "format": "IMA ADPCM, 22050 Hz, mono, 0.299 s", "lists": {"Toyz/High Chair.toy SOUNDS_HIGHCHAIR_X1": [9]}},
+ "HIGHCHAIRTRAY04": {"file": "sounds/HIGHCHAIRTRAY04.wav", "label": "highchairtray04", "format": "IMA ADPCM, 22050 Hz, mono, 0.175 s", "lists": {"Toyz/High Chair.toy SOUNDS_HIGHCHAIR_X1": [10]}},
+ "HIGHCHAIRTRAY05": {"file": "sounds/HIGHCHAIRTRAY05.wav", "label": "highchairtray05", "format": "IMA ADPCM, 22050 Hz, mono, 0.533 s", "lists": {"Toyz/High Chair.toy SOUNDS_HIGHCHAIR_X1": [11]}},
+ "HIGHCHAIRTRAY06": {"file": "sounds/HIGHCHAIRTRAY06.wav", "label": "highchairtray06", "format": "IMA ADPCM, 22050 Hz, mono, 0.583 s", "lists": {"Toyz/High Chair.toy SOUNDS_HIGHCHAIR_X1": [12]}}
+}

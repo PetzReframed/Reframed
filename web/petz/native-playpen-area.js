@@ -12,6 +12,18 @@ import {createNativeWorldBackdrop} from './native-world-backdrop.js';
 import {createNativeLoadStringA} from './native-load-string.js';
 import {NATIVE_PLAYPEN_AREA_TABLES as T,NATIVE_PLAYPEN_NAME,isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
 
+const text=b=>{const n=b.indexOf(0);if(n<0)throw Error('Native Playpen requires terminated ANSI text.');return String.fromCharCode(...b.subarray(0,n));};
+
+// The current Area's +fc (UsesBackground) and +9c (LoadBackground). The editor's
+// Test Pen shares the table but keeps its own solid backdrop.
+export function reloadNativePlaypenWallpaper(world,changed){
+ const area=world.global66a820;
+ if(!isNativePlaypenAreaTable(area?.field0)||area.field32a&&text(area.field32a)!==NATIVE_PLAYPEN_NAME||!invokeNativePlaypenArea(world,area,0xfc))return;
+ if(changed&&!changed(text(world.getNativeRuntimeMemory().bytes(world.getShlGlobals(),0x3f4,0x104))+'.bmp'))return;
+ if(world.loadNativePlaypenBackground4ae1b0===undefined)invokeNativePlaypenArea(world,area,0x9c);
+ else world.loadNativePlaypenBackground4ae1b0(area);
+}
+
 // The Playpen (port addition, docs petz/world/playpen.md): Petz 4's Area_Playpen (constructor 4ac720, 0x6a4 bytes
 // there), rebuilt in Petz 5's Area slot layout. It is a base Area with the slots Area_Playpen overrides:
 // - +30 RealInitArea (4ac8a0): the name "Playpen", then the base Area's 4ad790, which registers it with Oberon and
@@ -30,7 +42,6 @@ export function createNativePlaypenArea(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
  const use=(n,f,...a)=>world[n]===undefined?f(...a):call(n,...a);
  const ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
- const text=b=>{const n=b.indexOf(0);if(n<0)fail('terminated ANSI text');return String.fromCharCode(...b.subarray(0,n));};
  const links=createNativeReferenceLink(world);
  // Area_Playpen::Area_Playpen 4ac720 with Petz 5's Area constructor: the XSmartObject head and vbtable first, then the
  // base body, then the Playpen's own tables. A native failure of the base body leaves the head unlinked.
@@ -67,7 +78,9 @@ export function createNativePlaypenArea(world){
   try{
    film=use('constructNativeAreaBitmap434980',(p,libraries)=>bitmaps.construct(p,libraries),raw,null);
    const name=heap.bytes(shell,0x3f4,0x104);
-   try{load(film,`\\Resource\\Wallpaper\\${text(name)}.bmp`);}
+   // A disabled wallpaper is still installed. Show Logo without replacing the saved choice.
+   const file=text(name)+'.bmp',shown=world.nativeContentSwitch?.has('wallpapers',file)?'Logo.bmp':file;
+   try{load(film,'\\Resource\\Wallpaper\\'+shown);}
    catch(error){
     if(!Number.isInteger(error?.nativeCode))throw error;
     world.global6696c4=world.global6696c0;world.global6696c0=0;

@@ -705,7 +705,3 @@ tug while a dog holds the Jack. `check_browser_native_jack_o_lantern_pets` (`--r
 M`, default 8) imports a built male cat and female dog, admits both, and drops the Jack gently beside them
 until the Jack's own reaction stamp `+3c68` has advanced the required number of times with no page, worker or
 runtime error. Nothing native is injected.
-
-## Bugs
-
-- [Bumping a Christmas toy stopped the game](../world/bugs/port/bumping-a-christmas-toy-stopped-the-game.md) (port): The Christmas toys' +274 had no handler.

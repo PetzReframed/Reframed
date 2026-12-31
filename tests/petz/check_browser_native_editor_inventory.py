@@ -66,7 +66,7 @@ def run(browser,origin,runtime):
             raise AssertionError({'timeout':expression,'snapshot':page.evaluate(SNAPSHOT)})
         def go(destination):
             current=native(page,AREA)
-            travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,destination)
+            travel(page,poll,tick,'global66ab54', 0x3ca4,destination)
             if destination=='Editor':poll("()=>document.querySelector('[data-native-dialog-id=\"252\"]')!==null")
         assert ('worker' if application_worker(page) else 'main')==runtime
         go('Editor');first=native(page,STATE,True);validate(first)

@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Pink Socks.clo",
+  "origin": "installation",
+  "size": 103532,
+  "sha256": "6bdbd975a901d819fb027612ca62b6c5f1e3b975345d36898b7979f0f0e9575d",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 16384,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 49152,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 53248,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 14808
+    },
+    "sha256": {
+      "pe/headers.bin": "36d20b926b9cc5d10af5ac4889f2c079f839d62287978290a271b094a231a4df",
+      "pe/.text.bin": "e0d61acefb7d29c63983ee80ead92911209cb8d27b0b5d9bc5199c15989c9248",
+      "pe/.rdata.bin": "7e1a3819c11ce4e062b973d5b555252baa22f25b6030f5359a05641553fe276b",
+      "pe/.data.bin": "a2bfb5d2435567ef39c32fcdd821f0fb09bb0ab5c01ebdca20c7c82425e18785",
+      "pe/.reloc.bin": "8372278bdc59223a106f1ba9e4028a0b0a8f2577e750b764d876299bab73a6ba",
+      "pe/debug.bin": "a3e8b9e392a49c6f3596ec24fa567e446801d4fd0c9269ecd10560b62ce64f87"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Amoeba Onesie/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Amoeba Onesie/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_SOCKSPINK", "language": 1033, "codepage": 0, "rva": 33680, "size": 1587, "sha256": "cc54256de2cf19c3148756590eb312155e1756218f84db4a6f9c25f865746cbb", "kind": "lnz", "file": "lnz/CLOT_SOCKSPINK.clz"},
+    {"type": "FLH", "name": "CLOT_SOCKSPINK", "language": 1033, "codepage": 0, "rva": 35272, "size": 412, "sha256": "6358f52b07ad69ca07b5ac7050b8ace29d54c622ed63a3bfdcf605267b0dcf9b", "kind": "filmstrips", "file": "filmstrips/CLOT_SOCKSPINK.flh", "note": {"label": "Pink Socks"}},
+    {"type": "FLH", "name": "CLOT_SOCKSPINK_AWAY", "language": 1033, "codepage": 0, "rva": 35688, "size": 52, "sha256": "0652e2af94439141591e114d918bfe6067ef0a34de3bc62e9986a8b68b0a24c8", "kind": "filmstrips", "file": "filmstrips/CLOT_SOCKSPINK_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_SOCKSPINK", "language": 1033, "codepage": 0, "rva": 35744, "size": 10640, "sha256": "ed4ad1d4fe270f5aa134690b27b995d702385b0c3796722301f45aaf0393e755", "kind": "filmstrips", "file": "filmstrips/CLOT_SOCKSPINK.jxl", "note": {"frames": "filmstrips/CLOT_SOCKSPINK.flh", "palette": "game", "label": "Pink Socks"}, "picture": {"sha256": "b55ce8eecdd2b6e4289cb2ce358f6a17c3baa351b8dced1d70127f62042a5d17", "size": 12606, "width": 44, "height": 262, "bits": 8, "head": "424d3e3100000000000036040000280000002c000000060100000100080000000000082d000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "CLOT_SOCKSPINK_AWAY", "language": 1033, "codepage": 0, "rva": 46384, "size": 884, "sha256": "f96b817914eb9afd5a601c88ad69a0f90640e4acf04adf6521394cfb2d82ee68", "kind": "filmstrips", "file": "filmstrips/CLOT_SOCKSPINK_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_SOCKSPINK_AWAY.flh", "palette": "game"}, "picture": {"sha256": "7e0768ccdd7710ba2d5a1417f94661849c4987a684c812beec7497bcb9f665e7", "size": 1962, "width": 52, "height": 17, "bits": 8, "head": "424daa070000000000003604000028000000340000001100000001000800000000007403000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SOCKSPINK", "language": 1033, "codepage": 0, "rva": 47272, "size": 49, "sha256": "e325e0cae8a63d77f2c5d045d1591a806de287f9010efb0fa28c355bfad3b923", "kind": "text", "file": "text/BEVENT_CLOT_SOCKSPINK.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SOCKSPINK", "language": 1033, "codepage": 0, "rva": 47328, "size": 63, "sha256": "fe18f4d1e7798cb93e78f6ba161cca4860b59af9e836b08eda2264397bac181a", "kind": "text", "file": "text/SOUNDS_CLOT_SOCKSPINK.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 47392, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 47472, "size": 100, "sha256": "823ce7e6db8f7de7f50921f483927baaa04eea3d622537c112ee3a1570a7ea9f", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33600, "size": 76, "sha256": "639e5795541e97a44cdfdf8f8c473516ed9b9d335244459fdb2f25374ec0dcba", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Dark Red Socks.clo",
+  "origin": "installation",
+  "size": 103560,
+  "sha256": "ad5334b3eb0790340a22f198e1661b9b20104cef5b7e957f6dfaf4197996ac05",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 16384,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 49152,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 53248,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 14840
+    },
+    "sha256": {
+      "pe/headers.bin": "87f6770e1f0303a1bd7fa115bb04dc5c1ee829a7a408172e082ba8faed630f92",
+      "pe/.text.bin": "e0d61acefb7d29c63983ee80ead92911209cb8d27b0b5d9bc5199c15989c9248",
+      "pe/.rdata.bin": "d79cb56d60fda3eea0273d5e6a3f3e780db1d2af4242eede861efb9b6a6772eb",
+      "pe/.data.bin": "4d4deba98270deea8e67e92ede0b666d45008f834de678b8939611d93aee24d0",
+      "pe/.reloc.bin": "8372278bdc59223a106f1ba9e4028a0b0a8f2577e750b764d876299bab73a6ba",
+      "pe/debug.bin": "c288207d593a4ab221300ab6a0d870f68c3f7ef50e306c584f2bb3c4b11c2f0a"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Amoeba Onesie/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Amoeba Onesie/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_SOCKSREDDK", "language": 1033, "codepage": 0, "rva": 33696, "size": 1588, "sha256": "9ba30d203d6371ff2f3b597a56a10e95a8bbc3f0475c8996c448788d2684473f", "kind": "lnz", "file": "lnz/CLOT_SOCKSREDDK.clz"},
+    {"type": "FLH", "name": "CLOT_SOCKSREDDK", "language": 1033, "codepage": 0, "rva": 35288, "size": 412, "sha256": "1eeecbecb8ed47fd151b05f2f03f876a6839a4cf4e8b144785720472e39cf213", "kind": "filmstrips", "file": "filmstrips/CLOT_SOCKSREDDK.flh", "note": {"label": "Dark Red Socks"}},
+    {"type": "FLH", "name": "CLOT_SOCKSREDDK_AWAY", "language": 1033, "codepage": 0, "rva": 35704, "size": 52, "sha256": "0652e2af94439141591e114d918bfe6067ef0a34de3bc62e9986a8b68b0a24c8", "kind": "filmstrips", "file": "filmstrips/CLOT_SOCKSREDDK_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_SOCKSREDDK", "language": 1033, "codepage": 0, "rva": 35760, "size": 10640, "sha256": "53c4949e3bb9bf181013ca7956a9127da23b3612594b93f3c2069de639d7adba", "kind": "filmstrips", "file": "filmstrips/CLOT_SOCKSREDDK.jxl", "note": {"frames": "filmstrips/CLOT_SOCKSREDDK.flh", "palette": "game", "label": "Dark Red Socks"}, "picture": {"sha256": "2503f2e2bd175d06e6b14ac8b0aa26ffbe690ad43e07fc635b87878bf51c35fe", "size": 12606, "width": 44, "height": 262, "bits": 8, "head": "424d3e3100000000000036040000280000002c000000060100000100080000000000082d000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "CLOT_SOCKSREDDK_AWAY", "language": 1033, "codepage": 0, "rva": 46400, "size": 884, "sha256": "f76960982865814220039d214ebbe11e38dbb11531fe8f717d56eb9c7c67c6c5", "kind": "filmstrips", "file": "filmstrips/CLOT_SOCKSREDDK_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_SOCKSREDDK_AWAY.flh", "palette": "game"}, "picture": {"sha256": "9c70ab4884632769137d3c1ec446b32bd4bea6094ef924703c0af5f9d14d4bc6", "size": 1962, "width": 52, "height": 17, "bits": 8, "head": "424daa070000000000003604000028000000340000001100000001000800000000007403000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SOCKSREDDK", "language": 1033, "codepage": 0, "rva": 47288, "size": 53, "sha256": "3166173af862657808938303a6d5a199f4058deda2f6038c37ba56de810ac354", "kind": "text", "file": "text/BEVENT_CLOT_SOCKSREDDK.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SOCKSREDDK", "language": 1033, "codepage": 0, "rva": 47344, "size": 64, "sha256": "a0eded137d6bd1d39eaee153f145a3cb394e6626e1b09936b3d98e003afc819b", "kind": "text", "file": "text/SOUNDS_CLOT_SOCKSREDDK.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 47408, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 47488, "size": 118, "sha256": "646572059f97dc7f59394adea26b97ee528c5d1a587bb976af7dc637418b276b", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33616, "size": 76, "sha256": "fab317695f2c55a069c00127faa85b3a395e81fb6a8a761d0702ae78fd7c0f92", "kind": "load info", "file": "load info.json"}
+  ]
+}

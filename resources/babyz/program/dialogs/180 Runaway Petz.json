@@ -1,0 +1,18 @@
+{
+  "template": "DIALOG",
+  "caption": "Runaway Petz",
+  "x": 49,
+  "y": 62,
+  "width": 268,
+  "height": 125,
+  "style": "0x90C008C0",
+  "exStyle": "0x00000000",
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1, "class": "Button", "text": "I understand", "x": 100, "y": 103, "width": 66, "height": 14, "style": "0x50010001", "exStyle": "0x00000000"},
+    {"id": 1170, "class": "Static", "text": "We are sorry to inform you that %s, the %s, has run away. You will not be able to play with %s again. This happened because %s was neglected or abused.", "x": 14, "y": 14, "width": 240, "height": 34, "style": "0x50020000", "exStyle": "0x00000000"},
+    {"id": 65535, "class": "Static", "text": "Remember that Petz ownership comes with responsibilities. Any day you play with Babyz, be sure to play with each of your Petz; feed them, and give them love and affection. Please take better care of your Petz in the future.", "x": 14, "y": 59, "width": 240, "height": 29, "style": "0x50020000", "exStyle": "0x00000000"}
+  ]
+}

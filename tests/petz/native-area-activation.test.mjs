@@ -11,6 +11,7 @@ import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/pe
 import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeAreaActivation} from '../../web/petz/native-area-activation.js';
+import {updateNativeAreaMediaTransition} from '../../web/petz/native-area-media-transition.js';
 import {updateNativeAreaMediaState} from '../../web/petz/native-area-media-state.js';
 import {createNativeWideRoom} from '../../web/petz/native-wide-room.js';
 import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
@@ -33,6 +34,37 @@ test('enter preserves live virtual order, publishes scene state and performs act
  const f=fixture();f.byte(0x220,1);f.api.enter(f.area);
  assert.equal(f.shell.field274,7);assert.equal(f.world.global66a138,0);assert.equal(f.app.flag30,0);assert.equal(f.area.field9c4,1);assert.equal(f.area.field6a4,0);assert.equal(f.area.field9cc,0);assert.equal(f.heap.bytes(f.area,0x9c9,1)[0],1);
  assert.deepEqual(f.events,[0x54,0x9c,'move',0x58,0x44,0x8c,0x3c,0x40,0x5c,'finalize','sort',0x48,0x50,0x48,0x50]);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+});
+test('leaving during a weather fade cannot block the next rainy night on return',()=>{
+ const f=fixture(),{area,world,heap,api}=f;
+ f.byte(0x694,1);f.byte(0x6a9,1);f.byte(0x9bd,1);
+ area.field9d0=0x3e000000;
+ Object.assign(world,{
+  global668e30:f.alloc(0xbc),
+  constructNativeAreaAnimation4ace60:p=>p,updateNativeAreaAnimation:p=>{heap.bytes(p)[0x14]=1;},
+  constructNativeAreaSound4f18d0:p=>p,initializeNativeAreaSound4f1980:()=>{},destroyNativeAreaSound4f1950:()=>{}
+ });
+ function advance(count){
+  for(let i=0;i<count;i++){updateNativeAreaMediaState(area);updateNativeAreaMediaTransition(area,world);}
+ }
+ api.enter(area);advance(9);
+ assert.equal(area.field6a4,1);
+ heap.bytes(area.field9b8)[0xc]=1;advance(1);
+ assert.equal(area.flag9c8,1);
+ api.exit(area);api.enter(area);
+ heap.bytes(area.field9b8)[0xc]=1;advance(27);
+ assert.equal(area.field9c4,0);
+ assert.equal(area.field6a4,3);
+ assert.equal(area.field9cc,0x3f800000);
+});
+test('a new room entry does not wait on a cloud animation from the previous visit',()=>{
+ const f=fixture();
+ f.area.field9c0=3;f.area.field9d0=0x3e000000;
+ f.world.global668e30=f.alloc(0xbc);
+ f.api.enter(f.area);
+ for(let i=0;i<9;i++)updateNativeAreaMediaTransition(f.area,f.world);
+ assert.equal(f.area.field9c4,0);
+ assert.equal(f.area.field9c0,0);
 });
 test('RealGoToArea 4aefd0 asks IsWindow of an open photo dialog and shows it again only after a TransitionArea hid it',()=>{
  const hwnd={photo:true};

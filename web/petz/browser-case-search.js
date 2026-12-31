@@ -15,8 +15,8 @@ import {caseControlColors,CASE_BUTTON_WIDTH as BUTTON,CASE_BUTTON_HEIGHT as ROW}
 // range +3e40 and knob +3e44. With text, Case drawing (4e40e0 cells), the cell
 // press (4e1952..4e1ae7) and the slider (4e4880, and the port's wheel) read the
 // filtered count, scroll row, range and knob from view() and map a visible
-// position to its real row through rows[]; with no text view() is null and
-// each of them runs its original body unchanged.
+// position to its real row through rows[]. With no text, locks or disabled
+// toys, view() is null and each runs its original body unchanged.
 // The text reaches the game in order with other input: the field's input event
 // only records it, and Case input applies it at its next update (and redraws
 // the Case through +4c). Placement follows the Case as drawn: each Case drawing
@@ -39,20 +39,25 @@ const ansi=bytes=>{const end=bytes.indexOf(0);return latin.decode(end<0?bytes:by
 export function createNativeCaseSearch(world,{show=()=>{},hide=()=>{},place=()=>{},shade=()=>{}}={}){
  let text='',pending=null,open=false,at=null,source=null,size=-1,seen=false,level=8,switched=0;
  // Port addition (Local Files' check boxes, native-content-switch.js): a toy the player switched off is left out of
- // the same view, with or without text, so the Case does not offer it; its row and the Case's saved list stay.
+ // the same view, with or without text. Toy Case locks filter by ID here too,
+ // leaving native rows, owned filmstrips and toys already in play intact.
  const unoffered=()=>{const owner=world.nativeContentSwitch;return owner&&owner.count('toyz')>0?owner:null;};
+ const filtering=()=>text!==''||unoffered()||world.nativeCaseToyLocks?.()?.size;
+ let dirty=false;
+ function invalidate(){source=null;dirty=true;}
  const filtered={rows:[],count:0,row:0,range:1,knob:0};
  // The knob position 4e49f0 gives a row (Case +3e44 = ToyzA left + 5 + (width - 15) * row / range).
  const knobFor=(s,row)=>{const named=createNativeFilmstripFrames(world).namedRectangle(s.field3c24,{},'ToyzA');return(named.field0+5+Math.trunc(Math.imul((named.field8-named.field0-15)|0,row)/filtered.range))|0;};
  function refresh(s){
   if(s.field3dcc===size&&s.field3dc8===source)return;
-  size=s.field3dcc;source=s.field3dc8;const needle=text.toLowerCase(),rows=[],off=unoffered();
-  if(size>0){const infos=nativeLoadInfoRows(source);for(let i=0;i<size;i++)if(ansi(infos[i].field102).toLowerCase().includes(needle)&&!(off&&off.pathOff(infos[i].field202)))rows.push(i);}
+  size=s.field3dcc;source=s.field3dc8;const needle=text.toLowerCase(),rows=[],off=unoffered(),locked=world.nativeCaseToyLocks?.();
+  if(size>0){const infos=nativeLoadInfoRows(source);for(let i=0;i<size;i++)if(!locked?.has(infos[i].field0)&&ansi(infos[i].field102).toLowerCase().includes(needle)&&!(off&&off.pathOff(infos[i].field202)))rows.push(i);}
   const columns=s.field3dfc,visible=Math.trunc(s.field3e10/columns);
   filtered.rows=rows;filtered.count=rows.length;filtered.range=Math.max(1,Math.ceil(rows.length/columns)-visible+1);
-  if(filtered.row>filtered.range-1){filtered.row=filtered.range-1;filtered.knob=knobFor(s,filtered.row);}
+  filtered.row=Math.min(filtered.row,filtered.range-1);
+  filtered.knob=knobFor(s,filtered.row);
  }
- function view(actor){if(text===''&&!unoffered())return null;refresh(actor.execution);return filtered;}
+ function view(actor){if(!filtering())return null;refresh(actor.execution);return filtered;}
  function close(){if(!open)return;open=false;at=null;pending=null;text='';source=null;hide();}
  // Case input (each update, before its own input): open/close and new text.
  function input(actor,live){
@@ -61,8 +66,9 @@ export function createNativeCaseSearch(world,{show=()=>{},hide=()=>{},place=()=>
   if(!open){pending=null;return;}
   // The switched-off toys changed (or the Case just opened): the view is made again and the Case redrawn.
   const version=world.nativeContentSwitch?.version??0,turned=version!==switched&&(switched>0||unoffered()!==null);switched=version;
-  const next=pending??text;pending=null;if(next===text&&!turned)return;
-  const s=actor.execution;if(next!==text){text=next;filtered.row=0;}source=null;if(text!==''||unoffered()){refresh(s);filtered.knob=knobFor(s,filtered.row);}
+  const next=pending??text;pending=null;if(next===text&&!turned&&!dirty)return;
+  dirty=false;
+  const s=actor.execution;if(next!==text){text=next;filtered.row=0;}source=null;if(filtering())refresh(s);
   live(0x4c,1);
  }
  // Case drawing: the open Case's grid (+3de8..+3df0) and bounds (+144 top, +14c bottom) when they changed.
@@ -81,7 +87,7 @@ export function createNativeCaseSearch(world,{show=()=>{},hide=()=>{},place=()=>
  // Frame publication: the brightness level (renderer +b8, raw float bits) 43e770 has just applied to
  // the whole game picture (the Area's day/night backdrop fade, 4ad7c0); the search is shaded alike.
  function setShade(bits){const index=nativeSurfaceBrightnessIndex(bits);if(index>=0&&index!==level){level=index;shade(index);}}
- return{view,input,drawn,endUpdate,close,shade:setShade,level:()=>level,setText:value=>{pending=String(value);},text:()=>text};
+ return{view,invalidate,input,drawn,endUpdate,close,shade:setShade,level:()=>level,setText:value=>{pending=String(value);},text:()=>text};
 }
 // The look: Case buttons. A magnifier button and, once it is pressed, a search
 // field, both in the Case's own button style
@@ -183,6 +189,34 @@ export function createCaseButtonZone(doc){
  Object.assign(button.style,{position:'absolute',boxSizing:'border-box',width:`${BUTTON}px`,height:`${ROW}px`,margin:'0',padding:'0',border:'0',borderRadius:'0',background:'transparent',outline:'none',pointerEvents:'auto'});
  return button;
 }
+// These preferences only affect the two extra Case buttons. The Case itself
+// can always reopen the menu, even with both buttons hidden.
+export function createBrowserCaseOptions(world,{storage,i18n,uiConfiguration={},show,alternatePress}){
+ // A disabled search can still have a native view for filtering disabled toys.
+ const searchAllowed=createUiAvailability(uiConfiguration).allowed('case.search');
+ const prefix='petz-port.case-hide-';
+ function read(key){try{return storage?.getItem(prefix+key)==='true';}catch{return false;}}
+ const hidden={search:read('search'),menu:read('menu')};
+ let dirty=false;
+ function option(key,label,control){
+  return{key,text:i18n.t(label),checked:hidden[key],toggle(){
+   hidden[key]=!hidden[key];
+   try{storage?.setItem(prefix+key,String(hidden[key]));}catch{} // Keep the session choice.
+   control?.close();
+   dirty=true;
+  }};
+ }
+ function open(){
+  const items=[];
+  if(searchAllowed)items.push(option('search','caseOptions.hideSearch',world.nativeCaseSearch));
+  items.push(option('menu','caseOptions.hideMenu',world.nativeCaseMenuToggle));
+  show(items);
+ }
+ return{open,bind:button=>alternatePress(button,open),
+  get hideSearch(){return hidden.search;},get hideMenu(){return hidden.menu;},
+  input(redraw){if(dirty){dirty=false;redraw();}},
+ };
+}
 export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay,i18n}){
  const policy=createUiAvailability(uiConfiguration);if(!policy.allowed('case.search'))return null;
  let root=null,button=null,field=null,edit=null,host=null,shown=false,pressedShown=null,width=-1,fieldTop=null,seq=0,x=0,y=0,buttonLeft=0;
@@ -194,7 +228,7 @@ export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay
   root=doc.createElement('div');root.dataset.caseSearch='true';root.setAttribute('role','search');
   Object.assign(root.style,{position:'absolute',zIndex:'0',width:'0',height:'0',pointerEvents:'none'});
   button=createCaseButtonZone(doc);button.dataset.caseSearchButton='true';button.setAttribute('aria-label',findLabel);
-  button.style.top='0';policy.apply(button,'case.search');
+  button.style.top='0';policy.apply(button,'case.search');world.nativeCaseOptions?.bind(button);
   field=doc.createElement('div');field.dataset.caseSearchField='true';Object.assign(field.style,{position:'absolute',left:'0',top:'0',height:`${FIELD_HEIGHT}px`,pointerEvents:'none'});
   edit=doc.createElement('input');edit.type='text';edit.spellcheck=false;edit.autocomplete='off';edit.setAttribute('aria-label',findLabel);
   Object.assign(edit.style,flat,{left:'0',top:'0',width:'100%',height:'100%',padding:'0 18px 0 19px',background:'var(--case-fill,'+BLUE+')',borderColor:'var(--case-edge,'+css(RIM)+')',color:'var(--case-ink,#fff)',caretColor:'var(--case-ink,#fff)',font:'700 12px Tahoma,"Microsoft Sans Serif",Arial,sans-serif'});
@@ -233,7 +267,7 @@ export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay
   applied=f;styles??=[];styles.push([field,'filter',f]);return styles;
  }
  const search=createNativeCaseSearch(world,{
-  show(){if(!root)build();},
+  show(){if(!root&&!world.nativeCaseOptions?.hideSearch)build();},
   hide(){if(!root)return;pressedShown=null;setShown(false);edit.value='';hiddenNow=true;placedActor=null;overlay({seq:++seq,element:root,x,y,hidden:true,actor:null,styles:[]});},
   // Shown with the frame whose picture has that level, in step with the game's darkening.
   shade(){if(!root)return;const styles=shadeStyles();if(styles.length)overlay({seq:++seq,element:root,x,y,hidden:hiddenNow,actor:placedActor,styles});},
@@ -241,7 +275,7 @@ export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay
   // of its right edge. The button lines up with the skin's camera. The field is
   // GAP pixels above the Case's bounds (+144), or below them (+14c) when that would leave the client.
   place(left,top,right,upper,lower,actor){
-   if(!root)return;
+   if(!root||world.nativeCaseOptions?.hideSearch)return;
    const opening=actor.execution.field3c24?.toolbarOpenings?.[1];
    x=left-2;y=opening?upper+opening.top:top-5;buttonLeft=caseButtonLeft(right);
    const w=(right-left-1)|0,at=(upper-FIELD_HEIGHT-GAP>=0?upper-FIELD_HEIGHT-GAP:lower+GAP)-y;let styles;
@@ -274,10 +308,11 @@ export function createBrowserCaseMenuToggle(world,{client,button,overlay}){
   close,
   drawn(next){
    const s=next.execution;
-   if((s.field3c60!==0&&s.field3c60!==1)||!s.field3c24||s.field148<=s.field140||s.field14c<=s.field144){close();return;}
+   if(world.nativeCaseOptions?.hideMenu||(s.field3c60!==0&&s.field3c60!==1)||!s.field3c24||s.field148<=s.field140||s.field14c<=s.field144){close();return;}
    if(!root){
     const host=client();toggle=button();
     if(!host||!toggle)return;
+    world.nativeCaseOptions?.bind(toggle);
     root=host.ownerDocument.createElement('div');root.dataset.caseMenu='true';root.hidden=true;
     Object.assign(root.style,{position:'absolute',width:'0',height:'0',pointerEvents:'none',zIndex:'0'});
     root.appendChild(toggle);host.appendChild(root);

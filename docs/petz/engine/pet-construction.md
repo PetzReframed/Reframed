@@ -247,14 +247,14 @@ Known XTextures use their native rectangle, zero-origin and stride accessors
 and the actual pixel-lock implementation. Indexed rows are copied forward
 in DWORDs plus tail bytes while destination rows advance backwards.
 
-The indexed fast path deliberately copies the complete source row, not the
-clipped rectangle width. Its source point shifts destination placement rather
-than advancing the source pointer. Overlapping buffers preserve forward-copy
-behavior; out-of-bounds writes fail explicitly, retaining completed writes
-instead of silently clipping them. This native blitter does not unlock its
-destination. Source tiling therefore accumulates nested locks, which the
-existing XMemory destruction/free path drains when the last owner releases
-the image. Tests verify these quirks, exact bottom-up pixels, remapping and
+Direct indexed blits copy the complete source row even for a narrow rectangle.
+When drawing tiles into an XTexture, the last copy on each row is limited
+to the remaining bytes in the destination stride, including its padding.
+The source still advances by a full row. The source point shifts destination
+placement. Overlapping buffers preserve forward-copy behavior. Out-of-bounds
+access still fails explicitly and retains completed writes.
+Source tiling retains a nested lock for each tile. The XMemory destruction
+and free path drains these locks when the last owner releases the image. Tests verify these quirks, exact bottom-up pixels, remapping and
 final cleanup without a host drawing override.
 
 [native-texture-dib.js](../../../web/petz/native-texture-dib.js) supplies the direct
@@ -768,7 +768,8 @@ both original tables through these defaults and explicit XMemory release.
 
 [native-lnz-added-balls.js](../../../web/petz/native-lnz-added-balls.js) supplies `0x472880`
 and its texture fixup `0x46e5e0` as the lower loader's default. It copies the
-original scalar/texture/category fields, checks allocated texture slots, clears
+original scalar/texture/category fields, clears missing or out-of-range texture
+indices against the loaded texture list, clears
 unused paint counts and recomputes morph counts. Overlapping backing, signed
 endpoint arithmetic and native read/write order are retained. Its texture
 fixup is also shared by the base-ball and color-override consumers.
@@ -802,7 +803,8 @@ implements the pinned legacy CRT double scanner, including its28-byte token
 limit and destination retention. Incomplete-exponent putback still needs an
 uninitialized native scratch byte and fails explicitly. Zero paint directions
 retain native negative-indefinite NaNs rather than receiving a fallback vector.
-Direction normalization preserves the startup53-bit significand precision and
+The parser and age interpolation share [direction normalization](../../../web/petz/paintball-direction.js).
+It preserves the startup 53-bit significand precision and
 extended x87 exponent range, including the separate final subnormal store.
 Windows tests compare exact output bytes against the recovered x87 arithmetic
 sequence for extreme magnitudes, signed zero, infinities and256 seeded finite
@@ -1094,5 +1096,8 @@ invalid bounds or invent a centered point when native division would fail.
 
 ## Bugs
 
+- [Markings and whiskers could change in a pet preview](bugs/port/preview-markings-and-whiskers.md) (port)
 - [XMemory line reading peeks past an unterminated final line](bugs/original/xmemory-line-reading-peeks-past-the-end.md) (original game): Reading an unterminated last line looks one byte past the allocation.
+- [LnZ texture fixup reads past the loaded texture list](bugs/original/texture-fixup-reads-past-the-texture-list.md) (original game): `0x46e5e0` indexes `+0x8cc` without checking null or the loaded texture count, and the port clears out-of-range ball and paint texture indices to `-1`.
+- [Taking patterned clothing from the closet could stop the game](bugs/port/partial-texture-tiles.md) (port)
 - [A byte from 128 in a pet's LnZ text stopped the port's parser](bugs/port/lnz-byte-from-128-stopped-the-parser.md) (port): The parser stopped at a byte from 128 in a pet's LnZ text.

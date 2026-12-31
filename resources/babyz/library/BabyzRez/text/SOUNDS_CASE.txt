@@ -1,0 +1,13 @@
+Sounds root path=Art\Sprites\Case\Sounds
+CaseButt01.wav
+CaseOpen01.wav
+CaseOpen02.wav
+CaseShut01.wav
+CaseShut02.wav
+CaseSwat01.wav
+CaseSwat02.wav
+CaseSwat03.wav
+CaseSwat04.wav
+CaseSwat05.wav
+CaseSwat06.wav
+CaseThud01.wav

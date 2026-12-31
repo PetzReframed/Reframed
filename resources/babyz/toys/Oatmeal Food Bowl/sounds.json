@@ -1,0 +1,17 @@
+{
+ "FBX1_SQUISH1": {"file": "sounds/FBX1_SQUISH1.flac", "label": "fbx1_squish1", "format": "PCM 8-bit, 22050 Hz, mono, 0.546 s", "lists": {"Toyz/Oatmeal Food Bowl.toy SOUNDS_FOODBOWL_X1": [12]}},
+ "FBX1_SQUISH2": {"file": "sounds/FBX1_SQUISH2.flac", "label": "fbx1_squish2", "format": "PCM 8-bit, 22050 Hz, mono, 0.362 s", "lists": {"Toyz/Oatmeal Food Bowl.toy SOUNDS_FOODBOWL_X1": [13]}},
+ "FBX1_SQUISH3": {"file": "sounds/FBX1_SQUISH3.flac", "label": "fbx1_squish3", "format": "PCM 8-bit, 11025 Hz, mono, 0.403 s", "lists": {"Toyz/Oatmeal Food Bowl.toy SOUNDS_FOODBOWL_X1": [14]}},
+ "FOODBOWL1DROP1": {"file": "sounds/FOODBOWL1DROP1.flac", "label": "foodbowl1drop1", "format": "PCM 16-bit, 22050 Hz, mono, 0.178 s", "lists": {"Toyz/Oatmeal Food Bowl.toy SOUNDS_FOODBOWL_X1": [0]}},
+ "FOODBOWL1DROP2": {"file": "sounds/FOODBOWL1DROP2.flac", "label": "foodbowl1drop2", "format": "PCM 16-bit, 22050 Hz, mono, 0.107 s", "lists": {"Toyz/Oatmeal Food Bowl.toy SOUNDS_FOODBOWL_X1": [1]}},
+ "FOODBOWL1DROP3": {"file": "sounds/FOODBOWL1DROP3.flac", "label": "foodbowl1drop3", "format": "PCM 16-bit, 22050 Hz, mono, 0.320 s", "lists": {"Toyz/Oatmeal Food Bowl.toy SOUNDS_FOODBOWL_X1": [2]}},
+ "FOODBOWL1DROP4": {"file": "sounds/FOODBOWL1DROP4.flac", "label": "foodbowl1drop4", "format": "PCM 16-bit, 22050 Hz, mono, 0.234 s", "lists": {"Toyz/Oatmeal Food Bowl.toy SOUNDS_FOODBOWL_X1": [3]}},
+ "FOODBOWL1DROP5": {"file": "sounds/FOODBOWL1DROP5.flac", "label": "foodbowl1drop5", "format": "PCM 16-bit, 22050 Hz, mono, 0.269 s", "lists": {"Toyz/Oatmeal Food Bowl.toy SOUNDS_FOODBOWL_X1": [4]}},
+ "FOODBOWL1DROP6": {"file": "sounds/FOODBOWL1DROP6.flac", "label": "foodbowl1drop6", "format": "PCM 16-bit, 22050 Hz, mono, 0.287 s", "lists": {"Toyz/Oatmeal Food Bowl.toy SOUNDS_FOODBOWL_X1": [5]}},
+ "FOODBOWL1DROP7": {"file": "sounds/FOODBOWL1DROP7.flac", "label": "foodbowl1drop7", "format": "PCM 16-bit, 22050 Hz, mono, 0.112 s", "lists": {"Toyz/Oatmeal Food Bowl.toy SOUNDS_FOODBOWL_X1": [6]}},
+ "FOODBOWL1DROP8": {"file": "sounds/FOODBOWL1DROP8.flac", "label": "foodbowl1drop8", "format": "PCM 16-bit, 22050 Hz, mono, 0.244 s", "lists": {"Toyz/Oatmeal Food Bowl.toy SOUNDS_FOODBOWL_X1": [7]}},
+ "FOODBOWL1PICK1": {"file": "sounds/FOODBOWL1PICK1.flac", "label": "foodbowl1pick1", "format": "PCM 16-bit, 22050 Hz, mono, 0.194 s", "lists": {"Toyz/Oatmeal Food Bowl.toy SOUNDS_FOODBOWL_X1": [8]}},
+ "FOODBOWL1PICK2": {"file": "sounds/FOODBOWL1PICK2.flac", "label": "foodbowl1pick2", "format": "PCM 16-bit, 22050 Hz, mono, 0.172 s", "lists": {"Toyz/Oatmeal Food Bowl.toy SOUNDS_FOODBOWL_X1": [9]}},
+ "FOODBOWL1PICK3": {"file": "sounds/FOODBOWL1PICK3.flac", "label": "foodbowl1pick3", "format": "PCM 16-bit, 22050 Hz, mono, 0.115 s", "lists": {"Toyz/Oatmeal Food Bowl.toy SOUNDS_FOODBOWL_X1": [10]}},
+ "FOODBOWL1PICK4": {"file": "sounds/FOODBOWL1PICK4.flac", "label": "foodbowl1pick4", "format": "PCM 16-bit, 22050 Hz, mono, 0.209 s", "lists": {"Toyz/Oatmeal Food Bowl.toy SOUNDS_FOODBOWL_X1": [11]}}
+}

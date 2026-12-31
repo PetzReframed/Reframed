@@ -1,0 +1,70 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Thermometer.toy",
+  "origin": "installation",
+  "size": 139793,
+  "sha256": "b2f73f8ee3c0779291946a5022ea161149db81750075665aaad2fbe6da067f71",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 36864,
+        "size": 45056,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 81920,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 86016,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 36864,
+      "size": 43976
+    },
+    "sha256": {
+      "pe/headers.bin": "ac734d6d8fdf1a6e02428bd7308ffd32bf3462e774a2f463c5ab428101f52e8b",
+      "pe/.text.bin": "a1a83f0416b8bc0e431f62dba5a3984a559109a32031577f7356cb9927766ffc",
+      "pe/.rdata.bin": "3ea5475e787208960524510232e53d6b2ce1c66972fda0f5450b1baeaa928626",
+      "pe/.data.bin": "85c83783776135b3a826082ff0f519008e91dd73091f816741aea25745db244c",
+      "pe/.reloc.bin": "88688a8e37d55fbefd21ea267a3c90842e26f07f65516ed41c60654d9b82c6de",
+      "pe/debug.bin": "521c1b86293020e71135035ee8583864c799bfb4634bf1981025b033f43fd500"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "THERMOMETER_X1", "language": 1033, "codepage": 0, "rva": 37808, "size": 732, "sha256": "e2cfda35da86048bc73e2dda2b81bbea5d464db422990beae9c16a3c12fce776", "kind": "filmstrips", "file": "filmstrips/THERMOMETER_X1.flh", "note": {"label": "Thermometer"}},
+    {"type": "FLH", "name": "THERMOMETER_X1_AWAY", "language": 1033, "codepage": 0, "rva": 38544, "size": 52, "sha256": "76876d5cf4b128927fe54156a1f5814e534a4977ffbcfa75f4eab11d03d5bebe", "kind": "filmstrips", "file": "filmstrips/THERMOMETER_X1_AWAY.flh"},
+    {"type": "FLM", "name": "THERMOMETER_X1", "language": 1033, "codepage": 0, "rva": 38600, "size": 34416, "sha256": "e2391c6f39c809b8a672f07036bebf8653e8c503ad2cf985dffdcfbfc08d9471", "kind": "filmstrips", "file": "filmstrips/THERMOMETER_X1.jxl", "note": {"frames": "filmstrips/THERMOMETER_X1.flh", "palette": "game", "label": "Thermometer"}, "picture": {"sha256": "ef757f82c63249f2590db429b030ed1dafc218dd47550fa520af51bad2077294", "size": 35494, "width": 72, "height": 478, "bits": 8, "head": "424da68a000000000000360400002800000048000000de01000001000800000000007086000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "FLM", "name": "THERMOMETER_X1_AWAY", "language": 1033, "codepage": 0, "rva": 73016, "size": 832, "sha256": "869e2c37d77fb8646977f49ff8b043123415c74cd02b0865762128882acd715a", "kind": "filmstrips", "file": "filmstrips/THERMOMETER_X1_AWAY.jxl", "note": {"frames": "filmstrips/THERMOMETER_X1_AWAY.flh", "palette": "game"}, "picture": {"sha256": "da5e720a91cb15a676c174fd72012901ebd4ce3cc2aab7aaa4a5712c661bf6da", "size": 1910, "width": 52, "height": 16, "bits": 8, "head": "424d76070000000000003604000028000000340000001000000001000800000000004003000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "TXT", "name": "BEVENT_THERMOMETER_X1", "language": 1033, "codepage": 0, "rva": 73848, "size": 102, "sha256": "52cae0c7a7ddcb86f9310e698f8fab6714775d646a6f906b7db190ea47504316", "kind": "text", "file": "text/BEVENT_THERMOMETER_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_THERMOMETER_X1", "language": 1033, "codepage": 0, "rva": 73952, "size": 72, "sha256": "7a78174fd2ab538c98bc6baf3ed1dc83fad0fed502d09efaf48014463395df79", "kind": "text", "file": "text/SOUNDS_THERMOMETER_X1.txt"},
+    {"type": "WAV", "name": "THERMBEEP", "language": 1033, "codepage": 0, "rva": 74024, "size": 6626, "sha256": "bb1e828af5aff2d866a53c6e561fec949918c621db7e7162a3c32acda09488ce", "kind": "sounds", "file": "sounds/THERMBEEP.flac", "note": {"label": "thermbeep"}, "sound": {"sha256": "bb1e828af5aff2d866a53c6e561fec949918c621db7e7162a3c32acda09488ce", "size": 6626, "head": "52494646da19000057415645666d742010000000010001002256000044ac00000200100064617461b6190000"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 80656, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 80736, "size": 104, "sha256": "8399b446d81e44eb98002cb68a00fb74b40f8a8f27345ab2c3c00c6979911e0f", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 37728, "size": 76, "sha256": "342fb594ec4bf94aeb26cf529d77149ccd06996bf41f2b396ced51957f6443a8", "kind": "load info", "file": "load info.json"}
+  ]
+}

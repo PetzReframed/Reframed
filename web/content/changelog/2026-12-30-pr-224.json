@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "tweak",
+      "message": "Image Maker now defaults to Petz 4's 18.2 fps GIF speed and remembers your last selected engine speed, speed preset or frame delay across visits."
+    }
+  ]
+}

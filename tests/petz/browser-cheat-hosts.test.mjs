@@ -9,7 +9,7 @@ import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeArabiaConstruction,NATIVE_ARABIA_MODULE_SHA256} from '../../web/petz/native-arabia-construction.js';
 import {NATIVE_ARABIA_HOST_ARGUMENTS} from '../../web/petz/native-arabia-lifecycle.js';
-// Cheat Options > Rooms > Hosts (browser-cheat-hosts.js): what Call and Send back allow and why, and that they reach
+// Hosts Options (browser-cheat-hosts.js): what Call and Send back allow and why, and that they reach
 // the room's MakeHostCharacter / CreateHostCharacter and the original leaving steps.
 const ansi=text=>Uint8Array.from(text+'\0',c=>c.charCodeAt(0));
 function fixture({mode=2,breeds=true}={}){

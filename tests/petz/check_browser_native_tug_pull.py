@@ -21,6 +21,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
+from tests.petz.check_browser_native_adoption_menu import choose_adoption
 from tests.petz.native_application_context import native, application_worker, wait_native
 from tests.petz.native_case_admission_browser import admit_native_case_pet_out
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, BUTTON
@@ -90,8 +91,7 @@ def run(browser, origin, runtime, out):
             page.mouse.move(point['x'], point['y']); page.mouse.down(); ticks(2); page.mouse.up()
         press(free)
         poll("()=>document.querySelector('[data-native-popup=true]')!==null")
-        menu = page.evaluate("()=>[...document.querySelectorAll('[data-native-popup] [data-command-id]')].map(e=>[Number(e.dataset.commandId),e.textContent])")
-        page.locator(f'[data-native-popup="true"] [data-command-id="{next(c for c, label in menu if label == BREED)}"]').click()
+        choose_adoption(page, BREED)
         wait_native(page, "(R,C,G,i)=>R.owners.world.global66aacc.execution['field'+(0x3cf0+i*16).toString(16)]!==null", free); ticks(40)
         press(2)  # Adopt Now
         until = time.monotonic() + 180

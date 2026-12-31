@@ -1,7 +1,6 @@
 import {smallGameControlsMedia} from '../shared/browser-game-area.js';
 import {installClassicDialogStyle,classicMessageIcon,browserCaptionMove,browserDialogInGameArea} from '../shared/browser-classic-dialog-style.js';
-// Cheat Options' confirmation of a cheat that cannot be undone (Neglect, Delete
-// pet): a classic Yes/No message box drawn as the game's own message boxes
+// File Manager confirms Neglect in a classic Yes/No message box drawn like the game's own message boxes
 // (browser-native-error-dialog.js): caption with its close button, the
 // exclamation icon (MB_ICONEXCLAMATION), the text and 75x23 push buttons, the
 // default border on the focused button. No has the focus first

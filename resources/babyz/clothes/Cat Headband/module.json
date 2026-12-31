@@ -1,0 +1,72 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Cat Headband.clo",
+  "origin": "installation",
+  "size": 102810,
+  "sha256": "d0b22587908db95eeaa9ba1b6498fad50d30b75116f61f4fe3954d2c1515d845",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 45056,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 49152,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 8704
+    },
+    "sha256": {
+      "pe/headers.bin": "1c720866fa05253adea29a885da1a1a592a459e89209dfd65c5448b98ee6cfa4",
+      "pe/.text.bin": "7b8f84871a78a1dbd85f57f6df49a0004533728533917f83188e530f3cd207c2",
+      "pe/.rdata.bin": "c51b64d473c2ae3211eaa9bef240c22ef95b53033fbc9ca7c743f04524a53714",
+      "pe/.data.bin": "eee21842a825c572cab4c8015d3405ec2868c99331cfd82aa959c34c7cb99a56",
+      "pe/.reloc.bin": "6369b7ae9f335ac95051dc4bd49e102172b5dde5489e9b5dde2934f2395c384d",
+      "pe/debug.bin": "7147c2f29401dc7bda5aad4f04ff29f8e8f23df1d5fc09ddca714577eab2d603"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Baseball Hat/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Baseball Hat/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HEADBAND_CAT", "language": 1033, "codepage": 0, "rva": 33616, "size": 2777, "sha256": "b9096c3b798b0b3f674823386726a985a17c371a7a709a203a5b5e6e20fee43e", "kind": "lnz", "file": "lnz/CLOT_HEADBAND_CAT.clz"},
+    {"type": "FLH", "name": "CLOT_HEADBAND_CAT_AWAY", "language": 1033, "codepage": 0, "rva": 36400, "size": 132, "sha256": "44fbd70c6b0fb37d3bfe105b0892b2fa1f8883bb60991570e387535611c01514", "kind": "filmstrips", "file": "filmstrips/CLOT_HEADBAND_CAT_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_HEADBAND_CAT_AWAY", "language": 1033, "codepage": 0, "rva": 36536, "size": 4576, "sha256": "08181afc65e4f9a1917f9f7e8bd14115eef49d6bd1302bdc7ec2b86d6c6b98cd", "kind": "filmstrips", "file": "filmstrips/CLOT_HEADBAND_CAT_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_HEADBAND_CAT_AWAY.flh", "palette": "game"}, "picture": {"sha256": "77e852670cb83d74e69efade4d9d74277fe8fdd2ac1a338db62825f6df0b5353", "size": 5654, "width": 52, "height": 88, "bits": 8, "head": "424d1616000000000000360400002800000034000000580000000100080000000000e011000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HEADBAND_CAT", "language": 1033, "codepage": 0, "rva": 41112, "size": 84, "sha256": "6270b98773e6816208e80b601e622edbc30e29d3383d64536a218ae2afe9f347", "kind": "text", "file": "text/BEVENT_CLOT_HEADBAND_CAT.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HEADBAND_CAT", "language": 1033, "codepage": 0, "rva": 41200, "size": 66, "sha256": "6923f091aa505136113ecba7653af6f4cb1a72dce001b867c57fa1f99cbf2695", "kind": "text", "file": "text/SOUNDS_CLOT_HEADBAND_CAT.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 41272, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 41352, "size": 114, "sha256": "f59ac1ebed1662d584cd821aff27fbbf7f2513cd0417516a58d8771ae608bb0b", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33536, "size": 76, "sha256": "8789e0fba01d2cb1db1c32006b813c924d6c6d751740a329223aac262f890901", "kind": "load info", "file": "load info.json"}
+  ]
+}

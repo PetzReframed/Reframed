@@ -5,11 +5,28 @@ import {nativeStackStorage,appendNativeFilmstripWord,readNativeFilmstripWord} fr
 import {compressNativeStack} from './native-stack-compress.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 //435b00 reset33bytes;4351a0 named sequence300bytes. Selection compacts
-//unread stack entries, then appends the remaining sequence without resizing.
+//unread stack entries before appending a sequence.
 export function createNativeFilmstripPlayback(world){
  const frames=createNativeFilmstripFrames(world),strip=p=>p instanceof Uint8Array?createNativeTextureBitmapStorage(p):p;
  const entries=p=>{const heap=nativeRuntimeMemoryFor(p);return heap?heap.pointerWords(p):p;};
  function reset(film,value){const s=strip(film),stack=nativeStackStorage(s.field114);stack.field98=0;stack.field90=0;s.field118=Number(value)&255;}
+ // Imported filmstrips can exceed the original 256 frames, including
+ // when a second sequence follows unread frames. Keep at most one full
+ // filmstrip's budget queued and never append a partial sequence.
+ function reserve(stack,length){
+  const required=stack.field90+length,capacity=stack.field94;
+  if(required<=capacity||required<=256)return true;
+  if(required>4096)return false;
+  const heap=nativeRuntimeMemoryFor(stack),previous=heap.readPointer(stack,0x9c);
+  const size=Math.min(4096,Math.max(required,capacity*2));
+  const next=world.allocateNativePetConstruction(size*4);
+  if(!next)return false;
+  next.set(heap.bytes(previous,0,stack.field90*4));
+  stack.words=next;
+  stack.field94=size;
+  world.freeNativePetConstruction(previous);
+  return true;
+ }
  function selectNamed(film,name){
   const s=strip(film),first=frames.find(s,name);if(first<0)return;
   compressNativeStack(nativeStackStorage(s.field114));
@@ -18,6 +35,7 @@ export function createNativeFilmstripPlayback(world){
   const sprite=entries(shared.field84)[next-1];let length;
   if(next!==count||(first>>>0)<((sprite.field14+sprite.field1c)>>>0))length=(sprite.field1c-((first-sprite.field14)|0))|0;
   else length=1;
+  if(!reserve(nativeStackStorage(s.field114),length))return;
   const end=(first+length)|0;
   for(let frame=first;frame<end;frame=(frame+1)|0){
    const stack=nativeStackStorage(s.field114),position=stack.field90;
@@ -35,7 +53,12 @@ export function createNativeFilmstripPlayback(world){
   const sprite=entries(shared.field84)[next-1];let length;
   if(next!==count||(first>>>0)<((sprite.field14+sprite.field1c)>>>0))length=(sprite.field1c-((first-sprite.field14)|0))|0;else length=1;
   const end=(first+length)|0;
-  for(let frame=(end-1)|0;frame>=first;frame=(frame-1)|0){const stack=nativeStackStorage(s.field114),position=stack.field90,words=stack.words;if(!Array.isArray(words)||position<0||position>=words.length)throw Error('Native reverse Filmstrip requires allocated stack word.');words[position]=frame;stack.field90=(stack.field90+1)|0;}
+  if(!reserve(nativeStackStorage(s.field114),length))return;
+  for(let frame=(end-1)|0;frame>=first;frame=(frame-1)|0){
+   const stack=nativeStackStorage(s.field114),position=stack.field90;
+   if(!appendNativeFilmstripWord(stack,position,frame))throw Error('Native reverse Filmstrip requires allocated stack word.');
+   stack.field90=(stack.field90+1)|0;
+  }
   if((s.field112&65535)===65535)s.field112=(end<<16)>>16;
  }
  function step(film,output){

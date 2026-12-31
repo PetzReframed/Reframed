@@ -13,7 +13,7 @@ import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeLoadInfoRows} from './native-breed-load-info.js';
 import {createNativeDownloadLoading} from './native-download-loading.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
-import {createNativeAlpoUpdatePhases} from './native-alpo-update-phases.js';
+import {createNativeAlpoUpdatePhases,nativePointerOverPet} from './native-alpo-update-phases.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeCaseSize} from './native-case-size.js';
 import {createNativePetStartupWorldReferences} from './native-pet-startup-world-references.js';
@@ -40,6 +40,7 @@ import {createNativeFamilyRoomToyPhases} from './native-family-room-toy-phases.j
 import {createNativeOberonInitialization} from './native-oberon-initialization.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {createNativeWarningMessage} from './native-warning-message.js';
+import {isNativeAdoptionAreaTable} from './native-download-area-construction.js';
 // Case Host history4e4e80..4e4fc2 and run4e2020..4e2083.
 // Input4e17a0 includes native inventory/button interaction. Reached platform
 // dialogs, download casts and manager command consumers remain explicit.
@@ -62,7 +63,7 @@ export function createNativeCasePhases(world,updateScenePhase){
    if(slot===0x2c0)return createNativeAlpoPhysics(world).run(actor,...args); // DoPhysics4a9ac0, including Tree rejection.
    if(slot===0x28)return createNativeHeapRecordViews(nativeRuntimeMemoryFor(actor),nativeRuntimeMemoryFor(actor).owner(actor)).record(0x140,16);
    if(slot===0x34)return createNativeFramePointVirtuals(world).invoke(actor,table,slot,...args);
-   if(slot===0x194)return; //405ce0 RET
+   if(slot===0x194){if(world.nativeCaseOptions&&!nativePointerOverPet(world))world.nativeCaseOptions.open();return;} // Port addition: the original right press (405ce0) does nothing.
    // Case overrides the Alpo pickup/release bodies: notify pets without playing an event sound.
    // 4e2090 captures the current holder; 4e20b0 uses the previous holder and x87 unordered-or-below 30.
    if(slot===0x198)return notify(2,actor,s.field3c38,0);
@@ -150,6 +151,7 @@ export function createNativeCasePhases(world,updateScenePhase){
   try{
    if(s.field3430.field10c===0){const door=s.field3dc4;if(door!==null&&s.field3c60!==2)use('invokeNativeCaseDoorHostPhase',(a,t,slot)=>createNativeDoorUpdate(world,updateScenePhase).invoke(a,t,slot),door,door.execution.field3430.field0,0);}
    use('runNativeCaseBaseInput',a=>createNativeAlpoUpdatePhases(a,world,updateScenePhase,root).runInputPhase(),actor);
+   world.nativeCaseOptions?.input(redraw);
    if(world.nativeCaseSearch)world.nativeCaseSearch.input(actor,live); //port addition: Case name search (browser-case-search.js)
    world.nativeCaseMenuToggle?.input();
    if(world.nativeCameraOptions)world.nativeCameraOptions.input(actor); //port addition: the camera button's zone (browser-camera-options.js)
@@ -161,10 +163,14 @@ export function createNativeCasePhases(world,updateScenePhase){
     if(slots)slots.input(actor,0,0,false,false,true,redraw);
     heap.releaseStackStorage(raw);return;
    }
-   const mouse=shell(),x=mouse.field2f8,y=mouse.field2fc;
-   if(slots&&slots.input(actor,x,y,shell().flag2da&&!shell().flag2db,!shell().flag2da&&shell().flag2db,false,redraw)){s.flag43a8=1;sound(actor,s.field0,0x7c);}
+   const mouse=shell(),x=mouse.field2f8,y=mouse.field2fc,inAdoption=isNativeAdoptionAreaTable(world.global66a820?.field0);
+   if(slots){
+    if(inAdoption)slots.input(actor,0,0,false,false,true,redraw);
+    else if(slots.input(actor,x,y,shell().flag2da&&!shell().flag2db,!shell().flag2da&&shell().flag2db,false,redraw)){s.flag43a8=1;sound(actor,s.field0,0x7c);}
+   }
    if(shell().flag2da&&!shell().flag2db){
     for(let i=0;i<10;i++){
+     if(inAdoption&&(i===0||i===1))continue;
      if(byte(0x3e30+i)&&inside(x,y,rect(0x3c74+i*16))){shell().field514=10;write(0x3d14+i*4,(read(0x3d14+i*4)+1)|0);write(0x3d3c+i*4,(read(0x3d3c+i*4)+1)|0);dirty(i);}
      else if(read(0x3d14+i*4)===1){write(0x3d14+i*4,0);if(byte(0x3d64+i))put(0x3d64+i,0);else{write(0x3d3c+i*4,(read(0x3d3c+i*4)-1)|0);dirty(i);}}
     }
@@ -177,6 +183,7 @@ export function createNativeCasePhases(world,updateScenePhase){
     write(0x3d14+i*4,0);
     if(i===0||i===1){
      const scene=world.global66a820;
+     if(isNativeAdoptionAreaTable(scene?.field0))continue;
      // Port addition: the Nursery's Case buttons open Pick A Pet as in every room, and the list there holds the
      // pets that keep a litter (native-case-pet-popup.js). The original answers with string 0x20b9 instead, "Only one
      // mother and her babies allowed in the Nursery at a time" (4e17a0 cases 0 and 1: _stricmp with "Nursery").
@@ -308,6 +315,8 @@ export function createNativeCasePhases(world,updateScenePhase){
    }
    s.field3dd8=0;
    use('reloadNativeCaseHistoryOptions',a=>createNativeCaseOptions(world).load(a),actor);
+   // A catalog refresh can replace rows without changing the vector size or address.
+   world.nativeCaseSearch?.invalidate?.();
    root(actor,s.field0,0x4c,1);
   }
   for(let i=0;i<s.field3e28;i++){

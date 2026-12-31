@@ -3,6 +3,7 @@ import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {createNativeMouseTarget} from './native-mouse-target.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {createNativeDownloadAreaFootstep} from './native-download-area-footstep.js';
+import {createNativePetRestoredAdmission} from './native-pet-restored-admission.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 import {isNativeAdoptionAreaTable,NATIVE_DOWNLOAD_AREA_TABLES} from './native-download-area-construction.js';
@@ -33,7 +34,9 @@ const KNOWN_ADDRESSES=new Set([0x5b7e28,0x5b88c0,0x5b92d8]),MOUSE_ZERO=new Set([
 const MOUSE_SLOTS=new Set([8,12,0x28,0x34,0xe4,0xec,0xf0,0xf8]),TOY_SLOTS=new Set([8,0x28,0x34,0xe4,0xf0]);
 const EXCLUDED_5C=[16,13,10,17,49,43,44,45,46,47,48,65,50],EXCLUDED_64=[40,41,16,13];
 const FEET=[[6,8],[7,16],[8,32],[9,64]],EDGES=[['left','right',true],['top','bottom',true],['right','left',false],['bottom','top',false]];
+class PointView{constructor(p){this.p=p;}get field0(){return this.p.x;}get field4(){return this.p.y;}}
 export function createNativeFrameConstraints(world, points = createNativeFramePointVirtuals(world)) {
+ let footstep,petRestoredAdmission;
  const fail=name=>{throw new Error(`Native frame constraints require ${name}.`);};
  const call=(name,...args)=>{const callback=world?.[name];if(typeof callback!=='function')fail(name);const value=callback.call(world,...args);if(value?.then)fail(`synchronous ${name}`);return value;};
  const known=table=>isNativeBreedVtable(table)||KNOWN_ADDRESSES.has(table?.address);
@@ -46,10 +49,10 @@ export function createNativeFrameConstraints(world, points = createNativeFramePo
   if(table===NATIVE_AREA_TABLES.root||table===NATIVE_AREA_TABLES.crib||
      table===NATIVE_SPECIAL_AREA_TABLES.screenSaver||table===NATIVE_SPECIAL_AREA_TABLES.fullscreen||
      table===NATIVE_SPECIAL_AREA_TABLES.transitory||isNativePlaypenAreaTable(table)){if(slot===0xbc)return 0;if(slot===0x10c)return;}
-  if(table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(table)||(isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table)))){const api=createNativeDownloadAreaFootstep(world),p=args[0],point={get field0(){return p.x;},get field4(){return p.y;}};if(slot===0x10c)return api.play(receiver,point,...args.slice(1));if(slot===0xbc)return api.invoke(receiver,table,slot,point);}
+  if(table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(table)||(isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table)))){const point=new PointView(args[0]);if(slot===0x10c)return (footstep??=createNativeDownloadAreaFootstep(world)).play(receiver,point,...args.slice(1));if(slot===0xbc){if(world.invokeNativeDownloadAreaFootstepVirtual===undefined)return (petRestoredAdmission??=createNativePetRestoredAdmission(world)).floor(receiver,table,point);return (footstep??=createNativeDownloadAreaFootstep(world)).invoke(receiver,table,slot,point);}}
   // Editor.env +bc imports DownloadArea::GetHorizonAt 4afd20; its +10c is Area_Editor::PlayFootstep 1000ee80.
-  if(slot===0x10c&&isNativeEditorAreaTable(table)){const p=args[0];return createNativeEditorObjects(world).playFootstep(receiver,{get field0(){return p.x;},get field4(){return p.y;}},...args.slice(1));}
-  if(slot===0xbc&&isNativeEditorAreaTable(table)){const p=args[0];return createNativeDownloadAreaFootstep(world).invoke(receiver,table,slot,{get field0(){return p.x;},get field4(){return p.y;}});}
+  if(slot===0x10c&&isNativeEditorAreaTable(table))return createNativeEditorObjects(world).playFootstep(receiver,new PointView(args[0]),...args.slice(1));
+  if(slot===0xbc&&isNativeEditorAreaTable(table)){const point=new PointView(args[0]);if(world.invokeNativeDownloadAreaFootstepVirtual===undefined)return (petRestoredAdmission??=createNativePetRestoredAdmission(world)).floor(receiver,table,point);return (footstep??=createNativeDownloadAreaFootstep(world)).invoke(receiver,table,slot,point);}
   if(world.invokeUnknownNativeFrameConstraintVirtual===undefined)throw Error(`Native frame constraints require scene virtual slot0x${slot.toString(16)} (${table?.module?.container??'EXE'}, table0x${Number(table?.rva??table?.address).toString(16)}).`);
   return call('invokeUnknownNativeFrameConstraintVirtual',receiver,table,slot,...args);
  }

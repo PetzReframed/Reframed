@@ -113,8 +113,7 @@ rectangle on both runtimes while each update's step found nothing queued, and
 on the worker runtime it appeared, lying flat, each of the two times a walking
 cat passed over it (where the groups were recorded, "DroppedB" came with no
 "GrabbedA" before it: a bump, not a catch). In the original, on about one visit in six the themed toy is such a doubloon;
-it is deleted on leaving like any themed toy. Cheat Options > Rooms >
-**Room items** brings doubloons with a host.
+it is deleted on leaving like any themed toy. **Scene > Room Items...** brings doubloons with a host.
 
 The port corrects this with the final `DroppedA` frame as a resting stand-in
 when a doubloon has no `RestingA`. Its normal update supplies visible bounds,
@@ -163,7 +162,7 @@ was not traced.
 
 Before correction, the port took the same path. On the production page (both
 runtimes, `local/south-seas`) a Ruby the South Seas host brought (asked for
-with Cheat Options' Room items) queued the groups above, was never stepped,
+through Room Items) queued the groups above, was never stepped,
 and kept an empty rectangle while the host held it, while it lay on the sand
 and while a cat held it; nothing was seen.
 `tests/petz/test_native_sprite_shel.py` pins the original's steps and

@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Cow Diaper.clo",
+  "origin": "installation",
+  "size": 161068,
+  "sha256": "70d76decbe8dda4dced6652b918b39807496f0c9cf8efb65aaf6be9c0ed57135",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 73728,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 106496,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 110592,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 70744
+    },
+    "sha256": {
+      "pe/headers.bin": "4a491fd302dacea23a6402620a79f5d52b7de21aaa9fc593c2542c4353f223c4",
+      "pe/.text.bin": "3ffc7a26f4760d5020c3fa27eb5273d3b5a552fe3367e3de2b07b2e444653d27",
+      "pe/.rdata.bin": "5ff30e575967fee7ef8fce54c15c8911e7462fd2e2c4b88a8a3ebd017aee0737",
+      "pe/.data.bin": "d5fdbfa3c30bbe1e5e28a83e53ef4fb34a987459750acbae599be2d22e4398c6",
+      "pe/.reloc.bin": "6215b71f5555cf833b71e702d1845c9606d43fbc8c70668d0674b1d3eaa1a221",
+      "pe/debug.bin": "f8e57271f35faf6ac9b4c7f85b318c7eb449a7204df072fd5e2d1db224358eb2"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Blue Diaper/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Blue Diaper/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_DIAPERCOW", "language": 1033, "codepage": 0, "rva": 33680, "size": 630, "sha256": "9963f128832db17c11cda9ff3c071432fbd1e9cf74bb81369ba621eeb05c7ff6", "kind": "lnz", "file": "lnz/CLOT_DIAPERCOW.clz"},
+    {"type": "FLH", "name": "CLOT_DIAPERCOW", "language": 1033, "codepage": 0, "rva": 34312, "size": 1092, "sha256": "e17d6b7f330f61a6afbc0505060ab96903b84260a942ffc59b09226b78719980", "kind": "filmstrips", "file": "filmstrips/CLOT_DIAPERCOW.flh", "note": {"label": "Cow Diaper"}},
+    {"type": "FLH", "name": "CLOT_DIAPERCOW_AWAY", "language": 1033, "codepage": 0, "rva": 35408, "size": 52, "sha256": "15fa1a7fc6c90e0e4c64e23e3f43a6c6c2b3d9d45b2e8d304f6942ec6d86918a", "kind": "filmstrips", "file": "filmstrips/CLOT_DIAPERCOW_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_DIAPERCOW", "language": 1033, "codepage": 0, "rva": 35464, "size": 66372, "sha256": "d25d446711ec404e3f3fd8677e0bbceb8fcf4911075739c0ec8c3ceb073c70f3", "kind": "filmstrips", "file": "filmstrips/CLOT_DIAPERCOW.jxl", "note": {"frames": "filmstrips/CLOT_DIAPERCOW.flh", "palette": "game", "label": "Cow Diaper"}, "picture": {"sha256": "fb1567524190928fc03b5d430a6d8720d5133d39cd2440e48183e28577946e25", "size": 78902, "width": 64, "height": 1216, "bits": 8, "head": "424d3634010000000000360400002800000040000000c004000001000800000000000030010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "FLM", "name": "CLOT_DIAPERCOW_AWAY", "language": 1033, "codepage": 0, "rva": 101840, "size": 1360, "sha256": "ec8883767d05904e29cee4eb5f16afcd3040588fed03352ce7e11c7b69af9cac", "kind": "filmstrips", "file": "filmstrips/CLOT_DIAPERCOW_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_DIAPERCOW_AWAY.flh", "palette": "game"}, "picture": {"sha256": "411b8e2559d91d1bf56701aba0b4a1f86d91ff978787f323e219eb3d7fc39dfb", "size": 2438, "width": 68, "height": 20, "bits": 8, "head": "424d86090000000000003604000028000000440000001400000001000800000000005005000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_DIAPERCOW", "language": 1033, "codepage": 0, "rva": 103200, "size": 49, "sha256": "b77961f307780ad664334f04a6868e5d75f8283e9f944f83422e314f80ba77e5", "kind": "text", "file": "text/BEVENT_CLOT_DIAPERCOW.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_DIAPERCOW", "language": 1033, "codepage": 0, "rva": 103256, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_DIAPERCOW.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 103328, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 103408, "size": 100, "sha256": "d8f2e37811a8c92b4557c15096063dfb214bd53f967cd5469a923d3e15829b67", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33600, "size": 76, "sha256": "f6e7a9445a10f13452cdf1f00b5f95080cee8be0a8d5d30ec50be07810e410d3", "kind": "load info", "file": "load info.json"}
+  ]
+}

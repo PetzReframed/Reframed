@@ -9,7 +9,7 @@ import {createNativeBreedLoadInfo} from './native-breed-load-info.js';
 import {createNativeFilmstripLoading} from './native-filmstrip-loading.js';
 import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
 import {compressNativeStack} from './native-stack-compress.js';
-import {nativeStackStorage} from './native-stack-storage.js';
+import {appendNativeFilmstripWord,nativeStackStorage} from './native-stack-storage.js';
 import {createNativePetUtilitySprites} from './native-pet-utility-sprites.js';
 import {createNativeHostInitialization} from './native-host-initialization.js';
 import {createNativeAlpoIdAllocation} from './native-alpo-id-allocation.js';
@@ -56,7 +56,7 @@ export function createNativeSpriteHole(world){
   const adapter=new Proxy(world,{get(o,k){if(k==='invokeNativeSceneCandidatePredicate')return test;const x=o[k];return typeof x==='function'?x.bind(world):x;}});
   return createNativeSceneCandidateQuery(adapter).enumerate(actor.execution.field3430,vector,{field0:ANY,field4:null,field8:null,fieldc:0},0);
  }
- function pushFrame(strip,index){compressNativeStack(nativeStackStorage(strip.field114));const stack=nativeStackStorage(strip.field114);stack.words[stack.field90]=(index<<16)>>16;stack.field90=(stack.field90+1)|0;} //435d00
+ function pushFrame(strip,index){compressNativeStack(nativeStackStorage(strip.field114));const stack=nativeStackStorage(strip.field114),count=stack.field90,frame=(index<<16)>>16;if(!appendNativeFilmstripWord(stack,count,frame))stack.words[count]=frame;stack.field90=(stack.field90+1)|0;} //435d00
  function rectangle(actor,offset=0x140){const heap=nativeRuntimeMemoryFor(actor),owner=heap.owner(actor),base=heap.bytes(actor).byteOffset-heap.bytes(owner).byteOffset;return createNativeHeapRecordViews(heap,owner).record(base+offset,16);}
  function region(actor){const heap=nativeRuntimeMemoryFor(actor),views=createNativeHeapRecordViews(heap,actor);for(const o of[0x160,0x16c,0x18c])views.pointers.add(o);return views.record(0x160,0x34);}
  // Hole receiver virtuals: overrides here, inherited ToySprite bodies by their recovered modules.

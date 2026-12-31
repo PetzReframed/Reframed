@@ -7,12 +7,18 @@ index every pixel value takes on one ball color, and the palette. The browser do
 bounds, draw order and every pixel. The baby's frame takes the same form (tools/babyz/baby_model.py).
 """
 from base64 import b64encode
+from bisect import bisect_right
 from pathlib import Path
 
-from server.petz.assets import AssetError, PeFile, draw_small_balls, lnz_sections
+from server.petz.assets import AssetError, PeFile, draw_small_balls, lnz_sections, move_specs, project_ball_specs
+from server.petz.scp import ScpFile, command_table, motion_frames
 from tools.babyz.ball_raster import TILE, Texture, load_texture
-from tools.babyz.milk_materials import doll_materials
-from tools.babyz.nursery_preview import DOLLS, OUTLINED_TOYS, RESTING_3D_TOYS
+from tools.babyz.base_pose import animation_layout, decode_animation_group
+from tools.babyz.milk_materials import doll_materials, frame_angles
+from tools.babyz.pose_preview import moved_pose_balls
+from tools.babyz.nursery_preview import ALL_DOLLS, OUTLINED_TOYS, RESTING_3D_TOYS
+from tools.babyz.program import script_source
+from tools.babyz.restored_toys import normalized_lnz
 
 
 def _index(color: dict | None) -> int:
@@ -48,12 +54,69 @@ def texture_entry(bitmap: Texture, color: int) -> dict:
 
 def doll_model(game_dir: Path, colors: list[str], toy: str) -> dict:
     """The converted form of one doll at its resting action, in the palette `colors`."""
-    if toy not in DOLLS:
+    if toy not in ALL_DOLLS:
         raise AssetError(f"{toy} is not a doll")
     model, _, roll = RESTING_3D_TOYS[toy]
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
-    report = doll_materials(module, (game_dir / "Babyz.exe").read_bytes(), colors, model, toy, roll)
+    report = doll_materials(module, script_source(game_dir), colors, model, toy, roll)
     return toy_model(module, colors, toy, report)
+
+
+# 0 is empty. 1, 2 and 10 are idle variants, separate from the poses and their transitions.
+DOLL_ACTIONS = tuple(n for n in range(3, 25) if n != 10)
+
+
+def has_doll_actions(game_dir: Path) -> bool:
+    """A resting-only model can still be shown on a Nursery page. A partial movement script is an error."""
+    module = PeFile(game_dir / "Resource/BabyzRez.dll")
+    script = ScpFile(module.get("SCP", "DOLL"), command_table(script_source(game_dir)))
+    if set(script.actions) == {4}:
+        return False
+    if not all(n in script.actions and script.actions[n].scripts for n in DOLL_ACTIONS):
+        raise AssetError("The DOLL script is missing a pose or transition")
+    return True
+
+
+def playable_dolls(game_dir: Path, colors: list[str], names) -> dict:
+    """Keep only the resting, carried and transition scripts, with each pose stored once per appearance."""
+    from tools.babyz.baby_model import pack_frame
+
+    module = PeFile(game_dir / "Resource/BabyzRez.dll")
+    commands = script_source(game_dir)
+    script = ScpFile(module.get("SCP", "DOLL"), command_table(commands))
+    actions = {n: motion_frames(script.scripts[script.actions[n].scripts[0]]) for n in DOLL_ACTIONS}
+    header = module.get("BHD", "DOLL")
+    _, ends = animation_layout(header)
+    poses = {}
+    previous = None
+    for number in sorted({frame for sequence in actions.values() for frame in sequence}):
+        group = bisect_right(ends, number)
+        if group != previous:
+            animation = decode_animation_group(header, module.get("BDT", f"DOLL{group}"), group)
+            previous = group
+        pose = animation["frames"][number - animation["firstFrame"]]
+        if pose["sizeChanges"]:
+            raise AssetError(f"Doll frame {number} changes ball sizes")
+        poses[number] = pose["balls"]
+
+    models = {}
+    for toy in sorted(set(names)):
+        if toy not in ALL_DOLLS:
+            raise AssetError(f"{toy} is not a doll")
+        name, _, roll = RESTING_3D_TOYS[toy]
+        report = doll_materials(module, commands, colors, name, toy, roll)
+        model = toy_model(module, colors, toy, report)
+        del model["palette"], model["frame"]
+        sections = lnz_sections(normalized_lnz(module, name))
+        moves = move_specs(sections, len(report["balls"]))
+        projects = project_ball_specs(sections, len(model["balls"]))
+        frames = {number: pack_frame([[*ball["position"], *frame_angles(ball["words"])]
+                                      for ball in moved_pose_balls(pose, moves, projects)])
+                  for number, pose in poses.items()}
+        attached = [[ball["parent"], *ball["offset"]] if ball["active"] else None
+                    for ball in report["addedBalls"]]
+        models[toy] = {**model, "frames": frames, "attached": attached}
+    return {"palette": colors, "models": models, "actions": actions}
 
 
 def toy_model(module: PeFile, colors: list[str], toy: str, report: dict) -> dict:
@@ -95,16 +158,20 @@ def toy_model(module: PeFile, colors: list[str], toy: str, report: dict) -> dict
              if entry is not None]
     paints = []
     for paint in report["paintBalls"]:
-        if paint["outline"] != -1 or paint["diameterPercent"] > 100:
-            raise AssetError(f"{toy} paint ball needs no outline and a size up to 100 percent")
+        if paint["diameterPercent"] > 100:
+            raise AssetError(f"{toy} paint ball needs a size up to 100 percent")
         if paint["diameterPercent"] < 0:
             continue
-        paints.append({"ball": paint["ball"], "size": paint["diameterPercent"], "direction": paint["direction"],
-                       "project": paint["project"], "fill": paint["fill"]["index"], "fuzz": paint["fuzz"],
-                       "texture": texture(paint["texture"], paint["fill"]["index"])})
+        entry = {"ball": paint["ball"], "size": paint["diameterPercent"], "direction": paint["direction"],
+                 "project": paint["project"], "fill": paint["fill"]["index"], "fuzz": paint["fuzz"],
+                 "texture": texture(paint["texture"], paint["fill"]["index"])}
+        if paint["outline"] != -1:
+            entry["outline"] = paint["outline"]
+            entry["outlineColor"] = _index(paint["outlineColor"])
+        paints.append(entry)
     # A doll's ball state asks for the outline, and so do the Rattle's and the Spoon's (OUTLINED_TOYS).
     return {"name": toy, "palette": list(colors), "roll": roll, "actorTilt": report["actorTilt"],
-            "scales": report["scales"], "drawSmallBalls": draw_small_balls(lnz_sections(module.get("LNZ", model))),
+            "scales": report["scales"], "drawSmallBalls": draw_small_balls(lnz_sections(normalized_lnz(module, model))),
             "drawLinesBeforeBalls": report["drawLinesBeforeBalls"], "restingAction": report.get("restingAction"),
             "frame": frame, "balls": balls, "lines": lines, "paintBalls": paints, "textures": textures,
             "outline": toy in OUTLINED_TOYS}

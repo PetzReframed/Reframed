@@ -1,0 +1,23 @@
+{
+  "template": "DIALOGEX",
+  "caption": "",
+  "x": 158,
+  "y": 175,
+  "width": 487,
+  "height": 300,
+  "style": "0x80000840",
+  "exStyle": "0x00000200",
+  "helpId": 0,
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "weight": 0, "italic": 0, "charset": 1, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1, "class": "Button", "text": "Adopt", "x": 70, "y": 111, "width": 50, "height": 14, "style": "0x50030001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 2, "class": "Button", "text": "Don't Adopt", "x": 136, "y": 111, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1124, "class": "Static", "text": "Adopted this %d%s day of %s, %d.", "x": 10, "y": 39, "width": 222, "height": 24, "style": "0x40020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1224, "class": "Static", "text": "BABYNAME", "x": 20, "y": 59, "width": 222, "height": 84, "style": "0x40020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1264, "class": "Static", "text": "IDC_ADOPT_BABY3_TEXT:  Important note:  the contents of this dialog are placed via hard-coded data in wintrfce.cpp in AdoptBabyDlg3Proc().", "x": 16, "y": 71, "width": 222, "height": 24, "style": "0x40020000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1205, "class": "Static", "text": "", "x": 0, "y": 0, "width": 428, "height": 300, "style": "0x40000007", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1125, "class": "Static", "text": "", "x": 149, "y": 139, "width": 77, "height": 55, "style": "0x40000007", "exStyle": "0x00000000", "helpId": 0}
+  ]
+}

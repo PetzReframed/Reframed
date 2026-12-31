@@ -1,0 +1,84 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/High Chair.toy",
+  "origin": "installation",
+  "size": 2710976,
+  "sha256": "223b0504064d7243c09c569a32bd69d8a9024d0118f3cbe4561e5206d7fa1533",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 12288,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 16384,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 36864,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 40960,
+        "size": 2600960,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 2641920,
+        "size": 12288,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 2654208,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 40960,
+      "size": 2597312
+    },
+    "sha256": {
+      "pe/headers.bin": "586e743f2c859b27cba9eee6500282322ace34fbcf4672c311ec183525928cd0",
+      "pe/.text.bin": "1188bf0a327a0f2202d887564a03ea1e00714d195610a86c9e1d971c2f35bddc",
+      "pe/.rdata.bin": "01047cc84f7583aebcfed27a96ebdd2e9f8fae8476f08f3d0fb46d53b3cc13e2",
+      "pe/.data.bin": "ae1e42023743898cb889efd4d041e1d0932fefd51dc2540292dc3e93c368f2f4",
+      "pe/.reloc.bin": "7f1e9ed1c8f5104b69b9b772ebe2a1eb243b153edf773d4e7722d1083ea071a4",
+      "pe/debug.bin": "898ea8286f49501a0ecb82a67e4b24c61566ba6b792676cb1adbd349b09ff5ec"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "HIGHCHAIR_TRAY_X1", "language": 1033, "codepage": 0, "rva": 42992, "size": 972, "sha256": "7a514b02cab0f7720d8effe8b0ceadf0340c96bfa2cf07ab242b6c5ec7125b95", "kind": "filmstrips", "file": "filmstrips/HIGHCHAIR_TRAY_X1.flh"},
+    {"type": "FLH", "name": "HIGHCHAIR_X1", "language": 1033, "codepage": 0, "rva": 43968, "size": 1012, "sha256": "914f8010e13d61c0c52843eb5614f3121a70dfecf32be928289f927999fb7642", "kind": "filmstrips", "file": "filmstrips/HIGHCHAIR_X1.flh", "note": {"label": "High Chair"}},
+    {"type": "FLH", "name": "HIGHCHAIR_X1_REV", "language": 1033, "codepage": 0, "rva": 44984, "size": 1012, "sha256": "32ece4e72578a4d5e37613350b06af67ea30f0801f3abafa72f6b992ee10fdc9", "kind": "filmstrips", "file": "filmstrips/HIGHCHAIR_X1_REV.flh"},
+    {"type": "FLM", "name": "HIGHCHAIR_TRAY_X1", "language": 1033, "codepage": 0, "rva": 46000, "size": 233920, "sha256": "2c2dac93e32ea1e94750ec87f145a8db8351174bac5a882ac75aab69d73126b6", "kind": "filmstrips", "file": "filmstrips/HIGHCHAIR_TRAY_X1.jxl", "note": {"frames": "filmstrips/HIGHCHAIR_TRAY_X1.flh", "palette": "game"}, "picture": {"sha256": "af6d4bb900cb958cfe40f86493aa6edcd97e272c3592307195685f47c343c5b8", "size": 234998, "width": 160, "height": 1462, "bits": 8, "head": "424df6950300000000003604000028000000a0000000b60500000100080000000000c091030000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "FLM", "name": "HIGHCHAIR_X1", "language": 1033, "codepage": 0, "rva": 279920, "size": 1151884, "sha256": "1fe221007365158416d19a06081febff68e292a2cd41af7a3f1e9357a893f3be", "kind": "filmstrips", "file": "filmstrips/HIGHCHAIR_X1.jxl", "note": {"frames": "filmstrips/HIGHCHAIR_X1.flh", "palette": "game", "label": "High Chair"}, "picture": {"sha256": "6664934ff7a3686324b4553b55d3493cd594ca0ff0285a2c19c8dd8dd77dfd4e", "size": 1156246, "width": 168, "height": 6876, "bits": 8, "head": "424d96a41100000000003604000028000000a8000000dc1a0000010008000000000060a0110000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "FLM", "name": "HIGHCHAIR_X1_REV", "language": 1033, "codepage": 0, "rva": 1431808, "size": 1151884, "sha256": "e60b0f37a620e8dc034e683d4534b8907b27c447f398a9a66cd947096c9615e3", "kind": "filmstrips", "file": "filmstrips/HIGHCHAIR_X1_REV.jxl", "note": {"frames": "filmstrips/HIGHCHAIR_X1_REV.flh", "palette": "game"}, "picture": {"sha256": "cd27f96c3cd7e82403c2c8f16e97f106c408b768cfed7de4002b1cdde4380421", "size": 1156246, "width": 168, "height": 6876, "bits": 8, "head": "424d96a41100000000003604000028000000a8000000dc1a0000010008000000000060a0110000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_HIGHCHAIR_X1", "language": 1033, "codepage": 0, "rva": 2583696, "size": 85, "sha256": "fc6e9b2bb766e54e28efbbcbcb1d7a587d7cfe76fdd70229ac876aa3c0f71381", "kind": "text", "file": "text/BEVENT_HIGHCHAIR_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_HIGHCHAIR_X1", "language": 1033, "codepage": 0, "rva": 2583784, "size": 336, "sha256": "be219123958eed02500db831d917ec6d09956aef5ead0663a5d212141b4645fd", "kind": "text", "file": "text/SOUNDS_HIGHCHAIR_X1.txt"},
+    {"type": "WAV", "name": "HIGHCHAIRDROP01", "language": 1033, "codepage": 0, "rva": 2584120, "size": 4856, "sha256": "acc63147575692b986b6946df357103214d47f72c8a515a5e359f73a8af4feff", "kind": "sounds", "file": "sounds/HIGHCHAIRDROP01.wav", "note": {"label": "highchairdrop01"}},
+    {"type": "WAV", "name": "HIGHCHAIRDROP02", "language": 1033, "codepage": 0, "rva": 2588976, "size": 2788, "sha256": "ad23a7e116e8a0ef84ac8ca30991529294ca1ec6b6802a85be72c9875f6f78f4", "kind": "sounds", "file": "sounds/HIGHCHAIRDROP02.wav", "note": {"label": "highchairdrop02"}},
+    {"type": "WAV", "name": "HIGHCHAIRDROP03", "language": 1033, "codepage": 0, "rva": 2591768, "size": 8296, "sha256": "d6e7393c00b0557a9ed7441546df760e2c43756b8f668ee4e1d4c9177734cdc6", "kind": "sounds", "file": "sounds/HIGHCHAIRDROP03.wav", "note": {"label": "highchairdrop03"}},
+    {"type": "WAV", "name": "HIGHCHAIRPICKUP01", "language": 1033, "codepage": 0, "rva": 2600064, "size": 2768, "sha256": "1d84fae0995d7bf9fd090ff5377da779883c1b8de44751e68884b898a84fade0", "kind": "sounds", "file": "sounds/HIGHCHAIRPICKUP01.wav", "note": {"label": "highchairpickup01"}},
+    {"type": "WAV", "name": "HIGHCHAIRPICKUP02", "language": 1033, "codepage": 0, "rva": 2602832, "size": 2064, "sha256": "83351e4e2e5afa22245e06ad8465cbc31e53abfeb356c36fd9224c6e825e6601", "kind": "sounds", "file": "sounds/HIGHCHAIRPICKUP02.wav", "note": {"label": "highchairpickup02"}},
+    {"type": "WAV", "name": "HIGHCHAIRPICKUP03", "language": 1033, "codepage": 0, "rva": 2604896, "size": 4056, "sha256": "cb10a102b8e468f388095202adc762aedd1c33bfbd7ab97b3ded3470c6da6c94", "kind": "sounds", "file": "sounds/HIGHCHAIRPICKUP03.wav", "note": {"label": "highchairpickup03"}},
+    {"type": "WAV", "name": "HIGHCHAIRPICKUP04", "language": 1033, "codepage": 0, "rva": 2608952, "size": 5096, "sha256": "96dcce58c7deff5fa00dd55975e4abfd8184a75463a607b432f304b94dce49e7", "kind": "sounds", "file": "sounds/HIGHCHAIRPICKUP04.wav", "note": {"label": "highchairpickup04"}},
+    {"type": "WAV", "name": "HIGHCHAIRTRAY01", "language": 1033, "codepage": 0, "rva": 2614048, "size": 3388, "sha256": "c0b0e365999761c48eeb9339f60265f55ddbe758a7a18c1f31ed4c0e72db6fe5", "kind": "sounds", "file": "sounds/HIGHCHAIRTRAY01.wav", "note": {"label": "highchairtray01"}},
+    {"type": "WAV", "name": "HIGHCHAIRTRAY02", "language": 1033, "codepage": 0, "rva": 2617440, "size": 2736, "sha256": "e331946d44fcce7db21bc3d3fa97d28853e603e791df2cca424ef195f0785d85", "kind": "sounds", "file": "sounds/HIGHCHAIRTRAY02.wav", "note": {"label": "highchairtray02"}},
+    {"type": "WAV", "name": "HIGHCHAIRTRAY03", "language": 1033, "codepage": 0, "rva": 2620176, "size": 3388, "sha256": "07400b3705e9d21a4506d4300f01c71ee609e7fa33a8ea79141813fa5a18dd6b", "kind": "sounds", "file": "sounds/HIGHCHAIRTRAY03.wav", "note": {"label": "highchairtray03"}},
+    {"type": "WAV", "name": "HIGHCHAIRTRAY04", "language": 1033, "codepage": 0, "rva": 2623568, "size": 2004, "sha256": "77655cbd4f62c314fb916b8a4459b266644ed1097b21c5042e38c586b50dcb48", "kind": "sounds", "file": "sounds/HIGHCHAIRTRAY04.wav", "note": {"label": "highchairtray04"}},
+    {"type": "WAV", "name": "HIGHCHAIRTRAY05", "language": 1033, "codepage": 0, "rva": 2625576, "size": 5984, "sha256": "1ec6985ea7ac978fd61f208e3d6d1c951680ac52c42bcf547a3a574cb51a9ee6", "kind": "sounds", "file": "sounds/HIGHCHAIRTRAY05.wav", "note": {"label": "highchairtray05"}},
+    {"type": "WAV", "name": "HIGHCHAIRTRAY06", "language": 1033, "codepage": 0, "rva": 2631560, "size": 6532, "sha256": "51a190c7e3ebe5c9770df93045de8dc113e72825ce876e1a9d3fe96b1daa8ce8", "kind": "sounds", "file": "sounds/HIGHCHAIRTRAY06.wav", "note": {"label": "highchairtray06"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 2638096, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 2638176, "size": 96, "sha256": "4b90216c3bc1ed77533cc82afd6f1f8f44909d3ed5ffaa9c94a423b913f400f6", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 42912, "size": 76, "sha256": "b01e6f2f290c3686f4843404807f172495b6f55417104df22dc6c445d3499e34", "kind": "load info", "file": "load info.json"}
+  ]
+}

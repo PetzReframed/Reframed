@@ -1,0 +1,22 @@
+[Flat Clothing] ; Wavy Line Onesie		
+; kind: Diaper,Coveralls,Jumper,Onesie,Pants,Shirt,Socks,Hat,Hat2,NoseThing,NoseThing2,Glasses
+Onesie
+; textures                           isremapable    width height (optional)
+\art\AutoBuild\herring.bmp             0
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+;(shirt short sleeve)
+4      	85     106     0      1       1         0       0
+10      85     86     0     -1       1         0       0
+11      85     86     0     -1       1         0       0
+30      85     106     0      0       1         0       0
+31      85     106     0     -2       1         0       0
+94      85     86     0     -1       1         0       0
+95      85     86     0     -1       1         0       0
+;diaper
+66      85     86     0     -1       1         0       0
+67      85     86     0     -1       1         0       0
+70      85     86     0     -1       1         0       0
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+end ; paintballs

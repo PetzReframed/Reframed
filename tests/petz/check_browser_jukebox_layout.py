@@ -71,7 +71,7 @@ def child():
      # Closed (the original's own option, Shell +3ef) keeps the Mouse in; the choice is saved with the profile, so it holds after the
      # reload too. Nothing else here can use the box: the profile has no pets and the Family Room has no host characters.
      # The Scene menu has the row in a room with mouse holes, so it is clicked in the Family Room.
-     travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
+     travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
      if not native(page,HOLES):scene(page,'Mouse Holes Closed');wait_native(page,HOLES)
      if (native(page,STATE) or {}).get('inArea'):return
      row=native(page,CASE_ROW,'Music Box.toy')

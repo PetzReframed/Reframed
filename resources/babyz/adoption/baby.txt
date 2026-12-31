@@ -1,0 +1,343 @@
+[Linez Files]
+ab.lnz=		4 
+abx.lnz=	1 
+ag.lnz=		4 
+agx.lnz=	1 
+bb.lnz=		6 
+bbx.lnz=	1 
+bg.lnz=		6 
+bgx.lnz=	1 
+brb.lnz=	2 
+brbx.lnz=	1 
+brg.lnz=	2 
+brgx.lnz=	1 
+wb.lnz=		25 
+wbx.lnz=	5 
+wg.lnz=		35 
+wgx.lnz=	5 
+
+[BoyClothing]
+# distribution over outfit types
+NoOutfit=30
+FullOutfit=35
+MixAndMatchOutfit=35
+# outfit descriptions
+FullOutfits= {																	&!&
+{Clot_ShortsRed.clz, Clot_SweaterBlue.clz, Clot_SocksWhite.clz},				&!&
+{Clot_OnesieTriangleB.clz, Clot_SocksWhite.clz},				&!&
+{Clot_ShortsDiamond.clz, Clot_TShirtWhite.clz},					&!&
+{Clot_OnesieTriangleB.clz, Clot_SocksBlue.clz},					&!&
+{Clot_PantsDenim.clz, Clot_SweaterPlaidB.clz, Clot_SocksWhite.clz},					&!&
+{Clot_PantsDenim.clz, Clot_ShirtTriangleB.clz},					&!&
+{Clot_TShirtBubblesB.clz, Clot_DiaperBlue.clz, Clot_SocksBlue.clz},					&!&
+{Clot_CoverallsDenim.clz, Clot_SocksWhite.clz},					&!&
+{Clot_ShortsDenim.clz, Clot_TShirtBubblesB.clz, Clot_SocksWhite.clz},				&!&
+{Clot_DiaperBlue.clz, Clot_SocksBlueLt.clz},				&!&
+{Clot_DiaperBlue.clz, Clot_SocksWhite.clz},					&!&
+{Clot_PantsBlue.clz, Clot_TShirtBubblesB.clz, Clot_SocksWhite.clz},					&!&
+{Clot_SweaterPlaidB.clz, Clot_SocksWhite.clz},				&!&
+{Clot_OnesiePolkaBlue.clz, Clot_SocksWhite.clz},				&!&
+{Clot_PantsRed.clz, Clot_TShirtBubblesB.clz, Clot_SocksWhite.clz},				&!&
+{Clot_PantsDenim.clz, Clot_TShirtBubblesB.clz, Clot_SocksWhite.clz},				&!&
+{Clot_PantsBlue.clz, Clot_SweaterPolka.clz},				&!&
+{Clot_PantsBlue.clz, Clot_ShirtWhite.clz, Clot_SocksWhite.clz},					&!&
+{Clot_PantsBlue.clz, Clot_TShirtOrange.clz, Clot_SocksWhite.clz},				&!&
+{Clot_PantsBlue.clz, Clot_TShirtHawaiian2.clz},					&!&
+{Clot_ShortsDenim.clz, Clot_TShirtWhite.clz, Clot_SocksWhite.clz},				&!&
+{Clot_DiaperGreen.clz, Clot_SocksGreenLt.clz },					&!&
+{Clot_DiaperCow.clz, Clot_SocksWhite.clz},				&!&
+{Clot_DiaperWizard.clz, Clot_SocksWhite.clz},				&!&
+{Clot_PantsRed.clz, Clot_TShirtTieDye.clz},					&!&
+{Clot_PantsRed.clz, Clot_TShirtWhite.clz, Clot_SocksWhite.clz},					&!&
+{Clot_PantsRed.clz, Clot_ShirtWhite.clz},				&!&
+{Clot_PantsPolka.clz, Clot_SweaterPolka.clz},				&!&
+{Clot_PantsPolka.clz, Clot_ShirtWhite.clz},					&!&
+{Clot_ShortsDenim.clz, Clot_TShirtHawaiian2.clz, Clot_SocksWhite.clz},				&!&
+{Clot_ShortsDenim.clz, Clot_TShirtHawaiian.clz, Clot_SocksWhite.clz},				&!&
+{Clot_ShortsHawaiian.clz, Clot_TShirtWhite.clz, Clot_SocksWhite.clz},				&!&
+{Clot_ShortsHawaiian.clz, Clot_TShirtHawaiian2.clz, Clot_SocksWhite.clz},				&!&
+{Clot_ShortsHawaiian.clz, Clot_TShirtHawaiian2.clz},				&!&
+{Clot_ShortsHawaiian2.clz, Clot_TShirtHawaiian.clz, Clot_SocksWhite.clz},				&!&
+{Clot_ShortsHawaiian2.clz, Clot_TShirtHawaiian.clz},				&!&
+{Clot_ShortsHawaiian.clz, Clot_TShirtHawaiian2.clz},				&!&
+{Clot_ShortsOrange.clz, Clot_TShirtOrange.clz},					&!&
+{Clot_ShortsOrange.clz, Clot_ShirtWhite.clz},				&!&
+{Clot_ShortsOrange.clz, Clot_ShirtHearts2.clz},					&!&
+{Clot_ShortsOrange.clz, Clot_TShirtHawaiian2.clz, Clot_SocksYellow.clz},				&!&
+{Clot_ShortsRed.clz, Clot_ShirtWhite.clz, Clot_SocksWhite.clz},					&!&
+{Clot_ShortsOrange.clz, Clot_TShirtTieDye.clz},					&!&
+{Clot_ShortsRed.clz, Clot_SweaterPolka.clz},				&!&
+{Clot_TShirtWhite.clz, Clot_SocksWhite.clz, Clot_PantsWizard.clz},				&!&
+{Clot_ShortsRed.clz, Clot_SweaterPolka2.clz, Clot_SocksWhite.clz},				&!&
+{Clot_SweaterPolka.clz, Clot_PantsPolka.clz},				&!&
+{Clot_TShirtTieDye.clz, Clot_ShortsDenim.clz},				&!&
+{Clot_ShirtHearts.clz, Clot_PantsRed.clz, Clot_SocksWhite.clz},					&!&
+{Clot_ShirtHearts2.clz, Clot_PantsRed.clz, Clot_SocksWhite.clz},				&!&
+{Clot_DiaperGreen.clz, Clot_SocksGreenLt.clz},				&!&
+{Clot_ShortsHawaiian2.clz, Clot_TShirtWhite.clz, Clot_SocksWhite.clz},				&!&
+{Clot_PantsDenim.clz, Clot_TShirtWhite.clz, Clot_SocksWhite.clz},				&!&
+{Clot_PantsDenim.clz, Clot_TShirtOrange.clz},				&!&
+{Clot_PantsDenim.clz, Clot_TShirtTieDye.clz, Clot_SocksWhite.clz},				&!&
+{Clot_PantsDenim.clz, Clot_TShirtHawaiian.clz},					&!&
+{Clot_PantsDenim.clz, Clot_TShirtHawaiian2.clz},				&!&
+{Clot_PantsDenim.clz, Clot_ShirtWhite.clz, Clot_SocksWhite.clz}}
+
+# for mix and match, the number is the percent chance to get one of the items that follows.
+MixAndMatchSocks=   	25		{Clot_SocksBlue.clz, Clot_SocksBlueLt.clz, Clot_SocksBlue2.clz, Clot_SocksGreen.clz, Clot_SocksGreenDk.clz, Clot_SocksGreenLt.clz, Clot_SocksOrange.clz, Clot_SocksPurp.clz, Clot_SocksRed.clz, Clot_SocksRedDk.clz, Clot_SocksWhite.clz, Clot_SocksYellow.clz}
+MixAndMatchHats=		0		{Clot_Hat_Bow.clz}
+MixAndMatchOveralls=	25		{Clot_CoverallsDenim.clz, Clot_CoverallsPlaidB.clz, Clot_CoverallsPlaidR.clz, Clot_JumperBlue.clz, Clot_OnesiePolkaBlue.clz, Clot_OnesieTriangleB.clz, Clot_OnesieWavy.clz, Clot_CoverallsDuck.clz, Clot_JumperGreen.clz, Clot_JumperOrange.clz, Clot_JumperPolka.clz, Clot_JumperPolka2.clz, Clot_JumperPolka3.clz, Clot_JumperPurp.clz, Clot_JumperTieDye.clz, Clot_OnesieAmeoba.clz, Clot_OnesieSnow.clz}
+MixAndMatchSweaters=	25		{Clot_ShirtTriangleB.clz, Clot_ShirtWaveBig.clz, Clot_SweaterPlaidB.clz, Clot_SweaterPlaidR.clz, Clot_TShirtBubblesB.clz, Clot_ShirtHearts.clz, Clot_ShirtHearts2.clz, Clot_ShirtStar.clz, Clot_ShirtWhite.clz, Clot_SweaterPolka.clz, Clot_SweaterPolka2.clz, Clot_TShirtHawaiian.clz, Clot_TShirtHawaiian2.clz, Clot_TShirtOrange.clz, Clot_TShirtTieDye.clz, Clot_TShirtWhite.clz}
+MixAndMatchPants=		25		{Clot_DiaperBlue.clz, Clot_PantsDenim.clz, Clot_ShortsDenim.clz, Clot_DiaperAmeoba.clz, Clot_DiaperCow.clz, Clot_DiaperGreen.clz, Clot_DiaperPurp.clz, Clot_DiaperWizard.clz, Clot_PantsBlue.clz, Clot_PantsPolka.clz, Clot_PantsRed.clz, Clot_PantsWizard.clz, Clot_PantsZiggy.clz, Clot_ShortsDiamond.clz, Clot_ShortsHawaiian.clz, Clot_ShortsHawaiian2.clz, Clot_ShortsOrange.clz, Clot_ShortsRed.clz}
+	
+[GirlClothing]
+# distribution over outfit types
+NoOutfit=30
+FullOutfit=35
+MixAndMatchOutfit=35
+# outfit descriptions
+FullOutfits= {{Clot_TShirtYellow.clz, Clot_ShortsDiamond.clz, Clot_SocksYellow.clz},			&!&
+{Clot_OnesieTriangleP.clz, Clot_SocksPink.clz},													&!&
+{Clot_CoverallsPlaidB.clz, Clot_SocksWhite.clz},												&!&
+{Clot_DiaperPink.clz, Clot_HatBowPink.clz, Clot_SocksPink.clz},													&!&
+{Clot_Hat_Bow.clz, Clot_ShirtStar.clz, Clot_ShortsOrange.clz},													&!&
+{Clot_DiaperPurp.clz, Clot_Hat_Bow.clz, Clot_SocksPurp.clz},												&!&
+{Clot_OnesieFlower.clz, Clot_SocksPink.clz},												&!&
+{Clot_ShortsOrange.clz, Clot_TShirtYellow.clz, Clot_SocksWhite.clz},												&!&
+{Clot_ShortsRed.clz, Clot_TShirtBubblesP.clz, Clot_SocksWhite.clz},													&!&
+{Clot_ShortsHawaiian.clz, Clot_TShirtYellow.clz},												&!&
+{Clot_ShortsDenim.clz, Clot_TShirtYellow.clz, Clot_SocksWhite.clz},													&!&
+{Clot_DiaperPink.clz, Clot_SocksPink.clz},												&!&
+{Clot_DiaperPurp.clz, Clot_SocksPink.clz},												&!&
+{Clot_PantsRed.clz, Clot_TShirtYellow.clz, Clot_SocksYellow.clz},												&!&
+{Clot_PantsRed.clz, Clot_TShirtBubblesP.clz, Clot_SocksWhite.clz},												&!&
+{Clot_PantsDenim.clz, Clot_TShirtYellow.clz, Clot_SocksWhite.clz},												&!&
+{Clot_PantsDenim.clz, Clot_ShirtTriangleP.clz, Clot_SocksWhite.clz},												&!&
+{Clot_PantsDenim.clz, Clot_SweaterPlaidR.clz, Clot_SocksWhite.clz},													&!&
+{Clot_PantsBlue.clz, Clot_ShirtTriangleY.clz, Clot_SocksWhite.clz},												&!&
+{Clot_PantsBlue.clz, Clot_SweaterPolka.clz},												&!&
+{Clot_PantsBlue.clz, Clot_ShirtWhite.clz, Clot_SocksWhite.clz},													&!&
+{Clot_PantsBlue.clz, Clot_TShirtOrange.clz, Clot_SocksWhite.clz},												&!&
+{Clot_PantsBlue.clz, Clot_TShirtHawaiian2.clz},													&!&
+{Clot_ShortsDenim.clz, Clot_TShirtWhite.clz, Clot_SocksWhite.clz},												&!&
+{Clot_DiaperGreen.clz, Clot_SocksGreenLt.clz },													&!&
+{Clot_DiaperWizard.clz, Clot_SocksWhite.clz},												&!&
+{Clot_PantsRed.clz, Clot_TShirtTieDye.clz},													&!&
+{Clot_PantsRed.clz, Clot_TShirtWhite.clz, Clot_SocksWhite.clz},													&!&
+{Clot_PantsRed.clz, Clot_SweaterPolka2.clz, Clot_SocksWhite.clz},												&!&
+{Clot_PantsRed.clz, Clot_ShirtWhite.clz},												&!&
+{Clot_PantsPolka.clz, Clot_SweaterPolka.clz},												&!&
+{Clot_PantsPolka.clz, Clot_ShirtWhite.clz},													&!&
+{Clot_ShortsDenim.clz, Clot_TShirtHawaiian2.clz, Clot_SocksWhite.clz},												&!&
+{Clot_ShortsDenim.clz, Clot_TShirtHawaiian.clz, Clot_SocksWhite.clz},												&!&
+{Clot_ShortsHawaiian.clz, Clot_TShirtWhite.clz, Clot_SocksWhite.clz},												&!&
+{Clot_ShortsHawaiian.clz, Clot_TShirtHawaiian2.clz},												&!&
+{Clot_ShortsOrange.clz, Clot_TShirtOrange.clz},													&!&
+{Clot_ShortsOrange.clz, Clot_ShirtWhite.clz},												&!&
+{Clot_ShortsOrange.clz, Clot_ShirtHearts2.clz},													&!&
+{Clot_ShortsOrange.clz, Clot_TShirtHawaiian2.clz, Clot_SocksYellow.clz},												&!&
+{Clot_ShortsOrange.clz, Clot_TShirtTieDye.clz},													&!&
+{Clot_ShortsRed.clz, Clot_TShirtTieDye.clz, Clot_SocksWhite.clz},												&!&
+{Clot_SocksWhite.clz, Clot_PantsWizard.clz},												&!&
+{Clot_ShortsRed.clz, Clot_SweaterPolka2.clz, Clot_SocksWhite.clz},												&!&
+{Clot_SweaterPolka.clz, Clot_PantsPolka.clz},												&!&
+{Clot_TShirtTieDye.clz, Clot_ShortsDenim.clz},												&!&
+{Clot_ShirtHearts.clz, Clot_PantsRed.clz, Clot_SocksWhite.clz},													&!&
+{Clot_ShirtHearts2.clz, Clot_PantsRed.clz, Clot_SocksWhite.clz},												&!&
+{Clot_DiaperGreen.clz, Clot_SocksGreenLt.clz},												&!&
+{Clot_ShortsHawaiian2.clz, Clot_TShirtHawaiian.clz},												&!&
+{Clot_ShortsHawaiian2.clz, Clot_TShirtWhite.clz, Clot_SocksWhite.clz},												&!&
+{Clot_PantsDenim.clz, Clot_TShirtWhite.clz, Clot_SocksWhite.clz},												&!&
+{Clot_PantsDenim.clz, Clot_TShirtOrange.clz},												&!&
+{Clot_PantsDenim.clz, Clot_TShirtTieDye.clz, Clot_SocksWhite.clz},												&!&
+{Clot_PantsDenim.clz, Clot_TShirtHawaiian.clz},													&!&
+{Clot_PantsDenim.clz, Clot_TShirtHawaiian2.clz},												&!&
+{Clot_PantsDenim.clz, Clot_ShirtWhite.clz, Clot_SocksWhite.clz},												&!&
+{Clot_PantsDenim.clz, Clot_SweaterPolka2.clz, Clot_SocksWhite.clz}}
+
+# for mix and match, the number is the percent chance to get one of the items that follows.
+MixAndMatchSocks=   	25		{Clot_SocksPink.clz, Clot_SocksBlue2.clz, Clot_SocksGreen.clz, Clot_SocksGreenDk.clz, Clot_SocksGreenLt.clz, Clot_SocksOrange.clz, Clot_SocksPurp.clz, Clot_SocksRed.clz, Clot_SocksRedDk.clz, Clot_SocksWhite.clz, Clot_SocksYellow.clz}
+MixAndMatchHats=		10		{Clot_Hat_Bow.clz, Clot_HatBowPink.clz}
+MixAndMatchOveralls=	25		{Clot_JumperBunny.clz, Clot_JumperPink.clz, Clot_JumperYellow.clz, Clot_OnesieFlower.clz, Clot_OnesieTriangleP.clz, Clot_CoverallsDuck.clz, Clot_JumperGreen.clz, Clot_JumperOrange.clz, Clot_JumperPolka.clz, Clot_JumperPolka2.clz, Clot_JumperPolka3.clz, Clot_JumperPurp.clz, Clot_JumperTieDye.clz, Clot_OnesieAmeoba.clz, Clot_OnesieSnow.clz}
+MixAndMatchSweaters=	25		{Clot_ShirtTriangleP.clz, Clot_ShirtTriangleY.clz, Clot_TShirtBubblesP.clz, Clot_TShirtYellow.clz, Clot_ShirtHearts.clz, Clot_ShirtHearts2.clz, Clot_ShirtStar.clz, Clot_ShirtWhite.clz, Clot_SweaterPolka.clz, Clot_SweaterPolka2.clz, Clot_TShirtHawaiian.clz, Clot_TShirtHawaiian2.clz, Clot_TShirtOrange.clz, Clot_TShirtTieDye.clz, Clot_TShirtWhite.clz}
+MixAndMatchPants=		25		{Clot_DiaperPink.clz, Clot_DiaperAmeoba.clz, Clot_DiaperCow.clz, Clot_DiaperGreen.clz, Clot_DiaperPurp.clz, Clot_DiaperWizard.clz, Clot_PantsBlue.clz, Clot_PantsPolka.clz, Clot_PantsRed.clz, Clot_PantsWizard.clz, Clot_PantsZiggy.clz, Clot_ShortsDiamond.clz, Clot_ShortsHawaiian.clz, Clot_ShortsHawaiian2.clz, Clot_ShortsOrange.clz, Clot_ShortsRed.clz}
+
+[Clothing]
+Clot_AngelWings.clz	=	\Resource\Clothes\Angel Wings.clo
+Clot_BowtieBlack.clz	=	\Resource\Clothes\Black Bow Tie.clo
+Clot_BubbleHat1.clz	=	\Resource\Clothes\Bubble Hat 1.clo
+Clot_BubbleHat2.clz	=	\Resource\Clothes\Bubble Hat 2.clo
+Clot_BubbleHat3.clz	=	\Resource\Clothes\Bubble Hat 3.clo
+Clot_BubblePantsHipLft.clz	=	\Resource\Clothes\Left Bubble Hip Pants.clo
+Clot_BubblePantsHipRght.clz	=	\Resource\Clothes\Right Bubble Hip Pants.clo
+Clot_BubblePantsJock.clz	=	\Resource\Clothes\Bubble Pants Center.clo
+Clot_CoverallsChecker.clz	=	\Resource\Clothes\Checker Coveralls.clo
+Clot_CoverallsDenim.clz	=	\Resource\Clothes\Denim Coveralls.clo
+Clot_CoverallsDuck.clz	=	\Resource\Clothes\Duck Coveralls.clo
+Clot_CoverallsPlaidB.clz	=	\Resource\Clothes\Plaid Blue Coveralls.clo
+Clot_CoverallsPlaidR.clz	=	\Resource\Clothes\Plaid Red Coveralls.clo
+Clot_DiaperAmeoba.clz	=	\Resource\Clothes\Amoeba Diaper.clo
+Clot_DiaperBlue.clz	=	\Resource\Clothes\Blue Diaper.clo
+Clot_DiaperCow.clz	=	\Resource\Clothes\Cow Diaper.clo
+Clot_DiaperGreen.clz	=	\Resource\Clothes\Green Diaper.clo
+Clot_DiaperPink.clz	=	\Resource\Clothes\Pink Diaper.clo
+Clot_DiaperPurp.clz	=	\Resource\Clothes\Purple Diaper.clo
+Clot_DiaperWhite.clz	=	\Resource\Clothes\White Diaper.clo
+Clot_DiaperWizard.clz	=	\Resource\Clothes\Wizard Diaper.clo
+Clot_GlassesBlack.clz	=	\Resource\Clothes\Black Glasses.clo
+Clot_GlassesSun_Black.clz	=	\Resource\Clothes\Black Sunglasses.clo
+Clot_GlassesSun_Red.clz	=	\Resource\Clothes\Red Sunglasses.clo
+Clot_GlassesYellow.clz	=	\Resource\Clothes\Yellow Glasses.clo
+Clot_Hat_Baseball.clz	=	\Resource\Clothes\Baseball Hat.clo
+Clot_Hat_Bow.clz	=	\Resource\Clothes\Bow Hat.clo
+Clot_Hat_Tuque.clz	=	\Resource\Clothes\Tuque Hat.clo
+Clot_HatBowPink.clz	=	\Resource\Clothes\Pink Bow Hat.clo
+Clot_HatCapDenim.clz	=	\Resource\Clothes\Denim Cap.clo
+Clot_HatCapPink.clz	=	\Resource\Clothes\Pink Cap.clo
+Clot_HatCowboy_Red.clz	=	\Resource\Clothes\Red Cowboy Hat.clo
+Clot_HatCowboy_White.clz	=	\Resource\Clothes\White Cowboy Hat.clo
+Clot_HatKnit_BlueRed.clz	=	\Resource\Clothes\Blue and Red Tuque.clo
+Clot_HatKnit_PurpPink.clz	=	\Resource\Clothes\Purple and Pink Tuque.clo
+Clot_HatPartyBalloon.clz	=	\Resource\Clothes\Balloon Party Hat.clo
+Clot_HatPartyPolkaBlue.clz	=	\Resource\Clothes\Polka Blue Party Hat.clo
+Clot_HatPartyPolkaRed.clz	=	\Resource\Clothes\Polka Red Party Hat.clo
+Clot_HatPartyStars.clz	=	\Resource\Clothes\Stars Party Hat.clo
+Clot_HeadBand_Angel.clz	=	\Resource\Clothes\Angel Headband.clo
+Clot_HeadBand_Bee.clz	=	\Resource\Clothes\Bee Headband.clo
+Clot_HeadBand_Bunny.clz	=	\Resource\Clothes\Bunny Headband.clo
+Clot_HeadBand_Cat.clz	=	\Resource\Clothes\Cat Headband.clo
+Clot_HeadBand_Devil.clz	=	\Resource\Clothes\Devil Headband.clo
+Clot_HeadBand_Giraffe.clz	=	\Resource\Clothes\Giraffe Headband.clo
+Clot_HeadBand_Tiger.clz	=	\Resource\Clothes\Tiger Headband.clo
+Clot_HeadbandCowHorns.clz	=	\Resource\Clothes\Cow Horns Headband.clo
+Clot_JumperBee.clz	=	\Resource\Clothes\Bee Jumper.clo
+Clot_JumperBlue.clz	=	\Resource\Clothes\Blue Jumper.clo
+Clot_JumperBunny.clz	=	\Resource\Clothes\Bunny Jumper.clo
+Clot_JumperCat.clz	=	\Resource\Clothes\Cat Jumper.clo
+Clot_JumperCow.clz	=	\Resource\Clothes\Cow Jumper.clo
+Clot_JumperGiraffe.clz	=	\Resource\Clothes\Giraffe Jumper.clo
+Clot_JumperGreen.clz	=	\Resource\Clothes\Green Jumper.clo
+Clot_JumperOrange.clz	=	\Resource\Clothes\Orange Jumper.clo
+Clot_JumperPink.clz	=	\Resource\Clothes\Pink Jumper.clo
+Clot_JumperPolka.clz	=	\Resource\Clothes\Yellow Polka Jumper.clo
+Clot_JumperPolka2.clz	=	\Resource\Clothes\Red Polka Jumper.clo
+Clot_JumperPolka3.clz	=	\Resource\Clothes\Blue Polka Jumper.clo
+Clot_JumperPurp.clz	=	\Resource\Clothes\Purple Jumper.clo
+Clot_JumperTieDye.clz	=	\Resource\Clothes\TieDye Jumper.clo
+Clot_JumperTiger.clz	=	\Resource\Clothes\Tiger Jumper.clo
+Clot_JumperWhite.clz	=	\Resource\Clothes\White Jumper.clo
+Clot_JumperYellow.clz	=	\Resource\Clothes\Yellow Jumper.clo
+Clot_OnesieAmeoba.clz	=	\Resource\Clothes\Amoeba Onesie.clo
+Clot_OnesieFlower.clz	=	\Resource\Clothes\Flower Onesie.clo
+Clot_OnesiePolkaBlue.clz	=	\Resource\Clothes\Blue Polka Onesie.clo
+Clot_OnesieSnow.clz	=	\Resource\Clothes\Snow Onesie.clo
+Clot_OnesieTriangleB.clz	=	\Resource\Clothes\Blue Triangle Onesie.clo
+Clot_OnesieTriangleP.clz	=	\Resource\Clothes\Pink Triangle Onesie.clo
+Clot_OnesieWavy.clz	=	\Resource\Clothes\Wavy Onesie.clo
+Clot_PantsBlue.clz	=	\Resource\Clothes\Blue Pants.clo
+Clot_PantsDenim.clz	=	\Resource\Clothes\Denim Pants.clo
+Clot_PantsPolka.clz	=	\Resource\Clothes\Polka Pants.clo
+Clot_PantsRed.clz	=	\Resource\Clothes\Red Pants.clo
+Clot_PantsWizard.clz	=	\Resource\Clothes\Wizard Pants.clo
+Clot_PantsZiggy.clz	=	\Resource\Clothes\Ziggy Pants.clo
+Clot_ShirtHearts.clz	=	\Resource\Clothes\Red Hearts Shirt.clo
+Clot_ShirtHearts2.clz	=	\Resource\Clothes\White Hearts Shirt.clo
+Clot_ShirtStar.clz	=	\Resource\Clothes\Star Shirt.clo
+Clot_ShirtTriangleB.clz	=	\Resource\Clothes\Blue Triangle Shirt.clo
+Clot_ShirtTriangleP.clz	=	\Resource\Clothes\Pink Triangle Shirt.clo
+Clot_ShirtTriangleY.clz	=	\Resource\Clothes\Yellow Triangle Shirt.clo
+Clot_ShirtWaveBig.clz	=	\Resource\Clothes\Wave Shirt.clo
+Clot_ShirtWhite.clz	=	\Resource\Clothes\White Shirt.clo
+Clot_ShortsDenim.clz	=	\Resource\Clothes\Denim Shorts.clo
+Clot_ShortsDiamond.clz	=	\Resource\Clothes\Diamond Shorts.clo
+Clot_ShortsHawaiian.clz	=	\Resource\Clothes\Blue Hawaiian Shorts.clo
+Clot_ShortsHawaiian2.clz	=	\Resource\Clothes\Yellow Hawaiian Shorts.clo
+Clot_ShortsOrange.clz	=	\Resource\Clothes\Orange Shorts.clo
+Clot_ShortsRed.clz	=	\Resource\Clothes\Red Shorts.clo
+Clot_SocksBlue.clz	=	\Resource\Clothes\Baby Blue Socks.clo
+Clot_SocksBlue2.clz	=	\Resource\Clothes\Dark Blue Socks.clo
+Clot_SocksBlueLt.clz	=	\Resource\Clothes\Light Blue Socks.clo
+Clot_SocksGreen.clz	=	\Resource\Clothes\Green Socks.clo
+Clot_SocksGreenDk.clz	=	\Resource\Clothes\Dark Green Socks.clo
+Clot_SocksGreenLt.clz	=	\Resource\Clothes\Light Green Socks.clo
+Clot_SocksOrange.clz	=	\Resource\Clothes\Orange Socks.clo
+Clot_SocksPink.clz	=	\Resource\Clothes\Pink Socks.clo
+Clot_SocksPurp.clz	=	\Resource\Clothes\Purple Socks.clo
+Clot_SocksRed.clz	=	\Resource\Clothes\Red Socks.clo
+Clot_SocksRedDk.clz	=	\Resource\Clothes\Dark Red Socks.clo
+Clot_SocksWhite.clz	=	\Resource\Clothes\White Socks.clo
+Clot_SocksYellow.clz	=	\Resource\Clothes\Yellow Socks.clo
+Clot_SweaterBlue.clz	=	\Resource\Clothes\Blue Sweater.clo
+Clot_SweaterPlaidB.clz	=	\Resource\Clothes\Blue Plaid Sweater.clo
+Clot_SweaterPlaidR.clz	=	\Resource\Clothes\Red Plaid Sweater.clo
+Clot_SweaterPolka.clz	=	\Resource\Clothes\Yellow Polka Sweater.clo
+Clot_SweaterPolka2.clz	=	\Resource\Clothes\Red Polka Sweater.clo
+Clot_TailBunny.clz	=	\Resource\Clothes\Bunny Tail.clo
+Clot_TailCat.clz	=	\Resource\Clothes\Cat Tail.clo
+Clot_TailCow.clz	=	\Resource\Clothes\Cow Tail.clo
+Clot_TailDevil.clz	=	\Resource\Clothes\Devil Tail.clo
+Clot_TailGiraffe.clz	=	\Resource\Clothes\Giraffe Tail.clo
+Clot_TailTiger.clz	=	\Resource\Clothes\Tiger Tail.clo
+Clot_TShirtBubblesB.clz	=	\Resource\Clothes\Blue Bubbles TShirt.clo
+Clot_TShirtBubblesP.clz	=	\Resource\Clothes\Pink Bubbles TShirt.clo
+Clot_TShirtHawaiian.clz	=	\Resource\Clothes\Blue Hawaiian TShirt.clo
+Clot_TShirtHawaiian2.clz	=	\Resource\Clothes\Yellow Hawaiian TShirt.clo
+Clot_TShirtOrange.clz	=	\Resource\Clothes\Orange TShirt.clo
+Clot_TShirtTieDye.clz	=	\Resource\Clothes\TieDye TShirt.clo
+Clot_TShirtWhite.clz	=	\Resource\Clothes\White TShirt.clo
+Clot_TShirtYellow.clz	=	\Resource\Clothes\Yellow TShirt.clo
+
+[Poses]
+numPoses=19
+#		FrameName		Rotation	Tilt	Roll	HeadRotation	HeadTilt	HeadCock	EyelidHeight	EyelidTilt
+Pose0000=  	sitbr_18		43		0	0	-49			-7		5		32			26
+Pose0001=  	sitbr_18		-43		0	0	46			-7		5		32			26
+Pose0002=  	crawl_6		-21		0	0	26			13		0		32			26
+Pose0003=  	crst2crawl_0	17		0	0	-20			10		3		32			26
+Pose0004=  	knlbr_18		46		0	0	-35			6		-3		32			26
+Pose0005=  	knlbr_18		-42		0	0	36			6		-3		32			26
+Pose0006=  	knlholdrshake_15	30		0	0	-43			-3		7		32			26
+Pose0007=  	knlholdrshake_5	-29		0	0	20			10		7		32			26
+Pose0008=  	sit_reject2_0	-30		0	0	23			0		10		32			26
+Pose0009=  	bentover2sit_29	13		0	0	0			0		0		32			26
+Pose0010=  	hichr2hichrholdr_crane_center_1	26		0	0	-20			0		-3		32			26
+Pose0011=  	hichr2hichrholdr_crane_right_17	10		0	0	-20			0		-3		32			26
+Pose0012=  	knl_angry1_7	-20		0	0	3			7		-3		32			26
+Pose0013=  	knl_boogie2_5	-39		0	0	23			7		-3		32			26
+Pose0014=  	knl2crst_22	-39		0	0	23			7		-3		32			26
+Pose0015=  	knl2knlholdr_blockput7_2	20		0	0	0			0		0		32			26
+Pose0016=  	knl2knlholdr_blockput7_9	20		0	0	-20			0		0		32			26
+Pose0017=  	knl2sit_17	20		0	0	-20			0		0		32			26
+Pose0018=  	sit2sitdrum_4	-33		0	0	23			13		13		32			26
+
+
+
+[Backgrounds]
+numBackgrounds=5
+#				bitmap				baby positions (single, twin1&2)		sn position		toy positions							toyz
+Background0000=	Backyard.bmp		{(215, 225), (150, 225),(280, 225)}		(130,400)		{}										{}
+Background0001=	Familyroom.bmp		{(215, 250), (165, 220),(280, 250)}		(130,400)		{}										{}
+Background0002=	Kitchen.bmp			{(215, 240), (150, 240),(280, 240)}		(130,400)		{}										{}
+Background0003=	Playroom.bmp		{(215, 225), (150, 225),(280, 225)}		(130,400)		{}										{}
+Background0004=	Nursery.bmp			{(215, 240), (150, 240),(280, 240)}		(130,400)		{}										{}
+
+[Miscellaneous]
+SerialNumberPosition=(290, 545)
+# distribution over baby fatness parameter.
+Fatness0	=10
+Fatness50	=85
+Fatness100	=5
+# the portraits generator produces 1 set of twins for every TwinsFrequency portraits generated
+TwinsFrequency = 500
+
+[FacialExpressions]
+numFacialExpressions=8
+#						layer1base		layer1diff					layer2base					layer2diff
+FacialExpression0000=	mouth_prone_0	mouth_2closedsmile_loop_6	brows_medtiltout_curious_0	brows_medtiltout_curious_3
+FacialExpression0001=	mouth_prone_0	mouth_2closedsmile_loop_6	brows_medtiltout_curious_0	brows_medtiltout_curious_3
+FacialExpression0002=	mouth_prone_0	mouth_2closedsmile_loop_6	brows_medtiltout_curious_0	brows_medtiltout_curious_3
+FacialExpression0003=	mouth_prone_0	mouth_2closedsmile_loop_6	brows_medtiltout_curious_0	brows_medtiltout_curious_3
+FacialExpression0004=	mouth_prone_0	mouth_2biggrin_loop_4		brows_medtiltout_curious_0	brows_medtiltout_curious_5
+FacialExpression0005=	mouth_prone_0	mouth_2biggrin_loop_4		brows_medtiltout_curious_0	brows_medtiltout_curious_5
+FacialExpression0006=	mouth_prone_0	mouth_2littleoh_loop_5		brows_veryhigh_0			brows_veryhigh_5
+FacialExpression0007=	mouth_prone_0	mouth_2littleoh_loop_5		brows_veryhigh_0			brows_veryhigh_5
+

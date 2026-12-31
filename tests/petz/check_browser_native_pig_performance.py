@@ -152,7 +152,7 @@ def child(a):
       soak.ADOPTED=a.pet_dir;save(name+' loading');s=soak.Session(browser,f'http://127.0.0.1:{server.server_port}','worker',[name+'.pet'],print);assert s.runtime=='worker'
       row['autosaveConfiguration']=disable_autosave_public(s.page)
       current=native(s.page,AREA)
-      if current!='Family Room':travel(s.page,s.poll,s.tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room')
+      if current!='Family Room':travel(s.page,s.poll,s.tick,'global66ab54', 0x3ca4,'Family Room')
       row['firstAdmission']={'attempts':[]}
       row['initial']=ready(s,name,first_admission=row['firstAdmission']);s.rest();s.wait(20)
       for fps in a.fps:

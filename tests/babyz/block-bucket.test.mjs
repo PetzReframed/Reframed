@@ -9,7 +9,7 @@ import {bindNurseryToy} from "../../web/babyz/intercom.mjs";
 // A toy of `kind` with the bucket's resting rectangle, (236, 265, 315, 366), one frame for the hand's group and two
 // dropped frames, in a room 640 by 480 whose floor starts at row 300.
 function boundToy(kind, random = () => 0) {
-  const element = attributes => ({
+  const element = (attributes = {}) => ({
     attributes, getAttribute: key => attributes[key] ?? null,
     setAttribute(key, value) { attributes[key] = String(value); },
     removeAttribute(key) { delete attributes[key]; },
@@ -107,6 +107,19 @@ test("a swat pushes the toy that the event names, and not one in the hand", () =
   heard.length = 0;
   send("swat", {toy: toy.id, dx: -40, dy: 30});
   assert.deepEqual(heard, []);
+});
+
+test("another baby cannot claim a bucket that has been put away", () => {
+  const {toy, send} = boundToy("block-bucket");
+  const attempt = {toy: toy.id, actor: "playmate1-"};
+  toy.ownerSVGElement.setAttribute("display", "none");
+  send("baby-hold", attempt);
+  assert.equal(attempt.accepted, false);
+  assert.equal(toy.dataset.babyHolder, undefined);
+  toy.ownerSVGElement.removeAttribute("display");
+  send("baby-hold", attempt);
+  assert.equal(attempt.accepted, true);
+  assert.equal(toy.dataset.babyHolder, attempt.actor);
 });
 
 test("a toy that the baby holds keeps still, and falls from where the baby lets it go", () => {

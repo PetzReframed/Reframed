@@ -1,0 +1,72 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Polka Blue Party Hat.clo",
+  "origin": "installation",
+  "size": 111130,
+  "sha256": "370e89592771ab33defacfd4505180f2b290ca97e873f5be2411d849f003eca0",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 20480,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 53248,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 57344,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 18760
+    },
+    "sha256": {
+      "pe/headers.bin": "55a8a787b14d6615b2f2612e1d8a234c1cf42cd4be4d0084098237b3ada47bc5",
+      "pe/.text.bin": "9dccaa73c9cbbe673d942442dad1f91ab92543c6ef0c878721eade6c1d2123c7",
+      "pe/.rdata.bin": "c8d1b3d72e52ca192ff08c73483d271bc065ab176f54d4dc18664a12e4e772ad",
+      "pe/.data.bin": "c6f54794938ff54f2e99059a73e57b4b32a377b87cf0ea1ed6fbbec0ff31dd9a",
+      "pe/.reloc.bin": "a8c572d2bc463af8e3a42fd1ad77f2ac1f75ff4914605c860b1750f204da3e42",
+      "pe/debug.bin": "0b910cccec65587a03edd78edf09a2dc94f6ef2bede5272d25d75768004d10b2"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Black Sunglasses/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Angel Headband/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATPARTYPOLKABLUE", "language": 1033, "codepage": 0, "rva": 33648, "size": 4490, "sha256": "e755aa9ea6db61d33936219513603e80d9496e0e211ce6662d70ae8b8a8b341e", "kind": "lnz", "file": "lnz/CLOT_HATPARTYPOLKABLUE.clz"},
+    {"type": "FLH", "name": "CLOT_HATPARTYPOLKABLUE_AWAY", "language": 1033, "codepage": 0, "rva": 38144, "size": 212, "sha256": "b6fe473f55b2b363654f3a9199be579d0105b7d9c9b6056bce9d4a8ef5eeee06", "kind": "filmstrips", "file": "filmstrips/CLOT_HATPARTYPOLKABLUE_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_HATPARTYPOLKABLUE_AWAY", "language": 1033, "codepage": 0, "rva": 38360, "size": 12796, "sha256": "69fc6e5ce103006c0e8c3621fa07594efb8d178c67fde2a2131d1cf66f82be69", "kind": "filmstrips", "file": "filmstrips/CLOT_HATPARTYPOLKABLUE_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_HATPARTYPOLKABLUE_AWAY.flh", "palette": "game"}, "picture": {"sha256": "e3021b52ea6587f1620b7bfd2e87dde39af7f3ff0ca4b535e1bcd3b78f5bbebf", "size": 14702, "width": 52, "height": 262, "bits": 8, "head": "424d6e390000000000003604000028000000340000000601000001000800000000003835000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATPARTYPOLKABLUE", "language": 1033, "codepage": 0, "rva": 51160, "size": 53, "sha256": "5eef8063e9a197f5af79f8558f32671ed78993aa9f4d1058f8844aa0c0afb545", "kind": "text", "file": "text/BEVENT_CLOT_HATPARTYPOLKABLUE.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATPARTYPOLKABLUE", "language": 1033, "codepage": 0, "rva": 51216, "size": 71, "sha256": "42c9db1ce08750d5bc9fec0e11f14e293c73e9f19dd29e2d9ad1e7b26bbe6c0b", "kind": "text", "file": "text/SOUNDS_CLOT_HATPARTYPOLKABLUE.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 51288, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 51368, "size": 156, "sha256": "8bb69acfd259cf53fbfac13b9cab2c019e08f66bd01533a9939d26ef5eac95d3", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33568, "size": 76, "sha256": "2e2f2065cd86c2c26dd84d893be96a26b748d29d1c0fd3d79c8fcf2484c92f80", "kind": "load info", "file": "load info.json"}
+  ]
+}

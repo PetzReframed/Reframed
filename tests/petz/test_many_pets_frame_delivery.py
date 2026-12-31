@@ -7,6 +7,67 @@ from tests.petz.room_performance_server import runtime_evidence
 
 
 class ManyPetsFrameDeliveryTests(unittest.TestCase):
+    def test_one_adoption_in_a_pair_leaves_one_preview_for_the_last_round(self):
+        from tests.petz.check_browser_many_pets import Game, INSERT
+
+        game = Mock()
+        game.area.side_effect = ['Adoption Center', 'Adoption Center', 'Family Room'] * 2
+        game.native.return_value = {'x': 20, 'y': 10}
+        game.page.locator.return_value.last.get_attribute.return_value = '163'
+        game.state.side_effect = [{'roster': [1]}, {'roster': [1, 2]}]
+        self.assertEqual(len(Game.adopt(game, 2, [5, 6])), 2)
+        previews = [args[1] for args, _ in game.native.call_args_list if args[0] == INSERT]
+        self.assertEqual(previews, [[0, 5], [1, 6], [0, 6]])
+
+    def test_pointer_moves_wait_for_the_worker_to_sample_the_previous_position(self):
+        from tests.petz.check_browser_many_pets import measure_pointer_response
+
+        game = Mock()
+        starts, ends = [], []
+        game.page.evaluate_handle.return_value.evaluate.return_value = starts
+        game.native.side_effect = [None, ends]
+
+        def move(x, y):
+            if x != 180:  # exclude the initial position
+                self.assertEqual(len(starts), len(ends))
+                starts.append(len(starts) * 1000)
+
+        def after_ticks(ticks):
+            if starts and len(starts) != 10:
+                ends.append(starts[-1] + 150)
+
+        def sampled(page, source, count):
+            self.assertEqual(count, len(starts))
+            return len(ends) >= count
+
+        game.page.mouse.move.side_effect = move
+        game.wait.side_effect = after_ticks
+        game.page.wait_for_timeout.side_effect = lambda ms: ends.append(starts[-1] + 900) if ms == 50 else None
+        with patch('tests.petz.native_application_context.native', side_effect=sampled):
+            result = measure_pointer_response(game, 800)
+        self.assertEqual(result['samplesMs'], [150] * 9 + [900, 150, 150])
+
+    def test_cpu_profile_stops_at_the_update_or_time_limit_and_rejects_stalls(self):
+        from tests.petz.check_browser_many_pets import sample_cpu_ticks
+
+        game = Mock()
+        game.tick.return_value = 10
+        with patch('tests.petz.check_browser_many_pets.time') as clock:
+            clock.monotonic.side_effect = [0, 1, 4]
+            game.check.side_effect = [{'tick': 11}, {'tick': 12}]
+            self.assertEqual(sample_cpu_ticks(game, 180, 4), 2)
+            clock.monotonic.side_effect = [0]
+            game.check.side_effect = [{'tick': 191}]
+            self.assertEqual(sample_cpu_ticks(game, 180, 4), 181)
+            clock.monotonic.side_effect = [0, 4]
+            game.check.side_effect = [{'tick': 10}]
+            with self.assertRaisesRegex(AssertionError, 'no updates'):
+                sample_cpu_ticks(game, 180, 4)
+            clock.monotonic.side_effect = [0]
+            game.check.side_effect = RuntimeError('worker closed')
+            with self.assertRaisesRegex(RuntimeError, 'worker closed'):
+                sample_cpu_ticks(game, 180, 4)
+
     def test_frame_cost_is_subtracted_from_its_own_tick(self):
         # The slowest frame and the slowest non-frame work are on different ticks.
         budget = update_budget([90, 70, 50], [60, 10, 0])
@@ -54,7 +115,12 @@ class ManyPetsFrameDeliveryTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     runtime_evidence('http://127.0.0.1', release)
 
-    def test_worker_comparison_restores_the_same_household_and_keeps_both_counts(self):
+    def test_worker_comparison_restores_the_same_household_and_keeps_all_counts(self):
+        for counts in ([2, 10], [2, 10, 20, 50]):
+            with self.subTest(counts=counts):
+                self.check_worker_comparison(counts)
+
+    def check_worker_comparison(self, expected_counts):
         import json
         from pathlib import Path
         from tempfile import TemporaryDirectory
@@ -66,10 +132,10 @@ class ManyPetsFrameDeliveryTests(unittest.TestCase):
         def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, directory, *, shared, **options):
             self.assertFalse(options['profile_worker'] or options['profile_main'])
             if not origins:
-                shared.update(household=[{'id': i} for i in range(10)])
+                shared.update(household=[{'id': i} for i in range(max(counts))])
             origins.append(origin)
-            ids = [p['id'] for p in shared.pop('household')] if len(origins) > 1 else list(range(10))
-            self.assertEqual(ids, list(range(10)))
+            ids = [p['id'] for p in shared.pop('household')] if len(origins) > 1 else list(range(max(counts)))
+            self.assertEqual(ids, list(range(max(expected_counts))))
             return dict(status='passed', counts=counts, runtimes=runtimes, presentationFps=options['rates'],
                         settle=settle, updates=updates, seconds=seconds, householdIds=ids, petsByCount={str(n): ids[:n] for n in counts},
                         roomOptions={'room': options['workload']}, served={'modules': 'release', 'origin': origin},
@@ -78,7 +144,7 @@ class ManyPetsFrameDeliveryTests(unittest.TestCase):
 
         with TemporaryDirectory() as tmp:
             out = Path(tmp) / 'runs'
-            args = ['check', '--measure', '2,10', '--fps', '20', '--repeat-worker-20', '--release',
+            args = ['check', '--measure', ','.join(map(str, expected_counts)), '--fps', '20', '--repeat-worker-20', '--release',
                     '--baseline-origin', baseline, '--out', str(out)]
             with (patch('sys.argv', args), patch.object(runner, 'room_server') as server,
                   patch.object(runner, 'sync_playwright'), patch.object(runner, 'runtime_config'),
@@ -90,7 +156,7 @@ class ManyPetsFrameDeliveryTests(unittest.TestCase):
         self.assertEqual(origins, [baseline, candidate, candidate, baseline])
         self.assertEqual(list(report['workerRepeats']), ['A1', 'B1', 'B2', 'A2'])
         for rows in report['workerRepeats'].values():
-            self.assertEqual([row['pets'] for row in rows], [2, 10])
+            self.assertEqual([row['pets'] for row in rows], expected_counts)
 
     def test_linux_samples_exclude_guest_ticks_and_shared_browser_pages(self):
         from tests.petz import check_browser_many_pets as runner

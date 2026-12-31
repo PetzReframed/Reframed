@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import {authoredChildBinding, breedFilesAvailable, originalBreedBytes} from './admitted-breed-fixture.mjs';
 import {createNativeBreedStartupValues, NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup-values.js';
 import { createNativeAlpoIdAllocation } from "../../web/petz/native-alpo-id-allocation.js";
-import { createNativeRuntimeMemory } from "../../web/shared/native-runtime-memory.js";
+import { createNativeActorStorage } from "../../web/petz/native-actor-storage.js";
+import { allocateNativeAutomaticBytes, createNativeRuntimeMemory, nativeRuntimePointerSlots } from "../../web/shared/native-runtime-memory.js";
 
 const actor = (id, unavailable = 0) => ({
   execution: { field0: { address: 0x5b7e28 }, field3694: id, flag1c8: unavailable },
@@ -142,6 +143,63 @@ test("actor pointer snapshot is stable while actor IDs remain live", () => {
   };
   assert.equal(f.api.getUniqueId(100), 100);
 });
+test("browser footstep snapshots keep the screened pointers but observe later ID changes and releases", () => {
+  const heap = createNativeRuntimeMemory({ allocateBytes: allocateNativeAutomaticBytes });
+  const world = { ...heap.hostServices };
+  const registry = { actors: heap.pointerWords(world.allocateNativePetConstruction(16)), count: 4 };
+  world.getAlpoInitializationRegistry = () => registry;
+  const actors = [100, 103, 300, 104].map((id, i) => {
+    const target = createNativeActorStorage(heap, world.allocateNativePetConstruction(0x3c6c));
+    target.execution.field0 = NATIVE_CURSOR_TABLES.root;
+    target.execution.field3694 = id;
+    target.execution.flag1c8 = Number(i === 1);
+    registry.actors[i] = target;
+    return target;
+  });
+  const before = heap.diagnostics().heapAllocations;
+  const ids = createNativeAlpoIdAllocation(null, world);
+  world.getReservedAlpoInitializationIds = () => {
+    registry.actors[2] = actors[0];
+    actors[2].execution.field3694 = 101;
+    return { count: 1, entries: [{ field0: 102 }] };
+  };
+  assert.equal(ids.getUniqueId(100), 103);
+  assert.equal(heap.diagnostics().heapAllocations, before);
+
+  registry.actors[2] = actors[2];
+  world.getReservedAlpoInitializationIds = () => {
+    world.freeNativePetConstruction(heap.owner(actors[2]));
+    return { count: 0, entries: [] };
+  };
+  assert.throws(() => ids.getUniqueId(100), /pointer to an allocation that has not been freed/);
+});
+test("a screening callback can replace the registry reader before the next actor is copied", () => {
+  for (const skip of [0, 1]) for (const restore of [false, true]) {
+    const heap = createNativeRuntimeMemory({ allocateBytes: allocateNativeAutomaticBytes });
+    const world = { ...heap.hostServices };
+    const raw = world.allocateNativePetConstruction(16);
+    const registry = { actors: heap.pointerWords(raw), count: 4 };
+    world.getAlpoInitializationRegistry = () => registry;
+    world.getReservedAlpoInitializationIds = () => ({ count: 0, entries: [] });
+    const actors = [100, 101, 103, 102].map((id, i) => {
+      const actor = createNativeActorStorage(heap, world.allocateNativePetConstruction(0x3c6c));
+      actor.execution.field0 = NATIVE_CURSOR_TABLES.root;
+      actor.execution.field3694 = id;
+      registry.actors[i] = actor;
+      return actor;
+    });
+    const slots = nativeRuntimePointerSlots(raw), read = slots.read;
+    let reads = 0;
+    Object.defineProperty(actors[2].execution, 'flag1c8', { configurable: true, get() {
+      if (restore) delete actors[2].execution.flag1c8;
+      slots.read = offset => offset === 12 && ++reads === 2 ? actors[0] : read(offset);
+      return skip;
+    } });
+    assert.equal(createNativeAlpoIdAllocation(null, world).getUniqueId(100), 102);
+    assert.equal(reads, 2);
+  }
+});
+
 test("footstep registry growth zeroes and copies saved pointers before live ID reads", () => {
   const first = actor(0), second = actor(200), f = fixture([first]), writes = [];
   f.world.isAlpoRegistryActorUnavailable = (_owner, target) => {

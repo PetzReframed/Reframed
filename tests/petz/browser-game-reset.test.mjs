@@ -6,8 +6,8 @@ function fixture(){
  return {values,storage:{get length(){return values.size;},key:i=>[...values.keys()][i],removeItem:key=>values.delete(key)}};
 }
 test('room/settings reset removes the autosave preference and the Jukebox Loop choice after successful Close',async()=>{
- const f=fixture();f.values.set('petz-port.pet-autosave','{"enabled":false,"intervalSeconds":300}');f.values.set('petz-port.jukebox-loop','false');f.values.set('petz-port.rehome-share','true');
- assert.equal(await resetBrowserGame({...f,close:async()=>true,reload(){}}),true);assert.equal(f.values.has('petz-port.pet-autosave'),false);assert.equal(f.values.has('petz-port.jukebox-loop'),false);assert.equal(f.values.has('petz-port.rehome-share'),false);assert.equal(f.values.get('unrelated'),'keep');
+ const f=fixture();f.values.set('petz-port.pet-autosave','{"enabled":false,"intervalSeconds":300}');f.values.set('petz-port.jukebox-loop','false');f.values.set('petz-port.rehome-share','true');f.values.set('petz-port.adoption-room','Back Yard');
+ assert.equal(await resetBrowserGame({...f,close:async()=>true,reload(){}}),true);assert.equal(f.values.has('petz-port.pet-autosave'),false);assert.equal(f.values.has('petz-port.jukebox-loop'),false);assert.equal(f.values.has('petz-port.rehome-share'),false);assert.equal(f.values.has('petz-port.adoption-room'),false);assert.equal(f.values.get('unrelated'),'keep');
 });
 // Online Options' report switch and server go with Rehome's: sending is on again, to the default server.
 test('room/settings reset removes the report switch and server with the Rehome choices',async()=>{
@@ -81,10 +81,10 @@ test('room/settings reset removes per-room host choices after successful Close',
 
 test('both reset scopes remove room weather and lighting without removing unrelated browser keys',async()=>{
  for(const scope of ['rooms','all']){
-  const f=fixture();for(const key of ['petz-port.scene-options','petz-port.room-weather','petz-port.room-lighting','petz-port.room-lighting-other'])f.values.set(key,'saved');
+  const f=fixture();for(const key of ['petz-port.scene-options','petz-port.cleanup-options','petz-port.room-weather','petz-port.room-lighting','petz-port.room-lighting-other'])f.values.set(key,'saved');
   const indexedDB={open(){const request={transaction:{abort(){queueMicrotask(()=>request.onerror());}}};queueMicrotask(()=>request.onupgradeneeded({oldVersion:0}));return request;}};
   await resetBrowserGame({...f,scope,indexedDB,close:async()=>true,reload(){}});
-  assert.equal(f.values.has('petz-port.scene-options'),false);assert.equal(f.values.has('petz-port.room-weather'),false);assert.equal(f.values.has('petz-port.room-lighting'),false);assert.equal(f.values.get('petz-port.room-lighting-other'),'saved');
+  assert.equal(f.values.has('petz-port.scene-options'),false);assert.equal(f.values.has('petz-port.cleanup-options'),false);assert.equal(f.values.has('petz-port.room-weather'),false);assert.equal(f.values.has('petz-port.room-lighting'),false);assert.equal(f.values.get('petz-port.room-lighting-other'),'saved');
  }
 });
 
@@ -96,9 +96,9 @@ test('reset all removes the kept Voice Commands Engine and its option; room/sett
   assert.deepEqual(deleted,gone?['petz-voice-engine-v1']:[]);assert.equal(f.values.has('petz-port.voice'),!gone);
  }
  // A browser without Cache Storage resets as before.
- const f=fixture();f.values.set('petz-port.file-manager-folders','folders');
+ const f=fixture();f.values.set('petz-port.file-manager-folders','folders');f.values.set('petz-port.pet-paint.v1','paint');
  assert.equal(await resetBrowserGame({...f,scope:'all',indexedDB,cacheStorage:null,close:async()=>true,reload(){}}),true);
- assert.equal(f.values.has('petz-port.file-manager-folders'),false);
+ assert.equal(f.values.has('petz-port.file-manager-folders'),false);assert.equal(f.values.has('petz-port.pet-paint.v1'),false);
 });
 test('desktop reset retains custom scenes and imports, and refuses a concurrent pet edit',async()=>{
  const indexedDB={open(){const request={transaction:{abort(){queueMicrotask(()=>request.onerror());}}};
@@ -126,7 +126,9 @@ test('a settings reset clears sound overrides and keeps the file organization',a
  const f=fixture();
  f.values.set('petz-port.file-manager-folders','folders');
  f.values.set('petz-port.pet-sounds','assignments');
+ f.values.set('petz-port.pet-paint.v1','paint');
  await resetBrowserGame({...f,close:async()=>true,reload(){}});
  assert.equal(f.values.has('petz-port.pet-sounds'),false);
  assert.equal(f.values.get('petz-port.file-manager-folders'),'folders');
+ assert.equal(f.values.get('petz-port.pet-paint.v1'),'paint');
 });

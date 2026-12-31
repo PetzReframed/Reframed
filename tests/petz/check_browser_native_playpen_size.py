@@ -5,7 +5,7 @@ the port's code (a female cat and a male dog, tests/petz/built_pets.py) and relo
 room as the game and the page have it: the screen, the work area and the client (Shell +288, +29c, +2ac), the sizes of
 the stage's two drawing surfaces, the game window and its client on the page, the game area's styles and box, and the
 game's cursor position for one page point. Then it goes to the Playpen with Go To, lets both pets out of the Case
-there, unlocks the toys (Cheat Options) and drags the Chicken Treat Box out of the Case search to the lower right of
+there, unlocks the toys (Toy Case) and drags the Chicken Treat Box out of the Case search to the lower right of
 the stage. It resizes the browser window and reads the stage, the page's game area, the toy and the pets:
 - 1280 by 720: the stage is the page at one game pixel per CSS pixel, 1280 by 746 with a 1276 by 696 client, and the
   menu bar is the window's whole width;
@@ -139,7 +139,7 @@ def run(browser, origin, runtime):
         records = lambda: native(page, RECORD)  # installs the recorder once; answers the count of records
         records()
         out = {}
-        if native(page, AREA) == 'Adoption Center': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+        if native(page, AREA) == 'Adoption Center': travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
         assert native(page, AREA) == 'Family Room', native(page, AREA)
         page.evaluate("()=>window.scrollTo(0,0)"); box = page.evaluate(WINDOW)['clientBox']; point = (box[0] + 300, box[1] + 200)
 

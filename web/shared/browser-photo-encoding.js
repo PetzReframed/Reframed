@@ -1,7 +1,7 @@
 import {zlibSync,unzlibSync} from '../vendor/fflate.js';
 import {BrowserRefusal} from './browser-refusal.js';
 const MAX_BYTES=64*1024*1024;
-const join=parts=>{const n=parts.reduce((n,p)=>n+p.length,0);if(n>MAX_BYTES)throw Error('Photo exceeds 64 MiB.');const out=new Uint8Array(n);let at=0;for(const p of parts){out.set(p,at);at+=p.length;}return out;};
+const join=(parts,maxBytes=MAX_BYTES)=>{const n=parts.reduce((n,p)=>n+p.length,0);if(n>maxBytes)throw Error('Photo exceeds 64 MiB.');const out=new Uint8Array(n);let at=0;for(const p of parts){out.set(p,at);at+=p.length;}return out;};
 const ascii=s=>Uint8Array.from(s,c=>c.charCodeAt(0));
 export function readPhotoDib(bytes){
  if(!(bytes instanceof Uint8Array)||bytes.length<40||bytes.length>MAX_BYTES)throw Error('Unsupported photo DIB.');
@@ -17,29 +17,33 @@ function chunk(name,data){const type=ascii(name),out=new Uint8Array(data.length+
 // nothing was drawn on, rows from the top. The PNG is then RGBA (colour type 6): such a pixel keeps its colour (the
 // photo's fill) with alpha 0, every other has alpha 255, so dropping the alpha channel gives the photo without the box.
 export function encodePhotoPng(dib,mask=null){return encodePhotoRgbPng(readPhotoDib(dib),mask);}
-function pngFromScanlines(width,height,alpha,scan){
+function pngFromScanlines(width,height,alpha,scan,maxBytes=MAX_BYTES){
  const header=new Uint8Array(13),v=new DataView(header.buffer);
  v.setUint32(0,width);v.setUint32(4,height);header[8]=8;header[9]=alpha?6:2;
- return join([Uint8Array.of(137,80,78,71,13,10,26,10),chunk('IHDR',header),chunk('IDAT',zlibSync(scan)),chunk('IEND',new Uint8Array())]);
+ return join([Uint8Array.of(137,80,78,71,13,10,26,10),chunk('IHDR',header),chunk('IDAT',zlibSync(scan)),chunk('IEND',new Uint8Array())],maxBytes);
 }
 export function encodePhotoRgbPng({width,height,rgb},mask=null){
  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>MAX_BYTES/3||!(rgb instanceof Uint8Array)||rgb.length!==width*height*3)throw Error('Photo requires bounded top-down RGB pixels.');
  if(mask!==null&&(mask.width!==width||mask.height!==height||!(mask.clear instanceof Uint8Array)||mask.clear.length!==width*height))throw Error('Photo mask does not match the photo.');const n=mask?4:3;if(height*(width*n+1)>MAX_BYTES)throw Error('PNG scanlines exceed64MiB.');const scan=new Uint8Array(height*(width*n+1));if(mask)for(let y=0,p=0,o=0;y<height;y++){o++;for(let x=0;x<width;x++,p++,o+=4){scan[o]=rgb[p*3];scan[o+1]=rgb[p*3+1];scan[o+2]=rgb[p*3+2];scan[o+3]=mask.clear[p]?0:255;}}else for(let y=0;y<height;y++)scan.set(rgb.subarray(y*width*3,(y+1)*width*3),y*(width*3+1)+1);return pngFromScanlines(width,height,Boolean(mask),scan);}
 // The gallery decoder already supplies top-down RGBA. Its Transparent photo
 // mask treats only zero alpha as clear and preserves the colour underneath.
-export function encodePhotoRgbaPng(width,height,rgba){
+// Animation sheets need the full alpha range for edges and shadows.
+export function encodePhotoRgbaPng(width,height,rgba,{preserveAlpha=false,maxBytes=MAX_BYTES}={}){
+ const byteLimit=Number.isSafeInteger(maxBytes)&&maxBytes>0?maxBytes:MAX_BYTES;
  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||
-    40+Math.ceil(width*3/4)*4*height>MAX_BYTES)throw Error('Unsupported photo DIB.');
+    !(rgba instanceof Uint8Array||rgba instanceof Uint8ClampedArray)||rgba.length!==width*height*4)throw Error('Unsupported photo DIB.');
  const row=width*4+1;
- if(row*height>MAX_BYTES)throw Error('PNG scanlines exceed64MiB.');
+ if(row*height>byteLimit)throw Error('PNG scanlines exceed64MiB.');
  const scan=new Uint8Array(row*height);
- for(let y=0,p=0;y<height;y++){
+ if(preserveAlpha){
+  for(let y=0;y<height;y++)scan.set(rgba.subarray(y*width*4,(y+1)*width*4),y*row+1);
+ }else for(let y=0,p=0;y<height;y++){
   let at=y*row+1;
   for(let x=0;x<width;x++,p+=4,at+=4){
    scan[at]=rgba[p];scan[at+1]=rgba[p+1];scan[at+2]=rgba[p+2];scan[at+3]=rgba[p+3]===0?0:255;
   }
  }
- return pngFromScanlines(width,height,true,scan);
+ return pngFromScanlines(width,height,true,scan,byteLimit);
 }
 // Preserve every RGB value when a picture fits a GIF palette. Wider-colour
 // pictures use deterministic weighted median cuts; no transparent index exists.

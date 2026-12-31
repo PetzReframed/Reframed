@@ -1,0 +1,7 @@
+{
+ "DUCKY1": {"file": "sounds/DUCKY1.flac", "label": "ducky1", "format": "PCM 16-bit, 22050 Hz, mono, 0.073 s", "lists": {"Toyz/Rubber Ducky.toy SOUNDS_DUCKY_X1": [0]}},
+ "DUCKY2": {"file": "sounds/DUCKY2.flac", "label": "ducky2", "format": "PCM 16-bit, 22050 Hz, mono, 0.094 s", "lists": {"Toyz/Rubber Ducky.toy SOUNDS_DUCKY_X1": [1]}},
+ "DUCKY3": {"file": "sounds/DUCKY3.flac", "label": "ducky3", "format": "PCM 16-bit, 22050 Hz, mono, 0.068 s", "lists": {"Toyz/Rubber Ducky.toy SOUNDS_DUCKY_X1": [2]}},
+ "DUCKY4": {"file": "sounds/DUCKY4.flac", "label": "ducky4", "format": "PCM 16-bit, 22050 Hz, mono, 0.069 s", "lists": {"Toyz/Rubber Ducky.toy SOUNDS_DUCKY_X1": [3]}},
+ "DUCKY5": {"file": "sounds/DUCKY5.flac", "label": "ducky5", "format": "PCM 16-bit, 22050 Hz, mono, 0.049 s", "lists": {"Toyz/Rubber Ducky.toy SOUNDS_DUCKY_X1": [4]}}
+}

@@ -34,25 +34,25 @@ The fork scans subfolders of `Resource/Palettes` for up to 255 bitmaps. It track
 
 ### Pets, breeding and care
 
-The fork has [commands for individual pets](https://github.com/mnemoli/PetzA/blob/a8ff750cf4af7b5021542a729599ee7d23ae1824/source/petzaunit.pas#L3264-L3374), [commands for the whole group](https://github.com/mnemoli/PetzA/blob/a8ff750cf4af7b5021542a729599ee7d23ae1824/source/petzaunit.pas#L3775-L3821) and [growth and mating routines](https://github.com/mnemoli/PetzA/blob/a8ff750cf4af7b5021542a729599ee7d23ae1824/source/petzaunit.pas#L3181-L3263). Reframed separates the [Cheat Options controls](../../../web/petz/browser-cheat-panel.js), [cheat actions](../../../web/petz/browser-cheat-pets.js) and [Breed tool](../interface/tools-menu.md).
+The fork has [commands for individual pets](https://github.com/mnemoli/PetzA/blob/a8ff750cf4af7b5021542a729599ee7d23ae1824/source/petzaunit.pas#L3264-L3374), [commands for the whole group](https://github.com/mnemoli/PetzA/blob/a8ff750cf4af7b5021542a729599ee7d23ae1824/source/petzaunit.pas#L3775-L3821) and [growth and mating routines](https://github.com/mnemoli/PetzA/blob/a8ff750cf4af7b5021542a729599ee7d23ae1824/source/petzaunit.pas#L3181-L3263). Reframed separates the [Pet Manager and Cheat Options controls](../../../web/petz/browser-cheat-panel.js), [cheat actions](../../../web/petz/browser-cheat-pets.js) and [Breed tool](../interface/tools-menu.md).
 
 | Petz 4 addition | Reframed |
 | --- | --- |
-| Remove the limit on pets out together | **Partial.** Cheat Options can raise the [Case limit](../../../web/petz/native-case-slots.js) up to the deployment cap of at most 100 after reloading. |
+| Remove the limit on pets out together | **Partial.** General Options can raise the [Case limit](../../../web/petz/native-case-slots.js) up to the deployment cap of at most 100 after reloading. |
 | Send a particular pet to the door or send all at once | **Available.** Use the Case door for one pet and Options > Put All Petz Away for the group. |
 | Stop pets coming to the door on their own | **Partial.** [Petz Door Locked](../interface/options-windows.md) affects door interactions. Exact equivalence to the fork's separate arrival switch is unverified. |
 | Show names over pets | **Available.** [Name tags](../../../web/petz/browser-pet-name-tags.js) are optional. Photos have a separate choice. |
 | Adjust game speed | **Available.** See the [speed control](../../../web/petz/browser-game-speed-control.js). |
-| Adjust a pet's brain sliders | **Partial.** Cheat Options edits age, energy, fullness, fatness, sickness, catnip, fleas, breeding drive, neglect and personality traits. The precise slider set and ranges can differ. |
+| Adjust a pet's brain sliders | **Partial.** Pet Manager edits age, energy, fullness, fatness, sickness, catnip, fleas, breeding drive, neglect and personality traits. The precise slider set and ranges can differ. |
 | Global brain sliders and keeping slider windows on top | **Missing.** The editor for needs works on a selected pet. |
-| Change sex and neuter or reverse neutering | **Available** in Cheat Options. |
+| Change sex and neuter or reverse neutering | **Available** in Pet Manager. |
 | Give a pet the nonbinary value 255 and show it on its profile | **Missing.** The port offers a binary swap. The fork supplies a [profile label](https://github.com/mnemoli/PetzA/blob/a8ff750cf4af7b5021542a729599ee7d23ae1824/source/petzaunit.pas#L1572-L1590). |
 | Trim an existing pet's family tree to reduce file size | **Partial.** Breed trims a new child's ancestry only. No [existing-pet trimmer](https://github.com/mnemoli/PetzA/blob/a8ff750cf4af7b5021542a729599ee7d23ae1824/source/petzaunit.pas#L329-L380) was found. |
 | Mate a chosen pair immediately | **Partial.** Breed creates offspring directly. The service can start a pregnancy, but there is no player button to force conception. |
 | Batch breed a chosen number of adults and remember the batch size | **Partial.** [Breed](../../../web/petz/browser-breed-panel.js) remembers choices and makes 1–10 children. Choose age 100 and Out in the room for adults. It also supports other ages, put-away parents and saving children in the Case. |
 | Make pregnancies due immediately by default | **Partial.** Finish Current Pregnancy works on one pregnancy. No persistent instant-birth rule was found. |
 | Hide the heart during mating | **Missing.** No independent visual switch was found. |
-| Grow all dependent babies to adulthood together | **Partial.** Cheat Options offers Grow Up for a selected pet. |
+| Grow all dependent babies to adulthood together | **Partial.** Pet Manager offers Grow Up for a selected pet. |
 | Set all pets out to age 12 or 100 at once | **Missing.** Set Age is individual. Breed's age setting affects the new children. |
 | Disable neglect for missed days | **Partial.** [Neglect protection](../../../web/petz/native-neglect-protection.js) can discount time put away or offline independently. Reset Neglect clears existing neglect for one pet. |
 | Preview Adoption Center pets as adults | **Missing.** The fork [sets their age to 100 on arrival](https://github.com/mnemoli/PetzA/blob/a8ff750cf4af7b5021542a729599ee7d23ae1824/source/petzaunit.pas#L925-L941). |

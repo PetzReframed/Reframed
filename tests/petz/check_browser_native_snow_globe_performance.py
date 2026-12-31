@@ -47,7 +47,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.asset_root import ASSET_ROOT
 from tests.petz.room_performance_server import room_server, runtime_evidence
 from tests.petz.check_browser_native_legacy_snow_globe import STATE
-from tests.petz.check_browser_native_options import start, menu, unlock_supported_toys
+from tests.petz.check_browser_native_options import start, open_toy_case, unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA, travel
 from tests.petz.check_browser_case_search import STATE as SEARCH_CASE
 from tests.petz.native_application_context import native, application_worker
@@ -124,14 +124,14 @@ def run(browser,origin,runtime,out,served):
             result.setdefault('autosaveWindows',[]).append({'phase':label,'before':autosave_before,'after':autosave_after})
             save(label+'-complete',throughput={'phase':label,'tps':tps})
             return tps
-        menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
+        panel=open_toy_case(page)
         poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
         unlock_supported_toys(panel)
         poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
         assert panel.locator('[role=alert]').inner_text()==''
         panel.get_by_role('button',name='Close window',exact=True).click()
         current=native(page,AREA)
-        travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,'Back Yard')
+        travel(page,poll,tick,'global66ab54', 0x3ca4,'Back Yard')
         admit_native_case_pet_out(page,poll);wait(20);assert state()['roster']==1
         # Measure the populated room before acquisition can leave delayed shake history.
         baseline=phase('baseline',200,60)

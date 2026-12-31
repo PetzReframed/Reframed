@@ -1,0 +1,16 @@
+Sounds root path=Art\Sprites\Toyz\FoodBowl_X2\Sounds
+foodbowl2drop1.wav
+foodbowl2drop2.wav
+foodbowl2drop3.wav
+foodbowl2drop4.wav
+foodbowl2drop5.wav
+foodbowl2drop6.wav
+foodbowl2drop7.wav
+foodbowl2drop8.wav
+foodbowl2pick1.wav
+foodbowl2pick2.wav
+foodbowl2pick3.wav
+foodbowl2pick4.wav
+fbx2_squish1.wav
+fbx2_squish2.wav
+fbx2_squish3.wav

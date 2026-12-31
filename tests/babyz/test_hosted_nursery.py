@@ -24,6 +24,8 @@ class HostedNurseryTests(unittest.TestCase):
         from tests.babyz.check_browser_authored_nursery import authored_kept_save
         from tools.babyz.nursery_browser import storage_panel
         self.assertNotIn('id="babyz-download-baby"', storage_panel("Kitchen", None))
+        self.assertNotIn('.baby', storage_panel("Kitchen", None))
+        self.assertIn('accept=".zip,application/zip,.baby"', storage_panel("Kitchen", authored_kept_save()))
         self.assertIn('id="babyz-download-baby" disabled>Download .baby</button>',
                       storage_panel("Kitchen", authored_kept_save()))
 
@@ -51,16 +53,18 @@ class HostedNurseryTests(unittest.TestCase):
                 self.assertEqual(response.read(), b"")
 
     def test_exported_browser_copy_reopens_with_native_reader(self):
+        from tests.babyz.baby_fixture import baby_name
         from tests.babyz.check_browser_authored_nursery import authored_save
         from tools.babyz.nursery_browser import saved_baby_identity, saved_body_parts
         original = authored_save()
+        target = baby_name("copy") + "é"
         root = Path(__file__).resolve().parents[2]
         rename = """import {readFileSync} from 'node:fs';
           import {renameBabySave} from './web/babyz/save-copy.mjs';
-          process.stdout.write(renameBabySave(readFileSync(0), 'Renée'));"""
-        copy = subprocess.run(['node', '--input-type=module', '-e', rename], cwd=root,
+          process.stdout.write(renameBabySave(readFileSync(0), process.argv[1]));"""
+        copy = subprocess.run(['node', '--input-type=module', '-e', rename, target], cwd=root,
                               input=original, stdout=subprocess.PIPE, timeout=10, check=True).stdout
-        self.assertEqual(saved_baby_identity(copy), ('Renée', 3))
+        self.assertEqual(saved_baby_identity(copy), (target, saved_baby_identity(original)[1]))
         body, portrait = saved_body_parts(copy)
         self.assertEqual(body, b'pfmagic1\0authored history\0')
         self.assertEqual(len(portrait), 44)
@@ -102,6 +106,20 @@ class HostedNurseryTests(unittest.TestCase):
             self.assertEqual(asset.read_bytes(), body.encode())
             self.assertEqual((output / "index.html").read_text(),
                              comment + f'\n<script type="module" src="./assets/{asset.name}"></script>')
+
+    def test_bar_and_stain_frame_data_use_the_hosted_png_path(self):
+        embedded = "data:image/png;base64,AQID"
+        corners = {"TR": {"pictures": [["left:10px", embedded]]}}
+        stains = {"184": [[[0, 0, 12, 8, embedded]]]}
+        page = (f'<script type="application/json" id="house-bar-corners">{json.dumps(corners)}</script>'
+                f'<script type="application/json" id="food-stain-frames">{json.dumps(stains)}</script>')
+        with TemporaryDirectory() as temp:
+            output = Path(temp) / "babyz"
+            write_hosted_nursery(page, output)
+            html = (output / "index.html").read_text(encoding="utf-8")
+            hosted = f"./assets/{sha256(bytes([1, 2, 3])).hexdigest()}.png"
+            self.assertEqual(html, page.replace(embedded, hosted))
+            self.assertTrue((output / hosted).is_file())
 
     def test_materializes_assets_and_keeps_audio_slot_references(self):
         page = '''<style>img { display:block }</style>
@@ -185,3 +203,67 @@ class HostedNurseryTests(unittest.TestCase):
             self.assertEqual((asset.name, asset.read_bytes()), (f"{sha256(song).hexdigest()}.flac", song))
             self.assertEqual(html.count(f'data-audio="./assets/{asset.name}"'), 2)
             self.assertNotIn("data:audio/flac", html)
+
+    def test_start_and_house_menu_styles_match_petz_reframed_menubar(self):
+        from tools.babyz.hosted_nursery import START_PAGE_STYLE
+        from tools.babyz.house_browser import HOUSE_STYLE
+        for sheet in (START_PAGE_STYLE, HOUSE_STYLE):
+            self.assertIn(":root { color-scheme:light }", sheet)
+            self.assertIn("background:ButtonFace; color:ButtonText; border:0;", sheet)
+            self.assertIn("border:1px solid ButtonShadow", sheet)
+            toolbar_rule = next(line for line in sheet.split("}") if "#house-toolbar {" in line or "[data-idle-bar]) {" in line)
+            self.assertNotIn("border-bottom", toolbar_rule)
+            self.assertNotIn("#d4d0c8", toolbar_rule)
+        self.assertIn("border:0; box-sizing:border-box", START_PAGE_STYLE)
+        self.assertNotIn("border:2px solid #808080", START_PAGE_STYLE)
+        self.assertIn("background:ButtonFace; border:2px solid ButtonShadow; border-top:0", HOUSE_STYLE)
+
+    def test_start_page_splits_the_house_into_a_lightweight_shell_and_compressed_payload(self):
+        from server.shared.babyz_house import HOUSE_MARKER, load_stock_house, referenced_assets
+        icon = b64encode(b"\x89PNG\r\n\x1a\nicon").decode()
+        picture = b64encode(b"\x89PNG\r\n\x1a\nroom").decode()
+        start_src = b64encode(b"export const start = true;\n").decode()
+        backup_src = b64encode(b"export const backup = true;\n").decode()
+        imports = json.dumps({"imports": {
+            "babyz-module/babyz/start-page.mjs": f"data:text/javascript;base64,{start_src}",
+            "babyz-module/babyz/backup.mjs": f"data:text/javascript;base64,{backup_src}",
+        }})
+        body = (f'<!doctype html><html lang="en"><meta charset="utf-8"><script type="importmap">{imports}</script>'
+                f'<title>Babyz Reframed</title><link rel="apple-touch-icon" href="data:image/png;base64,{icon}">'
+                '<style>.scene { display:block }</style>'
+                '<main id="babyz-house"><div id="house-controls" data-size="1024,768"></div>'
+                f'<form id="babyz-stock-form"></form><section class="house-room"><img style="left:5px" src="data:image/png;base64,{picture}"></section>'
+                '<script type="module">import "babyz-module/babyz/backup.mjs";</script></main>'
+                '<script>window.foley = true;</script>'
+                '<script type="module">window.roomInit = true;</script></html>')
+        with TemporaryDirectory() as temp:
+            output = Path(temp) / "house"
+            write_hosted_nursery(body, output, start_page=True)
+            index_bytes = (output / "index.html").read_bytes()
+            html = index_bytes.decode("utf-8")
+            self.assertIn('id="babyz-start"', html)
+            self.assertIn('data-babyz-stock-house="true"', html)
+            self.assertIn('data-room-size="1024,768"', html)
+            self.assertNotIn('class="house-room"', html)
+            self.assertNotIn('id="babyz-house"', html)
+            payload_rel = re.search(r'data-payload="(\./assets/[a-f0-9]{64}\.json)"', html)[1]
+            payload = json.loads((output / payload_rel).read_text(encoding="utf-8"))
+            self.assertEqual(payload["format"], "babyz-house-payload-v1")
+            self.assertEqual(len(payload["styles"]), 1)
+            self.assertIn('class="house-room"', payload["html"])
+            self.assertIn('data-nursery-style="0"', payload["html"])
+            self.assertEqual([item["type"] for item in payload["scripts"]], ["classic", "module", "module"])
+            disk_assets = {p.name for p in (output / "assets").iterdir()}
+            self.assertEqual(referenced_assets(index_bytes), disk_assets)
+            (output / HOUSE_MARKER).write_text(sha256(index_bytes).hexdigest(), encoding="ascii")
+            routes = load_stock_house(output)
+            self.assertIn("/babyz/assets/" + Path(payload_rel).name, routes)
+            manifest = json.loads((output / "http-compression/http-compression.json").read_text(encoding="utf-8"))
+            self.assertIn("assets/" + Path(payload_rel).name, [row["path"] for row in manifest["entries"]])
+
+            saved = Path(temp) / "saved"
+            write_hosted_nursery(body.replace('id="babyz-stock-form"', 'id="babyz-saved-baby"'), saved, start_page=True)
+            saved_bytes = (saved / "index.html").read_bytes()
+            (saved / HOUSE_MARKER).write_text(sha256(saved_bytes).hexdigest(), encoding="ascii")
+            with self.assertRaises(ValueError):
+                load_stock_house(saved)

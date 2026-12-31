@@ -519,6 +519,24 @@ class BabyzPageTests(unittest.TestCase):
         self.assertEqual(self.get('/babyz/', **{'Accept-Encoding': 'identity;q=0'})[0], 406)
         self.assertIn('Content-Security-Policy', br)
 
+    def test_a_replacement_index_keeps_the_house_loaded_at_startup(self):
+        (self.page / 'index.html').write_bytes(b'<p>Another house</p>')
+        status, headers, body = self.get('/babyz/', **{'Accept-Encoding': 'br, gzip'})
+        self.assertEqual((status, body, headers['ETag']), (200, self.html, self.routes['/babyz/'][2]))
+        self.assertNotIn('Content-Encoding', headers)
+        self.assertEqual((headers['Vary'], headers['Cache-Control']), ('Accept-Encoding', 'no-cache'))
+        self.assertEqual(self.get('/babyz/', **{'If-None-Match': headers['ETag']})[0], 304)
+        self.assertEqual(self.get('/babyz/', **{'Accept-Encoding': 'gzip, identity;q=0'})[0], 406)
+
+    def test_a_removed_house_still_serves_its_page_and_referenced_module(self):
+        (self.page / 'index.html').unlink()
+        (self.page / 'assets' / self.module).unlink()
+        for path, expected in (('/babyz/', self.html), ('/babyz/assets/' + self.module, self.module_raw)):
+            with self.subTest(path=path):
+                status, headers, body = self.get(path, **{'Accept-Encoding': 'gzip'})
+                self.assertEqual((status, body, headers['ETag']), (200, expected, self.routes[path][2]))
+                self.assertNotIn('Content-Encoding', headers)
+
     def test_a_module_gets_gzip_and_stays_immutable(self):
         status, headers, body = self.get('/babyz/assets/' + self.module, **{'Accept-Encoding': 'gzip, br'})
         self.assertEqual((status, gzip.decompress(body), headers['Content-Encoding']), (200, self.module_raw, 'gzip'))

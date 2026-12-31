@@ -1,0 +1,29 @@
+[Add Clothing] ; Blue Bow
+; kind: Diaper,Coveralls,Jumper,Onesie,Pants,Shirt,Socks,Hat,Hat2,NoseThing,NoseThing2,Glasses
+Hat
+; textures                           isremapable    width height (optional)
+\art\autobuild\cottonblue3.bmp             0
+end ; textures
+; petscale  ballscale  baseBallSize  numPetBalls numPetLines
+  90        103        85            -1          -1
+;bBall offset       color  outCol  fuzz  colGroup  outType  size  texture
+-63   0,-86,-70     118     50      1     0         1        42    0
+##
+0      50,20,3      118     55      0     0         -1       19    0
+0      -50,20,3     118    55      0     0         -1        19    0
+0      53,-30,13    118     55      0     0         -1       19    0
+0      -53,-30,13   118     55      0     0         -1       19    0
+0      31,-5,13     118     55      0     0         -1       38    0
+0      -31,-5,13    118     55      0     0         -1       38    0
+end ; add balls
+;start end  fuzz  col  lfCol  rtCol sThck eThick fulloutline
+1      0    0     -1   -1     -1   100    40    0
+2      0    0     -1   -1     -1   100    40    0
+3      0    0     -1   -1     -1    100    40    0
+4      0    0     -1   -1     -1    100    40    0
+5      1    0     -1   244    244    100   100    0
+6      2    0     -1   244    244   100   100    0
+5      3    0     -1   244    244   100   100    0
+6      4    0     -1   244    244   100   100    0
+end ; linez
+; our_ballindex  ballindex_to_use_color_of

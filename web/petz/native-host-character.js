@@ -24,7 +24,7 @@ import {createNativeRoomHostList,markNativeRoomHostKind,nativeRoomHostKind,nativ
 // Test hook (documented in petz/world/hosts.md, "Scene host characters"): when
 // world.acceptNativeHostCharacterRolls is true, the two CRT draws are still
 // made but each is accepted as if it were at least 85. Nothing else changes.
-// Cheat Options' Call (browser-cheat-hosts.js) sets world.nativeHostCharacterCall to {species: 'dog'|'cat'}
+// Call in Hosts Options (browser-cheat-hosts.js) sets world.nativeHostCharacterCall to {species: 'dog'|'cat'}
 // around the room's MakeHostCharacter: the draws are made as always, both are accepted and the called species
 // replaces the drawn one.
 // Most hosts at once above 1 (native-room-host-list.js): the more-than-two-pets rule counts the player's pets only

@@ -9,7 +9,7 @@ SCRIPT_COMMANDS = "tables/script commands.json"
 TEXTURE_REMAP = "tables/texture remap.json"
 
 
-def script_commands_json(data: bytes) -> bytes:
+def script_commands_json(data: bytes, program: str = "Petz 5.exe") -> bytes:
     """48-byte descriptors: argument count, argument type letters (10 bytes), command name (34 bytes)."""
     if len(data) % 48:
         raise ValueError("script command table is not whole 48-byte records")
@@ -21,7 +21,7 @@ def script_commands_json(data: bytes) -> bytes:
                "types": types.split(b"\0", 1)[0].decode("ascii")}
         rows.append(row)
     text = ",\n".join("    " + json.dumps(row) for row in rows)
-    result = ('{\n  "about": "Script (SCP) command descriptors of Petz 5.exe in opcode order from 0x40000000: name, '
+    result = (f'{{\n  "about": "Script (SCP) command descriptors of {program} in opcode order from 0x40000000: name, '
               'argument count, argument type letters.",\n  "commands": [\n' + text + "\n  ]\n}\n").encode("utf-8")
     if script_commands_bytes(result) != data:
         raise ValueError("script command table does not round-trip")

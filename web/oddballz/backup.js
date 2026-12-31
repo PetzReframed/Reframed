@@ -56,7 +56,7 @@ const PALETTES='colours',PALETTE_MEMBERS='Oddballz/Palettes/',PALETTE_PATHS='pal
 // The picture folders (Local Files > Skinz and Toyz), each with its members' folder and its paths' beginning.
 const PICTURES=Object.freeze({shelf:Object.freeze({members:'Oddballz/Skinz/',paths:'skinz\\'}),toys:Object.freeze({members:'Oddballz/Toyz/',paths:'toyz\\'})});
 const MEMBER=/^(?:backup\.json|Oddballz\/Game\/saved\.json|Oddballz\/Songs\/[^/\\\x00-\x1f]+|Oddballz\/Palettes\/[^/\\\x00-\x1f]+|Oddballz\/(?:Skinz|Toyz)\/[^/\\\x00-\x1f]+|Oddballz\/Photos\/[^/\\\x00-\x1f]+|Oddballz\/Settings\/storage\.json)$/;
-const OTHER_GAME='This is a Petz Reframed backup. Open File > Restore... in Petz Reframed.',NOT_OURS='This file is not an Oddballz backup.';
+const OTHER_GAME='This is a Petz Reframed backup. Open File > Restore... in Petz Reframed.',BABYZ_GAME='This is a Babyz Reframed backup. Open File > Restore in Babyz Reframed.',NOT_OURS='This file is not an Oddballz backup.';
 const songMember=name=>SONG_MEMBERS+name,photoMember=name=>PHOTO_MEMBERS+name;
 // A song's path in a backup: its name in the box's list without the leading backslash (songs\<name>).
 const songPath=name=>oddballzSongPath(name).slice(1),songOfPath=path=>typeof path==='string'?oddballzSongName('\\'+path):null;
@@ -243,7 +243,7 @@ export async function exportOddballzBackup({game,songs=null,photos=null,settings
 // Answers what was done, {songs, photos, rows, settings} (songs and photos as their stores answer: imported,
 // duplicates, kept), or null when it was stopped.
 export async function restoreOddballzBackup({file,game,songs=null,photos=null,settings=null,beforeRestore=async()=>true}){
- const {manifest:listed,members}=await openGameBackupArchive(file,MEMBER,mark=>mark===ODDBALLZ_BACKUP_FORMAT?null:mark===GAME_BACKUP_FORMATS.petz?OTHER_GAME:NOT_OURS);
+ const {manifest:listed,members}=await openGameBackupArchive(file,MEMBER,mark=>mark===ODDBALLZ_BACKUP_FORMAT?null:mark===GAME_BACKUP_FORMATS.petz?OTHER_GAME:mark===GAME_BACKUP_FORMATS.babyz?BABYZ_GAME:NOT_OURS);
  const manifest=listed??{},withGame=Object.hasOwn(manifest,'game'),withSettings=Object.hasOwn(manifest,'settings'),withPalettes=Object.hasOwn(manifest,'palettes'),withPictures=Object.hasOwn(manifest,'pictures');
  if(whole(manifest.version)&&manifest.version>ODDBALLZ_BACKUP_VERSION)throw Error('This backup was made by a newer Oddballz than this one. Update the game, then restore again.');
  if(!exactKeys(manifest,['format','version','songs','photos',...(withGame?['game']:[]),...(withSettings?['settings']:[]),...(withPalettes?['palettes']:[]),...(withPictures?['pictures']:[])])||manifest.version!==ODDBALLZ_BACKUP_VERSION)throw Error('This file is not a supported Oddballz backup.');

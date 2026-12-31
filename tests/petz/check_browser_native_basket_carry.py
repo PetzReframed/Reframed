@@ -14,7 +14,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.native_application_context import native,application_worker
-from tests.petz.check_browser_native_options import start,menu,unlock_supported_toys
+from tests.petz.check_browser_native_options import start,open_toy_case,unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA,BUTTON,SNAPSHOT,travel
 from tests.petz.check_browser_native_cleanup import CASE
 from tests.petz.check_browser_native_held_toy_position import STATE as VIEW
@@ -54,13 +54,13 @@ def run(browser,origin,runtime):
   def inside(ball,basket):
    l,t,r,b=ball['rect'];bl,bt,br,bb=basket['band']
    return ball['inHost']==basket['hostToken']and l>=bl+20 and r<=br-20 and t>=bt and t<=bb-20 and b<=bb+10
-  menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
+  panel=open_toy_case(page)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   unlock_supported_toys(panel)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
   current=native(page,AREA)
-  if current!='Family Room':travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,'Family Room');wait(25)
+  if current!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room');wait(25)
   acquire('Wicker Basket');assert one('Wicker Basket')['held'];move(650,500);wait(6);page.mouse.up();wait(30)
   basket=one('Wicker Basket');assert basket['inArea']and not basket['held'],basket
   acquire('Tennis Ball');l,t,r,b=one('Wicker Basket')['band'];move((l+r)//2,(t+b)//2);wait(6);page.mouse.up();wait(12)

@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Diamond Shorts.clo",
+  "origin": "installation",
+  "size": 132304,
+  "sha256": "8afda7113c04eccb0b2ed49a28442ecb63e7afb3d53e3dd951a881869ab099d8",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 45056,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 77824,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 81920,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 43888
+    },
+    "sha256": {
+      "pe/headers.bin": "d79943cae698f4292e69a2c024755afbcdba5e4cd58a53c48fdad0d14dc7da90",
+      "pe/.text.bin": "e0d61acefb7d29c63983ee80ead92911209cb8d27b0b5d9bc5199c15989c9248",
+      "pe/.rdata.bin": "631a5d97723cb5d654d95adb0a4be3a0782039879edb27cd7a096319494bacb1",
+      "pe/.data.bin": "d6317acc487112a93bbe70df8a8be6c2c5e90c1c1590b4f3186a66eb00ae2bdb",
+      "pe/.reloc.bin": "8372278bdc59223a106f1ba9e4028a0b0a8f2577e750b764d876299bab73a6ba",
+      "pe/debug.bin": "6f21a3959857e779829ba1901d2363f5de926c6b4291d2644b7ab4dd648761b3"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Amoeba Onesie/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Amoeba Onesie/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_SHORTSDIAMOND", "language": 1033, "codepage": 0, "rva": 33712, "size": 806, "sha256": "2be6c3289832555a3fc9add78783d1958d61dcd49654b70d46db6c53b9817438", "kind": "lnz", "file": "lnz/CLOT_SHORTSDIAMOND.clz"},
+    {"type": "FLH", "name": "CLOT_SHORTSDIAMOND", "language": 1033, "codepage": 0, "rva": 34520, "size": 412, "sha256": "1b11673a698044e6e40f944143802f74283f6b395b0cac5591d125e981d4b12a", "kind": "filmstrips", "file": "filmstrips/CLOT_SHORTSDIAMOND.flh", "note": {"label": "Diamond Shorts"}},
+    {"type": "FLH", "name": "CLOT_SHORTSDIAMOND_AWAY", "language": 1033, "codepage": 0, "rva": 34936, "size": 52, "sha256": "aab94c0b67584163f1ca1467cd3549388c19db15e0bb37d6d64af81c37575291", "kind": "filmstrips", "file": "filmstrips/CLOT_SHORTSDIAMOND_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_SHORTSDIAMOND", "language": 1033, "codepage": 0, "rva": 34992, "size": 35864, "sha256": "8c9515c06bf8b755bd7e5916a073658c5870eb0875e802e9243f518160730767", "kind": "filmstrips", "file": "filmstrips/CLOT_SHORTSDIAMOND.jxl", "note": {"frames": "filmstrips/CLOT_SHORTSDIAMOND.flh", "palette": "game", "label": "Diamond Shorts"}, "picture": {"sha256": "62f2778e8fe6d03be15a2c8f502a04c254768f80dec1d47db3e3546de58c9831", "size": 38850, "width": 76, "height": 497, "bits": 8, "head": "424dc29700000000000036040000280000004c000000f101000001000800000000008c93000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "FLM", "name": "CLOT_SHORTSDIAMOND_AWAY", "language": 1033, "codepage": 0, "rva": 70856, "size": 5460, "sha256": "7807a682273b7490a597840623fe644d9a82b78f5b2f1a97b297563a359c3f2c", "kind": "filmstrips", "file": "filmstrips/CLOT_SHORTSDIAMOND_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_SHORTSDIAMOND_AWAY.flh", "palette": "game"}, "picture": {"sha256": "cc7f24abd130f423e931bca083f7d9218ceba8a23dcaf547f97431e24b500d70", "size": 6538, "width": 60, "height": 91, "bits": 8, "head": "424d8a1900000000000036040000280000003c0000005b00000001000800000000005415000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SHORTSDIAMOND", "language": 1033, "codepage": 0, "rva": 76320, "size": 53, "sha256": "2dcbeb32301ab81c3de9e62bdda7c0d00a1e909c3cdaf8217b5f9ce6b09374e0", "kind": "text", "file": "text/BEVENT_CLOT_SHORTSDIAMOND.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SHORTSDIAMOND", "language": 1033, "codepage": 0, "rva": 76376, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_SHORTSDIAMOND.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 76448, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 76528, "size": 124, "sha256": "529d2647dad5713b1544f8d71168ffdecc0fa8e283efd0e207cb85913d7d76eb", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33632, "size": 76, "sha256": "8de9fe5fd3f6712b844c966a0b1ebcaae257aef0f643d2b30843de706b089f0d", "kind": "load info", "file": "load info.json"}
+  ]
+}

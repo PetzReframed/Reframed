@@ -1,3 +1,4 @@
+import {selectNativeBallStrip} from './native-ball-filmstrip.js';
 import {createNativeSnowball} from './native-snowball.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
@@ -39,11 +40,7 @@ export function createNativeAdoptionBallUpdate(world,updateScenePhase){
    const film=s.field3c24,strip=film instanceof Uint8Array?createNativeTextureBitmapStorage(film):film,stack=nativeStackStorage(strip.field114),velocity=speed(),end=stack.field90,cursor=stack.field98;
    if(end<=cursor){
     if(velocity>0&&!nil(s.field3b64)&&!nil(castNativeStartupArea(s.field3b64,world))){
-     // x87 C0 includes unordered comparisons. Preserve that branch behavior.
-     if(!(axis(0.5)>=direction()))select(speed()>5?'UsedB':'UsedA');
-     if(axis(0.5)>=direction()&&direction()>0)select(speed()>5?'UsedD':'UsedC');
-     if(!(direction()>0)&&!(axis(-0.5)>=direction()))select(speed()>5?'UsedF':'UsedE');
-     if(axis(-0.5)>=direction())select(speed()>5?'UsedH':'UsedG');
+     selectNativeBallStrip(axis,direction,speed,select);
      virtual(actor,s.field0,0x2a8,5,-1);
     }
    }else if((velocity===0||Number.isNaN(velocity))&&data.getUint8(0x3c68)===0){reset(film);}

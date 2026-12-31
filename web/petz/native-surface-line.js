@@ -10,6 +10,7 @@ import {nativeDrawRecordSpan,spanInt,spanByte,spanSetInt,spanPointer} from './na
 // Polygon corner fields: x at +0,+8,+10,+18 and y at +4,+c,+14,+1c.
 const CORNER_X=['field0','field8','field10','field18'],CORNER_Y=['field4','fieldc','field14','field1c'];
 const CX=[0,8,0x10,0x18],CY=[4,0xc,0x14,0x1c],FIELD={0:'field0',4:'field4',8:'field8',0xc:'fieldc'};
+const PTR_NONE=Object.freeze([]),PTR_10=Object.freeze([0x10]),PTR_SURFACE=Object.freeze([0,0x94]);
 const surfaceSpan=receiver=>nativeDrawRecordSpan(receiver,0xa0);
 // A line uses its destination and optionally one texture. A virtual may
 // replace the pen's texture mid-draw, so retain additional receivers on demand.
@@ -32,8 +33,8 @@ export function createNativeSurfaceLine(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n].call(world,...a);if(r?.then)fail(`synchronous ${n}`);return r;};
  const bytes=p=>{const m=nativeRuntimeMemoryFor(p);if(m)return m.bytes(p);if(p instanceof Uint8Array)return p;fail('explicit byte storage');};
  const data=p=>nativeRuntimeByteDataView(p)??nativeByteDataView(bytes(p));
- const record=(p,n,pointers=[])=>{const m=nativeRuntimeMemoryFor(p);if(!m)fail('shared receiver');const owner=m.owner(p),offset=m.bytes(p).byteOffset-m.bytes(owner).byteOffset;return nativePlainHeapRecord(m,owner,offset,n,pointers);};
- const surfaceRecord=receiver=>record(receiver,0xa0,[0,0x94]);
+ const record=(p,n,pointers=PTR_NONE)=>{const m=nativeRuntimeMemoryFor(p);if(!m)fail('shared receiver');const owner=m.owner(p),offset=m.bytes(p).byteOffset-m.bytes(owner).byteOffset;return nativePlainHeapRecord(m,owner,offset,n,pointers);};
+ const surfaceRecord=receiver=>record(receiver,0xa0,PTR_SURFACE);
  const nil=p=>p===null||p===0;
  let textureSurfaces;
  // s is the receiver's 0xa0 projection; its table and fields are read live.
@@ -159,7 +160,7 @@ export function createNativeSurfaceLine(world){
   const S=nativeDrawRecordSpan(surface,0x1c),P=nativeDrawRecordSpan(pen,0x3c),Q=nativeDrawRecordSpan(stack,0x94);
   if(S&&P&&Q)return drawSpans(surface,pen,memory,stack,views,checkedBase,S,P,Q);
   views??=createNativeHeapRecordViews(memory,stack,checkedBase);
-  const polygon=views.record(0x34,0x34),out=views.record(0x74,16),out2=views.record(0x84,16),s=record(surface,0x1c),p=record(pen,0x3c,[0x10]);
+  const polygon=views.record(0x34,0x34),out=views.record(0x74,16),out2=views.record(0x84,16),s=record(surface,0x1c),p=record(pen,0x3c,PTR_10);
   const finish=()=>memory.releaseStackStorage(stack);
   // One projection per receiver for this draw; plain projections are reused
   // while their layout is unchanged, and nothing here reshapes a receiver.

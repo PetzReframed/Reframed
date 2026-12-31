@@ -69,7 +69,7 @@ def child(a):
      if checked(s.page,0x40b)!=on:control(s.page,0x40b).click()
      control(s.page,0x4fa if night else 0x4fb).click();close_general(s.page);s.page.locator('[data-native-dialog-id="128"]').wait_for(state='detached')
     options(False,False);area=native(s.page,AREA)
-    travel(s.page,s.poll,s.tick,'global66aacc'if area=='Adoption Center'else'global66ab54',0x3c90 if area=='Adoption Center'else 0x3ca4,'Salon')
+    travel(s.page,s.poll,s.tick,'global66ab54', 0x3ca4,'Salon')
     row=native(s.page,CALL);e['baseline']=row;assert row['weather']['constructionMinute']==59,row
     scheduled=row['weather']['scheduledMinute'];assert 0<=scheduled<60
     wall=CLOCK+((scheduled-59)%60 or 60)*60000;e['clock']={'construction':CLOCK,'scheduledMinute':scheduled,'held':wall}

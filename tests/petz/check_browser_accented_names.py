@@ -19,6 +19,7 @@ from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
+from tests.petz.check_browser_native_adoption_menu import choose_adoption
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.native_manual_save import save_petz
 from tests.petz.check_browser_rehoming import start, pick_a_pet, hold, ticks, SLOT_PETS, CASE_SLOT, PROFILE
@@ -59,7 +60,7 @@ def open_naming(page, poll, tick):
     """Pick A Pet, a breed, Adopt Now; the naming dialog of the pet picked here (another pet's is cancelled)."""
     slot, menu = pick_a_pet(page, poll, tick)
     command = next(c for c, label, off in menu if not off and label and 'Looking' not in label)
-    page.locator(f'[data-native-popup="true"] [data-command-id="{command}"]').click()
+    choose_adoption(page, command)
     until = time.monotonic() + 60
     while not (native(page, SLOT_PETS, -1)[slot] or {}).get('out'):
         assert time.monotonic() < until, 'no adoption pet'

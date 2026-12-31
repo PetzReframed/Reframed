@@ -83,7 +83,7 @@ def run(browser,origin,runtime,out,source):
         poll("()=>entryModule.applicationSession.snapshot().phase==='playing'&&entryModule.applicationSession.snapshot().application.tick>=20")
         assert ('worker' if application_worker(page) else 'main')==runtime
         native(page,INSTALL)
-        travel(page,poll,tick,'global66aacc',0x3c90,'Beach')
+        travel(page,poll,tick,'global66ab54', 0x3ca4,'Beach')
         point=native(page,POINT,[800,100]);page.mouse.move(point['x'],point['y'])
         start=tick();deadline=time.monotonic()+360;initial=native(page,STATE);save('entered',state=initial,startTick=start)
         last=-1;delivered=None

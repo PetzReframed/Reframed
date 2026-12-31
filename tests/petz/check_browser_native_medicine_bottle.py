@@ -15,7 +15,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.native_application_context import native,application_worker
-from tests.petz.check_browser_native_options import start,menu,unlock_supported_toys
+from tests.petz.check_browser_native_options import start,open_toy_case,unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA,SNAPSHOT,travel
 from tests.petz.check_browser_native_garden import CASE_ROW,centre
 from tests.petz.prepare_native_medicine_bottle_candidate import served
@@ -68,12 +68,12 @@ def run(browser,origin,runtime):
      if toy('Blue Dog Food Bowl.toy')['medicated']:
       assert m['dosed']==1,m;result.setdefault('doses',[]).append({'groups':sorted(seen),'medicine':m,'bowl':toy('Blue Dog Food Bowl.toy')});drop(650,430);wait(20);return
    raise AssertionError({'dose':state(),'seen':sorted(seen)})
-  menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
+  panel=open_toy_case(page)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   unlock_supported_toys(panel)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
-  current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)
+  current=native(page,AREA);travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room');wait(25)
   assert state()['roster']==0
   acquire('Blue Dog Food Bowl.toy',420,430)
   acquire('Medicine Bottle.toy',650,430)
@@ -83,7 +83,7 @@ def run(browser,origin,runtime):
   page.screenshot(path=str(ROOT/f'local/medicine-bottle-{runtime}-use.png'))
   page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=600);wait(20)
   if native(page,AREA)!='Family Room':
-   current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)
+   current=native(page,AREA);travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room');wait(25)
   restored={name:toy(name)for name in before}
   for name,row in restored.items():assert row['id']==before[name]['id']and row['module']==before[name]['module']and not row['held'],row
   # Original Bowl construction initializes its transient medicine byte to zero;

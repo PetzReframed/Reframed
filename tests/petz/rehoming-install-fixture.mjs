@@ -2,11 +2,11 @@ import {authoredCurrentSave} from './native-authored-save-fixture.mjs';
 import {memoryIndexedDB} from './local-files-idb-model.mjs';
 import {localFileKey,openBrowserLocalFilesStore} from '../../web/petz/browser-local-files-store.js';
 
-export function visitor(breed='Calico'){
+export function visitor(breed='Calico',{pet,definitionPath}={}){
  const thumbnail=new Uint8Array(4+40+108*80*3),d=new DataView(thumbnail.buffer);
  d.setUint32(0,thumbnail.length-4,true);d.setUint32(4,40,true);
  d.setInt32(8,108,true);d.setInt32(12,80,true);d.setUint16(16,1,true);d.setUint16(18,24,true);
- return authoredCurrentSave(undefined,{breed,thumbnail});
+ return authoredCurrentSave(pet,{breed,thumbnail,definitionPath});
 }
 
 export function fixture(limits){

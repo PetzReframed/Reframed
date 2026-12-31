@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Purple Diaper.clo",
+  "origin": "installation",
+  "size": 161095,
+  "sha256": "1c131fdd43a2dcfa82d07e45ee301d19e8797b734ec7f6d4a65c0fb80d8edefd",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 73728,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 106496,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 110592,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 71384
+    },
+    "sha256": {
+      "pe/headers.bin": "53346dda5d27349781a13cd87d6356b7f2fad9dd7e3b12c04166792614c727ba",
+      "pe/.text.bin": "3ffc7a26f4760d5020c3fa27eb5273d3b5a552fe3367e3de2b07b2e444653d27",
+      "pe/.rdata.bin": "b8984d0a3ad9da666720c6a7c7dbf01297764f3a085c27e1d8b39d50b401e482",
+      "pe/.data.bin": "5cfc72959cd03a1ebfad49f39b1dbd3ff44c7a86ddd99c3bd6fcaa5a554bf5d5",
+      "pe/.reloc.bin": "6215b71f5555cf833b71e702d1845c9606d43fbc8c70668d0674b1d3eaa1a221",
+      "pe/debug.bin": "8746bfe9fae91d6ad167e7ed853fe3620238c471af013c2e98f313ae78fb68e8"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Blue Diaper/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Blue Diaper/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_DIAPERPURP", "language": 1033, "codepage": 0, "rva": 33696, "size": 640, "sha256": "ed6808e3a343054da51c87139445882fd783c60625b85155e2bc532ef6a72faf", "kind": "lnz", "file": "lnz/CLOT_DIAPERPURP.clz"},
+    {"type": "FLH", "name": "CLOT_DIAPERPURP", "language": 1033, "codepage": 0, "rva": 34336, "size": 1092, "sha256": "01dcd4f1efef82f4f1cb8da000b72b4886cd032a67ad2b633b5a364127ba8cf1", "kind": "filmstrips", "file": "filmstrips/CLOT_DIAPERPURP.flh", "note": {"label": "Purple Diaper"}},
+    {"type": "FLH", "name": "CLOT_DIAPERPURP_AWAY", "language": 1033, "codepage": 0, "rva": 35432, "size": 52, "sha256": "15fa1a7fc6c90e0e4c64e23e3f43a6c6c2b3d9d45b2e8d304f6942ec6d86918a", "kind": "filmstrips", "file": "filmstrips/CLOT_DIAPERPURP_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_DIAPERPURP", "language": 1033, "codepage": 0, "rva": 35488, "size": 66972, "sha256": "8ce6a9b7520a1a486a6cb94b69390d093035d0aa73b9f1b94b96d5935f8d3a20", "kind": "filmstrips", "file": "filmstrips/CLOT_DIAPERPURP.jxl", "note": {"frames": "filmstrips/CLOT_DIAPERPURP.flh", "palette": "game", "label": "Purple Diaper"}, "picture": {"sha256": "1db7dee30347c95e228029fa89a5260f419da14ef53bb18fedd04df91eceeba3", "size": 79030, "width": 64, "height": 1218, "bits": 8, "head": "424db634010000000000360400002800000040000000c204000001000800000000008030010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "FLM", "name": "CLOT_DIAPERPURP_AWAY", "language": 1033, "codepage": 0, "rva": 102464, "size": 1360, "sha256": "b7b46e90cf7df40336e0f54884068ca0bf2dd764b74d7d892fc3d350aed62d31", "kind": "filmstrips", "file": "filmstrips/CLOT_DIAPERPURP_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_DIAPERPURP_AWAY.flh", "palette": "game"}, "picture": {"sha256": "6ad9d15ca4d27179a667769fe180704591f6ebe8b9488331103ec8cb0b9e1700", "size": 2438, "width": 68, "height": 20, "bits": 8, "head": "424d86090000000000003604000028000000440000001400000001000800000000005005000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_DIAPERPURP", "language": 1033, "codepage": 0, "rva": 103824, "size": 52, "sha256": "fd5ce71b01abb5b425708bf6f009a729e926b49fa7808143edde18db63e22c4a", "kind": "text", "file": "text/BEVENT_CLOT_DIAPERPURP.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_DIAPERPURP", "language": 1033, "codepage": 0, "rva": 103880, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_DIAPERPURP.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 103952, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 104032, "size": 114, "sha256": "acba1ee97a2829e428dac05187d57b0c50080cc08b56995eb5fcfa6fab627a1c", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33616, "size": 76, "sha256": "97ab0613160d5b1bedff8e7211e17db5b29ea3adc36136a8f428a882dcbd5e98", "kind": "load info", "file": "load info.json"}
+  ]
+}

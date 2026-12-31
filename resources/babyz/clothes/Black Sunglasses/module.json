@@ -1,0 +1,71 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Black Sunglasses.clo",
+  "origin": "installation",
+  "size": 98810,
+  "sha256": "89a1e01560757d3a2139022a4a08c5f11d871ca660330858612d7b20cde07240",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 8192,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 40960,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 45056,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 7360
+    },
+    "sha256": {
+      "pe/headers.bin": "b28ae2550df1a5052f1f7bcd2c5cee554a5d643d0b82310bfc057bac2f2c63dd",
+      "pe/.text.bin": "9dccaa73c9cbbe673d942442dad1f91ab92543c6ef0c878721eade6c1d2123c7",
+      "pe/.rdata.bin": "270b3886ba8955df9681f10f0299ac01d73b45c6d44713192c2499f2939183c8",
+      "pe/.data.bin": "ff89bf519231c952f34ae510b0d0fb9c971018e44d7181842a2987037a028b95",
+      "pe/.reloc.bin": "a8c572d2bc463af8e3a42fd1ad77f2ac1f75ff4914605c860b1750f204da3e42",
+      "pe/debug.bin": "c5906f267a30b77cd087d9202ae845f848f7818fe2338cfd9e5a4b996e27444c"
+    }
+  },
+  "shared": {
+    "pe/.text.bin": "clothes/Angel Headband/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_GLASSESSUN_BLACK", "language": 1033, "codepage": 0, "rva": 33648, "size": 3334, "sha256": "f8633c66acc1f7e87e32ce8e232d9ba1e3f077333a1fa4df4f065e1ad06f3fb6", "kind": "lnz", "file": "lnz/CLOT_GLASSESSUN_BLACK.clz"},
+    {"type": "FLH", "name": "CLOT_GLASSESSUN_BLACK_AWAY", "language": 1033, "codepage": 0, "rva": 36984, "size": 132, "sha256": "6fc08164a0df9d6d36d552989e8040e63587b10d81997d11c470004c5ba44e03", "kind": "filmstrips", "file": "filmstrips/CLOT_GLASSESSUN_BLACK_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_GLASSESSUN_BLACK_AWAY", "language": 1033, "codepage": 0, "rva": 37120, "size": 2652, "sha256": "5fd73ab1d449e358b7960685c669385a69f3632d60c4518878ca0d451e7e7c6a", "kind": "filmstrips", "file": "filmstrips/CLOT_GLASSESSUN_BLACK_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_GLASSESSUN_BLACK_AWAY.flh", "palette": "game"}, "picture": {"sha256": "9a20b24bf95506f08b2dc7df4b74c5a5e16112fe3e62d783923b41b0234f3a03", "size": 3730, "width": 52, "height": 51, "bits": 8, "head": "424d920e0000000000003604000028000000340000003300000001000800000000005c0a000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_GLASSESSUN_BLACK", "language": 1033, "codepage": 0, "rva": 39776, "size": 55, "sha256": "adf2a407d814e86998eb26e5af7274568a130b56165936a93e898a903dd56673", "kind": "text", "file": "text/BEVENT_CLOT_GLASSESSUN_BLACK.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_GLASSESSUN_BLACK", "language": 1033, "codepage": 0, "rva": 39832, "size": 70, "sha256": "370c4543f6f815ff08f8d2581c0d9ade2a1c3a3a98dd73eb18935e01fc7d6a10", "kind": "text", "file": "text/SOUNDS_CLOT_GLASSESSUN_BLACK.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 39904, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 39984, "size": 138, "sha256": "df26052ea42d2f4c9a84a7d5d28a69999466bcec551da208a9ef657d4896afb4", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33568, "size": 76, "sha256": "cc2592900f151abb7cb4872b83a70003a3b98128808d1dd24de86d1d447d737f", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,4 +1,4 @@
-import { resolveNativeStack, nativeStackWords } from "./native-stack-storage.js";
+import { resolveNativeStack, nativeStackWords, readPlaybackWord } from "./native-stack-storage.js";
 
 // Native bodies through final RET (no alignment or jump tables):
 // 00481340: 93 bytes, 49bae8f68e32a617f336b3c6fa21b8c9584ab56bba8fb0e48b97a043d22aa7dd
@@ -61,7 +61,7 @@ export function createNativeScriptQueue(actor, world) {
   };
   const read = (words, index) => {
     integer(index, "word index", 0, words.length - 1);
-    return integer(words[index], "signed word");
+    return integer(readPlaybackWord(words, index), "signed word");
   };
   const storage = stack => array(record(stack, "stack record").words, "stack.words");
   const end = stack => integer(stack.field90, "stack.field90", 0, storage(stack).length);

@@ -17,6 +17,7 @@ import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
 import {createNativePetDestruction} from '../../web/petz/native-pet-destruction.js';
 import {isNativeBreedVtable} from '../../web/petz/native-breed-startup-values.js';
 import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
+import {nativeLoadInfoRows} from '../../web/petz/native-breed-load-info.js';
 import {createNativePetSaveOutput} from '../../web/petz/native-pet-save-output.js';
 import {createNativePetSaveWriting} from '../../web/petz/native-pet-save-writing.js';
 import {createNativePetSaveDeserialization} from '../../web/petz/native-pet-save-deserialization.js';
@@ -110,7 +111,7 @@ test('Grow up takes a cheat-born litter to independence through the game, with t
   await sameDay(context,born,resources,async(owners,messages)=>{
    const{world,heap,companionActor:mother}=owners;let saved=null;
    const s=await session(context,owners,resources,born.savedAt,async(intent,now)=>{assert.ok([motherFile,`\\Adopted Petz\\${MALE.name}.pet`].includes(intent.relativePath),'a dependent has no file of its own');if(intent.relativePath===motherFile)saved={bytes:intent.bytes.slice(),savedAt:now};});
-   let ticks=0;while(ticks<8&&(mother.execution.field4bd0!==-1||world.global66a810.field4.fieldc!==s.nursery.room)){await s.finish(s.update.updateTask());ticks++;}assert.ok(ticks<8);
+   let ticks=0;while(ticks<8&&mother.execution.field4bd0!==-1){await s.finish(s.update.updateTask());ticks++;}assert.ok(ticks<8);
    const children=s.pets().filter(a=>a.execution.field4b64.flag5bbb2);assert.equal(children.length,born.children.length);assert.ok(!notices(messages).includes(0x864));
    // Grow up on her first child takes the rest of the litter (her slots) with it.
    const litter=[0,1,2,3].map(i=>mother.execution.field4b64['field'+(0x5bc10+i*16).toString(16)]).filter(Boolean),before=children.map(c=>Uint8Array.from(heap.bytes(c.execution.field4b64)));
@@ -136,12 +137,12 @@ test('Grow up takes a cheat-born litter to independence through the game, with t
    const{world,heap,companionActor:mother}=owners,info=mother.execution.field4b64,files=new Map();
    const slots=grown.children.map((_,i)=>info['field'+(0x5bc10+i*16).toString(16)]);assert.deepEqual(slots.map(age),slots.map(()=>12),'same day: no registry age step');
    const s=await session(context,owners,resources,grown.savedAt,async(intent,now)=>{files.set(intent.relativePath,{bytes:intent.bytes.slice(),savedAt:now});});
-   let ticks=0;while(ticks<8&&s.live(mother)&&(mother.execution.field4bd0!==-1||world.global66a810.field4.fieldc!==s.nursery.room)){await s.finish(s.update.updateTask());ticks++;}assert.ok(ticks<8);
+   let ticks=0;while(ticks<8&&s.live(mother)&&mother.execution.field4bd0!==-1){await s.finish(s.update.updateTask());ticks++;}assert.ok(ticks<8);
    assert.ok(notices(messages).includes(0x864),'independence notice 0x864');
-   const tokens=new Set(slots.map(c=>heap.token(c))),children=s.pets().filter(a=>tokens.has(heap.token(a.execution.field4b64)));assert.equal(children.length,grown.children.length);
-   const out=[];for(const child of children){const ci=child.execution.field4b64;assert.equal(ci.flag5bbb2,0);out.push({record:record(world,ci),id:child.execution.field3694,guid:heap.bytes(ci.field5bbb4,0x1c,16).slice()});}
+   const tokens=new Set(slots.map(c=>heap.token(c))),children=s.pets().filter(a=>tokens.has(heap.token(a.execution.field4b64)));assert.equal(children.length,0);
+   const rows=nativeLoadInfoRows(world.global66aa00),idOf=c=>rows[Array.from({length:world.global66aa04},(_,i)=>i).find(i=>heap.token(heap.readPointer(world.global66aa10,i*16+12))===heap.token(c))].field0&65535;
+   const out=[];for(const ci of slots){assert.equal(ci.flag5bbb2,0);out.push({record:record(world,ci),id:idOf(ci),guid:heap.bytes(ci.field5bbb4,0x1c,16).slice()});}
    if(s.live(mother))assert.deepEqual(grown.children.map((_,i)=>info['field'+(0x5bc10+i*16).toString(16)]).filter(Boolean),[]);
-   for(const child of children)if(s.live(child))await s.finish(createNativePetDestruction(world).deletePetTask(child,1));
    for(const kid of out){const name='\\Adopted Petz\\'+kid.record.name+'.pet',file=files.get(name);assert.ok(file,'each independent kitten has its own file');assert.equal(inspectPetHeader(file.bytes).characterId,kid.id);assert.deepEqual(file.bytes.subarray(0x320,0x330),kid.guid);assert.deepEqual(readBack(world,heap,owners.filesystem,name,file.bytes),{...kid.record,children:0});}
    for(const a of s.pets())if(a!==owners.actor&&s.live(a))await s.finish(createNativePetDestruction(world).deletePetTask(a,1));await leave(owners,s);
    return{restorationUpdates:ticks,children:out,files:[...files.keys()]};
@@ -182,7 +183,7 @@ test('a litter an earlier Grow up left split no longer stops the game at its Gro
  await sameDay(context,born,resources,async owners=>{
   const{world,heap,companionActor:mother}=owners,info=mother.execution.field4b64;let saved=null;
   const s=await session(context,owners,resources,born.savedAt,async(intent,now)=>{if(intent.relativePath===motherFile)saved={bytes:intent.bytes.slice(),savedAt:now};});
-  let ticks=0;while(ticks<8&&(mother.execution.field4bd0!==-1||world.global66a810.field4.fieldc!==s.nursery.room)){await s.finish(s.update.updateTask());ticks++;}assert.ok(ticks<8);
+  let ticks=0;while(ticks<8&&mother.execution.field4bd0!==-1){await s.finish(s.update.updateTask());ticks++;}assert.ok(ticks<8);
   const slots=born.children.map((_,i)=>slot(info,i)),traits=createNativePetBiorhythmUpdate(world);younger=text(slots[0].field5bbb4.field8);
   slots.forEach((child,i)=>{const growth=nativePetzInfoTraits(child.field9b0.field0)[8];traits.traitVirtual(growth,growth.field0,0x10,ages[i]);});assert.deepEqual(slots.map(age),ages);
   for(const child of s.pets().filter(a=>a.execution.field4b64.flag5bbb2))if(s.live(child))await s.finish(createNativePetDestruction(world).deletePetTask(child,1));assert.ok(saved,'retiring a kitten saves its mother with the litter');
@@ -196,7 +197,7 @@ test('a litter an earlier Grow up left split no longer stops the game at its Gro
   const{world,heap,companionActor:mother}=owners,info=mother.execution.field4b64,files=new Map();
   assert.deepEqual(split.children.map((_,i)=>age(slot(info,i))),ages,'same day: no registry age step');
   const s=await session(context,owners,resources,split.savedAt,async(intent,now)=>{files.set(intent.relativePath,{bytes:intent.bytes.slice(),savedAt:now});});
-  let ticks=0;while(ticks<8&&s.live(mother)&&(mother.execution.field4bd0!==-1||world.global66a810.field4.fieldc!==s.nursery.room)){await s.finish(s.update.updateTask());ticks++;}assert.ok(ticks<8);
+  let ticks=0;while(ticks<8&&s.live(mother)&&mother.execution.field4bd0!==-1){await s.finish(s.update.updateTask());ticks++;}assert.ok(ticks<8);
   assert.ok(notices(messages).includes(0x864),'independence notice 0x864, for the kittens that grew up');
   const life=world.getPetLifecycleGlobals(),grown=[0x180,0x184,0x188].slice(0,split.children.length-1).map(o=>life['field'+o.toString(16)]);
   assert.equal(life.field17c,-1,'the first kitten stayed with her');assert.ok(grown.every(index=>index>=0),'the later kittens grew up');
@@ -219,7 +220,7 @@ test('a litter an earlier Grow up left split no longer stops the game at its Gro
   assert.equal(info.field5bb8c,1,'the recovered litter has the first slot and a count of one');const kitten=slot(info,0);
   assert.ok(kitten);assert.equal(text(kitten.field5bbb4.field8),younger);assert.equal(age(kitten),6);assert.equal(kitten.flag5bbb2,1);for(let i=1;i<4;i++)assert.equal(slot(info,i),null);
   const s=await session(context,owners,resources,remaining.savedAt,async(intent,now)=>{if(intent.relativePath===motherFile)saved={bytes:intent.bytes.slice(),savedAt:now};});
-  let ticks=0;while(ticks<8&&(mother.execution.field4bd0!==-1||world.global66a810.field4.fieldc!==s.nursery.room)){await s.finish(s.update.updateTask());ticks++;}assert.ok(ticks<8);
+  let ticks=0;while(ticks<8&&mother.execution.field4bd0!==-1){await s.finish(s.update.updateTask());ticks++;}assert.ok(ticks<8);
   assert.ok(!notices(messages).includes(0x864),'a kitten of 6 stays dependent');assert.ok(s.pets().some(a=>a.execution.field4b64.flag5bbb2),'and comes out with her');
   for(const child of s.pets().filter(a=>a.execution.field4b64.flag5bbb2))if(s.live(child))await s.finish(createNativePetDestruction(world).deletePetTask(child,1));assert.ok(saved);
   assert.deepEqual(readBack(world,heap,owners.filesystem,motherFile,saved.bytes).children,1);

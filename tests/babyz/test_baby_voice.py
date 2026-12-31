@@ -9,8 +9,9 @@ import unittest
 from server.petz.assets import PeFile
 from server.petz.scp import Action, Instruction, Script
 from tests.petz.fixtures.resource_pe import resource_pe
-from tools.babyz.entry_animation import VOCAL_ACTIONS, follow_up_groups, frame_events, metascripts, vocal_actions
-from tools.babyz.nursery_browser import held_audio
+from tools.babyz.entry_animation import (VOCAL_ACTIONS, add_child_voice, follow_up_groups, frame_events, metascripts,
+                                         vocal_actions)
+from tools.babyz.nursery_browser import held_audio, script_sounds, sound_bank
 
 
 def script(offset, *ops):
@@ -41,6 +42,28 @@ class BabyVoiceTests(unittest.TestCase):
         self.assertEqual(vocal_actions([("BABY", master)]), {})
         del child.actions[112]
         self.assertEqual(vocal_actions([("CU", child)]), {})
+
+    def test_another_child_only_adds_the_voices_asked_for_and_keeps_its_own_layer_frames(self):
+        master = SimpleNamespace(actions={23: Action(23, 1, 1, (), (0,)), 109: Action(109, 1, 1, (), (0,))},
+                                 scripts={0: script(0, ("frame", (5,)), ("soundPlay1", (119,)))})
+        child = SimpleNamespace(actions={23: Action(23, 1, 1, (), (0,)), 27: Action(27, 1, 1, (), (0,))},
+                                scripts={0: script(0, ("sequence2", (10, 11)), ("soundPlay1", (118,)),
+                                                   ("frame", (12,)))})
+        candidate = {"vocalActions": {"23": []}, "chairVocal": {"109": []}, "layerPoses": {"23": [(5, (5,))]}}
+        add_child_voice(candidate, [("BABY", master), ("SH", child)])
+        self.assertEqual(candidate["otherVoices"], {"SH-23": [(3, ((2, (118,)),))], "SH-109": [(1, ((1, (119,)),))]})
+        self.assertEqual(candidate["layerPoses"], {"23": [(5, (5,))], "SH-23": [(10, (10, 11, 12))],
+                                                    "SH-109": [(5, (5,))]})
+
+    def test_identical_layered_scripts_share_a_group_only_when_their_recording_matches(self):
+        child = SimpleNamespace(actions={23: Action(23, 1, 1, (), (0,))},
+                                scripts={0: script(0, ("frame", (5,)), ("soundPlay1", (119,)))})
+        sources = [("CR", child)]
+        candidate = {"vocalActions": vocal_actions(sources, (23,)), "layerPoses": {"23": [(5, (5,))]}}
+        add_child_voice(candidate, sources, {119})
+        self.assertNotIn("otherVoices", candidate)
+        add_child_voice(candidate, sources, {118})
+        self.assertEqual(candidate["otherVoices"], {"CR-23": [(1, ((1, (119,)),))]})
 
     def test_the_entry_s_follow_up_and_action_66_keep_their_vocal_commands(self):
         scripts = {0: script(0, ("playLayeredVocalAction3", (23, 1, 0))),
@@ -95,17 +118,46 @@ class BabyVoiceTests(unittest.TestCase):
             del master.actions[action]
         self.assertEqual(follow_up_groups([("BABY", master)], master, 73), ([], {}))
 
+    def test_child_syllables_prefer_the_named_recording_and_never_remap_room_sounds(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "voices.dll"
+            text = b"Sounds root path=.\r\nTALK_DEE_ANGR01.wav\r\nCU_PA_SAD09.wav\r\nTALK_GEE_SAD08.wav"
+            resources = {("TXT", table): text for table in ("CUSND", "SHSND", "CRSND", "SOUNDS_AREA_ROOM")}
+            expected = ["CU_DEE_ANGR01", "CU_PA_SAD07", "SH_GEE_SAD06"]
+            for i, clip in enumerate(expected):
+                resources["WAV", clip] = pcm_clip(bytes([i, i + 1]))
+            path.write_bytes(resource_pe(resources)[0])
+            module = PeFile(path)
+            names = {"group": [0, 1, 2]}
+            bank = sound_bank(module, module, module.resources[0].language, "CUSND", names,
+                              more_lists=[("SHSND", {"sh": [0, 1, 2]}), ("CRSND", {"cr": [0, 1, 2]}),
+                                          ("SOUNDS_AREA_ROOM", {"room": [0, 1, 2]})])
+            self.assertEqual(bank["group"], [0, 1, None])
+            self.assertEqual(bank["cr"], bank["group"])
+            self.assertEqual(bank["sh"], [None, None, 2])
+            self.assertEqual(bank["room"], [None, None, None])
+            self.assertEqual([b64decode(uri.split(",", 1)[1]) for uri in bank["clips"]],
+                             [resources["WAV", name] for name in expected])
+            original = pcm_clip(b"ab")
+            resources["WAV", "CU_PA_SAD09"] = original
+            path.write_bytes(resource_pe(resources)[0])
+            module = PeFile(path)
+            bank = sound_bank(module, module, module.resources[0].language, "CUSND", {"group": [1]})
+            self.assertEqual(b64decode(bank["clips"][0].split(",", 1)[1]), original)
+
     def test_the_scripts_sounds_come_from_every_sound_library(self):
         with TemporaryDirectory() as temp:
             root = Path(temp)
             (root / "Resource").mkdir()
             rows = ["Sounds root path=."] + ["unused.wav"] * 118 + ["cu/cu_delight01.wav", "both.wav", "missing.wav"]
             (root / "Resource/BabyzRez.dll").write_bytes(resource_pe({
-                ("TXT", "CUSND"): "\r\n".join(rows).encode()})[0])
+                ("TXT", "CUSND"): "\r\n".join(rows).encode(),
+                ("TXT", "SHSND"): "\r\n".join([*rows[:120], "sh/sh_delight00.wav"]).encode(),
+                ("TXT", "CRSND"): "\r\n".join(rows).encode()})[0])
             second, fourth, other = pcm_clip(bytes([1, 2])), pcm_clip(bytes([3, 4])), pcm_clip(bytes([5, 6]))
             (root / "Resource/Babyz2Snd.dll").write_bytes(resource_pe({("WAV", "BOTH"): second})[0])
             (root / "Resource/Babyz4Snd.dll").write_bytes(resource_pe({
-                ("WAV", "CU_DELIGHT01"): fourth, ("WAV", "BOTH"): other})[0])
+                ("WAV", "CU_DELIGHT01"): fourth, ("WAV", "BOTH"): other, ("WAV", "SH_DELIGHT00"): other})[0])
             room_path = root / "Resource/Nursery.env"
             room_path.write_bytes(resource_pe({("TXT", "SOUNDS_AREA_NURSERY"): b"Sounds root path=."})[0])
             room = PeFile(room_path)
@@ -114,6 +166,14 @@ class BabyVoiceTests(unittest.TestCase):
             clips = [b64decode(uri.split(",", 1)[1]) for uri in bank["clips"]]
             self.assertEqual((bank["118"], bank["119"], bank["120"]), ([0], [1], [None]))
             self.assertEqual(clips, [fourth, second])
+            # The two other children use their own lists, including a recording borrowed from CU.
+            view = '<g data-sound="118"></g><g data-sound="SH:119"></g><g data-sound="CR:118,119"></g>'
+            self.assertEqual(script_sounds(view), [(118,)])
+            voices = {child: script_sounds(view, child) for child in ("SH", "CR")}
+            bank = held_audio(root, room, room.resources[0].language, script_sounds=script_sounds(view),
+                              other_voices=voices)["script"]
+            self.assertEqual((bank["118"], bank["SH:119"], bank["CR:118,119"]), ([0], [1], [0, 2]))
+            self.assertEqual([b64decode(uri.split(",", 1)[1]) for uri in bank["clips"]], [fourth, other, second])
 
 
 if __name__ == "__main__":

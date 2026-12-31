@@ -13,6 +13,7 @@ A file whose raw SHA-256 an earlier output (this --out, or --cache DIR) already 
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import gzip
 import hashlib
 import io
@@ -227,7 +228,9 @@ def brotli_representations(root, out, names, source, cache):
             command = [node, str(BROTLI_SCRIPT), '--root', str(root), '--out', str(out), '--list', listing.name]
             if cache is not None:
                 command += ['--cache', str(cache)]
-            if subprocess.run(command, check=False).returncode:
+            env = dict(os.environ)
+            env.setdefault('UV_THREADPOOL_SIZE', str(max(4, min(8, os.cpu_count() or 4))))
+            if subprocess.run(command, check=False, env=env).returncode:
                 raise ValueError('Brotli compression failed')
         finally:
             os.unlink(listing.name)
@@ -252,6 +255,12 @@ def prepare(root, out, kind, brotli=None, cache=None):
         manifest_hash = file_digest(manifest)
         inventory = oddballz_file_records(root)
         inventory['manifest.json'] = (manifest.stat().st_size, manifest_hash)
+    elif kind == 'babyz-bundle':
+        from server.petz.runtime_assets import babyz_bundle_file_records
+        manifest = checked_path(root, 'manifest.json')
+        manifest_hash = file_digest(manifest)
+        inventory = babyz_bundle_file_records(root)
+        inventory['manifest.json'] = (manifest.stat().st_size, manifest_hash)
     elif kind == 'engine':
         inventory = engine_inventory(root)
         manifest_hash = None
@@ -267,10 +276,11 @@ def prepare(root, out, kind, brotli=None, cache=None):
     elif kind == 'babyz':
         inventory, manifest_hash = babyz_inventory(root), None
     else:
-        raise ValueError('Compression kind must be engine, bundle, oddballz, help, voice, ant-model or babyz')
+        raise ValueError('Compression kind must be engine, bundle, oddballz, babyz-bundle, help, voice, ant-model or babyz')
     out.mkdir(parents=True, exist_ok=True)
     caches = [(directory, earlier(directory)) for directory in ([out] if cache is None else [out, Path(cache).resolve()])]
     entries, observed, representations = [], {}, {}
+    ordered_paths, unique_raw = [], {}
     for relative, expected in sorted(inventory.items()):
         path = checked_path(root, relative)
         raw = path.read_bytes()
@@ -278,17 +288,33 @@ def prepare(root, out, kind, brotli=None, cache=None):
         if expected is not None and identity != expected:
             raise ValueError(f'Resource size or checksum mismatch: {relative}')
         observed[relative] = identity
-        if identity not in representations:
-            encoded = earlier_gzip(caches, identity, raw) or gzip_bytes(raw)
-            representation = None
-            if len(encoded) < len(raw):
-                checksum = digest(encoded)
-                filename = checksum + '.gz'
-                atomic_write(out, filename, encoded)
-                representation = {'gzip': filename, 'gzipSize': len(encoded), 'gzipSha256': checksum}
-            representations[identity] = representation
+        ordered_paths.append((relative, identity))
+        unique_raw.setdefault(identity, raw)
+
+    def encode_one(identity):
+        raw = unique_raw[identity]
+        return identity, (earlier_gzip(caches, identity, raw) or gzip_bytes(raw))
+
+    if len(unique_raw) <= 1:
+        encoded_map = dict(map(encode_one, unique_raw))
+    else:
+        schedule = sorted(unique_raw, key=lambda item: -item[0])
+        workers = min(4, len(schedule), os.cpu_count() or 1)
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            encoded_map = dict(pool.map(encode_one, schedule))
+
+    for identity, raw in unique_raw.items():
+        encoded = encoded_map[identity]
+        representation = None
+        if len(encoded) < len(raw):
+            checksum = digest(encoded)
+            filename = checksum + '.gz'
+            atomic_write(out, filename, encoded)
+            representation = {'gzip': filename, 'gzipSize': len(encoded), 'gzipSha256': checksum}
+        representations[identity] = representation
+    for relative, identity in ordered_paths:
         if representations[identity] is not None:
-            entries.append({'path': relative, 'rawSize': len(raw), 'rawSha256': identity[1],
+            entries.append({'path': relative, 'rawSize': identity[0], 'rawSha256': identity[1],
                             **representations[identity]})
     if brotli is not None and entries:
         directory, made = brotli_representations(root, out, [entry['path'] for entry in entries], brotli, cache)
@@ -336,7 +362,7 @@ def prepare(root, out, kind, brotli=None, cache=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--kind', choices=('engine', 'bundle', 'oddballz', 'help', 'voice', 'ant-model', 'babyz'), required=True)
+    parser.add_argument('--kind', choices=('engine', 'bundle', 'oddballz', 'babyz-bundle', 'help', 'voice', 'ant-model', 'babyz'), required=True)
     parser.add_argument('--root', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--brotli', default='auto', help='node, none, a directory prepared by tools/shared/http_brotli.mjs, or auto (Node when installed)')

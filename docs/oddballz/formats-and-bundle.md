@@ -72,7 +72,7 @@ The four sets: `ODD` (67 balls, 340 animations, 11,158 frames; base and retail l
 and three BDTs of its own, `ODD10`, `ODD339` and `ODD340`; the other 338 of its animations have the shared set's
 frame offsets ([downloadable eggs](scope-and-assets.md#compared-with-the-disks-eggs)). `server/oddballz/ballz.py` reads every frame of all 353
 BDT resources, each by its own module's header or else the shared set's, with the frames tiling each resource
-exactly.
+exactly. In the browser, [`web/oddballz/ballz.js`](../../web/oddballz/ballz.js) decodes binary version 11 `BHD` directories and `BDT` frame groups through [`web/shared/ballz-animations.js`](../../web/shared/ballz-animations.js).
 
 ### SCP, 16-bit
 
@@ -125,8 +125,7 @@ Node.js for the sounds (below), and nothing else: no encoder is installed.
   `sound`, the size and SHA-256 of the WAV file the package rebuilds; `file`, `size` and `sha256` are the package's,
   `resource` and `source` are as before. The folder then holds no copy of that WAV file. A sound whose package is
   not smaller travels as its file, with no `sound`. The tree keeps its `.wav` files unchanged.
-- **The rest of a creature's voice travels as one item an egg** (not built or run when
-  written). Before that the bundle named only 14 to 27 of an egg's sounds (the egg's voice in the tray, the hatch, the
+- **The rest of a creature's voice travels as one item an egg.** Before that the bundle named only 14 to 27 of an egg's sounds (the egg's voice in the tray, the hatch, the
   meal, the roar, the songs), and the page played no other: of 17,130 sounds the thirteen creatures asked for in a
   natural-play run, the tree held the file for 16,227 and the bundle named it for 4,851. Now, with
   `--include-food`:
@@ -137,8 +136,8 @@ Node.js for the sounds (below), and nothing else: no encoder is installed.
     the program finds it, whatever folder the row gives. 39 (Snowbo) to 111 (Skorch) sounds an egg, 1,191 in all,
     22,357,378 bytes of WAV (per egg: Modvark 95, 1,887,593; Zott 96, 2,878,663; 102 69, 875,755; Dynaroo 107,
     2,352,283; Grinnz 102, 1,131,088; Honker 103, 1,631,653; Jester 90, 1,557,450; Lips 109, 2,239,098; Norvil 102,
-    1,307,367; Skorch 111, 2,101,805; Quadrapus 94, 2,013,400; Snowbo 39, 1,060,734; Walret 74, 1,320,489; read from
-    the tree's records by `local/oddballz/voices/voice_counts.py`, not from a build).
+    1,307,367; Skorch 111, 2,101,805; Quadrapus 94, 2,013,400; Snowbo 39, 1,060,734; Walret 74, 1,320,489; counted from
+    the tree's records).
   - `cat-waves/common`: the shared libraries' sounds that some egg's list names and no `sounds/<STEM>` item holds
     (41 sounds, 636,379 bytes of WAV: the animal and transformation sounds, `DOING`, `SNIFF1`, the four Pop Box
     tunes' library copies, and `CHICKEN2` and `PIG1` of the retail resource library). It is made from every egg's
@@ -171,20 +170,19 @@ Node.js for the sounds (below), and nothing else: no encoder is installed.
   `WA.scp` (`creature/scripts`) as they are, each row with `resource`, the size and SHA-256 the tree records for the
   true bytes, which the page checks; every animation of the header's set, `ODD0.bdt` to `ODD339.bdt` one after another
   in the header's order, each from the library that holds it (102 from the base library, 238 from the retail one),
-  as one item (`creature/animations`, 4,845,140 bytes) whose row's `parts` are the tree's records of each, which the page
-  checks one by one; its texture `textures/HAIR10.bmp` as a picture (the loose file `art/textures/HAIR10.BMP`, the same
+  as one item (`creature/animations`, 4,845,140 bytes raw) whose row's `parts` are the tree's records of each, which the page
+  checks one by one. Where `PZAN` version 2 delta-plane packages ([converted formats](../formats/converted-formats.md#the-three-packages)) are smaller under quality-5 brotli, `creature/animations` travels as a `PZJF` version 2 byte-file form (`row.animations` recording the rebuilt concatenation's `size` and `sha256`, while `row.file`, `row.size` and `row.sha256` describe the transmitted form), and [`web/oddballz/bundle.js`](../../web/oddballz/bundle.js) rebuilds it through [`web/shared/browser-packet-form.js`](../../web/shared/browser-packet-form.js) while keeping backward compatibility with plain unpacked manifests. Its texture `textures/HAIR10.bmp` travels as a picture (the loose file `art/textures/HAIR10.BMP`, the same
   bytes as the base library's `HAIR10` bitmap).
 - Before adding the re-release backgrounds this bundle had 61 items, 5,934,477 bytes: the palette, `filmstrips/PLAY` and `filmstrips/SHLF`, the thirteen eggs'
   filmstrips (`eggs/<code>`, the disk's seven and the six downloads), 24 backgrounds, the creature's six files. A
   second run rewrites nothing; a file that no longer belongs is removed.
 
-**Writing the sounds.** `bundle.py` (`sound_packages`) hands every different RIFF/WAVE item to Node once, as the
-ranges of one temporary byte file, through the Petz 5 bundle's bridge `tools/petz/bundle_formats.mjs` (the same file,
-unchanged): it packs with the browser's own module, unpacks each package again and compares it with the file's bytes,
-and answers a package only where its brotli form (quality 5) is smaller than the WAV file's brotli form at the same
-quality, since an item is served with HTTP compression. Node is started only when an item is a RIFF/WAVE file, so
-a tree of stand-in sounds (the synthetic tests) needs none; with such a file and no Node the command stops. The
-choice depends on Node's brotli (26 in the workflows); whether another release ever chooses differently was not
+**Writing the sounds and animations.** [`tools/oddballz/assets/bundle.py`](../../tools/oddballz/assets/bundle.py) (`format_packages`) hands every distinct RIFF/WAVE item and version 11 BDT clip (with the BHD ball counts) to Node once, as the
+ranges of one temporary byte file, through the Petz 5 bundle's bridge [`tools/petz/bundle_formats.mjs`](../../tools/petz/bundle_formats.mjs): it packs with the browser's own modules, unpacks each package again and compares it with the file's bytes,
+and answers a package only where its brotli form (quality 5) is smaller than the raw bytes' brotli form at the same
+quality, since an item is served with HTTP compression. Node is started only when an item is a RIFF/WAVE file or a version 11 BDT, so
+a tree of stand-in bytes (the synthetic tests) needs none. With such a file and no Node the command stops. The
+choice depends on Node's brotli (26 in the workflows), and whether another release ever chooses differently was not
 tested. Nothing has to reproduce a served manifest any more (the egg packs that did are gone).
 
 ### The packets of a start
@@ -199,8 +197,7 @@ is still read at the start.
 - **The cut** (`bundle.py` `_pack`): one packet for each egg (`eggs/<CODE>`: its tray filmstrip, models, scripts,
   textures, transformations, tables and the sounds read at the start) and one for the shared start set (`start`:
   palette, Shelf and toy filmstrips, shared textures and transformations, toy and Shelf sounds, Pop Box songs, food,
-  Lollipop, Snow, tips). Counted from a local manifest with
-  `local/oddballz/loading/count_packets.py`: 14 packets hold 714 items; an egg's packet 28 to 45 items and 366 to
+  Lollipop, Snow, tips). Counted from the bundle manifest: 14 packets hold 714 items; an egg's packet 28 to 45 items and 366 to
   567 KB as its items travelled before, the shared one 218 items and 1.57 MB.
 - **Left whole, one file each as before:** the three originals the image check asks for by their own SHA-256
   (`creature/header`, `food/scripts`, `brain/defaults`; `deploy/check_oddballz_image.py`); `creature/animations` (one
@@ -212,8 +209,8 @@ is still read at the start.
   `creature/header`, `cursors`, `egg-info/strings/582`, `food/scripts`, the chosen background): 22, against about
   656. Counted from the manifest and the code, not from a browser's request log.
 - **A packet** is a byte file: its items one after another, each as the page reads it (the bitmap, the WAV file,
-  the padded resource). An item that travelled as a picture or sound package is a place of the form holding that
-  same package (kind 0 or 2); any other item lies there as it is; items of equal bytes share one place. A packet
+  the BDT clip, the padded resource). An item or BDT span that travelled as a picture, sound or animation package is a place of the form holding that
+  same package (kind 0, 2 or 3, including `LOLP`, `SNOW`, `GRUB` parts in `food/animations` and Jester's override BDTs). Any other item lies there as it is, and items of equal bytes share one place. A packet
   with no package is the byte file itself. It is `<SHA-256>.bin` like an item, so the servers' route, the runtime
   export and the `oddballz` compression sidecars treat it as any other file (`server/petz/runtime_assets.py`
   `oddballz_manifest_records` lists the packets and accepts a packed row).
@@ -240,13 +237,10 @@ is still read at the start.
   hosted browser check (`check_browser_oddballz_playpen.py`) now builds its bundle with packets; where it asked
   for an item's own file it asks for the file the item travels in, and it cuts an egg's Brain tables out of the
   served packet and compares them with the originals.
-- **Verification limits.** Written without running anything: no test, bundle build, browser or image.
-  The request count and sizes are computed from a manifest written before the change. The wire size of the packets
-  after brotli, the start's wall time and memory in a browser, and the hosted browser check's changed parts are
-  unmeasured and unrun. Unlike Petz 5's export, the tool does not rebuild each packet in Node before the manifest
-  names it (it never holds the bitmaps' bytes, so it has no whole-file SHA-256); the per-item checks in the browser
-  and the built-bundle test stand in for that. Whether Petz 5's animation package fits Oddballz's BDT, which would
-  let `creature/animations` join a packet smaller, is still not examined.
+- **Verification limits.** The wire size of the packets
+  after brotli and the start's wall time and memory in a browser are unmeasured. Unlike Petz 5's export, the tool does not rebuild each packet in Node before the manifest
+  names it (it never holds the bitmaps' bytes, so it has no whole-file SHA-256). The per-item checks in the browser
+  and the built-bundle test stand in for that.
 
 **Serving.** With the chooser on, both servers answer `/api/oddballz/bundle/manifest.json` and
 `/api/oddballz/bundle/<64 hex digits>.bin` from the bundle folder (beside the Petz 5 asset directory:
@@ -267,7 +261,7 @@ is read as its file, which keeps older bundles working. The single sound items a
 once, while the playpen loads (`loadOddballzShelfWaves`), so a shelf cue, an egg's voice in the tray and a hatch
 play from bytes already rebuilt.
 
-**A creature's voice comes when its egg is taken out** (not run yet). The start reads no
+**A creature's voice comes when its egg is taken out.** The start reads no
 voice item. When an egg leaves the tray (`egg.js`, where the egg sprite takes the slot's egg) and again when its
 creature is loaded (`world.js` `loadCreature`, which also covers a creature that is out when the page opens), the
 playpen calls `shelfSound.loadEggVoice(code)` and goes on without waiting. That reads, in the background, the egg's

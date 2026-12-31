@@ -8,7 +8,7 @@
     "build:wasm": "asc wasm/native-wasm-kernels.ts -O3 --noAssert --runtime stub --initialMemory 32 --enable simd -o web/petz/native-wasm-kernels.wasm && asc wasm/native-wasm-kernels.ts -O3 --noAssert --runtime stub --initialMemory 32 -o web/petz/native-wasm-kernels-scalar.wasm"
   },
   "devDependencies": {
-    "acorn": "8.19.1",
+    "acorn": "8.19.2",
     "assemblyscript": "^0.28.21",
     "esbuild": "0.28.2",
     "fflate": "0.8.4",

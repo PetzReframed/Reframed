@@ -1,0 +1,109 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Block.toy",
+  "origin": "installation",
+  "size": 1155371,
+  "sha256": "08562d3b5236cdf70822e8e574899b5e10a4a6df6ad5eda7b2389fc60e341efc",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 28672,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 32768,
+        "size": 24576,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 57344,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 61440,
+        "size": 1019904,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 1081344,
+        "size": 8192,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 1089536,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 61440,
+      "size": 1018272
+    },
+    "sha256": {
+      "pe/headers.bin": "f7a56eed7b258015f97884dc9339f5227584052add4e343514fe34a2ab586be8",
+      "pe/.text.bin": "10bc82f52d94f8d169635b2637b44ef502dd2cc9f1cc030f778efc3f38290128",
+      "pe/.rdata.bin": "5fb6c4020ce50346a697d98078237070bd1a46408702f9021a9a59249bacef54",
+      "pe/.data.bin": "9b5495e4929b9d8d740504e33ab6805674a7cdbd854db7b577b9ea517ba13fb9",
+      "pe/.reloc.bin": "46238816e39d61221852bbac1694966e0b83d0525c9541c1cb16a1a52c607ea8",
+      "pe/debug.bin": "edafca3ca0c9e0ef242e11e60805299bac7ea3233f51029c1a803ff09e7e2dae"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "BLOCK_1", "language": 1033, "codepage": 0, "rva": 64720, "size": 5652, "sha256": "e224f94b968db1056fbc2fee47c3d5fd88d926b6b8c911a93069facd1c565313", "kind": "filmstrips", "file": "filmstrips/BLOCK_1.flh"},
+    {"type": "FLH", "name": "BLOCK_2", "language": 1033, "codepage": 0, "rva": 70376, "size": 2452, "sha256": "0e2b5a272031c64fefc82b6e5926b1cf68ecff25d0a7f116165455fdf4eb2f91", "kind": "filmstrips", "file": "filmstrips/BLOCK_2.flh"},
+    {"type": "FLH", "name": "BLOCK_3", "language": 1033, "codepage": 0, "rva": 72832, "size": 2452, "sha256": "c6a53f955845044e5bfbaf3b860b85d11c7496d58204c5455dacebc2a52586d9", "kind": "filmstrips", "file": "filmstrips/BLOCK_3.flh"},
+    {"type": "FLH", "name": "BLOCK_4", "language": 1033, "codepage": 0, "rva": 75288, "size": 2452, "sha256": "e69bc6261cd66e090e18fa9f99eec7a7fcc7131b8f52107897d5f0e72a466b1a", "kind": "filmstrips", "file": "filmstrips/BLOCK_4.flh"},
+    {"type": "FLH", "name": "BLOCK_5", "language": 1033, "codepage": 0, "rva": 77744, "size": 2452, "sha256": "2b73cfb31f9faa97788c427ee263eb7190f2bdf6fe57cde662051f1490d0d220", "kind": "filmstrips", "file": "filmstrips/BLOCK_5.flh"},
+    {"type": "FLH", "name": "BLOCK_6", "language": 1033, "codepage": 0, "rva": 80200, "size": 2452, "sha256": "1539f709bbad2d2aac06f6993e2150b29f0aa2bac4b518948f18fd7253a147a5", "kind": "filmstrips", "file": "filmstrips/BLOCK_6.flh"},
+    {"type": "FLH", "name": "BLOCK_A", "language": 1033, "codepage": 0, "rva": 82656, "size": 2452, "sha256": "7790862c96723697f1650d8ea9f5da90f82d5f67400a6fdf713e85b98fe44038", "kind": "filmstrips", "file": "filmstrips/BLOCK_A.flh"},
+    {"type": "FLH", "name": "BLOCK_B", "language": 1033, "codepage": 0, "rva": 85112, "size": 2452, "sha256": "8d8bd9f399857cb3e7834ea78badfea6d32e632c5a12f85857fc38f55435c520", "kind": "filmstrips", "file": "filmstrips/BLOCK_B.flh"},
+    {"type": "FLH", "name": "BLOCK_C", "language": 1033, "codepage": 0, "rva": 87568, "size": 2452, "sha256": "a065bf08c2939b7c0ea692066a449a5701fbf08aad5c0ffc427a9a2ccec1a80f", "kind": "filmstrips", "file": "filmstrips/BLOCK_C.flh"},
+    {"type": "FLH", "name": "BLOCK_D", "language": 1033, "codepage": 0, "rva": 90024, "size": 2452, "sha256": "ea80fdf625e9e55a2bbbe9a0fb1c2403fd18a074253f441d6e5740a965d94709", "kind": "filmstrips", "file": "filmstrips/BLOCK_D.flh"},
+    {"type": "FLH", "name": "BLOCK_E", "language": 1033, "codepage": 0, "rva": 92480, "size": 2452, "sha256": "3f2fdbff7dc0663c6c4c8d22309c8f0e350371fb4e9681a00a31ef2604e4a973", "kind": "filmstrips", "file": "filmstrips/BLOCK_E.flh"},
+    {"type": "FLH", "name": "BLOCK_F", "language": 1033, "codepage": 0, "rva": 94936, "size": 2452, "sha256": "5fc4f30dab9688a86b04dd5e9737a8c88220ac7b98a983bc9178e847ac8ac623", "kind": "filmstrips", "file": "filmstrips/BLOCK_F.flh"},
+    {"type": "FLM", "name": "BLOCK_1", "language": 1033, "codepage": 0, "rva": 97392, "size": 98920, "sha256": "d3ffa2a36fe5d3e3f21a2ad8509e511622bc81e94b23448750cb1f0b621267d6", "kind": "filmstrips", "file": "filmstrips/BLOCK_1.jxl", "note": {"frames": "filmstrips/BLOCK_1.flh", "palette": "game"}, "picture": {"sha256": "d2084eacfc20658b69bbecb03adae905832892e2cc9189f42529e7cbd1eef93e", "size": 112718, "width": 40, "height": 2791, "bits": 8, "head": "424d4eb8010000000000360400002800000028000000e70a0000010008000000000018b4010000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "BLOCK_2", "language": 1033, "codepage": 0, "rva": 196312, "size": 76476, "sha256": "a6bdba711349d74a993050a6654dc12f631a3dbbcfb11c243c2af0df41f398a8", "kind": "filmstrips", "file": "filmstrips/BLOCK_2.jxl", "note": {"frames": "filmstrips/BLOCK_2.flh", "palette": "game"}, "picture": {"sha256": "a61257a198cee718929f8613c01cb3439144687891983c4c5983f25f7fd5f230", "size": 86118, "width": 40, "height": 2126, "bits": 8, "head": "424d66500100000000003604000028000000280000004e0800000100080000000000304c010000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "BLOCK_3", "language": 1033, "codepage": 0, "rva": 272792, "size": 76504, "sha256": "f90ce59a9827eb598aa78b23f32d5190e35cf4fbc0fa32c9a352a2e9b2abd3b1", "kind": "filmstrips", "file": "filmstrips/BLOCK_3.jxl", "note": {"frames": "filmstrips/BLOCK_3.flh", "palette": "game"}, "picture": {"sha256": "25d58d1455f15e03ede13662294f5617c24af678bdfd81debb98eea8a0e00824", "size": 86118, "width": 40, "height": 2126, "bits": 8, "head": "424d66500100000000003604000028000000280000004e0800000100080000000000304c010000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "BLOCK_4", "language": 1033, "codepage": 0, "rva": 349296, "size": 76568, "sha256": "b043dcdfde40785716b22ff876fda9e3fdc40787ae28b2ca40b2bea88a6de4c1", "kind": "filmstrips", "file": "filmstrips/BLOCK_4.jxl", "note": {"frames": "filmstrips/BLOCK_4.flh", "palette": "game"}, "picture": {"sha256": "73f9d00d0b5b2601e5dac1955f5a3da3f3fbdf8cafb96cf9bc230c72682ed17e", "size": 86198, "width": 40, "height": 2128, "bits": 8, "head": "424db650010000000000360400002800000028000000500800000100080000000000804c010000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "BLOCK_5", "language": 1033, "codepage": 0, "rva": 425864, "size": 76476, "sha256": "b395e94d5458220f2468f48f1182c33ca3cb155340a0abbb34b556ca5189c300", "kind": "filmstrips", "file": "filmstrips/BLOCK_5.jxl", "note": {"frames": "filmstrips/BLOCK_5.flh", "palette": "game"}, "picture": {"sha256": "4ffd9d080f5985d096c0f3b99ad6641f0a738eaaf2011675ca0dc8b680743265", "size": 86118, "width": 40, "height": 2126, "bits": 8, "head": "424d66500100000000003604000028000000280000004e0800000100080000000000304c010000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "BLOCK_6", "language": 1033, "codepage": 0, "rva": 502344, "size": 76556, "sha256": "41d8316ce614cf7ce0e775320af58c77bcbdf84ad7b5e33da732844871397482", "kind": "filmstrips", "file": "filmstrips/BLOCK_6.jxl", "note": {"frames": "filmstrips/BLOCK_6.flh", "palette": "game"}, "picture": {"sha256": "eae1460d2960ead005fcbbb901c4d20807755af27597e57c5a9e04239155520d", "size": 86198, "width": 40, "height": 2128, "bits": 8, "head": "424db650010000000000360400002800000028000000500800000100080000000000804c010000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "BLOCK_A", "language": 1033, "codepage": 0, "rva": 578904, "size": 76560, "sha256": "e57163493423ba5f5640a5f65dc9274e3c5333724503ecad6168da7d43dbae72", "kind": "filmstrips", "file": "filmstrips/BLOCK_A.jxl", "note": {"frames": "filmstrips/BLOCK_A.flh", "palette": "game"}, "picture": {"sha256": "cf817cb419ee40b0b90a09d0f9895d4bed186a0fe645546a91b78c7f0a9a355b", "size": 86198, "width": 40, "height": 2128, "bits": 8, "head": "424db650010000000000360400002800000028000000500800000100080000000000804c010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "FLM", "name": "BLOCK_B", "language": 1033, "codepage": 0, "rva": 655464, "size": 76452, "sha256": "f33a52d608a31f9293d80e490b1be4032b3b1cc941d40fbe9813c4f6e4dfcd0f", "kind": "filmstrips", "file": "filmstrips/BLOCK_B.jxl", "note": {"frames": "filmstrips/BLOCK_B.flh", "palette": "game"}, "picture": {"sha256": "4f9263929af696dc031d76e94f57b48bbf2515e6c0ddae4370b7e238ccb1e22c", "size": 86078, "width": 40, "height": 2125, "bits": 8, "head": "424d3e500100000000003604000028000000280000004d0800000100080000000000084c010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "FLM", "name": "BLOCK_C", "language": 1033, "codepage": 0, "rva": 731920, "size": 76524, "sha256": "6cf19796e4968b2948d09012eddf155f0308aab5d0d7f75a1a9a5c460401c224", "kind": "filmstrips", "file": "filmstrips/BLOCK_C.jxl", "note": {"frames": "filmstrips/BLOCK_C.flh", "palette": "game"}, "picture": {"sha256": "1c186175b32c1edc844285daff4feb179fb1ad3690b7083925974aa8f1324290", "size": 86158, "width": 40, "height": 2127, "bits": 8, "head": "424d8e500100000000003604000028000000280000004f0800000100080000000000584c010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "FLM", "name": "BLOCK_D", "language": 1033, "codepage": 0, "rva": 808448, "size": 76460, "sha256": "b345397d10b1be2141f09b0aed062c1191209f3ac575215b7af700cae8255be4", "kind": "filmstrips", "file": "filmstrips/BLOCK_D.jxl", "note": {"frames": "filmstrips/BLOCK_D.flh", "palette": "game"}, "picture": {"sha256": "e77f5042a62a1bd59630e25d77c9da621551d7fffc536b0590eb7c7f84d129de", "size": 86078, "width": 40, "height": 2125, "bits": 8, "head": "424d3e500100000000003604000028000000280000004d0800000100080000000000084c010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "FLM", "name": "BLOCK_E", "language": 1033, "codepage": 0, "rva": 884912, "size": 76588, "sha256": "b84d1d80617b2c453afaee06fac59cac29d9975067f8c318e502fa2272f5aac9", "kind": "filmstrips", "file": "filmstrips/BLOCK_E.jxl", "note": {"frames": "filmstrips/BLOCK_E.flh", "palette": "game"}, "picture": {"sha256": "d4ee12421d2938e324640ae6928d49655586c93593fe439a1890a08aed4352bf", "size": 86238, "width": 40, "height": 2129, "bits": 8, "head": "424dde50010000000000360400002800000028000000510800000100080000000000a84c010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "FLM", "name": "BLOCK_F", "language": 1033, "codepage": 0, "rva": 961504, "size": 76416, "sha256": "7746aadd8cc3c0b238e62221ae3d9bd8cbb4f163a85af1c7993fcdbaaef9f012", "kind": "filmstrips", "file": "filmstrips/BLOCK_F.jxl", "note": {"frames": "filmstrips/BLOCK_F.flh", "palette": "game"}, "picture": {"sha256": "333ed9478793b7900f04bd41927a2ddd5c2f3366cd1676c6f6353d5b7aca565f", "size": 86038, "width": 40, "height": 2124, "bits": 8, "head": "424d16500100000000003604000028000000280000004c0800000100080000000000e04b010000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "TXT", "name": "BEVENT_BLOCK_X1", "language": 1033, "codepage": 0, "rva": 1037920, "size": 99, "sha256": "08349ea0f1231655bef2aae1e0d372d2956f0f721de0d5bfa5eeb3c17548b2b5", "kind": "text", "file": "text/BEVENT_BLOCK_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_BLOCK_X1", "language": 1033, "codepage": 0, "rva": 1038024, "size": 327, "sha256": "a74a0b691220fc5358d172cec3a2374ce5e2280e145958d78e3a45b136131779", "kind": "text", "file": "text/SOUNDS_BLOCK_X1.txt"},
+    {"type": "TXT", "name": "VOICEREC_BLOCK_X1", "language": 1033, "codepage": 0, "rva": 1038352, "size": 979, "sha256": "b07905c675c5afbd84b8e511648fe8342304923577f52a6a9ed0e8821242f6cd", "kind": "text", "file": "text/VOICEREC_BLOCK_X1.txt"},
+    {"type": "WAV", "name": "BLOCK1", "language": 1033, "codepage": 0, "rva": 1039336, "size": 1120, "sha256": "0535dc863fcbc4af5ba1ae5b773e766449a04a751952ffa3f6ff3e740033bcfe", "kind": "sounds", "file": "sounds/BLOCK1.wav", "note": {"label": "block1"}},
+    {"type": "WAV", "name": "BLOCK10", "language": 1033, "codepage": 0, "rva": 1047856, "size": 980, "sha256": "9a53e85ccfcb4210cfca098c2f83c97a18d221d1a9413b2e288c3d6387530f6f", "kind": "sounds", "file": "sounds/BLOCK10.wav", "note": {"label": "block10"}},
+    {"type": "WAV", "name": "BLOCK2", "language": 1033, "codepage": 0, "rva": 1040456, "size": 1168, "sha256": "0277892f8b277cfb96f512aee3fc0fe63f3146949285a836dbab4bf55108e2a2", "kind": "sounds", "file": "sounds/BLOCK2.wav", "note": {"label": "block2"}},
+    {"type": "WAV", "name": "BLOCK3", "language": 1033, "codepage": 0, "rva": 1041624, "size": 844, "sha256": "036b4919e62cd89686be5690447eb2e34fb65ec20cef46a275fbe0aa7d27bd12", "kind": "sounds", "file": "sounds/BLOCK3.wav", "note": {"label": "block3"}},
+    {"type": "WAV", "name": "BLOCK4", "language": 1033, "codepage": 0, "rva": 1042472, "size": 1220, "sha256": "b565990105d55f15b962505ddf4c3efa0912713aeeccd7bfcb2265fa36d9b30a", "kind": "sounds", "file": "sounds/BLOCK4.wav", "note": {"label": "block4"}},
+    {"type": "WAV", "name": "BLOCK5", "language": 1033, "codepage": 0, "rva": 1043696, "size": 1052, "sha256": "8eecfc01e55ad34b16b4baa0c87037fd7000bb2b14e9b4399144cee15bd7da01", "kind": "sounds", "file": "sounds/BLOCK5.wav", "note": {"label": "block5"}},
+    {"type": "WAV", "name": "BLOCK6", "language": 1033, "codepage": 0, "rva": 1044752, "size": 1172, "sha256": "e8ef3cdcc568dc4fa0847033e9511e442701367a10d74a3712086e03019ed65d", "kind": "sounds", "file": "sounds/BLOCK6.wav", "note": {"label": "block6"}},
+    {"type": "WAV", "name": "BLOCK7", "language": 1033, "codepage": 0, "rva": 1045928, "size": 684, "sha256": "6d0257fff4f68976ec138af5dd819c4b9c27254e1cde94409e9bff7c06b918e8", "kind": "sounds", "file": "sounds/BLOCK7.wav", "note": {"label": "block7"}},
+    {"type": "WAV", "name": "BLOCK8", "language": 1033, "codepage": 0, "rva": 1046616, "size": 612, "sha256": "0b865c4d81e138819a738265faff50df1c945edb171eeb63b077995629dce48d", "kind": "sounds", "file": "sounds/BLOCK8.wav", "note": {"label": "block8"}},
+    {"type": "WAV", "name": "BLOCK9", "language": 1033, "codepage": 0, "rva": 1047232, "size": 624, "sha256": "e8a2911ac66199b7dd3fc5291e2a47b349d3df02ef9e1602f295c2c2cc9bc20a", "kind": "sounds", "file": "sounds/BLOCK9.wav", "note": {"label": "block9"}},
+    {"type": "WAV", "name": "BLOCKSFALL1", "language": 1033, "codepage": 0, "rva": 1048840, "size": 3712, "sha256": "7dce5ac7da712379a8cf86208941f6a22ef9d82d10b2fac5b362e7d254f565df", "kind": "sounds", "file": "sounds/BLOCKSFALL1.wav", "note": {"label": "blocksfall1"}},
+    {"type": "WAV", "name": "BLOCKSFALL2", "language": 1033, "codepage": 0, "rva": 1052552, "size": 3884, "sha256": "50c74e6efad4c0a0b457e711ee60e1ef8ee48e95d359e5cbed858591c5dfed79", "kind": "sounds", "file": "sounds/BLOCKSFALL2.wav", "note": {"label": "blocksfall2"}},
+    {"type": "WAV", "name": "BLOCKSFALL3", "language": 1033, "codepage": 0, "rva": 1056440, "size": 6060, "sha256": "c3546f2e5ce45a5a5ca264d05e5a942fca127c57c0cf90803a7de36119158df6", "kind": "sounds", "file": "sounds/BLOCKSFALL3.wav", "note": {"label": "blocksfall3"}},
+    {"type": "WAV", "name": "BLOCKSFALL4", "language": 1033, "codepage": 0, "rva": 1062504, "size": 3480, "sha256": "f4e4e6a4e28fdc93702a23facadbdbcd871b511e6f31d3c386702a7ee7a045df", "kind": "sounds", "file": "sounds/BLOCKSFALL4.wav", "note": {"label": "blocksfall4"}},
+    {"type": "WAV", "name": "BLOCKSFALL5", "language": 1033, "codepage": 0, "rva": 1065984, "size": 3180, "sha256": "03fafefe5d61dc85f2bc5dbf4989bfce1e167ee89fe13f15506653acd1cebd88", "kind": "sounds", "file": "sounds/BLOCKSFALL5.wav", "note": {"label": "blocksfall5"}},
+    {"type": "WAV", "name": "BLOCKSFALL6", "language": 1033, "codepage": 0, "rva": 1069168, "size": 1288, "sha256": "f0c919ce3312706f10133349c0d0619d4873d0f4c5a98a7a3d0122b68a9bfe6b", "kind": "sounds", "file": "sounds/BLOCKSFALL6.wav", "note": {"label": "blocksfall6"}},
+    {"type": "WAV", "name": "BLOCKSFALL7", "language": 1033, "codepage": 0, "rva": 1070456, "size": 1508, "sha256": "9180626b3f7663360fa8de5e3b7953f3ae603f7b73f243815a931d933d224544", "kind": "sounds", "file": "sounds/BLOCKSFALL7.wav", "note": {"label": "blocksfall7"}},
+    {"type": "WAV", "name": "BLOCKSFALL8", "language": 1033, "codepage": 0, "rva": 1071968, "size": 3504, "sha256": "cce95fe33688fda95e54c3dde91e187b4cc42235e59bc3bc7cd0f427b6c62bfe", "kind": "sounds", "file": "sounds/BLOCKSFALL8.wav", "note": {"label": "blocksfall8"}},
+    {"type": "WAV", "name": "BLOCKSFALL9", "language": 1033, "codepage": 0, "rva": 1075472, "size": 4088, "sha256": "54cc63b4fa3caa437cb360b7cbe8c78845739b6afcf4fa394fd7c1ebbc4400f3", "kind": "sounds", "file": "sounds/BLOCKSFALL9.wav", "note": {"label": "blocksfall9"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 1079560, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 1079640, "size": 68, "sha256": "83d2d3b68ad16880aeee8504640f90877200f329080c2ca83b3e12c1cf7f5d86", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 64640, "size": 76, "sha256": "3e21e0a7439b0c97136384d822add0d6df8af2a8f1b40e1eceab8ad4069c7a50", "kind": "load info", "file": "load info.json"}
+  ]
+}

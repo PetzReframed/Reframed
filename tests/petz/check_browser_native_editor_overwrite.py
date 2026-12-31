@@ -34,7 +34,7 @@ def child(a):
     page,errors,poll,tick=activated_start(context,origin,a.runtime)
     assert ('worker' if application_worker(page) else 'main')==a.runtime
     assert page.evaluate(STORE,['list',None])==[]
-    entry=travel(page,poll,tick,'global66aacc',0x3c90,'Editor');stock=[r for r in entry['rows'] if r['text']!='Custom Scenes'];record('entered',stockRows=stock)
+    entry=travel(page,poll,tick,'global66ab54', 0x3ca4,'Editor');stock=[r for r in entry['rows'] if r['text']!='Custom Scenes'];record('entered',stockRows=stock)
     d=dialog(page,poll,252);menu(d,'Advanced','Advanced Options On')
     def create(name):
      d=dialog(page,poll,252);d.locator('[data-native-control-id="1379"]').select_option(index=0)
@@ -47,7 +47,7 @@ def child(a):
     create(TARGET);create(KEEP);stored=page.evaluate(STORE,['list',None]);assert len(stored)==2
     targetStored=next(r for r in stored if r['name']==TARGET+'.env');kept=next(r for r in stored if r['name']==KEEP+'.env');record('created',storedBefore=stored)
     travel(page,poll,tick,'global66ab54',0x3ca4,'Adoption Center')
-    press(page,poll,tick,'global66aacc',0x3c90);page.locator('[data-native-submenu="Custom Scenes"]').click();page.locator('[data-native-submenu-panel] [role=menuitem]').filter(has_text=TARGET).click();arrive(page,poll,tick,TARGET)
+    press(page,poll,tick,'global66ab54', 0x3ca4);page.locator('[data-native-submenu="Custom Scenes"]').click();page.locator('[data-native-submenu-panel] [role=menuitem]').filter(has_text=TARGET).click();arrive(page,poll,tick,TARGET)
     poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+20)
     travel(page,poll,tick,'global66ab54',0x3ca4,'Editor');d=dialog(page,poll,252);d.locator('[data-native-control-id="1379"]').select_option(label=TARGET);poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+2)
     beforeCancel=native(page,EDITOR);assert beforeCancel['name']==TARGET
@@ -78,12 +78,12 @@ def child(a):
     page,errors,poll,tick=activated_start(context,origin,a.runtime)
     assert ('worker' if application_worker(page) else 'main')==a.runtime
     assert sorted(page.evaluate(STORE,['list',None]),key=lambda r:r['name'])==sorted(stored,key=lambda r:r['name'])
-    entry=travel(page,poll,tick,'global66aacc',0x3c90,'Editor');assert [r for r in entry['rows'] if r['text']!='Custom Scenes']==stock
+    entry=travel(page,poll,tick,'global66ab54', 0x3ca4,'Editor');assert [r for r in entry['rows'] if r['text']!='Custom Scenes']==stock
     dialog(page,poll,252);assert native(page,FILE,TARGET)['bytes']==targetStored['bytes'];assert native(page,FILE,KEEP)['bytes']==kept['bytes']
     names=native(page,CATALOG)['names'];assert names.count(TARGET)+names.count(TARGET+'.env')==1;record('reloaded',catalogReload=names)
     page.reload();page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
     poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
-    travel(page,poll,tick,'global66aacc',0x3c90,'Editor');dialog(page,poll,252)
+    travel(page,poll,tick,'global66ab54', 0x3ca4,'Editor');dialog(page,poll,252)
     assert native(page,FILE,TARGET)['bytes']==targetStored['bytes'];assert native(page,FILE,KEEP)['bytes']==kept['bytes'];assert not errors,errors
     record('refreshed');close_observed(page,poll,lambda c:closed('second-close',c));record('passed',status='passed')
    except BaseException as error:

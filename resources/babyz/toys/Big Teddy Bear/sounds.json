@@ -1,0 +1,9 @@
+{
+ "BIGTEDDY01": {"file": "sounds/BIGTEDDY01.wav", "label": "bigteddy01", "format": "IMA ADPCM, 22050 Hz, mono, 0.369 s", "lists": {"Toyz/Big Teddy Bear.toy SOUNDS_DOLL_T2": [0]}},
+ "BIGTEDDY02": {"file": "sounds/BIGTEDDY02.wav", "label": "bigteddy02", "format": "IMA ADPCM, 22050 Hz, mono, 0.369 s", "lists": {"Toyz/Big Teddy Bear.toy SOUNDS_DOLL_T2": [1]}},
+ "BIGTEDDY03": {"file": "sounds/BIGTEDDY03.wav", "label": "bigteddy03", "format": "IMA ADPCM, 22050 Hz, mono, 0.323 s", "lists": {"Toyz/Big Teddy Bear.toy SOUNDS_DOLL_T2": [2]}},
+ "BIGTEDDY04": {"file": "sounds/BIGTEDDY04.wav", "label": "bigteddy04", "format": "IMA ADPCM, 22050 Hz, mono, 0.461 s", "lists": {"Toyz/Big Teddy Bear.toy SOUNDS_DOLL_T2": [3]}},
+ "BIGTEDDY05": {"file": "sounds/BIGTEDDY05.wav", "label": "bigteddy05", "format": "IMA ADPCM, 22050 Hz, mono, 0.415 s", "lists": {"Toyz/Big Teddy Bear.toy SOUNDS_DOLL_T2": [4]}},
+ "BIGTEDDY06": {"file": "sounds/BIGTEDDY06.wav", "label": "bigteddy06", "format": "IMA ADPCM, 22050 Hz, mono, 0.415 s", "lists": {"Toyz/Big Teddy Bear.toy SOUNDS_DOLL_T2": [5]}},
+ "BIGTEDDY07": {"file": "sounds/BIGTEDDY07.wav", "label": "bigteddy07", "format": "IMA ADPCM, 22050 Hz, mono, 0.369 s", "lists": {"Toyz/Big Teddy Bear.toy SOUNDS_DOLL_T2": [6]}}
+}

@@ -26,6 +26,27 @@ function fixture(){
  return{view,canvas,frames,run};
 }
 
+test('a hidden Test Pen can read the newest worker frame without consuming it',()=>{
+ const {view,canvas,run}=fixture(),display=createBrowserFrameDisplay(view);
+ view.performance={now:()=>0};
+ const visible=canvas(2,2),old=canvas(2,2),latest=canvas(2,2);
+ let closed=0;
+ latest.close=()=>closed++;
+ try{
+  display.setPageHidden(true);
+  display.submit(visible,old);
+  display.submit(visible,latest);
+  assert.equal(display.frameSource(visible),latest);
+  assert.equal(closed,0);
+  assert.equal(visible.draws.length,0);
+  display.setPageHidden(false);
+  run();
+  assert.equal(visible.draws[0].source,latest);
+  assert.equal(closed,1);
+  assert.equal(display.frameSource(visible),visible);
+ }finally{display.dispose();}
+});
+
 async function nativeCanvasFixture(t,variant){
  const images=[],writes=[];
  class Image{

@@ -1,0 +1,46 @@
+[Flat Clothing] ; PolkaDot Red Jumper 
+; kind: Diaper,Coveralls,Jumper,Onesie,Pants,Shirt,Socks,Hat,Hat2,NoseThing,NoseThing2,Glasses
+Jumper
+; textures                           isremapable    width height (optional)
+\art\AutoBuild\polkaRed.bmp            0
+\art\AutoBuild\longjohn.bmp            0
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+;diaper
+66      222    215     2      0       1         0       0
+67      222    215     2      0       1         0       0
+70      222    215     2      0       1         0       0
+;pants (include diapers above)
+71      222    215     2      0       1         0       0
+72	222    215     2      0       1         0       0
+0      	222    215     2      0       1         0       0
+1      	222    215     2      0       1         0       0
+;shirt short sleeve
+4      	222    215     2      0       1         0       0
+94      222    215     2     -1       1         0       0
+95      222    215     2     -1       1         0       0
+10      222    215     2     -1       1         0       0
+11      222    215     2     -1       1         0       0
+;sleeves
+30      222    215     3     -1       1         0       0
+31      222    215     3     -1       1         0       0
+116     197    215     1     -1       1         0       -1
+117     197    215     1     -1       1         0       -1
+;socks
+2       222    215     2     -1       1         0       0
+3       222    215     2     -1       1         0       0
+5       222    215     2     -1       5         0       0
+6       222    215     2     -1       5         0       0
+59      222    215     2      0       1         0       0
+60      222    215     2     -2       1         0       0
+61      222    215     2     -1       1         0       0
+62      222    215     2     -1       1         0       0
+64      222    215     2     -1       1         0       0
+65      222    215     2     -1       1         0       0
+102     222    215     2     -1       13        0       0
+103     222    215     2     -1       13        0       0
+104     222    215     2     -1       13        0       0
+105     222    215     2     -1       13        0       0
+106     222    215     2      0       13        0       0
+107     222    215     2     -2       13        0       0
+end ; ballinfo

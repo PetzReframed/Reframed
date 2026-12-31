@@ -1,0 +1,11 @@
+Sounds root path=.
+Art\Sprites\Area\nursery\Sounds\crib1.wav
+Art\Sprites\Area\nursery\Sounds\crib2.wav
+Art\Sprites\Area\nursery\Sounds\crib3.wav
+Art\Sprites\Area\nursery\Sounds\crib4.wav
+Art\Sprites\Area\nursery\Sounds\crib5.wav
+Art\Sprites\Area\nursery\Sounds\crib6.wav
+Art\Sprites\Area\nursery\Sounds\crib7.wav
+Art\Sprites\Area\nursery\Sounds\mobile1.wav
+Art\Sprites\Area\nursery\Sounds\mobile2.wav
+Art\Sprites\Area\nursery\Sounds\mobile3.wav

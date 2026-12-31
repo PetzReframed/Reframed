@@ -1,0 +1,17 @@
+{
+ "PLRM_BIRDSCHIRP03": {"file": "sounds/PLRM_BIRDSCHIRP03.flac", "label": "plrm_birdschirp03", "format": "PCM 16-bit, 22050 Hz, mono, 0.316 s", "lists": {"Area/Playroom.env SOUNDS_AREA_PLAYROOM_WINDOW": [9]}},
+ "PLRM_BIRDSCHIRP18": {"file": "sounds/PLRM_BIRDSCHIRP18.flac", "label": "plrm_birdschirp18", "format": "PCM 16-bit, 22050 Hz, mono, 0.493 s", "lists": {"Area/Playroom.env SOUNDS_AREA_PLAYROOM_WINDOW": [10]}},
+ "PLRM_BIRDSCHIRP19": {"file": "sounds/PLRM_BIRDSCHIRP19.flac", "label": "plrm_birdschirp19", "format": "PCM 16-bit, 22050 Hz, mono, 0.122 s", "lists": {"Area/Playroom.env SOUNDS_AREA_PLAYROOM_WINDOW": [11]}},
+ "PLRM_BIRDSCHIRPING23": {"file": "sounds/PLRM_BIRDSCHIRPING23.flac", "label": "plrm_birdschirping23", "format": "PCM 16-bit, 22050 Hz, mono, 0.319 s", "lists": {"Area/Playroom.env SOUNDS_AREA_PLAYROOM_WINDOW": [12]}},
+ "PLRM_BIRDSCHIRPING24": {"file": "sounds/PLRM_BIRDSCHIRPING24.flac", "label": "plrm_birdschirping24", "format": "PCM 16-bit, 22050 Hz, mono, 0.940 s", "lists": {"Area/Playroom.env SOUNDS_AREA_PLAYROOM_WINDOW": [13]}},
+ "PLRM_BIRDSCHIRPING25": {"file": "sounds/PLRM_BIRDSCHIRPING25.flac", "label": "plrm_birdschirping25", "format": "PCM 16-bit, 22050 Hz, mono, 1.158 s", "lists": {"Area/Playroom.env SOUNDS_AREA_PLAYROOM_WINDOW": [14]}},
+ "PLRM_BIRDSCHIRPING26": {"file": "sounds/PLRM_BIRDSCHIRPING26.flac", "label": "plrm_birdschirping26", "format": "PCM 16-bit, 22050 Hz, mono, 0.801 s", "lists": {"Area/Playroom.env SOUNDS_AREA_PLAYROOM_WINDOW": [15]}},
+ "PLRM_BIRDSCHIRPING27": {"file": "sounds/PLRM_BIRDSCHIRPING27.flac", "label": "plrm_birdschirping27", "format": "PCM 16-bit, 22050 Hz, mono, 0.908 s", "lists": {"Area/Playroom.env SOUNDS_AREA_PLAYROOM_WINDOW": [16]}},
+ "PLRM_BIRDSCHIRPING28": {"file": "sounds/PLRM_BIRDSCHIRPING28.flac", "label": "plrm_birdschirping28", "format": "PCM 16-bit, 22050 Hz, mono, 0.453 s", "lists": {"Area/Playroom.env SOUNDS_AREA_PLAYROOM_WINDOW": [17]}},
+ "PLRM_BIRDSCHIRPING29": {"file": "sounds/PLRM_BIRDSCHIRPING29.flac", "label": "plrm_birdschirping29", "format": "PCM 16-bit, 22050 Hz, mono, 0.522 s", "lists": {"Area/Playroom.env SOUNDS_AREA_PLAYROOM_WINDOW": [18]}},
+ "PLRM_BIRDSCHIRPING30": {"file": "sounds/PLRM_BIRDSCHIRPING30.flac", "label": "plrm_birdschirping30", "format": "PCM 16-bit, 22050 Hz, mono, 0.599 s", "lists": {"Area/Playroom.env SOUNDS_AREA_PLAYROOM_WINDOW": [19]}},
+ "PLRM_BIRDSCHIRPING31": {"file": "sounds/PLRM_BIRDSCHIRPING31.flac", "label": "plrm_birdschirping31", "format": "PCM 16-bit, 22050 Hz, mono, 0.656 s", "lists": {"Area/Playroom.env SOUNDS_AREA_PLAYROOM_WINDOW": [20]}},
+ "PLRM_BIRDSCHIRPING32": {"file": "sounds/PLRM_BIRDSCHIRPING32.flac", "label": "plrm_birdschirping32", "format": "PCM 16-bit, 22050 Hz, mono, 1.096 s", "lists": {"Area/Playroom.env SOUNDS_AREA_PLAYROOM_WINDOW": [21]}},
+ "PLRM_WINDOWCLOSE": {"file": "sounds/PLRM_WINDOWCLOSE.flac", "label": "plrm_windowclose", "format": "PCM 16-bit, 22050 Hz, mono, 0.453 s", "lists": {"Area/Playroom.env SOUNDS_AREA_PLAYROOM_WINDOW": [4, 5, 6]}},
+ "PLRM_WINDOWOPEN": {"file": "sounds/PLRM_WINDOWOPEN.flac", "label": "plrm_windowopen", "format": "PCM 16-bit, 22050 Hz, mono, 0.359 s", "lists": {"Area/Playroom.env SOUNDS_AREA_PLAYROOM_WINDOW": [0, 1, 2, 3]}}
+}

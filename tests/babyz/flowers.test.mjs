@@ -218,6 +218,48 @@ test("a bowl let go in the air falls without a rebound, sounds on the floor and 
   assert.deepEqual(JSON.parse(records.get(KEY)), {rect: [x, y, x + 36, y + 36], friction: 30, elasticity: -1});
 });
 
+test("the chest carries a closet copy of Flowers to the Back Yard and a reload keeps it there", () => {
+  const records = new Map(), {clock, advance} = clockWith(keptIn(records));
+  function house() {
+    const page = attic(), {doc, scene} = page, yard = attic().scene;
+    scene.dataset.room = "Attic";
+    yard.dataset.room = "Back Yard";
+    yard.append = svg => { svg.parentElement = yard; };
+    scene.removeEventListener = () => {};
+    const sounds = [];
+    scene.dispatchEvent = event => sounds.push(event.type);
+    const find = doc.getElementById, picture = {firstElementChild: {}};
+    doc.getElementById = id => id === "babyz-chest" ? {} : id === "chest-picture-flowers" ? picture : find(id);
+    doc.querySelectorAll = selector => selector === "section.house-room"
+      ? [{dataset: yard.dataset, querySelector: () => yard}] : scene.querySelectorAll(".movable-toy [role=button]");
+    scene.addEventListener("babyz-chest-drop", ({detail}) => {
+      assert.equal(detail.frame, picture.firstElementChild);
+      if (detail.point[0] < 100) detail.slot = 1;
+    });
+    return {page, yard, sounds};
+  }
+  const {page, yard, sounds} = house();
+  bindNurseryToy(page.model(), clock);
+  const bowl = fromCloset(page, clock);
+  letGo(bowl, [70, 130]);
+  assert.equal(bowl.ownerSVGElement.getAttribute("display"), "none");
+  assert.equal(JSON.parse(records.get(KEY)).chest, 1);
+  const take = {scene: yard, pointer: {...HAND, timeStamp: 91, clientX: 238, clientY: 240}};
+  bowl.dispatchEvent(new CustomEvent("babyz-chest-take", {detail: take}));
+  assert.equal(take.taken, true);
+  assert.equal(bowl.ownerSVGElement.parentElement, yard);
+  assert.equal(bowl.ownerSVGElement.getAttribute("display"), null);
+  assert.equal(yard.dataset.heldToy, ID);
+  assert.deepEqual(showing(page, bowl, advance, 1), ["GrabbedA 0", "GrabbedA 1"]);
+  letGo(bowl, [110, 150], 121);
+  assert.deepEqual(sounds, ["babyz-flowers-pickup", "babyz-flowers-drop"]);
+  assert.equal(JSON.parse(records.get(KEY)).destination, "Back Yard");
+  const next = house(), kept = next.page.kept();
+  bindNurseryToy(kept, clockWith(keptIn(records)).clock);
+  assert.equal(kept.ownerSVGElement.parentElement, next.yard);
+  assert.deepEqual(translation(kept), [110, 150]);
+});
+
 test("a bowl lifted again starts GrabbedA over, the baby's use only sounds, the closet takes it", () => {
   const records = new Map();
   const {clock, advance} = clockWith(keptIn(records));

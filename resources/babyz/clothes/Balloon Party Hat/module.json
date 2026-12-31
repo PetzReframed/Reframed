@@ -1,0 +1,71 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Balloon Party Hat.clo",
+  "origin": "installation",
+  "size": 111079,
+  "sha256": "5db834a4d14017c9d56e36a29730d9b8e0ac1867b3a714e59477020de0f78ae6",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 20480,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 53248,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 57344,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 17200
+    },
+    "sha256": {
+      "pe/headers.bin": "41e304f99db0d8d5530ece6c9712e4820ed9168da2dc5b156da056c5eb697cdc",
+      "pe/.text.bin": "9dccaa73c9cbbe673d942442dad1f91ab92543c6ef0c878721eade6c1d2123c7",
+      "pe/.rdata.bin": "5c6a36ac859e2adbfe38ec23e119b257eb3b4ea7967fbc41c7b1f5abd6fe4488",
+      "pe/.data.bin": "a11a507ebbab2390dd924ddb33c298e95d0aa94267accbc7f9a13ded23430e4a",
+      "pe/.reloc.bin": "57dbb3a487b2a3d3ebae9deaa81b3c3d004d4b9b8c18a56192c982865d511ccd",
+      "pe/debug.bin": "04d41b6943e2246249c63c52d9e2b719b39aa2ef4038aea0a6120de2f9c1a447"
+    }
+  },
+  "shared": {
+    "pe/.text.bin": "clothes/Angel Headband/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATPARTYBALLOON", "language": 1033, "codepage": 0, "rva": 33632, "size": 4488, "sha256": "fb94c8f836351cf0910c33f525bf5c615c360974dcc5139190f9ecc2c8704166", "kind": "lnz", "file": "lnz/CLOT_HATPARTYBALLOON.clz"},
+    {"type": "FLH", "name": "CLOT_HATPARTYBALLOON_AWAY", "language": 1033, "codepage": 0, "rva": 38120, "size": 212, "sha256": "8d6fb878f717c6462c3e9489d8d082fb59ba359c8367ce1e86f0fe5657c93cdf", "kind": "filmstrips", "file": "filmstrips/CLOT_HATPARTYBALLOON_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_HATPARTYBALLOON_AWAY", "language": 1033, "codepage": 0, "rva": 38336, "size": 11280, "sha256": "82c9ead88771e62f0ecb7345624c7e70a128c3812f8f6c8196afc5780a5060cb", "kind": "filmstrips", "file": "filmstrips/CLOT_HATPARTYBALLOON_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_HATPARTYBALLOON_AWAY.flh", "palette": "game"}, "picture": {"sha256": "98cf980f441335497511e5eae787d6cd7ab4c231c1eb13be5e9e274ce57f03d5", "size": 13090, "width": 52, "height": 231, "bits": 8, "head": "424d2233000000000000360400002800000034000000e70000000100080000000000ec2e000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATPARTYBALLOON", "language": 1033, "codepage": 0, "rva": 49616, "size": 56, "sha256": "3847c79816b13681c77986cd61a6282319e247348d19bd62e19f27b65e835814", "kind": "text", "file": "text/BEVENT_CLOT_HATPARTYBALLOON.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATPARTYBALLOON", "language": 1033, "codepage": 0, "rva": 49672, "size": 69, "sha256": "cea7688c16e4ee06767a7be10a603fd4a04afaceadae0ecf589a0692a59ccd78", "kind": "text", "file": "text/SOUNDS_CLOT_HATPARTYBALLOON.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 49744, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 49824, "size": 140, "sha256": "31ac1247415b5f9f1a761ce6c1c6e30a835c8548927d50cb9c1fc5b7c87d28e3", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33552, "size": 76, "sha256": "a6a99067de5541b6cc9cd76752a6d3d9ac5995dbb1199ea0e725269bff4690d6", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -114,7 +114,7 @@ def run(browser,origin,args):
    return state
   def click(point):
    p=native(page,POINT,point);page.mouse.move(p['x'],p['y']);page.mouse.down();ticks(2);page.mouse.up()
-  if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
+  if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')
   _,admission,_=admit_native_case_pet_out(page,poll)
   travel(page,poll,tick,'global66ab54',0x3ca4,'AsianTemple')
   pets=native(page,PET);assert len(pets)==1 and pets[0]['inCurrentArea'],pets

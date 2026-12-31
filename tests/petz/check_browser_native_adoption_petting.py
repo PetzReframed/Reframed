@@ -11,6 +11,7 @@ import json, threading, time
 from playwright.sync_api import sync_playwright
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 from server.petz.import_assets import load_project_assets
+from tests.petz.check_browser_native_adoption_menu import choose_adoption
 from server.shared.server import handler_for, PetzHTTPServer
 
 WORLD = 'entryModule.applicationSession.runtime.owners.world'
@@ -74,8 +75,7 @@ def run(page, origin):
         slot = 0
         press(0)
         poll("()=>document.querySelector('[data-native-popup=true]')!==null")
-        page.locator('[data-native-popup="true"] [data-command-id="3015"]').click()
-        page.locator('[data-native-submenu-panel] [data-command-id="3015"]').click()
+        choose_adoption(page, 3015)
         poll(f"i=>({pet})(i)!==null", 0)
     wait(80)  # walk in through the Door
     host = page.evaluate(f"i=>{{const p=({pet})(i),h=p.execution.field3b64;return h?{{rva:h.field0?.rva??null,module:h.field0?.module?.container??null}}:null;}}", slot)

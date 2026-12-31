@@ -1,0 +1,7 @@
+Sounds root path=Art\Sprites\Toyz\Rattle_X1\Sounds
+rattledrop1.wav
+rattledrop2.wav
+rattle1.wav
+rattle2.wav
+rattle3.wav
+rattle4.wav

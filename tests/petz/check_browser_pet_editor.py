@@ -1,7 +1,7 @@
-"""Tools > Editor on the development page.
+"""Tools > Basic Petz Editor on the development page.
 
 One pet, the male cat, is made by the port's own adoption (tests/petz/build-test-pets.mjs) and imported into the game,
-and comes out into the room. The check opens Tools > Editor... twice:
+and comes out into the room. The check opens Tools > Basic Petz Editor... twice:
 
 1. One of your petz: the male cat. It requires that the game was saved (the pet's stored file is written again) and
    paused (the game's tick stands still and the Debug pause holds), that the editor covers the whole browser window
@@ -52,7 +52,7 @@ def run(a):
   pets=lambda:sorted(p['name'] for p in cheats()['pets']+cheats()['awayPets'])
   assert pets()==[name],pets()
   def open_editor(choose,screenshot):
-   page.get_by_role('menubar').get_by_role('menuitem',name='Tools',exact=True).click();page.get_by_role('menuitem',name=re.compile('^Editor')).click()
+   page.get_by_role('menubar').get_by_role('menuitem',name='Tools',exact=True).click();page.get_by_role('menuitem',name='Basic Petz Editor...',exact=True).click()
    panel=page.locator(PANEL);panel.wait_for(state='visible',timeout=60000)
    s.poll("()=>document.querySelector('[data-browser-options=editor] [role=dialog]')?.getAttribute('aria-busy')==='false'",timeout=120)
    status=panel.locator('[data-pet-editor="status"]').inner_text();assert status=='Choose a pet, then Open in the editor.',status

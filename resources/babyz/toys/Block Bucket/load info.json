@@ -1,0 +1,5 @@
+{
+  "items": [
+    {"sprite": "Sprite_Block_Bucket_X1", "name": "Block Bucket", "id": 10005, "flags": "0x00001003"}
+  ]
+}

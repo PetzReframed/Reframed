@@ -61,7 +61,7 @@ function zeroRecords(storage, offset, count) {
   for (; cursor < length; cursor++) storeZero(data, offset + cursor, 1);
 }
 
-export function createNativeCartesianRecordStorage(bytes) {
+export function createNativeCartesianRecordStorage(bytes, deferTables = false) {
   if (!(bytes instanceof Uint8Array)) fail("explicit Uint8Array record storage");
   const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const count = Math.floor(bytes.byteLength / 10);
@@ -83,9 +83,23 @@ export function createNativeCartesianRecordStorage(bytes) {
   };
   const storage = {
     points: Object.freeze(Array.from({ length: count }, (_, i) => aliases(3, i * 10, 2, 2))),
-    rotations: Object.freeze(Array.from({ length: count }, (_, i) => aliases(3, i * 10 + 6, 1, 1))),
-    trailingBytes: aliases(count, 9, 10, 1, true),
   };
+  // Packed pose calculations use points to find the DataView. They never
+  // need the separate rotation and trailing-byte tables. Keep the indexed
+  // fallback dense and build each entire table on its first read.
+  function table(name, build) {
+    if (!deferTables) { storage[name] = build(); return; }
+    function publish(value) {
+      Object.defineProperty(storage, name, { value, writable: true, enumerable: true, configurable: true });
+      return value;
+    }
+    Object.defineProperty(storage, name, {
+      enumerable: true, configurable: true,
+      get: () => publish(build()), set: publish,
+    });
+  }
+  table("rotations", () => Object.freeze(Array.from({ length: count }, (_, i) => aliases(3, i * 10 + 6, 1, 1))));
+  table("trailingBytes", () => aliases(count, 9, 10, 1, true));
   Object.defineProperty(storage, "bytes", { value: bytes });
   recordData.set(storage.points, data);
   return storage;

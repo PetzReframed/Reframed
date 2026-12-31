@@ -41,7 +41,7 @@ def child(a):
    try:
     context=browser.new_context(viewport={'width':1200,'height':900});page,errors,poll=session(context);page.set_default_timeout(15000)
     start(page,poll,a.runtime,f'http://127.0.0.1:{server.server_port}')
-    travel(page,poll,lambda:page.evaluate(SNAPSHOT)['tick'],'global66aacc',0x3c90,'Editor')
+    travel(page,poll,lambda:page.evaluate(SNAPSHOT)['tick'],'global66ab54', 0x3ca4,'Editor')
     def dialog(n):
      poll(f"()=>document.querySelector('[data-native-dialog-id=\"{n}\"]')!==null",timeout=20);return page.locator(f'[data-native-dialog-id="{n}"]')
     d=dialog(252)

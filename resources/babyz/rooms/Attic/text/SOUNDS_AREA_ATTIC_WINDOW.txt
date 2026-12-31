@@ -1,0 +1,23 @@
+Sounds root path=.
+Art\Sprites\Area\attic\Sounds\attic_windowopen.wav
+Art\Sprites\Area\attic\Sounds\attic_windowopen.wav
+Art\Sprites\Area\attic\Sounds\attic_windowopen.wav
+Art\Sprites\Area\attic\Sounds\attic_windowopen.wav
+Art\Sprites\Area\attic\Sounds\attic_windowclose.wav
+Art\Sprites\Area\attic\Sounds\attic_windowclose.wav
+Art\Sprites\Area\attic\Sounds\attic_windowclose.wav
+none.wav
+none.wav
+Art\Sprites\Area\attic\Sounds\attic_birdschirp03.wav
+Art\Sprites\Area\attic\Sounds\attic_birdschirp18.wav
+Art\Sprites\Area\attic\Sounds\attic_birdschirp19.wav
+Art\Sprites\Area\attic\Sounds\attic_birdschirping23.wav
+Art\Sprites\Area\attic\Sounds\attic_birdschirping24.wav
+Art\Sprites\Area\attic\Sounds\attic_birdschirping25.wav
+Art\Sprites\Area\attic\Sounds\attic_birdschirping26.wav
+Art\Sprites\Area\attic\Sounds\attic_birdschirping27.wav
+Art\Sprites\Area\attic\Sounds\attic_birdschirping28.wav
+Art\Sprites\Area\attic\Sounds\attic_birdschirping29.wav
+Art\Sprites\Area\attic\Sounds\attic_birdschirping30.wav
+Art\Sprites\Area\attic\Sounds\attic_birdschirping31.wav
+Art\Sprites\Area\attic\Sounds\attic_birdschirping32.wav

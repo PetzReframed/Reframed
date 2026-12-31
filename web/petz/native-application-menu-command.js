@@ -7,13 +7,13 @@ import {createNativeScreenSaverOptions} from './native-screen-saver-options.js';
 import {desktopScreenSaverAction} from './desktop-screen-saver.js';
 import {activeRoomPetz} from './native-active-room-pets.js';
 import {createNativeActorRemoval} from './native-actor-removal.js';
-import {createNativeCaseCleanup} from './native-case-cleanup.js';
+import {createNativeCaseCleanup,normalizeNativeCleanupOptions} from './native-case-cleanup.js';
 import {createNativeAboutDialogs} from './native-about-dialogs.js';
 import {createNativeApplicationHelp} from './native-application-help.js';
 import {createNativeApplicationIntroSequence} from './native-application-intro-sequence.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {createNativeCoalBag,isNativeCoalBagTable} from './native-coal-bag.js';
-import {NATIVE_TOY_COLOR_COUNT} from './native-toy-color-menu.js';
+import {NATIVE_TOY_COLOR_COUNT,takeToyPaint} from './native-toy-color-menu.js';
 import {createNativeImportAnyPetz,NATIVE_IMPORT_PETZ_4_COMMAND} from './native-import-any-petz.js';
 import {createNativeImportSkin} from './native-import-skin.js';
 import {createNativeShellLaunchCommands} from './native-shell-launch-commands.js';
@@ -48,9 +48,9 @@ export function createNativeApplicationMenuCommand(world){
   if(command>27999&&command<29000){yield* createNativePetzProfile(world).runTask(command-28000);return 1;} //4046cd..4046ff: DoPetProfileDialog 415650, roster index (not a pet ID).
   if(command>0x2b5b&&command<14000){yield* resolveNativeTaskResultTask(use('setNativeAreaByMenuText409900',(menu,id)=>createNativeOberonPickArea(world).select(menu,id),world.global658868,command));return 1;}
   if(command>=100&&command<100+NATIVE_TOY_COLOR_COUNT){ //404733..40477a, extended palette shared by Paint Can and Coal Bag.
-   const actor=call('getShlGlobals').field510,table=actor.execution.field0;
-   if(isNativeCoalBagTable(table))createNativeCoalBag(world).setColor(actor,command-100);
-   else use('invokeNativeApplicationPaintColorVirtual',(a,t,slot,color)=>createNativeToyUpdateVirtuals(world)(a,t,slot,color),actor,table,0x2f0,command-100);
+   const actor=call('getShlGlobals').field510,table=actor.execution.field0,color=takeToyPaint(actor,command);
+   if(isNativeCoalBagTable(table))createNativeCoalBag(world).setColor(actor,color);
+   else use('invokeNativeApplicationPaintColorVirtual',(a,t,slot,color)=>createNativeToyUpdateVirtuals(world)(a,t,slot,color),actor,table,0x2f0,color);
    call('getShlGlobals').field510=null;return 1;
   }
   if(command===0x4e23||command===0x2b0d){call('postMessageA',call('getShlGlobals').field540,0x10,0,0);return 1;}
@@ -73,10 +73,15 @@ export function createNativeApplicationMenuCommand(world){
    // Browser confirmation precedes every effect of the original 404a2d..404aec arm.
    const ansi=text=>Uint8Array.from(text+'\0',c=>c.charCodeAt(0));
    const prompt=command===20045?'Put away the loose toys in this room?':command===20046?'Put away the clothing in this room?':'Clean up this room? Toys and clothing will be put away.';
-   const answer=yield Object.freeze({kind:'message-box',parent:call('getShlGlobals').field540,title:ansi('Cleanup'),message:ansi(prompt),flags:0x121});
-   if(answer===1){
-    if(command===0x4e2e)use('nativeApplicationCleanup4e2e',()=>createNativeCaseCleanup(world).command());
-    else{const toys=command===20045,closet=world.restoredClosets?.get(toys?'Toy Closet':'Clothes Closet');if(closet)createNativeCaseCleanup(world).nukeClot(closet,toys);}
+   const saved=command===0x4e2e?normalizeNativeCleanupOptions(world.readNativeCleanupOptions?.()):null;
+   const checks=saved?Object.freeze([Object.freeze({id:'keepWalls',labelKey:'cleanup.keepWalls',checked:saved.keepWalls}),Object.freeze({id:'keepLedges',labelKey:'cleanup.keepLedges',checked:saved.keepLedges})]):undefined;
+   const answer=yield Object.freeze({kind:'message-box',...(command===0x4e2e?{owner:'cleanup',checks}:{}),parent:call('getShlGlobals').field540,title:ansi('Cleanup'),message:ansi(prompt),flags:0x121});
+   if(answer===1||answer?.result===1){
+    if(command===0x4e2e){
+     const options=answer?.checks?normalizeNativeCleanupOptions(answer.checks):saved;
+     if(answer?.checks)world.writeNativeCleanupOptions?.(options);
+     use('nativeApplicationCleanup4e2e',opts=>createNativeCaseCleanup(world).command(opts),options);
+    }else{const toys=command===20045,closet=world.restoredClosets?.get(toys?'Toy Closet':'Clothes Closet');if(closet)createNativeCaseCleanup(world).nukeClot(closet,toys);}
    }
    return 1;
   }

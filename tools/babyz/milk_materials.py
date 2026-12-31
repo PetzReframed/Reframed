@@ -11,6 +11,7 @@ from tools.babyz.base_pose import animation_layout, decode_animation_group, deco
 from tools.babyz.pose_preview import moved_pose_balls
 from tools.babyz.pose_tears import (AFTER_TILT_BASE, after_tilt, attached_position, offset_position, rotate_pair,
                                     rotation_coefficients, turned_head)
+from tools.babyz.restored_toys import normalized_lnz
 
 # GetCartesianCoordinates parks an added ball of an inactive group at this point (VA 0x487a00-0x487a1f).
 PARKED_BALL = 0x5000
@@ -158,7 +159,7 @@ def toy_materials(module: PeFile, palette: list[str], model: str, label: str, ro
     """Pair one toy's LNZ rows with a skeleton pose at its resting roll.
 
     Without a frame the pose is the skeleton's single base pose. Added balls of the listed groups are active."""
-    sections = lnz_sections(module.get("LNZ", model))
+    sections = lnz_sections(normalized_lnz(module, model))
     pose = _resting_pose(module, skeleton or model, frame, label)
     rows = sections.get("ballz info", [])
     counts = sections.get("num ballz", [])
@@ -177,8 +178,8 @@ def toy_materials(module: PeFile, palette: list[str], model: str, label: str, ro
         if len(values) not in (14, 15) or any(not v.is_integer() for v in values):
             raise AssetError(f"Invalid {label} [Add Ball] row")
         parent, x, y, z, fill, edge = map(int, values[:6])
-        if not 0 <= parent < len(rows) or (len(values) == 15 and values[14] != -1):
-            raise AssetError(f"{label} added ball needs a base-ball parent and no size reference")
+        if not 0 <= parent < len(rows) + len(added) or (len(values) == 15 and values[14] != -1):
+            raise AssetError(f"{label} added ball needs an earlier parent and no size reference")
         # InitAddedBallz keeps group 0 at 100 and clears the other groups until they are morphed (VA 0x4840b9).
         # Linez::InitAddedBallz gives an added ball its row's outline color, fuzz, outline mode and texture
         # (VA 0x4c0ff3-0x4c10e5).
@@ -211,7 +212,8 @@ def toy_materials(module: PeFile, palette: list[str], model: str, label: str, ro
                       "inheritsFromBall": inherited, "leftColor": color(left) if left != -1 else None,
                       "rightColor": color(right) if right != -1 else None,
                       "startWidthPercent": start_width, "endWidthPercent": end_width, "fullOutline": full_outline})
-    paint = [{**spec, "fill": color(spec["fill"])}
+    paint = [{**spec, "fill": color(spec["fill"]),
+              "outlineColor": color(spec["outlineColor"]) if spec["outlineColor"] != -1 else None}
              for spec in paint_list(sections.get("paint ballz", []), count, label)]
     before = sections.get("draw linez before ballz", [])
     if len(before) > 1 or not sections.get("default scales"):
@@ -222,16 +224,22 @@ def toy_materials(module: PeFile, palette: list[str], model: str, label: str, ro
     # ModifyRawBallzData applies the moves, then the projections between base balls, to the raw frame (VA 0x47fe60).
     moved = moved_pose_balls(pose["balls"], move_specs(sections, len(rows)), project_ball_specs(sections, count))
     # An added ball copies its parent's record and adds its offset turned by the parent's angles (VA 0x487a29-0x487b07).
-    raw = [*({"position": ball["position"]} for ball in moved),
-           *({"position": attached_position(moved[ball["parent"]], ball["offset"]) if ball["active"] else None}
-             for ball in added)]
+    # The Clown Doll's hair and collar also attach to earlier added balls, using each parent's
+    # newly placed center and inherited angles.
+    raw = list(moved)
+    for ball in added:
+        parent = raw[ball["parent"]]
+        if ball["active"] and parent["position"] is None:
+            raise AssetError(f"{label} added ball has an inactive parent")
+        raw.append({"position": attached_position(parent, ball["offset"]) if ball["active"] else None,
+                    "words": parent["words"]})
     # A resting toy is not turned about its upright axis, and its after-tilt takes the facer of its own [Key Balls]
     # (XBallz::CalcAfterTilt, VA 0x486fa7). No 3D toy of the installation declares one, which leaves the tilt at -13.
     facer = _key_ball_references({}, sections, len(rows), (12,), f"{label} after-tilt facer")[0]
     tilt = after_tilt(0, moved[facer]["words"] if facer >= 0 else None)
     points = resting_milk_points({"balls": raw}, scales["points"], roll, tilt)
     resting_frame = resting_milk_frame(points, every_ball, scales["balls"], draw_small_balls(sections))
-    words = [ball["words"] for ball in moved] + [moved[ball["parent"]]["words"] for ball in added]
+    words = [ball["words"] for ball in raw]
     shown = [not ball["omitted"] and ball.get("active", True) for ball in every_ball]
     textures = [{"name": name, "mode": mode, "tile": list(tile)}
                 for name, mode, tile in texture_list(sections.get("texture list", []))]

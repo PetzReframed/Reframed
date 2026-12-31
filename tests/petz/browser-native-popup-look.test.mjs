@@ -69,6 +69,23 @@ test('Go To rows: icon cell, highlight band, raised icon box, text and the disab
  assert.deepEqual([disabled.style.color,disabled.style.textShadow],[C.highlightText,'none']);
 });
 
+test('Pick a Pet fills every background pixel around the species silhouette even on the highlighted row',()=>{
+ const {doc,container}=dom(),species=bitmap(13,13,[255,255,255]);
+ species.data.set([0,0,0,255],4*84);
+ const look=createBrowserNativePopupLook({doc,readBitmap:()=>species}),panel=look.panel('custom',container,0,0);
+ container.appendChild(panel);
+ for(const itemData of [4,6])panel.appendChild(look.row({id:3000+itemData,itemData,text:'Mixed Breed',state:0,type:0,uncheckedBitmap:'species'}));
+ look.layout(panel);
+ for(const selected of [-1,0,1]){
+  look.select(panel,selected);
+  for(const [i,row]of panel.children.entries()){
+   const icon=row.children.find(c=>c.dataset.menuIcon),fill=i?[240,158,183,255]:[130,202,255,255];
+   for(let n=0;n<169;n++)assert.deepEqual([...icon.image.data.slice(n*4,n*4+4)],n===84?[0,0,0,255]:fill);
+  }
+ }
+ assert.deepEqual([...species.data.slice(0,4)],[255,255,255,255]);
+});
+
 test('Pick A Pet rows: species icon AND, sex box, top-aligned disabled text and the picture of the selected row (406db0)',()=>{
  const {doc,container}=dom(),species=bitmap(13,13,[255,255,255]),picture=bitmap(100,80,[1,2,3]);species.data.set([0,0,0,255],0);
  const look=createBrowserNativePopupLook({doc,readBitmap:h=>({species,picture})[h]??null});
@@ -78,7 +95,7 @@ test('Pick A Pet rows: species icon AND, sex box, top-aligned disabled text and 
  const base=13+10+6*'Present'.length;
  assert.deepEqual([panel.style.borderWidth,panel.style.padding],['1px','3px']);assert.equal(panel.style.width,`${base}px`);assert.deepEqual(panel.children.map(r=>r.style.height),['19px','19px']);
  const [bulldog,present]=panel.children,part=(row,key)=>row.children.find(c=>c.dataset[key]);
- const icon=part(bulldog,'menuIcon');assert.deepEqual([icon.style.left,icon.style.top],['0px','3px']);assert.deepEqual([...icon.image.data.slice(0,8)],[0,0,0,255,0xd4,0xd0,0xc8,255],'SRCAND over COLOR_MENU');
+ const icon=part(bulldog,'menuIcon');assert.deepEqual([icon.style.left,icon.style.top],['0px','3px']);assert.deepEqual([...icon.image.data.slice(0,8)],[0,0,0,255,0xff,0xe3,0x9c,255],'Adoption fills the breed icon box');
  assert.deepEqual([bulldog.style.paddingLeft,bulldog.style.paddingTop],['16px','3px']);assert.match(bulldog.style.font,/Microsoft Sans Serif/);
  assert.deepEqual([present.style.paddingTop,present.style.color],['0px',C.shadow],'DrawStateA text is not centred');
  const sex=part(present,'menuSex');assert.deepEqual([sex.style.left,sex.style.top,sex.style.width,sex.style.height,sex.style.background,sex.dataset.menuSex],['0px','2px','14px','15px',C.female,'female']);
@@ -87,7 +104,7 @@ test('Pick A Pet rows: species icon AND, sex box, top-aligned disabled text and 
  const width=Math.max(base,100+13);
  assert.equal(panel.style.width,`${width}px`);assert.deepEqual(panel.children.map(r=>r.style.height),['99px','19px']);assert.equal(bulldog.style.background,C.highlight);
  const shot=part(bulldog,'menuPicture');assert.deepEqual([shot.style.left,shot.style.top,shot.style.width,shot.style.height],[`${pictureLeft(width,100)}px`,'19px','100px','80px']);
- assert.deepEqual([...part(bulldog,'menuIcon').image.data.slice(0,8)],[0,0,0,255,0x0a,0x24,0x6a,255],'SRCAND over COLOR_HIGHLIGHT');
+ assert.deepEqual([...part(bulldog,'menuIcon').image.data.slice(0,8)],[0,0,0,255,0xff,0xe3,0x9c,255],'selection keeps the breed fill');
  assert.deepEqual([panel.style.left,panel.style.top],['500px','300px']);
  panel.fire('pointerleave');assert.deepEqual(panel.children.map(r=>r.style.height),['19px','19px']);assert.equal(part(bulldog,'menuPicture').style.display,'none');
 });
@@ -110,6 +127,7 @@ test('touch menu eligibility excludes authored pet, area and paint rows and foll
 test('paint-only menus receive their own mobile target while preserving original rows and mixed menu geometry',()=>{
  const {doc,container}=dom(),look=createBrowserNativePopupLook({doc}),panel=look.panel('track',container,0,0);container.appendChild(panel);
  for(let i=0;i<18;i++)panel.appendChild(look.row({id:100+i,text:`Colour ${i+1}`,type:0x100,state:0,paintColor:i}));
+ panel.appendChild(look.row({customPaint:true,text:'Custom Color...',type:0,state:0}));
  look.layout(panel);assert.equal(panel.dataset.nativePaintMenu,'true');assert.equal(panel.dataset.nativePlainMenu,'false');assert.ok(panel.children.every(row=>row.style.height==='18px'),'desktop/native measurement stays authored');
  const pet=look.row({id:3000,text:'Pet',type:0,state:0});panel.appendChild(pet);look.layout(panel);assert.equal(panel.dataset.nativePaintMenu,'false');assert.equal(panel.dataset.nativePlainMenu,'false');pet.remove();look.layout(panel);assert.equal(panel.dataset.nativePaintMenu,'true');
 });

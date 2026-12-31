@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserFrameDisplay} from '../../web/petz/browser-frame-display.js';
 import {createBrowserFrameProducer} from '../../web/petz/browser-frame-producer.js';
+import {shadeWeatherRgba} from '../../web/petz/native-rare-weather-drawing.js';
 
 const bgr=values=>Uint8Array.from(values.flatMap(value=>[value,value,value]));
 const rgba=values=>Uint8ClampedArray.from(values.flatMap(value=>[value,value,value,255]));
@@ -52,4 +53,27 @@ test('the producer publishes background-only motion at 40 FPS and requests no sn
   producer.invalidate(backing,{source:bitmap,x:0,y:0,sourceX:0,sourceY:0});await Promise.resolve();
   assert.equal(sent.length,2);assert.equal(sent[1],null);
  }finally{producer.unbind(backing);}
+});
+
+test('front-layer fog shades intermediate motion, delayed pose headers and endpoint phases in the frame display',()=>{
+ const f=fixture(),display=createBrowserFrameDisplay(f.view);
+ const weather={mode:'fog',night:false,light:0,wind:15,dx:0,dy:0,minX:0,minY:0,maxX:4,maxY:1};
+ const unshadedBase=rgba([30,80,30,70]);
+ const shadedBase=shadeWeatherRgba(new Uint8ClampedArray(unshadedBase),0,0,4,1,weather);
+ const fogged=values=>shadeWeatherRgba(rgba(values),0,0,4,1,weather);
+ const motion={base:unshadedBase,patch:{x:0,y:0,width:4,height:1,owner:Uint16Array.of(0,1,0,2),layers:[],weather,
+  background:{left:0,top:0,width:4,height:1,previous:bgr([10,10,10,10]),current:bgr([30,30,30,30])}}};
+ const pet={key:'fog-pet',dx:0,dy:0,erase:{x:1,y:0,width:1,height:1,native:bgr([80]),under:bgr([30]),
+  underBackground:{x:1,y:0,width:1,height:1,mask:Uint8Array.of(1)}},poses:[]};
+ const phase=1/3,waterMid=Math.round(10+20*phase);
+ try{
+  display.setFrameRate(60);
+  display.submit(f.visible,{width:4,height:1,pixels:shadedBase},motion,1,null,true);
+  f.run(0);assert.deepEqual(f.screen,fogged([waterMid,80,waterMid,70]));
+  display.submitPoses(f.visible,{frame:1,x:0,y:0,width:4,height:1,base:unshadedBase,weather,pets:[pet]});
+  f.run(1);assert.deepEqual(f.screen,fogged([waterMid,80,waterMid,70]));
+  display.submitPose({key:'fog-pet',t:phase,left:2,top:0,width:1,height:1,pixels:bgr([60]),mask:Uint8Array.of(1)});
+  f.run(2);assert.deepEqual(f.screen,fogged([waterMid,waterMid,60,70]));
+  f.run(40);assert.deepEqual(f.screen,shadedBase);
+ }finally{display.dispose();}
 });

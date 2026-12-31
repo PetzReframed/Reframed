@@ -1,0 +1,72 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Cow Tail.clo",
+  "origin": "installation",
+  "size": 98802,
+  "sha256": "32803f7abdd9bd64648b8bbc680bd9e0759cd591117a36c81c89b0f568a16fec",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 8192,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 40960,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 45056,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 6312
+    },
+    "sha256": {
+      "pe/headers.bin": "445c4999aa95eadca29d9d911ac28ed74507d7406bd574442ab76a836db42308",
+      "pe/.text.bin": "6d8949f8f9bffb6f69041781db88eeaba6bfc6272e70e21abf05920e2f696005",
+      "pe/.rdata.bin": "282623991158dd0b1c67e61aa7fc92f5841fba94a46bcd110cdfcc85ee74b786",
+      "pe/.data.bin": "dc6f6061676b6e46f0806e6e4611892355a58bf98ad8034221c02e89dab6de8b",
+      "pe/.reloc.bin": "4d1b934acd913c2c5033aed2173c7fa9479139109489c2afbfcdf9d49a4e90c2",
+      "pe/debug.bin": "71c3a84ea04c4820e7c3cdd7fd0762f4588bcc85c4a1121b1462a0725af8fea6"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Cat Tail/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Cat Tail/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_TAILCOW", "language": 1033, "codepage": 0, "rva": 33568, "size": 1016, "sha256": "acf179cf29f995efd92ce1cb7e537daf0a9ec2d89f6e88e1a4240750f54753fc", "kind": "lnz", "file": "lnz/CLOT_TAILCOW.clz"},
+    {"type": "FLH", "name": "CLOT_TAILCOW_AWAY", "language": 1033, "codepage": 0, "rva": 34584, "size": 132, "sha256": "269bf69430d68990229846b3fc29a0dd6195ecfc244bb756b01a0bcb1b36448a", "kind": "filmstrips", "file": "filmstrips/CLOT_TAILCOW_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_TAILCOW_AWAY", "language": 1033, "codepage": 0, "rva": 34720, "size": 4056, "sha256": "0680f0ff785c1b3e79f400dfa67e2cc927e55a621735c395a7a6e1dd6d5270bb", "kind": "filmstrips", "file": "filmstrips/CLOT_TAILCOW_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_TAILCOW_AWAY.flh", "palette": "game"}, "picture": {"sha256": "7d0e8833201b4091c0835522af4ba8f156170ebae1809bfcd01f7f7831050a02", "size": 5134, "width": 52, "height": 78, "bits": 8, "head": "424d0e140000000000003604000028000000340000004e0000000100080000000000d80f000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_TAILCOW", "language": 1033, "codepage": 0, "rva": 38776, "size": 71, "sha256": "d42b26e94f139cbdf74dd59fdb2460114a89efaef7ad413477d466e873cdee83", "kind": "text", "file": "text/BEVENT_CLOT_TAILCOW.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_TAILCOW", "language": 1033, "codepage": 0, "rva": 38848, "size": 61, "sha256": "edf56f8a31d9c95ee265321aef60d6ebe58bcb534dd29a513d6feec2bc087ef6", "kind": "text", "file": "text/SOUNDS_CLOT_TAILCOW.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 38912, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 38992, "size": 88, "sha256": "ac4b6cf0ee26ca3f01ee65217f65d3b45ee49b5b1ec51bc441d0ab8b4efa8301", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33488, "size": 76, "sha256": "367632a06042518c61f934f79529c2e7fca763dec4365e22b735b1effda649a3", "kind": "load info", "file": "load info.json"}
+  ]
+}

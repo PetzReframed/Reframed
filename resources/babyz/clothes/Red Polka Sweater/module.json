@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Red Polka Sweater.clo",
+  "origin": "installation",
+  "size": 165075,
+  "sha256": "0eb3108e70c2eeeb5c4cc217217dfec2faafcb1842f70c2f8371637447e409a8",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 77824,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 110592,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 114688,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 77288
+    },
+    "sha256": {
+      "pe/headers.bin": "6706ec5bab2aeb4a7979bea20dda2e2ce99e29b102ac3c9c23c51731f5bc34ed",
+      "pe/.text.bin": "e0d61acefb7d29c63983ee80ead92911209cb8d27b0b5d9bc5199c15989c9248",
+      "pe/.rdata.bin": "5ba4ff9c23a6099704c01c93c4e0e145ea7091feda317ef2ed33e6bfbe8e9ce5",
+      "pe/.data.bin": "9ddf82fd06e91ecd726ffee675498d9a136c7c974e0b9c399c4e929a7625ebbb",
+      "pe/.reloc.bin": "8372278bdc59223a106f1ba9e4028a0b0a8f2577e750b764d876299bab73a6ba",
+      "pe/debug.bin": "3ca3c0f339b0764e226fd6abfb4e641b14474a9bc37fe44c852bde8df17787c6"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Amoeba Onesie/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Amoeba Onesie/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_SWEATERPOLKA2", "language": 1033, "codepage": 0, "rva": 33712, "size": 1058, "sha256": "7cca3216cca008dff849e8d5469164712e35373a43e8b9f11564053068fbe911", "kind": "lnz", "file": "lnz/CLOT_SWEATERPOLKA2.clz"},
+    {"type": "FLH", "name": "CLOT_SWEATERPOLKA2", "language": 1033, "codepage": 0, "rva": 34776, "size": 412, "sha256": "803c6f6ab21a484074a981f7faba49265d5b802ff40e24aadd78a58a2732b055", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATERPOLKA2.flh", "note": {"label": "Red Polka Sweater"}},
+    {"type": "FLH", "name": "CLOT_SWEATERPOLKA2_AWAY", "language": 1033, "codepage": 0, "rva": 35192, "size": 52, "sha256": "d15f215eaba1d73c8d86477440e149421b57b3214ddc446741f42fce277b9763", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATERPOLKA2_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_SWEATERPOLKA2", "language": 1033, "codepage": 0, "rva": 35248, "size": 67088, "sha256": "6f73041aa769621564e0b060e970215285d776ee2191d386e87e460cf4f3c813", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATERPOLKA2.jxl", "note": {"frames": "filmstrips/CLOT_SWEATERPOLKA2.flh", "palette": "game", "label": "Red Polka Sweater"}, "picture": {"sha256": "ae1ebe6df417acf7eb1d846b8e5d1db14af980d142d3ef61566deead4cb07b0f", "size": 70846, "width": 108, "height": 646, "bits": 8, "head": "424dbe1401000000000036040000280000006c0000008602000001000800000000008810010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "FLM", "name": "CLOT_SWEATERPOLKA2_AWAY", "language": 1033, "codepage": 0, "rva": 102336, "size": 7372, "sha256": "2a1ee92842d024070ffb0aed25b669db7da931f629372ae47d68987f29fcfc01", "kind": "filmstrips", "file": "filmstrips/CLOT_SWEATERPOLKA2_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_SWEATERPOLKA2_AWAY.flh", "palette": "game"}, "picture": {"sha256": "be3d0df835547492e7fa2760c02c7ff9020ae25c5ae24aa62b361e108b6086e1", "size": 8450, "width": 76, "height": 97, "bits": 8, "head": "424d022100000000000036040000280000004c000000610000000100080000000000cc1c000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SWEATERPOLKA2", "language": 1033, "codepage": 0, "rva": 109712, "size": 56, "sha256": "30d711cecbbac05f3b3900eb438251b09304ad0c03ca4384793b12c31e7af6dc", "kind": "text", "file": "text/BEVENT_CLOT_SWEATERPOLKA2.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SWEATERPOLKA2", "language": 1033, "codepage": 0, "rva": 109768, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_SWEATERPOLKA2.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 109840, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 109920, "size": 136, "sha256": "6eef259a757a5a2a5681ae31e3b40fd450261ad5e9d152ba2486fd0d25018961", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33632, "size": 76, "sha256": "5e5da1244db709796512d71fff14f2360f87a06c7ea3e7bba51bd31bcf7168df", "kind": "load info", "file": "load info.json"}
+  ]
+}

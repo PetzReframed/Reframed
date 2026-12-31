@@ -12,6 +12,8 @@ import shutil
 import stat
 import uuid
 
+from server.shared.babyz_house import ASSET_LIMIT, is_asset_name
+
 IDENTIFIER = re.compile(r'[a-f0-9]{64}')
 FILENAME = re.compile(r'[A-Za-z0-9_.-]+')
 MAX_FILES = 512
@@ -121,6 +123,62 @@ def load_release(directory: Path, identifier: str) -> WebRelease:
     for name in files:
         release.read(name)
     return release
+
+
+def cached_house_asset(path):
+    """Previous tabs can ask for one old file. Verify that file again without loading entire houses into RAM."""
+    try:
+        _plain(path.parent, path.parent.parent)
+        info = _plain(path, path.parent)
+        if stat.S_ISREG(info.st_mode) and info.st_size <= MAX_BYTES:
+            with path.open('rb') as source:
+                body = source.read(info.st_size)
+            if hashlib.sha256(body).hexdigest() == path.stem:
+                return body
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def retain_house_assets(root, identifier, assets):
+    """One copy per content address. Only the current page and two prior distinct stock pages retain files."""
+    if not IDENTIFIER.fullmatch(identifier) or len(assets) > ASSET_LIMIT or not all(map(is_asset_name, assets)):
+        raise ValueError('Invalid Babyz release')
+    root.mkdir(parents=True, exist_ok=True)
+    _plain(root, root.parent)
+    index = root / 'releases.json'
+    history = {}
+    if index.exists():
+        history, _ = _json(index, 3 * ASSET_LIMIT * 80 + 512)
+        if not isinstance(history, dict) or len(history) > 3 or any(
+                not IDENTIFIER.fullmatch(key) or not isinstance(files, list) or len(files) > ASSET_LIMIT
+                or not all(map(is_asset_name, files)) for key, files in history.items()):
+            raise ValueError('Invalid Babyz release cache')
+    before = {name for files in history.values() for name in files}
+    history.pop(identifier, None)
+    while len(history) >= 3:
+        del history[next(iter(history))]
+    history[identifier] = sorted(assets)
+
+    def store(path, data):
+        temporary = root / ('.pending-' + uuid.uuid4().hex)
+        try:
+            with temporary.open('xb') as output:
+                output.write(data)
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+    # The caller supplies verified in-memory stock files. Never cache the HTML or anything beside it.
+    for name, body in assets.items():
+        path = root / name
+        if name not in before or not path.is_file() or path.is_symlink() or path.stat().st_size != len(body):
+            store(path, body)
+    store(index, json.dumps(history, separators=(',', ':')).encode('ascii'))
+    retained = {name for files in history.values() for name in files}
+    for name in before - retained:
+        (root / name).unlink(missing_ok=True)
+    return {name: root / name for name in retained - assets.keys()}
 
 
 class WebReleases:

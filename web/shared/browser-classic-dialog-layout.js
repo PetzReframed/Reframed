@@ -9,7 +9,7 @@ import {smallGameControlsMedia} from './browser-game-area.js';
 // page-owned <dialog> element (Oddballz): its controls are the page's own
 // elements, placed where the original template puts them; the page keeps their
 // listeners, so what each control does is unchanged.
-import {installClassicDialogStyle,classicDialogFrame,classicDialogFont,classicLabel,browserCaptionMove} from './browser-classic-dialog-style.js';
+import {installClassicDialogStyle,classicDialogFrame,classicDialogFont,classicLabel,browserCaptionMove,browserDialogArea} from './browser-classic-dialog-style.js';
 import {browserWindowGrip} from './browser-window-resize.js';
 
 // Dialog units to pixels: a horizontal unit is a quarter of the font's base
@@ -170,7 +170,7 @@ const shown=node=>!node.disabled&&!node.closest?.('[hidden]')&&node.style.displa
 // the fit above is left out; false, and whatever it changed must be as the layout left it.
 // resizable (port addition): the size grip of the port's windows (browser-window-resize.js), made anew with each
 // layout, so that the window is never smaller than this template; its controls follow classicTemplateReflow.
-export function layoutClassicDialog(dialog,template,{id=null,heading=null,client=null,adopt=()=>null,extras=[],flat=[],closeLabel='Close window',onClose=null,anchor=null,phone=null,resizable=false}={}){
+export function layoutClassicDialog(dialog,template,{id=null,heading=null,client=null,adopt=()=>null,extras=[],flat=[],closeLabel='Close window',onClose=null,anchor=null,area=null,phone=null,resizable=false}={}){
  const doc=dialog.ownerDocument,view=doc.defaultView;installClassicDialogStyle(doc);installPageDialogStyle(doc);
  const u=classicDialogUnits(doc,template.font),frame=classicDialogFrame(template.style,template.exStyle??0),outer={width:u.x(template.width)+frame.left+frame.right,height:u.y(template.height)+frame.top+frame.bottom};
  let state=states.get(dialog);
@@ -178,12 +178,12 @@ export function layoutClassicDialog(dialog,template,{id=null,heading=null,client
  else{
   const title=doc.createElement('div'),close=frame.close?doc.createElement('button'):null,caption=heading??doc.createElement('span');
   if(heading)Object.assign(heading.style,HEADING);classicDialogCaption(title,caption,close,frame,closeLabel);
-  let area=client;if(!area){area=doc.createElement('div');area.append(...dialog.childNodes);dialog.appendChild(area);}
+  let clientArea=client;if(!clientArea){clientArea=doc.createElement('div');clientArea.append(...dialog.childNodes);dialog.appendChild(clientArea);}
   dialog.classList.add('nd-window');if(frame.border===3)dialog.classList.add('nd-frame3');else if(frame.border===1)dialog.classList.add('nd-frame1');
   if(frame.caption)dialog.insertBefore(title,dialog.firstChild);
-  state={title,caption,close,client:area,created:[],controls:[],defaultId:0,fit:()=>{}};states.set(dialog,state);
+  state={title,caption,close,client:clientArea,created:[],controls:[],defaultId:0,area,fit:()=>{}};states.set(dialog,state);
   close?.addEventListener('click',onClose??(()=>requestCancel(dialog)));
-  if(frame.caption)browserCaptionMove(title,dialog,{area:()=>doc.documentElement,buttons:close?[close]:[]});
+  if(frame.caption)browserCaptionMove(title,dialog,{area:()=>browserDialogArea(doc,state.area),buttons:close?[close]:[]});
   dialog.addEventListener('keydown',event=>{
    if(event.defaultPrevented||event.isComposing)return;const s=states.get(dialog);
    if(event.key==='Tab'){
@@ -230,24 +230,32 @@ export function layoutClassicDialog(dialog,template,{id=null,heading=null,client
   controls.push({id:item.id,index,item,kind,node,local,adopted,focus:given?.focus??node,grow:given?.grow===true});
  });
  for(const extra of extras){extra.node.classList.add('nd-static');Object.assign(extra.node.style,{position:'absolute',boxSizing:'border-box',left:`${u.x(extra.x)}px`,top:`${u.y(extra.y)}px`,width:`${u.x(extra.width)}px`,height:`${u.y(extra.height)}px`,margin:'0',overflow:'hidden'});}
- let fittedWidth,fittedHeight;
+ state.area=area;
+ let fittedKey;
  const fit=(onlyIfResized=false)=>{
   // A mobile browser can update its visible viewport before delivering window.resize.
   // Check again on opening, preserving a dragged window when its viewport is unchanged.
   const visual=view.visualViewport,unzoomed=visual?.scale===1;
   const w=Math.min(view.innerWidth,doc.documentElement.clientWidth||view.innerWidth,unzoomed?visual.width:Infinity);
   const h=Math.min(view.innerHeight,doc.documentElement.clientHeight||view.innerHeight,unzoomed?visual.height:Infinity);
-  if(onlyIfResized&&w===fittedWidth&&h===fittedHeight)return;
-  fittedWidth=w;fittedHeight=h;
+  const g=area?.()?.getBoundingClientRect?.();
+  const inArea=g?.width>0&&g?.height>0?{left:Math.round(Math.max(0,g.left)),top:Math.round(Math.max(0,g.top)),right:Math.round(Math.min(w,g.right)),bottom:Math.round(Math.min(h,g.bottom))}:null;
+  const bounds=inArea&&inArea.right-inArea.left>=160?(inArea.bottom-inArea.top>=Math.min(h,outer.height+16)?inArea:{...inArea,bottom:h}):{left:0,top:0,right:w,bottom:h};
+  const key=`${w}x${h}:${bounds.left},${bounds.top},${bounds.right},${bounds.bottom}`;
+  if(onlyIfResized&&key===fittedKey)return;
+  fittedKey=key;
   if(phone?.(w,h,outer,state.client))return;
-  const scale=Math.min(1,(w-16)/outer.width,(h-16)/outer.height),shownWidth=outer.width*scale,shownHeight=outer.height*scale,box=template.style&0x800?null:anchor?.()??null;
-  const hold=(n,room)=>Math.round(Math.max(8,Math.min(n,room-8))),left=hold(box?box.left+u.x(template.x)*scale:(w-shownWidth)/2,w-shownWidth),top=hold(box?box.top+u.y(template.y)*scale:(h-shownHeight)/2,h-shownHeight);
+  const bw=bounds.right-bounds.left,bh=bounds.bottom-bounds.top;
+  const scale=Math.min(1,(bw-16)/outer.width,(bh-16)/outer.height),shownWidth=outer.width*scale,shownHeight=outer.height*scale,box=template.style&0x800?null:anchor?.()??null;
+  const hold=(n,low,high)=>Math.round(Math.max(low+8,Math.min(n,Math.max(low+8,high-8))));
+  const left=hold(box?box.left+u.x(template.x)*scale:bounds.left+(bw-shownWidth)/2,bounds.left,bounds.right-shownWidth);
+  const top=hold(box?box.top+u.y(template.y)*scale:bounds.top+(bh-shownHeight)/2,bounds.top,bounds.bottom-shownHeight);
   Object.assign(dialog.style,{position:'fixed',margin:'0',left:`${left}px`,top:`${top}px`,right:'auto',bottom:'auto',zIndex:'2',transformOrigin:'0 0',scale:scale<1?String(scale):''});
  };
  Object.assign(state,{created,controls,defaultId,fit});fit();
  if(resizable){
   const reflow=classicTemplateReflow(controls,u.y(template.height));state.grip?.remove();
-  state.grip=browserWindowGrip(dialog,{area:()=>doc.documentElement,resize:(width,height)=>{
+  state.grip=browserWindowGrip(dialog,{area:()=>browserDialogArea(doc,state.area),resize:(width,height)=>{
    const extra=Math.max(0,height-outer.height);Object.assign(dialog.style,{width:`${width}px`,height:`${height}px`});
    for(const c of reflow.bottom)c.node.style.top=`${c.local.y+extra}px`;
    for(const c of reflow.grow)c.node.style.height=`${c.local.height+extra}px`;
@@ -264,8 +272,8 @@ export function layoutClassicDialog(dialog,template,{id=null,heading=null,client
 // pixels) it has 16-pixel text and 44-pixel buttons, as the port's pickers have.
 // resizable: a reading window (Oddballz's Help) has the port windows' size grip (browser-window-resize.js); a
 // question or a notice keeps its size, as a message box does.
-export function classicFlowDialog(dialog,{heading=null,title='',closeLabel='Close window',onClose=null,buttons=[],combos=[],edits=[],panes=[],width=null,resizable=false}={}){
- const doc=dialog.ownerDocument;if(states.has(dialog))return states.get(dialog);
+export function classicFlowDialog(dialog,{heading=null,title='',closeLabel='Close window',onClose=null,buttons=[],combos=[],edits=[],panes=[],width=null,area=null,resizable=false}={}){
+ const doc=dialog.ownerDocument,view=doc.defaultView;if(states.has(dialog))return states.get(dialog);
  installClassicDialogStyle(doc);installPageDialogStyle(doc);
  const bar=doc.createElement('div'),close=doc.createElement('button'),caption=heading??doc.createElement('span'),body=doc.createElement('div');
  if(heading==null)caption.textContent=title;else Object.assign(heading.style,HEADING);
@@ -274,7 +282,22 @@ export function classicFlowDialog(dialog,{heading=null,title='',closeLabel='Clos
  dialog.classList.add('nd-window','nd-frame3');dialog.dataset.classicFlow='true';if(width)dialog.style.width=`min(${width}px,calc(100vw - 16px))`;
  for(const node of buttons)node.classList.add('nd-push');for(const node of combos)node.classList.add('nd-combo');
  for(const node of edits)node.classList.add('nd-edit','nd-sunken');for(const node of panes)node.classList.add('nd-sunken','nd-scroll','nd-pane');
- close.addEventListener('click',onClose??(()=>requestCancel(dialog)));browserCaptionMove(bar,dialog,{area:()=>doc.documentElement,buttons:[close]});
- if(resizable)browserWindowGrip(dialog,{area:()=>doc.documentElement});
+ close.addEventListener('click',onClose??(()=>requestCancel(dialog)));browserCaptionMove(bar,dialog,{area:()=>browserDialogArea(doc,area),buttons:[close]});
+ if(resizable)browserWindowGrip(dialog,{area:()=>browserDialogArea(doc,area)});
+ if(area){
+  const place=()=>{
+   const g=area()?.getBoundingClientRect?.();
+   if(g?.width>=320&&g?.height>=360&&view?.innerWidth>0&&view?.innerHeight>0){
+    const left=Math.max(0,Math.round(g.left)),top=Math.max(0,Math.round(g.top)),right=Math.max(0,Math.round(view.innerWidth-g.right)),bottom=Math.max(0,Math.round(view.innerHeight-g.bottom));
+    if(left+right<view.innerWidth&&top+bottom<view.innerHeight){
+     Object.assign(dialog.style,{left:left+'px',top:top+'px',right:right+'px',bottom:bottom+'px',maxHeight:`${Math.max(160,view.innerHeight-top-bottom-16)}px`});
+     return;
+    }
+   }
+   if(dialog.style?.right)Object.assign(dialog.style,{left:'',top:'',right:'',bottom:'',maxHeight:''});
+  };
+  dialog.addEventListener('beforetoggle',event=>{if(event.newState==='open')place();});
+  view?.addEventListener?.('resize',()=>{if(dialog.open)place();});
+ }
  const state={dialog,title:bar,caption,close,body};states.set(dialog,state);return state;
 }

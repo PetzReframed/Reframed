@@ -5,8 +5,8 @@ the main window the WM_COMMAND of a menu row: Web > Web Fun Pack (0x4e4f; 4050b0
 browser, so it ends in the original error box, ErrorMessage 401380) and Options > General Options (0x4e2a; DialogBox
 128, an original dialog the dialog platform draws, as the litter's naming dialog 188 is). The page's Web menu shows
 links of its own in place of Web's rows (web/shared/browser-application-menu-platform.js), but the posted command still
-runs the original arm. The windows are Debug Options, Cheat
-Options and File > File Manager in the game area, and Help > Licence..., which lies in the game view instead.
+runs the original arm. The windows are Debug Options, Tools > Toy Case
+and File > File Manager in the game area, and Help > Licence..., which lies in the game view instead.
 
 For each window and each dialog:
 - the dialog is on top and takes the input: its button is what lies under the button's own centre, and a real click on
@@ -18,7 +18,7 @@ For each window and each dialog:
   caption; no point of the window takes a press, and Playwright cannot click its close box;
 - after the dialog has closed, the same window is back as it was: not inert, at its own z-index, the active caption on
   the screen, every point of it takes presses again, and it has the keyboard focus. Then one of its controls acts (Debug
-  Options' Refresh diagnostics, Cheat Options' Toys tab, File Manager' Songz folder) and it closes: by its Close button,
+  Options' Refresh diagnostics, Toy Case's Refresh, File Manager' Songz folder) and it closes: by its Close button,
   the Licence window by Escape, which reaches it only with its focus given back.
 
 All of it at 1200 by 900, then at a phone size (390 by 844, touch: the fitted game area is scaled). Before the fix the
@@ -30,7 +30,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeout
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
-from tests.petz.check_browser_native_options import start, menu
+from tests.petz.check_browser_native_options import start, menu, open_toy_case
 from tests.petz.native_application_context import native, application_worker
 
 ROOT = Path(__file__).parents[2]
@@ -79,7 +79,6 @@ class Panel:
 def panels(page):
     busy = lambda kind: page.wait_for_function(f"()=>document.querySelector('[data-browser-options={kind}] [role=dialog]')?.getAttribute('aria-busy')==='false'", timeout=120000)
     def open_debug(): menu(page, '^Debug Options')
-    def open_cheat(): menu(page, '^Cheat Options')
     def open_local():
         page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click(); page.get_by_role('menuitem', name='File Manager...', exact=True).click()
     def open_licence():
@@ -90,7 +89,9 @@ def panels(page):
         before = node.locator('textarea').input_value(); node.get_by_role('button', name='Refresh Diagnostics', exact=True).click(); busy('debug')
         return {'refreshed': node.locator('[role=dialog] > div > p').first.inner_text(), 'diagnostics': len(before) > 0}
     def act_cheat(node):
-        tab = node.get_by_role('tab', name='Toys', exact=True); tab.click(); assert tab.get_attribute('aria-selected') == 'true'; return {'tab': 'Toys'}
+        node.get_by_role('button', name='Refresh', exact=True).click(); busy('cheat')
+        assert node.get_by_role('button', name='Unlock All', exact=True).is_visible()
+        return {'refreshed': node.locator('[role=status]').first.inner_text()}
     def act_local(node):
         folder = node.locator('[data-local-files-folder=songz]'); folder.click(); page.wait_for_timeout(150)
         assert node.locator('[data-local-files-folder=songz]').get_attribute('aria-selected') == 'true'; return {'folder': 'songz'}
@@ -99,7 +100,7 @@ def panels(page):
     def close_key(node): page.keyboard.press('Escape')
     def close_button(label): return lambda node: node.get_by_role('button', name=label, exact=True).click()
     return [Panel('Debug Options', '[data-browser-options="debug"]', open_debug, lambda: busy('debug'), act_debug, close_button('Close window')),
-            Panel('Cheat Options', '[data-browser-options="cheat"]', open_cheat, lambda: busy('cheat'), act_cheat, close_button('Close window')),
+            Panel('Toy Case', '[data-browser-options="cheat"]', lambda: open_toy_case(page), lambda: busy('cheat'), act_cheat, close_button('Close window')),
             Panel('File Manager', '[data-browser-options="local-files"]', open_local, settle_local, act_local, close_button('Close window')),
             Panel('Licence', '[data-licence]', open_licence, lambda: page.wait_for_timeout(200), act_licence, close_key, game_area=False)]
 

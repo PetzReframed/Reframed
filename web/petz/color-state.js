@@ -128,7 +128,7 @@ export function nativeShadeMaterials(model, shades) {
     return { ...line, color: color(resolved), textureBall: owner, textureColorIndex: resolved.colorIndex };
   });
   const marks = model.paintballs === undefined ? [] : model.paintballs;
-  if (!Array.isArray(marks) || marks.length > 512) throw new Error("Native shaded paint requires bounded markings.");
+  if (!Array.isArray(marks) || marks.length > 4096) throw new Error("Native shaded paint requires bounded markings.");
   const paintballs = Array.from(marks, mark => {
     if (!mark || !Number.isInteger(mark.ball) || mark.ball < 0 || mark.ball >= count) {
       throw new Error("Native shaded paint requires a valid parent ball.");
@@ -165,7 +165,13 @@ export function applyNativeColorState(model, bytes) {
     if (!state.ballMask[index]) return { ...ball };
     const colorIndex = state.ballColors[index];
     if (!paletteIndex(colorIndex)) throw new Error(`Active color snapshot ball ${index} is outside the palette.`);
-    return { ...ball, colorIndex, color: renderColor(colorIndex) };
+    // Native paint changes the ball slot but leaves the whisker ink captured at LNZ load intact.
+    const changed = { ...ball, colorIndex, color: renderColor(colorIndex) };
+    if (ball.whiskerTip) {
+      changed.whiskerColor = ball.whiskerColor ?? ball.color;
+      changed.whiskerColorIndex = ball.whiskerColorIndex ?? ball.colorIndex;
+    }
+    return changed;
   };
   const balls = Array.from(model.balls, updateBall);
   const addedBalls = added === undefined ? [] : Array.from(added, (ball, index) => updateBall(ball, baseCount + index));

@@ -7,11 +7,6 @@ def dismiss_tip(page,record):
 
 
 
-def select_toys(panel):
-    tab=panel.get_by_role('tab',name='Toys',exact=True)
-    tab.click(timeout=5000)
-    assert tab.get_attribute('aria-selected')=='true','Public Toys tab did not select'
-
 def close_owned_panels(page,owned,record):
     for kind in ('cheat','debug'):
         if kind not in owned:continue

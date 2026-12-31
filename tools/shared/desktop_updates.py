@@ -6,9 +6,11 @@ import json
 from pathlib import Path
 import re
 import shutil
+import subprocess
 
 
-LABELS = {'petz': 'Petz-Reframed', 'oddballz': 'Oddballz-Reframed'}
+ROOT = Path(__file__).resolve().parents[2]
+LABELS = {'petz': 'Petz-Reframed', 'oddballz': 'Oddballz-Reframed', 'babyz': 'Babyz-Reframed'}
 PACKAGES = {
     'windows-x64': ('nsis', '.exe'),
     'macos-universal': ('dmg', '.dmg'),
@@ -40,14 +42,34 @@ def valid_version(version):
     )
 
 
-def package_version(ref_type, ref_name, run_number):
+def commit_count(root=ROOT):
+    shallow = subprocess.check_output(
+        ['git', 'rev-parse', '--is-shallow-repository'],
+        cwd=root, text=True,
+    ).strip()
+    if shallow != 'false':
+        raise ValueError('Desktop package versioning requires a full Git history')
+    return subprocess.check_output(
+        ['git', 'rev-list', '--count', 'HEAD'],
+        cwd=root, text=True,
+    ).strip()
+
+
+def package_version(ref_type, ref_name, revisions=None, *, root=ROOT):
     if ref_type == 'tag':
         if not ref_name.startswith('v') or len(ref_name) > 128 or not valid_version(ref_name[1:]):
             raise ValueError('Desktop version tags must start with v followed by a package version')
         return ref_name[1:]
-    if not re.fullmatch('[1-9][0-9]*', run_number):
-        raise ValueError('Invalid workflow run number')
-    minor, patch = divmod(int(run_number), 65535)
+    if revisions is None:
+        revisions = commit_count(root)
+    if not isinstance(revisions, str) or not re.fullmatch('[1-9][0-9]*', revisions):
+        raise ValueError('Invalid commit count')
+    # Start branch builds at 0.1.x so commit-counted packages sort above earlier 0.0.x workflow-run builds
+    # while staying below tagged 1.x releases and within Windows 16-bit PE version fields.
+    minor, patch = divmod(int(revisions), 65535)
+    minor += 1
+    if minor > 65535:
+        raise ValueError('Commit count exceeds desktop package version range')
     return f'0.{minor}.{patch}'
 
 
@@ -97,7 +119,7 @@ def collect(game, platform, target, output, config):
 def write_feeds(inputs, assets, tag):
     expected = {f'{game}-{platform}.json' for game in LABELS for platform in TARGETS}
     if {p.name for p in inputs.iterdir()} != expected:
-        raise ValueError('Expected all six desktop update metadata files')
+        raise ValueError('Expected all nine desktop update metadata files')
     extras = set()
     for game in LABELS:
         versions, platforms = set(), {}

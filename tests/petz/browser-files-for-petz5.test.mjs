@@ -5,13 +5,15 @@
 // made by the game's photo writers; the stores are stand-ins that give what the real ones give (each file in its
 // original form, rebuilt from what they keep).
 import test from 'node:test';import assert from 'node:assert/strict';
-import {exportBrowserFilesForPetz5,exportTargetLines} from '../../web/petz/browser-export-target.js';
+import {inspectPetHeader} from '../../web/petz/pet-save.js';
+import {exportBrowserFilesForPetz5,exportTargetFile,exportTargetLines} from '../../web/petz/browser-export-target.js';
 import {browserPictureGalleryBmp} from '../../web/shared/browser-picture-gallery.js';
 import {encodePhotoPng} from '../../web/shared/browser-photo-encoding.js';
 import {browserPngToBmp} from '../../web/shared/browser-picture-png.js';
 import {crc32} from '../../web/shared/browser-file-backup.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
-import {authoredCurrentSave} from './native-authored-save-fixture.mjs';
+import {nativeLoadInfoStorage} from '../../web/petz/native-breed-load-info.js';
+import {authoredCurrentSave,setupAuthoredSave} from './native-authored-save-fixture.mjs';
 import {TEST_PETS} from './test-pets.js';
 
 const enc=text=>Uint8Array.from(text,c=>c.charCodeAt(0));
@@ -51,7 +53,48 @@ async function members(file){
 }
 const same=(found,member,bytes)=>assert.deepEqual(Buffer.from(found.get(member)),Buffer.from(bytes),member);
 
-test('files for the original Petz 5: every pet, playscene and Editor sound as it is, the photos as BMP, the local files in their folders, and what only this game has listed as left out',async()=>{
+test('Petz 5 downloads and backups restore only the stock breed path and header checksum',async()=>{
+ for(const [pet,folder,path,original] of [
+  [TEST_PETS.sow,'Adopted Petz','\\Resource\\Pigz\\Pig.pig','\\Resource\\Dogz\\Pig.dog'],
+  [TEST_PETS.doe,'Returned Petz','\\Resource\\Bunnyz\\Bunny.bunny','\\Resource\\Catz\\Bunny.cat'],
+ ]){
+  const file={directory:folder,name:pet.name+'.pet',bytes:authoredCurrentSave(pet,{breed:pet.breed,definitionPath:path,flags:8})};
+  const before=file.bytes.slice();
+  assert.equal(exportTargetFile('reframed','petz',file),file);
+  const made=exportTargetFile('petz5','petz',file);
+  assert.equal(made.name,file.name);
+  assert.equal(inspectPetHeader(made.bytes).definitionPath,original);
+  assert.deepEqual(made.bytes.subarray(0,0x202),before.subarray(0,0x202));
+  assert.ok(made.bytes.subarray(0x202+original.length,0x306).every(b=>b===0));
+  assert.deepEqual(made.bytes.subarray(0x306,0x31c),before.subarray(0x306,0x31c));
+  assert.deepEqual(made.bytes.subarray(0x31e),before.subarray(0x31e));
+  assert.equal(exportTargetFile('petz5','petz',made),made);
+  const result=await exportBrowserFilesForPetz5({...stores(),pets:{loadFiles:async()=>[file]},keeper});
+  assert.deepEqual([result.pets,result.leftOut],[1,[]]);
+  same(await members(result.file),folder+'/'+file.name,made.bytes);
+  // Read both formats with no Reframed remapping to repair an incorrect path.
+  for(const bytes of [made.bytes,exportTargetFile('petz4','petz',file).bytes]){
+   const saved=setupAuthoredSave(bytes);
+   assert.equal(saved.read(false),true);
+   const row=nativeLoadInfoStorage(saved.header);
+   assert.equal(Buffer.from(row.field202).toString().split('\0')[0],original);
+   saved.retire();
+  }
+  assert.deepEqual(file.bytes,before);
+ }
+});
+
+test('breed path conversion accepts Windows case and separator variants without repairing a damaged header',()=>{
+ const bytes=authoredCurrentSave(PIG,{breed:PIG.breed,definitionPath:'/resource/PIGZ/pig.PIG',flags:8});
+ const file={name:PIG.name+'.pet',bytes};
+ assert.equal(inspectPetHeader(exportTargetFile('petz5','petz',file).bytes).definitionPath,'\\Resource\\Dogz\\Pig.dog');
+ bytes[0x31c]^=1;
+ assert.throws(()=>exportTargetFile('petz5','petz',file),{code:'hosted'});
+ assert.throws(()=>exportTargetFile('petz4','petz',file),{code:'unreadable'});
+ assert.equal(exportTargetFile('reframed','petz',file),file);
+});
+
+test('files for the original Petz 5: pets, playscenes and Editor sounds, the photos as BMP, the local files in their folders, and what only this game has listed as left out',async()=>{
  const WAVE=enc('RIFF....WAVE'),SKIN=enc('BM skin'),SCENE=enc('Playscene Editor scene'),HEXCAT=enc('MZ cat'),OLDDOG=enc('MZ dog');
  const given=stores({shots:[['petz0.bmp',BMP],['petz0.jxl',JXL],['petz1.png',PNG],['petz2.gif',GIF],['petz3.jxl',DAMAGED]],scenes:[{name:'Garden.env',bytes:SCENE}],
   uploads:[{folder:'Playscene Editor',name:'Chime.wav',bytes:WAVE},{folder:'Uploads',name:'picked.bmp',bytes:BMP}],
@@ -60,7 +103,7 @@ test('files for the original Petz 5: every pet, playscene and Editor sound as it
  const result=await exportBrowserFilesForPetz5({...given,keeper,decodeGif,loadModLock:async()=>({})});
  assert.match(result.file.name,/^petz-5-files-\d{8}T\d{6}\.\d{3}Z\.zip$/);assert.equal(result.file.type,'application/zip');
  const found=await members(result.file),[cat,dog]=pets();
- assert.deepEqual([...found.keys()],[`Adopted Petz/${CAT.name}.pet`,`RunAway Petz/${DOG.name}.pet`,'Resource/Area/Garden.env',
+ assert.deepEqual([...found.keys()],[`Adopted Petz/${CAT.name}.pet`,`RunAway Petz/${DOG.name}.pet`,`Adopted Petz/${PIG.name}.pet`,'Resource/Area/Garden.env',
   'PetzPix/petz0.bmp','PetzPix/petz0 (2).bmp','PetzPix/petz1.bmp','PetzPix/petz2.bmp','Resource/Playscene Editor/Chime.wav',
   'Resource/Songz/tune.wav','Skinz/case.bmp','Resource/Catz/Hexcat.cat'],'no backup.json: it is no backup');
  // A pet, a playscene, a sound and a local file are the files themselves, the pet in its own folder.
@@ -72,14 +115,14 @@ test('files for the original Petz 5: every pet, playscene and Editor sound as it
  // name a BMP photo has takes the gallery's next free name.
  same(found,'PetzPix/petz0.bmp',BMP);same(found,'PetzPix/petz0 (2).bmp',BMP);same(found,'PetzPix/petz1.bmp',browserPngToBmp(PNG));same(found,'PetzPix/petz2.bmp',BMP);
  for(const member of [...found.keys()].filter(name=>name.startsWith('PetzPix/'))){const photo=found.get(member),view=new DataView(photo.buffer);assert.deepEqual([photo[0],photo[1],view.getUint16(28,true)],[0x42,0x4d,24],member);}
- assert.deepEqual([result.target,result.pets,result.playscenes,result.photos,result.files,result.lost],['petz5',2,1,4,4,[]]);
- assert.deepEqual(result.leftOut,[{code:'hosted',name:PIG.name,detail:''},{code:'photos',count:1},{code:'uploads',count:1},{code:'palettes',count:1},{code:'breeds',count:1},
+ assert.deepEqual([result.target,result.pets,result.playscenes,result.photos,result.files,result.lost],['petz5',3,1,4,4,[]]);
+ assert.deepEqual(result.leftOut,[{code:'photos',count:1},{code:'uploads',count:1},{code:'palettes',count:1},{code:'breeds',count:1},
   {code:'framePictures',count:2},{code:'settings',count:1},{code:'mods',count:1}]);
  // The window's lines, in the game's words: every line a whole sentence of the texts, none a bare key.
  const {t}=createBrowserI18n(),lines=exportTargetLines(result,t);
  assert.equal(lines.length,result.leftOut.length);
  for(const line of lines)assert.doesNotMatch(line,/exportTarget\.|\{|undefined/,line);
- assert.deepEqual(lines,[`${PIG.name}: it is a pig or a bunny, which only this game lets you adopt.`,'1 photo that could not be read.',
+ assert.deepEqual(lines,['1 photo that could not be read.',
   '1 file you chose from your computer: the original Petz 5 opens such a file where it is on your computer.','1 palette: the original Petz 5 draws every pet with the game\'s own colours.',
   '1 breed file made from a Petz 4 breed: its program is Petz 4\'s, which the original Petz 5 cannot load.','2 frame pictures: this game keeps them in its own way.',
   'Game settings, room contents and Case toys: the original Petz 5 keeps its own.','The mod pack selection: the original Petz 5 has no mod packs.']);
@@ -89,8 +132,9 @@ test('files for the original Petz 5: every pet, playscene and Editor sound as it
 });
 
 test('files for the original Petz 5: nothing the original can hold gives no file, a GIF photo needs the page\'s decoder, the breeds are inspected only when there are some, and a local file that cannot be read stops it',async()=>{
- // Only the pig, which the original cannot hold: no file, and the list still says why.
- const only={...stores(),pets:{loadFiles:async()=>pets().slice(2)}};
+ // A custom breed with no stock equivalent must not be silently changed to Pig.dog.
+ const unknown=authoredCurrentSave(PIG,{breed:PIG.breed,definitionPath:'\\Resource\\Pigz\\Other.pig'});
+ const only={...stores(),pets:{loadFiles:async()=>[{...PETS[2],bytes:unknown}]}};
  const none=await exportBrowserFilesForPetz5({...only,keeper});
  assert.deepEqual([none.file,none.leftOut],[null,[{code:'hosted',name:PIG.name,detail:''}]]);
  // Without the page's decoder a GIF photo cannot be read; without breed files the inspection is not asked (it would throw).

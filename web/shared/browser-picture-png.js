@@ -57,7 +57,14 @@ function inflate(packed,size){
  try{const stream=new Unzlib(piece=>{if(at+piece.length>size)refuse('corrupt');out.set(piece,at);at+=piece.length;});for(let i=0;i<packed.length;i+=16384)stream.push(packed.subarray(i,i+16384),i+16384>=packed.length);}catch{refuse('corrupt');}
  if(at!==size)refuse('corrupt');return out;
 }
-export function browserPngToBmp(bytes){
+export function browserPngToBmp(bytes){return decodePng(bytes,4096,false);}
+// Textures need unblended samples and their original alpha. Check the
+// caller's smaller limit at the header, before inflating any scanlines.
+export function browserPngToRgba(bytes,maxSide=4096){
+ if(!Number.isInteger(maxSide)||maxSide<1||maxSide>4096)refuse('dimensions');
+ return decodePng(bytes,maxSide,true);
+}
+function decodePng(bytes,maxSide,rgba){
  if(!(bytes instanceof Uint8Array)||browserPictureKind(bytes)!=='png')refuse('corrupt');if(bytes.length>BROWSER_PICTURE_PNG_MAX_BYTES)refuse('size');
  const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),parts=[];let at=8,head=null,palette=null,trns=null,ended=false;
  while(!ended){
@@ -66,7 +73,7 @@ export function browserPngToBmp(bytes){
   const data=bytes.subarray(at+8,at+8+size);
   if(!head){if(type!=='IHDR'||size!==13)refuse('corrupt');head={width:v.getUint32(at+8),height:v.getUint32(at+12),depth:data[8],color:data[9],interlace:data[12]};
    if(!DEPTHS[head.color]?.includes(head.depth)||data[10]||data[11]||data[12]>1||!head.width||!head.height)refuse('corrupt');
-   if(head.width>4096||head.height>4096||head.width*head.height>4194304)refuse('dimensions');}
+   if(head.width>maxSide||head.height>maxSide||head.width*head.height>4194304)refuse('dimensions');}
   else if(type==='acTL')refuse('animated');
   else if(type==='PLTE'){if(!size||size%3||size>768)refuse('corrupt');palette=data;}
   else if(type==='tRNS')trns=data;
@@ -101,14 +108,20 @@ export function browserPngToBmp(bytes){
   raw=whole;}
  const sample=(s,i)=>depth===16?raw[s+i*2]<<8|raw[s+i*2+1]:depth===8?raw[s+i]:(raw[s+((i*depth)>>3)]>>(8-depth-((i*depth)&7)))&((1<<depth)-1);
  const wide=depth===16?(x=>x>>8):depth===8?(x=>x):(x=>Math.round(x*255/((1<<depth)-1))),key=k=>trns&&trns.length>=2*(k+1)?trns[k*2]<<8|trns[k*2+1]:-1;
- const stride=(width*3+3)&~3,out=new Uint8Array(54+stride*height),d=new DataView(out.buffer);
- d.setUint16(0,0x4d42,true);d.setUint32(2,out.length,true);d.setUint32(10,54,true);d.setUint32(14,40,true);d.setInt32(18,width,true);d.setInt32(22,height,true);d.setUint16(26,1,true);d.setUint16(28,24,true);d.setUint32(34,stride*height,true);
+ const stride=(width*3+3)&~3,out=new Uint8Array(rgba?width*height*4:54+stride*height);
+ if(!rgba){
+  const d=new DataView(out.buffer);
+  d.setUint16(0,0x4d42,true);d.setUint32(2,out.length,true);d.setUint32(10,54,true);d.setUint32(14,40,true);d.setInt32(18,width,true);d.setInt32(22,height,true);d.setUint16(26,1,true);d.setUint16(28,24,true);d.setUint32(34,stride*height,true);
+ }
  const blend=(c,a)=>Math.round((c*a+255*(255-a))/255);
  for(let y=0;y<height;y++){const s=y*(row+1)+1,o=54+(height-1-y)*stride;
   for(let x=0;x<width;x++){let r,g,b,a=255;
    if(color===3){const k=sample(s,x);if(k*3+2>=palette.length)refuse('corrupt');r=palette[k*3];g=palette[k*3+1];b=palette[k*3+2];if(trns&&k<trns.length)a=trns[k];}
    else if(color===0||color===4){const k=sample(s,x*channels);r=g=b=wide(k);if(color===4)a=wide(sample(s,x*2+1));else if(k===key(0))a=0;}
    else{const kr=sample(s,x*channels),kg=sample(s,x*channels+1),kb=sample(s,x*channels+2);r=wide(kr);g=wide(kg);b=wide(kb);if(color===6)a=wide(sample(s,x*4+3));else if(trns&&trns.length>=6&&kr===key(0)&&kg===key(1)&&kb===key(2))a=0;}
-   out[o+x*3]=blend(b,a);out[o+x*3+1]=blend(g,a);out[o+x*3+2]=blend(r,a);}}
- return out;
+   if(rgba){const i=(y*width+x)*4;out[i]=r;out[i+1]=g;out[i+2]=b;out[i+3]=a;}
+   else{out[o+x*3]=blend(b,a);out[o+x*3+1]=blend(g,a);out[o+x*3+2]=blend(r,a);}
+  }
+ }
+ return rgba?{width,height,rgba:out}:out;
 }

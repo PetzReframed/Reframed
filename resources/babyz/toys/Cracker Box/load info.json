@@ -1,0 +1,9 @@
+{
+  "items": [
+    {"sprite": "Sprite_Cracker_Box_X1", "name": "Cracker Box", "id": 10018, "flags": "0x00008083"},
+    {"sprite": "Sprite_Cracker_X1", "name": "Elephant Cracker", "id": 10019, "flags": "0x00000001"},
+    {"sprite": "Sprite_Cracker_X2", "name": "Rhino Cracker", "id": 10020, "flags": "0x00000001"},
+    {"sprite": "Sprite_Cracker_X3", "name": "Tiger Cracker", "id": 10021, "flags": "0x00000001"},
+    {"sprite": "Sprite_Cracker_X4", "name": "Zebra Cracker", "id": 10022, "flags": "0x00000001"}
+  ]
+}

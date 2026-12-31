@@ -142,7 +142,7 @@ line by line as the program draws a frame, with its texture and its pupils, unde
 from the program, `ODDBALLZ.WAD`. This is the creature before its first update; how its scripts then move it is
 [milestone 5](#it-animates-milestone-5).
 
-General Options has no OK: a background chosen with its slider shows in the playpen as soon as its picture has loaded, and is saved then ([General Options](page-and-storage.md#general-options)). If saving it fails, it stays visible in the playpen, and the window's next save (a change of a box, Cancel, or a close that keeps) retries that choice without repainting the stage. If another playpen has saved a different background meanwhile, the retry preserves that selection and still saves the check box edits of the current window. An explicit new background selection takes effect normally. Reopen and two-tab regressions exercise these cases through the profile store.
+In General Options, a background chosen with its slider shows in the playpen as soon as its picture has loaded, and is saved then ([General Options](page-and-dialogs.md#general-options)). If saving it fails, it stays visible in the playpen, and the window's next save (a change of a box, Cancel, or a close that keeps) retries that choice without repainting the stage. If another playpen has saved a different background meanwhile, the retry preserves that selection and still saves the check box edits of the current window. An explicit new background selection takes effect normally. Reopen and two-tab regressions exercise these cases through the profile store.
 
 If the saved playpen background fails verification or cannot be read, startup keeps its default background and retains the saved filename for a retry. General Options writes only the checkboxes edited in that playpen. Changing the Grub Jar preference preserves a sound-effects preference saved by a second tab. A failed write is retried with the window's next save, and a later close with nothing left to save performs no additional write. General Options retries the preview when it opens and, once the slider moves, can replace the filename, including saving the native empty-string value for an explicit Logo selection. An absent profile row starts a fresh room on plain grey. Tests cover reopening with the original preference, a successful retry, and saving unrelated settings while the image is unavailable.
 
@@ -474,7 +474,7 @@ what was read, *general* = known behaviour of Windows, not checked on a running 
   (`1018:0e56`), hold a message text for 20 ms at a time (`1090:012a`), and feed `1020:001d`, the clock of the sliders
   (milliseconds / 17).
 - *Read earlier, not read again here.* The timer handler `11b0:36f1` has no test of the time: it returns without an
-  update only for the three words listed under [No menu or dialog stops the playpen](page-and-storage.md#no-menu-or-dialog-stops-the-playpen).
+  update only for the three words listed under [No menu or dialog stops the playpen](page-and-dialogs.md#no-menu-or-dialog-stops-the-playpen).
   The window procedure's jump table is not in the decompiled text, so this rests on that earlier disassembly.
 - *Derived.* The program therefore updates exactly as often as Windows delivers `WM_TIMER` for a 30 ms timer, or as
   often as one update and its drawing can finish, whichever is slower.
@@ -513,7 +513,7 @@ pets", off by default; see [PetzA feature review](../petz/original-game/petza-fe
 is the port's own: the name in white bold letters with a dark outline, no box, floating above the head.
 
 **The option.** The Draw name tags on Oddballz box of Options > General Options, in its own Name Tags group, as Petz
-5 has its box ([General Options](page-and-storage.md#general-options)); its control id is 61609, the port's number for
+5 has its box ([General Options](page-and-dialogs.md#general-options)); its control id is 61609, the port's number for
 the option. A tick or untick applies at once and Cancel puts back what the window opened with. Off by default, kept
 in Oddballz's preferences (`oddballz.name-tags`, written through `storage.js`, in the backup with the other
 preferences) and applied at once: the playpen is told of the change and shows or hides the tag without waiting for an
@@ -688,4 +688,7 @@ read, shown against a second writing of the decompiled statements; no run of the
 
 ## Bugs
 
-- [Added-ball groups can reuse stale poses](bugs/original/added-ball-groups-reuse-stale-poses.md): the native cache key omits group geometry. The port refreshes changed marker geometry and its bounds together.
+- [Added-ball groups can reuse stale poses](bugs/original/added-ball-groups-reuse-stale-poses.md) (original game): the native cache key omits group geometry. The port refreshes changed marker geometry and its bounds together.
+- [The compact Incubator tab could not close the tray](bugs/port/compact-incubator-tab.md) (port)
+- [A moving compact Incubator could miss a click on its visible egg](bugs/port/compact-moving-egg-pickup.md) (port)
+- [A narrower playpen stranded an idle hatchling](bugs/port/narrower-playpen-stranded-idle-hatchling.md) (port)

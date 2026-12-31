@@ -130,6 +130,26 @@ test("a picture carries what it draws after a ball, the ball's iris and the face
   for (const other of [3, 6]) assert.equal(drawBallModel(model, null, other).over, null);
 });
 
+test("the held toy and the tray split an outlined baby at both balls in depth order", () => {
+  // Ball 2 holds the toy but draws nothing itself. Its depth moves through the tray's ball 1.
+  for (const [depth, order, middle] of [[2, [2, 1], 1], [-3, [1, 2], 2]]) {
+    const model = baby({outline: true, balls: [ball(), ball(), ball({shown: false}), ball(), ball()],
+                        frame: [at(0, 0, 4), at(30, 0), at(45, 0, depth), at(60, 0, -2), at(90, 0, -4)]});
+    const picture = drawBallModel(model, null, [2, 1], true);
+    const {over, width, bounds} = picture;
+    assert.deepEqual([over.ball, over.next.ball], order);
+    const atCenter = part => [0, 30, 60, 90].map(x => part.pixels[x - bounds[0] - bounds[1] * width]);
+    assert.deepEqual(atCenter(over), middle === 1 ? [0, 1, 1, 1] : [0, 0, 1, 1]);
+    assert.deepEqual(atCenter(over.next), middle === 1 ? [0, 0, 1, 1] : [0, 0, 0, 1]);
+    // The middle part is copied into its own mask. Its first pixel has no outline, its last still has one.
+    const drawn = pixels(picture);
+    for (const [index, x] of [0, 30, 60, 90].entries()) {
+      assert.equal(drawn.get(`${x - 10},-1`), index === middle ? 40 : 244);
+      assert.equal(drawn.get(`${x + 8},-1`), 244);
+    }
+  }
+});
+
 test("a picture can part where a ball it leaves out lies, before all that belongs to the next drawn ball", () => {
   // Ball 2 is left out. It lies between ball 0 and ball 1, as the ball between the baby's hands that holds a toy does
   // (babyz/toys.md#playing-with-the-toy). One line of ball 1 is drawn before that ball and one after it.

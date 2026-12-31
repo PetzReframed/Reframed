@@ -2,7 +2,7 @@
 
 [Documentation](../README.md)
 
-Browse the Petz Reframed engine, gameplay, file formats and browser interface below. The [documentation index](../README.md) also covers systems shared with Oddballz.
+Browse the Petz Reframed engine, gameplay, file formats and browser interface below. The [documentation index](../README.md) also covers systems shared with Oddballz and Babyz.
 
 | Folder | Contents |
 | --- | --- |

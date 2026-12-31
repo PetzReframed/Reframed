@@ -1,0 +1,12 @@
+Reframed MIDI arrangements
+SPDX-License-Identifier: CC0-1.0
+
+To the extent possible under law, the contributors to these arrangements
+waive all copyright and related rights in the fifteen Reframed MIDI
+arrangements and sequences in this directory under CC0 1.0 Universal.
+
+https://creativecommons.org/publicdomain/zero/1.0/legalcode.en
+
+This dedication covers only these new arrangements. It does not cover
+the original Babyz files, third-party instruments or other game assets.
+See docs/babyz/songs.md for the sources of the melodies.

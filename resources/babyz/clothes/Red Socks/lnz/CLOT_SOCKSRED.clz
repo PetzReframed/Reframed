@@ -1,0 +1,32 @@
+[Flat Clothing] ; Red Textured Socks
+; kind: Diaper,Coveralls,Jumper,Onesie,Pants,Shirt,Socks,Hat,Hat2,NoseThing,NoseThing2,Glasses
+Socks
+; textures                           isremapable    width height (optional)
+\art\AutoBuild\cottonred.bmp         0
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+;ankles
+;0       135    244     1     -1       1         0       -1
+;1       135    244     1     -1       1         0       -1
+;socks
+2       219     216     1     -1       1         0        0
+3       219     216     1     -1       1         0        0
+59      219     216     1      0       1         0        0
+60      219     216     1     -2       1         0        0
+61      219     216     1     -1       1         0        0
+62      219     216     1     -1       1         0        0
+;heel
+64      219     216     1      0       1         0        0
+65      219     216     1     -2       1         0        0
+;toes  
+5       219     216     1     -2       3         0        0
+6       219     216     1      0       3         0        0
+102     219     216     1     -1       13        0        0
+103     219     216     1     -1       13        0        0
+104     219     216     1     -1       13        0        0
+105     219     216     1     -1       13        0        0
+106     219     216     1      0       13        0        0
+107     219     216     1     -2       13        0        0
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+end ; paintballs

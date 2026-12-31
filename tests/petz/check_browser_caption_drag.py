@@ -25,6 +25,7 @@ import threading
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
+from tests.petz.check_browser_native_adoption_menu import choose_adoption
 from tests.petz.check_browser_native_options import start, menu, open_general, control
 from tests.petz.check_browser_native_goto import AREA, travel, press
 from tests.petz.check_browser_native_help_menu import help_menu
@@ -147,7 +148,7 @@ def run(browser, origin, runtime):
         page.locator('input[type=file]').set_input_files({'name': (names()['maleCat']+'.pet'), 'mimeType': 'application/octet-stream', 'buffer': pet_files('maleCat')['maleCat'].read_bytes()})
         page.get_by_role('status').filter(has_text='Pet imported. Reload this page').wait_for(timeout=30000)
         page.close(); page, errors, poll, tick = start(context, origin, runtime)
-        if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+        if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
         admit_native_case_pet(page, poll)
         if page.locator('[data-native-popup="true"]').count():
             page.mouse.click(1190, 890); poll("()=>document.querySelector('[data-native-popup=true]')===null")
@@ -214,8 +215,7 @@ def run_name(browser, origin, runtime):
         assert free >= 0, 'No free Adoption Center slot for Pick A Pet'
         button(free)  # Pick A Pet, then Alley Cat from the breed menu
         popup = page.locator('[data-native-popup="true"]'); popup.wait_for(state='visible', timeout=60000)
-        popup.locator('[data-command-id]', has_text='Alley Cat').first.click()
-        page.locator('[data-native-submenu-panel] [data-command-id="3015"]').click()
+        choose_adoption(page, 3015)
         poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 40)
         button(2)  # Adopt Now
         selector = '[data-native-dialog-id="163"]'

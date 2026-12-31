@@ -108,7 +108,7 @@ def run(browser, origin, runtime, metadata, persistence_mode='teardown'):
             if nat(FAMILY)['scene'] == 'Nursery':return
             state=nat(FAMILY)
             if state['scene'] != 'Family Room':
-                travel(page,poll,tick,'global66aacc' if state['scene']=='Adoption Center' else 'global66ab54',0x3c90 if state['scene']=='Adoption Center' else 0x3ca4,'Family Room')
+                travel(page,poll,tick,'global66ab54',0x3ca4,'Family Room')
             state=nat(FAMILY);mother=next(r for r in state['rows'] if r['name']==metadata['pet']['name'])
             assert not any(a['name']==metadata['pet']['name'] and not a['preview'] for a in state['actors']), state
             point=nat(CASE_SLOT);page.mouse.move(point['x'],point['y']);page.mouse.down();poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+2);page.mouse.up()

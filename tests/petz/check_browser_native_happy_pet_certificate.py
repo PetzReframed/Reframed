@@ -25,6 +25,8 @@ She qualifies by her own built state, which the check requires first: growth (+1
 age in tests/petz/test-pets.js (51) and neglect (+134, biorhythm 7) a new pet's; the male cat (33) and
 the Siamese female cat (45) are younger than 50. No cheat stands in for the award: Cheat Options' Award
 certificate only sets +5bc80, without this branch, its message or dialog 235.
+The server sets hideHappyPetCertificate to False so the certificate window opens
+rather than following the port default that hides it.
 The page runs in its default worker runtime; --runtime main pins the main thread."""
 import argparse
 import json
@@ -93,7 +95,7 @@ def run(browser, origin, runtime):
         assert qualifying == [names()['secondFemaleCat']], out
         # The built pets wait at the Family Room's Petz door, where RunUpdate reaches them.
         if page.locator(DIALOG).count() == 0:
-            if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+            if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
             out['admitted'] = admit(page, poll, tick, [native(page, CAT_ID, names()['secondFemaleCat'])], done=lambda: page.locator(DIALOG).count() > 0)[0]
         try: poll("()=>document.querySelector('[data-native-dialog-id=\"235\"]')!==null", timeout=480)
         except AssertionError:
@@ -130,7 +132,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--runtime', choices=['main', 'worker'], default='worker')
     args = parser.parse_args()
-    base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True})
+    base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True, 'hideHappyPetCertificate': False})
 
     class Handler(base):
         def log_message(self, *args): pass

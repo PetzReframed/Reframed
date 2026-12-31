@@ -14,14 +14,20 @@ import re
 import struct
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import pefile
 
 from server.petz.assets import PeFile
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
+from tests.babyz.room_fixture import attic_names
+from tests.babyz.test_house_travel import Page
 from tools.babyz.closet import CLOSETS, closet_entries, closet_toys
+from tools.babyz.kitchen_fridge import bounds, frames_of
 from tools.babyz.nursery_browser import CLOCK_FACE_STEP, CLOCK_SOUNDS, filmstrip_group
 from tools.babyz.nursery_preview import centering_offset, named_frame
+from tools.babyz.pose_preview import SHORT_LEDGES
+from tools.babyz.record_player import COLORS, HOLD_MAGIC, RECORD
 from tools.babyz.room_browser import (CARRIED, CLOCK_INSTRUCTIONS, NO_WALL_INSTRUCTIONS, WALL_INSTRUCTIONS, WALLS,
                                       write_room_page)
 from tools.babyz.room_inventory import catalogue, sound_paths
@@ -116,26 +122,9 @@ def sha256(module: pefile.PE, start: int, end: int) -> str:
     return hashlib.sha256(module.get_data(start - module.OPTIONAL_HEADER.ImageBase, end - start)).hexdigest()
 
 
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the Cuckoo Clock.")
+@unittest.skipUnless(GAME_DIR and (Path(GAME_DIR) / "Babyz.exe").is_file(),
+                     "Set BABYZ_GAME_DIR to the Babyz installation to compare the Cuckoo Clock.")
 class InstalledCuckooClockTests(unittest.TestCase):
-    def test_cuckoo_clock_module(self):
-        path = Path(GAME_DIR) / MODULE
-        self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), MODULE_HASH)
-        module = pefile.PE(str(path))
-        base = module.OPTIONAL_HEADER.ImageBase
-        self.assertEqual(base, 0x10000000)
-        for start, end, digest in MODULE_ROUTINES:
-            self.assertEqual(sha256(module, start, end), digest, hex(start))
-        address, expected = MODULE_DRAW
-        self.assertEqual(module.get_data(address - base, len(expected) // 2).hex(), expected)
-        names = {entry.address: entry.name.decode("ascii") for library in module.DIRECTORY_ENTRY_IMPORT
-                 for entry in library.imports if entry.name}
-        for address, part in MODULE_IMPORTS.items():
-            self.assertIn(part, names[address], hex(address))
-        self.assertEqual({names[address] for address in MODULE_CLOCK_IMPORTS}, {"time", "localtime"})
-        for address, text in MODULE_STRINGS.items():
-            self.assertEqual(module.get_data(address - base, len(text)), text, hex(address))
-
     def test_clock_code_of_babyz_exe(self):
         exe = pefile.PE(str(Path(GAME_DIR) / "Babyz.exe"))
         base = exe.OPTIONAL_HEADER.ImageBase
@@ -147,48 +136,10 @@ class InstalledCuckooClockTests(unittest.TestCase):
         for address, value in EXE_DOUBLES.items():
             self.assertEqual(struct.unpack("<d", exe.get_data(address - base, 8)), (value,), hex(address))
 
-    def test_family_room_walls(self):
-        path = Path(GAME_DIR) / "Resource/Area/Family Room.env"
-        self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), ROOM_HASH)
-        room = pefile.PE(str(path))
-        rva, expected = ROOM_WALLS
-        self.assertEqual(room.get_data(rva, len(expected) // 2).hex(), expected)
-        # The rectangles the code builds, each from the four values it pushes last to first, are the page's walls.
-        self.assertEqual(WALLS, {"Family Room": ((0x19a, -100, 0x2f8, 0x66), (0x2f9, -100, 0x3ff, 0x109),
-                                                 (0x359, 0x10a, 0x3ff, 0x16e))})
-        # The first fill of the larger layout hangs the clock inside them.
-        point = dict(ROOMS["Family Room"].larger)["Cuckoo Clock"]
-        self.assertEqual(point, (930, 48))
 
-    def test_cuckoo_clock_catalogue_filmstrip_and_sounds(self):
-        game = Path(GAME_DIR)
-        toy = PeFile(game / MODULE)
-        # Its LoadInfo flags hold the Attic closet's category, 0x40000, and the closet lists it.
-        record, = catalogue(toy)
-        self.assertEqual((record["name"], record["id"], record["flags"]), ("Sprite_Cloc_C1", 10015, 0x40003))
-        self.assertEqual(record["flags"] & CLOSETS["attic-closet"].category, 0x40000)
-        self.assertIn("Cuckoo Clock", [entry.path.stem for entry in closet_entries(game, CLOSETS["attic-closet"])])
-        self.assertEqual(closet_toys(game, "Attic", room_module(game, "Attic"))[-2:], ["Cuckoo Clock", "Flowers"])
-        frames = decode_legacy_filmstrip(toy.get("FLH", FILM), toy.get("FLM", FILM))["frames"]
-        self.assertEqual(len(frames), 68)
-        self.assertEqual({group: (named_frame(frames, FILM, group),
-                                  len(filmstrip_group(frames, named_frame(frames, FILM, group)))) for group in GROUPS},
-                         GROUPS)
-        for index, rect in RECTS.items():
-            frame = frames[index]
-            self.assertEqual((frame["left"], frame["top"], frame["right"], frame["bottom"]), rect, index)
-        # The pendulum hangs below the body of a clock that hangs.
-        hanging = frames[GROUPS["HangingA"][0]]
-        for frame in filmstrip_group(frames, GROUPS["TimeA"][0]):
-            self.assertGreaterEqual(frame["top"], hanging["bottom"])
-        self.assertEqual(CLOCK_FACE_STEP, 14)
-        listing = next(r for r in toy.resources if (r.kind, r.name) == ("TXT", f"SOUNDS_{FILM}"))
-        names = [PureWindowsPath(path.strip()).stem.upper() for path in sound_paths(toy, listing)[1]]
-        self.assertEqual(names, SOUNDS)
-        self.assertEqual(sorted(r.name.upper() for r in toy.resources if r.kind == "WAV"), sorted(SOUNDS))
-        self.assertEqual({action: list(slots) for action, slots in CLOCK_SOUNDS.items()},
-                         {"cuckoo": [0], "hook": [1, 2, 3], "tick": [4]})
-
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltCuckooClockTests(unittest.TestCase):
+    @patch("tools.babyz.closet.closet_names", attic_names)
     def test_family_room_page_hangs_the_clock_and_the_attic_closet_gives_one(self):
         game = Path(GAME_DIR)
         driver = (Path(__file__).resolve().parents[2] / "web/babyz/cuckoo-clock.mjs").read_text(encoding="utf-8")
@@ -200,7 +151,7 @@ class InstalledCuckooClockTests(unittest.TestCase):
             for name, room, smaller in (("family", "Family Room", False), ("smaller", "Family Room", True),
                                         ("attic", "Attic", False)):
                 page = Path(temp) / f"{name}.html"
-                write_room_page(game, room, page, smaller_layout=smaller)
+                write_room_page(game, room, page, smaller_layout=smaller, pose_view="")
                 pages[name] = page.read_text(encoding="utf-8")
         for name, slug in (("family", "family-room"), ("attic", "attic")):
             with self.subTest(page=name):
@@ -243,11 +194,13 @@ class InstalledCuckooClockTests(unittest.TestCase):
         # It draws before the room's other carried toys, and the scene names the walls and the toys of the room's
         # image, which block a clock.
         self.assertLess(start, family.index('id="family-room-plane"'))
-        self.assertIn("Press the cuckoo clock, the plane or the train and drag to carry it.", family)
+        self.assertIn("Press the cuckoo clock, the tall green plant, the teddy bear, the plane or the train "
+                      "and drag to carry it.", family)
+        self.assertIn('id="family-room-tall-green-plant"', family)
         self.assertIn(CLOCK_INSTRUCTIONS + WALL_INSTRUCTIONS, family)
         scene = re.search(r'<div class="scene" data-room="Family Room"[^>]*>', family)[0]
         self.assertIn(' data-wall="410,-100,760,102;761,-100,1023,265;857,266,1023,366" ', scene)
-        blockers = re.search(r' data-wall-blockers="([^"]*)"', scene)[1].split(";")
+        blockers = re.findall(r'[^;]+', re.search(r' data-wall-blockers="([^"]*)"', scene)[1])
         fixed = [toy for toy, _ in first_fill_points("Family Room", True)
                  if toy not in CARRIED and (game / "Resource/Toyz" / f"{toy}.toy").is_file()]
         self.assertEqual(len(blockers), len(fixed))
@@ -258,8 +211,9 @@ class InstalledCuckooClockTests(unittest.TestCase):
         for rect in blockers:
             left, top, right, bottom = map(int, rect.split(","))
             self.assertFalse(clock[0] < right and clock[1] < bottom and left < clock[2] and top < clock[3], rect)
-        # The smaller layout's first fill places no clock.
-        self.assertNotIn('data-toy-kind="cuckoo-clock"', pages["smaller"])
+        # The wall hit test mentions the clock in its script even if the room contains none.
+        smaller = Page(pages["smaller"])
+        self.assertEqual(smaller.having("data-toy-kind", "cuckoo-clock"), [])
         self.assertNotIn(CLOCK_INSTRUCTIONS, pages["smaller"])
         # The Attic's closet gives the clock, the hidden model of its copies, and the Attic has no wall for it.
         attic = pages["attic"]
@@ -271,6 +225,121 @@ class InstalledCuckooClockTests(unittest.TestCase):
         self.assertIn(CLOCK_INSTRUCTIONS + NO_WALL_INSTRUCTIONS, attic)
         self.assertIn("the box of rose seeds, the cuckoo clock or the bowl of flowers out of the closet to take one.",
                       attic)
+
+    def test_cuckoo_clock_module(self):
+        path = Path(GAME_DIR) / MODULE
+        self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), MODULE_HASH)
+        module = pefile.PE(str(path))
+        base = module.OPTIONAL_HEADER.ImageBase
+        self.assertEqual(base, 0x10000000)
+        for start, end, digest in MODULE_ROUTINES:
+            self.assertEqual(sha256(module, start, end), digest, hex(start))
+        address, expected = MODULE_DRAW
+        self.assertEqual(module.get_data(address - base, len(expected) // 2).hex(), expected)
+        names = {entry.address: entry.name.decode("ascii") for library in module.DIRECTORY_ENTRY_IMPORT
+                 for entry in library.imports if entry.name}
+        for address, part in MODULE_IMPORTS.items():
+            self.assertIn(part, names[address], hex(address))
+        self.assertEqual({names[address] for address in MODULE_CLOCK_IMPORTS}, {"time", "localtime"})
+        for address, text in MODULE_STRINGS.items():
+            self.assertEqual(module.get_data(address - base, len(text)), text, hex(address))
+
+    def test_family_room_walls(self):
+        path = Path(GAME_DIR) / "Resource/Area/Family Room.env"
+        self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), ROOM_HASH)
+        room = pefile.PE(str(path))
+        rva, expected = ROOM_WALLS
+        self.assertEqual(room.get_data(rva, len(expected) // 2).hex(), expected)
+        # The rectangles the code builds, each from the four values it pushes last to first, are the page's walls.
+        self.assertEqual(WALLS["Family Room"], ((0x19a, -100, 0x2f8, 0x66), (0x2f9, -100, 0x3ff, 0x109),
+                                                (0x359, 0x10a, 0x3ff, 0x16e)))
+        # The first fill of the larger layout hangs the clock inside them.
+        point = dict(ROOMS["Family Room"].larger)["Cuckoo Clock"]
+        self.assertEqual(point, (930, 48))
+
+    def test_record_on_family_room_ledge_can_block_a_clock(self):
+        game = Path(GAME_DIR)
+        ledge = SHORT_LEDGES["Family Room"][1]
+        self.assertEqual(ledge, (637, 254, 827, 274))
+        # A stationary release at (817,234) catches that ledge in the first DroppedS frame.
+        disc = frames_of(PeFile(game / RECORD), COLORS[0])
+        drop = filmstrip_group(disc, named_frame(disc, COLORS[0], "DroppedS"))
+        x, y = 817 - HOLD_MAGIC[0], 234 - HOLD_MAGIC[1]
+        left, _, right, bottom = bounds(drop[0])
+        self.assertEqual((left + x, right + x, bottom + y), (768, 828, 248))
+        # The first slide update aligns the second frame's bottom with the ledge.
+        y = ledge[3] - drop[1]["bottom"]
+        left, top, right, bottom = bounds(disc[named_frame(disc, COLORS[0], "RestingS")])
+        self.assertEqual((left + x, top + y, right + x, bottom + y), (767, 254, 826, 274))
+        # The clock held at (802,203) is within the second wall and covers one row of the disc.
+        clock = frames_of(PeFile(game / MODULE), FILM)
+        l, t, r, b = bounds(clock[named_frame(clock, FILM, "GrabbedA")])
+        dx, dy = 802 - 128, 203 - 90
+        self.assertEqual((l + dx, t + dy, r + dx, b + dy), (771, 154, 834, 255))
+        wl, wt, wr, wb = WALLS["Family Room"][1]
+        self.assertTrue(wl <= l + dx < right + x <= r + dx <= wr)
+        self.assertTrue(wt <= t + dy < top + y == b + dy - 1 < wb)
+
+    def test_wall_regions_for_clocks_and_pictures_carried_to_other_rooms(self):
+        # SetAdjRegion adds 3 * 0x2c to the area region pointer, then calls XRegion::RealAppend.
+        # Read each rectangle at its four immediates. Back Yard pushes the edges in reverse order.
+        # The other two modules write them into the stack rectangle. Playroom takes zero from ebx.
+        rows = {
+            "Back Yard": [(0x1ac0, 0x1ac6, (0x1aa8, 0x1aa3, 0x1a9e, 0x1a99)),
+                          (0x1af0, 0x1af6, (0x1ad8, 0x1ad3, 0x1ace, 0x1ac9)),
+                          (0x1b20, 0x1b26, (0x1b08, 0x1b03, 0x1afe, 0x1af9))],
+            "Clothes Closet": [(0x2a78, 0x2a9e, (0x2a82, 0x2a8a, 0x2a92, 0x2a9a)),
+                               (0x2aab, 0x2ad1, (0x2ab5, 0x2abd, 0x2ac5, 0x2acd))],
+            "Playroom": [(0x15ac, 0x15c6, (0x15a1, None, 0x15ba, 0x15c2)),
+                         (0x15d3, 0x15f5, (0x15dd, None, 0x15e9, 0x15f1))],
+        }
+        for name, entries in rows.items():
+            with self.subTest(room=name):
+                room = pefile.PE(str(Path(GAME_DIR) / "Resource/Area" / f"{name}.env"), fast_load=True)
+                if name == "Playroom":
+                    self.assertEqual(room.get_data(0x14e2, 2).hex(), "33db")
+                    for top in (0x15b2, 0x15e1):
+                        self.assertEqual(room.get_data(top, 4).hex(), "895c2414")
+                walls = []
+                for add, append, edges in entries:
+                    self.assertEqual(room.get_data(add, 6).hex(), "81c184000000")
+                    self.assertEqual(room.get_data(append, 2).hex(), "ffd7")
+                    walls.append(tuple(room.get_dword_at_rva(rva) if rva is not None else 0 for rva in edges))
+                self.assertEqual(WALLS.get(name), tuple(walls))
+
+    @patch("tools.babyz.closet.closet_names", attic_names)
+    def test_cuckoo_clock_catalogue_filmstrip_and_sounds(self):
+        game = Path(GAME_DIR)
+        toy = PeFile(game / MODULE)
+        # Its LoadInfo flags hold the Attic closet's category, 0x40000, and the closet lists it.
+        record, = catalogue(toy)
+        self.assertEqual((record["name"], record["id"], record["flags"]), ("Sprite_Cloc_C1", 10015, 0x40003))
+        self.assertEqual(record["flags"] & CLOSETS["attic-closet"].category, 0x40000)
+        self.assertIn("Cuckoo Clock", [entry.path.stem for entry in closet_entries(game, CLOSETS["attic-closet"])])
+        self.assertEqual(closet_toys(game, "Attic", room_module(game, "Attic"))[-2:], ["Cuckoo Clock", "Flowers"])
+        frames = decode_legacy_filmstrip(toy.get("FLH", FILM), toy.get("FLM", FILM))["frames"]
+        self.assertEqual(len(frames), 68)
+        self.assertEqual({group: (named_frame(frames, FILM, group),
+                                  len(filmstrip_group(frames, named_frame(frames, FILM, group)))) for group in GROUPS},
+                         GROUPS)
+        for index, rect in RECTS.items():
+            frame = frames[index]
+            self.assertEqual((frame["left"], frame["top"], frame["right"], frame["bottom"]), rect, index)
+        # Restore can recognize a fallen clock by its size. Only the last
+        # five DroppedA frames and RestingA share these dimensions.
+        self.assertEqual([i for i, frame in enumerate(frames) if (frame["width"], frame["height"]) == (69, 80)],
+                         [6, 7, 8, 9, 10, 11])
+        # The pendulum hangs below the body of a clock that hangs.
+        hanging = frames[GROUPS["HangingA"][0]]
+        for frame in filmstrip_group(frames, GROUPS["TimeA"][0]):
+            self.assertGreaterEqual(frame["top"], hanging["bottom"])
+        self.assertEqual(CLOCK_FACE_STEP, 14)
+        listing = next(r for r in toy.resources if (r.kind, r.name) == ("TXT", f"SOUNDS_{FILM}"))
+        names = [PureWindowsPath(path.strip()).stem.upper() for path in sound_paths(toy, listing)[1]]
+        self.assertEqual(names, SOUNDS)
+        self.assertEqual(sorted(r.name.upper() for r in toy.resources if r.kind == "WAV"), sorted(SOUNDS))
+        self.assertEqual({action: list(slots) for action, slots in CLOCK_SOUNDS.items()},
+                         {"cuckoo": [0], "hook": [1, 2, 3], "tick": [4]})
 
 
 if __name__ == "__main__":

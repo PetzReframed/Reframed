@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.native_application_context import native,application_worker
-from tests.petz.check_browser_native_options import start,menu,unlock_supported_toys
+from tests.petz.check_browser_native_options import start,open_toy_case,unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA,SNAPSHOT,travel
 from tests.petz.check_browser_native_garden import CASE_ROW,centre
 from tests.petz.check_browser_native_flower_seeds import NAV
@@ -85,12 +85,12 @@ def run(browser,origin,runtime):
    wires=state();assert wires['wireCount']>0 and any(v['changed']>0 for v in wires['wires']),wires['wires']
    use={'samples':len(samples),'pomPositions':positions,'pomFrames':frames,'wireDraws':wires['wireCount'],'wireChangedBytes':[v['changed']for v in wires['wires']],'settled':settled['wire']}
    print(json.dumps({'stage':'yellow_cat_dancer-shake','runtime':runtime,'use':use}),flush=True);return use
-  menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
+  panel=open_toy_case(page)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   unlock_supported_toys(panel)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
-  current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)
+  current=native(page,AREA);travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room');wait(25)
   assert state()['roster']==0;native(page,OBSERVE)
   acquire(450,600);row=toy();check_pom(row);result['acquired']=row
   print(json.dumps({'stage':'yellow_cat_dancer-acquired','runtime':runtime,'row':row}),flush=True)
@@ -99,7 +99,7 @@ def run(browser,origin,runtime):
   print(json.dumps({'stage':'yellow_cat_dancer-before-refresh','runtime':runtime,'before':before}),flush=True)
   page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=600);wait(20)
   if native(page,AREA)!='Family Room':
-   current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)
+   current=native(page,AREA);travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room');wait(25)
   native(page,OBSERVE);restored=toy()
   assert restored['id']==before['id']and restored['module']==before['module']and not restored['held'],restored
   assert restored['adjectives']==before['adjectives'],{'before':before,'restored':restored}

@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from tests.babyz.test_kitchen_scene import filmstrip
+from tests.babyz.test_kitchen_scene import check_toy_model, filmstrip
 from tests.babyz.test_nursery_inventory import pcm_clip
 from tests.babyz.test_nursery_props import bitmap
 from tests.petz.fixtures.resource_pe import resource_pe
@@ -97,10 +97,7 @@ class GardenPageTests(unittest.TestCase):
             with self.subTest(toy=name):
                 x, y = points[name]
                 view = element(toy_id)
-                self.assertTrue(view.startswith(
-                    f'<svg class="movable-toy" viewBox="0 0 64 48"><g id="{toy_id}" data-toy-kind="{kind}" '
-                    f'tabindex="0" role="button" aria-label="{name}" aria-pressed="false" data-room="Back Yard" '
-                    f'data-toy-size="100" transform="translate({x - half_x} {y - half_y})">'), view[:300])
+                check_toy_model(self, view, "Back Yard", kind, name, "64 48", position=(x - half_x, y - half_y))
                 self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', view), frames)
         # The seed is the hidden model of the copies the box gives the hand, under the name of the module's second
         # class. It names no size, which each copy draws, and holds a seed's groups, a picked plant's and the groups
@@ -113,10 +110,12 @@ class GardenPageTests(unittest.TestCase):
             'data-room="Back Yard" transform="translate('), view[:300])
         groups = re.findall(r'data-toy-frame="([^"]+)"', view)
         self.assertEqual(groups, [group for group in SEED_GROUPS for _ in range(2 if group == "UsedAB" else 1)])
-        self.assertEqual(len(SEED_GROUPS), 24)
-        self.assertEqual((SEED_GROUPS[:6], SEED_GROUPS[6], SEED_GROUPS[20], SEED_GROUPS[21:]),
-                         (("RestingA", "GrabbedA", "DroppedA", "RestingB", "GrabbedB", "DroppedB"), "UsedAB", "UsedCF",
-                          ("BloomAA", "BloomBA", "BloomCA")))
+        self.assertEqual(SEED_GROUPS[:6], ("RestingA", "GrabbedA", "DroppedA", "RestingB", "GrabbedB", "DroppedB"))
+        # A touch has a Used sequence even in bloom. Only the first variety's two earliest stages have no rest.
+        stages = [v + s for v in "ABC" for s in "ABCDEF"]
+        self.assertEqual(SEED_GROUPS[6:24], tuple("Used" + tag for tag in stages))
+        self.assertEqual(SEED_GROUPS[24:27], ("BloomAA", "BloomBA", "BloomCA"))
+        self.assertEqual(SEED_GROUPS[27:], tuple("Planted" + tag for tag in stages if tag not in ("AE", "AF")))
         # Both toys draw apart from the room's image, the model after them and all before the baby.
         self.assertLess(html.index('id="back-yard-tulip-seeds"'), html.index('id="back-yard-tulip-seed"'))
         self.assertLess(html.index('id="back-yard-tulip-seed"'), html.index('aria-label="Baby in the Back Yard"'))

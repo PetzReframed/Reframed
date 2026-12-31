@@ -1,0 +1,68 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Cat Tail.clo",
+  "origin": "installation",
+  "size": 98802,
+  "sha256": "e22e770d75e341b5e3609360378a23c9942fcfc27c5c835dba3a9561ae275714",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 8192,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 40960,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 45056,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 5848
+    },
+    "sha256": {
+      "pe/headers.bin": "d669e8bb6e353b37554d3ea9dfa470de5866a5fd6de09e2d50774af7a07338c4",
+      "pe/.text.bin": "6d8949f8f9bffb6f69041781db88eeaba6bfc6272e70e21abf05920e2f696005",
+      "pe/.rdata.bin": "ba0ce9daf9901cb87a1375a3cc027da185f289fa3bb948f39c3f85d1b6757aa3",
+      "pe/.data.bin": "f60220b87ee369bfcbc527b5c9d9e5728954d7e8c232c7fa86c74b4ca7bdce10",
+      "pe/.reloc.bin": "4d1b934acd913c2c5033aed2173c7fa9479139109489c2afbfcdf9d49a4e90c2",
+      "pe/debug.bin": "73f46f9a4389b8e9eb719942e9fbcb2041c997702b125f11afa937e617548139"
+    }
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_TAILCAT", "language": 1033, "codepage": 0, "rva": 33568, "size": 1015, "sha256": "dc4c99fd75ff40c94f5981799283f10bf072974aace7443de31818cb2c9a4832", "kind": "lnz", "file": "lnz/CLOT_TAILCAT.clz"},
+    {"type": "FLH", "name": "CLOT_TAILCAT_AWAY", "language": 1033, "codepage": 0, "rva": 34584, "size": 132, "sha256": "ecce4d453b2b14bd470a8124863d7783b432ce0c03bc252c29b9d56cc6c427e7", "kind": "filmstrips", "file": "filmstrips/CLOT_TAILCAT_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_TAILCAT_AWAY", "language": 1033, "codepage": 0, "rva": 34720, "size": 3588, "sha256": "90aa7573dd0be80969e13d5231dac9b6142130114eeec8df717389a2a06443c8", "kind": "filmstrips", "file": "filmstrips/CLOT_TAILCAT_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_TAILCAT_AWAY.flh", "palette": "game"}, "picture": {"sha256": "4a0f0444d925099d22f652f5238a00b343ed926d6f80f1749cf581c9815b4aff", "size": 4666, "width": 52, "height": 69, "bits": 8, "head": "424d3a12000000000000360400002800000034000000450000000100080000000000040e000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_TAILCAT", "language": 1033, "codepage": 0, "rva": 38312, "size": 71, "sha256": "46a7607ebda429b4fddc7563d424b93a1b6c58f2cff0ebab7c9e520a051508f3", "kind": "text", "file": "text/BEVENT_CLOT_TAILCAT.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_TAILCAT", "language": 1033, "codepage": 0, "rva": 38384, "size": 61, "sha256": "b7594aeca58916e71cf08c179eb5c82b9841b286b5263b519325a699fd657acb", "kind": "text", "file": "text/SOUNDS_CLOT_TAILCAT.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 38448, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 38528, "size": 88, "sha256": "43400048d64b6e40850664c0cbfa1f6614a2104f1fe7ff66871f9ce0feeb31cd", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33488, "size": 76, "sha256": "3e6f38ceac30d3bd47403e375ced45529837328016b165471b9a9b57df98cc15", "kind": "load info", "file": "load info.json"}
+  ]
+}

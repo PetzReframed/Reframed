@@ -36,7 +36,11 @@ development-status sentence.
 - **Game size.** The centered workspace retains the original 1024×768 logical
   coordinates. Narrow viewports fit the game to the available space; menus and
   dialogs receive separate sizing. Touch controls provide Interact and
-  Lift / right-click modes. See the touch-input verification limits below.
+  Lift / right-click modes. The [shared game frame](../../web/shared/browser-game-page.js),
+  standalone tool pages and [desktop shell](../../desktop/src/main.rs) cancel the
+  browser or WebView context menu during event capture so right-click actions and
+  in-game menus run without opening browser menu options. See the touch-input
+  verification limits below.
 - **Error reports.** A fatal error opens a popup over the stopped game, with
   the game’s classic caption and beveled buttons. Reload game replaces the
   caption close button and dismissal action; Escape does not dismiss a fatal
@@ -51,7 +55,7 @@ development-status sentence.
   **Download report (.log)** saves the same bounded text locally. Deployments
   with [crash-report collection](../setup/deployment-settings.md#crash-report-collection)
   enabled also offer **Send report**; sending requires a click and shows a
-  receipt on success. In both games the report server and whether to send at all
+  receipt on success. In Petz 5 and Oddballz the report server and whether to send at all
   are the player's choice in
   [Online Options](../petz/interface/options-windows.md#online-options): another
   server is asked for its settings as the popup opens, and Send report and the
@@ -71,15 +75,15 @@ development-status sentence.
   Bug... makes the same report while the game runs, with the player's own words
   and a `BUG-` code (see [Help menu](../petz/interface/help-and-profile.md#help-menu)).
   The popup, its report, its attachments, the report server and the bug report
-  dialog are both games' (`web/shared/`: `browser-crash-dialog.js`,
+  dialog are shared by Petz 5 and Oddballz (`web/shared/`: `browser-crash-dialog.js`,
   `browser-error-report.js` with `BROWSER_REPORT_GAMES`,
   `browser-report-attachments.js`, `browser-report-server.js` with
   `browser-rehome-transport.js`, `browser-recovered-error-report.js`,
   `browser-bug-report-dialog.js`); each game gives its saved data (Petz 5's
   player backup through `web/petz/browser-crash-attachments.js`, Oddballz's
   own backup) and what its report says of the game
-  ([Oddballz's reports](../oddballz/page-and-storage.md#reports-and-online-options)).
-- **Errors the game recovers from.** Port addition, both games. An error that
+  ([Oddballz's reports](../oddballz/page-and-dialogs.md#reports-and-online-options)).
+- **Errors the game recovers from.** Port addition, Petz 5 and Oddballz. An error that
   the port catches while the game goes on opens the same popup in a calm form
   (`web/shared/browser-crash-dialog.js` with `calm`): the caption "The game ran
   into a problem" with the port's close box, a sentence that the game went on
@@ -192,7 +196,7 @@ development-status sentence.
   the note comes back). It is never shown before the player's first touch, on
   a desktop or Android browser, in the game opened from the Home Screen, or
   when the deployment hides `notice.saved_data`
-  ([deployment settings](../setup/deployment-settings.md#toolbar-and-window-controls)). The
+  ([deployment settings](../setup/deployment-menus-and-routes.md#toolbar-and-window-controls)). The
   panel lies at the lower edge of the game's area, never wider or taller than
   it: on an upright phone below the fitted game and above the touch bar, on a
   phone held sideways over the lower part of the game until dismissed. The
@@ -236,44 +240,56 @@ development-status sentence.
     only go up (t grows when another file begins). A count for each file
     would alternate between the files in work.
   - "Preparing game resources…" while the runtime builds its resource owners.
-  - "Starting native application…" during the original startup. This line sits
-    at the bottom of the game area so the original splash screen and Intro
-    pages stay visible and clickable.
+  - "Starting native application…" during the original startup, shown in the
+    loading picture's progress bar while the legacy native splash dialog stays
+    hidden. The loading picture steps aside whenever a native Intro page opens
+    so the Intro page stays visible and clickable.
   - "Building <scene>…" from the first timer start until the first update has
     run. That update builds the scene the original chose (the Adoption Center
     when no pets are saved, otherwise the Family Room) and is the longest single
     step of startup. The name is read from the scene the native startup queued.
-  - "Building <scene>…" again (at the bottom) whenever a scene change is queued
-    while the game runs: Go To, Adopt Now, the Case's buttons, entering the
-    Editor or a custom scene. It shows from the moment SetArea (`4ceb10`)
-    queues a scene other than the current one until an update after the scene
-    change has run (the new scene's first frame), then disappears (see
+  - "Building <scene>…" again (as a compact bottom line with the turning ring)
+    whenever a scene change is queued while the game runs: Go To, Adopt Now,
+    the Case's buttons, entering the Editor or a custom scene. It shows from
+    the moment SetArea (`4ceb10`) queues a scene other than the current one
+    until an update after the scene change has run (the new scene's first
+    frame), then disappears (see
     [Scene travel](../petz/world/scene-travel.md#scene-travel-go-to-1)).
-  The startup text is gone once the first update has run. A failure hides the
-  line and shows the error message instead.
-- **Loading indicator** (port addition). A small spinning ring
-  (16 px, white on the line's dark background) sits before every loading text
-  above. It is part of the line, so it shows exactly while the line shows and
-  disappears with it, also when an error stops the game. It does not take
-  clicks (the line never does). The ring is turned by a CSS transform
-  animation on its own compositor layer, with no script timer or animation
-  frame, so it keeps turning while the main-thread runtime runs a long
-  synchronous step. Before each startup step the page lets the line paint, so
-  there it always turns (traced: hundreds of compositor frames during each
-  blocked startup step with the ring, none with the ring hidden). During
-  travel in the main-thread runtime the timer that builds the new scene first
-  lets one animation frame pass, so
-  the line and ring are painted and the ring turns while the scene is built.
-  This delays travel by at most one display frame and changes no game state:
-  it only moves when the timer task runs, like the wait for an unshown frame,
-  never the native tick clock, the timer's deadline or the update sequence
-  (checked by `tests/petz/check_browser_travel_paint_determinism.py`). In the
-  worker runtime the page's thread is free and the ring always turns during
-  travel. With the system's reduced-motion setting the ring does not turn; it
-  pulses slowly
-  instead. `toolbar.loading_indicator` in `PETZ_UI_HIDDEN` hides the ring; the
+  The startup loading picture is gone once the first update has run. A failure
+  hides it and shows the error message instead.
+- **Loading picture and indicator** (port addition). Before startup and during
+  loading, all three games show a 406 by 396 framed Reframed JPEG XL loading
+  picture (`web/petz/loading.jxl`, `web/oddballz/loading.jxl` and
+  `web/babyz/loading.jxl`, decoded through the shared picture codec
+  worker in `web/shared/browser-picture-keep.js`). On the idle start screen,
+  the picture itself acts as the start button with `Load` written on its bottom
+  bar, falling back to the game icon button when no loading picture is supplied;
+  once pressed, the same frame stays in place while the classic white-bordered
+  bottom progress bar fills left-to-right in yellow behind centered black
+  status text (`createBrowserGameFrame` in `web/shared/browser-game-page.js`).
+  While total bytes are unknown or before byte events arrive, the yellow fill
+  sweeps smoothly on the compositor (or pulses gently under reduced motion). In
+  Petz 5, `web/petz/native-application-page.js` keeps it centered through
+  download, initialization and the first scene build while hiding the legacy
+  native splash dialog (`[data-native-splash-dialog="true"]` in
+  `web/petz/style.css`).
+  During in-game scene travel and audio prompts, the compact dark pill with a
+  small spinning ring (16 px, white on dark) appears instead. The ring is
+  turned by a CSS transform animation on its own compositor layer, with no
+  script timer or animation frame, so it keeps turning while the main-thread
+  runtime runs a long synchronous step. During travel in the main-thread
+  runtime the timer that builds the new scene first lets one animation frame
+  pass, so the line and ring are painted and the ring turns while the scene is
+  built. This delays travel by at most one display frame and changes no game
+  state: it only moves when the timer task runs, like the wait for an unshown
+  frame, never the native tick clock, the timer's deadline or the update
+  sequence (checked by `tests/petz/check_browser_travel_paint_determinism.py`).
+  In the worker runtime the page's thread is free and the ring always turns
+  during travel. With the system's reduced-motion setting the ring does not
+  turn; it pulses slowly instead. `toolbar.loading_indicator` in
+  `PETZ_UI_HIDDEN` hides the ring and pauses indeterminate bar motion; the
   texts stay (see
-  [deployment settings](../setup/deployment-settings.md#toolbar-and-window-controls)).
+  [deployment settings](../setup/deployment-menus-and-routes.md#toolbar-and-window-controls)).
   Nothing runs during normal play: the page watches for the end of a load only
   while a line is shown. Not covered, because each runs inside one synchronous
   native step with no earlier event the page could show a ring for: Editor
@@ -314,7 +330,7 @@ development-status sentence.
   has no visible Minimize box the player has no way to minimize it; the
   button stays for a window minimized any other way. A deployment can
   hide or disable the button (`window.restore_minimized`, see
-  [Deployment settings](../setup/deployment-settings.md#toolbar-and-window-controls)).
+  [Deployment settings](../setup/deployment-menus-and-routes.md#toolbar-and-window-controls)).
   The start-up Intro pages minimize the main window, as the original does
   (the Windows taskbar showed its button meanwhile); the page does not show
   the button while an Intro page (Welcome, the gift page or How to Order) is
@@ -323,43 +339,45 @@ development-status sentence.
 ### The game chooser
 
 The game chooser is available at `/games/` when
-[`PETZ_GAME_CHOOSER`](../setup/deployment-settings.md#game-chooser) is on, as it is by default.
+[`PETZ_GAME_CHOOSER`](../setup/deployment-menus-and-routes.md#game-chooser) is on, as it is by default.
 Petz Reframed is at `/petz/` even with the chooser turned off.
 
-The chooser (`web/games/index.html`, `chooser.css`, `chooser.js`) shows the heading
-"Choose a game" and one tile per game on a dark teal page: a cream square with
-rounded corners and a soft shadow, the game's icon in its middle and the game's
-name under it. There are three, and their icons are one family, each in the
-yellow frame of the site icon: **Petz Reframed** (the paw), **Oddballz Reframed**
-(the icon of the original program, a blue egg with a yellow exclamation mark) and
-**Babyz Reframed** (the icon of `Babyz.exe`, a rattle). The Oddballz and Babyz
-icons keep their own pixels, enlarged by whole factors.
+The [chooser](../../web/games/index.html) and Petz Player share a
+[Windows XP window style](../../web/shared/xp-window.css). Under **Choose a game**,
+each game has a yellow-framed icon above its name. **Petz Reframed** has a paw,
+**Oddballz Reframed** has the original program's blue egg and yellow exclamation
+mark, and **Babyz Reframed** has the rattle from `Babyz.exe`.
 
-- Under each playable game, **Download** links to its Windows x64 installer, universal macOS disk image, and Linux x64 Debian package on GitHub Releases.
-- Each playable game's tile is a plain link, so the page works without its script and with the
-  keyboard: Tab reaches the tiles in order with a yellow focus ring, Enter opens
-  one. The tiles are a list inside a navigation region named by the heading.
-- Babyz Reframed is greyed until the game is ready for public testing: its tile
-  and icon without colour, its name muted, and a **Coming soon** label in place
-  of the play button. The card is no link and has no downloads, so neither the
-  keyboard nor a tap can open it; it is a group marked `aria-disabled="true"` and
-  named by its name and label. A comment in `web/games/index.html` says what
-  makes it playable: a link to `/babyz/`, the play label and its downloads.
-- On a wide screen the three cards stand in one row; at a phone's width (640
-  pixels or less) they are stacked, with nothing to scroll sideways. A longer
-  name such as Oddballz Reframed wraps inside its card.
+- Each playable game card has **Download** links to its Windows x64 installer, universal macOS disk image and Linux x64 Debian package on GitHub Releases.
+- Each playable game's tile is a plain link and works with JavaScript off.
+  Tab moves the blue focus outline through the games, downloads and tools.
+  Enter opens the selected link.
+- Babyz Reframed shows a **Play in browser** link to `/babyz/` and its Windows, macOS and
+  Linux **Download** links when the server has the
+  [stock house](../babyz/assets.md#offer-the-house-in-the-game-chooser) (packaged in the
+  production image and enabled by default with `BABYZ_ENABLED=true`, or built locally in
+  `build/resources/babyz/house` or mounted through `BABYZ_HOUSE_DIR`). Setting
+  `BABYZ_ENABLED=false` without a mounted house keeps the grey **Coming soon** card
+  marked `aria-disabled="true"` without links.
+- The [layout](../../web/games/chooser.css) shows three games in a row on wide
+  screens and stacks them at 640 pixels or less.
 - The page loads nothing from outside the site and has no inline script or
   style (the server's Content-Security-Policy allows none). It is
   cross-origin isolated like the game page.
 - The game names are part of the page. The [catalog](../formats/localization.md) supplies the heading, play, download and Coming soon labels.
+- Desktop Firefox and Safari visitors see a performance notice above the game cards (`chooser.browserNotice.firefox.title`, `chooser.browserNotice.safari.title` and `chooser.browserNotice.body` in the [catalog](../formats/localization.md), via [chooser.js](../../web/games/chooser.js)) recommending a Chromium-based browser or one of the desktop versions below. The notice stays hidden on Chromium-based browsers, on iOS/iPadOS (where every browser uses WebKit and desktop installers are unavailable), on other mobile browsers and when JavaScript is off.
 - The Petz Reframed tile leads to `/petz/` and carries the chooser's query.
   `/games/?runtime=main` leads to `/petz/?runtime=main`.
+
+Below the game cards, **Tools** links to [Petz Player](../petz/interface/petz-player.md) and [Image Maker](../petz/interface/petz-image.md).
+Both tools are also available directly at `/tools/petz-player/` and `/tools/image-maker/` when the chooser is disabled.
 
 Petz Reframed links to the chooser in one place: the **Games** button of its
 [Welcome page](../petz/interface/intro-pages.md), which exists only with the setting on. The
 Oddballz Reframed tile opens the
-[Oddballz page](../oddballz/page-and-storage.md#the-chooser-and-the-oddballz-page), whose own
-"Games" link leads back here.
+[Oddballz page](../oddballz/page-and-dialogs.md#the-chooser-and-the-oddballz-page), whose own
+"Games" link leads back here. The Babyz Reframed tile opens `/babyz/`, where **Babyz on the Web**
+on the button bar offers **Choose another game** back to `/games/`.
 
 ## The stage
 
@@ -411,10 +429,9 @@ On a phone the same rule fits the stage into the space the touch bar leaves, bel
 
 ## Port windows: one look and one behaviour
 
-Some menus and popups of the port did not match each other. A pass over every
-window the port builds, in both games, found the cause and fixed the small
-differences through shared code. Written from the code; nothing was looked at in a
-browser, so the browser checks decide it.
+Some menus and popups of the port did not match each other. A pass over the
+windows the port builds in Petz 5 and Oddballz unified their placement, moving
+and controls through shared code.
 
 **Why they differed.** The port makes a window in four ways:
 
@@ -468,7 +485,7 @@ bug report and the failure report on the shared placing.
 Settings with a rollback use **OK**, **Cancel**, **Help**, in that order.
 OK and the title-bar X keep changes. Cancel restores the opening choices.
 This applies to [General Options](../petz/interface/options-windows.md#options-general-options)
-in Petz and [Oddballz](../oddballz/page-and-storage.md#general-options), Sound Options,
+in Petz and [Oddballz](../oddballz/page-and-dialogs.md#general-options), Sound Options,
 Keybind, Behavior, Mutation, Oddballz Toy Options and Case Button Colors.
 
 Panels with actions that cannot be undone on dismissal use **Close**, **Help**.
@@ -490,7 +507,7 @@ buttons (`footer(p, {help, row})`), so the window is no taller for it.
 
 ### Resizing a window by its grip
 
-Port addition. Every window a menu opens has a size grip, in both games: the port's popup windows and the original
+Port addition. Every window a menu opens has a size grip, in Petz 5 and Oddballz: the port's popup windows and the original
 games' dialogs alike. It is the Windows 2000 grip (three diagonal lines, a highlight and two shadow pixels wide, 12 by
 12 pixels), in the bottom-right corner inside the frame. Dragging it resizes the window, as a window with a sizing
 border is resized in Windows (`WM_NCHITTEST` answers `HTBOTTOMRIGHT` there, and
@@ -517,7 +534,7 @@ resize handle that the Help viewer had before).
   list already fills the height the window has.
 - **Report a Bug.** Its "What happened?" box takes the added height. Once the grip has been pressed the dialog is no
   longer centred again when its size changes, so its top-left corner stays where the grip leaves it.
-- **Windows laid out from a dialog template** follow one rule both games share (`classicTemplateReflow`,
+- **Windows laid out from a dialog template** follow one rule Petz 5 and Oddballz share (`classicTemplateReflow`,
   `web/shared/browser-classic-dialog-layout.js`). The controls keep their template places, as in the original,
   except: a row of push buttons (OK, Cancel, Help and the like, in a row or in a column) under which nothing stands
   but buttons that move too keeps its distance from the bottom edge and its place across, the lowest row first, and a
@@ -537,10 +554,10 @@ resize handle that the Help viewer had before).
   handles it. As its caption, a native dialog's grip takes a press only while the dialog takes input.
 - **Phone mode keeps its own layout:** below 1056 pixels the grip is not shown.
 
-Windows with the grip, in both games where the window is shared. The port's: Sound Options, Keybind, Hosts, Behavior,
+Windows with the grip, in Petz 5 and Oddballz where the window is shared. The port's: Sound Options, Keybind, Hosts, Behavior,
 Cheat and Debug Options, Tools > Breed... and the Editor's chooser, Voice Commands, Mods, About Host, Licence, Report a
 Bug, Backup and Restore, Local Files, the Picture Gallery, the Music Box and Pop Box panels, the rehoming and
-vase-send panels, the Help viewer's topic window and its Help Topics, in both games (`classicPortPanel` gives every port panel
+vase-send panels, the Help viewer's topic window and its Help Topics (`classicPortPanel` gives every port panel
 the grip unless it passes `resizable: false`; `classicFlowDialog` gives it with `resizable: true`; Backup, Restore and
 Report a Bug call `browserWindowGrip`). The original games': Petz 5's General Options, About, About Area and Intro
 pages (Help > How To Order... and Startup Screens...; the Welcome page and the pages a start opens are the same
@@ -638,7 +655,7 @@ worker closes the obsolete bitmap: a four-capture test across two canvases sends
 the earlier repaint stays displayed while newer captures are pending. Timing on a physical device has not been
 measured.
 
-### The layout both games share
+### The layout Petz 5 and Oddballz share
 
 The part of this that needs no Windows message loop is in
 `web/shared/browser-classic-dialog-layout.js`, beside the look in
@@ -656,7 +673,7 @@ belongs to the running program (window handles, messages, procedures, owner
 drawing, placement in the game area).
 
 The same module lays out a dialog a page owns as a `<dialog>` element, which is
-how [Oddballz](../oddballz/page-and-storage.md#the-dialogs) shows its dialogs:
+how [Oddballz](../oddballz/page-and-dialogs.md#the-dialogs) shows its dialogs:
 
 **No Oddballz menu or dialog stops the game**. Oddballz opens every one of these dialogs with
 `show()`, never `showModal()`: nothing behind a dialog is inert, the playpen
@@ -674,7 +691,7 @@ Oddballz's style sheet lets presses beside the panel through to the playpen.
 The original program does the same for its updates (its timer runs under its
 modal dialogs and menus); the reading, the list of what used to pause and what
 each dialog does about a changing scene are in
-[No menu or dialog stops the playpen](../oddballz/page-and-storage.md#no-menu-or-dialog-stops-the-playpen).
+[No menu or dialog stops the playpen](../oddballz/page-and-dialogs.md#no-menu-or-dialog-stops-the-playpen).
 While its page is hidden Oddballz keeps running on a background ticker, and
 whether it is heard there is Sound Options' "Mute when the game is in the
 background", as in Petz 5 (see the same page's Sound Options part).
@@ -750,13 +767,9 @@ Welcome page is on top again and has the focus. So is the Picture Gallery that
 Select a Picture's Picture Gallery... button opens: it stays above that box,
 whose answer it gives.
 
-A port window's own questions are not the game's dialogs: Cheat Options'
-confirmation (Neglect) is drawn by the panel and leaves it as it
-is. The rule does not depend on what made the game open its dialog: one that a
-port window's own action led to covers that window too, until it is answered.
-Cheat Options' Neglect goes further and steps aside, hidden, while the game's
-Runaway Petz dialog it leads to is open (see
-[Options > Cheat Options](../petz/interface/menus.md#native-page-menus-go-to-and-options)).
+[File Manager](local-files.md#file--file-manager) draws its own Neglect confirmation.
+It stays visible until the player chooses Yes, then steps aside while the
+game shows its Runaway Petz dialog. Cancelling the confirmation keeps the file in place.
 
 **Phones.** The phone layout scales the game area with a transform, which makes
 the game area a layer of its own. The windows inside it (every port window but
@@ -777,14 +790,12 @@ See [the check](../petz/testing/mobile-layout.md#port-windows-under-the-games-di
 ## Bugs
 
 - [The desktop loading screen overflowed small windows](bugs/port/desktop-loading-overflow.md) (port).
-
+- [Confirmation dialogs stopped the desktop game with an ACL error](bugs/port/desktop-confirmation-dialogs-stopped-the-game.md) (port).
 - [Cropped rooms shook as page scrollbars changed](../petz/interface/bugs/port/cropped-room-scrollbar-shake.md) (port).
 - [Cropping a room moved mounted items](../petz/interface/bugs/port/cropped-room-mounted-items-moved.md) (port).
 - [Expanding a room exposed the previous room](../petz/interface/bugs/port/expanded-room-stale-pixels.md) (port).
 - [Zoomed-out widescreen rooms lost strokes of their text](../petz/interface/bugs/port/zoomed-out-wide-room-text-lost-strokes.md) (port).
-
 - [Cropped rooms kept boundaries outside the visible window](../petz/interface/bugs/port/cropped-rooms-kept-hidden-boundaries.md) (port): The game used hidden room edges after the page cropped its presentation.
-
 - [A minimized game stayed hidden until the page was reloaded](../petz/interface/bugs/port/minimized-game-stayed-hidden.md) (port): A minimized window had no way back.
 - [A browser too old for the game's scripts showed the loading line for ever](bugs/port/old-browser-showed-the-loading-line-for-ever.md) (port): No message replaced the loading line in a browser too old for the scripts.
 - [Error reports hid the browser's version numbers](bugs/port/error-reports-hid-the-browser-version.md) (port): The user agent's version numbers became [path].

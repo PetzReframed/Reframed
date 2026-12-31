@@ -1,0 +1,24 @@
+{
+  "template": "DIALOGEX",
+  "caption": "",
+  "x": 158,
+  "y": 175,
+  "width": 211,
+  "height": 164,
+  "style": "0x800008C0",
+  "exStyle": "0x00000200",
+  "helpId": 0,
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "weight": 0, "italic": 0, "charset": 1, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 4294967295, "class": "Static", "text": "Please enter your Babyz' new name.\r\n\r\nChanging the name of your Babyz will   \r\ncreate a new Baby Book for this Babyz.  ", "x": 0, "y": 35, "width": 210, "height": 39, "style": "0x50020001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "Babyz' Name:", "x": 40, "y": 83, "width": 47, "height": 10, "style": "0x50020002", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1102, "class": "Edit", "text": "", "x": 91, "y": 80, "width": 70, "height": 14, "style": "0x50810000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 4294967295, "class": "Static", "text": "Your Name:", "x": 48, "y": 107, "width": 39, "height": 9, "style": "0x50020002", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1103, "class": "Edit", "text": "", "x": 91, "y": 104, "width": 70, "height": 14, "style": "0x50810000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1, "class": "Button", "text": "OK", "x": 38, "y": 132, "width": 50, "height": 14, "style": "0x50010001", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 2, "class": "Button", "text": "Cancel", "x": 122, "y": 132, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000", "helpId": 0},
+    {"id": 1108, "class": "Static", "text": "Rename Your Babyz", "x": 0, "y": 15, "width": 210, "height": 10, "style": "0x50020001", "exStyle": "0x00000000", "helpId": 0}
+  ]
+}

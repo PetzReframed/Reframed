@@ -50,7 +50,7 @@ breed folder directly, even if its filenames differ from your pet's.
 For your own recordings, choose **Upload Folder** or
 drop a folder containing WAV files. Use the original sound filenames. Each folder containing WAV files becomes a separate sound set.
 
-Click a pet under **Petz** or a breed under **Breeds: Catz** or **Breeds: Dogz**
+Click a pet under **Petz** or a breed under **Breeds > Catz** or **Breeds > Dogz**
 and choose **Sound Folder**. For each recording, Petz checks the pet’s folder
 first, then the breed’s folder, then plays the usual sound. Choose **Use Breed
 Sounds** on a pet or **Game Sounds** on a breed to clear its selection.

@@ -1,0 +1,84 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Rose Seeds.toy",
+  "origin": "installation",
+  "size": 433232,
+  "sha256": "3c6960d863be9b1901e2ebad0b96f3358d6735ff7c2d3a7d73eff20a1813c558",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 36864,
+        "size": 335872,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 372736,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 376832,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 36864,
+      "size": 335072
+    },
+    "sha256": {
+      "pe/headers.bin": "9d65ebca61b8c6bb9b65a905cf99256957c2616fcaeb9f4492db45e8c906e6dc",
+      "pe/.text.bin": "50c579716cc0197b3623b43bd97bb7abf9094bcc0f6b276dd73fb579b4a18602",
+      "pe/.rdata.bin": "c80321083edb217aff32bb3e6df1151e488d183388a4a1b9bf88a87cc67ed622",
+      "pe/.data.bin": "1edc29c5f0b7a04ec4bd4d1fa8e314979bb1b0e27070f9a585c2ce396ab14210",
+      "pe/.reloc.bin": "a0bdf9645149758cc6d336b348fdaaba1ccf1599b943f44a01f87cb1fba6afd8",
+      "pe/debug.bin": "ac55e8f4f031d68a4b63800011ece6ae9fcb094a339bc5c48ba1b67457e14939"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "toys/Daisy Seeds/pe/.reloc.bin",
+    "pe/.text.bin": "toys/Daisy Seeds/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "FLH", "name": "SBOX_R1", "language": 1033, "codepage": 0, "rva": 38504, "size": 532, "sha256": "02f96717b92ae41889bb11fac7be03c7b17717453008a1705c82d983856e6c59", "kind": "filmstrips", "file": "filmstrips/SBOX_R1.flh", "note": {"label": "Rose Seeds"}},
+    {"type": "FLH", "name": "SBOX_R1_AWAY", "language": 1033, "codepage": 0, "rva": 39040, "size": 212, "sha256": "142a7510ba970595a223798b5ca01628910eeeb90c5e10d4c4c31561800f5006", "kind": "filmstrips", "file": "filmstrips/SBOX_R1_AWAY.flh"},
+    {"type": "FLH", "name": "SEED_R1", "language": 1033, "codepage": 0, "rva": 39256, "size": 12132, "sha256": "a89921cbfd770b40aad13f9d44313b63336940fa089e9d29fe19bc15cfa416b4", "kind": "filmstrips", "file": "filmstrips/SEED_R1.flh", "note": {"label": "Rose"}},
+    {"type": "FLH", "name": "SEED_R1_AWAY", "language": 1033, "codepage": 0, "rva": 51392, "size": 212, "sha256": "852649474891dabce3a69245e6bdd3586e8d6fc016ed7356958dc1f62bdff7b9", "kind": "filmstrips", "file": "filmstrips/SEED_R1_AWAY.flh"},
+    {"type": "FLM", "name": "SBOX_R1", "language": 1033, "codepage": 0, "rva": 51608, "size": 27640, "sha256": "be47946d112459f67c2b4c4408dd34f50c3bebbcf378f7e929b8e9a82e175e26", "kind": "filmstrips", "file": "filmstrips/SBOX_R1.jxl", "note": {"frames": "filmstrips/SBOX_R1.flh", "palette": "game", "label": "Rose Seeds"}, "picture": {"sha256": "bb724b5717f261fc08b7ffb32fa98a55cbf81614285924e6aabf3b2e7e1cc383", "size": 29106, "width": 52, "height": 539, "bits": 8, "head": "424db2710000000000003604000028000000340000001b02000001000800000000007c6d000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "FLM", "name": "SBOX_R1_AWAY", "language": 1033, "codepage": 0, "rva": 79248, "size": 6332, "sha256": "1ad9a075bef57fffbf688058ab62a35f6d1cab4329682cd6bdcd0f3070b2b7f6", "kind": "filmstrips", "file": "filmstrips/SBOX_R1_AWAY.jxl", "note": {"frames": "filmstrips/SBOX_R1_AWAY.flh", "palette": "game"}, "picture": {"sha256": "3c7e852c23e51b2974b0eea64b012c35586dd1a1f57d3e19b938d501732d6924", "size": 7958, "width": 40, "height": 172, "bits": 8, "head": "424d161f000000000000360400002800000028000000ac0000000100080000000000e01a000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "FLM", "name": "SEED_R1", "language": 1033, "codepage": 0, "rva": 85584, "size": 252996, "sha256": "3b0d375fde7d9e669ed4b0bba2b88442c8b85b266c11a115364d32a015feff6d", "kind": "filmstrips", "file": "filmstrips/SEED_R1.jxl", "note": {"frames": "filmstrips/SEED_R1.flh", "palette": "game", "label": "Rose"}, "picture": {"sha256": "b088311cc848f59b7d2004f1ec7f76f082f82633126b01d90340436299fd5140", "size": 543246, "width": 44, "height": 12322, "bits": 8, "head": "424d0e4a08000000000036040000280000002c000000223000000100080000000000d845080000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "FLM", "name": "SEED_R1_AWAY", "language": 1033, "codepage": 0, "rva": 338584, "size": 3200, "sha256": "42c2cfb1a0372171313a879d2094301c60fe3c2b28c1e3d5b39f461074130ead", "kind": "filmstrips", "file": "filmstrips/SEED_R1_AWAY.jxl", "note": {"frames": "filmstrips/SEED_R1_AWAY.flh", "palette": "game"}, "picture": {"sha256": "f0275b10dbf9a467c5266b7fdc79dcbdfdf8c5ee6b08393a2da61c8ef41880c8", "size": 4278, "width": 20, "height": 160, "bits": 8, "head": "424db610000000000000360400002800000014000000a00000000100080000000000800c000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "TXT", "name": "BEVENT_SBOX_R1", "language": 1033, "codepage": 0, "rva": 341784, "size": 93, "sha256": "10ce4a612a8b5ab6a082d36506146b218e704f937aa28a51c609986c6dfecddb", "kind": "text", "file": "text/BEVENT_SBOX_R1.txt"},
+    {"type": "TXT", "name": "BEVENT_SEED_R1", "language": 1033, "codepage": 0, "rva": 341880, "size": 93, "sha256": "10ce4a612a8b5ab6a082d36506146b218e704f937aa28a51c609986c6dfecddb", "kind": "text", "file": "text/BEVENT_SEED_R1.txt"},
+    {"type": "TXT", "name": "SOUNDS_SBOX_R1", "language": 1033, "codepage": 0, "rva": 341976, "size": 158, "sha256": "56c962e1207b75b250185d051fcfd9e8feae011898a72200f70bab9309fc898e", "kind": "text", "file": "text/SOUNDS_SBOX_R1.txt"},
+    {"type": "WAV", "name": "TY_DROPBOX01", "language": 1033, "codepage": 0, "rva": 342136, "size": 5904, "sha256": "ab271ab6b80a91f8f1442a419ea1ba74a41ebfeb87d385566e9bd61e038dc102", "kind": "sounds", "file": "sounds/TY_DROPBOX01.wav", "note": {"label": "ty_dropbox01", "shipped": {"riffSize": 5904, "dataSize": 5802}, "wavSha256": "ddad7371d532a8a962eec2ae08701795d99cc734dabd0d88dd40107c614e67cc"}},
+    {"type": "WAV", "name": "TY_DROPBOX02", "language": 1033, "codepage": 0, "rva": 348040, "size": 4050, "sha256": "799464b778c82f7c68e16de6735ceb7132e8a8e991fb0c72bd7f5030c2c90689", "kind": "sounds", "file": "sounds/TY_DROPBOX02.wav", "note": {"label": "ty_dropbox02", "shipped": {"riffSize": 4049, "dataSize": 3961}, "wavSha256": "31da40ffcede17c9c8f85103e11f760a60ad34fe4d96ffa62d26282080cac7e2"}},
+    {"type": "WAV", "name": "TY_DROPBOX03", "language": 1033, "codepage": 0, "rva": 352096, "size": 4124, "sha256": "c4d59d1e9aed6c431c7dcaf27c436a4ac24a3594d6e6e029448224d86edaf05e", "kind": "sounds", "file": "sounds/TY_DROPBOX03.wav", "note": {"label": "ty_dropbox03", "shipped": {"riffSize": 4123, "dataSize": 4035}, "wavSha256": "f6c086f0c291a68dff742df95a099346e7f77985af7a85d511406dd32cfb6876"}},
+    {"type": "WAV", "name": "TY_DROPBOX04", "language": 1033, "codepage": 0, "rva": 356224, "size": 3676, "sha256": "3bb2c3bce7ff49f843bd6e4d43bef864da66038485ffa1443a3905479d84f3a5", "kind": "sounds", "file": "sounds/TY_DROPBOX04.wav", "note": {"label": "ty_dropbox04", "shipped": {"riffSize": 3675, "dataSize": 3587}, "wavSha256": "51c9f7ade8d3565a1d73957e3450012a9313934198145d87c02e8ded83ea034b"}},
+    {"type": "WAV", "name": "TY_PICKBOX01", "language": 1033, "codepage": 0, "rva": 359904, "size": 5300, "sha256": "ca683a8bb73e5ef9168d01b41ff1aef19498553cc6f35a59849e9a68cbc1c979", "kind": "sounds", "file": "sounds/TY_PICKBOX01.wav", "note": {"label": "ty_pickbox01", "shipped": {"riffSize": 5299, "dataSize": 5200}, "wavSha256": "d0374b42d8380cd532067168dfe304ff9588cd5db1ef6b1740007ce593eeac62"}},
+    {"type": "WAV", "name": "TY_PICKBOX02", "language": 1033, "codepage": 0, "rva": 365208, "size": 6558, "sha256": "70fd44cc6111706131a55c37ec7cfe81bcfba07c1610eb5af0c76cbc4685de42", "kind": "sounds", "file": "sounds/TY_PICKBOX02.wav", "note": {"label": "ty_pickbox02", "shipped": {"riffSize": 6558, "dataSize": 6452}, "wavSha256": "550226e43d1f2d3cd87b4be92ab9070f0a87d954ed391baca55dca7a6ed97fad"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 371768, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 371848, "size": 86, "sha256": "37e1b437fbd7d8d7313574118fb1618e12b4d70e3464090a31fa905da04578fa", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 38352, "size": 148, "sha256": "a56c9a40fb6e964d3c719eba05b82bb57f010fc5629c7c5629443a118795817d", "kind": "load info", "file": "load info.json"}
+  ]
+}

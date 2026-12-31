@@ -36,6 +36,8 @@ test('South Seas native wave enters at the bottom and reaches the diagonal shore
  assert.deepEqual(f.pixel(1000,1079),[31,31,31],'a small entering native frame is not refitted to the full width');
  f.effect.update(14);
  for(const [x,y] of [[0,644],[128,644],[256,646],[448,652],[640,666],[832,692],[1024,718],[1216,745],[1472,785],[1664,812],[1919,844]]){
+  assert.equal(f.effect.covers(14,x-wing,y-1),false);
+  assert.equal(f.effect.covers(14,x-wing,y),true);
   assert.deepEqual(f.pixel(x,y-1),[31,31,31]);
   assert.deepEqual(f.pixel(x,y),composite([180,120,60],140));
   assert.deepEqual(f.pixel(x,1079),composite([180,120,60],140));
@@ -93,6 +95,11 @@ test('South Seas hit geometry follows actual visible coverage, including transpa
  assert.equal(geometry.intersects(rect(0,714)),false,'transparent foam holes do not wet pets');
  assert.equal(geometry.intersects(rect(0,714,1,40)),true,'a rectangle that also touches visible wash intersects');
  assert.equal(geometry.intersects(rect(1000,900)),false,'the rest of the room is outside the native frame');
+ for(const [x,y]of[[0,643],[0,650],[0,714],[1000,900],[1919,1079]]){
+  assert.equal(f.effect.covers(14,x-wing,y),geometry.intersects(rect(x,y)));
+ }
+ assert.equal(f.effect.covers(28,-wing,650),false);
+ assert.deepEqual(f.out,before,'paw checks do not draw the wave');
  assert.equal(f.effect.geometry(28),null);
  f.effect.update(14);assert.deepEqual(f.pixel(0,714),[31,31,31]);assert.notDeepEqual(f.pixel(0,650),[31,31,31]);
 });

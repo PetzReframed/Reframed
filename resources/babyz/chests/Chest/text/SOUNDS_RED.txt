@@ -1,0 +1,14 @@
+Sounds root path=Art\Sprites\Toychestz\Red\Sounds
+chestclose1.wav
+chestclose2.wav
+chestclose3.wav
+chestclose4.wav
+chestdrop1.wav
+chestdrop2.wav
+chestdrop3.wav
+chestdrop4.wav
+chestopen1.wav
+chestopen2.wav
+chestopen3.wav
+chestpickup1.wav
+chestpickup2.wav

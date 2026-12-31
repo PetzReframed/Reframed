@@ -1,0 +1,71 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Bow Hat.clo",
+  "origin": "installation",
+  "size": 94493,
+  "sha256": "10843921cb07d6b9b1f7f39608bb0a8f9d610c5383ea9f7f5f6b047449aaa677",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 4096,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 36864,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 40960,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 3488
+    },
+    "sha256": {
+      "pe/headers.bin": "28dfae81e69bd9b11d1a10c226e63723b6c4c28aa7be5879c092aa05ccad5e32",
+      "pe/.text.bin": "7b8f84871a78a1dbd85f57f6df49a0004533728533917f83188e530f3cd207c2",
+      "pe/.rdata.bin": "b821f28b1f2f3365c85352a5f6e92a329a6bbbafff682f74e041340328b348c0",
+      "pe/.data.bin": "b0245c101606c2ed4dbed20f219a2f83e14284ad4e1064e3fb1c81a0eea93886",
+      "pe/.reloc.bin": "c94a1f5d5eb14ff6264b902e163eab8afbfe374c2871c0b077a6a244c384e9a1",
+      "pe/debug.bin": "c187f61d14bd3ebd43fbea0e3cebb050b82e4132b91bb8119c13c22ddf54b8ee"
+    }
+  },
+  "shared": {
+    "pe/.text.bin": "clothes/Baseball Hat/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HAT_BOW", "language": 1033, "codepage": 0, "rva": 33568, "size": 1500, "sha256": "9df4241fb4f55351cdb372142bfb8602bd600e9227b77e77ef6dc3507419b1b0", "kind": "lnz", "file": "lnz/CLOT_HAT_BOW.clz"},
+    {"type": "FLH", "name": "CLOT_HAT_BOW_AWAY", "language": 1033, "codepage": 0, "rva": 35072, "size": 52, "sha256": "a50b642f326a4a6be08237255b64fc6350ce4c2d1f38c50243d604cb28755719", "kind": "filmstrips", "file": "filmstrips/CLOT_HAT_BOW_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_HAT_BOW_AWAY", "language": 1033, "codepage": 0, "rva": 35128, "size": 840, "sha256": "8cdfb967b44d21c45304f710d645ee1e8ac67ab58acb3c31a4b3899b11eb0b17", "kind": "filmstrips", "file": "filmstrips/CLOT_HAT_BOW_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_HAT_BOW_AWAY.flh", "palette": "game"}, "picture": {"sha256": "aee3aa35c54c2fc564005dcce6feca8965d4b0c0ad542597c57191d8e291214f", "size": 1918, "width": 40, "height": 21, "bits": 8, "head": "424d7e070000000000003604000028000000280000001500000001000800000000004803000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HAT_BOW", "language": 1033, "codepage": 0, "rva": 35968, "size": 52, "sha256": "f1d0780bd0356c978e9cce788eab37c0a14595284206195105bb9ab8a6b8143f", "kind": "text", "file": "text/BEVENT_CLOT_HAT_BOW.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HAT_BOW", "language": 1033, "codepage": 0, "rva": 36024, "size": 61, "sha256": "0bf6a5e4ee2c3d1169e9ff5625844a33df2e2a1b16b82d9c962d58e16237b725", "kind": "text", "file": "text/SOUNDS_CLOT_HAT_BOW.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 36088, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 36168, "size": 84, "sha256": "4887716c74e2622d46622befd7c91f43bfa3f0de1b82d93f7e5bb7d18a9f0b2c", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33488, "size": 76, "sha256": "b1f9959cf47c9abd17f25335c46232f18a129c5215edaf30f8421e9352aff252", "kind": "load info", "file": "load info.json"}
+  ]
+}

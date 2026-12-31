@@ -57,6 +57,22 @@ test('overlap retains order until forced/dirty, then real depth sorting publishe
   a.execution.field14c = 10;
   f.api.sort(scene, 1); assert.deepEqual(f.order(scene), [a, b]);
 });
+test('a late depth change travels left until an overlap blocks it or a dirty flag permits the swap', () => {
+  function run(live, dirty) {
+    const f = fixture(), actors = Array.from({length: 16}, (_, i) => f.actor(10 * (i + 1), 30 * i));
+    const moved = f.actor(70, 180);
+    moved.execution.field3b6c = -55; // Depth 15, sharing the rectangle of the actor at depth 70.
+    moved.execution.flag3b78 = dirty;
+    const scene = f.scene([...actors.slice(0, 13), moved, ...actors.slice(13)]);
+    if (live) f.world.invokeNativeWorldSceneOrderVirtual = () => assert.fail('mode 1 needs no ground offset');
+    f.api.sort(scene, 0);
+    const order = f.order(scene);
+    assert.equal(order.indexOf(moved), dirty ? 1 : 7);
+    assert.deepEqual(order.filter(actor => actor !== moved), actors);
+    return actors.map(actor => actor.execution.field3b74);
+  }
+  for (const dirty of [0, 1]) assert.deepEqual(run(false, dirty), run(true, dirty));
+});
 test('flat enumeration removes null/unavailable children, sorts disjoint rectangles, and recursively orders child Hosts', () => {
   const f = fixture(), a = f.actor(80, 100), b = f.actor(20), hidden = f.actor(0);
   hidden.execution.flag1c8 = 1;

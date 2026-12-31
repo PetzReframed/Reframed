@@ -15,10 +15,12 @@ import pefile
 
 from server.petz.assets import PeFile
 from server.petz.scp import ScpFile, command_table
+from tools.babyz.closet import CLOSETS
 from tools.babyz.diaper_genie import FRAMES, GENIE, SOUND_LIST
 from tools.babyz.entry_animation import (CRIB_GROUPS, TABLE_CRY_GROUPS, TABLE_CRY_METASCRIPTS, TABLE_CRY_VOCAL,
-                                         metascripts, table_groups, transition_action, vocal_actions)
-from tools.babyz.kitchen_fridge import frames_of
+                                         TABLE_SCRUB_METASCRIPTS, metascripts, table_groups, transition_action,
+                                         vocal_actions)
+from tools.babyz.kitchen_fridge import bounds, frames_of
 from tools.babyz.nursery_browser import filmstrip_group, sound_bank
 from tools.babyz.nursery_inventory import WINDOW_FOLEY_SLOTS
 from tools.babyz.nursery_preview import named_frame
@@ -316,6 +318,35 @@ class InstalledDiaperChangingTests(unittest.TestCase):
         listing = next(r for r in module.resources if (r.kind, r.name) == ("TXT", DIAPER_SOUNDS))
         self.assertEqual(sound_paths(module, listing)[1], ["NONE"])
 
+    def test_diaper_genie_drop_order(self):
+        # DiaperGenie::Init and SpriteContainer::initialize_container both set the sorting offset to -50000.
+        closet = pefile.PE(str(GAME / CLOSET))
+        self.assertEqual(closet.get_data(0x18e1, 10).hex(), "c786f8430000b03cffff")
+        self.assertEqual(self.code(0x664ad5, 10).hex(), "c780f8430000b03cffff")
+        # Host::FixZOrder compares the offset plus the bottom of GetLevitateRect plus GetAddH.
+        # AlpoSprite::GetLevitateRect returns GetDrawRect. The diaper closet refuses the dirty flag.
+        for address, expected in (
+                (0x5e61fc, "8b4dd08b91f84300008955a08b45f08b88f8430000894d9c8b55d08b028b4dd0ff90c40200008b700c0375a0"
+                           "8b4dd0e832e7050003f08b4df08b118b4df0ff92c40200008b780c037d9c8b4df0e814e7050003f83bf77e19"),
+                (0x4103b0, "558bec51894dfc8b45fc8b108b4dfcff52388be55dc3"),
+                (0x67e4ac, "8b45fc8a88d8450000884de48b55e481e2ff00000085d20f85cd000000")):
+            self.assertEqual(self.code(address, len(expected) // 2).hex(), expected, f"{address:#x}")
+        room = PeFile(GAME / CLOSET)
+
+        def area(strip, name):
+            frames = frames_of(room, strip)
+            return bounds(frames[named_frame(frames, strip, name)])
+
+        cabinet = area(CLOSETS["medicine-cabinet"].filmstrip, "EntireArea")
+        diapers = area(CLOSETS["diaper-closet"].filmstrip, "EntireArea")
+        self.assertEqual((cabinet, diapers), ((37, 249, 290, 327), (50, 320, 255, 383)))
+        for name in FRAMES:
+            _, top, right, bottom = area(GENIE, name)
+            self.assertLess(cabinet[3], bottom)
+            self.assertLess(bottom, diapers[3])
+            self.assertLess(top, cabinet[3])
+            self.assertEqual((right + 5 - cabinet[0], right + 5 - diapers[0]), (16, 3))
+
     def test_diaper_genie(self):
         closet = pefile.PE(str(GAME / CLOSET))
         base = closet.OPTIONAL_HEADER.ImageBase
@@ -357,6 +388,24 @@ class InstalledDiaperChangingTests(unittest.TestCase):
         language = next(r.language for r in room.resources if (r.kind, r.name) == ("BMP", "CLOTHESCLOSET"))
         sounds = sound_bank(room, room, language, SOUND_LIST, WINDOW_FOLEY_SLOTS)
         self.assertEqual((sounds["open"], sounds["close"], len(sounds["clips"])), ([0, 0, 0, 0], [1, 1, 1], 2))
+
+    def test_scrubbing_on_the_changing_table(self):
+        # CheckForScrubbingOrTickling(false), then ResetStack(0, 5) only for a scrub, outside 634 and
+        # before the baby wants to leave. On completion, a baby that already wants out skips the test of
+        # the scrub result, which otherwise sets action 634 or replaces 634 with 356.
+        for address, expected in (
+            (0x5c4dec, "6a008b45c48b108b4dc4ff92140700008845d08b45d025ff00000085c074308b4dc481b9205400007a020000"
+                       "74218b55c433c08a826875000085c075126a056a008b4dc48b118b4dc4ff9298000000"),
+            (0x5c4e69, "8b4dc433d28a916875000085d20f85a4000000"),
+            (0x5c4ec6, "8b4dd081e1ff00000085c9740f8b55c4c782205400007a020000eb3e8b45c481b8205400007a020000752f8b4dc4"
+                       "c7812054000064010000"),
+        ):
+            self.assertEqual(self.code(address, len(expected) // 2).hex(), expected, f"{address:#x}")
+        _, sources = self.sources()
+        self.assertEqual(metascripts(sources, TABLE_SCRUB_METASCRIPTS), {
+            "634": [[["playAction2", 66, ["rand2", 0, 1]], ["playAction2", action, 1]]
+                    for action in (428, 427, 441, 582)],
+            "66": [[["playLayeredVocalAction3", action, 1, 0]] for action in (23, 24)]})
 
     def test_cry_on_the_changing_table(self):
         # The state's code is compared in test_diaper_in_the_hand. A baby in states 27, 41 and 58 is lifted with action

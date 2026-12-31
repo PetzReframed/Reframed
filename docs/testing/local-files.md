@@ -44,10 +44,9 @@ second, fresh profile:
    sets no key. The window opens from File > File Manager... on Petz, its first
    folder (empty in this profile; [its own check](#local-files-the-petz-folder)); Music lists the
    game's songs as game files; Delete, F2 and Enter on one say that game files
-   cannot be changed; Breeds: Catz and Dogz say which breed files they take,
-   Palettes which palettes, and the pig and bunny, toy and clothes folders that such
-   files cannot be added yet; each lists the game's files with its box (the pig's
-   and the bunny's are described below); the Playscenes folder lists the game's
+   cannot be changed. Each breed folder, Palettes, Toyz and Clothes describes
+   the files it accepts and lists the game's own files with their checkboxes.
+   The Pigz and Bunnyz switches are described below. In this profile the Playscenes folder lists the game's
    sixteen scenes and says that an added playscene is in Go To at once. The folder and file lists
    answer the arrow keys, Home and End, Tab stays inside, Escape closes.
 2. **Twenty-one files at once.** A BMP skin, a PNG skin and three songs are placed
@@ -167,9 +166,14 @@ or performs.
 
 The same files and check also cover what the window gained after its first version.
 
-Unit tests, 38 cases in the three files above (`browser-local-files.test.mjs` now
-29): a module is refused with the folder it belongs in, and the pig and bunny
-breeds (`.pig`, `.bunny`) have folders of their own; the Pigz and Bunnyz folders
+The [item import tests](../../tests/petz/browser-item-file.test.mjs) cover
+Petz 4 and Petz 5 sources, version labels, ID conflicts, visual changes and
+invalid modules. The [browser check](../../tests/petz/check_browser_asset_editor.py)
+adds a toy and a garment with new IDs, reloads the game and searches both
+closets for their thumbnails while checking that the originals are still listed.
+
+The pig and bunny breeds (`.pig`, `.bunny`) have folders of their own. In the unit tests
+the Pigz and Bunnyz folders
 list what the virtual file system holds with the pigs-and-bunnies switch off
 (nothing; `Pig.dog` and `Bunny.cat` are in Dogz and Catz) and on (`Pig.pig`,
 `Bunny.bunny`); a skin is accepted exactly where the Case's loader accepts a file
@@ -200,11 +204,10 @@ Browser check (`tests/petz/check_browser_local_files.py`), added to the stages a
 - **Pigz and Bunnyz.** With both animals off (the check server's default) each
   folder lists its one row (`Pig.pig`, `Bunny.bunny`), unticked and "Game file",
   while the game's Dogz and Catz folders hold `Pig.dog` and `Bunny.cat` and the
-  window's Breeds: Dogz and Catz do not list them. Ticking the pig says "Pigs are
-  adoptable from the next reload.", stores `petz-port.pigs`, marks the row "Game
-  file (after reload)" and shows the reload notice, and leaves the bunny unticked;
-  the bunny is ticked and unticked with Space under its own key; unticking the pig
-  clears the notice.
+  window's Breeds: Dogz and Catz do not list them. Ticking the pig updates
+  adoption immediately and stores `petz-port.pigs`. The bunny stays unticked.
+  The check restarts the game, uses Space to untick the pig and enables the
+  bunny under its own key.
 - **The Case's skin.** As described in stage 2 above; after Reload game, an abrupt
   reload, and a restore into a fresh profile the Case still wears the ticked skin.
   At the phone sizes a skin is ticked by tapping its box.
@@ -504,7 +507,7 @@ adopted pet, a garment put on it).
 | first-breed-store-moved | a breed and its palette are put in the first breed store (IndexedDB `petz-custom-breeds.v1`) as an earlier version kept them, and the game is started again | the Local Files store holds both, that database is gone, `petz-local-files.breeds-moved` is set and the start-up keys count the files; the game holds the breed with its palette at that same start and the Catz row says "Yours, palette HexPal" |
 | pigs-and-bunnies | the pig alone is ticked and the game started again; the pig is unticked (Space) and the bunny ticked, and the game started again; a bunny is adopted through Pick A Pet, Adopt Now and the original dialogs | pig only: the game's value is pig on and bunny off, Pigz holds `Pig.pig`, Bunnyz nothing, Dogz no `Pig.dog`, Catz still `Bunny.cat`, and Pick A Pet offers exactly the rows it offered before plus the pig; bunny only: the reverse; the two stored keys follow their boxes; with the bunny adopted its box is refused ("One of your pets is a bunny, so bunnies stay adoptable.") and stays ticked |
 
-Results: both runtimes pass every stage; 
+Results: both runtimes pass every stage.
 
 ### Local Files: the Hosts folder
 
@@ -554,7 +557,7 @@ species draw is the game's own.
 | on-again | both are ticked in Arabia; with a host in the room the Siamese is unticked | "is on again"; the stored list is gone; a host comes; the box is not refused and the host stays |
 | new-start | the game's own close, then a reload | the starting game has the choice and the row is unticked; ticked again, the stored list is gone |
 
-Results: both runtimes pass every stage; On each runtime the six visits with the
+Results: both runtimes pass every stage.On each runtime the six visits with the
 Siamese off all brought the Mutt, and with both off no host came (900 updates on
 the worker, 903 on the main thread); ticked again, the next visit brought the Mutt
 on the worker and the Siamese on the main thread.
@@ -602,7 +605,7 @@ adoption, a pet whose breed file is gone, replacement, palettes) stores its file
 in the Local Files store and asserts that the first breed store's module is never
 fetched.
 
-Results: both runtimes pass; 
+Results: both runtimes pass.
 
 ### Local Files: plain words, Reload game, the Whose column, pigs and bunnies
 
@@ -858,4 +861,4 @@ refused writes: that Backup needs no room in the site's storage is read from the
 
 The asset-free desktop file tests cover editing a resource outside the game, backing up the edited bytes, restoring them, writing adopted pets and Editor playscenes, and rejecting a stale save or rename. The reset fixture also checks that resetting rooms keeps every file and that the all-pets reset preserves playscenes and imports. Oddballz checks the final save at both Shelf Quit and title-bar close, including retry after a failed write.
 
-The native package workflow selects the Rust filesystem tests on Windows, macOS and Linux and exercises a write, read and removal through the installed WebView in a disposable profile. The JavaScript checks passed locally. Installed-app behavior, installer upgrades and write access on each operating system still need verification.
+The native package workflow selects the Rust filesystem tests on Windows, macOS and Linux and exercises a write, read and removal through the installed WebView in a disposable profile. Installed-app behavior, installer upgrades and write access on each operating system are verified in the desktop release workflow and native platform checks.

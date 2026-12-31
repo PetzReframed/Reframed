@@ -23,6 +23,7 @@ LOCAL_FILES_MAX_FILES_RANGE = (16, 10000)
 LOCAL_FILES_MAX_FILES_DEFAULT = 1000
 # Earlier UI control names still accepted in .env files.
 RENAMED_CONTROLS = {'menu.options.general_options.photo_format': 'photo.format', 'menu.options.cheat_options.restore_runaway': 'menu.options.cheat_options.restore_pet',
+                    'menu.options.cheat_options.max_pets': 'menu.options.general_options.max_pets',
                     # Most hosts at once and Hosts visit even with many pets out moved from Cheat Options to Hosts Options.
                     'menu.options.cheat_options.max_hosts': 'menu.options.hosts_options.most_hosts', 'menu.options.cheat_options.hosts_many_pets': 'menu.options.hosts_options.many_pets',
                     # The port's pet rules moved from General Options to Behavior Options' Reframed sections.
@@ -136,8 +137,8 @@ def load_runtime_config(path=ENV_PATH, environ=None):
             'growWhileAway': boolean('PETZ_GROW_WHILE_AWAY', 'false'),
             # Draw name tags on petz (port addition, presentation only), off by default.
             'nameTags': boolean('PETZ_NAME_TAGS', 'false'),
-            # General Options > Gameplay: Don't show the Happy Pet Certificate (port addition), off by default.
-            'hideHappyPetCertificate': boolean('PETZ_HIDE_HAPPY_PET_CERTIFICATE', 'false'),
+            # General Options > Gameplay: Don't show the Happy Pet Certificate (port addition), on by default.
+            'hideHappyPetCertificate': boolean('PETZ_HIDE_HAPPY_PET_CERTIFICATE', 'true'),
             # Debug Options' Test crash report button (a testing aid): shown only when asked for.
             'testCrash': boolean('PETZ_TEST_CRASH', 'false'),
             # Local Files (port addition): the most the player's own files may take together, in MiB, and the most files.

@@ -112,8 +112,8 @@ export function createNativeBackYardLifecycle(world){
   createNativeSceneMembership(world).addToCurrent(world.global66a810,toy,-1); //Oberon::MoveAlpoToHere
   return toy;
  }
- // The butterflies in the scene (adjective 2 == 3), counted in the frame of the every-twentieth-tick block. Cheat
- // Options > Rooms > Room items (browser-cheat-room-items.js) runs flowers() now (makeButterfly) while fewer than two
+ // The butterflies in the scene (adjective 2 == 3), counted in the frame of the every-twentieth-tick block.
+ // Scene > Room Items (browser-cheat-room-items.js) runs flowers() now (makeButterfly) while fewer than two
  // are here (butterflyCount), so that either limit its draw gives lets one come.
  function butterflies(h,raw){
   const predicates=createNativeAdjectivePredicate(world),predicate=predicates.construct(h.bytes(raw,0x20,0x34),0);let count;

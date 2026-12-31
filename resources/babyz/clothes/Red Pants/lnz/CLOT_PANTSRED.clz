@@ -1,0 +1,19 @@
+[Flat Clothing] ; Red Pants
+; kind: Diaper,Coveralls,Jumper,Onesie,Pants,Shirt,Socks,Hat,Hat2,NoseThing,NoseThing2,Glasses
+Pants
+; textures                           isremapable    width height (optional)
+\art\Autobuild\cottonred.bmp             0
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+;diaper
+66      220     86     0     -1       1         0       0
+67      220     86     0     -1       1         0       0
+70      220     86     0     -1       1         0       0
+;pants (include diapers above)
+71      220     215     1     -2       1         0       0
+72      220     215	1      0       1         0       0
+0      	236     86     1     -1       1         0       -1
+1      	236     86     1     -1       1         0       -1
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+end ; paintballs

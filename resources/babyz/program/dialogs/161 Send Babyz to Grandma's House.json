@@ -1,0 +1,20 @@
+{
+  "template": "DIALOG",
+  "caption": "Send Babyz to Grandma's House",
+  "x": 0,
+  "y": 0,
+  "width": 300,
+  "height": 285,
+  "style": "0x80C808C0",
+  "exStyle": "0x00000000",
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1, "class": "Button", "text": "OK", "x": 90, "y": 262, "width": 50, "height": 14, "style": "0x50010000", "exStyle": "0x00000000"},
+    {"id": 2, "class": "Button", "text": "Cancel", "x": 164, "y": 262, "width": 50, "height": 14, "style": "0x50010001", "exStyle": "0x00000000"},
+    {"id": 1107, "class": "Static", "text": "Are you sure you want to send %s to Grandma's House?", "x": 23, "y": 206, "width": 253, "height": 13, "style": "0x50020001", "exStyle": "0x00000000"},
+    {"id": 65535, "class": "Static", "text": "Babyz will be safe and happy at Grandma's House for as long as\r\n they stay there.  You can always bring a baby back home \r\n using the \"Get Babyz from Grandma's House\" menu.", "x": 24, "y": 221, "width": 251, "height": 26, "style": "0x50020001", "exStyle": "0x00000000"},
+    {"id": 1273, "class": "Static", "text": "", "x": 0, "y": 11, "width": 300, "height": 196, "style": "0x40000007", "exStyle": "0x00000000"}
+  ]
+}

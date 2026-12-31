@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Giraffe Jumper.clo",
+  "origin": "installation",
+  "size": 210128,
+  "sha256": "ad2752626c2724b1c3f8275f3d0c362a53d5fea91435535a7b7aad142a45e5c0",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 122880,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 155648,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 159744,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 119136
+    },
+    "sha256": {
+      "pe/headers.bin": "2230bb841bc876f1872da485d9180c83439535b624ad220e97eb094d0af330bb",
+      "pe/.text.bin": "e0d61acefb7d29c63983ee80ead92911209cb8d27b0b5d9bc5199c15989c9248",
+      "pe/.rdata.bin": "b02e47c87ed295921ee0a0a84cbe4321ac21e2c87db194e3576e1acb2102bc6c",
+      "pe/.data.bin": "7314c9732ae042e9ae4e0811a3a2a55eee07b8f7606c7606546b8f7aaefd1675",
+      "pe/.reloc.bin": "8372278bdc59223a106f1ba9e4028a0b0a8f2577e750b764d876299bab73a6ba",
+      "pe/debug.bin": "06a4dcd349c5dc227c6808ee5394e01b2044397c50ea7b9c5dd27bfd15eb3d9c"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Amoeba Onesie/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Amoeba Onesie/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_JUMPERGIRAFFE", "language": 1033, "codepage": 0, "rva": 33712, "size": 2328, "sha256": "f2e764ec8125a45609ca69dd2068239c6154f3a35c7a84f025974b6a927b5e53", "kind": "lnz", "file": "lnz/CLOT_JUMPERGIRAFFE.clz"},
+    {"type": "FLH", "name": "CLOT_JUMPERGIRAFFE", "language": 1033, "codepage": 0, "rva": 36040, "size": 412, "sha256": "271ca44a948c8c2122a10351eb640bf548ce43fc4ddffc2ba5d0f1f8d0bf28af", "kind": "filmstrips", "file": "filmstrips/CLOT_JUMPERGIRAFFE.flh", "note": {"label": "Giraffe Jumper"}},
+    {"type": "FLH", "name": "CLOT_JUMPERGIRAFFE_AWAY", "language": 1033, "codepage": 0, "rva": 36456, "size": 52, "sha256": "cdd72d12bfa0c3f314edd6365ef9194c30b925042c0f3c565d1ecf3e9c46cb65", "kind": "filmstrips", "file": "filmstrips/CLOT_JUMPERGIRAFFE_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_JUMPERGIRAFFE", "language": 1033, "codepage": 0, "rva": 36512, "size": 104888, "sha256": "eb239a0c8b091a068cbfad321408f9c80284174fd50f76d59887e8c819e4c3ea", "kind": "filmstrips", "file": "filmstrips/CLOT_JUMPERGIRAFFE.jxl", "note": {"frames": "filmstrips/CLOT_JUMPERGIRAFFE.flh", "palette": "game", "label": "Giraffe Jumper"}, "picture": {"sha256": "2998c2438d64d76a254fdc5f0107191118972b727b4773eb4e94f69fe9de6235", "size": 114178, "width": 116, "height": 975, "bits": 8, "head": "424d02be010000000000360400002800000074000000cf0300000100080000000000ccb9010000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "CLOT_JUMPERGIRAFFE_AWAY", "language": 1033, "codepage": 0, "rva": 141400, "size": 10160, "sha256": "256a870a5a3ac7d734149aadce868cb84a2a5c9f260d97c024ecee6d5fd1a383", "kind": "filmstrips", "file": "filmstrips/CLOT_JUMPERGIRAFFE_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_JUMPERGIRAFFE_AWAY.flh", "palette": "game"}, "picture": {"sha256": "18d3dce205d73f18e55468ed98fb8cceb9e936708fc999976af6af6b834af66a", "size": 11238, "width": 80, "height": 127, "bits": 8, "head": "424de62b0000000000003604000028000000500000007f0000000100080000000000b027000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_JUMPERGIRAFFE", "language": 1033, "codepage": 0, "rva": 151560, "size": 61, "sha256": "3fc834fcfc6a1651de4c722eedaec22c6a7af66587afc61c83701828dce36f2c", "kind": "text", "file": "text/BEVENT_CLOT_JUMPERGIRAFFE.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_JUMPERGIRAFFE", "language": 1033, "codepage": 0, "rva": 151624, "size": 67, "sha256": "a2ea91bd68b4bba7e64c908747342e505a951ca4fa0ce87276dffcc7e49540a2", "kind": "text", "file": "text/SOUNDS_CLOT_JUMPERGIRAFFE.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 151696, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 151776, "size": 124, "sha256": "6315ab25e548ae33f9351bf0a94d4d8327715c9874b74590578bccc1d903505d", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33632, "size": 76, "sha256": "aacd29c1abf8b2a1eb699303dfb2178f627509f1fa27d27540bdaf518d604d9e", "kind": "load info", "file": "load info.json"}
+  ]
+}

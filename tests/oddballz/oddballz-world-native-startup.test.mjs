@@ -439,7 +439,7 @@ test('the first tick after a paired egg opens uses the selected age and keeps th
 });
 
 const tree=new URL('../../resources/oddballz/',import.meta.url);
-test('type 1 supplies the placed shelf center for eye food steering at startup and after resize',()=>{
+test('the Shelf sprite tracks the center of its rectangle at startup and after resize',()=>{
  const {w}=fixture({hatching:false}),shelf=w.resolveSprite(1);
  function expectedMiddle(){
   const r=shelf.rect;
@@ -2050,7 +2050,9 @@ function returnFrontStockZottEye({w,step,pointer,eyes}){
 
 async function catchStockZottEye(t){
  // The saved adult's youth-trip threshold is zero at 10f0:3998.
- const stage=await poisonStockZott(t,{seriousness:10,age:100}),{w,step:advance,eyes}=stage,{cat}=w;
+ // Keep the pursued eye out until the catch. A loose eye can reach Zott on
+ // its own and leave the walk chasing the other eye on the next ejection.
+ const stage=await poisonStockZott(t,{seed:5,seriousness:10,age:100}),{w,step:advance,eyes}=stage,{cat}=w;
  assert.equal(cat.age,100);
  assert.equal(cat.being.model.oddLoveBreedName,'Jester');
  returnFrontStockZottEye(stage);
@@ -2227,7 +2229,8 @@ test('a coat stroke interrupts stock Zott after it catches its loose eye',origin
 });
 
 test('a coat stroke interrupts stock Zott while its high-Seriousness pounce holds an eye',originalWalret,async t=>{
- const stage=await poisonStockZott(t,{seed:4,seriousness:100}),{w,step,pointer,eyes}=stage,{cat}=w;
+ // Start with a clear drop beside Zott. Releasing over the coat returns the eye before the pounce.
+ const stage=await poisonStockZott(t,{seed:5,seriousness:100}),{w,step,pointer,eyes}=stage,{cat}=w;
  assert.ok(cat.sliders[3].value>=50,'the hatch restored the saved Seriousness');
  returnFrontStockZottEye(stage);
  // In 1110:37fa, Seriousness at least 50 enables the attack branch.
@@ -2276,12 +2279,15 @@ test('stock Zott recovers its eye and selects the eye walk after the player uses
 test('stock Zott drops its captured eye when poison response 296 interrupts the return',originalWalret,async t=>{
  const {w,step,pursued,returnedWithCue,scans}=await catchStockZottEye(t),{cat}=w;
  const {sprite}=cat.being,shape=pursued.type===12?70:72,interval=cat.field9199,beforeScans=scans.length;
- // Action 715 invokes 802, the subaction containing the actual restore cue.
+ // Action 715 invokes 802 before the restore cue. Pose transitions can add
+ // another action to the front of the history on the very same tick.
+ const restoring=()=>sprite.history.includes(802)&&sprite.history.indexOf(802)<sprite.history.indexOf(715);
+ for(let tick=0;tick<300&&cat.sm.state===80&&!restoring();tick++)step();
+ assert.ok(restoring(),JSON.stringify([...sprite.history]));
  // 10c8:22e6 chooses which eye is restored from the left eye's native state.
- assert.ok(sprite.history.includes(715));
  assert.equal(pursued.type,w.resolveSprite(12).sm.state===1?13:12);
- assert.deepEqual([cat.gs.state,cat.sm.state,sprite.history[0],cat.attachedType,pursued.field5f,w.shapePercentages[shape]],
-  [16,80,802,pursued.type,1,100]);
+ assert.deepEqual([cat.gs.state,cat.sm.state,cat.attachedType,pursued.field5f,w.shapePercentages[shape]],
+  [16,80,pursued.type,1,100]);
  assert.equal(returnedWithCue(pursued),false);
  const actions=sprite.trace=[];
  // Advance only the calendar to its due boundary. The coated model, event

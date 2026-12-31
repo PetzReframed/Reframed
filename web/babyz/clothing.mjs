@@ -33,11 +33,15 @@ function rounded(value) {
 // Each ball an added garment brings, as its offset from the ball it hangs from, its size and its style.
 // Linez::FixupAddBalls fits the garment to that ball, which the clothes under it may have grown by `growth`: the size
 // the garment's first ball stands for, its base ball size, becomes half of the ball's (VA 0x4c063b).
-function placedBalls({size, scales: [points, balls, base], added}, growth) {
+// [Adjust Clothing] scales the fit before rounding and moves each rounded offset by the same amount.
+function placedBalls({size, scales: [points, balls, base], added, adjustment}, growth) {
   const first = added[0][3];
-  const scale = Math.trunc((size + growth) / 2) / ((base + first) * balls - first * balls), along = points * scale;
+  const fit = Math.trunc((size + growth) / 2) / ((base + first) * balls - first * balls);
+  // FixupAddBalls stores both factors before multiplying the individual values (0x4c0770).
+  const scale = fit * (adjustment?.[3] ?? 1), along = points * scale, byBall = balls * scale;
   return added.map(([x, y, z, diameter, ...style]) =>
-    [[x, y, z].map(value => rounded(value * along)), rounded(diameter * balls * scale), style]);
+    [[x, y, z].map((value, axis) => rounded(value * along) + (adjustment?.[axis] ?? 0)),
+     rounded(diameter * byBall), style]);
 }
 
 // A line of an added garment whose balls are drawn from the ball `first` on, as the form's own lines are.
@@ -109,9 +113,12 @@ export function garmentModel({palette, scales, clothing: {garments, textures}}, 
 // which come back when the garment that took them off goes (PetzInfo fields 0x954e8 and 0x95568,
 // babyz/clothing.md#putting-clothes-on). `garments` holds the form's garments, and `count` is the number of balls the
 // baby has of its own, which those of the added garments follow (dressedForm).
-export function createWardrobe({garments, worn}, count) {
-  let state = {worn: [...worn], diaper: worn.find(name => garments[name].kind === DIAPER) ?? WHITE_DIAPER,
-               socks: worn.find(name => garments[name].kind === SOCKS) ?? ""};
+export function createWardrobe({garments, worn}, count, {lastDiaper, lastSocks} = {}) {
+  // A jumper can hide the previous diaper and socks. Only use a saved name for a matching garment on this page.
+  const remembered = (kind, saved, fallback) => worn.find(name => garments[name].kind === kind) ??
+    (Object.hasOwn(garments, saved) && garments[saved].kind === kind ? saved : fallback);
+  let state = {worn: [...worn], diaper: remembered(DIAPER, lastDiaper, WHITE_DIAPER),
+               socks: remembered(SOCKS, lastSocks, "")};
   const kindOf = name => garments[name].kind;
   const wears = kinds => state.worn.some(name => kinds.includes(kindOf(name)));
   const diapered = () => state.worn.some(name => diapers(kindOf(name)));

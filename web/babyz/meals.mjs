@@ -11,6 +11,8 @@ export function babyJustAteSomething(care, flavor, rand15, now) {
 }
 
 export function bindMeals(doc, clock = globalThis) {
+  // Each playmate eats and saves through its own document, which follows the baby between rooms.
+  if (!doc.mainDocument) doc.addEventListener("babyz-bind-playmate", ({detail}) => bindMeals(detail.doc, clock));
   const output = doc.getElementById("baby-care");
   if (!output) return;
   const show = () => { output.textContent = `Fullness: ${output.dataset.fullness}`; };

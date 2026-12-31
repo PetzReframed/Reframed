@@ -1,0 +1,17 @@
+[Flat Clothing] ; Hawaiian T-Shirt		
+; kind: Diaper,Coveralls,Jumper,Onesie,Pants,Shirt,Socks,Hat,Hat2,NoseThing,NoseThing2,Glasses
+Shirt
+; textures                           isremapable    width height (optional)
+\art\AutoBuild\hair10.bmp             0
+\art\AutoBuild\hawaiian.bmp		0
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+;(shirt short sleeve)
+4      	109     106     0      1       1         0       1
+94      109     86     0     -2       1         0       1
+95      109     86     0      0       1         0       1
+10      109     86     0     -1       1         0       1
+11      109     86     0     -1       1         0       1
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+end ; paintballs

@@ -24,7 +24,7 @@ export function nativeSceneOptionsKey(area){
 }
 // Scene choices belong to the room, shared by its classic and extended views.
 // Legacy global choices seed defaults only. New choices never change those globals.
-export function createNativeSceneOptions(world,{gameplay,storage=null}){
+export function createNativeSceneOptions(world,{gameplay,storage=null,openRoomItems=null}){
  const activity=createNativeMouseActivity(world),lairs=createNativeSceneLairs(world),listeners=new Set();
  let saved={},current=null,kinds=[],signature='',effects=null;
  try{const value=JSON.parse(storage?.getItem(NATIVE_SCENE_OPTIONS_KEY)??'null');if(value?.version===1&&value.rooms&&typeof value.rooms==='object'&&!Array.isArray(value.rooms))saved=value.rooms;}catch{}
@@ -54,9 +54,9 @@ export function createNativeSceneOptions(world,{gameplay,storage=null}){
  function rows(){
   const result=kinds.map(kind=>({kind,checked:settings[kind].checked(),toggle:settings[kind].toggle}));
   const area=current,room=nativeSceneOptionsKey(area);
-  if(!room||!effects)return result;
+  if(!room)return result;
   // Check the loaded controllers when the menu opens. Room art can arrive after entry.
-  if(effects.weather.supported(area)){
+  if(effects?.weather.supported(area)){
    const on=value(area,'weatherEnabled',null);
    const weather=world.global66a810?.field4?.fieldc===area?effects.weather.snapshot():null;
    const manual=weather?.supported?{
@@ -67,8 +67,9 @@ export function createNativeSceneOptions(world,{gameplay,storage=null}){
    result.push({kind:'weather',room,manual,selected:on===null?'default':on?'enabled':'disabled',
     select:mode=>choose(area,'weatherEnabled',mode==='default'?undefined:mode==='enabled')});
   }
-  if(effects.time.supported(area))result.push({kind:'lighting',room,selected:effects.time.selection(area),
+  if(effects?.time.supported(area))result.push({kind:'lighting',room,selected:effects.time.selection(area),
    select:mode=>effects.time.select(area,mode)});
+  if(openRoomItems)result.push({kind:'room-items',room,open:openRoomItems});
   return result;
  }
  function refresh(area){

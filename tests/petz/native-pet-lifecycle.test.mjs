@@ -10,6 +10,10 @@ import {nativeOberonSceneReferences,createNativeOberonStorage,NATIVE_OBERON_REFE
 import {createNativeGenomeStartup} from '../../web/petz/native-genome-startup.js';
 import {createNativePetIdentityInfo} from '../../web/petz/native-pet-identity-info.js';
 import {createNativeLnzObjectConstruction} from '../../web/petz/native-lnz-object-construction.js';
+import {createNativeReferenceLink,NATIVE_PETZ_INFO_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
+import {nativeLoadInfoRows} from '../../web/petz/native-breed-load-info.js';
+import {nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
+import {createBrowserUuidPlatform} from '../../web/petz/browser-uuid-platform.js';
 
 function sharedNurseryFixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},a=world.allocateNativePetConstruction,actor=createNativeActorStorage(heap,a(0x4be4),'pet'),info=prepareNativePetzInfoStorage(heap,a(0x5bc88));
@@ -130,7 +134,8 @@ test("birth already in Nursery falls through to restore rather than forcing deli
   f.api.updatePetLifecycle(); assert.equal(f.state.field4bd0, 0);
   f.data.field5bc10 = {};
   f.api.updatePetLifecycle();
-  assert.equal(names(f).at(-1), "restorePetLifecycleChildren");
+  assert.equal(names(f).includes("restorePetLifecycleChildren"), true);
+  assert.equal(names(f).includes("assignPetLifecycleSceneReference"), false);
   assert.equal(f.state.field4bd0, -1); assert.equal(f.shell.flag19, 1);
 });
 
@@ -142,17 +147,20 @@ test("phase two blocks restore but does not block overdue birth requests", () =>
   f.api.updatePetLifecycle(); assert.equal(f.state.field4bd0, 1);
 });
 
-test("restoration runs even before requested Nursery becomes current, then terminates", () => {
+test("restoration runs before requesting the Nursery when dependent young remain, then terminates", () => {
   const f = fixture();
   f.data.field5bc10 = {};
   f.service("restorePetLifecycleChildren", () => {
-    assert.equal(f.manager.field14.fieldc, f.nursery);
+    assert.notEqual(f.manager.field14.fieldc, f.nursery);
     assert.notEqual(f.manager.field4.fieldc, f.nursery);
     assert.equal(f.state.field4bd0, 0);
   });
   f.api.updatePetLifecycle();
+  assert.equal(f.manager.field14.fieldc, f.nursery);
+  assert.equal(f.shell.flag19, 0);
   assert.equal(f.state.field4bd0, -1);
-  assert.deepEqual(names(f).slice(-2), ["assignPetLifecycleSceneReference", "restorePetLifecycleChildren"]);
+  assert.equal(names(f)[0], "restorePetLifecycleChildren");
+  assert.equal(names(f).at(-1), "assignPetLifecycleSceneReference");
   assert.equal(f.data.field5bb94 !== null, true);
 });
 
@@ -167,10 +175,119 @@ test("a parent in a room for young pets brings its young out there, anywhere els
     f.service("restorePetLifecycleChildren", () => {});
     f.api.updatePetLifecycle();
     assert.equal(f.state.field4bd0, -1, room);
+    assert.equal(names(f)[0], "restorePetLifecycleChildren", room);
     assert.equal(names(f).includes("assignPetLifecycleSceneReference"), !stays, room);
     assert.equal(f.shell.flag19, stays ? 1 : 0, room);
-    assert.equal(names(f).at(-1), "restorePetLifecycleChildren", room);
   }
+});
+
+test("a parent called in another room does not request the Nursery when its children grow up and leave the parent file", () => {
+  for (const room of ["Back Yard", "Playpen", "Fantasy Castle", "Haunted Mansion", "Beach", "Family Room", "Kitchen", ""]) {
+    const f = fixture();
+    f.manager.field4.fieldc.field32a = room;
+    f.data.field5bc10 = {};
+    f.service("restorePetLifecycleChildren", () => {
+      f.data.field5bc10 = null;
+      f.state.flag1c8 = 1;
+    });
+    f.api.updatePetLifecycle();
+    assert.equal(f.state.field4bd0, -1, room);
+    assert.equal(names(f).includes("assignPetLifecycleSceneReference"), false, room);
+    assert.equal(f.manager.field14.fieldc, f.manager.field4.fieldc, room);
+    assert.equal(f.shell.flag19, 1, room);
+  }
+  const split = fixture();
+  split.manager.field4.fieldc.field32a = "Back Yard";
+  split.data.field5bc10 = {};
+  split.service("restorePetLifecycleChildren", () => { split.state.flag1c8 = 1; });
+  split.api.updatePetLifecycle();
+  assert.equal(names(split).includes("assignPetLifecycleSceneReference"), false);
+  assert.equal(split.shell.flag19, 1);
+});
+
+test("composed restoration in Back Yard detaches and retires grown children without requesting the Nursery", () => {
+  const f = sharedNurseryFixture(), { heap, world, a: alloc, actor: mother, info: motherInfo, manager, area: nursery, shell } = f;
+  Object.assign(world, createBrowserUuidPlatform().hostServices);
+  const backYard = createNativeAreaStorage(heap, alloc(0xaf4));
+  backYard.field32a.set(new TextEncoder().encode("Back Yard\0"));
+  backYard.field4 = { field4: 0xae4 };
+  backYard.fieldae8.field4 = backYard.fieldae8.field8 = backYard.fieldae8;
+  manager.field34 = alloc(32); manager.field38 = manager.field3c = 2;
+  const scenes = nativeOberonSceneReferences(manager.field34);
+  for (const [i, room] of [[0, backYard], [1, nursery]]) {
+    scenes[i].field0 = NATIVE_OBERON_REFERENCE_VTABLE;
+    scenes[i].field4 = scenes[i].field8 = scenes[i];
+    scenes[i].fieldc = room;
+  }
+  world.assignWorldSceneReference = undefined;
+  createNativePetLifecycle(mother, world);
+  manager.field4.fieldc = backYard;
+  manager.field14.fieldc = backYard;
+  motherInfo.field5bb90 = null;
+  motherInfo.field5bb8c = 2;
+  mother.execution.field0 = { address: 0x5b7e28 };
+  mother.execution.field3694 = 3001;
+  const bystander = createNativeActorStorage(heap, alloc(0x4be4), "pet");
+  bystander.execution.field0 = { address: 0x5b7e28 };
+  bystander.execution.field3694 = 3099;
+  const links = createNativeReferenceLink(world), globals = {}, notices = [], removals = [];
+  const childInfos = [0, 1].map(i => {
+    const ci = prepareNativePetzInfoStorage(heap, alloc(0x5bc88)), traitsRaw = alloc(396), traits = nativePetzInfoTraits(traitsRaw), ancestry = createNativePetIdentityInfo(world).constructAncestry(alloc(0x34));
+    ci.field9b0.field0 = traitsRaw;
+    for (const t of traits) { t.field0 = { address: 0x5a95bc }; t.field4 = 50; t.field1c = 1; }
+    traits[8].field4 = 12;
+    ci.flag5bbb0 = 1; ci.flag5bbb2 = 1; ci.field5bbb4 = ancestry;
+    ci.field1408.field0 = NATIVE_PETZ_INFO_REFERENCE_LINK_VTABLE; ci.field1408.field4 = ci.field1408.field8 = ci.field1408;
+    ancestry.field1c.fill(i + 1);
+    const slot = motherInfo[`field${(0x5bc04 + i * 16).toString(16)}`];
+    slot.field0 = NATIVE_PETZ_INFO_REFERENCE_LINK_VTABLE; slot.field4 = slot.field8 = slot;
+    slot.fieldc = ci; links.link(slot, ci.field1408);
+    return ci;
+  });
+  const childActors = [0, 1].map(i => {
+    const child = createNativeActorStorage(heap, alloc(0x4be4), "pet");
+    child.execution.field0 = { address: 0x5b7e28 };
+    child.execution.field3694 = 3010 + i;
+    child.execution.field4902 = -1;
+    child.execution.field4b58.field0 = NATIVE_PETZ_INFO_REFERENCE_LINK_VTABLE;
+    child.execution.field4b58.field4 = child.execution.field4b58.field8 = child.execution.field4b58;
+    return child;
+  });
+  world.global66aa04 = 3;
+  world.global66aa00 = alloc(3 * 0x430);
+  world.global66aa10 = alloc(3 * 16);
+  const rows = nativeLoadInfoRows(world.global66aa00);
+  heap.writePointer(world.global66aa10, 12, motherInfo);
+  for (let i = 0; i < 2; i++) {
+    rows[i + 1].field308 = i;
+    rows[i + 1].field320.set(heap.bytes(childInfos[i].field5bbb4, 0x1c, 16));
+    heap.writePointer(world.global66aa10, (i + 1) * 16 + 12, childInfos[i]);
+  }
+  Object.assign(world, {
+    getNativePetChildRestorationStackBytes: (_a, n) => new Uint8Array(n),
+    getPetLifecycleGlobals: () => globals,
+    loadNativeChildDownload463600: (_k, _p, selector) => childActors[selector],
+    prepareNativePetsForSave4d9f00: () => {},
+    isPetUpdateNoticeQueued: () => true,
+    queuePetUpdateNotice: (_a, r) => notices.push([r.field0, r.field8]),
+    invokeNativeChildRestorationVirtual: (a, _t, slot, ...args) => {
+      if (slot === 0x8fc) return a === mother ? 0 : 1 + childActors.indexOf(a);
+      if (slot === 0x6c) { a.execution.flag1c8 = args[0]; removals.push(a); }
+    },
+  });
+  f.api.updatePetLifecycle();
+  assert.equal(motherInfo.field5bc10, null);
+  assert.equal(motherInfo.field5bc20, null);
+  assert.deepEqual(childInfos.map(c => c.flag5bbb2), [0, 0]);
+  assert.equal(mother.execution.flag1c8, 1);
+  assert.deepEqual(childActors.map(c => c.execution.flag1c8), [1, 1]);
+  assert.equal(bystander.execution.flag1c8, 0);
+  assert.deepEqual(removals, [mother, childActors[0], mother, childActors[1]]);
+  assert.deepEqual(notices, [[11, 0]]);
+  assert.equal(manager.field4.fieldc, backYard);
+  assert.equal(manager.field14.fieldc, backYard);
+  assert.equal(shell.flag19, 1);
+  assert.equal(mother.execution.field4bd0, -1);
 });
 
 // Affinity Goals' maleLitter (port addition, petz/pets/affinity.md): 4d1270 returns at once for a male. The port goes on
@@ -180,7 +297,7 @@ test("a male that carries a litter or keeps one goes through the birth and the r
   const due = fixture(); due.data.flag5bbb0 = 0; due.data.field5bb90 = 1;
   due.api.updatePetLifecycle(); assert.equal(due.state.field4bd0, 1, "his birth is due: a Nursery request");
   const kept = fixture(); kept.data.flag5bbb0 = 0; kept.data.field5bc10 = {};
-  kept.api.updatePetLifecycle(); assert.equal(names(kept).at(-1), "restorePetLifecycleChildren"); assert.equal(kept.state.field4bd0, -1);
+  kept.api.updatePetLifecycle(); assert.equal(names(kept)[0], "restorePetLifecycleChildren"); assert.equal(names(kept).at(-1), "assignPetLifecycleSceneReference"); assert.equal(kept.state.field4bd0, -1);
   const other = fixture(); other.data.flag5bbb0 = 0;
   other.api.updatePetLifecycle(); assert.deepEqual(other.events, []); assert.equal(other.state.field4bd0, 0);
 });
@@ -324,7 +441,7 @@ test("all reached external consumers fail closed, and asynchronous effects are r
   f.data.field5bc10 = {};
   delete f.world.restorePetLifecycleChildren;
   assert.throws(() => f.api.updatePetLifecycle(), /requires restorePetLifecycleChildren/);
-  assert.equal(f.state.field4bd0, 0); assert.equal(f.shell.flag19, 0);
+  assert.equal(f.state.field4bd0, 0); assert.equal(f.shell.flag19, 1);
   f.service("restorePetLifecycleChildren", () => Promise.resolve());
   assert.throws(() => f.api.updatePetLifecycle(), /synchronous restorePetLifecycleChildren/);
   f.state.field4bd0 = 1;

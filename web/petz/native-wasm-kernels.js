@@ -13,6 +13,16 @@
 // offsets into this scratch only. reserve() may grow the memory, which detaches
 // the old buffer; it returns fresh views each time.
 const FILES={simd:'./native-wasm-kernels.wasm',scalar:'./native-wasm-kernels-scalar.wasm'},PAGE=65536;
+const TRIG_BYTES=(()=>{
+ const round=v=>v<0?-Math.floor(-v+0.5):Math.floor(v+0.5);
+ const table=new Uint16Array(514);
+ for(let a=-128;a<=128;a++){
+  const r=a*Math.PI/128;
+  table[a+128]=round(Math.cos(r)*256)&65535;
+  table[257+a+128]=round(Math.sin(r)*256)&65535;
+ }
+ return new Uint8Array(table.buffer);
+})();
 // One request per module. Streaming compile needs the application/wasm
 // response type; otherwise the bytes are compiled from a copy of the response.
 // Node reads file: URLs directly.
@@ -149,7 +159,7 @@ export async function createNativeWasmKernels({simd=true}={}){
  function reserve(size){
   if(base+size>memory.buffer.byteLength)memory.grow(Math.ceil((base+size-memory.buffer.byteLength)/PAGE));
   if(!views||views.u8.buffer!==memory.buffer){
-   const b=memory.buffer;views={u8:new Uint8Array(b,base),clamped:new Uint8ClampedArray(b,base),u16:new Uint16Array(b,base)};
+   const b=memory.buffer;views={u8:new Uint8Array(b,base),clamped:new Uint8ClampedArray(b,base),u16:new Uint16Array(b,base),i32:new Int32Array(b,base)};
    motion.bytes=views.u8;motion.words=views.u16;
    display.clamped=views.clamped;
   }
@@ -162,7 +172,23 @@ export async function createNativeWasmKernels({simd=true}={}){
  }
  const adapter={ready:true,simd,reserve,aliasedCapacity,
   bgrToRgba:(src,dst,n)=>k.bgrToRgba(base+src,base+dst,n),
-  motionMask:(current,previous,mask,owner,n,z)=>k.motionMask(base+current,base+previous,base+mask,base+owner,n,z)};
+  motionMask:(current,previous,mask,owner,n,z)=>k.motionMask(base+current,base+previous,base+mask,base+owner,n,z),
+  blendRawFramePoints:typeof k.blendRawFramePoints==='function'?(sourceBytes,targetBytes,outputBytes,balls,cos,sin,hasAngle,xOffset,yOffset,zOffset,weight,otherWeight)=>{
+   const span=balls*10,{u8}=reserve(span*3+16);
+   u8.set(sourceBytes,0);u8.set(targetBytes,span);u8.set(outputBytes,span*2);
+   k.blendRawFramePoints(base,base+span,base+span*2,balls,cos,sin,hasAngle,xOffset,yOffset,zOffset,weight,otherWeight);
+   outputBytes.set(u8.subarray(span*2,span*3));
+  }:null,
+  diffRawFramePoints:typeof k.diffRawFramePoints==='function'?(sourceBytes,targetBytes,outputBytes,balls,noRotate)=>{
+   const span=balls*10,trigAt=(span*3+15)&~15,{u8}=reserve(trigAt+TRIG_BYTES.length+16);
+   u8.set(sourceBytes,0);u8.set(targetBytes,span);u8.set(outputBytes,span*2);u8.set(TRIG_BYTES,trigAt);
+   k.diffRawFramePoints(base,base+span,base+span*2,base+trigAt,balls,noRotate);
+   outputBytes.set(u8.subarray(span*2,span*3));
+  }:null,
+  shadeWeatherStormRect:typeof k.shadeWeatherStormRect==='function'?(pixelsOff,beforeOff,hasBefore,width,rows,pitch,termsOff)=>
+   k.shadeWeatherStormRect(base+pixelsOff,base+beforeOff,hasBefore,width,rows,pitch,base+termsOff):null,
+  shadeWeatherFogRect:typeof k.shadeWeatherFogRect==='function'?(pixelsOff,beforeOff,hasBefore,left,right,rows,pitch,alphasOff,cols,blue,green,red)=>
+   k.shadeWeatherFogRect(base+pixelsOff,base+beforeOff,hasBefore,left,right,rows,pitch,base+alphasOff,cols,blue,green,red):null};
  const display={single:adapter.bgrToRgba,reserve,capacity:aliasedCapacity,memory,clamped:null,
   rows:typeof k.bgrRowsToRgba==='function'?(src,dst,width,height,pitch)=>k.bgrRowsToRgba(base+src,base+dst,width,height,pitch):null};
  displayRows.set(adapter,display);
@@ -173,7 +199,7 @@ export async function createNativeWasmKernels({simd=true}={}){
 // at import would install its message handler late and miss the page's first
 // messages. Until (or unless) they load, ready is false and callers run their
 // JS loops, which give the same bytes.
-export const nativeWasmKernels={ready:false,simd:false,reserve:null,bgrToRgba:null,motionMask:null};
+export const nativeWasmKernels={ready:false,simd:false,reserve:null,bgrToRgba:null,motionMask:null,blendRawFramePoints:null,diffRawFramePoints:null,shadeWeatherStormRect:null,shadeWeatherFogRect:null};
 export const nativeWasmKernelsLoaded=createNativeWasmKernels().then(k=>{if(k){
  Object.assign(nativeWasmKernels,k);
  motionScratch.set(nativeWasmKernels,motionScratch.get(k));

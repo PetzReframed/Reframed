@@ -48,7 +48,7 @@ def run(browser, origin, runtime, out):
     try:
         page, errors, poll, tick = start(context, origin, runtime); assert ('worker' if application_worker(page) else 'main') == runtime
         session = Session.__new__(Session); session.page = page; session.context = context; session.errors = errors; session.notices = []; session.dialogs = []; session.log = print; session.limited = True; session.runtime = runtime
-        travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+        travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Family Room')
         if not native(page, HOLES): scene(page, 'Mouse Holes Closed'); wait_native(page, HOLES)  # the Scene menu has the row in a room with mouse holes
         panel = page.locator('[data-jukebox]'); status = lambda: panel.locator('[role=status]').inner_text()
 

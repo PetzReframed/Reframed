@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {rawOrientationTrace} from '../../web/shared/texture-orientation.js';
+import {modelDrawSequence,projectModel} from '../../web/shared/renderer.js';
+import {rawAttachmentModel} from '../../web/petz/texture-body.js';
+import {preparePaintballRendering} from '../../web/petz/paintball-surface.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {PetEditorRefusal,petEditorErrorText} from '../../web/petz/editor/pet-editor-refusal.js';
 import {encodeLnzText} from '../../web/petz/editor/lnz-text.js';
@@ -16,7 +20,9 @@ import {createBrowserPetEditorPreview} from '../../web/petz/browser-pet-editor-t
 import {createBrowserPetEditorOptions} from '../../web/petz/browser-pet-editor-options.js';
 import {individualRenderer} from '../../web/petz/individual-model.js';
 import {rotateNativeActorPoint} from '../../web/shared/texture-orientation.js';
-import {eyelidExpressionTargets,eyelidPose} from '../../web/petz/eyelids.js';
+import {eyelidExpressionTargets,eyelidPose,rasterNativeEye} from '../../web/petz/eyelids.js';
+import {rasterNativeBall} from '../../web/shared/ball-surface.js';
+import {rasterNativeLine} from '../../web/shared/line-surface.js';
 import {createNativeBitmapPaletteTables,createNativeTextureCodec} from '../../web/petz/native-texture-codec.js';
 
 // Tools > Editor: the visual editor's preview made in the browser (editor/preview-model.js) from resources the game
@@ -103,10 +109,25 @@ const CAT_HEAD=[4,5,7,8,9,10,11,14,15,24,27,28,29,30,31,36,37,40,55,56,57,58,59,
 const CAT_FEET=[16,17,18,19,20,21,22,23,34,35,41,42,49,50,51,52,53,54];
 const sorted=values=>[...values].sort((a,b)=>a-b);
 
-function assembled(adult=ADULT,juvenile=JUVENILE,animation=0){
+function assembled(adult=ADULT,juvenile=JUVENILE,animation=0,master=MASTER){
  return assemblePreviewModel({species:'cat',file:'Testcat.cat',adult:previewDefinition(adult,'adult','cat'),juvenile:previewDefinition(juvenile,'juvenile','cat'),
-  master:lnzSections(encodeLnzText(MASTER)),directory:decodeRawFrameDirectory(bhd()),group:bdt(CLIPS[animation]),animation,palette:PALETTE});
+  master:lnzSections(encodeLnzText(master)),directory:decodeRawFrameDirectory(bhd()),group:bdt(CLIPS[animation]),animation,palette:PALETTE});
 }
+
+test('native exponents in paint normals preserve the remaining marking fields',()=>{
+ const preview=line=>assembled(ADULT.replace(row(6,50,1,0,0,30,-1,0,-1,0,-1),line)).paintballs[0];
+ const mark=preview('6,50,1e-005,-2.5E-006,+.1e+001,30,-1,0,-1,2,-1,0');
+ assert.deepEqual(mark.direction,[1e-5,-2.5e-6,1]);
+ assert.deepEqual([mark.colorIndex,mark.colorGroup,mark.project],[30,2,false]);
+ for(const normal of ['1e','1e--5','1e309','1e-005.1','1e'+'0'.repeat(26)]){
+  assert.throws(()=>preview(row(6,50,normal,1,0,30,-1,0,-1,2,-1)),{code:'model.paintValues'});
+ }
+ for(const index of [0,1,5,6,7,8,9,10,11]){
+  const fields=[6,50,0,1,0,30,-1,0,-1,2,-1,0];
+  fields[index]+='e0';
+  assert.throws(()=>preview(row(...fields)),{code:'model.paintValues'});
+ }
+});
 
 test('a definition is read as the server reads a saved pet\'s: resolved, complete, of the breed\'s species, at most 512 balls',()=>{
  assert.ok(previewDefinition(ADULT,'adult','cat').get('ballz info').length===BALLS);
@@ -125,6 +146,17 @@ test('a saved texture row is "<path>.bmp <mode> 256 256", named by its file name
  assert.deepEqual(list('Hair4.BMP 23 256 256'),[{name:'HAIR4',mode:23}]);
  for(const bad of ['coat.bmp 1','coat.bmp 1 128 256','coat.bmp 1000 256 256'])assert.throws(()=>list(bad),/four fields/,bad);
  assert.throws(()=>list('coat.bmp 5 256 256'),/remap mode: 5/);assert.throws(()=>list('coat.png 1 256 256'),/Unsupported Texture List row/);
+});
+
+test('loose Texture List rows accept the game defaults and bounded custom tile dimensions',()=>{
+ const list=row=>previewTextureList(new Map([['texture list',[row]]]),{looseTextures:true});
+ assert.deepEqual(list('Art\\Coat.BMP 1'),list('coat.bmp 1 256 256'));
+ assert.deepEqual(list('coat.bmp 23 1024 1'),[{name:'COAT',mode:23,width:1024,height:1}]);
+ assert.deepEqual(list('coat.bmp 23 1024,1'),list('coat.bmp 23 1024 1'));
+ for(const suffix of ['128','128 0','1025 512','4.5 1','1 1 1'])assert.throws(()=>list('coat.bmp 1 '+suffix),/four fields/);
+ assert.throws(()=>list('coat.bmp 5'),/remap mode: 5/);
+ const [source]=previewTextureSources([[0,15]],list('coat.bmp 0 2 1'),new Map([['COAT',[COAT]]]),PALETTE).values();
+ assert.deepEqual([source.width,source.height,...source.indices],[2,1,20,21]);
 });
 
 test('an 8-bit bitmap gives its indices top row first and its colours, as a file or a packed DIB; others are refused',()=>{
@@ -190,10 +222,57 @@ test('the model is the server\'s: balls, attachments, lines, whiskers, Move, pro
   master:new Map(),directory:decodeRawFrameDirectory(bhd()),group:bdt(CLIPS[0]),animation:2,palette:PALETTE}),/Animation must be between 0 and 1/);
 });
 
+test('added whiskers retain their position among base tips at the same root',()=>{
+ const base=assembled(ADULT.replace('[Whiskers]','[Whiskers]\r\n24 67'));
+ const complete=rawAttachmentModel({...base,frameRotations:CLIPS[0].map(frame=>frame.rotations)});
+ assert.deepEqual(complete.whiskers,[{start:24,end:67},{start:24,end:25}]);
+ assert.equal(Object.hasOwn(assembled().attachments,'whiskerPositions'),false);
+});
+
+test('interleaved base and added lines draw in reverse definition order at their shared endpoint',()=>{
+ const first=[row(0,67,0,20,-1,-1,100,100),row(0,2,0,21,-1,-1,100,100),row(0,67,0,22,-1,-1,100,100)];
+ const base=assembled(ADULT.replace('[Linez]',['[Linez]',...first].join('\r\n')));
+ assert.deepEqual(base.attachments.linePositions,[0,2,4]);
+ assert.equal(Object.hasOwn(assembled().attachments,'linePositions'),false);
+ const complete=rawAttachmentModel({...base,frameRotations:CLIPS[0].map(frame=>frame.rotations)});
+ assert.deepEqual(complete.lines.map(line=>line.colorIndex),[20,21,22,-1,15]);
+ const points=projectModel(complete,0,0,1,0);
+ const sequence=modelDrawSequence(complete,points,{ballOrder:points.map(point=>point.index)});
+ assert.deepEqual(sequence.slice(0,4).map(shape=>shape.line.colorIndex),[-1,22,21,20]);
+ assert.equal(sequence[4].point.index,0);
+});
+
 test('a definition holds at most the 512 lines the game keeps',()=>{
  const linez=count=>ADULT.replace('[Linez]\r\n',`[Linez]\r\n${Array(count).fill(row(0,1,0,-1,-1,-1,100,100)).join('\r\n')}\r\n`);
  assert.equal(assembled(linez(510)).lines.length,511,'512 rows: 511 between base balls, one to the added ball');
  assert.throws(()=>assembled(linez(511)),/512-line limit/);
+});
+
+test('[No Texture Rotate] selects base and added balls and replaces the master list even when empty',()=>{
+ const master=MASTER+'[No Texture Rotate]\r\n2\r\n';
+ const selected=extra=>{
+  const model=assembled(definition({extra}),JUVENILE,0,master);
+  return [...model.balls,...model.attachments.balls].flatMap((ball,index)=>ball.noTextureRotate?[index]:[]);
+ };
+ assert.deepEqual(selected([]),[2]);
+ assert.deepEqual(selected(['[No Texture Rotate]']),[]);
+ assert.deepEqual(selected(['[No Texture Rotate]','0, 1',String(BALLS),'511']),[0,BALLS]);
+ assert.deepEqual(selected(['[No Texture Rotate]','-1','512']),Array.from({length:BALLS+1},(_,i)=>i));
+ for(const value of ['-1','512'])assert.throws(()=>selected(['[No Texture Rotate]','1',value]),/Invalid \[No Texture Rotate\] ball index/);
+});
+
+test('paint follows each turn once, stays fixed during a held pose and returns with the parent',()=>{
+ const {balls,paintballs}=assembled();
+ const mark={...paintballs[0],ball:0,direction:[0,0,-1],project:false,texture:0};
+ const pixels=new Map([['0:'+mark.colorIndex,{width:4,height:2,data:new Uint8ClampedArray(32)}]]);
+ for(const [turn,expected] of [[[0,32,0],[32,0]],[[-32,0,0],[0,-32]]]){
+  const rotations=[turn,turn,[0,0,0]];
+  const model={balls:[balls[0]],paintballs:[mark],frameRadii:[[10],[10],[10]],frameRotations:rotations.map(r=>[r])};
+  const trace=rawOrientationTrace(rotations,4,2,20);
+  const {frames}=preparePaintballRendering(model,pixels,new Map([[0,{trace}]]));
+  assert.deepEqual(frames.map(([row])=>[row.horizontal,row.vertical]),[expected,expected,[0,0]]);
+  assert.deepEqual(frames[1][0].placement,frames[0][0].placement);
+ }
 });
 
 test('coat textures: the requested colours, their indexed sources and remaps, and the raw frames restored through the native cache',()=>{
@@ -238,6 +317,31 @@ test('a coat texture is read through its own colour table, as the game\'s bitmap
  assert.ok([0,3,6,7].every(at=>source.indices[at]!==pixels[at]),'pixels 0 and 255 and the other grey are read through the lookup');
 });
 
+test('loose 24-bit coats use padded BGR rows and the original breed palette',()=>{
+ const palette=Array(256).fill('#000000');
+ palette.splice(10,4,'#ff0000','#00ff00','#0000ff','#ffffff');
+ const bytes=new Uint8Array(54+16),header=new DataView(bytes.buffer);
+ bytes.set([0x42,0x4d]);header.setUint32(2,bytes.length,true);header.setUint32(10,54,true);
+ header.setUint32(14,40,true);header.setInt32(18,2,true);header.setInt32(22,2,true);
+ header.setUint16(26,1,true);header.setUint16(28,24,true);
+ bytes.set([254,2,1,253,252,251,0,0,1,2,254,2,253,1,0,0],54);
+ const coat=texture=>previewTextureSources([[0,15]],[{name:'COAT',mode:0}],new Map([['COAT',[texture]]]),palette).get(0);
+ assert.deepEqual([...coat(bytes).indices],[10,11,12,13]);
+ assert.deepEqual([...coat(bytes.subarray(14)).indices],[10,11,12,13]);
+ assert.throws(()=>coat(bytes.subarray(0,-1)),/pixels are truncated/);
+});
+
+test('large BMPs clip at the native tile edges and small colour tables keep matching indices',()=>{
+ const coat=texture=>previewTextureSources([[0,15]],[{name:'COAT',mode:0}],new Map([['COAT',[texture]]]),PALETTE).get(0);
+ const pixels=new Uint8Array(1024*257).fill(11);
+ pixels[1024]=12;pixels[256*1024+255]=13;
+ for(const height of [257,-257]){
+  const source=coat(bmp(1024,height,pixels,{colors:16}));
+  assert.deepEqual([source.width,source.height,source.indices[0],source.indices.at(-1)],[256,256,12,13]);
+ }
+ assert.throws(()=>coat(bmp(1025,1,pixels)),/dimensions exceed/);
+});
+
 test('the whole preview from the game\'s resources: the breeds it lists, copies of what it holds, a model the renderer draws',async()=>{
  const registry=createNativeResourceModuleRegistry(),BREED=breedModule(bmp(1,1,[0]));
  const resource=(container,type,name,bytes)=>({metadata:Object.freeze({name,type,language:'1033',offset:0,size:bytes.length,sha256:'0'.repeat(64),container}),bytes});
@@ -277,9 +381,15 @@ test('the whole preview from the game\'s resources: the breeds it lists, copies 
  // signed shorts, and every ball is active), no radius changes, and the eye pass draws with the turn.
  const eyelids=eyelidExpressionTargets({leftClosure:20,rightClosure:20,leftSlant:10,rightSlant:10},'normal');
  const rotation={yaw:21,pitch:-37,roll:50,tilt:0};
+ const fixed=await models.load({breed,adult:definition({extra:['[No Texture Rotate]','0']}),juvenile:JUVENILE,animation:0});
  const flat=individualRenderer({...loaded.base},loaded.pixels,100,50,null,{eyelids});
  const turned=individualRenderer({...loaded.base},loaded.pixels,100,50,null,{eyelids,actorRotation:rotation});
+ const centered=individualRenderer(fixed.base,fixed.pixels,100,50,null,{eyelids,actorRotation:rotation});
  try{
+  assert.deepEqual(centered.model.frames,turned.model.frames,'the ball still turns with the pet');
+  const offsets=preview=>preview.traces.get(0).trace.map(({horizontal,vertical})=>[horizontal,vertical]);
+  assert.deepEqual(offsets(centered),[[0,0],[0,0]],'the coat samples the center in both frames');
+  assert.notDeepEqual(offsets(turned),offsets(centered),'the default coat follows the rotation');
   turned.model.frames.forEach((points,frame)=>points.forEach((point,ball)=>assert.deepEqual(point,
    rotateNativeActorPoint(flat.model.frames[frame][ball],rotation).map(value=>(value<<16)>>16),`frame ${frame}, ball ${ball}`)));
   assert.deepEqual(turned.model.frameRadii,flat.model.frameRadii,'the turn changes no radius');
@@ -288,7 +398,181 @@ test('the whole preview from the game\'s resources: the breeds it lists, copies 
   assert.deepEqual(turned.eyelids.poses,turned.model.frameRotations.map(rotations=>
    eyelidPose(eyelids,rotations[left.ball],rotations[right.ball],null,null,rotation)),'the eye pass takes the turn');
   assert.notDeepEqual(turned.eyelids.poses,flat.eyelids.poses,'the eyelids turn with the pet');
- }finally{flat.dispose();turned.dispose();}
+ }finally{flat.dispose();turned.dispose();centered.dispose();}
+});
+
+test('hex options keep iris coats separate from lids and key palette index 253 even with duplicate colours',async()=>{
+ const rows=ADULT.split('\r\n'),first=rows.indexOf('[Ballz Info]')+1;
+ rows[first+42]=row(15,-1,0,0,-1,0,-1,0);
+ rows[first+2]=row(253,253,0,0,1,0,-1,-1);
+ const palette=PALETTE.slice();
+ palette[252]=palette[253];
+ const library={BHD:bhd(),BDT:bdt(CLIPS[0]),LNZ:encodeLnzText(MASTER),BMP:bmp(2,1,[252,253])};
+ const source=({resources})=>({ready:true,module:breedModule(bmp(1,1,[0])),
+  resources:resources.map(item=>({...item,bytes:[null,library[item.type]]}))});
+ const breed={id:'cat',species:'cat',container:'Catz/Testcat.cat'},eyelids={leftClosure:0,rightClosure:0,leftSlant:0,rightSlant:0};
+ for(const enabled of [false,true]){
+  const models=createPreviewModels(source,{paletteOverride:palette,enableTransparency:enabled});
+  const loaded=await models.load({breed,adult:rows.join('\r\n'),juvenile:JUVENILE,animation:0});
+  const tile=loaded.pixels.get('0:15');
+  assert.deepEqual([tile.data[3],tile.data[7]],[255,enabled?0:255]);
+  const renderer=individualRenderer(loaded.base,loaded.pixels,100,50,null,{eyelids,texturedIrises:enabled,enableTransparency:enabled});
+  try{
+   const {fur:lookup,transparentIndex}=renderer;
+   assert.equal(renderer.traces.has(42),enabled);
+   const solid=rasterNativeBall({...loaded.base.balls[2],radius:5,lookup,transparentIndex});
+   assert.equal(solid.data.some(Boolean),!enabled);
+   const line=rasterNativeLine({a:{x:0,y:0},b:{x:10,y:0},startWidth:1,endWidth:1,startRadius:4,endRadius:4,
+    color:palette[253],colorIndex:-1,textureColorIndex:253,transparentIndex,lookup:renderer.lineFur});
+   assert.equal(line.data.some(Boolean),!enabled);
+   const eye=rasterNativeEye({eye:{...loaded.base.balls[40],radius:6,color:'#ffffff'},
+    iris:{...loaded.base.balls[42],radius:4,color:'#000000'},offset:[0,0],pose:{closure:0,angle:null},
+    lookup,lidColor:'#ff0000',transparentIndex,irisSource:renderer.traces.get(42)?.source});
+   assert.equal(eye.data.some((value,i)=>i%4===0&&value===2),enabled,'the clipped iris samples the opaque coat colour');
+  }finally{renderer.dispose();}
+ }
+});
+
+test('Paint Ballz accepts signed 32-bit percentages and loose models normalize hexed LNZ conventions',async()=>{
+ const bred=assembled(ADULT.replace('[Paint Ballz]\r\n',
+  '[Paint Ballz]\r\n6 165 0 0 -1 30 -1 0 -1 0 -1 1\r\n6 -20 0 0 -1 30 -1 0 -1 0 -1 1\r\n'));
+ assert.deepEqual(bred.paintballs.map(mark=>mark.sizePercent),[165,-20,50]);
+ const rgb24=bmp(1,1,[0]);new DataView(rgb24.buffer).setUint16(14+14,24,true);
+ const library={BHD:bhd(),BDT:bdt(CLIPS[0]),LNZ:encodeLnzText(MASTER),BMP:COAT};
+ const source=({resources})=>({ready:true,module:breedModule(rgb24),
+  resources:resources.map(item=>({...item,bytes:[null,library[item.type]]}))});
+ const breed={id:'cat',species:'cat',container:'Catz/Testcat.cat'};
+ const hexedAdult=[
+  '[Default Linez File]','CATMASTER.LNZ','[Species]','1 // cat','#1','999','##',
+  '[Default Scales]','100','110','[Default Linez Thickness]','80',
+  '[Texture List]','coat.bmp, 244, 0, 0','coat.bmp -1','END',
+  '[Ballz Info]',...SIZES.map((_,ball)=>row(10+(ball%14)*10,-1,0,0,ball===1?-4:ball===2?-5:-1,0,-1,ball===3?99:0)),
+  '[Add Ball]',
+  row(24,0,-6,4,20,-1,-1,0,0,-1,10,-1,-1),
+  row(67,2,3,-2,25,-1,-1,0,0,-4,-5,8,0,0,-2,99),
+  '[Linez]',
+  '24 68',
+  row(0,1,0,-3,-2,-2,100,-1,0),
+  row(1,2,0,-1,-1,-1,-1,-1,0),
+  row(2,3,0,-1,-1,-1,100,100,2),
+  row(0,66,0,-1,-1,-1,100,100),
+  row(0,120,0,-1,-1,-1,100,100),
+  '[Omissions]','66','140',
+  '[Move]',row(2,1,2,3),row(90,1,2,3),
+  '[Project Ball]',row(24,67,50),row(24,140,50),
+  '[Thin/Fat]',row(5,-2,3),row(140,-2,3),
+  '[Ball Size Override]',row(7,12),row(140,12),
+  '[Whiskers]','24 25 244 0','24 140',
+  '[Key Balls]','24','6','99',
+  '[Paint Ballz]',
+  ...Array.from({length:520},(_,i)=>row(6,130,0,0,-1,20+(i%5),0,0,-5,20,i%3,1)),
+  row(140,120,0,0,-1,30,-1,0,-1,0,-1,1),
+  row(6,80,0,0,0,30,-1,0,-1,0,-1,1),
+ ].join('\r\n');
+ const hexedJuvenile=JUVENILE.replace('[Add Ball]\r\n',
+  `[Add Ball]\r\n${row(3,0,-4,2,20,-1,-1,0,0,-1,8,0,0,-1,-1)}\r\n${row(3,0,-8,4,20,-1,-1,0,0,-1,8,0,0,-1,-1)}\r\n`)
+  .replace('[Project Ball]\r\n',`[Project Ball]\r\n${row(1,69,50)}\r\n`)
+  .replace('[Thin/Fat]\r\n',`[Thin/Fat]\r\n${row(69,-2,4)}\r\n`);
+ const models=createPreviewModels(source,{missingTextures:'undrawn',looseTextures:true,loose:true,defaultPalette:PALETTE});
+ const loaded=await models.load({breed,adult:hexedAdult,juvenile:hexedJuvenile,animation:0});
+ const passes=loaded.nativePasses();
+ assert.equal(passes.headRotation.pivot,null,'an out-of-base neck key ball disables neck turns instead of failing');
+ assert.ok(passes.headRotation.balls.includes(68)&&!passes.headRotation.balls.includes(67));
+ assert.equal(loaded.base.paintballs.length,520);
+ const renderer=individualRenderer({...loaded.base,...passes},loaded.pixels,56,65,null,{eyelids:null,allowInactiveProjections:true});
+ try{
+  assert.equal(renderer.model.balls.length,BALLS+2);
+  assert.equal(renderer.model.balls[67].visible,false);
+  assert.equal(renderer.model.balls[68].visible,true);
+ }finally{renderer.dispose();}
+});
+
+test('loose preview models resolve out-of-range colour indices through the original colour-table rule while strict previews refuse them',()=>{
+ const badAdd=ADULT.replace(row(3,0,-10,5,20,-1,-1,0,0,-1,8,0,0,-1,-1),row(3,0,-10,5,-1,-1,0,0,6,-1,7,0,0,0,-1));
+ assert.throws(()=>assembled(badAdd),{code:'model.index.palette'});
+ const badPaint=ADULT.replace(row(6,50,1,0,0,30,-1,0,-1,0,-1),row(6,50,1,0,0,-1,-1,0,-1,0,0));
+ assert.throws(()=>assembled(badPaint),{code:'model.paintFill'});
+ const looseText=[
+  '[Species]','1','[Default Scales]','100','100',
+  '[Texture List]','\\art\\textures\\coat.bmp 1 256 256',
+  '[256 Eyelid Color]','-1',
+  '[Ballz Info]',
+  ...SIZES.map((_,ball)=>ball===0?row(-1,-1,0,0,-1,0,-1,0):ball===1?row(-3,-4,0,0,1,0,-1,0):row(15,-1,0,0,-1,0,-1,-1)),
+  '[Add Ball]',
+  row(3,0,-10,5,-1,-1,0,0,6,-1,7,0,0,0,-1),
+  row(3,0,-12,5,300,300,0,0,6,1,7,0,0,0,-1),
+  '[Linez]',row(0,1,0,300,300,-2,100,100),
+  '[Eyes]',row(40,41),row(42,43),
+  '[Paint Ballz]',row(6,50,1,0,0,-1,-2,0,-1,0,0),
+ ].join('\r\n');
+ const model=assemblePreviewModel({species:'cat',file:'Testcat.cat',
+  adult:previewDefinition(looseText,'adult','cat',{loose:true}),
+  juvenile:previewDefinition(looseText,'juvenile','cat',{loose:true}),
+  master:lnzSections(encodeLnzText(MASTER)),directory:decodeRawFrameDirectory(bhd()),
+  group:bdt(CLIPS[0]),animation:0,palette:PALETTE,loose:true,textureCount:1});
+ assert.deepEqual([model.balls[0].colorIndex,model.balls[0].color,model.balls[0].texture],[0,PALETTE[0],-1]);
+ assert.deepEqual([model.balls[1].colorIndex,model.balls[1].color,model.balls[1].outlineColor,model.balls[1].texture],[0x20,PALETTE[0x20],PALETTE[0xc1],-1]);
+ assert.deepEqual([model.attachments.balls[0].colorIndex,model.attachments.balls[0].color,model.attachments.balls[0].texture],[0,PALETTE[0],-1]);
+ assert.deepEqual([model.attachments.balls[1].colorIndex,model.attachments.balls[1].color,model.attachments.balls[1].outlineColor,model.attachments.balls[1].texture],[0,PALETTE[0],PALETTE[0],-1]);
+ assert.deepEqual([model.lines[0].colorIndex,model.lines[0].color,model.lines[0].leftColor,model.lines[0].rightColor],[0,PALETTE[0],PALETTE[0],null]);
+ assert.deepEqual([model.paintballs[0].colorIndex,model.paintballs[0].color,model.paintballs[0].outlineColor,model.paintballs[0].texture],[245,PALETTE[0],null,-1]);
+ assert.deepEqual([model.eyes.colorIndex,model.eyes.lidColor],[0,PALETTE[245]]);
+});
+
+test('loose preview models match native LNZ defaults, dummy texture slots, short rows and seeded variations while strict previews refuse them',async()=>{
+ const shortPaint=ADULT.replace(row(6,50,1,0,0,30,-1,0,-1,0,-1),row(6,50,1,0,0,30,-1,0,-1,0));
+ assert.throws(()=>assembled(shortPaint),{code:'model.paintValues'});
+ const oneScale=ADULT.replace('[Default Scales]\r\n120\r\n110','[Default Scales]\r\n120');
+ assert.throws(()=>assembled(oneScale),{code:'model.scaleLines'});
+ const dummyList=new Map([['texture list',['transparent 0','coat.bmp 1 128']]]);
+ assert.throws(()=>previewTextureList(dummyList,{looseTextures:true}),{code:'model.textureRow'});
+ const parsedList=previewTextureList(dummyList,{looseTextures:true,loose:true});
+ assert.deepEqual(parsedList,[
+  {name:'',mode:0},
+  {name:'COAT',mode:1,width:128,height:256},
+ ]);
+ const varied=[
+  '[Species]','1',
+  '[Default Scales]','105',
+  '[Leg Extension]','10',
+  '[Head Enlargement]','115',
+  '[Feet Enlargement]','95',
+  '[Draw Linez Before Ballz]',
+  '[Eyes]',
+  '[256 Eyelid Color]',
+  '[No Texture Rotate]','0','999',
+  '[Texture List]','transparent 0','\\art\\textures\\coat.bmp 1 128',
+  '[Ballz Info]',
+  '#2.A',row(20,-1,0,0,-1,2),'#1.A',row(30,-1,0,0,-1,4),'##',
+  ...SIZES.slice(1,60).map(()=>row(15,-1,0,0,-1,0,-1,1)),
+  '[Add Ball]',
+  row(200,1,2,3,20,-1,-1,0,0,-1,8,0,0,1,-1),
+  row(3,0,-10,5,25,-1,-1,0,0,-1,8,0,0,1,99),
+  '[Paint Ballz]',
+  row(6,50,1,0,0,30,-1,0,-1,0),
+ ].join('\r\n');
+ const library={BHD:bhd(),BDT:bdt(CLIPS[0]),LNZ:encodeLnzText(MASTER),BMP:COAT};
+ const source=({resources})=>({ready:true,module:breedModule(COAT),
+  resources:resources.map(item=>({...item,bytes:[null,library[item.type]]}))});
+ const models=createPreviewModels(source,{missingTextures:'undrawn',looseTextures:true,loose:true});
+ const breed={id:'cat',species:'cat',container:'Catz/Testcat.cat'};
+ const seedA=await models.load({breed,adult:varied,juvenile:varied,animation:0,furSeed:1});
+ const seedAgain=await models.load({breed,adult:varied,juvenile:varied,animation:0,furSeed:1});
+ const observed=new Set([seedA.base.balls[0].colorIndex]);
+ for(let seed=2;seed<=16&&observed.size<2;seed++){
+  observed.add((await models.load({breed,adult:varied,juvenile:varied,animation:0,furSeed:seed})).base.balls[0].colorIndex);
+ }
+ assert.equal(seedA.base.balls.length,BALLS);
+ assert.equal(seedA.base.balls[0].noTextureRotate,true);
+ assert.equal(seedA.base.balls[65].colorIndex,248,'missing Ballz Info rows use the native fill default');
+ assert.equal(seedA.base.attachments.balls[0].visible,false,'invalid Add Ball parent is omitted without shifting later balls');
+ assert.equal(seedA.base.attachments.balls[1].visible,true);
+ assert.equal(seedA.base.attachments.balls[1].sizeReference,null);
+ assert.equal(seedA.base.attachments.balls[1].texture,1,'dummy texture slot keeps later texture indices intact');
+ assert.equal(seedA.base.paintballs.length,1,'10-column Paint Ballz row pads missing texture and projection');
+ assert.deepEqual(seedA.missingTextures,[],'dummy placeholder slots are not reported as missing BMPs');
+ assert.equal(seedAgain.base.balls[0].colorIndex,seedA.base.balls[0].colorIndex,'#count.A is deterministic for a fixed furSeed');
+ assert.deepEqual([...observed].sort((a,b)=>a-b),[20,30],'#count.A selects each variation branch according to furSeed');
 });
 
 // A check of a definition's preview model is a refusal of the catalog (pet-editor-refusal.js:

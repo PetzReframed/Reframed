@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativePetRegistry} from '../../web/petz/native-pet-registry.js';
+import {createNativePetzProfile,initializeNativePetzProfileGlobals} from '../../web/petz/native-petz-profile.js';
 import {createNativePetColorRestore} from '../../web/petz/native-pet-color-restore.js';
 import {prepareNativeBallzStorage} from '../../web/petz/native-ballz-storage.js';
 import {createNativeLnzStorage} from '../../web/petz/native-lnz-storage.js';
@@ -10,6 +11,24 @@ function actor(f,id=3000,mouse=false){const ballz=prepareNativeBallzStorage(f.he
 function install(f,...actors){f.scene.field110=actors.map(x=>x.a);f.scene.field114=actors.length;}
 function restored(f,p){assert.ok(p.ballz.field78e9.every(x=>x===0));assert.ok(p.ballz.field7aec.every(x=>x===-1));assert.deepEqual([...p.lnz.fieldd7d4],[...p.lnz.fielddfd4]);assert.equal(p.lnz.field35c0,34);const b=f.heap.bytes(p.ballz);assert.equal(b[0x78e8],0xa5);assert.equal(b[0x7ae9],0xa5);assert.equal(b[0x7b28],0xa5);}
 function close(f,actors){f.registry.destroyInfos();f.registry.destroyDescriptors();for(const p of actors){f.world.freeNativePetConstruction(p.ballz);f.world.freeNativePetConstruction(p.raw);}assert.equal(f.heap.diagnostics().heapAllocations,0);assert.equal(f.heap.stackDiagnostics().frames,0);}
+test('Restore Original Colors repaints the open profile after capturing the restored portrait',()=>{
+ const f=fixture(),p=actor(f),dialog={},events=[];
+ install(f,p);
+ initializeNativePetzProfileGlobals(f.world);
+ f.world.getNativePetzProfileDialogStackBytes=n=>new Uint8Array(n);
+ f.world.invokeNativePetColorRestoreVirtual=(actor,table,slot)=>{
+  if(slot===0x474){restored(f,p);events.push('capture');}
+  if(slot===0x8fc)return 0;
+ };
+ f.world.invalidateRect=(h,rect,erase)=>{
+  assert.equal(h,dialog);assert.equal(rect,null);assert.equal(erase,0);
+  assert.equal(f.registry.infoRows()[0].fieldc,p.info);events.push('repaint');
+ };
+ const profile=createNativePetzProfile(f.world);
+ assert.equal(profile.procedure(dialog,0x111,0x526,0),1);
+ assert.deepEqual(events,['capture','repaint']);
+ close(f,[p]);
+});
 test('direct restore uses actual recursive/flat queries, resets raw Ballz bytes, refreshes portrait then assigns real registry reference',()=>{const f=fixture(),p=actor(f),other=actor(f,3001),events=[];install(f,p,other);const before=f.heap.diagnostics().heapAllocations;f.world.invokeNativePetColorRestoreVirtual=(a,t,slot,arg)=>{assert.equal(a,p.a);assert.equal(t,p.a.execution.field0);events.push([slot,arg]);restored(f,p);if(slot===0x8fc)return 0;};f.api.restore(0);assert.deepEqual(events,[[0x474,243],[0x8fc,1]]);assert.equal(f.registry.infoRows()[0].fieldc,p.info);assert.equal(p.info.field1408.field4,f.registry.infoRows()[0]);assert.equal(other.lnz.field35c0,12);assert.equal(f.heap.diagnostics().heapAllocations,before);close(f,[p,other]);});
 test('absent recursive ID returns before portraits and direct fallback, without leaking its three vectors',()=>{const f=fixture(),p=actor(f,3001);install(f,p);f.world.invokeNativePetColorRestoreVirtual=()=>assert.fail('unreached virtual');const before=f.heap.diagnostics().heapAllocations;f.api.restore(0);assert.equal(p.lnz.field35c0,12);assert.equal(f.heap.diagnostics().heapAllocations,before);close(f,[p]);});
 test('fallback requires recursively present pet and matching direct mouse, then restores ALL direct mice without portrait or registry assignment',()=>{const f=fixture(),nested=actor(f),first=actor(f,3000,true),second=actor(f,3001,true);first.a.execution.field3430={flag8:1,field110:[nested.a],field114:1,flag109:0};install(f,first,second);f.world.invokeNativePetColorRestoreVirtual=()=>assert.fail('fallback takes no portrait');f.api.restore(0);restored(f,first);restored(f,second);assert.equal(nested.lnz.field35c0,12);assert.equal(f.registry.infoRows()[0].fieldc,null);close(f,[nested,first,second]);});

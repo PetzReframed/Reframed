@@ -1,0 +1,8 @@
+{
+ "RATTLE1": {"file": "sounds/RATTLE1.wav", "label": "rattle1", "format": "IMA ADPCM, 22050 Hz, mono, 1.022 s", "lists": {"Toyz/Rattle.toy SOUNDS_RATTLE_X1": [2]}},
+ "RATTLE2": {"file": "sounds/RATTLE2.wav", "label": "rattle2", "format": "IMA ADPCM, 22050 Hz, mono, 0.692 s", "lists": {"Toyz/Rattle.toy SOUNDS_RATTLE_X1": [3]}},
+ "RATTLE3": {"file": "sounds/RATTLE3.wav", "label": "rattle3", "format": "IMA ADPCM, 22050 Hz, mono, 0.697 s", "lists": {"Toyz/Rattle.toy SOUNDS_RATTLE_X1": [4]}},
+ "RATTLE4": {"file": "sounds/RATTLE4.wav", "label": "rattle4", "format": "IMA ADPCM, 22050 Hz, mono, 0.460 s", "lists": {"Toyz/Rattle.toy SOUNDS_RATTLE_X1": [5]}},
+ "RATTLEDROP1": {"file": "sounds/RATTLEDROP1.wav", "label": "rattledrop1", "format": "IMA ADPCM, 22050 Hz, mono, 0.779 s", "lists": {"Toyz/Rattle.toy SOUNDS_RATTLE_X1": [0]}},
+ "RATTLEDROP2": {"file": "sounds/RATTLEDROP2.wav", "label": "rattledrop2", "format": "IMA ADPCM, 22050 Hz, mono, 1.053 s", "lists": {"Toyz/Rattle.toy SOUNDS_RATTLE_X1": [1]}}
+}

@@ -25,6 +25,15 @@ test('a game path names its folder of the window and its file, whatever its case
  for(const other of ['\\Resource\\Songz\\Pop.wav','C:\\Petz\\Skinz\\Default.bmp','Ball.toy','\\Ball.toy','\\Resource\\Elsewhere\\Ball.toy'])assert.equal(nativeContentSwitchKey(other),null,other);
 });
 
+test('each custom Pigz and Bunnyz offer uses its own folder even with a legacy catalog path',()=>{
+ const {world,owner}=game({breeds:['\\Resource\\Catz\\Hares.cat','\\Resource\\Dogz\\Hog.dog','\\Resource\\Catz\\Tabby.cat'],off:['bunnyz\\hares.bunny']});
+ Object.assign(world.global66a598[0],{field314:25,field310:0});
+ Object.assign(world.global66a598[1],{field314:25,field310:1});
+ assert.deepEqual([0,1,2].map(owner.breedOff),[true,false,false]);
+ owner.set(['pigz\\hog.pig']);
+ assert.deepEqual([0,1,2].map(owner.breedOff),[false,true,false]);
+});
+
 test('a deployment rule can be decided while the game runs: the exact key is asked, and hidden is not allowed',()=>{
  const asked=[],policy=createUiAvailability({hidden:['goto.salon'],disabled:['goto.beach'],hiddenNow:key=>{asked.push(key);return key==='goto.kitchen';}});
  assert.equal(policy.hidden('goto.kitchen'),true);assert.equal(policy.allowed('goto.kitchen'),false);assert.equal(policy.hidden('goto.salon'),true);

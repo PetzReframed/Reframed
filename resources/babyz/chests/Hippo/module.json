@@ -1,0 +1,95 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/ToyChestz/Hippo.chest",
+  "origin": "installation",
+  "size": 1175667,
+  "sha256": "ac662f43152af77c31baadb883fecb3179bc2acd708e83835654b5b2b74dffc2",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 1081344,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 1114112,
+        "size": 8192,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 1122304,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 1080672
+    },
+    "sha256": {
+      "pe/headers.bin": "d4fa10c4d339b8c75677cfeae8001db3f44fd322feb88c3c3e5a20565147a2ee",
+      "pe/.text.bin": "1b3ce0af8e444c0db671c20fff8b1700efa13da9afa428f91a46f0e7697297e8",
+      "pe/.rdata.bin": "db3c77516eacc2c47ab5de0479f9daa22cc0ea5df65342916970a9a063abe093",
+      "pe/.data.bin": "a785c7e0ae0a7e73b2e923f4f2a0478e0ccfe70af0e8006f9a93325d8e984f2b",
+      "pe/.reloc.bin": "16262a470d886661adf8a336366d7399af39dfd53cb6336f9fe9222d96924e48",
+      "pe/debug.bin": "386a0ca922d2a25b8a77bb23f981719df5a83dc6b47c0df3cef7c1da4a98bbba"
+    }
+  },
+  "entries": [
+    {"type": "BMP", "name": "THUMBNAIL", "language": 1033, "codepage": 0, "rva": 67784, "size": 32310, "sha256": "170eab08c396bba690d5a88003a943c00a2d9c308d3c04e00cf8ff996d02c34f", "kind": "bitmaps", "file": "bitmaps/THUMBNAIL.jxl", "picture": {"sha256": "170eab08c396bba690d5a88003a943c00a2d9c308d3c04e00cf8ff996d02c34f", "size": 32310, "width": 112, "height": 96, "bits": 24, "head": "424d367e000000000000360000002800000070000000600000000100180000000000007e0000120b0000120b00000000000000000000"}},
+    {"type": "FLH", "name": "CHEST_H1", "language": 1033, "codepage": 0, "rva": 100096, "size": 1932, "sha256": "d17b5c2dc20d5ecede1620c0f1de9024ca5d8dcd5e835d0aaade00e058bcb639", "kind": "filmstrips", "file": "filmstrips/CHEST_H1.flh"},
+    {"type": "FLM", "name": "CHEST_H1", "language": 1033, "codepage": 0, "rva": 102032, "size": 835620, "sha256": "7a0ef6b12e1c52b0b653ff292263f65f985114c3f97ef563a6ab53e212b30613", "kind": "filmstrips", "file": "filmstrips/CHEST_H1.jxl", "note": {"frames": "filmstrips/CHEST_H1.flh", "palette": "game"}, "picture": {"sha256": "d1b8406ea2204194a377eaa120cb03ea648c9f388b6050bacce9eb66bd6a2de3", "size": 927702, "width": 184, "height": 5036, "bits": 8, "head": "424dd6270e00000000003604000028000000b8000000ac1300000100080000000000a0230e0000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_HIPPO", "language": 1033, "codepage": 0, "rva": 937656, "size": 125, "sha256": "7e07c4478fc2429d0f63f7b9e5f93e68544516ec2fde43ec5c29b749dbdcd683", "kind": "text", "file": "text/BEVENT_HIPPO.txt"},
+    {"type": "TXT", "name": "SOUNDS_HIPPO", "language": 1033, "codepage": 0, "rva": 937784, "size": 489, "sha256": "79a66fdb3215ba04f9ec773f92552f8f80c803686a3ae6ef223bdd2c01e27983", "kind": "text", "file": "text/SOUNDS_HIPPO.txt"},
+    {"type": "WAV", "name": "HIPPOCHOMP1", "language": 1033, "codepage": 0, "rva": 938280, "size": 6264, "sha256": "e2862386c6f01d966a6d96c5f50e48a2187e43397f0a5aea6efb6b08a4d25d34", "kind": "sounds", "file": "sounds/HIPPOCHOMP1.wav", "note": {"label": "HippoChomp1"}},
+    {"type": "WAV", "name": "HIPPOCHOMP2", "language": 1033, "codepage": 0, "rva": 944544, "size": 8164, "sha256": "55c81178736e3d17be59b262ac41aadaeb7dbe375df826df3128c77d1cb3cd5b", "kind": "sounds", "file": "sounds/HIPPOCHOMP2.wav", "note": {"label": "HippoChomp2"}},
+    {"type": "WAV", "name": "HIPPOCHOMP3", "language": 1033, "codepage": 0, "rva": 952712, "size": 5732, "sha256": "b3ab050fe488c3686b3508c4e60f9832d305df5953a18ebd7c59c4d4d75e5633", "kind": "sounds", "file": "sounds/HIPPOCHOMP3.wav", "note": {"label": "HippoChomp3"}},
+    {"type": "WAV", "name": "HIPPOCHOMP4", "language": 1033, "codepage": 0, "rva": 958448, "size": 7464, "sha256": "4ffdc5f9b2cc98da0836471f17a1a7de7d57bc53d9a074135ab15940e8ace7d9", "kind": "sounds", "file": "sounds/HIPPOCHOMP4.wav", "note": {"label": "HippoChomp4"}},
+    {"type": "WAV", "name": "HIPPOCHOMP5", "language": 1033, "codepage": 0, "rva": 965912, "size": 6580, "sha256": "eef7011b06921d4c8eb37268979dd6a87310b1afeda8650a18db17dc6fc6702e", "kind": "sounds", "file": "sounds/HIPPOCHOMP5.wav", "note": {"label": "HippoChomp5"}},
+    {"type": "WAV", "name": "HIPPOCHOMP6", "language": 1033, "codepage": 0, "rva": 972496, "size": 8788, "sha256": "febb9491c50f33487b1a56214bb87232a9fade172cc9a5934ee35547af6eb320", "kind": "sounds", "file": "sounds/HIPPOCHOMP6.wav", "note": {"label": "HippoChomp6"}},
+    {"type": "WAV", "name": "HIPPOCLOSE1", "language": 1033, "codepage": 0, "rva": 981288, "size": 5344, "sha256": "8953199c5bf453a29926bc93e5822b320509333e77c407044089929db3adb094", "kind": "sounds", "file": "sounds/HIPPOCLOSE1.wav", "note": {"label": "HippoClose1"}},
+    {"type": "WAV", "name": "HIPPOCLOSE2", "language": 1033, "codepage": 0, "rva": 986632, "size": 5948, "sha256": "fb8ae8ee63b23ae277701721ea87a7c1931da4adcff196eadb5e0aa50d004455", "kind": "sounds", "file": "sounds/HIPPOCLOSE2.wav", "note": {"label": "HippoClose2"}},
+    {"type": "WAV", "name": "HIPPOCLOSE3", "language": 1033, "codepage": 0, "rva": 992584, "size": 6040, "sha256": "7b17b10fe235daeeaeeb7c3a11f5c36ba1f9a6204f2bd067df5422b31a9ab5d3", "kind": "sounds", "file": "sounds/HIPPOCLOSE3.wav", "note": {"label": "HippoClose3"}},
+    {"type": "WAV", "name": "HIPPOCLOSE4", "language": 1033, "codepage": 0, "rva": 998624, "size": 6300, "sha256": "7f7198e151d94b4b139c6a56ccf707fcddee089818072dc0c2ef398e72d6e03d", "kind": "sounds", "file": "sounds/HIPPOCLOSE4.wav", "note": {"label": "HippoClose4"}},
+    {"type": "WAV", "name": "HIPPOCLOSE5", "language": 1033, "codepage": 0, "rva": 1004928, "size": 5736, "sha256": "b5182b6bf6dae492d0234170a8c5048b59d467306f220488eb75fa08fcb84eb4", "kind": "sounds", "file": "sounds/HIPPOCLOSE5.wav", "note": {"label": "HippoClose5"}},
+    {"type": "WAV", "name": "HIPPONOISE1", "language": 1033, "codepage": 0, "rva": 1010664, "size": 8572, "sha256": "5ff1e6f7c9b1215a1179db3a5b962cb734dc0ab1f9e65df26fd80b86b98e6b3c", "kind": "sounds", "file": "sounds/HIPPONOISE1.wav", "note": {"label": "HippoNoise1"}},
+    {"type": "WAV", "name": "HIPPONOISE2", "language": 1033, "codepage": 0, "rva": 1019240, "size": 10184, "sha256": "b37a51eaf0ae9bacff925124dafc70d2120a573cb1ca97744e7f9fa1e132e0e1", "kind": "sounds", "file": "sounds/HIPPONOISE2.wav", "note": {"label": "HippoNoise2"}},
+    {"type": "WAV", "name": "HIPPONOISE3", "language": 1033, "codepage": 0, "rva": 1029424, "size": 10812, "sha256": "6449ade6be3588e8aba90118acb0f0ae82b47aa3ed0950b64144898c995a3b40", "kind": "sounds", "file": "sounds/HIPPONOISE3.wav", "note": {"label": "HippoNoise3"}},
+    {"type": "WAV", "name": "HIPPONOISE4", "language": 1033, "codepage": 0, "rva": 1040240, "size": 10220, "sha256": "3a1cc8bc9f2c475e28719eb51c55452a50609190352746208e34eb05b677e5b6", "kind": "sounds", "file": "sounds/HIPPONOISE4.wav", "note": {"label": "HippoNoise4"}},
+    {"type": "WAV", "name": "HIPPONOISE5", "language": 1033, "codepage": 0, "rva": 1050464, "size": 3428, "sha256": "ad6e0554ff344c8eb9fbbf9e49dd202d81677c11bbb8a9f4bfc4108da67edc42", "kind": "sounds", "file": "sounds/HIPPONOISE5.wav", "note": {"label": "HippoNoise5"}},
+    {"type": "WAV", "name": "HIPPONOISE6", "language": 1033, "codepage": 0, "rva": 1053896, "size": 2380, "sha256": "1a667f7783f0f2b9d7e74e9edaef280fcd578837a6bdc1305df8ce7ffa0d2b32", "kind": "sounds", "file": "sounds/HIPPONOISE6.wav", "note": {"label": "HippoNoise6"}},
+    {"type": "WAV", "name": "HIPPONOISE7", "language": 1033, "codepage": 0, "rva": 1056280, "size": 3788, "sha256": "cadf27895a9404c6a62d05b7616e65c9b5e6db9b463d8d3b2e1ccf8f545da8f1", "kind": "sounds", "file": "sounds/HIPPONOISE7.wav", "note": {"label": "HippoNoise7"}},
+    {"type": "WAV", "name": "HIPPONOISE8", "language": 1033, "codepage": 0, "rva": 1060072, "size": 4760, "sha256": "d9a6f4d1ebb77b153774ccf63329de4c593ae20b1efe1d9985b8d5aea53195f0", "kind": "sounds", "file": "sounds/HIPPONOISE8.wav", "note": {"label": "HippoNoise8"}},
+    {"type": "WAV", "name": "HIPPONOISE9", "language": 1033, "codepage": 0, "rva": 1064832, "size": 3368, "sha256": "a36946159724eedd0b8e7c49f6a5e4db3c613b0ec082faa74b832d849efba693", "kind": "sounds", "file": "sounds/HIPPONOISE9.wav", "note": {"label": "HippoNoise9"}},
+    {"type": "WAV", "name": "HIPPOOPEN1", "language": 1033, "codepage": 0, "rva": 1068200, "size": 8852, "sha256": "004429e5cd9d795dc7cdda668d116d3f46d4e8c2148b8ff91ea42b5520af2c2b", "kind": "sounds", "file": "sounds/HIPPOOPEN1.wav", "note": {"label": "HippoOpen1"}},
+    {"type": "WAV", "name": "HIPPOOPEN2", "language": 1033, "codepage": 0, "rva": 1077056, "size": 9320, "sha256": "1c236011c3f20ee8b19ac55a0446473666ffb4b77081f3b36bd0d971d34666c3", "kind": "sounds", "file": "sounds/HIPPOOPEN2.wav", "note": {"label": "HippoOpen2"}},
+    {"type": "WAV", "name": "HIPPOOPEN3", "language": 1033, "codepage": 0, "rva": 1086376, "size": 5464, "sha256": "8b01726f446e5c804668e0865d3597778fdc9917e9a60f96fd767526691a70a5", "kind": "sounds", "file": "sounds/HIPPOOPEN3.wav", "note": {"label": "HippoOpen3"}},
+    {"type": "WAV", "name": "HIPPOOPEN4", "language": 1033, "codepage": 0, "rva": 1091840, "size": 5172, "sha256": "5e01a04906a25c58e10733c3dec7f9b3e187619d8469508fb4c1b0769a187186", "kind": "sounds", "file": "sounds/HIPPOOPEN4.wav", "note": {"label": "HippoOpen4"}},
+    {"type": "WAV", "name": "HIPPOOPEN5", "language": 1033, "codepage": 0, "rva": 1097016, "size": 7492, "sha256": "a0c8e799f661fbc8f75e31a7f75376257bd7f4f336debde3ea31b664e3c1c440", "kind": "sounds", "file": "sounds/HIPPOOPEN5.wav", "note": {"label": "HippoOpen5"}},
+    {"type": "WAV", "name": "HIPPOOPEN6", "language": 1033, "codepage": 0, "rva": 1104512, "size": 8780, "sha256": "4dadd61e0e8425d14c98e60b55d924d13552e5a4a3b389b278e5a260c93aa16a", "kind": "sounds", "file": "sounds/HIPPOOPEN6.wav", "note": {"label": "HippoOpen6"}},
+    {"type": 2, "name": "THUMBNAIL", "language": 1033, "codepage": 0, "rva": 35408, "size": 32296, "sha256": "fa3fbaaa3aa6d53fbca4c6be6fc157154a78dc1d8b8e900392bad1bbc48eba3c", "kind": "bitmaps", "file": "bitmaps/THUMBNAIL.jxl", "picture": {"sha256": "170eab08c396bba690d5a88003a943c00a2d9c308d3c04e00cf8ff996d02c34f", "size": 32310, "width": 112, "height": 96, "bits": 24, "head": "424d367e000000000000360000002800000070000000600000000100180000000000007e0000120b0000120b00000000000000000000"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 1113296, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 1113376, "size": 62, "sha256": "40224025e1051448768b2081114b9c6f6cb70e91a88dec8b0c754d8af8ce7ffc", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 67704, "size": 76, "sha256": "31532447529d8ccb5d80f01f445a2bea0f6a428aab5be8a6fbcf8387dd073c84", "kind": "load info", "file": "load info.json"}
+  ]
+}

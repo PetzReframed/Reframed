@@ -1,0 +1,8 @@
+Sounds root path=Art\Sprites\Toyz\Piano_F1\Sounds
+piano7.wav
+piano6.wav
+piano5.wav
+piano4.wav
+piano3.wav
+piano2.wav
+piano1.wav

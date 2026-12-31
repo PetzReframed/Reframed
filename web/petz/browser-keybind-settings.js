@@ -46,6 +46,16 @@ export function browserMenuShortcutEvent(event){
  return scope.dataset.petzMenuToggle==='true'||!target.closest('input,textarea,select,button,[contenteditable]:not([contenteditable="false"]),[role="dialog"],[role="menu"]');
 }
 
+// Keys whose browser default action is cancelled on a focused game client surface
+// without blocking the main thread on the worker's message loop.
+const CLIENT_NON_VK_CODES=new Set(['Fn','FnLock','Help','Eject','Power','WakeUp','Lang5','Hyper','Super','Turbo','Abort','Resume','Suspend','Again','Copy','Cut','Find','Open','Paste','Props','Select','Undo','Hiragana','Katakana','NumpadBackspace','NumpadClear','NumpadClearEntry','NumpadHash','NumpadMemoryAdd','NumpadMemoryClear','NumpadMemoryRecall','NumpadMemoryStore','NumpadMemorySubtract','NumpadParenLeft','NumpadParenRight','NumpadStar','Unidentified','KanaMode','Lang1','Lang3','Lang4','Convert','IntlYen']);
+export function browserClientGameKeyPrevented(event){
+ const code=event.code;
+ if(typeof code!=='string'||!code||CLIENT_NON_VK_CODES.has(code))return false;
+ if(code==='PrintScreen'&&event.type!=='keyup')return false;
+ return /^(?:Key[A-Z]|Digit\d|F(?:[1-9]|1\d|2[0-4])|Numpad(?:[0-9]|Multiply|Subtract|Add|Decimal|Equal|Comma|Enter|Divide)|Escape|Minus|Equal|Backspace|Tab|BracketLeft|BracketRight|Enter|ControlLeft|ControlRight|Semicolon|Quote|Backquote|ShiftLeft|ShiftRight|Backslash|Comma|Period|Slash|AltLeft|AltRight|Space|CapsLock|NumLock|ScrollLock|Pause|PrintScreen|IntlBackslash|Lang2|IntlRo|NonConvert|Home|ArrowUp|PageUp|ArrowLeft|ArrowRight|End|ArrowDown|PageDown|Insert|Delete|MetaLeft|MetaRight|ContextMenu|Sleep|MediaTrackPrevious|MediaTrackNext|AudioVolumeMute|LaunchApp2|MediaPlayPause|MediaStop|AudioVolumeDown|AudioVolumeUp|BrowserHome|BrowserSearch|BrowserFavorites|BrowserRefresh|BrowserStop|BrowserForward|BrowserBack|LaunchApp1|LaunchMail|MediaSelect)$/.test(code);
+}
+
 // The camera dialog owns its shortcut even while a checkbox or button has focus.
 // Shared by its worker listener and the page, which must cancel browser activation
 // before a busy worker can answer. Text entry and other dialogs keep their keys.

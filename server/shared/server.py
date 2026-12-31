@@ -21,8 +21,12 @@ from server.shared.browser_i18n import browser_i18n_module
 from server.shared.crash_reports import CrashReportStore, ReportRejected, load_crash_report_config, report_build_id, validate_crash_report_json, warn_crash_report_storage
 from server.petz.rehoming import RehomingRejected, RehomingStore, load_breeds, load_rehoming_config
 from server.petz.mods import load_mods_config
-from server.shared.public_url import load_public_url, with_public_url
-from server.shared.game_chooser import PETZ_PAGE, PETZ_REDIRECTS, retired_petz_mode, GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser, load_oddballz_max_creatures
+from server.shared.babyz_house import HOUSE_MARKER, load_stock_house, requested_part, with_babyz_card
+from server.shared.public_url import load_public_url, load_update_feed_url, with_public_url
+from server.shared.game_chooser import (BABYZ_PAGE, PETZ_PAGE, PETZ_REDIRECTS, retired_petz_mode, GAMES_PAGE,
+                                        ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_babyz_enabled, load_game_chooser,
+                                        load_oddballz_max_creatures)
+from server.shared.game_versions import compute_game_versions
 from server.shared.changelog import GAME_ROUTES
 from server.petz.assets import MAX_FRAME_TRACE, AssetError, AssetStore
 from server.petz.audio import AUDIO_ROOT, SoundLibrary
@@ -67,10 +71,14 @@ PET_SAMPLES = {"dog": "Dog.pet", "cat": "Cat.pet"}
 # The files the source server answers from web/ and their types. A file of a served folder has the address of its own
 # path, so a new browser module is served because it is in its folder: nothing lists it by name. A file whose type is
 # not below stops the import with its name, so that a new kind of file is given its type here and a stray file is seen.
-CONTENT_TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
-                 ".json": "application/json; charset=utf-8", ".wasm": "application/wasm", ".png": "image/png",
+CONTENT_TYPES = {".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
+                 ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8",
+                 ".wasm": "application/wasm", ".png": "image/png", ".jxl": "image/jxl",
                  ".ico": "image/x-icon", ".LICENSE": "text/plain; charset=utf-8"}
 HTML, JAVASCRIPT, JSON_TEXT = "text/html; charset=utf-8", CONTENT_TYPES[".js"], CONTENT_TYPES[".json"]
+PETZ_PLAYER_PAGE = '/tools/petz-player/'
+IMAGE_MAKER_PAGE = '/tools/image-maker/'
+PUBLIC_PAGES = (PETZ_PAGE, '/petz/diagnostics.html', PETZ_PLAYER_PAGE, IMAGE_MAKER_PAGE, GAMES_PAGE, ODDBALLZ_PAGE)
 
 
 def web_files(folder, *, below=False, root=WEB_ROOT):
@@ -101,6 +109,8 @@ STATIC = {
     **web_files("petz", below=True), **web_files("shared"), **web_files("vendor"), **web_files("content/pet-names", below=True),
     **{route: file for route, file in ODDBALLZ_FILES.items() if route in ODDBALLZ_DRAWING},
     PETZ_PAGE: ("petz/index.html", HTML),
+    PETZ_PLAYER_PAGE: ("petz/player/index.html", HTML),
+    IMAGE_MAKER_PAGE: ("petz/image/index.html", HTML),
     "/petz/diagnostics.html": ("petz/diagnostics.html", HTML),
     "/scripts": ("petz/scripts.html", HTML),
     "/textures": ("petz/textures.html", HTML),
@@ -126,7 +136,7 @@ STATIC = {
     **{"/tests/" + name: (TEST_ROOT / (name + ".html"), HTML) for name in ("pet-save", "breed-file", "scripts", "renderer")},
 }
 # The game chooser (PETZ_GAME_CHOOSER, server/shared/game_chooser.py; on by default): its page (web/games/) and the page of
-# Oddballz, the second game (web/oddballz/), with the icon of Babyz's card (web/babyz/icons/, tools/babyz/make_site_icons.py).
+# Oddballz, the second game (web/oddballz/), with Babyz's browser modules and card icon (web/babyz/, web/babyz/icons/).
 # These routes are answered only when the chooser is on (do_GET); "/petz/" is Petz 5's page either way.
 CHOOSER_STATIC = {
     GAMES_PAGE: ("games/index.html", HTML), **web_files("games"),
@@ -134,7 +144,7 @@ CHOOSER_STATIC = {
     **{route: file for route, file in ODDBALLZ_FILES.items() if route not in ODDBALLZ_DRAWING},
     "/oddballz/content/status.json": ("oddballz/content/status.json", JSON_TEXT),
     "/oddballz/content/help/contents.json": ("oddballz/content/help/contents.json", JSON_TEXT),
-    **web_files("oddballz/icons"), **web_files("babyz/icons"),
+    **web_files("oddballz/icons"), **web_files("babyz"), **web_files("babyz/icons"),
 }
 STATIC.update(CHOOSER_STATIC)
 # Each game's combined changelog (its dated files, read on request): Petz 5's wherever the site runs, Oddballz's only
@@ -144,6 +154,8 @@ ODDBALLZ_CHANGELOG = GAME_ROUTES['oddballz']
 # A page of Oddballz's own book of the Help (web/oddballz/content/help, listed by its contents.json above), read from the
 # source as Petz 5's pages are (/content/help/<name>.md), only with the chooser on.
 ODDBALLZ_HELP_PAGE = re.compile(r"/oddballz/content/help/([a-z0-9]+(?:-[a-z0-9]+)*\.md)")
+# The Babyz bundle (tools/babyz/assets/bundle.py): its manifest and its content-addressed files, group 1 the file.
+BABYZ_BUNDLE = re.compile(r"/api/babyz/bundle/(manifest\.json|[a-f0-9]{64}\.bin)")
 LOG = logging.getLogger("petz")
 
 
@@ -180,10 +192,12 @@ class RequestError(ValueError):
 
 
 def redirect_location(target: str, query: str) -> str | None:
+    clean_target = target.replace('\r', '').replace('\n', '')
     single_line = query.replace('\r', '').replace('\n', '')
-    if single_line != query or re.search(r'[\x00-\x1f\x7f]', single_line):
+    if (clean_target != target or re.search(r'[\x00-\x1f\x7f]', clean_target)
+            or single_line != query or re.search(r'[\x00-\x1f\x7f]', single_line)):
         return None
-    return target + ('?' + quote(single_line, safe="!$&'()*+,-./:;=?@%[]") if single_line else '')
+    return clean_target + ('?' + quote(single_line, safe="!$&'()*+,-./:;=?@%[]") if single_line else '')
 
 
 @lru_cache(maxsize=8)
@@ -211,7 +225,7 @@ def listed_file(directory: Path | None, name: str, *, outside_error: str | None 
     return None
 
 
-def source_module(route: str) -> Path | None:
+def source_module(route: str, *, chooser: bool = False) -> Path | None:
     """Find a module added after startup using only paths from directory listings."""
     if route.startswith("/petz/"):
         directory = WEB_ROOT / "petz"
@@ -219,9 +233,12 @@ def source_module(route: str) -> Path | None:
     elif route.startswith("/shared/"):
         directory = WEB_ROOT / "shared"
         parts = [route.removeprefix("/shared/")]
+    elif chooser and route.startswith("/babyz/"):
+        directory = WEB_ROOT / "babyz"
+        parts = route.removeprefix("/babyz/").split("/")
     else:
         return None
-    if not re.fullmatch(r"[a-zA-Z0-9_-]+\.js", parts[-1]):
+    if not re.fullmatch(r"[a-zA-Z0-9_-]+\.(?:js|mjs)", parts[-1]):
         return None
     try:
         for part in parts[:-1]:
@@ -310,6 +327,17 @@ def query_variation_seed(query: dict[str, list[str]]) -> int | None:
     return seed
 
 
+def resolve_babyz_bundle_root(house: Path | None) -> Path | None:
+    """Discover a Babyz bundle directory inside or beside a built house directory."""
+    if house is None:
+        return None
+    base = Path(house)
+    for candidate in (base / "bundle", base.parent / "bundle"):
+        if (candidate / "manifest.json").is_file():
+            return candidate
+    return None
+
+
 def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 texture_root: Path = TEXTURE_ROOT, pet_sample_root: Path = PET_SAMPLE_ROOT,
                 font_packet_path: Path = ASSET_ROOT / "native-fonts.json",
@@ -319,7 +347,9 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 crash_report_config=None, prepared_runtime=None, rehoming_config=None, mods_config=None,
                 public_url: str | None = None, kept_voice_root: Path | None = None,
                 game_chooser: bool | None = None, oddballz_bundle_root: Path | None = None,
-                oddballz_max_creatures: int | None = None, online=None) -> type[BaseHTTPRequestHandler]:
+                oddballz_max_creatures: int | None = None, babyz_house_root: Path | None = None,
+                babyz_bundle_root: Path | None = None,
+                babyz_enabled: bool | None = None, online=None) -> type[BaseHTTPRequestHandler]:
     # web_root serves the STATIC game modules: web/ (checked source, the default
     # here and in tests) or the release build of tools/shared/build_release.py.
     # kept_voice_root: the folder of the voice files a browser keeps (server/petz/voice_engine.py); without one it is
@@ -367,7 +397,8 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
     rehoming = RehomingStore(rehoming_config, served_roots=(web_root, prepared_runtime.root if prepared_runtime is not None else ASSET_ROOT, content_images),
                              breeds=load_breeds(web_root) if rehoming_config.enabled else ())
     if rehoming_config.enabled:
-        runtime_config['rehoming'] = {'enabled': True, 'maxPetBytes': rehoming_config.max_pet_bytes, 'visitSeconds': rehoming_config.visit_seconds}
+        runtime_config['rehoming'] = {'enabled': True, 'maxPetBytes': rehoming_config.max_pet_bytes,
+                                      'visitSeconds': rehoming_config.visit_seconds, 'adoptedRetentionHours': rehoming_config.adopted_retention_hours}
         if rehoming.names is not None:
             # The name check of shared pets is on: the page fetches its rules (/api/rehoming/name-rules) when a player may share a pet.
             runtime_config['rehoming']['nameFilter'] = True
@@ -380,8 +411,13 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
     else:
         runtime_config.pop('mods', None)
     mods_connect = "connect-src 'self' " + ' '.join(mods_config.connect_sources()) + '; ' if mods_config.connect_sources() else ''
-    # The site's public address for the entry page's link-preview tags (PETZ_PUBLIC_URL, server/shared/public_url.py); '' is none.
+    # The feed needs the canonical address in the entry page link preview.
     public_url = load_public_url() if public_url is None else public_url
+    feed_url = load_update_feed_url() if public_url else ''
+    if feed_url:
+        runtime_config['updateFeedUrl'] = feed_url
+    else:
+        runtime_config.pop('updateFeedUrl', None)
     # The game chooser (off by default): on, its pages are served and the game is told (its Welcome page's Games button).
     chooser = load_game_chooser() if game_chooser is None else game_chooser
     # The most Oddballz creatures out at once (ODDBALLZ_MAX_CREATURES): read and checked at every start, and told
@@ -398,6 +434,15 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
     if oddballz_bundle_root is None:
         oddballz_bundle_root = (prepared_runtime.oddballz_bundle_root if prepared_runtime is not None
                                else ASSET_ROOT.parent / "oddballz" / "bundle")
+    explicit_babyz_bundle = babyz_bundle_root is not None
+    if babyz_bundle_root is None:
+        babyz_bundle_root = (
+            resolve_babyz_bundle_root(babyz_house_root)
+            or (prepared_runtime.babyz_bundle_root if prepared_runtime is not None
+                else ASSET_ROOT.parent / "babyz" / "bundle")
+        )
+    babyz_on = load_babyz_enabled() if babyz_enabled is None else bool(babyz_enabled)
+    babyz_routes = load_stock_house(babyz_house_root) if chooser and babyz_on and babyz_house_root is not None else None
     scripts = ScriptLibrary(store) if store is not None else None
     sounds = SoundLibrary(store, audio_root) if store is not None else None
     textures = TextureLibrary(store, texture_root) if store is not None else None
@@ -409,6 +454,31 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
         body_timeout = 5
         # For the production handler (deploy/server.py), which answers Oddballz's page and files from a compiled release.
         game_chooser = chooser
+        served_web_root = web_root
+        served_prepared_runtime = prepared_runtime
+        served_babyz_bundle_root = babyz_bundle_root
+        explicit_babyz_bundle_root = explicit_babyz_bundle
+        _version_lock = threading.Lock()
+        _cached_versions = None
+
+        @classmethod
+        def game_versions(cls):
+            if cls._cached_versions is None:
+                with cls._version_lock:
+                    if cls._cached_versions is None:
+                        cls._cached_versions = compute_game_versions(
+                            web_root,
+                            prepared_runtime=prepared_runtime,
+                            chooser=chooser,
+                            babyz_routes=babyz_routes,
+                            application_bundle_root=application_bundle_root,
+                            oddballz_bundle_root=oddballz_bundle_root,
+                            restored_root=restored_root,
+                            widescreen_art=widescreen_art,
+                            ant_model=ant_model,
+                            help_packet=help_packet,
+                        )
+            return dict(cls._cached_versions)
 
         def is_voice_worker_response(self):
             return urlsplit(self.path).path in VOICE_WORKER_SCRIPTS
@@ -458,12 +528,16 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
             return None
 
         def entry_page(self, raw: bytes) -> bytes:
-            # index.html (and the chooser's page and Oddballz's) as it is sent: with PETZ_PUBLIC_URL its link-preview tags carry full addresses.
-            return with_public_url(raw, public_url, urlsplit(self.path).path)
+            # A public page as it is sent: with PETZ_PUBLIC_URL its link-preview tags carry full addresses.
+            path = urlsplit(self.path).path
+            page = with_public_url(raw, public_url, path)
+            if babyz_routes and chooser and path == GAMES_PAGE:
+                return with_babyz_card(page)
+            return page
 
         def send_file(self, path: Path, content_type: str) -> None:
             body = path.read_bytes()
-            self.send_data(200, self.entry_page(body) if urlsplit(self.path).path in (PETZ_PAGE, GAMES_PAGE, ODDBALLZ_PAGE) else body, content_type)
+            self.send_data(200, self.entry_page(body) if urlsplit(self.path).path in PUBLIC_PAGES else body, content_type)
 
         def send_backyard_ant_model(self, path: Path, body: bytes) -> None:
             self.send_data(200, body, 'application/json')
@@ -530,10 +604,13 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
             # Only the optional voice engine's own worker scripts also get
             # 'unsafe-eval', which the engine's Emscripten bindings need.
             voice_worker = self.is_voice_worker_response()
+            feed_frame = (f"frame-src 'self' {feed_url}; "
+                          if feed_url and status in (200, 304) and urlsplit(self.path).path == PETZ_PAGE else '')
             self.send_header("Content-Security-Policy",
                              "default-src 'self'; img-src 'self' blob:; " + ("connect-src 'self' http: https:; "
                              if status in (200, 304) and self.is_rehome_network_worker_response() else mods_connect)
                              + ("script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; " if voice_worker else "script-src 'self' 'wasm-unsafe-eval'; ")
+                             + feed_frame
                              + "style-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
             # Only this origin may ask for the microphone (voice commands, off by default).
             self.send_header("Permissions-Policy", "microphone=(self)")
@@ -815,14 +892,37 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
             if online is not None and online.handle(self):
                 return
             parsed = urlsplit(self.path)
+            if babyz_routes:
+                if parsed.path == BABYZ_PAGE[:-1]:
+                    self.send_page_redirect(308, BABYZ_PAGE)
+                    return
+                if parsed.path in babyz_routes:
+                    body, content_type, _, _ = babyz_routes[parsed.path]
+                    if parsed.path == BABYZ_PAGE:
+                        self.send_data(200, self.entry_page(body), content_type)
+                        return
+                    part = requested_part(self.headers.get("Range"), len(body)) if content_type.startswith("audio/") else None
+                    if part is None:
+                        self.send_data(200, body, content_type)
+                    else:
+                        start, end = part
+                        self.send_data(206, body[start:end + 1], content_type,
+                                       content_range=f"bytes {start}-{end}/{len(body)}")
+                    return
             oddballz_file, oddballz_help = ODDBALLZ_BUNDLE.fullmatch(parsed.path), ODDBALLZ_HELP_PAGE.fullmatch(parsed.path)
-            if parsed.path == '/' or parsed.path in PETZ_REDIRECTS or (chooser and parsed.path + '/' in (GAMES_PAGE, ODDBALLZ_PAGE)):
+            babyz_bundle_file = BABYZ_BUNDLE.fullmatch(parsed.path)
+            if (parsed.path == '/' or parsed.path in PETZ_REDIRECTS or parsed.path + '/' in (PETZ_PLAYER_PAGE, IMAGE_MAKER_PAGE)
+                    or (chooser and parsed.path + '/' in (GAMES_PAGE, ODDBALLZ_PAGE))):
                 # A page's address typed without its last slash: its files are named relative to the folder, so go there.
                 if parsed.path == '/':
                     self.send_page_redirect(307, GAMES_PAGE if chooser else PETZ_PAGE)
                 else:
-                    target = {GAMES_PAGE[:-1]: GAMES_PAGE, ODDBALLZ_PAGE[:-1]: ODDBALLZ_PAGE}.get(parsed.path, PETZ_PAGE)
+                    target = {PETZ_PLAYER_PAGE[:-1]: PETZ_PLAYER_PAGE, IMAGE_MAKER_PAGE[:-1]: IMAGE_MAKER_PAGE,
+                              GAMES_PAGE[:-1]: GAMES_PAGE, ODDBALLZ_PAGE[:-1]: ODDBALLZ_PAGE}.get(parsed.path, PETZ_PAGE)
                     self.send_page_redirect(308, target)
+                return
+            if babyz_bundle_file and not (chooser and babyz_on):
+                self.send_json(404, {"error": "Not found"})
                 return
             if (parsed.path in CHOOSER_STATIC or oddballz_file or oddballz_help or parsed.path == ODDBALLZ_CHANGELOG) and not chooser:
                 # The game chooser is off: its pages and Oddballz are answered as an address that does not exist.
@@ -832,15 +932,15 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 # The prepared package contains gameplay data only. Even when
                 # used without the deployment wrapper, never enter research
                 # handlers that require an imported source AssetStore.
-                public_api = parsed.path in {'/api/runtime-config', '/api/health', '/api/native-help', '/api/rehoming/pets', '/api/rehoming/name-rules',
+                public_api = parsed.path in {'/api/runtime-config', '/api/health', '/api/version', '/api/native-help', '/api/rehoming/pets', '/api/rehoming/name-rules',
                     '/api/voice-engine', '/api/voice-vocabulary', '/api/crash-reports', '/api/restored-family-room-art',
                     '/api/petz/backyard-ants/model.json'} or re.fullmatch(
                     r'/api/native-application/(?:manifest|[a-f0-9]{64})\.json|/api/native-application/[a-f0-9]{64}\.bin'
                     r'|/api/rehoming/pets/[0-9a-f]{24}/preview', parsed.path)
                 static = STATIC.get(parsed.path)
                 filename = str(static[0]).replace('\\', '/') if static else ''
-                if (parsed.path.startswith('/api/') and not (public_api or oddballz_file) or parsed.path.startswith('/tests/')
-                        or filename.startswith('../') or filename.endswith('.html') and parsed.path not in (PETZ_PAGE, '/petz/diagnostics.html', GAMES_PAGE, ODDBALLZ_PAGE)):
+                if (parsed.path.startswith('/api/') and not (public_api or oddballz_file or babyz_bundle_file) or parsed.path.startswith('/tests/')
+                        or filename.startswith('../') or filename.endswith('.html') and parsed.path not in PUBLIC_PAGES):
                     self.send_json(404, {'error': 'Not found'})
                     return
             try:
@@ -872,6 +972,12 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                     self.send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
                 elif oddballz_file:
                     path = listed_file(oddballz_bundle_root, oddballz_file.group(1))
+                    if path is None:
+                        self.send_json(404, {"error": "Not found"})
+                        return
+                    self.send_file(path, "application/json" if path.suffix == ".json" else "application/octet-stream")
+                elif babyz_bundle_file:
+                    path = listed_file(self.served_babyz_bundle_root, babyz_bundle_file.group(1))
                     if path is None:
                         self.send_json(404, {"error": "Not found"})
                         return
@@ -921,8 +1027,8 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 elif parsed.path in STATIC:
                     filename, content_type = STATIC[parsed.path]
                     self.send_file(web_root / filename, content_type)
-                elif (prepared_runtime is None and web_root == WEB_ROOT and parsed.path.endswith(".js")
-                      and (target := source_module(parsed.path)) is not None):
+                elif (prepared_runtime is None and web_root == WEB_ROOT and parsed.path.endswith((".js", ".mjs"))
+                      and (target := source_module(parsed.path, chooser=chooser)) is not None):
                     self.send_file(target, JAVASCRIPT)
                 elif parsed.path == "/api/rehoming/pets":
                     try:
@@ -963,6 +1069,11 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                         self.send_json(404, {'error': 'Crash reporting is disabled'})
                 elif parsed.path == "/api/health":
                     self.send_json(200, {"status": "ok", "mode": "native-browser"})
+                elif parsed.path == "/api/version":
+                    if parsed.query:
+                        self.send_json(400, {"error": "Version requests do not accept query parameters"})
+                    else:
+                        self.send_json(200, self.game_versions())
                 elif parsed.path == "/api/voice-vocabulary":
                     # Voice commands (off by default): the player's original resources.
                     if parsed.query:
@@ -1329,6 +1440,8 @@ def main() -> None:
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--game-dir", type=Path, help="Explicit research mode: read an original installation")
     source.add_argument("--assets-dir", type=Path, default=ASSET_ROOT, help="Self-contained project assets (default)")
+    parser.add_argument("--babyz-house-dir", type=Path, default=os.environ.get("BABYZ_HOUSE_DIR") or None,
+                        help="Offer a built stock Babyz house through the game chooser")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--release", action="store_true",
                         help="Serve the release build of web/ (tools/shared/build_release.py) instead of the checked source")
@@ -1355,9 +1468,11 @@ def main() -> None:
         font_packet_path = (ASSET_ROOT if args.game_dir else args.assets_dir) / "native-fonts.json"
         from server.online.lobby import Lobby
         online = Lobby(font_packet_path.parent / "native-application", WEB_ROOT.parent / "local" / "online")
+        default_house = (ASSET_ROOT if args.game_dir else args.assets_dir).parent / "babyz" / "house"
+        babyz_house_root = args.babyz_house_dir or (default_house if (default_house / HOUSE_MARKER).is_file() else None)
         server = PetzHTTPServer(("127.0.0.1", args.port), handler_for(store, audio_root, texture_root,
                                                                  font_packet_path=font_packet_path, web_root=web_root,
-                                                                 online=online))
+                                                                 babyz_house_root=babyz_house_root, online=online))
     except (OSError, AssetError, ValueError) as exc:
         parser.exit(1, f"Cannot start Petz server: {exc}\n")
     LOG.info("Assets: %s (%s)", store.root, "original-install research mode" if args.game_dir else "project-local")

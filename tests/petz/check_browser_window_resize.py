@@ -7,7 +7,7 @@ dragged three times: 120 pixels right and 90 down, far up and left, then far rig
 - give the added height to its growing lists, and keep its footer at the bottom of its scroll area and in view;
 - shrink back to its opening size and no further (the Help viewer to its own minimum, 320 by 240);
 - stop at the game area's right and bottom edges.
-Windows: Options > Keybind Options (a footer), Behavior Options (its goal list), Debug Options (its diagnostics),
+Windows: Options > Keybind Options (a footer), Behavior Options (its two goal boxes), Debug Options (its diagnostics),
 Tools > Breed... (its Refresh and Help row), File > File Manager... (its two lists), the Help viewer's topic window and
 Help > Report a Bug... ("What happened?" takes the added height; the dialog is not centred again while it is resized).
 The original game's dialogs that a menu opens resize by the rule of their templates (browser-classic-dialog-layout.js
@@ -41,6 +41,7 @@ GAME = '[aria-label="Petz game"]'
 MEASURE = """([s,a])=>{const d=document.querySelector(s),r=d.getBoundingClientRect(),grip=d.querySelector(':scope>[data-window-grip]'),g=grip?.getBoundingClientRect();
  const area=a?document.querySelector(a):d.parentElement,ar=area.getBoundingClientRect(),footer=d.querySelector('[data-window-footer]'),f=footer?.getBoundingClientRect(),box=footer?.parentElement,b=box?.getBoundingClientRect();
  return{rect:[r.left,r.top,r.width,r.height],grip:g?[g.left+g.width/2,g.top+g.height/2,getComputedStyle(grip).display]:null,area:[ar.left,ar.top,ar.right,ar.bottom],
+  goals:[...d.querySelectorAll('[data-behavior-panel]:not([hidden]) > fieldset')].map(e=>e.getBoundingClientRect().height),
   grow:[...d.querySelectorAll('[data-window-grow]')].filter(e=>e.offsetHeight).map(e=>e.getBoundingClientRect().height),
   footer:f?{inView:f.top>=b.top-0.5&&f.bottom<=b.bottom+0.5,room:b.bottom-parseFloat(getComputedStyle(box).paddingBottom)-f.bottom}:null};}"""
 # A window laid out from a dialog template: its box, its grip, its area's right and bottom edges, and the boxes of the
@@ -157,7 +158,14 @@ def run(browser, origin, runtime):
         options('keybind', '^Keybind Options', lambda: busy('keybind'))
         options('behavior', '^Behavior Options', lambda: page.locator('[data-browser-options="behavior"] [data-behavior-all="on"]:not([disabled])').first.wait_for(state='visible', timeout=60000))
         options('debug', '^Debug Options', lambda: busy('debug'))
-        assert out['behavior']['opened']['grow'] and out['debug']['opened']['grow'], out
+        # Only Goals has bulk buttons, so compare the frames around the lists.
+        opened = out['behavior']['opened']
+        for step, measured in out['behavior'].items():
+            goals, affinity = measured['goals']
+            added = measured['rect'][3] - opened['rect'][3]
+            assert goals > 0 and abs(goals - affinity) <= 1, (step, measured)
+            assert abs(goals - opened['goals'][0] - added / 2) <= 1.5, (step, measured)
+        assert out['debug']['opened']['grow'], out
         # Tools > Breed...: the Refresh and Help row is its footer.
         page.get_by_role('menubar').get_by_role('menuitem', name='Tools', exact=True).click(); page.get_by_role('menuitem', name=re.compile('^Breed')).click()
         page.locator('[data-browser-options="breed"]').wait_for(state='visible', timeout=60000); busy('breed'); page.wait_for_timeout(300)

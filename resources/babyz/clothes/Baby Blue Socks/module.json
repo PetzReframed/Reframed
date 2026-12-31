@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Baby Blue Socks.clo",
+  "origin": "installation",
+  "size": 103537,
+  "sha256": "47c1bdebb915e515dcc24c96ad2e6b66949f0c1119e9f6941242d86c131327e9",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 16384,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 49152,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 53248,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 14640
+    },
+    "sha256": {
+      "pe/headers.bin": "a278184daf94dd832d4a058bbeb34c666dce753937e0644889973e9002c6582a",
+      "pe/.text.bin": "e0d61acefb7d29c63983ee80ead92911209cb8d27b0b5d9bc5199c15989c9248",
+      "pe/.rdata.bin": "951271b12336d216ef402a4cc254f1c24160a0c9271d7e8b228157ad0363eece",
+      "pe/.data.bin": "a4f53ec105d52f4fd5d7774f0d26fb5e5cdc334b9f5358a5d3a1be829e9bcbf6",
+      "pe/.reloc.bin": "8372278bdc59223a106f1ba9e4028a0b0a8f2577e750b764d876299bab73a6ba",
+      "pe/debug.bin": "e28f74967a94fc6539aadc41e5a0efdcafc95f87c818fe7863ff10bef281bd31"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Amoeba Onesie/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Amoeba Onesie/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_SOCKSBLUE", "language": 1033, "codepage": 0, "rva": 33680, "size": 1593, "sha256": "7e594bf9069271170cc30684f51170caab8aa1871d0807a2af424d59f9aa7101", "kind": "lnz", "file": "lnz/CLOT_SOCKSBLUE.clz"},
+    {"type": "FLH", "name": "CLOT_SOCKSBLUE", "language": 1033, "codepage": 0, "rva": 35280, "size": 412, "sha256": "159e08f9781ce789595056192a5feeeb8d43f27b749e8be48fa08ce9d597cb2b", "kind": "filmstrips", "file": "filmstrips/CLOT_SOCKSBLUE.flh", "note": {"label": "Baby Blue Socks"}},
+    {"type": "FLH", "name": "CLOT_SOCKSBLUE_AWAY", "language": 1033, "codepage": 0, "rva": 35696, "size": 52, "sha256": "0652e2af94439141591e114d918bfe6067ef0a34de3bc62e9986a8b68b0a24c8", "kind": "filmstrips", "file": "filmstrips/CLOT_SOCKSBLUE_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_SOCKSBLUE", "language": 1033, "codepage": 0, "rva": 35752, "size": 10440, "sha256": "0bb179aa5a3e4b2d8445c745fa7b186ba1902fb43992227886029b4ca93d3cb0", "kind": "filmstrips", "file": "filmstrips/CLOT_SOCKSBLUE.jxl", "note": {"frames": "filmstrips/CLOT_SOCKSBLUE.flh", "palette": "game", "label": "Baby Blue Socks"}, "picture": {"sha256": "557571a85a6f7f01677f299be45b3b9993786f5f1ef9299c3e52827b394439d4", "size": 11518, "width": 40, "height": 261, "bits": 8, "head": "424dfe2c000000000000360400002800000028000000050100000100080000000000c828000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "CLOT_SOCKSBLUE_AWAY", "language": 1033, "codepage": 0, "rva": 46192, "size": 884, "sha256": "53923cdd541b4e8a0c3c48e958120e6709bae145db1314a5e2109da838aaeb2e", "kind": "filmstrips", "file": "filmstrips/CLOT_SOCKSBLUE_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_SOCKSBLUE_AWAY.flh", "palette": "game"}, "picture": {"sha256": "74c83fdaa88a34e78524590c4c0e81c59f728a0a86f2aa6640b8d03416afb3f6", "size": 1962, "width": 52, "height": 17, "bits": 8, "head": "424daa070000000000003604000028000000340000001100000001000800000000007403000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SOCKSBLUE", "language": 1033, "codepage": 0, "rva": 47080, "size": 54, "sha256": "7997542f227a95c79e7e37812f374587d45e456f6a48deda358de5a917d67cad", "kind": "text", "file": "text/BEVENT_CLOT_SOCKSBLUE.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SOCKSBLUE", "language": 1033, "codepage": 0, "rva": 47136, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_SOCKSBLUE.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 47208, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 47288, "size": 120, "sha256": "684071ff5ad016e94f83fa1120c9fdf53702e6a73bdfd3d2671498456f074f51", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33600, "size": 76, "sha256": "4d48f25a6bf257dc2def91a73b228d8f96b35284d784487ac2b0e473f8265e7f", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -2,7 +2,7 @@ import {createNativeSurfaceDestruction} from './native-surface-destruction.js';
 import {createNativeBallzWhiskers} from './native-ballz-whiskers.js';
 import {createNativeBallzIris} from './native-ballz-iris.js';
 import {createNativeBallzPaint} from './native-ballz-paint.js';
-import {withNativeTransparentPalette} from './native-palette-spans.js';
+import {nativeTransparencyActive,selectNativePartPalette,withNativeTransparentPalette} from './native-palette-spans.js';
 import {createNativeBallzPen} from './native-ballz-pen.js';
 import {createNativeSurfaceCircle} from './native-surface-circle.js';
 import {createNativeBallzLineDrawing} from './native-ballz-line-drawing.js';
@@ -51,12 +51,15 @@ export function createNativeBallzDrawing(world,beforeStacked,isNativeFrameActorT
  const invokeOwn=(actor,p,slot,...args)=>{const table=ptr(p,0);if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0&&table?.address===0x5aa34c)return createNativeSurfaceDestruction(world).invoke(p,table,slot,...args);if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0x70&&isNativeFrameActorTable?.(table)){const heap=nativeRuntimeMemoryFor(p),owner=heap.owner(p),rect=createNativeHeapRecordViews(heap,owner).record(heap.bytes(p).byteOffset-heap.bytes(owner).byteOffset+0x140,16);return (frameActors??=createNativeWorldFrameActorDrawing(world)).virtual(p,table,0x74,rect,rect,...args);}if(world.invokeNativeBallzDrawingVirtual===undefined)fail('invokeNativeBallzDrawingVirtual for '+(table?.module?.container??'EXE')+' table '+Number(table?.rva??table?.address??0).toString(16)+' slot '+Number(slot).toString(16)+' owner '+nativeRuntimeMemoryFor(p).token(p));return call('invokeNativeBallzDrawingVirtual',actor,p,table,slot,...args);};
  //Breed palettes (native-pet-palettes.js): what the pet carries or wears as a sprite (DrawStacked, slot 70) is drawn with
  //the game's palette; a carried pet's own draw takes its own.
+ const stacked=(actor,p,args)=>{
+  if(world.nativePetPalettes!==undefined)return world.nativePetPalettes.around(null,()=>invokeOwn(actor,p,0x70,...args));
+  return invokeOwn(actor,p,0x70,...args);
+ };
  const invoke=(actor,p,slot,...args)=>{
-  if(slot===0x70){
-   beforeStacked?.(ptr(p,0));
-   if(world.nativePetPalettes!==undefined)return world.nativePetPalettes.around(null,()=>invokeOwn(actor,p,slot,...args));
-  }
-  return invokeOwn(actor,p,slot,...args);
+  if(slot!==0x70)return invokeOwn(actor,p,slot,...args);
+  beforeStacked?.(ptr(p,0));
+  if(nativeTransparencyActive())return withNativeTransparentPalette(null,()=>stacked(actor,p,args));
+  return stacked(actor,p,args);
  };
  function allocate(n){const p=call('allocateNativePetConstruction',n);if(!nil(p)){bytes(p).fill(0);return p;}const s=call('getRawMemoryErrorState');s.parameter=String(n);s.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native Ballz drawing allocation failure'),{nativeCode:s.code});}
  const geometry=createNativeHeapFrameGeometry(world).hostServices;
@@ -78,7 +81,9 @@ export function createNativeBallzDrawing(world,beforeStacked,isNativeFrameActorT
   return palettes===undefined?drawBallz(actor,ballz,destination,bounds,state):palettes.around(actor,()=>drawBallz(actor,ballz,destination,bounds,state),ballz);
  }
  function drawBallz(actor,ballz,destination,bounds,state){
-  if((world.nativeHexForPet?.(actor)??world.nativeHexOptions)?.enableTransparency)return withNativeTransparentPalette(world.global662cd8,()=>paintBallz(actor,ballz,destination,bounds,state));
+  const transparent=(world.nativeHexForPet?.(actor)??world.nativeHexOptions)?.enableTransparency;
+  if(transparent||nativeTransparencyActive())return withNativeTransparentPalette(transparent?world.global662cd8:null,
+   ()=>paintBallz(actor,ballz,destination,bounds,state),transparent?world.nativePetPalettes?.parts:null);
   return paintBallz(actor,ballz,destination,bounds,state);
  }
  function paintBallz(actor,ballz,destination,bounds,state){
@@ -137,7 +142,7 @@ export function createNativeBallzDrawing(world,beforeStacked,isNativeFrameActorT
    effectDraw:()=>{if(world.drawNativeBallzEffect459040===undefined)restoreClip(state,bounds,temporary,destination);else call('drawNativeBallzEffect459040',actor,ballz,state,bounds,temporary,destination);}});
   else for(let position=0;position<total;position++){
    const index=ballz.field9a20[position];let model=ballz.field184;
-   if(parts)world.global662cd8=parts.balls[index]??parts.base;
+   if(parts)selectNativePartPalette(world,parts,parts.balls[index]);
    const category=i(model,0x74+index*4),head=NATIVE_HEAD_FLAGS[category];if(head===undefined)fail('native head category');
    if(head){headCount++;
     if(!headStarted){headStarted=true;const r=ptr(ptr(state,0xe4),0x18);if(!nil(r))invoke(actor,r,0x70,destination,1);}

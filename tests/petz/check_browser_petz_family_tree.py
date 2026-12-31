@@ -111,13 +111,16 @@ def run(browser, origin, runtime):
         print(json.dumps({'stage': 'opened', **out}), flush=True)
         o = out['opened']
         assert o['open'] and o['loop'] and o['generations'] == 2 and o['width'] == 2 * 0xd1 - 0x15, o
-        assert o['height'] == 2 * o['cell'] * 2 + 0x78 and o['h'] == 0, o
+        assert o['height'] == 2 * o['cell'] * 2 + 32 and o['h'] == 0, o
         assert out['window']['label'] == 'Family Tree', out['window']
-        # The vertical scroll bar's arrows: SB_LINEUP and SB_LINEDOWN move 3 pixels (when the tree is taller than the
-        # client). The first WM_SIZE of 4137b0 opens a taller tree scrolled to half its hidden height (the built
-        # family's: 5), so from 3 or more the check scrolls up. The arrow is pressed with the real pointer: the bar's
+        assert tree.locator('.nd-caption').is_visible() and tree.get_by_text('2 Generations', exact=True).is_visible()
+        # SB_LINEUP and SB_LINEDOWN move 3 pixels when the tree is taller than the client.
+        # A smaller window opens in the overview. The arrow is pressed with the real pointer: the bar's
         # press gesture takes only the primary pointer, which a dispatched pointerdown is not (isPrimary false), so a
         # dispatched press never reached the window procedure.
+        actual = tree.get_by_role('button', name='Actual Size')
+        if actual.is_visible():
+            actual.click()
         before = o['v']
         code, step = ('0', -3) if before >= 3 else ('1', 3)
         arrow = tree.locator(f'[data-native-scrollbar="vertical"] [data-native-scroll-code="{code}"]')

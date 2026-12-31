@@ -11,6 +11,7 @@ import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js
 import {prepareNativeBallzStorage} from '../../web/petz/native-ballz-storage.js';
 import {createNativeLnzStorage} from '../../web/petz/native-lnz-storage.js';
 import {withNativeSavedToyReadIdentity} from '../../web/petz/native-saved-toy-read-identity.js';
+import {nativeToySpriteTint} from '../../web/petz/native-filmstrip-color-remap.js';
 
 function fixture(saved=new Map()){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),owned=[],sprites=[];
@@ -74,6 +75,28 @@ test('new Can and Brush colors persist through native options and restore using 
   for(const pixels of restored.pixels(actor))assert.deepEqual([pixels[6],pixels[7],pixels[11]],[180,189,185]);
  }
  restored.close();
+});
+
+test('custom paint reaches a contained Brush and reloads both active and away films from native options',()=>{
+ const saved=new Map(),first=fixture(saved),color=0x12bc6d9;
+ first.can.execution.flag3438=1;first.canApi.setColor(first.can,color);
+ assert.equal(first.brush.execution.field3c6c,color);
+ const lifecycle=createNativePaintLifecycle(first.world,first.dispatch);
+ lifecycle.destroy(first.can,'can',()=>{});lifecycle.destroy(first.brush,'brush',()=>{});first.close();
+ const f=fixture(saved),reader=createNativePaintLifecycle(f.world,f.dispatch);
+ for(const kind of ['can','brush']){
+  const actor=f[kind],s=actor.execution;
+  reader.properties(actor,kind);
+  assert.equal(kind==='can'?s.field3c7c:s.field3c6c,color);
+  for(const film of [s.field3c24,s.field3c60]){
+   const {shades,ramp}=nativeToySpriteTint(film.sprite.field8);
+   assert.deepEqual([...shades],[0,0,0,0,0,0,1,10,0,0,0,6]);
+   assert.deepEqual([...ramp.slice(8,11)],[217,198,43]);
+  }
+  f[kind+'Api'].setColor(actor,7);
+  for(const film of [s.field3c24,s.field3c60])assert.equal(nativeToySpriteTint(film.sprite.field8),undefined);
+ }
+ f.close();
 });
 
 test('Can and Brush contact apply the highest new color to actual Ballz storage with original per-ball shades',()=>{

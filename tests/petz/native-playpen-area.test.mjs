@@ -118,7 +118,7 @@ test('the Go To row of the Playpen gets its icon as the base Area does: \\Art\\S
  assert.deepEqual(seen,[['\\Art\\Sprites\\Area\\Icon_Playpen.bmp',null,1]]);assert.equal(heap.stackDiagnostics().frames,0);
 });
 test('LoadBackground (4ae1b0) tiles \\Resource\\Wallpaper\\<Shell +3f4>.bmp; a wallpaper it cannot load gives the Logo and the name "Logo"',()=>{
- for(const [name,missing] of [['Bricks',false],['Gone',true]]){
+ for(const [name,missing] of [['Bricks',false],['Gone',true],['Hidden',false]]){
   const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),events=[],raw=heap.hostServices.allocateNativePetConstruction(0x600),shell=nativePlainHeapRecord(heap,raw,0,0x600,[0x518]);
   shell.field518={module:true};heap.bytes(shell,0x3f4,0x104).set(ansi(name));
   const world={...heap.hostServices,getShlGlobals:()=>shell,global668e30:heap.registerStaticStorage(new Uint8Array(0xbc)),global6696c0:14,global6696c4:0,
@@ -127,10 +127,11 @@ test('LoadBackground (4ae1b0) tiles \\Resource\\Wallpaper\\<Shell +3f4>.bmp; a w
    setNativeAreaMediaBackdrop48df40:(stage,film)=>events.push(['tile',stage===world.global668e30,Boolean(film.film)]),
    destroyNativeBitmap:(film,flags)=>events.push(['destroy',flags]),
    loadNativeShellString441950:(module,id,out,size)=>{events.push(['string',module===shell.field518,id,size]);out.set(ansi('Logo'));}};
+  if(name==='Hidden')world.nativeContentSwitch={has:(folder,file)=>folder==='wallpapers'&&file==='Hidden.bmp'};
   const before=heap.diagnostics().heapAllocations;invokeNativePlaypenArea(world,{field0:T.root},0x9c);
-  const loads=missing?[['load','\\Resource\\Wallpaper\\Gone.bmp',0,1,1],['load','\\Resource\\Wallpaper\\Logo.bmp',0,1,1],['string',true,0x1b5a,0x104]]:[['load','\\Resource\\Wallpaper\\Bricks.bmp',0,1,1]];
+  const loads=missing?[['load','\\Resource\\Wallpaper\\Gone.bmp',0,1,1],['load','\\Resource\\Wallpaper\\Logo.bmp',0,1,1],['string',true,0x1b5a,0x104]]:[['load','\\Resource\\Wallpaper\\'+(name==='Hidden'?'Logo':name)+'.bmp',0,1,1]];
   assert.deepEqual(events,[['construct',null],...loads,['tile',true,true],['destroy',0]],name);
-  assert.equal(text(heap.bytes(shell,0x3f4,0x104)),missing?'Logo':'Bricks');assert.deepEqual([world.global6696c0,world.global6696c4],missing?[0,14]:[14,0]);
+  assert.equal(text(heap.bytes(shell,0x3f4,0x104)),missing?'Logo':name);assert.deepEqual([world.global6696c0,world.global6696c4],missing?[0,14]:[14,0]);
   assert.equal(heap.diagnostics().heapAllocations,before,'the local filmstrip is freed');assert.equal(heap.stackDiagnostics().frames,0);
  }
 });

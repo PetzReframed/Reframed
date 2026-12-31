@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Blue Hawaiian Shorts.clo",
+  "origin": "installation",
+  "size": 132334,
+  "sha256": "69a36c1c09dff24ab0c7558298bbd92b4d7f94dad08a7f4162e4447e1c64afa3",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 45056,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 77824,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 81920,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 44072
+    },
+    "sha256": {
+      "pe/headers.bin": "395876e035aefa7393f81ac2181ee92039c005cce7ec55d3252e0ca42862db14",
+      "pe/.text.bin": "e491e017f429038e8ec7f0c83f0b1ffaa1ff5fa1c3f7c39948e05f4d866be477",
+      "pe/.rdata.bin": "79cc8485cadbd3af5ee01d79ff8a6ba1464b96a211cd0ada0d6d520f23155160",
+      "pe/.data.bin": "fe007c17324d86a96f830cf62f27f9a1c60e7872593ed6552e7b594e2ca55396",
+      "pe/.reloc.bin": "9a565c9d0fd9177fcd451f6553acbab3a896eab7dc1caea8809be165947073ed",
+      "pe/debug.bin": "2443a0ed80efc849b4a8c76484dff25518e2758ed8d04e0add88352ba3d48b52"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Blue Bubbles TShirt/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Blue Bubbles TShirt/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_SHORTSHAWAIIAN", "language": 1033, "codepage": 0, "rva": 33728, "size": 794, "sha256": "d3404662ce3e0ba442d7c8fdac9d1c37d848e36d2b78290a9b0808bfbd8fa037", "kind": "lnz", "file": "lnz/CLOT_SHORTSHAWAIIAN.clz"},
+    {"type": "FLH", "name": "CLOT_SHORTSHAWAIIAN", "language": 1033, "codepage": 0, "rva": 34528, "size": 412, "sha256": "de49c975b75e25949ae36b2bee9f9eba1af6ea53b8635aa8c9b555dac4721741", "kind": "filmstrips", "file": "filmstrips/CLOT_SHORTSHAWAIIAN.flh", "note": {"label": "Blue Hawaiian Shorts"}},
+    {"type": "FLH", "name": "CLOT_SHORTSHAWAIIAN_AWAY", "language": 1033, "codepage": 0, "rva": 34944, "size": 52, "sha256": "aab94c0b67584163f1ca1467cd3549388c19db15e0bb37d6d64af81c37575291", "kind": "filmstrips", "file": "filmstrips/CLOT_SHORTSHAWAIIAN_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_SHORTSHAWAIIAN", "language": 1033, "codepage": 0, "rva": 35000, "size": 36004, "sha256": "5b40813404b3f010c9637da1bf530cae98dec816f50356c3889a25f493f11ac4", "kind": "filmstrips", "file": "filmstrips/CLOT_SHORTSHAWAIIAN.jxl", "note": {"frames": "filmstrips/CLOT_SHORTSHAWAIIAN.flh", "palette": "game", "label": "Blue Hawaiian Shorts"}, "picture": {"sha256": "feb87f01350d809cfcc7b37ab0b7e5a68573ce7e05848b4f6e12e785ba8da2ea", "size": 40838, "width": 80, "height": 497, "bits": 8, "head": "424d869f000000000000360400002800000050000000f10100000100080000000000509b000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "FLM", "name": "CLOT_SHORTSHAWAIIAN_AWAY", "language": 1033, "codepage": 0, "rva": 71008, "size": 5460, "sha256": "26d5848d38fda0ce17c7230be3d2a1f75a78994990bf81282ff65ee6d85a3116", "kind": "filmstrips", "file": "filmstrips/CLOT_SHORTSHAWAIIAN_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_SHORTSHAWAIIAN_AWAY.flh", "palette": "game"}, "picture": {"sha256": "e19fe8c1736b8ac7572ca22e5bcd76af00a3cafdeb4da226e49c726af9518a33", "size": 6538, "width": 60, "height": 91, "bits": 8, "head": "424d8a1900000000000036040000280000003c0000005b00000001000800000000005415000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SHORTSHAWAIIAN", "language": 1033, "codepage": 0, "rva": 76472, "size": 59, "sha256": "29da9ab51de64518dc5d2bc4d7f8c8bbd459484ed40c5313723f8c17a4a6ebfe", "kind": "text", "file": "text/BEVENT_CLOT_SHORTSHAWAIIAN.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SHORTSHAWAIIAN", "language": 1033, "codepage": 0, "rva": 76536, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_SHORTSHAWAIIAN.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 76608, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 76688, "size": 150, "sha256": "c2ef0791667faf8738cc3077d7a428ea12f5c2067e7f9b35c9c0cfea996bfc66", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33648, "size": 76, "sha256": "cddc51ec17437627e91acf76441b3287d6859739b394bf679443622228f19225", "kind": "load info", "file": "load info.json"}
+  ]
+}

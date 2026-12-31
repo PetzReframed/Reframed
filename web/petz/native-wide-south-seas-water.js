@@ -153,7 +153,15 @@ export function createWideSouthSeasWater(out,stride,source,lighting='day'){
     return false;
    }};
  }
- return {geometry,update(tick,beforePaint){
+ // A paw needs one projected pixel. Reuse the same coverage as pet
+ // contact without constructing the entire crest for every step.
+ function covers(tick,roomX,y){
+  const x=roomX+WING;
+  if(x<0||x>=WIDTH||y<shore[x]||y>=HEIGHT)return false;
+  const state=select(tick);
+  return coverage(state.a,x,y,y+1)||coverage(state.b,x,y,y+1);
+ }
+ return {geometry,covers,update(tick,beforePaint){
   const state=select(tick);if(state.signature===drawn)return false;
   beforePaint?.();drawn=state.signature;out.set(base);
   if(!state.a&&!state.b)return true;

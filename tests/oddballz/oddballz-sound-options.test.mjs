@@ -10,7 +10,8 @@ import * as sharedWheel from '../../web/shared/browser-trackbar-wheel.js';
 import * as petzSound from '../../web/petz/browser-sound-options.js';
 import * as petzWheel from '../../web/petz/browser-trackbar-wheel.js';
 import {createOddballzPlaypenWaveOutput,createOddballzShelfSound,ODDBALLZ_SOUND_CHANNELS} from '../../web/oddballz/shelf-sound.js';
-import {bindOddballzSoundOptions,createOddballzNoCreatureMute,retireOddballzSoundEffectsChoice,ODDBALLZ_MENU} from '../../web/oddballz/app.js';
+import {bindOddballzSoundOptions,createOddballzIntroMute,createOddballzNoCreatureMute,retireOddballzSoundEffectsChoice,ODDBALLZ_MENU} from '../../web/oddballz/app.js';
+import {initializeOddballzTrayVoices,tickOddballzTrayVoices} from '../../web/oddballz/cat-sound.js';
 import {ODDBALLZ_STATE,oddballzCatInEgg} from '../../web/oddballz/states.js';
 import {oddballzPreferenceStorage} from '../../web/oddballz/storage.js';
 
@@ -391,4 +392,120 @@ test('Mute Oddballz In Their Eggs is the third check box of Sound Options, after
  assert.ok(bindOddballzSoundOptions(plain.doc,t,other.soundOptions,background));plain.control.fire('click');await settle();
  assert.deepEqual(plain.all().filter(node=>node.tag==='input'&&node.type==='checkbox').map(node=>node.getAttribute('aria-label')),['Mute','Mute When The Game Is In The Background']);
  other.dispose();
+});
+
+test('Mute Intro is on by default and split out from Mute Oddballz In Their Eggs across the startup tray greeting and Welcome window',()=>{
+ const rows=new Map(),win={localStorage:{getItem:key=>rows.get(key)??null,setItem:(key,value)=>rows.set(key,value)}};
+ const preferences=oddballzPreferenceStorage(win);
+ let welcome=true;
+ const rolls=[],w={
+  cat:{sm:{state:ODDBALLZ_STATE.inEgg}},
+  crate:{tray:1,eggs:[{tray:1,slot:1,code:'WA'}],out:[]},
+  random:{next:()=>rolls.length?rolls.shift():0},
+  shelfSound:{hasTrayVoice:()=>true},
+  scene:{catSoundTables:new Map([['\\ptzfiles\\odd\\wa\\wa_snd.txt',new Uint8Array(0)]])}
+ };
+ initializeOddballzTrayVoices(w);
+ assert.equal(w.crate.startupVoices,true);
+ const introVoices=createOddballzIntroMute(preferences,()=>w,()=>welcome);
+ const eggVoices=createOddballzNoCreatureMute(preferences,()=>w);
+ // Defaults: Mute Intro is on, Mute Oddballz In Their Eggs is off.
+ assert.deepEqual([introVoices.enabled,eggVoices.enabled],[true,false]);
+ const a=audio(),output=createOddballzPlaypenWaveOutput(a.win,{storage:preferences,introVoices,eggVoices});a.press();
+ const [context]=a.contexts,[master,pets,effects,music,introGain,inEggGain]=context.gains;
+ assert.equal(context.gains.length,6);
+ assert.deepEqual([introGain.to,inEggGain.to,introGain.gain.value,inEggGain.gain.value],[pets,pets,0,1]);
+ const start=category=>{assert.ok(output.startSample({bytes:wav(2244),channels:1,field10:2200,field38:22050,field3c:8,category},()=>{})>=0);return context.sources.at(-1).to;};
+ const audible=node=>node===pets?1:node.gain.value;
+ // 1. Startup tray greeting + Welcome open: in-egg voice goes to introGain (silent by default); effects and music unaffected.
+ assert.equal(introVoices.inIntro(),true);
+ assert.deepEqual([start('pets'),start('effects'),start('music')],[introGain,effects,music]);
+ assert.equal(audible(start('pets')),0);
+ // 2. Welcome closed while the twelve-slot startup walk is still running: still in intro.
+ welcome=false;
+ assert.equal(introVoices.inIntro(),true);
+ assert.equal(start('pets'),introGain);
+ // Split check while still in startup walk: Mute Intro OFF + Mute Oddballz In Their Eggs ON -> intro is HEARD!
+ introVoices.set(false);eggVoices.set(true);
+ assert.deepEqual([rows.get('oddballz.sound-intro-mute'),rows.get('oddballz.sound-no-creature-mute')],['false','true']);
+ assert.deepEqual([introGain.gain.value,inEggGain.gain.value],[1,0]);
+ assert.equal(start('pets'),introGain);
+ assert.equal(audible(start('pets')),1,'intro voice stays heard when Mute Intro is off even with Mute Oddballz In Their Eggs on');
+ // Single Wave slot matches during intro: heard with (Mute Intro off, Mute Eggs on), silent with (Mute Intro on, Mute Eggs off).
+ let waveCount=context.sources.length;
+ assert.equal(output.playWave(wav(64),7,'pets'),1);assert.equal(context.sources.length,waveCount+1);
+ introVoices.set(true);eggVoices.set(false);
+ waveCount=context.sources.length;
+ assert.equal(output.playWave(wav(64),7,'pets'),1);assert.equal(context.sources.length,waveCount,'muted on Wave slot during intro');
+ // 3. Finish the twelve-slot startup walk: startupVoices clears at slot 12, leaving normal gameplay.
+ while(w.cat.field9259!==-2)tickOddballzTrayVoices(w);
+ assert.equal(w.crate.startupVoices,false);
+ assert.equal(introVoices.inIntro(),false);
+ // Default (Mute Intro on, Mute Eggs off): post-intro in-egg voices go to inEggGain (heard!).
+ assert.equal(start('pets'),inEggGain);
+ assert.equal(audible(start('pets')),1);
+ waveCount=context.sources.length;
+ assert.equal(output.playWave(wav(64),7,'pets'),1);assert.equal(context.sources.length,waveCount+1,'heard on Wave slot after intro');
+ // Swap to (Mute Intro off, Mute Eggs on): post-intro in-egg voices are silenced!
+ introVoices.set(false);eggVoices.set(true);
+ assert.equal(audible(start('pets')),0);
+ waveCount=context.sources.length;
+ assert.equal(output.playWave(wav(64),7,'pets'),1);assert.equal(context.sources.length,waveCount,'muted on Wave slot after intro when Mute Eggs is on');
+ // 4. While the Welcome window is open, even after startupVoices ended, in-egg voices belong to Mute Intro.
+ welcome=true;
+ assert.equal(introVoices.inIntro(),true);
+ assert.equal(start('pets'),introGain);
+ assert.equal(audible(start('pets')),1,'Mute Intro is off, so Welcome-open voices are heard despite Mute Eggs being on');
+ introVoices.set(true);eggVoices.set(false);
+ assert.equal(audible(start('pets')),0,'Mute Intro is on, so Welcome-open voices are muted despite Mute Eggs being off');
+ // A hatched creature out on the floor is heard even if Welcome remained open.
+ w.cat.sm.state=ODDBALLZ_STATE.passTheTime;
+ assert.equal(introVoices.inIntro(),false);
+ assert.equal(start('pets'),pets);
+ w.cat.sm.state=ODDBALLZ_STATE.inEgg;welcome=false;
+ // 5. Taking an egg out early during startup immediately leaves intro for the pickup voice (with Welcome closed) and clears startupVoices.
+ initializeOddballzTrayVoices(w);assert.equal(w.crate.startupVoices,true);
+ w.crate.out=[{tray:1,slot:0}];
+ assert.equal(introVoices.inIntro(),false,'egg pickup voice with crate.out non-empty is not treated as startup tray greeting');
+ assert.equal(start('pets'),inEggGain);
+ tickOddballzTrayVoices(w);
+ assert.equal(w.crate.startupVoices,false);
+ w.crate.out=[];
+ assert.equal(introVoices.inIntro(),false,'later tray turns after an early egg pickup do not re-enter startup intro');
+ assert.equal(master.gain.value,1);
+ output.dispose();
+ // Kept preference persists across restarts when turned off.
+ introVoices.set(false);
+ assert.equal(createOddballzIntroMute(preferences,()=>w).enabled,false);
+});
+
+test('Sound Options shows Mute Intro (ticked by default) before Mute Oddballz In Their Eggs (unticked by default), with live preview and Cancel rollback',async()=>{
+ const f=page(),kept=storage(),a=audio(),cat={sm:{state:ODDBALLZ_STATE.inEgg}},world={cat,crate:{startupVoices:true,out:[]}};
+ const introVoices=createOddballzIntroMute(kept,()=>world),eggVoices=createOddballzNoCreatureMute(kept,()=>world);
+ const output=createOddballzPlaypenWaveOutput(a.win,{storage:kept,introVoices,eggVoices});a.press();
+ const background=(()=>{let on=false;return{get enabled(){return on;},set(value){on=value;}};})(),{t}=createBrowserI18n();
+ const [,,,,introGain,inEggGain]=a.contexts[0].gains;
+ assert.ok(bindOddballzSoundOptions(f.doc,t,output.soundOptions,background,null,eggVoices,null,introVoices));
+ f.control.fire('click');await settle();
+ assert.deepEqual(f.all().filter(node=>node.tag==='input'&&node.type==='checkbox').map(node=>node.getAttribute('aria-label')),
+  ['Mute','Mute When The Game Is In The Background','Mute Intro','Mute Oddballz In Their Eggs']);
+ const introBox=()=>f.input('Mute Intro'),eggBox=()=>f.input('Mute Oddballz In Their Eggs');
+ assert.deepEqual([introBox().checked,eggBox().checked,introGain.gain.value,inEggGain.gain.value],[true,false,0,1]);
+ // Untick Mute Intro and tick Mute Oddballz In Their Eggs: takes effect at once; Cancel puts both back.
+ introBox().checked=false;introBox().fire('change');
+ eggBox().checked=true;eggBox().fire('change');
+ assert.deepEqual([introVoices.enabled,eggVoices.enabled,introGain.gain.value,inEggGain.gain.value,kept.rows.get('sound-intro-mute'),kept.rows.get('sound-no-creature-mute')],
+  [false,true,1,0,'false','true']);
+ f.button('Cancel').fire('click');await settle();
+ assert.equal(f.overlay(),undefined);
+ assert.deepEqual([introVoices.enabled,eggVoices.enabled,introGain.gain.value,inEggGain.gain.value,kept.rows.get('sound-intro-mute'),kept.rows.get('sound-no-creature-mute')],
+  [true,false,0,1,'true','false']);
+ // Reopen, untick Mute Intro and keep via Escape.
+ f.control.fire('click');await settle();
+ assert.deepEqual([introBox().checked,eggBox().checked],[true,false]);
+ introBox().checked=false;introBox().fire('change');
+ f.overlay().fire('keydown',{key:'Escape'});await settle();
+ assert.equal(f.overlay(),undefined);
+ assert.deepEqual([introVoices.enabled,eggVoices.enabled,introGain.gain.value,inEggGain.gain.value,kept.rows.get('sound-intro-mute')],[false,false,1,1,'false']);
+ output.dispose();
 });

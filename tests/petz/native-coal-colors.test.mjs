@@ -56,6 +56,21 @@ test('Coal Bag colors persist through native options and restore using the saved
  for(const f of[first,second,third])assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 
+test('a custom Coal Bag and a previously dispensed RGB decoration restore their own colors',()=>{
+ const first=fixture(),piece=0x1df3973,bag=0x1000000;
+ first.bagApi().setColor(first.bag,piece);assert.equal(nativeCoalColor(first.coal),piece);
+ first.bag.execution.field3430.field114=0;first.bagApi().setColor(first.bag,bag);
+ assert.equal(nativeCoalColor(first.coal),piece);
+ first.coal.execution.flag366a=1;first.coal.execution.flag3669=0;
+ first.coalApi().saveDecoration(first.coal);first.bagApi().destroy(first.bag,()=>{});
+ const second=fixture(first.stored);
+ second.bagApi().properties(second.bag,0);
+ second.coal.execution.field140=20;second.coalApi().properties(second.coal,0);
+ assert.equal(nativeCoalColor(second.bag),bag);assert.equal(nativeCoalColor(second.coal),piece);
+ assert.equal(nativeCoalColor(second.other),2);
+ for(const f of [first,second])assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
 test('Coal decoration color restores through the initialization dispatcher and marks its sprite dirty',()=>{
  const first=fixture(),s=first.coal.execution;first.coalApi().setColor(first.coal,16);s.flag366a=1;s.flag3669=0;s.field3c68=2;first.coalApi().saveDecoration(first.coal);
  const second=fixture(first.stored),restored=second.coal.execution;restored.field140=20;restored.flag137=0;restored.flag13c=0;

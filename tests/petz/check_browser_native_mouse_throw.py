@@ -32,7 +32,7 @@ def run(browser,origin,runtime):
   def move(x,y,steps=8):
    t=native(page,VIEW)['transform'];page.mouse.move(t['left']+x*t['sx'],t['top']+y*t['sy'],steps=steps)
   assert native(page,AREA)=='Adoption Center'
-  result['entry']=travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')['tick']
+  result['entry']=travel(page,poll,tick,'global66ab54', 0x3ca4,'Family Room')['tick']
   assert native(page,AREA)=='Family Room'
   move(900,100);start_tick=tick();mouse=None
   seen_out=[]

@@ -20,6 +20,8 @@ from tools.babyz.pose_tears import AttachedBall, default_attachments, tear_balls
 # The body areas the game marks as the head's: the head, the ears, the whiskers, the cheeks, one without a name, the
 # brows and the extra head balls (Babyz.exe VA 0x6cc3f0).
 HEAD_AREAS = {8, 11, 12, 14, 15, 16, 17, 18, 20}
+# The baby has balls in body areas 4 and 5, none in 6 or 7 (InitBodyAreaDefaults, 0x6cc8cc).
+FOOT_BALLS = (47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 88, 89, 90, 91, 92, 93, 98, 99, 100, 101, 119)
 # The sections that bound the turn of the head and its nod.
 HEAD_LIMITS = ("head rotation limits", "head tilt limits")
 # The key balls the pages read: the head, the default glue ball, the neck, the belly and the after-tilt's facer.
@@ -32,6 +34,36 @@ BROW_MARKS = 645
 LASH_ITEM = re.compile(r"\s*([-+]?\d+)\s*,?")
 
 
+def fixed_textures(rows: list[str]) -> list[int]:
+    """Linez reserves 645 switches, with -1 alone applying to all of them."""
+    if 0 < len(rows) <= 645 and all(re.fullmatch(r"[+-]?\d{1,6}", row) for row in rows):
+        indices = list(map(int, rows))
+        if indices == [-1] or all(0 <= index < 645 for index in indices):
+            return indices
+    raise AssetError("Invalid Babyz texture rotation list")
+
+
+def enlargement(rows: list[str]) -> int:
+    if len(rows) == 2 and all(re.fullmatch(r"[+-]?\d{1,6}", row) for row in rows):
+        scale = sum(map(int, rows))
+        if 50 <= scale <= 150:
+            return scale
+    raise AssetError("Invalid Babyz head or feet enlargement")
+
+
+def enlarged_sizes(sections: dict, sizes) -> tuple[int, ...]:
+    """FirstTimeBallMods applies only to the size in the animation header (0x47ff3c)."""
+    sizes = list(sizes)
+    for name, indices in (("head enlargement", (int(numbers(row)[0]) for row in sections.get("head balls", []))),
+                          ("feet enlargement", FOOT_BALLS)):
+        if name in sections:
+            scale = enlargement(sections[name])
+            for index in indices:
+                if 0 <= index < len(sizes):
+                    sizes[index] = int(sizes[index] * scale / 100)
+    return tuple(sizes)
+
+
 def baby_sections(module: PeFile, colors: list[str], saved: bytes | None = None) -> dict[str, list[str]]:
     """The sections a baby is drawn from, by lower-case name: BABYMASTER's, with those of the stock appearance CU in
     their place. For a baby with the saved appearance text `saved`, each of that text's sections that the pages draw
@@ -39,6 +71,7 @@ def baby_sections(module: PeFile, colors: list[str], saved: bytes | None = None)
     `colors`, and otherwise the stock section stays:
 
     - [Ballz Info] with a row of eight integers for each base ball, its colors in the palette.
+    - [Thin/Fat] with the ball and its two signed diameter changes.
     - [Add Ball], which also holds the six tear balls (tools/babyz/pose_tears.py tear_balls). A saved section without
       them stays out where the stock section has them, so that one section answers the added balls and the tears.
     - [Project Ball], [Omissions] and [Linez], whose balls are the base balls and the added balls of the [Add Ball]
@@ -46,6 +79,7 @@ def baby_sections(module: PeFile, colors: list[str], saved: bytes | None = None)
     - [Default Scales], [Draw Small Balls] and [Draw Linez Before Ballz] with their numbers.
     - [256 Eyelid Color], the palette index of the upper eyelids.
     - [Head Rotation Limits] and [Head Tilt Limits], how far the head turns and nods.
+    - [No Texture Rotate] with the balls to leave unturned, or -1 for all of them.
     - [Texture List] and [Paint Ballz] as baby_textures and baby_paints read them.
     - [Eyelash Info] as baby_eyelashes reads it.
 
@@ -80,10 +114,16 @@ def baby_sections(module: PeFile, colors: list[str], saved: bytes | None = None)
         and -1 <= row[1] < len(colors) and -32768 <= row[5] <= 32767 for row in map(numbers, read["ballz info"]))))
     take("add ball", lambda read: require(tears(read) or not tears(stock)))
     count = base + len(sections.get("add ball", []))
+    take("thin/fat", lambda read: require(all(
+        len(row) == 3 and all(value.is_integer() for value in row) and 0 <= row[0] < count
+        and all(-32768 <= delta <= 32767 for delta in row[1:]) for row in map(numbers, read["thin/fat"]))))
     take("project ball", lambda read: project_ball_specs(read, count))
     take("omissions", lambda read: require(all(len(row) == 1 and row[0].is_integer() and 0 <= row[0] < count
                                                for row in map(numbers, read["omissions"]))))
     take("move", lambda read: move_specs(read, base))
+    take("no texture rotate", lambda read: fixed_textures(read["no texture rotate"]))
+    take("head enlargement", lambda read: enlargement(read["head enlargement"]))
+    take("feet enlargement", lambda read: enlargement(read["feet enlargement"]))
     take("default scales", lambda read: require(read["default scales"]) or default_scale_specs(read))
     take("draw small balls", lambda read: require(read["draw small balls"]) or draw_small_balls(read))
     take("draw linez before ballz", lambda read: require(
@@ -123,15 +163,13 @@ def shown_texture(textures: list, number: int, color: int) -> Texture | None:
 
 
 def baby_attachments(sections: dict, count: int, colors: list[str], textures: list) -> list[AttachedBall]:
-    """The added balls of group 0 that the pages draw, of a baby of `count` base balls: the untextured ones, and
-    each ball whose texture shows at least one pixel on its color, with that texture. A ball whose texture is
-    transparent at every pixel, as ball 123 with CLEAR, draws nothing, and the pages leave it out with the textured
-    balls they do not draw: of a color outside 10 through 229, or of a texture that is not in the list."""
-    def textured(number: int, color: int) -> bool:
+    """A missing bitmap or a plain color leaves the added ball visible.
+    A loaded texture with no visible pixels, such as CLEAR on ball 123, hides it."""
+    def visible(number: int, color: int) -> bool:
         texture = shown_texture(textures, number, color)
-        return texture is not None and any(texture.color(value, color) is not None for value in set(texture.pixels))
+        return texture is None or any(texture.color(value, color) is not None for value in set(texture.pixels))
 
-    return default_attachments(sections, count, colors, textured)
+    return default_attachments(sections, count, colors, visible)
 
 
 def head_limits(sections: dict, name: str) -> list[int]:

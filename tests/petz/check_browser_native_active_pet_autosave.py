@@ -77,14 +77,14 @@ def setup_workload(s,runtime,pets,record=lambda value:None):
  result['disabledAutosave']=public_autosave(s,False);checkpoint('autosave-publicly-disabled')
  if runtime=='worker':
   current=native(s.page,AREA)
-  if current!='Family Room':travel(s.page,s.poll,s.tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room')
+  if current!='Family Room':travel(s.page,s.poll,s.tick,'global66ab54', 0x3ca4,'Family Room')
   checkpoint('before-mother-admission');result['motherAdmission']=ready(s,active['name']);checkpoint('mother-admitted');s.rest();s.wait(20);checkpoint('before-family-readiness')
   result['family']=ready_group(s,[active['name'],*active['litter']])
  else:
   current=native(s.page,AREA)
   if current!='Adoption Center':travel(s.page,s.poll,s.tick,'global66ab54',0x3ca4,'Adoption Center')
   checkpoint('adoption-center-put-away');assert not any(p['active'] for r in native(s.page,ROSTER)['rows'] for p in r['live'])
-  travel(s.page,s.poll,s.tick,'global66aacc',0x3c90,'Family Room');checkpoint('family-room-cleared')
+  travel(s.page,s.poll,s.tick,'global66ab54', 0x3ca4,'Family Room');checkpoint('family-room-cleared')
   open_general(s.page);door=s.page.locator(DIALOG+' [data-native-control-id="1028"]')
   if door.get_attribute('aria-checked')!='true':door.click()
   s.page.locator(DIALOG).get_by_label('Close window',exact=True).click();s.page.locator(DIALOG).wait_for(state='detached')
