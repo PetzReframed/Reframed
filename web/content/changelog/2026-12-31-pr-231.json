@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Fixed Open File and MCP appearance reopening in the desktop AI Asset Editor so modern Reframed breed and item JSON/ZIP packages (as well as .pet.json, .palette.json, .act, .voice.json/.zip, .playscene.json/.zip and Petz 5 modules compiled from them) open cleanly instead of failing or dropping to read-only preview."
+    }
+  ]
+}
