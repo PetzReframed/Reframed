@@ -244,11 +244,14 @@ export function bindSurpriseBox(body) {
   body.attach({
     isOpen: () => box.open,
     syncFrame,
-    moved(dx, dy, [x, y]) {
+    moved(dx, dy, [x, y], hostBusy = false) {
       frontGroup.setAttribute("transform", `translate(${x} ${y})`);
       if (dx || dy) {
-        for (const item of box.contained) item.shift(dx, dy);
+        for (const item of box.contained) item.shift(dx, dy, hostBusy);
       }
+    },
+    rested() {
+      for (const item of box.contained) item.save?.();
     },
     press(at, event) {
       if (box.open || !at || !inLidBand(body.drawRect(), at)) return false;

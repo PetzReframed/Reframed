@@ -3532,15 +3532,12 @@ def toy_centre(page, toy_id):
 
 
 def throw_toy(page, toy_id, move):
-    """Press a toy, move the hand, then move it by `move` again and let go while moving. The release must fall in the
-    30-millisecond tick of the last move, so that the hand's two samples differ by `move` (intercom.mjs sampleHand):
-    the move and the release go out just after a tick has begun."""
+    """Press a toy, pause at a lifted point beyond the 30-millisecond hand window, then move by `move` and release."""
     x, y = toy_centre(page, toy_id)
     page.mouse.move(x, y)
     page.mouse.down()
     page.mouse.move(x, y - 60)
     page.wait_for_timeout(90)
-    page.evaluate("() => new Promise(resolve => setTimeout(resolve, 31 - performance.now() % 30))")
     page.mouse.move(x + move[0], y - 60 + move[1])
     page.mouse.up()
 
