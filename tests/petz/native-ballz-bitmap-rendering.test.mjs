@@ -67,7 +67,10 @@ test('captured and original XBallz snapshots export identical bytes from an offs
  world.global662cd8=world.global662cb0.subarray(40);
  const src={field0:0,field4:0,field8:3,fieldc:2},dst={field0:2,field4:3,field8:5,fieldc:5};
  const snapshot=capture=>api.render(actor,ballz,source,src,dst,4,null,null,capture);
- const original=snapshot(false),captured=snapshot(true);
+ const original=snapshot(false);
+ world.nativeHexForPet=()=>({reframed:{heads:2}});
+ world.nativeHexSurface={bitmapForSurface:()=>assert.fail('a portrait must not use live overlays')};
+ const captured=snapshot(true);
  try{
   const saved=world.globalLock(original).slice();world.globalUnlock(original);
   const actual=world.globalLock(captured).slice();world.globalUnlock(captured);

@@ -44,6 +44,7 @@ const {createNativeBallzDrawing:createReferenceBallzDrawing}=await drawingWithKe
 function generator(seed){return ()=>{seed=(seed+0x6d2b79f5)|0;let t=Math.imul(seed^(seed>>>15),1|seed);t=(t+Math.imul(t^(t>>>7),61|t))^t;return ((t^(t>>>14))>>>0)/4294967296;};}
 const int=(random,low,high)=>low+Math.floor(random()*(high-low+1));
 const W=96,H=80,BALLS=12,LINES=8;
+import {resolveReframedHex} from '../../web/petz/reframed-hex.js';
 function fixture(mode){
  const random=generator(0x5eed),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),platform=createBrowserSurfacePlatform(heap);
  const alloc=n=>heap.hostServices.allocateNativePetConstruction(n),info=alloc(1064);info.fill(0);const header=new DataView(info.buffer,info.byteOffset,info.length);header.setUint32(0,40,true);header.setUint16(12,1,true);
@@ -69,7 +70,7 @@ function fixture(mode){
  world.invokeNativeBallzDrawingVirtual=(actor,value,table,slot,destination,part)=>{calls.push(['virtual',table.address,slot,part]);};
  if(mode==='checked'){const bytes=heap.bytes;heap.bytes=(...args)=>bytes(...args);}
  f.fire=()=>{const fault=f.inject;f.inject=null;fault?.(f);};
- Object.assign(f,{world,s,pixels,surface:s,api:(mode==='reference'?createReferenceBallzDrawing:createNativeBallzDrawing)(world),methods:{bytes:heap.bytes,readPointer:heap.readPointer,writePointer:heap.writePointer},images:createNativeTextureImages(world),raw:createNativeRawMemory(world)});
+ Object.assign(f,{world,s,platform,pixels,surface:s,api:(mode==='reference'?createReferenceBallzDrawing:createNativeBallzDrawing)(world),methods:{bytes:heap.bytes,readPointer:heap.readPointer,writePointer:heap.writePointer},images:createNativeTextureImages(world),raw:createNativeRawMemory(world)});
  return f;
 }
 const record=(f,n,at=0,size=n)=>{const raw=f.alloc(size);raw.fill(0);return createNativeHeapRecordViews(f.heap,raw).record(at,n);};
@@ -1214,6 +1215,30 @@ test('a ball whose colour or outline colour is outside 0..255 draws the byte the
   assert.deepEqual(outside,draw(inside(color,210),inside(edge,211),held(0)),label);
   assert.notDeepEqual(outside,draw(inside(color,210),inside(edge,211),held(0xff)),label+': the byte read shows');
  }
+});
+
+test('Reframed opacity composites the real 24-bit raster once and extra heads retain the native pixels',()=>{
+ function draw(effects){
+  const f=fixture('kernel');scene(f,()=>.6);
+  const {ballz,model,world,points,frame}=f;
+  ballz.field150=1;ballz.field10c0=0;ballz.field9a20[0]=0;
+  put(f,model,0x74,8);put(f,model,0x87d4,0);put(f,model,0xefd4,-1);
+  put(f,frame,0,0,2);put(f,frame,2,0,2);put(f,frame,0x144,6,2);
+  put(f,points,0,18,2);put(f,points,2,20,2);
+  put(f,model,0x1da70,0);put(f,model,0x1ca70,0);
+  world.nativeHexSurface=f.platform;world.nativeHexOptions={reframed:resolveReframedHex(effects)};
+  f.pixels.fill(30);
+  f.api.draw({},ballz,f.surface,f.bounds,f.state);
+  return {pixels:f.pixels,draws:f.draws()};
+ }
+ const ordinary=draw(),half=draw({ballOpacity:50}),hidden=draw({ballOpacity:0});
+ assert.ok(ordinary.pixels.some(n=>n!==30));
+ assert.deepEqual(half.pixels,ordinary.pixels.map(n=>Math.round((n+30)/2)));
+ assert.ok(hidden.pixels.every(n=>n===30));
+ const extra=draw({heads:2,headX:150}),expected=ordinary.pixels.slice();
+ for(let i=0;i<expected.length;i++)if(ordinary.pixels[i]!==30)expected[i+18*3]=ordinary.pixels[i];
+ assert.deepEqual(extra.pixels,expected);
+ assert.equal(extra.draws,ordinary.draws);
 });
 
 test('Hex transparency leaves the room visible through colour 253 in both Ballz renderers',()=>{

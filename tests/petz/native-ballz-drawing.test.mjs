@@ -8,6 +8,8 @@ import {nativeBallzFrameStorage,prepareNativeBallzStorage} from '../../web/petz/
 import {createNativePetPalettes} from '../../web/petz/native-pet-palettes.js';
 import {fillNativePaletteSpan,copyNativeTextureSpan,copyNativeTextureSpanAt} from '../../web/petz/native-palette-spans.js';
 import {createNativeLnzClothingConstruction} from '../../web/petz/native-lnz-clothing-construction.js';
+import {resolveReframedHex} from '../../web/petz/reframed-hex.js';
+
 function fixture(count=1){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},alloc=n=>world.allocateNativePetConstruction(n),record=n=>createNativeHeapRecordViews(heap,alloc(n)).record(0,n);
  const ballz=prepareNativeBallzStorage(heap,alloc(0xb220)),model=record(0x1e274),state=record(0x134),frame=record(0x550),shell=record(8),retained=record(0x20);
@@ -20,6 +22,91 @@ function fixture(count=1){
  const byte=(p,o,v)=>{heap.bytes(p)[o]=v;};
  return {heap,world,actor,ballz,model,state,frame,shell,retained,events,points,bounds,api,run,word,byte};
 }
+
+// A bottom-up game surface with an origin and row padding. A single painted
+// pixel per ball makes movement, layer order and opacity independently visible.
+function hexDrawing(options){
+ const f=fixture(5),{world,heap,model,ballz,frame,points,word}=f;
+ const surface=world.allocateNativePetConstruction(0xac),stride=256;
+ const pixels=new Uint8Array(stride*80).fill(20);
+ const at=(x,y)=>(79-y-3)*stride+(x+2)*3;
+ new DataView(heap.bytes(surface).buffer,heap.bytes(surface).byteOffset).setInt32(12,2,true);
+ new DataView(heap.bytes(surface).buffer,heap.bytes(surface).byteOffset).setInt32(16,3,true);
+ world.nativeHexSurface={bitmapForSurface:()=>1,describeBitmap:()=>({bitsPerPixel:24,width:84,height:80,stride,topDown:false}),bitmapPixels:()=>pixels};
+ world.nativeHexForPet=()=>({reframed:resolveReframedHex(options)});
+ world.global662cd8=new Uint8Array(1024);
+ world.prepareNativeBallzPen458740=()=>{};
+ ballz.field150=4;ballz.field10c0=1;ballz.field9cc[0]=1;ballz.field9a20.set([0,1,2,3,4]);
+ for(const [i,category] of [8,15,15,13,19].entries()){
+  model['field'+(0x74+4*i).toString(16)]=category;
+  word(points,i*10,10+i*3);word(points,i*10+2,10+i*5);word(frame,0x144+i*2,2);
+ }
+ model.field8a0=1;model.field8a4=2;
+ world.drawNativeSurfaceCircle467500=(_,pen)=>{
+  pixels.set([120,80,40],at(pen.field20+2,pen.field24+2));return 1;
+ };
+ world.drawNativeBallzIris459ba0=(_a,_b,_d,_f,_s,_i,_pen,_r,point)=>pixels.set([40,50,60],at(point.field0+1,point.field4));
+ const pixel=(x,y)=>[...pixels.subarray(at(x,y),at(x,y)+3)];
+ const draw=()=>f.api.draw(f.actor,ballz,surface,f.bounds,f.state);
+ return {f,pixel,pixels,draw};
+}
+
+test('Hex opacity blends base and added balls with the scene and honors individual overrides',()=>{
+ const {pixel,pixels,draw}=hexDrawing({ballOpacity:50,addBallOpacity:25,opacity:{1:0,3:100}});
+ draw();
+ assert.deepEqual(pixel(20,30),[70,50,30]);
+ assert.deepEqual(pixel(23,35),[20,20,20]);
+ assert.deepEqual(pixel(24,35),[20,20,20]);
+ assert.deepEqual(pixel(29,45),[120,80,40]);
+ assert.deepEqual(pixel(32,50),[45,35,25]);
+ assert.equal(pixels[255],20);
+});
+
+test('extra eye pairs, heads and tails follow the same pose without adding any native records',()=>{
+ const {f,pixel,draw}=hexDrawing({eyePairs:2,eyeY:-100,heads:2,headX:100,tails:3,tailX:100});
+ const before=f.points.slice();
+ draw();
+ assert.deepEqual(pixel(23,26),[120,80,40]);
+ assert.deepEqual(pixel(24,26),[40,50,60]);
+ assert.deepEqual(pixel(30,30),[120,80,40]);
+ assert.deepEqual(pixel(34,26),[40,50,60]);
+ assert.deepEqual(pixel(33,45),[120,80,40]);
+ assert.deepEqual(pixel(37,45),[120,80,40]);
+ assert.deepEqual(f.points,before);
+ assert.equal(f.ballz.field150,4);assert.equal(f.ballz.field10c0,1);
+});
+
+test('zero opacity also hides line tapers wider than the endpoint balls',()=>{
+ const {f,pixel,pixels,draw}=hexDrawing({opacity:{0:0}});
+ const d=new DataView(f.heap.bytes(f.model).buffer,f.heap.bytes(f.model).byteOffset);
+ d.setInt32(0x87d4,1,true);d.setUint8(0x87d8,0);
+ d.setInt32(0x37d4,0,true);d.setInt32(0x37d8,1,true);
+ d.setInt32(0x37e0,1000,true);d.setInt32(0x37e4,1000,true);
+ f.world.drawNativeBallzLines458e30=()=>pixels.set([120,80,40],(79-30-3)*256+(6+2)*3);
+ draw();
+ assert.deepEqual(pixel(6,30),[20,20,20]);
+});
+
+test('an interrupted copy restores the underlay and never leaves its colour key on screen',()=>{
+ const {f,pixels,draw}=hexDrawing({heads:2});
+ const before=pixels.slice();
+ f.world.drawNativeSurfaceCircle467500=()=>{throw Error('interrupted drawing');};
+ assert.throws(draw,/interrupted drawing/);
+ assert.deepEqual(pixels,before);
+});
+
+test('scaled copies use the source centre and a moving tail updates on its next draw',()=>{
+ const {f,pixel,pixels,draw}=hexDrawing({tails:2,tailScale:200,tailX:-100});
+ draw();
+ assert.deepEqual(pixel(25,45),[120,80,40]);
+ assert.deepEqual(pixel(26,46),[120,80,40]);
+ pixels.fill(20);
+ f.word(f.points,30,23);
+ draw();
+ assert.deepEqual(pixel(25,45),[20,20,20]);
+ assert.deepEqual(pixel(29,45),[120,80,40]);
+});
+
 function dressedFixture(){
  const f=fixture(3),{world,actor,ballz,heap}=f,clothing=createNativeLnzClothingConstruction(world);
  const items=new Map([['clothes/shirt.clo','Blue'],['clothes/hat.clo','Gold']]);

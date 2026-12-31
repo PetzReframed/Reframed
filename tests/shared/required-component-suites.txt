@@ -275,3 +275,5 @@ tests/babyz/raw-poses.test.mjs
 tests/babyz/house-bundle-cutover.test.mjs
 tests/babyz/perf-babyz-lag.test.mjs
 tests/oddballz/perf-oddballz-lag.test.mjs
+tests/petz/pet-hex-file.test.mjs
+tests/petz/reframed-hex.test.mjs

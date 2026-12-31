@@ -70,6 +70,10 @@
 // File names are untrusted text: they are only ever set as text. Nothing is sent anywhere.
 // Drawn as the other port panels (browser-classic-dialog-style.js); the phone layout reflows it through
 // data-browser-options (browser-mobile-layout.js).
+import {buildReframedHex} from './browser-reframed-hex.js';
+import {portablePetHex} from './browser-hex-options.js';
+import {writePetHexFile} from './pet-hex-file.js';
+import {compileReframedPetToBinary,decompilePetSaveToReframedBytes,isReframedPetSaveBytes} from './reframed-pet-save.js';
 import {createRecycleBin} from './browser-recycle-bin.js';
 import {openCaseTextColorPicker} from './browser-case-text-color-picker.js';
 import {identifyLocalPetFile} from './browser-local-pet-files.js';
@@ -131,8 +135,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
  const {t}=i18n,limits=localFileLimits(configuration);
  let storageSummary=null; //the open window's storage summary (createBrowserStorageSummary), which its session tells what it lists
  // "Ignore errors" stands under the game a download is made for, at the toolbar's right end; it is greyed unless
- // that game is Petz 4: a download for Reframed or for the original Petz 5 is the file as this game holds it, never
- // refused for its form.
+ // that game is Petz 4, where a conversion can leave out unsupported features.
  const ignore={box:null},greyed=()=>{if(ignore.box)ignore.box.disabled=readBrowserExportTarget(storage)!=='petz4';};
  // The desktop editor uses the same accepts values to group drafts, across all build targets.
  const folders=[...LOCAL_FILE_FOLDERS];
@@ -446,21 +449,31 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
     else{option('true',state(true));option('false',state(false));}
     select.value=Object.hasOwn(pet.options,key)?String(pet.options[key]):personal?'false':inherit;
     fields[key]=select;line.append(node('span',name),select);box.append(line);
-    select.addEventListener('change',async()=>{
-     if(!alive()||p.busy||!box.isConnected)return;
-     if(!hexAllowed()){render();return;}
-     const before=pet.options,next={...before};
+    select.addEventListener('change',()=>{
+     const next={...pet.options};
      if(select.value===inherit||personal&&select.value==='false')delete next[key];else next[key]=palette?select.value:select.value==='true';
-     pet.options=next;sync();
-     try{await game().hexApply(entry.file,next,pet.key);}
-     catch(error){
-      if(pet.options===next){pet.options=before;if(alive())render();}
-      if(alive())refuse(error);
-     }
+     void save(next);
     });
    }
-   function sync(){for(const [key,field] of Object.entries(fields))field.disabled=p.busy||Boolean(p.question)||key==='defaultPalette'&&!(pet.options.enablePaletteSwaps??hex.options.enablePaletteSwaps);}
    soundChoice(box,'pets',pet.key);
+   const reframed=buildReframedHex(box,{node,t,inherit:hex.options,changed:()=>void save(reframed.withSettings(pet.options))});
+   reframed.load(pet.options.reframed);
+   async function save(next){
+    if(!alive()||p.busy||p.question||!box.isConnected)return;
+    if(!hexAllowed()){render();return;}
+    const before=pet.options;
+    pet.options=next;sync();
+    try{await game().hexApply(entry.file,next,pet.key);}
+    catch(error){
+     if(pet.options===next){pet.options=before;if(alive())render();}
+     if(alive())refuse(error);
+    }
+   }
+   function sync(){
+    const busy=p.busy||Boolean(p.question);
+    reframed.group.disabled=busy;
+    for(const [key,field] of Object.entries(fields))field.disabled=busy||key==='defaultPalette'&&!(pet.options.enablePaletteSwaps??hex.options.enablePaletteSwaps);
+   }
    sync();return box;
   }
   let editorRows=[],editorFailed=false;
@@ -839,7 +852,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
   // A pet's download is its saved file as the game's folder holds it (game().pets read).
   async function petFile(entry){const owner=game();if(typeof owner?.pets!=='function')throw new LocalFileError('game-unavailable');const made=await owner.pets('read',petRequest(entry));if(made?.ok!==true||!(made.bytes instanceof Uint8Array))throw new LocalFileError('missing');return made;}
   // Download gives the file for the game chosen at the first line's right end (browser-export-target.js): with
-  // Reframed the stored file, with Petz 5 the original breed path, and with Petz 4
+  // Reframed a copy with the current Hex appearance, with Petz 5 the original breed path, and with Petz 4
   // a pet in Petz 4's form and a song as it is; a file Petz 4 has no form of is refused with the reason, before it is
   // read. With "Ignore errors" ticked such a file is downloaded all the same, and the status line says what was
   // passed over.
@@ -848,6 +861,14 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
    try{
     if(target==='petz4'&&['skinz','palettes','textures','area'].includes(folder))exportTargetFile(target,folder,null,{force});
     const file=petsFolder(p.folder)?await petFile(entry):external(p.folder)?await scene('read',{name:entry.name}):await p.store.read(entry.key);
+    if(file&&folder==='petz'&&target==='reframed'){
+     const made=exportTargetFile(target,folder,file,{force});
+     const binary=isReframedPetSaveBytes(made.bytes)?compileReframedPetToBinary(made.bytes):made.bytes;
+     const appearance=portablePetHex(p.game?.hex,binary);
+     if(appearance===undefined)return made;
+     const packed=writePetHexFile(binary,appearance);
+     return {...made,bytes:binary===made.bytes?packed:decompilePetSaveToReframedBytes(packed)};
+    }
     let resolveBreedParent=null,resolveItemTemplate=null;
     if(file&&target==='petz5'){
      const needed=exportTargetNeededModule(target,folder,file);

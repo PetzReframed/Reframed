@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {ODDBALLZ_MENU,bindOddballzGeneralOptions,manageOddballzDialogs,oddballzNameTagsOf,oddballzRateOverlayOf} from '../../web/oddballz/app.js';
+import {ODDBALLZ_MENU,bindOddballzGeneralOptions,oddballzCreatureOpacity,manageOddballzDialogs,oddballzNameTagsOf,oddballzRateOverlayOf} from '../../web/oddballz/app.js';
 import {createOddballzGameSpeed} from '../../web/oddballz/game-speed.js';
 import {ODDBALLZ_NAME_TAGS_KEY,createOddballzNameTagsSetting} from '../../web/oddballz/name-tags.js';
 import {ODDBALLZ_BACKUP_REMINDERS_KEY,createOddballzBackupRemindersSetting,oddballzBackupRemindersOf} from '../../web/oddballz/backup-page.js';
@@ -20,7 +20,7 @@ const html=fs.readFileSync(new URL('../../web/oddballz/index.html',import.meta.u
 const kept=()=>{const values=new Map();return{values,getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,String(value))};};
 // The window with every box: the world's four options (Shell words and their profile rows), the port's three, and the
 // buttons. change() ticks or unticks a box as a browser does: its checked state, then its change event.
-function generalOptions({gameSpeed=createOddballzGameSpeed(kept()),nameTags=createOddballzNameTagsSetting(kept()),backupReminders=createOddballzBackupRemindersSetting(kept()),rateOverlay=createBrowserRateOverlaySetting({storage:kept()}),shell={field43a:0,field440:1,field442:1,field436:0}}={}){
+function generalOptions({storage=kept(),gameSpeed=createOddballzGameSpeed(kept()),nameTags=createOddballzNameTagsSetting(kept()),backupReminders=createOddballzBackupRemindersSetting(kept()),rateOverlay=createBrowserRateOverlaySetting({storage:kept()}),shell={field43a:0,field440:1,field442:1,field436:0}}={}){
  const box=()=>Object.assign(new EventTarget(),{checked:false,focus(){}}),writes=[];
  const form=new EventTarget(),button=new EventTarget(),cancel=new EventTarget();
  const dialog=Object.assign(new EventTarget(),{open:false,show(){this.open=true;},close(){this.open=false;this.dispatchEvent(new Event('close'));},querySelector:()=>form});
@@ -30,7 +30,10 @@ function generalOptions({gameSpeed=createOddballzGameSpeed(kept()),nameTags=crea
  for(const id of ['feed','popup','tips','grub'])nodes[`odd-general-${id}-row`]={hidden:id!=='tips'};
  for(const id of ['name-tags','backups','display','speed'])nodes[`odd-general-${id}-group`]={hidden:true};
  const world={retail:true,slimeFood:{},shelfPopup:{},textTips:{},foodOwners:[],shell:{...shell},scene:{writeToyOptions:changes=>{writes.push([...changes]);return true;}}};
- const bound=bindOddballzGeneralOptions({getElementById:id=>nodes[id]},world,()=>{},{nameTags,backupReminders,rateOverlay,gameSpeed});
+ nodes['odd-general-opacity']=Object.assign(box(),{setAttribute(key,value){this[key]=value;}});
+ nodes['odd-general-opacity-group']={hidden:true};nodes['odd-general-opacity-value']={};nodes['odd-general-opacity-reset']=box();
+ world.creatureOpacity=oddballzCreatureOpacity(storage);
+ const bound=bindOddballzGeneralOptions({getElementById:id=>nodes[id]},world,()=>{},{nameTags,backupReminders,rateOverlay,gameSpeed,storage});
  const input=name=>nodes['odd-general-'+name];
  const change=(name,checked)=>{input(name).checked=checked;input(name).dispatchEvent(new Event('change'));};
  return{bound,dialog,form,nodes,world,writes,nameTags,backupReminders,rateOverlay,gameSpeed,input,change,open:()=>button.dispatchEvent(new Event('click')),cancel:()=>cancel.dispatchEvent(new Event('click'))};
@@ -141,18 +144,40 @@ test('Show FPS / TPS overlay is a box of General Options in a Display group, app
  assert.equal(generalOptions({rateOverlay:null}).nodes['odd-general-display-group'].hidden,true);
 });
 
-test('the window has OK, and the port\'s four groups stand where the left-out groups were, the window as much shorter',()=>{
+test('the window has OK, and the port\'s five groups stand where the left-out groups were, the window as much shorter',()=>{
  assert.match(/<dialog id="odd-general-dialog"[^>]*>([\s\S]*?)<\/dialog>/.exec(html)[1],/type="submit" id="odd-general-ok" data-i18n="oddballz\.toys\.ok"/);
  const plan=ODDBALLZ_DIALOG_PLANS.find(plan=>plan.id===613);assert.equal(plan.controls[1],'#odd-general-ok');
  assert.deepEqual(oddballzDialogTemplate(613).controls.find(c=>c.id===1).title,'OK','the transcribed template keeps it');
- // The template the page lays out: dialog 613 with the four groups and their boxes under its last control.
+ // The template the page lays out: dialog 613 with the five groups and their boxes under its last control.
  const made=oddballzGeneralOptionsTemplate(),{nameTags,backupReminders,nameTagsGroup,backupsGroup,rateOverlay,displayGroup}=ODDBALLZ_GENERAL_PORT_CONTROLS;
  assert.equal(plan.template.controls.length,made.controls.length);
  const place=id=>{const c=made.controls.find(item=>item.id===id);return[c.title,c.x,c.y,c.width,c.height,c.style];};
  assert.deepEqual([nameTagsGroup,nameTags,backupsGroup,backupReminders,displayGroup,rateOverlay].map(place),[['Name Tags',4,183,160,26,0x50000007],['',8,193,146,12,0x50010003],['Backups',4,213,160,26,0x50000007],['',8,223,146,12,0x50010003],['Display',4,243,160,26,0x50000007],['',8,253,146,12,0x50010003]]);
- assert.deepEqual([made.width,made.height],[268,306]);
+ assert.deepEqual([made.width,made.height],[268,336]);
  assert.deepEqual([rateOverlay,displayGroup],[61615,61616],'the port\'s numbers after those of the other two and their groups');
  assert.deepEqual([plan.controls[nameTags],plan.controls[backupReminders],plan.controls[rateOverlay],plan.parents[nameTagsGroup],plan.parents[backupsGroup],plan.parents[displayGroup]],['#odd-general-name-tags-row','#odd-general-backup-reminders-row','#odd-general-fps-overlay-row','#odd-general-name-tags-group','#odd-general-backups-group','#odd-general-display-group']);
+});
+
+test('creature opacity applies on the next draw, keeps its own preference and supports Reset and Cancel',()=>{
+ const storage=kept(),f=generalOptions({storage}),input=f.input('opacity');
+ const slide=percent=>{input.value=String(percent);input.dispatchEvent(new Event('input'));};
+ f.open();
+ assert.equal(input.value,'100');
+ slide(35);
+ assert.equal(f.world.creatureOpacity,35);
+ assert.equal(f.input('opacity-value').textContent,'35%');
+ assert.equal(generalOptions({storage}).world.creatureOpacity,35);
+ f.dialog.close();f.open();
+ slide(0);
+ assert.equal(f.world.creatureOpacity,0);
+ f.input('opacity-reset').dispatchEvent(new Event('click'));
+ assert.equal(f.world.creatureOpacity,100);
+ f.cancel();
+ assert.equal(f.world.creatureOpacity,35);
+ assert.equal(generalOptions({storage}).world.creatureOpacity,35);
+ assert.deepEqual(f.writes,[]);
+ storage.setItem('creature-opacity','101');
+ assert.equal(generalOptions({storage}).world.creatureOpacity,100);
 });
 
 test('the Game Speed slider applies each step immediately, keeps it on close and restores the opening speed on Cancel',()=>{

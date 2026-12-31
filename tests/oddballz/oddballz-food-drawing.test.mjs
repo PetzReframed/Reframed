@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
+import {oddballzColourLookup} from '../../web/oddballz/art.js';
 import {drawOddballzWorld} from '../../web/oddballz/world.js';
 import {createOddballzSprite} from '../../web/oddballz/egg.js';
 import {createOddballzSurface} from '../../web/oddballz/playpen.js';
@@ -26,6 +27,38 @@ function body(w,type,left,positions,radii,ink){
    drawState:createOddballzDrawState(),ballz:{balls:radii.length,added:0},poseOf:()=>pose,
    rect:{left,top:20,right:left+50,bottom:60}};
 }
+test('playpen opacity blends a creature once over the stage and leaves its held food visible',()=>{
+ const w=stage(),out=surface(),background=surface();background.pixels.fill(213);
+ const rgb=w.scene.rgb=new Uint8Array(768);
+ rgb.set([255,0,0],185*3);rgb.set([0,0,255],213*3);rgb.set([136,0,136],194*3);rgb.set([136,0,0],195*3);
+ w.scene.colours=oddballzColourLookup(rgb);
+ const being=body(w,8,20,[10,10,12,24,10,0],[6,3],[185,185]);
+ const cat=w.cat={...createOddballzSprite(8),being,field67:1,attachedBall:0,attachedType:9};
+ const food=body(w,9,30,[10,10,0],[8],[193]);
+ food.field5f=1;food.shown=0;
+ w.list=[cat,food];
+ const sample=()=>{
+  drawOddballzWorld(w,background,out);
+  return [20,30,40,44].map(x=>out.pixels[30*out.width+x]);
+ };
+ assert.deepEqual(sample(),[213,185,193,185]);
+ w.creatureOpacity=50;
+ assert.deepEqual(sample(),[213,194,193,195]);
+ w.scene.shown=rgb.slice();
+ w.scene.shown.set([0,0,0],194*3);w.scene.shown.set([136,0,136],196*3);
+ assert.deepEqual(sample(),[213,196,193,195]);
+ w.creatureOpacity=0;
+ being.drawState.full=true;
+ assert.deepEqual(sample(),[213,213,193,193]);
+ assert.equal(being.drawState.full,false);
+ food.model.colours[0]=food.model.outlines[0]=185;
+ sample();
+ assert.equal(out.pixels[30*out.width+34],185,'matching food and rear ball colours');
+ food.model.colours[0]=food.model.outlines[0]=193;
+ w.creatureOpacity=100;
+ assert.deepEqual(sample(),[213,185,193,185]);
+});
+
 for(const [type,name] of [[9,'Food'],[25,'Lollipop']])
  test(name+' attachment draws at its own rectangle between Cat balls, including a Draw Omitted anchor',()=>{
  const w=stage(),out=surface(),background=surface();background.pixels.fill(213);w.scene.colours.lookup=Uint8Array.of(42);

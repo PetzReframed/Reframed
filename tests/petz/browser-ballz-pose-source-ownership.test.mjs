@@ -456,6 +456,16 @@ test('expiry removes only the expired actor source and leaves fresh registration
  const again=f.capture();assert.ok(again.pet>second.pet);assert.equal(again.sequence,1);assert.equal(f.source.petId(f.actor,f.ballz),again.pet);
 });
 
+test('a pose replica declines Reframed effects and resumes when disabled for that pet',()=>{
+ const f=fixture(),first=f.capture();
+ f.world.nativeHexOptions={reframed:{addBallOpacity:30}};
+ assert.equal(f.capture(),null);
+ f.world.nativeHexForPet=actor=>actor===f.actor?{}:f.world.nativeHexOptions;
+ const resumed=f.capture();
+ assert.equal(resumed.pet,first.pet);
+ assert.equal(resumed.sequence,first.sequence+1);
+});
+
 test('pose capture takes the current pet palette and appearance flags into the worker',()=>{
  const f=fixture(),game=f.h.allocateNativePetConstruction(1024),custom=f.h.allocateNativePetConstruction(1024);
  game.fill(42);custom.fill(74);f.world.global662cd8=game;

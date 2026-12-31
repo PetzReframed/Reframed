@@ -1,6 +1,6 @@
 # Hex Options
 
-Some custom breeds and petz use special colors or textures. Open Options > Hex Options for shared palette and breeding settings. To change one pet, click its name in File > File Manager > Petz. Only Enable Palette Swaps starts on.
+Some custom breeds and petz use special colors or textures. Open Options > Hex Options for shared appearance, palette and breeding settings. To change one pet, click its name in File > File Manager > Petz. Only Enable Palette Swaps starts on.
 
 ## Import a Pet With Sounds and Textures
 
@@ -21,6 +21,20 @@ Use uncompressed, bottom-up Windows BMPs up to 1024 × 1024 pixels, with 8-bit i
 Game Palette keeps the usual colors. If a palette is unavailable, check that the file name matches the name the pet uses, including capital letters.
 
 Unlock Palette uses a file called petz.bmp for the default pet colors. It works even with palette swaps off. It can change how ordinary petz look.
+
+## Reframed appearance
+
+In **Options > Hex Options**, use **Appearance** to change the look of all petz. To change just one pet, open **File > File Manager > Petz**, click its name and use the same controls. A blank field on a pet follows the shared choice.
+
+- Choose **Eye Pairs**, **Heads** or **Tails**. Set **Total** from 1 to 4, counting the original. For a second pair of eyes above the first, choose **Eye Pairs** and set **Total** to 2.
+- **X** moves each copy right or left by a percentage of the part's width. **Y** moves it down or up by a percentage of its height. Negative values move left or up. **Scale** changes the copies from 25% to 200% of the original size.
+- Choose **Ballz Opacity** to set **Base** and **Added** from 0% (hidden) to 100% (solid). For a see-through coat with one solid part, set **Base** to 50%, enter its **Ball #** and set **Opacity** to 100%. **Clear Ball** removes that individual choice.
+
+Copies follow the original animation, including blinking and tail motion. The original parts still handle clicks and clothing. Hidden parts still respond to clicks.
+
+To share a pet with its effects, open **File > File Manager > Petz**, choose **Reframed** under **Make files for** and click **Download**. Send the single `.pet` file. Importing it in Reframed applies the effects to that pet. **Copy** in Petz Profile and downloads from Basic Petz Editor include them too. Custom breeds, palettes and texture files still need to be installed separately.
+
+Choose **Petz 4** or **Petz 5** for the original games. These downloads and the saved portrait use the classic model. Keep a Reframed copy to preserve the effects.
 
 ## Settings for one pet
 

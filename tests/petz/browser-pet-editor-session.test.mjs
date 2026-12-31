@@ -4,10 +4,12 @@ import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {createBrowserPetEditorSession} from '../../web/petz/browser-pet-editor-session.js';
 import {createBrowserPetEditorTool} from '../../web/petz/browser-pet-editor-tool.js';
 import {petEditorMarkup} from '../../web/petz/editor/pet-editor-markup.js';
+import {readPetHexFile,writePetHexFile} from '../../web/petz/pet-hex-file.js';
+import {visitor} from './rehoming-install-fixture.mjs';
 import {ADOPTION_NAMES,TEST_PETS} from './test-pets.js';
 // Tools > Editor: the page's sequence (browser-pet-editor-session.js) against a recording double of the game's
 // services. Pause, save, the pet's bytes, then the window; Back to the game resumes only a pause the editor made, and
-// every refusal on the way resumes it too. No pet is built: the bytes are opaque to the sequence.
+// every refusal on the way resumes it too. Only portable downloads need a pet with a complete portrait.
 const {t}=createBrowserI18n();
 test('Editor put-back rejects the first name outside the native adopted path before trying the pet',async()=>{
  const tool=createBrowserPetEditorTool({}, {drive:()=>assert.fail('overlong name cannot reach storage')});
@@ -23,11 +25,12 @@ const FILE=Uint8Array.of(1,2,3),PET=ADOPTION_NAMES.adopted+'.pet',GONE=ADOPTION_
 // is opaque to the sequence.
 function petFile(id,file=PET){const bytes=new Uint8Array(0x400);new DataView(bytes.buffer).setUint16(0,id,true);bytes.set(Buffer.from(file.replace(/\.pet$/,'')),2);bytes.fill(id&255,0x320,0x330);return bytes;}
 const PET_ID=3001,GONE_ID=3002,WRITTEN=petFile(PET_ID);WRITTEN[0x3f0]=9; //the copy with the picture the game took
-function fixture({running=true,canPause=true,saved={saved:2,cancelled:0},template=null,read=null,mountFails=null,edited=false,confirmed=true,resumeFails=null,
+function fixture({running=true,canPause=true,saved={saved:2,cancelled:0},template=null,read=null,hexOptions,mountFails=null,edited=false,confirmed=true,resumeFails=null,
  adopt=null,replace=null,closes=true,heads=null,commitFails=null}={}){
  const calls=[];let paused=!running,editedNow=edited;
  const status=()=>({ready:true,running:!paused,paused,canPause:!paused&&canPause,canResume:paused});
  const application={
+  hexOptions,
   debugOptions:{status:async()=>{calls.push('status');return status();},pause:async()=>{calls.push('pause');paused=true;return status();},resume:async()=>{calls.push('resume');if(resumeFails)throw Error(resumeFails);paused=false;return status();}},
   petEditor:{template:async request=>{calls.push(['template',request]);return template??{ready:true,made:{name:BREED,bytes:FILE}};},
    adopt:async request=>{calls.push(['adopt',request]);return adopt??{ready:true,adopted:{name:request.name}};},
@@ -39,7 +42,7 @@ function fixture({running=true,canPause=true,saved={saved:2,cancelled:0},templat
  const commits=[],stored=heads??[{directory:'Adopted Petz',name:PET,id:'a'.repeat(64),stat:{ctime:5,mtime:6},bytes:petFile(PET_ID)},{directory:'Adopted Petz',name:GONE,id:'b'.repeat(64),stat:{ctime:7,mtime:8},bytes:petFile(GONE_ID,GONE)}];
  const session=createBrowserPetEditorSession({application:()=>application,
   save:async()=>{calls.push('save');return saved;},
-  mount:async({name,bytes,source,onBack,onPutBack})=>{calls.push(['mount',name,bytes]);if(mountFails)throw Error(mountFails);shown={onBack,onPutBack,source,disposed:false,root:{hidden:false}};return{root:shown.root,edited:()=>editedNow,focus:()=>calls.push('focus'),dispose:()=>{calls.push('dispose');shown.disposed=true;}};},
+  mount:async({name,bytes,source,download,onBack,onPutBack})=>{calls.push(['mount',name,bytes]);if(mountFails)throw Error(mountFails);shown={onBack,onPutBack,source,download,disposed:false,root:{hidden:false}};return{root:shown.root,edited:()=>editedNow,focus:()=>calls.push('focus'),dispose:()=>{calls.push('dispose');shown.disposed=true;}};},
   cover:on=>calls.push(['cover',on]),confirm:text=>{calls.push(['confirm',text]);return confirmed;},notify:text=>calls.push(['notify',text]),t,
   close:async()=>{calls.push(['close',shown.root.hidden]);return closes;},
   storage:async()=>({loadFiles:async()=>{calls.push('loadFiles');return stored;},commit:async request=>{calls.push('commit');if(commitFails)throw Error(commitFails);commits.push(request);return request;},close:()=>calls.push('storage-closed')}),
@@ -61,7 +64,7 @@ test('a template pet: the game pauses, saves and makes the pet, then the window 
 test('one of the player\'s pets: its file is read after the save, under its own name',async()=>{
  const f=fixture();
  assert.deepEqual(await f.session.open({source:'pet',file:PET}),{opened:true});
- assert.deepEqual(f.calls.slice(0,4),['status','pause','save',['read','read',{file:PET}]]);
+ assert.deepEqual(f.calls.slice(0,4),['status','pause','save',['read','read',{file:PET,hex:true}]]);
  assert.deepEqual(f.calls[4],['mount',PET,FILE]);
 });
 
@@ -122,6 +125,37 @@ test('a resume that fails is said in the game\'s status line; the window is clos
 });
 
 const TEMPLATE={source:'template',breed:4,sex:'female',age:30};
+test('the editor downloads shared Hex effects for a template and adopts only the native bytes',async()=>{
+ const bytes=visitor(),appearance={reframed:{eyePairs:2}};
+ const f=fixture({template:{made:{name:BREED,bytes}},hexOptions:{snapshot:async()=>({options:appearance})}});
+ await f.session.open(TEMPLATE);
+ f.shown().download({name:PET,bytes});
+ const portable=f.calls.at(-1)[2];
+ assert.deepEqual(readPetHexFile(portable),{bytes,appearance});
+ await f.shown().onPutBack({name:ADOPTION_NAMES.adopted,bytes:portable});
+ assert.deepEqual(f.calls.find(call=>call[0]==='adopt')[1].bytes,bytes);
+});
+
+test('the editor carries personal Hex choices on edited, previous and recovery downloads only',async()=>{
+ const bytes=visitor(),appearance={reframed:{opacity:{7:40}}},edited=bytes.slice();
+ edited[edited.length-1]^=1;
+ const read={ok:true,name:PET,bytes,hex:appearance},replace={replaced:{bytes:edited}};
+ const f=fixture({read,replace,heads:[]});
+ await f.session.open({source:'pet',file:PET});
+ f.shown().download({name:PET,bytes:edited});
+ const copy=writePetHexFile(edited,{reframed:{heads:3}});
+ assert.deepEqual(await f.shown().onPutBack({bytes:copy,keep:true}),{done:false});
+ assert.deepEqual(f.calls.find(call=>call[0]==='replace')[1].bytes,edited);
+ const downloads=f.calls.filter(call=>call[0]==='download').map(call=>readPetHexFile(call[2]));
+ assert.deepEqual(downloads,[{bytes:edited,appearance},{bytes,appearance},{bytes:edited,appearance}]);
+ // Keep the edited bytes even when the replacement has no usable portrait.
+ const failed=fixture({read,heads:[]});
+ await failed.session.open({source:'pet',file:PET});
+ assert.deepEqual(await failed.shown().onPutBack({bytes:edited}),{done:false});
+ assert.equal(failed.calls.at(-2)[2],WRITTEN);
+ assert.equal(failed.calls.at(-1)[0],'notify');
+});
+
 test('Put back for a template: the window steps aside while the game adopts the copy, then closes as Back does and names the pet',async()=>{
  const f=fixture(),copy=Uint8Array.of(4,5,6);
  await f.session.open(TEMPLATE);f.calls.length=0;

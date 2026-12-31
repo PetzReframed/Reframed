@@ -1,8 +1,8 @@
 // The game a download is made for (port addition): "Reframed", "Petz 5" or "Petz 4", one choice shown in File >
 // Back Up...'s window and on File > Local Files...' first line, remembered in this browser (petz-port.export-target),
 // through the drop-down both games show (../shared/browser-game-files.js).
-// "Reframed", the default, changes nothing: the backup and every file are the ones this game holds, and that backup
-// is the one download Restore reads. The default is kept as no key, which is also how the default (this same backup)
+// "Reframed", the default, keeps full backups as stored. Restore reads those backups. File Manager writes the
+// current Hex appearance into a downloaded copy of a pet. The default is kept as no key, which is also how the default
 // was kept when the choice was Petz 5 or Petz 4: a browser with nothing stored has Reframed, a stored "petz4" Petz 4.
 // "Petz 5" makes, in File > Back Up..., the files the original Petz 5 keeps, in its forms and in the folders of a Petz 5
 // installation, and names what it leaves out (exportBrowserFilesForPetz5, below). Both original games use their own
@@ -47,6 +47,7 @@ import {createBrowserI18n} from '../shared/browser-i18n.js';
 import {readPaletteFile,writePaletteBmp} from '../shared/browser-palette-file.js';
 import {readBrowserExportChoice,writeBrowserExportChoice,createBrowserExportChoiceSelect,createBrowserGameFiles,browserGameFilesLines} from '../shared/browser-game-files.js';
 import {PETZ_HOSTED_SPECIES} from './species.js';
+import {readPetHexFile} from './pet-hex-file.js';
 import {compileReframedItemToPe,inspectReframedItem,isReframedItemBytes,isReframedItemZipBytes} from './reframed-item-format.js';
 import {compileReframedBreedToPe,inspectReframedBreed,isReframedBreedBytes,isReframedBreedZipBytes} from './reframed-breed-format.js';
 import {compileReframedVoiceToPzsound,compileVoiceClipsToRetailZip,isReframedVoiceBytes,isReframedVoiceZipBytes,readReframedVoiceFolder} from './reframed-voice-format.js';
@@ -160,9 +161,12 @@ const sum16=bytes=>{let sum=0;for(const b of bytes)sum+=b;return sum&0xffff;},la
 const cstring=(data,at,size)=>{const field=data.subarray(at,at+size),end=field.indexOf(0);return latin(end<0?field:field.subarray(0,end));};
 const headerSum=data=>(sum16(data.subarray(0,HEADER))-data[0x31c]-data[0x31d])&0xffff;
 const HOSTED_BREED=new RegExp('^\\\\Resource\\\\(?:'+PETZ_HOSTED_SPECIES.map(s=>s.folder).join('|')+')\\\\','i');
-// Both original games ship the hidden breeds in Catz and Dogz. Only the saved
-// LoadInfo path and checksum change. A null result means no safe stock mapping.
+// Both original games ship the hidden breeds in Catz and Dogz. Remove portable settings
+// before mapping their LoadInfo paths. A null result means no safe stock mapping.
 export function originalBreedPet(data){
+ return originalBreedPath(readPetHexFile(data).bytes);
+}
+function originalBreedPath(data){
  const path=cstring(data,0x202,260).replaceAll('/','\\');
  if(!HOSTED_BREED.test(path))return data;
  const key=('C:\\Petz'+path).toLowerCase(),breed=PETZ_HOSTED_SPECIES.find(s=>s.path.toLowerCase()===key);
@@ -245,7 +249,9 @@ function garmentsNotInPetz4(data,slots){
 // A file that does not read as a pet, and a pet marked as carrying with a litter of none, are refused even so.
 // Not established: what Petz 4 does with a file made this way.
 export function savedPetForPetz4(data,{force=false}={}){
- const found=readSavedPetSections(data),original=originalBreedPet(data);
+ // Removing portable Hex shifts any newborn pictures. Locate every cut in the stripped file.
+ data=readPetHexFile(data).bytes;
+ const found=readSavedPetSections(data),original=originalBreedPath(data);
  const ignored=[],fault=(code,detail='')=>{if(!force)refuse(code,detail);ignored.push({code,detail:String(detail)});};
  if(found.version===PETZ4){
   if(!original)fault('breed',cstring(data,0x102,256));

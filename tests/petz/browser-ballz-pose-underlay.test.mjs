@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createNativeBallFrameStorage} from '../../web/petz/native-ball-frame-construction.js';
 import {NativeRandom} from '../../web/petz/goal-selection.js';
+import {reframedDrawBounds} from '../../web/petz/native-reframed-ballz.js';
+import {resolveReframedHex} from '../../web/petz/reframed-hex.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
 
@@ -11,7 +13,7 @@ import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platf
 const source=readFileSync(new URL('../../web/petz/browser-ballz-pose-frames.js',import.meta.url),'utf8');
 // Both modules must see the fixture's Uint8Array constructor.
 const interpolation=readFileSync(new URL('../../web/petz/browser-ballz-pose-interpolation.js',import.meta.url),'utf8').replace(/^export /gm,'');
-const factory=new Function('createNativeBallzDrawing','createNativeBallFrameStorage','NativeRandom','Uint8Array','observeRollback',
+const factory=new Function('createNativeBallzDrawing','createNativeBallFrameStorage','NativeRandom','Uint8Array','observeRollback','reframedDrawBounds',
  source.replace(/^import \{([^}]+)\} from '\.\/browser-ballz-pose-interpolation\.js';/m,
   (_,names)=>`const {${names}}=(()=>{${interpolation}\nreturn {${names}};})();`)
  .replace(/^import .*;\r?$/gm,'').replace(/^export \{.*;\r?$/gm,'').replace(/^export /gm,'')
@@ -32,7 +34,7 @@ function fixture(topDown,byteArray=Uint8Array,count=1,observeRollback,describe=i
  const heap={bytes:v=>v.raw??v,owner:v=>v.raw??v,readPointer:()=>null,resolvePointer(){throw Error('no pointers');},registerStaticStorage:v=>v,bindView(){}};
  const bitmapInfo=nativeSurface?.describeBitmap(bitmap)??{bitsPerPixel:24,width,height,stride,topDown};
  const surface={bitmapForSurface:()=>bitmap,describeBitmap:()=>describe(bitmapInfo),bitmapPixels:()=>pixels};
- const create=factory(()=>{drawingServices++;return {draw:(...args)=>draw(...args)};},createNativeBallFrameStorage,NativeRandom,byteArray,observeRollback);
+ const create=factory(()=>{drawingServices++;return {draw:(...args)=>draw(...args)};},createNativeBallFrameStorage,NativeRandom,byteArray,observeRollback,reframedDrawBounds);
  const poses=create({world,heap,surface}),row=(x,y)=>(topDown?y+1:height-2-y)*stride+(x+1)*3;
  function each(rect,fn){
   for(let y=Math.max(-1,rect[1]);y<Math.min(height-1,rect[3]);y++)
@@ -73,6 +75,39 @@ test('native pose capture reads changed pixels through the underlay row views in
  }finally{proto.subarray=subarray;}
 });
 
+test('Reframed effects replay over the live underlay and retire stale poses when settings change',()=>{
+ const f=fixture(false),{world,poses,actor}=f,rect=[0,0,2,2];
+ let posted=false;
+ poses.setRemote({
+  wants(){posted=false;return true;},recordLocks(){},capture(){return {};},drawn(){posted=true;},
+ });
+ f.capture(rect);f.capture(rect);
+ assert.equal(posted,true);
+ let effects=resolveReframedHex({ballOpacity:50});
+ world.nativeHexForPet=pet=>pet===actor?{reframed:effects}:undefined;
+ f.capture(rect);
+ assert.equal(posted,false);
+ assert.equal(poses.current(actor).local,true);
+ assert.equal(poses.continuous(actor),false);
+ f.capture(rect);
+ assert.equal(posted,false);
+ const before=f.live(),at=f.row(0,0);
+ f.setDraw(()=>{
+  assert.equal(f.pixels[at],f.background[at]);
+  f.pixels[at]=98;
+ });
+ assert.equal(poses.render(actor,0.5).pixels[0],98);
+ f.restored(before);
+ effects=resolveReframedHex({ballOpacity:75});
+ assert.equal(poses.render(actor,0.5),null);
+ f.capture(rect);
+ assert.equal(poses.continuous(actor),false);
+ effects=undefined;
+ f.capture(rect);f.capture(rect);
+ assert.equal(posted,true);
+ assert.equal(poses.current(actor).local,false);
+});
+
 test('local pose replay creates a private generator only after exhausting the recorded draws',()=>{
  const f=fixture(true),rect=[0,0,2,2];
  f.capture(rect);f.capture(rect);
@@ -88,6 +123,39 @@ test('local pose replay creates a private generator only after exhausting the re
   for(const phase of [1/3,2/3])assert.ok(f.poses.render(f.actor,phase));
   assert.deepEqual(seeds,[0x5eed1234,0x5eed1234]);f.restored(live);
  }finally{NativeRandom.prototype.reseed=reseed;}
+});
+
+test('large Hex copies retire stale poses before allocating an oversized pair of background buffers',()=>{
+ let large=false;
+ const limited=new Proxy(Uint8Array,{construct(target,args){
+  if(typeof args[0]==='number'&&args[0]>65536)assert.fail('oversized pose allocation');
+  return Reflect.construct(target,args);
+ }});
+ const f=fixture(true,limited,1,undefined,info=>large?{...info,width:720,height:720,stride:2160}:info);
+ f.world.nativeHexOptions={reframed:resolveReframedHex({heads:4,headScale:200})};
+ f.capture([1,1,3,3]);assert.ok(f.poses.current(f.actor));
+ large=true;
+ f.capture([50,50,600,620]);
+ assert.ok(f.poses.current(f.actor)===null);
+ assert.equal(f.poses.stats().appearanceBudget,1);
+});
+
+test('pose capture includes extra heads without shifting the frame origin',()=>{
+ const f=fixture(true),rect=[1,1,3,3];
+ f.world.nativeHexOptions={reframed:resolveReframedHex({heads:2})};
+ f.capture(rect);f.capture(rect);
+ const area=f.poses.current(f.actor),step=f.poses.stepArea(f.actor);
+ assert.ok(area.width>2&&step.width>=area.width);
+ const x=area.left<1?area.left:area.left+area.width-1,at=f.row(x,1);
+ const live=f.live();
+ f.setDraw((actor,ballz,destination,drawBounds)=>{
+  assert.deepEqual(drawBounds,bounds(rect));
+  f.pixels[at]=203;
+ });
+ const pose=f.poses.render(f.actor,0.5);
+ assert.equal(pose.width,area.width);
+ assert.equal(pose.mask[(1-pose.top)*pose.width+x-pose.left],1);
+ f.restored(live);
 });
 
 test('delayed local rendering rejects a replaced actor capture even before a new backing publication',()=>{

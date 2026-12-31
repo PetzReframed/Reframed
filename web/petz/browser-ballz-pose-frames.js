@@ -24,6 +24,7 @@
 import {createNativeBallzDrawing} from './native-ballz-drawing.js';
 import {createNativeBallFrameStorage} from './native-ball-frame-construction.js';
 import {NativeRandom} from './goal-selection.js';
+import {reframedDrawBounds} from './native-reframed-ballz.js';
 import {BALLZ_POSE_SIZES,ballzPoseRect,ballzPoseStepArea,ballzPoseLerp,interpolateBallzPose,poseWordView} from './browser-ballz-pose-interpolation.js';
 import {snapshotBallzSceneBeforeDraw,finalizeBallzScenePose} from './browser-scene-display-list.js';
 export {BALLZ_POSE_SIZES,ballzPoseRect,ballzPoseStepArea,ballzPoseLerp,interpolateBallzPose};
@@ -45,6 +46,10 @@ function privateWorkerSlice(source){
 }
 export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
  const poses=new WeakMap(),skipped={};
+ // Limit retained underlays and native pixels for enlarged poses. Two generations
+ // of both 24-bit planes at this budget are 24 MiB. Live draws always continue.
+ let effectPixels=0;
+ const effectsFor=actor=>(world.nativeHexForPet?.(actor)??world.nativeHexOptions)?.reframed;
  // A copied worker message or a locally verified pair of private snapshots
  // can supply continuity across the header and both intermediate phases.
  // Diagnostics can keep an entry (and its previous/current snapshots) and
@@ -207,9 +212,11 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
   }
   return Array.from(owners,bytes=>[bytes,bytes.slice()]);
  }
- const rect=ballzPoseRect;
+ // Only the underlay and publication area grow. Native frame coordinates keep the original origin.
+ const drawnBounds=s=>s.reframed?reframedDrawBounds(s.bounds,s.reframed):s.bounds;
+ const rect=s=>ballzPoseRect(drawnBounds(s));
  function stationaryPair(a,b){
-  if(!a||!b||a.count!==b.count||a.ox!==b.ox||a.oy!==b.oy||a.destination!==b.destination||a.ballz!==b.ballz)return false;
+  if(!a||!b||a.reframed!==b.reframed||a.count!==b.count||a.ox!==b.ox||a.oy!==b.oy||a.destination!==b.destination||a.ballz!==b.ballz)return false;
   const aa=a.area,ba=b.area;
   if(!aa||!ba||aa.left!==ba.left||aa.top!==ba.top||aa.width!==ba.width||aa.height!==ba.height)return false;
   const ab=a.bounds,bb=b.bounds;
@@ -241,17 +248,30 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
   const count=(ballz.field150+ballz.field10c0)|0,points=frame.field544;
   if(count<=0||count>MAX_BALLS||!points)return;
   const surfaceBefore=heap.bytes(destination).slice(),m=mapping(destination,surfaceBefore);if(!m)return;
+  // The replica and scene display list draw the stock model on a blank background.
+  // Reframed effects need the real underlay. wants() also retires any previous worker
+  // result for this actor before local playback takes over.
+  const reframed=effectsFor(actor);
+  const wanted=remote?.wants(actor,ballz)===true;
+  if(reframed){
+   const r=reframedDrawBounds(bounds,reframed),a=clip(m,r.field0,r.field4,r.field8,r.fieldc);
+   const pixels=a?a.width*a.height:0;
+   if(pixels>512*512||effectPixels+pixels>2*1024*1024){
+    poses.delete(actor);return skip('appearanceBudget');
+   }
+   effectPixels+=pixels;
+  }
   const bnds={field0:bounds.field0,field4:bounds.field4,field8:bounds.field8,fieldc:bounds.fieldc};
-  const r=rect(bnds),area=clip(m,r.left,r.top,r.right,r.bottom);
+  const drawnBnds=reframed?reframedDrawBounds(bnds,reframed):bnds;
+  const r=ballzPoseRect(drawnBnds),area=clip(m,r.left,r.top,r.right,r.bottom);
   const inspected=hasExposedSnapshots||Boolean(inspectedActors?.has(actor));
-  const sceneBefore=area!==null&&scenePosesActive&&!inspected&&!sceneUnsupportedActors.has(actor)
+  const sceneBefore=!reframed&&area!==null&&scenePosesActive&&!inspected&&!sceneUnsupportedActors.has(actor)
    ?snapshotBallzSceneBeforeDraw(world,heap,ballz,destination,state):null;
-  // The replica has one palette. Repaint multi-palette outfits with the local pose renderer.
-  const away=!sceneBefore&&!world.nativePetPalettes?.parts&&remote?.wants(actor,ballz)===true;
+  const away=wanted&&!sceneBefore&&!world.nativePetPalettes?.parts&&!reframed;
   const frameSource=frame.bytes,privateFrame=away?reportsWorkerCopies&&privateWorkerSlice(frameSource):ordinarySlice(frameSource),frameCopy=frameSource.slice(0,FRAME_BYTES);
   const privatePoints=privateFrame&&(away?privateWorkerSlice(points):ordinarySlice(points)),pointCopy=points.slice(0,count*POINT_BYTES);
   const stateSource=heap.bytes(state),privateState=!away&&privatePoints&&ordinarySlice(stateSource),stateCopy=stateSource.slice(0,STATE_BYTES);
-  const snapshot={epoch,ballz,destination,count,surfaceBefore,ox:m.ox,oy:m.oy,replica:null,sceneBefore,scenePose:null,
+  const snapshot={epoch,ballz,reframed,destination,count,surfaceBefore,ox:m.ox,oy:m.oy,replica:null,sceneBefore,scenePose:null,
    frame:frameCopy,points:pointCopy,state:stateCopy,bounds:bnds,
    action:actor.execution?.field302c,ballzBefore:null,texturesBefore:null,draws:[],area,under:null,native:null};
   if(privateState)privateLocalSnapshots.add(snapshot);
@@ -337,7 +357,7 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
   return owned?poseWordView(buffer,0,buffer.byteLength,true):new DataView(buffer);
  }
  function continuous(a,b){
-  if(!a||!b||a.epoch!==b.epoch||a.ballz!==b.ballz||a.count!==b.count||a.action!==b.action||a.destination!==b.destination)return false;
+  if(!a||!b||a.epoch!==b.epoch||a.reframed!==b.reframed||a.ballz!==b.ballz||a.count!==b.count||a.action!==b.action||a.destination!==b.destination)return false;
   if(hasExposedSnapshots&&(missingPoints(a)||missingPoints(b)))return false;
   const ownA=privateLocalSnapshots.has(a)&&!exposed.has(a),ownB=privateLocalSnapshots.has(b)&&!exposed.has(b);
   const frameA=continuityView(a.state.buffer,ownA).getInt32(0xa0,true),frameB=continuityView(b.state.buffer,ownB).getInt32(0xa0,true);
@@ -367,8 +387,9 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
   // Each draw captures a fresh native pixel plane, even when the rectangle is unchanged.
   if(expectedNative!==undefined&&b?.native!==expectedNative)return skip('superseded');
   if(!b?.area)return skip('unobserved');if(!b.ballzBefore)return skip('remote');if(t<1&&!entryContinuous(entry,a,b))return skip('discontinuous');
+  if(b.reframed!==effectsFor(actor))return skip('appearance');
   const m=mapping(b.destination,b.surfaceBefore);if(!m)return skip('format');
-  const r=rect(b.bounds),pa=t<1?rect(a.bounds):r,area=clip(m,Math.min(r.left,pa.left),Math.min(r.top,pa.top),Math.max(r.right,pa.right),Math.max(r.bottom,pa.bottom));
+  const r=rect(b),pa=t<1?rect(a):r,area=clip(m,Math.min(r.left,pa.left),Math.min(r.top,pa.top),Math.max(r.right,pa.right),Math.max(r.bottom,pa.bottom));
   if(!area)return skip('offscreen');
   const target=presentation(),frame=interpolate(t<1?a:b,b,t<1?t:1,target,!exposed.has(entry)&&!exposed.has(b));
   const ballz=b.ballz,ballzBytes=heap.bytes(ballz),saveEpoch=epoch;
@@ -467,17 +488,18 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
  }
  function setCapturing(on){on=Boolean(on);if(on&&!capturing)epoch++;if(!on){spareBallz=undefined;spareSurface=undefined;sparePixels=undefined;spareTextures=undefined;}capturing=on;}
  // Pets drawn since the previous call, in first-observation order.
- function drawnActors(){const list=[...observed];observed.clear();return list;}
+ function discardDrawnActors(){observed.clear();effectPixels=0;}
+ function drawnActors(){const list=[...observed];discardDrawnActors();return list;}
  // Whether a destination surface draws into the given bitmap handle.
  const sameBitmap=(destination,handle)=>{try{return surface.bitmapForSurface(destination)===handle;}catch{return false;}};
  // rendering: whether a Ballz draw running now is one of render()'s in-between poses, not the game's own.
- return {observe,drawn,render,setCapturing,drawnActors,discardDrawnActors:()=>observed.clear(),sameBitmap,get capturing(){return capturing;},get rendering(){return rendering;},
+ return {observe,drawn,render,setCapturing,drawnActors,discardDrawnActors,sameBitmap,get capturing(){return capturing;},get rendering(){return rendering;},
   setRemote(value,{reportsCopies=false}={}){remote=value;reportsWorkerCopies=reportsCopies;},
   setScenePoses(on){scenePosesActive=Boolean(on);},
   get scenePoses(){return scenePosesActive;},
   // Headers need only geometry. Returning these numbers keeps the copies of
   // the coordinates private if the worker resumes with the next observation.
-  stepArea(actor){const e=poses.get(actor);return e?.previous?ballzPoseStepArea(e.previous.bounds,e.current.bounds):null;},
+  stepArea(actor){const e=poses.get(actor);return e?.previous?ballzPoseStepArea(drawnBounds(e.previous),drawnBounds(e.current)):null;},
   // Diagnostics can retain or mutate both snapshots of an actor's last step.
   snapshots:actor=>{
    const entry=poses.get(actor);

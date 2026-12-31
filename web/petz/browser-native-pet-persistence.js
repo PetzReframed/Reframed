@@ -1,12 +1,40 @@
 import {nativeStorageName} from '../shared/browser-storage-filename.js';
+import {readPetHexFile} from './pet-hex-file.js';
+import {browserHexPetKey} from './browser-hex-pets.js';
 import {browserReturnedPetEntry} from './browser-native-pet-storage.js';
 import {nativeUnixTime} from '../shared/browser-system-time.js';
 // Drives native 4d9d20 yielded writes across the durable browser boundary.
 // Files become visible to the native scanner only after the head transaction.
 // File times are the native signed32-bit time_t, wrapped after 2038 like time().
-export async function createBrowserNativePetPersistence({store,filesystem,now=Date.now,flushPortraitCoverage=null,migrateAppearance=null,petPaint=null}){
+export async function createBrowserNativePetPersistence({store,filesystem,now=Date.now,flushPortraitCoverage=null,migrateAppearance=null,importAppearance=null,petPaint=null}){
  const pathKey=path=>path.replaceAll('/','\\').toLowerCase();
- const heads=new Map();
+ const heads=new Map(),pending=new Map();
+ // Keep the native portrait and its coverage key byte-exact. Wait for the roster to repair
+ // colliding IDs before assigning any appearance, including when a disabled pet is enabled.
+ function mount(file){
+  if(importAppearance){
+   pending.delete(pathKey(file.path));
+   const {bytes,appearance}=readPetHexFile(file.bytes);
+   if(appearance){
+    const {id,ordinal,stat}=file;
+    pending.set(pathKey(file.path),{appearance,id,ordinal,stat});
+    file={...file,bytes};
+   }
+  }
+  filesystem.mountFile(file);
+ }
+ function applyAppearances(registry){
+  if(!pending.size)return;
+  const rows=registry.descriptorRows(),count=registry.descriptors.field4;
+  for(let i=0;i<count&&pending.size;i++){
+   const {field2:name,field320:guid}=rows[i];
+   const path=adopted+String.fromCharCode(...name.subarray(0,name.indexOf(0))).toLowerCase()+'.pet';
+   const source=pending.get(path);
+   if(!source||registry.infoRows()[i].fieldc.flag5bbb2)continue;
+   importAppearance(browserHexPetKey(guid.subarray(0,16)),source.appearance,source);
+   pending.delete(path);
+  }
+ }
  // The filesystem owns its mounted bytes. A later save needs only the ID and original creation time.
  function remember(key,file){heads.set(key,{id:file.id,ctime:file.stat.ctime});}
  const filesToMount=()=>store.mountFiles?store.mountFiles():store.loadFiles();
@@ -14,7 +42,7 @@ export async function createBrowserNativePetPersistence({store,filesystem,now=Da
  migrateAppearance?.(files);
  // A returned or runaway copy can share an adopted pet's identity.
  if(petPaint?.size)for(const file of files)if((file.directory??'Adopted Petz')==='Adopted Petz')petPaint.mount(file.bytes);
- for(const file of files){const directory=file.path.slice(0,file.path.lastIndexOf('\\'));if(typeof filesystem.directoryExists==='function'&&!filesystem.directoryExists(directory)&&!filesystem.createDirectory(directory))throw Error('Native pet restore requires its saved directory.');filesystem.mountFile(file);remember(pathKey(file.path),file);}
+ for(const file of files){const directory=file.path.slice(0,file.path.lastIndexOf('\\'));if(typeof filesystem.directoryExists==='function'&&!filesystem.directoryExists(directory)&&!filesystem.createDirectory(directory))throw Error('Native pet restore requires its saved directory.');mount(file);remember(pathKey(file.path),file);}
  const ansi=value=>{if(typeof value==='string')return value.split('\0')[0];if(!(value instanceof Uint8Array)||value.indexOf(0)<0)throw Error('Native file operation requires terminated ANSI paths.');return String.fromCharCode(...value.subarray(0,value.indexOf(0)));};
  function* moveNativePetFileTask(source,target){return yield {kind:'file-move',source:filesystem.normalizePath(ansi(source)),target:filesystem.normalizePath(ansi(target))};}
  function* deleteNativePetFileTask(path){return yield {kind:'file-delete',path:filesystem.normalizePath(ansi(path))};}
@@ -26,7 +54,7 @@ export async function createBrowserNativePetPersistence({store,filesystem,now=Da
  // the native fopen collision loop can advance; never replace the source/CAS.
  async function reconcileMoveCollision(source,target){
   const directory=pathKey(target.slice(0,target.lastIndexOf('\\'))),sourceKey=pathKey(source);
-  for(const file of await filesToMount()){const key=pathKey(file.path);if(key===sourceKey||pathKey(file.path.slice(0,file.path.lastIndexOf('\\')))!==directory)continue;filesystem.mountFile(file);remember(key,file);}
+  for(const file of await filesToMount()){const key=pathKey(file.path);if(key===sourceKey||pathKey(file.path.slice(0,file.path.lastIndexOf('\\')))!==directory)continue;mount(file);remember(key,file);}
  }
  // Import From's CopyFileA and Petz II output (native-import-any-petz.js) place a
  // Petz 3 (0xacb0002) or Petz II (0x4d3) file in Adopted Petz for the rescan
@@ -76,6 +104,8 @@ export async function createBrowserNativePetPersistence({store,filesystem,now=Da
     const source=filesystem.normalizePath(intent.source),target=filesystem.normalizePath(intent.target),error=filesystem.fileMoveError(source,target);if(error){filesystem.setLastError(error);step=iterator.next(0);continue;}
     const prior=heads.get(pathKey(source));let committed;
     try{committed=await store.move({source,target,expectedId:prior?.id??null});}catch(error){if(error?.win32Error===183)try{await reconcileMoveCollision(source,target);}catch(reloadError){error=reloadError;}step=iterator.next(fileFailure(error));continue;}
+    const queued=pending.get(pathKey(source));
+    if(queued){pending.delete(pathKey(source));pending.set(pathKey(target),queued);}
     heads.delete(pathKey(source));remember(pathKey(target),committed);if(!filesystem.moveFile(source,target,committed.stat))throw Error('Committed native move lost its exclusive filesystem ownership.');
     if(petPaint?.size&&adoptedName(target)!==null)petPaint.mount(filesystem.fileBytes(target));
     step=iterator.next(1);
@@ -84,7 +114,7 @@ export async function createBrowserNativePetPersistence({store,filesystem,now=Da
     const path=filesystem.normalizePath(intent.path);if(!filesystem.fileExists(path)){filesystem.setLastError(2);step=iterator.next(0);continue;}
     const prior=heads.get(pathKey(path));let removed;
     try{removed=await store.remove({path,expectedId:prior?.id??null});}catch(error){step=iterator.next(fileFailure(error));continue;}
-    if(!removed){filesystem.setLastError(2);step=iterator.next(0);continue;}heads.delete(pathKey(path));if(!filesystem.removeFile(path))throw Error('Committed native deletion lost its exclusive filesystem ownership.');step=iterator.next(1);
+    if(!removed){filesystem.setLastError(2);step=iterator.next(0);continue;}pending.delete(pathKey(path));heads.delete(pathKey(path));if(!filesystem.removeFile(path))throw Error('Committed native deletion lost its exclusive filesystem ownership.');step=iterator.next(1);
    }else if(intent.kind==='editor-playscene-delete'){
     if(typeof resolveEditorPlaysceneDelete!=='function')throw Error('Editor deletion requires its durable storage owner.');
     step=iterator.next(await resolveEditorPlaysceneDelete(intent));
@@ -127,7 +157,7 @@ export async function createBrowserNativePetPersistence({store,filesystem,now=Da
   const file=await store.commit({name,bytes,expectedId:null,stat:{ctime:seconds,mtime:seconds}});
   remember(pathKey(nativeStorageName(file.path)),file);
   petPaint?.mount(bytes);
-  filesystem.mountFile({path:file.path,stat:file.stat,bytes});
+  mount({...file,bytes});
  }
  // Keep the restored copy separate from the roster, including when an
  // adopted pet has the same filename. A different tab may have filled the slot.
@@ -138,8 +168,8 @@ export async function createBrowserNativePetPersistence({store,filesystem,now=Da
   if(!filesystem.directoryExists(folder)&&!filesystem.createDirectory(folder))throw Error('Native pet restore requires its saved directory.');
   if((await store.restoreFiles([file])).imported!==1)return false;
   remember(pathKey(file.path),file);
-  filesystem.mountFile(file);
+  mount(file);
   return true;
  }
- return{save,importPet,restoreReturned,hostServices:{getBrowserAdoptedPetTime,nativePetRenameAtomic:typeof store.rename==='function',moveNativePetFileTask,deleteNativePetFileTask,copyNativePetFileTask,writeNativePetFileTask}};
+ return{save,importPet,applyAppearances,restoreReturned,hostServices:{getBrowserAdoptedPetTime,nativePetRenameAtomic:typeof store.rename==='function',moveNativePetFileTask,deleteNativePetFileTask,copyNativePetFileTask,writeNativePetFileTask}};
 }

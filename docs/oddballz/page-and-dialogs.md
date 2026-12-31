@@ -445,6 +445,10 @@ its profile row).
 - **The Playpen Background slider** shows a background in the playpen as soon as its picture has loaded and saves row
   `toy/46` (`background-options.js`). Opening the window only shows the current one; a picture still loading when the
   window closes is not shown.
+- **Creature Opacity (Reframed)** changes every creature in the playpen from invisible at 0% to solid at 100%.
+  The [renderer](../../web/oddballz/world.js) blends each creature with the scene and uses the nearest available
+  color in the displayed palette. Held toys, hit regions and egg profiles keep their normal behavior.
+  The change appears on the next game frame. Resume play to see it when paused. Reset selects 100%.
 - **Game Speed** pauses play or adjusts the time between updates from half speed to triple speed. [Game Speed](playpen-and-creature-drawing.md#game-speed)
 - **Draw name tags on Oddballz**, **Backup reminders** and **Show FPS / TPS overlay**, the port's three options on or
   off, are boxes of this window, each in a group of its own with the words of Petz 5's General Options groups for

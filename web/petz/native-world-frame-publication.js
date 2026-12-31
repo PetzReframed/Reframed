@@ -1,3 +1,4 @@
+import {reframedDrawBounds} from './native-reframed-ballz.js';
 import {WIDE_ROOM_WING,WIDE_ROOM_WIDTH} from './wide-room-geometry.js';
 import {wideDoorBounds} from './native-wide-kitchen-door.js';
 import {isWideBeachWave,wideBeachWaveBounds} from './native-wide-beach-wave.js';
@@ -380,14 +381,21 @@ export function createNativeWorldFramePublication(world) {
           }
           if (span) {
             if (span.data.getInt32(0x138, true) !== 0 || span.bytes[0x13c] !== 0) {
+              const effects = world.nativeHexForPet?.(actor)?.reframed;
               const sd = span.data;
-              const c0 = sd.getInt32(0x140, true), c4 = sd.getInt32(0x144, true), c8 = sd.getInt32(0x148, true), cc = sd.getInt32(0x14c, true);
+              let c0 = sd.getInt32(0x140, true), c4 = sd.getInt32(0x144, true), c8 = sd.getInt32(0x148, true), cc = sd.getInt32(0x14c, true);
+              let expanded = null;
+              if (effects) {
+                reuseRect.field0 = c0; reuseRect.field4 = c4; reuseRect.field8 = c8; reuseRect.fieldc = cc;
+                expanded = reframedDrawBounds(reuseRect, effects);
+                c0 = expanded.field0; c4 = expanded.field4; c8 = expanded.field8; cc = expanded.fieldc;
+              }
               if (!fastAddActorRegion(span, 0x160, c0, c4, c8, cc)) {
                 if (nativeAdd && world.addNativeFramePublicationRegion === undefined) {
                   reuseRect.field0 = c0; reuseRect.field4 = c4; reuseRect.field8 = c8; reuseRect.fieldc = cc;
                   regions.add(region(span.bytes, 0x160), reuseRect);
                 } else {
-                  add(region(span.bytes, 0x160), rectangle(span.bytes, 0x140));
+                  add(region(span.bytes, 0x160), expanded && expanded !== reuseRect ? expanded : rectangle(span.bytes, 0x140));
                 }
                 loadVector();
               }
@@ -402,7 +410,9 @@ export function createNativeWorldFramePublication(world) {
         }
         actor = readVectorEntry(i); s = getActorRecord(actor);
         if (s.field138 !== 0 || s.flag13c !== 0) {
-          add(region(actor, 0x160), rectangle(actor, 0x140));
+          const bounds = rectangle(actor, 0x140);
+          const effects = world.nativeHexForPet?.(actor)?.reframed;
+          add(region(actor, 0x160), effects ? reframedDrawBounds(bounds, effects) : bounds);
           loadVector();
         }
       }

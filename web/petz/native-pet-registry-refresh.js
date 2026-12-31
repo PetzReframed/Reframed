@@ -32,6 +32,7 @@ export function createNativePetRegistryRefresh(world){
  // durable save. Native descriptor stores occur only after deletion returns.
  function* runTask(mark){
   if(global('global66aa04')<=0)return;
+  world.applyPetAppearances?.();
   const heap=nativeRuntimeMemoryFor(global('global66aa00'));if(!heap)fail('shared descriptor vector');
   const bytes=call('getNativePetRegistryRefreshStackBytes',0x18);if(!(bytes instanceof Uint8Array)||bytes.length!==0x18)fail('actual24-byte automatic storage');
   const raw=heap.registerStackStorage(bytes),views=createNativeHeapRecordViews(heap,raw);for(const n of[0,4,8,12])views.pointers.add(4+n);const reference=views.record(4,16),links=createNativeReferenceLink(world);let live=false;

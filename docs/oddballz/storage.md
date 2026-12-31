@@ -415,6 +415,7 @@ countdown stamp, which is this browser's own).
 | Mute when the game is in the background | Sound Options | preference `petz-port.background-mute` | at the change | `createBrowserBackgroundMute`, in `mountOddballzPlaypen` |
 | Mute intro | Sound Options | preference `sound-intro-mute` (on unless `false`) | at the change | `createOddballzIntroMute` |
 | Mute Oddballz in their eggs | Sound Options | preference `sound-no-creature-mute` | at the change | `createOddballzNoCreatureMute` |
+| Creature Opacity | Options → General Options → Creature Opacity | preference `creature-opacity` | at the change (Cancel restores the opening value) | `oddballzCreatureOpacity` |
 | Game Speed | Options → General Options → Game Speed | preference `game-speed` | at the choice | `createOddballzGameSpeed` (`oddballzGameSpeedOf`) |
 | The menu bar shown or hidden | the Shelf's gear ([The Shelf's gear](page-and-dialogs.md#the-shelfs-gear)) | preference `petz-port.menu-bar-visible` (shown unless `false`) | at the press | `createBrowserMenuBarSwitch`, in `bindOddballzMenubar` when the page is mounted |
 | Draw name tags on Oddballz | Options → General Options | preference `name-tags` | at the change (Cancel writes the opening value back) | `createOddballzNameTagsSetting` (`oddballzNameTagsOf`) |

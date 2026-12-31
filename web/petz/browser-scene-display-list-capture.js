@@ -737,6 +737,7 @@ export function finalizeBallzScenePose(world,heap,actor,ballz,previous,current,b
   const paletteEntry=extractPaletteVersioned(paletteSrc);
   const colorMapEntry=extractColorMapVersioned(colorMapSrc);
   const hex=world.nativeHexForPet?.(actor)??world.nativeHexOptions;
+  if(hex?.reframed)return null;
   const transparent253=Boolean(hex?.enableTransparency);
   const destView=new DataView(current.surfaceBefore.buffer,current.surfaceBefore.byteOffset,current.surfaceBefore.byteLength);
   const surfWidth=destView.getInt32(0x14,true),surfHeight=destView.getInt32(0x18,true),surfStride=destView.getInt32(0x1c,true);
