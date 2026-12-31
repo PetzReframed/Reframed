@@ -236,6 +236,7 @@ function createBabyzVoiceToast(doc, {storage = null, view = doc?.defaultView ?? 
 
 export function bindBabyzMenuBarShortcut(doc, {
   bar = doc?.getElementById?.("house-toolbar"),
+  house = doc?.getElementById?.("babyz-house"),
   storage = null,
   keybinds,
   closeMenus = () => {},
@@ -245,6 +246,11 @@ export function bindBabyzMenuBarShortcut(doc, {
   const menuSwitch = createBrowserMenuBarSwitch(bar, {
     storage: prefStorage,
     close: closeMenus,
+    shown(visible) {
+      if (!house) return;
+      if (visible) house.removeAttribute?.("data-toolbar-hidden");
+      else house.setAttribute?.("data-toolbar-hidden", "true");
+    },
   });
   menuSwitch.show(menuSwitch.kept);
 
@@ -260,6 +266,8 @@ export function bindBabyzMenuBarShortcut(doc, {
     }
     if (doc.querySelector?.("dialog[open], [aria-modal='true'], :popover-open, [data-menu-open='true']")) return;
     event.preventDefault();
+    const actuallyVisible = !(house?.hasAttribute?.("data-toolbar-hidden") || bar.hidden || bar.style?.display === "none");
+    if (menuSwitch.visible !== actuallyVisible) menuSwitch.show(actuallyVisible);
     menuSwitch.toggle(true);
   });
 

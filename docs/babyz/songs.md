@@ -189,12 +189,13 @@ What the page leaves out:
 - What the flag at shell byte `0x2b` that the music goal tests means.
 - How the timing of the standing dance compares with the running original.
 - How the game decides that it has been bought.
-- Whether the Family Room's mask prop, `Record_Closet_Mask.flm`, draws above the cabinet's records, and which sound, if any, a record makes when it goes on the player.
+- Which sound, if any, a record makes when it goes on the player.
 - Which routine, if any, plays `Record.toy`'s own sound list and its `RECORD_DROP` recording.
 - How close a rendered song sounds to the original's DirectMusic playback.
 
 ## Bugs
 
+- [Record cabinet discs drew over the right frame and scroll arrows](bugs/port/record-cabinet-mask-layer.md)
 - [The record cabinet did not show the song in the banner](bugs/port/record-label.md)
 - [The Record Player and instruments drifted off the house clock](bugs/port/music-clock.md)
 - [Babies could react to a song that never started](bugs/port/silent-record-start.md)

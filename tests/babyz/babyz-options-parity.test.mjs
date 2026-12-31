@@ -275,28 +275,52 @@ test("Keybind Options remaps camera, menu bar and toy car controls and rejects d
   assert.equal(keybinds.carDirectionForEvent({code: "KeyW"}), "ArrowUp");
   assert.equal(keybinds.carDirectionForEvent({code: "KeyA"}), "ArrowLeft");
 
-  // Menu bar visibility shortcut toggles #house-toolbar and persists under babyz:petz-port.menu-bar-visible.
+  // Menu bar visibility shortcut toggles #house-toolbar and syncs #babyz-house[data-toolbar-hidden].
   const bar = {hidden: false, style: {display: "flex"}};
+  const houseAttrs = new Map();
+  const house = {
+    hasAttribute: name => houseAttrs.has(name),
+    setAttribute: (name, value) => houseAttrs.set(name, String(value)),
+    removeAttribute: name => houseAttrs.delete(name),
+  };
   let closedMenus = 0;
   const menuSwitch = bindBabyzMenuBarShortcut(doc, {
     bar,
+    house,
     storage,
     keybinds,
     closeMenus: () => { closedMenus++; },
   });
   assert.equal(menuSwitch.visible, true);
+  assert.equal(house.hasAttribute("data-toolbar-hidden"), false);
 
-  const keyEvent = new Event("keydown", {cancelable: true});
-  Object.defineProperties(keyEvent, {
-    code: {value: "KeyH"},
-    target: {value: {closest: () => null}},
-  });
-  doc.dispatchEvent(keyEvent);
+  const pressMenuKey = () => {
+    const keyEvent = new Event("keydown", {cancelable: true});
+    Object.defineProperties(keyEvent, {
+      code: {value: "KeyH"},
+      target: {value: {closest: () => null}},
+    });
+    doc.dispatchEvent(keyEvent);
+    return keyEvent;
+  };
+  const keyEvent = pressMenuKey();
   assert.equal(keyEvent.defaultPrevented, true);
   assert.equal(menuSwitch.visible, false);
   assert.equal(bar.hidden, true);
+  assert.equal(house.hasAttribute("data-toolbar-hidden"), true);
   assert.equal(closedMenus, 1);
   assert.equal(storage.getItem("babyz:petz-port.menu-bar-visible"), "false");
+
+  // If the Carrying Case hides #house-toolbar after it was shown, a single shortcut press restores it.
+  menuSwitch.show(true);
+  house.setAttribute("data-toolbar-hidden", "true");
+  bar.hidden = true;
+  bar.style.display = "none";
+  pressMenuKey();
+  assert.equal(menuSwitch.visible, true);
+  assert.equal(bar.hidden, false);
+  assert.equal(bar.style.display, "flex");
+  assert.equal(house.hasAttribute("data-toolbar-hidden"), false);
 });
 
 test("Scene menu adapts room-specific switches across rooms and syncs Turn Off Bubbles", () => {

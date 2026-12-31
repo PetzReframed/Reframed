@@ -63,6 +63,23 @@ if (window === window.top && ['/petz/', '/oddballz/', '/babyz/'].includes(locati
           },
           'Packaged Babyz house did not finish loading',
         );
+        if (document.documentElement?.dataset?.reframedDesktop !== 'true') {
+          throw Error('Missing Babyz desktop document marker');
+        }
+        const houseBounds = document.getElementById('babyz-house')?.getBoundingClientRect();
+        const barHeight = document.getElementById('house-toolbar')?.getBoundingClientRect().height ?? 22;
+        const expectedWidth = Math.min(innerWidth, Math.max(0, innerHeight - barHeight) * 1024 / 768);
+        const expectedHeight = barHeight + expectedWidth * 768 / 1024;
+        if (!houseBounds || Math.abs(houseBounds.width - expectedWidth) > 1.5
+            || Math.abs(houseBounds.height - expectedHeight) > 1.5
+            || Math.abs(houseBounds.left - (innerWidth - houseBounds.width) / 2) > 1.5
+            || Math.abs(houseBounds.top - (innerHeight - houseBounds.height) / 2) > 1.5) {
+          throw Error('Babyz frame does not fit the packaged desktop window: ' + JSON.stringify({
+            viewport: [innerWidth, innerHeight],
+            expected: [expectedWidth, expectedHeight],
+            actual: houseBounds && [houseBounds.left, houseBounds.top, houseBounds.width, houseBounds.height],
+          }));
+        }
         (await waitFor(
           () => document.querySelector('#house-toolbar button[popovertarget="house-settings"]'),
           'Babyz Options menu button unavailable',
