@@ -35,6 +35,7 @@ from tools.babyz.assets.tree import BUILD, FORMAT as TREE_FORMAT, TREE
 from tools.babyz.baby_book import BOOK_BITMAPS
 from tools.babyz.program import CERTIFICATE, HOUSE_HANDS, PLEDGE
 from tools.petz.assets.build import write
+from tools.petz.assets.kinds import filmstrips as filmstrip_kind, palettes as palette_kind, scripts as script_kind
 from tools.petz.assets.kinds.sounds import restore as restore_sound
 from tools.petz.assets.pictures import expand, palettes
 from tools.petz.assets.sounds_flac import expand as expand_sound, packs as packs_pcm
@@ -271,6 +272,17 @@ def bundle(tree: Path = TREE, out: Path = BUNDLE_ROOT, *, packets: bool = True, 
         if "tail" in entry:
             raise BundleError(f"{folder}/{entry['file']} has unexpected non-zero tail padding")
         data = _read_module_file(tree, folder, entry["file"], shared)
+        if entry["file"].lower().endswith(".json"):
+            etype = entry.get("type")
+            try:
+                if etype == "FLH":
+                    data = filmstrip_kind.encode_flh(json.loads(data))
+                elif etype == "SCP":
+                    data = script_kind.encode_scp(json.loads(data))
+                elif etype == "ACT":
+                    data = palette_kind.encode_act(json.loads(data))
+            except (ValueError, KeyError, TypeError) as exc:
+                raise BundleError(f"{folder}/{entry['file']} failed to encode {etype} JSON: {exc}") from exc
         if len(data) != entry["size"] or _digest(data) != entry["sha256"]:
             raise BundleError(f"{folder}/{entry['file']} differs from its recorded bytes")
         put(key, data, packet_name,

@@ -301,14 +301,13 @@ test(`consecutive stock Dog frames used by Pig carry native live draw order acro
  if(start===3397){
   // Native Dog locomotion slot +8b4(9) maps to action 17. Pig supplies no
   // override. The first DOG action-17 script includes sequence2(3397,3405).
-  for(const [path,species] of [['breeds/pigz/Pig/scripts/PG.scp',false],['species/dogz/scripts/DOG.scp',true]]){
+  for(const [path,species] of [['breeds/pigz/Pig/scripts/PG.json',false],['species/dogz/scripts/DOG.json',true]]){
    const file=asset(path);if(!existsSync(file)){t.skip('requires original Pig and Dog scripts');return;}
-   const script=readFileSync(file),count=script.readUInt32LE(78);
-   let row=82;while(row<82+32*count&&script.readUInt32LE(row)!==17)row+=32;
-   assert.equal(row<82+32*count,species);
+   const doc=JSON.parse(readFileSync(file,'utf8')),act=doc.actions.find(row=>row.id===17);
+   assert.equal(Boolean(act),species);
    if(species){
-    const body=86+32*count+4*script.readUInt32LE(row+28);
-    assert.deepEqual([16,17,18].map(i=>script.readUInt32LE(body+4*i)),[0x40000033,start,start+8]);
+    const variant=doc.scripts[act.firstScript].tokens;
+    assert.deepEqual([15,16,17].map(i=>variant[i]),['op:51',start,start+8]);
    }
   }
  }

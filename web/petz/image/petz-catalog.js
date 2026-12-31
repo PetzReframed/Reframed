@@ -3,6 +3,7 @@
 // application bundle handle from render.js for breeds, palettes, and toy packets.
 
 import { identityStrings } from "../custom-breed-file.js";
+import { isReframedItemBytes, prepareReframedItemResources } from "../reframed-item-format.js";
 import { createNativeBunnyLooks, nativeBunnyLooksPacket } from "../native-bunny-looks.js";
 import { createNativeBitmapPaletteTables } from "../native-texture-codec.js";
 import { nativeDefinitionColor } from "../color-state.js";
@@ -425,6 +426,24 @@ function readNe16Container(bytes) {
 }
 
 function readToyContainer(bytes) {
+  if (isReframedItemBytes(bytes)) {
+    try {
+      const prepared = prepareReframedItemResources(bytes);
+      if (prepared?.resources?.length) {
+        return {
+          kind: "pe32",
+          resources: prepared.resources.map(row => ({
+            type: String(row.type),
+            name: String(row.name),
+            language: "1033",
+            bytes: row.encoded,
+          })),
+        };
+      }
+    } catch {
+      return null;
+    }
+  }
   return readPe32Container(bytes) ?? readNe16Container(bytes);
 }
 
@@ -510,7 +529,7 @@ export function isPetzToyBytes(bytes, fileName = "") {
   if (isPetSaveBytes(bytes)) return false;
 
   const cleanName = typeof fileName === "string" ? fileName.trim() : "";
-  if (/\.toy$/i.test(cleanName)) return true;
+  if (/\.toy(?:\.json|\.zip)?$/i.test(cleanName)) return true;
   if (NON_TOY_EXTENSION.test(cleanName)) return false;
 
   const parsed = readToyContainer(bytes);

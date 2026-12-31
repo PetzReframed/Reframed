@@ -1,0 +1,9 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [316, 155, 0],
+  "frames": [
+    {"name": "NewLabel", "bounds": [495, 375, 529, 393], "origin": [0, 0, 1024, 768], "flags": 6, "offset": 0},
+    {"name": "EntireArea", "bounds": [261, 131, 577, 286], "origin": [0, 0, 1024, 768], "flags": 7, "offset": 648}
+  ]
+}

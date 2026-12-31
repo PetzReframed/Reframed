@@ -1,0 +1,25 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [71, 74, 0],
+  "frames": [
+    {"name": "DroppedA", "bounds": [290, 297, 350, 359], "origin": [0, 0, 600, 600], "flags": 2, "offset": 0},
+    {"name": "", "bounds": [289, 296, 348, 361], "origin": [0, 0, 600, 600], "flags": 0, "offset": 3720},
+    {"name": "", "bounds": [280, 296, 345, 370], "origin": [0, 0, 600, 600], "flags": 0, "offset": 7620},
+    {"name": "", "bounds": [278, 300, 339, 364], "origin": [0, 0, 600, 600], "flags": 0, "offset": 12652},
+    {"name": "", "bounds": [285, 309, 339, 356], "origin": [0, 0, 600, 600], "flags": 0, "offset": 16748},
+    {"name": "", "bounds": [290, 318, 344, 361], "origin": [0, 0, 600, 600], "flags": 0, "offset": 19380},
+    {"name": "", "bounds": [284, 333, 349, 369], "origin": [0, 0, 600, 600], "flags": 0, "offset": 21788},
+    {"name": "", "bounds": [280, 337, 351, 368], "origin": [0, 0, 600, 600], "flags": 0, "offset": 24236},
+    {"name": "", "bounds": [283, 337, 352, 374], "origin": [0, 0, 600, 600], "flags": 0, "offset": 26468},
+    {"name": "", "bounds": [283, 336, 353, 373], "origin": [0, 0, 600, 600], "flags": 0, "offset": 29132},
+    {"name": "", "bounds": [283, 336, 353, 373], "origin": [0, 0, 600, 600], "flags": 4, "offset": 31796},
+    {"name": "GrabbedA", "bounds": [282, 296, 341, 357], "origin": [0, 0, 600, 600], "flags": 2, "offset": 34460},
+    {"name": "", "bounds": [281, 296, 342, 358], "origin": [0, 0, 600, 600], "flags": 0, "offset": 38120},
+    {"name": "", "bounds": [283, 296, 345, 359], "origin": [0, 0, 600, 600], "flags": 0, "offset": 42088},
+    {"name": "", "bounds": [285, 296, 347, 359], "origin": [0, 0, 600, 600], "flags": 0, "offset": 46120},
+    {"name": "", "bounds": [287, 296, 349, 360], "origin": [0, 0, 600, 600], "flags": 0, "offset": 50152},
+    {"name": "", "bounds": [290, 297, 350, 359], "origin": [0, 0, 600, 600], "flags": 4, "offset": 54248},
+    {"name": "RestingA", "bounds": [283, 336, 353, 373], "origin": [0, 0, 600, 600], "flags": 7, "offset": 57968}
+  ]
+}

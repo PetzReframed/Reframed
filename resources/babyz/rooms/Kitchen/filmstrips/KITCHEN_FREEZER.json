@@ -1,0 +1,8 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [292, 86, 0],
+  "frames": [
+    {"name": "Freezer_State1", "bounds": [1, 0, 293, 86], "origin": [0, 0, 1024, 768], "flags": 7, "offset": 0}
+  ]
+}

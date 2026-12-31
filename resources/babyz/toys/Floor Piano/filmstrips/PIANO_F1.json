@@ -1,0 +1,31 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [163, 47, 0],
+  "frames": [
+    {"name": "GrabbedA", "bounds": [49, 81, 212, 125], "origin": [0, 0, 600, 600], "flags": 2, "offset": 0},
+    {"name": "", "bounds": [49, 84, 212, 121], "origin": [0, 0, 600, 600], "flags": 0, "offset": 7216},
+    {"name": "", "bounds": [49, 83, 212, 123], "origin": [0, 0, 600, 600], "flags": 0, "offset": 13284},
+    {"name": "", "bounds": [49, 80, 212, 126], "origin": [0, 0, 600, 600], "flags": 0, "offset": 19844},
+    {"name": "", "bounds": [49, 80, 212, 127], "origin": [0, 0, 600, 600], "flags": 0, "offset": 27388},
+    {"name": "", "bounds": [49, 81, 212, 126], "origin": [0, 0, 600, 600], "flags": 0, "offset": 35096},
+    {"name": "", "bounds": [49, 81, 212, 125], "origin": [0, 0, 600, 600], "flags": 4, "offset": 42476},
+    {"name": "DroppedA", "bounds": [49, 81, 212, 125], "origin": [0, 0, 600, 600], "flags": 2, "offset": 49692},
+    {"name": "", "bounds": [50, 83, 212, 122], "origin": [0, 0, 600, 600], "flags": 0, "offset": 56908},
+    {"name": "", "bounds": [49, 85, 212, 121], "origin": [0, 0, 600, 600], "flags": 0, "offset": 63304},
+    {"name": "", "bounds": [49, 85, 212, 122], "origin": [0, 0, 600, 600], "flags": 0, "offset": 69208},
+    {"name": "", "bounds": [49, 85, 212, 124], "origin": [0, 0, 600, 600], "flags": 0, "offset": 75276},
+    {"name": "", "bounds": [49, 85, 212, 125], "origin": [0, 0, 600, 600], "flags": 0, "offset": 81672},
+    {"name": "", "bounds": [49, 84, 212, 126], "origin": [0, 0, 600, 600], "flags": 0, "offset": 88232},
+    {"name": "", "bounds": [49, 83, 212, 126], "origin": [0, 0, 600, 600], "flags": 0, "offset": 95120},
+    {"name": "", "bounds": [49, 81, 212, 125], "origin": [0, 0, 600, 600], "flags": 4, "offset": 102172},
+    {"name": "RestingA", "bounds": [49, 81, 212, 125], "origin": [0, 0, 600, 600], "flags": 6, "offset": 109388},
+    {"name": "Key1", "bounds": [49, 81, 212, 125], "origin": [0, 0, 600, 600], "flags": 6, "offset": 116604},
+    {"name": "Key2", "bounds": [49, 81, 212, 125], "origin": [0, 0, 600, 600], "flags": 6, "offset": 123820},
+    {"name": "Key3", "bounds": [49, 81, 212, 125], "origin": [0, 0, 600, 600], "flags": 6, "offset": 131036},
+    {"name": "Key4", "bounds": [49, 81, 212, 125], "origin": [0, 0, 600, 600], "flags": 6, "offset": 138252},
+    {"name": "Key5", "bounds": [49, 81, 212, 125], "origin": [0, 0, 600, 600], "flags": 6, "offset": 145468},
+    {"name": "Key6", "bounds": [49, 81, 212, 125], "origin": [0, 0, 600, 600], "flags": 6, "offset": 152684},
+    {"name": "Key7", "bounds": [49, 81, 212, 125], "origin": [0, 0, 600, 600], "flags": 7, "offset": 159900}
+  ]
+}

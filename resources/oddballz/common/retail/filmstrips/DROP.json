@@ -1,0 +1,9 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [16, 42, 0],
+  "frames": [
+    {"name": "GrabbedA", "bounds": [48, 71, 64, 113], "origin": [0, 0, 112, 180], "flags": 6, "offset": 0},
+    {"name": "DroppedA", "bounds": [48, 71, 64, 113], "origin": [0, 0, 112, 180], "flags": 7, "offset": 0}
+  ]
+}

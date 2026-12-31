@@ -35,6 +35,7 @@ import {
   opaqueBounds,
 } from "./render.js";
 import { readItemModule, identityStrings } from "../custom-breed-file.js";
+import { inspectReframedItem, isReframedItemBytes } from "../reframed-item-format.js";
 import { parseLoadInfo1003 } from "./clothes.js";
 import {
   applyBabyzBodyPaintToForm,
@@ -1846,6 +1847,27 @@ export function createBabyzAdapter({
     const MAX_CLOTH_BYTES = 8 * 1024 * 1024;
     if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > MAX_CLOTH_BYTES) {
       throw RangeError("Choose a .clo file no larger than 8 MB.");
+    }
+    if (isReframedItemBytes(bytes)) {
+      const { info, rows: resRows } = inspectReframedItem(filename, bytes, false);
+      if (info.kind !== "clothes") throw Error("Choose a clothing file.");
+      const clzEntries = [...resRows.values()].filter(r => r.type === "CLZ");
+      if (!clzEntries.length) throw Error("This clothing file has no CLZ definition.");
+      const preferred = info.key?.toUpperCase();
+      const clzRow = (preferred && clzEntries.find(r => r.name.toUpperCase() === preferred)) || clzEntries[0];
+      const clzText = new TextDecoder("windows-1252").decode(clzRow.bytes);
+      const name = info.name.slice(0, -4);
+      const parsed = parseClzGarment(clzText, name, parseInlineClzNumbers);
+      const bitmaps = new Map();
+      for (const r of resRows.values()) {
+        if (r.type === "BMP" && !bitmaps.has(r.name.toUpperCase())) bitmaps.set(r.name.toUpperCase(), r.bytes.slice());
+      }
+      const id = `custom-babyz:${nextCustomBabyzClothId++}`;
+      const slotName = ALL_CLOTHING_KINDS[parsed.kind - 1] ?? "Other";
+      const category = babyzClothCategoryForKind(parsed.kind);
+      const record = { id, slug: id, name, garmentKey: `${id}:${name}`, category, kind: parsed.kind, slotName, parsed, bitmaps, sharedBitmapsLoaded: false, hostOnly: false, custom: true };
+      customClothesById.set(id, record);
+      return { id, slug: id, name, category, kind: parsed.kind, slotName, slots: [parsed.kind], hostOnly: false, custom: true };
     }
     const mod = readItemModule(bytes);
     const stem = String(filename).replace(/\.clo$/i, "").trim() || "Custom item";

@@ -1,0 +1,8 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [248, 161, 0],
+  "frames": [
+    {"name": "M_Cab_State1", "bounds": [431, 214, 679, 375], "origin": [0, 0, 1024, 768], "flags": 7, "offset": 0}
+  ]
+}

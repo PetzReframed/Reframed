@@ -62,12 +62,12 @@ Use `python -m server.petz.additional_assets --plan <plan.json>` to import legac
 | `state names/<id>.json` | STBL tables listing the states of each state machine in order |
 | `text/<NAME>.txt`, `.log`, `.out` | Original text bytes for TXT tables, sound lists, other texts, assertion logs and the text palette |
 | `lnz/<NAME>.lnz`, `.clz` | Original ballz and linez definition text for pets and hosts (LNZ) or garments (CLZ) |
-| `scripts/<NAME>.scp` | Original compiled behaviour script libraries. See the [SCP decoder](../../server/petz/scp.py). |
+| `scripts/<NAME>.json` | Structured behaviour script libraries (`reframed-scp-v1`), reconstructed byte for byte by the build. See the [Petz/Babyz SCP decoder](../../server/petz/scp.py) and [Oddballz SCP decoder](../../server/oddballz/scp.py). |
 | `animations/<NAME>.bhd`, `.bdt` | Original ballz animation headers (BHD) and frame data (BDT) |
 | `surface maps/<NAME>.json` | SRF cell size, surface material grid (one row per line and one hex digit per cell), and per-column horizon and lowest arrays |
 | `bitmaps/<NAME>.jxl`, `bitmaps/<id>[ <dialog caption>].jxl` | JPEG XL sources for Windows bitmaps. A BMP resource includes the 14-byte file header. An RT_BITMAP resource starts immediately after it. |
 | `icons/<id>[ <dialog caption>].ico` | RT_GROUP_ICON groups containing their original RT_ICON images |
 | `cursors/<id>.cur` | RT_GROUP_CURSOR groups retaining the hotspot and bitmap of each RT_CURSOR image |
-| `palettes/<NAME>.act` | Original Adobe colour tables |
+| `palettes/<NAME>.json` | Adobe colour tables (`ACT`) in palette order, written as `#rrggbb` |
 | `sprites/<NAME>.spr` | Original sprite animation data. A neighbouring `<NAME>.preview.png` contact sheet shows one row per sequence. |
-| `filmstrips/<NAME>.flh`, `<NAME>.jxl` | Original FLH frame table and an 8-bit JPEG XL sheet of FLM frames stacked vertically. The build uses the table to split the sheet into frames. |
+| `filmstrips/<NAME>.json`, `<NAME>.jxl` | Structured FLH frame table (`reframed-flh-v1`) and an 8-bit JPEG XL sheet of FLM frames stacked vertically. The build reconstructs the binary FLH and FLM bytes. |

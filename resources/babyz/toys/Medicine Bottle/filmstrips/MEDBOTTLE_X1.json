@@ -1,0 +1,29 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [37, 92, 0],
+  "frames": [
+    {"name": "DroppedCapOn", "bounds": [276, 247, 311, 329], "origin": [0, 0, 600, 600], "flags": 2, "offset": 0},
+    {"name": "", "bounds": [275, 265, 311, 344], "origin": [0, 0, 600, 600], "flags": 0, "offset": 2952},
+    {"name": "", "bounds": [275, 276, 312, 354], "origin": [0, 0, 600, 600], "flags": 0, "offset": 5796},
+    {"name": "", "bounds": [275, 278, 312, 359], "origin": [0, 0, 600, 600], "flags": 0, "offset": 8916},
+    {"name": "", "bounds": [275, 266, 311, 355], "origin": [0, 0, 600, 600], "flags": 0, "offset": 12156},
+    {"name": "", "bounds": [274, 259, 311, 351], "origin": [0, 0, 600, 600], "flags": 0, "offset": 15360},
+    {"name": "", "bounds": [274, 275, 311, 357], "origin": [0, 0, 600, 600], "flags": 0, "offset": 19040},
+    {"name": "", "bounds": [275, 276, 311, 354], "origin": [0, 0, 600, 600], "flags": 0, "offset": 22320},
+    {"name": "", "bounds": [275, 278, 310, 359], "origin": [0, 0, 600, 600], "flags": 4, "offset": 25128},
+    {"name": "DroppedCapOff", "bounds": [276, 270, 311, 329], "origin": [0, 0, 600, 600], "flags": 2, "offset": 28044},
+    {"name": "", "bounds": [275, 285, 311, 344], "origin": [0, 0, 600, 600], "flags": 0, "offset": 30168},
+    {"name": "", "bounds": [275, 295, 312, 354], "origin": [0, 0, 600, 600], "flags": 0, "offset": 32292},
+    {"name": "", "bounds": [275, 300, 312, 359], "origin": [0, 0, 600, 600], "flags": 0, "offset": 34652},
+    {"name": "", "bounds": [275, 296, 311, 355], "origin": [0, 0, 600, 600], "flags": 0, "offset": 37012},
+    {"name": "", "bounds": [275, 292, 311, 351], "origin": [0, 0, 600, 600], "flags": 0, "offset": 39136},
+    {"name": "", "bounds": [274, 298, 311, 357], "origin": [0, 0, 600, 600], "flags": 0, "offset": 41260},
+    {"name": "", "bounds": [275, 295, 311, 354], "origin": [0, 0, 600, 600], "flags": 0, "offset": 43620},
+    {"name": "", "bounds": [275, 301, 310, 359], "origin": [0, 0, 600, 600], "flags": 4, "offset": 45744},
+    {"name": "RestingCapOn", "bounds": [275, 278, 310, 359], "origin": [0, 0, 600, 600], "flags": 6, "offset": 25128},
+    {"name": "RestingCapOff", "bounds": [275, 301, 310, 359], "origin": [0, 0, 600, 600], "flags": 6, "offset": 45744},
+    {"name": "GrabbedCapOn", "bounds": [276, 247, 311, 329], "origin": [0, 0, 600, 600], "flags": 6, "offset": 0},
+    {"name": "GrabbedCapOff", "bounds": [276, 270, 311, 329], "origin": [0, 0, 600, 600], "flags": 7, "offset": 28044}
+  ]
+}

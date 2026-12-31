@@ -1,0 +1,29 @@
+{
+  "format": "reframed-flh-v1",
+  "version": 101,
+  "headerWords": [54, 27, 0],
+  "frames": [
+    {"name": "Water_Start", "bounds": [526, 166, 534, 178], "origin": [0, 0, 1024, 768], "flags": 6, "offset": 0},
+    {"name": "Water_Stop", "bounds": [527, 183, 533, 186], "origin": [0, 0, 1024, 768], "flags": 6, "offset": 96},
+    {"name": "Water_State1", "bounds": [526, 166, 534, 186], "origin": [0, 0, 1024, 768], "flags": 2, "offset": 120},
+    {"name": "", "bounds": [526, 166, 534, 186], "origin": [0, 0, 1024, 768], "flags": 0, "offset": 280},
+    {"name": "", "bounds": [526, 166, 534, 186], "origin": [0, 0, 1024, 768], "flags": 0, "offset": 440},
+    {"name": "", "bounds": [526, 166, 534, 186], "origin": [0, 0, 1024, 768], "flags": 0, "offset": 600},
+    {"name": "", "bounds": [526, 166, 534, 186], "origin": [0, 0, 1024, 768], "flags": 0, "offset": 760},
+    {"name": "", "bounds": [526, 166, 534, 186], "origin": [0, 0, 1024, 768], "flags": 4, "offset": 920},
+    {"name": "Water_Dripping", "bounds": [524, 166, 534, 167], "origin": [0, 0, 1024, 768], "flags": 2, "offset": 1080},
+    {"name": "", "bounds": [524, 166, 534, 168], "origin": [0, 0, 1024, 768], "flags": 0, "offset": 1092},
+    {"name": "", "bounds": [525, 166, 533, 170], "origin": [0, 0, 1024, 768], "flags": 0, "offset": 1116},
+    {"name": "", "bounds": [525, 166, 533, 173], "origin": [0, 0, 1024, 768], "flags": 0, "offset": 1148},
+    {"name": "", "bounds": [525, 166, 533, 175], "origin": [0, 0, 1024, 768], "flags": 0, "offset": 1204},
+    {"name": "", "bounds": [525, 166, 532, 178], "origin": [0, 0, 1024, 768], "flags": 0, "offset": 1276},
+    {"name": "", "bounds": [526, 166, 533, 183], "origin": [0, 0, 1024, 768], "flags": 0, "offset": 1372},
+    {"name": "", "bounds": [526, 174, 532, 186], "origin": [0, 0, 1024, 768], "flags": 0, "offset": 1508},
+    {"name": "", "bounds": [0, 0, 0, 0], "origin": [0, 0, 1024, 768], "flags": 0, "offset": 1604},
+    {"name": "", "bounds": [0, 0, 0, 0], "origin": [0, 0, 1024, 768], "flags": 0, "offset": 1604},
+    {"name": "", "bounds": [512, 175, 544, 184], "origin": [0, 0, 1024, 768], "flags": 0, "offset": 1604},
+    {"name": "", "bounds": [506, 170, 551, 186], "origin": [0, 0, 1024, 768], "flags": 0, "offset": 1892},
+    {"name": "", "bounds": [504, 166, 558, 183], "origin": [0, 0, 1024, 768], "flags": 4, "offset": 2660},
+    {"name": "Water_Fix", "bounds": [526, 166, 534, 193], "origin": [0, 0, 1024, 768], "flags": 7, "offset": 3612}
+  ]
+}

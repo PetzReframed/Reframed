@@ -54,7 +54,7 @@ function walret(stage={width:1280,height:757}){
  // 1030:1dd2 (ballz.js realizeOddballzMaterials) loads every material at construction. These cases pose and move the
  // creature without drawing it, so one flat 128x64 image stands for each texture.
  const texture=new Uint8Array(128*64);
- return createOddballzCreature({model,ballz:createOddballzBallz(header,model),header,animations:animation,library:readOddballzScripts(fs.readFileSync(path.join(tree,'eggs/WALRET/odd/scripts/WA.scp'))),
+ return createOddballzCreature({model,ballz:createOddballzBallz(header,model),header,animations:animation,library:readOddballzScripts(fs.readFileSync(path.join(tree,'eggs/WALRET/odd/scripts/WA.json'))),
   random,stage,frame:header.animations[1].first,scene:{textures:()=>texture}});
 }
 

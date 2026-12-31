@@ -1,6 +1,6 @@
 import {changedResources,renderAsset,reopenBreed} from './editor-assets.js';
-import {inspectItemFile,ItemFileError} from '../../web/petz/browser-item-file.js';
-import {CustomBreedError,inspectCustomBreedFile,matchBreedProgram,readBreedModule,readItemModule} from '../../web/petz/custom-breed-file.js';
+import {compileReframedItemToPe,inspectItemFile,isReframedItemBytes,ItemFileError} from '../../web/petz/browser-item-file.js';
+import {compileReframedBreedToPe,CustomBreedError,inspectCustomBreedFile,isReframedBreedBytes,matchBreedProgram,readBreedModule,readItemModule} from '../../web/petz/custom-breed-file.js';
 import {trialToy} from '../../web/petz/browser-asset-trial.js';
 import {PETZ_HOSTED_SPECIES} from '../../web/petz/species.js';
 import {assetHash,folders} from './editor-install.js';
@@ -10,6 +10,8 @@ import {indexedBitmap} from '../../web/petz/editor/preview-model.js';
 import {checkLocalFile,identifyLocalFile,loadLocalBreedTools,localFileName,localFileNeedsBreedTools} from '../../web/petz/browser-local-files-types.js';
 import {createBackupArchiveWriter} from '../../web/shared/browser-file-backup.js';
 import {editablePetForPetz5} from '../../web/petz/browser-export-target.js';
+import {compileReframedPlaysceneToEnv,isReframedPlaysceneBytes} from '../../web/petz/reframed-playscene-format.js';
+import {compileReframedPetToBinary,isReframedPetSaveBytes} from '../../web/petz/reframed-pet-save.js';
 import {savedPetFilename} from './editor-pets.js';
 
 const max=16*1024*1024,chunk=384*1024;
@@ -78,11 +80,14 @@ export function createTransfers(){
    if(kind==='toy')return context.stage(openItemPreview('toy',name,bytes));
    if(!['palette','texture','sound','skin','music','playscene'].includes(kind)||!name)throw Error('Choose a supported data file and give its filename.');
    let fileName=name,fileBytes=bytes;
-   if(kind==='texture'||kind==='music'||kind==='skin'){
+   if(kind==='texture'||kind==='music'||kind==='skin'||kind==='palette'||kind==='sound'||kind==='playscene'){
     if(localFileNeedsBreedTools(name,bytes,folders[kind]))await loadLocalBreedTools();
     const found=identifyLocalFile(name,bytes,{folder:folders[kind]});
     if(found.kind!==kind)throw Error('Choose a valid '+kind+' file.');
     fileName=found.name;fileBytes=found.bytes;
+    if(kind==='playscene'&&isReframedPlaysceneBytes(fileBytes)){
+     fileBytes=compileReframedPlaysceneToEnv(fileBytes).bytes;
+    }
    }
    const asset={kind,name:fileName,bytes:fileBytes};
    if(kind==='playscene')inspectExtra(asset);
@@ -180,6 +185,26 @@ export function openBreedPreview(kind,name,bytes){
 
 export async function appearanceDraft(context,name,bytes,adjectives){
  if(context.target==='petz4')throw Error('Choose Reframed or Petz 5 to reopen a saved appearance.');
+ if(isReframedBreedBytes(bytes)){
+  const info=inspectCustomBreedFile(name,bytes);
+  const catalog=await context.templates(info.animal);
+  const parentRow=catalog.find(row=>row.name.toLowerCase()===info.parent.toLowerCase()||row.id.toLowerCase().endsWith('/'+info.parent.toLowerCase()));
+  if(!parentRow)throw Error('Missing installed parent breed template '+info.parent+'.');
+  const parentBytes=await context.template(info.animal,parentRow.id);
+  const compiled=compileReframedBreedToPe(bytes,parentBytes,{target:'petz5',fileName:info.fileName});
+  return reopenBreed(context,info.fileName,compiled);
+ }
+ if(isReframedItemBytes(bytes)){
+  const info=inspectItemFile(name,bytes,false);
+  const catalog=await context.templates(info.kind);
+  const template=catalog.find(row=>row.id===info.templateId||row.name.toLowerCase()===info.templateId.split('/').pop().toLowerCase());
+  if(!template)throw Error('Use an exported toy or clothing file from a supported template.');
+  const templateBytes=await context.template(info.kind,template.id);
+  const compiled=compileReframedItemToPe(bytes,templateBytes,{target:'petz5',filename:info.name});
+  const asset={kind:info.kind,name:info.name,templateId:template.id,bytes:compiled,...(adjectives??info.adjectives?{adjectives:adjectives??info.adjectives}:{})};
+  changedResources(asset,templateBytes);
+  return asset;
+ }
  const leaf=name.toLowerCase();
  if(/\.(cat|dog|pig|bunny)$/.test(leaf))return reopenBreed(context,name,bytes);
  const kind=leaf.endsWith('.clo')?'clothes':leaf.endsWith('.toy')?'toy':null;
@@ -215,7 +240,8 @@ export async function appearanceDraft(context,name,bytes,adjectives){
 }
 
 export function petDraft(bytes){
- const data=editablePetForPetz5(bytes);
+ const binary=isReframedPetSaveBytes(bytes)?compileReframedPetToBinary(bytes):bytes;
+ const data=editablePetForPetz5(binary);
  return {kind:'pet',name:savedPetFilename(data),bytes:data};
 }
 
