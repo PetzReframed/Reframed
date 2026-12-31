@@ -450,9 +450,12 @@ function encodeClothingTable(clothes, slotCount, rawClothesRle) {
     const slotAt = item.slot * CLOTHING_SLOT_STRIDE;
     const type = item.type !== undefined ? item.type : item.slot;
     if (!Number.isInteger(type)) throw new Error("Invalid clothing slot type.");
+    if (typeof item.file !== "string" || item.file.length === 0 || typeof item.clz !== "string" || item.clz.length === 0) {
+      throw new Error("Clothing slot entry requires non-empty file and clz paths.");
+    }
     view.setInt32(slotAt, type, true);
-    writeCStringCp1252(table, slotAt + 4, 64, String(item.file ?? ""), "clothing file");
-    writeCStringCp1252(table, slotAt + 68, 128, String(item.clz ?? ""), "clothing CLZ");
+    writeCStringCp1252(table, slotAt + 4, 64, item.file, "clothing file");
+    writeCStringCp1252(table, slotAt + 68, 128, item.clz, "clothing CLZ");
   }
   return table;
 }

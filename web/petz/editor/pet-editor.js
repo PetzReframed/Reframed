@@ -1,5 +1,6 @@
 import { PetDocument } from "../pet-document.js";
 import { inspectPetAppearance, savedBodyFatness, inspectPetHeader, patchPetLnz, replacePetLnz, PET_INSPECTION_MAX_BYTES } from "../pet-save.js";
+import { compileReframedPetToBinary, decompilePetSaveToReframedBytes, isReframedPetSaveBytes } from "../reframed-pet-save.js";
 import { decodeLnzText, encodeLnzText, findBytes } from "./lnz-text.js";
 import { PetEditorRefusal, petEditorErrorText } from "./pet-editor-refusal.js";
 import { VisualPetEditor } from "./visual-editor.js";
@@ -112,6 +113,7 @@ export function mountPetEditor({ document: doc, name, bytes, t, download, onBack
     $("redo").disabled = !state?.redoCount || busy;
     $("reset").disabled = !state || busy || !(state.dirty || draft() || state.undoCount || state.redoCount);
     $("export").disabled = !model || busy || draft() || !$("export-ack").checked;
+    $("export-json").disabled = !model || busy || draft() || !$("export-ack").checked;
     $("put-back").disabled = !model || busy || draft() || !state?.dirty;
     for (const id of ["put-back-name", "put-back-keep", "put-back-open"]) $(id).disabled = !model || busy;
     $("previous").disabled = !model || busy || pageOffset === 0;
@@ -409,9 +411,18 @@ export function mountPetEditor({ document: doc, name, bytes, t, download, onBack
   $("export").addEventListener("click", () => {
     if (!model || busy || draft() || !$("export-ack").checked) return;
     run(() => {
-      const safeName = model.name.replace(/\.pet$/i, "").replace(/[\\/:*?"<>|\x00-\x1f]/g, "_");
+      const safeName = model.name.replace(/\.(?:pet\.json|pet)$/i, "").replace(/[\\/:*?"<>|\x00-\x1f]/g, "_");
       const file = `${safeName || "pet"}.edited.pet`;
       download({ name: file, bytes: model.doc.snapshot().bytes });
+      $("status").textContent = t("petEditor.doc.downloaded", { name: file });
+    });
+  });
+  $("export-json").addEventListener("click", () => {
+    if (!model || busy || draft() || !$("export-ack").checked) return;
+    run(() => {
+      const safeName = model.name.replace(/\.(?:pet\.json|pet)$/i, "").replace(/[\\/:*?"<>|\x00-\x1f]/g, "_");
+      const file = `${safeName || "pet"}.edited.pet.json`;
+      download({ name: file, bytes: decompilePetSaveToReframedBytes(model.doc.snapshot().bytes) });
       $("status").textContent = t("petEditor.doc.downloaded", { name: file });
     });
   });
@@ -454,6 +465,7 @@ export function mountPetEditor({ document: doc, name, bytes, t, download, onBack
     try { copy = new Uint8Array(await file.arrayBuffer()); } catch (cause) { showError(cause); return; }
     if (disposed || !model || busy) return;
     run(() => {
+      if (isReframedPetSaveBytes(copy)) copy = compileReframedPetToBinary(copy, { target: "petz5" });
       const mine = inspectPetHeader(model.bytes), theirs = inspectPetHeader(copy);
       if (theirs.name !== mine.name || theirs.characterId !== mine.characterId || theirs.extensionHex !== mine.extensionHex) {
         throw new Error(t("petEditor.putBack.notSame", { name: file.name }));
@@ -470,8 +482,9 @@ export function mountPetEditor({ document: doc, name, bytes, t, download, onBack
 
   // Opens the copy. A file the inspection refuses leaves the window with its error and no document.
   run(() => {
-    model = { doc: new PetDocument("pet", bytes, { inspection: INSPECTION }), name, format: "pet" };
-    $("frame-title").textContent = t("petEditor.frameTitle", { name: name.replace(/\.pet$/i, "") });
+    const initialBytes = isReframedPetSaveBytes(bytes) ? compileReframedPetToBinary(bytes, { target: "petz5" }) : bytes;
+    model = { doc: new PetDocument("pet", initialBytes, { inspection: INSPECTION }), name, format: "pet" };
+    $("frame-title").textContent = t("petEditor.frameTitle", { name: name.replace(/\.(?:pet\.json|pet)$/i, "") });
     refresh();
     $("status").textContent = [t("petEditor.doc.opened", { name }), outsideNeeds()].filter(Boolean).join(" ");
   });

@@ -549,7 +549,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    const entry=create?{create:true,name:caption('newFolder')}:chosen();
    p.renaming=entry;render();body.scrollTop=Math.max(0,panes.offsetTop-body.offsetTop-8);
    renameInput.maxLength=create||entry.directory?80:bounds.nameLength;
-   renameInput.value=create||entry.directory?entry.name:entry.name.replace(/\.[^.]+$/,'');renameInput.focus();renameInput.select();
+   renameInput.value=create||entry.directory?entry.name:entry.name.replace(/\.(?:palette\.json|[^.]+)$/i,'');renameInput.focus();renameInput.select();
   }
   function moveEntry(entries,id){
    if(base(id)||entries.some(entry=>fixed(entry)||entry.directory===id))return;

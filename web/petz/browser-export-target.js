@@ -47,7 +47,7 @@ import {createBrowserI18n} from '../shared/browser-i18n.js';
 import {readPaletteFile,writePaletteBmp} from '../shared/browser-palette-file.js';
 import {readBrowserExportChoice,writeBrowserExportChoice,createBrowserExportChoiceSelect,createBrowserGameFiles,browserGameFilesLines} from '../shared/browser-game-files.js';
 import {PETZ_HOSTED_SPECIES} from './species.js';
-import {compileReframedItemToPe,isReframedItemBytes,isReframedItemZipBytes} from './reframed-item-format.js';
+import {compileReframedItemToPe,inspectReframedItem,isReframedItemBytes,isReframedItemZipBytes} from './reframed-item-format.js';
 import {compileReframedBreedToPe,inspectReframedBreed,isReframedBreedBytes,isReframedBreedZipBytes} from './reframed-breed-format.js';
 import {compileReframedVoiceToPzsound,compileVoiceClipsToRetailZip,isReframedVoiceBytes,isReframedVoiceZipBytes,readReframedVoiceFolder} from './reframed-voice-format.js';
 import {compileReframedPlaysceneToEnv,isReframedPlaysceneBytes,isReframedPlaysceneZipBytes} from './reframed-playscene-format.js';
@@ -305,6 +305,18 @@ export function exportPetAsReframedJson(file){
  const stem=String(file.name??'Pet.pet').replace(/\.(?:pet\.json|pet)$/i,'');
  const bytes=isReframedPetSaveBytes(file.bytes)?file.bytes:decompilePetSaveToReframedBytes(file.bytes);
  return{...file,name:stem+'.pet.json',bytes};
+}
+
+// Identifies any stock PE32 parent or template module needed before calling synchronous exportTargetFile.
+export function exportTargetNeededModule(target,folder,file){
+ if(!file||!(file.bytes instanceof Uint8Array)||(target!=='petz5'&&target!=='petz4'))return null;
+ if(['catz','dogz','pigz','bunnyz'].includes(folder)&&isReframedBreedBytes(file.bytes)){
+  return{kind:'breed',container:inspectReframedBreed(file.name,file.bytes).parent};
+ }
+ if((folder==='toyz'||folder==='clothes')&&isReframedItemBytes(file.bytes)){
+  return{kind:'item',container:inspectReframedItem(file.name,file.bytes,true).info.templateId};
+ }
+ return null;
 }
 
 export function exportTargetFile(target,folder,file,{force=false,resolveBreedParent=null,resolveItemTemplate=null}={}){

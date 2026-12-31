@@ -109,7 +109,7 @@ export function createNativePlaysceneFiles({world,filesystem,persistence,run,com
  const held=async work=>await run(work)??refuse('busy');
  // The name as a playscene file name, or the refusal.
  function named(name){try{return{file:editorPlaysceneFileName(name)};}catch(error){return{refusal:refuse('name',error instanceof EditorPlaysceneError&&error.detail==='length'?'playscene-length':'playscene')};}}
- async function read({name}={}){const head=persistence.find(name),bytes=head?filesystem.fileBytes(head.path):null;return bytes?{ok:true,name:head.name,bytes}:refuse('missing');}
+ async function read({name}={}){const head=persistence.find(name),bytes=head?(persistence.readRaw?.(name)??filesystem.fileBytes(head.path)):null;return bytes?{ok:true,name:head.name,bytes}:refuse('missing');}
  async function add({name,bytes,replace=false}={}){
   const {file,refusal}=named(name);if(refusal)return refusal;
   let scene,envBytes=bytes;

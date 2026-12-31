@@ -201,11 +201,12 @@ export async function openBrowserNativePlaysceneStorage({name=BROWSER_PLAYSCENE_
   return transaction('readwrite',(store,done,observe)=>observe(store.index('key').get(source),previous=>{
    if(!previous||record(previous).id!==expectedId||previous.name!==name)throw Error('Playscene rename conflicts with a newer or missing browser copy.');
    const next={...previous,name:to,key,stat:times};
-   if(source===key){observe(store.put(next),()=>done(record(next)));return;}
+   const extra=previous.reframed instanceof Uint8Array?{reframed:previous.reframed,size:previous.size}:{};
+   if(source===key){observe(store.put(next),()=>done({...record(next),...extra}));return;}
    // The unique filename index rejects a destination created by another tab.
    // Both requests roll back together if either fails.
    delete next.ordinal;
-   observe(store.add(next),ordinal=>observe(store.delete(previous.ordinal),()=>done(record({...next,ordinal}))));
+   observe(store.add(next),ordinal=>observe(store.delete(previous.ordinal),()=>done({...record({...next,ordinal}),...extra})));
   }));
  }
  // Adds every checked entry whose name is not stored yet, in one transaction, each packed first (kept).
@@ -239,6 +240,7 @@ export async function createBrowserNativePlayscenePersistence({store,filesystem,
  const shown=head=>({name:head.name,id:head.id,path:head.path});
  const list=()=>[...heads.values()].filter(head=>filesystem.fileExists(head.path)).map(shown);
  function find(name){try{const head=heads.get(filename(name));return head&&filesystem.fileExists(head.path)?shown(head):null;}catch{return null;}}
+ function readRaw(name){try{const head=heads.get(filename(name));return head&&filesystem.fileExists(head.path)&&head.reframed instanceof Uint8Array?new Uint8Array(head.reframed):null;}catch{return null;}}
  function put(name,bytes,{replace=false}={}){
   let key,content,reframedInput=false;
   try{
@@ -311,5 +313,5 @@ export async function createBrowserNativePlayscenePersistence({store,filesystem,
   return operation;
  }
  async function settled(){await queue;if(failure)throw failure;}
- return{closed,owns,remove,settled,list,find,put,rename};
+ return{closed,owns,remove,settled,list,find,readRaw,put,rename};
 }

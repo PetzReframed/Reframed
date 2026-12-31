@@ -72,7 +72,36 @@ import {
   decompilePetSaveToReframedObject,
   isReframedPetSaveBytes,
 } from "../../web/petz/reframed-pet-save.js";
-import { readSavedPetSections, savedPetForPetz4 } from "../../web/petz/browser-export-target.js";
+import {
+  ExportTargetError,
+  exportBrowserFilesForPetz5,
+  exportPetAsReframedJson,
+  exportTargetFile,
+  exportTargetNeededModule,
+  readSavedPetSections,
+  savedPetForPetz4,
+} from "../../web/petz/browser-export-target.js";
+import { browserLocalFileRefusal } from "../../web/petz/browser-local-files-panel.js";
+import {
+  identifyLocalFile,
+  loadLocalBreedTools,
+  localFileName,
+  localFileNeedsBreedTools,
+  preparePetFolders,
+} from "../../web/petz/browser-local-files-types.js";
+import { identifyLocalPetFile } from "../../web/petz/browser-local-pet-files.js";
+import { createBrowserRuntimeFilesystem } from "../../web/petz/browser-runtime-filesystem.js";
+import { createBrowserNativePlayscenePersistence } from "../../web/petz/browser-native-playscene-storage.js";
+import { createNativePlaysceneFiles } from "../../web/petz/native-playscene-files.js";
+import { loadNativeStockModuleBytes } from "../../web/petz/native-application-loader.js";
+import { inspectCustomBreedFile } from "../../web/petz/custom-breed-file.js";
+import { decompilePeBreedToReframed } from "../../web/petz/reframed-breed-format.js";
+import { createBrowserI18n } from "../../web/shared/browser-i18n.js";
+import { identifyOddballzLocalFile, oddballzPaletteFileName } from "../../web/oddballz/local-files-types.js";
+import { babyzTextureStore } from "../../web/babyz/textures.mjs";
+import { sharedIndexedDB } from "../shared/shared-tab-idb-model.mjs";
+import { gameFiles, gameFilesAvailable } from "../petz/game-files.mjs";
+import { makeHexedBreed } from "../petz/custom-breed-fixture.mjs";
 import { playerAppearance } from "../../web/petz/player/render.js";
 import { ADOPTION_NAMES, TEST_PETS } from "../petz/test-pets.js";
 import { fullEditorPlayscene } from "../petz/playscene-fixture.mjs";
@@ -869,3 +898,395 @@ test("runtime animation arena & JSON asset tables: single-pass PZAN arena unpack
     ["startPos", "sequence2", "endPos"],
   );
 });
+
+test("import and export integration matrix: Reframed, Petz 5, Petz 4, Oddballz and Babyz pipelines", async t => {
+  const { t: translate } = createBrowserI18n();
+
+  // 1. Refusal catalog coverage for missing Petz 4/5 export templates.
+  const msg5 = browserLocalFileRefusal({ code: "petz5-template", detail: "Calico.cat" }, translate);
+  assert.ok(msg5.includes("Calico.cat"), `petz5-template refusal must interpolate detail: ${msg5}`);
+  assert.doesNotMatch(msg5, /could not be stored|\{/i);
+  const msg4 = browserLocalFileRefusal({ code: "petz4-template", detail: "Calico.cat" }, translate);
+  assert.ok(msg4.includes("Petz 4"), `petz4-template refusal must mention Petz 4: ${msg4}`);
+  assert.doesNotMatch(msg4, /could not be stored|\{/i);
+
+  // 2. loadNativeStockModuleBytes verified slice extraction and tamper rejection (asset-free v2 manifest).
+  const clz = "[Flat Clothing]\r\n; slot\r\nPant\r\nend\r\n49 29 19 0 -1 1 0 -1\r\nend\r\nend\r\nend\r\n";
+  const peGarment = syntheticGarmentModule(t, "Elephant Pants.clo", clz);
+  const padPrefix = Uint8Array.from([1, 2, 3, 4, 5, 6, 7, 8]);
+  const combinedPart = concat(padPrefix, peGarment);
+  const garmentSha = customBreedSha256(peGarment);
+  const partSha = customBreedSha256(combinedPart);
+  const stringsBytes = enc("{}\n");
+  const stringsSha = customBreedSha256(stringsBytes);
+  const manifestObj = {
+    format: "petz-native-application-v2",
+    strings: { file: `${stringsSha}.json`, size: stringsBytes.length, sha256: stringsSha },
+    bytes: {
+      size: combinedPart.length,
+      files: [{ name: "Clothes", file: `${partSha}.bin`, size: combinedPart.length, sha256: partSha }],
+    },
+    entries: [],
+    modules: {
+      "Clothes/Elephant Pants.clo": ["Clothes", padPrefix.length, peGarment.length, garmentSha],
+    },
+  };
+  const fakeNet = new Map([
+    ["http://reframed.test/api/native-application/manifest.json", enc(JSON.stringify(manifestObj))],
+    [`http://reframed.test/api/native-application/${partSha}.bin`, combinedPart],
+  ]);
+  const fetchImpl = async url => {
+    const clean = String(url).split("?")[0];
+    const body = fakeNet.get(clean);
+    if (!body) return { ok: false, status: 404 };
+    return {
+      ok: true,
+      status: 200,
+      json: async () => JSON.parse(dec(body)),
+      arrayBuffer: async () => body.slice().buffer,
+    };
+  };
+  const loadedGarment = await loadNativeStockModuleBytes("Clothes/Elephant Pants.clo", {
+    manifestUrl: "http://reframed.test/api/native-application/manifest.json",
+    fetchImpl,
+    cacheStorage: null,
+  });
+  assert.deepEqual(loadedGarment, peGarment);
+  const loadedShortName = await loadNativeStockModuleBytes("Elephant Pants.clo", {
+    manifestUrl: "http://reframed.test/api/native-application/manifest.json",
+    fetchImpl,
+    cacheStorage: null,
+  });
+  assert.deepEqual(loadedShortName, peGarment);
+
+  const badManifest = {
+    ...manifestObj,
+    modules: {
+      "Clothes/Elephant Pants.clo": ["Clothes", padPrefix.length, peGarment.length, "0".repeat(64)],
+    },
+  };
+  fakeNet.set("http://reframed.test/api/native-application/bad-manifest.json", enc(JSON.stringify(badManifest)));
+  const tamperedSlice = await loadNativeStockModuleBytes("Clothes/Elephant Pants.clo", {
+    manifestUrl: "http://reframed.test/api/native-application/bad-manifest.json",
+    fetchImpl,
+    cacheStorage: null,
+  });
+  assert.equal(tamperedSlice, null, "mismatched module SHA-256 must return null");
+
+  // 3. Petz .pet.json import & export target conversions (Reframed, Petz 5, Petz 4, hosted Pig/Bunny).
+  const pigPet = buildRolePet({
+    role: TEST_PETS.sow.name,
+    breed: "Pig",
+    folder: "Pigz",
+    ending: "pig",
+    species: 1,
+  });
+  // Wear a Petz 4-compatible garment (Top Hat in slot 8) for Petz 4 conversion verification.
+  const pigJsonDoc = decompilePetSaveToReframedObject(pigPet);
+  assert.throws(
+    () => compileReframedPetToBinary({ ...pigJsonDoc, appearance: { ...pigJsonDoc.appearance, clothes: [{ slot: 8 }] } }),
+    /non-empty file and clz/i,
+  );
+  pigJsonDoc.appearance.clothes = [{
+    slot: 8,
+    file: "\\Resource\\Clothes\\Top Hat.clo",
+    clz: "\\Art\\Sprites\\Toyz\\Clot_HatTopHat\\Clot_HatTopHat.clz",
+  }];
+  const pigJsonBytes = enc(JSON.stringify(pigJsonDoc, null, 2) + "\n");
+  const asReframedPet = exportPetAsReframedJson({ name: `${TEST_PETS.sow.name}.pet`, bytes: pigPet });
+  assert.equal(asReframedPet.name, `${TEST_PETS.sow.name}.pet.json`);
+  assert.equal(isReframedPetSaveBytes(asReframedPet.bytes), true);
+
+  const dlReframedPet = exportTargetFile("reframed", "petz", { name: `${TEST_PETS.sow.name}.pet`, bytes: pigJsonBytes });
+  assert.equal(dlReframedPet.name, `${TEST_PETS.sow.name}.pet.json`);
+  const dlPetz5Pet = exportTargetFile("petz5", "petz", { name: `${TEST_PETS.sow.name}.pet.json`, bytes: pigJsonBytes });
+  assert.equal(dlPetz5Pet.name, `${TEST_PETS.sow.name}.pet`);
+  assert.equal(new DataView(dlPetz5Pet.bytes.buffer).getUint32(0x318, true), 0x0acb0003);
+  assert.ok(dec(dlPetz5Pet.bytes.subarray(0x202, 0x230)).startsWith("\\Resource\\Dogz\\Pig.dog"));
+
+  const dlPetz4Pet = exportTargetFile("petz4", "petz", { name: `${TEST_PETS.sow.name}.pet.json`, bytes: pigJsonBytes });
+  assert.equal(dlPetz4Pet.name, `${TEST_PETS.sow.name}.pet`);
+  assert.equal(new DataView(dlPetz4Pet.bytes.buffer).getUint32(0x318, true), 0x0acb0002);
+  assert.ok(dec(dlPetz4Pet.bytes.subarray(0x202, 0x230)).startsWith("\\Resource\\Dogz\\Pig.dog"));
+
+  const identifiedJsonPet = identifyLocalPetFile(`${TEST_PETS.sow.name}.pet.json`, pigJsonBytes);
+  assert.equal(identifiedJsonPet.version, "petz5");
+  assert.equal(identifiedJsonPet.name, `${TEST_PETS.sow.name}.pet`);
+  assert.equal(identifiedJsonPet.compiledBytes instanceof Uint8Array, true);
+
+  const uploadRows = [
+    { archive: 0, path: [], file: { name: `${TEST_PETS.sow.name}.pet.json` } },
+    { archive: 0, path: [], file: { name: "Sunset.palette.json" } },
+  ];
+  preparePetFolders(uploadRows);
+  assert.equal(uploadRows[0].file.name, "Sunset.palette.json", "dependencies sort ahead of .pet.json uploads");
+
+  // 4. Item (.clo.json) import & export target conversions (Reframed, Petz 5, Petz 4).
+  const peInfo = inspectItemFile("Elephant Pants.clo", peGarment);
+  const itemOriginals = [{ type: "CLZ", name: peInfo.key.toUpperCase(), language: "1033", bytes: enc(clz) }];
+  const replacementItemBytes = serializeReframedItem({
+    info: peInfo,
+    resources: itemResources(peInfo, peGarment, itemOriginals),
+    zip: false,
+  });
+  assert.equal(localFileNeedsBreedTools("Renamed Copy.clo.json", replacementItemBytes), true);
+  await loadLocalBreedTools();
+  const identifiedReplacement = identifyLocalFile("Renamed Copy.clo.json", replacementItemBytes);
+  assert.equal(identifiedReplacement.folder, "clothes");
+  assert.equal(identifiedReplacement.name, "Elephant Pants.clo", "stock item IDs replace the stock item filename");
+
+  const customItemDoc = JSON.parse(dec(replacementItemBytes));
+  customItemDoc.id = 29101;
+  customItemDoc.name = "Custom Pants";
+  const itemJsonBytes = enc(JSON.stringify(customItemDoc, null, 2) + "\n");
+  const identifiedItem = identifyLocalFile("Custom Pants.clo.json", itemJsonBytes);
+  assert.equal(identifiedItem.folder, "clothes");
+  assert.equal(identifiedItem.name, "Custom Pants.clo");
+
+  const storedItem = { name: "Custom Pants.clo", bytes: itemJsonBytes };
+  assert.deepEqual(exportTargetNeededModule("petz5", "clothes", storedItem), {
+    kind: "item",
+    container: "Clothes/Elephant Pants.clo",
+  });
+  assert.equal(exportTargetFile("reframed", "clothes", storedItem).name, "Custom Pants.clo.json");
+  assert.throws(
+    () => exportTargetFile("petz5", "clothes", storedItem),
+    err => err instanceof ExportTargetError && err.code === "template",
+  );
+  const exportedItem5 = exportTargetFile("petz5", "clothes", storedItem, {
+    resolveItemTemplate: () => loadedGarment,
+  });
+  assert.equal(exportedItem5.name, "Custom Pants.clo");
+  assert.equal(inspectItemFile("Custom Pants.clo", exportedItem5.bytes).kind, "clothes");
+
+  const exportedItem4 = exportTargetFile("petz4", "clothes", storedItem, {
+    resolveItemTemplate: () => loadedGarment,
+  });
+  assert.equal(exportedItem4.name, "Custom Pants.clo");
+  assert.equal(inspectItemFile("Custom Pants.clo", exportedItem4.bytes).kind, "clothes");
+
+  // 5. Voice (.voice.zip) export across Reframed, Petz 5 (.pzsound & retail .zip) and Petz 4 (retail .zip).
+  const clips = [makeWaveClip("woof1.wav", 2048, 1), makeWaveClip("woof2.wav", 2048, 2)];
+  const plainVoiceZip = serializeReframedVoice({ clips, name: "BarkSet", zip: true, packFlac: true });
+  const listVoiceZip = serializeReframedVoice({
+    clips,
+    list: {
+      folder: "BarkList",
+      name: "barksnd.txt",
+      path: "\\ptzfiles\\dog\\barklist\\barksnd.txt",
+      rows: clips.map(c => `barklist\\${c.name}`),
+      body: enc("Sounds root path=ptzfiles\\dog\r\n" + clips.map(c => `barklist\\${c.name}\r\n`).join("")),
+    },
+    name: "BarkList",
+    zip: true,
+    packFlac: true,
+  });
+  assert.equal(
+    exportTargetFile("reframed", "sounds", { name: "BarkSet.pzsound", bytes: plainVoiceZip }).name,
+    "BarkSet.voice.zip",
+  );
+  assert.equal(
+    exportTargetFile("petz5", "sounds", { name: "BarkSet.pzsound", bytes: plainVoiceZip }).name,
+    "BarkSet.pzsound",
+  );
+  const retail5 = exportTargetFile("petz5", "sounds", { name: "BarkList.pzsound", bytes: listVoiceZip });
+  assert.equal(retail5.name, "BarkList.zip");
+  assert.equal(isZipBytes(retail5.bytes), true);
+  const retail4 = exportTargetFile("petz4", "sounds", { name: "BarkList.pzsound", bytes: listVoiceZip });
+  assert.equal(retail4.name, "BarkList.zip");
+  assert.equal(isZipBytes(retail4.bytes), true);
+  assert.throws(
+    () => exportTargetFile("petz4", "sounds", { name: "BarkSet.pzsound", bytes: plainVoiceZip }),
+    err => err instanceof ExportTargetError && err.code === "kind",
+  );
+
+  // 6. Playscene (.playscene.zip) add -> rename -> read -> export Reframed (.playscene.zip) & Petz 5 (.env).
+  const envBytes = fullEditorPlayscene();
+  const reframedSceneZip = decompilePlaysceneToReframed(envBytes);
+  const identifiedScene = identifyLocalFile("Garden.playscene.zip", reframedSceneZip);
+  assert.equal(identifiedScene.folder, "area");
+  assert.equal(identifiedScene.name, "Garden.env");
+
+  const memRows = new Map();
+  let nextOrd = 1;
+  const shaHex = async bytes =>
+    Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), b => b.toString(16).padStart(2, "0")).join("");
+  const memSceneStore = {
+    mountFiles: async () => [],
+    async commit({ name, bytes, stat, expectedId }) {
+      const key = name.toLowerCase();
+      const prev = memRows.get(key) ?? null;
+      assert.equal(prev?.id ?? null, expectedId);
+      const compiled = compileReframedPlaysceneToEnv(bytes).bytes;
+      const row = {
+        ordinal: prev?.ordinal ?? nextOrd++,
+        key,
+        name,
+        id: await shaHex(compiled),
+        reframed: bytes.slice(),
+        size: compiled.length,
+        stat,
+        path: `C:\\Petz\\Resource\\Area\\${name}`,
+      };
+      memRows.set(key, row);
+      return row;
+    },
+    async rename({ name, to, expectedId, stat }) {
+      const srcKey = name.toLowerCase();
+      const dstKey = to.toLowerCase();
+      const prev = memRows.get(srcKey);
+      assert.ok(prev && prev.id === expectedId);
+      memRows.delete(srcKey);
+      const nextRow = {
+        ...prev,
+        key: dstKey,
+        name: to,
+        stat,
+        path: `C:\\Petz\\Resource\\Area\\${to}`,
+      };
+      memRows.set(dstKey, nextRow);
+      return nextRow;
+    },
+    async remove({ name, expectedId }) {
+      const prev = memRows.get(name.toLowerCase());
+      assert.ok(prev && prev.id === expectedId);
+      memRows.delete(name.toLowerCase());
+      return prev;
+    },
+  };
+  const vfs = createBrowserRuntimeFilesystem({
+    files: [],
+    directories: ["C:\\Petz", "C:\\Petz\\Resource\\Area", "C:\\Uploads"],
+    currentDirectory: "C:\\Petz",
+  });
+  const persistence = await createBrowserNativePlayscenePersistence({ store: memSceneStore, filesystem: vfs });
+  const playsceneFiles = createNativePlaysceneFiles({
+    world: {},
+    filesystem: vfs,
+    persistence,
+    run: work => work(),
+    areas: {
+      use: () => null,
+      taken: () => false,
+      register: () => true,
+      retire: () => true,
+      refresh: () => {},
+    },
+  });
+  const addedScene = await playsceneFiles.add({ name: "Garden.env", bytes: reframedSceneZip });
+  assert.equal(addedScene.ok, true);
+  const renamedScene = await playsceneFiles.rename({ name: "Garden.env", to: "Meadow.env" });
+  assert.equal(renamedScene.ok, true);
+  const readAfterRename = await playsceneFiles.read({ name: "Meadow.env" });
+  assert.equal(readAfterRename.ok, true);
+  assert.equal(isReframedPlaysceneZipBytes(readAfterRename.bytes), true, "raw reframed playscene must survive rename");
+
+  const sceneOutReframed = exportTargetFile("reframed", "area", readAfterRename);
+  assert.equal(sceneOutReframed.name, "Meadow.playscene.zip");
+  assert.deepEqual(sceneOutReframed.bytes, reframedSceneZip);
+
+  const sceneOutPetz5 = exportTargetFile("petz5", "area", readAfterRename);
+  assert.equal(sceneOutPetz5.name, "Meadow.env");
+  assert.deepEqual(sceneOutPetz5.bytes, envBytes);
+
+  // 7. Palette (.palette.json) import, rename stem and export across Petz, Oddballz and Babyz.
+  const paletteColors = Array.from({ length: 256 }, (_, i) => [i, 255 - i, (i * 5) & 0xff]);
+  const paletteJson = writeReframedPaletteJson(paletteColors, { name: "Sunset" });
+  assert.equal(identifyLocalFile("Sunset.palette.json", paletteJson).name, "Sunset.palette.json");
+  assert.equal(identifyOddballzLocalFile("Sunset.palette.json", paletteJson, "colours").name, "Sunset.palette.json");
+  assert.equal(localFileName("Meadow.palette.json", "palette"), "Meadow.palette.json");
+  assert.equal(oddballzPaletteFileName("Meadow.palette.json"), "Meadow.palette.json");
+  assert.equal("Sunset.palette.json".replace(/\.(?:palette\.json|[^.]+)$/i, ""), "Sunset");
+  assert.equal("Sunset.bmp".replace(/\.(?:palette\.json|[^.]+)$/i, ""), "Sunset");
+
+  const pal5 = exportTargetFile("petz5", "palettes", { name: "Sunset.palette.json", bytes: paletteJson });
+  assert.equal(pal5.name, "Sunset.bmp");
+  assert.deepEqual(readPaletteFile(pal5.bytes), readPaletteFile(paletteJson));
+
+  const pal4Forced = exportTargetFile("petz4", "palettes", { name: "Sunset.palette.json", bytes: paletteJson }, { force: true });
+  assert.equal(pal4Forced.name, "Sunset.bmp");
+  assert.deepEqual(pal4Forced.ignored, [{ code: "kind", detail: "palettes" }]);
+
+  // 8. Babyz .baby.json import compilation & Babyz .palette.json store round-trip.
+  const sourceBaby = fullBaby();
+  const babyJson = decompileBabySaveToReframedBytes(sourceBaby);
+  assert.equal(isReframedBabySaveBytes(babyJson), true);
+  const compiledBaby = compileReframedBabyToBinary(babyJson);
+  assert.equal(readBabySaveParts(compiledBaby).name, readBabySaveParts(sourceBaby).name);
+  assert.equal(new DataView(compiledBaby.buffer).getUint32(0x318, true), 0x0acb0002);
+
+  const babyzStore = babyzTextureStore({
+    indexedDB: sharedIndexedDB().indexedDB("tab1"),
+    load: name => import("../../web/shared/" + name),
+  });
+  await babyzStore.putPalettes([{ name: "Sunset.palette.json", bytes: paletteJson }]);
+  const babyzPalettes = await babyzStore.loadPalettesMap();
+  assert.equal(babyzPalettes.has("SUNSET"), true);
+  assert.equal(babyzPalettes.get("SUNSET").name, "Sunset.palette.json");
+  assert.equal(babyzPalettes.get("SUNSET").colors.length, 256);
+});
+
+test(
+  "shipped breed PE32 <-> reframed-breed-v1 round-trip and Petz 5 backup compilation",
+  { skip: !gameFilesAvailable && "needs the imported game files" },
+  async () => {
+    const [calicoPe, pigPe] = gameFiles("Resource/Catz/Calico.cat", "Resource/Dogz/Pig.dog");
+    const hexedPe = makeHexedBreed(calicoPe, { parentName: "Calico", name: "Starry", id: 24202 });
+    const breedJson = decompilePeBreedToReframed("Starry.cat", hexedPe, calicoPe);
+    const storedBreed = { name: "Starry.cat.json", bytes: breedJson };
+
+    assert.deepEqual(exportTargetNeededModule("petz5", "catz", storedBreed), {
+      kind: "breed",
+      container: "Calico.cat",
+    });
+    const compiledCat = exportTargetFile("petz5", "catz", storedBreed, {
+      resolveBreedParent: parent => (parent === "Calico.cat" ? calicoPe : null),
+    });
+    assert.equal(compiledCat.name, "Starry.cat");
+    const inspectedPe = inspectCustomBreedFile("Starry.cat", compiledCat.bytes);
+    assert.equal(inspectedPe.id, 24202);
+    assert.equal(inspectedPe.breedName, "Starry");
+
+    // Hosted pig breed (.pig.json) exports under original .dog extension for Petz 5.
+    const hexedPigPe = makeHexedBreed(pigPe, { parentName: "Pig", name: "Hog", id: 24203, rename: false });
+    const pigBreedBytes = decompilePeBreedToReframed("Hog.pig", hexedPigPe, pigPe);
+    const compiledPig = exportTargetFile("petz5", "pigz", { name: "Hog.pig.zip", bytes: pigBreedBytes }, {
+      resolveBreedParent: parent => (parent === "Pig.dog" ? pigPe : null),
+    });
+    assert.equal(compiledPig.name, "Hog.dog");
+    assert.equal(inspectCustomBreedFile("Hog.dog", compiledPig.bytes).id, 24203);
+
+    // File > Back Up... for Petz 5 compiles stored reframed-breed-v1 files into Resource/Catz/*.cat inside the ZIP.
+    const backup = await exportBrowserFilesForPetz5({
+      pets: { loadFiles: async () => [] },
+      playscenes: { loadFiles: async () => [] },
+      photos: { catalog: async () => [], read: async () => null },
+      localFiles: {
+        list: async () => [{ key: "catz\\starry.cat.json", folder: "catz", name: "Starry.cat.json" }],
+        backupEntry: async () => ({
+          key: "catz\\starry.cat.json",
+          folder: "catz",
+          name: "Starry.cat.json",
+          id: "x",
+          size: breedJson.length,
+          stat: {},
+          blob: new Blob([breedJson]),
+          crc: 0,
+        }),
+        breedInventory: async () => [{ fileName: "Starry.cat", id: 24202, listedName: "Starry", petz4: false }],
+      },
+      resolveBreedParent: parent => (parent === "Calico.cat" ? calicoPe : null),
+    });
+    assert.equal(backup.files, 1);
+    const zipBytes = new Uint8Array(await backup.file.arrayBuffer());
+    const zipView = new DataView(zipBytes.buffer);
+    assert.equal(zipView.getUint32(0, true), 0x04034b50);
+    const memberNameLen = zipView.getUint16(26, true);
+    const memberExtraLen = zipView.getUint16(28, true);
+    const memberSize = zipView.getUint32(18, true);
+    const memberName = dec(zipBytes.subarray(30, 30 + memberNameLen));
+    assert.equal(memberName, "Resource/Catz/Starry.cat");
+    const memberPe = zipBytes.slice(30 + memberNameLen + memberExtraLen, 30 + memberNameLen + memberExtraLen + memberSize);
+    assert.equal(inspectCustomBreedFile("Starry.cat", memberPe).id, 24202);
+  },
+);

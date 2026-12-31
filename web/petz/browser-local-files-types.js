@@ -257,7 +257,7 @@ export function preparePetFolders(rows){
   }
  }
  if(sets.size||lists.size){
-  const pets=new Set(rows.filter(row=>/\.pet$/i.test(row.file.name)).map(row=>key(row)));
+  const pets=new Set(rows.filter(row=>/\.pet(?:\.json)?$/i.test(row.file.name)).map(row=>key(row)));
   for(const row of rows){
    // Some lists use a Sounds subdirectory for extra recordings. Group it
    // with the containing list, leaving independent voice folders alone.
@@ -271,8 +271,8 @@ export function preparePetFolders(rows){
   }
  }
  // Load dependencies before the running game's legacy pet import.
- if(rows.some(row=>/\.pet$/i.test(row.file.name))){
-  rows.sort((a,b)=>Number(/\.pet$/i.test(a.file.name))-Number(/\.pet$/i.test(b.file.name)));
+ if(rows.some(row=>/\.pet(?:\.json)?$/i.test(row.file.name))){
+  rows.sort((a,b)=>Number(/\.pet(?:\.json)?$/i.test(a.file.name))-Number(/\.pet(?:\.json)?$/i.test(b.file.name)));
  }
 }
 

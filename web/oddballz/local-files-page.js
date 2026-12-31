@@ -336,7 +336,8 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
   // none ticked. The running playpen keeps its colours: a deleted palette it has is gone from its next start.
   const running=entry=>shown!==null&&same(entry.name,shown);
   async function renamePalette(entry,typed){
-   const name=oddballzPaletteFileName((typed.toLowerCase().endsWith(BMP)?typed.slice(0,-BMP.length):typed)+BMP);
+   const ending=/\.palette\.json$/i.test(entry.name)?'.palette.json':BMP;
+   const name=oddballzPaletteFileName((typed.toLowerCase().endsWith(ending)?typed.slice(0,-ending.length):typed)+ending);
    if(name===entry.name)return'';
    await p.store.rename({key:entry.key,name});
    if(running(entry))shown=name;

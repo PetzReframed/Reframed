@@ -228,6 +228,7 @@ const commands={
  localFilesButtonColors:colors=>application.localFiles.buttonColors(colors),
  localFilesSkin:request=>application.localFiles.skin(request),
  localFilesSwitch:request=>application.localFiles.switch(request),
+ localFilesBreedModule:parentName=>application.localFiles.breedModule(parentName),
  localFilesPlayscene:(action,request)=>application.localFiles.playscene(action,request),
  localFilesPets:(action,request)=>application.localFiles.pets(action,request),
  // Voice commands (port addition, off by default): one word per update, see native-voice-recognition.js.
@@ -259,9 +260,10 @@ self.onmessage=async({data})=>{
    const {bytes,...metadata}=value,buffer=bytes.buffer;
    const file=buffer instanceof ArrayBuffer&&!buffer.resizable&&bytes.byteOffset===0&&bytes.byteLength===buffer.byteLength?bytes:new Uint8Array(bytes);
    post({k:'result',i:data.i,v:{...JSON.parse(JSON.stringify(metadata)),bytes:file}},[file.buffer]);
-  }else if(data.name==='localFilesPreviewSound'&&value instanceof Uint8Array){
-   // cleanLocalWave builds a fresh WAV. JSON would turn its bytes into numbered properties.
-   post({k:'result',i:data.i,v:value},[value.buffer]);
+  }else if((data.name==='localFilesPreviewSound'||data.name==='localFilesBreedModule')&&value instanceof Uint8Array){
+   // Copy before transferring when returning an internal module buffer so worker-owned bytes remain intact.
+   const copy=data.name==='localFilesBreedModule'?new Uint8Array(value):value;
+   post({k:'result',i:data.i,v:copy},[copy.buffer]);
   }else if(data.name==='petEditorTemplate'&&value?.made?.bytes instanceof Uint8Array){
    const {made:{bytes,...made},...rest}=value,file=new Uint8Array(bytes);
    post({k:'result',i:data.i,v:{...JSON.parse(JSON.stringify(rest)),made:{...JSON.parse(JSON.stringify(made)),bytes:file}}},[file.buffer]);
