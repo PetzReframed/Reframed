@@ -5,6 +5,7 @@ import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {createUiAvailability} from '../../web/shared/ui-availability.js';
 import {
   DEFAULT_ADOPTION_DESTINATION,
+  ADOPTION_CENTER_DESTINATION,
   listNativeAdoptionDestinations,
   resolveNativeAdoptionDestination,
 } from '../../web/petz/native-adoption-destination.js';
@@ -153,7 +154,7 @@ function makeMockDocument({withStyleSheets = false} = {}) {
   return doc;
 }
 
-test('eligible adoption destinations keep Family Room first, include optional rooms, and exclude shelter, Nursery, and Editor', () => {
+test('eligible adoption destinations keep Family Room first, include Adoption Center and optional rooms, and exclude Nursery and Editor', () => {
   const {world} = makeRoomWorld({
     custom: ['Garden Patio'],
     hiddenAreas: new Set(['Salon']),
@@ -161,10 +162,12 @@ test('eligible adoption destinations keep Family Room first, include optional ro
   });
   const list = listNativeAdoptionDestinations(world);
   assert.equal(list[0].name, DEFAULT_ADOPTION_DESTINATION);
+  assert.equal(list[1].name, ADOPTION_CENTER_DESTINATION);
   assert.deepEqual(
     list.map(r => r.name),
     [
       'Family Room',
+      'Adoption Center',
       'Back Yard',
       'Beach',
       'Kitchen',
@@ -179,19 +182,25 @@ test('eligible adoption destinations keep Family Room first, include optional ro
     ],
   );
   assert.equal(list.find(r => r.name === 'Snow Scene')?.label, 'Snow');
+  assert.equal(resolveNativeAdoptionDestination(world, 'Adoption Center'), 'Adoption Center');
   assert.equal(resolveNativeAdoptionDestination(world, 'Playpen'), 'Playpen');
   assert.equal(resolveNativeAdoptionDestination(world, 'Garden Patio'), 'Garden Patio');
-  assert.equal(resolveNativeAdoptionDestination(world, 'Adoption Center'), 'Family Room');
   assert.equal(resolveNativeAdoptionDestination(world, 'Nursery'), 'Family Room');
   assert.equal(resolveNativeAdoptionDestination(world, 'Editor'), 'Family Room');
   assert.equal(resolveNativeAdoptionDestination(world, 'Salon'), 'Family Room');
   assert.equal(resolveNativeAdoptionDestination(world, 'Wild West'), 'Family Room');
+
+  // Disabling or hiding goto.adoption_center removes Adoption Center and falls back to Family Room.
+  const restricted = makeRoomWorld({uiConfig: {disabled: ['goto.adoption_center']}}).world;
+  assert.ok(!listNativeAdoptionDestinations(restricted).some(r => r.name === 'Adoption Center'));
+  assert.equal(resolveNativeAdoptionDestination(restricted, 'Adoption Center'), 'Family Room');
 });
 
-test('restored Petz 4 room set includes Clothes Closet and Toy Closet and falls back from Petz 5 rooms to Family Room', () => {
+test('restored Petz 4 room set includes Adoption Center, Clothes Closet, and Toy Closet and falls back from Petz 5 rooms to Family Room', () => {
   const {world} = makeRoomWorld({restored: true});
   const names = listNativeAdoptionDestinations(world).map(r => r.name);
   assert.equal(names[0], 'Family Room');
+  assert.equal(names[1], 'Adoption Center');
   assert.ok(names.includes('Clothes Closet'));
   assert.ok(names.includes('Toy Closet'));
   assert.ok(names.includes('Beach'));
@@ -199,6 +208,7 @@ test('restored Petz 4 room set includes Clothes Closet and Toy Closet and falls 
   assert.ok(!names.includes('Salon'));
   assert.ok(!names.includes('Fantasy Castle'));
   assert.ok(!names.includes('Haunted Mansion'));
+  assert.equal(resolveNativeAdoptionDestination(world, 'Adoption Center'), 'Adoption Center');
   assert.equal(resolveNativeAdoptionDestination(world, 'Salon'), 'Family Room');
   assert.equal(resolveNativeAdoptionDestination(world, 'Toy Closet'), 'Toy Closet');
 });
@@ -367,5 +377,122 @@ test('Adopt Now requests the chosen destination room instead of hardcoding Famil
   const done = task.next(1);
   assert.equal(done.done, true);
   assert.deepEqual(requested, ['Back Yard']);
+  assert.equal(heap.stackDiagnostics().frames, 0);
+});
+
+test('Adopt Now with Adoption Center puts adopted pets away, clears both slots, dirties the panel, and stays in the shelter', () => {
+  const heap = createNativeRuntimeMemory({allocateBytes: n => new Uint8Array(n)});
+  const requested = [];
+  const released = [];
+  let counted = 0;
+  const shell = {field518: {module: true}, field540: {hwnd: 'main'}, field550: 0, field240: ansi('Tester')};
+  const lifecycle = {field34: 0};
+  const registryRows = heap.hostServices.allocateNativePetConstruction(0x430);
+  const registryInfos = heap.hostServices.allocateNativePetConstruction(16);
+  const world = {
+    ...heap.hostServices,
+    nativeRuntimeMemory: heap,
+    getNativeRuntimeMemory: () => heap,
+    getShlGlobals: () => shell,
+    getPetLifecycleGlobals: () => lifecycle,
+    getNativeShellGlobalStorage: () => ({global668a84: {receiver: true}}),
+    getNativeAdoptionAdoptNowStackBytes: n => new Uint8Array(n),
+    resolveReferenceLinkHead: (a, offset) => (a.execution ?? a)[`field${offset.toString(16)}`],
+    global66a810: {manager: true},
+    global66a85c: null,
+    global66a860: 2,
+    global66a338: {cursor: true},
+    global66acf8: {empty: true},
+    global66aa00: registryRows,
+    global66aa04: 0,
+    global66aa10: registryInfos,
+    global6597e4: null,
+    playNativeAdoptionDialogSound: () => {},
+    invokeNativeAdoptNowVirtual: () => 1,
+    invokeNativeBiorhythmTraitVirtual: () => {},
+    queryPerformanceCounter: out => new DataView(out.buffer, out.byteOffset, 8).setInt32(0, 42, true),
+    nextUnixTime: () => 1000,
+    getNativePetRegistry: () => ({
+      appendDescriptor() {
+        world.global66aa04 = 1;
+        return {backing: heap.bytes(registryRows, 0, 0x430)};
+      },
+      appendInfo() {
+        const slotInfo = heap.hostServices.allocateNativePetConstruction(0x1408);
+        heap.writePointer(registryInfos, 12, slotInfo);
+        return slotInfo;
+      },
+      assignInfo() {},
+    }),
+    saveNativeAdoptedPet4d9d20: function* () { return 1; },
+    releaseNativeAdoptionSlotPet: pet => released.push(pet),
+    setNativeAdoptionArea4ceb10: (_manager, areaBytes) => {
+      requested.push(String.fromCharCode(...areaBytes.subarray(0, areaBytes.indexOf(0))));
+    },
+    countNativeAdoptedPets47a460: () => { counted++; },
+    getNativeAdoptionDestinationArea: () => 'Adoption Center',
+    nativeAdoptionDialogGdi: {
+      createFonts: () => ({field0: 'f0', field4: 'f4'}),
+      destroyFonts: () => {},
+    },
+  };
+  initializeNativeAdoptionDialogGlobals(world, heap);
+
+  const makeSlotPet = (id, name, breed) => {
+    const petRaw = world.allocateNativePetConstruction(0x4bf4);
+    const pet = createNativeActorStorage(heap, petRaw, 'pet');
+    for (let i = 0; i < name.length; i++) heap.bytes(petRaw, 0x3696, 0x100)[i] = name.charCodeAt(i);
+    new DataView(heap.bytes(petRaw).buffer, heap.bytes(petRaw).byteOffset).setUint16(0x3694, id, true);
+    for (let i = 0; i < breed.length; i++) heap.bytes(petRaw, 0x3694 + 0x330, 0x100)[i] = breed.charCodeAt(i);
+    pet.execution.field0 = {address: 0x5b7e28};
+    pet.execution.field39a8 = 0x200;
+
+    const info = prepareNativePetzInfoStorage(heap, world.allocateNativePetConstruction(0x5bc88));
+    const traitsAlloc = world.allocateNativePetConstruction(9 * 0x2c);
+    const traits = nativePetzInfoTraits(traitsAlloc);
+    traits[8].field0 = {ageTrait: true};
+    info.field9b0.field0 = traitsAlloc;
+    const identity = createNativePetIdentityInfo(world);
+    const ancestryRaw = world.allocateNativePetConstruction(0x28);
+    const ancestryViews = createNativeHeapRecordViews(heap, ancestryRaw);
+    ancestryViews.pointers.add(8);
+    ancestryViews.pointers.add(12);
+    const ancestry = ancestryViews.record(0, 0x28);
+    ancestry.field8 = identity.constructText(world.allocateNativePetConstruction(12));
+    ancestry.fieldc = identity.constructText(world.allocateNativePetConstruction(12));
+    info.field5bbb4 = ancestry;
+    pet.execution.field4b64 = info;
+    return pet;
+  };
+
+  const adoptedPet = makeSlotPet(3001, ADOPTION_NAMES.adopted, 'Alley Cat');
+  const declinedPet = makeSlotPet(3002, 'Stray', 'Bulldog');
+  const actorsArray = world.allocateNativePetConstruction(8);
+  heap.writePointer(actorsArray, 0, adoptedPet);
+  heap.writePointer(actorsArray, 4, declinedPet);
+  world.global66a85c = actorsArray;
+
+  const sprite = constructNativeAdoptionSprite(heap, world.allocateNativePetConstruction(0x3d2c), world, 1, {container: 'Area/Adoption Center.env', sha256: '45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6'});
+  sprite.execution.flag137 = 0;
+  sprite.execution.flag13c = 0;
+  sprite.execution.field3ce4.fieldc = adoptedPet;
+  sprite.execution.field3cf4.fieldc = declinedPet;
+
+  const task = createNativeAdoptionAdoptNow(world).adopt(sprite);
+  assert.equal(task.next().value.id, 0xa3);
+  assert.equal(task.next(1).value.id, 0xa4);
+  // Confirm slot 0, then decline slot 1 in its naming dialog.
+  assert.equal(task.next(1).value.id, 0xa3);
+  const done = task.next(0);
+  assert.equal(done.done, true);
+  assert.equal(adoptedPet.execution.field39a8 & 0x200, 0);
+  assert.equal(declinedPet.execution.field39a8 & 0x200, 0x200);
+  assert.deepEqual(released, [adoptedPet, declinedPet]);
+  assert.equal(sprite.execution.field3ce4.fieldc, null);
+  assert.equal(sprite.execution.field3cf4.fieldc, null);
+  assert.equal(sprite.execution.flag137, 1);
+  assert.equal(sprite.execution.flag13c, 1);
+  assert.deepEqual(requested, []);
+  assert.equal(counted, 1);
   assert.equal(heap.stackDiagnostics().frames, 0);
 });
